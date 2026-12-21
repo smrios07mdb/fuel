@@ -1,0 +1,152 @@
+// Runs the real script from index.html in Node, with a stand-in for the parts of the browser it touches.
+// No dependencies. Run: node --test test/app.test.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import vm from 'node:vm';
+
+const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
+const html = read('index.html');
+const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+const markup = html.replace(/<script>[\s\S]*?<\/script>/g, '');
+const flush = () => new Promise(done => setImmediate(done));
+
+function memoryStorage() {
+  const m = new Map();
+  return {
+    getItem: k => (m.has(k) ? m.get(k) : null),
+    setItem: (k, v) => m.set(k, String(v)),
+    removeItem: k => m.delete(k),
+  };
+}
+
+// Opens the app. Passing the same storage again is a reload on the same phone.
+function openApp(localStorage = memoryStorage()) {
+  const listeners = {}, elements = new Map(), app = { localStorage, clipboard: '', shared: null, reading: null };
+  const element = () => {
+    const classes = new Set();
+    return {
+      innerHTML: '', textContent: '', value: '', style: {}, dataset: {},
+      classList: {
+        add: c => classes.add(c), remove: c => classes.delete(c), contains: c => classes.has(c),
+        toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)),
+      },
+      setAttribute() {}, addEventListener() {}, focus() {}, select() {}, click() {},
+    };
+  };
+  // An #id is found only if the page or something the app rendered declares it, as in a browser.
+  const shows = text => [markup, ...[...elements.values()].map(e => e.innerHTML)].some(s => s.includes(text));
+  const find = sel => {
+    const id = sel.startsWith('#') && sel.slice(1);
+    if (id && !shows(`id="${id}"`)) return null;
+    if (!elements.has(sel)) elements.set(sel, element());
+    return elements.get(sel);
+  };
+  const context = vm.createContext({
+    localStorage, Blob, File,
+    document: {
+      hidden: false, body: element(), querySelector: find, querySelectorAll: () => [],
+      addEventListener: (type, fn) => (listeners[type] ||= []).push(fn),
+    },
+    window: { scrollTo() {} },
+    location: { protocol: 'file:' },
+    navigator: {
+      clipboard: { readText: async () => app.clipboard },
+      canShare: () => true,
+      share: async ({ files }) => { app.shared = files[0]; },
+    },
+    FileReader: class {
+      readAsText(file) { app.reading = file.text().then(text => { this.result = text; return this.onload(); }); }
+    },
+    setTimeout: () => 0, clearTimeout() {}, // toasts and delayed snapshots are not under test
+  });
+  vm.runInContext(scripts[0][1], context, { filename: 'index.html <script>' });
+
+  app.run = code => vm.runInContext(code, context);
+  app.json = code => JSON.parse(app.run(`JSON.stringify(${code})`));
+  app.screen = () => find('#app').innerHTML;
+  app.sheet = () => find('#sheet').innerHTML;
+  app.fire = (type, target) => listeners[type].forEach(fn => fn({ target }));
+  app.tap = async (action, data = {}) => {
+    assert.ok(shows(`data-a="${action}"`), `no "${action}" button on screen`);
+    const el = { dataset: { a: action, ...data } };
+    app.fire('click', { closest: () => el });
+    await flush();
+  };
+  return app;
+}
+
+async function logByPaste(app, lines) {
+  app.clipboard = lines;
+  await app.tap('paste');
+  await app.tap('plOk');
+}
+
+const todayTotals = app => app.json('sum(entries(today()))');
+const rounded = t => Object.fromEntries(Object.entries(t).map(([k, v]) => [k, Math.round(v * 10) / 10]));
+
+const LINES = [
+  'Breakfast | Egg, whole | 100 g | 2 eggs', // saved ingredient: macros come from the library
+  'Dinner | Chicken rice bbq | 400 g | kcal=547 p=73 c=28 f=13.5', // new food with its own macros
+].join('\n');
+const LINES_TOTAL = { kcal: 690, p: 85.6, c: 28.7, f: 23 };
+
+test('the app starts on an empty phone and every tab renders', async () => {
+  assert.equal(scripts.length, 1, 'index.html should have one inline <script>');
+  const app = openApp();
+  assert.match(app.screen(), /kcal left/);
+  for (const [tab, heading] of [['foods', /Oats, rolled, dry|Chicken and rice/], ['progress', /<h1>Progress<\/h1>/], ['settings', /<h1>Settings<\/h1>/], ['today', /kcal left/]]) {
+    await app.tap('tab', { t: tab });
+    assert.match(app.screen(), heading, `${tab} tab`);
+  }
+  for (const view of ['week', 'body', 'energy', 'trend']) {
+    await app.tap('tab', { t: 'progress' });
+    await app.tap('pv', { v: view });
+    assert.match(app.screen(), /<h1>Progress<\/h1>/, `progress ${view}`);
+  }
+});
+
+test('pasted food is logged with the right totals and is still there after a reload', async () => {
+  const app = openApp();
+  app.clipboard = LINES;
+  await app.tap('paste');
+  assert.match(app.sheet(), /Add 2 items · 690 kcal/);
+  await app.tap('plOk');
+  assert.deepEqual(rounded(todayTotals(app)), LINES_TOTAL);
+
+  const reloaded = openApp(app.localStorage);
+  assert.deepEqual(rounded(todayTotals(reloaded)), LINES_TOTAL);
+  assert.ok(reloaded.json('S.foods').some(f => f.name === 'Chicken rice bbq'), 'the new food joins the ingredients');
+  assert.match(reloaded.screen(), /Chicken rice bbq/);
+});
+
+test('a backup file restores the log on a phone with no data', async () => {
+  const old = openApp();
+  await logByPaste(old, LINES);
+  old.clipboard = '2020-01-02 active=612 resting=1890 weight=180 lb'; // Health lines import on the first tap
+  await old.tap('paste');
+  await old.tap('export');
+  assert.ok(old.shared, 'export hands a file to the share sheet');
+
+  const fresh = openApp();
+  assert.deepEqual(todayTotals(fresh), { kcal: 0, p: 0, c: 0, f: 0 });
+  fresh.fire('change', { id: 'imp', files: [old.shared], dataset: {} });
+  await fresh.reading;
+
+  const reloaded = openApp(fresh.localStorage);
+  assert.deepEqual(rounded(todayTotals(reloaded)), LINES_TOTAL);
+  assert.deepEqual(reloaded.json('S.health["2020-01-02"]'), { active: 612, resting: 1890 });
+  assert.equal(Math.round(reloaded.run('S.weights["2020-01-02"]') * 100) / 100, 81.65);
+});
+
+test('every file the service worker caches for offline use exists', () => {
+  const sw = read('sw.js');
+  new vm.Script(sw, { filename: 'sw.js' }); // syntax
+  const shell = sw.match(/const SHELL = \[(.*?)\]/);
+  assert.ok(shell, 'sw.js should declare SHELL');
+  const files = [...shell[1].matchAll(/'([^']+)'/g)].map(m => m[1]).filter(f => f !== './');
+  assert.ok(files.includes('index.html'));
+  // one missing file makes the whole service worker install fail
+  for (const f of files) assert.ok(existsSync(new URL('../' + f, import.meta.url)), `${f} is missing`);
+  JSON.parse(read('manifest.webmanifest'));
+});
