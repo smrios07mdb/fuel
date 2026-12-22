@@ -265,7 +265,7 @@ nav .fab svg{width:28px;height:28px}
 .daypick.full .micro{color:var(--ink-on)}
 .daypick.on{background:var(--ink);color:var(--white)}
 .daypick.on .micro{color:var(--white)}
-.ex{margin-bottom:16px;overflow-wrap:anywhere}
+.ex{margin-bottom:16px;overflow-wrap:anywhere;scroll-margin-top:calc(env(safe-area-inset-top) + 8px)}
 .ex h2{font-size:var(--f-title);line-height:1.2;margin:0}
 .exhead{display:flex;align-items:center;gap:10px}
 .exhead h2{flex:1;min-width:0}
@@ -300,6 +300,29 @@ nav .fab svg{width:28px;height:28px}
 .fold .chev{flex:none;width:12px}
 .fold[aria-expanded=true] .chev{transform:rotate(90deg)}
 .guide{margin:0;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.ssblock{margin-bottom:16px;background:var(--card);border:var(--line);border-radius:var(--r-card);box-shadow:var(--shadow-card)}
+.sshead{padding:10px 14px;border-bottom:var(--line);font-weight:700}
+.ssblock .ex{margin:0;border:0;border-radius:0;box-shadow:none;background:none}
+.ssblock .ex+.ex{border-top:var(--line)}
+.resttime{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:12px}
+.resttime .micro{margin-right:auto}
+.resttime b{min-width:52px;text-align:center;font-family:var(--mono);font-weight:500}
+.resttime .btn.sm{flex:1 0 100%}
+
+/* the rest timer: a bar above the tabs. The page, a focused field and Undo make room for it */
+#rest{position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 74px);z-index:5;max-width:504px;margin:0 auto;display:none;flex-direction:column;gap:8px;padding:10px;background:var(--card);border:var(--line);border-radius:var(--r-card);box-shadow:var(--shadow-card)}
+#rest.over{background:var(--lime)}
+body.resting #rest{display:flex}
+.rtop{display:flex;align-items:center;gap:12px}
+.rtime{font-family:var(--mono);font-size:var(--f-sheet);font-weight:500;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums}
+.rinfo{flex:1;min-width:0;line-height:1.3}
+.rinfo b{display:block}
+.rinfo span{display:block;font-size:var(--f-note);overflow-wrap:anywhere}
+.rbtns{display:flex;gap:6px}
+.rbtns .btn{flex:1 1 auto;padding:0 6px;font-size:var(--f-note)}
+body.resting #app{padding-bottom:calc(env(safe-area-inset-bottom) + 104px + var(--rest,0px))}
+body.resting #toast{bottom:calc(env(safe-area-inset-bottom) + 74px + var(--rest,0px))}
+html:has(body.resting){scroll-padding-bottom:calc(env(safe-area-inset-bottom) + 74px + var(--rest,0px))}
 
 /* sheets */
 #scrim{position:fixed;inset:0;background:var(--ink);opacity:.6;z-index:10;display:none}
@@ -339,6 +362,10 @@ body.barred #sheet{max-height:calc(92vh - var(--bar,0px))}
   <button data-a="tab" data-t="train"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12"/></svg></span>Train</button>
   <button data-a="tab" data-t="progress"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17l5-5 4 3 7-8M15 7h5v5"/></svg></span>Progress</button>
 </div></nav>
+<div id="rest" role="region" aria-label="Rest timer">
+  <div class="rtop"><b class="rtime" id="rtime"></b><div class="rinfo"><b id="rlabel" role="status"></b><span id="rnext"></span></div></div>
+  <div class="rbtns"><button class="btn" id="rless" data-a="restAdd" data-n="-15">−15 s</button><button class="btn" data-a="restAdd" data-n="15">+15 s</button><button class="btn" data-a="restSkip">Skip rest</button><button class="btn" id="rgo" data-a="restGo">Go to next</button></div>
+</div>
 <div id="scrim" data-a="close"></div>
 <div id="sheet" role="dialog" aria-modal="true" aria-labelledby="shttl"></div>
 <div id="toast"></div>
@@ -1033,6 +1060,7 @@ function render(){
   $('#app').innerHTML=({today:vToday,foods:vFoods,train:vTrain,progress:vProgress,settings:vSettings})[ui.tab]();
   if(ui.tab==='progress')bindChart();
   bindPin();
+  restPaint();
 }
 function bindPin(){ // one-line summary that pins to the top once the Today summary card scrolls away
   const p=$('#pin'),s=$('#sum');p.classList.remove('on');p.innerHTML=pinHtml;if(io){io.disconnect();io=null}
@@ -1598,15 +1626,20 @@ function targetHTML(b,q,t){
 /* ---------- warm-ups ---------- */
 /* the warm-up sets of a slot, from the program. Their loads come from what is typed today, else the target, else
    the last time. null when the program gives the slot none */
-function trWarm(b,q,{last,t}){
-  const v=ui.tr,w=b.program.warmup||{},r=q.slot.warmups,k=trKey(v.c,v.d,q.s);
+function trWarmSteps(b,c,d,q){ // how many warm-up sets the slot has, and their steps
+  const w=b.program.warmup||{},r=q.slot.warmups,k=trKey(c,d,q.s);
   if(!r||!w.ramp)return null;
   const n=clamp(hasKey(b.warmCounts,k)?b.warmCounts[k]:r.usual,r.min,r.max),steps=w.ramp[n]||[];
-  if(!steps.length&&r.min===r.max)return null;
+  return steps.length||r.min<r.max?{n,steps,ticks:b.warmTicks[k]||[]}:null;
+}
+function trWarm(b,q,{last,t}){
+  const v=ui.tr,w=b.program.warmup||{},r=q.slot.warmups,found=trWarmSteps(b,v.c,v.d,q);
+  if(!found)return null;
+  const {n,steps,ticks}=found;
   const max=a=>{const found=a.filter(x=>x!=null);return found.length?Math.max(...found):null};
   const base=max(q.logs.map(x=>x&&x.weight!=null?inUnit(b.program.unit,x.weight):null))??max(t.fill||[])??max(last?last.sets.map(x=>x.load):[]);
   const load=percent=>{if(base===null)return null;const v=base*(percent/100),to=w.roundTo;return r2(to?Math.max(to,Math.round(v/to)*to):v)};
-  return {n,min:r.min,max:r.max,base,ticks:b.warmTicks[k]||[],sets:steps.map(x=>({percent:x.percent,reps:x.reps,load:load(x.percent)}))};
+  return {n,min:r.min,max:r.max,base,ticks,sets:steps.map(x=>({percent:x.percent,reps:x.reps,load:load(x.percent)}))};
 }
 const wtick=(on,attrs,label)=>`<button class="btn round wtick${on?' on':''}" ${attrs} aria-pressed="${!!on}" aria-label="${label}">✓</button>`;
 function warmHTML(b,q,look){
@@ -1639,14 +1672,116 @@ function trRefresh(){
   }
 }
 const restText=n=>n<60?n+' sec':Math.floor(n/60)+(n%60?':'+z2(n%60):'')+' min';
-function exCard(b,q,all,move){ // move: set on the first card of each unit, when there is more than one unit
+const clock=n=>Math.floor(n/60)+':'+z2(n%60);
+/* ---------- rest ---------- */
+/* A rest time is in seconds: his own for the exercise (kept in the block), else the program's, else 90 */
+const REST_MIN=15,REST_MAX=600,REST_STEP=15,REST_USUAL=90;
+const restPlan=q=>q.ex.rest??q.slot.rest??REST_USUAL;
+const restOf=(b,q)=>hasKey(b.rest,q.id)?b.rest[q.id]:restPlan(q);
+const trRow=q=>[...Array(q.rows).keys()].find(i=>!(q.logs[i]&&q.logs[i].done)); // the first set not ticked
+/* where to go after a set in slot s: the superset partner, else s until it is done, else the next unfinished one */
+function trFollow(b,c,d,s){
+  const list=trSlots(b,c,d),open=x=>x&&!x.skip&&x.done<x.need,i=list.findIndex(x=>x.s===s);
+  const unit=trUnits(b,c,d).find(u=>u.includes(s)),at=unit.indexOf(s);
+  const partner=unit.slice(at+1).concat(unit.slice(0,at)).map(n=>list.find(x=>x.s===n)).find(open);
+  return partner||list.slice(i).concat(list.slice(0,i)).find(open)||null;
+}
+/* The running rest is kept apart from the data, so a backup or a restore never carries one. It is worked out from
+   the clock time it ends, so it is right after a lock or a reload. It belongs to the set whose tick started it:
+   once that set is not ticked, by Undo or otherwise, the rest is over and gone */
+const REST_KEY=LS+'.rest';
+let rest=null; // {b, c, d, s: slot, i: set, warm, ex, end: ms, rang}
+function restLoad(){
+  try{const r=JSON.parse(localStorage.getItem(REST_KEY));if(isObj(r)&&isKey(r.b)&&isKey(r.ex)&&[r.c,r.d,r.s,r.i].every(isIndex)&&isNum(r.end))return r}catch(e){}
+  return null;
+}
+function restKeep(){try{if(rest)localStorage.setItem(REST_KEY,JSON.stringify(rest));else localStorage.removeItem(REST_KEY)}catch(e){}}
+function restAt(){ // the block and slot of the rest, null when there is none left to show
+  const r=rest,all=blocks();
+  if(!r||!hasKey(all,r.b)||Date.now()-r.end>SAME_WORKOUT)return null;
+  const b=all[r.b],day=b.program.cycles[r.c]&&trDay(b,r.c,r.d);
+  if(!day||!day.slots[r.s])return null;
+  const q=trSlot(b,r.c,r.d,r.s),ticked=r.warm?(b.warmTicks[trKey(r.c,r.d,r.s)]||[])[r.i]:q.logs[r.i]&&q.logs[r.i].done;
+  return q.id===r.ex&&ticked?{b,q}:null;
+}
+/* the rest after ticking set i of slot s on the day on screen. A warm-up set rests only as the program says */
+function restStart(s,i,warm){
+  const v=ui.tr,b=blocks()[v.b],q=trSlot(b,v.c,v.d,s);let sec=restOf(b,q);
+  if(warm){
+    const w=trWarmSteps(b,v.c,v.d,q),times=(b.program.warmup||{}).rest||{};
+    sec=w&&w.steps.some((_,n)=>!w.ticks[n])?times.between:times.last;
+    if(!sec)return;
+  }
+  rest={b:v.b,c:v.c,d:v.d,s,i,warm:!!warm,ex:q.id,end:Date.now()+sec*1000,rang:false};restKeep();
+  noWake=false;unlockAudio();
+}
+function restNext({b,q}){ // what comes after this rest: the slot, and the line that names it
+  if(rest.warm){
+    const w=trWarmSteps(b,rest.c,rest.d,q),n=w?w.steps.findIndex((_,i)=>!w.ticks[i]):-1,row=trRow(q);
+    return {s:q.s,warm:n>=0,line:`Next: ${q.ex.name}, ${n>=0?'warm-up W'+(n+1):row===undefined?'done':'set '+(row+1)}`};
+  }
+  const x=trFollow(b,rest.c,rest.d,rest.s);
+  return x?{s:x.s,i:trRow(x),line:`Next: ${x.ex.name}, set ${trRow(x)+1}`}:{line:'Every exercise on this day is done.'};
+}
+const put=(sel,text)=>{const el=$(sel);if(el.textContent!==text)el.textContent=text};
+function restPaint(){
+  const at=restAt();
+  if(!at&&rest){rest=null;restKeep()}
+  document.body.classList.toggle('resting',!!at);
+  restWake();
+  if(!at)return;
+  const left=Math.ceil((rest.end-Date.now())/1000),over=left<=0;
+  if(over&&!rest.rang&&!document.hidden){rest.rang=true;restKeep();if(left>-30)restSound()} // not for one long gone
+  const next=restNext(at);
+  $('#rest').classList.toggle('over',over);
+  put('#rtime',over?clock(-left)+' ago':clock(left));
+  put('#rlabel',over?'Rest over':'Rest');
+  put('#rnext',next.line);
+  $('#rless').disabled=over;$('#rgo').disabled=next.s===undefined;
+}
+/* a short sound at the end. A phone lets a page make one only after a tap has opened the audio */
+let audio=null;
+function unlockAudio(){
+  try{
+    const Audio=window.AudioContext||window.webkitAudioContext;
+    if(!audio&&Audio)audio=new Audio();
+    if(audio&&audio.state!=='running')Promise.resolve(audio.resume()).catch(()=>{});
+  }catch(e){}
+}
+function restSound(){
+  try{
+    if(audio)[[660,0],[990,.2]].forEach(([hz,at])=>{
+      const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+at;
+      o.frequency.value=hz;g.gain.setValueAtTime(.3,t);g.gain.exponentialRampToValueAtTime(.001,t+.18);
+      o.connect(g);g.connect(audio.destination);o.start(t);o.stop(t+.2);
+    });
+    if(navigator.vibrate)navigator.vibrate([150,100,150]);
+  }catch(e){}
+}
+/* the screen stays on while a rest runs, where the phone allows it. It lets go when the app is hidden */
+let wake=null,waking=false,noWake=false;
+function restWake(){
+  const want=!!rest&&Date.now()<rest.end&&!document.hidden;
+  if(want&&!wake&&!waking&&!noWake&&navigator.wakeLock){
+    waking=true;
+    navigator.wakeLock.request('screen').then(w=>{
+      waking=false;wake=w;w.addEventListener('release',()=>{if(wake===w)wake=null});restWake();
+    },()=>{waking=false;noWake=true});
+  }else if(!want&&wake){const w=wake;wake=null;Promise.resolve(w.release()).catch(()=>{})}
+}
+function restTimeHTML(b,q){
+  const n=restOf(b,q),name=esc(q.ex.name);
+  const step=(d,label,sign,can)=>`<button class="btn round" data-a="trRest" data-s="${q.s}" data-n="${d}" aria-label="${label}, ${name}"${can?'':' disabled'}>${sign}</button>`;
+  return `<div class="resttime"><span class="micro">Rest time</span>${step(-REST_STEP,'Shorter rest time','−',n>REST_MIN)}<b>${clock(n)}</b>${step(REST_STEP,'Longer rest time','+',n<REST_MAX)}${hasKey(b.rest,q.id)?`<button class="btn sm" data-a="trRestPlan" data-s="${q.s}">Use program time</button>`:''}</div>`;
+}
+function exCard(b,q,move){ // move: set on the first card of each unit, when there is more than one unit
   const {s,slot,ex,logs,rows}=q,v=ui.tr,name=esc(ex.name),u=wUnit(),swapped=q.id!==slot.exercise;
   const arrow=(n,label,sign,can)=>`<button class="btn round" data-a="trMove" data-s="${s}" data-n="${n}" aria-label="${label}"${can?'':' disabled'}>${sign}</button>`;
   const head=h=>`<div class="exhead"><h2>${h}</h2>${move?arrow(-1,'Move up','↑',move.up)+arrow(1,'Move down','↓',move.down):''}</div>`
     +(swapped?`<p class="note">Swapped in for ${esc(b.program.exercises[slot.exercise].name)}, this workout only.</p>`:'');
   if(q.skip)return `<div class="card ahead ex" id="ex-${s}">${head(name)}<p class="note">Skipped.</p><div class="btns"><button class="btn sm" data-a="trBack" data-s="${s}">Bring back</button></div></div>`;
-  const own=b.rest[q.id]||ex.rest,rest=own?restText(own):slot.restText||(slot.rest?restText(slot.rest):'');
-  const open=!!(ui.notes||{})[trKey(v.b,v.c,v.d,s)],pair=slot.superset?all.filter(x=>x.s!==s&&x.slot.superset===slot.superset).map(x=>x.ex.name):[];
+  const own=b.rest[q.id]||ex.rest,pause=own?restText(own):slot.restText||(slot.rest?restText(slot.rest):'');
+  const open=!!(ui.notes||{})[trKey(v.b,v.c,v.d,s)];
   const notes=[ex.cue,slot.note,'How to progress: '+b.program.rules[slot.rule].text].filter(Boolean);
   const look=trLook(b,q),past=lastText(b,look.last),unit=b.program.unit;
   const stepField=()=>{const usual=r2(toDisp(toKg(unit,slot.step))),own=hasKey(b.steps,q.id)?r2(toDisp(b.steps[q.id])):usual;
@@ -1659,12 +1794,13 @@ function exCard(b,q,all,move){ // move: set on the first card of each unit, when
     <button class="btn round tick${x.done?' on':''}" data-a="trTick" ${at} aria-pressed="${!!x.done}" aria-label="${name} set ${i+1} done">✓</button></div>`;
   };
   return `<div class="card ex" id="ex-${s}">${head(`<button class="exh" data-a="trNotes" data-s="${s}" aria-expanded="${open}"><span>${name}</span><span class="chev" aria-hidden="true">›</span></button>`)}
-  <p class="note">${[plural(q.need,'set'),esc(slot.reps)+' reps',slot.effort?'effort '+esc(slot.effort):'',rest?'rest '+esc(rest):''].filter(Boolean).join(' · ')}</p>
-  ${slot.flag?`<p class="note"><span class="chip sun">${esc(slot.flag)}</span></p>`:''}${slot.technique?`<p class="note">${esc(slot.technique)}</p>`:''}${pair.length?`<p class="note">Superset: take turns with ${esc(andList(pair))}.</p>`:''}
+  <p class="note">${[plural(q.need,'set'),esc(slot.reps)+' reps',slot.effort?'effort '+esc(slot.effort):'',pause?'rest '+esc(pause):''].filter(Boolean).join(' · ')}</p>
+  ${slot.flag?`<p class="note"><span class="chip sun">${esc(slot.flag)}</span></p>`:''}${slot.technique?`<p class="note">${esc(slot.technique)}</p>`:''}
   ${open?notes.map(t=>`<p class="note">${esc(t)}</p>`).join('')+(slot.step?stepField():''):''}
   ${past?`<p class="note">${esc(past)}</p>`:''}<div id="tg-${s}">${targetHTML(b,q,look.t)}</div><div id="wu-${s}">${warmHTML(b,q,look)}</div>
   <div class="sethead" aria-hidden="true"><span></span><span class="micro">Weight (${u})</span><span class="micro">Reps</span><span></span></div>
   ${[...Array(rows).keys()].map(set).join('')}
+  ${restTimeHTML(b,q)}
   <div class="btns"><button class="btn sm" data-a="trAdd" data-s="${s}">Add set</button>${rows>1?`<button class="btn sm" data-a="trRemove" data-s="${s}">Remove set</button>`:''}<button class="btn sm" data-a="trSkip" data-s="${s}">Skip exercise</button>${trChoices(b,s).length?`<button class="btn sm" data-a="trSwap" data-s="${s}">Swap exercise</button>`:''}${swapped?`<button class="btn sm" data-a="trOriginal" data-s="${s}">Use original</button>`:''}</div></div>`;
 }
 function vTrain(){
@@ -1673,7 +1809,7 @@ function vTrain(){
   const b=blocks()[v.b],p=b.program,cy=p.cycles[v.c],day=trDay(b,v.c,v.d),list=trSlots(b,v.c,v.d),ids=Object.keys(blocks());
   const todo=list.filter(x=>!x.skip),total=todo.reduce((n,x)=>n+x.need,0),did=todo.reduce((n,x)=>n+Math.min(x.done,x.need),0),ticked=todo.reduce((n,x)=>n+x.done,0);
   const due=todo.filter(x=>x.done<x.need),pair=due[0]&&due[0].slot.superset; // a superset takes turns: the one furthest behind is next
-  const nx=pair?due.filter(x=>x.slot.superset===pair).sort((x,y)=>x.done-y.done)[0]:due[0],i=nx&&[...Array(nx.rows).keys()].find(i=>!(nx.logs[i]&&nx.logs[i].done));
+  const nx=pair?due.filter(x=>x.slot.superset===pair).sort((x,y)=>x.done-y.done)[0]:due[0],i=nx&&trRow(nx);
   const first=todo.flatMap(q=>q.logs.filter(x=>x&&x.done&&x.date).map(x=>x.date)).sort()[0],since=first?' Started '+niceDate(first)+'.':'';
   // ticked sets no card shows: the program has changed since, and they stay under the names they were logged with
   const was=b.sets.filter(x=>x.done&&x.cycle===v.c&&x.day===v.d&&!list.some(q=>q.s===x.slot&&q.id===x.exercise));
@@ -1686,6 +1822,7 @@ function vTrain(){
   const arrow=(n,label,sign)=>`<button class="btn round" data-a="trCycle" data-n="${n}" aria-label="${label}"${p.cycles[v.c+n]?'':' disabled'}>${sign}</button>`;
   const units=trUnits(b,v.c,v.d),moves={};
   if(units.length>1)units.forEach((x,i)=>moves[x[0]]={up:i>0,down:i<units.length-1});
+  const cards=u=>u.map(s=>exCard(b,list.find(q=>q.s===s),moves[s])).join(''); // a superset sits in one block
   return `<div class="top"><div class="micro">${esc(p.name)}${v.b===S.training.current?'':' · <span class="chip">Not current</span>'}</div>${p.guide?'<button class="btn sm" data-a="trGuide">Program guide</button>':''}<h1>${esc(day.name)}</h1></div>`
     +(main?lead(text,main):`<div class="lead"><p>${text}</p></div>`)
     +(ids.length>1?`<label class="field" style="margin-bottom:16px"><span class="micro">Training block</span><select id="trblock">${ids.map(id=>`<option value="${esc(id)}"${id===v.b?' selected':''}>${esc(blocks()[id].program.name)}${id===S.training.current?' (current)':''}</option>`).join('')}</select></label>`:'')
@@ -1694,7 +1831,7 @@ function vTrain(){
     +`<div class="days">${p.plans[cy.plan].map(chip).join('')}</div>`
     +(b.order[trKey(v.c,v.d)]?'<div class="btns reorder"><button class="btn sm" data-a="trOrderReset">Reset order</button></div>':'')
     +generalHTML(b)
-    +list.map(q=>exCard(b,q,list,moves[q.s])).join('')
+    +units.map(u=>u.length>1?`<div class="ssblock"><div class="sshead">Superset</div>${cards(u)}</div>`:cards(u)).join('')
     +(was.length?`<div class="sec">${sech('Logged before the plan changed')}<div class="card">${was.map(old).join('')}</div></div>`:'');
 }
 
@@ -2243,12 +2380,27 @@ const A={
   trGo(d){const el=['#w-','#r-'].map(x=>$(x+d.s+'-'+d.i));const to=el.find(x=>!x.value)||el[0];to.scrollIntoView({block:'center'});to.focus({preventScroll:true})},
   trNotes(d){const v=ui.tr,k=trKey(v.b,v.c,v.d,d.s);ui.notes={...ui.notes,[k]:!(ui.notes||{})[k]};render()},
   trGuide(){const p=blocks()[ui.tr.b].program;sheet('Program guide',`<div class="stack"><p class="guide">${esc(p.guide)}</p><button class="btn pri full" data-a="close">Done</button></div>`,esc(p.name))},
-  trTick(d){const x=trSlot(blocks()[ui.tr.b],ui.tr.c,ui.tr.d,+d.s).logs[+d.i],on=!(x&&x.done);undoable(on?'Set logged':'Set unchecked',()=>{if(on)trFillSet(+d.s,+d.i);trToggle(+d.s,+d.i)})},
+  trTick(d){const s=+d.s,i=+d.i,x=trSlot(blocks()[ui.tr.b],ui.tr.c,ui.tr.d,s).logs[i],on=!(x&&x.done);
+    undoable(on?'Set logged':'Set unchecked',()=>{if(on)trFillSet(s,i);trToggle(s,i);if(on)restStart(s,i)});
+    const next=on&&trFollow(blocks()[ui.tr.b],ui.tr.c,ui.tr.d,s),card=next&&next.s!==s&&$('#ex-'+next.s);
+    if(card)card.scrollIntoView({behavior:'smooth',block:'start'})},
   trUse(d){const v=ui.tr,b=blocks()[v.b],s=+d.s,q=trSlot(b,v.c,v.d,s),{t}=trLook(b,q);
     undoable('Target filled in',()=>{for(let i=0;i<q.rows;i++){const load=trFill(t,i);if(load==null)continue;const x=trSet(s,i);if(x.weight==null)x.weight=toKg(b.program.unit,load)}})},
   trWarmTick(d){const v=ui.tr,b=blocks()[v.b],k=trKey(v.c,v.d,d.s),a=b.warmTicks[k]||(b.warmTicks[k]=[]),i=+d.i;
     while(a.length<i)a.push(false);
-    a[i]=!a[i];save();render()},
+    a[i]=!a[i];if(a[i])restStart(+d.s,i,true);save();render()},
+  trRest(d){const v=ui.tr,b=blocks()[v.b],q=trSlot(b,v.c,v.d,+d.s),n=clamp(restOf(b,q)+ +d.n,REST_MIN,REST_MAX);
+    if(n===restPlan(q))delete b.rest[q.id];else b.rest[q.id]=n;
+    save();render()},
+  trRestPlan(d){const v=ui.tr,{id}=trSlot(blocks()[v.b],v.c,v.d,+d.s);undoable('Using program rest time',()=>delete blocks()[v.b].rest[id])},
+  restAdd(d){if(!restAt())return;const now=Date.now(),ms=+d.n*1000;
+    if(rest.end>now)rest.end=Math.max(now,rest.end+ms);else if(ms>0)rest.end=now+ms;else return;
+    rest.rang=rest.end<=now;noWake=false;restKeep();restPaint()},
+  restSkip(){rest=null;restKeep();restPaint()},
+  restGo(){const at=restAt();if(!at)return;const next=restNext(at);if(next.s===undefined)return;
+    ui.tab='train';ui.sp=null;ui.tr={b:rest.b,c:rest.c,d:rest.d};render();
+    const to=next.warm?$('#wu-'+next.s):next.i===undefined?$('#ex-'+next.s):$('#w-'+next.s+'-'+next.i);
+    if(to)to.scrollIntoView({block:'center'})},
   trWarmN(d){const v=ui.tr,b=blocks()[v.b],q=trSlot(b,v.c,v.d,+d.s),w=trWarm(b,q,trLook(b,q));
     b.warmCounts[trKey(v.c,v.d,q.s)]=clamp(w.n+ +d.n,w.min,w.max);save();render()},
   trGeneral(){const v=ui.tr,k=trKey(v.b,v.c,v.d),el=$('.general .fold');ui.warm={...ui.warm,[k]:el.getAttribute('aria-expanded')!=='true'};render()},
@@ -2283,7 +2435,7 @@ const A={
   repOk(){doReplace()}
 };
 document.addEventListener('touchstart',()=>{},{passive:true}); // iOS shows a press (:active) only with this
-document.addEventListener('click',ev=>{const el=ev.target.closest('[data-a]');if(!el||el.disabled)return;rollDay();const fn=A[el.dataset.a];if(fn)fn(el.dataset,el)}); // a tap just after midnight saves to the new day
+document.addEventListener('click',ev=>{const el=ev.target.closest('[data-a]');if(!el||el.disabled)return;if(rest)unlockAudio();rollDay();const fn=A[el.dataset.a];if(fn)fn(el.dataset,el)}); // a tap just after midnight saves to the new day
 document.addEventListener('input',ev=>{
   const t=ev.target;
   if(t.id==='ukey'){S.settings.usdaKey=t.value.trim();save();refreshLead()}
@@ -2329,9 +2481,12 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeo
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)rollDay()});
 if(window.addEventListener)for(const type of ['pageshow','focus'])window.addEventListener(type,rollDay);
 setInterval(rollDay,1000); // while the app is open
+document.addEventListener('visibilitychange',()=>{noWake=false;restPaint()});
+setInterval(restPaint,250);
 
-load();render();
+load();rest=restLoad();render();
 if('ResizeObserver' in window)new ResizeObserver(()=>document.documentElement.style.setProperty('--bar',$('#bar').offsetHeight+'px')).observe($('#bar'));
+if('ResizeObserver' in window)new ResizeObserver(()=>document.documentElement.style.setProperty('--rest',$('#rest').offsetHeight+8+'px')).observe($('#rest'));
 if(window.addEventListener)window.addEventListener('resize',()=>{if(ui.tab==='progress'&&chartWidth()!==chartW)render()}); // the chart is drawn at its real width
 (navigator.storage&&navigator.storage.persist?navigator.storage.persist().catch(()=>{}):Promise.resolve()).then(snapInfo);
 if(fresh)snapList().then(sn=>{if(sn.length&&!hasData()){ui.recover=sn[0];if(ui.tab==='today'&&!document.body.classList.contains('sheet'))render()}}).catch(()=>{});
