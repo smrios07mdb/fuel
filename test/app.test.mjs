@@ -759,6 +759,19 @@ test('a file that is not a whole training program changes nothing', async () => 
     'a cycle naming no plan': p => { p.cycles[0].plan = 'missing'; },
     'a ramp with too few steps': p => { p.warmup.ramp['2'].pop(); },
     'a guide that is not text': p => { p.guide = {}; },
+    'an exercise rest of nothing': p => { p.exercises['wobble-press'].rest = 0; },
+    'a muscle share that is text': p => { p.exercises['wobble-press'].volume.Imaginary = '1'; },
+    'a swap flag that is text': p => { p.exercises['teapot-row'].swap = 'no'; },
+    'history of an exercise the file does not have': p => { p.history.ghost = p.history['wobble-press']; },
+    'history with no sets': p => { p.history['wobble-press'].sets = []; },
+    'a history load that is text': p => { p.history['wobble-press'].sets[0].load = '25'; },
+    'a weekly target that is text': p => { p.volume.target = '12'; },
+    'a warm-up rounding of nothing': p => { p.warmup.roundTo = 0; },
+    'a warm-up rest that is text': p => { p.warmup.rest.between = '35'; },
+    'a flag that is not text': p => { p.plans.usual[0].slots[0].flag = 1; },
+    'a slot estimate of nothing': p => { p.plans.usual[0].slots[0].minutes = 0; },
+    'a day tag that is not text': p => { p.plans.usual[0].tag = 1; },
+    'a phase that is not text': p => { p.cycles[0].phase = 1; },
   };
   const files = Object.entries(damage).map(([name, hurt]) => { const p = JSON.parse(PROGRAM_A); hurt(p); return [name, JSON.stringify(p)]; });
   files.push(['cut off half way', PROGRAM_A.slice(0, PROGRAM_A.length / 2)], ['a Fuel backup', saved], ['a list', '[1]'], ['empty', '']);
@@ -794,6 +807,7 @@ test('a backup with damaged training is refused whole', async () => {
     'a program under another id': t => { t.blocks['made-up-a'].program.block = 'x'; },
     'a damaged program': t => { delete t.blocks['made-up-a'].program.cycles; },
     'a skip for no slot': t => { t.blocks['made-up-a'].skips = { first: true }; },
+    'a cycle on screen that is text': t => { t.blocks['made-up-a'].cycle = '1'; },
   };
   for (const [name, hurt] of Object.entries(damage)) {
     const j = JSON.parse(good);
@@ -821,4 +835,35 @@ test('training alone counts as own data: erase shows it, takes it, and Undo brin
   assert.equal(training(app), null);
   await app.tap('undo');
   assert.deepEqual(training(openApp(app.localStorage)), mine);
+});
+
+test('every part of a program is kept, and ids with a colon and the cycle on screen survive a backup', async () => {
+  const app = await withTwoBlocks();
+  assert.deepEqual(training(app).blocks['made-up-a'].program, JSON.parse(PROGRAM_A));
+  assert.equal(training(app).blocks['made-up-a'].cycle, 0);
+  app.run(`Object.assign(S.training.blocks['made-up-a'], { cycle: 2, swaps: { '0|0|1': 'alt:mop-twirl' }, rest: { 'alt:mop-twirl': 45 } }); save()`);
+  const mine = training(app);
+  await app.tap('tab', { t: 'settings' });
+  await app.tap('sp', { p: 'backup' });
+  await app.tap('export');
+  const other = openApp();
+  await importFile(other, await app.shared.text());
+  assert.deepEqual(training(openApp(other.localStorage)), mine);
+});
+
+test('a history number may be left out when it was blank', async () => {
+  const p = JSON.parse(PROGRAM_A);
+  delete p.history['wobble-press'].sets[0].load;
+  delete p.history['wobble-press'].sets[1].reps;
+  const app = openApp();
+  await loadProgram(app, JSON.stringify(p));
+  assert.deepEqual(training(openApp(app.localStorage)).blocks['made-up-a'].program, p);
+});
+
+test('training saved without a cycle on screen starts at the first cycle', async () => {
+  const app = await withTwoBlocks();
+  const j = JSON.parse(app.localStorage.getItem('fuel.v1'));
+  delete j.training.blocks['made-up-a'].cycle;
+  app.localStorage.setItem('fuel.v1', JSON.stringify(j));
+  assert.equal(training(openApp(app.localStorage)).blocks['made-up-a'].cycle, 0);
 });

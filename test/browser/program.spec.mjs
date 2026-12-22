@@ -138,3 +138,17 @@ test('erase removes training, and Undo brings it back', async ({ context }) => {
   await openTraining(page);
   await expectBothBlocks(page);
 });
+
+test('the cycle on screen and a swap to an id with a colon are still there after a reload', async ({ context }) => {
+  const page = await twoBlocks(context);
+  await page.evaluate(() => {
+    Object.assign(S.training.blocks['made-up-a'], { cycle: 2, swaps: { '0|0|1': 'alt:mop-twirl' } });
+    save();
+  });
+  await page.reload();
+  const a = (await training(page)).blocks['made-up-a'];
+  expect([a.cycle, a.swaps['0|0|1'], a.program.exercises['alt:mop-twirl'].name]).toEqual([2, 'alt:mop-twirl', 'Mop twirl']);
+  await openTraining(page);
+  await expectBothBlocks(page);
+});
+

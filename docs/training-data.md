@@ -10,7 +10,7 @@ The app ships with no program, rules, warm-up steps or guide. They all come from
 
 One JSON file describes one block. A file that breaks any rule below is refused whole: "This is not a training program file. Nothing was changed."
 
-A **name** below is 1 to 64 letters, digits, `-` or `_`, starting with a letter or digit. Fields marked * are required. Extra fields are allowed and ignored.
+A **name** below is 1 to 64 letters, digits, `-`, `_` or `:`, starting with a letter or digit. Fields marked * are required. Extra fields are allowed and ignored.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -19,18 +19,33 @@ A **name** below is 1 to 64 letters, digits, `-` or `_`, starting with a letter 
 | `block` * | name | the block id. Loading the same id again updates that block |
 | `name` * | text | shown on screen |
 | `mark` | text, number or `null` | tells which old backups belong to this block: the value they carry, or `null` (or no field) for backups that carry no mark |
-| `unit` * | `"lb"` or `"kg"` | unit of every load step in this file |
+| `unit` * | `"lb"` or `"kg"` | unit of every load in this file: steps, warm-up rounding and history |
 | `exercises` * | object, by name | every exercise the file uses, and any offered only as a swap |
 | `rules` * | object, by name | progression rules |
 | `plans` * | object, by name | lists of training days |
 | `cycles` * | list, at least 1 | the block in order |
 | `warmup` | object | warm-up steps |
 | `minuteCap` | number above 0 | longest a workout should take |
+| `history` | object, by exercise name | sets logged before this block |
+| `volume` | object | how weekly sets per muscle are counted |
 | `guide` | text | plain text, shown as written |
 
 ### Exercise
 
-`name` * (text). Optional: `muscles` (list of text, main one first), `equipment` (text), `rank` (number, higher is offered first as a swap), `cue` (text).
+`name` * (text).
+
+| Optional field | Type | Meaning |
+| --- | --- | --- |
+| `muscles` | list of text | main one first |
+| `equipment` | text | what it needs |
+| `rank` | number | higher is offered first as a swap |
+| `rankNote` | text | where the rank comes from, shown with it: `"Shelf pick"` |
+| `standsFor` | text | the exercise it takes the place of: `"Sofa lift"` |
+| `inProgram` | `true` or `false` | the program's author lists it, so the swap list can mark it |
+| `swap` | `true` or `false` | `false`: never offered as a swap |
+| `rest` | seconds | used in place of a slot's `rest` wherever this exercise is, until changed on the phone |
+| `volume` | object, muscle to number above 0 | how much of one set counts for each muscle: `{"Imaginary": 1, "Pretend": 0.5}` |
+| `cue` | text | how to do it |
 
 ### Rule
 
@@ -45,9 +60,11 @@ A **name** below is 1 to 64 letters, digits, `-` or `_`, starting with a letter 
 
 A cycle with `hold` overrides every rule: loads stay.
 
+A slot without `step` has no load to add, so give it a `reps` rule.
+
 ### Plan and day
 
-A plan is a list of days, at least 1. A day has `name` *, `slots` * (at least 1) and an optional `minutes` (estimate).
+A plan is a list of days, at least 1. A day has `name` * and `slots` * (at least 1). Optional: `minutes` (estimate), `tag` (a label such as `"K"`) and `short` (a shorter name).
 
 ### Slot
 
@@ -65,17 +82,45 @@ A plan is a list of days, at least 1. A day has `name` *, `slots` * (at least 1)
 | `warmups` | `{"min","usual","max"}`, whole numbers from 1 | how many warm-up sets: the allowed range and the usual count |
 | `superset` | text | two slots of a day with the same text alternate |
 | `technique`, `note` | text | shown with the slot |
+| `restText` | text | the rest as the program words it, shown instead of the seconds: `"about a kettle boil"` |
+| `flag` | text | a warning or marker shown on the slot: `"Mind the lamp"` |
+| `minutes` | number above 0 | estimate for this slot |
 
 ### Cycle
 
-`plan` * (name in `plans`). Optional: `name`, `note`, `hold` (`true` for a cycle where loads do not go up).
+`plan` * (name in `plans`). Optional: `name`, `note`, `phase` (a short label shared by several cycles, such as `"Settling in"`), `hold` (`true` for a cycle where loads do not go up).
 
 ### Warm-up
 
-Both parts are optional.
+All parts are optional.
 
-- `general`: list of `{"text" *, "amount"}`, done once per workout.
+- `general`: list of `{"text" *, "amount", "optional"}`, done once per workout. It counts as done without the steps marked `"optional": true`.
 - `ramp`: warm-up sets before an exercise. Keys `"1"` to `"9"` are the number of warm-up sets, and each holds that many `{"percent" *, "reps" *}`: the percent of the working load, and reps as text.
+- `roundTo`: a number in `unit`. Warm-up loads are rounded to the nearest multiple of it, and are never below it.
+- `rest`: `{"between", "last"}` in seconds. Ticking a warm-up set starts this rest: `between` before the next warm-up set, `last` before the first working set.
+
+### History
+
+Sets done before the block, so its first cycle has something to work from. Each key is a name in `exercises`. A value is `{"label", "sets" *}`: `label` says where the sets are from, and `sets` is at least one `{"load", "reps"}`. Loads are in `unit`. Either number is `null` or left out when it was blank. History is used for an exercise until this block has a log of it.
+
+```
+"history": { "wobble-press": { "label": "Attic block, cycle 4", "sets": [{ "load": 25, "reps": 9 }, { "load": null, "reps": 8 }] } }
+```
+
+### Weekly volume
+
+A set counts for each muscle by the exercise's `volume`. A swapped exercise without `volume` counts as the programmed one. `volume` at the top of the file says how to show the totals. All its parts are optional.
+
+| Field | Meaning |
+| --- | --- |
+| `cycleDays` | days a cycle really takes, to turn a cycle's sets into sets a week |
+| `target` | sets a week to aim for |
+| `low` | below this a muscle is marked as short |
+| `muscles` | the muscles to list, in order |
+
+```
+"volume": { "cycleDays": 8.5, "target": 12, "low": 6, "muscles": ["Imaginary", "Pretend"] }
+```
 
 ## How training is stored
 
@@ -87,6 +132,7 @@ training: {
   blocks: {
     <block id>: {
       program:      the program file as loaded
+      cycle:        0    the cycle on screen
       sets:         []   logged sets
       times:        {}   "cycle|day"      -> {start, end}   milliseconds since 1970
       skips:        {}   "cycle|day|slot" -> true
@@ -104,6 +150,23 @@ training: {
 
 `cycle`, `day`, `slot` and `set` count from 0: the place in `cycles`, in that cycle's plan, in that day's `slots`, and among that slot's sets.
 
+A made-up block with something in each part:
+
+```
+{ "program": { ... }, "cycle": 1,
+  "sets": [{ "block": "made-up-a", "cycle": 0, "day": 0, "slot": 0, "set": 0, "exercise": "wobble-press",
+             "name": "Wobble press", "weight": 20, "reps": 9, "done": true, "date": "2030-01-15" }],
+  "times": { "0|0": { "start": 1894700000000, "end": 1894702400000 } },
+  "skips": { "0|0|1": true },
+  "swaps": { "0|1|0": "alt:mop-twirl" },
+  "order": { "0|0": [1, 0] },
+  "rest": { "wobble-press": 105 },
+  "steps": { "wobble-press": 2.5 },
+  "warmTicks": { "0|0|0": [true, false] },
+  "generalTicks": { "0|0": [true, false] },
+  "warmCounts": { "0|0|0": 2 } }
+```
+
 A set:
 
 | Field | Type |
@@ -117,7 +180,32 @@ A set:
 | `done` | the tick |
 | `date` | `yyyy-MM-dd`, or `null` if unknown |
 
-Weights are always kg in storage. `unit` in a program only says how to read the file's steps.
+Weights are always kg in storage. `unit` in a program only says how to read the file's loads: steps, rounding and history.
+
+## Data from an older tracker
+
+An older single-page tracker kept its program inside the page and its logs in one saved object. This is where each kind of data goes. Fuel does not read such backups yet.
+
+| Kind of data | Where it goes |
+| --- | --- |
+| Exercises, swap options, rules, plans, cycles, phases, warm-up steps, time limit, guide | the program file |
+| Last sets of the block before, rest times carried into the block, muscle shares | `history`, exercise `rest`, `volume` |
+| Cycle on screen | `cycle` |
+| Sets with load, reps and tick | `sets` |
+| Start and end of each workout | `times` |
+| Skipped slots, swaps, changed exercise order | `skips`, `swaps`, `order` |
+| Changed rest times and load steps | `rest`, `steps` |
+| Warm-up ticks, general warm-up ticks, chosen number of warm-up sets | `warmTicks`, `generalTicks`, `warmCounts` |
+| Which block a backup is from | `mark` in the program file |
+| Version of the old saved object | not kept |
+| Time of the last change, used to sync | not kept |
+| Sync address and password | not kept: Fuel does not sync training |
+
+Three differences matter when bringing old logs in:
+
+- Old logs hold loads and reps as text, often blank. A blank is `null`.
+- Old logs have no date on a set. It comes from the workout's start time, or is `null`.
+- An old changed order may name only the first slot of a superset. `order` lists every slot.
 
 ## What happens to training
 
