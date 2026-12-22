@@ -1154,3 +1154,39 @@ test('the running rest is not part of the data, and goes when its set is no long
   await replace(app);
   assert.equal(running(), null);
 });
+
+const focused = app => app.screen().match(/<h1>(.*?)<\/h1>/)[1];
+
+test('focus mode opens on the next unfinished exercise in the order set, and steps one at a time', async () => {
+  const app = await withTwoBlocks();
+  freshBlockA(app);
+  await onTrain(app);
+  await app.tap('focusOn');
+  assert.equal(focused(app), 'Wobble press');
+  await app.tap('focusStep', { n: '1' });
+  assert.equal(focused(app), 'Teapot row');
+  await app.tap('focusStep', { n: '1' });
+  assert.equal(focused(app), 'Teapot row', 'none past the last');
+  await app.tap('focusStep', { n: '-1' });
+  assert.equal(focused(app), 'Wobble press');
+  await app.tap('focusOff');
+
+  await app.tap('trMove', { s: '1', n: '-1' });
+  await app.tap('focusOn');
+  assert.equal(focused(app), 'Teapot row');
+});
+
+test('the last set of the day shows Workout done with the sets and the minutes', async () => {
+  const app = await withTwoBlocks();
+  freshBlockA(app);
+  setClock(app, '2030-01-15T12:00:00');
+  await onTrain(app);
+  await app.tap('focusOn');
+  for (const i of ['0', '1', '2']) await app.tap('trTick', { s: '0', i });
+  assert.equal(focused(app), 'Teapot row', 'a finished exercise moves on by itself');
+  await app.tap('trTick', { s: '1', i: '0' });
+  assert.doesNotMatch(app.screen(), /Workout done/);
+  setClock(app, '2030-01-15T12:42:00');
+  await app.tap('trTick', { s: '1', i: '1' });
+  assert.match(app.screen(), /Workout done<\/h2><p class="ans">5 sets · 42 minutes</);
+});
