@@ -286,8 +286,8 @@ function seed(){
 let S,fresh=false,snapT=0;
 /* saved data that cannot be read is copied to its own name and never written over.
    bad = {text, k: the name it is kept under, or null if storage refused the copy}, while the bar offers it */
-const BAD=LS+'.unreadable', BAD_OPEN=BAD+'.open';
-let bad=null,barHtml='';
+const BAD=LS+'.unreadable', BAD_OPEN=BAD+'.open', BAD_DAY=BAD+'.day';
+let bad=null,badDay='',barHtml='';
 function keepAside(text){
   try{
     let k=BAD,old;
@@ -298,6 +298,9 @@ function keepAside(text){
   }catch(e){return null}
 }
 function closeBad(){bad=null;try{localStorage.removeItem(BAD_OPEN)}catch(e){}showBar()} // the kept copy itself stays
+function keptKeys(){ // every kept copy, oldest first
+  const out=[];try{for(let k=BAD;localStorage.getItem(k)!==null;k=BAD+'.'+out.length)out.push(k)}catch(e){}return out;
+}
 function load(){
   let raw=null,open=null,j=null;
   try{raw=localStorage.getItem(LS);open=localStorage.getItem(BAD_OPEN)}catch(e){}
@@ -305,8 +308,12 @@ function load(){
   if(j&&Array.isArray(j.foods))S=j;
   else{
     S=seed();
-    if(raw===null)fresh=true;else bad={text:raw,k:keepAside(raw)}; // nothing is saved over it until there is a change
+    if(raw===null)fresh=true;
+    else{ // nothing is saved over it until there is a change
+      bad={text:raw,k:keepAside(raw)};badDay=today();try{localStorage.setItem(BAD_DAY,badDay)}catch(e){}
+    }
   }
+  try{badDay=badDay||localStorage.getItem(BAD_DAY)||''}catch(e){}
   if(!bad&&open){const text=localStorage.getItem(open);if(text!==null)bad={text,k:open}} // still unanswered from an earlier open
   normalize();
   if(fresh)save();
@@ -609,10 +616,12 @@ function idb(mode,fn){
 const snapList=async()=>((await idb('readonly',st=>st.getAll()))||[]).sort((a,b)=>b.t-a.t);
 async function snapshot(why){
   if(why?!hasOwn():!hasData())return; // before an erase, import or restore, keep settings and saved meals too
-  // while unreadable data is unanswered, the older snapshots are the way back: none is replaced or dropped
-  const rec={k:why?'pre-'+Date.now():(bad?'new-':'auto-')+today(),t:Date.now(),why:why||'',days:Object.keys(S.log).filter(k=>entries(k).length).length,data:JSON.stringify(S)};
+  // unreadable data makes the older snapshots the way back: while its notice is open, and for the rest of that day,
+  // automatic ones go under their own name, and only those are cleaned up while the notice is open
+  const rec={k:why?'pre-'+Date.now():(bad||badDay===today()?'new-':'auto-')+today(),t:Date.now(),why:why||'',days:Object.keys(S.log).filter(k=>entries(k).length).length,data:JSON.stringify(S)};
   await idb('readwrite',st=>st.put(rec));
-  const all=bad?[]:await snapList(),drop=all.filter(x=>x.why).slice(SNAP_PRE).concat(all.filter(x=>!x.why).slice(SNAP_AUTO));
+  const all=await snapList(),drop=bad?all.filter(x=>x.k.startsWith('new-')).slice(SNAP_AUTO)
+    :all.filter(x=>x.why).slice(SNAP_PRE).concat(all.filter(x=>!x.why).slice(SNAP_AUTO));
   if(drop.length)await idb('readwrite',st=>{drop.forEach(x=>st.delete(x.k))});
   snapInfo();
 }
@@ -1141,10 +1150,15 @@ const SP={
     <button class="btn full" data-a="snaps">Restore a snapshot</button>
     <p class="note">Your data lives only on this phone. Back up now opens the share sheet: choose Save to Files, then iCloud Drive.</p>
     <p class="note">Fuel also keeps snapshots here for the last 7 days you used it, and before each erase, import or restore. Clearing Safari data or deleting the app removes them.</p>
+    ${keptSec()}
     <div style="margin-top:28px">${sech('Erase')}<button class="btn dan full" data-a="reset">Erase all data</button></div>
     <input type="file" id="imp" accept="application/json,.json" style="display:none">
     </div>`]
 };
+function keptSec(){
+  const ks=keptKeys();if(!ks.length)return '';
+  return `<div style="margin-top:16px">${sech('Unreadable data')}<div class="stack"><p class="note">Fuel kept saved data that it could not read. Erase all data does not delete it.</p>${ks.map((k,i)=>`<button class="btn full" data-a="saveBad" data-k="${k}">Save the unreadable file${ks.length>1?' '+(i+1):''}</button>`).join('')}<button class="btn dan full" data-a="delBad">Delete the unreadable data</button></div></div>`;
+}
 function backupText(){
   const ba=backupAge();if(ba===null)return 'No backup file yet.';
   return 'Your last backup was '+shortDate(ymd(new Date(S.meta.lastBackup)))+', '+(ba?plural(ba,'day')+' ago.':'today.');
@@ -1563,14 +1577,23 @@ const A={
     const prev=S.meta.lastBackup;
     S.meta.lastBackup=Date.now(); // stamped into the file too, so a restore knows its own age
     if(!await shareFile('fuel-backup-'+today()+'.json',JSON.stringify(S),'application/json')){S.meta.lastBackup=prev;return}
-    save();render();done('Backup saved');
+    save();render();toast('Backup saved'); // about the file, so it shows even if this save fails
   },
-  retry(){if(save()){render();done('Saved')}else toast('Still not saved. Free up storage or turn off Private Browsing, then try again.')},
-  async saveBad(){
-    if(!await shareFile('fuel-unreadable-'+today()+'.txt',bad.text,'text/plain'))return;
-    let n=0;try{n=(await snapList()).length}catch(e){}
-    if(!n&&bad&&bad.k)closeBad(); // no snapshot to offer, so there is nothing left to do here
+  retry(){
+    if(save()){render();done('Saved')}
+    else toast(bad&&!bad.k?'Still not saved. Tap Save the unreadable file first.':'Still not saved. Free up storage or turn off Private Browsing, then try again.');
+  },
+  async saveBad(d){ // once the text is in a file it is safe: the notice ends and what is on screen is saved
+    const k=d.k,i=keptKeys().indexOf(k),text=k?localStorage.getItem(k):bad.text;
+    if(!await shareFile('fuel-unreadable-'+today()+(i>0?'-'+(i+1):'')+'.txt',text,'text/plain'))return;
+    if(bad&&(!k||k===bad.k)){closeBad();save();render()}
     toast('File saved');
+  },
+  delBad(d,el){
+    if(!twoTap(el,'delBad','Tap again. This cannot be undone'))return;
+    keptKeys().forEach(k=>localStorage.removeItem(k));
+    if(bad&&bad.k)closeBad(); // a text that never got a copy stays, and so does its notice
+    save();render();done('Unreadable data deleted');
   },
   import(){$('#imp').click()},
   navAdd(){ui.tab='today';ui.date=today();ui.sp=null;window.scrollTo(0,0);render();openPicker('log',slotNow())},
@@ -1587,7 +1610,7 @@ const A={
   async reset(d,el){ // a saved snapshot makes this undoable; without one, ask first
     let kept=false;if(hasOwn())try{await snapshot('before erase');kept=true}catch(e){}
     if(!kept&&!twoTap(el,'reset','Tap again. This cannot be undone'))return;
-    const back=keep();S=seed();if(save())closeBad();render();done('All data erased',back);
+    const back=keep();S=seed();if(save())closeBad();render();done('All data erased'+(keptKeys().length?'. Unreadable data is still on Backup':''),back);
   }
 };
 document.addEventListener('click',ev=>{const el=ev.target.closest('[data-a]');if(!el||el.disabled)return;const fn=A[el.dataset.a];if(fn)fn(el.dataset,el)});

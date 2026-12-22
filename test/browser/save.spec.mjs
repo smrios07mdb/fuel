@@ -67,20 +67,28 @@ test('Try again removes the bar once storage works, and the entry is kept', asyn
   await expect(bar(page)).toBeHidden();
 });
 
-test('damaged saved data is kept unchanged, and a snapshot brings the log back', async ({ context }) => {
+const snapshots = page => page.evaluate(() => snapList().then(all => all.map(x => x.k.split('-')[0]).sort()));
+
+// A phone with one lunch and its snapshot, whose saved data is then damaged.
+async function damagedPhone(context) {
   const page = await setUpPhone(context);
   await pasteLine(page);
-  await expect.poll(() => page.evaluate(() => snapList().then(all => all.length))).toBe(1);
-
+  await expect.poll(() => snapshots(page)).toEqual(['auto']);
   await page.evaluate(text => localStorage.setItem('fuel.v1', text), DAMAGED);
   await page.reload();
+  return page;
+}
+
+async function openBackup(page) {
+  await tab(page, 'Settings');
+  await page.getByRole('button', { name: /^Backup/ }).click();
+}
+
+test('damaged saved data is kept unchanged, and a snapshot brings the log back', async ({ context }) => {
+  const page = await damagedPhone(context);
   await expect(bar(page)).toContainText(UNREADABLE);
   expect(await stored(page, 'fuel.v1')).toBe(DAMAGED);
   expect(await stored(page, 'fuel.v1.unreadable')).toBe(DAMAGED);
-
-  await bar(page).getByRole('button', { name: 'Save the unreadable file' }).click();
-  await expect(page.locator('#toast')).toHaveText('File saved');
-  expect(await page.evaluate(() => window.testShared)).toEqual({ name: 'fuel-unreadable-2030-01-15.txt', text: DAMAGED });
 
   await bar(page).getByRole('button', { name: 'Restore a snapshot' }).click();
   await page.locator('#sheet button.row', { hasText: '1 day logged' }).first().click();
@@ -89,5 +97,27 @@ test('damaged saved data is kept unchanged, and a snapshot brings the log back',
   await page.reload();
   await expect(entry(page)).toHaveCount(1);
   await expect(bar(page)).toBeHidden();
-  expect(await stored(page, 'fuel.v1.unreadable')).toBe(DAMAGED);
+
+  // The kept copy stays reachable after the bar is gone.
+  await openBackup(page);
+  await page.getByRole('button', { name: 'Save the unreadable file' }).click();
+  await expect(page.locator('#toast')).toHaveText('File saved');
+  expect(await page.evaluate(() => window.testShared)).toEqual({ name: 'fuel-unreadable-2030-01-15.txt', text: DAMAGED });
+});
+
+test('saving the unreadable file ends the notice and keeps the new data and the old snapshot', async ({ context }) => {
+  const page = await damagedPhone(context);
+  await pasteLine(page);
+  await expect.poll(() => snapshots(page)).toEqual(['auto', 'new']);
+  await bar(page).getByRole('button', { name: 'Save the unreadable file' }).click();
+  await expect(bar(page)).toBeHidden();
+  await page.reload();
+  await expect(bar(page)).toBeHidden();
+  await expect(entry(page)).toHaveCount(1);
+
+  // Another change the same day does not replace the snapshot from before the damage.
+  await pasteLine(page);
+  await expect(entry(page)).toHaveCount(2);
+  await expect.poll(() => page.evaluate(() => snapList().then(all => all.map(x => JSON.parse(x.data).log['2030-01-15'].entries.length).sort()))).toEqual([1, 2]); // the clock is fixed, so no order by time
+  expect(await snapshots(page)).toEqual(['auto', 'new']);
 });

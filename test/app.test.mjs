@@ -322,6 +322,7 @@ test('the unreadable text can be saved as a file, and importing a backup ends th
   assert.equal(await app.shared.text(), DAMAGED);
   assert.equal(app.bar(), '');
   assert.equal(storage.getItem('fuel.v1.unreadable'), DAMAGED);
+  assert.equal(openApp(storage).bar(), '', 'stays answered after a reload');
 
   const other = memoryStorage();
   other.setItem('fuel.v1', DAMAGED);
@@ -331,6 +332,65 @@ test('the unreadable text can be saved as a file, and importing a backup ends th
   assert.equal(second.bar(), '');
   assert.equal(openApp(other).bar(), '');
   assert.equal(other.getItem('fuel.v1.unreadable'), DAMAGED);
+});
+
+test('unreadable text too large to copy can be saved as a file, and then saving works again', async () => {
+  const storage = memoryStorage();
+  storage.setItem('fuel.v1', DAMAGED);
+  const real = storage.setItem;
+  storage.setItem = (k, v) => { if (k.startsWith('fuel.v1.unreadable') && v === DAMAGED) throw new Error('full'); real(k, v); };
+  const app = openApp(storage);
+  const backup = JSON.stringify({ ...openApp().json('S'), targets: { kcal: 2000 } });
+  app.fire('change', { id: 'imp', files: [new File([backup], 'fuel-backup.json')], dataset: {} });
+  await app.reading;
+  await app.tap('retry');
+  assert.equal(storage.getItem('fuel.v1'), DAMAGED, 'no copy, so not written over');
+  assert.match(text(app, '#toast'), /Save the unreadable file first/);
+
+  await app.tap('saveBad');
+  assert.equal(await app.shared.text(), DAMAGED);
+  assert.equal(app.bar(), '');
+  assert.equal(openApp(storage).run('S.targets.kcal'), 2000);
+  assert.equal(openApp(storage).bar(), '');
+});
+
+test('kept copies can be saved and deleted on Backup, and erase says they remain', async () => {
+  const storage = memoryStorage();
+  storage.setItem('fuel.v1', DAMAGED);
+  openApp(storage);
+  storage.setItem('fuel.v1', '[1]');
+  const app = openApp(storage);
+  await logByPaste(app, LINES);
+  await app.tap('saveBad'); // the notice ends, the copies stay
+
+  await app.tap('tab', { t: 'settings' });
+  await app.tap('sp', { p: 'backup' });
+  assert.match(app.screen(), /Save the unreadable file 1[\s\S]*Save the unreadable file 2/);
+  await app.tap('saveBad', { k: 'fuel.v1.unreadable' });
+  assert.equal(await app.shared.text(), DAMAGED);
+
+  await app.tap('reset');
+  await app.tap('reset');
+  assert.match(text(app, '#toast'), /Unreadable data is still on Backup/);
+  assert.equal(storage.getItem('fuel.v1.unreadable.1'), '[1]');
+
+  await app.tap('delBad');
+  assert.equal(storage.getItem('fuel.v1.unreadable'), DAMAGED, 'the first tap only asks');
+  await app.tap('delBad');
+  assert.equal(storage.getItem('fuel.v1.unreadable'), null);
+  assert.equal(storage.getItem('fuel.v1.unreadable.1'), null);
+  assert.doesNotMatch(app.screen(), /unreadable/);
+});
+
+test('Back up now on the failed-save bar says the file was saved', async () => {
+  const storage = memoryStorage();
+  const app = openApp(storage);
+  fillUp(storage);
+  await logByPaste(app, LINES);
+  await app.tap('export');
+  assert.ok(app.shared);
+  assert.match(text(app, '#toast'), /Backup saved/);
+  assert.match(app.bar(), /Not saved/);
 });
 
 test('an empty past week leads to a day in that week, not to today', async () => {
