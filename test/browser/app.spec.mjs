@@ -19,7 +19,7 @@ async function openBackup(page) {
 test('the page loads with no errors and every tab opens', async ({ context }) => {
   const page = await setUpPhone(context);
   await expect(page.locator('#sum')).toContainText('kcal left');
-  for (const [name, heading] of [['Foods', 'Foods'], ['Progress', 'Progress'], ['Settings', 'Settings']]) {
+  for (const [name, heading] of [['Foods', 'Foods'], ['Train', 'Train'], ['Progress', 'Progress'], ['Settings', 'Settings']]) {
     await tab(page, name);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(heading);
   }

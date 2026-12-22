@@ -50,7 +50,13 @@ export async function setUpPhone(context, { at } = {}) {
   return page;
 }
 
-export const tab = (page, name) => page.locator('nav').getByRole('button', { name }).click();
+const navTo = (page, name) => page.locator('nav').getByRole('button', { name }).click();
+// Settings has no tab: it opens from the gear at the top of Today.
+export async function tab(page, name) {
+  if (name !== 'Settings') return navTo(page, name);
+  await navTo(page, 'Today');
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+}
 export const entry = page => page.locator('button.row', { hasText: 'Test stew' });
 
 // Fills the phone with two made-up weeks up to `day`, which shows every kind of row, chip, bar and chart:

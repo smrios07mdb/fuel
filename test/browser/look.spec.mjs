@@ -113,6 +113,16 @@ async function everyTab(page) {
     await page.locator('.seg.views').getByRole('button', { name: view }).click();
     await check(page, 'Progress, ' + view);
   }
+  await tab(page, 'Train');
+  await check(page, 'Train');
+  if (await page.locator('.exh').count()) {
+    await page.locator('.exh').first().click();
+    await check(page, 'Train, notes opened');
+    await page.locator('.tick').first().click();
+    await check(page, 'Train, a set ticked');
+    await page.getByRole('button', { name: 'Skip exercise' }).first().click();
+    await check(page, 'Train, an exercise skipped');
+  }
   await tab(page, 'Settings');
   await check(page, 'Settings');
   for (const id of ['targets', 'profile', 'health', 'chat', 'usda', 'backup', 'training']) {

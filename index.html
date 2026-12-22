@@ -256,6 +256,30 @@ nav .fab svg{width:28px;height:28px}
 #nb{position:absolute;top:2px;left:50%;margin-left:12px;display:none;min-width:20px;padding:0 4px;text-align:center;font-style:normal}
 #nb.on{display:block}
 
+/* Train: the day picker, exercise cards and set rows. A gear on Today opens Settings */
+.gear svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.days{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:22px}
+.daypick{min-height:var(--row);padding:6px 2px;border:var(--line);border-radius:var(--r-field);background:var(--card);font-size:var(--f-note);font-weight:500;line-height:1.2;overflow-wrap:anywhere}
+.daypick .micro{display:block}
+.daypick.full{background:var(--lime)}
+.daypick.full .micro{color:var(--ink-on)}
+.daypick.on{background:var(--ink);color:var(--white)}
+.daypick.on .micro{color:var(--white)}
+.ex{margin-bottom:16px;overflow-wrap:anywhere}
+.ex h2{font-size:var(--f-title);line-height:1.2;margin:0}
+.exh{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:var(--tap);text-align:left}
+.exh .chev{flex:none;width:12px}
+.exh[aria-expanded=true] .chev{transform:rotate(90deg)}
+.ex .note{margin:4px 0}
+.ex .chip{white-space:normal}
+.sethead,.set{display:grid;grid-template-columns:44px minmax(0,1fr) minmax(0,1fr) var(--tap);align-items:center;gap:10px}
+.sethead{margin-top:10px;padding-bottom:4px}
+.set{padding:8px 0;border-top:var(--dash)}
+.set .tick:not(.on){border-style:dashed}
+.set .tick.on{background:var(--lime)}
+.ex .btns{margin-top:8px}
+.guide{margin:0;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+
 /* sheets */
 #scrim{position:fixed;inset:0;background:var(--ink);opacity:.6;z-index:10;display:none}
 #sheet{position:fixed;left:0;right:0;bottom:0;z-index:11;max-width:520px;margin:0 auto;display:none;flex-direction:column;background:var(--page);border:var(--line);border-bottom:0;border-radius:var(--r-card) var(--r-card) 0 0;max-height:92vh;max-height:92dvh}
@@ -291,8 +315,8 @@ body.barred #sheet{max-height:calc(92vh - var(--bar,0px))}
   <button data-a="tab" data-t="today"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></span>Today<i id="nb" class="chip sun"></i></button>
   <button data-a="tab" data-t="foods"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16a8 8 0 0 1-16 0zM9 8c0-1.6 1.2-2 1.2-3.6M14 8c0-1.6 1.2-2 1.2-3.6"/></svg></span>Foods</button>
   <button class="btn fab" data-a="navAdd" aria-label="Log food"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button data-a="tab" data-t="train"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12"/></svg></span>Train</button>
   <button data-a="tab" data-t="progress"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17l5-5 4 3 7-8M15 7h5v5"/></svg></span>Progress</button>
-  <button data-a="tab" data-t="settings"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/></svg></span>Settings</button>
 </div></nav>
 <div id="scrim" data-a="close"></div>
 <div id="sheet" role="dialog" aria-modal="true" aria-labelledby="shttl"></div>
@@ -823,7 +847,7 @@ function okTraining(t){
   const at=n=>k=>new RegExp('^\\d+'+'\\|\\d+'.repeat(n-1)+'$').test(k),day=at(2),slot=at(3);
   const orNull=ok=>x=>x===null||ok(x);
   const set=x=>isObj(x)&&isKey(x.block)&&isIndex(x.cycle)&&isIndex(x.day)&&isIndex(x.slot)&&isIndex(x.set)&&isKey(x.exercise)&&isStr(x.name)
-    &&orNull(isNum)(x.weight)&&orNull(isNum)(x.reps)&&isBool(x.done)&&orNull(d=>isStr(d)&&/^\d{4}-\d{2}-\d{2}$/.test(d))(x.date);
+    &&orNull(isNum)(x.weight)&&orNull(isNum)(x.reps)&&isBool(x.done)&&orNull(d=>isStr(d)&&/^\d{4}-\d{2}-\d{2}$/.test(d))(x.date)&&opt(x.at,isNum);
   const block=b=>isObj(b)&&okProgram(b.program)&&opt(b.cycle,isIndex)&&opt(b.sets,a=>list(a,set))
     &&opt(b.times,o=>keyed(o,v=>isObj(v)&&isNum(v.start)&&isNum(v.end),day))&&opt(b.skips,o=>keyed(o,isBool,slot))&&opt(b.swaps,o=>keyed(o,isKey,slot))
     &&opt(b.order,o=>keyed(o,a=>list(a,isIndex),day))&&opt(b.rest,o=>keyed(o,isPos))&&opt(b.steps,o=>keyed(o,isNum))
@@ -982,10 +1006,10 @@ function weekText(start){
 let io=null,pinHtml='';
 function render(){
   syncGoal();
-  document.querySelectorAll('nav button[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===ui.tab));
+  document.querySelectorAll('nav button[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===(ui.tab==='settings'?'today':ui.tab))); // Settings is reached from Today
   const miss=missing(today()).length,nb=$('#nb');nb.textContent=miss||'';nb.classList.toggle('on',!!miss);nb.setAttribute('aria-label',miss?miss+' missing':'');
   pinHtml='';
-  $('#app').innerHTML=({today:vToday,foods:vFoods,progress:vProgress,settings:vSettings})[ui.tab]();
+  $('#app').innerHTML=({today:vToday,foods:vFoods,train:vTrain,progress:vProgress,settings:vSettings})[ui.tab]();
   if(ui.tab==='progress')bindChart();
   bindPin();
 }
@@ -1063,13 +1087,14 @@ function slotRows(k,s,es){ // a saved meal logged as a group shows as one row th
   }
   return h;
 }
+const GEAR='<button class="btn round gear" data-a="tab" data-t="settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></svg></button>';
 function vToday(){
   const k=ui.date,all=entries(k),t=sum(all),T=S.targets,isToday=k===today(),d=S.log[k]||{};
   const td=tdee(),hb=healthTotal(k),burn=hb?(td.calibrated?hb*td.factor:hb):0,left=T.kcal-t.kcal,over=left<0,w=weekSoFar(k);
   const meter=(v,tg,cls)=>`<div class="meter"><i${cls?` class="${cls}"`:''} style="width:${tg?clamp(v/tg*100,0,100):0}%"></i></div>`;
   const mac=(l,v,tg)=>`<div class="mrow"><span class="micro">${l}</span><span class="v">${r0(v)}<small> / ${r0(tg)} g</small></span>${meter(v,tg,tg&&r0(v)>r0(tg)?'over':'')}</div>`;
   let h=`<div class="top"><div class="micro">${isToday?'Today':dayDiff(k,today())===1?'Yesterday':'Past day'}${d.complete?' · <span class="chip lime">complete</span>':all.length?' · open':''}</div>
-  <div class="datenav"><button class="btn round" data-a="day" data-n="-1" aria-label="Previous day">‹</button>${isToday?'':'<button class="btn round" data-a="day" data-n="1" aria-label="Next day">›</button>'}<button class="btn round tick${d.complete?' on':''}" data-a="complete" aria-pressed="${!!d.complete}" aria-label="${d.complete?'Day is complete. Tap to reopen':'Mark day complete'}">✓</button></div><h1>${niceDate(k)}</h1></div>`;
+  <div class="datenav"><button class="btn round" data-a="day" data-n="-1" aria-label="Previous day">‹</button>${isToday?'':'<button class="btn round" data-a="day" data-n="1" aria-label="Next day">›</button>'}<button class="btn round tick${d.complete?' on':''}" data-a="complete" aria-pressed="${!!d.complete}" aria-label="${d.complete?'Day is complete. Tap to reopen':'Mark day complete'}">✓</button>${GEAR}</div><h1>${niceDate(k)}</h1></div>`;
   const list=todos(k);h+=lead(list[0].text,list[0].main,list[0].alt);
   h+=`<div id="sum"><div class="heroblock"><div class="headline"><div class="left">${fmt(Math.abs(left))}</div><div class="lu">kcal ${over?'<span class="chip coral">over</span>':'left'}</div></div>${meter(t.kcal,T.kcal,'')}<div class="of"><span class="num">${fmt(t.kcal)}</span> of <span class="num">${fmt(T.kcal)}</span> kcal</div>${burn?`<div class="of">burn <span class="num">${fmt(burn)}</span> kcal</div><div class="of">net <span class="num">${signedK(t.kcal-burn)}</span> kcal</div>`:''}</div>
   <div class="card macros"><div class="mcols">${mac('Protein',t.p,T.p)}${mac('Carbs',t.c,T.c)}${mac('Fat',t.f,T.f)}</div>${weekRow(k,w)}</div></div>`;
@@ -1366,6 +1391,94 @@ function vTraining(){
   return lead(ids.length?plural(ids.length,'training block')+' on this phone.':'No training program yet.',['Load program file','data-a="loadProgram"'])
     +`<div class="stack">${ids.map(card).join('')}<input type="file" id="progfile" accept="application/json,.json" style="display:none"></div>`;
 }
+/* ---------- train ---------- */
+/* ui.tr is the day on screen: {b: block, c: cycle, d: day}. It is picked when the tab is opened and then stays,
+   so ticking the last set or passing midnight does not move the screen */
+const trKey=(...a)=>a.join('|');
+const trDay=(b,c,d)=>b.program.plans[b.program.cycles[c].plan][d];
+const trDays=b=>b.program.cycles.flatMap((x,c)=>b.program.plans[x.plan].map((_,d)=>({c,d})));
+function trSlot(b,c,d,s){ // a slot as it is done: its exercise, its logged sets by number, and whether it is skipped
+  const slot=trDay(b,c,d).slots[s],k=trKey(c,d,s),ex=b.program.exercises,id=hasKey(b.swaps,k)&&hasKey(ex,b.swaps[k])?b.swaps[k]:slot.exercise,logs=[];
+  for(const x of b.sets)if(x.cycle===c&&x.day===d&&x.slot===s&&x.set<99)logs[x.set]=x;
+  return {s,slot,id,ex:ex[id],logs,rows:Math.max(slot.sets,logs.length),done:logs.filter(x=>x&&x.done).length,skip:!!b.skips[k]};
+}
+function trSlots(b,c,d){ // in the order they are done
+  const n=trDay(b,c,d).slots.length,o=b.order[trKey(c,d)]||[],at=s=>{const i=o.indexOf(s);return i<0?n+s:i};
+  return [...Array(n).keys()].sort((x,y)=>at(x)-at(y)).map(s=>trSlot(b,c,d,s));
+}
+const trDone=list=>list.every(x=>x.skip||x.done>=x.slot.sets);
+const trOpen=(b,x)=>!trDone(trSlots(b,x.c,x.d));
+function trStart(b){ // the workout in progress, or the first unfinished day after the furthest one trained
+  const days=trDays(b),last=days.reduce((n,x,i)=>b.sets.some(y=>y.done&&y.cycle===x.c&&y.day===x.d)?i:n,0);
+  return days.slice(last).find(x=>trOpen(b,x))||days.find(x=>trOpen(b,x))||days[days.length-1];
+}
+function trAfter(b,v){ // the next unfinished day after the one on screen, or an earlier one left behind
+  const days=trDays(b),i=days.findIndex(x=>x.c===v.c&&x.d===v.d);
+  return days.slice(i+1).concat(days.slice(0,i)).find(x=>trOpen(b,x));
+}
+function trNow(){ // the day on screen, picked again if the program no longer has it. null with no program
+  let v=ui.tr;const all=blocks(),has=v&&hasKey(all,v.b),b=has&&all[v.b];
+  if(b&&b.program.cycles[v.c]&&trDay(b,v.c,v.d))return v;
+  const id=has?v.b:S.training&&S.training.current;
+  return ui.tr=id?{b:id,...trStart(all[id])}:null;
+}
+function trSet(s,i){ // the record of set i in slot s of the day on screen, made when first needed
+  const v=ui.tr,b=blocks()[v.b];let x=b.sets.find(y=>y.cycle===v.c&&y.day===v.d&&y.slot===s&&y.set===i);
+  if(!x){const q=trSlot(b,v.c,v.d,s);b.sets.push(x={block:v.b,cycle:v.c,day:v.d,slot:s,set:i,exercise:q.id,name:q.ex.name,weight:null,reps:null,done:false,date:null})}
+  return x;
+}
+/* a workout is one day of the program. Its date is the day its first ticked set was done, also past midnight */
+function trToggle(s,i){
+  const v=ui.tr,b=blocks()[v.b],x=trSet(s,i),k=trKey(v.c,v.d),others=b.sets.filter(y=>y!==x&&y.done&&y.cycle===v.c&&y.day===v.d);
+  if(x.done){x.done=false;x.date=null;delete x.at;if(!others.length)delete b.times[k];return}
+  const now=Date.now(),start=others.length&&b.times[k]?b.times[k].start:now,q=trSlot(b,v.c,v.d,s);
+  b.times[k]={start,end:now};
+  Object.assign(x,{exercise:q.id,name:q.ex.name,done:true,at:now,date:(others.find(y=>y.date)||{}).date||ymd(new Date(start))});
+}
+const restText=n=>n<60?n+' sec':Math.floor(n/60)+(n%60?':'+z2(n%60):'')+' min';
+function exCard(b,q,all){
+  const {s,slot,ex,logs,rows}=q,v=ui.tr,name=esc(ex.name),u=wUnit();
+  if(q.skip)return `<div class="card ahead ex" id="ex-${s}"><h2>${name}</h2><p class="note">Skipped.</p><div class="btns"><button class="btn sm" data-a="trBack" data-s="${s}">Bring back</button></div></div>`;
+  const own=b.rest[q.id]||ex.rest,rest=own?restText(own):slot.restText||(slot.rest?restText(slot.rest):'');
+  const open=!!(ui.notes||{})[trKey(v.b,v.c,v.d,s)],pair=slot.superset?all.filter(x=>x.s!==s&&x.slot.superset===slot.superset).map(x=>x.ex.name):[];
+  const notes=[ex.cue,slot.note,'How to progress: '+b.program.rules[slot.rule].text].filter(Boolean);
+  const set=i=>{
+    const x=logs[i]||{},at=`data-s="${s}" data-i="${i}"`,val=n=>n==null?'':Math.round(n*100)/100;
+    return `<div class="set${x.done?' done':''}"><span class="micro">SET ${i+1}</span>
+    <input class="inp" id="w-${s}-${i}" data-tw="weight" ${at} inputmode="decimal" autocomplete="off" aria-label="Weight in ${u}, ${name} set ${i+1}" value="${x.weight==null?'':val(toDisp(x.weight))}">
+    <input class="inp" id="r-${s}-${i}" data-tw="reps" ${at} inputmode="numeric" autocomplete="off" aria-label="Reps, ${name} set ${i+1}" placeholder="${esc((slot.setReps||[])[i]||slot.reps)}" value="${val(x.reps)}">
+    <button class="btn round tick${x.done?' on':''}" data-a="trTick" ${at} aria-pressed="${!!x.done}" aria-label="${name} set ${i+1} done">✓</button></div>`;
+  };
+  return `<div class="card ex" id="ex-${s}"><h2><button class="exh" data-a="trNotes" data-s="${s}" aria-expanded="${open}"><span>${name}</span><span class="chev" aria-hidden="true">›</span></button></h2>
+  <p class="note">${[plural(slot.sets,'set'),esc(slot.reps)+' reps',slot.effort?'effort '+esc(slot.effort):'',rest?'rest '+esc(rest):''].filter(Boolean).join(' · ')}</p>
+  ${slot.flag?`<p class="note"><span class="chip sun">${esc(slot.flag)}</span></p>`:''}${slot.technique?`<p class="note">${esc(slot.technique)}</p>`:''}${pair.length?`<p class="note">Superset: take turns with ${esc(andList(pair))}.</p>`:''}
+  ${open?notes.map(t=>`<p class="note">${esc(t)}</p>`).join(''):''}
+  <div class="sethead" aria-hidden="true"><span></span><span class="micro">Weight (${u})</span><span class="micro">Reps</span><span></span></div>
+  ${[...Array(rows).keys()].map(set).join('')}
+  <div class="btns"><button class="btn sm" data-a="trAdd" data-s="${s}">Add set</button>${rows>slot.sets?`<button class="btn sm" data-a="trRemove" data-s="${s}">Remove set</button>`:''}<button class="btn sm" data-a="trSkip" data-s="${s}">Skip exercise</button></div></div>`;
+}
+function vTrain(){
+  const v=trNow();
+  if(!v)return `<div class="top"><div><h1>Train</h1></div></div>`+lead('No training program yet.',['Load program file','data-a="loadProgram"'])+'<input type="file" id="progfile" accept="application/json,.json" style="display:none">';
+  const b=blocks()[v.b],p=b.program,cy=p.cycles[v.c],day=trDay(b,v.c,v.d),list=trSlots(b,v.c,v.d),ids=Object.keys(blocks());
+  const todo=list.filter(x=>!x.skip),total=todo.reduce((n,x)=>n+x.slot.sets,0),did=todo.reduce((n,x)=>n+Math.min(x.done,x.slot.sets),0),ticked=todo.reduce((n,x)=>n+x.done,0);
+  const nx=todo.find(x=>x.done<x.slot.sets),i=nx&&[...Array(nx.rows).keys()].find(i=>!(nx.logs[i]&&nx.logs[i].done));
+  const first=ticked&&b.sets.find(x=>x.done&&x.date&&x.cycle===v.c&&x.day===v.d),since=first?' Started '+niceDate(first.date)+'.':'';
+  const text=nx?`Next: ${esc(nx.ex.name)}, set ${i+1} of ${nx.rows}. ${did} of ${total} sets logged.`+since
+    :todo.length?`Day done: ${plural(ticked,'set')} logged.`+since:'Every exercise on this day is skipped.';
+  const main=nx?['Go to next set',`data-a="trGo" data-s="${nx.s}" data-i="${i}"`]:trAfter(b,v)?['Open the next day','data-a="trNext"']:null;
+  const chip=(x,d)=>{const l=trSlots(b,v.c,d),full=trDone(l)&&l.some(q=>!q.skip);
+    return `<button class="daypick${full?' full':''}${d===v.d?' on':''}" data-a="trPick" data-d="${d}" aria-pressed="${d===v.d}"><span class="micro">${esc(x.tag||'Day '+(d+1))}${full?' ✓':''}</span>${esc(x.short||x.name)}</button>`};
+  const arrow=(n,label,sign)=>`<button class="btn round" data-a="trCycle" data-n="${n}" aria-label="${label}"${p.cycles[v.c+n]?'':' disabled'}>${sign}</button>`;
+  return `<div class="top"><div class="micro">${esc(p.name)}${v.b===S.training.current?'':' · <span class="chip">Not current</span>'}</div>${p.guide?'<button class="btn sm" data-a="trGuide">Program guide</button>':''}<h1>${esc(day.name)}</h1></div>`
+    +(main?lead(text,main):`<div class="lead"><p>${text}</p></div>`)
+    +(ids.length>1?`<label class="field" style="margin-bottom:16px"><span class="micro">Training block</span><select id="trblock">${ids.map(id=>`<option value="${esc(id)}"${id===v.b?' selected':''}>${esc(blocks()[id].program.name)}${id===S.training.current?' (current)':''}</option>`).join('')}</select></label>`:'')
+    +`<div class="subtop">${arrow(-1,'Previous cycle','‹')}<div><div class="micro">${esc([cy.name,cy.phase,cy.hold?'Loads stay':''].filter(Boolean).join(' · '))}</div><div class="big">Cycle ${v.c+1} of ${p.cycles.length}</div></div>${arrow(1,'Next cycle','›')}</div>`
+    +(cy.note?`<p class="note" style="margin-bottom:12px">${esc(cy.note)}</p>`:'')
+    +`<div class="days">${p.plans[cy.plan].map(chip).join('')}</div>`
+    +list.map(q=>exCard(b,q,list)).join('');
+}
+
 const SP={
   targets:['Targets',()=>{
     const T=S.targets,td=tdee(),u=wUnit(),fld=setFld;
@@ -1448,7 +1561,7 @@ function vSettings(){
     :!hk?lead('Apple Health is not set up yet.',['Set up Health','data-a="sp" data-p="health"'])
     :lead(`Your target is ${fmt(T.kcal)} kcal a day, as of ${shortDate(today())}.`,['Edit targets','data-a="sp" data-p="targets"']);
   const row=(id,sub,bad)=>`<button class="row" data-a="sp" data-p="${id}"><span class="nm">${SP[id][0]}<small>${bad?`<span class="chip sun">${sub}</span>`:sub}</small></span><span class="chev" aria-hidden="true">›</span></button>`;
-  return `<div class="top"><div><h1>Settings</h1></div></div>${top}
+  return `<div class="top"><div><button class="btn sm back" data-a="home">‹ Today</button><h1>Settings</h1></div></div>${top}
   <div class="sec">${sech('You')}<div class="card list">
     ${row('targets',gname+' · '+fmt(T.kcal)+' kcal a day · '+r0(T.p)+' g protein'+(T.goalKg?' · goal '+r1(toDisp(T.goalKg))+' '+u:''))}
     ${row('profile',(P.sex==='f'?'Female':'Male')+' · '+P.age+' years · '+P.heightCm+' cm · weight in '+u)}
@@ -1719,7 +1832,7 @@ async function shareFile(name,text,type){ // share sheet on the phone, a downloa
 
 /* ---------- actions ---------- */
 const A={
-  tab(d){if(d.t==='today')ui.date=today();ui.tab=d.t;ui.q='';ui.sp=null;window.scrollTo(0,0);render()},
+  tab(d){if(d.t==='today')ui.date=today();if(d.t==='train')ui.tr=null;ui.tab=d.t;ui.q='';ui.sp=null;window.scrollTo(0,0);render()},
   day(d){const k=addDays(ui.date,+d.n);if(k>today())return;ui.date=k;render()},
   close(){closeSheet();render()},
   goDay(d){ui.tab='today';ui.date=d.k;window.scrollTo(0,0);render()},
@@ -1904,6 +2017,19 @@ const A={
   pv(d){ui.pv=d.v;window.scrollTo(0,0);render()},
   sp(d){ui.sp=d.p||null;window.scrollTo(0,0);render()},
   editGoal(){ui.tab='settings';ui.sp='targets';window.scrollTo(0,0);render()},
+  home(){ui.tab='today';ui.sp=null;window.scrollTo(0,0);render()},
+  trCycle(d){const v=ui.tr,p=blocks()[v.b].program,c=v.c+ +d.n;if(!p.cycles[c])return;ui.tr={b:v.b,c,d:p.plans[p.cycles[c].plan][v.d]?v.d:0};render()},
+  trPick(d){ui.tr={...ui.tr,d:+d.d};render()},
+  trNext(){const v=ui.tr,x=trAfter(blocks()[v.b],v);if(!x)return;ui.tr={b:v.b,...x};window.scrollTo(0,0);render()},
+  trGo(d){const el=['#w-','#r-'].map(x=>$(x+d.s+'-'+d.i));const to=el.find(x=>!x.value)||el[0];to.scrollIntoView({block:'center'});to.focus({preventScroll:true})},
+  trNotes(d){const v=ui.tr,k=trKey(v.b,v.c,v.d,d.s);ui.notes={...ui.notes,[k]:!(ui.notes||{})[k]};render()},
+  trGuide(){const p=blocks()[ui.tr.b].program;sheet('Program guide',`<div class="stack"><p class="guide">${esc(p.guide)}</p><button class="btn pri full" data-a="close">Done</button></div>`,esc(p.name))},
+  trTick(d){const x=trSlot(blocks()[ui.tr.b],ui.tr.c,ui.tr.d,+d.s).logs[+d.i];undoable(x&&x.done?'Set unchecked':'Set logged',()=>trToggle(+d.s,+d.i))},
+  trAdd(d){const q=trSlot(blocks()[ui.tr.b],ui.tr.c,ui.tr.d,+d.s),last=q.logs[q.rows-1];trSet(q.s,q.rows).weight=last?last.weight:null;save();render()},
+  trRemove(d){const v=ui.tr,s=+d.s,q=trSlot(blocks()[v.b],v.c,v.d,s);if(q.rows<=q.slot.sets)return;
+    undoable('Set removed',()=>{const b=blocks()[v.b];b.sets=b.sets.filter(x=>!(x.cycle===v.c&&x.day===v.d&&x.slot===s&&x.set>=q.rows-1))})},
+  trSkip(d){const v=ui.tr;undoable('Exercise skipped',()=>blocks()[v.b].skips[trKey(v.c,v.d,d.s)]=true)},
+  trBack(d){const v=ui.tr;delete blocks()[v.b].skips[trKey(v.c,v.d,d.s)];save();render()},
   undo(){const f=toast.undo;toast.undo=null;clearTimeout(toast.t);$('#toast').classList.remove('on');if(f)f()},
   reset(){
     askReplace({next:seed(),why:'before erase',erase:true,title:'Erase all data',micro:'Backup',
@@ -1920,6 +2046,10 @@ document.addEventListener('input',ev=>{
   else if(t.id==='pq'){ctx.pick.q=t.value;if(ctx.pick.tab!=='usda'){const l=pickerList();$('#plist').innerHTML=l;$('#pfoot').innerHTML=pickerFoot(l)}}
   else if(t.id==='pl'){textDay(ctx.paste,t.value,ev);$('#plout').innerHTML=pasteOut()}
   else if(t.id==='hp')textDay(ctx.burn,t.value,ev);
+  else if(t.dataset.tw){ // a load or a rep count: kept as typed, without redrawing the field
+    const x=trSet(+t.dataset.s,+t.dataset.i),n=/\d/.test(t.value)?num(t.value):null;
+    x[t.dataset.tw]=n===null||t.dataset.tw==='reps'?n:Math.round(fromDisp(n)*1000)/1000;save();
+  }
   else if(t.id==='amt'){ctx.amt.val=t.value;$('#aout').innerHTML=amtOut()}
   else if(t.dataset.ml!=null){ctx.ml.items[+t.dataset.ml].g=num(t.value);$('#mlout').innerHTML=mlOut()}
   else if(t.dataset.mi!=null||t.id==='ry'||t.id==='rp'){syncMeal();$('#mout').innerHTML=mealOut()} // totals update in place: a redraw here would swallow the tap on Save
@@ -1935,6 +2065,7 @@ document.addEventListener('change',ev=>{
     const p=readProgram(rd.result);if(!p)return toast(BAD_PROGRAM);
     addProgram(p);
   };rd.readAsText(t.files[0]);t.value='';return}
+  if(t.id==='trblock'){if(hasKey(blocks(),t.value)){ui.tr={b:t.value,...trStart(blocks()[t.value])};render()}return}
   if(t.dataset.mi!=null)return;
   if(!t.dataset.set)return;
   const[a,b]=t.dataset.set.split('.');

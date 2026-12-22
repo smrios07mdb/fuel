@@ -867,3 +867,45 @@ test('training saved without a cycle on screen starts at the first cycle', async
   app.localStorage.setItem('fuel.v1', JSON.stringify(j));
   assert.equal(training(openApp(app.localStorage)).blocks['made-up-a'].cycle, 0);
 });
+
+// The clock of one opened app, set by the test. `at` is local time.
+function setClock(app, at) {
+  app.run(`(() => { const Real = globalThis.RealDate || (globalThis.RealDate = Date), now = new Real('${at}').getTime();
+    globalThis.Date = class extends Real { constructor(...a) { if (a.length) super(...a); else super(now); } static now() { return now; } }; })()`);
+}
+const onTrain = async app => { await app.tap('tab', { t: 'train' }); return app.screen(); };
+const loads = (app, block) => training(app).blocks[block].sets.map(x => [x.cycle, x.day, x.slot, x.set, x.done, x.date]);
+
+test('sets ticked before and after midnight keep the day the workout began', async () => {
+  const app = await withTwoBlocks();
+  app.run(`S.training.blocks['made-up-a'].sets = []; S.training.blocks['made-up-b'].sets = []; save()`);
+  setClock(app, '2030-01-15T23:58:00');
+  await onTrain(app);
+  await app.tap('trTick', { s: '0', i: '0' });
+  setClock(app, '2030-01-16T00:05:00');
+  await app.tap('trTick', { s: '0', i: '1' });
+  assert.deepEqual(loads(app, 'made-up-a'), [[0, 0, 0, 0, true, '2030-01-15'], [0, 0, 0, 1, true, '2030-01-15']]);
+  const { sets, times } = training(app).blocks['made-up-a'];
+  assert.deepEqual(times['0|0'], { start: sets[0].at, end: sets[1].at });
+  assert.equal(sets[1].at - sets[0].at, 7 * 60 * 1000, 'each set keeps the moment it was ticked');
+
+  // with every tick taken back, the next one starts the workout again
+  await app.tap('trTick', { s: '0', i: '0' });
+  await app.tap('trTick', { s: '0', i: '1' });
+  assert.deepEqual(training(app).blocks['made-up-a'].times, {});
+  await app.tap('trTick', { s: '0', i: '0' });
+  assert.equal(training(app).blocks['made-up-a'].sets[0].date, '2030-01-16');
+});
+
+test('Train opens on the next unfinished day, after the furthest one trained', async () => {
+  const app = await withTwoBlocks();
+  app.run(`S.training.blocks['made-up-a'].sets = []; save()`);
+  const heading = async () => (await onTrain(app)).match(/<h1>(.*?)<\/h1>/)[1];
+  assert.equal(await heading(), 'Kitchen day');
+  app.run(`const b = S.training.blocks['made-up-a'];
+    b.sets = [0, 1].map(i => ({ block: 'made-up-a', cycle: 0, day: 1, slot: 0, set: i, exercise: 'sofa-lift', name: 'Sofa lift', weight: null, reps: 9, done: true, date: '2030-01-15' }))`);
+  assert.match(await onTrain(app), /Cycle 2 of 3/, 'the day before it was left out, and does not pull the screen back');
+  assert.equal(await heading(), 'Kitchen day');
+  app.run(`b.program.cycles.forEach((c, i) => b.program.plans[c.plan].forEach((d, j) => d.slots.forEach((x, s) => { b.skips[i + '|' + j + '|' + s] = true; })))`);
+  assert.match(await onTrain(app), /Cycle 3 of 3[\s\S]*/, 'with everything done or skipped, the last day shows');
+});

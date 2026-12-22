@@ -125,15 +125,13 @@ A saved meal, a food or a logged entry. At least 56 high, dashed line above ever
 
 ### Set row
 
-Fuel has no workouts yet. When it does, a set is a row in the exercise's card, with the same dashed lines as a meal row.
+A set is a row in the exercise's card, with the same dashed lines as a meal row. "Weight (lb)" or "Weight (kg)" and "Reps" label the columns above the first row.
 
 - Left: "SET 1" in DM Mono 12.
-- Middle: load and reps with their units, "95 lb × 8 reps", DM Sans 500 16.
+- Middle: a weight field and a reps field. Typed values are ink. The planned reps sit in an empty field, muted.
 - Right: a round 44 check button.
-- Not done: dashed check button, values muted.
-- Done: lime check button with an ink tick, values ink.
-- Failed: coral check button with an ink cross.
-- Differs from the plan: a sun chip beside the values.
+- Not done: dashed check button.
+- Done: lime check button with an ink tick.
 
 ### Chart
 
