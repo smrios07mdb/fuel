@@ -17,6 +17,12 @@ const light = c => c.map(v => v / 255).map(v => v <= 0.04045 ? v / 12.92 : ((v +
   .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
 const contrast = (a, b) => (Math.max(light(a), light(b)) + 0.05) / (Math.min(light(a), light(b)) + 0.05);
 
+test('the tokens carry the same colours as the table', () => {
+  const tokens = Object.fromEntries([...look.matchAll(/--([a-z-]+):(#[0-9A-Fa-f]{6})/g)]
+    .map(([, name, hex]) => [name === 'ink-on' ? 'ink on colour' : name.replaceAll('-', ' '), hex]));
+  expect(tokens).toEqual(colours);
+});
+
 test('every text and background pair in the look reads at 4.5 to 1 or better', async ({ page }) => {
   for (const { text, ground } of pairs) {
     expect(colours[text], `"${text}" is in the colour table`).toMatch(/^#[0-9A-F]{6}$/);

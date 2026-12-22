@@ -2,7 +2,7 @@
 
 Fuel has one look, Riptide. Light only. No other themes and no setting to choose one. Every change to a screen follows this file. `index.html` does not wear it yet.
 
-`test/browser/look.spec.mjs` reads the colour table and the text pairs below, so keep their shape when you edit them.
+`test/browser/look.spec.mjs` reads the colour table, the text pairs and the colours in the tokens below, so keep their shape when you edit them.
 
 ## Colours
 
@@ -40,7 +40,7 @@ Text is ink. White only on violet and on ink. These are the only pairs; each is 
 | muted | page, card, violet tint, coral tint, aqua tint, sun tint, pink tint, locked |
 | white | violet, ink |
 
-Muted is too faint on lime, sun, coral, aqua and pink: use ink on colour there. Coral, sun, lime, aqua and pink are fills, never text colours.
+Muted fails on coral, at about 3.2 to 1. Lime, sun, aqua and pink would pass, but they use ink on colour by choice, so second lines look the same on every colour. Coral, sun, lime, aqua and pink are fills, never text colours.
 
 ## Type
 
@@ -69,7 +69,7 @@ Fields stay at 16 so the phone does not zoom. Numbers that line up use tabular f
 - Between rows: 2px dashed ink. The same dashed line marks anything unknown or not yet: an empty slot, a repeat on offer, a target, a set not done.
 - Corners: cards 20, fields 14. Buttons and chips are pills.
 - Shadows are hard, with no blur: cards 5px 5px 0 ink, buttons 3px 3px 0 ink. Chips and fields have none.
-- Press: the button moves 3px right and 3px down and drops its shadow.
+- Press: a control with the button shadow moves 3px right and 3px down and drops the shadow. Nothing else moves.
 - Tap size: at least 44 by 44.
 - Page edge: 16 on the phone. 16 between cards.
 - Nothing else animates. Sheets, the save bar, messages and the pinned summary appear at once.
@@ -90,8 +90,11 @@ Fields stay at 16 so the phone does not zoom. Numbers that line up use tabular f
   --sans:"DM Sans",system-ui,sans-serif;
   --mono:"DM Mono",ui-monospace,monospace;
 }
-button:active:not(:disabled){transform:translate(3px,3px);box-shadow:none}
+.btn:not(:disabled){box-shadow:var(--shadow-btn)}
+.btn:active:not(:disabled){transform:translate(3px,3px);box-shadow:none}
 ```
+
+Give `btn` to every control that has the button shadow: the pill buttons, the round ones (add, close, day arrows, set check) and the plus in the tab bar. List rows, tabs, segment choices and the week summary are buttons too, but they have no shadow and do not move.
 
 The browser chrome is light too: `theme-color` and both manifest colours are the page colour, and the status bar style is `default` so its text is dark.
 
@@ -99,15 +102,16 @@ The browser chrome is light too: `theme-color` and both manifest colours are the
 
 ### Hero block
 
-One per screen at most: the single number the screen is about (on Today, kcal left). Violet, ink border, corners 20, card shadow. All text in it is white. A meter inside it has a violet tint track, an ink border and a fill in the colour of what it counts: aqua for food eaten, lime for work done. Over target, the block stays violet and gains a coral chip that says "over".
+One per screen at most: the single number the screen is about (on Today, kcal left). Violet, ink border, corners 20, card shadow. Text sitting directly on violet is white. A meter inside it has a violet tint track, an ink border and a fill in the colour of what it counts: aqua for food eaten, lime for work done. Over target, the block stays violet and gains a coral chip that says "over", in ink text.
 
 ### Buttons and chips
 
-- The next step: lime, ink text. One per screen.
+- The next step: lime, ink text. One per screen. The plus in the tab bar is the one exception: it is lime on every screen, beside that screen's next step. A done set check is lime to show its state and does not count either.
 - Any other: card colour, ink text.
 - Delete or erase: card colour, ink text. After the first of its two taps it turns sun and asks.
 - Disabled: locked fill, dashed border, muted text, no shadow.
-- Chips: DM Mono 12, ink border, filled with the colour that matches their meaning, or card colour when they have none.
+- A segmented choice: a pill with an ink border, the chosen part ink with white text.
+- Chips: DM Mono 12, ink text, ink border, filled with the colour that matches their meaning, or card colour when they have none.
 
 ### Meal row
 
