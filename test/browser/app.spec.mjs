@@ -66,6 +66,7 @@ test('a backup exports and restores on an empty phone', async ({ context, browse
   const chooser = fresh.waitForEvent('filechooser');
   await fresh.getByRole('button', { name: 'Import backup' }).click();
   await (await chooser).setFiles({ name: file.name, mimeType: 'application/json', buffer: Buffer.from(file.text) });
+  await fresh.locator('#sheet').getByRole('button', { name: 'Replace my data' }).click();
   await expect(fresh.locator('#toast')).toHaveText('Backup restored');
 
   await tab(fresh, 'Today');

@@ -92,6 +92,7 @@ test('damaged saved data is kept unchanged, and a snapshot brings the log back',
 
   await bar(page).getByRole('button', { name: 'Restore a snapshot' }).click();
   await page.locator('#sheet button.row', { hasText: '1 day logged' }).first().click();
+  await page.locator('#sheet').getByRole('button', { name: 'Replace my data' }).click();
   await expect(bar(page)).toBeHidden();
   await expect(entry(page)).toHaveCount(1);
   await page.reload();
