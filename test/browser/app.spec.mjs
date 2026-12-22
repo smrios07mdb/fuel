@@ -56,8 +56,8 @@ async function pasteLine(page) {
 async function expectStew(page, { slot = 'Lunch', grams = 300, kcal = 400, p = 30, c = 40, f = 12 } = {}) {
   const row = page.locator('.slot', { has: page.locator('.sloth .nm', { hasText: slot }) }).locator('button.row', { hasText: 'Test stew' });
   await expect(row.locator('small.amt')).toHaveText('1 bowl');
-  await expect(row).toContainText(`${grams} g · P ${p} · C ${c} · F ${f}`);
-  await expect(row.locator('.k')).toHaveText(String(kcal));
+  await expect(row).toContainText(`${grams} g · P ${p} g · C ${c} g · F ${f} g`);
+  await expect(row.locator('.k')).toHaveText(new RegExp(`^${kcal}\\s*kcal$`));
   await expect(entry(page)).toHaveCount(1);
   await expect(page.locator('#sum')).toContainText(`${kcal} of 2,600`);
 }

@@ -139,6 +139,41 @@ test('a backup file restores the log on a phone with no data', async () => {
   assert.equal(Math.round(reloaded.run('S.weights["2020-01-02"]') * 100) / 100, 81.65);
 });
 
+test('a delete happens at once and Undo brings it back, until a newer change', async () => {
+  const app = openApp();
+  const meals = () => app.json('S.meals.map(m => m.name)');
+  const before = meals(), [first, second] = app.json('S.meals.map(m => m.id)');
+
+  await app.tap('tab', { t: 'foods' });
+  await app.tap('seg', { s: 'meals' });
+  await app.tap('editMeal', { id: first });
+  await app.tap('mealDel');
+  assert.equal(meals().length, before.length - 1);
+  await app.tap('undo');
+  assert.deepEqual(meals(), before);
+  assert.deepEqual(openApp(app.localStorage).json('S.meals.map(m => m.name)'), before, 'the undo is saved');
+
+  await app.tap('editMeal', { id: second });
+  await app.tap('mealDel');
+  app.run('S.targets.p = 200; save()'); // any later change
+  app.run('A.undo()');
+  assert.equal(meals().length, before.length - 1, 'an old undo must not wipe the newer change');
+  assert.equal(app.run('S.targets.p'), 200);
+});
+
+test('erase asks first when no snapshot can be saved, and can be undone', async () => {
+  const app = openApp(); // no IndexedDB here, so there is no snapshot to fall back on
+  await logByPaste(app, LINES);
+  await app.tap('tab', { t: 'settings' });
+  await app.tap('sp', { p: 'backup' });
+  await app.tap('reset');
+  assert.deepEqual(rounded(todayTotals(app)), LINES_TOTAL, 'the first tap only asks');
+  await app.tap('reset');
+  assert.deepEqual(todayTotals(app), { kcal: 0, p: 0, c: 0, f: 0 });
+  await app.tap('undo');
+  assert.deepEqual(rounded(todayTotals(app)), LINES_TOTAL);
+});
+
 test('every file the service worker caches for offline use exists', () => {
   const sw = read('sw.js');
   new vm.Script(sw, { filename: 'sw.js' }); // syntax
