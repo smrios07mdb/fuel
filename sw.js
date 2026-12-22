@@ -1,5 +1,5 @@
 // Fuel service worker: app shell works offline, updates land on the next open.
-const CACHE = 'fuel-v24';
+const CACHE = 'fuel-v25';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png',
   'fonts/bricolage-grotesque-latin-800.woff2', 'fonts/dm-sans-latin-400.woff2', 'fonts/dm-sans-latin-500.woff2',
   'fonts/dm-sans-latin-700.woff2', 'fonts/dm-mono-latin-400.woff2', 'fonts/dm-mono-latin-500.woff2',

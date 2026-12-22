@@ -267,6 +267,10 @@ nav .fab svg{width:28px;height:28px}
 .daypick.on .micro{color:var(--white)}
 .ex{margin-bottom:16px;overflow-wrap:anywhere}
 .ex h2{font-size:var(--f-title);line-height:1.2;margin:0}
+.exhead{display:flex;align-items:center;gap:10px}
+.exhead h2{flex:1;min-width:0}
+.exhead .exh{justify-content:flex-start}
+.reorder{margin-bottom:16px}
 .exh{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:var(--tap);text-align:left}
 .exh .chev{flex:none;width:12px}
 .exh[aria-expanded=true] .chev{transform:rotate(90deg)}
@@ -1403,10 +1407,12 @@ function trSlot(b,c,d,s){ // a slot as it is done: its exercise, its logged sets
   const need=Math.max(1,slot.sets-(b.cuts[k]||0)); // the planned sets that remain
   return {s,slot,id,ex:ex[id],logs,need,rows:Math.max(need,logs.length),done:logs.filter(x=>x&&x.done).length,skip:!!b.skips[k]};
 }
-function trSlots(b,c,d){ // in the order they are done
-  const n=trDay(b,c,d).slots.length,o=b.order[trKey(c,d)]||[],at=s=>{const i=o.indexOf(s);return i<0?n+s:i};
-  return [...Array(n).keys()].sort((x,y)=>at(x)-at(y)).map(s=>trSlot(b,c,d,s));
+function trUnits(b,c,d,o=b.order[trKey(c,d)]||[]){ // slot numbers that move together, a superset as one, in the order done
+  const slots=trDay(b,c,d).slots,units=[],at=s=>{const i=o.indexOf(s);return i<0?slots.length+s:i};
+  slots.forEach((x,s)=>{const u=x.superset&&units.find(u=>slots[u[0]].superset===x.superset);if(u)u.push(s);else units.push([s])});
+  return units.sort((x,y)=>at(x[0])-at(y[0]));
 }
+const trSlots=(b,c,d)=>trUnits(b,c,d).flat().map(s=>trSlot(b,c,d,s)); // in the order they are done
 const trDone=list=>list.every(x=>x.skip||x.done>=x.need);
 const trOpen=(b,x)=>!trDone(trSlots(b,x.c,x.d));
 function trStart(b){ // the workout in progress, or the first unfinished day after the furthest one trained
@@ -1440,10 +1446,44 @@ function trToggle(s,i){
   else if(recent&&t&&now-t.end<=SAME_WORKOUT)t.end=now;
   Object.assign(x,{done:true,at:now,date:(recent&&last.date)||ymd(new Date(now))});
 }
+/* a swap or a new order is for the workout on screen only */
+function trChoices(b,s){ // what slot s can be swapped for: same main muscle as the programmed exercise, or the next one with any. Ranked first
+  const v=ui.tr,ex=b.program.exercises,orig=trDay(b,v.c,v.d).slots[s].exercise,used=trSlots(b,v.c,v.d).map(q=>q.id);
+  const names=new Set([orig,...used].map(id=>ex[id].name));
+  for(const m of ex[orig].muscles||[]){
+    const found=Object.keys(ex).filter(id=>{const x=ex[id];
+      if(id===orig||used.includes(id)||x.swap===false||!(x.muscles||[]).includes(m)||names.has(x.name))return false;
+      names.add(x.name);return true});
+    if(found.length)return found.sort((x,y)=>(ex[y].rank||0)-(ex[x].rank||0));
+  }
+  return [];
+}
+const trTyped=q=>q.logs.some(x=>x&&(x.done||x.weight!=null||x.reps!=null));
+function trSwapSheet(){
+  const v=ui.tr,b=blocks()[v.b],{s,all}=ctx.swap,q=trSlot(b,v.c,v.d,s),ids=trChoices(b,s),cut=!all&&ids.length>10;
+  const row=id=>{const x=b.program.exercises[id],info=[x.rankNote,x.inProgram?'In the program':''].filter(Boolean).join(' · ');
+    return `<button class="row" data-a="trSwapTo" data-id="${esc(id)}"><span class="nm">${esc(x.name)}${info?`<small>${esc(info)}</small>`:''}</span></button>`};
+  sheet('Swap exercise',`<div class="stack"><p class="ans">Choose what to do instead of ${esc(q.ex.name)}, this workout only.</p>
+  ${trTyped(q)?'<p class="note warn">The sets typed here are removed. Undo brings them back.</p>':''}
+  <div class="card list">${(cut?ids.slice(0,8):ids).map(row).join('')}${cut?`<button class="row rm" data-a="trSwapAll">Show all ${ids.length}</button>`:''}</div></div>`);
+}
+/* what was typed in the slot goes with a swap: it was typed for the other exercise. Undo brings it back */
+function trReplace(s,id){
+  const v=ui.tr,b=blocks()[v.b],q=trSlot(b,v.c,v.d,s),k=trKey(v.c,v.d,s);
+  if(id===q.id||!hasKey(b.program.exercises,id))return;
+  undoable('Exercise swapped',()=>{
+    b.sets=b.sets.filter(x=>!(x.cycle===v.c&&x.day===v.d&&x.slot===s&&x.exercise===q.id));
+    delete b.cuts[k];delete b.warmTicks[k];delete b.warmCounts[k];
+    if(id===q.slot.exercise)delete b.swaps[k];else b.swaps[k]=id;
+  });
+}
 const restText=n=>n<60?n+' sec':Math.floor(n/60)+(n%60?':'+z2(n%60):'')+' min';
-function exCard(b,q,all){
-  const {s,slot,ex,logs,rows}=q,v=ui.tr,name=esc(ex.name),u=wUnit();
-  if(q.skip)return `<div class="card ahead ex" id="ex-${s}"><h2>${name}</h2><p class="note">Skipped.</p><div class="btns"><button class="btn sm" data-a="trBack" data-s="${s}">Bring back</button></div></div>`;
+function exCard(b,q,all,move){ // move: set on the first card of each unit, when there is more than one unit
+  const {s,slot,ex,logs,rows}=q,v=ui.tr,name=esc(ex.name),u=wUnit(),swapped=q.id!==slot.exercise;
+  const arrow=(n,label,sign,can)=>`<button class="btn round" data-a="trMove" data-s="${s}" data-n="${n}" aria-label="${label}"${can?'':' disabled'}>${sign}</button>`;
+  const head=h=>`<div class="exhead"><h2>${h}</h2>${move?arrow(-1,'Move up','↑',move.up)+arrow(1,'Move down','↓',move.down):''}</div>`
+    +(swapped?`<p class="note">Swapped in for ${esc(b.program.exercises[slot.exercise].name)}, this workout only.</p>`:'');
+  if(q.skip)return `<div class="card ahead ex" id="ex-${s}">${head(name)}<p class="note">Skipped.</p><div class="btns"><button class="btn sm" data-a="trBack" data-s="${s}">Bring back</button></div></div>`;
   const own=b.rest[q.id]||ex.rest,rest=own?restText(own):slot.restText||(slot.rest?restText(slot.rest):'');
   const open=!!(ui.notes||{})[trKey(v.b,v.c,v.d,s)],pair=slot.superset?all.filter(x=>x.s!==s&&x.slot.superset===slot.superset).map(x=>x.ex.name):[];
   const notes=[ex.cue,slot.note,'How to progress: '+b.program.rules[slot.rule].text].filter(Boolean);
@@ -1454,13 +1494,13 @@ function exCard(b,q,all){
     <input class="inp" id="r-${s}-${i}" data-tw="reps" ${at} inputmode="numeric" autocomplete="off" aria-label="Reps, ${name} set ${i+1}" placeholder="${esc((slot.setReps||[])[i]||slot.reps)}" value="${val(x.reps)}">
     <button class="btn round tick${x.done?' on':''}" data-a="trTick" ${at} aria-pressed="${!!x.done}" aria-label="${name} set ${i+1} done">✓</button></div>`;
   };
-  return `<div class="card ex" id="ex-${s}"><h2><button class="exh" data-a="trNotes" data-s="${s}" aria-expanded="${open}"><span>${name}</span><span class="chev" aria-hidden="true">›</span></button></h2>
+  return `<div class="card ex" id="ex-${s}">${head(`<button class="exh" data-a="trNotes" data-s="${s}" aria-expanded="${open}"><span>${name}</span><span class="chev" aria-hidden="true">›</span></button>`)}
   <p class="note">${[plural(q.need,'set'),esc(slot.reps)+' reps',slot.effort?'effort '+esc(slot.effort):'',rest?'rest '+esc(rest):''].filter(Boolean).join(' · ')}</p>
   ${slot.flag?`<p class="note"><span class="chip sun">${esc(slot.flag)}</span></p>`:''}${slot.technique?`<p class="note">${esc(slot.technique)}</p>`:''}${pair.length?`<p class="note">Superset: take turns with ${esc(andList(pair))}.</p>`:''}
   ${open?notes.map(t=>`<p class="note">${esc(t)}</p>`).join(''):''}
   <div class="sethead" aria-hidden="true"><span></span><span class="micro">Weight (${u})</span><span class="micro">Reps</span><span></span></div>
   ${[...Array(rows).keys()].map(set).join('')}
-  <div class="btns"><button class="btn sm" data-a="trAdd" data-s="${s}">Add set</button>${rows>1?`<button class="btn sm" data-a="trRemove" data-s="${s}">Remove set</button>`:''}<button class="btn sm" data-a="trSkip" data-s="${s}">Skip exercise</button></div></div>`;
+  <div class="btns"><button class="btn sm" data-a="trAdd" data-s="${s}">Add set</button>${rows>1?`<button class="btn sm" data-a="trRemove" data-s="${s}">Remove set</button>`:''}<button class="btn sm" data-a="trSkip" data-s="${s}">Skip exercise</button>${trChoices(b,s).length?`<button class="btn sm" data-a="trSwap" data-s="${s}">Swap exercise</button>`:''}${swapped?`<button class="btn sm" data-a="trOriginal" data-s="${s}">Use original</button>`:''}</div></div>`;
 }
 function vTrain(){
   const v=trNow();
@@ -1479,13 +1519,16 @@ function vTrain(){
   const chip=(x,d)=>{const l=trSlots(b,v.c,d),full=trDone(l)&&l.some(q=>!q.skip);
     return `<button class="daypick${full?' full':''}${d===v.d?' on':''}" data-a="trPick" data-d="${d}" aria-pressed="${d===v.d}"><span class="micro">${esc(x.tag||'Day '+(d+1))}${full?' ✓':''}</span>${esc(x.short||x.name)}</button>`};
   const arrow=(n,label,sign)=>`<button class="btn round" data-a="trCycle" data-n="${n}" aria-label="${label}"${p.cycles[v.c+n]?'':' disabled'}>${sign}</button>`;
+  const units=trUnits(b,v.c,v.d),moves={};
+  if(units.length>1)units.forEach((x,i)=>moves[x[0]]={up:i>0,down:i<units.length-1});
   return `<div class="top"><div class="micro">${esc(p.name)}${v.b===S.training.current?'':' · <span class="chip">Not current</span>'}</div>${p.guide?'<button class="btn sm" data-a="trGuide">Program guide</button>':''}<h1>${esc(day.name)}</h1></div>`
     +(main?lead(text,main):`<div class="lead"><p>${text}</p></div>`)
     +(ids.length>1?`<label class="field" style="margin-bottom:16px"><span class="micro">Training block</span><select id="trblock">${ids.map(id=>`<option value="${esc(id)}"${id===v.b?' selected':''}>${esc(blocks()[id].program.name)}${id===S.training.current?' (current)':''}</option>`).join('')}</select></label>`:'')
     +`<div class="subtop">${arrow(-1,'Previous cycle','‹')}<div><div class="micro">${esc([cy.name,cy.phase,cy.hold?'Loads stay':''].filter(Boolean).join(' · '))}</div><div class="big">Cycle ${v.c+1} of ${p.cycles.length}</div></div>${arrow(1,'Next cycle','›')}</div>`
     +(cy.note?`<p class="note" style="margin-bottom:12px">${esc(cy.note)}</p>`:'')
     +`<div class="days">${p.plans[cy.plan].map(chip).join('')}</div>`
-    +list.map(q=>exCard(b,q,list)).join('')
+    +(b.order[trKey(v.c,v.d)]?'<div class="btns reorder"><button class="btn sm" data-a="trOrderReset">Reset order</button></div>':'')
+    +list.map(q=>exCard(b,q,list,moves[q.s])).join('')
     +(was.length?`<div class="sec">${sech('Logged before the plan changed')}<div class="card">${was.map(old).join('')}</div></div>`:'');
 }
 
@@ -2042,6 +2085,17 @@ const A={
     undoable('Set removed',()=>{const b=blocks()[v.b],k=trKey(v.c,v.d,s);
       b.sets=b.sets.filter(x=>!(x.cycle===v.c&&x.day===v.d&&x.slot===s&&x.exercise===q.id&&x.set>=q.rows-1));
       if(q.rows<=q.need)b.cuts[k]=q.slot.sets-q.rows+1})},
+  trSwap(d){ctx.swap={s:+d.s};trSwapSheet()},
+  trSwapAll(){ctx.swap.all=true;trSwapSheet()},
+  trSwapTo(d){closeSheet();trReplace(ctx.swap.s,d.id)},
+  trOriginal(d){const v=ui.tr;trReplace(+d.s,trDay(blocks()[v.b],v.c,v.d).slots[+d.s].exercise)},
+  trMove(d){const v=ui.tr,b=blocks()[v.b],k=trKey(v.c,v.d),units=trUnits(b,v.c,v.d),i=units.findIndex(x=>x.includes(+d.s)),j=i+ +d.n;
+    if(i<0||!units[j])return;
+    [units[i],units[j]]=[units[j],units[i]];
+    const next=units.flat(),usual=trUnits(b,v.c,v.d,[]).flat();
+    undoable('Order changed',()=>{if(next.join()===usual.join())delete b.order[k];else b.order[k]=next});
+    const card=$('#ex-'+d.s);if(card)card.scrollIntoView({block:'nearest'})},
+  trOrderReset(){const v=ui.tr;undoable('Order changed',()=>delete blocks()[v.b].order[trKey(v.c,v.d)])},
   trSkip(d){const v=ui.tr;undoable('Exercise skipped',()=>blocks()[v.b].skips[trKey(v.c,v.d,d.s)]=true)},
   trBack(d){const v=ui.tr;delete blocks()[v.b].skips[trKey(v.c,v.d,d.s)];save();render()},
   undo(){const f=toast.undo;toast.undo=null;clearTimeout(toast.t);$('#toast').classList.remove('on');if(f)f()},

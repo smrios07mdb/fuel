@@ -31,7 +31,7 @@ function openApp(localStorage = memoryStorage()) {
         add: c => classes.add(c), remove: c => classes.delete(c), contains: c => classes.has(c),
         toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)),
       },
-      setAttribute() {}, addEventListener() {}, focus() {}, select() {}, click() {},
+      setAttribute() {}, addEventListener() {}, focus() {}, select() {}, click() {}, scrollIntoView() {},
     };
   };
   // An #id is found only if the page or something the app rendered declares it, as in a browser.
@@ -988,4 +988,40 @@ test('planned sets can be removed down to one, and the day is done against what 
   await app.tap('trAdd', { s: '0' });
   assert.deepEqual(block().cuts, {});
   assert.match(lead(app.screen()), /^Next: Wobble press, set 3 of 3\./);
+});
+
+test('a swap takes the slot’s sets with it, counts warm-ups as typed for the old exercise, and Undo returns all of it', async () => {
+  const app = await withTwoBlocks();
+  freshBlockA(app);
+  app.run(`Object.assign(S.training.blocks['made-up-a'], { cuts: { '0|0|0': 1 }, warmTicks: { '0|0|0': [true] }, warmCounts: { '0|0|0': 2 } }); save()`);
+  const block = () => training(app).blocks['made-up-a'];
+  await onTrain(app);
+  await app.tap('trTick', { s: '0', i: '0' });
+  await app.tap('trTick', { s: '1', i: '0' });
+  const before = block();
+  await app.tap('trSwap', { s: '0' });
+  await app.tap('trSwapTo', { id: 'alt:mop-twirl' });
+  const b = block();
+  assert.deepEqual([b.swaps, b.cuts, b.warmTicks, b.warmCounts], [{ '0|0|0': 'alt:mop-twirl' }, {}, {}, {}]);
+  assert.deepEqual(b.sets.map(x => x.name), ['Teapot row'], 'the other slot keeps its set');
+  await app.tap('undo');
+  assert.deepEqual(block(), before);
+});
+
+test('a superset moves as one, even when its slots are apart in the program', async () => {
+  const p = JSON.parse(PROGRAM_A);
+  const [press, row] = p.plans.usual[0].slots;
+  p.plans.usual[0].slots = [row, { ...press, superset: undefined }, { ...row, exercise: 'sofa-lift' }]; // row and sofa lift share "pair"
+  const app = openApp();
+  await loadProgram(app, JSON.stringify(p));
+  const block = () => training(app).blocks['made-up-a'];
+  const shown = () => [...app.screen().matchAll(/id="ex-(\d)"/g)].map(m => +m[1]);
+  await onTrain(app);
+  assert.deepEqual(shown(), [0, 2, 1]);
+  await app.tap('trMove', { s: '0', n: '1' });
+  assert.deepEqual([block().order, shown()], [{ '0|0': [1, 0, 2] }, [1, 0, 2]]);
+  await app.tap('trMove', { s: '2', n: '-1' }); // either of the pair names it
+  assert.deepEqual([block().order, shown()], [{}, [0, 2, 1]]);
+  await app.tap('undo');
+  assert.deepEqual(shown(), [1, 0, 2]);
 });
