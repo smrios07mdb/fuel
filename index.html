@@ -1039,7 +1039,10 @@ const g_=(l,v)=>l+'\u00a0'+v+'\u00a0g'; // a value and its unit stay on one line
 const pcf=t=>[g_('P',r0(t.p)),g_('C',r0(t.c)),g_('F',r0(t.f))].join(' · ');
 const pcf1=t=>[g_('P',r1(t.p)),g_('C',r1(t.c)),g_('F',r1(t.f))].join(' · ');
 const estChip=f=>f&&isEst(f)?` <span class="chip sun">${f.src==='seed'?'generic':'estimate'}</span>`:'';
-const entryRow=(e,sub)=>`<button class="row${sub?' sub':''}" data-a="editEntry" data-id="${esc(e.id)}"><span class="nm">${esc(e.name)}${estChip(food(e.foodId))}${e.amt?`<small class="amt">${esc(e.amt)}</small>`:''}<small>${r0(e.g)} g · ${pcf(e)}</small></span><span class="k">${fmt(e.kcal)}<small>kcal</small></span></button>`;
+// pasted macros win over the food's, and such an entry is not marked. The margin covers a new estimate's rounding per 100 g
+const fromFood=(e,f)=>['kcal','p','c','f'].every(x=>Math.abs(e[x]-f[x]*e.g/100)<=0.5+e.g/2000);
+const entryChip=(e,f=food(e.foodId))=>f&&fromFood(e,f)?estChip(f):'';
+const entryRow=(e,sub)=>`<button class="row${sub?' sub':''}" data-a="editEntry" data-id="${esc(e.id)}"><span class="nm">${esc(e.name)}${entryChip(e)}${e.amt?`<small class="amt">${esc(e.amt)}</small>`:''}<small>${r0(e.g)} g · ${pcf(e)}</small></span><span class="k">${fmt(e.kcal)}<small>kcal</small></span></button>`;
 function slotRows(k,s,es){ // a saved meal logged as a group shows as one row that expands to its ingredients
   const seen={};let h='';
   for(const e of es){
@@ -1056,7 +1059,7 @@ function vToday(){
   const k=ui.date,all=entries(k),t=sum(all),T=S.targets,isToday=k===today(),d=S.log[k]||{};
   const td=tdee(),hb=healthTotal(k),burn=hb?(td.calibrated?hb*td.factor:hb):0,left=T.kcal-t.kcal,over=left<0,w=weekSoFar(k);
   const meter=(v,tg,cls)=>`<div class="meter"><i${cls?` class="${cls}"`:''} style="width:${tg?clamp(v/tg*100,0,100):0}%"></i></div>`;
-  const mac=(l,v,tg)=>`<div class="mrow"><span class="micro">${l}</span><span class="v">${r0(v)}<small> / ${r0(tg)} g</small></span>${meter(v,tg,tg&&v>tg*1.05?'over':'')}</div>`;
+  const mac=(l,v,tg)=>`<div class="mrow"><span class="micro">${l}</span><span class="v">${r0(v)}<small> / ${r0(tg)} g</small></span>${meter(v,tg,tg&&r0(v)>r0(tg)?'over':'')}</div>`;
   let h=`<div class="top"><div class="micro">${isToday?'Today':dayDiff(k,today())===1?'Yesterday':'Past day'}${d.complete?' · <span class="chip lime">complete</span>':all.length?' · open':''}</div>
   <div class="datenav"><button class="btn round" data-a="day" data-n="-1" aria-label="Previous day">‹</button>${isToday?'':'<button class="btn round" data-a="day" data-n="1" aria-label="Next day">›</button>'}<button class="btn round tick${d.complete?' on':''}" data-a="complete" aria-pressed="${!!d.complete}" aria-label="${d.complete?'Day is complete. Tap to reopen':'Mark day complete'}">✓</button></div><h1>${niceDate(k)}</h1></div>`;
   const list=todos(k);h+=lead(list[0].text,list[0].main,list[0].alt);
@@ -1287,7 +1290,7 @@ function pWeek(){
   h+=`<div class="sec">${sech('Intake',s.comp.length+' of '+s.days.length+' days complete')}<div class="stack">
   <div class="card eaten"><div class="micro">Average on complete days</div><div class="hero">${s.intake!==null?fmt(s.intake):'—'}<small>kcal</small></div>
   <p class="note under">${s.intake!==null?signedK(s.intake-T.kcal)+' kcal vs the '+fmt(T.kcal)+' kcal target.':'No complete days in this week yet.'}</p></div>
-  <div class="card list">${s.all.map(k=>{const v=dayKcal(k),fut=k>today(),over=v>T.kcal*1.05,done=isComplete(k),top=over?v:T.kcal;
+  <div class="card list">${s.all.map(k=>{const v=dayKcal(k),fut=k>today(),over=v>T.kcal,done=isComplete(k),top=over?v:T.kcal;
     // a complete day is lime, today's food so far aqua, a past day still open sun, and what is over the target coral
     const seg=(n,cls)=>`<i class="${cls}" style="width:${top?clamp(n/top*100,0,100):0}%"></i>`;
     return `<button class="row" data-a="goDay" data-k="${k}" ${fut?'disabled':''}><span class="wd">${parseD(k).toLocaleDateString('en-US',{weekday:'short'})}<small>${shortDate(k)}</small></span><span class="dbar"><div class="meter${fut?' ahead':''}">${seg(over?T.kcal:v,done?'done':k===today()?'':'open')}${over?seg(v-T.kcal,'past'):''}</div>${flags(k)}</span><span class="k">${v?fmt(v):'—'}<small>${fut?'':(v?'kcal · ':'')+(done?'complete':v?'open':'empty')}</small></span></button>`}).join('')}</div>
@@ -1591,7 +1594,7 @@ function openEntry(id){
   sheet(e.name,`<div class="stack"><p class="ans">${fmt(e.kcal)} kcal in ${e.slot} on ${shortDate(ui.date)}.</p><label class="field"><span class="micro">Amount eaten</span><input class="txt" id="ea" value="${esc(e.amt||'')}" placeholder="e.g. 8 oz chicken, 1 cup rice" autocapitalize="off"></label>
   <label class="field"><span class="micro">Grams (sets the macros)</span><input id="eg" inputmode="decimal" value="${r1(e.g)}"></label>
   <label class="field"><span class="micro">Meal</span><select id="es">${SLOTS.map(s=>`<option ${s===e.slot?'selected':''}>${s}</option>`).join('')}</select></label>
-  <div class="btns"><button class="btn" data-a="entryDel">Delete</button><button class="btn pri" data-a="entryOk">Save</button></div></div>`,'Logged food');
+  <button class="btn full" data-a="entryDel">Delete</button><button class="btn pri full" data-a="entryOk">Save</button></div>`,'Logged food');
 }
 /* food editor */
 function openFood(f,ret){
@@ -1603,7 +1606,7 @@ function openFood(f,ret){
   <div class="micro">Optional serving</div><div class="grid2">${fld('Name, e.g. egg','fsl',v.serving?v.serving.label:'',1)}${fld('Grams each','fsg',v.serving?v.serving.g:'')}</div>
   ${f?'<label class="field"><span class="micro">Past logs</span><select id="fpast"><option value="1">Update past entries too</option><option value="0">Future entries only</option></select></label>':''}
   ${f&&(f.src==='seed'||f.src==='est')?`<p class="note">${f.src==='seed'?'These are generic values.':'Claude estimated these values.'}</p>`:''}
-  <div class="btns">${f?'<button class="btn" data-a="foodDel">Delete</button>':''}<button class="btn pri" data-a="foodOk">Save</button></div></div>`,f&&f.src==='seed'?'Library · generic':f&&f.src==='est'?'Library · estimate':'Library');
+  ${f?'<button class="btn full" data-a="foodDel">Delete</button>':''}<button class="btn pri full" data-a="foodOk">Save</button></div>`,f&&f.src==='seed'?'Library · generic':f&&f.src==='est'?'Library · estimate':'Library');
 }
 /* meal editor */
 function openMeal(m){ctx.meal=m?{id:m.id,name:m.name,items:mealItems(m).map(i=>({...i}))}:{name:'',items:[]};drawMeal()}
@@ -1613,7 +1616,7 @@ function drawMeal(){
   <div>${m.items.length?m.items.map((i,ix)=>itemRow(i,`data-mi="${ix}"`,ix)).join(''):'<div class="empty">No ingredients yet.</div>'}</div>
   <button class="btn full" data-a="mealAdd">Add ingredient</button>
   <div class="card" id="mout">${mealOut()}</div>
-  <div class="btns">${m.id?'<button class="btn" data-a="mealDel">Delete</button>':''}<button class="btn pri" data-a="mealOk">Save meal</button></div></div>`,'Library');
+  ${m.id?'<button class="btn full" data-a="mealDel">Delete</button>':''}<button class="btn pri full" data-a="mealOk">Save meal</button></div>`,'Library');
 }
 function syncMeal(){
   const m=ctx.meal;if(!m)return;const n=$('#mn');if(n)m.name=n.value;
@@ -1643,7 +1646,7 @@ function drawRecipe(){
   <div class="grid2"><label class="field"><span class="micro">Cooked weight (g)</span><input id="ry" inputmode="decimal" value="${m.yield||''}" placeholder="same as raw"></label><label class="field"><span class="micro">Portions (optional)</span><input id="rp" inputmode="decimal" value="${m.portions||''}"></label></div>
   <div class="card" id="mout">${mealOut()}</div>
   <p class="note">Weigh the batch without the pot. You then log it by cooked grams.${m.id?' For a new batch, change the cooked weight. Past entries keep their macros.':''}</p>
-  <div class="btns">${m.id?'<button class="btn" data-a="recipeDel">Delete</button>':''}<button class="btn pri" data-a="recipeOk">Save recipe</button></div></div>`,'Library · recipe');
+  ${m.id?'<button class="btn full" data-a="recipeDel">Delete</button>':''}<button class="btn pri full" data-a="recipeOk">Save recipe</button></div>`,'Library · recipe');
 }
 /* a box of typed or pasted text remembers the day it arrived, so a sheet left open over midnight reads
    "yesterday" and undated Health lines as they were meant. A new text, in an empty box or pasted over the old one, starts again */
@@ -1660,8 +1663,8 @@ function openWeigh(k){
   k=k||today();const w=S.weights[k],bf=bodyFat(k),ex=w!=null;
   sheet(ex?'Edit weigh-in':'Log weight',`<div class="stack"><p class="ans">${ex?`You weighed ${r1(toDisp(w))} ${wUnit()} on ${shortDate(k)}.`:'Enter your weight, then tap Save.'}</p><div class="grid2"><label class="field"><span class="micro">Date</span><input type="date" id="wd" value="${k}" max="${today()}"></label><label class="field"><span class="micro">Weight (${wUnit()})</span><input id="wv" inputmode="decimal" value="${ex?r1(toDisp(w)):''}"></label></div>
   <label class="field"><span class="micro">Body fat %, optional</span><input id="wf" inputmode="decimal" value="${bf!=null?r1(bf):''}"></label>
-  <div class="btns">${ex?`<button class="btn" data-a="delW" data-k="${k}">Delete</button>`:''}<button class="btn pri" data-a="saveW" data-src="wv" data-date="wd" data-fat="wf">Save</button></div>
-  <button class="btn full" data-a="paste">Paste from Health instead</button></div>`,ex?niceDate(k):'Weight');
+  ${ex?`<button class="btn full" data-a="delW" data-k="${k}">Delete</button>`:''}<button class="btn full" data-a="paste">Paste from Health instead</button>
+  <button class="btn pri full" data-a="saveW" data-src="wv" data-date="wd" data-fat="wf">Save</button></div>`,ex?niceDate(k):'Weight');
   if(!ex){
     setTimeout(()=>{const i=$('#wv');if(i)i.focus()},50);
     // a new weigh-in still dated the day that just ended moves on; an edit, or a date picked by hand, stays

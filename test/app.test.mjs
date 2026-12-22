@@ -623,6 +623,49 @@ test('every font the app uses is cached for offline use and has its licence', ()
   }
 });
 
+const rowFor = (app, name) => app.screen().split('<button').find(b => b.includes('data-a="editEntry"') && b.includes(name));
+
+test('a logged entry is marked generic or estimate only when its numbers come from that food', async () => {
+  const app = openApp();
+  await logByPaste(app, [
+    'Breakfast | Egg, whole | 100 g', // the built-in food's own numbers
+    'Lunch | Arugula | 100 g | kcal=80 p=9 c=4 f=3', // a built-in food, but the pasted numbers are kept
+    'Dinner | Chicken rice bbq | 370 g | kcal=547 p=73 c=28 f=13.5', // a new estimate, rounded per 100 g
+  ].join('\n'));
+  assert.match(rowFor(app, 'Egg, whole'), />generic</);
+  assert.doesNotMatch(rowFor(app, 'Arugula'), />generic</);
+  assert.match(rowFor(app, 'Chicken rice bbq'), />estimate</);
+});
+
+test('a sheet ends with its full-width Save, below Delete and Paste from Health', async () => {
+  const app = openApp();
+  await logByPaste(app, 'Breakfast | Egg, whole | 100 g');
+  app.run(`S.weights[today()]=80`);
+  const sheets = {
+    entryOk: 'openEntry(entries(today())[0].id)',
+    foodOk: 'openFood(S.foods[0])',
+    mealOk: 'openMeal(S.meals[0])',
+    recipeOk: `openRecipe(null)`,
+    saveW: 'openWeigh(today())',
+  };
+  for (const [save, open] of Object.entries(sheets)) {
+    app.run(open);
+    const buttons = app.sheet().match(/<button[^>]*>/g);
+    assert.match(buttons.at(-1), new RegExp(`class="btn pri full" data-a="${save}"`), save);
+    assert.doesNotMatch(app.sheet(), /class="btns"/, `${save}: no button shares a row`);
+  }
+});
+
+test('the meters and the week bars turn coral from the first gram or kcal past the target', async () => {
+  const app = openApp();
+  app.run(`S.targets.kcal=1000; S.targets.p=100`);
+  await logByPaste(app, 'Lunch | Test stew | 300 g | kcal=1030 p=103 c=1 f=1'); // 3% over
+  assert.match(app.screen(), /class="over"/, 'protein meter');
+  await app.tap('tab', { t: 'progress' });
+  await app.tap('pv', { v: 'week' });
+  assert.match(app.screen(), /class="past"/, 'week bar');
+});
+
 test('every file the service worker caches for offline use exists', () => {
   const sw = read('sw.js');
   new vm.Script(sw, { filename: 'sw.js' }); // syntax
