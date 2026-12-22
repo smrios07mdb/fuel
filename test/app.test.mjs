@@ -505,6 +505,17 @@ test('a damaged file is refused whole, and the log stays the same', async () => 
     'a target that is text': j => { j.targets.kcal = '2600'; },
     'settings that are a list': j => { j.settings = []; },
     'another version': j => { j.v = 2; },
+    'a food id with markup': j => { j.foods[0].id = '"><img src=x onerror=alert(1)>'; },
+    'a meal id with markup': j => { j.meals[0].id = 'a"b'; },
+    'a meal item naming a food with markup': j => { j.meals[0].items[0].foodId = '<b>'; },
+    'a usual day id with markup': j => { j.days[0].id = '<b>'; },
+    'an entry id with markup': j => { j.log[key].entries[0].id = '"><img src=x onerror=alert(1)>'; },
+    'an entry naming a food with markup': j => { j.log[key].entries[0].foodId = '<b>'; },
+    'an unknown unit': j => { j.settings.unit = 'stone'; },
+    'a unit with markup': j => { j.settings.unit = '<img src=x onerror=alert(1)>'; },
+    'an unknown sex': j => { j.profile.sex = 'x'; },
+    'an unknown macro mode': j => { j.targets.mode = 'oz'; },
+    'an unknown goal': j => { j.targets.goal = 'shred'; },
   };
   const files = Object.entries(damage).map(([name, hurt]) => { const j = JSON.parse(good); hurt(j); return [name, JSON.stringify(j)]; });
   files.push(['cut off half way', good.slice(0, good.length / 2)], ['not an object', '[1]'], ['empty', '']);
@@ -517,6 +528,41 @@ test('a damaged file is refused whole, and the log stays the same', async () => 
   }
   await pickFile(app, good);
   assert.ok(counts(app)['Food days'], 'the undamaged file is accepted');
+});
+
+test('markup already in an id or the unit on this phone is written as text', async () => {
+  const app = await usedPhone();
+  const bad = '"><img src=x>';
+  app.run(`entries(today())[0].id = ${JSON.stringify(bad)}; S.foods[0].id = ${JSON.stringify(bad)}; S.meals[0].id = ${JSON.stringify(bad)}; S.settings.unit = ${JSON.stringify(bad)}; save()`);
+  for (const [tab, seg] of [['today'], ['foods', 'foods'], ['foods', 'meals'], ['progress'], ['settings']]) {
+    await app.tap('tab', { t: tab });
+    if (seg) await app.tap('seg', { s: seg });
+    assert.doesNotMatch(app.screen(), /<img/, `${tab} ${seg || ''}`);
+  }
+});
+
+test('erase and import still open on a phone whose saved log has a day without entries', async () => {
+  const saved = openApp().json('S');
+  saved.log = { '2020-01-02': { complete: false }, '2020-01-03': null };
+  saved.body = { '2020-01-02': null };
+  delete saved.meals[0].items;
+  const storage = memoryStorage();
+  storage.setItem('fuel.v1', JSON.stringify(saved));
+  const app = openApp(storage);
+  const empty = JSON.stringify(openApp().json('S'));
+  for (const [name, open] of Object.entries({
+    erase: async () => { await app.tap('tab', { t: 'settings' }); await app.tap('sp', { p: 'backup' }); await app.tap('reset'); },
+    import: () => pickFile(app, empty),
+  })) {
+    await open();
+    await flush();
+    assert.deepEqual(counts(app)['Food days'], [0, 0], name);
+    assert.deepEqual(counts(app)['Food entries'], [0, 0], name);
+    assert.deepEqual(counts(app)['Body days'], [0, 0], name);
+    await app.tap('close');
+  }
+  await importFile(app, empty);
+  assert.deepEqual(app.json('S.log'), {});
 });
 
 test('a backup from an older version, and one that names deleted foods, can still be imported', async () => {

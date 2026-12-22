@@ -391,7 +391,7 @@ const isComplete=k=>!!(S.log[k]&&S.log[k].complete&&entries(k).length);
 const mealItems=m=>m.items.filter(i=>food(i.foodId));
 const mealSum=m=>sum(mealItems(m).map(i=>mkEntry(food(i.foodId),i.g)));
 const healthTotal=k=>{const h=S.health[k];return h?(h.active||0)+(h.resting||0):0};
-const wUnit=()=>S.settings.unit;
+const wUnit=()=>S.settings.unit==='lb'?'lb':'kg'; // written into HTML, so never the stored text
 const toDisp=kg=>wUnit()==='lb'?kg/KG_PER_LB:kg;
 const fromDisp=v=>wUnit()==='lb'?v*KG_PER_LB:v;
 function latestWeight(){const ks=Object.keys(S.weights).sort();return ks.length?{k:ks[ks.length-1],kg:S.weights[ks[ks.length-1]]}:null}
@@ -400,7 +400,7 @@ const bodyFat=k=>{const b=S.body[k];return b&&b.fat!=null?b.fat:null};
 const fatKg=k=>{const f=bodyFat(k),w=S.weights[k];return f!=null&&w!=null?w*f/100:null};
 const leanKg=k=>{const b=S.body[k];if(b&&b.lean!=null)return b.lean;const fk=fatKg(k);return fk!=null?S.weights[k]-fk:null};
 const bmi=kg=>S.profile.heightCm?kg/Math.pow(S.profile.heightCm/100,2):null;
-const hasBody=()=>Object.keys(S.body).some(k=>bodyFat(k)!=null||S.body[k].lean!=null);
+const hasBody=()=>Object.keys(S.body).some(k=>bodyFat(k)!=null||(S.body[k]||{}).lean!=null);
 function avgOf(fn,k,n){const v=[];for(let i=0;i<(n||7);i++){const x=fn(addDays(k,-i));if(x!=null)v.push(x)}return v.length?mean(v):null}
 function compSplit(days){ // fat and lean change over the window from least-squares slopes; needs 5 readings across 10 days
   const end=today(),ks=[];for(let i=days-1;i>=0;i--)ks.push(addDays(end,-i));
@@ -622,8 +622,9 @@ function idb(mode,fn){
 const snapList=async()=>((await idb('readonly',st=>st.getAll()))||[]).filter(x=>!x.k.startsWith('try-')).sort((a,b)=>b.t-a.t);
 const snapRec=(k,why)=>({k,t:Date.now(),why,days:Object.keys(S.log).filter(k=>entries(k).length).length,data:JSON.stringify(S)});
 const snapPut=rec=>idb('readwrite',st=>st.put(rec));
+let held=''; // a safety copy kept but not yet certain: no clean-up counts it, so it pushes nothing out
 async function prune(){
-  const all=await snapList(),drop=bad?all.filter(x=>x.k.startsWith('new-')).slice(SNAP_AUTO)
+  const unread=bad,all=(await snapList()).filter(x=>x.k!==held),drop=unread?all.filter(x=>x.k.startsWith('new-')).slice(SNAP_AUTO)
     :all.filter(x=>x.why).slice(SNAP_PRE).concat(all.filter(x=>!x.why).slice(SNAP_AUTO));
   if(drop.length)await idb('readwrite',st=>{drop.forEach(x=>st.delete(x.k))});
 }
@@ -643,9 +644,8 @@ async function takeCopy(why){
   return rec;
 }
 async function keepCopy(rec){
-  await idb('readwrite',st=>{st.delete(rec.k);st.put({...rec,k:'pre-'+rec.t})});
-  await prune().catch(()=>{});
-  snapInfo();
+  held='pre-'+rec.t;
+  await idb('readwrite',st=>{st.delete(rec.k);st.put({...rec,k:held})});
 }
 const dropCopy=rec=>idb('readwrite',st=>st.delete(rec.k)).catch(()=>{});
 async function snapInfo(){
@@ -666,26 +666,28 @@ const BAD_FILE='This file cannot be used. Nothing was changed.';
 const isObj=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
 const isNum=x=>typeof x==='number'&&isFinite(x);
 const isStr=x=>typeof x==='string';
+const isId=x=>isStr(x)&&/^[a-z0-9]+$/i.test(x); // ids are written into HTML: letters and digits only, as uid() makes them
 const opt=(x,ok)=>x===undefined||ok(x);
 const list=(x,ok)=>Array.isArray(x)&&x.every(ok);
 const dated=(x,ok)=>isObj(x)&&Object.entries(x).every(([k,v])=>/^\d{4,6}-\d{2}-\d{2}$/.test(k)&&ok(v));
 const okMacros=x=>isNum(x.kcal)&&isNum(x.p)&&isNum(x.c)&&isNum(x.f);
-const okItem=i=>isObj(i)&&isStr(i.foodId)&&isNum(i.g);
-const okFood=x=>isObj(x)&&isStr(x.id)&&isStr(x.name)&&okMacros(x)
+const okItem=i=>isObj(i)&&isId(i.foodId)&&isNum(i.g);
+const okFood=x=>isObj(x)&&isId(x.id)&&isStr(x.name)&&okMacros(x)
   &&(x.serving==null||isObj(x.serving)&&isStr(x.serving.label)&&isNum(x.serving.g))
   &&opt(x.recipe,r=>isObj(r)&&list(r.items,okItem)&&opt(r.yield,isNum)&&opt(r.portions,isNum));
-const okEntry=e=>isObj(e)&&SLOTS.includes(e.slot)&&isStr(e.foodId)&&isStr(e.name)&&isNum(e.g)&&okMacros(e)&&opt(e.group,isStr)&&opt(e.amt,isStr);
-const okDay=d=>isObj(d)&&list(d.entries,e=>okEntry(e)&&isStr(e.id))&&opt(d.complete,x=>typeof x==='boolean')&&opt(d.skip,x=>list(x,isStr));
+const okEntry=e=>isObj(e)&&SLOTS.includes(e.slot)&&isId(e.foodId)&&isStr(e.name)&&isNum(e.g)&&okMacros(e)&&opt(e.group,isStr)&&opt(e.amt,isStr);
+const okDay=d=>isObj(d)&&list(d.entries,e=>okEntry(e)&&isId(e.id))&&opt(d.complete,x=>typeof x==='boolean')&&opt(d.skip,x=>list(x,isStr));
 function okData(j){
   const d=seed(); // targets, profile, settings and meta: each known field has the type a new phone gives it
+  const choice={unit:['lb','kg'],sex:['m','f'],mode:['g','pct'],goal:GOALS.map(x=>x[0])}; // and these, one of the app's own values
   return isObj(j)&&opt(j.v,v=>v===1)&&list(j.foods,okFood)&&dated(j.log,okDay)
-    &&opt(j.meals,a=>list(a,m=>isObj(m)&&isStr(m.id)&&isStr(m.name)&&list(m.items,okItem)))
-    &&opt(j.days,a=>list(a,x=>isObj(x)&&isStr(x.id)&&isStr(x.name)&&list(x.entries,okEntry)))
+    &&opt(j.meals,a=>list(a,m=>isObj(m)&&isId(m.id)&&isStr(m.name)&&list(m.items,okItem)))
+    &&opt(j.days,a=>list(a,x=>isObj(x)&&isId(x.id)&&isStr(x.name)&&list(x.entries,okEntry)))
     &&opt(j.weights,o=>dated(o,w=>isNum(w)&&w>0))
     &&opt(j.health,o=>dated(o,h=>isObj(h)&&opt(h.active,isNum)&&opt(h.resting,isNum)))
     &&opt(j.body,o=>dated(o,b=>isObj(b)&&opt(b.fat,isNum)&&opt(b.lean,isNum)))
     &&['targets','profile','settings','meta'].every(k=>opt(j[k],o=>isObj(o)&&Object.entries(o).every(([f,v])=>
-      !d[k].hasOwnProperty(f)||(typeof d[k][f]==='number'?isNum(v):typeof v===typeof d[k][f]))));
+      !d[k].hasOwnProperty(f)||(choice[f]?choice[f].includes(v):typeof d[k][f]==='number'?isNum(v):typeof v===typeof d[k][f]))));
 }
 function readData(text){ // the data in a backup or snapshot, or null if any part of it is damaged
   try{const j=JSON.parse(text);if(okData(j)){normalize(j);return j}}catch(e){}
@@ -694,13 +696,13 @@ function readData(text){ // the data in a backup or snapshot, or null if any par
 
 /* replacing everything (import, restore, erase): check, show what changes, take a safety copy, then ask */
 const COUNTS=[
-  ['Food days',s=>Object.values(s.log).filter(d=>d.entries.length).length],
-  ['Food entries',s=>Object.values(s.log).reduce((n,d)=>n+d.entries.length,0)],
+  ['Food days',s=>Object.values(s.log).filter(d=>d&&d.entries&&d.entries.length).length], // this phone's data was never checked
+  ['Food entries',s=>Object.values(s.log).reduce((n,d)=>n+(d&&d.entries?d.entries.length:0),0)],
   ['Weigh-ins',s=>Object.keys(s.weights).length],
   ['Foods',s=>s.foods.length],
   ['Saved meals',s=>s.meals.length],
   ['Health days',s=>Object.keys(s.health).length],
-  ['Body days',s=>Object.values(s.body).filter(b=>b.fat!=null||b.lean!=null).length]
+  ['Body days',s=>Object.values(s.body).filter(b=>b&&(b.fat!=null||b.lean!=null)).length]
 ];
 /* rep: the replace waiting for a tap. copy: 'taking', 'saved', 'failed', or 'none' on a phone with nothing of its own */
 let rep=null;
@@ -728,8 +730,10 @@ async function doReplace(){
   r.busy=true;
   if(r.rec){
     let kept=true;try{await keepCopy(r.rec)}catch(e){kept=false}
-    if(rep!==r)return dropCopy(kept?{k:'pre-'+r.rec.t}:r.rec); // cancelled meanwhile
+    if(rep!==r){await dropCopy(kept?{k:'pre-'+r.rec.t}:r.rec);held='';return} // cancelled meanwhile
+    held='';
     if(!kept){r.copy='failed';r.rec=null;r.busy=false;return drawReplace()}
+    prune().then(snapInfo,()=>{}); // only now may an older copy make room. Called before closeBad(), which changes what goes
   }
   rep=null;
   const back=r.erase||hasOwn()?keep():null;
@@ -742,7 +746,7 @@ function keep(){const was=JSON.stringify(S);return()=>{S=JSON.parse(was);normali
   render()}}
 function undoable(msg,change){const back=keep();change();save();render();done(msg,back)}
 const ownWork=s=>JSON.stringify([s.foods.map(({id,...f})=>f),s.meals.map(m=>[m.name,m.items.map(i=>[(s.foods.find(f=>f.id===i.foodId)||{}).name,i.g])]),s.days,s.log,s.weights,s.health,s.body,s.targets,s.profile,s.settings]);
-const hasOwn=()=>ownWork(S)!==ownWork(seed()); // false only on a phone as a fresh install left it
+const hasOwn=()=>{try{return ownWork(S)!==ownWork(seed())}catch(e){return true}}; // false only on a phone as a fresh install left it. Broken data counts as its own
 
 /* what fits: recent foods and saved meals that fit the kcal left, best protein cover first */
 function fits(k){
@@ -891,7 +895,7 @@ function backupNotice(){
 const g_=(l,v)=>l+'\u00a0'+v+'\u00a0g'; // a value and its unit stay on one line
 const pcf=t=>[g_('P',r0(t.p)),g_('C',r0(t.c)),g_('F',r0(t.f))].join(' · ');
 const pcf1=t=>[g_('P',r1(t.p)),g_('C',r1(t.c)),g_('F',r1(t.f))].join(' · ');
-const entryRow=(e,sub)=>`<button class="row${sub?' sub':''}" data-a="editEntry" data-id="${e.id}"><span class="nm">${esc(e.name)}${e.amt?`<small class="amt">${esc(e.amt)}</small>`:''}<small>${r0(e.g)} g · ${pcf(e)}</small></span><span class="k">${fmt(e.kcal)}<small>kcal</small></span></button>`;
+const entryRow=(e,sub)=>`<button class="row${sub?' sub':''}" data-a="editEntry" data-id="${esc(e.id)}"><span class="nm">${esc(e.name)}${e.amt?`<small class="amt">${esc(e.amt)}</small>`:''}<small>${r0(e.g)} g · ${pcf(e)}</small></span><span class="k">${fmt(e.kcal)}<small>kcal</small></span></button>`;
 function slotRows(k,s,es){ // a saved meal logged as a group shows as one row that expands to its ingredients
   const seen={};let h='';
   for(const e of es){
@@ -931,15 +935,15 @@ function fitSec(k){
   const d=S.log[k]||{};if(k!==today()||d.complete||!entries(k).length)return '';
   const r=fits(k);if(r.L<50)return '';
   const row=o=>{
-    const nm=esc(o.m?o.m.name:o.f.name),key=o.m?`data-m="${o.m.id}" data-s="${o.scale}"`:`data-f="${o.f.id}" data-g="${o.g}"`,amt=o.m?(o.scale===1?'1×':'½×'):r0(o.g)+' g';
+    const nm=esc(o.m?o.m.name:o.f.name),key=o.m?`data-m="${esc(o.m.id)}" data-s="${o.scale}"`:`data-f="${esc(o.f.id)}" data-g="${o.g}"`,amt=o.m?(o.scale===1?'1×':'½×'):r0(o.g)+' g';
     return `<div class="row split"><button class="main" data-a="fitOpen" ${key}><span class="nm">${nm}<small>${fmt(o.kcal)} kcal · ${pcf({p:o.p,c:o.c,f:o.fat})}</small></span></button><button class="q" data-a="fitAdd" ${key} aria-label="Add ${amt} of ${nm}">+ ${amt}</button></div>`;
   };
   return `<div class="sec">${sech('What fits',fmt(r.L)+' kcal · '+r0(r.P)+' g protein left')}
   <div class="card list" style="padding:0;overflow:hidden">${r.out.length?r.out.map(row).join(''):'<div class="empty">Nothing in your recent foods or meals fits.</div>'}</div>
   ${r.P*4>r.L?`<p class="note warn" style="margin:10px 0 0">The protein gap alone is ${fmt(r.P*4)} kcal, more than the ${fmt(r.L)} kcal left.</p>`:r.out.length?`<p class="note" style="margin:10px 0 0">Tap + to add to ${slotNow()}. Tap a name to change the amount.</p>`:''}</div>`;
 }
-function foodRow(f,act){return `<button class="row" data-a="${act}" data-id="${f.id}"><span class="nm">${esc(f.name)}<small>${f.src==='recipe'?'recipe · ':act==='editFood'&&f.src==='seed'?'generic · ':act==='editFood'&&f.src==='est'?'estimate · ':''}per 100 g · ${pcf1(f)}${f.serving?' · '+esc(f.serving.label)+' '+r0(f.serving.g)+' g':''}</small></span><span class="k">${fmt(f.kcal)}<small>kcal</small></span></button>`}
-function mealRow(m,act){const t=mealSum(m);return `<button class="row" data-a="${act}" data-id="${m.id}"><span class="nm">${esc(m.name)}<small>${plural(mealItems(m).length,'item')} · ${pcf(t)}</small></span><span class="k">${fmt(t.kcal)}<small>kcal</small></span></button>`}
+function foodRow(f,act){return `<button class="row" data-a="${act}" data-id="${esc(f.id)}"><span class="nm">${esc(f.name)}<small>${f.src==='recipe'?'recipe · ':act==='editFood'&&f.src==='seed'?'generic · ':act==='editFood'&&f.src==='est'?'estimate · ':''}per 100 g · ${pcf1(f)}${f.serving?' · '+esc(f.serving.label)+' '+r0(f.serving.g)+' g':''}</small></span><span class="k">${fmt(f.kcal)}<small>kcal</small></span></button>`}
+function mealRow(m,act){const t=mealSum(m);return `<button class="row" data-a="${act}" data-id="${esc(m.id)}"><span class="nm">${esc(m.name)}<small>${plural(mealItems(m).length,'item')} · ${pcf(t)}</small></span><span class="k">${fmt(t.kcal)}<small>kcal</small></span></button>`}
 const match=(name,q)=>{const n=name.toLowerCase();return q.toLowerCase().split(/\s+/).filter(Boolean).every(w=>n.includes(w))};
 function foodsList(){
   const q=ui.q;
@@ -1334,18 +1338,18 @@ function pickerList(){
 }
 function quickRow(f,pri){ // tap the name for the amount sheet, tap the button to log the last amount straight away
   const g=lastGrams(f.id),e=fromLast(f,g),k=Object.keys(S.log).sort().reverse().find(k=>entries(k).some(x=>x.foodId===f.id));
-  return `<div class="row split"><button class="main" data-a="pickFood" data-id="${f.id}"><span class="nm">${esc(f.name)}<small>${r0(g)} g${k?' on '+shortDate(k):''} · ${fmt(e.kcal)} kcal · P ${r0(e.p)} g</small></span></button><button class="q${pri?' pri':''}" data-a="quickFood" data-id="${f.id}" aria-label="Add ${r0(g)} g of ${esc(f.name)}">+ ${r0(g)} g</button></div>`;
+  return `<div class="row split"><button class="main" data-a="pickFood" data-id="${esc(f.id)}"><span class="nm">${esc(f.name)}<small>${r0(g)} g${k?' on '+shortDate(k):''} · ${fmt(e.kcal)} kcal · P ${r0(e.p)} g</small></span></button><button class="q${pri?' pri':''}" data-a="quickFood" data-id="${esc(f.id)}" aria-label="Add ${r0(g)} g of ${esc(f.name)}">+ ${r0(g)} g</button></div>`;
 }
 function quickMealRow(m,pri){
   const t=mealSum(m);
-  return `<div class="row split"><button class="main" data-a="pickMeal" data-id="${m.id}"><span class="nm">${esc(m.name)}<small>meal · ${plural(mealItems(m).length,'item')} · ${fmt(t.kcal)} kcal · P ${r0(t.p)} g</small></span></button><button class="q${pri?' pri':''}" data-a="quickMeal" data-id="${m.id}" aria-label="Add ${esc(m.name)}">+ 1×</button></div>`;
+  return `<div class="row split"><button class="main" data-a="pickMeal" data-id="${esc(m.id)}"><span class="nm">${esc(m.name)}<small>meal · ${plural(mealItems(m).length,'item')} · ${fmt(t.kcal)} kcal · P ${r0(t.p)} g</small></span></button><button class="q${pri?' pri':''}" data-a="quickMeal" data-id="${esc(m.id)}" aria-label="Add ${esc(m.name)}">+ 1×</button></div>`;
 }
 function openDays(){
   const es=entries(ui.date),on=shortDate(ui.date),first=S.days[0];
   sheet('Usual days',`<div class="stack"><p class="ans">${S.days.length?`Tap a saved day to add all of it to ${on}.`:es.length?`Save ${on} to add it again in one tap.`:'No usual days yet. Log a full day, then save it here.'}</p>
-  <div class="card list" style="padding:0;overflow:hidden">${S.days.length?S.days.map(d=>{const t=sum(d.entries.map(e=>cloneEntry(e)));return `<div class="row split"><button class="main" data-a="dayLog" data-id="${d.id}"><span class="nm">${esc(d.name)}<small>${plural(d.entries.length,'item')} · ${pcf(t)}</small></span><span class="k">${fmt(t.kcal)}<small>kcal</small></span></button><button class="q" style="color:var(--warn)" data-a="dayDel" data-id="${d.id}" aria-label="Delete ${esc(d.name)}">✕</button></div>`}).join(''):'<div class="empty">No usual days saved yet.</div>'}</div>
+  <div class="card list" style="padding:0;overflow:hidden">${S.days.length?S.days.map(d=>{const t=sum(d.entries.map(e=>cloneEntry(e)));return `<div class="row split"><button class="main" data-a="dayLog" data-id="${esc(d.id)}"><span class="nm">${esc(d.name)}<small>${plural(d.entries.length,'item')} · ${pcf(t)}</small></span><span class="k">${fmt(t.kcal)}<small>kcal</small></span></button><button class="q" style="color:var(--warn)" data-a="dayDel" data-id="${esc(d.id)}" aria-label="Delete ${esc(d.name)}">✕</button></div>`}).join(''):'<div class="empty">No usual days saved yet.</div>'}</div>
   ${es.length?`<div class="inline"><label class="field"><span class="micro">Save ${niceDate(ui.date)} as</span><input class="txt" id="dn" placeholder="e.g. Training day" autocapitalize="sentences"></label><button class="btn pri" data-a="daySave">Save</button></div>`
-    :first?`<button class="btn pri full" data-a="dayLog" data-id="${first.id}">Add ${esc(first.name)}</button>`:`<button class="btn pri full" data-a="add" data-slot="${slotNow()}">Log food</button>`}
+    :first?`<button class="btn pri full" data-a="dayLog" data-id="${esc(first.id)}">Add ${esc(first.name)}</button>`:`<button class="btn pri full" data-a="add" data-slot="${slotNow()}">Log food</button>`}
   </div>`,'Whole day in one tap');
 }
 async function usdaSearch(){

@@ -97,6 +97,28 @@ for (const [name, way] of Object.entries(WAYS)) {
   });
 }
 
+test('cancel while the safety copy is being kept pushes no older copy out', async ({ context }) => {
+  const page = await usedPhone(context);
+  const before = await stored(page);
+  // Slow storage: the copy is written, but the app has not heard back yet.
+  await page.evaluate(() => {
+    const real = keepCopy;
+    window.keepCopy = async rec => { await real(rec); await new Promise(go => { window.finishCopy = go; }); };
+  });
+  for (const leave of [() => button(page, 'Cancel').click(), () => button(page, 'Close').click(), () => page.mouse.click(10, 10)]) {
+    await page.evaluate(() => { window.finishCopy = null; });
+    await WAYS.erase.open(page);
+    await expect(sheet(page)).toContainText(SAVED);
+    await button(page, 'Erase all data').click();
+    await expect.poll(() => page.evaluate(() => !!window.finishCopy)).toBe(true);
+    await page.evaluate(() => snapshot()); // the daily snapshot may run meanwhile, and it cleans up too
+    await leave();
+    await page.evaluate(() => window.finishCopy());
+    await expect.poll(() => inStore(page)).toEqual(KEPT);
+    expect(await stored(page)).toBe(before);
+  }
+});
+
 test('a damaged file shows the bad file message and the log stays the same', async ({ context }) => {
   const page = await usedPhone(context);
   const before = await stored(page);
