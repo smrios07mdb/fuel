@@ -595,10 +595,81 @@ test('a backup from an older version, and one that names deleted foods, can stil
   assert.deepEqual(rounded(todayTotals(fresh)), LINES_TOTAL);
 });
 
+test('nothing of the old look is left, and no font comes from another site', () => {
+  for (const file of ['index.html', 'manifest.webmanifest', 'sw.js']) {
+    assert.doesNotMatch(read(file), /D6F25F|0B0C0A|10120A|214,\s*242,\s*95|Instrument|JetBrains|googleapis|gstatic/i, file);
+  }
+});
+
+test('the app carries the tokens in docs/look.md, and only they hold colours', () => {
+  const tokens = text => Object.fromEntries([...text.matchAll(/(--[a-z-]+):([^;}]+)/g)].map(m => [m[1], m[2].trim()]));
+  const wanted = tokens(read('docs/look.md').split('```css')[1].split('```')[0].split('.btn')[0]);
+  const root = html.match(/:root\{[\s\S]*?\n\}/)[0];
+  const got = tokens(root);
+  assert.ok(Object.keys(wanted).length > 20);
+  for (const [name, value] of Object.entries(wanted)) assert.equal(got[name], value, name);
+  const rest = html.replace(root, '').replace(/<meta name="theme-color"[^>]*>/, '');
+  assert.deepEqual(rest.match(/#[0-9a-fA-F]{6}\b|rgba?\(/g), null);
+});
+
+test('every font the app uses is cached for offline use and has its licence', () => {
+  const fonts = [...html.matchAll(/url\((fonts\/[^)]+\.woff2)\)/g)].map(m => m[1]);
+  assert.equal(fonts.length, 6);
+  const sw = read('sw.js');
+  for (const f of fonts) assert.ok(sw.includes(`'${f}'`), `${f} is not in sw.js`);
+  for (const family of ['bricolage-grotesque', 'dm-sans', 'dm-mono']) {
+    assert.match(read(`fonts/LICENSE-${family}.txt`), /SIL Open Font License/i);
+    assert.ok(sw.includes(`'fonts/LICENSE-${family}.txt'`));
+  }
+});
+
+const rowFor = (app, name) => app.screen().split('<button').find(b => b.includes('data-a="editEntry"') && b.includes(name));
+
+test('a logged entry is marked generic or estimate only when its numbers come from that food', async () => {
+  const app = openApp();
+  await logByPaste(app, [
+    'Breakfast | Egg, whole | 100 g', // the built-in food's own numbers
+    'Lunch | Arugula | 100 g | kcal=80 p=9 c=4 f=3', // a built-in food, but the pasted numbers are kept
+    'Dinner | Chicken rice bbq | 370 g | kcal=547 p=73 c=28 f=13.5', // a new estimate, rounded per 100 g
+  ].join('\n'));
+  assert.match(rowFor(app, 'Egg, whole'), />generic</);
+  assert.doesNotMatch(rowFor(app, 'Arugula'), />generic</);
+  assert.match(rowFor(app, 'Chicken rice bbq'), />estimate</);
+});
+
+test('a sheet ends with its full-width Save, below Delete and Paste from Health', async () => {
+  const app = openApp();
+  await logByPaste(app, 'Breakfast | Egg, whole | 100 g');
+  app.run(`S.weights[today()]=80`);
+  const sheets = {
+    entryOk: 'openEntry(entries(today())[0].id)',
+    foodOk: 'openFood(S.foods[0])',
+    mealOk: 'openMeal(S.meals[0])',
+    recipeOk: `openRecipe(null)`,
+    saveW: 'openWeigh(today())',
+  };
+  for (const [save, open] of Object.entries(sheets)) {
+    app.run(open);
+    const buttons = app.sheet().match(/<button[^>]*>/g);
+    assert.match(buttons.at(-1), new RegExp(`class="btn pri full" data-a="${save}"`), save);
+    assert.doesNotMatch(app.sheet(), /class="btns"/, `${save}: no button shares a row`);
+  }
+});
+
+test('the meters and the week bars turn coral from the first gram or kcal past the target', async () => {
+  const app = openApp();
+  app.run(`S.targets.kcal=1000; S.targets.p=100`);
+  await logByPaste(app, 'Lunch | Test stew | 300 g | kcal=1030 p=103 c=1 f=1'); // 3% over
+  assert.match(app.screen(), /class="over"/, 'protein meter');
+  await app.tap('tab', { t: 'progress' });
+  await app.tap('pv', { v: 'week' });
+  assert.match(app.screen(), /class="past"/, 'week bar');
+});
+
 test('every file the service worker caches for offline use exists', () => {
   const sw = read('sw.js');
   new vm.Script(sw, { filename: 'sw.js' }); // syntax
-  const shell = sw.match(/const SHELL = \[(.*?)\]/);
+  const shell = sw.match(/const SHELL = \[([\s\S]*?)\]/);
   assert.ok(shell, 'sw.js should declare SHELL');
   const files = [...shell[1].matchAll(/'([^']+)'/g)].map(m => m[1]).filter(f => f !== './');
   assert.ok(files.includes('index.html'));
