@@ -309,6 +309,22 @@ nav .fab svg{width:28px;height:28px}
 .resttime b{min-width:52px;text-align:center;font-family:var(--mono);font-weight:500}
 .resttime .btn.sm{flex:1 0 100%}
 
+/* focus mode: one exercise fills the screen. The tabs give way to Previous and Next, and its controls are a row high */
+body.focusing>nav{display:none}
+.focus{--tap:var(--row);--field:var(--row);touch-action:pan-y;overflow-wrap:anywhere}
+.focus .inp{font-size:var(--f-title)}
+.focus .note{font-size:var(--f-text)}
+.focus .ex h1{flex:1;min-width:0;font-size:var(--f-sheet);line-height:1.15}
+.fhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.fdots{display:flex;gap:4px;margin-bottom:16px}
+.fdots i{flex:1;height:8px;border:var(--line);border-radius:var(--r-pill);background:var(--card)}
+.fdots i.done{background:var(--lime)}
+.fdots i.on{background:var(--ink)}
+.fdone{margin-bottom:16px;background:var(--lime)}
+.fdone h2{font-size:var(--f-sheet);line-height:1.15;margin:0 0 4px}
+.fnav{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--card);border-top:var(--line);padding:3px var(--edge) calc(env(safe-area-inset-bottom) + 3px)}
+.fnav>div{max-width:488px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+
 /* the rest timer: a bar above the tabs. The page, a focused field and Undo make room for it */
 #rest{position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 74px);z-index:5;max-width:504px;margin:0 auto;display:none;flex-direction:column;gap:8px;padding:10px;background:var(--card);border:var(--line);border-radius:var(--r-card);box-shadow:var(--shadow-card)}
 #rest.over{background:var(--lime)}
@@ -1058,6 +1074,7 @@ function render(){
   const miss=missing(today()).length,nb=$('#nb');nb.textContent=miss||'';nb.classList.toggle('on',!!miss);nb.setAttribute('aria-label',miss?miss+' missing':'');
   pinHtml='';
   $('#app').innerHTML=({today:vToday,foods:vFoods,train:vTrain,progress:vProgress,settings:vSettings})[ui.tab]();
+  document.body.classList.toggle('focusing',ui.tab==='train'&&!!ui.focus);
   if(ui.tab==='progress')bindChart();
   bindPin();
   restPaint();
@@ -1459,6 +1476,7 @@ function trUnits(b,c,d,o=b.order[trKey(c,d)]||[]){ // slot numbers that move tog
 }
 const trSlots=(b,c,d)=>trUnits(b,c,d).flat().map(s=>trSlot(b,c,d,s)); // in the order they are done
 const trDone=list=>list.every(x=>x.skip||x.done>=x.need);
+const trTicked=list=>list.reduce((n,x)=>n+x.done,0); // every set ticked, also in an exercise skipped partway
 const trOpen=(b,x)=>!trDone(trSlots(b,x.c,x.d));
 function trStart(b){ // the workout in progress, or the first unfinished day after the furthest one trained
   const days=trDays(b),last=days.reduce((n,x,i)=>b.sets.some(y=>y.done&&y.cycle===x.c&&y.day===x.d)?i:n,0);
@@ -1679,6 +1697,11 @@ const REST_MIN=15,REST_MAX=600,REST_STEP=15,REST_USUAL=90;
 const restPlan=q=>q.ex.rest??q.slot.rest??REST_USUAL;
 const restOf=(b,q)=>hasKey(b.rest,q.id)?b.rest[q.id]:restPlan(q);
 const trRow=q=>[...Array(q.rows).keys()].find(i=>!(q.logs[i]&&q.logs[i].done)); // the first set not ticked
+/* the exercise whose turn it is: the first unfinished one. A superset takes turns, so there the one furthest behind */
+function trNextUp(list){
+  const due=list.filter(x=>!x.skip&&x.done<x.need),pair=due[0]&&due[0].slot.superset;
+  return pair?due.filter(x=>x.slot.superset===pair).sort((x,y)=>x.done-y.done)[0]:due[0];
+}
 /* where to go after a set in slot s: the superset partner, else s until it is done, else the next unfinished one */
 function trFollow(b,c,d,s){
   const list=trSlots(b,c,d),open=x=>x&&!x.skip&&trRow(x)!==undefined,i=list.findIndex(x=>x.s===s);
@@ -1717,9 +1740,10 @@ function restStart(s,i,warm){
 }
 /* a tick or an untick that starts or stops a rest: its Undo puts the earlier one back. It ends at a clock time, so it is still right */
 function undoableRest(msg,change){
-  const held=rest&&{...rest},back=keep();change();save();render();
+  const held=rest&&{...rest},at=ui.focus&&ui.focus.s,back=keep();change();save();render();
   const moved=JSON.stringify(rest)!==JSON.stringify(held); // a rest this did not touch stays as it is by then
-  done(msg,moved?()=>{rest=held;restKeep();back()}:back);
+  const undo=moved?()=>{rest=held;restKeep();back()}:back;
+  done(msg,ui.focus?()=>{if(ui.focus)ui.focus.s=at;undo()}:undo); // focus mode goes back to the exercise of that set
 }
 function restNext({b,q}){ // what comes after this rest: the slot, and the line that names it
   if(rest.warm&&!q.skip&&trRow(q)!==undefined){
@@ -1780,14 +1804,17 @@ function restTimeHTML(b,q){
   const step=(d,label,sign,can)=>`<button class="btn round" data-a="trRest" data-s="${q.s}" data-n="${d}" aria-label="${label}, ${name}"${can?'':' disabled'}>${sign}</button>`;
   return `<div class="resttime"><span class="micro">Rest time</span>${step(-REST_STEP,'Shorter rest time','−',n>REST_MIN)}<b>${clock(n)}</b>${step(REST_STEP,'Longer rest time','+',n<REST_MAX)}${hasKey(b.rest,q.id)?`<button class="btn sm" data-a="trRestPlan" data-s="${q.s}">Use program time</button>`:''}</div>`;
 }
-function exCard(b,q,move){ // move: set on the first card of each unit, when there is more than one unit
+/* move: set on the first card of each unit, when there is more than one unit. focus: the card fills the screen in
+   focus mode, so the name is the title and the notes are always open. {with: the superset partners' names} */
+function exCard(b,q,move,focus){
   const {s,slot,ex,logs,rows}=q,v=ui.tr,name=esc(ex.name),u=wUnit(),swapped=q.id!==slot.exercise;
   const arrow=(n,label,sign,can)=>`<button class="btn round" data-a="trMove" data-s="${s}" data-n="${n}" aria-label="${label}"${can?'':' disabled'}>${sign}</button>`;
-  const head=h=>`<div class="exhead"><h2>${h}</h2>${move?arrow(-1,'Move up','↑',move.up)+arrow(1,'Move down','↓',move.down):''}</div>`
-    +(swapped?`<p class="note">Swapped in for ${esc(b.program.exercises[slot.exercise].name)}, this workout only.</p>`:'');
-  if(q.skip)return `<div class="card ahead ex" id="ex-${s}">${head(name)}<p class="note">Skipped.</p><div class="btns"><button class="btn sm" data-a="trBack" data-s="${s}">Bring back</button></div></div>`;
+  const h=focus?'h1':'h2',head=title=>`<div class="exhead"><${h}>${title}</${h}>${move?arrow(-1,'Move up','↑',move.up)+arrow(1,'Move down','↓',move.down):''}</div>`
+    +(swapped?`<p class="note">Swapped in for ${esc(b.program.exercises[slot.exercise].name)}, this workout only.</p>`:'')
+    +(focus&&focus.with?`<p class="note">Superset with ${esc(focus.with)}.</p>`:'');
+  if(q.skip)return `<div class="${focus?'':'card ahead '}ex" id="ex-${s}">${head(name)}<p class="note">Skipped.</p><div class="btns"><button class="btn sm" data-a="trBack" data-s="${s}">Bring back</button></div></div>`;
   const own=b.rest[q.id]||ex.rest,pause=own?restText(own):slot.restText||(slot.rest?restText(slot.rest):'');
-  const open=!!(ui.notes||{})[trKey(v.b,v.c,v.d,s)];
+  const open=!!focus||!!(ui.notes||{})[trKey(v.b,v.c,v.d,s)];
   const notes=[ex.cue,slot.note,'How to progress: '+b.program.rules[slot.rule].text].filter(Boolean);
   const look=trLook(b,q),past=lastText(b,look.last),unit=b.program.unit;
   const stepField=()=>{const usual=r2(toDisp(toKg(unit,slot.step))),own=hasKey(b.steps,q.id)?r2(toDisp(b.steps[q.id])):usual;
@@ -1799,23 +1826,43 @@ function exCard(b,q,move){ // move: set on the first card of each unit, when the
     <input class="inp" id="r-${s}-${i}" data-tw="reps" ${at} inputmode="numeric" autocomplete="off" aria-label="Reps, ${name} set ${i+1}" placeholder="${esc(trReps(q,look.t,was,i)??((slot.setReps||[])[i]||slot.reps))}" value="${val(x.reps)}">
     <button class="btn round tick${x.done?' on':''}" data-a="trTick" ${at} aria-pressed="${!!x.done}" aria-label="${name} set ${i+1} done">✓</button></div>`;
   };
-  return `<div class="card ex" id="ex-${s}">${head(`<button class="exh" data-a="trNotes" data-s="${s}" aria-expanded="${open}"><span>${name}</span><span class="chev" aria-hidden="true">›</span></button>`)}
+  const more=open?notes.map(t=>`<p class="note">${esc(t)}</p>`).join('')+(slot.step?stepField():''):'';
+  return `<div class="${focus?'':'card '}ex" id="ex-${s}">${head(focus?name:`<button class="exh" data-a="trNotes" data-s="${s}" aria-expanded="${open}"><span>${name}</span><span class="chev" aria-hidden="true">›</span></button>`)}
   <p class="note">${[plural(q.need,'set'),esc(slot.reps)+' reps',slot.effort?'effort '+esc(slot.effort):'',pause?'rest '+esc(pause):''].filter(Boolean).join(' · ')}</p>
   ${slot.flag?`<p class="note"><span class="chip sun">${esc(slot.flag)}</span></p>`:''}${slot.technique?`<p class="note">${esc(slot.technique)}</p>`:''}
-  ${open?notes.map(t=>`<p class="note">${esc(t)}</p>`).join('')+(slot.step?stepField():''):''}
+  ${focus?'':more}
   ${past?`<p class="note">${esc(past)}</p>`:''}<div id="tg-${s}">${targetHTML(b,q,look.t)}</div><div id="wu-${s}">${warmHTML(b,q,look)}</div>
   <div class="sethead" aria-hidden="true"><span></span><span class="micro">Weight (${u})</span><span class="micro">Reps</span><span></span></div>
   ${[...Array(rows).keys()].map(set).join('')}
   ${restTimeHTML(b,q)}
-  <div class="btns"><button class="btn sm" data-a="trAdd" data-s="${s}">Add set</button>${rows>1?`<button class="btn sm" data-a="trRemove" data-s="${s}">Remove set</button>`:''}<button class="btn sm" data-a="trSkip" data-s="${s}">Skip exercise</button>${trChoices(b,s).length?`<button class="btn sm" data-a="trSwap" data-s="${s}">Swap exercise</button>`:''}${swapped?`<button class="btn sm" data-a="trOriginal" data-s="${s}">Use original</button>`:''}</div></div>`;
+  <div class="btns"><button class="btn sm" data-a="trAdd" data-s="${s}">Add set</button>${rows>1?`<button class="btn sm" data-a="trRemove" data-s="${s}">Remove set</button>`:''}<button class="btn sm" data-a="trSkip" data-s="${s}">Skip exercise</button>${trChoices(b,s).length?`<button class="btn sm" data-a="trSwap" data-s="${s}">Swap exercise</button>`:''}${swapped?`<button class="btn sm" data-a="trOriginal" data-s="${s}">Use original</button>`:''}</div>${focus&&more?`<div class="fnotes">${more}</div>`:''}</div>`;
+}
+/* focus mode: the day on screen, one exercise at a time, in the order it is done. ui.focus.s is its slot */
+function vFocus(){
+  const v=ui.tr,b=blocks()[v.b],list=trSlots(b,v.c,v.d);
+  const at=Math.max(0,list.findIndex(x=>x.s===ui.focus.s)),q=list[at];ui.focus.s=q.s;
+  const todo=list.filter(x=>!x.skip),over=todo.length>0&&trDone(todo),sets=trTicked(list),t=b.times[trKey(v.c,v.d)];
+  const partners=trUnits(b,v.c,v.d).find(u=>u.includes(q.s)).filter(s=>s!==q.s).map(s=>list.find(x=>x.s===s).ex.name);
+  const step=(n,label,pri,can)=>`<button class="btn${pri?' pri':''}" data-a="focusStep" data-n="${n}"${can?'':' disabled'}>${label}</button>`;
+  return `<div class="focus"><div class="fhead"><div class="micro">Cycle ${v.c+1} · ${esc(trDay(b,v.c,v.d).name)} · ${at+1} of ${list.length}</div><button class="btn sm${over?' pri':''}" data-a="focusOff">Close</button></div>`
+    +`<div class="fdots" aria-hidden="true">${list.map(x=>`<i class="${x.s===q.s?'on':x.skip||x.done>=x.need?'done':''}"></i>`).join('')}</div>`
+    +(over?`<div class="card fdone" role="status"><h2>Workout done</h2><p class="ans">${plural(sets,'set')}${t?' · '+plural(Math.round((t.end-t.start)/6e4),'minute'):''}</p></div>`:'')
+    +exCard(b,q,null,{with:partners.join(' and ')})
+    +`<div class="fnav"><div>${step(-1,'Previous',false,at>0)}${step(1,'Next',!over,at<list.length-1)}</div></div></div>`;
+}
+function focusTo(s){ui.focus.s=s;render();window.scrollTo(0,0)}
+function focusStep(n){ // to the exercise before or after, none past either end
+  const v=ui.tr,list=trSlots(blocks()[v.b],v.c,v.d),to=list[list.findIndex(x=>x.s===ui.focus.s)+n];
+  if(to)focusTo(to.s);
 }
 function vTrain(){
   const v=trNow();
+  if(!v)ui.focus=null;
+  else if(ui.focus)return vFocus();
   if(!v)return `<div class="top"><div><h1>Train</h1></div></div>`+lead('No training program yet.',['Load program file','data-a="loadProgram"'])+'<input type="file" id="progfile" accept="application/json,.json" style="display:none">';
   const b=blocks()[v.b],p=b.program,cy=p.cycles[v.c],day=trDay(b,v.c,v.d),list=trSlots(b,v.c,v.d),ids=Object.keys(blocks());
-  const todo=list.filter(x=>!x.skip),total=todo.reduce((n,x)=>n+x.need,0),did=todo.reduce((n,x)=>n+Math.min(x.done,x.need),0),ticked=todo.reduce((n,x)=>n+x.done,0);
-  const due=todo.filter(x=>x.done<x.need),pair=due[0]&&due[0].slot.superset; // a superset takes turns: the one furthest behind is next
-  const nx=pair?due.filter(x=>x.slot.superset===pair).sort((x,y)=>x.done-y.done)[0]:due[0],i=nx&&trRow(nx);
+  const todo=list.filter(x=>!x.skip),total=todo.reduce((n,x)=>n+x.need,0),did=todo.reduce((n,x)=>n+Math.min(x.done,x.need),0),ticked=trTicked(list);
+  const nx=trNextUp(list),i=nx&&trRow(nx),focus=['Focus','data-a="focusOn"'];
   const first=todo.flatMap(q=>q.logs.filter(x=>x&&x.done&&x.date).map(x=>x.date)).sort()[0],since=first?' Started '+niceDate(first)+'.':'';
   // ticked sets no card shows: the program has changed since, and they stay under the names they were logged with
   const was=b.sets.filter(x=>x.done&&x.cycle===v.c&&x.day===v.d&&!list.some(q=>q.s===x.slot&&q.id===x.exercise));
@@ -1830,7 +1877,7 @@ function vTrain(){
   if(units.length>1)units.forEach((x,i)=>moves[x[0]]={up:i>0,down:i<units.length-1});
   const cards=u=>u.map(s=>exCard(b,list.find(q=>q.s===s),moves[s])).join(''); // a superset sits in one block
   return `<div class="top"><div class="micro">${esc(p.name)}${v.b===S.training.current?'':' · <span class="chip">Not current</span>'}</div>${p.guide?'<button class="btn sm" data-a="trGuide">Program guide</button>':''}<h1>${esc(day.name)}</h1></div>`
-    +(main?lead(text,main):`<div class="lead"><p>${text}</p></div>`)
+    +(main?lead(text,main,focus):`<div class="lead"><p>${text}</p><div class="btns">${btn(focus)}</div></div>`)
     +(ids.length>1?`<label class="field" style="margin-bottom:16px"><span class="micro">Training block</span><select id="trblock">${ids.map(id=>`<option value="${esc(id)}"${id===v.b?' selected':''}>${esc(blocks()[id].program.name)}${id===S.training.current?' (current)':''}</option>`).join('')}</select></label>`:'')
     +`<div class="subtop">${arrow(-1,'Previous cycle','‹')}<div><div class="micro">${esc([cy.name,cy.phase,cy.hold?'Loads stay':''].filter(Boolean).join(' · '))}</div><div class="big">Cycle ${v.c+1} of ${p.cycles.length}</div></div>${arrow(1,'Next cycle','›')}</div>`
     +(cy.note?`<p class="note" style="margin-bottom:12px">${esc(cy.note)}</p>`:'')
@@ -2194,7 +2241,7 @@ async function shareFile(name,text,type){ // share sheet on the phone, a downloa
 
 /* ---------- actions ---------- */
 const A={
-  tab(d){if(d.t==='today')ui.date=today();if(d.t==='train')ui.tr=null;ui.tab=d.t;ui.q='';ui.sp=null;window.scrollTo(0,0);render()},
+  tab(d){if(d.t==='today')ui.date=today();if(d.t==='train')ui.tr=ui.focus=null;ui.tab=d.t;ui.q='';ui.sp=null;window.scrollTo(0,0);render()},
   day(d){const k=addDays(ui.date,+d.n);if(k>today())return;ui.date=k;render()},
   close(){closeSheet();render()},
   goDay(d){ui.tab='today';ui.date=d.k;window.scrollTo(0,0);render()},
@@ -2388,8 +2435,13 @@ const A={
   trGuide(){const p=blocks()[ui.tr.b].program;sheet('Program guide',`<div class="stack"><p class="guide">${esc(p.guide)}</p><button class="btn pri full" data-a="close">Done</button></div>`,esc(p.name))},
   trTick(d){const s=+d.s,i=+d.i,x=trSlot(blocks()[ui.tr.b],ui.tr.c,ui.tr.d,s).logs[i],on=!(x&&x.done);
     undoableRest(on?'Set logged':'Set unchecked',()=>{if(on)trFillSet(s,i);trToggle(s,i);if(on)restStart(s,i)});
-    const next=on&&trFollow(blocks()[ui.tr.b],ui.tr.c,ui.tr.d,s),card=next&&next.s!==s&&$('#ex-'+next.s);
+    const next=on&&trFollow(blocks()[ui.tr.b],ui.tr.c,ui.tr.d,s),move=next&&next.s!==s;
+    if(ui.focus){if(move)focusTo(next.s);else if(on&&!next)window.scrollTo(0,0);return} // nothing left: up to Workout done
+    const card=move&&$('#ex-'+next.s);
     if(card)card.scrollIntoView({block:'start'})},
+  focusOn(){const v=ui.tr,list=trSlots(blocks()[v.b],v.c,v.d);ui.focus={s:(trNextUp(list)||list[0]).s};render();window.scrollTo(0,0)},
+  focusOff(){const {s}=ui.focus;ui.focus=null;render();const card=$('#ex-'+s);if(card)card.scrollIntoView({block:'start'})},
+  focusStep(d){focusStep(+d.n)},
   trUse(d){const v=ui.tr,b=blocks()[v.b],s=+d.s,q=trSlot(b,v.c,v.d,s),{t}=trLook(b,q);
     undoable('Target filled in',()=>{for(let i=0;i<q.rows;i++){const load=trFill(t,i);if(load==null)continue;const x=trSet(s,i);if(x.weight==null)x.weight=toKg(b.program.unit,load)}})},
   trWarmTick(d){const v=ui.tr,b=blocks()[v.b],k=trKey(v.c,v.d,d.s),a=b.warmTicks[k]||(b.warmTicks[k]=[]),i=+d.i;
@@ -2404,7 +2456,7 @@ const A={
     rest.rang=rest.end<=now;noWake=false;restKeep();restPaint()},
   restSkip(){rest=null;restKeep();restPaint()},
   restGo(){const at=restAt();if(!at)return;const next=restNext(at);if(next.s===undefined)return;
-    ui.tab='train';ui.sp=null;ui.tr={b:rest.b,c:rest.c,d:rest.d};render();
+    ui.tab='train';ui.sp=null;ui.tr={b:rest.b,c:rest.c,d:rest.d};if(ui.focus)ui.focus.s=next.s;render();
     const to=next.warm?$('#wu-'+next.s):next.i===undefined?$('#ex-'+next.s):$('#w-'+next.s+'-'+next.i);
     if(to)to.scrollIntoView({block:'center'})},
   trWarmN(d){const v=ui.tr,b=blocks()[v.b],q=trSlot(b,v.c,v.d,+d.s),w=trWarm(b,q,trLook(b,q));
@@ -2464,6 +2516,25 @@ document.addEventListener('input',ev=>{
   else if(t.dataset.mi!=null||t.id==='ry'||t.id==='rp'){syncMeal();$('#mout').innerHTML=mealOut()} // totals update in place: a redraw here would swallow the tap on Save
 });
 document.addEventListener('keydown',ev=>{if(ev.key==='Enter'&&ev.target.id==='pq'&&ctx.pick&&ctx.pick.tab==='usda'){ev.preventDefault();usdaSearch()}});
+document.addEventListener('keydown',ev=>{ // focus mode with a keyboard. In a field the arrows move the cursor
+  if(!ui.focus||ui.tab!=='train'||document.body.classList.contains('sheet'))return;
+  if(ev.key==='Escape')A.focusOff();
+  else if(!/^(INPUT|SELECT|TEXTAREA)$/.test(ev.target.tagName)&&(ev.key==='ArrowLeft'||ev.key==='ArrowRight'))focusStep(ev.key==='ArrowRight'?1:-1);
+});
+/* a swipe across focus mode changes the exercise: left for the next, right for the one before. One that starts on a
+   field, a button or the notes does not, nor one on the rest bar, a sheet or a notice */
+const SWIPE_MIN=60,SWIPE_DRIFT=55;
+let swipe=null;
+document.addEventListener('touchstart',ev=>{
+  const t=ev.touches.length===1&&ev.touches[0];
+  swipe=t&&ui.focus&&ui.tab==='train'&&!ev.target.closest('input,select,textarea,button,label,.fnotes,#rest,#sheet,#scrim,#toast,#bar')?{x:t.clientX,y:t.clientY}:null;
+},{passive:true});
+document.addEventListener('touchend',ev=>{
+  if(!swipe)return;
+  const t=ev.changedTouches[0],dx=t.clientX-swipe.x,dy=t.clientY-swipe.y;swipe=null;
+  if(ui.focus&&Math.abs(dx)>SWIPE_MIN&&Math.abs(dy)<SWIPE_DRIFT)focusStep(dx<0?1:-1);
+},{passive:true});
+document.addEventListener('touchcancel',()=>{swipe=null});
 document.addEventListener('change',ev=>{
   const t=ev.target;
   if(t.id==='imp'&&t.files[0]){const rd=new FileReader();rd.onload=()=>{
