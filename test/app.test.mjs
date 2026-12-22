@@ -174,6 +174,81 @@ test('erase asks first when no snapshot can be saved, and can be undone', async 
   assert.deepEqual(rounded(todayTotals(app)), LINES_TOTAL);
 });
 
+const text = (app, sel) => app.run(`document.querySelector('${sel}').innerHTML`);
+const fill = (app, values) => { for (const [sel, v] of Object.entries(values)) app.run(`document.querySelector('${sel}').value = ${JSON.stringify(v)}`); };
+
+test('a settings screen keeps its first line up to date as fields are saved', async () => {
+  const app = openApp();
+  await app.tap('tab', { t: 'settings' });
+  await app.tap('sp', { p: 'targets' });
+  app.fire('change', { dataset: { set: 'targets.kcal' }, value: '2200' });
+  assert.match(text(app, '#leadp'), /2,200 kcal/);
+
+  await app.tap('sp', { p: 'usda' });
+  app.fire('input', { id: 'ukey', dataset: {}, value: 'made-up-key' });
+  assert.match(text(app, '#leadp'), /your own USDA key/);
+  assert.doesNotMatch(text(app, '#leadb'), /Add your key/);
+});
+
+test('editing an ingredient for future entries only can be undone', async () => {
+  const app = openApp();
+  const egg = () => app.json(`S.foods.find(f => f.name === 'Egg, whole')`);
+  await app.tap('tab', { t: 'foods' });
+  await app.tap('editFood', { id: egg().id });
+  assert.match(app.sheet(), /Values below are per \(g\)/);
+  fill(app, { '#fn': 'Egg, whole', '#fper': '100', '#fk': '150', '#fp': '12', '#fc': '1', '#ff': '10', '#fsl': '', '#fsg': '', '#fpast': '0' });
+  await app.tap('foodOk');
+  assert.equal(egg().kcal, 150);
+  await app.tap('undo');
+  assert.equal(egg().kcal, 143);
+});
+
+test('undo closes a sheet that still holds the old data', async () => {
+  const app = openApp();
+  await logByPaste(app, LINES);
+  const [first, second] = app.json('entries(today()).map(e => e.id)');
+  await app.tap('editEntry', { id: first });
+  fill(app, { '#eg': '150', '#es': 'Lunch', '#ea': '' });
+  await app.tap('entryOk');
+  await app.tap('editEntry', { id: second });
+  await app.tap('undo');
+  assert.equal(app.sheet(), '', 'saving from that sheet would have been lost');
+  assert.deepEqual(rounded(todayTotals(app)), LINES_TOTAL);
+});
+
+test('a backup imported over saved meals and targets can be undone', async () => {
+  const app = openApp();
+  app.run(`S.meals.push({ id: 'm1', name: 'Test bowl', items: [{ foodId: S.foods[0].id, g: 50 }] }); S.targets.kcal = 2000; save()`);
+  const fresh = JSON.stringify(openApp().json('S'));
+  app.fire('change', { id: 'imp', files: [new File([fresh], 'fuel-backup.json')], dataset: {} });
+  await app.reading;
+  assert.equal(app.run('S.targets.kcal'), 2600);
+  await app.tap('undo');
+  assert.equal(app.run('S.targets.kcal'), 2000);
+  assert.ok(app.json('S.meals').some(m => m.name === 'Test bowl'));
+});
+
+test('a save that fails keeps its error on screen', async () => {
+  const storage = memoryStorage();
+  const app = openApp(storage);
+  await app.tap('tab', { t: 'foods' });
+  await app.tap('seg', { s: 'meals' });
+  await app.tap('editMeal', { id: app.run('S.meals[0].id') });
+  storage.setItem = () => { throw new Error('full'); };
+  await app.tap('mealDel');
+  assert.match(text(app, '#toast'), /Not saved/);
+  assert.doesNotMatch(text(app, '#toast'), /data-a="undo"/);
+});
+
+test('an empty past week leads to a day in that week, not to today', async () => {
+  const app = openApp();
+  await app.tap('tab', { t: 'progress' });
+  app.run('ui.week = addDays(monday(today()), -28)');
+  await app.tap('pv', { v: 'week' });
+  assert.match(app.screen(), new RegExp(`data-a="goDay" data-k="${app.run('ui.week')}"`));
+  assert.doesNotMatch(app.screen(), /data-a="navAdd"/);
+});
+
 test('every file the service worker caches for offline use exists', () => {
   const sw = read('sw.js');
   new vm.Script(sw, { filename: 'sw.js' }); // syntax
