@@ -2,7 +2,7 @@
 
 Training lives in blocks. Each block has its own program and its own logs: the same slot number can mean a different exercise in two blocks, so nothing is shared between them.
 
-The app ships with no program, rules, warm-up steps or guide. They all come from a program file, loaded on Settings, Training program, Load program file.
+The app ships with no program, rules, warm-up steps or guide. They all come from a program file, loaded with Load program file on Settings, Training program, or on Train before the first program.
 
 `test/browser/made-up-program.json` is a whole example.
 
@@ -132,9 +132,10 @@ training: {
   blocks: {
     <block id>: {
       program:      the program file as loaded
-      cycle:        0    the cycle on screen
+      cycle:        0    the cycle an older tracker had on screen. Train picks its own day
       sets:         []   logged sets
       times:        {}   "cycle|day"      -> {start, end}   milliseconds since 1970
+      cuts:         {}   "cycle|day|slot" -> number of planned sets removed
       skips:        {}   "cycle|day|slot" -> true
       swaps:        {}   "cycle|day|slot" -> exercise id used instead
       order:        {}   "cycle|day"      -> slot numbers in the order done
@@ -147,6 +148,10 @@ training: {
   }
 }
 ```
+
+A workout's `times` cover its first sitting: a set ticked more than 4 hours later does not move them.
+
+A logged set belongs to a slot only while the slot holds the same `exercise`. After a changed program is loaded, the others are listed on their day under the `name` they were logged with.
 
 `cycle`, `day`, `slot` and `set` count from 0: the place in `cycles`, in that cycle's plan, in that day's `slots`, and among that slot's sets.
 
@@ -178,7 +183,8 @@ A set:
 | `weight` | kg, like bodyweight, or `null` |
 | `reps` | number or `null` |
 | `done` | the tick |
-| `date` | `yyyy-MM-dd`, or `null` if unknown |
+| `date` | `yyyy-MM-dd`, or `null` if unknown. A set ticked within 4 hours of the day's last tick takes the same date, also after midnight. Later than that, it is the day it was ticked |
+| `at` | when the set was ticked, in milliseconds since 1970. Not there on an unticked set or one brought from an older tracker |
 
 Weights are always kg in storage. `unit` in a program only says how to read the file's loads: steps, rounding and history.
 
