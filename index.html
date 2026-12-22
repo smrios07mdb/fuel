@@ -779,13 +779,14 @@ function readData(text){ // the data in a backup or snapshot, or null if any par
    S.training is there only once a program has been loaded, so an older backup has none */
 const BAD_PROGRAM='This is not a training program file. Nothing was changed.';
 const RULE_KINDS=['double','every-set','fixed-reps','reps'];
-const newLogs=()=>({sets:[],times:{},skips:{},swaps:{},order:{},rest:{},steps:{},warmTicks:{},generalTicks:{},warmCounts:{}});
+const newLogs=()=>({cycle:0,sets:[],times:{},skips:{},swaps:{},order:{},rest:{},steps:{},warmTicks:{},generalTicks:{},warmCounts:{}});
 const blocks=(s=S)=>(s.training&&s.training.blocks)||{};
 const hasKey=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
-const isKey=x=>isStr(x)&&/^[a-z0-9][a-z0-9_-]{0,63}$/i.test(x); // names of blocks, exercises, rules and plans
+const isKey=x=>isStr(x)&&/^[a-z0-9][a-z0-9_:-]{0,63}$/i.test(x); // names of blocks, exercises, rules and plans
 const isText=x=>isStr(x)&&!!x.trim();
 const isBool=x=>typeof x==='boolean';
 const isPos=x=>isNum(x)&&x>0;
+const isAmount=x=>x===null||isNum(x)&&x>=0; // a load or a rep count, null when it was left blank
 const isCount=x=>Number.isInteger(x)&&x>0;
 const isIndex=x=>Number.isInteger(x)&&x>=0;
 const some=(a,ok)=>list(a,ok)&&a.length>0;
@@ -794,17 +795,24 @@ function okProgram(p){
   const slot=s=>isObj(s)&&isStr(s.exercise)&&hasKey(p.exercises,s.exercise)&&isStr(s.rule)&&hasKey(p.rules,s.rule)&&isCount(s.sets)&&isText(s.reps)
     &&opt(s.repsLow,isCount)&&opt(s.repsHigh,isCount)&&!(s.repsLow>s.repsHigh)&&opt(s.setReps,a=>some(a,isText))&&opt(s.effort,isStr)&&opt(s.rest,isPos)&&opt(s.step,isPos)
     &&opt(s.warmups,w=>isObj(w)&&[w.min,w.usual,w.max].every(isCount)&&w.min<=w.usual&&w.usual<=w.max)
-    &&opt(s.superset,isText)&&opt(s.technique,isStr)&&opt(s.note,isStr);
+    &&opt(s.superset,isText)&&opt(s.technique,isStr)&&opt(s.note,isStr)&&opt(s.restText,isStr)&&opt(s.flag,isStr)&&opt(s.minutes,isPos);
   const ramp=r=>keyed(r,a=>some(a,x=>isObj(x)&&isPos(x.percent)&&isText(x.reps)),n=>/^[1-9]$/.test(n))&&Object.entries(r).every(([n,a])=>a.length===+n);
+  const known=k=>hasKey(p.exercises,k);
+  const exercise=x=>isObj(x)&&isText(x.name)&&opt(x.muscles,a=>list(a,isText))&&opt(x.equipment,isStr)&&opt(x.rank,isNum)&&opt(x.cue,isStr)
+    &&opt(x.rankNote,isStr)&&opt(x.standsFor,isStr)&&opt(x.inProgram,isBool)&&opt(x.swap,isBool)&&opt(x.rest,isPos)&&opt(x.volume,v=>keyed(v,isPos,isText));
+  const past=h=>isObj(h)&&opt(h.label,isStr)&&some(h.sets,x=>isObj(x)&&isAmount(x.load)&&isAmount(x.reps));
+  const volume=v=>isObj(v)&&[v.cycleDays,v.target,v.low].every(n=>opt(n,isPos))&&opt(v.muscles,a=>list(a,isText));
   return isObj(p)&&p.format==='fuel-program'&&p.version===1&&isKey(p.block)&&isText(p.name)
     &&(p.mark==null||isText(p.mark)||isNum(p.mark))&&(p.unit==='lb'||p.unit==='kg')
-    &&keyed(p.exercises,x=>isObj(x)&&isText(x.name)&&opt(x.muscles,a=>list(a,isText))&&opt(x.equipment,isStr)&&opt(x.rank,isNum)&&opt(x.cue,isStr))
+    &&keyed(p.exercises,exercise)
     &&keyed(p.rules,r=>isObj(r)&&RULE_KINDS.includes(r.kind)&&isText(r.text))
-    &&keyed(p.plans,days=>some(days,d=>isObj(d)&&isText(d.name)&&opt(d.minutes,isPos)&&some(d.slots,slot)))
-    &&some(p.cycles,c=>isObj(c)&&isStr(c.plan)&&hasKey(p.plans,c.plan)&&opt(c.name,isStr)&&opt(c.note,isStr)&&opt(c.hold,isBool))
+    &&keyed(p.plans,days=>some(days,d=>isObj(d)&&isText(d.name)&&opt(d.tag,isStr)&&opt(d.short,isStr)&&opt(d.minutes,isPos)&&some(d.slots,slot)))
+    &&some(p.cycles,c=>isObj(c)&&isStr(c.plan)&&hasKey(p.plans,c.plan)&&opt(c.name,isStr)&&opt(c.note,isStr)&&opt(c.phase,isStr)&&opt(c.hold,isBool))
     // a double rule works from the rep range, so it needs both ends wherever loads can go up
     &&p.cycles.every(c=>c.hold||p.plans[c.plan].every(d=>d.slots.every(s=>p.rules[s.rule].kind!=='double'||s.repsLow&&s.repsHigh)))
-    &&opt(p.warmup,w=>isObj(w)&&opt(w.general,a=>list(a,g=>isObj(g)&&isText(g.text)&&opt(g.amount,isStr)))&&opt(w.ramp,ramp))
+    &&opt(p.warmup,w=>isObj(w)&&opt(w.general,a=>list(a,g=>isObj(g)&&isText(g.text)&&opt(g.amount,isStr)&&opt(g.optional,isBool)))&&opt(w.ramp,ramp)
+      &&opt(w.roundTo,isPos)&&opt(w.rest,r=>isObj(r)&&opt(r.between,isPos)&&opt(r.last,isPos)))
+    &&opt(p.history,h=>keyed(h,past,known))&&opt(p.volume,volume)
     &&opt(p.minuteCap,isPos)&&opt(p.guide,isStr);
 }
 function readProgram(text){
@@ -816,7 +824,7 @@ function okTraining(t){
   const orNull=ok=>x=>x===null||ok(x);
   const set=x=>isObj(x)&&isKey(x.block)&&isIndex(x.cycle)&&isIndex(x.day)&&isIndex(x.slot)&&isIndex(x.set)&&isKey(x.exercise)&&isStr(x.name)
     &&orNull(isNum)(x.weight)&&orNull(isNum)(x.reps)&&isBool(x.done)&&orNull(d=>isStr(d)&&/^\d{4}-\d{2}-\d{2}$/.test(d))(x.date);
-  const block=b=>isObj(b)&&okProgram(b.program)&&opt(b.sets,a=>list(a,set))
+  const block=b=>isObj(b)&&okProgram(b.program)&&opt(b.cycle,isIndex)&&opt(b.sets,a=>list(a,set))
     &&opt(b.times,o=>keyed(o,v=>isObj(v)&&isNum(v.start)&&isNum(v.end),day))&&opt(b.skips,o=>keyed(o,isBool,slot))&&opt(b.swaps,o=>keyed(o,isKey,slot))
     &&opt(b.order,o=>keyed(o,a=>list(a,isIndex),day))&&opt(b.rest,o=>keyed(o,isPos))&&opt(b.steps,o=>keyed(o,isNum))
     &&opt(b.warmTicks,o=>keyed(o,a=>list(a,isBool),slot))&&opt(b.generalTicks,o=>keyed(o,a=>list(a,isBool),day))&&opt(b.warmCounts,o=>keyed(o,isIndex,slot));

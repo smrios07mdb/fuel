@@ -8,25 +8,34 @@
   "minuteCap": 40,
   "guide": "A made-up guide.\nIt has two lines.",
   "exercises": {
-    "wobble-press": { "name": "Wobble press", "muscles": ["Imaginary"], "equipment": "Broom", "rank": 7, "cue": "Keep the broom level." },
+    "wobble-press": { "name": "Wobble press", "muscles": ["Imaginary"], "equipment": "Broom", "rank": 7, "rankNote": "Shelf pick", "standsFor": "Sofa lift", "inProgram": true, "rest": 105, "volume": { "Imaginary": 1, "Pretend": 0.5 }, "cue": "Keep the broom level." },
     "teapot-row": { "name": "Teapot row" },
-    "sofa-lift": { "name": "Sofa lift" }
+    "sofa-lift": { "name": "Sofa lift" },
+    "alt:mop-twirl": { "name": "Mop twirl", "muscles": ["Imaginary"], "swap": false }
   },
   "rules": {
     "climb": { "kind": "double", "text": "Add reps, then add load." },
     "steady": { "kind": "reps", "text": "Add reps only." }
   },
   "warmup": {
-    "general": [{ "text": "Walk to the kettle", "amount": "3 min" }],
+    "general": [{ "text": "Walk to the kettle", "amount": "3 min" }, { "text": "Wave at the fridge", "optional": true }],
+    "roundTo": 5,
+    "rest": { "between": 35, "last": 55 },
     "ramp": { "1": [{ "percent": 55, "reps": "7" }], "2": [{ "percent": 35, "reps": "9" }, { "percent": 65, "reps": "3" }] }
   },
+  "history": {
+    "wobble-press": { "label": "Attic block, cycle 4", "sets": [{ "load": 25, "reps": 9 }, { "load": null, "reps": 8 }] }
+  },
+  "volume": { "cycleDays": 8.5, "target": 12, "low": 6, "muscles": ["Imaginary", "Pretend"] },
   "plans": {
     "usual": [
       {
         "name": "Kitchen day",
+        "tag": "K",
+        "short": "Kitchen",
         "minutes": 33,
         "slots": [
-          { "exercise": "wobble-press", "sets": 3, "reps": "7-11", "repsLow": 7, "repsHigh": 11, "rule": "climb", "rest": 75, "step": 5, "effort": "7", "warmups": { "min": 1, "usual": 2, "max": 2 } },
+          { "exercise": "wobble-press", "sets": 3, "reps": "7-11", "repsLow": 7, "repsHigh": 11, "rule": "climb", "rest": 75, "step": 5, "effort": "7", "warmups": { "min": 1, "usual": 2, "max": 2 }, "restText": "about a kettle boil", "flag": "Mind the lamp", "minutes": 11 },
           { "exercise": "teapot-row", "sets": 2, "reps": "13", "rule": "steady", "superset": "pair" }
         ]
       },
@@ -38,7 +47,7 @@
     ]
   },
   "cycles": [
-    { "plan": "usual", "name": "Start" },
+    { "plan": "usual", "name": "Start", "phase": "Settling in" },
     { "plan": "usual" },
     { "plan": "easy", "name": "Rest up", "note": "Keep the loads as they are.", "hold": true }
   ]
