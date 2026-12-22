@@ -240,6 +240,15 @@ details code{font-family:var(--mono);font-size:var(--f-note);background:var(--pa
 .chart .trend{fill:none;stroke:var(--ink);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
 .chart .mark{fill:var(--ink);stroke:var(--card);stroke-width:2}
 .chart .cross{stroke:var(--ink);stroke-width:1}
+.chart .split{stroke:var(--ink);stroke-width:2}
+.chartcard>.ans{margin-bottom:8px;font-weight:700}
+/* training progress: each block's rows under its name, a line between blocks */
+.bhead{display:flex;align-items:baseline;gap:8px;padding:12px 14px 8px;line-height:1.3;overflow-wrap:anywhere}
+.card.list>.bhead:not(:first-child){border-top:var(--line)}
+.bhead+.row{border-top:var(--dash)}
+.bsum{padding:0 14px 10px}
+.done-of+.done-of{margin-top:14px;padding-top:12px;border-top:var(--line)}
+.done-of .kv{border-top:0;padding:2px 0 8px}
 .tip{position:absolute;top:0;display:none;background:var(--card);border:var(--line);border-radius:var(--r-field);padding:6px 10px;font-family:var(--mono);font-size:var(--f-note);white-space:nowrap;pointer-events:none}
 .tip span{color:var(--muted)}
 
@@ -1221,16 +1230,16 @@ function weightSeries(m){
   for(const p of all){const w=all.filter(o=>o.k<=p.k&&o.k>addDays(p.k,-7));p.avg=mean(w.map(o=>o.v))}
   return all.filter(p=>p.k>=from);
 }
-let chartPts=[],chartUnit='',chartLabel='',chartW=330;
+let chartPts=[],chartW=330; // the points on screen: x, y and what a touch says
 const chartWidth=()=>Math.min(520,window.innerWidth||390)-60; // the screen less the page edges and the card's padding and border
 function chart(){
-  const m=ui.metric||'weight',M=METRICS[m],pts=weightSeries(m);chartPts=[];chartUnit=M[2]();chartLabel=M[0];
+  const m=ui.metric||'weight',M=METRICS[m],pts=weightSeries(m),unit=M[2]();chartPts=[];
   if(pts.length<2)return `<div class="card ahead"><div class="empty">${m==='weight'?'Log weight on two or more days to see the trend.':'Needs two or more days with body fat from your scale. Add fat= to the Health Shortcut (Settings → Apple Health).'}</div></div>`;
   const W=chartW=chartWidth(),H=200,L=40,R=58,T=12,B=30;
   const x0=pts[0].k,span=Math.max(1,dayDiff(x0,pts[pts.length-1].k));
   const vs=pts.flatMap(p=>[p.v,p.avg]);let lo=Math.min(...vs),hi=Math.max(...vs);const pad=Math.max(m==='fat'?0.3:0.5,(hi-lo)*0.15);lo-=pad;hi+=pad;
   const X=k=>L+(W-L-R)*dayDiff(x0,k)/span,Y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo));
-  chartPts=pts.map(p=>({...p,x:X(p.k),y:Y(p.avg)}));
+  chartPts=pts.map(p=>({x:X(p.k),y:Y(p.avg),tip:`${shortDate(p.k)} · ${r1(p.v)}${unit==='%'?'%':' '+unit}<br><span>7-day avg ${r1(p.avg)}</span>`}));
   const ticks=[lo+(hi-lo)*0.1,(lo+hi)/2,hi-(hi-lo)*0.1];
   const last=pts[pts.length-1];
   return `<div class="card chartcard"><div class="chart" id="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${M[0]} trend, 7-day average">
@@ -1245,21 +1254,21 @@ function chart(){
   <line id="cross" class="cross" y1="${T}" y2="${H-B}" style="display:none"/>
   <circle id="crossdot" class="mark" r="5" style="display:none"/>
   </svg><div class="tip" id="tip"></div></div>
-  <p class="note under">Values in ${chartUnit}. Line: 7-day average. Dots: daily readings. Touch the chart for values.</p></div>`;
+  <p class="note under">Values in ${unit}. Line: 7-day average. Dots: daily readings. Touch the chart for values.</p></div>`;
 }
 function bindChart(){
   const el=$('#chart');if(!el)return;const svg=el.querySelector('svg'),tip=$('#tip'),cr=$('#cross'),dot=$('#crossdot');
   const move=ev=>{const b=svg.getBoundingClientRect(),x=(ev.clientX-b.left)/b.width*chartW;let best=chartPts[0];for(const p of chartPts)if(Math.abs(p.x-x)<Math.abs(best.x-x))best=p;
     cr.setAttribute('x1',best.x);cr.setAttribute('x2',best.x);cr.style.display='';dot.setAttribute('cx',best.x);dot.setAttribute('cy',best.y);dot.style.display='';
-    tip.innerHTML=`${shortDate(best.k)} · ${r1(best.v)}${chartUnit==='%'?'%':' '+chartUnit}<br><span>7-day avg ${r1(best.avg)}</span>`;tip.style.display='block';
+    tip.innerHTML=best.tip;tip.style.display='block';
     const px=best.x/chartW*b.width;tip.style.left=clamp(px-tip.offsetWidth/2,0,b.width-tip.offsetWidth)+'px'};
   const hide=()=>{tip.style.display='none';cr.style.display='none';dot.style.display='none'};
   el.addEventListener('pointermove',move);el.addEventListener('pointerdown',move);el.addEventListener('pointerleave',hide);
 }
 function vProgress(){
   const v=ui.pv||'trend';
-  return `<div class="top"><div><h1>Progress</h1></div></div>${({trend:trendLead,week:weekLead,body:bodyLead,energy:energyLead})[v]()}
-  <div class="seg views">${[['trend','Trend'],['week','Week'],['body','Body'],['energy','Energy']].map(([k,l])=>`<button data-a="pv" data-v="${k}" class="${v===k?'on':''}">${l}</button>`).join('')}</div>`+({trend:pTrend,week:pWeek,body:pBody,energy:pEnergy})[v]();
+  return `<div class="top"><div><h1>Progress</h1></div></div>${({trend:trendLead,week:weekLead,body:bodyLead,energy:energyLead,training:liftLead})[v]()}
+  <div class="seg views">${[['trend','Trend'],['week','Week'],['body','Body'],['energy','Energy'],['training','Training']].map(([k,l])=>`<button data-a="pv" data-v="${k}" class="${v===k?'on':''}">${l}</button>`).join('')}</div>`+({trend:pTrend,week:pWeek,body:pBody,energy:pEnergy,training:pTraining})[v]();
 }
 function trendLead(){
   const r=tdee().kgPerDay,u=wUnit(),on=shortDate(today()),weighed=S.weights[today()]!=null;
@@ -1357,6 +1366,119 @@ function pEnergy(){
   <p class="note">${td.calibrated?'The watch correction compares your food and weight trend with what the watch reported. It assumes partial days look like complete ones.':`Showing the raw Health number. To correct it, add ${need?plural(need,'more complete day')+' with Health data':'enough complete days'}${td.kgPerDay===null?' and 5 weigh-ins across 10 days':''}.`}</p>
   <div class="btns">${energyNext()[1]==='data-a="paste"'?'':'<button class="btn" data-a="paste">Paste from Health</button>'}<button class="btn" data-a="healthManual">Enter burn</button></div>
   </div></div>`;
+}
+/* ---------- training progress ---------- */
+/* Only ticked sets count. A lift is found by exercise id, never by slot, so a swapped set counts for what was done */
+const LIFT_EMPTY='Log a set to see your progress here.';
+const ticked=b=>b.sets.filter(x=>x.done);
+const firstDate=list=>list.map(x=>x.date).filter(Boolean).sort()[0]||null;
+function trHistory(){ // the blocks, oldest first, by the first day a set was ticked. Undated: the current one late, an untrained one last
+  const key=b=>{const l=ticked(b);return firstDate(l)||(!l.length?'9999':b.program.block===S.training.current?'9998':'')};
+  return Object.values(blocks()).sort((a,z)=>key(a).localeCompare(key(z)));
+}
+function liftNames(){ // every exercise in a program or with a ticked set, by id: the current block's first, in program order
+  const out=new Map(),list=Object.values(blocks()).sort((a,z)=>(z.program.block===S.training.current)-(a.program.block===S.training.current));
+  const add=(b,id,was)=>{if(!out.has(id))out.set(id,hasKey(b.program.exercises,id)?b.program.exercises[id].name:was)};
+  for(const b of list)for(const cy of b.program.cycles)for(const d of b.program.plans[cy.plan])for(const x of d.slots)add(b,x.exercise);
+  for(const b of list)for(const x of ticked(b))add(b,x.exercise,x.name);
+  return out;
+}
+const e1rm=(weight,reps)=>weight*(1+reps/30); // estimated one-rep max
+/* one exercise, per block and cycle: the best set and the total lifted, loads in kg. reps: no set of it has a weight,
+   so its best reps stand in for the estimate. value is null for a cycle with no weight on a weighted exercise */
+function liftStats(id){
+  const of=trHistory().map(b=>({b,sets:ticked(b).filter(x=>x.exercise===id&&x.reps>0)})).filter(x=>x.sets.length);
+  const reps=!of.some(x=>x.sets.some(y=>y.weight>0)),score=x=>reps?x.reps:x.weight>0?e1rm(x.weight,x.reps):0;
+  return {reps,blocks:of.map(({b,sets})=>({b,cycles:[...new Set(sets.map(x=>x.cycle))].sort((x,y)=>x-y).map(c=>{
+    const l=sets.filter(x=>x.cycle===c),best=l.reduce((a,x)=>score(x)>score(a)||score(x)===score(a)&&x.reps>a.reps?x:a);
+    return {c,date:best.date||firstDate(l),weight:best.weight,reps:best.reps,value:score(best)||null,total:l.reduce((n,x)=>n+(x.weight||0)*x.reps,0)};
+  })}))};
+}
+function liftNow(){ // the exercise on screen: the one chosen, else the first with a set. null until a set is ticked
+  if(!Object.values(blocks()).some(b=>ticked(b).length))return null;
+  const names=liftNames(),id=names.has(ui.lift)?ui.lift:[...names.keys()].find(x=>liftStats(x).blocks.length)||names.keys().next().value;
+  const s=liftStats(id),pts=s.blocks.flatMap(x=>x.cycles).filter(x=>x.value!=null);
+  const shown=x=>s.reps?x.value:r0(toDisp(x.value)),amount=v=>s.reps?plural(v,'rep'):v+' '+wUnit();
+  const first=pts[0],last=pts[pts.length-1],d=last?shown(last)-shown(first):0;
+  return {id,names,name:names.get(id),s,pts,shown,amount,first,last,
+    what:s.reps?'Best set':'Estimated one-rep max',word:d===0?'level':(d>0?'up ':'down ')+amount(Math.abs(d))};
+}
+const liftDay=x=>x.date?'on '+shortDate(x.date):'in cycle '+(x.c+1);
+function liftLead(){
+  const l=liftNow(),go=['Go to Train','data-a="tab" data-t="train"'];
+  if(!l)return lead(LIFT_EMPTY,go);
+  const n=esc(l.name),{first,last,amount,shown}=l;
+  return lead(!last?`No ticked set of ${n} with reps yet.`
+    :l.pts.length<2?`One cycle of ${n} so far. ${l.what}: ${amount(shown(last))} ${liftDay(last)}.`
+    :`${n} is ${l.word}. ${l.what}: ${amount(shown(last))} ${liftDay(last)}, ${amount(shown(first))} ${liftDay(first)}.`,go);
+}
+function liftChart(l){ // one dot per cycle, a line per block, and a rule between blocks
+  chartPts=[];
+  if(!l.last)return `<div class="card ahead"><div class="empty">${LIFT_EMPTY}</div></div>`;
+  const W=chartW=chartWidth(),H=200,L=40,R=58,T=12,B=30;
+  let total=0; // each block takes a place for every cycle of its program, one block after the other
+  const spans=l.s.blocks.map(x=>({...x,pts:x.cycles.filter(c=>c.value!=null)})).filter(x=>x.pts.length).map(x=>{
+    const n=Math.max(x.b.program.cycles.length,x.cycles[x.cycles.length-1].c+1),off=total;total+=n;return {...x,off,n}});
+  const vs=l.pts.map(l.shown);let lo=Math.min(...vs),hi=Math.max(...vs);const pad=Math.max((4-(hi-lo))/2,(hi-lo)*0.15);lo=Math.max(0,lo-pad);hi+=pad;
+  const X=i=>total>1?L+(W-L-R)*i/(total-1):(L+W-R)/2,Y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo));
+  const set=c=>c.weight>0?`${r2(toDisp(c.weight))} ${wUnit()} × ${c.reps}`:plural(c.reps,'rep');
+  const lines=spans.map((x,i)=>{
+    const pts=x.pts.map(c=>({x:X(x.off+c.c),y:Y(l.shown(c)),tip:`Cycle ${c.c+1}${c.date?' · '+shortDate(c.date):''}: ${set(c)}${l.s.reps?'':`<br><span>Estimate ${l.amount(l.shown(c))}</span>`}`}));
+    chartPts.push(...pts);
+    const from=X(x.off),to=X(x.off+x.n-1),split=i?(X(x.off-1)+from)/2:0;
+    return (i?`<line class="split" x1="${split}" x2="${split}" y1="${T}" y2="${H-B}"/>`:'')
+      +`<polyline class="trend" points="${pts.map(p=>p.x+','+p.y).join(' ')}"/>${pts.map(p=>`<circle class="mark" cx="${p.x}" cy="${p.y}" r="4"/>`).join('')}`
+      +`<text x="${from}" y="${H-8}"${total>1?'':' text-anchor="middle"'}>C1</text>`+(to-from<44?'':`<text x="${to}" y="${H-8}" text-anchor="end">C${x.n}</text>`);
+  }).join('');
+  const end=chartPts[chartPts.length-1],d=l.shown(l.last)-l.shown(l.first),since=l.first.date?'since '+shortDate(l.first.date):'since cycle '+(l.first.c+1);
+  const title=l.pts.length<2?'One cycle so far':cap(l.word)+' '+since;
+  return `<div class="card chartcard"><p class="ans">${title}</p><div class="chart" id="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(l.name)}: ${title}">
+  ${[lo+(hi-lo)*0.1,(lo+hi)/2,hi-(hi-lo)*0.1].map(t=>`<text x="${L-6}" y="${Y(t)+4}" text-anchor="end">${r0(t)}</text>`).join('')}
+  <line class="base" x1="${L}" x2="${W-R}" y1="${H-B}" y2="${H-B}"/>${lines}
+  <text class="val" x="${end.x+9}" y="${end.y+4}">${l.shown(l.last)}</text>
+  <line id="cross" class="cross" y1="${T}" y2="${H-B}" style="display:none"/>
+  <circle id="crossdot" class="mark" r="5" style="display:none"/>
+  </svg><div class="tip" id="tip"></div></div>
+  <p class="note under">Values in ${l.s.reps?'reps':wUnit()}. One dot per cycle.${spans.length>1?' The upright line parts the blocks: '+spans.map(x=>esc(x.b.program.name)).join(', then ')+'.':''} Touch the chart for values.</p></div>`;
+}
+const blockHead=b=>`<div class="bhead"><span class="micro">Block</span><b>${esc(b.program.name)}</b></div>`;
+const LIFT_ROWS=8;
+const moreRows=(key,n,what)=>n>10&&!(ui.all||{})[key]?`<button class="row rm" data-a="liftAll" data-k="${esc(key)}">Show all ${n} ${what}</button>`:'';
+function liftRows(l){ // per cycle, oldest first. A long list shows its latest rows until asked for all
+  const all=l.s.blocks.flatMap(x=>x.cycles.map(c=>({...c,b:x.b}))),more=moreRows('cycles',all.length,'cycles');
+  let was=null;
+  return `<div class="card list lifts">${more}`+all.slice(more?-LIFT_ROWS:0).map(x=>{
+    const head=x.b===was?'':blockHead(was=x.b),set=x.weight>0?`${r2(toDisp(x.weight))} ${wUnit()} × ${x.reps}`:plural(x.reps,'rep');
+    const value=x.value==null?'':l.s.reps?`${x.value}<small>${x.value===1?'rep':'reps'}</small>`:`${l.amount(l.shown(x))}<small>estimate</small>`;
+    return head+`<div class="row"><span class="nm">Cycle ${x.c+1}${x.date?' · '+shortDate(x.date):''}<small>Best set ${set}${l.s.reps?'':`<br>Total lifted ${fmt(toDisp(x.total))} ${wUnit()}`}</small></span><span class="k">${value}</span></div>`;
+  }).join('')+'</div>';
+}
+function trLengths(b){ // the minutes of each workout with a ticked set, in program order
+  const done=new Set(ticked(b).map(x=>trKey(x.cycle,x.day)));
+  return Object.entries(b.times).filter(([k,t])=>done.has(k)&&t.end>t.start).map(([k,t])=>{
+    const[c,d]=k.split('|').map(Number),cy=b.program.cycles[c],day=cy&&b.program.plans[cy.plan][d];
+    return {c,d,min:r0((t.end-t.start)/6e4),date:ymd(new Date(t.start)),name:day?day.name:'Day '+(d+1)};
+  }).sort((x,y)=>x.c-y.c||x.d-y.d);
+}
+function lengthCard(b){
+  const all=trLengths(b),limit=b.program.minuteCap,key='times:'+b.program.block,more=moreRows(key,all.length,'workouts');
+  const over=all.filter(x=>x.min>limit).length;
+  const line=all.length?`${plural(all.length,'workout')}, ${plural(r0(mean(all.map(x=>x.min))),'minute')} on average.`+(limit?` ${over||'None'} over the ${limit} minute limit.`:'')
+    :'No workout with a length yet.';
+  return `<div class="card list">${blockHead(b)}<p class="note bsum">${line}</p>${more}`+all.slice(more?-LIFT_ROWS:0).map(x=>
+    `<div class="row"><span class="nm">Cycle ${x.c+1} · ${esc(x.name)}<small>${shortDate(x.date)}${x.min>limit?' <span class="chip coral">over limit</span>':''}</small></span><span class="k">${x.min}<small>min</small></span></div>`).join('')+'</div>';
+}
+const trTotal=p=>p.cycles.reduce((n,c)=>n+p.plans[c.plan].reduce((m,d)=>m+d.slots.reduce((k,s)=>k+s.sets,0),0),0); // the program's sets
+function pTraining(){
+  const l=liftNow();if(!l)return '';
+  const list=trHistory();
+  return `<label class="field" style="margin-bottom:22px"><span class="micro">Exercise</span><select id="liftpick">${[...l.names].map(([id,n])=>`<option value="${esc(id)}"${id===l.id?' selected':''}>${esc(n)}</option>`).join('')}</select></label>`
+    +`<div class="sec">${l.s.reps?sech('Best reps'):sech(l.what,wUnit())}${liftChart(l)}</div>`
+    +(l.s.blocks.length?`<div class="sec">${sech('Best set','by cycle')}${liftRows(l)}</div>`:'')
+    +`<div class="sec">${sech('Workout length')}<div class="stack">${list.map(lengthCard).join('')}</div></div>`
+    +`<div class="sec">${sech('Sets done','to '+shortDate(today()))}<div class="card">${list.map(b=>{const n=ticked(b).length,of=trTotal(b.program);
+      return `<div class="done-of"><span class="micro">Block</span>${kv(esc(b.program.name),fmt(Math.min(n,of))+' of '+fmt(of)+' sets'+(n>of?', '+fmt(n-of)+' extra':''))}<div class="meter"><i class="done" style="width:${clamp(n/of*100,0,100)}%"></i></div></div>`}).join('')}</div></div>`
+    +`<details><summary>How the numbers work</summary><p class="note">Estimated one-rep max is weight × (1 + reps ÷ 30), from the best set of each cycle.</p><p class="note">Total lifted is weight × reps, added up. Only ticked sets count, and warm-up sets do not.</p></details>`;
 }
 const signed=(n,dp)=>{const v=+n.toFixed(dp);return (v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(dp)};
 const signedK=n=>(r0(n)>0?'+':r0(n)<0?'−':'')+fmt(Math.abs(n));
@@ -2424,6 +2546,7 @@ const A={
   weigh(d){openWeigh(d.k)},
   wAll(){ui.wAll=!ui.wAll;render()},
   pv(d){ui.pv=d.v;window.scrollTo(0,0);render()},
+  liftAll(d){(ui.all||(ui.all={}))[d.k]=true;render()},
   sp(d){ui.sp=d.p||null;window.scrollTo(0,0);render()},
   editGoal(){ui.tab='settings';ui.sp='targets';window.scrollTo(0,0);render()},
   home(){ui.tab='today';ui.sp=null;window.scrollTo(0,0);render()},
@@ -2545,6 +2668,7 @@ document.addEventListener('change',ev=>{
     const p=readProgram(rd.result);if(!p)return toast(BAD_PROGRAM);
     addProgram(p);
   };rd.readAsText(t.files[0]);t.value='';return}
+  if(t.id==='liftpick'){ui.lift=t.value;render();return}
   if(t.id==='trblock'){if(hasKey(blocks(),t.value)){ui.tr={b:t.value,...trStart(blocks()[t.value])};render()}return}
   if(t.dataset.mi!=null)return;
   if(!t.dataset.set)return;
