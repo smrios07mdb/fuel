@@ -246,7 +246,10 @@ const parseD=k=>{const[a,b,c]=k.split('-').map(Number);return new Date(a,b-1,c)}
 const addDays=(k,n)=>{const d=parseD(k);d.setDate(d.getDate()+n);return ymd(d)};
 const dayDiff=(a,b)=>Math.round((parseD(b)-parseD(a))/864e5);
 const today=()=>ymd(new Date());
-const num=v=>{const n=parseFloat(String(v??'').replace(',','.'));return isFinite(n)?n:0};
+/* one rule for every typed or pasted number: a comma before exactly three digits separates thousands (1,250),
+   unless the number starts with 0 (0,125). Any other single comma is a decimal comma (80,5). */
+const plainNum=s=>String(s??'').replace(/\d+(?:[.,]\d+)*/g,t=>t[0]==='0'?t:t.replace(/^\d+(?:,\d{3}(?!\d))+/,m=>m.replace(/,/g,'')));
+const num=v=>{const n=parseFloat(plainNum(v).replace(',','.'));return isFinite(n)?n:0};
 const r0=n=>Math.round(n), r1=n=>Math.round(n*10)/10;
 const fmt=n=>r0(n).toLocaleString('en-US');
 const mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
@@ -350,7 +353,16 @@ function showBar(){ // stays until a save works, or the unreadable data is dealt
 }
 const done=(msg,undo)=>{if(save.ok!==false)toast(msg,undo)}; // "it worked" messages: never over a failed save
 const monday=k=>addDays(k,-((parseD(k).getDay()+6)%7));
-const ui={tab:'today',date:today(),seg:'foods',q:'',range:90,week:monday(today()),gen:false};
+const ui={tab:'today',date:today(),now:today(),seg:'foods',q:'',range:90,week:monday(today()),gen:false};
+/* midnight. ui.now is the day the app last saw: a screen that was on it moves to the new one, and a past day chosen by hand stays.
+   A sheet open at that moment redraws its date (ui.redate), and what it then saves to the new day says so (ui.crossed). */
+function rollDay(){
+  const was=ui.now,now=today();if(now===was)return;
+  ui.now=now;if(ui.date===was)ui.date=now;
+  if(document.body.classList.contains('sheet')){ui.crossed=true;if(ui.redate)ui.redate(was)}
+  if(ui.tab==='today')render(); // other tabs redraw when opened: a redraw now could drop half-typed text
+}
+const savedMsg=(k,msg)=>ui.crossed&&k===today()?'Saved to '+niceDate(k):msg;
 
 /* ---------- domain ---------- */
 const food=id=>S.foods.find(f=>f.id===id);
@@ -469,7 +481,7 @@ function readHealth(text){ // lines: yyyy-MM-dd active=N resting=N weight=N (any
     if(!line.trim()||line.includes('|'))continue;
     const dm=line.match(/\d{4}-\d{2}-\d{2}/),k=dm?dm[0]:addDays(today(),-1);
     if(k>today())continue;
-    let rest=line.replace(/\d{4}-\d{2}-\d{2}/,' ');const o={k};
+    let rest=plainNum(line.replace(/\d{4}-\d{2}-\d{2}/,' '));const o={k}; // the date goes first: a comma after it is not a thousands comma
     const wm=rest.match(new RegExp('weight\\s*[=:]?\\s*'+NUM+'\\s*(kg|kilograms?|lbs?|pounds?)?','i'));
     const hasW=/weight/i.test(rest);
     if(wm){
@@ -533,14 +545,15 @@ function parseLog(text,base){
     let tail=' '+parts.filter(x=>/[=:]/.test(x)).join(' ');
     const asm=tail.match(/(?:^|\s)(?:as|amount|ate)\s*[=:]\s*(.+)$/i);if(asm)tail=tail.slice(0,asm.index); // as=8 oz chicken, 1 cup rice
     let said=[...parts.filter(x=>!/[=:]/.test(x)),asm?asm[1]:''].map(x=>x.trim()).filter(Boolean).join(', ');
-    const am=amt.match(new RegExp('^'+N+'\\s*(.*)$'));let g=0,cnt=0;
+    const am=plainNum(amt).match(new RegExp('^'+N+'\\s*(.*)$'));let g=0,cnt=0;
     if(am){const v=num(am[1]),u=am[2].toLowerCase();
       if(!u||/^(g|gr|grams?|ml)$/.test(u))g=v;else if(/^(oz|ounces?)$/.test(u))g=v*OZ;else if(/^(kg|kilograms?)$/.test(u))g=v*1000;else if(/^(lbs?|pounds?)$/.test(u))g=v*1000*KG_PER_LB;else cnt=v;
       if(!said&&u&&!/^(g|gr|grams?)$/.test(u)&&!/^x$/.test(u))said=amt}
     it.amt=said.slice(0,300);
     const meal=findByName(S.meals.filter(m=>mealItems(m).length),name,false);
     if(meal&&!g){it.kind='meal';it.ref=meal;it.scale=cnt||1;const t=mealSum(meal);it.g=0;for(const x of ['kcal','p','c','f'])it[x]=t[x]*it.scale;continue}
-    let kc=mac(tail,'kcal|cal|cals|calories');const pr=mac(tail,'p|pro|protein'),cb=mac(tail,'c|carb|carbs'),ft=mac(tail,'f|fat|fats');
+    const nums=plainNum(tail);
+    let kc=mac(nums,'kcal|cal|cals|calories');const pr=mac(nums,'p|pro|protein'),cb=mac(nums,'c|carb|carbs'),ft=mac(nums,'f|fat|fats');
     const given=!(kc===null&&pr===null&&cb===null&&ft===null),P=pr||0,C=cb||0,F=ft||0;if(given&&kc===null)kc=4*P+4*C+9*F;
     const fits=gg=>gg>0&&!(kc*100/gg>900||(P+C+F)>gg*1.02);
     const fitG=gg=>given&&!fits(gg)?Math.ceil(Math.max(gg||0,kc/9,(P+C+F)*1.02,1)):gg; // stated macros are the truth: raise the grams to fit them, never drop them
@@ -1293,11 +1306,11 @@ function vSettings(){
 /* ---------- sheets ---------- */
 let ctx={};
 function sheet(title,body,micro){
-  dropReplace();
-  $('#sheet').innerHTML=`<div class="shh"><div><div class="micro">${micro||''}</div><h2 class="ttl" id="shttl">${esc(title)}</h2></div><button class="x" data-a="close" aria-label="Close">✕</button></div><div class="shb">${body}</div>`;
+  dropReplace();ui.redate=null;
+  $('#sheet').innerHTML=`<div class="shh"><div><div class="micro" id="shmicro">${micro||''}</div><h2 class="ttl" id="shttl">${esc(title)}</h2></div><button class="x" data-a="close" aria-label="Close">✕</button></div><div class="shb">${body}</div>`;
   document.body.classList.add('sheet');
 }
-function closeSheet(){dropReplace();document.body.classList.remove('sheet');$('#sheet').innerHTML=''}
+function closeSheet(){dropReplace();ui.redate=null;ui.crossed=false;document.body.classList.remove('sheet');$('#sheet').innerHTML=''}
 function toast(m,undo){const t=$('#toast');t.innerHTML='<span>'+esc(m)+'</span>'+(undo?'<button data-a="undo">Undo</button>':'');toast.undo=undo||null;t.classList.toggle('act',!!undo);t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>{t.classList.remove('on');toast.undo=null},undo?6000:Math.max(2200,m.length*70))}
 
 /* picker: mode 'log' (slot) | 'meal' (ingredient for meal draft) | 'lib' (USDA into library) */
@@ -1307,12 +1320,14 @@ function openPicker(mode,slot,tab){
 function drawPicker(){
   const p=ctx.pick,tabs=p.mode==='lib'?[]:[['recent','Recent'],['foods','Foods']].concat(p.mode==='log'?[['meals','Meals']]:[],[['usda','USDA']]);
   const what=ctx.meal&&ctx.meal.kind==='recipe'?'recipe':'meal',list=pickerList();
+  const when=()=>`Tap a food to add it to ${p.slot} on ${shortDate(ui.date)}.`,title=()=>'Add to '+niceDate(ui.date);
   sheet(p.mode==='log'?p.slot:p.mode==='meal'?'Add ingredient':'USDA search',
-    `<div class="stack"><p class="ans">${p.mode==='log'?`Tap a food to add it to ${p.slot} on ${shortDate(ui.date)}.`:p.mode==='meal'?`Tap a food to add it to this ${what}.`:'Search USDA, then tap a food to save it.'}</p>${p.mode==='log'?`<div class="seg">${SLOTS.map(s=>`<button data-a="pslot" data-s="${s}" class="${p.slot===s?'on':''}">${s}</button>`).join('')}</div>`:''}${tabs.length?`<div class="seg">${tabs.map(([t,l])=>`<button data-a="ptab" data-t="${t}" class="${p.tab===t?'on':''}">${l}</button>`).join('')}</div>`:''}
+    `<div class="stack"><p class="ans" id="pans">${p.mode==='log'?when():p.mode==='meal'?`Tap a food to add it to this ${what}.`:'Search USDA, then tap a food to save it.'}</p>${p.mode==='log'?`<div class="seg">${SLOTS.map(s=>`<button data-a="pslot" data-s="${s}" class="${p.slot===s?'on':''}">${s}</button>`).join('')}</div>`:''}${tabs.length?`<div class="seg">${tabs.map(([t,l])=>`<button data-a="ptab" data-t="${t}" class="${p.tab===t?'on':''}">${l}</button>`).join('')}</div>`:''}
     <div class="inline"><label class="field"><span class="micro">${p.tab==='usda'?'Search USDA, e.g. salmon':'Search'}</span><input class="inp txt" id="pq" value="${esc(p.q)}" autocomplete="off" enterkeyhint="search"></label>${p.tab==='usda'?'<button class="btn pri" data-a="usdaGo">Search</button>':''}</div>
     <div class="card list" id="plist" style="padding:0;overflow:hidden">${list}</div>
     <div id="pfoot">${pickerFoot(list)}</div></div>`,
-    p.mode==='log'?'Add to '+niceDate(ui.date):p.mode==='meal'?(ctx.meal&&ctx.meal.kind==='recipe'?'Recipe builder':'Meal builder'):'Add to library');
+    p.mode==='log'?title():p.mode==='meal'?(ctx.meal&&ctx.meal.kind==='recipe'?'Recipe builder':'Meal builder'):'Add to library');
+  if(p.mode==='log')ui.redate=()=>{$('#pans').textContent=when();$('#shmicro').textContent=title()}; // in place: the search box keeps its focus
 }
 /* the picker's filled button is the first quick add; with none on screen it is the button under the list */
 function pickerFoot(list){
@@ -1345,12 +1360,14 @@ function quickMealRow(m,pri){
   return `<div class="row split"><button class="main" data-a="pickMeal" data-id="${esc(m.id)}"><span class="nm">${esc(m.name)}<small>meal · ${plural(mealItems(m).length,'item')} · ${fmt(t.kcal)} kcal · P ${r0(t.p)} g</small></span></button><button class="q${pri?' pri':''}" data-a="quickMeal" data-id="${esc(m.id)}" aria-label="Add ${esc(m.name)}">+ 1×</button></div>`;
 }
 function openDays(){
-  const es=entries(ui.date),on=shortDate(ui.date),first=S.days[0];
-  sheet('Usual days',`<div class="stack"><p class="ans">${S.days.length?`Tap a saved day to add all of it to ${on}.`:es.length?`Save ${on} to add it again in one tap.`:'No usual days yet. Log a full day, then save it here.'}</p>
+  const es=entries(ui.date),on=shortDate(ui.date),first=S.days[0],tap=k=>`Tap a saved day to add all of it to ${shortDate(k)}.`;
+  ctx.daysFrom=ui.date; // "Save as" keeps the day it names, also after midnight
+  sheet('Usual days',`<div class="stack"><p class="ans" id="dans">${S.days.length?tap(ui.date):es.length?`Save ${on} to add it again in one tap.`:'No usual days yet. Log a full day, then save it here.'}</p>
   <div class="card list" style="padding:0;overflow:hidden">${S.days.length?S.days.map(d=>{const t=sum(d.entries.map(e=>cloneEntry(e)));return `<div class="row split"><button class="main" data-a="dayLog" data-id="${esc(d.id)}"><span class="nm">${esc(d.name)}<small>${plural(d.entries.length,'item')} · ${pcf(t)}</small></span><span class="k">${fmt(t.kcal)}<small>kcal</small></span></button><button class="q" style="color:var(--warn)" data-a="dayDel" data-id="${esc(d.id)}" aria-label="Delete ${esc(d.name)}">✕</button></div>`}).join(''):'<div class="empty">No usual days saved yet.</div>'}</div>
-  ${es.length?`<div class="inline"><label class="field"><span class="micro">Save ${niceDate(ui.date)} as</span><input class="txt" id="dn" placeholder="e.g. Training day" autocapitalize="sentences"></label><button class="btn pri" data-a="daySave">Save</button></div>`
+  ${es.length?`<div class="inline"><label class="field"><span class="micro">Save ${niceDate(ctx.daysFrom)} as</span><input class="txt" id="dn" placeholder="e.g. Training day" autocapitalize="sentences"></label><button class="btn pri" data-a="daySave">Save</button></div>`
     :first?`<button class="btn pri full" data-a="dayLog" data-id="${esc(first.id)}">Add ${esc(first.name)}</button>`:`<button class="btn pri full" data-a="add" data-slot="${slotNow()}">Log food</button>`}
   </div>`,'Whole day in one tap');
+  ui.redate=()=>{if(S.days.length)$('#dans').textContent=tap(ui.date)};
 }
 async function usdaSearch(){
   const p=ctx.pick,q=p.q.trim();if(!q)return;
@@ -1394,6 +1411,7 @@ function openAmount(f,g){
   <p class="note" style="margin:0">Per 100 g: ${fmt(f.kcal)} kcal · ${pcf1(f)}</p>
   <button class="btn pri full" data-a="amtOk">${p.mode==='meal'?(ctx.meal&&ctx.meal.kind==='recipe'?'Add to recipe':'Add to meal'):'Add to '+esc(p.slot)}</button>
   <button class="btn full" data-a="backPick">Back</button></div>`,p.mode==='meal'?'Ingredient':'Amount');
+  ui.redate=()=>{$('#aout').innerHTML=amtOut()};
   setTimeout(()=>{const i=$('#amt');if(i){i.focus();i.select()}},50);
 }
 function unitBtns(){const a=ctx.amt;return [['g','Grams'],['oz','Ounces']].concat(a.food.serving?[['srv',a.food.serving.label]]:[]).map(([u,l])=>`<button data-a="aunit" data-u="${u}" class="${a.unit===u?'on':''}">${esc(l)}</button>`).join('')}
@@ -1411,12 +1429,13 @@ function drawMealLog(){
   <div class="seg">${[[.5,'½'],[1,'1×'],[1.5,'1½'],[2,'2×']].map(([n,t])=>`<button data-a="mlScale" data-n="${n}">${t}</button>`).join('')}</div>
   <div>${l.items.map((i,ix)=>itemRow(i,`data-ml="${ix}"`)).join('')}</div>
   <button class="btn pri full" data-a="mlOk">Add to ${esc(ctx.pick.slot)}</button><button class="btn full" data-a="backPick">Back</button></div>`,'Log meal');
+  ui.redate=()=>{$('#mlout').innerHTML=mlOut()};
 }
 function mlOut(){const t=sum(ctx.ml.items.map(i=>mkEntry(food(i.foodId),i.g)));return `<p class="ans" style="margin-bottom:8px">Adds ${fmt(t.kcal)} kcal to ${ctx.pick.slot} on ${shortDate(ui.date)}.</p>`+macroKv(r0(t.p),r0(t.c),r0(t.f))}
 const itemRow=(i,attr,rm)=>`<div class="mealitem"><label class="field"><span class="micro">${esc(food(i.foodId).name)} (g)</span><input inputmode="decimal" ${attr} value="${r1(i.g)}"></label>${rm!=null?`<button class="x" data-a="mealRm" data-i="${rm}" aria-label="Remove ${esc(food(i.foodId).name)}">✕</button>`:''}</div>`;
 /* entry edit */
 function openEntry(id){
-  const e=entries(ui.date).find(x=>x.id===id);if(!e)return;ctx.entry=e;
+  const e=entries(ui.date).find(x=>x.id===id);if(!e)return;ctx.entry=e;ctx.entryDay=ui.date; // an edit stays on its own day
   sheet(e.name,`<div class="stack"><p class="ans">${fmt(e.kcal)} kcal in ${e.slot} on ${shortDate(ui.date)}.</p><label class="field"><span class="micro">Amount eaten</span><input class="txt" id="ea" value="${esc(e.amt||'')}" placeholder="e.g. 8 oz chicken, 1 cup rice" autocapitalize="off"></label>
   <label class="field"><span class="micro">Grams (sets the macros)</span><input id="eg" inputmode="decimal" value="${r1(e.g)}"></label>
   <label class="field"><span class="micro">Meal</span><select id="es">${SLOTS.map(s=>`<option ${s===e.slot?'selected':''}>${s}</option>`).join('')}</select></label>
@@ -1487,7 +1506,11 @@ function openWeigh(k){
   <label class="field"><span class="micro">Body fat %, optional</span><input id="wf" inputmode="decimal" value="${bf!=null?r1(bf):''}"></label>
   <div class="btns">${ex?`<button class="btn dan" data-a="delW" data-k="${k}">Delete</button>`:''}<button class="btn pri" data-a="saveW" data-src="wv" data-date="wd" data-fat="wf">Save</button></div>
   <button class="btn full" data-a="paste">Paste from Health instead</button></div>`,ex?niceDate(k):'Weight');
-  if(!ex)setTimeout(()=>{const i=$('#wv');if(i)i.focus()},50);
+  if(!ex){
+    setTimeout(()=>{const i=$('#wv');if(i)i.focus()},50);
+    // a new weigh-in still dated the day that just ended moves on; an edit, or a date picked by hand, stays
+    ui.redate=was=>{const d=$('#wd'),f=$('#wf');d.max=today();if(d.value!==was)return;d.value=today();if(bf!=null&&f.value===String(r1(bf)))f.value=''};
+  }
 }
 /* paste log */
 function openPaste(text){
@@ -1496,6 +1519,7 @@ function openPaste(text){
   <div id="plout">${pasteOut()}</div>
   <div class="btns"><button class="btn sm" data-a="copyPrompt">Copy Shortcut prompt</button><button class="btn sm" data-a="healthManual">Enter burn</button></div>
   <p class="note" style="margin:0">Pasted macros are used as given. Saved foods and meals without macros use yours. Other foods are saved as new estimates. Health lines update burn and weight.</p></div>`,'Add to '+niceDate(ui.date));
+  ui.redate=()=>{$('#shmicro').textContent='Add to '+niceDate(ui.date);$('#plout').innerHTML=pasteOut()};
 }
 function pasteOut(){
   const txt=ctx.paste.text,items=parseLog(txt,ui.date),ok=items.filter(i=>i.kind!=='err'),hs=readHealth(txt);
@@ -1539,12 +1563,12 @@ const A={
   snooze(){undoable('Backup reminder hidden today',()=>S.meta.snooze=today())},
   go(d){ui.tab=d.t;ui.pv=d.v;ui.sp=null;ui.metric=d.m||'weight';window.scrollTo(0,0);render();if(d.at)$('#'+d.at).scrollIntoView()},
   focus(d){$('#'+d.id).focus()},
-  quickFood(d,el){const f=food(d.id),g=lastGrams(f.id);if(!g)return openAmount(f);const back=keep();day(ui.date).entries.push(fromLast(f,g,ctx.pick.slot));save();flash(el);done(f.name+' added to '+ctx.pick.slot,back)},
-  quickMeal(d,el){const m=S.meals.find(x=>x.id===d.id),es=mealItems(m).filter(i=>i.g>0).map(i=>mkEntry(food(i.foodId),i.g,ctx.pick.slot,m.name));if(!es.length)return;const back=keep();day(ui.date).entries.push(...es);save();flash(el);done(m.name+' added to '+ctx.pick.slot,back)},
+  quickFood(d,el){const f=food(d.id),g=lastGrams(f.id);if(!g)return openAmount(f);const back=keep();day(ui.date).entries.push(fromLast(f,g,ctx.pick.slot));save();flash(el);done(savedMsg(ui.date,f.name+' added to '+ctx.pick.slot),back)},
+  quickMeal(d,el){const m=S.meals.find(x=>x.id===d.id),es=mealItems(m).filter(i=>i.g>0).map(i=>mkEntry(food(i.foodId),i.g,ctx.pick.slot,m.name));if(!es.length)return;const back=keep();day(ui.date).entries.push(...es);save();flash(el);done(savedMsg(ui.date,m.name+' added to '+ctx.pick.slot),back)},
   copySlot(d){const es=entries(d.k).filter(e=>e.slot===d.slot);if(!es.length)return;undoable(d.slot+' copied from '+shortDate(d.k),()=>day(ui.date).entries.push(...es.map(e=>cloneEntry(e))))},
   days(){openDays()},
-  daySave(){const es=entries(ui.date);if(!es.length)return;const name=$('#dn').value.trim()||'Usual day '+(S.days.length+1);S.days.push({id:uid(),name,entries:es.map(e=>({slot:e.slot,foodId:e.foodId,name:e.name,g:e.g,kcal:e.kcal,p:e.p,c:e.c,f:e.f,group:e.group||'',...(e.amt?{amt:e.amt}:{})}))});save();openDays();done('Saved '+name)},
-  dayLog(d){const t=S.days.find(x=>x.id===d.id);if(!t)return;closeSheet();undoable(t.name+' added',()=>day(ui.date).entries.push(...t.entries.map(e=>cloneEntry(e))))},
+  daySave(){const es=entries(ctx.daysFrom);if(!es.length)return;const name=$('#dn').value.trim()||'Usual day '+(S.days.length+1);S.days.push({id:uid(),name,entries:es.map(e=>({slot:e.slot,foodId:e.foodId,name:e.name,g:e.g,kcal:e.kcal,p:e.p,c:e.c,f:e.f,group:e.group||'',...(e.amt?{amt:e.amt}:{})}))});save();openDays();done('Saved '+name)},
+  dayLog(d){const t=S.days.find(x=>x.id===d.id);if(!t)return;const msg=savedMsg(ui.date,t.name+' added');closeSheet();undoable(msg,()=>day(ui.date).entries.push(...t.entries.map(e=>cloneEntry(e))))},
   dayDel(d){const back=keep(),t=S.days.find(x=>x.id===d.id);S.days=S.days.filter(x=>x.id!==d.id);save();openDays();done(t.name+' deleted',()=>{back();openDays()})},
   add(d){openPicker('log',d.slot)},
   ptab(d){ctx.pick.tab=d.t;drawPicker()},
@@ -1560,13 +1584,13 @@ const A={
     if(p.mode==='meal'){ctx.meal.items.push({foodId:f.id,g:r1(g)});drawMeal();return}
     const a=ctx.amt,e=fromLast(f,r1(g),p.slot),v=num(a.val);
     if(a.unit==='oz')e.amt=r1(v)+' oz';else if(a.unit==='srv')e.amt=r1(v)+' '+f.serving.label+(v===1||/s$/.test(f.serving.label)?'':'s');
-    closeSheet();undoable('Added to '+p.slot,()=>day(ui.date).entries.push(e));
+    const msg=savedMsg(ui.date,'Added to '+p.slot);closeSheet();undoable(msg,()=>day(ui.date).entries.push(e));
   },
   mlScale(d){ctx.ml.items.forEach(i=>i.g=r1(i.base*+d.n));drawMealLog()},
-  mlOk(){const l=ctx.ml,es=l.items.filter(i=>i.g>0).map(i=>mkEntry(food(i.foodId),i.g,ctx.pick.slot,l.meal.name));if(!es.length)return toast('Enter grams above 0 for one food.');closeSheet();undoable(l.meal.name+' added',()=>day(ui.date).entries.push(...es))},
+  mlOk(){const l=ctx.ml,es=l.items.filter(i=>i.g>0).map(i=>mkEntry(food(i.foodId),i.g,ctx.pick.slot,l.meal.name));if(!es.length)return toast('Enter grams above 0 for one food.');const msg=savedMsg(ui.date,l.meal.name+' added');closeSheet();undoable(msg,()=>day(ui.date).entries.push(...es))},
   editEntry(d){openEntry(d.id)},
   entryOk(){const e=ctx.entry,g=num($('#eg').value);if(g<=0)return toast('Enter grams above 0.');const back=keep(),k=g/e.g;e.kcal*=k;e.p*=k;e.c*=k;e.f*=k;e.g=g;e.slot=$('#es').value;const a=$('#ea').value.trim().slice(0,300);if(a)e.amt=a;else delete e.amt;save();closeSheet();render();done('Entry saved',back)},
-  entryDel(){const d=day(ui.date),old=d.entries,e=ctx.entry;d.entries=old.filter(x=>x.id!==e.id);save();closeSheet();render();done(e.name+' deleted',()=>{d.entries=old;save();render()})},
+  entryDel(){const d=day(ctx.entryDay),old=d.entries,e=ctx.entry;d.entries=old.filter(x=>x.id!==e.id);save();closeSheet();render();done(e.name+' deleted',()=>{d.entries=old;save();render()})},
   complete(){const d=day(ui.date);if(!d.complete&&!d.entries.length)return toast('Log a food first, then mark the day complete.');d.complete=!d.complete;save();render();done(d.complete?'Day complete. It now counts toward calibration':'Day reopened')},
   copyPrev(){
     const ks=Object.keys(S.log).filter(k=>k<ui.date&&entries(k).length).sort();if(!ks.length)return toast('No earlier day to copy. Log a food first.');
@@ -1580,8 +1604,8 @@ const A={
     const back=keep();S.weights[k]=Math.round(kg*1000)/1000;
     let bf=d.fat?num($('#'+d.fat).value):0;if(bf>0&&bf<1)bf*=100;
     const same=bf&&bodyFat(k)!=null&&r1(bodyFat(k))===r1(bf); // untouched prefilled value: keep the imported lean mass
-    if(bf&&!same){if(bf<2||bf>70){save();closeSheet();render();return done('Weight saved. Body fat was not: enter 2 to 70%.',back)}S.body[k]={...(S.body[k]||{}),fat:Math.round(bf*10)/10};delete S.body[k].lean}
-    save();closeSheet();render();done(bf&&!same?'Weight and body fat saved':'Weight saved',back);
+    if(bf&&!same){if(bf<2||bf>70){const msg=savedMsg(k,'Weight saved');save();closeSheet();render();return done(msg+'. Body fat was not: enter 2 to 70%.',back)}S.body[k]={...(S.body[k]||{}),fat:Math.round(bf*10)/10};delete S.body[k].lean}
+    const msg=savedMsg(k,bf&&!same?'Weight and body fat saved':'Weight saved');save();closeSheet();render();done(msg,back);
   },
   delW(d){const k=d.k,w=S.weights[k],b=S.body[k];delete S.weights[k];delete S.body[k];save();closeSheet();render();done('Weigh-in deleted',()=>{S.weights[k]=w;if(b)S.body[k]=b;save();render()})},
   range(d){ui.range=+d.n;render()},
@@ -1661,7 +1685,8 @@ const A={
   plOk(){
     const txt=ctx.paste.text,items=parseLog(txt,ui.date).filter(i=>i.kind!=='err'),hs=readHealth(txt);if(!items.length&&!hs.length)return toast('Nothing to add. Paste a food or Health line first.');
     const back=keep(),hr=applyHealth(hs),r=commitLog(items),ks=[...new Set(items.map(i=>i.k))];if(ks.length===1)ui.date=ks[0];
-    closeSheet();render();done([r.n?'Added '+r.n+' item'+(r.n>1?'s':'')+(r.nf?' · '+r.nf+' new ingredient'+(r.nf>1?'s':''):''):'',hr.n||hr.w||hr.b?healthMsg(hr):''].filter(Boolean).join(' · '),back);
+    const now=today(),msg=ks.includes(now)||hs.some(o=>o.k===now)?savedMsg(now,''):'';
+    closeSheet();render();done(msg||[r.n?'Added '+r.n+' item'+(r.n>1?'s':'')+(r.nf?' · '+r.nf+' new ingredient'+(r.nf>1?'s':''):''):'',hr.n||hr.w||hr.b?healthMsg(hr):''].filter(Boolean).join(' · '),back);
   },
   async copyPrompt(){
     const p=logPrompt();
@@ -1717,7 +1742,7 @@ const A={
   },
   repOk(){doReplace()}
 };
-document.addEventListener('click',ev=>{const el=ev.target.closest('[data-a]');if(!el||el.disabled)return;const fn=A[el.dataset.a];if(fn)fn(el.dataset,el)});
+document.addEventListener('click',ev=>{const el=ev.target.closest('[data-a]');if(!el||el.disabled)return;rollDay();const fn=A[el.dataset.a];if(fn)fn(el.dataset,el)}); // a tap just after midnight saves to the new day
 document.addEventListener('input',ev=>{
   const t=ev.target;
   if(t.id==='ukey'){S.settings.usdaKey=t.value.trim();save();refreshLead()}
@@ -1744,7 +1769,9 @@ document.addEventListener('change',ev=>{
   refreshLead();
 });
 document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(snapT);snapshot().catch(()=>{})}});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ui.tab==='today'&&!document.body.classList.contains('sheet')&&ui.date!==today()&&ui._seen!==today()){ui._seen=today();ui.date=today();render()}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)rollDay()});
+if(window.addEventListener)for(const type of ['pageshow','focus'])window.addEventListener(type,rollDay);
+setInterval(rollDay,1000); // while the app is open
 
 load();render();
 if('ResizeObserver' in window)new ResizeObserver(()=>document.documentElement.style.setProperty('--bar',$('#bar').offsetHeight+'px')).observe($('#bar'));

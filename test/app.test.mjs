@@ -59,6 +59,7 @@ function openApp(localStorage = memoryStorage()) {
       readAsText(file) { app.reading = file.text().then(text => { this.result = text; return this.onload(); }); }
     },
     setTimeout: () => 0, clearTimeout() {}, // toasts and delayed snapshots are not under test
+    setInterval: () => 0, // the midnight check is tested in the browser
   });
   vm.runInContext(scripts[0][1], context, { filename: 'index.html <script>' });
 
@@ -138,6 +139,19 @@ test('pasted food is logged with the right totals and is still there after a rel
   assert.deepEqual(rounded(todayTotals(reloaded)), LINES_TOTAL);
   assert.ok(reloaded.json('S.foods').some(f => f.name === 'Chicken rice bbq'), 'the new food joins the ingredients');
   assert.match(reloaded.screen(), /Chicken rice bbq/);
+});
+
+test('a comma before three digits separates thousands, any other is a decimal comma', () => {
+  const app = openApp();
+  for (const [typed, value] of [['1,250', 1250], ['1,250.5', 1250.5], ['12,500', 12500], ['1,250,000', 1250000], ['80,5', 80.5], ['0,125', 0.125],
+    ['1,25', 1.25], ['1,2500', 1.25], ['0.5', 0.5], ['', 0]]) assert.equal(app.run(`num('${typed}')`), value, typed);
+
+  const [line] = app.json(`parseLog('lunch | Vitamin 1,000 stew | 1,250 g | kcal=1,250 p=80,5 c=0,125 f=12 | 1,250 g bowl', today())`);
+  assert.deepEqual([line.name, line.g, line.kcal, line.p, line.c, line.amt], ['Vitamin 1,000 stew', 1250, 1250, 80.5, 0.125, '1,250 g bowl']);
+
+  const health = app.json(`readHealth('2020-01-02 active=1,250 resting=1,890.5 weight=80,5 kg\\n2020-01-03,612,1890\\n2020-01-04 1,250 1,890')`);
+  assert.deepEqual(health.map(o => [o.k, o.active, o.resting, o.kg]),
+    [['2020-01-02', 1250, 1891, 80.5], ['2020-01-03', 612, 1890, undefined], ['2020-01-04', 1250, 1890, undefined]]);
 });
 
 test('a backup file restores the log on a phone with no data', async () => {

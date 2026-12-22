@@ -18,7 +18,8 @@ export const test = base.extend({
 export { expect };
 
 // Sets up a browser context as a phone: the app is served from the repo, and nothing leaves the machine.
-export async function setUpPhone(context) {
+// The clock stands still at noon. Give `at` for one that starts then and can be moved.
+export async function setUpPhone(context, { at } = {}) {
   await context.route('**/*', route => {
     const url = new URL(route.request().url());
     if (url.hostname.startsWith('fonts.')) return route.fulfill({ contentType: 'text/css', body: '' });
@@ -44,7 +45,8 @@ export async function setUpPhone(context) {
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('response', r => { if (r.status() >= 400) errors.push(r.status() + ' ' + r.url()); });
-  await page.clock.setFixedTime(new Date('2030-01-15T12:00:00'));
+  if (at) await page.clock.install({ time: new Date(at) });
+  else await page.clock.setFixedTime(new Date('2030-01-15T12:00:00'));
   await page.goto(APP);
   return page;
 }
