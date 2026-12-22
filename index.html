@@ -475,11 +475,11 @@ const DAY_MS=864e5;
 const backupAge=()=>S.meta.lastBackup?Math.floor((Date.now()-S.meta.lastBackup)/DAY_MS):null;
 function backupDue(){const a=backupAge(),has=Object.keys(S.log).some(k=>entries(k).length)||Object.keys(S.weights).length>0;return has&&(a===null||a>=7)&&S.meta.snooze!==today()}
 function lastGrams(fid){const ks=Object.keys(S.log).sort().reverse();for(const k of ks){const es=entries(k);for(let i=es.length-1;i>=0;i--)if(es[i].foodId===fid)return es[i].g}return 0}
-function readHealth(text){ // lines: yyyy-MM-dd active=N resting=N weight=N (any subset), or two bare numbers for yesterday
+function readHealth(text,day=today()){ // lines: yyyy-MM-dd active=N resting=N weight=N (any subset), or two bare numbers for yesterday. day: when the text arrived
   const out=[],NUM='(\\d+(?:[.,]\\d+)?)';
   for(const line of String(text).split(/\r?\n/)){
     if(!line.trim()||line.includes('|'))continue;
-    const dm=line.match(/\d{4}-\d{2}-\d{2}/),k=dm?dm[0]:addDays(today(),-1);
+    const dm=line.match(/\d{4}-\d{2}-\d{2}/),k=dm?dm[0]:addDays(day,-1);
     if(k>today())continue;
     let rest=plainNum(line.replace(/\d{4}-\d{2}-\d{2}/,' '));const o={k}; // the date goes first: a comma after it is not a thousands comma
     const wm=rest.match(new RegExp('weight\\s*[=:]?\\s*'+NUM+'\\s*(kg|kilograms?|lbs?|pounds?)?','i'));
@@ -498,7 +498,7 @@ function readHealth(text){ // lines: yyyy-MM-dd active=N resting=N weight=N (any
     const a=rest.match(new RegExp('active\\s*[=:]?\\s*'+NUM,'i')),r=rest.match(new RegExp('resting\\s*[=:]?\\s*'+NUM,'i'));
     let active=0,resting=0,only='';
     if(a||r){active=a?num(a[1]):0;resting=r?num(r[1]):0;if(!a)only='resting';else if(!r)only='active'}
-    else if(!hasW&&!hasB&&!/active|resting/i.test(rest)){ // bare form: exactly two numbers and nothing else, so stray clipboard text is never read as burn
+    else if(!hasW&&!hasB&&!/active|resting/i.test(rest)&&!/\d,\d+,\d/.test(rest)){ // bare form: exactly two numbers and nothing else, so stray clipboard text is never read as burn. 1,250,1,890 could split two ways: refused
       const m=rest.match(new RegExp('^[\\s,;:]*'+NUM+'[\\s,;/]+'+NUM+'[\\s,;]*$'));
       if(m&&num(m[1])+num(m[2])>=500){active=num(m[1]);resting=num(m[2])}
     }
@@ -513,7 +513,7 @@ function applyHealth(rows){ // returns {n: burn days, w: weigh-ins, b: body read
     if(o.fat!=null||o.lean!=null){const x=S.body[o.k]={...(S.body[o.k]||{})};if(o.fat!=null)x.fat=o.fat;if(o.lean!=null)x.lean=o.lean;b++}}
   if(n||w||b)save();return {n,w,b};
 }
-const parseHealth=text=>applyHealth(readHealth(text));
+const parseHealth=(text,day)=>applyHealth(readHealth(text,day));
 const healthMsg=r=>'Imported '+[r.n?r.n+' day'+(r.n>1?'s':'')+' of burn':'',r.w?r.w+' weigh-in'+(r.w>1?'s':''):'',r.b?r.b+' body reading'+(r.b>1?'s':''):''].filter(Boolean).join(', ').replace(/, ([^,]*)$/,' and $1');
 
 /* paste log: one food per line, slot | name | amount | kcal=N p=N c=N f=N (macros are for the amount eaten) */
@@ -528,13 +528,13 @@ function findByName(list,name,fuzzy){ // exact first; then a single item whose w
   if(fuzzy==='near')return null; // lines with their own macros: never match a shorter generic name inside a branded one
   const b=list.filter(x=>{const n=toks(x.name);return n.every(w=>t.includes(w))});return b.length===1?b[0]:null;
 }
-function parseLog(text,base){
+function parseLog(text,base,day=today()){ // base: the day for lines with none. day: what "today" and "yesterday" in the text count from
   const out=[],N='(\\d+(?:[.,]\\d+)?)';let k=base;
   const mac=(s,keys)=>{const m=s.match(new RegExp('(?:^|[\\s,;])(?:'+keys+')\\s*[=:]\\s*'+N,'i'));return m?num(m[1]):null};
   for(let line of String(text).split(/\r?\n/)){
     line=line.replace(/[`*]/g,'').replace(/^\s*(?:[-•–]|\d+[.)])\s+/,'').trim();if(!line)continue;
     const dm=line.match(/^(?:date\s*[=:]?\s*)?(\d{4}-\d{2}-\d{2}|today|yesterday)\s*:?$/i);
-    if(dm){const v=dm[1].toLowerCase(),d=v==='today'?today():v==='yesterday'?addDays(today(),-1):v;if(d<=today())k=d;continue}
+    if(dm){const v=dm[1].toLowerCase(),d=v==='today'?day:v==='yesterday'?addDays(day,-1):v;if(d<=today())k=d;continue}
     if(!line.includes('|'))continue;
     const parts=line.split('|').map(x=>x.trim());while(parts.length&&!parts[0])parts.shift();while(parts.length&&!parts[parts.length-1])parts.pop();
     if(!parts.length||/^[-: ]+$/.test(parts.join(''))||/^(slot|meal)$/i.test(parts[0]))continue;
@@ -1493,7 +1493,11 @@ function drawRecipe(){
   <p class="note" style="margin:0">Weigh the batch without the pot. You then log it by cooked grams.${m.id?' For a new batch, change the cooked weight. Past entries keep their macros.':''}</p>
   <div class="btns">${m.id?'<button class="btn dan" data-a="recipeDel">Delete</button>':''}<button class="btn pri" data-a="recipeOk">Save recipe</button></div></div>`,'Library · recipe');
 }
+/* a box of typed or pasted text remembers the day it arrived, so a sheet left open over midnight reads
+   "yesterday" and undated Health lines as they were meant. A new text, in an empty box or pasted over the old one, starts again */
+function textDay(box,value,ev){if(!box.text.trim()||(ev.inputType==='insertFromPaste'&&!value.includes(box.text.trim())))box.day=today();box.text=value}
 function openHealthManual(k0){
+  ctx.burn={text:'',day:today()};
   const k=k0||addDays(today(),-1),h=S.health[k]||{};
   sheet('Energy burned',`<div class="stack"><p class="ans">Enter the kcal your watch shows for the day.</p><label class="field"><span class="micro">Date</span><input type="date" id="hd" value="${k}" max="${today()}"></label>
   <div class="grid2"><label class="field"><span class="micro">Active kcal</span><input id="ha" inputmode="decimal" value="${h.active||''}"></label><label class="field"><span class="micro">Resting kcal</span><input id="hr" inputmode="decimal" value="${h.resting||''}"></label></div>
@@ -1514,7 +1518,7 @@ function openWeigh(k){
 }
 /* paste log */
 function openPaste(text){
-  ctx.paste={text:text||''};
+  ctx.paste={text:text||'',day:today()};
   sheet('Paste',`<div class="stack"><p class="ans">Paste food or Health lines, check them, then add.</p><label class="field"><span class="micro">Log lines from Claude, or Health lines</span><textarea id="pl" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="lunch | chicken breast | 180 g&#10;dinner | salmon, baked | 170 g | kcal=350 p=37 c=0 f=21&#10;2026-10-11 active=612 resting=1890">${esc(ctx.paste.text)}</textarea></label>
   <div id="plout">${pasteOut()}</div>
   <div class="btns"><button class="btn sm" data-a="copyPrompt">Copy Shortcut prompt</button><button class="btn sm" data-a="healthManual">Enter burn</button></div>
@@ -1522,7 +1526,7 @@ function openPaste(text){
   ui.redate=()=>{$('#shmicro').textContent='Add to '+niceDate(ui.date);$('#plout').innerHTML=pasteOut()};
 }
 function pasteOut(){
-  const txt=ctx.paste.text,items=parseLog(txt,ui.date),ok=items.filter(i=>i.kind!=='err'),hs=readHealth(txt);
+  const txt=ctx.paste.text,items=parseLog(txt,ui.date,ctx.paste.day),ok=items.filter(i=>i.kind!=='err'),hs=readHealth(txt,ctx.paste.day);
   if(!items.length&&!hs.length)return (txt.trim()?'<div class="empty">No lines read. Food: slot | name | amount. Health: 2026-10-11 active=612 resting=1890</div>':'')+'<button class="btn pri full" data-a="plOk" disabled>Nothing to add yet</button>';
   const tag={meal:'saved meal',food:'saved ingredient',new:'new · estimate'},t=sum(ok),u=wUnit();
   const hrow=o=>`<div class="row"><span class="nm">Apple Health<small>${shortDate(o.k)}${o.active!=null||o.resting!=null?(o.active!=null?' · active '+fmt(o.active)+' kcal':'')+(o.resting!=null?' · resting '+fmt(o.resting)+' kcal':''):''}${o.kg!=null&&(o.active!=null||o.resting!=null)?' · weight '+r1(toDisp(o.kg))+' '+u:''}</small></span><span class="k">${o.active!=null||o.resting!=null?fmt((o.active||0)+(o.resting||0))+'<small>kcal '+(o.active!=null&&o.resting!=null?'burn':o.active!=null?'active':'resting')+'</small>':o.kg!=null?r1(toDisp(o.kg))+'<small>'+u+' weigh-in</small>':'<small>body</small>'}</span></div>`;
@@ -1683,7 +1687,7 @@ const A={
     if(!ls.length)toast(t?'No food or Health lines on the clipboard. Copy them, then tap Paste.':'Clipboard is empty. Type or paste in the box.');
   },
   plOk(){
-    const txt=ctx.paste.text,items=parseLog(txt,ui.date).filter(i=>i.kind!=='err'),hs=readHealth(txt);if(!items.length&&!hs.length)return toast('Nothing to add. Paste a food or Health line first.');
+    const {text:txt,day:from}=ctx.paste,items=parseLog(txt,ui.date,from).filter(i=>i.kind!=='err'),hs=readHealth(txt,from);if(!items.length&&!hs.length)return toast('Nothing to add. Paste a food or Health line first.');
     const back=keep(),hr=applyHealth(hs),r=commitLog(items),ks=[...new Set(items.map(i=>i.k))];if(ks.length===1)ui.date=ks[0];
     const now=today(),msg=ks.includes(now)||hs.some(o=>o.k===now)?savedMsg(now,''):'';
     closeSheet();render();done(msg||[r.n?'Added '+r.n+' item'+(r.n>1?'s':'')+(r.nf?' · '+r.nf+' new ingredient'+(r.nf>1?'s':''):''):'',hr.n||hr.w||hr.b?healthMsg(hr):''].filter(Boolean).join(' · '),back);
@@ -1697,7 +1701,7 @@ const A={
   healthOk(){
     const pasted=$('#hp').value.trim();
     const back=keep();
-    if(pasted){const r=parseHealth(pasted);if(!r.n&&!r.w)return toast('Could not read that. Use: 2030-01-15 active=612 resting=1890')}
+    if(pasted){const r=parseHealth(pasted,ctx.burn.day);if(!r.n&&!r.w)return toast('Could not read that. Use: 2030-01-15 active=612 resting=1890')}
     else{const k=$('#hd').value,a=num($('#ha').value),r=num($('#hr').value);if(!k||a+r<=0)return toast('Pick a date and enter active or resting kcal.');S.health[k]={active:r0(a),resting:r0(r)};save()}
     closeSheet();render();done('Saved',back);
   },
@@ -1748,7 +1752,8 @@ document.addEventListener('input',ev=>{
   if(t.id==='ukey'){S.settings.usdaKey=t.value.trim();save();refreshLead()}
   else if(t.id==='fq'){ui.q=t.value;$('#flist').innerHTML=foodsList()}
   else if(t.id==='pq'){ctx.pick.q=t.value;if(ctx.pick.tab!=='usda'){const l=pickerList();$('#plist').innerHTML=l;$('#pfoot').innerHTML=pickerFoot(l)}}
-  else if(t.id==='pl'){ctx.paste.text=t.value;$('#plout').innerHTML=pasteOut()}
+  else if(t.id==='pl'){textDay(ctx.paste,t.value,ev);$('#plout').innerHTML=pasteOut()}
+  else if(t.id==='hp')textDay(ctx.burn,t.value,ev);
   else if(t.id==='amt'){ctx.amt.val=t.value;$('#aout').innerHTML=amtOut()}
   else if(t.dataset.ml!=null){ctx.ml.items[+t.dataset.ml].g=num(t.value);$('#mlout').innerHTML=mlOut()}
   else if(t.dataset.mi!=null||t.id==='ry'||t.id==='rp'){syncMeal();$('#mout').innerHTML=mealOut()} // totals update in place: a redraw here would swallow the tap on Save

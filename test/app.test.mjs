@@ -152,6 +152,10 @@ test('a comma before three digits separates thousands, any other is a decimal co
   const health = app.json(`readHealth('2020-01-02 active=1,250 resting=1,890.5 weight=80,5 kg\\n2020-01-03,612,1890\\n2020-01-04 1,250 1,890')`);
   assert.deepEqual(health.map(o => [o.k, o.active, o.resting, o.kg]),
     [['2020-01-02', 1250, 1891, 80.5], ['2020-01-03', 612, 1890, undefined], ['2020-01-04', 1250, 1890, undefined]]);
+
+  // commas used both for thousands and between the two bare numbers: refused, never guessed
+  for (const line of ['2020-01-02 1,250,1,890', '2020-01-02 612,1,890', '2020-01-02 1890,1,250']) assert.deepEqual(app.json(`readHealth('${line}')`), [], line);
+  assert.deepEqual(app.json(`readHealth('2020-01-02 1,250,1890')`).map(o => [o.active, o.resting]), [[1250, 1890]]);
 });
 
 test('a backup file restores the log on a phone with no data', async () => {

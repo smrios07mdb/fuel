@@ -124,6 +124,45 @@ test('a paste sheet left open over midnight saves to the new day and says so', a
   expect(await logged(page, WED)).toBe(1);
 });
 
+const STEW = 'lunch | Test stew | 300 g | kcal=400 p=30 c=40 f=12';
+async function openPasteSheet(page) { // empty clipboard: the sheet opens
+  await page.getByRole('button', { name: 'Paste', exact: true }).first().click();
+}
+
+test('yesterday and an undated Health line keep their day in a sheet left open over midnight', async ({ context }) => {
+  const page = await atNight(context);
+  await openPasteSheet(page);
+  await sheet(page).locator('#pl').fill(`612 1890\nyesterday\n${STEW}`);
+  await passMidnight(page);
+  await expect(sheet(page).locator('#plout')).toContainText('Jan 14');
+  await expect(sheet(page).locator('#plout')).not.toContainText('Jan 15');
+  await sheet(page).getByRole('button', { name: 'Add 1 item · 400 kcal + Health' }).click();
+  const { health } = await stored(page);
+  expect(health).toEqual({ [MON]: { active: 612, resting: 1890 } });
+  expect(await logged(page, MON)).toBe(1);
+  expect(await logged(page, TUE)).toBe(0);
+});
+
+test('text put in the box after midnight counts yesterday from the new day', async ({ context }) => {
+  const page = await atNight(context);
+  await openPasteSheet(page);
+  await passMidnight(page);
+  await sheet(page).locator('#pl').fill(`612 1890\nyesterday\n${STEW}`);
+  await sheet(page).getByRole('button', { name: 'Add 1 item · 400 kcal + Health' }).click();
+  expect(Object.keys((await stored(page)).health)).toEqual([TUE]);
+  expect(await logged(page, TUE)).toBe(1);
+});
+
+test('the Shortcut box on Energy burned keeps its day over midnight', async ({ context }) => {
+  const page = await atNight(context);
+  await openPasteSheet(page);
+  await sheet(page).getByRole('button', { name: 'Enter burn' }).click();
+  await page.getByLabel('Or paste Shortcut output').fill('612 1890');
+  await passMidnight(page);
+  await sheet(page).getByRole('button', { name: 'Save' }).click();
+  expect((await stored(page)).health).toEqual({ [MON]: { active: 612, resting: 1890 } });
+});
+
 test('a weigh-in sheet left open over midnight saves to the new day and says so', async ({ context }) => {
   const page = await atNight(context);
   await openWeighSheet(page);
