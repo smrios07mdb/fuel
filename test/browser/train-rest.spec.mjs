@@ -257,3 +257,51 @@ test('a warm-up set rests as the program says, and unticking it stops the rest',
   await tick(page, 'Wobble press warm-up', 2).click();
   await expect(bar(page)).toBeHidden();
 });
+
+test('a set added with Add set comes before moving on, also on the last exercise', async ({ context }) => {
+  const page = await onTrain(context);
+  await card(page, 'Teapot row').getByRole('button', { name: 'Add set' }).click();
+  await tick(page, 'Teapot row', 1).click();
+  await tick(page, 'Teapot row', 2).click(); // the last planned set, on the last exercise
+  await expect(next(page)).toHaveText('Next: Teapot row, set 3');
+  await expect(bar(page).getByRole('button', { name: 'Go to next' })).toBeEnabled();
+  await expect(tick(page, 'Teapot row', 3)).toBeInViewport();
+});
+
+test('Undo of a mistaken tick or untick brings back the rest that was running', async ({ context }) => {
+  const page = await onTrain(context);
+  await tick(page, 'Wobble press', 1).click();
+  await page.clock.fastForward(10000);
+  await tick(page, 'Teapot row', 1).click(); // the wrong set
+  await expect(time(page)).toHaveText('1:30');
+  await undo(page);
+  await expect(time(page)).toHaveText('1:35'); // the first rest, 10 seconds on
+  await expect(next(page)).toHaveText('Next: Wobble press, set 2');
+  await reload(page);
+  await expect(time(page)).toHaveText('1:35');
+
+  await tick(page, 'Wobble press', 1).click(); // unticks the set that started it
+  await expect(bar(page)).toBeHidden();
+  await undo(page);
+  await expect(time(page)).toHaveText('1:35');
+
+  // with no rest running before the tick, Undo leaves none
+  await press(page, 'Skip rest');
+  await tick(page, 'Teapot row', 1).click();
+  await undo(page);
+  await expect(bar(page)).toBeHidden();
+});
+
+test('after a warm-up set, a skipped or finished exercise is passed over', async ({ context }) => {
+  const page = await onTrain(context);
+  await tick(page, 'Wobble press warm-up', 1).click();
+  await card(page, 'Wobble press').getByRole('button', { name: 'Skip exercise' }).click();
+  await expect(next(page)).toHaveText('Next: Kettle curl, set 1');
+  await press(page, 'Go to next');
+  await expect(page.getByLabel('Weight in lb, Kettle curl set 1', { exact: true })).toBeInViewport();
+  await card(page, 'Wobble press').getByRole('button', { name: 'Bring back' }).click();
+
+  for (const n of [1, 2, 3]) await tick(page, 'Wobble press', n).click();
+  await tick(page, 'Wobble press warm-up', 2).click(); // ticked late, with every working set done
+  await expect(next(page)).toHaveText('Next: Kettle curl, set 1');
+});

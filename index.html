@@ -1681,7 +1681,7 @@ const restOf=(b,q)=>hasKey(b.rest,q.id)?b.rest[q.id]:restPlan(q);
 const trRow=q=>[...Array(q.rows).keys()].find(i=>!(q.logs[i]&&q.logs[i].done)); // the first set not ticked
 /* where to go after a set in slot s: the superset partner, else s until it is done, else the next unfinished one */
 function trFollow(b,c,d,s){
-  const list=trSlots(b,c,d),open=x=>x&&!x.skip&&x.done<x.need,i=list.findIndex(x=>x.s===s);
+  const list=trSlots(b,c,d),open=x=>x&&!x.skip&&trRow(x)!==undefined,i=list.findIndex(x=>x.s===s);
   const unit=trUnits(b,c,d).find(u=>u.includes(s)),at=unit.indexOf(s);
   const partner=unit.slice(at+1).concat(unit.slice(0,at)).map(n=>list.find(x=>x.s===n)).find(open);
   return partner||list.slice(i).concat(list.slice(0,i)).find(open)||null;
@@ -1715,10 +1715,16 @@ function restStart(s,i,warm){
   rest={b:v.b,c:v.c,d:v.d,s,i,warm:!!warm,ex:q.id,end:Date.now()+sec*1000,rang:false};restKeep();
   noWake=false;unlockAudio();
 }
+/* a tick or an untick that starts or stops a rest: its Undo puts the earlier one back. It ends at a clock time, so it is still right */
+function undoableRest(msg,change){
+  const held=rest&&{...rest},back=keep();change();save();render();
+  const moved=JSON.stringify(rest)!==JSON.stringify(held); // a rest this did not touch stays as it is by then
+  done(msg,moved?()=>{rest=held;restKeep();back()}:back);
+}
 function restNext({b,q}){ // what comes after this rest: the slot, and the line that names it
-  if(rest.warm){
-    const w=trWarmSteps(b,rest.c,rest.d,q),n=w?w.steps.findIndex((_,i)=>!w.ticks[i]):-1,row=trRow(q);
-    return {s:q.s,warm:n>=0,line:`Next: ${q.ex.name}, ${n>=0?'warm-up W'+(n+1):row===undefined?'done':'set '+(row+1)}`};
+  if(rest.warm&&!q.skip&&trRow(q)!==undefined){
+    const w=trWarmSteps(b,rest.c,rest.d,q),n=w?w.steps.findIndex((_,i)=>!w.ticks[i]):-1;
+    return {s:q.s,warm:n>=0,line:`Next: ${q.ex.name}, ${n>=0?'warm-up W'+(n+1):'set '+(trRow(q)+1)}`};
   }
   const x=trFollow(b,rest.c,rest.d,rest.s);
   return x?{s:x.s,i:trRow(x),line:`Next: ${x.ex.name}, set ${trRow(x)+1}`}:{line:'Every exercise on this day is done.'};
@@ -2381,9 +2387,9 @@ const A={
   trNotes(d){const v=ui.tr,k=trKey(v.b,v.c,v.d,d.s);ui.notes={...ui.notes,[k]:!(ui.notes||{})[k]};render()},
   trGuide(){const p=blocks()[ui.tr.b].program;sheet('Program guide',`<div class="stack"><p class="guide">${esc(p.guide)}</p><button class="btn pri full" data-a="close">Done</button></div>`,esc(p.name))},
   trTick(d){const s=+d.s,i=+d.i,x=trSlot(blocks()[ui.tr.b],ui.tr.c,ui.tr.d,s).logs[i],on=!(x&&x.done);
-    undoable(on?'Set logged':'Set unchecked',()=>{if(on)trFillSet(s,i);trToggle(s,i);if(on)restStart(s,i)});
+    undoableRest(on?'Set logged':'Set unchecked',()=>{if(on)trFillSet(s,i);trToggle(s,i);if(on)restStart(s,i)});
     const next=on&&trFollow(blocks()[ui.tr.b],ui.tr.c,ui.tr.d,s),card=next&&next.s!==s&&$('#ex-'+next.s);
-    if(card)card.scrollIntoView({behavior:'smooth',block:'start'})},
+    if(card)card.scrollIntoView({block:'start'})},
   trUse(d){const v=ui.tr,b=blocks()[v.b],s=+d.s,q=trSlot(b,v.c,v.d,s),{t}=trLook(b,q);
     undoable('Target filled in',()=>{for(let i=0;i<q.rows;i++){const load=trFill(t,i);if(load==null)continue;const x=trSet(s,i);if(x.weight==null)x.weight=toKg(b.program.unit,load)}})},
   trWarmTick(d){const v=ui.tr,b=blocks()[v.b],k=trKey(v.c,v.d,d.s),a=b.warmTicks[k]||(b.warmTicks[k]=[]),i=+d.i;
