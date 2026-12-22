@@ -76,6 +76,7 @@ for (const [name, way] of Object.entries(WAYS)) {
 
   test(`${name}: replaces on the tap, keeps the safety copy and can be undone`, async ({ context }) => {
     const page = await usedPhone(context);
+    const newCopy = 'pre-' + await page.evaluate(() => Date.now()); // the clock is fixed, in the machine's time zone
     await way.open(page);
     await expect(sheet(page)).toContainText(SAVED);
     await button(page, way.replace).click();
@@ -83,8 +84,8 @@ for (const [name, way] of Object.entries(WAYS)) {
     await expect(page.locator('#toast')).toContainText(way.done);
     // The newest three safety copies stay: the oldest one makes room only now.
     await expect.poll(async () => (await inStore(page)).filter(k => k.startsWith('pre-') || k.startsWith('try-')))
-      .toEqual(['pre-1894726800000', 'pre-2', 'pre-3']); // the clock is fixed
-    const copy = await page.evaluate(() => snapList().then(all => all.find(x => x.k === 'pre-1894726800000')));
+      .toEqual([newCopy, 'pre-2', 'pre-3'].sort());
+    const copy = await page.evaluate(k => snapList().then(all => all.find(x => x.k === k)), newCopy);
     expect(Object.values(JSON.parse(copy.data).log)[0].entries).toHaveLength(1);
     await tab(page, 'Today');
     await expect(entry(page)).toHaveCount(0);
@@ -112,7 +113,8 @@ test('a damaged file shows the bad file message and the log stays the same', asy
 
 test('with no safety copy, the replace button is off until Back up now has worked', async ({ context }) => {
   const page = await usedPhone(context);
-  await page.evaluate(() => { indexedDB.open = () => { throw new Error('blocked'); }; });
+  // On the prototype: WebKit on Linux can drop a property set on indexedDB itself.
+  await page.evaluate(() => { IDBFactory.prototype.open = () => { throw new Error('blocked'); }; });
   const before = await stored(page);
 
   for (const [name, way] of Object.entries(WAYS)) {
