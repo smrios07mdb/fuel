@@ -1243,6 +1243,23 @@ test('a lift is found by its id in every block and slot, oldest block first', as
   assert.equal((screen.match(/class="split"/g) || []).length, 1, 'one line between the two blocks');
 });
 
+test('a best set is dated by the day it was lifted, not the first day of its cycle', async () => {
+  const app = await nothingLogged();
+  const hop = (day, date, weight) => ({ ...aSet('made-up-b', 'stair-hop', 'Stair hop'), day, date, weight, reps: 6 });
+  // two days of one cycle, the later one heavier
+  addSets(app, 'made-up-b', [hop(0, '2030-01-10', 45.359), hop(2, '2030-01-14', 49.895)]);
+  const screen = await onProgress(app);
+  assert.match(lead(screen), /Estimated one-rep max: 132 lb on Jan 14\./);
+  assert.match(screen, /Cycle 1 · Jan 14</);
+  assert.match(app.run('chartPts[0].tip'), /^Cycle 1 · Jan 14: 110 lb × 6/);
+});
+
+test('sets added past the program total are counted apart', async () => {
+  const app = await nothingLogged();
+  addSets(app, 'made-up-a', Array.from({ length: 18 }, (_, set) => lift('made-up-a', { set })));
+  assert.match(await onProgress(app), />16 of 16 sets, 2 extra</);
+});
+
 test('a swapped set counts for the exercise done, not the one in the program', async () => {
   const app = await nothingLogged();
   addSets(app, 'made-up-a', [lift('made-up-a', { exercise: 'alt:mop-twirl', name: 'Mop twirl' })]); // in the press's slot

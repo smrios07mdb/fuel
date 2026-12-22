@@ -109,7 +109,7 @@ async function everyTab(page) {
   await tab(page, 'Foods');
   await check(page, 'Foods');
   await tab(page, 'Progress');
-  for (const view of ['Trend', 'Week', 'Body', 'Energy']) {
+  for (const view of ['Trend', 'Week', 'Body', 'Energy', 'Training']) {
     await page.locator('.seg.views').getByRole('button', { name: view }).click();
     await check(page, 'Progress, ' + view);
   }
@@ -145,6 +145,30 @@ test('every tab can be read and fits a 375 wide phone', async ({ context }) => {
   await check(page, 'Today, a meal opened');
   await page.getByRole('button', { name: 'Previous day' }).click();
   await check(page, 'a past day');
+});
+
+test('Progress, Training can be read and fits with sets logged', async ({ context }) => {
+  const page = await phone(context);
+  await page.evaluate(text => {
+    addProgram(readProgram(text));
+    const b = S.training.blocks['made-up-a'];
+    // two cycles, the later workout over the program's time limit
+    [['2030-01-02', 38], ['2030-01-09', 45]].forEach(([date, min], cycle) => {
+      b.sets.push({ block: 'made-up-a', cycle, day: 0, slot: 0, set: 0, exercise: 'wobble-press', name: 'Wobble press', weight: 45 + cycle, reps: 6, done: true, date });
+      const start = new Date(date + 'T17:00:00').getTime();
+      b.times[cycle + '|0'] = { start, end: start + min * 60000 };
+    });
+    save();
+    render();
+    document.querySelector('#toast').classList.remove('on');
+  }, PROGRAM);
+  await tab(page, 'Progress');
+  await page.locator('.seg.views').getByRole('button', { name: 'Training' }).click();
+  await expect(page.locator('#chart svg')).toBeVisible();
+  await expect(page.locator('.lifts .row')).toHaveCount(2);
+  await expect(page.locator('.chip.coral')).toHaveText('over limit');
+  await page.locator('details summary').click();
+  await check(page, 'Progress, Training with sets');
 });
 
 test('an empty phone reads and fits too', async ({ context }) => {

@@ -165,6 +165,8 @@ test('an exercise without weights shows its best reps', async ({ context }) => {
   await expect(exercise(page)).toHaveValue('teapot-row');
   await expect(lead(page)).toHaveText('Teapot row is up 3 reps. Best set: 15 reps on Jan 9, 12 reps on Jan 2.');
   await expect(page.locator('.chartcard .note')).toContainText('Values in reps.');
+  await expect(section(page, 'Best reps').locator('#chart')).toBeVisible();
+  await expect(section(page, 'Best set').locator('.lifts')).toBeVisible();
   await expect(rows(page).locator('.k')).toHaveText(['12reps', '15reps']);
   await expect(page.locator('.lifts')).not.toContainText('Total lifted');
 });

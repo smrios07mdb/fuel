@@ -1391,7 +1391,7 @@ function liftStats(id){
   const reps=!of.some(x=>x.sets.some(y=>y.weight>0)),score=x=>reps?x.reps:x.weight>0?e1rm(x.weight,x.reps):0;
   return {reps,blocks:of.map(({b,sets})=>({b,cycles:[...new Set(sets.map(x=>x.cycle))].sort((x,y)=>x-y).map(c=>{
     const l=sets.filter(x=>x.cycle===c),best=l.reduce((a,x)=>score(x)>score(a)||score(x)===score(a)&&x.reps>a.reps?x:a);
-    return {c,date:firstDate(l),weight:best.weight,reps:best.reps,value:score(best)||null,total:l.reduce((n,x)=>n+(x.weight||0)*x.reps,0)};
+    return {c,date:best.date||firstDate(l),weight:best.weight,reps:best.reps,value:score(best)||null,total:l.reduce((n,x)=>n+(x.weight||0)*x.reps,0)};
   })}))};
 }
 function liftNow(){ // the exercise on screen: the one chosen, else the first with a set. null until a set is ticked
@@ -1473,11 +1473,11 @@ function pTraining(){
   const l=liftNow();if(!l)return '';
   const list=trHistory();
   return `<label class="field" style="margin-bottom:22px"><span class="micro">Exercise</span><select id="liftpick">${[...l.names].map(([id,n])=>`<option value="${esc(id)}"${id===l.id?' selected':''}>${esc(n)}</option>`).join('')}</select></label>`
-    +`<div class="sec">${sech(l.what,l.s.reps?'reps':wUnit())}${liftChart(l)}</div>`
+    +`<div class="sec">${l.s.reps?sech('Best reps'):sech(l.what,wUnit())}${liftChart(l)}</div>`
     +(l.s.blocks.length?`<div class="sec">${sech('Best set','by cycle')}${liftRows(l)}</div>`:'')
     +`<div class="sec">${sech('Workout length')}<div class="stack">${list.map(lengthCard).join('')}</div></div>`
     +`<div class="sec">${sech('Sets done','to '+shortDate(today()))}<div class="card">${list.map(b=>{const n=ticked(b).length,of=trTotal(b.program);
-      return `<div class="done-of"><span class="micro">Block</span>${kv(esc(b.program.name),fmt(n)+' of '+fmt(of)+' sets')}<div class="meter"><i class="done" style="width:${clamp(n/of*100,0,100)}%"></i></div></div>`}).join('')}</div></div>`
+      return `<div class="done-of"><span class="micro">Block</span>${kv(esc(b.program.name),fmt(Math.min(n,of))+' of '+fmt(of)+' sets'+(n>of?', '+fmt(n-of)+' extra':''))}<div class="meter"><i class="done" style="width:${clamp(n/of*100,0,100)}%"></i></div></div>`}).join('')}</div></div>`
     +`<details><summary>How the numbers work</summary><p class="note">Estimated one-rep max is weight × (1 + reps ÷ 30), from the best set of each cycle.</p><p class="note">Total lifted is weight × reps, added up. Only ticked sets count, and warm-up sets do not.</p></details>`;
 }
 const signed=(n,dp)=>{const v=+n.toFixed(dp);return (v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(dp)};
