@@ -333,6 +333,7 @@ function normalize(S){ // fill in what older or imported data does not have
   for(const k of ['targets','profile','settings','meta'])S[k]=Object.assign({},d[k],S[k]||{});
   for(const k of ['log','weights','health','body'])S[k]=S[k]||{};
   S.meals=S.meals||[];S.days=S.days||[];
+  if(S.training)for(const[id,b]of Object.entries(S.training.blocks||(S.training.blocks={})))S.training.blocks[id]={...newLogs(),...b};
 }
 function save(){
   if(toast.undo){toast.undo=null;$('#toast').classList.remove('on')} // a newer change: an older undo would wipe it
@@ -621,7 +622,7 @@ function logPrompt(){
 
 /* snapshots: rolling copies in IndexedDB, one per day plus one before each erase, import or restore */
 const SNAP_AUTO=7,SNAP_PRE=3;
-const hasData=()=>Object.keys(S.log).some(k=>entries(k).length)||Object.keys(S.weights).length>0||Object.keys(S.health).length>0||Object.keys(S.body).length>0;
+const hasData=()=>Object.keys(S.log).some(k=>entries(k).length)||Object.keys(S.weights).length>0||Object.keys(S.health).length>0||Object.keys(S.body).length>0||Object.keys(blocks()).length>0;
 function idb(mode,fn){
   return new Promise((res,rej)=>{
     let rq;try{rq=indexedDB.open('fuel',1)}catch(e){return rej(e)}
@@ -699,12 +700,71 @@ function okData(j){
     &&opt(j.weights,o=>dated(o,w=>isNum(w)&&w>0))
     &&opt(j.health,o=>dated(o,h=>isObj(h)&&opt(h.active,isNum)&&opt(h.resting,isNum)))
     &&opt(j.body,o=>dated(o,b=>isObj(b)&&opt(b.fat,isNum)&&opt(b.lean,isNum)))
+    &&opt(j.training,okTraining)
     &&['targets','profile','settings','meta'].every(k=>opt(j[k],o=>isObj(o)&&Object.entries(o).every(([f,v])=>
       !d[k].hasOwnProperty(f)||(choice[f]?choice[f].includes(v):typeof d[k][f]==='number'?isNum(v):typeof v===typeof d[k][f]))));
 }
 function readData(text){ // the data in a backup or snapshot, or null if any part of it is damaged
   try{const j=JSON.parse(text);if(okData(j)){normalize(j);return j}}catch(e){}
   return null;
+}
+
+/* training. Each block has its own program and its own logs (docs/training-data.md). The app ships with no program.
+   S.training is there only once a program has been loaded, so an older backup has none */
+const BAD_PROGRAM='This is not a training program file. Nothing was changed.';
+const RULE_KINDS=['double','every-set','fixed-reps','reps'];
+const newLogs=()=>({sets:[],times:{},skips:{},swaps:{},order:{},rest:{},steps:{},warmTicks:{},generalTicks:{},warmCounts:{}});
+const blocks=(s=S)=>(s.training&&s.training.blocks)||{};
+const hasKey=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+const isKey=x=>isStr(x)&&/^[a-z0-9][a-z0-9_-]{0,63}$/i.test(x); // names of blocks, exercises, rules and plans
+const isText=x=>isStr(x)&&!!x.trim();
+const isBool=x=>typeof x==='boolean';
+const isPos=x=>isNum(x)&&x>0;
+const isCount=x=>Number.isInteger(x)&&x>0;
+const isIndex=x=>Number.isInteger(x)&&x>=0;
+const some=(a,ok)=>list(a,ok)&&a.length>0;
+const keyed=(o,ok,key=isKey)=>isObj(o)&&Object.entries(o).every(([k,v])=>key(k)&&ok(v));
+function okProgram(p){
+  const slot=s=>isObj(s)&&isStr(s.exercise)&&hasKey(p.exercises,s.exercise)&&isStr(s.rule)&&hasKey(p.rules,s.rule)&&isCount(s.sets)&&isText(s.reps)
+    &&opt(s.repsLow,isCount)&&opt(s.repsHigh,isCount)&&!(s.repsLow>s.repsHigh)&&opt(s.setReps,a=>some(a,isText))&&opt(s.effort,isStr)&&opt(s.rest,isPos)&&opt(s.step,isPos)
+    &&opt(s.warmups,w=>isObj(w)&&[w.min,w.usual,w.max].every(isCount)&&w.min<=w.usual&&w.usual<=w.max)
+    &&opt(s.superset,isText)&&opt(s.technique,isStr)&&opt(s.note,isStr);
+  const ramp=r=>keyed(r,a=>some(a,x=>isObj(x)&&isPos(x.percent)&&isText(x.reps)),n=>/^[1-9]$/.test(n))&&Object.entries(r).every(([n,a])=>a.length===+n);
+  return isObj(p)&&p.format==='fuel-program'&&p.version===1&&isKey(p.block)&&isText(p.name)
+    &&(p.mark==null||isText(p.mark)||isNum(p.mark))&&(p.unit==='lb'||p.unit==='kg')
+    &&keyed(p.exercises,x=>isObj(x)&&isText(x.name)&&opt(x.muscles,a=>list(a,isText))&&opt(x.equipment,isStr)&&opt(x.rank,isNum)&&opt(x.cue,isStr))
+    &&keyed(p.rules,r=>isObj(r)&&RULE_KINDS.includes(r.kind)&&isText(r.text))
+    &&keyed(p.plans,days=>some(days,d=>isObj(d)&&isText(d.name)&&opt(d.minutes,isPos)&&some(d.slots,slot)))
+    &&some(p.cycles,c=>isObj(c)&&isStr(c.plan)&&hasKey(p.plans,c.plan)&&opt(c.name,isStr)&&opt(c.note,isStr)&&opt(c.hold,isBool))
+    // a double rule works from the rep range, so it needs both ends wherever loads can go up
+    &&p.cycles.every(c=>c.hold||p.plans[c.plan].every(d=>d.slots.every(s=>p.rules[s.rule].kind!=='double'||s.repsLow&&s.repsHigh)))
+    &&opt(p.warmup,w=>isObj(w)&&opt(w.general,a=>list(a,g=>isObj(g)&&isText(g.text)&&opt(g.amount,isStr)))&&opt(w.ramp,ramp))
+    &&opt(p.minuteCap,isPos)&&opt(p.guide,isStr);
+}
+function readProgram(text){
+  try{const p=JSON.parse(text);if(okProgram(p))return p}catch(e){}
+  return null;
+}
+function okTraining(t){
+  const at=n=>k=>new RegExp('^\\d+'+'\\|\\d+'.repeat(n-1)+'$').test(k),day=at(2),slot=at(3);
+  const orNull=ok=>x=>x===null||ok(x);
+  const set=x=>isObj(x)&&isKey(x.block)&&isIndex(x.cycle)&&isIndex(x.day)&&isIndex(x.slot)&&isIndex(x.set)&&isKey(x.exercise)&&isStr(x.name)
+    &&orNull(isNum)(x.weight)&&orNull(isNum)(x.reps)&&isBool(x.done)&&orNull(d=>isStr(d)&&/^\d{4}-\d{2}-\d{2}$/.test(d))(x.date);
+  const block=b=>isObj(b)&&okProgram(b.program)&&opt(b.sets,a=>list(a,set))
+    &&opt(b.times,o=>keyed(o,v=>isObj(v)&&isNum(v.start)&&isNum(v.end),day))&&opt(b.skips,o=>keyed(o,isBool,slot))&&opt(b.swaps,o=>keyed(o,isKey,slot))
+    &&opt(b.order,o=>keyed(o,a=>list(a,isIndex),day))&&opt(b.rest,o=>keyed(o,isPos))&&opt(b.steps,o=>keyed(o,isNum))
+    &&opt(b.warmTicks,o=>keyed(o,a=>list(a,isBool),slot))&&opt(b.generalTicks,o=>keyed(o,a=>list(a,isBool),day))&&opt(b.warmCounts,o=>keyed(o,isIndex,slot));
+  return isObj(t)&&keyed(t.blocks,block)&&Object.entries(t.blocks).every(([id,b])=>b.program.block===id&&(b.sets||[]).every(x=>x.block===id))
+    &&(Object.keys(t.blocks).length?isStr(t.current)&&hasKey(t.blocks,t.current):t.current===null); // blocks mean one is current
+}
+/* a new block is added; the same block again gets the new program. Its logs are never touched */
+function addProgram(p){
+  const old=hasKey(blocks(),p.block);
+  undoable((old?'Program updated: ':'Block added: ')+p.name,()=>{
+    const T=S.training||(S.training={current:null,blocks:{}});
+    if(old)T.blocks[p.block].program=p;else T.blocks[p.block]={program:p,...newLogs()};
+    T.current=T.current||p.block;
+  });
 }
 
 /* replacing everything (import, restore, erase): check, show what changes, take a safety copy, then ask */
@@ -715,12 +775,16 @@ const COUNTS=[
   ['Foods',s=>s.foods.length],
   ['Saved meals',s=>s.meals.length],
   ['Health days',s=>Object.keys(s.health).length],
-  ['Body days',s=>Object.values(s.body).filter(b=>b&&(b.fat!=null||b.lean!=null)).length]
+  ['Body days',s=>Object.values(s.body).filter(b=>b&&(b.fat!=null||b.lean!=null)).length],
+  // shown only when one side has any
+  ['Training blocks',s=>Object.keys(blocks(s)).length,true],
+  ['Training sets',s=>Object.values(blocks(s)).reduce((n,b)=>n+((b&&b.sets)||[]).length,0),true]
 ];
 /* rep: the replace waiting for a tap. copy: 'taking', 'saved', 'failed', or 'none' on a phone with nothing of its own */
 let rep=null;
 function askReplace(o){
-  sheet(o.title,`<div class="stack"><table class="counts"><thead><tr><td></td><th scope="col">On this phone</th><th scope="col">After</th></tr></thead><tbody>${COUNTS.map(([l,n])=>`<tr><th scope="row">${l}</th><td>${fmt(n(S))}</td><td>${fmt(n(o.next))}</td></tr>`).join('')}</tbody></table><div class="stack" id="repfoot"></div></div>`,o.micro);
+  if(!o.erase&&S.training&&!o.next.training)o.next.training=S.training; // a backup from before training leaves it in place
+  sheet(o.title,`<div class="stack"><table class="counts"><thead><tr><td></td><th scope="col">On this phone</th><th scope="col">After</th></tr></thead><tbody>${COUNTS.filter(([,n,rare])=>!rare||n(S)||n(o.next)).map(([l,n])=>`<tr><th scope="row">${l}</th><td>${fmt(n(S))}</td><td>${fmt(n(o.next))}</td></tr>`).join('')}</tbody></table><div class="stack" id="repfoot"></div></div>`,o.micro);
   const r=rep={...o,copy:hasOwn()?'taking':'none',rec:null,backed:false,busy:false};
   drawReplace();
   if(r.copy==='taking')takeCopy(r.why).then(rec=>{
@@ -758,7 +822,7 @@ function keep(){const was=JSON.stringify(S);return()=>{S=JSON.parse(was);normali
   if(document.body.classList.contains('sheet')){if($('#plist'))drawPicker();else closeSheet()} // an open editor still holds the old data
   render()}}
 function undoable(msg,change){const back=keep();change();save();render();done(msg,back)}
-const ownWork=s=>JSON.stringify([s.foods.map(({id,...f})=>f),s.meals.map(m=>[m.name,m.items.map(i=>[(s.foods.find(f=>f.id===i.foodId)||{}).name,i.g])]),s.days,s.log,s.weights,s.health,s.body,s.targets,s.profile,s.settings]);
+const ownWork=s=>JSON.stringify([s.foods.map(({id,...f})=>f),s.meals.map(m=>[m.name,m.items.map(i=>[(s.foods.find(f=>f.id===i.foodId)||{}).name,i.g])]),s.days,s.log,s.weights,s.health,s.body,s.targets,s.profile,s.settings,s.training]);
 const hasOwn=()=>{try{return ownWork(S)!==ownWork(seed())}catch(e){return true}}; // false only on a phone as a fresh install left it. Broken data counts as its own
 
 /* what fits: recent foods and saved meals that fit the kcal left, best protein cover first */
@@ -1207,6 +1271,18 @@ function refreshLead(){ // a field was saved: bring the first line and its butto
   const[text,main,alt]=f(),put=(sel,h)=>{const el=$(sel);if(el&&el.innerHTML!==h)el.innerHTML=h}; // an unchanged button stays put, so a tap on it still lands
   put('#leadp',text);put('#leadb',leadBtns(main,alt));
 }
+function vTraining(){
+  const ids=Object.keys(blocks()),cur=ids.length?S.training.current:null;
+  const card=id=>{
+    const p=blocks()[id].program,days=p.cycles.map(c=>p.plans[c.plan]),n=days.map(d=>d.length),lo=Math.min(...n),hi=Math.max(...n);
+    return `<div class="card">${sech(esc(p.name),id===cur?'<span class="chip on">Current block</span>':'')}
+    <p class="note">${plural(p.cycles.length,'cycle')} · ${lo===hi?plural(hi,'day'):lo+' to '+hi+' days'} a cycle</p>
+    <p class="note">${esc([...new Set(days.flat().map(d=>d.name))].join(', '))}</p>
+    ${id===cur?'':`<button class="btn full" style="margin-top:12px" data-a="useBlock" data-id="${esc(id)}">Use this block</button>`}</div>`;
+  };
+  return lead(ids.length?plural(ids.length,'training block')+' on this phone.':'No training program yet.',['Load program file','data-a="loadProgram"'])
+    +`<div class="stack">${ids.map(card).join('')}<input type="file" id="progfile" accept="application/json,.json" style="display:none"></div>`;
+}
 const SP={
   targets:['Targets',()=>{
     const T=S.targets,td=tdee(),u=wUnit(),fld=setFld;
@@ -1268,7 +1344,8 @@ const SP={
     ${keptSec()}
     <div style="margin-top:28px">${sech('Erase')}<button class="btn dan full" data-a="reset">Erase all data</button></div>
     <input type="file" id="imp" accept="application/json,.json" style="display:none">
-    </div>`]
+    </div>`],
+  training:['Training program',vTraining]
 };
 function keptSec(){
   const ks=keptKeys();if(!ks.length)return '';
@@ -1292,6 +1369,9 @@ function vSettings(){
   <div class="sec">${sech('You')}<div class="card list" style="padding:0;overflow:hidden">
     ${row('targets',gname+' · '+fmt(T.kcal)+' kcal a day · '+r0(T.p)+' g protein'+(T.goalKg?' · goal '+r1(toDisp(T.goalKg))+' '+u:''))}
     ${row('profile',(P.sex==='f'?'Female':'Male')+' · '+P.age+' years · '+P.heightCm+' cm · weight in '+u)}
+  </div></div>
+  <div class="sec">${sech('Training')}<div class="card list" style="padding:0;overflow:hidden">
+    ${row('training',Object.keys(blocks()).length?'Current block: '+esc(blocks()[S.training.current].program.name):'No training program yet')}
   </div></div>
   <div class="sec">${sech('Getting data in')}<div class="card list" style="padding:0;overflow:hidden">
     ${row('health',hk?'Last burn imported: '+niceDate(hk):'Shortcut not set up yet')}
@@ -1729,6 +1809,8 @@ const A={
     save();render();done('Unreadable data deleted');
   },
   import(){$('#imp').click()},
+  loadProgram(){$('#progfile').click()},
+  useBlock(d){if(hasKey(blocks(),d.id))undoable('Current block: '+blocks()[d.id].program.name,()=>S.training.current=d.id)},
   navAdd(){ui.tab='today';ui.date=today();ui.sp=null;window.scrollTo(0,0);render();openPicker('log',slotNow())},
   pslot(d){ctx.pick.slot=d.s;drawPicker()},
   grp(d){ui.open=ui.open===d.key?null:d.key;render()},
@@ -1764,6 +1846,10 @@ document.addEventListener('change',ev=>{
   if(t.id==='imp'&&t.files[0]){const rd=new FileReader();rd.onload=()=>{
     const next=readData(rd.result);if(!next)return toast(BAD_FILE);
     askReplace({next,why:'before import',title:'Import backup',micro:'Backup',msg:()=>'Backup restored'});
+  };rd.readAsText(t.files[0]);t.value='';return}
+  if(t.id==='progfile'&&t.files[0]){const rd=new FileReader();rd.onload=()=>{
+    const p=readProgram(rd.result);if(!p)return toast(BAD_PROGRAM);
+    addProgram(p);
   };rd.readAsText(t.files[0]);t.value='';return}
   if(t.dataset.mi!=null)return;
   if(!t.dataset.set)return;

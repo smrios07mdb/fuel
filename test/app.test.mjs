@@ -606,3 +606,148 @@ test('every file the service worker caches for offline use exists', () => {
   for (const f of files) assert.ok(existsSync(new URL('../' + f, import.meta.url)), `${f} is missing`);
   JSON.parse(read('manifest.webmanifest'));
 });
+
+// Training: two made-up programs. Slot 1 of day 1 holds a different exercise in each.
+const PROGRAM_A = read('test/browser/made-up-program.json'), PROGRAM_B = read('test/browser/made-up-program-2.json');
+const BAD_PROGRAM = /This is not a training program file\. Nothing was changed\./;
+
+async function loadProgram(app, contents) {
+  app.fire('change', { id: 'progfile', files: [new File([contents], 'program.json')], dataset: {} });
+  await app.reading;
+  await flush();
+}
+const training = app => app.json('S.training || null');
+const aSet = (block, exercise, name) => ({ block, cycle: 0, day: 0, slot: 0, set: 0, exercise, name, weight: 20, reps: 9, done: true, date: '2020-01-02' });
+const logSets = app => app.run(`S.training.blocks['made-up-a'].sets.push(${JSON.stringify(aSet('made-up-a', 'wobble-press', 'Wobble press'))});
+  S.training.blocks['made-up-b'].sets.push(${JSON.stringify(aSet('made-up-b', 'stair-hop', 'Stair hop'))}); save()`);
+const setNames = app => Object.values(training(app).blocks).map(b => b.sets.map(s => s.name));
+async function withTwoBlocks() {
+  const app = openApp();
+  await loadProgram(app, PROGRAM_A);
+  await loadProgram(app, PROGRAM_B);
+  logSets(app);
+  return app;
+}
+async function eraseAll(app) {
+  await app.tap('tab', { t: 'settings' });
+  await app.tap('sp', { p: 'backup' });
+  await app.tap('reset');
+  await flush();
+}
+
+test('the app ships with no training program', () => {
+  const app = openApp();
+  assert.equal(training(app), null);
+});
+
+test('a second program adds a block, and the same block again changes only its program', async () => {
+  const app = await withTwoBlocks();
+  assert.deepEqual(Object.keys(training(app).blocks), ['made-up-a', 'made-up-b']);
+  assert.equal(training(app).current, 'made-up-a', 'the first block loaded stays current');
+
+  const newer = JSON.parse(PROGRAM_A);
+  newer.name = 'Made-up block A, again';
+  newer.plans.usual[0].slots.shift(); // the slot with a logged set is gone from the program
+  await loadProgram(app, JSON.stringify(newer));
+  const blocks = training(app).blocks;
+  assert.equal(Object.keys(blocks).length, 2);
+  assert.equal(blocks['made-up-a'].program.name, 'Made-up block A, again');
+  assert.deepEqual(setNames(app), [['Wobble press'], ['Stair hop']]);
+
+  await app.tap('undo');
+  assert.equal(training(app).blocks['made-up-a'].program.name, 'Made-up block A');
+  assert.deepEqual(setNames(openApp(app.localStorage)), [['Wobble press'], ['Stair hop']]);
+});
+
+test('a file that is not a whole training program changes nothing', async () => {
+  const app = await withTwoBlocks();
+  const saved = app.localStorage.getItem('fuel.v1');
+  const damage = {
+    'another format': p => { p.format = 'something-else'; },
+    'another version': p => { p.version = 2; },
+    'no block id': p => { delete p.block; },
+    'a block id with markup': p => { p.block = '"><img src=x>'; },
+    'a block id that is a built-in name': p => { p.block = '__proto__'; },
+    'no name': p => { p.name = ' '; },
+    'a mark that is a list': p => { p.mark = []; },
+    'an unknown unit': p => { p.unit = 'stone'; },
+    'no exercises': p => { delete p.exercises; },
+    'an exercise without a name': p => { delete p.exercises['sofa-lift'].name; },
+    'an unknown kind of rule': p => { p.rules.climb.kind = 'guess'; },
+    'a plan with no days': p => { p.plans.usual = []; },
+    'a day with no slots': p => { p.plans.usual[0].slots = []; },
+    'a slot naming no exercise': p => { p.plans.usual[0].slots[0].exercise = 'constructor'; },
+    'a slot naming no rule': p => { p.plans.usual[0].slots[0].rule = 'none'; },
+    'sets that are text': p => { p.plans.usual[0].slots[0].sets = '3'; },
+    'a rep range upside down': p => { Object.assign(p.plans.usual[0].slots[0], { repsLow: 11, repsHigh: 7 }); },
+    'a double rule with no range': p => { delete p.plans.usual[0].slots[0].repsLow; delete p.plans.usual[0].slots[0].repsHigh; },
+    'a double rule with half a range': p => { delete p.plans.usual[0].slots[0].repsHigh; },
+    'a hold cycle that no longer holds, over a double rule with no range': p => { p.cycles[2].hold = false; },
+    'a usual warm-up count outside its range': p => { p.plans.usual[0].slots[0].warmups.usual = 5; },
+    'no cycles': p => { p.cycles = []; },
+    'a cycle naming no plan': p => { p.cycles[0].plan = 'missing'; },
+    'a ramp with too few steps': p => { p.warmup.ramp['2'].pop(); },
+    'a guide that is not text': p => { p.guide = {}; },
+  };
+  const files = Object.entries(damage).map(([name, hurt]) => { const p = JSON.parse(PROGRAM_A); hurt(p); return [name, JSON.stringify(p)]; });
+  files.push(['cut off half way', PROGRAM_A.slice(0, PROGRAM_A.length / 2)], ['a Fuel backup', saved], ['a list', '[1]'], ['empty', '']);
+  for (const [name, contents] of files) {
+    app.run(`document.querySelector('#toast').innerHTML = ''`);
+    await loadProgram(app, contents);
+    assert.match(text(app, '#toast'), BAD_PROGRAM, name);
+    assert.equal(app.localStorage.getItem('fuel.v1'), saved, name);
+  }
+});
+
+test('a backup from before training leaves it in place, and a newer one carries it', async () => {
+  const app = await withTwoBlocks();
+  const mine = training(app);
+  await importFile(app, JSON.stringify(openApp().json('S')));
+  assert.deepEqual(training(app), mine);
+  assert.deepEqual(training(openApp(app.localStorage)), mine);
+
+  await app.tap('export');
+  const other = openApp();
+  await importFile(other, await app.shared.text());
+  assert.deepEqual(training(openApp(other.localStorage)), mine);
+});
+
+test('a backup with damaged training is refused whole', async () => {
+  const app = await withTwoBlocks();
+  const good = app.localStorage.getItem('fuel.v1');
+  const damage = {
+    'a set in the wrong block': t => { t.blocks['made-up-a'].sets[0].block = 'made-up-b'; },
+    'a weight that is text': t => { t.blocks['made-up-a'].sets[0].weight = '20'; },
+    'a current block that is not there': t => { t.current = 'constructor'; },
+    'no current block among blocks': t => { t.current = null; },
+    'a program under another id': t => { t.blocks['made-up-a'].program.block = 'x'; },
+    'a damaged program': t => { delete t.blocks['made-up-a'].program.cycles; },
+    'a skip for no slot': t => { t.blocks['made-up-a'].skips = { first: true }; },
+  };
+  for (const [name, hurt] of Object.entries(damage)) {
+    const j = JSON.parse(good);
+    hurt(j.training);
+    app.run(`document.querySelector('#toast').innerHTML = ''`);
+    await pickFile(app, JSON.stringify(j));
+    assert.match(text(app, '#toast'), BAD_FILE, name);
+    assert.equal(app.localStorage.getItem('fuel.v1'), good, name);
+  }
+});
+
+test('training alone counts as own data: erase shows it, takes it, and Undo brings it back', async () => {
+  const app = openApp();
+  await loadProgram(app, PROGRAM_A);
+  assert.equal(app.run('hasData()'), true, 'snapshots are taken');
+  assert.equal(app.run('hasOwn()'), true, 'a replace takes a safety copy first');
+  await loadProgram(app, PROGRAM_B);
+  logSets(app);
+  const mine = training(app);
+
+  await eraseAll(app);
+  assert.deepEqual(counts(app)['Training blocks'], [2, 0]);
+  assert.deepEqual(counts(app)['Training sets'], [2, 0]);
+  await replace(app);
+  assert.equal(training(app), null);
+  await app.tap('undo');
+  assert.deepEqual(training(openApp(app.localStorage)), mine);
+});
