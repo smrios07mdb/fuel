@@ -32,6 +32,7 @@ function openApp(localStorage = memoryStorage()) {
         toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)),
       },
       setAttribute() {}, addEventListener() {}, focus() {}, select() {}, click() {}, scrollIntoView() {},
+      querySelector: () => element(), // a chart looks up its own drawing
     };
   };
   // An #id is found only if the page or something the app rendered declares it, as in a browser.
@@ -120,7 +121,7 @@ test('the app starts on an empty phone and every tab renders', async () => {
     await app.tap('tab', { t: tab });
     assert.match(app.screen(), heading, `${tab} tab`);
   }
-  for (const view of ['week', 'body', 'energy', 'trend']) {
+  for (const view of ['week', 'body', 'energy', 'training', 'trend']) {
     await app.tap('tab', { t: 'progress' });
     await app.tap('pv', { v: view });
     assert.match(app.screen(), /<h1>Progress<\/h1>/, `progress ${view}`);
@@ -1204,4 +1205,48 @@ test('the sets of an exercise skipped partway still count when the day is done',
   assert.match(app.screen(), /Workout done<\/h2><p class="ans">4 sets · /);
   await app.tap('focusOff');
   assert.match(lead(app.screen()), /^Day done: 4 sets logged\./);
+});
+
+// Training on Progress. Loads are stored in kg; 100 lb is what the screen shows.
+const onProgress = async app => { await app.tap('tab', { t: 'progress' }); await app.tap('pv', { v: 'training' }); return app.screen(); };
+const lift = (block, over) => ({ ...aSet(block, 'wobble-press', 'Wobble press'), weight: 45.359, reps: 6, ...over });
+const addSets = (app, block, sets) => app.run(`S.training.blocks['${block}'].sets.push(...${JSON.stringify(sets)}); save()`);
+const nothingLogged = async () => { const app = await withTwoBlocks(); freshBlockA(app); return app; };
+
+test('Progress, Training shows the empty text until a set is ticked', async () => {
+  const bare = openApp();
+  assert.equal(lead(await onProgress(bare)), 'Log a set to see your progress here.');
+  const app = await nothingLogged();
+  addSets(app, 'made-up-a', [lift('made-up-a', { done: false, date: null })]);
+  const screen = await onProgress(app);
+  assert.equal(lead(screen), 'Log a set to see your progress here.');
+  assert.doesNotMatch(screen, /id="liftpick"|<svg/);
+});
+
+test('a best set of 100 lb for 6 reps is an estimated one-rep max of 120 lb, from ticked sets only', async () => {
+  const app = await nothingLogged();
+  addSets(app, 'made-up-a', [lift('made-up-a'), lift('made-up-a', { set: 1, weight: 90, done: false })]);
+  const screen = await onProgress(app);
+  assert.match(screen, /120 lb<small>estimate<\/small>/);
+  assert.match(screen, /Best set 100 lb × 6<br>Total lifted 600 lb/);
+  assert.match(screen, />1 of 16 sets</, 'the unticked set is not counted');
+});
+
+test('a lift is found by its id in every block and slot, oldest block first', async () => {
+  const app = await nothingLogged();
+  // the second block has it in another slot and, going by the dates, came first
+  addSets(app, 'made-up-b', [lift('made-up-b', { slot: 1, date: '2029-11-02' })]);
+  addSets(app, 'made-up-a', [lift('made-up-a', { reps: 9, date: '2030-01-10' })]);
+  const found = app.json(`liftStats('wobble-press').blocks.map(x => [x.b.program.block, x.cycles.map(c => c.reps)])`);
+  assert.deepEqual(found, [['made-up-b', [6]], ['made-up-a', [9]]]);
+  const screen = await onProgress(app);
+  assert.equal((screen.match(/class="split"/g) || []).length, 1, 'one line between the two blocks');
+});
+
+test('a swapped set counts for the exercise done, not the one in the program', async () => {
+  const app = await nothingLogged();
+  addSets(app, 'made-up-a', [lift('made-up-a', { exercise: 'alt:mop-twirl', name: 'Mop twirl' })]); // in the press's slot
+  assert.deepEqual(app.json(`liftStats('wobble-press').blocks`), []);
+  assert.equal(app.json(`liftStats('alt:mop-twirl').blocks[0].cycles.length`), 1);
+  assert.match(await onProgress(app), /value="alt:mop-twirl" selected/);
 });
