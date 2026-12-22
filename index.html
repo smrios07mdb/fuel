@@ -200,6 +200,17 @@ details code{font-family:var(--mono);font-size:16px;color:var(--text);background
 .lead{margin-bottom:16px}
 .lead p,.ans{margin:0 0 10px;font-size:16px;line-height:1.4}
 .ans{margin:0}
+/* the bar: a failed save, or saved data that could not be read. Above everything, so sheets and the pin make room for it */
+#bar{position:fixed;left:0;right:0;top:0;z-index:30;display:none;max-height:50vh;overflow-y:auto;background:var(--warnbg);border-bottom:1px solid var(--warnline);padding:calc(env(safe-area-inset-top) + 9px) 16px 10px}
+#bar>div{max-width:488px;margin:0 auto}
+#bar>div+div{margin-top:10px;padding-top:10px;border-top:1px solid var(--warnline)}
+#bar p{margin:0 0 8px;font-size:16px;font-weight:600;line-height:1.3;color:var(--warn)}
+#bar .btn{background:var(--bg)}
+html{scroll-padding-top:var(--bar,0px)}
+body.barred #bar{display:block}
+body.barred #app{padding-top:calc(var(--bar,0px) + 14px)}
+body.barred #pin{top:var(--bar,0px);padding-top:9px}
+body.barred #sheet{max-height:calc(92vh - var(--bar,0px))}
 </style>
 </head>
 <body>
@@ -215,6 +226,7 @@ details code{font-family:var(--mono);font-size:16px;color:var(--text);background
 <div id="scrim" data-a="close"></div>
 <div id="sheet" role="dialog" aria-modal="true" aria-labelledby="shttl"></div>
 <div id="toast"></div>
+<div id="bar" role="alert"></div>
 <script>
 'use strict';
 /* ---------- helpers ---------- */
@@ -272,9 +284,42 @@ function seed(){
     settings:{unit:'lb',usdaKey:'',branded:false}};
 }
 let S,fresh=false,snapT=0;
+/* saved data that cannot be read is copied to its own name and never written over.
+   bad = {text, k: the name it is kept under, or null if storage refused the copy}, while the bar offers it */
+const BAD=LS+'.unreadable', BAD_OPEN=BAD+'.open', BAD_DAY=BAD+'.day';
+let bad=null,badDay='',barHtml='';
+function keepAside(text){
+  try{
+    let k=BAD,old;
+    for(let i=1;(old=localStorage.getItem(k))!==null&&old!==text;i++)k=BAD+'.'+i; // an earlier kept copy stays too
+    if(old===null)localStorage.setItem(k,text);
+    localStorage.setItem(BAD_OPEN,k);
+    return k;
+  }catch(e){return null}
+}
+function closeBad(){bad=null;try{localStorage.removeItem(BAD_OPEN)}catch(e){}showBar()} // the kept copy itself stays
+function keptKeys(){ // every kept copy, oldest first
+  const out=[];try{for(let k=BAD;localStorage.getItem(k)!==null;k=BAD+'.'+out.length)out.push(k)}catch(e){}return out;
+}
 function load(){
-  try{S=JSON.parse(localStorage.getItem(LS))}catch(e){S=null}
-  if(!S||!S.foods){S=seed();fresh=true;save()}
+  let raw=null,open=null,j=null;
+  try{raw=localStorage.getItem(LS);open=localStorage.getItem(BAD_OPEN)}catch(e){}
+  try{j=JSON.parse(raw)}catch(e){}
+  if(j&&Array.isArray(j.foods))S=j;
+  else{
+    S=seed();
+    if(raw===null)fresh=true;
+    else{ // nothing is saved over it until there is a change
+      bad={text:raw,k:keepAside(raw)};badDay=today();try{localStorage.setItem(BAD_DAY,badDay)}catch(e){}
+    }
+  }
+  try{badDay=badDay||localStorage.getItem(BAD_DAY)||''}catch(e){}
+  if(!bad&&open){const text=localStorage.getItem(open);if(text!==null)bad={text,k:open}} // still unanswered from an earlier open
+  normalize();
+  if(fresh)save();
+  showBar();
+}
+function normalize(){ // fill in what older or imported data does not have
   const d=seed();
   for(const k of ['targets','profile','settings','meta'])S[k]=Object.assign({},d[k],S[k]||{});
   for(const k of ['log','weights','health','body'])S[k]=S[k]||{};
@@ -282,10 +327,20 @@ function load(){
 }
 function save(){
   if(toast.undo){toast.undo=null;$('#toast').classList.remove('on')} // a newer change: an older undo would wipe it
-  save.ok=true;
-  try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){save.ok=false;toast('Not saved. Free up storage or turn off Private Browsing, then try again.')}
+  try{
+    if(bad&&!bad.k&&!(bad.k=keepAside(bad.text)))throw new Error('no copy yet'); // never write over the only copy
+    localStorage.setItem(LS,JSON.stringify(S));save.ok=true;
+  }catch(e){save.ok=false}
+  showBar();
   clearTimeout(snapT);snapT=setTimeout(()=>snapshot().catch(()=>{}),1500);
   return save.ok;
+}
+function showBar(){ // stays until a save works, or the unreadable data is dealt with
+  const part=(text,a,b)=>`<div><p>${text}</p><div class="btns">${btn(a,0,1)}${btn(b,0,1)}</div></div>`;
+  const h=(save.ok===false?part('Not saved. Your last change is only on this screen.',['Try again','data-a="retry"'],['Back up now','data-a="export"']):'')
+    +(bad?part('Your saved data could not be read. It has been kept.',['Restore a snapshot','data-a="snaps"'],['Save the unreadable file','data-a="saveBad"']):'');
+  if(h===barHtml)return; // unchanged buttons stay put, so a tap on one still lands
+  barHtml=h;$('#bar').innerHTML=h;document.body.classList.toggle('barred',!!h);
 }
 const done=(msg,undo)=>{if(save.ok!==false)toast(msg,undo)}; // "it worked" messages: never over a failed save
 const monday=k=>addDays(k,-((parseD(k).getDay()+6)%7));
@@ -561,9 +616,12 @@ function idb(mode,fn){
 const snapList=async()=>((await idb('readonly',st=>st.getAll()))||[]).sort((a,b)=>b.t-a.t);
 async function snapshot(why){
   if(why?!hasOwn():!hasData())return; // before an erase, import or restore, keep settings and saved meals too
-  const rec={k:why?'pre-'+Date.now():'auto-'+today(),t:Date.now(),why:why||'',days:Object.keys(S.log).filter(k=>entries(k).length).length,data:JSON.stringify(S)};
+  // unreadable data makes the older snapshots the way back: while its notice is open, and for the rest of that day,
+  // automatic ones go under their own name, and only those are cleaned up while the notice is open
+  const rec={k:why?'pre-'+Date.now():(bad||badDay===today()?'new-':'auto-')+today(),t:Date.now(),why:why||'',days:Object.keys(S.log).filter(k=>entries(k).length).length,data:JSON.stringify(S)};
   await idb('readwrite',st=>st.put(rec));
-  const all=await snapList(),drop=all.filter(x=>x.why).slice(SNAP_PRE).concat(all.filter(x=>!x.why).slice(SNAP_AUTO));
+  const all=await snapList(),drop=bad?all.filter(x=>x.k.startsWith('new-')).slice(SNAP_AUTO)
+    :all.filter(x=>x.why).slice(SNAP_PRE).concat(all.filter(x=>!x.why).slice(SNAP_AUTO));
   if(drop.length)await idb('readwrite',st=>{drop.forEach(x=>st.delete(x.k))});
   snapInfo();
 }
@@ -577,11 +635,11 @@ async function restoreSnap(rec){
   let j;try{j=JSON.parse(rec.data);if(!Array.isArray(j.foods)||typeof j.log!=='object')throw 0}catch(e){return toast('That snapshot is damaged. Pick another one.')}
   try{await snapshot('before restore')}catch(e){}
   const back=hasOwn()?keep():null;
-  S=j;save();load();ui.recover=null;closeSheet();render();done('Restored snapshot from '+snapWhen(rec),back);
+  S=j;normalize();if(save())closeBad();ui.recover=null;closeSheet();render();done('Restored snapshot from '+snapWhen(rec),back);
 }
 
 /* undo: a copy of everything, taken before a change */
-function keep(){const was=JSON.stringify(S);return()=>{S=JSON.parse(was);save();load();
+function keep(){const was=JSON.stringify(S);return()=>{S=JSON.parse(was);normalize();save();
   if(document.body.classList.contains('sheet')){if($('#plist'))drawPicker();else closeSheet()} // an open editor still holds the old data
   render()}}
 function undoable(msg,change){const back=keep();change();save();render();done(msg,back)}
@@ -1092,10 +1150,15 @@ const SP={
     <button class="btn full" data-a="snaps">Restore a snapshot</button>
     <p class="note">Your data lives only on this phone. Back up now opens the share sheet: choose Save to Files, then iCloud Drive.</p>
     <p class="note">Fuel also keeps snapshots here for the last 7 days you used it, and before each erase, import or restore. Clearing Safari data or deleting the app removes them.</p>
+    ${keptSec()}
     <div style="margin-top:28px">${sech('Erase')}<button class="btn dan full" data-a="reset">Erase all data</button></div>
     <input type="file" id="imp" accept="application/json,.json" style="display:none">
     </div>`]
 };
+function keptSec(){
+  const ks=keptKeys();if(!ks.length)return '';
+  return `<div style="margin-top:16px">${sech('Unreadable data')}<div class="stack"><p class="note">Fuel kept saved data that it could not read. Erase all data does not delete it.</p>${ks.map((k,i)=>`<button class="btn full" data-a="saveBad" data-k="${k}">Save the unreadable file${ks.length>1?' '+(i+1):''}</button>`).join('')}<button class="btn dan full" data-a="delBad">Delete the unreadable data</button></div></div>`;
+}
 function backupText(){
   const ba=backupAge();if(ba===null)return 'No backup file yet.';
   return 'Your last backup was '+shortDate(ymd(new Date(S.meta.lastBackup)))+', '+(ba?plural(ba,'day')+' ago.':'today.');
@@ -1354,6 +1417,12 @@ let armed=null;
 const weightRange=()=>`Enter a weight from ${Math.ceil(toDisp(25))} to ${Math.floor(toDisp(320))} ${wUnit()}.`;
 function twoTap(el,key,label){if(armed===key){armed=null;return true}armed=key;el.dataset.orig=el.textContent;el.textContent=label;setTimeout(()=>{if(armed===key){armed=null;if(el.isConnected)el.textContent=el.dataset.orig}},3000);return false}
 
+async function shareFile(name,text,type){ // share sheet on the phone, a download elsewhere; false if the sheet was dismissed
+  const blob=new Blob([text],{type});
+  try{const file=new File([blob],name,{type});if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file]});return true}}catch(e){if(e&&e.name==='AbortError')return false}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();return true;
+}
+
 /* ---------- actions ---------- */
 const A={
   tab(d){if(d.t==='today')ui.date=today();ui.tab=d.t;ui.q='';ui.sp=null;window.scrollTo(0,0);render()},
@@ -1505,11 +1574,26 @@ const A={
     closeSheet();render();done('Saved',back);
   },
   async export(){
-    const prev=S.meta.lastBackup,saved=()=>{save();render();done('Backup saved')};
+    const prev=S.meta.lastBackup;
     S.meta.lastBackup=Date.now(); // stamped into the file too, so a restore knows its own age
-    const name='fuel-backup-'+today()+'.json',blob=new Blob([JSON.stringify(S)],{type:'application/json'});
-    try{const file=new File([blob],name,{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file]});return saved()}}catch(e){if(e&&e.name==='AbortError'){S.meta.lastBackup=prev;return}}
-    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();saved();
+    if(!await shareFile('fuel-backup-'+today()+'.json',JSON.stringify(S),'application/json')){S.meta.lastBackup=prev;return}
+    save();render();toast('Backup saved'); // about the file, so it shows even if this save fails
+  },
+  retry(){
+    if(save()){render();done('Saved')}
+    else toast(bad&&!bad.k?'Still not saved. Tap Save the unreadable file first.':'Still not saved. Free up storage or turn off Private Browsing, then try again.');
+  },
+  async saveBad(d){ // once the text is in a file it is safe: the notice ends and what is on screen is saved
+    const k=d.k,i=keptKeys().indexOf(k),text=k?localStorage.getItem(k):bad.text;
+    if(!await shareFile('fuel-unreadable-'+today()+(i>0?'-'+(i+1):'')+'.txt',text,'text/plain'))return;
+    if(bad&&(!k||k===bad.k)){closeBad();save();render()}
+    toast('File saved');
+  },
+  delBad(d,el){
+    if(!twoTap(el,'delBad','Tap again. This cannot be undone'))return;
+    keptKeys().forEach(k=>localStorage.removeItem(k));
+    if(bad&&bad.k)closeBad(); // a text that never got a copy stays, and so does its notice
+    save();render();done('Unreadable data deleted');
   },
   import(){$('#imp').click()},
   navAdd(){ui.tab='today';ui.date=today();ui.sp=null;window.scrollTo(0,0);render();openPicker('log',slotNow())},
@@ -1526,7 +1610,7 @@ const A={
   async reset(d,el){ // a saved snapshot makes this undoable; without one, ask first
     let kept=false;if(hasOwn())try{await snapshot('before erase');kept=true}catch(e){}
     if(!kept&&!twoTap(el,'reset','Tap again. This cannot be undone'))return;
-    const back=keep();localStorage.removeItem(LS);load();render();done('All data erased',back);
+    const back=keep();S=seed();if(save())closeBad();render();done('All data erased'+(keptKeys().length?'. Unreadable data is still on Backup':''),back);
   }
 };
 document.addEventListener('click',ev=>{const el=ev.target.closest('[data-a]');if(!el||el.disabled)return;const fn=A[el.dataset.a];if(fn)fn(el.dataset,el)});
@@ -1543,7 +1627,7 @@ document.addEventListener('input',ev=>{
 document.addEventListener('keydown',ev=>{if(ev.key==='Enter'&&ev.target.id==='pq'&&ctx.pick&&ctx.pick.tab==='usda'){ev.preventDefault();usdaSearch()}});
 document.addEventListener('change',ev=>{
   const t=ev.target;
-  if(t.id==='imp'&&t.files[0]){const rd=new FileReader();rd.onload=async()=>{let j;try{j=JSON.parse(rd.result);if(!Array.isArray(j.foods)||typeof j.log!=='object')throw 0}catch(e){return toast('Not a Fuel backup. Choose a fuel-backup .json file.')}try{await snapshot('before import')}catch(e){}const back=hasOwn()?keep():null;S=j;save();load();render();done('Backup restored',back)};rd.readAsText(t.files[0]);t.value='';return}
+  if(t.id==='imp'&&t.files[0]){const rd=new FileReader();rd.onload=async()=>{let j;try{j=JSON.parse(rd.result);if(!Array.isArray(j.foods)||typeof j.log!=='object')throw 0}catch(e){return toast('Not a Fuel backup. Choose a fuel-backup .json file.')}try{await snapshot('before import')}catch(e){}const back=hasOwn()?keep():null;S=j;normalize();if(save())closeBad();render();done('Backup restored',back)};rd.readAsText(t.files[0]);t.value='';return}
   if(t.dataset.mi!=null)return;
   if(!t.dataset.set)return;
   const[a,b]=t.dataset.set.split('.');
@@ -1556,6 +1640,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeo
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ui.tab==='today'&&!document.body.classList.contains('sheet')&&ui.date!==today()&&ui._seen!==today()){ui._seen=today();ui.date=today();render()}});
 
 load();render();
+if('ResizeObserver' in window)new ResizeObserver(()=>document.documentElement.style.setProperty('--bar',$('#bar').offsetHeight+'px')).observe($('#bar'));
 if(window.addEventListener)window.addEventListener('resize',()=>{if(ui.tab==='progress'&&Math.min(520,window.innerWidth)-32!==chartW)render()}); // the chart is drawn at its real width
 (navigator.storage&&navigator.storage.persist?navigator.storage.persist().catch(()=>{}):Promise.resolve()).then(snapInfo);
 if(fresh)snapList().then(sn=>{if(sn.length&&!hasData()){ui.recover=sn[0];if(ui.tab==='today'&&!document.body.classList.contains('sheet'))render()}}).catch(()=>{});
