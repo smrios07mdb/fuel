@@ -57,7 +57,7 @@ A plan is a list of days, at least 1. A day has `name` *, `slots` * (at least 1)
 | `sets` * | whole number, 1 or more | working sets |
 | `reps` * | text | as shown, such as `"8-10"` |
 | `rule` * | name in `rules` | how it progresses |
-| `repsLow`, `repsHigh` | whole numbers | the range, for the rules |
+| `repsLow`, `repsHigh` | whole numbers | the range, for the rules. `repsLow` is not above `repsHigh`. Both are required when the rule is `double` and the plan is used by a cycle without `hold` |
 | `setReps` | list of text | reps set by set, when they differ |
 | `effort` | text | target effort |
 | `rest` | seconds | rest after a set |

@@ -726,7 +726,7 @@ const some=(a,ok)=>list(a,ok)&&a.length>0;
 const keyed=(o,ok,key=isKey)=>isObj(o)&&Object.entries(o).every(([k,v])=>key(k)&&ok(v));
 function okProgram(p){
   const slot=s=>isObj(s)&&isStr(s.exercise)&&hasKey(p.exercises,s.exercise)&&isStr(s.rule)&&hasKey(p.rules,s.rule)&&isCount(s.sets)&&isText(s.reps)
-    &&opt(s.repsLow,isCount)&&opt(s.repsHigh,isCount)&&opt(s.setReps,a=>some(a,isText))&&opt(s.effort,isStr)&&opt(s.rest,isPos)&&opt(s.step,isPos)
+    &&opt(s.repsLow,isCount)&&opt(s.repsHigh,isCount)&&!(s.repsLow>s.repsHigh)&&opt(s.setReps,a=>some(a,isText))&&opt(s.effort,isStr)&&opt(s.rest,isPos)&&opt(s.step,isPos)
     &&opt(s.warmups,w=>isObj(w)&&[w.min,w.usual,w.max].every(isCount)&&w.min<=w.usual&&w.usual<=w.max)
     &&opt(s.superset,isText)&&opt(s.technique,isStr)&&opt(s.note,isStr);
   const ramp=r=>keyed(r,a=>some(a,x=>isObj(x)&&isPos(x.percent)&&isText(x.reps)),n=>/^[1-9]$/.test(n))&&Object.entries(r).every(([n,a])=>a.length===+n);
@@ -736,6 +736,8 @@ function okProgram(p){
     &&keyed(p.rules,r=>isObj(r)&&RULE_KINDS.includes(r.kind)&&isText(r.text))
     &&keyed(p.plans,days=>some(days,d=>isObj(d)&&isText(d.name)&&opt(d.minutes,isPos)&&some(d.slots,slot)))
     &&some(p.cycles,c=>isObj(c)&&isStr(c.plan)&&hasKey(p.plans,c.plan)&&opt(c.name,isStr)&&opt(c.note,isStr)&&opt(c.hold,isBool))
+    // a double rule works from the rep range, so it needs both ends wherever loads can go up
+    &&p.cycles.every(c=>c.hold||p.plans[c.plan].every(d=>d.slots.every(s=>p.rules[s.rule].kind!=='double'||s.repsLow&&s.repsHigh)))
     &&opt(p.warmup,w=>isObj(w)&&opt(w.general,a=>list(a,g=>isObj(g)&&isText(g.text)&&opt(g.amount,isStr)))&&opt(w.ramp,ramp))
     &&opt(p.minuteCap,isPos)&&opt(p.guide,isStr);
 }
