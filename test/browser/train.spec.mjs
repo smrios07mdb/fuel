@@ -106,7 +106,10 @@ test('Undo takes back a tick, a removed set and a skip', async ({ context }) => 
   expect((await saved(page)).sets).toEqual([]);
   expect((await saved(page)).times).toEqual({});
 
-  await expect(press.getByRole('button', { name: 'Remove set' })).toHaveCount(0); // only an added set can go
+  await press.getByRole('button', { name: 'Remove set' }).click(); // a planned set can go too
+  await expect(rows(page, 'Wobble press')).toHaveCount(2);
+  await undo(page);
+  await expect(rows(page, 'Wobble press')).toHaveCount(3);
   await weight(page, 'Wobble press', 3).fill('30');
   await press.getByRole('button', { name: 'Add set' }).click();
   await expect(rows(page, 'Wobble press')).toHaveCount(4);

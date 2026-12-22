@@ -803,7 +803,7 @@ function readData(text){ // the data in a backup or snapshot, or null if any par
    S.training is there only once a program has been loaded, so an older backup has none */
 const BAD_PROGRAM='This is not a training program file. Nothing was changed.';
 const RULE_KINDS=['double','every-set','fixed-reps','reps'];
-const newLogs=()=>({cycle:0,sets:[],times:{},skips:{},swaps:{},order:{},rest:{},steps:{},warmTicks:{},generalTicks:{},warmCounts:{}});
+const newLogs=()=>({cycle:0,sets:[],times:{},cuts:{},skips:{},swaps:{},order:{},rest:{},steps:{},warmTicks:{},generalTicks:{},warmCounts:{}});
 const blocks=(s=S)=>(s.training&&s.training.blocks)||{};
 const hasKey=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 const isKey=x=>isStr(x)&&/^[a-z0-9][a-z0-9_:-]{0,63}$/i.test(x); // names of blocks, exercises, rules and plans
@@ -849,7 +849,7 @@ function okTraining(t){
   const set=x=>isObj(x)&&isKey(x.block)&&isIndex(x.cycle)&&isIndex(x.day)&&isIndex(x.slot)&&isIndex(x.set)&&isKey(x.exercise)&&isStr(x.name)
     &&orNull(isNum)(x.weight)&&orNull(isNum)(x.reps)&&isBool(x.done)&&orNull(d=>isStr(d)&&/^\d{4}-\d{2}-\d{2}$/.test(d))(x.date)&&opt(x.at,isNum);
   const block=b=>isObj(b)&&okProgram(b.program)&&opt(b.cycle,isIndex)&&opt(b.sets,a=>list(a,set))
-    &&opt(b.times,o=>keyed(o,v=>isObj(v)&&isNum(v.start)&&isNum(v.end),day))&&opt(b.skips,o=>keyed(o,isBool,slot))&&opt(b.swaps,o=>keyed(o,isKey,slot))
+    &&opt(b.times,o=>keyed(o,v=>isObj(v)&&isNum(v.start)&&isNum(v.end),day))&&opt(b.cuts,o=>keyed(o,isCount,slot))&&opt(b.skips,o=>keyed(o,isBool,slot))&&opt(b.swaps,o=>keyed(o,isKey,slot))
     &&opt(b.order,o=>keyed(o,a=>list(a,isIndex),day))&&opt(b.rest,o=>keyed(o,isPos))&&opt(b.steps,o=>keyed(o,isNum))
     &&opt(b.warmTicks,o=>keyed(o,a=>list(a,isBool),slot))&&opt(b.generalTicks,o=>keyed(o,a=>list(a,isBool),day))&&opt(b.warmCounts,o=>keyed(o,isIndex,slot));
   return isObj(t)&&keyed(t.blocks,block)&&Object.entries(t.blocks).every(([id,b])=>b.program.block===id&&(b.sets||[]).every(x=>x.block===id))
@@ -1399,14 +1399,15 @@ const trDay=(b,c,d)=>b.program.plans[b.program.cycles[c].plan][d];
 const trDays=b=>b.program.cycles.flatMap((x,c)=>b.program.plans[x.plan].map((_,d)=>({c,d})));
 function trSlot(b,c,d,s){ // a slot as it is done: its exercise, its logged sets by number, and whether it is skipped
   const slot=trDay(b,c,d).slots[s],k=trKey(c,d,s),ex=b.program.exercises,id=hasKey(b.swaps,k)&&hasKey(ex,b.swaps[k])?b.swaps[k]:slot.exercise,logs=[];
-  for(const x of b.sets)if(x.cycle===c&&x.day===d&&x.slot===s&&x.set<99)logs[x.set]=x;
-  return {s,slot,id,ex:ex[id],logs,rows:Math.max(slot.sets,logs.length),done:logs.filter(x=>x&&x.done).length,skip:!!b.skips[k]};
+  for(const x of b.sets)if(x.cycle===c&&x.day===d&&x.slot===s&&x.exercise===id&&x.set<99)logs[x.set]=x;
+  const need=Math.max(1,slot.sets-(b.cuts[k]||0)); // the planned sets that remain
+  return {s,slot,id,ex:ex[id],logs,need,rows:Math.max(need,logs.length),done:logs.filter(x=>x&&x.done).length,skip:!!b.skips[k]};
 }
 function trSlots(b,c,d){ // in the order they are done
   const n=trDay(b,c,d).slots.length,o=b.order[trKey(c,d)]||[],at=s=>{const i=o.indexOf(s);return i<0?n+s:i};
   return [...Array(n).keys()].sort((x,y)=>at(x)-at(y)).map(s=>trSlot(b,c,d,s));
 }
-const trDone=list=>list.every(x=>x.skip||x.done>=x.slot.sets);
+const trDone=list=>list.every(x=>x.skip||x.done>=x.need);
 const trOpen=(b,x)=>!trDone(trSlots(b,x.c,x.d));
 function trStart(b){ // the workout in progress, or the first unfinished day after the furthest one trained
   const days=trDays(b),last=days.reduce((n,x,i)=>b.sets.some(y=>y.done&&y.cycle===x.c&&y.day===x.d)?i:n,0);
@@ -1423,17 +1424,21 @@ function trNow(){ // the day on screen, picked again if the program no longer ha
   return ui.tr=id?{b:id,...trStart(all[id])}:null;
 }
 function trSet(s,i){ // the record of set i in slot s of the day on screen, made when first needed
-  const v=ui.tr,b=blocks()[v.b];let x=b.sets.find(y=>y.cycle===v.c&&y.day===v.d&&y.slot===s&&y.set===i);
-  if(!x){const q=trSlot(b,v.c,v.d,s);b.sets.push(x={block:v.b,cycle:v.c,day:v.d,slot:s,set:i,exercise:q.id,name:q.ex.name,weight:null,reps:null,done:false,date:null})}
+  const v=ui.tr,b=blocks()[v.b],q=trSlot(b,v.c,v.d,s);let x=q.logs[i];
+  if(!x){b.sets.push(x={block:v.b,cycle:v.c,day:v.d,slot:s,set:i,exercise:q.id,name:q.ex.name,weight:null,reps:null,done:false,date:null})}
   return x;
 }
-/* a workout is one day of the program. Its date is the day its first ticked set was done, also past midnight */
+/* a workout is one day of the program. A set ticked soon after its last tick joins it and takes its date, also past
+   midnight. Later than that, the set is dated the day it is ticked, and the workout's start and end stay as they were */
+const SAME_WORKOUT=4*36e5;
 function trToggle(s,i){
   const v=ui.tr,b=blocks()[v.b],x=trSet(s,i),k=trKey(v.c,v.d),others=b.sets.filter(y=>y!==x&&y.done&&y.cycle===v.c&&y.day===v.d);
   if(x.done){x.done=false;x.date=null;delete x.at;if(!others.length)delete b.times[k];return}
-  const now=Date.now(),start=others.length&&b.times[k]?b.times[k].start:now,q=trSlot(b,v.c,v.d,s);
-  b.times[k]={start,end:now};
-  Object.assign(x,{exercise:q.id,name:q.ex.name,done:true,at:now,date:(others.find(y=>y.date)||{}).date||ymd(new Date(start))});
+  const now=Date.now(),t=b.times[k],last=others.reduce((a,y)=>y.at>((a&&a.at)||0)?y:a,null)||others[others.length-1];
+  const recent=!!last&&now-(last.at||(t&&t.end)||0)<=SAME_WORKOUT;
+  if(!others.length)b.times[k]={start:now,end:now};
+  else if(recent&&t&&now-t.end<=SAME_WORKOUT)t.end=now;
+  Object.assign(x,{done:true,at:now,date:(recent&&last.date)||ymd(new Date(now))});
 }
 const restText=n=>n<60?n+' sec':Math.floor(n/60)+(n%60?':'+z2(n%60):'')+' min';
 function exCard(b,q,all){
@@ -1450,20 +1455,24 @@ function exCard(b,q,all){
     <button class="btn round tick${x.done?' on':''}" data-a="trTick" ${at} aria-pressed="${!!x.done}" aria-label="${name} set ${i+1} done">✓</button></div>`;
   };
   return `<div class="card ex" id="ex-${s}"><h2><button class="exh" data-a="trNotes" data-s="${s}" aria-expanded="${open}"><span>${name}</span><span class="chev" aria-hidden="true">›</span></button></h2>
-  <p class="note">${[plural(slot.sets,'set'),esc(slot.reps)+' reps',slot.effort?'effort '+esc(slot.effort):'',rest?'rest '+esc(rest):''].filter(Boolean).join(' · ')}</p>
+  <p class="note">${[plural(q.need,'set'),esc(slot.reps)+' reps',slot.effort?'effort '+esc(slot.effort):'',rest?'rest '+esc(rest):''].filter(Boolean).join(' · ')}</p>
   ${slot.flag?`<p class="note"><span class="chip sun">${esc(slot.flag)}</span></p>`:''}${slot.technique?`<p class="note">${esc(slot.technique)}</p>`:''}${pair.length?`<p class="note">Superset: take turns with ${esc(andList(pair))}.</p>`:''}
   ${open?notes.map(t=>`<p class="note">${esc(t)}</p>`).join(''):''}
   <div class="sethead" aria-hidden="true"><span></span><span class="micro">Weight (${u})</span><span class="micro">Reps</span><span></span></div>
   ${[...Array(rows).keys()].map(set).join('')}
-  <div class="btns"><button class="btn sm" data-a="trAdd" data-s="${s}">Add set</button>${rows>slot.sets?`<button class="btn sm" data-a="trRemove" data-s="${s}">Remove set</button>`:''}<button class="btn sm" data-a="trSkip" data-s="${s}">Skip exercise</button></div></div>`;
+  <div class="btns"><button class="btn sm" data-a="trAdd" data-s="${s}">Add set</button>${rows>1?`<button class="btn sm" data-a="trRemove" data-s="${s}">Remove set</button>`:''}<button class="btn sm" data-a="trSkip" data-s="${s}">Skip exercise</button></div></div>`;
 }
 function vTrain(){
   const v=trNow();
   if(!v)return `<div class="top"><div><h1>Train</h1></div></div>`+lead('No training program yet.',['Load program file','data-a="loadProgram"'])+'<input type="file" id="progfile" accept="application/json,.json" style="display:none">';
   const b=blocks()[v.b],p=b.program,cy=p.cycles[v.c],day=trDay(b,v.c,v.d),list=trSlots(b,v.c,v.d),ids=Object.keys(blocks());
-  const todo=list.filter(x=>!x.skip),total=todo.reduce((n,x)=>n+x.slot.sets,0),did=todo.reduce((n,x)=>n+Math.min(x.done,x.slot.sets),0),ticked=todo.reduce((n,x)=>n+x.done,0);
-  const nx=todo.find(x=>x.done<x.slot.sets),i=nx&&[...Array(nx.rows).keys()].find(i=>!(nx.logs[i]&&nx.logs[i].done));
-  const first=ticked&&b.sets.find(x=>x.done&&x.date&&x.cycle===v.c&&x.day===v.d),since=first?' Started '+niceDate(first.date)+'.':'';
+  const todo=list.filter(x=>!x.skip),total=todo.reduce((n,x)=>n+x.need,0),did=todo.reduce((n,x)=>n+Math.min(x.done,x.need),0),ticked=todo.reduce((n,x)=>n+x.done,0);
+  const due=todo.filter(x=>x.done<x.need),pair=due[0]&&due[0].slot.superset; // a superset takes turns: the one furthest behind is next
+  const nx=pair?due.filter(x=>x.slot.superset===pair).sort((x,y)=>x.done-y.done)[0]:due[0],i=nx&&[...Array(nx.rows).keys()].find(i=>!(nx.logs[i]&&nx.logs[i].done));
+  const first=todo.flatMap(q=>q.logs.filter(x=>x&&x.done&&x.date).map(x=>x.date)).sort()[0],since=first?' Started '+niceDate(first)+'.':'';
+  // ticked sets no card shows: the program has changed since, and they stay under the names they were logged with
+  const was=b.sets.filter(x=>x.done&&x.cycle===v.c&&x.day===v.d&&!list.some(q=>q.s===x.slot&&q.id===x.exercise));
+  const old=x=>kv(esc(x.name),[x.weight==null?'':Math.round(toDisp(x.weight)*100)/100+' '+wUnit(),x.reps==null?'':x.reps+' reps'].filter(Boolean).join(' × ')||'Done');
   const text=nx?`Next: ${esc(nx.ex.name)}, set ${i+1} of ${nx.rows}. ${did} of ${total} sets logged.`+since
     :todo.length?`Day done: ${plural(ticked,'set')} logged.`+since:'Every exercise on this day is skipped.';
   const main=nx?['Go to next set',`data-a="trGo" data-s="${nx.s}" data-i="${i}"`]:trAfter(b,v)?['Open the next day','data-a="trNext"']:null;
@@ -1476,7 +1485,8 @@ function vTrain(){
     +`<div class="subtop">${arrow(-1,'Previous cycle','‹')}<div><div class="micro">${esc([cy.name,cy.phase,cy.hold?'Loads stay':''].filter(Boolean).join(' · '))}</div><div class="big">Cycle ${v.c+1} of ${p.cycles.length}</div></div>${arrow(1,'Next cycle','›')}</div>`
     +(cy.note?`<p class="note" style="margin-bottom:12px">${esc(cy.note)}</p>`:'')
     +`<div class="days">${p.plans[cy.plan].map(chip).join('')}</div>`
-    +list.map(q=>exCard(b,q,list)).join('');
+    +list.map(q=>exCard(b,q,list)).join('')
+    +(was.length?`<div class="sec">${sech('Logged before the plan changed')}<div class="card">${was.map(old).join('')}</div></div>`:'');
 }
 
 const SP={
@@ -2025,9 +2035,13 @@ const A={
   trNotes(d){const v=ui.tr,k=trKey(v.b,v.c,v.d,d.s);ui.notes={...ui.notes,[k]:!(ui.notes||{})[k]};render()},
   trGuide(){const p=blocks()[ui.tr.b].program;sheet('Program guide',`<div class="stack"><p class="guide">${esc(p.guide)}</p><button class="btn pri full" data-a="close">Done</button></div>`,esc(p.name))},
   trTick(d){const x=trSlot(blocks()[ui.tr.b],ui.tr.c,ui.tr.d,+d.s).logs[+d.i];undoable(x&&x.done?'Set unchecked':'Set logged',()=>trToggle(+d.s,+d.i))},
-  trAdd(d){const q=trSlot(blocks()[ui.tr.b],ui.tr.c,ui.tr.d,+d.s),last=q.logs[q.rows-1];trSet(q.s,q.rows).weight=last?last.weight:null;save();render()},
-  trRemove(d){const v=ui.tr,s=+d.s,q=trSlot(blocks()[v.b],v.c,v.d,s);if(q.rows<=q.slot.sets)return;
-    undoable('Set removed',()=>{const b=blocks()[v.b];b.sets=b.sets.filter(x=>!(x.cycle===v.c&&x.day===v.d&&x.slot===s&&x.set>=q.rows-1))})},
+  trAdd(d){const v=ui.tr,b=blocks()[v.b],q=trSlot(b,v.c,v.d,+d.s),k=trKey(v.c,v.d,q.s),last=q.logs[q.rows-1];
+    if(b.cuts[k]>1)b.cuts[k]--;else if(b.cuts[k])delete b.cuts[k]; // a planned set that was removed comes back first
+    trSet(q.s,q.rows).weight=last?last.weight:null;save();render()},
+  trRemove(d){const v=ui.tr,s=+d.s,q=trSlot(blocks()[v.b],v.c,v.d,s);if(q.rows<=1)return;
+    undoable('Set removed',()=>{const b=blocks()[v.b],k=trKey(v.c,v.d,s);
+      b.sets=b.sets.filter(x=>!(x.cycle===v.c&&x.day===v.d&&x.slot===s&&x.exercise===q.id&&x.set>=q.rows-1));
+      if(q.rows<=q.need)b.cuts[k]=q.slot.sets-q.rows+1})},
   trSkip(d){const v=ui.tr;undoable('Exercise skipped',()=>blocks()[v.b].skips[trKey(v.c,v.d,d.s)]=true)},
   trBack(d){const v=ui.tr;delete blocks()[v.b].skips[trKey(v.c,v.d,d.s)];save();render()},
   undo(){const f=toast.undo;toast.undo=null;clearTimeout(toast.t);$('#toast').classList.remove('on');if(f)f()},
