@@ -1448,7 +1448,8 @@ function trToggle(s,i){
 }
 /* a swap or a new order is for the workout on screen only */
 function trChoices(b,s){ // what slot s can be swapped for: same main muscle as the programmed exercise, or the next one with any. Ranked first
-  const v=ui.tr,ex=b.program.exercises,orig=trDay(b,v.c,v.d).slots[s].exercise,used=trSlots(b,v.c,v.d).map(q=>q.id);
+  // another slot's programmed exercise stays out while swapped away: Use original can bring it back there at any time
+  const v=ui.tr,ex=b.program.exercises,orig=trDay(b,v.c,v.d).slots[s].exercise,used=trSlots(b,v.c,v.d).flatMap(q=>[q.id,q.slot.exercise]);
   const names=new Set([orig,...used].map(id=>ex[id].name));
   for(const m of ex[orig].muscles||[]){
     const found=Object.keys(ex).filter(id=>{const x=ex[id];
@@ -1474,6 +1475,7 @@ function trReplace(s,id){
   undoable('Exercise swapped',()=>{
     b.sets=b.sets.filter(x=>!(x.cycle===v.c&&x.day===v.d&&x.slot===s&&x.exercise===q.id));
     delete b.cuts[k];delete b.warmTicks[k];delete b.warmCounts[k];
+    if(!b.sets.some(x=>x.done&&x.cycle===v.c&&x.day===v.d))delete b.times[trKey(v.c,v.d)]; // as when the last tick goes
     if(id===q.slot.exercise)delete b.swaps[k];else b.swaps[k]=id;
   });
 }

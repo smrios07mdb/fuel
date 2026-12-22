@@ -1004,8 +1004,17 @@ test('a swap takes the slot’s sets with it, counts warm-ups as typed for the o
   const b = block();
   assert.deepEqual([b.swaps, b.cuts, b.warmTicks, b.warmCounts], [{ '0|0|0': 'alt:mop-twirl' }, {}, {}, {}]);
   assert.deepEqual(b.sets.map(x => x.name), ['Teapot row'], 'the other slot keeps its set');
+  assert.deepEqual(b.times, before.times, 'a set is still ticked, so the workout keeps its times');
   await app.tap('undo');
   assert.deepEqual(block(), before);
+
+  await app.tap('trTick', { s: '1', i: '0' }); // now the swapped slot holds the only tick
+  const only = block();
+  await app.tap('trSwap', { s: '0' });
+  await app.tap('trSwapTo', { id: 'alt:mop-twirl' });
+  assert.deepEqual(block().times, {}, 'no set is ticked, so the day has no workout time');
+  await app.tap('undo');
+  assert.deepEqual(block(), only);
 });
 
 test('a superset moves as one, even when its slots are apart in the program', async () => {
@@ -1024,4 +1033,21 @@ test('a superset moves as one, even when its slots are apart in the program', as
   assert.deepEqual([block().order, shown()], [{}, [0, 2, 1]]);
   await app.tap('undo');
   assert.deepEqual(shown(), [1, 0, 2]);
+});
+
+test('a swapped-out exercise stays with its own slot, so no other slot can take it', async () => {
+  const p = JSON.parse(PROGRAM_A);
+  p.exercises['pan-flip'] = { name: 'Pan flip', muscles: ['Imaginary'] };
+  p.exercises['shelf-reach'] = { name: 'Shelf reach', muscles: ['Imaginary'] };
+  p.plans.usual[0].slots[1] = { exercise: 'pan-flip', sets: 2, reps: '13', rule: 'steady' };
+  const app = openApp();
+  await loadProgram(app, JSON.stringify(p));
+  const offered = () => [...app.sheet().matchAll(/data-a="trSwapTo" data-id="([^"]+)"/g)].map(m => m[1]);
+  await onTrain(app);
+  await app.tap('trSwap', { s: '0' });
+  await app.tap('trSwapTo', { id: 'alt:mop-twirl' });
+  await app.tap('trSwap', { s: '1' });
+  assert.deepEqual(offered(), ['shelf-reach'], 'not Wobble press, which Use original can bring back to slot 1');
+  await app.tap('trOriginal', { s: '0' });
+  assert.deepEqual(training(app).blocks['made-up-a'].swaps, {});
 });
