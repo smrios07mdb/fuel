@@ -318,8 +318,8 @@ body.focusing>nav{display:none}
 .fhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
 .fdots{display:flex;gap:4px;margin-bottom:16px}
 .fdots i{flex:1;height:8px;border:var(--line);border-radius:var(--r-pill);background:var(--card)}
-.fdots i.done{background:var(--violet)}
-.fdots i.on{background:var(--lime)}
+.fdots i.done{background:var(--lime)}
+.fdots i.on{background:var(--ink)}
 .fdone{margin-bottom:16px;background:var(--lime)}
 .fdone h2{font-size:var(--f-sheet);line-height:1.15;margin:0 0 4px}
 .fnav{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--card);border-top:var(--line);padding:3px var(--edge) calc(env(safe-area-inset-bottom) + 3px)}
@@ -1476,6 +1476,7 @@ function trUnits(b,c,d,o=b.order[trKey(c,d)]||[]){ // slot numbers that move tog
 }
 const trSlots=(b,c,d)=>trUnits(b,c,d).flat().map(s=>trSlot(b,c,d,s)); // in the order they are done
 const trDone=list=>list.every(x=>x.skip||x.done>=x.need);
+const trTicked=list=>list.reduce((n,x)=>n+x.done,0); // every set ticked, also in an exercise skipped partway
 const trOpen=(b,x)=>!trDone(trSlots(b,x.c,x.d));
 function trStart(b){ // the workout in progress, or the first unfinished day after the furthest one trained
   const days=trDays(b),last=days.reduce((n,x,i)=>b.sets.some(y=>y.done&&y.cycle===x.c&&y.day===x.d)?i:n,0);
@@ -1840,7 +1841,7 @@ function exCard(b,q,move,focus){
 function vFocus(){
   const v=ui.tr,b=blocks()[v.b],list=trSlots(b,v.c,v.d);
   const at=Math.max(0,list.findIndex(x=>x.s===ui.focus.s)),q=list[at];ui.focus.s=q.s;
-  const todo=list.filter(x=>!x.skip),over=todo.length>0&&trDone(todo),sets=todo.reduce((n,x)=>n+x.done,0),t=b.times[trKey(v.c,v.d)];
+  const todo=list.filter(x=>!x.skip),over=todo.length>0&&trDone(todo),sets=trTicked(list),t=b.times[trKey(v.c,v.d)];
   const partners=trUnits(b,v.c,v.d).find(u=>u.includes(q.s)).filter(s=>s!==q.s).map(s=>list.find(x=>x.s===s).ex.name);
   const step=(n,label,pri,can)=>`<button class="btn${pri?' pri':''}" data-a="focusStep" data-n="${n}"${can?'':' disabled'}>${label}</button>`;
   return `<div class="focus"><div class="fhead"><div class="micro">Cycle ${v.c+1} · ${esc(trDay(b,v.c,v.d).name)} · ${at+1} of ${list.length}</div><button class="btn sm${over?' pri':''}" data-a="focusOff">Close</button></div>`
@@ -1860,7 +1861,7 @@ function vTrain(){
   else if(ui.focus)return vFocus();
   if(!v)return `<div class="top"><div><h1>Train</h1></div></div>`+lead('No training program yet.',['Load program file','data-a="loadProgram"'])+'<input type="file" id="progfile" accept="application/json,.json" style="display:none">';
   const b=blocks()[v.b],p=b.program,cy=p.cycles[v.c],day=trDay(b,v.c,v.d),list=trSlots(b,v.c,v.d),ids=Object.keys(blocks());
-  const todo=list.filter(x=>!x.skip),total=todo.reduce((n,x)=>n+x.need,0),did=todo.reduce((n,x)=>n+Math.min(x.done,x.need),0),ticked=todo.reduce((n,x)=>n+x.done,0);
+  const todo=list.filter(x=>!x.skip),total=todo.reduce((n,x)=>n+x.need,0),did=todo.reduce((n,x)=>n+Math.min(x.done,x.need),0),ticked=trTicked(list);
   const nx=trNextUp(list),i=nx&&trRow(nx),focus=['Focus','data-a="focusOn"'];
   const first=todo.flatMap(q=>q.logs.filter(x=>x&&x.done&&x.date).map(x=>x.date)).sort()[0],since=first?' Started '+niceDate(first)+'.':'';
   // ticked sets no card shows: the program has changed since, and they stay under the names they were logged with

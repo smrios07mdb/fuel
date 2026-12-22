@@ -1190,3 +1190,18 @@ test('the last set of the day shows Workout done with the sets and the minutes',
   await app.tap('trTick', { s: '1', i: '1' });
   assert.match(app.screen(), /Workout done<\/h2><p class="ans">5 sets · 42 minutes</);
 });
+
+test('the sets of an exercise skipped partway still count when the day is done', async () => {
+  const app = await withTwoBlocks();
+  freshBlockA(app);
+  await onTrain(app);
+  await app.tap('focusOn');
+  for (const i of ['0', '1']) await app.tap('trTick', { s: '0', i });
+  await app.tap('trSkip', { s: '0' });
+  assert.doesNotMatch(app.screen(), /Workout done/);
+  await app.tap('focusStep', { n: '1' }); // the skipped card stays until Next
+  for (const i of ['0', '1']) await app.tap('trTick', { s: '1', i });
+  assert.match(app.screen(), /Workout done<\/h2><p class="ans">4 sets · /);
+  await app.tap('focusOff');
+  assert.match(lead(app.screen()), /^Day done: 4 sets logged\./);
+});
