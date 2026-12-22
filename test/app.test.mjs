@@ -1130,3 +1130,27 @@ test('with a log on another day only, the first-time text says it is this day th
   assert.equal(text(0, 0), 'No log for this day yet. Pick a weight you can lift for the lowest reps.', 'done on the other day this cycle');
   assert.equal(text(0, 1), 'No history yet. Pick a weight you can lift for the lowest reps.', 'an exercise with no log at all');
 });
+
+test('a rest time is his own, else the exercise’s, else the slot’s, else 90 seconds', async () => {
+  const app = await withTwoBlocks();
+  const of = (own, exercise, slot) => app.run(`restOf({ rest: ${JSON.stringify(own)} }, { id: 'x', ex: ${JSON.stringify({ rest: exercise })}, slot: ${JSON.stringify({ rest: slot })} })`);
+  assert.equal(of({ x: 45 }, 105, 75), 45);
+  assert.equal(of({ y: 45 }, 105, 75), 105);
+  assert.equal(of({}, undefined, 75), 75);
+  assert.equal(of({}, undefined, undefined), 90);
+});
+
+test('the running rest is not part of the data, and goes when its set is no longer there', async () => {
+  const app = await withTwoBlocks();
+  app.run(`S.training.blocks['made-up-a'].sets = []; save()`);
+  await onTrain(app);
+  await app.tap('trTick', { s: '0', i: '0' });
+  const running = () => JSON.parse(app.localStorage.getItem('fuel.v1.rest'));
+  assert.equal(running().ex, 'wobble-press');
+  assert.ok(Math.abs(running().end - Date.now() - 105000) < 5000);
+  assert.doesNotMatch(app.localStorage.getItem('fuel.v1'), /"rang"/, 'a backup never carries a running timer');
+  assert.equal(openApp(app.localStorage).run('rest.end'), running().end, 'still there after a reload');
+  await eraseAll(app);
+  await replace(app);
+  assert.equal(running(), null);
+});
