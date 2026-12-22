@@ -1,0 +1,45 @@
+{
+  "format": "fuel-program",
+  "version": 1,
+  "block": "made-up-a",
+  "name": "Made-up block A",
+  "mark": "teapot",
+  "unit": "lb",
+  "minuteCap": 40,
+  "guide": "A made-up guide.\nIt has two lines.",
+  "exercises": {
+    "wobble-press": { "name": "Wobble press", "muscles": ["Imaginary"], "equipment": "Broom", "rank": 7, "cue": "Keep the broom level." },
+    "teapot-row": { "name": "Teapot row" },
+    "sofa-lift": { "name": "Sofa lift" }
+  },
+  "rules": {
+    "climb": { "kind": "double", "text": "Add reps, then add load." },
+    "steady": { "kind": "reps", "text": "Add reps only." }
+  },
+  "warmup": {
+    "general": [{ "text": "Walk to the kettle", "amount": "3 min" }],
+    "ramp": { "1": [{ "percent": 55, "reps": "7" }], "2": [{ "percent": 35, "reps": "9" }, { "percent": 65, "reps": "3" }] }
+  },
+  "plans": {
+    "usual": [
+      {
+        "name": "Kitchen day",
+        "minutes": 33,
+        "slots": [
+          { "exercise": "wobble-press", "sets": 3, "reps": "7-11", "repsLow": 7, "repsHigh": 11, "rule": "climb", "rest": 75, "step": 5, "effort": "7", "warmups": { "min": 1, "usual": 2, "max": 2 } },
+          { "exercise": "teapot-row", "sets": 2, "reps": "13", "rule": "steady", "superset": "pair" }
+        ]
+      },
+      { "name": "Hallway day", "slots": [{ "exercise": "sofa-lift", "sets": 2, "reps": "9, 7", "setReps": ["9", "7"], "rule": "steady" }] }
+    ],
+    "easy": [
+      { "name": "Kitchen day", "slots": [{ "exercise": "wobble-press", "sets": 1, "reps": "7", "rule": "climb" }] },
+      { "name": "Hallway day", "slots": [{ "exercise": "sofa-lift", "sets": 1, "reps": "7", "rule": "steady" }] }
+    ]
+  },
+  "cycles": [
+    { "plan": "usual", "name": "Start" },
+    { "plan": "usual" },
+    { "plan": "easy", "name": "Rest up", "note": "Keep the loads as they are.", "hold": true }
+  ]
+}
