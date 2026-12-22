@@ -9,9 +9,9 @@
   "guide": "A made-up guide.\nIt has two lines.",
   "exercises": {
     "wobble-press": { "name": "Wobble press", "muscles": ["Imaginary"], "equipment": "Broom", "rank": 7, "rankNote": "Shelf pick", "standsFor": "Sofa lift", "inProgram": true, "rest": 105, "volume": { "Imaginary": 1, "Pretend": 0.5 }, "cue": "Keep the broom level." },
-    "teapot-row": { "name": "Teapot row" },
+    "teapot-row": { "name": "Teapot row", "swap": false },
     "sofa-lift": { "name": "Sofa lift" },
-    "alt:mop-twirl": { "name": "Mop twirl", "muscles": ["Imaginary"], "swap": false }
+    "alt:mop-twirl": { "name": "Mop twirl", "muscles": ["Imaginary"] }
   },
   "rules": {
     "climb": { "kind": "double", "text": "Add reps, then add load." },

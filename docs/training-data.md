@@ -19,7 +19,7 @@ A **name** below is 1 to 64 letters, digits, `-`, `_` or `:`, starting with a le
 | `block` * | name | the block id. Loading the same id again updates that block |
 | `name` * | text | shown on screen |
 | `mark` | text, number or `null` | tells which old backups belong to this block: the value they carry, or `null` (or no field) for backups that carry no mark |
-| `unit` * | `"lb"` or `"kg"` | unit of every load step in this file |
+| `unit` * | `"lb"` or `"kg"` | unit of every load in this file: steps, warm-up rounding and history |
 | `exercises` * | object, by name | every exercise the file uses, and any offered only as a swap |
 | `rules` * | object, by name | progression rules |
 | `plans` * | object, by name | lists of training days |

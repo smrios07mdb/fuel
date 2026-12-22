@@ -800,7 +800,7 @@ function okProgram(p){
   const known=k=>hasKey(p.exercises,k);
   const exercise=x=>isObj(x)&&isText(x.name)&&opt(x.muscles,a=>list(a,isText))&&opt(x.equipment,isStr)&&opt(x.rank,isNum)&&opt(x.cue,isStr)
     &&opt(x.rankNote,isStr)&&opt(x.standsFor,isStr)&&opt(x.inProgram,isBool)&&opt(x.swap,isBool)&&opt(x.rest,isPos)&&opt(x.volume,v=>keyed(v,isPos,isText));
-  const past=h=>isObj(h)&&opt(h.label,isStr)&&some(h.sets,x=>isObj(x)&&isAmount(x.load)&&isAmount(x.reps));
+  const past=h=>isObj(h)&&opt(h.label,isStr)&&some(h.sets,x=>isObj(x)&&opt(x.load,isAmount)&&opt(x.reps,isAmount));
   const volume=v=>isObj(v)&&[v.cycleDays,v.target,v.low].every(n=>opt(n,isPos))&&opt(v.muscles,a=>list(a,isText));
   return isObj(p)&&p.format==='fuel-program'&&p.version===1&&isKey(p.block)&&isText(p.name)
     &&(p.mark==null||isText(p.mark)||isNum(p.mark))&&(p.unit==='lb'||p.unit==='kg')

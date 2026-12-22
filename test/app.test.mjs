@@ -761,7 +761,7 @@ test('a file that is not a whole training program changes nothing', async () => 
     'a guide that is not text': p => { p.guide = {}; },
     'an exercise rest of nothing': p => { p.exercises['wobble-press'].rest = 0; },
     'a muscle share that is text': p => { p.exercises['wobble-press'].volume.Imaginary = '1'; },
-    'a swap flag that is text': p => { p.exercises['alt:mop-twirl'].swap = 'no'; },
+    'a swap flag that is text': p => { p.exercises['teapot-row'].swap = 'no'; },
     'history of an exercise the file does not have': p => { p.history.ghost = p.history['wobble-press']; },
     'history with no sets': p => { p.history['wobble-press'].sets = []; },
     'a history load that is text': p => { p.history['wobble-press'].sets[0].load = '25'; },
@@ -849,6 +849,15 @@ test('every part of a program is kept, and ids with a colon and the cycle on scr
   const other = openApp();
   await importFile(other, await app.shared.text());
   assert.deepEqual(training(openApp(other.localStorage)), mine);
+});
+
+test('a history number may be left out when it was blank', async () => {
+  const p = JSON.parse(PROGRAM_A);
+  delete p.history['wobble-press'].sets[0].load;
+  delete p.history['wobble-press'].sets[1].reps;
+  const app = openApp();
+  await loadProgram(app, JSON.stringify(p));
+  assert.deepEqual(training(openApp(app.localStorage)).blocks['made-up-a'].program, p);
 });
 
 test('training saved without a cycle on screen starts at the first cycle', async () => {
