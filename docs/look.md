@@ -1,6 +1,6 @@
 # The look: Riptide
 
-Fuel has one look, Riptide. Light only. No other themes and no setting to choose one. Every change to a screen follows this file. `index.html` does not wear it yet.
+Fuel has one look, Riptide. Light only. No other themes and no setting to choose one. Every change to a screen follows this file.
 
 `test/browser/look.spec.mjs` reads the colour table, the text pairs and the colours in the tokens below, so keep their shape when you edit them.
 

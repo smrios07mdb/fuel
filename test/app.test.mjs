@@ -595,10 +595,38 @@ test('a backup from an older version, and one that names deleted foods, can stil
   assert.deepEqual(rounded(todayTotals(fresh)), LINES_TOTAL);
 });
 
+test('nothing of the old look is left, and no font comes from another site', () => {
+  for (const file of ['index.html', 'manifest.webmanifest', 'sw.js']) {
+    assert.doesNotMatch(read(file), /D6F25F|0B0C0A|10120A|214,\s*242,\s*95|Instrument|JetBrains|googleapis|gstatic/i, file);
+  }
+});
+
+test('the app carries the tokens in docs/look.md, and only they hold colours', () => {
+  const tokens = text => Object.fromEntries([...text.matchAll(/(--[a-z-]+):([^;}]+)/g)].map(m => [m[1], m[2].trim()]));
+  const wanted = tokens(read('docs/look.md').split('```css')[1].split('```')[0].split('.btn')[0]);
+  const root = html.match(/:root\{[\s\S]*?\n\}/)[0];
+  const got = tokens(root);
+  assert.ok(Object.keys(wanted).length > 20);
+  for (const [name, value] of Object.entries(wanted)) assert.equal(got[name], value, name);
+  const rest = html.replace(root, '').replace(/<meta name="theme-color"[^>]*>/, '');
+  assert.deepEqual(rest.match(/#[0-9a-fA-F]{6}\b|rgba?\(/g), null);
+});
+
+test('every font the app uses is cached for offline use and has its licence', () => {
+  const fonts = [...html.matchAll(/url\((fonts\/[^)]+\.woff2)\)/g)].map(m => m[1]);
+  assert.equal(fonts.length, 6);
+  const sw = read('sw.js');
+  for (const f of fonts) assert.ok(sw.includes(`'${f}'`), `${f} is not in sw.js`);
+  for (const family of ['bricolage-grotesque', 'dm-sans', 'dm-mono']) {
+    assert.match(read(`fonts/LICENSE-${family}.txt`), /SIL Open Font License/i);
+    assert.ok(sw.includes(`'fonts/LICENSE-${family}.txt'`));
+  }
+});
+
 test('every file the service worker caches for offline use exists', () => {
   const sw = read('sw.js');
   new vm.Script(sw, { filename: 'sw.js' }); // syntax
-  const shell = sw.match(/const SHELL = \[(.*?)\]/);
+  const shell = sw.match(/const SHELL = \[([\s\S]*?)\]/);
   assert.ok(shell, 'sw.js should declare SHELL');
   const files = [...shell[1].matchAll(/'([^']+)'/g)].map(m => m[1]).filter(f => f !== './');
   assert.ok(files.includes('index.html'));

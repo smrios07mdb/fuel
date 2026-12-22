@@ -4,214 +4,279 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Fuel</title>
-<meta name="theme-color" content="#0B0C0A">
+<meta name="theme-color" content="#FBF7FF">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Fuel">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
+@font-face{font-family:"Bricolage Grotesque";font-weight:800;font-display:swap;src:url(fonts/bricolage-grotesque-latin-800.woff2) format("woff2")}
+@font-face{font-family:"DM Sans";font-weight:400;font-display:swap;src:url(fonts/dm-sans-latin-400.woff2) format("woff2")}
+@font-face{font-family:"DM Sans";font-weight:500;font-display:swap;src:url(fonts/dm-sans-latin-500.woff2) format("woff2")}
+@font-face{font-family:"DM Sans";font-weight:700;font-display:swap;src:url(fonts/dm-sans-latin-700.woff2) format("woff2")}
+@font-face{font-family:"DM Mono";font-weight:400;font-display:swap;src:url(fonts/dm-mono-latin-400.woff2) format("woff2")}
+@font-face{font-family:"DM Mono";font-weight:500;font-display:swap;src:url(fonts/dm-mono-latin-500.woff2) format("woff2")}
+/* Riptide (docs/look.md). Every colour, size and shadow is a token here: screens use the tokens, never their own values.
+   Light only. One colour, one meaning: violet hero, lime go or done, sun look again, coral over or failed,
+   aqua eaten, pink body. Coral, sun, lime, aqua and pink are fills, never text colours. */
 :root{
-  --bg:#0B0C0A;--s1:#131411;--s2:#1B1D18;--line:#272A23;--line2:#383C32;
-  --text:#ECEBE4;--mut:#A0A296;--faint:#959889;--dim:#6A6D61;
-  --acc:#D6F25F;--accbg:rgba(214,242,95,.14);--mint:#8FE3B6;--blue:#A9C8F0;--cream:#EAE0C4;
-  --warn:#F2994A;--warnbg:#2A1C0E;--warnline:#5C3F22;
-  --serif:"Instrument Serif",Georgia,"Times New Roman",serif;
-  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
-  --sans:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Helvetica,Arial,sans-serif;
+  color-scheme:light;
+  --page:#FBF7FF;--card:#FFFFFF;--white:#FFFFFF;--ink:#14102B;--ink-on:#2B2547;--muted:#4A4563;
+  --violet:#5B2EFF;--coral:#FF6B5E;--lime:#C6F432;--aqua:#3DDBCB;--sun:#FFC736;--pink:#FF9BDD;
+  --violet-tint:#E4DAFF;--coral-tint:#FFE3DF;--aqua-tint:#D8F8F4;--sun-tint:#FFF3CF;--pink-tint:#FFE4F5;--locked:#F1ECFF;
+  --line:2px solid var(--ink);--dash:2px dashed var(--ink);
+  --r-card:20px;--r-field:14px;--r-pill:999px;
+  --shadow-card:5px 5px 0 var(--ink);--shadow-btn:3px 3px 0 var(--ink);
+  --tap:44px;--edge:16px;
+  --display:"Bricolage Grotesque",system-ui,sans-serif;
+  --sans:"DM Sans",system-ui,sans-serif;
+  --mono:"DM Mono",ui-monospace,monospace;
+  /* the six type sizes, and the heights of fields and rows */
+  --f-label:12px;--f-note:14px;--f-text:16px;--f-title:20px;--f-sheet:28px;--f-big:40px;
+  --field:48px;--row:56px;
 }
-/* Type scale, six sizes: 12 (tags and badges only) / 14 (labels, second lines, table cells) / 16 (running text, fields) in sans,
-   22 / 40 / 56 in serif. Mono is for numbers only. One filled button per screen: the next step.
-   --faint is the lowest-contrast text colour (6.3:1 on cards); --dim is for decoration, never text. */
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:16px;-webkit-text-size-adjust:100%}
-body{min-height:100vh;min-height:100dvh;overscroll-behavior-y:none}
+html,body{margin:0;background:var(--page);color:var(--ink);font-family:var(--sans);font-size:var(--f-text);-webkit-text-size-adjust:100%}
+body{min-height:100vh;min-height:100dvh;overscroll-behavior-y:none;font-synthesis:none}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
-input,select{font:inherit;color:var(--text)}
-::placeholder{color:var(--faint);opacity:1}
-#app{max-width:520px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 104px)}
-.micro{font-size:14px;font-weight:600;color:var(--mut);letter-spacing:.01em}
-.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
-.num.big{font-size:16px;margin-top:6px}
-.fnt{color:var(--faint);font-family:var(--sans);font-size:14px}
-.okc{color:var(--mint)}
-h1{font-family:var(--serif);font-weight:400;font-size:40px;line-height:1;margin:4px 0 0;letter-spacing:-.01em}
-.top{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin-bottom:16px}
-.datenav{display:flex;align-items:center;gap:4px;flex:none}
-.datenav button{width:44px;height:44px;border:1px solid var(--line2);border-radius:12px;font-size:22px;line-height:1;color:var(--mut)}
-.datenav .tick{font-size:16px;font-weight:600}
-.datenav .tick.on{background:rgba(143,227,182,.14);border-color:var(--mint);color:var(--mint)}
-.back{display:inline-flex;align-items:center;min-height:44px;margin:-10px 0 -6px;font-size:16px;font-weight:600;color:var(--acc)}
+input,select,textarea{font:inherit;color:var(--ink)}
+b,strong{font-weight:700}
+::placeholder{color:var(--muted);opacity:1}
+:focus-visible{outline:var(--line);outline-offset:2px}
+#app{max-width:520px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 14px) var(--edge) calc(env(safe-area-inset-bottom) + 104px)}
+/* titles and big numbers */
+h1,h2,.left,.hero,.big,.row .k,.sloth .nm,.sloth .k,#pin b{font-family:var(--display);font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+h1{font-size:var(--f-big);line-height:1.05;margin:0}
+.micro{font-family:var(--mono);font-size:var(--f-label);color:var(--muted)}
+.num{font-variant-numeric:tabular-nums}
+.fnt{font-family:var(--sans);font-weight:400;letter-spacing:0;font-size:var(--f-note);color:var(--muted)}
+
+/* buttons and chips. Every control with the button shadow has .btn */
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:var(--tap);min-width:var(--tap);padding:0 16px;border:var(--line);border-radius:var(--r-pill);background:var(--card);color:var(--ink);font-weight:700;text-align:center;line-height:1.15}
+.btn.pri{background:var(--lime)}
+.btn.sun,.btn[data-armed]{background:var(--sun)}
+.btn.full{width:100%;min-height:var(--field)}
+.btn.sm{padding:0 12px;font-size:var(--f-note);flex:none}
+.btn.round{width:var(--tap);height:var(--tap);padding:0;flex:none;font-size:var(--f-title);line-height:1}
+.btn:disabled{background:var(--locked);border:var(--dash);color:var(--muted);cursor:default}
+.btn:not(:disabled){box-shadow:var(--shadow-btn)}
+.btn:active:not(:disabled){transform:translate(3px,3px);box-shadow:none}
+.btns{display:flex;gap:10px;flex-wrap:wrap}
+.btns .btn{flex:1 1 auto;padding:0 8px}
+.chip{display:inline-block;font-family:var(--mono);font-size:var(--f-label);font-weight:400;letter-spacing:0;line-height:16px;padding:1px 8px;border:var(--line);border-radius:var(--r-pill);background:var(--card);color:var(--ink);white-space:nowrap;vertical-align:middle}
+.chip.lime{background:var(--lime)}
+.chip.sun{background:var(--sun)}
+.chip.coral{background:var(--coral)}
+
+/* screen head */
+.top{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:10px;row-gap:8px;margin-bottom:16px}
+.top>div:only-child{grid-column:1/-1}
+.top>h1{grid-column:1/-1}
+.datenav{display:flex;align-items:center;gap:10px;flex:none}
+.datenav .tick:not(.on){border-style:dashed}
+.datenav .tick.on{background:var(--lime)}
+.back{margin-bottom:12px}
 .sec{margin-bottom:28px}
 .sech{display:flex;align-items:baseline;gap:10px;margin-bottom:12px}
-.sech .t{font-size:16px;font-weight:600;margin:0;color:var(--text)}
-.sech .r{margin-left:auto;font-size:14px;color:var(--mut);text-align:right}
-.subtop{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
-.subtop .h{font-family:var(--serif);font-size:22px;line-height:1.1;margin-top:2px}
-.card{background:var(--s1);border:1px solid var(--line);border-radius:14px;padding:14px}
-.sum{display:flex;gap:16px;align-items:center;margin-bottom:12px}
-.sum .sl{flex:none;min-width:112px}
-.sum .left{font-family:var(--serif);font-size:56px;line-height:.9}
-.sum .left.over,#pin b.over{color:var(--warn)}
-.sum .lu{font-size:16px;font-weight:600;margin-top:6px}
-.sum .of{font-size:14px;color:var(--faint);margin-top:3px}
-.sum{flex-wrap:wrap}
-.sum .wk{position:relative;flex:1 0 100%;display:flex;flex-direction:column;gap:7px;margin:0 -14px -14px;padding:12px 14px 14px;border-top:1px solid var(--line2);border-radius:0 0 14px 14px;font-size:14px;text-align:left;color:var(--text)}
-.wk .wl{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
-.wk .f{color:var(--faint)}
-.wk b{font-weight:600}.wk b.over{color:var(--warn)}
-.wk .chev{position:absolute;right:14px;top:12px;color:var(--faint);font-size:16px;line-height:1}
+.sech .t{font-size:var(--f-title);line-height:1.2;margin:0}
+.sech .r{margin-left:auto;font-size:var(--f-note);color:var(--muted);text-align:right}
+.subtop{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:16px}
+.subtop .big{font-size:var(--f-title);line-height:1.2;margin-top:2px}
+.lead{margin-bottom:16px}
+.lead p{margin:0 0 12px;line-height:1.4}
+.ans{margin:0;line-height:1.4}
+
+/* cards. .ahead is a card for something not there yet; .eaten and .body hold one figure on its tint */
+.card{background:var(--card);border:var(--line);border-radius:var(--r-card);box-shadow:var(--shadow-card);padding:14px}
+.card.list{padding:0;overflow:hidden}
+.card.ahead{border-style:dashed;box-shadow:none}
+.card.eaten{background:var(--aqua-tint)}
+.card.body{background:var(--pink-tint)}
+.empty{padding:18px 14px;line-height:1.4;color:var(--muted);text-align:center}
+.herorow{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px}
+.herorow>:last-child{flex:none}
+.hero{font-size:var(--f-big);line-height:1}
+.hero small{font-family:var(--sans);font-size:var(--f-text);font-weight:500;letter-spacing:0;margin-left:6px}
+.herorow .big{font-size:var(--f-title);margin-top:6px}
+
+/* the hero block: one per screen at most, the number the screen is about */
+.heroblock{background:var(--violet);color:var(--white);border:var(--line);border-radius:var(--r-card);box-shadow:var(--shadow-card);padding:16px;margin-bottom:16px}
+.heroblock .headline{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
+.heroblock .left{font-size:var(--f-big);line-height:1}
+.heroblock .lu{font-weight:700}
+.heroblock .meter{background:var(--violet-tint);margin:12px 0 4px}
+.heroblock .of{font-size:var(--f-note);margin-top:6px}
+
+/* meters: ink border, aqua for food eaten, coral for over */
+.meter{display:flex;height:14px;border:var(--line);border-radius:var(--r-pill);background:var(--card);overflow:hidden}
+.meter i{display:block;flex:none;height:100%;background:var(--aqua)}
+.meter i.over{background:var(--coral)}
+.meter i.done{background:var(--lime)}
+.meter i.open{background:var(--sun)}
+.meter i.past{background:var(--coral);border-left:var(--dash)} /* the part over target, after the dashed target line */
+.meter.ahead{border:var(--dash)}
+#sum{margin-bottom:16px}
+.macros{display:flex;flex-direction:column;gap:12px}
+.mcols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.mrow .v{display:block;margin:2px 0 4px;font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}
+.mrow .v small{font-weight:400;color:var(--muted);font-size:var(--f-note)}
+
+/* week summary, a button with no shadow */
+.wk{position:relative;display:flex;flex-direction:column;gap:8px;margin:2px -14px -14px;padding:12px 14px 14px;border-top:var(--dash);border-radius:0;font-size:var(--f-note);text-align:left}
+.wk .wl{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .wk .wl:first-child{padding-right:18px}
-.wbar{position:relative;display:flex;height:22px;background:var(--line);border-radius:6px;overflow:hidden}
+.wk .f{color:var(--muted)}
+.wk .chev{position:absolute;right:14px;top:12px;font-size:var(--f-title);line-height:1}
+.wbar{position:relative;display:flex;height:26px;border:var(--line);border-radius:var(--r-pill);background:var(--card);overflow:hidden}
 .wbar>i{display:block;height:100%}
-.wbar .sd{background:var(--acc)}.wbar .so{background:var(--warn)}.wbar .sn{background:var(--acc);opacity:.4}
-.wbar .dl{position:absolute;top:0;bottom:0;width:1px;background:var(--bg)}
-.wbar .pt{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--text)}
+.wbar .sd{background:var(--lime)}
+.wbar .so{background:var(--sun)}
+.wbar .sn{background:var(--aqua)}
+.wbar .sx{position:absolute;top:0;bottom:0;right:0;background:var(--coral);border-left:var(--dash)}
+.wbar .dl{position:absolute;top:0;bottom:0;margin-left:-1px;border-left:var(--dash)}
+.wbar .pt{position:absolute;top:0;bottom:0;margin-left:-1px;border-left:var(--line)}
 .wbar .wkd{position:absolute;inset:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
-.wbar .wkd span{display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;line-height:1;color:#fff}
-.wbar .wkd span.on{color:var(--bg)}
-.macros{flex:1;display:flex;flex-direction:column;gap:10px;min-width:0}
-.mrow .l{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:5px}
-.mrow .v{font-family:var(--mono);font-size:16px}
-.mrow .v small{color:var(--faint);font-size:14px}
-.bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden}
-.bar i{display:block;height:100%;border-radius:3px}
-#pin{position:fixed;left:0;right:0;top:0;z-index:6;background:rgba(11,12,10,.94);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line);padding:calc(env(safe-area-inset-top) + 9px) 16px 9px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 12px;transform:translateY(-110%);transition:transform .18s}
-#pin.on{transform:none}
-#pin b{font-size:16px;font-weight:600;white-space:nowrap}
-#pin span{font-family:var(--mono);font-size:14px;color:var(--mut)}
-.alert{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 12px;border:1px solid var(--warnline);background:var(--warnbg);border-radius:14px;margin-bottom:8px}
-.alert .ai{flex:none;width:22px;height:22px;border-radius:50%;background:var(--warn);color:#10120A;font-size:14px;font-weight:600;line-height:22px;text-align:center}
-.alert .at{flex:1;min-width:0;font-size:16px;line-height:1.3;color:var(--text)}
-.alert .at b{display:block;color:var(--warn);font-weight:600}
-.alert .btn.sm{background:var(--bg)}
-.alert.soft{border-color:var(--line2);background:none}
-.alert.soft .at{padding:6px 0}
-.okline{display:flex;gap:8px;align-items:baseline;font-size:14px;color:var(--mut);margin:0 2px 10px;line-height:1.4}
-.okline b{color:var(--mint);font-weight:600;white-space:nowrap}
-.status{margin-bottom:12px}
-.quick{margin-bottom:10px}
-.slot{margin-bottom:10px}
-.sloth{display:flex;align-items:center;gap:10px;padding:6px 6px 6px 14px}
-.sloth .nm{font-family:var(--serif);font-size:22px;line-height:1}
-.sloth .k{margin-left:auto;font-family:var(--mono);font-size:14px;color:var(--mut)}
-.plus{width:48px;height:48px;border-radius:12px;background:var(--s2);border:1px solid var(--line2);color:var(--acc);font-size:22px;line-height:1;display:flex;align-items:center;justify-content:center;flex:none}
+.wbar .wkd span{display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:var(--f-label);font-weight:500;line-height:1}
+
+/* the pinned summary */
+#pin{position:fixed;left:0;right:0;top:0;z-index:6;background:var(--card);border-bottom:var(--line);padding:calc(env(safe-area-inset-top) + 9px) var(--edge) 9px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:2px 12px;transform:translateY(-110%);visibility:hidden}
+#pin.on{transform:none;visibility:visible}
+#pin b{font-size:var(--f-title);white-space:nowrap}
+#pin span:not(.chip){font-family:var(--mono);font-size:var(--f-label);color:var(--muted)}
+
+/* notices */
+.status{display:flex;flex-direction:column;gap:16px;margin-bottom:16px}
+.alert,.okline{display:flex;align-items:center;gap:10px;border:var(--line);border-radius:var(--r-card);box-shadow:var(--shadow-card)}
+.alert{padding:10px 12px 10px 14px;background:var(--sun-tint)}
+.alert .at{flex:1;min-width:0;line-height:1.3}
+.okline{padding:10px 14px;background:var(--pink-tint);font-size:var(--f-note);color:var(--muted);line-height:1.4}
+.okline .chip{flex:none}
+.note{font-size:var(--f-note);line-height:1.45;color:var(--muted);margin:0}
+.note.warn,.note.bad{color:var(--ink);background:var(--sun-tint);border:var(--line);border-radius:var(--r-field);padding:10px 12px}
+.note.bad{background:var(--coral-tint)}
+.note.under{margin-top:12px}
+
+/* meal slots and rows */
+.quick{margin-bottom:16px}
+.slot{margin-bottom:16px}
 .slot .card{padding:0;overflow:hidden}
-.row{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:10px 14px;border-top:1px solid var(--line);min-height:56px}
-.row .nm{flex:1;min-width:0;font-size:16px;line-height:1.25}
-.row .nm small{display:block;font-size:14px;color:var(--faint);margin-top:3px;line-height:1.3}
-.row .k{font-family:var(--mono);font-size:16px;color:var(--text);flex:none;text-align:right}
-.row .k small{display:block;font-family:var(--sans);color:var(--faint);font-size:14px;margin-top:2px}
-.row .chev{flex:none;color:var(--faint);font-size:22px;line-height:1;width:12px;text-align:center}
+.slot.bare .card{border-style:dashed;box-shadow:none}
+.sloth{display:flex;align-items:center;gap:10px;padding:8px 10px 8px 14px}
+.sloth .nm{font-size:var(--f-title);line-height:1.2}
+.sloth .k{margin-left:auto;font-size:var(--f-title)}
+.sloth .k small{font-family:var(--mono);font-weight:400;letter-spacing:0;font-size:var(--f-label);color:var(--muted)}
+.row{display:flex;align-items:center;gap:10px;width:100%;min-height:var(--row);padding:10px 14px;border-top:var(--dash);text-align:left}
+.card.list>.row:first-child{border-top:0}
+.row .nm{flex:1;min-width:0;font-weight:500;line-height:1.25;overflow-wrap:anywhere}
+.row .nm small{display:block;font-size:var(--f-note);font-weight:400;color:var(--muted);margin-top:3px;line-height:1.3}
+.row .nm .chip{margin-left:6px}
+.row .nm small.amt{color:var(--ink)}
+.row .nm small .chip{margin:0 4px 2px 0;color:var(--ink)}
+.row .k{flex:none;font-size:var(--f-title);line-height:1.1;text-align:right}
+.row .k small{display:block;font-family:var(--mono);font-weight:400;letter-spacing:0;font-size:var(--f-label);color:var(--muted);margin-top:3px}
+.row .k.act{font-family:var(--sans);font-weight:700;letter-spacing:0;font-size:var(--f-text)}
+.row .chev{flex:none;width:12px;text-align:center;font-size:var(--f-title);line-height:1}
 .row.grp[aria-expanded=true] .chev{transform:rotate(90deg)}
-.row.sub{background:var(--s2);padding-left:26px;min-height:52px}
-.row.sub .nm{font-size:16px}
-.row.rm{justify-content:center;font-size:14px;font-weight:600;color:var(--warn);min-height:44px}
-.list .row:first-child{border-top:0}
-.btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 14px;border-radius:12px;border:1px solid var(--line2);font-size:16px;font-weight:600;color:var(--text);text-align:center;line-height:1.15}
-.btn.pri{background:var(--acc);border-color:var(--acc);color:#10120A}
-.btn.dan{color:var(--warn);border-color:var(--warnline)}
-.btn.full{width:100%}
-.btn:disabled{opacity:.5}
-.btns{display:flex;gap:8px;flex-wrap:wrap}
-.btns .btn{flex:1;padding:0 8px}
-.btn.sm{min-height:44px;padding:0 12px;font-size:14px;flex:none}
-.btns .btn.sm{flex:1;padding:0 6px}
-.chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;border:1px solid var(--line2);color:var(--mut)}
-.chip.on{color:#10120A;background:var(--mint);border-color:var(--mint)}
-.chip.warn{color:var(--warn);border-color:var(--warnline)}
+.row.sub{padding-left:30px}
+.row.rm{justify-content:center;min-height:var(--tap);font-size:var(--f-note);font-weight:700}
+.row.err{background:var(--coral-tint)}
+.row.ghost .nm,.row.ghost .k{color:var(--muted)}
+.row.ghost .nm small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.addpill{flex:none;border:var(--dash);border-radius:var(--r-pill);padding:4px 12px;font-size:var(--f-note);font-weight:700;color:var(--muted)}
+.row:disabled{background:var(--locked);color:var(--muted);cursor:default}
+.row.split{padding:0;gap:0}
+.row.split .main{display:flex;align-items:center;gap:10px;flex:1;min-width:0;min-height:var(--row);padding:10px 8px 10px 14px;text-align:left}
+.q{margin-right:12px;white-space:nowrap}
+.q.btn:disabled{background:var(--lime);border:var(--line);color:var(--ink)} /* the tick just after a quick add: done */
+.wd{font-size:var(--f-note);font-weight:700;width:52px;flex:none}
+.wd small{display:block;font-weight:400;color:var(--muted);font-size:var(--f-note)}
+.dbar{flex:1;min-width:0}
+.dbar .chip{margin:6px 4px 0 0}
+.dbar+.k{width:112px} /* one width, so the days' bars line up and can be compared */
+
+/* fields, forms and sheets' parts */
 .field{display:flex;flex-direction:column;gap:6px;flex:1;min-width:0}
-.field input,.field select,.inp{width:100%;height:48px;background:var(--s2);border:1px solid var(--line);border-radius:12px;padding:0 12px;font-size:16px;font-family:var(--mono);outline:none;-webkit-appearance:none;appearance:none}
-.field input:focus,.inp:focus,.field select:focus{border-color:var(--acc)}
-.inp.txt,.field input.txt,.field select{font-family:var(--sans)}
-.field textarea{width:100%;height:150px;background:var(--s2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:16px;line-height:1.45;font-family:var(--mono);color:var(--text);outline:none;resize:none;-webkit-appearance:none;appearance:none}
-.field textarea:focus{border-color:var(--acc)}
-.row .nm small.amt{color:var(--mut)}
-.row .nm small.bad,.wflag{color:var(--warn)}
-.note{font-size:16px;line-height:1.45;color:var(--mut);margin:0}
-.note.warn{color:var(--warn)}
+.field input,.field select,.field textarea,.inp{width:100%;height:var(--field);background:var(--card);border:var(--line);border-radius:var(--r-field);padding:0 12px;font-size:var(--f-text);font-variant-numeric:tabular-nums;-webkit-appearance:none;appearance:none}
+.field textarea{height:150px;padding:10px 12px;line-height:1.45;resize:none}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-.stack{display:flex;flex-direction:column;gap:12px}
-.inline{display:flex;gap:8px;align-items:flex-end}
-.inline .btn{min-height:48px}
-.seg{display:flex;background:var(--s2);border:1px solid var(--line);border-radius:12px;padding:3px;gap:2px}
-.seg button{flex:1;min-height:44px;border-radius:9px;font-size:14px;font-weight:600;color:var(--mut);padding:0 2px}
-.seg button.on{background:var(--line2);color:var(--text)}
-.empty{padding:18px 14px;font-size:16px;line-height:1.4;color:var(--faint);text-align:center}
-.kv{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:11px 0;border-top:1px solid var(--line)}
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.grid2,.grid4{align-items:end}
+.stack{display:flex;flex-direction:column;gap:16px}
+.inline{display:flex;gap:10px;align-items:flex-end}
+.inline .btn{min-height:var(--field)}
+.seg{display:flex;gap:2px;padding:2px;background:var(--card);border:var(--line);border-radius:var(--r-pill)}
+.seg button{flex:1;min-height:var(--tap);padding:0 2px;border-radius:var(--r-pill);font-size:var(--f-note);font-weight:500}
+.seg button.on{background:var(--ink);color:var(--white)}
+.seg.views{margin-bottom:22px}
+.kv{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:11px 0;border-top:var(--dash)}
 .kv:first-child{border-top:0;padding-top:0}
 .kv:last-child{padding-bottom:0}
-.kv .v{font-family:var(--mono);font-size:14px;text-align:right;white-space:nowrap}
-.kv .k{font-size:14px;color:var(--mut)}
-.herorow{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
-.herorow>:last-child{flex:none}
-.hero{font-family:var(--serif);font-size:56px;line-height:1}
-.hero small{font-family:var(--sans);font-size:16px;font-weight:600;color:var(--mut);margin-left:6px}
-nav{position:fixed;left:0;right:0;bottom:0;background:rgba(11,12,10,.96);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
-nav>div{max-width:520px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr 72px 1fr 1fr;align-items:center;padding:0 6px}
-nav button[data-t]{height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:14px;font-weight:600;color:var(--faint);position:relative}
-nav .ni{width:56px;height:30px;border-radius:15px;display:flex;align-items:center;justify-content:center}
-nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-nav button.on{color:var(--acc)}
-nav button.on .ni{background:var(--accbg)}
-nav .fab{justify-self:center;width:56px;height:56px;border-radius:18px;background:var(--s2);border:2px solid var(--acc);color:var(--acc);display:flex;align-items:center;justify-content:center;margin-top:-18px;box-shadow:0 0 0 5px var(--bg)}
-nav .fab svg{width:28px;height:28px;stroke-width:2.2}
-#nb{position:absolute;top:5px;left:50%;margin-left:12px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--warn);color:#10120A;font-size:12px;font-weight:600;line-height:20px;text-align:center;display:none;box-shadow:0 0 0 2px var(--bg)}
-#nb.on{display:block}
-#scrim{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:10;display:none}
-#sheet{position:fixed;left:0;right:0;bottom:0;z-index:11;background:var(--s1);border-top:1px solid var(--line2);border-radius:20px 20px 0 0;max-height:92dvh;max-height:92vh;display:none;flex-direction:column;max-width:520px;margin:0 auto}
-body.sheet #scrim{display:block}
-body.sheet #sheet{display:flex}
-.shh{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 16px 10px;flex:none}
-.shh .ttl{font-family:var(--serif);font-weight:400;font-size:22px;line-height:1.1;margin:2px 0 0}
-.shb{padding:6px 16px calc(env(safe-area-inset-bottom) + 18px);overflow-y:auto;-webkit-overflow-scrolling:touch}
-.x{width:44px;height:44px;border-radius:12px;border:1px solid var(--line2);color:var(--mut);font-size:16px;flex:none}
-#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 92px);background:var(--text);color:#10120A;font-size:14px;font-weight:600;line-height:1.3;padding:11px 14px;border-radius:12px;z-index:20;opacity:0;pointer-events:none;transition:opacity .2s;width:max-content;max-width:88vw;text-align:center;display:flex;align-items:center;gap:12px}
-#toast.on{opacity:1}
-#toast.on.act{pointer-events:auto}
-#toast button{min-height:44px;margin:-11px -6px -11px 0;padding:0 10px;font-size:14px;font-weight:600;text-decoration:underline}
+.kv .k{font-size:var(--f-note);color:var(--muted)}
+.kv .v{font-size:var(--f-note);font-weight:500;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.mealitem{display:flex;align-items:flex-end;gap:10px;padding:8px 0;border-top:var(--dash)}
+.mealitem:first-child{border-top:0}
+details{margin-bottom:16px;padding:0 14px;background:var(--card);border:var(--line);border-radius:var(--r-card);box-shadow:var(--shadow-card)}
+details summary{min-height:var(--tap);padding:12px 0;line-height:20px;font-weight:700;cursor:pointer}
+details ol{padding-left:22px;margin:0 0 14px;line-height:1.5}
+details code{font-family:var(--mono);font-size:var(--f-note);background:var(--page);padding:1px 4px;overflow-wrap:anywhere}
+/* what a replace would change, before and after */
+.counts{width:100%;border-collapse:collapse;font-size:var(--f-note)}
+.counts th,.counts td{padding:9px 0 9px 8px;border-top:var(--dash);text-align:right}
+.counts thead th,.counts thead td{border-top:0;padding-top:0;font-family:var(--mono);font-size:var(--f-label);font-weight:400;color:var(--muted)}
+.counts tbody th{padding-left:0;text-align:left;font-weight:400;color:var(--muted)}
+.counts tbody td{font-weight:500;font-variant-numeric:tabular-nums}
+
+/* charts, on a card: an ink baseline, no gridlines; pink dots are daily body readings, the ink line is the trend */
+.chartcard{padding:12px}
 .chart{position:relative;touch-action:pan-y}
 .chart svg{display:block;width:100%;height:auto}
-.tip{position:absolute;top:0;background:var(--s2);border:1px solid var(--line2);border-radius:8px;padding:6px 8px;font-family:var(--mono);font-size:14px;pointer-events:none;white-space:nowrap;display:none}
-.mealitem{display:flex;align-items:flex-end;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
-.mealitem:first-child{border-top:0}
-details{border-top:1px solid var(--line)}
-details summary{font-size:16px;font-weight:600;line-height:20px;padding:12px 0;color:var(--text);cursor:pointer}
-details ol{padding-left:22px;margin:0 0 14px;font-size:16px;line-height:1.5;color:var(--mut)}
-details code{font-family:var(--mono);font-size:16px;color:var(--text);background:var(--s2);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
-.row.split{padding:0;gap:0}
-.row.split .main{display:flex;align-items:center;gap:10px;flex:1;min-width:0;text-align:left;padding:10px 8px 10px 14px;min-height:56px}
-.q{flex:none;margin-right:8px;min-height:44px;min-width:56px;padding:0 10px;border-radius:10px;border:1px solid var(--line2);font-family:var(--mono);font-size:14px;color:var(--acc);white-space:nowrap}
-.q.pri{background:var(--acc);border-color:var(--acc);color:#10120A;font-weight:500}
-.row.ghost .nm{color:var(--mut)}
-.row.ghost .nm small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.row.ghost .k{color:var(--mut)}
-.row:disabled .wd,.row:disabled .k{color:var(--faint)}
-.wd{font-size:14px;font-weight:600;color:var(--mut);width:52px;flex:none}
-.wd small{display:block;font-weight:400;color:var(--faint);font-size:14px}
-.dbar{flex:1;min-width:0}
-.dbar small{display:block;font-size:14px;margin-top:5px}
-.lead{margin-bottom:16px}
-.lead p,.ans{margin:0 0 10px;font-size:16px;line-height:1.4}
-.ans{margin:0}
-/* what a replace would change, before and after */
-.counts{width:100%;border-collapse:collapse;font-size:14px}
-.counts th,.counts td{padding:9px 0 9px 8px;border-top:1px solid var(--line);text-align:right}
-.counts thead th,.counts thead td{border-top:0;padding-top:0;color:var(--mut);font-weight:600}
-.counts tbody th{padding-left:0;text-align:left;font-weight:400;color:var(--mut)}
-.counts tbody td{font-family:var(--mono);font-variant-numeric:tabular-nums}
-/* the bar: a failed save, or saved data that could not be read. Above everything, so sheets and the pin make room for it */
-#bar{position:fixed;left:0;right:0;top:0;z-index:30;display:none;max-height:50vh;overflow-y:auto;background:var(--warnbg);border-bottom:1px solid var(--warnline);padding:calc(env(safe-area-inset-top) + 9px) 16px 10px}
+.chart text{font-family:var(--mono);font-size:var(--f-label);fill:var(--muted)}
+.chart text.val{fill:var(--ink);font-weight:500}
+.chart .base{stroke:var(--ink);stroke-width:2}
+.chart .read{fill:var(--pink);stroke:var(--ink);stroke-width:1.5}
+.chart .trend{fill:none;stroke:var(--ink);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.chart .mark{fill:var(--ink);stroke:var(--card);stroke-width:2}
+.chart .cross{stroke:var(--ink);stroke-width:1}
+.tip{position:absolute;top:0;display:none;background:var(--card);border:var(--line);border-radius:var(--r-field);padding:6px 10px;font-family:var(--mono);font-size:var(--f-note);white-space:nowrap;pointer-events:none}
+.tip span{color:var(--muted)}
+
+/* tabs */
+nav{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--card);border-top:var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav>div{max-width:520px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr 72px 1fr 1fr;align-items:center;padding:0 6px}
+nav button[data-t]{position:relative;height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-family:var(--mono);font-size:var(--f-label)}
+nav button.on{font-weight:500}
+nav .ni{width:56px;height:30px;border-radius:var(--r-pill);display:flex;align-items:center;justify-content:center}
+nav button.on .ni{background:var(--ink);color:var(--white)}
+nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+nav .fab{justify-self:center;width:56px;height:56px;padding:0;margin-top:-18px;background:var(--lime)}
+nav .fab svg{width:28px;height:28px}
+#nb{position:absolute;top:2px;left:50%;margin-left:12px;display:none;min-width:20px;padding:0 4px;text-align:center;font-style:normal}
+#nb.on{display:block}
+
+/* sheets */
+#scrim{position:fixed;inset:0;background:var(--ink);opacity:.6;z-index:10;display:none}
+#sheet{position:fixed;left:0;right:0;bottom:0;z-index:11;max-width:520px;margin:0 auto;display:none;flex-direction:column;background:var(--page);border:var(--line);border-bottom:0;border-radius:var(--r-card) var(--r-card) 0 0;max-height:92vh;max-height:92dvh}
+body.sheet #scrim{display:block}
+body.sheet #sheet{display:flex}
+.shh{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:16px 16px 10px;flex:none}
+.shh .ttl{font-size:var(--f-sheet);line-height:1.1;margin:4px 0 0;overflow-wrap:anywhere}
+.shb{padding:6px 16px calc(env(safe-area-inset-bottom) + 18px);overflow-y:auto;-webkit-overflow-scrolling:touch}
+
+/* a passing message */
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 92px);z-index:20;width:max-content;max-width:88vw;display:flex;align-items:center;gap:12px;padding:11px 18px;border-radius:var(--r-pill);background:var(--ink);color:var(--white);font-size:var(--f-note);font-weight:500;line-height:1.3;text-align:center;opacity:0;visibility:hidden;pointer-events:none}
+#toast.on{opacity:1;visibility:visible}
+#toast.on.act{pointer-events:auto}
+#toast button{min-width:var(--tap);min-height:var(--tap);margin:-11px -8px -11px 0;padding:0 8px;font-size:var(--f-note);font-weight:700;text-decoration:underline}
+#toast button:focus-visible{outline-color:var(--white)}
+
+/* the save bar: a failed save, or saved data that could not be read. Above everything, so sheets and the pin make room for it */
+#bar{position:fixed;left:0;right:0;top:0;z-index:30;display:none;max-height:50vh;overflow-y:auto;background:var(--coral);border-bottom:var(--line);padding:calc(env(safe-area-inset-top) + 9px) var(--edge) 12px}
 #bar>div{max-width:488px;margin:0 auto}
-#bar>div+div{margin-top:10px;padding-top:10px;border-top:1px solid var(--warnline)}
-#bar p{margin:0 0 8px;font-size:16px;font-weight:600;line-height:1.3;color:var(--warn)}
-#bar .btn{background:var(--bg)}
+#bar>div+div{margin-top:12px;padding-top:10px;border-top:var(--dash)}
+#bar p{margin:0 0 8px;font-size:var(--f-note);font-weight:500;line-height:1.3}
 html{scroll-padding-top:var(--bar,0px)}
 body.barred #bar{display:block}
 body.barred #app{padding-top:calc(var(--bar,0px) + 14px)}
@@ -223,9 +288,9 @@ body.barred #sheet{max-height:calc(92vh - var(--bar,0px))}
 <div id="app"></div>
 <div id="pin" aria-hidden="true"></div>
 <nav><div>
-  <button data-a="tab" data-t="today"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></span>Today<i id="nb"></i></button>
+  <button data-a="tab" data-t="today"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></span>Today<i id="nb" class="chip sun"></i></button>
   <button data-a="tab" data-t="foods"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16a8 8 0 0 1-16 0zM9 8c0-1.6 1.2-2 1.2-3.6M14 8c0-1.6 1.2-2 1.2-3.6"/></svg></span>Foods</button>
-  <button class="fab" data-a="navAdd" aria-label="Log food"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button class="btn fab" data-a="navAdd" aria-label="Log food"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
   <button data-a="tab" data-t="progress"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17l5-5 4 3 7-8M15 7h5v5"/></svg></span>Progress</button>
   <button data-a="tab" data-t="settings"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/></svg></span>Settings</button>
 </div></nav>
@@ -387,14 +452,15 @@ function weekSoFar(k){
 }
 function weekRow(k,w){
   const sc=w.total>w.B?w.B/w.total:1,pc=v=>w.B?v/w.B*100*sc:0,over=w.left<0;
-  const solid=pc(w.done+w.open),tick=w.current&&w.elapsed<7?w.elapsed:0;
+  const tick=w.current&&w.elapsed<7?w.elapsed:0;
   let bar=`<i class="sd" style="width:${pc(w.done)}%"></i><i class="so" style="width:${pc(w.open)}%"></i><i class="sn" style="width:${pc(w.now)}%"></i>`;
   for(let i=1;i<7;i++)bar+=i===tick?`<span class="pt" style="left:${i/7*100}%"></span>`:`<span class="dl" style="left:${i/7*100}%"></span>`;
-  bar+=`<span class="wkd">${['M','T','W','Th','F','S','Su'].map((l,i)=>`<span class="${(i+.5)/7*100<solid?'on':''}">${l}</span>`).join('')}</span>`;
+  if(over)bar+=`<i class="sx" style="left:${sc*100}%"></i>`; // past the target
+  bar+=`<span class="wkd">${['M','T','W','Th','F','S','Su'].map(l=>`<span>${l}</span>`).join('')}</span>`;
   const parts=[];
   if(w.nOpen)parts.push(`+ ${plural(w.nOpen,'open day')} <span class="num">${fmt(w.open)} kcal</span>`);
   if(w.hasNow)parts.push(`+ today${w.nOpen?'':' so far'} <span class="num">${fmt(w.now)} kcal</span>`);
-  parts.push(`<b class="num${over?' over':''}">${fmt(Math.abs(w.left))} kcal</b> ${over?'over':'left'} of <span class="num">${fmt(w.B)} kcal</span>`);
+  parts.push(`<b class="num">${fmt(Math.abs(w.left))} kcal</b> ${over?'<span class="chip coral">over</span>':'left'} of <span class="num">${fmt(w.B)} kcal</span>`);
   return `<button class="wk" data-a="goWeek" data-k="${k}" aria-label="This week: ${fmt(w.total)} of ${fmt(w.B)} kcal, ${fmt(Math.abs(w.left))} ${over?'over':'left'}. Open week view">
   <span class="wl"><span class="micro">Week of ${shortDate(w.start)}</span>${w.nDone?`<span class="num">${fmt(w.done)} kcal</span><span class="f">in ${plural(w.nDone,'complete day')},</span><span class="num">avg ${fmt(w.done/w.nDone)} kcal</span>`:'<span class="f">no complete days yet</span>'}<span class="chev" aria-hidden="true">›</span></span>
   <span class="wbar" aria-hidden="true">${bar}</span>
@@ -795,8 +861,8 @@ function askReplace(o){
 const canReplace=r=>r.copy==='saved'||r.copy==='none'||(r.copy==='failed'&&r.backed);
 function drawReplace(){
   const r=rep,el=$('#repfoot');if(!r||!el)return;
-  const off=!canReplace(r),fill=off&&r.copy==='failed'?'':r.erase?' dan':' pri'; // one next step: Back up now until it has worked
-  el.innerHTML=(r.copy==='saved'?'<p class="ans" role="status">Safety copy saved.</p>':r.copy==='failed'?'<p class="note warn" role="status">No safety copy could be made. Back up first.</p><button class="btn'+(r.backed?'':' pri')+' full" data-a="export">Back up now</button>':'')
+  const off=!canReplace(r),fill=off&&r.copy==='failed'?'':r.erase?' sun':' pri'; // one next step: Back up now until it has worked
+  el.innerHTML=(r.copy==='saved'?'<p class="ans" role="status">Safety copy saved.</p>':r.copy==='failed'?'<p class="note bad" role="status">No safety copy could be made. Back up first.</p><button class="btn'+(r.backed?'':' pri')+' full" data-a="export">Back up now</button>':'')
     +`<button class="btn${fill} full" data-a="repOk"${off?' disabled':''}>${r.erase?'Erase all data':'Replace my data'}</button><button class="btn full" data-a="close">Cancel</button>`;
 }
 function dropReplace(){ // the sheet is closing or changing: nothing is replaced, and its safety copy goes
@@ -925,7 +991,7 @@ const btn=(b,pri,sm)=>`<button class="btn${pri?' pri':''}${sm?' sm':''}" ${b[1]}
 const leadBtns=(main,alt)=>btn(main,1)+(alt?btn(alt):'');
 const lead=(text,main,alt)=>`<div class="lead"><p id="leadp">${text}</p><div class="btns" id="leadb">${leadBtns(main,alt)}</div></div>`;
 const sech=(t,r)=>`<div class="sech"><h2 class="t">${t}</h2>${r?`<span class="r">${r}</span>`:''}</div>`;
-const notice=(text,btns)=>`<div class="alert soft"><span class="at">${text}</span>${btns}</div>`;
+const notice=(text,btns)=>`<div class="alert"><span class="at">${text}</span>${btns}</div>`;
 /* what a day should have: Health paste (burn, weight, body fat) and the three meals */
 const CUT={Breakfast:11,Lunch:15,Dinner:21}; // hour after which an empty slot counts as missing today
 function checks(k){
@@ -961,7 +1027,7 @@ function todos(k){
 function statusSec(k,list){
   let h=list.slice(1).map(t=>notice(t.text,(t.id==='meals'||t.id==='health'?[t.main,t.alt]:[t.main]).map(b=>btn([b[2]||b[0],b[1]],0,1)).join(''))).join('');
   const okh=checks(k).filter(c=>c.kind==='h'&&c.ok);
-  if(okh.length&&!missing(k).some(c=>c.kind==='h'))h+=`<div class="okline"><b>✓ Health in</b><span>${okh.map(c=>c.val).join(' · ')}</span></div>`;
+  if(okh.length&&!missing(k).some(c=>c.kind==='h'))h+=`<div class="okline"><span class="chip lime">✓ Health in</span><span>${okh.map(c=>c.val).join(' · ')}</span></div>`;
   return h?`<div class="status">${h}</div>`:'';
 }
 function backupNotice(){
@@ -972,7 +1038,8 @@ function backupNotice(){
 const g_=(l,v)=>l+'\u00a0'+v+'\u00a0g'; // a value and its unit stay on one line
 const pcf=t=>[g_('P',r0(t.p)),g_('C',r0(t.c)),g_('F',r0(t.f))].join(' · ');
 const pcf1=t=>[g_('P',r1(t.p)),g_('C',r1(t.c)),g_('F',r1(t.f))].join(' · ');
-const entryRow=(e,sub)=>`<button class="row${sub?' sub':''}" data-a="editEntry" data-id="${esc(e.id)}"><span class="nm">${esc(e.name)}${e.amt?`<small class="amt">${esc(e.amt)}</small>`:''}<small>${r0(e.g)} g · ${pcf(e)}</small></span><span class="k">${fmt(e.kcal)}<small>kcal</small></span></button>`;
+const estChip=f=>f&&isEst(f)?` <span class="chip sun">${f.src==='seed'?'generic':'estimate'}</span>`:'';
+const entryRow=(e,sub)=>`<button class="row${sub?' sub':''}" data-a="editEntry" data-id="${esc(e.id)}"><span class="nm">${esc(e.name)}${estChip(food(e.foodId))}${e.amt?`<small class="amt">${esc(e.amt)}</small>`:''}<small>${r0(e.g)} g · ${pcf(e)}</small></span><span class="k">${fmt(e.kcal)}<small>kcal</small></span></button>`;
 function slotRows(k,s,es){ // a saved meal logged as a group shows as one row that expands to its ingredients
   const seen={};let h='';
   for(const e of es){
@@ -988,20 +1055,21 @@ function slotRows(k,s,es){ // a saved meal logged as a group shows as one row th
 function vToday(){
   const k=ui.date,all=entries(k),t=sum(all),T=S.targets,isToday=k===today(),d=S.log[k]||{};
   const td=tdee(),hb=healthTotal(k),burn=hb?(td.calibrated?hb*td.factor:hb):0,left=T.kcal-t.kcal,over=left<0,w=weekSoFar(k);
-  const mac=(l,v,tg,c)=>`<div class="mrow"><div class="l"><span class="micro">${l}</span><span class="v">${r0(v)}<small> / ${r0(tg)} g</small></span></div><div class="bar"><i style="width:${tg?clamp(v/tg*100,0,100):0}%;background:${tg&&v>tg*1.05?'var(--warn)':c}"></i></div></div>`;
-  let h=`<div class="top"><div><div class="micro">${isToday?'Today':dayDiff(k,today())===1?'Yesterday':'Past day'}${d.complete?' · <span class="okc">complete</span>':all.length?' · open':''}</div><h1>${niceDate(k)}</h1></div>
-  <div class="datenav"><button data-a="day" data-n="-1" aria-label="Previous day">‹</button>${isToday?'':'<button data-a="day" data-n="1" aria-label="Next day">›</button>'}<button class="tick${d.complete?' on':''}" data-a="complete" aria-pressed="${!!d.complete}" aria-label="${d.complete?'Day is complete. Tap to reopen':'Mark day complete'}">✓</button></div></div>`;
+  const meter=(v,tg,cls)=>`<div class="meter"><i${cls?` class="${cls}"`:''} style="width:${tg?clamp(v/tg*100,0,100):0}%"></i></div>`;
+  const mac=(l,v,tg)=>`<div class="mrow"><span class="micro">${l}</span><span class="v">${r0(v)}<small> / ${r0(tg)} g</small></span>${meter(v,tg,tg&&v>tg*1.05?'over':'')}</div>`;
+  let h=`<div class="top"><div class="micro">${isToday?'Today':dayDiff(k,today())===1?'Yesterday':'Past day'}${d.complete?' · <span class="chip lime">complete</span>':all.length?' · open':''}</div>
+  <div class="datenav"><button class="btn round" data-a="day" data-n="-1" aria-label="Previous day">‹</button>${isToday?'':'<button class="btn round" data-a="day" data-n="1" aria-label="Next day">›</button>'}<button class="btn round tick${d.complete?' on':''}" data-a="complete" aria-pressed="${!!d.complete}" aria-label="${d.complete?'Day is complete. Tap to reopen':'Mark day complete'}">✓</button></div><h1>${niceDate(k)}</h1></div>`;
   const list=todos(k);h+=lead(list[0].text,list[0].main,list[0].alt);
-  h+=`<div class="card sum" id="sum"><div class="sl"><div class="left${over?' over':''}">${fmt(Math.abs(left))}</div><div class="lu">kcal ${over?'over':'left'}</div><div class="of"><span class="num">${fmt(t.kcal)}</span> of <span class="num">${fmt(T.kcal)}</span> kcal</div>${burn?`<div class="of">burn <span class="num">${fmt(burn)}</span> kcal</div><div class="of">net <span class="num">${signedK(t.kcal-burn)}</span> kcal</div>`:''}</div>
-  <div class="macros">${mac('Protein',t.p,T.p,'var(--mint)')}${mac('Carbs',t.c,T.c,'var(--blue)')}${mac('Fat',t.f,T.f,'var(--cream)')}</div>${weekRow(k,w)}</div>`;
-  pinHtml=`<b class="${over?'over':''}">${fmt(Math.abs(left))} kcal ${over?'over':'left'} · ${shortDate(k)}</b><span>week ${fmt(Math.abs(w.left))} kcal ${w.left<0?'over':'left'}</span><span>P ${r0(t.p)}/${r0(T.p)} g · C ${r0(t.c)}/${r0(T.c)} g · F ${r0(t.f)}/${r0(T.f)} g</span>`;
+  h+=`<div id="sum"><div class="heroblock"><div class="headline"><div class="left">${fmt(Math.abs(left))}</div><div class="lu">kcal ${over?'<span class="chip coral">over</span>':'left'}</div></div>${meter(t.kcal,T.kcal,'')}<div class="of"><span class="num">${fmt(t.kcal)}</span> of <span class="num">${fmt(T.kcal)}</span> kcal</div>${burn?`<div class="of">burn <span class="num">${fmt(burn)}</span> kcal</div><div class="of">net <span class="num">${signedK(t.kcal-burn)}</span> kcal</div>`:''}</div>
+  <div class="card macros"><div class="mcols">${mac('Protein',t.p,T.p)}${mac('Carbs',t.c,T.c)}${mac('Fat',t.f,T.f)}</div>${weekRow(k,w)}</div></div>`;
+  pinHtml=`<b>${fmt(Math.abs(left))} kcal ${over?'<span class="chip coral">over</span>':'left'} · ${shortDate(k)}</b><span>week ${fmt(Math.abs(w.left))} kcal ${w.left<0?'over':'left'}</span><span>P ${r0(t.p)}/${r0(T.p)} g · C ${r0(t.c)}/${r0(T.c)} g · F ${r0(t.f)}/${r0(T.f)} g</span>`;
   h+=statusSec(k,list);
   h+=`<div class="sec"><div class="btns quick"><button class="btn sm" data-a="paste">Paste</button><button class="btn sm" data-a="copyPrev">Copy last day</button><button class="btn sm" data-a="days">Usual days</button></div>`;
   for(const s of SLOTS){
     const es=all.filter(e=>e.slot===s),st=sum(es),rp=es.length?null:lastSlot(s,k);
-    h+=`<div class="slot"><div class="card"><div class="sloth"><span class="nm">${s}</span><span class="k">${es.length?fmt(st.kcal)+' kcal':''}</span><button class="plus" data-a="add" data-slot="${s}" aria-label="Add to ${s}">+</button></div>
+    h+=`<div class="slot${es.length?'':' bare'}"><div class="card"><div class="sloth"><span class="nm">${s}</span><span class="k">${es.length?fmt(st.kcal)+' <small>kcal</small>':''}</span><button class="btn round" data-a="add" data-slot="${s}" aria-label="Add to ${s}">+</button></div>
     ${slotRows(k,s,es)}
-    ${rp?`<button class="row ghost" data-a="copySlot" data-slot="${s}" data-k="${rp.k}"><span class="nm">Repeat ${dayDiff(rp.k,k)===1?(isToday?'yesterday':'previous day'):shortDate(rp.k)}<small>${esc(rp.label)}</small></span><span class="k">${fmt(rp.kcal)}<small>kcal</small></span></button>`:''}
+    ${rp?`<button class="row ghost" data-a="copySlot" data-slot="${s}" data-k="${rp.k}"><span class="nm">Repeat ${dayDiff(rp.k,k)===1?(isToday?'yesterday':'previous day'):shortDate(rp.k)}<small>${esc(rp.label)}</small></span><span class="k">${fmt(rp.kcal)}<small>kcal</small></span><span class="addpill">Add</span></button>`:''}
     </div></div>`;
   }
   h+=`</div>`+fitSec(k)+(isToday?backupNotice():'');
@@ -1013,13 +1081,13 @@ function fitSec(k){
   const r=fits(k);if(r.L<50)return '';
   const row=o=>{
     const nm=esc(o.m?o.m.name:o.f.name),key=o.m?`data-m="${esc(o.m.id)}" data-s="${o.scale}"`:`data-f="${esc(o.f.id)}" data-g="${o.g}"`,amt=o.m?(o.scale===1?'1×':'½×'):r0(o.g)+' g';
-    return `<div class="row split"><button class="main" data-a="fitOpen" ${key}><span class="nm">${nm}<small>${fmt(o.kcal)} kcal · ${pcf({p:o.p,c:o.c,f:o.fat})}</small></span></button><button class="q" data-a="fitAdd" ${key} aria-label="Add ${amt} of ${nm}">+ ${amt}</button></div>`;
+    return `<div class="row split"><button class="main" data-a="fitOpen" ${key}><span class="nm">${nm}<small>${fmt(o.kcal)} kcal · ${pcf({p:o.p,c:o.c,f:o.fat})}</small></span></button><button class="btn sm q" data-a="fitAdd" ${key} aria-label="Add ${amt} of ${nm}">+ ${amt}</button></div>`;
   };
   return `<div class="sec">${sech('What fits',fmt(r.L)+' kcal · '+r0(r.P)+' g protein left')}
-  <div class="card list" style="padding:0;overflow:hidden">${r.out.length?r.out.map(row).join(''):'<div class="empty">Nothing in your recent foods or meals fits.</div>'}</div>
-  ${r.P*4>r.L?`<p class="note warn" style="margin:10px 0 0">The protein gap alone is ${fmt(r.P*4)} kcal, more than the ${fmt(r.L)} kcal left.</p>`:r.out.length?`<p class="note" style="margin:10px 0 0">Tap + to add to ${slotNow()}. Tap a name to change the amount.</p>`:''}</div>`;
+  <div class="card list">${r.out.length?r.out.map(row).join(''):'<div class="empty">Nothing in your recent foods or meals fits.</div>'}</div>
+  ${r.P*4>r.L?`<p class="note warn under">The protein gap alone is ${fmt(r.P*4)} kcal, more than the ${fmt(r.L)} kcal left.</p>`:r.out.length?`<p class="note under">Tap + to add to ${slotNow()}. Tap a name to change the amount.</p>`:''}</div>`;
 }
-function foodRow(f,act){return `<button class="row" data-a="${act}" data-id="${esc(f.id)}"><span class="nm">${esc(f.name)}<small>${f.src==='recipe'?'recipe · ':act==='editFood'&&f.src==='seed'?'generic · ':act==='editFood'&&f.src==='est'?'estimate · ':''}per 100 g · ${pcf1(f)}${f.serving?' · '+esc(f.serving.label)+' '+r0(f.serving.g)+' g':''}</small></span><span class="k">${fmt(f.kcal)}<small>kcal</small></span></button>`}
+function foodRow(f,act){return `<button class="row" data-a="${act}" data-id="${esc(f.id)}"><span class="nm">${esc(f.name)}${estChip(f)}<small>${f.src==='recipe'?'recipe · ':''}per 100 g · ${pcf1(f)}${f.serving?' · '+esc(f.serving.label)+' '+r0(f.serving.g)+' g':''}</small></span><span class="k">${fmt(f.kcal)}<small>kcal</small></span></button>`}
 function mealRow(m,act){const t=mealSum(m);return `<button class="row" data-a="${act}" data-id="${esc(m.id)}"><span class="nm">${esc(m.name)}<small>${plural(mealItems(m).length,'item')} · ${pcf(t)}</small></span><span class="k">${fmt(t.kcal)}<small>kcal</small></span></button>`}
 const match=(name,q)=>{const n=name.toLowerCase();return q.toLowerCase().split(/\s+/).filter(Boolean).every(w=>n.includes(w))};
 function foodsList(){
@@ -1038,7 +1106,7 @@ function vFoods(){
   <div class="stack"><div class="seg"><button data-a="seg" data-s="foods" class="${ui.seg==='foods'?'on':''}">Ingredients · ${S.foods.length}</button><button data-a="seg" data-s="meals" class="${ui.seg==='meals'?'on':''}">Meals · ${S.meals.length}</button></div>
   <label class="field"><span class="micro">Search ${isF?'ingredients':'meals'}</span><input class="inp txt" id="fq" value="${esc(ui.q)}" autocomplete="off"></label>
   ${isF?`<div class="btns">${ng?'<button class="btn sm" data-a="newFood">+ Ingredient</button>':''}<button class="btn sm" data-a="newRecipe">+ Recipe</button><button class="btn sm" data-a="usdaLib">Search USDA</button></div>`:''}
-  <div class="card list" id="flist" style="padding:0;overflow:hidden">${foodsList()}</div></div>`;
+  <div class="card list" id="flist">${foodsList()}</div></div>`;
 }
 const METRICS={ // [label, value per day in display units, unit label, decimals]
   weight:['Weight',k=>S.weights[k]!=null?toDisp(S.weights[k]):null,()=>wUnit(),1],
@@ -1051,35 +1119,37 @@ function weightSeries(m){
   for(const p of all){const w=all.filter(o=>o.k<=p.k&&o.k>addDays(p.k,-7));p.avg=mean(w.map(o=>o.v))}
   return all.filter(p=>p.k>=from);
 }
-let chartPts=[],chartUnit='',chartLabel='',chartW=358;
+let chartPts=[],chartUnit='',chartLabel='',chartW=330;
+const chartWidth=()=>Math.min(520,window.innerWidth||390)-60; // the screen less the page edges and the card's padding and border
 function chart(){
   const m=ui.metric||'weight',M=METRICS[m],pts=weightSeries(m);chartPts=[];chartUnit=M[2]();chartLabel=M[0];
-  if(pts.length<2)return `<div class="empty">${m==='weight'?'Log weight on two or more days to see the trend.':'Needs two or more days with body fat from your scale. Add fat= to the Health Shortcut (Settings → Apple Health).'}</div>`;
-  const W=chartW=Math.min(520,window.innerWidth||390)-32,H=200,L=40,R=58,T=12,B=30;
+  if(pts.length<2)return `<div class="card ahead"><div class="empty">${m==='weight'?'Log weight on two or more days to see the trend.':'Needs two or more days with body fat from your scale. Add fat= to the Health Shortcut (Settings → Apple Health).'}</div></div>`;
+  const W=chartW=chartWidth(),H=200,L=40,R=58,T=12,B=30;
   const x0=pts[0].k,span=Math.max(1,dayDiff(x0,pts[pts.length-1].k));
   const vs=pts.flatMap(p=>[p.v,p.avg]);let lo=Math.min(...vs),hi=Math.max(...vs);const pad=Math.max(m==='fat'?0.3:0.5,(hi-lo)*0.15);lo-=pad;hi+=pad;
   const X=k=>L+(W-L-R)*dayDiff(x0,k)/span,Y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo));
   chartPts=pts.map(p=>({...p,x:X(p.k),y:Y(p.avg)}));
   const ticks=[lo+(hi-lo)*0.1,(lo+hi)/2,hi-(hi-lo)*0.1];
   const last=pts[pts.length-1];
-  return `<div class="chart" id="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${M[0]} trend, 7-day average">
-  ${ticks.map(t=>`<line x1="${L}" x2="${W-R}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--line)" stroke-width="1"/><text x="${L-6}" y="${Y(t)+5}" text-anchor="end" font-family="var(--mono)" font-size="14" fill="var(--faint)">${r0(t)}</text>`).join('')}
-  ${pts.map(p=>`<circle cx="${X(p.k)}" cy="${Y(p.v)}" r="2" fill="var(--dim)"/>`).join('')}
-  <polyline points="${pts.map(p=>X(p.k)+','+Y(p.avg)).join(' ')}" fill="none" stroke="var(--acc)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-  <circle cx="${X(last.k)}" cy="${Y(last.avg)}" r="4" fill="var(--acc)" stroke="var(--bg)" stroke-width="2"/>
-  <text x="${X(last.k)+8}" y="${Y(last.avg)+5}" font-family="var(--mono)" font-size="14" fill="var(--text)">${r1(last.avg)}</text>
-  <text x="${L}" y="${H-5}" font-family="var(--mono)" font-size="14" fill="var(--faint)">${shortDate(x0)}</text>
-  <text x="${W-R}" y="${H-5}" text-anchor="end" font-family="var(--mono)" font-size="14" fill="var(--faint)">${shortDate(last.k)}</text>
-  <line id="cross" y1="${T}" y2="${H-B}" stroke="var(--line2)" stroke-width="1" style="display:none"/>
-  <circle id="crossdot" r="4" fill="var(--acc)" stroke="var(--bg)" stroke-width="2" style="display:none"/>
+  return `<div class="card chartcard"><div class="chart" id="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${M[0]} trend, 7-day average">
+  ${ticks.map(t=>`<text x="${L-6}" y="${Y(t)+4}" text-anchor="end">${r0(t)}</text>`).join('')}
+  <line class="base" x1="${L}" x2="${W-R}" y1="${H-B}" y2="${H-B}"/>
+  ${pts.map(p=>`<circle class="read" cx="${X(p.k)}" cy="${Y(p.v)}" r="3"/>`).join('')}
+  <polyline class="trend" points="${pts.map(p=>X(p.k)+','+Y(p.avg)).join(' ')}"/>
+  <circle class="mark" cx="${X(last.k)}" cy="${Y(last.avg)}" r="5"/>
+  <text class="val" x="${X(last.k)+9}" y="${Y(last.avg)+4}">${r1(last.avg)}</text>
+  <text x="${L}" y="${H-8}">${shortDate(x0)}</text>
+  <text x="${W-R}" y="${H-8}" text-anchor="end">${shortDate(last.k)}</text>
+  <line id="cross" class="cross" y1="${T}" y2="${H-B}" style="display:none"/>
+  <circle id="crossdot" class="mark" r="5" style="display:none"/>
   </svg><div class="tip" id="tip"></div></div>
-  <p class="note" style="margin:8px 0 0">Values in ${chartUnit}. Line: 7-day average. Dots: daily readings. Touch the chart for values.</p>`;
+  <p class="note under">Values in ${chartUnit}. Line: 7-day average. Dots: daily readings. Touch the chart for values.</p></div>`;
 }
 function bindChart(){
   const el=$('#chart');if(!el)return;const svg=el.querySelector('svg'),tip=$('#tip'),cr=$('#cross'),dot=$('#crossdot');
   const move=ev=>{const b=svg.getBoundingClientRect(),x=(ev.clientX-b.left)/b.width*chartW;let best=chartPts[0];for(const p of chartPts)if(Math.abs(p.x-x)<Math.abs(best.x-x))best=p;
     cr.setAttribute('x1',best.x);cr.setAttribute('x2',best.x);cr.style.display='';dot.setAttribute('cx',best.x);dot.setAttribute('cy',best.y);dot.style.display='';
-    tip.innerHTML=`${shortDate(best.k)} · ${r1(best.v)}${chartUnit==='%'?'%':' '+chartUnit}<br><span style="color:var(--mut)">7-day avg ${r1(best.avg)}</span>`;tip.style.display='block';
+    tip.innerHTML=`${shortDate(best.k)} · ${r1(best.v)}${chartUnit==='%'?'%':' '+chartUnit}<br><span>7-day avg ${r1(best.avg)}</span>`;tip.style.display='block';
     const px=best.x/chartW*b.width;tip.style.left=clamp(px-tip.offsetWidth/2,0,b.width-tip.offsetWidth)+'px'};
   const hide=()=>{tip.style.display='none';cr.style.display='none';dot.style.display='none'};
   el.addEventListener('pointermove',move);el.addEventListener('pointerdown',move);el.addEventListener('pointerleave',hide);
@@ -1087,7 +1157,7 @@ function bindChart(){
 function vProgress(){
   const v=ui.pv||'trend';
   return `<div class="top"><div><h1>Progress</h1></div></div>${({trend:trendLead,week:weekLead,body:bodyLead,energy:energyLead})[v]()}
-  <div class="seg" style="margin-bottom:22px">${[['trend','Trend'],['week','Week'],['body','Body'],['energy','Energy']].map(([k,l])=>`<button data-a="pv" data-v="${k}" class="${v===k?'on':''}">${l}</button>`).join('')}</div>`+({trend:pTrend,week:pWeek,body:pBody,energy:pEnergy})[v]();
+  <div class="seg views">${[['trend','Trend'],['week','Week'],['body','Body'],['energy','Energy']].map(([k,l])=>`<button data-a="pv" data-v="${k}" class="${v===k?'on':''}">${l}</button>`).join('')}</div>`+({trend:pTrend,week:pWeek,body:pBody,energy:pEnergy})[v]();
 }
 function trendLead(){
   const r=tdee().kgPerDay,u=wUnit(),on=shortDate(today()),weighed=S.weights[today()]!=null;
@@ -1126,15 +1196,15 @@ function pTrend(){
   const cur=pts.length?pts[pts.length-1]:null,perWk=td.kgPerDay!==null?toDisp(td.kgPerDay*7):null;
   const all=Object.keys(S.weights).sort().reverse(),recent=all.slice(0,ui.wAll?90:3);
   let h=`<div class="sec"><div class="stack">
-  <div class="herorow"><div><div class="micro">7-day average${lw?' · last '+shortDate(lw.k):''}</div><div class="hero">${cur?r1(cur.avg):'—'}<small>${u}</small></div></div>
-  <div style="text-align:right"><div class="micro">Trend, 28 days</div><div class="num big">${perWk!==null?(perWk>0?'+':'')+r1(perWk)+' '+u+'/wk':'<span class="fnt">needs 5 weigh-ins</span>'}</div></div></div>
+  <div class="card body"><div class="herorow"><div><div class="micro">7-day average${lw?' · last '+shortDate(lw.k):''}</div><div class="hero">${cur?r1(cur.avg):'—'}<small>${u}</small></div></div>
+  <div style="text-align:right"><div class="micro">Trend, 28 days</div><div class="big">${perWk!==null?(perWk>0?'+':'')+r1(perWk)+' '+u+'/wk':'<span class="fnt">needs 5 weigh-ins</span>'}</div></div></div></div>
   ${S.weights[today()]!=null?'<div class="btns"><button class="btn" data-a="weigh">Edit today’s weigh-in</button></div>':''}
   <div class="seg">${[[30,'30 days'],[90,'90 days'],[0,'All']].map(([n,l])=>`<button data-a="range" data-n="${n}" class="${ui.range===n?'on':''}">${l}</button>`).join('')}</div>
   ${hb?`<div class="seg">${Object.keys(METRICS).map(m=>`<button data-a="metric" data-m="${m}" class="${(ui.metric||'weight')===m?'on':''}">${METRICS[m][0]}</button>`).join('')}</div>`:''}
   ${chart()}
   </div></div>`;
   if(recent.length)h+=`<div class="sec">${sech('Weigh-ins',all.length+' logged')}<div class="stack">
-  <div class="card list" style="padding:0;overflow:hidden">${recent.map(k=>`<button class="row" data-a="weigh" data-k="${k}"><span class="nm">${niceDate(k)}${bodyFat(k)!=null?'<small>'+r1(bodyFat(k))+'% body fat</small>':''}</span><span class="k">${r1(toDisp(S.weights[k]))} ${u}</span><span class="chev" aria-hidden="true">›</span></button>`).join('')}</div>
+  <div class="card list">${recent.map(k=>`<button class="row" data-a="weigh" data-k="${k}"><span class="nm">${niceDate(k)}${bodyFat(k)!=null?'<small>'+r1(bodyFat(k))+'% body fat</small>':''}</span><span class="k">${r1(toDisp(S.weights[k]))} ${u}</span><span class="chev" aria-hidden="true">›</span></button>`).join('')}</div>
   ${all.length>3?`<button class="btn full" data-a="wAll">${ui.wAll?'Show fewer':'Show all '+all.length+' weigh-ins'}</button>`:''}</div></div>`;
   return h+goalSec();
 }
@@ -1148,13 +1218,13 @@ function goalSec(){
   return h+`<button class="btn full" data-a="editGoal">${g.goal?'Edit goal and targets':'Set a goal'}</button></div></div>`;
 }
 function pBody(){
-  if(!hasBody())return `<div class="card"><div class="empty">Add <b>fat=</b> and <b>lean=</b> to the Health Shortcut (Settings, Apple Health). Or type body fat when you log a weight.</div></div>`;
+  if(!hasBody())return `<div class="card ahead"><div class="empty">Add <b>fat=</b> and <b>lean=</b> to the Health Shortcut (Settings, Apple Health). Or type body fat when you log a weight.</div></div>`;
   const lw=latestWeight(),lk=Object.keys(S.body).filter(k=>bodyFat(k)!=null||S.body[k].lean!=null).sort().pop(),af=avgOf(bodyFat,today()),afk=avgOf(fatKg,today()),al=avgOf(leanKg,today());
   const pf=avgOf(bodyFat,addDays(today(),-28)),cs=compSplit(WINDOW),u=wUnit(),dp=u==='lb'?1:2,B=lw?bmi(lw.kg):null;
   const tot=cs.fat!==null&&cs.lean!==null?cs.fat+cs.lean:null;
   return `<div class="sec"><div class="stack">
-  <div class="herorow"><div><div class="micro">7-day average${lk?' · last '+shortDate(lk):''}</div><div class="hero">${af!==null?r1(af):'—'}<small>%</small></div></div>
-  <div style="text-align:right"><div class="micro">vs 4 weeks ago</div><div class="num big">${af!==null&&pf!==null?signed(af-pf,1)+' points':'<span class="fnt">needs 4 weeks</span>'}</div></div></div>
+  <div class="card body"><div class="herorow"><div><div class="micro">7-day average${lk?' · last '+shortDate(lk):''}</div><div class="hero">${af!==null?r1(af):'—'}<small>%</small></div></div>
+  <div style="text-align:right"><div class="micro">vs 4 weeks ago</div><div class="big">${af!==null&&pf!==null?signed(af-pf,1)+' points':'<span class="fnt">needs 4 weeks</span>'}</div></div></div></div>
   <div class="micro">7-day averages and 28-day trends to ${shortDate(today())}</div>
   <div class="card">
     ${kv('Fat mass, 7-day average',afk!==null?r1(toDisp(afk))+' '+u:'needs weight same day')}
@@ -1171,7 +1241,7 @@ function pBody(){
 function pEnergy(){
   const td=tdee(),need=Math.max(0,MIN_COMPLETE-td.complete);
   return `<div class="sec"><div class="stack">
-  <div class="herorow"><div><div class="micro">Daily burn, estimate · ${shortDate(today())}</div><div class="hero">${td.best?fmt(td.best):'—'}<small>kcal</small></div></div>${td.calibrated?'<span class="chip on">Calibrated</span>':'<span class="chip warn">Not calibrated yet</span>'}</div>
+  <div class="card body"><div class="herorow"><div><div class="micro">Daily burn, estimate · ${shortDate(today())}</div><div class="hero">${td.best?fmt(td.best):'—'}<small>kcal</small></div></div>${td.calibrated?'<span class="chip lime">Calibrated</span>':'<span class="chip sun">Not calibrated yet</span>'}</div></div>
   ${td.source&&!td.calibrated?`<p class="note">${td.source}</p>`:''}
   <div class="card">
     ${kv('Health burn, 7-day average',td.health7?fmt(td.health7)+' kcal · '+plural(td.healthDays,'day'):'no data')}
@@ -1211,14 +1281,16 @@ function pWeek(){
   const sameMonth=parseD(ui.week).getMonth()===parseD(last).getMonth();
   const gname=(GOALS.find(x=>x[0]===T.goal)||[])[1]||'Custom';
   const usesH=Object.keys(S.health).length>0,usesW=Object.keys(S.weights).length>0;
-  const flags=k=>{if(k>today())return '';const f=[];if(usesH&&k<today()&&!healthTotal(k))f.push('no burn');if(usesW&&S.weights[k]==null)f.push('no weight');return f.length?`<small class="wflag">${f.join(' · ')}</small>`:''};
-  let h=`<div class="subtop"><div><div class="micro">${cur?'This week':'Past week'}</div><div class="h">${shortDate(ui.week)} – ${sameMonth?parseD(last).getDate():shortDate(last)}</div></div>
-  <div class="datenav"><button data-a="week" data-n="-1" aria-label="Previous week">‹</button>${cur?'':'<button data-a="week" data-n="1" aria-label="Next week">›</button>'}</div></div>`;
+  const flags=k=>{if(k>today())return '';const f=[];if(usesH&&k<today()&&!healthTotal(k))f.push('no burn');if(usesW&&S.weights[k]==null)f.push('no weight');return f.map(x=>`<span class="chip sun">${x}</span>`).join('')};
+  let h=`<div class="subtop"><div><div class="micro">${cur?'This week':'Past week'}</div><div class="big">${shortDate(ui.week)} – ${sameMonth?parseD(last).getDate():shortDate(last)}</div></div>
+  <div class="datenav"><button class="btn round" data-a="week" data-n="-1" aria-label="Previous week">‹</button>${cur?'':'<button class="btn round" data-a="week" data-n="1" aria-label="Next week">›</button>'}</div></div>`;
   h+=`<div class="sec">${sech('Intake',s.comp.length+' of '+s.days.length+' days complete')}<div class="stack">
-  <div><div class="micro">Average on complete days</div><div class="hero">${s.intake!==null?fmt(s.intake):'—'}<small>kcal</small></div>
-  <p class="note" style="margin-top:4px">${s.intake!==null?signedK(s.intake-T.kcal)+' kcal vs the '+fmt(T.kcal)+' kcal target.':'No complete days in this week yet.'}</p></div>
-  <div class="card list" style="padding:0;overflow:hidden">${s.all.map(k=>{const v=dayKcal(k),fut=k>today(),over=v>T.kcal*1.05;
-    return `<button class="row" data-a="goDay" data-k="${k}" ${fut?'disabled':''}><span class="wd">${parseD(k).toLocaleDateString('en-US',{weekday:'short'})}<small>${shortDate(k)}</small></span><span class="dbar"><div class="bar"><i style="width:${T.kcal?clamp(v/T.kcal*100,0,100):0}%;background:${over?'var(--warn)':isComplete(k)?'var(--acc)':'var(--line2)'}"></i></div>${flags(k)}</span><span class="k">${v?fmt(v)+' kcal':'—'}<small>${fut?'':isComplete(k)?'complete':v?'open':'empty'}</small></span></button>`}).join('')}</div>
+  <div class="card eaten"><div class="micro">Average on complete days</div><div class="hero">${s.intake!==null?fmt(s.intake):'—'}<small>kcal</small></div>
+  <p class="note under">${s.intake!==null?signedK(s.intake-T.kcal)+' kcal vs the '+fmt(T.kcal)+' kcal target.':'No complete days in this week yet.'}</p></div>
+  <div class="card list">${s.all.map(k=>{const v=dayKcal(k),fut=k>today(),over=v>T.kcal*1.05,done=isComplete(k),top=over?v:T.kcal;
+    // a complete day is lime, today's food so far aqua, a past day still open sun, and what is over the target coral
+    const seg=(n,cls)=>`<i class="${cls}" style="width:${top?clamp(n/top*100,0,100):0}%"></i>`;
+    return `<button class="row" data-a="goDay" data-k="${k}" ${fut?'disabled':''}><span class="wd">${parseD(k).toLocaleDateString('en-US',{weekday:'short'})}<small>${shortDate(k)}</small></span><span class="dbar"><div class="meter${fut?' ahead':''}">${seg(over?T.kcal:v,done?'done':k===today()?'':'open')}${over?seg(v-T.kcal,'past'):''}</div>${flags(k)}</span><span class="k">${v?fmt(v):'—'}<small>${fut?'':(v?'kcal · ':'')+(done?'complete':v?'open':'empty')}</small></span></button>`}).join('')}</div>
   <div class="card">
     ${kv('Protein, complete days',s.protein!==null?r0(s.protein)+' / '+r0(T.p)+' g':'—')}
     ${kv('All logged days, incl. open',s.intakeAll!==null?fmt(s.intakeAll)+' kcal · '+plural(s.logged.length,'day'):'—')}
@@ -1275,7 +1347,7 @@ function vTraining(){
   const ids=Object.keys(blocks()),cur=ids.length?S.training.current:null;
   const card=id=>{
     const p=blocks()[id].program,days=p.cycles.map(c=>p.plans[c.plan]),n=days.map(d=>d.length),lo=Math.min(...n),hi=Math.max(...n);
-    return `<div class="card">${sech(esc(p.name),id===cur?'<span class="chip on">Current block</span>':'')}
+    return `<div class="card">${sech(esc(p.name),id===cur?'<span class="chip">Current block</span>':'')}
     <p class="note">${plural(p.cycles.length,'cycle')} · ${lo===hi?plural(hi,'day'):lo+' to '+hi+' days'} a cycle</p>
     <p class="note">${esc([...new Set(days.flat().map(d=>d.name))].join(', '))}</p>
     ${id===cur?'':`<button class="btn full" style="margin-top:12px" data-a="useBlock" data-id="${esc(id)}">Use this block</button>`}</div>`;
@@ -1305,7 +1377,7 @@ const SP={
     <label class="field"><span class="micro">Weight unit</span><select data-set="settings.unit" data-str="1"><option value="lb" ${st.unit==='lb'?'selected':''}>Pounds</option><option value="kg" ${st.unit==='kg'?'selected':''}>Kilograms</option></select></label>
     <p class="note">These are used until you have Health data. Height also sets BMI.</p>
     </div>`}],
-  health:['Apple Health',()=>{const hk=Object.keys(S.health).sort().pop();return lead(hk?`Your last burn import is for ${niceDate(hk)}.`:'Apple Health is not set up yet.',['Paste from Health','data-a="paste"'],['Enter burn','data-a="healthManual"'])+`<p class="note" style="margin-bottom:12px">A web app cannot read Apple Health. Build this Shortcut once on your iPhone and run it each morning. Then tap Paste on Today. It brings in yesterday’s burn and today’s weigh-in, body fat and lean mass.</p>
+  health:['Apple Health',()=>{const hk=Object.keys(S.health).sort().pop();return lead(hk?`Your last burn import is for ${niceDate(hk)}.`:'Apple Health is not set up yet.',['Paste from Health','data-a="paste"'],['Enter burn','data-a="healthManual"'])+`<p class="note" style="margin-bottom:16px">A web app cannot read Apple Health. Build this Shortcut once on your iPhone and run it each morning. Then tap Paste on Today. It brings in yesterday’s burn and today’s weigh-in, body fat and lean mass.</p>
     <details><summary>Shortcut steps</summary><ol>
       <li>Shortcuts app, new shortcut, name it <code>Fuel Burn</code>.</li>
       <li>Add <b>Date</b>, set to Current Date. Add <b>Adjust Date</b>: Get Start of Day. Save it as variable <code>Today0</code>.</li>
@@ -1320,7 +1392,7 @@ const SP={
       <li>Add <b>Copy to Clipboard</b>.</li>
     </ol></details>
     <details><summary>Accepted paste formats</summary><ol><li><code>2026-10-11 active=612 resting=1890</code></li><li><code>2026-10-12 weight=185.4</code> (in your weight unit, or add <code>lb</code> / <code>kg</code>)</li><li><code>2026-10-12 weight=185.4 fat=18.2 lean=151.6</code> (fat in %, 0.182 also works; lean in your weight unit or with <code>lb</code> / <code>kg</code>)</li><li><code>612 1890</code> (assumed to be yesterday)</li><li>Several lines at once, one day per line. An empty <code>weight=</code>, <code>fat=</code> or <code>lean=</code> is skipped.</li></ol></details>`}],
-  chat:['Log by chat',()=>lead('Say what you ate to a Shortcut, then paste the result here.',['Copy Shortcut prompt','data-a="copyPrompt"'])+`<p class="note" style="margin-bottom:12px">The Shortcut uses Apple Intelligence. Saved foods and meals use your macros. Anything else comes in as an estimate you can fix later.</p>
+  chat:['Log by chat',()=>lead('Say what you ate to a Shortcut, then paste the result here.',['Copy Shortcut prompt','data-a="copyPrompt"'])+`<p class="note" style="margin-bottom:16px">The Shortcut uses Apple Intelligence. Saved foods and meals use your macros. Anything else comes in as an estimate you can fix later.</p>
     <details><summary>Shortcut steps</summary><ol>
       <li>Tap <b>Copy Shortcut prompt</b> above. It includes your ingredient and meal names, so copy it again after adding new ones.</li>
       <li>Shortcuts app, new shortcut, name it <code>Log Food</code>.</li>
@@ -1342,14 +1414,14 @@ const SP={
     <p class="note">Your data lives only on this phone. Back up now opens the share sheet: choose Save to Files, then iCloud Drive.</p>
     <p class="note">Fuel also keeps snapshots here for the last 7 days you used it, and before each erase, import or restore. Clearing Safari data or deleting the app removes them.</p>
     ${keptSec()}
-    <div style="margin-top:28px">${sech('Erase')}<button class="btn dan full" data-a="reset">Erase all data</button></div>
+    <div style="margin-top:12px">${sech('Erase')}<button class="btn full" data-a="reset">Erase all data</button></div>
     <input type="file" id="imp" accept="application/json,.json" style="display:none">
     </div>`],
   training:['Training program',vTraining]
 };
 function keptSec(){
   const ks=keptKeys();if(!ks.length)return '';
-  return `<div style="margin-top:16px">${sech('Unreadable data')}<div class="stack"><p class="note">Fuel kept saved data that it could not read. Erase all data does not delete it.</p>${ks.map((k,i)=>`<button class="btn full" data-a="saveBad" data-k="${k}">Save the unreadable file${ks.length>1?' '+(i+1):''}</button>`).join('')}<button class="btn dan full" data-a="delBad">Delete the unreadable data</button></div></div>`;
+  return `<div>${sech('Unreadable data')}<div class="stack"><p class="note">Fuel kept saved data that it could not read. Erase all data does not delete it.</p>${ks.map((k,i)=>`<button class="btn full" data-a="saveBad" data-k="${k}">Save the unreadable file${ks.length>1?' '+(i+1):''}</button>`).join('')}<button class="btn full" data-a="delBad">Delete the unreadable data</button></div></div>`;
 }
 function backupText(){
   const ba=backupAge();if(ba===null)return 'No backup file yet.';
@@ -1358,27 +1430,27 @@ function backupText(){
 const setFld=(label,path,val,extra='')=>`<label class="field"><span class="micro">${label}</span><input data-set="${path}" inputmode="decimal" value="${esc(val)}" ${extra}></label>`;
 function vSettings(){
   const p=ui.sp&&SP[ui.sp]?ui.sp:null;
-  if(p)return `<div class="top"><div><button class="back" data-a="sp" data-p="">‹ Settings</button><h1>${SP[p][0]}</h1></div></div>`+SP[p][1]();
+  if(p)return `<div class="top"><div><button class="btn sm back" data-a="sp" data-p="">‹ Settings</button><h1>${SP[p][0]}</h1></div></div>`+SP[p][1]();
   const T=S.targets,P=S.profile,st=S.settings,ba=backupAge(),u=wUnit(),gname=(GOALS.find(x=>x[0]===T.goal)||[])[1]||'Custom';
   const hk=Object.keys(S.health).sort().pop();
   const top=ba===null||ba>=7?lead(backupText(),['Back up now','data-a="export"'])
     :!hk?lead('Apple Health is not set up yet.',['Set up Health','data-a="sp" data-p="health"'])
     :lead(`Your target is ${fmt(T.kcal)} kcal a day, as of ${shortDate(today())}.`,['Edit targets','data-a="sp" data-p="targets"']);
-  const row=(id,sub,bad)=>`<button class="row" data-a="sp" data-p="${id}"><span class="nm">${SP[id][0]}<small class="${bad?'bad':''}">${sub}</small></span><span class="chev" aria-hidden="true">›</span></button>`;
+  const row=(id,sub,bad)=>`<button class="row" data-a="sp" data-p="${id}"><span class="nm">${SP[id][0]}<small>${bad?`<span class="chip sun">${sub}</span>`:sub}</small></span><span class="chev" aria-hidden="true">›</span></button>`;
   return `<div class="top"><div><h1>Settings</h1></div></div>${top}
-  <div class="sec">${sech('You')}<div class="card list" style="padding:0;overflow:hidden">
+  <div class="sec">${sech('You')}<div class="card list">
     ${row('targets',gname+' · '+fmt(T.kcal)+' kcal a day · '+r0(T.p)+' g protein'+(T.goalKg?' · goal '+r1(toDisp(T.goalKg))+' '+u:''))}
     ${row('profile',(P.sex==='f'?'Female':'Male')+' · '+P.age+' years · '+P.heightCm+' cm · weight in '+u)}
   </div></div>
-  <div class="sec">${sech('Training')}<div class="card list" style="padding:0;overflow:hidden">
+  <div class="sec">${sech('Training')}<div class="card list">
     ${row('training',Object.keys(blocks()).length?'Current block: '+esc(blocks()[S.training.current].program.name):'No training program yet')}
   </div></div>
-  <div class="sec">${sech('Getting data in')}<div class="card list" style="padding:0;overflow:hidden">
+  <div class="sec">${sech('Getting data in')}<div class="card list">
     ${row('health',hk?'Last burn imported: '+niceDate(hk):'Shortcut not set up yet')}
     ${row('chat','Shortcut prompt and steps')}
     ${row('usda',st.usdaKey?'Using your API key':'Using the shared demo key')}
   </div></div>
-  <div class="sec">${sech('Data')}<div class="card list" style="padding:0;overflow:hidden">
+  <div class="sec">${sech('Data')}<div class="card list">
     ${row('backup',ba===null?'Never backed up':ba?'Last backup '+shortDate(ymd(new Date(S.meta.lastBackup)))+', '+plural(ba,'day')+' ago':'Backed up today',ba===null||ba>=7)}
   </div></div>`;
 }
@@ -1387,7 +1459,7 @@ function vSettings(){
 let ctx={};
 function sheet(title,body,micro){
   dropReplace();ui.redate=null;
-  $('#sheet').innerHTML=`<div class="shh"><div><div class="micro" id="shmicro">${micro||''}</div><h2 class="ttl" id="shttl">${esc(title)}</h2></div><button class="x" data-a="close" aria-label="Close">✕</button></div><div class="shb">${body}</div>`;
+  $('#sheet').innerHTML=`<div class="shh"><div><div class="micro" id="shmicro">${micro||''}</div><h2 class="ttl" id="shttl">${esc(title)}</h2></div><button class="btn round" data-a="close" aria-label="Close">✕</button></div><div class="shb">${body}</div>`;
   document.body.classList.add('sheet');
 }
 function closeSheet(){dropReplace();ui.redate=null;ui.crossed=false;document.body.classList.remove('sheet');$('#sheet').innerHTML=''}
@@ -1404,7 +1476,7 @@ function drawPicker(){
   sheet(p.mode==='log'?p.slot:p.mode==='meal'?'Add ingredient':'USDA search',
     `<div class="stack"><p class="ans" id="pans">${p.mode==='log'?when():p.mode==='meal'?`Tap a food to add it to this ${what}.`:'Search USDA, then tap a food to save it.'}</p>${p.mode==='log'?`<div class="seg">${SLOTS.map(s=>`<button data-a="pslot" data-s="${s}" class="${p.slot===s?'on':''}">${s}</button>`).join('')}</div>`:''}${tabs.length?`<div class="seg">${tabs.map(([t,l])=>`<button data-a="ptab" data-t="${t}" class="${p.tab===t?'on':''}">${l}</button>`).join('')}</div>`:''}
     <div class="inline"><label class="field"><span class="micro">${p.tab==='usda'?'Search USDA, e.g. salmon':'Search'}</span><input class="inp txt" id="pq" value="${esc(p.q)}" autocomplete="off" enterkeyhint="search"></label>${p.tab==='usda'?'<button class="btn pri" data-a="usdaGo">Search</button>':''}</div>
-    <div class="card list" id="plist" style="padding:0;overflow:hidden">${list}</div>
+    <div class="card list" id="plist">${list}</div>
     <div id="pfoot">${pickerFoot(list)}</div></div>`,
     p.mode==='log'?title():p.mode==='meal'?(ctx.meal&&ctx.meal.kind==='recipe'?'Recipe builder':'Meal builder'):'Add to library');
   if(p.mode==='log')ui.redate=()=>{$('#pans').textContent=when();$('#shmicro').textContent=title()}; // in place: the search box keeps its focus
@@ -1412,7 +1484,7 @@ function drawPicker(){
 /* the picker's filled button is the first quick add; with none on screen it is the button under the list */
 function pickerFoot(list){
   const p=ctx.pick;if(p.tab==='usda')return '';
-  const quick=list.includes('class="q pri"');
+  const quick=list.includes(' q pri"');
   if(p.tab==='meals')return quick?'':'<button class="btn pri full" data-a="newMeal">New meal</button>';
   return `<button class="btn${quick?'':' pri'} full" data-a="newFood">New ingredient</button>`;
 }
@@ -1433,17 +1505,17 @@ function pickerList(){
 }
 function quickRow(f,pri){ // tap the name for the amount sheet, tap the button to log the last amount straight away
   const g=lastGrams(f.id),e=fromLast(f,g),k=Object.keys(S.log).sort().reverse().find(k=>entries(k).some(x=>x.foodId===f.id));
-  return `<div class="row split"><button class="main" data-a="pickFood" data-id="${esc(f.id)}"><span class="nm">${esc(f.name)}<small>${r0(g)} g${k?' on '+shortDate(k):''} · ${fmt(e.kcal)} kcal · P ${r0(e.p)} g</small></span></button><button class="q${pri?' pri':''}" data-a="quickFood" data-id="${esc(f.id)}" aria-label="Add ${r0(g)} g of ${esc(f.name)}">+ ${r0(g)} g</button></div>`;
+  return `<div class="row split"><button class="main" data-a="pickFood" data-id="${esc(f.id)}"><span class="nm">${esc(f.name)}${estChip(f)}<small>${r0(g)} g${k?' on '+shortDate(k):''} · ${fmt(e.kcal)} kcal · P ${r0(e.p)} g</small></span></button><button class="btn sm q${pri?' pri':''}" data-a="quickFood" data-id="${esc(f.id)}" aria-label="Add ${r0(g)} g of ${esc(f.name)}">+ ${r0(g)} g</button></div>`;
 }
 function quickMealRow(m,pri){
   const t=mealSum(m);
-  return `<div class="row split"><button class="main" data-a="pickMeal" data-id="${esc(m.id)}"><span class="nm">${esc(m.name)}<small>meal · ${plural(mealItems(m).length,'item')} · ${fmt(t.kcal)} kcal · P ${r0(t.p)} g</small></span></button><button class="q${pri?' pri':''}" data-a="quickMeal" data-id="${esc(m.id)}" aria-label="Add ${esc(m.name)}">+ 1×</button></div>`;
+  return `<div class="row split"><button class="main" data-a="pickMeal" data-id="${esc(m.id)}"><span class="nm">${esc(m.name)}<small>meal · ${plural(mealItems(m).length,'item')} · ${fmt(t.kcal)} kcal · P ${r0(t.p)} g</small></span></button><button class="btn sm q${pri?' pri':''}" data-a="quickMeal" data-id="${esc(m.id)}" aria-label="Add ${esc(m.name)}">+ 1×</button></div>`;
 }
 function openDays(){
   const es=entries(ui.date),on=shortDate(ui.date),first=S.days[0],tap=k=>`Tap a saved day to add all of it to ${shortDate(k)}.`;
   ctx.daysFrom=ui.date; // "Save as" keeps the day it names, also after midnight
   sheet('Usual days',`<div class="stack"><p class="ans" id="dans">${S.days.length?tap(ui.date):es.length?`Save ${on} to add it again in one tap.`:'No usual days yet. Log a full day, then save it here.'}</p>
-  <div class="card list" style="padding:0;overflow:hidden">${S.days.length?S.days.map(d=>{const t=sum(d.entries.map(e=>cloneEntry(e)));return `<div class="row split"><button class="main" data-a="dayLog" data-id="${esc(d.id)}"><span class="nm">${esc(d.name)}<small>${plural(d.entries.length,'item')} · ${pcf(t)}</small></span><span class="k">${fmt(t.kcal)}<small>kcal</small></span></button><button class="q" style="color:var(--warn)" data-a="dayDel" data-id="${esc(d.id)}" aria-label="Delete ${esc(d.name)}">✕</button></div>`}).join(''):'<div class="empty">No usual days saved yet.</div>'}</div>
+  <div class="card list">${S.days.length?S.days.map(d=>{const t=sum(d.entries.map(e=>cloneEntry(e)));return `<div class="row split"><button class="main" data-a="dayLog" data-id="${esc(d.id)}"><span class="nm">${esc(d.name)}<small>${plural(d.entries.length,'item')} · ${pcf(t)}</small></span><span class="k">${fmt(t.kcal)}<small>kcal</small></span></button><button class="btn round q" data-a="dayDel" data-id="${esc(d.id)}" aria-label="Delete ${esc(d.name)}">✕</button></div>`}).join(''):'<div class="empty">No usual days saved yet.</div>'}</div>
   ${es.length?`<div class="inline"><label class="field"><span class="micro">Save ${niceDate(ctx.daysFrom)} as</span><input class="txt" id="dn" placeholder="e.g. Training day" autocapitalize="sentences"></label><button class="btn pri" data-a="daySave">Save</button></div>`
     :first?`<button class="btn pri full" data-a="dayLog" data-id="${esc(first.id)}">Add ${esc(first.name)}</button>`:`<button class="btn pri full" data-a="add" data-slot="${slotNow()}">Log food</button>`}
   </div>`,'Whole day in one tap');
@@ -1488,7 +1560,7 @@ function openAmount(f,g){
   sheet(f.name,`<div class="stack"><div id="aout">${amtOut()}</div>
   <div class="seg" id="aunits">${unitBtns()}</div>
   <label class="field"><span class="micro" id="alab">${amtLabel()}</span><input id="amt" inputmode="decimal" value="${a.val}"></label>
-  <p class="note" style="margin:0">Per 100 g: ${fmt(f.kcal)} kcal · ${pcf1(f)}</p>
+  <p class="note">Per 100 g: ${fmt(f.kcal)} kcal · ${pcf1(f)}</p>
   <button class="btn pri full" data-a="amtOk">${p.mode==='meal'?(ctx.meal&&ctx.meal.kind==='recipe'?'Add to recipe':'Add to meal'):'Add to '+esc(p.slot)}</button>
   <button class="btn full" data-a="backPick">Back</button></div>`,p.mode==='meal'?'Ingredient':'Amount');
   ui.redate=()=>{$('#aout').innerHTML=amtOut()};
@@ -1498,7 +1570,7 @@ function unitBtns(){const a=ctx.amt;return [['g','Grams'],['oz','Ounces']].conca
 function amtGrams(){const a=ctx.amt,v=num(a.val);return a.unit==='g'?v:a.unit==='oz'?v*OZ:v*a.food.serving.g}
 function amtLabel(){const a=ctx.amt;return 'Amount ('+(a.unit==='g'?'g':a.unit==='oz'?'oz':esc(a.food.serving.label))+')'}
 const macroKv=(p,c,f)=>`<div class="card">${kv('Protein · Carbs · Fat',p+' g · '+c+' g · '+f+' g')}</div>`;
-function amtOut(){const g=amtGrams(),e=fromLast(ctx.amt.food,g),p=ctx.pick;return `<p class="ans" style="margin-bottom:8px">${r0(g)} g ${p.mode==='meal'?'has '+fmt(e.kcal)+' kcal.':`adds ${fmt(e.kcal)} kcal to ${p.slot} on ${shortDate(ui.date)}.`}</p>`+macroKv(r1(e.p),r1(e.c),r1(e.f))}
+function amtOut(){const g=amtGrams(),e=fromLast(ctx.amt.food,g),p=ctx.pick;return `<p class="ans" style="margin-bottom:12px">${r0(g)} g ${p.mode==='meal'?'has '+fmt(e.kcal)+' kcal.':`adds ${fmt(e.kcal)} kcal to ${p.slot} on ${shortDate(ui.date)}.`}</p>`+macroKv(r1(e.p),r1(e.c),r1(e.f))}
 /* meal logging */
 function openMealLog(m,sc){
   ctx.ml={meal:m,items:mealItems(m).map(i=>({foodId:i.foodId,g:r1(i.g*(sc||1)),base:i.g}))};drawMealLog();
@@ -1511,15 +1583,15 @@ function drawMealLog(){
   <button class="btn pri full" data-a="mlOk">Add to ${esc(ctx.pick.slot)}</button><button class="btn full" data-a="backPick">Back</button></div>`,'Log meal');
   ui.redate=()=>{$('#mlout').innerHTML=mlOut()};
 }
-function mlOut(){const t=sum(ctx.ml.items.map(i=>mkEntry(food(i.foodId),i.g)));return `<p class="ans" style="margin-bottom:8px">Adds ${fmt(t.kcal)} kcal to ${ctx.pick.slot} on ${shortDate(ui.date)}.</p>`+macroKv(r0(t.p),r0(t.c),r0(t.f))}
-const itemRow=(i,attr,rm)=>`<div class="mealitem"><label class="field"><span class="micro">${esc(food(i.foodId).name)} (g)</span><input inputmode="decimal" ${attr} value="${r1(i.g)}"></label>${rm!=null?`<button class="x" data-a="mealRm" data-i="${rm}" aria-label="Remove ${esc(food(i.foodId).name)}">✕</button>`:''}</div>`;
+function mlOut(){const t=sum(ctx.ml.items.map(i=>mkEntry(food(i.foodId),i.g)));return `<p class="ans" style="margin-bottom:12px">Adds ${fmt(t.kcal)} kcal to ${ctx.pick.slot} on ${shortDate(ui.date)}.</p>`+macroKv(r0(t.p),r0(t.c),r0(t.f))}
+const itemRow=(i,attr,rm)=>`<div class="mealitem"><label class="field"><span class="micro">${esc(food(i.foodId).name)} (g)</span><input inputmode="decimal" ${attr} value="${r1(i.g)}"></label>${rm!=null?`<button class="btn round" data-a="mealRm" data-i="${rm}" aria-label="Remove ${esc(food(i.foodId).name)}">✕</button>`:''}</div>`;
 /* entry edit */
 function openEntry(id){
   const e=entries(ui.date).find(x=>x.id===id);if(!e)return;ctx.entry=e;ctx.entryDay=ui.date; // an edit stays on its own day
   sheet(e.name,`<div class="stack"><p class="ans">${fmt(e.kcal)} kcal in ${e.slot} on ${shortDate(ui.date)}.</p><label class="field"><span class="micro">Amount eaten</span><input class="txt" id="ea" value="${esc(e.amt||'')}" placeholder="e.g. 8 oz chicken, 1 cup rice" autocapitalize="off"></label>
   <label class="field"><span class="micro">Grams (sets the macros)</span><input id="eg" inputmode="decimal" value="${r1(e.g)}"></label>
   <label class="field"><span class="micro">Meal</span><select id="es">${SLOTS.map(s=>`<option ${s===e.slot?'selected':''}>${s}</option>`).join('')}</select></label>
-  <div class="btns"><button class="btn dan" data-a="entryDel">Delete</button><button class="btn pri" data-a="entryOk">Save</button></div></div>`,'Logged food');
+  <div class="btns"><button class="btn" data-a="entryDel">Delete</button><button class="btn pri" data-a="entryOk">Save</button></div></div>`,'Logged food');
 }
 /* food editor */
 function openFood(f,ret){
@@ -1527,11 +1599,11 @@ function openFood(f,ret){
   const fld=(l,id,val,txt)=>`<label class="field"><span class="micro">${l}</span><input id="${id}" ${txt?'class="txt" autocapitalize="sentences"':'inputmode="decimal"'} value="${esc(val)}"></label>`;
   sheet(f?'Edit ingredient':'New ingredient',`<div class="stack"><p class="ans">Type the values from the label, then tap Save.</p>${fld('Name','fn',v.name,1)}
   <label class="field"><span class="micro">Values below are per (g)</span><input id="fper" inputmode="decimal" value="100"></label>
-  <p class="note" style="margin:0">Copying a package label? Type its serving size here, then its numbers.</p><div class="grid4">${fld('Kcal','fk',v.kcal)}${fld('Protein g','fp',v.p)}${fld('Carbs g','fc',v.c)}${fld('Fat g','ff',v.f)}</div>
+  <p class="note">Copying a package label? Type its serving size here, then its numbers.</p><div class="grid4">${fld('Kcal','fk',v.kcal)}${fld('Protein g','fp',v.p)}${fld('Carbs g','fc',v.c)}${fld('Fat g','ff',v.f)}</div>
   <div class="micro">Optional serving</div><div class="grid2">${fld('Name, e.g. egg','fsl',v.serving?v.serving.label:'',1)}${fld('Grams each','fsg',v.serving?v.serving.g:'')}</div>
   ${f?'<label class="field"><span class="micro">Past logs</span><select id="fpast"><option value="1">Update past entries too</option><option value="0">Future entries only</option></select></label>':''}
-  ${f&&(f.src==='seed'||f.src==='est')?`<p class="note" style="margin:0">${f.src==='seed'?'These are generic values.':'Claude estimated these values.'}</p>`:''}
-  <div class="btns">${f?'<button class="btn dan" data-a="foodDel">Delete</button>':''}<button class="btn pri" data-a="foodOk">Save</button></div></div>`,f&&f.src==='seed'?'Library · generic':f&&f.src==='est'?'Library · estimate':'Library');
+  ${f&&(f.src==='seed'||f.src==='est')?`<p class="note">${f.src==='seed'?'These are generic values.':'Claude estimated these values.'}</p>`:''}
+  <div class="btns">${f?'<button class="btn" data-a="foodDel">Delete</button>':''}<button class="btn pri" data-a="foodOk">Save</button></div></div>`,f&&f.src==='seed'?'Library · generic':f&&f.src==='est'?'Library · estimate':'Library');
 }
 /* meal editor */
 function openMeal(m){ctx.meal=m?{id:m.id,name:m.name,items:mealItems(m).map(i=>({...i}))}:{name:'',items:[]};drawMeal()}
@@ -1541,7 +1613,7 @@ function drawMeal(){
   <div>${m.items.length?m.items.map((i,ix)=>itemRow(i,`data-mi="${ix}"`,ix)).join(''):'<div class="empty">No ingredients yet.</div>'}</div>
   <button class="btn full" data-a="mealAdd">Add ingredient</button>
   <div class="card" id="mout">${mealOut()}</div>
-  <div class="btns">${m.id?'<button class="btn dan" data-a="mealDel">Delete</button>':''}<button class="btn pri" data-a="mealOk">Save meal</button></div></div>`,'Library');
+  <div class="btns">${m.id?'<button class="btn" data-a="mealDel">Delete</button>':''}<button class="btn pri" data-a="mealOk">Save meal</button></div></div>`,'Library');
 }
 function syncMeal(){
   const m=ctx.meal;if(!m)return;const n=$('#mn');if(n)m.name=n.value;
@@ -1570,8 +1642,8 @@ function drawRecipe(){
   <button class="btn full" data-a="mealAdd">Add ingredient</button>
   <div class="grid2"><label class="field"><span class="micro">Cooked weight (g)</span><input id="ry" inputmode="decimal" value="${m.yield||''}" placeholder="same as raw"></label><label class="field"><span class="micro">Portions (optional)</span><input id="rp" inputmode="decimal" value="${m.portions||''}"></label></div>
   <div class="card" id="mout">${mealOut()}</div>
-  <p class="note" style="margin:0">Weigh the batch without the pot. You then log it by cooked grams.${m.id?' For a new batch, change the cooked weight. Past entries keep their macros.':''}</p>
-  <div class="btns">${m.id?'<button class="btn dan" data-a="recipeDel">Delete</button>':''}<button class="btn pri" data-a="recipeOk">Save recipe</button></div></div>`,'Library · recipe');
+  <p class="note">Weigh the batch without the pot. You then log it by cooked grams.${m.id?' For a new batch, change the cooked weight. Past entries keep their macros.':''}</p>
+  <div class="btns">${m.id?'<button class="btn" data-a="recipeDel">Delete</button>':''}<button class="btn pri" data-a="recipeOk">Save recipe</button></div></div>`,'Library · recipe');
 }
 /* a box of typed or pasted text remembers the day it arrived, so a sheet left open over midnight reads
    "yesterday" and undated Health lines as they were meant. A new text, in an empty box or pasted over the old one, starts again */
@@ -1588,7 +1660,7 @@ function openWeigh(k){
   k=k||today();const w=S.weights[k],bf=bodyFat(k),ex=w!=null;
   sheet(ex?'Edit weigh-in':'Log weight',`<div class="stack"><p class="ans">${ex?`You weighed ${r1(toDisp(w))} ${wUnit()} on ${shortDate(k)}.`:'Enter your weight, then tap Save.'}</p><div class="grid2"><label class="field"><span class="micro">Date</span><input type="date" id="wd" value="${k}" max="${today()}"></label><label class="field"><span class="micro">Weight (${wUnit()})</span><input id="wv" inputmode="decimal" value="${ex?r1(toDisp(w)):''}"></label></div>
   <label class="field"><span class="micro">Body fat %, optional</span><input id="wf" inputmode="decimal" value="${bf!=null?r1(bf):''}"></label>
-  <div class="btns">${ex?`<button class="btn dan" data-a="delW" data-k="${k}">Delete</button>`:''}<button class="btn pri" data-a="saveW" data-src="wv" data-date="wd" data-fat="wf">Save</button></div>
+  <div class="btns">${ex?`<button class="btn" data-a="delW" data-k="${k}">Delete</button>`:''}<button class="btn pri" data-a="saveW" data-src="wv" data-date="wd" data-fat="wf">Save</button></div>
   <button class="btn full" data-a="paste">Paste from Health instead</button></div>`,ex?niceDate(k):'Weight');
   if(!ex){
     setTimeout(()=>{const i=$('#wv');if(i)i.focus()},50);
@@ -1602,21 +1674,21 @@ function openPaste(text){
   sheet('Paste',`<div class="stack"><p class="ans">Paste food or Health lines, check them, then add.</p><label class="field"><span class="micro">Log lines from Claude, or Health lines</span><textarea id="pl" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="lunch | chicken breast | 180 g&#10;dinner | salmon, baked | 170 g | kcal=350 p=37 c=0 f=21&#10;2026-10-11 active=612 resting=1890">${esc(ctx.paste.text)}</textarea></label>
   <div id="plout">${pasteOut()}</div>
   <div class="btns"><button class="btn sm" data-a="copyPrompt">Copy Shortcut prompt</button><button class="btn sm" data-a="healthManual">Enter burn</button></div>
-  <p class="note" style="margin:0">Pasted macros are used as given. Saved foods and meals without macros use yours. Other foods are saved as new estimates. Health lines update burn and weight.</p></div>`,'Add to '+niceDate(ui.date));
+  <p class="note">Pasted macros are used as given. Saved foods and meals without macros use yours. Other foods are saved as new estimates. Health lines update burn and weight.</p></div>`,'Add to '+niceDate(ui.date));
   ui.redate=()=>{$('#shmicro').textContent='Add to '+niceDate(ui.date);$('#plout').innerHTML=pasteOut()};
 }
 function pasteOut(){
   const txt=ctx.paste.text,items=parseLog(txt,ui.date,ctx.paste.day),ok=items.filter(i=>i.kind!=='err'),hs=readHealth(txt,ctx.paste.day);
   if(!items.length&&!hs.length)return (txt.trim()?'<div class="empty">No lines read. Food: slot | name | amount. Health: 2026-10-11 active=612 resting=1890</div>':'')+'<button class="btn pri full" data-a="plOk" disabled>Nothing to add yet</button>';
-  const tag={meal:'saved meal',food:'saved ingredient',new:'new · estimate'},t=sum(ok),u=wUnit();
+  const tag={meal:'saved meal',food:'saved ingredient',new:'new · <span class="chip sun">estimate</span>'},t=sum(ok),u=wUnit();
   const hrow=o=>`<div class="row"><span class="nm">Apple Health<small>${shortDate(o.k)}${o.active!=null||o.resting!=null?(o.active!=null?' · active '+fmt(o.active)+' kcal':'')+(o.resting!=null?' · resting '+fmt(o.resting)+' kcal':''):''}${o.kg!=null&&(o.active!=null||o.resting!=null)?' · weight '+r1(toDisp(o.kg))+' '+u:''}</small></span><span class="k">${o.active!=null||o.resting!=null?fmt((o.active||0)+(o.resting||0))+'<small>kcal '+(o.active!=null&&o.resting!=null?'burn':o.active!=null?'active':'resting')+'</small>':o.kg!=null?r1(toDisp(o.kg))+'<small>'+u+' weigh-in</small>':'<small>body</small>'}</span></div>`;
   const label=ok.length?'Add '+ok.length+' item'+(ok.length>1?'s':'')+' · '+fmt(t.kcal)+' kcal'+(hs.length?' + Health':''):hs.length?'Import Health data':'Nothing to add';
-  return `<div class="card list" style="padding:0;overflow:hidden;margin-bottom:12px">${items.map(i=>`<div class="row"><span class="nm">${esc(i.name)}<small class="${i.kind==='err'?'bad':''}">${i.kind==='err'?esc(i.msg):esc(i.slot)+(i.k!==ui.date?' · '+shortDate(i.k):'')+' · '+(i.kind==='meal'?i.scale+'×':(i.amt?esc(i.amt)+' · ':'')+r0(i.g)+' g')+' · '+pcf(i)+' · '+(i.own?'saved · pasted macros':tag[i.kind])}</small></span><span class="k">${i.kind==='err'?'<small>skipped</small>':fmt(i.kcal)+'<small>kcal</small>'}</span></div>`).join('')}${hs.map(hrow).join('')}</div>
+  return `<div class="card list" style="margin-bottom:16px">${items.map(i=>`<div class="row${i.kind==='err'?' err':''}"><span class="nm">${esc(i.name)}<small>${i.kind==='err'?esc(i.msg):esc(i.slot)+(i.k!==ui.date?' · '+shortDate(i.k):'')+' · '+(i.kind==='meal'?i.scale+'×':(i.amt?esc(i.amt)+' · ':'')+r0(i.g)+' g')+' · '+pcf(i)+' · '+(i.own?'saved · pasted macros':tag[i.kind])}</small></span><span class="k">${i.kind==='err'?'<small>skipped</small>':fmt(i.kcal)+'<small>kcal</small>'}</span></div>`).join('')}${hs.map(hrow).join('')}</div>
   <button class="btn pri full" data-a="plOk" ${ok.length||hs.length?'':'disabled'}>${label}</button>`;
 }
 async function openSnaps(){
   let sn=[];try{sn=await snapList();ui.snaps=sn}catch(e){}
-  sheet('Snapshots',`<div class="stack"><p class="ans">Restore replaces what is on this phone. You can undo it.</p><div class="card list" style="padding:0;overflow:hidden">${sn.length?sn.map(x=>`<button class="row" data-a="snapRestore" data-k="${esc(x.k)}"><span class="nm">${snapWhen(x)}<small>${x.why?esc(x.why):'automatic'} · ${plural(x.days,'day')} logged</small></span><span class="k">Restore</span></button>`).join(''):'<div class="empty">No snapshots yet. One is saved each day you use Fuel.</div>'}</div>
+  sheet('Snapshots',`<div class="stack"><p class="ans">Restore replaces what is on this phone. You can undo it.</p><div class="card list">${sn.length?sn.map(x=>`<button class="row" data-a="snapRestore" data-k="${esc(x.k)}"><span class="nm">${snapWhen(x)}<small>${x.why?esc(x.why):'automatic'} · ${plural(x.days,'day')} logged</small></span><span class="k act">Restore</span></button>`).join(''):'<div class="empty">No snapshots yet. One is saved each day you use Fuel.</div>'}</div>
   <button class="btn pri full" data-a="close">Keep what I have</button></div>`,'Backup');
 }
 async function copyText(text,msg,title){
@@ -1626,7 +1698,7 @@ async function copyText(text,msg,title){
 function flash(el){const o=el.textContent;el.textContent='✓';el.disabled=true;setTimeout(()=>{if(el.isConnected){el.textContent=o;el.disabled=false}},900)}
 let armed=null;
 const weightRange=()=>`Enter a weight from ${Math.ceil(toDisp(25))} to ${Math.floor(toDisp(320))} ${wUnit()}.`;
-function twoTap(el,key,label){if(armed===key){armed=null;return true}armed=key;el.dataset.orig=el.textContent;el.textContent=label;setTimeout(()=>{if(armed===key){armed=null;if(el.isConnected)el.textContent=el.dataset.orig}},3000);return false}
+function twoTap(el,key,label){if(armed===key){armed=null;return true}armed=key;el.dataset.orig=el.textContent;el.dataset.armed='1';el.textContent=label;setTimeout(()=>{if(armed===key){armed=null;if(el.isConnected){delete el.dataset.armed;el.textContent=el.dataset.orig}}},3000);return false}
 
 async function shareFile(name,text,type){ // share sheet on the phone, a download elsewhere; false if the sheet was dismissed
   const blob=new Blob([text],{type});
@@ -1828,6 +1900,7 @@ const A={
   },
   repOk(){doReplace()}
 };
+document.addEventListener('touchstart',()=>{},{passive:true}); // iOS shows a press (:active) only with this
 document.addEventListener('click',ev=>{const el=ev.target.closest('[data-a]');if(!el||el.disabled)return;rollDay();const fn=A[el.dataset.a];if(fn)fn(el.dataset,el)}); // a tap just after midnight saves to the new day
 document.addEventListener('input',ev=>{
   const t=ev.target;
@@ -1866,7 +1939,7 @@ setInterval(rollDay,1000); // while the app is open
 
 load();render();
 if('ResizeObserver' in window)new ResizeObserver(()=>document.documentElement.style.setProperty('--bar',$('#bar').offsetHeight+'px')).observe($('#bar'));
-if(window.addEventListener)window.addEventListener('resize',()=>{if(ui.tab==='progress'&&Math.min(520,window.innerWidth)-32!==chartW)render()}); // the chart is drawn at its real width
+if(window.addEventListener)window.addEventListener('resize',()=>{if(ui.tab==='progress'&&chartWidth()!==chartW)render()}); // the chart is drawn at its real width
 (navigator.storage&&navigator.storage.persist?navigator.storage.persist().catch(()=>{}):Promise.resolve()).then(snapInfo);
 if(fresh)snapList().then(sn=>{if(sn.length&&!hasData()){ui.recover=sn[0];if(ui.tab==='today'&&!document.body.classList.contains('sheet'))render()}}).catch(()=>{});
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});

@@ -29,6 +29,7 @@ test('with storage full, the bar shows and stays', async ({ context }) => {
   await expect(bar(page)).toContainText(NOT_SAVED);
   await expect(bar(page).getByRole('button', { name: 'Back up now' })).toBeInViewport();
   // The page moves down, so the bar does not cover the top of the screen.
+  await page.evaluate(() => window.scrollTo(0, 0)); // the tap on Paste may have scrolled
   await expect.poll(() => page.evaluate(() =>
     document.querySelector('.top').getBoundingClientRect().top - document.querySelector('#bar').getBoundingClientRect().bottom)).toBeGreaterThanOrEqual(0);
 

@@ -22,7 +22,6 @@ export { expect };
 export async function setUpPhone(context, { at } = {}) {
   await context.route('**/*', route => {
     const url = new URL(route.request().url());
-    if (url.hostname.startsWith('fonts.')) return route.fulfill({ contentType: 'text/css', body: '' });
     if (url.origin + '/' !== APP) {
       errors.push('unexpected request: ' + url.href);
       return route.abort();
@@ -53,6 +52,30 @@ export async function setUpPhone(context, { at } = {}) {
 
 export const tab = (page, name) => page.locator('nav').getByRole('button', { name }).click();
 export const entry = page => page.locator('button.row', { hasText: 'Test stew' });
+
+// Fills the phone with two made-up weeks up to `day`, which shows every kind of row, chip, bar and chart:
+// complete days, one day left open, burn, weigh-ins, body fat, saved meals, and a today with two meals empty.
+export const fill = (page, day) => page.evaluate(day => {
+  const food = name => S.foods.find(f => f.name.startsWith(name));
+  const make = (slot, list, group) => list.map(([name, g]) => mkEntry(food(name), g, slot, group));
+  const breakfast = () => make('Breakfast', [['Oats', 60], ['Raspberries', 100], ['Protein powder', 30]], 'Oats bowl');
+  const lunch = () => make('Lunch', [['Chicken', 227], ['Brown rice', 225]], 'Chicken and rice');
+  const dinner = () => make('Dinner', [['Ground beef', 300], ['Pasta', 300]], 'Beef and pasta');
+  for (let i = 14; i >= 1; i--) {
+    const k = addDays(day, -i), more = i % 4 === 3 ? 1500 : 500 + (i % 3) * 120;
+    S.log[k] = { entries: [...breakfast(), ...lunch(), ...dinner(), ...make('Snacks', [['Yogurt', more]])], complete: i !== 1 };
+    S.health[k] = { active: 620 + (i % 5) * 40, resting: 1850 };
+  }
+  for (let i = 27; i >= 0; i--) {
+    const k = addDays(day, -i);
+    S.weights[k] = 82 + i * 0.06 + (i % 3) * 0.25;
+    S.body[k] = { fat: 18 + i * 0.05 + (i % 2) * 0.3 };
+  }
+  S.log[day] = { entries: [...breakfast(), ...lunch()], complete: false };
+  S.targets.goalKg = 79;
+  save();
+  render();
+}, day);
 
 // Logs one made-up lunch of 400 kcal by pasting it.
 export async function pasteLine(page) {
