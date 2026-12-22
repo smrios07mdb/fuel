@@ -86,6 +86,16 @@ test('all sets at the top of the range: the next cycle shows the weight plus the
   expect(await values(page, 'Wobble press', 3)).toEqual(['', '', '']);
 });
 
+test('after a raise, ticking an empty set logs the target’s weight and reps', async ({ context }) => {
+  const page = await onTrain(context);
+  await log(page, 'Wobble press', [[40, 11], [40, 11], [40, 11]]);
+  await next(page);
+  await expect(reps(page, 'Wobble press', 1)).toHaveAttribute('placeholder', '7');
+  await tick(page, 'Wobble press', 1).click();
+  await expect(weight(page, 'Wobble press', 1)).toHaveValue('45');
+  await expect(reps(page, 'Wobble press', 1)).toHaveValue('7');
+});
+
 test('one set below the top: same weight, more reps, and ticking an empty set fills it in', async ({ context }) => {
   const page = await onTrain(context);
   await log(page, 'Wobble press', [[40, 11], [40, 10], [40, 11]]);

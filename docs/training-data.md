@@ -111,13 +111,19 @@ Sets done before the block, so its first cycle has something to work from. Each 
 
 ### Last time and targets
 
-The last time for an exercise is its newest logged sets in an earlier cycle of the same block, found by exercise id.
+The last time for an exercise is its newest logged sets in an earlier cycle of the same block, found by exercise id. A set is logged when it is ticked, or has both a weight and reps.
 
 - The programmed exercise looks at the same day only.
 - A swapped exercise looks at every day, also the other days of the current cycle.
 - Within a cycle the same day comes first, then days in order. On the same day the same slot comes first.
 
-The target comes from those sets and the slot's rule. Ticking a set fills its empty fields: the load from the target, else from last time; the reps from `setReps`, else from last time.
+The target comes from those sets and the slot's rule. A ticked set with blank reps has not reached `repsHigh`.
+
+Ticking a set fills its empty fields. The load comes from the target, else from last time. The reps are the first of these that gives a number:
+
+- What the target names: `repsLow` after a raise or a harder start, the slot's own reps for `fixed-reps`, one more than the best set for `reps`, `repsHigh` when no load was logged.
+- The set's `setReps`.
+- Last time.
 
 Warm-up loads are a percent of the heaviest load typed today, else of the target, else of last time.
 

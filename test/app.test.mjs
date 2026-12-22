@@ -1058,8 +1058,8 @@ async function withLogs(sets, { program = JSON.parse(PROGRAM_A), swaps = {} } = 
   delete program.history;
   program.cycles = [0, 1, 2].map(() => ({ plan: 'usual' }));
   await loadProgram(app, JSON.stringify(program));
-  const records = sets.map(([cycle, day, slot, exercise, lb, reps, set = 0]) =>
-    ({ block: 'made-up-a', cycle, day, slot, set, exercise, name: exercise, weight: Math.round(lb * 453.59237) / 1000, reps, done: true, date: null }));
+  const records = sets.map(([cycle, day, slot, exercise, lb, reps, set = 0, done = true]) =>
+    ({ block: 'made-up-a', cycle, day, slot, set, exercise, name: exercise, weight: Math.round(lb * 453.59237) / 1000, reps, done, date: null }));
   app.run(`Object.assign(S.training.blocks['made-up-a'], ${JSON.stringify({ sets: records, swaps })})`);
   return app;
 }
@@ -1094,4 +1094,39 @@ test('a rule with no load step asks for reps, and at the top for something harde
   Object.assign(program.plans.usual[0].slots[1], { repsLow: 10, repsHigh: 13 });
   const top = await withLogs([[0, 0, 1, 'teapot-row', 30, 13]], { program });
   assert.deepEqual(look(top, 1, 0, 1), { last: [[30, 13]], kind: 'harder' });
+});
+
+test('a ticked set with blank reps has not reached the top, so the weight stays', async () => {
+  const app = await withLogs([[0, 0, 0, 'wobble-press', 40, 11, 0], [0, 0, 0, 'wobble-press', 40, null, 1]]);
+  assert.deepEqual(look(app, 1, 0, 0), { last: [[40, 11], [40, null]], kind: 'more', fill: [40, 40] });
+});
+
+test('a set that was filled but never ticked is not part of the last time', async () => {
+  const app = await withLogs([[0, 0, 0, 'wobble-press', 40, 11, 0], [0, 0, 0, 'wobble-press', 65, null, 1, false], [0, 0, 0, 'wobble-press', 40, 11, 2]]);
+  assert.deepEqual(look(app, 1, 0, 0), { last: [[40, 11], [null, null], [40, 11]], kind: 'up', fill: [45, 45, 45] });
+});
+
+test('a tick takes the reps the target names, and last time’s only when it names none', async () => {
+  const ticked = async (rule, sets, extra = {}) => {
+    const program = JSON.parse(PROGRAM_A);
+    program.rules.flat = { kind: 'fixed-reps', text: 'Add to the heaviest.' };
+    Object.assign(program.plans.usual[0].slots[0], { rule }, extra);
+    const app = await withLogs(sets, { program });
+    app.run("ui.tr={b:'made-up-a',c:1,d:0};trFillSet(0,0)");
+    return app.json("S.training.blocks['made-up-a'].sets.find(x=>x.cycle===1).reps");
+  };
+  const press = reps => [[0, 0, 0, 'wobble-press', 40, reps]];
+  assert.equal(await ticked('climb', press(11)), 7, 'the low end of the range after a raise');
+  assert.equal(await ticked('flat', press(6), { reps: '8' }), 8, 'the slot’s fixed reps');
+  assert.equal(await ticked('steady', press(9)), 10, 'one more than the best set');
+  assert.equal(await ticked('climb', press(9)), 9, 'more reps names no number, so last time’s');
+});
+
+test('with a log on another day only, the first-time text says it is this day that has none', async () => {
+  const app = await withLogs([[0, 1, 0, 'wobble-press', 40, 9]]);
+  app.run("delete S.training.blocks['made-up-a'].program.history");
+  const text = (c, d) => app.run(`(()=>{const b=S.training.blocks['made-up-a'];ui.tr={b:'made-up-a',c:${c},d:${d}};const q=trSlot(b,${c},${d},0);return targetText(b,q,trLook(b,q).t)})()`);
+  assert.equal(text(1, 0), 'No log for this day yet. Pick a weight you can lift for the lowest reps.');
+  assert.equal(text(0, 0), 'No log for this day yet. Pick a weight you can lift for the lowest reps.', 'done on the other day this cycle');
+  assert.equal(text(0, 1), 'No history yet. Pick a weight you can lift for the lowest reps.', 'an exercise with no log at all');
 });
