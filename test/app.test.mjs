@@ -83,6 +83,25 @@ async function logByPaste(app, lines) {
   await app.tap('plOk');
 }
 
+const text = (app, sel) => app.run(`document.querySelector('${sel}').innerHTML`);
+const replaceOff = app => /data-a="repOk" disabled/.test(text(app, '#repfoot'));
+
+// Taps the button that replaces the data. There is no IndexedDB here, so a phone with data of its own backs up first.
+async function replace(app) {
+  if (replaceOff(app)) await app.tap('export');
+  await app.tap('repOk');
+}
+// Picks a file on Import. Nothing is replaced until the sheet's button is tapped.
+async function pickFile(app, contents) {
+  app.fire('change', { id: 'imp', files: [new File([contents], 'fuel-backup.json')], dataset: {} });
+  await app.reading;
+  await flush();
+}
+async function importFile(app, contents) {
+  await pickFile(app, contents);
+  await replace(app);
+}
+
 const todayTotals = app => app.json('sum(entries(today()))');
 const rounded = t => Object.fromEntries(Object.entries(t).map(([k, v]) => [k, Math.round(v * 10) / 10]));
 
@@ -131,8 +150,7 @@ test('a backup file restores the log on a phone with no data', async () => {
 
   const fresh = openApp();
   assert.deepEqual(todayTotals(fresh), { kcal: 0, p: 0, c: 0, f: 0 });
-  fresh.fire('change', { id: 'imp', files: [old.shared], dataset: {} });
-  await fresh.reading;
+  await importFile(fresh, await old.shared.text());
 
   const reloaded = openApp(fresh.localStorage);
   assert.deepEqual(rounded(todayTotals(reloaded)), LINES_TOTAL);
@@ -162,20 +180,20 @@ test('a delete happens at once and Undo brings it back, until a newer change', a
   assert.equal(app.run('S.targets.p'), 200);
 });
 
-test('erase asks first when no snapshot can be saved, and can be undone', async () => {
-  const app = openApp(); // no IndexedDB here, so there is no snapshot to fall back on
+test('erase shows what goes, waits for the tap, and can be undone', async () => {
+  const app = openApp();
   await logByPaste(app, LINES);
   await app.tap('tab', { t: 'settings' });
   await app.tap('sp', { p: 'backup' });
   await app.tap('reset');
-  assert.deepEqual(rounded(todayTotals(app)), LINES_TOTAL, 'the first tap only asks');
-  await app.tap('reset');
+  await flush();
+  assert.deepEqual(rounded(todayTotals(app)), LINES_TOTAL, 'opening the sheet changes nothing');
+  await replace(app);
   assert.deepEqual(todayTotals(app), { kcal: 0, p: 0, c: 0, f: 0 });
   await app.tap('undo');
   assert.deepEqual(rounded(todayTotals(app)), LINES_TOTAL);
 });
 
-const text = (app, sel) => app.run(`document.querySelector('${sel}').innerHTML`);
 const fill = (app, values) => { for (const [sel, v] of Object.entries(values)) app.run(`document.querySelector('${sel}').value = ${JSON.stringify(v)}`); };
 
 test('a settings screen keeps its first line up to date as fields are saved', async () => {
@@ -221,8 +239,7 @@ test('a backup imported over saved meals and targets can be undone', async () =>
   const app = openApp();
   app.run(`S.meals.push({ id: 'm1', name: 'Test bowl', items: [{ foodId: S.foods[0].id, g: 50 }] }); S.targets.kcal = 2000; save()`);
   const fresh = JSON.stringify(openApp().json('S'));
-  app.fire('change', { id: 'imp', files: [new File([fresh], 'fuel-backup.json')], dataset: {} });
-  await app.reading;
+  await importFile(app, fresh);
   assert.equal(app.run('S.targets.kcal'), 2600);
   await app.tap('undo');
   assert.equal(app.run('S.targets.kcal'), 2000);
@@ -264,8 +281,7 @@ test('undo and import keep their result on screen when the save fails', async ()
   app.run('S.targets.kcal = 2000; save()');
   const backup = JSON.stringify(openApp().json('S'));
   const free = fillUp(storage);
-  app.fire('change', { id: 'imp', files: [new File([backup], 'fuel-backup.json')], dataset: {} });
-  await app.reading;
+  await importFile(app, backup);
   assert.equal(app.run('S.targets.kcal'), 2600, 'the imported data, not the old data read back from storage');
   app.run('var back = keep(); S.targets.kcal = 1800; save(); back()');
   assert.equal(app.run('S.targets.kcal'), 2600);
@@ -327,8 +343,7 @@ test('the unreadable text can be saved as a file, and importing a backup ends th
   const other = memoryStorage();
   other.setItem('fuel.v1', DAMAGED);
   const second = openApp(other);
-  second.fire('change', { id: 'imp', files: [new File([JSON.stringify(openApp().json('S'))], 'fuel-backup.json')], dataset: {} });
-  await second.reading;
+  await importFile(second, JSON.stringify(openApp().json('S')));
   assert.equal(second.bar(), '');
   assert.equal(openApp(other).bar(), '');
   assert.equal(other.getItem('fuel.v1.unreadable'), DAMAGED);
@@ -341,8 +356,7 @@ test('unreadable text too large to copy can be saved as a file, and then saving 
   storage.setItem = (k, v) => { if (k.startsWith('fuel.v1.unreadable') && v === DAMAGED) throw new Error('full'); real(k, v); };
   const app = openApp(storage);
   const backup = JSON.stringify({ ...openApp().json('S'), targets: { kcal: 2000 } });
-  app.fire('change', { id: 'imp', files: [new File([backup], 'fuel-backup.json')], dataset: {} });
-  await app.reading;
+  await importFile(app, backup);
   await app.tap('retry');
   assert.equal(storage.getItem('fuel.v1'), DAMAGED, 'no copy, so not written over');
   assert.match(text(app, '#toast'), /Save the unreadable file first/);
@@ -370,7 +384,8 @@ test('kept copies can be saved and deleted on Backup, and erase says they remain
   assert.equal(await app.shared.text(), DAMAGED);
 
   await app.tap('reset');
-  await app.tap('reset');
+  await flush();
+  await replace(app);
   assert.match(text(app, '#toast'), /Unreadable data is still on Backup/);
   assert.equal(storage.getItem('fuel.v1.unreadable.1'), '[1]');
 
@@ -400,6 +415,166 @@ test('an empty past week leads to a day in that week, not to today', async () =>
   await app.tap('pv', { v: 'week' });
   assert.match(app.screen(), new RegExp(`data-a="goDay" data-k="${app.run('ui.week')}"`));
   assert.doesNotMatch(app.screen(), /data-a="navAdd"/);
+});
+
+const BAD_FILE = /This file cannot be used\. Nothing was changed\./;
+const ROWS = ['Food days', 'Food entries', 'Weigh-ins', 'Foods', 'Saved meals', 'Health days', 'Body days'];
+// The two columns of counts on the open sheet, as { row: [on this phone, after] }.
+const counts = app => Object.fromEntries([...app.sheet().matchAll(/<tr><th scope="row">(.*?)<\/th><td>(.*?)<\/td><td>(.*?)<\/td><\/tr>/g)]
+  .map(([, row, now, after]) => [row, [+now, +after]]));
+const BEFORE_AND_AFTER_ERASE = {
+  'Food days': [1, 0], 'Food entries': [2, 0], 'Weigh-ins': [1, 0], Foods: [16, 15], 'Saved meals': [4, 4], 'Health days': [1, 0], 'Body days': [1, 0],
+};
+async function usedPhone() {
+  const app = openApp();
+  await logByPaste(app, LINES);
+  app.clipboard = '2020-01-02 active=612 resting=1890 weight=180 lb fat=20';
+  await app.tap('paste');
+  return app;
+}
+
+test('import, restore and erase each show all seven counts before anything changes', async () => {
+  const app = await usedPhone();
+  const mine = app.localStorage.getItem('fuel.v1');
+  const empty = JSON.stringify(openApp().json('S'));
+  const open = {
+    import: () => pickFile(app, empty),
+    restore: async () => {
+      app.run(`ui.snaps = [{ k: 'auto-x', t: Date.now(), why: '', days: 0, data: ${JSON.stringify(empty)} }]; sheet('Snapshots', '<button data-a="snapRestore">x</button>')`);
+      await app.tap('snapRestore', { k: 'auto-x' });
+    },
+    erase: async () => { await app.tap('tab', { t: 'settings' }); await app.tap('sp', { p: 'backup' }); await app.tap('reset'); },
+  };
+  for (const [name, run] of Object.entries(open)) {
+    await run();
+    await flush();
+    assert.deepEqual(Object.keys(counts(app)), ROWS, name);
+    assert.deepEqual(counts(app), BEFORE_AND_AFTER_ERASE, name);
+    assert.equal(app.localStorage.getItem('fuel.v1'), mine, `${name}: nothing changes before the tap`);
+    await app.tap('close');
+    assert.equal(app.sheet(), '');
+    await app.tap('repOk').catch(() => {}); // a late tap after Cancel does nothing
+    assert.equal(app.localStorage.getItem('fuel.v1'), mine, `${name}: Cancel changes nothing`);
+  }
+});
+
+test('with no safety copy, the replace button stays off until a backup file is saved', async () => {
+  const app = await usedPhone();
+  await pickFile(app, JSON.stringify(openApp().json('S')));
+  assert.match(text(app, '#repfoot'), /No safety copy could be made\. Back up first\./);
+  assert.ok(replaceOff(app));
+  await app.tap('repOk');
+  assert.deepEqual(rounded(todayTotals(app)), LINES_TOTAL);
+
+  app.run(`navigator.share = async () => { throw Object.assign(new Error('closed'), { name: 'AbortError' }) }`);
+  await app.tap('export');
+  assert.ok(replaceOff(app), 'closing the share sheet saved no file');
+
+  app.run(`navigator.share = async () => {}`);
+  await app.tap('export');
+  assert.ok(!replaceOff(app));
+  await app.tap('repOk');
+  assert.deepEqual(todayTotals(app), { kcal: 0, p: 0, c: 0, f: 0 });
+});
+
+test('a damaged file is refused whole, and the log stays the same', async () => {
+  const app = await usedPhone();
+  app.run(`S.days.push({ id: 'd1', name: 'Test day', entries: entries(today()).map(({ id, ...e }) => e) }); save()`);
+  const good = app.localStorage.getItem('fuel.v1');
+  const key = app.run('today()');
+  const damage = {
+    'foods missing': j => { delete j.foods; },
+    'log missing': j => { delete j.log; },
+    'log is null': j => { j.log = null; },
+    'log is a list': j => { j.log = []; },
+    'a food without a name': j => { delete j.foods[3].name; },
+    'a food with text for kcal': j => { j.foods[3].kcal = '52'; },
+    'a serving without grams': j => { j.foods.find(f => f.serving).serving = { label: 'egg' }; },
+    'a recipe without items': j => { j.foods[0].recipe = {}; },
+    'a meal item without grams': j => { delete j.meals[0].items[0].g; },
+    'meals is not a list': j => { j.meals = {}; },
+    'a day without entries': j => { delete j.log[key].entries; },
+    'an entry that is null': j => { j.log[key].entries[1] = null; },
+    'an entry with no kcal': j => { j.log[key].entries[1].kcal = null; },
+    'an entry in no meal': j => { j.log[key].entries[0].slot = 'Brunch'; },
+    'a log day that is no date': j => { j.log.yesterday = j.log[key]; },
+    'a usual day with a damaged entry': j => { delete j.days[0].entries[0].g; },
+    'a weight that is text': j => { j.weights['2020-01-02'] = '81'; },
+    'a health day that is a number': j => { j.health['2020-01-02'] = 2500; },
+    'body fat that is text': j => { j.body['2020-01-02'].fat = 'x'; },
+    'a target that is text': j => { j.targets.kcal = '2600'; },
+    'settings that are a list': j => { j.settings = []; },
+    'another version': j => { j.v = 2; },
+    'a food id with markup': j => { j.foods[0].id = '"><img src=x onerror=alert(1)>'; },
+    'a meal id with markup': j => { j.meals[0].id = 'a"b'; },
+    'a meal item naming a food with markup': j => { j.meals[0].items[0].foodId = '<b>'; },
+    'a usual day id with markup': j => { j.days[0].id = '<b>'; },
+    'an entry id with markup': j => { j.log[key].entries[0].id = '"><img src=x onerror=alert(1)>'; },
+    'an entry naming a food with markup': j => { j.log[key].entries[0].foodId = '<b>'; },
+    'an unknown unit': j => { j.settings.unit = 'stone'; },
+    'a unit with markup': j => { j.settings.unit = '<img src=x onerror=alert(1)>'; },
+    'an unknown sex': j => { j.profile.sex = 'x'; },
+    'an unknown macro mode': j => { j.targets.mode = 'oz'; },
+    'an unknown goal': j => { j.targets.goal = 'shred'; },
+  };
+  const files = Object.entries(damage).map(([name, hurt]) => { const j = JSON.parse(good); hurt(j); return [name, JSON.stringify(j)]; });
+  files.push(['cut off half way', good.slice(0, good.length / 2)], ['not an object', '[1]'], ['empty', '']);
+  for (const [name, contents] of files) {
+    app.run(`document.querySelector('#toast').innerHTML = ''`);
+    await pickFile(app, contents);
+    assert.match(text(app, '#toast'), BAD_FILE, name);
+    assert.equal(app.sheet(), '', `${name}: no sheet opens`);
+    assert.equal(app.localStorage.getItem('fuel.v1'), good, name);
+  }
+  await pickFile(app, good);
+  assert.ok(counts(app)['Food days'], 'the undamaged file is accepted');
+});
+
+test('markup already in an id or the unit on this phone is written as text', async () => {
+  const app = await usedPhone();
+  const bad = '"><img src=x>';
+  app.run(`entries(today())[0].id = ${JSON.stringify(bad)}; S.foods[0].id = ${JSON.stringify(bad)}; S.meals[0].id = ${JSON.stringify(bad)}; S.settings.unit = ${JSON.stringify(bad)}; save()`);
+  for (const [tab, seg] of [['today'], ['foods', 'foods'], ['foods', 'meals'], ['progress'], ['settings']]) {
+    await app.tap('tab', { t: tab });
+    if (seg) await app.tap('seg', { s: seg });
+    assert.doesNotMatch(app.screen(), /<img/, `${tab} ${seg || ''}`);
+  }
+});
+
+test('erase and import still open on a phone whose saved log has a day without entries', async () => {
+  const saved = openApp().json('S');
+  saved.log = { '2020-01-02': { complete: false }, '2020-01-03': null };
+  saved.body = { '2020-01-02': null };
+  delete saved.meals[0].items;
+  const storage = memoryStorage();
+  storage.setItem('fuel.v1', JSON.stringify(saved));
+  const app = openApp(storage);
+  const empty = JSON.stringify(openApp().json('S'));
+  for (const [name, open] of Object.entries({
+    erase: async () => { await app.tap('tab', { t: 'settings' }); await app.tap('sp', { p: 'backup' }); await app.tap('reset'); },
+    import: () => pickFile(app, empty),
+  })) {
+    await open();
+    await flush();
+    assert.deepEqual(counts(app)['Food days'], [0, 0], name);
+    assert.deepEqual(counts(app)['Food entries'], [0, 0], name);
+    assert.deepEqual(counts(app)['Body days'], [0, 0], name);
+    await app.tap('close');
+  }
+  await importFile(app, empty);
+  assert.deepEqual(app.json('S.log'), {});
+});
+
+test('a backup from an older version, and one that names deleted foods, can still be imported', async () => {
+  const app = await usedPhone();
+  const j = app.json('S');
+  for (const k of ['days', 'meta', 'body']) delete j[k];
+  j.targets = { kcal: 2400, p: 180, c: 250, f: 70 };
+  j.foods = j.foods.filter(f => f.name !== 'Egg, whole'); // still named by a saved meal and a logged entry
+  const fresh = openApp();
+  await importFile(fresh, JSON.stringify(j));
+  assert.equal(fresh.run('S.targets.kcal'), 2400);
+  assert.deepEqual(rounded(todayTotals(fresh)), LINES_TOTAL);
 });
 
 test('every file the service worker caches for offline use exists', () => {
