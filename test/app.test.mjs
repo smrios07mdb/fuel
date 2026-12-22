@@ -1051,3 +1051,47 @@ test('a swapped-out exercise stays with its own slot, so no other slot can take 
   await app.tap('trOriginal', { s: '0' });
   assert.deepEqual(training(app).blocks['made-up-a'].swaps, {});
 });
+
+// Targets: which sets count as the last time, and what each rule asks for. Loads are in the program's unit.
+async function withLogs(sets, { program = JSON.parse(PROGRAM_A), swaps = {} } = {}) {
+  const app = openApp();
+  delete program.history;
+  program.cycles = [0, 1, 2].map(() => ({ plan: 'usual' }));
+  await loadProgram(app, JSON.stringify(program));
+  const records = sets.map(([cycle, day, slot, exercise, lb, reps, set = 0]) =>
+    ({ block: 'made-up-a', cycle, day, slot, set, exercise, name: exercise, weight: Math.round(lb * 453.59237) / 1000, reps, done: true, date: null }));
+  app.run(`Object.assign(S.training.blocks['made-up-a'], ${JSON.stringify({ sets: records, swaps })})`);
+  return app;
+}
+const look = (app, c, d, s) => app.json(`(()=>{const b=S.training.blocks['made-up-a'];ui.tr={b:'made-up-a',c:${c},d:${d}};
+  const{last,t}=trLook(b,trSlot(b,${c},${d},${s}));return{last:last&&last.sets.map(x=>[x.load,x.reps]),kind:t.kind,fill:t.fill}})()`);
+
+test('the programmed exercise looks back to the same day, past a cycle without it', async () => {
+  const app = await withLogs([[0, 0, 0, 'wobble-press', 40, 9], [1, 1, 0, 'wobble-press', 99, 9]]);
+  assert.deepEqual(look(app, 2, 0, 0), { last: [[40, 9]], kind: 'more', fill: [40] });
+});
+
+test('a swapped exercise looks at other days too, this cycle first, and takes the lowest slot there', async () => {
+  const swaps = { '2|0|1': 'sofa-lift' };
+  const app = await withLogs([[1, 0, 1, 'sofa-lift', 10, 9], [2, 1, 0, 'sofa-lift', 20, 9]], { swaps });
+  assert.deepEqual(look(app, 2, 0, 1).last, [[20, 9]]);
+  const program = JSON.parse(PROGRAM_A);
+  program.plans.usual[1].slots.push({ ...program.plans.usual[1].slots[0] });
+  const two = await withLogs([[1, 1, 1, 'sofa-lift', 77, 9], [1, 1, 0, 'sofa-lift', 33, 9]], { program, swaps });
+  assert.deepEqual(look(two, 2, 0, 1).last, [[33, 9]], 'not slot 1 just because the slot on screen is slot 1');
+});
+
+test('a set left blank between two logged ones keeps its place, and a target past the last set repeats it', async () => {
+  const app = await withLogs([[0, 0, 0, 'wobble-press', 40, 11, 0], [0, 0, 0, 'wobble-press', 50, 11, 2]]);
+  assert.deepEqual(look(app, 1, 0, 0), { last: [[40, 11], [null, null], [50, 11]], kind: 'up', fill: [45, 55, 55] });
+  assert.equal(app.run("trFill({fill:[45,55]},4)"), 55);
+});
+
+test('a rule with no load step asks for reps, and at the top for something harder', async () => {
+  const below = await withLogs([[0, 0, 1, 'teapot-row', 30, 9]]);
+  assert.equal(look(below, 1, 0, 1).kind, 'reps');
+  const program = JSON.parse(PROGRAM_A);
+  Object.assign(program.plans.usual[0].slots[1], { repsLow: 10, repsHigh: 13 });
+  const top = await withLogs([[0, 0, 1, 'teapot-row', 30, 13]], { program });
+  assert.deepEqual(look(top, 1, 0, 1), { last: [[30, 13]], kind: 'harder' });
+});

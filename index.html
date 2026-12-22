@@ -282,6 +282,23 @@ nav .fab svg{width:28px;height:28px}
 .set .tick:not(.on){border-style:dashed}
 .set .tick.on{background:var(--lime)}
 .ex .btns{margin-top:8px}
+.tg{margin:8px 0;font-weight:500;line-height:1.4}
+.step{margin:8px 0}
+.warm{margin-top:12px}
+.warmhead{display:flex;align-items:center;justify-content:flex-end;gap:10px;padding-bottom:4px}
+.warmhead .micro{margin-right:auto}
+.wrow{display:grid;grid-template-columns:44px minmax(0,1fr) var(--tap);align-items:center;gap:10px;padding:8px 0;border-top:var(--dash)}
+.wrow .wl{line-height:1.3}
+.wrow .wl small{display:block;font-size:var(--f-note);color:var(--muted)}
+.wtick:not(.on){border-style:dashed}
+.wtick.on{background:var(--lime)}
+.general{margin-bottom:16px;overflow-wrap:anywhere}
+.general h2{font-size:var(--f-title);line-height:1.2;margin:0}
+.general .note{margin:4px 0}
+.general .wrow{grid-template-columns:minmax(0,1fr) var(--tap)}
+.fold{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:var(--tap);text-align:left}
+.fold .chev{flex:none;width:12px}
+.fold[aria-expanded=true] .chev{transform:rotate(90deg)}
 .guide{margin:0;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
 
 /* sheets */
@@ -1479,6 +1496,137 @@ function trReplace(s,id){
     if(id===q.slot.exercise)delete b.swaps[k];else b.swaps[k]=id;
   });
 }
+/* ---------- targets ---------- */
+/* Loads are worked out in the program's unit, the one its steps, rounding and history are written in */
+const r2=n=>Math.round(n*100)/100;
+const inUnit=(unit,kg)=>r2(unit==='lb'?kg/KG_PER_LB:kg);
+const toKg=(unit,v)=>Math.round((unit==='lb'?v*KG_PER_LB:v)*1000)/1000;
+const shownLoad=(unit,v)=>unit===wUnit()?v:r2(toDisp(toKg(unit,v))); // a load in the program's unit, as the screen shows it
+/* the last time for the exercise now in a slot: the newest earlier cycle with a log of it. The programmed exercise
+   looks at the same day. A swapped one looks at every day, also the other days of this cycle. A block with no such
+   log falls back to the program's history */
+function trLast(b,c,d,q){
+  const unit=b.program.unit,swapped=q.id!==q.slot.exercise,found={};
+  for(const x of b.sets){
+    if(x.exercise!==q.id||x.set>=99||!(swapped?x.cycle<c||x.cycle===c&&x.day!==d:x.cycle<c&&x.day===d))continue;
+    const k=trKey(x.cycle,x.day,x.slot);(found[k]||(found[k]=[])).push(x);
+  }
+  const near=(x,y)=>y.cycle-x.cycle||(x.day!==d)-(y.day!==d)||x.day-y.day||(x.day===d&&x.slot!==q.s)-(y.day===d&&y.slot!==q.s)||x.slot-y.slot;
+  const best=Object.values(found).filter(a=>a.some(x=>x.done||x.weight!=null&&x.reps!=null)).sort((a,z)=>near(a[0],z[0]))[0];
+  if(!best){
+    const h=b.program.history&&hasKey(b.program.history,q.id)?b.program.history[q.id]:null;
+    return h&&{label:h.label,sets:h.sets.map(x=>({load:x.load??null,reps:x.reps??null}))};
+  }
+  const sets=[...Array(Math.max(...best.map(x=>x.set))+1)].map((_,i)=>{const x=best.find(y=>y.set===i)||{};
+    return {load:x.weight==null?null:inUnit(unit,x.weight),reps:x.reps??null}});
+  return {cycle:best[0].cycle,date:best.map(x=>x.date).filter(Boolean).sort()[0],sets};
+}
+const trStep=(b,q)=>hasKey(b.steps,q.id)?inUnit(b.program.unit,b.steps[q.id]):q.slot.step??null; // in the program's unit
+/* what to lift in cycle c: kind says why, fill holds the loads set by set, when there is one to put in */
+function trTarget(b,c,q,last){
+  if(!last)return {kind:'first'};
+  const rule=b.program.rules[q.slot.rule].kind,step=trStep(b,q),lo=q.slot.repsLow,hi=q.slot.repsHigh;
+  const loads=last.sets.map(x=>x.load),reps=last.sets.map(x=>x.reps).filter(n=>n!=null),known=loads.filter(n=>n!=null);
+  const max=known.length?Math.max(...known):null,fill=max===null?null:loads,plus=n=>n===null?null:r2(n+(step||0));
+  if(b.program.cycles[c].hold)return {kind:'hold',fill,max};
+  if(rule==='every-set'||rule==='fixed-reps'){
+    if(max===null)return {kind:'blank'};
+    return {kind:rule,step:step||0,fill:loads.map(rule==='every-set'?plus:()=>plus(max))};
+  }
+  const top=reps.length>0&&hi!=null&&reps.every(n=>n>=hi);
+  if(rule==='reps'||step===null){
+    if(top)return {kind:'harder',lo,hi};
+    const most=reps.length?Math.max(...reps):lo;
+    return {kind:'reps',aim:most==null?null:Math.min(hi??most+1,most+1),best:reps.length?most:null,fill,max};
+  }
+  if(max===null)return {kind:'more',hi};
+  return top?{kind:'up',step,lo,hi,fill:loads.map(n=>r2((n??max)+step))}:{kind:'more',step,hi,fill};
+}
+/* the load a target puts in set i: a set past the last logged one takes the last one's */
+const trFill=(t,i)=>t.fill?t.fill[i]??t.fill[t.fill.length-1]:null;
+function trLook(b,q){const v=ui.tr,last=trLast(b,v.c,v.d,q);return {last,t:trTarget(b,v.c,q,last)}}
+/* what a tick puts in the empty fields of set i */
+function trFillSet(s,i){
+  const v=ui.tr,b=blocks()[v.b],q=trSlot(b,v.c,v.d,s),{last,t}=trLook(b,q),was=(last&&last.sets[i])||{},x=trSet(s,i);
+  const load=trFill(t,i)??was.load,set=(q.slot.setReps||[])[i];
+  if(x.weight==null&&load!=null)x.weight=toKg(b.program.unit,load);
+  if(x.reps==null)x.reps=/^\s*\d+\+?\s*$/.test(set||'')?parseInt(set,10):was.reps??null;
+}
+function lastText(b,last){
+  if(!last)return '';
+  const unit=b.program.unit,sets=last.sets.filter(x=>x.load!=null||x.reps!=null),n=x=>x.reps??'?';
+  const load=x=>x.load==null?'no weight':shownLoad(unit,x.load)+' '+wUnit();
+  const what=!sets.length?'sets ticked, nothing typed'
+    :sets.every(x=>x.load==null)?sets.map(n).join(', ')+' reps'
+    :sets.every(x=>x.load===sets[0].load)?load(sets[0])+' × '+sets.map(n).join(', ')
+    :sets.map(x=>load(x)+' × '+n(x)).join(', ');
+  const from=last.cycle!=null?'cycle '+(last.cycle+1)+(last.date?' ('+niceDate(last.date)+')':''):last.label;
+  return 'Last time'+(from?', '+from:'')+': '+what;
+}
+function targetText(b,q,t){
+  const unit=b.program.unit,amount=n=>shownLoad(unit,n)+' '+wUnit();
+  const loads=t.fill?[...Array(q.need).keys()].map(i=>trFill(t,i)).filter(n=>n!=null).map(n=>shownLoad(unit,n)):[];
+  const at=loads.length?(new Set(loads).size>1?loads.join(', '):loads[0])+' '+wUnit():'';
+  switch(t.kind){
+    case 'first':return 'No history yet. Pick a weight you can lift for the lowest reps.';
+    case 'blank':return 'No weight logged last time. Pick a weight you can lift for the lowest reps.';
+    case 'hold':return 'Target: '+(at?at+', ':'')+'same as last time. This cycle holds your loads.';
+    case 'every-set':return `Target: ${at}, same reps. This exercise adds ${amount(t.step)} every time.`;
+    case 'fixed-reps':return `Target: ${at} × ${q.slot.reps} reps. That is ${amount(t.step)} more than your heaviest set last time.`;
+    case 'harder':return 'Target: make it harder'+(t.lo?`, then start again at ${t.lo} reps`:'')+`. Every set reached ${t.hi}.`;
+    case 'reps':return 'Target: '+(t.aim?t.aim+'+ reps a set':'more reps')+(t.max===null?'':' at '+amount(t.max))+'.'+(t.best===null?'':` Your best set last time had ${t.best}.`);
+    case 'up':return `Target: ${at} × ${t.lo} reps. Every set reached ${t.hi}, so add ${amount(t.step)}.`;
+    default:return !at?`Target: ${t.hi} reps on every set.`:`Target: ${at}, more reps than last time. Add ${amount(t.step)} once every set reaches ${t.hi}.`;
+  }
+}
+function targetHTML(b,q,t){
+  const empty=[...Array(q.rows).keys()].some(i=>!(q.logs[i]&&q.logs[i].weight!=null));
+  const can=t.fill&&t.fill.some(n=>n!=null);
+  return `<p class="tg">${esc(targetText(b,q,t))}</p>`+(can?`<button class="btn sm" data-a="trUse" data-s="${q.s}"${empty?'':' disabled'}>Use target</button>`:'');
+}
+/* ---------- warm-ups ---------- */
+/* the warm-up sets of a slot, from the program. Their loads come from what is typed today, else the target, else
+   the last time. null when the program gives the slot none */
+function trWarm(b,q,{last,t}){
+  const v=ui.tr,w=b.program.warmup||{},r=q.slot.warmups,k=trKey(v.c,v.d,q.s);
+  if(!r||!w.ramp)return null;
+  const n=clamp(hasKey(b.warmCounts,k)?b.warmCounts[k]:r.usual,r.min,r.max),steps=w.ramp[n]||[];
+  if(!steps.length&&r.min===r.max)return null;
+  const max=a=>{const found=a.filter(x=>x!=null);return found.length?Math.max(...found):null};
+  const base=max(q.logs.map(x=>x&&x.weight!=null?inUnit(b.program.unit,x.weight):null))??max(t.fill||[])??max(last?last.sets.map(x=>x.load):[]);
+  const load=percent=>{if(base===null)return null;const v=base*(percent/100),to=w.roundTo;return r2(to?Math.max(to,Math.round(v/to)*to):v)};
+  return {n,min:r.min,max:r.max,base,ticks:b.warmTicks[k]||[],sets:steps.map(x=>({percent:x.percent,reps:x.reps,load:load(x.percent)}))};
+}
+const wtick=(on,attrs,label)=>`<button class="btn round wtick${on?' on':''}" ${attrs} aria-pressed="${!!on}" aria-label="${label}">✓</button>`;
+function warmHTML(b,q,look){
+  const w=trWarm(b,q,look);if(!w)return '';
+  const name=esc(q.ex.name),unit=b.program.unit;
+  const arrow=(d,label,sign,can)=>`<button class="btn round" data-a="trWarmN" data-s="${q.s}" data-n="${d}" aria-label="${label}, ${name}"${can?'':' disabled'}>${sign}</button>`;
+  return `<div class="warm"><div class="warmhead"><span class="micro">Warm-up · ${plural(w.n,'set')}</span>${w.max>w.min?arrow(-1,'Fewer warm-up sets','−',w.n>w.min)+arrow(1,'More warm-up sets','+',w.n<w.max):''}</div>`
+    +w.sets.map((x,i)=>`<div class="wrow"><span class="micro">W${i+1}</span><span class="wl">${x.load===null?'':shownLoad(unit,x.load)+' '+wUnit()+' × '}${esc(x.reps)} reps<small>${x.percent}% of your working weight</small></span>${wtick(w.ticks[i],`data-a="trWarmTick" data-s="${q.s}" data-i="${i}"`,`${name} warm-up set ${i+1} done`)}</div>`).join('')
+    +(w.base===null&&w.sets.length?'<p class="note">Type a weight for set 1 to see the warm-up weights.</p>':'')+'</div>';
+}
+/* the general warm-up, once a workout. It folds away when every step that is not optional is ticked */
+function generalHTML(b){
+  const v=ui.tr,list=(b.program.warmup||{}).general||[],ticks=b.generalTicks[trKey(v.c,v.d)]||[];
+  if(!list.length)return '';
+  const did=list.filter((_,i)=>ticks[i]).length,done=list.every((g,i)=>g.optional||ticks[i]);
+  const open=(ui.warm||{})[trKey(v.b,v.c,v.d)]??!done;
+  return `<div class="card general"><h2><button class="fold" data-a="trGeneral" aria-expanded="${open}"><span>General warm-up</span><span class="chev" aria-hidden="true">›</span></button></h2>
+  <p class="note">${did} of ${list.length} done.</p>`
+    +(open?list.map((g,i)=>{const info=[g.amount,g.optional?'optional':''].filter(Boolean).join(' · ');
+      return `<div class="wrow"><span class="wl">${esc(g.text)}${info?`<small>${esc(info)}</small>`:''}</span>${wtick(ticks[i],`data-a="trGeneralTick" data-i="${i}"`,esc(g.text)+' done')}</div>`}).join(''):'')+'</div>';
+}
+/* a typed weight or load step changes targets and warm-up loads: redraw only those, so the keyboard stays */
+function trRefresh(){
+  const v=ui.tr,b=blocks()[v.b];
+  for(const q of trSlots(b,v.c,v.d)){
+    if(q.skip)continue;
+    const look=trLook(b,q),tg=$('#tg-'+q.s),wu=$('#wu-'+q.s);
+    if(tg)tg.innerHTML=targetHTML(b,q,look.t);
+    if(wu)wu.innerHTML=warmHTML(b,q,look);
+  }
+}
 const restText=n=>n<60?n+' sec':Math.floor(n/60)+(n%60?':'+z2(n%60):'')+' min';
 function exCard(b,q,all,move){ // move: set on the first card of each unit, when there is more than one unit
   const {s,slot,ex,logs,rows}=q,v=ui.tr,name=esc(ex.name),u=wUnit(),swapped=q.id!==slot.exercise;
@@ -1489,17 +1637,21 @@ function exCard(b,q,all,move){ // move: set on the first card of each unit, when
   const own=b.rest[q.id]||ex.rest,rest=own?restText(own):slot.restText||(slot.rest?restText(slot.rest):'');
   const open=!!(ui.notes||{})[trKey(v.b,v.c,v.d,s)],pair=slot.superset?all.filter(x=>x.s!==s&&x.slot.superset===slot.superset).map(x=>x.ex.name):[];
   const notes=[ex.cue,slot.note,'How to progress: '+b.program.rules[slot.rule].text].filter(Boolean);
+  const look=trLook(b,q),past=lastText(b,look.last),unit=b.program.unit;
+  const stepField=()=>{const usual=r2(toDisp(toKg(unit,slot.step))),own=hasKey(b.steps,q.id)?r2(toDisp(b.steps[q.id])):usual;
+    return `<label class="field step"><span class="micro">Load step (${u})</span><input data-step="${s}" inputmode="decimal" autocomplete="off" placeholder="${usual}" value="${own}"></label>`};
   const set=i=>{
-    const x=logs[i]||{},at=`data-s="${s}" data-i="${i}"`,val=n=>n==null?'':Math.round(n*100)/100;
+    const x=logs[i]||{},at=`data-s="${s}" data-i="${i}"`,val=n=>n==null?'':r2(n),was=(look.last&&look.last.sets[i])||{};
     return `<div class="set${x.done?' done':''}"><span class="micro">SET ${i+1}</span>
-    <input class="inp" id="w-${s}-${i}" data-tw="weight" ${at} inputmode="decimal" autocomplete="off" aria-label="Weight in ${u}, ${name} set ${i+1}" value="${x.weight==null?'':val(toDisp(x.weight))}">
-    <input class="inp" id="r-${s}-${i}" data-tw="reps" ${at} inputmode="numeric" autocomplete="off" aria-label="Reps, ${name} set ${i+1}" placeholder="${esc((slot.setReps||[])[i]||slot.reps)}" value="${val(x.reps)}">
+    <input class="inp" id="w-${s}-${i}" data-tw="weight" ${at} inputmode="decimal" autocomplete="off" aria-label="Weight in ${u}, ${name} set ${i+1}" placeholder="${was.load==null?'':shownLoad(unit,was.load)}" value="${x.weight==null?'':val(toDisp(x.weight))}">
+    <input class="inp" id="r-${s}-${i}" data-tw="reps" ${at} inputmode="numeric" autocomplete="off" aria-label="Reps, ${name} set ${i+1}" placeholder="${esc(was.reps??((slot.setReps||[])[i]||slot.reps))}" value="${val(x.reps)}">
     <button class="btn round tick${x.done?' on':''}" data-a="trTick" ${at} aria-pressed="${!!x.done}" aria-label="${name} set ${i+1} done">✓</button></div>`;
   };
   return `<div class="card ex" id="ex-${s}">${head(`<button class="exh" data-a="trNotes" data-s="${s}" aria-expanded="${open}"><span>${name}</span><span class="chev" aria-hidden="true">›</span></button>`)}
   <p class="note">${[plural(q.need,'set'),esc(slot.reps)+' reps',slot.effort?'effort '+esc(slot.effort):'',rest?'rest '+esc(rest):''].filter(Boolean).join(' · ')}</p>
   ${slot.flag?`<p class="note"><span class="chip sun">${esc(slot.flag)}</span></p>`:''}${slot.technique?`<p class="note">${esc(slot.technique)}</p>`:''}${pair.length?`<p class="note">Superset: take turns with ${esc(andList(pair))}.</p>`:''}
-  ${open?notes.map(t=>`<p class="note">${esc(t)}</p>`).join(''):''}
+  ${open?notes.map(t=>`<p class="note">${esc(t)}</p>`).join('')+(slot.step?stepField():''):''}
+  ${past?`<p class="note">${esc(past)}</p>`:''}<div id="tg-${s}">${targetHTML(b,q,look.t)}</div><div id="wu-${s}">${warmHTML(b,q,look)}</div>
   <div class="sethead" aria-hidden="true"><span></span><span class="micro">Weight (${u})</span><span class="micro">Reps</span><span></span></div>
   ${[...Array(rows).keys()].map(set).join('')}
   <div class="btns"><button class="btn sm" data-a="trAdd" data-s="${s}">Add set</button>${rows>1?`<button class="btn sm" data-a="trRemove" data-s="${s}">Remove set</button>`:''}<button class="btn sm" data-a="trSkip" data-s="${s}">Skip exercise</button>${trChoices(b,s).length?`<button class="btn sm" data-a="trSwap" data-s="${s}">Swap exercise</button>`:''}${swapped?`<button class="btn sm" data-a="trOriginal" data-s="${s}">Use original</button>`:''}</div></div>`;
@@ -1530,6 +1682,7 @@ function vTrain(){
     +(cy.note?`<p class="note" style="margin-bottom:12px">${esc(cy.note)}</p>`:'')
     +`<div class="days">${p.plans[cy.plan].map(chip).join('')}</div>`
     +(b.order[trKey(v.c,v.d)]?'<div class="btns reorder"><button class="btn sm" data-a="trOrderReset">Reset order</button></div>':'')
+    +generalHTML(b)
     +list.map(q=>exCard(b,q,list,moves[q.s])).join('')
     +(was.length?`<div class="sec">${sech('Logged before the plan changed')}<div class="card">${was.map(old).join('')}</div></div>`:'');
 }
@@ -2079,7 +2232,18 @@ const A={
   trGo(d){const el=['#w-','#r-'].map(x=>$(x+d.s+'-'+d.i));const to=el.find(x=>!x.value)||el[0];to.scrollIntoView({block:'center'});to.focus({preventScroll:true})},
   trNotes(d){const v=ui.tr,k=trKey(v.b,v.c,v.d,d.s);ui.notes={...ui.notes,[k]:!(ui.notes||{})[k]};render()},
   trGuide(){const p=blocks()[ui.tr.b].program;sheet('Program guide',`<div class="stack"><p class="guide">${esc(p.guide)}</p><button class="btn pri full" data-a="close">Done</button></div>`,esc(p.name))},
-  trTick(d){const x=trSlot(blocks()[ui.tr.b],ui.tr.c,ui.tr.d,+d.s).logs[+d.i];undoable(x&&x.done?'Set unchecked':'Set logged',()=>trToggle(+d.s,+d.i))},
+  trTick(d){const x=trSlot(blocks()[ui.tr.b],ui.tr.c,ui.tr.d,+d.s).logs[+d.i],on=!(x&&x.done);undoable(on?'Set logged':'Set unchecked',()=>{if(on)trFillSet(+d.s,+d.i);trToggle(+d.s,+d.i)})},
+  trUse(d){const v=ui.tr,b=blocks()[v.b],s=+d.s,q=trSlot(b,v.c,v.d,s),{t}=trLook(b,q);
+    undoable('Target filled in',()=>{for(let i=0;i<q.rows;i++){const load=trFill(t,i);if(load==null)continue;const x=trSet(s,i);if(x.weight==null)x.weight=toKg(b.program.unit,load)}})},
+  trWarmTick(d){const v=ui.tr,b=blocks()[v.b],k=trKey(v.c,v.d,d.s),a=b.warmTicks[k]||(b.warmTicks[k]=[]),i=+d.i;
+    while(a.length<i)a.push(false);
+    a[i]=!a[i];save();render()},
+  trWarmN(d){const v=ui.tr,b=blocks()[v.b],q=trSlot(b,v.c,v.d,+d.s),w=trWarm(b,q,trLook(b,q));
+    b.warmCounts[trKey(v.c,v.d,q.s)]=clamp(w.n+ +d.n,w.min,w.max);save();render()},
+  trGeneral(){const v=ui.tr,k=trKey(v.b,v.c,v.d),el=$('.general .fold');ui.warm={...ui.warm,[k]:el.getAttribute('aria-expanded')!=='true'};render()},
+  trGeneralTick(d){const v=ui.tr,b=blocks()[v.b],k=trKey(v.c,v.d),a=b.generalTicks[k]||(b.generalTicks[k]=[]),i=+d.i;
+    while(a.length<i)a.push(false);
+    a[i]=!a[i];save();render()},
   trAdd(d){const v=ui.tr,b=blocks()[v.b],q=trSlot(b,v.c,v.d,+d.s),k=trKey(v.c,v.d,q.s),last=q.logs[q.rows-1];
     if(b.cuts[k]>1)b.cuts[k]--;else if(b.cuts[k])delete b.cuts[k]; // a planned set that was removed comes back first
     trSet(q.s,q.rows).weight=last?last.weight:null;save();render()},
@@ -2119,6 +2283,12 @@ document.addEventListener('input',ev=>{
   else if(t.dataset.tw){ // a load or a rep count: kept as typed, without redrawing the field
     const x=trSet(+t.dataset.s,+t.dataset.i),n=/\d/.test(t.value)?num(t.value):null;
     x[t.dataset.tw]=n===null||t.dataset.tw==='reps'?n:Math.round(fromDisp(n)*1000)/1000;save();
+    if(t.dataset.tw==='weight')trRefresh();
+  }
+  else if(t.dataset.step){ // the load step belongs to the exercise, in kg like every load. Blank goes back to the program's
+    const v=ui.tr,b=blocks()[v.b],{id}=trSlot(b,v.c,v.d,+t.dataset.step),n=num(t.value);
+    if(n>0)b.steps[id]=Math.round(fromDisp(n)*1000)/1000;else delete b.steps[id];
+    save();trRefresh();
   }
   else if(t.id==='amt'){ctx.amt.val=t.value;$('#aout').innerHTML=amtOut()}
   else if(t.dataset.ml!=null){ctx.ml.items[+t.dataset.ml].g=num(t.value);$('#mlout').innerHTML=mlOut()}
