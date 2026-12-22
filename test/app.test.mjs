@@ -66,6 +66,7 @@ function openApp(localStorage = memoryStorage()) {
   app.json = code => JSON.parse(app.run(`JSON.stringify(${code})`));
   app.screen = () => find('#app').innerHTML;
   app.sheet = () => find('#sheet').innerHTML;
+  app.bar = () => find('#bar').innerHTML;
   app.fire = (type, target) => listeners[type].forEach(fn => fn({ target }));
   app.tap = async (action, data = {}) => {
     assert.ok(shows(`data-a="${action}"`), `no "${action}" button on screen`);
@@ -228,16 +229,108 @@ test('a backup imported over saved meals and targets can be undone', async () =>
   assert.ok(app.json('S.meals').some(m => m.name === 'Test bowl'));
 });
 
-test('a save that fails keeps its error on screen', async () => {
+const fillUp = storage => { // every write fails until the returned function is called
+  const real = storage.setItem;
+  storage.setItem = () => { throw new Error('full'); };
+  return () => { storage.setItem = real; };
+};
+const meals = app => app.json('S.meals.map(m => m.name)');
+
+test('a save that fails shows a bar until a save works', async () => {
   const storage = memoryStorage();
   const app = openApp(storage);
+  const before = meals(app);
   await app.tap('tab', { t: 'foods' });
   await app.tap('seg', { s: 'meals' });
   await app.tap('editMeal', { id: app.run('S.meals[0].id') });
-  storage.setItem = () => { throw new Error('full'); };
+  const free = fillUp(storage);
   await app.tap('mealDel');
-  assert.match(text(app, '#toast'), /Not saved/);
+  assert.match(app.bar(), /Not saved\. Your last change is only on this screen\./);
+  assert.match(app.bar(), /Try again[\s\S]*Back up now/);
   assert.doesNotMatch(text(app, '#toast'), /data-a="undo"/);
+  await app.tap('retry');
+  assert.match(app.bar(), /Not saved/, 'still full, so the bar stays');
+  assert.deepEqual(meals(openApp(storage)), before, 'nothing was written');
+
+  free();
+  await app.tap('retry');
+  assert.equal(app.bar(), '');
+  assert.deepEqual(meals(openApp(storage)), before.slice(1));
+});
+
+test('undo and import keep their result on screen when the save fails', async () => {
+  const storage = memoryStorage();
+  const app = openApp(storage);
+  app.run('S.targets.kcal = 2000; save()');
+  const backup = JSON.stringify(openApp().json('S'));
+  const free = fillUp(storage);
+  app.fire('change', { id: 'imp', files: [new File([backup], 'fuel-backup.json')], dataset: {} });
+  await app.reading;
+  assert.equal(app.run('S.targets.kcal'), 2600, 'the imported data, not the old data read back from storage');
+  app.run('var back = keep(); S.targets.kcal = 1800; save(); back()');
+  assert.equal(app.run('S.targets.kcal'), 2600);
+  free();
+  await app.tap('retry');
+  assert.equal(openApp(storage).run('S.targets.kcal'), 2600);
+});
+
+const DAMAGED = '{"v":1,"foods":[{"name":"Made up';
+
+test('saved data that cannot be read is kept, not written over', async () => {
+  const storage = memoryStorage();
+  storage.setItem('fuel.v1', DAMAGED);
+  const app = openApp(storage);
+  assert.equal(storage.getItem('fuel.v1'), DAMAGED, 'untouched by opening the app');
+  assert.equal(storage.getItem('fuel.v1.unreadable'), DAMAGED);
+  assert.match(app.bar(), /Your saved data could not be read\. It has been kept\./);
+  assert.match(app.bar(), /Restore a snapshot[\s\S]*Save the unreadable file/);
+
+  await logByPaste(app, LINES);
+  assert.equal(storage.getItem('fuel.v1.unreadable'), DAMAGED);
+  const reloaded = openApp(storage);
+  assert.deepEqual(rounded(todayTotals(reloaded)), LINES_TOTAL);
+  assert.match(reloaded.bar(), /could not be read/, 'still offered after a reload');
+
+  storage.setItem('fuel.v1', '[1]'); // damaged a second time
+  openApp(storage);
+  assert.equal(storage.getItem('fuel.v1.unreadable'), DAMAGED, 'the first copy stays');
+  assert.equal(storage.getItem('fuel.v1.unreadable.1'), '[1]');
+});
+
+test('unreadable data is not written over when storage has no room for a copy', async () => {
+  const storage = memoryStorage();
+  storage.setItem('fuel.v1', DAMAGED);
+  const real = storage.setItem;
+  storage.setItem = (k, v) => { if (k !== 'fuel.v1') throw new Error('full'); real(k, v); };
+  const app = openApp(storage);
+  await logByPaste(app, LINES);
+  assert.equal(storage.getItem('fuel.v1'), DAMAGED);
+  assert.match(app.bar(), /Not saved/);
+  assert.match(app.bar(), /could not be read/);
+
+  storage.setItem = real;
+  await app.tap('retry');
+  assert.equal(storage.getItem('fuel.v1.unreadable'), DAMAGED, 'copied before it is replaced');
+  assert.deepEqual(rounded(todayTotals(openApp(storage))), LINES_TOTAL);
+});
+
+test('the unreadable text can be saved as a file, and importing a backup ends the notice', async () => {
+  const storage = memoryStorage();
+  storage.setItem('fuel.v1', DAMAGED);
+  const app = openApp(storage); // no IndexedDB here, so there is no snapshot to offer
+  await app.tap('saveBad');
+  assert.equal(await app.shared.text(), DAMAGED);
+  assert.equal(app.bar(), '');
+  assert.equal(storage.getItem('fuel.v1.unreadable'), DAMAGED);
+
+  const other = memoryStorage();
+  other.setItem('fuel.v1', DAMAGED);
+  const second = openApp(other);
+  second.fire('change', { id: 'imp', files: [new File([JSON.stringify(openApp().json('S'))], 'fuel-backup.json')], dataset: {} });
+  await second.reading;
+  assert.equal(second.bar(), '');
+  assert.equal(openApp(other).bar(), '');
+  assert.equal(other.getItem('fuel.v1.unreadable'), DAMAGED);
 });
 
 test('an empty past week leads to a day in that week, not to today', async () => {
