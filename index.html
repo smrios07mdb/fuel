@@ -756,13 +756,13 @@ function findByName(list,name,fuzzy){ // exact first; then a single item whose w
   if(fuzzy==='near')return null; // lines with their own macros: never match a shorter generic name inside a branded one
   const b=list.filter(x=>{const n=toks(x.name);return n.every(w=>t.includes(w))});return b.length===1?b[0]:null;
 }
-function parseLog(text,base,day=today()){ // base: the day for lines with none. day: what "today" and "yesterday" in the text count from
+function parseLog(text,base,day=today()){ // base: the day for lines with none. day: what "yesterday" counts from. "today" is always the current day
   const out=[],N='(\\d+(?:[.,]\\d+)?)';let k=base;
   const mac=(s,keys)=>{const m=s.match(new RegExp('(?:^|[\\s,;])(?:'+keys+')\\s*[=:]\\s*'+N,'i'));return m?num(m[1]):null};
   for(let line of String(text).split(/\r?\n/)){
     line=line.replace(/[`*]/g,'').replace(/^\s*(?:[-•–]|\d+[.)])\s+/,'').trim();if(!line)continue;
     const dm=line.match(/^(?:date\s*[=:]?\s*)?(\d{4}-\d{2}-\d{2}|today|yesterday)\s*:?$/i);
-    if(dm){const v=dm[1].toLowerCase(),d=v==='today'?day:v==='yesterday'?addDays(day,-1):v;if(d<=today())k=d;continue}
+    if(dm){const v=dm[1].toLowerCase(),d=v==='today'?today():v==='yesterday'?addDays(day,-1):v;if(d<=today())k=d;continue}
     if(!line.includes('|'))continue;
     const parts=line.split('|').map(x=>x.trim());while(parts.length&&!parts[0])parts.shift();while(parts.length&&!parts[parts.length-1])parts.pop();
     if(!parts.length||/^[-: ]+$/.test(parts.join(''))||/^(slot|meal)$/i.test(parts[0]))continue;

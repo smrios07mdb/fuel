@@ -146,6 +146,20 @@ test('yesterday and an undated Health line keep their day in a sheet left open o
   expect(await logged(page, TUE)).toBe(0);
 });
 
+test('a today line in a sheet left open over midnight saves to the new day and says so', async ({ context }) => {
+  const page = await atNight(context);
+  await openPasteSheet(page);
+  await sheet(page).locator('#pl').fill(`today\n${STEW}`);
+  await passMidnight(page);
+  await expect(sheet(page)).toContainText('Add to Wed, Jan 16');
+  await expect(sheet(page).locator('#plout')).not.toContainText('Jan 15');
+  await sheet(page).getByRole('button', { name: 'Add 1 item · 400 kcal' }).click();
+  await expect(toast(page)).toContainText(SAVED);
+  await expect(date(page)).toContainText('Wed, Jan 16');
+  expect(await logged(page, WED)).toBe(1);
+  expect(await logged(page, TUE)).toBe(0);
+});
+
 test('text put in the box after midnight counts yesterday from the new day', async ({ context }) => {
   const page = await atNight(context);
   await openPasteSheet(page);
