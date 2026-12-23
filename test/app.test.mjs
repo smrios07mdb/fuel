@@ -2489,10 +2489,15 @@ test('the backup carries what was added, and watch entries can be dropped after 
   await app.tap('sp', { p: 'backup' });
   assert.match(app.screen(), /You brought back older data/);
 
+  // the restore was two days ago, so there is a time between it and the tap
+  const restored = app.run('S.replacedAt=Date.now()-2*DAY_MS');
   app.run('dropWatch()');
-  assert.ok(phone.lastPack().dropBefore > 0, 'the pack tells the watch');
-  arrive(app, phone, { ...meal('l2', app.run('today()')), at: Date.now() - 60000 });
+  assert.equal(phone.lastPack().dropBefore, restored, 'the pack tells the watch to drop what was made before the restore');
+  arrive(app, phone, { ...meal('l2', app.run('today()')), at: restored - 60000 });
   assert.equal(app.json('entries(today())').length, 0);
+  // made after the restore and before the tap: added, and the watch keeps it until then (WatchStore drops at < dropBefore)
+  arrive(app, phone, { ...meal('l3', app.run('today()')), at: restored + 60000 });
+  assert.equal(app.json('entries(today())').length, 1);
   assert.deepEqual(phone.inbox, []);
   assert.doesNotMatch(app.screen(), /You brought back older data/);
 });
@@ -2508,6 +2513,70 @@ test('nothing is added while data is being replaced, so the watch’s entries ar
   await replace(app);
   assert.equal(app.json('entries(today())').length, 1);
   assert.deepEqual(phone.inbox, []);
+});
+
+test('a set ticked on the phone after the watch unticked it stands when the older watch set arrives', async () => {
+  const phone = phoneInbox(), app = await watchWithProgram(phone);
+  arrive(app, phone, entryOf('o2', '2020-03-02', '18:05', 'unset', { key: KEY }));
+  await app.tap('tab', { t: 'train' });
+  await app.tap('trTick', { s: '0', i: '0' });
+  const mine = sets(app);
+  assert.equal(mine[0].early, undefined);
+  arrive(app, phone, setEntry('o1', '2020-03-02', '18:00', {}, 40, 3));
+  assert.deepEqual(sets(app), mine);
+});
+
+test('a weight from Health stands against an older watch weight and against its Undo', async () => {
+  const phone = phoneInbox(), app = watchApp(phone);
+  const day = app.run('today()'), mine = () => app.run(`S.weights['${day}']`);
+  const paste = async kg => { app.clipboard = `${day} weight=${kg}`; await app.tap('paste'); };
+  const weighed = (id, kg, at) => ({ ...entryOf(id, day, '00:00', 'weight', { kg }), at });
+  await paste(180);
+  const health = mine();
+  arrive(app, phone, weighed('p1', 70, Date.now() - 60000));
+  assert.equal(mine(), health, 'the older watch weight changes nothing');
+
+  arrive(app, phone, weighed('p2', 75, Date.now() + 1000));
+  assert.equal(mine(), 75);
+  await paste(182);
+  const newer = mine();
+  arrive(app, phone, entryOf('p3', day, '00:00', 'undo', { of: 'p2' }));
+  assert.equal(mine(), newer, 'the Undo on the watch leaves the Health weight');
+});
+
+test('a meal item edited on the phone stays when the watch undoes its entry', async () => {
+  const phone = phoneInbox(), app = watchApp(phone);
+  const day = app.run('today()'), two = meal('q1', day);
+  two.items = [two.items[0], { ...two.items[0], name: 'Test bread' }];
+  arrive(app, phone, two);
+  await app.tap('editEntry', { id: mealsOn(app, day)[0].id });
+  app.run("document.querySelector('#eg').value='150';document.querySelector('#es').value='Dinner';document.querySelector('#ea').value=''");
+  await app.tap('entryOk');
+  arrive(app, phone, entryOf('q2', day, '12:30', 'undo', { of: 'q1' }));
+  assert.deepEqual(mealsOn(app, day).map(e => [e.name, e.g, e.slot]), [['Test stew', 150, 'Dinner']]);
+});
+
+test('the pack names the day the Train tab would open on, not an earlier one left partly done', async () => {
+  const phone = phoneInbox(), app = watchApp(phone);
+  const program = JSON.parse(PROGRAM_A);
+  program.plans.usual.push({ ...program.plans.usual[1], name: 'Attic day' });
+  await loadProgram(app, JSON.stringify(program));
+  const day = app.run('today()');
+  const done = (id, d, slot, set, exercise) => ({ ...setEntry(id, day, '10:00', { day: d, slot, set, exercise }), at: Date.now() });
+  arrive(app, phone, done('t1', 0, 0, 0, 'wobble-press'), done('t2', 1, 0, 0, 'sofa-lift'), done('t3', 1, 0, 1, 'sofa-lift'));
+  app.run('sendPack()');
+  const { next, days } = phone.lastPack().program;
+  assert.deepEqual(next, { cycle: 0, day: 2 });
+  assert.deepEqual(next, app.json('(x => ({cycle: x.c, day: x.d}))(trStart(blocks()["made-up-a"]))'));
+  assert.deepEqual(days.filter(d => d.cycle === 0).map(d => d.day), [0, 1, 2], 'day 2 was trained today, so it goes too');
+});
+
+test('the pack says what stands without a weight the watch logged', async () => {
+  const phone = phoneInbox(), app = watchApp(phone);
+  app.run("S.weights['2030-01-01']=80;save()");
+  arrive(app, phone, entryOf('s1', '2030-01-02', '07:00', 'weight', { kg: 81 }));
+  app.run('sendPack()');
+  assert.deepEqual(phone.lastPack().weight, { day: '2030-01-02', kg: 81, from: 's1', before: { day: '2030-01-01', kg: 80 } });
 });
 
 // The pack is written by the page and read by the watch: apple/FuelCore decodes this same file.
@@ -2526,6 +2595,7 @@ test('the pack holds the targets, today, the meals and the days left, as the pag
 
   const [first] = pack.program.days;
   assert.deepEqual(pack.program.days.map(d => [d.cycle, d.day]), [[0, 0], [0, 1], [1, 0], [1, 1]], 'this cycle and the next');
+  assert.deepEqual(pack.program.next, { cycle: 0, day: 0 });
   const press = first.exercises[0];
   assert.equal(press.rest, 105);
   assert.equal(press.warmups.length, 2);

@@ -97,7 +97,7 @@ private struct TrainView: View {
                     VStack(alignment: .leading) {
                         Text(exercise.name)
                         Text(
-                            exercise.skipped
+                            watch.skipped(exercise, in: workout)
                                 ? "Skipped"
                                 : "\(watch.done(exercise, in: workout).count) of \(exercise.sets) sets done · \(exercise.reps) reps"
                         )

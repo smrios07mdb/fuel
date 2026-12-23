@@ -711,7 +711,7 @@ function lastSlot(slot,before){ // most recent earlier day with something logged
 function kcalByFood(days){const from=addDays(today(),-days+1),m={};for(const k of Object.keys(S.log))if(k>=from)for(const e of entries(k))m[e.foodId]=(m[e.foodId]||0)+e.kcal;return m}
 function genericFoods(){const m=kcalByFood(30);return S.foods.filter(isEst).sort((a,b)=>(m[b.id]||0)-(m[a.id]||0)||a.name.localeCompare(b.name))}
 function relog(f){ // push corrected macros into past entries (usual days recompute when logged)
-  let n=0;const fix=e=>{if(e.foodId!==f.id)return;e.name=f.name;e.kcal=f.kcal*e.g/100;e.p=f.p*e.g/100;e.c=f.c*e.g/100;e.f=f.f*e.g/100;n++};
+  let n=0;const fix=e=>{if(e.foodId!==f.id)return;e.name=f.name;e.kcal=f.kcal*e.g/100;e.p=f.p*e.g/100;e.c=f.c*e.g/100;e.f=f.f*e.g/100;delete e.from;n++};
   for(const k of Object.keys(S.log))entries(k).forEach(fix);
   return n;
 }
@@ -754,7 +754,7 @@ function readHealth(text,day=today()){ // lines: yyyy-MM-dd active=N resting=N w
 }
 function applyHealth(rows){ // returns {n: burn days, w: weigh-ins, b: body readings}
   let n=0,w=0,b=0;
-  for(const o of rows){if(o.kg!=null){S.weights[o.k]=o.kg;w++}if(o.active!=null||o.resting!=null){const h=S.health[o.k]||{active:0,resting:0};S.health[o.k]={active:o.active!=null?o.active:h.active||0,resting:o.resting!=null?o.resting:h.resting||0};n++}
+  for(const o of rows){if(o.kg!=null){S.weights[o.k]=o.kg;markWeighed(o.k);w++}if(o.active!=null||o.resting!=null){const h=S.health[o.k]||{active:0,resting:0};S.health[o.k]={active:o.active!=null?o.active:h.active||0,resting:o.resting!=null?o.resting:h.resting||0};n++}
     if(o.fat!=null||o.lean!=null){const x=S.body[o.k]={...(S.body[o.k]||{})};if(o.fat!=null)x.fat=o.fat;if(o.lean!=null)x.lean=o.lean;b++}}
   if(n||w||b)save();return {n,w,b};
 }
@@ -1517,12 +1517,12 @@ function addSetEntry(e){ // a set or an unset. The later of the two sides wins
     if(x.early&&e.kind==='set'){x.weight=e.weight??null;x.reps=e.reps??null;delete x.early}
     return;
   }
-  const fresh=!x;
+  const early=!x||x.early;
   if(x)delete x.early;
   if(!x)list.push(x={...(fits?{block,name:b.program.exercises[exercise].name}:{}),cycle,day:d,slot,set,exercise,weight:null,reps:null,done:false,date:null});
   if(e.kind==='unset'){
     if(fits)untickSet(b,x,e.at);else{x.done=false;x.date=null;delete x.at;x.off=e.at}
-    if(fresh)x.early=true;
+    if(early)x.early=true; // no set yet: its numbers are still to come
     return;
   }
   x.weight=e.weight??null;x.reps=e.reps??null;
@@ -1655,18 +1655,30 @@ function packDay(b,v){
 function packProgram(){ // every day left in this cycle and the next
   const id=S.training&&S.training.current,b=id&&blocks()[id];
   if(!b)return null;
-  const first=trStart(b).c;
-  return {block:id,name:b.program.name,days:trDays(b).filter(x=>(x.c===first||x.c===first+1)&&trOpen(b,x)).map(x=>packDay(b,{b:id,...x}))};
+  const next=trStart(b),k=today();
+  // a day trained today goes too when finished, so that a set taken back on the watch can show it again
+  const trained=x=>b.sets.some(y=>y.done&&y.date===k&&y.cycle===x.c&&y.day===x.d);
+  return {block:id,name:b.program.name,next:{cycle:next.c,day:next.d},
+    days:trDays(b).filter(x=>(x.c===next.c||x.c===next.c+1)&&trOpen(b,x)||trained(x)).map(x=>packDay(b,{b:id,...x}))};
+}
+function packWeight(){ // the newest. When the watch logged it, also what stands without it, for an Undo there
+  const w=latestWeight();
+  if(!w)return null;
+  const {from,was}=(S.weighed||{})[w.k]||{};
+  if(!from)return {day:w.k,kg:w.kg};
+  const earlier=Object.keys(S.weights).filter(k=>k<w.k).sort().pop();
+  const before=was!==undefined?{day:w.k,kg:was}:earlier?{day:earlier,kg:S.weights[earlier]}:null;
+  return {day:w.k,kg:w.kg,from,...(before?{before}:{})};
 }
 function makePack(){
-  const k=today(),T=S.targets,aim=(kcal,c)=>({kcal,p:T.p,c,f:T.f}),mark=(S.log[k]||{}).train,w=latestWeight();
+  const k=today(),T=S.targets,aim=(kcal,c)=>({kcal,p:T.p,c,f:T.f}),mark=(S.log[k]||{}).train;
   const meals=S.meals.map(m=>({name:m.name,items:mealItems(m).filter(i=>i.g>0).map(i=>packItem(mkEntry(food(i.foodId),i.g)))})).filter(m=>m.items.length);
   return {format:PACK_FORMAT,version:SYNC_VERSION,at:Date.now(),day:k,unit:wUnit(),
     targets:{rest:aim(T.kcal,T.c),train:T.trainOn?aim(trainKcal(),trainCarbs()):aim(T.kcal,T.c)},
     training:isTraining(k),...(mark===undefined?{}:{mark}),
     eaten:sum(entries(k)),
     saved:meals,recent:recentFoods().map(e=>({name:e.name,items:[packItem(e)]})),
-    weight:w?{day:w.k,kg:w.kg}:null,
+    weight:packWeight(),
     program:packProgram(),
     added:Object.keys(S.synced||{}),dropBefore:S.dropBefore||0};
 }
@@ -1700,8 +1712,9 @@ function watchSec(){
     +(replaced?`<p class="note">You brought back older data on ${shortDate(ymd(new Date(S.replacedAt)))}. Your watch may still send entries from before then, and they are added.</p><button class="btn full" data-a="dropWatch">Drop those watch entries</button>`:'')
     +'</div></div>';
 }
-function dropWatch(){ // the pack tells the watch to drop what waits; what is already in the inbox is dropped here
-  S.dropBefore=Date.now();delete S.replacedAt;save();addWaiting();sendPack();render();done('Waiting watch entries dropped');
+function dropWatch(){ // the pack tells the watch to drop what was made before then; what is in the inbox is dropped here
+  if(!S.replacedAt)return;
+  S.dropBefore=S.replacedAt;delete S.replacedAt;save();addWaiting();sendPack();render();done('Waiting watch entries dropped');
 }
 
 /* ---------- views ---------- */
@@ -2394,11 +2407,12 @@ function trSet(s,i){ // the record of set i in slot s of the day on screen, made
 /* a workout is one day of the program. A set ticked soon after its last tick joins it and takes its date, also past
    midnight. Later than that, the set is dated the day it is ticked, and the workout's start and end stay as they were */
 const SAME_WORKOUT=4*36e5;
+const byHand=x=>{delete x.from;delete x.early}; // changed on the phone: the watch's Undo and its older sets leave it
 const otherTicks=(b,x)=>b.sets.filter(y=>y!==x&&y.done&&y.cycle===x.cycle&&y.day===x.day); // the rest of its workout
 /* off says when a set was unticked, so an older tick from the watch does not put it back */
 function untickSet(b,x,at){
   const k=trKey(x.cycle,x.day);
-  x.done=false;x.date=null;delete x.at;delete x.from;x.off=at;
+  x.done=false;x.date=null;delete x.at;byHand(x);x.off=at;
   if(!otherTicks(b,x).length&&!(b.times[k]&&b.times[k].health))delete b.times[k]; // a workout the watch wrote to Health keeps its times
 }
 /* at is when the set was done and date the local day then. A tick on the phone is now; one from the watch can be late */
@@ -2411,7 +2425,7 @@ function tickSet(b,x,at,date){
   else if(t&&at<t.start&&t.start-at<=SAME_WORKOUT)t.start=at;
   else if(recent&&t&&at>t.end&&at-t.end<=SAME_WORKOUT)t.end=at;
   Object.assign(x,{done:true,at,date:(recent&&last.date)||date});
-  delete x.off;delete x.from;
+  delete x.off;byHand(x);
   let prev=x; // a set added late: the ones ticked within 4 hours after it belong to its workout, and take its date
   for(const y of others.filter(y=>y.at>at).sort((p,q)=>p.at-q.at)){if(y.at-prev.at>SAME_WORKOUT)break;y.date=x.date;prev=y}
 }
@@ -3236,7 +3250,7 @@ const A={
   mlScale(d){ctx.ml.items.forEach(i=>i.g=r1(i.base*+d.n));drawMealLog()},
   mlOk(){const l=ctx.ml,es=l.items.filter(i=>i.g>0).map(i=>mkEntry(food(i.foodId),i.g,ctx.pick.slot,l.meal.name));if(!es.length)return toast('Enter grams above 0 for one food.');const msg=savedMsg(ui.date,l.meal.name+' added');closeSheet();undoable(msg,()=>day(ui.date).entries.push(...es))},
   editEntry(d){openEntry(d.id)},
-  entryOk(){const e=ctx.entry,g=num($('#eg').value);if(g<=0)return toast('Enter grams above 0.');const back=keep(),k=g/e.g;e.kcal*=k;e.p*=k;e.c*=k;e.f*=k;e.g=g;e.slot=$('#es').value;const a=$('#ea').value.trim().slice(0,300);if(a)e.amt=a;else delete e.amt;save();closeSheet();render();done('Entry saved',back)},
+  entryOk(){const e=ctx.entry,g=num($('#eg').value);if(g<=0)return toast('Enter grams above 0.');const back=keep(),k=g/e.g;delete e.from;e.kcal*=k;e.p*=k;e.c*=k;e.f*=k;e.g=g;e.slot=$('#es').value;const a=$('#ea').value.trim().slice(0,300);if(a)e.amt=a;else delete e.amt;save();closeSheet();render();done('Entry saved',back)},
   entryDel(){const d=day(ctx.entryDay),old=d.entries,e=ctx.entry;d.entries=old.filter(x=>x.id!==e.id);save();closeSheet();render();done(e.name+' deleted',()=>{d.entries=old;save();render()})},
   complete(){const d=day(ui.date);if(!d.complete&&!d.entries.length)return toast('Log a food first, then mark the day complete.');d.complete=!d.complete;save();render();done(d.complete?'Day complete. It now counts toward calibration':'Day reopened')},
   copyPrev(){
@@ -3420,7 +3434,7 @@ const A={
   focusOff(){const {s}=ui.focus;ui.focus=null;render();const card=$('#ex-'+s);if(card)card.scrollIntoView({block:'start'})},
   focusStep(d){focusStep(+d.n)},
   trUse(d){const v=ui.tr,b=blocks()[v.b],s=+d.s,q=trSlot(b,v.c,v.d,s),{t}=trLook(b,q);
-    undoable('Target filled in',()=>{for(let i=0;i<q.rows;i++){const load=trFill(t,i);if(load==null)continue;const x=trSet(s,i);if(x.weight==null){x.weight=toKg(b.program.unit,load);delete x.from}}})},
+    undoable('Target filled in',()=>{for(let i=0;i<q.rows;i++){const load=trFill(t,i);if(load==null)continue;const x=trSet(s,i);if(x.weight==null){x.weight=toKg(b.program.unit,load);byHand(x)}}})},
   trWarmTick(d){const v=ui.tr,b=blocks()[v.b],k=trKey(v.c,v.d,d.s),a=b.warmTicks[k]||(b.warmTicks[k]=[]),i=+d.i;
     while(a.length<i)a.push(false);
     a[i]=!a[i];if(a[i])restStart(+d.s,i,true);save();render()},
@@ -3444,7 +3458,7 @@ const A={
     a[i]=!a[i];save();render()},
   trAdd(d){const v=ui.tr,b=blocks()[v.b],q=trSlot(b,v.c,v.d,+d.s),k=trKey(v.c,v.d,q.s),last=q.logs[q.rows-1];
     if(b.cutFor[k]===q.id){if(b.cuts[k]>1)b.cuts[k]--;else{delete b.cuts[k];delete b.cutFor[k]}} // a planned set that was removed comes back first
-    trSet(q.s,q.rows).weight=last?last.weight:null;save();render()},
+    const x=trSet(q.s,q.rows);x.weight=last?last.weight:null;byHand(x);save();render()},
   trRemove(d){const v=ui.tr,s=+d.s,q=trSlot(blocks()[v.b],v.c,v.d,s);if(q.rows<=1)return;
     undoable('Set removed',()=>{const b=blocks()[v.b],k=trKey(v.c,v.d,s);
       b.sets=b.sets.filter(x=>!(x.cycle===v.c&&x.day===v.d&&x.slot===s&&x.exercise===q.id&&x.set>=q.rows-1));
@@ -3480,7 +3494,7 @@ document.addEventListener('input',ev=>{
   else if(t.id==='hp')textDay(ctx.burn,t.value,ev);
   else if(t.dataset.tw){ // a load or a rep count: kept as typed, without redrawing the field
     const x=trSet(+t.dataset.s,+t.dataset.i),n=/\d/.test(t.value)?num(t.value):null;
-    x[t.dataset.tw]=n===null||t.dataset.tw==='reps'?n:Math.round(fromDisp(n)*1000)/1000;delete x.from;save();
+    x[t.dataset.tw]=n===null||t.dataset.tw==='reps'?n:Math.round(fromDisp(n)*1000)/1000;byHand(x);save();
     if(t.dataset.tw==='weight')trRefresh();
   }
   else if(t.dataset.step){ // the load step belongs to the exercise, in kg like every load. Blank goes back to the program's

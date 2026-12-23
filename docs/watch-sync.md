@@ -31,8 +31,8 @@ Both carry `format` and `version`, like backups do, inside the JSON and beside i
 - `at`, `day` (the phone's date), `unit`.
 - `targets: {rest, train}`, each `{kcal, p, c, f}`, with `training` and `mark` for `day`. Both targets travel, so the watch is right after midnight with the phone off.
 - `eaten`: the totals of `day`.
-- `saved` and `recent` meals, each `{name, items}`. `weight`: the newest, `{day, kg}`.
-- `program`: every day left in this cycle and the next, with warm-ups, rest times, last time, target, and what a tap on Done would log for each set. Loads are kg.
+- `saved` and `recent` meals, each `{name, items}`. `weight`: the newest, `{day, kg}`. When the watch logged it, also `from` (that entry's id) and `before`, the weight that stands without it, for an Undo on the watch.
+- `program`: `next`, the day the page's Train tab would open on, and every day left in that cycle and the next, plus any day trained today, with warm-ups, rest times, last time, target, and what a tap on Done would log for each set. Loads are kg.
 - `added`: the ids of the entries now in the data. This is the confirmation (below).
 - `dropBefore`: see "Phone restored from an older backup".
 
@@ -52,7 +52,7 @@ A pack is made after each save that worked, and only from data that opened. A bu
 - The fields by kind: `meal` has `slot`, `items` (each `foodId, name, g, kcal, p, c, f, amt?`) and `group` (the saved meal's name). `weight` has `kg`. `set` has `key, name, weight, reps`. `unset` and `skip` have `key`. `undo` has `of`. `workout` has `key, start, end, health`. An empty field is left out.
 - `health: true` on a workout says the watch wrote it to Health. The page keeps that on the workout's times, so the phone never writes it a second time.
 - A set's 4 hour rule (same workout, same date past midnight) is applied by the page from `at`, in `at` order.
-- `undo` names the `id` it undoes. If that entry has not been added yet, both are dropped, also when the undo arrives first. If it was added, the meal or set comes out, the weight goes back to what it was, a skipped exercise comes back. What was changed on the phone since stays. An `unset` has no undo: the watch sends the set again.
+- `undo` names the `id` it undoes. If that entry has not been added yet, both are dropped, also when the undo arrives first. If it was added, the meal or set comes out, the weight goes back to what it was, a skipped exercise comes back. What was changed on the phone since stays, also a meal item edited there: the edit ends its tie to the entry. An `unset` has no undo: the watch sends the set again.
 - Weights are kg. The pack says which unit to show.
 
 ## Adding entries on the phone
@@ -75,13 +75,13 @@ The watch sends an entry with `transferUserInfo` when it is made. It sends it ag
 | Entry for a slot the program no longer has | goes to `unfit`, as Bring in old data does. Never dropped silently |
 | Entry for a block the phone does not have | kept in the inbox and listed on the Backup screen |
 | Meal names a saved food deleted on the phone | still added: the entry carries its own kcal and grams |
-| Phone restored from an older backup | confirmed watch entries newer than the backup are gone with it. The watch is told to drop its waiting entries only if Sergio says so on the phone: Backup offers it after an import or restore, and the pack then carries `dropBefore` |
+| Phone restored from an older backup | confirmed watch entries newer than the backup are gone with it. The watch is told to drop its waiting entries only if Sergio says so on the phone: Backup offers it after an import or restore, and the pack then carries `dropBefore`, the time of the restore. Entries made after it are added as usual |
 | Watch erased or app reinstalled | waiting entries are lost. The watch shows the count that waits, so he can open the phone first |
 | Clocks differ, or he travels | `day` is the watch's local date. Nothing is re-dated |
 | Pack older than the entries the watch already holds | the watch keeps showing its own waiting numbers on top of the pack |
 
 ## What the watch may work out by itself
-Nothing about progression. Targets come from the pack. It does add up what is left today and which sets are done: the pack's numbers plus its own waiting entries, each counted once. For a day that depends on sets still waiting, the watch shows its own last numbers and "Target updates after sync" (already in the watch training task). If that proves annoying on the wrist, the fix is to let the phone app add entries in the background, not to copy the rules into Swift.
+Nothing about progression. Targets come from the pack. It does add up what is left today and which sets are done: the pack's numbers plus its own waiting entries, each counted once. A waiting undo of an entry the phone already has is taken off the pack's numbers, sets, skips and weight. An entry the phone once confirmed and no longer lists, after an erase or a restore, counts as nothing on the pack's day. The next workout is the pack's `next`, passed over only when the watch's own entries finish it. For a day that depends on sets still waiting, the watch shows its own last numbers and "Target updates after sync" (already in the watch training task). If that proves annoying on the wrist, the fix is to let the phone app add entries in the background, not to copy the rules into Swift.
 
 ## Tests without simulators
 The page's rules are tested in `test/app.test.mjs`, the two ends in `FuelCoreTests/SyncTests.swift`. `Fixtures/entries.json` is read by both: the Swift tests check the watch writes exactly that, and the Node tests add it.

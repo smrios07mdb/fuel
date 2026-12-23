@@ -100,6 +100,8 @@ public final class WatchStore {
         let added = Set(pack?.added ?? [])
         let undone = undone
         for item in stored where item.entry.kind == .meal && item.entry.day == day {
+            // Once in the phone's data and no longer listed: erased, or older data brought back. It never waits again.
+            if current != nil && item.confirmed && !added.contains(item.entry.id) { continue }
             let inTotal = current != nil && added.contains(item.entry.id)
             var sign = inTotal ? 0.0 : 1.0
             if let undo = undone[item.entry.id] {
@@ -130,14 +132,24 @@ public final class WatchStore {
             kcal: target.kcal - eaten.kcal, p: target.p - eaten.p, c: target.c - eaten.c, f: target.f - eaten.f)
     }
 
+    /// Entries the phone has that were undone here since: the pack still shows them.
+    private var takenBack: [Entry] {
+        let undone = Set(waiting.compactMap(\.of))
+        return stored.filter { $0.confirmed && undone.contains($0.entry.id) }.map(\.entry)
+    }
+
     /// The newest weight, the pack's or one that waits.
     public var lastWeight: Pack.Weight? {
         let undone = undone
+        var held = pack?.weight
+        if let from = held?.from, undone[from] != nil {
+            held = held?.before.map { Pack.Weight(day: $0.day, kg: $0.kg) }
+        }
         let mine = waiting.last { $0.kind == .weight && undone[$0.id] == nil }
-        if let mine, let kg = mine.kg, mine.day >= (pack?.weight?.day ?? "") {
+        if let mine, let kg = mine.kg, mine.day >= (held?.day ?? "") {
             return Pack.Weight(day: mine.day, kg: kg)
         }
-        return pack?.weight
+        return held
     }
 
     // MARK: The workout
@@ -146,6 +158,9 @@ public final class WatchStore {
     private func setsDone(on day: String? = nil) -> [Entry.Key: Bool] {
         let undone = undone
         var sets: [Entry.Key: Bool] = [:]
+        for entry in takenBack where entry.kind == .set {
+            if let key = entry.key { sets[key] = false }
+        }
         for entry in waiting where entry.kind == .set || entry.kind == .unset {
             guard let key = entry.key, undone[entry.id] == nil, day == nil || entry.day == day else { continue }
             sets[key] = entry.kind == .set
@@ -167,29 +182,46 @@ public final class WatchStore {
         return done
     }
 
-    /// The first workout of the pack that is not finished, by the pack or by what waits here.
+    /// Skipped in the pack or here, unless the skip was undone here.
+    public func skipped(_ exercise: Pack.Exercise, in workout: Pack.Workout) -> Bool {
+        guard let block = pack?.program?.block else { return exercise.skipped }
+        let slot = Entry.Key(block: block, cycle: workout.cycle, day: workout.day, slot: exercise.slot)
+        let undone = undone
+        if waiting.contains(where: { $0.kind == .skip && $0.key == slot && undone[$0.id] == nil }) { return true }
+        return exercise.skipped && !takenBack.contains { $0.kind == .skip && $0.key == slot }
+    }
+
+    /// The workout the pack names as next, passed over only when the entries here finish it. Which one is
+    /// next is the page's rule, so it is not worked out again.
     public var nextWorkout: Pack.Workout? {
         guard let program = pack?.program else { return nil }
         let undone = undone
         let mine = waiting.filter { undone[$0.id] == nil }
-        return program.days.first { workout in
+        func isOpen(_ workout: Pack.Workout) -> Bool {
             let finished = mine.contains {
                 $0.kind == .workout && $0.key?.block == program.block && $0.key?.cycle == workout.cycle
                     && $0.key?.day == workout.day
             }
             return !finished
-                && workout.exercises.contains { exercise in
-                    let skipped =
-                        exercise.skipped
-                        || mine.contains {
-                            $0.kind == .skip
-                                && $0.key
-                                    == Entry.Key(
-                                        block: program.block, cycle: workout.cycle, day: workout.day,
-                                        slot: exercise.slot)
-                        }
-                    return !skipped && done(exercise, in: workout).count < exercise.sets
+                && workout.exercises.contains {
+                    !skipped($0, in: workout) && done($0, in: workout).count < $0.sets
                 }
         }
+
+        // A set or a skip taken back here reopens its workout. With nothing done on a later one, that is
+        // where the page would go back to.
+        let back = (takenBack.filter { $0.kind == .set || $0.kind == .skip } + mine.filter { $0.kind == .unset })
+            .compactMap(\.key).filter { $0.block == program.block }
+        let reopened = program.days.indices.first { index in
+            let workout = program.days[index]
+            return back.contains { $0.cycle == workout.cycle && $0.day == workout.day } && isOpen(workout)
+                && !program.days[(index + 1)...].contains { later in
+                    later.exercises.contains { !done($0, in: later).isEmpty }
+                }
+        }
+        if let reopened { return program.days[reopened] }
+
+        let start = program.days.firstIndex { $0.cycle == program.next.cycle && $0.day == program.next.day } ?? 0
+        return (program.days[start...] + program.days[..<start]).first(where: isOpen)
     }
 }

@@ -215,6 +215,7 @@ A set:
 | `brought` | `true` on a set brought from an older tracker. It stays when the set is edited or ticked. Not there on other sets |
 | `off` | when the set was unticked, so an older tick from the watch does not put it back. Not there on a ticked set |
 | `from` | the watch entry that last logged the set (`docs/watch-sync.md`). Gone once the phone changes it |
+| `early` | `true` while an untick from the watch is here and its set has not arrived. Gone once the set arrives or the phone ticks, fills or types into it |
 
 Weights are always kg in storage. `unit` in a program only says how to read the file's loads: steps, rounding and history.
 

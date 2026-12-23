@@ -354,3 +354,135 @@ private func withFolders(_ body: (URL, URL) throws -> Void) throws {
         #expect(names.contains { $0.hasPrefix("inbox.unreadable-") })
     }
 }
+
+/// Stores the pack, as the watch app does when one arrives.
+private func give(_ watch: WatchStore, _ pack: Pack) throws {
+    try watch.receive(.pack(JSONEncoder().encode(pack)), now: noon)
+}
+
+private func entry(_ id: String, _ kind: Entry.Kind, _ key: Entry.Key, at date: Date = noon) -> Entry {
+    var entry = Entry(kind, at: date, timeZone: utc, id: id)
+    entry.key = key
+    return entry
+}
+
+/// Every set of a workout, ticked on the watch.
+private func finish(_ watch: WatchStore, _ workout: Pack.Workout) throws {
+    for exercise in workout.exercises {
+        for set in 0..<exercise.sets {
+            let key = Entry.Key(
+                block: "made-up-a", cycle: workout.cycle, day: workout.day, slot: exercise.slot, set: set,
+                exercise: exercise.exercise)
+            try watch.log(entry("f\(workout.cycle)\(workout.day)\(exercise.slot)\(set)", .set, key))
+        }
+    }
+}
+
+@Test func theNextWorkoutIsThePagesChoiceNotAnEarlierOneLeftPartlyDone() throws {
+    try withFolders { watchFolder, _ in
+        let watch = try WatchStore(folder: watchFolder, now: noon)
+        var pack = try madePack()
+        pack.program?.next = .init(cycle: 0, day: 1)  // day 0 is still open
+        try give(watch, pack)
+        let days = try #require(pack.program?.days)
+        #expect(watch.nextWorkout == days[1])
+        try finish(watch, days[1])
+        #expect(watch.nextWorkout == days[2])
+        try finish(watch, days[2])
+        try finish(watch, days[3])
+        #expect(watch.nextWorkout == days[0])  // then the one left behind, as on the phone
+    }
+}
+
+@Test func aConfirmedMealThePackNoLongerListsCountsAsNothing() throws {
+    try withFolders { watchFolder, _ in
+        let watch = try WatchStore(folder: watchFolder, now: noon)
+        var pack = try madePack()
+        try give(watch, pack)
+        try watch.log(meal("m1"))
+        try watch.log(meal("m2", kcal: 100))
+        pack.eaten.kcal = 1000
+        pack.added = ["m1", "m2"]
+        try give(watch, pack)
+        try watch.log(undo("u2", of: "m2"))
+
+        // Erased, or an older backup brought back: the total is without them and they are not listed.
+        pack.eaten.kcal = 500
+        pack.added = []
+        try give(watch, pack)
+        #expect(watch.eaten(on: today).kcal == 500)
+    }
+}
+
+@Test func anUndoneSetThePhoneAlreadyHasIsNotShownAsDone() throws {
+    try withFolders { watchFolder, _ in
+        let watch = try WatchStore(folder: watchFolder, now: noon)
+        var pack = try madePack()
+        try give(watch, pack)
+        try watch.log(set("s1", 1))
+        pack.program?.days[0].exercises[0].rows[1].done = true
+        pack.added = ["s1"]
+        try give(watch, pack)
+        let workout = try #require(watch.nextWorkout)
+        let press = workout.exercises[0]
+        #expect(watch.done(press, in: workout) == [0, 1])
+        try watch.log(undo("u1", of: "s1"))
+        #expect(watch.done(press, in: workout) == [0])
+    }
+}
+
+@Test func anUndoOfTheLastSetOfAWorkoutGoesBackToIt() throws {
+    try withFolders { watchFolder, _ in
+        let watch = try WatchStore(folder: watchFolder, now: noon)
+        var pack = try madePack()
+        try give(watch, pack)
+        let first = try #require(pack.program?.days[0])
+        try finish(watch, first)
+        // The phone added them all: the day is done there, and the next one is named.
+        for index in first.exercises.indices {
+            for row in 0..<first.exercises[index].sets { pack.program?.days[0].exercises[index].rows[row].done = true }
+        }
+        pack.program?.next = .init(cycle: 0, day: 1)
+        pack.added = watch.waiting.map(\.id)
+        try give(watch, pack)
+        #expect(watch.nextWorkout?.day == 1)
+        try watch.log(undo("u1", of: "f0000"))
+        #expect(watch.nextWorkout?.day == 0)
+    }
+}
+
+@Test func anUndoneSkipThePhoneAlreadyHasIsNotShownAsSkipped() throws {
+    try withFolders { watchFolder, _ in
+        let watch = try WatchStore(folder: watchFolder, now: noon)
+        var pack = try madePack()
+        try give(watch, pack)
+        try watch.log(entry("k1", .skip, Entry.Key(block: "made-up-a", cycle: 0, day: 0, slot: 1)))
+        pack.program?.days[0].exercises[1].skipped = true
+        pack.added = ["k1"]
+        try give(watch, pack)
+        let workout = try #require(watch.nextWorkout)
+        #expect(watch.skipped(workout.exercises[1], in: workout))
+        try watch.log(undo("u1", of: "k1"))
+        #expect(!watch.skipped(workout.exercises[1], in: workout))
+    }
+}
+
+@Test func anUndoneWeightThePhoneAlreadyHasGivesWayToTheOneBeforeIt() throws {
+    try withFolders { watchFolder, _ in
+        let watch = try WatchStore(folder: watchFolder, now: noon)
+        var pack = try madePack()
+        try give(watch, pack)
+        var weight = Entry(.weight, at: noon, timeZone: utc, id: "w1")
+        weight.kg = 81
+        try watch.log(weight)
+        var held = Pack.Weight(day: today, kg: 81)
+        held.from = "w1"
+        held.before = .init(day: "2029-12-31", kg: 80)
+        pack.weight = held
+        pack.added = ["w1"]
+        try give(watch, pack)
+        #expect(watch.lastWeight?.kg == 81)
+        try watch.log(undo("u1", of: "w1"))
+        #expect(watch.lastWeight == Pack.Weight(day: "2029-12-31", kg: 80))
+    }
+}

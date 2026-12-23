@@ -64,6 +64,10 @@
  "program": {
   "block": "made-up-a",
   "name": "Made-up block A",
+  "next": {
+   "cycle": 0,
+   "day": 0
+  },
   "days": [
    {
     "cycle": 0,

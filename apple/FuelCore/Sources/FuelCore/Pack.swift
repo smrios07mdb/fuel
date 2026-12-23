@@ -21,13 +21,31 @@ public struct Pack: Codable, Equatable, Sendable {
     }
 
     public struct Weight: Codable, Equatable, Sendable {
+        public struct Earlier: Codable, Equatable, Sendable {
+            public var day: String
+            public var kg: Double
+        }
+
         public var day: String
         public var kg: Double
+        /// The watch entry that logged it, and what stands without it, for an Undo here.
+        public var from: String?
+        public var before: Earlier?
+
+        public init(day: String, kg: Double) {
+            (self.day, self.kg) = (day, kg)
+        }
     }
 
     public struct Program: Codable, Equatable, Sendable {
+        public struct Position: Codable, Equatable, Sendable {
+            public var cycle, day: Int
+        }
+
         public var block, name: String
-        /// The days left in this cycle and the next, in order.
+        /// The workout the phone's Train tab would open on.
+        public var next: Position
+        /// The days left in that cycle and the next, and any trained today, in order.
         public var days: [Workout]
     }
 
