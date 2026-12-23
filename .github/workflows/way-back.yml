@@ -1,0 +1,35 @@
+name: Way back
+
+# Puts an earlier version of the site back. Run by hand, see README.md.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The tag to put back, such as before-version-71
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  back:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # the gh-pages branch and the tag of what it held
+      pages: write # asks for a build of the site
+    concurrency:
+      group: site # one change of the site at a time, together with publish.yml
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+      - run: bash .github/workflows/site.sh back "$TAG"
+        env:
+          TAG: ${{ inputs.tag }}
+      - run: bash .github/workflows/site.sh live "https://$GITHUB_REPOSITORY_OWNER.github.io/${GITHUB_REPOSITORY#*/}/"
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -1,0 +1,209 @@
+// Publishing and the way back, run for real on a throwaway repository with its own remote. Nothing leaves the machine.
+// Run: node --test test/site.test.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const SCRIPT = fileURLToPath(new URL('../.github/workflows/site.sh', import.meta.url));
+const workflow = name => readFileSync(new URL(`../.github/workflows/${name}`, import.meta.url), 'utf8');
+const EMPTY = "const BUILD={version:'',published:''};";
+// Nobody's own git settings, such as signing, reach these repositories.
+const env = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null',
+  GIT_AUTHOR_NAME: 'Made Up', GIT_AUTHOR_EMAIL: 'made-up@example.test', GIT_COMMITTER_NAME: 'Made Up', GIT_COMMITTER_EMAIL: 'made-up@example.test' };
+for (const name of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE']) delete env[name];
+
+// A main with three merges, and a gh-pages that was filled by hand with the first one, workflow files and all.
+// `refuses` is a rule of the remote, as the body of its update hook: $1 is the ref, $2 the old commit, $3 the new one.
+function made(t, refuses) {
+  const dir = mkdtempSync(join(tmpdir(), 'site-test-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const remote = join(dir, 'remote.git'), work = join(dir, 'work');
+  const git = (...args) => execFileSync('git', args, { cwd: work, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  execFileSync('git', ['init', '-q', '--bare', remote], { env });
+  execFileSync('git', ['init', '-q', '-b', 'main', work], { env });
+  git('remote', 'add', 'origin', remote);
+  mkdirSync(join(work, 'fonts'));
+  mkdirSync(join(work, '.github/workflows'), { recursive: true });
+  for (const f of ['sw.js', 'manifest.webmanifest', '.nojekyll', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'fonts/a.woff2', 'README.md', '.github/workflows/test.yml']) writeFileSync(join(work, f), f);
+  const merge = page => {
+    writeFileSync(join(work, 'index.html'), page);
+    git('add', '-A');
+    git('commit', '-q', '-m', 'a merge');
+    git('push', '-q', 'origin', 'main');
+    return git('rev-parse', 'HEAD');
+  };
+  const first = merge('<p>by hand</p>\n');
+  git('push', '-q', 'origin', 'main:gh-pages');
+  writeFileSync(join(work, '.github/workflows/test.yml'), 'changed since');
+  merge(`<p>two</p>\n${EMPTY}\n`);
+  merge(`<p>three</p>\n${EMPTY}\n`);
+  if (refuses) {
+    writeFileSync(join(remote, 'hooks/update'), `#!/bin/bash\n${refuses}\n`);
+    chmodSync(join(remote, 'hooks/update'), 0o755);
+  }
+  const at = ref => execFileSync('git', ['rev-parse', ref], { cwd: remote, env, encoding: 'utf8' }).trim();
+  return {
+    git, merge, first, at,
+    site: (...args) => spawnSync('bash', [SCRIPT, ...args], { cwd: work, env, encoding: 'utf8' }),
+    // Waits for the site, with stand-ins for curl and gh. `served` has the answer to each try, the last one again
+    // after that: a page, or null for an address that does not answer.
+    live(served, { build = 0 } = {}) {
+      const bin = mkdtempSync(join(dir, 'bin-')), log = join(bin, 'log');
+      served.forEach((page, i) => { if (page !== null) writeFileSync(join(bin, `page-${i + 1}`), page); });
+      writeFileSync(log, '');
+      writeFileSync(join(bin, 'curl'), `#!/bin/bash
+echo "curl $*" >>'${log}'
+n=$(grep -c ^curl '${log}'); [ "$n" -le ${served.length} ] || n=${served.length}
+while [ "$1" != -o ]; do shift; done
+[ -f '${bin}'/page-$n ] && cp '${bin}'/page-$n "$2" || exit 22
+`);
+      writeFileSync(join(bin, 'gh'), `#!/bin/bash\necho "gh $*" >>'${log}'\nexit ${build}\n`);
+      for (const name of ['curl', 'gh']) chmodSync(join(bin, name), 0o755);
+      const run = spawnSync('bash', [SCRIPT, 'live', 'https://made-up.example.test/app/'], { cwd: work, encoding: 'utf8',
+        env: { ...env, PATH: `${bin}:${env.PATH}`, GITHUB_REPOSITORY: 'made-up/app', TRIES: '4', PAUSE: '0' } });
+      const calls = readFileSync(log, 'utf8').trim().split('\n');
+      return { ...run, builds: calls.filter(c => c.startsWith('gh ')), tries: calls.filter(c => c.startsWith('curl ')) };
+    },
+    page: ref => execFileSync('git', ['show', `${ref}:index.html`], { cwd: remote, env, encoding: 'utf8' }),
+    files: ref => execFileSync('git', ['ls-tree', '-r', '--name-only', ref], { cwd: remote, env, encoding: 'utf8' }).trim().split('\n'),
+    tags: () => execFileSync('git', ['tag'], { cwd: remote, env, encoding: 'utf8' }).trim().split('\n').filter(Boolean),
+  };
+}
+const ok = run => { assert.equal(run.status, 0, run.stderr + run.stdout); return run; };
+
+test('publishing tags the replaced commit and puts the stamped page and the app files on the site', t => {
+  const r = made(t);
+  ok(r.site('publish'));
+  assert.deepEqual(r.tags(), ['before-version-3']);
+  assert.equal(r.at('before-version-3'), r.first);
+  assert.match(r.page('gh-pages'), /^<p>three<\/p>\nconst BUILD=\{version:'3',published:'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ'\};\n$/);
+  assert.deepEqual(r.files('gh-pages'), ['.nojekyll', 'fonts/a.woff2', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'index.html', 'manifest.webmanifest', 'sw.js']);
+  assert.equal(r.at('gh-pages^'), r.first, 'the branch moves forward, so its history stays');
+
+  const published = r.at('gh-pages');
+  ok(r.site('publish')); // the same run again
+  assert.equal(r.at('gh-pages'), published);
+  r.merge(`<p>four</p>\n${EMPTY}\n`);
+  ok(r.site('publish'));
+  assert.equal(r.at('before-version-4'), published);
+  r.git('checkout', '-q', 'HEAD^'); // an older merge whose tests ended later
+  ok(r.site('publish'));
+  assert.match(r.page('gh-pages'), /four/);
+});
+
+test('the way back restores a chosen tag, keeps what it replaced, and the next merge publishes again', t => {
+  const r = made(t);
+  ok(r.site('publish'));
+  const three = r.page('gh-pages');
+  r.merge(`<p>four</p>\n${EMPTY}\n`);
+  ok(r.site('publish'));
+  const four = r.at('gh-pages');
+
+  ok(r.site('back', 'before-version-4'));
+  assert.equal(r.page('gh-pages'), three);
+  assert.equal(r.at('gh-pages^'), four);
+  assert.equal(r.at(r.tags().find(x => x.startsWith('before-way-back-'))), four);
+  ok(r.site('back', 'before-version-3')); // from before the first publish
+  assert.equal(r.page('gh-pages'), '<p>by hand</p>\n');
+
+  const held = r.at('gh-pages');
+  for (const tag of ['before-version-99', 'main', '--all', 'before-$(id)']) {
+    assert.notEqual(r.site('back', tag).status, 0, tag);
+    assert.equal(r.at('gh-pages'), held);
+  }
+  r.merge(`<p>five</p>\n${EMPTY}\n`);
+  ok(r.site('publish'));
+  assert.match(r.page('gh-pages'), /five[\s\S]*version:'5'/);
+});
+
+test('a version put back and published again keeps both tags', t => {
+  const r = made(t);
+  ok(r.site('publish'));
+  ok(r.site('back', 'before-version-3'));
+  ok(r.site('publish'));
+  assert.match(r.page('gh-pages'), /three/);
+  assert.equal(r.at('before-version-3'), r.first);
+  assert.equal(r.page('before-version-3-2'), '<p>by hand</p>\n');
+});
+
+test('when GitHub refuses workflow files, the tag still holds the page and publishing goes on', t => {
+  // refuses any new ref whose commit holds workflow files, and any change to them on a branch
+  const r = made(t, `zero=0000000000000000000000000000000000000000
+now=$(git ls-tree -r "$3" -- .github)
+if [ "$2" = $zero ]; then [ -z "$now" ]; else [ "$now" = "$(git ls-tree -r "$2" -- .github)" ]; fi`);
+  ok(r.site('publish'));
+  assert.equal(r.page('before-version-3'), '<p>by hand</p>\n');
+  assert.ok(!r.files('before-version-3').some(f => f.startsWith('.github')));
+  assert.match(r.page('gh-pages'), /three/);
+  ok(r.site('back', 'before-version-3'));
+  assert.equal(r.page('gh-pages'), '<p>by hand</p>\n');
+});
+
+test('nothing is published when what it replaces cannot be tagged, or the page has no place for its version', t => {
+  const r = made(t, '[[ $1 != refs/tags/* ]]');
+  assert.notEqual(r.site('publish').status, 0);
+  assert.equal(r.at('gh-pages'), r.first);
+
+  const q = made(t);
+  q.merge('<p>no place</p>\n');
+  assert.notEqual(q.site('publish').status, 0);
+  assert.equal(q.at('gh-pages'), q.first);
+  assert.deepEqual(q.tags(), []);
+});
+
+test('the live step asks for a build and ends once the address serves the page on gh-pages', t => {
+  const r = made(t);
+  ok(r.site('publish'));
+  const page = r.page('gh-pages');
+  const run = ok(r.live([null, '<p>by hand</p>\n', page]));
+  assert.deepEqual(run.builds, ['gh api --silent --method POST repos/made-up/app/pages/builds']);
+  assert.equal(run.tries.length, 3);
+  assert.match(run.tries[0], /https:\/\/made-up\.example\.test\/app\/\?at=\d+ /); // past any kept copy
+  ok(r.site('back', 'before-version-3'));
+  assert.equal(ok(r.live([page, '<p>by hand</p>\n'])).tries.length, 2, 'after a way back it waits for the older page');
+});
+
+test('the live step fails when the address never serves the page', t => {
+  const r = made(t);
+  ok(r.site('publish'));
+  const page = r.page('gh-pages');
+  for (const served of ['<p>by hand</p>\n', page.trimEnd(), null]) {
+    const run = r.live([served]);
+    assert.equal(run.status, 1);
+    assert.equal(run.tries.length, 4);
+    assert.match(run.stderr, /does not serve what is on gh-pages yet/);
+  }
+});
+
+test('a refused build request does not stop the wait', t => {
+  const r = made(t);
+  ok(r.site('publish'));
+  const run = ok(r.live(['<p>by hand</p>\n', r.page('gh-pages')], { build: 1 }));
+  assert.equal(run.builds.length, 1);
+  assert.equal(run.tries.length, 2);
+  assert.equal(r.live(['<p>by hand</p>\n'], { build: 1 }).status, 1);
+});
+
+test('the real page is stamped in one place, and nothing else in it changes', () => {
+  const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const stamped = execFileSync('bash', [SCRIPT, 'stamp', '71', '2030-01-15T15:12:00Z'], { input: page, encoding: 'utf8' });
+  assert.equal(stamped, page.replace(EMPTY, "const BUILD={version:'71',published:'2030-01-15T15:12:00Z'};"));
+  assert.notEqual(stamped, page);
+});
+
+test('the site is changed only after both tests pass on a push to main, or by hand', () => {
+  const publish = workflow('publish.yml'), back = workflow('way-back.yml');
+  assert.match(publish, /\non:\n  push:\n    branches: \[main\]\n\n/);
+  assert.match(publish, /  test:\n    uses: \.\/\.github\/workflows\/test\.yml\n/);
+  assert.match(publish, /  browser:\n    uses: \.\/\.github\/workflows\/browser\.yml\n/);
+  assert.match(publish, /  publish:\n    needs: \[test, browser\]\n    runs-on/); // no "if", which could run it after a failure
+  assert.match(back, /\non:\n  workflow_dispatch:\n/);
+  for (const text of [publish, back]) {
+    assert.match(text, /group: site /);
+    assert.doesNotMatch(text, /run: .*\$\{\{/, 'an input never becomes part of a command');
+  }
+});

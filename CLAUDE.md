@@ -4,8 +4,9 @@ The app is called mTOR. Fuel is its old name; the repo and the site address keep
 
 ## Commands
 
-- Test: `node --test test/app.test.mjs` (Node 24, as in CI; nothing to install). CI runs it on pull requests, unless only text no test reads changed, and nightly on main.
-- Browser test: `cd test/browser && npm ci && npx playwright install webkit && npm test`. Opens the app in WebKit on made-up data; CI runs it on pull requests, unless only text it does not read changed, and nightly on main. The app itself stays one `index.html` with no build step.
+- Test: `node --test test/app.test.mjs test/site.test.mjs` (Node 24, as in CI; nothing to install). CI runs it on pull requests, unless only text no test reads changed, on every push to main, and nightly.
+- A push to main runs this test and the browser test. If both pass, it publishes the site (`.github/workflows/publish.yml`).
+- Browser test: `cd test/browser && npm ci && npx playwright install webkit && npm test`. Opens the app in WebKit on made-up data; CI runs it on pull requests, unless only text it does not read changed, on every push to main, and nightly. The app itself stays one `index.html` with no build step.
 
 ## iPhone and Watch apps (`apple/`)
 
