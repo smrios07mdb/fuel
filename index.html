@@ -776,7 +776,7 @@ const healthMsg=r=>'Imported '+[r.n?r.n+' day'+(r.n>1?'s':'')+' of burn':'',r.w?
    of that day, and the app answers later with fuelHealthRead. A browser has no fuelHealth and keeps the Shortcut.
    'connected' is about this phone, so it stays out of the data. The time of the last read is in the data, with what the
    first read changed. Data without them, such as a restored backup file, gets a first read again: a safety copy, then
-   every day since its first burn, so the Shortcut's sums and Health's totals are never mixed */
+   every day since its first burn and at least the last 30, so the Shortcut's sums and Health's totals are never mixed */
 const HEALTH_ON='fuel.health',HEALTH_FIRST=30,HEALTH_BACK=7;
 const NO_HEALTH='No Health data found. Check Settings, Health, Data Access.',HEALTH_FAILED='Apple Health could not be read. Try again.';
 const NO_COPY='No safety copy could be made, so nothing was changed. Back up, then tap Read now.';
@@ -790,7 +790,8 @@ function askHealth(asked){
   const last=S.healthRead;
   // the first read, and the one after a read that found nothing, such as before permission was given in Settings
   const whole=!last||!last.first||last.none;
-  const since=whole?firstBurn()||addDays(today(),-HEALTH_FIRST):addDays(ymd(new Date(last.at)),-HEALTH_BACK);
+  const month=addDays(today(),-HEALTH_FIRST),burn=firstBurn();
+  const since=whole?(burn&&burn<month?burn:month):addDays(ymd(new Date(last.at)),-HEALTH_BACK);
   healthBusy={since,asked:!!asked};
   try{window.fuelHealth.read(since)}catch(e){healthBusy=null;if(asked)toast(HEALTH_FAILED)}
 }

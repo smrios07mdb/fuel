@@ -2716,6 +2716,15 @@ test('the first read takes a snapshot, covers every day since the first burn and
   assert.equal(snaps(db).length, 1, 'no second snapshot');
 });
 
+test('a burn typed yesterday or today does not shorten the first read', async () => {
+  for (const ago of [1, 0]) {
+    const phone = healthPhone(), app = healthApp(phone);
+    app.run(`S.health[addDays(today(),-${ago})]={active:600,resting:1800};save()`);
+    app.run('A.healthRead()');
+    assert.deepEqual(phone.asked, [app.run('addDays(today(),-30)')]);
+  }
+});
+
 test('with no place for a safety copy the first read changes nothing, unless a backup was made today', async () => {
   const phone = healthPhone(), app = openApp(memoryStorage(), undefined, undefined, undefined, phone);
   const { y, days } = madeHealth(app);
