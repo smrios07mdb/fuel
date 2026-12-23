@@ -1921,14 +1921,23 @@ function packWeight(){ // the newest. When the watch logged it, also what stands
   const before=was!==undefined?{day:w.k,kg:was}:earlier?{day:earlier,kg:S.weights[earlier]}:null;
   return {day:w.k,kg:w.kg,from,...(before?{before}:{})};
 }
+function mostLogged(){ // sorts by how often each was logged in the last 30 days: saved meals by name, foods on their own by id
+  const from=addDays(today(),-30),n=new Map(),seen=new Set();
+  for(const k of Object.keys(S.log))if(k>=from)for(const e of entries(k)){
+    const id=e.group?'meal '+e.group:'food '+e.foodId;
+    if(e.group){const once=k+' '+e.slot+' '+id;if(seen.has(once))continue;seen.add(once)} // a meal is one use, not one per food
+    n.set(id,(n.get(id)||0)+1);
+  }
+  return (list,id)=>list.sort((a,b)=>(n.get(id(b))||0)-(n.get(id(a))||0)); // a tie keeps the order it came in
+}
 function makePack(){
-  const k=today(),T=S.targets,aim=(kcal,c)=>({kcal,p:T.p,c,f:T.f}),mark=(S.log[k]||{}).train;
+  const k=today(),most=mostLogged(),T=S.targets,aim=(kcal,c)=>({kcal,p:T.p,c,f:T.f}),mark=(S.log[k]||{}).train;
   const meals=S.meals.map(m=>({name:m.name,items:mealItems(m).filter(i=>i.g>0).map(i=>packItem(mkEntry(food(i.foodId),i.g)))})).filter(m=>m.items.length);
   return {format:PACK_FORMAT,version:SYNC_VERSION,at:Date.now(),day:k,unit:wUnit(),
     targets:{rest:aim(T.kcal,T.c),train:T.trainOn?aim(trainKcal(),trainCarbs()):aim(T.kcal,T.c)},
     training:isTraining(k),...(mark===undefined?{}:{mark}),
     eaten:sum(entries(k)),
-    saved:meals,recent:recentFoods().map(e=>({name:e.name,items:[packItem(e)]})),
+    saved:most(meals,m=>'meal '+m.name),recent:most(recentFoods(),e=>'food '+e.foodId).map(e=>({name:e.name,items:[packItem(e)]})),
     weight:packWeight(),
     program:packProgram(),
     added:Object.keys(S.synced||{}),dropBefore:S.dropBefore||0};

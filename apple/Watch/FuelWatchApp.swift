@@ -4,25 +4,59 @@ import SwiftUI
 @main
 struct FuelWatchApp: App {
     @State private var model = WatchModel()
+    @AppStorage(Look.key) private var look = Look.black
     @Environment(\.scenePhase) private var phase
+
+    init() {
+        Type.register()
+    }
 
     var body: some Scene {
         WindowGroup {
             HomeView(model: model)
+                .environment(\.look, look)
                 .onChange(of: phase) { if phase == .active { model.refresh() } }
         }
     }
 }
 
-/// Plain tabs with placeholder text. The approved look (`docs/watch-look.md`) comes with the screens.
+/// Pages side by side, a swipe apart. The screens follow `docs/watch-look.md`. Train is still plain text.
 struct HomeView: View {
+    private enum Page { case food, weight, train, settings }
+
+    @Environment(\.look) private var look
     let model: WatchModel
+    @State private var page = Page.food
+    @State private var logged: Logged?
 
     var body: some View {
-        TabView {
-            tab("Food") { FoodView(model: model) }
-            tab("Train") { TrainView(model: model) }
+        ZStack {
+            TabView(selection: $page) {
+                full { FoodScreen(model: model) { logged = $0 } }.tag(Page.food)
+                full { WeightScreen(model: model, shown: page == .weight && logged == nil) }.tag(Page.weight)
+                tab("Train") { TrainView(model: model) }.tag(Page.train)
+                full { SettingsScreen(model: model) }.tag(Page.settings)
+            }
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            .ignoresSafeArea()
+            if let logged {
+                LoggedScreen(model: model, logged: logged) { self.logged = nil }
+                    .ignoresSafeArea()
+            }
+            if look == .light {
+                Clock().ignoresSafeArea()
+            }
         }
+        // Underscored, and the only call that hides the clock on a watch. Home Assistant's watch app ships it.
+        ._statusBarHidden(look == .light)
+    }
+
+    /// A screen laid out from the edges of the watch's screen, as its picture is.
+    private func full(@ViewBuilder content: () -> some View) -> some View {
+        content()
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .background(look.ground)
+            .ignoresSafeArea()
     }
 
     private func tab(_ title: String, @ViewBuilder content: () -> some View) -> some View {
@@ -36,6 +70,9 @@ struct HomeView: View {
                 .scenePadding(.horizontal)
             }
             .navigationTitle(title)
+            .toolbarForegroundStyle(look.text, for: .navigationBar)
+            .foregroundStyle(look.text)
+            .containerBackground(look.ground, for: .navigation)
         }
     }
 }
@@ -44,6 +81,7 @@ struct HomeView: View {
 // SwiftUI would see the same object as before and not draw it again.
 
 private struct Notices: View {
+    @Environment(\.look) private var look
     let model: WatchModel
 
     var body: some View {
@@ -54,7 +92,7 @@ private struct Notices: View {
             let count = watch.waiting.count
             if count > 0 {
                 Text(count == 1 ? "1 entry waits for your iPhone." : "\(count) entries wait for your iPhone.")
-                    .foregroundStyle(.yellow)
+                    .foregroundStyle(look == .black ? Color.yellow : look.text)
             }
             if watch.pack == nil {
                 Text("No program yet. Open mTOR on your iPhone once, near the watch. After that the watch works alone.")
@@ -62,27 +100,6 @@ private struct Notices: View {
         } else {
             Text("The data on your watch could not be read. It is kept.")
         }
-    }
-}
-
-private struct FoodView: View {
-    let model: WatchModel
-
-    var body: some View {
-        if let watch = model.watch, let pack = watch.pack {
-            if let left = watch.left(on: Day.name(.now)) {
-                Text(amount(left.kcal, "kcal")).font(.title3)
-                Text(amount(left.p, "g protein")).font(.title3)
-            }
-            ForEach(Array(pack.saved.enumerated()), id: \.offset) { _, meal in
-                Text(meal.name).foregroundStyle(.secondary)
-            }
-            Text("Logging food here comes later.").font(.footnote)
-        }
-    }
-
-    private func amount(_ value: Double, _ unit: String) -> String {
-        "\(Int(abs(value).rounded()).formatted()) \(unit) \(value < 0 ? "over" : "left")"
     }
 }
 

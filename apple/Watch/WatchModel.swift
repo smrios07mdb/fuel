@@ -43,6 +43,11 @@ final class WatchModel: NSObject {
         changes += 1
     }
 
+    /// "Try again" on a watch with no pack: the system keeps the newest one the phone sent.
+    func retry() {
+        if WCSession.isSupported() { take(Wire.received(WCSession.default.receivedApplicationContext)) }
+    }
+
     private func take(_ message: Wire.Received?) {
         if let message { try? store?.receive(message) }
         refresh()
