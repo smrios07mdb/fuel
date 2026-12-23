@@ -11,6 +11,8 @@ on:
       - docs/look.md
       - docs/look-culture.md
       - docs/look-culture/source/gen.py
+      - docs/body.md
+      - docs/body/source/gen.py
   workflow_call:
 
 permissions:

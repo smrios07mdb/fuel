@@ -4,7 +4,14 @@ The Body part of mTOR: three daily numbers from Apple Health, every reading agai
 
 Every number, meal and workout in the pictures is made up. Keep it that way in tests, samples and pull requests: this repository is public, and real health readings never go in it.
 
-The look is Riptide, `docs/look.md`. Nothing here changes its colours, fonts, borders or shadows. The phone is light only. The widgets are the one exception, below.
+The look is Riptide: `docs/look.md` on the phone and `docs/watch-look.md` on the watch. The approved design leaves them in the ways below. For these, this file wins. For everything else, follow those two files.
+
+- On the phone, coral also means Rest, and lime also marks a good change.
+- On the watch, lime, sun and coral show the Ready band. Coral is new there, and sun does not only mean not synced. On a dark face, the band word is text in the band colour.
+- The icons use the fill colours to draw, with no meaning. The Eaten icon tells protein, carbs and fat apart by colour.
+- The hero block on Body holds three numbers. The Body age number is 64 px, and the widgets have number sizes of their own.
+- The widgets follow the phone's light or dark setting. The rest of the phone is light only.
+- On a dark face, the Ready and Load dial tracks in the face parts are #221A47. The kcal left gauge keeps #2A2A2E from `docs/watch-look.md`.
 
 ## Pictures
 
@@ -54,7 +61,7 @@ The Load ranges are the designer's guesses. Tune them with the scores.
 - A dial is a ring with an ink edge: track violet tint, fill pink or the Ready band colour, the number inside in Bricolage.
 - The three dials sit in the violet hero block on Body. Under them, one sentence says what to do today.
 - Every reading shows today's value, "usual" under its name, and a chip in words: "4 above", "3 below" or "same". The chip is lime when the change is good, sun when it is worth a look, card colour when it means nothing either way (burn, weight).
-- "Usual" is the mean of the 30 days before today.
+- "Usual" is the mean of the 30 days before today. Steps and burn grow through the day. Until the day is over, their usual is the mean of what each of those days had reached by the same time of day. The chip and the "usual" under the name both use that figure. A day that is over uses full days.
 
 ## The screens
 
@@ -100,8 +107,8 @@ The Eaten icon colours protein lime, carbs aqua and fat sun, as the Riptide Cult
 One size, the Ultra, as in `docs/watch-look.md`, in Black and Light.
 
 - The phone works out the scores and sends them in the pack. The watch does not read Apple Health for them. Change `docs/watch-sync.md` first.
-- The Body screen: three dials, a lime block with the band word and the Load range, then heart rate variability and resting heart rate.
-- Face parts: Ready in a circle, Load in a circle, Load in a corner, one line ("READY 72 · LOAD 6.3"), and a rectangle with the Ready dial, the band word and the Load range. The rectangle also serves the Smart Stack. They sit beside the kcal left part in `docs/watch-look.md`.
+- The Body screen: three dials, a block in the Ready band colour with the band word and the Load range, then heart rate variability and resting heart rate. The block is lime for Go, sun for Ease off and coral for Rest. In Black and in Light, its band word is ink and its Load range is ink on colour (#2B2547). Light adds a 2 point ink border.
+- Face parts: Ready in a circle, Load in a circle, Load in a corner, one line ("READY 72 · LOAD 6.3"), and a rectangle with the Ready dial, the band word and the Load range. The one line is plain text in every band, white on a dark face and ink on a light face: it has no band word to go beside a colour. On a dark face, the rectangle's band word is in the band colour: lime for Go, sun for Ease off, coral for Rest. On a light face it is ink, because those colours cannot be read as text there. The rectangle also serves the Smart Stack. They sit beside the kcal left part in `docs/watch-look.md`.
 - A score older than today shows dim with no band colour.
 
 ## iPhone widgets
