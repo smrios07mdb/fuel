@@ -100,6 +100,34 @@ test('the search finds any saved food or meal, and says what to do when nothing 
   await expect(sheet(page).getByLabel('Amount (g)')).toHaveValue('200');
 });
 
+test('with nothing logged yet, the sheet still searches saved meals as well as foods', async ({ context }) => {
+  const page = await setUpPhone(context);
+  await plus(page).click();
+  const search = sheet(page).getByLabel('Search foods and meals');
+  await expect(search).toBeVisible();
+  await search.fill('chicken and rice'); // a saved meal, and no food has all those words
+  await expect(rows(page)).toHaveCount(1);
+  await expect(rows(page).locator('.nm small')).toHaveText(/^2 items · /);
+  await search.fill('oat'); // a meal and a food, the meal first
+  await expect(rows(page).locator('.nm')).toHaveText([/^Oats bowl/, /^Oats, rolled, dry/]);
+  await expect(sheet(page).locator('.btn.pri')).toHaveCount(1);
+  await sheet(page).getByRole('button', { name: 'Add Oats bowl' }).click();
+  await expect(toast(page).locator('span')).toHaveText('Oats bowl added');
+});
+
+test('“See your burn” in Settings opens Charts at the burn estimate', async ({ context }) => {
+  const page = await phone(context);
+  await page.evaluate(() => { S.weights[today()] = 82; save(); render(); });
+  await tab(page, 'Progress');
+  await view(page, 'Week').click(); // a remembered Week must not send the button there
+  await tab(page, 'Settings');
+  await page.getByRole('button', { name: /^Profile/ }).click();
+  await page.getByRole('button', { name: 'See your burn' }).click();
+  await expect(view(page, 'Charts')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#energy').getByText('Daily burn, estimate')).toBeInViewport();
+  await expect(page.locator('#energy .hero')).toBeInViewport();
+});
+
 test('a food never logged is added as the amount its row shows', async ({ context }) => {
   const page = await phone(context);
   await plus(page).click();

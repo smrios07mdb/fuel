@@ -1711,7 +1711,7 @@ function pBody(){
 }
 function pEnergy(){
   const td=tdee(),need=Math.max(0,MIN_COMPLETE-td.complete);
-  return `<div class="sec">${sech('Energy burned')}<div class="stack">
+  return `<div class="sec" id="energy">${sech('Energy burned')}<div class="stack">
   <div class="card body"><div class="herorow"><div><div class="micro">Daily burn, estimate · ${shortDate(today())}</div><div class="hero">${td.best?fmt(td.best):'—'}<small>kcal</small></div></div>${td.calibrated?'<span class="chip lime">Calibrated</span>':'<span class="chip sun">Not calibrated yet</span>'}</div></div>
   ${td.source&&!td.calibrated?`<p class="note">${td.source}</p>`:''}
   <div class="card">
@@ -1980,7 +1980,7 @@ function trainHTML(){
 const SP_LEAD={
   targets:()=>[targetLine(),
     S.targets.goalKg?['See goal date','data-a="go" data-t="progress" data-v="charts" data-at="goal"']:['Set goal weight','data-a="focus" data-id="gw"']],
-  profile:()=>{const f=formulaTdee();return f?[`These details estimate a burn of ${fmt(f)} kcal a day (${shortDate(today())}).`,['See your burn','data-a="go" data-t="progress" data-v="energy"']]
+  profile:()=>{const f=formulaTdee();return f?[`These details estimate a burn of ${fmt(f)} kcal a day (${shortDate(today())}).`,['See your burn','data-a="go" data-t="progress" data-v="charts" data-at="energy"']]
     :['Add a weight to get a burn estimate from these details.',['Log weight','data-a="weigh"']]},
   usda:()=>S.settings.usdaKey?['Search uses your own USDA key.',['Search USDA','data-a="usdaLib"']]
     :['Search uses a shared demo key with a low hourly limit.',['Add your key','data-a="focus" data-id="ukey"'],['Search USDA','data-a="usdaLib"']]
@@ -2565,7 +2565,7 @@ function drawPicker(){
   const p=ctx.pick,log=p.mode==='log',tabs=p.mode==='lib'?[]:[['recent','Recent'],['foods','Foods']].concat(log?[['meals','Meals']]:[],[['usda','USDA']]);
   const what=ctx.meal&&ctx.meal.kind==='recipe'?'recipe':'meal',list=pickerList();
   const line=()=>leftLine(ui.date),micro=()=>'ADD TO '+(ui.date===today()?'TODAY':niceDate(ui.date).toUpperCase());
-  const searches=p.tab==='usda'?'Search USDA, e.g. salmon':!log?'Search':p.tab==='foods'?'Search foods':p.tab==='meals'?'Search meals':'Search foods and meals';
+  const searches=p.tab==='usda'?'Search USDA, e.g. salmon':!log?'Search':p.tab===p.first||p.tab==='recent'?'Search foods and meals':p.tab==='foods'?'Search foods':'Search meals';
   const intro=log?`<p class="leftline" id="pans">${line()}</p>`:`<p class="ans" id="pans">${p.mode==='meal'?`Tap a food to add it to this ${what}.`:'Search USDA, then tap a food to save it.'}</p>`;
   const slots=log?`<div class="seg" role="group" aria-label="Meal">${SLOTS.map(s=>`<button data-a="pslot" data-s="${s}" class="${p.slot===s?'on':''}" aria-pressed="${p.slot===s}">${s}</button>`).join('')}</div>`:'';
   const sources=tabs.length?`<div class="seg">${tabs.map(([t,l])=>`<button data-a="ptab" data-t="${t}" class="${p.tab===t?'on':''}">${l}</button>`).join('')}</div>`:'';
@@ -2603,7 +2603,10 @@ function pickerList(){
     return ms.map((m,i)=>quickMealRow(m,!i)).join('')+fs.map((f,i)=>log?quickRow(f,!i&&!ms.length):foodRow(f,'pickFood')).join('');
   }
   const fs=S.foods.slice().sort(byName).filter(f=>hit(f)&&!self(f));
-  return fs.length?fs.map((f,i)=>log?quickRow(f,!i):foodRow(f,'pickFood')).join(''):none('No foods match.');
+  // with nothing logged yet the sheet opens here, so a search here finds saved meals too
+  const ms=log&&p.tab===p.first&&p.q.trim()?S.meals.filter(hit).sort(byName):[];
+  if(!fs.length&&!ms.length)return none('No foods match.');
+  return ms.map((m,i)=>quickMealRow(m,!i)).join('')+fs.map((f,i)=>log?quickRow(f,!i&&!ms.length):foodRow(f,'pickFood')).join('');
 }
 /* a meal row with its Add button. Tap the row for the amounts, tap Add to log what the row shows */
 function addRow({open,add,name,amount,t,label,pri}){
