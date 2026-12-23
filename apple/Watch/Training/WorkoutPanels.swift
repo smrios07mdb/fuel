@@ -91,7 +91,7 @@ struct MoreScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TopRow(label: name.uppercased())
+            TopRow(label: name.uppercased()).environment(\.heart, nil)
             VStack(spacing: 6) {
                 HStack(spacing: 6) {
                     if canSkip { tile("Skip exercise", "Undo after", .skipExercise) }

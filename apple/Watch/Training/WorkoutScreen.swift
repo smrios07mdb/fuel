@@ -6,34 +6,58 @@ import WatchKit
 /// goes back, from the set to the other pages. The workout goes on meanwhile.
 struct WorkoutScreen: View {
     private enum Panel: Equatable {
-        case set, list, more, sets, words
+        case set, list, more, sets, words, finish
         case change(WorkoutStep)
         case skipped(Int)
     }
 
     @Environment(\.look) private var look
     let model: WatchModel
+    @Binding var lime: Bool
     let leave: () -> Void
+    @State private var saved: SavedWorkout?
     @State private var panel = Panel.set
     @State private var failed = false
 
     var body: some View {
         ZStack {
             look.ground
-            if let training = model.training, let workout = training.workout {
+            if let saved {
+                SavedScreen(model: model, saved: saved) {
+                    model.live.discard()
+                    leave()
+                }
+            } else if let training = model.training, let workout = training.workout {
                 content(training, workout)
+                    .environment(\.heart, training.session?.start == nil ? nil : heart)
             }
         }
+        // Whether the system keeps the app running decides who taps the wrist.
+        .onChange(of: model.live.state) { model.followWorkout() }
         .contentShape(Rectangle())
         .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded(swiped))
         .alert("Not saved. Try again.", isPresented: $failed) {}
+    }
+
+    private var heart: Heart { Heart(rate: model.live.heart?.rate, at: model.live.heart?.at) }
+
+    @ViewBuilder
+    private func finish(_ training: WorkoutStore) -> some View {
+        FinishScreen(model: model, training: training) { saved = $0 } discard: {
+            if act({ $0.end() }) {
+                model.live.discard()
+                leave()
+            }
+        }
     }
 
     @ViewBuilder
     private func content(_ training: WorkoutStore, _ workout: Pack.Workout) -> some View {
         let step = training.session?.place
         let exercise = step.flatMap { workout.exercise($0.slot) }
-        switch panel {
+        switch training.session?.saving == nil ? panel : .finish {
+        case .finish:
+            finish(training)
         case .list:
             ListScreen(training: training, workout: workout, current: step?.slot) { slot in
                 act { training in
@@ -64,8 +88,7 @@ struct WorkoutScreen: View {
                 case .skipWarmup:
                     if let step, act({ $0.skipWarmup(step.slot) }) { panel = .set }
                 case .change: panel = .sets
-                case .end:
-                    if act({ $0.end() }) { leave() }
+                case .end: panel = .finish
                 }
             }
         case .sets where exercise != nil:
@@ -81,15 +104,19 @@ struct WorkoutScreen: View {
         case .words where exercise != nil:
             WordsScreen(exercise: exercise!, target: training.target(exercise!)) { panel = .set }
         default:
-            if let step, exercise != nil {
+            if let rest = training.session?.rest, step != nil {
+                RestScreen(training: training, rest: rest, lime: $lime) { seconds in
+                    act { $0.addRest(seconds) }
+                } done: {
+                    act { $0.endRest() }
+                }
+            } else if let step, exercise != nil {
                 SetScreen(training: training, workout: workout, step: step, words: { panel = .words }) { weight, reps in
                     if act({ try $0.tick(step, weight: weight, reps: reps) }) { WKInterfaceDevice.current().play(.click) }
                 }
                 .id(step)
             } else {
-                AllDoneScreen(training: training, workout: workout) {
-                    if act({ $0.end() }) { leave() }
-                }
+                finish(training)
             }
         }
     }
@@ -102,6 +129,7 @@ struct WorkoutScreen: View {
     }
 
     private func swiped(_ drag: DragGesture.Value) {
+        guard saved == nil, model.training?.session?.saving == nil else { return }
         let (x, y) = (drag.translation.width, drag.translation.height)
         if abs(x) > abs(y) {
             if x < 0 {
@@ -113,30 +141,6 @@ struct WorkoutScreen: View {
             }
         } else if y > 0, panel == .set {
             panel = .list
-        }
-    }
-}
-
-/// Every set is done or skipped.
-private struct AllDoneScreen: View {
-    @Environment(\.look) private var look
-    let training: WorkoutStore
-    let workout: Pack.Workout
-    let close: () -> Void
-
-    var body: some View {
-        let count = training.count
-        VStack(spacing: 0) {
-            TopRow(label: "DONE")
-            Text(workout.name).display(20).foregroundStyle(look.text)
-                .lineLimit(1).minimumScaleFactor(0.6).padding(.top, 8)
-            Text("\(count.done) of \(count.planned) sets").font(Type.sans(12)).foregroundStyle(look.muted)
-            Spacer(minLength: 0)
-            Button("Close", action: close)
-                .buttonStyle(PillStyle(fill: .lime))
-                .handGestureShortcut(.primaryAction)
-                .padding(.horizontal, Screen.side)
-                .padding(.bottom, 11)
         }
     }
 }

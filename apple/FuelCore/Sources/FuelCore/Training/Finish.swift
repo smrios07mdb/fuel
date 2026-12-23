@@ -1,0 +1,78 @@
+import Foundation
+
+/// Apple Health, or a test's stand-in for it.
+@MainActor
+public protocol WorkoutHealth {
+    /// True when Health already has the workout with this id.
+    func holds(_ id: String) async throws -> Bool
+    /// Writes the workout. False when Health does not let mTOR write workouts.
+    func write(_ id: String, name: String, start: Date, end: Date) async throws -> Bool
+}
+
+/// What the Done screen shows.
+public struct WorkoutSummary: Equatable, Sendable {
+    public var name: String
+    public var minutes, done, planned: Int
+}
+
+extension WorkoutStore {
+    /// A set ticked this long after the last one is another workout, as on the phone.
+    static let sameWorkout: Int64 = 4 * 3_600_000
+
+    /// The workout's id in Health. The phone's copy of a workout has another, so neither can touch the other's.
+    static func healthID(_ session: Session) -> String { "watch-workout.\(session.id)" }
+
+    /// When it ended: now, or its last set when that is over 4 hours ago and he forgot to end it.
+    func endTime(_ now: Date) -> Int64 {
+        guard let session, let start = session.start else { return now.milliseconds }
+        let last = watch.stored.map(\.entry).filter {
+            $0.kind == .set && $0.at >= start && $0.key?.block == session.block
+                && $0.key?.cycle == session.workout.cycle && $0.key?.day == session.workout.day
+        }.map(\.at).max() ?? start
+        return now.milliseconds - last > Self.sameWorkout ? last : max(now.milliseconds, start)
+    }
+
+    public func summary(now: Date = .now) -> WorkoutSummary? {
+        guard let session, let workout, let start = session.start else { return nil }
+        let count = count
+        let length = (session.saving ?? endTime(now)) - start
+        return WorkoutSummary(
+            name: workout.name, minutes: Int((Double(length) / 60_000).rounded()), done: count.done,
+            planned: count.planned)
+    }
+
+    /// Saves the finished workout: in Health, then as one entry for the phone, then it is over. Each step is noted
+    /// before the next, so after a stop at any point it goes on where it was, and Health and the phone each get
+    /// one. The entry says whether Health has it: if so, the phone never writes it. Returns that.
+    /// When this throws, the workout is still here and it can be tried again, or saved with `skipHealth`.
+    @MainActor @discardableResult
+    public func save(
+        to health: some WorkoutHealth, skipHealth: Bool = false, now: Date = .now, timeZone: TimeZone = .current
+    ) async throws -> Bool {
+        guard var session, let start = session.start, let workout else { return false }
+        let end = session.saving ?? endTime(now)
+        session.saving = end
+        try replace(session)
+
+        let id = Self.healthID(session)
+        if !session.inHealth {
+            if skipHealth {
+                session.inHealth = (try? await health.holds(id)) ?? false
+            } else if try await health.holds(id) {
+                session.inHealth = true
+            } else {
+                session.inHealth = try await health.write(
+                    id, name: workout.name, start: Date(timeIntervalSince1970: Double(start) / 1000),
+                    end: Date(timeIntervalSince1970: Double(end) / 1000))
+            }
+            try replace(session)
+        }
+
+        var entry = Entry(.workout, at: now, timeZone: timeZone, id: session.id)
+        entry.key = Entry.Key(block: session.block, cycle: workout.cycle, day: workout.day)
+        (entry.start, entry.end, entry.health) = (start, end, session.inHealth ? true : nil)
+        try watch.log(entry)
+        self.end()
+        return session.inHealth
+    }
+}

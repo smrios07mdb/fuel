@@ -32,6 +32,10 @@ public final class WorkoutStore {
         var warmups: [Warmup] = []
         /// The set on screen. Nil when every set is done or skipped.
         public internal(set) var place: WorkoutStep?
+        public internal(set) var rest: Rest?
+        /// When the workout ended, once Save was tapped. It is saved with this end, also after a restart.
+        public internal(set) var saving: Int64?
+        var inHealth = false
     }
 
     public let watch: WatchStore
@@ -94,6 +98,17 @@ public final class WorkoutStore {
     }
 
     public var workout: Pack.Workout? { session.map { inPack($0) ?? $0.workout } }
+
+    /// The same, where the next step must not start before this is on disk.
+    func replace(_ next: Session) throws {
+        session = next
+        try Files.write(JSONEncoder().encode(next), to: url)
+    }
+
+    func setRest(_ rest: Rest?) {
+        session?.rest = rest
+        keep()
+    }
 
     /// A failure here leaves the workout in memory, and the next change tries again.
     func keep() {
@@ -211,14 +226,17 @@ public final class WorkoutStore {
     public func tick(
         _ step: WorkoutStep, weight: Double?, reps: Double?, now: Date = .now, timeZone: TimeZone = .current
     ) throws {
-        guard let exercise = workout?.exercise(step.slot) else { return }
+        guard session?.saving == nil, let exercise = workout?.exercise(step.slot) else { return }
         if step.warmup {
             session?.warmups.append(Warmup(step: step, exercise: exercise.exercise))
         } else {
             try log(step, exercise, weight: weight, reps: reps, now: now, timeZone: timeZone)
         }
         if session?.start == nil { session?.start = now.milliseconds }
-        move(to: next(after: step.slot))
+        let next = next(after: step.slot)
+        move(to: next)
+        let seconds = next.map { restSeconds(after: step, next: $0) } ?? 0
+        session?.rest = seconds > 0 ? Rest(start: now, end: now.addingTimeInterval(seconds), after: step) : nil
         keep()
     }
 
@@ -249,6 +267,7 @@ public final class WorkoutStore {
         entry.at = watch.time(now, for: key)
         try watch.log(entry)
         self.session?.place = step
+        if session.rest?.after == step { self.session?.rest = nil }
         keep()
     }
 

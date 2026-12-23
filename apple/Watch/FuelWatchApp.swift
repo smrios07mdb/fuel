@@ -31,6 +31,8 @@ struct HomeView: View {
     @State private var logged: Logged?
     /// True while the workout is on screen.
     @State private var inWorkout = false
+    /// True while the full lime "Go" screen shows: the time is ink there, in both looks.
+    @State private var lime = false
 
     /// A workout is always black with the wrist down.
     private var look: Look { inWorkout && wristDown ? .black : picked }
@@ -52,16 +54,16 @@ struct HomeView: View {
                     .ignoresSafeArea()
             }
             if inWorkout {
-                WorkoutScreen(model: model) { inWorkout = false }
+                WorkoutScreen(model: model, lime: $lime) { inWorkout = false }
                     .ignoresSafeArea()
             }
-            if look == .light {
-                Clock().ignoresSafeArea()
+            if look == .light || lime {
+                Clock().environment(\.look, .light).ignoresSafeArea()
             }
         }
         .environment(\.look, look)
         // Underscored, and the only call that hides the clock on a watch. Home Assistant's watch app ships it.
-        ._statusBarHidden(look == .light)
+        ._statusBarHidden(look == .light || lime)
         .onAppear {
             // A restart opens the same workout.
             if model.training?.session?.start != nil { (page, inWorkout) = (.train, true) }
