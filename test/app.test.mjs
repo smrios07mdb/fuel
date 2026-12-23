@@ -2214,6 +2214,10 @@ test('the Riptide Culture page lists where its pictures change docs/look.md', ()
   for (const words of ['gridlines', '"FIG."', '"7 DISHES"', 'wordmark']) assert.ok(changes.includes(words), words);
   assert.ok(!culturePage.includes('four changes'));
   assert.ok(culturePage.includes('follow `docs/look.md`'));
+  // The pieces the page asks for win over look.md, so the fallback cannot take them back out.
+  assert.ok(culturePage.includes('the piece wins'));
+  for (const words of ['dots on the cell edge', 'wordmark cell', 'growth curve', 'protein meter', 'petri dishes'])
+    assert.ok(changes.includes(words), words);
   const flips = page => page.match(/background: (#[0-9A-F]{6});[^>]*>FLIPS THE SWITCH</)[1];
   assert.equal(flips(screens.Look), flips(screens.Meal));
 });
@@ -2221,6 +2225,7 @@ test('the Riptide Culture page lists where its pictures change docs/look.md', ()
 test('the Riptide Culture watch part says how it stands to the approved watch look', () => {
   const watch = cultureSection('The watch');
   assert.ok(watch.includes('docs/watch-look.md'));
+  // Remove the next two checks once Sergio decides and the page says what he chose.
   assert.match(watch, /Sergio has not decided/);
   assert.match(watch, /Ask him before you build/);
 });

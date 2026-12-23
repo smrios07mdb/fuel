@@ -83,7 +83,7 @@ def tor(on,size=64):
     return s+'</svg>'
 def molecule(p,c,f,size=44):
     """A meal drawn as three bonded atoms. Bigger atom = more grams. P lime top left, C aqua right, F sun below.
-    No letters inside: at 44 px they cannot be read. The grams in text beside it say which is which."""
+    No letters inside: at 44 px they cannot be read. Its place says which is which; the grams are in text beside it."""
     rr=lambda g: max(6.5,min(12,4+math.sqrt(g)*1.05))
     A=[(15,15,rr(p),LIME),(33,22,rr(c),AQUA),(17,34,rr(f),SUN)]
     s='<svg aria-hidden="true" width="%d" height="%d" viewBox="0 0 46 46" style="display: block; flex: none"><path d="M15 15L33 22L17 34" fill="none" stroke="#14102B" stroke-width="3" stroke-linejoin="round"></path>'%(size,size)
