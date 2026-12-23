@@ -2,7 +2,7 @@
 
 How the iPhone app and the watch app trade data. The sync is built to these rules. When a rule changes, change this file first.
 
-Function names below are from `index.html` in December 2026. The page's part is under "the watch" there. The shared Swift part is in `apple/FuelCore/Sources/FuelCore`: `Entry`, `Pack`, `Wire`, `Inbox`, `WatchStore`, `Sync`. The file store is `FileStore.swift`.
+Function names below are from `index.html` in December 2026. The page's part is under "the watch" there. The shared Swift part is in `apple/FuelCore/Sources/FuelCore`: `Entry`, `Pack`, `Wire`, `Inbox`, `WatchStore`, `Sync`, and `Training/` for the workout. The file store is `FileStore.swift`.
 
 ## Names that never change
 Changing any of these strands data that is already on the phone or watch.
@@ -86,6 +86,18 @@ The watch sends an entry with `transferUserInfo` when it is made. It sends it ag
 
 ## What the watch may work out by itself
 Nothing about progression. Targets come from the pack. It does add up what is left today and which sets are done: the pack's numbers plus its own waiting entries, each counted once. A waiting undo of an entry the phone already has is taken off the pack's numbers, sets, skips and weight. An entry the phone once confirmed and no longer lists, after an erase or a restore, counts as nothing on the pack's day. The next workout is the pack's `next`, passed over only when the watch's own entries finish it. For a day that depends on sets still waiting, the watch shows its own last numbers and "Target updates after sync" (already in the watch training task). If that proves annoying on the wrist, the fix is to let the phone app add entries in the background, not to copy the rules into Swift.
+
+## A workout on the watch
+The sets are entries and nothing else is: `workout.json`, beside `entries.json`, holds only where he is (the workout, the warm-ups done, the next set, the rest, and a save under way). Losing it loses no set.
+
+- A set is written as an entry before the next set shows. A tick that cannot be written says so, and the screen stays on that set.
+- An entry about a set is always given a later `at` than the ones before it about the same set, also when the watch's clock was set back. The phone keeps the later one, so a change can never lose to what it changes.
+- Changing a done set sends the set again. Taking a tick back sends `unset`. Undoing a skip sends `undo`. Warm-up ticks stay on the watch.
+- A workout goes on from its own copy when a pack no longer holds it, such as after another program was loaded. Its sets keep the block they were done in.
+- Save goes in steps, each noted on the watch before the next: the end time, the workout in Health, the `workout` entry, then the workout is over. The entry's id is made when the workout starts, and the Health workout carries `watch-workout.<that id>`. Before writing, the watch asks Health whether it has that id. So a stop at any point ends with one workout in Health and one entry.
+- `health` is set only when Health has the watch's workout. When Health is refused the field is left out, and the phone writes the workout as it does its own.
+- If the phone wrote the workout first, because it had every set before the `workout` entry came, it takes its own copy out again once `health` arrives.
+- A workout ended more than 4 hours after its last set ends at that set.
 
 ## Tests without simulators
 The page's rules are tested in `test/app.test.mjs`, the two ends in `FuelCoreTests/SyncTests.swift`. `Fixtures/entries.json` is read by both: the Swift tests check the watch writes exactly that, and the Node tests add it.

@@ -12,13 +12,23 @@ enum Screen {
 /// The label on the left of the top row. The time on the right is the system's, or `Clock` in Light.
 struct TopRow: View {
     @Environment(\.look) private var look
+    @Environment(\.heart) private var heart
     let label: String
 
     var body: some View {
-        Text(label).label()
-            .foregroundStyle(look.muted)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .frame(height: 14)
+        HStack(spacing: 0) {
+            Text(label).label()
+                .foregroundStyle(look.muted)
+                .lineLimit(1)
+            Spacer(minLength: 2)
+            if let heart {
+                HeartChip(heart: heart).fixedSize()
+                Spacer(minLength: 2)
+                // The time's place.
+                Color.clear.frame(width: 27)
+            }
+        }
+        .frame(height: 14)
             .padding(.horizontal, 21)
             .padding(.top, Screen.top)
     }

@@ -12,13 +12,13 @@ public final class WatchStore {
     /// The watch gives up on an entry the phone never took. The phone forgets ids this old.
     static let keepWaiting: Int64 = 60 * 86_400_000
 
-    private struct Stored: Codable {
+    struct Stored: Codable {
         var entry: Entry
         var confirmed = false
     }
 
     private let folder: URL
-    private var stored: [Stored]
+    private(set) var stored: [Stored]
     public private(set) var pack: Pack?
     /// A newer phone app sent something this version cannot read. It is kept and nothing is changed.
     public private(set) var needsUpdate: Bool
@@ -34,8 +34,9 @@ public final class WatchStore {
         try apply(now: now)
     }
 
-    /// Saves the entry on the watch. Say "logged" only after this returns.
+    /// Saves the entry on the watch. Say "logged" only after this returns. One that is already there stays as it is.
     public func log(_ entry: Entry) throws {
+        guard !stored.contains(where: { $0.entry.id == entry.id }) else { return }
         try save(stored + [Stored(entry: entry)])
     }
 
@@ -86,7 +87,7 @@ public final class WatchStore {
 
     // MARK: Numbers, with what waits counted once
 
-    private var undone: [String: Entry] {
+    var undone: [String: Entry] {
         Dictionary(
             stored.compactMap { item in item.entry.of.map { ($0, item.entry) } },
             uniquingKeysWith: { first, _ in first })
@@ -133,7 +134,7 @@ public final class WatchStore {
     }
 
     /// Entries the phone has that were undone here since: the pack still shows them.
-    private var takenBack: [Entry] {
+    var takenBack: [Entry] {
         let undone = Set(waiting.compactMap(\.of))
         return stored.filter { $0.confirmed && undone.contains($0.entry.id) }.map(\.entry)
     }
@@ -155,7 +156,7 @@ public final class WatchStore {
     // MARK: The workout
 
     /// The sets ticked here that the pack does not hold, after unticks and undos.
-    private func setsDone(on day: String? = nil) -> [Entry.Key: Bool] {
+    func setsDone(on day: String? = nil) -> [Entry.Key: Bool] {
         let undone = undone
         var sets: [Entry.Key: Bool] = [:]
         for entry in takenBack where entry.kind == .set {

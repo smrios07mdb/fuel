@@ -1,0 +1,370 @@
+import Foundation
+
+/// A set to do: a warm-up or a working set, counted from 0 in its slot.
+public struct WorkoutStep: Codable, Hashable, Sendable {
+    public var slot, index: Int
+    public var warmup: Bool
+
+    public init(slot: Int, index: Int, warmup: Bool = false) {
+        (self.slot, self.index, self.warmup) = (slot, index, warmup)
+    }
+}
+
+/// The workout on the watch. Sets are entries in `WatchStore`, saved there before anything here changes, so
+/// nothing in this file can lose one. What is kept here is where he is: the workout, the warm-ups done, the
+/// next set. It is on disk from the first tick, so a restart opens the same workout.
+public final class WorkoutStore {
+    public static let file = "workout.json"
+
+    struct Warmup: Codable, Equatable {
+        var step: WorkoutStep
+        var exercise: String
+    }
+
+    public struct Session: Codable, Equatable {
+        public internal(set) var id = Entry.newID()
+        public internal(set) var block: String
+        /// The workout as the newest pack that had it gave it. The pack may move on while he trains.
+        var workout: Pack.Workout
+        public internal(set) var unit: String
+        /// Nil while he only looks at the workout.
+        public internal(set) var start: Int64?
+        var warmups: [Warmup] = []
+        /// The set on screen. Nil when every set is done or skipped.
+        public internal(set) var place: WorkoutStep?
+        public internal(set) var rest: Rest?
+        /// When the workout ended, once Save was tapped. It is saved with this end, also after a restart.
+        public internal(set) var saving: Int64?
+        var inHealth = false
+        /// When a set was last logged. The entries cannot tell: they go some days after the phone has them.
+        var lastSet: Int64?
+    }
+
+    public let watch: WatchStore
+    private let url: URL
+    public private(set) var session: Session?
+    /// The save under way. There is only ever one.
+    @MainActor var saveRunning: Task<Bool, any Error>?
+
+    public init(watch: WatchStore, folder: URL) {
+        self.watch = watch
+        url = folder.appending(path: Self.file)
+        if let data = try? Files.read(url) {
+            // Not readable: started over from the sets, which are not in this file.
+            session = try? JSONDecoder().decode(Session.self, from: data)
+        }
+        packChanged()
+    }
+
+    // MARK: Which workout
+
+    /// The days to pick from, in the program's order.
+    public var days: [Pack.Workout] { watch.pack?.program?.days ?? [] }
+
+    /// Opens a workout to look at. The first tick, or `start`, starts it. One that was started stays.
+    public func open(_ workout: Pack.Workout) {
+        guard session?.start == nil, let pack = watch.pack, let program = pack.program else { return }
+        session = Session(block: program.block, workout: workout, unit: pack.unit)
+        move(to: next(after: nil))
+    }
+
+    public func start(now: Date = .now) {
+        guard session != nil, session?.start == nil else { return }
+        session?.start = now.milliseconds
+        keep()
+    }
+
+    /// Leaves a workout that was only looked at. One that was started stays.
+    public func close() {
+        if session?.start == nil { session = nil }
+    }
+
+    /// The workout is over. Its sets are entries and stay.
+    public func end() {
+        session = nil
+        try? FileManager.default.removeItem(at: url)
+    }
+
+    /// Call after each pack.
+    public func packChanged() {
+        guard let held = session else { return }
+        if let pack = watch.pack, let fresh = inPack(held) {
+            session?.workout = fresh
+            session?.unit = pack.unit
+        }
+        if let place = held.place, !isOpen(place) { move(to: next(after: place.slot)) }
+        if session != held { keep() }
+    }
+
+    private func inPack(_ session: Session) -> Pack.Workout? {
+        guard let program = watch.pack?.program, program.block == session.block else { return nil }
+        return program.days.first { $0.isSame(session.workout) }
+    }
+
+    public var workout: Pack.Workout? { session.map { inPack($0) ?? $0.workout } }
+
+    /// The same, where the next step must not start before this is on disk.
+    func replace(_ next: Session) throws {
+        session = next
+        try Files.write(JSONEncoder().encode(next), to: url)
+    }
+
+    func setRest(_ rest: Rest?) {
+        session?.rest = rest
+        keep()
+    }
+
+    /// A failure here leaves the workout in memory, and the next change tries again.
+    func keep() {
+        guard let session, session.start != nil, let data = try? JSONEncoder().encode(session) else { return }
+        try? Files.write(data, to: url)
+    }
+
+    // MARK: What is done
+
+    public func lines(_ exercise: Pack.Exercise) -> [Pack.Exercise.Line] {
+        guard let session, let workout else { return [] }
+        return watch.lines(exercise, block: session.block, workout: workout, held: inPack(session) == nil)
+    }
+
+    public func skipped(_ exercise: Pack.Exercise) -> Bool {
+        guard let session, let workout else { return exercise.skipped }
+        if inPack(session) != nil { return watch.skipped(exercise, in: workout) }
+        return watch.skip(slotKey(exercise.slot, session)) != nil || exercise.skipped
+    }
+
+    /// Sets done of planned. A skipped exercise counts only what was done.
+    public var count: (done: Int, planned: Int) {
+        (workout?.exercises ?? []).reduce((0, 0)) { sum, exercise in
+            let lines = lines(exercise)
+            let done = lines.count(where: \.done)
+            return (sum.0 + done, sum.1 + (skipped(exercise) ? done : lines.count))
+        }
+    }
+
+    private func doneCount(_ exercise: Pack.Exercise) -> Int { lines(exercise).count(where: \.done) }
+
+    private func warmupDone(_ exercise: Pack.Exercise, _ index: Int) -> Bool {
+        let step = WorkoutStep(slot: exercise.slot, index: index, warmup: true)
+        return exercise.warmups[index].done
+            || session?.warmups.contains(Warmup(step: step, exercise: exercise.exercise)) ?? false
+    }
+
+    /// The first set of an exercise not done yet. Warm-ups come first, and are over once a working set is done.
+    public func firstOpen(_ exercise: Pack.Exercise) -> WorkoutStep? {
+        let lines = lines(exercise)
+        if !lines.contains(where: \.done), let index = exercise.warmups.indices.first(where: { !warmupDone(exercise, $0) }) {
+            return WorkoutStep(slot: exercise.slot, index: index, warmup: true)
+        }
+        return lines.firstIndex { !$0.done }.map { WorkoutStep(slot: exercise.slot, index: $0) }
+    }
+
+    private func isOpen(_ step: WorkoutStep) -> Bool {
+        guard let exercise = workout?.exercise(step.slot) else { return false }
+        if step.warmup { return exercise.warmups.indices.contains(step.index) && !warmupDone(exercise, step.index) }
+        let lines = lines(exercise)
+        return lines.indices.contains(step.index) && !lines[step.index].done
+    }
+
+    /// The set after one in `slot`: the rest of its group, then the groups after it, then those left before it.
+    /// A superset takes turns, once its warm-ups are done: the one furthest behind, else the one after `slot`.
+    func next(after slot: Int?) -> WorkoutStep? {
+        guard let groups = workout?.groups else { return nil }
+        let start = groups.firstIndex { $0.contains { $0.slot == slot } } ?? 0
+        for group in groups[start...] + groups[..<start] {
+            let from = group.firstIndex { $0.slot == slot }
+            func due(_ members: some Sequence<Pack.Exercise>) -> [(exercise: Pack.Exercise, step: WorkoutStep)] {
+                members.compactMap { exercise in
+                    skipped(exercise) ? nil : firstOpen(exercise).map { (exercise, $0) }
+                }
+            }
+            if let warmup = due(group[(from ?? 0)...] + group[..<(from ?? 0)]).first(where: \.step.warmup) {
+                return warmup.step
+            }
+            let turn = from.map { $0 + 1 } ?? 0
+            let open = due(group[turn...] + group[..<turn])
+            if let least = open.map({ doneCount($0.exercise) }).min() {
+                return open.first { doneCount($0.exercise) == least }?.step
+            }
+        }
+        return nil
+    }
+
+    /// In a superset, the exercise that follows the working set on screen with no rest between.
+    public func partner(of step: WorkoutStep) -> Pack.Exercise? {
+        guard !step.warmup, let group = workout?.groups.first(where: { $0.contains { $0.slot == step.slot } }),
+            let index = group.firstIndex(where: { $0.slot == step.slot })
+        else { return nil }
+        let after = group.indices.contains(index) ? doneCount(group[index]) + (isOpen(step) ? 1 : 0) : 0
+        return (group[(index + 1)...] + group[..<index]).first {
+            !skipped($0) && firstOpen($0)?.warmup == false && doneCount($0) < after
+        }
+    }
+
+    /// Where an exercise stands in its superset, both from 1, and the superset's letter in this workout.
+    public func superset(_ slot: Int) -> (letter: String, number: Int, of: Int)? {
+        let supersets = (workout?.groups ?? []).filter { $0.count > 1 }
+        guard let group = supersets.firstIndex(where: { $0.contains { $0.slot == slot } }),
+            let index = supersets[group].firstIndex(where: { $0.slot == slot })
+        else { return nil }
+        return (String(UnicodeScalar(UInt8(65 + group % 26))), index + 1, supersets[group].count)
+    }
+
+    // MARK: What he does
+
+    /// Takes the step worked out beforehand: working it out reads the session this changes.
+    /// With no set left, a running rest leads nowhere and is over.
+    private func move(to step: WorkoutStep?) {
+        session?.place = step
+        if step == nil { session?.rest = nil }
+    }
+
+    public func go(to step: WorkoutStep) {
+        session?.place = step
+        keep()
+    }
+
+    /// Opens an exercise at its first open set, or at its last one when all are done.
+    public func go(toSlot slot: Int) {
+        guard let exercise = workout?.exercise(slot) else { return }
+        go(to: firstOpen(exercise) ?? WorkoutStep(slot: slot, index: max(lines(exercise).count - 1, 0)))
+    }
+
+    /// Logs a set and moves on. When this throws, nothing was logged and nothing moved.
+    public func tick(
+        _ step: WorkoutStep, weight: Double?, reps: Double?, now: Date = .now, timeZone: TimeZone = .current
+    ) throws {
+        guard session?.saving == nil, let exercise = workout?.exercise(step.slot) else { return }
+        if step.warmup {
+            session?.warmups.append(Warmup(step: step, exercise: exercise.exercise))
+        } else {
+            try log(step, exercise, weight: weight, reps: reps, now: now, timeZone: timeZone)
+        }
+        if session?.start == nil { session?.start = now.milliseconds }
+        let next = next(after: step.slot)
+        move(to: next)
+        let seconds = next.map { restSeconds(after: step, next: $0) } ?? 0
+        session?.rest = seconds > 0 ? Rest(start: now, end: now.addingTimeInterval(seconds), after: step) : nil
+        keep()
+    }
+
+    /// Passes over the warm-ups left in an exercise. The phone keeps its own warm-up ticks, so nothing is sent.
+    public func skipWarmup(_ slot: Int) {
+        guard let exercise = workout?.exercise(slot) else { return }
+        for index in exercise.warmups.indices where !warmupDone(exercise, index) {
+            session?.warmups.append(
+                Warmup(step: WorkoutStep(slot: slot, index: index, warmup: true), exercise: exercise.exercise))
+        }
+        go(toSlot: slot)
+    }
+
+    /// Changes a set that is done. He stays where he was.
+    public func change(
+        _ step: WorkoutStep, weight: Double?, reps: Double?, now: Date = .now, timeZone: TimeZone = .current
+    ) throws {
+        guard !step.warmup, let exercise = workout?.exercise(step.slot) else { return }
+        try log(step, exercise, weight: weight, reps: reps, now: now, timeZone: timeZone)
+        keep()
+    }
+
+    /// Takes a tick back. The numbers stay on the set, as on the phone.
+    public func untick(_ step: WorkoutStep, now: Date = .now, timeZone: TimeZone = .current) throws {
+        guard !step.warmup, let session, let exercise = workout?.exercise(step.slot) else { return }
+        var entry = Entry(.unset, at: now, timeZone: timeZone)
+        let key = key(step, exercise, session)
+        entry.key = key
+        entry.at = watch.time(now, for: key)
+        try watch.log(entry)
+        self.session?.place = step
+        if session.rest?.after == step { self.session?.rest = nil }
+        keep()
+    }
+
+    private func log(
+        _ step: WorkoutStep, _ exercise: Pack.Exercise, weight: Double?, reps: Double?, now: Date, timeZone: TimeZone
+    ) throws {
+        guard let session else { return }
+        var entry = Entry(.set, at: now, timeZone: timeZone)
+        let key = key(step, exercise, session)
+        (entry.key, entry.name, entry.weight, entry.reps) = (key, exercise.name, weight, reps)
+        entry.at = watch.time(now, for: key)
+        try watch.log(entry)
+        self.session?.lastSet = max(session.lastSet ?? 0, entry.at)
+    }
+
+    /// Skips the rest of an exercise. The sets done in it stay.
+    public func skip(_ slot: Int, now: Date = .now, timeZone: TimeZone = .current) throws {
+        guard let session, let exercise = workout?.exercise(slot), !skipped(exercise) else { return }
+        var entry = Entry(.skip, at: now, timeZone: timeZone)
+        entry.key = slotKey(slot, session)
+        try watch.log(entry)
+        move(to: next(after: slot))
+        keep()
+    }
+
+    /// True when the skip was made here, so that it can be undone here.
+    public func canUndoSkip(_ slot: Int) -> Bool {
+        session.map { watch.skip(slotKey(slot, $0)) != nil } ?? false
+    }
+
+    public func undoSkip(_ slot: Int, now: Date = .now, timeZone: TimeZone = .current) throws {
+        guard let session, let skip = watch.skip(slotKey(slot, session)) else { return }
+        try watch.log(Entry.undo(skip.id, at: now, timeZone: timeZone))
+        go(toSlot: slot)
+    }
+
+    private func slotKey(_ slot: Int, _ session: Session) -> Entry.Key {
+        Entry.Key(block: session.block, cycle: session.workout.cycle, day: session.workout.day, slot: slot)
+    }
+
+    private func key(_ step: WorkoutStep, _ exercise: Pack.Exercise, _ session: Session) -> Entry.Key {
+        var key = slotKey(step.slot, session)
+        (key.set, key.exercise) = (step.index, exercise.exercise)
+        return key
+    }
+
+    // MARK: Words and numbers
+
+    /// The numbers a set starts at, for the crown: what is logged, else what the phone would fill in.
+    /// A blank one starts from the set before it, and blank reps from the lowest the program asks for.
+    public func dials(_ step: WorkoutStep) -> (weight: Dial, reps: Dial)? {
+        guard let session, let exercise = workout?.exercise(step.slot) else { return nil }
+        let unit = session.unit
+        let shown = { (kg: Double) in LoadText.shown(kg: kg, unit: unit) }
+        let change = exercise.step.map(shown) ?? (unit == "lb" ? 5 : 2.5)
+        if step.warmup {
+            guard exercise.warmups.indices.contains(step.index) else { return nil }
+            let warmup = exercise.warmups[step.index]
+            return (
+                Dial(start: warmup.weight.map(shown), step: change),
+                Dial(start: Self.firstNumber(warmup.reps), step: 1)
+            )
+        }
+        let lines = lines(exercise)
+        guard lines.indices.contains(step.index) else { return nil }
+        let before = lines[..<step.index].reversed()
+        return (
+            Dial(
+                start: lines[step.index].weight.map(shown),
+                base: before.lazy.compactMap(\.weight).first.map(shown) ?? 0, step: change),
+            Dial(
+                start: lines[step.index].reps,
+                base: before.lazy.compactMap(\.reps).first ?? Self.firstNumber(exercise.reps) ?? 0, step: 1)
+        )
+    }
+
+    private static func firstNumber(_ text: String) -> Double? {
+        text.firstMatch(of: /[0-9]+/).flatMap { Double($0.output) }
+    }
+
+    public func target(_ exercise: Pack.Exercise) -> String {
+        guard let workout, watch.targetWaits(exercise, in: workout) else { return exercise.target }
+        return "Target updates after sync."
+    }
+
+    /// The sets of the last time in the pack's words, without where they are from: "Last 180 lb × 8, 8, 7".
+    public static func lastShort(_ exercise: Pack.Exercise) -> String {
+        guard let colon = exercise.last.range(of: ": ", options: .backwards) else { return exercise.last }
+        return "Last " + exercise.last[colon.upperBound...]
+    }
+}

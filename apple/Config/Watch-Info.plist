@@ -5,7 +5,7 @@
 	<key>CFBundleDisplayName</key>
 	<string>mTOR</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>mTOR reads your heart rate and energy burned to show them during and after a workout.</string>
+	<string>mTOR reads your heart rate and energy burned to show them during and after a workout. It reads workouts to check that yours is saved once.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>mTOR saves your workouts to Health, so they count toward your activity.</string>
 	<key>WKApplication</key>
