@@ -1,6 +1,6 @@
 # Riptide Culture: the rest of the screens
 
-Sergio approved these on Dec 23, 2026 at 3:09 PM Eastern ("I like everything"), except the watch face parts, which he has not chosen yet. They carry the look in `docs/look-culture.md` to the screens that file did not draw. Nothing here is built yet.
+Sergio approved these on Dec 23, 2026 at 3:09 PM Eastern ("I like everything"), and chose the watch face parts later the same day. They carry the look in `docs/look-culture.md` to the screens that file did not draw. Nothing here is built yet.
 
 Read `docs/look-culture.md` first: the idea, the pieces and the signal rules are there and are not repeated here. Every meal, exercise and number in the pictures is made up.
 
@@ -77,7 +77,7 @@ One size: 211 by 257 points, drawn at 2x. `docs/watch-look.md` still holds for c
 | No program yet | ![No program yet, black](look-culture/watch/no-program-black.png) | ![No program yet, light](look-culture/watch/no-program-light.png) |
 | Rest over | ![Rest over](look-culture/watch/go.png) | the same in both looks |
 
-Food scrolls. Its picture shows the whole list; the two coral marks at the edges show where the 257 point screen ends.
+Food scrolls. Its picture shows what is on the screen when it opens. Turning the crown brings up the rest of the meals: [black](look-culture/watch/food-scrolled-black.png), [light](look-culture/watch/food-scrolled-light.png).
 
 This answers the three questions in `docs/look-culture.md`:
 
@@ -98,6 +98,28 @@ This answers the three questions in `docs/look-culture.md`:
 
 Every other watch screen in `docs/watch-look.md` stays as it is, with fibre blocks wherever it has set bars.
 
-## Not decided
+## Watch face: the newest HRV reading
 
-The watch face parts. Four looks are drawn on the design canvas, and Sergio has not picked one. Build the face as `docs/watch-look.md` has it until he does.
+Sergio chose this on Dec 23, 2026 at 3:21 PM Eastern: the main face part reads heart rate variability, and the kcal left part in `docs/watch-look.md` stays as a second part he can add beside it.
+
+| Round and corner | Wide |
+| --- | --- |
+| ![HRV, round and corner](look-culture/watch/face-hrv.png) | ![HRV, wide](look-culture/watch/face-hrv-wide.png) |
+
+| Part | Shows |
+| --- | --- |
+| Round | the newest reading in ms, "HRV MS" under it, and a pink arc with a white marker for where the reading sits in his usual range |
+| Corner | the same number and arc along the corner |
+| Wide | "HRV NOW", the number, how far it is above or below usual, today's readings as a line with the newest one marked, and the time of the newest reading |
+
+Rules:
+
+1. Pink is the body colour, as in `docs/watch-look.md`. The parts are black in both looks, because a watch face is.
+2. The number is the newest reading the watch has taken. The app cannot make the watch take one, so the wide part always says when the reading was taken. Never call it live.
+3. A reading from a day before today shows dim. With no reading yet, show two dashes.
+4. The usual range and "above usual" follow the Body rules in `docs/body.md`. If those are not built yet, show the number and its time without the arc marker and without the "usual" line.
+5. Use the face's own tint where the face asks for it.
+
+Not checked: how many readings a day the watch takes, and how often a face part may refresh. Find both out before promising a number in the app's words.
+
+The four other face looks on the design canvas (the cell, plain, signals, protein beads) were not chosen. Do not build them.

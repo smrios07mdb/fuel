@@ -282,7 +282,8 @@ def watch(look):
     ring=wring(T,128,0.67,'<span style="%s; font-size: 32px; line-height: 1; font-variant-numeric: tabular-nums">960</span><span style="%s; color: %s">KCAL LEFT</span><span style="font-size: 12px; font-weight: 700; margin-top: 2px; color: %s">40 g protein</span>'%(DISP,WM,T['mu'],'#C6F432' if not L else INK))
     sig='<div style="display: flex; align-items: center; gap: 8px; padding: 6px 4px 8px">%s<div style="flex: 1; line-height: 1.2"><b>1 of 3 signals in</b><br><span style="color: %s">Switch is off</span></div></div>'%(tor(False,34),T['mu'])
     rows='<div style="%s; color: %s; padding: 0 8px 4px">SAVED</div>'%(WM,T['mu'])+wrowm(T,'Oat shake','24 g protein','310',24,38,7)+wrowm(T,'Chicken rice bowl','48 g protein','640',48,70,14)+wrowm(T,'Yogurt and berries','18 g protein','180',18,22,2)
-    wroot('WFood%s.dc.html'%S,'Watch, food, %s'%look,T,wst(T,'FOOD')+'<div style="height: 6px; flex: none"></div>'+ring+sig+rows+'<span aria-hidden="true" style="position: absolute; left: 0; top: 256px; width: 9px; height: 3px; background: #FF6B5E"></span><span aria-hidden="true" style="position: absolute; right: 0; top: 256px; width: 9px; height: 3px; background: #FF6B5E"></span>',h=372)
+    wroot('WFood%s.dc.html'%S,'Watch, food, %s'%look,T,wst(T,'FOOD')+'<div style="height: 6px; flex: none"></div>'+ring+sig+rows)
+    wroot('WFoodList%s.dc.html'%S,'Watch, food after a turn of the crown, %s'%look,T,wst(T,'FOOD')+'<div style="height: 4px; flex: none"></div>'+sig+rows)
     # W2 Meal logged
     lampc='<div style="align-self: center; margin-top: 10px; width: 40px; height: 40px; box-sizing: border-box; border-radius: 99px; background: #C6F432; border: 2px solid %s; box-shadow: 0 0 0 4px %s; display: flex; align-items: center; justify-content: center">%s</div>'%(INK,'#4A5A12' if not L else '#E9FBA6',TICK)
     beads='<div aria-hidden="true" style="display: flex; gap: 2px; justify-content: center; margin-top: 8px">%s</div>'%''.join('<span style="width: 7px; height: 7px; box-sizing: border-box; border-radius: 9px; border: 1.5px solid %s; background: %s; position: relative; top: %dpx"></span>'%(INK if L else '#000000',LIME if i<19 else VIOLET,2 if i%2 else -2) for i in range(19))
@@ -350,6 +351,24 @@ def beadring(n,total=19,r=24,c=28):
     return '<svg aria-hidden="true" width="56" height="56" viewBox="0 0 56 56" style="position: absolute; left: 0; top: 0">%s</svg>'%out
 wface('WFaceD.dc.html','Watch face, beads',cornerarc(0.67,'KCAL','960'),disc(numk('40 g','PROTEIN'),ring=beadring(15)),tor(False,30))
 
+
+# ---- watch face: the current HRV reading (Sergio, Dec 23) ----
+def hrvring(frac,size=56,dots=True):
+    r=size/2-4; C=2*math.pi*r; c=size/2
+    a=math.radians(-225+270*frac); mx=c+r*math.cos(a); my=c+r*math.sin(a)
+    return '<svg aria-hidden="true" width="%d" height="%d" viewBox="0 0 %d %d" style="position: absolute; left: 0; top: 0"><circle cx="%.1f" cy="%.1f" r="%.1f" fill="none" stroke="#3A2A4A" stroke-width="6" stroke-linecap="round" stroke-dasharray="%.1f %.1f" transform="rotate(135 %.1f %.1f)"></circle><circle cx="%.1f" cy="%.1f" r="%.1f" fill="none" stroke="#FF9BDD" stroke-width="6" stroke-linecap="round" stroke-dasharray="%.1f %.1f" transform="rotate(135 %.1f %.1f)"></circle>%s<circle cx="%.1f" cy="%.1f" r="5" fill="#FFFFFF" stroke="#000000" stroke-width="2"></circle></svg>'%(size,size,size,size,c,c,r,C*0.75,C,c,c,c,c,r,C*0.75*frac,C,c,c,'<circle cx="%.1f" cy="%.1f" r="%.1f" fill="none" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-dasharray="0.1 6.3" transform="rotate(135 %.1f %.1f)"></circle>'%(c,c,r,c,c) if dots else '',mx,my)
+hnum='<span style="%s; font-size: 17px; line-height: 1">62</span><span style="%s; font-size: 7px; color: #FF9BDD">HRV MS</span>'%(DISP,MONO)
+HEART='<svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#FF9BDD" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7.5-4.5-7.5-10A4.2 4.2 0 0 1 12 7.5 4.2 4.2 0 0 1 19.500 10c0 5.500-7.500 10-7.500 10z"></path><path d="M6.500 12.500h3l1.500-3 2 5 1.500-2h3" stroke="#FFFFFF"></path></svg>'
+hcorner='<div style="position: absolute; left: 12px; top: 12px; width: 62px; height: 62px"><svg aria-hidden="true" width="62" height="62" viewBox="0 0 62 62" style="position: absolute; left: 0; top: 0"><path d="M8 54A46 46 0 0 1 54 8" fill="none" stroke="#3A2A4A" stroke-width="7" stroke-linecap="round"></path><path d="M8 54A46 46 0 0 1 36 12" fill="none" stroke="#FF9BDD" stroke-width="7" stroke-linecap="round"></path><circle cx="36" cy="12" r="5" fill="#FFFFFF" stroke="#000000" stroke-width="2"></circle></svg><div style="position: absolute; left: 26px; top: 30px; text-align: center"><div style="%s; font-size: 14px; line-height: 1">62</div><div style="%s; font-size: 7px; color: #FF9BDD">HRV MS</div></div></div>'%(DISP,MONO)
+wface('WFaceHRV.dc.html','Watch face, HRV now',hcorner,disc(hnum,ring=hrvring(0.68)),HEART)
+# the wide part: today's readings as a line, the newest on the right
+pts=[(0,34),(1,30),(2,31),(3,26),(4,29),(5,22),(6,25),(7,18),(8,21),(9,16)]
+X=lambda i: 6+i*13.2; Y=lambda v: v
+line=' '.join('%.1f,%.1f'%(X(i),Y(v)) for i,v in pts)
+wide='<div style="position: absolute; left: 13px; right: 13px; bottom: 14px; height: 74px; box-sizing: border-box; border-radius: 16px; background: #14102B; padding: 8px 10px; display: flex; gap: 8px; align-items: center"><div style="flex: none"><div style="%s; font-size: 8px; color: #FF9BDD">HRV NOW</div><div style="%s; font-size: 28px; line-height: 1">62<span style="font-size: 12px"> ms</span></div><div style="font-size: 10px; color: #C3BCE0; white-space: nowrap">8 above usual</div></div><div style="flex: 1; min-width: 0"><svg role="img" aria-label="HRV readings today, rising" width="100%%" viewBox="0 0 132 44" style="display: block"><path d="M0 27H132" stroke="#8C84B8" stroke-width="1" stroke-dasharray="3 3"></path><polyline points="%s" fill="none" stroke="#FF9BDD" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></polyline>%s<circle cx="%.1f" cy="16" r="4.5" fill="#FFFFFF" stroke="#FF9BDD" stroke-width="2"></circle></svg><div style="%s; font-size: 7px; color: #C3BCE0; text-align: right">READ 9:52 AM</div></div></div>'%(MONO,DISP,line,''.join('<circle cx="%.1f" cy="%.1f" r="2" fill="#FF9BDD"></circle>'%(X(i),Y(v)) for i,v in pts[:-1]),X(9),MONO)
+body='<div style="position: absolute; left: 0; right: 0; top: 46px; text-align: center"><div style="font-family: \'DM Sans\', sans-serif; font-weight: 400; font-size: 54px; line-height: 1; letter-spacing: -0.02em">10:09</div><div style="%s; color: #C3BCE0; margin-top: 4px">WED 23</div></div>%s'%(WM,wide)
+files['WFaceHRVWide.dc.html']=(B.HEAD.replace('@@TITLE@@','Watch face, HRV today')+'<div style="position: relative; width: 211px; height: 257px; overflow: hidden; background: #000000; color: #FFFFFF; font-family: \'DM Sans\', system-ui, sans-serif">%s</div>\n'%body+B.tail(211,257),211,257)
+
 # ---------- write ----------
 for k,(src,w,h) in list(files.items()):
     src=re.sub(r'(\d+\.\d)00\b',r'\1',src); files[k]=(src,w,h); open('project/'+k,'w').write(src)
@@ -368,8 +387,10 @@ for i,(f,t) in enumerate(PH):
 WY=y+rowh+420
 x=0
 for stem,t in WN:
-    place('%s-black.dc.html'%stem,'W. %s, black'%t+(' (scrolls: coral marks = screen end)' if stem=='WFood' else ''),x,WY,44); place('%s-light.dc.html'%stem,'W. %s, light'%t,x,WY+390+120,44); x+=211+80
+    place('%s-black.dc.html'%stem,'W. %s, black'%t,x,WY,44); place('%s-light.dc.html'%stem,'W. %s, light'%t,x,WY+390+120,44); x+=211+80
+place('WFoodList-black.dc.html','W. Food, crown turned, black',-291,WY,44); place('WFoodList-light.dc.html','W. Food, crown turned, light',-291,WY+510,44)
 place('WGo.dc.html','W. Rest over, both looks',x,WY,44); place('WFace.dc.html','W. Face A, the cell',x,WY+510,44)
+place('WFaceHRV.dc.html','W. Face, HRV now',x+291,WY,44); place('WFaceHRVWide.dc.html','W. Face, HRV through the day',x+582,WY,44)
 for k,(f,t) in enumerate([('WFaceB.dc.html','W. Face B, plain (approved Dec 23)'),('WFaceC.dc.html','W. Face C, signals'),('WFaceD.dc.html','W. Face D, protein beads')]): place(f,t,x+(k+1)*291,WY+510,44)
 notes={'t1':{'x':0,'y':-300,'text':'mTOR phone: the screens not drawn before','kind':'title1','maxW':3680},
        't2':{'x':0,'y':boards['NoProgram.dc.html']['y']-300,'text':'Phone: Train, charts, Settings and when things go wrong','kind':'title1','maxW':3680},
