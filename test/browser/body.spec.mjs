@@ -1,7 +1,7 @@
 // The Body tab in WebKit, as it runs inside the iPhone app. All data here is made up.
 import { readFileSync } from 'node:fs';
 import { test, expect, bodyPhone, setUpPhone, tab } from './phone.mjs';
-import { bodyDay, emptyDay, learningDay } from './made-up-body.mjs';
+import { bodyDay, bodyHalf, bodyMonth, bodyWeek, emptyDay, learningDay } from './made-up-body.mjs';
 
 const TODAY = '2030-01-15';
 const PROGRAM = readFileSync(new URL('made-up-program.json', import.meta.url), 'utf8');
@@ -134,4 +134,40 @@ test('under 7 nights Ready says it is learning your usual', async ({ context }) 
   await expect(page.locator('.dialcol').nth(1)).toHaveText(/Learning your usual\s*READY\s*4 of 7/);
   await page.getByRole('button', { name: 'Ready, learning your usual. Open Ready' }).click();
   await expect(page.locator('.readyhero')).toContainText('Ready needs 7 nights of readings. 4 are in.');
+});
+
+test('the week view fits the phone, and its marks keep apart', async ({ context }) => {
+  const phone = await openBody(context);
+  const { page } = phone;
+  await button(app(page), 'See the week').click();
+  await expect.poll(() => phone.spans).toEqual(['week']);
+  await phone.answerWeek(bodyWeek(TODAY));
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Body, by week');
+  const chart = page.locator('.wkchart');
+  await expect(chart.getByText('LIFT')).toHaveCount(4);
+  // no two labels of the chart touch, and none leaves its card
+  const clear = () => chart.evaluate(el => {
+    const card = el.closest('.card').getBoundingClientRect();
+    const all = [...el.querySelectorAll('text')].map(t => ({ t: t.textContent, r: t.getBoundingClientRect() })), bad = [];
+    all.forEach(({ t, r }, i) => {
+      if (r.left < card.left || r.right > card.right) bad.push(t + ' leaves the card');
+      // a line of text is taller than its letters, so 4 px of the boxes may cross
+      for (const b of all.slice(i + 1)) if (r.left < b.r.right && b.r.left < r.right && r.top + 4 < b.r.bottom && b.r.top + 4 < r.bottom) bad.push(t + ' touches ' + b.t);
+    });
+    return bad;
+  });
+  expect(await clear()).toEqual([]);
+  for (const [name, reply, marks] of [['Month', bodyMonth, 30], ['6 months', bodyHalf, 26]]) {
+    await button(app(page), name).click();
+    await phone.answerWeek(reply(TODAY));
+    await expect(chart.locator('.dot')).toHaveCount(marks);
+    expect(await clear(), name).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    // a finger on the last mark shows its value
+    const box = await chart.locator('svg').boundingBox();
+    await page.mouse.move(box.x + box.width - 4, box.y + 60);
+    await expect(page.locator('.tip')).toContainText(/Ready \d+, .* · Load \d/);
+  }
+  await button(page, 'Back to Body').click();
+  await expect(page.locator('.dials')).toBeVisible();
 });

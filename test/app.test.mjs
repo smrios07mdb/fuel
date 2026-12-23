@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
-import { bodyDay, emptyDay, learningDay } from './browser/made-up-body.mjs';
+import { bodyDay, bodyHalf, bodyMonth, bodyWeek, emptyDay, habits, learningDay } from './browser/made-up-body.mjs';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const html = read('index.html');
@@ -3280,7 +3280,7 @@ test('the list to write holds the food, the typed weight and the finished workou
 
 // The Body tab in the iPhone app. The app works the day out and the page draws it; the test is the app. Made up.
 const bodyPhone = () => {
-  const phone = { asked: [], read() {}, write() {}, scores() {}, body: k => phone.asked.push(k) };
+  const phone = { asked: [], spans: [], read() {}, write() {}, scores() {}, body: k => phone.asked.push(k), bodyWeek: s => phone.spans.push(s) };
   return phone;
 };
 const bodyStorage = () => {
@@ -3361,7 +3361,7 @@ test('My day lists sleep, each workout and what was eaten, in time order', async
 
 test('Numbers shows six rows, each with its usual and a chip in words', async () => {
   const { app } = await openBody();
-  const rows = app.screen().split('NUMBERS')[1].split('<div class="brow">').slice(1);
+  const rows = app.screen().split('NUMBERS')[1].split('See the week')[0].split('<div class="brow">').slice(1);
   assert.deepEqual(rows.map(words), [
     'Heart rate variability usual 58 4 above 62 MS',
     'Resting heart rate usual 52 1 below 51 BPM',
@@ -3492,6 +3492,102 @@ test('new readings on the phone bring the Body day up to date, and nothing of it
   assert.deepEqual(phone.asked, [k, k]);
   app.run('save()');
   assert.doesNotMatch(app.localStorage.getItem('fuel.v1'), /"sleep"|"ready"|bodyDays/);
+});
+
+async function openWeek(week = bodyWeek) {
+  const opened = await openBody();
+  await opened.app.tap('bodyWeekOpen');
+  opened.answer = reply => { opened.app.context.window.fuelBodyWeek(JSON.stringify(reply)); return words(opened.app.screen()); };
+  opened.seen = opened.answer(week(opened.k));
+  return opened;
+}
+
+test('the week view opens from Body with its title, each value, LIFT and today in bold', async () => {
+  const { app, phone, k, seen } = await openWeek();
+  assert.deepEqual(phone.spans, ['week']);
+  assert.match(seen, /Body, by week Week Month 6 months LOAD AND READY Ready dipped after two hard days and was back by Tuesday\. /);
+  const chart = app.screen().split('wkchart')[1].split('</svg>')[0];
+  assert.match(words(chart.slice(chart.indexOf('>') + 1)), /4\.1 7\.8 8\.6 2\.0 3\.2 5\.5 6\.3 58 66 44 31 64 77 72/);
+  assert.deepEqual([...chart.matchAll(/class="dot (\w+)"/g)].map(m => m[1]), ['lime', 'lime', 'sun', 'coral', 'lime', 'lime', 'lime']);
+  assert.equal(chart.match(/>LIFT</g).length, 4);
+  assert.equal(chart.match(/<polyline/g).length, 1);
+  assert.match(chart, new RegExp(`class="b">[A-Z] ${+k.slice(8)}<`), 'today is bold');
+  assert.match(seen, /Load go ease off rest/);
+  await app.tap('bodyWeekClose');
+  assert.match(app.screen(), /class="dials"/);
+});
+
+test('a day with no Ready breaks the line, and one with no Load has no bar', async () => {
+  const { app, k, answer } = await openWeek();
+  const week = bodyWeek(k);
+  delete week.marks[3].ready; delete week.marks[3].band; delete week.marks[5].load;
+  answer(week);
+  const chart = app.screen().split('wkchart')[1].split('</svg>')[0];
+  assert.equal(chart.match(/<polyline/g).length, 2);
+  assert.equal(chart.match(/class="dot/g).length, 6);
+  assert.equal(chart.match(/<rect/g).length, 6);
+  assert.doesNotMatch(chart, /NaN|undefined|null/);
+  assert.match(chart, /no Ready · Load 2\.0/);
+});
+
+test('Month has a mark a day and 6 months a mark a week, and a late answer does not take the screen over', async () => {
+  const { app, phone, k, answer } = await openWeek();
+  await app.tap('bodySpan', { s: 'month' });
+  assert.match(app.screen(), /Working out these days/);
+  answer(bodyWeek(k));
+  assert.match(app.screen(), /Working out these days/);
+  assert.match(answer(bodyMonth(k)), /One mark a day\. Touch the chart for values\./);
+  assert.equal(app.screen().match(/class="dot/g).length, 30);
+  assert.equal(app.screen().match(/class="lifted" x/g).length, 10);
+  await app.tap('bodySpan', { s: 'half' });
+  assert.match(answer(bodyHalf(k)), /One mark for each 7 days, their mean\./);
+  assert.equal(app.screen().match(/class="dot/g).length, 26);
+  assert.deepEqual(phone.spans, ['week', 'month', 'half']);
+  assert.match(answer({ ok: false, span: 'half' }), /These days could not be worked out\. Unlock the phone/);
+  await app.tap('bodyWeekAsk');
+  assert.equal(phone.spans.length, 4);
+});
+
+test('what helps and what hurts show the points on a chip and both day counts in words', async () => {
+  const { app, k, seen, answer } = await openWeek();
+  assert.match(seen, /WHAT HELPS Protein target hit Ready next morning, 22 days against 8 \+9 Asleep before 11 PM Ready next morning, 19 days against 11 \+7 8,000 steps or more Sleep that night, 17 days against 13 \+4 WHAT HURTS 20 or more sets for legs Ready next morning, 6 days against 24 -11/);
+  assert.match(seen, /From your last 30 days of meals, workouts, steps and nights in mTOR and Apple Health\. A line shows only with 5 days or more on each side and a gap of 4 points or more\./);
+  assert.match(app.screen(), /chip lime">\+9</);
+  assert.match(app.screen(), /chip sun">-11</);
+  const same = structuredClone(habits);
+  same.helps[2].sameAs = 'Protein target hit';
+  assert.match(answer(bodyWeek(k, { habits: same })), /17 days against 13\. The same days as “Protein target hit”, so either could be the reason/);
+  assert.match(answer(bodyWeek(k, { habits: { ...habits, hurts: [] } })), /WHAT HURTS Nothing stands out yet\. From your last/);
+});
+
+test('with nothing to show it says how many more days are needed', async () => {
+  const { k, answer } = await openWeek();
+  const none = more => answer(bodyWeek(k, { habits: { ...habits, helps: [], hurts: [], compared: 0, ...more } }));
+  const next = { id: 'steps', name: '8,000 steps or more', with: 3, without: 1 };
+  assert.match(none({ next }), /Too few days to compare yet The closest is “8,000 steps or more”\. It needs at least 4 more days: 3 with it and 1 without it\. From your last/);
+  assert.match(none({ next: { ...next, with: 1, without: 0 } }), /at least 1 more day: 1 with it\./);
+  assert.match(none({ compared: 2, next }), /No habit moved Ready or Sleep by 4 points The next habit to compare is/);
+  assert.match(none({ compared: 6 }), /No habit moved Ready or Sleep by 4 points From your last/);
+});
+
+test('new readings on the phone bring the open week view up to date', async () => {
+  const { app, phone, k } = await openWeek();
+  app.context.window.fuelScoresChanged();
+  assert.deepEqual(phone.spans, ['week', 'week']);
+  assert.deepEqual(phone.asked, [k]);
+});
+
+test('food keeps the time it was logged, also from the watch, and a backup with it can be read', async () => {
+  const app = openApp(memoryStorage()), from = Date.now();
+  logMeal(app, 'lunch ' + STEW);
+  const at = app.run('entries(today())[0].at');
+  assert.ok(at >= from && at <= Date.now());
+  const copy = app.run('cloneEntry({...entries(today())[0],at:5}).at');
+  assert.ok(copy >= from, 'food copied from another day was logged now');
+  app.run(`ADD.meal({id:'w1',at:1234,day:'2020-01-02',slot:'Dinner',items:[{foodId:'x',name:'Stew',g:1,kcal:1,p:1,c:1,f:1}]})`);
+  assert.equal(app.run("entries('2020-01-02')[0].at"), 1234);
+  assert.equal(app.run('!!readData(JSON.stringify(backupData()))'), true);
+  assert.equal(app.run("okEntry({...entries('2020-01-02')[0],at:'late'})"), false);
 });
 
 test('every Body icon is the drawing in docs/body/source/gen.py', () => {

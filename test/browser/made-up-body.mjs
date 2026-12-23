@@ -42,3 +42,43 @@ export const learningDay = k => bodyDay(k, {
 export const emptyDay = k => ({
   ok: true, k, readings: false, workouts: [], parts: [], numbers: bodyDay(k).numbers.map(({ id }) => ({ id })),
 });
+
+// The week view, as apple/FuelCore/Sources/FuelCore/BodyWeek.swift hands it to the page.
+const addDays = (k, n) => {
+  const [y, m, d] = k.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+};
+const band = ready => (ready >= 57 ? 'Go' : ready >= 38 ? 'Ease off' : 'Rest');
+const mark = (k, ready, load, lift) => ({ k, ready, load, band: band(ready), ...(lift && { lift }) });
+const line = (id, name, outcome, points, withIt, without) => ({ id, name, outcome, points, with: withIt, without });
+
+export const habits = {
+  helps: [
+    line('protein', 'Protein target hit', 'ready', 9, 22, 8), line('bedtime', 'Asleep before 11 PM', 'ready', 7, 19, 11),
+    line('steps', '8,000 steps or more', 'sleep', 4, 17, 13),
+  ],
+  hurts: [
+    line('sets', '20 or more sets for legs', 'ready', -11, 6, 24), line('lateMeal', 'Last meal after 9 PM', 'sleep', -6, 9, 21),
+    line('kcal', 'Under 2,200 kcal', 'ready', -5, 7, 23),
+  ],
+  compared: 6, days: 30, leastDays: 5, leastGap: 4,
+};
+// The week of the picture docs/body/week.png, ending on day `k`.
+export const bodyWeek = (k, more = {}) => ({
+  ok: true, span: 'week', title: 'Ready dipped after two hard days and was back by Tuesday.',
+  marks: [[58, 4.1], [66, 7.8, true], [44, 8.6, true], [31, 2], [64, 3.2], [77, 5.5, true], [72, 6.3, true]]
+    .map(([ready, load, lift], i) => mark(addDays(k, i - 6), ready, load, lift)),
+  habits, ...more,
+});
+export const bodyMonth = (k, more = {}) => ({
+  ok: true, span: 'month', title: 'Ready dipped most after two hard days from Jan 1 and was back by Jan 5.',
+  marks: Array.from({ length: 30 }, (_, i) =>
+    mark(addDays(k, i - 29), i === 18 ? 29 : 52 + (i * 7) % 26, 1.5 + (i * 13) % 70 / 10, i % 3 === 0)),
+  habits, ...more,
+});
+export const bodyHalf = (k, more = {}) => ({
+  ok: true, span: 'half', title: 'Ready rose from about 52 to about 66 since Jul 18.',
+  marks: Array.from({ length: 26 }, (_, i) =>
+    ({ ...mark(addDays(k, (i - 25) * 7 - 6), 48 + Math.round(i * .8) + (i * 5) % 7, 3 + (i * 3) % 4 + .4), to: addDays(k, (i - 25) * 7) })),
+  habits, ...more,
+});

@@ -1,0 +1,191 @@
+import Foundation
+
+/// What helps and what hurts (`docs/body.md`): days with a habit against days without it, by Ready the next morning
+/// or Sleep that night. The cut-offs are in `scores.json`, under `habits`. It is a pattern, not proof.
+public enum BodyHabits {
+    /// The page (`index.html`) reads these exact field names.
+    public struct Line: Codable, Equatable, Sendable {
+        public var id: String
+        /// The habit in words, with its cut-off.
+        public var name: String
+        /// "ready" or "sleep".
+        public var outcome: String
+        /// The mean on days with the habit less the mean on days without it, in whole points.
+        public var points: Double
+        public var with, without: Int
+        /// The name of a habit shown above it that parts the days the same way: nothing here can tell the two apart.
+        public var sameAs: String?
+    }
+
+    /// A habit that has too few days on a side, and how many more it needs there.
+    public struct Short: Codable, Equatable, Sendable {
+        public var id: String
+        public var name: String
+        public var with, without: Int
+    }
+
+    public struct Reply: Codable, Equatable, Sendable {
+        /// Largest gap first.
+        public var helps: [Line] = []
+        public var hurts: [Line] = []
+        /// How many habits have enough days on both sides.
+        public var compared = 0
+        /// Of the habits without enough days, the one that needs the fewest more.
+        public var next: Short?
+        /// When a line shows, for the note under the list.
+        public var days, leastDays: Int
+        public var leastGap: Double
+    }
+
+    private struct Habit {
+        var id, name: String
+        var outcomes: [Outcome] = [.ready, .sleep]
+        /// Whether a day had it. Nil when that is not known: the day is then on neither side.
+        var on: (Int) -> Bool?
+    }
+
+    private enum Outcome: String {
+        case ready, sleep
+        func value(_ row: BodyScores.Row) -> Double? { self == .ready ? row.ready : row.sleep }
+    }
+
+    private struct Compared {
+        var outcome: Outcome
+        var with: [Int] = []
+        var without: [Int] = []
+        var gap = 0.0
+        func missing(_ least: Int) -> (with: Int, without: Int) {
+            (max(0, least - with.count), max(0, least - without.count))
+        }
+    }
+
+    /// `rows` and `records` are the same days, oldest first, and `dates` their starts. The last one is the day the
+    /// newest night belongs to, so the habits are looked for on the `habits.days` days before it.
+    static func reply(
+        _ rows: [BodyScores.Row], _ records: [BodyDays.Day], _ dates: [Date], _ log: HabitLog,
+        _ settings: ScoreSettings.Habits, _ calendar: Calendar
+    ) -> Reply {
+        var reply = Reply(days: settings.days, leastDays: settings.leastDays, leastGap: settings.leastGap)
+        let days = max(0, rows.count - 1 - settings.days)..<max(0, rows.count - 1)
+        var lines: [(line: Line, with: Set<Int>, without: Set<Int>)] = []
+        for habit in habits(days, rows, records, dates, log, settings, calendar) {
+            let all = habit.outcomes.map { compare(habit, $0, days, rows) }
+            let enough = all.filter { $0.missing(settings.leastDays) == (0, 0) }
+            guard !enough.isEmpty else {
+                let missing = all.map { $0.missing(settings.leastDays) }
+                    .min { $0.with + $0.without < $1.with + $1.without }!
+                if reply.next.map({ missing.with + missing.without < $0.with + $0.without }) ?? true {
+                    reply.next = Short(id: habit.id, name: habit.name, with: missing.with, without: missing.without)
+                }
+                continue
+            }
+            reply.compared += 1
+            // One line a habit: the outcome with the larger gap, Ready when they are level.
+            var best = enough[0]
+            for other in enough.dropFirst() where abs(other.gap) > abs(best.gap) + 1e-9 { best = other }
+            // The sum of whole scores can come out a hair under 4.
+            guard abs(best.gap) + 1e-9 >= settings.leastGap else { continue }
+            let line = Line(
+                id: habit.id, name: habit.name, outcome: best.outcome.rawValue, points: best.gap.rounded(),
+                with: best.with.count, without: best.without.count)
+            lines.append((line, Set(best.with), Set(best.without)))
+        }
+        lines = lines.enumerated().sorted {
+            let (a, b) = (abs($0.element.line.points), abs($1.element.line.points))
+            return a == b ? $0.offset < $1.offset : a > b
+        }.map(\.element)
+        // In the order they are read: what helps, then what hurts.
+        lines = lines.filter { $0.line.points > 0 } + lines.filter { $0.line.points < 0 }
+        for i in lines.indices {
+            lines[i].line.sameAs = lines[..<i].first {
+                ($0.with == lines[i].with && $0.without == lines[i].without)
+                    || ($0.with == lines[i].without && $0.without == lines[i].with)
+            }?.line.name
+        }
+        reply.helps = lines.map(\.line).filter { $0.points > 0 }
+        reply.hurts = lines.map(\.line).filter { $0.points < 0 }
+        return reply
+    }
+
+    /// The night after day `i` belongs to the day he woke up on, `i + 1`, as does that morning's Ready.
+    private static func compare(
+        _ habit: Habit, _ outcome: Outcome, _ days: Range<Int>, _ rows: [BodyScores.Row]
+    ) -> Compared {
+        var compared = Compared(outcome: outcome)
+        for i in days where outcome.value(rows[i + 1]) != nil {
+            switch habit.on(i) {
+            case true?: compared.with.append(i)
+            case false?: compared.without.append(i)
+            case nil: break
+            }
+        }
+        func mean(_ days: [Int]) -> Double? { BodyScores.mean(days.compactMap { outcome.value(rows[$0 + 1]) }) }
+        if let with = mean(compared.with), let without = mean(compared.without) { compared.gap = with - without }
+        return compared
+    }
+
+    private static func habits(
+        _ days: Range<Int>, _ rows: [BodyScores.Row], _ records: [BodyDays.Day], _ dates: [Date], _ log: HabitLog,
+        _ settings: ScoreSettings.Habits, _ calendar: Calendar
+    ) -> [Habit] {
+        func food(_ i: Int) -> [HabitLog.Food]? { log.food[rows[i].k] }
+        func bigGroups(_ i: Int) -> Set<String> {
+            Set((log.sets[rows[i].k] ?? [:]).filter { $0.value >= settings.muscleSets }.keys)
+        }
+        // Named when it was the same one each time.
+        let big = days.map(bigGroups).filter { !$0.isEmpty }
+        let shared = big.dropFirst().reduce(big.first ?? []) { $0.intersection($1) }
+        return [
+            Habit(id: "protein", name: "Protein target hit") { i in
+                guard let target = log.proteinTarget, target > 0, let food = food(i) else { return nil }
+                // As whole grams, the way Today says it is met.
+                return food.reduce(0) { $0 + $1.protein }.rounded() >= target.rounded()
+            },
+            Habit(id: "kcal", name: "Under \(grouped(settings.kcalUnder)) kcal") { i in
+                food(i).map { $0.reduce(0) { $0 + $1.kcal }.rounded() < settings.kcalUnder }
+            },
+            Habit(id: "lateMeal", name: "Last meal after \(hour(settings.mealAfterHour))") { i in
+                food(i).flatMap { lateMeal($0, dates[i], settings, calendar) }
+            },
+            Habit(
+                id: "sets",
+                name: "\(settings.muscleSets) or more sets for \(shared.sorted().first ?? "one muscle group")"
+            ) { i in !bigGroups(i).isEmpty },
+            Habit(id: "steps", name: "\(grouped(settings.steps)) steps or more") { i in
+                records[i].steps.map { $0 >= settings.steps }
+            },
+            // Sleep is worked out from the bedtime itself, so it is held against Ready only.
+            Habit(id: "bedtime", name: "Asleep before \(hour(settings.asleepBeforeHour))", outcomes: [.ready]) { i in
+                records[i + 1].night.map {
+                    let asleep = BodyScores.clock($0.sleeping?.first?.start ?? $0.bed, dates[i], calendar)
+                    return asleep < Double(settings.asleepBeforeHour * 60)
+                }
+            },
+        ]
+    }
+
+    /// Whether the last food was logged after the hour. Not known when some food has no time or was filled in on
+    /// another day, or when breakfast or lunch was logged that late: the day was then written down in one go.
+    private static func lateMeal(
+        _ food: [HabitLog.Food], _ day: Date, _ settings: ScoreSettings.Habits, _ calendar: Calendar
+    ) -> Bool? {
+        let late = Double(settings.mealAfterHour * 60)
+        var last = 0.0
+        for one in food {
+            guard let at = one.at else { return nil }
+            let minute = BodyScores.clock(at, day, calendar)
+            guard minute >= 0, minute < Double((24 + settings.dayEndsHour) * 60) else { return nil }
+            if minute >= late, ["Breakfast", "Lunch"].contains(one.slot) { return nil }
+            last = max(last, minute)
+        }
+        return last >= late
+    }
+
+    /// 2,200
+    private static func grouped(_ value: Double) -> String {
+        value.formatted(.number.precision(.fractionLength(0)).locale(Locale(identifier: "en_US")))
+    }
+
+    /// 9 PM
+    private static func hour(_ hour: Int) -> String { "\((hour + 11) % 12 + 1) \(hour % 24 < 12 ? "AM" : "PM")" }
+}

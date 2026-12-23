@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { test, expect, setUpPhone, tab, fill, bodyPhone } from './phone.mjs';
-import { bodyDay, emptyDay, learningDay } from './made-up-body.mjs';
+import { bodyDay, bodyHalf, bodyMonth, bodyWeek, emptyDay, habits, learningDay } from './made-up-body.mjs';
 
 const look = readFileSync(new URL('../../docs/look.md', import.meta.url), 'utf8');
 
@@ -228,7 +228,7 @@ test('every sheet can be read and fits', async ({ context }) => {
 
 // The Body tab is only in the iPhone app, so the test stands in for the app. A phone 390 wide, and a smaller one.
 test('Body, Ready opened and their states can be read and fit', async ({ context }) => {
-  const { page, answer } = await bodyPhone(context);
+  const { page, answer, answerWeek } = await bodyPhone(context);
   for (const width of [390, 375]) {
     await page.setViewportSize({ width, height: 812 });
     await page.evaluate(() => {
@@ -248,6 +248,14 @@ test('Body, Ready opened and their states can be read and fit', async ({ context
       await page.evaluate(() => A.readyClose());
     }
     await answer(bodyDay('2030-01-15'));
+    await page.evaluate(() => A.bodyWeekOpen());
+    const none = { ...habits, helps: [], hurts: [], compared: 0, next: { id: 'steps', name: '8,000 steps or more', with: 3, without: 1 } };
+    for (const [span, reply] of [['week', bodyWeek], ['month', bodyMonth], ['half', bodyHalf], ['week', k => bodyWeek(k, { habits: none })]]) {
+      await page.evaluate(s => A.bodySpan({ s }), span);
+      await answerWeek(reply('2030-01-15'));
+      await check(page, `Body, ${span}, ${width} wide`);
+    }
+    await page.evaluate(() => A.bodyWeekClose());
     await page.evaluate(() => A.bodyEdit());
     await check(page, 'Numbers sheet', '#sheet');
     await page.evaluate(() => closeSheet());

@@ -1,6 +1,6 @@
 # Body
 
-The Body part of mTOR: three daily numbers from Apple Health, every reading against Sergio's own usual, a week view, and what helps or hurts. Sergio approved the design and the light look on Dec 23, 2026 at 2:15 PM Eastern. The readings are read and kept on the phone (see "Where the readings are kept"), and the scores are shown in a plain table to tune them. The Body tab and Ready opened (pictures 1 and 2) are built in the iPhone app, behind the Show Body switch in Settings, Apple Health, which is off until Sergio turns it on. The rest of the design is not built yet. Building tasks copy this file and the pictures in `docs/body/`. They do not invent a look.
+The Body part of mTOR: three daily numbers from Apple Health, every reading against Sergio's own usual, a week view, and what helps or hurts. Sergio approved the design and the light look on Dec 23, 2026 at 2:15 PM Eastern. The readings are read and kept on the phone (see "Where the readings are kept"), and the scores are shown in a plain table to tune them. The Body tab, Ready opened and the week view (pictures 1 to 3) are built in the iPhone app, behind the Show Body switch in Settings, Apple Health, which is off until Sergio turns it on. The rest of the design is not built yet. Building tasks copy this file and the pictures in `docs/body/`. They do not invent a look.
 
 Every number, meal and workout in the pictures is made up. Keep it that way in tests, samples and pull requests: this repository is public, and real health readings never go in it.
 
@@ -112,6 +112,37 @@ Sergio chose on Dec 23, 2026 that a usual night says Go and that Rest shows on a
 - Steps and burn are kept by the hour. The same time of day is the time of the last read of Apple Health. Burn is what Health holds, active and resting, not the calibrated figure on Today.
 - Tonight's bedtime is the mean wake time of the last 14 nights less the hours needed.
 - Weight has no icon of its own, so its box says the unit.
+
+## What the week view is given
+
+`BodyWeek.swift` in FuelCore works out the marks and the title, and `BodyHabits.swift` what helps and hurts. The page only draws them. "See the week" at the end of Body opens it. Every cut-off is in `scores.json`, under `week` and `habits`.
+
+**The chart**
+
+- It ends today. Week is 7 days and Month is 30 days, one mark a day. 6 months is 26 marks, each the mean of 7 days. A mark is then 10 to 12 px wide on a phone, which is as narrow as a band colour can be read. A mark a day over 6 months would be under 2 px.
+- In a week every value is written. In the longer two only the lowest and the last Ready and the highest Load are, and a finger on the chart shows any other.
+- LIFT is written out in a week. In a month a small ink square stands for it. In 6 months it is left out.
+- A day with no Ready breaks the line. A mean of 7 days needs 3 of them.
+
+**The title** is the first of these that fits:
+
+| Finding | Rule | Order in Week, Month, 6 months |
+| --- | --- | --- |
+| Ready dipped after hard days | A hard day has a Load of 7 or more. Ready fell 10 points or more from the morning of the first one, within 2 days of the last one. It is back when it is where it was that morning | 1, 2, not used |
+| Ready rose or fell | The means of the first and the last third, each 3 marks or more, are 8 points or more apart | 2, 1, 1 |
+| Ready said Go every morning | All 7 days | 3, not used, not used |
+| One low day or week | 15 points or more under the mean of the others | 4, 3, 2 |
+| Nothing stands out | The mean Ready and Load, or that there is too little yet | last |
+
+**What helps, what hurts**
+
+- The 30 days end yesterday: the last night and this morning's Ready are what yesterday led to.
+- Each habit gets one line, for the outcome with the larger gap. Bedtime is held against Ready only, because Sleep is worked out from it.
+- Protein, kcal and the last meal count only on days marked complete. The protein target is today's: mTOR keeps no older ones. The kcal line is 2,200.
+- The last meal needs the time food was logged, which mTOR keeps as `at` on each entry from this version on. Older days are on neither side. So is a day filled in later, or with breakfast or lunch logged after 9 PM.
+- A set counts once, for the main muscle of its exercise. Muscles are put together as legs, chest, back, shoulders, arms and core. When it was the same group each time, the line names it.
+- Two habits that fell on the same days, or on opposite ones, both show, and the lower one says that either could be the reason.
+- With no line to show, it names the habit that needs the fewest more days, and how many on each side.
 
 ## Colours and chips
 

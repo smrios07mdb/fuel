@@ -474,6 +474,24 @@ body.hasbody nav button[data-t=body]{display:flex}
 .loadbar .sofar{background:var(--pink);border-right:var(--line)}
 .loadbar .aim{border-left:var(--dash);border-right:var(--dash)}
 
+/* the week view of Body: Ready as dots over Load as bars, then what helps and what hurts */
+.wkchart{margin-top:12px}
+.wkchart svg{overflow:visible}
+.wkchart text{fill:var(--muted)}
+.wkchart text.v{fill:var(--ink)}
+.wkchart text.b{fill:var(--ink);font-weight:500}
+.wkchart rect{fill:var(--pink)}
+.wkchart .lifted{fill:var(--ink)}
+.wkchart .dot{stroke:var(--ink);fill:var(--card)}
+.wkchart .dot.lime,.legend .lime{fill:var(--lime);background:var(--lime)}
+.wkchart .dot.sun,.legend .sun{fill:var(--sun);background:var(--sun)}
+.wkchart .dot.coral,.legend .coral{fill:var(--coral);background:var(--coral)}
+.legend i.sq{width:12px;height:12px}
+.legend i.round{width:12px;height:12px;border-radius:var(--r-pill)}
+.legend i.lifted{width:7px;height:7px;background:var(--ink)}
+.wkchart+.legend{margin-top:8px}
+.brow+.note{border-top:var(--dash);padding-top:10px;margin-top:2px}
+
 /* sheets */
 #scrim{position:fixed;inset:0;background:var(--ink);opacity:.6;z-index:10;display:none}
 #sheet{position:fixed;left:0;right:0;bottom:0;z-index:11;max-width:520px;margin:0 auto;display:none;flex-direction:column;background:var(--page);border:var(--line);border-bottom:0;border-radius:var(--r-card) var(--r-card) 0 0;max-height:92vh;max-height:92dvh}
@@ -673,7 +691,7 @@ function rollDay(){
   queuePack(); // the pack's totals are for one day
   if(document.body.classList.contains('sheet')){ui.crossed=true;if(ui.redate)ui.redate(was)}
   if(ui.tab==='today')render(); // other tabs redraw when opened: a redraw now could drop half-typed text
-  if(ui.tab==='body'){render();askBody()} // nothing is typed there
+  if(ui.tab==='body'){render();askBodyTab()} // nothing is typed there
 }
 const savedMsg=(k,msg)=>ui.crossed&&k===today()?'Saved to '+niceDate(k):msg;
 
@@ -682,8 +700,8 @@ const food=id=>S.foods.find(f=>f.id===id);
 const day=k=>S.log[k]||(S.log[k]={entries:[],complete:false});
 const entries=k=>(S.log[k]&&S.log[k].entries)||[];
 const sum=es=>es.reduce((t,x)=>({kcal:t.kcal+x.kcal,p:t.p+x.p,c:t.c+x.c,f:t.f+x.f}),{kcal:0,p:0,c:0,f:0});
-const mkEntry=(f,g,slot,group)=>({id:uid(),slot,foodId:f.id,name:f.name,g,kcal:f.kcal*g/100,p:f.p*g/100,c:f.c*g/100,f:f.f*g/100,group:group||''});
-const cloneEntry=(e,slot)=>{const c={id:uid(),slot:slot||e.slot,foodId:e.foodId,name:e.name,g:e.g,kcal:e.kcal,p:e.p,c:e.c,f:e.f,group:e.group||''};if(e.amt)c.amt=e.amt;return c};
+const mkEntry=(f,g,slot,group)=>({id:uid(),slot,foodId:f.id,name:f.name,g,kcal:f.kcal*g/100,p:f.p*g/100,c:f.c*g/100,f:f.f*g/100,group:group||'',at:Date.now()}); // at: when it was logged, for the Body tab's last meal
+const cloneEntry=(e,slot)=>{const c={id:uid(),slot:slot||e.slot,foodId:e.foodId,name:e.name,g:e.g,kcal:e.kcal,p:e.p,c:e.c,f:e.f,group:e.group||'',at:Date.now()};if(e.amt)c.amt=e.amt;return c};
 const lastEntry=fid=>{const ks=Object.keys(S.log).sort().reverse();for(const k of ks){const es=entries(k);for(let i=es.length-1;i>=0;i--)if(es[i].foodId===fid)return es[i]}return null};
 const fromLast=(f,g,slot)=>{const l=f.src==='est'?lastEntry(f.id):null,e=mkEntry(f,g,slot);if(l&&l.g>0){const k=g/l.g;Object.assign(e,{kcal:l.kcal*k,p:l.p*k,c:l.c*k,f:l.f*k});if(l.amt&&Math.abs(g-l.g)<0.5)e.amt=l.amt}return e};
 const dayKcal=k=>sum(entries(k)).kcal;
@@ -1309,7 +1327,7 @@ const okItem=i=>isObj(i)&&isId(i.foodId)&&isNum(i.g);
 const okFood=x=>isObj(x)&&isId(x.id)&&isStr(x.name)&&okMacros(x)
   &&(x.serving==null||isObj(x.serving)&&isStr(x.serving.label)&&isNum(x.serving.g))
   &&opt(x.recipe,r=>isObj(r)&&list(r.items,okItem)&&opt(r.yield,isNum)&&opt(r.portions,isNum));
-const okEntry=e=>isObj(e)&&SLOTS.includes(e.slot)&&isId(e.foodId)&&isStr(e.name)&&isNum(e.g)&&okMacros(e)&&opt(e.group,isStr)&&opt(e.amt,isStr);
+const okEntry=e=>isObj(e)&&SLOTS.includes(e.slot)&&isId(e.foodId)&&isStr(e.name)&&isNum(e.g)&&okMacros(e)&&opt(e.group,isStr)&&opt(e.amt,isStr)&&opt(e.at,isNum);
 const okDay=d=>isObj(d)&&list(d.entries,e=>okEntry(e)&&isId(e.id))&&opt(d.complete,x=>typeof x==='boolean')&&opt(d.skip,x=>list(x,isStr))&&opt(d.train,x=>typeof x==='boolean');
 function okData(j){
   const d=seed(); // targets, profile, settings and meta: each known field has the type a new phone gives it
@@ -1903,7 +1921,7 @@ function addSetEntry(e){ // a set or an unset. The later of the two sides wins
   x.from=e.id;
 }
 const ADD={
-  meal(e){day(e.day).entries.push(...e.items.map(i=>({id:uid(),slot:e.slot,foodId:i.foodId,name:i.name,g:i.g,kcal:i.kcal,p:i.p,c:i.c,f:i.f,group:e.group||'',...(i.amt?{amt:i.amt}:{}),from:e.id})))},
+  meal(e){day(e.day).entries.push(...e.items.map(i=>({id:uid(),slot:e.slot,foodId:i.foodId,name:i.name,g:i.g,kcal:i.kcal,p:i.p,c:i.c,f:i.f,group:e.group||'',...(i.amt?{amt:i.amt}:{}),at:e.at,from:e.id})))},
   weight(e){
     const all=S.weighed||(S.weighed={}),last=all[e.day],was=S.weights[e.day],wasBy=(S.weightBy||{})[e.day];
     if(last&&last.at>=e.at)return; // a weight typed later stands
@@ -2109,7 +2127,7 @@ function render(){
   pinHtml='';
   $('#app').innerHTML=({today:vToday,foods:vFoods,train:vTrain,progress:vProgress,settings:vSettings,body:vBody})[ui.tab]();
   document.body.classList.toggle('focusing',ui.tab==='train'&&!!ui.focus);
-  if(ui.tab==='progress')bindChart();
+  if(ui.tab==='progress'||ui.tab==='body'&&ui.span)bindChart();
   bindPin();
   restPaint();
 }
@@ -2366,7 +2384,7 @@ function bindChart(){
     const el=$('#'+id);if(!el)continue;
     const svg=el.querySelector('svg'),tip=el.querySelector('.tip'),cr=el.querySelector('.cross'),dot=el.querySelector('.crossdot');
     const move=ev=>{const b=svg.getBoundingClientRect(),x=(ev.clientX-b.left)/b.width*chartW;let best=pts[0];for(const p of pts)if(Math.abs(p.x-x)<Math.abs(best.x-x))best=p;
-      cr.setAttribute('x1',best.x);cr.setAttribute('x2',best.x);cr.style.display='';dot.setAttribute('cx',best.x);dot.setAttribute('cy',best.y);dot.style.display='';
+      cr.setAttribute('x1',best.x);cr.setAttribute('x2',best.x);cr.style.display='';dot.setAttribute('cx',best.x);dot.setAttribute('cy',best.y);dot.style.display=best.none?'none':'';
       tip.innerHTML=best.tip;tip.style.display='block';
       const px=best.x/chartW*b.width;tip.style.left=clamp(px-tip.offsetWidth/2,0,b.width-tip.offsetWidth)+'px'};
     const hide=()=>{tip.style.display='none';cr.style.display='none';dot.style.display='none'};
@@ -2764,6 +2782,7 @@ function askBody(){
   const k=bodyKey();
   try{window.fuelHealth.body(k)}catch(e){bodyArrived(JSON.stringify({ok:false,k}))}
 }
+const askBodyTab=()=>ui.span?askBodyWeek():askBody(); // whichever of its screens is open
 function bodyArrived(reply){
   let r=null;try{r=JSON.parse(reply)}catch(e){}
   if(!r||!isDay(r.k))return;
@@ -2893,14 +2912,15 @@ function setBodyRows(list){
 const chevron=d=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d<0?'M15 5l-7 7 7 7':'M9 5l7 7-7 7'}"/></svg>`;
 function vBody(){
   const k=bodyKey(),now=k===today(),b=bodyDays[k];
+  if(ui.span&&healthOn())return vBodyWeek();
   if(ui.ready&&b&&b.ok&&b.readings)return vReady(k,b,now);
   const head=`<div class="top bodytop"><div><div class="micro">${niceDate(k)}</div><h1>Body</h1></div><div class="datenav"><button class="btn round" data-a="bodyStep" data-n="-1" aria-label="Previous day">${chevron(-1)}</button><button class="btn round" data-a="bodyStep" data-n="1" aria-label="Next day"${now?' disabled':''}>${chevron(1)}</button></div></div>`;
   const say=(text,more='')=>`<div class="card bcard ahead"><p class="ans">${text}</p>${more}</div>`;
   if(!healthOn())return head+lead('Body reads your sleep and heart readings from Apple Health.',['Connect Apple Health','data-a="bodyHealth"']);
   if(!b)return head+say('Reading this day…')+myDay(k,null);
   if(!b.ok)return head+say('This day could not be worked out. Unlock the phone, then tap Try again.','<button class="btn full" style="margin-top:12px" data-a="bodyAsk">Try again</button>')+myDay(k,null);
-  if(!b.readings)return head+say(now?'No readings yet today. Wear your watch to bed and through the day. The first read of Apple Health can take a few minutes.':'No readings for this day. Apple Health has nothing from the watch for it.')+myDay(k,b);
-  return head+bodyHero(b,now)+myDay(k,b)+numbersCard(b,now);
+  if(!b.readings)return head+say(now?'No readings yet today. Wear your watch to bed and through the day. The first read of Apple Health can take a few minutes.':'No readings for this day. Apple Health has nothing from the watch for it.')+myDay(k,b)+weekButton();
+  return head+bodyHero(b,now)+myDay(k,b)+numbersCard(b,now)+weekButton();
 }
 /* Ready, opened: what made it, the day's Load range and tonight's bedtime */
 const BARS={hrv:{name:'Heart rate variability',half:30,step:10,show:v=>r0(v)+' ms',end:v=>String(v)},
@@ -2950,6 +2970,90 @@ function vReady(k,b,now){
   const t=b.tonight,tonight=now&&t?`<div class="card bcard"><div class="micro">TONIGHT</div><h2>Asleep by ${clockMin(t.bed)}</h2><p class="note">For ${hmm(t.base)} of sleep before your usual ${clockMin(t.wake)}.${t.fromLoad>0?` Today’s Load adds ${plural(t.fromLoad,'minute')}.`:''}</p></div>`:'';
   return head+hero+why+loadCard(k,b,now)+tonight;
 }
+/* The week view of Body: a week, a month or 6 months of Ready and Load, and what helps or hurts. The app works all of
+   it out (BodyWeek.swift and BodyHabits.swift in apple/FuelCore) and names the habits; this page only draws it */
+const SPANS={week:['Week','Body, by week'],month:['Month','Body, 30 days'],half:['6 months','Body, 6 months']};
+let bodyWeeks={}; // the answers by span
+function askBodyWeek(){
+  if(!bodyOn()||!healthOn()||unopened||!ui.span)return;
+  const span=ui.span;
+  try{window.fuelHealth.bodyWeek(span)}catch(e){bodyWeekArrived(JSON.stringify({ok:false,span}))}
+}
+function bodyWeekArrived(reply){
+  let r=null;try{r=JSON.parse(reply)}catch(e){}
+  if(!r||!Object.hasOwn(SPANS,r.span))return;
+  bodyWeeks[r.span]=r.ok&&Array.isArray(r.marks)&&r.marks.length&&r.habits?r:{ok:false,span:r.span};
+  if(ui.tab==='body'&&ui.span===r.span)showAdded();
+}
+const dates=(a,b)=>parseD(a).getMonth()===parseD(b).getMonth()?shortDate(a)+' to '+parseD(b).getDate():shortDate(a)+' to '+shortDate(b);
+/* gen.py's chart. In a week each mark has its value, and LIFT is written out. Thirty days, or 26 weeks, leave 10 to 12
+   px a mark: too narrow for that, so only the lowest and the last Ready and the highest Load are written, a small
+   square marks a lifting day, and a finger on the chart shows any other */
+function weekChart(r){
+  const W=chartW,ms=r.marks,n=ms.length,wide=r.span==='week',col=W/n,x=i=>i*col+col/2,last=n-1;
+  const RT=18,RH=84,LT=128,LH=96,B=LT+LH,H=B+(wide?44:28),half=wide?12:col*.34,edge=wide?2:1.5,rad=wide?7:4;
+  const y=v=>RT+RH-v/100*RH,top=v=>B-v/10*LH,p=v=>v.toFixed(1);
+  const text=(at,h,t,cls='',anchor='middle')=>`<text x="${p(at)}" y="${p(h)}" text-anchor="${anchor}"${cls&&` class="${cls}"`}>${t}</text>`;
+  const near=at=>at<22?'start':at>W-22?'end':'middle',put=(i,h,t,cls)=>near(x(i))==='middle'?text(x(i),h,t,cls):near(x(i))==='start'?text(0,h,t,cls,'start'):text(W,h,t,cls,'end');
+  const has=k=>ms.map((_,i)=>i).filter(i=>ms[i][k]!=null),ready=has('ready'),load=has('load');
+  let named=ready,topped=load,low=-1;
+  if(!wide){
+    low=ready.reduce((a,i)=>a<0||ms[i].ready<ms[a].ready?i:a,-1); // written under its dot, clear of the line
+    const end=ready[ready.length-1];
+    named=ready.length?[low,...(Math.abs(end-low)*col>26?[end]:[])]:[];
+    topped=load.length?[load.reduce((a,i)=>ms[i].load>ms[a].load?i:a,load[0])]:[];
+  }
+  // a day with no Ready breaks the line: nothing is known there
+  const runs=ready.reduce((all,i)=>{const run=all[all.length-1];if(run&&run[run.length-1]===i-1)run.push(i);else all.push([i]);return all},[]);
+  const line=runs.filter(run=>run.length>1).map(run=>`<polyline class="trend" points="${run.map(i=>p(x(i))+','+p(y(ms[i].ready))).join(' ')}"/>`).join('');
+  const bars=load.map(i=>`<rect x="${p(x(i)-half)}" y="${p(top(ms[i].load))}" width="${p(half*2)}" height="${p(ms[i].load/10*LH)}" style="stroke-width:${edge}"/>`).join('');
+  const dots=ready.map(i=>`<circle class="dot ${BAND[ms[i].band]||''}" cx="${p(x(i))}" cy="${p(y(ms[i].ready))}" r="${rad}" stroke-width="${edge}"/>`).join('');
+  const wd=k=>parseD(k).toLocaleDateString('en-US',{weekday:'short'}),axis=ms.map((m,i)=>{
+    if(wide)return text(x(i),B+18,wd(m.k)[0]+' '+parseD(m.k).getDate(),i===last?'b':'')+(m.lift?text(x(i),B+36,'LIFT'):'');
+    const lift=m.lift?`<rect class="lifted" x="${p(x(i)-2.5)}" y="${B+4}" width="5" height="5" style="stroke:none"/>`:'';
+    if(i===last)return lift+put(i,B+25,r.span==='half'?'Now':shortDate(m.k),'b');
+    if(r.span==='month')return lift+((last-i)%7===0?put(i,B+25,shortDate(m.k)):'');
+    // the first week that starts in a month carries its name, away from the last label and the left edge
+    return i&&parseD(m.k).getMonth()!==parseD(ms[i-1].k).getMonth()&&x(i)<W-44?text(x(i),B+25,parseD(m.k).toLocaleDateString('en-US',{month:'short'})):'';
+  }).join('');
+  const day=m=>m.to?dates(m.k,m.to):`${wd(m.k)}, ${shortDate(m.k)}`;
+  const said=m=>[m.ready==null?'no Ready':`Ready ${r0(m.ready)}, ${esc(String(m.band||'').toLowerCase())}`,m.load==null?'no Load':'Load '+one(m.load),m.lift&&'lift'].filter(Boolean).join(' · ');
+  if(!wide)charts.weekchart=ms.map((m,i)=>({x:x(i),y:y(m.ready==null?0:m.ready),none:m.ready==null,tip:`${day(m)}<br><span>${said(m)}</span>`}));
+  const label=wide?ms.map(m=>day(m)+': '+said(m)).join('. '):`Ready as dots and Load as bars, ${r.span==='half'?'a mark a week for 26 weeks':'a mark a day for 30 days'}. ${r.title}`;
+  return `<div class="chart wkchart"${wide?'':' id="weekchart"'}><svg role="img" aria-label="${esc(label)}" viewBox="0 0 ${W} ${H}">${text(0,8,'READY','','start')}${text(0,LT-2,'LOAD','','start')}
+    ${bars}${topped.map(i=>put(i,top(ms[i].load)-5,one(ms[i].load),'v')).join('')}<line class="base" x1="0" x2="${W}" y1="${B}" y2="${B}"/>${line}${dots}${
+    named.map(i=>put(i,y(ms[i].ready)+(wide?-12:i===low?17:-9),r0(ms[i].ready),'b')).join('')}${axis}
+    ${wide?'':`<line class="cross" y1="${RT}" y2="${B}" style="display:none"/><circle class="mark crossdot" r="5" style="display:none"/>`}</svg>${wide?'':'<div class="tip"></div>'}</div>`;
+}
+function habitCards(h){
+  const outcome={ready:'Ready next morning',sleep:'Sleep that night'};
+  const row=l=>`<div class="brow"><div class="nm">${esc(l.name)}<small>${outcome[l.outcome]}, ${plural(l.with,'day')} against ${l.without}${l.sameAs?`. The same days as “${esc(l.sameAs)}”, so either could be the reason`:''}</small></div><span class="chip ${l.points>0?'lime':'sun'}">${l.points>0?'+':'-'}${Math.abs(l.points)}</span></div>`;
+  const note=`<p class="note">From your last ${h.days} days of meals, workouts, steps and nights in mTOR and Apple Health. A line shows only with ${h.leastDays} days or more on each side and a gap of ${h.leastGap} points or more. It is a pattern, not proof. Meals count on days you mark complete.</p>`;
+  const card=(name,rows,more='')=>`<div class="card bcard"><div class="micro">${name}</div>${rows}${more}</div>`;
+  if(!h.helps.length&&!h.hurts.length){
+    const s=h.next,needs=s&&[s.with&&s.with+' with it',s.without&&s.without+' without it'].filter(Boolean).join(' and ');
+    const short=s?`${h.compared?'The next habit to compare':'The closest'} is “${esc(s.name)}”. It needs at least ${plural(s.with+s.without,'more day')}: ${needs}.`:'';
+    return card('WHAT HELPS, WHAT HURTS',`<h2>${h.compared?`No habit moved Ready or Sleep by ${h.leastGap} points`:'Too few days to compare yet'}</h2>${short?`<p class="ans" style="margin-top:8px">${short}</p>`:''}`,note);
+  }
+  const none=t=>`<p class="ans" style="margin:8px 0">${t}</p>`;
+  return card('WHAT HELPS',h.helps.map(row).join('')||none('Nothing stands out yet.'))+card('WHAT HURTS',h.hurts.map(row).join('')||none('Nothing stands out yet.'),note);
+}
+function vBodyWeek(){
+  const span=ui.span,r=bodyWeeks[span],back={week:6,month:29,half:181}[span],t=today();
+  charts={};chartW=chartWidth()-4; // this card has 16 of padding, not 14
+  const from=r&&r.ok?r.marks[0].k:addDays(t,-back),to=r&&r.ok?r.marks.at(-1).to||r.marks.at(-1).k:t;
+  const head=`<div class="readytop"><button class="btn round" data-a="bodyWeekClose" aria-label="Back to Body">${chevron(-1)}</button><div><div class="micro">${dates(from,to)}</div><h1>${SPANS[span][1]}</h1></div></div>
+  <div class="seg views" role="group" aria-label="How far back">${Object.entries(SPANS).map(([k,[l]])=>`<button data-a="bodySpan" data-s="${k}" class="${span===k?'on':''}" aria-pressed="${span===k}">${l}</button>`).join('')}</div>`;
+  const say=(text,more='')=>`<div class="card bcard ahead"><p class="ans">${text}</p>${more}</div>`;
+  if(!r)return head+say('Working out these days…');
+  if(!r.ok)return head+say('These days could not be worked out. Unlock the phone, then tap Try again.','<button class="btn full" style="margin-top:12px" data-a="bodyWeekAsk">Try again</button>');
+  const key=(cls,t)=>`<span><i class="${cls}"></i>${t}</span>`;
+  const any=r.marks.some(m=>m.ready!=null||m.load!=null),lift=span==='month'&&r.marks.some(m=>m.lift);
+  return head+`<div class="card bcard"><div class="micro">LOAD AND READY</div><h2>${esc(r.title)}</h2>${any?weekChart(r)
+    +`<div class="legend">${key('sq','Load')}${key('round lime','go')}${key('round sun','ease off')}${key('round coral','rest')}${lift?key('lifted','lift'):''}</div>`
+    +(span==='week'?'':`<p class="note">${span==='month'?'One mark a day.':'One mark for each 7 days, their mean.'} Touch the chart for values.</p>`):''}</div>`+habitCards(r.habits);
+}
+const weekButton=()=>window.fuelHealth.bodyWeek?'<button class="btn full" data-a="bodyWeekOpen">See the week</button>':'';
 const bodySwitch=()=>`<div class="stack" style="margin-top:24px"><button class="switch" data-a="showBody" role="switch" aria-checked="${bodyOn()}"><span>Show Body</span><i aria-hidden="true"></i></button><p class="note">Adds the Body tab. Check the 30 days of scores below first.</p></div>`;
 
 /* ---------- train ---------- */
@@ -3818,7 +3922,7 @@ async function shareFile(name,text,type){
 /* Add on a row of the log sheet: log it, close the sheet and offer Undo */
 function addNow(name,es){const msg=savedMsg(ui.date,name+' added');closeSheet();undoable(msg,()=>day(ui.date).entries.push(...es))}
 const A={
-  tab(d){if(d.t==='today')ui.date=today();if(d.t==='train')ui.tr=ui.focus=null;if(d.t==='body'){ui.bodyDay=null;ui.ready=false}ui.tab=d.t;ui.q='';ui.sp=null;window.scrollTo(0,0);render();if(d.t==='body')askBody()},
+  tab(d){if(d.t==='today')ui.date=today();if(d.t==='train')ui.tr=ui.focus=null;if(d.t==='body'){ui.bodyDay=null;ui.ready=false;ui.span=null}ui.tab=d.t;ui.q='';ui.sp=null;window.scrollTo(0,0);render();if(d.t==='body')askBody()},
   day(d){const k=addDays(ui.date,+d.n);if(k>today())return;ui.date=k;render()},
   close(){closeSheet();render()},
   goDay(d){ui.tab='today';ui.date=d.k;window.scrollTo(0,0);render()},
@@ -4041,6 +4145,10 @@ const A={
   readyOpen(){const b=bodyDays[bodyKey()];if(!b||!b.ok)return;ui.ready=true;window.scrollTo(0,0);render()},
   readyClose(){ui.ready=false;window.scrollTo(0,0);render()},
   bodyEdit(){editNumbers()},
+  bodyWeekOpen(){ui.span='week';window.scrollTo(0,0);render();askBodyWeek()},
+  bodyWeekClose(){ui.span=null;window.scrollTo(0,0);render();askBody()},
+  bodySpan(d){if(!Object.hasOwn(SPANS,d.s))return;ui.span=d.s;render();askBodyWeek()},
+  bodyWeekAsk(){delete bodyWeeks[ui.span];render();askBodyWeek()},
   bodyRow(d){const on=bodyRows();setBodyRows(on.includes(d.id)?on.filter(x=>x!==d.id):[...on,d.id])},
   bodyMove(d){const on=bodyRows(),i=on.indexOf(d.id),j=i+ +d.n;if(i<0||j<0||j>=on.length)return;[on[i],on[j]]=[on[j],on[i]];setBodyRows(on)},
   bringPick(){$('#oldfiles').click()},
@@ -4188,13 +4296,14 @@ load();const updateKept=keepBeforeUpdate(textBefore);rest=restLoad();render();
 window.fuelArrived=addWaiting; // the app calls it while the page is open
 window.fuelHealthRead=healthArrived; // and this when a Health read is done
 window.fuelScores=scoresArrived; // the scores it was asked for
-window.fuelScoresChanged=()=>{if(onHealthPage())askScores();if(ui.tab==='body')askBody()}; // new body readings are on the phone
+window.fuelScoresChanged=()=>{if(onHealthPage())askScores();if(ui.tab==='body')askBodyTab()}; // new body readings are on the phone
 window.fuelBody=bodyArrived; // one day of the Body tab
+window.fuelBodyWeek=bodyWeekArrived; // its week view
 window.fuelHealthWritten=healthWritten; // and this after a write
 addWaiting();sendPack();askHealth();writeHealth(true);
 if('ResizeObserver' in window)new ResizeObserver(()=>document.documentElement.style.setProperty('--bar',$('#bar').offsetHeight+'px')).observe($('#bar'));
 if('ResizeObserver' in window)new ResizeObserver(()=>document.documentElement.style.setProperty('--rest',$('#rest').offsetHeight+8+'px')).observe($('#rest'));
-if(window.addEventListener)window.addEventListener('resize',()=>{if(ui.tab==='progress'&&chartWidth()!==chartW)render()}); // the chart is drawn at its real width
+if(window.addEventListener)window.addEventListener('resize',()=>{if(ui.tab==='progress'&&chartWidth()!==chartW||ui.tab==='body'&&ui.span&&chartWidth()-4!==chartW)render()}); // the chart is drawn at its real width
 (navigator.storage&&navigator.storage.persist?navigator.storage.persist().catch(()=>{}):Promise.resolve()).then(()=>updateKept).then(snapInfo);
 function offerSnapshot(){ // after the data opens: an empty phone, or one whose data was damaged, is offered a snapshot
   if(unopened)return;
