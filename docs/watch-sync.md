@@ -33,7 +33,7 @@ Both carry `format` and `version`, like backups do, inside the JSON and beside i
 - `at`, `day` (the phone's date), `unit`.
 - `targets: {rest, train}`, each `{kcal, p, c, f}`, with `training` and `mark` for `day`. Both targets travel, so the watch is right after midnight with the phone off.
 - `eaten`: the totals of `day`.
-- `saved` and `recent` meals, each `{name, items}`. `weight`: the newest, `{day, kg}`. When the watch logged it, also `from` (that entry's id) and `before`, the weight that stands without it, for an Undo on the watch.
+- `saved` and `recent` meals, each `{name, items}`, most logged in the last 30 days first; a tie keeps saved meals in the order they were made and recent foods newest first. The watch shows them in the order given. `weight`: the newest, `{day, kg}`. When the watch logged it, also `from` (that entry's id) and `before`, the weight that stands without it, for an Undo on the watch.
 - `program`: `next`, the day the page's Train tab would open on, and every day left in that cycle and the next, plus any day trained today, with warm-ups, rest times, last time, target, and what a tap on Done would log for each set. Loads are kg.
 - `added`: the ids of the entries now in the data. This is the confirmation (below).
 - `dropBefore`: see "Phone restored from an older backup".

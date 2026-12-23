@@ -2712,6 +2712,23 @@ test('the pack says what stands without a weight the watch logged', async () => 
   assert.deepEqual(phone.lastPack().weight, { day: '2030-01-02', kg: 81, from: 's1', before: { day: '2030-01-01', kg: 80 } });
 });
 
+test('the pack lists saved meals and recent foods most logged first', async () => {
+  const phone = phoneInbox(), app = watchApp(phone);
+  app.run(`const made=id=>({id,name:id,kcal:100,p:10,c:10,f:1}),meal=(name,id)=>({id:name,name,items:[{foodId:id,g:100}]});
+    S.foods=['toast','wrap','eggs','stew'].map(made);
+    S.meals=[meal('Old bowl','stew'),meal('Shake','stew'),meal('Big plate','stew')];
+    let n=0;const ate=(ago,foodId,group,slot='Lunch')=>{const k=addDays(today(),-ago);
+      (S.log[k]||(S.log[k]={entries:[]})).entries.push({id:'e'+n++,slot,foodId,name:foodId,g:100,kcal:100,p:10,c:10,f:1,...(group?{group}:{})})};
+    ate(3,'wrap');ate(2,'wrap');ate(1,'eggs');ate(0,'toast');
+    ate(2,'stew','Shake','Breakfast');ate(1,'stew','Shake','Breakfast');
+    ate(1,'stew','Big plate');ate(1,'toast','Big plate');ate(1,'eggs','Big plate');
+    ate(40,'stew','Old bowl');ate(41,'stew','Old bowl');ate(42,'stew','Old bowl')`);
+  app.run('sendPack()');
+  const { saved, recent } = phone.lastPack();
+  assert.deepEqual(saved.map(m => m.name), ['Shake', 'Big plate', 'Old bowl'], 'a meal of three foods is one use, and old uses do not count');
+  assert.deepEqual(recent.map(m => m.name), ['wrap', 'toast', 'eggs'], 'a tie keeps the newest first');
+});
+
 // The pack is written by the page and read by the watch: apple/FuelCore decodes this same file.
 const PACK_FIXTURE = new URL('../apple/FuelCore/Tests/FuelCoreTests/Fixtures/pack.json', import.meta.url);
 test('the pack holds the targets, today, the meals and the days left, as the page works them out', async () => {
