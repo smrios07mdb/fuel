@@ -6,8 +6,9 @@ Open [the site](https://smrios07mdb.github.io/fuel/) in Safari on iPhone, then t
 
 ## What it does
 
-- **Today:** calories and protein left, today's workout and your weight.
-- **Food:** log saved foods and meals, pasted lines or a USDA search. Days you train can have their own targets.
+- **Today:** calories and protein left, today's workout and your weight. Days you train can have their own targets.
+- **Logging food:** start on Today. Add saved foods, meals or a USDA result, or paste lines.
+- **Foods:** add and edit your saved ingredients, recipes and meals. You can search USDA for new ingredients there.
 - **Train:** log each set of your program, with targets from last time, warm-ups and a rest timer.
 - **Progress:** the week at a glance, and charts for weight, food and lifts.
 

@@ -102,6 +102,18 @@ const SETS = [
 const NEW_SET = ['made-up-a', 2, 1, 0, 0, 'sofa-lift', lb(35), 12, true, '2030-01-15'];
 const TODAY = '2030-01-15';
 
+// What each block keeps beside its sets. A workout is named by cycle and day. The trackers timed theirs for an hour.
+const times = days => Object.fromEntries(Object.entries(days).map(([key, day]) => [key, { start: at(day), end: at(day) + 36e5 }]));
+const KEPT = {
+  'made-up-a': {
+    times: times({ '0|0': '2029-03-02', '0|1': '2029-03-04', '1|0': '2029-03-09' }),
+    order: { '1|0': [1, 0] }, swaps: { '1|0|0': 'alt:mop-twirl' }, rest: { 'teapot-row': 135 },
+  },
+  'made-up-b': { times: times({ '0|0': '2029-03-05', '0|1': '2029-03-06', '1|2': '2029-03-13' }), order: {}, swaps: {}, rest: {} },
+};
+// The workout the new set starts, at the noon the test's clock stands at.
+const NEW_TIME = { '2|1': { start: new Date(`${TODAY}T12:00:00`).getTime(), end: new Date(`${TODAY}T12:00:00`).getTime() } };
+
 const sorted = rows => [...rows].sort((a, b) => JSON.stringify(a.slice(0, 5)).localeCompare(JSON.stringify(b.slice(0, 5))));
 // Every set the phone holds, in the shape of SETS. Sets the program has no place for are sets too.
 const setsIn = data => sorted(Object.entries(data.training.blocks).flatMap(([id, block]) =>
@@ -117,7 +129,10 @@ function expectEverything(data, after) {
   expect(data.foods.slice(0, FUEL.foods.length)).toEqual(FUEL.foods);
   expect(setsIn(data)).toEqual(sorted(after ? [...SETS, NEW_SET] : SETS));
   for (const [id, text] of [['made-up-a', PROGRAM_A], ['made-up-b', PROGRAM_B]]) {
-    expect(data.training.blocks[id].program.plans).toEqual(JSON.parse(text).plans);
+    const block = data.training.blocks[id], kept = KEPT[id];
+    expect(block.program.plans).toEqual(JSON.parse(text).plans);
+    expect(block.times, id).toEqual(after && id === NEW_SET[0] ? { ...kept.times, ...NEW_TIME } : kept.times);
+    for (const part of ['order', 'swaps', 'rest']) expect(block[part], `${id} ${part}`).toEqual(kept[part]);
   }
 
   if (!after) {
@@ -275,8 +290,14 @@ test('after the first visit, Today and Train open with no network', async ({ bro
     await tab(page, 'Train');
     await expect(title(page)).toHaveText('Kitchen day');
     await expect(page.getByRole('heading', { name: 'Wobble press' })).toBeVisible();
-    // the fonts were kept too
-    await expect.poll(() => page.evaluate(() => [...document.fonts].filter(f => f.status === 'error').length)).toBe(0);
+    // the fonts were kept too: every face the styles ask for is made to load, and has to
+    const faces = await page.evaluate(async () => {
+      const all = [...document.fonts];
+      await Promise.all(all.map(f => f.load().catch(() => {})));
+      return all.map(f => `${f.family.replaceAll('"', '')} ${f.weight} ${f.status}`).sort();
+    });
+    expect(faces).toEqual(['Bricolage Grotesque 800 loaded', 'DM Mono 400 loaded', 'DM Mono 500 loaded',
+      'DM Sans 400 loaded', 'DM Sans 500 loaded', 'DM Sans 700 loaded']);
     expect(errors, 'errors in the page').toEqual([]);
     // and there really is no network: a file that was never kept cannot be had
     expect(await page.evaluate(() => fetch('never-kept.txt').then(() => 'answered', () => 'no network'))).toBe('no network');
