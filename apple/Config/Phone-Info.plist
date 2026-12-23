@@ -7,7 +7,7 @@
 	<key>NSHealthShareUsageDescription</key>
 	<string>Fuel reads your weight, body fat, lean mass, energy burned and workouts to show them in your log.</string>
 	<key>NSHealthUpdateUsageDescription</key>
-	<string>Fuel saves your workouts and weight to Health, so your other apps can use them.</string>
+	<string>Fuel saves your food, weight and workouts to Health, so your other apps can use them.</string>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UISupportedInterfaceOrientations</key>

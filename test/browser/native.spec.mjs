@@ -19,13 +19,15 @@ const logged = text => Object.values(JSON.parse(text).log).flatMap(d => d.entrie
 // The files on a made-up phone. Opening another app on the same ones is closing and opening it again.
 // A key in `unreadable` is a file that is there but cannot be read.
 // inbox: the entries from the watch that wait. pack: the last one the page made for the watch.
-// asked: the day each read of Apple Health starts at.
-const newPhone = files => ({ files: new Map(Object.entries(files || {})), unreadable: new Set(), failWrites: false, writes: 0, previous: null, screenOn: false, inbox: [], pack: null, asked: [] });
+// asked: the day each read of Apple Health starts at. written: each list the page asked to have written to Health.
+const newPhone = files => ({ files: new Map(Object.entries(files || {})), unreadable: new Set(), failWrites: false, writes: 0, previous: null, screenOn: false, inbox: [], pack: null, asked: [], written: [] });
 
 async function openApp(context, phone = newPhone()) {
   context.on('dialog', dialog => {
-    const { fuel, key, value, keepPrevious, on, ids, pack, since } = JSON.parse(dialog.message());
+    const { fuel, key, value, keepPrevious, on, ids, pack, since, write } = JSON.parse(dialog.message());
     if (fuel === 'health') { phone.asked.push(since); return dialog.accept('{"ok":true}'); }
+    // Like the pack, a write follows a save by a moment.
+    if (fuel === 'healthWrite') { phone.written.push(write); return dialog.accept('{"ok":true}').catch(() => {}); }
     if (fuel === 'awake') { phone.screenOn = on; return dialog.dismiss(); }
     if (fuel === 'waiting') return dialog.accept(JSON.stringify({ ok: true, entries: phone.inbox }));
     if (fuel === 'added') { phone.inbox = phone.inbox.filter(text => !ids.includes(JSON.parse(text).id)); return dialog.accept('{"ok":true}'); }
@@ -355,4 +357,34 @@ test('a long list of workouts shows 8 and then all', async ({ context }) => {
   await expect(rows).toHaveCount(8);
   await button(page.locator('#energy'), 'Show all 12 workouts').click();
   await expect(rows).toHaveCount(12);
+});
+
+test('once connected, what is logged is named for Apple Health, with a switch and a line for a refused type', async ({ context }) => {
+  const phone = newPhone();
+  const page = await openApp(context, phone);
+  await openHealth(page);
+  const app = page.locator('#app');
+  await button(app, 'Connect Apple Health').click();
+  await healthRead(page);
+  await expect.poll(() => phone.written.at(-1)).toEqual({ since: '2030-01-15', records: [] });
+  const toggle = app.getByRole('switch', { name: 'Write to Apple Health' });
+  await expect(toggle).toHaveAttribute('aria-checked', 'true');
+  await expect(app).toContainText('Fuel writes food, weights you type and workouts you finish here. It starts with Jan 15.');
+
+  await tab(page, 'Today');
+  await page.evaluate(() => { commitLog(parseLog('lunch | Test stew | 300 | kcal=400 p=30 c=40 f=12', today())); save(); render(); });
+  await expect.poll(() => phone.written.at(-1).records.map(r => [r.kind, r.name, r.kcal])).toEqual([['food', 'Test stew', 400]]);
+
+  await openHealth(page);
+  await page.evaluate(() => window.fuelHealthWritten(JSON.stringify({ ok: true, refused: ['Weight'] })));
+  await expect(app).toContainText('Fuel cannot write Weight. Turn it on in Settings, Health, Data Access.');
+  expect((await toggle.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  await fits(page, 'health-write');
+
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-checked', 'false');
+  await expect(app).not.toContainText('Fuel cannot write');
+  const sent = phone.written.length;
+  await page.evaluate(() => { day(today()).entries.length = 0; save(); writeHealth(true); });
+  expect(phone.written.length).toBe(sent);
 });

@@ -2,7 +2,8 @@ import FuelCore
 import HealthKit
 import OSLog
 
-/// Reads weight, body fat, lean mass, energy burned and workouts from Apple Health. It writes nothing.
+/// Reads weight, body fat, lean mass, energy burned and workouts from Apple Health. What Fuel writes is in
+/// `HealthStore.swift`.
 /// Which readings count, and on which day, is in `FuelCore/HealthDays.swift`.
 final class HealthReader: Sendable {
     private let store = HKHealthStore()
@@ -21,7 +22,8 @@ final class HealthReader: Sendable {
             return .failed
         }
         do {
-            try await store.requestAuthorization(toShare: [], read: Self.types)
+            // One sheet asks for reading and writing. It shows only for what has not been answered yet.
+            try await store.requestAuthorization(toShare: HealthStore.types, read: Self.types)
             var readings = HealthDays.Readings()
             readings.active = try await totals(.activeEnergyBurned, from: start, calendar: calendar)
             readings.resting = try await resting(from: start, calendar: calendar)

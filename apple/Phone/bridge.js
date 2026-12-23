@@ -29,9 +29,12 @@
     added(ids){sync('added',{ids})},
     pack(text){sync('pack',{pack:text})},
   };
-  /* Apple Health (apple/Phone/Health). A read takes a while, so this only starts it: the app answers later by
-     calling window.fuelHealthRead */
-  window.fuelHealth={read(since){sync('health',{since})}};
+  /* Apple Health (apple/Phone/Health). A read or a write takes a while, so these only start it: the app answers later
+     by calling window.fuelHealthRead or window.fuelHealthWritten */
+  window.fuelHealth={
+    read(since){sync('health',{since})},
+    write(what){sync('healthWrite',{write:what})},
+  };
   /* the web view refuses the page's screen lock, so the app keeps the screen on for it. Same calls as the browser's */
   Object.defineProperty(navigator,'wakeLock',{value:{async request(){
     ask('awake',{on:true});

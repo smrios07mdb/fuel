@@ -1,0 +1,33 @@
+{
+ "since": "2020-01-01",
+ "records": [
+  {
+   "id": "meal1",
+   "kind": "food",
+   "day": "2020-01-02",
+   "slot": "Lunch",
+   "at": 1577966400000,
+   "name": "Test stew",
+   "kcal": 266,
+   "p": 20,
+   "c": 26,
+   "f": 8
+  },
+  {
+   "id": "weight.2020-01-02",
+   "kind": "weight",
+   "day": "2020-01-02",
+   "at": 1577966400000,
+   "kg": 82.5
+  },
+  {
+   "id": "workout.made-up-a.0.0",
+   "kind": "workout",
+   "day": "2020-01-02",
+   "at": 1577988000000,
+   "name": "Kitchen day",
+   "start": 1577988000000,
+   "end": 1577991600000
+  }
+ ]
+}
