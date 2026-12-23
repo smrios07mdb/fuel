@@ -540,6 +540,8 @@ function normalize(S){ // fill in what older or imported data does not have
   for(const k of ['log','weights','health','body'])S[k]=S[k]||{};
   S.meals=S.meals||[];S.days=S.days||[];
   if(S.training)for(const[id,b]of Object.entries(S.training.blocks||(S.training.blocks={})))S.training.blocks[id]={...newLogs(),...b};
+  // a cut saved before cuts named their exercise is for the one in the slot now. With no such slot there is no telling, so it goes
+  for(const b of Object.values(blocks(S)))for(const k in b.cuts)if(!b.cutFor[k]){const slot=slotAt(b.program,k);if(slot)b.cutFor[k]=exIn(b,k,slot);else delete b.cuts[k]}
   // sets brought in before they were marked. Fuel's own tick records its time, so only a tracker's set is ticked or dated without one
   for(const b of Object.values(blocks(S)))for(const x of b.sets)if(x.at===undefined&&(x.done||x.date))x.brought=true;
 }
@@ -955,7 +957,7 @@ function readData(text){ // the data in a backup or snapshot, or null if any par
    S.training is there only once a program has been loaded, so an older backup has none */
 const BAD_PROGRAM='This is not a training program file. Nothing was changed.';
 const RULE_KINDS=['double','every-set','fixed-reps','reps'];
-const newLogs=()=>({cycle:0,sets:[],times:{},cuts:{},skips:{},swaps:{},order:{},rest:{},steps:{},warmTicks:{},generalTicks:{},warmCounts:{}});
+const newLogs=()=>({cycle:0,sets:[],times:{},cuts:{},cutFor:{},skips:{},swaps:{},order:{},rest:{},steps:{},warmTicks:{},generalTicks:{},warmCounts:{}});
 const blocks=(s=S)=>(s.training&&s.training.blocks)||{};
 const hasKey=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 const isKey=x=>isStr(x)&&/^[a-z0-9][a-z0-9_:-]{0,63}$/i.test(x); // names of blocks, exercises, rules and plans
@@ -1004,7 +1006,7 @@ function okTraining(t){
   const unfit=x=>isObj(x)&&[x.cycle,x.day,x.slot,x.set].every(isIndex)&&isStr(x.exercise)
     &&orNull(isNum)(x.weight)&&orNull(isNum)(x.reps)&&isBool(x.done)&&orNull(isDate)(x.date);
   const block=b=>isObj(b)&&okProgram(b.program)&&opt(b.cycle,isIndex)&&opt(b.sets,a=>list(a,set))&&opt(b.unfit,a=>list(a,unfit))
-    &&opt(b.times,o=>keyed(o,v=>isObj(v)&&isNum(v.start)&&isNum(v.end),day))&&opt(b.cuts,o=>keyed(o,isCount,slot))&&opt(b.skips,o=>keyed(o,isBool,slot))&&opt(b.swaps,o=>keyed(o,isKey,slot))
+    &&opt(b.times,o=>keyed(o,v=>isObj(v)&&isNum(v.start)&&isNum(v.end),day))&&opt(b.cuts,o=>keyed(o,isCount,slot))&&opt(b.cutFor,o=>keyed(o,isKey,slot))&&opt(b.skips,o=>keyed(o,isBool,slot))&&opt(b.swaps,o=>keyed(o,isKey,slot))
     &&opt(b.order,o=>keyed(o,a=>list(a,isIndex),day))&&opt(b.rest,o=>keyed(o,isPos))&&opt(b.steps,o=>keyed(o,isNum))
     &&opt(b.warmTicks,o=>keyed(o,a=>list(a,isBool),slot))&&opt(b.generalTicks,o=>keyed(o,a=>list(a,isBool),day))&&opt(b.warmCounts,o=>keyed(o,isIndex,slot));
   return isObj(t)&&keyed(t.blocks,block)&&Object.entries(t.blocks).every(([id,b])=>b.program.block===id&&(b.sets||[]).every(x=>x.block===id))
@@ -2104,10 +2106,11 @@ function vTraining(){
 const trKey=(...a)=>a.join('|');
 const trDay=(b,c,d)=>b.program.plans[b.program.cycles[c].plan][d];
 const trDays=b=>b.program.cycles.flatMap((x,c)=>b.program.plans[x.plan].map((_,d)=>({c,d})));
+const exIn=(b,k,slot)=>hasKey(b.swaps,k)&&hasKey(b.program.exercises,b.swaps[k])?b.swaps[k]:slot.exercise; // the exercise a slot holds: the swap, else the programmed one
 function trSlot(b,c,d,s){ // a slot as it is done: its exercise, its logged sets by number, and whether it is skipped
-  const slot=trDay(b,c,d).slots[s],k=trKey(c,d,s),ex=b.program.exercises,id=hasKey(b.swaps,k)&&hasKey(ex,b.swaps[k])?b.swaps[k]:slot.exercise,logs=[];
+  const slot=trDay(b,c,d).slots[s],k=trKey(c,d,s),ex=b.program.exercises,id=exIn(b,k,slot),logs=[];
   for(const x of b.sets)if(x.cycle===c&&x.day===d&&x.slot===s&&x.exercise===id&&x.set<99)logs[x.set]=x;
-  const need=Math.max(1,slot.sets-(b.cuts[k]||0)); // the planned sets that remain
+  const need=Math.max(1,slot.sets-(b.cutFor[k]===id&&b.cuts[k]||0)); // the planned sets that remain. A cut counts only for the exercise it was made for
   return {s,slot,id,ex:ex[id],logs,need,rows:Math.max(need,logs.length),done:logs.filter(x=>x&&x.done).length,skip:!!b.skips[k]};
 }
 function trUnits(b,c,d,o=b.order[trKey(c,d)]||[]){ // slot numbers that move together, a superset as one, in the order done
@@ -2179,7 +2182,7 @@ function trReplace(s,id){
   if(id===q.id||!hasKey(b.program.exercises,id))return;
   undoable('Exercise swapped',()=>{
     b.sets=b.sets.filter(x=>!(x.cycle===v.c&&x.day===v.d&&x.slot===s&&x.exercise===q.id));
-    delete b.cuts[k];delete b.warmTicks[k];delete b.warmCounts[k];
+    delete b.cuts[k];delete b.cutFor[k];delete b.warmTicks[k];delete b.warmCounts[k];
     if(!b.sets.some(x=>x.done&&x.cycle===v.c&&x.day===v.d))delete b.times[trKey(v.c,v.d)]; // as when the last tick goes
     if(id===q.slot.exercise)delete b.swaps[k];else b.swaps[k]=id;
   });
@@ -3162,12 +3165,12 @@ const A={
     while(a.length<i)a.push(false);
     a[i]=!a[i];save();render()},
   trAdd(d){const v=ui.tr,b=blocks()[v.b],q=trSlot(b,v.c,v.d,+d.s),k=trKey(v.c,v.d,q.s),last=q.logs[q.rows-1];
-    if(b.cuts[k]>1)b.cuts[k]--;else if(b.cuts[k])delete b.cuts[k]; // a planned set that was removed comes back first
+    if(b.cutFor[k]===q.id){if(b.cuts[k]>1)b.cuts[k]--;else{delete b.cuts[k];delete b.cutFor[k]}} // a planned set that was removed comes back first
     trSet(q.s,q.rows).weight=last?last.weight:null;save();render()},
   trRemove(d){const v=ui.tr,s=+d.s,q=trSlot(blocks()[v.b],v.c,v.d,s);if(q.rows<=1)return;
     undoable('Set removed',()=>{const b=blocks()[v.b],k=trKey(v.c,v.d,s);
       b.sets=b.sets.filter(x=>!(x.cycle===v.c&&x.day===v.d&&x.slot===s&&x.exercise===q.id&&x.set>=q.rows-1));
-      if(q.rows<=q.need)b.cuts[k]=q.slot.sets-q.rows+1})},
+      if(q.rows<=q.need){b.cuts[k]=q.slot.sets-q.rows+1;b.cutFor[k]=q.id}})},
   trSwap(d){ctx.swap={s:+d.s};trSwapSheet()},
   trSwapAll(){ctx.swap.all=true;trSwapSheet()},
   trSwapTo(d){closeSheet();trReplace(ctx.swap.s,d.id)},

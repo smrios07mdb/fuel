@@ -157,6 +157,7 @@ training: {
       unfit:        []   sets brought from an older tracker that the program has no place for. Not there when there are none
       times:        {}   "cycle|day"      -> {start, end}   milliseconds since 1970
       cuts:         {}   "cycle|day|slot" -> number of planned sets removed
+      cutFor:       {}   "cycle|day|slot" -> exercise id that cut was made for
       skips:        {}   "cycle|day|slot" -> true
       swaps:        {}   "cycle|day|slot" -> exercise id used instead
       order:        {}   "cycle|day"      -> slot numbers in the order done
@@ -174,6 +175,8 @@ A workout's `times` cover its first sitting: a set ticked more than 4 hours late
 
 A logged set belongs to a slot only while the slot holds the same `exercise`. After a changed program is loaded, the others are listed on their day under the `name` they were logged with.
 
+A cut counts only while the slot holds the exercise in `cutFor`, so a changed program cannot move it to another exercise. A cut saved before `cutFor` existed is tied, when the app opens, to the exercise then in its slot. It is dropped if the program has no such slot.
+
 `cycle`, `day`, `slot` and `set` count from 0: the place in `cycles`, in that cycle's plan, in that day's `slots`, and among that slot's sets.
 
 A made-up block with something in each part:
@@ -183,6 +186,8 @@ A made-up block with something in each part:
   "sets": [{ "block": "made-up-a", "cycle": 0, "day": 0, "slot": 0, "set": 0, "exercise": "wobble-press",
              "name": "Wobble press", "weight": 20, "reps": 9, "done": true, "date": "2030-01-15" }],
   "times": { "0|0": { "start": 1894700000000, "end": 1894702400000 } },
+  "cuts": { "0|0|0": 1 },
+  "cutFor": { "0|0|0": "wobble-press" },
   "skips": { "0|0|1": true },
   "swaps": { "0|1|0": "alt:mop-twirl" },
   "order": { "0|0": [1, 0] },

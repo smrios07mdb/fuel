@@ -58,7 +58,7 @@ async function fullPhone(context) {
     Object.assign(S.training.blocks['made-up-a'], {
       cycle: 1, sets: [set('made-up-a', 0, 'wobble-press', 'Wobble press'), set('made-up-a', 1, 'teapot-row', 'Teapot row')],
       unfit: [{ cycle: 7, day: 0, slot: 0, set: 0, exercise: '', weight: 5, reps: 5, done: true, date: null }],
-      times: { '0|0': { start: 1894300000000, end: 1894303600000 } }, cuts: { '0|0|1': 1 }, skips: { '1|0|1': true },
+      times: { '0|0': { start: 1894300000000, end: 1894303600000 } }, cuts: { '0|0|1': 1 }, cutFor: { '0|0|1': 'teapot-row' }, skips: { '1|0|1': true },
       swaps: { '1|0|0': 'alt:mop-twirl' }, order: { '1|0': [1, 0] }, rest: { 'wobble-press': 135 }, steps: { 'wobble-press': 2.5 },
       warmTicks: { '0|0|0': [true] }, generalTicks: { '0|0': [true, false] }, warmCounts: { '0|0|0': 1 },
     });
