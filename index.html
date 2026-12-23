@@ -540,6 +540,8 @@ function normalize(S){ // fill in what older or imported data does not have
   for(const k of ['log','weights','health','body'])S[k]=S[k]||{};
   S.meals=S.meals||[];S.days=S.days||[];
   if(S.training)for(const[id,b]of Object.entries(S.training.blocks||(S.training.blocks={})))S.training.blocks[id]={...newLogs(),...b};
+  // sets brought in before they were marked. Fuel's own tick records its time, so only a tracker's set is ticked or dated without one
+  for(const b of Object.values(blocks(S)))for(const x of b.sets)if(x.at===undefined&&(x.done||x.date))x.brought=true;
 }
 function save(){
   if(toast.undo){toast.undo=null;$('#toast').classList.remove('on')} // a newer change: an older undo would wipe it
@@ -1179,7 +1181,7 @@ function fromMeso(p,m){
     const[cycle,day,slot]=k.split('|').map(Number),t=m.sess[trKey(cycle,day)],id=doneIn(p,m,k),date=t?ymd(new Date(t.s)):null;
     a.forEach((x,set)=>{
       const rec={cycle,day,slot,set,weight:kg(x.w),reps:typed(x.r),done:!!x.done,date};
-      if(id)out.sets.push({block:p.block,...rec,exercise:id,name:p.exercises[id].name});
+      if(id)out.sets.push({block:p.block,...rec,exercise:id,name:p.exercises[id].name,brought:true}); // the mark stays with the set, however it is changed
       else out.unfit.push({...rec,exercise:m.swap[k]||''});
     });
   }
@@ -1195,6 +1197,7 @@ function fromMeso(p,m){
   for(const[id,v]of Object.entries(m.inc)){const n=kg(v);if(n>0)out.steps[id]=n}
   for(const[to,from]of [['warmTicks','wu'],['generalTicks','gw']])for(const[k,a]of Object.entries(m[from]))out[to][k]=Array.from(a,Boolean);
   Object.assign(out.warmCounts,m.wun);
+  out.named=m.swap; // the exercises the file itself names, for fillBlock
   out.cycle=p.cycles[m.ci]?m.ci:0;
   return out;
 }
@@ -1218,12 +1221,24 @@ function fillBlock(old,add){
     return out};
   const times=under('times');
   for(const[k,t]of Object.entries(add.times))if(times[k].start===t.start&&t.end>times[k].end)times[k]=t; // the same workout, gone on longer
-  // a set brought in before (no tick time) is the same set although the program now names another exercise for its slot
+  // a marked set is the one the file has for that place, although since edited or ticked, or the slot's exercise changed
+  const mine=[...old.sets],marked=new Map();
+  mine.forEach((y,i)=>{if(y.brought&&!(blank(y)&&marked.has(at(y))))marked.set(at(y),i)});
+  const fresh=x=>{ // false when a marked set stands for x. A blank one is filled, and keeps its exercise unless the file names another
+    const i=marked.get(at(x));if(i===undefined)return true;
+    const y=mine[i];if(!blank(y)||blank(x))return false;
+    const swap=x.exercise&&add.named[trKey(x.cycle,x.day,x.slot)]===x.exercise&&x.exercise!==y.exercise;
+    if(swap&&!x.name)return true; // swapped for an exercise the program does not know: it goes to unfit under no other name
+    mine[i]={...y,weight:x.weight,reps:x.reps,done:x.done,date:x.date,...(swap?{exercise:x.exercise,name:x.name}:{})};
+    return false;
+  };
+  const added=add.sets.filter(fresh),lost=add.unfit.filter(fresh); // before the joins: fresh fills sets in mine
+  // a set brought in blank and undated before sets were marked can only be told by its values
   const broughtIn=x=>old.sets.some(y=>y.at===undefined&&at(y)===at(x)&&y.weight===x.weight&&y.reps===x.reps&&y.done===x.done&&y.date===x.date);
-  const sets=join(old.sets,add.sets,broughtIn);
+  const sets=join(mine,added,broughtIn);
   // a set the program had no place for, placed now that a newer program has one, is not listed twice
   const placed=x=>sets.some(y=>at(y)===at(x)&&(!x.exercise||y.exercise===x.exercise)&&y.weight===x.weight&&y.reps===x.reps&&y.done===x.done);
-  const unfit=join(old.unfit||[],add.unfit).filter(x=>!placed(x));
+  const unfit=join(old.unfit||[],lost).filter(x=>!placed(x));
   const next={...old,sets,unfit,times,cycle:old.sets.length?old.cycle:add.cycle,
     skips:unlogged('skips'),swaps:unlogged('swaps'),order:under('order'),rest:under('rest'),steps:under('steps'),
     warmTicks:ticks('warmTicks'),generalTicks:ticks('generalTicks'),warmCounts:under('warmCounts')};

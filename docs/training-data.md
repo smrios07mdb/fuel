@@ -206,6 +206,7 @@ A set:
 | `done` | the tick |
 | `date` | `yyyy-MM-dd`, or `null` if unknown. A set ticked within 4 hours of the day's last tick takes the same date, also after midnight. Later than that, it is the day it was ticked |
 | `at` | when the set was ticked, in milliseconds since 1970. Not there on an unticked set or one brought from an older tracker |
+| `brought` | `true` on a set brought from an older tracker. It stays when the set is edited or ticked. Not there on other sets |
 
 Weights are always kg in storage. `unit` in a program only says how to read the file's loads: steps, rounding and history.
 
@@ -240,7 +241,7 @@ A set goes to `unfit` when the program has no such cycle, day or slot, or does n
 
 ### What bringing in changes
 
-- A tracker backup fills only the training of its block. A set already on the phone stays; a blank one is filled. Sets match by cycle, day, slot, set and exercise, so the same file twice adds nothing. A set brought in before, with the same load, reps, tick and date, also matches when the program now names another exercise for its slot.
+- A tracker backup fills only the training of its block. A set already on the phone stays; a blank one is filled. Sets match by cycle, day, slot, set and exercise, so the same file twice adds nothing. A set with the `brought` mark matches by cycle, day, slot and set alone, so it is not added again after it is edited or ticked, or after the program names another exercise for its slot. A blank one is filled, and keeps its exercise unless the backup names a swap.
 - A Fuel backup replaces food, weight and the daily targets. The phone keeps its own profile, settings, backup date and training.
 - Two backups of one block read as one. Where both have a workout or an exercise, the newer one's stands.
 - An exact copy of each file is kept in IndexedDB (`fuel-files`), apart from the data and the snapshots. Erase all data leaves it.

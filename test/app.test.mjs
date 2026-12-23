@@ -865,7 +865,7 @@ async function loadProgram(app, contents) {
   await flush();
 }
 const training = app => app.json('S.training || null');
-const aSet = (block, exercise, name) => ({ block, cycle: 0, day: 0, slot: 0, set: 0, exercise, name, weight: 20, reps: 9, done: true, date: '2020-01-02' });
+const aSet = (block, exercise, name) => ({ block, cycle: 0, day: 0, slot: 0, set: 0, exercise, name, weight: 20, reps: 9, done: true, date: '2020-01-02', at: 1 });
 const logSets = app => app.run(`S.training.blocks['made-up-a'].sets.push(${JSON.stringify(aSet('made-up-a', 'wobble-press', 'Wobble press'))});
   S.training.blocks['made-up-b'].sets.push(${JSON.stringify(aSet('made-up-b', 'stair-hop', 'Stair hop'))}); save()`);
 const setNames = app => Object.values(training(app).blocks).map(b => b.sets.map(s => s.name));
@@ -1763,6 +1763,54 @@ test('the same file adds nothing after the program changes the exercise in a slo
   assert.match(app.sheet(), /After matches your files on every row/);
   await bringInOld(app);
   assert.deepEqual(sets(), was);
+});
+
+// Block A with another exercise in the first slot of its first day.
+async function changeSlot(app) {
+  const changed = JSON.parse(PROGRAM_A);
+  changed.plans.usual[0].slots[0].exercise = 'sofa-lift';
+  await loadProgram(app, JSON.stringify(changed));
+}
+const firstSlot = app => block(app, 'made-up-a').sets.filter(x => x.cycle === 0 && x.day === 0 && x.slot === 0)
+  .map(x => [x.set, x.exercise, x.weight, x.reps, x.done]);
+
+test('a brought-in set that was edited or ticked here is not added again under the slot’s new exercise', async () => {
+  const { app } = await oldPhone();
+  await chooseOld(app, [TEXT_A]);
+  await bringInOld(app);
+  // as typing does, then a tick on a set that came in unticked
+  app.run(`const [a, b] = S.training.blocks['made-up-a'].sets; a.weight = 12; a.reps = 6; Object.assign(b, { done: true, at: Date.now() }); save()`);
+  const was = block(app, 'made-up-a').sets;
+  await changeSlot(app);
+  await chooseOld(app, [TEXT_A]);
+  assert.deepEqual(tables(app)['Made-up block A'].Sets, [7, 7, 7]);
+  await bringInOld(app);
+  assert.deepEqual(block(app, 'made-up-a').sets, was);
+});
+
+test('a brought-in blank set is filled by a newer backup, not joined by a second one', async () => {
+  const { app } = await oldPhone();
+  await chooseOld(app, [TEXT_A]);
+  await bringInOld(app);
+  await changeSlot(app);
+  const newer = { ...MESO_A, ts: at(25), logs: { ...MESO_A.logs, '0|0|0': [...MESO_A.logs['0|0|0'].slice(0, 2), oldSet('30', '6', true)] } };
+  await chooseOld(app, [JSON.stringify(newer)]);
+  assert.deepEqual(tables(app)['Made-up block A'].Sets, [7, 7, 7]);
+  await bringInOld(app);
+  assert.deepEqual(firstSlot(app).at(-1), [2, 'wobble-press', 13.608, 6, true]);
+  assert.equal(block(app, 'made-up-a').sets.length, 6);
+});
+
+test('sets brought in before they were marked are marked when the app opens', async () => {
+  const { app, db } = await oldPhone();
+  await chooseOld(app, [TEXT_A]);
+  await bringInOld(app);
+  app.run(`for (const x of S.training.blocks['made-up-a'].sets) delete x.brought; save()`);
+  const again = openApp(app.localStorage, db);
+  again.run(`S.training.blocks['made-up-a'].sets[0].weight = 12; save()`);
+  await changeSlot(again);
+  await chooseOld(again, [TEXT_A]);
+  assert.deepEqual(tables(again)['Made-up block A'].Sets, [7, 7, 7]);
 });
 
 test('a Fuel backup leaves this phone’s settings, profile and backup date, and says what targets change', async () => {
