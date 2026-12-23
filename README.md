@@ -22,6 +22,36 @@ Fuel keeps snapshots on the phone for the last 7 days you used it. Clearing Safa
 
 This repository holds no training program and nobody's log. The tests use made-up data.
 
+## iPhone and Watch apps
+
+The `apple/` folder holds an iPhone app, a watch app and a watch face part. They are empty so far, so keep logging in the web app. The iPhone app has the same name and icon as the web app on your Home Screen.
+
+You need a Mac with Xcode, XcodeGen (`brew install xcodegen`), an iPhone on iOS 18 or later and an Apple Watch on watchOS 11 or later.
+
+### Set up once
+
+1. In Xcode, open Settings > Accounts and add your Apple ID. A free one is enough.
+2. Create the file `~/.config/fuel/signing.xcconfig` with this line, using your team id:
+
+   ```
+   DEVELOPMENT_TEAM = YOUR_TEAM_ID
+   ```
+
+   To find the id, run `bash apple/install.sh` once. It prints the command.
+3. Connect the iPhone to the Mac with a cable, unlock it and tap **Trust**.
+4. On the iPhone, open Settings > Privacy & Security > Developer Mode and turn it on. The iPhone restarts, then asks you to confirm.
+5. On the watch, open Settings > Privacy & Security > Developer Mode and turn it on. The watch restarts, then asks you to confirm.
+
+Developer Mode shows up only after the device has been connected to a Mac with Xcode. If it is missing, open Xcode > Window > Devices and Simulators and wait there.
+
+### Install
+
+1. Keep the iPhone and the watch unlocked, near each other and near the Mac.
+2. Run `bash apple/install.sh`. It builds the apps and installs them on both. Run it again to update.
+3. If the iPhone will not open the app, open Settings > General > VPN & Device Management. Tap your developer account, then **Trust**.
+
+With a free Apple ID, the apps stop opening after 7 days. Run the command again to renew them.
+
 ## Load a training program
 
 Fuel ships with no program. A program is one file for one block of training. [docs/training-data.md](docs/training-data.md) describes its format.

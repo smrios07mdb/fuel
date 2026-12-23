@@ -1,2 +1,16 @@
 node_modules/
 test-results/
+
+# Made by XcodeGen from apple/project.yml
+*.xcodeproj/
+
+# Apple build output
+apple/build/
+DerivedData/
+.build/
+.swiftpm/
+xcuserdata/
+.DS_Store
+
+# Holds the personal signing team id. It belongs in ~/.config/fuel/, not here.
+signing.xcconfig

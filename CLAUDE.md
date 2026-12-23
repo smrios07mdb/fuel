@@ -4,3 +4,13 @@
 
 - Test: `node --test test/app.test.mjs` (Node 24, as in CI; nothing to install). CI runs it on every pull request and on pushes to main.
 - Browser test: `cd test/browser && npm ci && npx playwright install webkit && npm test`. Opens the app in WebKit on made-up data; CI runs it on every pull request. The app itself stays one `index.html` with no build step.
+
+## iPhone and Watch apps (`apple/`)
+
+- Install on the iPhone and watch: `bash apple/install.sh`. The team id is in `~/.config/fuel/signing.xcconfig`; never commit it.
+- Shared logic goes in `apple/FuelCore`, which imports Foundation only. Test: `swift test --package-path apple/FuelCore`.
+- Install script test: `bash apple/install_test.sh`.
+- Build: `xcodegen generate --spec apple/project.yml`, then build scheme `Fuel` or `FuelWatch` in `apple/Fuel.xcodeproj` with `CODE_SIGNING_ALLOWED=NO`. `.github/workflows/apple.yml` has the full commands.
+- `apple/project.yml` is the project. Never commit the `.xcodeproj`. New files in `Phone`, `Watch` and `Widget` are picked up by themselves.
+- Info.plist keys and entitlements are in `apple/Config`, not in `project.yml`.
+- The repository is public, so workflows run on GitHub's runners, never a self-hosted one.

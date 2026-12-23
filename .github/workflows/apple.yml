@@ -1,0 +1,38 @@
+name: Apple apps
+
+on:
+  pull_request:
+    paths: [apple/**, .github/workflows/apple.yml]
+  push:
+    branches: [main]
+    paths: [apple/**, .github/workflows/apple.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # GitHub's own Mac, never a self-hosted one: the repository is public.
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: brew install xcodegen
+      - run: swift test --package-path apple/FuelCore
+      - run: bash apple/install_test.sh
+      - run: xcodegen generate --spec apple/project.yml
+      # Unsigned, so no Apple account is needed.
+      - name: Build the iPhone app
+        run: >
+          xcodebuild -quiet -project apple/Fuel.xcodeproj -scheme Fuel
+          -destination 'generic/platform=iOS Simulator'
+          -derivedDataPath apple/build/ci CODE_SIGNING_ALLOWED=NO build
+      - name: Build the watch app
+        run: >
+          xcodebuild -quiet -project apple/Fuel.xcodeproj -scheme FuelWatch
+          -destination 'generic/platform=watchOS Simulator'
+          -derivedDataPath apple/build/ci CODE_SIGNING_ALLOWED=NO build
+      - name: Check that the iPhone app carries the watch app and watch face part
+        run: test -d apple/build/ci/Build/Products/Debug-iphonesimulator/Fuel.app/Watch/FuelWatch.app/PlugIns/FuelWidget.appex
