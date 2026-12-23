@@ -17,7 +17,7 @@ struct FuelFaceWidget: Widget {
                 .containerBackground(.clear, for: .widget)
         }
         .configurationDisplayName(AppInfo.name)
-        .description("Opens Fuel.")
+        .description("Opens mTOR.")
         .supportedFamilies([.accessoryCircular, .accessoryCorner, .accessoryInline, .accessoryRectangular])
     }
 }

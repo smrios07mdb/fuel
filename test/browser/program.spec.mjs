@@ -106,7 +106,7 @@ test('a wrong file shows the message and changes nothing', async ({ context }) =
   }
 });
 
-test('an older Fuel backup opens and both programs are still there', async ({ context }) => {
+test('an older mTOR backup opens and both programs are still there', async ({ context }) => {
   const page = await twoBlocks(context);
   await logSets(page);
   const before = await training(page);

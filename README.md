@@ -1,4 +1,4 @@
-# Fuel
+# mTOR
 
 One phone app for eating and training. It is a single-page web app with no account and no server.
 
@@ -16,15 +16,15 @@ It opens with no network after the first visit. Only the USDA food search needs 
 
 ## Where your data lives
 
-Your log stays on the phone, in the browser's storage for this site. Fuel does not upload or sync it. A USDA search sends the words you search for.
+Your log stays on the phone, in the browser's storage for this site. mTOR does not upload or sync it. A USDA search sends the words you search for.
 
-Fuel keeps snapshots on the phone for the last 7 days you used it. Clearing Safari data or deleting the app removes the log and the snapshots. Only a backup file survives that.
+mTOR keeps snapshots on the phone for the last 7 days you used it. Clearing Safari data or deleting the app removes the log and the snapshots. Only a backup file survives that.
 
 This repository holds no training program and nobody's log. The tests use made-up data.
 
 ## iPhone and Watch apps
 
-The `apple/` folder holds an iPhone app, a watch app and a watch face part. The iPhone app shows the same Fuel page as the web app and keeps its data in a file on the phone. The watch app and watch face part are empty so far.
+The `apple/` folder holds an iPhone app, a watch app and a watch face part. The iPhone app shows the same mTOR page as the web app and keeps its data in a file on the phone. The watch app and watch face part are empty so far.
 
 The iPhone app starts with no data. In the web app, tap **Back up now**. Then tap **Import backup** in the iPhone app. After that, log in one of them only, because they do not sync.
 
@@ -58,10 +58,10 @@ With a free Apple ID, the apps stop opening after 7 days. Run the command again 
 
 ## Load a training program
 
-Fuel ships with no program. A program is one file for one block of training. [docs/training-data.md](docs/training-data.md) describes its format.
+mTOR ships with no program. A program is one file for one block of training. [docs/training-data.md](docs/training-data.md) describes its format.
 
 1. Put the program file on the phone, for example in the Files app.
-2. In Fuel, tap the gear on Today, then Training program.
+2. In mTOR, tap the gear on Today, then Training program.
 3. Tap **Load program file** and choose it.
 
 The first program you load becomes the current block. To change blocks, tap **Use this block**. Loading a block again updates its program and keeps your sets.
@@ -74,8 +74,8 @@ The first program you load becomes the current block. To change blocks, tap **Us
 
 The one file holds your food, weight and training, including your programs. Keep it private.
 
-To restore it, or to move to another phone, open Backup and tap **Import backup**. Fuel shows the counts before and after, and asks before it replaces anything.
+To restore it, or to move to another phone, open Backup and tap **Import backup**. mTOR shows the counts before and after, and asks before it replaces anything.
 
 ## Bring in old data
 
-Fuel can read backups from the older workout trackers and from older Fuel versions. Load each block's program first. Then open Settings, Bring in old data, and choose the backups together. Keep your own copies too: a Fuel backup does not include those original files.
+mTOR can read backups from the older workout trackers and from older versions of this app, also those made when it was called Fuel. Load each block's program first. Then open Settings, Bring in old data, and choose the backups together. Keep your own copies too: an mTOR backup does not include those original files.

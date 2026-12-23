@@ -27,6 +27,15 @@ test('the page loads with no errors and every tab opens', async ({ context }) =>
   await expect(page.locator('#sum')).toContainText('kcal left');
 });
 
+test('the app is called mTOR in the title, on the home screen and on Today', async ({ context }) => {
+  const page = await setUpPhone(context);
+  await expect(page).toHaveTitle('mTOR');
+  await expect(page.locator('meta[name="apple-mobile-web-app-title"]')).toHaveAttribute('content', 'mTOR');
+  expect(await page.evaluate(() => fetch('manifest.webmanifest').then(r => r.json()))).toMatchObject({ name: 'mTOR', short_name: 'mTOR' });
+  await expect(page.locator('#app').getByText('mTOR', { exact: true })).toBeVisible();
+  await expect(page.locator('body')).not.toContainText('Fuel');
+});
+
 test('a pasted log line adds an entry with the right macros', async ({ context }) => {
   const page = await setUpPhone(context);
   await pasteLine(page);
@@ -57,7 +66,7 @@ test('a backup exports and restores on an empty phone', async ({ context, browse
   await old.getByRole('button', { name: 'Back up now' }).click();
   await expect(old.locator('#toast')).toHaveText('Backup saved');
   const file = await old.evaluate(() => window.testShared);
-  expect(file.name).toBe('fuel-backup-2030-01-15.json');
+  expect(file.name).toBe('mtor-backup-2030-01-15.json');
 
   const otherPhone = await browser.newContext();
   const fresh = await setUpPhone(otherPhone);

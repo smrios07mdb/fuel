@@ -1,7 +1,7 @@
 import FuelCore
 import HealthKit
 
-/// Writes to Apple Health what `FuelCore/HealthWrite.swift` names. Every sample carries the Fuel entry's id and a
+/// Writes to Apple Health what `FuelCore/HealthWrite.swift` names. Every sample carries the mTOR entry's id and a
 /// version, as its sync identifier: Health puts a higher version in the old one's place.
 final class HealthStore: HealthWrite.Health {
     private let store = HKHealthStore()
@@ -65,7 +65,7 @@ final class HealthStore: HealthWrite.Health {
             guard let start = record.start, let end = record.end else { return }
             let configuration = HKWorkoutConfiguration()
             configuration.activityType = .traditionalStrengthTraining
-            // No energy is added: Fuel does not know it.
+            // No energy is added: mTOR does not know it.
             let builder = HKWorkoutBuilder(healthStore: store, configuration: configuration, device: .local())
             try await builder.beginCollection(at: date(start))
             try await builder.addMetadata(

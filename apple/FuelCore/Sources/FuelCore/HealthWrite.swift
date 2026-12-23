@@ -1,13 +1,13 @@
 import Foundation
 
-/// What Fuel writes to Apple Health. The page says every record Health should hold (`healthRecords` in
+/// What mTOR writes to Apple Health. The page says every record Health should hold (`healthRecords` in
 /// `index.html`), and this compares that with what was written before, so each record is written once, an edit
 /// replaces it and a delete removes it. The list of what was written stays on the phone, out of the data and
 /// its backups.
 public enum HealthWrite {
     public enum Kind: String, Codable, Sendable { case food, weight, workout }
 
-    /// One kind of sample Fuel writes. A record only carries the ones Health allows.
+    /// One kind of sample mTOR writes. A record only carries the ones Health allows.
     public enum Part: String, CaseIterable, Codable, Sendable {
         case energy, protein, carbs, fat, weight, workout
 
@@ -34,7 +34,7 @@ public enum HealthWrite {
 
     /// The page's field names. Times are milliseconds since 1970, weight is kg.
     public struct Record: Codable, Equatable, Sendable {
-        /// The id of the entry in Fuel.
+        /// The id of the entry in mTOR.
         public var id: String
         public var kind: Kind
         public var day: String
@@ -58,7 +58,7 @@ public enum HealthWrite {
         }
     }
 
-    /// `refused` names what Health will not let Fuel write.
+    /// `refused` names what Health will not let mTOR write.
     public struct Reply: Codable, Equatable, Sendable {
         public var ok: Bool
         public var refused: [String]
@@ -134,7 +134,7 @@ public enum HealthWrite {
         let deletes = written.filter { $0.value.day >= request.since && !wanted.contains($0.key) }
         guard !saves.isEmpty || !deletes.isEmpty else { return reply(true) }
 
-        // Listed before it is saved: a record deleted in Fuel after the app was stopped here is still removed.
+        // Listed before it is saved: a record deleted in mTOR after the app was stopped here is still removed.
         let stamp = now.milliseconds
         for save in saves {
             let version = max(stamp, (written[save.record.id]?.version ?? 0) + 1)

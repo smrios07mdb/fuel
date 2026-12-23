@@ -15,6 +15,8 @@ Changing any of these strands data that is already on the phone or watch.
 | Signing team | the paid team | another team cannot update the installed app: it must be deleted first, and its data goes with it |
 | Page address in the app | `fuel://app/` | snapshots and kept originals (IndexedDB) belong to this address |
 | Data file and key | `fuel.json`, `fuel.v1` | read by every version |
+| Data folder on the phone and watch | `Fuel` | `fuel.json` and the waiting entries are in it |
+| Watch face part kind | `FuelFace` | a new kind drops the part already on the watch face |
 | File formats | `fuel-backup`, `fuel-program` | old files must keep opening |
 
 The name on screen is mTOR. These keep the old name on purpose.

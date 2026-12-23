@@ -2,7 +2,7 @@ import FuelCore
 import SwiftUI
 import WebKit
 
-/// The Fuel page, the same `index.html` as the web app, with its data kept in files on the phone.
+/// The mTOR page, the same `index.html` as the web app, with its data kept in files on the phone.
 struct PageView: UIViewRepresentable {
     func makeCoordinator() -> Page { Page() }
 
@@ -120,7 +120,7 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
         }
     }
 
-    /// A save in Fuel is done before this starts, and nothing here can undo it.
+    /// A save in mTOR is done before this starts, and nothing here can undo it.
     private func writeHealth(_ request: HealthWrite.Request) {
         let before = writing
         writing = Task {

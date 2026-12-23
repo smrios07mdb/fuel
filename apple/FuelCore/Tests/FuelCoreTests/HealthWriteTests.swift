@@ -3,7 +3,7 @@ import Testing
 
 @testable import FuelCore
 
-// What Fuel writes to Apple Health, with a stand-in for Health. The list in Fixtures/health-write.json is the
+// What mTOR writes to Apple Health, with a stand-in for Health. The list in Fixtures/health-write.json is the
 // page's own (test/app.test.mjs). All data is made up.
 
 /// Keeps one record an id, as Health does with a sync identifier: a higher version takes the old one's place.

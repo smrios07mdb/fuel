@@ -956,7 +956,7 @@ test('a file that is not a whole training program changes nothing', async () => 
     'a phase that is not text': p => { p.cycles[0].phase = 1; },
   };
   const files = Object.entries(damage).map(([name, hurt]) => { const p = JSON.parse(PROGRAM_A); hurt(p); return [name, JSON.stringify(p)]; });
-  files.push(['cut off half way', PROGRAM_A.slice(0, PROGRAM_A.length / 2)], ['a Fuel backup', saved], ['a list', '[1]'], ['empty', '']);
+  files.push(['cut off half way', PROGRAM_A.slice(0, PROGRAM_A.length / 2)], ['an mTOR backup', saved], ['a list', '[1]'], ['empty', '']);
   for (const [name, contents] of files) {
     app.run(`document.querySelector('#toast').innerHTML = ''`);
     await loadProgram(app, contents);
@@ -1561,7 +1561,7 @@ test('Progress remembers Week or Charts over a reload, without adding to the sav
   assert.match(reloaded.screen(), /data-v="charts" class="on"/);
 });
 
-// Old data: made-up backups with the shape of the two Meso trackers' and of Fuel's.
+// Old data: made-up backups with the shape of the two Meso trackers' and of mTOR's.
 const at = day => new Date(`2029-03-${day}T18:00:00`).getTime();
 const oldSet = (w, r, done) => ({ w, r, done });
 // For block A, whose program carries the mark "teapot". Loads are in lb.
@@ -1592,7 +1592,7 @@ const MESO_B = {
 };
 const TEXT_A = JSON.stringify(MESO_A, null, 1), TEXT_B = JSON.stringify(MESO_B);
 
-// Another made-up phone's Fuel backup, with food, weight and a field Fuel does not have.
+// Another made-up phone's mTOR backup, with food, weight and a field mTOR does not have.
 async function fuelBackup() {
   const app = openApp();
   await logByPaste(app, LINES);
@@ -1665,6 +1665,22 @@ test('three old backups match on every row, and the same files again change no c
   assert.equal(keptNames(db).length, 3);
 });
 
+test('a file kept before the rename is listed as an mTOR backup, and saves as the same file', async () => {
+  const app = openApp(memoryStorage(), memoryDb()), name = 'fuel-backup-2029-03-02.json', contents = '{"made":"up"}\n';
+  app.context.bytes = await new File([contents], name).arrayBuffer();
+  await app.run(`filesDb('readwrite', st => { st.put({ k: 'old', t: 1866000000000, name: '${name}', kind: 'Fuel backup', bytes }); })`);
+
+  await app.tap('tab', { t: 'settings' });
+  await app.tap('sp', { p: 'bring' });
+  await flush();
+  assert.match(text(app, '#keptfiles'), /fuel-backup-2029-03-02\.json<small>mTOR backup · added /);
+  assert.doesNotMatch(text(app, '#keptfiles'), /Fuel/);
+
+  await app.tap('saveOld', { k: 'old' });
+  assert.equal(app.shared.name, name);
+  assert.equal(await app.shared.text(), contents);
+});
+
 test('the same slot in both blocks keeps its own exercise and sets, and each set has the exercise really done', async () => {
   const { app } = await oldPhone();
   await chooseOld(app, [TEXT_A, TEXT_B]);
@@ -1685,14 +1701,14 @@ test('the same slot in both blocks keeps its own exercise and sets, and each set
   assert.deepEqual([a.warmTicks, a.generalTicks, a.warmCounts], [{ '0|0|0': [true, false] }, { '0|0': [true, false] }, { '0|0|0': 1 }]);
   assert.deepEqual(b.rest, { 'bucket-carry': 45 });
 
-  // the set the program has no place for is kept, listed, and survives a Fuel backup of this phone
+  // the set the program has no place for is kept, listed, and survives an mTOR backup of this phone
   assert.deepEqual(a.unfit, [{ cycle: 7, day: 0, slot: 0, set: 0, weight: 2.268, reps: 5, done: true, date: null, exercise: '' }]);
   assert.match(app.screen(), /Not in this program.*Cycle 8 · Day 1 · Exercise 1.*Set 1 · No date · ticked<br>5 lb · 5 reps/s);
   assert.ok(app.run('readData(JSON.stringify(S))'));
   assert.doesNotMatch(app.localStorage.getItem('fuel.v1'), /sync|made-up-token/);
 });
 
-test('a Meso backup fills only training, a Fuel backup only food and weight, and Undo takes both back', async () => {
+test('a Meso backup fills only training, an mTOR backup only food and weight, and Undo takes both back', async () => {
   const { app } = await oldPhone();
   await app.tap('tab', { t: 'today' });
   await logByPaste(app, 'Lunch | Test stew | 300 g | kcal=400 p=30 c=40 f=12');
@@ -1707,7 +1723,7 @@ test('a Meso backup fills only training, a Fuel backup only food and weight, and
 
   was = trained();
   await chooseOld(app, [await fuelBackup()]);
-  assert.match(app.sheet(), /Your Fuel backup replaces the food and weight on this phone\./);
+  assert.match(app.sheet(), /Your mTOR backup replaces the food and weight on this phone\./);
   await bringInOld(app);
   assert.deepEqual(trained(), was);
   assert.equal(app.json('S.targets.kcal'), 2150);
@@ -1903,13 +1919,13 @@ test('sets brought in before they were marked are marked when the app opens', as
   assert.deepEqual(tables(again)['Made-up block A'].Sets, [7, 7, 7]);
 });
 
-test('a Fuel backup leaves this phone’s settings, profile and backup date, and says what targets change', async () => {
+test('an mTOR backup leaves this phone’s settings, profile and backup date, and says what targets change', async () => {
   const { app } = await oldPhone();
   app.run(`S.settings.usdaKey='made-up-own-key';S.settings.unit='kg';S.profile.age=44;S.profile.heightCm=181;S.meta.lastBackup=${at(15)};save()`);
   const own = () => app.json('[S.settings, S.profile, S.meta]'), was = own();
   await chooseOld(app, [await fuelBackup()]);
-  assert.match(app.sheet(), /Your Fuel backup replaces the food and weight on this phone\./);
-  assert.match(app.sheet(), /Your daily targets change to those in your Fuel backup\. Calories: 2,600 kcal now, 2,150 kcal after\./);
+  assert.match(app.sheet(), /Your mTOR backup replaces the food and weight on this phone\./);
+  assert.match(app.sheet(), /Your daily targets change to those in your mTOR backup\. Calories: 2,600 kcal now, 2,150 kcal after\./);
   assert.match(app.sheet(), /This phone keeps its own profile and settings/);
   await replace(app);
   for (let i = 0; i < 20; i++) await flush();
@@ -1949,7 +1965,7 @@ test('a training day has its own calories, carbs making up the rest, and follows
   assert.equal(trainKcal - kcal, 300);
 });
 
-test('the training day targets and marks survive a backup, and an older Fuel backup leaves them on the phone', async () => {
+test('the training day targets and marks survive a backup, and an older mTOR backup leaves them on the phone', async () => {
   const old = openApp();
   await logByPaste(old, LINES);
   old.run('S.targets.trainOn = true; S.targets.trainKcal = 2900; day(today()).train = false; save()');
@@ -1963,14 +1979,14 @@ test('the training day targets and marks survive a backup, and an older Fuel bac
     assert.equal(x.run(`(() => { ${bad}; return readData(JSON.stringify(S)); })()`), null, bad);
   }
 
-  // a Fuel backup from before training days carries neither field: bringing it in keeps this phone's
+  // an mTOR backup from before training days carries neither field: bringing it in keeps this phone's
   const plain = openApp();
   await logByPaste(plain, LINES);
   app.context.older = plain.run('JSON.stringify(S)');
   assert.deepEqual(app.json('(() => { const t = bringNext(readData(older), []).targets; return [t.trainOn, t.trainKcal]; })()'), [true, 2900]);
 });
 
-test('a Fuel backup with the training day switch off does not say an untouched phone’s targets change', async () => {
+test('an mTOR backup with the training day switch off does not say an untouched phone’s targets change', async () => {
   const old = openApp();
   await logByPaste(old, LINES);
   old.run('S.targets.trainOn = false; S.targets.trainKcal = 0; save()'); // switched on and off again, a field cleared
@@ -2077,13 +2093,45 @@ test('the backup file carries its version and no sync address, and reading it ke
   app.run(`for (const o of [S, S.settings, S.meta, S.targets, S.profile, S.training.blocks['made-up-a']]) o.syncUrl = 'https://sync.example.test'; save()`);
   await app.tap('export');
   const text = await app.shared.text(), file = JSON.parse(text);
-  assert.deepEqual([file.format, file.version], ['fuel-backup', 2]);
+  assert.deepEqual([file.format, file.version, file.app], ['fuel-backup', 2, 'mTOR']);
   assert.doesNotMatch(text, /sync/);
   assert.deepEqual(file.training.blocks['made-up-a'].program, JSON.parse(PROGRAM_A));
 
   const other = openApp();
   await importFile(other, text);
-  assert.doesNotMatch(other.localStorage.getItem('fuel.v1'), /sync|fuel-backup|"version":2/);
+  assert.doesNotMatch(other.localStorage.getItem('fuel.v1'), /sync|fuel-backup|"version":2|"app":/);
+});
+
+test('a backup made when the app was called Fuel, with the old name inside and in its file name, opens with every entry', async () => {
+  const before = openApp();
+  await loadProgram(before, PROGRAM_A);
+  await logByPaste(before, LINES);
+  before.run(`S.weights['2029-03-02']=81.2; S.health['2029-03-02']={active:600,resting:1800}; S.body['2029-03-02']={fat:18};
+    S.training.blocks['made-up-a'].sets=[{block:'made-up-a',cycle:0,day:0,slot:0,set:0,exercise:'wobble-press',name:'Wobble press',weight:20,reps:9,done:true,date:'2029-03-02',at:1866000000000}]; save()`);
+  const old = before.json('backupData()');
+  delete old.app; // a Fuel file names the app only in its format
+
+  const app = openApp();
+  app.fire('change', { id: 'imp', files: [new File([JSON.stringify(old)], 'fuel-backup-2029-03-02.json')], dataset: {} });
+  await app.reading;
+  await flush();
+  await replace(app);
+  for (const part of ['foods', 'meals', 'log', 'weights', 'health', 'body', 'training']) {
+    assert.deepEqual(app.json(`S.${part}`), before.json(`S.${part}`), part);
+  }
+  assert.deepEqual(rounded(todayTotals(app)), LINES_TOTAL);
+});
+
+// The values the app used while it was called Fuel. A changed one leaves the data under it behind.
+test('the storage keys and file formats are the same as before the rename to mTOR', async () => {
+  const db = memoryDb(), app = openApp(memoryStorage(), db);
+  assert.deepEqual(app.json('[LS, PV, HEALTH_ON, HEALTH_WRITE, REST_KEY, BAD, BAD_OPEN, BAD_DAY, BAD_SINCE, BAD_OFFER]'), [
+    'fuel.v1', 'fuel.progress', 'fuel.health', 'fuel.health.write', 'fuel.v1.rest', 'fuel.v1.unreadable', 'fuel.v1.unreadable.open',
+    'fuel.v1.unreadable.day', 'fuel.v1.unreadable.since', 'fuel.v1.unreadable.offer',
+  ]);
+  assert.deepEqual(app.json('[BACKUP_FORMAT, ENTRY_FORMAT, PACK_FORMAT]'), ['fuel-backup', 'fuel-entry', 'fuel-pack']);
+  await app.run(`Promise.all([snapList(), fileList()])`);
+  assert.deepEqual([...db.dbs].map(([name, stores]) => [name, ...stores.keys()]), [['fuel', 'snaps'], ['fuel-files', 'files']]);
 });
 
 test('a sync address at any depth of a program, under any name, stays out of the backup, and every documented field goes in', async () => {
@@ -2146,7 +2194,7 @@ test('a newer backup is refused by Import and by Bring in old data, and an older
   for (const pick of [() => pickFile(app, newer), () => chooseOld(app, [TEXT_B, newer])]) {
     app.run(`document.querySelector('#toast').innerHTML = ''`);
     await pick();
-    assert.match(text(app, '#toast'), /This backup is from a newer Fuel\. Update Fuel, then try again\./);
+    assert.match(text(app, '#toast'), /This backup is from a newer mTOR\. Update mTOR, then try again\./);
     assert.equal(app.sheet(), '');
     assert.equal(app.localStorage.getItem('fuel.v1'), before);
   }
@@ -3021,7 +3069,7 @@ test('an edit changes that Health record, a delete removes it, and Undo puts it 
   assert.deepEqual(held(app, phone).map(r => [r.id, r.kcal]), [[id, 600]]);
 });
 
-test('a weight typed in Fuel is written, and a weight read from Health or pasted is not written back', async () => {
+test('a weight typed in mTOR is written, and a weight read from Health or pasted is not written back', async () => {
   const phone = writePhone(), app = await connected(phone);
   const t = app.run('today()'), y = app.run('addDays(today(),-1)');
   await readHealthNow(app, [{ k: t, kg: 81.6466, at: tapTime(t, '07:00') }], []);
@@ -3035,7 +3083,7 @@ test('a weight typed in Fuel is written, and a weight read from Health or pasted
   typeWeight(app, '182');
   assert.deepEqual(kgHeld(app, phone), [[t, 82.554]]);
   assert.equal(held(app, phone)[0].id, 'weight.' + t);
-  // Health's reading for the day takes the typed one's place, and Fuel's own record goes
+  // Health's reading for the day takes the typed one's place, and mTOR's own record goes
   await readHealthNow(app, [{ k: t, kg: 81.9, at: tapTime(t, '07:30') }], []);
   assert.equal(app.run('S.weights[today()]'), 81.9);
   assert.deepEqual(kgHeld(app, phone), []);
@@ -3155,11 +3203,11 @@ test('a refused type is named on Settings, and a write that fails leaves the sav
   const phone = writePhone(), app = await connected(phone);
   await app.tap('tab', { t: 'settings' });
   await app.tap('sp', { p: 'health' });
-  assert.doesNotMatch(app.screen(), /Fuel cannot write/);
+  assert.doesNotMatch(app.screen(), /mTOR cannot write/);
   app.context.window.fuelHealthWritten(JSON.stringify({ ok: true, refused: ['Weight'] }));
-  assert.match(app.screen(), /Fuel cannot write Weight\. Turn it on in Settings, Health, Data Access\./);
+  assert.match(app.screen(), /mTOR cannot write Weight\. Turn it on in Settings, Health, Data Access\./);
   app.context.window.fuelHealthWritten(JSON.stringify({ ok: true, refused: ['Protein', 'Weight'] }));
-  assert.match(app.screen(), /Fuel cannot write Protein and Weight\. Turn them on in/);
+  assert.match(app.screen(), /mTOR cannot write Protein and Weight\. Turn them on in/);
   phone.write = () => { throw new Error('the phone could not do healthWrite'); };
   logMeal(app, 'lunch ' + STEW);
   app.run('writeHealth()');

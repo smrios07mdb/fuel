@@ -175,7 +175,7 @@ test('a data file that cannot be read is not shown as an empty log, and Try agai
   const phone = newPhone({ 'fuel.v1': SAVED });
   phone.unreadable.add('fuel.v1');
   const page = await openApp(context, phone);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Fuel did not open');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('mTOR did not open');
   await expect(page.locator('#app')).toContainText('Your saved data could not be opened. It is kept, and nothing was changed.');
   // Nothing to log into, so nothing typed can be lost.
   await expect(page.locator('nav')).toBeHidden();
@@ -369,7 +369,7 @@ test('once connected, what is logged is named for Apple Health, with a switch an
   await expect.poll(() => phone.written.at(-1)).toEqual({ since: '2030-01-15', records: [] });
   const toggle = app.getByRole('switch', { name: 'Write to Apple Health' });
   await expect(toggle).toHaveAttribute('aria-checked', 'true');
-  await expect(app).toContainText('Fuel writes food, weights you type and workouts you finish here. It starts with Jan 15.');
+  await expect(app).toContainText('mTOR writes food, weights you type and workouts you finish here. It starts with Jan 15.');
 
   await tab(page, 'Today');
   await page.evaluate(() => { commitLog(parseLog('lunch | Test stew | 300 | kcal=400 p=30 c=40 f=12', today())); save(); render(); });
@@ -377,13 +377,13 @@ test('once connected, what is logged is named for Apple Health, with a switch an
 
   await openHealth(page);
   await page.evaluate(() => window.fuelHealthWritten(JSON.stringify({ ok: true, refused: ['Weight'] })));
-  await expect(app).toContainText('Fuel cannot write Weight. Turn it on in Settings, Health, Data Access.');
+  await expect(app).toContainText('mTOR cannot write Weight. Turn it on in Settings, Health, Data Access.');
   expect((await toggle.boundingBox()).height).toBeGreaterThanOrEqual(44);
   await fits(page, 'health-write');
 
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-checked', 'false');
-  await expect(app).not.toContainText('Fuel cannot write');
+  await expect(app).not.toContainText('mTOR cannot write');
   const sent = phone.written.length;
   await page.evaluate(() => { day(today()).entries.length = 0; save(); writeHealth(true); });
   expect(phone.written.length).toBe(sent);

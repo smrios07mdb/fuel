@@ -1,4 +1,4 @@
-// The whole move, start to end, through the real screens: two programs, two Meso backups and a Fuel backup come in,
+// The whole move, start to end, through the real screens: two programs, two Meso backups and an mTOR backup come in,
 // something new is logged, one backup file is made and opened on an empty phone. Then the app with no network.
 // All data here is made up.
 import { execFileSync } from 'node:child_process';
@@ -78,7 +78,7 @@ const FUEL = {
 
 /* ---------- what has to arrive, written out by hand ---------- */
 
-const lb = n => Math.round(n * 453.59237) / 1000; // Fuel stores kg to the gram
+const lb = n => Math.round(n * 453.59237) / 1000; // mTOR stores kg to the gram
 // block, cycle, day, slot, set (all counted from 0), exercise, weight in kg, reps, tick, date
 const SETS = [
   ['made-up-a', 0, 0, 0, 0, 'wobble-press', lb(22.5), 11, true, '2029-03-02'],
@@ -98,7 +98,7 @@ const SETS = [
   ['made-up-b', 0, 1, 0, 1, 'bucket-carry', 30, 19, false, '2029-03-06'],
   ['made-up-b', 1, 2, 0, 0, 'stair-hop', 17.5, 25, true, '2029-03-13'],
 ];
-// The set logged in Fuel after the move: cycle 3, the hallway day, on the test's own today.
+// The set logged in mTOR after the move: cycle 3, the hallway day, on the test's own today.
 const NEW_SET = ['made-up-a', 2, 1, 0, 0, 'sofa-lift', lb(35), 12, true, '2030-01-15'];
 const TODAY = '2030-01-15';
 
@@ -221,7 +221,7 @@ test('the whole move: every day and set comes in, is added to, and reaches an em
   await button(page.locator('#app'), 'Back up now').click();
   await expect(toast(page)).toContainText('Backup saved');
   const file = await page.evaluate(() => window.testShared);
-  expect(file.name).toBe(`fuel-backup-${TODAY}.json`);
+  expect(file.name).toBe(`mtor-backup-${TODAY}.json`);
 
   // opened on an empty phone
   const emptyContext = await browser.newContext();

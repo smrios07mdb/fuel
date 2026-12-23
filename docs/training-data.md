@@ -221,7 +221,7 @@ Weights are always kg in storage. `unit` in a program only says how to read the 
 
 ## Data from an older tracker
 
-An older single-page tracker kept its program inside the page and its logs in one saved object. Settings, Bring in old data reads backups of it, together with a Fuel backup. Import backup reads one of them alone, and takes it to the same check. This is where each kind of data goes.
+An older single-page tracker kept its program inside the page and its logs in one saved object. Settings, Bring in old data reads backups of it, together with an mTOR backup. Import backup reads one of them alone, and takes it to the same check. This is where each kind of data goes.
 
 | Kind of data | Where it goes |
 | --- | --- |
@@ -236,7 +236,7 @@ An older single-page tracker kept its program inside the page and its logs in on
 | Which block a backup is from | `mark` in the program file |
 | Version of the old saved object | not kept |
 | Time of the last change, used to sync | not kept |
-| Sync address and password | not kept: Fuel does not sync training |
+| Sync address and password | not kept: mTOR does not sync training |
 
 A tracker backup has `logs` and `sess`. Its `meso` field, or the lack of one, picks the block whose program has that `mark`. With no such program nothing comes in.
 
@@ -251,35 +251,36 @@ A set goes to `unfit` when the program has no such cycle, day or slot, or does n
 ### What bringing in changes
 
 - A tracker backup fills only the training of its block. A set already on the phone stays; a blank one is filled. Sets match by cycle, day, slot, set and exercise, so the same file twice adds nothing. A set with the `brought` mark matches by cycle, day, slot and set alone, so it is not added again after it is edited or ticked, or after the program names another exercise for its slot. A blank one is filled. It takes the backup's exercise when the backup names a swap, or has undone the swap the set came in under. A program change alone leaves its exercise. A swap the program does not know puts the filled set in `unfit`.
-- A Fuel backup replaces food, weight and the daily targets. The phone keeps its own profile, settings, backup date and training.
+- An mTOR backup replaces food, weight and the daily targets. The phone keeps its own profile, settings, backup date and training.
 - Two backups of one block read as one. Where both have a workout or an exercise, the newer one's stands.
 - An exact copy of each file is kept in IndexedDB (`fuel-files`), apart from the data and the snapshots. Erase all data leaves it.
 
 ## The backup file
 
-Back up now makes `fuel-backup-<date>.json`. It is the saved data, training included, with two fields about the file:
+Back up now makes `mtor-backup-<date>.json`. It is the saved data, training included, with three fields about the file:
 
 | Field | Meaning |
 | --- | --- |
 | `format` | `"fuel-backup"` |
-| `version` | `2`. A file from before versions has neither field and counts as older |
+| `version` | `2`. A file from before versions has no `format` or `version` and counts as older |
+| `app` | `"mTOR"`. Import does not read it. A backup made when the app was called Fuel has no `app`, may be named `fuel-backup-<date>.json`, and opens the same |
 
-It holds food (`foods`, `meals`, `days`, `log`), `weights`, `weightTyped` (the days whose weight was typed in Fuel, so only those go to Apple Health), `health`, `body`, `targets`, `profile`, `settings` (the USDA key among them), `meta` and `training`, as stored above. So an empty phone gets every block with its program, sets, `unfit` sets, workout times, cuts, skips, swaps, order, rest times, load steps and warm-ups.
+It holds food (`foods`, `meals`, `days`, `log`), `weights`, `weightTyped` (the days whose weight was typed in mTOR, so only those go to Apple Health), `health`, `body`, `targets`, `profile`, `settings` (the USDA key among them), `meta` and `training`, as stored above. So an empty phone gets every block with its program, sets, `unfit` sets, workout times, cuts, skips, swaps, order, rest times, load steps and warm-ups.
 
-- At the top of the data and in `profile`, `settings`, `meta`, `targets` and each block, only the fields Fuel writes go in. So a sync address added there by something else is left out.
+- At the top of the data and in `profile`, `settings`, `meta`, `targets` and each block, only the fields mTOR writes go in. So a sync address added there by something else is left out.
 - Each `program` goes in with the fields under Program file only, at every level. A field of the file's own, such as a sync address, is left out, however it is named or nested. A new program field has to be added to `programFields` too.
-- Records (foods, meals, days, entries, health and body days, sets) are copied as stored. Fuel writes no sync address into them.
+- Records (foods, meals, days, entries, health and body days, sets) are copied as stored. mTOR writes no sync address into them.
 - The original files of old trackers (`fuel-files`) are not in it, nor are snapshots, unreadable data, the running rest or the Week or Charts choice. The Backup screen says the original files are not in it.
 - Before the file is offered it is read back as Import backup reads it, and every row of counts must match the phone. If not, no file is made.
-- Raise `version` when an older Fuel could no longer read the file rightly. A file with a higher version is refused: "This backup is from a newer Fuel. Update Fuel, then try again."
+- Raise `version` when an older mTOR could no longer read the file rightly. A file with a higher version is refused: "This backup is from a newer mTOR. Update mTOR, then try again."
 
 Import backup takes each file to its own steps:
 
 | File | What happens |
 | --- | --- |
-| Fuel backup of this version, or older | replaces the data, after the counts and a safety copy. Without `training`, the phone's training stays and the sheet says so |
+| mTOR backup of this version, or older | replaces the data, after the counts and a safety copy. Without `training`, the phone's training stays and the sheet says so |
 | Meso backup of either block | Bring in old data's check: it fills only the block whose program has its `mark` |
-| Fuel backup of a newer version | refused, nothing changes |
+| mTOR backup of a newer version | refused, nothing changes |
 | anything else, or damaged | refused, nothing changes |
 
 The backup reminder on Today counts food, weigh-ins and training blocks.
@@ -288,5 +289,5 @@ The backup reminder on Today counts food, weigh-ins and training blocks.
 
 - **A second program** adds a block. The first one loaded is the current block. Use this block changes that.
 - **The same block again** replaces its `program` only. Logs are never removed, even for slots or exercises the new program no longer has.
-- **Backups and snapshots** include training. Restoring one that has `training` replaces training with it. Restoring one that has none, such as a backup made before Fuel had training, leaves training as it is.
+- **Backups and snapshots** include training. Restoring one that has `training` replaces training with it. Restoring one that has none, such as a backup made before mTOR had training, leaves training as it is.
 - **Erase all data** removes training. **Undo** brings it back, and also undoes loading a program or changing the current block.

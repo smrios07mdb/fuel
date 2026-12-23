@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Fuel</title>
+<title>mTOR</title>
 <meta name="theme-color" content="#FBF7FF">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Fuel">
+<meta name="apple-mobile-web-app-title" content="mTOR">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
@@ -79,6 +79,7 @@ h1{font-size:var(--f-big);line-height:1.05;margin:0}
 .back{margin-bottom:12px}
 /* Today: the title row, the day's controls, then today's workout and the weight */
 .top.today{display:flex;flex-wrap:wrap;justify-content:space-between;margin-bottom:6px}
+.top .brand{width:100%;margin:0 0 -4px;font-family:var(--display);font-weight:800;font-size:var(--f-text);line-height:1;letter-spacing:-.02em}
 .seg.daykind button{padding:0 10px;white-space:nowrap}
 .dayrow{display:flex;align-items:center;gap:10px;margin-bottom:12px}
 .dayrow .micro{flex:1;min-width:0;text-align:center}
@@ -554,7 +555,7 @@ function normalize(S){ // fill in what older or imported data does not have
   if(S.training)for(const[id,b]of Object.entries(S.training.blocks||(S.training.blocks={})))S.training.blocks[id]={...newLogs(),...b};
   // a cut saved before cuts named their exercise is for the one in the slot now. With no such slot there is no telling, so it goes
   for(const b of Object.values(blocks(S)))for(const k in b.cuts)if(!b.cutFor[k]){const slot=slotAt(b.program,k);if(slot)b.cutFor[k]=exIn(b,k,slot);else delete b.cuts[k]}
-  // sets brought in before they were marked. Fuel's own tick records its time, so only a tracker's set is ticked or dated without one
+  // sets brought in before they were marked. mTOR's own tick records its time, so only a tracker's set is ticked or dated without one
   for(const b of Object.values(blocks(S)))for(const x of b.sets)if(x.at===undefined&&(x.done||x.date))x.brought=true;
 }
 function save(){
@@ -572,7 +573,7 @@ function save(){
 function showBar(){ // stays until a save works, or the unreadable data is dealt with
   const part=(text,a,b)=>`<div><p>${text}</p><div class="btns">${btn(a,0,1)}${btn(b,0,1)}</div></div>`;
   const h=(save.ok===false?part('Not saved. Your last change is only on this screen.',['Try again','data-a="retry"'],['Back up now','data-a="export"']):'')
-    +(!bad?'':bad.ask&&!bad.k?part('Do you have the file? Fuel could not keep a copy, so replacing the data cannot be undone.',['Yes, replace the data','data-a="badOk"'],['Save the unreadable file','data-a="saveBad"'])
+    +(!bad?'':bad.ask&&!bad.k?part('Do you have the file? mTOR could not keep a copy, so replacing the data cannot be undone.',['Yes, replace the data','data-a="badOk"'],['Save the unreadable file','data-a="saveBad"'])
       :part('Your saved data could not be read. It has been kept.',['Restore a snapshot','data-a="snaps"'],['Save the unreadable file','data-a="saveBad"']));
   if(h===barHtml)return; // unchanged buttons stay put, so a tap on one still lands
   barHtml=h;$('#bar').innerHTML=h;document.body.classList.toggle('barred',!!h);
@@ -646,7 +647,7 @@ const mealSum=m=>sum(mealItems(m).map(i=>mkEntry(food(i.foodId),i.g)));
 /* what Apple Health may not replace on a day: 'deleted' here, or the time of a weight from the watch, if that is later
    than Health's weigh-in. A day with no mark takes Health's */
 const weighedBy=(k,mark)=>{const by=S.weightBy||(S.weightBy={});if(mark)by[k]=mark;else delete by[k]};
-/* weightTyped marks the days whose weight was typed in Fuel, here or on the watch. Only those are written to
+/* weightTyped marks the days whose weight was typed in mTOR, here or on the watch. Only those are written to
    Apple Health: a weight from Health or pasted from the Shortcut is there already */
 const typedWeight=(k,typed)=>{const all=S.weightTyped||(S.weightTyped={});if(typed)all[k]=true;else delete all[k]};
 const healthTotal=k=>{const h=S.health[k];return h?(h.active||0)+(h.resting||0):0};
@@ -887,7 +888,7 @@ function showFirst(f){sheet('Burn, before and after',`<div class="stack"><p clas
 /* the Paste from Health button, which in the app reads Health itself */
 const healthBtn=(web='Paste from Health',short)=>inApp()?['Read now','data-a="healthRead"']:[web,'data-a="paste"',short];
 
-/* What Fuel writes to Apple Health (apple/Phone/Health). The page names every record Health should hold from the day
+/* What mTOR writes to Apple Health (apple/Phone/Health). The page names every record Health should hold from the day
    it was connected, and the app compares that with what it wrote: each is written once, an edit replaces it, and a
    delete removes it, also one from an Undo. The app answers later with fuelHealthWritten. The switch and the first
    day are about this phone, so they stay out of the data and no restore changes them */
@@ -902,7 +903,7 @@ function writeSet(){ // {from, off}. null until Health is connected
 }
 const atHour=(k,h)=>parseD(k).setHours(h,0,0,0);
 /* a workout on the phone is finished when every set is ticked or skipped, or 4 hours after its last tick. One the watch
-   wrote to Health is left to the watch. No calories: Fuel does not know them */
+   wrote to Health is left to the watch. No calories: mTOR does not know them */
 function doneWorkouts(from){
   const out=[];
   for(const[id,b]of Object.entries(blocks()))for(const[key,t]of Object.entries(b.times)){
@@ -929,7 +930,7 @@ function healthRecords(from){
 let writeT=0,wrote='',refused=[];
 function queueWrite(){if(!window.fuelHealth)return;clearTimeout(writeT);writeT=setTimeout(writeHealth,1000)} // a burst of saves makes one write
 /* again: on open and after a read, also with nothing new, so that what failed is tried again and what Health
-   refuses is known. A failure here never touches the save in Fuel */
+   refuses is known. A failure here never touches the save in mTOR */
 function writeHealth(again){
   clearTimeout(writeT);
   if(!inApp()||unopened||bad||save.ok===false||healthBusy)return; // only what the file holds, and after a read has been taken in
@@ -951,9 +952,9 @@ function healthWritten(reply){
 }
 function writeHTML(){ // on Settings, Apple Health, once connected
   const w=writeSet();if(!w)return '';
-  return (!w.off&&refused.length?notice(`Fuel cannot write ${esc(andList(refused))}. Turn ${refused.length===1?'it':'them'} on in Settings, Health, Data Access.`,''):'')
+  return (!w.off&&refused.length?notice(`mTOR cannot write ${esc(andList(refused))}. Turn ${refused.length===1?'it':'them'} on in Settings, Health, Data Access.`,''):'')
     +`<button class="switch" data-a="healthWrite" role="switch" aria-checked="${!w.off}"><span>Write to Apple Health</span><i aria-hidden="true"></i></button>`
-    +`<p class="note">Fuel writes food, weights you type and workouts you finish here. It starts with ${shortDate(w.from)}.</p>`;
+    +`<p class="note">mTOR writes food, weights you type and workouts you finish here. It starts with ${shortDate(w.from)}.</p>`;
 }
 
 /* paste log: one food per line, slot | name | amount | kcal=N p=N c=N f=N (macros are for the amount eaten) */
@@ -1163,7 +1164,7 @@ function okData(j){
     &&opt(j.targets,t=>opt(t.trainOn,x=>typeof x==='boolean')&&opt(t.trainKcal,isNum));
 }
 function readData(text){ // the data in a backup or snapshot, or null if any part of it is damaged
-  try{const j=JSON.parse(text);if(okData(j)){delete j.format;delete j.version;normalize(j);return j}}catch(e){} // those two are about the file
+  try{const j=JSON.parse(text);if(okData(j)){delete j.format;delete j.version;delete j.app;normalize(j);return j}}catch(e){} // those three are about the file
   return null;
 }
 
@@ -1307,12 +1308,12 @@ const ownWork=s=>JSON.stringify([s.foods.map(({id,...f})=>f),s.meals.map(m=>[m.n
 const hasOwn=()=>{try{return ownWork(S)!==ownWork(seed())}catch(e){return true}}; // false only on a phone as a fresh install left it. Broken data counts as its own
 
 /* ---------- the backup file ---------- */
-/* One file that brings everything back on an empty phone (docs/training-data.md). version goes up when an older Fuel
+/* One file that brings everything back on an empty phone (docs/training-data.md). version goes up when an older mTOR
    could no longer read the file rightly, and a file from a newer one is refused. Files made before versions have
-   neither field. The file is built from the fields Fuel writes, so a sync address that came in from somewhere else
+   neither field. The file is built from the fields mTOR writes, so a sync address that came in from somewhere else
    stays out of it, and so do the original files of old trackers */
 const BACKUP_FORMAT='fuel-backup', BACKUP_VERSION=2;
-const NEWER_FILE='This backup is from a newer Fuel. Update Fuel, then try again.';
+const NEWER_FILE='This backup is from a newer mTOR. Update mTOR, then try again.';
 const NOT_MADE='No backup was made: the file did not match this phone. Restore a snapshot, then try again.';
 const newerFile=j=>isObj(j)&&j.format===BACKUP_FORMAT&&j.version>BACKUP_VERSION;
 const only=(o,keys)=>Object.fromEntries(keys.filter(k=>o[k]!==undefined).map(k=>[k,o[k]]));
@@ -1332,7 +1333,7 @@ const programFields=fieldsOf('format version block name mark unit exercises rule
   history:valuesOf(fieldsOf('label sets',{sets:eachOf(fieldsOf('load reps'))})),
   volume:fieldsOf('cycleDays target low muscles')});
 function backupData(){
-  const d=seed(),out={format:BACKUP_FORMAT,version:BACKUP_VERSION,...only(S,[...Object.keys(d),'synced','weighed'])};
+  const d=seed(),out={format:BACKUP_FORMAT,version:BACKUP_VERSION,app:'mTOR',...only(S,[...Object.keys(d),'synced','weighed'])};
   for(const k of ['meta','profile','settings'])out[k]=only(S[k],Object.keys(d[k]));
   out.targets=only(S.targets,[...Object.keys(d.targets),...TRAIN_TARGETS]);
   // half-there records count as nothing on the phone, and Import would refuse the whole file for one
@@ -1351,7 +1352,7 @@ function madeBackup(){
   }catch(e){}
   return null;
 }
-/* Import backup takes any file Fuel knows: a Fuel backup, older ones too, or a Meso backup of either block */
+/* Import backup takes any file mTOR knows: an mTOR backup, older ones too, or a Meso backup of either block */
 function openFile(text,file){
   let j=null;try{j=JSON.parse(text)}catch(e){}
   if(newerFile(j))return toast(NEWER_FILE);
@@ -1365,8 +1366,8 @@ function openFile(text,file){
 }
 
 /* ---------- old data ---------- */
-/* Backups from the two older Meso trackers and from Fuel, brought in together. A Meso backup fills only the training
-   of the block whose program carries its mark. A Fuel backup brings only food and weight. docs/training-data.md */
+/* Backups from the two older Meso trackers and from mTOR, brought in together. A Meso backup fills only the training
+   of the block whose program carries its mark. An mTOR backup brings only food and weight. docs/training-data.md */
 const markOf=v=>v==null||v===''?null:String(v);
 const isDayKey=k=>/^\d+\|\d+$/.test(k), isSlotKey=k=>/^\d+\|\d+\|\d+$/.test(k);
 function okMeso(j){
@@ -1466,8 +1467,8 @@ function fillBlock(old,add){
   if(!unfit.length)delete next.unfit;
   return next;
 }
-/* what a Fuel backup brings: food and weight, with its daily targets. The profile, the settings and the backup date
-   stay this phone's own. Only fields Fuel knows are taken from the targets */
+/* what an mTOR backup brings: food and weight, with its daily targets. The profile, the settings and the backup date
+   stay this phone's own. Only fields mTOR knows are taken from the targets */
 const FOOD_PARTS=['foods','meals','days','log','weights','weightBy','weightTyped','health','body'];
 /* the training day targets are not in seed(): a backup from before them has none, and this phone's then stay */
 const TRAIN_TARGETS=['trainOn','trainKcal'];
@@ -1486,7 +1487,7 @@ function targetChange(next){
   const changed=[['Calories','kcal',kcal],['Protein','p',g],['Carbs','c',g],['Fat','f',g],['Goal weight','goalKg',kg],
     ['Different targets on training days','trainOn',onOff],['Training day calories','trainKcal',own]]
     .filter(([,k])=>T[k]!==U[k]).map(([word,k,say])=>` ${word}: ${say(T[k])} now, ${say(U[k])} after.`);
-  return 'Your daily targets change to those in your Fuel backup.'+changed.join('');
+  return 'Your daily targets change to those in your mTOR backup.'+changed.join('');
 }
 /* the data as it would be with the files brought in. Nothing on the phone changes here */
 function bringNext(fuel,groups){
@@ -1538,8 +1539,8 @@ async function bringIn(files){
     }else{
       const data=readData(text);
       if(!data)return toast(f.name+' cannot be used. Nothing was changed.');
-      if(fuel)return toast('Choose only one Fuel backup. Nothing was changed.');
-      fuel=data;f.kind='Fuel backup';
+      if(fuel)return toast('Choose only one mTOR backup. Nothing was changed.');
+      fuel=data;f.kind='mTOR backup';
     }
   }
   ui.lost=lost.length?lost:null;
@@ -1555,11 +1556,11 @@ async function bringIn(files){
   const targets=fuel&&targetChange(next);
   const kept=fuel&&['profile','settings'].some(k=>Object.keys(seed()[k]).some(f=>fuel[k][f]!==S[k][f]));
   const notes=[
-    fuel&&FOOD_PARTS.some(k=>JSON.stringify(S[k])!==JSON.stringify(next[k]))?['warn','Your Fuel backup replaces the food and weight on this phone.']:null,
+    fuel&&FOOD_PARTS.some(k=>JSON.stringify(S[k])!==JSON.stringify(next[k]))?['warn','Your mTOR backup replaces the food and weight on this phone.']:null,
     targets?['warn',targets]:null,
-    kept?['','This phone keeps its own profile and settings, not those in your Fuel backup.']:null,
+    kept?['','This phone keeps its own profile and settings, not those in your mTOR backup.']:null,
     tables.some(t=>t.here)?['','Sets already on this phone stay as they are.']:null,
-    fuel&&fuel.training?['','Training in the Fuel backup is not brought in.']:null];
+    fuel&&fuel.training?['','Training in the mTOR backup is not brought in.']:null];
   askReplace({next,why:'before bringing in old data',title:'Bring in old data',micro:'Backup',ok:'Bring in my data',
     body:`<p class="ans">${same?'After matches your files on every row.':'Some rows differ. Compare them first.'} Nothing has changed yet.</p>`
       +tables.map(t=>`<div>${sech(esc(t.title))}${countsTable(heads,t.rows)}</div>`).join('')
@@ -1573,7 +1574,7 @@ async function keptInfo(){
 }
 function keptFilesHTML(){
   const l=ui.kept||[];
-  return l.length?`<div class="sec">${sech('Original files')}<div class="card list">${l.map(f=>`<div class="row"><span class="nm">${esc(f.name)}<small>${esc(f.kind)} · added ${shortDate(ymd(new Date(f.t)))}</small></span><button class="btn sm" data-a="saveOld" data-k="${esc(f.k)}">Save original file</button></div>`).join('')}</div><p class="note under">Exact copies, kept on this phone. Erase all data does not delete them. A backup file does not hold them.</p></div>`:'';
+  return l.length?`<div class="sec">${sech('Original files')}<div class="card list">${l.map(f=>`<div class="row"><span class="nm">${esc(f.name)}<small>${esc(f.kind==='Fuel backup'?'mTOR backup':f.kind)} · added ${shortDate(ymd(new Date(f.t)))}</small></span><button class="btn sm" data-a="saveOld" data-k="${esc(f.k)}">Save original file</button></div>`).join('')}</div><p class="note under">Exact copies, kept on this phone. Erase all data does not delete them. A backup file does not hold them.</p></div>`:'';
 }
 function swappedFor(b,x){ // the exercise a set not in the program was swapped to, by name where a program knows it
   if(!x.exercise)return '';
@@ -1592,7 +1593,7 @@ function vBring(){
   const choose=['Choose backups','data-a="bringPick"'];
   return (ui.lost?lead('Load the program for this block first.',['Load program file','data-a="loadProgram"'],choose)
       +`<p class="note" style="margin-bottom:16px">No program on this phone fits ${esc(andList(ui.lost))}. Nothing was changed.</p>`
-    :lead('Check that nothing from your old trackers is lost. Choose your Meso and Fuel backups together.',choose)
+    :lead('Check that nothing from your old trackers is lost. Choose your Meso and mTOR backups together.',choose)
       +'<p class="note" style="margin-bottom:22px">A Meso backup needs the program file of its block loaded first. You see every count before anything changes.</p>')
     +unfitHTML()+`<div id="keptfiles">${keptFilesHTML()}</div>`
     +'<input type="file" id="oldfiles" multiple accept="application/json,.json" style="display:none"><input type="file" id="progfile" accept="application/json,.json" style="display:none">';
@@ -1655,7 +1656,7 @@ function weekText(start){
   const s=weekStats(start),T=S.targets,td=s.td,u=wUnit(),dp=u==='lb'?1:2,f=td.calibrated?td.factor:1;
   const pace=kg=>kg===null?'n/a':signed(toDisp(kg),dp)+' '+u+'/wk',pl=(n,w)=>n+' '+w+(n===1?'':'s');
   const gname=(GOALS.find(x=>x[0]===T.goal)||[])[1]||'Custom',a=avgW(s.end),b=avgW(addDays(start,-1)),gi=goalInfo(),L=[];
-  L.push('Fuel week summary: '+longDate(start)+' to '+longDate(s.all[6])+' ('+s.days.length+' of 7 days elapsed)');
+  L.push('mTOR week summary: '+longDate(start)+' to '+longDate(s.all[6])+' ('+s.days.length+' of 7 days elapsed)');
   L.push('Goal: '+gname+' · target '+fmt(T.kcal)+' kcal, P '+r0(T.p)+' / C '+r0(T.c)+' / F '+r0(T.f)+' g'+(T.trainOn?' · training days '+fmt(trainKcal())+' kcal, C '+r0(trainCarbs())+' g':'')+' · estimated TDEE '+(td.best?fmt(td.best)+' ('+td.source+')':'n/a'));
   L.push('Intake: '+(s.intake!==null?'avg '+fmt(s.intake)+' kcal on '+pl(s.comp.length,'complete day')+', '+signedK(s.intake-s.target)+' vs target · protein avg '+r0(s.protein)+' g':'no complete days'));
   if(s.intakeAll!==null)L.push('All logged days incl. open: avg '+fmt(s.intakeAll)+' kcal over '+pl(s.logged.length,'day'));
@@ -1921,8 +1922,8 @@ function dropWatch(){ // the pack tells the watch to drop what was made before t
 
 /* ---------- views ---------- */
 let io=null,pinHtml='';
-const vUnopened=()=>`<div class="top"><h1>Fuel did not open</h1></div>`+lead('Your saved data could not be opened. It is kept, and nothing was changed.',['Try again','data-a="reopen"'])
-  +'<p class="note">If it still does not open, close Fuel and open it again.</p>';
+const vUnopened=()=>`<div class="top"><h1>mTOR did not open</h1></div>`+lead('Your saved data could not be opened. It is kept, and nothing was changed.',['Try again','data-a="reopen"'])
+  +'<p class="note">If it still does not open, close mTOR and open it again.</p>';
 function render(){
   if(unopened){$('#app').innerHTML=vUnopened();return}
   syncGoal();
@@ -2053,7 +2054,7 @@ function vToday(){
   if(T.trainOn){const on=isTraining(k),b=(v,l,is)=>`<button data-a="dayKind" data-v="${v}" class="${is?'on':''}" aria-pressed="${is}">${l}</button>`;
     kind=`<div class="seg daykind" role="group" aria-label="Kind of day">${b('train','Training day',on)}${b('rest','Rest day',!on)}</div>`}
   const ago=dayDiff(k,today());
-  let h=`<div class="top today"><h1>${isToday?'Today':shortDate(k)}</h1>${kind}</div>
+  let h=`<div class="top today"><p class="brand">mTOR</p><h1>${isToday?'Today':shortDate(k)}</h1>${kind}</div>
   ${heldEntries.some(x=>x.why==='newer')?`<div class="status">${notice('Update mTOR on your iPhone. Your watch sent entries this version cannot read. They are kept.','',1)}</div>`:''}
   <div class="dayrow"><button class="btn round" data-a="day" data-n="-1" aria-label="Previous day">‹</button><div class="micro">${isToday?niceDate(k):ago===1?'Yesterday':parseD(k).toLocaleDateString('en-US',{weekday:'long'})}${d.complete?' · <span class="chip lime">complete</span>':all.length?' · open':''}</div>${isToday?'':'<button class="btn round" data-a="day" data-n="1" aria-label="Next day">›</button>'}<button class="btn round tick${d.complete?' on':''}" data-a="complete" aria-pressed="${!!d.complete}" aria-label="${d.complete?'Day is complete. Tap to reopen':'Mark day complete'}">✓</button>${GEAR}</div>`;
   h+=`<div id="sum" class="heroblock"><div class="herocols">${col(left,'kcal',OVER,meter(t.kcal,T.kcal,''))}${col(protein,'g protein','over',meter(t.p,T.p,protein<0?'over':''))}</div>
@@ -3053,7 +3054,7 @@ const SP={
     </div>`}],
   health:['Apple Health',()=>{if(inApp())return healthPage();const hk=Object.keys(S.health).sort().pop();return lead(hk?`Your last burn import is for ${niceDate(hk)}.`:'Apple Health is not set up yet.',['Paste from Health','data-a="paste"'],['Enter burn','data-a="healthManual"'])+`<p class="note" style="margin-bottom:16px">A web app cannot read Apple Health. Build this Shortcut once on your iPhone and run it each morning. Then tap Paste on Today. It brings in yesterday’s burn and today’s weigh-in, body fat and lean mass.</p>
     <details><summary>Shortcut steps</summary><ol>
-      <li>Shortcuts app, new shortcut, name it <code>Fuel Burn</code>.</li>
+      <li>Shortcuts app, new shortcut, name it <code>mTOR Burn</code>.</li>
       <li>Add <b>Date</b>, set to Current Date. Add <b>Adjust Date</b>: Get Start of Day. Save it as variable <code>Today0</code>.</li>
       <li>Add <b>Adjust Date</b>: subtract 1 day from <code>Today0</code>. Save as variable <code>Yday0</code>.</li>
       <li>Add <b>Find Health Samples</b>: Type is Active Energy, Start Date is between <code>Yday0</code> and <code>Today0</code>. Add <b>Calculate Statistics</b>: Sum. Save as <code>A</code>.</li>
@@ -3074,7 +3075,7 @@ const SP={
       <li>Add <b>Text</b>: paste the prompt.</li>
       <li>Add <b>Use Model</b> (Apple Intelligence), set to <b>ChatGPT</b> (Private Cloud Compute also works), Follow Up off. In its request put the <code>Text</code> variable, a blank line, then <code>Input:</code> followed by the <code>Ask for Input</code> variable.</li>
       <li>Add <b>Copy to Clipboard</b> with the <code>Response</code>.</li>
-      <li>Run it, open Fuel, tap <b>Paste</b>, check the preview, tap Add.</li>
+      <li>Run it, open mTOR, tap <b>Paste</b>, check the preview, tap Add.</li>
     </ol></details>
     <details><summary>Accepted line formats</summary><ol><li><code>lunch | Chicken breast, cooked | 180 g</code></li><li><code>dinner | salmon fillet, baked | 170 g | kcal=350 p=37 c=0 f=21</code></li><li><code>breakfast | Oats bowl | 1x</code> (a saved meal)</li><li><code>snacks | Egg, whole | 2 eggs</code> (uses the saved serving size)</li><li>A line with only <code>yesterday</code> or <code>2026-10-11</code> dates the lines after it. Otherwise lines go to the day you are viewing.</li></ol></details>`],
   usda:['USDA food search',()=>{const st=S.settings;return lead(...SP_LEAD.usda())+`<div class="stack">
@@ -3089,7 +3090,7 @@ const SP={
     <button class="btn full" data-a="snaps">Restore a snapshot</button>
     <button class="btn full" data-a="sp" data-p="bring">Bring in old data</button>
     <p class="note">Your data lives only on this phone. Back up now opens the share sheet: choose Save to Files, then iCloud Drive.</p>
-    <p class="note">Fuel also keeps snapshots here for the last 7 days you used it, and before each erase, import or restore. ${window.fuelFiles?'Deleting':'Clearing Safari data or deleting'} the app removes them.</p>
+    <p class="note">mTOR also keeps snapshots here for the last 7 days you used it, and before each erase, import or restore. ${window.fuelFiles?'Deleting':'Clearing Safari data or deleting'} the app removes them.</p>
     ${watchSec()}
     ${keptSec()}
     <div style="margin-top:12px">${sech('Erase')}<button class="btn full" data-a="reset">Erase all data</button></div>
@@ -3100,18 +3101,18 @@ const SP={
 };
 function healthPage(){
   const on=healthOn(),last=S.healthRead,when=last?snapWhen({t:last.at}):'',none=!!(last&&last.none);
-  const say=healthBusy?'Reading Apple Health…':!on?'Fuel can read your weight, burn and workouts from Apple Health, and write what you log.'
+  const say=healthBusy?'Reading Apple Health…':!on?'mTOR can read your weight, burn and workouts from Apple Health, and write what you log.'
     :none?NO_HEALTH:last?'Apple Health was last read '+when+'.':'Apple Health is connected, and not read yet.';
   const main=[on?'Read now':'Connect Apple Health','data-a="healthRead"'+(healthBusy?' disabled':'')];
   return lead(say,main,['Enter burn','data-a="healthManual"'])
-    +`<div class="stack">${on?writeHTML():''}${none&&!healthBusy?`<p class="note">Last read ${when}.</p>`:''}<p class="note">Fuel reads weight, body fat, lean mass, burn and workouts. It reads each time you open the app. A day’s burn comes in after the day ends.</p>
+    +`<div class="stack">${on?writeHTML():''}${none&&!healthBusy?`<p class="note">Last read ${when}.</p>`:''}<p class="note">mTOR reads weight, body fat, lean mass, burn and workouts. It reads each time you open the app. A day’s burn comes in after the day ends.</p>
     <p class="note">A number you type stays, unless Apple Health has one for that day. A weigh-in you delete stays deleted.</p>
     ${on?'':'<p class="note">If iOS asks how far back to share, choose all. Older days need it.</p>'}
     ${last&&last.first?`<details><summary>Before and after the first read</summary>${firstTable(last.first)}</details>`:''}</div>`;
 }
 function keptSec(){
   const ks=keptKeys();if(!ks.length)return '';
-  return `<div>${sech('Unreadable data')}<div class="stack"><p class="note">Fuel kept saved data that it could not read. Erase all data does not delete it.</p>${ks.map((k,i)=>`<button class="btn full" data-a="saveBad" data-k="${k}">Save the unreadable file${ks.length>1?' '+(i+1):''}</button>`).join('')}<button class="btn full" data-a="delBad">Delete the unreadable data</button></div></div>`;
+  return `<div>${sech('Unreadable data')}<div class="stack"><p class="note">mTOR kept saved data that it could not read. Erase all data does not delete it.</p>${ks.map((k,i)=>`<button class="btn full" data-a="saveBad" data-k="${k}">Save the unreadable file${ks.length>1?' '+(i+1):''}</button>`).join('')}<button class="btn full" data-a="delBad">Delete the unreadable data</button></div></div>`;
 }
 function backupText(){
   const ba=backupAge();if(ba===null)return 'No backup file yet.';
@@ -3145,7 +3146,7 @@ function vSettings(){
   </div></div>
   <div class="sec">${sech('Data')}<div class="card list">
     ${row('backup',ba===null?'Never backed up':ba?'Last backup '+shortDate(ymd(new Date(S.meta.lastBackup)))+', '+plural(ba,'day')+' ago':'Backed up today',ba===null||ba>=7)}
-    ${row('bring','Your Meso and Fuel files from before')}
+    ${row('bring','Your Meso and mTOR files from before')}
   </div></div>`;
 }
 
@@ -3414,7 +3415,7 @@ function pasteOut(){
 }
 async function openSnaps(){
   let sn=[];try{sn=await snapList();ui.snaps=sn}catch(e){}
-  sheet('Snapshots',`<div class="stack"><p class="ans">Restore replaces what is on this phone. You can undo it.</p><div class="card list">${sn.length?sn.map(x=>`<button class="row" data-a="snapRestore" data-k="${esc(x.k)}"><span class="nm">${snapWhen(x)}<small>${x.why?esc(x.why):'automatic'} · ${plural(x.days,'day')} logged</small></span><span class="k act">Restore</span></button>`).join(''):'<div class="empty">No snapshots yet. One is saved each day you use Fuel.</div>'}</div>
+  sheet('Snapshots',`<div class="stack"><p class="ans">Restore replaces what is on this phone. You can undo it.</p><div class="card list">${sn.length?sn.map(x=>`<button class="row" data-a="snapRestore" data-k="${esc(x.k)}"><span class="nm">${snapWhen(x)}<small>${x.why?esc(x.why):'automatic'} · ${plural(x.days,'day')} logged</small></span><span class="k act">Restore</span></button>`).join(''):'<div class="empty">No snapshots yet. One is saved each day you use mTOR.</div>'}</div>
   <button class="btn pri full" data-a="close">Keep what I have</button></div>`,'Backup');
 }
 async function copyText(text,msg,title){
@@ -3607,7 +3608,7 @@ const A={
     S.meta.lastBackup=Date.now(); // stamped into the file too, so a restore knows its own age
     const text=madeBackup();
     if(text===null){S.meta.lastBackup=prev;return toast(NOT_MADE)}
-    if(!await shareFile('fuel-backup-'+today()+'.json',text,'application/json')){S.meta.lastBackup=prev;return}
+    if(!await shareFile('mtor-backup-'+today()+'.json',text,'application/json')){S.meta.lastBackup=prev;return}
     save();render();toast('Backup saved'); // about the file, so it shows even if this save fails
     if(rep){rep.backed=true;drawReplace()}
   },
@@ -3622,7 +3623,7 @@ const A={
   async saveBad(d){ // once the text is in a file it is safe: the notice ends and what is on screen is saved
     const k=d.k,i=keptKeys().indexOf(k);let text;
     try{text=k?store().getItem(k):bad.text}catch(e){return toast('That file could not be opened. Try again.')}
-    const how=await shareFile('fuel-unreadable-'+today()+(i>0?'-'+(i+1):'')+'.txt',text,'text/plain');
+    const how=await shareFile('mtor-unreadable-'+today()+(i>0?'-'+(i+1):'')+'.txt',text,'text/plain');
     if(!how)return;
     if(!bad||(k&&k!==bad.k))return toast('File saved');
     // with no copy kept on this phone, only a finished share proves the file exists. A download is asked about
