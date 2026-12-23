@@ -82,8 +82,8 @@ Sergio chose on Dec 23, 2026 that a usual night says Go and that Rest shows on a
 **Load**
 
 - A minute at `x` of the way from resting to top heart rate earns `x × 0.64 × e^(1.92x)` points, Banister's rule. Top heart rate is 208 less 0.7 for each year of age in the profile, or the highest minute of the last 30 days if that is more.
-- Heart rate always sets a workout's Load. An effort score counts only when the workout has no heart rate at all. His own score wins over Apple's estimate, and two records of one workout count once.
-- For effort, 1 is a quarter of the way up and 10 is the top. That runs higher than heart rate, most of all in lifting. So the points are multiplied by how the two compared in his own workouts of that name in the 30 days before: the middle one, from 3 workouts with both. Until there are 3, by 0.5, which is a guess.
+- Heart rate always sets a workout's Load when at least half of its minutes have one, short gaps joined. With less, such as when the watch came off after a minute, its effort score does, for all of its minutes. Without an effort score, what heart rate there is counts. His own score wins over Apple's estimate, and two records of one workout count once.
+- For effort, 1 is a quarter of the way up and 10 is the top. That runs higher than heart rate, most of all in lifting. So the points are multiplied by how the two compared in his own workouts of that name in the 30 days before: the middle one, from 3 workouts with an effort score and heart rate in at least half of their minutes. Until there are 3, by 0.5, which is a guess.
 - Each working set ticked in mTOR adds 3 points. Warm-up sets do not count.
 - The day's points become `10 × (1 - e^(-points / 125))`. This curve is close to a straight line for small days, so walks add up. Each further point costs more, and it never passes 10, so nothing is cut off. One number sets it: 125 puts a hard hour near 7 and an easy half hour walk near 1.
 - Readings up to 10 minutes apart are joined by a straight line, because outside a workout the watch looks every few minutes.

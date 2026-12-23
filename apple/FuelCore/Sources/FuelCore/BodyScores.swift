@@ -385,18 +385,29 @@ public enum BodyScores {
             return points(
                 settings.effortLowFraction + part * (settings.effortHighFraction - settings.effortLowFraction), settings)
         }
-        // Heart rate sets a workout's Load. The effort score counts only in a workout with no heart rate at all.
-        func byEffort(_ workout: BodyDays.Workout) -> Double? {
-            minutes(workout).contains(where: measured.contains) ? nil : workout.effort
+        func hasHeart(_ workout: BodyDays.Workout) -> Bool {
+            let all = minutes(workout)
+            let known = all.count(where: measured.contains)
+            return known > 0 && Double(known) >= settings.leastHeartShare * Double(all.count)
         }
-        // How heart rate compared with effort in the workouts that have both.
-        var compared: [(day: Int, name: String, scale: Double)] = []
+        // Heart rate sets a workout's Load. The effort score counts only in a workout with too little of it.
+        func byEffort(_ workout: BodyDays.Workout) -> Double? { hasHeart(workout) ? nil : workout.effort }
+        // How heart rate compared with effort in the workouts that have both. Two records of one workout count once,
+        // the one with Sergio's own score first.
+        var compared: [(day: Int, workout: BodyDays.Workout, scale: Double)] = []
+        // Minutes that heart rate sets, whatever other record covers them too.
+        var byHeart: Set<Int> = []
         for (i, day) in records.enumerated() {
-            for workout in day.workouts {
+            let ownFirst = day.workouts.filter { $0.estimated != true } + day.workouts.filter { $0.estimated == true }
+            for workout in ownFirst where hasHeart(workout) {
+                byHeart.formUnion(minutes(workout))
+                let again = compared.contains {
+                    $0.workout.name == workout.name && $0.workout.start < workout.end && workout.start < $0.workout.end
+                }
+                guard let effort = workout.effort, !again else { continue }
                 let both = minutes(workout).filter(measured.contains)
-                guard let effort = workout.effort, !both.isEmpty else { continue }
                 let heart = both.reduce(0) { $0 + (beaten[$1] ?? 0) }
-                compared.append((i, workout.name, heart / (Double(both.count) * effortPoints(effort))))
+                compared.append((i, workout, heart / (Double(both.count) * effortPoints(effort))))
             }
         }
         // Sergio's own score wins over Apple's estimate.
@@ -404,10 +415,10 @@ public enum BodyScores {
         for (i, day) in records.enumerated() {
             for workout in day.workouts {
                 guard let effort = byEffort(workout) else { continue }
-                let alike = compared.filter { $0.name == workout.name && (i - all.usual.days..<i).contains($0.day) }
+                let alike = compared.filter { $0.workout.name == workout.name && (i - all.usual.days..<i).contains($0.day) }
                 let own = alike.count >= settings.effortLeastWorkouts ? BodyDays.middle(alike.map(\.scale)) : nil
                 let each = effortPoints(effort) * (own ?? settings.effortScale)
-                for at in minutes(workout) {
+                for at in minutes(workout) where !byHeart.contains(at) {
                     if workout.estimated == true {
                         estimated[at] = max(estimated[at] ?? 0, each)
                     } else {

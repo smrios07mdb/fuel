@@ -65,6 +65,9 @@ public struct ScoreSettings: Codable, Equatable, Sendable {
     public struct Load: Codable, Equatable, Sendable {
         public var leastFraction, minuteScale, minuteGrowth, pointsFor63Percent, pointsPerHardSet: Double
         public var effortLowFraction, effortHighFraction: Double
+        /// Heart rate sets a workout's Load when at least this share of its minutes has one. Under it the effort score
+        /// does, if there is one: the watch may have come off after a minute.
+        public var leastHeartShare: Double
         /// Effort scores run higher than heart rate, so their points are multiplied by how the two compared in his own
         /// workouts of that name, once there are `effortLeastWorkouts` with both. Until then by `effortScale`.
         public var effortScale: Double

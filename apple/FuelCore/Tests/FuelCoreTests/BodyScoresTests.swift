@@ -279,6 +279,58 @@ private func load(_ log: TrainingLog = TrainingLog(age: 40), _ change: (inout Bo
         #expect(plain.effort > lift.effort && plain.effort < run.effort)
     }
 
+    @Test func oneReadingInAnHourLeavesTheWorkoutToItsEffortScore() {
+        func swim(_ readings: Int, effort: Double? = 7) -> BodyScores.Row {
+            load {
+                $0.heart = beats(from: 12, minutes: readings, bpm: 100)
+                $0.workouts = [workout(0, from: 12, minutes: 60, "Swimming", effort: effort)]
+            }
+        }
+        let none = swim(0)
+        #expect(none.load! > 3 && swim(1).load == none.load && swim(29).load == none.load)
+        #expect(swim(1).workouts[0].effort == 7)
+        // From half of its minutes on, heart rate sets it.
+        #expect(swim(30) == swim(30, effort: nil))
+        #expect(swim(30).workouts[0].effort == nil && swim(30).load! < none.load!)
+    }
+
+    /// The Load by effort alone of an hour on day 0, after these workouts of the same name.
+    private func afterwards(_ past: [Int: (minutes: Int, workouts: [BodyDays.Workout])]) -> Double {
+        judged(before: { n, day in
+            day.resting = 60
+            guard let made = past[n] else { return }
+            day.heart = beats(from: 12, minutes: made.minutes, bpm: 108)
+            day.workouts = made.workouts
+        }) {
+            ($0.resting, $0.heart) = (60, nil)
+            $0.workouts = [workout(0, from: 12, minutes: 60, "Rowing", effort: 7)]
+        }.load!
+    }
+
+    @Test func aWorkoutWithOneReadingIsNotComparedAndTwoRecordsOfOneCountOnce() {
+        func row(_ day: Int, _ effort: Double = 7, estimated: Bool? = nil) -> BodyDays.Workout {
+            workout(day, from: 12, minutes: 60, "Rowing", effort: effort, estimated: estimated)
+        }
+        let plain = afterwards([:])
+        let three = afterwards([-3: (60, [row(-3)]), -5: (60, [row(-5)]), -7: (60, [row(-7)])])
+        #expect(three < plain - 1)
+        // One reading in each: nothing to learn from.
+        #expect(afterwards([-3: (1, [row(-3)]), -5: (1, [row(-5)]), -7: (1, [row(-7)])]) == plain)
+        // Two workouts, one of them recorded twice, are not three.
+        #expect(afterwards([-3: (60, [row(-3), row(-3)]), -5: (60, [row(-5)])]) == plain)
+        // Of two records, the one with his own score is compared, also when it comes second.
+        let both = { (day: Int) in (60, [row(day, 2, estimated: true), row(day)]) }
+        #expect(afterwards([-3: both(-3), -5: both(-5), -7: both(-7)]) == three)
+    }
+
+    @Test func anEffortScoreDoesNotReplaceTheHeartRateOfAnotherWorkout() {
+        let run = workout(0, from: 12, minutes: 60)
+        let long = workout(0, from: 12, minutes: 180, "Workout", effort: 10)
+        let row = load { ($0.heart, $0.workouts) = (beats(from: 12, minutes: 60, bpm: 130), [run, long]) }
+        let alone = load { ($0.heart, $0.workouts) = (beats(from: 12, minutes: 60, bpm: 130), [run]) }
+        #expect(row.workouts[0] == alone.workouts[0] && row.load! > alone.load!)
+    }
+
     @Test func aDayWithHeartRateElsewhereStillTakesTheEffortOfAWorkoutWithNone() {
         let row = load {
             $0.heart = beats(from: 18, minutes: 30, bpm: 62)

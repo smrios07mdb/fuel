@@ -49,6 +49,7 @@
     "pointsPerHardSet": 3,
     "effortLowFraction": 0.25,
     "effortHighFraction": 1,
+    "leastHeartShare": 0.5,
     "effortScale": 0.5,
     "effortLeastWorkouts": 3,
     "longestGapMinutes": 10,
