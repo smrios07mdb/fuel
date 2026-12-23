@@ -76,9 +76,29 @@ h1{font-size:var(--f-big);line-height:1.05;margin:0}
 .top>div:only-child{grid-column:1/-1}
 .top>h1{grid-column:1/-1}
 .datenav{display:flex;align-items:center;gap:10px;flex:none}
-.datenav .tick:not(.on){border-style:dashed}
-.datenav .tick.on{background:var(--lime)}
 .back{margin-bottom:12px}
+/* Today: the title row, the day's controls, then today's workout and the weight */
+.top.today{display:flex;flex-wrap:wrap;justify-content:space-between;margin-bottom:6px}
+.seg.daykind button{padding:0 10px;white-space:nowrap}
+.dayrow{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.dayrow .micro{flex:1;min-width:0;text-align:center}
+.dayrow .tick:not(.on){border-style:dashed}
+.dayrow .tick.on{background:var(--lime)}
+.workout,.weight,.noprog{margin-bottom:16px}
+.card.workout,.card.weight{padding:10px 14px 12px} /* tight, so the weight shows without scrolling */
+.whead{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:20px}
+.workout h2{font-size:var(--f-title);line-height:1.2;margin:2px 0;overflow-wrap:anywhere}
+.workout p{margin:0;font-size:var(--f-note)}
+.dashes{display:flex;gap:3px;margin:8px 0 10px}
+.dashes i{flex:1;min-width:0;height:12px;border:var(--dash);border-radius:var(--r-pill)}
+.dashes i.on{border:var(--line);background:var(--lime)}
+.weight,.noprog{display:flex;align-items:center;gap:12px}
+.weight>.say,.noprog>span{flex:1;min-width:0}
+.weight p{margin:2px 0 0;font-size:var(--f-note);line-height:1.35;color:var(--muted)}
+.wval{flex:none;min-height:var(--tap);display:flex;align-items:center;padding:0 12px;border:var(--line);border-radius:var(--r-field);background:var(--pink-tint);font-family:var(--display);font-weight:800;font-size:var(--f-title);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.weekcard{display:flex;flex-direction:column;margin-bottom:28px}
+.weekcard>.note{margin-bottom:12px}
+.weekcard>.wk:first-child{margin-top:-14px;border-top:0}
 .sec{margin-bottom:28px}
 .sech{display:flex;align-items:baseline;gap:10px;margin-bottom:12px}
 .sech .t{font-size:var(--f-title);line-height:1.2;margin:0}
@@ -103,13 +123,13 @@ h1{font-size:var(--f-big);line-height:1.05;margin:0}
 .herorow .big{font-size:var(--f-title);margin-top:6px}
 
 /* the hero block: one per screen at most, the number the screen is about */
-.heroblock{background:var(--violet);color:var(--white);border:var(--line);border-radius:var(--r-card);box-shadow:var(--shadow-card);padding:16px;margin-bottom:16px}
-.heroblock .headline{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
+.heroblock{background:var(--violet);color:var(--white);border:var(--line);border-radius:var(--r-card);box-shadow:var(--shadow-card);padding:12px 16px;margin-bottom:16px}
+.herocols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .heroblock .left{font-size:var(--f-big);line-height:1}
-.heroblock .lu{font-weight:700}
-.heroblock .meter{background:var(--violet-tint);margin:12px 0 4px}
-.heroblock .of{font-size:var(--f-note);margin-top:6px}
-
+.heroblock .lu{font-size:var(--f-note);font-weight:700;line-height:22px} /* as tall as the over chip, so the two meters stay level */
+.heroblock .meter{background:var(--violet-tint);margin-top:6px}
+.heroblock .of{font-size:var(--f-note);line-height:1.35;margin-top:8px}
+.heroblock .more{display:flex;flex-wrap:wrap;gap:4px 20px;margin-top:8px;padding-top:8px;border-top:var(--dash);font-size:var(--f-note);font-weight:500}
 /* meters: ink border, aqua for food eaten, coral for over */
 .meter{display:flex;height:14px;border:var(--line);border-radius:var(--r-pill);background:var(--card);overflow:hidden}
 .meter i{display:block;flex:none;height:100%;background:var(--aqua)}
@@ -119,10 +139,6 @@ h1{font-size:var(--f-big);line-height:1.05;margin:0}
 .meter i.past{background:var(--coral);border-left:var(--dash)} /* the part over target, after the dashed target line */
 .meter.ahead{border:var(--dash)}
 #sum{margin-bottom:16px}
-.macros{display:flex;flex-direction:column;gap:12px}
-.mcols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-.mrow .v{display:block;margin:2px 0 4px;font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}
-.mrow .v small{font-weight:400;color:var(--muted);font-size:var(--f-note)}
 
 /* week summary, a button with no shadow */
 .wk{position:relative;display:flex;flex-direction:column;gap:8px;margin:2px -14px -14px;padding:12px 14px 14px;border-top:var(--dash);border-radius:0;font-size:var(--f-note);text-align:left}
@@ -151,7 +167,9 @@ h1{font-size:var(--f-big);line-height:1.05;margin:0}
 .status{display:flex;flex-direction:column;gap:16px;margin-bottom:16px}
 .alert,.okline{display:flex;align-items:center;gap:10px;border:var(--line);border-radius:var(--r-card);box-shadow:var(--shadow-card)}
 .alert{padding:10px 12px 10px 14px;background:var(--sun-tint)}
-.alert .at{flex:1;min-width:0;line-height:1.3}
+.alert{flex-wrap:wrap}
+.alert.plain{background:var(--card)}
+.alert .at{flex:1 1 150px;min-width:0;line-height:1.3}
 .okline{padding:10px 14px;background:var(--pink-tint);font-size:var(--f-note);color:var(--muted);line-height:1.4}
 .okline .chip{flex:none}
 .note{font-size:var(--f-note);line-height:1.45;color:var(--muted);margin:0}
@@ -211,7 +229,6 @@ h1{font-size:var(--f-big);line-height:1.05;margin:0}
 .seg button{flex:1;min-height:var(--tap);padding:0 2px;border-radius:var(--r-pill);font-size:var(--f-note);font-weight:500}
 .seg button.on{background:var(--ink);color:var(--white)}
 .seg.views{margin-bottom:22px}
-.seg.daykind{margin-bottom:16px}
 .switch{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:var(--tap);text-align:left;font-weight:500}
 .switch i{position:relative;flex:none;width:52px;height:30px;border:var(--line);border-radius:var(--r-pill);background:var(--card)}
 .switch i::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--ink)}
@@ -951,13 +968,14 @@ function okTraining(t){
   return isObj(t)&&keyed(t.blocks,block)&&Object.entries(t.blocks).every(([id,b])=>b.program.block===id&&(b.sets||[]).every(x=>x.block===id))
     &&(Object.keys(t.blocks).length?isStr(t.current)&&hasKey(t.blocks,t.current):t.current===null); // blocks mean one is current
 }
-/* a new block is added; the same block again gets the new program. Its logs are never touched */
+/* a new block is added; the same block again gets the new program. Its logs are never touched. The loaded block becomes
+   current when there is none, or when the current one is finished and this one has a day left */
 function addProgram(p){
   const old=hasKey(blocks(),p.block);
   undoable((old?'Program updated: ':'Block added: ')+p.name,()=>{
     const T=S.training||(S.training={current:null,blocks:{}});
     if(old)T.blocks[p.block].program=p;else T.blocks[p.block]={program:p,...newLogs()};
-    T.current=T.current||p.block;
+    if(!T.current||trOver(T.blocks[T.current])&&!trOver(T.blocks[p.block]))T.current=p.block;
   });
 }
 
@@ -1344,7 +1362,7 @@ const btn=(b,pri,sm)=>`<button class="btn${pri?' pri':''}${sm?' sm':''}" ${b[1]}
 const leadBtns=(main,alt)=>btn(main,1)+(alt?btn(alt):'');
 const lead=(text,main,alt)=>`<div class="lead"><p id="leadp">${text}</p><div class="btns" id="leadb">${leadBtns(main,alt)}</div></div>`;
 const sech=(t,r)=>`<div class="sech"><h2 class="t">${t}</h2>${r?`<span class="r">${r}</span>`:''}</div>`;
-const notice=(text,btns)=>`<div class="alert"><span class="at">${text}</span>${btns}</div>`;
+const notice=(text,btns,plain)=>`<div class="alert${plain?' plain':''}"><span class="at">${text}</span>${btns}</div>`;
 /* what a day should have: Health paste (burn, weight, body fat) and the three meals */
 const CUT={Breakfast:11,Lunch:15,Dinner:21}; // hour after which an empty slot counts as missing today
 function checks(k){
@@ -1357,7 +1375,7 @@ function checks(k){
   return out;
 }
 const missing=k=>checks(k).filter(c=>!c.ok&&c.due);
-/* what needs doing on day k. The first item leads the Today screen; the rest follow the day's card. */
+/* what needs doing on day k, most pressing first. Today lists them under the weight card */
 function todos(k){
   const isT=k===today(),d=S.log[k]||{},cs=missing(k),out=[],on=shortDate(k);
   const mm=cs.filter(c=>c.kind==='m'),mh=cs.filter(c=>c.kind==='h'),y=addDays(k,-1),yd=S.log[y]||{};
@@ -1377,8 +1395,9 @@ function todos(k){
   }
   return out;
 }
-function statusSec(k,list){
-  let h=list.slice(1).map(t=>notice(t.text,(t.id==='meals'||t.id==='health'?[t.main,t.alt]:[t.main]).map(b=>btn([b[2]||b[0],b[1]],0,1)).join(''))).join('');
+/* pri: nothing above needs doing, so the first item's button is the screen's filled one */
+function statusSec(k,list,pri){
+  let h=list.map((t,i)=>notice(t.text,(['recover','meals','health'].includes(t.id)?[t.main,t.alt]:[t.main]).map((b,j)=>btn([b[2]||b[0],b[1]],pri&&!i&&!j,1)).join(''),t.id==='log'||t.id==='ok')).join('');
   const okh=checks(k).filter(c=>c.kind==='h'&&c.ok);
   if(okh.length&&!missing(k).some(c=>c.kind==='h'))h+=`<div class="okline"><span class="chip lime">✓ Health in</span><span>${okh.map(c=>c.val).join(' · ')}</span></div>`;
   return h?`<div class="status">${h}</div>`:'';
@@ -1409,20 +1428,57 @@ function slotRows(k,s,es){ // a saved meal logged as a group shows as one row th
   return h;
 }
 const GEAR='<button class="btn round gear" data-a="tab" data-t="settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></svg></button>';
+/* the workout Today shows for day k: the one with a set ticked that day. Without one, today shows the next unfinished
+   day of the current block. A past day shows none, and so does today once every day of that block is done */
+function dayWorkout(k){
+  const all=blocks();let hit=null;
+  for(const[id,b]of Object.entries(all))for(const x of b.sets)
+    if(x.done&&x.date===k&&b.program.cycles[x.cycle]&&trDay(b,x.cycle,x.day)&&(!hit||(x.at||0)>=hit.at))hit={b:id,c:x.cycle,d:x.day,at:x.at||0};
+  if(hit)return hit;
+  const id=k===today()&&S.training&&S.training.current;
+  return id&&!trOver(all[id])?{b:id,...trStart(all[id])}:null;
+}
+function workoutSec(k){ // {html, open: its button is the next thing to do}
+  const none={open:false,html:''};
+  const load=text=>({open:false,html:`<div class="card noprog"><span>${text}</span><button class="btn sm" data-a="loadProgram">Load program</button></div><input type="file" id="progfile" accept="application/json,.json" style="display:none">`});
+  if(!Object.keys(blocks()).length)return k===today()?load('No training program yet.'):none;
+  const v=dayWorkout(k);if(!v)return k===today()&&trOver(blocks()[S.training.current])?load('Training program finished.'):none;
+  const b=blocks()[v.b],list=trSlots(b,v.c,v.d),dashes=[];
+  for(const q of list)for(let i=0;i<q.rows;i++){const on=!!(q.logs[i]&&q.logs[i].done);if(on||!q.skip)dashes.push(on)} // a skipped exercise keeps only what was ticked
+  const done=trDone(list),did=dashes.filter(Boolean).length,exercises=list.filter(q=>!q.skip||q.done).length;
+  return {open:!done,html:`<div class="card workout"><div class="whead"><span class="micro">${k===today()?'Today\'s workout':'Workout'}</span>${done?'<span class="chip lime">Workout done</span>':''}</div>
+  <h2>${esc(trDay(b,v.c,v.d).name)}</h2><p>${plural(exercises,'exercise')}. ${did} of ${plural(dashes.length,'set')} done.</p>
+  <div class="dashes" aria-hidden="true">${dashes.map(on=>`<i${on?' class="on"':''}></i>`).join('')}</div>
+  <button class="btn${done?'':' pri'} full" data-a="openWorkout" data-b="${esc(v.b)}" data-c="${v.c}" data-d="${v.d}">${done?'See workout':did?'Continue workout':'Start workout'}</button></div>`};
+}
+function weightSec(k,pri){
+  const w=S.weights[k],avg=avgW(k),u=wUnit();let say;
+  if(w==null)say='No weigh-in '+(k===today()?'today':'on '+shortDate(k))+'.';
+  else if(avg===null)say='A 7-day average needs 2 weigh-ins.';
+  else{const by=r1(toDisp(w)-toDisp(avg));say=by?Math.abs(by)+' '+u+(by<0?' under':' over')+' your 7-day average':'Same as your 7-day average'}
+  return `<div class="card weight"><div class="say"><span class="micro">Weight</span><p>${say}</p></div>${w==null?`<button class="btn${pri?' pri':''}" data-a="weigh" data-k="${k}">Add weight</button>`:`<div class="wval">${r1(toDisp(w))} ${u}</div>`}</div>`;
+}
 function vToday(){
   const k=ui.date,all=entries(k),t=sum(all),T=targetsOn(k),isToday=k===today(),d=S.log[k]||{};
-  const td=tdee(),hb=healthTotal(k),burn=hb?(td.calibrated?hb*td.factor:hb):0,left=T.kcal-t.kcal,over=left<0,w=weekSoFar(k);
+  const td=tdee(),hb=healthTotal(k),burn=hb?(td.calibrated?hb*td.factor:hb):0,left=r0(T.kcal)-r0(t.kcal),over=left<0,w=weekSoFar(k);
+  const OVER='<span class="chip coral">over</span>';
   const meter=(v,tg,cls)=>`<div class="meter"><i${cls?` class="${cls}"`:''} style="width:${tg?clamp(v/tg*100,0,100):0}%"></i></div>`;
-  const mac=(l,v,tg)=>`<div class="mrow"><span class="micro">${l}</span><span class="v">${r0(v)}<small> / ${r0(tg)} g</small></span>${meter(v,tg,tg&&r0(v)>r0(tg)?'over':'')}</div>`;
-  let h=`<div class="top"><div class="micro">${isToday?'Today':dayDiff(k,today())===1?'Yesterday':'Past day'}${d.complete?' · <span class="chip lime">complete</span>':all.length?' · open':''}</div>
-  <div class="datenav"><button class="btn round" data-a="day" data-n="-1" aria-label="Previous day">‹</button>${isToday?'':'<button class="btn round" data-a="day" data-n="1" aria-label="Next day">›</button>'}<button class="btn round tick${d.complete?' on':''}" data-a="complete" aria-pressed="${!!d.complete}" aria-label="${d.complete?'Day is complete. Tap to reopen':'Mark day complete'}">✓</button>${GEAR}</div><h1>${niceDate(k)}</h1></div>`;
-  const list=todos(k);h+=lead(list[0].text,list[0].main,list[0].alt);
-  if(T.trainOn){const on=isTraining(k),kind=(v,l,is)=>`<button data-a="dayKind" data-v="${v}" class="${is?'on':''}" aria-pressed="${is}">${l}</button>`;
-    h+=`<div class="seg daykind" role="group" aria-label="Kind of day">${kind('train','Training day',on)}${kind('rest','Rest day',!on)}</div>`}
-  h+=`<div id="sum"><div class="heroblock"><div class="headline"><div class="left">${fmt(Math.abs(left))}</div><div class="lu">kcal ${over?'<span class="chip coral">over</span>':'left'}</div></div>${meter(t.kcal,T.kcal,'')}<div class="of"><span class="num">${fmt(t.kcal)}</span> of <span class="num">${fmt(T.kcal)}</span> kcal</div>${burn?`<div class="of">burn <span class="num">${fmt(burn)}</span> kcal</div><div class="of">net <span class="num">${signedK(t.kcal-burn)}</span> kcal</div>`:''}</div>
-  <div class="card macros"><div class="mcols">${mac('Protein',t.p,T.p)}${mac('Carbs',t.c,T.c)}${mac('Fat',t.f,T.f)}</div>${weekRow(k,w)}</div></div>`;
-  pinHtml=`<b>${fmt(Math.abs(left))} kcal ${over?'<span class="chip coral">over</span>':'left'} · ${shortDate(k)}</b><span>week ${fmt(Math.abs(w.left))} kcal ${w.left<0?'over':'left'}</span><span>P ${r0(t.p)}/${r0(T.p)} g · C ${r0(t.c)}/${r0(T.c)} g · F ${r0(t.f)}/${r0(T.f)} g</span>`;
-  h+=statusSec(k,list);
+  const col=(l,unit,label,bar)=>`<div><div class="left">${fmt(Math.abs(l))}</div><div class="lu">${unit} ${l<0?label:'left'}</div>${bar}</div>`;
+  const more=(name,v,tg)=>{const l=r0(tg)-r0(v);return `<span>${name} <span class="num">${fmt(Math.abs(l))}</span> g ${l<0?'over':'left'}</span>`};
+  const protein=r0(T.p)-r0(t.p);
+  let kind='';
+  if(T.trainOn){const on=isTraining(k),b=(v,l,is)=>`<button data-a="dayKind" data-v="${v}" class="${is?'on':''}" aria-pressed="${is}">${l}</button>`;
+    kind=`<div class="seg daykind" role="group" aria-label="Kind of day">${b('train','Training day',on)}${b('rest','Rest day',!on)}</div>`}
+  const ago=dayDiff(k,today());
+  let h=`<div class="top today"><h1>${isToday?'Today':shortDate(k)}</h1>${kind}</div>
+  <div class="dayrow"><button class="btn round" data-a="day" data-n="-1" aria-label="Previous day">‹</button><div class="micro">${isToday?niceDate(k):ago===1?'Yesterday':parseD(k).toLocaleDateString('en-US',{weekday:'long'})}${d.complete?' · <span class="chip lime">complete</span>':all.length?' · open':''}</div>${isToday?'':'<button class="btn round" data-a="day" data-n="1" aria-label="Next day">›</button>'}<button class="btn round tick${d.complete?' on':''}" data-a="complete" aria-pressed="${!!d.complete}" aria-label="${d.complete?'Day is complete. Tap to reopen':'Mark day complete'}">✓</button>${GEAR}</div>`;
+  h+=`<div id="sum" class="heroblock"><div class="herocols">${col(left,'kcal',OVER,meter(t.kcal,T.kcal,''))}${col(protein,'g protein','over',meter(t.p,T.p,protein<0?'over':''))}</div>
+  <div class="of"><span class="num">${fmt(t.kcal)}</span> of <span class="num">${fmt(T.kcal)}</span> kcal eaten.${T.trainOn?(isTraining(k)?' Training day target.':' Rest day target.'):''}</div>
+  <div class="more">${more('Carbs',t.c,T.c)}${more('Fat',t.f,T.f)}</div></div>`;
+  pinHtml=`<b>${fmt(Math.abs(left))} kcal ${over?OVER:'left'} · ${shortDate(k)}</b><span>week ${fmt(Math.abs(w.left))} kcal ${w.left<0?'over':'left'}</span><span>P ${r0(t.p)}/${r0(T.p)} g · C ${r0(t.c)}/${r0(T.c)} g · F ${r0(t.f)}/${r0(T.f)} g</span>`;
+  /* one filled button: the workout while it is unfinished, else today's missing weight, else the first reminder */
+  const list=todos(k),workout=workoutSec(k),weigh=!workout.open&&isToday&&S.weights[k]==null&&list[0].id!=='recover';
+  h+=workout.html+weightSec(k,weigh)+statusSec(k,list,!workout.open&&!weigh);
   h+=`<div class="sec"><div class="btns quick"><button class="btn sm" data-a="paste">Paste</button><button class="btn sm" data-a="copyPrev">Copy last day</button><button class="btn sm" data-a="days">Usual days</button></div>`;
   for(const s of SLOTS){
     const es=all.filter(e=>e.slot===s),st=sum(es),rp=es.length?null:lastSlot(s,k);
@@ -1431,7 +1487,8 @@ function vToday(){
     ${rp?`<button class="row ghost" data-a="copySlot" data-slot="${s}" data-k="${rp.k}"><span class="nm">Repeat ${dayDiff(rp.k,k)===1?(isToday?'yesterday':'previous day'):shortDate(rp.k)}<small>${esc(rp.label)}</small></span><span class="k">${fmt(rp.kcal)}<small>kcal</small></span><span class="addpill">Add</span></button>`:''}
     </div></div>`;
   }
-  h+=`</div>`+fitSec(k)+(isToday?backupNotice():'');
+  h+=`</div><div class="card weekcard">${burn?`<p class="note">Burn <span class="num">${fmt(burn)}</span> kcal · net <span class="num">${signedK(t.kcal-burn)}</span> kcal</p>`:''}${weekRow(k,w)}</div>`;
+  h+=fitSec(k)+(isToday?backupNotice():'');
   return h;
 }
 const kv=(k,v)=>`<div class="kv"><span class="k">${k}</span><span class="v">${v}</span></div>`;
@@ -1870,6 +1927,7 @@ const trSlots=(b,c,d)=>trUnits(b,c,d).flat().map(s=>trSlot(b,c,d,s)); // in the 
 const trDone=list=>list.every(x=>x.skip||x.done>=x.need);
 const trTicked=list=>list.reduce((n,x)=>n+x.done,0); // every set ticked, also in an exercise skipped partway
 const trOpen=(b,x)=>!trDone(trSlots(b,x.c,x.d));
+const trOver=b=>!trDays(b).some(x=>trOpen(b,x)); // no day left to do
 function trStart(b){ // the workout in progress, or the first unfinished day after the furthest one trained
   const days=trDays(b),last=days.reduce((n,x,i)=>b.sets.some(y=>y.done&&y.cycle===x.c&&y.day===x.d)?i:n,0);
   return days.slice(last).find(x=>trOpen(b,x))||days.find(x=>trOpen(b,x))||days[days.length-1];
@@ -2829,6 +2887,7 @@ const A={
   async saveOld(d){const f=(ui.kept||[]).find(x=>x.k===d.k);if(f&&await shareFile(f.name,f.bytes,'application/json'))toast('File saved')},
   editGoal(){ui.tab='settings';ui.sp='targets';window.scrollTo(0,0);render()},
   home(){ui.tab='today';ui.sp=null;window.scrollTo(0,0);render()},
+  openWorkout(d){ui.tab='train';ui.sp=ui.focus=null;ui.tr={b:d.b,c:+d.c,d:+d.d};window.scrollTo(0,0);render()},
   trCycle(d){const v=ui.tr,p=blocks()[v.b].program,c=v.c+ +d.n;if(!p.cycles[c])return;ui.tr={b:v.b,c,d:p.plans[p.cycles[c].plan][v.d]?v.d:0};render()},
   trPick(d){ui.tr={...ui.tr,d:+d.d};render()},
   trNext(){const v=ui.tr,x=trAfter(blocks()[v.b],v);if(!x)return;ui.tr={b:v.b,...x};window.scrollTo(0,0);render()},

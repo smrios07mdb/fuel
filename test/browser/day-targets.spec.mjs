@@ -5,9 +5,9 @@ import { test, expect, setUpPhone, tab, fill, pasteLine } from './phone.mjs';
 const PROGRAM = readFileSync(new URL('made-up-program.json', import.meta.url), 'utf8');
 const TUE = '2030-01-15', MON = '2030-01-14';
 
-const left = page => page.locator('.heroblock .left');
+const left = page => page.locator('.heroblock .left').first(); // kcal
 const of = page => page.locator('.heroblock .of').first();
-const carbs = page => page.locator('.mrow', { hasText: 'Carbs' }).locator('.v');
+const carbs = page => page.locator('.heroblock .more > span', { hasText: 'Carbs' });
 const kind = (page, name) => page.locator('.daykind').getByRole('button', { name });
 const toggle = page => page.getByRole('switch', { name: 'Different targets on training days' });
 const kcalField = page => page.getByLabel('Training day kcal');
@@ -118,15 +118,15 @@ test('marking Training day changes calories left by 300, and carbs, not protein 
 
   await expect(kind(page, 'Rest day')).toHaveAttribute('aria-pressed', 'true');
   await expect(left(page)).toHaveText('2,200');
-  await expect(carbs(page)).toHaveText('40 / 290 g');
+  await expect(carbs(page)).toHaveText('Carbs 250 g left');
 
   await kind(page, 'Training day').click();
   await expect(kind(page, 'Training day')).toHaveAttribute('aria-pressed', 'true');
   await expect(left(page)).toHaveText('2,500');
   await expect(of(page)).toContainText('of 2,900 kcal');
-  await expect(carbs(page)).toHaveText('40 / 366 g');
-  await expect(page.locator('.mrow', { hasText: 'Protein' }).locator('.v')).toHaveText('30 / 190 g');
-  await expect(page.locator('.mrow', { hasText: 'Fat' }).locator('.v')).toHaveText('12 / 75 g');
+  await expect(carbs(page)).toHaveText('Carbs 326 g left');
+  await expect(page.locator('.heroblock .left').nth(1)).toHaveText('160'); // protein
+  await expect(page.locator('.heroblock .more > span', { hasText: 'Fat' })).toHaveText('Fat 63 g left');
   await expect(page.locator('#pin')).toContainText('2,500 kcal');
   await expect(page.locator('#pin')).toContainText('C 40/366 g');
   await expect(page.locator('.sec', { hasText: 'What fits' }).locator('.sech .r')).toHaveText('2,500 kcal · 160 g protein left');

@@ -8,6 +8,7 @@ const SAVED = 'Saved to Wed, Jan 16';
 const stored = page => page.evaluate(() => JSON.parse(localStorage.getItem('fuel.v1')));
 const logged = async (page, day) => ((await stored(page)).log[day]?.entries || []).length;
 const heading = page => page.locator('#app h1');
+const date = page => page.locator('#app .dayrow .micro'); // Today's date, or for a past day how long ago
 const sheet = page => page.locator('#sheet');
 const toast = page => page.locator('#toast');
 
@@ -66,9 +67,9 @@ test('80,5 is 80.5 and 0,125 is 0.125', async ({ context }) => {
 
 test('over midnight, an open Today moves on and takes a new entry and weigh-in', async ({ context }) => {
   const page = await atNight(context);
-  await expect(heading(page)).toHaveText('Tue, Jan 15');
+  await expect(date(page)).toContainText('Tue, Jan 15');
   await passMidnight(page);
-  await expect(heading(page)).toHaveText('Wed, Jan 16');
+  await expect(date(page)).toContainText('Wed, Jan 16');
   await pasteLine(page);
   await page.clock.runFor('00:10'); // the message leaves the foot of the screen
   await openWeighSheet(page);
@@ -83,8 +84,8 @@ test('over midnight, an open Today moves on and takes a new entry and weigh-in',
 test('an app that comes back after midnight is on the new day', async ({ context }) => {
   const page = await atNight(context);
   await comeBack(page);
-  await expect(heading(page)).toHaveText('Wed, Jan 16');
-  await expect(page.locator('#app .top .micro')).toContainText('Today');
+  await expect(date(page)).toContainText('Wed, Jan 16');
+  await expect(heading(page)).toHaveText('Today');
 });
 
 test('an amount sheet left open over midnight saves to the new day and says so', async ({ context }) => {
@@ -180,16 +181,16 @@ test('a past day chosen by hand stays over midnight, open or coming back', async
   await page.getByRole('button', { name: 'Previous day' }).click();
   await chooseArugula(page, '150');
   await passMidnight(page);
-  await expect(heading(page)).toHaveText('Mon, Jan 14');
+  await expect(heading(page)).toHaveText('Jan 14');
   await sheet(page).getByRole('button', { name: 'Add to Lunch' }).click();
   await expect(toast(page)).toContainText('Added to Lunch');
-  await expect(heading(page)).toHaveText('Mon, Jan 14');
+  await expect(heading(page)).toHaveText('Jan 14');
   expect(await logged(page, MON)).toBe(1);
   expect(await logged(page, WED)).toBe(0);
 
   await page.clock.setSystemTime(new Date('2030-01-17T00:02:00'));
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-  await expect(heading(page)).toHaveText('Mon, Jan 14');
+  await expect(heading(page)).toHaveText('Jan 14');
 });
 
 test('an entry opened before midnight is still the one deleted after it', async ({ context }) => {
