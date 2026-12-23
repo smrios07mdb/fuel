@@ -50,6 +50,9 @@ targets:
     platform: watchOS
     sources:
       - Watch
+      - path: ../fonts
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: FuelCore
       - target: FuelWidget

@@ -1,0 +1,127 @@
+import Foundation
+import Testing
+
+@testable import FuelCore
+
+// What the watch's food and weight screens do to the stored data. All data is made up.
+
+private let utc = TimeZone(identifier: "UTC")!
+/// Noon on 2030-01-01.
+private let noon = Date(timeIntervalSince1970: 1_893_499_200)
+private let today = "2030-01-01"
+
+private func food(_ name: String, kcal: Double, p: Double) -> Entry.Item {
+    Entry.Item(foodId: "madeup-\(name)", name: name, g: 100, kcal: kcal, p: p, c: 10, f: 5)
+}
+
+private let shake = Pack.Meal(name: "Made-up shake", items: [food("oats", kcal: 200, p: 8), food("milk", kcal: 110, p: 16)])
+
+private func pack() throws -> Pack {
+    let url = try #require(Bundle.module.url(forResource: "pack", withExtension: "json", subdirectory: "Fixtures"))
+    var pack = try JSONDecoder().decode(Pack.self, from: Data(contentsOf: url))
+    pack.added = []
+    pack.eaten = Pack.Macros(kcal: 1960, p: 138, c: 0, f: 0)
+    pack.targets.rest = Pack.Macros(kcal: 2600, p: 190, c: 290, f: 75)
+    pack.training = false
+    pack.mark = nil
+    pack.program = nil
+    pack.weight = Pack.Weight(day: "2029-12-31", kg: 82.5)
+    return pack
+}
+
+/// A watch with the pack above, and a way to start the app on it again.
+private func withWatch(_ body: (WatchStore, () throws -> WatchStore) throws -> Void) throws {
+    let folder = FileManager.default.temporaryDirectory.appending(path: "fuel-" + UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let start = { try WatchStore(folder: folder, now: noon) }
+    let watch = try start()
+    try watch.receive(.pack(JSONEncoder().encode(pack())), now: noon)
+    try body(watch, start)
+}
+
+@Test func oneTapLowersWhatIsLeftAndUndoBringsItBack() throws {
+    try withWatch { watch, _ in
+        #expect(watch.left(on: today)?.kcal == 640)
+        #expect(watch.left(on: today)?.p == 52)
+
+        let entry = Entry.meal(shake, saved: true, at: noon, timeZone: utc)
+        try watch.log(entry)
+        #expect(watch.left(on: today)?.kcal == 330)
+        #expect(watch.left(on: today)?.p == 28)
+
+        try watch.log(Entry.undo(entry.id, at: noon + 2, timeZone: utc))
+        #expect(watch.left(on: today)?.kcal == 640)
+        #expect(watch.left(on: today)?.p == 52)
+    }
+}
+
+@Test func aMealAndAWeightAreKeptWhenTheAppStartsAgain() throws {
+    try withWatch { watch, start in
+        try watch.log(Entry.meal(shake, saved: true, at: noon, timeZone: utc))
+        try watch.log(Entry.weight(tenths: 1814, unit: "lb", at: noon + 1, timeZone: utc))
+
+        let again = try start()
+        #expect(again.waiting.map(\.kind) == [.meal, .weight])
+        #expect(again.left(on: today)?.kcal == 330)
+        #expect(again.lastWeight?.day == today)
+        #expect(again.lastWeight.map { BodyWeight.tenths(kg: $0.kg, unit: "lb") } == 1814)
+    }
+}
+
+@Test func afterMidnightTheNumbersStartAgainFromTheFullTarget() throws {
+    try withWatch { watch, _ in
+        try watch.log(Entry.meal(shake, saved: true, at: noon, timeZone: utc))
+        #expect(watch.left(on: "2030-01-02")?.kcal == 2600)
+        #expect(watch.left(on: "2030-01-02")?.p == 190)
+
+        try watch.log(Entry.meal(shake, saved: true, at: noon + 86_400, timeZone: utc))
+        #expect(watch.left(on: "2030-01-02")?.kcal == 2290)
+    }
+}
+
+@Test func aSavedMealKeepsItsNameAndARecentFoodHasNone() {
+    // 10:59, 11:00, 15:00, 17:00 and 22:00, the page's hours.
+    let midnight = noon - 43_200
+    let times: [TimeInterval] = [39_540, 39_600, 54_000, 61_200, 79_200]
+    let slots = times.map { Entry.meal(shake, saved: true, at: midnight + $0, timeZone: utc).slot }
+    #expect(slots == ["Breakfast", "Lunch", "Snacks", "Dinner", "Snacks"])
+
+    let saved = Entry.meal(shake, saved: true, at: noon, timeZone: utc)
+    #expect(saved.group == "Made-up shake")
+    #expect(saved.items == shake.items)
+    #expect(Entry.meal(shake, saved: false, at: noon, timeZone: utc).group == nil)
+    #expect(shake.total.kcal == 310)
+    #expect(shake.total.p == 24)
+}
+
+@Test func aPickedWeightComesBackAsTheSameNumber() {
+    #expect(BodyWeight.kg(tenths: 1814, unit: "lb") == 82.282)
+    #expect(BodyWeight.kg(tenths: 823, unit: "kg") == 82.3)
+    for unit in ["lb", "kg"] {
+        for tenths in 500...4000 {
+            #expect(BodyWeight.tenths(kg: BodyWeight.kg(tenths: tenths, unit: unit), unit: unit) == tenths)
+        }
+    }
+    #expect(BodyWeight.text(tenths: 1814) == "181.4")
+    #expect(BodyWeight.text(tenths: 800) == "80.0")
+}
+
+@Test func overTheTargetShowsTheAmountOver() {
+    #expect(Remaining(640) == Remaining(640.4))
+    #expect(Remaining(640).word == "left")
+    #expect(Remaining(-120).amount == 120)
+    #expect(Remaining(-120).word == "over")
+    // Less than half over is nothing left, not "0 over".
+    #expect(Remaining(-0.4).word == "left")
+    #expect(Remaining.eaten(left: 650, target: 2600) == 0.75)
+    #expect(Remaining.eaten(left: -100, target: 2600) == 1)
+    #expect(Remaining.eaten(left: 0, target: 0) == 0)
+}
+
+@Test func theLastWeightsDayIsNamed() {
+    let wednesday = "2026-12-23"
+    #expect(Day.since(wednesday, today: wednesday) == "today")
+    #expect(Day.since("2026-12-22", today: wednesday) == "yesterday")
+    #expect(Day.since("2026-12-21", today: wednesday) == "on Monday")
+    #expect(Day.since("2026-12-16", today: wednesday) == "on Dec 16")
+}
