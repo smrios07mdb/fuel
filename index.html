@@ -2509,7 +2509,7 @@ function vTrain(){
   const b=blocks()[v.b],p=b.program,cy=p.cycles[v.c],day=trDay(b,v.c,v.d),list=trSlots(b,v.c,v.d),ids=Object.keys(blocks());
   const todo=list.filter(x=>!x.skip),total=todo.reduce((n,x)=>n+x.need,0),did=todo.reduce((n,x)=>n+Math.min(x.done,x.need),0),ticked=trTicked(list);
   const nx=trNextUp(list),i=nx&&trRow(nx),focus=['Focus','data-a="focusOn"'];
-  const first=todo.flatMap(q=>q.logs.filter(x=>x&&x.done&&x.date).map(x=>x.date)).sort()[0],since=first?' Started '+niceDate(first)+'.':'';
+  const first=list.flatMap(q=>q.logs.filter(x=>x&&x.done&&x.date).map(x=>x.date)).sort()[0],since=first?' Started '+niceDate(first)+'.':'';
   // ticked sets no card shows: the program has changed since, and they stay under the names they were logged with
   const was=b.sets.filter(x=>x.done&&x.cycle===v.c&&x.day===v.d&&!list.some(q=>q.s===x.slot&&q.id===x.exercise));
   const old=x=>kv(esc(x.name),[x.weight==null?'':Math.round(toDisp(x.weight)*100)/100+' '+wUnit(),x.reps==null?'':x.reps+' reps'].filter(Boolean).join(' × ')||'Done');
