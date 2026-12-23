@@ -1,6 +1,6 @@
 # Body
 
-The Body part of mTOR: three daily numbers from Apple Health, every reading against Sergio's own usual, a week view, and what helps or hurts. Sergio approved the design and the light look on Dec 23, 2026 at 2:15 PM Eastern. It is not built yet. Building tasks copy this file and the pictures in `docs/body/`. They do not invent a look.
+The Body part of mTOR: three daily numbers from Apple Health, every reading against Sergio's own usual, a week view, and what helps or hurts. Sergio approved the design and the light look on Dec 23, 2026 at 2:15 PM Eastern. The readings are read and kept on the phone (see "Where the readings are kept"); no screen is built yet. Building tasks copy this file and the pictures in `docs/body/`. They do not invent a look.
 
 Every number, meal and workout in the pictures is made up. Keep it that way in tests, samples and pull requests: this repository is public, and real health readings never go in it.
 
@@ -54,6 +54,16 @@ Ready has three bands. The word always sits beside the colour.
 | under 40 | coral | Rest | under 4 |
 
 The Load ranges are the designer's guesses. Tune them with the scores.
+
+## Where the readings are kept
+
+`HealthReader.swift` reads them after each Apple Health read of the page. `BodyDays.swift` in FuelCore makes one record a day, and `BodyStore.swift` keeps them on the phone in `Body/`, beside `fuel.json`, one file a month.
+
+- They stay out of `fuel.json`. They are a copy of what Apple Health holds, and a heart rate for each minute would make every save and backup of the log far larger. The folder is also left out of the phone's backup. A lost file is read again from Health.
+- The first read goes back to the oldest reading, a month at a time. Later ones start 7 days before the last read.
+- When iPhone, watch and other apps recorded the same sleep, one of them counts: one with stages first, then Apple's own.
+- A nap is under 2 hours asleep, all of it between 9 AM and 10 PM. Stretches of sleep up to 3 hours apart are one broken night. Two hours or more in the daytime add to that day's sleep.
+- A workout keeps the effort Sergio gave it, else Apple's estimate, marked as one, else none. Whether apps can read the estimate is not confirmed on his phone.
 
 ## Colours and chips
 
