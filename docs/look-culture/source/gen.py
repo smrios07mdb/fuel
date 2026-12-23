@@ -82,12 +82,13 @@ def tor(on,size=64):
         s+='<path d="%s" fill="#E4DAFF" stroke="#14102B" stroke-width="2.5"></path><path d="M19 31c2 3 8 3 10 0M35 31c2 3 8 3 10 0" fill="none" stroke="#14102B" stroke-width="2.5" stroke-linecap="round"></path><path d="M29 42c2 1.5 4 1.5 6 0" fill="none" stroke="#14102B" stroke-width="2.5" stroke-linecap="round"></path><path d="M50 6h7l-7 8h7" fill="none" stroke="#14102B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>'%body
     return s+'</svg>'
 def molecule(p,c,f,size=44):
-    """A meal drawn as three bonded atoms. Bigger atom = more grams. P lime, C aqua, F sun; the letter is inside."""
+    """A meal drawn as three bonded atoms. Bigger atom = more grams. P lime top left, C aqua right, F sun below.
+    No letters inside: at 44 px they cannot be read. Its place says which is which; the grams are in text beside it."""
     rr=lambda g: max(6.5,min(12,4+math.sqrt(g)*1.05))
-    A=[(15,15,rr(p),LIME,'P'),(33,22,rr(c),AQUA,'C'),(17,34,rr(f),SUN,'F')]
+    A=[(15,15,rr(p),LIME),(33,22,rr(c),AQUA),(17,34,rr(f),SUN)]
     s='<svg aria-hidden="true" width="%d" height="%d" viewBox="0 0 46 46" style="display: block; flex: none"><path d="M15 15L33 22L17 34" fill="none" stroke="#14102B" stroke-width="3" stroke-linejoin="round"></path>'%(size,size)
-    for x,y,r,col,l in A:
-        s+='<circle cx="%d" cy="%d" r="%.1f" fill="%s" stroke="#14102B" stroke-width="2"></circle><text x="%d" y="%.1f" text-anchor="middle" font-family="DM Mono, monospace" font-weight="500" font-size="8" fill="#14102B">%s</text>'%(x,y,r,col,x,y+2.8,l)
+    for x,y,r,col in A:
+        s+='<circle cx="%d" cy="%d" r="%.1f" fill="%s" stroke="#14102B" stroke-width="2"></circle>'%(x,y,r,col)
     return s+'</svg>'
 def fibre(done,total,h=18):
     """Sets as a muscle fibre: one striped segment per set."""
@@ -176,7 +177,7 @@ TODAY='''<div style="flex: 1; overflow: hidden; padding: 18px 16px 24px; display
 @@ROW2@@
 @@ROW3@@
 <sc-if value="{{ added }}" hint-placeholder-val="{{ false }}">@@ROWB@@</sc-if>
-<sc-if value="{{ offer }}" hint-placeholder-val="{{ true }}"><div style="display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 6px 0; border-top: 2px dashed #14102B">@@MOLB@@<div style="flex: 1; min-width: 0"><div style="font-weight: 500">Chicken rice bowl</div><div style="font-size: 14px; color: #4A4563">Your usual dinner. 640 kcal, P 48</div></div><button class="btn" onClick="{{ addBowl }}" aria-label="Add Chicken rice bowl" style="@@PILLS@@; background: #C6F432; padding: 0 18px; font-size: 16px">Add</button></div></sc-if>
+<sc-if value="{{ offer }}" hint-placeholder-val="{{ true }}"><div style="display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 6px 0; border-top: 2px dashed #14102B">@@MOLB@@<div style="flex: 1; min-width: 0"><div style="font-weight: 500">Chicken rice bowl</div><div style="font-size: 14px; color: #4A4563">Your usual dinner. 640 kcal, P 48, C 70, F 14</div></div><button class="btn" onClick="{{ addBowl }}" aria-label="Add Chicken rice bowl" style="@@PILLS@@; background: #C6F432; padding: 0 18px; font-size: 16px">Add</button></div></sc-if>
 </section>
 </div>
 <sc-if value="{{ added }}" hint-placeholder-val="{{ false }}"><div role="status" style="flex: none; align-self: center; margin: 0 16px 10px; background: #14102B; color: #FFFFFF; border-radius: 999px; padding: 4px 8px 4px 18px; font-size: 14px; display: flex; align-items: center; gap: 6px"><span>Chicken rice bowl added</span><button onClick="{{ undo }}" style="height: 44px; padding: 0 12px; border: none; background: none; color: #FFFFFF; font-weight: 700; text-decoration: underline">Undo</button></div></sc-if>
@@ -242,7 +243,7 @@ def food(name,sub_,kcal,p,c,f,first=False,tag=''):
     return '<div style="position: relative; display: flex; align-items: center; gap: 10px; min-height: 68px; padding: %s 0 8px; %s">%s%s<div style="flex: 1; min-width: 0"><div style="font-weight: 500">%s</div><div style="font-size: 14px; color: #4A4563"><b style="color: #14102B">%s kcal.</b> %s</div></div><button class="btn" aria-label="Add %s" style="flex: none; %s; padding: 0 16px; font-size: 16px; background: %s">Add</button></div>'%('26px' if tag else '8px','' if first else 'border-top: 2px dashed #14102B','<div style="position: absolute; left: 0; top: 4px">%s</div>'%tag if tag else '',molecule(p,c,f),name,kcal,sub_,name,PILLS,LIME if tag else '#FFFFFF')
 ml='<div style="flex: 1; overflow: hidden; padding: 18px 16px 24px; display: flex; flex-direction: column; gap: 16px">'
 ml+='<div style="display: flex; align-items: flex-start; justify-content: space-between"><div><div style="%s; color: #4A4563">ADD TO TODAY</div><h1 style="margin: 2px 0 0; %s; font-size: 40px; line-height: 1">Log a meal</h1></div><a aria-label="Close" href="Main.dc.html" class="btn" style="width: 44px; height: 44px; box-sizing: border-box; border-radius: 999px; border: 2px solid #14102B; box-shadow: 3px 3px 0 #14102B; background: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#14102B" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></a></div>'%(LABEL,DISP)
-ml+='<div style="display: flex; align-items: center; gap: 12px; background: #D8F8F4; border: 2px solid #14102B; border-radius: 30px 38px 32px 42px / 36px 30px 42px 32px; padding: 12px 16px">%s<div>Tor still needs <b>960 kcal</b> and <b>40 g protein</b> today.</div></div>'%tor(False,52)
+ml+='<div style="display: flex; align-items: center; gap: 12px; background: #D8F8F4; border: 2px solid #14102B; border-radius: 30px 38px 32px 42px / 36px 30px 42px 32px; padding: 12px 16px">%s<div>Tor still needs <b>%d kcal</b> and <b>40 g protein</b> today.</div></div>'%(tor(False,52),round(2900*0.85)-1940)
 ml+='<label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500">Search foods and meals<input placeholder="Try: bowl" style="%s"></label>'%FIELD
 ml+='<section aria-label="What fits" style="%s; padding-bottom: 6px"><div style="%s; color: #4A4563; padding-bottom: 2px">WHAT FITS</div>%s%s%s%s</section>'%(CARD,LABEL,
   food('Chicken rice bowl','P 48, C 70, F 14','640',48,70,14,True,sticker('FLIPS THE SWITCH',LIME,-2)),
@@ -317,16 +318,16 @@ icons=''.join('<div style="display: flex; flex-direction: column; align-items: c
 sheet='<div style="padding: 48px 56px; display: flex; flex-direction: column; gap: 34px">'
 sheet+='<div style="display: flex; gap: 40px; align-items: center">'+cell(380,250,VIOLET,'<div style="height: 100%%; display: flex; flex-direction: column; justify-content: center; gap: 10px; color: #FFFFFF"><span style="%s">RIPTIDE CULTURE</span>%s<span style="font-size: 16px">Riptide, grown in a dish.</span></div>'%(LABEL,wordmark(84,'#FFFFFF')),pad=34,seed=7)
 sheet+='<div style="flex: 1; display: flex; flex-direction: column; gap: 14px"><h1 style="margin: 0; %s; font-size: 44px; line-height: 1.020">The app is a cell. You feed it, lift, and flip the mTOR switch.</h1><p style="margin: 0; font-size: 18px; max-width: 470px">Same Riptide ink, violet, lime and hard shadows. The shapes now come from a biology lab: membranes, protein chains, petri dishes, molecules and lab stickers.</p></div></div>'%DISP
-sheet+='<div style="display: flex; gap: 22px; align-items: flex-start"><div style="display: flex; gap: 18px">%s</div></div>'%''.join(sw(c,n,h) for c,n,h in [(VIOLET,'Violet','5B2EFF'),(LIME,'Lime','C6F432'),(AQUA,'Aqua','3DDBCB'),(PINK,'Pink','FF9BDD'),(SUN,'Sun','FFD84A'),(CORAL,'Coral','FF6B5E'),(LILAC,'Lilac','E4DAFF'),(INK,'Ink','14102B')])
+sheet+='<div style="display: flex; gap: 22px; align-items: flex-start"><div style="display: flex; gap: 18px">%s</div></div>'%''.join(sw(c,n,h) for c,n,h in [(VIOLET,'Violet','5B2EFF'),(LIME,'Lime','C6F432'),(AQUA,'Aqua','3DDBCB'),(PINK,'Pink','FF9BDD'),(SUN,'Sun',SUN[1:]),(CORAL,'Coral','FF6B5E'),(LILAC,'Lilac','E4DAFF'),(INK,'Ink','14102B')])
 sheet+='<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 34px 40px">'
 sheet+=piece('TOR, THE MASCOT',tor(False,72)+tor(True,72),'Dozes while signals are missing. Wakes up and flexes when all three are in.')
 sheet+=piece('mTOR SWITCH',swi(False)+swi(True),'Lift, protein and energy are the three signals. All three in turns it on.')
 sheet+=piece('PROTEIN CHAIN',chain,'One bead for every 10 g of protein. The chain fills through the day.')
 sheet+=piece('ENERGY',energy,'Calories eaten, drawn like the folds inside a mitochondrion.')
 sheet+=piece('MUSCLE FIBRE','<div style="width: 230px">%s</div>'%fibre(3,5,22),'One striped block per set. Dashed blocks are sets still to do.')
-sheet+=piece('MEAL MOLECULES',molecule(48,70,14,60)+molecule(30,6,2,60)+molecule(1,27,0,60),'Every meal is three atoms: P, C and F. A bigger atom means more grams.')
+sheet+=piece('MEAL MOLECULES',molecule(48,70,14,60)+molecule(30,6,2,60)+molecule(1,27,0,60),'Three atoms: protein on top, carbs on the right, fat below. A bigger atom means more grams.')
 sheet+=piece('PETRI DISH',dish(76,'<span style="%s; font-size: 18px; line-height: 1">182.400</span><span style="%s">lb</span>'%(DISP,LABEL)),'Round numbers that stand alone sit in a dish: weight, and each day of the week.')
-sheet+=piece('LAB STICKERS','<div style="display: flex; gap: 12px; flex-wrap: wrap">%s%s%s</div>'%(sticker('FIG. 1',SUN,-3),sticker('SIGNAL 1: LIFT',LIME,3),sticker('FLIPS THE SWITCH',AQUA,-2)),'Small tilted labels name a card or point at the next best step.')
+sheet+=piece('LAB STICKERS','<div style="display: flex; gap: 12px; flex-wrap: wrap">%s%s%s</div>'%(sticker('FIG. 1',SUN,-3),sticker('SIGNAL 1: LIFT',LIME,3),sticker('FLIPS THE SWITCH',LIME,-2)),'Small tilted labels name a card or point at the next best step.')
 sheet+=piece('TAB ICONS',icons,'A cell, a flask, a two-atom dumbbell and a DNA twist.')
 sheet+='</div></div>'
 SW,SH=1000,1050
