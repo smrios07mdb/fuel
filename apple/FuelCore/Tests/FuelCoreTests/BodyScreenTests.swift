@@ -25,7 +25,7 @@ private func usualDay(_ day: Int) -> BodyDays.Day {
     let move = Double(abs(day) % 3) - 1
     let asleep = (7.4 + move * 0.2) * 3600
     record.night = .init(bed: ms(day, -1), wake: ms(day, 7), inBed: 8 * 3600, asleep: asleep)
-    (record.hrv, record.resting) = (50 + move * 6, 55 - move * 3)
+    (record.hrv, record.hrvReadings, record.resting) = (50 + move * 6, 5, 55 - move * 3)
     (record.breathing, record.wrist) = (14 + move * 0.3, 34.5 + move * 0.1)
     // 1,000 steps and 100 kcal in each hour from 8 to 18.
     (record.steps, record.stepsByHour) = (10_000, hours(1000, 8..<18))
@@ -136,7 +136,21 @@ private func number(_ reply: BodyScreen.Reply, _ id: String) -> BodyScreen.Numbe
     @Test func readyIsSetAgainstItsUsualAndCarriesTheLoadRange() {
         let reply = made { ($0.hrv, $0.resting) = (60, 51) }
         #expect(reply.readyDiff == reply.ready! - reply.readyUsual! && reply.readyDiff! > 0)
-        #expect(reply.band == "Go" && reply.loadFrom == 6 && reply.loadTo == 8)
+        #expect(reply.band == "Go" && reply.loadFrom! < reply.loadTo!)
+    }
+
+    @Test func applesRestingHeartRateIsMarkedAndOneFromSleepIsNot() {
+        let daily = made()
+        #expect(number(daily, "resting").daily == true && daily.parts[1].daily == true)
+        #expect(daily.parts[0].daily == nil && number(daily, "hrv").daily == nil)
+        let slept = made {
+            $0.night!.sleeping = [.init(start: ms(0, -1), end: ms(0, 7))]
+            $0.heart = .init(minute: Array(180..<240), bpm: Array(repeating: 49, count: 60))
+        }
+        let resting = number(slept, "resting")
+        // No night before has one from sleep, so there is no usual to set it against.
+        #expect(resting.value == 49 && resting.daily == nil && resting.usual == nil)
+        #expect(slept.parts[1].value == 49 && slept.parts[1].daily == nil)
     }
 
     @Test func tonightIsTheUsualWakeLessTheSleepNeeded() {

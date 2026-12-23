@@ -55,7 +55,11 @@ private let hour = 3600.0
             days.first?.night
                 == BodyDays.Night(
                     bed: ms(at(mon, 23)), wake: ms(at(tue, 7)), inBed: 8 * hour, asleep: 7.5 * hour,
-                    awake: 0.5 * hour, core: 5 * hour, deep: hour, rem: 1.5 * hour))
+                    awake: 0.5 * hour, core: 5 * hour, deep: hour, rem: 1.5 * hour,
+                    sleeping: [
+                        .init(start: ms(at(mon, 23)), end: ms(at(tue, 2))),
+                        .init(start: ms(at(tue, 2, 30)), end: ms(at(tue, 7))),
+                    ]))
     }
 
     @Test func aNightAtTheEdgeOfTheDaysReadIsWholeOrLeftOut() {
@@ -130,7 +134,7 @@ private let hour = 3600.0
         read.breathing = [sample(at(tue, 0), 14), sample(at(tue, 5), 15)]
         read.wrist = [sample(at(mon, 23), 35.5, minutes: 480)]
         let day = days(read).first
-        #expect(day?.hrv == 55.5)
+        #expect(day?.hrv == 55.5 && day?.hrvReadings == 2)
         #expect(day?.breathing == 14.5)
         #expect(day?.wrist == 35.5)
     }

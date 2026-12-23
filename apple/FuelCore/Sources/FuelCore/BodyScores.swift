@@ -9,7 +9,7 @@ public enum BodyScores {
         public var load: Double
         /// Hard sets logged in mTOR that count in it.
         public var sets: Int?
-        /// The effort score its Load came from. Nil when it came from heart rate.
+        /// The effort score its Load came from. Nil when it came from heart rate, also if the workout has a score.
         public var effort: Double?
         /// When it began and ended. Nil for sets with no workout in Health.
         public var start, end: Double?
@@ -30,7 +30,13 @@ public enum BodyScores {
         public var asleep, needed, inBed, bed, wake: Double?
         /// 0 to 100.
         public var onTime: Double?
+        /// Heart rate variability is nil when the night has too few readings of it.
         public var hrv, resting, breathing, wrist: Double?
+        public var hrvReadings: Int?
+        /// True when there was no heart rate from sleep, so that `resting` is Apple's value for the day.
+        public var restingDaily: Bool?
+        /// Apple's value for the day, whatever `resting` is.
+        public var restingOfDay: Double?
         public var workouts: [Workout] = []
         /// What each reading added to Ready or took from it, in points, against a night where it was usual.
         public var points: [String: Double]?
@@ -41,6 +47,7 @@ public enum BodyScores {
     /// The means of the 30 days before a day.
     public struct Usual: Codable, Equatable, Sendable {
         public var sleep, ready, load, asleep, hrv, resting, breathing, wrist: Double?
+        public var restingDaily: Bool?
     }
 
     /// What Settings, Apple Health shows. The page reads these exact field names. Newest day first.
@@ -92,7 +99,12 @@ public enum BodyScores {
         }
         var rows = records.map { Row(k: $0.k) }
         for (i, day) in records.enumerated() {
-            (rows[i].hrv, rows[i].resting) = (day.hrv, day.resting)
+            let readings = day.hrvReadings ?? 0
+            rows[i].hrv = readings >= settings.ready.hrvLeastReadings ? day.hrv : nil
+            rows[i].hrvReadings = day.hrvReadings
+            let asleep = sleepingHeart(i, records, dates, settings.ready)
+            (rows[i].resting, rows[i].restingOfDay) = (asleep ?? day.resting, day.resting)
+            rows[i].restingDaily = asleep == nil && day.resting != nil ? true : nil
             (rows[i].breathing, rows[i].wrist) = (day.breathing, day.wrist)
         }
         addLoad(to: &rows, records, dates, log, settings)
@@ -115,10 +127,12 @@ public enum BodyScores {
         func mean(_ reading: (Row) -> Double?, _ parts: Double) -> Double? {
             BodyScores.mean(past.compactMap(reading)).map { ($0 * parts).rounded() / parts }
         }
+        let resting = restingBefore(i, in: rows, settings.usual)
         return Usual(
             sleep: mean(\.sleep, 1), ready: mean(\.ready, 1), load: mean(\.load, 10), asleep: mean(\.asleep, 1),
-            hrv: mean(\.hrv, 10), resting: mean(\.resting, 10), breathing: mean(\.breathing, 10),
-            wrist: mean(\.wrist, 100))
+            hrv: mean(\.hrv, 10), resting: BodyScores.mean(resting.values).map { ($0 * 10).rounded() / 10 },
+            breathing: mean(\.breathing, 10), wrist: mean(\.wrist, 100),
+            restingDaily: resting.daily && !resting.values.isEmpty ? true : nil)
     }
 
     // MARK: Sleep
@@ -185,6 +199,63 @@ public enum BodyScores {
 
     // MARK: Ready
 
+    /// The lowest steady heart rate of the night that ends on day `i`: the lowest middle value of any half hour asleep.
+    /// It is known when he wakes and does not change after. Nil when no half hour has enough readings.
+    private static func sleepingHeart(
+        _ i: Int, _ records: [BodyDays.Day], _ dates: [Date], _ settings: ScoreSettings.Ready
+    ) -> Double? {
+        guard let sleeping = records[i].night?.sleeping else { return nil }
+        var beats: [(at: Int, bpm: Double)] = []
+        for day in max(0, i - 1)...i {
+            guard let heart = records[day].heart else { continue }
+            let midnight = Int((dates[day].timeIntervalSince1970 / 60).rounded(.down))
+            for (minute, bpm) in zip(heart.minute, heart.bpm) {
+                let ms = Double(midnight + minute) * 60_000
+                if sleeping.contains(where: { $0.start <= ms && ms < $0.end }) { beats.append((midnight + minute, bpm)) }
+            }
+        }
+        return beats.indices.compactMap { n in
+            let steady = beats[n...].prefix { $0.at < beats[n].at + settings.sleepingHeartMinutes }.map(\.bpm)
+            return steady.count >= settings.sleepingHeartLeastReadings ? BodyDays.middle(steady) : nil
+        }.min().map { ($0 * 10).rounded() / 10 }
+    }
+
+    /// The resting heart rates day `i` is set against: those from sleep, or Apple's values when its own is one. Apple's
+    /// is for the whole day and runs higher, so the two are never compared.
+    static func restingBefore(
+        _ i: Int, in rows: [Row], _ usual: ScoreSettings.Usual
+    ) -> (values: [Double], daily: Bool) {
+        let past = rows[max(0, i - usual.days)..<i]
+        let asleep = past.compactMap { $0.restingDaily == true ? nil : $0.resting }
+        let daily = rows[i].restingDaily == true || (rows[i].resting == nil && asleep.isEmpty)
+        return (daily ? past.compactMap(\.restingOfDay) : asleep, daily)
+    }
+
+    private static func spread(_ values: [Double], _ least: Int) -> (mean: Double, spread: Double)? {
+        guard values.count >= max(2, least), let mean = mean(values) else { return nil }
+        let squares = values.reduce(0) { $0 + ($1 - mean) * ($1 - mean) }
+        return (mean, (squares / Double(values.count - 1)).squareRoot())
+    }
+
+    /// The Load to aim for in a band, from his own usual Load and how far his days spread around it. Nil when there
+    /// are too few days to say.
+    private static func aim(
+        _ band: ScoreSettings.Band, _ loads: [Double], _ settings: ScoreSettings.Ready, _ least: Int
+    ) -> (from: Double, to: Double)? {
+        guard let usual = spread(loads, least) else { return nil }
+        let spread = max(usual.spread, settings.aim.leastSpread)
+        func shown(_ load: Double) -> Double {
+            min((load / settings.aim.step).rounded() * settings.aim.step, 10)
+        }
+        var (from, room) = (0.0, settings.aim.leastTop)
+        for one in settings.bands.reversed() {
+            let to = max(usual.mean + one.loadToSpreads * spread, room)
+            if one == band { return (shown(from), shown(to)) }
+            (from, room) = (to, to + settings.aim.leastSpread)
+        }
+        return nil
+    }
+
     /// How many spreads each reading is on the good side of usual, weighted into one number, then put on 0 to 100 by
     /// an S curve: a usual night lands near 59, and the ends are hard to reach.
     private static func addReady(
@@ -192,27 +263,33 @@ public enum BodyScores {
     ) {
         let past = rows[max(0, i - usual.days)..<i]
         var waiting = 0.0
-        func usually(_ reading: KeyPath<Row, Double?>) -> (mean: Double, spread: Double)? {
-            let values = past.compactMap { $0[keyPath: reading] }
-            guard values.count >= max(2, usual.leastNights), let mean = mean(values) else { return nil }
-            let squares = values.reduce(0) { $0 + ($1 - mean) * ($1 - mean) }
-            return (mean, (squares / Double(values.count - 1)).squareRoot())
-        }
         /// Above zero is above usual.
-        func spreads(_ reading: KeyPath<Row, Double?>, _ part: KeyPath<ScoreSettings.Parts, Double>) -> Double? {
-            guard let value = rows[i][keyPath: reading] else { return nil }
-            guard let usual = usually(reading) else {
+        func spreads(_ value: Double?, _ before: [Double], _ part: KeyPath<ScoreSettings.Parts, Double>) -> Double? {
+            guard let value else { return nil }
+            guard let usual = spread(before, usual.leastNights) else {
                 waiting += settings.weights[keyPath: part]
                 return nil
             }
             let away = (value - usual.mean) / max(usual.spread, settings.leastSpread[keyPath: part])
             return min(max(away, -settings.mostSpreadsFromUsual), settings.mostSpreadsFromUsual)
         }
+        // One night's heart rate variability is noisy, so the last week counts with it. Both are set against single
+        // nights: against past weeks, which differ less, the noise would count in full again.
+        let week = rows[max(0, i - settings.hrvWeekNights + 1)...i].compactMap { $0.hrv.map(log) }
+        let hrv = rows[i].hrv.flatMap { last in
+            mean(week).map { settings.hrvLastNightShare * log(last) + (1 - settings.hrvLastNightShare) * $0 }
+        }
         let parts: [(value: Double?, weight: Double)] = [
-            (spreads(\.hrv, \.hrv), settings.weights.hrv),
-            (spreads(\.resting, \.resting).map { -$0 }, settings.weights.resting),
-            (spreads(\.sleep, \.sleep), settings.weights.sleep),
-            (spreads(\.breathing, \.breathing).map { -abs($0) }, settings.weights.breathing),
+            (spreads(hrv, past.compactMap { $0.hrv.map(log) }, \.hrv), settings.weights.hrv),
+            (
+                spreads(rows[i].resting, restingBefore(i, in: rows, usual).values, \.resting).map { -$0 },
+                settings.weights.resting
+            ),
+            (spreads(rows[i].sleep, past.compactMap(\.sleep), \.sleep), settings.weights.sleep),
+            (
+                spreads(rows[i].breathing, past.compactMap(\.breathing), \.breathing).map { -abs($0) },
+                settings.weights.breathing
+            ),
         ]
         guard let score = weighted(parts), score.known >= settings.leastWeightKnown else {
             let known = parts.reduce(0) { $0 + ($1.value == nil ? 0 : $1.weight) }
@@ -232,7 +309,7 @@ public enum BodyScores {
         for (name, part) in zip(["hrv", "resting", "sleep", "breathing"], parts) {
             if let value = part.value { points[name] = perSpread * value * part.weight / score.known }
         }
-        if let wrist = rows[i].wrist, let usual = usually(\.wrist) {
+        if let wrist = rows[i].wrist, let usual = spread(past.compactMap(\.wrist), usual.leastNights) {
             let past = max(0, abs(wrist - usual.mean) - settings.wristFreeDegrees)
             let taken = min(past * settings.wristPointsPerDegree, settings.wristMostPoints)
             ready -= taken
@@ -242,7 +319,8 @@ public enum BodyScores {
         ready = max(0, ready).rounded()
         rows[i].ready = ready
         if let band = settings.bands.first(where: { ready >= Double($0.from) }) {
-            (rows[i].band, rows[i].loadFrom, rows[i].loadTo) = (band.word, band.loadFrom, band.loadTo)
+            let aim = aim(band, past.compactMap(\.load), settings, usual.leastNights)
+            (rows[i].band, rows[i].loadFrom, rows[i].loadTo) = (band.word, aim?.from, aim?.to)
         }
     }
 
@@ -271,6 +349,8 @@ public enum BodyScores {
         }
 
         var beaten: [Int: Double] = [:]
+        // Also the minutes too easy to earn points.
+        var measured: Set<Int> = []
         let byAge = settings.topHeartAtBirth - settings.topHeartDropPerYear * (log.age ?? settings.ageIfNotSet)
         let highest = records.map { $0.heart?.bpm.max() }
         for (i, day) in records.enumerated() {
@@ -282,6 +362,7 @@ public enum BodyScores {
             guard top > resting else { continue }
             let midnight = minute(dates[i].timeIntervalSince1970 * 1000)
             func add(_ at: Int, _ bpm: Double) {
+                measured.insert(midnight + at)
                 let fraction = min(1, (bpm - resting) / (top - resting))
                 if fraction >= settings.leastFraction { beaten[midnight + at] = points(fraction, settings) }
             }
@@ -298,18 +379,51 @@ public enum BodyScores {
             }
         }
 
-        // An effort score takes the place of heart rate for its minutes. Sergio's own wins over Apple's estimate.
-        var (rated, estimated): ([Int: Double], [Int: Double]) = ([:], [:])
-        for workout in records.flatMap(\.workouts) {
-            guard let effort = workout.effort else { continue }
+        /// Points for a minute at this effort, before they are put on the scale of heart rate.
+        func effortPoints(_ effort: Double) -> Double {
             let part = (min(max(effort, 1), 10) - 1) / 9
-            let each = points(
+            return points(
                 settings.effortLowFraction + part * (settings.effortHighFraction - settings.effortLowFraction), settings)
-            for at in minutes(workout) {
-                if workout.estimated == true {
-                    estimated[at] = max(estimated[at] ?? 0, each)
-                } else {
-                    rated[at] = max(rated[at] ?? 0, each)
+        }
+        func hasHeart(_ workout: BodyDays.Workout) -> Bool {
+            let all = minutes(workout)
+            let known = all.count(where: measured.contains)
+            return known > 0 && Double(known) >= settings.leastHeartShare * Double(all.count)
+        }
+        // Heart rate sets a workout's Load. The effort score counts only in a workout with too little of it.
+        func byEffort(_ workout: BodyDays.Workout) -> Double? { hasHeart(workout) ? nil : workout.effort }
+        // How heart rate compared with effort in the workouts that have both. Two records of one workout count once,
+        // the one with Sergio's own score first.
+        var compared: [(day: Int, workout: BodyDays.Workout, scale: Double)] = []
+        // Minutes that heart rate sets, whatever other record covers them too.
+        var byHeart: Set<Int> = []
+        for (i, day) in records.enumerated() {
+            let ownFirst = day.workouts.filter { $0.estimated != true } + day.workouts.filter { $0.estimated == true }
+            for workout in ownFirst where hasHeart(workout) {
+                byHeart.formUnion(minutes(workout))
+                let again = compared.contains {
+                    $0.workout.name == workout.name && $0.workout.start < workout.end && workout.start < $0.workout.end
+                }
+                guard let effort = workout.effort, !again else { continue }
+                let both = minutes(workout).filter(measured.contains)
+                let heart = both.reduce(0) { $0 + (beaten[$1] ?? 0) }
+                compared.append((i, workout, heart / (Double(both.count) * effortPoints(effort))))
+            }
+        }
+        // Sergio's own score wins over Apple's estimate.
+        var (rated, estimated): ([Int: Double], [Int: Double]) = ([:], [:])
+        for (i, day) in records.enumerated() {
+            for workout in day.workouts {
+                guard let effort = byEffort(workout) else { continue }
+                let alike = compared.filter { $0.workout.name == workout.name && (i - all.usual.days..<i).contains($0.day) }
+                let own = alike.count >= settings.effortLeastWorkouts ? BodyDays.middle(alike.map(\.scale)) : nil
+                let each = effortPoints(effort) * (own ?? settings.effortScale)
+                for at in minutes(workout) where !byHeart.contains(at) {
+                    if workout.estimated == true {
+                        estimated[at] = max(estimated[at] ?? 0, each)
+                    } else {
+                        rated[at] = max(rated[at] ?? 0, each)
+                    }
                 }
             }
         }
@@ -327,7 +441,7 @@ public enum BodyScores {
                 let sum = minutes(workout).reduce(0) { $0 + (worked[$1] ?? 0) }
                 return Workout(
                     name: workout.name, load: squeeze(sum + Double(counts[n]) * settings.pointsPerHardSet, settings),
-                    sets: counts[n] > 0 ? counts[n] : nil, effort: workout.effort, start: workout.start,
+                    sets: counts[n] > 0 ? counts[n] : nil, effort: byEffort(workout), start: workout.start,
                     end: workout.end, fuel: workout.fuel)
             }
             if alone > 0 {
@@ -339,7 +453,7 @@ public enum BodyScores {
             let from = minute(dates[i].timeIntervalSince1970 * 1000)
             let to = i + 1 < dates.count ? minute(dates[i + 1].timeIntervalSince1970 * 1000) : from + 1500
             // Nothing measured and nothing logged is a day that is not known, not a day of rest.
-            guard day.heart != nil || !sets.isEmpty || day.workouts.contains(where: { $0.effort != nil }) else {
+            guard day.heart != nil || !sets.isEmpty || day.workouts.contains(where: { byEffort($0) != nil }) else {
                 continue
             }
             let sum = (from..<to).reduce(0) { $0 + (worked[$1] ?? 0) }

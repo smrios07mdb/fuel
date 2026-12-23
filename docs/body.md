@@ -35,12 +35,12 @@ These are mTOR's own rules. They are starting points, to be tuned on Sergio's ow
 | Score | Scale | Rule |
 | --- | --- | --- |
 | Sleep | 0 to 100% | 60% hours asleep out of hours needed, capped at 1. 20% on time: how close bedtime and wake time are to the mean of the last 14 nights, falling to 0 at 2 hours off. 20% time asleep out of time in bed. |
-| Ready | 0 to 100% | Last night against the mean and spread of the 30 days before it: heart rate variability 55%, resting heart rate 25% (lower is better), Sleep 15%, breathing rate 5% (any move away from usual counts against). Wrist temperature more than 0.5 degrees C from usual takes points off. |
+| Ready | 0 to 100% | Last night against the mean and spread of the 30 days before it: heart rate variability 55% (last night mixed with the last 7 nights), resting heart rate asleep 25% (lower is better), Sleep 15%, breathing rate 5% (any move away from usual counts against). Wrist temperature more than 0.5 degrees C from usual takes points off. |
 | Load | 0 to 10, one decimal | Each minute of heart rate is placed between resting and top heart rate. Minutes under a quarter of the way count nothing; harder minutes count far more than easy ones. The day's total is squeezed onto 0 to 10 so each extra point is harder to earn. Hard sets logged in mTOR add to it, because heart rate undercounts lifting. |
 
 - Hours needed start at 7:45, rise after a day with Load above usual, and rise by part of the shortfall of the last three nights.
 - A night belongs to the day Sergio woke up. Sleep under 2 hours in the daytime is a nap and is left out.
-- Heart rate variability is Apple's SDNN, read during sleep. It is not the measure Whoop used, so no old number carries over.
+- Heart rate variability is Apple's SDNN, read during sleep. A night with under 3 readings has none. It is not the measure Whoop used, so no old number carries over.
 - Ready shows "Learning your usual" in place of a number until 7 nights are in.
 - Apple's own Sleep Score cannot be read by apps. Do not try.
 - The published method behind Load is Banister's training impulse. The MIT-licensed project Pulsr (github.com/0xCodez/pulsr, `docs/ALGORITHMS.md`) has worked rules for baselines and Load; its code may be reused with its notice. Copy nothing from projects without a licence.
@@ -49,11 +49,15 @@ Ready has three bands. The word always sits beside the colour.
 
 | Ready | Colour | Word | Load to aim for |
 | --- | --- | --- | --- |
-| 70 or more | lime | Go | 6 to 8 |
-| 40 to 69 | sun | Ease off | 4 to 6 |
-| under 40 | coral | Rest | under 4 |
+| 57 or more | lime | Go | his usual Load to one spread above it |
+| 38 to 56 | sun | Ease off | one spread under his usual Load up to it |
+| under 38 | coral | Rest | more than one spread under his usual Load |
 
-The Load ranges are the designer's guesses. Tune them with the scores.
+Sergio chose on Dec 23, 2026 that a usual night says Go and that Rest shows on about 1 day in 10. The bands and the ranges in the pictures are from before that.
+
+- A night where every reading is usual scores 59, so Go starts at 57.
+- Rest starts at 38, not at the 34 first thought of. Mixing in the last 7 nights keeps Ready closer to usual, and on made-up years 34 gave Rest on about 1 day in 20. Set it again from his own 30 days.
+- Usual Load and its spread come from the 30 days before. The spread counts as at least 1, no range is narrower than 1, and Rest always leaves room for a Load of 1, an easy walk. The ends are rounded to halves. With under 7 days of Load there is a band and no range.
 
 ### How they are worked out
 
@@ -68,13 +72,18 @@ The Load ranges are the designer's guesses. Tune them with the scores.
 
 - Each reading counts in spreads (standard deviations) from its mean over the 30 days before, up to 3. The weighted mean goes through an S curve, so a usual night lands near 59 and the ends are hard to reach.
 - A spread is never taken as less than a set floor, or a very even month would make a small change look large.
+- Heart rate variability is the middle one of the night's readings, so one odd reading does not carry it. Under 3 readings counts as missing, never as zero. How many his watch takes in a night is not known: the 30 day table shows the count, to set this by.
+- It goes in as a log, half last night and half the mean of the last 7 nights, last night too. It is set against single nights of the 30 days before. Set against past weeks, which differ less, one noisy night would count in full again.
+- Resting heart rate is the lowest steady one asleep: the lowest middle value of any 30 minutes asleep with 3 readings or more. It is known when he wakes, so Ready does not move during the day. Two things can still move it: sleeping 2 hours or more in the daytime, which adds to the night, and Apple correcting yesterday's readings, by a point at most.
+- Without a steady heart rate asleep, Apple's value for the day stands in, and the screen says so. Apple's runs higher, so it is set against Apple's own values of the 30 days before.
 - A reading needs 7 nights before it to have a usual. A missing reading leaves its weight to the others. Without heart rate variability there is no number.
 - Wrist temperature takes 20 points for each degree past the first half, up to 20, both warmer and colder.
 
 **Load**
 
 - A minute at `x` of the way from resting to top heart rate earns `x × 0.64 × e^(1.92x)` points, Banister's rule. Top heart rate is 208 less 0.7 for each year of age in the profile, or the highest minute of the last 30 days if that is more.
-- An effort score takes the place of heart rate for the minutes of its workout. Effort 1 is a quarter of the way up and 10 is the top. His own score wins over Apple's estimate, and two records of one workout count once.
+- Heart rate always sets a workout's Load when at least half of its minutes have one, short gaps joined. With less, such as when the watch came off after a minute, its effort score does, for all of its minutes. Without an effort score, what heart rate there is counts. His own score wins over Apple's estimate, and two records of one workout count once.
+- For effort, 1 is a quarter of the way up and 10 is the top. That runs higher than heart rate, most of all in lifting. So the points are multiplied by how the two compared in his own workouts of that name in the 30 days before: the middle one, from 3 workouts with an effort score and heart rate in at least half of their minutes. Until there are 3, by 0.5, which is a guess.
 - Each working set ticked in mTOR adds 3 points. Warm-up sets do not count.
 - The day's points become `10 × (1 - e^(-points / 125))`. This curve is close to a straight line for small days, so walks add up. Each further point costs more, and it never passes 10, so nothing is cut off. One number sets it: 125 puts a hard hour near 7 and an easy half hour walk near 1.
 - Readings up to 10 minutes apart are joined by a straight line, because outside a workout the watch looks every few minutes.
@@ -88,12 +97,14 @@ The Load ranges are the designer's guesses. Tune them with the scores.
 - The first read goes back to the oldest reading, a month at a time. Later ones start 7 days before the last read.
 - When iPhone, watch and other apps recorded the same sleep, one of them counts: one with stages first, then Apple's own.
 - A nap is under 2 hours asleep, all of it between 9 AM and 10 PM. Stretches of sleep up to 3 hours apart are one broken night. Two hours or more in the daytime add to that day's sleep.
+- Each night keeps when he was asleep and how many readings its heart rate variability is from. After a change of what is kept, everything is read again once.
 - A workout keeps the effort Sergio gave it, else Apple's estimate, marked as one, else none. Whether apps can read the estimate is not confirmed on his phone.
 
 ## What the Body tab is given
 
 `BodyScreen.swift` in FuelCore works out one day at a time and the page only draws it.
 
+- Resting heart rate is marked when it is Apple's value for the day, in Numbers, on Ready opened and in the 30 day table.
 - The chips on Ready opened are points against a night where every reading is usual, which scores 59. Each reading gets its share of the way from there, so they add up to Ready less 59. They do not add up to the difference from Sergio's usual Ready, and the card says which it is.
 - The normal range is from the lower to the upper quarter of the 30 days before. Wrist temperature is drawn as its distance from usual.
 - A usual needs 7 nights. VO2 max and weight are not taken daily, so 2 readings make their usual.
@@ -170,7 +181,7 @@ Before a score appears on any screen, the app works out 30 days of Sleep, Ready 
 
 The table is on Settings, Apple Health. It is worked out when that page opens and kept nowhere.
 
-`fuel-compare` runs on the Mac only. It prints our scores beside the daily scores in the history export of his old band, with the average gap. Strain is put on 0 to 10 first. The export and the copy of mTOR's data stay outside every repository, and the tool refuses files inside one. No number from them goes in the repository, a pull request or a task. Run it without arguments for the steps:
+`fuel-compare` runs on the Mac only. It prints our scores beside the daily scores in the history export of his old band, with the average gap. Strain is put on 0 to 10 first. It uses the same rules and the same `scores.json`, and refuses a copy whose readings an older mTOR kept. The export and the copy of mTOR's data stay outside every repository, and the tool refuses files inside one. No number from them goes in the repository, a pull request or a task. Run it without arguments for the steps:
 
 `swift run --package-path apple/FuelCore fuel-compare`
 

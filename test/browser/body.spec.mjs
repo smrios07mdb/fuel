@@ -117,6 +117,18 @@ test('the Ready dial opens what made it, today’s Load range and tonight’s be
   await expect(page.locator('.dials')).toBeVisible();
 });
 
+test('a resting heart rate that is Apple’s value for the day says so', async ({ context }) => {
+  const daily = k => {
+    const day = bodyDay(k), mark = list => list.map(x => (x.id === 'resting' ? { ...x, daily: true } : x));
+    return { ...day, numbers: mark(day.numbers), parts: mark(day.parts) };
+  };
+  const { page } = await openBody(context, daily);
+  await expect(page.locator('.bcard', { hasText: 'NUMBERS' }).locator('.brow').nth(1)).toContainText('usual 52. Apple’s value for the day');
+  await page.getByRole('button', { name: 'Ready 72 percent, Go. Open Ready' }).click();
+  await expect(app(page)).toContainText('resting heart rate is Apple’s value for the day. It can still change today.');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
 test('under 7 nights Ready says it is learning your usual', async ({ context }) => {
   const { page } = await openBody(context, learningDay);
   await expect(page.locator('.dialcol').nth(1)).toHaveText(/Learning your usual\s*READY\s*4 of 7/);

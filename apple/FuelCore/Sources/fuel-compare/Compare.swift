@@ -183,6 +183,11 @@ enum Compare {
             throw Problem(
                 "The folder has no \(FileStore.dataFile) in it. Copy all of mTOR's data from the iPhone first.\n\n\(help)")
         }
+        guard try BodyStore(folder: paths[1]).readUntil() != nil else {
+            // Records from before a change of the rules lack what the scores now need, and Ready would stay empty.
+            throw Problem(
+                "The readings in the folder are from an older mTOR. Install the new one, open it, wait until Settings, Apple Health shows the scores, then copy again.\n\n\(help)")
+        }
         let old = try old(String(contentsOf: paths[0], encoding: .utf8))
         guard let from = old.first.flatMap({ HealthDays.start(of: $0.day, calendar: calendar) }),
             let through = old.last.flatMap({ HealthDays.start(of: $0.day, calendar: calendar) })
