@@ -3,6 +3,9 @@
     "days": 30,
     "leastNights": 7
   },
+  "numbers": {
+    "breathingSame": 0.15
+  },
   "sleep": {
     "hoursAsleepWeight": 0.6,
     "onTimeWeight": 0.2,

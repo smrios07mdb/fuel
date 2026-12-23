@@ -234,7 +234,9 @@ private func load(_ log: TrainingLog = TrainingLog(age: 40), _ change: (inout Bo
         #expect((6.5...7.5).contains(hard.load!))
         let walk = load { $0.workouts = [workout(0, from: 12, minutes: 30, "Walking", effort: 2)] }
         #expect((0.8...1.3).contains(walk.load!))
-        #expect(walk.workouts == [.init(name: "Walking", load: walk.load!, sets: nil, effort: 2)])
+        #expect(walk.workouts == [
+            .init(name: "Walking", load: walk.load!, sets: nil, effort: 2, start: ms(0, 12), end: ms(0, 12.5))
+        ])
     }
 
     @Test func effortTakesThePlaceOfHeartRateForItsMinutesOnly() {
@@ -301,7 +303,7 @@ private func load(_ log: TrainingLog = TrainingLog(age: 40), _ change: (inout Bo
     @Test func setsWithNoWorkoutInHealthStillCount() {
         let sets = Array(repeating: TrainingLog.HardSet(day: key(0)), count: 10)
         let row = load(TrainingLog(sets: sets, age: 40)) { _ in }
-        #expect(row.workouts == [.init(name: "Sets in mTOR", load: row.load!, sets: 10, effort: nil)])
+        #expect(row.workouts == [.init(name: "Sets in mTOR", load: row.load!, sets: 10, effort: nil, fuel: true)])
         #expect(row.load! > 1)
     }
 

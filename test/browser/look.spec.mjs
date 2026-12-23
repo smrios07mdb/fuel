@@ -2,7 +2,8 @@
 // every screen. All data here is made up.
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { test, expect, setUpPhone, tab, fill } from './phone.mjs';
+import { test, expect, setUpPhone, tab, fill, bodyPhone } from './phone.mjs';
+import { bodyDay, emptyDay, learningDay } from './made-up-body.mjs';
 
 const look = readFileSync(new URL('../../docs/look.md', import.meta.url), 'utf8');
 
@@ -222,6 +223,37 @@ test('every sheet can be read and fits', async ({ context }) => {
     if (name === 'erase') await expect(page.locator('#sheet').getByText('Safety copy saved.')).toBeVisible();
     await check(page, name + ' sheet', '#sheet');
     await page.evaluate(() => closeSheet());
+  }
+});
+
+// The Body tab is only in the iPhone app, so the test stands in for the app. A phone 390 wide, and a smaller one.
+test('Body, Ready opened and their states can be read and fit', async ({ context }) => {
+  const { page, answer } = await bodyPhone(context);
+  for (const width of [390, 375]) {
+    await page.setViewportSize({ width, height: 812 });
+    await page.evaluate(() => {
+      S.log['2030-01-15'] = { entries: [mkEntry(S.foods[0], 400, 'Lunch')] };
+      save();
+      A.tab({ t: 'body' });
+      document.querySelector('#toast').classList.remove('on');
+    });
+    await check(page, 'Body, reading');
+    for (const [name, day] of [['a full day', bodyDay], ['learning', learningDay], ['no readings', emptyDay]]) {
+      await answer(day('2030-01-15'));
+      await check(page, `Body, ${name}, ${width} wide`);
+      if (name === 'no readings') continue;
+      await page.evaluate(() => A.readyOpen());
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ready');
+      await check(page, `Ready, ${name}, ${width} wide`);
+      await page.evaluate(() => A.readyClose());
+    }
+    await answer(bodyDay('2030-01-15'));
+    await page.evaluate(() => A.bodyEdit());
+    await check(page, 'Numbers sheet', '#sheet');
+    await page.evaluate(() => closeSheet());
+    await page.evaluate(() => { ui.tab = 'settings'; ui.sp = 'health'; render(); });
+    await expect(page.getByRole('switch', { name: 'Show Body' })).toBeVisible();
+    await check(page, 'Settings, Apple Health with Show Body');
   }
 });
 

@@ -1,0 +1,236 @@
+import Foundation
+
+/// One day of the Body tab, worked out here so that the page works out none of it (`docs/body.md`): the three
+/// scores, each reading against its usual, what made Ready, and tonight's bedtime.
+public enum BodyScreen {
+    /// One reading against its usual. Values are rounded as they are shown, so the difference adds up on screen.
+    /// Heart rate variability is ms, wrist temperature degrees C, sleep seconds, weight kg.
+    public struct Number: Codable, Equatable, Sendable {
+        public var id: String
+        public var value, usual: Double?
+        /// Value less usual. 0 is "same". Nil when either is not known, and for weight, which the page shows in its own
+        /// unit.
+        public var diff: Double?
+        /// "good" or "look". Nil when the difference means nothing either way.
+        public var tone: String?
+        /// The day a reading that is not taken daily was measured, when it is not this one.
+        public var measured: String?
+        /// The nights behind "Sleep on time".
+        public var nights: Int?
+    }
+
+    /// One bar of Ready opened: last night against usual, and the middle half of the 30 days before.
+    public struct Part: Codable, Equatable, Sendable {
+        public var id: String
+        public var value: Double
+        public var usual, low, high: Double?
+        /// What it added to Ready or took from it, in whole points.
+        public var points: Double?
+    }
+
+    /// Minutes. `bed` and `wake` are after midnight by the clock.
+    public struct Tonight: Codable, Equatable, Sendable {
+        public var bed, wake: Double
+        /// The sleep needed without today's Load, and what that Load adds to it.
+        public var base, fromLoad: Double
+    }
+
+    /// The page (`index.html`) reads these exact field names. Nil is not known, never zero.
+    public struct Reply: Codable, Equatable, Sendable {
+        public var ok: Bool
+        public var k: String
+        /// False when Health has nothing for the day.
+        public var readings = false
+        public var sleep, ready, load: Double?
+        public var band: String?
+        public var loadFrom, loadTo: Double?
+        public var readyUsual, readyDiff: Double?
+        /// The Ready of a night where every reading is usual, which the points are counted from.
+        public var usualNight: Double?
+        /// True while there are too few nights to judge one by, with how many there are and how many it takes.
+        public var learning: Bool?
+        public var nights, nightsNeeded: Int?
+        public var asleep, bed, wake: Double?
+        public var workouts: [BodyScores.Workout] = []
+        public var numbers: [Number] = []
+        public var parts: [Part] = []
+        /// Only for the day that is not over.
+        public var tonight: Tonight?
+
+        public static func failed(_ day: String) -> Reply { Reply(ok: false, k: day) }
+    }
+
+    /// The day `day`, yyyy-MM-dd, from the files in `folder`, the one `fuel.json` is in.
+    public static func reply(folder: URL, day: String, now: Date = .now, calendar: Calendar) throws -> Reply {
+        guard let date = HealthDays.start(of: day, calendar: calendar) else { return .failed(day) }
+        let settings = try ScoreSettings.bundled()
+        let from = BodyDays.add(-settings.usual.days, to: date, calendar)
+        let store = BodyStore(folder: folder)
+        let days = try store.days(
+            from: HealthDays.key(BodyScores.first(for: from, settings, calendar), calendar),
+            through: HealthDays.key(date, calendar))
+        let log = try Files.read(folder.appending(path: FileStore.dataFile)).map(TrainingLog.init) ?? TrainingLog()
+        return try reply(
+            days, log, day: date, readUntil: store.readUntil(), now: now, settings: settings, calendar: calendar)
+    }
+
+    /// `days` should go back to 30 days before `day` and then `BodyScores.first(for:)`. `readUntil` is up to when
+    /// Health has been read.
+    public static func reply(
+        _ days: [BodyDays.Day], _ log: TrainingLog, day date: Date, readUntil: Date?, now: Date,
+        settings: ScoreSettings, calendar: Calendar
+    ) -> Reply {
+        let day = calendar.startOfDay(for: date)
+        let window = settings.usual.days
+        let dates = (-window...0).map { calendar.startOfDay(for: BodyDays.add($0, to: day, calendar)) }
+        let rows = BodyScores.rows(
+            days, log, from: dates[0], through: day, settings: settings, calendar: calendar)
+        let known = Dictionary(days.map { ($0.k, $0) }) { first, _ in first }
+        let records = dates.map {
+            let k = HealthDays.key($0, calendar)
+            return known[k] ?? BodyDays.Day(k: k)
+        }
+        let row = rows[window]
+        let record = records[window]
+        let over = day < calendar.startOfDay(for: now)
+
+        var reply = Reply(ok: true, k: row.k)
+        reply.readings =
+            record.night != nil || !record.naps.isEmpty || record.heart != nil || !record.workouts.isEmpty
+            || [record.hrv, record.resting, record.breathing, record.wrist, record.steps, record.burn]
+                .contains { $0 != nil }
+        (reply.sleep, reply.ready, reply.load) = (row.sleep, row.ready, row.load)
+        (reply.band, reply.loadFrom, reply.loadTo) = (row.band, row.loadFrom, row.loadTo)
+        (reply.asleep, reply.bed, reply.wake) = (row.asleep, row.bed, row.wake)
+        reply.workouts = row.workouts
+        reply.usualNight = (100 / (1 + exp(-settings.ready.curveStart))).rounded()
+        if row.learning == true {
+            reply.learning = true
+            reply.nights = rows[..<window].count { $0.hrv != nil }
+            reply.nightsNeeded = settings.usual.leastNights
+        }
+
+        /// The mean of the days before, once there are enough of them.
+        func usual(_ values: [Double], _ least: Int = settings.usual.leastNights) -> Double? {
+            values.count < least ? nil : BodyScores.mean(values)
+        }
+        func past(_ reading: KeyPath<BodyScores.Row, Double?>) -> [Double] {
+            rows[..<window].compactMap { $0[keyPath: reading] }
+        }
+        reply.readyUsual = usual(past(\.ready))?.rounded()
+        if let ready = row.ready, let usually = reply.readyUsual { reply.readyDiff = ready - usually }
+
+        /// `up` is what more than usual means, and `down` what less means. A difference under `same` is none.
+        func number(
+            _ id: String, _ value: Double?, _ usually: Double?, step: Double, up: String? = nil, down: String? = nil,
+            same: Double = 0
+        ) -> Number {
+            // A step under 1 divides by its inverse, so that 14.1 is 14.1 and not 14.100000000000001.
+            func rounded(_ value: Double) -> Double {
+                step < 1 ? (value / step).rounded() / (1 / step).rounded() : (value / step).rounded() * step
+            }
+            var number = Number(id: id, value: value.map(rounded), usual: usually.map(rounded))
+            guard let value = number.value, let usually = number.usual else { return number }
+            var diff = rounded(value - usually)
+            if abs(diff) < same || diff == 0 { diff = 0 }
+            number.diff = diff
+            number.tone = diff > 0 ? up : diff < 0 ? down : nil
+            return number
+        }
+
+        // Steps and burn grow through the day. Until it is over, each day before counts what it had by the same time.
+        let asOf = readUntil.map { min($0, now) } ?? now
+        let time = calendar.dateComponents([.hour, .minute], from: calendar.isDate(asOf, inSameDayAs: day) ? asOf : now)
+        let hour = time.hour ?? 0
+        let part = Double(time.minute ?? 0) / 60
+        func soFar(_ total: KeyPath<BodyDays.Day, Double?>, _ hours: KeyPath<BodyDays.Day, [Double]?>) -> [Double] {
+            records[..<window].compactMap { record in
+                if over { return record[keyPath: total] }
+                guard let hours = record[keyPath: hours], hours.count == 24 else { return nil }
+                return hours[..<hour].reduce(0, +) + hours[hour] * part
+            }
+        }
+
+        let week = rows[(window - 6)...window].compactMap(\.onTime)
+        var onTime = number(
+            "onTime", row.onTime == nil ? nil : BodyScores.mean(week), usual(past(\.onTime)), step: 1, up: "good",
+            down: "look")
+        if onTime.value != nil { onTime.nights = week.count }
+
+        var wrist = number("wrist", row.wrist, usual(past(\.wrist)), step: 0.1)
+        if let diff = wrist.diff, abs(diff) > settings.ready.wristFreeDegrees { wrist.tone = "look" }
+
+        // VO2 max and weight are not taken every day, so two readings make a usual.
+        let measured = records.lastIndex { $0.vo2max != nil }
+        var vo2max = number(
+            "vo2max", measured.flatMap { records[$0].vo2max },
+            measured.flatMap { usual(records[..<$0].compactMap(\.vo2max), 2) }, step: 0.1, up: "good", down: "look")
+        if let measured, measured != window { vo2max.measured = records[measured].k }
+        let weight = Number(
+            id: "weight", value: log.weights[row.k],
+            usual: usual(records[..<window].compactMap { log.weights[$0.k] }, 2))
+
+        reply.numbers = [
+            number("hrv", row.hrv, usual(past(\.hrv)), step: 1, up: "good", down: "look"),
+            number("resting", row.resting, usual(past(\.resting)), step: 1, up: "look", down: "good"),
+            number(
+                "breathing", row.breathing, usual(past(\.breathing)), step: 0.1, up: "look", down: "look",
+                same: settings.numbers.breathingSame),
+            number(
+                "steps", record.steps, usual(soFar(\.steps, \.stepsByHour)), step: 1, up: "good", down: "look"),
+            onTime,
+            number("burn", record.burn, usual(soFar(\.burn, \.burnByHour)), step: 1),
+            wrist,
+            vo2max,
+            weight,
+            number("asleep", row.asleep, usual(past(\.asleep)), step: 60, up: "good", down: "look"),
+        ]
+
+        // The bars of Ready opened.
+        func bar(_ id: String, _ value: Double?, _ values: [Double], from zero: (Double) -> Double = { _ in 0 }) {
+            guard let value else { return }
+            var bar = Part(id: id, value: value, points: row.points?[id]?.rounded())
+            if let usually = usual(values) {
+                let base = zero(usually)
+                let sorted = values.sorted()
+                bar.value = value - base
+                bar.usual = usually - base
+                bar.low = quantile(sorted, 0.25) - base
+                bar.high = quantile(sorted, 0.75) - base
+            } else if id == "wrist" {
+                // Only its distance from usual is shown, and there is none yet.
+                return
+            }
+            reply.parts.append(bar)
+        }
+        bar("hrv", row.hrv, past(\.hrv))
+        bar("resting", row.resting, past(\.resting))
+        bar("sleep", row.sleep, past(\.sleep))
+        bar("breathing", row.breathing, past(\.breathing))
+        bar("wrist", row.wrist, past(\.wrist), from: { $0 })
+
+        if !over {
+            let nights = records.enumerated().compactMap { i, record in
+                record.night.map { BodyScores.clock($0.wake, dates[i], calendar) }
+            }.suffix(settings.sleep.onTimeNights)
+            if nights.count >= settings.sleep.onTimeLeastNights, let wake = BodyScores.mean(Array(nights)) {
+                let needed = BodyScores.needed(night: rows.count, rows, records, settings)
+                // Rounded as the two parts the page names, so that they add up to the bedtime.
+                let base = ((needed.seconds - needed.fromLoad) / 60).rounded()
+                let forLoad = (needed.fromLoad / 60).rounded()
+                let bed = (wake.rounded() - base - forLoad).truncatingRemainder(dividingBy: 1440)
+                reply.tonight = Tonight(
+                    bed: bed < 0 ? bed + 1440 : bed, wake: wake.rounded(), base: base, fromLoad: forLoad)
+            }
+        }
+        return reply
+    }
+
+    /// Between two values, a straight line. `sorted` is not empty.
+    static func quantile(_ sorted: [Double], _ part: Double) -> Double {
+        let at = Double(sorted.count - 1) * part
+        let low = Int(at)
+        let high = min(low + 1, sorted.count - 1)
+        return sorted[low] + (sorted[high] - sorted[low]) * (at - Double(low))
+    }
+}

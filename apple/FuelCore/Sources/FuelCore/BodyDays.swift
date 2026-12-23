@@ -49,7 +49,8 @@ public enum BodyDays {
         }
     }
 
-    /// Everything read. Steps are already one total a day, as Health works it out, keyed by the start of the day.
+    /// Everything read. Steps and energy burned (kcal, active and resting) are totals as Health works them out, one an
+    /// hour, keyed by the start of the hour.
     /// Heart rate variability is ms, breathing is breaths a minute, wrist temperature is degrees C.
     public struct Readings: Sendable {
         public var sleep: [Sleep] = []
@@ -60,6 +61,7 @@ public enum BodyDays {
         public var vo2max: [Sample] = []
         public var heart: [Beat] = []
         public var steps: [Date: Double] = [:]
+        public var energy: [Date: Double] = [:]
         public var workouts: [Trained] = []
 
         public init() {}
@@ -98,7 +100,9 @@ public enum BodyDays {
         public var k: String
         public var night: Night?
         public var naps: [Nap] = []
-        public var hrv, breathing, wrist, resting, vo2max, steps: Double?
+        public var hrv, breathing, wrist, resting, vo2max, steps, burn: Double?
+        /// The day's steps and burn by the clock, 24 totals: what a day had reached by some time of day.
+        public var stepsByHour, burnByHour: [Double]?
         public var heart: Heart?
         public var workouts: [Workout] = []
 
@@ -152,7 +156,16 @@ public enum BodyDays {
         where HealthDays.isApple(sample.source) {
             put(sample.start) { $0.vo2max = round(sample.value) }
         }
-        for (day, steps) in read.steps { put(day) { $0.steps = steps.rounded() } }
+        /// Each day's total and its 24 hours.
+        func byDay(_ totals: [Date: Double]) -> [Date: (total: Double, hours: [Double])] {
+            Dictionary(grouping: totals, by: { calendar.startOfDay(for: $0.key) }).mapValues { parts in
+                var hours = [Double](repeating: 0, count: 24)
+                for part in parts { hours[calendar.component(.hour, from: part.key)] += part.value }
+                return (parts.reduce(0) { $0 + $1.value }.rounded(), hours.map { $0.rounded() })
+            }
+        }
+        for (day, steps) in byDay(read.steps) { put(day) { ($0.steps, $0.stepsByHour) = steps } }
+        for (day, burn) in byDay(read.energy) { put(day) { ($0.burn, $0.burnByHour) = burn } }
 
         for (day, beats) in Dictionary(grouping: read.heart, by: { calendar.startOfDay(for: $0.at) }) {
             let minutes = Dictionary(grouping: beats) { Int($0.at.timeIntervalSince(day) / 60) }

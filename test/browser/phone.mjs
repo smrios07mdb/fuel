@@ -89,3 +89,23 @@ export async function pasteLine(page) {
   await page.getByRole('button', { name: 'Paste', exact: true }).first().click();
   await page.getByRole('button', { name: 'Add 1 item · 400 kcal' }).click();
 }
+
+// The iPhone app with its Body tab, on made-up data: the real apple/Phone/bridge.js, and the test as the phone. It
+// keeps the files in the page's storage, and notes each day the page asks for. `answer` sends one back.
+export async function bodyPhone(context, { on = true } = {}) {
+  const asked = [];
+  context.on('dialog', dialog => {
+    const { fuel, day } = JSON.parse(dialog.message());
+    if (fuel === 'body') asked.push(day);
+    const reply = fuel === 'get' ? { ok: true } : fuel === 'waiting' ? { ok: true, entries: [] } : { ok: true };
+    return dialog.accept(JSON.stringify(reply)).catch(() => {});
+  });
+  await context.addInitScript({ path: fileURLToPath(new URL('apple/Phone/bridge.js', ROOT)) });
+  await context.addInitScript(on => {
+    localStorage.setItem('fuel.health', '1');
+    if (on) localStorage.setItem('fuel.body', '1');
+  }, on);
+  const page = await setUpPhone(context);
+  const answer = day => page.evaluate(text => window.fuelBody(text), JSON.stringify(day));
+  return { page, asked, answer };
+}

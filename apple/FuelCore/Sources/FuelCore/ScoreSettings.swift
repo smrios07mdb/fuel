@@ -48,7 +48,14 @@ public struct ScoreSettings: Codable, Equatable, Sendable {
         public var topHeartAtBirth, topHeartDropPerYear, ageIfNotSet, restingIfUnknown: Double
     }
 
+    /// The chips beside the readings.
+    public struct Numbers: Codable, Equatable, Sendable {
+        /// Breathing this close to usual is the same.
+        public var breathingSame: Double
+    }
+
     public var usual: Usual
+    public var numbers: Numbers
     public var sleep: Sleep
     public var ready: Ready
     public var load: Load

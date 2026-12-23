@@ -11,6 +11,10 @@ public enum BodyScores {
         public var sets: Int?
         /// The effort score its Load came from. Nil when it came from heart rate.
         public var effort: Double?
+        /// When it began and ended. Nil for sets with no workout in Health.
+        public var start, end: Double?
+        /// True when it is one of mTOR's own.
+        public var fuel: Bool?
     }
 
     /// One day. Nil is not known, never zero. Sleep and Ready are whole percents, Load has one decimal, times are
@@ -28,6 +32,8 @@ public enum BodyScores {
         public var onTime: Double?
         public var hrv, resting, breathing, wrist: Double?
         public var workouts: [Workout] = []
+        /// What each reading added to Ready or took from it, in points, against a night where it was usual.
+        public var points: [String: Double]?
 
         init(k: String) { self.k = k }
     }
@@ -123,27 +129,8 @@ public enum BodyScores {
     ) {
         let settings = all.sleep
 
-        var extra = 0.0
-        if i > 0, let load = rows[i - 1].load {
-            let before = rows[max(0, i - 1 - all.usual.days)..<(i - 1)].compactMap(\.load)
-            if before.count >= all.usual.leastNights, let usual = mean(before) {
-                extra += max(0, load - usual) * settings.extraHoursPerLoadPointAboveUsual
-            }
-        }
-        // Short of the plain hours needed. Measured against the raised ones, one short night would feed on itself.
-        for past in records[max(0, i - settings.shortfallNights)..<i] {
-            guard let asleep = past.night?.asleep else { continue }
-            extra += max(0, settings.hoursNeeded - asleep / 3600) * settings.shortfallShare
-        }
-        let needed = (settings.hoursNeeded + min(extra, settings.mostExtraHours)) * 3600
-
-        /// Minutes from midnight of the wake day by the clock on the wall. A bed time before midnight is below zero.
-        func clock(_ ms: Double, _ day: Date) -> Double {
-            let date = Date(timeIntervalSince1970: ms / 1000)
-            let parts = calendar.dateComponents([.hour, .minute], from: date)
-            let days = calendar.dateComponents([.day], from: day, to: calendar.startOfDay(for: date)).day ?? 0
-            return Double(days * 1440 + (parts.hour ?? 0) * 60 + (parts.minute ?? 0))
-        }
+        let needed = needed(night: i, rows, records, all).seconds
+        func clock(_ ms: Double, _ day: Date) -> Double { BodyScores.clock(ms, day, calendar) }
         let past = (max(0, i - all.usual.days)..<i).compactMap { j in records[j].night.map { ($0, dates[j]) } }
             .suffix(settings.onTimeNights)
         var onTime: Double?
@@ -163,6 +150,37 @@ public enum BodyScores {
         (rows[i].asleep, rows[i].inBed, rows[i].needed) = (night.asleep, night.inBed, needed.rounded())
         (rows[i].bed, rows[i].wake) = (night.bed, night.wake)
         rows[i].onTime = onTime.map { ($0 * 100).rounded() }
+    }
+
+    /// The sleep needed in the night that ends on day `i`, and how much of it the Load of the day before asks for,
+    /// both in seconds. `i` may be the day after the last one: that is tonight.
+    static func needed(
+        night i: Int, _ rows: [Row], _ records: [BodyDays.Day], _ all: ScoreSettings
+    ) -> (seconds: Double, fromLoad: Double) {
+        let settings = all.sleep
+        var forLoad = 0.0
+        if i > 0, let load = rows[i - 1].load {
+            let before = rows[max(0, i - 1 - all.usual.days)..<(i - 1)].compactMap(\.load)
+            if before.count >= all.usual.leastNights, let usual = mean(before) {
+                forLoad = max(0, load - usual) * settings.extraHoursPerLoadPointAboveUsual
+            }
+        }
+        // Short of the plain hours needed. Measured against the raised ones, one short night would feed on itself.
+        var short = 0.0
+        for past in records[max(0, i - settings.shortfallNights)..<i] {
+            guard let asleep = past.night?.asleep else { continue }
+            short += max(0, settings.hoursNeeded - asleep / 3600) * settings.shortfallShare
+        }
+        let extra = min(forLoad + short, settings.mostExtraHours)
+        return ((settings.hoursNeeded + extra) * 3600, (extra - min(short, settings.mostExtraHours)) * 3600)
+    }
+
+    /// Minutes from midnight of the wake day by the clock on the wall. A bed time before midnight is below zero.
+    static func clock(_ ms: Double, _ day: Date, _ calendar: Calendar) -> Double {
+        let date = Date(timeIntervalSince1970: ms / 1000)
+        let parts = calendar.dateComponents([.hour, .minute], from: date)
+        let days = calendar.dateComponents([.day], from: day, to: calendar.startOfDay(for: date)).day ?? 0
+        return Double(days * 1440 + (parts.hour ?? 0) * 60 + (parts.minute ?? 0))
     }
 
     // MARK: Ready
@@ -201,11 +219,26 @@ public enum BodyScores {
             if known + waiting >= settings.leastWeightKnown { rows[i].learning = true }
             return
         }
-        var ready = 100 / (1 + exp(-(settings.curveSteepness * score.value + settings.curveStart)))
+        func curve(_ value: Double) -> Double {
+            100 / (1 + exp(-(settings.curveSteepness * value + settings.curveStart)))
+        }
+        var ready = curve(score.value)
+        // Each reading gets its share of the way from a usual night to this one, so the shares add up to it.
+        let usualNight = curve(0)
+        let perSpread =
+            abs(score.value) > 1e-9
+            ? (ready - usualNight) / score.value : settings.curveSteepness * usualNight * (1 - usualNight / 100)
+        var points: [String: Double] = [:]
+        for (name, part) in zip(["hrv", "resting", "sleep", "breathing"], parts) {
+            if let value = part.value { points[name] = perSpread * value * part.weight / score.known }
+        }
         if let wrist = rows[i].wrist, let usual = usually(\.wrist) {
             let past = max(0, abs(wrist - usual.mean) - settings.wristFreeDegrees)
-            ready -= min(past * settings.wristPointsPerDegree, settings.wristMostPoints)
+            let taken = min(past * settings.wristPointsPerDegree, settings.wristMostPoints)
+            ready -= taken
+            points["wrist"] = -taken
         }
+        rows[i].points = points
         ready = max(0, ready).rounded()
         rows[i].ready = ready
         if let band = settings.bands.first(where: { ready >= Double($0.from) }) {
@@ -294,13 +327,14 @@ public enum BodyScores {
                 let sum = minutes(workout).reduce(0) { $0 + (worked[$1] ?? 0) }
                 return Workout(
                     name: workout.name, load: squeeze(sum + Double(counts[n]) * settings.pointsPerHardSet, settings),
-                    sets: counts[n] > 0 ? counts[n] : nil, effort: workout.effort)
+                    sets: counts[n] > 0 ? counts[n] : nil, effort: workout.effort, start: workout.start,
+                    end: workout.end, fuel: workout.fuel)
             }
             if alone > 0 {
                 rows[i].workouts.append(
                     Workout(
                         name: "Sets in mTOR", load: squeeze(Double(alone) * settings.pointsPerHardSet, settings),
-                        sets: alone))
+                        sets: alone, fuel: true))
             }
             let from = minute(dates[i].timeIntervalSince1970 * 1000)
             let to = i + 1 < dates.count ? minute(dates[i + 1].timeIntervalSince1970 * 1000) : from + 1500
@@ -329,7 +363,7 @@ public enum BodyScores {
 
     // MARK: Numbers
 
-    private static func mean(_ values: [Double]) -> Double? {
+    static func mean(_ values: [Double]) -> Double? {
         values.isEmpty ? nil : values.reduce(0, +) / Double(values.count)
     }
 
