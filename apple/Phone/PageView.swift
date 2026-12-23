@@ -28,6 +28,7 @@ struct PageView: UIViewRepresentable {
         #if DEBUG
             view.isInspectable = true
         #endif
+        context.coordinator.show(view)
         view.load(URLRequest(url: PageFiles.start))
         return view
     }
@@ -38,10 +39,50 @@ struct PageView: UIViewRepresentable {
 /// Answers the page's calls and keeps the web view on the page.
 final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
     private let store = FileStore(folder: URL.applicationSupportDirectory.appending(path: "Fuel"))
+    private let link = PhoneLink.shared
+    private weak var view: WKWebView?
 
-    private struct Screen: Decodable {
+    /// A call from the page that is not about its files.
+    private struct Call: Decodable {
         let fuel: String
-        let on: Bool
+        let on: Bool?
+        let ids: [String]?
+        let pack: String?
+    }
+
+    private struct Entries: Encodable {
+        var ok = true
+        let entries: [String]
+    }
+
+    /// An entry from the watch that arrives while the page is open is added at once.
+    func show(_ view: WKWebView) {
+        self.view = view
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(entryArrived), name: PhoneLink.arrived, object: nil)
+    }
+
+    @objc private func entryArrived() {
+        view?.evaluateJavaScript("window.fuelArrived && window.fuelArrived()")
+    }
+
+    private func answer(_ call: Call) -> String? {
+        switch call.fuel {
+        case "waiting":
+            guard let entries = try? link.inbox.waiting(),
+                let reply = try? JSONEncoder().encode(Entries(entries: entries))
+            else { return #"{"ok":false}"# }
+            return String(decoding: reply, as: UTF8.self)
+        case "added":
+            guard let ids = call.ids, (try? link.inbox.remove(Set(ids))) != nil else { return #"{"ok":false}"# }
+            return #"{"ok":true}"#
+        case "pack":
+            guard let pack = call.pack else { return #"{"ok":false}"# }
+            link.send(Data(pack.utf8))
+            return #"{"ok":true}"#
+        default:
+            return nil
+        }
     }
 
     // The page's one way to wait for an answer is window.prompt: see bridge.js. Nothing is shown.
@@ -50,9 +91,12 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
         initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping @MainActor @Sendable (String?) -> Void
     ) {
         guard frame.securityOrigin.protocol == PageFiles.scheme else { return completionHandler(nil) }
-        if let screen = try? JSONDecoder().decode(Screen.self, from: Data(prompt.utf8)), screen.fuel == "awake" {
-            UIApplication.shared.isIdleTimerDisabled = screen.on
-            return completionHandler(nil)
+        if let call = try? JSONDecoder().decode(Call.self, from: Data(prompt.utf8)) {
+            if call.fuel == "awake" {
+                UIApplication.shared.isIdleTimerDisabled = call.on ?? false
+                return completionHandler(nil)
+            }
+            if let reply = answer(call) { return completionHandler(reply) }
         }
         completionHandler(store.answer(prompt))
     }

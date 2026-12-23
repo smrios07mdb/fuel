@@ -2,6 +2,9 @@ import SwiftUI
 
 @main
 struct FuelApp: App {
+    // At launch, also one in the background, so entries from the watch are taken in.
+    init() { PhoneLink.shared.start() }
+
     var body: some Scene {
         WindowGroup {
             PageView()
