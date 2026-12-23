@@ -2487,11 +2487,11 @@ function exCard(b,q,move,focus){
 function vFocus(){
   const v=ui.tr,b=blocks()[v.b],list=trSlots(b,v.c,v.d);
   const at=Math.max(0,list.findIndex(x=>x.s===ui.focus.s)),q=list[at];ui.focus.s=q.s;
-  const todo=list.filter(x=>!x.skip),over=todo.length>0&&trDone(todo),sets=trTicked(list),t=b.times[trKey(v.c,v.d)];
+  const todo=list.filter(x=>!x.skip),over=todo.length>0&&!trNextUp(list),sets=trTicked(list),t=b.times[trKey(v.c,v.d)];
   const partners=trUnits(b,v.c,v.d).find(u=>u.includes(q.s)).filter(s=>s!==q.s).map(s=>list.find(x=>x.s===s).ex.name);
   const step=(n,label,pri,can)=>`<button class="btn${pri?' pri':''}" data-a="focusStep" data-n="${n}"${can?'':' disabled'}>${label}</button>`;
   return `<div class="focus"><div class="fhead"><div class="micro">Cycle ${v.c+1} · ${esc(trDay(b,v.c,v.d).name)} · ${at+1} of ${list.length}</div><button class="btn sm${over?' pri':''}" data-a="focusOff">Close</button></div>`
-    +`<div class="fdots" aria-hidden="true">${list.map(x=>`<i class="${x.s===q.s?'on':x.skip||x.done>=x.need?'done':''}"></i>`).join('')}</div>`
+    +`<div class="fdots" aria-hidden="true">${list.map(x=>`<i class="${x.s===q.s?'on':x.skip||trRow(x)===undefined?'done':''}"></i>`).join('')}</div>`
     +(over?`<div class="card fdone" role="status"><h2>Workout done</h2><p class="ans">${plural(sets,'set')}${t?' · '+plural(Math.round((t.end-t.start)/6e4),'minute'):''}</p></div>`:'')
     +exCard(b,q,null,{with:partners.join(' and ')})
     +`<div class="fnav"><div>${step(-1,'Previous',false,at>0)}${step(1,'Next',!over,at<list.length-1)}</div></div></div>`;
@@ -2516,7 +2516,7 @@ function vTrain(){
   const text=nx?`Next: ${esc(nx.ex.name)}, set ${i+1} of ${nx.rows}. ${did} of ${total} sets logged.`+since
     :todo.length?`Day done: ${plural(ticked,'set')} logged.`+since:'Every exercise on this day is skipped.';
   const main=nx?['Go to next set',`data-a="trGo" data-s="${nx.s}" data-i="${i}"`]:trAfter(b,v)?['Open the next day','data-a="trNext"']:null;
-  const chip=(x,d)=>{const l=trSlots(b,v.c,d),full=trDone(l)&&l.some(q=>!q.skip);
+  const chip=(x,d)=>{const l=trSlots(b,v.c,d),full=!trNextUp(l)&&l.some(q=>!q.skip);
     return `<button class="daypick${full?' full':''}${d===v.d?' on':''}" data-a="trPick" data-d="${d}" aria-pressed="${d===v.d}"><span class="micro">${esc(x.tag||'Day '+(d+1))}${full?' ✓':''}</span>${esc(x.short||x.name)}</button>`};
   const arrow=(n,label,sign)=>`<button class="btn round" data-a="trCycle" data-n="${n}" aria-label="${label}"${p.cycles[v.c+n]?'':' disabled'}>${sign}</button>`;
   const units=trUnits(b,v.c,v.d),moves={};
