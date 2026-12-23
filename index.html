@@ -1066,9 +1066,13 @@ function fromMeso(p,m){
 function fillBlock(old,add){
   const at=x=>trKey(x.cycle,x.day,x.slot,x.set), blank=x=>!x.done&&x.weight==null&&x.reps==null;
   const held=new Set(old.sets.filter(x=>!blank(x)).map(x=>trKey(x.cycle,x.day,x.slot))); // slots already logged here
-  const join=(mine,theirs)=>{
+  const join=(mine,theirs,here=()=>false)=>{
     const out=[...mine],seen=new Map(out.map((x,i)=>[at(x)+'|'+x.exercise,i]));
-    for(const x of theirs){const k=at(x)+'|'+x.exercise,i=seen.get(k);if(i===undefined)seen.set(k,out.push(x)-1);else if(blank(out[i]))out[i]=x}
+    for(const x of theirs){
+      const k=at(x)+'|'+x.exercise,i=seen.get(k);
+      if(i!==undefined){if(blank(out[i]))out[i]=x}
+      else if(!here(x))seen.set(k,out.push(x)-1);
+    }
     return out;
   };
   const under=key=>({...add[key],...old[key]});
@@ -1078,22 +1082,34 @@ function fillBlock(old,add){
     return out};
   const times=under('times');
   for(const[k,t]of Object.entries(add.times))if(times[k].start===t.start&&t.end>times[k].end)times[k]=t; // the same workout, gone on longer
-  const sets=join(old.sets,add.sets);
+  // a set brought in before (no tick time) is the same set although the program now names another exercise for its slot
+  const broughtIn=x=>old.sets.some(y=>y.at===undefined&&at(y)===at(x)&&y.weight===x.weight&&y.reps===x.reps&&y.done===x.done&&y.date===x.date);
+  const sets=join(old.sets,add.sets,broughtIn);
   // a set the program had no place for, placed now that a newer program has one, is not listed twice
   const placed=x=>sets.some(y=>at(y)===at(x)&&(!x.exercise||y.exercise===x.exercise)&&y.weight===x.weight&&y.reps===x.reps&&y.done===x.done);
   const unfit=join(old.unfit||[],add.unfit).filter(x=>!placed(x));
-  return {...old,sets,...(unfit.length?{unfit}:{}),times,cycle:old.sets.length?old.cycle:add.cycle,
+  const next={...old,sets,unfit,times,cycle:old.sets.length?old.cycle:add.cycle,
     skips:unlogged('skips'),swaps:unlogged('swaps'),order:under('order'),rest:under('rest'),steps:under('steps'),
     warmTicks:ticks('warmTicks'),generalTicks:ticks('generalTicks'),warmCounts:under('warmCounts')};
+  if(!unfit.length)delete next.unfit;
+  return next;
 }
-/* the parts of a Fuel backup that are food and weight. Only fields Fuel knows are taken from its settings,
-   so nothing such as a sync address can come in */
-const FOOD_PARTS=['v','foods','meals','days','log','weights','health','body'];
+/* what a Fuel backup brings: food and weight, with its daily targets. The profile, the settings and the backup date
+   stay this phone's own. Only fields Fuel knows are taken from the targets */
+const FOOD_PARTS=['foods','meals','days','log','weights','health','body'];
 function foodOf(data){
-  const d=seed(),out={};
-  for(const k of FOOD_PARTS)if(data[k]!==undefined)out[k]=data[k];
-  for(const k of ['targets','profile','settings','meta'])out[k]=Object.fromEntries(Object.entries(data[k]).filter(([f])=>hasKey(d[k],f)));
+  const d=seed().targets,out={targets:Object.fromEntries(Object.entries(data.targets).filter(([f])=>hasKey(d,f)))};
+  for(const k of FOOD_PARTS)out[k]=data[k];
   return out;
+}
+/* how the daily targets would change, in words. null when they stay */
+function targetChange(next){
+  const T=S.targets,U=next.targets;
+  if(Object.keys({...T,...U}).every(k=>T[k]===U[k]))return null;
+  const kcal=n=>fmt(n)+' kcal',g=n=>fmt(n)+' g',kg=n=>n?r1(toDisp(n))+' '+wUnit():'none';
+  const changed=[['Calories','kcal',kcal],['Protein','p',g],['Carbs','c',g],['Fat','f',g],['Goal weight','goalKg',kg]]
+    .filter(([,k])=>T[k]!==U[k]).map(([word,k,say])=>` ${word}: ${say(T[k])} now, ${say(U[k])} after.`);
+  return 'Your daily targets change to those in your Fuel backup.'+changed.join('');
 }
 /* the data as it would be with the files brought in. Nothing on the phone changes here */
 function bringNext(fuel,groups){
@@ -1156,8 +1172,12 @@ async function bringIn(files){
     return {title:b.program.name,here:here[2],rows:OLD_ROWS.map((l,i)=>[l,file[i],here[i],after[i]])}});
   if(fuel)tables.push({title:'Food and weight',rows:COUNTS.filter(([,,rare])=>!rare).map(([l,n])=>[l,n(fuel),n(S),n(next)])});
   const same=tables.every(t=>t.rows.every(([,file,,after])=>file===after));
+  const targets=fuel&&targetChange(next);
+  const kept=fuel&&['profile','settings'].some(k=>Object.keys(seed()[k]).some(f=>fuel[k][f]!==S[k][f]));
   const notes=[
-    fuel&&COUNTS.slice(0,3).some(([,n])=>n(S))?['warn','Your Fuel backup replaces the food and weight on this phone.']:null,
+    fuel&&FOOD_PARTS.some(k=>JSON.stringify(S[k])!==JSON.stringify(next[k]))?['warn','Your Fuel backup replaces the food and weight on this phone.']:null,
+    targets?['warn',targets]:null,
+    kept?['','This phone keeps its own profile and settings, not those in your Fuel backup.']:null,
     tables.some(t=>t.here)?['','Sets already on this phone stay as they are.']:null,
     fuel&&fuel.training?['','Training in the Fuel backup is not brought in.']:null];
   askReplace({next,why:'before bringing in old data',title:'Bring in old data',micro:'Backup',ok:'Bring in my data',
@@ -1175,11 +1195,16 @@ function keptFilesHTML(){
   const l=ui.kept||[];
   return l.length?`<div class="sec">${sech('Original files')}<div class="card list">${l.map(f=>`<div class="row"><span class="nm">${esc(f.name)}<small>${esc(f.kind)} · added ${shortDate(ymd(new Date(f.t)))}</small></span><button class="btn sm" data-a="saveOld" data-k="${esc(f.k)}">Save original file</button></div>`).join('')}</div><p class="note under">Exact copies, kept on this phone. Erase all data does not delete them.</p></div>`:'';
 }
+function swappedFor(b,x){ // the exercise a set not in the program was swapped to, by name where a program knows it
+  if(!x.exercise)return '';
+  const p=[b,...Object.values(blocks())].map(y=>y.program).find(p=>hasKey(p.exercises,x.exercise));
+  return '<br>Swapped for '+(p?esc(p.exercises[x.exercise].name):'an exercise your programs do not name');
+}
 function unfitHTML(){ // the sets the program has no place for, per block
   const cards=Object.values(blocks()).filter(b=>(b.unfit||[]).length).map(b=>{
     const all=[...b.unfit].sort((x,y)=>x.cycle-y.cycle||x.day-y.day||x.slot-y.slot||x.set-y.set),key='unfit:'+b.program.block,more=moreRows(key,all.length,'sets');
     return `<div class="card list">${blockHead(b)}${more}`+all.slice(more?-LIFT_ROWS:0).map(x=>
-      `<div class="row"><span class="nm">Cycle ${x.cycle+1} · Day ${x.day+1} · Exercise ${x.slot+1}<small>Set ${x.set+1} · ${x.date?shortDate(x.date):'No date'} · ${x.done?'ticked':'not ticked'}<br>${x.weight==null?'No weight':r2(toDisp(x.weight))+' '+wUnit()} · ${x.reps==null?'no reps':plural(x.reps,'rep')}</small></span></div>`).join('')+'</div>';
+      `<div class="row"><span class="nm">Cycle ${x.cycle+1} · Day ${x.day+1} · Exercise ${x.slot+1}<small>Set ${x.set+1} · ${x.date?shortDate(x.date):'No date'} · ${x.done?'ticked':'not ticked'}<br>${x.weight==null?'No weight':r2(toDisp(x.weight))+' '+wUnit()} · ${x.reps==null?'no reps':plural(x.reps,'rep')}${swappedFor(b,x)}</small></span></div>`).join('')+'</div>';
   });
   return cards.length?`<div class="sec">${sech('Not in this program')}<div class="stack">${cards.join('')}</div></div>`:'';
 }

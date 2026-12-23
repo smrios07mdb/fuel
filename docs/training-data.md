@@ -240,8 +240,8 @@ A set goes to `unfit` when the program has no such cycle, day or slot, or does n
 
 ### What bringing in changes
 
-- A tracker backup fills only the training of its block. A set already on the phone stays; a blank one is filled. Sets match by cycle, day, slot, set and exercise, so the same file twice adds nothing.
-- A Fuel backup replaces food and weight, and nothing else: not training, and no field Fuel does not have.
+- A tracker backup fills only the training of its block. A set already on the phone stays; a blank one is filled. Sets match by cycle, day, slot, set and exercise, so the same file twice adds nothing. A set brought in before, with the same load, reps, tick and date, also matches when the program now names another exercise for its slot.
+- A Fuel backup replaces food, weight and the daily targets. The phone keeps its own profile, settings, backup date and training.
 - Two backups of one block read as one. Where both have a workout or an exercise, the newer one's stands.
 - An exact copy of each file is kept in IndexedDB (`fuel-files`), apart from the data and the snapshots. Erase all data leaves it.
 

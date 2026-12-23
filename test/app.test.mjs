@@ -1517,3 +1517,67 @@ test('nothing comes in when no copy of the files can be kept', async () => {
   assert.match(text(app, '#toast'), /No copy of your files could be kept\. Nothing was changed\./);
   assert.deepEqual(block(app, 'made-up-b').sets, []);
 });
+
+test('a set that had no place is counted once after a program that has one is loaded', async () => {
+  const { app } = await oldPhone();
+  await chooseOld(app, [TEXT_A]);
+  await bringInOld(app);
+  assert.equal(block(app, 'made-up-a').unfit.length, 1);
+
+  const longer = JSON.parse(PROGRAM_A);
+  while (longer.cycles.length < 8) longer.cycles.push({ plan: 'usual' });
+  await loadProgram(app, JSON.stringify(longer));
+  await chooseOld(app, [TEXT_A]);
+  assert.deepEqual(tables(app)['Made-up block A'].Sets, [7, 7, 7]);
+  assert.deepEqual(tables(app)['Made-up block A']['Not in this program'], [0, 1, 0]);
+  await bringInOld(app);
+  const a = block(app, 'made-up-a');
+  assert.equal(a.sets.length, 7);
+  assert.equal(a.unfit, undefined);
+  assert.doesNotMatch(app.screen(), /Not in this program/);
+});
+
+test('the same file adds nothing after the program changes the exercise in a slot', async () => {
+  const { app } = await oldPhone();
+  await chooseOld(app, [TEXT_A]);
+  await bringInOld(app);
+  const sets = () => block(app, 'made-up-a').sets.map(x => [x.cycle, x.day, x.slot, x.set, x.exercise, x.weight]);
+  const was = sets();
+
+  const changed = JSON.parse(PROGRAM_A);
+  changed.plans.usual[0].slots[0].exercise = 'sofa-lift';
+  await loadProgram(app, JSON.stringify(changed));
+  await chooseOld(app, [TEXT_A]);
+  assert.deepEqual(tables(app)['Made-up block A'].Sets, [7, 7, 7]);
+  assert.deepEqual(tables(app)['Made-up block A']['Exercise logs'], [5, 5, 5]);
+  assert.match(app.sheet(), /After matches your files on every row/);
+  await bringInOld(app);
+  assert.deepEqual(sets(), was);
+});
+
+test('a Fuel backup leaves this phone’s settings, profile and backup date, and says what targets change', async () => {
+  const { app } = await oldPhone();
+  app.run(`S.settings.usdaKey='made-up-own-key';S.settings.unit='kg';S.profile.age=44;S.profile.heightCm=181;S.meta.lastBackup=${at(15)};save()`);
+  const own = () => app.json('[S.settings, S.profile, S.meta]'), was = own();
+  await chooseOld(app, [await fuelBackup()]);
+  assert.match(app.sheet(), /Your Fuel backup replaces the food and weight on this phone\./);
+  assert.match(app.sheet(), /Your daily targets change to those in your Fuel backup\. Calories: 2,600 kcal now, 2,150 kcal after\./);
+  assert.match(app.sheet(), /This phone keeps its own profile and settings/);
+  await replace(app);
+  for (let i = 0; i < 20; i++) await flush();
+  assert.equal(app.json('S.targets.kcal'), 2150);
+  const [settings, profile, meta] = own();
+  assert.deepEqual([settings, profile], was.slice(0, 2));
+  assert.ok(meta.lastBackup >= was[2].lastBackup, 'not the old file’s date');
+});
+
+test('the list of sets not in the program names the exercise a set was swapped to', async () => {
+  const { app } = await oldPhone();
+  const swapped = { ...MESO_B, swap: { '0|0|0': 'wobble-press', '0|1|0': 'no-such-lift' } };
+  await chooseOld(app, [JSON.stringify(swapped)]);
+  await bringInOld(app);
+  // one swap the other block names, one no program knows
+  assert.match(app.screen(), /Swapped for Wobble press/);
+  assert.match(app.screen(), /Swapped for an exercise your programs do not name/);
+  assert.doesNotMatch(app.screen(), /no-such-lift/);
+});
