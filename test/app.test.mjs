@@ -57,8 +57,8 @@ function memoryDb() {
 }
 
 // Opens the app. Passing the same storage again is a reload on the same phone. Give fuelFiles for the iPhone app,
-// where the data is in files on the phone, and fuelWatch, where the watch's entries wait.
-function openApp(localStorage = memoryStorage(), indexedDB = undefined, fuelFiles = undefined, fuelWatch = undefined) {
+// where the data is in files on the phone, fuelWatch, where the watch's entries wait, and fuelHealth, which reads Apple Health.
+function openApp(localStorage = memoryStorage(), indexedDB = undefined, fuelFiles = undefined, fuelWatch = undefined, fuelHealth = undefined) {
   const listeners = {}, elements = new Map(), app = { localStorage, clipboard: '', shared: null, reading: null };
   const element = () => {
     const classes = new Set();
@@ -88,7 +88,7 @@ function openApp(localStorage = memoryStorage(), indexedDB = undefined, fuelFile
       hidden: false, body: element(), querySelector: find, querySelectorAll: () => [], createElement: element,
       addEventListener: (type, fn) => (listeners[type] ||= []).push(fn),
     },
-    window: { scrollTo() {}, ...(fuelFiles && { fuelFiles }), ...(fuelWatch && { fuelWatch }) },
+    window: { scrollTo() {}, ...(fuelFiles && { fuelFiles }), ...(fuelWatch && { fuelWatch }), ...(fuelHealth && { fuelHealth }) },
     location: { protocol: 'file:' },
     navigator: {
       clipboard: { readText: async () => app.clipboard },
@@ -2602,4 +2602,148 @@ test('the pack holds the targets, today, the meals and the days left, as the pag
   assert.match(press.target, /^Target: /);
   assert.deepEqual(press.rows.map(r => r.done), [true, false, false]);
   assert.deepEqual(pack.targets.train, { kcal: 2900, p: 190, c: 366, f: 75 });
+});
+
+// Apple Health in the iPhone app. The test is the phone: it notes what day each read starts at and answers it. Made up.
+const healthPhone = () => {
+  const phone = { asked: [], read: since => phone.asked.push(since) };
+  return phone;
+};
+const healthApp = (phone, storage = memoryStorage()) => openApp(storage, undefined, undefined, undefined, phone);
+const answer = (app, days = [], workouts = [], ok = true) => app.context.window.fuelHealthRead(JSON.stringify({ ok, days, workouts }));
+const NO_HEALTH = 'No Health data found. Check Settings, Health, Data Access.';
+function madeHealth(app) {
+  const t = app.run('today()'), y = app.run('addDays(today(),-1)');
+  return {
+    t, y,
+    days: [{ k: y, active: 612.4, resting: 1890.2 }, { k: t, active: 90, resting: 700, kg: 81.6466, fat: 18.24, lean: 66.4 }],
+    workouts: [{ day: y, name: 'Running', min: 32.2, kcal: 310.4 }, { day: y, name: 'Walking', min: 10 }],
+  };
+}
+const healthData = app => app.json('({health:S.health,weights:S.weights,body:S.body,workouts:S.workouts})');
+
+test('Connect Apple Health reads 30 days, and weight and yesterday’s burn appear without pasting', async () => {
+  const phone = healthPhone(), app = healthApp(phone);
+  assert.deepEqual(phone.asked, [], 'nothing is asked before Connect');
+  await app.tap('tab', { t: 'settings' });
+  await app.tap('sp', { p: 'health' });
+  assert.match(app.screen(), />Connect Apple Health</);
+  await app.tap('healthRead');
+  assert.deepEqual(phone.asked, [app.run('addDays(today(),-30)')]);
+  assert.match(app.screen(), /Reading Apple Health/);
+
+  const { t, y, days, workouts } = madeHealth(app);
+  answer(app, days, workouts);
+  assert.deepEqual(healthData(app), {
+    health: { [y]: { active: 612, resting: 1890 } }, // today is not finished, so no burn for it
+    weights: { [t]: 81.647 },
+    body: { [t]: { fat: 18.2, lean: 66.4 } },
+    workouts: { [y]: [{ name: 'Running', min: 32, kcal: 310 }, { name: 'Walking', min: 10 }] },
+  });
+  assert.match(app.screen(), /Apple Health was last read \w{3} \d+, /);
+  assert.match(app.screen(), />Read now</);
+  assert.doesNotMatch(app.screen(), /Shortcut steps|Paste from Health/);
+  await app.tap('tab', { t: 'today' });
+  assert.match(app.screen(), /Health in/);
+  assert.doesNotMatch(app.screen(), /Paste from Health/);
+});
+
+test('reading twice gives the same numbers and counts, and a later read looks back 7 days', async () => {
+  const phone = healthPhone(), storage = memoryStorage(), app = healthApp(phone, storage);
+  await app.tap('paste'); // any tap, so the page is up
+  app.run('A.healthRead()');
+  const { days, workouts } = madeHealth(app);
+  answer(app, days, workouts);
+  const first = healthData(app), saved = storage.getItem('fuel.v1');
+
+  app.run('A.healthRead()');
+  assert.equal(phone.asked[1], app.run('addDays(today(),-7)'));
+  answer(app, days, workouts);
+  assert.deepEqual(healthData(app), first);
+  assert.equal(storage.getItem('fuel.v1'), saved, 'nothing changed, so nothing was saved');
+
+  // Opened again: the app reads by itself, from the last read that was saved.
+  const again = healthApp(phone, storage);
+  assert.equal(phone.asked[2], again.run('addDays(today(),-7)'));
+  answer(again, days, workouts);
+  assert.deepEqual(healthData(again), first);
+  // and again on coming back to the front
+  again.context.document.hidden = false;
+  again.fire('visibilitychange');
+  assert.equal(phone.asked.length, 4);
+});
+
+test('a day Health changed or deleted is brought up to date', async () => {
+  const phone = healthPhone(), app = healthApp(phone);
+  app.run('A.healthRead()');
+  const { y, days, workouts } = madeHealth(app);
+  answer(app, days, workouts);
+  app.run('A.healthRead()');
+  answer(app, [{ k: y, active: 700, resting: 1890 }], []);
+  assert.deepEqual(app.json(`S.health['${y}']`), { active: 700, resting: 1890 });
+  assert.deepEqual(app.json('S.workouts'), {});
+});
+
+test('workout energy does not change the day’s burn, and Energy lists the workouts', async () => {
+  const phone = healthPhone(), app = healthApp(phone);
+  app.run('A.healthRead()');
+  const { y, days } = madeHealth(app);
+  answer(app, days, []);
+  const burn = () => app.json(`[healthTotal('${y}'),tdee().health7]`);
+  const before = burn();
+  app.run('A.healthRead()');
+  answer(app, days, [{ day: y, name: 'Running <b>', min: 32, kcal: 310 }]);
+  assert.deepEqual(burn(), before);
+  assert.deepEqual(before, [2502, 2502]);
+  await app.tap('tab', { t: 'progress' });
+  app.run(`A.pv({v:'charts'})`);
+  assert.match(app.screen(), /Their energy is already in the day’s burn\. It is never added again\./);
+  assert.match(app.screen(), /Running &lt;b&gt;<small>\w{3} \d+ · 32 min<\/small><\/span><span class="k">310<small>kcal/);
+});
+
+test('a number typed by hand stays unless Health has one for that day', async () => {
+  const phone = healthPhone(), app = healthApp(phone);
+  const { t, y } = madeHealth(app), older = app.run('addDays(today(),-2)');
+  app.run(`S.health['${older}']={active:500,resting:1700};S.health['${y}']={active:1,resting:1};S.weights['${older}']=80;save()`);
+  app.run('A.healthRead()');
+  answer(app, [{ k: y, active: 612 }, { k: t, kg: 81 }]);
+  assert.deepEqual(app.json('S.health'), { [older]: { active: 500, resting: 1700 }, [y]: { active: 612, resting: 1 } });
+  assert.deepEqual(app.json('S.weights'), { [older]: 80, [t]: 81 });
+});
+
+test('with no data the app says where to look, and the next read asks for 30 days again', async () => {
+  const phone = healthPhone(), app = healthApp(phone);
+  await app.tap('tab', { t: 'settings' });
+  await app.tap('sp', { p: 'health' });
+  await app.tap('healthRead');
+  answer(app);
+  assert.equal(text(app, '#toast').includes(NO_HEALTH), true);
+  assert.match(app.screen(), new RegExp(NO_HEALTH.replaceAll('.', '\\.')));
+  await app.tap('healthRead');
+  assert.equal(phone.asked[1], app.run('addDays(today(),-30)'));
+
+  answer(app, [], [], false);
+  assert.match(text(app, '#toast'), /Apple Health could not be read\. Try again\./);
+});
+
+test('a backup carries the workouts and not the time of the last read', async () => {
+  const phone = healthPhone(), app = healthApp(phone);
+  app.run('A.healthRead()');
+  const { days, workouts } = madeHealth(app);
+  answer(app, days, workouts);
+  const backup = app.json('backupData()');
+  assert.equal(backup.healthRead, undefined);
+  assert.deepEqual(backup.workouts, app.json('S.workouts'));
+  assert.ok(app.run(`readData(${JSON.stringify(JSON.stringify(backup))})`));
+  backup.workouts = { '2020-01-02': [{ name: 4, min: 1 }] };
+  assert.equal(app.run(`readData(${JSON.stringify(JSON.stringify(backup))})`), null);
+});
+
+test('the web page keeps the Shortcut steps and Paste from Health', async () => {
+  const app = openApp();
+  await app.tap('tab', { t: 'settings' });
+  await app.tap('sp', { p: 'health' });
+  assert.match(app.screen(), /Shortcut steps/);
+  assert.match(app.screen(), />Paste from Health</);
+  assert.doesNotMatch(app.screen(), /Connect Apple Health|Read now/);
 });

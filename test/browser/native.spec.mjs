@@ -19,11 +19,13 @@ const logged = text => Object.values(JSON.parse(text).log).flatMap(d => d.entrie
 // The files on a made-up phone. Opening another app on the same ones is closing and opening it again.
 // A key in `unreadable` is a file that is there but cannot be read.
 // inbox: the entries from the watch that wait. pack: the last one the page made for the watch.
-const newPhone = files => ({ files: new Map(Object.entries(files || {})), unreadable: new Set(), failWrites: false, writes: 0, previous: null, screenOn: false, inbox: [], pack: null });
+// asked: the day each read of Apple Health starts at.
+const newPhone = files => ({ files: new Map(Object.entries(files || {})), unreadable: new Set(), failWrites: false, writes: 0, previous: null, screenOn: false, inbox: [], pack: null, asked: [] });
 
 async function openApp(context, phone = newPhone()) {
   context.on('dialog', dialog => {
-    const { fuel, key, value, keepPrevious, on, ids, pack } = JSON.parse(dialog.message());
+    const { fuel, key, value, keepPrevious, on, ids, pack, since } = JSON.parse(dialog.message());
+    if (fuel === 'health') { phone.asked.push(since); return dialog.accept('{"ok":true}'); }
     if (fuel === 'awake') { phone.screenOn = on; return dialog.dismiss(); }
     if (fuel === 'waiting') return dialog.accept(JSON.stringify({ ok: true, entries: phone.inbox }));
     if (fuel === 'added') { phone.inbox = phone.inbox.filter(text => !ids.includes(JSON.parse(text).id)); return dialog.accept('{"ok":true}'); }
@@ -261,4 +263,84 @@ test('Backup lists what the watch sent that cannot be added yet, and fits the sc
   await expect.poll(() => phone.inbox.length).toBe(0);
   await expect(app).not.toContainText('From your watch');
   await expect.poll(() => phone.pack.program?.days.length).toBeGreaterThan(0);
+});
+
+// Apple Health. The clock stands at noon on 2030-01-15. The app answers a read later, as here. All numbers are made up.
+const healthRead = (page, days = [], workouts = []) => page.evaluate(reply => window.fuelHealthRead(reply), JSON.stringify({ ok: true, days, workouts }));
+const DAYS = [{ k: '2030-01-14', active: 612, resting: 1890 }, { k: '2030-01-15', kg: 81.6, fat: 18.2, lean: 66.4 }];
+const WORKOUTS = [{ day: '2030-01-14', name: 'Running', min: 32, kcal: 310 }];
+const NO_HEALTH = 'No Health data found. Check Settings, Health, Data Access.';
+
+async function openHealth(page) {
+  await tab(page, 'Settings');
+  await page.getByRole('button', { name: /^Apple Health/ }).click();
+}
+// The floor every screen keeps: no sideways scroll, and buttons a finger can hit.
+async function fits(page, name) {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  for (const b of await page.locator('#app button.btn:visible').all())
+    expect((await b.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage: true });
+}
+
+test('Connect Apple Health brings weight and yesterday’s burn in without pasting', async ({ context }) => {
+  const phone = newPhone();
+  const page = await openApp(context, phone);
+  // An earlier weigh-in, so Today says today's is missing. Its button was Paste from Health.
+  await page.evaluate(() => { S.weights['2030-01-13'] = 82; save(); render(); });
+  await expect(button(page.locator('#app'), 'Read now')).toBeVisible();
+  await expect(page.locator('#app')).not.toContainText('Paste from Health');
+  await openHealth(page);
+  const app = page.locator('#app');
+  await expect(app).not.toContainText('Shortcut');
+  await fits(page, 'health-connect');
+  await button(app, 'Connect Apple Health').click();
+  await expect.poll(() => phone.asked).toEqual(['2029-12-16']);
+  await healthRead(page, DAYS, WORKOUTS);
+  await expect(app).toContainText('Apple Health was last read Jan 15, 12:00 PM.');
+  await expect(button(app, 'Read now')).toBeVisible();
+  await expect(page.locator('#toast')).toContainText('Imported 1 day of burn, 1 weigh-in and 1 body reading');
+  await fits(page, 'health-read');
+
+  await tab(page, 'Today');
+  await expect(page.locator('.okline')).toContainText('2,502 kcal burned Jan 14 · 179.9 lb on Jan 15');
+
+  await tab(page, 'Progress');
+  await button(page.locator('#app'), 'Charts').click();
+  const energy = page.locator('#energy');
+  await expect(energy).toContainText('Their energy is already in the day’s burn. It is never added again.');
+  await expect(energy.locator('.row')).toHaveText('RunningJan 14 · 32 min310kcal');
+  await expect(energy).toContainText('2,502 kcal · 1 day');
+  await fits(page, 'progress-energy');
+
+  // Back to the front: it reads again, from a week before the last read, and nothing moves.
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect.poll(() => phone.asked).toEqual(['2029-12-16', '2030-01-08']);
+  await healthRead(page, DAYS, WORKOUTS);
+  await expect(energy.locator('.row')).toHaveCount(1);
+  expect(Object.keys(JSON.parse(phone.files.get('fuel.v1')).health)).toEqual(['2030-01-14']);
+});
+
+test('with no Health data the app says where to look', async ({ context }) => {
+  const phone = newPhone();
+  const page = await openApp(context, phone);
+  await openHealth(page);
+  await button(page.locator('#app'), 'Connect Apple Health').click();
+  await healthRead(page);
+  await expect(page.locator('#leadp')).toHaveText(NO_HEALTH);
+  await expect(page.locator('#toast')).toHaveText(NO_HEALTH);
+  await fits(page, 'health-none');
+});
+
+test('a long list of workouts shows 8 and then all', async ({ context }) => {
+  const page = await openApp(context);
+  await openHealth(page);
+  await button(page.locator('#app'), 'Connect Apple Health').click();
+  await healthRead(page, DAYS, Array.from({ length: 12 }, () => WORKOUTS[0]));
+  await tab(page, 'Progress');
+  await button(page.locator('#app'), 'Charts').click();
+  const rows = page.locator('#energy .row:not(.rm)');
+  await expect(rows).toHaveCount(8);
+  await button(page.locator('#energy'), 'Show all 12 workouts').click();
+  await expect(rows).toHaveCount(12);
 });
