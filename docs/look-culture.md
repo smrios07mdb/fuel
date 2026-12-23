@@ -1,0 +1,71 @@
+# The look: Riptide Culture
+
+Sergio approved this on Dec 23, 2026: Riptide, drawn with shapes from a biology lab. It is a nod to mTOR, the switch in a cell that turns on muscle growth. It is not built yet. `docs/look.md` stays the rule until the task that builds this look changes it.
+
+Everything in `docs/look.md` still holds (colours, text pairs, fonts, borders, hard shadows, tap size) except the four changes listed at the end.
+
+Pictures are in `docs/look-culture/`. All exercises, meals and numbers in them are made up.
+
+| Picture | Shows |
+| --- | --- |
+| `look-sheet.png` | every piece on one sheet |
+| `today-switch-off.png`, `today-switch-on.png` | Today before and after the last meal of the day |
+| `log-a-meal.png` | the meal sheet |
+| `workout-rest.png` | a workout with the rest bar |
+| `progress.png` | the week and two charts |
+| `watch-today.png` | the watch, black look, 211 by 257 points |
+| `logo-ideas.png` | four icon ideas; Sergio chose A, the cell |
+
+`docs/look-culture/source/gen.py` draws every screen and holds the exact shapes, sizes and SVG paths. Read it before you build a piece. `logo.py` draws the icons.
+
+## The idea
+
+The app is a cell. Three signals turn on the mTOR switch:
+
+| Signal | Is in when |
+| --- | --- |
+| Lift | today's workout is done. On a rest day it counts as in. |
+| Protein | protein eaten reaches the day's target |
+| Energy | kcal eaten reaches 85% of the day's target |
+
+The 85% line and the rest day rule are the designer's guesses. Ask Sergio before you ship them.
+
+Under the signals, one sentence says how many are in and what to do next, for example "1 of 3 signals in. Add the chicken rice bowl to send the other two." With all three in: "3 of 3 signals in. The switch is on. Tor is building."
+
+## The pieces
+
+| Piece | What it is | Where |
+| --- | --- | --- |
+| Cell | The violet hero block becomes a wobbly shape. Its edge is a 10px ink line with a row of small violet tint dots on it, and the card shadow. | Today |
+| Protein chain | 19 beads on a line, one bead per 10 g of the protein target, rounded down. Lime when eaten, violet when not. Beads sit 3px up and down in turn. | inside the cell |
+| Energy bar | The kcal meter, 22px tall, filled aqua with thin slanted ink lines. | inside the cell |
+| mTOR switch | A pill switch, 84 by 36. Off: violet tint, knob left, "OFF". On: lime, knob right, "ON". It shows a state. It is not a button. | inside the cell, on a white rounded shape |
+| Signal lamps | Three rows. In: a lime dot with a solid ink border. Not in: a white dot with a dashed border, and how much is left. | beside the switch |
+| Tor | The mascot, a round cell with a face. Dozing and violet tint while the switch is off. Lime, awake, arms up when it is on. | above the switch, the meal sheet, the watch |
+| Muscle fibre | Sets as blocks in a row: lime with thin ink stripes when done, dashed when not. | Today's workout card, top of a workout |
+| Meal molecule | Three joined circles with P, C and F inside. A bigger circle means more grams. | every meal and food row |
+| Petri dish | A double ring. Holds one number that stands alone, or fills from the bottom as a day's food nears its target. | weight on Today, the seven days on Progress |
+| Lab sticker | A small label, DM Mono 12, 2px ink border, 4px corners, tilted 2 or 3 degrees. Names a card ("FIG. 1") or points at the next best step ("FLIPS THE SWITCH"). At most one per card. | card corners, the meal sheet |
+| Rest dots | Seven dots that fill aqua as the rest runs, with "Recharging." before the next set. | the rest bar |
+| Graph paper | A faint dot grid on the page ground, and a faint grid behind charts. | every screen |
+| Tab icons | Today a cell, Foods a flask, Train two atoms joined like a dumbbell, Progress a DNA twist. Settings is unchanged. | tab bar |
+| Plus button | Lime, with a ring of ink dots inside its edge. | tab bar |
+
+"FLIPS THE SWITCH" goes on the one food in the list that would bring in every missing signal. If none would, no sticker.
+
+## The logo
+
+The wordmark is "mTOR" in Bricolage Grotesque 800. The O is a lime cell with a ring of light dots on its ink edge and a violet nucleus, up and right of centre.
+
+The app icon is that cell alone on violet: `docs/look-culture/logo/mtor-app-icon-1024.png` (square, the phone rounds it) and the two SVG files beside it.
+
+## The watch
+
+Black look: the ring around "kcal left" is the cell edge, aqua for eaten on violet, with black dots on it. Tor and "1 of 3 signals in" sit under it. The light look and the other watch screens are not drawn; carry the pieces over the same way.
+
+## What changes in docs/look.md when this is built
+
+1. Meal molecules colour protein lime, carbs aqua and fat sun. Today the rule says never to tell them apart by colour. The letter inside each circle still says which is which, so colour is never the only sign.
+2. Lime also means a signal that is in, and aqua also fills the rest dots.
+3. The pictures use a few sizes off the six-size scale (44, 32, 26, 22). Build them at the nearest size on the scale: 40, 28, 28, 20.
+4. Tor and the switch change state with no animation, like everything else, unless Sergio asks for one.
