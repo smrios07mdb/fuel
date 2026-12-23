@@ -496,27 +496,31 @@ function seed(){
     settings:{unit:'lb',usdaKey:'',branded:false}};
 }
 let S,fresh=false,snapT=0;
+/* The iPhone app keeps the data in files on the phone, which the watch can be sent: there window.fuelFiles is set
+   (apple/Phone/bridge.js), with the same three calls as browser storage. A browser has none and uses its own storage.
+   The data and the notes about an unreadable copy of it go through here; small screen choices stay in localStorage */
+const store=()=>window.fuelFiles||localStorage;
 /* saved data that cannot be read is copied to its own name and never written over.
    bad = {text, k: the name it is kept under, or null if storage refused the copy}, while the bar offers it */
 const BAD=LS+'.unreadable', BAD_OPEN=BAD+'.open', BAD_DAY=BAD+'.day', BAD_SINCE=BAD+'.since', BAD_OFFER=BAD+'.offer';
 let bad=null,badDay='',badSince='',barHtml=''; // the last and the first day unreadable data was found
-function markBadDays(){try{localStorage.setItem(BAD_DAY,badDay);localStorage.setItem(BAD_SINCE,badSince)}catch(e){}}
+function markBadDays(){try{store().setItem(BAD_DAY,badDay);store().setItem(BAD_SINCE,badSince)}catch(e){}}
 function keepAside(text){
   try{
     let k=BAD,old;
-    for(let i=1;(old=localStorage.getItem(k))!==null&&old!==text;i++)k=BAD+'.'+i; // an earlier kept copy stays too
-    if(old===null)localStorage.setItem(k,text);
-    localStorage.setItem(BAD_OPEN,k);
+    for(let i=1;(old=store().getItem(k))!==null&&old!==text;i++)k=BAD+'.'+i; // an earlier kept copy stays too
+    if(old===null)store().setItem(k,text);
+    store().setItem(BAD_OPEN,k);
     return k;
   }catch(e){return null}
 }
-function closeBad(){bad=null;try{localStorage.removeItem(BAD_OPEN)}catch(e){}showBar()} // the kept copy itself stays
+function closeBad(){bad=null;try{store().removeItem(BAD_OPEN)}catch(e){}showBar()} // the kept copy itself stays
 function keptKeys(){ // every kept copy, oldest first
-  const out=[];try{for(let k=BAD;localStorage.getItem(k)!==null;k=BAD+'.'+out.length)out.push(k)}catch(e){}return out;
+  const out=[];try{for(let k=BAD;store().getItem(k)!==null;k=BAD+'.'+out.length)out.push(k)}catch(e){}return out;
 }
 function load(){
   let raw=null,open=null,j=null;
-  try{raw=localStorage.getItem(LS);open=localStorage.getItem(BAD_OPEN)}catch(e){}
+  try{raw=store().getItem(LS);open=store().getItem(BAD_OPEN)}catch(e){}
   try{j=JSON.parse(raw)}catch(e){}
   if(j&&Array.isArray(j.foods))S=j;
   else{
@@ -524,12 +528,12 @@ function load(){
     if(raw===null)fresh=true;
     else{ // nothing is saved over it until there is a change
       bad={text:raw,k:keepAside(raw)};
-      try{badSince=localStorage.getItem(BAD_SINCE)||localStorage.getItem(BAD_DAY)||''}catch(e){}
+      try{badSince=store().getItem(BAD_SINCE)||store().getItem(BAD_DAY)||''}catch(e){}
       badDay=today();badSince=badSince||badDay;markBadDays();
     }
   }
-  try{badDay=badDay||localStorage.getItem(BAD_DAY)||'';badSince=badSince||localStorage.getItem(BAD_SINCE)||badDay}catch(e){}
-  if(!bad&&open){const text=localStorage.getItem(open);if(text!==null)bad={text,k:open}} // still unanswered from an earlier open
+  try{badDay=badDay||store().getItem(BAD_DAY)||'';badSince=badSince||store().getItem(BAD_SINCE)||badDay}catch(e){}
+  if(!bad&&open){const text=store().getItem(open);if(text!==null)bad={text,k:open}} // still unanswered from an earlier open
   normalize(S);
   if(fresh)save();
   showBar();
@@ -549,7 +553,7 @@ function save(){
   if(toast.undo){toast.undo=null;$('#toast').classList.remove('on')} // a newer change: an older undo would wipe it
   try{
     if(bad&&!bad.k&&!(bad.k=keepAside(bad.text)))throw new Error('no copy yet'); // never write over the only copy
-    localStorage.setItem(LS,JSON.stringify(S));save.ok=true;
+    store().setItem(LS,JSON.stringify(S));save.ok=true;
   }catch(e){save.ok=false}
   showBar();
   clearTimeout(snapT);snapT=setTimeout(()=>snapshot().catch(()=>{}),1500);
@@ -903,12 +907,12 @@ const snapWhen=x=>shortDate(ymd(new Date(x.t)))+', '+new Date(x.t).toLocaleTimeS
 /* the notice ends without a restore: what is on screen is saved, and the snapshots are still pointed to. With
    nothing logged, Today keeps offering one from before the damage, over reloads and after something is logged,
    until it is dismissed or the data is replaced. BAD_OFFER holds its name: later ones hold only the new data */
-function dropOffer(){ui.recover=null;try{localStorage.removeItem(BAD_OFFER)}catch(e){}}
+function dropOffer(){ui.recover=null;try{store().removeItem(BAD_OFFER)}catch(e){}}
 async function endBad(){
   closeBad();save();markBadDays();render(); // marked again: the small text just saved may have made the room
   let sn=[];try{sn=await snapList()}catch(e){}
   const offer=!hasData()&&(autoBefore(sn,badDay)||sn.find(x=>!x.k.startsWith('new-')));
-  if(offer){ui.recover=offer;try{localStorage.setItem(BAD_OFFER,offer.k)}catch(e){}render()}
+  if(offer){ui.recover=offer;try{store().setItem(BAD_OFFER,offer.k)}catch(e){}render()}
   toast(offer||!sn.length?'File saved':'File saved. Snapshots are on the Backup screen.');
 }
 function restoreSnap(rec){
@@ -2053,7 +2057,8 @@ function targetNote(){
 }
 function snapKv(){
   const sn=ui.snaps,p=ui.persisted;
-  return kv('Safe from iOS clean-up',p===true?'Yes':p===false?'Not granted':'Unknown')+kv('Snapshots here',sn===null?'Unavailable':sn&&sn.length?sn.length+', latest '+snapWhen(sn[0]):sn?'None yet':'…');
+  // that row is about a browser's storage. In the app the data is in a file, which iOS does not clean up
+  return (window.fuelFiles?'':kv('Safe from iOS clean-up',p===true?'Yes':p===false?'Not granted':'Unknown'))+kv('Snapshots here',sn===null?'Unavailable':sn&&sn.length?sn.length+', latest '+snapWhen(sn[0]):sn?'None yet':'…');
 }
 const targetLine=()=>`Your target is ${fmt(S.targets.kcal)} kcal a day${trainSays()?' and '+fmt(trainKcal())+' on training days':''}, as of ${shortDate(today())}.`;
 /* the two training day fields are one number seen two ways */
@@ -2595,7 +2600,7 @@ const SP={
     <button class="btn full" data-a="snaps">Restore a snapshot</button>
     <button class="btn full" data-a="sp" data-p="bring">Bring in old data</button>
     <p class="note">Your data lives only on this phone. Back up now opens the share sheet: choose Save to Files, then iCloud Drive.</p>
-    <p class="note">Fuel also keeps snapshots here for the last 7 days you used it, and before each erase, import or restore. Clearing Safari data or deleting the app removes them.</p>
+    <p class="note">Fuel also keeps snapshots here for the last 7 days you used it, and before each erase, import or restore. ${window.fuelFiles?'Deleting':'Clearing Safari data or deleting'} the app removes them.</p>
     ${keptSec()}
     <div style="margin-top:12px">${sech('Erase')}<button class="btn full" data-a="reset">Erase all data</button></div>
     <input type="file" id="imp" accept="application/json,.json" style="display:none">
@@ -2921,6 +2926,7 @@ function twoTap(el,key,label){if(armed===key){armed=null;return true}armed=key;e
 async function shareFile(name,text,type){
   const blob=new Blob([text],{type});
   try{const file=new File([blob],name,{type});if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file]});return 'shared'}}catch(e){if(e&&e.name==='AbortError')return false}
+  if(window.fuelFiles){toast('The share sheet did not open. Try again.');return false} // the app's web view has no download
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();return 'download';
 }
 
@@ -3091,10 +3097,10 @@ const A={
   },
   retry(){
     if(save()){render();done('Saved')}
-    else toast(bad&&!bad.k?'Still not saved. Tap Save the unreadable file first.':'Still not saved. Free up storage or turn off Private Browsing, then try again.');
+    else toast(bad&&!bad.k?'Still not saved. Tap Save the unreadable file first.':'Still not saved. Free up storage'+(window.fuelFiles?'':' or turn off Private Browsing')+', then try again.');
   },
   async saveBad(d){ // once the text is in a file it is safe: the notice ends and what is on screen is saved
-    const k=d.k,i=keptKeys().indexOf(k),text=k?localStorage.getItem(k):bad.text;
+    const k=d.k,i=keptKeys().indexOf(k),text=k?store().getItem(k):bad.text;
     const how=await shareFile('fuel-unreadable-'+today()+(i>0?'-'+(i+1):'')+'.txt',text,'text/plain');
     if(!how)return;
     if(!bad||(k&&k!==bad.k))return toast('File saved');
@@ -3105,7 +3111,7 @@ const A={
   async badOk(){if(bad&&bad.ask)await endBad()},
   delBad(d,el){
     if(!twoTap(el,'delBad','Tap again. This cannot be undone'))return;
-    keptKeys().forEach(k=>localStorage.removeItem(k));
+    keptKeys().forEach(k=>store().removeItem(k));
     if(bad&&bad.k)closeBad(); // a text that never got a copy stays, and so does its notice
     save();render();done('Unreadable data deleted');
   },
@@ -3267,7 +3273,7 @@ if('ResizeObserver' in window)new ResizeObserver(()=>document.documentElement.st
 if('ResizeObserver' in window)new ResizeObserver(()=>document.documentElement.style.setProperty('--rest',$('#rest').offsetHeight+8+'px')).observe($('#rest'));
 if(window.addEventListener)window.addEventListener('resize',()=>{if(ui.tab==='progress'&&chartWidth()!==chartW)render()}); // the chart is drawn at its real width
 (navigator.storage&&navigator.storage.persist?navigator.storage.persist().catch(()=>{}):Promise.resolve()).then(snapInfo);
-let offered='';try{offered=localStorage.getItem(BAD_OFFER)||''}catch(e){}
+let offered='';try{offered=store().getItem(BAD_OFFER)||''}catch(e){}
 if(fresh||offered)snapList().then(sn=>{const rec=offered?sn.find(x=>x.k===offered):!hasData()&&sn[0];if(rec){ui.recover=rec;if(ui.tab==='today'&&!document.body.classList.contains('sheet'))render()}}).catch(()=>{});
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
