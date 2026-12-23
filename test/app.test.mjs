@@ -2231,6 +2231,69 @@ test('the Riptide Culture watch part says how it stands to the approved watch lo
   assert.match(watch, /Ask him before you build/);
 });
 
+// docs/body.md: the Body design, and the script that drew its pictures.
+const bodyPage = read('docs/body.md');
+const bodySection = title => bodyPage.split('\n## ' + title + '\n')[1].split('\n## ')[0];
+let bodyScreens;
+function drawBody() {
+  if (bodyScreens) return bodyScreens;
+  const dir = mkdtempSync(join(tmpdir(), 'body-'));
+  try {
+    execFileSync('python3', ['-I', fileURLToPath(new URL('../docs/body/source/gen.py', import.meta.url))], { cwd: dir });
+    const names = ['Main', 'Ready', 'Week', 'Age'];
+    bodyScreens = Object.fromEntries(names.map(n =>
+      [n, readFileSync(join(dir, 'preview', n + '.html'), 'utf8').replace(/<style>[\s\S]*?<\/style>/g, '')]));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  return bodyScreens;
+}
+
+test('the Ready picture takes points off for wrist temperature only past the limit in docs/body.md', () => {
+  const limit = Number(bodyPage.match(/Wrist temperature more than ([\d.]+) degrees C from usual takes points off/)[1]);
+  const [, degrees, points] = drawBody().Ready.match(/>Wrist temperature<\/div>.*?>([+-][\d.]+)°<\/span><span class="chip"[^>]*>([+-]?\d+)</);
+  assert.ok(Number(points) < 0, points);
+  assert.ok(Math.abs(Number(degrees)) > limit, `${degrees} takes ${points}, but the limit is ${limit}`);
+});
+
+test('the watch Body block and face word in docs/body.md take the Ready band colour, readable as text', () => {
+  const bands = [...bodyPage.matchAll(/^\| [^|]+ \| (lime|sun|coral) \| ([^|]+?) \|/gm)].map(m => [m[1], m[2]]);
+  assert.equal(bands.length, 3);
+  const watch = bodySection('Watch').split('\n');
+  const block = watch.find(l => l.startsWith('- The Body screen')), face = watch.find(l => l.startsWith('- Face parts'));
+  for (const [colour, word] of bands)
+    for (const line of [block, face]) assert.ok(line.includes(`${colour} for ${word}`), `${colour} for ${word}`);
+  assert.match(block, /In Black and in Light, its band word is ink and its Load range is ink on colour/);
+  assert.match(face, /On a light face it is ink/);
+  const light = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
+    .map(c => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+    .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
+  const colours = lookColours();
+  for (const [colour] of bands)
+    for (const text of ['ink', 'ink on colour'])
+      assert.ok((light(colours[colour]) + 0.05) / (light(colours[text]) + 0.05) >= 4.5, `${text} on ${colour}`);
+});
+
+test('docs/body.md judges a day that is still counting against the usual by the same time of day', () => {
+  assert.match(drawBody().Main, />SO FAR</);
+  const usual = bodySection('Colours and chips').split('\n').find(l => l.startsWith('- "Usual"'));
+  assert.match(usual, /Steps and burn/);
+  assert.match(usual, /Until the day is over, .* by the same time of day/);
+});
+
+test('docs/body.md lists where the design leaves the phone and watch looks, and wins there', () => {
+  const intro = bodyPage.split('\n## ')[0];
+  assert.doesNotMatch(intro, /Nothing here changes/);
+  for (const words of ['docs/look.md', 'docs/watch-look.md', 'this file wins', 'coral also means Rest',
+    'sun does not only mean not synced', 'protein, carbs and fat apart by colour', 'three numbers'])
+    assert.ok(intro.includes(words), words);
+  // Any type size on a phone screen that is not one of the six in docs/look.md has to be named.
+  const six = read('docs/look.md').match(/Six sizes, in px: ([\d, ]+)\./)[1].split(', ').map(Number);
+  const drawn = Object.values(drawBody()).join('').matchAll(/font-size(?::|=")(\d+)/g);
+  for (const size of new Set([...drawn].map(m => Number(m[1]))))
+    if (!six.includes(size)) assert.ok(intro.includes(`${size} px`), `${size} px is not listed`);
+});
+
 // The iPhone app gives the page window.fuelFiles (apple/Phone/bridge.js). test/browser/native.spec.mjs runs that file.
 test('in the iPhone app the data goes to the phone’s files, and a failed write shows the Not saved bar', async () => {
   const files = memoryStorage(), browser = memoryStorage();
