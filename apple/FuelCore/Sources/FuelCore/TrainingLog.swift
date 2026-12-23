@@ -1,6 +1,7 @@
 import Foundation
 
-/// What the scores take from mTOR's own data, `fuel.json`: the ticked working sets, and the age in the profile.
+/// What the Body tab and the scores take from mTOR's own data, `fuel.json`: the ticked working sets, the weights (kg
+/// by day) and the age in the profile.
 /// Warm-up sets are kept apart in that file and are not here.
 public struct TrainingLog: Sendable {
     public struct HardSet: Equatable, Sendable {
@@ -13,8 +14,11 @@ public struct TrainingLog: Sendable {
 
     public var sets: [HardSet]
     public var age: Double?
+    public var weights: [String: Double]
 
-    public init(sets: [HardSet] = [], age: Double? = nil) { (self.sets, self.age) = (sets, age) }
+    public init(sets: [HardSet] = [], age: Double? = nil, weights: [String: Double] = [:]) {
+        (self.sets, self.age, self.weights) = (sets, age, weights)
+    }
 
     /// Throws when it is not mTOR's data: a Load without its sets would be wrong and not look it.
     public init(_ data: Data) throws {
@@ -25,6 +29,7 @@ public struct TrainingLog: Sendable {
             return HardSet(day: day, at: set.at)
         }
         age = file.profile?.age
+        weights = file.weights ?? [:]
     }
 
     private struct File: Decodable {
@@ -46,5 +51,6 @@ public struct TrainingLog: Sendable {
         }
         let training: Training?
         let profile: Profile?
+        let weights: [String: Double]?
     }
 }

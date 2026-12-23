@@ -57,6 +57,7 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
         let pack: String?
         let since: String?
         let write: HealthWrite.Request?
+        let day: String?
     }
 
     private struct Entries: Encodable {
@@ -96,6 +97,10 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
         case "scores":
             readScores()
             return #"{"ok":true}"#
+        case "body":
+            guard let day = call.day else { return #"{"ok":false}"# }
+            readBodyDay(day)
+            return #"{"ok":true}"#
         case "healthWrite":
             guard let write = call.write else { return #"{"ok":false}"# }
             writeHealth(write)
@@ -132,6 +137,17 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
                 (try? BodyScores.reply(folder: folder, calendar: HealthDays.calendar())) ?? .failed
             }.value
             await tell("fuelScores", reply)
+        }
+    }
+
+    /// One day of the Body tab.
+    private func readBodyDay(_ day: String) {
+        Task {
+            let folder = folder
+            let reply = await Task.detached {
+                (try? BodyScreen.reply(folder: folder, day: day, calendar: HealthDays.calendar())) ?? .failed(day)
+            }.value
+            await tell("fuelBody", reply)
         }
     }
 

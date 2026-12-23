@@ -142,6 +142,7 @@ private let hour = 3600.0
         read.sleep = [sleep(at(sun, 23), at(mon, 7), .inBed, phone)]
         var expected = BodyDays.Day(k: mon)
         expected.steps = 4000
+        expected.stepsByHour = [4000] + Array(repeating: 0, count: 23)
         #expect(days(read) == [expected])
         let json = String(decoding: try JSONEncoder().encode(expected), as: UTF8.self)
         for field in ["night", "hrv", "resting", "heart", "breathing", "wrist", "vo2max"] {
