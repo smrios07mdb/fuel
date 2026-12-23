@@ -65,13 +65,9 @@ The app icon is that cell alone on violet: `docs/look-culture/logo/mtor-app-icon
 
 `docs/watch-look.md` is the approved watch look, and it still holds: its screens, colours, sizes, words and buttons.
 
-`watch-today.png` is a drawing in the new look, black only: the ring around "kcal left" is the cell edge, aqua for eaten on violet, with black dots on it. Tor and "1 of 3 signals in" sit under it. The light look and the other watch screens are not drawn.
+`watch-today.png` is a drawing in the new look, black only: the ring around "kcal left" is the cell edge, aqua for eaten on violet, with black dots on it. Tor and "1 of 3 signals in" sit under it.
 
-Sergio has not decided how this drawing fits `docs/watch-look.md`. Ask him before you build any watch part, and follow `docs/watch-look.md` until he answers:
-
-1. Which screen is it? Its numbers belong to screen 1, Food. Its name, Today, is that of screen 4, which lists the workout and has Start. The drawing has no list and no button. It could also be a new screen.
-2. Which wins where they differ? The drawing has a violet ring (violet there is the rest ring and the block for kcal and protein left), "kcal left" at 38 (27 in that block), lime "40 g protein" (lime there is the next step, done and the focused box), lilac text (#D9D2F2, not one of its colours) and a dark disc inside the ring (#14102B, its colour for text).
-3. How do the pieces go on the other screens and on the light look?
+Sergio answered how this fits on Dec 23, 2026: the drawing is the top of the Food screen. `docs/look-culture-screens.md` has that answer, the other watch screens in Black and Light, and the phone screens this file does not draw.
 
 ## What changes in docs/look.md when this is built
 

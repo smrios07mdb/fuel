@@ -2226,9 +2226,10 @@ test('the Riptide Culture page lists where its pictures change docs/look.md', ()
 test('the Riptide Culture watch part says how it stands to the approved watch look', () => {
   const watch = cultureSection('The watch');
   assert.ok(watch.includes('docs/watch-look.md'));
-  // Remove the next two checks once Sergio decides and the page says what he chose.
-  assert.match(watch, /Sergio has not decided/);
-  assert.match(watch, /Ask him before you build/);
+  // Sergio decided on Dec 23: the page says what he chose and points to the file that draws it.
+  assert.match(watch, /the top of the Food screen/);
+  assert.ok(watch.includes('docs/look-culture-screens.md'));
+  assert.ok(read('docs/look-culture-screens.md').includes('the top of screen 1, Food'));
 });
 
 // docs/body.md: the Body design, and the script that drew its pictures.
