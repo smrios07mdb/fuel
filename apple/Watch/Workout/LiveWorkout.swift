@@ -41,9 +41,10 @@ final class LiveWorkout: NSObject {
         let earlier = starting
         starting = Task {
             await earlier?.value
-            // Asks the first time only.
+            // Asks the first time only. Workouts are read to see whether this one is already saved.
             try? await store.requestAuthorization(
-                toShare: [.workoutType()], read: [HKQuantityType(.heartRate), HKQuantityType(.activeEnergyBurned)])
+                toShare: [.workoutType()],
+                read: [HKQuantityType(.heartRate), HKQuantityType(.activeEnergyBurned), .workoutType()])
             guard self.id == id else { return }
             guard allowed else { return state = .off }
             if let running = try? await store.recoverActiveWorkoutSession() {
@@ -133,7 +134,11 @@ extension LiveWorkout: WorkoutHealth {
         guard HKHealthStore.isHealthDataAvailable(), allowed else { return false }
         let mine = HKQuery.predicateForObjects(withMetadataKey: HKMetadataKeySyncIdentifier, allowedValues: [id])
         let query = HKSampleQueryDescriptor(predicates: [.workout(mine)], sortDescriptors: [], limit: 1)
-        return try await !query.result(for: store).isEmpty
+        do {
+            return try await !query.result(for: store).isEmpty
+        } catch let error as HKError where error.code == .errorAuthorizationNotDetermined {
+            return false
+        }
     }
 
     func write(_ id: String, name: String, start: Date, end: Date) async throws -> Bool {

@@ -98,7 +98,10 @@ struct TrainScreen: View {
                     training.close()
                     training.open(workout)
                 }
-                if model.train({ $0.start() }) { enter() }
+                if model.train({ $0.start() }) {
+                    picked = nil
+                    enter()
+                }
             }
             .buttonStyle(PillStyle(fill: .lime))
             .handGestureShortcut(.primaryAction, isEnabled: shown)
