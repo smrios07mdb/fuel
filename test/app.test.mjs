@@ -1635,3 +1635,19 @@ test('a Fuel backup with the training day switch off does not say an untouched p
   app.context.older = old.run('JSON.stringify(S)');
   assert.match(change(), /training days: off now, on after\. Training day calories: same as other days now, 2,900 kcal after\./);
 });
+
+test('Today shows the workout ticked on that date, the later of two, and none on a past day without one', async () => {
+  const app = await withTwoBlocks();
+  freshBlockA(app);
+  setClock(app, '2030-01-15T12:00:00');
+  const shown = k => app.json(`(() => { const v = dayWorkout('${k}'); return v && [v.b, v.c, v.d]; })()`);
+  assert.deepEqual(shown('2030-01-15'), ['made-up-a', 0, 0], 'today: the next unfinished day of the current block');
+  assert.equal(shown('2030-01-14'), null);
+
+  app.run(`const addSet = (day, exercise, done, at) => S.training.blocks['made-up-a'].sets.push(
+    { block: 'made-up-a', cycle: 0, day, slot: 0, set: 0, exercise, name: exercise, weight: 20, reps: 9, done, date: '2030-01-14', at })`);
+  app.run(`addSet(1, 'sofa-lift', false, 1)`);
+  assert.equal(shown('2030-01-14'), null, 'a set that is not ticked starts nothing');
+  app.run(`addSet(1, 'sofa-lift', true, 2); addSet(0, 'wobble-press', true, 3)`);
+  assert.deepEqual(shown('2030-01-14'), ['made-up-a', 0, 0]);
+});
