@@ -2240,7 +2240,7 @@ function drawBody() {
   const dir = mkdtempSync(join(tmpdir(), 'body-'));
   try {
     execFileSync('python3', ['-I', fileURLToPath(new URL('../docs/body/source/gen.py', import.meta.url))], { cwd: dir });
-    const names = ['Main', 'Ready', 'Week', 'Age'];
+    const names = ['Main', 'Ready', 'Week', 'Age', 'Face'];
     bodyScreens = Object.fromEntries(names.map(n =>
       [n, readFileSync(join(dir, 'preview', n + '.html'), 'utf8').replace(/<style>[\s\S]*?<\/style>/g, '')]));
   } finally {
@@ -2274,6 +2274,26 @@ test('the watch Body block and face word in docs/body.md take the Ready band col
       assert.ok((light(colours[colour]) + 0.05) / (light(colours[text]) + 0.05) >= 4.5, `${text} on ${colour}`);
 });
 
+test('the one line face part is plain text wherever docs/body.md and its picture show it', () => {
+  const face = bodySection('Watch').split('\n').find(l => l.startsWith('- Face parts'));
+  assert.match(face, /The one line is plain text in every band, white on a dark face and ink on a light face/);
+  const lines = [...drawBody().Face.matchAll(/<div class="wm" style="([^"]*)">READY \d+ &middot; LOAD/g)];
+  assert.equal(lines.length, 2);
+  for (const [, style] of lines) assert.doesNotMatch(style, /color/);
+});
+
+test('the face part tracks are drawn in the colours docs/body.md names for them', () => {
+  const intro = bodyPage.split('\n## ')[0];
+  const body = intro.match(/Ready and Load dial tracks in the face parts are (#[0-9A-F]{6})/)[1];
+  const kcal = intro.match(/kcal left gauge keeps (#[0-9A-F]{6}) from `docs\/watch-look\.md`/)[1];
+  assert.ok(read('docs/watch-look.md').includes(`${kcal} on a dark face`));
+  // A dial is its edge, its track, then its fill: the track is the middle circle.
+  const dials = [...drawBody().Face.matchAll(/<svg[^>]*rotate\(-90deg\)[\s\S]*?<\/svg>\s*<div[^>]*>([\d.]+)/g)]
+    .map(([svg, value]) => [value, [...svg.matchAll(/stroke="(#[0-9A-F]{6})"/g)][1][1]]);
+  assert.deepEqual([...new Set(dials.map(d => d[0]))].sort(), ['6.3', '72', '960']);
+  for (const [value, track] of dials) assert.equal(track, value === '960' ? kcal : body, value);
+});
+
 test('docs/body.md judges a day that is still counting against the usual by the same time of day', () => {
   assert.match(drawBody().Main, />SO FAR</);
   const usual = bodySection('Colours and chips').split('\n').find(l => l.startsWith('- "Usual"'));
@@ -2289,7 +2309,8 @@ test('docs/body.md lists where the design leaves the phone and watch looks, and 
     assert.ok(intro.includes(words), words);
   // Any type size on a phone screen that is not one of the six in docs/look.md has to be named.
   const six = read('docs/look.md').match(/Six sizes, in px: ([\d, ]+)\./)[1].split(', ').map(Number);
-  const drawn = Object.values(drawBody()).join('').matchAll(/font-size(?::|=")(\d+)/g);
+  const { Main, Ready, Week, Age } = drawBody();
+  const drawn = [Main, Ready, Week, Age].join('').matchAll(/font-size(?::|=")(\d+)/g);
   for (const size of new Set([...drawn].map(m => Number(m[1]))))
     if (!six.includes(size)) assert.ok(intro.includes(`${size} px`), `${size} px is not listed`);
 });
