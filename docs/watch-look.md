@@ -43,7 +43,16 @@ The screen is 211 by 257 points, which is 422 by 514 pixels at 2x. Apple's [Ultr
 
 The pictures round the screen corners at about 50. The simulator reports 57. No text falls outside 57. On the two Light "Done" screens, the edge of the button shadow does.
 
-Side edge 13, top edge 13. Bottom edge 10 on the new screens and 13 on the workout screens.
+Side edge 13, top edge 13.
+
+The bottom edge runs from the foot of the screen to the lowest button. The Light button shadow is not counted; it reaches 2 closer.
+
+| Screens with a button | Black | Light |
+| --- | --- | --- |
+| Meal logged, Log weight | 10 | 12 |
+| Workout screens, apart from the two below | 13 | 13 |
+| Done | 11 | 11 |
+| Phone away, done | 9 | 7 |
 
 ## Colours
 
@@ -58,7 +67,7 @@ Side edge 13, top edge 13. Bottom edge 10 on the new screens and 13 on the worko
 | ink on colour | #2B2547 | small labels on lime and pink |
 | white | #FFFFFF | text on violet and on ink |
 | violet tint | #E4DAFF | the empty part of a meter; the rest ring's track in Light |
-| dim | #8C84B8 | all text on the wrist-down screen |
+| dim | #8C84B8 | all text on the wrist-down screen; in Black, the dashed outline of anything still to do |
 
 Black look:
 
@@ -82,6 +91,14 @@ Light look:
 The focused box, the one the crown changes: Black gives it a lime border, Light fills it lime. A small bar on its right edge shows the crown is tied to it: lime in Black, ink in Light.
 
 Border widths: build each screen as its picture shows it. The focused border is 2 pt on the set screens and 3 pt on Log weight. `docs/watch-design.md` writes the set screen's as 4 pt, which is its width in picture pixels. In Light, the workout pictures draw tile and box borders 1 pt and the new pictures 2 pt.
+
+Set bars, one per set, and the circles in the exercise list show where you are:
+
+| State | Black | Light | Set bar | List circle |
+| --- | --- | --- | --- | --- |
+| done | lime | lime with an ink edge | filled | filled, with a tick |
+| current | white | ink | filled | ring with a dot |
+| to do | dim | ink | dashed outline, empty | dashed outline, empty |
 
 The Rest over screen is full lime in both looks, with an ink button and white text. Wrist down is always black.
 
@@ -115,7 +132,8 @@ Nothing you tap is under 44 points high, with one exception: the exercise list r
 | Black and Light switch | 44 high, full width, pill, two halves |
 | Set and weight boxes | 75 high; corners 14 |
 | Violet block | corners 14; meters 6 high |
-| Done tiles | about 48 high; corners 14; not tapped |
+| Done tiles | 52 high; corners 14; not tapped |
+| Set bars (set, superset, warm-up) | 5 high, 4 apart, pill ends; about 164 across in all, split evenly; not tapped |
 | Rest ring | about 115 across; stroke about 11 |
 | Start set, Try again, End workout | 44 high, full width, pill |
 | Exercise list rows | 35 apart; the current row's highlight is 33 high |
@@ -155,6 +173,6 @@ Exact text. Numbers and names are examples.
 - Food: one tap on a meal logs it and shows Meal logged. Meal logged goes back to Food by itself after a few seconds, or on a tap outside Undo. Undo takes the entry off and goes back to Food.
 - Log weight: the crown changes the number by 0.1. Save is the lime button. The Action button and Double Tap do Save.
 - Settings: the chosen half of the switch is white with ink text in Black, ink with white text in Light. The look changes at once. The sun chip and its two lines show only while entries wait; with none waiting, they are not drawn.
-- Watch face: the number is kcal left. The gauge fills aqua as you eat. Round shape: a ring around the number. Corner shape: an arc along the corner with the number inside it. The face itself belongs to Apple, so the Black and Light pictures only show the number on a dark and on a light face.
+- Watch face: the number is kcal left. The gauge fills aqua as you eat. Round shape: a ring around the number. Corner shape: an arc along the corner with the number inside it. The unfilled part of the gauge is #2A2A2E on a dark face and violet tint on a light face. The plain circles stand for other apps' items. The face itself belongs to Apple, so the Black and Light pictures only show the number on a dark and on a light face.
 
 Not drawn yet: the second ask after "End workout", the Swap choices and the Undo after "Skip set".
