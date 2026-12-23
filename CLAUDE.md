@@ -11,6 +11,7 @@
 - Shared logic goes in `apple/FuelCore`, which imports Foundation only. Test: `swift test --package-path apple/FuelCore`.
 - Install script test: `bash apple/install_test.sh`.
 - Build: `xcodegen generate --spec apple/project.yml`, then build scheme `Fuel` or `FuelWatch` in `apple/Fuel.xcodeproj` with `CODE_SIGNING_ALLOWED=NO`. `.github/workflows/apple.yml` has the full commands.
+- A worker does not boot an iPhone or watch simulator unless its task message says the Mac is free for it. Build without running, and use `swift test` on FuelCore, the node tests and the browser tests. List anything that still needs a simulator in the pull request as not tested. Once the Daedalus task "Put heavy jobs on the Mac in one line, at low priority" is live, simulator runs go through that line instead.
 - `apple/project.yml` is the project. Never commit the `.xcodeproj`. New files in `Phone`, `Watch` and `Widget` are picked up by themselves.
 - Info.plist keys and entitlements are in `apple/Config`, not in `project.yml`.
 - Watch and phone sync follows `docs/watch-sync.md`. Change that file first when a rule changes. It also lists the names that must never change.
