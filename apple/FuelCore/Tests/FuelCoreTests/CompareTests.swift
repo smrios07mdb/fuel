@@ -54,7 +54,7 @@ import Testing
         #expect(table.contains("Load: average gap 0.5 over 1 day."))
     }
 
-    @Test func itRefusesDataInsideARepositoryAndRunsOutside() throws {
+    @Test func itRefusesACopyWithoutTheLogOrInsideARepositoryAndRunsOutside() throws {
         let folder = URL.temporaryDirectory.appending(path: "compare-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }
         try FileManager.default.createDirectory(at: folder.appending(path: "Body"), withIntermediateDirectories: true)
@@ -64,6 +64,10 @@ import Testing
         let csv = folder.appending(path: "old.csv")
         try Data("date,load\n2030-01-01,2\n".utf8).write(to: csv)
         let calendar = HealthDays.calendar(.gmt)
+        #expect {
+            try Compare.run([csv.path, folder.path], calendar: calendar)
+        } throws: { "\($0)".contains("no fuel.json") }
+        try Data(#"{"profile":{"age":40},"training":{"blocks":{}}}"#.utf8).write(to: folder.appending(path: "fuel.json"))
         #expect(try Compare.run([csv.path, folder.path], calendar: calendar).contains("average gap 2.0 over 1 day."))
 
         try FileManager.default.createDirectory(at: folder.appending(path: ".git"), withIntermediateDirectories: true)

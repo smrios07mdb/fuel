@@ -26,7 +26,7 @@ async function openApp(context, phone = newPhone()) {
   context.on('dialog', dialog => {
     const { fuel, key, value, keepPrevious, on, ids, pack, since, write } = JSON.parse(dialog.message());
     if (fuel === 'health') { phone.asked.push(since); return dialog.accept('{"ok":true}'); }
-    if (fuel === 'scores') { phone.scoresAsked++; return dialog.accept('{"ok":true}'); }
+    if (fuel === 'scores') { phone.scoresAsked++; return dialog.accept(JSON.stringify({ ok: !phone.failScores })); }
     // Like the pack, a write follows a save by a moment.
     if (fuel === 'healthWrite') { phone.written.push(write); return dialog.accept('{"ok":true}').catch(() => {}); }
     if (fuel === 'awake') { phone.screenOn = on; return dialog.dismiss(); }
@@ -367,6 +367,11 @@ test('Settings, Apple Health shows 30 days of Sleep, Ready and Load with their r
   await sendScores(page, { ok: false, days: [] });
   await button(scores, 'Try again').click();
   await expect.poll(() => phone.scoresAsked).toBe(2);
+  // The app refuses the call itself: the button is back.
+  phone.failScores = true;
+  await page.evaluate(() => window.fuelScoresChanged());
+  await expect(button(scores, 'Try again')).toBeVisible();
+  phone.failScores = false;
 
   await sendScores(page, madeScores());
   const row = name => scores.locator('tr', { has: page.getByRole('rowheader', { name, exact: true }) });

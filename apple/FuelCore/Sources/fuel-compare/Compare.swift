@@ -178,6 +178,11 @@ enum Compare {
         guard FileManager.default.fileExists(atPath: paths[1].appending(path: "Body").path) else {
             throw Problem("The folder has no Body folder in it. Copy mTOR's data from the iPhone first.\n\n\(help)")
         }
+        guard FileManager.default.fileExists(atPath: paths[1].appending(path: FileStore.dataFile).path) else {
+            // Load would be worked out without the logged sets and the age, and not look wrong.
+            throw Problem(
+                "The folder has no \(FileStore.dataFile) in it. Copy all of mTOR's data from the iPhone first.\n\n\(help)")
+        }
         let old = try old(String(contentsOf: paths[0], encoding: .utf8))
         guard let from = old.first.flatMap({ HealthDays.start(of: $0.day, calendar: calendar) }),
             let through = old.last.flatMap({ HealthDays.start(of: $0.day, calendar: calendar) })

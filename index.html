@@ -902,7 +902,7 @@ const HEALTH_WRITE='fuel.health.write';
 let scores=null; // {ok, days, usual}, newest day first
 function askScores(){
   if(!inApp()||!healthOn()||!window.fuelHealth.scores)return;
-  try{window.fuelHealth.scores()}catch(e){scores={ok:false}}
+  try{window.fuelHealth.scores()}catch(e){scores={ok:false};if(onHealthPage())showAdded()}
 }
 const onHealthPage=()=>ui.tab==='settings'&&ui.sp==='health';
 function scoresArrived(reply){
