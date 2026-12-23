@@ -27,7 +27,8 @@ async function openApp(context, phone = newPhone()) {
     if (fuel === 'awake') { phone.screenOn = on; return dialog.dismiss(); }
     if (fuel === 'waiting') return dialog.accept(JSON.stringify({ ok: true, entries: phone.inbox }));
     if (fuel === 'added') { phone.inbox = phone.inbox.filter(text => !ids.includes(JSON.parse(text).id)); return dialog.accept('{"ok":true}'); }
-    if (fuel === 'pack') { phone.pack = JSON.parse(pack); return dialog.accept('{"ok":true}'); }
+    // The pack goes out a moment after a save, so a test can end with the call still open: the closed page is no error.
+    if (fuel === 'pack') { phone.pack = JSON.parse(pack); return dialog.accept('{"ok":true}').catch(() => {}); }
     if (fuel !== 'set' && phone.unreadable.has(key)) return dialog.accept('{"ok":false}');
     if (fuel === 'set') {
       phone.writes++;
