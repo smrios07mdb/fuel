@@ -695,7 +695,7 @@ function relog(f){ // push corrected macros into past entries (usual days recomp
 /* backup */
 const DAY_MS=864e5;
 const backupAge=()=>S.meta.lastBackup?Math.floor((Date.now()-S.meta.lastBackup)/DAY_MS):null;
-function backupDue(){const a=backupAge(),has=Object.keys(S.log).some(k=>entries(k).length)||Object.keys(S.weights).length>0;return has&&(a===null||a>=7)&&S.meta.snooze!==today()}
+function backupDue(){const a=backupAge(),has=Object.keys(S.log).some(k=>entries(k).length)||Object.keys(S.weights).length>0||Object.keys(blocks()).length>0;return has&&(a===null||a>=7)&&S.meta.snooze!==today()}
 function lastGrams(fid){const ks=Object.keys(S.log).sort().reverse();for(const k of ks){const es=entries(k);for(let i=es.length-1;i>=0;i--)if(es[i].foodId===fid)return es[i].g}return 0}
 function readHealth(text,day=today()){ // lines: yyyy-MM-dd active=N resting=N weight=N (any subset), or two bare numbers for yesterday. day: when the text arrived
   const out=[],NUM='(\\d+(?:[.,]\\d+)?)';
@@ -927,7 +927,7 @@ function okData(j){
     &&opt(j.targets,t=>opt(t.trainOn,x=>typeof x==='boolean')&&opt(t.trainKcal,isNum));
 }
 function readData(text){ // the data in a backup or snapshot, or null if any part of it is damaged
-  try{const j=JSON.parse(text);if(okData(j)){normalize(j);return j}}catch(e){}
+  try{const j=JSON.parse(text);if(okData(j)){delete j.format;delete j.version;normalize(j);return j}}catch(e){} // those two are about the file
   return null;
 }
 
@@ -1019,7 +1019,7 @@ let rep=null;
 function askReplace(o){
   if(!o.erase&&S.training&&!o.next.training)o.next.training=S.training; // a backup from before training leaves it in place
   const table=()=>countsTable(['On this phone','After'],COUNTS.filter(([,n,rare])=>!rare||n(S)||n(o.next)).map(([l,n])=>[l,n(S),n(o.next)]));
-  sheet(o.title,`<div class="stack">${o.body||table()}<div class="stack" id="repfoot"></div></div>`,o.micro);
+  sheet(o.title,`<div class="stack">${o.body||table()+(o.note?`<p class="note">${o.note}</p>`:'')}<div class="stack" id="repfoot"></div></div>`,o.micro);
   const r=rep={...o,copy:hasOwn()?'taking':'none',rec:null,backed:false,busy:false};
   drawReplace();
   if(r.copy==='taking')takeCopy(r.why).then(rec=>{
@@ -1066,6 +1066,64 @@ function keep(){const was=JSON.stringify(S);return()=>{S=JSON.parse(was);normali
 function undoable(msg,change){const back=keep();change();save();render();done(msg,back)}
 const ownWork=s=>JSON.stringify([s.foods.map(({id,...f})=>f),s.meals.map(m=>[m.name,m.items.map(i=>[(s.foods.find(f=>f.id===i.foodId)||{}).name,i.g])]),s.days,s.log,s.weights,s.health,s.body,s.targets,s.profile,s.settings,s.training]);
 const hasOwn=()=>{try{return ownWork(S)!==ownWork(seed())}catch(e){return true}}; // false only on a phone as a fresh install left it. Broken data counts as its own
+
+/* ---------- the backup file ---------- */
+/* One file that brings everything back on an empty phone (docs/training-data.md). version goes up when an older Fuel
+   could no longer read the file rightly, and a file from a newer one is refused. Files made before versions have
+   neither field. The file is built from the fields Fuel writes, so a sync address that came in from somewhere else
+   stays out of it, and so do the original files of old trackers */
+const BACKUP_FORMAT='fuel-backup', BACKUP_VERSION=2;
+const NEWER_FILE='This backup is from a newer Fuel. Update Fuel, then try again.';
+const NOT_MADE='No backup was made: the file did not match this phone. Restore a snapshot, then try again.';
+const newerFile=j=>isObj(j)&&j.format===BACKUP_FORMAT&&j.version>BACKUP_VERSION;
+const only=(o,keys)=>Object.fromEntries(keys.filter(k=>o[k]!==undefined).map(k=>[k,o[k]]));
+/* a program file may carry fields of its own, at any depth, and one could hold a sync address. So a program goes into
+   the backup with its documented fields only (docs/training-data.md). A new program field has to be added here too */
+const fieldsOf=(names,inner={})=>o=>Object.fromEntries(names.split(' ').filter(k=>o[k]!==undefined).map(k=>[k,inner[k]?inner[k](o[k]):o[k]]));
+const eachOf=f=>a=>a.map(f), valuesOf=f=>o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,f(v)]));
+const programFields=fieldsOf('format version block name mark unit exercises rules plans cycles warmup minuteCap history volume guide',{
+  exercises:valuesOf(fieldsOf('name muscles equipment rank rankNote standsFor inProgram swap rest volume cue')),
+  rules:valuesOf(fieldsOf('kind text')),
+  plans:valuesOf(eachOf(fieldsOf('name tag short minutes slots',{slots:eachOf(fieldsOf(
+    'exercise sets reps rule repsLow repsHigh setReps effort rest step warmups superset technique note restText flag minutes',
+    {warmups:fieldsOf('min usual max')}))}))),
+  cycles:eachOf(fieldsOf('plan name note phase hold')),
+  warmup:fieldsOf('general ramp roundTo rest',{general:eachOf(fieldsOf('text amount optional')),
+    ramp:valuesOf(eachOf(fieldsOf('percent reps'))),rest:fieldsOf('between last')}),
+  history:valuesOf(fieldsOf('label sets',{sets:eachOf(fieldsOf('load reps'))})),
+  volume:fieldsOf('cycleDays target low muscles')});
+function backupData(){
+  const d=seed(),out={format:BACKUP_FORMAT,version:BACKUP_VERSION,...only(S,Object.keys(d))};
+  for(const k of ['meta','profile','settings'])out[k]=only(S[k],Object.keys(d[k]));
+  out.targets=only(S.targets,[...Object.keys(d.targets),...TRAIN_TARGETS]);
+  // half-there records count as nothing on the phone, and Import would refuse the whole file for one
+  out.log=Object.fromEntries(Object.entries(S.log).filter(([,x])=>x).map(([k,x])=>[k,x.entries?x:{...x,entries:[]}]));
+  out.body=Object.fromEntries(Object.entries(S.body).filter(([,x])=>x));
+  out.meals=S.meals.map(m=>m.items?m:{...m,items:[]});
+  if(S.training)out.training={current:S.training.current,blocks:Object.fromEntries(Object.entries(blocks()).map(([id,b])=>
+    [id,{program:programFields(b.program),...only(b,[...Object.keys(newLogs()),'unfit'])}]))};
+  return out;
+}
+/* the file's text, once it has been read back as Import reads it and has the phone's counts. null when it does not */
+function madeBackup(){
+  try{
+    const text=JSON.stringify(backupData()),back=readData(text);
+    if(back&&COUNTS.every(([,n])=>n(back)===n(S)))return text;
+  }catch(e){}
+  return null;
+}
+/* Import backup takes any file Fuel knows: a Fuel backup, older ones too, or a Meso backup of either block */
+function openFile(text,file){
+  let j=null;try{j=JSON.parse(text)}catch(e){}
+  if(newerFile(j))return toast(NEWER_FILE);
+  if(j&&okMeso(j))return bringIn([file]); // fills the training of its own block, and nothing else
+  const next=readData(text);
+  if(!next)return toast(BAD_FILE);
+  // a file with no training leaves this phone's (askReplace), and the sheet says so
+  const note=next.training?'':j.format!==BACKUP_FORMAT?'This older backup has no training. Your training stays as it is.'
+    :S.training?'This backup has no training. Your training stays as it is.':'';
+  askReplace({next,note,why:'before import',title:'Import backup',micro:'Backup',msg:()=>'Backup restored'});
+}
 
 /* ---------- old data ---------- */
 /* Backups from the two older Meso trackers and from Fuel, brought in together. A Meso backup fills only the training
@@ -1215,6 +1273,7 @@ async function bringIn(files){
   for(const f of got){
     const text=new TextDecoder().decode(f.bytes);
     let j=null;try{j=JSON.parse(text)}catch(e){}
+    if(newerFile(j))return toast(NEWER_FILE);
     if(j&&okMeso(j)){
       const fit=Object.keys(blocks()).filter(id=>markOf(blocks()[id].program.mark)===markOf(j.meso));
       if(fit.length>1)return toast('Two programs here have the same mark. Nothing was changed.');
@@ -1228,8 +1287,10 @@ async function bringIn(files){
       fuel=data;f.kind='Fuel backup';
     }
   }
-  ui.lost=lost.length?lost:null;render();
-  if(ui.lost)return window.scrollTo(0,0); // no file comes in without the others
+  ui.lost=lost.length?lost:null;
+  if(ui.lost){ui.tab='settings';ui.sp='bring'} // the screen that says which program to load, also after Import backup
+  render();
+  if(ui.lost){keptInfo();return window.scrollTo(0,0)} // no file comes in without the others
   for(const g of groups)g.raw=joinMeso(g.files);
   const next=bringNext(fuel,groups),heads=['In your files','On this phone','After'];
   const tables=groups.map(g=>{const b=blocks()[g.id],file=mesoCounts(b.program,g.raw),here=blockCounts(b),after=blockCounts(next.training.blocks[g.id]);
@@ -1257,7 +1318,7 @@ async function keptInfo(){
 }
 function keptFilesHTML(){
   const l=ui.kept||[];
-  return l.length?`<div class="sec">${sech('Original files')}<div class="card list">${l.map(f=>`<div class="row"><span class="nm">${esc(f.name)}<small>${esc(f.kind)} · added ${shortDate(ymd(new Date(f.t)))}</small></span><button class="btn sm" data-a="saveOld" data-k="${esc(f.k)}">Save original file</button></div>`).join('')}</div><p class="note under">Exact copies, kept on this phone. Erase all data does not delete them.</p></div>`:'';
+  return l.length?`<div class="sec">${sech('Original files')}<div class="card list">${l.map(f=>`<div class="row"><span class="nm">${esc(f.name)}<small>${esc(f.kind)} · added ${shortDate(ymd(new Date(f.t)))}</small></span><button class="btn sm" data-a="saveOld" data-k="${esc(f.k)}">Save original file</button></div>`).join('')}</div><p class="note under">Exact copies, kept on this phone. Erase all data does not delete them. A backup file does not hold them.</p></div>`:'';
 }
 function swappedFor(b,x){ // the exercise a set not in the program was swapped to, by name where a program knows it
   if(!x.exercise)return '';
@@ -2489,6 +2550,8 @@ const SP={
     <p class="note">Get a free key at api.data.gov/signup. It stays on this phone.</p>
     </div>`}],
   backup:['Backup',()=>lead(backupText(),['Back up now','data-a="export"'],['Import backup','data-a="import"'])+`<div class="stack">
+    <p class="note">This file holds your food, weight and training, including your programs. Keep it private.</p>
+    <p class="note">Original files from your old trackers are not in it.</p>
     <div class="card" id="snapinfo">${snapKv()}</div>
     <button class="btn full" data-a="snaps">Restore a snapshot</button>
     <button class="btn full" data-a="sp" data-p="bring">Bring in old data</button>
@@ -2979,7 +3042,9 @@ const A={
   async export(){
     const prev=S.meta.lastBackup;
     S.meta.lastBackup=Date.now(); // stamped into the file too, so a restore knows its own age
-    if(!await shareFile('fuel-backup-'+today()+'.json',JSON.stringify(S),'application/json')){S.meta.lastBackup=prev;return}
+    const text=madeBackup();
+    if(text===null){S.meta.lastBackup=prev;return toast(NOT_MADE)}
+    if(!await shareFile('fuel-backup-'+today()+'.json',text,'application/json')){S.meta.lastBackup=prev;return}
     save();render();toast('Backup saved'); // about the file, so it shows even if this save fails
     if(rep){rep.backed=true;drawReplace()}
   },
@@ -3127,10 +3192,8 @@ document.addEventListener('touchend',ev=>{
 document.addEventListener('touchcancel',()=>{swipe=null});
 document.addEventListener('change',ev=>{
   const t=ev.target;
-  if(t.id==='imp'&&t.files[0]){const rd=new FileReader();rd.onload=()=>{
-    const next=readData(rd.result);if(!next)return toast(BAD_FILE);
-    askReplace({next,why:'before import',title:'Import backup',micro:'Backup',msg:()=>'Backup restored'});
-  };rd.readAsText(t.files[0]);t.value='';return}
+  if(t.id==='imp'&&t.files[0]){const file=t.files[0],rd=new FileReader();rd.onload=()=>openFile(rd.result,file);
+    rd.readAsText(file);t.value='';return}
   if(t.id==='progfile'&&t.files[0]){const rd=new FileReader();rd.onload=()=>{
     const p=readProgram(rd.result);if(!p)return toast(BAD_PROGRAM);
     ui.lost=null;addProgram(p);

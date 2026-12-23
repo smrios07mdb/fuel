@@ -211,7 +211,7 @@ Weights are always kg in storage. `unit` in a program only says how to read the 
 
 ## Data from an older tracker
 
-An older single-page tracker kept its program inside the page and its logs in one saved object. Settings, Bring in old data reads backups of it, together with a Fuel backup. This is where each kind of data goes.
+An older single-page tracker kept its program inside the page and its logs in one saved object. Settings, Bring in old data reads backups of it, together with a Fuel backup. Import backup reads one of them alone, and takes it to the same check. This is where each kind of data goes.
 
 | Kind of data | Where it goes |
 | --- | --- |
@@ -245,9 +245,38 @@ A set goes to `unfit` when the program has no such cycle, day or slot, or does n
 - Two backups of one block read as one. Where both have a workout or an exercise, the newer one's stands.
 - An exact copy of each file is kept in IndexedDB (`fuel-files`), apart from the data and the snapshots. Erase all data leaves it.
 
+## The backup file
+
+Back up now makes `fuel-backup-<date>.json`. It is the saved data, training included, with two fields about the file:
+
+| Field | Meaning |
+| --- | --- |
+| `format` | `"fuel-backup"` |
+| `version` | `2`. A file from before versions has neither field and counts as older |
+
+It holds food (`foods`, `meals`, `days`, `log`), `weights`, `health`, `body`, `targets`, `profile`, `settings` (the USDA key among them), `meta` and `training`, as stored above. So an empty phone gets every block with its program, sets, `unfit` sets, workout times, cuts, skips, swaps, order, rest times, load steps and warm-ups.
+
+- At the top of the data and in `profile`, `settings`, `meta`, `targets` and each block, only the fields Fuel writes go in. So a sync address added there by something else is left out.
+- Each `program` goes in with the fields under Program file only, at every level. A field of the file's own, such as a sync address, is left out, however it is named or nested. A new program field has to be added to `programFields` too.
+- Records (foods, meals, days, entries, health and body days, sets) are copied as stored. Fuel writes no sync address into them.
+- The original files of old trackers (`fuel-files`) are not in it, nor are snapshots, unreadable data, the running rest or the Week or Charts choice. The Backup screen says the original files are not in it.
+- Before the file is offered it is read back as Import backup reads it, and every row of counts must match the phone. If not, no file is made.
+- Raise `version` when an older Fuel could no longer read the file rightly. A file with a higher version is refused: "This backup is from a newer Fuel. Update Fuel, then try again."
+
+Import backup takes each file to its own steps:
+
+| File | What happens |
+| --- | --- |
+| Fuel backup of this version, or older | replaces the data, after the counts and a safety copy. Without `training`, the phone's training stays and the sheet says so |
+| Meso backup of either block | Bring in old data's check: it fills only the block whose program has its `mark` |
+| Fuel backup of a newer version | refused, nothing changes |
+| anything else, or damaged | refused, nothing changes |
+
+The backup reminder on Today counts food, weigh-ins and training blocks.
+
 ## What happens to training
 
 - **A second program** adds a block. The first one loaded is the current block. Use this block changes that.
 - **The same block again** replaces its `program` only. Logs are never removed, even for slots or exercises the new program no longer has.
-- **Backups and snapshots** include training. Restoring one that has `training` replaces training with it. Restoring one that has none, such as a backup made by an older Fuel, leaves training as it is.
+- **Backups and snapshots** include training. Restoring one that has `training` replaces training with it. Restoring one that has none, such as a backup made before Fuel had training, leaves training as it is.
 - **Erase all data** removes training. **Undo** brings it back, and also undoes loading a program or changing the current block.

@@ -1788,3 +1788,92 @@ test('the Pace card answers from the 28-day trend: within half a pound a week of
   ]) assert.equal(says(plan, trend), line, `plan ${plan}, trend ${trend}`);
   assert.equal(says(-1, -1, false), 'You were on pace.');
 });
+
+// The one backup file.
+test('the backup file carries its version and no sync address, and reading it keeps neither extra field', async () => {
+  const program = { ...JSON.parse(PROGRAM_A), sync: { url: 'https://sync.example.test' }, syncUrl: 'https://sync.example.test' };
+  const app = openApp();
+  await loadProgram(app, JSON.stringify(program));
+  app.run(`for (const o of [S, S.settings, S.meta, S.targets, S.profile, S.training.blocks['made-up-a']]) o.syncUrl = 'https://sync.example.test'; save()`);
+  await app.tap('export');
+  const text = await app.shared.text(), file = JSON.parse(text);
+  assert.deepEqual([file.format, file.version], ['fuel-backup', 2]);
+  assert.doesNotMatch(text, /sync/);
+  assert.deepEqual(file.training.blocks['made-up-a'].program, JSON.parse(PROGRAM_A));
+
+  const other = openApp();
+  await importFile(other, text);
+  assert.doesNotMatch(other.localStorage.getItem('fuel.v1'), /sync|fuel-backup|"version":2/);
+});
+
+test('a sync address at any depth of a program, under any name, stays out of the backup, and every documented field goes in', async () => {
+  const full = JSON.parse(PROGRAM_A), slot = Object.values(full.plans)[0][0].slots[0];
+  // every documented field, so that leaving one out of the backup shows
+  Object.assign(full, { minuteCap: 90, guide: 'Made-up guide.', volume: { cycleDays: 8.5, target: 12, low: 6, muscles: ['Imaginary'] } });
+  Object.assign(full.exercises['wobble-press'], { muscles: ['Imaginary'], equipment: 'Broom', rank: 2, rankNote: 'Shelf pick', standsFor: 'Sofa lift',
+    inProgram: true, swap: false, rest: 100, volume: { Imaginary: 1 }, cue: 'Slowly.' });
+  Object.assign(Object.values(full.plans)[0][0], { minutes: 40, tag: 'K', short: 'Kit' });
+  Object.assign(slot, { repsLow: 8, repsHigh: 10, setReps: ['10', '8'], effort: 'Easy', rest: 90, step: 5, warmups: { min: 1, usual: 1, max: 2 },
+    superset: 'A', technique: 'Paused', note: 'Mind it', restText: 'a kettle boil', flag: 'Lamp', minutes: 6 });
+  Object.assign(full.cycles[0], { name: 'One', note: 'Start', phase: 'Settling in', hold: true });
+  full.warmup = { general: [{ text: 'Hop', amount: '2', optional: true }], ramp: { 1: [{ percent: 50, reps: '8' }] }, roundTo: 5, rest: { between: 30, last: 60 } };
+  full.history = { 'wobble-press': { label: 'Attic block', sets: [{ load: 25, reps: null }] } };
+
+  const planted = JSON.parse(JSON.stringify(full)), at = { server: 'https://sync.example.test' };
+  const s = Object.values(planted.plans)[0][0].slots[0];
+  for (const o of [planted, planted.exercises['wobble-press'], Object.values(planted.rules)[0], Object.values(planted.plans)[0][0], s, s.warmups,
+    planted.cycles[0], planted.warmup, planted.warmup.general[0], planted.warmup.ramp[1][0], planted.warmup.rest,
+    planted.history['wobble-press'], planted.history['wobble-press'].sets[0], planted.volume]) {
+    Object.assign(o, { settings: at, syncUrl: at.server, address: at.server });
+  }
+
+  const app = openApp();
+  await loadProgram(app, JSON.stringify(planted));
+  await app.tap('export');
+  const text = await app.shared.text();
+  assert.doesNotMatch(text, /example\.test/);
+  assert.deepEqual(JSON.parse(text).training.blocks['made-up-a'].program, full);
+});
+
+test('a file that does not read back with the phone’s counts is not offered, and the backup date stays', async () => {
+  const app = await usedPhone();
+  app.run('S.weights[today()] = NaN'); // written to a file as null, which Import would refuse
+  await app.tap('export');
+  assert.equal(app.shared, null);
+  assert.equal(app.run('S.meta.lastBackup'), 0);
+  assert.match(text(app, '#toast'), /No backup was made: the file did not match this phone\. Restore a snapshot, then try again\./);
+
+  app.run('S.weights[today()] = 80; readData = () => seed()'); // reads back, but with other counts
+  await app.tap('export');
+  assert.equal(app.shared, null);
+});
+
+test('the backup reminder counts training, with no food or weight logged', async () => {
+  const app = openApp();
+  assert.equal(app.run('backupDue()'), false);
+  await loadProgram(app, PROGRAM_A);
+  assert.equal(app.run('backupDue()'), true);
+  await app.tap('tab', { t: 'today' });
+  assert.match(app.screen(), /No backup yet\./);
+  await app.tap('export');
+  assert.equal(app.run('backupDue()'), false);
+});
+
+test('a newer backup is refused by Import and by Bring in old data, and an older one says training stays', async () => {
+  const { app } = await oldPhone(), before = app.localStorage.getItem('fuel.v1');
+  const fuel = await fuelBackup();
+  const newer = JSON.stringify({ ...JSON.parse(fuel), format: 'fuel-backup', version: 3, v: 2 });
+  for (const pick of [() => pickFile(app, newer), () => chooseOld(app, [TEXT_B, newer])]) {
+    app.run(`document.querySelector('#toast').innerHTML = ''`);
+    await pick();
+    assert.match(text(app, '#toast'), /This backup is from a newer Fuel\. Update Fuel, then try again\./);
+    assert.equal(app.sheet(), '');
+    assert.equal(app.localStorage.getItem('fuel.v1'), before);
+  }
+
+  await pickFile(app, fuel);
+  assert.match(app.sheet(), /This older backup has no training\. Your training stays as it is\./);
+  await app.tap('close');
+  await pickFile(app, JSON.stringify({ ...JSON.parse(fuel), format: 'fuel-backup', version: 2 }));
+  assert.match(app.sheet(), /This backup has no training\. Your training stays as it is\./);
+});
