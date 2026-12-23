@@ -211,6 +211,12 @@ h1{font-size:var(--f-big);line-height:1.05;margin:0}
 .seg button{flex:1;min-height:var(--tap);padding:0 2px;border-radius:var(--r-pill);font-size:var(--f-note);font-weight:500}
 .seg button.on{background:var(--ink);color:var(--white)}
 .seg.views{margin-bottom:22px}
+.seg.daykind{margin-bottom:16px}
+.switch{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:var(--tap);text-align:left;font-weight:500}
+.switch i{position:relative;flex:none;width:52px;height:30px;border:var(--line);border-radius:var(--r-pill);background:var(--card)}
+.switch i::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--ink)}
+.switch[aria-checked=true] i{background:var(--ink)}
+.switch[aria-checked=true] i::after{left:25px;background:var(--white)}
 .kv{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:11px 0;border-top:var(--dash)}
 .kv:first-child{border-top:0;padding-top:0}
 .kv:last-child{padding-bottom:0}
@@ -537,11 +543,21 @@ const cloneEntry=(e,slot)=>{const c={id:uid(),slot:slot||e.slot,foodId:e.foodId,
 const lastEntry=fid=>{const ks=Object.keys(S.log).sort().reverse();for(const k of ks){const es=entries(k);for(let i=es.length-1;i>=0;i--)if(es[i].foodId===fid)return es[i]}return null};
 const fromLast=(f,g,slot)=>{const l=f.src==='est'?lastEntry(f.id):null,e=mkEntry(f,g,slot);if(l&&l.g>0){const k=g/l.g;Object.assign(e,{kcal:l.kcal*k,p:l.p*k,c:l.c*k,f:l.f*k});if(l.amt&&Math.abs(g-l.g)<0.5)e.amt=l.amt}return e};
 const dayKcal=k=>sum(entries(k)).kcal;
+/* training days, when their own targets are on. Sergio's mark on a day wins. Without one, a ticked set makes it a
+   training day. Only calories and carbs differ: protein and fat stay, so the extra is all carbs.
+   trainKcal is 0 until one is typed: a training day then has the same target as any other */
+const tickedOn=k=>Object.values(blocks()).some(b=>b.sets.concat(b.unfit||[]).some(x=>x.done&&x.date===k));
+const isTraining=k=>{const m=S.log[k]&&S.log[k].train;return m===undefined?tickedOn(k):m};
+const trainKcal=()=>S.targets.trainKcal||S.targets.kcal;
+const trainCarbs=()=>{const T=S.targets,more=trainKcal()-T.kcal;return more?Math.max(0,r0(T.c+more/4)):T.c};
+const targetsOn=k=>{const T=S.targets;return T.trainOn&&isTraining(k)?{...T,kcal:trainKcal(),c:trainCarbs()}:T}; // the targets of day k
+const trainSays=()=>S.targets.trainOn&&trainKcal()!==S.targets.kcal; // whether a line about the daily target names both
 /* week so far for the week holding k: complete days, open past days, today in progress */
 function weekSoFar(k){
-  const start=monday(k),t=today(),B=S.targets.kcal*7,ds=[];
+  const start=monday(k),t=today(),ds=[];
   for(let i=0;i<7;i++){const d=addDays(start,i),n=entries(d).length;
-    ds.push({k:d,v:d>t?0:dayKcal(d),s:d>t?'empty':isComplete(d)?'done':d===t?'now':n?'open':'empty'})}
+    ds.push({k:d,target:targetsOn(d).kcal,v:d>t?0:dayKcal(d),s:d>t?'empty':isComplete(d)?'done':d===t?'now':n?'open':'empty'})}
+  const B=ds.reduce((a,x)=>a+x.target,0);
   const tot=s=>ds.filter(x=>x.s===s).reduce((a,x)=>a+x.v,0),cnt=s=>ds.filter(x=>x.s===s).length;
   const done=tot('done'),open=tot('open'),now=tot('now'),total=done+open+now;
   return {start,ds,B,done,open,now,total,left:B-total,nDone:cnt('done'),nOpen:cnt('open'),hasNow:cnt('now')>0,
@@ -551,9 +567,12 @@ function weekRow(k,w){
   const sc=w.total>w.B?w.B/w.total:1,pc=v=>w.B?v/w.B*100*sc:0,over=w.left<0;
   const tick=w.current&&w.elapsed<7?w.elapsed:0;
   let bar=`<i class="sd" style="width:${pc(w.done)}%"></i><i class="so" style="width:${pc(w.open)}%"></i><i class="sn" style="width:${pc(w.now)}%"></i>`;
-  for(let i=1;i<7;i++)bar+=i===tick?`<span class="pt" style="left:${i/7*100}%"></span>`:`<span class="dl" style="left:${i/7*100}%"></span>`;
+  // each day is as wide as its target
+  const even=w.ds.every(x=>x.target===w.ds[0].target),at=i=>even||!w.B?i/7:w.ds.slice(0,i).reduce((a,x)=>a+x.target,0)/w.B;
+  for(let i=1;i<7;i++)bar+=`<span class="${i===tick?'pt':'dl'}" style="left:${at(i)*100}%"></span>`;
   if(over)bar+=`<i class="sx" style="left:${sc*100}%"></i>`; // past the target
-  bar+=`<span class="wkd">${['M','T','W','Th','F','S','Su'].map(l=>`<span>${l}</span>`).join('')}</span>`;
+  const cols=even?'':` style="grid-template-columns:${w.ds.map(x=>`minmax(0,${x.target}fr)`).join(' ')}"`;
+  bar+=`<span class="wkd"${cols}>${['M','T','W','Th','F','S','Su'].map(l=>`<span>${l}</span>`).join('')}</span>`;
   const parts=[];
   if(w.nOpen)parts.push(`+ ${plural(w.nOpen,'open day')} <span class="num">${fmt(w.open)} kcal</span>`);
   if(w.hasNow)parts.push(`+ today${w.nOpen?'':' so far'} <span class="num">${fmt(w.now)} kcal</span>`);
@@ -853,7 +872,7 @@ const okFood=x=>isObj(x)&&isId(x.id)&&isStr(x.name)&&okMacros(x)
   &&(x.serving==null||isObj(x.serving)&&isStr(x.serving.label)&&isNum(x.serving.g))
   &&opt(x.recipe,r=>isObj(r)&&list(r.items,okItem)&&opt(r.yield,isNum)&&opt(r.portions,isNum));
 const okEntry=e=>isObj(e)&&SLOTS.includes(e.slot)&&isId(e.foodId)&&isStr(e.name)&&isNum(e.g)&&okMacros(e)&&opt(e.group,isStr)&&opt(e.amt,isStr);
-const okDay=d=>isObj(d)&&list(d.entries,e=>okEntry(e)&&isId(e.id))&&opt(d.complete,x=>typeof x==='boolean')&&opt(d.skip,x=>list(x,isStr));
+const okDay=d=>isObj(d)&&list(d.entries,e=>okEntry(e)&&isId(e.id))&&opt(d.complete,x=>typeof x==='boolean')&&opt(d.skip,x=>list(x,isStr))&&opt(d.train,x=>typeof x==='boolean');
 function okData(j){
   const d=seed(); // targets, profile, settings and meta: each known field has the type a new phone gives it
   const choice={unit:['lb','kg'],sex:['m','f'],mode:['g','pct'],goal:GOALS.map(x=>x[0])}; // and these, one of the app's own values
@@ -865,7 +884,8 @@ function okData(j){
     &&opt(j.body,o=>dated(o,b=>isObj(b)&&opt(b.fat,isNum)&&opt(b.lean,isNum)))
     &&opt(j.training,okTraining)
     &&['targets','profile','settings','meta'].every(k=>opt(j[k],o=>isObj(o)&&Object.entries(o).every(([f,v])=>
-      !d[k].hasOwnProperty(f)||(choice[f]?choice[f].includes(v):typeof d[k][f]==='number'?isNum(v):typeof v===typeof d[k][f]))));
+      !d[k].hasOwnProperty(f)||(choice[f]?choice[f].includes(v):typeof d[k][f]==='number'?isNum(v):typeof v===typeof d[k][f]))))
+    &&opt(j.targets,t=>opt(t.trainOn,x=>typeof x==='boolean')&&opt(t.trainKcal,isNum));
 }
 function readData(text){ // the data in a backup or snapshot, or null if any part of it is damaged
   try{const j=JSON.parse(text);if(okData(j)){normalize(j);return j}}catch(e){}
@@ -1097,8 +1117,10 @@ function fillBlock(old,add){
 /* what a Fuel backup brings: food and weight, with its daily targets. The profile, the settings and the backup date
    stay this phone's own. Only fields Fuel knows are taken from the targets */
 const FOOD_PARTS=['foods','meals','days','log','weights','health','body'];
+/* the training day targets are not in seed(): a backup from before them has none, and this phone's then stay */
+const TRAIN_TARGETS=['trainOn','trainKcal'];
 function foodOf(data){
-  const d=seed().targets,out={targets:Object.fromEntries(Object.entries(data.targets).filter(([f])=>hasKey(d,f)))};
+  const d=seed().targets,out={targets:Object.fromEntries(Object.entries(data.targets).filter(([f])=>hasKey(d,f)||TRAIN_TARGETS.includes(f)))};
   for(const k of FOOD_PARTS)out[k]=data[k];
   return out;
 }
@@ -1107,14 +1129,16 @@ function targetChange(next){
   const T=S.targets,U=next.targets;
   if(Object.keys({...T,...U}).every(k=>T[k]===U[k]))return null;
   const kcal=n=>fmt(n)+' kcal',g=n=>fmt(n)+' g',kg=n=>n?r1(toDisp(n))+' '+wUnit():'none';
-  const changed=[['Calories','kcal',kcal],['Protein','p',g],['Carbs','c',g],['Fat','f',g],['Goal weight','goalKg',kg]]
+  const own=n=>n?kcal(n):'same as other days',onOff=x=>x?'on':'off';
+  const changed=[['Calories','kcal',kcal],['Protein','p',g],['Carbs','c',g],['Fat','f',g],['Goal weight','goalKg',kg],
+    ['Different targets on training days','trainOn',onOff],['Training day calories','trainKcal',own]]
     .filter(([,k])=>T[k]!==U[k]).map(([word,k,say])=>` ${word}: ${say(T[k])} now, ${say(U[k])} after.`);
   return 'Your daily targets change to those in your Fuel backup.'+changed.join('');
 }
 /* the data as it would be with the files brought in. Nothing on the phone changes here */
 function bringNext(fuel,groups){
   const next=JSON.parse(JSON.stringify(S));
-  if(fuel){Object.assign(next,foodOf(fuel));normalize(next)}
+  if(fuel){const got=foodOf(fuel);Object.assign(next,got,{targets:{...next.targets,...got.targets}});normalize(next)}
   for(const{id,raw}of groups){const b=next.training.blocks[id];next.training.blocks[id]=fillBlock(b,fromMeso(b.program,raw))}
   return next;
 }
@@ -1220,7 +1244,7 @@ function vBring(){
 
 /* what fits: recent foods and saved meals that fit the kcal left, best protein cover first */
 function fits(k){
-  const t=sum(entries(k)),T=S.targets,L=T.kcal-t.kcal,P=Math.max(0,T.p-t.p),out=[];
+  const t=sum(entries(k)),T=targetsOn(k),L=T.kcal-t.kcal,P=Math.max(0,T.p-t.p),out=[];
   if(L<50)return {L,P,out};
   const used=usage(null),pool=used.length?used:S.foods.filter(f=>f.serving);
   pool.forEach((f,i)=>{
@@ -1276,8 +1300,8 @@ function weekText(start){
   const pace=kg=>kg===null?'n/a':signed(toDisp(kg),dp)+' '+u+'/wk',pl=(n,w)=>n+' '+w+(n===1?'':'s');
   const gname=(GOALS.find(x=>x[0]===T.goal)||[])[1]||'Custom',a=avgW(s.end),b=avgW(addDays(start,-1)),gi=goalInfo(),L=[];
   L.push('Fuel week summary: '+longDate(start)+' to '+longDate(s.all[6])+' ('+s.days.length+' of 7 days elapsed)');
-  L.push('Goal: '+gname+' · target '+fmt(T.kcal)+' kcal, P '+r0(T.p)+' / C '+r0(T.c)+' / F '+r0(T.f)+' g · estimated TDEE '+(td.best?fmt(td.best)+' ('+td.source+')':'n/a'));
-  L.push('Intake: '+(s.intake!==null?'avg '+fmt(s.intake)+' kcal on '+pl(s.comp.length,'complete day')+', '+signedK(s.intake-T.kcal)+' vs target · protein avg '+r0(s.protein)+' g':'no complete days'));
+  L.push('Goal: '+gname+' · target '+fmt(T.kcal)+' kcal, P '+r0(T.p)+' / C '+r0(T.c)+' / F '+r0(T.f)+' g'+(T.trainOn?' · training days '+fmt(trainKcal())+' kcal, C '+r0(trainCarbs())+' g':'')+' · estimated TDEE '+(td.best?fmt(td.best)+' ('+td.source+')':'n/a'));
+  L.push('Intake: '+(s.intake!==null?'avg '+fmt(s.intake)+' kcal on '+pl(s.comp.length,'complete day')+', '+signedK(s.intake-s.target)+' vs target · protein avg '+r0(s.protein)+' g':'no complete days'));
   if(s.intakeAll!==null)L.push('All logged days incl. open: avg '+fmt(s.intakeAll)+' kcal over '+pl(s.logged.length,'day'));
   L.push('Burn: '+(s.burn!==null?'avg '+fmt(s.burn)+' kcal/day over '+pl(s.burnDays,'day')+', Apple Health'+(td.calibrated?' × '+td.factor.toFixed(2)+' correction':', uncalibrated'):'no data'));
   L.push('Weight: '+(a!==null?'7-day avg '+r1(toDisp(a))+' '+u+(b!==null?', '+r1(toDisp(b))+' '+u+' at the end of the prior week':''):'not enough weigh-ins for an average')+' · '+pl(s.weighIns,'weigh-in')+' this week');
@@ -1290,7 +1314,7 @@ function weekText(start){
   for(const k of s.days){
     const es=entries(k),t=sum(es),h=healthTotal(k),w=S.weights[k];
     for(const e of es){by[e.name]=(by[e.name]||0)+e.kcal;tot+=e.kcal}
-    L.push(parseD(k).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})+': '+(es.length?fmt(t.kcal)+' kcal · P '+r0(t.p)+' C '+r0(t.c)+' F '+r0(t.f):'nothing logged')+' · burn '+(h?fmt(h*f):'n/a')+(w!=null?' · '+r1(toDisp(w))+' '+u:'')+(bodyFat(k)!=null?' · '+r1(bodyFat(k))+'% fat':'')+' · '+(isComplete(k)?'complete':es.length?'open':'empty'));
+    L.push(parseD(k).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})+': '+(es.length?fmt(t.kcal)+' kcal · P '+r0(t.p)+' C '+r0(t.c)+' F '+r0(t.f):'nothing logged')+(T.trainOn?' · target '+fmt(targetsOn(k).kcal)+' kcal'+(isTraining(k)?', training day':', rest day'):'')+' · burn '+(h?fmt(h*f):'n/a')+(w!=null?' · '+r1(toDisp(w))+' '+u:'')+(bodyFat(k)!=null?' · '+r1(bodyFat(k))+'% fat':'')+' · '+(isComplete(k)?'complete':es.length?'open':'empty'));
   }
   const top=Object.keys(by).sort((x,y)=>by[y]-by[x]).slice(0,5);
   if(top.length)L.push('','Top foods by kcal: '+top.map(n=>n+' '+fmt(by[n])+' ('+r0(by[n]/tot*100)+'%)').join(', '));
@@ -1346,7 +1370,7 @@ function todos(k){
     if(open||none)out.push({id:'yday',text:open?shortDate(y)+' is not marked complete.':'Nothing is logged for '+shortDate(y)+'.',main:['Open '+shortDate(y),`data-a="goDay" data-k="${y}"`,'Open']});
   }
   if(!out.length){
-    const left=S.targets.kcal-sum(entries(k)).kcal,full=Object.keys(CUT).every(s=>checks(k).find(c=>c.id===s).ok);
+    const left=targetsOn(k).kcal-sum(entries(k)).kcal,full=Object.keys(CUT).every(s=>checks(k).find(c=>c.id===s).ok);
     if(d.complete)out.push({id:'ok',text:on+' is complete.',main:['See this week',`data-a="goWeek" data-k="${k}"`]});
     else if(full&&entries(k).length)out.push({id:'done',text:'Every meal is logged for '+on+'.',main:['Mark day complete','data-a="complete"']});
     else out.push({id:'log',text:`You have ${fmt(Math.abs(left))} kcal ${left<0?'over':'left'} on ${on}.`,main:['Log food',`data-a="add" data-slot="${isT?slotNow():'Snacks'}"`]});
@@ -1386,13 +1410,15 @@ function slotRows(k,s,es){ // a saved meal logged as a group shows as one row th
 }
 const GEAR='<button class="btn round gear" data-a="tab" data-t="settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></svg></button>';
 function vToday(){
-  const k=ui.date,all=entries(k),t=sum(all),T=S.targets,isToday=k===today(),d=S.log[k]||{};
+  const k=ui.date,all=entries(k),t=sum(all),T=targetsOn(k),isToday=k===today(),d=S.log[k]||{};
   const td=tdee(),hb=healthTotal(k),burn=hb?(td.calibrated?hb*td.factor:hb):0,left=T.kcal-t.kcal,over=left<0,w=weekSoFar(k);
   const meter=(v,tg,cls)=>`<div class="meter"><i${cls?` class="${cls}"`:''} style="width:${tg?clamp(v/tg*100,0,100):0}%"></i></div>`;
   const mac=(l,v,tg)=>`<div class="mrow"><span class="micro">${l}</span><span class="v">${r0(v)}<small> / ${r0(tg)} g</small></span>${meter(v,tg,tg&&r0(v)>r0(tg)?'over':'')}</div>`;
   let h=`<div class="top"><div class="micro">${isToday?'Today':dayDiff(k,today())===1?'Yesterday':'Past day'}${d.complete?' · <span class="chip lime">complete</span>':all.length?' · open':''}</div>
   <div class="datenav"><button class="btn round" data-a="day" data-n="-1" aria-label="Previous day">‹</button>${isToday?'':'<button class="btn round" data-a="day" data-n="1" aria-label="Next day">›</button>'}<button class="btn round tick${d.complete?' on':''}" data-a="complete" aria-pressed="${!!d.complete}" aria-label="${d.complete?'Day is complete. Tap to reopen':'Mark day complete'}">✓</button>${GEAR}</div><h1>${niceDate(k)}</h1></div>`;
   const list=todos(k);h+=lead(list[0].text,list[0].main,list[0].alt);
+  if(T.trainOn){const on=isTraining(k),kind=(v,l,is)=>`<button data-a="dayKind" data-v="${v}" class="${is?'on':''}" aria-pressed="${is}">${l}</button>`;
+    h+=`<div class="seg daykind" role="group" aria-label="Kind of day">${kind('train','Training day',on)}${kind('rest','Rest day',!on)}</div>`}
   h+=`<div id="sum"><div class="heroblock"><div class="headline"><div class="left">${fmt(Math.abs(left))}</div><div class="lu">kcal ${over?'<span class="chip coral">over</span>':'left'}</div></div>${meter(t.kcal,T.kcal,'')}<div class="of"><span class="num">${fmt(t.kcal)}</span> of <span class="num">${fmt(T.kcal)}</span> kcal</div>${burn?`<div class="of">burn <span class="num">${fmt(burn)}</span> kcal</div><div class="of">net <span class="num">${signedK(t.kcal-burn)}</span> kcal</div>`:''}</div>
   <div class="card macros"><div class="mcols">${mac('Protein',t.p,T.p)}${mac('Carbs',t.c,T.c)}${mac('Fat',t.f,T.f)}</div>${weekRow(k,w)}</div></div>`;
   pinHtml=`<b>${fmt(Math.abs(left))} kcal ${over?'<span class="chip coral">over</span>':'left'} · ${shortDate(k)}</b><span>week ${fmt(Math.abs(w.left))} kcal ${w.left<0?'over':'left'}</span><span>P ${r0(t.p)}/${r0(T.p)} g · C ${r0(t.c)}/${r0(T.c)} g · F ${r0(t.f)}/${r0(T.f)} g</span>`;
@@ -1507,7 +1533,7 @@ function weekNext(s){
 }
 function weekLead(){
   const s=weekStats(ui.week),T=S.targets,range=shortDate(ui.week)+' to '+shortDate(s.all[6]);
-  const diff=s.intake!==null?r0(s.intake-T.kcal):0;
+  const diff=s.intake!==null?r0(s.intake-s.target):0;
   return lead(s.intake!==null?`From ${range} you ate ${fmt(s.intake)} kcal a day, ${fmt(Math.abs(diff))} kcal ${diff>0?'over':'under'} target.`:`No complete days from ${range}.`,weekNext(s));
 }
 function bodyLead(){
@@ -1710,7 +1736,9 @@ function weekStats(start){
   const days=all.filter(k=>k<=today()),end=days[days.length-1];
   const logged=days.filter(k=>entries(k).length),comp=days.filter(isComplete),both=comp.filter(k=>healthTotal(k)>0),hd=days.filter(k=>healthTotal(k)>0);
   const a=avgW(end),b=avgW(addDays(start,-1)),g=GOALS.find(x=>x[0]===S.targets.goal);
+  const aims=comp.map(k=>targetsOn(k).kcal); // what the complete days aimed at, to set beside what was eaten
   return {all,days,end,logged,comp,td,bothN:both.length,burnDays:hd.length,
+    target:aims.length?mean(aims):S.targets.kcal,mixed:aims.some(x=>x!==aims[0]),
     intake:comp.length?mean(comp.map(dayKcal)):null,
     intakeAll:logged.length?mean(logged.map(dayKcal)):null,
     protein:comp.length?mean(comp.map(k=>sum(entries(k)).p)):null,
@@ -1732,11 +1760,11 @@ function pWeek(){
   <div class="datenav"><button class="btn round" data-a="week" data-n="-1" aria-label="Previous week">‹</button>${cur?'':'<button class="btn round" data-a="week" data-n="1" aria-label="Next week">›</button>'}</div></div>`;
   h+=`<div class="sec">${sech('Intake',s.comp.length+' of '+s.days.length+' days complete')}<div class="stack">
   <div class="card eaten"><div class="micro">Average on complete days</div><div class="hero">${s.intake!==null?fmt(s.intake):'—'}<small>kcal</small></div>
-  <p class="note under">${s.intake!==null?signedK(s.intake-T.kcal)+' kcal vs the '+fmt(T.kcal)+' kcal target.':'No complete days in this week yet.'}</p></div>
-  <div class="card list">${s.all.map(k=>{const v=dayKcal(k),fut=k>today(),over=v>T.kcal,done=isComplete(k),top=over?v:T.kcal;
+  <p class="note under">${s.intake!==null?signedK(s.intake-s.target)+' kcal vs the '+fmt(s.target)+' kcal '+(s.mixed?'average ':'')+'target.':'No complete days in this week yet.'}</p></div>
+  <div class="card list">${s.all.map(k=>{const v=dayKcal(k),fut=k>today(),aim=targetsOn(k).kcal,over=v>aim,done=isComplete(k),top=over?v:aim;
     // a complete day is lime, today's food so far aqua, a past day still open sun, and what is over the target coral
     const seg=(n,cls)=>`<i class="${cls}" style="width:${top?clamp(n/top*100,0,100):0}%"></i>`;
-    return `<button class="row" data-a="goDay" data-k="${k}" ${fut?'disabled':''}><span class="wd">${parseD(k).toLocaleDateString('en-US',{weekday:'short'})}<small>${shortDate(k)}</small></span><span class="dbar"><div class="meter${fut?' ahead':''}">${seg(over?T.kcal:v,done?'done':k===today()?'':'open')}${over?seg(v-T.kcal,'past'):''}</div>${flags(k)}</span><span class="k">${v?fmt(v):'—'}<small>${fut?'':(v?'kcal · ':'')+(done?'complete':v?'open':'empty')}</small></span></button>`}).join('')}</div>
+    return `<button class="row" data-a="goDay" data-k="${k}" ${fut?'disabled':''}><span class="wd">${parseD(k).toLocaleDateString('en-US',{weekday:'short'})}<small>${shortDate(k)}</small></span><span class="dbar"><div class="meter${fut?' ahead':''}">${seg(over?aim:v,done?'done':k===today()?'':'open')}${over?seg(v-aim,'past'):''}</div>${T.trainOn&&!fut&&isTraining(k)?'<span class="chip">training</span>':''}${flags(k)}</span><span class="k">${v?fmt(v):'—'}<small>${fut?'':(v?'kcal · ':'')+(done?'complete':v?'open':'empty')}</small></span></button>`}).join('')}</div>
   <div class="card">
     ${kv('Protein, complete days',s.protein!==null?r0(s.protein)+' / '+r0(T.p)+' g':'—')}
     ${kv('All logged days, incl. open',s.intakeAll!==null?fmt(s.intakeAll)+' kcal · '+plural(s.logged.length,'day'):'—')}
@@ -1763,7 +1791,8 @@ function setKcal(k){ // keeps protein and fat grams, carbs absorb the change
 function syncGoal(){
   const T=S.targets,g=GOALS.find(x=>x[0]===T.goal);if(!g||g[2]===null)return;
   const td=tdee();if(!td.best)return;
-  if(setKcal(td.best+g[2]))save();
+  const was=T.kcal;
+  if(setKcal(td.best+g[2])){if(T.trainKcal)T.trainKcal+=T.kcal-was;save()}
 }
 function applyPct(){const T=S.targets;T.p=r0(T.kcal*T.pp/100/4);T.c=r0(T.kcal*T.pc/100/4);T.f=r0(T.kcal*T.pf/100/9)}
 function targetNote(){
@@ -1775,9 +1804,28 @@ function snapKv(){
   const sn=ui.snaps,p=ui.persisted;
   return kv('Safe from iOS clean-up',p===true?'Yes':p===false?'Not granted':'Unknown')+kv('Snapshots here',sn===null?'Unavailable':sn&&sn.length?sn.length+', latest '+snapWhen(sn[0]):sn?'None yet':'…');
 }
+const targetLine=()=>`Your target is ${fmt(S.targets.kcal)} kcal a day${trainSays()?' and '+fmt(trainKcal())+' on training days':''}, as of ${shortDate(today())}.`;
+/* the two training day fields are one number seen two ways */
+const trainNote=()=>{const more=r0(trainKcal()-S.targets.kcal);
+  return (more?'A training day gets '+fmt(Math.abs(more))+' kcal '+(more>0?'more':'less')+' than other days.':'Training days match other days until you change one of these.')
+    +' Protein and fat stay the same, so carbs make up the difference.'};
+function paintTrain(){
+  if(!$('#tdk'))return;
+  $('#tdk').value=trainKcal();$('#tdc').value=trainCarbs();$('#tdnote').textContent=trainNote();
+}
+function setTrain(field,typed){ // blank goes back to the same as other days
+  const T=S.targets,v=num(typed),kcal=!typed.trim()?0:field==='c'?T.kcal+(v-T.c)*4:v;
+  T.trainKcal=Math.max(0,r0(kcal));save();paintTrain();refreshLead();
+}
+function trainHTML(){
+  const on=!!S.targets.trainOn,fld=(label,id,f,val)=>`<label class="field"><span class="micro">${label}</span><input id="${id}" data-train="${f}" inputmode="decimal" value="${esc(val)}"></label>`;
+  return `<button class="switch" data-a="trainOn" role="switch" aria-checked="${on}"><span>Different targets on training days</span><i aria-hidden="true"></i></button>`
+    +(on?`<div class="inline">${fld('Training day kcal','tdk','kcal',trainKcal())}${fld('Training day carbs g','tdc','c',trainCarbs())}</div>
+    <p class="note" id="tdnote">${trainNote()}</p><p class="note">A day counts as a training day once you tick a set, or mark it on Today.</p>`:'');
+}
 /* first lines that depend on a field on the same screen: [text, button, second button] */
 const SP_LEAD={
-  targets:()=>[`Your target is ${fmt(S.targets.kcal)} kcal a day, as of ${shortDate(today())}.`,
+  targets:()=>[targetLine(),
     S.targets.goalKg?['See goal date','data-a="go" data-t="progress" data-v="trend" data-at="goal"']:['Set goal weight','data-a="focus" data-id="gw"']],
   profile:()=>{const f=formulaTdee();return f?[`These details estimate a burn of ${fmt(f)} kcal a day (${shortDate(today())}).`,['See your burn','data-a="go" data-t="progress" data-v="energy"']]
     :['Add a weight to get a burn estimate from these details.',['Log weight','data-a="weigh"']]},
@@ -2237,7 +2285,7 @@ const SP={
     const T=S.targets,td=tdee(),u=wUnit(),fld=setFld;
     return lead(...SP_LEAD.targets())+`<div class="sec">${sech('Goal')}<div class="stack">
     <div class="seg">${GOALS.map(([k,l])=>`<button data-a="goal" data-g="${k}" class="${(T.goal||'custom')===k?'on':''}">${l}</button>`).join('')}</div>
-    <p class="note">${T.goal&&T.goal!=='custom'?(td.best?'Target = daily burn of '+fmt(td.best)+' kcal'+(T.goal==='lose'?' − 500 kcal':T.goal==='bulk'?' + 500 kcal':'')+'. It changes as your burn changes. Protein and fat stay; carbs make up the rest.':'No burn estimate yet. Add a weight or paste Health data.'):'Your target is the kcal you type below.'}</p>
+    <p class="note">${T.goal&&T.goal!=='custom'?(td.best?'Target = daily burn of '+fmt(td.best)+' kcal'+(T.goal==='lose'?' − 500 kcal':T.goal==='bulk'?' + 500 kcal':'')+'. It changes as your burn changes. Protein and fat stay; carbs make up the rest.'+(T.trainOn?' The training day target moves by the same amount.':''):'No burn estimate yet. Add a weight or paste Health data.'):'Your target is the kcal you type below.'}</p>
     <div class="inline"><label class="field"><span class="micro">Goal weight (${u})</span><input id="gw" inputmode="decimal" value="${T.goalKg?r1(toDisp(T.goalKg)):''}" placeholder="e.g. ${u==='lb'?'175':'79.5'}"></label><button class="btn" data-a="saveGoalW">Save</button></div>
     <p class="note">The projected goal date is on Progress, Trend.</p>
     </div></div>
@@ -2245,6 +2293,7 @@ const SP={
     <div class="seg"><button data-a="tmode" data-m="g" class="${T.mode!=='pct'?'on':''}">Grams</button><button data-a="tmode" data-m="pct" class="${T.mode==='pct'?'on':''}">Percent of calories</button></div>
     <div class="grid4">${fld('Kcal','targets.kcal',T.kcal)}${T.mode==='pct'?fld('Protein %','targets.pp',T.pp)+fld('Carbs %','targets.pc',T.pc)+fld('Fat %','targets.pf',T.pf):fld('Protein g','targets.p',T.p)+fld('Carbs g','targets.c',T.c)+fld('Fat g','targets.f',T.f)}</div>
     <p class="note" id="macronote">${targetNote()}</p>
+    ${trainHTML()}
     </div></div>`}],
   profile:['Profile',()=>{
     const P=S.profile,st=S.settings,fld=setFld;
@@ -2314,11 +2363,11 @@ function vSettings(){
   const hk=Object.keys(S.health).sort().pop();
   const top=ba===null||ba>=7?lead(backupText(),['Back up now','data-a="export"'])
     :!hk?lead('Apple Health is not set up yet.',['Set up Health','data-a="sp" data-p="health"'])
-    :lead(`Your target is ${fmt(T.kcal)} kcal a day, as of ${shortDate(today())}.`,['Edit targets','data-a="sp" data-p="targets"']);
+    :lead(targetLine(),['Edit targets','data-a="sp" data-p="targets"']);
   const row=(id,sub,bad)=>`<button class="row" data-a="sp" data-p="${id}"><span class="nm">${SP[id][0]}<small>${bad?`<span class="chip sun">${sub}</span>`:sub}</small></span><span class="chev" aria-hidden="true">›</span></button>`;
   return `<div class="top"><div><button class="btn sm back" data-a="home">‹ Today</button><h1>Settings</h1></div></div>${top}
   <div class="sec">${sech('You')}<div class="card list">
-    ${row('targets',gname+' · '+fmt(T.kcal)+' kcal a day · '+r0(T.p)+' g protein'+(T.goalKg?' · goal '+r1(toDisp(T.goalKg))+' '+u:''))}
+    ${row('targets',gname+' · '+fmt(T.kcal)+' kcal a day'+(trainSays()?' · '+fmt(trainKcal())+' on training days':'')+' · '+r0(T.p)+' g protein'+(T.goalKg?' · goal '+r1(toDisp(T.goalKg))+' '+u:''))}
     ${row('profile',(P.sex==='f'?'Female':'Male')+' · '+P.age+' years · '+P.heightCm+' cm · weight in '+u)}
   </div></div>
   <div class="sec">${sech('Training')}<div class="card list">
@@ -2647,6 +2696,9 @@ const A={
   range(d){ui.range=+d.n;render()},
   metric(d){ui.metric=d.m;render()},
   goal(d){const T=S.targets;T.goal=d.g;save();render()},
+  trainOn(){S.targets.trainOn=!S.targets.trainOn;save();render()},
+  dayKind(d){const train=d.v==='train';if((S.log[ui.date]||{}).train===train)return;
+    undoable(train?'Marked as a training day':'Marked as a rest day',()=>day(ui.date).train=train)},
   tmode(d){
     const T=S.targets;if(T.mode===d.m)return;
     if(d.m==='pct'){const k=T.p*4+T.c*4+T.f*9;if(k){T.pp=r0(T.p*400/k);T.pc=r0(T.c*400/k);T.pf=100-T.pp-T.pc}applyPct()}
@@ -2899,11 +2951,12 @@ document.addEventListener('change',ev=>{
   if(t.id==='liftpick'){ui.lift=t.value;render();return}
   if(t.id==='trblock'){if(hasKey(blocks(),t.value)){ui.tr={b:t.value,...trStart(blocks()[t.value])};render()}return}
   if(t.dataset.mi!=null)return;
+  if(t.dataset.train)return setTrain(t.dataset.train,t.value);
   if(!t.dataset.set)return;
   const[a,b]=t.dataset.set.split('.');
   S[a][b]=t.dataset.bool?t.value==='1':t.dataset.str?t.value.trim():num(t.value);save();
   if(a==='targets'&&b==='kcal'&&S.targets.goal!=='custom'){S.targets.goal='custom';save();render();return}
-  if(a==='targets'){if(S.targets.mode==='pct'){applyPct();save()}const n=$('#macronote');if(n)n.textContent=targetNote()}
+  if(a==='targets'){if(S.targets.mode==='pct'){applyPct();save()}const n=$('#macronote');if(n)n.textContent=targetNote();paintTrain()}
   refreshLead();
 });
 document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(snapT);snapshot().catch(()=>{})}});

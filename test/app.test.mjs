@@ -1581,3 +1581,40 @@ test('the list of sets not in the program names the exercise a set was swapped t
   assert.match(app.screen(), /Swapped for an exercise your programs do not name/);
   assert.doesNotMatch(app.screen(), /no-such-lift/);
 });
+
+test('a training day has its own calories, the difference all carbs, and follows the daily target when the goal moves it', async () => {
+  const app = openApp();
+  const on = () => app.json('[targetsOn(today()).kcal, targetsOn(today()).p, targetsOn(today()).c, targetsOn(today()).f]');
+  app.run(`day(today()).train = true; S.targets.trainKcal = 2900`);
+  assert.deepEqual(on(), [2600, 190, 290, 75], 'off: nothing changes');
+  app.run('S.targets.trainOn = true');
+  assert.deepEqual(on(), [2900, 190, 365, 75]);
+  app.run('day(today()).train = false');
+  assert.deepEqual(on(), [2600, 190, 290, 75]);
+
+  app.run(`S.weights[today()] = 80; S.targets.goal = 'lose'; render()`);
+  const [kcal, trainKcal] = app.json('[S.targets.kcal, S.targets.trainKcal]');
+  assert.notEqual(kcal, 2600);
+  assert.equal(trainKcal - kcal, 300);
+});
+
+test('the training day targets and marks survive a backup, and an older Fuel backup leaves them on the phone', async () => {
+  const old = openApp();
+  await logByPaste(old, LINES);
+  old.run('S.targets.trainOn = true; S.targets.trainKcal = 2900; day(today()).train = false; save()');
+  await old.tap('export');
+  const app = openApp();
+  await importFile(app, await old.shared.text());
+  assert.deepEqual(app.json('[S.targets.trainOn, S.targets.trainKcal, S.log[today()].train]'), [true, 2900, false]);
+
+  for (const bad of ['S.targets.trainOn = "yes"', 'S.targets.trainKcal = "2900"', 'S.log[today()].train = 1']) {
+    const x = openApp(app.localStorage);
+    assert.equal(x.run(`(() => { ${bad}; return readData(JSON.stringify(S)); })()`), null, bad);
+  }
+
+  // a Fuel backup from before training days carries neither field: bringing it in keeps this phone's
+  const plain = openApp();
+  await logByPaste(plain, LINES);
+  app.context.older = plain.run('JSON.stringify(S)');
+  assert.deepEqual(app.json('(() => { const t = bringNext(readData(older), []).targets; return [t.trainOn, t.trainKcal]; })()'), [true, 2900]);
+});
