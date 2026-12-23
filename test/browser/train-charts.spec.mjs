@@ -1,4 +1,4 @@
-// Training on the Progress tab: is a lift going up, how long workouts took, and the sets done. All made up.
+// Training on Progress, Charts: is a lift going up, how long workouts took, and the sets done. All made up.
 import { readFileSync } from 'node:fs';
 import { test, expect, setUpPhone, tab } from './phone.mjs';
 
@@ -25,7 +25,7 @@ async function phone(context, programs = [blockA()]) {
 }
 async function training(page) {
   await tab(page, 'Progress');
-  await page.locator('.seg.views').getByRole('button', { name: 'Training' }).click();
+  await page.locator('.seg.views').getByRole('button', { name: 'Charts' }).click();
 }
 // Sets as the app stores them, for workouts of earlier days: [cycle, day, slot, exercise, lb, reps, date, done]
 const log = (page, block, sets, times = {}) => page.evaluate(({ block, sets, times, LB }) => {
@@ -44,8 +44,10 @@ const exercise = page => page.getByRole('combobox', { name: 'Exercise' });
 const pick = (page, name) => exercise(page).selectOption({ label: name });
 const section = (page, title) => page.locator('.sec', { has: page.getByRole('heading', { name: title, exact: true }) });
 const rows = page => page.locator('.lifts .row');
-const lead = page => page.locator('#leadp');
-const chart = page => page.locator('#chart svg');
+const liftCard = page => page.locator('#training .chartcard');
+const title = page => liftCard(page).locator('.ctitle');
+const empty = page => page.locator('#training .empty');
+const chart = page => page.locator('#liftchart svg');
 const setsDone = (page, block) => section(page, 'Sets done').locator('.done-of', { hasText: block }).locator('.kv .v');
 async function typeSet(page, name, n, lb, count, tick = true) {
   if (lb !== null) await page.getByLabel(`Weight in lb, ${name} set ${n}`, { exact: true }).fill(String(lb));
@@ -56,9 +58,9 @@ async function typeSet(page, name, n, lb, count, tick = true) {
 test('with no sets logged, the empty text shows and there is no error', async ({ context }) => {
   const page = await setUpPhone(context);
   await training(page); // no program at all
-  await expect(lead(page)).toHaveText(EMPTY);
+  await expect(empty(page).locator('p')).toHaveText(EMPTY);
   await page.evaluate(p => addProgram(readProgram(p)), JSON.stringify(blockA()));
-  await expect(lead(page)).toHaveText(EMPTY);
+  await expect(empty(page).locator('p')).toHaveText(EMPTY);
   await expect(exercise(page)).toHaveCount(0);
   await expect(chart(page)).toHaveCount(0);
   await page.getByRole('button', { name: 'Go to Train' }).click();
@@ -72,7 +74,7 @@ test('a best set of 100 lb for 6 reps shows an estimate of 120 lb', async ({ con
   await typeSet(page, 'Wobble press', 2, 90, 6); // lighter, so not the best set
   await training(page);
   await expect(exercise(page)).toHaveValue('wobble-press');
-  await expect(lead(page)).toHaveText('One cycle of Wobble press so far. Estimated one-rep max: 120 lb on Jan 15.');
+  await expect(title(page)).toHaveText('Wobble press'); // one cycle is too little for a finding
   await expect(section(page, 'Estimated one-rep max').locator('svg text.val')).toHaveText('120');
   await expect(rows(page)).toHaveCount(1);
   await expect(rows(page)).toContainText('Cycle 1 · Jan 15');
@@ -88,16 +90,15 @@ test('an exercise in both blocks shows both, in different slots, with the line b
   await log(page, 'made-up-a', [[0, 0, 0, 'wobble-press', 100, 6, '2029-11-02'], [1, 0, 0, 'wobble-press', 105, 6, '2029-11-12']]);
   await training(page);
   // by date, not by the order the blocks were loaded or the sets entered
-  await expect(lead(page)).toHaveText('Wobble press is up 12 lb. Estimated one-rep max: 132 lb on Jan 10, 120 lb on Nov 2.');
-  await expect(page.locator('.chartcard .ans')).toHaveText('Up 12 lb since Nov 2');
-  await expect(chart(page).locator('circle.mark:not(#crossdot)')).toHaveCount(3);
+  await expect(title(page)).toHaveText('Wobble press is up 12 lb in 3 cycles');
+  await expect(chart(page).locator('circle.mark:not(.crossdot)')).toHaveCount(3);
   await expect(chart(page).locator('polyline.trend')).toHaveCount(2);
-  const [first, second, third] = await chart(page).locator('circle.mark:not(#crossdot)').evaluateAll(c => c.map(x => +x.getAttribute('cx')));
+  const [first, second, third] = await chart(page).locator('circle.mark:not(.crossdot)').evaluateAll(c => c.map(x => +x.getAttribute('cx')));
   const split = +await chart(page).locator('line.split').getAttribute('x1');
   expect(second).toBeGreaterThan(first);
   expect(split).toBeGreaterThan(second);
   expect(split).toBeLessThan(third);
-  await expect(page.locator('.chartcard .note')).toContainText('the blocks: Made-up block A, then Made-up block B.');
+  await expect(liftCard(page).locator('.note')).toContainText('the blocks: Made-up block A, then Made-up block B.');
   await expect(page.locator('.lifts > *')).toHaveText([/Block.*Made-up block A/, /Cycle 1 · Nov 2/, /Cycle 2 · Nov 12/,
     /Block.*Made-up block B/, /Cycle 1 · Jan 10.*132 lb/]);
   // the line between the blocks in the list
@@ -105,9 +106,9 @@ test('an exercise in both blocks shows both, in different slots, with the line b
 
   // a touch on the chart reads the nearest cycle
   const box = await chart(page).boundingBox();
-  await page.locator('#chart').dispatchEvent('pointerdown', { clientX: box.x + box.width - 2, clientY: box.y + 40 });
-  await expect(page.locator('#tip')).toContainText('Cycle 1 · Jan 10: 110 lb × 6');
-  await expect(page.locator('#tip')).toContainText('Estimate 132 lb');
+  await page.locator('#liftchart').dispatchEvent('pointerdown', { clientX: box.x + box.width - 2, clientY: box.y + 40 });
+  await expect(page.locator('#liftchart .tip')).toContainText('Cycle 1 · Jan 10: 110 lb × 6');
+  await expect(page.locator('#liftchart .tip')).toContainText('Estimate 132 lb');
 });
 
 test('a swapped set counts for the exercise done, not the one in the program', async ({ context }) => {
@@ -122,8 +123,7 @@ test('a swapped set counts for the exercise done, not the one in the program', a
   await expect(rows(page)).toContainText('Best set 50 lb × 9');
   await expect(rows(page).locator('.k')).toContainText('65 lb');
   await pick(page, 'Wobble press'); // in the program's slot, but not done
-  await expect(lead(page)).toHaveText('No ticked set of Wobble press with reps yet.');
-  await expect(page.locator('.card.ahead')).toHaveText(EMPTY);
+  await expect(empty(page)).toHaveText('No ticked set of Wobble press with reps yet.');
   await expect(rows(page)).toHaveCount(0);
   await expect(chart(page)).toHaveCount(0);
 });
@@ -163,9 +163,9 @@ test('an exercise without weights shows its best reps', async ({ context }) => {
     [1, 0, 1, 'teapot-row', null, 14, '2030-01-09']]);
   await training(page);
   await expect(exercise(page)).toHaveValue('teapot-row');
-  await expect(lead(page)).toHaveText('Teapot row is up 3 reps. Best set: 15 reps on Jan 9, 12 reps on Jan 2.');
-  await expect(page.locator('.chartcard .note')).toContainText('Values in reps.');
-  await expect(section(page, 'Best reps').locator('#chart')).toBeVisible();
+  await expect(title(page)).toHaveText('Teapot row is up 3 reps in 2 cycles');
+  await expect(liftCard(page).locator('.note')).toContainText('best set, in reps.');
+  await expect(section(page, 'Best reps').locator('#liftchart')).toBeVisible();
   await expect(section(page, 'Best set').locator('.lifts')).toBeVisible();
   await expect(rows(page).locator('.k')).toHaveText(['12reps', '15reps']);
   await expect(page.locator('.lifts')).not.toContainText('Total lifted');

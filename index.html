@@ -115,6 +115,7 @@ h1{font-size:var(--f-big);line-height:1.05;margin:0}
 .card.ahead{border-style:dashed;box-shadow:none}
 .card.body{background:var(--pink-tint)}
 .empty{padding:18px 14px;line-height:1.4;color:var(--muted);text-align:center}
+.empty p{margin:0 0 12px}
 .herorow{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px}
 .herorow>:last-child{flex:none}
 .hero{font-size:var(--f-big);line-height:1}
@@ -207,7 +208,9 @@ h1{font-size:var(--f-big);line-height:1.05;margin:0}
 .row.split{padding:0;gap:0}
 .row.split .main{display:flex;align-items:center;gap:10px;flex:1;min-width:0;min-height:var(--row);padding:10px 8px 10px 14px;text-align:left}
 .q{margin-right:12px;white-space:nowrap}
-.q.btn:disabled{background:var(--lime);border:var(--line);color:var(--ink)} /* the tick just after a quick add: done */
+/* the log sheet: what is left today on the eaten tint, and the label over its list */
+.leftline{margin:0;line-height:1.4;padding:10px 12px;background:var(--aqua-tint);border:var(--line);border-radius:var(--r-field)}
+.listlab{margin-bottom:8px}
 
 /* the week view: two pairs of totals, then a row a day under Day, Food, Sets and Weight */
 .totals .subtop{margin-bottom:12px}
@@ -273,7 +276,12 @@ details code{font-family:var(--mono);font-size:var(--f-note);background:var(--pa
 .chart .mark{fill:var(--ink);stroke:var(--card);stroke-width:2}
 .chart .cross{stroke:var(--ink);stroke-width:1}
 .chart .split{stroke:var(--ink);stroke-width:2}
-.chartcard>.ans{margin-bottom:8px;font-weight:700}
+.ctitle{font-family:var(--display);font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;font-size:var(--f-title);line-height:1.2;margin:0 0 8px;overflow-wrap:anywhere}
+.chart rect{stroke:var(--ink);stroke-width:2}
+.chart rect.done{fill:var(--lime)}
+.chart rect.open{fill:var(--sun)}
+.chart rect.past{fill:var(--coral)}
+.chart .target{stroke:var(--ink);stroke-width:2;stroke-dasharray:5 4}
 .pacecard>.ans{margin-bottom:12px}
 /* training progress: each block's rows under its name, a line between blocks */
 .bhead{display:flex;align-items:baseline;gap:8px;padding:12px 14px 8px;line-height:1.3;overflow-wrap:anywhere}
@@ -1550,19 +1558,31 @@ function weightSeries(m){
   for(const p of all){const w=all.filter(o=>o.k<=p.k&&o.k>addDays(p.k,-7));p.avg=mean(w.map(o=>o.v))}
   return all.filter(p=>p.k>=from);
 }
-let chartPts=[],chartW=330; // the points on screen: x, y and what a touch says
+/* the charts on screen, by id: each one's points, as x, y and what a touch says */
+let charts={},chartW=330;
+/* a chart card's title states the finding, worked out from its data. With too little to say it is the plain name */
+const chartTitle=t=>`<h3 class="ctitle">${t}</h3>`;
+/* the weight chart and its kin: the change in the 7-day average from the first reading on screen to the last.
+   It needs what the trend needs: 5 readings over 10 days */
+function trendTitle(m,pts){
+  const name=METRICS[m][0],first=pts[0],last=pts[pts.length-1],span=pts.length?dayDiff(first.k,last.k):0;
+  if(pts.length<5||span<10)return name;
+  const d=r1(r1(last.avg)-r1(first.avg)),time=span<14?plural(span,'day'):plural(Math.round(span/7),'week');
+  const amount=m==='fat'?plural(Math.abs(d),'point'):Math.abs(d)+' '+wUnit();
+  return (m==='lean'?'Lean mass':name)+(d===0?' is level over '+time:` is ${d<0?'down':'up'} ${amount} in ${time}`);
+}
 const chartWidth=()=>Math.min(520,window.innerWidth||390)-60; // the screen less the page edges and the card's padding and border
 function chart(){
-  const m=ui.metric||'weight',M=METRICS[m],pts=weightSeries(m),unit=M[2]();chartPts=[];
-  if(pts.length<2)return `<div class="card ahead"><div class="empty">${m==='weight'?'Log weight on two or more days to see the trend.':'Needs two or more days with body fat from your scale. Add fat= to the Health Shortcut (Settings → Apple Health).'}</div></div>`;
-  const W=chartW=chartWidth(),H=200,L=40,R=58,T=12,B=30;
+  const m=ui.metric||'weight',M=METRICS[m],pts=weightSeries(m),unit=M[2]();
+  if(pts.length<2)return `<div class="card ahead chartcard">${chartTitle(M[0])}<div class="empty">${m==='weight'?'Log weight on two or more days to see the trend.':'Needs two or more days with body fat from your scale. Add fat= to the Health Shortcut (Settings → Apple Health).'}</div></div>`;
+  const W=chartW,H=200,L=40,R=58,T=12,B=30;
   const x0=pts[0].k,span=Math.max(1,dayDiff(x0,pts[pts.length-1].k));
   const vs=pts.flatMap(p=>[p.v,p.avg]);let lo=Math.min(...vs),hi=Math.max(...vs);const pad=Math.max(m==='fat'?0.3:0.5,(hi-lo)*0.15);lo-=pad;hi+=pad;
   const X=k=>L+(W-L-R)*dayDiff(x0,k)/span,Y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo));
-  chartPts=pts.map(p=>({x:X(p.k),y:Y(p.avg),tip:`${shortDate(p.k)} · ${r1(p.v)}${unit==='%'?'%':' '+unit}<br><span>7-day avg ${r1(p.avg)}</span>`}));
+  charts.chart=pts.map(p=>({x:X(p.k),y:Y(p.avg),tip:`${shortDate(p.k)} · ${r1(p.v)}${unit==='%'?'%':' '+unit}<br><span>7-day avg ${r1(p.avg)}</span>`}));
   const ticks=[lo+(hi-lo)*0.1,(lo+hi)/2,hi-(hi-lo)*0.1];
-  const last=pts[pts.length-1];
-  return `<div class="card chartcard"><div class="chart" id="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${M[0]} trend, 7-day average">
+  const last=pts[pts.length-1],title=trendTitle(m,pts);
+  return `<div class="card chartcard">${chartTitle(title)}<div class="chart" id="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${title}">
   ${ticks.map(t=>`<text x="${L-6}" y="${Y(t)+4}" text-anchor="end">${r0(t)}</text>`).join('')}
   <line class="base" x1="${L}" x2="${W-R}" y1="${H-B}" y2="${H-B}"/>
   ${pts.map(p=>`<circle class="read" cx="${X(p.k)}" cy="${Y(p.v)}" r="3"/>`).join('')}
@@ -1571,25 +1591,59 @@ function chart(){
   <text class="val" x="${X(last.k)+9}" y="${Y(last.avg)+4}">${r1(last.avg)}</text>
   <text x="${L}" y="${H-8}">${shortDate(x0)}</text>
   <text x="${W-R}" y="${H-8}" text-anchor="end">${shortDate(last.k)}</text>
-  <line id="cross" class="cross" y1="${T}" y2="${H-B}" style="display:none"/>
-  <circle id="crossdot" class="mark" r="5" style="display:none"/>
-  </svg><div class="tip" id="tip"></div></div>
-  <p class="note under">Values in ${unit}. Line: 7-day average. Dots: daily readings. Touch the chart for values.</p></div>`;
+  <line class="cross" y1="${T}" y2="${H-B}" style="display:none"/>
+  <circle class="mark crossdot" r="5" style="display:none"/>
+  </svg><div class="tip"></div></div>
+  <p class="note under">Dots: daily readings in ${unit}. Line: 7-day average. Touch the chart for values.</p></div>`;
+}
+/* food: the 7 days before today, which is still being eaten. On target is within 10% of that day's kcal */
+const FOOD_DAYS=7,FOOD_MIN=3,ON_TARGET=0.1;
+function foodWeek(){
+  const ds=[];for(let i=FOOD_DAYS;i>=1;i--){const k=addDays(today(),-i);ds.push({k,v:r0(dayKcal(k)),aim:r0(targetsOn(k).kcal),logged:entries(k).length>0,done:isComplete(k)})}
+  const logged=ds.filter(d=>d.logged),hit=logged.filter(d=>Math.abs(d.v-d.aim)<=d.aim*ON_TARGET).length;
+  const title=logged.length<FOOD_MIN?'Food':`Food was on target ${hit} of ${logged.length<FOOD_DAYS?logged.length+' logged days':'the last '+FOOD_DAYS+' days'}`;
+  return {ds,logged:logged.length,title};
+}
+function foodChart(){
+  const {ds,logged,title}=foodWeek();
+  if(!logged)return `<div class="card ahead chartcard">${chartTitle(title)}<div class="empty">A day’s food shows here from the day after you log it.</div></div>`;
+  const W=chartW,H=200,L=40,R=4,T=12,B=30,max=Math.max(...ds.flatMap(d=>[d.v,d.aim]),1)*1.08,slot=(W-L-R)/ds.length,bw=slot*0.64;
+  const Y=v=>T+(H-T-B)*(1-v/max),step=max>5000?2000:max>2000?1000:500,ticks=[];for(let t=step;t<max;t+=step)ticks.push(t);
+  const bar=(i,from,to,cls)=>`<rect class="${cls}" x="${L+slot*i+(slot-bw)/2}" y="${Y(to)}" width="${bw}" height="${Y(from)-Y(to)}"/>`;
+  const wd=k=>parseD(k).toLocaleDateString('en-US',{weekday:'short'});
+  charts.foodchart=ds.map((d,i)=>({x:L+slot*(i+0.5),y:Y(d.v),tip:`${wd(d.k)}, ${shortDate(d.k)} · ${d.logged?fmt(d.v)+' kcal':'nothing logged'}<br><span>target ${fmt(d.aim)}${d.logged&&!d.done?' · open':''}</span>`}));
+  return `<div class="card chartcard">${chartTitle(title)}<div class="chart" id="foodchart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${title}">
+  ${ticks.map(t=>`<text x="${L-4}" y="${Y(t)+4}" text-anchor="end">${fmt(t)}</text>`).join('')}
+  ${ds.map((d,i)=>(d.v?bar(i,0,Math.min(d.v,d.aim),d.done?'done':'open'):'')+(d.v>d.aim?bar(i,d.aim,d.v,'past'):'')).join('')}
+  <line class="base" x1="${L}" x2="${W-R}" y1="${H-B}" y2="${H-B}"/>
+  ${ds.map((d,i)=>`<line class="target" x1="${L+slot*i}" x2="${L+slot*(i+1)}" y1="${Y(d.aim)}" y2="${Y(d.aim)}"/><text x="${L+slot*(i+0.5)}" y="${H-8}" text-anchor="middle">${wd(d.k)}</text>`).join('')}
+  <line class="cross" y1="${T}" y2="${H-B}" style="display:none"/>
+  <circle class="mark crossdot" r="5" style="display:none"/>
+  </svg><div class="tip"></div></div>
+  <p class="note under">Bars: kcal a day, lime complete, yellow open, coral over. Dashed line: target; on target is within 10%.</p></div>`;
 }
 function bindChart(){
-  const el=$('#chart');if(!el)return;const svg=el.querySelector('svg'),tip=$('#tip'),cr=$('#cross'),dot=$('#crossdot');
-  const move=ev=>{const b=svg.getBoundingClientRect(),x=(ev.clientX-b.left)/b.width*chartW;let best=chartPts[0];for(const p of chartPts)if(Math.abs(p.x-x)<Math.abs(best.x-x))best=p;
-    cr.setAttribute('x1',best.x);cr.setAttribute('x2',best.x);cr.style.display='';dot.setAttribute('cx',best.x);dot.setAttribute('cy',best.y);dot.style.display='';
-    tip.innerHTML=best.tip;tip.style.display='block';
-    const px=best.x/chartW*b.width;tip.style.left=clamp(px-tip.offsetWidth/2,0,b.width-tip.offsetWidth)+'px'};
-  const hide=()=>{tip.style.display='none';cr.style.display='none';dot.style.display='none'};
-  el.addEventListener('pointermove',move);el.addEventListener('pointerdown',move);el.addEventListener('pointerleave',hide);
+  for(const[id,pts]of Object.entries(charts)){
+    const el=$('#'+id);if(!el)continue;
+    const svg=el.querySelector('svg'),tip=el.querySelector('.tip'),cr=el.querySelector('.cross'),dot=el.querySelector('.crossdot');
+    const move=ev=>{const b=svg.getBoundingClientRect(),x=(ev.clientX-b.left)/b.width*chartW;let best=pts[0];for(const p of pts)if(Math.abs(p.x-x)<Math.abs(best.x-x))best=p;
+      cr.setAttribute('x1',best.x);cr.setAttribute('x2',best.x);cr.style.display='';dot.setAttribute('cx',best.x);dot.setAttribute('cy',best.y);dot.style.display='';
+      tip.innerHTML=best.tip;tip.style.display='block';
+      const px=best.x/chartW*b.width;tip.style.left=clamp(px-tip.offsetWidth/2,0,b.width-tip.offsetWidth)+'px'};
+    const hide=()=>{tip.style.display='none';cr.style.display='none';dot.style.display='none'};
+    el.addEventListener('pointermove',move);el.addEventListener('pointerdown',move);el.addEventListener('pointerleave',hide);
+  }
 }
+/* Week or Charts, remembered. It is a choice about the screen, so it is kept apart from the log and its backups */
+const PV='fuel.progress';
+function progressView(){let v=ui.pv;if(!v){try{v=localStorage.getItem(PV)}catch(e){}}return v==='charts'?'charts':'week'}
 function vProgress(){
-  const v=ui.pv||'trend';
-  return `<div class="top"><div><h1>Progress</h1></div></div>${({trend:trendLead,week:weekLead,body:bodyLead,energy:energyLead,training:liftLead})[v]()}
-  <div class="seg views">${[['trend','Trend'],['week','Week'],['body','Body'],['energy','Energy'],['training','Training']].map(([k,l])=>`<button data-a="pv" data-v="${k}" class="${v===k?'on':''}">${l}</button>`).join('')}</div>`+({trend:pTrend,week:pWeek,body:pBody,energy:pEnergy,training:pTraining})[v]();
+  const v=progressView();charts={};chartW=chartWidth();
+  return `<div class="top"><div><h1>Progress</h1></div></div>
+  <div class="seg views" role="group" aria-label="Progress view">${[['week','Week'],['charts','Charts']].map(([k,l])=>`<button data-a="pv" data-v="${k}" class="${v===k?'on':''}" aria-pressed="${v===k}">${l}</button>`).join('')}</div>`
+    +(v==='week'?weekLead()+pWeek():trendLead()+pTrend()+pBody()+pFood()+pEnergy()+pTraining());
 }
+const pFood=()=>`<div class="sec">${foodChart()}</div>`;
 function trendLead(){
   const r=tdee().kgPerDay,u=wUnit(),on=shortDate(today()),weighed=S.weights[today()]!=null;
   const v=r===null?null:r1(toDisp(r*7));
@@ -1607,20 +1661,6 @@ function weekLead(){
   const s=weekStats(ui.week),range=shortDate(ui.week)+' to '+shortDate(s.all[6]);
   const diff=s.intake!==null?r0(s.intake-s.target):0;
   return lead(s.intake!==null?`From ${range} you ate ${fmt(s.intake)} kcal a day, ${fmt(Math.abs(diff))} kcal ${diff>0?'over':'under'} target.`:`No complete days from ${range}.`,weekNext(s));
-}
-function bodyLead(){
-  if(!hasBody())return lead('No body fat readings yet.',['Log body fat','data-a="weigh"'],['Paste from Health','data-a="paste"']);
-  const af=avgOf(bodyFat,today()),pf=avgOf(bodyFat,addDays(today(),-28)),d=af!==null&&pf!==null?r1(af-pf):null;
-  const text=af===null?`No body fat reading in the 7 days to ${shortDate(today())}.`:`Body fat is ${r1(af)}% (7-day average, ${shortDate(today())})`+(d===null?'.':d===0?', the same as 4 weeks ago.':`, ${d<0?'down':'up'} ${Math.abs(d)} points in 4 weeks.`);
-  return lead(text,bodyFat(today())==null?['Log body fat','data-a="weigh"']:['See the chart','data-a="go" data-t="progress" data-v="trend" data-m="fat"']);
-}
-function energyNext(){
-  const td=tdee(),fresh=healthTotal(addDays(today(),-1))||healthTotal(today());
-  return !td.best?['Log weight','data-a="weigh"']:!fresh?['Paste from Health','data-a="paste"']:['See targets','data-a="editGoal"'];
-}
-function energyLead(){
-  const td=tdee(),on=shortDate(today());
-  return lead(td.best?`You burn about ${fmt(td.best)} kcal a day (estimate, ${on}).`:'No burn estimate yet. Add your weight or Health data.',energyNext());
 }
 function pTrend(){
   const lw=latestWeight(),td=tdee(),pts=weightSeries('weight'),hb=hasBody(),u=wUnit();if(!hb)ui.metric='weight';
@@ -1649,11 +1689,11 @@ function goalSec(){
   return h+`<button class="btn full" data-a="editGoal">${g.goal?'Edit goal and targets':'Set a goal'}</button></div></div>`;
 }
 function pBody(){
-  if(!hasBody())return `<div class="card ahead"><div class="empty">Add <b>fat=</b> and <b>lean=</b> to the Health Shortcut (Settings, Apple Health). Or type body fat when you log a weight.</div></div>`;
+  if(!hasBody())return `<div class="sec">${sech('Body')}<div class="card ahead"><div class="empty">Add <b>fat=</b> and <b>lean=</b> to the Health Shortcut (Settings, Apple Health). Or type body fat when you log a weight.</div></div></div>`;
   const lw=latestWeight(),lk=Object.keys(S.body).filter(k=>bodyFat(k)!=null||S.body[k].lean!=null).sort().pop(),af=avgOf(bodyFat,today()),afk=avgOf(fatKg,today()),al=avgOf(leanKg,today());
   const pf=avgOf(bodyFat,addDays(today(),-28)),cs=compSplit(WINDOW),u=wUnit(),dp=u==='lb'?1:2,B=lw?bmi(lw.kg):null;
   const tot=cs.fat!==null&&cs.lean!==null?cs.fat+cs.lean:null;
-  return `<div class="sec"><div class="stack">
+  return `<div class="sec">${sech('Body')}<div class="stack">
   <div class="card body"><div class="herorow"><div><div class="micro">7-day average${lk?' · last '+shortDate(lk):''}</div><div class="hero">${af!==null?r1(af):'—'}<small>%</small></div></div>
   <div style="text-align:right"><div class="micro">vs 4 weeks ago</div><div class="big">${af!==null&&pf!==null?signed(af-pf,1)+' points':'<span class="fnt">needs 4 weeks</span>'}</div></div></div></div>
   <div class="micro">7-day averages and 28-day trends to ${shortDate(today())}</div>
@@ -1666,12 +1706,12 @@ function pBody(){
     ${tot!==null&&tot<0?kv('Share of loss that is fat',r0(clamp(cs.fat/tot*100,0,100))+'%'):''}
   </div>
   <p class="note">${cs.fat===null?'Trends need 5 readings with weight across 10 days in the last '+WINDOW+'. ':''}Scale body fat moves with water. Weigh at the same time each morning and read the 4-week trend.</p>
-  <p class="note">The body fat chart is on Trend.</p>
+  <p class="note">To chart body fat, pick it above the weight chart.</p>
   </div></div>`;
 }
 function pEnergy(){
   const td=tdee(),need=Math.max(0,MIN_COMPLETE-td.complete);
-  return `<div class="sec"><div class="stack">
+  return `<div class="sec" id="energy">${sech('Energy burned')}<div class="stack">
   <div class="card body"><div class="herorow"><div><div class="micro">Daily burn, estimate · ${shortDate(today())}</div><div class="hero">${td.best?fmt(td.best):'—'}<small>kcal</small></div></div>${td.calibrated?'<span class="chip lime">Calibrated</span>':'<span class="chip sun">Not calibrated yet</span>'}</div></div>
   ${td.source&&!td.calibrated?`<p class="note">${td.source}</p>`:''}
   <div class="card">
@@ -1684,7 +1724,7 @@ function pEnergy(){
     ${kv('Formula estimate',td.formula?fmt(td.formula)+' kcal':'needs weight')}
   </div>
   <p class="note">${td.calibrated?'The watch correction compares your food and weight trend with what the watch reported. It assumes partial days look like complete ones.':`Showing the raw Health number. To correct it, add ${need?plural(need,'more complete day')+' with Health data':'enough complete days'}${td.kgPerDay===null?' and 5 weigh-ins across 10 days':''}.`}</p>
-  <div class="btns">${energyNext()[1]==='data-a="paste"'?'':'<button class="btn" data-a="paste">Paste from Health</button>'}<button class="btn" data-a="healthManual">Enter burn</button></div>
+  <div class="btns"><button class="btn" data-a="healthManual">Enter burn</button></div>
   </div></div>`;
 }
 /* ---------- training progress ---------- */
@@ -1720,46 +1760,39 @@ function liftNow(){ // the exercise on screen: the one chosen, else the first wi
   const s=liftStats(id),pts=s.blocks.flatMap(x=>x.cycles).filter(x=>x.value!=null);
   const shown=x=>s.reps?x.value:r0(toDisp(x.value)),amount=v=>s.reps?plural(v,'rep'):v+' '+wUnit();
   const first=pts[0],last=pts[pts.length-1],d=last?shown(last)-shown(first):0;
-  return {id,names,name:names.get(id),s,pts,shown,amount,first,last,
+  return {id,names,name:names.get(id),s,pts,shown,amount,last,
     what:s.reps?'Best set':'Estimated one-rep max',word:d===0?'level':(d>0?'up ':'down ')+amount(Math.abs(d))};
 }
-const liftDay=x=>x.date?'on '+shortDate(x.date):'in cycle '+(x.c+1);
-function liftLead(){
-  const l=liftNow(),go=['Go to Train','data-a="tab" data-t="train"'];
-  if(!l)return lead(LIFT_EMPTY,go);
-  const n=esc(l.name),{first,last,amount,shown}=l;
-  return lead(!last?`No ticked set of ${n} with reps yet.`
-    :l.pts.length<2?`One cycle of ${n} so far. ${l.what}: ${amount(shown(last))} ${liftDay(last)}.`
-    :`${n} is ${l.word}. ${l.what}: ${amount(shown(last))} ${liftDay(last)}, ${amount(shown(first))} ${liftDay(first)}.`,go);
-}
 function liftChart(l){ // one dot per cycle, a line per block, and a rule between blocks
-  chartPts=[];
-  if(!l.last)return `<div class="card ahead"><div class="empty">${LIFT_EMPTY}</div></div>`;
-  const W=chartW=chartWidth(),H=200,L=40,R=58,T=12,B=30;
+  const none=text=>`<div class="card ahead chartcard">${chartTitle(esc(l.name))}<div class="empty">${text}</div></div>`;
+  if(!l.last)return none(`No ticked set of ${esc(l.name)} with reps yet.`);
+  const W=chartW,H=200,L=40,R=58,T=12,B=30;
   let total=0; // each block takes a place for every cycle of its program, one block after the other
   const spans=l.s.blocks.map(x=>({...x,pts:x.cycles.filter(c=>c.value!=null)})).filter(x=>x.pts.length).map(x=>{
     const n=Math.max(x.b.program.cycles.length,x.cycles[x.cycles.length-1].c+1),off=total;total+=n;return {...x,off,n}});
   const vs=l.pts.map(l.shown);let lo=Math.min(...vs),hi=Math.max(...vs);const pad=Math.max((4-(hi-lo))/2,(hi-lo)*0.15);lo=Math.max(0,lo-pad);hi+=pad;
   const X=i=>total>1?L+(W-L-R)*i/(total-1):(L+W-R)/2,Y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo));
   const set=c=>c.weight>0?`${r2(toDisp(c.weight))} ${wUnit()} × ${c.reps}`:plural(c.reps,'rep');
+  const points=[];
   const lines=spans.map((x,i)=>{
     const pts=x.pts.map(c=>({x:X(x.off+c.c),y:Y(l.shown(c)),tip:`Cycle ${c.c+1}${c.date?' · '+shortDate(c.date):''}: ${set(c)}${l.s.reps?'':`<br><span>Estimate ${l.amount(l.shown(c))}</span>`}`}));
-    chartPts.push(...pts);
+    points.push(...pts);
     const from=X(x.off),to=X(x.off+x.n-1),split=i?(X(x.off-1)+from)/2:0;
     return (i?`<line class="split" x1="${split}" x2="${split}" y1="${T}" y2="${H-B}"/>`:'')
       +`<polyline class="trend" points="${pts.map(p=>p.x+','+p.y).join(' ')}"/>${pts.map(p=>`<circle class="mark" cx="${p.x}" cy="${p.y}" r="4"/>`).join('')}`
       +`<text x="${from}" y="${H-8}"${total>1?'':' text-anchor="middle"'}>C1</text>`+(to-from<44?'':`<text x="${to}" y="${H-8}" text-anchor="end">C${x.n}</text>`);
   }).join('');
-  const end=chartPts[chartPts.length-1],d=l.shown(l.last)-l.shown(l.first),since=l.first.date?'since '+shortDate(l.first.date):'since cycle '+(l.first.c+1);
-  const title=l.pts.length<2?'One cycle so far':cap(l.word)+' '+since;
-  return `<div class="card chartcard"><p class="ans">${title}</p><div class="chart" id="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(l.name)}: ${title}">
+  charts.liftchart=points;
+  const end=points[points.length-1];
+  const title=esc(l.name)+(l.pts.length<2?'':` is ${l.word} ${l.word==='level'?'over':'in'} ${l.pts.length} cycles`);
+  return `<div class="card chartcard">${chartTitle(title)}<div class="chart" id="liftchart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${title}">
   ${[lo+(hi-lo)*0.1,(lo+hi)/2,hi-(hi-lo)*0.1].map(t=>`<text x="${L-6}" y="${Y(t)+4}" text-anchor="end">${r0(t)}</text>`).join('')}
   <line class="base" x1="${L}" x2="${W-R}" y1="${H-B}" y2="${H-B}"/>${lines}
   <text class="val" x="${end.x+9}" y="${end.y+4}">${l.shown(l.last)}</text>
-  <line id="cross" class="cross" y1="${T}" y2="${H-B}" style="display:none"/>
-  <circle id="crossdot" class="mark" r="5" style="display:none"/>
-  </svg><div class="tip" id="tip"></div></div>
-  <p class="note under">Values in ${l.s.reps?'reps':wUnit()}. One dot per cycle.${spans.length>1?' The upright line parts the blocks: '+spans.map(x=>esc(x.b.program.name)).join(', then ')+'.':''} Touch the chart for values.</p></div>`;
+  <line class="cross" y1="${T}" y2="${H-B}" style="display:none"/>
+  <circle class="mark crossdot" r="5" style="display:none"/>
+  </svg><div class="tip"></div></div>
+  <p class="note under">Dots: each cycle’s best set, ${l.s.reps?'in reps':'as estimated one-rep max in '+wUnit()}.${spans.length>1?' The upright line parts the blocks: '+spans.map(x=>esc(x.b.program.name)).join(', then ')+'.':''} Touch the chart for values.</p></div>`;
 }
 const blockHead=b=>`<div class="bhead"><span class="micro">Block</span><b>${esc(b.program.name)}</b></div>`;
 const LIFT_ROWS=8;
@@ -1790,15 +1823,16 @@ function lengthCard(b){
 }
 const trTotal=p=>p.cycles.reduce((n,c)=>n+p.plans[c.plan].reduce((m,d)=>m+d.slots.reduce((k,s)=>k+s.sets,0),0),0); // the program's sets
 function pTraining(){
-  const l=liftNow();if(!l)return '';
+  const l=liftNow();
+  if(!l)return `<div class="sec" id="training">${sech('Training')}<div class="card ahead"><div class="empty"><p>${LIFT_EMPTY}</p><button class="btn" data-a="tab" data-t="train">Go to Train</button></div></div></div>`;
   const list=trHistory();
-  return `<label class="field" style="margin-bottom:22px"><span class="micro">Exercise</span><select id="liftpick">${[...l.names].map(([id,n])=>`<option value="${esc(id)}"${id===l.id?' selected':''}>${esc(n)}</option>`).join('')}</select></label>`
+  return `<div id="training">${sech('Training')}<label class="field" style="margin-bottom:22px"><span class="micro">Exercise</span><select id="liftpick">${[...l.names].map(([id,n])=>`<option value="${esc(id)}"${id===l.id?' selected':''}>${esc(n)}</option>`).join('')}</select></label>`
     +`<div class="sec">${l.s.reps?sech('Best reps'):sech(l.what,wUnit())}${liftChart(l)}</div>`
     +(l.s.blocks.length?`<div class="sec">${sech('Best set','by cycle')}${liftRows(l)}</div>`:'')
     +`<div class="sec">${sech('Workout length')}<div class="stack">${list.map(lengthCard).join('')}</div></div>`
     +`<div class="sec">${sech('Sets done','to '+shortDate(today()))}<div class="card">${list.map(b=>{const n=ticked(b).length,of=trTotal(b.program);
       return `<div class="done-of"><span class="micro">Block</span>${kv(esc(b.program.name),fmt(Math.min(n,of))+' of '+fmt(of)+' sets'+(n>of?', '+fmt(n-of)+' extra':''))}<div class="meter"><i class="done" style="width:${clamp(n/of*100,0,100)}%"></i></div></div>`}).join('')}</div></div>`
-    +`<details><summary>How the numbers work</summary><p class="note">Estimated one-rep max is weight × (1 + reps ÷ 30), from the best set of each cycle.</p><p class="note">Total lifted is weight × reps, added up. Only ticked sets count, and warm-up sets do not.</p></details>`;
+    +`<details><summary>How the numbers work</summary><p class="note">Estimated one-rep max is weight × (1 + reps ÷ 30), from the best set of each cycle.</p><p class="note">Total lifted is weight × reps, added up. Only ticked sets count, and warm-up sets do not.</p></details></div>`;
 }
 const signed=(n,dp)=>{const v=+n.toFixed(dp);return (v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(dp)};
 const signedK=n=>(r0(n)>0?'+':r0(n)<0?'−':'')+fmt(Math.abs(n));
@@ -1945,8 +1979,8 @@ function trainHTML(){
 /* first lines that depend on a field on the same screen: [text, button, second button] */
 const SP_LEAD={
   targets:()=>[targetLine(),
-    S.targets.goalKg?['See goal date','data-a="go" data-t="progress" data-v="trend" data-at="goal"']:['Set goal weight','data-a="focus" data-id="gw"']],
-  profile:()=>{const f=formulaTdee();return f?[`These details estimate a burn of ${fmt(f)} kcal a day (${shortDate(today())}).`,['See your burn','data-a="go" data-t="progress" data-v="energy"']]
+    S.targets.goalKg?['See goal date','data-a="go" data-t="progress" data-v="charts" data-at="goal"']:['Set goal weight','data-a="focus" data-id="gw"']],
+  profile:()=>{const f=formulaTdee();return f?[`These details estimate a burn of ${fmt(f)} kcal a day (${shortDate(today())}).`,['See your burn','data-a="go" data-t="progress" data-v="charts" data-at="energy"']]
     :['Add a weight to get a burn estimate from these details.',['Log weight','data-a="weigh"']]},
   usda:()=>S.settings.usdaKey?['Search uses your own USDA key.',['Search USDA','data-a="usdaLib"']]
     :['Search uses a shared demo key with a low hourly limit.',['Add your key','data-a="focus" data-id="ukey"'],['Search USDA','data-a="usdaLib"']]
@@ -2407,7 +2441,7 @@ const SP={
     <div class="seg">${GOALS.map(([k,l])=>`<button data-a="goal" data-g="${k}" class="${(T.goal||'custom')===k?'on':''}">${l}</button>`).join('')}</div>
     <p class="note">${T.goal&&T.goal!=='custom'?(td.best?'Target = daily burn of '+fmt(td.best)+' kcal'+(T.goal==='lose'?' − 500 kcal':T.goal==='bulk'?' + 500 kcal':'')+'. It changes as your burn changes. Protein and fat stay; carbs make up the rest.'+(T.trainOn?' The training day target moves by the same amount.':''):'No burn estimate yet. Add a weight or paste Health data.'):'Your target is the kcal you type below.'}</p>
     <div class="inline"><label class="field"><span class="micro">Goal weight (${u})</span><input id="gw" inputmode="decimal" value="${T.goalKg?r1(toDisp(T.goalKg)):''}" placeholder="e.g. ${u==='lb'?'175':'79.5'}"></label><button class="btn" data-a="saveGoalW">Save</button></div>
-    <p class="note">The projected goal date is on Progress, Trend.</p>
+    <p class="note">The projected goal date is on Progress, Charts.</p>
     </div></div>
     <div class="sec">${sech('Daily targets')}<div class="stack">
     <div class="seg"><button data-a="tmode" data-m="g" class="${T.mode!=='pct'?'on':''}">Grams</button><button data-a="tmode" data-m="pct" class="${T.mode==='pct'?'on':''}">Percent of calories</button></div>
@@ -2516,19 +2550,32 @@ function toast(m,undo){const t=$('#toast');t.innerHTML='<span>'+esc(m)+'</span>'
 
 /* picker: mode 'log' (slot) | 'meal' (ingredient for meal draft) | 'lib' (USDA into library) */
 function openPicker(mode,slot,tab){
-  ctx.pick={mode,slot,tab:tab||(mode==='log'&&usage(slot).length?'recent':'foods'),q:'',usda:[],msg:''};drawPicker();
+  const t=tab||(mode==='log'&&usage(slot).length?'recent':'foods');
+  ctx.pick={mode,slot,tab:t,first:t,q:'',usda:[],msg:''};drawPicker();
 }
+/* what is left to eat on day k, as the line at the top of the log sheet says it */
+function leftLine(k){
+  const t=sum(entries(k)),T=targetsOn(k),kcal=r0(T.kcal)-r0(t.kcal),p=r0(T.p)-r0(t.p),on=k===today()?'today':'on '+shortDate(k);
+  if(kcal>=0)return p>0?`You have ${fmt(kcal)} kcal and ${fmt(p)} g protein left ${on}.`:`You have ${fmt(kcal)} kcal left ${on}. Protein target met.`;
+  return `You are ${fmt(-kcal)} kcal over ${on}`+(p>0?`, with ${fmt(p)} g protein left.`:'. Protein target met.');
+}
+/* the label over the list: what the sheet opens on is what fits, and another tab says what it holds */
+const listLabel=p=>p.tab===p.first?'WHAT FITS':{recent:'RECENT',foods:'ALL FOODS',meals:'SAVED MEALS',usda:'FROM USDA'}[p.tab];
 function drawPicker(){
-  const p=ctx.pick,tabs=p.mode==='lib'?[]:[['recent','Recent'],['foods','Foods']].concat(p.mode==='log'?[['meals','Meals']]:[],[['usda','USDA']]);
+  const p=ctx.pick,log=p.mode==='log',tabs=p.mode==='lib'?[]:[['recent','Recent'],['foods','Foods']].concat(log?[['meals','Meals']]:[],[['usda','USDA']]);
   const what=ctx.meal&&ctx.meal.kind==='recipe'?'recipe':'meal',list=pickerList();
-  const when=()=>`Tap a food to add it to ${p.slot} on ${shortDate(ui.date)}.`,title=()=>'Add to '+niceDate(ui.date);
-  sheet(p.mode==='log'?p.slot:p.mode==='meal'?'Add ingredient':'USDA search',
-    `<div class="stack"><p class="ans" id="pans">${p.mode==='log'?when():p.mode==='meal'?`Tap a food to add it to this ${what}.`:'Search USDA, then tap a food to save it.'}</p>${p.mode==='log'?`<div class="seg">${SLOTS.map(s=>`<button data-a="pslot" data-s="${s}" class="${p.slot===s?'on':''}">${s}</button>`).join('')}</div>`:''}${tabs.length?`<div class="seg">${tabs.map(([t,l])=>`<button data-a="ptab" data-t="${t}" class="${p.tab===t?'on':''}">${l}</button>`).join('')}</div>`:''}
-    <div class="inline"><label class="field"><span class="micro">${p.tab==='usda'?'Search USDA, e.g. salmon':'Search'}</span><input class="inp txt" id="pq" value="${esc(p.q)}" autocomplete="off" enterkeyhint="search"></label>${p.tab==='usda'?'<button class="btn pri" data-a="usdaGo">Search</button>':''}</div>
-    <div class="card list" id="plist">${list}</div>
+  const line=()=>leftLine(ui.date),micro=()=>'ADD TO '+(ui.date===today()?'TODAY':niceDate(ui.date).toUpperCase());
+  const searches=p.tab==='usda'?'Search USDA, e.g. salmon':!log?'Search':p.tab===p.first||p.tab==='recent'?'Search foods and meals':p.tab==='foods'?'Search foods':'Search meals';
+  const intro=log?`<p class="leftline" id="pans">${line()}</p>`:`<p class="ans" id="pans">${p.mode==='meal'?`Tap a food to add it to this ${what}.`:'Search USDA, then tap a food to save it.'}</p>`;
+  const slots=log?`<div class="seg" role="group" aria-label="Meal">${SLOTS.map(s=>`<button data-a="pslot" data-s="${s}" class="${p.slot===s?'on':''}" aria-pressed="${p.slot===s}">${s}</button>`).join('')}</div>`:'';
+  const sources=tabs.length?`<div class="seg">${tabs.map(([t,l])=>`<button data-a="ptab" data-t="${t}" class="${p.tab===t?'on':''}">${l}</button>`).join('')}</div>`:'';
+  const search=`<div class="inline"><label class="field"><span class="micro">${searches}</span><input class="inp txt" id="pq" value="${esc(p.q)}" autocomplete="off" enterkeyhint="search"></label>${p.tab==='usda'?'<button class="btn pri" data-a="usdaGo">Search</button>':''}</div>`;
+  const rows=`<div class="card list" id="plist">${list}</div>`;
+  sheet(log?'Log a meal':p.mode==='meal'?'Add ingredient':'USDA search',
+    `<div class="stack">${intro}${log?search+slots+sources+`<div><div class="micro listlab">${listLabel(p)}</div>${rows}</div>`:sources+search+rows}
     <div id="pfoot">${pickerFoot(list)}</div></div>`,
-    p.mode==='log'?title():p.mode==='meal'?(ctx.meal&&ctx.meal.kind==='recipe'?'Recipe builder':'Meal builder'):'Add to library');
-  if(p.mode==='log')ui.redate=()=>{$('#pans').textContent=when();$('#shmicro').textContent=title()}; // in place: the search box keeps its focus
+    log?micro():p.mode==='meal'?(ctx.meal&&ctx.meal.kind==='recipe'?'Recipe builder':'Meal builder'):'Add to library');
+  if(log)ui.redate=()=>{$('#pans').textContent=line();$('#shmicro').textContent=micro()}; // in place: the search box keeps its focus
 }
 /* the picker's filled button is the first quick add; with none on screen it is the button under the list */
 function pickerFoot(list){
@@ -2537,28 +2584,47 @@ function pickerFoot(list){
   if(p.tab==='meals')return quick?'':'<button class="btn pri full" data-a="newMeal">New meal</button>';
   return `<button class="btn${quick?'':' pri'} full" data-a="newFood">New ingredient</button>`;
 }
+const byName=(a,b)=>a.name.localeCompare(b.name);
 function pickerList(){
-  const p=ctx.pick,self=f=>p.mode==='meal'&&ctx.meal&&ctx.meal.id===f.id; // a recipe cannot contain itself
+  const p=ctx.pick,log=p.mode==='log',self=f=>p.mode==='meal'&&ctx.meal&&ctx.meal.id===f.id; // a recipe cannot contain itself
   if(p.tab==='usda'){
     if(p.msg)return `<div class="empty">${esc(p.msg)}</div>`;
     return p.usda.length?p.usda.map((f,i)=>`<button class="row" data-a="pickUsda" data-i="${i}"><span class="nm">${esc(f.name)}<small>per 100 g · ${pcf1(f)}</small></span><span class="k">${fmt(f.kcal)}<small>kcal</small></span></button>`).join(''):'<div class="empty">Type a food and tap Search.</div>';
   }
-  if(p.tab==='meals'){const ms=S.meals.filter(m=>match(m.name,p.q));return ms.length?ms.map((m,i)=>quickMealRow(m,!i)).join(''):'<div class="empty">No meals yet.</div>'}
+  const hit=x=>match(x.name,p.q),none=text=>`<div class="empty">${log&&p.q.trim()?'Nothing matches. Clear the search to see what fits.':text}</div>`;
+  if(p.tab==='meals'){const ms=S.meals.filter(hit);return ms.length?ms.map((m,i)=>quickMealRow(m,!i)).join(''):none('No meals yet.')}
   if(p.tab==='recent'){
-    const fs=usage(p.slot).filter(f=>match(f.name,p.q)&&!self(f)),ms=p.mode==='log'?usualMeals(p.slot).filter(m=>match(m.name,p.q)):[];
-    if(!fs.length&&!ms.length)return '<div class="empty">Nothing logged yet.</div>';
-    return ms.map((m,i)=>quickMealRow(m,!i)).join('')+fs.map((f,i)=>p.mode==='log'?quickRow(f,!i&&!ms.length):foodRow(f,'pickFood')).join('');
+    let fs=usage(p.slot).filter(f=>hit(f)&&!self(f)),ms=log?usualMeals(p.slot).filter(hit):[];
+    if(log&&p.q.trim()){ // a search looks through every saved meal and food, the ones logged lately first
+      ms=ms.concat(S.meals.filter(m=>hit(m)&&!ms.includes(m)).sort(byName));
+      fs=fs.concat(S.foods.filter(f=>hit(f)&&!fs.includes(f)).sort(byName));
+    }
+    if(!fs.length&&!ms.length)return none('Nothing logged yet.');
+    return ms.map((m,i)=>quickMealRow(m,!i)).join('')+fs.map((f,i)=>log?quickRow(f,!i&&!ms.length):foodRow(f,'pickFood')).join('');
   }
-  const fs=S.foods.slice().sort((a,b)=>a.name.localeCompare(b.name)).filter(f=>match(f.name,p.q)&&!self(f));
-  return fs.length?fs.map(f=>foodRow(f,'pickFood')).join(''):'<div class="empty">No foods match.</div>';
+  const fs=S.foods.slice().sort(byName).filter(f=>hit(f)&&!self(f));
+  // with nothing logged yet the sheet opens here, so a search here finds saved meals too
+  const ms=log&&p.tab===p.first&&p.q.trim()?S.meals.filter(hit).sort(byName):[];
+  if(!fs.length&&!ms.length)return none('No foods match.');
+  return ms.map((m,i)=>quickMealRow(m,!i)).join('')+fs.map((f,i)=>log?quickRow(f,!i&&!ms.length):foodRow(f,'pickFood')).join('');
 }
-function quickRow(f,pri){ // tap the name for the amount sheet, tap the button to log the last amount straight away
-  const g=lastGrams(f.id),e=fromLast(f,g),k=Object.keys(S.log).sort().reverse().find(k=>entries(k).some(x=>x.foodId===f.id));
-  return `<div class="row split"><button class="main" data-a="pickFood" data-id="${esc(f.id)}"><span class="nm">${esc(f.name)}${estChip(f)}<small>${r0(g)} g${k?' on '+shortDate(k):''} · ${fmt(e.kcal)} kcal · P ${r0(e.p)} g</small></span></button><button class="btn sm q${pri?' pri':''}" data-a="quickFood" data-id="${esc(f.id)}" aria-label="Add ${r0(g)} g of ${esc(f.name)}">+ ${r0(g)} g</button></div>`;
+/* a meal row with its Add button. Tap the row for the amounts, tap Add to log what the row shows */
+function addRow({open,add,name,amount,t,label,pri}){
+  return `<div class="row split"><button class="main" ${open}><span class="nm">${name}<small>${amount} · ${pcf(t)}</small></span><span class="k">${fmt(t.kcal)}<small>kcal</small></span></button><button class="btn sm q${pri?' pri':''}" ${add} aria-label="${label}">Add</button></div>`;
+}
+/* what Add logs for a food: the last amount, and for one never logged the amount the amount sheet starts on */
+function quickEntry(f,slot){
+  const last=lastGrams(f.id),e=fromLast(f,last||(f.serving?r1(f.serving.g):100),slot);
+  if(!last&&f.serving)e.amt='1 '+f.serving.label;
+  return e;
+}
+function quickRow(f,pri){
+  const e=quickEntry(f),id=`data-id="${esc(f.id)}"`;
+  return addRow({open:`data-a="pickFood" ${id}`,add:`data-a="quickFood" ${id}`,name:esc(f.name)+estChip(f),amount:r0(e.g)+'\u00a0g',t:e,label:`Add ${r0(e.g)} g of ${esc(f.name)}`,pri});
 }
 function quickMealRow(m,pri){
-  const t=mealSum(m);
-  return `<div class="row split"><button class="main" data-a="pickMeal" data-id="${esc(m.id)}"><span class="nm">${esc(m.name)}<small>meal · ${plural(mealItems(m).length,'item')} · ${fmt(t.kcal)} kcal · P ${r0(t.p)} g</small></span></button><button class="btn sm q${pri?' pri':''}" data-a="quickMeal" data-id="${esc(m.id)}" aria-label="Add ${esc(m.name)}">+ 1×</button></div>`;
+  const id=`data-id="${esc(m.id)}"`;
+  return addRow({open:`data-a="pickMeal" ${id}`,add:`data-a="quickMeal" ${id}`,name:esc(m.name),amount:plural(mealItems(m).length,'item'),t:mealSum(m),label:`Add ${esc(m.name)}`,pri});
 }
 function openDays(){
   const es=entries(ui.date),on=shortDate(ui.date),first=S.days[0],tap=k=>`Tap a saved day to add all of it to ${shortDate(k)}.`;
@@ -2744,7 +2810,6 @@ async function copyText(text,msg,title){
   try{await navigator.clipboard.writeText(text);toast(msg)}
   catch(e){sheet(title,`<div class="stack"><label class="field"><span class="micro">Select all, then copy</span><textarea id="cp" readonly style="height:300px">${esc(text)}</textarea></label><button class="btn pri full" data-a="close">Done</button></div>`,'Copy');const a=$('#cp');a.focus();a.select()}
 }
-function flash(el){const o=el.textContent;el.textContent='✓';el.disabled=true;setTimeout(()=>{if(el.isConnected){el.textContent=o;el.disabled=false}},900)}
 let armed=null;
 const weightRange=()=>`Enter a weight from ${Math.ceil(toDisp(25))} to ${Math.floor(toDisp(320))} ${wUnit()}.`;
 function twoTap(el,key,label){if(armed===key){armed=null;return true}armed=key;el.dataset.orig=el.textContent;el.dataset.armed='1';el.textContent=label;setTimeout(()=>{if(armed===key){armed=null;if(el.isConnected){delete el.dataset.armed;el.textContent=el.dataset.orig}}},3000);return false}
@@ -2756,6 +2821,8 @@ async function shareFile(name,text,type){ // share sheet on the phone, a downloa
 }
 
 /* ---------- actions ---------- */
+/* Add on a row of the log sheet: log it, close the sheet and offer Undo */
+function addNow(name,es){const msg=savedMsg(ui.date,name+' added');closeSheet();undoable(msg,()=>day(ui.date).entries.push(...es))}
 const A={
   tab(d){if(d.t==='today')ui.date=today();if(d.t==='train')ui.tr=ui.focus=null;ui.tab=d.t;ui.q='';ui.sp=null;window.scrollTo(0,0);render()},
   day(d){const k=addDays(ui.date,+d.n);if(k>today())return;ui.date=k;render()},
@@ -2768,8 +2835,8 @@ const A={
   snooze(){undoable('Backup reminder hidden today',()=>S.meta.snooze=today())},
   go(d){ui.tab=d.t;ui.pv=d.v;ui.sp=null;ui.metric=d.m||'weight';window.scrollTo(0,0);render();if(d.at)$('#'+d.at).scrollIntoView()},
   focus(d){$('#'+d.id).focus()},
-  quickFood(d,el){const f=food(d.id),g=lastGrams(f.id);if(!g)return openAmount(f);const back=keep();day(ui.date).entries.push(fromLast(f,g,ctx.pick.slot));save();flash(el);done(savedMsg(ui.date,f.name+' added to '+ctx.pick.slot),back)},
-  quickMeal(d,el){const m=S.meals.find(x=>x.id===d.id),es=mealItems(m).filter(i=>i.g>0).map(i=>mkEntry(food(i.foodId),i.g,ctx.pick.slot,m.name));if(!es.length)return;const back=keep();day(ui.date).entries.push(...es);save();flash(el);done(savedMsg(ui.date,m.name+' added to '+ctx.pick.slot),back)},
+  quickFood(d){const f=food(d.id);addNow(f.name,[quickEntry(f,ctx.pick.slot)])},
+  quickMeal(d){const m=S.meals.find(x=>x.id===d.id),es=mealItems(m).filter(i=>i.g>0).map(i=>mkEntry(food(i.foodId),i.g,ctx.pick.slot,m.name));if(es.length)addNow(m.name,es)},
   copySlot(d){const es=entries(d.k).filter(e=>e.slot===d.slot);if(!es.length)return;undoable(d.slot+' copied from '+shortDate(d.k),()=>day(ui.date).entries.push(...es.map(e=>cloneEntry(e))))},
   days(){openDays()},
   daySave(){const es=entries(ctx.daysFrom);if(!es.length)return;const name=$('#dn').value.trim()||'Usual day '+(S.days.length+1);S.days.push({id:uid(),name,entries:es.map(e=>({slot:e.slot,foodId:e.foodId,name:e.name,g:e.g,kcal:e.kcal,p:e.p,c:e.c,f:e.f,group:e.group||'',...(e.amt?{amt:e.amt}:{})}))});save();openDays();done('Saved '+name)},
@@ -2859,7 +2926,7 @@ const A={
     const f=food(d.f);undoable(f.name+' added to '+slot,()=>day(ui.date).entries.push(fromLast(f,+d.g,slot)));
   },
   fitOpen(d){
-    ctx.pick={mode:'log',slot:slotNow(),tab:'recent',q:'',usda:[],msg:''};
+    ctx.pick={mode:'log',slot:slotNow(),tab:'recent',first:'recent',q:'',usda:[],msg:''};
     if(d.m)openMealLog(S.meals.find(x=>x.id===d.m),+d.s);else openAmount(food(d.f),+d.g);
   },
   copyWeek(){copyText(weekText(ui.week),'Week summary copied','Week summary')},
@@ -2942,7 +3009,7 @@ const A={
   skip(){undoable('Marked as skipped',()=>{const d=day(ui.date);d.skip=[...new Set((d.skip||[]).concat(missing(ui.date).filter(c=>c.kind==='m').map(c=>c.slot)))]})},
   weigh(d){openWeigh(d.k)},
   wAll(){ui.wAll=!ui.wAll;render()},
-  pv(d){ui.pv=d.v;window.scrollTo(0,0);render()},
+  pv(d){ui.pv=d.v;try{localStorage.setItem(PV,d.v)}catch(e){}window.scrollTo(0,0);render()},
   liftAll(d){(ui.all||(ui.all={}))[d.k]=true;render()},
   sp(d){ui.sp=d.p||null;ui.lost=null;window.scrollTo(0,0);render();if(ui.sp==='bring')keptInfo()},
   bringPick(){$('#oldfiles').click()},
