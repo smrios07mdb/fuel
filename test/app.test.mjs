@@ -2,7 +2,11 @@
 // No dependencies. Run: node --test test/app.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
@@ -2151,4 +2155,72 @@ test('a newer backup is refused by Import and by Bring in old data, and an older
   await app.tap('close');
   await pickFile(app, JSON.stringify({ ...JSON.parse(fuel), format: 'fuel-backup', version: 2 }));
   assert.match(app.sheet(), /This backup has no training\. Your training stays as it is\./);
+});
+
+// docs/look-culture: the page, and the script a building task copies shapes and words from.
+const culturePage = read('docs/look-culture.md');
+const cultureSection = title => culturePage.split('\n## ' + title)[1].split('\n## ')[0];
+let cultureScreens;
+function drawCulture() {
+  if (cultureScreens) return cultureScreens;
+  const dir = mkdtempSync(join(tmpdir(), 'look-culture-'));
+  try {
+    const script = fileURLToPath(new URL('../docs/look-culture/source/gen.py', import.meta.url));
+    execFileSync('python3', ['-I', script], { cwd: dir });
+    const names = ['Look', 'Main', 'Main-on', 'Meal', 'Workout', 'Progress'];
+    cultureScreens = Object.fromEntries(names.map(n => [n, readFileSync(join(dir, 'preview', n + '.html'), 'utf8')]));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  return cultureScreens;
+}
+const lookColours = () => Object.fromEntries(
+  [...read('docs/look.md').matchAll(/^\| ([a-z ]+) \| (#[0-9A-F]{6}) \|/gm)].map(m => [m[1], m[2]]));
+
+test('the Riptide Culture look sheet names each colour by its hex in docs/look.md', () => {
+  const colours = lookColours(), sheet = drawCulture().Look;
+  const swatches = { Violet: 'violet', Lime: 'lime', Aqua: 'aqua', Pink: 'pink', Sun: 'sun', Coral: 'coral', Lilac: 'violet tint', Ink: 'ink' };
+  for (const [label, name] of Object.entries(swatches)) {
+    const hex = sheet.match(new RegExp(`>${label}</span><span[^>]*>([0-9A-F]{6})<`))[1];
+    assert.equal('#' + hex, colours[name], label);
+  }
+});
+
+test('the meal sheet says what Tor still needs up to the 85% line, as Today does', () => {
+  const { Meal, Main } = drawCulture();
+  const today = Main.match(/([\d,]+) kcal to go/)[1];
+  assert.equal(Meal.match(/Tor still needs <b>([\d,]+) kcal</)[1], today);
+  assert.ok(cultureSection('The idea').includes('up to the 85% line'));
+});
+
+test('meal molecules carry no letters, and the grams beside each one say which is which', () => {
+  const screens = drawCulture();
+  const molecules = page => page.match(/<svg[^>]*viewBox="0 0 46 46"[\s\S]*?<\/svg>/g) || [];
+  for (const name of ['Look', 'Main', 'Main-on', 'Meal'])
+    for (const svg of molecules(screens[name])) assert.ok(!svg.includes('<text'), name);
+  for (const name of ['Main', 'Main-on', 'Meal']) {
+    assert.ok(molecules(screens[name]).length > 0, name);
+    assert.equal((screens[name].match(/P \d+, C \d+, F \d+/g) || []).length, molecules(screens[name]).length, name);
+  }
+  assert.ok(culturePage.includes('No letters inside'));
+});
+
+test('the Riptide Culture page lists where its pictures change docs/look.md', () => {
+  const screens = drawCulture(), changes = cultureSection('What changes in docs/look.md');
+  const allowed = new Set(Object.values(lookColours()));
+  for (const name of ['Main', 'Main-on', 'Meal', 'Workout', 'Progress'])
+    for (const hex of screens[name].match(/#[0-9A-F]{6}\b/g))
+      if (!allowed.has(hex)) assert.ok(changes.includes(hex), `${hex} on ${name} is not listed`);
+  for (const words of ['gridlines', '"FIG."', '"7 DISHES"', 'wordmark']) assert.ok(changes.includes(words), words);
+  assert.ok(!culturePage.includes('four changes'));
+  assert.ok(culturePage.includes('follow `docs/look.md`'));
+  const flips = page => page.match(/background: (#[0-9A-F]{6});[^>]*>FLIPS THE SWITCH</)[1];
+  assert.equal(flips(screens.Look), flips(screens.Meal));
+});
+
+test('the Riptide Culture watch part says how it stands to the approved watch look', () => {
+  const watch = cultureSection('The watch');
+  assert.ok(watch.includes('docs/watch-look.md'));
+  assert.match(watch, /Sergio has not decided/);
+  assert.match(watch, /Ask him before you build/);
 });
