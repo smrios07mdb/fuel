@@ -19,8 +19,8 @@ private final class StandIn: WorkoutHealth {
     /// Stops before the write, or after it but before the answer.
     var failBefore = false
     var failAfter = false
-    /// Makes the write take a while, so that another save can come in between.
-    var slow = false
+    /// Holds the write until the test lets it go, so that another save surely comes in between.
+    var heldUp = false
     var writes = 0
 
     func holds(_ id: String) async throws -> Bool { held.contains(id) }
@@ -28,7 +28,7 @@ private final class StandIn: WorkoutHealth {
     func write(_ id: String, name: String, start: Date, end: Date) async throws -> Bool {
         guard allowed else { return false }
         writes += 1
-        if slow { try await Task.sleep(for: .milliseconds(50)) }
+        while heldUp { await Task.yield() }
         if failBefore { throw Stop() }
         held.append(id)
         ends.append(end)
@@ -262,13 +262,18 @@ private func opened(_ store: WorkoutStore) throws -> WorkoutStore {
         store.skipWarmup(0)
         try tick(store, at: 0)
         let health = StandIn()
-        (health.slow, health.failBefore) = (true, fails)
+        (health.heldUp, health.failBefore) = (true, fails)
         let first = Task { @MainActor in try await store.save(to: health, now: noon + 600, timeZone: utc) }
         while health.writes == 0 { await Task.yield() }
         // Skip Health, tapped while the first save still waits on Health.
+        var called = false
         let second = Task { @MainActor in
-            try await store.save(to: health, skipHealth: true, now: noon + 601, timeZone: utc)
+            called = true
+            return try await store.save(to: health, skipHealth: true, now: noon + 601, timeZone: utc)
         }
+        // Both are on the main actor, so once the second has called, it is waiting inside the save.
+        while !called { await Task.yield() }
+        health.heldUp = false
         let results = [await first.result, await second.result].map { try? $0.get() }
         #expect(health.writes == 1)
         #expect(results == (fails ? [nil, nil] : [true, true]))
