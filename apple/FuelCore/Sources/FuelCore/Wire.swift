@@ -1,0 +1,46 @@
+import Foundation
+
+/// How the two kinds of message travel. `format` and `version` are on the outside too, so a side can tell
+/// a newer message without being able to open it.
+public enum Wire {
+    public static let packFormat = "fuel-pack"
+    public static let packVersion = 1
+
+    /// The message for `transferUserInfo`.
+    public static func entry(_ data: Data) -> [String: Any] {
+        ["format": Entry.format, "version": Entry.version, "entry": data]
+    }
+
+    /// The entry's own JSON. The phone keeps it as it is, also one from a newer watch.
+    public static func entryData(in message: [String: Any]) -> Data? {
+        guard message["format"] as? String == Entry.format else { return nil }
+        return message["entry"] as? Data
+    }
+
+    /// The message for `updateApplicationContext`. Two cycles of workouts are a lot of repeated text,
+    /// and the system limits the size, so the pack travels compressed.
+    public static func pack(_ json: Data) throws -> [String: Any] {
+        ["format": packFormat, "version": packVersion, "pack": try (json as NSData).compressed(using: .zlib) as Data]
+    }
+
+    public enum Received: Equatable, Sendable {
+        case pack(Data)
+        /// From a newer phone app, which may compress or lay it out another way. Kept as it came.
+        case newer(Data)
+    }
+
+    public static func received(_ message: [String: Any]) -> Received? {
+        guard message["format"] as? String == packFormat, let version = message["version"] as? Int,
+            let data = message["pack"] as? Data
+        else { return nil }
+        if version > packVersion { return .newer(data) }
+        guard let json = try? (data as NSData).decompressed(using: .zlib) else { return nil }
+        return .pack(json as Data)
+    }
+}
+
+/// The two fields every message has.
+struct Envelope: Decodable {
+    let format: String
+    let version: Int
+}

@@ -2,7 +2,7 @@
 
 How the iPhone app and the watch app trade data. The sync is built to these rules. When a rule changes, change this file first.
 
-Function names below are from `index.html` in December 2026. The file store is `apple/FuelCore/Sources/FuelCore/FileStore.swift`.
+Function names below are from `index.html` in December 2026. The page's part is under "the watch" there. The shared Swift part is in `apple/FuelCore/Sources/FuelCore`: `Entry`, `Pack`, `Wire`, `Inbox`, `WatchStore`, `Sync`. The file store is `FileStore.swift`.
 
 ## Names that never change
 Changing any of these strands data that is already on the phone or watch.
@@ -23,7 +23,20 @@ The name on screen is mTOR. These keep the old name on purpose.
 - **Pack** (phone to watch): everything the watch needs to work alone. Only the newest matters, so send it with `updateApplicationContext`.
 - **Entry** (watch to phone): one thing Sergio did on the watch. Each must arrive, in order, so send it with `transferUserInfo`, which the system queues and keeps across restarts. Never `sendMessage`: it needs both apps awake.
 
-Both carry `format` and `version`, like backups do. A side that sees a higher version keeps the message, changes nothing, and shows "Update mTOR on your iPhone" or "on your watch". The watch app can be a version behind the phone after an install, so this will happen.
+Both carry `format` and `version`, like backups do, inside the JSON and beside it in the message, so a side can tell a newer message without opening it. An entry travels as `{format, version, entry: <JSON bytes>, id}`, a pack as `{format, version, pack: <zlib bytes>}`. The pack is compressed because two cycles of workouts are mostly repeated text, and the system limits the size of an application context. A side that sees a higher version keeps the message, changes nothing, and shows "Update mTOR on your iPhone" or "on your watch". The watch app can be a version behind the phone after an install, so this will happen.
+
+## Pack
+`makePack` in `index.html` makes it and `Pack.swift` reads it. `test/app.test.mjs` writes one from made-up data to `apple/FuelCore/Tests/FuelCoreTests/Fixtures/pack.json`, and the Swift tests read that file, so the two cannot drift apart.
+
+- `at`, `day` (the phone's date), `unit`.
+- `targets: {rest, train}`, each `{kcal, p, c, f}`, with `training` and `mark` for `day`. Both targets travel, so the watch is right after midnight with the phone off.
+- `eaten`: the totals of `day`.
+- `saved` and `recent` meals, each `{name, items}`. `weight`: the newest, `{day, kg}`. When the watch logged it, also `from` (that entry's id) and `before`, the weight that stands without it, for an Undo on the watch.
+- `program`: `next`, the day the page's Train tab would open on, and every day left in that cycle and the next, plus any day trained today, with warm-ups, rest times, last time, target, and what a tap on Done would log for each set. Loads are kg.
+- `added`: the ids of the entries now in the data. This is the confirmation (below).
+- `dropBefore`: see "Phone restored from an older backup".
+
+A pack is made after each save that worked, and only from data that opened. A burst of saves, such as typing, makes one.
 
 ## Entry
 ```
@@ -35,32 +48,42 @@ Both carry `format` and `version`, like backups do. A side that sees a higher ve
   ...the fields of that kind }
 ```
 - `at` and `day` come from the watch at the moment of the tap. The phone never replaces them with the time it adds the entry. Today the page stamps its own clock (`trToggle` uses `Date.now()`, a meal goes to the day on screen), so the page needs "add this entry" functions that take `at` and `day`. Without them a Monday workout synced on Tuesday is dated Tuesday.
-- A set is named by `block, cycle, day, slot, set, exercise`, the same key the page and Bring in old data use. Sets have no id of their own and need none.
+- A set is named by `block, cycle, day, slot, set, exercise`, the same key the page and Bring in old data use. Sets have no id of their own and need none. In an entry these sit in `key`, because the program's `day` (a number) and the entry's `day` (a date) would otherwise have the same name. `skip` names `block, cycle, day, slot`, `workout` names `block, cycle, day`.
+- The fields by kind: `meal` has `slot`, `items` (each `foodId, name, g, kcal, p, c, f, amt?`) and `group` (the saved meal's name). `weight` has `kg`. `set` has `key, name, weight, reps`. `unset` and `skip` have `key`. `undo` has `of`. `workout` has `key, start, end, health`. An empty field is left out.
+- `health: true` on a workout says the watch wrote it to Health. The page keeps that on the workout's times, so the phone never writes it a second time.
 - A set's 4 hour rule (same workout, same date past midnight) is applied by the page from `at`, in `at` order.
-- `undo` names the `id` it undoes. If that entry has not been added yet, both are dropped.
+- `undo` names the `id` it undoes. If that entry has not been added yet, both are dropped, also when the undo arrives first. If it was added, the meal or set comes out, the weight goes back to what it was, a skipped exercise comes back. What was changed on the phone since stays, also a meal item edited there: the edit ends its tie to the entry. An `unset` has no undo: the watch sends the set again.
 - Weights are kg. The pack says which unit to show.
 
 ## Adding entries on the phone
 1. The app writes each arriving entry to the inbox file first, whole or not at all.
 2. The page adds every waiting entry in `at` order, then saves **once**. One save for 30 sets, not 30 saves: each save writes the whole data file twice.
-3. Only after that save succeeded does the phone tell the watch which ids are in. The watch then forgets them.
+3. Only after that save succeeded does the phone tell the watch which ids are in: the page drops them from the inbox and the next pack carries them in `added`. The watch then forgets them. One message carries both the totals and the ids, so the watch can never count an entry both in the total and as waiting, and a lost confirmation is repeated by the next pack.
 4. The list of ids already added lives inside the saved data (`synced: {id: at}`), so it travels with backups and snapshots. Ids older than 60 days are removed: the watch stops sending an entry once it is confirmed, and gives up on one older than that.
 5. Adding goes through `save()`, which already cancels a waiting Undo. An Undo that kept a copy from before the entries arrived must never be able to run.
+6. The page adds nothing while saved data could not be read, or while the sheet that replaces the data is open. The data is about to change under it, and the entries are safe in the inbox.
+7. To know which side is later, the data also keeps when a set was unticked (`off` on the set), when a weight was typed (`weighed: {day: {at}}`), and which entry made what (`from`).
+
+The watch sends an entry with `transferUserInfo` when it is made. It sends it again on a later open or pack while no pack has its id and the system no longer holds it, at most once an hour while it runs.
 
 ## Cases to decide in tests, not later
 | Case | Rule |
 | --- | --- |
-| Same set logged on both | the later `at` wins |
+| Same set logged on both | the later `at` wins. Unticking counts, on either side |
+| Same day's weight on both | the later wins, for the same reason |
+| A set for another exercise than the slot holds | it was swapped on the watch: the slot is swapped, unless the phone ticked a later set there |
 | Entry for a slot the program no longer has | goes to `unfit`, as Bring in old data does. Never dropped silently |
 | Entry for a block the phone does not have | kept in the inbox and listed on the Backup screen |
 | Meal names a saved food deleted on the phone | still added: the entry carries its own kcal and grams |
-| Phone restored from an older backup | confirmed watch entries newer than the backup are gone with it. The watch is told to drop its waiting entries only if Sergio says so on the phone |
+| Phone restored from an older backup | confirmed watch entries newer than the backup are gone with it. The watch is told to drop its waiting entries only if Sergio says so on the phone: Backup offers it after an import or restore, and the pack then carries `dropBefore`, the time of the restore. Entries made after it are added as usual |
 | Watch erased or app reinstalled | waiting entries are lost. The watch shows the count that waits, so he can open the phone first |
 | Clocks differ, or he travels | `day` is the watch's local date. Nothing is re-dated |
 | Pack older than the entries the watch already holds | the watch keeps showing its own waiting numbers on top of the pack |
 
 ## What the watch may work out by itself
-Nothing about progression. Targets come from the pack. For a day that depends on sets still waiting, the watch shows its own last numbers and "Target updates after sync" (already in the watch training task). If that proves annoying on the wrist, the fix is to let the phone app add entries in the background, not to copy the rules into Swift.
+Nothing about progression. Targets come from the pack. It does add up what is left today and which sets are done: the pack's numbers plus its own waiting entries, each counted once. A waiting undo of an entry the phone already has is taken off the pack's numbers, sets, skips and weight. An entry the phone once confirmed and no longer lists, after an erase or a restore, counts as nothing on the pack's day. The next workout is the pack's `next`, passed over only when the watch's own entries finish it. For a day that depends on sets still waiting, the watch shows its own last numbers and "Target updates after sync" (already in the watch training task). If that proves annoying on the wrist, the fix is to let the phone app add entries in the background, not to copy the rules into Swift.
 
 ## Tests without simulators
+The page's rules are tested in `test/app.test.mjs`, the two ends in `FuelCoreTests/SyncTests.swift`. `Fixtures/entries.json` is read by both: the Swift tests check the watch writes exactly that, and the Node tests add it.
+
 `transferUserInfo` has a history of not delivering between simulators. So the rules above live in `FuelCore` behind a small "transport" that tests replace: deliver twice, out of order, drop the confirmation, restart either side. The simulator check at the end of the goal then only has to prove the wiring.

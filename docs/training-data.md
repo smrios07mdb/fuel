@@ -166,12 +166,13 @@ training: {
       warmTicks:    {}   "cycle|day|slot" -> [true/false] by warm-up set
       generalTicks: {}   "cycle|day"      -> [true/false] by general warm-up step
       warmCounts:   {}   "cycle|day|slot" -> number of warm-up sets
+      skipFrom:     {}   "cycle|day|slot" -> the watch entry that skipped it. Not there before the watch has
     }
   }
 }
 ```
 
-A workout's `times` cover its first sitting: a set ticked more than 4 hours later does not move them.
+A workout's `times` cover its first sitting: a set ticked more than 4 hours later does not move them. A workout the watch finished also has `health: true`, when the watch wrote it to Health, and `from`, the entry that said so.
 
 A logged set belongs to a slot only while the slot holds the same `exercise`. After a changed program is loaded, the others are listed on their day under the `name` they were logged with.
 
@@ -212,6 +213,9 @@ A set:
 | `date` | `yyyy-MM-dd`, or `null` if unknown. A set ticked within 4 hours of the day's last tick takes the same date, also after midnight. Later than that, it is the day it was ticked |
 | `at` | when the set was ticked, in milliseconds since 1970. Not there on an unticked set or one brought from an older tracker |
 | `brought` | `true` on a set brought from an older tracker. It stays when the set is edited or ticked. Not there on other sets |
+| `off` | when the set was unticked, so an older tick from the watch does not put it back. Not there on a ticked set |
+| `from` | the watch entry that last logged the set (`docs/watch-sync.md`). Gone once the phone changes it |
+| `early` | `true` while an untick from the watch is here and its set has not arrived. Gone once the set arrives or the phone ticks, fills or types into it |
 
 Weights are always kg in storage. `unit` in a program only says how to read the file's loads: steps, rounding and history.
 
