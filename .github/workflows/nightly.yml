@@ -1,0 +1,51 @@
+name: Nightly
+
+# Everything together on main, once a night and by hand.
+on:
+  schedule:
+    - cron: '17 7 * * *' # 3:17 in New York in summer, 2:17 in winter
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  changed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    outputs:
+      run: ${{ steps.last.outputs.run }}
+    steps:
+      # A night is skipped when the last nightly that passed tested this same commit.
+      # A run by hand always tests. So does a night when GitHub cannot be asked.
+      - id: last
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          passed=''
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/nightly.yml/runs?branch=main&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty') || passed=''
+          fi
+          if [ "$passed" = "$GITHUB_SHA" ]; then
+            echo 'Main has not changed since the last nightly that passed.'
+            echo 'run=false' >> "$GITHUB_OUTPUT"
+          else
+            echo 'run=true' >> "$GITHUB_OUTPUT"
+          fi
+
+  test:
+    needs: changed
+    if: needs.changed.outputs.run == 'true'
+    uses: ./.github/workflows/test.yml
+
+  browser:
+    needs: changed
+    if: needs.changed.outputs.run == 'true'
+    uses: ./.github/workflows/browser.yml
+
+  apple:
+    needs: changed
+    if: needs.changed.outputs.run == 'true'
+    uses: ./.github/workflows/apple.yml

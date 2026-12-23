@@ -2,8 +2,8 @@
 
 ## Commands
 
-- Test: `node --test test/app.test.mjs` (Node 24, as in CI; nothing to install). CI runs it on every pull request and on pushes to main.
-- Browser test: `cd test/browser && npm ci && npx playwright install webkit && npm test`. Opens the app in WebKit on made-up data; CI runs it on every pull request. The app itself stays one `index.html` with no build step.
+- Test: `node --test test/app.test.mjs` (Node 24, as in CI; nothing to install). CI runs it on pull requests, unless only text no test reads changed, and nightly on main.
+- Browser test: `cd test/browser && npm ci && npx playwright install webkit && npm test`. Opens the app in WebKit on made-up data; CI runs it on pull requests, unless only text it does not read changed, and nightly on main. The app itself stays one `index.html` with no build step.
 
 ## iPhone and Watch apps (`apple/`)
 

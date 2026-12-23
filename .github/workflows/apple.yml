@@ -3,12 +3,16 @@ name: Apple apps
 on:
   pull_request:
     paths: [apple/**, index.html, fonts/**, .github/workflows/apple.yml]
-  push:
-    branches: [main]
-    paths: [apple/**, index.html, fonts/**, .github/workflows/apple.yml]
+  workflow_call:
 
 permissions:
   contents: read
+
+concurrency:
+  # A new push to a pull request cancels the older run. The name is typed out because
+  # inside the nightly run github.workflow is "Nightly" for all three.
+  group: apple-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   build:
