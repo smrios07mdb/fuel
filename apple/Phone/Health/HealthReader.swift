@@ -2,17 +2,17 @@ import FuelCore
 import HealthKit
 import OSLog
 
-/// Reads weight, body fat, lean mass, energy burned and workouts from Apple Health. What Fuel writes is in
-/// `HealthStore.swift`.
-/// Which readings count, and on which day, is in `FuelCore/HealthDays.swift`.
+/// Reads weight, body fat, lean mass, energy burned and workouts from Apple Health for the page, and sleep, heart,
+/// breathing, steps and effort for the records on the phone. What Fuel writes is in `HealthStore.swift`.
+/// Which readings count, and on which day, is in `FuelCore/HealthDays.swift` and `FuelCore/BodyDays.swift`.
 final class HealthReader: Sendable {
     private let store = HKHealthStore()
     private let log = Logger(subsystem: "io.github.smrios07mdb.fuel", category: "health")
 
-    private static let types: Set<HKObjectType> = [
+    private static let types = Set<HKObjectType>([
         HKQuantityType(.bodyMass), HKQuantityType(.bodyFatPercentage), HKQuantityType(.leanBodyMass),
         HKQuantityType(.activeEnergyBurned), HKQuantityType(.basalEnergyBurned), HKObjectType.workoutType(),
-    ]
+    ]).union(BodyStore.Kind.allCases.map(type))
 
     /// Everything from the start of `since`, a day the page named. The first call asks for permission; later
     /// ones show nothing. Health does not say that reading was refused: it just gives nothing back.
@@ -47,21 +47,24 @@ final class HealthReader: Sendable {
         HKQuery.predicateForSamples(withStart: start, end: nil, options: .strictStartDate)
     }
 
-    /// Health's own totals, one for each interval, so the same minutes counted by iPhone and watch count once.
+    /// Health's own totals or means, one for each interval, so the same minutes counted by iPhone and watch count once.
     /// `only` narrows whose samples are counted.
     private func statistics(
-        _ id: HKQuantityTypeIdentifier, from start: Date, every interval: DateComponents, only: NSPredicate? = nil
-    ) async throws -> [(start: Date, kcal: Double)] {
+        _ id: HKQuantityTypeIdentifier, _ unit: HKUnit = .kilocalorie(), _ options: HKStatisticsOptions = .cumulativeSum,
+        from start: Date, to end: Date? = nil, every interval: DateComponents, only: NSPredicate? = nil
+    ) async throws -> [(start: Date, value: Double)] {
         // Also a sample that started before the first midnight: Health gives each day its part of it.
-        let overlapping = HKQuery.predicateForSamples(withStart: start, end: nil)
+        let overlapping = HKQuery.predicateForSamples(withStart: start, end: end)
         let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [overlapping] + (only.map { [$0] } ?? []))
         let query = HKStatisticsCollectionQueryDescriptor(
             predicate: .quantitySample(type: HKQuantityType(id), predicate: predicate),
-            options: .cumulativeSum, anchorDate: start, intervalComponents: interval)
+            options: options, anchorDate: start, intervalComponents: interval)
         // The interval before the first one then holds only that sample's other part, so it is not taken.
         return try await query.result(for: store).statistics().compactMap {
-            guard $0.startDate >= start, let sum = $0.sumQuantity() else { return nil }
-            return ($0.startDate, sum.doubleValue(for: .kilocalorie()))
+            guard $0.startDate >= start, $0.startDate < end ?? .distantFuture,
+                let quantity = $0.sumQuantity() ?? $0.averageQuantity()
+            else { return nil }
+            return ($0.startDate, quantity.doubleValue(for: unit))
         }
     }
 
@@ -69,7 +72,7 @@ final class HealthReader: Sendable {
         _ id: HKQuantityTypeIdentifier, from start: Date, calendar: Calendar, only: NSPredicate? = nil
     ) async throws -> [Date: Double] {
         let days = try await statistics(id, from: start, every: DateComponents(day: 1), only: only)
-        return Dictionary(days.map { (calendar.startOfDay(for: $0.start), $0.kcal) }) { first, _ in first }
+        return Dictionary(days.map { (calendar.startOfDay(for: $0.start), $0.value) }) { first, _ in first }
     }
 
     /// From Apple's own sources only: a scale app can write its own resting number.
@@ -86,7 +89,7 @@ final class HealthReader: Sendable {
     private func watchHours(from start: Date) async throws -> [Date] {
         let watch = HKQuery.predicateForObjects(withDeviceProperty: HKDevicePropertyKeyModel, allowedValues: ["Watch"])
         return try await statistics(.activeEnergyBurned, from: start, every: DateComponents(hour: 1), only: watch)
-            .filter { $0.kcal > 0 }.map(\.start)
+            .filter { $0.value > 0 }.map(\.start)
     }
 
     private func samples(_ id: HKQuantityTypeIdentifier, _ unit: HKUnit, from start: Date) async throws
@@ -147,6 +150,155 @@ final class HealthReader: Sendable {
         case .downhillSkiing, .crossCountrySkiing: "Skiing"
         case .snowboarding: "Snowboarding"
         default: "Workout"
+        }
+    }
+}
+
+/// The readings for the body records. `BodyStore` asks for them one month at a time.
+extension HealthReader: BodyStore.Source {
+    /// Brings the records on the phone up to date. It shows no permission sheet: `read` has asked for these too.
+    func updateBody(in folder: URL) async {
+        guard HKHealthStore.isHealthDataAvailable() else { return }
+        do {
+            try await BodyStore(folder: folder).update(from: self, calendar: HealthDays.calendar())
+        } catch {
+            // Such as a phone locked in the middle of it. The next read goes on from the last month that was saved.
+            log.error("Body readings were not read: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    private static func type(_ kind: BodyStore.Kind) -> HKSampleType {
+        switch kind {
+        case .sleep: HKCategoryType(.sleepAnalysis)
+        case .hrv: HKQuantityType(.heartRateVariabilitySDNN)
+        case .breathing: HKQuantityType(.respiratoryRate)
+        case .wrist: HKQuantityType(.appleSleepingWristTemperature)
+        case .resting: HKQuantityType(.restingHeartRate)
+        case .heart: HKQuantityType(.heartRate)
+        case .steps: HKQuantityType(.stepCount)
+        case .vo2max: HKQuantityType(.vo2Max)
+        case .workouts: HKObjectType.workoutType()
+        case .effort: HKQuantityType(.workoutEffortScore)
+        case .estimatedEffort: HKQuantityType(.estimatedWorkoutEffortScore)
+        }
+    }
+
+    func first(_ kind: BodyStore.Kind) async throws -> Date? {
+        let query = HKSampleQueryDescriptor(
+            predicates: [.sample(type: Self.type(kind))], sortDescriptors: [SortDescriptor(\.startDate)], limit: 1)
+        guard kind == .estimatedEffort else { return try await query.result(for: store).first?.startDate }
+        return try await unlessRefused { try await query.result(for: self.store).first?.startDate }
+    }
+
+    func readings(days: Range<Date>, nights: Range<Date>) async throws -> BodyDays.Readings {
+        let beats = HKUnit.count().unitDivided(by: .minute())
+        var read = BodyDays.Readings()
+        read.sleep = try await sleep(nights)
+        read.hrv = try await samples(.heartRateVariabilitySDNN, .secondUnit(with: .milli), in: nights)
+        read.breathing = try await samples(.respiratoryRate, beats, in: nights)
+        read.wrist = try await samples(.appleSleepingWristTemperature, .degreeCelsius(), in: nights)
+        read.resting = try await samples(.restingHeartRate, beats, in: days)
+        read.vo2max = try await samples(
+            .vo2Max,
+            .literUnit(with: .milli).unitDivided(by: .gramUnit(with: .kilo).unitMultiplied(by: .minute())), in: days)
+        // One mean a minute from Health itself: a workout keeps many heart rates in one sample.
+        read.heart = try await statistics(
+            .heartRate, beats, .discreteAverage, from: days.lowerBound, to: days.upperBound,
+            every: DateComponents(minute: 1)
+        ).map { BodyDays.Beat(at: $0.start, bpm: $0.value) }
+        let steps = try await statistics(
+            .stepCount, .count(), from: days.lowerBound, to: days.upperBound, every: DateComponents(day: 1))
+        read.steps = Dictionary(steps.map { ($0.start, $0.value) }) { first, _ in first }
+        read.workouts = try await trained(days)
+        return read
+    }
+
+    private func sleep(_ time: Range<Date>) async throws -> [BodyDays.Sleep] {
+        let query = HKSampleQueryDescriptor(
+            predicates: [
+                .categorySample(
+                    type: HKCategoryType(.sleepAnalysis),
+                    predicate: HKQuery.predicateForSamples(withStart: time.lowerBound, end: time.upperBound))
+            ], sortDescriptors: [SortDescriptor(\.startDate)])
+        return try await query.result(for: store).compactMap {
+            let stage: BodyDays.Stage
+            switch HKCategoryValueSleepAnalysis(rawValue: $0.value) {
+            case .inBed: stage = .inBed
+            case .awake: stage = .awake
+            case .asleepCore: stage = .core
+            case .asleepDeep: stage = .deep
+            case .asleepREM: stage = .rem
+            case .asleepUnspecified: stage = .unstaged
+            default: return nil
+            }
+            return BodyDays.Sleep(
+                start: $0.startDate, end: $0.endDate, stage: stage, source: $0.sourceRevision.source.bundleIdentifier)
+        }
+    }
+
+    private func samples(_ id: HKQuantityTypeIdentifier, _ unit: HKUnit, in time: Range<Date>) async throws
+        -> [BodyDays.Sample]
+    {
+        let query = HKSampleQueryDescriptor(
+            predicates: [
+                .quantitySample(
+                    type: HKQuantityType(id),
+                    predicate: HKQuery.predicateForSamples(withStart: time.lowerBound, end: time.upperBound))
+            ], sortDescriptors: [SortDescriptor(\.startDate)])
+        return try await query.result(for: store).map {
+            BodyDays.Sample(
+                start: $0.startDate, end: $0.endDate, value: $0.quantity.doubleValue(for: unit),
+                source: $0.sourceRevision.source.bundleIdentifier)
+        }
+    }
+
+    private func trained(_ days: Range<Date>) async throws -> [BodyDays.Trained] {
+        let query = HKSampleQueryDescriptor(
+            predicates: [
+                .workout(
+                    HKQuery.predicateForSamples(
+                        withStart: days.lowerBound, end: days.upperBound, options: .strictStartDate))
+            ], sortDescriptors: [SortDescriptor(\.startDate)])
+        var all: [BodyDays.Trained] = []
+        for workout in try await query.result(for: store) {
+            let rated = try await effort(.workoutEffortScore, of: workout)
+            // Apple does not say whether an app may read its estimate, so a refusal is the same as no estimate.
+            let estimated =
+                rated == nil
+                ? try await unlessRefused { try await self.effort(.estimatedWorkoutEffortScore, of: workout) } : nil
+            all.append(
+                BodyDays.Trained(
+                    start: workout.startDate, end: workout.endDate, name: Self.name(workout.workoutActivityType),
+                    source: workout.sourceRevision.source.bundleIdentifier, rated: rated, estimated: estimated))
+        }
+        if !all.isEmpty {
+            let (rated, estimated) = (all.count { $0.rated != nil }, all.count { $0.estimated != nil })
+            log.notice(
+                "Effort of \(all.count, privacy: .public) workouts: \(rated, privacy: .public) rated, \(estimated, privacy: .public) estimated"
+            )
+        }
+        return all
+    }
+
+    /// The score is a sample of its own, tied to the workout. A changed rating is a new sample, and there is no way
+    /// to ask for the newest. Unsorted, the last one has been the newest: sasq.ca/blog/2025/4/28/reading-writing-workout-effort-scores
+    private func effort(_ id: HKQuantityTypeIdentifier, of workout: HKWorkout) async throws -> Double? {
+        let query = HKSampleQueryDescriptor(
+            predicates: [
+                .quantitySample(
+                    type: HKQuantityType(id),
+                    predicate: HKQuery.predicateForWorkoutEffortSamplesRelated(workout: workout, activity: nil))
+            ], sortDescriptors: [])
+        return try await query.result(for: store).last?.quantity.doubleValue(for: .appleEffortScore())
+    }
+
+    /// Nil when Health will not give it. A locked phone is still an error, so nothing is saved without its scores.
+    private func unlessRefused<T: Sendable>(_ read: () async throws -> T?) async throws -> T? {
+        do {
+            return try await read()
+        } catch let error as HKError where error.code != .errorDatabaseInaccessible {
+            log.error("Estimated effort was not read: \(error.localizedDescription, privacy: .public)")
+            return nil
         }
     }
 }

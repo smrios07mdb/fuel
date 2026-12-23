@@ -45,6 +45,8 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
     private let written = HealthStore()
     /// The write under way. The next one waits for it, so the list of what was written has one writer.
     private var writing: Task<Void, Never>?
+    /// The body records being brought up to date. One at a time: they have one writer.
+    private var readingBody: Task<Void, Never>?
     private weak var view: WKWebView?
 
     /// A call from the page that is not about its files.
@@ -103,7 +105,18 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
     /// A read takes a while, so the page does not wait for it: it is told when it is done.
     private func readHealth(since: String) {
         Task {
-            await tell("fuelHealthRead", await health.read(since: since))
+            let reply = await health.read(since: since)
+            await tell("fuelHealthRead", reply)
+            if reply.ok { readBody() }
+        }
+    }
+
+    /// After the page has its answer: the first one goes through years of readings.
+    private func readBody() {
+        guard readingBody == nil else { return }
+        readingBody = Task {
+            await health.updateBody(in: folder)
+            readingBody = nil
         }
     }
 
