@@ -77,12 +77,16 @@ final class HealthReader: Sendable {
 
     /// From Apple's own sources only: a scale app can write its own resting number.
     private func resting(from start: Date, calendar: Calendar) async throws -> [Date: Double] {
+        guard let apple = try await appleResting() else { return [:] }
+        return try await totals(.basalEnergyBurned, from: start, calendar: calendar, only: apple)
+    }
+
+    /// Picks Apple's own resting energy. Nil when there is none.
+    private func appleResting() async throws -> NSPredicate? {
         let type = HKQuantityType(.basalEnergyBurned)
         let sources = try await HKSourceQueryDescriptor(predicate: .quantitySample(type: type)).result(for: store)
         let apple = Set(sources.filter { HealthDays.isApple($0.bundleIdentifier) })
-        guard !apple.isEmpty else { return [:] }
-        return try await totals(
-            .basalEnergyBurned, from: start, calendar: calendar, only: HKQuery.predicateForObjects(from: apple))
+        return apple.isEmpty ? nil : HKQuery.predicateForObjects(from: apple)
     }
 
     /// The start of each hour with active energy that a watch measured.
@@ -180,6 +184,7 @@ extension HealthReader: BodyStore.Source {
         case .workouts: HKObjectType.workoutType()
         case .effort: HKQuantityType(.workoutEffortScore)
         case .estimatedEffort: HKQuantityType(.estimatedWorkoutEffortScore)
+        case .energy: HKQuantityType(.activeEnergyBurned)
         }
     }
 
@@ -206,9 +211,18 @@ extension HealthReader: BodyStore.Source {
             .heartRate, beats, .discreteAverage, from: days.lowerBound, to: days.upperBound,
             every: DateComponents(minute: 1)
         ).map { BodyDays.Beat(at: $0.start, bpm: $0.value) }
+        // By the hour: a day that is not over is judged against what earlier days had by the same time.
+        let hour = DateComponents(hour: 1)
         let steps = try await statistics(
-            .stepCount, .count(), from: days.lowerBound, to: days.upperBound, every: DateComponents(day: 1))
+            .stepCount, .count(), from: days.lowerBound, to: days.upperBound, every: hour)
         read.steps = Dictionary(steps.map { ($0.start, $0.value) }) { first, _ in first }
+        var energy = try await statistics(
+            .activeEnergyBurned, from: days.lowerBound, to: days.upperBound, every: hour)
+        if let apple = try await appleResting() {
+            energy += try await statistics(
+                .basalEnergyBurned, from: days.lowerBound, to: days.upperBound, every: hour, only: apple)
+        }
+        read.energy = Dictionary(energy.map { ($0.start, $0.value) }, uniquingKeysWith: +)
         read.workouts = try await trained(days)
         return read
     }

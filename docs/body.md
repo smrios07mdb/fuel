@@ -1,6 +1,6 @@
 # Body
 
-The Body part of mTOR: three daily numbers from Apple Health, every reading against Sergio's own usual, a week view, and what helps or hurts. Sergio approved the design and the light look on Dec 23, 2026 at 2:15 PM Eastern. The readings are read and kept on the phone (see "Where the readings are kept"); the scores are worked out and shown in a plain table to tune them, and no screen of the design is built yet. Building tasks copy this file and the pictures in `docs/body/`. They do not invent a look.
+The Body part of mTOR: three daily numbers from Apple Health, every reading against Sergio's own usual, a week view, and what helps or hurts. Sergio approved the design and the light look on Dec 23, 2026 at 2:15 PM Eastern. The readings are read and kept on the phone (see "Where the readings are kept"), and the scores are shown in a plain table to tune them. The Body tab and Ready opened (pictures 1 and 2) are built in the iPhone app, behind the Show Body switch in Settings, Apple Health, which is off until Sergio turns it on. The rest of the design is not built yet. Building tasks copy this file and the pictures in `docs/body/`. They do not invent a look.
 
 Every number, meal and workout in the pictures is made up. Keep it that way in tests, samples and pull requests: this repository is public, and real health readings never go in it.
 
@@ -89,6 +89,18 @@ The Load ranges are the designer's guesses. Tune them with the scores.
 - When iPhone, watch and other apps recorded the same sleep, one of them counts: one with stages first, then Apple's own.
 - A nap is under 2 hours asleep, all of it between 9 AM and 10 PM. Stretches of sleep up to 3 hours apart are one broken night. Two hours or more in the daytime add to that day's sleep.
 - A workout keeps the effort Sergio gave it, else Apple's estimate, marked as one, else none. Whether apps can read the estimate is not confirmed on his phone.
+
+## What the Body tab is given
+
+`BodyScreen.swift` in FuelCore works out one day at a time and the page only draws it.
+
+- The chips on Ready opened are points against a night where every reading is usual, which scores 59. Each reading gets its share of the way from there, so they add up to Ready less 59. They do not add up to the difference from Sergio's usual Ready, and the card says which it is.
+- The normal range is from the lower to the upper quarter of the 30 days before. Wrist temperature is drawn as its distance from usual.
+- A usual needs 7 nights. VO2 max and weight are not taken daily, so 2 readings make their usual.
+- A difference of nothing as shown is "same". So is breathing within 0.15 a minute.
+- Steps and burn are kept by the hour. The same time of day is the time of the last read of Apple Health. Burn is what Health holds, active and resting, not the calibrated figure on Today.
+- Tonight's bedtime is the mean wake time of the last 14 nights less the hours needed.
+- Weight has no icon of its own, so its box says the unit.
 
 ## Colours and chips
 

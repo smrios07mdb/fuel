@@ -396,6 +396,84 @@ body.resting #app{padding-bottom:calc(env(safe-area-inset-bottom) + 104px + var(
 body.resting #toast{bottom:calc(env(safe-area-inset-bottom) + 74px + var(--rest,0px))}
 html:has(body.resting){scroll-padding-bottom:calc(env(safe-area-inset-bottom) + 74px + var(--rest,0px))}
 
+/* Body (docs/body.md and docs/body/): the tab shows only in the iPhone app, once its switch is on */
+nav button[data-t=body]{display:none}
+body.hasbody nav>div{grid-template-columns:1fr 1fr 72px 1fr 1fr 1fr;padding:0 4px}
+body.hasbody nav button[data-t=body]{display:flex}
+.bodytop h1{margin-top:2px}
+.bodytop .micro,.readytop .micro{text-transform:uppercase}
+.bodytop svg,.readytop svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.readytop{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.heroblock.bodyhero,.heroblock.readyhero{padding:16px}
+.heroblock .micro{color:var(--white)}
+.dials{display:flex;justify-content:space-between}
+.dialcol{display:flex;flex-direction:column;align-items:center;gap:6px;width:96px;color:var(--white)}
+.bodyhero .say{margin:14px 0 0;font-weight:500;line-height:1.35}
+.readyhero{display:flex;align-items:center;gap:16px}
+.readyhero p{margin:8px 0 0;font-weight:500;line-height:1.35}
+.dial{position:relative;flex:none}
+.dial svg{display:block;transform:rotate(-90deg)}
+.dial circle{fill:none}
+.dial .edge{stroke:var(--ink)}
+.dial .track{stroke:var(--violet-tint)}
+.dial .pink{stroke:var(--pink)}
+.dial .lime{stroke:var(--lime)}
+.dial .sun{stroke:var(--sun)}
+.dial .coral{stroke:var(--coral)}
+.dnum{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:var(--display);font-weight:800;letter-spacing:-.02em;font-size:var(--f-sheet);line-height:1;font-variant-numeric:tabular-nums}
+.dnum span{font-size:var(--f-note)}
+.dnum.big{font-size:var(--f-big)}
+.dnum.big span{font-size:var(--f-title)}
+.dnum.words{padding:0 18px;text-align:center;font-family:var(--sans);font-weight:500;letter-spacing:0;font-size:var(--f-label);line-height:1.3}
+.bcard{margin-bottom:16px;padding:16px}
+.bchead{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.brow{display:flex;align-items:center;gap:10px;min-height:var(--row);padding:8px 0;border-top:var(--dash)}
+.micro+.brow,.bchead+.brow{border-top:0}
+.brow .nm{flex:1;min-width:0;font-weight:500;line-height:1.2;overflow-wrap:anywhere}
+.brow .nm small{display:block;font-size:var(--f-note);font-weight:400;color:var(--muted);margin-top:2px;line-height:1.35}
+.bval{flex:none;min-width:64px;text-align:right}
+.bval b{display:block;font-family:var(--display);font-weight:800;letter-spacing:-.02em;font-size:var(--f-title);line-height:1;font-variant-numeric:tabular-nums}
+.bval span{display:block;margin-top:2px;font-family:var(--mono);font-size:var(--f-label);color:var(--muted)}
+.bbox{min-width:76px;padding:4px 10px;border:var(--line);border-radius:var(--r-field)}
+.bbox span{color:var(--ink-on)}
+.bi{flex:none;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border:var(--line);border-radius:var(--r-field)}
+.bi svg{width:32px;height:32px}
+.bi.sm{width:40px;height:40px;border-radius:13px}
+.bi.sm svg{width:29px;height:29px}
+.bi .k{stroke:var(--ink);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.bi b{font-family:var(--display);font-size:var(--f-text)}
+.pinkt{background:var(--pink-tint)}
+.aquat{background:var(--aqua-tint)}
+.limeg{background:var(--lime)}
+.numedit{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:var(--dash)}
+.note+.numedit{border-top:0}
+.numedit .nm{flex:1;min-width:0;font-weight:500}
+.numedit .tick:not(.on){border-style:dashed}
+.numedit .tick.on{background:var(--lime)}
+.legend{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-top:6px;font-size:var(--f-note);color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:4px}
+.legend i{width:14px;height:10px;border:var(--line);background:var(--pink)}
+.tri{display:block;width:12px;height:8px;stroke:var(--ink);stroke-width:1.5;stroke-linejoin:round}
+.tri.full{fill:var(--ink)}
+.tri.open{fill:var(--card)}
+.why{padding:12px 0;border-top:var(--dash)}
+.legend+.why{border-top:0}
+.whyhead{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:500}
+.whyhead>span:last-child{display:flex;align-items:center;gap:8px;flex:none}
+.whyhead b{font-family:var(--display);font-weight:800;letter-spacing:-.02em;font-size:var(--f-title)}
+.rbar{position:relative;height:38px;margin-top:4px}
+.rbar .rtrack{position:absolute;left:0;right:0;top:11px;height:14px;border:var(--line);border-radius:var(--r-pill);background:var(--card);overflow:hidden}
+.rbar .rtrack i{position:absolute;top:0;bottom:0;background:var(--pink)}
+.rbar .mk{position:absolute;top:0}
+.rbar .mk.below{top:28px}
+.ends{display:flex;justify-content:space-between;gap:8px}
+.bcard h2{margin:6px 0 0;font-size:var(--f-title);line-height:1.2}
+.bcard .note{margin-top:8px}
+.loadbar{position:relative;height:18px;margin-top:10px;border:var(--line);border-radius:var(--r-pill);background:var(--card);overflow:hidden}
+.loadbar i{position:absolute;top:0;bottom:0;left:0}
+.loadbar .sofar{background:var(--pink);border-right:var(--line)}
+.loadbar .aim{border-left:var(--dash);border-right:var(--dash)}
+
 /* sheets */
 #scrim{position:fixed;inset:0;background:var(--ink);opacity:.6;z-index:10;display:none}
 #sheet{position:fixed;left:0;right:0;bottom:0;z-index:11;max-width:520px;margin:0 auto;display:none;flex-direction:column;background:var(--page);border:var(--line);border-bottom:0;border-radius:var(--r-card) var(--r-card) 0 0;max-height:92vh;max-height:92dvh}
@@ -432,6 +510,7 @@ body.barred #sheet{max-height:calc(92vh - var(--bar,0px))}
   <button data-a="tab" data-t="foods"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16a8 8 0 0 1-16 0zM9 8c0-1.6 1.2-2 1.2-3.6M14 8c0-1.6 1.2-2 1.2-3.6"/></svg></span>Foods</button>
   <button class="btn fab" data-a="navAdd" aria-label="Log food"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
   <button data-a="tab" data-t="train"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12"/></svg></span>Train</button>
+  <button data-a="tab" data-t="body"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l2-6 4 12 2-6h7"/></svg></span>Body</button>
   <button data-a="tab" data-t="progress"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17l5-5 4 3 7-8M15 7h5v5"/></svg></span>Progress</button>
 </div></nav>
 <div id="rest" role="region" aria-label="Rest timer">
@@ -594,6 +673,7 @@ function rollDay(){
   queuePack(); // the pack's totals are for one day
   if(document.body.classList.contains('sheet')){ui.crossed=true;if(ui.redate)ui.redate(was)}
   if(ui.tab==='today')render(); // other tabs redraw when opened: a redraw now could drop half-typed text
+  if(ui.tab==='body'){render();askBody()} // nothing is typed there
 }
 const savedMsg=(k,msg)=>ui.crossed&&k===today()?'Saved to '+niceDate(k):msg;
 
@@ -1984,10 +2064,12 @@ const vUnopened=()=>`<div class="top"><h1>mTOR did not open</h1></div>`+lead('Yo
 function render(){
   if(unopened){$('#app').innerHTML=vUnopened();return}
   syncGoal();
+  if(ui.tab==='body'&&!bodyOn())ui.tab='today';
+  document.body.classList.toggle('hasbody',bodyOn());
   document.querySelectorAll('nav button[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===(ui.tab==='settings'?'today':ui.tab))); // Settings is reached from Today
   const miss=missing(today()).length,nb=$('#nb');nb.textContent=miss||'';nb.classList.toggle('on',!!miss);nb.setAttribute('aria-label',miss?miss+' missing':'');
   pinHtml='';
-  $('#app').innerHTML=({today:vToday,foods:vFoods,train:vTrain,progress:vProgress,settings:vSettings})[ui.tab]();
+  $('#app').innerHTML=({today:vToday,foods:vFoods,train:vTrain,progress:vProgress,settings:vSettings,body:vBody})[ui.tab]();
   document.body.classList.toggle('focusing',ui.tab==='train'&&!!ui.focus);
   if(ui.tab==='progress')bindChart();
   bindPin();
@@ -2631,6 +2713,206 @@ function vTraining(){
   return lead(ids.length?plural(ids.length,'training block')+' on this phone.':'No training program yet.',['Load program file','data-a="loadProgram"'])
     +`<div class="stack">${ids.map(card).join('')}<input type="file" id="progfile" accept="application/json,.json" style="display:none"></div>`;
 }
+/* ---------- body ---------- */
+/* The Body tab (docs/body.md). The app works out one day at a time from the readings on the phone
+   (apple/FuelCore/Sources/FuelCore/BodyScreen.swift) and this page only draws it: no score, usual or range is worked
+   out here. The switch and the rows of Numbers are choices about this screen, so they stay out of the data */
+const SHOW_BODY='fuel.body',BODY_ROWS='fuel.body.rows';
+const bodyOn=()=>{try{return !!(window.fuelHealth&&window.fuelHealth.body)&&localStorage.getItem(SHOW_BODY)==='1'}catch(e){return false}};
+let bodyDays={}; // the answers by day, shown while a newer one is on its way
+const bodyKey=()=>ui.bodyDay||today(); // ui.bodyDay is null on today, so that midnight moves it on
+function askBody(){
+  if(!bodyOn()||!healthOn()||unopened)return;
+  const k=bodyKey();
+  try{window.fuelHealth.body(k)}catch(e){bodyArrived(JSON.stringify({ok:false,k}))}
+}
+function bodyArrived(reply){
+  let r=null;try{r=JSON.parse(reply)}catch(e){}
+  if(!r||!isDay(r.k))return;
+  bodyDays[r.k]=r.ok&&Array.isArray(r.numbers)&&Array.isArray(r.workouts)&&Array.isArray(r.parts)?r:{ok:false,k:r.k};
+  if(ui.tab==='body'&&r.k===bodyKey())showAdded();
+}
+/* the drawings of docs/body/source/gen.py, in the colours' names */
+const BODY_ICONS={
+ sleep:'<path d="M16 7c5 0 9 3.500 9.500 8.500S23 26 16.500 26 6.500 22.500 6.500 16 11 7 16 7z" style="fill:var(--violet-tint)" class="k"/><path d="M11.500 16.500q1.500 1.500 3 0M17.500 16.500q1.500 1.500 3 0M15 20.500q1 .800 2 0" fill="none" class="k"/><path d="M23 3h4l-4 4h4" fill="none" style="stroke:var(--ink)" stroke-width="1.600" stroke-linecap="round" stroke-linejoin="round"/>',
+ walk:'<path d="M16 12v4M16 16l-5 8M16 16l5 8" fill="none" class="k"/><circle cx="16" cy="7.500" r="5" style="fill:var(--pink)" class="k"/><ellipse cx="10" cy="25" rx="3.500" ry="2" style="fill:var(--lime)" class="k"/><ellipse cx="22" cy="25" rx="3.500" ry="2" style="fill:var(--lime)" class="k"/><path d="M3 29.500h26" fill="none" style="stroke:var(--ink)" stroke-width="2" stroke-linecap="round" stroke-dasharray="0.100 4.300"/>',
+ lift:'<path d="M11 17h10" fill="none" style="stroke:var(--ink)" stroke-width="3" stroke-linecap="round"/><circle cx="7.500" cy="17" r="5" style="fill:var(--white)" class="k"/><circle cx="24.500" cy="17" r="5" style="fill:var(--white)" class="k"/><path d="M12.500 8.500l-1.500-3M16 7.500V4M19.500 8.500l1.500-3" fill="none" class="k"/>',
+ eat:'<path d="M11 11l11 4.500M11 11l2.500 12" fill="none" class="k"/><circle cx="11" cy="11" r="6" style="fill:var(--lime)" class="k"/><circle cx="22.500" cy="15.500" r="5" style="fill:var(--aqua)" class="k"/><circle cx="13.500" cy="24" r="4" style="fill:var(--sun)" class="k"/>',
+ cardio:'<rect x="3" y="9" width="26" height="14" rx="7" style="fill:var(--pink)" class="k"/><path d="M8 16c1.500-4 2.500 4 4 0s2.500 4 4 0 2.500 4 4 0 2.500 4 4 0" fill="none" class="k"/>',
+ hrv:'<path d="M16 27C6 20 4 14.500 4 11.500a6 6 0 0 1 12-2 6 6 0 0 1 12 2c0 3-2 8.500-12 15.500z" style="fill:var(--pink)" class="k"/><path d="M7.500 15h4l2-4 3 8 2-4h6" fill="none" class="k"/>',
+ rhr:'<path d="M16 27C6 20 4 14.500 4 11.500a6 6 0 0 1 12-2 6 6 0 0 1 12 2c0 3-2 8.500-12 15.500z" style="fill:var(--pink)" class="k"/><path d="M9.500 13.500q1.500 1.500 3 0M19.500 13.500q1.500 1.500 3 0M15 18q1 .800 2 0" fill="none" class="k"/>',
+ breath:'<path d="M13 13.500h6M13 18.500h6" fill="none" class="k"/><circle cx="9" cy="16" r="6" style="fill:var(--violet-tint)" class="k"/><circle cx="23" cy="16" r="6" style="fill:var(--violet-tint)" class="k"/>',
+ steps:'<ellipse cx="11" cy="21" rx="3.500" ry="6" transform="rotate(-14 11 21)" style="fill:var(--lime)" class="k"/><ellipse cx="21" cy="11" rx="3.500" ry="6" transform="rotate(14 21 11)" style="fill:var(--lime)" class="k"/>',
+ ontime:'<circle cx="16" cy="16" r="12" style="fill:var(--white)" class="k"/><circle cx="16" cy="16" r="8.500" style="fill:var(--violet-tint)" class="k"/><path d="M16 16v-5M16 16l3.500 2.500" fill="none" class="k"/>',
+ burn:'<path d="M18.500 3L8 18h6.500L12 29l12-16h-7z" style="fill:var(--sun)" class="k"/>',
+ temp:'<path d="M13 4h6v14.500a5.500 5.500 0 1 1-6 0z" style="fill:var(--white)" class="k"/><path d="M16 12v9" fill="none" class="k"/><circle cx="16" cy="23" r="2.500" style="fill:var(--pink)" class="k"/><path d="M11.500 4h9" fill="none" class="k"/>',
+ vo2:'<path d="M16 3v8M16 11l-6 6M16 11l6 6M12 15l1.500 7M20 15l-1.500 7" fill="none" class="k"/><circle cx="8" cy="19.500" r="4" style="fill:var(--violet-tint)" class="k"/><circle cx="24" cy="19.500" r="4" style="fill:var(--violet-tint)" class="k"/><circle cx="13.500" cy="25" r="3.200" style="fill:var(--violet-tint)" class="k"/><circle cx="18.500" cy="25" r="3.200" style="fill:var(--violet-tint)" class="k"/>',
+};
+const bicon=(k,bg='pinkt',small)=>`<span class="bi ${bg}${small?' sm':''}" aria-hidden="true"><svg viewBox="0 0 32 32">${BODY_ICONS[k]}</svg></span>`;
+const BAND={'Go':'lime','Ease off':'sun','Rest':'coral'};
+const one=n=>(+n).toFixed(1);
+const commas=(n,places=0)=>(+n).toLocaleString('en-US',{minimumFractionDigits:places,maximumFractionDigits:places});
+const hmm=min=>Math.floor(min/60)+':'+z2(min%60);
+const clockOf=d=>d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}).replace(/\s/g,' ');
+const clockMin=min=>clockOf(new Date(2000,0,1,0,min));
+function span(from,to){ // 7:30 to 8:05 AM, 11:05 PM to 6:47 AM
+  const a=clockOf(new Date(from)),b=clockOf(new Date(to));
+  return (a.slice(-2)===b.slice(-2)?a.slice(0,-3):a)+' to '+b;
+}
+function dial(size,part,tone,inner,cls){ // gen.py's ring: an ink edge, a violet tint track, the part filled
+  const sw=10,r=size/2-sw/2-3,c=2*Math.PI*r,x=size/2;
+  const ring=(name,w,more='')=>`<circle class="${name}" cx="${x}" cy="${x}" r="${r.toFixed(1)}" stroke-width="${w}"${more}/>`;
+  return `<div class="dial" style="width:${size}px;height:${size}px"><svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">${ring('edge',sw+4)}${ring('track',sw)}${part>0?ring(tone,sw,` stroke-dasharray="${(c*Math.min(1,part)).toFixed(1)} ${c.toFixed(1)}"`):''}</svg><div class="dnum${cls?' '+cls:''}">${inner}</div></div>`;
+}
+const pct=v=>v==null?'–':r0(v)+'<span>%</span>';
+const readyDial=(b,size,cls='')=>b.learning?dial(size,0,'lime','Learning your usual','words')
+  :dial(size,b.ready/100,BAND[b.band]||'lime',pct(b.ready),cls);
+const aimOf=b=>b.loadFrom>0?`Load ${b.loadFrom} to ${b.loadTo}`:`Load under ${b.loadTo}`;
+function bodySays(b,now){ // the one sentence under the dials, from the Ready band and its Load range
+  if(b.learning)return `Learning your usual. Ready needs ${b.nightsNeeded} nights of readings, and ${b.nights} ${b.nights===1?'is':'are'} in.`;
+  if(b.ready==null||!b.band)return now?'No Ready today: last night has no heart rate variability. Wear your watch to bed.':'No Ready for this day: that night has no heart rate variability.';
+  const d=b.readyDiff,is=now?'is':'was',vs=d==null?'':d?`Ready ${is} ${Math.abs(d)} ${d>0?'above':'below'} your usual. `:`Ready ${is} at your usual. `;
+  const aim=aimOf(b);
+  return vs+(now?{'Go':`A hard session fits today: aim for ${aim}.`,'Ease off':`Go easier today: aim for ${aim}.`,'Rest':`Rest today: keep ${aim}.`}
+    :{'Go':`A hard session fit that day: the aim was ${aim}.`,'Ease off':`An easier day fit: the aim was ${aim}.`,'Rest':`It was a day to rest: the aim was ${aim}.`})[b.band];
+}
+function bodyHero(b,now){
+  const col=(ring,name,chip)=>`<div class="dialcol">${ring}<span class="micro">${name}</span>${chip}</div>`;
+  const ready=`<button class="dialcol" data-a="readyOpen" aria-label="${b.learning?'Ready, learning your usual':b.ready==null?'Ready, no number':`Ready ${r0(b.ready)} percent, ${esc(b.band)}`}. Open Ready">${readyDial(b,96)}<span class="micro">READY</span>${
+    b.learning?`<span class="chip">${b.nights} of ${b.nightsNeeded}</span>`:`<span class="chip ${BAND[b.band]||''}">${b.band?esc(b.band.toUpperCase()):'–'}</span>`}</button>`;
+  return `<div class="heroblock bodyhero"><div class="dials">${
+    col(dial(96,b.sleep/100,'pink',pct(b.sleep)),'SLEEP',`<span class="chip">${b.asleep==null?'–':hmm(Math.round(b.asleep/60))+' h'}</span>`)}${ready}${
+    col(dial(96,b.load/10,'pink',b.load==null?'–':one(b.load)),'LOAD','<span class="chip">of 10</span>')}</div><p class="say">${bodySays(b,now)}</p></div>`;
+}
+/* the program day whose sets were ticked on day k, those of this workout first */
+function trainedName(k,w){
+  let hit=null;
+  for(const b of Object.values(blocks()))for(const x of b.sets){
+    if(!x.done||x.date!==k||!b.program.cycles[x.cycle])continue;
+    const day=trDay(b,x.cycle,x.day);if(!day)continue;
+    const inside=!!(x.at&&w.start&&x.at>=w.start&&x.at<=w.end),at=x.at||0;
+    if(!hit||inside>hit.inside||(inside===hit.inside&&at>=hit.at))hit={name:day.name,inside,at};
+  }
+  return hit&&hit.name;
+}
+const ours=w=>!!(w.fuel||w.sets); // done in mTOR
+const workoutName=(k,w)=>(ours(w)&&trainedName(k,w))||(w.name==='Walking'?'Walk':w.name);
+function myDay(k,b){ // sleep, each workout and what was eaten, in time order. Eaten is the whole day's, so it is last
+  const rows=[],row=(icon,ground,name,sub,val,unit,box)=>
+    `<div class="brow">${bicon(icon,ground)}<div class="nm">${esc(name)}<small>${sub}</small></div><div class="bval bbox ${box}"><b>${val}</b><span>${unit}</span></div></div>`;
+  if(b&&b.asleep!=null)rows.push(row('sleep','pinkt','Sleep',b.bed!=null&&b.wake!=null?span(b.bed,b.wake):'',hmm(Math.round(b.asleep/60)),'HOURS','pinkt'));
+  for(const w of b?[...b.workouts].sort((x,y)=>(x.start||Infinity)-(y.start||Infinity)):[]){
+    const mine=ours(w),icon=mine||/strength|core/i.test(w.name)?'lift':/walk|hik/i.test(w.name)?'walk':'cardio';
+    const sub=[w.sets&&plural(w.sets,'set'),w.start&&w.end&&span(w.start,w.end)].filter(Boolean).join(', ');
+    rows.push(row(icon,mine?'limeg':'pinkt',workoutName(k,w),sub,b.load==null?'–':one(w.load),'LOAD',mine?'limeg':'pinkt'));
+  }
+  const es=entries(k);
+  if(es.length){const t=sum(es),meals=new Set(es.map(e=>e.slot)).size;
+    rows.push(row('eat','aquat','Eaten',`${plural(meals,'meal')}, ${r0(t.p)} g protein`,fmt(t.kcal),'KCAL','aquat'))}
+  return rows.length?`<div class="card bcard"><div class="micro">MY DAY</div>${rows.join('')}</div>`:'';
+}
+/* the rows Numbers offers: name, icon, unit. Weight has no drawing of its own, so its box says the unit */
+const NUMS={hrv:['Heart rate variability','hrv','MS'],resting:['Resting heart rate','rhr','BPM'],breathing:['Breathing rate','breath','A MINUTE'],
+  steps:['Steps','steps','STEPS'],onTime:['Sleep on time','ontime','NIGHTS'],burn:['Burn','burn','KCAL'],wrist:['Wrist temperature','temp','°C'],
+  vo2max:['VO2 max','vo2','ML/KG/MIN'],weight:['Weight','',''],asleep:['Hours of sleep','sleep','HOURS']};
+const NUMS_FIRST=['hrv','resting','breathing','steps','onTime','burn'];
+function bodyRows(){
+  try{const list=JSON.parse(localStorage.getItem(BODY_ROWS));if(Array.isArray(list))return [...new Set(list)].filter(id=>Object.hasOwn(NUMS,id))}catch(e){}
+  return [...NUMS_FIRST];
+}
+function numRow(n,now){
+  const [name,icon,unit]=NUMS[n.id];
+  let value=n.value,usual=n.usual,diff=n.diff,cap=unit,show=v=>commas(v),amount=show;
+  if(n.id==='weight'){
+    const u=wUnit(),disp=v=>v==null?null:r1(toDisp(v));
+    value=disp(value);usual=disp(usual);diff=value==null||usual==null?null:r1(value-usual);cap=u.toUpperCase();show=amount=one;
+  }else if(['breathing','wrist','vo2max'].includes(n.id))show=amount=one;
+  else if(n.id==='onTime'){show=v=>r0(v)+'%';cap=n.nights===1?'1 NIGHT':(n.nights||7)+' NIGHTS'}
+  else if(n.id==='asleep'){show=v=>hmm(Math.round(v/60));amount=v=>v<3600?Math.round(v/60)+' min':hmm(Math.round(v/60))}
+  else if(n.id==='steps'&&now)cap='SO FAR';
+  if(n.measured)cap=shortDate(n.measured).toUpperCase();
+  const word=value==null||diff==null?'':diff===0?'same':amount(Math.abs(diff))+(diff>0?' above':' below');
+  const tone=n.tone==='good'?'lime':n.tone==='look'?'sun':'';
+  return `<div class="brow">${icon?bicon(icon,'pinkt',1):`<span class="bi sm pinkt" aria-hidden="true"><b>${wUnit()}</b></span>`}<div class="nm">${name}<small>${usual==null?'no usual yet':'usual '+show(usual)}</small></div>${
+    word?`<span class="chip ${tone}">${word}</span>`:''}<div class="bval"><b>${value==null?'–':show(value)}</b><span>${cap}</span></div></div>`;
+}
+function numbersCard(b,now){
+  const list=bodyRows().map(id=>b.numbers.find(n=>n.id===id)).filter(Boolean);
+  return `<div class="card bcard"><div class="bchead"><div class="micro">NUMBERS</div><button class="btn sm" data-a="bodyEdit">Edit</button></div>${
+    list.map(n=>numRow(n,now)).join('')||'<p class="note">No rows are chosen. Tap Edit to choose some.</p>'}</div>`;
+}
+function editNumbers(){ // chosen rows first, in their order, then the rest
+  const on=bodyRows(),row=(id,i)=>{const name=NUMS[id][0],chosen=i>=0;
+    const move=(n,sign,word)=>`<button class="btn round" data-a="bodyMove" data-id="${id}" data-n="${n}" aria-label="Move ${name} ${word}"${!chosen||!on[i+n]?' disabled':''}>${sign}</button>`;
+    return `<div class="numedit"><button class="btn round tick${chosen?' on':''}" data-a="bodyRow" data-id="${id}" aria-pressed="${chosen}" aria-label="Show ${name}">✓</button><span class="nm">${name}</span>${move(-1,'↑','up')}${move(1,'↓','down')}</div>`};
+  sheet('Numbers',`<p class="note" style="margin-bottom:8px">Ticked rows show on Body, in this order.</p>${on.map(row).join('')}${Object.keys(NUMS).filter(id=>!on.includes(id)).map(id=>row(id,-1)).join('')}
+    <button class="btn pri full" style="margin-top:16px" data-a="close">Done</button>`,'Body');
+}
+function setBodyRows(list){
+  try{localStorage.setItem(BODY_ROWS,JSON.stringify(list))}catch(e){return toast('That could not be saved. Try again.')}
+  render();const at=$('#sheet .shb'),top=at&&at.scrollTop;editNumbers();if(top)$('#sheet .shb').scrollTop=top;
+}
+const chevron=d=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d<0?'M15 5l-7 7 7 7':'M9 5l7 7-7 7'}"/></svg>`;
+function vBody(){
+  const k=bodyKey(),now=k===today(),b=bodyDays[k];
+  if(ui.ready&&b&&b.ok&&b.readings)return vReady(k,b,now);
+  const head=`<div class="top bodytop"><div><div class="micro">${niceDate(k)}</div><h1>Body</h1></div><div class="datenav"><button class="btn round" data-a="bodyStep" data-n="-1" aria-label="Previous day">${chevron(-1)}</button><button class="btn round" data-a="bodyStep" data-n="1" aria-label="Next day"${now?' disabled':''}>${chevron(1)}</button></div></div>`;
+  const say=(text,more='')=>`<div class="card bcard ahead"><p class="ans">${text}</p>${more}</div>`;
+  if(!healthOn())return head+lead('Body reads your sleep and heart readings from Apple Health.',['Connect Apple Health','data-a="bodyHealth"']);
+  if(!b)return head+say('Reading this day…')+myDay(k,null);
+  if(!b.ok)return head+say('This day could not be worked out. Unlock the phone, then tap Try again.','<button class="btn full" style="margin-top:12px" data-a="bodyAsk">Try again</button>')+myDay(k,null);
+  if(!b.readings)return head+say(now?'No readings yet today. Wear your watch to bed and through the day. The first read of Apple Health can take a few minutes.':'No readings for this day. Apple Health has nothing from the watch for it.')+myDay(k,b);
+  return head+bodyHero(b,now)+myDay(k,b)+numbersCard(b,now);
+}
+/* Ready, opened: what made it, the day's Load range and tonight's bedtime */
+const BARS={hrv:{name:'Heart rate variability',half:30,step:10,show:v=>r0(v)+' ms',end:v=>String(v)},
+  resting:{name:'Resting heart rate',half:15,step:10,flip:true,show:v=>r0(v)+' bpm',end:v=>String(v)},
+  sleep:{name:'Sleep',min:40,max:100,step:10,show:v=>r0(v)+'%',end:v=>v+'%'},
+  breathing:{name:'Breathing rate',half:3,step:1,show:v=>one(v)+' a minute',end:v=>String(v)},
+  wrist:{name:'Wrist temperature',min:-1,max:1,step:.5,show:v=>(v>=.05?'+':'')+one(v)+'°',end:v=>(v>0?'+':'')+one(v)+'°'}};
+const tri=up=>`<svg class="tri ${up?'open':'full'}" viewBox="0 0 12 8" aria-hidden="true"><path d="${up?'M1 7L6 1L11 7Z':'M1 1L6 7L11 1Z'}"/></svg>`;
+function whyBar(p,now){
+  const d=BARS[p.id];if(!d)return '';
+  const seen=[p.value,p.usual,p.low,p.high].filter(v=>v!=null),mid=p.usual??p.value,round=v=>Math.round(v/d.step)*d.step;
+  // the ends: around the usual, or fixed, and always wide enough for everything drawn
+  // a bar around the usual counts something that is never below zero. Wrist temperature, a distance from usual, can be
+  const lo=Math.min(d.half?Math.max(0,round(mid-d.half)):d.min,Math.floor(Math.min(...seen)/d.step)*d.step);
+  const hi=Math.max(d.half?round(mid+d.half):d.max,Math.ceil(Math.max(...seen)/d.step)*d.step);
+  const at=v=>{const x=clamp((v-lo)/(hi-lo),0,1);return r1((d.flip?1-x:x)*100)};
+  const band=p.low!=null&&p.high!=null?[at(p.low),at(p.high)].sort((a,b)=>a-b):null;
+  const points=p.points==null?'':`<span class="chip ${p.points>0?'lime':p.points<0?'sun':''}">${p.points>0?'+':''}${r0(p.points)||0}</span>`;
+  const says=`${d.show(p.value)} ${now?'last night':'that night'}`+(p.usual==null?'':`, usual ${d.show(p.usual)}`)+(band?`, normal range ${d.show(p.low)} to ${d.show(p.high)}`:'');
+  return `<div class="why"><div class="whyhead"><span>${d.name}</span><span><b>${d.show(p.value)}</b>${points}</span></div>
+    <div class="rbar" role="img" aria-label="${says}"><div class="rtrack">${band?`<i style="left:${band[0]}%;width:${r1(band[1]-band[0])}%"></i>`:''}</div><div class="mk" style="left:calc(${at(p.value)}% - 6px)">${tri(false)}</div>${p.usual==null?'':`<div class="mk below" style="left:calc(${at(p.usual)}% - 6px)">${tri(true)}</div>`}</div>
+    <div class="micro ends"><span>${d.end(d.flip?hi:lo)}</span><span>${d.end(d.flip?lo:hi)}</span></div></div>`;
+}
+function loadCard(k,b,now){
+  const has=b.band&&b.loadTo!=null,load=b.load,w=b.workouts.find(ours);
+  const title=has?(now?'Aim for ':'The aim was ')+aimOf(b):load==null?'No Load yet':`Load ${one(load)}`;
+  const brought=w&&load!=null?`${esc(workoutName(k,w))} brought ${one(w.load)}. `:'';
+  const where=load==null?(now?'No Load yet today.':'No Load for this day.'):!has?''
+    :load<b.loadFrom?(now?'You are under the range so far.':'The day ended under the range.')
+    :load>b.loadTo||(!b.loadFrom&&load>=b.loadTo)?(now?'You are over the range, so take the rest of the day easy.':'The day ended over the range.')
+    :now?'You are inside the range, so anything more is a choice.':'The day ended inside the range.';
+  return `<div class="card bcard"><div class="micro">${now?'TODAY':'THAT DAY'}</div><h2>${title}</h2>
+    <div class="loadbar" aria-hidden="true">${load==null?'':`<i class="sofar" style="width:${clamp(load*10,0,100)}%"></i>`}${has?`<i class="aim" style="left:${b.loadFrom*10}%;width:${(b.loadTo-b.loadFrom)*10}%"></i>`:''}</div>
+    <div class="micro ends"><span>0</span><span>${load==null?'':one(load)+(now?' SO FAR':'')}</span><span>10</span></div>
+    ${brought||where?`<p class="note">${brought}${where}</p>`:''}</div>`;
+}
+function vReady(k,b,now){
+  const d=b.readyDiff,head=`<div class="readytop"><button class="btn round" data-a="readyClose" aria-label="Back to Body">${chevron(-1)}</button><div><div class="micro">${niceDate(k)}</div><h1>Ready</h1></div></div>`;
+  const said=b.learning?`Ready needs ${b.nightsNeeded} nights of readings. ${b.nights} ${b.nights===1?'is':'are'} in.`
+    :b.ready==null?'No Ready: that night has no heart rate variability.'
+    :d==null?'No usual Ready yet.':d?`${Math.abs(d)} ${d>0?'above':'below'} your usual of ${b.readyUsual}.`:`The same as your usual of ${b.readyUsual}.`;
+  const hero=`<div class="heroblock readyhero">${readyDial(b,120,'big')}<div>${b.band?`<span class="chip ${BAND[b.band]||''}">${esc(b.band.toUpperCase())}</span>`:''}<p>${said}</p></div></div>`;
+  const usual=b.parts.some(p=>p.usual!=null),points=b.parts.some(p=>p.points!=null);
+  const why=b.parts.length?`<div class="card bcard"><div class="micro">WHAT MADE IT</div><div class="legend" aria-hidden="true"><span>${tri(false)} ${now?'last night':'that night'}</span>${usual?`<span>${tri(true)} your usual</span><span><i></i>normal range</span>`:''}</div>${
+    b.parts.map(p=>whyBar(p,now)).join('')}${points?`<p class="note">The chips are points against a usual night, which scores ${b.usualNight}.</p>`:''}</div>`:'';
+  const t=b.tonight,tonight=now&&t?`<div class="card bcard"><div class="micro">TONIGHT</div><h2>Asleep by ${clockMin(t.bed)}</h2><p class="note">For ${hmm(t.base)} of sleep before your usual ${clockMin(t.wake)}.${t.fromLoad>0?` Today’s Load adds ${plural(t.fromLoad,'minute')}.`:''}</p></div>`:'';
+  return head+hero+why+loadCard(k,b,now)+tonight;
+}
+const bodySwitch=()=>`<div class="stack" style="margin-top:24px"><button class="switch" data-a="showBody" role="switch" aria-checked="${bodyOn()}"><span>Show Body</span><i aria-hidden="true"></i></button><p class="note">Adds the Body tab. Check the 30 days of scores below first.</p></div>`;
+
 /* ---------- train ---------- */
 /* ui.tr is the day on screen: {b: block, c: cycle, d: day}. It is picked when the tab is opened and then stays,
    so ticking the last set or passing midnight does not move the screen */
@@ -3165,7 +3447,7 @@ function healthPage(){
     +`<div class="stack">${on?writeHTML():''}${none&&!healthBusy?`<p class="note">Last read ${when}.</p>`:''}<p class="note">mTOR reads weight, body fat, lean mass, burn and workouts. It reads each time you open the app. A day’s burn comes in after the day ends.</p>
     <p class="note">A number you type stays, unless Apple Health has one for that day. A weigh-in you delete stays deleted.</p>
     ${on?'':'<p class="note">If iOS asks how far back to share, choose all. Older days need it.</p>'}
-    ${last&&last.first?`<details><summary>Before and after the first read</summary>${firstTable(last.first)}</details>`:''}</div>${on&&window.fuelHealth.scores?scoresHTML():''}`;
+    ${last&&last.first?`<details><summary>Before and after the first read</summary>${firstTable(last.first)}</details>`:''}</div>${on&&window.fuelHealth.body?bodySwitch():''}${on&&window.fuelHealth.scores?scoresHTML():''}`;
 }
 function keptSec(){
   const ks=keptKeys();if(!ks.length)return '';
@@ -3496,7 +3778,7 @@ async function shareFile(name,text,type){
 /* Add on a row of the log sheet: log it, close the sheet and offer Undo */
 function addNow(name,es){const msg=savedMsg(ui.date,name+' added');closeSheet();undoable(msg,()=>day(ui.date).entries.push(...es))}
 const A={
-  tab(d){if(d.t==='today')ui.date=today();if(d.t==='train')ui.tr=ui.focus=null;ui.tab=d.t;ui.q='';ui.sp=null;window.scrollTo(0,0);render()},
+  tab(d){if(d.t==='today')ui.date=today();if(d.t==='train')ui.tr=ui.focus=null;if(d.t==='body'){ui.bodyDay=null;ui.ready=false}ui.tab=d.t;ui.q='';ui.sp=null;window.scrollTo(0,0);render();if(d.t==='body')askBody()},
   day(d){const k=addDays(ui.date,+d.n);if(k>today())return;ui.date=k;render()},
   close(){closeSheet();render()},
   goDay(d){ui.tab='today';ui.date=d.k;window.scrollTo(0,0);render()},
@@ -3709,6 +3991,18 @@ const A={
   liftAll(d){(ui.all||(ui.all={}))[d.k]=true;render()},
   sp(d){ui.sp=d.p||null;ui.lost=null;window.scrollTo(0,0);render();if(ui.sp==='bring')keptInfo();if(ui.sp==='health')askScores()},
   scoresAsk(){scores=null;render();askScores()},
+  showBody(){
+    try{if(bodyOn())localStorage.removeItem(SHOW_BODY);else localStorage.setItem(SHOW_BODY,'1')}catch(e){return toast('That could not be saved. Try again.')}
+    render();
+  },
+  bodyStep(d){const k=addDays(bodyKey(),+d.n);if(k>today())return;ui.bodyDay=k===today()?null:k;render();askBody()},
+  bodyAsk(){delete bodyDays[bodyKey()];render();askBody()},
+  bodyHealth(){ui.tab='settings';ui.sp='health';window.scrollTo(0,0);render();askScores()},
+  readyOpen(){const b=bodyDays[bodyKey()];if(!b||!b.ok)return;ui.ready=true;window.scrollTo(0,0);render()},
+  readyClose(){ui.ready=false;window.scrollTo(0,0);render()},
+  bodyEdit(){editNumbers()},
+  bodyRow(d){const on=bodyRows();setBodyRows(on.includes(d.id)?on.filter(x=>x!==d.id):[...on,d.id])},
+  bodyMove(d){const on=bodyRows(),i=on.indexOf(d.id),j=i+ +d.n;if(i<0||j<0||j>=on.length)return;[on[i],on[j]]=[on[j],on[i]];setBodyRows(on)},
   bringPick(){$('#oldfiles').click()},
   async saveOld(d){const f=(ui.kept||[]).find(x=>x.k===d.k);if(f&&await shareFile(f.name,f.bytes,'application/json'))toast('File saved')},
   editGoal(){ui.tab='settings';ui.sp='targets';window.scrollTo(0,0);render()},
@@ -3853,7 +4147,8 @@ load();rest=restLoad();render();
 window.fuelArrived=addWaiting; // the app calls it while the page is open
 window.fuelHealthRead=healthArrived; // and this when a Health read is done
 window.fuelScores=scoresArrived; // the scores it was asked for
-window.fuelScoresChanged=()=>{if(onHealthPage())askScores()}; // new body readings are on the phone
+window.fuelScoresChanged=()=>{if(onHealthPage())askScores();if(ui.tab==='body')askBody()}; // new body readings are on the phone
+window.fuelBody=bodyArrived; // one day of the Body tab
 window.fuelHealthWritten=healthWritten; // and this after a write
 addWaiting();sendPack();askHealth();writeHealth(true);
 if('ResizeObserver' in window)new ResizeObserver(()=>document.documentElement.style.setProperty('--bar',$('#bar').offsetHeight+'px')).observe($('#bar'));
