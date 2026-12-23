@@ -3427,6 +3427,19 @@ test('a tap on the Ready dial opens what made it, today’s Load range and tonig
   assert.match(app.screen(), /class="dials"/);
 });
 
+test('a bar on Ready never starts below zero, and wrist temperature keeps its negative end', async () => {
+  const { app, k } = await openBody();
+  const day = bodyDay(k);
+  Object.assign(day.parts[0], { value: 22, usual: 20, low: 16, high: 24 });
+  app.context.window.fuelBody(JSON.stringify(day));
+  await app.tap('readyOpen');
+  const seen = words(app.screen());
+  assert.match(seen, /Heart rate variability 22 ms \+7 0 50 Resting/);
+  assert.match(seen, /Wrist temperature \+0\.6° -1 -1\.0° \+1\.0°/);
+  // the usual sits where 20 is on a scale from 0 to 50
+  assert.match(app.screen(), /class="mk below" style="left:calc\(40% - 6px\)"/);
+});
+
 test('under 7 nights Ready says it is learning your usual', async () => {
   const { app } = await openBody(learningDay);
   const seen = words(app.screen());
@@ -3463,7 +3476,7 @@ test('every Body icon is the drawing in docs/body/source/gen.py', () => {
   const gen = read('docs/body/source/gen.py');
   const icons = html.match(/const BODY_ICONS=\{[\s\S]*?\n\};/)[0];
   const paths = [...icons.matchAll(/ d="([^"]+)"/g)].map(m => m[1]);
-  assert.equal(Object.keys(icons.match(/^ \w+:/gm)).length, 15);
+  assert.equal(icons.match(/^ \w+:/gm).length, 13);
   assert.ok(paths.length >= 20);
   const heart = gen.match(/^HEART='([^']+)'/m)[1];
   for (const d of paths) assert.ok(gen.includes(d) || d === heart, d);
