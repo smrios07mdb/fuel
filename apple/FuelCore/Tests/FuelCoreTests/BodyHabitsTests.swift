@@ -117,6 +117,7 @@ private struct Made {
         }
         #expect(made.reply.helps.map(\.id) == ["protein", "steps"])
         #expect(made.reply.helps.map(\.sameAs) == [nil, "Protein target hit"])
+        #expect(made.reply.helps.map(\.opposite) == [nil, nil])
         // One day apart, and they are two habits again.
         made.walk(-1, 9000)
         #expect(made.reply.helps.map(\.sameAs) == [nil, nil])
@@ -132,6 +133,7 @@ private struct Made {
         #expect(made.reply.helps.map(\.id) == ["protein"])
         #expect(made.reply.hurts.map(\.name) == ["Under 2,200 kcal"])
         #expect(made.reply.hurts.first?.points == -10 && made.reply.hurts.first?.sameAs == "Protein target hit")
+        #expect(made.reply.hurts.first?.opposite == true)
     }
 
     @Test func largerGapsComeFirst() {

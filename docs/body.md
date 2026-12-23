@@ -141,7 +141,7 @@ Sergio chose on Dec 23, 2026 that a usual night says Go and that Rest shows on a
 - Protein, kcal and the last meal count only on days marked complete. The protein target is today's: mTOR keeps no older ones. The kcal line is 2,200.
 - The last meal needs the time food was logged, which mTOR keeps as `at` on each entry from this version on. Older days are on neither side. So is a day filled in later, or with breakfast or lunch logged after 9 PM.
 - A set counts once, for the main muscle of its exercise. Muscles are put together as legs, chest, back, shoulders, arms and core. When it was the same group each time, the line names it.
-- Two habits that fell on the same days, or on opposite ones, both show, and the lower one says that either could be the reason.
+- Two habits that fell on the same days, or on opposite ones, both show, and the lower one says which of the two it was and that either could be the reason.
 - With no line to show, it names the habit that needs the fewest more days, and how many on each side.
 
 ## Colours and chips

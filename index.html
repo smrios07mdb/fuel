@@ -2991,7 +2991,8 @@ const dates=(a,b)=>parseD(a).getMonth()===parseD(b).getMonth()?shortDate(a)+' to
    square marks a lifting day, and a finger on the chart shows any other */
 function weekChart(r){
   const W=chartW,ms=r.marks,n=ms.length,wide=r.span==='week',col=W/n,x=i=>i*col+col/2,last=n-1;
-  const RT=18,RH=84,LT=128,LH=96,B=LT+LH,H=B+(wide?44:28),half=wide?12:col*.34,edge=wide?2:1.5,rad=wide?7:4;
+  // READY and LOAD each have a line of their own, above the value of a 100 or a 10 and under that of a Ready of 0
+  const RT=32,RH=84,LT=RT+RH+48,LH=96,B=LT+LH,H=B+(wide?44:28),half=wide?12:col*.34,edge=wide?2:1.5,rad=wide?7:4;
   const y=v=>RT+RH-v/100*RH,top=v=>B-v/10*LH,p=v=>v.toFixed(1);
   const text=(at,h,t,cls='',anchor='middle')=>`<text x="${p(at)}" y="${p(h)}" text-anchor="${anchor}"${cls&&` class="${cls}"`}>${t}</text>`;
   const near=at=>at<22?'start':at>W-22?'end':'middle',put=(i,h,t,cls)=>near(x(i))==='middle'?text(x(i),h,t,cls):near(x(i))==='start'?text(0,h,t,cls,'start'):text(W,h,t,cls,'end');
@@ -3020,14 +3021,14 @@ function weekChart(r){
   const said=m=>[m.ready==null?'no Ready':`Ready ${r0(m.ready)}, ${esc(String(m.band||'').toLowerCase())}`,m.load==null?'no Load':'Load '+one(m.load),m.lift&&'lift'].filter(Boolean).join(' · ');
   if(!wide)charts.weekchart=ms.map((m,i)=>({x:x(i),y:y(m.ready==null?0:m.ready),none:m.ready==null,tip:`${day(m)}<br><span>${said(m)}</span>`}));
   const label=wide?ms.map(m=>day(m)+': '+said(m)).join('. '):`Ready as dots and Load as bars, ${r.span==='half'?'a mark a week for 26 weeks':'a mark a day for 30 days'}. ${r.title}`;
-  return `<div class="chart wkchart"${wide?'':' id="weekchart"'}><svg role="img" aria-label="${esc(label)}" viewBox="0 0 ${W} ${H}">${text(0,8,'READY','','start')}${text(0,LT-2,'LOAD','','start')}
+  return `<div class="chart wkchart"${wide?'':' id="weekchart"'}><svg role="img" aria-label="${esc(label)}" viewBox="0 0 ${W} ${H}">${text(0,8,'READY','','start')}${text(0,LT-19,'LOAD','','start')}
     ${bars}${topped.map(i=>put(i,top(ms[i].load)-5,one(ms[i].load),'v')).join('')}<line class="base" x1="0" x2="${W}" y1="${B}" y2="${B}"/>${line}${dots}${
     named.map(i=>put(i,y(ms[i].ready)+(wide?-12:i===low?17:-9),r0(ms[i].ready),'b')).join('')}${axis}
     ${wide?'':`<line class="cross" y1="${RT}" y2="${B}" style="display:none"/><circle class="mark crossdot" r="5" style="display:none"/>`}</svg>${wide?'':'<div class="tip"></div>'}</div>`;
 }
 function habitCards(h){
   const outcome={ready:'Ready next morning',sleep:'Sleep that night'};
-  const row=l=>`<div class="brow"><div class="nm">${esc(l.name)}<small>${outcome[l.outcome]}, ${plural(l.with,'day')} against ${l.without}${l.sameAs?`. The same days as “${esc(l.sameAs)}”, so either could be the reason`:''}</small></div><span class="chip ${l.points>0?'lime':'sun'}">${l.points>0?'+':'-'}${Math.abs(l.points)}</span></div>`;
+  const row=l=>`<div class="brow"><div class="nm">${esc(l.name)}<small>${outcome[l.outcome]}, ${plural(l.with,'day')} against ${l.without}${l.sameAs?`. ${l.opposite?'Exactly the days without':'The same days as'} “${esc(l.sameAs)}”, so either could be the reason`:''}</small></div><span class="chip ${l.points>0?'lime':'sun'}">${l.points>0?'+':'-'}${Math.abs(l.points)}</span></div>`;
   const note=`<p class="note">From your last ${h.days} days of meals, workouts, steps and nights in mTOR and Apple Health. A line shows only with ${h.leastDays} days or more on each side and a gap of ${h.leastGap} points or more. It is a pattern, not proof. Meals count on days you mark complete.</p>`;
   const card=(name,rows,more='')=>`<div class="card bcard"><div class="micro">${name}</div>${rows}${more}</div>`;
   if(!h.helps.length&&!h.hurts.length){

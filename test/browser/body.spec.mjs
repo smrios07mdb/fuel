@@ -157,11 +157,25 @@ test('the week view fits the phone, and its marks keep apart', async ({ context 
     return bad;
   });
   expect(await clear()).toEqual([]);
+  // the ends of both scales on the first days, right under READY and LOAD
+  const ends = (reply, marks) => {
+    marks.forEach((m, i) => Object.assign(reply.marks[i], m));
+    return reply;
+  };
+  for (const ready of [95, 100, 0]) {
+    await phone.answerWeek(ends(bodyWeek(TODAY), [{ ready, load: 10 }]));
+    expect(await clear(), `a first day with Ready ${ready} and Load 10`).toEqual([]);
+  }
   for (const [name, reply, marks] of [['Month', bodyMonth, 30], ['6 months', bodyHalf, 26]]) {
     await button(app(page), name).click();
     await phone.answerWeek(reply(TODAY));
     await expect(chart.locator('.dot')).toHaveCount(marks);
     expect(await clear(), name).toEqual([]);
+    for (const marks of [[{ ready: 95, load: 10 }], [{ ready: 95 }, { ready: 0, load: 10 }]]) {
+      await phone.answerWeek(ends(reply(TODAY), marks));
+      expect(await clear(), `${name}, the ends of the scales first`).toEqual([]);
+    }
+    await phone.answerWeek(reply(TODAY));
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     // a finger on the last mark shows its value
     const box = await chart.locator('svg').boundingBox();

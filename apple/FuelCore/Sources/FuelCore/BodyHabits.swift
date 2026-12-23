@@ -15,6 +15,8 @@ public enum BodyHabits {
         public var with, without: Int
         /// The name of a habit shown above it that parts the days the same way: nothing here can tell the two apart.
         public var sameAs: String?
+        /// True when it fell on exactly the days without that habit. Nil when it fell on the same days.
+        public var opposite: Bool?
     }
 
     /// A habit that has too few days on a side, and how many more it needs there.
@@ -97,10 +99,12 @@ public enum BodyHabits {
         // In the order they are read: what helps, then what hurts.
         lines = lines.filter { $0.line.points > 0 } + lines.filter { $0.line.points < 0 }
         for i in lines.indices {
-            lines[i].line.sameAs = lines[..<i].first {
-                ($0.with == lines[i].with && $0.without == lines[i].without)
-                    || ($0.with == lines[i].without && $0.without == lines[i].with)
-            }?.line.name
+            let (with, without) = (lines[i].with, lines[i].without)
+            if let same = lines[..<i].first(where: { $0.with == with && $0.without == without }) {
+                lines[i].line.sameAs = same.line.name
+            } else if let other = lines[..<i].first(where: { $0.with == without && $0.without == with }) {
+                (lines[i].line.sameAs, lines[i].line.opposite) = (other.line.name, true)
+            }
         }
         reply.helps = lines.map(\.line).filter { $0.points > 0 }
         reply.hurts = lines.map(\.line).filter { $0.points < 0 }

@@ -3557,6 +3557,12 @@ test('what helps and what hurts show the points on a chip and both day counts in
   const same = structuredClone(habits);
   same.helps[2].sameAs = 'Protein target hit';
   assert.match(answer(bodyWeek(k, { habits: same })), /17 days against 13\. The same days as “Protein target hit”, so either could be the reason/);
+  // The protein target was hit on 22 days, and the 8 days without it are the ones under the kcal line.
+  const other = structuredClone(habits);
+  Object.assign(other.hurts[2], { with: 8, without: 22, sameAs: 'Protein target hit', opposite: true });
+  const opposite = answer(bodyWeek(k, { habits: other }));
+  assert.match(opposite, /Under 2,200 kcal Ready next morning, 8 days against 22\. Exactly the days without “Protein target hit”, so either could be the reason/);
+  assert.doesNotMatch(opposite, /The same days as/);
   assert.match(answer(bodyWeek(k, { habits: { ...habits, hurts: [] } })), /WHAT HURTS Nothing stands out yet\. From your last/);
 });
 
