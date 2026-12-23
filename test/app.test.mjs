@@ -1415,6 +1415,18 @@ test('the sets of an exercise skipped partway still count when the day is done',
   assert.match(lead(app.screen()), /^Day done: 4 sets logged\./);
 });
 
+test('the day done line’s Started date includes an exercise skipped partway', async () => {
+  const app = await withTwoBlocks();
+  freshBlockA(app);
+  setClock(app, '2030-01-14T18:00:00');
+  await onTrain(app);
+  for (const i of ['0', '1']) await app.tap('trTick', { s: '0', i });
+  await app.tap('trSkip', { s: '0' });
+  setClock(app, '2030-01-17T18:00:00');
+  for (const i of ['0', '1']) await app.tap('trTick', { s: '1', i });
+  assert.equal(lead(app.screen()), 'Day done: 4 sets logged. Started Mon, Jan 14.');
+});
+
 // Training on Progress. Loads are stored in kg; 100 lb is what the screen shows.
 const onProgress = async app => { await app.tap('tab', { t: 'progress' }); await app.tap('pv', { v: 'charts' }); return app.screen(); };
 const lift = (block, over) => ({ ...aSet(block, 'wobble-press', 'Wobble press'), weight: 45.359, reps: 6, ...over });
