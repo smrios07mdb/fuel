@@ -919,7 +919,7 @@ function doneWorkouts(from){
 function healthRecords(from){
   const out=[],grams=n=>Math.max(0,n); // Health takes no number below zero
   for(const k of Object.keys(S.log))if(k>=from)for(const e of entries(k))
-    out.push({id:e.id,kind:'food',day:k,at:atHour(k,SLOT_HOUR[e.slot]),name:e.name,kcal:grams(e.kcal),p:grams(e.p),c:grams(e.c),f:grams(e.f)});
+    out.push({id:e.id,kind:'food',day:k,slot:e.slot,at:atHour(k,SLOT_HOUR[e.slot]),name:e.name,kcal:grams(e.kcal),p:grams(e.p),c:grams(e.c),f:grams(e.f)});
   for(const k of Object.keys(S.weightTyped))if(k>=from&&S.weights[k]!=null){
     const at=((S.weighed||{})[k]||{}).at; // when it was weighed, unless it was typed for another day
     out.push({id:'weight.'+k,kind:'weight',day:k,at:at&&ymd(new Date(at))===k?at:atHour(k,12),kg:S.weights[k]});

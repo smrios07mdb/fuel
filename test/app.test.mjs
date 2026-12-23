@@ -2913,7 +2913,7 @@ test('a logged meal makes one Health record, and opening the app again names the
   assert.deepEqual(more, []);
   const { id, ...rest } = one;
   assert.equal(id, app.run('entries(today())[0].id'));
-  assert.deepEqual(rest, { kind: 'food', day: t, at: tapTime(t, '12:00'), name: 'Test stew', kcal: 400, p: 30, c: 40, f: 12 });
+  assert.deepEqual(rest, { kind: 'food', day: t, slot: 'Lunch', at: tapTime(t, '12:00'), name: 'Test stew', kcal: 400, p: 30, c: 40, f: 12 });
   const sent = phone.writes.length;
   app.run('writeHealth()');
   assert.equal(phone.writes.length, sent, 'nothing new, nothing sent');
@@ -3090,6 +3090,22 @@ test('a failed write by the phone is sent again at the next save', async () => {
   app.context.window.fuelHealthWritten(JSON.stringify({ ok: false, refused: [] }));
   app.run('writeHealth()');
   assert.equal(phone.writes.length, sent + 1);
+});
+
+test('in another time zone only the worked-out times differ, which the phone does not count as an edit', async () => {
+  const phone = writePhone(), app = await connected(phone), zone = process.env.TZ;
+  try {
+    process.env.TZ = 'America/New_York';
+    logMeal(app, 'lunch ' + STEW);
+    const [home] = held(app, phone);
+    process.env.TZ = 'Asia/Tokyo';
+    app.run('writeHealth(true)');
+    const [away] = phone.writes.at(-1).records;
+    assert.notEqual(away.at, home.at);
+    assert.deepEqual({ ...away, at: 0 }, { ...home, at: 0 });
+  } finally {
+    if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone;
+  }
 });
 
 // What the page asks the phone to write. apple/FuelCore runs this same file against a stand-in for Apple Health.

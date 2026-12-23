@@ -39,7 +39,8 @@ public enum HealthWrite {
         public var kind: Kind
         public var day: String
         public var at: Double
-        public var name: String?
+        /// `slot` is the meal a food belongs to, such as Lunch.
+        public var name, slot: String?
         public var kcal, p, c, f, kg, start, end: Double?
 
         public init(id: String, kind: Kind, day: String, at: Double) {
@@ -86,6 +87,9 @@ public enum HealthWrite {
         var version: Int64
         /// Every part ever saved under the id, so a delete takes all of them.
         var parts: Set<Part>
+        /// The meal and time a food was saved with.
+        var slot: String?
+        var at: Double?
         /// What the record held. Empty while it is being saved, so it is saved again if that did not finish.
         var content: String
     }
@@ -116,7 +120,15 @@ public enum HealthWrite {
             let parts = Part.of(record.kind).intersection(allowed)
             guard !parts.isEmpty else { continue }
             let content = content(of: record, parts: parts)
-            if written[record.id]?.content != content { saves.append((record, parts, content)) }
+            let old = written[record.id]
+            guard old?.content != content else { continue }
+            var record = record
+            if record.kind == .food {
+                // A meal keeps the time it was first saved with until its day or meal changes, also after travel.
+                let kept = old.flatMap { $0.day == record.day && $0.slot == record.slot ? $0.at : nil }
+                record.at = kept ?? min(record.at, Double(now.milliseconds))
+            }
+            saves.append((record, parts, content))
         }
         // A record from before `since` is left alone: the page no longer says anything about those days.
         let deletes = written.filter { $0.value.day >= request.since && !wanted.contains($0.key) }
@@ -128,7 +140,8 @@ public enum HealthWrite {
             let version = max(stamp, (written[save.record.id]?.version ?? 0) + 1)
             written[save.record.id] = Written(
                 kind: save.record.kind, day: save.record.day, version: version,
-                parts: save.parts.union(written[save.record.id]?.parts ?? []), content: "")
+                parts: save.parts.union(written[save.record.id]?.parts ?? []), slot: save.record.slot,
+                at: save.record.at, content: "")
         }
         guard (try? write(written, to: url)) != nil else { return reply(false) }
 
@@ -153,11 +166,12 @@ public enum HealthWrite {
         return reply(ok)
     }
 
-    /// What makes a record the same one as before. A weight's time is only used to save it: the page may name
-    /// another one for an old weigh-in, and that is no edit.
+    /// What makes a record the same one as before. The page works out a meal's time, and a workout's day, in the
+    /// time zone the phone is in, and may name another time for an old weigh-in: none of that is an edit. A
+    /// workout's start and end are moments, and count.
     private static func content(of record: Record, parts: Set<Part>) -> String {
         var record = record
-        if record.kind == .weight { record.at = 0 }
+        if record.kind == .workout { record.day = "" } else { record.at = 0 }
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
         let text = (try? encoder.encode(record)).map { String(decoding: $0, as: UTF8.self) } ?? ""

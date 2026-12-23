@@ -5,6 +5,7 @@
    "id": "meal1",
    "kind": "food",
    "day": "2020-01-02",
+   "slot": "Lunch",
    "at": 1577966400000,
    "name": "Test stew",
    "kcal": 266,

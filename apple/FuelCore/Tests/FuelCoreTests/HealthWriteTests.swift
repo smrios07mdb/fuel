@@ -46,7 +46,7 @@ private func folder() -> URL {
 
 private func meal(_ id: String = "meal1", kcal: Double = 266, day: String = "2030-01-02") -> HealthWrite.Record {
     var record = HealthWrite.Record(id: id, kind: .food, day: day, at: 1_893_585_600_000)
-    record.name = "Test stew"
+    (record.name, record.slot) = ("Test stew", "Lunch")
     (record.kcal, record.p, record.c, record.f) = (kcal, 20, 26, 8)
     return record
 }
@@ -110,6 +110,45 @@ private func run(
     _ = await run([weight()], in: folder, health)
     _ = await run([weight(at: 1_893_600_000_000)], in: folder, health)
     #expect(await health.calls == ["save weight.2030-01-02"])
+}
+
+/// The page works out a meal's time, and a workout's day, where the phone is.
+@Test func anotherTimeZoneAloneSavesNothing() async {
+    let (folder, health) = (folder(), FakeHealth())
+    var workout = HealthWrite.Record(id: "workout.made-up-a.0.0", kind: .workout, day: "2030-01-02", at: 1_893_628_800_000)
+    (workout.start, workout.end) = (1_893_628_800_000, 1_893_632_400_000)
+    _ = await run([meal(), weight(), workout], in: folder, health)
+
+    var (lunch, moved) = (meal(), workout)
+    lunch.at += 9 * 3_600_000
+    moved.day = "2030-01-03"
+    _ = await run([lunch, weight(at: 1_893_618_000_000), moved], in: folder, health)
+    #expect(await health.calls.count == 3)
+}
+
+@Test func aMealKeepsItsTimeUntilItMovesToAnotherMeal() async {
+    let (folder, health) = (folder(), FakeHealth())
+    let (first, later) = (meal().at, Date(timeIntervalSince1970: 1_893_800_000))
+    _ = await run([meal()], in: folder, health, now: later)
+    // Edited after travel: the new numbers, at the time it already had.
+    var edited = meal(kcal: 300)
+    edited.at += 9 * 3_600_000
+    _ = await run([edited], in: folder, health, now: later)
+    #expect(await health.records["meal1"]?.record.kcal == 300)
+    #expect(await health.records["meal1"]?.record.at == first)
+
+    edited.slot = "Dinner"
+    _ = await run([edited], in: folder, health, now: later)
+    #expect(await health.records["meal1"]?.record.at == edited.at)
+}
+
+/// Logged ahead of its usual time: it is saved as of then, and stays there.
+@Test func aMealLoggedAheadKeepsTheTimeItWasSaved() async {
+    let (folder, health) = (folder(), FakeHealth())
+    let morning = Date(timeIntervalSince1970: (meal().at / 1000) - 3600)
+    _ = await run([meal()], in: folder, health, now: morning)
+    _ = await run([meal(kcal: 300)], in: folder, health, now: morning + 7200)
+    #expect(await health.records["meal1"]?.record.at == Double(morning.milliseconds))
 }
 
 @Test func recordsFromBeforeTheFirstDayAreNeitherWrittenNorRemoved() async {
