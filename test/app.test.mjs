@@ -65,6 +65,7 @@ function openApp(localStorage = memoryStorage(), indexedDB = undefined) {
       },
       setAttribute() {}, addEventListener() {}, focus() {}, select() {}, click() {}, scrollIntoView() {},
       querySelector: () => element(), // a chart looks up its own drawing
+      appendChild() {}, remove() {}, // a download adds its link to the page and takes it off again
     };
   };
   // An #id is found only if the page or something the app rendered declares it, as in a browser.
@@ -76,10 +77,10 @@ function openApp(localStorage = memoryStorage(), indexedDB = undefined) {
     return elements.get(sel);
   };
   const context = vm.createContext({
-    localStorage, Blob, File, TextDecoder,
+    localStorage, Blob, File, TextDecoder, URL: { createObjectURL: () => 'blob:made-up' },
     ...(indexedDB && { indexedDB, IDBKeyRange: { bound: () => null } }),
     document: {
-      hidden: false, body: element(), querySelector: find, querySelectorAll: () => [],
+      hidden: false, body: element(), querySelector: find, querySelectorAll: () => [], createElement: element,
       addEventListener: (type, fn) => (listeners[type] ||= []).push(fn),
     },
     window: { scrollTo() {} },
@@ -419,6 +420,147 @@ test('unreadable text too large to copy can be saved as a file, and then saving 
   assert.equal(app.bar(), '');
   assert.equal(openApp(storage).run('S.targets.kcal'), 2000);
   assert.equal(openApp(storage).bar(), '');
+});
+
+const settle = async () => { for (let i = 0; i < 8; i++) await flush(); };
+// A damaged phone whose storage has no room to keep a copy of the damaged text.
+function noCopyPhone() {
+  const storage = memoryStorage();
+  storage.setItem('fuel.v1', DAMAGED);
+  const real = storage.setItem;
+  storage.setItem = (k, v) => { if (v === DAMAGED) throw new Error('full'); real(k, v); };
+  return storage;
+}
+
+test('with no copy kept, a download or a failed share replaces nothing until the file is confirmed', async () => {
+  const failures = {
+    'no file sharing': app => { app.context.navigator.canShare = () => false; },
+    'a share already open': app => { app.context.navigator.share = async () => { throw Object.assign(new Error('busy'), { name: 'InvalidStateError' }); }; },
+  };
+  for (const [why, set] of Object.entries(failures)) {
+    const storage = noCopyPhone(), app = openApp(storage);
+    set(app);
+    await app.tap('saveBad');
+    assert.equal(storage.getItem('fuel.v1'), DAMAGED, why);
+    assert.match(app.bar(), /Do you have the file\?.*cannot be undone[\s\S]*Yes, replace the data[\s\S]*Save the unreadable file/, why);
+    assert.doesNotMatch(text(app, '#toast'), /File saved/, why);
+    assert.match(openApp(storage).bar(), /could not be read/, 'closing the app keeps the original');
+
+    await app.tap('badOk');
+    assert.notEqual(storage.getItem('fuel.v1'), DAMAGED, why);
+    assert.equal(app.bar(), '', why);
+    assert.match(text(app, '#toast'), /File saved/, why);
+  }
+  const storage = noCopyPhone(), app = openApp(storage);
+  app.context.navigator.share = async () => { throw Object.assign(new Error('dismissed'), { name: 'AbortError' }); };
+  await app.tap('saveBad');
+  assert.equal(storage.getItem('fuel.v1'), DAMAGED);
+  assert.doesNotMatch(app.bar(), /Yes, replace/);
+});
+
+test('with a copy kept, a download still ends the notice', async () => {
+  const storage = memoryStorage();
+  storage.setItem('fuel.v1', DAMAGED);
+  const app = openApp(storage);
+  app.context.navigator.canShare = () => false;
+  await app.tap('saveBad');
+  assert.equal(app.bar(), '');
+  assert.equal(storage.getItem('fuel.v1.unreadable'), DAMAGED);
+});
+
+const putSnap = (app, k, t, data = '{}') => app.run(`snapPut(${JSON.stringify({ k, t, why: '', days: 1, data })})`);
+const snapKeys = async app => [...await app.run('snapList().then(all => all.map(x => x.k))')];
+
+test('after seven days of new snapshots, the one from before the damage is still there', async () => {
+  const db = memoryDb(), storage = memoryStorage();
+  storage.setItem('fuel.v1', DAMAGED);
+  storage.setItem('fuel.v1.unreadable.day', '2020-01-02'); // damaged once before, too
+  const app = openApp(storage, db);
+  for (const [i, k] of ['auto-2019-12-31', 'auto-2020-01-01', 'auto-2020-06-01', 'auto-2020-06-02'].entries()) await putSnap(app, k, i + 1);
+  await logByPaste(app, LINES);
+  for (let i = 1; i <= 7; i++) await putSnap(app, 'new-2099-01-0' + i, Date.now() + i * 1000);
+  await app.tap('saveBad');
+  await settle();
+  await app.run('snapshot()'); // the delayed one, which the harness does not run by itself
+  const kept = await snapKeys(app);
+  assert.ok(kept.includes('auto-2020-06-02'), 'the newest from before this damage');
+  assert.ok(kept.includes('auto-2020-01-01'), 'the newest from before the first damage');
+  assert.ok(!kept.includes('auto-2020-06-01') && !kept.includes('auto-2019-12-31'), 'the other old ones still make room');
+
+  const reopened = openApp(storage, db);
+  await reopened.run('snapshot()');
+  assert.ok((await snapKeys(reopened)).includes('auto-2020-06-02'), 'also after a reload');
+});
+
+// A damaged phone that has a snapshot of one logged lunch from before the damage.
+async function damagedWithSnapshot() {
+  const db = memoryDb(), storage = memoryStorage(), before = openApp();
+  await logByPaste(before, LINES);
+  storage.setItem('fuel.v1', DAMAGED);
+  const app = openApp(storage, db);
+  await putSnap(app, 'auto-2020-01-01', 1, JSON.stringify(before.json('S')));
+  return { app, db, storage };
+}
+const reopen = async (storage, db) => { const app = openApp(storage, db); await settle(); return app; };
+
+test('saving the unreadable file with nothing logged keeps offering the snapshot until it is dismissed', async () => {
+  const { app, db, storage } = await damagedWithSnapshot();
+  await app.tap('saveBad');
+  await settle();
+  assert.equal(app.bar(), '');
+  assert.match(app.screen(), /No data here yet\. A snapshot from .* exists\./);
+  assert.equal(text(app, '#toast').includes('Backup screen'), false);
+
+  const again = await reopen(storage, db);
+  assert.match(again.screen(), /No data here yet/, 'still offered on the next open');
+  await again.tap('recoverNo');
+  assert.doesNotMatch((await reopen(storage, db)).screen(), /No data here yet/);
+});
+
+test('restoring the offered snapshot brings the log back and ends the offer', async () => {
+  const { app, db, storage } = await damagedWithSnapshot();
+  await app.tap('saveBad');
+  await settle();
+  await app.tap('recover');
+  await app.tap('repOk');
+  await settle();
+  assert.deepEqual(rounded(todayTotals(app)), LINES_TOTAL);
+  const again = await reopen(storage, db);
+  assert.doesNotMatch(again.screen(), /No data here yet/);
+  await again.tap('tab', { t: 'settings' });
+  await again.tap('sp', { p: 'backup' });
+  await again.tap('reset'); // erased later: the old offer does not come back
+  await replace(again);
+  await settle();
+  assert.doesNotMatch((await reopen(storage, db)).screen(), /No data here yet/);
+});
+
+test('logging while the snapshot is offered keeps the offer, also over later opens', async () => {
+  const { app, db, storage } = await damagedWithSnapshot();
+  await app.tap('saveBad');
+  await settle();
+  await logByPaste(app, LINES);
+  const stillOffered = /A snapshot from [^<]* still exists\. Restoring it replaces what is on this phone now\./;
+  assert.match(app.screen(), stillOffered);
+  assert.doesNotMatch(app.screen(), /No data here yet/);
+
+  // a later day's snapshot of the new data is newer, and is not the one offered
+  await putSnap(app, 'auto-2099-01-01', Date.now() + 1000, app.run('JSON.stringify(S)'));
+  const again = await reopen(storage, db);
+  assert.match(again.screen(), stillOffered);
+  assert.equal(again.run('ui.recover.k'), 'auto-2020-01-01');
+  await again.tap('recoverNo');
+  assert.doesNotMatch((await reopen(storage, db)).screen(), /A snapshot from/);
+});
+
+test('saving the unreadable file with data logged says where the snapshots are', async () => {
+  const { app, db, storage } = await damagedWithSnapshot();
+  await logByPaste(app, LINES);
+  await app.tap('saveBad');
+  await settle();
+  assert.match(text(app, '#toast'), /File saved\. Snapshots are on the Backup screen\./);
+  assert.doesNotMatch(app.screen(), /No data here yet/);
+  assert.doesNotMatch((await reopen(storage, db)).screen(), /No data here yet/);
 });
 
 test('kept copies can be saved and deleted on Backup, and erase says they remain', async () => {
