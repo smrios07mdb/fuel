@@ -544,12 +544,12 @@ const lastEntry=fid=>{const ks=Object.keys(S.log).sort().reverse();for(const k o
 const fromLast=(f,g,slot)=>{const l=f.src==='est'?lastEntry(f.id):null,e=mkEntry(f,g,slot);if(l&&l.g>0){const k=g/l.g;Object.assign(e,{kcal:l.kcal*k,p:l.p*k,c:l.c*k,f:l.f*k});if(l.amt&&Math.abs(g-l.g)<0.5)e.amt=l.amt}return e};
 const dayKcal=k=>sum(entries(k)).kcal;
 /* training days, when their own targets are on. Sergio's mark on a day wins. Without one, a ticked set makes it a
-   training day. Only calories and carbs differ: protein and fat stay, so the extra is all carbs.
+   training day. Only calories and carbs differ: protein and fat stay, and carbs make up the rest, as in setKcal.
    trainKcal is 0 until one is typed: a training day then has the same target as any other */
 const tickedOn=k=>Object.values(blocks()).some(b=>b.sets.concat(b.unfit||[]).some(x=>x.done&&x.date===k));
 const isTraining=k=>{const m=S.log[k]&&S.log[k].train;return m===undefined?tickedOn(k):m};
 const trainKcal=()=>S.targets.trainKcal||S.targets.kcal;
-const trainCarbs=()=>{const T=S.targets,more=trainKcal()-T.kcal;return more?Math.max(0,r0(T.c+more/4)):T.c};
+const trainCarbs=()=>{const T=S.targets,k=trainKcal();return k===T.kcal?T.c:Math.max(0,r0((k-T.p*4-T.f*9)/4))};
 const targetsOn=k=>{const T=S.targets;return T.trainOn&&isTraining(k)?{...T,kcal:trainKcal(),c:trainCarbs()}:T}; // the targets of day k
 const trainSays=()=>S.targets.trainOn&&trainKcal()!==S.targets.kcal; // whether a line about the daily target names both
 /* week so far for the week holding k: complete days, open past days, today in progress */
@@ -1126,7 +1126,7 @@ function foodOf(data){
 }
 /* how the daily targets would change, in words. null when they stay */
 function targetChange(next){
-  const T=S.targets,U=next.targets;
+  const none={trainOn:false,trainKcal:0},T={...none,...S.targets},U={...none,...next.targets}; // missing is the same as off
   if(Object.keys({...T,...U}).every(k=>T[k]===U[k]))return null;
   const kcal=n=>fmt(n)+' kcal',g=n=>fmt(n)+' g',kg=n=>n?r1(toDisp(n))+' '+wUnit():'none';
   const own=n=>n?kcal(n):'same as other days',onOff=x=>x?'on':'off';
@@ -1532,7 +1532,7 @@ function weekNext(s){
   return s.all[0]<monday(today())?['Open '+niceDate(s.all[0]),`data-a="goDay" data-k="${s.all[0]}"`]:['Log food','data-a="navAdd"'];
 }
 function weekLead(){
-  const s=weekStats(ui.week),T=S.targets,range=shortDate(ui.week)+' to '+shortDate(s.all[6]);
+  const s=weekStats(ui.week),range=shortDate(ui.week)+' to '+shortDate(s.all[6]);
   const diff=s.intake!==null?r0(s.intake-s.target):0;
   return lead(s.intake!==null?`From ${range} you ate ${fmt(s.intake)} kcal a day, ${fmt(Math.abs(diff))} kcal ${diff>0?'over':'under'} target.`:`No complete days from ${range}.`,weekNext(s));
 }
@@ -1808,13 +1808,13 @@ const targetLine=()=>`Your target is ${fmt(S.targets.kcal)} kcal a day${trainSay
 /* the two training day fields are one number seen two ways */
 const trainNote=()=>{const more=r0(trainKcal()-S.targets.kcal);
   return (more?'A training day gets '+fmt(Math.abs(more))+' kcal '+(more>0?'more':'less')+' than other days.':'Training days match other days until you change one of these.')
-    +' Protein and fat stay the same, so carbs make up the difference.'};
+    +' Protein and fat stay the same, so carbs make up the rest.'};
 function paintTrain(){
   if(!$('#tdk'))return;
   $('#tdk').value=trainKcal();$('#tdc').value=trainCarbs();$('#tdnote').textContent=trainNote();
 }
 function setTrain(field,typed){ // blank goes back to the same as other days
-  const T=S.targets,v=num(typed),kcal=!typed.trim()?0:field==='c'?T.kcal+(v-T.c)*4:v;
+  const T=S.targets,v=num(typed),kcal=!typed.trim()?0:field==='c'?T.p*4+T.f*9+v*4:v;
   T.trainKcal=Math.max(0,r0(kcal));save();paintTrain();refreshLead();
 }
 function trainHTML(){

@@ -1582,13 +1582,16 @@ test('the list of sets not in the program names the exercise a set was swapped t
   assert.doesNotMatch(app.screen(), /no-such-lift/);
 });
 
-test('a training day has its own calories, the difference all carbs, and follows the daily target when the goal moves it', async () => {
+test('a training day has its own calories, carbs making up the rest, and follows the daily target when the goal moves it', async () => {
   const app = openApp();
   const on = () => app.json('[targetsOn(today()).kcal, targetsOn(today()).p, targetsOn(today()).c, targetsOn(today()).f]');
   app.run(`day(today()).train = true; S.targets.trainKcal = 2900`);
   assert.deepEqual(on(), [2600, 190, 290, 75], 'off: nothing changes');
   app.run('S.targets.trainOn = true');
-  assert.deepEqual(on(), [2900, 190, 365, 75]);
+  assert.deepEqual(on(), [2900, 190, 366, 75]);
+  app.run('S.targets.kcal = 2400'); // only the daily kcal: the training day stays as it was
+  assert.deepEqual(on(), [2900, 190, 366, 75]);
+  app.run('S.targets.kcal = 2600');
   app.run('day(today()).train = false');
   assert.deepEqual(on(), [2600, 190, 290, 75]);
 
@@ -1617,4 +1620,18 @@ test('the training day targets and marks survive a backup, and an older Fuel bac
   await logByPaste(plain, LINES);
   app.context.older = plain.run('JSON.stringify(S)');
   assert.deepEqual(app.json('(() => { const t = bringNext(readData(older), []).targets; return [t.trainOn, t.trainKcal]; })()'), [true, 2900]);
+});
+
+test('a Fuel backup with the training day switch off does not say an untouched phone’s targets change', async () => {
+  const old = openApp();
+  await logByPaste(old, LINES);
+  old.run('S.targets.trainOn = false; S.targets.trainKcal = 0; save()'); // switched on and off again, a field cleared
+  const app = openApp();
+  app.context.older = old.run('JSON.stringify(S)');
+  const change = () => app.run('targetChange(bringNext(readData(older), []))');
+  assert.equal(change(), null);
+
+  old.run('S.targets.trainOn = true; S.targets.trainKcal = 2900');
+  app.context.older = old.run('JSON.stringify(S)');
+  assert.match(change(), /training days: off now, on after\. Training day calories: same as other days now, 2,900 kcal after\./);
 });

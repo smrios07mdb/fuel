@@ -84,24 +84,30 @@ test('the two fields are one number: changing one updates the other', async ({ c
 
   await kcalField(page).fill('2,900');
   await kcalField(page).blur();
-  await expect(carbsField(page)).toHaveValue('365'); // 300 kcal more is 75 g of carbs
+  await expect(carbsField(page)).toHaveValue('366'); // what 190 g protein and 75 g fat leave of 2,900
   await expect(page.locator('#tdnote')).toContainText('300 kcal more');
   await expect(page.locator('#leadp')).toContainText('2,600 kcal a day and 2,900 on training days');
 
   await carbsField(page).fill('390');
   await carbsField(page).blur();
-  await expect(kcalField(page)).toHaveValue('3000');
+  await expect(kcalField(page)).toHaveValue('2995');
 
-  await page.getByLabel('Carbs g', { exact: true }).fill('300'); // the usual day's carbs move the training day's
-  await page.getByLabel('Carbs g', { exact: true }).blur();
-  await expect(kcalField(page)).toHaveValue('3000');
-  await expect(carbsField(page)).toHaveValue('400');
+  await page.getByLabel('Kcal', { exact: true }).fill('2400'); // only the daily kcal: the training day keeps its carbs
+  await page.getByLabel('Kcal', { exact: true }).blur();
+  await expect(kcalField(page)).toHaveValue('2995');
+  await expect(carbsField(page)).toHaveValue('390');
+
+  await page.getByLabel('Protein g', { exact: true }).fill('210'); // 80 kcal more protein leaves 20 g less carbs
+  await page.getByLabel('Protein g', { exact: true }).blur();
+  await expect(kcalField(page)).toHaveValue('2995');
+  await expect(carbsField(page)).toHaveValue('370');
 
   await kcalField(page).fill('');
   await kcalField(page).blur();
-  await expect(kcalField(page)).toHaveValue('2600');
+  await expect(kcalField(page)).toHaveValue('2400');
+  await expect(carbsField(page)).toHaveValue('290');
   const { targets } = await stored(page);
-  expect([targets.kcal, targets.p, targets.f]).toEqual([2600, 190, 75]);
+  expect([targets.kcal, targets.p, targets.c, targets.f]).toEqual([2400, 210, 290, 75]);
 });
 
 test('marking Training day changes calories left by 300, and carbs, not protein or fat', async ({ context }) => {
@@ -118,11 +124,11 @@ test('marking Training day changes calories left by 300, and carbs, not protein 
   await expect(kind(page, 'Training day')).toHaveAttribute('aria-pressed', 'true');
   await expect(left(page)).toHaveText('2,500');
   await expect(of(page)).toContainText('of 2,900 kcal');
-  await expect(carbs(page)).toHaveText('40 / 365 g');
+  await expect(carbs(page)).toHaveText('40 / 366 g');
   await expect(page.locator('.mrow', { hasText: 'Protein' }).locator('.v')).toHaveText('30 / 190 g');
   await expect(page.locator('.mrow', { hasText: 'Fat' }).locator('.v')).toHaveText('12 / 75 g');
   await expect(page.locator('#pin')).toContainText('2,500 kcal');
-  await expect(page.locator('#pin')).toContainText('C 40/365 g');
+  await expect(page.locator('#pin')).toContainText('C 40/366 g');
   await expect(page.locator('.sec', { hasText: 'What fits' }).locator('.sech .r')).toHaveText('2,500 kcal · 160 g protein left');
   expect((await stored(page)).log[TUE].train).toBe(true); // saved with the day
 
@@ -162,7 +168,7 @@ test('the week total is the sum of the seven daily targets, in Today, Progress a
   await expect(page.locator('.row', { hasText: 'Jan 14' }).locator('.chip', { hasText: 'training' })).toBeVisible();
   const copied = await page.evaluate(() => weekText(ui.week));
   expect(copied).toContain('target 2,600 kcal');
-  expect(copied).toContain('training days 2,900 kcal, C 365 g');
+  expect(copied).toContain('training days 2,900 kcal, C 366 g');
   expect(copied.split('\n').filter(l => l.includes('target 2,900 kcal, training day'))).toHaveLength(2);
 });
 
