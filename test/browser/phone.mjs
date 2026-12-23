@@ -95,12 +95,14 @@ export async function pasteLine(page) {
 }
 
 // The iPhone app with its Body tab, on made-up data: the real apple/Phone/bridge.js, and the test as the phone. It
-// keeps the files in the page's storage, and notes each day the page asks for. `answer` sends one back.
+// keeps the files in the page's storage, and notes each day and each week view the page asks for. `answer` sends a day
+// back, and `answerWeek` a week view.
 export async function bodyPhone(context, { on = true } = {}) {
-  const asked = [];
+  const asked = [], spans = [];
   context.on('dialog', dialog => {
-    const { fuel, day } = JSON.parse(dialog.message());
+    const { fuel, day, span } = JSON.parse(dialog.message());
     if (fuel === 'body') asked.push(day);
+    if (fuel === 'bodyWeek') spans.push(span);
     const reply = fuel === 'get' ? { ok: true } : fuel === 'waiting' ? { ok: true, entries: [] } : { ok: true };
     return dialog.accept(JSON.stringify(reply)).catch(() => {});
   });
@@ -111,5 +113,6 @@ export async function bodyPhone(context, { on = true } = {}) {
   }, on);
   const page = await setUpPhone(context);
   const answer = day => page.evaluate(text => window.fuelBody(text), JSON.stringify(day));
-  return { page, asked, answer };
+  const answerWeek = reply => page.evaluate(text => window.fuelBodyWeek(text), JSON.stringify(reply));
+  return { page, asked, spans, answer, answerWeek };
 }

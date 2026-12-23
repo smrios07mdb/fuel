@@ -57,5 +57,34 @@
     "topHeartDropPerYear": 0.7,
     "ageIfNotSet": 35,
     "restingIfUnknown": 60
+  },
+  "week": {
+    "monthDays": 30,
+    "halfYearWeeks": 26,
+    "weekLeastDays": 3,
+    "hardLoad": 7,
+    "dipPoints": 10,
+    "dipDays": 2,
+    "trendPoints": 8,
+    "lowPoints": 15
+  },
+  "habits": {
+    "days": 30,
+    "leastDays": 5,
+    "leastGap": 4,
+    "kcalUnder": 2200,
+    "mealAfterHour": 21,
+    "dayEndsHour": 4,
+    "muscleSets": 20,
+    "steps": 8000,
+    "asleepBeforeHour": 23,
+    "muscleGroups": [
+      { "name": "legs", "words": ["leg", "quad", "ham", "glute", "calf", "calves", "adductor", "abductor", "hip"] },
+      { "name": "chest", "words": ["chest", "pec"] },
+      { "name": "shoulders", "words": ["shoulder", "delt"] },
+      { "name": "back", "words": ["back", "lat", "trap", "rhomboid", "erector"] },
+      { "name": "arms", "words": ["arm", "forearm", "bicep", "tricep", "brachi"] },
+      { "name": "core", "words": ["core", "ab", "oblique"] }
+    ]
   }
 }

@@ -11,7 +11,7 @@ Open [the site](https://smrios07mdb.github.io/fuel/) in Safari on iPhone, then t
 - **Foods:** add and edit your saved ingredients, recipes and meals. You can search USDA for new ingredients there.
 - **Train:** log each set of your program, with targets from last time, warm-ups and a rest timer.
 - **Progress:** the week at a glance, and charts for weight, food and lifts.
-- **Body** (iPhone app only): Sleep, Ready and Load from Apple Health, each reading against your usual. Turn it on in Settings, Apple Health.
+- **Body** (iPhone app only): Sleep, Ready and Load from Apple Health, each reading against your usual. A week view shows Ready and Load over time, and which habits help or hurt. Turn it on in Settings, Apple Health.
 
 It opens with no network after the first visit. Only the USDA food search needs one.
 

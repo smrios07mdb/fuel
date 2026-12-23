@@ -58,6 +58,8 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
         let since: String?
         let write: HealthWrite.Request?
         let day: String?
+        /// How far back the week view of Body goes.
+        let span: String?
     }
 
     private struct Entries: Encodable {
@@ -100,6 +102,10 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
         case "body":
             guard let day = call.day else { return #"{"ok":false}"# }
             readBodyDay(day)
+            return #"{"ok":true}"#
+        case "bodyWeek":
+            guard let span = call.span else { return #"{"ok":false}"# }
+            readBodyWeek(span)
             return #"{"ok":true}"#
         case "healthWrite":
             guard let write = call.write else { return #"{"ok":false}"# }
@@ -148,6 +154,17 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
                 (try? BodyScreen.reply(folder: folder, day: day, calendar: HealthDays.calendar())) ?? .failed(day)
             }.value
             await tell("fuelBody", reply)
+        }
+    }
+
+    /// The week view of the Body tab, over a week, a month or 6 months.
+    private func readBodyWeek(_ span: String) {
+        Task {
+            let folder = folder
+            let reply = await Task.detached {
+                (try? BodyWeek.reply(folder: folder, span: span, calendar: HealthDays.calendar())) ?? .failed(span)
+            }.value
+            await tell("fuelBodyWeek", reply)
         }
     }
 

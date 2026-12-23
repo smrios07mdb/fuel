@@ -82,11 +82,48 @@ public struct ScoreSettings: Codable, Equatable, Sendable {
         public var breathingSame: Double
     }
 
+    /// The week view: how far it goes back, and what its title calls a finding.
+    public struct Week: Codable, Equatable, Sendable {
+        public var monthDays, halfYearWeeks: Int
+        /// A week with fewer days of a score than this has no mean of it.
+        public var weekLeastDays: Int
+        /// A day with this Load or more is a hard day.
+        public var hardLoad: Double
+        /// Ready dipped when it fell this far within `dipDays` days of the last hard day.
+        public var dipPoints: Double
+        public var dipDays: Int
+        /// Ready rose or fell when its last days are this far from its first ones.
+        public var trendPoints: Double
+        /// One low day stands out when it is this far under the mean of the others.
+        public var lowPoints: Double
+    }
+
+    /// What helps and what hurts: the cut-off of each habit, and when a line shows.
+    public struct Habits: Codable, Equatable, Sendable {
+        public struct Group: Codable, Equatable, Sendable {
+            public var name: String
+            /// A muscle is in the first group with a word that one of the muscle's own words starts with.
+            public var words: [String]
+        }
+
+        /// Days looked back over, the least on each side, and the least points between the two sides.
+        public var days, leastDays: Int
+        public var leastGap: Double
+        public var kcalUnder, steps: Double
+        public var mealAfterHour, asleepBeforeHour: Int
+        /// Food logged up to this hour of the next morning is still the day's.
+        public var dayEndsHour: Int
+        public var muscleSets: Int
+        public var muscleGroups: [Group]
+    }
+
     public var usual: Usual
     public var numbers: Numbers
     public var sleep: Sleep
     public var ready: Ready
     public var load: Load
+    public var week: Week
+    public var habits: Habits
 
     public static func bundled() throws -> ScoreSettings {
         guard let url = Bundle.module.url(forResource: "scores", withExtension: "json") else {
