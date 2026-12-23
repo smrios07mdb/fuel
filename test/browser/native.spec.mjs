@@ -17,13 +17,16 @@ const browserStored = page => page.evaluate(() => localStorage.getItem('fuel.v1'
 const logged = text => Object.values(JSON.parse(text).log).flatMap(d => d.entries).length;
 
 // The files on a made-up phone. Opening another app on the same ones is closing and opening it again.
-const newPhone = files => ({ files: new Map(Object.entries(files || {})), failWrites: false, previous: null, screenOn: false });
+// A key in `unreadable` is a file that is there but cannot be read.
+const newPhone = files => ({ files: new Map(Object.entries(files || {})), unreadable: new Set(), failWrites: false, writes: 0, previous: null, screenOn: false });
 
 async function openApp(context, phone = newPhone()) {
   context.on('dialog', dialog => {
     const { fuel, key, value, keepPrevious, on } = JSON.parse(dialog.message());
     if (fuel === 'awake') { phone.screenOn = on; return dialog.dismiss(); }
+    if (fuel !== 'set' && phone.unreadable.has(key)) return dialog.accept('{"ok":false}');
     if (fuel === 'set') {
+      phone.writes++;
       if (phone.failWrites) return dialog.accept('{"ok":false}');
       if (keepPrevious) phone.previous = phone.files.get(key);
       phone.files.set(key, value);
@@ -154,4 +157,54 @@ test('a running rest asks the app to keep the screen on, and lets go when it is 
   await expect.poll(() => phone.screenOn).toBe(true);
   await button(page.getByRole('region', { name: 'Rest timer' }), 'Skip rest').click();
   await expect.poll(() => phone.screenOn).toBe(false);
+});
+
+const LUNCH = { id: 'e1', slot: 'Lunch', foodId: 'madeup1', name: 'Test stew', g: 300, kcal: 400, p: 30, c: 40, f: 12 };
+const SAVED = JSON.stringify({ v: 1, foods: [{ id: 'madeup1', name: 'Test stew', kcal: 133, p: 10, c: 13, f: 4 }], log: { '2030-01-15': { entries: [LUNCH] } } });
+
+test('a data file that cannot be read is not shown as an empty log, and Try again reads it again', async ({ context }) => {
+  const phone = newPhone({ 'fuel.v1': SAVED });
+  phone.unreadable.add('fuel.v1');
+  const page = await openApp(context, phone);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Fuel did not open');
+  await expect(page.locator('#app')).toContainText('Your saved data could not be opened. It is kept, and nothing was changed.');
+  // Nothing to log into, so nothing typed can be lost.
+  await expect(page.locator('nav')).toBeHidden();
+  await expect(page.locator('#app button')).toHaveCount(1);
+  await button(page.locator('#app'), 'Try again').click();
+  await expect(page.locator('#toast')).toHaveText('Still could not be opened.');
+  expect(phone.writes).toBe(0);
+
+  phone.unreadable.clear();
+  await button(page.locator('#app'), 'Try again').click();
+  await expect(entry(page)).toHaveCount(1);
+  await expect(page.locator('nav')).toBeVisible();
+  await expect(bar(page)).toBeHidden();
+  await pasteLine(page);
+  expect(logged(phone.files.get('fuel.v1'))).toBe(2);
+});
+
+test('a kept copy that cannot be read does not stop the app from opening', async ({ context }) => {
+  const phone = newPhone({ 'fuel.v1': SAVED, 'fuel.v1.unreadable': DAMAGED, 'fuel.v1.unreadable.open': 'fuel.v1.unreadable' });
+  phone.unreadable.add('fuel.v1.unreadable');
+  const page = await openApp(context, phone);
+  await expect(entry(page)).toHaveCount(1);
+  await expect(bar(page)).toBeHidden();
+});
+
+test('a kept copy that cannot be saved or deleted says so', async ({ context }) => {
+  const phone = newPhone({ 'fuel.v1': SAVED, 'fuel.v1.unreadable': DAMAGED });
+  const page = await openApp(context, phone);
+  await openBackup(page);
+  const save = button(page.locator('#app'), 'Save the unreadable file');
+  await expect(save).toBeVisible();
+  phone.unreadable.add('fuel.v1.unreadable');
+  await save.click();
+  await expect(page.locator('#toast')).toHaveText('That file could not be opened. Try again.');
+  expect(await page.evaluate(() => window.testShared)).toBeUndefined();
+
+  await button(page.locator('#app'), 'Delete the unreadable data').click();
+  await page.getByRole('button', { name: 'Tap again. This cannot be undone' }).click();
+  await expect(page.locator('#toast')).toHaveText('The unreadable data could not be deleted. Try again.');
+  expect(phone.files.get('fuel.v1.unreadable')).toBe(DAMAGED);
 });
