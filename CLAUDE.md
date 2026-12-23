@@ -13,4 +13,5 @@
 - Build: `xcodegen generate --spec apple/project.yml`, then build scheme `Fuel` or `FuelWatch` in `apple/Fuel.xcodeproj` with `CODE_SIGNING_ALLOWED=NO`. `.github/workflows/apple.yml` has the full commands.
 - `apple/project.yml` is the project. Never commit the `.xcodeproj`. New files in `Phone`, `Watch` and `Widget` are picked up by themselves.
 - Info.plist keys and entitlements are in `apple/Config`, not in `project.yml`.
+- Watch and phone sync follows `docs/watch-sync.md`. Change that file first when a rule changes. It also lists the names that must never change.
 - The repository is public, so workflows run on GitHub's runners, never a self-hosted one.
