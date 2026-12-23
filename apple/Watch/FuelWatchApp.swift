@@ -43,7 +43,12 @@ struct HomeView: View {
                 LoggedScreen(model: model, logged: logged) { self.logged = nil }
                     .ignoresSafeArea()
             }
+            if look == .light {
+                Clock().ignoresSafeArea()
+            }
         }
+        // Underscored, and the only call that hides the clock on a watch. Home Assistant's watch app ships it.
+        ._statusBarHidden(look == .light)
     }
 
     /// A screen laid out from the edges of the watch's screen, as its picture is.
@@ -65,6 +70,7 @@ struct HomeView: View {
                 .scenePadding(.horizontal)
             }
             .navigationTitle(title)
+            .toolbarForegroundStyle(look.text, for: .navigationBar)
             .foregroundStyle(look.text)
             .containerBackground(look.ground, for: .navigation)
         }

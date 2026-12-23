@@ -9,7 +9,7 @@ enum Screen {
     static func foot(_ look: Look) -> CGFloat { look == .black ? 10 : 12 }
 }
 
-/// The label on the left of the top row. The time on the right is the system's.
+/// The label on the left of the top row. The time on the right is the system's, or `Clock` in Light.
 struct TopRow: View {
     @Environment(\.look) private var look
     let label: String
@@ -21,6 +21,25 @@ struct TopRow: View {
             .frame(height: 14)
             .padding(.horizontal, 21)
             .padding(.top, Screen.top)
+    }
+}
+
+/// The time on the right of the top row, for Light only. watchOS draws its own in white, which the Light ground
+/// would hide, and has no call to colour it: Light hides that one and draws this.
+struct Clock: View {
+    @Environment(\.look) private var look
+
+    var body: some View {
+        TimelineView(.everyMinute) { context in
+            Text(context.date.formatted(.dateTime.hour(.defaultDigits(amPM: .omitted)).minute()))
+                .label(medium: true)
+                .foregroundStyle(look.text)
+                .frame(height: 14)
+                .padding(.top, Screen.top)
+                .padding(.trailing, 21)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+        }
+        .allowsHitTesting(false)
     }
 }
 

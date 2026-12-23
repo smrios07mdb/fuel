@@ -30,7 +30,12 @@ struct FoodScreen: View {
                         Text("Update mTOR on your watch")
                             .font(Type.sans(12)).foregroundStyle(look.text).padding(.bottom, 6)
                     }
-                    LeftBlock(watch: watch)
+                    // Plain values, not the store: it is the same object after a tap, so a view given it would
+                    // not be drawn again.
+                    let day = Day.name(.now)
+                    if let left = watch.left(on: day), let target = watch.targets(on: day) {
+                        LeftBlock(left: left, target: target)
+                    }
                     section("SAVED", pack.saved, saved: true)
                     section("RECENT", pack.recent, saved: false)
                 }
@@ -50,8 +55,10 @@ struct FoodScreen: View {
                 .padding(.leading, 8)
                 .padding(.bottom, 1)
             ForEach(Array(meals.enumerated()), id: \.offset) { index, meal in
-                if index > 0 { DashedLine() }
                 MealRow(meal: meal) { log(meal, saved: saved) }
+                    .overlay(alignment: .top) {
+                        if index > 0 { DashedLine().allowsHitTesting(false) }
+                    }
             }
         }
     }
@@ -67,26 +74,23 @@ struct FoodScreen: View {
 /// The violet block: kcal and protein left, or over, and how much of each target is eaten.
 private struct LeftBlock: View {
     @Environment(\.look) private var look
-    let watch: WatchStore
+    let left, target: Pack.Macros
 
     var body: some View {
-        let day = Day.name(.now)
-        if let left = watch.left(on: day), let target = watch.targets(on: day) {
-            HStack(spacing: 10) {
-                column(left.kcal, of: target.kcal, "KCAL")
-                column(left.p, of: target.p, "G PROTEIN")
-            }
-            .padding(.horizontal, 9)
-            .padding(.top, 6)
-            .padding(.bottom, 8)
-            .background(Color.violet, in: RoundedRectangle(cornerRadius: 14))
-            .overlay {
-                if look == .light {
-                    RoundedRectangle(cornerRadius: 14).strokeBorder(Color.ink, lineWidth: 2)
-                }
-            }
-            .background(RoundedRectangle(cornerRadius: 14).fill(look.shadow).offset(x: 2, y: 2))
+        HStack(spacing: 10) {
+            column(left.kcal, of: target.kcal, "KCAL")
+            column(left.p, of: target.p, "G PROTEIN")
         }
+        .padding(.horizontal, 9)
+        .padding(.top, 6)
+        .padding(.bottom, 8)
+        .background(Color.violet, in: RoundedRectangle(cornerRadius: 14))
+        .overlay {
+            if look == .light {
+                RoundedRectangle(cornerRadius: 14).strokeBorder(Color.ink, lineWidth: 2)
+            }
+        }
+        .background(RoundedRectangle(cornerRadius: 14).fill(look.shadow).offset(x: 2, y: 2))
     }
 
     private func column(_ left: Double, of target: Double, _ unit: String) -> some View {
@@ -144,7 +148,7 @@ private struct MealRow: View {
                 .fixedSize()
             }
             .padding(.horizontal, 4)
-            .frame(height: 43)
+            .frame(height: 44)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

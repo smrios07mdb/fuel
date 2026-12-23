@@ -15,6 +15,7 @@ struct LoggedScreen: View {
     let model: WatchModel
     let logged: Logged
     let close: () -> Void
+    @State private var failed = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -54,7 +55,10 @@ struct LoggedScreen: View {
         .background(look.ground)
         .contentShape(Rectangle())
         .onTapGesture(perform: close)
-        .task(id: logged.id) {
+        .alert("Not saved. Try again.", isPresented: $failed) {}
+        // It does not go back while it says the Undo was not saved. The time starts over once that is closed.
+        .task(id: failed ? "" : logged.id) {
+            if failed { return }
             try? await Task.sleep(for: .seconds(4))
             if !Task.isCancelled { close() }
         }
@@ -62,6 +66,7 @@ struct LoggedScreen: View {
 
     private func undo() {
         // Left open when it could not be saved, so that Undo can be tapped again.
-        if model.log(Entry.undo(logged.id)) { close() }
+        guard model.log(Entry.undo(logged.id)) else { return failed = true }
+        close()
     }
 }

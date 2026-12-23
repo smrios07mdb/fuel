@@ -171,7 +171,7 @@ Exact text. Numbers and names are examples.
 ## How the new screens behave
 
 - Food: one tap on a meal logs it and shows Meal logged. Meal logged goes back to Food by itself after a few seconds, or on a tap outside Undo. Undo takes the entry off and goes back to Food.
-- Log weight: the crown changes the number by 0.1. Save is the lime button. The Action button and Double Tap do Save.
+- Log weight: the crown changes the number by 0.1. Save is the lime button. Double Tap does Save. The Action button does not: watchOS hands it to an app only to start a workout or a dive, and during one.
 - Settings: the chosen half of the switch is white with ink text in Black, ink with white text in Light. The look changes at once. The sun chip and its two lines show only while entries wait; with none waiting, they are not drawn.
 - Watch face: the number is kcal left. The gauge fills aqua as you eat. Round shape: a ring around the number. Corner shape: an arc along the corner with the number inside it. The unfilled part of the gauge is #2A2A2E on a dark face and violet tint on a light face. The plain circles stand for other apps' items. The face itself belongs to Apple, so the Black and Light pictures only show the number on a dark and on a light face.
 
