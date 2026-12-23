@@ -1274,6 +1274,7 @@ async function snapInfo(){
   try{ui.snaps=await snapList()}catch(e){ui.snaps=null}
   try{ui.persisted=navigator.storage&&navigator.storage.persisted?await navigator.storage.persisted():null}catch(e){ui.persisted=null}
   const el=$('#snapinfo');if(el)el.innerHTML=snapKv();
+  const app=$('#buildsec');if(app)app.innerHTML=buildSec(); // Settings can be open before the safety copy is done
 }
 const snapWhen=x=>shortDate(ymd(new Date(x.t)))+', '+new Date(x.t).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
 /* the notice ends without a restore: what is on screen is saved, and the snapshots are still pointed to. With
@@ -3525,7 +3526,7 @@ function vSettings(){
     ${row('backup',ba===null?'Never backed up':ba?'Last backup '+shortDate(ymd(new Date(S.meta.lastBackup)))+', '+plural(ba,'day')+' ago':'Backed up today',ba===null||ba>=7)}
     ${row('bring','Your Meso and mTOR files from before')}
   </div></div>
-  ${buildSec()}`;
+  <div id="buildsec">${buildSec()}</div>`;
 }
 
 /* ---------- sheets ---------- */

@@ -203,6 +203,21 @@ test('Settings shows the version and when it was published, at a size to read an
   if (process.env.SHOT) { await card.scrollIntoViewIfNeeded(); await page.screenshot({ path: process.env.SHOT }); }
 });
 
+test('Settings opened before the safety copy is done gets its row as soon as it is', async ({ context }) => {
+  const before = await openThis(context, '1');
+  await before.evaluate(() => { S.weights[today()] = 80; save(); });
+  await before.close();
+  await context.unrouteAll();
+  // the list of copies is read only after the phone has answered about storage, which waits here
+  const page = await setUpPhone(context, { html: stamped('2').replace('<script>', '<script>navigator.storage.persist=()=>new Promise(done=>{window.answerStorage=done});') });
+  await tab(page, 'Settings');
+  await expect(page.locator('#buildsec')).toContainText('Version 2');
+  const row = page.getByRole('button', { name: /^Data from before this update/ });
+  await expect(row).toHaveCount(0);
+  await page.evaluate(() => window.answerStorage(true));
+  await expect(row).toBeVisible();
+});
+
 test('a page that was never published shows no version', async ({ context }) => {
   const page = await setUpPhone(context);
   await tab(page, 'Settings');

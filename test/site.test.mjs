@@ -49,6 +49,25 @@ function made(t, refuses) {
   return {
     git, merge, first, at,
     site: (...args) => spawnSync('bash', [SCRIPT, ...args], { cwd: work, env, encoding: 'utf8' }),
+    // Waits for the site, with stand-ins for curl and gh. `served` has the answer to each try, the last one again
+    // after that: a page, or null for an address that does not answer.
+    live(served, { build = 0 } = {}) {
+      const bin = mkdtempSync(join(dir, 'bin-')), log = join(bin, 'log');
+      served.forEach((page, i) => { if (page !== null) writeFileSync(join(bin, `page-${i + 1}`), page); });
+      writeFileSync(log, '');
+      writeFileSync(join(bin, 'curl'), `#!/bin/bash
+echo "curl $*" >>'${log}'
+n=$(grep -c ^curl '${log}'); [ "$n" -le ${served.length} ] || n=${served.length}
+while [ "$1" != -o ]; do shift; done
+[ -f '${bin}'/page-$n ] && cp '${bin}'/page-$n "$2" || exit 22
+`);
+      writeFileSync(join(bin, 'gh'), `#!/bin/bash\necho "gh $*" >>'${log}'\nexit ${build}\n`);
+      for (const name of ['curl', 'gh']) chmodSync(join(bin, name), 0o755);
+      const run = spawnSync('bash', [SCRIPT, 'live', 'https://made-up.example.test/app/'], { cwd: work, encoding: 'utf8',
+        env: { ...env, PATH: `${bin}:${env.PATH}`, GITHUB_REPOSITORY: 'made-up/app', TRIES: '4', PAUSE: '0' } });
+      const calls = readFileSync(log, 'utf8').trim().split('\n');
+      return { ...run, builds: calls.filter(c => c.startsWith('gh ')), tries: calls.filter(c => c.startsWith('curl ')) };
+    },
     page: ref => execFileSync('git', ['show', `${ref}:index.html`], { cwd: remote, env, encoding: 'utf8' }),
     files: ref => execFileSync('git', ['ls-tree', '-r', '--name-only', ref], { cwd: remote, env, encoding: 'utf8' }).trim().split('\n'),
     tags: () => execFileSync('git', ['tag'], { cwd: remote, env, encoding: 'utf8' }).trim().split('\n').filter(Boolean),
@@ -134,6 +153,39 @@ test('nothing is published when what it replaces cannot be tagged, or the page h
   assert.notEqual(q.site('publish').status, 0);
   assert.equal(q.at('gh-pages'), q.first);
   assert.deepEqual(q.tags(), []);
+});
+
+test('the live step asks for a build and ends once the address serves the page on gh-pages', t => {
+  const r = made(t);
+  ok(r.site('publish'));
+  const page = r.page('gh-pages');
+  const run = ok(r.live([null, '<p>by hand</p>\n', page]));
+  assert.deepEqual(run.builds, ['gh api --silent --method POST repos/made-up/app/pages/builds']);
+  assert.equal(run.tries.length, 3);
+  assert.match(run.tries[0], /https:\/\/made-up\.example\.test\/app\/\?at=\d+ /); // past any kept copy
+  ok(r.site('back', 'before-version-3'));
+  assert.equal(ok(r.live([page, '<p>by hand</p>\n'])).tries.length, 2, 'after a way back it waits for the older page');
+});
+
+test('the live step fails when the address never serves the page', t => {
+  const r = made(t);
+  ok(r.site('publish'));
+  const page = r.page('gh-pages');
+  for (const served of ['<p>by hand</p>\n', page.trimEnd(), null]) {
+    const run = r.live([served]);
+    assert.equal(run.status, 1);
+    assert.equal(run.tries.length, 4);
+    assert.match(run.stderr, /does not serve what is on gh-pages yet/);
+  }
+});
+
+test('a refused build request does not stop the wait', t => {
+  const r = made(t);
+  ok(r.site('publish'));
+  const run = ok(r.live(['<p>by hand</p>\n', r.page('gh-pages')], { build: 1 }));
+  assert.equal(run.builds.length, 1);
+  assert.equal(run.tries.length, 2);
+  assert.equal(r.live(['<p>by hand</p>\n'], { build: 1 }).status, 1);
 });
 
 test('the real page is stamped in one place, and nothing else in it changes', () => {
