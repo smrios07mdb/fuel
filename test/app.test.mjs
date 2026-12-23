@@ -2761,23 +2761,21 @@ test('workout energy does not change the day’s burn, and Energy lists the work
   assert.match(app.screen(), /Running &lt;b&gt;<small>\w{3} \d+ · 32 min<\/small><\/span><span class="k">310<small>kcal/);
 });
 
-test('burn typed by hand stays unless Health has one, and Health updates only the weights it brought', async () => {
+test('a number typed by hand stays unless Health has one for that day', async () => {
   const phone = healthPhone(), app = healthApp(phone);
   const { t, y } = madeHealth(app), older = app.run('addDays(today(),-2)');
-  app.run(`S.health['${older}']={active:500,resting:1700};S.health['${y}']={active:1,resting:1};S.weights['${older}']=80;save()`);
-  const read = kg => [{ k: older, kg: 70, at: tapTime(older, '07:00') }, { k: y, active: 612 }, { k: t, kg, at: tapTime(t, '07:00') }];
-  await readHealthNow(app, read(81));
+  app.run(`S.health['${older}']={active:500,resting:1700};S.health['${y}']={active:1,resting:1};S.weights['${older}']=80;S.weights['${y}']=79;save()`);
+  const days = [{ k: older, kg: 70, at: tapTime(older, '07:00'), fat: 20, lean: 55 }, { k: y, active: 612 }];
+  await readHealthNow(app, days);
   assert.deepEqual(app.json('S.health'), { [older]: { active: 500, resting: 1700 }, [y]: { active: 612, resting: 1 } });
-  assert.deepEqual(app.json('S.weights'), { [older]: 80, [t]: 81 }, 'the weight already there stays, and today is filled');
-  await readHealthNow(app, read(81.5));
-  assert.equal(app.run(`S.weights['${t}']`), 81.5, 'a weight Health brought is updated');
+  assert.deepEqual(app.json('S.weights'), { [older]: 70, [y]: 79 }, 'Health has a weight for one of the two days');
+  assert.deepEqual(app.json(`S.body['${older}']`), { fat: 20, lean: 55 });
 
-  await app.tap('tab', { t: 'today' });
-  app.run(`openWeigh();document.querySelector('#wv').value='170';A.saveW({src:'wv'})`);
-  const typed = app.run(`S.weights['${t}']`);
-  assert.equal(typed, 77.111);
-  await readHealthNow(app, read(82));
-  assert.equal(app.run(`S.weights['${t}']`), typed, 'a typed weight stays');
+  await app.tap('close');
+  app.run(`openWeigh();document.querySelector('#wv').value='170';document.querySelector('#wf').value='25';A.saveW({src:'wv',fat:'wf'})`);
+  assert.deepEqual(app.json(`[S.weights['${t}'],S.body['${t}']]`), [77.111, { fat: 25 }]);
+  await readHealthNow(app, [{ k: t, kg: 81, at: tapTime(t, '07:00'), fat: 18, lean: 66 }]);
+  assert.deepEqual(app.json(`[S.weights['${t}'],S.body['${t}']]`), [81, { fat: 18, lean: 66 }], 'the scale reading replaces the typed one');
 });
 
 test('a deleted weigh-in does not come back', async () => {
@@ -2790,8 +2788,7 @@ test('a deleted weigh-in does not come back', async () => {
   const again = healthApp(phone, storage, db);
   await answer(again, days);
   assert.deepEqual(again.json('S.weights'), {});
-  again.run('toast.undo=null');
-  assert.deepEqual(again.json('S.weightBy'), { [t]: 'app' });
+  assert.deepEqual(again.json('S.weightBy'), { [t]: 'deleted' });
 });
 
 test('Health’s weight counts from when it was measured, so a later watch weight wins', async () => {
@@ -2805,14 +2802,21 @@ test('Health’s weight counts from when it was measured, so a later watch weigh
 
   arrive(app, watch, weighed('later', 75, '08:00'));
   assert.equal(app.run(`S.weights['${t}']`), 75);
+  assert.equal(app.run(`S.weightBy['${t}']`), tapTime(t, '08:00'));
   await readHealthNow(app, days);
   assert.equal(app.run(`S.weights['${t}']`), 75, 'and Health leaves it');
 
   arrive(app, watch, entryOf('back', t, '09:00', 'undo', { of: 'later' }));
-  assert.deepEqual(app.json(`[S.weights['${t}'],S.weightBy['${t}']]`), [81.647, 'health'], 'the Undo gives Health its weight back');
+  assert.deepEqual(app.json(`[S.weights['${t}'],S.weightBy]`), [81.647, {}], 'the Undo leaves no mark, so Health’s weight may change');
+
+  // The sync times are cleared after 60 days. The mark keeps the watch weight's time.
+  arrive(app, watch, weighed('again', 76, '10:00'));
+  app.run('delete S.weighed');
+  await readHealthNow(app, days);
+  assert.equal(app.run(`S.weights['${t}']`), 76);
 });
 
-test('Settings keeps one Paste from Health, and a pasted weight stays', async () => {
+test('the app has no Paste from Health button, and a scale reading replaces a pasted weight', async () => {
   const phone = healthPhone(), app = healthApp(phone);
   const { t, days } = madeHealth(app);
   await readHealthNow(app, days);
@@ -2823,12 +2827,14 @@ test('Settings keeps one Paste from Health, and a pasted weight stays', async ()
   }
   await app.tap('tab', { t: 'settings' });
   await app.tap('sp', { p: 'health' });
-  assert.equal(app.screen().match(/>Paste from Health</g).length, 1);
-  app.clipboard = `${t} weight=180 lb`;
+  assert.doesNotMatch(app.screen(), /Paste from Health|data-a="paste"/);
+  // Today's Paste, for food, still takes Shortcut lines.
+  await app.tap('tab', { t: 'today' });
+  app.clipboard = `${t} weight=170 lb`;
   await app.tap('paste');
-  const pasted = app.run(`S.weights['${t}']`);
+  assert.equal(app.run(`S.weights['${t}']`), 77.111);
   await readHealthNow(app, days);
-  assert.equal(app.run(`S.weights['${t}']`), pasted);
+  assert.equal(app.run(`S.weights['${t}']`), 81.647);
 });
 
 test('with no data the app says where to look, and the next read asks for 30 days again', async () => {
@@ -2848,12 +2854,13 @@ test('with no data the app says where to look, and the next read asks for 30 day
 
 test('a backup carries the workouts and who set each weight, and its restore gets a first read again', async () => {
   const phone = healthPhone(), app = healthApp(phone);
-  const { t, y, days, workouts } = madeHealth(app);
+  const { y, days, workouts } = madeHealth(app);
   await readHealthNow(app, days, workouts);
+  app.run(`S.weightBy={'2020-01-02':'deleted','2020-01-03':1893502920000}`);
   const backup = app.json('backupData()');
   assert.equal(backup.healthRead, undefined);
   assert.deepEqual(backup.workouts, app.json('S.workouts'));
-  assert.deepEqual(backup.weightBy, { [t]: 'health' });
+  assert.deepEqual(backup.weightBy, { '2020-01-02': 'deleted', '2020-01-03': 1893502920000 });
   assert.equal(backup.health[y].watchHours, 14);
   assert.ok(app.run(`readData(${JSON.stringify(JSON.stringify(backup))})`));
   assert.equal(app.run(`foodOf(readData(${JSON.stringify(JSON.stringify(backup))})).healthRead`), undefined);

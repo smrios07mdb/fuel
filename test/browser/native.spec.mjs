@@ -308,7 +308,7 @@ test('Connect Apple Health brings weight and yesterday’s burn in without pasti
   await button(sheet(page), 'Done').click();
   await expect(app).toContainText('Apple Health was last read Jan 15, 12:00 PM.');
   await expect(button(app, 'Read now')).toBeVisible();
-  await expect(button(app, 'Paste from Health')).toHaveCount(1);
+  await expect(button(app, 'Paste from Health')).toHaveCount(0);
   await app.getByText('Before and after the first read').click();
   await fits(page, 'health-read');
 
