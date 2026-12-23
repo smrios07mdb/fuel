@@ -30,7 +30,7 @@ You need a Mac with Xcode, XcodeGen (`brew install xcodegen`), an iPhone on iOS 
 
 ### Set up once
 
-1. In Xcode, open Settings > Accounts and add your Apple ID. A free one is enough.
+1. In Xcode, open Settings > Accounts and add your Apple ID. A free one is enough. Then click **Manage Certificates**. If no Apple Development certificate is listed, click **+** and add one.
 2. Create the file `~/.config/fuel/signing.xcconfig` with this line, using your team id:
 
    ```

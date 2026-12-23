@@ -21,6 +21,11 @@ device() {
   printf '{"properties":{"hardware":{"deviceType":"%s","reality":"physical","udid":"%s"},"connection":{"pairingState":"paired"},"state":{"name":"My %s"}}}' "$1" "$2" "$1"
 }
 
+# The same device under the field names that earlier Xcode releases use.
+older_device() {
+  printf '{"hardwareProperties":{"deviceType":"%s","reality":"physical","udid":"%s"},"connectionProperties":{"pairingState":"paired"},"deviceProperties":{"name":"My %s"}}' "$1" "$2" "$1"
+}
+
 # setup <case> <device>... makes a signed-in home and a device list.
 setup() {
   CASE="$ROOT/$1"
@@ -80,7 +85,8 @@ setup no-signing-file "$PHONE" "$WATCH"
 rm "$CASE/home/.config/fuel/signing.xcconfig"
 run_install
 expect "no signing file stops and names the file and line" 1 \
-  "No signing team found." "~/.config/fuel/signing.xcconfig" "DEVELOPMENT_TEAM = YOUR_TEAM_ID"
+  "No signing team found." "~/.config/fuel/signing.xcconfig" "DEVELOPMENT_TEAM = YOUR_TEAM_ID" \
+  "Manage Certificates"
 
 setup placeholder "$PHONE" "$WATCH"
 echo 'DEVELOPMENT_TEAM = YOUR_TEAM_ID' >"$CASE/home/.config/fuel/signing.xcconfig"
@@ -95,6 +101,16 @@ expect "builds and installs on the iPhone and the watch" 0 \
   "DEVELOPMENT_TEAM=ABCDE12345" \
   "xcrun devicectl device install app --device PHONE-1 build/install/Build/Products/Release-iphoneos/Fuel.app" \
   "xcrun devicectl device install app --device WATCH-1 build/install/Build/Products/Release-iphoneos/Fuel.app/Watch/FuelWatch.app"
+
+setup older-field-names "$(older_device iPhone PHONE-1)" "$(older_device appleWatch WATCH-1)"
+run_install
+expect "an older Xcode's device list is read too" 0 \
+  "device install app --device PHONE-1" \
+  "device install app --device WATCH-1"
+
+setup older-two-phones "$(older_device iPhone PHONE-1)" "$(older_device iPhone PHONE-2)"
+run_install
+expect "an older Xcode's device names are read too" 1 "More than one iPhone found:" "My iPhone" "PHONE-2"
 
 setup no-phone "$WATCH"
 run_install

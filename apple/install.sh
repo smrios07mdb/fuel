@@ -26,8 +26,10 @@ if [[ -z $TEAM ]]; then
     "Put this line in ~/.config/fuel/signing.xcconfig:" \
     "DEVELOPMENT_TEAM = YOUR_TEAM_ID" \
     "" \
-    "Replace YOUR_TEAM_ID with your team id. First add your Apple ID in Xcode > Settings > Accounts." \
-    "Then this command prints the id after OU=" \
+    "Replace YOUR_TEAM_ID with your team id. To find it:" \
+    "1. In Xcode, open Settings > Accounts and add your Apple ID." \
+    "2. Click Manage Certificates. If no Apple Development certificate is listed, click + and add one." \
+    "3. Run this command. The id is after OU=" \
     'security find-certificate -c "Apple Development" -p | openssl x509 -noout -subject'
 fi
 
@@ -37,20 +39,30 @@ DEVICES=$(mktemp "${TMPDIR:-/tmp}/fuel-devices.XXXXXX")
 trap 'rm -f "$DEVICES"' EXIT
 xcrun devicectl list devices --quiet --json-output "$DEVICES" >/dev/null
 
-# Prints one value from the device list, or nothing if it is not there.
+# Prints one field of device $1: the one named $2, or else $3, which is its name
+# in earlier Xcode releases. Prints nothing if the device has neither.
 device_value() {
-  plutil -extract "result.devices.$1" raw -o - "$DEVICES" 2>/dev/null || true
+  local field value
+  for field in "$2" "$3"; do
+    if value=$(plutil -extract "result.devices.$1.$field" raw -o - "$DEVICES" 2>/dev/null); then
+      printf '%s' "$value"
+      return
+    fi
+  done
 }
 
 # Prints "udid<tab>name" for each paired device of type $1.
 paired_devices() {
-  local i count
+  local i count reality
   count=$(plutil -extract result.devices raw -o - "$DEVICES")
   for ((i = 0; i < count; i++)); do
-    [[ $(device_value "$i.properties.hardware.deviceType") == "$1" ]] || continue
-    [[ $(device_value "$i.properties.hardware.reality") == physical ]] || continue
-    [[ $(device_value "$i.properties.connection.pairingState") == paired ]] || continue
-    printf '%s\t%s\n' "$(device_value "$i.properties.hardware.udid")" "$(device_value "$i.properties.state.name")"
+    [[ $(device_value "$i" properties.hardware.deviceType hardwareProperties.deviceType) == "$1" ]] || continue
+    # A list that does not say is taken to be of real devices.
+    reality=$(device_value "$i" properties.hardware.reality hardwareProperties.reality)
+    [[ ${reality:-physical} == physical ]] || continue
+    [[ $(device_value "$i" properties.connection.pairingState connectionProperties.pairingState) == paired ]] || continue
+    printf '%s\t%s\n' "$(device_value "$i" properties.hardware.udid hardwareProperties.udid)" \
+      "$(device_value "$i" properties.state.name deviceProperties.name)"
   done
 }
 
