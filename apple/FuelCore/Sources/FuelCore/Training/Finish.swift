@@ -25,10 +25,7 @@ extension WorkoutStore {
     /// When it ended: now, or its last set when that is over 4 hours ago and he forgot to end it.
     func endTime(_ now: Date) -> Int64 {
         guard let session, let start = session.start else { return now.milliseconds }
-        let last = watch.stored.map(\.entry).filter {
-            $0.kind == .set && $0.at >= start && $0.key?.block == session.block
-                && $0.key?.cycle == session.workout.cycle && $0.key?.day == session.workout.day
-        }.map(\.at).max() ?? start
+        let last = max(session.lastSet ?? start, start)
         return now.milliseconds - last > Self.sameWorkout ? last : max(now.milliseconds, start)
     }
 
@@ -45,9 +42,23 @@ extension WorkoutStore {
     /// before the next, so after a stop at any point it goes on where it was, and Health and the phone each get
     /// one. The entry says whether Health has it: if so, the phone never writes it. Returns that.
     /// When this throws, the workout is still here and it can be tried again, or saved with `skipHealth`.
+    /// A call while a save runs starts no other: it waits for that one and gets its answer.
     @MainActor @discardableResult
     public func save(
         to health: some WorkoutHealth, skipHealth: Bool = false, now: Date = .now, timeZone: TimeZone = .current
+    ) async throws -> Bool {
+        if let saveRunning { return try await saveRunning.value }
+        let task = Task { @MainActor in
+            defer { saveRunning = nil }
+            return try await saveOnce(to: health, skipHealth: skipHealth, now: now, timeZone: timeZone)
+        }
+        saveRunning = task
+        return try await task.value
+    }
+
+    @MainActor
+    private func saveOnce(
+        to health: some WorkoutHealth, skipHealth: Bool, now: Date, timeZone: TimeZone
     ) async throws -> Bool {
         guard var session, let start = session.start, let workout else { return false }
         let end = session.saving ?? endTime(now)

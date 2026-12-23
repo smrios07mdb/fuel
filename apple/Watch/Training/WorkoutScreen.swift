@@ -51,13 +51,33 @@ struct WorkoutScreen: View {
         }
     }
 
+    /// True when the finish screen shows: he ended the workout, no set is left, or a save is under way.
+    private func finishing(_ training: WorkoutStore, _ exercise: Pack.Exercise?) -> Bool {
+        if training.session?.saving != nil { return true }
+        switch panel {
+        case .finish: return true
+        case .set, .sets, .words: return exercise == nil
+        case .list, .more, .change, .skipped: return false
+        }
+    }
+
     @ViewBuilder
     private func content(_ training: WorkoutStore, _ workout: Pack.Workout) -> some View {
-        let step = training.session?.place
-        let exercise = step.flatMap { workout.exercise($0.slot) }
-        switch training.session?.saving == nil ? panel : .finish {
-        case .finish:
+        let exercise = (training.session?.place).flatMap { workout.exercise($0.slot) }
+        // Drawn in this one place, so that starting a save does not make it a new screen that forgets the save.
+        if finishing(training, exercise) {
             finish(training)
+        } else {
+            panels(training, workout, exercise)
+        }
+    }
+
+    @ViewBuilder
+    private func panels(
+        _ training: WorkoutStore, _ workout: Pack.Workout, _ exercise: Pack.Exercise?
+    ) -> some View {
+        let step = training.session?.place
+        switch panel {
         case .list:
             ListScreen(training: training, workout: workout, current: step?.slot) { slot in
                 act { training in
@@ -115,8 +135,6 @@ struct WorkoutScreen: View {
                     if act({ try $0.tick(step, weight: weight, reps: reps) }) { WKInterfaceDevice.current().play(.click) }
                 }
                 .id(step)
-            } else {
-                finish(training)
             }
         }
     }

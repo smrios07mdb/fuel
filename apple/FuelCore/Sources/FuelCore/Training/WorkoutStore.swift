@@ -36,11 +36,15 @@ public final class WorkoutStore {
         /// When the workout ended, once Save was tapped. It is saved with this end, also after a restart.
         public internal(set) var saving: Int64?
         var inHealth = false
+        /// When a set was last logged. The entries cannot tell: they go some days after the phone has them.
+        var lastSet: Int64?
     }
 
     public let watch: WatchStore
     private let url: URL
     public private(set) var session: Session?
+    /// The save under way. There is only ever one.
+    @MainActor var saveRunning: Task<Bool, any Error>?
 
     public init(watch: WatchStore, folder: URL) {
         self.watch = watch
@@ -209,7 +213,11 @@ public final class WorkoutStore {
     // MARK: What he does
 
     /// Takes the step worked out beforehand: working it out reads the session this changes.
-    private func move(to step: WorkoutStep?) { session?.place = step }
+    /// With no set left, a running rest leads nowhere and is over.
+    private func move(to step: WorkoutStep?) {
+        session?.place = step
+        if step == nil { session?.rest = nil }
+    }
 
     public func go(to step: WorkoutStep) {
         session?.place = step
@@ -256,6 +264,7 @@ public final class WorkoutStore {
     ) throws {
         guard !step.warmup, let exercise = workout?.exercise(step.slot) else { return }
         try log(step, exercise, weight: weight, reps: reps, now: now, timeZone: timeZone)
+        keep()
     }
 
     /// Takes a tick back. The numbers stay on the set, as on the phone.
@@ -280,6 +289,7 @@ public final class WorkoutStore {
         (entry.key, entry.name, entry.weight, entry.reps) = (key, exercise.name, weight, reps)
         entry.at = watch.time(now, for: key)
         try watch.log(entry)
+        self.session?.lastSet = max(session.lastSet ?? 0, entry.at)
     }
 
     /// Skips the rest of an exercise. The sets done in it stay.

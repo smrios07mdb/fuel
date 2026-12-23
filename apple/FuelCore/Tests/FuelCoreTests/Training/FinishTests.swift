@@ -19,11 +19,16 @@ private final class StandIn: WorkoutHealth {
     /// Stops before the write, or after it but before the answer.
     var failBefore = false
     var failAfter = false
+    /// Makes the write take a while, so that another save can come in between.
+    var slow = false
+    var writes = 0
 
     func holds(_ id: String) async throws -> Bool { held.contains(id) }
 
     func write(_ id: String, name: String, start: Date, end: Date) async throws -> Bool {
         guard allowed else { return false }
+        writes += 1
+        if slow { try await Task.sleep(for: .milliseconds(50)) }
         if failBefore { throw Stop() }
         held.append(id)
         ends.append(end)
@@ -247,5 +252,69 @@ private func opened(_ store: WorkoutStore) throws -> WorkoutStore {
         try tick(store, at: 1200)
         #expect(store.summary(now: noon + 1200 + 3 * 3600)?.minutes == 200)
         #expect(store.summary(now: noon + 20 * 3600)?.minutes == 20)
+    }
+}
+
+@MainActor
+@Test(arguments: [false, true]) func twoSavesAtOnceAreOne(fails: Bool) async throws {
+    try await withFolder { _, start in
+        let store = try opened(start())
+        store.skipWarmup(0)
+        try tick(store, at: 0)
+        let health = StandIn()
+        (health.slow, health.failBefore) = (true, fails)
+        let first = Task { @MainActor in try await store.save(to: health, now: noon + 600, timeZone: utc) }
+        while health.writes == 0 { await Task.yield() }
+        // Skip Health, tapped while the first save still waits on Health.
+        let second = Task { @MainActor in
+            try await store.save(to: health, skipHealth: true, now: noon + 601, timeZone: utc)
+        }
+        let results = [await first.result, await second.result].map { try? $0.get() }
+        #expect(health.writes == 1)
+        #expect(results == (fails ? [nil, nil] : [true, true]))
+        #expect(store.watch.waiting.filter { $0.kind == .workout }.map(\.health) == (fails ? [] : [true]))
+        // After one that failed, the next one runs.
+        if fails {
+            health.failBefore = false
+            #expect(try await store.save(to: health, now: noon + 602, timeZone: utc))
+            #expect(health.held.count == 1)
+        }
+    }
+}
+
+@MainActor
+@Test func aWorkoutLeftOpenForDaysStillEndsAtItsLastSet() async throws {
+    try await withFolder { folder, start in
+        var store = try opened(start())
+        store.start(now: noon)
+        store.skipWarmup(0)
+        try tick(store, at: 1200)
+        var made = try pack()
+        made.added = store.watch.waiting.map(\.id)
+        try store.watch.receive(.pack(JSONEncoder().encode(made)), now: noon + 1300)
+
+        // Three days on, the watch no longer keeps the set: the phone has it.
+        let later = noon + 3 * 86_400
+        store = WorkoutStore(watch: try WatchStore(folder: folder, now: later), folder: folder)
+        #expect(store.watch.stored.isEmpty)
+        #expect(store.summary(now: later)?.minutes == 20)
+        let health = StandIn()
+        #expect(try await store.save(to: health, now: later, timeZone: utc))
+        #expect(health.ends == [noon + 1200])
+        #expect(store.watch.waiting.last?.end == (noon + 1200).milliseconds)
+    }
+}
+
+@MainActor
+@Test func skippingTheLastExerciseEndsTheRest() async throws {
+    try await withFolder { _, start in
+        let store = try opened(start())
+        store.skipWarmup(0)
+        try store.skip(1, now: noon, timeZone: utc)
+        store.go(toSlot: 0)
+        try tick(store, at: 0)
+        #expect(store.session?.rest != nil)
+        try store.skip(0, now: noon + 1, timeZone: utc)
+        #expect(store.session?.place == nil && store.session?.rest == nil)
     }
 }
