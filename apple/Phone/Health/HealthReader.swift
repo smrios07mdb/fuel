@@ -3,7 +3,7 @@ import HealthKit
 import OSLog
 
 /// Reads weight, body fat, lean mass, energy burned and workouts from Apple Health for the page, and sleep, heart,
-/// breathing, steps and effort for the records on the phone. What Fuel writes is in `HealthStore.swift`.
+/// breathing, steps and effort for the records on the phone. What mTOR writes is in `HealthStore.swift`.
 /// Which readings count, and on which day, is in `FuelCore/HealthDays.swift` and `FuelCore/BodyDays.swift`.
 final class HealthReader: Sendable {
     private let store = HKHealthStore()

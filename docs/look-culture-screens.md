@@ -8,7 +8,7 @@ Read `docs/look-culture.md` first: the idea, the pieces and the signal rules are
 
 ## Rules for building from these pictures
 
-1. The pictures set the shapes and where things sit. The words, buttons and what each screen does stay as the app has them today, with "Fuel" written as "mTOR".
+1. The pictures set the shapes and where things sit. The words, buttons and what each screen does stay as the app has them today.
 2. Colours and text sizes follow `docs/look.md` on the phone and `docs/watch-look.md` on the watch. Where a picture has a colour or size that those files do not list, use the nearest one they do list.
 3. The app has four tabs (Today, Foods, Train, Progress) and Settings is the gear on Today. The older pictures in `docs/look-culture/` show a Settings tab. The gear is right.
 4. A sheet stays a sheet.

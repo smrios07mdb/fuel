@@ -1,6 +1,6 @@
 {
-  "name": "Fuel",
-  "short_name": "Fuel",
+  "name": "mTOR",
+  "short_name": "mTOR",
   "description": "Manual meal, macro and weight log.",
   "start_url": "./",
   "scope": "./",

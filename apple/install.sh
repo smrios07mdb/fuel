@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds Fuel, signs it with your team and installs it on your iPhone and Apple
+# Builds mTOR, signs it with your team and installs it on your iPhone and Apple
 # Watch. Run it from any folder: bash apple/install.sh
 # With more than one iPhone or watch, name one: FUEL_IPHONE=<udid> FUEL_WATCH=<udid>
 set -euo pipefail
@@ -110,4 +110,4 @@ xcrun devicectl device install app --device "$PHONE" "$APP"
 echo "==> Installing on the watch"
 xcrun devicectl device install app --device "$WATCH" "$APP/Watch/FuelWatch.app"
 
-echo "Installed Fuel on the iPhone and the watch."
+echo "Installed mTOR on the iPhone and the watch."

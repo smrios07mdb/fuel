@@ -151,7 +151,7 @@ test('with no safety copy, the replace button is off until Back up now has worke
   await WAYS.erase.open(page);
   await button(page, 'Back up now').click();
   await expect(page.locator('#toast')).toHaveText('Backup saved');
-  expect((await page.evaluate(() => window.testShared)).name).toBe('fuel-backup-2030-01-15.json');
+  expect((await page.evaluate(() => window.testShared)).name).toBe('mtor-backup-2030-01-15.json');
   await button(page, 'Erase all data').click();
   await expect(sheet(page)).toBeHidden();
   await tab(page, 'Today');

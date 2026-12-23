@@ -85,7 +85,7 @@ public enum BodyDays {
     }
 
     /// `effort` is nil when the workout has no score. `estimated` is true when the score is Apple's guess, and
-    /// `fuel` when Fuel wrote the workout. Both are left out otherwise.
+    /// `fuel` when mTOR wrote the workout. Both are left out otherwise.
     public struct Workout: Codable, Equatable, Sendable {
         public var start, end: Double
         public var name: String

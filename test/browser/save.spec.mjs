@@ -45,7 +45,7 @@ test('with storage full, the bar shows and stays', async ({ context }) => {
   await page.getByRole('button', { name: 'Log food', exact: true }).first().click();
   await expect(page.locator('#sheet')).toBeVisible();
   await bar(page).getByRole('button', { name: 'Back up now' }).click();
-  await expect.poll(() => page.evaluate(() => window.testShared?.name)).toBe('fuel-backup-2030-01-15.json');
+  await expect.poll(() => page.evaluate(() => window.testShared?.name)).toBe('mtor-backup-2030-01-15.json');
   await page.getByRole('button', { name: 'Close' }).click();
   await expect(page.locator('#sheet')).toBeHidden();
   await expect(bar(page)).toContainText(NOT_SAVED);
@@ -104,7 +104,7 @@ test('damaged saved data is kept unchanged, and a snapshot brings the log back',
   await openBackup(page);
   await page.getByRole('button', { name: 'Save the unreadable file' }).click();
   await expect(page.locator('#toast')).toHaveText('File saved');
-  expect(await page.evaluate(() => window.testShared)).toEqual({ name: 'fuel-unreadable-2030-01-15.txt', text: DAMAGED });
+  expect(await page.evaluate(() => window.testShared)).toEqual({ name: 'mtor-unreadable-2030-01-15.txt', text: DAMAGED });
 });
 
 test('saving the unreadable file with nothing logged keeps offering the snapshot after a reload', async ({ context }) => {
@@ -143,8 +143,8 @@ test('with no copy kept, a download replaces nothing until the file is confirmed
 
   const download = page.waitForEvent('download');
   await bar(page).getByRole('button', { name: 'Save the unreadable file' }).click();
-  expect((await download).suggestedFilename()).toBe('fuel-unreadable-2030-01-15.txt');
-  await expect(bar(page)).toContainText('Do you have the file? Fuel could not keep a copy, so replacing the data cannot be undone.');
+  expect((await download).suggestedFilename()).toBe('mtor-unreadable-2030-01-15.txt');
+  await expect(bar(page)).toContainText('Do you have the file? mTOR could not keep a copy, so replacing the data cannot be undone.');
   expect(await stored(page, 'fuel.v1')).toBe(DAMAGED);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   const yes = bar(page).getByRole('button', { name: 'Yes, replace the data' });

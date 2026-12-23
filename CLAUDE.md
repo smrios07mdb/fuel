@@ -1,4 +1,6 @@
-# Fuel
+# mTOR
+
+The app is called mTOR. Fuel is its old name; the repo and the site address keep it.
 
 ## Commands
 

@@ -3,11 +3,11 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDisplayName</key>
-	<string>Fuel</string>
+	<string>mTOR</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>Fuel reads your weight, body fat, lean mass, energy burned and workouts to show them in your log. It reads your sleep, heart rate, breathing rate, wrist temperature, steps, VO2 max and workout effort to work out how rested you are and how hard your days are.</string>
+	<string>mTOR reads your weight, body fat, lean mass, energy burned and workouts to show them in your log. It reads your sleep, heart rate, breathing rate, wrist temperature, steps, VO2 max and workout effort to work out how rested you are and how hard your days are.</string>
 	<key>NSHealthUpdateUsageDescription</key>
-	<string>Fuel saves your food, weight and workouts to Health, so your other apps can use them.</string>
+	<string>mTOR saves your food, weight and workouts to Health, so your other apps can use them.</string>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UISupportedInterfaceOrientations</key>

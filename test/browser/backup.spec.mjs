@@ -79,7 +79,7 @@ test('a backup with two blocks gives an empty phone the same counts on every row
   await expect(page.locator('#app')).toContainText('This file holds your food, weight and training, including your programs. Keep it private.');
   await expect(page.locator('#app')).toContainText('Original files from your old trackers are not in it.');
   const file = await backUp(page);
-  expect(file.name).toBe('fuel-backup-2030-01-15.json');
+  expect(file.name).toBe('mtor-backup-2030-01-15.json');
   expect(JSON.parse(file.text)).toMatchObject({ format: 'fuel-backup', version: 2 });
   expect(file.text).not.toContain('sync');
   const mine = await counts(page), had = await data(page);
@@ -107,7 +107,7 @@ test('a backup with two blocks gives an empty phone the same counts on every row
   await emptyContext.close();
 });
 
-test('a made-up older Fuel file opens, the sheet says training stays, and it does', async ({ context }) => {
+test('a made-up older mTOR file opens, the sheet says training stays, and it does', async ({ context }) => {
   const page = await fullPhone(context);
   const training = (await data(page)).training;
   const older = await page.evaluate(() => {
@@ -156,14 +156,14 @@ test('a made-up Meso file of each block opens from the same button and lands in 
   expect((await data(page)).log).toEqual(food);
 });
 
-test('a backup from a newer Fuel is refused and nothing changes', async ({ context }) => {
+test('a backup from a newer mTOR is refused and nothing changes', async ({ context }) => {
   const page = await fullPhone(context);
   const newer = JSON.stringify({ ...JSON.parse((await backUp(page)).text), version: 3, weights: {} });
   const before = await stored(page);
   const copies = () => page.evaluate(() => idb('readonly', st => st.getAllKeys()).then(ks => ks.filter(k => !k.startsWith('auto-'))));
 
   await importFile(page, newer);
-  await expect(page.locator('#toast')).toHaveText('This backup is from a newer Fuel. Update Fuel, then try again.');
+  await expect(page.locator('#toast')).toHaveText('This backup is from a newer mTOR. Update mTOR, then try again.');
   await expect(sheet(page)).toBeHidden();
   expect(await stored(page)).toBe(before);
   expect(await copies()).toEqual([]);

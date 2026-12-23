@@ -108,8 +108,8 @@ public enum HealthDays {
 
     /// Burn is kept for finished days only, each with the number of hours that have active energy from the watch.
     /// The weight of a day is its first weigh-in, with its time, and the body fat and lean mass of that weigh-in.
-    /// What Fuel wrote itself is left out of those and of the workouts. It is not taken out of the energy
-    /// totals: energy the watch measured during a Fuel workout was still burned.
+    /// What mTOR wrote itself is left out of those and of the workouts. It is not taken out of the energy
+    /// totals: energy the watch measured during an mTOR workout was still burned.
     public static func reply(_ read: Readings, now: Date, calendar: Calendar) -> Reply {
         var days: [String: Day] = [:]
         func put(_ date: Date, _ set: (inout Day) -> Void) {

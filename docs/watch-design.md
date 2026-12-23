@@ -10,7 +10,7 @@ Screens: Today (day name, count, minutes, Start). Log a set (label "SET 2 OF 3",
 
 Controls: the crown changes the focused box, weight by the slot's step, reps by 1. Tap the other box to focus it. On Rest the crown adds or takes 15 s. Action button and Double Tap do the main button: Done, Skip rest, Start set. Rest starts by itself after Done; wrist tap at zero.
 
-Alone: a whole workout runs with the iPhone off. Sets save on the watch and to Apple Health. A sun chip "NOT SYNCED YET" on Today and "NOT SYNCED" on Done shows until the iPhone has them; no double entries. First run with no program: "No program yet. Open Fuel on your iPhone once, near the watch. After that the watch works alone."
+Alone: a whole workout runs with the iPhone off. Sets save on the watch and to Apple Health. A sun chip "NOT SYNCED YET" on Today and "NOT SYNCED" on Done shows until the iPhone has them; no double entries. First run with no program: "No program yet. Open mTOR on your iPhone once, near the watch. After that the watch works alone."
 
 Two looks with a switch in the watch's settings, until Sergio picks one. Black: ground #000000, card #221A47, line #4B4180, text #FFFFFF, muted #C3BCE0, focused box 4 pt lime border. Light: ground #FBF7FF, card #FFFFFF, ink #14102B borders 2 pt, muted #4A4563, focused box lime fill, buttons with a hard ink shadow. Both: lime #C6F432 next step and done, violet #5B2EFF rest ring, pink #FF9BDD heart rate and burn, sun #FFC736 not synced. Ink text on every colour.
 

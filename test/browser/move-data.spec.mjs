@@ -1,4 +1,4 @@
-// Bring in old data: made-up backups with the shape of the two Meso trackers' and of Fuel's, through the real screen.
+// Bring in old data: made-up backups with the shape of the two Meso trackers' and of mTOR's, through the real screen.
 import { readFileSync } from 'node:fs';
 import { test, expect, setUpPhone, tab, pasteLine, fill } from './phone.mjs';
 
@@ -165,7 +165,7 @@ test('the screen and the check fit a phone, with full-size buttons and one fille
   const small = scope => scope.locator('button').evaluateAll(list => list.filter(b => b.offsetParent && b.getBoundingClientRect().height < 44).length);
   await expect(page.locator('#app .btn.pri')).toHaveText(['Choose backups']);
   await choose(page, await threeFiles(page));
-  await expect(sheet(page)).toContainText('Your Fuel backup replaces the food and weight on this phone.');
+  await expect(sheet(page)).toContainText('Your mTOR backup replaces the food and weight on this phone.');
   await expect(sheet(page).locator('.btn.pri')).toHaveText(['Bring in my data']);
   expect(await fits()).toBe(true);
   expect(await small(sheet(page))).toBe(0);

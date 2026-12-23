@@ -57,7 +57,7 @@ private struct Notices: View {
                     .foregroundStyle(.yellow)
             }
             if watch.pack == nil {
-                Text("No program yet. Open Fuel on your iPhone once, near the watch. After that the watch works alone.")
+                Text("No program yet. Open mTOR on your iPhone once, near the watch. After that the watch works alone.")
             }
         } else {
             Text("The data on your watch could not be read. It is kept.")

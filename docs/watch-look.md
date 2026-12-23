@@ -2,7 +2,7 @@
 
 The look of mTOR on the Apple Watch. Sergio approved the five new screens on Dec 23, 2026 at 7:33 AM Eastern: food, meal logged with Undo, log weight, the Look switch with the waiting line, and the watch face. He approved the workout screens earlier (pull request 18). Building tasks copy this file and the pictures in `docs/watch/`. They do not invent a look. Every meal, exercise and number in the pictures is made up.
 
-Screens 4 to 7, the phone-away screens and the other workout screens are the design in `docs/watch-design.md`, unchanged: their pictures are the same files as in `docs/watch-design/`. Screens 1 to 3, 8 and 9 are new and follow the same rules. This file calls the app mTOR. The "No program yet" screen and `docs/watch-design.md` call it Fuel. The phone look in `docs/look.md` stays light only.
+Screens 4 to 7, the phone-away screens and the other workout screens are the design in `docs/watch-design.md`, unchanged: their pictures are the same files as in `docs/watch-design/`. Screens 1 to 3, 8 and 9 are new and follow the same rules. This file calls the app mTOR. The phone look in `docs/look.md` stays light only.
 
 The watch has two looks, Black and Light, with a switch on the Settings screen. Build both until Sergio picks one.
 
@@ -161,7 +161,7 @@ Exact text. Numbers and names are examples.
 | More | exercise name, "CABLE FLY" | "Skip set", "Swap", "Add set", "Pause", "End workout" | under the first four: "Undo after", "4 choices", "One more", "Stops clock" |
 | Superset | SUPERSET A 1/2 | "Done, next" with a tick before it | exercise name, "Then Lateral raise, no rest", "LB", "REPS" |
 | Warm-up | WARM-UP 1/2 | "Done" with a tick before it | exercise name, "Working sets start at 185", "LB", "REPS" |
-| No program yet | FUEL | "Try again" | "No program yet", "Open Fuel on your iPhone once, near the watch. After that the watch works alone." |
+| No program yet | mTOR | "Try again" | "No program yet", "Open mTOR on your iPhone once, near the watch. After that the watch works alone." |
 | Wrist down | REST | none | "1:24", "Next: 185 × 8" |
 | Settings | SETTINGS | "Black", "Light" | title "Look", chip "NOT SYNCED YET", "3 entries wait for your iPhone.", "They send when it is near." With 1 entry: "1 entry waits for your iPhone." |
 | Phone away, today | TODAY | "Start" | chip "NOT SYNCED YET", "2 workouts" |
