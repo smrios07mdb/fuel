@@ -1651,3 +1651,22 @@ test('Today shows the workout ticked on that date, the later of two, and none on
   app.run(`addSet(1, 'sofa-lift', true, 2); addSet(0, 'wobble-press', true, 3)`);
   assert.deepEqual(shown('2030-01-14'), ['made-up-a', 0, 0]);
 });
+
+test('with every day finished on an earlier date, Today shows no workout, and a program loaded then becomes current', async () => {
+  const app = openApp();
+  await loadProgram(app, PROGRAM_A);
+  setClock(app, '2030-01-15T12:00:00');
+  app.run(`(() => { const b = S.training.blocks['made-up-a'];
+    for (const { c, d } of trDays(b)) trDay(b, c, d).slots.forEach(({ exercise, sets }, slot) => {
+      for (let set = 0; set < sets; set++)
+        b.sets.push({ block: 'made-up-a', cycle: c, day: d, slot, set, exercise, name: exercise, weight: 20, reps: 9, done: true, date: '2030-01-10' });
+    }); save(); })()`);
+  assert.equal(app.run(`dayWorkout('2030-01-15')`), null);
+  await app.tap('tab', { t: 'today' });
+  assert.match(app.screen(), /Training program finished\./);
+  assert.doesNotMatch(app.screen(), /Workout done/);
+
+  await loadProgram(app, PROGRAM_B);
+  assert.equal(training(app).current, 'made-up-b');
+  assert.equal(app.json(`dayWorkout('2030-01-15')`).b, 'made-up-b');
+});

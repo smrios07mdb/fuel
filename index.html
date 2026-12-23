@@ -76,14 +76,14 @@ h1{font-size:var(--f-big);line-height:1.05;margin:0}
 .top>div:only-child{grid-column:1/-1}
 .top>h1{grid-column:1/-1}
 .datenav{display:flex;align-items:center;gap:10px;flex:none}
-.datenav .tick:not(.on){border-style:dashed}
-.datenav .tick.on{background:var(--lime)}
 .back{margin-bottom:12px}
 /* Today: the title row, the day's controls, then today's workout and the weight */
 .top.today{display:flex;flex-wrap:wrap;justify-content:space-between;margin-bottom:6px}
 .seg.daykind button{padding:0 10px;white-space:nowrap}
 .dayrow{display:flex;align-items:center;gap:10px;margin-bottom:12px}
 .dayrow .micro{flex:1;min-width:0;text-align:center}
+.dayrow .tick:not(.on){border-style:dashed}
+.dayrow .tick.on{background:var(--lime)}
 .workout,.weight,.noprog{margin-bottom:16px}
 .card.workout,.card.weight{padding:10px 14px 12px} /* tight, so the weight shows without scrolling */
 .whead{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:20px}
@@ -968,13 +968,14 @@ function okTraining(t){
   return isObj(t)&&keyed(t.blocks,block)&&Object.entries(t.blocks).every(([id,b])=>b.program.block===id&&(b.sets||[]).every(x=>x.block===id))
     &&(Object.keys(t.blocks).length?isStr(t.current)&&hasKey(t.blocks,t.current):t.current===null); // blocks mean one is current
 }
-/* a new block is added; the same block again gets the new program. Its logs are never touched */
+/* a new block is added; the same block again gets the new program. Its logs are never touched. The loaded block becomes
+   current when there is none, or when the current one is finished and this one has a day left */
 function addProgram(p){
   const old=hasKey(blocks(),p.block);
   undoable((old?'Program updated: ':'Block added: ')+p.name,()=>{
     const T=S.training||(S.training={current:null,blocks:{}});
     if(old)T.blocks[p.block].program=p;else T.blocks[p.block]={program:p,...newLogs()};
-    T.current=T.current||p.block;
+    if(!T.current||trOver(T.blocks[T.current])&&!trOver(T.blocks[p.block]))T.current=p.block;
   });
 }
 
@@ -1428,18 +1429,20 @@ function slotRows(k,s,es){ // a saved meal logged as a group shows as one row th
 }
 const GEAR='<button class="btn round gear" data-a="tab" data-t="settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></svg></button>';
 /* the workout Today shows for day k: the one with a set ticked that day. Without one, today shows the next unfinished
-   day of the current block, and a past day shows none */
+   day of the current block. A past day shows none, and so does today once every day of that block is done */
 function dayWorkout(k){
   const all=blocks();let hit=null;
   for(const[id,b]of Object.entries(all))for(const x of b.sets)
     if(x.done&&x.date===k&&b.program.cycles[x.cycle]&&trDay(b,x.cycle,x.day)&&(!hit||(x.at||0)>=hit.at))hit={b:id,c:x.cycle,d:x.day,at:x.at||0};
   if(hit)return hit;
   const id=k===today()&&S.training&&S.training.current;
-  return id?{b:id,...trStart(all[id])}:null;
+  return id&&!trOver(all[id])?{b:id,...trStart(all[id])}:null;
 }
 function workoutSec(k){ // {html, open: its button is the next thing to do}
-  if(!Object.keys(blocks()).length)return {open:false,html:k===today()?'<div class="card noprog"><span>No training program yet.</span><button class="btn sm" data-a="loadProgram">Load program</button></div><input type="file" id="progfile" accept="application/json,.json" style="display:none">':''};
-  const v=dayWorkout(k);if(!v)return {open:false,html:''};
+  const none={open:false,html:''};
+  const load=text=>({open:false,html:`<div class="card noprog"><span>${text}</span><button class="btn sm" data-a="loadProgram">Load program</button></div><input type="file" id="progfile" accept="application/json,.json" style="display:none">`});
+  if(!Object.keys(blocks()).length)return k===today()?load('No training program yet.'):none;
+  const v=dayWorkout(k);if(!v)return k===today()&&trOver(blocks()[S.training.current])?load('Training program finished.'):none;
   const b=blocks()[v.b],list=trSlots(b,v.c,v.d),dashes=[];
   for(const q of list)for(let i=0;i<q.rows;i++){const on=!!(q.logs[i]&&q.logs[i].done);if(on||!q.skip)dashes.push(on)} // a skipped exercise keeps only what was ticked
   const done=trDone(list),did=dashes.filter(Boolean).length,exercises=list.filter(q=>!q.skip||q.done).length;
@@ -1924,6 +1927,7 @@ const trSlots=(b,c,d)=>trUnits(b,c,d).flat().map(s=>trSlot(b,c,d,s)); // in the 
 const trDone=list=>list.every(x=>x.skip||x.done>=x.need);
 const trTicked=list=>list.reduce((n,x)=>n+x.done,0); // every set ticked, also in an exercise skipped partway
 const trOpen=(b,x)=>!trDone(trSlots(b,x.c,x.d));
+const trOver=b=>!trDays(b).some(x=>trOpen(b,x)); // no day left to do
 function trStart(b){ // the workout in progress, or the first unfinished day after the furthest one trained
   const days=trDays(b),last=days.reduce((n,x,i)=>b.sets.some(y=>y.done&&y.cycle===x.c&&y.day===x.d)?i:n,0);
   return days.slice(last).find(x=>trOpen(b,x))||days.find(x=>trOpen(b,x))||days[days.length-1];

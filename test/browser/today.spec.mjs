@@ -1,7 +1,7 @@
 // Today answers three things: what is left to eat, today's workout and the weight. All data here is made up.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { test, expect, setUpPhone, tab, fill } from './phone.mjs';
+import { test, expect, setUpPhone, tab, fill, pasteLine } from './phone.mjs';
 
 const PROGRAM = readFileSync(new URL('made-up-program.json', import.meta.url), 'utf8');
 const TUE = '2030-01-15', MON = '2030-01-14', SUN = '2030-01-13';
@@ -143,6 +143,47 @@ test('a finished workout says so, leaves the food day open and hands the filled 
 
   await workout(page).getByRole('button', { name: 'See workout' }).click();
   await expect(title(page)).toHaveText('Kitchen day');
+});
+
+test('the day-complete tick is dashed until the day is marked complete, then lime', async ({ context }) => {
+  const page = await setUpPhone(context);
+  await pasteLine(page);
+  await hideToast(page);
+  const complete = page.locator('.dayrow .tick');
+  await expect(complete).toHaveCSS('border-top-style', 'dashed');
+  await expect(complete).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await complete.click();
+  await expect(complete).toHaveCSS('background-color', 'rgb(198, 244, 50)');
+  await expect(complete).toHaveCSS('border-top-style', 'solid');
+});
+
+test('with every day of the program done earlier, Today says so, and the next one loaded takes over', async ({ context }) => {
+  const page = await setUpPhone(context);
+  await loadProgram(page);
+  await page.evaluate(() => {
+    const b = S.training.blocks['made-up-a'];
+    for (const { c, d } of trDays(b)) trDay(b, c, d).slots.forEach(({ exercise, sets }, slot) => {
+      for (let set = 0; set < sets; set++)
+        b.sets.push({ block: 'made-up-a', cycle: c, day: d, slot, set, exercise, name: exercise, weight: 20, reps: 9, done: true, date: '2030-01-14' });
+    });
+    save();
+    render();
+  });
+  await expect(workout(page)).toHaveCount(0);
+  const row = page.locator('.noprog');
+  await expect(row).toContainText('Training program finished.');
+  expect(await filled(page)).toHaveLength(1);
+  // the date it was done on still shows it
+  await page.getByRole('button', { name: 'Previous day' }).click();
+  await expect(workout(page).locator('.chip.lime')).toHaveText('Workout done');
+  await expect(row).toHaveCount(0);
+  await page.getByRole('button', { name: 'Next day' }).click();
+
+  const chooser = page.waitForEvent('filechooser');
+  await row.getByRole('button', { name: 'Load program' }).click();
+  await (await chooser).setFiles(fileURLToPath(new URL('made-up-program-2.json', import.meta.url)));
+  await expect(workout(page).locator('h2')).toHaveText('Garden day');
+  await expect(row).toHaveCount(0);
 });
 
 test('a past day shows the workout done on that date, and none if there was none', async ({ context }) => {
