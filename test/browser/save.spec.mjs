@@ -107,6 +107,49 @@ test('damaged saved data is kept unchanged, and a snapshot brings the log back',
   expect(await page.evaluate(() => window.testShared)).toEqual({ name: 'fuel-unreadable-2030-01-15.txt', text: DAMAGED });
 });
 
+test('saving the unreadable file with nothing logged keeps offering the snapshot after a reload', async ({ context }) => {
+  const page = await damagedPhone(context);
+  await bar(page).getByRole('button', { name: 'Save the unreadable file' }).click();
+  await expect(bar(page)).toBeHidden();
+  const offer = page.getByText(/No data here yet\. A snapshot from .* exists\./);
+  await expect(offer).toBeVisible();
+  await page.reload();
+  await expect(offer).toBeVisible();
+  await page.getByRole('button', { name: 'Restore it' }).click();
+  await page.locator('#sheet').getByRole('button', { name: 'Replace my data' }).click();
+  await expect(entry(page)).toHaveCount(1);
+  await expect(offer).toBeHidden();
+});
+
+test('with no copy kept, a download replaces nothing until the file is confirmed', async ({ context }) => {
+  // Storage refuses any copy of the damaged text, as when the text is too large.
+  await context.addInitScript(text => {
+    const real = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, v) {
+      if (k.startsWith('fuel.v1.unreadable') && v === text) throw new Error('full');
+      real.call(this, k, v);
+    };
+  }, DAMAGED);
+  const page = await setUpPhone(context);
+  await page.evaluate(text => localStorage.setItem('fuel.v1', text), DAMAGED);
+  await page.reload();
+  await page.evaluate(() => { window.File = function () { throw new Error('no file sharing'); }; });
+
+  const download = page.waitForEvent('download');
+  await bar(page).getByRole('button', { name: 'Save the unreadable file' }).click();
+  expect((await download).suggestedFilename()).toBe('fuel-unreadable-2030-01-15.txt');
+  await expect(bar(page)).toContainText('Do you have the file? Fuel could not keep a copy, so replacing the data cannot be undone.');
+  expect(await stored(page, 'fuel.v1')).toBe(DAMAGED);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  const yes = bar(page).getByRole('button', { name: 'Yes, replace the data' });
+  expect((await yes.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  await page.screenshot({ path: process.env.SHOT || 'test-results/confirm.png' });
+
+  await yes.click();
+  await expect(bar(page)).toBeHidden();
+  expect(await stored(page, 'fuel.v1')).not.toBe(DAMAGED);
+});
+
 test('saving the unreadable file ends the notice and keeps the new data and the old snapshot', async ({ context }) => {
   const page = await damagedPhone(context);
   await pasteLine(page);

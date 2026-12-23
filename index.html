@@ -498,8 +498,9 @@ function seed(){
 let S,fresh=false,snapT=0;
 /* saved data that cannot be read is copied to its own name and never written over.
    bad = {text, k: the name it is kept under, or null if storage refused the copy}, while the bar offers it */
-const BAD=LS+'.unreadable', BAD_OPEN=BAD+'.open', BAD_DAY=BAD+'.day';
-let bad=null,badDay='',barHtml='';
+const BAD=LS+'.unreadable', BAD_OPEN=BAD+'.open', BAD_DAY=BAD+'.day', BAD_SINCE=BAD+'.since', BAD_OFFER=BAD+'.offer';
+let bad=null,badDay='',badSince='',barHtml=''; // the last and the first day unreadable data was found
+function markBadDays(){try{localStorage.setItem(BAD_DAY,badDay);localStorage.setItem(BAD_SINCE,badSince)}catch(e){}}
 function keepAside(text){
   try{
     let k=BAD,old;
@@ -522,10 +523,12 @@ function load(){
     S=seed();
     if(raw===null)fresh=true;
     else{ // nothing is saved over it until there is a change
-      bad={text:raw,k:keepAside(raw)};badDay=today();try{localStorage.setItem(BAD_DAY,badDay)}catch(e){}
+      bad={text:raw,k:keepAside(raw)};
+      try{badSince=localStorage.getItem(BAD_SINCE)||localStorage.getItem(BAD_DAY)||''}catch(e){}
+      badDay=today();badSince=badSince||badDay;markBadDays();
     }
   }
-  try{badDay=badDay||localStorage.getItem(BAD_DAY)||''}catch(e){}
+  try{badDay=badDay||localStorage.getItem(BAD_DAY)||'';badSince=badSince||localStorage.getItem(BAD_SINCE)||badDay}catch(e){}
   if(!bad&&open){const text=localStorage.getItem(open);if(text!==null)bad={text,k:open}} // still unanswered from an earlier open
   normalize(S);
   if(fresh)save();
@@ -551,7 +554,8 @@ function save(){
 function showBar(){ // stays until a save works, or the unreadable data is dealt with
   const part=(text,a,b)=>`<div><p>${text}</p><div class="btns">${btn(a,0,1)}${btn(b,0,1)}</div></div>`;
   const h=(save.ok===false?part('Not saved. Your last change is only on this screen.',['Try again','data-a="retry"'],['Back up now','data-a="export"']):'')
-    +(bad?part('Your saved data could not be read. It has been kept.',['Restore a snapshot','data-a="snaps"'],['Save the unreadable file','data-a="saveBad"']):'');
+    +(!bad?'':bad.ask&&!bad.k?part('Do you have the file? Fuel could not keep a copy, so replacing the data cannot be undone.',['Yes, replace the data','data-a="badOk"'],['Save the unreadable file','data-a="saveBad"'])
+      :part('Your saved data could not be read. It has been kept.',['Restore a snapshot','data-a="snaps"'],['Save the unreadable file','data-a="saveBad"']));
   if(h===barHtml)return; // unchanged buttons stay put, so a tap on one still lands
   barHtml=h;$('#bar').innerHTML=h;document.body.classList.toggle('barred',!!h);
 }
@@ -861,7 +865,9 @@ let held=''; // a safety copy kept but not yet certain: no clean-up counts it, s
 async function prune(){
   const unread=bad,all=(await snapList()).filter(x=>x.k!==held),drop=unread?all.filter(x=>x.k.startsWith('new-')).slice(SNAP_AUTO)
     :all.filter(x=>x.why).slice(SNAP_PRE).concat(all.filter(x=>!x.why).slice(SNAP_AUTO));
-  if(drop.length)await idb('readwrite',st=>{drop.forEach(x=>st.delete(x.k))});
+  // the newest automatic snapshot from before unreadable data is the way back to the old log: no clean-up takes it
+  const back=[badSince,badDay].filter(Boolean).map(d=>all.find(x=>x.k.startsWith('auto-')&&x.k.slice(5)<=d)),out=drop.filter(x=>!back.includes(x));
+  if(out.length)await idb('readwrite',st=>{out.forEach(x=>st.delete(x.k))});
 }
 async function snapshot(){ // the automatic one, once a day
   if(!hasData())return;
@@ -889,6 +895,17 @@ async function snapInfo(){
   const el=$('#snapinfo');if(el)el.innerHTML=snapKv();
 }
 const snapWhen=x=>shortDate(ymd(new Date(x.t)))+', '+new Date(x.t).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+/* the notice ends without a restore: what is on screen is saved, and the snapshots are still pointed to. With
+   nothing logged, Today keeps offering one, over reloads too, until it is restored or dismissed */
+const olderSnap=sn=>sn.find(x=>!x.k.startsWith('new-'))||sn[0]; // from before the damage, if there is one
+function dropOffer(){ui.recover=null;try{localStorage.removeItem(BAD_OFFER)}catch(e){}}
+async function endBad(){
+  closeBad();save();markBadDays();render(); // marked again: the small text just saved may have made the room
+  let sn=[];try{sn=await snapList()}catch(e){}
+  const offer=sn.length>0&&!hasData();
+  if(offer){ui.recover=olderSnap(sn);try{localStorage.setItem(BAD_OFFER,'1')}catch(e){}render()}
+  toast(offer||!sn.length?'File saved':'File saved. Snapshots are on the Backup screen.');
+}
 function restoreSnap(rec){
   const next=readData(rec.data);if(!next)return toast(BAD_FILE);
   askReplace({next,why:'before restore',title:'Restore a snapshot',micro:'Snapshot from '+snapWhen(rec),
@@ -1056,7 +1073,7 @@ async function doReplace(){
   }
   rep=null;
   const back=r.erase||hasOwn()?keep():null;
-  S=r.next;if(save())closeBad();if(r.after)r.after();closeSheet();render();done(r.msg(),back);
+  S=r.next;if(save()){closeBad();dropOffer()}if(r.after)r.after();closeSheet();render();done(r.msg(),back);
 }
 
 /* undo: a copy of everything, taken before a change */
@@ -2877,10 +2894,12 @@ let armed=null;
 const weightRange=()=>`Enter a weight from ${Math.ceil(toDisp(25))} to ${Math.floor(toDisp(320))} ${wUnit()}.`;
 function twoTap(el,key,label){if(armed===key){armed=null;return true}armed=key;el.dataset.orig=el.textContent;el.dataset.armed='1';el.textContent=label;setTimeout(()=>{if(armed===key){armed=null;if(el.isConnected){delete el.dataset.armed;el.textContent=el.dataset.orig}}},3000);return false}
 
-async function shareFile(name,text,type){ // share sheet on the phone, a download elsewhere; false if the sheet was dismissed
+/* share sheet on the phone, a download elsewhere. 'shared' once a share really finished, 'download' when a download
+   was only started (it can still be cancelled), false if the sheet was dismissed */
+async function shareFile(name,text,type){
   const blob=new Blob([text],{type});
-  try{const file=new File([blob],name,{type});if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file]});return true}}catch(e){if(e&&e.name==='AbortError')return false}
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();return true;
+  try{const file=new File([blob],name,{type});if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file]});return 'shared'}}catch(e){if(e&&e.name==='AbortError')return false}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();return 'download';
 }
 
 /* ---------- actions ---------- */
@@ -3002,7 +3021,7 @@ const A={
   snaps(){openSnaps()},
   snapRestore(d){const rec=(ui.snaps||[]).find(x=>x.k===d.k);if(rec)restoreSnap(rec)},
   recover(){if(ui.recover)restoreSnap(ui.recover)},
-  recoverNo(){ui.recover=null;render()},
+  recoverNo(){dropOffer();render()},
   editMeal(d){openMeal(S.meals.find(m=>m.id===d.id))},
   mealAdd(){syncMeal();openPicker('meal',null,'foods')},
   mealRm(d){syncMeal();const m=ctx.meal,[gone]=m.items.splice(+d.i,1);drawMeal();toast(food(gone.foodId).name+' removed',()=>{syncMeal();m.items.splice(+d.i,0,gone);drawMeal()})},
@@ -3054,10 +3073,14 @@ const A={
   },
   async saveBad(d){ // once the text is in a file it is safe: the notice ends and what is on screen is saved
     const k=d.k,i=keptKeys().indexOf(k),text=k?localStorage.getItem(k):bad.text;
-    if(!await shareFile('fuel-unreadable-'+today()+(i>0?'-'+(i+1):'')+'.txt',text,'text/plain'))return;
-    if(bad&&(!k||k===bad.k)){closeBad();save();render()}
-    toast('File saved');
+    const how=await shareFile('fuel-unreadable-'+today()+(i>0?'-'+(i+1):'')+'.txt',text,'text/plain');
+    if(!how)return;
+    if(!bad||(k&&k!==bad.k))return toast('File saved');
+    // with no copy kept on this phone, only a finished share proves the file exists. A download is asked about
+    if(!bad.k&&how!=='shared'){bad.ask=true;return showBar()}
+    await endBad();
   },
+  async badOk(){if(bad&&bad.ask)await endBad()},
   delBad(d,el){
     if(!twoTap(el,'delBad','Tap again. This cannot be undone'))return;
     keptKeys().forEach(k=>localStorage.removeItem(k));
@@ -3222,7 +3245,8 @@ if('ResizeObserver' in window)new ResizeObserver(()=>document.documentElement.st
 if('ResizeObserver' in window)new ResizeObserver(()=>document.documentElement.style.setProperty('--rest',$('#rest').offsetHeight+8+'px')).observe($('#rest'));
 if(window.addEventListener)window.addEventListener('resize',()=>{if(ui.tab==='progress'&&chartWidth()!==chartW)render()}); // the chart is drawn at its real width
 (navigator.storage&&navigator.storage.persist?navigator.storage.persist().catch(()=>{}):Promise.resolve()).then(snapInfo);
-if(fresh)snapList().then(sn=>{if(sn.length&&!hasData()){ui.recover=sn[0];if(ui.tab==='today'&&!document.body.classList.contains('sheet'))render()}}).catch(()=>{});
+let offered=false;try{offered=!!localStorage.getItem(BAD_OFFER);if(offered&&hasData()){dropOffer();offered=false}}catch(e){}
+if(fresh||offered)snapList().then(sn=>{if(sn.length&&!hasData()){ui.recover=offered?olderSnap(sn):sn[0];if(ui.tab==='today'&&!document.body.classList.contains('sheet'))render()}}).catch(()=>{});
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
