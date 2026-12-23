@@ -2,7 +2,7 @@
 // No dependencies. Run: node --test test/app.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -57,8 +57,8 @@ function memoryDb() {
 }
 
 // Opens the app. Passing the same storage again is a reload on the same phone. Give fuelFiles for the iPhone app,
-// where the data is in files on the phone.
-function openApp(localStorage = memoryStorage(), indexedDB = undefined, fuelFiles = undefined) {
+// where the data is in files on the phone, and fuelWatch, where the watch's entries wait.
+function openApp(localStorage = memoryStorage(), indexedDB = undefined, fuelFiles = undefined, fuelWatch = undefined) {
   const listeners = {}, elements = new Map(), app = { localStorage, clipboard: '', shared: null, reading: null };
   const element = () => {
     const classes = new Set();
@@ -88,7 +88,7 @@ function openApp(localStorage = memoryStorage(), indexedDB = undefined, fuelFile
       hidden: false, body: element(), querySelector: find, querySelectorAll: () => [], createElement: element,
       addEventListener: (type, fn) => (listeners[type] ||= []).push(fn),
     },
-    window: { scrollTo() {}, ...(fuelFiles && { fuelFiles }) },
+    window: { scrollTo() {}, ...(fuelFiles && { fuelFiles }), ...(fuelWatch && { fuelWatch }) },
     location: { protocol: 'file:' },
     navigator: {
       clipboard: { readText: async () => app.clipboard },
@@ -2259,4 +2259,277 @@ test('in the iPhone app a damaged file is kept beside the data and not written o
   assert.equal(files.getItem('fuel.v1.unreadable'), damaged);
   assert.deepEqual(rounded(todayTotals(app)), LINES_TOTAL);
   assert.equal(app.localStorage.getItem('fuel.v1.unreadable'), null);
+});
+
+/* ---------- the watch (docs/watch-sync.md) ---------- */
+// The iPhone app gives the page window.fuelWatch: the inbox of entries from the watch, and where the pack goes.
+// This stand-in keeps an entry until the page says its id is in. All entries here are made up.
+function phoneInbox() {
+  const phone = {
+    inbox: [], packs: [], told: [], stopped: false,
+    deliver(...entries) { this.inbox.push(...entries.map(e => typeof e === 'string' ? e : JSON.stringify(e))); },
+    waiting() { return [...this.inbox]; },
+    added(ids) {
+      if (this.stopped) return; // the app was stopped before it could drop them or tell the watch
+      this.told.push(...ids);
+      this.inbox = this.inbox.filter(text => !ids.includes(JSON.parse(text).id));
+    },
+    pack(text) { if (!this.stopped) this.packs.push(JSON.parse(text)); },
+    lastPack() { return this.packs.at(-1); },
+  };
+  return phone;
+}
+const watchApp = (phone, storage = memoryStorage()) => openApp(storage, undefined, undefined, phone);
+const arrive = (app, phone, ...entries) => { phone.deliver(...entries); app.run('window.fuelArrived()'); };
+const ENTRIES = JSON.parse(read('apple/FuelCore/Tests/FuelCoreTests/Fixtures/entries.json'));
+const tapTime = (day, time) => new Date(day + 'T' + time).getTime();
+const entryOf = (id, day, time, kind, rest) => ({ format: 'fuel-entry', version: 1, id, at: tapTime(day, time), day, kind, ...rest });
+const meal = (id, day, time = '12:00', kcal = 400) => entryOf(id, day, time, 'meal',
+  { slot: 'Lunch', items: [{ foodId: 'madeup1', name: 'Test stew', g: 300, kcal, p: 30, c: 40, f: 12 }] });
+const KEY = { block: 'made-up-a', cycle: 0, day: 0, slot: 0, set: 0, exercise: 'wobble-press' };
+const setEntry = (id, day, time, key = {}, weight = 11.34, reps = 9) =>
+  entryOf(id, day, time, 'set', { key: { ...KEY, ...key }, name: 'Wobble press', weight, reps });
+const sets = app => app.json("S.training.blocks['made-up-a'].sets");
+const mealsOn = (app, day) => app.json(`entries('${day}')`);
+async function watchWithProgram(phone = phoneInbox(), storage = memoryStorage()) {
+  const app = watchApp(phone, storage);
+  await loadProgram(app, PROGRAM_A);
+  return app;
+}
+// what every kind of entry leaves behind, without the random ids
+const synced = app => app.json(`{log:S.log['2030-01-01'].entries.map(e=>[e.name,e.kcal,e.group,e.from]),weights:S.weights,
+  sets:S.training.blocks['made-up-a'].sets.map(x=>[x.set,x.done,x.weight,x.reps,x.date]).sort((a,z)=>a[0]-z[0]),
+  skips:S.training.blocks['made-up-a'].skips,times:S.training.blocks['made-up-a'].times,ids:Object.keys(S.synced).sort()}`);
+const SYNCED = {
+  log: [['Test stew', 400, 'Made-up bowl', 'a1'], ['Test bread', 120, 'Made-up bowl', 'a1']],
+  weights: {},
+  sets: [[0, true, 11.34, 9, '2030-01-01'], [1, false, null, 8, null]],
+  skips: { '0|0|1': true },
+  times: { '0|0': { start: 1893502920000, end: 1893503160000, from: 'a7', health: true } },
+  ids: ['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8'],
+};
+
+test('watch entries of every kind, delivered twice, out of order and after a restart, each show once', async () => {
+  const phone = phoneInbox(), app = await watchWithProgram(phone);
+  arrive(app, phone, ...[...ENTRIES].reverse(), ...ENTRIES);
+  assert.deepEqual(synced(app), SYNCED);
+  assert.deepEqual(phone.inbox, [], 'all are in, so the inbox is empty');
+  assert.deepEqual([...new Set(phone.told)].sort(), SYNCED.ids);
+
+  arrive(app, phone, ...ENTRIES);
+  assert.deepEqual(synced(app), SYNCED);
+  const again = watchApp(phone, app.localStorage);
+  arrive(again, phone, ...ENTRIES);
+  assert.deepEqual(synced(again), SYNCED);
+  assert.deepEqual(phone.inbox, []);
+});
+
+test('one at a time and newest first, the entries end the same', async () => {
+  const phone = phoneInbox(), app = await watchWithProgram(phone);
+  for (const e of [...ENTRIES].reverse()) arrive(app, phone, e);
+  assert.deepEqual(synced(app), SYNCED);
+});
+
+test('a set and a meal added a day late keep the day they were done', async () => {
+  const phone = phoneInbox(), app = await watchWithProgram(phone);
+  assert.notEqual(app.run('today()'), '2020-03-02');
+  arrive(app, phone, setEntry('b1', '2020-03-02', '18:00'), meal('b2', '2020-03-02'));
+  assert.deepEqual(sets(app).map(x => [x.date, x.at]), [['2020-03-02', tapTime('2020-03-02', '18:00')]]);
+  assert.equal(mealsOn(app, '2020-03-02').length, 1);
+  assert.equal(app.json('entries(today())').length, 0);
+  assert.equal(app.run("tickedOn('2020-03-02')"), true);
+});
+
+test('a workout past midnight keeps one date, also when the set before midnight arrives last', async () => {
+  const phone = phoneInbox(), app = await watchWithProgram(phone);
+  arrive(app, phone, setEntry('b1', '2020-03-03', '00:10', { set: 1 }));
+  arrive(app, phone, setEntry('b2', '2020-03-02', '23:50'));
+  assert.deepEqual(sets(app).sort((a, b) => a.set - b.set).map(x => x.date), ['2020-03-02', '2020-03-02']);
+  assert.deepEqual(app.json("S.training.blocks['made-up-a'].times['0|0']"),
+    { start: tapTime('2020-03-02', '23:50'), end: tapTime('2020-03-03', '00:10') });
+});
+
+test('the app stopped between adding and confirming loses nothing and doubles nothing', async () => {
+  const phone = phoneInbox(), app = await watchWithProgram(phone);
+  phone.stopped = true;
+  arrive(app, phone, meal('c1', '2030-01-01'), setEntry('c2', '2030-01-01', '13:00'));
+  assert.equal(phone.inbox.length, 2, 'not confirmed, so still waiting');
+  assert.equal(mealsOn(app, '2030-01-01').length, 1);
+
+  phone.stopped = false;
+  const again = watchApp(phone, app.localStorage);
+  assert.equal(mealsOn(again, '2030-01-01').length, 1);
+  assert.equal(sets(again).length, 1);
+  assert.deepEqual(phone.inbox, []);
+  assert.deepEqual(phone.told.sort(), ['c1', 'c2']);
+  assert.deepEqual(phone.lastPack().added.sort(), ['c1', 'c2'], 'the pack tells the watch');
+});
+
+test('an entry is not confirmed until the save worked', async () => {
+  const phone = phoneInbox(), files = memoryStorage();
+  let full = false;
+  const disk = { ...files, setItem: (k, v) => { if (full) throw new Error('full'); files.setItem(k, v); } };
+  const app = openApp(memoryStorage(), undefined, disk, phone);
+  const packs = phone.packs.length;
+  full = true;
+  arrive(app, phone, meal('d1', '2030-01-01'));
+  app.run('window.fuelArrived()');
+  assert.deepEqual(phone.told, []);
+  assert.equal(phone.inbox.length, 1);
+  assert.equal(phone.packs.length, packs, 'no pack shows what the file does not hold');
+
+  full = false;
+  app.run('window.fuelArrived()');
+  assert.deepEqual(phone.told, ['d1']);
+  assert.equal(mealsOn(openApp(memoryStorage(), undefined, files), '2030-01-01').length, 1);
+});
+
+test('a synced meal that was deleted stays deleted when the watch sends it again', async () => {
+  const phone = phoneInbox(), app = watchApp(phone);
+  const today = app.run('today()'), e = meal('e1', today);
+  arrive(app, phone, e);
+  await app.tap('editEntry', { id: mealsOn(app, today)[0].id });
+  await app.tap('entryDel');
+  assert.equal(mealsOn(app, today).length, 0);
+  arrive(app, phone, e);
+  assert.equal(mealsOn(app, today).length, 0);
+  assert.equal(mealsOn(watchApp(phone, app.localStorage), today).length, 0);
+  assert.deepEqual(phone.inbox, []);
+});
+
+test('an entry from a newer watch app is kept, changes nothing and says to update', async () => {
+  const phone = phoneInbox(), app = watchApp(phone);
+  const before = app.localStorage.getItem('fuel.v1'), newer = { ...meal('f1', app.run('today()')), version: 2 };
+  arrive(app, phone, newer);
+  assert.equal(app.localStorage.getItem('fuel.v1'), before);
+  assert.deepEqual(phone.inbox, [JSON.stringify(newer)]);
+  assert.deepEqual(phone.told, []);
+  assert.match(app.screen(), /Update mTOR on your iPhone/);
+  await app.tap('tab', { t: 'settings' });
+  await app.tap('sp', { p: 'backup' });
+  assert.match(app.screen(), /From your watch/);
+  assert.match(app.screen(), /1 entry not added\. Update mTOR on your iPhone/);
+});
+
+test('the same set logged on both sides ends with the later one', async () => {
+  const phone = phoneInbox(), app = await watchWithProgram(phone);
+  await app.tap('tab', { t: 'train' });
+  await app.tap('trTick', { s: '0', i: '0' });
+  const mine = sets(app)[0];
+  arrive(app, phone, setEntry('g1', '2020-03-02', '18:00', {}, 40, 3));
+  assert.deepEqual(sets(app), [mine], 'the older watch set changes nothing');
+
+  await app.tap('trTick', { s: '0', i: '0' }); // unticked on the phone, later than the watch's tick
+  arrive(app, phone, setEntry('g2', '2020-03-02', '18:00', {}, 40, 3));
+  assert.equal(sets(app)[0].done, false, 'an older tick does not come back');
+
+  arrive(app, phone, { ...setEntry('g3', '2030-01-01', '18:00', {}, 40, 3), at: Date.now() + 1000 });
+  assert.deepEqual([sets(app)[0].done, sets(app)[0].weight, sets(app)[0].reps], [true, 40, 3]);
+});
+
+test('a set for a slot the program no longer has goes with the sets that are not in this program', async () => {
+  const phone = phoneInbox(), app = await watchWithProgram(phone);
+  arrive(app, phone, setEntry('h1', '2030-01-01', '18:00', { slot: 7 }));
+  assert.equal(sets(app).length, 0);
+  assert.deepEqual(app.json("S.training.blocks['made-up-a'].unfit.map(x=>[x.slot,x.weight,x.done,x.date])"), [[7, 11.34, true, '2030-01-01']]);
+  assert.deepEqual(phone.inbox, []);
+  assert.ok(app.run('readData(madeBackup())'), 'and the backup still opens');
+});
+
+test('an entry for a block this phone does not have waits, is listed, and is added with its program', async () => {
+  const phone = phoneInbox(), app = watchApp(phone);
+  arrive(app, phone, setEntry('i1', '2030-01-01', '18:00'));
+  assert.equal(phone.inbox.length, 1);
+  await app.tap('tab', { t: 'settings' });
+  await app.tap('sp', { p: 'backup' });
+  assert.match(app.screen(), /1 entry not added\. For a training program this phone does not have/);
+  assert.match(app.screen(), /Wobble press/);
+  await loadProgram(app, PROGRAM_A);
+  assert.equal(sets(app).length, 1);
+  assert.deepEqual(phone.inbox, []);
+});
+
+test('Undo on the watch drops an entry not added yet, and takes back one that was', async () => {
+  const phone = phoneInbox(), app = watchApp(phone);
+  app.run("S.weights['2030-01-01']=80;save()");
+  const undo = (id, of) => entryOf(id, '2030-01-01', '12:30', 'undo', { of });
+  // together, and the undo before its meal
+  arrive(app, phone, meal('j1', '2030-01-01'), undo('j2', 'j1'));
+  arrive(app, phone, undo('j4', 'j3'));
+  arrive(app, phone, meal('j3', '2030-01-01'));
+  assert.equal(mealsOn(app, '2030-01-01').length, 0);
+  assert.deepEqual(phone.inbox, []);
+
+  arrive(app, phone, meal('j5', '2030-01-01'), entryOf('j6', '2030-01-01', '12:00', 'weight', { kg: 81 }));
+  assert.equal(app.run("S.weights['2030-01-01']"), 81);
+  arrive(app, phone, undo('j7', 'j5'), undo('j8', 'j6'));
+  assert.equal(mealsOn(app, '2030-01-01').length, 0);
+  assert.equal(app.run("S.weights['2030-01-01']"), 80);
+});
+
+test('a weight typed on the phone after the watch’s stands', async () => {
+  const phone = phoneInbox(), app = watchApp(phone);
+  app.run("S.weights['2020-03-02']=80;S.weighed={'2020-03-02':{at:" + tapTime('2020-03-02', '12:00') + '}};save()');
+  arrive(app, phone, entryOf('k1', '2020-03-02', '07:00', 'weight', { kg: 82 }));
+  assert.equal(app.run("S.weights['2020-03-02']"), 80);
+  arrive(app, phone, entryOf('k2', '2020-03-02', '19:00', 'weight', { kg: 79 }));
+  assert.equal(app.run("S.weights['2020-03-02']"), 79);
+});
+
+test('the backup carries what was added, and watch entries can be dropped after older data comes back', async () => {
+  const phone = phoneInbox(), app = watchApp(phone);
+  const older = app.run('madeBackup()');
+  arrive(app, phone, meal('l1', app.run('today()')));
+  assert.deepEqual(Object.keys(JSON.parse(app.run('madeBackup()')).synced), ['l1']);
+
+  await app.tap('tab', { t: 'settings' });
+  await app.tap('sp', { p: 'backup' });
+  assert.doesNotMatch(app.screen(), /From your watch/);
+  await importFile(app, older);
+  await app.tap('sp', { p: 'backup' });
+  assert.match(app.screen(), /You brought back older data/);
+
+  app.run('dropWatch()');
+  assert.ok(phone.lastPack().dropBefore > 0, 'the pack tells the watch');
+  arrive(app, phone, { ...meal('l2', app.run('today()')), at: Date.now() - 60000 });
+  assert.equal(app.json('entries(today())').length, 0);
+  assert.deepEqual(phone.inbox, []);
+  assert.doesNotMatch(app.screen(), /You brought back older data/);
+});
+
+test('nothing is added while data is being replaced, so the watch’s entries are not replaced with it', async () => {
+  const phone = phoneInbox(), app = watchApp(phone);
+  const older = app.run('madeBackup()');
+  await app.tap('tab', { t: 'settings' });
+  await app.tap('sp', { p: 'backup' });
+  await pickFile(app, older);
+  arrive(app, phone, meal('m1', app.run('today()')));
+  assert.equal(phone.inbox.length, 1);
+  await replace(app);
+  assert.equal(app.json('entries(today())').length, 1);
+  assert.deepEqual(phone.inbox, []);
+});
+
+// The pack is written by the page and read by the watch: apple/FuelCore decodes this same file.
+const PACK_FIXTURE = new URL('../apple/FuelCore/Tests/FuelCoreTests/Fixtures/pack.json', import.meta.url);
+test('the pack holds the targets, today, the meals and the days left, as the page works them out', async () => {
+  const phone = phoneInbox(), app = await watchWithProgram(phone);
+  app.run(`S.foods=[{id:'madeup1',name:'Test stew',kcal:133,p:10,c:13,f:4}];
+    S.meals=[{id:'meal1',name:'Made-up bowl',items:[{foodId:'madeup1',g:300}]}];
+    S.log[today()]={entries:[{id:'e1',slot:'Lunch',foodId:'madeup1',name:'Test stew',g:200,kcal:266,p:20,c:26,f:8}]};
+    S.weights={'2030-01-01':82.5};S.targets.trainOn=true;S.targets.trainKcal=2900;S.synced={a1:1893502800000}`);
+  arrive(app, phone, setEntry('n1', '2030-01-01', '18:00'));
+  app.run('sendPack()');
+  const pack = { ...phone.lastPack(), at: 1893506400000, day: '2030-01-01' };
+  if (process.env.UPDATE_FIXTURES) writeFileSync(PACK_FIXTURE, JSON.stringify(pack, null, 1) + '\n');
+  assert.deepEqual(pack, JSON.parse(readFileSync(PACK_FIXTURE, 'utf8')), 'run with UPDATE_FIXTURES=1 if the pack changed on purpose');
+
+  const [first] = pack.program.days;
+  assert.deepEqual(pack.program.days.map(d => [d.cycle, d.day]), [[0, 0], [0, 1], [1, 0], [1, 1]], 'this cycle and the next');
+  const press = first.exercises[0];
+  assert.equal(press.rest, 105);
+  assert.equal(press.warmups.length, 2);
+  assert.match(press.target, /^Target: /);
+  assert.deepEqual(press.rows.map(r => r.done), [true, false, false]);
+  assert.deepEqual(pack.targets.train, { kcal: 2900, p: 190, c: 366, f: 75 });
 });

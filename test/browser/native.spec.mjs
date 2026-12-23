@@ -1,5 +1,5 @@
 // The page as it runs inside the iPhone app. The real apple/Phone/bridge.js is loaded, and the test is the phone:
-// it keeps the files and answers each call. apple/FuelCore tests the real files. All data here is made up.
+// it keeps the files and answers each call. apple/FuelCore tests the real files and the real inbox. All data here is made up.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { test, expect, setUpPhone, tab, entry, fill, pasteLine } from './phone.mjs';
@@ -18,12 +18,16 @@ const logged = text => Object.values(JSON.parse(text).log).flatMap(d => d.entrie
 
 // The files on a made-up phone. Opening another app on the same ones is closing and opening it again.
 // A key in `unreadable` is a file that is there but cannot be read.
-const newPhone = files => ({ files: new Map(Object.entries(files || {})), unreadable: new Set(), failWrites: false, writes: 0, previous: null, screenOn: false });
+// inbox: the entries from the watch that wait. pack: the last one the page made for the watch.
+const newPhone = files => ({ files: new Map(Object.entries(files || {})), unreadable: new Set(), failWrites: false, writes: 0, previous: null, screenOn: false, inbox: [], pack: null });
 
 async function openApp(context, phone = newPhone()) {
   context.on('dialog', dialog => {
-    const { fuel, key, value, keepPrevious, on } = JSON.parse(dialog.message());
+    const { fuel, key, value, keepPrevious, on, ids, pack } = JSON.parse(dialog.message());
     if (fuel === 'awake') { phone.screenOn = on; return dialog.dismiss(); }
+    if (fuel === 'waiting') return dialog.accept(JSON.stringify({ ok: true, entries: phone.inbox }));
+    if (fuel === 'added') { phone.inbox = phone.inbox.filter(text => !ids.includes(JSON.parse(text).id)); return dialog.accept('{"ok":true}'); }
+    if (fuel === 'pack') { phone.pack = JSON.parse(pack); return dialog.accept('{"ok":true}'); }
     if (fuel !== 'set' && phone.unreadable.has(key)) return dialog.accept('{"ok":false}');
     if (fuel === 'set') {
       phone.writes++;
@@ -207,4 +211,53 @@ test('a kept copy that cannot be saved or deleted says so', async ({ context }) 
   await page.getByRole('button', { name: 'Tap again. This cannot be undone' }).click();
   await expect(page.locator('#toast')).toHaveText('The unreadable data could not be deleted. Try again.');
   expect(phone.files.get('fuel.v1.unreadable')).toBe(DAMAGED);
+});
+
+// Entries from the watch (docs/watch-sync.md). The clock here stands at noon on 2030-01-15. All are made up.
+const watchEntry = (id, kind, more) => JSON.stringify({ format: 'fuel-entry', version: 1, id, at: new Date('2030-01-14T19:00:00').getTime(), day: '2030-01-14', kind, ...more });
+const watchMeal = id => watchEntry(id, 'meal', { slot: 'Dinner', items: [{ foodId: 'madeup1', name: 'Test stew', g: 300, kcal: 400, p: 30, c: 40, f: 12 }] });
+
+test('entries that waited are added on open with their own day, and the pack says they are in', async ({ context }) => {
+  const phone = newPhone();
+  phone.inbox = [watchMeal('w1')];
+  const page = await openApp(context, phone);
+  await expect.poll(() => phone.inbox.length).toBe(0);
+  expect(Object.keys(JSON.parse(phone.files.get('fuel.v1')).log)).toEqual(['2030-01-14']);
+  await expect.poll(() => phone.pack?.added).toEqual(['w1']);
+  expect(phone.pack.day).toBe('2030-01-15');
+  expect(phone.pack.eaten.kcal).toBe(0);
+
+  // One that arrives while the page is open is added at once, and every save is followed by a pack.
+  await button(page.locator('#app'), 'Previous day').click();
+  await expect(entry(page)).toHaveCount(1);
+  phone.inbox = [watchMeal('w2')];
+  await page.evaluate(() => window.fuelArrived());
+  await expect(entry(page)).toHaveCount(2);
+  await expect.poll(() => phone.pack.added).toEqual(['w1', 'w2']);
+  await button(page.locator('#app'), 'Next day').click();
+  await pasteLine(page);
+  await expect.poll(() => phone.pack.eaten.kcal).toBe(400);
+});
+
+test('Backup lists what the watch sent that cannot be added yet, and fits the screen', async ({ context }) => {
+  const phone = newPhone();
+  phone.inbox = [watchEntry('w3', 'set', { key: { block: 'made-up-a', cycle: 0, day: 0, slot: 0, set: 0, exercise: 'wobble-press' }, name: 'Wobble press', weight: 20, reps: 9 })];
+  const page = await openApp(context, phone);
+  await openBackup(page);
+  const app = page.locator('#app');
+  await expect(app).toContainText('From your watch');
+  await expect(app).toContainText('1 entry not added. For a training program this phone does not have.');
+  await expect(app).toContainText('Jan 14 · Wobble press · 44.09 lb · 9 reps');
+  const load = button(app, 'Load program file');
+  await load.scrollIntoViewIfNeeded();
+  expect((await load.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/backup-watch.png' });
+
+  const chooser = page.waitForEvent('filechooser');
+  await load.click();
+  await (await chooser).setFiles({ name: 'program.json', mimeType: 'application/json', buffer: Buffer.from(PROGRAM) });
+  await expect.poll(() => phone.inbox.length).toBe(0);
+  await expect(app).not.toContainText('From your watch');
+  await expect.poll(() => phone.pack.program?.days.length).toBeGreaterThan(0);
 });

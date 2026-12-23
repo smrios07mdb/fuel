@@ -1,0 +1,11 @@
+[
+  {"format":"fuel-entry","version":1,"id":"a1","at":1893502800000,"day":"2030-01-01","kind":"meal","slot":"Lunch","group":"Made-up bowl",
+   "items":[{"foodId":"madeup1","name":"Test stew","g":300,"kcal":400,"p":30,"c":40,"f":12},{"foodId":"madeup2","name":"Test bread","g":50,"kcal":120,"p":4,"c":22,"f":1.5,"amt":"1 slice"}]},
+  {"format":"fuel-entry","version":1,"id":"a2","at":1893502860000,"day":"2030-01-01","kind":"weight","kg":82.5},
+  {"format":"fuel-entry","version":1,"id":"a3","at":1893502920000,"day":"2030-01-01","kind":"set","key":{"block":"made-up-a","cycle":0,"day":0,"slot":0,"set":0,"exercise":"wobble-press"},"name":"Wobble press","weight":11.34,"reps":9},
+  {"format":"fuel-entry","version":1,"id":"a4","at":1893502980000,"day":"2030-01-01","kind":"set","key":{"block":"made-up-a","cycle":0,"day":0,"slot":0,"set":1,"exercise":"wobble-press"},"name":"Wobble press","reps":8},
+  {"format":"fuel-entry","version":1,"id":"a5","at":1893503040000,"day":"2030-01-01","kind":"unset","key":{"block":"made-up-a","cycle":0,"day":0,"slot":0,"set":1,"exercise":"wobble-press"}},
+  {"format":"fuel-entry","version":1,"id":"a6","at":1893503100000,"day":"2030-01-01","kind":"skip","key":{"block":"made-up-a","cycle":0,"day":0,"slot":1}},
+  {"format":"fuel-entry","version":1,"id":"a7","at":1893503160000,"day":"2030-01-01","kind":"workout","key":{"block":"made-up-a","cycle":0,"day":0},"start":1893502920000,"end":1893503160000,"health":true},
+  {"format":"fuel-entry","version":1,"id":"a8","at":1893503220000,"day":"2030-01-01","kind":"undo","of":"a2"}
+]

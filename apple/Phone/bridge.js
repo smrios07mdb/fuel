@@ -17,6 +17,18 @@
     setItem(key,value){const data=key==='fuel.v1';file('set',key,{value:String(value),keepPrevious:data&&good});if(data)good=true},
     removeItem(key){file('remove',key)},
   };
+  /* the watch (docs/watch-sync.md): the entries that wait in the phone's inbox file, the ids the page has saved, and
+     the pack for the watch */
+  const sync=(op,more)=>{
+    const reply=JSON.parse(ask(op,more));
+    if(!reply||!reply.ok)throw new Error('the phone could not do '+op);
+    return reply;
+  };
+  window.fuelWatch={
+    waiting:()=>sync('waiting').entries,
+    added(ids){sync('added',{ids})},
+    pack(text){sync('pack',{pack:text})},
+  };
   /* the web view refuses the page's screen lock, so the app keeps the screen on for it. Same calls as the browser's */
   Object.defineProperty(navigator,'wakeLock',{value:{async request(){
     ask('awake',{on:true});
