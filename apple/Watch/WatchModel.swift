@@ -10,6 +10,7 @@ final class WatchModel: NSObject {
     /// Nil when the stored data could not be read. It is left as it is.
     @ObservationIgnored private let store: WatchStore?
     @ObservationIgnored private var sender: WatchSender?
+    @ObservationIgnored private let workouts: WorkoutStore?
     private var changes = 0
 
     /// Reading this redraws the view after each change.
@@ -18,11 +19,17 @@ final class WatchModel: NSObject {
         return store
     }
 
+    var training: WorkoutStore? {
+        _ = changes
+        return workouts
+    }
+
     override init() {
         // The watch face reads the app's data through the app group.
         let shared = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: AppInfo.appGroup)
         let folder = (shared ?? URL.applicationSupportDirectory).appending(path: "Fuel")
         store = try? WatchStore(folder: folder)
+        workouts = store.map { WorkoutStore(watch: $0, folder: folder) }
         super.init()
         if let store { sender = WatchSender(store: store, transport: SystemQueue()) }
         guard WCSession.isSupported() else { return }
@@ -33,6 +40,13 @@ final class WatchModel: NSObject {
     /// Saved on the watch before this returns true, which is when a screen may say "logged".
     func log(_ entry: Entry) -> Bool {
         guard let store, (try? store.log(entry)) != nil else { return false }
+        refresh()
+        return true
+    }
+
+    /// A change to the workout. False when it could not be saved: then nothing changed.
+    func train(_ change: (WorkoutStore) throws -> Void) -> Bool {
+        guard let workouts, (try? change(workouts)) != nil else { return false }
         refresh()
         return true
     }
@@ -49,7 +63,10 @@ final class WatchModel: NSObject {
     }
 
     private func take(_ message: Wire.Received?) {
-        if let message { try? store?.receive(message) }
+        if let message {
+            try? store?.receive(message)
+            workouts?.packChanged()
+        }
         refresh()
     }
 }
