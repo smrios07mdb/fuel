@@ -109,7 +109,7 @@ async function everyTab(page) {
   await tab(page, 'Foods');
   await check(page, 'Foods');
   await tab(page, 'Progress');
-  for (const view of ['Trend', 'Week', 'Body', 'Energy', 'Training']) {
+  for (const view of ['Week', 'Charts']) {
     await page.locator('.seg.views').getByRole('button', { name: view }).click();
     await check(page, 'Progress, ' + view);
   }
@@ -147,7 +147,7 @@ test('every tab can be read and fits a 375 wide phone', async ({ context }) => {
   await check(page, 'a past day');
 });
 
-test('Progress, Training can be read and fits with sets logged', async ({ context }) => {
+test('Progress, Charts can be read and fits with sets logged', async ({ context }) => {
   const page = await phone(context);
   await page.evaluate(text => {
     addProgram(readProgram(text));
@@ -163,12 +163,14 @@ test('Progress, Training can be read and fits with sets logged', async ({ contex
     document.querySelector('#toast').classList.remove('on');
   }, PROGRAM);
   await tab(page, 'Progress');
-  await page.locator('.seg.views').getByRole('button', { name: 'Training' }).click();
+  await page.locator('.seg.views').getByRole('button', { name: 'Charts' }).click();
   await expect(page.locator('#chart svg')).toBeVisible();
+  await expect(page.locator('#foodchart svg')).toBeVisible();
+  await expect(page.locator('#liftchart svg')).toBeVisible();
   await expect(page.locator('.lifts .row')).toHaveCount(2);
   await expect(page.locator('.chip.coral')).toHaveText('over limit');
   await page.locator('details summary').click();
-  await check(page, 'Progress, Training with sets');
+  await check(page, 'Progress, Charts with sets');
 });
 
 test('an empty phone reads and fits too', async ({ context }) => {

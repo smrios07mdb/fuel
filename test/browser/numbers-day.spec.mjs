@@ -30,6 +30,7 @@ async function chooseArugula(page, grams) {
 }
 async function openWeighSheet(page) {
   await tab(page, 'Progress');
+  await page.getByRole('button', { name: 'Charts', exact: true }).click();
   await page.getByRole('button', { name: 'Log weight' }).first().click();
 }
 
@@ -105,9 +106,10 @@ test('a food list left open over midnight adds to the new day and says so', asyn
   const page = await atNight(context);
   await pasteLine(page); // gives the list a food with a last amount to add in one tap
   await page.getByRole('button', { name: 'Add to Lunch' }).click();
-  await expect(sheet(page)).toContainText('Add to Tue, Jan 15');
+  await expect(sheet(page).locator('.leftline')).toContainText('You have 2,200 kcal');
   await passMidnight(page);
-  await expect(sheet(page)).toContainText('Add to Wed, Jan 16');
+  await expect(sheet(page)).toContainText('ADD TO TODAY');
+  await expect(sheet(page).locator('.leftline')).toContainText('You have 2,600 kcal'); // the new day has nothing yet
   await sheet(page).getByRole('button', { name: 'Add 300 g of Test stew' }).click();
   await expect(toast(page)).toContainText(SAVED);
   expect(await logged(page, WED)).toBe(1);

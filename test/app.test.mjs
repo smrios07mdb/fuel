@@ -155,7 +155,7 @@ test('the app starts on an empty phone and every tab renders', async () => {
     await app.tap('tab', { t: tab });
     assert.match(app.screen(), heading, `${tab} tab`);
   }
-  for (const view of ['week', 'body', 'energy', 'training', 'trend']) {
+  for (const view of ['week', 'charts']) {
     await app.tap('tab', { t: 'progress' });
     await app.tap('pv', { v: view });
     assert.match(app.screen(), /<h1>Progress<\/h1>/, `progress ${view}`);
@@ -1242,19 +1242,19 @@ test('the sets of an exercise skipped partway still count when the day is done',
 });
 
 // Training on Progress. Loads are stored in kg; 100 lb is what the screen shows.
-const onProgress = async app => { await app.tap('tab', { t: 'progress' }); await app.tap('pv', { v: 'training' }); return app.screen(); };
+const onProgress = async app => { await app.tap('tab', { t: 'progress' }); await app.tap('pv', { v: 'charts' }); return app.screen(); };
 const lift = (block, over) => ({ ...aSet(block, 'wobble-press', 'Wobble press'), weight: 45.359, reps: 6, ...over });
 const addSets = (app, block, sets) => app.run(`S.training.blocks['${block}'].sets.push(...${JSON.stringify(sets)}); save()`);
 const nothingLogged = async () => { const app = await withTwoBlocks(); freshBlockA(app); return app; };
 
 test('Progress, Training shows the empty text until a set is ticked', async () => {
   const bare = openApp();
-  assert.equal(lead(await onProgress(bare)), 'Log a set to see your progress here.');
+  assert.match(await onProgress(bare), />Log a set to see your progress here\.</);
   const app = await nothingLogged();
   addSets(app, 'made-up-a', [lift('made-up-a', { done: false, date: null })]);
   const screen = await onProgress(app);
-  assert.equal(lead(screen), 'Log a set to see your progress here.');
-  assert.doesNotMatch(screen, /id="liftpick"|<svg/);
+  assert.match(screen, />Log a set to see your progress here\.</);
+  assert.doesNotMatch(screen, /id="liftpick"|id="liftchart"/);
 });
 
 test('a best set of 100 lb for 6 reps is an estimated one-rep max of 120 lb, from ticked sets only', async () => {
@@ -1283,9 +1283,9 @@ test('a best set is dated by the day it was lifted, not the first day of its cyc
   // two days of one cycle, the later one heavier
   addSets(app, 'made-up-b', [hop(0, '2030-01-10', 45.359), hop(2, '2030-01-14', 49.895)]);
   const screen = await onProgress(app);
-  assert.match(lead(screen), /Estimated one-rep max: 132 lb on Jan 14\./);
+  assert.match(screen, /132 lb<small>estimate<\/small>/);
   assert.match(screen, /Cycle 1 · Jan 14</);
-  assert.match(app.run('chartPts[0].tip'), /^Cycle 1 · Jan 14: 110 lb × 6/);
+  assert.match(app.run('charts.liftchart[0].tip'), /^Cycle 1 · Jan 14: 110 lb × 6/);
 });
 
 test('sets added past the program total are counted apart', async () => {
@@ -1300,6 +1300,74 @@ test('a swapped set counts for the exercise done, not the one in the program', a
   assert.deepEqual(app.json(`liftStats('wobble-press').blocks`), []);
   assert.equal(app.json(`liftStats('alt:mop-twirl').blocks[0].cycles.length`), 1);
   assert.match(await onProgress(app), /value="alt:mop-twirl" selected/);
+});
+
+// The chart titles, the log sheet's Add rows and the Week or Charts choice. All made up.
+const weighDays = (app, days, lbAt) => app.run(`S.weights = {}; for (let i = ${days - 1}; i >= 0; i--) S.weights[addDays(today(), -i)] = fromDisp((${lbAt})(${days - 1} - i)); save()`);
+const weightTitle = app => app.run(`trendTitle('weight', weightSeries('weight'))`);
+
+test('six weeks of weigh-ins title the weight chart down, up or level, and too few leave the plain name', () => {
+  const app = openApp();
+  assert.equal(weightTitle(app), 'Weight');
+  weighDays(app, 42, 'n => 190 - n * 0.055');
+  assert.equal(weightTitle(app), 'Weight is down 2.1 lb in 6 weeks');
+  weighDays(app, 42, 'n => 180 + n * 0.055');
+  assert.equal(weightTitle(app), 'Weight is up 2.1 lb in 6 weeks');
+  weighDays(app, 42, '() => 180');
+  assert.equal(weightTitle(app), 'Weight is level over 6 weeks');
+  weighDays(app, 9, 'n => 190 - n'); // under 10 days
+  assert.equal(weightTitle(app), 'Weight');
+});
+
+// eaten in kcal on each of the days before today, the nearest day last. A null day has nothing logged
+const eat = (app, kcals) => app.run(`S.log = {}; S.targets.kcal = 2000; ${JSON.stringify(kcals)}.forEach((kcal, i, all) => {
+  if (kcal !== null) S.log[addDays(today(), i - all.length)] = { entries: [mkEntry({ id: 't', name: 'Test stew', kcal, p: 1, c: 1, f: 1 }, 100, 'Lunch')], complete: true };
+}); save()`);
+
+test('the food chart counts the days within 10% of target, and says when not every day was logged', () => {
+  const app = openApp();
+  eat(app, [2000, 1800, 2200, 2201, 1799, 2000, 2050]);
+  assert.equal(app.run('foodWeek().title'), 'Food was on target 5 of the last 7 days');
+  eat(app, [2000, null, 2000, 3000, null, 2000, 2000]);
+  assert.equal(app.run('foodWeek().title'), 'Food was on target 4 of 5 logged days');
+  eat(app, [null, null, null, null, null, 2000, 2000]); // too little to say
+  assert.equal(app.run('foodWeek().title'), 'Food');
+});
+
+test('a lift with two cycles titles its chart, and one cycle leaves the plain name', async () => {
+  const app = await nothingLogged();
+  addSets(app, 'made-up-a', [lift('made-up-a', { date: '2030-01-02' })]);
+  assert.match(await onProgress(app), /<h3 class="ctitle">Wobble press<\/h3>/);
+  addSets(app, 'made-up-a', [lift('made-up-a', { cycle: 1, weight: 49.895, date: '2030-01-09' })]);
+  app.run('render()');
+  assert.match(app.screen(), /<h3 class="ctitle">Wobble press is up 12 lb in 2 cycles<\/h3>/);
+});
+
+test('Add on a row of the log sheet logs what the row shows, closes the sheet, and Undo takes it back', async () => {
+  const app = openApp();
+  await logByPaste(app, 'Lunch | Test stew | 300 g | kcal=400 p=30 c=40 f=12');
+  await app.tap('navAdd');
+  assert.match(app.sheet(), />Log a meal</);
+  assert.match(app.sheet(), />You have 2,200 kcal and 160 g protein left today\.</);
+  const id = app.json('S.foods').find(f => f.name === 'Test stew').id;
+  await app.tap('quickFood', { id });
+  assert.equal(Math.round(todayTotals(app).kcal), 800);
+  assert.equal(app.sheet(), '');
+  assert.match(text(app, '#toast'), /<span>Test stew added<\/span><button data-a="undo">Undo/);
+  await app.tap('undo');
+  assert.equal(Math.round(todayTotals(app).kcal), 400);
+});
+
+test('Progress remembers Week or Charts over a reload, without adding to the saved log', async () => {
+  const app = openApp();
+  await app.tap('tab', { t: 'progress' });
+  assert.match(app.screen(), /data-v="week" class="on"/);
+  const before = app.localStorage.getItem('fuel.v1');
+  await app.tap('pv', { v: 'charts' });
+  assert.equal(app.localStorage.getItem('fuel.v1'), before);
+  const reloaded = openApp(app.localStorage);
+  await reloaded.tap('tab', { t: 'progress' });
+  assert.match(reloaded.screen(), /data-v="charts" class="on"/);
 });
 
 // Old data: made-up backups with the shape of the two Meso trackers' and of Fuel's.
