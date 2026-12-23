@@ -10,7 +10,10 @@ let package = Package(
         .library(name: "FuelCore", targets: ["FuelCore"])
     ],
     targets: [
-        .target(name: "FuelCore"),
-        .testTarget(name: "FuelCoreTests", dependencies: ["FuelCore"], resources: [.copy("Fixtures")]),
+        .target(name: "FuelCore", resources: [.copy("scores.json")]),
+        // Run on the Mac only. The apps take the library above and never this.
+        .executableTarget(name: "fuel-compare", dependencies: ["FuelCore"]),
+        .testTarget(
+            name: "FuelCoreTests", dependencies: ["FuelCore", "fuel-compare"], resources: [.copy("Fixtures")]),
     ]
 )

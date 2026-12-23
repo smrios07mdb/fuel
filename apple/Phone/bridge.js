@@ -30,10 +30,12 @@
     pack(text){sync('pack',{pack:text})},
   };
   /* Apple Health (apple/Phone/Health). A read or a write takes a while, so these only start it: the app answers later
-     by calling window.fuelHealthRead or window.fuelHealthWritten */
+     by calling window.fuelHealthRead or window.fuelHealthWritten. The scores come the same way, to window.fuelScores,
+     and window.fuelScoresChanged says that there are newer readings to work them out from */
   window.fuelHealth={
     read(since){sync('health',{since})},
     write(what){sync('healthWrite',{write:what})},
+    scores(){sync('scores')},
   };
   /* the web view refuses the page's screen lock, so the app keeps the screen on for it. Same calls as the browser's */
   Object.defineProperty(navigator,'wakeLock',{value:{async request(){

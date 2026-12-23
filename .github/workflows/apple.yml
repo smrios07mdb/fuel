@@ -44,5 +44,6 @@ jobs:
           cmp index.html "$app/index.html"
           diff -r fonts "$app/fonts"
           cmp apple/Phone/bridge.js "$app/bridge.js"
+          cmp apple/FuelCore/Sources/FuelCore/scores.json "$app/FuelCore_FuelCore.bundle/scores.json"
       - name: Check that the iPhone app carries the watch app and watch face part
         run: test -d apple/build/ci/Build/Products/Debug-iphonesimulator/Fuel.app/Watch/FuelWatch.app/PlugIns/FuelWidget.appex
