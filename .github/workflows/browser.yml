@@ -3,9 +3,23 @@ name: Browser test
 
 on:
   pull_request:
+    # A change to text only skips this. A file listed after the two "!" lines is
+    # read by the tests, so it still runs them: add to the list when a test reads another.
+    paths:
+      - '**'
+      - '!docs/**'
+      - '!**.md'
+      - docs/look.md
+  workflow_call:
 
 permissions:
   contents: read
+
+concurrency:
+  # A new push to a pull request cancels the older run. The name is typed out because
+  # inside the nightly run github.workflow is "Nightly" for all three.
+  group: browser-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   browser:
