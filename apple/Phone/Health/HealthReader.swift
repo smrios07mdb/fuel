@@ -24,7 +24,8 @@ final class HealthReader: Sendable {
             try await store.requestAuthorization(toShare: [], read: Self.types)
             var readings = HealthDays.Readings()
             readings.active = try await totals(.activeEnergyBurned, from: start, calendar: calendar)
-            readings.resting = try await totals(.basalEnergyBurned, from: start, calendar: calendar)
+            readings.resting = try await resting(from: start, calendar: calendar)
+            readings.watchHours = try await watchHours(from: start)
             readings.weight = try await samples(.bodyMass, .gramUnit(with: .kilo), from: start)
             readings.fat = try await samples(.bodyFatPercentage, .percent(), from: start).map {
                 // Health keeps 18% as 0.18.
@@ -44,23 +45,46 @@ final class HealthReader: Sendable {
         HKQuery.predicateForSamples(withStart: start, end: nil, options: .strictStartDate)
     }
 
-    /// One total a day, as Health works it out, so the same minutes counted by iPhone and watch count once.
-    private func totals(_ id: HKQuantityTypeIdentifier, from start: Date, calendar: Calendar) async throws
-        -> [Date: Double]
-    {
+    /// Health's own totals, one for each interval, so the same minutes counted by iPhone and watch count once.
+    /// `only` narrows whose samples are counted.
+    private func statistics(
+        _ id: HKQuantityTypeIdentifier, from start: Date, every interval: DateComponents, only: NSPredicate? = nil
+    ) async throws -> [(start: Date, kcal: Double)] {
         // Also a sample that started before the first midnight: Health gives each day its part of it.
         let overlapping = HKQuery.predicateForSamples(withStart: start, end: nil)
+        let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [overlapping] + (only.map { [$0] } ?? []))
         let query = HKStatisticsCollectionQueryDescriptor(
-            predicate: .quantitySample(type: HKQuantityType(id), predicate: overlapping),
-            options: .cumulativeSum, anchorDate: start, intervalComponents: DateComponents(day: 1))
-        let collection = try await query.result(for: store)
-        var out: [Date: Double] = [:]
-        // The day before the first one then holds only that sample's other part, so it is not taken.
-        for day in collection.statistics() where day.startDate >= start {
-            guard let sum = day.sumQuantity() else { continue }
-            out[calendar.startOfDay(for: day.startDate)] = sum.doubleValue(for: .kilocalorie())
+            predicate: .quantitySample(type: HKQuantityType(id), predicate: predicate),
+            options: .cumulativeSum, anchorDate: start, intervalComponents: interval)
+        // The interval before the first one then holds only that sample's other part, so it is not taken.
+        return try await query.result(for: store).statistics().compactMap {
+            guard $0.startDate >= start, let sum = $0.sumQuantity() else { return nil }
+            return ($0.startDate, sum.doubleValue(for: .kilocalorie()))
         }
-        return out
+    }
+
+    private func totals(
+        _ id: HKQuantityTypeIdentifier, from start: Date, calendar: Calendar, only: NSPredicate? = nil
+    ) async throws -> [Date: Double] {
+        let days = try await statistics(id, from: start, every: DateComponents(day: 1), only: only)
+        return Dictionary(days.map { (calendar.startOfDay(for: $0.start), $0.kcal) }) { first, _ in first }
+    }
+
+    /// From Apple's own sources only: a scale app can write its own resting number.
+    private func resting(from start: Date, calendar: Calendar) async throws -> [Date: Double] {
+        let type = HKQuantityType(.basalEnergyBurned)
+        let sources = try await HKSourceQueryDescriptor(predicate: .quantitySample(type: type)).result(for: store)
+        let apple = Set(sources.filter { HealthDays.isApple($0.bundleIdentifier) })
+        guard !apple.isEmpty else { return [:] }
+        return try await totals(
+            .basalEnergyBurned, from: start, calendar: calendar, only: HKQuery.predicateForObjects(from: apple))
+    }
+
+    /// The start of each hour with active energy that a watch measured.
+    private func watchHours(from start: Date) async throws -> [Date] {
+        let watch = HKQuery.predicateForObjects(withDeviceProperty: HKDevicePropertyKeyModel, allowedValues: ["Watch"])
+        return try await statistics(.activeEnergyBurned, from: start, every: DateComponents(hour: 1), only: watch)
+            .filter { $0.kcal > 0 }.map(\.start)
     }
 
     private func samples(_ id: HKQuantityTypeIdentifier, _ unit: HKUnit, from start: Date) async throws

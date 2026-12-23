@@ -267,7 +267,10 @@ test('Backup lists what the watch sent that cannot be added yet, and fits the sc
 
 // Apple Health. The clock stands at noon on 2030-01-15. The app answers a read later, as here. All numbers are made up.
 const healthRead = (page, days = [], workouts = []) => page.evaluate(reply => window.fuelHealthRead(reply), JSON.stringify({ ok: true, days, workouts }));
-const DAYS = [{ k: '2030-01-14', active: 612, resting: 1890 }, { k: '2030-01-15', kg: 81.6, fat: 18.2, lean: 66.4 }];
+const DAYS = [
+  { k: '2030-01-14', active: 612, resting: 1890, watchHours: 14 },
+  { k: '2030-01-15', kg: 81.6, at: new Date('2030-01-15T07:00:00').getTime(), fat: 18.2, lean: 66.4 },
+];
 const WORKOUTS = [{ day: '2030-01-14', name: 'Running', min: 32, kcal: 310 }];
 const NO_HEALTH = 'No Health data found. Check Settings, Health, Data Access.';
 
@@ -292,18 +295,26 @@ test('Connect Apple Health brings weight and yesterday’s burn in without pasti
   await expect(page.locator('#app')).not.toContainText('Paste from Health');
   await openHealth(page);
   const app = page.locator('#app');
-  await expect(app).not.toContainText('Shortcut');
+  await expect(app).not.toContainText('Shortcut steps');
   await fits(page, 'health-connect');
   await button(app, 'Connect Apple Health').click();
   await expect.poll(() => phone.asked).toEqual(['2029-12-16']);
   await healthRead(page, DAYS, WORKOUTS);
+  // The first read shows what it did to the last 7 days.
+  await expect(sheet(page)).toContainText('Apple Health changed the burn of 1 of the last 7 days.');
+  await expect(sheet(page).locator('tbody tr').last()).toHaveText('Jan 14—2,502');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/health-first.png' });
+  await button(sheet(page), 'Done').click();
   await expect(app).toContainText('Apple Health was last read Jan 15, 12:00 PM.');
   await expect(button(app, 'Read now')).toBeVisible();
-  await expect(page.locator('#toast')).toContainText('Imported 1 day of burn, 1 weigh-in and 1 body reading');
+  await expect(button(app, 'Paste from Health')).toHaveCount(1);
+  await app.getByText('Before and after the first read').click();
   await fits(page, 'health-read');
 
   await tab(page, 'Today');
   await expect(page.locator('.okline')).toContainText('2,502 kcal burned Jan 14 · 179.9 lb on Jan 15');
+  await expect(page.locator('#app')).not.toContainText('Paste from Health');
 
   await tab(page, 'Progress');
   await button(page.locator('#app'), 'Charts').click();
@@ -337,6 +348,7 @@ test('a long list of workouts shows 8 and then all', async ({ context }) => {
   await openHealth(page);
   await button(page.locator('#app'), 'Connect Apple Health').click();
   await healthRead(page, DAYS, Array.from({ length: 12 }, () => WORKOUTS[0]));
+  await button(sheet(page), 'Done').click();
   await tab(page, 'Progress');
   await button(page.locator('#app'), 'Charts').click();
   const rows = page.locator('#energy .row:not(.rm)');

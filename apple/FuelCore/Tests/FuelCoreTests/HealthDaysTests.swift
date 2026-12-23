@@ -19,12 +19,19 @@ private let fuelWatch = "io.github.smrios07mdb.fuel.watchkitapp"
         read.active = [at("2030-01-14"): 612, at("2030-01-15"): 90]
         read.resting = [at("2030-01-14"): 1890, at("2030-01-15"): 700]
         read.weight = [
-            .init(at: at("2030-01-15", 7), value: 81.2, source: scale),
-            .init(at: at("2030-01-15", 6), value: 82, source: scale),
-            .init(at: at("2030-01-15", 9), value: 99, source: fuel),
+            .init(at: at("2030-01-15", 7), value: 82, source: scale),
+            .init(at: at("2030-01-15", 6), value: 81.2, source: scale),
+            .init(at: at("2030-01-15", 5), value: 99, source: fuel),
         ]
-        read.fat = [.init(at: at("2030-01-15", 7), value: 18.2, source: scale)]
-        read.lean = [.init(at: at("2030-01-15", 7), value: 66.4, source: scale)]
+        read.fat = [
+            .init(at: at("2030-01-15", 6), value: 18.2, source: scale),
+            .init(at: at("2030-01-15", 7), value: 19, source: scale),
+        ]
+        read.lean = [
+            .init(at: at("2030-01-15", 6), value: 66.4, source: scale),
+            .init(at: at("2030-01-15", 6), value: 50, source: "com.example.other"),
+        ]
+        read.watchHours = [at("2030-01-14", 9), at("2030-01-14", 10), at("2030-01-14", 18), at("2030-01-15", 8)]
         read.workouts = [
             .init(start: at("2030-01-14", 18), name: "Running", seconds: 1920, kcal: 310, source: "com.apple.health"),
             .init(start: at("2030-01-14", 7), name: "Walking", seconds: 600, kcal: nil, source: "com.apple.health"),
@@ -33,14 +40,31 @@ private let fuelWatch = "io.github.smrios07mdb.fuel.watchkitapp"
         return read
     }
 
-    @Test func burnIsForFinishedDaysAndTheLatestReadingOfADayCounts() {
+    @Test func burnIsForFinishedDaysAndTheFirstWeighInOfADayCounts() {
         let reply = HealthDays.reply(made(), now: at("2030-01-15", 12), calendar: calendar)
         #expect(reply.ok)
         #expect(
             reply.days == [
-                HealthDays.Day(k: "2030-01-14", active: 612, resting: 1890),
-                HealthDays.Day(k: "2030-01-15", kg: 81.2, fat: 18.2, lean: 66.4),
+                HealthDays.Day(k: "2030-01-14", active: 612, resting: 1890, watchHours: 3),
+                HealthDays.Day(
+                    k: "2030-01-15", kg: 81.2, at: at("2030-01-15", 6).timeIntervalSince1970 * 1000, fat: 18.2,
+                    lean: 66.4),
             ])
+    }
+
+    @Test func aDayWithoutTheWatchHasNoWatchHours() {
+        var read = HealthDays.Readings()
+        read.active = [at("2030-01-14"): 200]
+        let reply = HealthDays.reply(read, now: at("2030-01-15", 12), calendar: calendar)
+        #expect(reply.days == [HealthDays.Day(k: "2030-01-14", active: 200, watchHours: 0)])
+    }
+
+    @Test func aScaleAppIsNotAnAppleSource() {
+        #expect(HealthDays.isApple("com.apple.health.11111111-2222-3333-4444-555555555555"))
+        #expect(HealthDays.isApple("com.apple.Health"))
+        #expect(!HealthDays.isApple(scale))
+        #expect(!HealthDays.isApple(fuelWatch))
+        #expect(!HealthDays.isApple("com.applesauce.scale"))
     }
 
     @Test func whatFuelWroteIsLeftOutOfTheWorkoutsAndTheyComeInOrder() {

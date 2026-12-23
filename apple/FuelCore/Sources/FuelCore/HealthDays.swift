@@ -27,6 +27,7 @@ public enum HealthDays {
     }
 
     /// Everything read. Energy is already one total a day, as Health works it out, keyed by the start of the day.
+    /// `watchHours` is the start of each hour that has active energy from a watch.
     /// Weight and lean mass are kg, body fat is a percentage, energy is kcal.
     public struct Readings: Sendable {
         public var active: [Date: Double] = [:]
@@ -34,6 +35,7 @@ public enum HealthDays {
         public var weight: [Sample] = []
         public var fat: [Sample] = []
         public var lean: [Sample] = []
+        public var watchHours: [Date] = []
         public var workouts: [Workout] = []
 
         public init() {}
@@ -41,14 +43,14 @@ public enum HealthDays {
 
     public struct Day: Codable, Equatable, Sendable {
         public var k: String
-        public var active, resting, kg, fat, lean: Double?
+        public var active, resting, watchHours, kg, at, fat, lean: Double?
 
         public init(
-            k: String, active: Double? = nil, resting: Double? = nil, kg: Double? = nil, fat: Double? = nil,
-            lean: Double? = nil
+            k: String, active: Double? = nil, resting: Double? = nil, watchHours: Double? = nil, kg: Double? = nil,
+            at: Double? = nil, fat: Double? = nil, lean: Double? = nil
         ) {
-            (self.k, self.active, self.resting) = (k, active, resting)
-            (self.kg, self.fat, self.lean) = (kg, fat, lean)
+            (self.k, self.active, self.resting, self.watchHours) = (k, active, resting, watchHours)
+            (self.kg, self.at, self.fat, self.lean) = (kg, at, fat, lean)
         }
     }
 
@@ -100,9 +102,14 @@ public enum HealthDays {
         return source == id || source.hasPrefix(id + ".")
     }
 
-    /// Burn is kept for finished days only. Weight, body fat and lean mass are the latest reading of
-    /// each day. What Fuel wrote itself is left out of those and of the workouts. It is not taken out
-    /// of the energy totals: energy the watch measured during a Fuel workout was still burned.
+    /// Apple's own sources, such as the iPhone, the watch and the Health app. Resting energy counts from these only:
+    /// a scale app can write its own resting number.
+    public static func isApple(_ source: String) -> Bool { source.hasPrefix("com.apple.") }
+
+    /// Burn is kept for finished days only, each with the number of hours that have active energy from the watch.
+    /// The weight of a day is its first weigh-in, with its time, and the body fat and lean mass of that weigh-in.
+    /// What Fuel wrote itself is left out of those and of the workouts. It is not taken out of the energy
+    /// totals: energy the watch measured during a Fuel workout was still burned.
     public static func reply(_ read: Readings, now: Date, calendar: Calendar) -> Reply {
         var days: [String: Day] = [:]
         func put(_ date: Date, _ set: (inout Day) -> Void) {
@@ -112,14 +119,25 @@ public enum HealthDays {
         let today = calendar.startOfDay(for: now)
         for (date, kcal) in read.active where date < today { put(date) { $0.active = kcal } }
         for (date, kcal) in read.resting where date < today { put(date) { $0.resting = kcal } }
-        func latest(_ samples: [Sample], _ set: (inout Day, Double) -> Void) {
-            for sample in samples.sorted(by: { $0.at < $1.at }) where !isFuel(sample.source) {
-                put(sample.at) { set(&$0, sample.value) }
+        // Only days with burn are here so far.
+        var hours: [String: Int] = [:]
+        for hour in read.watchHours { hours[key(hour, calendar), default: 0] += 1 }
+        for k in days.keys { days[k]?.watchHours = Double(hours[k] ?? 0) }
+        /// The reading the same app made with this weigh-in.
+        func beside(_ weighIn: Sample, _ samples: [Sample]) -> Double? {
+            func apart(_ sample: Sample) -> TimeInterval { abs(sample.at.timeIntervalSince(weighIn.at)) }
+            return samples.filter { $0.source == weighIn.source && apart($0) <= 300 }
+                .min { apart($0) < apart($1) }?.value
+        }
+        for weighIn in read.weight.sorted(by: { $0.at < $1.at }) where !isFuel(weighIn.source) {
+            put(weighIn.at) {
+                guard $0.kg == nil else { return }
+                $0.kg = weighIn.value
+                $0.at = (weighIn.at.timeIntervalSince1970 * 1000).rounded()
+                $0.fat = beside(weighIn, read.fat)
+                $0.lean = beside(weighIn, read.lean)
             }
         }
-        latest(read.weight) { $0.kg = $1 }
-        latest(read.fat) { $0.fat = $1 }
-        latest(read.lean) { $0.lean = $1 }
         let workouts = read.workouts.filter { !isFuel($0.source) }.sorted { $0.start < $1.start }
         return Reply(
             ok: true,
