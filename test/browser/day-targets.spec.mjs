@@ -62,7 +62,11 @@ test('off at first, and then no number changes, whatever is marked or ticked', a
   await tickASet(page);
   await page.evaluate(day => { S.log[day].train = true; S.targets.trainKcal = 2900; save(); render(); }, TUE);
   await expect(page.locator('.daykind')).toHaveCount(0);
-  expect(await everyNumber(page)).toEqual(before);
+  // the week view and its summary count the ticked set, so those two are held to their numbers from here on
+  const after = await everyNumber(page);
+  expect({ ...after, week: before.week, copied: before.copied }).toEqual(before);
+  expect(after.copied).toBe(before.copied.replace('0 workouts of 2 planned · 0 sets', '1 workout of 2 planned · 1 set')
+    .replace(/^(Tue, Jan 15: .*?) · (open|complete|empty)$/m, '$1 · 1 set · $2'));
 
   await settings(page);
   await expect(toggle(page)).toHaveAttribute('aria-checked', 'false');
@@ -72,7 +76,7 @@ test('off at first, and then no number changes, whatever is marked or ticked', a
   await expect(kcalField(page)).toBeVisible();
   await toggle(page).click();
   await tab(page, 'Today');
-  expect(await everyNumber(page)).toEqual(before);
+  expect(await everyNumber(page)).toEqual(after);
 });
 
 test('the two fields are one number: changing one updates the other', async ({ context }) => {
@@ -163,9 +167,9 @@ test('the week total is the sum of the seven daily targets, in Today, Progress a
   await tab(page, 'Progress');
   await page.locator('.seg.views').getByRole('button', { name: 'Week' }).click();
   const eaten = await page.evaluate(day => dayKcal(day), MON);
-  await expect(page.locator('.eaten .note')).toContainText('vs the 2,900 kcal target.'); // Monday is the only complete day
+  await expect(page.locator(`.dayline[data-k="${MON}"] .of`)).toContainText('of 2,900');
   await expect(page.locator('#leadp')).toContainText(`${Math.abs(Math.round(eaten - 2900)).toLocaleString('en-US')} kcal`);
-  await expect(page.locator('.row', { hasText: 'Jan 14' }).locator('.chip', { hasText: 'training' })).toBeVisible();
+  await expect(page.locator(`.dayline[data-k="${MON}"] .wd small`)).toHaveText('TRAINING');
   const copied = await page.evaluate(() => weekText(ui.week));
   expect(copied).toContain('target 2,600 kcal');
   expect(copied).toContain('training days 2,900 kcal, C 366 g');

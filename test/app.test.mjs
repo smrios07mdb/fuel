@@ -1670,3 +1670,53 @@ test('with every day finished on an earlier date, Today shows no workout, and a 
   assert.equal(training(app).current, 'made-up-b');
   assert.equal(app.json(`dayWorkout('2030-01-15')`).b, 'made-up-b');
 });
+
+// The week view. A workout is one day of the program, and its ticked sets count on the day it began.
+const weekOf = (app, start) => app.json(`weekTraining('${start}')`);
+
+test('the week counts ticked sets on the day each workout began, and a set without a date is in no week', async () => {
+  const app = await nothingLogged();
+  addSets(app, 'made-up-a', [
+    // begun on a Sunday, one set more on the Monday: all three belong to the week before
+    lift('made-up-a', { date: '2018-12-30' }), lift('made-up-a', { set: 1, date: '2018-12-30' }), lift('made-up-a', { set: 2, date: '2018-12-31' }),
+    // begun on the Monday, finished two days later
+    lift('made-up-a', { day: 1, date: '2019-01-02' }), lift('made-up-a', { day: 1, set: 1, date: '2018-12-31' }), lift('made-up-a', { day: 1, set: 2, date: '2018-12-31' }),
+    lift('made-up-a', { cycle: 1, set: 0, done: false, date: '2019-01-01' }), // not ticked
+    lift('made-up-a', { cycle: 1, set: 1, date: null }), // ticked, no date
+  ]);
+  // a ticked set the program has no place for was still lifted
+  app.run(`S.training.blocks['made-up-a'].unfit = [{ cycle: 2, day: 0, slot: 9, set: 0, exercise: 'x', weight: 20, reps: 5, done: true, date: '2019-01-03' }]`);
+
+  assert.deepEqual(weekOf(app, '2018-12-31'), { sets: { '2018-12-31': 3, '2019-01-03': 1 }, workouts: 2, total: 4, planned: 2 });
+  assert.deepEqual(weekOf(app, '2018-12-24'), { sets: { '2018-12-30': 3 }, workouts: 1, total: 3, planned: 2 });
+  assert.deepEqual(weekOf(app, '2019-01-07'), { sets: {}, workouts: 0, total: 0, planned: 2 });
+  assert.equal(weekOf(app, '2018-12-17').planned, null, 'nothing was trained by then');
+
+  const copied = app.run(`weekText('2018-12-31')`);
+  assert.match(copied, /\nTraining: 2 workouts of 2 planned · 4 sets\n/);
+  assert.match(copied, /\nMon, Dec 31: nothing logged · burn n\/a · 3 sets · empty\n/);
+  assert.match(copied, /\nTue, Jan 1: nothing logged · burn n\/a · empty\n/);
+});
+
+test('with no training program the week has no workouts to count, and the summary leaves them out', async () => {
+  const app = openApp();
+  await app.tap('tab', { t: 'progress' });
+  await app.tap('pv', { v: 'week' });
+  assert.match(app.screen(), /Workouts<\/div><div class="fig">—<\/div><div class="under">no program yet</);
+  assert.match(app.screen(), /Sets<\/div><div class="fig">—</);
+  assert.doesNotMatch(app.run('weekText(ui.week)'), /Training:| sets?\b/);
+});
+
+test('the Pace card answers from the 28-day trend: within half a pound a week of plan is on pace', () => {
+  const app = openApp();
+  const says = (plan, trend, cur = true) => app.run(`paceSays(${plan === null ? null : `${plan}*KG_PER_LB`}, ${trend === null ? null : `${trend}*KG_PER_LB`}, ${cur})`);
+  for (const [plan, trend, line] of [
+    [-1, -1, 'You are on pace.'], [-1, -1.5, 'You are on pace.'], [-1, -0.5, 'You are on pace.'],
+    [-1, -1.6, 'You are losing faster than planned.'], [-1, -0.4, 'You are losing slower than planned.'],
+    [-1, 0, 'You are not losing.'], [-1, 0.8, 'You are not losing.'],
+    [1, 2, 'You are gaining faster than planned.'], [1, 0.3, 'You are gaining slower than planned.'], [1, -0.2, 'You are not gaining.'],
+    [0, 0.5, 'You are on pace.'], [0, 0.6, 'You are gaining weight.'], [0, -0.6, 'You are losing weight.'],
+    [null, -1, 'A custom target has no planned pace.'], [-1, null, 'Too soon to judge your pace. It needs 5 weigh-ins over 10 days.'],
+  ]) assert.equal(says(plan, trend), line, `plan ${plan}, trend ${trend}`);
+  assert.equal(says(-1, -1, false), 'You were on pace.');
+});
