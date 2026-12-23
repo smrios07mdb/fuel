@@ -21,8 +21,13 @@
   },
   "ready": {
     "weights": { "hrv": 0.55, "resting": 0.25, "sleep": 0.15, "breathing": 0.05 },
-    "leastSpread": { "hrv": 3, "resting": 1, "sleep": 5, "breathing": 0.3 },
+    "leastSpread": { "hrv": 0.06, "resting": 1, "sleep": 5, "breathing": 0.3 },
     "leastWeightKnown": 0.5,
+    "hrvLeastReadings": 3,
+    "hrvLastNightShare": 0.5,
+    "hrvWeekNights": 7,
+    "sleepingHeartMinutes": 30,
+    "sleepingHeartLeastReadings": 3,
     "mostSpreadsFromUsual": 3,
     "curveSteepness": 1.25,
     "curveStart": 0.35,
@@ -30,10 +35,11 @@
     "wristPointsPerDegree": 20,
     "wristMostPoints": 20,
     "bands": [
-      { "word": "Go", "from": 70, "loadFrom": 6, "loadTo": 8 },
-      { "word": "Ease off", "from": 40, "loadFrom": 4, "loadTo": 6 },
-      { "word": "Rest", "from": 0, "loadFrom": 0, "loadTo": 4 }
-    ]
+      { "word": "Go", "from": 57, "loadToSpreads": 1 },
+      { "word": "Ease off", "from": 38, "loadToSpreads": 0 },
+      { "word": "Rest", "from": 0, "loadToSpreads": -1 }
+    ],
+    "aim": { "leastSpread": 1, "leastTop": 1, "step": 0.5 }
   },
   "load": {
     "leastFraction": 0.25,
@@ -43,6 +49,8 @@
     "pointsPerHardSet": 3,
     "effortLowFraction": 0.25,
     "effortHighFraction": 1,
+    "effortScale": 0.5,
+    "effortLeastWorkouts": 3,
     "longestGapMinutes": 10,
     "topHeartAtBirth": 208,
     "topHeartDropPerYear": 0.7,

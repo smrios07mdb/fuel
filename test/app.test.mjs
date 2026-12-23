@@ -3340,7 +3340,9 @@ test('Body shows the three dials, the chips and today’s sentence for each Read
   assert.match(app.screen(), /<span class="chip sun">EASE OFF</);
   assert.match(say({ ready: 31, readyDiff: 0, band: 'Rest', loadFrom: 0, loadTo: 4 }), /Ready is at your usual\. Rest today: keep Load under 4\./);
   assert.match(app.screen(), /<span class="chip coral">REST</);
-  assert.match(say({ ready: undefined, band: undefined, readyDiff: undefined }), /No Ready today: last night has no heart rate variability/);
+  assert.match(say({ ready: undefined, band: undefined, readyDiff: undefined }), /No Ready today: last night has too few heart rate variability readings/);
+  // Under 7 days of Load there is no range yet.
+  assert.match(say({ readyDiff: 0, loadFrom: undefined, loadTo: undefined }), /Ready is at your usual\. A hard session fits today\. /);
 });
 
 test('My day lists sleep, each workout and what was eaten, in time order', async () => {
@@ -3428,7 +3430,8 @@ test('a tap on the Ready dial opens what made it, today’s Load range and tonig
   assert.match(seen, /Ready 72 % GO 9 above your usual of 63\./);
   assert.match(seen, /last night your usual normal range/);
   assert.match(seen, /Heart rate variability 62 ms \+7 30 90 Resting heart rate 51 bpm \+2 70 40 Sleep 84% \+1 40% 100% Breathing rate 14\.1 a minute 0 11 17 Wrist temperature \+0\.6° -1 -1\.0° \+1\.0°/);
-  assert.match(seen, /The chips are points against a usual night, which scores 59\./);
+  assert.match(seen, /The chips are points against a usual night, which scores 59\. Heart rate variability counts your last 7 nights too\./);
+  assert.doesNotMatch(seen, /Apple’s value for the day/);
   assert.match(seen, /TODAY Aim for Load 6 to 8 0 6\.3 SO FAR 10 .* brought 5\.4\. You are inside the range, so anything more is a choice\./);
   assert.match(seen, /TONIGHT Asleep by 10:50 PM For 7:45 of sleep before your usual 6:45 AM\. Today’s Load adds 10 minutes\./);
   assert.match(app.screen(), /aria-label="62 ms last night, usual 58 ms, normal range 51 ms to 66 ms"/);
@@ -3437,6 +3440,8 @@ test('a tap on the Ready dial opens what made it, today’s Load range and tonig
 
   const k = app.run('today()');
   const load = more => { app.context.window.fuelBody(JSON.stringify(bodyDay(k, more))); return words(app.screen()); };
+  const daily = list => list.map(x => (x.id === 'resting' ? { ...x, daily: true } : x));
+  assert.match(load({ parts: daily(bodyDay(k).parts) }), /resting heart rate is Apple’s value for the day\. It can still change today\./);
   assert.match(load({ load: 2 }), /You are under the range so far\./);
   assert.match(load({ load: 9 }), /You are over the range, so take the rest of the day easy\./);
   assert.match(load({ load: 4, band: 'Rest', loadFrom: 0, loadTo: 4 }), /Aim for Load under 4 .* You are over the range/);

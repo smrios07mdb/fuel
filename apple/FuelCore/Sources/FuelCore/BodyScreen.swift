@@ -17,6 +17,8 @@ public enum BodyScreen {
         public var measured: String?
         /// The nights behind "Sleep on time".
         public var nights: Int?
+        /// True when resting heart rate is Apple's value for the day, as there was none from sleep.
+        public var daily: Bool?
     }
 
     /// One bar of Ready opened: last night against usual, and the middle half of the 30 days before.
@@ -26,6 +28,8 @@ public enum BodyScreen {
         public var usual, low, high: Double?
         /// What it added to Ready or took from it, in whole points.
         public var points: Double?
+        /// True when resting heart rate is Apple's value for the day, as there was none from sleep.
+        public var daily: Bool?
     }
 
     /// Minutes. `bed` and `wake` are after midnight by the clock.
@@ -170,9 +174,13 @@ public enum BodyScreen {
             id: "weight", value: log.weights[row.k],
             usual: usual(records[..<window].compactMap { log.weights[$0.k] }, 2))
 
+        let restings = BodyScores.restingBefore(window, in: rows, settings.usual).values
+        var resting = number("resting", row.resting, usual(restings), step: 1, up: "look", down: "good")
+        resting.daily = row.restingDaily
+
         reply.numbers = [
             number("hrv", row.hrv, usual(past(\.hrv)), step: 1, up: "good", down: "look"),
-            number("resting", row.resting, usual(past(\.resting)), step: 1, up: "look", down: "good"),
+            resting,
             number(
                 "breathing", row.breathing, usual(past(\.breathing)), step: 0.1, up: "look", down: "look",
                 same: settings.numbers.breathingSame),
@@ -189,7 +197,8 @@ public enum BodyScreen {
         // The bars of Ready opened.
         func bar(_ id: String, _ value: Double?, _ values: [Double], from zero: (Double) -> Double = { _ in 0 }) {
             guard let value else { return }
-            var bar = Part(id: id, value: value, points: row.points?[id]?.rounded())
+            var bar = Part(
+                id: id, value: value, points: row.points?[id]?.rounded(), daily: id == "resting" ? row.restingDaily : nil)
             if let usually = usual(values) {
                 let base = zero(usually)
                 let sorted = values.sorted()
@@ -204,7 +213,7 @@ public enum BodyScreen {
             reply.parts.append(bar)
         }
         bar("hrv", row.hrv, past(\.hrv))
-        bar("resting", row.resting, past(\.resting))
+        bar("resting", row.resting, restings)
         bar("sleep", row.sleep, past(\.sleep))
         bar("breathing", row.breathing, past(\.breathing))
         bar("wrist", row.wrist, past(\.wrist), from: { $0 })

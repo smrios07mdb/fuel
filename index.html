@@ -1001,7 +1001,8 @@ function scoresHTML(){
   const n1=x=>(+x).toFixed(1),pct=x=>x==null?'—':r0(x)+'%',load=x=>x==null?'—':n1(x);
   const hm=s=>{const m=Math.round(s/60);return Math.floor(m/60)+':'+String(m%60).padStart(2,'0')};
   const at=ms=>new Date(ms).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
-  const body=d=>[d.hrv!=null&&`Heart rate variability ${r0(d.hrv)} ms`,d.resting!=null&&`Resting ${r0(d.resting)} bpm`,
+  const body=d=>[d.hrv!=null?`Heart rate variability ${r0(d.hrv)} ms${d.hrvReadings?` from ${d.hrvReadings} readings`:''}`:d.hrvReadings&&`Heart rate variability has too few readings: ${d.hrvReadings}`,
+    d.resting!=null&&`Resting ${r0(d.resting)} bpm${d.restingDaily?', Apple’s value for the day':''}`,
     d.breathing!=null&&`Breathing ${n1(d.breathing)} a minute`,d.wrist!=null&&`Wrist ${n1(d.wrist)} °C`];
   const bed=d=>d.asleep==null?[]:[d.needed!=null?`Asleep ${hm(d.asleep)} of ${hm(d.needed)} needed`:`Asleep ${hm(d.asleep)}`,
     d.bed!=null&&`In bed ${at(d.bed)} to ${at(d.wake)}`,d.onTime!=null&&`On time ${r0(d.onTime)}%`];
@@ -1019,7 +1020,9 @@ function scoresHTML(){
     <p class="note">Usual is the mean of the 30 days before today. A dash means there was no reading.</p>
     <p class="note">Sleep is hours asleep out of hours needed, how close bed and wake times are to usual, and time asleep out of time in bed.</p>
     <p class="note">Ready sets last night against the 30 days before it. Heart rate variability counts most, then resting heart rate, Sleep and breathing. A wrist temperature far from usual takes points off.</p>
-    <p class="note">Load adds up your effort scores, or your heart rate where a workout has none. Each set ticked in training adds to it.</p></details>`);
+    <p class="note">Heart rate variability mixes last night with your last 7 nights. Resting heart rate is the lowest steady one in your sleep. Without one, Apple’s value for the day stands in and says so.</p>
+    <p class="note">The Load to aim for comes from your usual Load and how much your days differ.</p>
+    <p class="note">Load adds up your heart rate through the day. An effort score counts only for a workout with no heart rate. Each set ticked in training adds to it.</p></details>`);
 }
 const SLOT_HOUR={Breakfast:8,Lunch:12,Snacks:15,Dinner:19}; // food is logged to a meal, not a time
 function writeSet(){ // {from, off}. null until Health is connected
@@ -2770,11 +2773,11 @@ const readyDial=(b,size,cls='')=>b.learning?dial(size,0,'lime','Learning your us
 const aimOf=b=>b.loadFrom>0?`Load ${b.loadFrom} to ${b.loadTo}`:`Load under ${b.loadTo}`;
 function bodySays(b,now){ // the one sentence under the dials, from the Ready band and its Load range
   if(b.learning)return `Learning your usual. Ready needs ${b.nightsNeeded} nights of readings, and ${b.nights} ${b.nights===1?'is':'are'} in.`;
-  if(b.ready==null||!b.band)return now?'No Ready today: last night has no heart rate variability. Wear your watch to bed.':'No Ready for this day: that night has no heart rate variability.';
+  if(b.ready==null||!b.band)return now?'No Ready today: last night has too few heart rate variability readings. Wear your watch to bed.':'No Ready for this day: that night has too few heart rate variability readings.';
   const d=b.readyDiff,is=now?'is':'was',vs=d==null?'':d?`Ready ${is} ${Math.abs(d)} ${d>0?'above':'below'} your usual. `:`Ready ${is} at your usual. `;
-  const aim=aimOf(b);
-  return vs+(now?{'Go':`A hard session fits today: aim for ${aim}.`,'Ease off':`Go easier today: aim for ${aim}.`,'Rest':`Rest today: keep ${aim}.`}
-    :{'Go':`A hard session fit that day: the aim was ${aim}.`,'Ease off':`An easier day fit: the aim was ${aim}.`,'Rest':`It was a day to rest: the aim was ${aim}.`})[b.band];
+  const aim=b.loadTo==null?'':aimOf(b); // no range until there are enough days of Load
+  return vs+(now?{'Go':`A hard session fits today${aim&&`: aim for ${aim}`}.`,'Ease off':`Go easier today${aim&&`: aim for ${aim}`}.`,'Rest':`Rest today${aim&&`: keep ${aim}`}.`}
+    :{'Go':`A hard session fit that day${aim&&`: the aim was ${aim}`}.`,'Ease off':`An easier day fit${aim&&`: the aim was ${aim}`}.`,'Rest':`It was a day to rest${aim&&`: the aim was ${aim}`}.`})[b.band];
 }
 function bodyHero(b,now){
   const col=(ring,name,chip)=>`<div class="dialcol">${ring}<span class="micro">${name}</span>${chip}</div>`;
@@ -2833,7 +2836,7 @@ function numRow(n,now){
   if(n.measured)cap=shortDate(n.measured).toUpperCase();
   const word=value==null||diff==null?'':diff===0?'same':amount(Math.abs(diff))+(diff>0?' above':' below');
   const tone=n.tone==='good'?'lime':n.tone==='look'?'sun':'';
-  return `<div class="brow">${icon?bicon(icon,'pinkt',1):`<span class="bi sm pinkt" aria-hidden="true"><b>${wUnit()}</b></span>`}<div class="nm">${name}<small>${usual==null?'no usual yet':'usual '+show(usual)}</small></div>${
+  return `<div class="brow">${icon?bicon(icon,'pinkt',1):`<span class="bi sm pinkt" aria-hidden="true"><b>${wUnit()}</b></span>`}<div class="nm">${name}<small>${usual==null?'no usual yet':'usual '+show(usual)}${n.daily?'. Apple’s value for the day':''}</small></div>${
     word?`<span class="chip ${tone}">${word}</span>`:''}<div class="bval"><b>${value==null?'–':show(value)}</b><span>${cap}</span></div></div>`;
 }
 function numbersCard(b,now){
@@ -2902,12 +2905,13 @@ function loadCard(k,b,now){
 function vReady(k,b,now){
   const d=b.readyDiff,head=`<div class="readytop"><button class="btn round" data-a="readyClose" aria-label="Back to Body">${chevron(-1)}</button><div><div class="micro">${niceDate(k)}</div><h1>Ready</h1></div></div>`;
   const said=b.learning?`Ready needs ${b.nightsNeeded} nights of readings. ${b.nights} ${b.nights===1?'is':'are'} in.`
-    :b.ready==null?'No Ready: that night has no heart rate variability.'
+    :b.ready==null?'No Ready: that night has too few heart rate variability readings.'
     :d==null?'No usual Ready yet.':d?`${Math.abs(d)} ${d>0?'above':'below'} your usual of ${b.readyUsual}.`:`The same as your usual of ${b.readyUsual}.`;
   const hero=`<div class="heroblock readyhero">${readyDial(b,120,'big')}<div>${b.band?`<span class="chip ${BAND[b.band]||''}">${esc(b.band.toUpperCase())}</span>`:''}<p>${said}</p></div></div>`;
   const usual=b.parts.some(p=>p.usual!=null),points=b.parts.some(p=>p.points!=null);
   const why=b.parts.length?`<div class="card bcard"><div class="micro">WHAT MADE IT</div><div class="legend" aria-hidden="true"><span>${tri(false)} ${now?'last night':'that night'}</span>${usual?`<span>${tri(true)} your usual</span><span><i></i>normal range</span>`:''}</div>${
-    b.parts.map(p=>whyBar(p,now)).join('')}${points?`<p class="note">The chips are points against a usual night, which scores ${b.usualNight}.</p>`:''}</div>`:'';
+    b.parts.map(p=>whyBar(p,now)).join('')}${points?`<p class="note">The chips are points against a usual night, which scores ${b.usualNight}. Heart rate variability counts your last 7 nights too.</p>`:''}${
+    b.parts.some(p=>p.daily)?`<p class="note">Your sleep has no steady heart rate, so resting heart rate is Apple’s value for the day.${now?' It can still change today.':''}</p>`:''}</div>`:'';
   const t=b.tonight,tonight=now&&t?`<div class="card bcard"><div class="micro">TONIGHT</div><h2>Asleep by ${clockMin(t.bed)}</h2><p class="note">For ${hmm(t.base)} of sleep before your usual ${clockMin(t.wake)}.${t.fromLoad>0?` Today’s Load adds ${plural(t.fromLoad,'minute')}.`:''}</p></div>`:'';
   return head+hero+why+loadCard(k,b,now)+tonight;
 }

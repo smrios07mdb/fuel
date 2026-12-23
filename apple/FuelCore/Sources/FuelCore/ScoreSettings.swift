@@ -26,24 +26,49 @@ public struct ScoreSettings: Codable, Equatable, Sendable {
     public struct Band: Codable, Equatable, Sendable {
         public var word: String
         public var from: Int
-        public var loadFrom, loadTo: Double
+        /// Where the Load to aim for ends, in spreads from his usual Load. It starts where the band below ends.
+        public var loadToSpreads: Double
+    }
+
+    /// How the Load to aim for is kept sensible when his days are very even or very easy.
+    public struct Aim: Codable, Equatable, Sendable {
+        /// The spread of his Load is never taken as less than this, and no range is narrower.
+        public var leastSpread: Double
+        /// The lowest range never ends under this, so that a walk still fits in a day of rest.
+        public var leastTop: Double
+        /// The ends are rounded to this.
+        public var step: Double
     }
 
     public struct Ready: Codable, Equatable, Sendable {
         public var weights: Parts
         /// A very even month would make a small change look large, so the spread is never taken as less than this.
+        /// For heart rate variability it is in logs: 0.06 is about 6%.
         public var leastSpread: Parts
         /// With less than this share of the weights known there is no number.
         public var leastWeightKnown: Double
+        /// A night with fewer readings of heart rate variability than this has none.
+        public var hrvLeastReadings: Int
+        /// How much of it is last night. The rest is the mean of the last `hrvWeekNights` nights, last night too.
+        public var hrvLastNightShare: Double
+        public var hrvWeekNights: Int
+        /// The resting heart rate of a night is the lowest middle value of any stretch this long, with this many
+        /// readings in it.
+        public var sleepingHeartMinutes, sleepingHeartLeastReadings: Int
         public var mostSpreadsFromUsual, curveSteepness, curveStart: Double
         public var wristFreeDegrees, wristPointsPerDegree, wristMostPoints: Double
         /// Highest first.
         public var bands: [Band]
+        public var aim: Aim
     }
 
     public struct Load: Codable, Equatable, Sendable {
         public var leastFraction, minuteScale, minuteGrowth, pointsFor63Percent, pointsPerHardSet: Double
         public var effortLowFraction, effortHighFraction: Double
+        /// Effort scores run higher than heart rate, so their points are multiplied by how the two compared in his own
+        /// workouts of that name, once there are `effortLeastWorkouts` with both. Until then by `effortScale`.
+        public var effortScale: Double
+        public var effortLeastWorkouts: Int
         public var longestGapMinutes: Int
         public var topHeartAtBirth, topHeartDropPerYear, ageIfNotSet, restingIfUnknown: Double
     }

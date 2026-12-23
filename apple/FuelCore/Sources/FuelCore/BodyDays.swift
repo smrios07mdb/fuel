@@ -73,6 +73,12 @@ public enum BodyDays {
         public var bed, wake: Double
         public var inBed, asleep: Double
         public var awake, core, deep, rem: Double?
+        /// When he was asleep between `bed` and `wake`, oldest first.
+        public var sleeping: [Stretch]?
+    }
+
+    public struct Stretch: Codable, Equatable, Sendable {
+        public var start, end: Double
     }
 
     public struct Nap: Codable, Equatable, Sendable {
@@ -100,7 +106,11 @@ public enum BodyDays {
         public var k: String
         public var night: Night?
         public var naps: [Nap] = []
+        /// `hrv` is the middle one of the night's readings, so one odd reading does not carry it. `resting` is Apple's
+        /// value for the whole day, which it corrects as the day goes on.
         public var hrv, breathing, wrist, resting, vo2max, steps, burn: Double?
+        /// How many readings `hrv` is from.
+        public var hrvReadings: Int?
         /// The day's steps and burn by the clock, 24 totals: what a day had reached by some time of day.
         public var stepsByHour, burnByHour: [Double]?
         public var heart: Heart?
@@ -129,15 +139,16 @@ public enum BodyDays {
             put(parts[0].wake) {
                 $0.night = night(parts, inBed: read.sleep.filter { $0.stage == .inBed })
                 let asleep = parts.flatMap(\.sleeping)
-                func mean(_ samples: [Sample]) -> Double? {
-                    let inSleep = samples.filter { sample in
+                func inSleep(_ samples: [Sample]) -> [Double] {
+                    samples.filter { sample in
                         let middle = sample.start.addingTimeInterval(sample.end.timeIntervalSince(sample.start) / 2)
                         return HealthDays.isApple(sample.source) && asleep.contains { $0.contains(middle) }
-                    }
-                    return average(inSleep.map(\.value))
+                    }.map(\.value)
                 }
-                $0.hrv = mean(read.hrv)
-                $0.breathing = mean(read.breathing)
+                let hrv = inSleep(read.hrv)
+                $0.hrv = middle(hrv).map { round($0) }
+                $0.hrvReadings = hrv.isEmpty ? nil : hrv.count
+                $0.breathing = average(inSleep(read.breathing))
                 // One reading spans the whole night, awake minutes too.
                 $0.wrist = average(
                     read.wrist.filter { sample in
@@ -299,7 +310,8 @@ public enum BodyDays {
             inBed: union(parts.flatMap { $0.recorded + beds($0) })
                 .reduce(0) { $0 + $1.upperBound.timeIntervalSince($1.lowerBound) }.rounded(),
             asleep: parts.map(\.asleep).reduce(0, +).rounded(),
-            awake: total(.awake), core: total(.core), deep: total(.deep), rem: total(.rem))
+            awake: total(.awake), core: total(.core), deep: total(.deep), rem: total(.rem),
+            sleeping: main.sleeping.map { Stretch(start: ms($0.lowerBound), end: ms($0.upperBound)) })
     }
 
     private static func union(_ ranges: [Range<Date>]) -> [Range<Date>] {
@@ -320,6 +332,13 @@ public enum BodyDays {
 
     /// Rounded, so the same samples in another order give the same number.
     private static func round(_ value: Double, _ parts: Double = 100) -> Double { (value * parts).rounded() / parts }
+
+    /// Half of the values are below it and half above.
+    static func middle(_ values: [Double]) -> Double? {
+        guard !values.isEmpty else { return nil }
+        let sorted = values.sorted()
+        return (sorted[(sorted.count - 1) / 2] + sorted[sorted.count / 2]) / 2
+    }
 
     private static func average(_ values: [Double], _ parts: Double = 100) -> Double? {
         values.isEmpty ? nil : round(values.reduce(0, +) / Double(values.count), parts)
