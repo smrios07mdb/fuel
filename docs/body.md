@@ -1,6 +1,6 @@
 # Body
 
-The Body part of mTOR: three daily numbers from Apple Health, every reading against Sergio's own usual, a week view, and what helps or hurts. Sergio approved the design and the light look on Dec 23, 2026 at 2:15 PM Eastern. The readings are read and kept on the phone (see "Where the readings are kept"); no screen is built yet. Building tasks copy this file and the pictures in `docs/body/`. They do not invent a look.
+The Body part of mTOR: three daily numbers from Apple Health, every reading against Sergio's own usual, a week view, and what helps or hurts. Sergio approved the design and the light look on Dec 23, 2026 at 2:15 PM Eastern. The readings are read and kept on the phone (see "Where the readings are kept"); the scores are worked out and shown in a plain table to tune them, and no screen of the design is built yet. Building tasks copy this file and the pictures in `docs/body/`. They do not invent a look.
 
 Every number, meal and workout in the pictures is made up. Keep it that way in tests, samples and pull requests: this repository is public, and real health readings never go in it.
 
@@ -54,6 +54,31 @@ Ready has three bands. The word always sits beside the colour.
 | under 40 | coral | Rest | under 4 |
 
 The Load ranges are the designer's guesses. Tune them with the scores.
+
+### How they are worked out
+
+`BodyScores.swift` in FuelCore has the rules. Every weight and cut-off is in `scores.json` beside it, which the app and `fuel-compare` both read, so tuning is an edit there. The shapes of the Ready and Load curves follow Pulsr; none of its code is copied.
+
+**Sleep**
+
+- Hours needed rise by 7.5 minutes for each point the day before was above the usual Load, and by a quarter of what each of the last three nights fell short of 7:45. The rise stops at 1:30.
+- On time is the mean of bedtime and wake time. It needs 3 nights before; until then its weight goes to the other two parts.
+
+**Ready**
+
+- Each reading counts in spreads (standard deviations) from its mean over the 30 days before, up to 3. The weighted mean goes through an S curve, so a usual night lands near 59 and the ends are hard to reach.
+- A spread is never taken as less than a set floor, or a very even month would make a small change look large.
+- A reading needs 7 nights before it to have a usual. A missing reading leaves its weight to the others. Without heart rate variability there is no number.
+- Wrist temperature takes 20 points for each degree past the first half, up to 20, both warmer and colder.
+
+**Load**
+
+- A minute at `x` of the way from resting to top heart rate earns `x × 0.64 × e^(1.92x)` points, Banister's rule. Top heart rate is 208 less 0.7 for each year of age in the profile, or the highest minute of the last 30 days if that is more.
+- An effort score takes the place of heart rate for the minutes of its workout. Effort 1 is a quarter of the way up and 10 is the top. His own score wins over Apple's estimate, and two records of one workout count once.
+- Each working set ticked in mTOR adds 3 points. Warm-up sets do not count.
+- The day's points become `10 × (1 - e^(-points / 125))`. This curve is close to a straight line for small days, so walks add up. Each further point costs more, and it never passes 10, so nothing is cut off. One number sets it: 125 puts a hard hour near 7 and an easy half hour walk near 1.
+- Readings up to 10 minutes apart are joined by a straight line, because outside a workout the watch looks every few minutes.
+- A day with no heart rate, effort or sets has no Load. It is not zero.
 
 ## Where the readings are kept
 
@@ -130,6 +155,12 @@ The iPhone app has no widget part yet. The one in `apple/Widget` belongs to the 
 ## Tune before showing
 
 Before a score appears on any screen, the app works out 30 days of Sleep, Ready and Load from Sergio's Apple Health history and shows them in a plain table in Settings. He says which days look wrong, the rules are tuned, and only then do the dials go live.
+
+The table is on Settings, Apple Health. It is worked out when that page opens and kept nowhere.
+
+`fuel-compare` runs on the Mac only. It prints our scores beside the daily scores in the history export of his old band, with the average gap. Strain is put on 0 to 10 first. The export and the copy of mTOR's data stay outside every repository, and the tool refuses files inside one. No number from them goes in the repository, a pull request or a task. Run it without arguments for the steps:
+
+`swift run --package-path apple/FuelCore fuel-compare`
 
 ## Body age
 

@@ -264,6 +264,11 @@ details code{font-family:var(--mono);font-size:var(--f-note);background:var(--pa
 .counts thead th,.counts thead td{border-top:0;padding-top:0;font-family:var(--mono);font-size:var(--f-label);font-weight:400;color:var(--muted)}
 .counts tbody th{padding-left:0;text-align:left;font-weight:400;color:var(--muted)}
 .counts tbody td{font-weight:500;font-variant-numeric:tabular-nums}
+.scorecard{padding:12px 14px}
+.scores thead th:first-child{text-align:left;padding-left:0}
+.scores small{display:block;font-size:var(--f-label);font-weight:400;color:var(--muted)}
+.scores .more td{border-top:0;padding:0 0 10px;text-align:left;font-weight:400;color:var(--muted);line-height:1.45}
+.scores .more p{margin:0}
 
 /* charts, on a card: an ink baseline, no gridlines; pink dots are daily body readings, the ink line is the trend */
 .chartcard{padding:12px}
@@ -893,6 +898,49 @@ const healthBtn=(web='Paste from Health',short)=>inApp()?['Read now','data-a="he
    delete removes it, also one from an Undo. The app answers later with fuelHealthWritten. The switch and the first
    day are about this phone, so they stay out of the data and no restore changes them */
 const HEALTH_WRITE='fuel.health.write';
+/* Sleep, Ready and Load for the last 30 days, as the app works them out (apple/FuelCore, docs/body.md). They are here
+   to tune the rules by, are only on the screen, and are never in the data */
+let scores=null; // {ok, days, usual}, newest day first
+function askScores(){
+  if(!inApp()||!healthOn()||!window.fuelHealth.scores)return;
+  try{window.fuelHealth.scores()}catch(e){scores={ok:false};if(onHealthPage())showAdded()}
+}
+const onHealthPage=()=>ui.tab==='settings'&&ui.sp==='health';
+function scoresArrived(reply){
+  let r=null;try{r=JSON.parse(reply)}catch(e){}
+  scores=r&&r.ok&&Array.isArray(r.days)?r:{ok:false};
+  if(onHealthPage())showAdded();
+}
+const SCORE_ROWS=10;
+function scoresHTML(){
+  const head=sech('Sleep, Ready and Load','last 30 days'),box=x=>`<div style="margin-top:24px" id="scores">${head}<div class="stack">${x}</div></div>`;
+  if(!scores)return box('<p class="note">Working out the scores…</p>');
+  if(!scores.ok)return box('<p class="note">The scores could not be worked out. Unlock the phone, then tap Try again.</p><button class="btn full" data-a="scoresAsk">Try again</button>');
+  const has=d=>d.sleep!=null||d.ready!=null||d.load!=null||d.learning||d.hrv!=null||d.resting!=null;
+  if(!scores.days.some(has))return box('<p class="note">No sleep or heart readings yet. The first read can take a few minutes.</p>');
+  const n1=x=>(+x).toFixed(1),pct=x=>x==null?'—':r0(x)+'%',load=x=>x==null?'—':n1(x);
+  const hm=s=>{const m=Math.round(s/60);return Math.floor(m/60)+':'+String(m%60).padStart(2,'0')};
+  const at=ms=>new Date(ms).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+  const body=d=>[d.hrv!=null&&`Heart rate variability ${r0(d.hrv)} ms`,d.resting!=null&&`Resting ${r0(d.resting)} bpm`,
+    d.breathing!=null&&`Breathing ${n1(d.breathing)} a minute`,d.wrist!=null&&`Wrist ${n1(d.wrist)} °C`];
+  const bed=d=>d.asleep==null?[]:[d.needed!=null?`Asleep ${hm(d.asleep)} of ${hm(d.needed)} needed`:`Asleep ${hm(d.asleep)}`,
+    d.bed!=null&&`In bed ${at(d.bed)} to ${at(d.wake)}`,d.onTime!=null&&`On time ${r0(d.onTime)}%`];
+  const did=d=>(d.workouts||[]).map(w=>`${esc(w.name)}, Load ${n1(w.load)}${w.effort!=null?`, effort ${r0(w.effort)}`:''}${w.sets?`, ${plural(w.sets,'hard set')}`:''}`);
+  const line=parts=>{const t=parts.filter(Boolean).join(' · ');return t?`<p>${t}</p>`:''};
+  const day=(name,d,ready)=>{const more=line(bed(d))+line(body(d))+line(did(d));
+    return `<tbody><tr><th scope="row">${name}</th><td>${pct(d.sleep)}</td><td>${ready}</td><td>${load(d.load)}</td></tr>${more?`<tr class="more"><td colspan="4">${more}</td></tr>`:''}</tbody>`};
+  const u=scores.usual||{},all=scores.days,open=(ui.all||{}).scores,list=open?all:all.slice(0,SCORE_ROWS);
+  const ready=d=>d.learning?'Learning your usual':pct(d.ready)+(d.band?`<small>${esc(d.band)}</small>`:'');
+  return box(`<p class="note">These are a first try, so do not train by them yet. Note the days that look wrong: the rules get tuned from those.</p>
+    <div class="card scorecard"><table class="counts scores"><thead><tr><th scope="col">Day</th><th scope="col">Sleep</th><th scope="col">Ready</th><th scope="col">Load, 0 to 10</th></tr></thead>
+    ${day('Usual',u,pct(u.ready))}${list.map(d=>day(d.k===today()?'Today so far':shortDate(d.k),d,ready(d))).join('')}</table></div>
+    ${all.length>SCORE_ROWS&&!open?`<button class="btn full" data-a="liftAll" data-k="scores">Show all ${all.length} days</button>`:''}
+    <details><summary>How the scores work</summary>
+    <p class="note">Usual is the mean of the 30 days before today. A dash means there was no reading.</p>
+    <p class="note">Sleep is hours asleep out of hours needed, how close bed and wake times are to usual, and time asleep out of time in bed.</p>
+    <p class="note">Ready sets last night against the 30 days before it. Heart rate variability counts most, then resting heart rate, Sleep and breathing. A wrist temperature far from usual takes points off.</p>
+    <p class="note">Load adds up your effort scores, or your heart rate where a workout has none. Each set ticked in training adds to it.</p></details>`);
+}
 const SLOT_HOUR={Breakfast:8,Lunch:12,Snacks:15,Dinner:19}; // food is logged to a meal, not a time
 function writeSet(){ // {from, off}. null until Health is connected
   let w=null;try{w=JSON.parse(localStorage.getItem(HEALTH_WRITE))}catch(e){}
@@ -3108,7 +3156,7 @@ function healthPage(){
     +`<div class="stack">${on?writeHTML():''}${none&&!healthBusy?`<p class="note">Last read ${when}.</p>`:''}<p class="note">mTOR reads weight, body fat, lean mass, burn and workouts. It reads each time you open the app. A day’s burn comes in after the day ends.</p>
     <p class="note">A number you type stays, unless Apple Health has one for that day. A weigh-in you delete stays deleted.</p>
     ${on?'':'<p class="note">If iOS asks how far back to share, choose all. Older days need it.</p>'}
-    ${last&&last.first?`<details><summary>Before and after the first read</summary>${firstTable(last.first)}</details>`:''}</div>`;
+    ${last&&last.first?`<details><summary>Before and after the first read</summary>${firstTable(last.first)}</details>`:''}</div>${on&&window.fuelHealth.scores?scoresHTML():''}`;
 }
 function keptSec(){
   const ks=keptKeys();if(!ks.length)return '';
@@ -3650,7 +3698,8 @@ const A={
   wAll(){ui.wAll=!ui.wAll;render()},
   pv(d){ui.pv=d.v;try{localStorage.setItem(PV,d.v)}catch(e){}window.scrollTo(0,0);render()},
   liftAll(d){(ui.all||(ui.all={}))[d.k]=true;render()},
-  sp(d){ui.sp=d.p||null;ui.lost=null;window.scrollTo(0,0);render();if(ui.sp==='bring')keptInfo()},
+  sp(d){ui.sp=d.p||null;ui.lost=null;window.scrollTo(0,0);render();if(ui.sp==='bring')keptInfo();if(ui.sp==='health')askScores()},
+  scoresAsk(){scores=null;render();askScores()},
   bringPick(){$('#oldfiles').click()},
   async saveOld(d){const f=(ui.kept||[]).find(x=>x.k===d.k);if(f&&await shareFile(f.name,f.bytes,'application/json'))toast('File saved')},
   editGoal(){ui.tab='settings';ui.sp='targets';window.scrollTo(0,0);render()},
@@ -3794,6 +3843,8 @@ setInterval(restPaint,250);
 load();rest=restLoad();render();
 window.fuelArrived=addWaiting; // the app calls it while the page is open
 window.fuelHealthRead=healthArrived; // and this when a Health read is done
+window.fuelScores=scoresArrived; // the scores it was asked for
+window.fuelScoresChanged=()=>{if(onHealthPage())askScores()}; // new body readings are on the phone
 window.fuelHealthWritten=healthWritten; // and this after a write
 addWaiting();sendPack();askHealth();writeHealth(true);
 if('ResizeObserver' in window)new ResizeObserver(()=>document.documentElement.style.setProperty('--bar',$('#bar').offsetHeight+'px')).observe($('#bar'));

@@ -93,6 +93,9 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
             guard let since = call.since else { return #"{"ok":false}"# }
             readHealth(since: since)
             return #"{"ok":true}"#
+        case "scores":
+            readScores()
+            return #"{"ok":true}"#
         case "healthWrite":
             guard let write = call.write else { return #"{"ok":false}"# }
             writeHealth(write)
@@ -117,6 +120,18 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
         readingBody = Task {
             await health.updateBody(in: folder)
             readingBody = nil
+            await tell("fuelScoresChanged", true)
+        }
+    }
+
+    /// The last 30 days of Sleep, Ready and Load, worked out from the files on the phone and kept nowhere.
+    private func readScores() {
+        Task {
+            let folder = folder
+            let reply = await Task.detached {
+                (try? BodyScores.reply(folder: folder, calendar: HealthDays.calendar())) ?? .failed
+            }.value
+            await tell("fuelScores", reply)
         }
     }
 

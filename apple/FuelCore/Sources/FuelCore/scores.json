@@ -1,0 +1,49 @@
+{
+  "usual": {
+    "days": 30,
+    "leastNights": 7
+  },
+  "sleep": {
+    "hoursAsleepWeight": 0.6,
+    "onTimeWeight": 0.2,
+    "timeInBedWeight": 0.2,
+    "hoursNeeded": 7.75,
+    "extraHoursPerLoadPointAboveUsual": 0.125,
+    "shortfallNights": 3,
+    "shortfallShare": 0.25,
+    "mostExtraHours": 1.5,
+    "onTimeNights": 14,
+    "onTimeLeastNights": 3,
+    "onTimeZeroAtHoursOff": 2
+  },
+  "ready": {
+    "weights": { "hrv": 0.55, "resting": 0.25, "sleep": 0.15, "breathing": 0.05 },
+    "leastSpread": { "hrv": 3, "resting": 1, "sleep": 5, "breathing": 0.3 },
+    "leastWeightKnown": 0.5,
+    "mostSpreadsFromUsual": 3,
+    "curveSteepness": 1.25,
+    "curveStart": 0.35,
+    "wristFreeDegrees": 0.5,
+    "wristPointsPerDegree": 20,
+    "wristMostPoints": 20,
+    "bands": [
+      { "word": "Go", "from": 70, "loadFrom": 6, "loadTo": 8 },
+      { "word": "Ease off", "from": 40, "loadFrom": 4, "loadTo": 6 },
+      { "word": "Rest", "from": 0, "loadFrom": 0, "loadTo": 4 }
+    ]
+  },
+  "load": {
+    "leastFraction": 0.25,
+    "minuteScale": 0.64,
+    "minuteGrowth": 1.92,
+    "pointsFor63Percent": 125,
+    "pointsPerHardSet": 3,
+    "effortLowFraction": 0.25,
+    "effortHighFraction": 1,
+    "longestGapMinutes": 10,
+    "topHeartAtBirth": 208,
+    "topHeartDropPerYear": 0.7,
+    "ageIfNotSet": 35,
+    "restingIfUnknown": 60
+  }
+}

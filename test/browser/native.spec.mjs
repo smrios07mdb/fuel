@@ -20,12 +20,13 @@ const logged = text => Object.values(JSON.parse(text).log).flatMap(d => d.entrie
 // A key in `unreadable` is a file that is there but cannot be read.
 // inbox: the entries from the watch that wait. pack: the last one the page made for the watch.
 // asked: the day each read of Apple Health starts at. written: each list the page asked to have written to Health.
-const newPhone = files => ({ files: new Map(Object.entries(files || {})), unreadable: new Set(), failWrites: false, writes: 0, previous: null, screenOn: false, inbox: [], pack: null, asked: [], written: [] });
+const newPhone = files => ({ files: new Map(Object.entries(files || {})), unreadable: new Set(), failWrites: false, writes: 0, previous: null, screenOn: false, inbox: [], pack: null, asked: [], written: [], scoresAsked: 0 });
 
 async function openApp(context, phone = newPhone()) {
   context.on('dialog', dialog => {
     const { fuel, key, value, keepPrevious, on, ids, pack, since, write } = JSON.parse(dialog.message());
     if (fuel === 'health') { phone.asked.push(since); return dialog.accept('{"ok":true}'); }
+    if (fuel === 'scores') { phone.scoresAsked++; return dialog.accept(JSON.stringify({ ok: !phone.failScores })); }
     // Like the pack, a write follows a save by a moment.
     if (fuel === 'healthWrite') { phone.written.push(write); return dialog.accept('{"ok":true}').catch(() => {}); }
     if (fuel === 'awake') { phone.screenOn = on; return dialog.dismiss(); }
@@ -332,6 +333,66 @@ test('Connect Apple Health brings weight and yesterday’s burn in without pasti
   await healthRead(page, DAYS, WORKOUTS);
   await expect(energy.locator('.row')).toHaveCount(1);
   expect(Object.keys(JSON.parse(phone.files.get('fuel.v1')).health)).toEqual(['2030-01-14']);
+});
+
+// 30 made-up days, newest first: a day with everything, one still learning, and one with no readings.
+function madeScores() {
+  const at = (k, time) => new Date(`${k}T${time}:00`).getTime();
+  const days = Array.from({ length: 30 }, (_, i) => {
+    const k = new Date(Date.UTC(2030, 0, 15 - i)).toISOString().slice(0, 10);
+    return { k, sleep: 80, ready: 60, band: 'Ease off', loadFrom: 4, loadTo: 6, load: 3, asleep: 25200, needed: 27900, inBed: 28800, bed: at(k, '00:05'), wake: at(k, '08:05'), onTime: 75, hrv: 50, resting: 55, breathing: 14, wrist: 34.5, workouts: [] };
+  });
+  Object.assign(days[0], { sleep: 91, ready: 74, band: 'Go', load: 6.3, workouts: [{ name: 'Strength training', load: 5.1, sets: 18, effort: 7 }, { name: 'Walking', load: 1 }] });
+  days[1] = { k: days[1].k, sleep: 62, learning: true, load: 0, workouts: [] };
+  days[2] = { k: days[2].k, workouts: [] };
+  return { ok: true, days, usual: { sleep: 80, ready: 60, load: 3, hrv: 50, resting: 55, breathing: 14, wrist: 34.5, asleep: 25200 } };
+}
+const sendScores = (page, reply) => page.evaluate(text => window.fuelScores(text), JSON.stringify(reply));
+
+test('Settings, Apple Health shows 30 days of Sleep, Ready and Load with their readings', async ({ context }) => {
+  const phone = newPhone();
+  const page = await openApp(context, phone);
+  await openHealth(page);
+  const app = page.locator('#app'), scores = page.locator('#scores');
+  await expect(scores).toHaveCount(0);
+  expect(phone.scoresAsked).toBe(0);
+  await button(app, 'Connect Apple Health').click();
+  await healthRead(page);
+  await expect(scores).toContainText('Working out the scores');
+  await page.evaluate(() => window.fuelScoresChanged());
+  await expect.poll(() => phone.scoresAsked).toBe(1);
+
+  await sendScores(page, { ok: true, days: [{ k: '2030-01-15', workouts: [] }], usual: {} });
+  await expect(scores).toContainText('No sleep or heart readings yet.');
+  await sendScores(page, { ok: false, days: [] });
+  await button(scores, 'Try again').click();
+  await expect.poll(() => phone.scoresAsked).toBe(2);
+  // The app refuses the call itself: the button is back.
+  phone.failScores = true;
+  await page.evaluate(() => window.fuelScoresChanged());
+  await expect(button(scores, 'Try again')).toBeVisible();
+  phone.failScores = false;
+
+  await sendScores(page, madeScores());
+  const row = name => scores.locator('tr', { has: page.getByRole('rowheader', { name, exact: true }) });
+  await expect(row('Usual').locator('td')).toHaveText(['80%', '60%', '3.0']);
+  await expect(row('Today so far').locator('td')).toHaveText(['91%', '74%Go', '6.3']);
+  await expect(row('Jan 14').locator('td')).toHaveText(['62%', 'Learning your usual', '0.0']);
+  await expect(row('Jan 13').locator('td')).toHaveText(['—', '—', '—']);
+  const more = scores.locator('tbody', { has: page.getByRole('rowheader', { name: 'Today so far' }) }).locator('.more p');
+  await expect(more).toHaveText([
+    'Asleep 7:00 of 7:45 needed · In bed 12:05 AM to 8:05 AM · On time 75%',
+    'Heart rate variability 50 ms · Resting 55 bpm · Breathing 14.0 a minute · Wrist 34.5 °C',
+    'Strength training, Load 5.1, effort 7, 18 hard sets · Walking, Load 1.0',
+  ]);
+  await expect(scores.getByRole('rowheader')).toHaveCount(11);
+  await fits(page, 'health-scores');
+  await button(scores, 'Show all 30 days').click();
+  await expect(scores.getByRole('rowheader')).toHaveCount(31);
+  await fits(page, 'health-scores-all');
+  // They are for the screen only.
+  expect(phone.files.get('fuel.v1')).not.toContain('Learning');
+  expect(phone.files.get('fuel.v1')).not.toContain('"scores"');
 });
 
 test('with no Health data the app says where to look', async ({ context }) => {
