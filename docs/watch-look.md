@@ -2,39 +2,35 @@
 
 The look of mTOR on the Apple Watch. Sergio approved the pictures on Dec 23, 2026 at 7:33 AM Eastern. Building tasks copy this file and the pictures in `docs/watch/`. They do not invent a look. Every meal, exercise and number in the pictures is made up.
 
-Screens 4 to 7 and the phone-away screens are the workout design in `docs/watch-design.md`, fitted to the smaller watches with no other change. Screens 1 to 3, 8 and 9 are new and follow the same rules. The phone look in `docs/look.md` stays light only.
+Screens 4 to 7 and the phone-away screens are the workout design in `docs/watch-design.md`, unchanged. Screens 1 to 3, 8 and 9 are new and follow the same rules. The phone look in `docs/look.md` stays light only.
 
 The watch has two looks, Black and Light, with a switch on the Settings screen. Build both until Sergio picks one.
 
 ## Pictures
 
-Every screen is in `docs/watch/` as `NAME-LOOK-SIZE.png`: look is `black` or `light`, size is `42`, `46` or `49` (mm). They are drawn at 2x. The table shows 46 mm.
+Every screen is in `docs/watch/` as `NAME-LOOK.png`, where look is `black` or `light`. They are drawn at 2x.
 
 | Screen | Black | Light |
 | --- | --- | --- |
-| 1. Food | ![1. Food, black](watch/food-black-46.png) | ![1. Food, light](watch/food-light-46.png) |
-| 2. Meal logged | ![2. Meal logged, black](watch/food-logged-black-46.png) | ![2. Meal logged, light](watch/food-logged-light-46.png) |
-| 3. Log weight | ![3. Log weight, black](watch/weight-black-46.png) | ![3. Log weight, light](watch/weight-light-46.png) |
-| 4. Today's workout | ![4. Today's workout, black](watch/today-black-46.png) | ![4. Today's workout, light](watch/today-light-46.png) |
-| 5. One exercise | ![5. One exercise, black](watch/set-black-46.png) | ![5. One exercise, light](watch/set-light-46.png) |
-| 6. Rest timer | ![6. Rest timer, black](watch/rest-black-46.png) | ![6. Rest timer, light](watch/rest-light-46.png) |
-| 7. Finish workout | ![7. Finish workout, black](watch/done-black-46.png) | ![7. Finish workout, light](watch/done-light-46.png) |
-| 8. Look switch and waiting line | ![8. Look switch and waiting line, black](watch/look-black-46.png) | ![8. Look switch and waiting line, light](watch/look-light-46.png) |
-| 9. Watch face number | ![9. Watch face number, black](watch/face-black-46.png) | ![9. Watch face number, light](watch/face-light-46.png) |
-| Phone away, today | ![Phone away, today, black](watch/away-today-black-46.png) | ![Phone away, today, light](watch/away-today-light-46.png) |
-| Phone away, done | ![Phone away, done, black](watch/away-done-black-46.png) | ![Phone away, done, light](watch/away-done-light-46.png) |
+| 1. Food | ![1. Food, black](watch/food-black.png) | ![1. Food, light](watch/food-light.png) |
+| 2. Meal logged | ![2. Meal logged, black](watch/food-logged-black.png) | ![2. Meal logged, light](watch/food-logged-light.png) |
+| 3. Log weight | ![3. Log weight, black](watch/weight-black.png) | ![3. Log weight, light](watch/weight-light.png) |
+| 4. Today's workout | ![4. Today's workout, black](watch/today-black.png) | ![4. Today's workout, light](watch/today-light.png) |
+| 5. One exercise | ![5. One exercise, black](watch/set-black.png) | ![5. One exercise, light](watch/set-light.png) |
+| 6. Rest timer | ![6. Rest timer, black](watch/rest-black.png) | ![6. Rest timer, light](watch/rest-light.png) |
+| 7. Finish workout | ![7. Finish workout, black](watch/done-black.png) | ![7. Finish workout, light](watch/done-light.png) |
+| 8. Look switch and waiting line | ![8. Look switch and waiting line, black](watch/look-black.png) | ![8. Look switch and waiting line, light](watch/look-light.png) |
+| 9. Watch face number | ![9. Watch face number, black](watch/face-black.png) | ![9. Watch face number, light](watch/face-light.png) |
+| Phone away, today | ![Phone away, today, black](watch/away-today-black.png) | ![Phone away, today, light](watch/away-today-light.png) |
+| Phone away, done | ![Phone away, done, black](watch/away-done-black.png) | ![Phone away, done, light](watch/away-done-light.png) |
 
 The Food list scrolls. `food-scrolled-black.png` and `food-scrolled-light.png` show all of it.
 
-## Screen sizes
+## Screen size
 
-| Watch | Points | Corner | Side edge | Top edge |
-| --- | --- | --- | --- | --- |
-| 42 mm | 187 by 223 | 42 | 10 | 11 |
-| 46 mm | 208 by 248 | 46 | 12 | 12 |
-| 49 mm | 211 by 257 | 50 | 13 | 13 |
+One size only: Sergio's Apple Watch Ultra 4 (49 mm). mTOR is for his watch alone, so do not build or test layouts for other sizes.
 
-The 42 and 46 mm point sizes were not checked against Apple's pages. Check them in the simulator before relying on them.
+The pictures are 211 by 257 points, the Ultra 3 screen. The Ultra 4's exact size was not checked: read it from the simulator and keep these proportions. Corner 50, side edge 13, top edge 13, bottom edge 10.
 
 ## Colours
 
@@ -77,15 +73,15 @@ The Rest over screen is full lime in both looks, with an ink button and white te
 
 Bricolage Grotesque 800, letter spacing -0.02em: titles and numbers. DM Sans: text and buttons. DM Mono: labels and chips, in capitals, letter spacing 0.04em.
 
-| Part | 42 mm | 46 mm | 49 mm |
-| --- | --- | --- | --- |
-| Screen title | 20 | 22 | 23 |
-| Number in a set or weight box | 32 | 38 | 40 |
-| Number in the violet block | 23 | 26 | 27 |
-| Rest time in the ring | 26 | 30 | 31 |
-| Number in a done tile | 15 | 17 | 18 |
+| Part | Size |
+| --- | --- |
+| Screen title | 23 |
+| Number in a set or weight box | 40 |
+| Number in the violet block | 27 |
+| Rest time in the ring | 31 |
+| Number in a done tile | 18 |
 
-Same at every size: button text DM Sans 700 15. Meal name DM Sans 500 13, its second line 10, its kcal Bricolage 16. Second lines 12. Workout row DM Sans 500 12. Top label, time and box labels DM Mono 10. Chips DM Mono 500 9. Tile labels DM Mono 8.
+Button text DM Sans 700 15. Meal name DM Sans 500 13, its second line 10, its kcal Bricolage 16. Second lines 12. Workout row DM Sans 500 12. Top label, time and box labels DM Mono 10. Chips DM Mono 500 9. Tile labels DM Mono 8.
 
 ## Sizes and tap sizes
 
@@ -97,14 +93,14 @@ Nothing you tap is under 44 points high.
 | Two buttons side by side (Rest) | 44 high, 6 apart |
 | Meal row | 44 high, full width; the whole row is the tap |
 | Black and Light switch | 44 high, full width, pill, two halves |
-| Set and weight boxes | 58 high at 42 mm, 70 at 46, 75 at 49; corners 14 |
+| Set and weight boxes | 75 high; corners 14 |
 | Violet block | corners 14; meters 6 high |
-| Done tiles | 34 high at 42 mm, 38 at 46, 40 at 49; corners 10; not tapped |
-| Rest ring | 94 across at 42 mm, 112 at 46, 116 at 49; stroke 8% of its width |
+| Done tiles | 40 high; corners 10; not tapped |
+| Rest ring | 116 across; stroke 8% of its width |
 | Lime tick circle (Meal logged) | 34 across; not tapped |
 | Top row | 14 high: label left, heart rate chip in the middle during a workout, time right |
 
-At 42 mm the Today list shows two exercises and "+ 4 more". At 46 and 49 mm it shows three and "+ 3 more".
+The Today list shows three exercises and "+ 3 more".
 
 ## Words
 
