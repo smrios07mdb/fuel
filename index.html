@@ -786,13 +786,13 @@ function logPrompt(){
 /* snapshots: rolling copies in IndexedDB, one per day plus one before each erase, import or restore */
 const SNAP_AUTO=7,SNAP_PRE=3;
 const hasData=()=>Object.keys(S.log).some(k=>entries(k).length)||Object.keys(S.weights).length>0||Object.keys(S.health).length>0||Object.keys(S.body).length>0||Object.keys(blocks()).length>0;
-function idb(mode,fn){
+function idb(mode,fn,name='fuel',store='snaps'){
   return new Promise((res,rej)=>{
-    let rq;try{rq=indexedDB.open('fuel',1)}catch(e){return rej(e)}
-    rq.onupgradeneeded=()=>rq.result.createObjectStore('snaps',{keyPath:'k'});
+    let rq;try{rq=indexedDB.open(name,1)}catch(e){return rej(e)}
+    rq.onupgradeneeded=()=>rq.result.createObjectStore(store,{keyPath:'k'});
     rq.onerror=()=>rej(rq.error);
     rq.onsuccess=()=>{const db=rq.result;let out;
-      try{const tx=db.transaction('snaps',mode);out=fn(tx.objectStore('snaps'));tx.oncomplete=()=>{db.close();res(out&&out.result)};tx.onerror=tx.onabort=()=>{db.close();rej(tx.error)}}
+      try{const tx=db.transaction(store,mode);out=fn(tx.objectStore(store));tx.oncomplete=()=>{db.close();res(out&&out.result)};tx.onerror=tx.onabort=()=>{db.close();rej(tx.error)}}
       catch(e){db.close();rej(e)}};
   });
 }
@@ -920,8 +920,11 @@ function okTraining(t){
   const at=n=>k=>new RegExp('^\\d+'+'\\|\\d+'.repeat(n-1)+'$').test(k),day=at(2),slot=at(3);
   const orNull=ok=>x=>x===null||ok(x);
   const set=x=>isObj(x)&&isKey(x.block)&&isIndex(x.cycle)&&isIndex(x.day)&&isIndex(x.slot)&&isIndex(x.set)&&isKey(x.exercise)&&isStr(x.name)
-    &&orNull(isNum)(x.weight)&&orNull(isNum)(x.reps)&&isBool(x.done)&&orNull(d=>isStr(d)&&/^\d{4}-\d{2}-\d{2}$/.test(d))(x.date)&&opt(x.at,isNum);
-  const block=b=>isObj(b)&&okProgram(b.program)&&opt(b.cycle,isIndex)&&opt(b.sets,a=>list(a,set))
+    &&orNull(isNum)(x.weight)&&orNull(isNum)(x.reps)&&isBool(x.done)&&orNull(isDate)(x.date)&&opt(x.at,isNum);
+  const isDate=d=>isStr(d)&&/^\d{4}-\d{2}-\d{2}$/.test(d);
+  const unfit=x=>isObj(x)&&[x.cycle,x.day,x.slot,x.set].every(isIndex)&&isStr(x.exercise)
+    &&orNull(isNum)(x.weight)&&orNull(isNum)(x.reps)&&isBool(x.done)&&orNull(isDate)(x.date);
+  const block=b=>isObj(b)&&okProgram(b.program)&&opt(b.cycle,isIndex)&&opt(b.sets,a=>list(a,set))&&opt(b.unfit,a=>list(a,unfit))
     &&opt(b.times,o=>keyed(o,v=>isObj(v)&&isNum(v.start)&&isNum(v.end),day))&&opt(b.cuts,o=>keyed(o,isCount,slot))&&opt(b.skips,o=>keyed(o,isBool,slot))&&opt(b.swaps,o=>keyed(o,isKey,slot))
     &&opt(b.order,o=>keyed(o,a=>list(a,isIndex),day))&&opt(b.rest,o=>keyed(o,isPos))&&opt(b.steps,o=>keyed(o,isNum))
     &&opt(b.warmTicks,o=>keyed(o,a=>list(a,isBool),slot))&&opt(b.generalTicks,o=>keyed(o,a=>list(a,isBool),day))&&opt(b.warmCounts,o=>keyed(o,isIndex,slot));
@@ -949,13 +952,14 @@ const COUNTS=[
   ['Body days',s=>Object.values(s.body).filter(b=>b&&(b.fat!=null||b.lean!=null)).length],
   // shown only when one side has any
   ['Training blocks',s=>Object.keys(blocks(s)).length,true],
-  ['Training sets',s=>Object.values(blocks(s)).reduce((n,b)=>n+((b&&b.sets)||[]).length,0),true]
+  ['Training sets',s=>Object.values(blocks(s)).reduce((n,b)=>n+((b&&b.sets)||[]).length+((b&&b.unfit)||[]).length,0),true]
 ];
 /* rep: the replace waiting for a tap. copy: 'taking', 'saved', 'failed', or 'none' on a phone with nothing of its own */
 let rep=null;
 function askReplace(o){
   if(!o.erase&&S.training&&!o.next.training)o.next.training=S.training; // a backup from before training leaves it in place
-  sheet(o.title,`<div class="stack"><table class="counts"><thead><tr><td></td><th scope="col">On this phone</th><th scope="col">After</th></tr></thead><tbody>${COUNTS.filter(([,n,rare])=>!rare||n(S)||n(o.next)).map(([l,n])=>`<tr><th scope="row">${l}</th><td>${fmt(n(S))}</td><td>${fmt(n(o.next))}</td></tr>`).join('')}</tbody></table><div class="stack" id="repfoot"></div></div>`,o.micro);
+  const table=()=>countsTable(['On this phone','After'],COUNTS.filter(([,n,rare])=>!rare||n(S)||n(o.next)).map(([l,n])=>[l,n(S),n(o.next)]));
+  sheet(o.title,`<div class="stack">${o.body||table()}<div class="stack" id="repfoot"></div></div>`,o.micro);
   const r=rep={...o,copy:hasOwn()?'taking':'none',rec:null,backed:false,busy:false};
   drawReplace();
   if(r.copy==='taking')takeCopy(r.why).then(rec=>{
@@ -968,7 +972,7 @@ function drawReplace(){
   const r=rep,el=$('#repfoot');if(!r||!el)return;
   const off=!canReplace(r),fill=off&&r.copy==='failed'?'':r.erase?' sun':' pri'; // one next step: Back up now until it has worked
   el.innerHTML=(r.copy==='saved'?'<p class="ans" role="status">Safety copy saved.</p>':r.copy==='failed'?'<p class="note bad" role="status">No safety copy could be made. Back up first.</p><button class="btn'+(r.backed?'':' pri')+' full" data-a="export">Back up now</button>':'')
-    +`<button class="btn${fill} full" data-a="repOk"${off?' disabled':''}>${r.erase?'Erase all data':'Replace my data'}</button><button class="btn full" data-a="close">Cancel</button>`;
+    +`<button class="btn${fill} full" data-a="repOk"${off?' disabled':''}>${r.erase?'Erase all data':r.ok||'Replace my data'}</button><button class="btn full" data-a="close">Cancel</button>`;
 }
 function dropReplace(){ // the sheet is closing or changing: nothing is replaced, and its safety copy goes
   const r=rep;rep=null;if(r&&r.rec&&!r.busy)dropCopy(r.rec);
@@ -976,11 +980,18 @@ function dropReplace(){ // the sheet is closing or changing: nothing is replaced
 async function doReplace(){
   const r=rep;if(!r||r.busy||!canReplace(r))return;
   r.busy=true;
+  let undo=null;
+  if(r.before){ // such as keeping a copy of the files. It has to work before anything changes
+    let failed=false;
+    try{undo=await r.before()}catch(e){failed=true}
+    if(rep!==r){if(undo)undo();if(r.rec)dropCopy(r.rec);return} // cancelled meanwhile
+    if(failed){r.busy=false;return toast('No copy of your files could be kept. Nothing was changed.')}
+  }
   if(r.rec){
     let kept=true;try{await keepCopy(r.rec)}catch(e){kept=false}
-    if(rep!==r){await dropCopy(kept?{k:'pre-'+r.rec.t}:r.rec);held='';return} // cancelled meanwhile
+    if(rep!==r){if(undo)undo();await dropCopy(kept?{k:'pre-'+r.rec.t}:r.rec);held='';return} // cancelled meanwhile
     held='';
-    if(!kept){r.copy='failed';r.rec=null;r.busy=false;return drawReplace()}
+    if(!kept){if(undo)undo();r.copy='failed';r.rec=null;r.busy=false;return drawReplace()}
     prune().then(snapInfo,()=>{}); // only now may an older copy make room. Called before closeBad(), which changes what goes
   }
   rep=null;
@@ -995,6 +1006,192 @@ function keep(){const was=JSON.stringify(S);return()=>{S=JSON.parse(was);normali
 function undoable(msg,change){const back=keep();change();save();render();done(msg,back)}
 const ownWork=s=>JSON.stringify([s.foods.map(({id,...f})=>f),s.meals.map(m=>[m.name,m.items.map(i=>[(s.foods.find(f=>f.id===i.foodId)||{}).name,i.g])]),s.days,s.log,s.weights,s.health,s.body,s.targets,s.profile,s.settings,s.training]);
 const hasOwn=()=>{try{return ownWork(S)!==ownWork(seed())}catch(e){return true}}; // false only on a phone as a fresh install left it. Broken data counts as its own
+
+/* ---------- old data ---------- */
+/* Backups from the two older Meso trackers and from Fuel, brought in together. A Meso backup fills only the training
+   of the block whose program carries its mark. A Fuel backup brings only food and weight. docs/training-data.md */
+const markOf=v=>v==null||v===''?null:String(v);
+const isDayKey=k=>/^\d+\|\d+$/.test(k), isSlotKey=k=>/^\d+\|\d+\|\d+$/.test(k);
+function okMeso(j){
+  const text=v=>v==null||isStr(v)||isNum(v), flags=a=>list(a,x=>x==null||isBool(x));
+  return isObj(j)&&opt(j.meso,text)&&opt(j.ci,isNum)&&opt(j.ts,isNum)
+    &&keyed(j.logs,a=>list(a,x=>isObj(x)&&text(x.w)&&text(x.r)&&opt(x.done,isBool)),isSlotKey)
+    &&keyed(j.sess,v=>isObj(v)&&isNum(v.s)&&opt(v.e,isNum),isDayKey)
+    &&opt(j.skip,o=>keyed(o,isBool,isSlotKey))&&opt(j.swap,o=>keyed(o,isStr,isSlotKey))&&opt(j.ord,o=>keyed(o,a=>list(a,isIndex),isDayKey))
+    &&opt(j.wu,o=>keyed(o,flags,isSlotKey))&&opt(j.gw,o=>keyed(o,flags,isDayKey))&&opt(j.wun,o=>keyed(o,isIndex,isSlotKey))
+    &&opt(j.rest,o=>keyed(o,text))&&opt(j.inc,o=>keyed(o,text));
+}
+/* several backups of one block read as one: where two have the same workout or exercise, the newer one's stands */
+function joinMeso(files){
+  const out={logs:{},sess:{},skip:{},swap:{},ord:{},wu:{},gw:{},wun:{},rest:{},inc:{},ci:0};
+  for(const f of [...files].sort((a,b)=>(a.ts||0)-(b.ts||0))){
+    for(const m of ['swap','skip','wu','wun'])for(const k in f.logs)delete out[m][k];
+    for(const m of ['ord','gw'])for(const k in f.sess)delete out[m][k];
+    for(const m of ['logs','sess','skip','swap','ord','wu','gw','wun'])Object.assign(out[m],f[m]);
+    Object.assign(out,{rest:f.rest||{},inc:f.inc||{},ci:f.ci||0});
+  }
+  return out;
+}
+const slotAt=(p,k)=>{const[c,d,s]=k.split('|').map(Number),cy=p.cycles[c],day=cy&&p.plans[cy.plan][d];return day&&day.slots[s]||null};
+/* the exercise really done in a logged slot: the swap, else the programmed one. null when the program has no such one */
+function doneIn(p,m,k){const slot=slotAt(p,k),id=slot&&(m.swap[k]||slot.exercise);return id&&hasKey(p.exercises,id)?id:null}
+/* a joined Meso backup as the logs of its block. Loads and load steps go from the program's unit to kg */
+function fromMeso(p,m){
+  const out={...newLogs(),unfit:[]};
+  const typed=v=>/\d/.test(v??'')?num(v):null, kg=v=>{const n=typed(v);return n===null?null:toKg(p.unit,n)};
+  for(const[k,a]of Object.entries(m.logs)){
+    const[cycle,day,slot]=k.split('|').map(Number),t=m.sess[trKey(cycle,day)],id=doneIn(p,m,k),date=t?ymd(new Date(t.s)):null;
+    a.forEach((x,set)=>{
+      const rec={cycle,day,slot,set,weight:kg(x.w),reps:typed(x.r),done:!!x.done,date};
+      if(id)out.sets.push({block:p.block,...rec,exercise:id,name:p.exercises[id].name});
+      else out.unfit.push({...rec,exercise:m.swap[k]||''});
+    });
+  }
+  for(const[k,t]of Object.entries(m.sess))out.times[k]={start:t.s,end:t.e??t.s};
+  for(const[k,on]of Object.entries(m.skip))if(on)out.skips[k]=true;
+  for(const[k,id]of Object.entries(m.swap)){const slot=slotAt(p,k);if(slot&&id!==slot.exercise&&hasKey(p.exercises,id))out.swaps[k]=id}
+  for(const[k,firsts]of Object.entries(m.ord)){ // the old trackers list the first slot of each superset. order lists every slot
+    const[c,d]=k.split('|').map(Number),cy=p.cycles[c];if(!cy||!p.plans[cy.plan][d])continue;
+    const full=trUnits({program:p},c,d,firsts).flat();
+    if(full.join()!==trUnits({program:p},c,d,[]).flat().join())out.order[k]=full;
+  }
+  for(const[id,v]of Object.entries(m.rest)){const n=typed(v);if(n>0)out.rest[id]=n}
+  for(const[id,v]of Object.entries(m.inc)){const n=kg(v);if(n>0)out.steps[id]=n}
+  for(const[to,from]of [['warmTicks','wu'],['generalTicks','gw']])for(const[k,a]of Object.entries(m[from]))out[to][k]=Array.from(a,Boolean);
+  Object.assign(out.warmCounts,m.wun);
+  out.cycle=p.cycles[m.ci]?m.ci:0;
+  return out;
+}
+/* what the block on this phone holds stays. The backup adds what is not there and fills blank sets */
+function fillBlock(old,add){
+  const at=x=>trKey(x.cycle,x.day,x.slot,x.set), blank=x=>!x.done&&x.weight==null&&x.reps==null;
+  const held=new Set(old.sets.filter(x=>!blank(x)).map(x=>trKey(x.cycle,x.day,x.slot))); // slots already logged here
+  const join=(mine,theirs)=>{
+    const out=[...mine],seen=new Map(out.map((x,i)=>[at(x)+'|'+x.exercise,i]));
+    for(const x of theirs){const k=at(x)+'|'+x.exercise,i=seen.get(k);if(i===undefined)seen.set(k,out.push(x)-1);else if(blank(out[i]))out[i]=x}
+    return out;
+  };
+  const under=key=>({...add[key],...old[key]});
+  const unlogged=key=>({...Object.fromEntries(Object.entries(add[key]).filter(([k])=>!held.has(k))),...old[key]});
+  const ticks=key=>{const out={...old[key]};
+    for(const[k,a]of Object.entries(add[key])){const b=out[k]||[];out[k]=Array.from({length:Math.max(a.length,b.length)},(_,i)=>!!(a[i]||b[i]))}
+    return out};
+  const times=under('times');
+  for(const[k,t]of Object.entries(add.times))if(times[k].start===t.start&&t.end>times[k].end)times[k]=t; // the same workout, gone on longer
+  const sets=join(old.sets,add.sets);
+  // a set the program had no place for, placed now that a newer program has one, is not listed twice
+  const placed=x=>sets.some(y=>at(y)===at(x)&&(!x.exercise||y.exercise===x.exercise)&&y.weight===x.weight&&y.reps===x.reps&&y.done===x.done);
+  const unfit=join(old.unfit||[],add.unfit).filter(x=>!placed(x));
+  return {...old,sets,...(unfit.length?{unfit}:{}),times,cycle:old.sets.length?old.cycle:add.cycle,
+    skips:unlogged('skips'),swaps:unlogged('swaps'),order:under('order'),rest:under('rest'),steps:under('steps'),
+    warmTicks:ticks('warmTicks'),generalTicks:ticks('generalTicks'),warmCounts:under('warmCounts')};
+}
+/* the parts of a Fuel backup that are food and weight. Only fields Fuel knows are taken from its settings,
+   so nothing such as a sync address can come in */
+const FOOD_PARTS=['v','foods','meals','days','log','weights','health','body'];
+function foodOf(data){
+  const d=seed(),out={};
+  for(const k of FOOD_PARTS)if(data[k]!==undefined)out[k]=data[k];
+  for(const k of ['targets','profile','settings','meta'])out[k]=Object.fromEntries(Object.entries(data[k]).filter(([f])=>hasKey(d[k],f)));
+  return out;
+}
+/* the data as it would be with the files brought in. Nothing on the phone changes here */
+function bringNext(fuel,groups){
+  const next=JSON.parse(JSON.stringify(S));
+  if(fuel){Object.assign(next,foodOf(fuel));normalize(next)}
+  for(const{id,raw}of groups){const b=next.training.blocks[id];next.training.blocks[id]=fillBlock(b,fromMeso(b.program,raw))}
+  return next;
+}
+/* the rows of the check. A file's are counted from the file itself, not from what was made of it */
+const OLD_ROWS=['Workouts','Exercise logs','Sets','No date','Not in this program'];
+function mesoCounts(p,m){
+  const logs=Object.entries(m.logs).filter(([,a])=>a.length), dayOf=k=>k.slice(0,k.lastIndexOf('|'));
+  const setsIn=ok=>logs.reduce((n,[k,a])=>n+(ok(k)?a.length:0),0);
+  return [new Set(logs.map(([k])=>dayOf(k)).concat(Object.keys(m.sess))).size,logs.length,setsIn(()=>true),
+    setsIn(k=>!hasKey(m.sess,dayOf(k))),setsIn(k=>!doneIn(p,m,k))];
+}
+function blockCounts(b){
+  const all=b.sets.concat(b.unfit||[]);
+  return [new Set(all.map(x=>trKey(x.cycle,x.day)).concat(Object.keys(b.times))).size,
+    new Set(all.map(x=>trKey(x.cycle,x.day,x.slot,x.exercise))).size,all.length,all.filter(x=>!x.date).length,(b.unfit||[]).length];
+}
+const countsTable=(heads,rows)=>`<table class="counts"><thead><tr><td></td>${heads.map(h=>`<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows.map(([l,...v])=>`<tr><th scope="row">${l}</th>${v.map(n=>`<td>${fmt(n)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+/* an exact copy of each file brought in, as its own bytes, in a store of its own: no snapshot clean-up reaches it */
+const filesDb=(mode,fn)=>idb(mode,fn,'fuel-files','files');
+const fileList=async()=>((await filesDb('readonly',st=>st.getAll()))||[]).sort((a,b)=>a.t-b.t||a.name.localeCompare(b.name));
+const sameBytes=(a,b)=>{const x=new Uint8Array(a),y=new Uint8Array(b);return x.length===y.length&&x.every((v,i)=>v===y[i])};
+const dropFiles=added=>filesDb('readwrite',st=>{added.forEach(x=>st.delete(x.k))}).catch(()=>{});
+async function keepFiles(got){ // returns what takes the new copies away again, for a Cancel
+  const have=await fileList();
+  const added=got.filter(f=>!have.some(x=>sameBytes(x.bytes,f.bytes))).map(f=>({k:uid(),t:Date.now(),name:f.name,kind:f.kind,bytes:f.bytes}));
+  await filesDb('readwrite',st=>{added.forEach(x=>st.put(x))});
+  return ()=>dropFiles(added);
+}
+async function bringIn(files){
+  const got=[];
+  try{for(const f of files){const bytes=await f.arrayBuffer();if(!got.some(x=>sameBytes(x.bytes,bytes)))got.push({name:f.name,bytes})}}
+  catch(e){return toast('The files could not be read. Nothing was changed.')}
+  const groups=[],lost=[];let fuel=null;
+  for(const f of got){
+    const text=new TextDecoder().decode(f.bytes);
+    let j=null;try{j=JSON.parse(text)}catch(e){}
+    if(j&&okMeso(j)){
+      const fit=Object.keys(blocks()).filter(id=>markOf(blocks()[id].program.mark)===markOf(j.meso));
+      if(fit.length>1)return toast('Two programs here have the same mark. Nothing was changed.');
+      if(!fit.length){lost.push(f.name);continue}
+      let g=groups.find(x=>x.id===fit[0]);if(!g)groups.push(g={id:fit[0],files:[]});
+      g.files.push(j);f.kind='Meso backup · '+blocks()[g.id].program.name;
+    }else{
+      const data=readData(text);
+      if(!data)return toast(f.name+' cannot be used. Nothing was changed.');
+      if(fuel)return toast('Choose only one Fuel backup. Nothing was changed.');
+      fuel=data;f.kind='Fuel backup';
+    }
+  }
+  ui.lost=lost.length?lost:null;render();
+  if(ui.lost)return window.scrollTo(0,0); // no file comes in without the others
+  for(const g of groups)g.raw=joinMeso(g.files);
+  const next=bringNext(fuel,groups),heads=['In your files','On this phone','After'];
+  const tables=groups.map(g=>{const b=blocks()[g.id],file=mesoCounts(b.program,g.raw),here=blockCounts(b),after=blockCounts(next.training.blocks[g.id]);
+    return {title:b.program.name,here:here[2],rows:OLD_ROWS.map((l,i)=>[l,file[i],here[i],after[i]])}});
+  if(fuel)tables.push({title:'Food and weight',rows:COUNTS.filter(([,,rare])=>!rare).map(([l,n])=>[l,n(fuel),n(S),n(next)])});
+  const same=tables.every(t=>t.rows.every(([,file,,after])=>file===after));
+  const notes=[
+    fuel&&COUNTS.slice(0,3).some(([,n])=>n(S))?['warn','Your Fuel backup replaces the food and weight on this phone.']:null,
+    tables.some(t=>t.here)?['','Sets already on this phone stay as they are.']:null,
+    fuel&&fuel.training?['','Training in the Fuel backup is not brought in.']:null];
+  askReplace({next,why:'before bringing in old data',title:'Bring in old data',micro:'Backup',ok:'Bring in my data',
+    body:`<p class="ans">${same?'After matches your files on every row.':'Some rows differ. Compare them first.'} Nothing has changed yet.</p>`
+      +tables.map(t=>`<div>${sech(esc(t.title))}${countsTable(heads,t.rows)}</div>`).join('')
+      +notes.filter(Boolean).map(([cls,n])=>`<p class="note ${cls}">${n}</p>`).join(''),
+    before:()=>keepFiles(got),msg:()=>'Old data brought in',after:()=>keptInfo()});
+}
+/* the screen */
+async function keptInfo(){
+  try{ui.kept=await fileList()}catch(e){ui.kept=null}
+  const el=$('#keptfiles');if(el)el.innerHTML=keptFilesHTML();
+}
+function keptFilesHTML(){
+  const l=ui.kept||[];
+  return l.length?`<div class="sec">${sech('Original files')}<div class="card list">${l.map(f=>`<div class="row"><span class="nm">${esc(f.name)}<small>${esc(f.kind)} · added ${shortDate(ymd(new Date(f.t)))}</small></span><button class="btn sm" data-a="saveOld" data-k="${esc(f.k)}">Save original file</button></div>`).join('')}</div><p class="note under">Exact copies, kept on this phone. Erase all data does not delete them.</p></div>`:'';
+}
+function unfitHTML(){ // the sets the program has no place for, per block
+  const cards=Object.values(blocks()).filter(b=>(b.unfit||[]).length).map(b=>{
+    const all=[...b.unfit].sort((x,y)=>x.cycle-y.cycle||x.day-y.day||x.slot-y.slot||x.set-y.set),key='unfit:'+b.program.block,more=moreRows(key,all.length,'sets');
+    return `<div class="card list">${blockHead(b)}${more}`+all.slice(more?-LIFT_ROWS:0).map(x=>
+      `<div class="row"><span class="nm">Cycle ${x.cycle+1} · Day ${x.day+1} · Exercise ${x.slot+1}<small>Set ${x.set+1} · ${x.date?shortDate(x.date):'No date'} · ${x.done?'ticked':'not ticked'}<br>${x.weight==null?'No weight':r2(toDisp(x.weight))+' '+wUnit()} · ${x.reps==null?'no reps':plural(x.reps,'rep')}</small></span></div>`).join('')+'</div>';
+  });
+  return cards.length?`<div class="sec">${sech('Not in this program')}<div class="stack">${cards.join('')}</div></div>`:'';
+}
+function vBring(){
+  const choose=['Choose backups','data-a="bringPick"'];
+  return (ui.lost?lead('Load the program for this block first.',['Load program file','data-a="loadProgram"'],choose)
+      +`<p class="note" style="margin-bottom:16px">No program on this phone fits ${esc(andList(ui.lost))}. Nothing was changed.</p>`
+    :lead('Check that nothing from your old trackers is lost. Choose your Meso and Fuel backups together.',choose)
+      +'<p class="note" style="margin-bottom:22px">A Meso backup needs the program file of its block loaded first. You see every count before anything changes.</p>')
+    +unfitHTML()+`<div id="keptfiles">${keptFilesHTML()}</div>`
+    +'<input type="file" id="oldfiles" multiple accept="application/json,.json" style="display:none"><input type="file" id="progfile" accept="application/json,.json" style="display:none">';
+}
 
 /* what fits: recent foods and saved meals that fit the kcal left, best protein cover first */
 function fits(k){
@@ -2066,13 +2263,15 @@ const SP={
   backup:['Backup',()=>lead(backupText(),['Back up now','data-a="export"'],['Import backup','data-a="import"'])+`<div class="stack">
     <div class="card" id="snapinfo">${snapKv()}</div>
     <button class="btn full" data-a="snaps">Restore a snapshot</button>
+    <button class="btn full" data-a="sp" data-p="bring">Bring in old data</button>
     <p class="note">Your data lives only on this phone. Back up now opens the share sheet: choose Save to Files, then iCloud Drive.</p>
     <p class="note">Fuel also keeps snapshots here for the last 7 days you used it, and before each erase, import or restore. Clearing Safari data or deleting the app removes them.</p>
     ${keptSec()}
     <div style="margin-top:12px">${sech('Erase')}<button class="btn full" data-a="reset">Erase all data</button></div>
     <input type="file" id="imp" accept="application/json,.json" style="display:none">
     </div>`],
-  training:['Training program',vTraining]
+  training:['Training program',vTraining],
+  bring:['Bring in old data',vBring]
 };
 function keptSec(){
   const ks=keptKeys();if(!ks.length)return '';
@@ -2107,6 +2306,7 @@ function vSettings(){
   </div></div>
   <div class="sec">${sech('Data')}<div class="card list">
     ${row('backup',ba===null?'Never backed up':ba?'Last backup '+shortDate(ymd(new Date(S.meta.lastBackup)))+', '+plural(ba,'day')+' ago':'Backed up today',ba===null||ba>=7)}
+    ${row('bring','Your Meso and Fuel files from before')}
   </div></div>`;
 }
 
@@ -2547,7 +2747,9 @@ const A={
   wAll(){ui.wAll=!ui.wAll;render()},
   pv(d){ui.pv=d.v;window.scrollTo(0,0);render()},
   liftAll(d){(ui.all||(ui.all={}))[d.k]=true;render()},
-  sp(d){ui.sp=d.p||null;window.scrollTo(0,0);render()},
+  sp(d){ui.sp=d.p||null;ui.lost=null;window.scrollTo(0,0);render();if(ui.sp==='bring')keptInfo()},
+  bringPick(){$('#oldfiles').click()},
+  async saveOld(d){const f=(ui.kept||[]).find(x=>x.k===d.k);if(f&&await shareFile(f.name,f.bytes,'application/json'))toast('File saved')},
   editGoal(){ui.tab='settings';ui.sp='targets';window.scrollTo(0,0);render()},
   home(){ui.tab='today';ui.sp=null;window.scrollTo(0,0);render()},
   trCycle(d){const v=ui.tr,p=blocks()[v.b].program,c=v.c+ +d.n;if(!p.cycles[c])return;ui.tr={b:v.b,c,d:p.plans[p.cycles[c].plan][v.d]?v.d:0};render()},
@@ -2666,8 +2868,9 @@ document.addEventListener('change',ev=>{
   };rd.readAsText(t.files[0]);t.value='';return}
   if(t.id==='progfile'&&t.files[0]){const rd=new FileReader();rd.onload=()=>{
     const p=readProgram(rd.result);if(!p)return toast(BAD_PROGRAM);
-    addProgram(p);
+    ui.lost=null;addProgram(p);
   };rd.readAsText(t.files[0]);t.value='';return}
+  if(t.id==='oldfiles'&&t.files.length){const files=[...t.files];t.value='';bringIn(files);return}
   if(t.id==='liftpick'){ui.lift=t.value;render();return}
   if(t.id==='trblock'){if(hasKey(blocks(),t.value)){ui.tr={b:t.value,...trStart(blocks()[t.value])};render()}return}
   if(t.dataset.mi!=null)return;

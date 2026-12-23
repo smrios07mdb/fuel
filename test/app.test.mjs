@@ -20,8 +20,40 @@ function memoryStorage() {
   };
 }
 
+// Enough of IndexedDB for the safety copy and the kept originals. Tests that leave it out run a phone without one.
+function memoryDb() {
+  const dbs = new Map();
+  return {
+    dbs,
+    open(name) {
+      const rq = {};
+      queueMicrotask(() => {
+        const fresh = !dbs.has(name), stores = dbs.get(name) || new Map();
+        dbs.set(name, stores);
+        rq.result = {
+          createObjectStore: store => stores.set(store, new Map()),
+          close() {},
+          transaction(store) {
+            const all = stores.get(store), tx = {};
+            tx.objectStore = () => ({
+              getAll: () => ({ result: [...all.values()] }),
+              put: v => { all.set(v.k, v); },
+              delete: k => { all.delete(k); },
+            });
+            setImmediate(() => tx.oncomplete());
+            return tx;
+          },
+        };
+        if (fresh) rq.onupgradeneeded();
+        rq.onsuccess();
+      });
+      return rq;
+    },
+  };
+}
+
 // Opens the app. Passing the same storage again is a reload on the same phone.
-function openApp(localStorage = memoryStorage()) {
+function openApp(localStorage = memoryStorage(), indexedDB = undefined) {
   const listeners = {}, elements = new Map(), app = { localStorage, clipboard: '', shared: null, reading: null };
   const element = () => {
     const classes = new Set();
@@ -44,7 +76,8 @@ function openApp(localStorage = memoryStorage()) {
     return elements.get(sel);
   };
   const context = vm.createContext({
-    localStorage, Blob, File,
+    localStorage, Blob, File, TextDecoder,
+    ...(indexedDB && { indexedDB, IDBKeyRange: { bound: () => null } }),
     document: {
       hidden: false, body: element(), querySelector: find, querySelectorAll: () => [],
       addEventListener: (type, fn) => (listeners[type] ||= []).push(fn),
@@ -64,6 +97,7 @@ function openApp(localStorage = memoryStorage()) {
   });
   vm.runInContext(scripts[0][1], context, { filename: 'index.html <script>' });
 
+  app.context = context;
   app.run = code => vm.runInContext(code, context);
   app.json = code => JSON.parse(app.run(`JSON.stringify(${code})`));
   app.screen = () => find('#app').innerHTML;
@@ -1266,4 +1300,220 @@ test('a swapped set counts for the exercise done, not the one in the program', a
   assert.deepEqual(app.json(`liftStats('wobble-press').blocks`), []);
   assert.equal(app.json(`liftStats('alt:mop-twirl').blocks[0].cycles.length`), 1);
   assert.match(await onProgress(app), /value="alt:mop-twirl" selected/);
+});
+
+// Old data: made-up backups with the shape of the two Meso trackers' and of Fuel's.
+const at = day => new Date(`2029-03-${day}T18:00:00`).getTime();
+const oldSet = (w, r, done) => ({ w, r, done });
+// For block A, whose program carries the mark "teapot". Loads are in lb.
+const MESO_A = {
+  rev: 3, meso: 'teapot', ci: 1, ts: at(20),
+  logs: {
+    '0|0|0': [oldSet('20', '9', true), oldSet('22,5', '8', false), oldSet('', '', false)],
+    '0|0|1': [oldSet('', '13', true)],
+    '1|0|0': [oldSet('25', '7', true)],
+    '1|1|0': [oldSet('15', '', false)],                              // no workout time: No date
+    '7|0|0': [oldSet('5', '5', true)],                               // the program has no cycle 8
+  },
+  sess: { '0|0': { s: at('02'), e: at('02') + 36e5 }, '1|0': { s: at(10), e: at(10) + 18e5 } },
+  skip: { '1|0|1': true },
+  swap: { '1|0|0': 'alt:mop-twirl' },
+  ord: { '1|0': [1, 0] },
+  rest: { 'wobble-press': 135, 'alt:mop-twirl': 60 },
+  inc: { 'wobble-press': 2.5, 'teapot-row': null },
+  wu: { '0|0|0': [true, false] }, wun: { '0|0|0': 1 }, gw: { '0|0': [true, false] },
+  sync: { url: 'https://sync.example.test', k: 'made-up-token' }, syncUrl: 'https://sync.example.test',
+};
+// For block B, which has no mark, as this backup has no meso field. Loads are in kg.
+const MESO_B = {
+  rev: 3, ci: 0, ts: at(21),
+  logs: { '0|0|0': [oldSet('40', '15', true), oldSet('42.5', '15', true)], '0|1|0': [oldSet('30', '21', true)] },
+  sess: { '0|0': { s: at('05'), e: at('05') + 24e5 }, '0|1': { s: at('06'), e: at('06') + 24e5 } },
+  skip: {}, swap: {}, ord: {}, rest: { 'bucket-carry': 45 }, inc: {}, wu: {}, wun: {}, gw: {},
+};
+const TEXT_A = JSON.stringify(MESO_A, null, 1), TEXT_B = JSON.stringify(MESO_B);
+
+// Another made-up phone's Fuel backup, with food, weight and a field Fuel does not have.
+async function fuelBackup() {
+  const app = openApp();
+  await logByPaste(app, LINES);
+  app.run('S.weights[today()]=80.5;S.health[today()]={active:500,resting:1800};S.targets.kcal=2150;save()');
+  const data = app.json('S');
+  data.settings.syncUrl = 'https://sync.example.test';
+  data.syncUrl = 'https://sync.example.test';
+  return JSON.stringify(data);
+}
+
+const file = (text, name) => new File([text], name);
+async function chooseOld(app, texts) {
+  app.context.chosen = texts.map((t, i) => file(t, `made-up-${i + 1}.json`));
+  await app.run('bringIn(chosen)');
+  for (let i = 0; i < 5; i++) await flush();
+}
+async function bringInOld(app) {
+  await app.tap('repOk');
+  for (let i = 0; i < 20; i++) await flush();
+}
+// The check's tables: { title: { row: [in your files, on this phone, after] } }
+const tables = app => Object.fromEntries([...app.sheet().matchAll(/<h2 class="t">([^<]+)<\/h2><\/div><table class="counts">(.*?)<\/table>/g)]
+  .map(([, title, body]) => [title, Object.fromEntries([...body.matchAll(/<tr><th scope="row">([^<]+)<\/th>(.*?)<\/tr>/g)]
+    .map(([, row, cells]) => [row, [...cells.matchAll(/<td>([^<]*)<\/td>/g)].map(c => Number(c[1].replace(/,/g, '')))]))]));
+const column = (app, i) => Object.fromEntries(Object.entries(tables(app)).map(([t, rows]) => [t, Object.fromEntries(Object.entries(rows).map(([r, v]) => [r, v[i]]))]));
+const keptNames = db => [...(db.dbs.get('fuel-files')?.get('files').values() || [])].map(f => f.name).sort();
+const block = (app, id) => app.json(`S.training.blocks['${id}']`);
+
+async function oldPhone() {
+  const db = memoryDb(), app = openApp(memoryStorage(), db);
+  await loadProgram(app, PROGRAM_A);
+  await loadProgram(app, PROGRAM_B);
+  await app.tap('tab', { t: 'settings' });
+  await app.tap('sp', { p: 'bring' });
+  return { app, db };
+}
+
+test('three old backups match on every row, and the same files again change no count', async () => {
+  const { app, db } = await oldPhone(), files = [TEXT_A, TEXT_B, await fuelBackup()];
+  const before = app.localStorage.getItem('fuel.v1');
+  await chooseOld(app, files);
+  assert.match(app.sheet(), /After matches your files on every row\. Nothing has changed yet\./);
+  assert.deepEqual(tables(app)['Made-up block A'], {
+    Workouts: [4, 0, 4], 'Exercise logs': [5, 0, 5], Sets: [7, 0, 7], 'No date': [2, 0, 2], 'Not in this program': [1, 0, 1],
+  });
+  assert.deepEqual(tables(app)['Made-up block B'], {
+    Workouts: [2, 0, 2], 'Exercise logs': [2, 0, 2], Sets: [3, 0, 3], 'No date': [0, 0, 0], 'Not in this program': [0, 0, 0],
+  });
+  assert.deepEqual(tables(app)['Food and weight'], {
+    'Food days': [1, 0, 1], 'Food entries': [2, 0, 2], 'Weigh-ins': [1, 0, 1], Foods: [16, 15, 16],
+    'Saved meals': [4, 4, 4], 'Health days': [1, 0, 1], 'Body days': [0, 0, 0],
+  });
+  assert.deepEqual(column(app, 0), column(app, 2));
+
+  await app.tap('close'); // Cancel
+  assert.equal(app.localStorage.getItem('fuel.v1'), before);
+  assert.deepEqual(keptNames(db), []);
+
+  await chooseOld(app, files);
+  await bringInOld(app);
+  const brought = app.localStorage.getItem('fuel.v1'), inFiles = () => column(app, 0);
+  assert.deepEqual(keptNames(db), ['made-up-1.json', 'made-up-2.json', 'made-up-3.json']);
+  assert.equal(app.json('S.targets.kcal'), 2150);
+
+  await chooseOld(app, [...files, ...files]);
+  assert.deepEqual(column(app, 1), inFiles());
+  assert.deepEqual(column(app, 2), inFiles());
+  await bringInOld(app);
+  assert.equal(app.localStorage.getItem('fuel.v1'), brought);
+  assert.equal(keptNames(db).length, 3);
+});
+
+test('the same slot in both blocks keeps its own exercise and sets, and each set has the exercise really done', async () => {
+  const { app } = await oldPhone();
+  await chooseOld(app, [TEXT_A, TEXT_B]);
+  await bringInOld(app);
+  const a = block(app, 'made-up-a'), b = block(app, 'made-up-b');
+  const slot = (bl, c, d, s) => bl.sets.filter(x => x.cycle === c && x.day === d && x.slot === s)
+    .map(x => [x.set, x.exercise, x.weight, x.reps, x.done, x.date]);
+  assert.deepEqual(slot(a, 0, 0, 0), [
+    [0, 'wobble-press', 9.072, 9, true, '2029-03-02'], [1, 'wobble-press', 10.206, 8, false, '2029-03-02'],
+    [2, 'wobble-press', null, null, false, '2029-03-02'],
+  ]);
+  assert.deepEqual(slot(b, 0, 0, 0), [[0, 'stair-hop', 40, 15, true, '2029-03-05'], [1, 'stair-hop', 42.5, 15, true, '2029-03-05']]);
+  assert.deepEqual(slot(a, 1, 0, 0), [[0, 'alt:mop-twirl', 11.34, 7, true, '2029-03-10']]);
+  assert.deepEqual(slot(a, 1, 1, 0), [[0, 'sofa-lift', 6.804, null, false, null]]);
+  assert.deepEqual(a.times, { '0|0': { start: at('02'), end: at('02') + 36e5 }, '1|0': { start: at(10), end: at(10) + 18e5 } });
+  assert.deepEqual([a.skips, a.swaps, a.order], [{ '1|0|1': true }, { '1|0|0': 'alt:mop-twirl' }, { '1|0': [1, 0] }]);
+  assert.deepEqual([a.rest, a.steps], [{ 'wobble-press': 135, 'alt:mop-twirl': 60 }, { 'wobble-press': 1.134 }]);
+  assert.deepEqual([a.warmTicks, a.generalTicks, a.warmCounts], [{ '0|0|0': [true, false] }, { '0|0': [true, false] }, { '0|0|0': 1 }]);
+  assert.deepEqual(b.rest, { 'bucket-carry': 45 });
+
+  // the set the program has no place for is kept, listed, and survives a Fuel backup of this phone
+  assert.deepEqual(a.unfit, [{ cycle: 7, day: 0, slot: 0, set: 0, weight: 2.268, reps: 5, done: true, date: null, exercise: '' }]);
+  assert.match(app.screen(), /Not in this program.*Cycle 8 · Day 1 · Exercise 1.*Set 1 · No date · ticked<br>5 lb · 5 reps/s);
+  assert.ok(app.run('readData(JSON.stringify(S))'));
+  assert.doesNotMatch(app.localStorage.getItem('fuel.v1'), /sync|made-up-token/);
+});
+
+test('a Meso backup fills only training, a Fuel backup only food and weight, and Undo takes both back', async () => {
+  const { app } = await oldPhone();
+  await app.tap('tab', { t: 'today' });
+  await logByPaste(app, 'Lunch | Test stew | 300 g | kcal=400 p=30 c=40 f=12');
+  await app.tap('tab', { t: 'settings' });
+  await app.tap('sp', { p: 'bring' });
+  const food = () => app.json('[S.log, S.foods, S.weights, S.targets]'), trained = () => app.json('S.training');
+  let was = food();
+  await chooseOld(app, [TEXT_A]);
+  assert.equal(tables(app)['Food and weight'], undefined);
+  await bringInOld(app);
+  assert.deepEqual(food(), was);
+
+  was = trained();
+  await chooseOld(app, [await fuelBackup()]);
+  assert.match(app.sheet(), /Your Fuel backup replaces the food and weight on this phone\./);
+  await bringInOld(app);
+  assert.deepEqual(trained(), was);
+  assert.equal(app.json('S.targets.kcal'), 2150);
+  assert.doesNotMatch(app.localStorage.getItem('fuel.v1'), /sync/);
+  await app.tap('undo');
+  assert.equal(app.json('S.targets.kcal'), 2600);
+  assert.match(app.localStorage.getItem('fuel.v1'), /Test stew/);
+});
+
+test('with no program for a block nothing comes in, and it says to load one first', async () => {
+  const app = openApp(memoryStorage(), memoryDb());
+  await loadProgram(app, PROGRAM_B);
+  await app.tap('tab', { t: 'settings' });
+  await app.tap('sp', { p: 'bring' });
+  const before = app.localStorage.getItem('fuel.v1');
+  await chooseOld(app, [TEXT_A, TEXT_B, await fuelBackup()]);
+  assert.match(app.screen(), /Load the program for this block first\..*No program on this phone fits made-up-1\.json\./s);
+  assert.equal(app.sheet(), '');
+  assert.equal(app.localStorage.getItem('fuel.v1'), before);
+
+  await loadProgram(app, PROGRAM_A);
+  assert.doesNotMatch(app.screen(), /Load the program for this block first/);
+});
+
+test('sets already on this phone stay, and the backup fills the rest', async () => {
+  const { app } = await oldPhone();
+  app.run(`S.training.blocks['made-up-b'].sets.push(
+    {block:'made-up-b',cycle:0,day:0,slot:0,set:0,exercise:'stair-hop',name:'Stair hop',weight:50,reps:12,done:true,date:'2029-04-01',at:1},
+    {block:'made-up-b',cycle:0,day:0,slot:0,set:1,exercise:'stair-hop',name:'Stair hop',weight:null,reps:null,done:false,date:null});save()`);
+  await chooseOld(app, [TEXT_B]);
+  assert.deepEqual(tables(app)['Made-up block B'].Sets, [3, 2, 3]);
+  await bringInOld(app);
+  assert.deepEqual(block(app, 'made-up-b').sets.map(x => [x.day, x.set, x.weight, x.reps]), [[0, 0, 50, 12], [0, 1, 42.5, 15], [1, 0, 30, 21]]);
+});
+
+test('two backups of one block count once, and the newer one wins', async () => {
+  const { app } = await oldPhone();
+  const older = { ...MESO_B, ts: at(12), logs: { '0|0|0': [oldSet('35', '15', true)], '1|0|0': [oldSet('20', '15', true)] }, sess: {} };
+  await chooseOld(app, [TEXT_B, JSON.stringify(older)]);
+  assert.deepEqual(tables(app)['Made-up block B'].Sets, [4, 0, 4]);
+  await bringInOld(app);
+  assert.deepEqual(block(app, 'made-up-b').sets.map(x => [x.cycle, x.day, x.set, x.weight]),
+    [[0, 0, 0, 40], [0, 0, 1, 42.5], [1, 0, 0, 20], [0, 1, 0, 30]]);
+});
+
+test('a file that is neither backup, or a damaged one, is refused and nothing changes', async () => {
+  const { app } = await oldPhone(), before = app.localStorage.getItem('fuel.v1');
+  const fuel = await fuelBackup();
+  const damaged = JSON.stringify({ ...MESO_B, logs: { '0|0|0': 'ten reps' } });
+  for (const files of [['not json'], [TEXT_B, damaged], [TEXT_A, PROGRAM_A], [fuel, JSON.stringify({ ...JSON.parse(fuel), weights: {} })]]) {
+    await chooseOld(app, files);
+    assert.equal(app.sheet(), '');
+    assert.match(text(app, '#toast'), /Nothing was changed\./);
+    assert.equal(app.localStorage.getItem('fuel.v1'), before);
+  }
+});
+
+test('nothing comes in when no copy of the files can be kept', async () => {
+  const app = openApp(); // no IndexedDB
+  await loadProgram(app, PROGRAM_B);
+  await app.tap('tab', { t: 'settings' });
+  await app.tap('sp', { p: 'bring' });
+  await chooseOld(app, [TEXT_B]);
+  await replace(app);
+  for (let i = 0; i < 10; i++) await flush();
+  assert.match(text(app, '#toast'), /No copy of your files could be kept\. Nothing was changed\./);
+  assert.deepEqual(block(app, 'made-up-b').sets, []);
 });
