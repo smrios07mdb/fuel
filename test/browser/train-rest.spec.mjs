@@ -260,12 +260,33 @@ test('a warm-up set rests as the program says, and unticking it stops the rest',
 
 test('a set added with Add set comes before moving on, also on the last exercise', async ({ context }) => {
   const page = await onTrain(context);
-  await card(page, 'Teapot row').getByRole('button', { name: 'Add set' }).click();
+  const top = page.locator('#leadp'), goSet = page.getByRole('button', { name: 'Go to next set' });
+  for (const name of ['Wobble press', 'Teapot row']) await card(page, name).getByRole('button', { name: 'Add set' }).click();
+
+  // on an earlier exercise: the top line and its buttons name the same set as the bar
+  for (const n of [1, 2, 3]) await tick(page, 'Wobble press', n).click(); // every planned set of it
+  await expect(next(page)).toHaveText('Next: Wobble press, set 4');
+  await expect(top).toContainText('Next: Wobble press, set 4 of 4. 3 of 9 sets logged.'); // planned sets are counted
+  await goSet.click();
+  await expect(page.getByLabel('Weight in lb, Wobble press set 4', { exact: true })).toBeFocused();
+  await page.getByRole('button', { name: 'Focus', exact: true }).click();
+  await expect(tick(page, 'Wobble press', 4)).toBeVisible(); // focus shows one exercise, and opens on this one
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+
+  await tick(page, 'Wobble press', 4).click();
+  for (const n of [1, 2]) for (const name of ['Kettle curl', 'Broom kickback']) await tick(page, name, n).click();
   await tick(page, 'Teapot row', 1).click();
   await tick(page, 'Teapot row', 2).click(); // the last planned set, on the last exercise
   await expect(next(page)).toHaveText('Next: Teapot row, set 3');
   await expect(bar(page).getByRole('button', { name: 'Go to next' })).toBeEnabled();
   await expect(tick(page, 'Teapot row', 3)).toBeInViewport();
+  await expect(top).toContainText('Next: Teapot row, set 3 of 3. 9 of 9 sets logged.');
+  await expect(goSet).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Open the next day' })).toBeHidden();
+
+  await tick(page, 'Teapot row', 3).click(); // the added set done, the day is
+  await expect(top).toContainText('Day done: 11 sets logged.');
+  await expect(page.getByRole('button', { name: 'Open the next day' })).toBeVisible();
 });
 
 test('Undo of a mistaken tick or untick brings back the rest that was running', async ({ context }) => {

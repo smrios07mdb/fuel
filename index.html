@@ -2342,9 +2342,10 @@ const REST_MIN=15,REST_MAX=600,REST_STEP=15,REST_USUAL=90;
 const restPlan=q=>q.ex.rest??q.slot.rest??REST_USUAL;
 const restOf=(b,q)=>hasKey(b.rest,q.id)?b.rest[q.id]:restPlan(q);
 const trRow=q=>[...Array(q.rows).keys()].find(i=>!(q.logs[i]&&q.logs[i].done)); // the first set not ticked
-/* the exercise whose turn it is: the first unfinished one. A superset takes turns, so there the one furthest behind */
+/* the exercise whose turn it is: the first with a set not ticked, an added one too, as in trFollow. A superset takes
+   turns, so there the one furthest behind */
 function trNextUp(list){
-  const due=list.filter(x=>!x.skip&&x.done<x.need),pair=due[0]&&due[0].slot.superset;
+  const due=list.filter(x=>!x.skip&&trRow(x)!==undefined),pair=due[0]&&due[0].slot.superset;
   return pair?due.filter(x=>x.slot.superset===pair).sort((x,y)=>x.done-y.done)[0]:due[0];
 }
 /* where to go after a set in slot s: the superset partner, else s until it is done, else the next unfinished one */
