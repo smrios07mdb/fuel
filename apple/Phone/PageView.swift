@@ -40,6 +40,7 @@ struct PageView: UIViewRepresentable {
 final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
     private let store = FileStore(folder: URL.applicationSupportDirectory.appending(path: "Fuel"))
     private let link = PhoneLink.shared
+    private let health = HealthReader()
     private weak var view: WKWebView?
 
     /// A call from the page that is not about its files.
@@ -48,6 +49,7 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
         let on: Bool?
         let ids: [String]?
         let pack: String?
+        let since: String?
     }
 
     private struct Entries: Encodable {
@@ -80,8 +82,23 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
             guard let pack = call.pack else { return #"{"ok":false}"# }
             link.send(Data(pack.utf8))
             return #"{"ok":true}"#
+        case "health":
+            guard let since = call.since else { return #"{"ok":false}"# }
+            readHealth(since: since)
+            return #"{"ok":true}"#
         default:
             return nil
+        }
+    }
+
+    /// A read takes a while, so the page does not wait for it: it is told when it is done.
+    private func readHealth(since: String) {
+        Task {
+            let reply = await health.read(since: since)
+            guard let data = try? JSONEncoder().encode(reply) else { return }
+            _ = try? await view?.callAsyncJavaScript(
+                "window.fuelHealthRead && window.fuelHealthRead(reply)",
+                arguments: ["reply": String(decoding: data, as: UTF8.self)], contentWorld: .page)
         }
     }
 

@@ -5,7 +5,7 @@
 	<key>CFBundleDisplayName</key>
 	<string>Fuel</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>Fuel reads your workouts, heart rate, energy burned and weight to show them in your log.</string>
+	<string>Fuel reads your weight, body fat, lean mass, energy burned and workouts to show them in your log.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Fuel saves your workouts and weight to Health, so your other apps can use them.</string>
 	<key>UILaunchScreen</key>

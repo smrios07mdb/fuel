@@ -490,7 +490,7 @@ function seed(){
     {id:uid(),name:'Chicken and rice',items:[{foodId:id('Chicken'),g:227},{foodId:id('Brown rice'),g:225}]},
     {id:uid(),name:'Beef and pasta',items:[{foodId:id('Ground beef'),g:227},{foodId:id('Pasta'),g:225}]}
   ];
-  return {v:1,foods,meals,days:[],meta:{lastBackup:0,snooze:''},log:{},weights:{},health:{},body:{},
+  return {v:1,foods,meals,days:[],meta:{lastBackup:0,snooze:''},log:{},weights:{},weightBy:{},health:{},body:{},workouts:{},
     targets:{kcal:2600,p:190,c:290,f:75,mode:'g',pp:30,pc:45,pf:25,goal:'custom',goalKg:0},
     profile:{sex:'m',age:35,heightCm:178,activity:1.55},
     settings:{unit:'lb',usdaKey:'',branded:false}};
@@ -549,7 +549,7 @@ function load(){
 function normalize(S){ // fill in what older or imported data does not have
   const d=seed();
   for(const k of ['targets','profile','settings','meta'])S[k]=Object.assign({},d[k],S[k]||{});
-  for(const k of ['log','weights','health','body'])S[k]=S[k]||{};
+  for(const k of ['log','weights','weightBy','health','body','workouts'])S[k]=S[k]||{};
   S.meals=S.meals||[];S.days=S.days||[];
   if(S.training)for(const[id,b]of Object.entries(S.training.blocks||(S.training.blocks={})))S.training.blocks[id]={...newLogs(),...b};
   // a cut saved before cuts named their exercise is for the one in the slot now. With no such slot there is no telling, so it goes
@@ -643,6 +643,9 @@ function weekRow(k,w){
 const isComplete=k=>!!(S.log[k]&&S.log[k].complete&&entries(k).length);
 const mealItems=m=>m.items.filter(i=>food(i.foodId));
 const mealSum=m=>sum(mealItems(m).map(i=>mkEntry(food(i.foodId),i.g)));
+/* what Apple Health may not replace on a day: 'deleted' here, or the time of a weight from the watch, if that is later
+   than Health's weigh-in. A day with no mark takes Health's */
+const weighedBy=(k,mark)=>{const by=S.weightBy||(S.weightBy={});if(mark)by[k]=mark;else delete by[k]};
 const healthTotal=k=>{const h=S.health[k];return h?(h.active||0)+(h.resting||0):0};
 const wUnit=()=>S.settings.unit==='lb'?'lb':'kg'; // written into HTML, so never the stored text
 const toDisp=kg=>wUnit()==='lb'?kg/KG_PER_LB:kg;
@@ -752,14 +755,130 @@ function readHealth(text,day=today()){ // lines: yyyy-MM-dd active=N resting=N w
   }
   return out;
 }
-function applyHealth(rows){ // returns {n: burn days, w: weigh-ins, b: body readings}
-  let n=0,w=0,b=0;
-  for(const o of rows){if(o.kg!=null){S.weights[o.k]=o.kg;markWeighed(o.k);w++}if(o.active!=null||o.resting!=null){const h=S.health[o.k]||{active:0,resting:0};S.health[o.k]={active:o.active!=null?o.active:h.active||0,resting:o.resting!=null?o.resting:h.resting||0};n++}
-    if(o.fat!=null||o.lean!=null){const x=S.body[o.k]={...(S.body[o.k]||{})};if(o.fat!=null)x.fat=o.fat;if(o.lean!=null)x.lean=o.lean;b++}}
-  if(n||w||b)save();return {n,w,b};
+/* a weight row with `at`, the time it was measured, is from an Apple Health read. One without was pasted here.
+   later: the caller saves. q counts days where only the hours the watch was worn changed */
+function applyHealth(rows,later){ // returns {n: burn days, w: weigh-ins, b: body readings, q}
+  let n=0,w=0,b=0,q=0;
+  for(const o of rows){
+    if(o.kg!=null){S.weights[o.k]=o.kg;markWeighed(o.k,o.at);weighedBy(o.k);w++}
+    const burn=o.active!=null||o.resting!=null;
+    if(burn||o.watchHours!=null){
+      const h=S.health[o.k]||{active:0,resting:0};
+      S.health[o.k]={...h,active:o.active!=null?o.active:h.active||0,resting:o.resting!=null?o.resting:h.resting||0,...(o.watchHours!=null?{watchHours:o.watchHours}:{})};
+      if(burn)n++;else q++;
+    }
+    if(o.fat!=null||o.lean!=null){const x=S.body[o.k]={...(S.body[o.k]||{})};if(o.fat!=null)x.fat=o.fat;if(o.lean!=null)x.lean=o.lean;b++}
+  }
+  if(!later&&(n||w||b))save();return {n,w,b,q};
 }
 const parseHealth=(text,day)=>applyHealth(readHealth(text,day));
 const healthMsg=r=>'Imported '+[r.n?r.n+' day'+(r.n>1?'s':'')+' of burn':'',r.w?r.w+' weigh-in'+(r.w>1?'s':''):'',r.b?r.b+' body reading'+(r.b>1?'s':''):''].filter(Boolean).join(', ').replace(/, ([^,]*)$/,' and $1');
+
+/* Apple Health in the iPhone app (apple/Phone/Health): window.fuelHealth.read(since) asks for everything from the start
+   of that day, and the app answers later with fuelHealthRead. A browser has no fuelHealth and keeps the Shortcut.
+   'connected' is about this phone, so it stays out of the data. The time of the last read is in the data, with what the
+   first read changed. Data without them, such as a restored backup file, gets a first read again: a safety copy, then
+   every day since its first burn and at least the last 30, so the Shortcut's sums and Health's totals are never mixed */
+const HEALTH_ON='fuel.health',HEALTH_FIRST=30,HEALTH_BACK=7;
+const NO_HEALTH='No Health data found. Check Settings, Health, Data Access.',HEALTH_FAILED='Apple Health could not be read. Try again.';
+const NO_COPY='No safety copy could be made, so nothing was changed. Back up, then tap Read now.';
+const firstBurn=()=>Object.keys(S.health).filter(k=>healthTotal(k)>0).sort()[0];
+const inApp=()=>!!window.fuelHealth;
+const healthOn=()=>{try{return localStorage.getItem(HEALTH_ON)==='1'}catch(e){return false}};
+let healthBusy=null; // the read under way: {since, asked}. asked: a tap, which is owed an answer
+function askHealth(asked){
+  if(!inApp()||unopened||bad||!(asked||healthOn()))return;
+  if(healthBusy){healthBusy.asked=healthBusy.asked||!!asked;return}
+  const last=S.healthRead;
+  // the first read, and the one after a read that found nothing, such as before permission was given in Settings
+  const whole=!last||!last.first||last.none;
+  const month=addDays(today(),-HEALTH_FIRST),burn=firstBurn();
+  const since=whole?(burn&&burn<month?burn:month):addDays(ymd(new Date(last.at)),-HEALTH_BACK);
+  healthBusy={since,asked:!!asked};
+  try{window.fuelHealth.read(since)}catch(e){healthBusy=null;if(asked)toast(HEALTH_FAILED)}
+}
+/* what Health has that differs from what is here, rounded and bounded as a pasted line is. Burn is for finished days only.
+   A weight, with its body fat and lean mass, replaces one typed or pasted here. Not one deleted here, and not a
+   later one from the watch */
+function newHealth(days){
+  const t=today(),out=[],r3=n=>Math.round(n*1000)/1000;
+  for(const d of days){
+    if(!isDay(d.k)||d.k>t)continue;
+    const o={k:d.k},h=S.health[d.k]||{},b=S.body[d.k]||{},mark=(S.weightBy||{})[d.k];
+    const a=isNum(d.active)?r0(d.active):null,rest=isNum(d.resting)?r0(d.resting):null,burn=(a||0)+(rest||0);
+    if(d.k<t&&burn>0&&burn<=20000){
+      if(a!==null&&a!==h.active)o.active=a;if(rest!==null&&rest!==h.resting)o.resting=rest;
+      if(isNum(d.watchHours)&&d.watchHours!==h.watchHours)o.watchHours=d.watchHours;
+    }
+    if(isNum(d.at)&&d.kg>=25&&d.kg<=320&&mark!=='deleted'&&!(mark>d.at)){
+      if(r3(d.kg)!==S.weights[d.k]){o.kg=r3(d.kg);o.at=d.at}
+      const fat=Math.round(d.fat*10)/10;if(fat>=2&&fat<=70&&fat!==b.fat)o.fat=fat;
+      if(d.lean>=20&&d.lean<=200&&r3(d.lean)!==b.lean)o.lean=r3(d.lean);
+    }
+    if(Object.keys(o).length>1)out.push(o);
+  }
+  return out;
+}
+/* Health can change or delete a past day, so the days that were read are replaced. true when something differs */
+function setWorkouts(list,since){
+  const next={},text=o=>JSON.stringify(Object.keys(o).sort().map(k=>[k,o[k]]));
+  for(const[k,v]of Object.entries(S.workouts))if(k<since)next[k]=v;
+  for(const x of list)if(isDay(x.day)&&x.day>=since&&x.day<=today())
+    (next[x.day]||(next[x.day]=[])).push({name:String(x.name),min:r0(x.min),...(isNum(x.kcal)?{kcal:r0(x.kcal)}:{})});
+  if(text(next)===text(S.workouts))return false;
+  S.workouts=next;return true;
+}
+async function healthArrived(reply){
+  const was=healthBusy;if(!was||was.arrived)return;
+  was.arrived=true;
+  let r=null;try{r=JSON.parse(reply)}catch(e){}
+  const ok=r&&r.ok&&Array.isArray(r.days)&&Array.isArray(r.workouts);
+  const burnDays=ok?new Set(r.days.filter(d=>isNum(d.active)||isNum(d.resting)).map(d=>d.k)):new Set();
+  const first=!(S.healthRead&&S.healthRead.first)&&burnDays.size>0;
+  let copy=false,refused=false;
+  // a safety copy before the first read changes anything. Without one, only a backup made today will do
+  if(first&&hasData()&&!unopened&&!bad&&!rep){
+    try{await snapPut(snapRec('pre-'+Date.now(),'before Apple Health'));copy=true;prune().then(snapInfo,()=>{})}
+    catch(e){refused=!(Date.now()-S.meta.lastBackup<DAY_MS)}
+  }
+  healthBusy=null; // only now: nothing else may start a read while the copy is being made
+  if(unopened||bad||rep)return; // the data did not open or is about to be replaced: the next read brings it again
+  // a redraw only when there is something new on the screen: a return to the app should not move it
+  const redraw=changed=>{if(changed||was.asked||ui.tab==='settings')showAdded()};
+  if(!ok){if(was.asked)toast(HEALTH_FAILED);return redraw()}
+  try{localStorage.setItem(HEALTH_ON,'1')}catch(e){}
+  if(refused){toast(NO_COPY);return redraw()}
+  const found=r.days.length+r.workouts.length,back=keep();
+  const week=[7,6,5,4,3,2,1].map(n=>addDays(today(),-n)),before=week.map(healthTotal);
+  // nothing at all leaves what is here: permission may have been taken back
+  const workouts=found?setWorkouts(r.workouts,was.since):false;
+  const got=applyHealth(newHealth(r.days),true),values=got.n||got.w||got.b,changed=values||got.q||workouts;
+  let report=S.healthRead&&S.healthRead.first;
+  if(first)report={week:week.map((k,i)=>({k,before:before[i],after:healthTotal(k)})),copy,
+    kept:Object.keys(S.health).filter(k=>k>=was.since&&k<today()&&healthTotal(k)>0&&!burnDays.has(k)).length};
+  S.healthRead={at:Date.now(),...(found?{}:{none:true}),...(report?{first:report}:{})};
+  // the time alone is not worth a save: it would take the place of the previous file, and end a waiting Undo
+  if(changed||first)save();
+  if(first&&!document.body.classList.contains('sheet')&&!typing())showFirst(report);
+  else if(first&&was.asked)toast('Apple Health read. Settings, Apple Health shows the last 7 days.');
+  else if(was.asked){
+    if(values)done(healthMsg(got),back);
+    else if(workouts)done('Workouts updated',back);
+    else toast(found?'Nothing new in Apple Health':NO_HEALTH);
+  }
+  redraw(changed||first);
+}
+/* what the first read did to the last 7 days, shown once as a sheet and kept on Settings, Apple Health */
+const firstSays=f=>{const n=f.week.filter(x=>x.before!==x.after).length;return n?`Apple Health changed the burn of ${n} of the last 7 days.`:'The burn of the last 7 days is the same as before.'};
+function firstTable(f){
+  const cell=n=>`<td>${n?fmt(n):'—'}</td>`;
+  return `<table class="counts"><thead><tr><td></td><th scope="col">Before, kcal</th><th scope="col">After, kcal</th></tr></thead><tbody>${f.week.map(x=>`<tr><th scope="row">${shortDate(x.k)}</th>${cell(x.before)}${cell(x.after)}</tr>`).join('')}</tbody></table>`
+    +(f.kept?`<p class="note">${plural(f.kept,'day')} had no total in Apple Health and ${f.kept===1?'keeps its':'keep their'} old number.</p>`:'')
+    +(f.copy?'<p class="note">The data from before is saved. It is on Backup, under Restore a snapshot.</p>':'');
+}
+function showFirst(f){sheet('Burn, before and after',`<div class="stack"><p class="ans">${firstSays(f)}</p>${firstTable(f)}<button class="btn pri full" data-a="close">Done</button></div>`,'Apple Health')}
+/* the Paste from Health button, which in the app reads Health itself */
+const healthBtn=(web='Paste from Health',short)=>inApp()?['Read now','data-a="healthRead"']:[web,'data-a="paste"',short];
 
 /* paste log: one food per line, slot | name | amount | kcal=N p=N c=N f=N (macros are for the amount eaten) */
 const SLOT_ALIAS={b:'Breakfast',breakfast:'Breakfast',l:'Lunch',lunch:'Lunch',d:'Dinner',dinner:'Dinner',s:'Snacks',snack:'Snacks',snacks:'Snacks'};
@@ -866,7 +985,7 @@ function logPrompt(){
 
 /* snapshots: rolling copies in IndexedDB, one per day plus one before each erase, import or restore */
 const SNAP_AUTO=7,SNAP_PRE=3;
-const hasData=()=>Object.keys(S.log).some(k=>entries(k).length)||Object.keys(S.weights).length>0||Object.keys(S.health).length>0||Object.keys(S.body).length>0||Object.keys(blocks()).length>0;
+const hasData=()=>Object.keys(S.log).some(k=>entries(k).length)||Object.keys(S.weights).length>0||Object.keys(S.health).length>0||Object.keys(S.body).length>0||Object.keys(S.workouts).length>0||Object.keys(blocks()).length>0;
 function idb(mode,fn,name='fuel',store='snaps'){
   return new Promise((res,rej)=>{
     let rq;try{rq=indexedDB.open(name,1)}catch(e){return rej(e)}
@@ -956,8 +1075,10 @@ function okData(j){
     &&opt(j.meals,a=>list(a,m=>isObj(m)&&isId(m.id)&&isStr(m.name)&&list(m.items,okItem)))
     &&opt(j.days,a=>list(a,x=>isObj(x)&&isId(x.id)&&isStr(x.name)&&list(x.entries,okEntry)))
     &&opt(j.weights,o=>dated(o,w=>isNum(w)&&w>0))
-    &&opt(j.health,o=>dated(o,h=>isObj(h)&&opt(h.active,isNum)&&opt(h.resting,isNum)))
+    &&opt(j.health,o=>dated(o,h=>isObj(h)&&opt(h.active,isNum)&&opt(h.resting,isNum)&&opt(h.watchHours,isNum)))
+    &&opt(j.weightBy,o=>dated(o,x=>x==='deleted'||isNum(x)))
     &&opt(j.body,o=>dated(o,b=>isObj(b)&&opt(b.fat,isNum)&&opt(b.lean,isNum)))
+    &&opt(j.workouts,o=>dated(o,a=>list(a,w=>isObj(w)&&isStr(w.name)&&isNum(w.min)&&opt(w.kcal,isNum))))&&opt(j.healthRead,h=>isObj(h)&&isNum(h.at)&&opt(h.first,f=>isObj(f)&&isNum(f.kept)&&list(f.week,r=>isObj(r)&&isDay(r.k)&&isNum(r.before)&&isNum(r.after))))
     &&opt(j.training,okTraining)
     &&opt(j.synced,o=>keyed(o,isNum,isId))&&opt(j.weighed,o=>dated(o,w=>isObj(w)&&isNum(w.at)&&opt(w.was,isNum)&&opt(w.from,isId)))
     &&['targets','profile','settings','meta'].every(k=>opt(j[k],o=>isObj(o)&&Object.entries(o).every(([f,v])=>
@@ -1105,7 +1226,7 @@ function keep(){const was=JSON.stringify(S);return()=>{S=JSON.parse(was);normali
   if(document.body.classList.contains('sheet')){if($('#plist'))drawPicker();else closeSheet()} // an open editor still holds the old data
   render()}}
 function undoable(msg,change){const back=keep();change();save();render();done(msg,back)}
-const ownWork=s=>JSON.stringify([s.foods.map(({id,...f})=>f),s.meals.map(m=>[m.name,m.items.map(i=>[(s.foods.find(f=>f.id===i.foodId)||{}).name,i.g])]),s.days,s.log,s.weights,s.health,s.body,s.targets,s.profile,s.settings,s.training]);
+const ownWork=s=>JSON.stringify([s.foods.map(({id,...f})=>f),s.meals.map(m=>[m.name,m.items.map(i=>[(s.foods.find(f=>f.id===i.foodId)||{}).name,i.g])]),s.days,s.log,s.weights,s.health,s.body,s.workouts,s.targets,s.profile,s.settings,s.training]);
 const hasOwn=()=>{try{return ownWork(S)!==ownWork(seed())}catch(e){return true}}; // false only on a phone as a fresh install left it. Broken data counts as its own
 
 /* ---------- the backup file ---------- */
@@ -1270,12 +1391,13 @@ function fillBlock(old,add){
 }
 /* what a Fuel backup brings: food and weight, with its daily targets. The profile, the settings and the backup date
    stay this phone's own. Only fields Fuel knows are taken from the targets */
-const FOOD_PARTS=['foods','meals','days','log','weights','health','body'];
+const FOOD_PARTS=['foods','meals','days','log','weights','weightBy','health','body'];
 /* the training day targets are not in seed(): a backup from before them has none, and this phone's then stay */
 const TRAIN_TARGETS=['trainOn','trainKcal'];
 function foodOf(data){
   const d=seed().targets,out={targets:Object.fromEntries(Object.entries(data.targets).filter(([f])=>hasKey(d,f)||TRAIN_TARGETS.includes(f)))};
   for(const k of FOOD_PARTS)out[k]=data[k];
+  out.healthRead=undefined; // its burn may be Shortcut sums: the next read of Apple Health covers every day again
   return out;
 }
 /* how the daily targets would change, in words. null when they stay */
@@ -1506,7 +1628,7 @@ function readEntry(text){
     &&hasKey(ENTRY_KINDS,e.kind)&&ENTRY_KINDS[e.kind](e);
   return {e:ok?e:null,why:ok?'':'bad'};
 }
-function markWeighed(k){if(window.fuelWatch)(S.weighed||(S.weighed={}))[k]={at:Date.now()}}
+function markWeighed(k,at){if(window.fuelWatch)(S.weighed||(S.weighed={}))[k]={at:at||Date.now()}}
 function addSetEntry(e){ // a set or an unset. The later of the two sides wins
   const {block,cycle,day:d,slot,set,exercise}=e.key,b=blocks()[block],k=trKey(cycle,d,slot);
   const planned=slotAt(b.program,k),fits=!!planned&&hasKey(b.program.exercises,exercise);
@@ -1539,10 +1661,11 @@ function addSetEntry(e){ // a set or an unset. The later of the two sides wins
 const ADD={
   meal(e){day(e.day).entries.push(...e.items.map(i=>({id:uid(),slot:e.slot,foodId:i.foodId,name:i.name,g:i.g,kcal:i.kcal,p:i.p,c:i.c,f:i.f,group:e.group||'',...(i.amt?{amt:i.amt}:{}),from:e.id})))},
   weight(e){
-    const all=S.weighed||(S.weighed={}),last=all[e.day],was=S.weights[e.day];
+    const all=S.weighed||(S.weighed={}),last=all[e.day],was=S.weights[e.day],wasBy=(S.weightBy||{})[e.day];
     if(last&&last.at>=e.at)return; // a weight typed later stands
     S.weights[e.day]=Math.round(e.kg*1000)/1000;
-    all[e.day]={at:e.at,from:e.id,...(was===undefined?{}:{was})};
+    weighedBy(e.day,e.at);
+    all[e.day]={at:e.at,from:e.id,...(was===undefined?{}:{was}),...(wasBy?{wasBy}:{})};
   },
   set:addSetEntry,
   unset:addSetEntry,
@@ -1563,6 +1686,7 @@ function takeBack(of,at){ // an Undo on the watch of an entry already added. Wha
   for(const d of Object.values(S.log))if(d.entries)d.entries=d.entries.filter(x=>x.from!==of);
   for(const[k,w]of Object.entries(S.weighed||{}))if(w.from===of){
     if(w.was===undefined)delete S.weights[k];else S.weights[k]=w.was;
+    weighedBy(k,w.wasBy);
     S.weighed[k]={at};
   }
   for(const b of Object.values(blocks())){
@@ -1621,9 +1745,9 @@ function addWaiting(){
   }
   if(r.changed||JSON.stringify(heldEntries)!==shown)showAdded();
 }
+const typing=()=>{const a=document.activeElement;return !!a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)};
 function showAdded(){ // a redraw waits while something is being typed
-  const a=document.activeElement;
-  if(a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName))return void setTimeout(showAdded,1000);
+  if(typing())return void setTimeout(showAdded,1000);
   render();
 }
 /* the pack: everything the watch needs to work alone. Loads and weights are kg, and unit says which to show */
@@ -1762,7 +1886,7 @@ function todos(k){
   const mm=cs.filter(c=>c.kind==='m'),mh=cs.filter(c=>c.kind==='h'),y=addDays(k,-1),yd=S.log[y]||{};
   if(isT&&ui.recover)out.push({id:'recover',text:hasData()?'A snapshot from '+snapWhen(ui.recover)+' still exists. Restoring it replaces what is on this phone now.':'No data here yet. A snapshot from '+snapWhen(ui.recover)+' exists.',main:['Restore it','data-a="recover"'],alt:['Dismiss','data-a="recoverNo"']});
   if(mm.length)out.push({id:'meals',text:cap(andList(mm.map(c=>c.name)))+(mm.length>1?' are':' is')+' not logged for '+on+'.',main:['Log '+mm[0].name,`data-a="add" data-slot="${mm[0].slot}"`,'Log'],alt:[mm.length>1?'Skipped them':'Skipped it','data-a="skip"','Skipped']});
-  if(mh.length)out.push({id:'health',text:'Missing from Health: '+andList(mh.map(c=>c.id==='burn'?c.name+(isT?' ('+shortDate(y)+')':''):c.name))+'.',main:['Paste from Health','data-a="paste"','Paste'],alt:['Enter by hand',`data-a="${mh.some(c=>c.id!=='burn')?'weigh':'healthManual'}" data-k="${k}"`,'Enter']});
+  if(mh.length)out.push({id:'health',text:'Missing from Health: '+andList(mh.map(c=>c.id==='burn'?c.name+(isT?' ('+shortDate(y)+')':''):c.name))+'.',main:healthBtn(undefined,'Paste'),alt:['Enter by hand',`data-a="${mh.some(c=>c.id!=='burn')?'weigh':'healthManual'}" data-k="${k}"`,'Enter']});
   if(!isT&&entries(k).length&&!d.complete)out.push({id:'done',text:on+' is not marked complete.',main:['Mark day complete','data-a="complete"']});
   if(isT){
     const open=entries(y).length&&!yd.complete,none=!entries(y).length&&!(yd.skip||[]).length&&Object.keys(S.log).some(x=>x<y&&entries(x).length);
@@ -1933,7 +2057,7 @@ function trendTitle(m,pts){
 const chartWidth=()=>Math.min(520,window.innerWidth||390)-60; // the screen less the page edges and the card's padding and border
 function chart(){
   const m=ui.metric||'weight',M=METRICS[m],pts=weightSeries(m),unit=M[2]();
-  if(pts.length<2)return `<div class="card ahead chartcard">${chartTitle(M[0])}<div class="empty">${m==='weight'?'Log weight on two or more days to see the trend.':'Needs two or more days with body fat from your scale. Add fat= to the Health Shortcut (Settings → Apple Health).'}</div></div>`;
+  if(pts.length<2)return `<div class="card ahead chartcard">${chartTitle(M[0])}<div class="empty">${m==='weight'?'Log weight on two or more days to see the trend.':'Needs two or more days with body fat from your scale.'+(inApp()?' It comes from Apple Health.':' Add fat= to the Health Shortcut (Settings → Apple Health).')}</div></div>`;
   const W=chartW,H=200,L=40,R=58,T=12,B=30;
   const x0=pts[0].k,span=Math.max(1,dayDiff(x0,pts[pts.length-1].k));
   const vs=pts.flatMap(p=>[p.v,p.avg]);let lo=Math.min(...vs),hi=Math.max(...vs);const pad=Math.max(m==='fat'?0.3:0.5,(hi-lo)*0.15);lo-=pad;hi+=pad;
@@ -2007,7 +2131,7 @@ function trendLead(){
   const r=tdee().kgPerDay,u=wUnit(),on=shortDate(today()),weighed=S.weights[today()]!=null;
   const v=r===null?null:r1(toDisp(r*7));
   const text=v===null?'No weight trend yet. It needs 5 weigh-ins over 10 days.':v===0?`Your weight is steady over the 28 days to ${on}.`:`Your weight is ${v<0?'down':'up'} ${Math.abs(v)} ${u} a week over the 28 days to ${on}.`;
-  return lead(text,weighed?['See this week','data-a="pv" data-v="week"']:['Log weight','data-a="weigh"'],['Paste from Health','data-a="paste"']);
+  return lead(text,weighed?['See this week','data-a="pv" data-v="week"']:['Log weight','data-a="weigh"'],healthBtn());
 }
 /* the next step for a week: close the first open day, log, or share the summary */
 function weekNext(s){
@@ -2048,7 +2172,7 @@ function goalSec(){
   return h+`<button class="btn full" data-a="editGoal">${g.goal?'Edit goal and targets':'Set a goal'}</button></div></div>`;
 }
 function pBody(){
-  if(!hasBody())return `<div class="sec">${sech('Body')}<div class="card ahead"><div class="empty">Add <b>fat=</b> and <b>lean=</b> to the Health Shortcut (Settings, Apple Health). Or type body fat when you log a weight.</div></div></div>`;
+  if(!hasBody())return `<div class="sec">${sech('Body')}<div class="card ahead"><div class="empty">${inApp()?'Body fat and lean mass come from Apple Health.':'Add <b>fat=</b> and <b>lean=</b> to the Health Shortcut (Settings, Apple Health).'} Or type body fat when you log a weight.</div></div></div>`;
   const lw=latestWeight(),lk=Object.keys(S.body).filter(k=>bodyFat(k)!=null||S.body[k].lean!=null).sort().pop(),af=avgOf(bodyFat,today()),afk=avgOf(fatKg,today()),al=avgOf(leanKg,today());
   const pf=avgOf(bodyFat,addDays(today(),-28)),cs=compSplit(WINDOW),u=wUnit(),dp=u==='lb'?1:2,B=lw?bmi(lw.kg):null;
   const tot=cs.fat!==null&&cs.lean!==null?cs.fat+cs.lean:null;
@@ -2084,7 +2208,16 @@ function pEnergy(){
   </div>
   <p class="note">${td.calibrated?'The watch correction compares your food and weight trend with what the watch reported. It assumes partial days look like complete ones.':`Showing the raw Health number. To correct it, add ${need?plural(need,'more complete day')+' with Health data':'enough complete days'}${td.kgPerDay===null?' and 5 weigh-ins across 10 days':''}.`}</p>
   <div class="btns"><button class="btn" data-a="healthManual">Enter burn</button></div>
+  ${workoutList()}
   </div></div>`;
+}
+/* workouts from Apple Health, newest first. Their energy is part of the day's burn, so it is only shown, never added */
+function workoutList(){
+  const all=Object.keys(S.workouts).sort().reverse().flatMap(k=>[...S.workouts[k]].reverse().map(w=>({...w,k})));
+  if(!all.length)return '';
+  const more=moreRows('health-workouts',all.length,'workouts');
+  return `<div style="margin-top:12px">${sech('Workouts','from Apple Health')}<div class="stack"><p class="note">Their energy is already in the day’s burn. It is never added again.</p>
+  <div class="card list">${all.slice(0,more?LIFT_ROWS:all.length).map(w=>`<div class="row"><span class="nm">${esc(w.name)}<small>${shortDate(w.k)} · ${fmt(w.min)} min</small></span>${w.kcal!=null?`<span class="k">${fmt(w.kcal)}<small>kcal</small></span>`:''}</div>`).join('')}${more}</div></div></div>`;
 }
 /* ---------- training progress ---------- */
 /* Only ticked sets count. A lift is found by exercise id, never by slot, so a swapped set counts for what was done */
@@ -2822,7 +2955,7 @@ const SP={
     const T=S.targets,td=tdee(),u=wUnit(),fld=setFld;
     return lead(...SP_LEAD.targets())+`<div class="sec">${sech('Goal')}<div class="stack">
     <div class="seg">${GOALS.map(([k,l])=>`<button data-a="goal" data-g="${k}" class="${(T.goal||'custom')===k?'on':''}">${l}</button>`).join('')}</div>
-    <p class="note">${T.goal&&T.goal!=='custom'?(td.best?'Target = daily burn of '+fmt(td.best)+' kcal'+(T.goal==='lose'?' − 500 kcal':T.goal==='bulk'?' + 500 kcal':'')+'. It changes as your burn changes. Protein and fat stay; carbs make up the rest.'+(T.trainOn?' The training day target moves by the same amount.':''):'No burn estimate yet. Add a weight or paste Health data.'):'Your target is the kcal you type below.'}</p>
+    <p class="note">${T.goal&&T.goal!=='custom'?(td.best?'Target = daily burn of '+fmt(td.best)+' kcal'+(T.goal==='lose'?' − 500 kcal':T.goal==='bulk'?' + 500 kcal':'')+'. It changes as your burn changes. Protein and fat stay; carbs make up the rest.'+(T.trainOn?' The training day target moves by the same amount.':''):'No burn estimate yet. Add a weight or '+(inApp()?'read Apple Health.':'paste Health data.')):'Your target is the kcal you type below.'}</p>
     <div class="inline"><label class="field"><span class="micro">Goal weight (${u})</span><input id="gw" inputmode="decimal" value="${T.goalKg?r1(toDisp(T.goalKg)):''}" placeholder="e.g. ${u==='lb'?'175':'79.5'}"></label><button class="btn" data-a="saveGoalW">Save</button></div>
     <p class="note">The projected goal date is on Progress, Charts.</p>
     </div></div>
@@ -2840,7 +2973,7 @@ const SP={
     <label class="field"><span class="micro">Weight unit</span><select data-set="settings.unit" data-str="1"><option value="lb" ${st.unit==='lb'?'selected':''}>Pounds</option><option value="kg" ${st.unit==='kg'?'selected':''}>Kilograms</option></select></label>
     <p class="note">These are used until you have Health data. Height also sets BMI.</p>
     </div>`}],
-  health:['Apple Health',()=>{const hk=Object.keys(S.health).sort().pop();return lead(hk?`Your last burn import is for ${niceDate(hk)}.`:'Apple Health is not set up yet.',['Paste from Health','data-a="paste"'],['Enter burn','data-a="healthManual"'])+`<p class="note" style="margin-bottom:16px">A web app cannot read Apple Health. Build this Shortcut once on your iPhone and run it each morning. Then tap Paste on Today. It brings in yesterday’s burn and today’s weigh-in, body fat and lean mass.</p>
+  health:['Apple Health',()=>{if(inApp())return healthPage();const hk=Object.keys(S.health).sort().pop();return lead(hk?`Your last burn import is for ${niceDate(hk)}.`:'Apple Health is not set up yet.',['Paste from Health','data-a="paste"'],['Enter burn','data-a="healthManual"'])+`<p class="note" style="margin-bottom:16px">A web app cannot read Apple Health. Build this Shortcut once on your iPhone and run it each morning. Then tap Paste on Today. It brings in yesterday’s burn and today’s weigh-in, body fat and lean mass.</p>
     <details><summary>Shortcut steps</summary><ol>
       <li>Shortcuts app, new shortcut, name it <code>Fuel Burn</code>.</li>
       <li>Add <b>Date</b>, set to Current Date. Add <b>Adjust Date</b>: Get Start of Day. Save it as variable <code>Today0</code>.</li>
@@ -2887,6 +3020,17 @@ const SP={
   training:['Training program',vTraining],
   bring:['Bring in old data',vBring]
 };
+function healthPage(){
+  const on=healthOn(),last=S.healthRead,when=last?snapWhen({t:last.at}):'',none=!!(last&&last.none);
+  const say=healthBusy?'Reading Apple Health…':!on?'Fuel can read your weight, burn and workouts from Apple Health.'
+    :none?NO_HEALTH:last?'Apple Health was last read '+when+'.':'Apple Health is connected, and not read yet.';
+  const main=[on?'Read now':'Connect Apple Health','data-a="healthRead"'+(healthBusy?' disabled':'')];
+  return lead(say,main,['Enter burn','data-a="healthManual"'])
+    +`<div class="stack">${none&&!healthBusy?`<p class="note">Last read ${when}.</p>`:''}<p class="note">Fuel reads weight, body fat, lean mass, burn and workouts. It reads each time you open the app. A day’s burn comes in after the day ends.</p>
+    <p class="note">A number you type stays, unless Apple Health has one for that day. A weigh-in you delete stays deleted.</p>
+    ${on?'':'<p class="note">If iOS asks how far back to share, choose all. Older days need it.</p>'}
+    ${last&&last.first?`<details><summary>Before and after the first read</summary>${firstTable(last.first)}</details>`:''}</div>`;
+}
 function keptSec(){
   const ks=keptKeys();if(!ks.length)return '';
   return `<div>${sech('Unreadable data')}<div class="stack"><p class="note">Fuel kept saved data that it could not read. Erase all data does not delete it.</p>${ks.map((k,i)=>`<button class="btn full" data-a="saveBad" data-k="${k}">Save the unreadable file${ks.length>1?' '+(i+1):''}</button>`).join('')}<button class="btn full" data-a="delBad">Delete the unreadable data</button></div></div>`;
@@ -2901,8 +3045,11 @@ function vSettings(){
   if(p)return `<div class="top"><div><button class="btn sm back" data-a="sp" data-p="">‹ Settings</button><h1>${SP[p][0]}</h1></div></div>`+SP[p][1]();
   const T=S.targets,P=S.profile,st=S.settings,ba=backupAge(),u=wUnit(),gname=(GOALS.find(x=>x[0]===T.goal)||[])[1]||'Custom';
   const hk=Object.keys(S.health).sort().pop();
+  const app=inApp(),last=S.healthRead,set=app?healthOn():!!hk;
+  const healthSays=!app?(hk?'Last burn imported: '+niceDate(hk):'Shortcut not set up yet')
+    :!set?'Not connected':!last?'Connected':last.none?'No Health data found':'Last read '+snapWhen({t:last.at});
   const top=ba===null||ba>=7?lead(backupText(),['Back up now','data-a="export"'])
-    :!hk?lead('Apple Health is not set up yet.',['Set up Health','data-a="sp" data-p="health"'])
+    :!set?lead(app?'Apple Health is not connected yet.':'Apple Health is not set up yet.',['Set up Health','data-a="sp" data-p="health"'])
     :lead(targetLine(),['Edit targets','data-a="sp" data-p="targets"']);
   const row=(id,sub,bad)=>`<button class="row" data-a="sp" data-p="${id}"><span class="nm">${SP[id][0]}<small>${bad?`<span class="chip sun">${sub}</span>`:sub}</small></span><span class="chev" aria-hidden="true">›</span></button>`;
   return `<div class="top"><div><button class="btn sm back" data-a="home">‹ Today</button><h1>Settings</h1></div></div>${top}
@@ -2914,7 +3061,7 @@ function vSettings(){
     ${row('training',Object.keys(blocks()).length?'Current block: '+esc(blocks()[S.training.current].program.name):'No training program yet')}
   </div></div>
   <div class="sec">${sech('Getting data in')}<div class="card list">
-    ${row('health',hk?'Last burn imported: '+niceDate(hk):'Shortcut not set up yet')}
+    ${row('health',healthSays)}
     ${row('chat','Shortcut prompt and steps')}
     ${row('usda',st.usdaKey?'Using your API key':'Using the shared demo key')}
   </div></div>
@@ -3154,14 +3301,14 @@ function openHealthManual(k0){
   const k=k0||addDays(today(),-1),h=S.health[k]||{};
   sheet('Energy burned',`<div class="stack"><p class="ans">Enter the kcal your watch shows for the day.</p><label class="field"><span class="micro">Date</span><input type="date" id="hd" value="${k}" max="${today()}"></label>
   <div class="grid2"><label class="field"><span class="micro">Active kcal</span><input id="ha" inputmode="decimal" value="${h.active||''}"></label><label class="field"><span class="micro">Resting kcal</span><input id="hr" inputmode="decimal" value="${h.resting||''}"></label></div>
-  <label class="field"><span class="micro">Or paste Shortcut output</span><input class="txt" id="hp" placeholder="2026-10-11 active=612 resting=1890"></label>
+  ${inApp()?'<p class="note">For the last week, Apple Health’s numbers replace these at the next read.</p>':'<label class="field"><span class="micro">Or paste Shortcut output</span><input class="txt" id="hp" placeholder="2026-10-11 active=612 resting=1890"></label>'}
   <button class="btn pri full" data-a="healthOk">Save</button></div>`,'Apple Health');
 }
 function openWeigh(k){
   k=k||today();const w=S.weights[k],bf=bodyFat(k),ex=w!=null;
   sheet(ex?'Edit weigh-in':'Log weight',`<div class="stack"><p class="ans">${ex?`You weighed ${r1(toDisp(w))} ${wUnit()} on ${shortDate(k)}.`:'Enter your weight, then tap Save.'}</p><div class="grid2"><label class="field"><span class="micro">Date</span><input type="date" id="wd" value="${k}" max="${today()}"></label><label class="field"><span class="micro">Weight (${wUnit()})</span><input id="wv" inputmode="decimal" value="${ex?r1(toDisp(w)):''}"></label></div>
   <label class="field"><span class="micro">Body fat %, optional</span><input id="wf" inputmode="decimal" value="${bf!=null?r1(bf):''}"></label>
-  ${ex?`<button class="btn full" data-a="delW" data-k="${k}">Delete</button>`:''}<button class="btn full" data-a="paste">Paste from Health instead</button>
+  ${ex?`<button class="btn full" data-a="delW" data-k="${k}">Delete</button>`:''}<button class="btn full" data-a="${inApp()?'healthRead">Read now':'paste">Paste from Health instead'}</button>
   <button class="btn pri full" data-a="saveW" data-src="wv" data-date="wd" data-fat="wf">Save</button></div>`,ex?niceDate(k):'Weight');
   if(!ex){
     setTimeout(()=>{const i=$('#wv');if(i)i.focus()},50);
@@ -3262,13 +3409,13 @@ const A={
     if(!k)return toast('Pick a date, then tap Save.');
     if(!v)return toast('Enter a weight, then tap Save.');
     const kg=fromDisp(v);if(kg<25||kg>320)return toast(weightRange());
-    const back=keep();S.weights[k]=Math.round(kg*1000)/1000;markWeighed(k);
+    const back=keep();S.weights[k]=Math.round(kg*1000)/1000;markWeighed(k);weighedBy(k);
     let bf=d.fat?num($('#'+d.fat).value):0;if(bf>0&&bf<1)bf*=100;
     const same=bf&&bodyFat(k)!=null&&r1(bodyFat(k))===r1(bf); // untouched prefilled value: keep the imported lean mass
     if(bf&&!same){if(bf<2||bf>70){const msg=savedMsg(k,'Weight saved');save();closeSheet();render();return done(msg+'. Body fat was not: enter 2 to 70%.',back)}S.body[k]={...(S.body[k]||{}),fat:Math.round(bf*10)/10};delete S.body[k].lean}
     const msg=savedMsg(k,bf&&!same?'Weight and body fat saved':'Weight saved');save();closeSheet();render();done(msg,back);
   },
-  delW(d){const k=d.k,w=S.weights[k],b=S.body[k],when=S.weighed&&S.weighed[k];delete S.weights[k];delete S.body[k];markWeighed(k);save();closeSheet();render();done('Weigh-in deleted',()=>{S.weights[k]=w;if(b)S.body[k]=b;if(when)S.weighed[k]=when;else if(S.weighed)delete S.weighed[k];save();render()})},
+  delW(d){const k=d.k,w=S.weights[k],b=S.body[k],when=S.weighed&&S.weighed[k],by=(S.weightBy||{})[k];delete S.weights[k];delete S.body[k];markWeighed(k);weighedBy(k,'deleted');save();closeSheet();render();done('Weigh-in deleted',()=>{S.weights[k]=w;weighedBy(k,by);if(b)S.body[k]=b;if(when)S.weighed[k]=when;else if(S.weighed)delete S.weighed[k];save();render()})},
   range(d){ui.range=+d.n;render()},
   metric(d){ui.metric=d.m;render()},
   goal(d){const T=S.targets;T.goal=d.g;save();render()},
@@ -3358,11 +3505,15 @@ const A={
     catch(e){if(!$('#pl'))openPaste('');const a=$('#pl');a.value=p;a.focus();a.select();toast('Copy the selected text')}
   },
   healthManual(d){openHealthManual(d&&d.k&&d.k!==today()?d.k:null)},
+  healthRead(){
+    if(document.body.classList.contains('sheet'))closeSheet();
+    askHealth(true);render();
+  },
   healthOk(){
-    const pasted=$('#hp').value.trim();
+    const hp=$('#hp'),pasted=hp?hp.value.trim():'';
     const back=keep();
     if(pasted){const r=parseHealth(pasted,ctx.burn.day);if(!r.n&&!r.w)return toast('Could not read that. Use: 2030-01-15 active=612 resting=1890')}
-    else{const k=$('#hd').value,a=num($('#ha').value),r=num($('#hr').value);if(!k||a+r<=0)return toast('Pick a date and enter active or resting kcal.');S.health[k]={active:r0(a),resting:r0(r)};save()}
+    else{const k=$('#hd').value,a=num($('#ha').value),r=num($('#hr').value);if(!k||a+r<=0)return toast('Pick a date and enter active or resting kcal.');S.health[k]={...S.health[k],active:r0(a),resting:r0(r)};save()}
     closeSheet();render();done('Saved',back);
   },
   async export(){
@@ -3376,7 +3527,7 @@ const A={
   },
   reopen(){
     load();if(unopened)return toast('Still could not be opened.');
-    rest=restLoad();render();offerSnapshot();addWaiting();sendPack();
+    rest=restLoad();render();offerSnapshot();addWaiting();sendPack();askHealth();
   },
   retry(){
     if(save()){render();done('Saved')}
@@ -3547,7 +3698,7 @@ document.addEventListener('change',ev=>{
   refreshLead();
 });
 document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(snapT);snapshot().catch(()=>{});sendPack()}else addWaiting()});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)rollDay()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){rollDay();askHealth()}});
 if(window.addEventListener)for(const type of ['pageshow','focus'])window.addEventListener(type,rollDay);
 setInterval(rollDay,1000); // while the app is open
 document.addEventListener('visibilitychange',()=>{noWake=false;restPaint()});
@@ -3555,7 +3706,8 @@ setInterval(restPaint,250);
 
 load();rest=restLoad();render();
 window.fuelArrived=addWaiting; // the app calls it while the page is open
-addWaiting();sendPack();
+window.fuelHealthRead=healthArrived; // and this when a Health read is done
+addWaiting();sendPack();askHealth();
 if('ResizeObserver' in window)new ResizeObserver(()=>document.documentElement.style.setProperty('--bar',$('#bar').offsetHeight+'px')).observe($('#bar'));
 if('ResizeObserver' in window)new ResizeObserver(()=>document.documentElement.style.setProperty('--rest',$('#rest').offsetHeight+8+'px')).observe($('#rest'));
 if(window.addEventListener)window.addEventListener('resize',()=>{if(ui.tab==='progress'&&chartWidth()!==chartW)render()}); // the chart is drawn at its real width
