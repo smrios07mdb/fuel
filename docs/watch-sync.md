@@ -71,6 +71,7 @@ The watch sends an entry with `transferUserInfo` when it is made. It sends it ag
 | --- | --- |
 | Same set logged on both | the later `at` wins. Unticking counts, on either side |
 | Same day's weight on both | the later wins, for the same reason |
+| What the phone writes to Apple Health | food and typed weights, also those the watch sent: the watch writes neither. A weight from Health is not written back. A workout the watch wrote (`health`) is left to the watch |
 | A weight from Apple Health and one from the watch | Health's counts from the time it was measured, not the time it was read, so a later watch weight wins. Health replaces a weight typed or pasted on the phone for that day, and never brings back one deleted on the phone |
 | A set for another exercise than the slot holds | it was swapped on the watch: the slot is swapped, unless the phone ticked a later set there |
 | Entry for a slot the program no longer has | goes to `unfit`, as Bring in old data does. Never dropped silently |

@@ -264,7 +264,7 @@ Back up now makes `fuel-backup-<date>.json`. It is the saved data, training incl
 | `format` | `"fuel-backup"` |
 | `version` | `2`. A file from before versions has neither field and counts as older |
 
-It holds food (`foods`, `meals`, `days`, `log`), `weights`, `health`, `body`, `targets`, `profile`, `settings` (the USDA key among them), `meta` and `training`, as stored above. So an empty phone gets every block with its program, sets, `unfit` sets, workout times, cuts, skips, swaps, order, rest times, load steps and warm-ups.
+It holds food (`foods`, `meals`, `days`, `log`), `weights`, `weightTyped` (the days whose weight was typed in Fuel, so only those go to Apple Health), `health`, `body`, `targets`, `profile`, `settings` (the USDA key among them), `meta` and `training`, as stored above. So an empty phone gets every block with its program, sets, `unfit` sets, workout times, cuts, skips, swaps, order, rest times, load steps and warm-ups.
 
 - At the top of the data and in `profile`, `settings`, `meta`, `targets` and each block, only the fields Fuel writes go in. So a sync address added there by something else is left out.
 - Each `program` goes in with the fields under Program file only, at every level. A field of the file's own, such as a sync address, is left out, however it is named or nested. A new program field has to be added to `programFields` too.

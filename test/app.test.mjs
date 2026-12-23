@@ -2876,3 +2876,237 @@ test('the web page keeps the Shortcut steps and Paste from Health', async () => 
   assert.match(app.screen(), />Paste from Health</);
   assert.doesNotMatch(app.screen(), /Connect Apple Health|Read now/);
 });
+
+// Writing to Apple Health. The phone notes what the page says Health should hold. apple/FuelCore compares that with
+// what it wrote, so each record is written once: its tests run a list this page makes, the last test here. Made up.
+const writePhone = () => {
+  const phone = { asked: [], writes: [], read: since => phone.asked.push(since), write: what => phone.writes.push(JSON.parse(JSON.stringify(what))) };
+  return phone;
+};
+async function connected(phone = writePhone(), storage = memoryStorage(), watch = undefined) {
+  const app = healthApp(phone, storage, memoryDb(), watch);
+  await readHealthNow(app, [], []);
+  return app;
+}
+// the app closed and opened again on the same phone: it reads Health first, then writes
+async function reopened(phone, storage, watch = undefined) {
+  const app = healthApp(phone, storage, memoryDb(), watch);
+  await answer(app, [], []);
+  return app;
+}
+// what Health should hold now, as the write after a save names it
+const held = (app, phone) => { app.run('writeHealth()'); return phone.writes.at(-1).records; };
+const heldOf = (app, phone, kind) => held(app, phone).filter(r => r.kind === kind);
+const kgHeld = (app, phone) => heldOf(app, phone, 'weight').map(r => [r.day, r.kg]);
+// The weigh-in sheet, as a tap on today's weight opens it, saved with this number.
+const typeWeight = (app, pounds) => app.run(`A.weigh({});document.querySelector('#wd').value=today();
+  document.querySelector('#wv').value='${pounds}';document.querySelector('#wf').value='';A.saveW({src:'wv',date:'wd',fat:'wf'})`);
+// The app has no Paste button, so a meal goes in as the log sheet would put it.
+const logMeal = (app, line) => app.run(`commitLog(parseLog(${JSON.stringify(line)},today()));save();render()`);
+const STEW = '| Test stew | 300 | kcal=400 p=30 c=40 f=12';
+
+test('a logged meal makes one Health record, and opening the app again names the same one', async () => {
+  const phone = writePhone(), storage = memoryStorage(), app = await connected(phone, storage);
+  assert.deepEqual(held(app, phone), [], 'the foods a new phone starts with are not meals');
+  logMeal(app, 'lunch ' + STEW);
+  const t = app.run('today()'), [one, ...more] = held(app, phone);
+  assert.deepEqual(more, []);
+  const { id, ...rest } = one;
+  assert.equal(id, app.run('entries(today())[0].id'));
+  assert.deepEqual(rest, { kind: 'food', day: t, at: tapTime(t, '12:00'), name: 'Test stew', kcal: 400, p: 30, c: 40, f: 12 });
+  const sent = phone.writes.length;
+  app.run('writeHealth()');
+  assert.equal(phone.writes.length, sent, 'nothing new, nothing sent');
+  const again = await reopened(phone, storage);
+  assert.deepEqual(held(again, phone), [one]);
+});
+
+test('an edit changes that Health record, a delete removes it, and Undo puts it back', async () => {
+  const phone = writePhone(), app = await connected(phone);
+  logMeal(app, 'dinner ' + STEW);
+  const id = app.run('entries(today())[0].id');
+  await app.tap('editEntry', { id });
+  app.run(`document.querySelector('#eg').value='450';document.querySelector('#es').value='Dinner';document.querySelector('#ea').value=''`);
+  await app.tap('entryOk');
+  assert.deepEqual(held(app, phone).map(r => [r.id, r.kcal, r.p]), [[id, 600, 45]]);
+  await app.tap('editEntry', { id });
+  await app.tap('entryDel');
+  assert.deepEqual(held(app, phone), []);
+  await app.tap('undo');
+  assert.deepEqual(held(app, phone).map(r => [r.id, r.kcal]), [[id, 600]]);
+});
+
+test('a weight typed in Fuel is written, and a weight read from Health or pasted is not written back', async () => {
+  const phone = writePhone(), app = await connected(phone);
+  const t = app.run('today()'), y = app.run('addDays(today(),-1)');
+  await readHealthNow(app, [{ k: t, kg: 81.6466, at: tapTime(t, '07:00') }], []);
+  assert.deepEqual(kgHeld(app, phone), [], 'from Health');
+  // saved again as shown, to add nothing: still the same weigh-in
+  typeWeight(app, '180');
+  assert.deepEqual(kgHeld(app, phone), []);
+  assert.equal(app.run('S.weights[today()]'), 81.647);
+  app.run(`parseHealth('${y} weight=181')`);
+  assert.deepEqual(kgHeld(app, phone), [], 'pasted from the Shortcut');
+  typeWeight(app, '182');
+  assert.deepEqual(kgHeld(app, phone), [[t, 82.554]]);
+  assert.equal(held(app, phone)[0].id, 'weight.' + t);
+  // Health's reading for the day takes the typed one's place, and Fuel's own record goes
+  await readHealthNow(app, [{ k: t, kg: 81.9, at: tapTime(t, '07:30') }], []);
+  assert.equal(app.run('S.weights[today()]'), 81.9);
+  assert.deepEqual(kgHeld(app, phone), []);
+});
+
+test('a typed weight that Health has too is not written a second time', async () => {
+  const phone = writePhone(), app = await connected(phone);
+  const t = app.run('today()');
+  typeWeight(app, '180');
+  assert.deepEqual(kgHeld(app, phone), [[t, 81.647]]);
+  await readHealthNow(app, [{ k: t, kg: 81.6466, at: tapTime(t, '07:00') }], []);
+  assert.deepEqual(kgHeld(app, phone), []);
+});
+
+test('a deleted weigh-in is removed from Health, Undo puts it back, and the backup keeps which were typed', async () => {
+  const phone = writePhone(), app = await connected(phone);
+  const t = app.run('today()');
+  typeWeight(app, '180');
+  app.run('A.weigh({});A.delW({k:today()})');
+  assert.deepEqual(kgHeld(app, phone), []);
+  await app.tap('undo');
+  assert.deepEqual(kgHeld(app, phone), [[t, 81.647]]);
+  const backup = app.json('backupData()');
+  assert.deepEqual(backup.weightTyped, { [t]: true });
+  assert.ok(app.run(`readData(${JSON.stringify(JSON.stringify(backup))})`));
+});
+
+test('the phone writes food and weight that came from the watch, and its Undo removes them', async () => {
+  const phone = writePhone(), watch = phoneInbox(), app = await connected(phone, memoryStorage(), watch);
+  const t = app.run('today()');
+  arrive(app, watch, meal('a1', t), entryOf('w1', t, '00:00', 'weight', { kg: 81 }));
+  assert.deepEqual(held(app, phone).map(r => [r.kind, r.kcal ?? r.kg]), [['food', 400], ['weight', 81]]);
+  arrive(app, watch, entryOf('u1', t, '00:01', 'undo', { of: 'w1' }), entryOf('u2', t, '12:01', 'undo', { of: 'a1' }));
+  assert.deepEqual(held(app, phone), []);
+});
+
+// Every set of the day on screen is ticked, or its exercise skipped.
+const trainAll = (app, but = 0) => app.run(`ui.tr={b:'made-up-a',c:0,d:0};
+  {const todo=[];for(const q of trSlots(blocks()['made-up-a'],0,0))for(let i=0;i<q.need;i++)todo.push([q.s,i]);
+  todo.slice(0,todo.length-${but}).forEach(([s,i])=>trToggle(s,i));save()}`);
+const setsOfDay = app => app.run(`trSlots(blocks()['made-up-a'],0,0).reduce((n,q)=>n+q.need,0)`);
+
+test('a phone workout is written once every set is ticked or skipped, with its start and end', async () => {
+  const phone = writePhone(), app = await connected(phone);
+  await loadProgram(app, PROGRAM_A);
+  trainAll(app, 1);
+  assert.deepEqual(heldOf(app, phone, 'workout'), [], 'one set to go');
+  const last = app.json(`trSlots(blocks()['made-up-a'],0,0).at(-1)`);
+  app.run(`blocks()['made-up-a'].skips['0|0|${last.s}']=true;save()`);
+  const [w] = heldOf(app, phone, 'workout'), times = app.json(`blocks()['made-up-a'].times['0|0']`);
+  assert.deepEqual(w, { id: 'workout.made-up-a.0.0', kind: 'workout', day: app.run('today()'), at: times.start,
+    name: app.run(`trDay(blocks()['made-up-a'],0,0).name`), start: times.start, end: times.end });
+  assert.equal(w.kcal, undefined, 'calories are not guessed');
+});
+
+test('an unfinished workout is written on the next open more than 4 hours after its last tick', async () => {
+  const phone = writePhone(), storage = memoryStorage(), app = await connected(phone, storage);
+  await loadProgram(app, PROGRAM_A);
+  trainAll(app, setsOfDay(app) - 1);
+  assert.deepEqual(heldOf(app, phone, 'workout'), []);
+  // the clock cannot be moved, so the tick is: 5 hours back. The first day Health was connected goes with it
+  storage.setItem('fuel.health.write', JSON.stringify({ from: app.run('addDays(today(),-2)') }));
+  app.run(`{const b=blocks()['made-up-a'],t=b.times['0|0'];t.start-=18e6;t.end-=18e6;b.sets.forEach(x=>x.at&&(x.at-=18e6));save()}`);
+  const again = await reopened(phone, storage);
+  assert.equal(heldOf(again, phone, 'workout').length, 1);
+});
+
+test('a workout marked as written by the watch is not written by the phone', async () => {
+  const phone = writePhone(), watch = phoneInbox(), app = await connected(phone, memoryStorage(), watch);
+  await loadProgram(app, PROGRAM_A);
+  trainAll(app);
+  assert.equal(heldOf(app, phone, 'workout').length, 1);
+  const { start, end } = app.json(`blocks()['made-up-a'].times['0|0']`);
+  arrive(app, watch, entryOf('k1', app.run('today()'), '23:00', 'workout', { key: { block: 'made-up-a', cycle: 0, day: 0 }, start, end, health: true }));
+  assert.equal(app.run(`blocks()['made-up-a'].times['0|0'].health`), true);
+  assert.deepEqual(heldOf(app, phone, 'workout'), []);
+});
+
+test('writing starts the day Health is connected, and a restore does not write older days', async () => {
+  const phone = writePhone(), storage = memoryStorage(), app = healthApp(phone, storage);
+  app.run(`{const old=addDays(today(),-1);day(old).entries.push({id:'old1',slot:'Lunch',foodId:'madeup1',name:'Old stew',g:1,kcal:1,p:0,c:0,f:0});
+    S.weights[old]=80;S.weightTyped[old]=true;save()}`);
+  app.run('writeHealth()');
+  assert.deepEqual(phone.writes, [], 'nothing before Health is connected');
+  await readHealthNow(app, [], []);
+  assert.deepEqual(phone.writes.at(-1), { since: app.run('today()'), records: [] });
+  assert.deepEqual(JSON.parse(storage.getItem('fuel.health.write')), { from: app.run('today()') });
+  const file = app.run('madeBackup()');
+  app.run(`openFile(${JSON.stringify(file)})`);
+  await flush();
+  await app.tap('repOk');
+  for (let i = 0; i < 8; i++) await flush();
+  app.run('writeHealth(true)');
+  assert.deepEqual(phone.writes.at(-1).records, []);
+});
+
+test('with the switch off, nothing is written', async () => {
+  const phone = writePhone(), storage = memoryStorage(), app = await connected(phone, storage);
+  await app.tap('tab', { t: 'settings' });
+  await app.tap('sp', { p: 'health' });
+  assert.match(app.screen(), /data-a="healthWrite" role="switch" aria-checked="true"><span>Write to Apple Health</, 'on after connecting');
+  await app.tap('healthWrite');
+  assert.match(app.screen(), /aria-checked="false"/);
+  const sent = phone.writes.length;
+  logMeal(app, 'lunch ' + STEW);
+  app.run('writeHealth();writeHealth(true)');
+  const again = await reopened(phone, storage);
+  again.run('writeHealth(true)');
+  assert.equal(phone.writes.length, sent);
+  await again.tap('tab', { t: 'settings' });
+  await again.tap('sp', { p: 'health' });
+  await again.tap('healthWrite');
+  assert.deepEqual(phone.writes.at(-1).records.map(r => r.name), ['Test stew']);
+});
+
+test('a refused type is named on Settings, and a write that fails leaves the save alone', async () => {
+  const phone = writePhone(), app = await connected(phone);
+  await app.tap('tab', { t: 'settings' });
+  await app.tap('sp', { p: 'health' });
+  assert.doesNotMatch(app.screen(), /Fuel cannot write/);
+  app.context.window.fuelHealthWritten(JSON.stringify({ ok: true, refused: ['Weight'] }));
+  assert.match(app.screen(), /Fuel cannot write Weight\. Turn it on in Settings, Health, Data Access\./);
+  app.context.window.fuelHealthWritten(JSON.stringify({ ok: true, refused: ['Protein', 'Weight'] }));
+  assert.match(app.screen(), /Fuel cannot write Protein and Weight\. Turn them on in/);
+  phone.write = () => { throw new Error('the phone could not do healthWrite'); };
+  logMeal(app, 'lunch ' + STEW);
+  app.run('writeHealth()');
+  assert.equal(app.run('save.ok'), true);
+  assert.equal(app.run('entries(today()).length'), 1);
+});
+
+test('a failed write by the phone is sent again at the next save', async () => {
+  const phone = writePhone(), app = await connected(phone);
+  logMeal(app, 'lunch ' + STEW);
+  app.run('writeHealth()');
+  const sent = phone.writes.length;
+  app.context.window.fuelHealthWritten(JSON.stringify({ ok: false, refused: [] }));
+  app.run('writeHealth()');
+  assert.equal(phone.writes.length, sent + 1);
+});
+
+// What the page asks the phone to write. apple/FuelCore runs this same file against a stand-in for Apple Health.
+const WRITE_FIXTURE = new URL('../apple/FuelCore/Tests/FuelCoreTests/Fixtures/health-write.json', import.meta.url);
+test('the list to write holds the food, the typed weight and the finished workout, as the page names them', async () => {
+  const phone = writePhone(), storage = memoryStorage(), app = await connected(phone, storage);
+  await loadProgram(app, PROGRAM_A);
+  storage.setItem('fuel.health.write', JSON.stringify({ from: '2020-01-01' }));
+  app.run(`S.log['2020-01-02']={entries:[{id:'meal1',slot:'Lunch',foodId:'madeup1',name:'Test stew',g:200,kcal:266,p:20,c:26,f:8}]};
+    S.weights={'2020-01-02':82.5};S.weightTyped={'2020-01-02':true};
+    {const b=blocks()['made-up-a'];b.times['0|0']={start:1577988000000,end:1577991600000};
+     b.sets.push({block:'made-up-a',cycle:0,day:0,slot:0,set:0,exercise:'wobble-press',name:'Wobble press',weight:20,reps:9,done:true,date:'2020-01-02',at:1577991600000})}
+    save()`);
+  const records = held(app, phone);
+  // the meal and the weigh-in have no time of their own, so theirs is named for the phone's time zone
+  for (const r of records) if (r.kind !== 'workout') r.at += Date.parse(r.day + 'T00:00Z') - tapTime(r.day, '00:00');
+  const request = { since: '2020-01-01', records };
+  if (process.env.UPDATE_FIXTURES) writeFileSync(WRITE_FIXTURE, JSON.stringify(request, null, 1) + '\n');
+  assert.deepEqual(request, JSON.parse(readFileSync(WRITE_FIXTURE, 'utf8')), 'run with UPDATE_FIXTURES=1 if the list changed on purpose');
+});

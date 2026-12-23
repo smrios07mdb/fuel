@@ -38,9 +38,13 @@ struct PageView: UIViewRepresentable {
 
 /// Answers the page's calls and keeps the web view on the page.
 final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
-    private let store = FileStore(folder: URL.applicationSupportDirectory.appending(path: "Fuel"))
+    private let folder = URL.applicationSupportDirectory.appending(path: "Fuel")
+    private lazy var store = FileStore(folder: folder)
     private let link = PhoneLink.shared
     private let health = HealthReader()
+    private let written = HealthStore()
+    /// The write under way. The next one waits for it, so the list of what was written has one writer.
+    private var writing: Task<Void, Never>?
     private weak var view: WKWebView?
 
     /// A call from the page that is not about its files.
@@ -50,6 +54,7 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
         let ids: [String]?
         let pack: String?
         let since: String?
+        let write: HealthWrite.Request?
     }
 
     private struct Entries: Encodable {
@@ -86,6 +91,10 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
             guard let since = call.since else { return #"{"ok":false}"# }
             readHealth(since: since)
             return #"{"ok":true}"#
+        case "healthWrite":
+            guard let write = call.write else { return #"{"ok":false}"# }
+            writeHealth(write)
+            return #"{"ok":true}"#
         default:
             return nil
         }
@@ -94,12 +103,24 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
     /// A read takes a while, so the page does not wait for it: it is told when it is done.
     private func readHealth(since: String) {
         Task {
-            let reply = await health.read(since: since)
-            guard let data = try? JSONEncoder().encode(reply) else { return }
-            _ = try? await view?.callAsyncJavaScript(
-                "window.fuelHealthRead && window.fuelHealthRead(reply)",
-                arguments: ["reply": String(decoding: data, as: UTF8.self)], contentWorld: .page)
+            await tell("fuelHealthRead", await health.read(since: since))
         }
+    }
+
+    /// A save in Fuel is done before this starts, and nothing here can undo it.
+    private func writeHealth(_ request: HealthWrite.Request) {
+        let before = writing
+        writing = Task {
+            await before?.value
+            await tell("fuelHealthWritten", await HealthWrite.run(request, folder: folder, health: written))
+        }
+    }
+
+    private func tell(_ function: String, _ reply: some Encodable) async {
+        guard let data = try? JSONEncoder().encode(reply) else { return }
+        _ = try? await view?.callAsyncJavaScript(
+            "window.\(function) && window.\(function)(reply)",
+            arguments: ["reply": String(decoding: data, as: UTF8.self)], contentWorld: .page)
     }
 
     // The page's one way to wait for an answer is window.prompt: see bridge.js. Nothing is shown.
