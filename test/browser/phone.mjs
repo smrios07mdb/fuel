@@ -18,24 +18,28 @@ export const test = base.extend({
 export { expect };
 
 // Sets up a browser context as a phone: the app is served from the repo, and nothing leaves the machine.
-// The clock stands still at noon. Give `at` for one that starts then and can be moved.
-export async function setUpPhone(context, { at } = {}) {
+// The clock stands still at noon. Give `at` for one that starts then and can be moved,
+// and `html` for another version of the page than the one in the repo.
+export async function setUpPhone(context, { at, html } = {}) {
   await context.route('**/*', route => {
     const url = new URL(route.request().url());
     if (url.origin + '/' !== APP) {
       errors.push('unexpected request: ' + url.href);
       return route.abort();
     }
+    if (html && url.pathname === '/') return route.fulfill({ body: html, contentType: 'text/html; charset=utf-8' });
     const file = fileURLToPath(new URL('.' + (url.pathname === '/' ? '/index.html' : url.pathname), ROOT));
     return existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404 });
   });
   // The phone's clipboard and share sheet cannot be driven from a test, so stand in for them.
   await context.addInitScript(() => {
     Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
       value: { readText: async () => window.testClipboard || '', writeText: async () => {} },
     });
-    Object.defineProperty(navigator, 'canShare', { value: () => true });
+    Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => true });
     Object.defineProperty(navigator, 'share', {
+      configurable: true,
       value: async ({ files }) => { window.testShared = { name: files[0].name, text: await files[0].text() }; },
     });
   });

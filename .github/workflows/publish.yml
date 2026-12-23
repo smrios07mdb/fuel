@@ -1,0 +1,35 @@
+name: Publish
+
+# Every push to main goes to the site once the tests pass. The way back is way-back.yml.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+
+  browser:
+    uses: ./.github/workflows/browser.yml
+
+  publish:
+    needs: [test, browser]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # the gh-pages branch and the tag of what it held
+      pages: write # asks for a build of the site
+    concurrency:
+      group: site # one change of the site at a time, together with way-back.yml
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the version is the number of merges on main
+      - run: bash .github/workflows/site.sh publish
+      - run: bash .github/workflows/site.sh live "https://$GITHUB_REPOSITORY_OWNER.github.io/${GITHUB_REPOSITORY#*/}/"
+        env:
+          GH_TOKEN: ${{ github.token }}

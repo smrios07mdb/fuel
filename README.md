@@ -77,6 +77,19 @@ The one file holds your food, weight and training, including your programs. Keep
 
 To restore it, or to move to another phone, open Backup and tap **Import backup**. mTOR shows the counts before and after, and asks before it replaces anything.
 
+## Updates and the way back
+
+Every merge to main goes to [the site](https://smrios07mdb.github.io/fuel/) once the tests pass. The address and your data stay the same. The phone fetches an update the first time you open mTOR after it, and shows it the next time. To see that it arrived, open Settings and look for the version and its date at the bottom.
+
+The first time an update opens, mTOR keeps a copy of your data as it was before. To bring it back, open Settings and tap **Data from before this update**. It keeps the last 5 of these copies.
+
+To put the version from before an update back on the site:
+
+1. In Settings, read the version, such as 71. On GitHub, open [Actions, Way back](https://github.com/smrios07mdb/fuel/actions/workflows/way-back.yml) and tap **Run workflow**.
+2. Type `before-version-` and that number, such as `before-version-71`, and tap **Run workflow**. When it is done, open mTOR twice.
+
+Your data is not changed by this. The next merge to main publishes main again, so fix or undo the bad change first. [All tags](https://github.com/smrios07mdb/fuel/tags) lists every version you can put back.
+
 ## Bring in old data
 
 mTOR can read backups from the older workout trackers and from older versions of this app, also those made when it was called Fuel. Load each block's program first. Then open Settings, Bring in old data, and choose the backups together. Keep your own copies too: an mTOR backup does not include those original files.

@@ -1211,7 +1211,7 @@ const autoBefore=(sn,day)=>sn.find(x=>x.k.startsWith('auto-')&&x.k.slice(5)<=day
 let held=''; // a safety copy kept but not yet certain: no clean-up counts it, so it pushes nothing out
 async function prune(){
   const unread=bad,all=(await snapList()).filter(x=>x.k!==held),drop=unread?all.filter(x=>x.k.startsWith('new-')).slice(SNAP_AUTO)
-    :all.filter(x=>x.why).slice(SNAP_PRE).concat(all.filter(x=>!x.why).slice(SNAP_AUTO));
+    :all.filter(x=>x.why&&!isUpdate(x)).slice(SNAP_PRE).concat(all.filter(x=>!x.why).slice(SNAP_AUTO),all.filter(isUpdate).slice(SNAP_UPDATE));
   // the newest automatic snapshot from before unreadable data is the way back to the old log: no clean-up takes it
   const back=[badSince,badDay].filter(Boolean).map(d=>autoBefore(all,d)),out=drop.filter(x=>!back.includes(x));
   if(out.length)await idb('readwrite',st=>{out.forEach(x=>st.delete(x.k))});
@@ -1234,6 +1234,40 @@ async function takeCopy(why){
 async function keepCopy(rec){
   held='pre-'+rec.t;
   await idb('readwrite',st=>{st.delete(rec.k);st.put({...rec,k:held})});
+}
+/* the first open after an update keeps the stored text as it was before this version touched it, letter for letter,
+   with the snapshots. Publishing the site fills BUILD in (.github/workflows/site.sh). It is empty in the iPhone app,
+   which is updated from the Mac and keeps its data in files, so nothing here runs there. OPENED is the version that
+   last opened on this phone: it is written only once the copy is safe, so a copy that failed is tried again */
+const BUILD={version:'',published:''};
+const OPENED='fuel.opened', SNAP_UPDATE=5;
+const isUpdate=x=>x.k.startsWith('update-');
+const updateWhy=()=>'before the update to version '+BUILD.version;
+let noUpdateCopy=false;
+function textBeforeUpdate(){ // null when this version has opened here before, or there is no data yet
+  try{return BUILD.version&&localStorage.getItem(OPENED)!==BUILD.version?localStorage.getItem(LS):null}catch(e){return null}
+}
+async function keepBeforeUpdate(text){ // called right after load(), while S still holds what text says
+  if(!BUILD.version||bad&&bad.text===text)return; // text that cannot be read is kept aside by load()
+  try{
+    if(text!==null){
+      const rec={...snapRec('update-'+Date.now(),updateWhy()),data:text};
+      const same=(await snapList()).filter(x=>isUpdate(x)&&x.data===text); // the same data again pushes no older copy out
+      await idb('readwrite',st=>{same.forEach(x=>st.delete(x.k));st.put(rec)});
+    }
+    localStorage.setItem(OPENED,BUILD.version);
+    await prune();
+  }catch(e){noUpdateCopy=true}
+}
+function buildSec(){
+  if(!BUILD.version)return '';
+  const when=new Date(BUILD.published).toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
+  const kept=(ui.snaps||[]).some(x=>isUpdate(x)&&x.why===updateWhy());
+  return `<div class="sec">${sech('This app')}<div class="card list">
+    <div class="row"><span class="nm">Version ${BUILD.version}<small>Published ${when}</small></span></div>
+    ${kept?'<button class="row" data-a="snaps"><span class="nm">Data from before this update<small>A safety copy is on this phone</small></span><span class="k act">Restore</span></button>'
+      :noUpdateCopy?'<button class="row" data-a="export"><span class="nm">No safety copy could be made<small>Save a backup file instead</small></span><span class="k act">Back up now</span></button>':''}
+  </div></div>`;
 }
 const dropCopy=rec=>idb('readwrite',st=>st.delete(rec.k)).catch(()=>{});
 async function snapInfo(){
@@ -3490,7 +3524,8 @@ function vSettings(){
   <div class="sec">${sech('Data')}<div class="card list">
     ${row('backup',ba===null?'Never backed up':ba?'Last backup '+shortDate(ymd(new Date(S.meta.lastBackup)))+', '+plural(ba,'day')+' ago':'Backed up today',ba===null||ba>=7)}
     ${row('bring','Your Meso and mTOR files from before')}
-  </div></div>`;
+  </div></div>
+  ${buildSec()}`;
 }
 
 /* ---------- sheets ---------- */
@@ -4147,7 +4182,8 @@ setInterval(rollDay,1000); // while the app is open
 document.addEventListener('visibilitychange',()=>{noWake=false;restPaint()});
 setInterval(restPaint,250);
 
-load();rest=restLoad();render();
+const textBefore=textBeforeUpdate();
+load();const updateKept=keepBeforeUpdate(textBefore);rest=restLoad();render();
 window.fuelArrived=addWaiting; // the app calls it while the page is open
 window.fuelHealthRead=healthArrived; // and this when a Health read is done
 window.fuelScores=scoresArrived; // the scores it was asked for
@@ -4158,7 +4194,7 @@ addWaiting();sendPack();askHealth();writeHealth(true);
 if('ResizeObserver' in window)new ResizeObserver(()=>document.documentElement.style.setProperty('--bar',$('#bar').offsetHeight+'px')).observe($('#bar'));
 if('ResizeObserver' in window)new ResizeObserver(()=>document.documentElement.style.setProperty('--rest',$('#rest').offsetHeight+8+'px')).observe($('#rest'));
 if(window.addEventListener)window.addEventListener('resize',()=>{if(ui.tab==='progress'&&chartWidth()!==chartW)render()}); // the chart is drawn at its real width
-(navigator.storage&&navigator.storage.persist?navigator.storage.persist().catch(()=>{}):Promise.resolve()).then(snapInfo);
+(navigator.storage&&navigator.storage.persist?navigator.storage.persist().catch(()=>{}):Promise.resolve()).then(()=>updateKept).then(snapInfo);
 function offerSnapshot(){ // after the data opens: an empty phone, or one whose data was damaged, is offered a snapshot
   if(unopened)return;
   let offered='';try{offered=store().getItem(BAD_OFFER)||''}catch(e){}
