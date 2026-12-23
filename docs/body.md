@@ -1,0 +1,124 @@
+# Body
+
+The Body part of mTOR: three daily numbers from Apple Health, every reading against Sergio's own usual, a week view, and what helps or hurts. Sergio approved the design and the light look on Dec 23, 2026 at 2:15 PM Eastern. It is not built yet. Building tasks copy this file and the pictures in `docs/body/`. They do not invent a look.
+
+Every number, meal and workout in the pictures is made up. Keep it that way in tests, samples and pull requests: this repository is public, and real health readings never go in it.
+
+The look is Riptide, `docs/look.md`. Nothing here changes its colours, fonts, borders or shadows. The phone is light only. The widgets are the one exception, below.
+
+## Pictures
+
+| Picture | Shows |
+| --- | --- |
+| ![Body](body/body.png) | 1. Body: the three dials, today's sentence, My day, Numbers |
+| ![Ready, opened](body/ready.png) | 2. Ready, opened: what made it, today's Load range, tonight's bedtime |
+| ![The week](body/week.png) | 3. The week, then What helps and What hurts |
+| ![Body age](body/body-age.png) | 4. Body age. Built last, see the end of this file |
+| ![Watch, black](body/watch-black.png) ![Watch, light](body/watch-light.png) | 5. The watch Body screen in both looks, 211 by 257 points |
+| ![Watch face parts](body/watch-face-parts.png) | 6. Watch face parts |
+| ![iPhone widgets](body/iphone-widgets.png) | 7. iPhone widgets, light and dark |
+| ![Icons](body/icons.png) | 8. The 16 icons |
+
+`docs/body/source/gen.py` drew every screen. It holds the exact sizes, the chart and dial code and the SVG path of each icon (`ICONS`). Read it before you build a piece.
+
+## The three scores
+
+These are mTOR's own rules. They are starting points, to be tuned on Sergio's own history before any score is shown (see "Tune before showing").
+
+| Score | Scale | Rule |
+| --- | --- | --- |
+| Sleep | 0 to 100% | 60% hours asleep out of hours needed, capped at 1. 20% on time: how close bedtime and wake time are to the mean of the last 14 nights, falling to 0 at 2 hours off. 20% time asleep out of time in bed. |
+| Ready | 0 to 100% | Last night against the mean and spread of the 30 days before it: heart rate variability 55%, resting heart rate 25% (lower is better), Sleep 15%, breathing rate 5% (any move away from usual counts against). Wrist temperature more than 0.5 degrees C from usual takes points off. |
+| Load | 0 to 10, one decimal | Each minute of heart rate is placed between resting and top heart rate. Minutes under a quarter of the way count nothing; harder minutes count far more than easy ones. The day's total is squeezed onto 0 to 10 so each extra point is harder to earn. Hard sets logged in mTOR add to it, because heart rate undercounts lifting. |
+
+- Hours needed start at 7:45, rise after a day with Load above usual, and rise by part of the shortfall of the last three nights.
+- A night belongs to the day Sergio woke up. Sleep under 2 hours in the daytime is a nap and is left out.
+- Heart rate variability is Apple's SDNN, read during sleep. It is not the measure Whoop used, so no old number carries over.
+- Ready shows "Learning your usual" in place of a number until 7 nights are in.
+- Apple's own Sleep Score cannot be read by apps. Do not try.
+- The published method behind Load is Banister's training impulse. The MIT-licensed project Pulsr (github.com/0xCodez/pulsr, `docs/ALGORITHMS.md`) has worked rules for baselines and Load; its code may be reused with its notice. Copy nothing from projects without a licence.
+
+Ready has three bands. The word always sits beside the colour.
+
+| Ready | Colour | Word | Load to aim for |
+| --- | --- | --- | --- |
+| 70 or more | lime | Go | 6 to 8 |
+| 40 to 69 | sun | Ease off | 4 to 6 |
+| under 40 | coral | Rest | under 4 |
+
+The Load ranges are the designer's guesses. Tune them with the scores.
+
+## Colours and chips
+
+- Pink is a body reading, as in `docs/look.md`: the Sleep and Load dials, Load bars, the normal range on a bar.
+- A dial is a ring with an ink edge: track violet tint, fill pink or the Ready band colour, the number inside in Bricolage.
+- The three dials sit in the violet hero block on Body. Under them, one sentence says what to do today.
+- Every reading shows today's value, "usual" under its name, and a chip in words: "4 above", "3 below" or "same". The chip is lime when the change is good, sun when it is worth a look, card colour when it means nothing either way (burn, weight).
+- "Usual" is the mean of the 30 days before today.
+
+## The screens
+
+**Body** is a new tab between Train and Progress, with a pulse line icon. Settings leaves the tab bar and becomes a gear at the top of Today.
+
+- My day: sleep, each workout and what was eaten, in time order. A workout done in mTOR shows its name and set count, on lime. Others are pink tint. Eaten is aqua tint.
+- Numbers: heart rate variability, resting heart rate, breathing rate, steps, sleep on time, burn. Edit lets Sergio choose and order the rows. The others on offer: wrist temperature, VO2 max, weight, hours of sleep.
+- The day arrows move one day at a time.
+
+**Ready, opened** comes from a tap on the Ready dial. Each reading has a bar: a pink band for the normal range (the middle half of the last 30 days), a filled triangle above for last night, an open triangle below for usual, and a chip with the points it added or took. Then Today, with the Load range and what the day's mTOR workout brought, and Tonight, with the bedtime for the hours needed.
+
+**The week** has Week, Month and 6 months. Ready is a row of dots in band colours joined by an ink line; Load is pink bars under it; days with an mTOR workout say LIFT. The card's title states the finding in one sentence.
+
+**What helps, what hurts** compares days with a habit against days without it, over the last 30 days. The habits come from mTOR's own log: protein target hit, kcal under or over a line, time of the last meal, sets by muscle group, steps, bedtime. The outcome is Ready the next morning or Sleep that night. A line shows only with 5 days or more on each side and a gap of 4 points or more, and it always shows both day counts. It is a pattern, not proof; the note under the list says where it comes from.
+
+## Icons
+
+Sixteen icons, each a piece of cell biology, as a nod to mTOR. They sit in a rounded square: 44 in My day, 40 in Numbers, ink border, pink tint ground (lime for a done mTOR workout and for Ready, aqua tint for Eaten). Each is drawn in a 32 box with a 2px ink line.
+
+| Icon | Is |
+| --- | --- |
+| Sleep | Tor, the cell, dozing |
+| Walk | kinesin, the protein that walks cargo along a track |
+| Lifting | two atoms on a bond, as a dumbbell |
+| Eaten | a meal as a molecule: protein, carbs, fat |
+| Cardio | a mitochondrion |
+| Heart rate variability | a heart with its beat running through |
+| Resting heart rate | the same heart, asleep |
+| Breathing rate | O2, two atoms on a double bond |
+| Steps | kinesin footprints |
+| Sleep on time | a petri dish with clock hands |
+| Burn | an ATP spark |
+| Ready | the mTOR switch, on |
+| Load | a muscle fibre, striped |
+| Body age | a slim DNA twist with lime end caps |
+| Wrist temperature | a test tube as a thermometer |
+| VO2 max | air sacs on a branch |
+
+The Eaten icon colours protein lime, carbs aqua and fat sun, as the Riptide Culture look does (`docs/look-culture.md`).
+
+## Watch
+
+One size, the Ultra, as in `docs/watch-look.md`, in Black and Light.
+
+- The phone works out the scores and sends them in the pack. The watch does not read Apple Health for them. Change `docs/watch-sync.md` first.
+- The Body screen: three dials, a lime block with the band word and the Load range, then heart rate variability and resting heart rate.
+- Face parts: Ready in a circle, Load in a circle, Load in a corner, one line ("READY 72 · LOAD 6.3"), and a rectangle with the Ready dial, the band word and the Load range. The rectangle also serves the Smart Stack. They sit beside the kcal left part in `docs/watch-look.md`.
+- A score older than today shows dim with no band colour.
+
+## iPhone widgets
+
+Medium, small, and the two lock screen sizes. The medium one has the Ready dial in the middle, Sleep and Load on the left, kcal left and protein left on the right. Widgets follow the phone's light or dark setting: dark is an ink ground with white text, which `docs/look.md` allows.
+
+The iPhone app has no widget part yet. The one in `apple/Widget` belongs to the watch. A new part needs an id of its own; none of the names in `docs/watch-sync.md` may change.
+
+## Tune before showing
+
+Before a score appears on any screen, the app works out 30 days of Sleep, Ready and Load from Sergio's Apple Health history and shows them in a plain table in Settings. He says which days look wrong, the rules are tuned, and only then do the dials go live.
+
+## Body age
+
+Drawn, and built last, after the rest is in daily use. One age and a pace, from published study results on sleep, steps, easy and hard cardio time, lifting time (from mTOR's own log), VO2 max, resting heart rate and lean mass. Each habit has a bar with a 6 month and a 30 day marker. It is an estimate, not a medical test, and the screen says so. Ask Sergio before starting it.
+
+## Not in the first build
+
+- A stress line through the day. The watch does not record heart rhythm often enough outside sleep.
+- A journal. The food and training log already holds what a journal would ask.
