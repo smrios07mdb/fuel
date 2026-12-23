@@ -1806,6 +1806,35 @@ test('the backup file carries its version and no sync address, and reading it ke
   assert.doesNotMatch(other.localStorage.getItem('fuel.v1'), /sync|fuel-backup|"version":2/);
 });
 
+test('a sync address at any depth of a program, under any name, stays out of the backup, and every documented field goes in', async () => {
+  const full = JSON.parse(PROGRAM_A), slot = Object.values(full.plans)[0][0].slots[0];
+  // every documented field, so that leaving one out of the backup shows
+  Object.assign(full, { minuteCap: 90, guide: 'Made-up guide.', volume: { cycleDays: 8.5, target: 12, low: 6, muscles: ['Imaginary'] } });
+  Object.assign(full.exercises['wobble-press'], { muscles: ['Imaginary'], equipment: 'Broom', rank: 2, rankNote: 'Shelf pick', standsFor: 'Sofa lift',
+    inProgram: true, swap: false, rest: 100, volume: { Imaginary: 1 }, cue: 'Slowly.' });
+  Object.assign(Object.values(full.plans)[0][0], { minutes: 40, tag: 'K', short: 'Kit' });
+  Object.assign(slot, { repsLow: 8, repsHigh: 10, setReps: ['10', '8'], effort: 'Easy', rest: 90, step: 5, warmups: { min: 1, usual: 1, max: 2 },
+    superset: 'A', technique: 'Paused', note: 'Mind it', restText: 'a kettle boil', flag: 'Lamp', minutes: 6 });
+  Object.assign(full.cycles[0], { name: 'One', note: 'Start', phase: 'Settling in', hold: true });
+  full.warmup = { general: [{ text: 'Hop', amount: '2', optional: true }], ramp: { 1: [{ percent: 50, reps: '8' }] }, roundTo: 5, rest: { between: 30, last: 60 } };
+  full.history = { 'wobble-press': { label: 'Attic block', sets: [{ load: 25, reps: null }] } };
+
+  const planted = JSON.parse(JSON.stringify(full)), at = { server: 'https://sync.example.test' };
+  const s = Object.values(planted.plans)[0][0].slots[0];
+  for (const o of [planted, planted.exercises['wobble-press'], Object.values(planted.rules)[0], Object.values(planted.plans)[0][0], s, s.warmups,
+    planted.cycles[0], planted.warmup, planted.warmup.general[0], planted.warmup.ramp[1][0], planted.warmup.rest,
+    planted.history['wobble-press'], planted.history['wobble-press'].sets[0], planted.volume]) {
+    Object.assign(o, { settings: at, syncUrl: at.server, address: at.server });
+  }
+
+  const app = openApp();
+  await loadProgram(app, JSON.stringify(planted));
+  await app.tap('export');
+  const text = await app.shared.text();
+  assert.doesNotMatch(text, /example\.test/);
+  assert.deepEqual(JSON.parse(text).training.blocks['made-up-a'].program, full);
+});
+
 test('a file that does not read back with the phone’s counts is not offered, and the backup date stays', async () => {
   const app = await usedPhone();
   app.run('S.weights[today()] = NaN'); // written to a file as null, which Import would refuse

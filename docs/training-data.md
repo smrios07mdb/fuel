@@ -256,7 +256,9 @@ Back up now makes `fuel-backup-<date>.json`. It is the saved data, training incl
 
 It holds food (`foods`, `meals`, `days`, `log`), `weights`, `health`, `body`, `targets`, `profile`, `settings` (the USDA key among them), `meta` and `training`, as stored above. So an empty phone gets every block with its program, sets, `unfit` sets, workout times, cuts, skips, swaps, order, rest times, load steps and warm-ups.
 
-- Only fields Fuel writes go in. In `profile`, `settings`, `meta`, `targets` and each block, anything else is left out, and so is a program field whose name starts with `sync`. The file never holds a sync address.
+- At the top of the data and in `profile`, `settings`, `meta`, `targets` and each block, only the fields Fuel writes go in. So a sync address added there by something else is left out.
+- Each `program` goes in with the fields under Program file only, at every level. A field of the file's own, such as a sync address, is left out, however it is named or nested. A new program field has to be added to `programFields` too.
+- Records (foods, meals, days, entries, health and body days, sets) are copied as stored. Fuel writes no sync address into them.
 - The original files of old trackers (`fuel-files`) are not in it, nor are snapshots, unreadable data, the running rest or the Week or Charts choice. The Backup screen says the original files are not in it.
 - Before the file is offered it is read back as Import backup reads it, and every row of counts must match the phone. If not, no file is made.
 - Raise `version` when an older Fuel could no longer read the file rightly. A file with a higher version is refused: "This backup is from a newer Fuel. Update Fuel, then try again."

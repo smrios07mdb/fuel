@@ -1077,7 +1077,21 @@ const NEWER_FILE='This backup is from a newer Fuel. Update Fuel, then try again.
 const NOT_MADE='No backup was made: the file did not match this phone. Restore a snapshot, then try again.';
 const newerFile=j=>isObj(j)&&j.format===BACKUP_FORMAT&&j.version>BACKUP_VERSION;
 const only=(o,keys)=>Object.fromEntries(keys.filter(k=>o[k]!==undefined).map(k=>[k,o[k]]));
-const noSync=p=>Object.fromEntries(Object.entries(p).filter(([k])=>!/^sync/i.test(k))); // a program file may have extra fields
+/* a program file may carry fields of its own, at any depth, and one could hold a sync address. So a program goes into
+   the backup with its documented fields only (docs/training-data.md). A new program field has to be added here too */
+const fieldsOf=(names,inner={})=>o=>Object.fromEntries(names.split(' ').filter(k=>o[k]!==undefined).map(k=>[k,inner[k]?inner[k](o[k]):o[k]]));
+const eachOf=f=>a=>a.map(f), valuesOf=f=>o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,f(v)]));
+const programFields=fieldsOf('format version block name mark unit exercises rules plans cycles warmup minuteCap history volume guide',{
+  exercises:valuesOf(fieldsOf('name muscles equipment rank rankNote standsFor inProgram swap rest volume cue')),
+  rules:valuesOf(fieldsOf('kind text')),
+  plans:valuesOf(eachOf(fieldsOf('name tag short minutes slots',{slots:eachOf(fieldsOf(
+    'exercise sets reps rule repsLow repsHigh setReps effort rest step warmups superset technique note restText flag minutes',
+    {warmups:fieldsOf('min usual max')}))}))),
+  cycles:eachOf(fieldsOf('plan name note phase hold')),
+  warmup:fieldsOf('general ramp roundTo rest',{general:eachOf(fieldsOf('text amount optional')),
+    ramp:valuesOf(eachOf(fieldsOf('percent reps'))),rest:fieldsOf('between last')}),
+  history:valuesOf(fieldsOf('label sets',{sets:eachOf(fieldsOf('load reps'))})),
+  volume:fieldsOf('cycleDays target low muscles')});
 function backupData(){
   const d=seed(),out={format:BACKUP_FORMAT,version:BACKUP_VERSION,...only(S,Object.keys(d))};
   for(const k of ['meta','profile','settings'])out[k]=only(S[k],Object.keys(d[k]));
@@ -1087,7 +1101,7 @@ function backupData(){
   out.body=Object.fromEntries(Object.entries(S.body).filter(([,x])=>x));
   out.meals=S.meals.map(m=>m.items?m:{...m,items:[]});
   if(S.training)out.training={current:S.training.current,blocks:Object.fromEntries(Object.entries(blocks()).map(([id,b])=>
-    [id,{program:noSync(b.program),...only(b,[...Object.keys(newLogs()),'unfit'])}]))};
+    [id,{program:programFields(b.program),...only(b,[...Object.keys(newLogs()),'unfit'])}]))};
   return out;
 }
 /* the file's text, once it has been read back as Import reads it and has the phone's counts. null when it does not */
