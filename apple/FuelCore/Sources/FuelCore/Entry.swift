@@ -1,0 +1,107 @@
+import Foundation
+
+/// One thing done on the watch (`docs/watch-sync.md`). The phone's page reads these exact field names.
+/// A field a kind does not use is left out.
+public struct Entry: Codable, Equatable, Sendable, Identifiable {
+    public static let format = "fuel-entry"
+    public static let version = 1
+
+    public enum Kind: String, Codable, Sendable { case meal, weight, set, unset, skip, undo, workout }
+
+    /// One food of a meal, with its own numbers, so it can be added after the phone has deleted the food.
+    public struct Item: Codable, Equatable, Sendable {
+        public var foodId: String
+        public var name: String
+        public var g, kcal, p, c, f: Double
+        public var amt: String?
+
+        public init(
+            foodId: String, name: String, g: Double, kcal: Double, p: Double, c: Double, f: Double, amt: String? = nil
+        ) {
+            (self.foodId, self.name, self.g, self.kcal) = (foodId, name, g, kcal)
+            (self.p, self.c, self.f, self.amt) = (p, c, f, amt)
+        }
+    }
+
+    /// Names a set (all fields), an exercise's slot (no `set`, no `exercise`) or a workout (no `slot` either).
+    /// `day` is the program's day, counted from 0, not a date.
+    public struct Key: Codable, Equatable, Hashable, Sendable {
+        public var block: String
+        public var cycle, day: Int
+        public var slot, set: Int?
+        public var exercise: String?
+
+        public init(block: String, cycle: Int, day: Int, slot: Int? = nil, set: Int? = nil, exercise: String? = nil) {
+            (self.block, self.cycle, self.day) = (block, cycle, day)
+            (self.slot, self.set, self.exercise) = (slot, set, exercise)
+        }
+    }
+
+    public var format = Entry.format
+    public var version = Entry.version
+    public var id: String
+    /// When it was done, in milliseconds since 1970.
+    public var at: Int64
+    /// The watch's own local date then, yyyy-MM-dd.
+    public var day: String
+    public var kind: Kind
+
+    public var slot: String?
+    public var group: String?
+    public var items: [Item]?
+    public var kg: Double?
+    public var key: Key?
+    public var name: String?
+    public var weight: Double?
+    public var reps: Double?
+    public var of: String?
+    public var start: Int64?
+    public var end: Int64?
+    public var health: Bool?
+
+    public init(_ kind: Kind, at date: Date = .now, timeZone: TimeZone = .current, id: String = Entry.newID()) {
+        self.id = id
+        self.kind = kind
+        at = date.milliseconds
+        day = Day.name(date, timeZone: timeZone)
+    }
+
+    /// Letters and digits only, which is what the page takes as an id.
+    public static func newID() -> String {
+        UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
+    }
+
+    /// Sorted keys, so the same entry is always the same bytes.
+    public func data() throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        return try encoder.encode(self)
+    }
+}
+
+public enum Day {
+    /// The local date, yyyy-MM-dd, as the page writes days.
+    public static func name(_ date: Date, timeZone: TimeZone = .current) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let parts = calendar.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+    }
+
+    /// The meal a food logged now belongs to: the same hours as `slotNow` in `index.html`.
+    public static func meal(_ date: Date, timeZone: TimeZone = .current) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        switch calendar.component(.hour, from: date) {
+        case ..<11: return "Breakfast"
+        case ..<15: return "Lunch"
+        case ..<17: return "Snacks"
+        case ..<22: return "Dinner"
+        default: return "Snacks"
+        }
+    }
+}
+
+extension Date {
+    public var milliseconds: Int64 { Int64((timeIntervalSince1970 * 1000).rounded()) }
+}

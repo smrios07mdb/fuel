@@ -1,0 +1,356 @@
+import Foundation
+import Testing
+
+@testable import FuelCore
+
+// The rules of docs/watch-sync.md on both ends, with a stand-in for the transport. The page's own rules for
+// adding an entry are tested in test/app.test.mjs, which reads the same two files in Fixtures. All data is made up.
+
+private let utc = TimeZone(identifier: "UTC")!
+/// Noon on 2030-01-01, the day the fixtures are about.
+private let noon = Date(timeIntervalSince1970: 1_893_499_200)
+private let today = "2030-01-01"
+
+private func fixture(_ name: String) throws -> Data {
+    let url = try #require(Bundle.module.url(forResource: name, withExtension: "json", subdirectory: "Fixtures"))
+    return try Data(contentsOf: url)
+}
+
+private func madePack() throws -> Pack {
+    var pack = try JSONDecoder().decode(Pack.self, from: fixture("pack"))
+    pack.added = []
+    pack.eaten = Pack.Macros(kcal: 500, p: 40, c: 50, f: 15)
+    return pack
+}
+
+private func meal(_ id: String, kcal: Double = 400, at date: Date = noon) -> Entry {
+    var entry = Entry(.meal, at: date, timeZone: utc, id: id)
+    entry.slot = "Lunch"
+    entry.items = [Entry.Item(foodId: "madeup1", name: "Test stew", g: 300, kcal: kcal, p: 30, c: 40, f: 12)]
+    return entry
+}
+
+private func undo(_ id: String, of: String) -> Entry {
+    var entry = Entry(.undo, at: noon + 60, timeZone: utc, id: id)
+    entry.of = of
+    return entry
+}
+
+private func set(_ id: String, _ index: Int, kind: Entry.Kind = .set, at date: Date = noon) -> Entry {
+    var entry = Entry(kind, at: date, timeZone: utc, id: id)
+    entry.key = Entry.Key(block: "made-up-a", cycle: 0, day: 0, slot: 0, set: index, exercise: "wobble-press")
+    return entry
+}
+
+/// Delivers nothing by itself: the test decides what arrives, how often and in what order.
+private final class StandIn: EntryTransport {
+    var ready = true
+    var queued: Set<String> = []
+    var messages: [[String: Any]] = []
+
+    func send(_ message: [String: Any], id: String) {
+        queued.insert(id)
+        messages.append(message)
+    }
+
+    /// The system hands over what it holds.
+    func take() -> [Data] {
+        defer {
+            queued = []
+            messages = []
+        }
+        return messages.compactMap(Wire.entryData)
+    }
+}
+
+/// The phone app and, in a few lines, its page: entries go to the inbox, the page adds the ids it has not
+/// added, saves, drops them from the inbox and puts them in the next pack.
+private final class PhoneStandIn {
+    let folder: URL
+    var inbox: Inbox
+    var added: Set<String> = []
+
+    init(folder: URL) {
+        self.folder = folder
+        inbox = Inbox(folder: folder)
+    }
+
+    func restart() { inbox = Inbox(folder: folder) }
+
+    /// `confirm: false` is the app stopped after the save and before it dropped anything or sent a pack.
+    func add(confirm: Bool = true) throws {
+        let ids = try inbox.waiting().map { try JSONDecoder().decode(Entry.self, from: Data($0.utf8)).id }
+        added.formUnion(ids)
+        if confirm { try inbox.remove(Set(ids)) }
+    }
+
+    func pack() throws -> Wire.Received {
+        var pack = try madePack()
+        pack.added = Array(added)
+        return try #require(Wire.received(Wire.pack(JSONEncoder().encode(pack))))
+    }
+}
+
+/// Folders for a watch and a phone, removed after the test.
+private func withFolders(_ body: (URL, URL) throws -> Void) throws {
+    let root = FileManager.default.temporaryDirectory.appending(path: "fuel-" + UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    try body(root.appending(path: "watch"), root.appending(path: "phone"))
+}
+
+@Test func theWatchWritesEntriesAsThePageReadsThem() throws {
+    let expected = try #require(JSONSerialization.jsonObject(with: fixture("entries")) as? [NSDictionary])
+    var made: [Entry] = []
+    func make(_ kind: Entry.Kind, _ number: Int, _ change: (inout Entry) -> Void) {
+        let date = Date(timeIntervalSince1970: 1_893_502_800 + Double(number - 1) * 60)
+        var entry = Entry(kind, at: date, timeZone: utc, id: "a\(number)")
+        change(&entry)
+        made.append(entry)
+    }
+    let key = Entry.Key(block: "made-up-a", cycle: 0, day: 0, slot: 0, set: 0, exercise: "wobble-press")
+    var second = key
+    second.set = 1
+    make(.meal, 1) {
+        $0.slot = "Lunch"
+        $0.group = "Made-up bowl"
+        $0.items = [
+            Entry.Item(foodId: "madeup1", name: "Test stew", g: 300, kcal: 400, p: 30, c: 40, f: 12),
+            Entry.Item(foodId: "madeup2", name: "Test bread", g: 50, kcal: 120, p: 4, c: 22, f: 1.5, amt: "1 slice"),
+        ]
+    }
+    make(.weight, 2) { $0.kg = 82.5 }
+    make(.set, 3) { ($0.key, $0.name, $0.weight, $0.reps) = (key, "Wobble press", 11.34, 9) }
+    make(.set, 4) { ($0.key, $0.name, $0.reps) = (second, "Wobble press", 8) }
+    make(.unset, 5) { $0.key = second }
+    make(.skip, 6) { $0.key = Entry.Key(block: "made-up-a", cycle: 0, day: 0, slot: 1) }
+    make(.workout, 7) {
+        $0.key = Entry.Key(block: "made-up-a", cycle: 0, day: 0)
+        ($0.start, $0.end, $0.health) = (1_893_502_920_000, 1_893_503_160_000, true)
+    }
+    make(.undo, 8) { $0.of = "a2" }
+
+    let written = try made.map { try #require(JSONSerialization.jsonObject(with: $0.data()) as? NSDictionary) }
+    #expect(written == expected)
+}
+
+@Test func theDayAndTheMealAreTheWatchsOwn() throws {
+    let east = try #require(TimeZone(identifier: "America/New_York"))
+    // 03:30 UTC on the 2nd is still the evening of the 1st in New York.
+    let late = Date(timeIntervalSince1970: 1_893_555_000)
+    #expect(Entry(.weight, at: late, timeZone: east).day == "2030-01-01")
+    #expect(Entry(.weight, at: late, timeZone: utc).day == "2030-01-02")
+    #expect(Day.meal(late, timeZone: east) == "Snacks")
+    #expect(Day.meal(noon, timeZone: utc) == "Lunch")
+    #expect(Entry.newID().wholeMatch(of: /[a-z0-9]{32}/) != nil)
+}
+
+@Test func entriesDeliveredTwiceOutOfOrderAndAfterARestartEachShowOnce() throws {
+    try withFolders { watchFolder, phoneFolder in
+        var watch = try WatchStore(folder: watchFolder, now: noon)
+        try watch.receive(.pack(JSONEncoder().encode(madePack())), now: noon)
+        let transport = StandIn()
+        try watch.log(meal("m1"))
+        try watch.log(set("s1", 1))
+        try watch.log(meal("m2", kcal: 100))
+        WatchSender(store: watch, transport: transport).flush(now: noon)
+        let arrived = transport.take()
+        #expect(arrived.count == 3)
+
+        // The watch app is started again before anything was confirmed, and sends all three once more.
+        watch = try WatchStore(folder: watchFolder, now: noon)
+        #expect(watch.waiting.count == 3)
+        WatchSender(store: watch, transport: transport).flush(now: noon)
+
+        let phone = PhoneStandIn(folder: phoneFolder)
+        for data in arrived.reversed() + transport.take() + arrived { try phone.inbox.receive(data) }
+        #expect(try phone.inbox.waiting().count == 3)
+        phone.restart()
+        #expect(try phone.inbox.waiting().count == 3)
+        try phone.add()
+        for data in arrived { try phone.inbox.receive(data) }
+        try phone.add()
+        #expect(phone.added == ["m1", "s1", "m2"])
+
+        try watch.receive(phone.pack(), now: noon)
+        #expect(watch.waiting.isEmpty)
+        #expect(try WatchStore(folder: watchFolder, now: noon).waiting.isEmpty)
+    }
+}
+
+@Test func thePhoneStoppedBetweenAddingAndConfirmingLosesAndDoublesNothing() throws {
+    try withFolders { watchFolder, phoneFolder in
+        let watch = try WatchStore(folder: watchFolder, now: noon)
+        let transport = StandIn()
+        let sender = WatchSender(store: watch, transport: transport)
+        try watch.log(meal("m1"))
+        sender.flush(now: noon)
+        let phone = PhoneStandIn(folder: phoneFolder)
+        for data in transport.take() { try phone.inbox.receive(data) }
+
+        try phone.add(confirm: false)
+        #expect(watch.waiting.map(\.id) == ["m1"])
+        phone.restart()
+        #expect(try phone.inbox.waiting().count == 1)
+        try phone.add()
+        #expect(phone.added == ["m1"])
+        try watch.receive(phone.pack(), now: noon)
+        #expect(watch.waiting.isEmpty)
+    }
+}
+
+@Test func anEntryIsSentAgainUntilThePhoneHasIt() throws {
+    try withFolders { watchFolder, _ in
+        let watch = try WatchStore(folder: watchFolder, now: noon)
+        let transport = StandIn()
+        let sender = WatchSender(store: watch, transport: transport)
+        try watch.log(meal("m1"))
+        transport.ready = false
+        sender.flush(now: noon)
+        #expect(transport.messages.isEmpty)
+        transport.ready = true
+        sender.flush(now: noon)
+        sender.flush(now: noon + 10_000)
+        #expect(transport.messages.count == 1)  // the system still holds it
+
+        _ = transport.take()  // delivered, and the confirmation never came
+        sender.flush(now: noon + 60)
+        #expect(transport.messages.isEmpty)
+        sender.flush(now: noon + 3601)
+        #expect(transport.messages.count == 1)
+    }
+}
+
+@Test func theNumbersLeftCountAWaitingEntryOnce() throws {
+    try withFolders { watchFolder, _ in
+        let watch = try WatchStore(folder: watchFolder, now: noon)
+        var pack = try madePack()
+        func receive() throws { try watch.receive(.pack(JSONEncoder().encode(pack)), now: noon) }
+        try receive()
+        let target = pack.targets.rest.kcal
+        #expect(watch.left(on: today)?.kcal == target - 500)
+
+        try watch.log(meal("m1"))
+        #expect(watch.left(on: today)?.kcal == target - 900)
+
+        // The phone has added it and its total holds it: not counted again.
+        pack.eaten.kcal = 900
+        pack.added = ["m1"]
+        try receive()
+        #expect(watch.left(on: today)?.kcal == target - 900)
+
+        // Undone here after the phone added it: taken off until the pack shows that too.
+        try watch.log(undo("u1", of: "m1"))
+        #expect(watch.left(on: today)?.kcal == target - 500)
+        pack.eaten.kcal = 500
+        pack.added = ["m1", "u1"]
+        try receive()
+        #expect(watch.left(on: today)?.kcal == target - 500)
+
+        // Undone before the phone ever had it.
+        try watch.log(meal("m2", kcal: 100))
+        try watch.log(undo("u2", of: "m2"))
+        #expect(watch.left(on: today)?.kcal == target - 500)
+    }
+}
+
+@Test func aWaitingEntryShowsOnTopOfAnOlderPack() throws {
+    try withFolders { watchFolder, _ in
+        let watch = try WatchStore(folder: watchFolder, now: noon)
+        try watch.receive(.pack(JSONEncoder().encode(madePack())), now: noon)
+        let tomorrow = noon + 86_400
+        try watch.log(meal("m1", at: tomorrow))
+        // A new day: the pack's total was for the day before.
+        #expect(watch.eaten(on: "2030-01-02").kcal == 400)
+
+        let workout = try #require(watch.nextWorkout)
+        let press = workout.exercises[0]
+        let before = watch.done(press, in: workout)
+        try watch.log(set("s1", 1, at: tomorrow))
+        #expect(watch.done(press, in: workout) == before.union([1]))
+        #expect(watch.targets(on: "2030-01-02") == watch.pack?.targets.train)
+        try watch.log(set("s2", 1, kind: .unset, at: tomorrow + 10))
+        #expect(watch.done(press, in: workout) == before)
+    }
+}
+
+@Test func aPackOrAnEntryWithAHigherVersionIsKeptAndChangesNothing() throws {
+    try withFolders { watchFolder, phoneFolder in
+        let watch = try WatchStore(folder: watchFolder, now: noon)
+        try watch.receive(.pack(JSONEncoder().encode(madePack())), now: noon)
+        try watch.log(meal("m1"))
+        let held = watch.pack
+
+        var newer = try madePack()
+        newer.version = 2
+        newer.added = ["m1"]
+        try watch.receive(.pack(JSONEncoder().encode(newer)), now: noon)
+        #expect(watch.pack == held)
+        #expect(watch.waiting.map(\.id) == ["m1"])
+        #expect(watch.needsUpdate)
+
+        // One whose outside says it is newer is kept without being opened.
+        let message: [String: Any] = ["format": "fuel-pack", "version": 2, "pack": Data("another layout".utf8)]
+        #expect(Wire.received(message) == .newer(Data("another layout".utf8)))
+        try watch.receive(.newer(Data("another layout".utf8)), now: noon)
+        let again = try WatchStore(folder: watchFolder, now: noon)
+        #expect(again.pack == held)
+        #expect(again.needsUpdate)
+        #expect(try Data(contentsOf: watchFolder.appending(path: WatchStore.newerPackFile)) == Data("another layout".utf8))
+
+        // A pack this version reads ends the notice.
+        try again.receive(.pack(JSONEncoder().encode(madePack())), now: noon)
+        #expect(!again.needsUpdate)
+
+        let inbox = Inbox(folder: phoneFolder)
+        let entry = #"{"format":"fuel-entry","version":2,"id":"n1","shape":"unknown"}"#
+        let sent: [String: Any] = ["format": "fuel-entry", "version": 2, "entry": Data(entry.utf8)]
+        try inbox.receive(try #require(Wire.entryData(in: sent)))
+        #expect(try inbox.waiting() == [entry])
+    }
+}
+
+@Test func thePackTravelsCompressedAndArrivesAsItWas() throws {
+    let json = try fixture("pack")
+    let message = try Wire.pack(json)
+    #expect((message["pack"] as? Data)?.count ?? .max < json.count / 2)
+    #expect(Wire.received(message) == .pack(json))
+    #expect(Wire.received(["format": "something-else"]) == nil)
+}
+
+@Test func theWatchWorksFromWhatItStoredWithNothingFromThePhone() throws {
+    try withFolders { watchFolder, _ in
+        try WatchStore(folder: watchFolder, now: noon).receive(.pack(fixture("pack")), now: noon)
+        let watch = try WatchStore(folder: watchFolder, now: noon)
+        let workout = try #require(watch.nextWorkout)
+        #expect(workout.name == "Kitchen day")
+        #expect(workout.exercises.map(\.name) == ["Wobble press", "Teapot row"])
+        #expect(workout.exercises[0].target.hasPrefix("Target:"))
+        #expect(watch.targets(on: today)?.p == 190)
+        #expect(watch.pack?.saved.map(\.name) == ["Made-up bowl"])
+        #expect(watch.lastWeight?.kg == 82.5)
+    }
+}
+
+@Test func whatThePhoneDropsAndWhatIsTooOldLeavesTheWatch() throws {
+    try withFolders { watchFolder, _ in
+        let watch = try WatchStore(folder: watchFolder, now: noon)
+        try watch.log(meal("old", at: noon - 61 * 86_400))
+        try watch.log(meal("before", at: noon - 3600))
+        try watch.log(meal("after", at: noon + 3600))
+        var pack = try madePack()
+        pack.dropBefore = noon.milliseconds
+        try watch.receive(.pack(JSONEncoder().encode(pack)), now: noon)
+        #expect(watch.waiting.map(\.id) == ["after"])
+    }
+}
+
+@Test func afileThatIsNotTheListIsMovedAsideNotWrittenOver() throws {
+    try withFolders { _, phoneFolder in
+        try Files.write(Data("Made up".utf8), to: phoneFolder.appending(path: Inbox.file))
+        let inbox = Inbox(folder: phoneFolder)
+        try inbox.receive(try meal("m1").data())
+        #expect(try inbox.waiting().count == 1)
+        let names = try FileManager.default.contentsOfDirectory(atPath: phoneFolder.path)
+        #expect(names.contains { $0.hasPrefix("inbox.unreadable-") })
+    }
+}

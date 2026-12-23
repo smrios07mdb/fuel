@@ -11,6 +11,6 @@ let package = Package(
     ],
     targets: [
         .target(name: "FuelCore"),
-        .testTarget(name: "FuelCoreTests", dependencies: ["FuelCore"]),
+        .testTarget(name: "FuelCoreTests", dependencies: ["FuelCore"], resources: [.copy("Fixtures")]),
     ]
 )

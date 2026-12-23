@@ -1,0 +1,102 @@
+import Foundation
+
+/// Everything the watch needs to work alone, as the page worked it out (`makePack` in `index.html`).
+/// Loads and weights are kg, and `unit` says which to show. The texts are ready to show.
+public struct Pack: Codable, Equatable, Sendable {
+    public struct Macros: Codable, Equatable, Sendable {
+        public var kcal, p, c, f: Double
+
+        public init(kcal: Double = 0, p: Double = 0, c: Double = 0, f: Double = 0) {
+            (self.kcal, self.p, self.c, self.f) = (kcal, p, c, f)
+        }
+    }
+
+    public struct Targets: Codable, Equatable, Sendable {
+        public var rest, train: Macros
+    }
+
+    public struct Meal: Codable, Equatable, Sendable {
+        public var name: String
+        public var items: [Entry.Item]
+    }
+
+    public struct Weight: Codable, Equatable, Sendable {
+        public var day: String
+        public var kg: Double
+    }
+
+    public struct Program: Codable, Equatable, Sendable {
+        public var block, name: String
+        /// The days left in this cycle and the next, in order.
+        public var days: [Workout]
+    }
+
+    public struct Workout: Codable, Equatable, Sendable {
+        public struct Step: Codable, Equatable, Sendable {
+            public var text, amount: String
+            public var optional, done: Bool
+        }
+
+        public struct Rest: Codable, Equatable, Sendable {
+            public var between, last: Double?
+        }
+
+        public var cycle, day: Int
+        public var name, cycleName: String
+        public var minutes: Double?
+        public var general: [Step]
+        public var warmupRest: Rest
+        public var exercises: [Exercise]
+    }
+
+    public struct Exercise: Codable, Equatable, Sendable {
+        public struct Load: Codable, Equatable, Sendable {
+            public var weight, reps: Double?
+        }
+
+        /// A working set: what a tap on Done would log.
+        public struct Row: Codable, Equatable, Sendable {
+            public var weight, reps: Double?
+            public var done: Bool
+        }
+
+        public struct Warmup: Codable, Equatable, Sendable {
+            public var percent: Double
+            public var reps: String
+            public var weight: Double?
+            public var done: Bool
+        }
+
+        public var slot: Int
+        public var exercise, name: String
+        public var sets: Int
+        public var reps: String
+        public var rest: Double
+        public var step: Double?
+        public var superset: String
+        public var skipped: Bool
+        public var cue, note, last, target: String
+        public var lastSets: [Load]
+        public var rows: [Row]
+        public var warmups: [Warmup]
+    }
+
+    public var format: String
+    public var version: Int
+    public var at: Int64
+    /// The phone's date when it made the pack. `eaten` and `training` are about this day.
+    public var day: String
+    public var unit: String
+    public var targets: Targets
+    public var training: Bool
+    /// Set when the day was marked as a training or a rest day by hand.
+    public var mark: Bool?
+    public var eaten: Macros
+    public var saved, recent: [Meal]
+    public var weight: Weight?
+    public var program: Program?
+    /// The entries now in the phone's data. The watch forgets them.
+    public var added: [String]
+    /// Entries done before this are dropped: asked for on the phone after older data was brought back.
+    public var dropBefore: Int64
+}
