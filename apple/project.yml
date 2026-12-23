@@ -28,6 +28,12 @@ targets:
     platform: iOS
     sources:
       - Phone
+      # The page and its fonts are copied in from the repo root at build time. There is no second copy.
+      - path: ../index.html
+        buildPhase: resources
+      - path: ../fonts
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: FuelCore
       - target: FuelWatch

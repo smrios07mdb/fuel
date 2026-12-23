@@ -2,10 +2,10 @@ name: Apple apps
 
 on:
   pull_request:
-    paths: [apple/**, .github/workflows/apple.yml]
+    paths: [apple/**, index.html, fonts/**, .github/workflows/apple.yml]
   push:
     branches: [main]
-    paths: [apple/**, .github/workflows/apple.yml]
+    paths: [apple/**, index.html, fonts/**, .github/workflows/apple.yml]
 
 permissions:
   contents: read
@@ -34,5 +34,11 @@ jobs:
           xcodebuild -quiet -project apple/Fuel.xcodeproj -scheme FuelWatch
           -destination 'generic/platform=watchOS Simulator'
           -derivedDataPath apple/build/ci CODE_SIGNING_ALLOWED=NO build
+      - name: Check that the iPhone app carries the page, its fonts and the bridge to its file
+        run: |
+          app=apple/build/ci/Build/Products/Debug-iphonesimulator/Fuel.app
+          cmp index.html "$app/index.html"
+          diff -r fonts "$app/fonts"
+          cmp apple/Phone/bridge.js "$app/bridge.js"
       - name: Check that the iPhone app carries the watch app and watch face part
         run: test -d apple/build/ci/Build/Products/Debug-iphonesimulator/Fuel.app/Watch/FuelWatch.app/PlugIns/FuelWidget.appex

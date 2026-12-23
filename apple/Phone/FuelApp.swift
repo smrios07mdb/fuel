@@ -1,22 +1,18 @@
-import FuelCore
 import SwiftUI
 
 @main
 struct FuelApp: App {
     var body: some Scene {
         WindowGroup {
-            HomeView()
-        }
-    }
-}
-
-struct HomeView: View {
-    var body: some View {
-        NavigationStack {
-            Text("This app can't log anything yet. Keep logging in the Fuel web app.")
-                .padding()
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .navigationTitle(AppInfo.name)
+            PageView()
+                // The page runs to the bottom edge and handles the keyboard itself. At the top it
+                // starts below the clock, so nothing scrolls under it.
+                .ignoresSafeArea(edges: .bottom)
+                .ignoresSafeArea(.keyboard)
+                // The page's own background (--page in index.html), behind the clock too.
+                .background(Color(red: 0xFB / 255, green: 0xF7 / 255, blue: 0xFF / 255).ignoresSafeArea())
+                // The page is light only, so the clock and battery are dark.
+                .preferredColorScheme(.light)
         }
     }
 }

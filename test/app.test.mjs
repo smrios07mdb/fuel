@@ -56,8 +56,9 @@ function memoryDb() {
   };
 }
 
-// Opens the app. Passing the same storage again is a reload on the same phone.
-function openApp(localStorage = memoryStorage(), indexedDB = undefined) {
+// Opens the app. Passing the same storage again is a reload on the same phone. Give fuelFiles for the iPhone app,
+// where the data is in files on the phone.
+function openApp(localStorage = memoryStorage(), indexedDB = undefined, fuelFiles = undefined) {
   const listeners = {}, elements = new Map(), app = { localStorage, clipboard: '', shared: null, reading: null };
   const element = () => {
     const classes = new Set();
@@ -87,7 +88,7 @@ function openApp(localStorage = memoryStorage(), indexedDB = undefined) {
       hidden: false, body: element(), querySelector: find, querySelectorAll: () => [], createElement: element,
       addEventListener: (type, fn) => (listeners[type] ||= []).push(fn),
     },
-    window: { scrollTo() {} },
+    window: { scrollTo() {}, ...(fuelFiles && { fuelFiles }) },
     location: { protocol: 'file:' },
     navigator: {
       clipboard: { readText: async () => app.clipboard },
@@ -2228,4 +2229,34 @@ test('the Riptide Culture watch part says how it stands to the approved watch lo
   // Remove the next two checks once Sergio decides and the page says what he chose.
   assert.match(watch, /Sergio has not decided/);
   assert.match(watch, /Ask him before you build/);
+});
+
+// The iPhone app gives the page window.fuelFiles (apple/Phone/bridge.js). test/browser/native.spec.mjs runs that file.
+test('in the iPhone app the data goes to the phone’s files, and a failed write shows the Not saved bar', async () => {
+  const files = memoryStorage(), browser = memoryStorage();
+  let full = false;
+  const phone = { ...files, setItem: (k, v) => { if (full) throw new Error('full'); files.setItem(k, v); } };
+  const app = openApp(browser, undefined, phone);
+  await logByPaste(app, LINES);
+  assert.equal(browser.getItem('fuel.v1'), null);
+  assert.deepEqual(rounded(todayTotals(openApp(browser, undefined, phone))), LINES_TOTAL);
+
+  const before = files.getItem('fuel.v1');
+  full = true;
+  await logByPaste(app, LINES);
+  assert.match(app.bar(), /Not saved\. Your last change is only on this screen\./);
+  assert.equal(files.getItem('fuel.v1'), before);
+});
+
+test('in the iPhone app a damaged file is kept beside the data and not written over', async () => {
+  const files = memoryStorage(), damaged = '{"v":1,"foods":[{"name":"Made up';
+  files.setItem('fuel.v1', damaged);
+  const app = openApp(memoryStorage(), undefined, files);
+  assert.match(app.bar(), /Your saved data could not be read\. It has been kept\./);
+  assert.equal(files.getItem('fuel.v1'), damaged);
+  assert.equal(files.getItem('fuel.v1.unreadable'), damaged);
+  await logByPaste(app, LINES);
+  assert.equal(files.getItem('fuel.v1.unreadable'), damaged);
+  assert.deepEqual(rounded(todayTotals(app)), LINES_TOTAL);
+  assert.equal(app.localStorage.getItem('fuel.v1.unreadable'), null);
 });

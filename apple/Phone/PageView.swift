@@ -1,0 +1,76 @@
+import FuelCore
+import SwiftUI
+import WebKit
+
+/// The Fuel page, the same `index.html` as the web app, with its data kept in files on the phone.
+struct PageView: UIViewRepresentable {
+    func makeCoordinator() -> Page { Page() }
+
+    func makeUIView(context: Context) -> WKWebView {
+        let configuration = WKWebViewConfiguration()
+        configuration.setURLSchemeHandler(PageFiles(), forURLScheme: PageFiles.scheme)
+        guard let file = Bundle.main.url(forResource: "bridge", withExtension: "js"),
+            let bridge = try? String(contentsOf: file, encoding: .utf8)
+        else {
+            // Without it the page would keep its data in the web view, where the watch cannot reach it.
+            fatalError("bridge.js is missing from the app")
+        }
+        configuration.userContentController.addUserScript(
+            WKUserScript(source: bridge, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+
+        let view = WKWebView(frame: .zero, configuration: configuration)
+        view.uiDelegate = context.coordinator
+        view.navigationDelegate = context.coordinator
+        view.isOpaque = false
+        view.backgroundColor = .clear
+        // The page leaves room for the home indicator itself.
+        view.scrollView.contentInsetAdjustmentBehavior = .never
+        #if DEBUG
+            view.isInspectable = true
+        #endif
+        view.load(URLRequest(url: PageFiles.start))
+        return view
+    }
+
+    func updateUIView(_ view: WKWebView, context: Context) {}
+}
+
+/// Answers the page's calls and keeps the web view on the page.
+final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
+    private let store = FileStore(folder: URL.applicationSupportDirectory.appending(path: "Fuel"))
+
+    private struct Screen: Decodable {
+        let fuel: String
+        let on: Bool
+    }
+
+    // The page's one way to wait for an answer is window.prompt: see bridge.js. Nothing is shown.
+    func webView(
+        _ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?,
+        initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping @MainActor @Sendable (String?) -> Void
+    ) {
+        guard frame.securityOrigin.protocol == PageFiles.scheme else { return completionHandler(nil) }
+        if let screen = try? JSONDecoder().decode(Screen.self, from: Data(prompt.utf8)), screen.fuel == "awake" {
+            UIApplication.shared.isIdleTimerDisabled = screen.on
+            return completionHandler(nil)
+        }
+        completionHandler(store.answer(prompt))
+    }
+
+    // A link out, such as the USDA key sign-up, opens in Safari: the app has no back button.
+    func webView(
+        _ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
+        decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void
+    ) {
+        guard let url = action.request.url else { return decisionHandler(.cancel) }
+        if url.scheme == PageFiles.scheme { return decisionHandler(.allow) }
+        if url.scheme == "https" || url.scheme == "http" { UIApplication.shared.open(url) }
+        decisionHandler(.cancel)
+    }
+
+    // iOS may end the web view's process to free memory. The data is in the file, so open it again.
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        UIApplication.shared.isIdleTimerDisabled = false
+        webView.load(URLRequest(url: PageFiles.start))
+    }
+}

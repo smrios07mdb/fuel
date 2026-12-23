@@ -24,7 +24,11 @@ This repository holds no training program and nobody's log. The tests use made-u
 
 ## iPhone and Watch apps
 
-The `apple/` folder holds an iPhone app, a watch app and a watch face part. They are empty so far, so keep logging in the web app. The iPhone app has the same name and icon as the web app on your Home Screen.
+The `apple/` folder holds an iPhone app, a watch app and a watch face part. The iPhone app shows the same Fuel page as the web app and keeps its data in a file on the phone. The watch app and watch face part are empty so far.
+
+The iPhone app starts with no data. In the web app, tap **Back up now**. Then tap **Import backup** in the iPhone app. After that, log in one of them only, because they do not sync.
+
+The iPhone app has the same name and icon as the web app on your Home Screen.
 
 You need a Mac with Xcode, XcodeGen (`brew install xcodegen`), an iPhone on iOS 18 or later and an Apple Watch on watchOS 11 or later.
 
