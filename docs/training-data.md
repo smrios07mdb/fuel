@@ -154,6 +154,7 @@ training: {
       program:      the program file as loaded
       cycle:        0    the cycle an older tracker had on screen. Train picks its own day
       sets:         []   logged sets
+      unfit:        []   sets brought from an older tracker that the program has no place for. Not there when there are none
       times:        {}   "cycle|day"      -> {start, end}   milliseconds since 1970
       cuts:         {}   "cycle|day|slot" -> number of planned sets removed
       skips:        {}   "cycle|day|slot" -> true
@@ -210,7 +211,7 @@ Weights are always kg in storage. `unit` in a program only says how to read the 
 
 ## Data from an older tracker
 
-An older single-page tracker kept its program inside the page and its logs in one saved object. This is where each kind of data goes. Fuel does not read such backups yet.
+An older single-page tracker kept its program inside the page and its logs in one saved object. Settings, Bring in old data reads backups of it, together with a Fuel backup. This is where each kind of data goes.
 
 | Kind of data | Where it goes |
 | --- | --- |
@@ -227,11 +228,22 @@ An older single-page tracker kept its program inside the page and its logs in on
 | Time of the last change, used to sync | not kept |
 | Sync address and password | not kept: Fuel does not sync training |
 
+A tracker backup has `logs` and `sess`. Its `meso` field, or the lack of one, picks the block whose program has that `mark`. With no such program nothing comes in.
+
 Three differences matter when bringing old logs in:
 
 - Old logs hold loads and reps as text, often blank. A blank is `null`.
 - Old logs have no date on a set. It comes from the workout's start time, or is `null`.
 - An old changed order may name only the first slot of a superset. `order` lists every slot.
+
+A set goes to `unfit` when the program has no such cycle, day or slot, or does not know the exercise done there. It has `cycle`, `day`, `slot`, `set`, `weight`, `reps`, `done`, `date`, and `exercise`: the id it was swapped for, or `""`. Bring in old data lists these.
+
+### What bringing in changes
+
+- A tracker backup fills only the training of its block. A set already on the phone stays; a blank one is filled. Sets match by cycle, day, slot, set and exercise, so the same file twice adds nothing. A set brought in before, with the same load, reps, tick and date, also matches when the program now names another exercise for its slot.
+- A Fuel backup replaces food, weight and the daily targets. The phone keeps its own profile, settings, backup date and training.
+- Two backups of one block read as one. Where both have a workout or an exercise, the newer one's stands.
+- An exact copy of each file is kept in IndexedDB (`fuel-files`), apart from the data and the snapshots. Erase all data leaves it.
 
 ## What happens to training
 
