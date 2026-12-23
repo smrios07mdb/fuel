@@ -861,12 +861,13 @@ function idb(mode,fn,name='fuel',store='snaps'){
 const snapList=async()=>((await idb('readonly',st=>st.getAll()))||[]).filter(x=>!x.k.startsWith('try-')).sort((a,b)=>b.t-a.t);
 const snapRec=(k,why)=>({k,t:Date.now(),why,days:Object.keys(S.log).filter(k=>entries(k).length).length,data:JSON.stringify(S)});
 const snapPut=rec=>idb('readwrite',st=>st.put(rec));
+const autoBefore=(sn,day)=>sn.find(x=>x.k.startsWith('auto-')&&x.k.slice(5)<=day); // sn newest first
 let held=''; // a safety copy kept but not yet certain: no clean-up counts it, so it pushes nothing out
 async function prune(){
   const unread=bad,all=(await snapList()).filter(x=>x.k!==held),drop=unread?all.filter(x=>x.k.startsWith('new-')).slice(SNAP_AUTO)
     :all.filter(x=>x.why).slice(SNAP_PRE).concat(all.filter(x=>!x.why).slice(SNAP_AUTO));
   // the newest automatic snapshot from before unreadable data is the way back to the old log: no clean-up takes it
-  const back=[badSince,badDay].filter(Boolean).map(d=>all.find(x=>x.k.startsWith('auto-')&&x.k.slice(5)<=d)),out=drop.filter(x=>!back.includes(x));
+  const back=[badSince,badDay].filter(Boolean).map(d=>autoBefore(all,d)),out=drop.filter(x=>!back.includes(x));
   if(out.length)await idb('readwrite',st=>{out.forEach(x=>st.delete(x.k))});
 }
 async function snapshot(){ // the automatic one, once a day
@@ -896,14 +897,14 @@ async function snapInfo(){
 }
 const snapWhen=x=>shortDate(ymd(new Date(x.t)))+', '+new Date(x.t).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
 /* the notice ends without a restore: what is on screen is saved, and the snapshots are still pointed to. With
-   nothing logged, Today keeps offering one, over reloads too, until it is restored or dismissed */
-const olderSnap=sn=>sn.find(x=>!x.k.startsWith('new-'))||sn[0]; // from before the damage, if there is one
+   nothing logged, Today keeps offering one from before the damage, over reloads and after something is logged,
+   until it is dismissed or the data is replaced. BAD_OFFER holds its name: later ones hold only the new data */
 function dropOffer(){ui.recover=null;try{localStorage.removeItem(BAD_OFFER)}catch(e){}}
 async function endBad(){
   closeBad();save();markBadDays();render(); // marked again: the small text just saved may have made the room
   let sn=[];try{sn=await snapList()}catch(e){}
-  const offer=sn.length>0&&!hasData();
-  if(offer){ui.recover=olderSnap(sn);try{localStorage.setItem(BAD_OFFER,'1')}catch(e){}render()}
+  const offer=!hasData()&&(autoBefore(sn,badDay)||sn.find(x=>!x.k.startsWith('new-')));
+  if(offer){ui.recover=offer;try{localStorage.setItem(BAD_OFFER,offer.k)}catch(e){}render()}
   toast(offer||!sn.length?'File saved':'File saved. Snapshots are on the Backup screen.');
 }
 function restoreSnap(rec){
@@ -1480,7 +1481,7 @@ const missing=k=>checks(k).filter(c=>!c.ok&&c.due);
 function todos(k){
   const isT=k===today(),d=S.log[k]||{},cs=missing(k),out=[],on=shortDate(k);
   const mm=cs.filter(c=>c.kind==='m'),mh=cs.filter(c=>c.kind==='h'),y=addDays(k,-1),yd=S.log[y]||{};
-  if(isT&&ui.recover)out.push({id:'recover',text:'No data here yet. A snapshot from '+snapWhen(ui.recover)+' exists.',main:['Restore it','data-a="recover"'],alt:['Dismiss','data-a="recoverNo"']});
+  if(isT&&ui.recover)out.push({id:'recover',text:hasData()?'A snapshot from '+snapWhen(ui.recover)+' still exists. Restoring it replaces what is on this phone now.':'No data here yet. A snapshot from '+snapWhen(ui.recover)+' exists.',main:['Restore it','data-a="recover"'],alt:['Dismiss','data-a="recoverNo"']});
   if(mm.length)out.push({id:'meals',text:cap(andList(mm.map(c=>c.name)))+(mm.length>1?' are':' is')+' not logged for '+on+'.',main:['Log '+mm[0].name,`data-a="add" data-slot="${mm[0].slot}"`,'Log'],alt:[mm.length>1?'Skipped them':'Skipped it','data-a="skip"','Skipped']});
   if(mh.length)out.push({id:'health',text:'Missing from Health: '+andList(mh.map(c=>c.id==='burn'?c.name+(isT?' ('+shortDate(y)+')':''):c.name))+'.',main:['Paste from Health','data-a="paste"','Paste'],alt:['Enter by hand',`data-a="${mh.some(c=>c.id!=='burn')?'weigh':'healthManual'}" data-k="${k}"`,'Enter']});
   if(!isT&&entries(k).length&&!d.complete)out.push({id:'done',text:on+' is not marked complete.',main:['Mark day complete','data-a="complete"']});
@@ -3245,8 +3246,8 @@ if('ResizeObserver' in window)new ResizeObserver(()=>document.documentElement.st
 if('ResizeObserver' in window)new ResizeObserver(()=>document.documentElement.style.setProperty('--rest',$('#rest').offsetHeight+8+'px')).observe($('#rest'));
 if(window.addEventListener)window.addEventListener('resize',()=>{if(ui.tab==='progress'&&chartWidth()!==chartW)render()}); // the chart is drawn at its real width
 (navigator.storage&&navigator.storage.persist?navigator.storage.persist().catch(()=>{}):Promise.resolve()).then(snapInfo);
-let offered=false;try{offered=!!localStorage.getItem(BAD_OFFER);if(offered&&hasData()){dropOffer();offered=false}}catch(e){}
-if(fresh||offered)snapList().then(sn=>{if(sn.length&&!hasData()){ui.recover=offered?olderSnap(sn):sn[0];if(ui.tab==='today'&&!document.body.classList.contains('sheet'))render()}}).catch(()=>{});
+let offered='';try{offered=localStorage.getItem(BAD_OFFER)||''}catch(e){}
+if(fresh||offered)snapList().then(sn=>{const rec=offered?sn.find(x=>x.k===offered):!hasData()&&sn[0];if(rec){ui.recover=rec;if(ui.tab==='today'&&!document.body.classList.contains('sheet'))render()}}).catch(()=>{});
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>

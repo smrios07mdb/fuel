@@ -115,10 +115,16 @@ test('saving the unreadable file with nothing logged keeps offering the snapshot
   await expect(offer).toBeVisible();
   await page.reload();
   await expect(offer).toBeVisible();
+  await pasteLine(page);
+  const stillThere = page.getByText(/A snapshot from .* still exists\./);
+  await expect(stillThere).toBeVisible();
+  await expect(offer).toBeHidden();
+  await page.reload();
+  await expect(stillThere).toBeVisible();
   await page.getByRole('button', { name: 'Restore it' }).click();
   await page.locator('#sheet').getByRole('button', { name: 'Replace my data' }).click();
   await expect(entry(page)).toHaveCount(1);
-  await expect(offer).toBeHidden();
+  await expect(stillThere).toBeHidden();
 });
 
 test('with no copy kept, a download replaces nothing until the file is confirmed', async ({ context }) => {
@@ -143,7 +149,6 @@ test('with no copy kept, a download replaces nothing until the file is confirmed
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   const yes = bar(page).getByRole('button', { name: 'Yes, replace the data' });
   expect((await yes.boundingBox()).height).toBeGreaterThanOrEqual(44);
-  await page.screenshot({ path: process.env.SHOT || 'test-results/confirm.png' });
 
   await yes.click();
   await expect(bar(page)).toBeHidden();

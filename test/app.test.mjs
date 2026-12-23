@@ -535,6 +535,24 @@ test('restoring the offered snapshot brings the log back and ends the offer', as
   assert.doesNotMatch((await reopen(storage, db)).screen(), /No data here yet/);
 });
 
+test('logging while the snapshot is offered keeps the offer, also over later opens', async () => {
+  const { app, db, storage } = await damagedWithSnapshot();
+  await app.tap('saveBad');
+  await settle();
+  await logByPaste(app, LINES);
+  const stillOffered = /A snapshot from [^<]* still exists\. Restoring it replaces what is on this phone now\./;
+  assert.match(app.screen(), stillOffered);
+  assert.doesNotMatch(app.screen(), /No data here yet/);
+
+  // a later day's snapshot of the new data is newer, and is not the one offered
+  await putSnap(app, 'auto-2099-01-01', Date.now() + 1000, app.run('JSON.stringify(S)'));
+  const again = await reopen(storage, db);
+  assert.match(again.screen(), stillOffered);
+  assert.equal(again.run('ui.recover.k'), 'auto-2020-01-01');
+  await again.tap('recoverNo');
+  assert.doesNotMatch((await reopen(storage, db)).screen(), /A snapshot from/);
+});
+
 test('saving the unreadable file with data logged says where the snapshots are', async () => {
   const { app, db, storage } = await damagedWithSnapshot();
   await logByPaste(app, LINES);
