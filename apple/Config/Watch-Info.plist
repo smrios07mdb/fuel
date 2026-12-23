@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDisplayName</key>
+	<string>Fuel</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Fuel reads your heart rate and energy burned to show them during and after a workout.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>Fuel saves your workouts to Health, so they count toward your activity.</string>
+	<key>WKApplication</key>
+	<true/>
+	<key>WKBackgroundModes</key>
+	<array>
+		<string>workout-processing</string>
+	</array>
+	<key>WKCompanionAppBundleIdentifier</key>
+	<string>io.github.smrios07mdb.fuel</string>
+</dict>
+</plist>

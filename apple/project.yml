@@ -1,0 +1,78 @@
+# XcodeGen makes Fuel.xcodeproj from this file. The project is never committed.
+# Each target takes its whole folder, so new files need no change here.
+# Permission texts and other Info.plist keys are in Config/.
+name: Fuel
+
+options:
+  deploymentTarget:
+    iOS: "18.0"
+    watchOS: "11.0"
+  defaultSourceDirectoryType: syncedFolder
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+    # Xcode fills in the standard keys and adds them to the files in Config/.
+    GENERATE_INFOPLIST_FILE: YES
+
+packages:
+  FuelCore:
+    path: FuelCore
+
+targets:
+  Fuel:
+    type: application
+    platform: iOS
+    sources:
+      - Phone
+    dependencies:
+      - package: FuelCore
+      - target: FuelWatch
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.smrios07mdb.fuel
+        INFOPLIST_FILE: Config/Phone-Info.plist
+        CODE_SIGN_ENTITLEMENTS: Config/Phone.entitlements
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+
+  FuelWatch:
+    type: application
+    platform: watchOS
+    sources:
+      - Watch
+    dependencies:
+      - package: FuelCore
+      - target: FuelWidget
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.smrios07mdb.fuel.watchkitapp
+        INFOPLIST_FILE: Config/Watch-Info.plist
+        CODE_SIGN_ENTITLEMENTS: Config/Watch.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+
+  FuelWidget:
+    type: app-extension
+    platform: watchOS
+    sources:
+      - Widget
+    dependencies:
+      - package: FuelCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.smrios07mdb.fuel.watchkitapp.widget
+        INFOPLIST_FILE: Config/Widget-Info.plist
+        CODE_SIGN_ENTITLEMENTS: Config/Widget.entitlements
+
+schemes:
+  Fuel:
+    build:
+      targets:
+        Fuel: all
+  FuelWatch:
+    build:
+      targets:
+        FuelWatch: all
