@@ -1224,12 +1224,14 @@ function fillBlock(old,add){
   // a marked set is the one the file has for that place, although since edited or ticked, or the slot's exercise changed
   const mine=[...old.sets],marked=new Map();
   mine.forEach((y,i)=>{if(y.brought&&!(blank(y)&&marked.has(at(y))))marked.set(at(y),i)});
-  const fresh=x=>{ // false when a marked set stands for x. A blank one is filled, and keeps its exercise unless the file names another
+  const fresh=x=>{ // false when a marked set stands for x. A blank one is filled
     const i=marked.get(at(x));if(i===undefined)return true;
     const y=mine[i];if(!blank(y)||blank(x))return false;
-    const swap=x.exercise&&add.named[trKey(x.cycle,x.day,x.slot)]===x.exercise&&x.exercise!==y.exercise;
-    if(swap&&!x.name)return true; // swapped for an exercise the program does not know: it goes to unfit under no other name
-    mine[i]={...y,weight:x.weight,reps:x.reps,done:x.done,date:x.date,...(swap?{exercise:x.exercise,name:x.name}:{})};
+    // it takes the file's exercise when the file names a swap, or has undone the one stored here. A program change alone is neither
+    const k=trKey(x.cycle,x.day,x.slot),named=add.named[k];
+    const moved=x.exercise!==y.exercise&&(named?x.exercise===named:!!x.name&&old.swaps[k]===y.exercise);
+    if(moved&&!x.name)return true; // swapped for an exercise the program does not know: it goes to unfit under no other name
+    mine[i]={...y,weight:x.weight,reps:x.reps,done:x.done,date:x.date,...(moved?{exercise:x.exercise,name:x.name}:{})};
     return false;
   };
   const added=add.sets.filter(fresh),lost=add.unfit.filter(fresh); // before the joins: fresh fills sets in mine

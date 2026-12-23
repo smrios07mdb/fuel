@@ -241,7 +241,7 @@ A set goes to `unfit` when the program has no such cycle, day or slot, or does n
 
 ### What bringing in changes
 
-- A tracker backup fills only the training of its block. A set already on the phone stays; a blank one is filled. Sets match by cycle, day, slot, set and exercise, so the same file twice adds nothing. A set with the `brought` mark matches by cycle, day, slot and set alone, so it is not added again after it is edited or ticked, or after the program names another exercise for its slot. A blank one is filled, and keeps its exercise unless the backup names a swap.
+- A tracker backup fills only the training of its block. A set already on the phone stays; a blank one is filled. Sets match by cycle, day, slot, set and exercise, so the same file twice adds nothing. A set with the `brought` mark matches by cycle, day, slot and set alone, so it is not added again after it is edited or ticked, or after the program names another exercise for its slot. A blank one is filled. It takes the backup's exercise when the backup names a swap, or has undone the swap the set came in under. A program change alone leaves its exercise. A swap the program does not know puts the filled set in `unfit`.
 - A Fuel backup replaces food, weight and the daily targets. The phone keeps its own profile, settings, backup date and training.
 - Two backups of one block read as one. Where both have a workout or an exercise, the newer one's stands.
 - An exact copy of each file is kept in IndexedDB (`fuel-files`), apart from the data and the snapshots. Erase all data leaves it.

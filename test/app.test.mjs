@@ -1801,6 +1801,47 @@ test('a brought-in blank set is filled by a newer backup, not joined by a second
   assert.equal(block(app, 'made-up-a').sets.length, 6);
 });
 
+// Block A's backup with its blank third set filled, and the slot swapped to `id`.
+const filledUnder = id => JSON.stringify({ ...MESO_A, ts: at(25), swap: { ...MESO_A.swap, '0|0|0': id },
+  logs: { ...MESO_A.logs, '0|0|0': [...MESO_A.logs['0|0|0'].slice(0, 2), oldSet('30', '6', true)] } });
+const thirdSet = app => block(app, 'made-up-a').sets.filter(x => x.cycle === 0 && x.day === 0 && x.slot === 0 && x.set === 2)
+  .map(x => [x.exercise, x.name, x.weight, x.reps, x.done]);
+
+test('a blank set filled by a backup that names a swap takes that exercise', async () => {
+  const { app } = await oldPhone();
+  await chooseOld(app, [TEXT_A]);
+  await bringInOld(app);
+  await chooseOld(app, [filledUnder('alt:mop-twirl')]);
+  await bringInOld(app);
+  assert.deepEqual(thirdSet(app), [['alt:mop-twirl', 'Mop twirl', 13.608, 6, true]]);
+  assert.equal(block(app, 'made-up-a').sets.length, 6);
+});
+
+test('a blank set filled under a swap the program does not know goes to the sets not in the program', async () => {
+  const { app } = await oldPhone();
+  await chooseOld(app, [TEXT_A]);
+  await bringInOld(app);
+  const was = thirdSet(app);
+  await chooseOld(app, [filledUnder('no-such-lift')]);
+  await bringInOld(app);
+  assert.deepEqual(thirdSet(app), was);
+  assert.equal(block(app, 'made-up-a').sets.length, 6);
+  assert.deepEqual(block(app, 'made-up-a').unfit.filter(x => x.cycle === 0).map(x => [x.set, x.exercise, x.weight, x.reps]),
+    [[2, 'no-such-lift', 13.608, 6]]);
+});
+
+test('a blank swapped set takes the programmed exercise when a newer backup has the swap undone', async () => {
+  const { app } = await oldPhone();
+  const swapped = { ...MESO_A, swap: { '0|0|0': 'alt:mop-twirl' }, logs: { '0|0|0': [oldSet('', '', false)] } };
+  await chooseOld(app, [JSON.stringify(swapped)]);
+  await bringInOld(app);
+  assert.equal(block(app, 'made-up-a').sets[0].exercise, 'alt:mop-twirl');
+  await chooseOld(app, [JSON.stringify({ ...swapped, ts: at(25), swap: {}, logs: { '0|0|0': [oldSet('30', '6', true)] } })]);
+  await bringInOld(app);
+  assert.deepEqual(block(app, 'made-up-a').sets.map(x => [x.exercise, x.name, x.weight, x.reps, x.done]),
+    [['wobble-press', 'Wobble press', 13.608, 6, true]]);
+});
+
 test('sets brought in before they were marked are marked when the app opens', async () => {
   const { app, db } = await oldPhone();
   await chooseOld(app, [TEXT_A]);
