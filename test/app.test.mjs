@@ -1665,6 +1665,22 @@ test('three old backups match on every row, and the same files again change no c
   assert.equal(keptNames(db).length, 3);
 });
 
+test('a file kept before the rename is listed as an mTOR backup, and saves as the same file', async () => {
+  const app = openApp(memoryStorage(), memoryDb()), name = 'fuel-backup-2029-03-02.json', contents = '{"made":"up"}\n';
+  app.context.bytes = await new File([contents], name).arrayBuffer();
+  await app.run(`filesDb('readwrite', st => { st.put({ k: 'old', t: 1866000000000, name: '${name}', kind: 'Fuel backup', bytes }); })`);
+
+  await app.tap('tab', { t: 'settings' });
+  await app.tap('sp', { p: 'bring' });
+  await flush();
+  assert.match(text(app, '#keptfiles'), /fuel-backup-2029-03-02\.json<small>mTOR backup · added /);
+  assert.doesNotMatch(text(app, '#keptfiles'), /Fuel/);
+
+  await app.tap('saveOld', { k: 'old' });
+  assert.equal(app.shared.name, name);
+  assert.equal(await app.shared.text(), contents);
+});
+
 test('the same slot in both blocks keeps its own exercise and sets, and each set has the exercise really done', async () => {
   const { app } = await oldPhone();
   await chooseOld(app, [TEXT_A, TEXT_B]);
