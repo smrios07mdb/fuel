@@ -227,7 +227,7 @@ One size, the Ultra, as in `docs/watch-look.md`, in Black and Light.
 - The phone works out the scores and sends them in the pack. The watch does not read Apple Health for them. Change `docs/watch-sync.md` first.
 - The Body screen: three dials, a block in the Ready band colour with the band word, the 7 night trend ("7-day HRV down") and the Load range, then heart rate variability and resting heart rate. A warning is one more line under those, ink on sun: "Wrist temp up". The block is lime for Go, sun for Ease off and coral for Rest. In Black and in Light, its band word is ink and its Load range is ink on colour (#2B2547). Light adds a 2 point ink border.
 - Face parts: Ready in a circle, Load in a circle, Load in a corner, one line ("READY 72 · LOAD 6.3"), and a rectangle with the Ready dial, the band word and the Load range. The one line is plain text in every band, white on a dark face and ink on a light face: it has no band word to go beside a colour. On a dark face, the rectangle's band word is in the band colour: lime for Go, sun for Ease off, coral for Rest. On a light face it is ink, because those colours cannot be read as text there. The rectangle also serves the Smart Stack. They sit beside the kcal left part in `docs/watch-look.md`.
-- The round Ready part is Tor. Sergio chose this on Dec 24, 2026, after seeing the ring on his wrist: its dark violet track showed as a bright band wider than the score, and nothing said whose number it was. It is not built yet. Column "B. Tor" in `docs/body/ready-face/2-every-state.png` is the design, `1-on-your-face.png` shows it among busy neighbours, and `tor` in `docs/body/ready-face/source/gen.py` holds the shapes, drawn in a box of 56. The other columns are the versions he did not choose.
+- The round Ready part is Tor. Sergio chose this on Dec 24, 2026, after seeing the ring on his wrist: its dark violet track showed as a bright band wider than the score, and nothing said whose number it was. Column "B. Tor" in `docs/body/ready-face/2-every-state.png` is the design, `1-on-your-face.png` shows it among busy neighbours, and `tor` in `docs/body/ready-face/source/gen.py` holds the shapes, drawn in a box of 56. The other columns are the versions he did not choose.
   - The part is about 40 points wide on his face, so the number, the colour and the shape carry it. Small words there cannot be read.
   - Tor's body is a soft blob that fills the circle (`blob`), in the band colour: lime for Go, sun for Ease off, coral for Rest. There is no ring, no track and no edge.
   - The number is ink, Bricolage, 22 in the box of 56, and smaller for 100. Under it the word READY is ink, 6.6.
@@ -242,7 +242,7 @@ One size, the Ultra, as in `docs/watch-look.md`, in Black and Light.
 - With no Ready today, the block says why in a few words.
 - The Body screen is between Train and Settings, as the phone has Body after Train.
 - While Show Body is off on the phone, the watch gets no scores and the block says where to turn it on.
-- Built so far: every face part named above. Ready is first in the watch face's list. The wide place offers Ready and heart rate variability (`docs/look-culture-screens.md`).
+- Built so far: every face part named above, with the round Ready part as Tor (`apple/Widget/TorPart.swift`). It has not been seen on a watch yet. Ready is first in the watch face's list. The wide place offers Ready and heart rate variability (`docs/look-culture-screens.md`).
 
 ## iPhone widgets
 

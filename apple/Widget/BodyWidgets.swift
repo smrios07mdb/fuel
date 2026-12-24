@@ -97,6 +97,7 @@ private struct RoundScore: View {
 
 private struct ReadyView: View {
     @Environment(\.widgetFamily) private var family
+    @Environment(\.widgetRenderingMode) private var mode
     @Environment(\.colorScheme) private var scheme
     let face: BodyFace
 
@@ -107,7 +108,9 @@ private struct ReadyView: View {
             case .accessoryInline: Text(face.line)
             case .accessoryRectangular: WideReady(face: face)
             default:
-                RoundScore(dial: face.ready, fill: face.band?.colour ?? .pink, number: 19, words: face.readyWords)
+                TorPart(tor: Tor(face), full: mode == .fullColor)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(face.readyWords)
             }
         }
         .containerBackground(
@@ -411,4 +414,45 @@ private struct HRVLine: View {
         .frame(height: 34)
         .widgetAccentable()
     }
+}
+
+// MARK: Previews
+
+extension BodyFaceEntry {
+    /// A made-up Ready score for the previews. A day in the year 9999 is never old.
+    fileprivate static func made(_ ready: Double?, _ band: String? = nil, day: String = "9999-01-01") -> BodyFaceEntry {
+        var body = PackBody(day: day)
+        body.ready = ready.map { .init(day: day, value: $0, band: band) }
+        return BodyFaceEntry(face: BodyFace(body, at: .now))
+    }
+}
+
+#Preview("Go", as: .accessoryCircular) {
+    ReadyWidget()
+} timeline: {
+    BodyFaceEntry.made(72, "Go")
+}
+
+#Preview("Ease off", as: .accessoryCircular) {
+    ReadyWidget()
+} timeline: {
+    BodyFaceEntry.made(48, "Ease off")
+}
+
+#Preview("Rest", as: .accessoryCircular) {
+    ReadyWidget()
+} timeline: {
+    BodyFaceEntry.made(23, "Rest")
+}
+
+#Preview("Old score", as: .accessoryCircular) {
+    ReadyWidget()
+} timeline: {
+    BodyFaceEntry.made(64, "Go", day: "2000-01-01")
+}
+
+#Preview("No score", as: .accessoryCircular) {
+    ReadyWidget()
+} timeline: {
+    BodyFaceEntry.made(nil)
 }
