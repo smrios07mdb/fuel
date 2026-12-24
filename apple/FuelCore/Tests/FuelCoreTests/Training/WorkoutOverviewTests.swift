@@ -1,0 +1,233 @@
+import Foundation
+import Testing
+
+@testable import FuelCore
+
+// The Workout screen of docs/watch-flows.md, flow 1. All data is made up.
+
+private let utc = TimeZone(identifier: "UTC")!
+/// Noon on 2030-01-01.
+private let noon = Date(timeIntervalSince1970: 1_893_499_200)
+
+/// A pound in kg, so that the lines below read in whole numbers.
+private func lb(_ pounds: Double) -> Double { LoadText.kg(shown: pounds, unit: "lb") }
+
+private func words(_ sets: [(Double?, Double?)], _ unit: String) -> String? {
+    SetWords(sets.map { ($0.0.map { LoadText.kg(shown: $0, unit: unit) }, $0.1.map(LoadText.number)) }, unit: unit)?
+        .text
+}
+
+// MARK: The weight line, a test for each row of the doc's table
+
+@Test func sameWeightSameReps() {
+    #expect(words([(185, 8), (185, 8), (185, 8)], "lb") == "185 lb × 8")
+    #expect(words([(82.5, 8), (82.5, 8), (82.5, 8)], "kg") == "82.5 kg × 8")
+}
+
+@Test func sameWeightRepsDiffer() {
+    #expect(words([(95, 8), (95, 8), (95, 7)], "lb") == "95 lb × 8, 8, 7")
+    #expect(words([(42.5, 8), (42.5, 8), (42.5, 7)], "kg") == "42.5 kg × 8, 8, 7")
+}
+
+@Test func weightsDifferSameReps() {
+    #expect(words([(50, 10), (50, 10), (45, 10)], "lb") == "50, 50, 45 lb × 10")
+    #expect(words([(22.5, 10), (22.5, 10), (20, 10)], "kg") == "22.5, 22.5, 20 kg × 10")
+}
+
+@Test func bothDifferWritesEverySetInFull() {
+    #expect(words([(50, 10), (50, 10), (45, 12)], "lb") == "50 × 10, 50 × 10, 45 × 12 lb")
+    #expect(words([(22.5, 10), (22.5, 10), (20, 12)], "kg") == "22.5 × 10, 22.5 × 10, 20 × 12 kg")
+}
+
+@Test func noWeightShowsTheRepsAlone() {
+    for unit in ["lb", "kg"] {
+        #expect(words([(nil, 8), (nil, 8), (nil, 7)], unit) == "8, 8, 7 reps")
+        #expect(words([(nil, 8), (nil, 8), (nil, 8)], unit) == "8 reps")
+    }
+}
+
+@Test func aBlankNumberAmongKnownOnesIsTwoDashes() {
+    for unit in ["lb", "kg"] {
+        #expect(words([(nil, nil), (nil, nil)], unit) == nil)
+        #expect(words([(50, nil), (50, nil)], unit) == "50 \(unit)")
+        #expect(words([(50, nil), (45, nil)], unit) == "50, 45 \(unit)")
+        #expect(words([(50, 10), (nil, 10)], unit) == "50, -- \(unit) × 10")
+        #expect(words([(50, 10), (50, nil)], unit) == "50 \(unit) × 10, --")
+        #expect(words([(50, 10), (nil, 8)], unit) == "50 × 10, -- × 8 \(unit)")
+    }
+}
+
+@Test func thePartsSayWhatIsAWeightAndWhatAreReps() throws {
+    let line = try #require(SetWords([(lb(95), "8"), (lb(95), "7")], unit: "lb"))
+    #expect(line.parts.map(\.kind) == [.weight, .unit, .reps])
+    #expect(line.parts.map(\.text) == ["95", "lb", "× 8, 7"])
+}
+
+// MARK: The screen
+
+private func exercise(
+    _ slot: Int, _ name: String, _ press: Pack.Exercise, sets: Int, superset: String = "", warmups: Int = 0
+) -> Pack.Exercise {
+    var made = press
+    (made.slot, made.exercise, made.name, made.sets) = (slot, "x\(slot)", name, sets)
+    (made.superset, made.step, made.reps, made.skipped) = (superset, lb(5), "8-10", false)
+    made.rows = Array(repeating: .init(weight: lb(100), reps: 8, done: false), count: sets)
+    made.warmups = (0..<warmups).map { .init(percent: 50, reps: "\(8 - $0)", weight: lb(50), done: false) }
+    return made
+}
+
+private func withWorkout(_ body: (WorkoutStore) throws -> Void) throws {
+    let folder = FileManager.default.temporaryDirectory.appending(path: "fuel-" + UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let url = try #require(Bundle.module.url(forResource: "pack", withExtension: "json", subdirectory: "Fixtures"))
+    var pack = try JSONDecoder().decode(Pack.self, from: Data(contentsOf: url))
+    (pack.added, pack.unit) = ([], "lb")
+    let press = try #require(pack.program?.days[0].exercises[0])
+    pack.program!.days[0].exercises = [
+        exercise(0, "Teapot row", press, sets: 2, warmups: 2), exercise(1, "Mop fly", press, sets: 2),
+        exercise(2, "Broom raise", press, sets: 1),
+    ]
+    let watch = try WatchStore(folder: folder, now: noon)
+    try watch.receive(.pack(JSONEncoder().encode(pack)), now: noon)
+    let training = WorkoutStore(watch: watch, folder: folder)
+    training.open(pack.program!.days[0])
+    training.start(now: noon)
+    try body(training)
+}
+
+private func find(_ training: WorkoutStore, _ slot: Int) throws -> Pack.Exercise {
+    try #require(training.workout?.exercise(slot))
+}
+
+private func buttons(_ training: WorkoutStore, _ slot: Int) throws -> [OverviewButton] {
+    training.buttons(try find(training, slot))
+}
+
+private func press(_ training: WorkoutStore, _ button: OverviewButton, _ slot: Int) throws {
+    try training.press(button, slot: slot, now: noon, timeZone: utc)
+}
+
+private func tick(_ training: WorkoutStore) throws {
+    let step = try #require(training.session?.place)
+    try training.tick(step, weight: lb(100), reps: 8, now: noon, timeZone: utc)
+}
+
+private func place(_ training: WorkoutStore) -> String {
+    guard let step = training.session?.place else { return "end" }
+    return "\(step.slot)\(step.warmup ? "w" : "s")\(step.index)"
+}
+
+@Test func openingAnExerciseNeverChangesTheCurrentOne() throws {
+    try withWorkout { training in
+        try tick(training)
+        let before = training.session
+        let entries = training.watch.waiting
+        var open = OpenExercise()
+        // Every exercise, each closing the one before, and then closed again. All the card shows is read.
+        for slot in [1, 2, 0, 1] {
+            open.tap(slot)
+            #expect(open.slot == slot)
+            let shown = try find(training, slot)
+            _ = (training.words(shown), training.sets(shown), training.buttons(shown), training.lines(shown))
+            #expect(place(training) == "0w1")
+        }
+        open.tap(1)
+        #expect(open.slot == nil)
+        #expect(training.session == before)
+        #expect(training.watch.waiting == entries)
+        #expect(training.canGoBack == false)
+    }
+}
+
+@Test func theCardListsWarmupsFirstThenEverySetWithTheOneHeIsOn() throws {
+    try withWorkout { training in
+        for _ in 0..<3 { try tick(training) }
+        let sets = training.sets(try find(training, 0))
+        #expect(sets.map(\.number) == [nil, nil, 1, 2])
+        #expect(sets.map(\.words?.text) == ["50 lb × 8", "50 lb × 7", "100 lb × 8", "100 lb × 8"])
+        #expect(sets.map(\.done) == [true, true, true, false])
+        #expect(sets.map(\.now) == [false, false, false, true])
+        // Another exercise has no set he is on.
+        #expect(training.sets(try find(training, 1)).allSatisfy { !$0.now && !$0.done })
+    }
+}
+
+@Test func theButtonsFollowTheDocsTable() throws {
+    try withWorkout { training in
+        // On a warm-up set of the first one.
+        #expect(try buttons(training, 0) == [.skipWarmup, .skip])
+        #expect(try buttons(training, 1) == [.goTo, .skip])
+        try press(training, .skipWarmup, 0)
+        #expect(place(training) == "0s0")
+        #expect(try buttons(training, 0) == [.skip])
+        try tick(training)
+        try tick(training)
+        #expect(try buttons(training, 0) == [])
+        try press(training, .skip, 2)
+        #expect(try buttons(training, 2) == [.undoSkip])
+    }
+}
+
+@Test func goToThisExerciseLandsOnTheFirstSetToDoAndEndsTheRest() throws {
+    try withWorkout { training in
+        try press(training, .goTo, 1)
+        try tick(training)
+        #expect(training.session?.rest != nil)
+        try press(training, .goTo, 0)
+        #expect(place(training) == "0w0")
+        #expect(training.session?.rest == nil)
+        try press(training, .goTo, 1)
+        #expect(place(training) == "1s1")
+        // The one he left keeps its sets to do.
+        #expect(training.lines(try find(training, 0)).allSatisfy { !$0.done })
+    }
+}
+
+@Test func skipOnTheOneHeIsOnMovesHimAndUndoSkipTakesHimBack() throws {
+    try withWorkout { training in
+        try press(training, .goTo, 1)
+        try tick(training)
+        let rest = training.session?.rest
+        try press(training, .skip, 1)
+        #expect(place(training) == "2s0")
+        #expect(training.session?.rest == rest)
+        // Also after he went elsewhere meanwhile.
+        try press(training, .goTo, 0)
+        try press(training, .skipWarmup, 0)
+        try tick(training)
+        let next = training.session?.rest
+        #expect(next != nil)
+        try press(training, .undoSkip, 1)
+        #expect(place(training) == "1s1")
+        #expect(training.session?.rest == next)
+    }
+}
+
+@Test func skipAndUndoSkipOnAnotherLeaveHimWhereHeIs() throws {
+    try withWorkout { training in
+        try press(training, .skipWarmup, 0)
+        try tick(training)
+        let rest = training.session?.rest
+        try press(training, .skip, 1)
+        #expect(place(training) == "0s1")
+        #expect(training.session?.rest == rest)
+        try press(training, .undoSkip, 1)
+        #expect(place(training) == "0s1")
+        #expect(training.session?.rest == rest)
+    }
+}
+
+@Test func skippingTheLastExerciseWithASetToDoLeavesAWayBack() throws {
+    try withWorkout { training in
+        try press(training, .skip, 1)
+        try press(training, .skip, 2)
+        #expect(training.canGoBack == false)
+        try press(training, .skip, 0)
+        #expect(place(training) == "end")
+        #expect(training.canGoBack)
+        // One skipped while he was elsewhere: with no set on screen, it becomes the current one.
+        try press(training, .undoSkip, 2)
+        #expect(place(training) == "2s0")
+        #expect(training.canGoBack == false)
+    }
+}

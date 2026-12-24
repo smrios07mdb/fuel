@@ -15,6 +15,8 @@ struct FinishScreen: View {
     @Environment(\.look) private var look
     let model: WatchModel
     let training: WorkoutStore
+    /// "Go back" to the Workout screen, where a skip can be undone. Nil when there is none to undo.
+    var back: (() -> Void)?
     let saved: (SavedWorkout) -> Void
     let discard: () -> Void
     @State private var saving = false
@@ -47,18 +49,30 @@ struct FinishScreen: View {
     @ViewBuilder
     private func buttons(_ summary: WorkoutSummary) -> some View {
         if summary.done == 0 && training.session?.saving == nil {
-            Button("Close", action: discard).buttonStyle(PillStyle(fill: .lime)).handGestureShortcut(.primaryAction)
+            HStack(spacing: 6) {
+                goBack
+                Button("Close", action: discard).buttonStyle(PillStyle(fill: .lime))
+                    .handGestureShortcut(.primaryAction)
+            }
         } else if failed {
             HStack(spacing: 6) {
                 Button("Skip Health") { Task { await save(summary, skipHealth: true) } }.buttonStyle(PillStyle())
                 Button("Try again") { Task { await save(summary) } }.buttonStyle(PillStyle(fill: .lime))
             }
         } else {
-            Button(saving ? "Saving" : "Save") { Task { await save(summary) } }
-                .buttonStyle(PillStyle(fill: .lime))
-                .handGestureShortcut(.primaryAction)
-                .disabled(saving)
+            HStack(spacing: 6) {
+                goBack
+                Button(saving ? "Saving" : "Save") { Task { await save(summary) } }
+                    .buttonStyle(PillStyle(fill: .lime))
+                    .handGestureShortcut(.primaryAction)
+                    .disabled(saving)
+            }
         }
+    }
+
+    @ViewBuilder
+    private var goBack: some View {
+        if let back, !saving { Button("Go back", action: back).buttonStyle(PillStyle()) }
     }
 
     private func save(_ summary: WorkoutSummary, skipHealth: Bool = false) async {

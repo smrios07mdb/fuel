@@ -2,13 +2,12 @@ import FuelCore
 import SwiftUI
 import WatchKit
 
-/// The workout: the set on screen, the exercise list a scroll up from it, and More a swipe left. A swipe right
-/// goes back, from the set to the other pages. The workout goes on meanwhile.
+/// The workout: the set on screen, the Workout screen a button or a scroll up from it, and More a swipe left. A
+/// swipe right goes back, from the set to the other pages. The workout goes on meanwhile.
 struct WorkoutScreen: View {
     private enum Panel: Equatable {
         case set, list, more, sets, words, finish
         case change(WorkoutStep)
-        case skipped(Int)
     }
 
     @Environment(\.look) private var look
@@ -18,6 +17,10 @@ struct WorkoutScreen: View {
     @State private var saved: SavedWorkout?
     @State private var panel = Panel.set
     @State private var failed = false
+    /// The exercise open on the Workout screen. It stays open from the end screen's "Go back".
+    @State private var open = OpenExercise()
+    /// What the crown turned on the set screen and Done has not logged yet.
+    @State private var dialed = Dialed()
 
     var body: some View {
         ZStack {
@@ -41,7 +44,9 @@ struct WorkoutScreen: View {
 
     @ViewBuilder
     private func finish(_ training: WorkoutStore) -> some View {
-        FinishScreen(model: model, training: training) { saved = $0 } discard: {
+        FinishScreen(
+            model: model, training: training, back: training.canGoBack ? { panel = .list } : nil
+        ) { saved = $0 } discard: {
             if act({ $0.end() }) {
                 model.live.discard()
                 leave()
@@ -55,7 +60,7 @@ struct WorkoutScreen: View {
         switch panel {
         case .finish: return true
         case .set, .sets, .words: return exercise == nil
-        case .list, .more, .change, .skipped: return false
+        case .list, .more, .change: return false
         }
     }
 
@@ -77,10 +82,15 @@ struct WorkoutScreen: View {
         let step = training.session?.place
         switch panel {
         case .list:
-            ListScreen(training: training, workout: workout, current: step?.slot) { slot in
-                act { training in
-                    if training.canUndoSkip(slot) { try training.undoSkip(slot) } else { training.go(toSlot: slot) }
+            OverviewScreen(training: training, workout: workout, open: $open) { button, slot in
+                guard act({ try $0.press(button, slot: slot) }) else { return }
+                switch button {
+                case .goTo, .skipWarmup: panel = .set
+                // He stays here, unless no set is left to do.
+                case .skip: if model.training?.session?.place == nil { panel = .finish }
+                case .undoSkip: break
                 }
+            } close: {
                 panel = .set
             }
         case .change(let step):
@@ -89,20 +99,11 @@ struct WorkoutScreen: View {
             } undo: {
                 if act({ try $0.untick(step) }) { panel = .set }
             }
-        case .skipped(let slot):
-            SkippedScreen(name: workout.exercise(slot)?.name ?? "") {
-                if act({ try $0.undoSkip(slot) }) { panel = .set }
-            } close: {
-                panel = .set
-            }
         case .more:
             MoreScreen(
-                name: exercise?.name ?? workout.name, warmup: step?.warmup == true, canSkip: exercise != nil,
-                canChange: exercise != nil
+                name: exercise?.name ?? workout.name, warmup: step?.warmup == true, canChange: exercise != nil
             ) { choice in
                 switch choice {
-                case .skipExercise:
-                    if let step, act({ try $0.skip(step.slot) }) { panel = .skipped(step.slot) }
                 case .skipWarmup:
                     if let step, act({ $0.skipWarmup(step.slot) }) { panel = .set }
                 case .change: panel = .sets
@@ -129,12 +130,21 @@ struct WorkoutScreen: View {
                     act { $0.endRest() }
                 }
             } else if let step, exercise != nil {
-                SetScreen(training: training, workout: workout, step: step, words: { panel = .words }) { weight, reps in
+                SetScreen(
+                    training: training, workout: workout, step: step, dialed: dialed, overview: showWorkout,
+                    words: { panel = .words }
+                ) { weight, reps in
                     if act({ try $0.tick(step, weight: weight, reps: reps) }) { WKInterfaceDevice.current().play(.click) }
                 }
                 .id(step)
             }
         }
+    }
+
+    /// Opens the Workout screen, with every exercise closed.
+    private func showWorkout() {
+        open = OpenExercise()
+        panel = .list
     }
 
     @discardableResult
@@ -156,7 +166,7 @@ struct WorkoutScreen: View {
                 panel = .set
             }
         } else if y > 0, panel == .set {
-            panel = .list
+            showWorkout()
         }
     }
 }
