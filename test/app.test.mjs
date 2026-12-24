@@ -2422,11 +2422,12 @@ function drawBody() {
   return bodyScreens;
 }
 
-test('the Ready picture takes points off for wrist temperature only past the limit in docs/body.md', () => {
-  const limit = Number(bodyPage.match(/Wrist temperature more than ([\d.]+) degrees C from usual takes points off/)[1]);
-  const [, degrees, points] = drawBody().Ready.match(/>Wrist temperature<\/div>.*?>([+-][\d.]+)°<\/span><span class="chip"[^>]*>([+-]?\d+)</);
-  assert.ok(Number(points) < 0, points);
-  assert.ok(Math.abs(Number(degrees)) > limit, `${degrees} takes ${points}, but the limit is ${limit}`);
+test('the Ready picture has no wrist temperature in the number, as docs/body.md says', () => {
+  assert.match(bodyPage, /## The three scores[\s\S]*?No number without enough heart rate variability readings/);
+  assert.match(bodyPage, /\*\*Beside Ready, and not in it\*\*[\s\S]*?wrist temperature or breathing rate/);
+  const ready = drawBody().Ready;
+  assert.doesNotMatch(ready, /Wrist temperature/);
+  for (const bar of ['Heart rate variability', 'Resting heart rate', 'Sleep', 'Breathing rate']) assert.match(ready, new RegExp(`>${bar}</div>`));
 });
 
 test('the watch Body block and face word in docs/body.md take the Ready band colour, readable as text', () => {
