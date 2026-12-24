@@ -417,6 +417,21 @@ private actor Fake: BodyStore.Source {
         #expect(try store.progress(calendar: calendar) == .init(at: at(tue, 13).timeIntervalSince1970 * 1000))
     }
 
+    /// Version 4 could save one of a day's two energy totals as its whole burn, long before the week read again.
+    @Test func recordsFromBeforeTheBurnRuleChangedAreReadAgain() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: body, withIntermediateDirectories: true)
+        let until = at(tue, 12).timeIntervalSinceReferenceDate
+        try Data(#"{"found":["sleep","steps"],"until":\#(until),"version":4}"#.utf8).write(
+            to: body.appending(path: "read.json"))
+        try Data(#"[{"k":"2029-11-20","naps":[],"workouts":[],"burn":1500}]"#.utf8).write(
+            to: body.appending(path: "2029-11.json"))
+        try await store.update(from: Fake(made()), now: at(wed, 12), calendar: calendar)
+        let old = try store.days(from: "2029-11-20", through: "2029-11-20")
+        #expect(old.map(\.steps) == [5000])
+        #expect(old.map(\.burn) == [nil])
+    }
+
     /// The week a later read starts with can cross into a new month, and that is no first read.
     @Test func aLaterReadThatWasCutOffKeepsTheTimeOfTheLastOne() async throws {
         defer { try? FileManager.default.removeItem(at: folder) }
