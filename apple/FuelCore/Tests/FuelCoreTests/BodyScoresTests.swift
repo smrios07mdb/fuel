@@ -383,6 +383,51 @@ private func load(_ log: TrainingLog = TrainingLog(age: 40), _ change: (inout Bo
         }
     }
 
+    /// A session from 5 PM with these sets ticked. The watch measured it unless `watch` is false.
+    private func watched(to end: Double, ticks: [Double], watch: Bool = true) -> TrainingLog {
+        TrainingLog(
+            sets: ticks.map { .init(day: key(0), at: ms(0, $0)) },
+            sessions: [.init(start: ms(0, 17), end: ms(0, end), watch: watch)], age: 40)
+    }
+
+    @Test func aWatchHourWithItsSetsTickedNearTheEndCountsInFull() {
+        // Ten sets ticked together at about 5:55.
+        let ticks = (0..<10).map { 17.91 + Double($0) / 1000 }
+        let row = load(watched(to: 18, ticks: ticks)) { _ in }
+        #expect(row.load == 10.1 && row.workouts.map(\.load) == [10.1])
+        // With the watch's record in Health too, and then with one more set ticked on the phone an hour after.
+        let own = workout(0, from: 17, minutes: 60, "Strength training", fuel: true)
+        for log in [watched(to: 18, ticks: ticks), watched(to: 19, ticks: ticks + [19])] {
+            let row = load(log) { $0.workouts = [own] }
+            #expect(row.load == 10.1 && row.workouts.map(\.load) == [10.1])
+        }
+        // The same times not from the watch keep the pause rule.
+        #expect(load(watched(to: 18, ticks: ticks, watch: false)) { _ in }.load! < 3)
+    }
+
+    @Test func aWatchSessionStillLeavesOutOtherLongPauses() {
+        // Saved an hour and a half after the last set.
+        let steady = (0...12).map { 17 + Double($0) / 12 }
+        #expect(load(watched(to: 19.5, ticks: steady)) { _ in }.load == 10.1)
+        // Every set ticked on the phone hours later: the end is that tick, not the watch's.
+        #expect(load(watched(to: 19.501, ticks: [19.5, 19.501])) { _ in }.load == nil)
+        // Longer than any session: it was never ended.
+        #expect(load(watched(to: 21, ticks: [20.9])) { _ in }.load! < 3)
+    }
+
+    @Test func aLongWaitAfterTheFirstSetCountsWhenTheRestAreTickedTogether() {
+        // One set at 5 PM, and nine ticked together at 6.
+        let ticks = [17] + (0..<9).map { 18 - Double($0) / 1000 }
+        let phone = watched(to: 18, ticks: ticks, watch: false)
+        #expect(load(phone) { _ in }.load == 10.1)
+        let own = workout(0, from: 17, minutes: 60, "Strength training", fuel: true)
+        #expect(load(phone) { $0.workouts = [own] }.load == 10.1)
+        // One set alone after the wait is a late one.
+        #expect(load(watched(to: 18, ticks: [17, 18], watch: false)) { _ in }.load == nil)
+        // Over 3 hours is no session.
+        #expect((load(watched(to: 20.51, ticks: [17, 20.5, 20.51], watch: false)) { _ in }.load ?? 0) < 3)
+    }
+
     @Test func aRecordLeftRunningByAnotherAppCountsNoMinutes() {
         let running = workout(0, from: 15, minutes: 360, "Strength training")
         #expect(load(ticked()) { $0.workouts = [running] }.load == 10.1)
@@ -852,7 +897,8 @@ private struct MadeUp {
                  "b":{"sets":[],"unfit":[{"done":true,"cycle":4,"day":0},{"done":true,"cycle":5,"day":0}],
                       "times":{"4|0":{"start":100,"end":900,"health":true,"from":"x"},"5|0":{"start":7,"end":7}}}}}}
                 """.utf8))
-        #expect(log.sessions == [.init(start: 100, end: 900), .init(start: 1000, end: 5000)])
+        // The one with the watch's entry is marked as measured by it.
+        #expect(log.sessions == [.init(start: 100, end: 900, watch: true), .init(start: 1000, end: 5000)])
     }
 
     @Test func aClearedAgeAndNoTrainingAreFineAndOtherFilesAreNot() throws {

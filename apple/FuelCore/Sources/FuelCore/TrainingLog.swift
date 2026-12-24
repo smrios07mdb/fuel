@@ -12,12 +12,15 @@ public struct TrainingLog: Sendable {
         public init(day: String, at: Double? = nil) { (self.day, self.at) = (day, at) }
     }
 
-    /// From the first tick of a workout to the last one, in milliseconds since 1970. The watch also knows the time around
-    /// them.
+    /// From the first tick of a workout to the last one, in milliseconds since 1970. A workout from the watch also has
+    /// the time around them, from Start to Save there, and `watch` says so.
     public struct Session: Equatable, Sendable {
         public var start, end: Double
+        public var watch: Bool
 
-        public init(start: Double, end: Double) { (self.start, self.end) = (start, end) }
+        public init(start: Double, end: Double, watch: Bool = false) {
+            (self.start, self.end, self.watch) = (start, end, watch)
+        }
     }
 
     public var sets: [HardSet]
@@ -45,7 +48,8 @@ public struct TrainingLog: Sendable {
                 set.done == true ? set.cycle.flatMap { cycle in set.day.map { "\(cycle)|\($0)" } } : nil
             })
             return (block.times ?? [:]).compactMap { key, time in
-                done.contains(key) && time.end > time.start ? Session(start: time.start, end: time.end) : nil
+                done.contains(key) && time.end > time.start
+                    ? Session(start: time.start, end: time.end, watch: time.from != nil) : nil
             }
         }.sorted { ($0.start, $0.end) < ($1.start, $1.end) }
         age = file.profile?.age
@@ -60,7 +64,11 @@ public struct TrainingLog: Sendable {
             let sets, unfit: [Logged]?
             let times: [String: Time]?
         }
-        struct Time: Decodable { let start, end: Double }
+        /// `from` is the id of the watch's entry for the workout.
+        struct Time: Decodable {
+            let start, end: Double
+            let from: String?
+        }
         struct Logged: Decodable {
             let done: Bool?
             let date: String?
