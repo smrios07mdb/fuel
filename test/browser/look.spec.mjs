@@ -3,6 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { test, expect, setUpPhone, tab, fill, bodyPhone, savedFoods } from './phone.mjs';
+import { openEx, openSet, dots, more, dayDots, shut, tickSet } from './train-page.mjs';
 import { bodyDay, bodyHalf, bodyMonth, bodyWeek, emptyDay, habits, learningDay } from './made-up-body.mjs';
 
 const look = readFileSync(new URL('../../docs/look.md', import.meta.url), 'utf8');
@@ -131,12 +132,23 @@ async function everyTab(page) {
   }
   await tab(page, 'Train');
   await check(page, 'Train');
-  if (await page.locator('.exh').count()) {
-    await page.locator('.exh').first().click();
-    await check(page, 'Train, notes opened');
-    await page.locator('.tick').first().click();
+  if (await page.locator('#app [data-a="trSheet"]').count()) {
+    const sheet = await dots(page, 'Wobble press');
+    await check(page, 'Train, an exercise’s sheet', '#sheet');
+    for (const row of [/^Rest time/, 'Move up or down', 'How to do it']) {
+      await sheet.getByRole('button', { name: row }).click();
+      await check(page, 'Train, the sheet with ' + row, '#sheet');
+    }
+    await shut(page);
+    await dayDots(page);
+    await check(page, 'Train, the day’s sheet', '#sheet');
+    await shut(page);
+    await tickSet(page, 'Wobble press', 1);
     await check(page, 'Train, a set ticked');
-    await page.getByRole('button', { name: 'Skip exercise' }).first().click();
+    await openSet(page, 'Wobble press', 1);
+    await check(page, 'Train, a done set being corrected');
+    await more(page, 'Wobble press', 'Skip it today');
+    await openEx(page, 'Wobble press');
     await check(page, 'Train, an exercise skipped');
   }
   await tab(page, 'Settings');

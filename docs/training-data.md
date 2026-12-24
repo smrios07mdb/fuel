@@ -149,6 +149,7 @@ Training is part of the app's saved data (`localStorage` key `fuel.v1`), under `
 ```
 training: {
   current: block id,
+  notes:   {}            exercise id -> his own note on it. Not there before the first note
   blocks: {
     <block id>: {
       program:      the program file as loaded
@@ -173,6 +174,8 @@ training: {
 ```
 
 A workout's `times` cover its first sitting: a set ticked more than 4 hours later does not move them. A workout the watch finished also has `health: true`, when the watch wrote it to Health, and `from`, the entry that said so.
+
+`notes` belongs to the exercise, not to a block, so a new block that uses the same exercise id shows the note. An emptied note is removed. It is in the backup with the rest of `training`, and data saved before it existed loads as before.
 
 A logged set belongs to a slot only while the slot holds the same `exercise`. After a changed program is loaded, the others are listed on their day under the `name` they were logged with.
 

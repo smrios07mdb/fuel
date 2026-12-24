@@ -1,6 +1,7 @@
 // Focus mode: one exercise fills the screen. The program here is made up.
 import { readFileSync } from 'node:fs';
 import { test, expect, setUpPhone, tab } from './phone.mjs';
+import { card, openEx, dots, shut, fromDay, weight, ticked, tickSet } from './train-page.mjs';
 
 // The shared made-up program, with a superset of two in the middle of its first day.
 // In order: Wobble press (3 sets), then Kettle curl and Broom kickback as a superset (2 each), then Teapot row (2).
@@ -27,14 +28,13 @@ async function onTrain(context) {
   return page;
 }
 const button = (page, name) => page.getByRole('button', { name, exact: true });
-const open = page => button(page, 'Focus').click();
+const open = page => fromDay(page, /^Focus/);
 const next = page => button(page, 'Next').click();
 const previous = page => button(page, 'Previous').click();
 const close = page => page.locator('.focus').getByRole('button', { name: 'Close', exact: true }).click();
 const tick = (page, name, n) => button(page, `${name} set ${n} done`);
 const title = page => page.locator('.focus h1');
 const done = page => page.locator('.fdone');
-const card = (page, name) => page.locator('.ex', { has: page.getByRole('heading', { name }) });
 
 // A finger that goes down on `from` and lifts dx points to the right and dy points down.
 const swipe = (from, dx, dy = 0) => from.evaluate((el, [dx, dy]) => {
@@ -57,8 +57,10 @@ test('Focus opens on the first unfinished exercise and follows a changed order',
   await close(page);
 
   // Teapot row goes to the top of the day
-  await button(page, 'Move up').last().click();
-  await button(page, 'Move up').nth(1).click();
+  const sheet = await dots(page, 'Teapot row');
+  await sheet.getByRole('button', { name: 'Move up or down' }).click();
+  for (let i = 0; i < 2; i++) await sheet.getByRole('button', { name: 'Move up', exact: true }).click();
+  await shut(page);
   await open(page);
   await expect(title(page)).toHaveText('Teapot row');
   await next(page);
@@ -66,7 +68,7 @@ test('Focus opens on the first unfinished exercise and follows a changed order',
   await close(page);
 
   // with Teapot row finished, the next in that order is first
-  for (const n of [1, 2]) await tick(page, 'Teapot row', n).click();
+  for (const n of [1, 2]) await tickSet(page, 'Teapot row', n);
   await open(page);
   await expect(title(page)).toHaveText('Wobble press');
 });
@@ -99,12 +101,15 @@ test('a set ticked in focus mode is ticked in the Train list and after a reload'
   await expect(page.getByRole('region', { name: 'Rest timer' })).toBeVisible();
 
   await close(page);
-  await expect(tick(page, 'Wobble press', 1)).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByRole('textbox', { name: 'Weight in lb, Wobble press set 1' })).toHaveValue('45');
+  const stays = async () => {
+    await openEx(page, 'Wobble press');
+    await expect(ticked(page, 'Wobble press', 1)).toHaveCount(1);
+    await expect(await weight(page, 'Wobble press', 1)).toHaveValue('45');
+  };
+  await stays();
   await page.reload();
   await tab(page, 'Train');
-  await expect(tick(page, 'Wobble press', 1)).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByRole('textbox', { name: 'Weight in lb, Wobble press set 1' })).toHaveValue('45');
+  await stays();
 });
 
 test('Next, Previous and a swipe each change the exercise by one', async ({ context }) => {

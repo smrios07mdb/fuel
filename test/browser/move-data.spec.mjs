@@ -1,6 +1,7 @@
 // Bring in old data: made-up backups with the shape of the two Meso trackers' and of mTOR's, through the real screen.
 import { readFileSync } from 'node:fs';
 import { test, expect, setUpPhone, tab, pasteLine, fill } from './phone.mjs';
+import { card, openEx, dots, dayDots, shut, weight, inOrder } from './train-page.mjs';
 
 const PROGRAM = name => readFileSync(new URL(name, import.meta.url), 'utf8');
 const [PROGRAM_A, PROGRAM_B] = ['made-up-program.json', 'made-up-program-2.json'].map(PROGRAM);
@@ -138,20 +139,24 @@ test('swaps, order and rest times show on Train, and the same slot keeps each bl
   await bringInAll(page);
   const openDay = (b, c, d) => page.evaluate(([b, c, d]) => { ui.tab = 'train'; ui.tr = { b, c, d }; render(); }, [b, c, d]);
 
+  const order = names => expect.poll(() => inOrder(page)).toEqual(names);
+
   await openDay('made-up-a', 1, 0);
-  const cards = page.locator('#app .ex');
-  await expect(cards.locator('h2')).toContainText(['Teapot row', 'Mop twirl']); // the order set, not the program's
-  await expect(cards.nth(1)).toContainText('Swapped in for Wobble press, this workout only.');
-  await expect(cards.first().locator('.resttime')).toContainText('2:15');
-  await expect(page.getByRole('button', { name: 'Reset order' })).toBeVisible();
-  await expect(cards.nth(1).locator('input[id^="w-"]').first()).toHaveValue('25');
+  await order(['Teapot row', 'Mop twirl']); // the order set, not the program's
+  await openEx(page, 'Mop twirl');
+  await expect(card(page, 'Mop twirl')).toContainText('Swapped in for Wobble press, this workout only.');
+  await expect(await weight(page, 'Mop twirl', 1)).toHaveValue('25');
+  await expect((await dots(page, 'Teapot row')).getByRole('button', { name: /^Rest time/ })).toContainText('2:15');
+  await shut(page);
+  await expect((await dayDots(page)).getByRole('button', { name: /^Reset order/ })).toBeVisible();
+  await shut(page);
 
   await openDay('made-up-a', 0, 0);
-  await expect(cards.locator('h2')).toContainText(['Wobble press', 'Teapot row']);
-  await expect(cards.first().locator('input[id^="w-"]').first()).toHaveValue('20');
+  await order(['Wobble press', 'Teapot row']);
+  await expect(await weight(page, 'Wobble press', 1)).toHaveValue('20');
   await openDay('made-up-b', 0, 0);
-  await expect(cards.locator('h2')).toContainText(['Stair hop']);
-  await expect(cards.first().locator('input[id^="w-"]').nth(1)).toHaveValue('93.7'); // 42.5 kg, shown in lb
+  await order(['Stair hop']);
+  await expect(await weight(page, 'Stair hop', 2)).toHaveValue('93.7'); // 42.5 kg, shown in lb
 });
 
 test('the screen and the check fit a phone, with full-size buttons and one filled choice', async ({ context }) => {

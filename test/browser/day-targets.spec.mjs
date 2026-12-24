@@ -1,6 +1,7 @@
 // Training days with their own calories and carbs. All data here is made up.
 import { readFileSync } from 'node:fs';
 import { test, expect, setUpPhone, tab, fill, pasteLine } from './phone.mjs';
+import { tickSet } from './train-page.mjs';
 
 const PROGRAM = readFileSync(new URL('made-up-program.json', import.meta.url), 'utf8');
 const TUE = '2030-01-15', MON = '2030-01-14';
@@ -40,7 +41,7 @@ async function loadProgram(page) {
 }
 async function tickASet(page) {
   await tab(page, 'Train');
-  await page.getByRole('button', { name: 'Wobble press set 1 done', exact: true }).click();
+  await tickSet(page, 'Wobble press', 1);
   await hideToast(page);
   await foods(page);
 }

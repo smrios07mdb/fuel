@@ -1,6 +1,7 @@
 // Training on Progress, Charts: is a lift going up, how long workouts took, and the sets done. All made up.
 import { readFileSync } from 'node:fs';
 import { test, expect, setUpPhone, tab } from './phone.mjs';
+import { more, weight, reps, tickSet } from './train-page.mjs';
 
 const read = name => JSON.parse(readFileSync(new URL(name, import.meta.url), 'utf8'));
 const blockA = () => read('made-up-program.json');
@@ -50,9 +51,9 @@ const empty = page => page.locator('#training .empty');
 const chart = page => page.locator('#liftchart svg');
 const setsDone = (page, block) => section(page, 'Sets done').locator('.done-of', { hasText: block }).locator('.kv .v');
 async function typeSet(page, name, n, lb, count, tick = true) {
-  if (lb !== null) await page.getByLabel(`Weight in lb, ${name} set ${n}`, { exact: true }).fill(String(lb));
-  await page.getByLabel(`Reps, ${name} set ${n}`, { exact: true }).fill(String(count));
-  if (tick) await page.getByRole('button', { name: `${name} set ${n} done`, exact: true }).click();
+  if (lb !== null) await (await weight(page, name, n)).fill(String(lb));
+  await (await reps(page, name, n)).fill(String(count));
+  if (tick) await tickSet(page, name, n);
 }
 
 test('with no sets logged, the empty text shows and there is no error', async ({ context }) => {
@@ -114,8 +115,7 @@ test('an exercise in both blocks shows both, in different slots, with the line b
 test('a swapped set counts for the exercise done, not the one in the program', async ({ context }) => {
   const page = await phone(context);
   await tab(page, 'Train');
-  const press = page.locator('.ex', { has: page.getByRole('heading', { name: 'Wobble press' }) });
-  await press.getByRole('button', { name: 'Swap exercise', exact: true }).click();
+  await more(page, 'Wobble press', 'Swap for another exercise');
   await page.locator('#sheet').getByRole('button', { name: 'Mop twirl' }).click();
   await typeSet(page, 'Mop twirl', 1, 50, 9);
   await training(page);

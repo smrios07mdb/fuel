@@ -1,6 +1,7 @@
 // Swap and reorder exercises in a workout. The program here is made up.
 import { readFileSync } from 'node:fs';
 import { test, expect, setUpPhone, tab } from './phone.mjs';
+import { card, openEx, dots, more, dayDots, fromDay, shut, cycle, weight, reps, tick, ticked, tickSet, setRows, inOrder, howTo } from './train-page.mjs';
 
 // The shared made-up program, with a superset in the middle of its first day and more to swap to.
 function program(more = 0) {
@@ -35,26 +36,34 @@ async function reload(page) {
   await page.reload();
   await tab(page, 'Train');
 }
-const names = page => page.locator('.ex h2 span:not(.chev)');
-const card = (page, name) => page.locator('.ex', { has: page.getByRole('heading', { name }) });
-const button = (page, name, label) => card(page, name).getByRole('button', { name: label, exact: true });
-const tick = (page, name, n) => page.getByRole('button', { name: `${name} set ${n} done`, exact: true });
-const weight = (page, name, n) => page.getByLabel(`Weight in lb, ${name} set ${n}`, { exact: true });
-const reps = (page, name, n) => page.getByLabel(`Reps, ${name} set ${n}`, { exact: true });
+// the lines of the exercises that are not open, as they stand on screen
+const lines = page => page.locator('#app button[data-a="trOpenEx"] b');
 const toast = page => page.locator('#toast');
 const undo = page => toast(page).getByRole('button', { name: 'Undo' }).click();
 const sheet = page => page.locator('#sheet');
-const reset = page => page.getByRole('button', { name: 'Reset order', exact: true });
 const saved = page => page.evaluate(() => JSON.parse(localStorage.getItem('fuel.v1')).training.blocks['made-up-a']);
 async function swap(page, from, to) {
-  await button(page, from, 'Swap exercise').click();
+  await more(page, from, 'Swap for another exercise');
   await sheet(page).getByRole('button', { name: to }).click();
 }
+// Move up or Move down, behind an exercise's dots
+async function movePanel(page, name) {
+  const s = await dots(page, name);
+  await s.getByRole('button', { name: 'Move up or down' }).click();
+  return s;
+}
+async function move(page, name, way) {
+  await (await movePanel(page, name)).getByRole('button', { name: `Move ${way}`, exact: true }).click();
+  await shut(page);
+}
+const order = (page, names) => expect.poll(() => inOrder(page)).toEqual(names);
 
 test('the swap list offers what the program allows, ranked first, without what is in the workout', async ({ context }) => {
   const page = await onTrain(context);
-  await expect(button(page, 'Teapot row', 'Swap exercise')).toHaveCount(0); // nothing shares a muscle with it
-  await button(page, 'Wobble press', 'Swap exercise').click();
+  await dots(page, 'Teapot row');
+  await expect(sheet(page).getByRole('button', { name: 'Swap for another exercise' })).toHaveCount(0); // nothing shares a muscle with it
+  await shut(page);
+  await more(page, 'Wobble press', 'Swap for another exercise');
   await expect(sheet(page)).toContainText('Choose what to do instead of Wobble press, this workout only.');
   await expect(sheet(page)).not.toContainText('are removed');
   // not Broom kickback (in this workout), not Vase hold (never offered), not Sock toss (another muscle)
@@ -65,7 +74,7 @@ test('the swap list offers what the program allows, ranked first, without what i
 
 test('a long swap list shows 8 rows until Show all', async ({ context }) => {
   const page = await onTrain(context, program(9));
-  await button(page, 'Wobble press', 'Swap exercise').click();
+  await more(page, 'Wobble press', 'Swap for another exercise');
   await expect(sheet(page).locator('.row[data-id]')).toHaveCount(8);
   await sheet(page).getByRole('button', { name: 'Show all 12' }).click();
   await expect(sheet(page).locator('.row[data-id]')).toHaveCount(12);
@@ -75,112 +84,130 @@ test('a swapped exercise keeps its name and sets after a reload, and the next cy
   const page = await onTrain(context);
   await swap(page, 'Wobble press', 'Pan flip');
   await expect(toast(page)).toHaveText(/^Exercise swapped\s*Undo$/);
-  await weight(page, 'Pan flip', 1).fill('40');
-  await tick(page, 'Pan flip', 1).click();
+  await (await weight(page, 'Pan flip', 1)).fill('40');
+  await tickSet(page, 'Pan flip', 1);
   await reload(page);
-  await expect(names(page)).toHaveText(['Pan flip', ...USUAL.slice(1)]);
+  await order(page, ['Pan flip', ...USUAL.slice(1)]);
   await expect(card(page, 'Pan flip')).toContainText('Swapped in for Wobble press, this workout only.');
-  await expect(card(page, 'Pan flip')).toContainText('3 sets · 7-11 reps'); // the slot's plan stays
-  await expect(weight(page, 'Pan flip', 1)).toHaveValue('40');
+  await expect(await howTo(page, 'Pan flip')).toContainText('3 sets of 7 to 11 reps'); // the slot's plan stays
+  await shut(page);
+  await expect(await weight(page, 'Pan flip', 1)).toHaveValue('40');
   const b = await saved(page);
   expect(b.swaps).toEqual({ '0|0|0': 'alt:pan-flip' });
   expect(b.sets).toMatchObject([{ slot: 0, exercise: 'alt:pan-flip', name: 'Pan flip', done: true }]);
 
-  await page.getByRole('button', { name: 'Next cycle' }).click();
-  await expect(names(page)).toHaveText(USUAL);
+  await cycle(page, 'Next');
+  await order(page, USUAL);
   await expect(page.getByRole('button', { name: 'Use original' })).toHaveCount(0);
 });
 
 test('Undo after a swap brings back the old exercise with its sets, exactly', async ({ context }) => {
   const page = await onTrain(context);
-  await weight(page, 'Wobble press', 1).fill('40');
-  await reps(page, 'Wobble press', 1).fill('9');
-  await tick(page, 'Wobble press', 1).click();
-  await weight(page, 'Wobble press', 2).fill('45');
-  await button(page, 'Wobble press', 'Remove set').click();
-  await tick(page, 'Kettle curl', 1).click();
+  await (await weight(page, 'Wobble press', 1)).fill('40');
+  await (await reps(page, 'Wobble press', 1)).fill('9');
+  await tickSet(page, 'Wobble press', 1);
+  await (await weight(page, 'Wobble press', 2)).fill('45');
+  await more(page, 'Wobble press', 'Remove a set');
+  await tickSet(page, 'Kettle curl', 1);
   const before = await saved(page);
 
-  await button(page, 'Wobble press', 'Swap exercise').click();
+  await more(page, 'Wobble press', 'Swap for another exercise');
   await expect(sheet(page)).toContainText('The sets typed here are removed. Undo brings them back.');
   await sheet(page).getByRole('button', { name: 'Pan flip' }).click();
   // the slot starts clean, with its planned sets
-  await expect(card(page, 'Pan flip').locator('.set')).toHaveCount(3);
-  await expect(weight(page, 'Pan flip', 1)).toHaveValue('');
-  await expect(reps(page, 'Pan flip', 1)).toHaveValue('');
-  await expect(tick(page, 'Pan flip', 1)).toHaveAttribute('aria-pressed', 'false');
+  await openEx(page, 'Pan flip');
+  await expect(setRows(page, 'Pan flip')).toHaveCount(3);
+  await expect(await weight(page, 'Pan flip', 1)).toHaveValue('');
+  await expect(await reps(page, 'Pan flip', 1)).toHaveValue('');
+  await expect(ticked(page, 'Pan flip', 1)).toHaveCount(0);
   const after = await saved(page);
   expect(after.sets).toMatchObject([{ slot: 1, exercise: 'kettle-curl' }]);
   expect(after.cuts).toEqual({});
 
   await undo(page);
   expect(await saved(page)).toEqual(before);
-  await expect(card(page, 'Wobble press').locator('.set')).toHaveCount(2);
-  await expect(weight(page, 'Wobble press', 1)).toHaveValue('40');
-  await expect(reps(page, 'Wobble press', 1)).toHaveValue('9');
-  await expect(weight(page, 'Wobble press', 2)).toHaveValue('45');
-  await expect(tick(page, 'Wobble press', 1)).toHaveAttribute('aria-pressed', 'true');
+  await openEx(page, 'Wobble press');
+  await expect(setRows(page, 'Wobble press')).toHaveCount(2);
+  await expect(ticked(page, 'Wobble press', 1)).toHaveCount(1);
+  await expect(await weight(page, 'Wobble press', 1)).toHaveValue('40');
+  await expect(await reps(page, 'Wobble press', 1)).toHaveValue('9');
+  await expect(await weight(page, 'Wobble press', 2)).toHaveValue('45');
 });
 
 test('Use original puts the programmed exercise back, and Undo returns the swap with its sets', async ({ context }) => {
   const page = await onTrain(context);
   await swap(page, 'Wobble press', 'Shelf reach');
-  await weight(page, 'Shelf reach', 1).fill('25');
-  await button(page, 'Shelf reach', 'Use original').click();
+  await (await weight(page, 'Shelf reach', 1)).fill('25');
+  await card(page, 'Shelf reach').getByRole('button', { name: 'Use original' }).click();
   await expect(toast(page)).toHaveText(/^Exercise swapped\s*Undo$/);
-  await expect(names(page)).toHaveText(USUAL);
-  await expect(weight(page, 'Wobble press', 1)).toHaveValue('');
+  await order(page, USUAL);
+  await expect(await weight(page, 'Wobble press', 1)).toHaveValue('');
   expect((await saved(page)).swaps).toEqual({});
   await undo(page);
-  await expect(weight(page, 'Shelf reach', 1)).toHaveValue('25');
+  await expect(await weight(page, 'Shelf reach', 1)).toHaveValue('25');
 });
 
 test('after Move down and a reload the order is kept, and every set is under its own exercise', async ({ context }) => {
   const page = await onTrain(context);
-  for (const [i, name] of USUAL.entries()) await weight(page, name, 1).fill(String(10 + i));
-  await tick(page, 'Wobble press', 1).click();
+  for (const [i, name] of USUAL.entries()) await (await weight(page, name, 1)).fill(String(10 + i));
+  await tickSet(page, 'Wobble press', 1);
   const { sets } = await saved(page);
-  await button(page, 'Wobble press', 'Move down').click();
+  await (await movePanel(page, 'Wobble press')).getByRole('button', { name: 'Move down', exact: true }).click();
   await expect(toast(page)).toHaveText(/^Order changed\s*Undo$/);
+  await expect(sheet(page)).toContainText('It is 2nd of 3 today.');
+  await shut(page);
   const moved = ['Kettle curl', 'Broom kickback', 'Wobble press', 'Teapot row'];
-  await expect(names(page)).toHaveText(moved);
+  await order(page, moved);
   await reload(page);
-  await expect(names(page)).toHaveText(moved);
-  for (const [i, name] of USUAL.entries()) await expect(weight(page, name, 1)).toHaveValue(String(10 + i));
-  await expect(tick(page, 'Wobble press', 1)).toHaveAttribute('aria-pressed', 'true');
+  await order(page, moved);
+  await openEx(page, 'Teapot row');
+  await expect(lines(page)).toHaveText(moved.slice(0, 3)); // the lines follow the new order
+  for (const [i, name] of USUAL.entries()) await expect(await weight(page, name, 1)).toHaveValue(String(10 + i));
   expect((await saved(page)).sets).toEqual(sets);
   expect((await saved(page)).order).toEqual({ '0|0': [1, 2, 0, 3] });
-  await expect(page.locator('#leadp')).toContainText('Next: Kettle curl'); // the next set follows the new order
+  await dayDots(page);
+  await expect(sheet(page).getByRole('button', { name: /^Go to next set/ })).toContainText('Kettle curl'); // the next set follows the new order
+  await shut(page);
 
-  await page.getByRole('button', { name: 'Next cycle' }).click();
-  await expect(names(page)).toHaveText(USUAL);
-  await expect(reset(page)).toHaveCount(0);
+  await cycle(page, 'Next');
+  await order(page, USUAL);
+  await dayDots(page);
+  await expect(sheet(page).getByRole('button', { name: /^Reset order/ })).toHaveCount(0);
 });
 
 test('a pair moves as one, and Reset order brings back the program order', async ({ context }) => {
   const page = await onTrain(context);
-  await expect(reset(page)).toHaveCount(0);
-  await expect(button(page, 'Wobble press', 'Move up')).toBeDisabled();
-  await expect(button(page, 'Teapot row', 'Move down')).toBeDisabled();
-  await expect(button(page, 'Broom kickback', 'Move up')).toHaveCount(0); // the pair has one set of arrows
-  await expect(button(page, 'Broom kickback', 'Move down')).toHaveCount(0);
+  const reset = async count => {
+    await dayDots(page);
+    await expect(sheet(page).getByRole('button', { name: /^Reset order/ })).toHaveCount(count);
+    await shut(page);
+  };
+  const can = async (name, way, yes) => {
+    const button = (await movePanel(page, name)).getByRole('button', { name: `Move ${way}`, exact: true });
+    await (yes ? expect(button).toBeEnabled() : expect(button).toBeDisabled());
+    await shut(page);
+  };
+  await reset(0);
+  await can('Wobble press', 'up', false);
+  await can('Teapot row', 'down', false);
+  await can('Broom kickback', 'down', true);
 
-  await button(page, 'Kettle curl', 'Move down').click();
+  await move(page, 'Broom kickback', 'down'); // either of the two moves both
   const moved = ['Wobble press', 'Teapot row', 'Kettle curl', 'Broom kickback'];
-  await expect(names(page)).toHaveText(moved);
-  await reset(page).click();
+  await order(page, moved);
+  await fromDay(page, /^Reset order/);
   await expect(toast(page)).toHaveText(/^Order changed\s*Undo$/);
-  await expect(names(page)).toHaveText(USUAL);
-  await expect(reset(page)).toHaveCount(0);
+  await order(page, USUAL);
+  await reset(0);
   await undo(page);
-  await expect(names(page)).toHaveText(moved);
-  await reset(page).click();
+  await order(page, moved);
+  await fromDay(page, /^Reset order/);
 
   // moving back by hand leaves no changed order behind
-  await button(page, 'Kettle curl', 'Move up').click();
-  await expect(names(page)).toHaveText(['Kettle curl', 'Broom kickback', 'Wobble press', 'Teapot row']);
-  await button(page, 'Kettle curl', 'Move down').click();
-  await expect(names(page)).toHaveText(USUAL);
-  await expect(reset(page)).toHaveCount(0);
+  await move(page, 'Kettle curl', 'up');
+  await order(page, ['Kettle curl', 'Broom kickback', 'Wobble press', 'Teapot row']);
+  await move(page, 'Kettle curl', 'down');
+  await order(page, USUAL);
+  await reset(0);
   expect((await saved(page)).order).toEqual({});
 });
