@@ -12,7 +12,11 @@ final class LiveWorkout: NSObject {
     private(set) var kcal: Int?
     enum State { case none, starting, running, off }
     /// `running` while the system keeps the app running for the workout. `off` when it will not.
-    private(set) var state = State.none
+    private(set) var state = State.none {
+        didSet { if state != oldValue { stateChanged?() } }
+    }
+    /// Who taps the wrist at the end of a rest depends on `state`, also while no workout screen is up.
+    @ObservationIgnored var stateChanged: (() -> Void)?
 
     @ObservationIgnored private let store = HKHealthStore()
     @ObservationIgnored private var session: HKWorkoutSession?

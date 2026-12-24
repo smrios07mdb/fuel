@@ -34,6 +34,7 @@ final class WatchModel: NSObject {
         store = try? WatchStore(folder: folder)
         workouts = store.map { WorkoutStore(watch: $0, folder: folder) }
         super.init()
+        live.stateChanged = { [weak self] in self?.followWorkout() }
         if let store { sender = WatchSender(store: store, transport: SystemQueue()) }
         // Also when the system starts the app again in the middle of a workout.
         if workouts?.session?.start == nil { live.endLeftover() }

@@ -32,8 +32,6 @@ struct WorkoutScreen: View {
                     .environment(\.heart, training.session?.start == nil ? nil : heart)
             }
         }
-        // Whether the system keeps the app running decides who taps the wrist.
-        .onChange(of: model.live.state) { model.followWorkout() }
         .contentShape(Rectangle())
         .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded(swiped))
         .alert("Not saved. Try again.", isPresented: $failed) {}
