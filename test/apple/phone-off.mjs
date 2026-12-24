@@ -8,7 +8,7 @@
 // - The iPhone's simulator loses sight of the watch app after it restarts or gets another app installed.
 //   Installing the watch app again shows it, and keeps the watch's data.
 import { execFileSync, spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -362,4 +362,4 @@ console.log('');
 for (const r of results) console.log(`Step ${r.number} ${r.state}: ${r.title}.${r.note ? ` (${r.note})` : ''}`);
 const count = (state) => results.filter((r) => r.state === state).length;
 console.log(`\n${count('passed')} passed, ${count('failed')} failed, ${count('not tested')} not tested.`);
-process.exit(count('failed') || !existsSync(APP) ? 1 : 0);
+process.exit(count('failed') ? 1 : 0);

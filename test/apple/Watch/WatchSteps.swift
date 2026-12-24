@@ -17,6 +17,7 @@ final class WatchSteps: XCTestCase {
     /// What is on screen goes into the log when a step fails.
     override func record(_ issue: XCTIssue) {
         print(app.debugDescription)
+        print(system.debugDescription)
         super.record(issue)
     }
 
@@ -66,26 +67,31 @@ final class WatchSteps: XCTestCase {
         guard review.waitForExistence(timeout: patience) else { return }
         review.tap()
         let onward = system.descendants(matching: .any).matching(NSPredicate(
-            format: "identifier == 'UIA.Health.WatchAuthSheet.ConfigureCell.Button' OR label IN {'Next', 'Allow', 'Done'}"))
-        for _ in 0..<6 {
+            format: "identifier == 'UIA.Health.WatchAuthSheet.ConfigureCell.Button' OR label IN {'Next', 'Allow', 'Done'}"
+        )).firstMatch
+        /// "Write Access" and "Read Access" head the pages.
+        let sheet = system.navigationBars.matching(NSPredicate(format: "identifier ENDSWITH 'Access'")).firstMatch
+        for _ in 0..<8 {
             sleep(3)
-            let all = system.switches.firstMatch
-            let everything = system.descendants(matching: .any)
-                .matching(NSPredicate(format: "label BEGINSWITH 'All Recorded Data'")).firstMatch
-            if all.exists {
-                if all.value as? String != "1" { all.tap() }
-                sleep(1)
-            } else if everything.exists {
+            if !sheet.exists { return }
+            if element("How much data").exists {
+                // The list makes its rows as they come into view.
+                let everything = element("All Recorded Data")
                 scroll(to: everything)
                 everything.tap()
+                sleep(2)
+            } else if system.switches.firstMatch.exists, system.switches.firstMatch.value as? String != "1" {
+                system.switches.firstMatch.tap()
                 sleep(1)
-            } else if !onward.firstMatch.exists {
-                return
             }
-            scroll(to: onward.firstMatch)
-            onward.firstMatch.tap()
+            scroll(to: onward)
+            onward.tap()
         }
         XCTFail("the Health sheet on the watch did not close")
+    }
+
+    private func element(_ begins: String) -> XCUIElement {
+        system.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", begins)).firstMatch
     }
 
     private func scroll(to element: XCUIElement) {
