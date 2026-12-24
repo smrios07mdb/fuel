@@ -17,10 +17,10 @@ const browserStored = page => page.evaluate(() => localStorage.getItem('fuel.v1'
 const logged = text => Object.values(JSON.parse(text).log).flatMap(d => d.entries).length;
 
 // The files on a made-up phone. Opening another app on the same ones is closing and opening it again.
-// A key in `unreadable` is a file that is there but cannot be read.
+// A key in `unreadable` is a file that is there but cannot be read, one in `undeletable` cannot be removed.
 // inbox: the entries from the watch that wait. pack: the last one the page made for the watch.
 // asked: the day each read of Apple Health starts at. written: each list the page asked to have written to Health.
-const newPhone = files => ({ files: new Map(Object.entries(files || {})), unreadable: new Set(), failWrites: false, writes: 0, previous: null, screenOn: false, inbox: [], pack: null, asked: [], written: [], scoresAsked: 0 });
+const newPhone = files => ({ files: new Map(Object.entries(files || {})), unreadable: new Set(), undeletable: new Set(), failWrites: false, writes: 0, previous: null, screenOn: false, inbox: [], pack: null, asked: [], written: [], scoresAsked: 0 });
 
 async function openApp(context, phone = newPhone()) {
   context.on('dialog', dialog => {
@@ -43,6 +43,7 @@ async function openApp(context, phone = newPhone()) {
       if (keepPrevious) phone.previous = phone.files.get(key);
       phone.files.set(key, value);
     }
+    if (fuel === 'remove' && phone.undeletable.has(key)) return dialog.accept('{"ok":false}');
     if (fuel === 'remove') phone.files.delete(key);
     return dialog.accept(JSON.stringify({ ok: true, ...(fuel === 'get' && { value: phone.files.get(key) }) }));
   });
@@ -218,6 +219,15 @@ test('a kept copy that cannot be saved or deleted says so', async ({ context }) 
   await button(page.locator('#app'), 'Delete the unreadable data').click();
   await page.getByRole('button', { name: 'Tap again. This cannot be undone' }).click();
   await expect(page.locator('#toast')).toHaveText('The unreadable data could not be deleted. Try again.');
+  expect(phone.files.get('fuel.v1.unreadable')).toBe(DAMAGED);
+  const erase = button(page.locator('#app'), 'Delete the unreadable data');
+  await expect(erase).toBeVisible(); // not left at Tap again
+
+  phone.unreadable.clear();
+  phone.undeletable.add('fuel.v1.unreadable');
+  await erase.click();
+  await page.getByRole('button', { name: 'Tap again. This cannot be undone' }).click();
+  await expect(erase).toBeVisible();
   expect(phone.files.get('fuel.v1.unreadable')).toBe(DAMAGED);
 });
 

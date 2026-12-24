@@ -4144,7 +4144,13 @@ const A={
   async badOk(){if(bad&&bad.ask)await endBad()},
   delBad(d,el){
     if(!twoTap(el,'delBad','Tap again. This cannot be undone'))return;
-    try{readKept([]).forEach(k=>store().removeItem(k))}catch(e){return toast('The unreadable data could not be deleted. Try again.')}
+    try{readKept([]).reverse().forEach(k=>store().removeItem(k))} // newest first: a failure leaves no gap to hide a copy
+    catch(e){
+      try{if(bad&&bad.k&&store().getItem(bad.k)===null)closeBad()}catch(x){} // the notice's own copy went before the failure
+      // the button gets its label back. A redraw also drops removed copies, but with none it can list it drops the button too
+      if(keptKeys().length)render();else{delete el.dataset.armed;el.textContent=el.dataset.orig}
+      return toast('The unreadable data could not be deleted. Try again.');
+    }
     if(bad&&bad.k)closeBad(); // a text that never got a copy stays, and so does its notice
     save();render();done('Unreadable data deleted');
   },

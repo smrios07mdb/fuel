@@ -598,6 +598,36 @@ test('kept copies can be saved and deleted on Backup, and erase says they remain
   assert.doesNotMatch(app.screen(), /unreadable/);
 });
 
+test('a delete that fails part way leaves every copy that is still there on Backup', async () => {
+  for (const stuck of ['fuel.v1.unreadable', 'fuel.v1.unreadable.1']) {
+    const storage = memoryStorage(), remove = storage.removeItem;
+    storage.setItem('fuel.v1', DAMAGED);
+    openApp(storage);
+    storage.setItem('fuel.v1', '[1]');
+    const app = openApp(storage); // the notice is about the newer copy
+    let failing = true;
+    storage.removeItem = k => { if (failing && k === stuck) throw new Error('stuck'); return remove(k); };
+
+    await app.tap('tab', { t: 'settings' });
+    await app.tap('sp', { p: 'backup' });
+    await app.tap('delBad');
+    await app.tap('delBad');
+    assert.match(text(app, '#toast'), /could not be deleted/);
+    const left = ['fuel.v1.unreadable', 'fuel.v1.unreadable.1'].filter(k => storage.getItem(k) !== null);
+    assert.ok(left.includes(stuck), stuck);
+    assert.deepEqual([...app.screen().matchAll(/data-a="saveBad" data-k="([^"]*)"/g)].map(m => m[1]), left, stuck);
+    // the notice stays only while the copy it offers to save is still there
+    assert.equal(/could not be read/.test(app.bar()), left.includes('fuel.v1.unreadable.1'), stuck);
+
+    failing = false;
+    await app.tap('delBad');
+    await app.tap('delBad');
+    assert.equal(storage.getItem('fuel.v1.unreadable'), null, stuck);
+    assert.equal(storage.getItem('fuel.v1.unreadable.1'), null, stuck);
+    assert.doesNotMatch(app.screen(), /unreadable/);
+  }
+});
+
 test('Back up now on the failed-save bar says the file was saved', async () => {
   const storage = memoryStorage();
   const app = openApp(storage);
