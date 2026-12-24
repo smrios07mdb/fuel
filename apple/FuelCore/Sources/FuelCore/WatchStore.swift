@@ -42,8 +42,15 @@ public final class WatchStore {
 
     /// Saves the entry on the watch. Say "logged" only after this returns. One that is already there stays as it is.
     public func log(_ entry: Entry) throws {
-        guard !stored.contains(where: { $0.entry.id == entry.id }) else { return }
-        try save(stored + [Stored(entry: entry)])
+        try log([entry])
+    }
+
+    /// The same for several, in one write: all of them are saved, or none.
+    func log(_ entries: [Entry]) throws {
+        let held = Set(stored.map(\.entry.id))
+        let new = entries.filter { !held.contains($0.id) }
+        guard !new.isEmpty else { return }
+        try save(stored + new.map { Stored(entry: $0) })
     }
 
     public func receive(_ message: Wire.Received, now: Date = .now) throws {

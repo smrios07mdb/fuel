@@ -215,6 +215,7 @@ A set:
 | `brought` | `true` on a set brought from an older tracker. It stays when the set is edited or ticked. Not there on other sets |
 | `off` | when the set was unticked, so an older tick from the watch does not put it back. Not there on a ticked set |
 | `from` | the watch entry that last logged the set (`docs/watch-sync.md`). Gone once the phone changes it |
+| `wasFrom` | the watch entry that logged the set before the watch unticked it, so an Undo of that entry can still clear the numbers. Gone once the watch logs the set again or the phone changes it |
 | `typed` | when a weight or reps was last typed on the ticked set, so an older tick from the watch does not put the numbers back |
 | `early` | `true` while an untick from the watch is here and its set has not arrived. Gone once the set arrives or the phone ticks, fills or types into it |
 

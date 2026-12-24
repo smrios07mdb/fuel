@@ -14,6 +14,8 @@ final class WatchModel: NSObject {
     @ObservationIgnored private let workouts: WorkoutStore?
     let live = LiveWorkout()
     @ObservationIgnored private let alarm = RestAlarm()
+    /// How the end of a rest feels during a workout session.
+    private(set) var vibration = Vibration.kept()
     private var changes = 0
     /// Today's heart rate variability and the newest reading, from the watch's own Health.
     private(set) var hrv = HRVLog.kept(in: HRVReader.folder)
@@ -72,6 +74,13 @@ final class WatchModel: NSObject {
         }
         let next = workouts?.nextWords.map { "Next: " + [$0.name, $0.amount].filter { !$0.isEmpty }.joined(separator: ", ") }
         alarm.set(session?.saving == nil ? session?.rest?.end : nil, next: next ?? "", session: live.state == .running)
+    }
+
+    /// Kept on the watch, and played at once: he can only judge it on the wrist.
+    func choose(_ vibration: Vibration) {
+        vibration.keep()
+        self.vibration = vibration
+        alarm.play(vibration)
     }
 
     /// Saves the finished workout. Says whether Health has it. Nil when it could not be saved: it is kept, and can
