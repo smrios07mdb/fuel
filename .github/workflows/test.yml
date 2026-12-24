@@ -11,6 +11,9 @@ on:
       - docs/look.md
       - docs/look-culture.md
       - docs/look-culture/source/gen.py
+      - docs/look-culture-screens.md
+      - docs/look-culture/screens/source/screens.py
+      - docs/watch-look.md
       - docs/body.md
       - docs/body/source/gen.py
   workflow_call:
