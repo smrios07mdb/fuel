@@ -371,12 +371,12 @@ test('Settings follows a first read of older days, and counts a read in the back
   const page = await openApp(context, phone);
   await openHealth(page);
   const line = page.locator('#leadp');
-  await expect(line).toHaveText('mTOR is still reading older days, oldest first. It has come to March 2028. It goes on by itself, and is quicker while mTOR is open.');
+  await expect(line).toHaveText('mTOR is still reading older days, newest first. It has gone back to March 2028. It goes on by itself, and is quicker while mTOR is open.');
   await fits(page, 'health-older-days');
   // The app goes on, and says when it is at the end.
-  phone.last = { reached: '2029-11-01' };
+  phone.last = { reached: '2027-11-01' };
   await page.evaluate(() => healthTick());
-  await expect(line).toContainText('It has come to November 2029.');
+  await expect(line).toContainText('It has gone back to November 2027.');
   phone.last = { at: new Date('2030-01-15T07:10:00').getTime() };
   await page.evaluate(() => healthTick());
   await expect(line).toHaveText('Last read today at 7:10 AM. mTOR reads by itself every day.');

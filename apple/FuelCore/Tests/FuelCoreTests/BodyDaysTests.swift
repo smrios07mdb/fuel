@@ -195,11 +195,14 @@ private actor Fake: BodyStore.Source {
     var read = BodyDays.Readings()
     var asked: [Range<Date>] = []
     var failAfter = Int.max
+    /// A month Health never gives, by its start.
+    var broken: Date?
 
     init(_ read: BodyDays.Readings) { self.read = read }
 
     func set(_ change: @Sendable (inout BodyDays.Readings) -> Void) { change(&read) }
     func fail(after count: Int) { failAfter = count }
+    func fail(month: Date?) { broken = month }
     func forget() -> [Range<Date>] {
         defer { asked = [] }
         return asked
@@ -215,7 +218,7 @@ private actor Fake: BodyStore.Source {
     }
 
     func readings(days: Range<Date>, nights: Range<Date>) throws -> BodyDays.Readings {
-        if asked.count >= failAfter { throw CocoaError(.fileReadUnknown) }
+        if asked.count >= failAfter || broken.map(days.contains) == true { throw CocoaError(.fileReadUnknown) }
         asked.append(days)
         var part = BodyDays.Readings()
         part.sleep = read.sleep.filter { $0.start < nights.upperBound && $0.end > nights.lowerBound }
@@ -324,16 +327,72 @@ private actor Fake: BodyStore.Source {
         #expect(try store.days(from: tue, through: tue).map(\.steps) == [4000])
     }
 
-    @Test func aFirstReadThatWasCutOffSaysHowFarItIs() async throws {
+    /// Steps on the 10th of each of these months, and a night in January 2030.
+    private func years() -> BodyDays.Readings {
+        var read = made()
+        for day in ["2029-06-10", "2029-07-10", "2029-08-10", "2029-09-10"] { read.steps[at(day)] = 3000 }
+        return read
+    }
+
+    @Test func theMonthsTodaysScoresNeedComeFirstThenOlderOnesGoingBack() async throws {
         defer { try? FileManager.default.removeItem(at: folder) }
-        let health = Fake(made())
-        await health.fail(after: 1)
+        let health = Fake(years()), store = store, tue = tue
+        // 91 days before January 15 is in October.
+        try await store.update(from: health, now: at(tue, 12), calendar: calendar) {
+            #expect(await health.forget().map(\.lowerBound) == ["2029-10-01", "2029-11-01", "2029-12-01", "2030-01-01"].map { at($0) })
+            #expect(try! store.days(from: tue, through: tue).first?.night != nil)
+            #expect(
+                try! store.progress(calendar: calendar)
+                    == .init(at: at(tue, 12).timeIntervalSince1970 * 1000, reached: "2029-10-01"))
+        }
+        #expect(
+            await health.forget() == [
+                at("2029-09-01")..<at("2029-10-01"), at("2029-08-01")..<at("2029-09-01"),
+                at("2029-07-01")..<at("2029-08-01"), at("2029-06-10")..<at("2029-07-01"),
+            ])
+        #expect(try all().map(\.k) == ["2029-06-10", "2029-07-10", "2029-08-10", "2029-09-10", "2029-11-20", mon, tue])
+        #expect(try store.progress(calendar: calendar) == .init(at: at(tue, 12).timeIntervalSince1970 * 1000))
+    }
+
+    @Test func anOldMonthThatCannotBeReadStopsOnlyTheOlderOnes() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let health = Fake(years())
+        await health.fail(month: at("2029-08-01"))
+        for hour in [12, 13] {
+            await #expect(throws: CocoaError.self) {
+                try await store.update(from: health, now: at(tue, hour), calendar: calendar)
+            }
+            // Today is read again each time, and what is left stays as it was.
+            #expect(
+                try store.progress(calendar: calendar)
+                    == .init(at: at(tue, hour).timeIntervalSince1970 * 1000, reached: "2029-09-01"))
+            #expect(try all().map(\.k) == ["2029-09-10", "2029-11-20", mon, tue])
+        }
+        _ = await health.forget()
+        await health.fail(month: nil)
+        try await store.update(from: health, now: at(tue, 14), calendar: calendar)
+        #expect(await health.forget().map(\.lowerBound) == ["2030-01-08", "2029-08-01", "2029-07-01", "2029-06-10"].map { at($0) })
+        #expect(try store.progress(calendar: calendar) == .init(at: at(tue, 14).timeIntervalSince1970 * 1000))
+    }
+
+    /// Before, the first read went from the oldest day on. One that stopped years back must still reach today.
+    @Test func aFirstReadThatStoppedYearsBackReadsTheRecentMonthsNext() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let health = Fake(years())
+        try FileManager.default.createDirectory(at: body, withIntermediateDirectories: true)
+        let until = at("2029-08-01").timeIntervalSinceReferenceDate
+        try Data(#"{"found":["sleep","steps"],"until":\#(until),"version":3}"#.utf8).write(
+            to: body.appending(path: "read.json"))
+        try Data(#"[{"k":"2029-06-10","naps":[],"workouts":[],"steps":3000}]"#.utf8).write(
+            to: body.appending(path: "2029-06.json"))
+        await health.fail(month: at("2029-08-01"))
         await #expect(throws: CocoaError.self) {
             try await store.update(from: health, now: at(tue, 12), calendar: calendar)
         }
-        #expect(try store.progress(calendar: calendar) == .init(at: nil, reached: "2029-12-01"))
-        await health.fail(after: .max)
+        #expect(try store.days(from: tue, through: tue).first?.night != nil)
+        await health.fail(month: nil)
         try await store.update(from: health, now: at(tue, 13), calendar: calendar)
+        #expect(try all().map(\.k).suffix(5) == ["2029-08-10", "2029-09-10", "2029-11-20", mon, tue])
         #expect(try store.progress(calendar: calendar) == .init(at: at(tue, 13).timeIntervalSince1970 * 1000))
     }
 
@@ -354,17 +413,17 @@ private actor Fake: BodyStore.Source {
         defer { try? FileManager.default.removeItem(at: folder) }
         var read = made()
         read.sleep = []
-        let health = Fake(read), first = at("2030-03-20", 12)
+        let health = Fake(read), first = at("2030-06-20", 12)
         try await store.update(from: health, now: first, calendar: calendar)
         _ = await health.forget()
         await health.set { $0.sleep = watchNight() }
         await health.fail(after: 1)
         await #expect(throws: CocoaError.self) {
-            try await store.update(from: health, now: at("2030-03-21", 12), calendar: calendar)
+            try await store.update(from: health, now: at("2030-06-21", 12), calendar: calendar)
         }
         #expect(
             try store.progress(calendar: calendar)
-                == .init(at: first.timeIntervalSince1970 * 1000, reached: "2030-02-01"))
+                == .init(at: first.timeIntervalSince1970 * 1000, reached: "2030-03-01"))
     }
 
     /// Health refuses while the phone is locked, and so do the files, which keep what they have.

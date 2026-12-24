@@ -94,7 +94,8 @@ Sergio chose on Dec 23, 2026 that a usual night says Go and that Rest shows on a
 `HealthReader.swift` reads them, after each Apple Health read of the page and by itself in the background (see "When it reads"). `BodyDays.swift` in FuelCore makes one record a day, and `BodyStore.swift` keeps them on the phone in `Body/`, beside `fuel.json`, one file a month.
 
 - They stay out of `fuel.json`. They are a copy of what Apple Health holds, and a heart rate for each minute would make every save and backup of the log far larger. The folder is also left out of the phone's backup. A lost file is read again from Health.
-- The first read goes back to the oldest reading, a month at a time. Later ones start 7 days before the last read.
+- The first read takes the last three to four months first, which is what today's scores need, and shows them. Then it goes back to the oldest reading, a month at a time, newest first. A month that cannot be read stops only the older ones. Later reads start 7 days before the last read.
+- For some stretches Apple Health fails on totals by the hour or minute. Such a month is read in halves, down to single days. A day that still fails has none of that reading, and the rest goes on.
 - When iPhone, watch and other apps recorded the same sleep, one of them counts: one with stages first, then Apple's own.
 - A nap is under 2 hours asleep, all of it between 9 AM and 10 PM. Stretches of sleep up to 3 hours apart are one broken night. Two hours or more in the daytime add to that day's sleep.
 - Each night keeps when he was asleep and how many readings its heart rate variability is from. After a change of what is kept, everything is read again once.
@@ -115,7 +116,7 @@ Once Apple Health is connected, Sergio never has to tap a button for it. "Read n
 - One read at a time (`ReadTurns.swift`). Updates of the body readings asked for together are one. The page's read stops one under way and goes first, because someone is looking at it, and the update then goes on from the last month that was saved.
 - The page alone decides how weight, burn and workouts are merged, and it does not run in the background. So they come in at the next open, with no tap. That rule is not copied into Swift.
 - Scores worked out in the background reach the watch at once only if iOS kept the app in memory. If not, they go with the next open.
-- Settings, Apple Health says when it last read, the page's or the background's, whichever is later. While older days are still being read, it says which month that has come to.
+- Settings, Apple Health says when it last read, the page's or the background's, whichever is later. While older days are still being read, it says which month it has gone back to.
 
 ## What the Body tab is given
 

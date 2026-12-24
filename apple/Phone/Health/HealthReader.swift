@@ -68,6 +68,25 @@ final class HealthReader: Sendable {
         }
     }
 
+    /// The same for whole days. For some stretches Health fails with "Unable to invalidate interval: no data source
+    /// available" (developer.apple.com/forums/thread/818327), and shorter ones work. So a stretch that fails is read in
+    /// parts, and a day that still fails has none of these readings.
+    private func statistics(
+        _ id: HKQuantityTypeIdentifier, _ unit: HKUnit = .kilocalorie(), _ options: HKStatisticsOptions = .cumulativeSum,
+        in days: Range<Date>, every interval: DateComponents, only: NSPredicate? = nil
+    ) async throws -> [(start: Date, value: Double)] {
+        try await InParts.read(
+            days, calendar: HealthDays.calendar(), splits: { ($0 as? HKError)?.code == .errorInvalidArgument },
+            skipped: { [log] _, error in
+                log.error(
+                    "A day of \(id.rawValue, privacy: .public) was not read: \(error.localizedDescription, privacy: .public)")
+            }
+        ) {
+            try await self.statistics(
+                id, unit, options, from: $0.lowerBound, to: $0.upperBound, every: interval, only: only)
+        }
+    }
+
     private func totals(
         _ id: HKQuantityTypeIdentifier, from start: Date, calendar: Calendar, only: NSPredicate? = nil
     ) async throws -> [Date: Double] {
@@ -162,9 +181,10 @@ final class HealthReader: Sendable {
 extension HealthReader: BodyStore.Source {
     /// Brings the records on the phone up to date. It shows no permission sheet: `read` has asked for these too.
     /// Throws such as when the phone is locked in the middle of it: the next one goes on from the last month saved.
-    func updateBody(in folder: URL) async throws {
+    /// `recent` is called once the months today's scores need are in, before the older ones.
+    func updateBody(in folder: URL, recent: @Sendable () async -> Void) async throws {
         guard HKHealthStore.isHealthDataAvailable() else { return }
-        try await BodyStore(folder: folder).update(from: self, calendar: HealthDays.calendar())
+        try await BodyStore(folder: folder).update(from: self, calendar: HealthDays.calendar(), recent: recent)
     }
 
     /// Calls `woken` once now and for new steps or sleep, also when the app has to be started for it. Steps come on
@@ -240,19 +260,15 @@ extension HealthReader: BodyStore.Source {
             .literUnit(with: .milli).unitDivided(by: .gramUnit(with: .kilo).unitMultiplied(by: .minute())), in: days)
         // One mean a minute from Health itself: a workout keeps many heart rates in one sample.
         read.heart = try await statistics(
-            .heartRate, beats, .discreteAverage, from: days.lowerBound, to: days.upperBound,
-            every: DateComponents(minute: 1)
+            .heartRate, beats, .discreteAverage, in: days, every: DateComponents(minute: 1)
         ).map { BodyDays.Beat(at: $0.start, bpm: $0.value) }
         // By the hour: a day that is not over is judged against what earlier days had by the same time.
         let hour = DateComponents(hour: 1)
-        let steps = try await statistics(
-            .stepCount, .count(), from: days.lowerBound, to: days.upperBound, every: hour)
+        let steps = try await statistics(.stepCount, .count(), in: days, every: hour)
         read.steps = Dictionary(steps.map { ($0.start, $0.value) }) { first, _ in first }
-        var energy = try await statistics(
-            .activeEnergyBurned, from: days.lowerBound, to: days.upperBound, every: hour)
+        var energy = try await statistics(.activeEnergyBurned, in: days, every: hour)
         if let apple = try await appleResting() {
-            energy += try await statistics(
-                .basalEnergyBurned, from: days.lowerBound, to: days.upperBound, every: hour, only: apple)
+            energy += try await statistics(.basalEnergyBurned, in: days, every: hour, only: apple)
         }
         read.energy = Dictionary(energy.map { ($0.start, $0.value) }, uniquingKeysWith: +)
         read.workouts = try await trained(days)
