@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 const SCRIPT = fileURLToPath(new URL('../.github/workflows/site.sh', import.meta.url));
 const workflow = name => readFileSync(new URL(`../.github/workflows/${name}`, import.meta.url), 'utf8');
+const LOCAL = "const CACHE = 'fuel-local';";
 const EMPTY = "const BUILD={version:'',published:''};";
 // Nobody's own git settings, such as signing, reach these repositories.
 const env = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null',
@@ -28,7 +29,7 @@ function made(t, refuses) {
   git('remote', 'add', 'origin', remote);
   mkdirSync(join(work, 'fonts'));
   mkdirSync(join(work, '.github/workflows'), { recursive: true });
-  for (const f of ['sw.js', 'manifest.webmanifest', '.nojekyll', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'fonts/a.woff2', 'README.md', '.github/workflows/test.yml']) writeFileSync(join(work, f), f);
+  for (const f of ['sw.js', 'manifest.webmanifest', '.nojekyll', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'fonts/a.woff2', 'README.md', '.github/workflows/test.yml']) writeFileSync(join(work, f), f === 'sw.js' ? `// made up\n${LOCAL}\n` : f);
   const merge = page => {
     writeFileSync(join(work, 'index.html'), page);
     git('add', '-A');
@@ -47,7 +48,7 @@ function made(t, refuses) {
   }
   const at = ref => execFileSync('git', ['rev-parse', ref], { cwd: remote, env, encoding: 'utf8' }).trim();
   return {
-    git, merge, first, at,
+    dir: work, git, merge, first, at,
     site: (...args) => spawnSync('bash', [SCRIPT, ...args], { cwd: work, env, encoding: 'utf8' }),
     // Waits for the site, with stand-ins for curl and gh. `served` has the answer to each try, the last one again
     // after that: a page, or null for an address that does not answer.
@@ -69,6 +70,7 @@ while [ "$1" != -o ]; do shift; done
       return { ...run, builds: calls.filter(c => c.startsWith('gh ')), tries: calls.filter(c => c.startsWith('curl ')) };
     },
     page: ref => execFileSync('git', ['show', `${ref}:index.html`], { cwd: remote, env, encoding: 'utf8' }),
+    worker: ref => execFileSync('git', ['show', `${ref}:sw.js`], { cwd: remote, env, encoding: 'utf8' }),
     files: ref => execFileSync('git', ['ls-tree', '-r', '--name-only', ref], { cwd: remote, env, encoding: 'utf8' }).trim().split('\n'),
     tags: () => execFileSync('git', ['tag'], { cwd: remote, env, encoding: 'utf8' }).trim().split('\n').filter(Boolean),
   };
@@ -193,6 +195,37 @@ test('the real page is stamped in one place, and nothing else in it changes', ()
   const stamped = execFileSync('bash', [SCRIPT, 'stamp', '71', '2030-01-15T15:12:00Z'], { input: page, encoding: 'utf8' });
   assert.equal(stamped, page.replace(EMPTY, "const BUILD={version:'71',published:'2030-01-15T15:12:00Z'};"));
   assert.notEqual(stamped, page);
+});
+
+test('each published version has its own cache name, and main and the way back keep theirs', t => {
+  const r = made(t);
+  const named = ref => `// made up\nconst CACHE = 'fuel-${r.git('rev-parse', '--short=12', ref)}';\n`;
+  const three = named('HEAD');
+  ok(r.site('publish'));
+  assert.equal(r.worker('gh-pages'), three);
+  r.merge(`<p>four</p>\n${EMPTY}\n`); // sw.js itself did not change
+  ok(r.site('publish'));
+  assert.equal(r.worker('gh-pages'), named('HEAD'));
+  assert.notEqual(r.worker('gh-pages'), three);
+  assert.equal(r.worker('main'), `// made up\n${LOCAL}\n`);
+  ok(r.site('back', 'before-version-4'));
+  assert.equal(r.worker('gh-pages'), three);
+
+  const q = made(t);
+  writeFileSync(join(q.dir, 'sw.js'), "const CACHE = 'by-hand';\n");
+  q.merge(`<p>no place</p>\n${EMPTY}\n`);
+  assert.notEqual(q.site('publish').status, 0);
+  assert.equal(q.at('gh-pages'), q.first);
+  assert.deepEqual(q.tags(), []);
+});
+
+test('the stamp on the real sw.js changes the cache name and nothing else', () => {
+  const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  const stamp = commit => spawnSync('bash', [SCRIPT, 'stamp-cache', commit], { input: sw, encoding: 'utf8' });
+  const stamped = ok(stamp('0123456789ab')).stdout;
+  assert.equal(stamped, sw.replace("'fuel-local'", "'fuel-0123456789ab'"));
+  assert.notEqual(stamped, sw);
+  for (const bad of ['', 'main', "0123456789ab'"]) assert.notEqual(stamp(bad).status, 0, bad);
 });
 
 test('the site is changed only after both tests pass on a push to main, or by hand', () => {
