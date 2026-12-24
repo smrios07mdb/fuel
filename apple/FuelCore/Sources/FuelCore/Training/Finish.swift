@@ -20,7 +20,8 @@ extension WorkoutStore {
     static let sameWorkout: Int64 = 4 * 3_600_000
 
     /// The workout's id in Health. The phone's copy of a workout has another, so neither can touch the other's.
-    static func healthID(_ session: Session) -> String { "watch-workout.\(session.id)" }
+    /// The live Health session is started under it too: under another one, the save writes a second workout.
+    public static func healthID(_ session: Session) -> String { "watch-workout.\(session.id)" }
 
     /// When it ended: now, or its last set when that is over 4 hours ago and he forgot to end it.
     func endTime(_ now: Date) -> Int64 {
