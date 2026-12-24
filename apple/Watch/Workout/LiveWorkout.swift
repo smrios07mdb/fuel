@@ -45,6 +45,8 @@ final class LiveWorkout: NSObject {
         let earlier = starting
         starting = Task {
             await earlier?.value
+            // For the rest timer. Answered before Health is asked, so that neither question is up over the other.
+            _ = await RestAlarm.ask()
             // Asks the first time only. Workouts are read to see whether this one is already saved.
             try? await store.requestAuthorization(
                 toShare: [.workoutType()],
