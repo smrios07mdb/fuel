@@ -132,6 +132,7 @@ Nothing you tap is under 44 points high, with one exception: the exercise list r
 | Two buttons side by side (Rest) | 44 high, 6 apart |
 | Meal row | 44 high, full width; the whole row is the tap |
 | Black and Light switch | 44 high, full width, pill, two halves |
+| Workout vibration switch | the same pill in three parts; a long tap is a bar of 15 by 6, a short one a dot of 6 |
 | Set and weight boxes | 75 high; corners 14 |
 | Violet block | corners 14; meters 6 high |
 | Done tiles | 52 high; corners 14; not tapped |
@@ -167,7 +168,7 @@ Exact text. Numbers and names are examples.
 | Warm-up | WARM-UP 1/2 | "Done" with a tick before it | exercise name, "Working sets start at 185", "LB", "REPS" |
 | No program yet | mTOR | "Try again" | "No program yet", "Open mTOR on your iPhone once, near the watch. After that the watch works alone." |
 | Wrist down | REST | none | "1:24", "Next: 185 × 8" |
-| Settings | SETTINGS | "Black", "Light" | title "Look", chip "NOT SYNCED YET", "3 entries wait for your iPhone.", "They send when it is near." With 1 entry: "1 entry waits for your iPhone." |
+| Settings | SETTINGS | "Black", "Light" | title "Look", title "Workout vibration" with the chosen pattern's name under its switch ("One long, three short", "Long, short, long" or "Four even taps"), chip "NOT SYNCED YET", "3 entries wait for your iPhone.", "They send when it is near." With 1 entry: "1 entry waits for your iPhone." |
 | Phone away, today | TODAY | "Start" | chip "NOT SYNCED YET", "2 workouts" |
 | Phone away, done | DONE | "Close" | chip "NOT SYNCED", "Saved on the watch" |
 | Watch face | none | none | the kcal left number over "KCAL" |
@@ -177,6 +178,7 @@ Exact text. Numbers and names are examples.
 - Food: one tap on a meal logs it and shows Meal logged. Meal logged goes back to Food by itself after a few seconds, or on a tap outside Undo. Undo takes the entry off and goes back to Food.
 - Log weight: the crown changes the number by 0.1. Save is the lime button. Double Tap does Save. The Action button does not: watchOS hands it to an app only to start a workout or a dive, and during one.
 - Settings: the chosen half of the switch is white with ink text in Black, ink with white text in Light. The look changes at once. The sun chip and its two lines show only while entries wait; with none waiting, they are not drawn.
+- Workout vibration, on Settings: how the end of a rest feels while a workout session runs. A tap on a pattern plays it at once and keeps it on the watch; a tap on the chosen one plays it again. The first choice is one long and three short. No pattern may feel like two quick taps, which are the Daedalus app's. Without a session the system's notification taps, and its vibration cannot be changed. The pictures of Settings are from before this switch.
 - Watch face: the number is kcal left. The gauge fills aqua as you eat. Round shape: a ring around the number. Corner shape: an arc along the corner with the number inside it. The unfilled part of the gauge is #2A2A2E on a dark face and violet tint on a light face. The plain circles stand for other apps' items. The face itself belongs to Apple, so the Black and Light pictures only show the number on a dark and on a light face.
 
 Not drawn yet: the second ask after "End workout", the Swap choices and the Undo after "Skip set".
