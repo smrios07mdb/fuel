@@ -2636,6 +2636,22 @@ test('the backup carries what was added, and watch entries can be dropped after 
   assert.doesNotMatch(app.screen(), /You brought back older data/);
 });
 
+test('the offer to drop watch entries after older data comes back does not end with age', async () => {
+  const phone = phoneInbox(), app = watchApp(phone);
+  await app.tap('tab', { t: 'settings' });
+  await app.tap('sp', { p: 'backup' });
+  await importFile(app, app.run('madeBackup()'));
+  const restored = app.run('S.replacedAt=Date.now()-90*DAY_MS');
+  await app.tap('sp', { p: 'backup' });
+  assert.match(app.screen(), /data-a="dropWatch">Drop those watch entries/);
+  await app.tap('dropWatch');
+  await app.tap('dropWatch'); // the second tap confirms
+  assert.equal(phone.lastPack().dropBefore, restored);
+  arrive(app, phone, { ...meal('x1', app.run('today()')), at: restored - 60000 });
+  assert.equal(app.json('entries(today())').length, 0);
+  assert.doesNotMatch(app.screen(), /Drop those watch entries/);
+});
+
 test('nothing is added while data is being replaced, so the watch’s entries are not replaced with it', async () => {
   const phone = phoneInbox(), app = watchApp(phone);
   const older = app.run('madeBackup()');

@@ -105,7 +105,7 @@ The watch sends an entry with `transferUserInfo` when it is made. It sends it ag
 | Entry for a slot the program no longer has | goes to `unfit`, as Bring in old data does. Never dropped silently |
 | Entry for a block the phone does not have | kept in the inbox and listed on the Backup screen |
 | Meal names a saved food deleted on the phone | still added: the entry carries its own kcal and grams |
-| Phone restored from an older backup | confirmed watch entries newer than the backup are gone with it. The watch is told to drop its waiting entries only if Sergio says so on the phone: Backup offers it after an import or restore, and the pack then carries `dropBefore`, the time of the restore. Entries made after it are added as usual |
+| Phone restored from an older backup | confirmed watch entries newer than the backup are gone with it. The watch is told to drop its waiting entries only if Sergio says so on the phone: Backup offers it after an import or restore, and keeps offering it until he uses it, however long ago that was. The pack then carries `dropBefore`, the time of the restore. Entries made after it are added as usual |
 | Watch erased or app reinstalled | waiting entries are lost. The watch shows the count that waits, so he can open the phone first |
 | Clocks differ, or he travels | `day` is the watch's local date. Nothing is re-dated |
 | Pack older than the entries the watch already holds | the watch keeps showing its own waiting numbers on top of the pack |

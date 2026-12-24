@@ -1918,7 +1918,7 @@ function addSetEntry(e){ // a set or an unset. The later of the two sides wins
   x.weight=e.weight??null;x.reps=e.reps??null;
   if(fits){
     tickSet(b,x,e.at,e.day);
-    // a set of another exercise means it was swapped on the watch, unless this phone has ticked a later set in the slot
+    // the slot takes the exercise that was lifted, such as after a swap on this phone, unless a later set was ticked here
     const now=exIn(b,k,planned);
     if(now!==exercise&&!b.sets.some(y=>y.done&&y.exercise===now&&y.cycle===cycle&&y.day===d&&y.slot===slot&&y.at>e.at)){
       if(exercise===planned.exercise)delete b.swaps[k];else b.swaps[k]=exercise;
@@ -2102,7 +2102,7 @@ function heldRow({e}){
 }
 function watchSec(){
   if(!window.fuelWatch)return '';
-  const replaced=S.replacedAt&&Date.now()-S.replacedAt<SYNC_KEEP;
+  const replaced=S.replacedAt; // offered until used: the watch keeps what it could not send, however old
   if(!heldEntries.length&&!replaced)return '';
   const groups=Object.keys(HELD_WHY).map(why=>{
     const list=heldEntries.filter(x=>x.why===why);if(!list.length)return '';
