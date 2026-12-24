@@ -187,7 +187,7 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
         }
     }
 
-    /// One day of the Body tab.
+    /// One day of Today.
     private func readBodyDay(_ day: String) {
         Task {
             let folder = folder
@@ -198,7 +198,7 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
         }
     }
 
-    /// The week view of the Body tab, over a week, a month or 6 months.
+    /// The week view behind Today, over a week, a month or 6 months.
     private func readBodyWeek(_ span: String) {
         Task {
             let folder = folder

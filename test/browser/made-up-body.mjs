@@ -65,19 +65,19 @@ export const habits = {
 };
 // The week of the picture docs/body/week.png, ending on day `k`.
 export const bodyWeek = (k, more = {}) => ({
-  ok: true, span: 'week', title: 'Ready dipped after two hard days and was back by Tuesday.',
+  ok: true, span: 'week', title: 'ATP dipped after two hard days and was back by Tuesday.',
   marks: [[58, 8.6], [66, 14.8, true], [44, 16.2, true], [31, 4.6], [64, 6.8], [77, 11.1, true], [72, 12.6, true]]
     .map(([ready, load, lift], i) => mark(addDays(k, i - 6), ready, load, lift)),
   habits, ...more,
 });
 export const bodyMonth = (k, more = {}) => ({
-  ok: true, span: 'month', title: 'Ready dipped most after two hard days from Jan 1 and was back by Jan 5.',
+  ok: true, span: 'month', title: 'ATP dipped most after two hard days from Jan 1 and was back by Jan 5.',
   marks: Array.from({ length: 30 }, (_, i) =>
     mark(addDays(k, i - 29), i === 18 ? 29 : 52 + (i * 7) % 26, 3 + (i * 13) % 70 / 5, i % 3 === 0)),
   habits, ...more,
 });
 export const bodyHalf = (k, more = {}) => ({
-  ok: true, span: 'half', title: 'Ready rose from about 52 to about 66 since Jul 18.',
+  ok: true, span: 'half', title: 'ATP rose from about 52 to about 66 since Jul 18.',
   marks: Array.from({ length: 26 }, (_, i) =>
     ({ ...mark(addDays(k, (i - 25) * 7 - 6), 48 + Math.round(i * .8) + (i * 5) % 7, 7 + (i * 3) % 4 * 2 + .4), to: addDays(k, (i - 25) * 7) })),
   habits, ...more,

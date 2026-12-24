@@ -1,6 +1,6 @@
 import Foundation
 
-/// One day of the Body tab, worked out here so that the page works out none of it (`docs/body.md`): the three
+/// One day of Today, worked out here so that the page works out none of it (`docs/body.md`): the three
 /// scores, each reading against its usual, what made Ready, and tonight's bedtime.
 public enum BodyScreen {
     /// One reading against its usual. Values are rounded as they are shown, so the difference adds up on screen.

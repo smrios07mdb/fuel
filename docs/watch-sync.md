@@ -55,7 +55,7 @@ The scores are worked out in Swift from the readings on the phone, so the app ad
 - `learning`: true while Ready has too few nights to judge one by.
 - `rmssd`: his usual heart rate variability (RMSSD) `{mean, low, high}` from the 30 days before, by the rules in `docs/body.md`. The reading itself is not in the pack: the watch reads that from its own Apple Health. Older builds sent `hrv`, the usual of SDNN, another measure. Neither side reads the other's.
 - `resting`: `{day, value, daily}`, the newest resting heart rate. `daily` is true when it is Apple's value for the day.
-- `off`: true while Show Body is off on the phone. The three scores, `learning`, `why` and `warnings` are then left out. It is sent also when there are no readings at all.
+- `off`: true while Apple Health is not connected on the phone. The three scores, `learning`, `why` and `warnings` are then left out. It is sent also when there are no readings at all.
 
 With no readings, `body` still holds `day`, so the watch can tell a phone that has nothing from one that was not opened today.
 

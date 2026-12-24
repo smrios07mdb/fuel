@@ -87,7 +87,7 @@ for (const [name, way] of Object.entries(WAYS)) {
       .toEqual([newCopy, 'pre-2', 'pre-3'].sort());
     const copy = await page.evaluate(k => snapList().then(all => all.find(x => x.k === k)), newCopy);
     expect(Object.values(JSON.parse(copy.data).log)[0].entries).toHaveLength(1);
-    await tab(page, 'Today');
+    await tab(page, 'Foods');
     await expect(entry(page)).toHaveCount(0);
 
     await page.locator('#toast').getByRole('button', { name: 'Undo' }).click();
@@ -154,6 +154,6 @@ test('with no safety copy, the replace button is off until Back up now has worke
   expect((await page.evaluate(() => window.testShared)).name).toBe('mtor-backup-2030-01-15.json');
   await button(page, 'Erase all data').click();
   await expect(sheet(page)).toBeHidden();
-  await tab(page, 'Today');
+  await tab(page, 'Foods');
   await expect(entry(page)).toHaveCount(0);
 });

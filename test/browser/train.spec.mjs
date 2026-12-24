@@ -1,7 +1,7 @@
 // The Train tab: pick a cycle and day, and log sets. Both programs here are made up.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { test, expect, setUpPhone, tab } from './phone.mjs';
+import { test, expect, setUpPhone, tab, GEAR } from './phone.mjs';
 
 const read = name => readFileSync(new URL(name, import.meta.url), 'utf8');
 const FIRST = read('made-up-program.json'), SECOND = read('made-up-program-2.json');
@@ -164,13 +164,14 @@ test('the screen stays on a finished day, then opens on the next one', async ({ 
 
 test('Settings opens from the gear, and every Settings screen is there', async ({ context }) => {
   const page = await setUpPhone(context);
-  await expect(page.locator('nav').getByRole('button')).toHaveText([/^Today/, 'Foods', '', 'Train', 'Progress']);
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  // the website has no Today, so the gear is on Foods
+  await expect(page.locator('nav').getByRole('button')).toHaveText(['Foods', '', 'Train', 'Progress']);
+  await page.getByRole('button', { name: GEAR }).click();
   for (const name of ['Targets', 'Profile', 'Training program', 'Apple Health', 'Log by chat', 'USDA food search', 'Backup']) {
     await page.locator('#app button.row', { hasText: name }).click();
     await expect(title(page)).toHaveText(name);
     await page.getByRole('button', { name: '‹ Settings' }).click();
   }
-  await page.getByRole('button', { name: '‹ Today' }).click();
-  await expect(page.locator('#sum')).toBeVisible();
+  await page.getByRole('button', { name: '‹ Foods' }).click();
+  await expect(page.locator('#ffigs')).toBeVisible();
 });

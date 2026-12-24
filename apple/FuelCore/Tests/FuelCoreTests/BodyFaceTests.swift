@@ -149,7 +149,7 @@ private func plain(_ text: String?) -> String? { text?.replacingOccurrences(of: 
                 let watch = try WatchStore(folder: folder, now: noon)
                 try watch.receive(.pack(Wire.adding(body, to: fixture())), now: noon)
                 let face = BodyFace.timeline(folder: folder, now: noon, timeZone: utc)[0]
-                #expect(face.block == .init(title: "Scores are off", line: "Turn on Show Body on your iPhone."))
+                #expect(face.block == .init(title: "Scores are off", line: "Connect Apple Health on your iPhone."))
                 #expect(face.ready == .unknown)
             }
         }

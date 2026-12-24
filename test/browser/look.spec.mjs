@@ -105,8 +105,9 @@ async function phone(context, { data = true } = {}) {
 }
 const PROGRAM = readFileSync(new URL('made-up-program.json', import.meta.url), 'utf8');
 
+// The website: Foods, Train and Progress, with Settings behind the gear on Foods. Today is the iPhone app's, below.
 async function everyTab(page) {
-  await check(page, 'Today');
+  await check(page, 'Foods, as it opens');
   await tab(page, 'Foods');
   await check(page, 'Foods, today');
   await page.getByRole('button', { name: 'Carbs and fat' }).click();
@@ -144,7 +145,7 @@ async function everyTab(page) {
     await page.evaluate(id => { A.sp({ p: id }); document.querySelectorAll('details').forEach(d => { d.open = true; }); }, id);
     await check(page, 'Settings, ' + id);
   }
-  await tab(page, 'Today');
+  await tab(page, 'Foods');
 }
 
 test('every tab can be read and fits a 375 wide phone', async ({ context }) => {
@@ -155,9 +156,10 @@ test('every tab can be read and fits a 375 wide phone', async ({ context }) => {
   await savedFoods(page);
   await page.getByRole('button', { name: /^Meals ·/ }).click();
   await check(page, 'Foods, meals');
-  await tab(page, 'Today');
-  await page.locator('button.row.grp').first().click();
-  await check(page, 'Today, a meal opened');
+  await tab(page, 'Foods');
+  await page.locator('#fmeals button.meal').first().click();
+  await page.locator('.mealin button.row.grp').first().click();
+  await check(page, 'Foods, a group opened');
   await page.getByRole('button', { name: 'Previous day' }).click();
   await check(page, 'a past day');
 });
@@ -192,23 +194,20 @@ test('an empty phone reads and fits too', async ({ context }) => {
   await everyTab(await phone(context, { data: false }));
 });
 
-test('over target, the save bar, a message and the pinned line can be read', async ({ context }) => {
+test('over target, the save bar and a message can be read', async ({ context }) => {
   const page = await phone(context);
   await page.evaluate(() => {
     S.log['2030-01-15'].entries.push(mkEntry(S.foods[0], 900, 'Dinner'));
     S.log['2030-01-14'].entries.push(mkEntry(S.foods[0], 4000, 'Dinner')); // the week goes over as well
     render();
   });
-  await expect(page.locator('.heroblock .chip.coral')).toHaveText('over');
-  await check(page, 'Today, over target');
-  await page.evaluate(() => A.goWeek({ k: '2030-01-15' }));
+  await expect(page.locator('#ffigs')).toContainText('kcal over');
+  await check(page, 'Foods, over target');
+  await page.evaluate(() => A.go({ t: 'progress', v: 'week' }));
   await check(page, 'the week with a day over target');
-  await tab(page, 'Today');
+  await tab(page, 'Foods');
   await page.evaluate(() => { save.ok = false; showBar(); toast('Entry saved', () => {}); });
   await check(page, 'the save bar and a message');
-  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  await expect(page.locator('#pin')).toHaveClass('on');
-  await check(page, 'the pinned line', '#pin');
 });
 
 test('every sheet can be read and fits', async ({ context }) => {
@@ -240,25 +239,25 @@ test('every sheet can be read and fits', async ({ context }) => {
   }
 });
 
-// The Body tab is only in the iPhone app, so the test stands in for the app. A phone 390 wide, and a smaller one.
-test('Body, Ready opened and their states can be read and fit', async ({ context }) => {
+// Today is only in the iPhone app, so the test stands in for the app. A phone 390 wide, and a smaller one.
+test('Today, Ready opened and their states can be read and fit', async ({ context }) => {
   const { page, answer, answerWeek } = await bodyPhone(context);
   for (const width of [390, 375]) {
     await page.setViewportSize({ width, height: 812 });
     await page.evaluate(() => {
       S.log['2030-01-15'] = { entries: [mkEntry(S.foods[0], 400, 'Lunch')] };
       save();
-      A.tab({ t: 'body' });
+      A.tab({ t: 'today' });
       document.querySelector('#toast').classList.remove('on');
     });
-    await check(page, 'Body, reading');
+    await check(page, 'Today, reading');
     for (const [name, day] of [['a full day', bodyDay], ['learning', learningDay], ['no readings', emptyDay]]) {
       await answer(day('2030-01-15'));
-      await check(page, `Body, ${name}, ${width} wide`);
+      await check(page, `Today, ${name}, ${width} wide`);
       if (name === 'no readings') continue;
       await page.evaluate(() => A.readyOpen());
-      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ready');
-      await check(page, `Ready, ${name}, ${width} wide`);
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('ATP');
+      await check(page, `ATP, ${name}, ${width} wide`);
       await page.evaluate(() => A.readyClose());
     }
     await answer(bodyDay('2030-01-15'));
@@ -267,15 +266,15 @@ test('Body, Ready opened and their states can be read and fit', async ({ context
     for (const [span, reply] of [['week', bodyWeek], ['month', bodyMonth], ['half', bodyHalf], ['week', k => bodyWeek(k, { habits: none })]]) {
       await page.evaluate(s => A.bodySpan({ s }), span);
       await answerWeek(reply('2030-01-15'));
-      await check(page, `Body, ${span}, ${width} wide`);
+      await check(page, `This week, ${span}, ${width} wide`);
     }
     await page.evaluate(() => A.bodyWeekClose());
     await page.evaluate(() => A.bodyEdit());
-    await check(page, 'Numbers sheet', '#sheet');
+    await check(page, 'Health today sheet', '#sheet');
     await page.evaluate(() => closeSheet());
-    await page.evaluate(() => { ui.tab = 'settings'; ui.sp = 'health'; render(); });
-    await expect(page.getByRole('switch', { name: 'Show Body' })).toBeVisible();
-    await check(page, 'Settings, Apple Health with Show Body');
+    await page.evaluate(() => A.tab({ t: 'settings' }));
+    await expect(page.getByRole('heading', { name: 'Things to check' })).toBeVisible();
+    await check(page, 'Settings with things to check');
   }
 });
 

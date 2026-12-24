@@ -57,13 +57,22 @@ export async function setUpPhone(context, { at, html } = {}) {
 }
 
 const navTo = (page, name) => page.locator('nav').getByRole('button', { name }).click();
-// Settings has no tab: it opens from the gear at the top of Today.
+// The gear's name carries the count of things to check.
+export const GEAR = /^Settings(,|$)/;
+// Settings has no tab: it opens from the gear at the top of Today, and of Foods on the website, which has no Today.
 export async function tab(page, name) {
   if (name !== 'Settings') return navTo(page, name);
-  await navTo(page, 'Today');
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await navTo(page, await page.locator('nav button[data-t="today"]').isVisible() ? 'Today' : 'Foods');
+  await page.getByRole('button', { name: GEAR }).click();
 }
-export const entry = page => page.locator('button.row', { hasText: 'Test stew' });
+// A row on Foods that holds the made-up lunch: its meal, and once that is opened, the entry too.
+export const entry = page => page.locator('#app button.row', { hasText: 'Test stew' });
+export const entries = page => page.locator('#fmeals button.meal', { hasText: 'Test stew' });
+// Opens a meal on Foods, to show what is in it.
+export async function openMeal(page, slot) {
+  const meal = page.locator('#fmeals button.meal', { has: page.locator('.nm', { hasText: slot }) });
+  if (await meal.getAttribute('aria-expanded') !== 'true') await meal.click();
+}
 
 // The saved ingredients and meals, on the other half of Foods.
 export async function savedFoods(page) {
@@ -101,17 +110,19 @@ export const fill = (page, day) => page.evaluate(day => {
   render();
 }, day);
 
-// Logs one made-up lunch of 400 kcal by pasting it.
+// Logs one made-up lunch of 400 kcal by pasting it, from Foods.
 export async function pasteLine(page) {
   await page.evaluate(line => { window.testClipboard = line; }, LINE);
-  await page.getByRole('button', { name: 'Paste', exact: true }).first().click();
+  const paste = page.locator('#app').getByRole('button', { name: 'Paste a meal', exact: true });
+  if (!await paste.isVisible()) await tab(page, 'Foods');
+  await paste.click();
   await page.getByRole('button', { name: 'Add 1 item · 400 kcal' }).click();
 }
 
-// The iPhone app with its Body tab, on made-up data: the real apple/Phone/bridge.js, and the test as the phone. It
-// keeps the files in the page's storage, and notes each day and each week view the page asks for. `answer` sends a day
-// back, and `answerWeek` a week view.
-export async function bodyPhone(context, { on = true } = {}) {
+// The iPhone app, which has Today, on made-up data: the real apple/Phone/bridge.js, and the test as the phone. It
+// notes each day and each week view the page asks for. `answer` sends a day back, and `answerWeek` a week view.
+// `health: false` for a phone that has not connected Apple Health.
+export async function bodyPhone(context, { health = true, at } = {}) {
   const asked = [], spans = [];
   context.on('dialog', dialog => {
     const { fuel, day, span } = JSON.parse(dialog.message());
@@ -121,11 +132,8 @@ export async function bodyPhone(context, { on = true } = {}) {
     return dialog.accept(JSON.stringify(reply)).catch(() => {});
   });
   await context.addInitScript({ path: fileURLToPath(new URL('apple/Phone/bridge.js', ROOT)) });
-  await context.addInitScript(on => {
-    localStorage.setItem('fuel.health', '1');
-    if (on) localStorage.setItem('fuel.body', '1');
-  }, on);
-  const page = await setUpPhone(context);
+  if (health) await context.addInitScript(() => localStorage.setItem('fuel.health', '1'));
+  const page = await setUpPhone(context, { at });
   const answer = day => page.evaluate(text => window.fuelBody(text), JSON.stringify(day));
   const answerWeek = reply => page.evaluate(text => window.fuelBodyWeek(text), JSON.stringify(reply));
   return { page, asked, spans, answer, answerWeek };

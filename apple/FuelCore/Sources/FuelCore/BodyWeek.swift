@@ -1,6 +1,6 @@
 import Foundation
 
-/// The week view of the Body tab (`docs/body.md`): Ready and Load over a week, a month or 6 months, one sentence
+/// The week view behind Today (`docs/body.md`): Ready and Load over a week, a month or 6 months, one sentence
 /// that says what stands out, and what helps or hurts. The page draws it and works out none of it.
 public enum BodyWeek {
     public enum Span: String, Codable, Sendable { case week, month, half }
@@ -140,11 +140,11 @@ public enum BodyWeek {
                 back.map { $0 == marks.count - 1 ? " and is back today" : " and was back by \(day($0))" }
                 ?? (later.isEmpty ? "" : " and is not back yet")
             if span == .week {
-                return "Ready dipped after \(best.hardDays == 1 ? "a hard day" : "\(word(best.hardDays)) hard days")\(ending)."
+                return "\(BodyScores.name) dipped after \(best.hardDays == 1 ? "a hard day" : "\(word(best.hardDays)) hard days")\(ending)."
             }
             return best.hardDays == 1
-                ? "Ready dipped most after a hard day on \(day(best.start))\(ending)."
-                : "Ready dipped most after \(word(best.hardDays)) hard days from \(day(best.start))\(ending)."
+                ? "\(BodyScores.name) dipped most after a hard day on \(day(best.start))\(ending)."
+                : "\(BodyScores.name) dipped most after \(word(best.hardDays)) hard days from \(day(best.start))\(ending)."
         }
 
         /// The first third against the last third, each of 3 marks or more.
@@ -156,12 +156,12 @@ public enum BodyWeek {
                 abs(last - first) >= settings.week.trendPoints
             else { return nil }
             let since = span == .week ? "over the week" : "since \(day(known[0].at))"
-            return "Ready \(last > first ? "rose" : "fell") from about \(Int(first)) to about \(Int(last)) \(since)."
+            return "\(BodyScores.name) \(last > first ? "rose" : "fell") from about \(Int(first)) to about \(Int(last)) \(since)."
         }
 
         var allGo: String? {
             guard let go = settings.ready.bands.first?.word, marks.allSatisfy({ $0.band == go }) else { return nil }
-            return "Ready said \(go) every morning this week."
+            return "\(BodyScores.name) said \(go) every morning this week."
         }
 
         var low: String? {
@@ -173,7 +173,7 @@ public enum BodyWeek {
             let when = low.at == marks.count - 1 ? (span == .half ? "this week" : "today")
                 : span == .half ? "in the week of \(day(low.at))" : "on \(day(low.at))"
             let rest = span == .half ? "in the other weeks" : "on the other days"
-            return "Ready was lowest \(when), at \(Int(low.ready)), against about \(Int(others.rounded())) \(rest)."
+            return "\(BodyScores.name) was lowest \(when), at \(Int(low.ready)), against about \(Int(others.rounded())) \(rest)."
         }
 
         /// Nothing stands out, or there is too little to say it from.
@@ -181,11 +181,11 @@ public enum BodyWeek {
             let each = span == .half ? "week" : "day"
             let known = known
             guard let ready = BodyScores.mean(known.map(\.ready)) else {
-                return "No Ready yet for \(span == .half ? "these weeks" : "these days")."
+                return "No \(BodyScores.name) yet for \(span == .half ? "these weeks" : "these days")."
             }
-            if known.count < 4 { return "Ready has a number on \(known.count) \(each)\(known.count == 1 ? "" : "s") so far." }
+            if known.count < 4 { return "\(BodyScores.name) has a number on \(known.count) \(each)\(known.count == 1 ? "" : "s") so far." }
             let load = BodyScores.mean(marks.compactMap(\.load)).map { String(format: " and Load %.1f", $0) } ?? ""
-            return "Ready averaged \(Int(ready.rounded()))\(load). No \(each) stands out."
+            return "\(BodyScores.name) averaged \(Int(ready.rounded()))\(load). No \(each) stands out."
         }
 
         private func word(_ count: Int) -> String {

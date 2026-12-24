@@ -27,12 +27,12 @@
   window.fuelWatch={
     waiting:()=>sync('waiting').entries,
     added(ids){sync('added',{ids})},
-    // the app adds Sleep, Ready and Load to it. scores: false while Show Body is off, and then it leaves them out
+    // the app adds Sleep, Ready and Load to it. scores: false while Apple Health is not connected, and then it leaves them out
     pack(text,scores){sync('pack',{pack:text,scores:!!scores})},
   };
   /* Apple Health (apple/Phone/Health). A read or a write takes a while, so these only start it: the app answers later
      by calling window.fuelHealthRead or window.fuelHealthWritten. The scores come the same way, to window.fuelScores,
-     and window.fuelScoresChanged says that there are newer readings to work them out from. One day of the Body tab
+     and window.fuelScoresChanged says that there are newer readings to work them out from. One day of Today
      comes to window.fuelBody, and its week view ('week', 'month' or 'half') to window.fuelBodyWeek */
   window.fuelHealth={
     read(since){sync('health',{since})},

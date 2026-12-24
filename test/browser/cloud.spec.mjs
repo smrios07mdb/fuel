@@ -43,12 +43,13 @@ test('the first save of the day sends the backup, and it opens with Import backu
   await page.waitForTimeout(1500); // longer than the app waits after a save
   expect(phone.sent).toHaveLength(2);
   // the reminder stays until the upload is done
+  await tab(page, 'Settings');
   await expect(page.locator('#app').getByText('No backup yet.')).toBeVisible();
   await openBackup(page);
   await expect(page.locator('#leadp')).toHaveText('Waiting to upload to iCloud Drive.');
   await arrives({ day: TODAY, uploaded: TODAY });
   await expect(page.locator('#leadp')).toHaveText('Newest copy in iCloud Drive: Jan 15, today.');
-  await tab(page, 'Today');
+  await tab(page, 'Settings');
   await expect(page.locator('#app').getByText('No backup yet.')).toBeHidden();
 
   // another phone, with nothing on it, takes the copy in
@@ -79,5 +80,6 @@ test('with iCloud off the app saves, and Backup says why nothing was copied', as
 test('the uploaded copy the app remembers keeps the reminder off from the start', async ({ context }) => {
   const { page } = await openApp(context, '2030-01-14');
   await pasteLine(page);
+  await tab(page, 'Settings');
   await expect(page.locator('#app').getByText('No backup yet.')).toBeHidden();
 });
