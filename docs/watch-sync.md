@@ -12,6 +12,7 @@ Changing any of these strands data that is already on the phone or watch. This i
 | iPhone bundle id | `io.github.smrios07mdb.fuel` | a new id is a new app with an empty data folder and new Health permissions |
 | Watch and widget ids | `io.github.smrios07mdb.fuel.watchkitapp`, `io.github.smrios07mdb.fuel.watchkitapp.widget` | same |
 | App group | `group.io.github.smrios07mdb.fuel` | the watch face reads the watch app's data through it |
+| iCloud container | `iCloud.io.github.smrios07mdb.fuel` | the daily copies of the backup are in it |
 | Signing team | the paid team | another team cannot update the installed app: it must be deleted first, and its data goes with it |
 | Page address in the app | `fuel://app/` | snapshots and kept originals (IndexedDB) belong to this address |
 | Data file and key | `fuel.json`, `fuel.v1` | read by every version |

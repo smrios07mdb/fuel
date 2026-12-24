@@ -124,6 +124,28 @@ The one file holds your food, weight and training, including your programs. Keep
 
 To restore it, or to move to another phone, open Backup and tap **Import backup**. mTOR shows the counts before and after, and asks before it replaces anything.
 
+### The daily copy in iCloud Drive
+
+The iPhone app also makes this file by itself, at the first save of each day. It is in Files, under iCloud Drive, in the mTOR folder, as `fuel-backup-<date>.json`.
+
+- It keeps the newest 14 copies, and one from each of the last 6 months with a copy. Other files in the folder are left alone.
+- When a new copy has fewer logged days than the one before, nothing is removed and Backup says so.
+- Backup shows the newest copy that finished uploading. The reminder on Today stops while that copy is under 2 days old.
+
+The web app makes no such copy.
+
+#### iCloud, once
+
+The app needs its iCloud container on your developer account. Do this once, before the first install with it:
+
+1. Run `xcodegen generate --spec apple/project.yml`, then open `apple/Fuel.xcodeproj` in Xcode.
+2. Choose the **Fuel** target, then **Signing & Capabilities**, and pick your team.
+3. Under **iCloud**, check that `iCloud.io.github.smrios07mdb.fuel` is ticked and not red. If it is red, click the reload button under the list.
+
+The container can never be renamed or deleted.
+
+If you made the TestFlight profiles before this step, make the iPhone one again: on [the profiles page](https://developer.apple.com/account/resources/profiles/list), edit it, save and download it. Put it in the `PROFILE_PHONE` secret, as in step 8 under [Updates by TestFlight](#updates-by-testflight). Without this, the upload fails. Profiles made after this step need nothing more.
+
 ## Updates and the way back
 
 This is about the web app. For the iPhone and watch apps, see [Updates by TestFlight](#updates-by-testflight).

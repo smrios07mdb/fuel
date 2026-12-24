@@ -58,8 +58,9 @@ function memoryDb() {
 }
 
 // Opens the app. Passing the same storage again is a reload on the same phone. Give fuelFiles for the iPhone app,
-// where the data is in files on the phone, fuelWatch, where the watch's entries wait, and fuelHealth, which reads Apple Health.
-function openApp(localStorage = memoryStorage(), indexedDB = undefined, fuelFiles = undefined, fuelWatch = undefined, fuelHealth = undefined) {
+// where the data is in files on the phone, fuelWatch, where the watch's entries wait, and fuelHealth, which reads Apple Health,
+// and fuelCloud, which keeps the daily copy in iCloud Drive.
+function openApp(localStorage = memoryStorage(), indexedDB = undefined, fuelFiles = undefined, fuelWatch = undefined, fuelHealth = undefined, fuelCloud = undefined) {
   const listeners = {}, elements = new Map(), app = { localStorage, clipboard: '', shared: null, reading: null };
   const element = () => {
     const classes = new Set();
@@ -89,7 +90,7 @@ function openApp(localStorage = memoryStorage(), indexedDB = undefined, fuelFile
       hidden: false, body: element(), querySelector: find, querySelectorAll: () => [], createElement: element,
       addEventListener: (type, fn) => (listeners[type] ||= []).push(fn),
     },
-    window: { scrollTo() {}, ...(fuelFiles && { fuelFiles }), ...(fuelWatch && { fuelWatch }), ...(fuelHealth && { fuelHealth }) },
+    window: { scrollTo() {}, ...(fuelFiles && { fuelFiles }), ...(fuelWatch && { fuelWatch }), ...(fuelHealth && { fuelHealth }), ...(fuelCloud && { fuelCloud }) },
     location: { protocol: 'file:' },
     navigator: {
       clipboard: { readText: async () => app.clipboard },
@@ -2592,6 +2593,123 @@ test('a backup or snapshot is read with every v up to the one this page writes, 
   for (const bad of [newest + 1, 0, 1.5, '1']) assert.equal(read(bad), false, `v:${bad}`);
 });
 
+/* ---------- the daily copy in iCloud Drive ---------- */
+// The iPhone app gives the page window.fuelCloud. apple/FuelCore tests the folder and the files. All data is made up.
+function cloudPhone(last = null) {
+  const phone = { sent: [], checks: 0 };
+  phone.cloud = { last: () => last, check() { phone.checks++; }, copy(day, text) { phone.sent.push({ day, text }); } };
+  return phone;
+}
+function openCloud(phone = cloudPhone(), storage = memoryStorage()) {
+  const app = openApp(storage, undefined, undefined, undefined, undefined, phone.cloud);
+  app.arrives = status => app.run(`window.fuelCloudStatus(${JSON.stringify(JSON.stringify({ waiting: false, fewer: false, ...status }))})`);
+  return app;
+}
+const logSomething = app => logByPaste(app, 'Lunch | Test stew | 300 g | kcal=400 p=30 c=40 f=12');
+const ago = (app, n) => app.run(`addDays(today(), -${n})`);
+const reminded = app => /data-a="snooze"/.test(app.screen());
+async function backupScreen(app) {
+  await app.tap('tab', { t: 'settings' });
+  await app.tap('sp', { p: 'backup' });
+  return app.screen();
+}
+const leadOf = app => app.run(`backupText()`);
+
+test('the first save of a day sends one copy to iCloud Drive, and a second save sends none', async () => {
+  const phone = cloudPhone(), app = openCloud(phone);
+  await logSomething(app);
+  app.run('dailyCopy()'); // the app's timer
+  assert.equal(phone.sent.length, 0, 'not before the app has looked in the folder');
+  app.arrives({});
+  assert.equal(phone.sent.length, 1);
+  assert.equal(phone.sent[0].day, app.run('today()'));
+  app.arrives({ day: phone.sent[0].day, waiting: true });
+  app.run('S.targets.p = 200; save(); dailyCopy()');
+  assert.equal(phone.sent.length, 1);
+  assert.equal(app.run('S.meta.lastBackup'), 0, 'the date of Back up now is not the copy’s');
+  assert.ok(JSON.parse(phone.sent[0].text).meta.lastBackup > 0, 'the file carries its own age');
+});
+
+test('a copy made for iCloud Drive opens with Import backup and the counts match', async () => {
+  const phone = cloudPhone(), app = openCloud(phone);
+  await logSomething(app);
+  app.run('S.weights[today()] = 80; save()');
+  app.arrives({});
+  const other = openApp();
+  await importFile(other, phone.sent[0].text);
+  const counts = a => a.json('COUNTS.map(([name, n]) => [name, n(S)])');
+  assert.deepEqual(counts(other), counts(app));
+});
+
+test('a copy whose counts do not match is not sent, and the warning shows', async () => {
+  const phone = cloudPhone(), app = openCloud(phone);
+  await logSomething(app);
+  app.run('readData = () => null'); // the read-back fails
+  app.arrives({});
+  assert.equal(phone.sent.length, 0);
+  assert.match(text(app, '#toast'), /the file did not match this phone/);
+  assert.match(leadOf(app), /^Not copied to iCloud Drive\. No backup was made/);
+});
+
+test('the Today reminder stops only while an uploaded copy is under 2 days old', async () => {
+  const app = openCloud();
+  await logSomething(app);
+  await app.tap('tab', { t: 'today' });
+  app.arrives({});
+  assert.ok(reminded(app), 'no copy');
+  app.arrives({ day: ago(app, 0), waiting: true });
+  assert.ok(reminded(app), 'a copy not yet uploaded');
+  app.arrives({ day: ago(app, 0), problem: 'full' });
+  assert.ok(reminded(app), 'a failed upload');
+  for (const [days, on] of [[0, false], [1, false], [2, true]]) {
+    app.arrives({ day: ago(app, days), uploaded: ago(app, days) });
+    app.run('render()');
+    assert.equal(reminded(app), on, `uploaded ${days} days ago`);
+  }
+});
+
+test('the copy last seen uploaded keeps the reminder off as the app opens', async () => {
+  const storage = memoryStorage(), first = openCloud(cloudPhone(), storage);
+  await logSomething(first);
+  const phone = cloudPhone(first.run('today()')), app = openCloud(phone, storage);
+  await app.tap('tab', { t: 'today' });
+  assert.ok(!reminded(app));
+  assert.equal(phone.checks, 1, 'and it looks again');
+});
+
+test('the Backup screen says where the copy stands, and the app saves with iCloud off', async () => {
+  const storage = memoryStorage(), phone = cloudPhone(), app = openCloud(phone, storage);
+  app.arrives({ problem: 'off' });
+  await logSomething(app);
+  app.run('dailyCopy()');
+  assert.equal(phone.sent.length, 0);
+  assert.equal(Object.keys(JSON.parse(storage.getItem('fuel.v1')).log).length, 1, 'saved');
+  assert.match(await backupScreen(app), /Not copied to iCloud Drive\. iCloud Drive is off for mTOR\./);
+
+  app.arrives({ day: ago(app, 0), uploaded: ago(app, 3), waiting: true });
+  assert.equal(leadOf(app), 'Waiting to upload to iCloud Drive.');
+  assert.match(text(app, '#cloudsec'), /Newest copy in iCloud Drive: .*3 days ago\./);
+
+  for (const [problem, reason] of [['full', 'storage is full'], ['unreachable', 'cannot be reached'],
+    ['write', 'could not be written'], ['upload', 'did not take the upload']]) {
+    app.arrives({ day: ago(app, 0), problem });
+    assert.match(leadOf(app), new RegExp(`^Not copied to iCloud Drive\\. .*${reason}`), problem);
+  }
+
+  app.arrives({ day: ago(app, 0), uploaded: ago(app, 0), fewer: true });
+  assert.match(leadOf(app), /^Newest copy in iCloud Drive: .*today\.$/);
+  assert.match(text(app, '#cloudsec'), /fewer logged days than the one before\. All older copies were kept\./);
+});
+
+test('in a browser nothing is said about iCloud Drive copies', async () => {
+  const app = openApp();
+  await logSomething(app);
+  const screen = await backupScreen(app);
+  assert.match(screen, /Your data lives only on this phone\./);
+  assert.match(screen, /No backup file yet\./);
+  assert.doesNotMatch(screen, /Newest copy|Waiting to upload|Not copied/);
+});
+
 /* ---------- names that never change ---------- */
 // docs/watch-sync.md holds the one list. An app with another id, group, address or file name starts with no data.
 function frozen(name) {
@@ -2638,6 +2756,11 @@ test('the names that never change are the same in the code as in docs/watch-sync
   check('Watch face part kind for HRV', face + 'HRVFace.swift', /let kind = "([^"]*)"/g, [hrv]);
   check('Watch face part kind for Ready', face + 'BodyFace.swift', /readyKind = "([^"]*)"/g, [ready]);
   check('Watch face part kind for Load', face + 'BodyFace.swift', /loadKind = "([^"]*)"/g, [load]);
+
+  const cloud = frozen('iCloud container');
+  check('iCloud container', 'apple/Config/Phone.entitlements', /<string>(iCloud\.[^<]*)<\/string>/g, [...cloud, ...cloud]);
+  check('iCloud container', 'apple/Config/Phone-Info.plist', /<key>(iCloud\.[^<]*)<\/key>/g, cloud);
+  check('iCloud container', 'apple/FuelCore/Sources/FuelCore/CloudCopies.swift', /containerID = "([^"]*)"/g, cloud);
 
   const [backup, program] = frozen('File formats');
   check('Backup format', 'index.html', /BACKUP_FORMAT='([^']*)'/g, [backup]);

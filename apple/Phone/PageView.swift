@@ -57,6 +57,7 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
     private let link = PhoneLink.shared
     private let health = BodyReads.shared
     private let written = HealthStore()
+    private lazy var cloud = CloudDrive(folder: folder)
     /// The write under way. The next one waits for it, so the list of what was written has one writer.
     private var writing: Task<Void, Never>?
     private weak var view: WKWebView?
@@ -72,6 +73,8 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
         let since: String?
         let write: HealthWrite.Request?
         let day: String?
+        /// The backup file, for the day's copy in iCloud Drive.
+        let text: String?
         /// How far back the week view of Body goes.
         let span: String?
     }
@@ -79,6 +82,11 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
     private struct LastRead: Encodable {
         var ok = true
         let read: BodyStore.Progress?
+    }
+
+    private struct LastCopy: Encodable {
+        var ok = true
+        let uploaded: String?
     }
 
     private struct Entries: Encodable {
@@ -135,6 +143,18 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
         case "healthWrite":
             guard let write = call.write else { return #"{"ok":false}"# }
             writeHealth(write)
+            return #"{"ok":true}"#
+        case "cloudLast":
+            guard let reply = try? JSONEncoder().encode(LastCopy(uploaded: cloud.lastUploaded())) else {
+                return #"{"ok":false}"#
+            }
+            return String(decoding: reply, as: UTF8.self)
+        case "cloudCheck":
+            Task { await tell("fuelCloudStatus", await cloud.status()) }
+            return #"{"ok":true}"#
+        case "cloudCopy":
+            guard let text = call.text, let day = call.day else { return #"{"ok":false}"# }
+            Task { await tell("fuelCloudStatus", await cloud.copy(text, day: day)) }
             return #"{"ok":true}"#
         default:
             return nil
