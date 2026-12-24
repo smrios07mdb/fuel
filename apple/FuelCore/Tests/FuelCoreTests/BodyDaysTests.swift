@@ -154,6 +154,27 @@ private let hour = 3600.0
         }
     }
 
+    /// Active and resting energy are two reads, and Apple Health can fail on a day for one of them only.
+    @Test(arguments: [true, false]) func aDayThatOneEnergyReadFailsOnHasNoBurn(activeFails: Bool) async throws {
+        struct Broken: Error {}
+        var missed = Set<Date>()
+        var totals: [(start: Date, value: Double)] = []
+        for (value, fails) in [(30.0, activeFails), (70.0, !activeFails)] {
+            totals += try await InParts.read(
+                at(sun)..<at(wed), calendar: calendar, splits: { $0 is Broken },
+                skipped: { day, _ in missed.insert(day) }
+            ) { part in
+                if fails && part.contains(at(mon)) { throw Broken() }
+                return [sun, mon, tue].map { (start: at($0, 9), value: value) }.filter { part.contains($0.start) }
+            }
+        }
+        var read = BodyDays.Readings()
+        read.energy = BodyDays.energy(totals, missed: missed, calendar: calendar)
+        let got = days(read)
+        #expect(got.map(\.k) == [sun, tue])
+        #expect(got.map(\.burn) == [100, 100])
+    }
+
     @Test func eachMinuteHasOneHeartRate() {
         var read = BodyDays.Readings()
         read.heart = [
