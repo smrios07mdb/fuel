@@ -3776,6 +3776,7 @@ async function swapPhone() {
 test('the pack offers for each exercise what the swap sheet offers, in its order, with each one’s last weight and reps', async () => {
   const app = await swapPhone();
   await app.tap('tab', { t: 'train' });
+  await app.tap('trSheet', { s: '0' });
   await app.tap('trSwap', { s: '0' });
   const offered = sheetChoices(app);
   assert.equal(offered.length, 4);
@@ -3796,6 +3797,7 @@ test('each swap choice is the slot as the page fills it after that swap, without
   const before = packedSlot(app), choice = before.swaps.find(c => c.exercise === 'ladle-press');
   assert.equal(before.rows.length, 2);
   await app.tap('tab', { t: 'train' });
+  await app.tap('trSheet', { s: '0' });
   await app.tap('trSwap', { s: '0' });
   await app.tap('trSwapTo', { id: 'ladle-press' });
   const after = packedSlot(app);
@@ -3807,6 +3809,7 @@ test('each swap choice is the slot as the page fills it after that swap, without
 test('a slot that holds another exercise offers the programmed one first', async () => {
   const app = await swapPhone();
   await app.tap('tab', { t: 'train' });
+  await app.tap('trSheet', { s: '0' });
   await app.tap('trSwap', { s: '0' });
   await app.tap('trSwapTo', { id: 'ladle-press' });
   const slot = packedSlot(app);
