@@ -2734,6 +2734,61 @@ test('the face part tracks are drawn in the colours docs/body.md names for them'
   for (const [value, track] of dials) assert.equal(track, value === '960' ? kcal : body, value);
 });
 
+// The round Ready face part as Tor: docs/body/ready-face/source/gen.py drew its pictures.
+let torPageRows;
+function torRows() {
+  if (torPageRows) return torPageRows;
+  const dir = mkdtempSync(join(tmpdir(), 'ready-face-'));
+  try {
+    execFileSync('python3', ['-I', '-B', fileURLToPath(new URL('../docs/body/ready-face/source/gen.py', import.meta.url)), '/fonts', dir]);
+    // A row per state: its name, its caption, then a cell per version. B. Tor is the third.
+    torPageRows = [...readFileSync(join(dir, '2-every-state.html'), 'utf8').matchAll(/<tr><td class="n">([^<]+)<small>([^<]+)<\/small><\/td>([\s\S]*?)<\/tr>/g)]
+      .map(([, name, caption, cells]) => ({ name, caption, tor: cells.split('<td class="c">')[3] }));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  return torPageRows;
+}
+
+test('the Ready as Tor script has no f-string that Python before 3.12 cannot read', () => {
+  // From 3.12 a quote may repeat inside an f-string, so compiling there proves nothing: look at the tokens instead.
+  execFileSync('python3', ['-I', '-c', `
+import sys, tokenize
+if sys.version_info < (3, 12):
+    compile(open(sys.argv[1]).read(), sys.argv[1], 'exec')
+    sys.exit()
+quotes = []
+with tokenize.open(sys.argv[1]) as f:
+    for t in tokenize.generate_tokens(f.readline):
+        if t.type in (tokenize.STRING, tokenize.FSTRING_START):
+            assert t.string.lstrip('rRbBfF')[0] not in quotes, f'line {t.start[0]} repeats the quote of its f-string'
+        if t.type == tokenize.FSTRING_START: quotes.append(t.string[-1])
+        if t.type == tokenize.FSTRING_END: quotes.pop()
+`, fileURLToPath(new URL('../docs/body/ready-face/source/gen.py', import.meta.url))]);
+});
+
+test('the Ready as Tor picture names the band edges of scores.json', () => {
+  const [go, ease] = JSON.parse(read('apple/FuelCore/Sources/FuelCore/scores.json')).ready.bands;
+  const captions = Object.fromEntries(torRows().map(r => [r.name, r.caption]));
+  assert.equal(captions['Go'], `${go.from} and up`);
+  assert.equal(captions['Ease off'], `${ease.from} to ${go.from - 1}`);
+  assert.equal(captions['Rest'], `under ${ease.from}`);
+});
+
+test('Tor carries no word, in docs/body.md, its drawing and the watch widget', () => {
+  const watch = bodySection('Watch');
+  assert.match(watch, /There is no word on Tor/);
+  assert.match(watch, /the eyes and number are white/);
+  assert.doesNotMatch(watch, /word READY is/);
+  const rows = torRows(), widget = read('apple/Widget/TorPart.swift');
+  assert.equal(rows.length, 7);
+  for (const { name, tor } of rows) assert.doesNotMatch(tor, />READY</, name);
+  assert.doesNotMatch(widget, /Text\("READY"\)/);
+  // The number sits at the same height in the drawing and on the watch.
+  const [, y] = widget.match(/Text\(tor\.number\).*y: ([\d.]+)\)/);
+  assert.match(rows[0].tor, new RegExp(`<text x="28" y="${y}"[^>]*>72</text>`));
+});
+
 test('docs/body.md judges a day that is still counting against the usual by the same time of day', () => {
   assert.match(drawBody().Main, />SO FAR</);
   const usual = bodySection('Colours and chips').split('\n').find(l => l.startsWith('- "Usual"'));

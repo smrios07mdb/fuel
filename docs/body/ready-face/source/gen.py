@@ -47,7 +47,8 @@ def cell(score, band, old, tint):
     if tint: dots, fill, text, sub = 'rgba(255,255,255,.4)', tint, '#fff', 'rgba(255,255,255,.75)'
     else: dots, fill, text, sub = '#6A5FB0', (DIM if old or not band else BAND[band][0]), (DIM if old else '#fff'), (DIM if old else MUTED)
     s = f'<circle cx="28" cy="28" r="24.5" fill="none" stroke="{dots}" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="0.1 4.176"/>'
-    if score: s += f'<path d="{arc(24.5, 0, 359.9 * part)}" fill="none" stroke="{'#99600A' if tint and old else fill}" stroke-width="5" stroke-linecap="round"/>'
+    band_stroke = '#99600A' if tint and old else fill
+    if score: s += f'<path d="{arc(24.5, 0, 359.9 * part)}" fill="none" stroke="{band_stroke}" stroke-width="5" stroke-linecap="round"/>'
     return s + num(str(score) if score else '--', 21, 32.5, text) + lab('READY', 7.2, 41.5, sub)
 
 def eyes(kind, col, y=14.5):
@@ -58,7 +59,7 @@ def eyes(kind, col, y=14.5):
     return ''.join(f'<path d="M{x - 2.6} {y - .4}q2.6 2.8 5.2 0" fill="none" stroke="{col}" stroke-width="1.5" stroke-linecap="round"/>' for x in (21.5, 34.5))
 
 def tor(score, band, old, tint):
-    """B. Tor: the whole part is the cell, in the band colour. The number is ink."""
+    """B. Tor: the whole part is the cell, in the band colour. The number is ink. There is no word."""
     b = blob()
     if tint:
         s = f'<path d="{b}" fill="{tint}" opacity="{.22 if old or not score else .36}"/>'
@@ -73,7 +74,7 @@ def tor(score, band, old, tint):
     s += eyes(kind, ink)
     if kind == 'shut' and (old or not score):
         s += f'<text x="41" y="12" style="{MONO};font-size:6px" fill="{sub}">z</text>'
-    return s + num(str(score) if score else '--', 22, 36.5, ink) + lab('READY', 6.6, 45, sub, .85)
+    return s + num(str(score) if score else '--', 22, 40, ink)
 
 def gauge(score, band, old, tint):
     """C. The gauge: open at the foot like the heart rate variability part, with the band word in the gap."""
@@ -147,7 +148,8 @@ td.c{padding:0 14px}.tile{background:#000;border-radius:22px;padding:14px 18px;d
 .pick{outline:4px solid #5B2EFF;outline-offset:6px;border-radius:26px}
 """
 def page(name, body):
-    open(f'{OUT}/{name}.html', 'w').write(f'<!doctype html><meta charset="utf-8"><style>{CSS}</style><div class="sheet" style="{'padding:20px 2px 24px' if name.startswith('4') else ''}">{body}</div>')
+    pad = 'padding:20px 2px 24px' if name.startswith('4') else ''
+    open(f'{OUT}/{name}.html', 'w').write(f'<!doctype html><meta charset="utf-8"><style>{CSS}</style><div class="sheet" style="{pad}">{body}</div>')
 
 NOTES = {'Today': 'Solid violet track, no name', 'A. The cell': 'Dotted cell wall, the word READY',
          'B. Tor': 'The whole part is Tor, in the band colour', 'C. The gauge': 'Open ring, the band word at the foot'}
