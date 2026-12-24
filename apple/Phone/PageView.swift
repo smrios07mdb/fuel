@@ -55,6 +55,8 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
         let on: Bool?
         let ids: [String]?
         let pack: String?
+        /// Whether the watch may show Sleep, Ready and Load.
+        let scores: Bool?
         let since: String?
         let write: HealthWrite.Request?
         let day: String?
@@ -90,7 +92,7 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
             return #"{"ok":true}"#
         case "pack":
             guard let pack = call.pack else { return #"{"ok":false}"# }
-            link.send(Data(pack.utf8))
+            link.send(Data(pack.utf8), scores: call.scores ?? false)
             return #"{"ok":true}"#
         case "health":
             guard let since = call.since else { return #"{"ok":false}"# }
@@ -131,6 +133,7 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
         readingBody = Task {
             await health.updateBody(in: folder)
             readingBody = nil
+            link.refreshScores()
             await tell("fuelScoresChanged", true)
         }
     }

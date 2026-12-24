@@ -10,10 +10,17 @@ final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
     /// Posted on the main thread when an entry has been written to the inbox.
     static let arrived = Notification.Name("fuel.entryArrived")
 
-    let inbox = Inbox(folder: URL.applicationSupportDirectory.appending(path: "Fuel"))
+    let inbox = Inbox(folder: PhoneLink.folder)
+    private static let folder = URL.applicationSupportDirectory.appending(path: "Fuel")
     private let log = Logger(subsystem: "io.github.smrios07mdb.fuel", category: "watch")
     private let lock = NSLock()
     private var pack: Data?
+    /// Sleep, Ready and Load, which go out in every pack, and whether Show Body is on.
+    private var body = PackBody.kept(in: PhoneLink.folder)
+    private var scores = false
+    /// They are worked out here, one at a time.
+    private let scoring = DispatchQueue(label: "io.github.smrios07mdb.fuel.scores", qos: .utility)
+    private var scoringWaits = false
 
     func start() {
         guard WCSession.isSupported() else { return }
@@ -21,12 +28,43 @@ final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
         WCSession.default.activate()
     }
 
-    /// Only the newest pack matters. It is held until there is a watch app to take it.
-    func send(_ json: Data) {
+    /// Only the newest pack matters. It is held until there is a watch app to take it. It goes at once with the last
+    /// known scores, and again if what was just saved changed them.
+    func send(_ json: Data, scores: Bool) {
         lock.lock()
-        pack = json
+        (pack, self.scores) = (json, scores)
         lock.unlock()
         push()
+        refreshScores()
+    }
+
+    /// Works out the scores from the files on the phone, and sends the pack again when they are new. Call after each
+    /// change to those files. Calls that come while one waits are that one.
+    func refreshScores() {
+        lock.lock()
+        defer { lock.unlock() }
+        guard !scoringWaits else { return }
+        scoringWaits = true
+        scoring.async { self.score() }
+    }
+
+    private func score() {
+        lock.lock()
+        scoringWaits = false
+        let last = body
+        lock.unlock()
+        do {
+            let new = try PackBody.make(folder: Self.folder, calendar: HealthDays.calendar())
+            guard new != last else { return }
+            lock.lock()
+            body = new
+            lock.unlock()
+            push()
+            try new?.keep(in: Self.folder)
+        } catch {
+            // Such as a phone that was locked meanwhile. The last ones stay, each with its day.
+            log.error("the scores were not worked out: \(error.localizedDescription, privacy: .public)")
+        }
     }
 
     private func push() {
@@ -38,7 +76,8 @@ final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
             return
         }
         do {
-            try session.updateApplicationContext(Wire.pack(pack))
+            let sent = try Wire.adding(scores ? body : body?.withoutScores, to: pack)
+            try session.updateApplicationContext(Wire.pack(sent))
         } catch {
             // The next save makes a new pack and tries again.
             log.error("the pack was not sent: \(error.localizedDescription, privacy: .public)")

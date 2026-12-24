@@ -8,7 +8,7 @@ options:
     iOS: "18.0"
     watchOS: "11.0"
   defaultSourceDirectoryType: syncedFolder
-  # Or the two files the watch face takes from Watch/Look are looked for in apple/.
+  # Or the files the watch face takes from Watch/ are looked for in apple/.
   createIntermediateGroups: true
 
 settings:
@@ -70,10 +70,14 @@ targets:
     platform: watchOS
     sources:
       - Widget
-      # The watch app's colours and fonts, for the watch face part.
+      # The watch app's colours and fonts, the ring of a score, and its reading of Health, for the watch face parts.
       - path: Watch/Look/Look.swift
         type: file
       - path: Watch/Look/Type.swift
+        type: file
+      - path: Watch/Look/ScoreDial.swift
+        type: file
+      - path: Watch/Body/HRVReader.swift
         type: file
       - path: ../fonts
         type: folder

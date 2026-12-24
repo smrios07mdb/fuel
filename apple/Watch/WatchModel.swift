@@ -15,6 +15,10 @@ final class WatchModel: NSObject {
     let live = LiveWorkout()
     @ObservationIgnored private let alarm = RestAlarm()
     private var changes = 0
+    /// Today's heart rate variability and the newest reading, from the watch's own Health.
+    private(set) var hrv = HRVLog.kept(in: HRVReader.folder)
+    @ObservationIgnored private let reader = HRVReader()
+    @ObservationIgnored private var following = false
 
     /// Reading this redraws the view after each change.
     var watch: WatchStore? {
@@ -29,8 +33,7 @@ final class WatchModel: NSObject {
 
     override init() {
         // The watch face reads the app's data through the app group.
-        let shared = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: AppInfo.appGroup)
-        let folder = (shared ?? URL.applicationSupportDirectory).appending(path: FaceNumbers.folderName)
+        let folder = HRVReader.folder
         store = try? WatchStore(folder: folder)
         workouts = store.map { WorkoutStore(watch: $0, folder: folder) }
         super.init()
@@ -38,6 +41,8 @@ final class WatchModel: NSObject {
         // Also when the system starts the app again in the middle of a workout.
         if workouts?.session?.start == nil { live.endLeftover() }
         followWorkout()
+        // At each start: Health may have started the app for a new reading.
+        Task { await readHRV() }
         guard WCSession.isSupported() else { return }
         WCSession.default.delegate = self
         WCSession.default.activate()
@@ -87,6 +92,25 @@ final class WatchModel: NSObject {
         WidgetCenter.shared.reloadTimelines(ofKind: FaceNumbers.kind)
     }
 
+    /// The Body screen is open. The face part cannot ask, so this is also what lets it read.
+    func askForHRV() async {
+        if await !reader.asked() { await reader.ask() }
+        await readHRV()
+    }
+
+    /// Reads the newest heart rate variability, and follows new readings once he has been asked.
+    func readHRV() async {
+        guard await reader.asked() else { return }
+        if !following {
+            following = true
+            reader.follow { [weak self] in await self?.readHRV() }
+        }
+        let latest = await reader.latest()
+        guard latest != hrv else { return }
+        hrv = latest
+        WidgetCenter.shared.reloadTimelines(ofKind: HRVFace.kind)
+    }
+
     /// The system woke the app because the phone sent something. It stays awake until that is here.
     func receiveFromPhone() async {
         guard WCSession.isSupported() else { return }
@@ -103,8 +127,14 @@ final class WatchModel: NSObject {
 
     private func take(_ message: Wire.Received?) {
         if let message {
+            let before = store?.pack?.body
             try? store?.receive(message)
             workouts?.packChanged()
+            if store?.pack?.body != before {
+                for kind in [BodyFace.readyKind, BodyFace.loadKind, HRVFace.kind] {
+                    WidgetCenter.shared.reloadTimelines(ofKind: kind)
+                }
+            }
         }
         refresh()
     }

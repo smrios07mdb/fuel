@@ -15,7 +15,11 @@ struct FuelWatchApp: App {
         WindowGroup {
             HomeView(model: model)
                 .environment(\.look, look)
-                .onChange(of: phase) { if phase == .active { model.refresh() } }
+                .onChange(of: phase) {
+                    guard phase == .active else { return }
+                    model.refresh()
+                    Task { await model.readHRV() }
+                }
         }
         // A new pack that comes while the app is closed also reaches the watch face.
         .backgroundTask(.watchConnectivity) { [model] in await model.receiveFromPhone() }
@@ -24,7 +28,7 @@ struct FuelWatchApp: App {
 
 /// Pages side by side, a swipe apart. The screens follow `docs/watch-look.md`. A workout covers them.
 struct HomeView: View {
-    private enum Page { case food, weight, train, settings }
+    private enum Page { case food, weight, train, body, settings }
 
     @Environment(\.look) private var picked
     @Environment(\.isLuminanceReduced) private var wristDown
@@ -47,6 +51,7 @@ struct HomeView: View {
                     .tag(Page.weight)
                 full { TrainScreen(model: model, shown: page == .train && !inWorkout) { inWorkout = true } }
                     .tag(Page.train)
+                full { BodyPage(model: model, shown: page == .body && logged == nil && !inWorkout) }.tag(Page.body)
                 full { SettingsScreen(model: model) }.tag(Page.settings)
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
@@ -66,10 +71,10 @@ struct HomeView: View {
         .environment(\.look, look)
         // Underscored, and the only call that hides the clock on a watch. Home Assistant's watch app ships it.
         ._statusBarHidden(look == .light || lime)
-        // A tap on the watch face part opens Food. A workout goes on meanwhile, and Train leads back to it.
+        // A tap on a watch face part opens Food or Body. A workout goes on meanwhile, and Train leads back to it.
         .onOpenURL { url in
-            guard url == FaceNumbers.foodLink else { return }
-            (page, logged) = (.food, nil)
+            guard url == FaceNumbers.foodLink || url == BodyFace.link else { return }
+            (page, logged) = (url == BodyFace.link ? .body : .food, nil)
             guard inWorkout, model.training?.session?.saving == nil else { return }
             // With no workout left this is the Done screen: clean up as its Close button does, or the next
             // workout starts with this one's heart rate and kcal.

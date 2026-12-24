@@ -64,9 +64,6 @@ public struct FaceNumbers: Equatable, Sendable {
     /// Now, and the next midnight, when the day starts again from the full target. It only reads the folder.
     public static func timeline(folder: URL?, now: Date = .now, timeZone: TimeZone = .current) -> [FaceNumbers] {
         let watch = folder.flatMap { try? WatchStore(folder: $0, now: now, readOnly: true) }
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = timeZone
-        let tomorrow = calendar.date(byAdding: .day, value: 1, to: now) ?? now.addingTimeInterval(86_400)
-        return [now, calendar.startOfDay(for: tomorrow)].map { FaceNumbers(watch, at: $0, timeZone: timeZone) }
+        return [now, Day.next(now, timeZone: timeZone)].map { FaceNumbers(watch, at: $0, timeZone: timeZone) }
     }
 }

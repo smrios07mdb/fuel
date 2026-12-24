@@ -23,6 +23,13 @@ public enum Wire {
         ["format": packFormat, "version": packVersion, "pack": try (json as NSData).compressed(using: .zlib) as Data]
     }
 
+    /// The page's pack with the scores in it. Everything the page wrote stays, also a field this version does not know.
+    public static func adding(_ body: PackBody?, to json: Data) throws -> Data {
+        guard let body, var pack = try JSONSerialization.jsonObject(with: json) as? [String: Any] else { return json }
+        pack["body"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(body))
+        return try JSONSerialization.data(withJSONObject: pack)
+    }
+
     public enum Received: Equatable, Sendable {
         case pack(Data)
         /// From a newer phone app, which may compress or lay it out another way. Kept as it came.

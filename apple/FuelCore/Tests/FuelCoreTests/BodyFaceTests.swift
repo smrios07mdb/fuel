@@ -1,0 +1,274 @@
+import Foundation
+import Testing
+
+@testable import FuelCore
+
+// Sleep, Ready and Load in the pack, and what the Body screen and the face parts show of them. All data is made up.
+
+private let utc = TimeZone(identifier: "UTC")!
+private let calendar = HealthDays.calendar(utc)
+private let locale = Locale(identifier: "en_US")
+/// Noon on Tuesday 2030-01-01, the day the fixture pack is about.
+private let noon = Date(timeIntervalSince1970: 1_893_499_200)
+private let today = "2030-01-01"
+private let yesterday = "2029-12-31"
+private let usual = PackBody.Usual(mean: 54, low: 46, high: 66)
+
+private func fixture() throws -> Data {
+    let url = try #require(Bundle.module.url(forResource: "pack", withExtension: "json", subdirectory: "Fixtures"))
+    return try Data(contentsOf: url)
+}
+
+private func withFolder(_ body: (URL) throws -> Void) throws {
+    let folder = FileManager.default.temporaryDirectory.appending(path: "fuel-" + UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    try body(folder)
+}
+
+private func scores(_ day: String = today) -> PackBody {
+    var body = PackBody(day: day)
+    body.sleep = .init(day: day, value: 84)
+    body.ready = .init(day: day, value: 72, band: "Go", from: 6, to: 8)
+    body.load = .init(day: day, value: 6.3)
+    body.hrv = usual
+    body.resting = .init(day: day, value: 51.4)
+    return body
+}
+
+private func at(_ hour: Double, _ day: Double = 0) -> Date { noon + ((hour - 12) + day * 24) * 3600 }
+
+private func hrv(_ readings: [HRVReading], _ usual: PackBody.Usual? = usual, at date: Date = noon) -> HRVFace {
+    HRVFace(readings, usual: usual, at: date, timeZone: utc, locale: locale)
+}
+
+/// ICU puts a narrow space before AM.
+private func plain(_ text: String?) -> String? { text?.replacingOccurrences(of: "\u{202F}", with: " ") }
+
+@Suite struct PackBodyTests {
+    @Test func aPackWithScoresKeepsAllThePageWrote() throws {
+        let page = try fixture()
+        let sent = try Wire.adding(scores(), to: page)
+        var pack = try JSONDecoder().decode(Pack.self, from: sent)
+        #expect(pack.body == scores())
+        #expect(pack.version == Wire.packVersion)
+        pack.body = nil
+        #expect(try pack == JSONDecoder().decode(Pack.self, from: page))
+    }
+
+    @Test func aFieldThisVersionDoesNotKnowStaysInThePack() throws {
+        let sent = try Wire.adding(scores(), to: Data(#"{"format":"fuel-pack","later":{"a":1.5}}"#.utf8))
+        let object = try #require(JSONSerialization.jsonObject(with: sent) as? [String: Any])
+        #expect((object["later"] as? [String: Double]) == ["a": 1.5])
+    }
+
+    @Test func aPackWithoutScoresIsReadAsBefore() throws {
+        let page = try fixture()
+        #expect(try Wire.adding(nil, to: page) == page)
+        try withFolder { folder in
+            let watch = try WatchStore(folder: folder, now: noon)
+            try watch.receive(.pack(page), now: noon)
+            #expect(watch.pack != nil && watch.pack?.body == nil && !watch.needsUpdate)
+            let face = try #require(BodyFace.timeline(folder: folder, now: noon, timeZone: utc).first)
+            #expect([face.sleep, face.ready, face.load, face.resting] == Array(repeating: .unknown, count: 4))
+            #expect(face.ready.text == "--" && face.band == nil)
+            #expect(face.block == .init(title: "No scores yet", line: "Open mTOR on your iPhone."))
+        }
+    }
+
+    @Test func aNewerVersionsPackLeavesTheScoresAsTheyWere() throws {
+        try withFolder { folder in
+            let watch = try WatchStore(folder: folder, now: noon)
+            try watch.receive(.pack(Wire.adding(scores(), to: fixture())), now: noon)
+            let newer = try Wire.adding(scores("2030-01-02"), to: fixture())
+            var message = try Wire.pack(newer)
+            message["version"] = Wire.packVersion + 1
+            try watch.receive(#require(Wire.received(message)), now: noon)
+            #expect(watch.needsUpdate)
+            #expect(watch.pack?.body == scores())
+            #expect(BodyFace.timeline(folder: folder, now: noon, timeZone: utc)[0].ready.text == "72")
+        }
+    }
+
+    private func rows(_ change: (inout [BodyScores.Row]) -> Void = { _ in }) -> [BodyScores.Row] {
+        var rows = (0...30).map { day in
+            var row = BodyScores.Row(k: Day.name(noon + Double(day - 30) * 86_400, timeZone: utc))
+            (row.sleep, row.ready, row.load) = (80, 60, 5)
+            (row.band, row.loadFrom, row.loadTo) = ("Go", 5, 6.5)
+            (row.hrv, row.resting) = (40 + Double(day), 55)
+            return row
+        }
+        change(&rows)
+        return rows
+    }
+
+    @Test func eachScoreIsSentWithItsOwnDay() throws {
+        let settings = try ScoreSettings.bundled()
+        let body = try #require(PackBody.make(rows {
+            // Today has no night yet, and some Load.
+            ($0[30].sleep, $0[30].ready, $0[30].hrv, $0[30].resting, $0[30].band) = (nil, nil, nil, nil, nil)
+            $0[30].load = 0.4
+            $0[29].restingDaily = true
+        }, settings: settings))
+        #expect(body.day == today)
+        #expect(body.load == .init(day: today, value: 0.4))
+        #expect(body.sleep == .init(day: yesterday, value: 80))
+        #expect(body.ready == .init(day: yesterday, value: 60, band: "Go", from: 5, to: 6.5))
+        #expect(body.resting == .init(day: yesterday, value: 55, daily: true))
+        // 40 to 69, the 30 days before today.
+        #expect(body.hrv == .init(mean: 54.5, low: 47.3, high: 61.8))
+    }
+
+    @Test func tooFewNightsMakeNoUsualAndNoReadingsNoBody() throws {
+        let settings = try ScoreSettings.bundled()
+        let few = PackBody.make(rows { for day in 6..<30 { $0[day].hrv = nil } }, settings: settings)
+        #expect(few != nil && few?.hrv == nil)
+        #expect(PackBody.make((0...30).map { BodyScores.Row(k: "\($0)") }, settings: settings) == nil)
+        try withFolder { folder in
+            let none = try PackBody.make(folder: folder, now: noon, calendar: calendar)
+            #expect(none == nil)
+        }
+    }
+
+    @Test func withShowBodyOffOnlyTheScoresAreLeftOut() {
+        let body = scores().withoutScores
+        #expect(body.sleep == nil && body.ready == nil && body.load == nil && body.off == true)
+        #expect(body.hrv == usual && body.resting?.value == 51.4)
+        #expect(BodyFace(body, at: noon, timeZone: utc).block.title == "Scores are off")
+    }
+
+    @Test func theLastOneIsKeptOverARestart() throws {
+        try withFolder { folder in
+            #expect(PackBody.kept(in: folder) == nil)
+            try FileManager.default.createDirectory(
+                at: folder.appending(path: "Body"), withIntermediateDirectories: true)
+            try scores().keep(in: folder)
+            #expect(PackBody.kept(in: folder) == scores())
+            // It is not taken for a month of readings.
+            #expect(try BodyStore(folder: folder).days(from: "2020-01-01", through: "2040-01-01").isEmpty)
+        }
+    }
+}
+
+@Suite struct BodyFaceTests {
+    @Test func todaysScoresShowInFull() {
+        let face = BodyFace(scores(), at: noon, timeZone: utc)
+        #expect([face.sleep.text, face.ready.text, face.load.text, face.resting.text] == ["84", "72", "6.3", "51"])
+        #expect(abs(face.load.part - 0.63) < 0.001 && face.ready.part == 0.72)
+        #expect(!face.sleep.old && !face.ready.old && !face.load.old && !face.resting.old)
+        #expect(face.band == .go)
+        #expect(face.block == .init(title: "Go", line: "Aim for Load 6 to 8"))
+        #expect(face.readyWords == "Ready 72, Go")
+    }
+
+    @Test func anOldScoreIsDimmedWithNoBand() {
+        let face = BodyFace(scores(yesterday), at: noon, timeZone: utc)
+        #expect(face.ready.text == "72" && face.ready.old && face.sleep.old && face.load.old && face.resting.old)
+        #expect(face.band == nil)
+        #expect(face.block == .init(title: "No Ready today", line: "Open mTOR on your iPhone."))
+        #expect(face.loadWords == "Load 6.3, from an earlier day")
+    }
+
+    @Test func aScoreTurnsOldAtMidnightWithNothingFromThePhone() throws {
+        try withFolder { folder in
+            let watch = try WatchStore(folder: folder, now: noon)
+            try watch.receive(.pack(Wire.adding(scores(), to: fixture())), now: noon)
+            let faces = BodyFace.timeline(folder: folder, now: noon, timeZone: utc)
+            #expect(faces.map(\.ready.old) == [false, true])
+            #expect(faces.map(\.date) == [noon, at(24)])
+        }
+    }
+
+    @Test func theLoadRangeIsWrittenAsOnThePhone() {
+        func line(_ from: Double?, _ to: Double?) -> String {
+            var body = scores()
+            body.ready = .init(day: today, value: 30, band: "Rest", from: from, to: to)
+            return BodyFace(body, at: noon, timeZone: utc).block.line
+        }
+        #expect(line(6.5, 8) == "Aim for Load 6.5 to 8")
+        #expect(line(0, 2.5) == "Aim for Load under 2.5")
+        #expect(line(nil, nil) == "No Load range yet")
+    }
+
+    @Test func aDayWithoutReadySaysWhy() {
+        var body = scores()
+        body.ready = nil
+        #expect(BodyFace(body, at: noon, timeZone: utc).block.title == "No Ready today")
+        body.learning = true
+        #expect(BodyFace(body, at: noon, timeZone: utc).block.title == "Learning your usual")
+    }
+
+    @Test func everyBandOfTheRulesHasItsColour() throws {
+        #expect(try ScoreSettings.bundled().ready.bands.map(\.word) == BodyFace.Band.allCases.map(\.rawValue))
+    }
+}
+
+@Suite struct HRVFaceTests {
+    @Test func theNewestReadingCountsInAnyOrder() {
+        let face = hrv([.init(at: at(9.5), ms: 62.4), .init(at: at(3), ms: 40), .init(at: at(8), ms: 90)])
+        #expect(face.text == "62" && face.known && !face.old)
+        #expect(face.against == "8 above usual")
+        #expect(plain(face.read) == "READ 9:30 AM")
+        #expect(face.label == "HRV NOW")
+        // One from the future, after the watch's clock was set back, is not the newest.
+        #expect(hrv([.init(at: at(9), ms: 62), .init(at: at(15), ms: 20)]).text == "62")
+    }
+
+    @Test func thePlaceIsWithinTheUsualRange() {
+        func place(_ ms: Double, _ range: PackBody.Usual? = usual) -> Double? {
+            hrv([.init(at: at(9), ms: ms)], range).place
+        }
+        #expect(place(46) == 0 && place(56) == 0.5 && place(66) == 1)
+        #expect(place(20) == 0 && place(120) == 1)
+        #expect(place(56, nil) == nil)
+        let flat = PackBody.Usual(mean: 50, low: 50, high: 50)
+        #expect(place(50, flat) == 0.5 && place(49, flat) == 0 && place(51, flat) == 1)
+    }
+
+    @Test func withNoUsualTheNumberAndItsTimeStay() {
+        let face = hrv([.init(at: at(9), ms: 62)], nil)
+        #expect(face.text == "62" && face.read != nil && face.against == nil && face.usualHeight == nil)
+    }
+
+    @Test func aReadingFromBeforeTodayIsOldAndNamesItsDay() {
+        let face = hrv([.init(at: at(21, -1), ms: 54)])
+        #expect(face.old && face.text == "54" && face.label == "HRV" && face.line.isEmpty)
+        #expect(face.against == "Same as usual")
+        #expect(plain(face.read) == "READ MON 9:00 PM")
+        #expect(plain(hrv([.init(at: at(21, -20), ms: 54)]).read)?.hasPrefix("READ DEC 12") == true)
+    }
+
+    @Test func withNoReadingItShowsTwoDashes() {
+        let face = hrv([])
+        #expect(face.text == "--" && !face.known && !face.old && face.place == nil && face.read == nil)
+    }
+
+    @Test func todaysReadingsMakeTheLine() {
+        let face = hrv([
+            .init(at: at(22, -1), ms: 200), .init(at: at(6), ms: 44), .init(at: at(8), ms: 64), .init(at: at(10), ms: 54),
+        ])
+        #expect(face.line == [.init(x: 0, y: 0), .init(x: 0.5, y: 1), .init(x: 1, y: 0.5)])
+        #expect(face.usualHeight == 0.5)
+        #expect(hrv([.init(at: at(6), ms: 54)]).line == [.init(x: 1, y: 0.5)])
+    }
+
+    @Test func aLockedOrEmptyHealthKeepsTheLastReadings() throws {
+        try withFolder { folder in
+            #expect(HRVLog.kept(in: folder).isEmpty)
+            let readings = [HRVReading(at: at(9), ms: 62)]
+            #expect(HRVLog.keep(readings, in: folder) == readings)
+            #expect(HRVLog.keep([], in: folder) == readings)
+            #expect(HRVLog.kept(in: folder) == readings)
+        }
+    }
+
+    @Test func atMidnightTheReadingTurnsOldAndTheUsualComesFromThePack() throws {
+        try withFolder { folder in
+            let watch = try WatchStore(folder: folder, now: noon)
+            try watch.receive(.pack(Wire.adding(scores(), to: fixture())), now: noon)
+            let faces = HRVFace.timeline(
+                [.init(at: at(9), ms: 62)], folder: folder, now: noon, timeZone: utc)
+            #expect(faces.map(\.old) == [false, true])
+            #expect(faces[0].place == 0.8)
+        }
+    }
+}

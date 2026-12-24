@@ -1,0 +1,107 @@
+import Foundation
+
+/// Sleep, Ready and Load as the Body screen and the watch face show them at one time. The numbers come from the
+/// phone's pack. A day changes what is shown: a score from before today is dimmed.
+public struct BodyFace: Equatable, Sendable {
+    /// The kinds of the parts. They never change (`docs/watch-sync.md`).
+    public static let readyKind = "FuelReady"
+    public static let loadKind = "FuelLoad"
+    /// What a tap on a part opens: the Body screen.
+    public static let link = URL(string: "fuel://body")!
+
+    /// The word of each Ready band, as in `scores.json`.
+    public enum Band: String, Equatable, Sendable, CaseIterable {
+        case go = "Go"
+        case easeOff = "Ease off"
+        case rest = "Rest"
+    }
+
+    public struct Dial: Equatable, Sendable {
+        /// Two dashes when there is no score.
+        public let text: String
+        /// How much of the ring is filled, from 0 to 1.
+        public let part: Double
+        /// From before today.
+        public let old: Bool
+
+        public static let unknown = Dial(text: "--", part: 0, old: false)
+
+        init(text: String, part: Double, old: Bool) {
+            (self.text, self.part, self.old) = (text, min(max(part, 0), 1), old)
+        }
+    }
+
+    /// The title of the block and the line under it.
+    public struct Block: Equatable, Sendable {
+        public let title, line: String
+
+        public init(title: String, line: String) { (self.title, self.line) = (title, line) }
+    }
+
+    /// From when it is shown.
+    public let date: Date
+    public let sleep, ready, load, resting: Dial
+    /// True when `resting` is Apple's value for the day.
+    public let restingDaily: Bool
+    /// Only for today's Ready.
+    public let band: Band?
+    public let block: Block
+
+    public init(_ body: PackBody?, at date: Date, timeZone: TimeZone = .current) {
+        let today = Day.name(date, timeZone: timeZone)
+        func whole(_ value: Double) -> String { String(Int(value.rounded())) }
+        self.date = date
+        sleep = body?.sleep.map { Dial(text: whole($0.value), part: $0.value / 100, old: $0.day < today) } ?? .unknown
+        ready = body?.ready.map { Dial(text: whole($0.value), part: $0.value / 100, old: $0.day < today) } ?? .unknown
+        load =
+            body?.load.map { Dial(text: Self.one($0.value), part: $0.value / 10, old: $0.day < today) } ?? .unknown
+        resting = body?.resting.map { Dial(text: whole($0.value), part: 0, old: $0.day < today) } ?? .unknown
+        restingDaily = body?.resting?.daily == true
+
+        let now = body?.ready.flatMap { $0.day < today ? nil : $0 }
+        band = now?.band.flatMap(Band.init)
+        block =
+            if body?.off == true {
+                Block(title: "Scores are off", line: "Turn on Show Body on your iPhone.")
+            } else if let now {
+                Block(title: now.band ?? "Ready", line: Self.aim(now.from, now.to))
+            } else if let body, body.learning == true, body.day >= today {
+                Block(title: "Learning your usual", line: "Ready needs more nights.")
+            } else if let body, body.day >= today {
+                Block(title: "No Ready today", line: "Needs last night’s readings.")
+            } else {
+                // The phone has not been opened today, or never.
+                Block(title: body == nil ? "No scores yet" : "No Ready today", line: "Open mTOR on your iPhone.")
+            }
+    }
+
+    /// 6 is "6" and 6.5 is "6.5".
+    private static func short(_ load: Double) -> String { load == load.rounded() ? String(Int(load)) : one(load) }
+
+    private static func one(_ value: Double) -> String {
+        value.formatted(.number.precision(.fractionLength(1)).locale(Locale(identifier: "en_US")))
+    }
+
+    /// The phone's words (`aimOf` in `index.html`).
+    private static func aim(_ from: Double?, _ to: Double?) -> String {
+        guard let to else { return "No Load range yet" }
+        guard let from, from > 0 else { return "Aim for Load under \(short(to))" }
+        return "Aim for Load \(short(from)) to \(short(to))"
+    }
+
+    /// Read out in place of the drawing.
+    public var readyWords: String { Self.words("Ready", ready, band?.rawValue) }
+    public var loadWords: String { Self.words("Load", load, nil) }
+    public var sleepWords: String { Self.words("Sleep", sleep, nil) }
+
+    private static func words(_ name: String, _ dial: Dial, _ more: String?) -> String {
+        dial == .unknown ? "\(name), no number yet"
+            : [name + " " + dial.text, more, dial.old ? "from an earlier day" : nil].compactMap { $0 }.joined(separator: ", ")
+    }
+
+    /// Now, and the next midnight, when today's scores become old. It only reads the folder.
+    public static func timeline(folder: URL?, now: Date = .now, timeZone: TimeZone = .current) -> [BodyFace] {
+        let body = folder.flatMap { try? WatchStore(folder: $0, now: now, readOnly: true) }?.pack?.body
+        return [now, Day.next(now, timeZone: timeZone)].map { BodyFace(body, at: $0, timeZone: timeZone) }
+    }
+}

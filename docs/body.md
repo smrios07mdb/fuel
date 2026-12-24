@@ -1,6 +1,6 @@
 # Body
 
-The Body part of mTOR: three daily numbers from Apple Health, every reading against Sergio's own usual, a week view, and what helps or hurts. Sergio approved the design and the light look on Dec 23, 2026 at 2:15 PM Eastern. The readings are read and kept on the phone (see "Where the readings are kept"), and the scores are shown in a plain table to tune them. The Body tab, Ready opened and the week view (pictures 1 to 3) are built in the iPhone app, behind the Show Body switch in Settings, Apple Health, which is off until Sergio turns it on. The rest of the design is not built yet. Building tasks copy this file and the pictures in `docs/body/`. They do not invent a look.
+The Body part of mTOR: three daily numbers from Apple Health, every reading against Sergio's own usual, a week view, and what helps or hurts. Sergio approved the design and the light look on Dec 23, 2026 at 2:15 PM Eastern. The readings are read and kept on the phone (see "Where the readings are kept"), and the scores are shown in a plain table to tune them. The Body tab, Ready opened and the week view (pictures 1 to 3) are built in the iPhone app, behind the Show Body switch in Settings, Apple Health, which is off until Sergio turns it on. The watch Body screen, and the Ready and Load face parts named under Watch, are built. The rest of the design is not built yet. Building tasks copy this file and the pictures in `docs/body/`. They do not invent a look.
 
 Every number, meal and workout in the pictures is made up. Keep it that way in tests, samples and pull requests: this repository is public, and real health readings never go in it.
 
@@ -198,7 +198,11 @@ One size, the Ultra, as in `docs/watch-look.md`, in Black and Light.
 - The phone works out the scores and sends them in the pack. The watch does not read Apple Health for them. Change `docs/watch-sync.md` first.
 - The Body screen: three dials, a block in the Ready band colour with the band word and the Load range, then heart rate variability and resting heart rate. The block is lime for Go, sun for Ease off and coral for Rest. In Black and in Light, its band word is ink and its Load range is ink on colour (#2B2547). Light adds a 2 point ink border.
 - Face parts: Ready in a circle, Load in a circle, Load in a corner, one line ("READY 72 · LOAD 6.3"), and a rectangle with the Ready dial, the band word and the Load range. The one line is plain text in every band, white on a dark face and ink on a light face: it has no band word to go beside a colour. On a dark face, the rectangle's band word is in the band colour: lime for Go, sun for Ease off, coral for Rest. On a light face it is ink, because those colours cannot be read as text there. The rectangle also serves the Smart Stack. They sit beside the kcal left part in `docs/watch-look.md`.
-- A score older than today shows dim with no band colour.
+- A score older than today shows dim with no band colour. Then the block says there is no Ready today, not yesterday's Load range.
+- On the Body screen, heart rate variability is the newest reading of the day, the same number as the face part. It is not the night's, which Ready is worked out from. Resting heart rate comes from the phone.
+- The Body screen is between Train and Settings, as the phone has Body after Train.
+- While Show Body is off on the phone, the watch gets no scores and the block says where to turn it on.
+- Built so far: Ready in a circle, Load in a circle and Load in a corner. Not built: the one line and the rectangle. The wide place shows heart rate variability (`docs/look-culture-screens.md`).
 
 ## iPhone widgets
 
