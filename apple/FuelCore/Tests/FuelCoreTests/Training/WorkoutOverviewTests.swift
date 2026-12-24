@@ -338,6 +338,17 @@ private func withSetsInTwo(_ body: (WorkoutStore, Rest) throws -> Void) throws {
     }
 }
 
+@Test func undoingAnEarlierSetOfTheExerciseHeIsOnGoesBackToIt() throws {
+    try withWorkout { training in
+        try press(training, .skipWarmup, 0)
+        try tick(training)
+        training.endRest()
+        #expect(place(training) == "0s1")
+        try training.untick(teapot, now: noon + 9, timeZone: utc)
+        #expect(place(training) == "0s0")
+    }
+}
+
 @Test func undoingTheSetJustLoggedGoesBackToItAlsoAcrossExercises() throws {
     try withWorkout { training in
         try press(training, .goTo, 2)
