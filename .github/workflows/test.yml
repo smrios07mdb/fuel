@@ -19,6 +19,9 @@ on:
       - docs/watch-sync.md
       - docs/body.md
       - docs/body/source/gen.py
+      - docs/today-health.md
+      - docs/today-health/source/gen.py
+      - docs/today-health/source/base.py
   workflow_call:
 
 permissions:

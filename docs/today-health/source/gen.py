@@ -234,10 +234,10 @@ NOTE = '<div style="display:flex;gap:8px;align-items:flex-start;margin:10px 0 4p
 OPEN = ('<div class="card p"><div class="top"><div class="d" style="font-size:24px">Wobble press</div>' + rb(MORE) + '</div>' + NOTE
   + '<div class="mu">Last time: 40 lb, 11, 11 and 12 reps</div>'
   + '<div class="row first" style="margin-top:8px;border-top:2px solid #E4DAFF"><div class="g"><div class="nm">Set 1</div></div>' + val('45', 'lb') + '<span class="nm">&times;</span>' + val('7', 'reps')
-  + '<span class="rb lime" style="width:32px;height:32px;box-shadow:none" aria-label="Done">' + tick(16) + '</span></div>'
+  + '<span class="rb lime" style="box-shadow:none" aria-label="Done">' + tick(16) + '</span></div>'
   + '<div style="border-top:2px solid #E4DAFF;padding:14px 0 16px"><div class="nm" style="margin-bottom:10px">Set 2, now</div><div style="display:flex;align-items:center;gap:8px"><div class="num" style="flex:1">45</div><span class="u">lb</span><span class="nm" style="margin:0 2px">&times;</span><div class="num" style="flex:1">7</div><span class="u">reps</span></div>'
   + '<div class="pill lime full" style="margin-top:14px">Done, start rest</div></div>'
-  + '<div class="row todo"><div class="g"><div class="nm">Set 3</div></div>' + val('45', 'lb') + '<span class="nm">&times;</span>' + val('7', 'reps') + '<span class="rb" style="width:32px;height:32px;box-shadow:none;border-style:dashed"></span></div></div>')
+  + '<div class="row todo"><div class="g"><div class="nm">Set 3</div></div>' + val('45', 'lb') + '<span class="nm">&times;</span>' + val('7', 'reps') + '<span class="rb" style="box-shadow:none;border-style:dashed"></span></div></div>')
 REST = '<div class="card">%s%s</div>' % (link('', 'Teapot row', '3 sets of 10, 60 lb'), link('', 'Kettle raise', '3 sets of 12, 15 lb'))
 TRAIN = scr(top('Push day', '1 of 9 sets done', rb(MORE)) + fib(1, 9) + OPEN + '<div><div class="h">Next</div>' + REST + '</div>', 'Train')
 def act(n, s='', r=None): return row('', n, s, r if r is not None else CH)
@@ -323,7 +323,7 @@ def kit():
 def cell(t, s, x, fr=True): return '<div><p class="cap"><b>%s</b>%s</p>%s</div>' % (t, s, '<div class="ph">%s</div>' % x if fr else x)
 def board(t, s, cs): return '<div class="board"><h2>%s</h2><p>%s</p><div class="line">%s</div></div>' % (t, s, ''.join(cs))
 B = {
- 'today': board('Today is only your health', 'Made-up numbers. No kcal, protein or meals here any more: they live behind Foods. Today takes the place of the Body tab.',
+ 'today': board('Today is only your health', 'Made-up numbers. No food eaten is here any more: that is behind Foods. Today takes the place of the Body tab.',
     [cell('Morning', 'One message, one button', today('morning')), cell('After training', 'The button opens Foods', today('after')), cell('Evening', 'Nothing to press', today('evening'))]),
  'foods': board('Foods holds everything about food', 'Made-up numbers. What is left, today&rsquo;s meals, what fits, paste and copy. The plus button still adds from any screen.',
     [cell('Foods, on Today', 'Saved foods is the other half of the switch', FOODS), cell('The plus button', 'Four things you can add', PLUSSHEET)]),

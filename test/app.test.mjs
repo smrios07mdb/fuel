@@ -4550,3 +4550,81 @@ test('every Body icon is the drawing in docs/body/source/gen.py', () => {
   for (const d of paths) assert.ok(gen.includes(d) || d === heart, d);
   for (const [, shape] of icons.matchAll(/<(?:circle|ellipse|rect) ([^>]*?)(?: style| class)/g)) assert.ok(gen.includes(shape.replace(/ fill="none"$/, '')), shape);
 });
+
+// docs/today-health.md: the health-first design that building tasks copy.
+const todayPage = read('docs/today-health.md');
+const todaySection = title => todayPage.split('\n## ' + title + '\n')[1].split('\n## ')[0];
+
+test('docs/today-health.md gives completing a day and Usual days a place on Foods, and says skipping a meal goes', () => {
+  const foods = todaySection('Foods'), built = html.match(/function foodDay\(k\)\{[\s\S]*?\n\}/)[0];
+  for (const row of ['Usual days', 'Mark day complete', 'Day is complete. Tap to reopen']) {
+    assert.ok(built.includes(row), row);
+    assert.ok(foods.includes(row), row);
+  }
+  assert.match(foods, /Skipping a meal is removed/);
+});
+
+test('docs/today-health.md says the program format cannot hold the muscle aims yet', () => {
+  assert.match(todaySection('Progress'), /must first gain an upper limit and per-muscle aims/);
+  assert.doesNotMatch(todayPage, /already accepts/);
+});
+
+test('docs/today-health.md keeps food eaten off Today, and names the message lines about food', () => {
+  const line = todaySection('Today').split('\n').find(l => l.startsWith('No food eaten is on Today'));
+  for (const words of [/no kcal eaten, no protein meters and no meal rows/, /protein still to go/, /food is done/])
+    assert.match(line, words);
+});
+
+test('docs/today-health.md drops each signal line of the older watch screens, and keeps the crossed-eyes Tor', () => {
+  const older = screensPage.split('\n## Watch\n')[1].split('\n## ')[0];
+  const signals = [...older.matchAll(/^\| [^|]+ \| ("[^|]+) \|/gm)]
+    .flatMap(m => [...m[1].matchAll(/"([^"]+)"/g)].map(q => q[1])).filter(words => /signal|Switch/.test(words));
+  assert.equal(signals.length, 5);
+  const changes = todaySection('What this changes in the other design files');
+  for (const words of signals) assert.ok(changes.includes(`"${words}"`), words);
+  assert.match(changes, /crossed eyes and a plaster stays on "mTOR did not open"/);
+});
+
+test('docs/today-health.md says what Today shows with no score, and that the Show Body switch goes', () => {
+  const states = todaySection('Today').split('\n### When a score is missing\n')[1].split('\n### ')[0];
+  for (const state of ['Apple Health is not connected', 'The day could not be worked out', 'No readings yet today',
+    'Fewer than 7 nights of readings', 'Last night is missing']) {
+    const row = states.split('\n').find(l => l.startsWith('| ' + state));
+    assert.equal(row?.split('|').length, 7, `${state}: message, line, button, circles and cells`);
+  }
+  assert.match(states, /The Show Body switch goes away/);
+});
+
+let todayPictures;
+function drawTodayHealth() {
+  if (todayPictures) return todayPictures;
+  const dir = mkdtempSync(join(tmpdir(), 'today-health-'));
+  try {
+    execFileSync('python3', ['-B', fileURLToPath(new URL('../docs/today-health/source/gen.py', import.meta.url))], { cwd: dir });
+    todayPictures = Object.fromEntries(['today', 'train'].map(n => [n, readFileSync(join(dir, n + '.html'), 'utf8')]));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  return todayPictures;
+}
+
+test('the set checks in the Train picture are 44 points, the least for a thing to tap', () => {
+  const { train } = drawTodayHealth();
+  const checks = [...train.matchAll(/<span class="rb(?: lime)?" style="([^"]*)"/g)].map(m => m[1]);
+  assert.equal(checks.length, 2);
+  for (const style of checks) assert.doesNotMatch(style, /width|height/);
+  assert.match(train, /\.rb\{[^}]*width:44px;height:44px/);
+});
+
+test('the Today picture’s heading keeps only food eaten off Today, as docs/today-health.md does', () => {
+  const { today } = drawTodayHealth();
+  assert.doesNotMatch(today, /No kcal, protein or meals/);
+  assert.match(today, /No food eaten is here any more/);
+});
+
+test('docs/today-health.md says what the watch shows before Apple Health is connected, now that Show Body goes', () => {
+  const watch = todaySection('Watch');
+  for (const words of ['`off` mark now means just that: Apple Health is not connected', '"No scores yet"',
+    '"Connect Apple Health on your iPhone."', '`BodyFace.swift`']) assert.ok(watch.includes(words), words);
+  assert.match(watch, /`docs\/watch-sync\.md` must .*`off` its new meaning/);
+});
