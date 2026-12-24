@@ -6,8 +6,14 @@ import WatchKit
 /// swipe right goes back, from the set to the other pages. The workout goes on meanwhile.
 struct WorkoutScreen: View {
     private enum Panel: Equatable {
-        case set, list, more, sets, words, finish
-        case change(WorkoutStep)
+        case set, list, more, words, finish
+        /// A done set, opened from the Workout screen or else from the rest screen. He returns there.
+        case change(WorkoutStep, fromList: Bool)
+
+        /// Where a swipe right, Save and "Undo set" lead.
+        var back: Panel {
+            if case .change(_, fromList: true) = self { .list } else { .set }
+        }
     }
 
     @Environment(\.look) private var look
@@ -59,7 +65,7 @@ struct WorkoutScreen: View {
         if training.session?.saving != nil { return true }
         switch panel {
         case .finish: return true
-        case .set, .sets, .words: return exercise == nil
+        case .set, .words: return exercise == nil
         case .list, .more, .change: return false
         }
     }
@@ -92,32 +98,21 @@ struct WorkoutScreen: View {
                 }
             } close: {
                 panel = .set
+            } change: {
+                panel = .change($0, fromList: true)
             }
-        case .change(let step):
+        case .change(let step, _):
             SetScreen(training: training, workout: workout, step: step, changing: true, words: {}) { weight, reps in
-                if act({ try $0.change(step, weight: weight, reps: reps) }) { panel = .set }
+                if act({ try $0.change(step, weight: weight, reps: reps) }) { panel = panel.back }
             } undo: {
-                if act({ try $0.untick(step) }) { panel = .set }
+                if act({ try $0.untick(step) }) { panel = panel.back }
             }
         case .more:
-            MoreScreen(
-                name: exercise?.name ?? workout.name, warmup: step?.warmup == true, canChange: exercise != nil
-            ) { choice in
+            MoreScreen(name: exercise?.name ?? workout.name, warmup: step?.warmup == true) { choice in
                 switch choice {
                 case .skipWarmup:
                     if let step, act({ $0.skipWarmup(step.slot) }) { panel = .set }
-                case .change: panel = .sets
                 case .end: panel = .finish
-                }
-            }
-        case .sets where exercise != nil:
-            SetsScreen(training: training, exercise: exercise!) { index, done in
-                let step = WorkoutStep(slot: exercise!.slot, index: index)
-                if done {
-                    panel = .change(step)
-                } else {
-                    act { $0.go(to: step) }
-                    panel = .set
                 }
             }
         case .words where exercise != nil:
@@ -128,6 +123,8 @@ struct WorkoutScreen: View {
                     act { $0.addRest(seconds) }
                 } done: {
                     act { $0.endRest() }
+                } change: {
+                    panel = .change($0, fromList: false)
                 }
             } else if let step, exercise != nil {
                 SetScreen(
@@ -163,7 +160,7 @@ struct WorkoutScreen: View {
             } else if panel == .set {
                 leave()
             } else {
-                panel = .set
+                panel = panel.back
             }
         } else if y > 0, panel == .set {
             showWorkout()

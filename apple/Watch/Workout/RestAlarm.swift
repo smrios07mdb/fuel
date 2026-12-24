@@ -9,6 +9,7 @@ import WatchKit
 final class RestAlarm {
     private static let id = "rest"
     private var end: Date?
+    private var next = ""
     private var alone = false
     private var wait: Task<Void, Never>?
 
@@ -19,8 +20,9 @@ final class RestAlarm {
 
     /// Call after each change. Nil when no rest runs.
     func set(_ end: Date?, next: String, session: Bool) {
-        guard end != self.end || alone == session else { return }
-        (self.end, alone) = (end, !session)
+        // The notification names the next set, which an Undo changes while the same rest runs.
+        guard end != self.end || alone == session || alone && next != self.next else { return }
+        (self.end, alone, self.next) = (end, !session, next)
         wait?.cancel()
         let center = UNUserNotificationCenter.current()
         center.removePendingNotificationRequests(withIdentifiers: [Self.id])

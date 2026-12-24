@@ -3,7 +3,7 @@ import Foundation
 /// The rest after a set. It is worked out from the clock time it ends, so it is right after a restart.
 public struct Rest: Codable, Equatable, Sendable {
     public internal(set) var start, end: Date
-    /// The set whose tick started it. When that tick is undone, the rest goes with it.
+    /// The set whose tick started it.
     var after: WorkoutStep
 
     /// Whole seconds left, rounded up, so that it reads zero only when it is over. A screen drawn a hair before a
@@ -62,6 +62,17 @@ extension WorkoutStore {
 
     /// "Skip rest", and "Start set" once it is over.
     public func endRest() { setRest(nil) }
+
+    /// The set whose Done started the rest, while it is still done: the one the rest screen offers to change.
+    /// A warm-up's tick is not a set, so it has none.
+    public var restedSet: (step: WorkoutStep, amount: String)? {
+        guard let session, let step = session.rest?.after, !step.warmup, let exercise = workout?.exercise(step.slot)
+        else { return nil }
+        let lines = lines(exercise)
+        guard lines.indices.contains(step.index), lines[step.index].done else { return nil }
+        let line = lines[step.index]
+        return (step, LoadText.set(kg: line.weight, reps: line.reps, unit: session.unit, named: true))
+    }
 
     /// The set after the rest: "set 3", "warm-up 2" or another exercise's name, and what to lift.
     public var nextWords: (name: String, amount: String)? {

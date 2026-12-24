@@ -76,7 +76,9 @@ private func exercise(
     return made
 }
 
-private func withWorkout(skippedOnPhone: Set<Int> = [], _ body: (WorkoutStore) throws -> Void) throws {
+private func withWorkout(
+    skippedOnPhone: Set<Int> = [], teapotSets: Int = 2, _ body: (WorkoutStore) throws -> Void
+) throws {
     let folder = FileManager.default.temporaryDirectory.appending(path: "fuel-" + UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: folder) }
     let url = try #require(Bundle.module.url(forResource: "pack", withExtension: "json", subdirectory: "Fixtures"))
@@ -84,7 +86,7 @@ private func withWorkout(skippedOnPhone: Set<Int> = [], _ body: (WorkoutStore) t
     (pack.added, pack.unit) = ([], "lb")
     let press = try #require(pack.program?.days[0].exercises[0])
     pack.program!.days[0].exercises = [
-        exercise(0, "Teapot row", press, sets: 2, warmups: 2), exercise(1, "Mop fly", press, sets: 2),
+        exercise(0, "Teapot row", press, sets: teapotSets, warmups: 2), exercise(1, "Mop fly", press, sets: 2),
         exercise(2, "Broom raise", press, sets: 1),
     ]
     for index in skippedOnPhone { pack.program!.days[0].exercises[index].skipped = true }
@@ -267,5 +269,141 @@ private func place(_ training: WorkoutStore) -> String {
         try training.watch.receive(.pack(JSONEncoder().encode(pack)), now: noon)
         training.packChanged()
         #expect(try buttons(training, 1) == [.undoSkip])
+    }
+}
+
+// MARK: Fix or undo a set (flow 2)
+
+private let teapot = WorkoutStep(slot: 0, index: 0)
+
+/// One set of "Teapot row" done, then on to "Mop fly" and one set of it, so that a rest is running.
+private func withSetsInTwo(_ body: (WorkoutStore, Rest) throws -> Void) throws {
+    try withWorkout { training in
+        try press(training, .skipWarmup, 0)
+        try tick(training)
+        try press(training, .goTo, 1)
+        try tick(training)
+        #expect(place(training) == "1s1")
+        try body(training, try #require(training.session?.rest))
+    }
+}
+
+@Test func onlyADoneWorkingSetCanBeTappedToChange() throws {
+    try withWorkout { training in
+        for _ in 0..<3 { try tick(training) }
+        // Two warm-ups done, one working set done, one to do.
+        #expect(training.sets(try find(training, 0)).map(\.change) == [nil, nil, teapot, nil])
+        #expect(training.sets(try find(training, 1)).allSatisfy { $0.change == nil })
+    }
+}
+
+@Test func changingASetOfAnotherExerciseLeavesHimAndTheRest() throws {
+    try withSetsInTwo { training, rest in
+        try training.change(teapot, weight: lb(105), reps: 6, now: noon + 9, timeZone: utc)
+        #expect(training.lines(try find(training, 0))[0] == .init(weight: lb(105), reps: 6, done: true))
+        #expect(place(training) == "1s1")
+        #expect(training.session?.rest == rest)
+        let sent = try #require(training.watch.waiting.last)
+        #expect(sent.kind == .set && sent.name == "Teapot row")
+        #expect(sent.key?.slot == 0 && sent.key?.set == 0 && sent.key?.exercise == "x0")
+        #expect(sent.weight == lb(105) && sent.reps == 6)
+        // The rest screen's line is still the set just logged.
+        #expect(training.restedSet?.step == .init(slot: 1, index: 0))
+    }
+}
+
+@Test func undoingASetOfAnotherExerciseLeavesHimAndTheRest() throws {
+    try withSetsInTwo { training, rest in
+        try training.untick(teapot, now: noon + 9, timeZone: utc)
+        #expect(training.lines(try find(training, 0))[0] == .init(weight: lb(100), reps: 8, done: false))
+        #expect(place(training) == "1s1")
+        #expect(training.session?.rest == rest)
+        let sent = try #require(training.watch.waiting.last)
+        #expect(sent.kind == .unset)
+        #expect(sent.key?.slot == 0 && sent.key?.set == 0 && sent.key?.exercise == "x0")
+        // It comes up again after the others.
+        try tick(training)
+        #expect(place(training) == "2s0")
+        try tick(training)
+        #expect(place(training) == "0s0")
+    }
+}
+
+@Test func theRestedSetSaysWhatWasLoggedAlsoAfterAChange() throws {
+    try withSetsInTwo { training, rest in
+        #expect(training.restedSet?.amount == "100 lb × 8")
+        let step = try #require(training.restedSet?.step)
+        try training.change(step, weight: lb(95), reps: 7, now: noon + 9, timeZone: utc)
+        #expect(training.restedSet?.amount == "95 lb × 7")
+        #expect(training.session?.rest == rest)
+        #expect(place(training) == "1s1")
+    }
+}
+
+@Test func undoingAnEarlierSetOfTheExerciseHeIsOnGoesBackToIt() throws {
+    try withWorkout { training in
+        try press(training, .skipWarmup, 0)
+        try tick(training)
+        training.endRest()
+        #expect(place(training) == "0s1")
+        try training.untick(teapot, now: noon + 9, timeZone: utc)
+        #expect(place(training) == "0s0")
+    }
+}
+
+@Test func twoUndosInTheExerciseHeIsOnLeaveHimOnTheFirstSetToDo() throws {
+    try withWorkout(teapotSets: 3) { training in
+        try press(training, .skipWarmup, 0)
+        try tick(training)
+        try tick(training)
+        #expect(place(training) == "0s2")
+        try training.untick(teapot, now: noon + 9, timeZone: utc)
+        try training.untick(.init(slot: 0, index: 1), now: noon + 10, timeZone: utc)
+        #expect(place(training) == "0s0")
+        try tick(training)
+        #expect(place(training) == "0s1")
+    }
+}
+
+@Test func undoingTheSetJustLoggedGoesBackToItAlsoAcrossExercises() throws {
+    try withWorkout { training in
+        try press(training, .goTo, 2)
+        try tick(training)
+        // The only set of that exercise: the rest runs, and he is on another one.
+        #expect(place(training) == "0w0")
+        let rest = try #require(training.session?.rest)
+        let step = try #require(training.restedSet?.step)
+        try training.untick(step, now: noon + 9, timeZone: utc)
+        #expect(place(training) == "2s0")
+        #expect(training.session?.rest == rest)
+        #expect(training.restedSet == nil)
+        #expect(training.nextWords?.name == "set 1")
+    }
+}
+
+@Test func undoingTheSetOfAnExerciseSkippedSinceLeavesHim() throws {
+    try withSetsInTwo { training, rest in
+        try press(training, .skip, 1)
+        #expect(place(training) == "2s0")
+        try training.untick(.init(slot: 1, index: 0), now: noon + 9, timeZone: utc)
+        #expect(place(training) == "2s0")
+        #expect(training.session?.rest == rest)
+    }
+}
+
+@Test func undoingWithNoSetOnScreenGoesToIt() throws {
+    try withWorkout { training in
+        try press(training, .skip, 1)
+        try press(training, .skipWarmup, 0)
+        while training.session?.place != nil { try tick(training) }
+        try training.untick(teapot, now: noon + 9, timeZone: utc)
+        #expect(place(training) == "0s0")
+    }
+}
+
+@Test func aWarmupsRestHasNoSetToChange() throws {
+    try withWorkout { training in
+        try tick(training)
+        #expect(training.restedSet == nil)
     }
 }
