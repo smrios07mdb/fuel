@@ -77,9 +77,9 @@ private final class Bench {
         training.packChanged(now: noon, timeZone: utc)
     }
 
-    func start() throws {
+    func start(at seconds: Double = 0) throws {
         training.open(try #require(watch.nextWorkout))
-        training.start(now: noon)
+        training.start(now: noon + seconds)
     }
 
     func tick(at seconds: Double = 1) throws {
@@ -416,7 +416,8 @@ private func reopenedAfterASwap(_ bench: Bench) throws {
     bench.training.skipWarmup(0)
     try bench.tick()
     bench.training.end()
-    try bench.start()
+    // After the set, so that it does not count as made since this Start.
+    try bench.start(at: 5)
 }
 
 @Test func undoingTheOnlySetInAReopenedWorkoutKeepsTheSwap() throws {
