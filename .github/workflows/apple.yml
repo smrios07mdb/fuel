@@ -47,6 +47,8 @@ jobs:
           cmp apple/FuelCore/Sources/FuelCore/scores.json "$app/FuelCore_FuelCore.bundle/scores.json"
       - name: Check that the iPhone app carries the watch app and watch face part
         run: test -d apple/build/ci/Build/Products/Debug-iphonesimulator/Fuel.app/Watch/FuelWatch.app/PlugIns/FuelWidget.appex
+      - name: Check that the iPhone app carries its widgets and their fonts
+        run: diff -r fonts apple/build/ci/Build/Products/Debug-iphonesimulator/Fuel.app/PlugIns/FuelPhoneWidget.appex/fonts
       # The same archive as testflight.yml makes, but unsigned.
       - name: Archive both apps
         run: >
@@ -58,11 +60,13 @@ jobs:
           phone=apple/build/ci/Fuel.xcarchive/Products/Applications/Fuel.app
           watch=$phone/Watch/FuelWatch.app
           widget=$watch/PlugIns/FuelWidget.appex
+          phone_widget=$phone/PlugIns/FuelPhoneWidget.appex
           value() { plutil -extract "$2" raw -o - "$1/Info.plist"; }
           [ "$(value "$phone" CFBundleIdentifier)" = io.github.smrios07mdb.fuel ]
           [ "$(value "$watch" CFBundleIdentifier)" = io.github.smrios07mdb.fuel.watchkitapp ]
           [ "$(value "$widget" CFBundleIdentifier)" = io.github.smrios07mdb.fuel.watchkitapp.widget ]
-          for part in "$phone" "$watch" "$widget"; do
+          [ "$(value "$phone_widget" CFBundleIdentifier)" = io.github.smrios07mdb.fuel.widget ]
+          for part in "$phone" "$watch" "$widget" "$phone_widget"; do
             [ "$(value "$part" CFBundleVersion)" = 71 ]
             [ "$(value "$part" CFBundleShortVersionString)" = "$(value "$phone" CFBundleShortVersionString)" ]
           done

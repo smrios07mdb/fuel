@@ -40,6 +40,7 @@ targets:
     dependencies:
       - package: FuelCore
       - target: FuelWatch
+      - target: FuelPhoneWidget
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.smrios07mdb.fuel
@@ -47,6 +48,30 @@ targets:
         CODE_SIGN_ENTITLEMENTS: Config/Phone.entitlements
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+
+  FuelPhoneWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - PhoneWidget
+      # The colours, the fonts and the colour of a band, which the watch app has too.
+      - path: Watch/Look/Look.swift
+        type: file
+      - path: Watch/Look/Type.swift
+        type: file
+      - path: Watch/Look/ScoreDial.swift
+        type: file
+      - path: ../fonts
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - package: FuelCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.smrios07mdb.fuel.widget
+        INFOPLIST_FILE: Config/PhoneWidget-Info.plist
+        CODE_SIGN_ENTITLEMENTS: Config/PhoneWidget.entitlements
+        TARGETED_DEVICE_FAMILY: "1"
 
   FuelWatch:
     type: application

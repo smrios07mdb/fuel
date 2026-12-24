@@ -57,8 +57,9 @@ jobs:
           PROFILE_PHONE: ${{ secrets.PROFILE_PHONE }}
           PROFILE_WATCH: ${{ secrets.PROFILE_WATCH }}
           PROFILE_WIDGET: ${{ secrets.PROFILE_WIDGET }}
+          PROFILE_PHONE_WIDGET: ${{ secrets.PROFILE_PHONE_WIDGET }}
         run: |
-          names=(ASC_KEY_ID ASC_ISSUER_ID ASC_KEY APPLE_TEAM_ID DIST_CERTIFICATE DIST_CERTIFICATE_PASSWORD PROFILE_PHONE PROFILE_WATCH PROFILE_WIDGET)
+          names=(ASC_KEY_ID ASC_ISSUER_ID ASC_KEY APPLE_TEAM_ID DIST_CERTIFICATE DIST_CERTIFICATE_PASSWORD PROFILE_PHONE PROFILE_WATCH PROFILE_WIDGET PROFILE_PHONE_WIDGET)
           missing=()
           for name in "${names[@]}"; do
             [[ -n ${!name} ]] || missing+=("$name")
@@ -88,6 +89,7 @@ jobs:
           PROFILE_PHONE: ${{ secrets.PROFILE_PHONE }}
           PROFILE_WATCH: ${{ secrets.PROFILE_WATCH }}
           PROFILE_WIDGET: ${{ secrets.PROFILE_WIDGET }}
+          PROFILE_PHONE_WIDGET: ${{ secrets.PROFILE_PHONE_WIDGET }}
         run: |
           umask 077
           keychain=$RUNNER_TEMP/signing.keychain-db
@@ -105,7 +107,7 @@ jobs:
 
           folder="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
           mkdir -p "$folder"
-          for name in PROFILE_PHONE PROFILE_WATCH PROFILE_WIDGET; do
+          for name in PROFILE_PHONE PROFILE_WATCH PROFILE_WIDGET PROFILE_PHONE_WIDGET; do
             base64 --decode <<< "${!name}" > "$RUNNER_TEMP/profile"
             security cms -D -i "$RUNNER_TEMP/profile" > "$RUNNER_TEMP/profile.plist"
             id=$(plutil -extract UUID raw -o - "$RUNNER_TEMP/profile.plist")
@@ -115,7 +117,7 @@ jobs:
           done
           rm "$RUNNER_TEMP/profile.plist"
 
-      # The iPhone app carries the watch app, which carries the watch face part. All three get the same build
+      # The iPhone app carries its widgets and the watch app, which carries the watch face part. All four get the same build
       # number, which Apple asks for. Each target takes the profile with its own name; FuelCore has none.
       - name: Archive
         if: steps.secrets.outputs.ready == 'true'
@@ -133,7 +135,7 @@ jobs:
             CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY='Apple Distribution' \
             'PROVISIONING_PROFILE_SPECIFIER=$(PROFILE_FOR_$(TARGET_NAME))' \
             PROFILE_FOR_Fuel="$PROFILE_PHONE_ID" PROFILE_FOR_FuelWatch="$PROFILE_WATCH_ID" \
-            PROFILE_FOR_FuelWidget="$PROFILE_WIDGET_ID" \
+            PROFILE_FOR_FuelWidget="$PROFILE_WIDGET_ID" PROFILE_FOR_FuelPhoneWidget="$PROFILE_PHONE_WIDGET_ID" \
             archive
 
       - name: Upload to TestFlight
@@ -163,6 +165,7 @@ jobs:
             <key>provisioningProfiles</key>
             <dict>
               <key>io.github.smrios07mdb.fuel</key><string>$PROFILE_PHONE_ID</string>
+              <key>io.github.smrios07mdb.fuel.widget</key><string>$PROFILE_PHONE_WIDGET_ID</string>
               <key>io.github.smrios07mdb.fuel.watchkitapp</key><string>$PROFILE_WATCH_ID</string>
               <key>io.github.smrios07mdb.fuel.watchkitapp.widget</key><string>$PROFILE_WIDGET_ID</string>
             </dict>

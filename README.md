@@ -64,16 +64,17 @@ With a paid Apple Developer Program account, every merge that changes the apps g
 Do this once, on the Mac, signed in as the owner of the developer account:
 
 1. **Back up.** In the iPhone app, tap the gear on Today, then Backup, then **Back up now**. If the app was installed under another team, iOS may refuse to update it. Then delete it, install it again and import the backup.
-2. **Register the apps.** Put the paid team's id in `~/.config/fuel/signing.xcconfig` and run `bash apple/install.sh` once. Xcode then registers the three bundle ids, Health and the shared group with Apple. The team id is on [the account page](https://developer.apple.com/account), under Membership details.
+2. **Register the apps.** Put the paid team's id in `~/.config/fuel/signing.xcconfig` and run `bash apple/install.sh` once. Xcode then registers the four bundle ids, Health and the shared group with Apple. The team id is on [the account page](https://developer.apple.com/account), under Membership details.
 3. **Create the app record.** In [App Store Connect](https://appstoreconnect.apple.com/apps), click **+**, then **New App**. Choose iOS and the bundle id `io.github.smrios07mdb.fuel`. The SKU can be `fuel`. The name must be free on the App Store, so add a word if `mTOR` is taken. The name under the icon stays mTOR.
 4. **Create the group.** Open the app, then **TestFlight**. Click **+** next to Internal Testing, name the group and keep **Enable automatic distribution** on. Add yourself with **Invite Testers**.
 5. **Make the key.** In App Store Connect, open Users and Access > Integrations > App Store Connect API > **Team Keys**. Request access if it asks. Generate a key with the role **App Manager**, never Admin, because this repository is public. Download the key file, which Apple offers only once. Note the key id and the issuer id on that page.
 6. **Make the certificate.** In Xcode, open Settings > Accounts, choose the team and click **Manage Certificates**. Click **+**, then **Apple Distribution**. Control-click the new certificate, choose **Export Certificate**, and save it as `mtor.p12` with a password.
-7. **Make three profiles.** On [the profiles page](https://developer.apple.com/account/resources/profiles/list), click **+** and choose **App Store Connect** under Distribution. Do this for each bundle id below, with the certificate from step 6, and download each profile:
+7. **Make four profiles.** On [the profiles page](https://developer.apple.com/account/resources/profiles/list), click **+** and choose **App Store Connect** under Distribution. Do this for each bundle id below, with the certificate from step 6, and download each profile:
    - `io.github.smrios07mdb.fuel`, saved as `phone.mobileprovision`
+   - `io.github.smrios07mdb.fuel.widget`, saved as `phone-widget.mobileprovision`
    - `io.github.smrios07mdb.fuel.watchkitapp`, saved as `watch.mobileprovision`
    - `io.github.smrios07mdb.fuel.watchkitapp.widget`, saved as `widget.mobileprovision`
-8. **Add the secrets.** Four are for the key and the team, and five are for signing. An App Manager key cannot sign in Apple's cloud, so the certificate and the profiles are secrets too. In the folder with the files, run these. The ones with no file ask for the value:
+8. **Add the secrets.** Four are for the key and the team, and six are for signing. An App Manager key cannot sign in Apple's cloud, so the certificate and the profiles are secrets too. In the folder with the files, run these. The ones with no file ask for the value:
 
    ```
    export GH_REPO=smrios07mdb/fuel
@@ -86,6 +87,7 @@ Do this once, on the Mac, signed in as the owner of the developer account:
    base64 -i phone.mobileprovision | gh secret set PROFILE_PHONE
    base64 -i watch.mobileprovision | gh secret set PROFILE_WATCH
    base64 -i widget.mobileprovision | gh secret set PROFILE_WIDGET
+   base64 -i phone-widget.mobileprovision | gh secret set PROFILE_PHONE_WIDGET
    ```
 
    Then move the files out of Downloads to a safe place, never into this repository.
@@ -95,7 +97,14 @@ Do this once, on the Mac, signed in as the owner of the developer account:
 
 To see that an update arrived, open Settings in the iPhone app. The version and build are at the bottom. The build is the number of the workflow run, such as 12. If that run was run again, it is 12.2. Build 0 was installed from the Mac.
 
-A TestFlight build works for 90 days. With no merge in that time, run the workflow by hand as in step 9. The certificate and the profiles last a year. After that, do steps 6 and 7 again and replace those five secrets.
+A TestFlight build works for 90 days. With no merge in that time, run the workflow by hand as in step 9. The certificate and the profiles last a year. After that, do steps 6 and 7 again and replace those six secrets.
+
+If you did these steps before the iPhone widgets came, do this once more, or nothing is sent:
+
+1. Run `bash apple/install.sh`. Xcode then registers the widgets' id and adds the shared group to the iPhone app.
+2. On [the profiles page](https://developer.apple.com/account/resources/profiles/list), open the iPhone app's profile, click **Edit**, then **Save**, and download it. Its old copy does not hold the group.
+3. Make the profile for `io.github.smrios07mdb.fuel.widget`, as in step 7.
+4. Set `PROFILE_PHONE` and `PROFILE_PHONE_WIDGET`, as in step 8. Then run the TestFlight workflow as in step 9.
 
 To go back to an earlier build:
 

@@ -254,9 +254,7 @@ One size, the Ultra, as in `docs/watch-look.md`, in Black and Light.
 
 ## iPhone widgets
 
-Medium, small, and the two lock screen sizes. The medium one has the Ready dial in the middle, Sleep and Load on the left, kcal left and protein left on the right. Widgets follow the phone's light or dark setting: dark is an ink ground with white text, which `docs/look.md` allows.
-
-The iPhone app has no widget part yet. The one in `apple/Widget` belongs to the watch. A new part needs an id of its own; none of the names in `docs/watch-sync.md` may change.
+`docs/widgets.md` replaces this section and picture 7. They are built to it, in `apple/PhoneWidget`.
 
 ## Tune before showing
 
