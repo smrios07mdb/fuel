@@ -14,19 +14,34 @@ struct TopRow: View {
     @Environment(\.look) private var look
     @Environment(\.heart) private var heart
     let label: String
+    /// For a label that is a name. Set to true when it does not fit here, and left so: the screen then shows
+    /// it whole further down.
+    var cut: Binding<Bool>?
 
     var body: some View {
         HStack(spacing: 0) {
             Text(label).label()
                 .foregroundStyle(look.muted)
                 .lineLimit(1)
-            Spacer(minLength: 2)
+                .background {
+                    if let cut {
+                        // Proposed the room the label got: the whole words fit in it, or they were cut.
+                        ViewThatFits(in: .horizontal) {
+                            Text(label).label().fixedSize().hidden()
+                            Color.clear.onAppear { cut.wrappedValue = true }
+                        }
+                        .accessibilityHidden(true)
+                    }
+                }
             if let heart {
-                HeartChip(heart: heart).fixedSize()
                 Spacer(minLength: 2)
-                // The time's place.
-                Color.clear.frame(width: 27)
+                HeartChip(heart: heart).fixedSize()
             }
+            // A long name stops further from the time's place, clear of an hour of two digits. The short
+            // labels need that room themselves.
+            Spacer(minLength: cut != nil || heart == nil ? 7 : 2)
+            // The time's place: a long label stops before it, with a heart rate or without.
+            Color.clear.frame(width: 27)
         }
         .frame(height: 14)
             .padding(.horizontal, 21)

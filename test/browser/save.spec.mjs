@@ -1,5 +1,5 @@
 // A failed save and unreadable saved data must be impossible to miss. All data here is made up.
-import { test, expect, setUpPhone, tab, entry, pasteLine } from './phone.mjs';
+import { test, expect, setUpPhone, tab, entry, pasteLine, plus } from './phone.mjs';
 
 const NOT_SAVED = 'Not saved. Your last change is only on this screen.';
 const UNREADABLE = 'Your saved data could not be read. It has been kept.';
@@ -42,7 +42,7 @@ test('with storage full, the bar shows and stays', async ({ context }) => {
   await expect(bar(page)).toContainText(NOT_SAVED);
 
   // Above an open sheet too: its buttons can be tapped, and so can the sheet's own close button.
-  await page.getByRole('button', { name: 'Log food', exact: true }).first().click();
+  await plus(page).click();
   await expect(page.locator('#sheet')).toBeVisible();
   await bar(page).getByRole('button', { name: 'Back up now' }).click();
   await expect.poll(() => page.evaluate(() => window.testShared?.name)).toBe('mtor-backup-2030-01-15.json');

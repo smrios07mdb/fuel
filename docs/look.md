@@ -4,6 +4,21 @@ mTOR has one look, Riptide. Light only. No other themes and no setting to choose
 
 `test/browser/look.spec.mjs` reads the colour table, the text pairs and the colours in the tokens below, so keep their shape when you edit them.
 
+## Reading rules
+
+From `docs/today-health.md`. They apply to every screen, old and new.
+
+1. Everything you read is 16 px or more. 14 only for units and chips. 12 only for tab names. On the watch: 14 or more, and reading text 16.
+2. Normal case. No small capitals, no DM Mono. Row names are bold.
+3. A light solid line (`#E4DAFF`, the violet tint) sits between rows. A dashed ink line means "not done yet" or a target, nothing else.
+4. Every number has its unit beside it.
+5. Contrast is 4.5 to 1 or more. Anything you tap is 44 points or more.
+6. One lime button on a screen. The plus is the exception.
+7. One question per screen, with the answer first and few words.
+8. Colour never carries a meaning alone: a word or an arrow says it too.
+
+Screens move to these rules as they are rebuilt. Foods on Today and the plus sheet follow them now. Where these rules and a part below disagree, such as DM Mono labels or dashed lines between rows, the rules are right and the part below describes only screens not yet rebuilt.
+
 ## Colours
 
 | Name | Hex | What it is for |

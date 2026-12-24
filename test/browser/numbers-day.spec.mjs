@@ -1,5 +1,5 @@
 // Numbers typed with a comma, and an app left open past midnight. All data here is made up.
-import { test, expect, setUpPhone, tab, entry, pasteLine } from './phone.mjs';
+import { test, expect, setUpPhone, tab, entry, pasteLine, savedFoods } from './phone.mjs';
 
 const TUE = '2030-01-15', WED = '2030-01-16', MON = '2030-01-14';
 const LATE = { at: TUE + 'T23:57:00' };
@@ -57,7 +57,7 @@ test('80,5 is 80.5 and 0,125 is 0.125', async ({ context }) => {
   await sheet(page).getByRole('button', { name: 'Save' }).click();
   expect((await stored(page)).weights[TUE]).toBeCloseTo(80.5 * 0.45359237, 3);
 
-  await tab(page, 'Foods');
+  await savedFoods(page);
   await page.getByRole('button', { name: '+ Ingredient' }).click();
   await page.getByLabel('Name', { exact: true }).fill('Test salt');
   await page.getByLabel('Name, e.g. egg').fill('pinch');

@@ -138,12 +138,14 @@ Nothing you tap is under 44 points high, with one exception: the exercise list r
 | Set bars (set, superset, warm-up) | 5 high, 4 apart, pill ends; about 164 across in all, split evenly; not tapped |
 | Rest ring | about 115 across; stroke about 11 |
 | Start set, Try again, End workout | 44 high, full width, pill |
-| Exercise list rows | 35 apart; the current row's highlight is 33 high |
+| Exercise list rows | 35 apart; the current row's highlight is 33 high. That is the smallest: a name on two lines makes its row higher |
 | More tiles | about 61 high, two by two, 6 apart |
 | Lime tick circle (Meal logged) | 34 across; not tapped |
 | Top row | 14 high: label left, heart rate chip in the middle during a workout, time right |
 
 The Today list shows three exercises and "+ 3 more". With the sync chip it shows two and no "more" line.
+
+A long name takes a second line rather than smaller text, on every workout screen. Today then shows fewer exercises, as many as fit above the button, and counts the rest in "+ N more". A label in the top row that is a name and does not fit is shown whole right under it: as the first line of what scrolls, or above the tiles on More, on two lines at most.
 
 ## Words
 
