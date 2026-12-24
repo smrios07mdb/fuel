@@ -112,7 +112,7 @@ public final class WatchStore {
             // Once in the phone's data and no longer listed: erased, or older data brought back. It never waits again.
             if current != nil && item.confirmed && !added.contains(item.entry.id) { continue }
             let inTotal = current != nil && added.contains(item.entry.id)
-            // In the total, only a waiting undo comes off. A confirmed one is in the total already, or a restore lost it.
+            // In the total, only a waiting undo comes off. A confirmed one is counted there, or a restore lost it.
             let sign: Double =
                 inTotal ? (takingBack.contains(item.entry.id) ? -1 : 0) : (undone[item.entry.id] == nil ? 1 : 0)
             for food in item.entry.items ?? [] {
