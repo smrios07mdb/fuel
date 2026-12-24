@@ -72,18 +72,23 @@ The app sends the pack again each time the scores changed: after a read of Apple
 - A set is named by `block, cycle, day, slot, set, exercise`, the same key the page and Bring in old data use. Sets have no id of their own and need none. In an entry these sit in `key`, because the program's `day` (a number) and the entry's `day` (a date) would otherwise have the same name. `skip` names `block, cycle, day, slot`, `workout` names `block, cycle, day`.
 - The fields by kind: `meal` has `slot`, `items` (each `foodId, name, g, kcal, p, c, f, amt?`) and `group` (the saved meal's name). `weight` has `kg`. `set` has `key, name, weight, reps`. `unset` and `skip` have `key`. `undo` has `of`. `workout` has `key, start, end, health`. An empty field is left out.
 - `health: true` on a workout says the watch wrote it to Health. The page keeps that on the workout's times, so the phone never writes it a second time.
-- A set's 4 hour rule (same workout, same date past midnight) is applied by the page from `at`, in `at` order.
+- A set's 4 hour rule (same workout, same date past midnight) is applied by the page from `at`. It compares both ways, since the phone may already hold later ticks. A set takes the date of a tick up to 4 hours before it, else its entry's `day`, and ticks up to 4 hours after it take that date. With other sets ticked, the workout's start and end only widen, and only for a tick within 4 hours of them.
 - `undo` names the `id` it undoes. If that entry has not been added yet, both are dropped, also when the undo arrives first. If it was added, the meal or set comes out, the weight goes back to what it was, a skipped exercise comes back. What was changed on the phone since stays, also a meal item edited there: the edit ends its tie to the entry. An `unset` has no undo: the watch sends the set again.
+- `skip` is the whole exercise, the page's Skip exercise (`skips` in the block). Neither side skips one set: a set not done is not sent, and stays open on the phone.
+- There is no kind for a swap or a warm-up tick. The watch has no Swap: a swap is made on the phone and reaches the watch in the next pack. A set names its exercise, so the phone can follow it (table below). Warm-up ticks stay on the watch, and the phone shows those warm-ups unticked.
 - Weights are kg. The pack says which unit to show.
 
 ## Adding entries on the phone
 1. The app writes each arriving entry to the inbox file first, whole or not at all.
 2. The page adds every waiting entry in `at` order, then saves **once**. One save for 30 sets, not 30 saves: each save writes the whole data file twice.
-3. Only after that save succeeded does the phone tell the watch which ids are in: the page drops them from the inbox and the next pack carries them in `added`. The watch then forgets them. One message carries both the totals and the ids, so the watch can never count an entry both in the total and as waiting, and a lost confirmation is repeated by the next pack.
-4. The list of ids already added lives inside the saved data (`synced: {id: at}`), so it travels with backups and snapshots. Ids older than 60 days are removed: the watch stops sending an entry once it is confirmed, and gives up on one older than that.
-5. Adding goes through `save()`, which already cancels a waiting Undo. An Undo that kept a copy from before the entries arrived must never be able to run.
-6. The page adds nothing while saved data could not be read, or while the sheet that replaces the data is open. The data is about to change under it, and the entries are safe in the inbox.
-7. To know which side is later, the data also keeps when a set was unticked (`off` on the set), when a weight was typed (`weighed: {day: {at}}`), and which entry made what (`from`).
+3. Only after that save succeeded does the page say which ids are in (`window.fuelWatch.added`). The app drops them from the inbox, and the next pack carries them in `added`. That pack, sent with `updateApplicationContext`, is the confirmation: the watch then forgets them. One message carries both the totals and the ids, so the watch can never count an entry both in the total and as waiting, and a lost confirmation is repeated by the next pack.
+4. Every entry the page has handled is in `synced`: added, put in `unfit`, either half of an undo, or made before `dropBefore`. A repeat changes nothing and is confirmed again, each time it arrives. An undo that arrives first records both ids, so its entry is dropped when it comes, also alone. An entry that waits stays in the inbox and is not recorded: a block the phone lacks, a newer version, or unreadable.
+5. `synced: {id: when it was added}` lives inside the saved data. Snapshots copy all of it. A backup writes `synced` and `weighed` beside the usual fields (`backupData`), and Import checks both (`okData`). So an entry sent again after a restore is not added twice. The backup `version` stays 2, as an older mTOR still reads such a file rightly. `docs/training-data.md` lists both.
+6. An id is removed 60 days after it was added, or the list in the pack would grow forever. The watch stops sending at the first pack with the id. Only a watch that got no pack for those 60 days could add one twice.
+7. The watch keeps an entry until the phone confirms it, or until Sergio has the phone drop it. It does not give up with age, and Settings on the watch shows how many wait. The phone adds an entry older than 60 days like any other.
+8. Adding goes through `save()`, which already cancels a waiting Undo. An Undo that kept a copy from before the entries arrived must never be able to run.
+9. The page adds nothing while saved data could not be read, while a snapshot is on offer after that or on a phone found empty, or while the sheet that replaces the data is open. The data is about to change under it. The entries stay in the inbox, unconfirmed, and are added after Restore or Dismiss.
+10. To know which side is later, the data also keeps when a set was unticked (`off` on the set), when a number was typed on a ticked set (`typed`), when a weight was typed (`weighed: {day: {at}}`), and which entry made what (`from`).
 
 The watch sends an entry with `transferUserInfo` when it is made. It sends it again on a later open or pack while no pack has its id and the system no longer holds it, at most once an hour while it runs.
 
@@ -91,14 +96,16 @@ The watch sends an entry with `transferUserInfo` when it is made. It sends it ag
 | Case | Rule |
 | --- | --- |
 | Same set logged on both | the later `at` wins. Unticking counts, on either side |
+| Weight or reps typed on the phone | on a ticked set, the typed numbers stand against a watch tick or untick made before the typing. On an unticked set, typing is not a log: the watch's tick replaces the numbers |
+| Set removed on the phone, then the watch's tick of it arrives | the watch wins: the set comes back, because it was lifted |
 | Same day's weight on both | the later wins, for the same reason |
 | What the phone writes to Apple Health | food and typed weights, also those the watch sent: the watch writes neither. A weight from Health is not written back. A workout the watch wrote (`health`) is left to the watch |
 | A weight from Apple Health and one from the watch | Health's counts from the time it was measured, not the time it was read, so a later watch weight wins. Health replaces a weight typed or pasted on the phone for that day, and never brings back one deleted on the phone |
-| A set for another exercise than the slot holds | it was swapped on the watch: the slot is swapped, unless the phone ticked a later set there |
+| A set for another exercise than the slot holds, such as after a swap on the phone | the slot takes the set's exercise, because that one was lifted. If the phone ticked a later set there, its exercise stays and the watch's set is kept under its own |
 | Entry for a slot the program no longer has | goes to `unfit`, as Bring in old data does. Never dropped silently |
 | Entry for a block the phone does not have | kept in the inbox and listed on the Backup screen |
 | Meal names a saved food deleted on the phone | still added: the entry carries its own kcal and grams |
-| Phone restored from an older backup | confirmed watch entries newer than the backup are gone with it. The watch is told to drop its waiting entries only if Sergio says so on the phone: Backup offers it after an import or restore, and the pack then carries `dropBefore`, the time of the restore. Entries made after it are added as usual |
+| Phone restored from an older backup | confirmed watch entries newer than the backup are gone with it. The watch is told to drop its waiting entries only if Sergio says so on the phone: Backup offers it after an import or restore, and keeps offering it until he uses it, however long ago that was. The pack then carries `dropBefore`, the time of the restore. Entries made after it are added as usual |
 | Watch erased or app reinstalled | waiting entries are lost. The watch shows the count that waits, so he can open the phone first |
 | Clocks differ, or he travels | `day` is the watch's local date. Nothing is re-dated |
 | Pack older than the entries the watch already holds | the watch keeps showing its own waiting numbers on top of the pack |

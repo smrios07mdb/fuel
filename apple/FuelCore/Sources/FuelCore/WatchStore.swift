@@ -9,8 +9,6 @@ public final class WatchStore {
 
     /// A confirmed entry stays this long, so today's numbers can still take it back after an Undo.
     static let keepConfirmed: Int64 = 2 * 86_400_000
-    /// The watch gives up on an entry the phone never took. The phone forgets ids this old.
-    static let keepWaiting: Int64 = 60 * 86_400_000
 
     struct Stored: Codable {
         var entry: Entry
@@ -78,10 +76,9 @@ public final class WatchStore {
         let time = now.milliseconds
         var next = stored
         for index in next.indices where added.contains(next[index].entry.id) { next[index].confirmed = true }
+        // One the phone never confirmed stays however old it is: only the person can have it dropped, on the phone.
         next.removeAll { item in
-            item.confirmed
-                ? item.entry.at < time - Self.keepConfirmed
-                : item.entry.at < drop || item.entry.at < time - Self.keepWaiting
+            item.confirmed ? item.entry.at < time - Self.keepConfirmed : item.entry.at < drop
         }
         if next.count != stored.count || zip(next, stored).contains(where: { $0.confirmed != $1.confirmed }) {
             try save(next)

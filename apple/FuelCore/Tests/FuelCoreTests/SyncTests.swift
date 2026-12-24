@@ -331,10 +331,24 @@ private func withFolders(_ body: (URL, URL) throws -> Void) throws {
     }
 }
 
-@Test func whatThePhoneDropsAndWhatIsTooOldLeavesTheWatch() throws {
+@Test func anEntryThePhoneHasNotConfirmedStaysHoweverOldItIs() throws {
     try withFolders { watchFolder, _ in
         let watch = try WatchStore(folder: watchFolder, now: noon)
-        try watch.log(meal("old", at: noon - 61 * 86_400))
+        try watch.log(meal("old", at: noon))
+        let later = noon + 200 * 86_400
+        try watch.receive(.pack(JSONEncoder().encode(madePack())), now: later)
+        #expect(watch.waiting.map(\.id) == ["old"])
+        #expect(try WatchStore(folder: watchFolder, now: later).waiting.map(\.id) == ["old"])
+        var pack = try madePack()
+        pack.added = ["old"]
+        try watch.receive(.pack(JSONEncoder().encode(pack)), now: later)
+        #expect(watch.waiting.isEmpty)
+    }
+}
+
+@Test func whatThePhoneDropsLeavesTheWatch() throws {
+    try withFolders { watchFolder, _ in
+        let watch = try WatchStore(folder: watchFolder, now: noon)
         try watch.log(meal("before", at: noon - 3600))
         try watch.log(meal("after", at: noon + 3600))
         var pack = try madePack()
