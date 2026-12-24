@@ -1,53 +1,51 @@
 import FuelCore
 import SwiftUI
 
-/// The Black and Light switch, and what still waits for the iPhone.
+/// The Black and Light switch, how the end of a rest feels, and what still waits for the iPhone.
 struct SettingsScreen: View {
     @Environment(\.look) private var look
     @AppStorage(Look.key) private var picked = Look.black
     let model: WatchModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(spacing: 0) {
             TopRow(label: "SETTINGS")
-            VStack(alignment: .leading, spacing: 0) {
-                Text("Look").display(23).foregroundStyle(look.text).frame(height: 28)
-                    .padding(.top, 3)
-                lookSwitch.padding(.top, 6)
-                if let watch = model.watch {
-                    if !watch.waiting.isEmpty { waiting(watch.waiting.count) }
-                    if watch.needsUpdate {
-                        Text("Update mTOR on your watch").font(Type.sans(12)).foregroundStyle(look.text)
-                            .padding(.top, 8)
+            // It scrolls when entries wait, or on a smaller watch.
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    title("Look").padding(.top, 3)
+                    PickSwitch(choices: Look.allCases, chosen: look) { picked = $0 } label: { choice in
+                        Text(choice.name).font(Type.sans(14, .bold))
+                    }
+                    .padding(.top, 6)
+                    title("Workout vibration").padding(.top, 9)
+                    PickSwitch(choices: Vibration.allCases, chosen: model.vibration) { model.choose($0) } label: {
+                        PatternMarks(vibration: $0)
+                    }
+                    .padding(.top, 6)
+                    Text(model.vibration.name).font(Type.sans(12)).foregroundStyle(look.muted)
+                        .padding(.top, 4)
+                        .accessibilityHidden(true)
+                    if let watch = model.watch {
+                        if !watch.waiting.isEmpty { waiting(watch.waiting.count) }
+                        if watch.needsUpdate {
+                            Text("Update mTOR on your watch").font(Type.sans(12)).foregroundStyle(look.text)
+                                .padding(.top, 8)
+                        }
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, Screen.side)
+                .padding(.bottom, 16)
             }
-            .padding(.horizontal, Screen.side)
-            Spacer(minLength: 0)
+            .scrollBounceBehavior(.basedOnSize)
         }
     }
 
-    private var lookSwitch: some View {
-        HStack(spacing: 0) {
-            ForEach(Look.allCases, id: \.self) { choice in
-                let chosen = choice == look
-                Button {
-                    picked = choice
-                } label: {
-                    Text(choice.name)
-                        .font(Type.sans(14, .bold))
-                        .foregroundStyle(chosen ? look.chosenText : look.text)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 44)
-                        .background(chosen ? look.chosen : look.card)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(chosen ? .isSelected : [])
-            }
-        }
-        .clipShape(Capsule())
-        .overlay(Capsule().strokeBorder(look.line, lineWidth: look == .black ? 1 : 2))
+    private func title(_ words: String) -> some View {
+        Text(words).display(23).foregroundStyle(look.text)
+            .lineLimit(1).minimumScaleFactor(0.8)
+            .frame(height: 28)
     }
 
     @ViewBuilder
@@ -67,8 +65,54 @@ struct SettingsScreen: View {
     }
 }
 
+/// A pill cut into equal parts, one for each choice.
+private struct PickSwitch<Choice: Hashable, Words: View>: View {
+    @Environment(\.look) private var look
+    let choices: [Choice]
+    let chosen: Choice
+    let pick: (Choice) -> Void
+    @ViewBuilder let label: (Choice) -> Words
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(choices, id: \.self) { choice in
+                let isChosen = choice == chosen
+                Button {
+                    pick(choice)
+                } label: {
+                    label(choice)
+                        .foregroundStyle(isChosen ? look.chosenText : look.text)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 44)
+                        .background(isChosen ? look.chosen : look.card)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(isChosen ? .isSelected : [])
+            }
+        }
+        .clipShape(Capsule())
+        .overlay(Capsule().strokeBorder(look.line, lineWidth: look == .black ? 1 : 2))
+    }
+}
+
+/// A pattern as he feels it: a bar for a long tap, a dot for a short one.
+private struct PatternMarks: View {
+    let vibration: Vibration
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(Array(vibration.beats.enumerated()), id: \.offset) { _, beat in
+                Capsule().frame(width: beat.tap == .long ? 15 : 6, height: 6)
+            }
+        }
+        .accessibilityElement()
+        .accessibilityLabel(vibration.name)
+    }
+}
+
 extension Look {
-    /// The chosen half of the switch.
+    /// The chosen part of a switch.
     fileprivate var chosen: Color { self == .black ? .white : .ink }
     fileprivate var chosenText: Color { self == .black ? .ink : .white }
 }
