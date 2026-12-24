@@ -139,11 +139,15 @@ public struct BodyFace: Equatable, Sendable {
             .joined(separator: ". ")
     }
 
-    public var readyWords: String {
-        [Self.words("Ready", ready, band?.rawValue), trend].compactMap { $0 }.joined(separator: ", ")
-    }
+    public var readyWords: String { scoreWords("Ready") }
+    /// The round face part's, which already calls the score ATP.
+    public var atpWords: String { scoreWords("ATP") }
     public var loadWords: String { Self.words("Load", load, nil) }
     public var sleepWords: String { Self.words("Sleep", sleep, nil) }
+
+    private func scoreWords(_ name: String) -> String {
+        [Self.words(name, ready, band?.rawValue), trend].compactMap { $0 }.joined(separator: ", ")
+    }
 
     private static func words(_ name: String, _ dial: Dial, _ more: String?) -> String {
         dial == .unknown ? "\(name), no number yet"

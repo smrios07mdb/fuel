@@ -3,7 +3,7 @@ import Testing
 
 @testable import FuelCore
 
-// The shape rules of Tor, the round Ready face part. All data is made up.
+// The shape rules of Tor, the round ATP face part. All data is made up.
 
 private let utc = TimeZone(identifier: "UTC")!
 /// Noon on Tuesday 2030-01-01.
@@ -39,6 +39,13 @@ private func tor(_ value: Double?, _ band: String? = nil, day: String = "2030-01
             #expect(part.eyes == .shut && part.asleep)
             #expect(part.number == "--")
         }
+    }
+
+    @Test func voiceOverCallsTheScoreATP() {
+        var body = PackBody(day: "2030-01-01")
+        body.ready = .init(day: "2030-01-01", value: 72, band: "Go")
+        #expect(BodyFace(body, at: noon, timeZone: utc).atpWords == "ATP 72, Go")
+        #expect(BodyFace(nil, at: noon, timeZone: utc).atpWords == "ATP, no number yet")
     }
 
     @Test func aBandWordThisVersionDoesNotKnowIsStillTodays() {

@@ -2,7 +2,7 @@ import FuelCore
 import SwiftUI
 import WidgetKit
 
-/// The round Ready face part: Tor in the band colour, with its eyes and the number, and no word. `tor` in
+/// The round ATP face part: Tor in the band colour, with its eyes and the number, and no word. `tor` in
 /// `docs/body/ready-face/source/gen.py`. A face that tints its parts keeps only how solid a colour is, so there the
 /// body takes the tint and the rest is white.
 struct TorPart: View {

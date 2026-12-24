@@ -2734,23 +2734,26 @@ test('the face part tracks are drawn in the colours docs/body.md names for them'
   for (const [value, track] of dials) assert.equal(track, value === '960' ? kcal : body, value);
 });
 
-// The round Ready face part as Tor: docs/body/ready-face/source/gen.py drew its pictures.
-let torPageRows;
-function torRows() {
-  if (torPageRows) return torPageRows;
+// The round ATP face part as Tor: docs/body/ready-face/source/gen.py drew its pictures.
+let torDrawn;
+function drawTor() {
+  if (torDrawn) return torDrawn;
   const dir = mkdtempSync(join(tmpdir(), 'ready-face-'));
   try {
     execFileSync('python3', ['-I', '-B', fileURLToPath(new URL('../docs/body/ready-face/source/gen.py', import.meta.url)), '/fonts', dir]);
+    const pages = ['1-on-your-face', '2-every-state', '3-one-colour']
+      .map(n => readFileSync(join(dir, n + '.html'), 'utf8').replace(/<style>[\s\S]*?<\/style>/, ''));
     // A row per state: its name, its caption, then a cell per version. B. Tor is the third.
-    torPageRows = [...readFileSync(join(dir, '2-every-state.html'), 'utf8').matchAll(/<tr><td class="n">([^<]+)<small>([^<]+)<\/small><\/td>([\s\S]*?)<\/tr>/g)]
+    const rows = [...pages[1].matchAll(/<tr><td class="n">([^<]+)<small>([^<]+)<\/small><\/td>([\s\S]*?)<\/tr>/g)]
       .map(([, name, caption, cells]) => ({ name, caption, tor: cells.split('<td class="c">')[3] }));
+    torDrawn = { pages, rows };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
-  return torPageRows;
+  return torDrawn;
 }
 
-test('the Ready as Tor script has no f-string that Python before 3.12 cannot read', () => {
+test('the ATP as Tor script has no f-string that Python before 3.12 cannot read', () => {
   // From 3.12 a quote may repeat inside an f-string, so compiling there proves nothing: look at the tokens instead.
   execFileSync('python3', ['-I', '-c', `
 import sys, tokenize
@@ -2767,9 +2770,9 @@ with tokenize.open(sys.argv[1]) as f:
 `, fileURLToPath(new URL('../docs/body/ready-face/source/gen.py', import.meta.url))]);
 });
 
-test('the Ready as Tor picture names the band edges of scores.json', () => {
+test('the ATP as Tor picture names the band edges of scores.json', () => {
   const [go, ease] = JSON.parse(read('apple/FuelCore/Sources/FuelCore/scores.json')).ready.bands;
-  const captions = Object.fromEntries(torRows().map(r => [r.name, r.caption]));
+  const captions = Object.fromEntries(drawTor().rows.map(r => [r.name, r.caption]));
   assert.equal(captions['Go'], `${go.from} and up`);
   assert.equal(captions['Ease off'], `${ease.from} to ${go.from - 1}`);
   assert.equal(captions['Rest'], `under ${ease.from}`);
@@ -2780,13 +2783,21 @@ test('Tor carries no word, in docs/body.md, its drawing and the watch widget', (
   assert.match(watch, /There is no word on Tor/);
   assert.match(watch, /the eyes and number are white/);
   assert.doesNotMatch(watch, /word READY is/);
-  const rows = torRows(), widget = read('apple/Widget/TorPart.swift');
+  const { rows } = drawTor(), widget = read('apple/Widget/TorPart.swift');
   assert.equal(rows.length, 7);
-  for (const { name, tor } of rows) assert.doesNotMatch(tor, />READY</, name);
-  assert.doesNotMatch(widget, /Text\("READY"\)/);
+  for (const { name, tor } of rows) assert.doesNotMatch(tor, />(READY|ATP)</, name);
+  assert.doesNotMatch(widget, /Text\("(READY|ATP)"\)/);
   // The number sits at the same height in the drawing and on the watch.
   const [, y] = widget.match(/Text\(tor\.number\).*y: ([\d.]+)\)/);
   assert.match(rows[0].tor, new RegExp(`<text x="28" y="${y}"[^>]*>72</text>`));
+});
+
+test('the Tor design, its pictures and its VoiceOver label call the score ATP', () => {
+  const tor = bodySection('Watch').split('\n- The round ATP part is Tor')[1].split('\n- ')[0];
+  assert.doesNotMatch(tor, /READY|round Ready/);
+  assert.match(tor, /VoiceOver says ATP/);
+  for (const page of drawTor().pages) assert.doesNotMatch(page, />[^<]*\b(Ready|READY)\b/);
+  assert.match(read('apple/Widget/BodyWidgets.swift'), /TorPart\(tor[\s\S]{0,200}accessibilityLabel\(face\.atpWords\)/);
 });
 
 test('docs/body.md judges a day that is still counting against the usual by the same time of day', () => {

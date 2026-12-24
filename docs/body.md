@@ -24,7 +24,7 @@ The look is Riptide: `docs/look.md` on the phone and `docs/watch-look.md` on the
 | ![Body age](body/body-age.png) | 4. Body age. Built last, see the end of this file |
 | ![Watch, black](body/watch-black.png) ![Watch, light](body/watch-light.png) | 5. The watch Body screen in both looks, 211 by 257 points |
 | ![Watch face parts](body/watch-face-parts.png) | 6. Watch face parts |
-| ![Ready as Tor, every state](body/ready-face/2-every-state.png) | 6b. The round Ready face part, column "B. Tor". It replaces the Ready circle in picture 6 |
+| ![ATP as Tor, every state](body/ready-face/2-every-state.png) | 6b. The round ATP face part, column "B. Tor". It replaces the ATP circle in picture 6 |
 | ![iPhone widgets](body/iphone-widgets.png) | 7. iPhone widgets, light and dark |
 | ![Icons](body/icons.png) | 8. The 16 icons |
 
@@ -237,15 +237,15 @@ One size, the Ultra, as in `docs/watch-look.md`, in Black and Light.
 - The phone works out the scores and sends them in the pack. The watch does not read Apple Health for them. Change `docs/watch-sync.md` first.
 - The Body screen: three dials, a block in the Ready band colour with the band word, the 7 night trend ("7-day HRV down") and the Load range, then heart rate variability and resting heart rate. A warning is one more line under those, ink on sun: "Wrist temp up". The block is lime for Go, sun for Ease off and coral for Rest. In Black and in Light, its band word is ink and its Load range is ink on colour (#2B2547). Light adds a 2 point ink border.
 - Face parts: Ready in a circle, Load in a circle, Load in a corner, one line ("READY 72 · LOAD 12.6"), and a rectangle with the Ready dial, the band word and the Load range. The one line is plain text in every band, white on a dark face and ink on a light face: it has no band word to go beside a colour. On a dark face, the rectangle's band word is in the band colour: lime for Go, sun for Ease off, coral for Rest. On a light face it is ink, because those colours cannot be read as text there. The rectangle also serves the Smart Stack. They sit beside the kcal left part in `docs/watch-look.md`.
-- The round Ready part is Tor. Sergio chose this on Dec 24, 2026, after seeing the ring on his wrist: its dark violet track showed as a bright band wider than the score, and nothing said whose number it was. Column "B. Tor" in `docs/body/ready-face/2-every-state.png` is the design, `1-on-your-face.png` shows it among busy neighbours, and `tor` in `docs/body/ready-face/source/gen.py` holds the shapes, drawn in a box of 56. The other columns are the versions he did not choose.
+- The round ATP part is Tor. ATP is the new name of the Ready score, from Dec 24, 2026. Sergio chose Tor that day, after seeing the ring on his wrist: its dark violet track showed as a bright band wider than the score, and nothing said whose number it was. Column "B. Tor" in `docs/body/ready-face/2-every-state.png` is the design, `1-on-your-face.png` shows it among busy neighbours, and `tor` in `docs/body/ready-face/source/gen.py` holds the shapes, drawn in a box of 56. The other columns are the versions he did not choose.
   - The part is about 40 points wide on his face, so the number, the colour and the shape carry it. Small words there cannot be read, so it has none.
   - Tor's body is a soft blob that fills the circle (`blob`), in the band colour: lime for Go, sun for Ease off, coral for Rest. There is no ring, no track and no edge.
-  - The number is ink, Bricolage, 22 in the box of 56, and smaller for 100. There is no word on Tor: its shape and eyes set it apart. Sergio chose this on Dec 24, 2026, as READY there was under 5 points tall.
+  - The number is ink, Bricolage, 22 in the box of 56, and smaller for 100. There is no word on Tor: its shape and eyes set it apart. Sergio chose this on Dec 24, 2026, as the word there was under 5 points tall.
   - Two eyes sit above the number, in ink: open with a white glint for Go, half closed for Ease off, shut for Rest.
   - An old score: the body is #1B1638 with a dim line around it (#8C84B8), the eyes are shut with a small z, and the number is dim. No band colour.
   - No score: the same body with a dashed line, two dashes for the number, eyes shut.
   - On a face set to one colour: the body takes the face's colour at 36% (22% for an old score or none) and the eyes and number are white. The band colour is lost there, as it is for every part.
-  - What VoiceOver says stays as it is. Tapping it opens the same place as before.
+  - VoiceOver says ATP, then the number and band. Tapping it opens the same place as before.
   - The Load circle, the rectangle and the other parts keep their look until Sergio asks.
 - A score older than today shows dim with no band colour. Then the block says there is no Ready today, not yesterday's Load range. When the phone was opened today and Apple Health has no readings, it says to wear the watch to bed. The watch face draws the one line itself and cannot dim it, so there an old number is two dashes. Sergio chose this on Dec 24, 2026.
 - On the Body screen, heart rate variability is the newest RMSSD reading of the day, the same number as the face part. It is not the night's, which Ready is worked out from. Resting heart rate comes from the phone.
