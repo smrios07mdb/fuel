@@ -1,0 +1,69 @@
+import FuelCore
+import HealthKit
+
+/// Reads heart rate variability from the watch's own Apple Health, for the Body screen and for the watch face part,
+/// which both run this. What they show of it is in `FuelCore/Face/HRVFace.swift`.
+final class HRVReader: Sendable {
+    /// The measure Body uses. Apple's other one, RMSSD, has a scale of its own.
+    private static let type = HKQuantityType(.heartRateVariabilitySDNN)
+    private let store = HKHealthStore()
+
+    /// The folder the watch app and the face parts share.
+    static var folder: URL {
+        let shared = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: AppInfo.appGroup)
+        return (shared ?? URL.applicationSupportDirectory).appending(path: FaceNumbers.folderName)
+    }
+
+    /// Today's readings and the newest one. The kept ones when Health gives nothing, such as on a locked watch.
+    func latest() async -> [HRVReading] {
+        HRVLog.keep((try? await read()) ?? [], in: Self.folder)
+    }
+
+    private func read() async throws -> [HRVReading] {
+        guard HKHealthStore.isHealthDataAvailable() else { return [] }
+        let midnight = Calendar(identifier: .gregorian).startOfDay(for: .now)
+        let today = try await samples(HKQuery.predicateForSamples(withStart: midnight, end: nil, options: .strictStartDate))
+        return today.isEmpty ? try await samples(nil, limit: 1) : today
+    }
+
+    private func samples(_ predicate: NSPredicate?, limit: Int? = nil) async throws -> [HRVReading] {
+        let query = HKSampleQueryDescriptor(
+            predicates: [.quantitySample(type: Self.type, predicate: predicate)],
+            sortDescriptors: [SortDescriptor(\.startDate, order: .reverse)], limit: limit)
+        return try await query.result(for: store).map {
+            HRVReading(at: $0.startDate, ms: $0.quantity.doubleValue(for: .secondUnit(with: .milli)))
+        }
+    }
+
+    /// Whether he has been asked. Health does not say what he answered.
+    func asked() async -> Bool {
+        guard HKHealthStore.isHealthDataAvailable() else { return false }
+        return (try? await store.statusForAuthorizationRequest(toShare: [], read: [Self.type])) == .unnecessary
+    }
+
+    /// Only the app may ask, and only from the screen.
+    func ask() async {
+        guard HKHealthStore.isHealthDataAvailable() else { return }
+        try? await store.requestAuthorization(toShare: [], read: [Self.type])
+    }
+
+    /// Calls `changed` for each new reading, also when the app has to be started for it. Health does that once an hour
+    /// at most, and stops doing it when an app does not say it is done.
+    func follow(_ changed: @escaping @Sendable () async -> Void) {
+        store.execute(
+            HKObserverQuery(sampleType: Self.type, predicate: nil) { _, done, error in
+                let done = Done(call: done)
+                guard error == nil else { return done.call() }
+                Task {
+                    await changed()
+                    done.call()
+                }
+            })
+        store.enableBackgroundDelivery(for: Self.type, frequency: .hourly) { _, _ in }
+    }
+
+    /// Health's own callback, which may be called from any thread.
+    private struct Done: @unchecked Sendable {
+        let call: HKObserverQueryCompletionHandler
+    }
+}

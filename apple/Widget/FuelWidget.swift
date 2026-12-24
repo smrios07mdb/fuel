@@ -9,6 +9,10 @@ struct FuelWidgets: WidgetBundle {
     }
 
     var body: some Widget {
+        // The first in the watch face's list is the one Sergio chose as the main readout.
+        HRVWidget()
+        ReadyWidget()
+        LoadWidget()
         FuelFaceWidget()
     }
 }

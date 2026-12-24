@@ -4,6 +4,8 @@
 <dict>
 	<key>CFBundleDisplayName</key>
 	<string>mTOR</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>mTOR reads your heart rate variability to show the newest reading on the watch face.</string>
 	<key>NSExtension</key>
 	<dict>
 		<key>NSExtensionPointIdentifier</key>

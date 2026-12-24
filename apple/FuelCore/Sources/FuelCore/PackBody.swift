@@ -1,0 +1,131 @@
+import Foundation
+
+/// Sleep, Ready and Load as the watch gets them in the pack (`docs/watch-sync.md`, "Body in the pack"). The phone
+/// works them out. Nil is not known, never zero.
+public struct PackBody: Codable, Equatable, Sendable {
+    /// Each has its own day: on some days one is there and another is not.
+    public struct Score: Codable, Equatable, Sendable {
+        public var day: String
+        public var value: Double
+
+        public init(day: String, value: Double) { (self.day, self.value) = (day, value) }
+    }
+
+    public struct Ready: Codable, Equatable, Sendable {
+        public var day: String
+        public var value: Double
+        /// The word of the band.
+        public var band: String?
+        /// The Load to aim for. Nil with too few days of Load.
+        public var from, to: Double?
+
+        public init(day: String, value: Double, band: String? = nil, from: Double? = nil, to: Double? = nil) {
+            (self.day, self.value, self.band, self.from, self.to) = (day, value, band, from, to)
+        }
+    }
+
+    /// The mean of the 30 days before, and their middle half.
+    public struct Usual: Codable, Equatable, Sendable {
+        public var mean, low, high: Double
+
+        public init(mean: Double, low: Double, high: Double) { (self.mean, self.low, self.high) = (mean, low, high) }
+    }
+
+    public struct Resting: Codable, Equatable, Sendable {
+        public var day: String
+        public var value: Double
+        /// True when it is Apple's value for the day, as there was none from sleep.
+        public var daily: Bool?
+
+        public init(day: String, value: Double, daily: Bool? = nil) {
+            (self.day, self.value, self.daily) = (day, value, daily)
+        }
+    }
+
+    /// The phone's date when this was worked out.
+    public var day: String
+    public var sleep, load: Score?
+    public var ready: Ready?
+    public var learning: Bool?
+    public var hrv: Usual?
+    public var resting: Resting?
+    /// True while Show Body is off on the phone.
+    public var off: Bool?
+
+    public init(day: String) { self.day = day }
+
+    /// What goes in a pack. `last` is the last one worked out, nil before the first. While Show Body is off the watch is
+    /// always told so, also with nothing worked out yet.
+    public static func sent(
+        _ last: PackBody?, scores: Bool, now: Date = .now, timeZone: TimeZone = .current
+    ) -> PackBody? {
+        scores ? last : (last ?? PackBody(day: Day.name(now, timeZone: timeZone))).withoutScores
+    }
+
+    /// The same without the scores, for while Show Body is off.
+    public var withoutScores: PackBody {
+        var body = self
+        (body.sleep, body.ready, body.load, body.learning, body.off) = (nil, nil, nil, nil, true)
+        return body
+    }
+
+    /// How far back a score is still sent.
+    static let days = 7
+
+    /// From the files in `folder`, the one `fuel.json` is in. With no readings it holds only the day, which tells the watch
+    /// that the phone was opened.
+    public static func make(folder: URL, now: Date = .now, calendar: Calendar) throws -> PackBody {
+        let settings = try ScoreSettings.bundled()
+        let today = calendar.startOfDay(for: now)
+        let body = make(
+            try BodyScores.rows(
+                folder: folder, from: BodyDays.add(-settings.usual.days, to: today, calendar), through: today,
+                settings: settings, calendar: calendar),
+            settings: settings)
+        return body ?? PackBody(day: HealthDays.key(today, calendar))
+    }
+
+    /// `rows` are the 30 days before today, then today. Nil when none of them has a reading.
+    static func make(_ rows: [BodyScores.Row], settings: ScoreSettings) -> PackBody? {
+        guard let today = rows.last,
+            rows.contains(where: { $0.sleep != nil || $0.load != nil || $0.hrv != nil || $0.resting != nil })
+        else { return nil }
+        var body = PackBody(day: today.k)
+        let newest = rows.suffix(days).reversed()
+        func score(_ reading: KeyPath<BodyScores.Row, Double?>) -> Score? {
+            newest.lazy.compactMap { row in row[keyPath: reading].map { Score(day: row.k, value: $0) } }.first
+        }
+        (body.sleep, body.load) = (score(\.sleep), score(\.load))
+        body.ready = newest.first { $0.ready != nil }.flatMap { row in
+            row.ready.map { Ready(day: row.k, value: $0, band: row.band, from: row.loadFrom, to: row.loadTo) }
+        }
+        body.learning = today.learning
+        body.resting = newest.first { $0.resting != nil }.flatMap { row in
+            row.resting.map { Resting(day: row.k, value: $0, daily: row.restingDaily) }
+        }
+        let nights = rows.dropLast().compactMap(\.hrv).sorted()
+        if nights.count >= settings.usual.leastNights, let mean = BodyScores.mean(nights) {
+            func shown(_ value: Double) -> Double { (value * 10).rounded() / 10 }
+            body.hrv = Usual(
+                mean: shown(mean), low: shown(BodyScreen.quantile(nights, 0.25)),
+                high: shown(BodyScreen.quantile(nights, 0.75)))
+        }
+        return body
+    }
+
+    // MARK: The last one sent
+
+    static func file(_ folder: URL) -> URL { folder.appending(path: "Body").appending(path: "watch.json") }
+
+    /// The last one worked out, for a pack that goes out before a new one is ready.
+    public static func kept(in folder: URL) -> PackBody? {
+        (try? Files.read(file(folder))).flatMap { $0 }.flatMap { try? JSONDecoder().decode(PackBody.self, from: $0) }
+    }
+
+    /// Beside the readings it comes from: out of backups, and closed while the phone is locked.
+    /// With no readings there is no such folder, and nothing worth keeping.
+    public func keep(in folder: URL) throws {
+        guard FileManager.default.fileExists(atPath: Self.file(folder).deletingLastPathComponent().path) else { return }
+        try JSONEncoder().encode(self).write(to: Self.file(folder), options: [.atomic, .completeFileProtection])
+    }
+}

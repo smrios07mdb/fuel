@@ -14,6 +14,8 @@ enum Look: String, CaseIterable {
     var text: Color { self == .black ? Color(hex: 0xFFFFFF) : .ink }
     /// Second lines and labels.
     var muted: Color { self == .black ? Color(hex: 0xC3BCE0) : Color(hex: 0x4A4563) }
+    /// A number from an earlier day.
+    var old: Color { self == .black ? .dim : muted }
     /// Card borders and dashed row lines.
     var line: Color { self == .black ? Color(hex: 0x4B4180) : .ink }
     /// Light's buttons, focused box and violet block stand on a hard ink shadow.
@@ -26,6 +28,10 @@ extension Color {
     static let aqua = Color(hex: 0x3DDBCB)
     static let pink = Color(hex: 0xFF9BDD)
     static let sun = Color(hex: 0xFFC736)
+    /// The Rest band of Ready.
+    static let coral = Color(hex: 0xFF6B5E)
+    /// What is still to do, or not of today.
+    static let dim = Color(hex: 0x8C84B8)
     static let ink = Color(hex: 0x14102B)
     /// Small labels on lime and pink.
     static let inkOnColour = Color(hex: 0x2B2547)

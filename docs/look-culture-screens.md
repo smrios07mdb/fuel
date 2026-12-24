@@ -120,6 +120,12 @@ Rules:
 4. The usual range and "above usual" follow the Body rules in `docs/body.md`. If those are not built yet, show the number and its time without the arc marker and without the "usual" line.
 5. Use the face's own tint where the face asks for it.
 
-Not checked: how many readings a day the watch takes, and how often a face part may refresh. Find both out before promising a number in the app's words.
+How it works, checked on Dec 23, 2026:
+
+- Apple says the Ultra 4 measures heart rate variability [as often as every five minutes](https://www.apple.com/newsroom/2026/09/apple-advances-health-and-fitness-capabilities-using-apple-intelligence/). It does not say how many of those readings reach Apple Health, where mTOR reads them. Count them on Sergio's watch.
+- A face part gets [about 40 to 70 refreshes a day](https://developer.apple.com/documentation/widgetkit/keeping-a-widget-up-to-date), which is one every 15 to 60 minutes. Health wakes a watch app for a new reading [once an hour at most](https://developer.apple.com/documentation/healthkit/hkhealthstore/enablebackgrounddelivery(for:frequency:withcompletion:)). So the number can be up to an hour behind the watch, and the app's words promise no rate.
+- The number is Apple's SDNN, the measure Body uses. The watch also has a second one, RMSSD, which has a different scale and is not mixed in.
+- The arc runs over the normal range in `docs/body.md`, the middle half of the last 30 nights. A reading outside it sits at the end of the arc. Usual comes from nights, and a daytime reading can differ from those for no bad reason.
+- "HRV NOW" is the label on a day that has a reading. On an older reading it is "HRV", and the time names the day.
 
 The four other face looks on the design canvas (the cell, plain, signals, protein beads) were not chosen. Do not build them.

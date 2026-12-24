@@ -3329,6 +3329,26 @@ test('Show Body is off at first, and turning it on brings the tab between Train 
   assert.deepEqual(phone.asked, []);
 });
 
+test('the pack says whether the watch may show the scores, at once when Show Body changes', async () => {
+  const sent = [], storage = memoryStorage();
+  storage.setItem('fuel.health', '1');
+  const watch = { waiting: () => [], added() {}, pack(text, scores) { sent.push([JSON.parse(text).format, scores]); } };
+  const app = openApp(storage, undefined, undefined, watch, bodyPhone());
+  assert.deepEqual(sent.at(-1), ['fuel-pack', false]);
+  await app.tap('tab', { t: 'settings' });
+  await app.tap('sp', { p: 'health' });
+  for (const on of [true, false]) {
+    const before = sent.length;
+    await app.tap('showBody');
+    assert.equal(sent.length, before + 1);
+    assert.deepEqual(sent.at(-1), ['fuel-pack', on]);
+  }
+  storage.setItem('fuel.body', '1');
+  storage.removeItem('fuel.health');
+  app.run('sendPack()');
+  assert.equal(sent.at(-1)[1], false, 'nothing is read from Health');
+});
+
 test('Body shows the three dials, the chips and today’s sentence for each Ready band', async () => {
   const { app, phone, k } = await openBody();
   assert.deepEqual(phone.asked, [k]);

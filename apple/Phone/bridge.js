@@ -27,7 +27,8 @@
   window.fuelWatch={
     waiting:()=>sync('waiting').entries,
     added(ids){sync('added',{ids})},
-    pack(text){sync('pack',{pack:text})},
+    // the app adds Sleep, Ready and Load to it. scores: false while Show Body is off, and then it leaves them out
+    pack(text,scores){sync('pack',{pack:text,scores:!!scores})},
   };
   /* Apple Health (apple/Phone/Health). A read or a write takes a while, so these only start it: the app answers later
      by calling window.fuelHealthRead or window.fuelHealthWritten. The scores come the same way, to window.fuelScores,

@@ -117,4 +117,6 @@ public struct Pack: Codable, Equatable, Sendable {
     public var added: [String]
     /// Entries done before this are dropped: asked for on the phone after older data was brought back.
     public var dropBefore: Int64
+    /// Sleep, Ready and Load. Nil from an older phone app, and before Apple Health was read.
+    public var body: PackBody?
 }

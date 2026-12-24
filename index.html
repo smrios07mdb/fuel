@@ -2088,7 +2088,7 @@ function queuePack(){if(!window.fuelWatch)return;clearTimeout(packT);packT=setTi
 function sendPack(){
   clearTimeout(packT);
   if(!window.fuelWatch||unopened||bad||save.ok===false)return; // only what the file holds
-  try{window.fuelWatch.pack(JSON.stringify(makePack()))}catch(e){} // the data is saved either way. The next save tries again
+  try{window.fuelWatch.pack(JSON.stringify(makePack()),bodyOn()&&healthOn())}catch(e){} // the data is saved either way. The next save tries again
 }
 /* on Backup: entries this phone cannot add yet, and after older data was brought back, dropping the watch's */
 const HELD_WHY={block:'For a training program this phone does not have. Load that program file to add what waits.',
@@ -4142,7 +4142,7 @@ const A={
   scoresAsk(){scores=null;render();askScores()},
   showBody(){
     try{if(bodyOn())localStorage.removeItem(SHOW_BODY);else localStorage.setItem(SHOW_BODY,'1')}catch(e){return toast('That could not be saved. Try again.')}
-    render();
+    render();sendPack(); // the watch shows the scores only while this is on
   },
   bodyStep(d){const k=addDays(bodyKey(),+d.n);if(k>today())return;ui.bodyDay=k===today()?null:k;render();askBody()},
   bodyAsk(){delete bodyDays[bodyKey()];render();askBody()},
