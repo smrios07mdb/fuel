@@ -109,7 +109,7 @@ private func temporary() -> URL { .temporaryDirectory.appending(path: "widget-\(
         #expect(nothing.ready == .unknown && nothing.kcal == nil && nothing.beadsFilled == 0)
         #expect(nothing.noScore == "No score yet")
         let off = WidgetFace(WidgetRecord(scores: false, food: food()), at: noon, timeZone: zone)
-        #expect(off.noScore == "Scores are off" && off.line == "Open mTOR" && off.kcal?.text == "960")
+        #expect(off.noScore == "No scores yet" && off.line == "Open mTOR" && off.kcal?.text == "960")
         #expect(nothing.lockLine == "Open mTOR" && nothing.foodWords == "Food: Open mTOR")
     }
 

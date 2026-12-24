@@ -5,8 +5,50 @@ enum Screen {
     static let side: CGFloat = 13
     static let top: CGFloat = 13
 
-    /// From the foot of the screen to the lowest button.
+    /// From the foot of the screen to the lowest button, where no page dots are under it.
     static func foot(_ look: Look) -> CGFloat { look == .black ? 10 : 12 }
+    /// The same on a page: its dots are under the button.
+    static let pageFoot: CGFloat = 17
+    /// The height at the foot of a page that the dots take.
+    static let dots: CGFloat = 13
+}
+
+/// The dots at the foot of each page: how many pages there are and which one is on screen.
+struct PageDots: View {
+    @Environment(\.look) private var look
+    let count, current: Int
+
+    var body: some View {
+        HStack(spacing: 5) {
+            ForEach(0..<count, id: \.self) { page in
+                Circle().fill(page == current ? look.text : look.otherPage).frame(width: 5, height: 5)
+            }
+        }
+        .padding(.bottom, 5)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+        .allowsHitTesting(false)
+        .accessibilityElement()
+        .accessibilityLabel("Page \(current + 1) of \(count)")
+    }
+}
+
+extension Look {
+    /// The dot of a page that is not on screen: in Light the colour of `docs/watch-flows/today-light.png`.
+    fileprivate var otherPage: Color { self == .black ? line : Color(hex: 0xC9C2E0) }
+}
+
+extension View {
+    /// Fades a list out above its foot, so that it goes under the buttons or the page dots there. `clear` is
+    /// the part at the very foot that shows none of it. Give the list's content as much room at its end.
+    func fadedFoot(_ fade: CGFloat, clear: CGFloat = 0) -> some View {
+        mask {
+            VStack(spacing: 0) {
+                Color.black
+                LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: fade)
+                Color.clear.frame(height: clear)
+            }
+        }
+    }
 }
 
 /// The label on the left of the top row. The time on the right is the system's, or `Clock` in Light.
@@ -160,7 +202,7 @@ struct MessageScreen: View {
                 Button("Try again", action: retry)
                     .buttonStyle(PillStyle())
                     .padding(.horizontal, Screen.side)
-                    .padding(.bottom, Screen.foot(look))
+                    .padding(.bottom, Screen.pageFoot)
             }
         }
     }

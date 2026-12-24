@@ -1,5 +1,5 @@
 // A failed save and unreadable saved data must be impossible to miss. All data here is made up.
-import { test, expect, setUpPhone, tab, entry, pasteLine, plus } from './phone.mjs';
+import { test, expect, setUpPhone, tab, entry, pasteLine, plus, openMeal } from './phone.mjs';
 
 const NOT_SAVED = 'Not saved. Your last change is only on this screen.';
 const UNREADABLE = 'Your saved data could not be read. It has been kept.';
@@ -33,7 +33,7 @@ test('with storage full, the bar shows and stays', async ({ context }) => {
   await expect.poll(() => page.evaluate(() =>
     document.querySelector('.top').getBoundingClientRect().top - document.querySelector('#bar').getBoundingClientRect().bottom)).toBeGreaterThanOrEqual(0);
 
-  for (const name of ['Foods', 'Progress', 'Settings', 'Today']) {
+  for (const name of ['Foods', 'Progress', 'Settings', 'Train']) {
     await tab(page, name);
     await expect(bar(page)).toContainText(NOT_SAVED);
     await expect(bar(page)).toBeInViewport();
@@ -167,7 +167,8 @@ test('saving the unreadable file ends the notice and keeps the new data and the 
 
   // Another change the same day does not replace the snapshot from before the damage.
   await pasteLine(page);
-  await expect(entry(page)).toHaveCount(2);
+  await openMeal(page, 'Lunch');
+  await expect(page.locator('#app .mealin button.row', { hasText: 'Test stew' })).toHaveCount(2);
   await expect.poll(() => page.evaluate(() => snapList().then(all => all.map(x => JSON.parse(x.data).log['2030-01-15'].entries.length).sort()))).toEqual([1, 2]); // the clock is fixed, so no order by time
   expect(await snapshots(page)).toEqual(['auto', 'new']);
 });

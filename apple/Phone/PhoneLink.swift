@@ -15,7 +15,7 @@ final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
     private let log = Logger(subsystem: "io.github.smrios07mdb.fuel", category: "watch")
     private let lock = NSLock()
     private var pack: Data?
-    /// Sleep, Ready and Load, which go out in every pack, and whether Show Body is on.
+    /// Sleep, Ready and Load, which go out in every pack, and whether Apple Health is connected.
     private var body = PackBody.kept(in: PhoneLink.folder)
     private var scores = false
     /// They are worked out here, one at a time.

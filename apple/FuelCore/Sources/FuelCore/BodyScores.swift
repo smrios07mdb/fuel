@@ -4,6 +4,10 @@ import Foundation
 /// The rules are in `docs/body.md`, the numbers in `scores.json`. The shape of the Ready curve follows
 /// Pulsr (github.com/0xCodez/pulsr, MIT, copyright 2026 Pulsr contributors); none of its code is here.
 public enum BodyScores {
+    /// What the week view's titles call the second score, `ready` in the code and the data. The page has its own in
+    /// `SCORE` in `index.html`, and `test/app.test.mjs` keeps the two the same.
+    public static let name = "ATP"
+
     public struct Workout: Codable, Equatable, Sendable {
         public var name: String
         /// Nil when nothing says how hard or how long it was: sets with no workout around them, or a lift that was never
@@ -544,8 +548,20 @@ public enum BodyScores {
                 return isTooLong(own) || hasOther ? [] : [all]
             }
             let marks = ([own.start] + inside + [own.end]).map(minute)
-            return zip(marks, marks.dropFirst()).filter { $1 > $0 && $1 - $0 <= settings.longestPauseMinutes }
-                .map { $0..<$1 }
+            // The watch measured its start and end, so the wait for the first tick is not a late tick. An end no later
+            // than the last tick came from a tick, which may be a late one.
+            let byWatch =
+                !isTooLong(own) && inside.allSatisfy { own.end - $0 >= 1000 }
+                && log.sessions.contains { $0.watch && $0.start - 1000 <= own.start && own.end <= $0.end + 1000 }
+            // One set ticked, a long wait, then two or more: most sets were ticked together, so the wait was lifting too.
+            // With only one set after it, that one is a late one.
+            let afterFirst = !isTooLong(own) && inside.count > 2
+            return zip(marks, marks.dropFirst()).enumerated()
+                .filter { n, gap in
+                    gap.1 > gap.0
+                        && (gap.1 - gap.0 <= settings.longestPauseMinutes || byWatch && n == 0 || afterFirst && n == 1)
+                }
+                .map { $0.element.0..<$0.element.1 }
         }
         var lifting = others
         for own in lifts where own.fuel == true { parts(own).forEach { lifting.formUnion($0) } }

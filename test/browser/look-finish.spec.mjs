@@ -10,7 +10,7 @@ const CARD = 'rgb(255, 255, 255)', LIME = 'rgb(198, 244, 50)', INK = 'rgb(20, 16
 const sheet = page => page.locator('#sheet');
 const toast = page => page.locator('#toast');
 const rows = page => page.locator('#plist .row');
-const left = page => page.locator('.heroblock .left').first(); // kcal left on Today
+const left = page => page.locator('#ffigs .fig b').first(); // kcal left on Foods
 const view = (page, name) => page.locator('.seg.views').getByRole('button', { name, exact: true });
 const noSideways = async page => expect(await page.evaluate(() =>
   [document.documentElement, ...document.querySelectorAll('.shb')].filter(e => e.scrollWidth > e.clientWidth).length)).toBe(0);
@@ -59,7 +59,7 @@ test('the sheet the plus opens says what is left, then searches, then lists what
   await noSideways(page);
 });
 
-test('Add on a row lowers kcal left on Today by that food’s kcal, and Undo brings it back', async ({ context }) => {
+test('Add on a row lowers kcal left on Foods by that food’s kcal, and Undo brings it back', async ({ context }) => {
   const page = await phone(context);
   await expect(left(page)).toHaveText('2,600');
   await logFood(page);

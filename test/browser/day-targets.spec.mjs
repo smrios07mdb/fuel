@@ -5,10 +5,16 @@ import { test, expect, setUpPhone, tab, fill, pasteLine } from './phone.mjs';
 const PROGRAM = readFileSync(new URL('made-up-program.json', import.meta.url), 'utf8');
 const TUE = '2030-01-15', MON = '2030-01-14';
 
-const left = page => page.locator('.heroblock .left').first(); // kcal
-const of = page => page.locator('.heroblock .of').first();
-const carbs = page => page.locator('.heroblock .more > span', { hasText: 'Carbs' });
-const kind = (page, name) => page.locator('.daykind').getByRole('button', { name });
+const left = page => page.locator('#ffigs .fig b').first(); // kcal
+const of = page => page.locator('#ffigs p', { hasText: 'kcal eaten' });
+const macro = (page, name) => page.locator('#ffigs .macro', { hasText: name }).locator('.two span');
+const carbs = page => macro(page, 'Carbs');
+const kind = (page, name) => page.locator('#ffigs .seg').getByRole('button', { name });
+// The day on Foods, with Carbs and fat open: the choice of the day's kind sits there.
+async function foods(page) {
+  await tab(page, 'Foods');
+  await page.getByRole('button', { name: 'Carbs and fat' }).click();
+}
 const toggle = page => page.getByRole('switch', { name: 'Different targets on training days' });
 const kcalField = page => page.getByLabel('Training day kcal');
 const carbsField = page => page.getByLabel('Training day carbs g');
@@ -20,13 +26,13 @@ async function settings(page) {
   await tab(page, 'Settings');
   await page.locator('button.row', { hasText: 'Targets' }).click();
 }
-// Switch on, 2,900 kcal on training days beside the 2,600 the app starts with, and back to Today.
+// Switch on, 2,900 kcal on training days beside the 2,600 the app starts with, and back to Foods.
 async function withTraining(page, kcal = '2900') {
   await settings(page);
   await toggle(page).click();
   await kcalField(page).fill(kcal);
   await kcalField(page).blur();
-  await tab(page, 'Today');
+  await foods(page);
 }
 async function loadProgram(page) {
   await page.evaluate(text => addProgram(readProgram(text)), PROGRAM);
@@ -36,19 +42,20 @@ async function tickASet(page) {
   await tab(page, 'Train');
   await page.getByRole('button', { name: 'Wobble press set 1 done', exact: true }).click();
   await hideToast(page);
-  await tab(page, 'Today');
+  await foods(page);
 }
 // Every number that comes from the daily target, as the screens and the copied summary show it.
 async function everyNumber(page) {
-  const out = { today: await page.locator('#sum').innerHTML(), pin: await page.evaluate(() => pinHtml) };
-  out.fits = await page.locator('.sec', { hasText: 'What fits' }).innerHTML();
+  await foods(page);
+  const out = { foods: await page.locator('#ffigs').innerHTML() };
+  out.fits = await page.locator('#ffits').innerHTML();
   await tab(page, 'Progress');
   await page.locator('.seg.views').getByRole('button', { name: 'Week' }).click();
   out.week = await page.locator('#app').innerHTML();
   out.copied = await page.evaluate(() => weekText(ui.week));
   await tab(page, 'Settings');
   out.settings = await page.locator('#app').innerHTML();
-  await tab(page, 'Today');
+  await foods(page);
   return out;
 }
 
@@ -57,11 +64,11 @@ test('off at first, and then no number changes, whatever is marked or ticked', a
   await fill(page, TUE);
   await loadProgram(page);
   const before = await everyNumber(page);
-  await expect(page.locator('.daykind')).toHaveCount(0);
+  await expect(page.locator('#ffigs .seg')).toHaveCount(0);
 
   await tickASet(page);
   await page.evaluate(day => { S.log[day].train = true; S.targets.trainKcal = 2900; save(); render(); }, TUE);
-  await expect(page.locator('.daykind')).toHaveCount(0);
+  await expect(page.locator('#ffigs .seg')).toHaveCount(0);
   // the week view and its summary count the ticked set, so those two are held to their numbers from here on
   const after = await everyNumber(page);
   expect({ ...after, week: before.week, copied: before.copied }).toEqual(before);
@@ -75,7 +82,6 @@ test('off at first, and then no number changes, whatever is marked or ticked', a
   await toggle(page).click(); // on and off again
   await expect(kcalField(page)).toBeVisible();
   await toggle(page).click();
-  await tab(page, 'Today');
   expect(await everyNumber(page)).toEqual(after);
 });
 
@@ -122,27 +128,25 @@ test('marking Training day changes calories left by 300, and carbs, not protein 
 
   await expect(kind(page, 'Rest day')).toHaveAttribute('aria-pressed', 'true');
   await expect(left(page)).toHaveText('2,200');
-  await expect(carbs(page)).toHaveText('Carbs 250 g left');
+  await expect(carbs(page)).toHaveText('250 g left');
 
   await kind(page, 'Training day').click();
   await expect(kind(page, 'Training day')).toHaveAttribute('aria-pressed', 'true');
   await expect(left(page)).toHaveText('2,500');
   await expect(of(page)).toContainText('of 2,900 kcal');
-  await expect(carbs(page)).toHaveText('Carbs 326 g left');
-  await expect(page.locator('.heroblock .left').nth(1)).toHaveText('160'); // protein
-  await expect(page.locator('.heroblock .more > span', { hasText: 'Fat' })).toHaveText('Fat 63 g left');
-  await expect(page.locator('#pin')).toContainText('2,500 kcal');
-  await expect(page.locator('#pin')).toContainText('C 40/366 g');
-  await expect(page.locator('.sec', { hasText: 'What fits' }).locator('.sech .r')).toHaveText('2,500 kcal · 160 g protein left');
+  await expect(carbs(page)).toHaveText('326 g left');
+  await expect(page.locator('#ffigs .fig b').nth(1)).toHaveText('160'); // protein
+  await expect(macro(page, 'Fat')).toHaveText('63 g left');
   expect((await stored(page)).log[TUE].train).toBe(true); // saved with the day
 
   await page.reload();
+  await foods(page);
   await expect(left(page)).toHaveText('2,500');
   await kind(page, 'Rest day').click();
   await expect(left(page)).toHaveText('2,200');
 });
 
-test('the week total is the sum of the seven daily targets, in Today, Progress and the copied summary', async ({ context }) => {
+test('each day of the week is set against its own target, on Progress and in the copied summary', async ({ context }) => {
   const page = await setUpPhone(context);
   await fill(page, TUE);
   await page.evaluate(day => { S.log[day].complete = true; save(); render(); }, MON);
@@ -154,15 +158,7 @@ test('the week total is the sum of the seven daily targets, in Today, Progress a
   await page.getByRole('button', { name: 'Next day' }).click();
 
   // Monday and Tuesday are training days, the other five are not
-  const sum = 2 * 2900 + 5 * 2600;
-  const week = await page.evaluate(day => weekSoFar(day), TUE);
-  expect(week.ds.map(d => d.target)).toEqual([2900, 2900, 2600, 2600, 2600, 2600, 2600]);
-  expect(week.B).toBe(sum);
-  await expect(page.locator('.wk')).toContainText('of 18,800 kcal');
-  await expect(page.locator('#pin')).toContainText(`week ${Math.round(sum - week.total).toLocaleString('en-US')} kcal left`);
-  // the two training days are wider on the bar than the others
-  const widths = await page.locator('.wkd span').evaluateAll(els => els.map(e => e.getBoundingClientRect().width));
-  expect(widths[0] / widths[2]).toBeCloseTo(2900 / 2600, 1);
+  expect(await page.evaluate(day => weekStats(monday(day)).all.map(k => targetsOn(k).kcal), TUE)).toEqual([2900, 2900, 2600, 2600, 2600, 2600, 2600]);
 
   await tab(page, 'Progress');
   await page.locator('.seg.views').getByRole('button', { name: 'Week' }).click();

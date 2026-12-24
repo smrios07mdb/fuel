@@ -3,7 +3,7 @@ import Testing
 
 @testable import FuelCore
 
-// The shape rules of Tor, the round Ready face part. All data is made up.
+// The shape rules of Tor, the round ATP face part. All data is made up.
 
 private let utc = TimeZone(identifier: "UTC")!
 /// Noon on Tuesday 2030-01-01.

@@ -50,7 +50,7 @@ struct WeightScreen: View {
                 .buttonStyle(PillStyle(fill: .lime))
                 .handGestureShortcut(.primaryAction, isEnabled: shown)
                 .padding(.horizontal, Screen.side)
-                .padding(.bottom, Screen.foot(look))
+                .padding(.bottom, Screen.pageFoot)
         }
     }
 

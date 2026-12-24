@@ -52,6 +52,8 @@ public final class WorkoutStore {
         /// The exercise skipped on the iPhone that he last chose to go to: a tick keeps him in it.
         /// Optional, as above.
         var wentToSkipped: Int?
+        /// Set while the end screen is open. Optional, as above.
+        var endScreen: EndScreen?
     }
 
     public let watch: WatchStore
@@ -59,6 +61,8 @@ public final class WorkoutStore {
     public internal(set) var session: Session?
     /// The save under way. There is only ever one.
     @MainActor var saveRunning: Task<Bool, any Error>?
+    /// When the screen last left a workout that was over, for `takesStart`.
+    var left: Date?
 
     public init(watch: WatchStore, folder: URL) {
         self.watch = watch
@@ -104,18 +108,20 @@ public final class WorkoutStore {
         try? FileManager.default.removeItem(at: url)
     }
 
-    /// Call after each pack.
-    public func packChanged() {
-        guard let held = session else { return }
+    /// Call after each pack. True when the pack ended the workout (`endIfCleared`).
+    @discardableResult
+    public func packChanged(now: Date = .now, timeZone: TimeZone = .current) -> Bool {
+        guard let held = session else { return false }
         if let pack = watch.pack, let fresh = inPack(held) {
             session?.workout = fresh
             session?.unit = pack.unit
         }
         if let place = held.place, !isOpen(place) { move(to: next(after: place.slot)) }
         if session != held { keep() }
+        return endIfCleared(now: now, timeZone: timeZone)
     }
 
-    private func inPack(_ session: Session) -> Pack.Workout? {
+    func inPack(_ session: Session) -> Pack.Workout? {
         guard let program = watch.pack?.program, program.block == session.block else { return nil }
         return program.days.first { $0.isSame(session.workout) }
     }

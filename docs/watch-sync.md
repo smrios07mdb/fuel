@@ -57,7 +57,7 @@ The scores are worked out in Swift from the readings on the phone, so the app ad
 - `learning`: true while Ready has too few nights to judge one by.
 - `rmssd`: his usual heart rate variability (RMSSD) `{mean, low, high}` from the 30 days before, by the rules in `docs/body.md`. The reading itself is not in the pack: the watch reads that from its own Apple Health. Older builds sent `hrv`, the usual of SDNN, another measure. Neither side reads the other's.
 - `resting`: `{day, value, daily}`, the newest resting heart rate. `daily` is true when it is Apple's value for the day.
-- `off`: true while Show Body is off on the phone. The three scores, `learning`, `why` and `warnings` are then left out. It is sent also when there are no readings at all.
+- `off`: true while Apple Health is not connected on the phone. The three scores, `learning`, `why` and `warnings` are then left out. It is sent also when there are no readings at all.
 
 With no readings, `body` still holds `day`, so the watch can tell a phone that has nothing from one that was not opened today.
 
@@ -74,7 +74,7 @@ The iPhone widgets are a part of their own and cannot open the phone app's folde
 - `Fuel/widget.json` in the group is a small copy of what the widgets show, and nothing else: today's scores and readings with their day, the two daily targets and what was eaten, with its day. `WidgetRecord.swift` in FuelCore makes and reads it.
 - Only the phone app writes it, whole, and a widget only reads it. Losing it loses nothing: the next save or read of Apple Health makes it again.
 - The food half comes from the page's pack, the scores from the readings, worked out as the Body screen does. The app writes the file only when something in it changed, and then asks the system to redraw the widgets.
-- With Show Body off the scores are taken out of the file at once. After a restart in the background the app does not know yet whether it is on, so the file keeps the last answer in `scores`.
+- While Apple Health is not connected the scores are taken out of the file at once. After a restart in the background the app does not know yet whether it is, so the file keeps the last answer in `scores`.
 - It can be read while the phone is locked, once it has been unlocked since it was started, because the lock screen shows it. The readings themselves stay closed. It is left out of the phone's backup.
 - A file the widget cannot read counts as none, and the widget says "Open mTOR".
 
@@ -133,7 +133,7 @@ The watch sends an entry with `transferUserInfo` when it is made. It sends it ag
 Nothing about progression, and none of the scores. Targets come from the pack. It does add up what is left today and which sets are done: the pack's numbers plus its own waiting entries, each counted once. A waiting undo of an entry the phone already has is taken off the pack's numbers, sets, skips and weight. An entry the phone once confirmed and no longer lists, after an erase or a restore, counts as nothing on the pack's day. The next workout is the pack's `next`, passed over only when the watch's own entries finish it. For a day that depends on sets still waiting, the watch shows its own last numbers and "Target updates after sync" (already in the watch training task). If that proves annoying on the wrist, the fix is to let the phone app add entries in the background, not to copy the rules into Swift.
 
 ## A workout on the watch
-The sets are entries and nothing else is: `workout.json`, beside `entries.json`, holds only where he is (the workout, the warm-ups done, the next set, the rest, a swap, which sets were done at Start, the ids of the `set` and `skip` entries made since, and a save or a Don't save under way). Losing it loses no set.
+The sets are entries and nothing else is: `workout.json`, beside `entries.json`, holds only where he is (the workout, the warm-ups done, the next set, the rest, a swap, which sets were done at Start, the ids of the `set` and `skip` entries made since, when the end screen opened, and a save or a Don't save under way). Losing it loses no set.
 
 - A set is written as an entry before the next set shows. A tick that cannot be written says so, and the screen stays on that set.
 - An entry about a set is always given a later `at` than the ones before it about the same set, also when the watch's clock was set back. The phone keeps the later one, so a change can never lose to what it changes.
@@ -142,6 +142,8 @@ The sets are entries and nothing else is: `workout.json`, beside `entries.json`,
 - The watch keeps those ids itself. It forgets a confirmed entry after 2 days, and a workout can stay open longer.
 - Don't save goes in steps. The watch notes it, saves every `undo` in one write of `entries.json`, and then the workout is over. A stop before that write leaves the note, and the next open finishes the job. So no set is left half taken back, and none comes back. When a write fails, nothing is deleted and the workout goes on.
 - A workout started by an older app has no list of the sets done at Start. The update takes it then: the sets that show as done and have no `set` entry made since Start.
+- When the end screen opens, the watch notes the time. The length shows, and saves, up to then. Leaving the screen for the workout or another page clears it.
+- A pack that takes the done sets from more than 0 to 0 while the end screen is open ends the workout as Don't save does: an `undo` for each `set` and `skip` entry it would take back, no `workout` entry, nothing in Health, and the live session dropped. Not once a Save has started. Not for a day the pack no longer holds: the watch's copy of it may be older than what it logged.
 - A workout goes on from its own copy when a pack no longer holds it, such as after another program was loaded. Its sets keep the block they were done in.
 - Save goes in steps, each noted on the watch before the next: the end time, the workout in Health, the `workout` entry, then the workout is over. The entry's id is made when the workout starts, and the Health workout carries `watch-workout.<that id>`. Before writing, the watch asks Health whether it has that id. So a stop at any point ends with one workout in Health and one entry.
 - `health` is set only when Health has the watch's workout. When Health is refused the field is left out, and the phone writes the workout as it does its own.

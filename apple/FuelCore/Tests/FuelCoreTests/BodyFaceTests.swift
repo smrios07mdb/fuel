@@ -137,7 +137,7 @@ private func plain(_ text: String?) -> String? { text?.replacingOccurrences(of: 
         let body = scores().withoutScores
         #expect(body.sleep == nil && body.ready == nil && body.load == nil && body.loadTop == nil && body.off == true)
         #expect(body.rmssd == usual && body.resting?.value == 51.4)
-        #expect(BodyFace(body, at: noon, timeZone: utc).block.title == "Scores are off")
+        #expect(BodyFace(body, at: noon, timeZone: utc).block.title == "No scores yet")
     }
 
     @Test func withNoReadingsTheWatchStillHearsThatShowBodyIsOff() throws {
@@ -149,7 +149,7 @@ private func plain(_ text: String?) -> String? { text?.replacingOccurrences(of: 
                 let watch = try WatchStore(folder: folder, now: noon)
                 try watch.receive(.pack(Wire.adding(body, to: fixture())), now: noon)
                 let face = BodyFace.timeline(folder: folder, now: noon, timeZone: utc)[0]
-                #expect(face.block == .init(title: "Scores are off", line: "Turn on Show Body on your iPhone."))
+                #expect(face.block == .init(title: "No scores yet", line: "Connect Apple Health on your iPhone."))
                 #expect(face.ready == .unknown)
             }
         }
@@ -311,7 +311,7 @@ private func plain(_ text: String?) -> String? { text?.replacingOccurrences(of: 
     }
 
     @Test func withNoScoreOrShowBodyOffThereAreDashesAndTheWhy() {
-        for (body, title) in [(nil, "No scores yet"), (scores().withoutScores, "Scores are off")] {
+        for (body, title) in [(nil, "No scores yet"), (scores().withoutScores, "No scores yet")] {
             let face = BodyFace(body, at: noon, timeZone: utc)
             #expect(face.ready == .unknown && face.band == nil && face.block.title == title)
             #expect(face.line == "READY -- · LOAD --")

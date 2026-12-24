@@ -6,12 +6,11 @@ Open [the site](https://smrios07mdb.github.io/fuel/) in Safari on iPhone, then t
 
 ## What it does
 
-- **Today:** calories and protein left, today's workout and your weight. Days you train can have their own targets.
-- **Logging food:** start on Today. Add saved foods, meals or a USDA result, or paste lines.
+- **Today** (iPhone app only): Sleep, ATP (how recovered you are) and Load from Apple Health, one thing to do next, your day and six readings against your usual. A week view shows ATP and Load over time, and which habits help or hurt.
+- **Logging food:** start on Foods or the plus button. Foods shows calories and protein left, and days you train can have their own targets. Add saved foods, meals or a USDA result, or paste lines.
 - **Foods:** add and edit your saved ingredients, recipes and meals. You can search USDA for new ingredients there.
 - **Train:** log each set of your program, with targets from last time, warm-ups and a rest timer.
 - **Progress:** the week at a glance, and charts for weight, food and lifts.
-- **Body** (iPhone app only): Sleep, Ready and Load from Apple Health, each reading against your usual. A week view shows Ready and Load over time, and which habits help or hurt. Turn it on in Settings, Apple Health.
 
 It opens with no network after the first visit. Only the USDA food search needs one.
 
@@ -118,14 +117,14 @@ To go back to an earlier build:
 mTOR ships with no program. A program is one file for one block of training. [docs/training-data.md](docs/training-data.md) describes its format.
 
 1. Put the program file on the phone, for example in the Files app.
-2. In mTOR, tap the gear on Today, then Training program.
+2. In mTOR, tap the gear (on Today in the iPhone app, on Foods on the website), then Training program.
 3. Tap **Load program file** and choose it.
 
 The first program you load becomes the current block. To change blocks, tap **Use this block**. Loading a block again updates its program and keeps your sets.
 
 ## Back up
 
-1. Tap the gear on Today, then Backup.
+1. Tap the gear (on Today in the iPhone app, on Foods on the website), then Backup.
 2. Tap **Back up now**.
 3. In the share sheet, choose Save to Files, then iCloud Drive.
 
@@ -139,7 +138,7 @@ The iPhone app also makes this file by itself, at the first save of each day. It
 
 - It keeps the newest 14 copies, and one from each of the last 6 months with a copy. Other files in the folder are left alone.
 - When a new copy has fewer logged days than the one before, nothing is removed and Backup says so.
-- Backup shows the newest copy that finished uploading. The reminder on Today stops while that copy is under 2 days old.
+- Backup shows the newest copy that finished uploading. The backup reminder stops while that copy is under 2 days old.
 
 The web app makes no such copy.
 

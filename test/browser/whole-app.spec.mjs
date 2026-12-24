@@ -7,7 +7,7 @@ import https from 'node:https';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { test, expect, setUpPhone, tab, pasteLine } from './phone.mjs';
+import { test, expect, setUpPhone, tab, pasteLine, plus } from './phone.mjs';
 
 const read = name => readFileSync(new URL(name, import.meta.url), 'utf8');
 const PROGRAM_A = read('made-up-program.json'), PROGRAM_B = read('made-up-program-2.json');
@@ -199,7 +199,8 @@ test('the whole move: every day and set comes in, is added to, and reaches an em
   // a meal, a weight and a set
   await pasteLine(page);
   await hideToast(page);
-  await button(page.locator('.weight'), 'Add weight').click();
+  await plus(page).click();
+  await page.locator('#arows').getByRole('button', { name: /^Weight/ }).click();
   await page.locator('#wv').fill('178.4');
   await button(sheet(page), 'Save').click();
   await expect(toast(page)).toContainText('Weight saved');
@@ -263,7 +264,7 @@ async function serve() {
   };
 }
 
-test('after the first visit, Today and Train open with no network', async ({ browser }) => {
+test('after the first visit, Foods and Train open with no network', async ({ browser }) => {
   const server = await serve();
   const context = await browser.newContext({ serviceWorkers: 'allow', ignoreHTTPSErrors: true });
   const errors = [];
@@ -284,9 +285,8 @@ test('after the first visit, Today and Train open with no network', async ({ bro
 
     const page = watch(await context.newPage()); // the app, opened again
     await page.goto(server.url);
-    await expect(title(page)).toHaveText('Today');
-    await expect(page.locator('.heroblock')).toContainText('kcal left');
-    await expect(page.locator('.workout')).toContainText('Today\'s workout');
+    await expect(title(page)).toHaveText('Foods');
+    await expect(page.locator('#ffigs')).toContainText('kcal left');
     await tab(page, 'Train');
     await expect(title(page)).toHaveText('Kitchen day');
     await expect(page.getByRole('heading', { name: 'Wobble press' })).toBeVisible();

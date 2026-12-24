@@ -26,9 +26,10 @@ struct FuelWatchApp: App {
     }
 }
 
-/// Pages side by side, a swipe apart. The screens follow `docs/watch-look.md`. A workout covers them.
+/// Pages side by side, a swipe apart, with a dot for each at the foot. The screens follow `docs/watch-look.md`
+/// and `docs/watch-flows.md`. A workout covers them.
 struct HomeView: View {
-    private enum Page { case food, weight, train, body, settings }
+    private enum Page: Int, CaseIterable { case food, weight, train, body, settings }
 
     @Environment(\.look) private var picked
     @Environment(\.isLuminanceReduced) private var wristDown
@@ -49,13 +50,18 @@ struct HomeView: View {
                 full { FoodScreen(model: model) { logged = $0 } }.tag(Page.food)
                 full { WeightScreen(model: model, shown: page == .weight && logged == nil && !inWorkout) }
                     .tag(Page.weight)
-                full { TrainScreen(model: model, shown: page == .train && !inWorkout) { inWorkout = true } }
-                    .tag(Page.train)
+                full {
+                    TrainScreen(model: model, shown: page == .train && !inWorkout, covered: inWorkout) {
+                        inWorkout = true
+                    }
+                }
+                .tag(Page.train)
                 full { BodyPage(model: model, shown: page == .body && logged == nil && !inWorkout) }.tag(Page.body)
                 full { SettingsScreen(model: model) }.tag(Page.settings)
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
             .ignoresSafeArea()
+            PageDots(count: Page.allCases.count, current: page.rawValue).ignoresSafeArea()
             if let logged {
                 LoggedScreen(model: model, logged: logged) { self.logged = nil }
                     .ignoresSafeArea()
@@ -79,7 +85,12 @@ struct HomeView: View {
             // With no workout left this is the Done screen: clean up as its Close button does, or the next
             // workout starts with this one's heart rate and kcal.
             if model.training?.session == nil { model.live.discard() }
+            _ = model.train { $0.closeEndScreen() }
             inWorkout = false
+        }
+        .onChange(of: model.endedByPack) {
+            // Never a workout screen with no workout on it.
+            if inWorkout { (page, inWorkout) = (.train, false) }
         }
         .onAppear {
             // A restart opens the same workout.

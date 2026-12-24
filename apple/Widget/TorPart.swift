@@ -2,7 +2,7 @@ import FuelCore
 import SwiftUI
 import WidgetKit
 
-/// The round Ready face part: Tor in the band colour, with its eyes, the number and READY. `tor` in
+/// The round ATP face part: Tor in the band colour, with its eyes and the number, and no word. `tor` in
 /// `docs/body/ready-face/source/gen.py`. A face that tints its parts keeps only how solid a colour is, so there the
 /// body takes the tint and the rest is white.
 struct TorPart: View {
@@ -37,11 +37,8 @@ struct TorPart: View {
         }
     }
 
-    /// READY and the z.
-    private var small: Color {
-        guard full else { return .white.opacity(0.8) }
-        return tor.asleep ? .dim : .ink
-    }
+    /// The z.
+    private var small: Color { full ? .dim : .white.opacity(0.8) }
 
     private func colouredBody(_ context: GraphicsContext) {
         let box = CGRect(x: 0, y: 0, width: Tor.box, height: Tor.box)
@@ -94,8 +91,7 @@ struct TorPart: View {
             // In from the drawing's place by as much as the line round the body is, to keep the gap between them.
             write(Text("z").label(6, medium: true).foregroundStyle(small), x: 40.5, y: 12.5, centred: false)
         }
-        write(Text(tor.number).display(tor.numberSize).foregroundStyle(ink), x: Tor.box / 2, y: 36.5)
-        write(Text("READY").label(6.6, medium: true).foregroundStyle(small.opacity(0.85)), x: Tor.box / 2, y: 45)
+        write(Text(tor.number).display(tor.numberSize).foregroundStyle(ink), x: Tor.box / 2, y: 40)
     }
 }
 

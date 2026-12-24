@@ -23,11 +23,14 @@ extension WorkoutStore {
     /// The live Health session is started under it too: under another one, the save writes a second workout.
     public static func healthID(_ session: Session) -> String { "watch-workout.\(session.id)" }
 
-    /// When it ended: now, or its last set when that is over 4 hours ago and he forgot to end it.
+    /// When it ended: now, or its last set when that is over 4 hours ago and he forgot to end it. With the end screen
+    /// open, no later than when that opened.
     func endTime(_ now: Date) -> Int64 {
         guard let session, let start = session.start else { return now.milliseconds }
         let last = max(session.lastSet ?? start, start)
-        return now.milliseconds - last > Self.sameWorkout ? last : max(now.milliseconds, start)
+        let end = now.milliseconds - last > Self.sameWorkout ? last : max(now.milliseconds, start)
+        guard let screen = session.endScreen else { return end }
+        return min(end, max(screen.at, start))
     }
 
     public func summary(now: Date = .now) -> WorkoutSummary? {
@@ -49,6 +52,11 @@ extension WorkoutStore {
         to health: some WorkoutHealth, skipHealth: Bool = false, now: Date = .now, timeZone: TimeZone = .current
     ) async throws -> Bool {
         if let saveRunning { return try await saveRunning.value }
+        // Noted at once, not when the task gets to run: a pack must not end the workout in between.
+        if session?.start != nil, session?.saving == nil {
+            let end = endTime(now)
+            session?.saving = end
+        }
         let task = Task { @MainActor in
             defer { saveRunning = nil }
             return try await saveOnce(to: health, skipHealth: skipHealth, now: now, timeZone: timeZone)
