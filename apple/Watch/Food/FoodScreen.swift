@@ -40,8 +40,9 @@ struct FoodScreen: View {
                     section("RECENT", pack.recent, saved: false)
                 }
                 .padding(.horizontal, Screen.side)
-                .padding(.bottom, 16)
+                .padding(.bottom, Screen.dots + 12)
             }
+            .fadedFoot(12, clear: Screen.dots)
         }
     }
 

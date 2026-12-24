@@ -6,6 +6,8 @@ struct TrainScreen: View {
     @Environment(\.look) private var look
     let model: WatchModel
     let shown: Bool
+    /// True while the workout is on screen, over this page.
+    let covered: Bool
     let enter: () -> Void
     @State private var picked: Pack.Workout?
     @State private var picking = false
@@ -34,6 +36,7 @@ struct TrainScreen: View {
         return training.watch.nextWorkout
     }
 
+    /// The crown scrolls every exercise. What is above the list and the buttons under it stay where they are.
     private func today(_ workout: Pack.Workout, _ training: WorkoutStore) -> some View {
         let watch = training.watch
         let waiting = Set(watch.waiting.filter { $0.kind == .set || $0.kind == .workout }.compactMap { $0.key?.workout }).count
@@ -41,65 +44,66 @@ struct TrainScreen: View {
         let sets = workout.exercises.map { exercise in
             started ? training.lines(exercise).count(where: \.done) : watch.done(exercise, in: workout).count
         }
-        let usual = waiting > 0 ? 2 : 3
-        func plan(rows: Int, titleLines: Int) -> some View {
-            self.plan(
-                workout, training, sets: sets, waiting: waiting, rows: rows,
-                more: waiting == 0 || rows < usual ? workout.exercises.count - rows : 0, titleLines: titleLines)
-        }
         return VStack(alignment: .leading, spacing: 0) {
             TopRow(label: "TODAY")
-            // The first of these that fits above Start. A long name takes a second line and leaves room for
-            // fewer rows.
-            ViewThatFits(in: .vertical) {
-                ForEach((1...usual).reversed(), id: \.self) { plan(rows: $0, titleLines: 2) }
-                plan(rows: 1, titleLines: 1)
+            heading(workout, done: sets.reduce(0, +), waiting: waiting)
+                .padding(.horizontal, 16)
+            // Not under a workout: the crown there is the workout's own.
+            if covered {
+                Spacer(minLength: 0)
+            } else {
+                list(workout, training, sets: sets)
             }
-            .frame(minHeight: 0, maxHeight: .infinity, alignment: .top)
-            Button(started || sets.contains { $0 > 0 } ? "Continue" : "Start") {
-                if !started {
-                    training.close()
-                    training.open(workout)
+            HStack(spacing: 6) {
+                if !started && training.days.count > 1 {
+                    Button("Other day") { picking = true }.buttonStyle(PillStyle())
                 }
-                if model.train({ $0.start() }) {
-                    picked = nil
-                    enter()
+                Button(started || sets.contains { $0 > 0 } ? "Continue" : "Start") {
+                    if !started {
+                        training.close()
+                        training.open(workout)
+                    }
+                    if model.train({ $0.start() }) {
+                        picked = nil
+                        enter()
+                    }
                 }
+                .buttonStyle(PillStyle(fill: .lime))
+                .handGestureShortcut(.primaryAction, isEnabled: shown)
             }
-            .buttonStyle(PillStyle(fill: .lime))
-            .handGestureShortcut(.primaryAction, isEnabled: shown)
             .padding(.horizontal, Screen.side)
-            .padding(.bottom, 13)
+            .padding(.bottom, Screen.pageFoot)
         }
     }
 
-    /// Everything between the top row and Start, with so many exercises in it.
-    private func plan(
-        _ workout: Pack.Workout, _ training: WorkoutStore, sets: [Int], waiting: Int, rows: Int, more: Int,
-        titleLines: Int
-    ) -> some View {
+    /// The name, what it holds and the sync chip, down to the first line of the list.
+    private func heading(_ workout: Pack.Workout, done: Int, waiting: Int) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Group {
-                Text(workout.name).display(24).foregroundStyle(look.text)
-                    .lineLimit(titleLines).minimumScaleFactor(0.6)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 5)
-                Text(about(workout, done: sets.reduce(0, +)))
-                    .font(Type.sans(12)).foregroundStyle(look.muted)
-                    .lineLimit(1).minimumScaleFactor(0.8)
-                    .frame(height: 15).padding(.top, 1)
-                if waiting > 0 {
-                    HStack(spacing: 5) {
-                        Chip(words: "NOT SYNCED YET", fill: .sun)
-                        Text(waiting == 1 ? "1 workout" : "\(waiting) workouts")
-                            .font(Type.sans(11)).foregroundStyle(look.muted).lineLimit(1)
-                    }
-                    .frame(height: 16).padding(.top, 5)
+            Text(workout.name).display(24).foregroundStyle(look.text)
+                .lineLimit(2).minimumScaleFactor(0.6)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 5)
+            Text(about(workout, done: done))
+                .font(Type.sans(12)).foregroundStyle(look.muted)
+                .lineLimit(1).minimumScaleFactor(0.8)
+                .frame(height: 15).padding(.top, 1)
+            if waiting > 0 {
+                HStack(spacing: 5) {
+                    Chip(words: "NOT SYNCED YET", fill: .sun)
+                    Text(waiting == 1 ? "1 workout" : "\(waiting) workouts")
+                        .font(Type.sans(11)).foregroundStyle(look.muted).lineLimit(1)
                 }
-                DashedLine().padding(.top, 5)
-                ForEach(Array(workout.exercises.prefix(rows).enumerated()), id: \.element.slot) { index, exercise in
-                    // The row is 25 high or as high as its name. `frame(minHeight:)` would let a second line
-                    // count as none, and too many rows would seem to fit.
+                .frame(height: 16).padding(.top, 5)
+            }
+            DashedLine().padding(.top, 5)
+        }
+    }
+
+    private func list(_ workout: Pack.Workout, _ training: WorkoutStore, sets: [Int]) -> some View {
+        ScrollView {
+            VStack(spacing: 0) {
+                ForEach(Array(workout.exercises.enumerated()), id: \.element.slot) { index, exercise in
+                    // The row is 25 high or as high as its name.
                     ZStack {
                         Color.clear.frame(height: 25)
                         HStack(spacing: 6) {
@@ -115,25 +119,13 @@ struct TrainScreen: View {
                 }
             }
             .padding(.horizontal, 16)
-            HStack(spacing: 0) {
-                if more > 0 {
-                    Text("+ \(more) more").label().foregroundStyle(look.muted)
-                }
-                Spacer(minLength: 0)
-                if training.session?.start == nil && training.days.count > 1 {
-                    Button {
-                        picking = true
-                    } label: {
-                        Text("OTHER DAY").label(medium: true).foregroundStyle(look.text)
-                            .frame(height: 38).padding(.leading, 20)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(.horizontal, 16)
-            .frame(maxHeight: .infinity)
+            // The last row scrolls clear of the fade.
+            .padding(.bottom, 22)
         }
+        .scrollBounceBehavior(.basedOnSize)
+        .fadedFoot(22)
+        // Another day starts at its first exercise.
+        .id([workout.cycle, workout.day])
     }
 
     private func about(_ workout: Pack.Workout, done: Int) -> String {
@@ -188,10 +180,12 @@ private struct DaysScreen: View {
                         .buttonStyle(.plain)
                         DashedLine()
                     }
-                    Button("Back") { pick(nil) }.buttonStyle(PillStyle()).padding(.vertical, 12)
+                    Button("Back") { pick(nil) }.buttonStyle(PillStyle()).padding(.top, 12)
                 }
                 .padding(.horizontal, Screen.side)
+                .padding(.bottom, Screen.dots + 12)
             }
+            .fadedFoot(12, clear: Screen.dots)
         }
     }
 

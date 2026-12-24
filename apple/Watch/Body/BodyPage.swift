@@ -49,7 +49,7 @@ struct BodyPage: View {
                     words: restingWords(face))
             }
             .padding(.horizontal, Screen.side)
-            .padding(.top, warning == nil ? 10 : 7)
+            .padding(.top, warning == nil ? 10 : 6)
             if let warning {
                 // Ink on sun in both looks: sun text cannot be read on the Light ground.
                 Text(warning).font(Type.sans(12, .bold)).foregroundStyle(Color.ink)
@@ -57,7 +57,7 @@ struct BodyPage: View {
                     .padding(.horizontal, 10).frame(height: 18)
                     .background(Color.sun, in: Capsule())
                     .padding(.horizontal, Screen.side)
-                    .padding(.top, 5)
+                    .padding(.top, 3)
             }
             Spacer(minLength: 0)
         }
