@@ -1293,7 +1293,7 @@ async function keepCopy(rec){
    with the snapshots. Publishing the site fills BUILD in (.github/workflows/site.sh). It is empty in the iPhone app,
    which keeps its data in files, so no copy is made there. The app gives its own version in window.fuelApp. OPENED is the version that
    last opened on this phone: it is written only once the copy is safe, so a copy that failed is tried again */
-const BUILD={version:'114',published:'2026-12-24T20:10:23Z'};
+const BUILD={version:'115',published:'2026-12-24T21:31:00Z'};
 const OPENED='fuel.opened', SNAP_UPDATE=5;
 const isUpdate=x=>x.k.startsWith('update-');
 const updateWhy=()=>'before the update to version '+BUILD.version;
@@ -2143,12 +2143,26 @@ function packExercise(b,v,q){
     rows:[...Array(q.rows).keys()].map(i=>({...trPlanSet(b,q,look,i),done:!!(q.logs[i]&&q.logs[i].done)})),
     warmups:warm?warm.sets.map((x,i)=>({percent:x.percent,reps:x.reps,weight:kg(x.load),done:!!warm.ticks[i]})):[]};
 }
+/* what the watch may swap a slot to: the swap sheet's choices, in its order, and first the programmed exercise when the
+   slot holds another. Each as the slot would be right after that swap, which drops its cuts and warm-up ticks */
+function packSwaps(b,v,q){
+  const after={...b,cuts:{},warmTicks:{},warmCounts:{}},original=q.slot.exercise;
+  const choice=id=>{
+    const {exercise,name,rest,step,cue,last,target,lastSets,rows,warmups}=packExercise(after,v,trSlot(after,v.c,v.d,q.s,id));
+    return {exercise,name,rest,step,cue,last,target,lastSets,rows,warmups};
+  };
+  return [...(q.id!==original?[{...choice(original),original:true}]:[]),...trChoices(b,q.s,v).map(choice)];
+}
+function packSlot(b,v,q){ // the exercise in a slot, with its swaps
+  const swaps=packSwaps(b,v,q);
+  return {...packExercise(b,v,q),...(q.id!==q.slot.exercise?{swapped:true}:{}),...(swaps.length?{swaps}:{})};
+}
 function packDay(b,v){
   const plan=trDay(b,v.c,v.d),k=trKey(v.c,v.d),w=b.program.warmup||{},ticks=b.generalTicks[k]||[];
   return {cycle:v.c,day:v.d,name:plan.name,cycleName:b.program.cycles[v.c].name||'',minutes:plan.minutes??null,
     general:(w.general||[]).map((g,i)=>({text:g.text,amount:g.amount||'',optional:!!g.optional,done:!!ticks[i]})),
     warmupRest:{between:(w.rest||{}).between??null,last:(w.rest||{}).last??null},
-    exercises:trSlots(b,v.c,v.d).map(q=>packExercise(b,v,q))};
+    exercises:trSlots(b,v.c,v.d).map(q=>packSlot(b,v,q))};
 }
 function packProgram(){ // every day left in this cycle and the next
   const id=S.training&&S.training.current,b=id&&blocks()[id];
@@ -3299,8 +3313,8 @@ const trKey=(...a)=>a.join('|');
 const trDay=(b,c,d)=>b.program.plans[b.program.cycles[c].plan][d];
 const trDays=b=>b.program.cycles.flatMap((x,c)=>b.program.plans[x.plan].map((_,d)=>({c,d})));
 const exIn=(b,k,slot)=>hasKey(b.swaps,k)&&hasKey(b.program.exercises,b.swaps[k])?b.swaps[k]:slot.exercise; // the exercise a slot holds: the swap, else the programmed one
-function trSlot(b,c,d,s){ // a slot as it is done: its exercise, its logged sets by number, and whether it is skipped
-  const slot=trDay(b,c,d).slots[s],k=trKey(c,d,s),ex=b.program.exercises,id=exIn(b,k,slot),logs=[];
+function trSlot(b,c,d,s,as){ // a slot as it is done: its exercise, or as if it held `as`, its logged sets by number, and whether it is skipped
+  const slot=trDay(b,c,d).slots[s],k=trKey(c,d,s),ex=b.program.exercises,id=as||exIn(b,k,slot),logs=[];
   for(const x of b.sets)if(x.cycle===c&&x.day===d&&x.slot===s&&x.exercise===id&&x.set<99)logs[x.set]=x;
   const need=Math.max(1,slot.sets-(b.cutFor[k]===id&&b.cuts[k]||0)); // the planned sets that remain. A cut counts only for the exercise it was made for
   return {s,slot,id,ex:ex[id],logs,need,rows:Math.max(need,logs.length),done:logs.filter(x=>x&&x.done).length,skip:!!b.skips[k]};
@@ -3365,9 +3379,9 @@ function trToggle(s,i){
   tickSet(b,x,now,ymd(new Date(now)));
 }
 /* a swap or a new order is for the workout on screen only */
-function trChoices(b,s){ // what slot s can be swapped for: same main muscle as the programmed exercise, or the next one with any. Ranked first
+function trChoices(b,s,v=ui.tr){ // what slot s can be swapped for: same main muscle as the programmed exercise, or the next one with any. Ranked first
   // another slot's programmed exercise stays out while swapped away: Use original can bring it back there at any time
-  const v=ui.tr,ex=b.program.exercises,orig=trDay(b,v.c,v.d).slots[s].exercise,used=trSlots(b,v.c,v.d).flatMap(q=>[q.id,q.slot.exercise]);
+  const ex=b.program.exercises,orig=trDay(b,v.c,v.d).slots[s].exercise,used=trSlots(b,v.c,v.d).flatMap(q=>[q.id,q.slot.exercise]);
   const names=new Set([orig,...used].map(id=>ex[id].name));
   for(const m of ex[orig].muscles||[]){
     const found=Object.keys(ex).filter(id=>{const x=ex[id];
