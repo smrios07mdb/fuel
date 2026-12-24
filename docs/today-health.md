@@ -14,10 +14,20 @@ Where this file and an older one disagree, this file is right.
 
 | Older file | What changes |
 | --- | --- |
-| `docs/look-culture.md` | Its Today picture (protein chain, energy bar, three signal lamps, the mTOR switch) is not Today any more. The chain and the bar move to Foods. The lamps and the switch are not on any screen: do not build them. Tor stays, with three moods. |
-| `docs/look-culture-screens.md` | Its Today, Foods, Train day and Progress pictures are replaced by the ones here. Its other screens stand. |
-| `docs/body.md` | The Body tab goes away. Today takes its place and shows the same scores and readings. The scores, how they are worked out, the week view and "how Ready is worked out" stand, one tap from Today. |
+| `docs/look-culture.md` | Its Today picture (protein chain, energy bar, three signal lamps, the mTOR switch) is not Today any more. The chain and the bar move to Foods. The lamps and the switch are not on any screen: do not build them. Tor stays, with three moods, and one more face for when something is wrong. |
+| `docs/look-culture-screens.md` | Its Today, Foods, Train day and Progress pictures are replaced by the ones here. Its other screens stand, without the parts listed below. |
+| `docs/body.md` | The Body tab goes away. Today takes its place and shows the same scores and readings. The scores, how they are worked out, the week view and "how Ready is worked out" stand, one tap from Today. The Show Body switch goes away. |
 | `docs/look.md` | Gains the reading rules below. |
+
+From `docs/look-culture-screens.md`, these go with the lamps and the switch:
+
+- Daily targets: "What flips the switch", the "3 SIGNALS" sticker, and the Tor beside the lit lamps.
+- Progress, charts: the switch days chart (FIG. 5).
+- The dozing Tor beside "2 signals to go".
+- Workout done: the words "Signal 1 is in". The cell stays lime.
+- Watch: the lamp round the tick on Meal logged, and the lines "1 of 3 signals in", "Switch is off", "Protein signal is in", "Lift signal is not in yet" and "Lift signal is in".
+
+The rest of those screens stays, with the protein beads, the muscle fibre blocks, "Recharging." and the dozing Tor on empty screens. The Tor with crossed eyes and a plaster stays on "mTOR did not open". Sergio chose this on Dec 24, 2026: "Let's add the crossed eyes so we know when something is wrong". `docs/look-culture/screens/source/screens.py` draws it.
 
 Tabs become Today, Foods, plus, Train, Progress.
 
@@ -47,7 +57,7 @@ From top to bottom:
 3. **Health today.** Six readings as small cells, two across: heart rate variability, resting heart rate, breathing rate, sleep on time, steps, burn. Each has its icon, its number with the unit, and a chip that says how far it is from the usual. "Edit" chooses which readings show.
 4. Two rows: "This week" and "How Ready is worked out".
 
-No kcal, protein or meals are on Today.
+No food eaten is on Today: no kcal eaten, no protein meters and no meal rows. Burn is in kcal, but it is what the body used. The message card is the one exception. After a workout its line can give the protein still to go, with a button to Foods. In the evening its line says food is done.
 
 The gear carries a count when something needs a look (a day left open, Apple Health not connected, no backup yet). The list is in Settings. Today has no line for it.
 
@@ -70,6 +80,24 @@ One rule picks it. It never comes from a language model.
 
 The exact rules for each line, and the evening hour, are for the build task to write down in this file before it builds them.
 
+### When a score is missing
+
+The Show Body switch goes away with the Body tab. Once Apple Health is connected, Today shows the scores and the watch gets them. Sergio chose this on Dec 24, 2026.
+
+A circle with no score is empty, with two dashes and no band colour. A cell with no reading shows two dashes and no chip. A reading with no usual yet has a white chip, "No usual yet".
+
+Use the first row that fits.
+
+| State | Message | Line under it | Button | Circles and cells |
+| --- | --- | --- | --- | --- |
+| Apple Health is not connected | "Connect Apple Health." | "Today reads your sleep and heart readings from it." | Connect Apple Health | three empty circles, no health cells. A planned workout still opens from My day |
+| The day could not be worked out | "Today could not be worked out." | "Unlock the phone, then try again." | Try again | all empty |
+| No readings yet today | "No readings yet today." | "Wear your watch to bed and through the day." | Start workout, if one is planned | all empty |
+| Fewer than 7 nights of readings | "Learning your usual." | "Ready needs 7 nights. 3 are in." | Start workout, if one is planned | Ready is empty, with "Learning" under it. The rest show what was read |
+| Last night is missing, or cannot give a Ready | "No Ready today." | why: no sleep recorded, or too few heart rate variability readings, or none | Start workout, if one is planned | Ready is empty, and Sleep too with no sleep recorded. The rest show what was read |
+
+Tor is awake, or asleep in the evening. In the last three states, once the workout is done or the evening comes, the message table above applies again. It leaves out what has no number. With no aim it says only "Push day is done." With no bedtime to give, the evening message is "Training and food are done for today.", with no line under it.
+
 ### The cells
 
 A chip is lime when the reading is on the good side of the usual, sun when it is on the bad side, and white when it is the same or when neither side is good (Burn). An arrow up or down sits in the chip, and the words say "4 above usual", "3 below usual" or "Same as usual".
@@ -87,7 +115,11 @@ On Today, from top to bottom:
 3. "Carbs and fat", one row. It opens carbs, fat and the training day or rest day choice.
 4. Today's meals, one row each. A meal not eaten yet shows what it usually is and an Add button. The next one to eat has the lime button.
 5. Fits what is left.
-6. Paste a meal, and Copy last day.
+6. One card with four rows: Paste a meal, Copy last day, Usual days and Mark day complete. The picture shows only the first two.
+
+"Usual days" saves a whole day and adds it again in one tap. "Mark day complete" shows once the day has food. On a complete day it reads "Day is complete. Tap to reopen", and "complete" shows under the title. The arrows beside the title step through the days, so an earlier day can be marked too. Calibration, the week figures and the habit lines count only complete days.
+
+Skipping a meal is removed. Sergio chose this on Dec 24, 2026. Its only button is in the old Today's reminder, and goes with that screen. A meal not eaten keeps its Add button, and marking the day complete says nothing more was eaten. A backup that holds a skipped meal must still load.
 
 The plus sheet: search, then four rows. Food, Paste a meal, Copy last day, Weight.
 
@@ -111,7 +143,9 @@ Progress is one page. There is no Week and Charts switch.
 2. Sets per muscle: how many muscles are short, the first three, and a row that opens all of them.
 3. Last 28 days: one row per line (weight, food, Ready, a lift), each with its small line. A tap opens the full chart that exists today.
 
-**Sets per muscle.** For each muscle: its sets this week, the aim, a chip (Short, On target, High), a bar with the aim as a dashed box, and under it how far off it is and when it was last trained. The program file already accepts `muscles`, `volume.target` and `volume.low`. A set counts once it is ticked. A program without them shows no card.
+**Sets per muscle.** For each muscle: its sets this week, the aim, a chip (Short, On target, High), a bar with the aim as a dashed box, and under it how far off it is and when it was last trained. A set counts once it is ticked.
+
+The program file cannot say all of this yet. `volume` has `muscles`, and one `target` and one `low` for all muscles, with no upper limit (`docs/training-data.md`). So the program format must first gain an upper limit and per-muscle aims. A build task adds them to that file and to the app before it builds the card. A program without those aims shows no card.
 
 ## Watch
 
@@ -142,7 +176,7 @@ Light look. These go with the simpler workout flows Sergio liked on Dec 24.
 
 ![Every piece](today-health/cells-and-icons.png)
 
-- Tor has three moods: awake, proud and asleep. Tor is on a screen once at most.
+- Tor has three moods: awake, proud and asleep. Crossed eyes and a plaster are not a mood: they say something is wrong, on "mTOR did not open". Tor is on a screen once at most.
 - The 16 icons of `docs/body.md` stand. Four are new, in the same hand: weight, paste a meal, copy last day, this week.
 - Tab icons: a cell, a flask, two atoms on a bond, a slim DNA twist. The plus has a dotted ring.
 
@@ -152,6 +186,7 @@ He approved the pictures as a whole. Ask before building anything here that turn
 
 - which six readings show first on Today;
 - the words of each message, and the hour "evening" starts;
+- what Today says and shows when a score is missing;
 - that the "things to check" line is now a count on the gear;
 - that the website opens on Foods;
 - that carbs, fat and the training day or rest day choice sit behind one row on Foods.
