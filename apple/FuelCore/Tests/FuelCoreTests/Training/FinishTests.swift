@@ -135,8 +135,10 @@ private func opened(_ store: WorkoutStore) throws -> WorkoutStore {
         for number in 0..<3 { try tick(store, at: Double(number) * 60) }
         #expect(store.summary(now: noon + 1800) == WorkoutSummary(name: "Kitchen day", minutes: 30, done: 1, planned: 5))
         let health = StandIn()
+        let live = try #require(store.session?.healthID)
         #expect(try await store.save(to: health, now: noon + 1800, timeZone: utc))
-        #expect(health.held.count == 1)
+        // The id the live session was started with: it is that workout which is saved, not a second one.
+        #expect(health.held == [live])
         let entry = try #require(store.watch.waiting.last)
         #expect(entry.kind == .workout && entry.health == true)
         #expect(entry.start == noon.milliseconds && entry.end == (noon + 1800).milliseconds)

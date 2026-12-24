@@ -62,7 +62,7 @@ final class WatchModel: NSObject {
     func followWorkout() {
         let session = workouts?.session
         if let session, let start = session.start {
-            live.begin(session.id, start: Date(timeIntervalSince1970: Double(start) / 1000))
+            live.begin(session.healthID, start: Date(timeIntervalSince1970: Double(start) / 1000))
         }
         let next = workouts?.nextWords.map { "Next: " + [$0.name, $0.amount].filter { !$0.isEmpty }.joined(separator: ", ") }
         alarm.set(session?.saving == nil ? session?.rest?.end : nil, next: next ?? "", session: live.state != .off)
@@ -73,7 +73,7 @@ final class WatchModel: NSObject {
     func saveWorkout(skipHealth: Bool) async -> Bool? {
         guard let workouts else { return nil }
         let inHealth = try? await workouts.save(to: live, skipHealth: skipHealth)
-        if let inHealth { live.finished(inHealth: inHealth) }
+        if inHealth != nil { live.finished() }
         refresh()
         followWorkout()
         return inHealth

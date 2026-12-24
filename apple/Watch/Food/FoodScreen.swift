@@ -97,7 +97,7 @@ private struct LeftBlock: View {
         let remaining = Remaining(left)
         return VStack(alignment: .leading, spacing: 0) {
             Text(remaining.amount.formatted()).display(27).lineLimit(1).frame(height: 29)
-            Text("\(unit) \(remaining.word.uppercased())").label().lineLimit(1).frame(height: 13)
+            Text("\(unit) \(remaining.word.uppercased())").label().lineLimit(1).minimumScaleFactor(0.8).frame(height: 13)
             Meter(part: Remaining.eaten(left: left, target: target))
                 .padding(.top, 4)
         }
