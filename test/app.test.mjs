@@ -2404,6 +2404,66 @@ test('a pull request that edits only a file under docs that a test reads still r
   for (const path of used) assert.ok(workflow.includes(`\n      - ${path}\n`), path);
 });
 
+// docs/watch-flows.md: the watch workout flows that building tasks copy.
+const flows = read('docs/watch-flows.md'), watchSync = read('docs/watch-sync.md');
+const flowsSection = name => flows.split(`\n## ${name}\n`)[1].split('\n## ')[0];
+
+test('docs/watch-flows.md has a dot for every page the watch app has', () => {
+  const pages = [...read('apple/Watch/FuelWatchApp.swift').matchAll(/\.tag\(Page\.(\w+)\)/g)]
+    .map(m => m[1][0].toUpperCase() + m[1].slice(1));
+  const count = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six'][pages.length];
+  const names = pages.slice(0, -1).join(', ') + ' and ' + pages.at(-1);
+  assert.ok(flows.includes(`${count} dots at the foot of each page show ${names},`), `${count} dots: ${names}`);
+});
+
+test('docs/watch-flows.md gives Skip warm-up a place now that More is gone', () => {
+  assert.match(flowsSection('What this replaces'), /\| More,.*Skip warm-up.*sit in the opened exercise/);
+  assert.match(flows, /While he is on a warm-up set, the opened current exercise has "Skip warm-up"/);
+});
+
+test('a swap on the watch never takes a done set back or leaves one out of view', () => {
+  assert.match(flows, /It shows only while no working set of the exercise is done/);
+  assert.match(flowsSection('5. Swap an exercise'), /"Swap" sits in every opened exercise that has no set done/);
+  assert.match(watchSync, /The watch offers Swap only for an exercise with no set done/);
+  assert.ok(!watchSync.includes('The watch has no Swap'));
+});
+
+test('Don’t save takes back what this session logged, numbers and all, and no set done before it', () => {
+  const end = flowsSection('3. End a workout');
+  assert.match(end, /`undo` for every `skip` entry it made since Start, and for every `set` entry of a set that was to do at Start/);
+  assert.match(end, /A set that was done before Start.*stays as he last left it/);
+  assert.match(watchSync, /Don't save sends `undo` for every `skip` entry made since Start/);
+  assert.match(watchSync, /An `undo` of a `set` also clears that set's numbers when the watch's own `unset` came after it/);
+});
+
+test('docs/watch-flows.md says where Skip and Undo skip leave him', () => {
+  for (const row of ['"Skip" on the one he is on', '"Skip" on another', '"Skip" on the last exercise with a set to do',
+    '"Undo skip" on the one he was on when he skipped it', '"Undo skip" on another'])
+    assert.ok(flows.includes(`\n| ${row} | `), row);
+  assert.match(flows, /\| "Skip" on the last exercise with a set to do \| The end screen opens/);
+});
+
+test('the swapped state keeps the 14 point floor of docs/watch-flows.md', () => {
+  const line = flowsSection('5. Swap an exercise').split('\n').find(l => l.startsWith('The "SWAPPED" chip'));
+  const sizes = [...line.matchAll(/DM (?:Sans|Mono) \d00, (\d+)/g)].map(m => +m[1]);
+  assert.equal(sizes.length, 2);
+  assert.ok(sizes.every(size => size >= 14), line);
+});
+
+test('docs/watch-flows.md gives the rest line its unit and marks what Sergio has not approved', () => {
+  assert.ok(flows.includes('"Set 2: 185 lb × 8"'));
+  assert.match(flows, /Besides logging a set with Done, only these move him: "Go to this exercise", a swap, "Skip"/);
+  assert.match(flows, /no workout screen leads to Food, Weight, Body or Settings until the workout ends/);
+  assert.match(flowsSection('Not yet asked of Sergio'), /Swap is hidden once a set of the exercise is done/);
+});
+
+test('the older watch designs send the set screen and the rest screen to docs/watch-flows.md', () => {
+  for (const path of ['docs/watch-design.md', 'docs/watch-look.md']) {
+    const pointer = read(path).split('\n').find(l => l.includes('docs/watch-flows.md'));
+    assert.match(pointer, /set screen's buttons, the rest screen,/, path);
+  }
+});
+
 // docs/body.md: the Body design, and the script that drew its pictures.
 const bodyPage = read('docs/body.md');
 const bodySection = title => bodyPage.split('\n## ' + title + '\n')[1].split('\n## ')[0];
@@ -3071,6 +3131,15 @@ test('nothing is added while data is being replaced, so the watch’s entries ar
   await replace(app);
   assert.equal(app.json('entries(today())').length, 1);
   assert.deepEqual(phone.inbox, []);
+});
+
+test('undoing every watch entry of a set, its change too, leaves no numbers behind', async () => {
+  const phone = phoneInbox(), app = await watchWithProgram(phone);
+  arrive(app, phone, setEntry('c1', '2020-03-02', '18:00', {}, 40, 3));
+  arrive(app, phone, setEntry('c2', '2020-03-02', '18:01', {}, 45, 4));
+  const undo = (id, of) => entryOf(id, '2020-03-02', '18:05', 'undo', { of });
+  arrive(app, phone, undo('c3', 'c1'), undo('c4', 'c2'));
+  assert.deepEqual(sets(app).map(x => [x.done, x.weight, x.reps]), [[false, null, null]]);
 });
 
 test('a set ticked on the phone after the watch unticked it stands when the older watch set arrives', async () => {

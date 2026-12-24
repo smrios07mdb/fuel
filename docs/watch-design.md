@@ -1,6 +1,6 @@
 # Watch workout design
 
-The exercise list, More, changing a set, ending a workout, Today's list and Swap now follow `docs/watch-flows.md`. Where the two differ on those screens, that file wins.
+The set screen's buttons, the rest screen, the exercise list, More, changing a set, ending a workout, Today's list and Swap now follow `docs/watch-flows.md`. Where the two differ on those screens, that file wins.
 
 Sergio's design for workouts on the Apple Watch, drawn on Dec 22. Building tasks copy it. They do not invent a look for these screens. Every exercise and number here is made up.
 

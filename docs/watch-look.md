@@ -1,6 +1,6 @@
 # Watch look
 
-The exercise list, More, changing a set, ending a workout, Today's list and Swap now follow `docs/watch-flows.md`. Where the two differ on those screens, that file wins.
+The set screen's buttons, the rest screen, the exercise list, More, changing a set, ending a workout, Today's list and Swap now follow `docs/watch-flows.md`. Where the two differ on those screens, that file wins.
 
 The look of mTOR on the Apple Watch. Sergio approved the five new screens on Dec 23, 2026 at 7:33 AM Eastern: food, meal logged with Undo, log weight, the Look switch with the waiting line, and the watch face. He approved the workout screens earlier (pull request 18). Building tasks copy this file and the pictures in `docs/watch/`. They do not invent a look. Every meal, exercise and number in the pictures is made up.
 
