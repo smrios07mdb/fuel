@@ -1,0 +1,21 @@
+{
+  "format": "fuel-backup",
+  "version": 2,
+  "app": "mTOR",
+  "foods": [
+    { "id": "madeoats", "name": "Made-up oats", "kcal": 400, "p": 10, "c": 70, "f": 7, "serving": null },
+    { "id": "madecurd", "name": "Made-up curd", "kcal": 60, "p": 10, "c": 4, "f": 1, "serving": null }
+  ],
+  "meals": [
+    { "id": "mademeal", "name": "Teapot bowl", "items": [{ "foodId": "madeoats", "g": 50 }, { "foodId": "madecurd", "g": 200 }] }
+  ],
+  "days": [],
+  "log": {
+    "2026-12-01": {
+      "entries": [
+        { "id": "madeold1", "slot": "Breakfast", "foodId": "madeoats", "name": "Made-up oats", "g": 40, "kcal": 160, "p": 4, "c": 28, "f": 2.8 }
+      ]
+    }
+  },
+  "weights": { "2026-12-01": 80.5 }
+}
