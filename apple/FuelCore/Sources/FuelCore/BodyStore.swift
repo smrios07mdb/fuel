@@ -15,6 +15,9 @@ public struct BodyStore: Sendable {
         func first(_ kind: Kind) async throws -> Date?
         /// Everything for these whole days. `nights` is the longer time to read sleep, and what is measured in it, for.
         func readings(days: Range<Date>, nights: Range<Date>) async throws -> BodyDays.Readings
+        /// One day's heart rate by the minute, worked out from the readings themselves (`RawHeart`). None when there
+        /// is nothing to read, or Health will not give the readings either.
+        func heart(day: Range<Date>) async throws -> [BodyDays.Beat]
     }
 
     /// Older days still to be read, the newest month of them first. `to` moves back until it meets `from`.
@@ -33,6 +36,9 @@ public struct BodyStore: Sendable {
         /// When a read last got to today. Nil until the first one has.
         var last: Date?
         var older: Older?
+        /// Days read before a day Health has no means for was read from its readings. Those left without a heart
+        /// rate are tried once more, newest first, and `to` moves back until it meets `from`. Nil until worked out.
+        var heartRetry: Older?
     }
 
     /// What Settings says about the reading.
@@ -59,7 +65,7 @@ public struct BodyStore: Sendable {
     public func update(
         from source: some Source, now: Date = .now, calendar: Calendar, recent: @Sendable () async -> Void = {}
     ) async throws {
-        var done = try readDone()
+        let done = try readDone()
         if done == nil, FileManager.default.fileExists(atPath: folder.path) {
             try FileManager.default.removeItem(at: folder)
         }
@@ -80,26 +86,76 @@ public struct BodyStore: Sendable {
             older = Older(from: min(from, older?.from ?? from), to: max(needed, older?.to ?? needed))
             from = needed
         }
-        if kinds != done?.found || older?.from != done?.older?.from || older?.to != done?.older?.to {
+        var retry = done?.heartRetry
+        if retry == nil { retry = try await daysToRetry(done, from: source, now: now, calendar) }
+        var state = Done(until: from, found: kinds, last: done?.last, older: older, heartRetry: retry)
+        if kinds != done?.found || older?.from != done?.older?.from || older?.to != done?.older?.to
+            || done?.heartRetry == nil
+        {
             // Before the read, so one that is cut off starts here again and not at the last read.
-            done = Done(until: from, found: kinds, last: done?.last, older: older)
-            try write(done, to: doneFile)
+            try write(state, to: doneFile)
         }
         let end = BodyDays.add(1, to: today, calendar)
         while from < end {
             let days = from..<min(calendar.dateInterval(of: .month, for: from)?.end ?? end, end)
             try await read(days, from: source, calendar)
-            let last = days.upperBound < end ? done?.last : now
-            try write(Done(until: min(days.upperBound, now), found: kinds, last: last, older: older), to: doneFile)
+            state.until = min(days.upperBound, now)
+            if days.upperBound >= end { state.last = now }
+            try write(state, to: doneFile)
             from = days.upperBound
         }
         await recent()
-        while let left = older {
+        // Before the older months: the days to try again are mostly recent ones.
+        if try await retryHeart(&state, from: source, calendar) { await recent() }
+        while let left = state.older {
             let start = max(left.from, month(of: left.to.addingTimeInterval(-1), calendar))
             try await read(start..<left.to, from: source, calendar)
-            older = start > left.from ? Older(from: left.from, to: start) : nil
-            try write(Done(until: now, found: kinds, last: now, older: older), to: doneFile)
+            state.older = start > left.from ? Older(from: left.from, to: start) : nil
+            (state.until, state.last) = (now, now)
+            try write(state, to: doneFile)
         }
+    }
+
+    /// From the first heart rate up to where this read starts. None before the first read, or in days still to be
+    /// read: those are read the new way anyway.
+    private func daysToRetry(_ done: Done?, from source: some Source, now: Date, _ calendar: Calendar)
+        async throws -> Older
+    {
+        let today = calendar.startOfDay(for: now)
+        guard let done, let first = try await source.first(.heart) else { return Older(from: today, to: today) }
+        let to = calendar.startOfDay(for: BodyDays.add(-7, to: min(done.until, now), calendar))
+        let from = max(calendar.startOfDay(for: first), done.older?.to ?? .distantPast)
+        return Older(from: min(from, to), to: to)
+    }
+
+    /// Tries each day without a heart rate once, and saves how far it got after each. True when one got one.
+    private func retryHeart(_ done: inout Done, from source: some Source, _ calendar: Calendar) async throws -> Bool {
+        var filled = false
+        while var left = done.heartRetry, left.from < left.to {
+            // One month's records are held at a time.
+            let start = max(left.from, month(of: left.to.addingTimeInterval(-1), calendar))
+            let kept = try records(of: String(HealthDays.key(start, calendar).prefix(7)))
+            while left.to > start {
+                let day = calendar.startOfDay(for: left.to.addingTimeInterval(-1))
+                let range = day..<BodyDays.add(1, to: day, calendar)
+                let k = HealthDays.key(day, calendar)
+                var record = kept.first { $0.k == k } ?? BodyDays.Day(k: k)
+                if record.heart == nil {
+                    var read = BodyDays.Readings()
+                    read.heart = try await source.heart(day: range)
+                    try Task.checkCancellation()
+                    if let heart = BodyDays.days(read, in: range, calendar: calendar).first?.heart {
+                        record.heart = heart
+                        try put([record], in: range, calendar)
+                        filled = true
+                    }
+                }
+                left.to = day
+                done.heartRetry = left
+                try write(done, to: doneFile)
+            }
+        }
+        return filled
     }
 
     /// `BodyScores.first(for:)` goes back 91 days for today's scores.
@@ -143,17 +199,21 @@ public struct BodyStore: Sendable {
     /// Puts these days, all of one month, in place of what was there for them.
     private func put(_ days: [BodyDays.Day], in range: Range<Date>, _ calendar: Calendar) throws {
         let (from, to) = (HealthDays.key(range.lowerBound, calendar), HealthDays.key(range.upperBound, calendar))
-        let url = folder.appending(path: "\(from.prefix(7)).json")
-        let old: [BodyDays.Day]
+        let name = String(from.prefix(7))
+        let old = try records(of: name)
+        let new = (old.filter { $0.k < from || $0.k >= to } + days).sorted { $0.k < $1.k }
+        if new != old { try write(new, to: folder.appending(path: "\(name).json")) }
+    }
+
+    /// What is kept for a month, yyyy-MM, before it is written over. A file that cannot be opened has the next read
+    /// start from nothing.
+    private func records(of name: String) throws -> [BodyDays.Day] {
         do {
-            old = try month(url)
+            return try month(folder.appending(path: "\(name).json"))
         } catch let error as DecodingError {
-            // The next read then starts from nothing.
             try FileManager.default.removeItem(at: doneFile)
             throw error
         }
-        let new = (old.filter { $0.k < from || $0.k >= to } + days).sorted { $0.k < $1.k }
-        if new != old { try write(new, to: url) }
     }
 
     private func month(_ url: URL) throws -> [BodyDays.Day] {
