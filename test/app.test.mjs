@@ -2569,6 +2569,29 @@ test('data with v:1 or with no v opens as before', async () => {
   }
 });
 
+// Only seed() takes DATA_VERSION. Raise it without setting v on data a phone already has, and this fails: that data
+// would still be saved as v:1, and a rolled back page would write over it.
+test('data loaded or restored from v:1 is saved with the v this page writes', async () => {
+  const { v, ...older } = (await usedPhone()).json('S');
+  for (const data of [{ ...older, v: 1 }, older]) {
+    const storage = memoryStorage();
+    storage.setItem('fuel.v1', JSON.stringify(data));
+    const app = openApp(storage);
+    const savedAs = () => JSON.parse(storage.getItem('fuel.v1')).v ?? 1; // no v counts as 1
+    await logByPaste(app, LINES);
+    assert.equal(savedAs(), app.run('DATA_VERSION'), 'loaded data');
+    await importFile(app, JSON.stringify(data));
+    assert.equal(savedAs(), app.run('DATA_VERSION'), 'restored data');
+  }
+});
+
+test('a backup or snapshot is read with every v up to the one this page writes, and none above', () => {
+  const app = openApp(), { v, ...data } = app.json('S'), newest = app.run('DATA_VERSION');
+  const read = v => app.run(`readData(${JSON.stringify(JSON.stringify({ ...data, v }))}) !== null`);
+  for (let old = 1; old <= newest; old++) assert.equal(read(old), true, `v:${old}`);
+  for (const bad of [newest + 1, 0, 1.5, '1']) assert.equal(read(bad), false, `v:${bad}`);
+});
+
 /* ---------- names that never change ---------- */
 // docs/watch-sync.md holds the one list. An app with another id, group, address or file name starts with no data.
 function frozen(name) {
