@@ -3933,9 +3933,9 @@ async function copyText(text,msg,title){
   try{await navigator.clipboard.writeText(text);toast(msg)}
   catch(e){sheet(title,`<div class="stack"><label class="field"><span class="micro">Select all, then copy</span><textarea id="cp" readonly style="height:300px">${esc(text)}</textarea></label><button class="btn pri full" data-a="close">Done</button></div>`,'Copy');const a=$('#cp');a.focus();a.select()}
 }
-let armed=null;
+let armed=null,armT=0; // armT: the timer of the newest arming, so an older one cannot disarm it
 const weightRange=()=>`Enter a weight from ${Math.ceil(toDisp(25))} to ${Math.floor(toDisp(320))} ${wUnit()}.`;
-function twoTap(el,key,label){if(armed===key){armed=null;return true}armed=key;el.dataset.orig=el.textContent;el.dataset.armed='1';el.textContent=label;setTimeout(()=>{if(armed===key){armed=null;if(el.isConnected){delete el.dataset.armed;el.textContent=el.dataset.orig}}},3000);return false}
+function twoTap(el,key,label){clearTimeout(armT);if(armed===key){armed=null;return true}armed=key;el.dataset.orig=el.textContent;el.dataset.armed='1';el.textContent=label;armT=setTimeout(()=>{if(armed===key){armed=null;if(el.isConnected){delete el.dataset.armed;el.textContent=el.dataset.orig}}},3000);return false}
 
 /* share sheet on the phone, a download elsewhere. 'shared' once a share really finished, 'download' when a download
    was only started (it can still be cancelled), false if the sheet was dismissed */
@@ -4144,7 +4144,13 @@ const A={
   async badOk(){if(bad&&bad.ask)await endBad()},
   delBad(d,el){
     if(!twoTap(el,'delBad','Tap again. This cannot be undone'))return;
-    try{readKept([]).forEach(k=>store().removeItem(k))}catch(e){return toast('The unreadable data could not be deleted. Try again.')}
+    try{readKept([]).reverse().forEach(k=>store().removeItem(k))} // newest first: a failure leaves no gap to hide a copy
+    catch(e){
+      try{if(bad&&bad.k&&store().getItem(bad.k)===null)closeBad()}catch(x){} // the notice's own copy went before the failure
+      // the button gets its label back. A redraw also drops removed copies, but with none it can list it drops the button too
+      if(keptKeys().length)render();else{delete el.dataset.armed;el.textContent=el.dataset.orig}
+      return toast('The unreadable data could not be deleted. Try again.');
+    }
     if(bad&&bad.k)closeBad(); // a text that never got a copy stays, and so does its notice
     save();render();done('Unreadable data deleted');
   },

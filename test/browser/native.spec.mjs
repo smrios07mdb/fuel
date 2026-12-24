@@ -17,12 +17,12 @@ const browserStored = page => page.evaluate(() => localStorage.getItem('fuel.v1'
 const logged = text => Object.values(JSON.parse(text).log).flatMap(d => d.entries).length;
 
 // The files on a made-up phone. Opening another app on the same ones is closing and opening it again.
-// A key in `unreadable` is a file that is there but cannot be read.
+// A key in `unreadable` is a file that is there but cannot be read, one in `undeletable` cannot be removed.
 // inbox: the entries from the watch that wait. pack: the last one the page made for the watch.
 // asked: the day each read of Apple Health starts at. written: each list the page asked to have written to Health.
-const newPhone = files => ({ files: new Map(Object.entries(files || {})), unreadable: new Set(), failWrites: false, writes: 0, previous: null, screenOn: false, inbox: [], pack: null, asked: [], written: [], scoresAsked: 0 });
+const newPhone = files => ({ files: new Map(Object.entries(files || {})), unreadable: new Set(), undeletable: new Set(), failWrites: false, writes: 0, previous: null, screenOn: false, inbox: [], pack: null, asked: [], written: [], scoresAsked: 0 });
 
-async function openApp(context, phone = newPhone()) {
+async function openApp(context, phone = newPhone(), options) { // options: as for setUpPhone
   context.on('dialog', dialog => {
     const { fuel, key, value, keepPrevious, on, ids, pack, since, write } = JSON.parse(dialog.message());
     if (fuel === 'health') { phone.asked.push(since); return dialog.accept('{"ok":true}'); }
@@ -43,11 +43,12 @@ async function openApp(context, phone = newPhone()) {
       if (keepPrevious) phone.previous = phone.files.get(key);
       phone.files.set(key, value);
     }
+    if (fuel === 'remove' && phone.undeletable.has(key)) return dialog.accept('{"ok":false}');
     if (fuel === 'remove') phone.files.delete(key);
     return dialog.accept(JSON.stringify({ ok: true, ...(fuel === 'get' && { value: phone.files.get(key) }) }));
   });
   await context.addInitScript({ path: BRIDGE });
-  return setUpPhone(context);
+  return setUpPhone(context, options);
 }
 
 async function openBackup(page) {
@@ -219,6 +220,31 @@ test('a kept copy that cannot be saved or deleted says so', async ({ context }) 
   await page.getByRole('button', { name: 'Tap again. This cannot be undone' }).click();
   await expect(page.locator('#toast')).toHaveText('The unreadable data could not be deleted. Try again.');
   expect(phone.files.get('fuel.v1.unreadable')).toBe(DAMAGED);
+  const erase = button(page.locator('#app'), 'Delete the unreadable data');
+  await expect(erase).toBeVisible(); // not left at Tap again
+
+  phone.unreadable.clear();
+  phone.undeletable.add('fuel.v1.unreadable');
+  await erase.click();
+  await page.getByRole('button', { name: 'Tap again. This cannot be undone' }).click();
+  await expect(erase).toBeVisible();
+  expect(phone.files.get('fuel.v1.unreadable')).toBe(DAMAGED);
+});
+
+test('arming the delete again right after it failed still gets the label back', async ({ context }) => {
+  const phone = newPhone({ 'fuel.v1': SAVED, 'fuel.v1.unreadable': DAMAGED });
+  phone.undeletable.add('fuel.v1.unreadable');
+  const page = await openApp(context, phone, { at: '2030-01-15T12:00:00' });
+  await openBackup(page);
+  const erase = button(page.locator('#app'), 'Delete the unreadable data');
+  const again = button(page.locator('#app'), 'Tap again. This cannot be undone');
+  await erase.click();
+  await again.click();
+  await expect(page.locator('#toast')).toHaveText('The unreadable data could not be deleted. Try again.');
+  await erase.click(); // before the 3 seconds of the first tap are over
+  await expect(again).toBeVisible();
+  await page.clock.runFor(4000);
+  await expect(erase).toBeVisible();
 });
 
 // Entries from the watch (docs/watch-sync.md). The clock here stands at noon on 2030-01-15. All are made up.
