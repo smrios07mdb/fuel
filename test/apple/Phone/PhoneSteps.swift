@@ -64,7 +64,7 @@ final class PhoneSteps: XCTestCase {
         XCTAssertTrue(all.exists, "Health did not ask")
         all.tap()
         let next = app.buttons["Continue"].firstMatch
-        for _ in 0..<10 where !(next.exists && next.isHittable) { app.swipeUp() }
+        for _ in 0..<10 where !onScreen(next) { app.swipeUp() }
         next.tap()
         let everything = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label BEGINSWITH 'All Recorded Data'")).firstMatch
@@ -74,6 +74,11 @@ final class PhoneSteps: XCTestCase {
         allow.tap()
         XCTAssertTrue(button("Read now").waitForExistence(timeout: 2 * patience), "Health did not connect")
         sleep(5)
+    }
+
+    /// Not `isHittable`: for a button far off screen that can fail the test instead of saying no.
+    private func onScreen(_ element: XCUIElement) -> Bool {
+        element.exists && app.frame.contains(CGPoint(x: element.frame.midX, y: element.frame.midY))
     }
 
     private func tap(at point: CGVector) {

@@ -95,7 +95,11 @@ final class WatchSteps: XCTestCase {
     }
 
     private func scroll(to element: XCUIElement) {
-        for _ in 0..<12 where !(element.exists && element.isHittable) { system.swipeUp() }
+        // Not `isHittable`: for a button far off screen that can fail the test instead of saying no.
+        let screen = app.windows.firstMatch.frame
+        for _ in 0..<12 where !(element.exists && screen.contains(CGPoint(x: element.frame.midX, y: element.frame.midY))) {
+            system.swipeUp()
+        }
     }
 
     /// Ticks sets and warm-ups, past any rest. Stops after `times` ticks, or when the finish screen shows.
