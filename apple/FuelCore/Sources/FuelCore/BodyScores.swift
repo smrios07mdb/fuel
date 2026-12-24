@@ -553,6 +553,25 @@ public enum BodyScores {
             }
         }
 
+        // Each day's points, from the minutes that have any: most of a day has none. In order, so that the same minutes
+        // always add up to the same number.
+        let ends = dates.indices.map { i in
+            i + 1 < dates.count
+                ? minute(dates[i + 1].timeIntervalSince1970 * 1000) : minute(dates[i].timeIntervalSince1970 * 1000) + 1500
+        }
+        let first = dates.first.map { minute($0.timeIntervalSince1970 * 1000) } ?? 0
+        func eachDay(_ minutes: [Int], _ add: (Int, Int) -> Void) {
+            var i = 0
+            for at in minutes.sorted() where at >= first {
+                while i < ends.count, at >= ends[i] { i += 1 }
+                guard i < ends.count else { return }
+                add(i, at)
+            }
+        }
+        var (heartPoints, lifted) = ([Double](repeating: 0, count: ends.count), [Int](repeating: 0, count: ends.count))
+        eachDay(Array(worked.keys)) { heartPoints[$0] += worked[$1] ?? 0 }
+        eachDay(Array(lifting)) { day, _ in lifted[day] += 1 }
+
         let logged = Dictionary(grouping: log.sets, by: \.day)
         for (i, day) in records.enumerated() {
             let sets = logged[day.k] ?? []
@@ -575,15 +594,11 @@ public enum BodyScores {
             if alone > 0 {
                 rows[i].workouts.append(Workout(name: "Sets in mTOR", sets: alone, fuel: true))
             }
-            let from = minute(dates[i].timeIntervalSince1970 * 1000)
-            let to = i + 1 < dates.count ? minute(dates[i + 1].timeIntervalSince1970 * 1000) : from + 1500
-            let lifted = (from..<to).count(where: lifting.contains)
             // Nothing measured and no lifting is a day that is not known, not a day of rest.
-            guard day.heart != nil || lifted > 0 || day.workouts.contains(where: { byEffort($0) != nil }) else {
+            guard day.heart != nil || lifted[i] > 0 || day.workouts.contains(where: { byEffort($0) != nil }) else {
                 continue
             }
-            let heart = (from..<to).reduce(0) { $0 + (worked[$1] ?? 0) }
-            rows[i].load = squeeze(heart + Double(lifted) * settings.pointsPerLiftingMinute, settings)
+            rows[i].load = squeeze(heartPoints[i] + Double(lifted[i]) * settings.pointsPerLiftingMinute, settings)
         }
     }
 
