@@ -107,14 +107,14 @@ public final class WatchStore {
         var total = current?.eaten ?? Pack.Macros()
         let added = Set(pack?.added ?? [])
         let undone = undone
+        let takingBack = Set(waiting.compactMap(\.of))
         for item in stored where item.entry.kind == .meal && item.entry.day == day {
             // Once in the phone's data and no longer listed: erased, or older data brought back. It never waits again.
             if current != nil && item.confirmed && !added.contains(item.entry.id) { continue }
             let inTotal = current != nil && added.contains(item.entry.id)
-            var sign = inTotal ? 0.0 : 1.0
-            if let undo = undone[item.entry.id] {
-                sign = inTotal && !added.contains(undo.id) ? -1 : 0
-            }
+            // In the total, only a waiting undo comes off. A confirmed one is counted there, or a restore lost it.
+            let sign: Double =
+                inTotal ? (takingBack.contains(item.entry.id) ? -1 : 0) : (undone[item.entry.id] == nil ? 1 : 0)
             for food in item.entry.items ?? [] {
                 total.kcal += sign * food.kcal
                 total.p += sign * food.p
@@ -150,7 +150,8 @@ public final class WatchStore {
     public var lastWeight: Pack.Weight? {
         let undone = undone
         var held = pack?.weight
-        if let from = held?.from, undone[from] != nil {
+        // The pack holds it, so only an undo that still waits takes it back, as in `takenBack`.
+        if let from = held?.from, waiting.contains(where: { $0.of == from }) {
             held = held?.before.map { Pack.Weight(day: $0.day, kg: $0.kg) }
         }
         let mine = waiting.last { $0.kind == .weight && undone[$0.id] == nil }

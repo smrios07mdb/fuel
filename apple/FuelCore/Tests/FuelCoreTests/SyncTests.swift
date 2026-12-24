@@ -500,3 +500,36 @@ private func finish(_ watch: WatchStore, _ workout: Pack.Workout) throws {
         #expect(watch.lastWeight == Pack.Weight(day: "2029-12-31", kg: 80))
     }
 }
+
+@Test func aConfirmedUndoThatARestoreLostTakesNothingOff() throws {
+    try withFolders { watchFolder, _ in
+        let watch = try WatchStore(folder: watchFolder, now: noon)
+        var pack = try madePack()
+        try give(watch, pack)
+        try watch.log(meal("m1"))
+        var weight = Entry(.weight, at: noon, timeZone: utc, id: "w1")
+        weight.kg = 81
+        try watch.log(weight)
+        var held = Pack.Weight(day: today, kg: 81)
+        held.from = "w1"
+        held.before = .init(day: "2029-12-31", kg: 80)
+        pack.eaten.kcal = 900
+        pack.weight = held
+        pack.added = ["m1", "w1"]
+        try give(watch, pack)
+        let backup = pack
+
+        try watch.log(undo("u1", of: "m1"))
+        try watch.log(undo("u2", of: "w1"))
+        pack.eaten.kcal = 500
+        pack.weight = Pack.Weight(day: "2029-12-31", kg: 80)
+        pack.added = ["m1", "w1", "u1", "u2"]
+        try give(watch, pack)
+        #expect(watch.waiting.isEmpty)
+
+        // The backup from before the undos is restored: it lists the meal and the weight, not their undos.
+        try give(watch, backup)
+        #expect(watch.eaten(on: today).kcal == 900)
+        #expect(watch.lastWeight == held)
+    }
+}
