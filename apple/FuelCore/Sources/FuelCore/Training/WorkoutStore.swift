@@ -46,6 +46,9 @@ public final class WorkoutStore {
         var made: [Made]?
         /// Don't save was tapped. After a stop it goes on.
         var discarding: Bool?
+        /// The exercises he was on when he skipped them: undoing one of these takes him back to it.
+        /// Optional, so that a workout kept by an earlier version still opens.
+        var skippedHere: Set<Int>?
     }
 
     public let watch: WatchStore
@@ -157,7 +160,7 @@ public final class WorkoutStore {
 
     private func doneCount(_ exercise: Pack.Exercise) -> Int { lines(exercise).count(where: \.done) }
 
-    private func warmupDone(_ exercise: Pack.Exercise, _ index: Int) -> Bool {
+    func warmupDone(_ exercise: Pack.Exercise, _ index: Int) -> Bool {
         let step = WorkoutStep(slot: exercise.slot, index: index, warmup: true)
         return exercise.warmups[index].done
             || session?.warmups.contains(Warmup(step: step, exercise: exercise.exercise)) ?? false
@@ -323,7 +326,7 @@ public final class WorkoutStore {
         session?.made = made
     }
 
-    /// Skips the rest of an exercise. The sets done in it stay.
+    /// Skips the rest of an exercise. The sets done in it stay. Only the one he is on moves him.
     public func skip(_ slot: Int, now: Date = .now, timeZone: TimeZone = .current) throws {
         guard let session, let exercise = workout?.exercise(slot), !skipped(exercise) else { return }
         var entry = Entry(.skip, at: now, timeZone: timeZone)
@@ -331,7 +334,14 @@ public final class WorkoutStore {
         entry.key = key
         try watch.log(entry)
         note(entry, key)
-        move(to: next(after: slot))
+        var here = self.session?.skippedHere ?? []
+        if session.place?.slot == slot {
+            here.insert(slot)
+            move(to: next(after: slot))
+        } else {
+            here.remove(slot)
+        }
+        self.session?.skippedHere = here
         keep()
     }
 
@@ -343,7 +353,12 @@ public final class WorkoutStore {
     public func undoSkip(_ slot: Int, now: Date = .now, timeZone: TimeZone = .current) throws {
         guard let session, let skip = watch.skip(slotKey(slot, session)) else { return }
         try watch.log(Entry.undo(skip.id, at: now, timeZone: timeZone))
-        go(toSlot: slot)
+        // With no set on screen there is nothing to move him from.
+        if self.session?.skippedHere?.remove(slot) != nil || session.place == nil {
+            go(toSlot: slot)
+        } else {
+            keep()
+        }
     }
 
     private func slotKey(_ slot: Int, _ session: Session) -> Entry.Key {

@@ -1,6 +1,19 @@
 import FuelCore
 import SwiftUI
 
+/// The clicks turned on a set not logged yet, so that looking at the Workout screen changes nothing. They count
+/// only for the same set starting from the same numbers.
+final class Dialed {
+    struct Start: Equatable {
+        var step: WorkoutStep
+        var weight, reps: Double?
+    }
+
+    var start: Start?
+    var weight = 0
+    var reps = 0
+}
+
 /// One set to do, or a done one to change: a box for the weight and one for the reps. The crown turns the
 /// chosen one. Give it the step as its `id`, so that each set starts from its own numbers.
 struct SetScreen: View {
@@ -11,6 +24,9 @@ struct SetScreen: View {
     let workout: Pack.Workout
     let step: WorkoutStep
     var changing = false
+    var dialed: Dialed?
+    /// "Workout", beside Done. Nil on a set being changed.
+    var overview: (() -> Void)?
     /// A tap on the words: they can be longer than their place here.
     let words: () -> Void
     /// The weight in kg and the reps. Nil is blank.
@@ -19,6 +35,8 @@ struct SetScreen: View {
 
     @State private var weightClicks = 0.0
     @State private var repsClicks = 0.0
+    /// Turned before he looked away.
+    @State private var before = (weight: 0, reps: 0)
     @State private var chosen = Box.weight
     /// True when the words over the boxes take more than a line each: the boxes then give them room.
     @State private var tall = false
@@ -26,8 +44,11 @@ struct SetScreen: View {
 
     var body: some View {
         if let exercise = workout.exercise(step.slot), let dials = training.dials(step), let session = training.session {
-            let weight = dials.weight.value(turned: Int(weightClicks.rounded()))
-            let reps = dials.reps.value(turned: Int(repsClicks.rounded()))
+            let weightTurned = before.weight + Int(weightClicks.rounded())
+            let repsTurned = before.reps + Int(repsClicks.rounded())
+            let weight = dials.weight.value(turned: weightTurned)
+            let reps = dials.reps.value(turned: repsTurned)
+            let start = Dialed.Start(step: step, weight: dials.weight.start, reps: dials.reps.start)
             let partner = changing ? nil : training.partner(of: step)
             VStack(alignment: .leading, spacing: 0) {
                 TopRow(label: label(exercise))
@@ -53,8 +74,8 @@ struct SetScreen: View {
                     SetBars(states: bars(exercise))
                         .padding(.horizontal, 24).padding(.top, tall ? 4 : 6)
                     HStack(spacing: 7) {
-                        box(.weight, session.unit.uppercased(), weight, dials.weight, $weightClicks)
-                        box(.reps, "REPS", reps, dials.reps, $repsClicks)
+                        box(.weight, session.unit.uppercased(), weight, dials.weight, before.weight, $weightClicks)
+                        box(.reps, "REPS", reps, dials.reps, before.reps, $repsClicks)
                     }
                     .padding(.horizontal, Screen.side).padding(.top, tall ? 4 : 6)
                     // As many lines as there is room for. A tap shows the rest.
@@ -72,7 +93,7 @@ struct SetScreen: View {
                 .frame(minHeight: 0, maxHeight: .infinity, alignment: .top)
                 buttons(next: partner != nil) {
                     // A weight that was not turned is saved as it came, not rounded through the unit on screen.
-                    let kept = weightClicks.rounded() == 0 && !step.warmup
+                    let kept = weightTurned == 0 && !step.warmup
                     let kg = kept
                         ? training.lines(exercise)[step.index].weight
                         : weight.map { LoadText.kg(shown: $0, unit: session.unit) }
@@ -81,8 +102,16 @@ struct SetScreen: View {
                 .padding(.horizontal, Screen.side)
                 .padding(.bottom, 13)
             }
-            .onAppear { crown = chosen }
+            .onAppear {
+                crown = chosen
+                if let dialed, dialed.start == start { before = (dialed.weight, dialed.reps) }
+            }
             .onChange(of: chosen) { crown = chosen }
+            .onChange(of: [weightTurned, repsTurned]) {
+                dialed?.start = start
+                dialed?.weight = weightTurned
+                dialed?.reps = repsTurned
+            }
         }
     }
 
@@ -101,14 +130,19 @@ struct SetScreen: View {
                 Button("Save", action: save).buttonStyle(PillStyle(fill: .lime)).handGestureShortcut(.primaryAction)
             }
         } else {
-            Button(action: save) {
-                HStack(spacing: 6) {
-                    Image(systemName: "checkmark").accessibilityHidden(true)
-                    Text(next ? "Done, next" : "Done")
+            HStack(spacing: 6) {
+                if let overview {
+                    Button("Workout", action: overview).buttonStyle(PillStyle()).frame(width: 82)
                 }
+                Button(action: save) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "checkmark").accessibilityHidden(true)
+                        Text(next ? "Done, next" : "Done").lineLimit(1).minimumScaleFactor(0.8)
+                    }
+                }
+                .buttonStyle(PillStyle(fill: .lime))
+                .handGestureShortcut(.primaryAction)
             }
-            .buttonStyle(PillStyle(fill: .lime))
-            .handGestureShortcut(.primaryAction)
         }
     }
 
@@ -145,9 +179,11 @@ struct SetScreen: View {
         }
     }
 
+    /// `turned` is what the dial had before these clicks: the crown stops that much sooner or later.
     private func box(
-        _ which: Box, _ name: String, _ value: Double?, _ dial: Dial, _ clicks: Binding<Double>
+        _ which: Box, _ name: String, _ value: Double?, _ dial: Dial, _ turned: Int, _ clicks: Binding<Double>
     ) -> some View {
+        let lowest = Double(dial.lowest - turned)
         let on = chosen == which
         let shape = RoundedRectangle(cornerRadius: 14)
         let lime = on && look == .light
@@ -175,7 +211,7 @@ struct SetScreen: View {
         .focused($crown, equals: which)
         .focusEffectDisabled()
         .digitalCrownRotation(
-            clicks, from: Double(dial.lowest), through: 500, by: 1, sensitivity: .low, isContinuous: false,
+            clicks, from: lowest, through: 500, by: 1, sensitivity: .low, isContinuous: false,
             isHapticFeedbackEnabled: true
         )
         .onTapGesture { chosen = which }
@@ -183,7 +219,7 @@ struct SetScreen: View {
         .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
         .accessibilityAdjustableAction { direction in
             let by = direction == .increment ? 1.0 : -1
-            clicks.wrappedValue = max(clicks.wrappedValue + by, Double(dial.lowest))
+            clicks.wrappedValue = max(clicks.wrappedValue + by, lowest)
         }
     }
 }
