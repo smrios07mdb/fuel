@@ -18,6 +18,19 @@ public struct Rest: Codable, Equatable, Sendable {
     public static func clock(_ seconds: Int) -> String {
         "\(seconds / 60):" + String(format: "%02d", seconds % 60)
     }
+
+    /// Calls `tap` when the rest is over. `notify` runs beside the wait, as it may still be waiting for the answer to
+    /// the notification question long after that. Cancelling stops both.
+    @MainActor
+    public static func wait(
+        until end: Date, notify: @escaping @MainActor @Sendable () async -> Void, tap: @MainActor () -> Void
+    ) async {
+        async let notified: Void = notify()
+        try? await Task.sleep(for: .seconds(max(end.timeIntervalSinceNow, 0)))
+        // Late when the app was asleep: the notification has tapped by then.
+        if !Task.isCancelled, Date.now.timeIntervalSince(end) < 3 { tap() }
+        await notified
+    }
 }
 
 extension WorkoutStore {
