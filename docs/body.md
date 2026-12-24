@@ -215,11 +215,11 @@ One size, the Ultra, as in `docs/watch-look.md`, in Black and Light.
 - The phone works out the scores and sends them in the pack. The watch does not read Apple Health for them. Change `docs/watch-sync.md` first.
 - The Body screen: three dials, a block in the Ready band colour with the band word and the Load range, then heart rate variability and resting heart rate. The block is lime for Go, sun for Ease off and coral for Rest. In Black and in Light, its band word is ink and its Load range is ink on colour (#2B2547). Light adds a 2 point ink border.
 - Face parts: Ready in a circle, Load in a circle, Load in a corner, one line ("READY 72 · LOAD 6.3"), and a rectangle with the Ready dial, the band word and the Load range. The one line is plain text in every band, white on a dark face and ink on a light face: it has no band word to go beside a colour. On a dark face, the rectangle's band word is in the band colour: lime for Go, sun for Ease off, coral for Rest. On a light face it is ink, because those colours cannot be read as text there. The rectangle also serves the Smart Stack. They sit beside the kcal left part in `docs/watch-look.md`.
-- A score older than today shows dim with no band colour. Then the block says there is no Ready today, not yesterday's Load range. When the phone was opened today and Apple Health has no readings, it says to wear the watch to bed.
+- A score older than today shows dim with no band colour. Then the block says there is no Ready today, not yesterday's Load range. When the phone was opened today and Apple Health has no readings, it says to wear the watch to bed. The watch face draws the one line itself and cannot dim it, so there an old number is two dashes. Sergio chose this on Dec 24, 2026.
 - On the Body screen, heart rate variability is the newest reading of the day, the same number as the face part. It is not the night's, which Ready is worked out from. Resting heart rate comes from the phone.
 - The Body screen is between Train and Settings, as the phone has Body after Train.
 - While Show Body is off on the phone, the watch gets no scores and the block says where to turn it on.
-- Built so far: Ready in a circle, Load in a circle and Load in a corner. Not built: the one line and the rectangle. The wide place shows heart rate variability (`docs/look-culture-screens.md`).
+- Built so far: every face part named above. Ready is first in the watch face's list. The wide place offers Ready and heart rate variability (`docs/look-culture-screens.md`).
 
 ## iPhone widgets
 

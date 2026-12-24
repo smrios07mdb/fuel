@@ -10,14 +10,12 @@ import WidgetKit
 struct ReadyWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: BodyFace.readyKind, provider: BodyFaceProvider()) { entry in
-            RoundScore(
-                dial: entry.face.ready, fill: entry.face.band?.colour ?? .pink, number: 19, words: entry.face.readyWords)
+            ReadyView(face: entry.face)
                 .widgetURL(BodyFace.link)
-                .containerBackground(.clear, for: .widget)
         }
         .configurationDisplayName("Ready")
         .description("How rested you are today, from 0 to 100.")
-        .supportedFamilies([.accessoryCircular])
+        .supportedFamilies([.accessoryCircular, .accessoryRectangular, .accessoryInline])
     }
 }
 
@@ -94,6 +92,72 @@ private struct RoundScore: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(words)
+    }
+}
+
+private struct ReadyView: View {
+    @Environment(\.widgetFamily) private var family
+    @Environment(\.colorScheme) private var scheme
+    let face: BodyFace
+
+    var body: some View {
+        Group {
+            switch family {
+            // The system draws this one in the face's own colour.
+            case .accessoryInline: Text(face.line)
+            case .accessoryRectangular: WideReady(face: face)
+            default:
+                RoundScore(dial: face.ready, fill: face.band?.colour ?? .pink, number: 19, words: face.readyWords)
+            }
+        }
+        .containerBackground(
+            family == .accessoryRectangular && scheme == .dark ? Color.readyGround : .clear, for: .widget)
+    }
+}
+
+extension Color {
+    /// Behind the rectangle on a dark face: "On a face" in `docs/body/watch-face-parts.png`.
+    fileprivate static let readyGround = Color(hex: 0x0E0A22)
+}
+
+/// `rect` in `docs/body/source/gen.py`, which also serves the Smart Stack: the Ready dial, then the band word, the
+/// Load range, and Sleep and Load.
+private struct WideReady: View {
+    @Environment(\.widgetRenderingMode) private var mode
+    @Environment(\.colorScheme) private var scheme
+    let face: BodyFace
+
+    var body: some View {
+        let paint = BodyPaint(mode, scheme, face.band?.colour ?? .pink, old: false)
+        let older = BodyPaint(mode, scheme, .pink, old: true).text
+        let ring = BodyPaint(mode, scheme, face.band?.colour ?? .pink, old: face.ready.old)
+        // The band word takes its colour on a dark face only: it cannot be read as text on a light one.
+        let word = paint.full && scheme == .dark ? face.band?.colour ?? paint.text : paint.text
+        HStack(spacing: 8) {
+            ScoreDial(
+                dial: face.ready, size: 48, line: 5, number: 16, fill: ring.fill,
+                track: ring.track, edge: ring.full ? ring.track : .clear, text: ring.text)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(face.block.title).display(16).foregroundStyle(word)
+                    .lineLimit(1).minimumScaleFactor(0.6)
+                // The range is one line, as in the picture. The other words say why there is none, and take two.
+                Text(face.block.line).font(Type.sans(12, .medium)).foregroundStyle(paint.text)
+                    .lineLimit(face.band == nil ? 2 : 1).minimumScaleFactor(0.7)
+                if let sleep = face.under.first, let load = face.under.last {
+                    let first = Text(sleep.text).foregroundStyle(sleep.old ? older : paint.muted)
+                    let second = Text(load.text).foregroundStyle(load.old ? older : paint.muted)
+                    Text("\(first) · \(second)").label(10).foregroundStyle(paint.muted)
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                }
+            }
+        }
+        .padding(.horizontal, 8)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .background {
+            if paint.full && scheme == .dark { RoundedRectangle(cornerRadius: 14).fill(Color.readyGround) }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(face.wideWords)
     }
 }
 
