@@ -26,6 +26,7 @@ async function openApp(context, phone = newPhone()) {
   context.on('dialog', dialog => {
     const { fuel, key, value, keepPrevious, on, ids, pack, since, write } = JSON.parse(dialog.message());
     if (fuel === 'health') { phone.asked.push(since); return dialog.accept('{"ok":true}'); }
+    if (fuel === 'healthLast') return dialog.accept(JSON.stringify({ ok: true, ...(phone.last && { read: phone.last }) })).catch(() => {});
     if (fuel === 'scores') { phone.scoresAsked++; return dialog.accept(JSON.stringify({ ok: !phone.failScores })); }
     // Like the pack, a write follows a save by a moment.
     if (fuel === 'healthWrite') { phone.written.push(write); return dialog.accept('{"ok":true}').catch(() => {}); }
@@ -309,8 +310,9 @@ test('Connect Apple Health brings weight and yesterday’s burn in without pasti
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/health-first.png' });
   await button(sheet(page), 'Done').click();
-  await expect(app).toContainText('Apple Health was last read Jan 15, 12:00 PM.');
+  await expect(app).toContainText('Last read today at 12:00 PM. mTOR reads by itself every day.');
   await expect(button(app, 'Read now')).toBeVisible();
+  await expect(app.locator('.btn.pri')).toHaveCount(0);
   await expect(button(app, 'Paste from Health')).toHaveCount(0);
   await app.getByText('Before and after the first read').click();
   await fits(page, 'health-read');
@@ -333,6 +335,25 @@ test('Connect Apple Health brings weight and yesterday’s burn in without pasti
   await healthRead(page, DAYS, WORKOUTS);
   await expect(energy.locator('.row')).toHaveCount(1);
   expect(Object.keys(JSON.parse(phone.files.get('fuel.v1')).health)).toEqual(['2030-01-14']);
+});
+
+test('Settings follows a first read of older days, and counts a read in the background', async ({ context }) => {
+  const phone = newPhone();
+  phone.last = { reached: '2028-03-01' };
+  await context.addInitScript(() => localStorage.setItem('fuel.health', '1'));
+  const page = await openApp(context, phone);
+  await openHealth(page);
+  const line = page.locator('#leadp');
+  await expect(line).toHaveText('mTOR is still reading older days, oldest first. It has come to March 2028. It goes on by itself, and is quicker while mTOR is open.');
+  await fits(page, 'health-older-days');
+  // The app goes on, and says when it is at the end.
+  phone.last = { reached: '2029-11-01' };
+  await page.evaluate(() => healthTick());
+  await expect(line).toContainText('It has come to November 2029.');
+  phone.last = { at: new Date('2030-01-15T07:10:00').getTime() };
+  await page.evaluate(() => healthTick());
+  await expect(line).toHaveText('Last read today at 7:10 AM. mTOR reads by itself every day.');
+  await fits(page, 'health-background');
 });
 
 // 30 made-up days, newest first: a day with everything, one still learning, and one with no readings.

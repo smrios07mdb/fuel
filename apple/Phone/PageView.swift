@@ -55,12 +55,10 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
     private let folder = URL.applicationSupportDirectory.appending(path: "Fuel")
     private lazy var store = FileStore(folder: folder)
     private let link = PhoneLink.shared
-    private let health = HealthReader()
+    private let health = BodyReads.shared
     private let written = HealthStore()
     /// The write under way. The next one waits for it, so the list of what was written has one writer.
     private var writing: Task<Void, Never>?
-    /// The body records being brought up to date. One at a time: they have one writer.
-    private var readingBody: Task<Void, Never>?
     private weak var view: WKWebView?
 
     /// A call from the page that is not about its files.
@@ -78,6 +76,11 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
         let span: String?
     }
 
+    private struct LastRead: Encodable {
+        var ok = true
+        let read: BodyStore.Progress?
+    }
+
     private struct Entries: Encodable {
         var ok = true
         let entries: [String]
@@ -88,6 +91,7 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
         self.view = view
         NotificationCenter.default.addObserver(
             self, selector: #selector(entryArrived), name: PhoneLink.arrived, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(bodyRead), name: BodyReads.read, object: nil)
     }
 
     @objc private func entryArrived() {
@@ -112,6 +116,11 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
             guard let since = call.since else { return #"{"ok":false}"# }
             readHealth(since: since)
             return #"{"ok":true}"#
+        case "healthLast":
+            guard let reply = try? JSONEncoder().encode(LastRead(read: health.progress())) else {
+                return #"{"ok":false}"#
+            }
+            return String(decoding: reply, as: UTF8.self)
         case "scores":
             readScores()
             return #"{"ok":true}"#
@@ -135,21 +144,16 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
     /// A read takes a while, so the page does not wait for it: it is told when it is done.
     private func readHealth(since: String) {
         Task {
-            let reply = await health.read(since: since)
+            let reply = await health.page(since: since)
             await tell("fuelHealthRead", reply)
-            if reply.ok { readBody() }
+            // After the page has its answer: the first one goes through years of readings.
+            if reply.ok { health.update() }
         }
     }
 
-    /// After the page has its answer: the first one goes through years of readings.
-    private func readBody() {
-        guard readingBody == nil else { return }
-        readingBody = Task {
-            await health.updateBody(in: folder)
-            readingBody = nil
-            link.refreshScores()
-            await tell("fuelScoresChanged", true)
-        }
+    /// Also after a read in the background, if the page is still open behind it.
+    @objc private func bodyRead() {
+        Task { await tell("fuelScoresChanged", true) }
     }
 
     /// The last 30 days of Sleep, Ready and Load, worked out from the files on the phone and kept nowhere.

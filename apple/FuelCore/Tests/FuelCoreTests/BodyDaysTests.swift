@@ -312,6 +312,94 @@ private actor Fake: BodyStore.Source {
         #expect(try all().isEmpty)
     }
 
+    @Test func aLaterReadUpdatesTheRecordsAndTheTime() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let health = Fake(made())
+        #expect(try store.progress(calendar: calendar) == nil)
+        try await store.update(from: health, now: at(tue, 7), calendar: calendar)
+        #expect(try store.progress(calendar: calendar) == .init(at: at(tue, 7).timeIntervalSince1970 * 1000))
+        await health.set { $0.steps[at(tue)] = 4000 }
+        try await store.update(from: health, now: at(tue, 9), calendar: calendar)
+        #expect(try store.progress(calendar: calendar) == .init(at: at(tue, 9).timeIntervalSince1970 * 1000))
+        #expect(try store.days(from: tue, through: tue).map(\.steps) == [4000])
+    }
+
+    @Test func aFirstReadThatWasCutOffSaysHowFarItIs() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let health = Fake(made())
+        await health.fail(after: 1)
+        await #expect(throws: CocoaError.self) {
+            try await store.update(from: health, now: at(tue, 12), calendar: calendar)
+        }
+        #expect(try store.progress(calendar: calendar) == .init(at: nil, reached: "2029-12-01"))
+        await health.fail(after: .max)
+        try await store.update(from: health, now: at(tue, 13), calendar: calendar)
+        #expect(try store.progress(calendar: calendar) == .init(at: at(tue, 13).timeIntervalSince1970 * 1000))
+    }
+
+    /// The week a later read starts with can cross into a new month, and that is no first read.
+    @Test func aLaterReadThatWasCutOffKeepsTheTimeOfTheLastOne() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let health = Fake(made()), first = at("2030-02-03", 12)
+        try await store.update(from: health, now: first, calendar: calendar)
+        _ = await health.forget()
+        await health.fail(after: 1)
+        await #expect(throws: CocoaError.self) {
+            try await store.update(from: health, now: at("2030-02-04", 12), calendar: calendar)
+        }
+        #expect(try store.progress(calendar: calendar) == .init(at: first.timeIntervalSince1970 * 1000))
+    }
+
+    @Test func aReadingAllowedLaterSaysHowFarItsOlderDaysAre() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var read = made()
+        read.sleep = []
+        let health = Fake(read), first = at("2030-03-20", 12)
+        try await store.update(from: health, now: first, calendar: calendar)
+        _ = await health.forget()
+        await health.set { $0.sleep = watchNight() }
+        await health.fail(after: 1)
+        await #expect(throws: CocoaError.self) {
+            try await store.update(from: health, now: at("2030-03-21", 12), calendar: calendar)
+        }
+        #expect(
+            try store.progress(calendar: calendar)
+                == .init(at: first.timeIntervalSince1970 * 1000, reached: "2030-02-01"))
+    }
+
+    /// Health refuses while the phone is locked, and so do the files, which keep what they have.
+    @Test func aLockedPhoneKeepsTheOldRecordsAndTheNextReadGoesOn() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let health = Fake(made())
+        try await store.update(from: health, now: at(tue, 7), calendar: calendar)
+        let before = try files()
+        _ = await health.forget()
+        await health.set { $0.steps[at(tue)] = 4000 }
+        await health.fail(after: 0)
+        await #expect(throws: CocoaError.self) {
+            try await store.update(from: health, now: at(tue, 8), calendar: calendar)
+        }
+        #expect(try files() == before)
+
+        // Health still answers, and the files are shut.
+        await health.fail(after: .max)
+        let shut = try FileManager.default.contentsOfDirectory(at: body, includingPropertiesForKeys: nil)
+        func open(_ mode: Int) throws {
+            for file in shut { try FileManager.default.setAttributes([.posixPermissions: mode], ofItemAtPath: file.path) }
+        }
+        try open(0)
+        await #expect(throws: CocoaError.self) {
+            try await store.update(from: health, now: at(tue, 8), calendar: calendar)
+        }
+        #expect(throws: CocoaError.self) { try store.progress(calendar: calendar) }
+        try open(0o600)
+        #expect(try files() == before)
+
+        try await store.update(from: health, now: at(tue, 9), calendar: calendar)
+        #expect(try store.progress(calendar: calendar)?.at == at(tue, 9).timeIntervalSince1970 * 1000)
+        #expect(try store.days(from: tue, through: tue).map(\.steps) == [4000])
+    }
+
     @Test func aFileThatCannotBeOpenedIsReadAgain() async throws {
         defer { try? FileManager.default.removeItem(at: folder) }
         let health = Fake(made())

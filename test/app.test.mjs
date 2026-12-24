@@ -2961,12 +2961,62 @@ test('Connect Apple Health reads 30 days, and weight and yesterday’s burn appe
     body: { [t]: { fat: 18.2, lean: 66.4 } },
     workouts: { [y]: [{ name: 'Running', min: 32, kcal: 310 }, { name: 'Walking', min: 10 }] },
   });
-  assert.match(app.screen(), /Apple Health was last read \w{3} \d+, /);
-  assert.match(app.screen(), />Read now</);
+  assert.match(app.screen(), /Last read today at \d+:\d\d [AP]M\. mTOR reads by itself every day\./);
+  assert.match(app.screen(), /<button class="btn" data-a="healthRead">Read now</, 'a spare button, not the filled one');
   assert.doesNotMatch(app.screen(), /Shortcut steps|Connect Apple Health/);
   await app.tap('tab', { t: 'today' });
   assert.match(app.screen(), /Health in/);
   assert.doesNotMatch(app.screen(), /Paste from Health/);
+});
+
+test('Settings says when Health was last read, also while mTOR was closed, and how far a first read is', async () => {
+  const phone = healthPhone(), storage = memoryStorage(), db = memoryDb(), app = healthApp(phone, storage, db);
+  const { days } = madeHealth(app), line = app => app.run('healthLine()');
+  assert.equal(line(app), 'Apple Health is connected, and not read yet.');
+  await readHealthNow(app, days);
+  const at = (ago, h, m) => { const d = new Date(); d.setDate(d.getDate() - ago); return d.setHours(h, m, 0, 0); };
+  const before = `Last read ${app.run('shortDate(addDays(today(),-3))')} at 9:05 AM. mTOR reads by itself every day.`;
+  app.run(`S.healthRead.at=${at(3, 9, 5)};save()`);
+  assert.equal(line(app), before);
+
+  // The app read the body readings in the background since.
+  phone.last = () => ({ at: at(0, 7, 10) });
+  assert.equal(line(app), 'Last read today at 7:10 AM. mTOR reads by itself every day.');
+  await app.tap('tab', { t: 'settings' });
+  assert.match(app.screen(), /Last read today at 7:10 AM/);
+  phone.last = () => ({ at: at(1, 23, 30) });
+  assert.equal(line(app), 'Last read yesterday at 11:30 PM. mTOR reads by itself every day.');
+  phone.last = () => ({ at: at(4, 8, 0) });
+  assert.equal(line(app), before, 'the later of the two counts');
+
+  // A first read that was cut off, on an open page and then a read that came to the end.
+  phone.last = () => ({ reached: '2024-03-01' });
+  assert.match(line(app), /^mTOR is still reading older days, oldest first\. It has come to March 2024\./);
+  await app.tap('sp', { p: 'health' });
+  assert.match(app.screen(), /It has come to March 2024/);
+  phone.last = () => ({ reached: '2024-04-01' });
+  app.run('healthTick()');
+  assert.match(app.run("$('#leadp').textContent"), /April 2024/);
+
+  // Locked, or an app from before this: what the page knows stands.
+  for (const last of [() => { throw new Error('locked'); }, () => null, undefined]) {
+    phone.last = last;
+    assert.equal(line(app), before);
+  }
+  // A read by itself does not hide the time of the last one. A tap says it is reading.
+  app.run('askHealth()');
+  assert.match(line(app), /^Last read/);
+  app.run('askHealth(true)');
+  assert.equal(line(app), 'Reading Apple Health…');
+});
+
+test('once connected, the notice for a missing weight puts Enter by hand first and Read now second', async () => {
+  const app = healthApp(healthPhone()), { y } = madeHealth(app);
+  app.run(`S.weights['${y}']=80;save()`);
+  const buttons = () => app.json("todos(today()).find(t=>t.id==='health')").main[0];
+  assert.equal(buttons(), 'Read now');
+  app.run("localStorage.setItem(HEALTH_ON,'1')");
+  assert.equal(buttons(), 'Enter by hand');
 });
 
 test('a second read gives the same numbers and saves nothing, and looks back 7 days', async () => {
