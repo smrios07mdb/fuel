@@ -92,7 +92,35 @@ public struct BodyFace: Equatable, Sendable {
         return "Aim for Load \(short(from)) to \(short(to))"
     }
 
+    /// The one line beside the time. It has no band word and no colour. The face draws it, so it cannot be dimmed: an
+    /// old number is two dashes there, or it would be read as today's.
+    public var line: String {
+        func now(_ dial: Dial) -> String { dial.old ? Dial.unknown.text : dial.text }
+        return "READY \(now(ready)) · LOAD \(now(load))"
+    }
+
+    /// Sleep or Load under the range in the rectangle. Each has its own day, so each is dimmed by itself.
+    public struct Under: Equatable, Sendable {
+        public let text: String
+        public let old: Bool
+    }
+
+    /// Nothing with neither score, which leaves the room to the words above.
+    public var under: [Under] {
+        guard sleep != .unknown || load != .unknown else { return [] }
+        return [Under(text: "SLEEP \(sleep.text)", old: sleep.old), Under(text: "LOAD \(load.text)", old: load.old)]
+    }
+
     /// Read out in place of the drawing.
+    public var wideWords: String {
+        // With a band, the title is the band's word, which the Ready words already have.
+        let words = [readyWords, band == nil ? block.title : nil, block.line]
+        let under = under.isEmpty ? [] : [sleepWords, loadWords]
+        return (words.compactMap { $0 } + under)
+            .map { $0.hasSuffix(".") ? String($0.dropLast()) : $0 }
+            .joined(separator: ". ")
+    }
+
     public var readyWords: String { Self.words("Ready", ready, band?.rawValue) }
     public var loadWords: String { Self.words("Load", load, nil) }
     public var sleepWords: String { Self.words("Sleep", sleep, nil) }
