@@ -51,7 +51,7 @@ public enum BodyDays {
 
     /// Everything read. Steps and energy burned (kcal, active and resting) are totals as Health works them out, one an
     /// hour, keyed by the start of the hour.
-    /// Heart rate variability is ms, breathing is breaths a minute, wrist temperature is degrees C.
+    /// Heart rate variability is RMSSD in ms, breathing is breaths a minute, wrist temperature is degrees C.
     public struct Readings: Sendable {
         public var sleep: [Sleep] = []
         public var hrv: [Sample] = []
@@ -106,8 +106,8 @@ public enum BodyDays {
         public var k: String
         public var night: Night?
         public var naps: [Nap] = []
-        /// `hrv` is the middle one of the night's readings, so one odd reading does not carry it. `resting` is Apple's
-        /// value for the whole day, which it corrects as the day goes on.
+        /// `hrv` is the mean of the night's RMSSD readings. `resting` is Apple's value for the whole day, which it
+        /// corrects as the day goes on.
         public var hrv, breathing, wrist, resting, vo2max, steps, burn: Double?
         /// How many readings `hrv` is from.
         public var hrvReadings: Int?
@@ -146,7 +146,7 @@ public enum BodyDays {
                     }.map(\.value)
                 }
                 let hrv = inSleep(read.hrv)
-                $0.hrv = middle(hrv).map { round($0) }
+                $0.hrv = average(hrv)
                 $0.hrvReadings = hrv.isEmpty ? nil : hrv.count
                 $0.breathing = average(inSleep(read.breathing))
                 // One reading spans the whole night, awake minutes too.

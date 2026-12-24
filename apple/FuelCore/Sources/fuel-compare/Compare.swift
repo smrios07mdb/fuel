@@ -112,8 +112,23 @@ enum Compare {
         return rows
     }
 
+    /// On how many of the days with both numbers they land in the same band: cut where mTOR cuts Ready, and cut where
+    /// the old band coloured its own, red to 33 and green from 67.
+    static func matches(_ pairs: [(mine: Double, his: Double)], _ bands: [ScoreSettings.Band]) -> [String] {
+        guard !pairs.isEmpty else { return [] }
+        func line(_ what: String, _ band: (Double) -> Int) -> String {
+            let same = pairs.count { band($0.mine) == band($0.his) }
+            let share = Int((Double(same) / Double(pairs.count) * 100).rounded())
+            return "Ready: same \(what) on \(same) of \(pairs.count) \(pairs.count == 1 ? "day" : "days") (\(share)%)."
+        }
+        return [
+            line("mTOR band", { score in bands.firstIndex { score >= Double($0.from) } ?? bands.count }),
+            line("colour by the old band's own cut-offs", { $0 >= 67 ? 2 : $0 >= 34 ? 1 : 0 }),
+        ]
+    }
+
     /// Both sets of scores a day, then the averages over the days that have both.
-    static func table(_ old: [Old], _ ours: [BodyScores.Row]) -> String {
+    static func table(_ old: [Old], _ ours: [BodyScores.Row], bands: [ScoreSettings.Band]) -> String {
         let rows = Dictionary(ours.map { ($0.k, $0) }) { first, _ in first }
         func text(_ value: Double?, _ places: Int, sign: Bool = false) -> String {
             pad(value.map { String(format: sign ? "%+.\(places)f" : "%.\(places)f", $0) } ?? "-", 7)
@@ -129,6 +144,7 @@ enum Compare {
             ("Sleep", 0, \.sleep, \.sleep), ("Ready", 0, \.ready, \.ready), ("Load", 1, \.load, \.load),
         ]
         var gaps = [[Double]](repeating: [], count: scores.count)
+        var ready: [(mine: Double, his: Double)] = []
         for day in old {
             var line = day.day + " "
             for (n, score) in scores.enumerated() {
@@ -138,6 +154,9 @@ enum Compare {
                 line += text(mine, score.places) + text(his, score.places) + text(gap, score.places, sign: true) + "  "
             }
             lines.append(line)
+        }
+        for day in old {
+            if let mine = rows[day.day]?.ready, let his = day.ready { ready.append((mine, his)) }
         }
         lines.append("")
         for (n, score) in scores.enumerated() {
@@ -153,12 +172,14 @@ enum Compare {
                 String(
                     format: "\(score.name): average gap %.1f over \(gaps.count) \(gaps.count == 1 ? "day" : "days"). Ours minus the band's is %+.1f on average.",
                     size, lean))
+            if score.name == "Ready" { lines += matches(ready, bands) }
         }
         return lines.joined(separator: "\n")
     }
 
     static let help = """
-        Prints mTOR's Sleep, Ready and Load beside the daily scores of an old band.
+        Prints mTOR's Sleep, Ready and Load beside the daily scores of an old band, with the average gaps and on how
+        many days the two Ready numbers land in the same band.
 
         1. Unlock the iPhone, connect it, and copy mTOR's data to a folder outside any repository:
            xcrun devicectl device copy from --device <name of the iPhone> --domain-type appDataContainer \\
@@ -192,9 +213,10 @@ enum Compare {
         guard let from = old.first.flatMap({ HealthDays.start(of: $0.day, calendar: calendar) }),
             let through = old.last.flatMap({ HealthDays.start(of: $0.day, calendar: calendar) })
         else { throw Problem("The history export has no day that can be read.") }
+        let settings = try ScoreSettings.bundled()
         let ours = try BodyScores.rows(
-            folder: paths[1], from: from, through: through, settings: .bundled(), calendar: calendar)
-        return table(old, ours)
+            folder: paths[1], from: from, through: through, settings: settings, calendar: calendar)
+        return table(old, ours, bands: settings.ready.bands)
     }
 
     private static func isInRepository(_ url: URL) -> Bool {

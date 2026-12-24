@@ -43,23 +43,38 @@ public struct ScoreSettings: Codable, Equatable, Sendable {
     public struct Ready: Codable, Equatable, Sendable {
         public var weights: Parts
         /// A very even month would make a small change look large, so the spread is never taken as less than this.
-        /// For heart rate variability it is in logs: 0.06 is about 6%.
+        /// For heart rate variability it is a share of the usual: 0.06 is 6% of it.
         public var leastSpread: Parts
-        /// With less than this share of the weights known there is no number.
-        public var leastWeightKnown: Double
-        /// A night with fewer readings of heart rate variability than this has none.
+        /// The usual leans to recent nights: it is weighted as over this many of them, and looks back `usualDays`.
+        public var usualNights, usualDays: Int
+        /// A night with fewer readings of heart rate variability than this has none, and no Ready.
         public var hrvLeastReadings: Int
-        /// How much of it is last night. The rest is the mean of the last `hrvWeekNights` nights, last night too.
-        public var hrvLastNightShare: Double
-        public var hrvWeekNights: Int
         /// The resting heart rate of a night is the lowest middle value of any stretch this long, with this many
         /// readings in it.
         public var sleepingHeartMinutes, sleepingHeartLeastReadings: Int
         public var mostSpreadsFromUsual, curveSteepness, curveStart: Double
-        public var wristFreeDegrees, wristPointsPerDegree, wristMostPoints: Double
+        public var trend: Trend
         /// Highest first.
         public var bands: [Band]
         public var aim: Aim
+    }
+
+    /// Which way heart rate variability has gone: the mean of the last `nights` against the mean of the nights before
+    /// them, up to `Ready.usualDays` back.
+    public struct Trend: Codable, Equatable, Sendable {
+        public var nights: Int
+        /// Of those nights, this many need a reading.
+        public var leastNights: Int
+        /// This far from the earlier mean, in their spreads, is up or down. Nearer is level.
+        public var spreads: Double
+    }
+
+    /// When a night's wrist temperature or breathing rate is worth a warning of its own, against the mean of the 30 days
+    /// before. It has to be both far in spreads and far enough in itself, either way.
+    public struct Warning: Codable, Equatable, Sendable {
+        public var spreads: Double
+        /// Degrees C, and breaths a minute.
+        public var wristDegrees, breaths: Double
     }
 
     public struct Load: Codable, Equatable, Sendable {
@@ -121,6 +136,7 @@ public struct ScoreSettings: Codable, Equatable, Sendable {
     public var numbers: Numbers
     public var sleep: Sleep
     public var ready: Ready
+    public var warning: Warning
     public var load: Load
     public var week: Week
     public var habits: Habits

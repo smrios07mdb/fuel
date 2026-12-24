@@ -30,7 +30,7 @@ private func scores(_ day: String = today) -> PackBody {
     body.sleep = .init(day: day, value: 84)
     body.ready = .init(day: day, value: 72, band: "Go", from: 6, to: 8)
     body.load = .init(day: day, value: 6.3)
-    body.hrv = usual
+    body.rmssd = usual
     body.resting = .init(day: day, value: 51.4)
     return body
 }
@@ -115,13 +115,13 @@ private func plain(_ text: String?) -> String? { text?.replacingOccurrences(of: 
         #expect(body.ready == .init(day: yesterday, value: 60, band: "Go", from: 5, to: 6.5))
         #expect(body.resting == .init(day: yesterday, value: 55, daily: true))
         // 40 to 69, the 30 days before today.
-        #expect(body.hrv == .init(mean: 54.5, low: 47.3, high: 61.8))
+        #expect(body.rmssd == .init(mean: 54.5, low: 47.3, high: 61.8))
     }
 
     @Test func tooFewNightsMakeNoUsualAndNoReadingsNoBody() throws {
         let settings = try ScoreSettings.bundled()
         let few = PackBody.make(rows { for day in 6..<30 { $0[day].hrv = nil } }, settings: settings)
-        #expect(few != nil && few?.hrv == nil)
+        #expect(few != nil && few?.rmssd == nil)
         #expect(PackBody.make((0...30).map { BodyScores.Row(k: "\($0)") }, settings: settings) == nil)
         try withFolder { folder in
             let none = try PackBody.make(folder: folder, now: noon, calendar: calendar)
@@ -135,7 +135,7 @@ private func plain(_ text: String?) -> String? { text?.replacingOccurrences(of: 
     @Test func withShowBodyOffOnlyTheScoresAreLeftOut() {
         let body = scores().withoutScores
         #expect(body.sleep == nil && body.ready == nil && body.load == nil && body.off == true)
-        #expect(body.hrv == usual && body.resting?.value == 51.4)
+        #expect(body.rmssd == usual && body.resting?.value == 51.4)
         #expect(BodyFace(body, at: noon, timeZone: utc).block.title == "Scores are off")
     }
 
@@ -176,6 +176,37 @@ private func plain(_ text: String?) -> String? { text?.replacingOccurrences(of: 
 }
 
 @Suite struct BodyFaceTests {
+    @Test func theTrendAndAWarningShowBesideTodaysReady() throws {
+        var body = scores()
+        body.ready?.trend = "down"
+        body.warnings = [.init(id: "wrist", diff: 0.8), .init(id: "breathing", diff: 1.4)]
+        let sent = try JSONDecoder().decode(PackBody.self, from: JSONEncoder().encode(body))
+        #expect(sent == body)
+        let face = BodyFace(sent, at: noon, timeZone: utc)
+        #expect(face.trend == "7-day HRV down" && face.warning == "Wrist temp up, Breathing up")
+        #expect(face.readyWords == "Ready 72, Go, 7-day HRV down")
+        #expect(face.block == .init(title: "Go", line: "Aim for Load 6 to 8"))
+        // Neither is carried into the next day.
+        let later = BodyFace(body, at: at(36), timeZone: utc)
+        #expect(later.trend == nil && later.warning == nil)
+        let off = BodyFace(body.withoutScores, at: noon, timeZone: utc)
+        #expect(off.trend == nil && off.warning == nil && body.withoutScores.warnings == nil)
+    }
+
+    @Test func aNightWithNoNumberSaysWhy() {
+        func line(_ why: String?) -> String {
+            var body = scores()
+            (body.ready, body.why) = (nil, why)
+            return BodyFace(body, at: noon, timeZone: utc).block.line
+        }
+        #expect(line("noSleep") == "No sleep was recorded.")
+        #expect(line("noHRV") == "No variability readings.")
+        #expect(line("fewHRV") == "Too few variability readings.")
+        #expect(line(nil) == "Needs last night’s readings.")
+        // A reason a newer phone sends is passed over.
+        #expect(line("later") == "Needs last night’s readings.")
+    }
+
     @Test func todaysScoresShowInFull() {
         let face = BodyFace(scores(), at: noon, timeZone: utc)
         #expect([face.sleep.text, face.ready.text, face.load.text, face.resting.text] == ["84", "72", "6.3", "51"])

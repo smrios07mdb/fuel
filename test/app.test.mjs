@@ -2422,11 +2422,12 @@ function drawBody() {
   return bodyScreens;
 }
 
-test('the Ready picture takes points off for wrist temperature only past the limit in docs/body.md', () => {
-  const limit = Number(bodyPage.match(/Wrist temperature more than ([\d.]+) degrees C from usual takes points off/)[1]);
-  const [, degrees, points] = drawBody().Ready.match(/>Wrist temperature<\/div>.*?>([+-][\d.]+)°<\/span><span class="chip"[^>]*>([+-]?\d+)</);
-  assert.ok(Number(points) < 0, points);
-  assert.ok(Math.abs(Number(degrees)) > limit, `${degrees} takes ${points}, but the limit is ${limit}`);
+test('the Ready picture has no wrist temperature in the number, as docs/body.md says', () => {
+  assert.match(bodyPage, /## The three scores[\s\S]*?No number without enough heart rate variability readings/);
+  assert.match(bodyPage, /\*\*Beside Ready, and not in it\*\*[\s\S]*?wrist temperature or breathing rate/);
+  const ready = drawBody().Ready;
+  assert.doesNotMatch(ready, /Wrist temperature/);
+  for (const bar of ['Heart rate variability', 'Resting heart rate', 'Sleep', 'Breathing rate']) assert.match(ready, new RegExp(`>${bar}</div>`));
 });
 
 test('the watch Body block and face word in docs/body.md take the Ready band colour, readable as text', () => {
@@ -3964,7 +3965,7 @@ test('Body shows the three dials, the chips and today’s sentence for each Read
   const { app, phone, k } = await openBody();
   assert.deepEqual(phone.asked, [k]);
   const seen = words(app.screen());
-  assert.match(seen, /84 % SLEEP 7:42 h 72 % READY GO 6\.3 LOAD of 10/);
+  assert.match(seen, /84 % SLEEP 7:42 h 72 % READY GO HRV level 7 nights 6\.3 LOAD of 10/);
   assert.match(seen, /Ready is 9 above your usual\. A hard session fits today: aim for Load 6 to 8\./);
   assert.match(app.screen(), /<span class="chip lime">GO</);
 
@@ -3973,9 +3974,33 @@ test('Body shows the three dials, the chips and today’s sentence for each Read
   assert.match(app.screen(), /<span class="chip sun">EASE OFF</);
   assert.match(say({ ready: 31, readyDiff: 0, band: 'Rest', loadFrom: 0, loadTo: 4 }), /Ready is at your usual\. Rest today: keep Load under 4\./);
   assert.match(app.screen(), /<span class="chip coral">REST</);
-  assert.match(say({ ready: undefined, band: undefined, readyDiff: undefined }), /No Ready today: last night has too few heart rate variability readings/);
+  const none = more => say({ ready: undefined, band: undefined, readyDiff: undefined, ...more });
+  assert.match(none({ why: 'noHRV' }), /No Ready today: last night has no heart rate variability readings\. Wear your watch to bed\./);
+  assert.match(none({ why: 'fewHRV', hrvReadings: 7, hrvNeeded: 20 }), /No Ready today: last night has 7 heart rate variability readings, and it takes 20\./);
+  assert.match(none({ why: 'fewHRV', hrvReadings: 1, hrvNeeded: 20 }), /last night has 1 heart rate variability reading, and/);
+  assert.match(none({ why: 'noSleep' }), /No Ready today: no sleep was recorded last night\./);
+  // A day with no number has no trend beside it.
+  assert.doesNotMatch(none({ why: 'noHRV', trend: 'down' }), /7 nights/);
   // Under 7 days of Load there is no range yet.
   assert.match(say({ readyDiff: 0, loadFrom: undefined, loadTo: undefined }), /Ready is at your usual\. A hard session fits today\. /);
+});
+
+test('the 7 night trend sits beside Ready, and an unusual reading is named without a diagnosis', async () => {
+  const { app, k } = await openBody();
+  const say = more => { app.context.window.fuelBody(JSON.stringify(bodyDay(k, more))); return words(app.screen()); };
+  for (const trend of ['up', 'level', 'down']) {
+    assert.match(say({ trend }), new RegExp(`READY GO HRV ${trend} 7 nights`));
+    assert.match(app.screen(), new RegExp(`heart rate variability ${trend} over 7 nights`));
+  }
+  assert.doesNotMatch(say({ trend: undefined }), /7 nights/);
+  assert.doesNotMatch(say({}), /your usual\.[^.]*temperature/);
+  assert.match(say({ warnings: [{ id: 'wrist', diff: 0.8 }, { id: 'breathing', diff: -1.4 }] }),
+    /Last night your wrist temperature was 0\.8\s°C above your usual\. Last night your breathing rate was 1\.4 a minute below your usual\./);
+  await app.tap('readyOpen');
+  const open = words(app.screen());
+  assert.match(open, /Heart rate variability over 7 nights: level\./);
+  assert.match(open, /wrist temperature was 0\.8\s°C above your usual/);
+  assert.doesNotMatch(open, /Wrist temperature \+/, 'wrist temperature is no part of the number');
 });
 
 test('My day lists sleep, each workout and what was eaten, in time order', async () => {
@@ -4062,8 +4087,8 @@ test('a tap on the Ready dial opens what made it, today’s Load range and tonig
   const seen = words(app.screen());
   assert.match(seen, /Ready 72 % GO 9 above your usual of 63\./);
   assert.match(seen, /last night your usual normal range/);
-  assert.match(seen, /Heart rate variability 62 ms \+7 30 90 Resting heart rate 51 bpm \+2 70 40 Sleep 84% \+1 40% 100% Breathing rate 14\.1 a minute 0 11 17 Wrist temperature \+0\.6° -1 -1\.0° \+1\.0°/);
-  assert.match(seen, /The chips are points against a usual night, which scores 59\. Heart rate variability counts your last 7 nights too\./);
+  assert.match(seen, /Heart rate variability 62 ms \+7 30 90 Resting heart rate 51 bpm \+2 70 40 Sleep 84% \+1 40% 100% Breathing rate 14\.1 a minute 0 11 17/);
+  assert.match(seen, /The chips are points against a usual night, which scores 68\. Ready’s usual leans to recent nights, so it can differ from the usual in Numbers\./);
   assert.doesNotMatch(seen, /Apple’s value for the day/);
   assert.match(seen, /TODAY Aim for Load 6 to 8 0 6\.3 SO FAR 10 .* brought 5\.4\. You are inside the range, so anything more is a choice\./);
   assert.match(seen, /TONIGHT Asleep by 10:50 PM For 7:45 of sleep before your usual 6:45 AM\. Today’s Load adds 10 minutes\./);
@@ -4082,7 +4107,7 @@ test('a tap on the Ready dial opens what made it, today’s Load range and tonig
   assert.match(app.screen(), /class="dials"/);
 });
 
-test('a bar on Ready never starts below zero, and wrist temperature keeps its negative end', async () => {
+test('a bar on Ready never starts below zero', async () => {
   const { app, k } = await openBody();
   const day = bodyDay(k);
   Object.assign(day.parts[0], { value: 22, usual: 20, low: 16, high: 24 });
@@ -4090,7 +4115,6 @@ test('a bar on Ready never starts below zero, and wrist temperature keeps its ne
   await app.tap('readyOpen');
   const seen = words(app.screen());
   assert.match(seen, /Heart rate variability 22 ms \+7 0 50 Resting/);
-  assert.match(seen, /Wrist temperature \+0\.6° -1 -1\.0° \+1\.0°/);
   // the usual sits where 20 is on a scale from 0 to 50
   assert.match(app.screen(), /class="mk below" style="left:calc\(40% - 6px\)"/);
 });

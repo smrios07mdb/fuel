@@ -13,7 +13,7 @@ struct BodyPage: View {
         TimelineView(.everyMinute) { _ in
             if let watch = model.watch, let pack = watch.pack {
                 screen(
-                    BodyFace(pack.body, at: .now), HRVFace(model.hrv, usual: pack.body?.hrv, at: .now),
+                    BodyFace(pack.body, at: .now), HRVFace(model.hrv, usual: pack.body?.rmssd, at: .now),
                     needsUpdate: watch.needsUpdate)
             } else {
                 NoPack(model: model)
@@ -25,7 +25,9 @@ struct BodyPage: View {
     }
 
     private func screen(_ face: BodyFace, _ hrv: HRVFace, needsUpdate: Bool) -> some View {
-        VStack(spacing: 0) {
+        // With a warning under the tiles, the rows above close up to leave it room.
+        let warning = needsUpdate ? nil : face.warning
+        return VStack(spacing: 0) {
             TopRow(label: "BODY")
             HStack(spacing: 0) {
                 dial(face.sleep, "SLEEP", .pink, face.sleepWords)
@@ -35,11 +37,11 @@ struct BodyPage: View {
                 dial(face.load, "LOAD", .pink, face.loadWords)
             }
             .padding(.horizontal, Screen.side)
-            .padding(.top, 10)
+            .padding(.top, warning == nil ? 10 : 6)
             block(
                 needsUpdate ? .init(title: "Update mTOR", line: "Update mTOR on your watch.") : face.block,
-                needsUpdate ? nil : face.band?.colour)
-                .padding(.top, 12)
+                needsUpdate ? nil : face.band?.colour, trend: needsUpdate ? nil : face.trend)
+                .padding(.top, warning == nil ? 12 : 8)
             HStack(spacing: 6) {
                 tile("HRV", hrv.text, old: hrv.old, words: hrv.words)
                 tile(
@@ -47,7 +49,16 @@ struct BodyPage: View {
                     words: restingWords(face))
             }
             .padding(.horizontal, Screen.side)
-            .padding(.top, 10)
+            .padding(.top, warning == nil ? 10 : 7)
+            if let warning {
+                // Ink on sun in both looks: sun text cannot be read on the Light ground.
+                Text(warning).font(Type.sans(12, .bold)).foregroundStyle(Color.ink)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                    .padding(.horizontal, 10).frame(height: 18)
+                    .background(Color.sun, in: Capsule())
+                    .padding(.horizontal, Screen.side)
+                    .padding(.top, 5)
+            }
             Spacer(minLength: 0)
         }
     }
@@ -65,12 +76,20 @@ struct BodyPage: View {
         .accessibilityLabel(words)
     }
 
-    /// In the band's colour, with its word. A plain card when there is no Ready today.
-    private func block(_ words: BodyFace.Block, _ colour: Color?) -> some View {
+    /// In the band's colour, with its word and which way heart rate variability has gone. A plain card when there is
+    /// no Ready today.
+    private func block(_ words: BodyFace.Block, _ colour: Color?, trend: String?) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(words.title).display(17)
-                .foregroundStyle(colour == nil ? look.text : .ink)
-                .frame(height: 17)
+            HStack(spacing: 4) {
+                Text(words.title).display(17)
+                    .foregroundStyle(colour == nil ? look.text : .ink)
+                if let trend {
+                    Spacer(minLength: 0)
+                    Text(trend).font(Type.sans(12, .bold))
+                        .foregroundStyle(colour == nil ? look.muted : .inkOnColour)
+                }
+            }
+            .frame(height: 17)
             Text(words.line).font(Type.sans(12, .medium))
                 .foregroundStyle(colour == nil ? look.muted : .inkOnColour)
                 .frame(height: 15)

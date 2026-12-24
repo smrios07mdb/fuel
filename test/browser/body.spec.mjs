@@ -97,10 +97,10 @@ test('the arrows move one day, and a day with no readings says so', async ({ con
 
 test('the Ready dial opens what made it, today’s Load range and tonight’s bedtime', async ({ context }) => {
   const { page } = await openBody(context);
-  await page.getByRole('button', { name: 'Ready 72 percent, Go. Open Ready' }).click();
+  await page.getByRole('button', { name: 'Ready 72 percent, Go, heart rate variability level over 7 nights. Open Ready' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ready');
   await expect(page.locator('.readyhero')).toContainText('9 above your usual of 63.');
-  await expect(page.locator('.why .whyhead')).toHaveText([/Heart rate variability\s*62 ms\s*\+7/, /Resting heart rate\s*51 bpm\s*\+2/, /Sleep\s*84%\s*\+1/, /Breathing rate\s*14\.1 a minute\s*0/, /Wrist temperature\s*\+0\.6°\s*-1/]);
+  await expect(page.locator('.why .whyhead')).toHaveText([/Heart rate variability\s*62 ms\s*\+7/, /Resting heart rate\s*51 bpm\s*\+2/, /Sleep\s*84%\s*\+1/, /Breathing rate\s*14\.1 a minute\s*0/]);
   await expect(app(page)).toContainText('Aim for Load 6 to 8');
   await expect(app(page)).toContainText('Asleep by 10:50 PM');
   await expect(app(page)).toContainText('For 7:45 of sleep before your usual 6:45 AM. Today’s Load adds 10 minutes.');
@@ -124,9 +124,21 @@ test('a resting heart rate that is Apple’s value for the day says so', async (
   };
   const { page } = await openBody(context, daily);
   await expect(page.locator('.bcard', { hasText: 'NUMBERS' }).locator('.brow').nth(1)).toContainText('usual 52. Apple’s value for the day');
-  await page.getByRole('button', { name: 'Ready 72 percent, Go. Open Ready' }).click();
+  await page.getByRole('button', { name: 'Ready 72 percent, Go, heart rate variability level over 7 nights. Open Ready' }).click();
   await expect(app(page)).toContainText('resting heart rate is Apple’s value for the day. It can still change today.');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('a warning and the 7 night trend fit the phone beside Ready', async ({ context }) => {
+  const warned = k => bodyDay(k, { trend: 'down', warnings: [{ id: 'wrist', diff: 0.8 }, { id: 'breathing', diff: 1.4 }] });
+  const { page } = await openBody(context, warned);
+  await expect(page.locator('.dialcol .trend')).toHaveText(/HRV down\s*7 nights/);
+  await expect(page.locator('.bodywarn .alert')).toHaveText(['Last night your wrist temperature was 0.8 °C above your usual.', 'Last night your breathing rate was 1.4 a minute above your usual.']);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: test.info().outputPath('body.png') });
+  await page.getByRole('button', { name: /Open Ready$/ }).click();
+  await expect(page.locator('.readyhero')).toContainText('Heart rate variability over 7 nights: down.');
+  await page.screenshot({ path: test.info().outputPath('ready.png') });
 });
 
 test('under 7 nights Ready says it is learning your usual', async ({ context }) => {

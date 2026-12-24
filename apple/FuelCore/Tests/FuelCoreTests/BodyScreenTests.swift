@@ -25,7 +25,7 @@ private func usualDay(_ day: Int) -> BodyDays.Day {
     let move = Double(abs(day) % 3) - 1
     let asleep = (7.4 + move * 0.2) * 3600
     record.night = .init(bed: ms(day, -1), wake: ms(day, 7), inBed: 8 * 3600, asleep: asleep)
-    (record.hrv, record.hrvReadings, record.resting) = (50 + move * 6, 5, 55 - move * 3)
+    (record.hrv, record.hrvReadings, record.resting) = (50 + move * 6, 80, 55 - move * 3)
     (record.breathing, record.wrist) = (14 + move * 0.3, 34.5 + move * 0.1)
     // 1,000 steps and 100 kcal in each hour from 8 to 18.
     (record.steps, record.stepsByHour) = (10_000, hours(1000, 8..<18))
@@ -120,17 +120,26 @@ private func number(_ reply: BodyScreen.Reply, _ id: String) -> BodyScreen.Numbe
             ($0.hrv, $0.resting) = (58, 52)
             $0.wrist = 35.3
         }
-        #expect(reply.usualNight == 59)
-        #expect(reply.parts.map(\.id) == ["hrv", "resting", "sleep", "breathing", "wrist"])
+        #expect(reply.usualNight == 68)
+        #expect(reply.parts.map(\.id) == ["hrv", "resting", "sleep", "breathing"])
+        #expect(reply.warnings == [.init(id: "wrist", diff: 0.8)] && reply.trend == .level)
         let points = reply.parts.reduce(0) { $0 + ($1.points ?? 0) }
-        #expect(abs(points - (reply.ready! - 59)) <= 2)
-        #expect(reply.parts[0].points! > 0 && reply.parts[1].points! > 0 && reply.parts[4].points! < 0)
+        #expect(abs(points - (reply.ready! - 68)) <= 2)
+        #expect(reply.parts[0].points! > 0 && reply.parts[1].points! > 0)
+        // The usual is the one Ready judges by, which leans to recent nights, and the range is the plain middle half.
         let hrv = reply.parts[0]
-        #expect(hrv.value == 58 && hrv.usual == 50 && hrv.low == 44 && hrv.high == 56)
-        // Wrist temperature is shown as its distance from usual.
-        let wrist = reply.parts[4]
-        #expect(abs(wrist.value - 0.8) < 0.001 && wrist.usual == 0)
-        #expect(abs(wrist.low! + 0.1) < 0.001 && abs(wrist.high! - 0.1) < 0.001)
+        #expect(hrv.value == 58 && abs(hrv.usual! - 50) < 1 && hrv.low == 44 && hrv.high == 56)
+    }
+
+    @Test func aDayWithNoNumberSaysWhy() {
+        let few = made { $0.hrvReadings = 7 }
+        #expect(few.ready == nil && few.why == .fewHRV && few.hrvReadings == 7 && few.hrvNeeded == 20)
+        #expect(few.parts.map(\.id) == ["resting", "sleep", "breathing"])
+        // The other bars are set against the plain usual then.
+        #expect(few.parts.allSatisfy { $0.points == nil && $0.usual != nil })
+        #expect(made { ($0.hrv, $0.hrvReadings) = (nil, nil) }.why == .noHRV)
+        #expect(made { $0.night = nil }.why == .noSleep)
+        #expect(made().why == nil && made().hrvNeeded == nil)
     }
 
     @Test func readyIsSetAgainstItsUsualAndCarriesTheLoadRange() {
