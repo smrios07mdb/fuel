@@ -991,7 +991,7 @@ function firstTable(f){
 function showFirst(f){sheet('Burn, before and after',`<div class="stack"><p class="ans">${firstSays(f)}</p>${firstTable(f)}<button class="btn pri full" data-a="close">Done</button></div>`,'Apple Health')}
 /* The app also reads the body readings by itself while mTOR is closed (apple/Phone/Health/BodyReads.swift), so the last
    read is the later one of the page's and the app's. fuelHealth.last gives {at, reached}: reached is the day that a
-   first read of older days has come to. On a locked phone it gives nothing, and what the page knows stands */
+   read of older days has gone back to. On a locked phone it gives nothing, and what the page knows stands */
 function bodyRead(){try{return (window.fuelHealth.last&&window.fuelHealth.last())||{}}catch(e){return {}}}
 const lastRead=got=>Math.max(S.healthRead?S.healthRead.at:0,isNum(got.at)?got.at:0);
 function atWhen(at){
@@ -1001,7 +1001,7 @@ function atWhen(at){
 function healthLine(){ // on Settings, Apple Health, once connected
   const got=bodyRead(),at=lastRead(got);
   if(healthBusy&&healthBusy.asked)return 'Reading Apple Health…';
-  if(isDay(got.reached))return `mTOR is still reading older days, oldest first. It has come to ${parseD(got.reached).toLocaleDateString('en-US',{month:'long',year:'numeric'})}. It goes on by itself, and is quicker while mTOR is open.`;
+  if(isDay(got.reached))return `mTOR is still reading older days, newest first. It has gone back to ${parseD(got.reached).toLocaleDateString('en-US',{month:'long',year:'numeric'})}. It goes on by itself, and is quicker while mTOR is open.`;
   if(healthBusy&&!at)return 'Reading Apple Health…';
   if(S.healthRead&&S.healthRead.none&&!got.at)return NO_HEALTH;
   return at?`Last read ${atWhen(at)}. mTOR reads by itself every day.`:'Apple Health is connected, and not read yet.';
@@ -1279,7 +1279,7 @@ async function keepCopy(rec){
    with the snapshots. Publishing the site fills BUILD in (.github/workflows/site.sh). It is empty in the iPhone app,
    which keeps its data in files, so no copy is made there. The app gives its own version in window.fuelApp. OPENED is the version that
    last opened on this phone: it is written only once the copy is safe, so a copy that failed is tried again */
-const BUILD={version:'86',published:'2026-12-24T12:47:17Z'};
+const BUILD={version:'87',published:'2026-12-24T13:52:41Z'};
 const OPENED='fuel.opened', SNAP_UPDATE=5;
 const isUpdate=x=>x.k.startsWith('update-');
 const updateWhy=()=>'before the update to version '+BUILD.version;
