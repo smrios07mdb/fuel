@@ -67,6 +67,15 @@ public enum BodyDays {
         public init() {}
     }
 
+    /// Active and resting energy by the hour, added up. `missed` holds the start of each day that either of the two
+    /// could not be read for. Such a day gets none: the other one alone would pass for its whole burn.
+    public static func energy(
+        _ totals: [(start: Date, value: Double)], missed: Set<Date>, calendar: Calendar
+    ) -> [Date: Double] {
+        let whole = totals.filter { !missed.contains(calendar.startOfDay(for: $0.start)) }
+        return Dictionary(whole.map { ($0.start, $0.value) }, uniquingKeysWith: +)
+    }
+
     /// Times are milliseconds since 1970, lengths are seconds. `wake` is the end of the last sleep.
     /// The stages are nil when what recorded the night does not tell them apart.
     public struct Night: Codable, Equatable, Sendable {

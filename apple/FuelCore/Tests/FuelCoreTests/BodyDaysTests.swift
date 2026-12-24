@@ -154,6 +154,27 @@ private let hour = 3600.0
         }
     }
 
+    /// Active and resting energy are two reads, and Apple Health can fail on a day for one of them only.
+    @Test(arguments: [true, false]) func aDayThatOneEnergyReadFailsOnHasNoBurn(activeFails: Bool) async throws {
+        struct Broken: Error {}
+        var missed = Set<Date>()
+        var totals: [(start: Date, value: Double)] = []
+        for (value, fails) in [(30.0, activeFails), (70.0, !activeFails)] {
+            totals += try await InParts.read(
+                at(sun)..<at(wed), calendar: calendar, splits: { $0 is Broken },
+                skipped: { day, _ in missed.insert(day) }
+            ) { part in
+                if fails && part.contains(at(mon)) { throw Broken() }
+                return [sun, mon, tue].map { (start: at($0, 9), value: value) }.filter { part.contains($0.start) }
+            }
+        }
+        var read = BodyDays.Readings()
+        read.energy = BodyDays.energy(totals, missed: missed, calendar: calendar)
+        let got = days(read)
+        #expect(got.map(\.k) == [sun, tue])
+        #expect(got.map(\.burn) == [100, 100])
+    }
+
     @Test func eachMinuteHasOneHeartRate() {
         var read = BodyDays.Readings()
         read.heart = [
@@ -394,6 +415,21 @@ private actor Fake: BodyStore.Source {
         try await store.update(from: health, now: at(tue, 13), calendar: calendar)
         #expect(try all().map(\.k).suffix(5) == ["2029-08-10", "2029-09-10", "2029-11-20", mon, tue])
         #expect(try store.progress(calendar: calendar) == .init(at: at(tue, 13).timeIntervalSince1970 * 1000))
+    }
+
+    /// Version 4 could save one of a day's two energy totals as its whole burn, long before the week read again.
+    @Test func recordsFromBeforeTheBurnRuleChangedAreReadAgain() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: body, withIntermediateDirectories: true)
+        let until = at(tue, 12).timeIntervalSinceReferenceDate
+        try Data(#"{"found":["sleep","steps"],"until":\#(until),"version":4}"#.utf8).write(
+            to: body.appending(path: "read.json"))
+        try Data(#"[{"k":"2029-11-20","naps":[],"workouts":[],"burn":1500}]"#.utf8).write(
+            to: body.appending(path: "2029-11.json"))
+        try await store.update(from: Fake(made()), now: at(wed, 12), calendar: calendar)
+        let old = try store.days(from: "2029-11-20", through: "2029-11-20")
+        #expect(old.map(\.steps) == [5000])
+        #expect(old.map(\.burn) == [nil])
     }
 
     /// The week a later read starts with can cross into a new month, and that is no first read.
