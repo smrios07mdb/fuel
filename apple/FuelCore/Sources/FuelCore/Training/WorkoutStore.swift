@@ -49,6 +49,9 @@ public final class WorkoutStore {
         /// The exercises he was on when he skipped them: undoing one of these takes him back to it.
         /// Optional, so that a workout kept by an earlier version still opens.
         var skippedHere: Set<Int>?
+        /// The exercise skipped on the iPhone that he last chose to go to: a tick keeps him in it.
+        /// Optional, as above.
+        var wentToSkipped: Int?
         /// Set while the end screen is open. Optional, as above.
         var endScreen: EndScreen?
         /// The swaps made here that the phone does not show yet, by slot. Optional, as above.
@@ -216,11 +219,22 @@ public final class WorkoutStore {
         return nil
     }
 
+    /// He went to this exercise although the iPhone skipped it, so a tick does not move him out of it.
+    private func stays(in exercise: Pack.Exercise) -> Bool {
+        session?.wentToSkipped == exercise.slot && skipped(exercise)
+    }
+
     /// In a superset, the exercise that follows the working set on screen with no rest between.
     public func partner(of step: WorkoutStep) -> Pack.Exercise? {
         guard !step.warmup, let group = workout?.groups.first(where: { $0.contains { $0.slot == step.slot } }),
             let index = group.firstIndex(where: { $0.slot == step.slot })
         else { return nil }
+        // Staying in his own, with a set left after this one: no other follows.
+        if stays(in: group[index]), lines(group[index]).indices.contains(where: {
+            $0 != step.index && !lines(group[index])[$0].done
+        }) {
+            return nil
+        }
         let after = group.indices.contains(index) ? doneCount(group[index]) + (isOpen(step) ? 1 : 0) : 0
         return (group[(index + 1)...] + group[..<index]).first {
             !skipped($0) && firstOpen($0)?.warmup == false && doneCount($0) < after
@@ -277,7 +291,7 @@ public final class WorkoutStore {
             }
         }
         if session?.start == nil { session?.start = now.milliseconds }
-        let next = next(after: step.slot)
+        let next = (stays(in: exercise) ? firstOpen(exercise) : nil) ?? next(after: step.slot)
         move(to: next)
         let seconds = next.map { restSeconds(after: step, next: $0) } ?? 0
         session?.rest = seconds > 0 ? Rest(start: now, end: now.addingTimeInterval(seconds), after: step) : nil

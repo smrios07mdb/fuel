@@ -78,7 +78,7 @@ private func exercise(
 }
 
 private func withWorkout(
-    skippedOnPhone: Set<Int> = [], teapotSets: Int = 2, _ body: (WorkoutStore) throws -> Void
+    skippedOnPhone: Set<Int> = [], teapotSets: Int = 2, superset: String = "", _ body: (WorkoutStore) throws -> Void
 ) throws {
     let folder = FileManager.default.temporaryDirectory.appending(path: "fuel-" + UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: folder) }
@@ -87,7 +87,8 @@ private func withWorkout(
     (pack.added, pack.unit) = ([], "lb")
     let press = try #require(pack.program?.days[0].exercises[0])
     pack.program!.days[0].exercises = [
-        exercise(0, "Teapot row", press, sets: teapotSets, warmups: 2), exercise(1, "Mop fly", press, sets: 2),
+        exercise(0, "Teapot row", press, sets: teapotSets, superset: superset, warmups: 2),
+        exercise(1, "Mop fly", press, sets: 2, superset: superset),
         exercise(2, "Broom raise", press, sets: 1),
     ]
     for index in skippedOnPhone { pack.program!.days[0].exercises[index].skipped = true }
@@ -256,6 +257,47 @@ private func place(_ training: WorkoutStore) -> String {
         try press(training, .goTo, 1)
         try tick(training)
         #expect(training.lines(try find(training, 1)).map(\.done) == [true, false])
+    }
+}
+
+@Test func goingToAnExerciseSkippedOnThePhoneKeepsHimThereSetAfterSet() throws {
+    try withWorkout(skippedOnPhone: [0], teapotSets: 3) { training in
+        try press(training, .goTo, 0)
+        // A warm-up, the other warm-up, then two working sets: each with its rest.
+        for expected in ["0w1", "0s0", "0s1", "0s2"] {
+            try tick(training)
+            #expect(place(training) == expected)
+            #expect(training.session?.rest != nil)
+        }
+        // With its last set done he moves on as from any other.
+        try tick(training)
+        #expect(place(training) == "1s0")
+    }
+}
+
+@Test func stayingInASkippedExerciseOfASupersetNamesNoPartner() throws {
+    try withWorkout(skippedOnPhone: [0], superset: "A") { training in
+        try press(training, .goTo, 0)
+        try press(training, .skipWarmup, 0)
+        let first = try #require(training.session?.place)
+        #expect(training.partner(of: first) == nil)
+        try tick(training)
+        #expect(place(training) == "0s1")
+        #expect(training.session?.rest?.total == Int(try find(training, 0).rest))
+        // After its last set the other one follows with no rest, as ever.
+        #expect(training.partner(of: try #require(training.session?.place))?.slot == 1)
+    }
+}
+
+@Test func aSkippedExerciseHeDidNotChooseStillMovesHimOn() throws {
+    try withWorkout { training in
+        try press(training, .skipWarmup, 0)
+        var pack = try #require(training.watch.pack)
+        pack.program!.days[0].exercises[0].skipped = true
+        try training.watch.receive(.pack(JSONEncoder().encode(pack)), now: noon)
+        training.packChanged()
+        try tick(training)
+        #expect(place(training) == "1s0")
     }
 }
 

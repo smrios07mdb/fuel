@@ -120,6 +120,9 @@ extension WorkoutStore {
         guard session?.saving == nil else { return }
         switch button {
         case .goTo:
+            // Worked out first: it reads the session this changes.
+            let wentToSkipped = workout?.exercise(slot).flatMap { skipped($0) ? slot : nil }
+            session?.wentToSkipped = wentToSkipped
             go(toSlot: slot)
             // It shows the set screen, so a rest still running is over.
             setRest(nil)
