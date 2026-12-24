@@ -85,7 +85,7 @@ struct WorkoutScreen: View {
         }
     }
 
-    /// From the end screen back to the workout.
+    /// To the Workout screen. From an end screen this is going back to the workout: its time runs on.
     private func goBack() {
         act { $0.closeEndScreen() }
         panel = .list
@@ -166,7 +166,8 @@ struct WorkoutScreen: View {
     /// Opens the Workout screen, with every exercise closed.
     private func showWorkout() {
         open = OpenExercise()
-        panel = .list
+        // Also a swipe down from an end screen that opened by itself.
+        goBack()
     }
 
     @discardableResult
