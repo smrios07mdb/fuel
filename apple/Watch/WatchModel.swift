@@ -66,7 +66,7 @@ final class WatchModel: NSObject {
             live.begin(session.id, start: Date(timeIntervalSince1970: Double(start) / 1000))
         }
         let next = workouts?.nextWords.map { "Next: " + [$0.name, $0.amount].filter { !$0.isEmpty }.joined(separator: ", ") }
-        alarm.set(session?.saving == nil ? session?.rest?.end : nil, next: next ?? "", session: live.state != .off)
+        alarm.set(session?.saving == nil ? session?.rest?.end : nil, next: next ?? "", session: live.state == .running)
     }
 
     /// Saves the finished workout. Says whether Health has it. Nil when it could not be saved: it is kept, and can
