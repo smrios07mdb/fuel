@@ -26,7 +26,7 @@ test('the switch goes between the day and the saved foods', async ({ context }) 
   await expect(page.locator('#flist')).toBeVisible();
   await expect(page.locator('#ffigs')).toHaveCount(0);
 
-  await tab(page, 'Today');
+  await tab(page, 'Progress');
   await tab(page, 'Foods');
   await expect(half(page, 'Today')).toHaveAttribute('aria-pressed', 'true');
 });

@@ -146,6 +146,20 @@ async function importFile(app, contents) {
   await replace(app);
 }
 
+// Back up now, on Settings, Backup, and back to Foods.
+async function backUp(app) {
+  await app.tap('tab', { t: 'settings' });
+  await app.tap('sp', { p: 'backup' });
+  await app.tap('export');
+  app.run("ui.tab='foods';ui.sp=null;render()");
+}
+// An entry is on Foods, inside its meal.
+const openMealOf = (app, id) => app.run(`ui.tab='foods';ui.fv='today';ui.meal=entries(ui.date).find(e=>e.id===${JSON.stringify(id)}).slot;render()`);
+async function editEntry(app, id) {
+  openMealOf(app, id);
+  await app.tap('editEntry', { id });
+}
+
 const todayTotals = app => app.json('sum(entries(today()))');
 const rounded = t => Object.fromEntries(Object.entries(t).map(([k, v]) => [k, Math.round(v * 10) / 10]));
 
@@ -163,7 +177,7 @@ test('the app starts on an empty phone and every tab renders', async () => {
   assert.match(app.screen(), /kcal left/, 'Foods opens on the day');
   await app.tap('foodsView', { v: 'saved' });
   assert.match(app.screen(), /Oats, rolled, dry/);
-  for (const [tab, heading] of [['progress', /<h1>Progress<\/h1>/], ['settings', /<h1>Settings<\/h1>/], ['today', /kcal left/]]) {
+  for (const [tab, heading] of [['progress', /<h1>Progress<\/h1>/], ['settings', /<h1>Settings<\/h1>/], ['foods', /kcal left/]]) {
     await app.tap('tab', { t: tab });
     assert.match(app.screen(), heading, `${tab} tab`);
   }
@@ -210,7 +224,7 @@ test('a backup file restores the log on a phone with no data', async () => {
   await logByPaste(old, LINES);
   old.clipboard = '2020-01-02 active=612 resting=1890 weight=180 lb'; // Health lines import on the first tap
   await old.tap('paste');
-  await old.tap('export');
+  await backUp(old);
   assert.ok(old.shared, 'export hands a file to the share sheet');
 
   const fresh = openApp();
@@ -293,10 +307,10 @@ test('undo closes a sheet that still holds the old data', async () => {
   const app = openApp();
   await logByPaste(app, LINES);
   const [first, second] = app.json('entries(today()).map(e => e.id)');
-  await app.tap('editEntry', { id: first });
+  await editEntry(app, first);
   fill(app, { '#eg': '150', '#es': 'Lunch', '#ea': '' });
   await app.tap('entryOk');
-  await app.tap('editEntry', { id: second });
+  await editEntry(app, second);
   await app.tap('undo');
   assert.equal(app.sheet(), '', 'saving from that sheet would have been lost');
   assert.deepEqual(rounded(todayTotals(app)), LINES_TOTAL);
@@ -844,7 +858,11 @@ test('every font the app uses is cached for offline use and has its licence', ()
   }
 });
 
-const rowFor = (app, name) => app.screen().split('<button').find(b => b.includes('data-a="editEntry"') && b.includes(name));
+// The entry's row on Foods, with its meal opened.
+const rowFor = (app, name) => {
+  openMealOf(app, app.run(`entries(ui.date).find(e=>e.name===${JSON.stringify(name)}).id`));
+  return app.screen().split('<button').find(b => b.includes('data-a="editEntry"') && b.includes(name));
+};
 
 test('a logged entry is marked generic or estimate only when its numbers come from that food', async () => {
   const app = openApp();
@@ -1690,11 +1708,11 @@ test('an eaten meal opens on Foods: edit, delete with Undo, and add more', async
   await app.tap('mealOpen', { slot: 'Breakfast' });
   assert.match(app.screen(), /data-a="addMeal" data-slot="Breakfast">Add to Breakfast</);
   const id = app.run('entries(today())[0].id');
-  await app.tap('editEntry', { id });
+  await editEntry(app, id);
   fill(app, { '#eg': '300', '#es': 'Breakfast', '#ea': '' });
   await app.tap('entryOk');
   assert.equal(todayTotals(app).kcal, 300);
-  await app.tap('editEntry', { id });
+  await editEntry(app, id);
   await app.tap('entryDel');
   assert.equal(todayTotals(app).kcal, 0);
   await app.tap('undo');
@@ -2207,7 +2225,7 @@ test('the training day targets and marks survive a backup, and an older mTOR bac
   const old = openApp();
   await logByPaste(old, LINES);
   old.run('S.targets.trainOn = true; S.targets.trainKcal = 2900; day(today()).train = false; save()');
-  await old.tap('export');
+  await backUp(old);
   const app = openApp();
   await importFile(app, await old.shared.text());
   assert.deepEqual(app.json('[S.targets.trainOn, S.targets.trainKcal, S.log[today()].train]'), [true, 2900, false]);
@@ -2264,9 +2282,7 @@ test('with every day finished on an earlier date, Today shows no workout, and a 
         b.sets.push({ block: 'made-up-a', cycle: c, day: d, slot, set, exercise, name: exercise, weight: 20, reps: 9, done: true, date: '2030-01-10' });
     }); save(); })()`);
   assert.equal(app.run(`dayWorkout('2030-01-15')`), null);
-  await app.tap('tab', { t: 'today' });
-  assert.match(app.screen(), /Training program finished\./);
-  assert.doesNotMatch(app.screen(), /Workout done/);
+  assert.equal(app.run('todayWorkout(today())'), null, 'a rest day on Today');
 
   await loadProgram(app, PROGRAM_B);
   assert.equal(training(app).current, 'made-up-b');
@@ -2329,7 +2345,7 @@ test('the backup file carries its version and no sync address, and reading it ke
   const app = openApp();
   await loadProgram(app, JSON.stringify(program));
   app.run(`for (const o of [S, S.settings, S.meta, S.targets, S.profile, S.training.blocks['made-up-a']]) o.syncUrl = 'https://sync.example.test'; save()`);
-  await app.tap('export');
+  await backUp(app);
   const text = await app.shared.text(), file = JSON.parse(text);
   assert.deepEqual([file.format, file.version, file.app], ['fuel-backup', 2, 'mTOR']);
   assert.doesNotMatch(text, /sync/);
@@ -2395,7 +2411,7 @@ test('a sync address at any depth of a program, under any name, stays out of the
 
   const app = openApp();
   await loadProgram(app, JSON.stringify(planted));
-  await app.tap('export');
+  await backUp(app);
   const text = await app.shared.text();
   assert.doesNotMatch(text, /example\.test/);
   assert.deepEqual(JSON.parse(text).training.blocks['made-up-a'].program, full);
@@ -2404,13 +2420,13 @@ test('a sync address at any depth of a program, under any name, stays out of the
 test('a file that does not read back with the phone’s counts is not offered, and the backup date stays', async () => {
   const app = await usedPhone();
   app.run('S.weights[today()] = NaN'); // written to a file as null, which Import would refuse
-  await app.tap('export');
+  await backUp(app);
   assert.equal(app.shared, null);
   assert.equal(app.run('S.meta.lastBackup'), 0);
   assert.match(text(app, '#toast'), /No backup was made: the file did not match this phone\. Restore a snapshot, then try again\./);
 
   app.run('S.weights[today()] = 80; readData = () => seed()'); // reads back, but with other counts
-  await app.tap('export');
+  await backUp(app);
   assert.equal(app.shared, null);
 });
 
@@ -2419,8 +2435,8 @@ test('the backup reminder counts training, with no food or weight logged', async
   assert.equal(app.run('backupDue()'), false);
   await loadProgram(app, PROGRAM_A);
   assert.equal(app.run('backupDue()'), true);
-  await app.tap('tab', { t: 'today' });
-  assert.match(app.screen(), /No backup yet\./);
+  await app.tap('tab', { t: 'settings' });
+  assert.match(app.screen(), /Things to check[\s\S]*No backup yet\./);
   await app.tap('export');
   assert.equal(app.run('backupDue()'), false);
 });
@@ -2874,7 +2890,7 @@ function openCloud(phone = cloudPhone(), storage = memoryStorage()) {
 }
 const logSomething = app => logByPaste(app, 'Lunch | Test stew | 300 g | kcal=400 p=30 c=40 f=12');
 const ago = (app, n) => app.run(`addDays(today(), -${n})`);
-const reminded = app => /data-a="snooze"/.test(app.screen());
+const reminded = app => app.run('thingsToCheck().some(t => t.btns.some(b => b[1].includes("snooze")))');
 async function backupScreen(app) {
   await app.tap('tab', { t: 'settings' });
   await app.tap('sp', { p: 'backup' });
@@ -2918,7 +2934,7 @@ test('a copy whose counts do not match is not sent, and the warning shows', asyn
   assert.match(leadOf(app), /^Not copied to iCloud Drive\. No backup was made/);
 });
 
-test('the Today reminder stops only while an uploaded copy is under 2 days old', async () => {
+test('the backup reminder stops only while an uploaded copy is under 2 days old', async () => {
   const app = openCloud();
   await logSomething(app);
   await app.tap('tab', { t: 'today' });
@@ -2935,17 +2951,16 @@ test('the Today reminder stops only while an uploaded copy is under 2 days old',
   }
 });
 
-test('an older uploaded copy is named on Today and in Settings, not called no backup', async () => {
+test('an older uploaded copy is named in Things to check and in Settings, not called no backup', async () => {
   const app = openCloud();
   await logSomething(app);
   const row = () => app.screen().match(/data-p="backup">.*?<small>(.*?)<\/small>/)[1];
   const settings = async () => { await app.tap('tab', { t: 'settings' }); await app.tap('sp', { p: '' }); return row(); };
-  await app.tap('tab', { t: 'today' });
   app.arrives({ day: ago(app, 0), waiting: true });
+  await app.tap('tab', { t: 'settings' });
   assert.match(app.screen(), /No backup yet\./);
   assert.match(await settings(), /Never backed up/);
 
-  await app.tap('tab', { t: 'today' });
   app.arrives({ day: ago(app, 0), uploaded: ago(app, 3), problem: 'full' });
   assert.match(app.screen(), /Newest copy in iCloud Drive: [^<]*3 days ago\./);
   assert.doesNotMatch(app.screen(), /No backup yet/);
@@ -3197,7 +3212,7 @@ test('a synced meal that was deleted stays deleted when the watch sends it again
   const phone = phoneInbox(), app = watchApp(phone);
   const today = app.run('today()'), e = meal('e1', today);
   arrive(app, phone, e);
-  await app.tap('editEntry', { id: mealsOn(app, today)[0].id });
+  await editEntry(app, mealsOn(app, today)[0].id);
   await app.tap('entryDel');
   assert.equal(mealsOn(app, today).length, 0);
   arrive(app, phone, e);
@@ -3213,8 +3228,8 @@ test('an entry from a newer watch app is kept, changes nothing and says to updat
   assert.equal(app.localStorage.getItem('fuel.v1'), before);
   assert.deepEqual(phone.inbox, [JSON.stringify(newer)]);
   assert.deepEqual(phone.told, []);
-  assert.match(app.screen(), /Update mTOR on your iPhone/);
   await app.tap('tab', { t: 'settings' });
+  assert.match(app.screen(), /Things to check[\s\S]*Update mTOR on your iPhone/);
   await app.tap('sp', { p: 'backup' });
   assert.match(app.screen(), /From your watch/);
   assert.match(app.screen(), /1 entry not added\. Update mTOR on your iPhone/);
@@ -3383,7 +3398,7 @@ test('a meal item edited on the phone stays when the watch undoes its entry', as
   const day = app.run('today()'), two = meal('q1', day);
   two.items = [two.items[0], { ...two.items[0], name: 'Test bread' }];
   arrive(app, phone, two);
-  await app.tap('editEntry', { id: mealsOn(app, day)[0].id });
+  await editEntry(app, mealsOn(app, day)[0].id);
   app.run("document.querySelector('#eg').value='150';document.querySelector('#es').value='Dinner';document.querySelector('#ea').value=''");
   await app.tap('entryOk');
   arrive(app, phone, entryOf('q2', day, '12:30', 'undo', { of: 'q1' }));
@@ -3648,8 +3663,8 @@ test('Connect Apple Health reads 30 days, and weight and yesterday’s burn appe
   assert.match(app.screen(), /Last read today at \d+:\d\d [AP]M\. mTOR reads by itself every day\./);
   assert.match(app.screen(), /<button class="btn" data-a="healthRead">Read now</, 'a spare button, not the filled one');
   assert.doesNotMatch(app.screen(), /Shortcut steps|Connect Apple Health/);
-  await app.tap('tab', { t: 'today' });
-  assert.match(app.screen(), /Health in/);
+  await app.tap('tab', { t: 'foods' });
+  assert.doesNotMatch(JSON.stringify(app.json('thingsToCheck()')), /Missing from Health|not connected/);
   assert.doesNotMatch(app.screen(), /Paste from Health/);
 });
 
@@ -3697,10 +3712,13 @@ test('Settings says when Health was last read, also while mTOR was closed, and h
 test('once connected, the notice for a missing weight puts Enter by hand first and Read now second', async () => {
   const app = healthApp(healthPhone()), { y } = madeHealth(app);
   app.run(`S.weights['${y}']=80;save()`);
-  const buttons = () => app.json("todos(today()).find(t=>t.id==='health')").main[0];
-  assert.equal(buttons(), 'Read now');
+  const things = () => app.json('thingsToCheck()');
+  const health = () => things().find(t => t.text.startsWith('Missing from Health'));
+  // until it is connected, connecting is the thing to do
+  assert.ok(things().some(t => t.text === 'Apple Health is not connected yet.'));
+  assert.equal(health(), undefined);
   app.run("localStorage.setItem(HEALTH_ON,'1')");
-  assert.equal(buttons(), 'Enter by hand');
+  assert.deepEqual(health().btns.map(b => b[0]), ['Enter', 'Read now']);
 });
 
 test('a second read gives the same numbers and saves nothing, and looks back 7 days', async () => {
@@ -3963,11 +3981,11 @@ test('an edit changes that Health record, a delete removes it, and Undo puts it 
   const phone = writePhone(), app = await connected(phone);
   logMeal(app, 'dinner ' + STEW);
   const id = app.run('entries(today())[0].id');
-  await app.tap('editEntry', { id });
+  await editEntry(app, id);
   app.run(`document.querySelector('#eg').value='450';document.querySelector('#es').value='Dinner';document.querySelector('#ea').value=''`);
   await app.tap('entryOk');
   assert.deepEqual(held(app, phone).map(r => [r.id, r.kcal, r.p]), [[id, 600, 45]]);
-  await app.tap('editEntry', { id });
+  await editEntry(app, id);
   await app.tap('entryDel');
   assert.deepEqual(held(app, phone), []);
   await app.tap('undo');
@@ -4178,11 +4196,12 @@ const bodyStorage = () => {
   return storage;
 };
 // The app's clock at `hour`, so that the evening does not depend on when the test runs.
-const at = (app, hour) => { app.run(`Date.prototype.getHours=function(){return ${hour}}`); return app; };
+const atHour = (app, hour) => { app.run(`Date.prototype.getHours=function(){return ${hour}}`); return app; };
 const made = (storage = bodyStorage(), phone = bodyPhone(), watch = undefined) => ({ phone, app: openApp(storage, undefined, undefined, watch, phone) });
 async function openBody(day = bodyDay, storage = bodyStorage(), hour = 12) {
   const { app, phone } = made(storage);
-  at(app, hour);
+  atHour(app, hour);
+  phone.asked.length = 0; // the ask made as the app opened
   await app.tap('tab', { t: 'today' });
   const k = app.run('today()');
   app.context.window.fuelBody(JSON.stringify(day(k)));
@@ -4335,7 +4354,7 @@ test('the evening message shows on Today once food and training are done', async
   app.run(`S.log['${k}']={entries:[],complete:true};render()`);
   assert.match(words(app.screen()), /Asleep by 10:50 gets you 7:55\. Training and food are done for today\./);
   assert.match(app.screen(), /data-mood="asleep"/);
-  at(app, 18).run('render()');
+  atHour(app, 18).run('render()');
   assert.doesNotMatch(app.screen(), /Asleep by/);
 });
 
@@ -4422,6 +4441,7 @@ test('with no readings yet, Today stays and says to wear the watch', async () =>
 
 test('without Apple Health, Today asks to connect it', async () => {
   const { app, phone } = made(memoryStorage());
+  atHour(app, 9); // before breakfast is due
   await app.tap('tab', { t: 'today' });
   assert.match(words(app.screen()), /^Today .*Today reads your sleep and heart readings from Apple Health\. Connect Apple Health/);
   assert.match(app.screen(), /aria-label="Settings, 1 thing to check"/);
@@ -4464,7 +4484,7 @@ test('a tap on the ATP circle or its row opens what made it, today’s Load rang
   const { app } = await openBody();
   await app.tap('readyOpen');
   const seen = words(app.screen());
-  assert.match(seen, /ATP 72 % GO 9 above your usual of 63\./);
+  assert.match(seen, /ATP is how recovered your body is today, 0 to 100, named after the fuel cells run on\. 72 % GO 9 above your usual of 63\./);
   assert.match(seen, /last night your usual normal range/);
   assert.match(seen, /Heart rate variability 62 ms \+7 30 90 Resting heart rate 51 bpm \+2 70 40 Sleep 84% \+1 40% 100% Breathing rate 14\.1 a minute 0 11 17/);
   assert.match(seen, /The chips are points against a usual night, which scores 68\. ATP’s usual leans to recent nights, so it can differ from the usual on Today\./);
@@ -4490,7 +4510,7 @@ test('a tap on the ATP circle or its row opens what made it, today’s Load rang
   assert.doesNotMatch(untimed, /brought|NaN/);
   await app.tap('readyClose');
   assert.match(app.screen(), /class="cell"/);
-  assert.match(words(app.screen()), /Sets in mTOR – Load/);
+  assert.match(words(app.screen()), /Sets in mTOR 10 sets – Load/);
 });
 
 test('the page draws Load on the scale the app works it out on', () => {
@@ -4637,7 +4657,7 @@ test('every Body icon is the drawing in docs/body/source/gen.py', () => {
   const gen = read('docs/body/source/gen.py');
   const icons = html.match(/const BODY_ICONS=\{[\s\S]*?\n\};/)[0];
   const paths = [...icons.matchAll(/ d="([^"]+)"/g)].map(m => m[1]);
-  assert.equal(icons.match(/^ \w+:/gm).length, 13);
+  assert.equal(icons.match(/^ \w+:/gm).length, 14);
   assert.ok(paths.length >= 20);
   const heart = gen.match(/^HEART='([^']+)'/m)[1];
   for (const d of paths) assert.ok(gen.includes(d) || d === heart, d);

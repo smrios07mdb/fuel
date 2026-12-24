@@ -12,6 +12,7 @@ on:
       - docs/look-culture.md
       - docs/look-culture/source/gen.py
       - docs/look-culture-screens.md
+      - docs/today-health.md
       - docs/look-culture/screens/source/screens.py
       - docs/watch-look.md
       - docs/watch-design.md

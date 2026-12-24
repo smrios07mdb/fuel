@@ -128,13 +128,13 @@ test('marking Training day changes calories left by 300, and carbs, not protein 
 
   await expect(kind(page, 'Rest day')).toHaveAttribute('aria-pressed', 'true');
   await expect(left(page)).toHaveText('2,200');
-  await expect(carbs(page)).toHaveText('Carbs 250 g left');
+  await expect(carbs(page)).toHaveText('250 g left');
 
   await kind(page, 'Training day').click();
   await expect(kind(page, 'Training day')).toHaveAttribute('aria-pressed', 'true');
   await expect(left(page)).toHaveText('2,500');
   await expect(of(page)).toContainText('of 2,900 kcal');
-  await expect(carbs(page)).toHaveText('Carbs 326 g left');
+  await expect(carbs(page)).toHaveText('326 g left');
   await expect(page.locator('#ffigs .fig b').nth(1)).toHaveText('160'); // protein
   await expect(macro(page, 'Fat')).toHaveText('63 g left');
   expect((await stored(page)).log[TUE].train).toBe(true); // saved with the day

@@ -47,11 +47,12 @@ test('a pasted log line adds an entry with the right macros', async ({ context }
 test('editing an entry keeps the amount', async ({ context }) => {
   const page = await setUpPhone(context);
   await pasteLine(page);
+  await openMeal(page, 'Lunch');
   await page.locator('#fmeals .mealin button.row', { hasText: 'Test stew' }).click();
   await expect(page.getByLabel('Amount eaten')).toHaveValue('1 bowl');
   await page.getByLabel('Grams').fill('150');
   await page.getByLabel('Meal').selectOption('Dinner');
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
 
   const edited = { slot: 'Dinner', grams: 150, kcal: 200, p: 15, c: 20, f: 6 };
   await expectStew(page, edited);

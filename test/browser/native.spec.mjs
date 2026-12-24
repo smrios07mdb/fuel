@@ -236,8 +236,9 @@ test('a data file that cannot be read is not shown as an empty log, and Try agai
 
   phone.unreadable.clear();
   await button(page.locator('#app'), 'Try again').click();
-  await expect(entry(page)).toHaveCount(1);
   await expect(page.locator('nav')).toBeVisible();
+  await tab(page, 'Foods');
+  await expect(entry(page)).toHaveCount(1);
   await expect(bar(page)).toBeHidden();
   await pasteLine(page);
   expect(logged(phone.files.get('fuel.v1'))).toBe(2);

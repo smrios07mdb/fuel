@@ -109,7 +109,8 @@ test('the copied week summary includes the number of workouts and sets', async (
 test('tapping a day still opens that day', async ({ context }) => {
   const page = await week(context);
   await line(page, TUE).click();
-  await expect(page.locator('.dayrow .micro')).toContainText('Tuesday');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Foods');
+  await expect(page.locator('#app .foodtop p')).toContainText('Tue, Jan');
 });
 
 // What sticks out: the page sideways, a cell past its own width, or a row past the card.
