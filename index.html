@@ -676,7 +676,7 @@ function save(){
     store().setItem(LS,JSON.stringify(S));save.ok=true;
   }catch(e){save.ok=false}
   showBar();
-  queuePack();queueWrite();
+  queuePack();queueWrite();queueCopy();
   clearTimeout(snapT);snapT=setTimeout(()=>snapshot().catch(()=>{}),1500);
   return save.ok;
 }
@@ -836,7 +836,7 @@ function relog(f){ // push corrected macros into past entries (usual days recomp
 /* backup */
 const DAY_MS=864e5;
 const backupAge=()=>S.meta.lastBackup?Math.floor((Date.now()-S.meta.lastBackup)/DAY_MS):null;
-function backupDue(){const a=backupAge(),has=Object.keys(S.log).some(k=>entries(k).length)||Object.keys(S.weights).length>0||Object.keys(blocks()).length>0;return has&&(a===null||a>=7)&&S.meta.snooze!==today()}
+function backupDue(){const a=backupAge(),has=Object.keys(S.log).some(k=>entries(k).length)||Object.keys(S.weights).length>0||Object.keys(blocks()).length>0;return has&&(a===null||a>=7)&&!cloudFresh()&&S.meta.snooze!==today()}
 function lastGrams(fid){const ks=Object.keys(S.log).sort().reverse();for(const k of ks){const es=entries(k);for(let i=es.length-1;i>=0;i--)if(es[i].foodId===fid)return es[i].g}return 0}
 function readHealth(text,day=today()){ // lines: yyyy-MM-dd active=N resting=N weight=N (any subset), or two bare numbers for yesterday. day: when the text arrived
   const out=[],NUM='(\\d+(?:[.,]\\d+)?)';
@@ -1585,6 +1585,72 @@ function openFile(text,file){
   askReplace({next,note,older:true,why:'before import',title:'Import backup',micro:'Backup',msg:()=>'Backup restored'});
 }
 
+/* ---------- the daily copy in iCloud Drive ---------- */
+/* The iPhone app sets window.fuelCloud (apple/Phone/bridge.js): the first save of a day sends it the backup file, which
+   the app keeps in its folder in iCloud Drive (apple/FuelCore CloudCopies.swift). A browser has none, and nothing here
+   runs there. cloud: what the app last said, {day, uploaded, waiting, problem, fewer}, and checked once it has
+   looked in the folder. Only an uploaded copy counts */
+let cloud=null,cloudT=0,cloudWanted=false,cloudBad='',fewerSaid='';
+const CLOUD_PROBLEMS={
+  off:'iCloud Drive is off for mTOR. Turn it on in Settings, under your name, then iCloud.',
+  full:'Your iCloud storage is full. Free up space in iCloud.',
+  unreachable:'iCloud cannot be reached. Try again when the phone is online.',
+  write:'The file could not be written. mTOR tries again at your next save.',
+  upload:'iCloud did not take the upload. Check iCloud Drive in Settings.'};
+const FEWER='The newest copy has fewer logged days than the one before. All older copies were kept.';
+const cloudFresh=()=>!!(cloud&&cloud.uploaded)&&dayDiff(cloud.uploaded,today())<2;
+// an uploaded copy newer than the last Back up now: the one to name where a backup's date is said
+const cloudNewer=()=>!!(cloud&&cloud.uploaded)&&(!S.meta.lastBackup||cloud.uploaded>ymd(new Date(S.meta.lastBackup)));
+function cloudWarn(m){if(toast.undo)setTimeout(()=>cloudWarn(m),1000);else toast(m)} // it can wait: never over an Undo
+const dayAgo=k=>{const n=dayDiff(k,today());return shortDate(k)+', '+(n>0?plural(n,'day')+' ago':'today')};
+/* after a save. A moment later, so that a burst of saves makes one copy and the screen is drawn first */
+function queueCopy(){if(!window.fuelCloud)return;cloudWanted=true;clearTimeout(cloudT);cloudT=setTimeout(dailyCopy,1000)}
+function dailyCopy(){
+  if(!window.fuelCloud||!cloudWanted||!cloud||!cloud.checked||unopened||bad||save.ok===false)return; // only what the file holds
+  const day=today();
+  if(cloud.day===day){cloudWanted=false;return}
+  if(cloud.problem==='off')return;
+  cloudWanted=false;
+  const prev=S.meta.lastBackup;
+  S.meta.lastBackup=Date.now(); // in the copy, as in Back up now. The phone's own date stays: no file was shared
+  const text=madeBackup();
+  S.meta.lastBackup=prev;
+  if(text===null){if(cloudBad!==day){cloudBad=day;cloudWarn(NOT_MADE);paintCloud()}return}
+  cloudBad='';
+  try{window.fuelCloud.copy(day,text)}catch(e){} // the data is saved either way. The next save tries again
+}
+function checkCloud(){if(window.fuelCloud)try{window.fuelCloud.check()}catch(e){}}
+function cloudArrived(json){
+  let next;try{next=JSON.parse(json)}catch(e){return}
+  const was=backupNotice();
+  cloud={...next,checked:true};
+  if(cloud.fewer&&fewerSaid!==cloud.day){fewerSaid=cloud.day;cloudWarn(FEWER)}
+  paintCloud();
+  if(was!==backupNotice()&&ui.tab==='today'&&!document.body.classList.contains('sheet'))render();
+  dailyCopy(); // a save that came before the first answer
+}
+function cloudSays(){
+  if(cloudBad===today())return 'Not copied to iCloud Drive. '+NOT_MADE;
+  if(!cloud.checked)return 'Checking iCloud Drive…';
+  if(cloud.problem)return 'Not copied to iCloud Drive. '+CLOUD_PROBLEMS[cloud.problem];
+  if(cloud.waiting)return 'Waiting to upload to iCloud Drive.';
+  if(cloud.uploaded)return 'Newest copy in iCloud Drive: '+dayAgo(cloud.uploaded)+'.';
+  return 'No copy in iCloud Drive yet. mTOR makes one at your first save of the day.';
+}
+/* under the first line of Backup: the copy that did upload when the newest has not, and the file from Back up now */
+function cloudSec(){
+  const not=cloud.checked&&(cloudBad===today()||cloud.problem||cloud.waiting);
+  return (not?'<p class="note">'+(cloud.uploaded?'Newest copy in iCloud Drive: '+dayAgo(cloud.uploaded)+'.':'No copy in iCloud Drive yet.')+'</p>':'')
+    +(cloud.fewer?'<p class="note" role="status">'+FEWER+'</p>':'')
+    +'<p class="note">'+(backupAge()===null?'Back up now has not been used yet.':fileText())+'</p>';
+}
+function paintCloud(){ // only these two lines: a redraw could lose a file being chosen
+  if(ui.tab!=='settings'||ui.sp!=='backup'||!cloud)return;
+  const p=$('#leadp'),el=$('#cloudsec');
+  if(p)p.textContent=backupText();
+  if(el)el.innerHTML=cloudSec();
+}
+
 /* ---------- old data ---------- */
 /* Backups from the two older Meso trackers and from mTOR, brought in together. A Meso backup fills only the training
    of the block whose program carries its mark. An mTOR backup brings only food and weight. docs/training-data.md */
@@ -2223,7 +2289,7 @@ function statusSec(k,list,pri){
 function backupNotice(){
   if(!backupDue())return '';
   const a=backupAge();
-  return `<div class="status">${notice(a===null?'No backup yet.':'Last backup '+shortDate(ymd(new Date(S.meta.lastBackup)))+', '+plural(a,'day')+' ago.','<button class="btn sm" data-a="export">Back up</button><button class="btn sm" data-a="snooze">Later</button>')}</div>`;
+  return `<div class="status">${notice(cloudNewer()?'Newest copy in iCloud Drive: '+dayAgo(cloud.uploaded)+'.':a===null?'No backup yet.':'Last backup '+shortDate(ymd(new Date(S.meta.lastBackup)))+', '+plural(a,'day')+' ago.','<button class="btn sm" data-a="export">Back up</button><button class="btn sm" data-a="snooze">Later</button>')}</div>`;
 }
 const g_=(l,v)=>l+'\u00a0'+v+'\u00a0g'; // a value and its unit stay on one line
 const pcf=t=>[g_('P',r0(t.p)),g_('C',r0(t.c)),g_('F',r0(t.f))].join(' · ');
@@ -3606,12 +3672,14 @@ const SP={
     <p class="note">Get a free key at api.data.gov/signup. It stays on this phone.</p>
     </div>`}],
   backup:['Backup',()=>lead(backupText(),['Back up now','data-a="export"'],['Import backup','data-a="import"'])+`<div class="stack">
+    ${cloud?'<div id="cloudsec">'+cloudSec()+'</div>':''}
     <p class="note">This file holds your food, weight and training, including your programs. Keep it private.</p>
     <p class="note">Original files from your old trackers are not in it.</p>
     <div class="card" id="snapinfo">${snapKv()}</div>
     <button class="btn full" data-a="snaps">Restore a snapshot</button>
     <button class="btn full" data-a="sp" data-p="bring">Bring in old data</button>
-    <p class="note">Your data lives only on this phone. Back up now opens the share sheet: choose Save to Files, then iCloud Drive.</p>
+    <p class="note">${cloud?'Once a day mTOR copies this file to iCloud Drive. Find it in Files, in the mTOR folder. Back up now saves one where you choose.'
+      :'Your data lives only on this phone. Back up now opens the share sheet: choose Save to Files, then iCloud Drive.'}</p>
     <p class="note">mTOR also keeps snapshots here for the last 7 days you used it, and before each erase, import or restore. ${window.fuelFiles?'Deleting':'Clearing Safari data or deleting'} the app removes them.</p>
     ${watchSec()}
     ${keptSec()}
@@ -3635,7 +3703,8 @@ function keptSec(){
   const ks=keptKeys();if(!ks.length)return '';
   return `<div>${sech('Unreadable data')}<div class="stack"><p class="note">mTOR kept saved data that it could not read. Erase all data does not delete it.</p>${ks.map((k,i)=>`<button class="btn full" data-a="saveBad" data-k="${k}">Save the unreadable file${ks.length>1?' '+(i+1):''}</button>`).join('')}<button class="btn full" data-a="delBad">Delete the unreadable data</button></div></div>`;
 }
-function backupText(){
+const backupText=()=>cloud?cloudSays():fileText();
+function fileText(){
   const ba=backupAge();if(ba===null)return 'No backup file yet.';
   return 'Your last backup was '+shortDate(ymd(new Date(S.meta.lastBackup)))+', '+(ba?plural(ba,'day')+' ago.':'today.');
 }
@@ -3648,7 +3717,8 @@ function vSettings(){
   const app=inApp(),last=S.healthRead,set=app?healthOn():!!hk;
   const healthSays=!app?(hk?'Last burn imported: '+niceDate(hk):'Shortcut not set up yet')
     :!set?'Not connected':!last?'Connected':last.none&&!bodyRead().at?'No Health data found':'Last read '+atWhen(lastRead(bodyRead()));
-  const top=ba===null||ba>=7?lead(backupText(),['Back up now','data-a="export"'])
+  const due=(ba===null||ba>=7)&&!cloudFresh(); // a fresh copy in iCloud Drive counts as a backup
+  const top=due?lead(backupText(),['Back up now','data-a="export"'])
     :!set?lead(app?'Apple Health is not connected yet.':'Apple Health is not set up yet.',['Set up Health','data-a="sp" data-p="health"'])
     :lead(targetLine(),['Edit targets','data-a="sp" data-p="targets"']);
   const row=(id,sub,bad)=>`<button class="row" data-a="sp" data-p="${id}"><span class="nm">${SP[id][0]}<small>${bad?`<span class="chip sun">${sub}</span>`:sub}</small></span><span class="chev" aria-hidden="true">›</span></button>`;
@@ -3666,7 +3736,7 @@ function vSettings(){
     ${row('usda',st.usdaKey?'Using your API key':'Using the shared demo key')}
   </div></div>
   <div class="sec">${sech('Data')}<div class="card list">
-    ${row('backup',ba===null?'Never backed up':ba?'Last backup '+shortDate(ymd(new Date(S.meta.lastBackup)))+', '+plural(ba,'day')+' ago':'Backed up today',ba===null||ba>=7)}
+    ${row('backup',cloudNewer()?'Copied to iCloud Drive '+dayAgo(cloud.uploaded):ba===null?'Never backed up':ba?'Last backup '+shortDate(ymd(new Date(S.meta.lastBackup)))+', '+plural(ba,'day')+' ago':'Backed up today',due)}
     ${row('bring','Your Meso and mTOR files from before')}
   </div></div>
   <div id="buildsec">${buildSec()}</div>`;
@@ -4178,7 +4248,7 @@ const A={
   wAll(){ui.wAll=!ui.wAll;render()},
   pv(d){ui.pv=d.v;try{localStorage.setItem(PV,d.v)}catch(e){}window.scrollTo(0,0);render()},
   liftAll(d){(ui.all||(ui.all={}))[d.k]=true;render()},
-  sp(d){ui.sp=d.p||null;ui.lost=null;window.scrollTo(0,0);render();if(ui.sp==='bring')keptInfo();if(ui.sp==='health')askScores()},
+  sp(d){ui.sp=d.p||null;ui.lost=null;window.scrollTo(0,0);render();if(ui.sp==='bring')keptInfo();if(ui.sp==='health')askScores();if(ui.sp==='backup')checkCloud()},
   scoresAsk(){scores=null;render();askScores()},
   showBody(){
     try{if(bodyOn())localStorage.removeItem(SHOW_BODY);else localStorage.setItem(SHOW_BODY,'1')}catch(e){return toast('That could not be saved. Try again.')}
@@ -4331,8 +4401,9 @@ document.addEventListener('change',ev=>{
   if(a==='targets'){if(S.targets.mode==='pct'){applyPct();save()}const n=$('#macronote');if(n)n.textContent=targetNote();paintTrain()}
   refreshLead();
 });
-document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(snapT);snapshot().catch(()=>{});sendPack();writeHealth()}else addWaiting()});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){rollDay();askHealth()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(snapT);snapshot().catch(()=>{});sendPack();writeHealth();dailyCopy()}else addWaiting()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){rollDay();askHealth();checkCloud()}});
+setInterval(()=>{if(cloud&&cloud.waiting&&!document.hidden)checkCloud()},5000); // until iCloud says it is uploaded
 if(window.addEventListener)for(const type of ['pageshow','focus'])window.addEventListener(type,rollDay);
 setInterval(rollDay,1000); // while the app is open
 document.addEventListener('visibilitychange',()=>{noWake=false;restPaint()});
@@ -4340,6 +4411,7 @@ setInterval(restPaint,250);
 setInterval(healthTick,3000);
 
 const textBefore=textBeforeUpdate();
+if(window.fuelCloud)try{cloud={uploaded:window.fuelCloud.last()}}catch(e){cloud={}} // before the first draw: Today's reminder looks at it
 load();const updateKept=keepBeforeUpdate(textBefore);rest=restLoad();render();
 window.fuelArrived=addWaiting; // the app calls it while the page is open
 window.fuelHealthRead=healthArrived; // and this when a Health read is done
@@ -4348,6 +4420,8 @@ window.fuelScoresChanged=()=>{if(onHealthPage())askScores();if(ui.tab==='body')a
 window.fuelBody=bodyArrived; // one day of the Body tab
 window.fuelBodyWeek=bodyWeekArrived; // its week view
 window.fuelHealthWritten=healthWritten; // and this after a write
+window.fuelCloudStatus=cloudArrived; // and this about the copy in iCloud Drive
+checkCloud();
 offerSnapshot();addWaiting();sendPack();askHealth();writeHealth(true);
 if('ResizeObserver' in window)new ResizeObserver(()=>document.documentElement.style.setProperty('--bar',$('#bar').offsetHeight+'px')).observe($('#bar'));
 if('ResizeObserver' in window)new ResizeObserver(()=>document.documentElement.style.setProperty('--rest',$('#rest').offsetHeight+8+'px')).observe($('#rest'));

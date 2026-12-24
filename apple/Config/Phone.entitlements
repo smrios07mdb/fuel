@@ -6,5 +6,18 @@
 	<true/>
 	<key>com.apple.developer.healthkit.background-delivery</key>
 	<true/>
+	<!-- The daily copy of the backup in iCloud Drive. The container id never changes (docs/watch-sync.md). -->
+	<key>com.apple.developer.icloud-container-identifiers</key>
+	<array>
+		<string>iCloud.io.github.smrios07mdb.fuel</string>
+	</array>
+	<key>com.apple.developer.icloud-services</key>
+	<array>
+		<string>CloudDocuments</string>
+	</array>
+	<key>com.apple.developer.ubiquity-container-identifiers</key>
+	<array>
+		<string>iCloud.io.github.smrios07mdb.fuel</string>
+	</array>
 </dict>
 </plist>

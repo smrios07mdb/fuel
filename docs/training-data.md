@@ -258,7 +258,7 @@ A set goes to `unfit` when the program has no such cycle, day or slot, or does n
 
 ## The backup file
 
-Back up now makes `mtor-backup-<date>.json`. It is the saved data, training included, with three fields about the file:
+Back up now makes `mtor-backup-<date>.json`. The iPhone app's daily copy in iCloud Drive is the same file, named `fuel-backup-<date>.json`. It is the saved data, training included, with three fields about the file:
 
 | Field | Meaning |
 | --- | --- |
