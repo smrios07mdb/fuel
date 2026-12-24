@@ -136,6 +136,33 @@ private func withBench(_ body: @MainActor (Bench) async throws -> Void) async th
     }
 }
 
+/// The screen asks before it ends a workout that has something to lose.
+@MainActor
+@Test func dontSaveAsksWhenSetsAreDoneEvenIfNoneWouldBeTakenBack() async throws {
+    try await withBench { bench in
+        // Ticked on the iPhone before Start.
+        try bench.start()
+        #expect(bench.workout.takeBackCount == 0 && bench.workout.dontSaveAsks)
+
+        // Ticked on the iPhone while he trains.
+        var pack = try madePack()
+        pack.program?.days[0].exercises[0].rows[0].done = false
+        bench.workout.end()
+        try bench.give(pack)
+        try bench.start()
+        #expect(!bench.workout.dontSaveAsks)
+        pack.program?.days[0].exercises[0].rows[1].done = true
+        try bench.give(pack)
+        #expect(bench.workout.takeBackCount == 0 && bench.workout.dontSaveAsks)
+
+        // A skip alone is nothing to lose.
+        pack.program?.days[0].exercises[0].rows[1].done = false
+        try bench.give(pack)
+        try bench.workout.skip(1, now: noon + 10, timeZone: utc)
+        #expect(!bench.workout.dontSaveAsks)
+    }
+}
+
 @MainActor
 @Test func theFirstTickIsAlsoTheStart() async throws {
     try await withBench { bench in

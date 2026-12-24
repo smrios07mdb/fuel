@@ -103,7 +103,8 @@ struct FinishScreen: View {
     }
 }
 
-/// Don't save cannot be undone, so it asks once. `sets` is how many Delete takes back.
+/// Don't save cannot be undone, so it asks once. `sets` is how many Delete takes back: none when the done sets
+/// were ticked on the iPhone or before this workout, and then they stay.
 struct DontSaveScreen: View {
     @Environment(\.look) private var look
     let sets: Int
@@ -114,10 +115,8 @@ struct DontSaveScreen: View {
         VStack(alignment: .leading, spacing: 0) {
             TopRow(label: "DON'T SAVE")
             VStack(alignment: .leading, spacing: 8) {
-                Text(sets == 1 ? "Delete this set?" : "Delete these \(sets) sets?").display(23)
-                    .foregroundStyle(look.text)
-                Text("They will not count anywhere. This cannot be undone.")
-                    .font(Type.sans(14)).foregroundStyle(look.muted)
+                Text(title).display(23).foregroundStyle(look.text)
+                Text(words).font(Type.sans(14)).foregroundStyle(look.muted)
             }
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 16).padding(.top, 13)
@@ -129,6 +128,20 @@ struct DontSaveScreen: View {
             .padding(.horizontal, Screen.side)
             .padding(.bottom, 11)
         }
+    }
+
+    private var title: String {
+        switch sets {
+        case 0: "Delete this workout?"
+        case 1: "Delete this set?"
+        default: "Delete these \(sets) sets?"
+        }
+    }
+
+    private var words: String {
+        sets == 0
+            ? "Its time and heart rate cannot be brought back. Sets done on your iPhone stay."
+            : "They will not count anywhere. This cannot be undone."
     }
 }
 

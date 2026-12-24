@@ -2133,7 +2133,7 @@ function takeBack(of,at){ // an Undo on the watch of an entry already added. Wha
   }
   for(const b of Object.values(blocks())){
     for(const x of b.sets.filter(x=>x.from===of||x.wasFrom===of)){untickSet(b,x,at);x.weight=x.reps=null}
-    if(b.unfit){b.unfit=b.unfit.filter(x=>x.from!==of);if(!b.unfit.length)delete b.unfit}
+    if(b.unfit){b.unfit=b.unfit.filter(x=>x.from!==of&&x.wasFrom!==of);if(!b.unfit.length)delete b.unfit}
     for(const[k,id]of Object.entries(b.skipFrom||{}))if(id===of){delete b.skips[k];delete b.skipFrom[k]}
     for(const t of Object.values(b.times))if(t.from===of){delete t.from;delete t.health}
   }

@@ -24,6 +24,9 @@ extension WorkoutStore {
         }
     }
 
+    /// Don't save asks whenever there is a workout to lose: a set done, also on the iPhone, or one to take back.
+    public var dontSaveAsks: Bool { takeBackCount > 0 || count.done > 0 }
+
     /// Ends the workout with nothing kept: an `undo` for every skip made since Start, and for every `set` entry of
     /// a set that was to do then. No workout entry, and nothing for Health. All the undos are saved in one write, so
     /// a stop leaves all of them or none, and the next open finishes the job.

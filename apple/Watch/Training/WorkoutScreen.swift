@@ -61,8 +61,8 @@ struct WorkoutScreen: View {
             FinishScreen(model: model, training: training) {
                 panel = .list
             } dontSave: {
-                // With no set to delete there is nothing to ask.
-                if training.takeBackCount == 0 { discard() } else { panel = .dontSave }
+                // With no set done there is nothing to lose, and nothing to ask.
+                if training.dontSaveAsks { panel = .dontSave } else { discard() }
             } saved: {
                 saved = $0
             }
