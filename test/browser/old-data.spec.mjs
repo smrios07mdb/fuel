@@ -174,6 +174,22 @@ test('each update keeps its own copy, five at most, and the same version again k
   expect(last.map(x => x.why.split(' ').pop())).toEqual(['9', '7', '6', '5', '4']);
 });
 
+// A roll back puts an older page on a phone whose data a newer one saved.
+test('a newer mTOR’s data is left alone, with no copy of it and no note of the version', async ({ context }) => {
+  const before = await openThis(context, '1');
+  await before.evaluate(() => { S.weights[today()] = 80; save(); });
+  await before.evaluate(() => snapshot());
+  await before.evaluate(() => localStorage.setItem('fuel.v1', JSON.stringify({ ...S, v: 2 })));
+  const stored = await storage(before), kept = await snaps(before);
+  await before.close();
+  await context.unrouteAll();
+  const page = await setUpPhone(context, { html: stamped('2') });
+  await expect(page.locator('#app')).toContainText('This data is from a newer mTOR. Update the app, then open it again.');
+  await page.waitForTimeout(2000); // past the delayed snapshot
+  expect(await storage(page)).toEqual(stored);
+  expect(await snaps(page)).toEqual(kept);
+});
+
 test('a copy that cannot be made is said in Settings and tried again on the next open', async ({ context }) => {
   const before = await openThis(context, '1');
   await before.evaluate(() => { S.weights[today()] = 80; save(); });
