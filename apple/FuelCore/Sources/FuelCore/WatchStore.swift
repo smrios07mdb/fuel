@@ -18,14 +18,22 @@ public final class WatchStore {
     }
 
     private let folder: URL
+    private let readOnly: Bool
     private(set) var stored: [Stored]
     public private(set) var pack: Pack?
     /// A newer phone app sent something this version cannot read. It is kept and nothing is changed.
     public private(set) var needsUpdate: Bool
 
-    public init(folder: URL, now: Date = .now) throws {
+    /// `readOnly` is for the watch face, which runs beside the app: it gets the same numbers and writes nothing.
+    public init(folder: URL, now: Date = .now, readOnly: Bool = false) throws {
         self.folder = folder
-        stored = try Files.list(Stored.self, at: folder.appending(path: Self.entriesFile))
+        self.readOnly = readOnly
+        let entries = folder.appending(path: Self.entriesFile)
+        // A list that cannot be read counts as empty, as in the app, which also moves it aside.
+        stored =
+            readOnly
+            ? try Files.read(entries).flatMap { try? JSONDecoder().decode([Stored].self, from: $0) } ?? []
+            : try Files.list(Stored.self, at: entries)
         pack = try Files.read(folder.appending(path: Self.packFile)).flatMap {
             try? JSONDecoder().decode(Pack.self, from: $0)
         }
@@ -81,7 +89,9 @@ public final class WatchStore {
     }
 
     private func save(_ next: [Stored]) throws {
-        try Files.write(try JSONEncoder().encode(next), to: folder.appending(path: Self.entriesFile))
+        if !readOnly {
+            try Files.write(try JSONEncoder().encode(next), to: folder.appending(path: Self.entriesFile))
+        }
         stored = next
     }
 

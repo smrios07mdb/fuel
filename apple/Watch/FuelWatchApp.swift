@@ -17,6 +17,8 @@ struct FuelWatchApp: App {
                 .environment(\.look, look)
                 .onChange(of: phase) { if phase == .active { model.refresh() } }
         }
+        // A new pack that comes while the app is closed also reaches the watch face.
+        .backgroundTask(.watchConnectivity) { [model] in await model.receiveFromPhone() }
     }
 }
 
@@ -64,6 +66,12 @@ struct HomeView: View {
         .environment(\.look, look)
         // Underscored, and the only call that hides the clock on a watch. Home Assistant's watch app ships it.
         ._statusBarHidden(look == .light || lime)
+        // A tap on the watch face part opens Food. A workout goes on meanwhile, and Train leads back to it.
+        .onOpenURL { url in
+            guard url == FaceNumbers.foodLink else { return }
+            (page, logged) = (.food, nil)
+            if model.training?.session?.saving == nil { inWorkout = false }
+        }
         .onAppear {
             // A restart opens the same workout.
             if model.training?.session?.start != nil { (page, inWorkout) = (.train, true) }

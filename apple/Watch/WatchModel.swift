@@ -2,6 +2,7 @@ import FuelCore
 import Foundation
 import Observation
 import WatchConnectivity
+import WidgetKit
 
 /// The watch app's data and its end of sync (`docs/watch-sync.md`). Everything shown comes from what is
 /// stored on the watch, so it opens the same with the phone off.
@@ -29,7 +30,7 @@ final class WatchModel: NSObject {
     override init() {
         // The watch face reads the app's data through the app group.
         let shared = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: AppInfo.appGroup)
-        let folder = (shared ?? URL.applicationSupportDirectory).appending(path: "Fuel")
+        let folder = (shared ?? URL.applicationSupportDirectory).appending(path: FaceNumbers.folderName)
         store = try? WatchStore(folder: folder)
         workouts = store.map { WorkoutStore(watch: $0, folder: folder) }
         super.init()
@@ -78,10 +79,21 @@ final class WatchModel: NSObject {
         return inHealth
     }
 
-    /// On each open: the day may have changed, and something may still wait to be sent.
+    /// On each open and after each change: the day may have changed, something may still wait to be sent, and the
+    /// watch face may show an older number.
     func refresh() {
         sender?.flush()
         changes += 1
+        WidgetCenter.shared.reloadTimelines(ofKind: FaceNumbers.kind)
+    }
+
+    /// The system woke the app because the phone sent something. It stays awake until that is here.
+    func receiveFromPhone() async {
+        guard WCSession.isSupported() else { return }
+        for _ in 0..<20 {
+            try? await Task.sleep(for: .milliseconds(500))
+            if WCSession.default.activationState == .activated && !WCSession.default.hasContentPending { return }
+        }
     }
 
     /// "Try again" on a watch with no pack: the system keeps the newest one the phone sent.
