@@ -2644,7 +2644,7 @@ test('a copy made for iCloud Drive opens with Import backup and the counts match
 test('a copy whose counts do not match is not sent, and the warning shows', async () => {
   const phone = cloudPhone(), app = openCloud(phone);
   await logSomething(app);
-  app.run('readData = () => null'); // the read-back fails
+  app.run('readData = () => null; toast.undo = null'); // the read-back fails, with no Undo waiting
   app.arrives({});
   assert.equal(phone.sent.length, 0);
   assert.match(text(app, '#toast'), /the file did not match this phone/);
@@ -2665,6 +2665,42 @@ test('the Today reminder stops only while an uploaded copy is under 2 days old',
     app.arrives({ day: ago(app, days), uploaded: ago(app, days) });
     app.run('render()');
     assert.equal(reminded(app), on, `uploaded ${days} days ago`);
+  }
+});
+
+test('an older uploaded copy is named on Today and in Settings, not called no backup', async () => {
+  const app = openCloud();
+  await logSomething(app);
+  const row = () => app.screen().match(/data-p="backup">.*?<small>(.*?)<\/small>/)[1];
+  const settings = async () => { await app.tap('tab', { t: 'settings' }); await app.tap('sp', { p: '' }); return row(); };
+  await app.tap('tab', { t: 'today' });
+  app.arrives({ day: ago(app, 0), waiting: true });
+  assert.match(app.screen(), /No backup yet\./);
+  assert.match(await settings(), /Never backed up/);
+
+  await app.tap('tab', { t: 'today' });
+  app.arrives({ day: ago(app, 0), uploaded: ago(app, 3), problem: 'full' });
+  assert.match(app.screen(), /Newest copy in iCloud Drive: [^<]*3 days ago\./);
+  assert.doesNotMatch(app.screen(), /No backup yet/);
+  assert.match(await settings(), /Copied to iCloud Drive [^<]*3 days ago/);
+
+  // Back up now since that copy: its own date is the one to say
+  app.run('S.meta.lastBackup = Date.now() - 864e5; render()');
+  assert.match(row(), /Last backup .*1 day ago/);
+});
+
+test('a warning about the copy waits for a waiting Undo to end', async () => {
+  for (const warning of ['fewer logged days', 'did not match this phone']) {
+    const app = openCloud(), later = [];
+    await logSomething(app);
+    app.context.setTimeout = fn => (later.push(fn), 0);
+    if (warning === 'fewer logged days') app.arrives({ day: ago(app, 0), uploaded: ago(app, 0), fewer: true });
+    else { app.run('readData = () => null'); app.arrives({}); }
+    assert.match(text(app, '#toast'), /data-a="undo"/, warning);
+    assert.ok(app.run('!!toast.undo'), warning);
+    app.run('toast.undo = null'); // its six seconds are over
+    for (const fn of later.splice(0)) fn();
+    assert.ok(text(app, '#toast').includes(warning), warning);
   }
 });
 

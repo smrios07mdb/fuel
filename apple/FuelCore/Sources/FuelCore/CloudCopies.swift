@@ -95,8 +95,9 @@ public struct CloudCopies: Sendable {
 
     public struct NotABackup: Error {}
 
-    /// Writes the day's copy and then removes the old ones.
-    public func add(_ text: String, day: String) throws -> Added {
+    /// Writes the day's copy and then removes the old ones. `uploaded` is the day of the newest uploaded copy. It is
+    /// kept whatever its date: with iCloud full the newer ones are only on the phone, and go with it.
+    public func add(_ text: String, day: String, uploaded: String? = nil) throws -> Added {
         let data = Data(text.utf8)
         guard Self.day(of: Self.name(day: day)) == day, let logged = Self.loggedDays(data) else { throw NotABackup() }
         let before = try copies()
@@ -112,7 +113,8 @@ public struct CloudCopies: Sendable {
         guard let last = (try? Self.read(older.url)).flatMap(Self.loggedDays) else { return .written(fewer: false) }
         if logged < last { return .written(fewer: true) }
 
-        let kept = Self.kept(before.map(\.day) + [day])
+        var kept = Self.kept(before.map(\.day) + [day])
+        if let uploaded { kept.insert(uploaded) }
         for copy in before where !kept.contains(copy.day) {
             // One that cannot be removed now is tried again after the next copy.
             try? Self.coordinate(writing: copy.url, options: .forDeleting) {

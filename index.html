@@ -1599,6 +1599,9 @@ const CLOUD_PROBLEMS={
   upload:'iCloud did not take the upload. Check iCloud Drive in Settings.'};
 const FEWER='The newest copy has fewer logged days than the one before. All older copies were kept.';
 const cloudFresh=()=>!!(cloud&&cloud.uploaded)&&dayDiff(cloud.uploaded,today())<2;
+// an uploaded copy newer than the last Back up now: the one to name where a backup's date is said
+const cloudNewer=()=>!!(cloud&&cloud.uploaded)&&(!S.meta.lastBackup||cloud.uploaded>ymd(new Date(S.meta.lastBackup)));
+function cloudWarn(m){if(toast.undo)setTimeout(()=>cloudWarn(m),1000);else toast(m)} // it can wait: never over an Undo
 const dayAgo=k=>{const n=dayDiff(k,today());return shortDate(k)+', '+(n>0?plural(n,'day')+' ago':'today')};
 /* after a save. A moment later, so that a burst of saves makes one copy and the screen is drawn first */
 function queueCopy(){if(!window.fuelCloud)return;cloudWanted=true;clearTimeout(cloudT);cloudT=setTimeout(dailyCopy,1000)}
@@ -1612,18 +1615,18 @@ function dailyCopy(){
   S.meta.lastBackup=Date.now(); // in the copy, as in Back up now. The phone's own date stays: no file was shared
   const text=madeBackup();
   S.meta.lastBackup=prev;
-  if(text===null){if(cloudBad!==day){cloudBad=day;toast(NOT_MADE);paintCloud()}return}
+  if(text===null){if(cloudBad!==day){cloudBad=day;cloudWarn(NOT_MADE);paintCloud()}return}
   cloudBad='';
   try{window.fuelCloud.copy(day,text)}catch(e){} // the data is saved either way. The next save tries again
 }
 function checkCloud(){if(window.fuelCloud)try{window.fuelCloud.check()}catch(e){}}
 function cloudArrived(json){
   let next;try{next=JSON.parse(json)}catch(e){return}
-  const was=backupDue();
+  const was=backupNotice();
   cloud={...next,checked:true};
-  if(cloud.fewer&&fewerSaid!==cloud.day){fewerSaid=cloud.day;toast(FEWER)}
+  if(cloud.fewer&&fewerSaid!==cloud.day){fewerSaid=cloud.day;cloudWarn(FEWER)}
   paintCloud();
-  if(was!==backupDue()&&ui.tab==='today'&&!document.body.classList.contains('sheet'))render();
+  if(was!==backupNotice()&&ui.tab==='today'&&!document.body.classList.contains('sheet'))render();
   dailyCopy(); // a save that came before the first answer
 }
 function cloudSays(){
@@ -2286,7 +2289,7 @@ function statusSec(k,list,pri){
 function backupNotice(){
   if(!backupDue())return '';
   const a=backupAge();
-  return `<div class="status">${notice(a===null?'No backup yet.':'Last backup '+shortDate(ymd(new Date(S.meta.lastBackup)))+', '+plural(a,'day')+' ago.','<button class="btn sm" data-a="export">Back up</button><button class="btn sm" data-a="snooze">Later</button>')}</div>`;
+  return `<div class="status">${notice(cloudNewer()?'Newest copy in iCloud Drive: '+dayAgo(cloud.uploaded)+'.':a===null?'No backup yet.':'Last backup '+shortDate(ymd(new Date(S.meta.lastBackup)))+', '+plural(a,'day')+' ago.','<button class="btn sm" data-a="export">Back up</button><button class="btn sm" data-a="snooze">Later</button>')}</div>`;
 }
 const g_=(l,v)=>l+'\u00a0'+v+'\u00a0g'; // a value and its unit stay on one line
 const pcf=t=>[g_('P',r0(t.p)),g_('C',r0(t.c)),g_('F',r0(t.f))].join(' · ');
@@ -3714,7 +3717,7 @@ function vSettings(){
   const app=inApp(),last=S.healthRead,set=app?healthOn():!!hk;
   const healthSays=!app?(hk?'Last burn imported: '+niceDate(hk):'Shortcut not set up yet')
     :!set?'Not connected':!last?'Connected':last.none&&!bodyRead().at?'No Health data found':'Last read '+atWhen(lastRead(bodyRead()));
-  const due=(ba===null||ba>=7)&&!cloudFresh(),copied=cloudFresh()&&ba!==0; // a copy in iCloud Drive counts as a backup
+  const due=(ba===null||ba>=7)&&!cloudFresh(); // a fresh copy in iCloud Drive counts as a backup
   const top=due?lead(backupText(),['Back up now','data-a="export"'])
     :!set?lead(app?'Apple Health is not connected yet.':'Apple Health is not set up yet.',['Set up Health','data-a="sp" data-p="health"'])
     :lead(targetLine(),['Edit targets','data-a="sp" data-p="targets"']);
@@ -3733,7 +3736,7 @@ function vSettings(){
     ${row('usda',st.usdaKey?'Using your API key':'Using the shared demo key')}
   </div></div>
   <div class="sec">${sech('Data')}<div class="card list">
-    ${row('backup',copied?'Copied to iCloud Drive '+dayAgo(cloud.uploaded):ba===null?'Never backed up':ba?'Last backup '+shortDate(ymd(new Date(S.meta.lastBackup)))+', '+plural(ba,'day')+' ago':'Backed up today',due)}
+    ${row('backup',cloudNewer()?'Copied to iCloud Drive '+dayAgo(cloud.uploaded):ba===null?'Never backed up':ba?'Last backup '+shortDate(ymd(new Date(S.meta.lastBackup)))+', '+plural(ba,'day')+' ago':'Backed up today',due)}
     ${row('bring','Your Meso and mTOR files from before')}
   </div></div>
   <div id="buildsec">${buildSec()}</div>`;

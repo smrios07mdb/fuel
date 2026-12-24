@@ -145,6 +145,21 @@ private final class Sky: @unchecked Sendable {
     #expect(CloudBackup.lastUploaded(memory: memory) == "2030-01-01")
 }
 
+@Test func theNewestUploadedCopyStaysWhenTheNewerOnesAreAllWaiting() async throws {
+    let drive = Drive(), sky = Sky(), memory = Drive().folder.appending(path: "cloud.json")
+    sky.folder = drive.folder
+    let days = (0..<20).map { day($0) }
+    for one in days { try drive.put(CloudCopies.name(day: one), backup(days: 1)) }
+    // iCloud filled up after the third day.
+    sky.upload = .failed(.full)
+    for one in days.prefix(3) { sky.uploads[CloudCopies.name(day: one)] = .done }
+
+    let status = await sky.backup(memory: memory).copy(backup(days: 1), day: day(20))
+    #expect(status.uploaded == "2030-01-03")
+    let kept = Set((days + [day(20)]).suffix(14)).union(["2030-01-03"])
+    #expect(try Set(drive.copies.copies().map(\.day)) == kept)
+}
+
 @Test func withICloudOffNothingIsWrittenAndTheLastUploadIsRemembered() async {
     let drive = Drive(), sky = Sky(), memory = Drive().folder.appending(path: "cloud.json")
     sky.folder = drive.folder

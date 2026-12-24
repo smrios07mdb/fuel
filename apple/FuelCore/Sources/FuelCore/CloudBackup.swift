@@ -69,7 +69,9 @@ public actor CloudBackup {
         if let folder {
             var memory = Self.read(file)
             do {
-                if case .written(let fewer) = try CloudCopies(folder: folder).add(text, day: day) {
+                let copies = CloudCopies(folder: folder)
+                let uploaded = try copies.copies().first { state($0) == .done }?.day
+                if case .written(let fewer) = try copies.add(text, day: day, uploaded: uploaded) {
                     memory.fewer = fewer ? day : nil
                 }
                 memory.failed = false
@@ -92,7 +94,6 @@ public actor CloudBackup {
             status.problem = .unreachable
             return status
         }
-        let state = { (copy: CloudCopies.Copy) in copy.onPhone ? self.upload(copy.url) : .done }
         status.day = copies.first?.day
         status.uploaded = copies.first { state($0) == .done }?.day
         if let newest = copies.first {
@@ -107,6 +108,11 @@ public actor CloudBackup {
         memory.uploaded = status.uploaded
         keep(memory)
         return status
+    }
+
+    private func state(_ copy: CloudCopies.Copy) -> CloudUpload {
+        // Only an uploaded file is ever taken off the phone.
+        copy.onPhone ? upload(copy.url) : .done
     }
 
     private static func read(_ url: URL) -> Memory {
