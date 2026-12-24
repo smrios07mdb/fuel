@@ -1,0 +1,46 @@
+# The taps that test/apple/phone-off.sh makes on the two apps. The apps themselves are built from
+# apple/project.yml, as they ship: these two test bundles open them by bundle id and are not part of them.
+name: PhoneOff
+
+options:
+  deploymentTarget:
+    iOS: "18.0"
+    watchOS: "11.0"
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    CODE_SIGN_STYLE: Automatic
+    GENERATE_INFOPLIST_FILE: YES
+
+targets:
+  PhoneSteps:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Phone]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.smrios07mdb.fuel.phonesteps
+        TARGETED_DEVICE_FAMILY: "1"
+
+  WatchSteps:
+    type: bundle.ui-testing
+    platform: watchOS
+    sources: [Watch]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.smrios07mdb.fuel.watchsteps
+
+schemes:
+  PhoneSteps:
+    build:
+      targets:
+        PhoneSteps: [test]
+    test:
+      targets: [PhoneSteps]
+  WatchSteps:
+    build:
+      targets:
+        WatchSteps: [test]
+    test:
+      targets: [WatchSteps]
