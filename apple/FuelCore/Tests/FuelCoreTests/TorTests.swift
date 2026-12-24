@@ -41,13 +41,6 @@ private func tor(_ value: Double?, _ band: String? = nil, day: String = "2030-01
         }
     }
 
-    @Test func voiceOverCallsTheScoreATP() {
-        var body = PackBody(day: "2030-01-01")
-        body.ready = .init(day: "2030-01-01", value: 72, band: "Go")
-        #expect(BodyFace(body, at: noon, timeZone: utc).atpWords == "ATP 72, Go")
-        #expect(BodyFace(nil, at: noon, timeZone: utc).atpWords == "ATP, no number yet")
-    }
-
     @Test func aBandWordThisVersionDoesNotKnowIsStillTodays() {
         let part = tor(72, "Later")
         #expect(part.state == .today(nil))

@@ -12,7 +12,7 @@ The look is Riptide: `docs/look.md` on the phone and `docs/watch-look.md` on the
 - The hero block on Body holds three numbers. The Body age number is 64 px, and the widgets have number sizes of their own.
 - The widgets follow the phone's light or dark setting. The rest of the phone is light only.
 - On a dark face, the Ready and Load dial tracks in the face parts are #221A47. The kcal left gauge keeps #2A2A2E from `docs/watch-look.md`.
-- The round Ready face part is Tor in the band colour, with no ring and no track (see "Watch"). It is the one face part drawn in the cell look of `docs/look-culture.md`.
+- The round ATP face part is Tor in the band colour, with no ring and no track (see "Watch"). It is the one face part drawn in the cell look of `docs/look-culture.md`.
 
 ## Pictures
 
@@ -245,14 +245,14 @@ One size, the Ultra, as in `docs/watch-look.md`, in Black and Light.
   - An old score: the body is #1B1638 with a dim line around it (#8C84B8), the eyes are shut with a small z, and the number is dim. No band colour.
   - No score: the same body with a dashed line, two dashes for the number, eyes shut.
   - On a face set to one colour: the body takes the face's colour at 36% (22% for an old score or none) and the eyes and number are white. The band colour is lost there, as it is for every part.
-  - VoiceOver says ATP, then the number and band. Tapping it opens the same place as before.
+  - VoiceOver still says Ready here, as the rest of the watch does, until the watch is renamed. Sergio chose this on Dec 24, 2026. Tapping it opens the same place as before.
   - The Load circle, the rectangle and the other parts keep their look until Sergio asks.
 - A score older than today shows dim with no band colour. Then the block says there is no Ready today, not yesterday's Load range. When the phone was opened today and Apple Health has no readings, it says to wear the watch to bed. The watch face draws the one line itself and cannot dim it, so there an old number is two dashes. Sergio chose this on Dec 24, 2026.
 - On the Body screen, heart rate variability is the newest RMSSD reading of the day, the same number as the face part. It is not the night's, which Ready is worked out from. Resting heart rate comes from the phone.
 - With no Ready today, the block says why in a few words.
 - The Body screen is between Train and Settings, as the phone has Body after Train.
 - While Show Body is off on the phone, the watch gets no scores and the block says where to turn it on.
-- Built so far: every face part named above, with the round Ready part as Tor (`apple/Widget/TorPart.swift`). It has not been seen on a watch yet. Ready is first in the watch face's list. The wide place offers Ready and heart rate variability (`docs/look-culture-screens.md`).
+- Built so far: every face part named above, with the round ATP part as Tor (`apple/Widget/TorPart.swift`). It has not been seen on a watch yet. Ready is first in the watch face's list. The wide place offers Ready and heart rate variability (`docs/look-culture-screens.md`).
 
 ## iPhone widgets
 

@@ -110,7 +110,7 @@ private struct ReadyView: View {
             default:
                 TorPart(tor: Tor(face), full: mode == .fullColor)
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(face.atpWords)
+                    .accessibilityLabel(face.readyWords)
             }
         }
         .containerBackground(

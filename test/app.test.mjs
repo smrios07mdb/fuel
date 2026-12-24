@@ -2792,12 +2792,17 @@ test('Tor carries no word, in docs/body.md, its drawing and the watch widget', (
   assert.match(rows[0].tor, new RegExp(`<text x="28" y="${y}"[^>]*>72</text>`));
 });
 
-test('the Tor design, its pictures and its VoiceOver label call the score ATP', () => {
+test('the Tor design and its pictures call the score ATP', () => {
   const tor = bodySection('Watch').split('\n- The round ATP part is Tor')[1].split('\n- ')[0];
   assert.doesNotMatch(tor, /READY|round Ready/);
-  assert.match(tor, /VoiceOver says ATP/);
   for (const page of drawTor().pages) assert.doesNotMatch(page, />[^<]*\b(Ready|READY)\b/);
-  assert.match(read('apple/Widget/BodyWidgets.swift'), /TorPart\(tor[\s\S]{0,200}accessibilityLabel\(face\.atpWords\)/);
+  for (const text of [bodyPage, read('apple/FuelCore/Sources/FuelCore/Face/Tor.swift')]) assert.doesNotMatch(text, /round Ready/);
+});
+
+test('VoiceOver reads the Tor part in the same words as the other sizes of its widget', () => {
+  // Two names for one score on the watch would leave the part, which shows no word, with a name seen nowhere else.
+  assert.match(read('apple/Widget/BodyWidgets.swift'), /TorPart\(tor[\s\S]{0,200}accessibilityLabel\(face\.readyWords\)/);
+  assert.match(bodySection('Watch'), /VoiceOver still says Ready here/);
 });
 
 test('docs/body.md judges a day that is still counting against the usual by the same time of day', () => {
