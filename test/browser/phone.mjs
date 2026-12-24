@@ -16,6 +16,8 @@ export const test = base.extend({
   }, { auto: true }],
 });
 export { expect };
+// The errors so far, for a test that causes some on purpose. Taken here, they no longer fail it.
+export const takeErrors = () => errors.splice(0);
 
 // Sets up a browser context as a phone: the app is served from the repo, and nothing leaves the machine.
 // The clock stands still at noon. Give `at` for one that starts then and can be moved,
