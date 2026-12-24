@@ -207,3 +207,23 @@ test('the site is changed only after both tests pass on a push to main, or by ha
     assert.doesNotMatch(text, /run: .*\$\{\{/, 'an input never becomes part of a command');
   }
 });
+
+test('the apps go to TestFlight only from main of this repository, after the tests, and only that job sees secrets', () => {
+  const text = workflow('testflight.yml');
+  const [head, jobs] = text.split('\njobs:\n');
+  assert.match(text, /^# This repository is public\./);
+  const on = head.slice(head.indexOf('\non:\n'), head.indexOf('\npermissions:\n'));
+  assert.deepEqual(on.match(/^  \w+(?=:)/gm), ['  push', '  workflow_dispatch']);
+  assert.match(on, /branches: \[main\]\n    paths: \[apple\/\*\*, index\.html, fonts\/\*\*\]\n/);
+
+  const parts = jobs.split(/^(?=  \w+:$)/m).filter(part => part.trim());
+  assert.deepEqual(parts.map(part => part.trim().split(':')[0]), ['test', 'browser', 'apple', 'upload']);
+  for (const part of parts) assert.match(part, /^    if: github\.repository == 'smrios07mdb\/fuel' && github\.ref == 'refs\/heads\/main'$/m);
+  const upload = parts.pop();
+  assert.match(upload, /^    needs: \[test, browser, apple\]$/m);
+  assert.doesNotMatch(head + parts.join(''), /secrets[.:[]/);
+
+  for (const line of upload.split('\n').filter(l => l.includes('${{'))) assert.match(line, /^          (\w+): \$\{\{ secrets\.\1 \}\}$/, 'a secret is only ever the value of a variable');
+  assert.doesNotMatch(upload, /set -x|printenv|runs-on: .*self-hosted/);
+  for (const [, used] of text.matchAll(/uses: (\S+)/g)) assert.match(used, /^\.\/|@[0-9a-f]{40}$/, 'pinned to one commit');
+});

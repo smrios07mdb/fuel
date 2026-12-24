@@ -18,6 +18,9 @@ struct PageView: UIViewRepresentable {
         configuration.userContentController.addUserScript(
             WKUserScript(source: bridge, injectionTime: .atDocumentStart, forMainFrameOnly: true))
 
+        configuration.userContentController.addUserScript(
+            WKUserScript(source: Self.version, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+
         let view = WKWebView(frame: .zero, configuration: configuration)
         view.uiDelegate = context.coordinator
         view.navigationDelegate = context.coordinator
@@ -31,6 +34,17 @@ struct PageView: UIViewRepresentable {
         context.coordinator.show(view)
         view.load(URLRequest(url: PageFiles.start))
         return view
+    }
+
+    /// Tells the page which build this is. Settings shows it, so an update can be seen to have arrived.
+    private static var version: String {
+        let info = Bundle.main.infoDictionary
+        let app = [
+            "version": info?["CFBundleShortVersionString"] as? String ?? "",
+            "build": info?["CFBundleVersion"] as? String ?? "",
+        ]
+        guard let data = try? JSONEncoder().encode(app) else { return "" }
+        return "window.fuelApp=\(String(decoding: data, as: UTF8.self))"
     }
 
     func updateUIView(_ view: WKWebView, context: Context) {}

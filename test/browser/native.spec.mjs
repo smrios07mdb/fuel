@@ -450,3 +450,13 @@ test('once connected, what is logged is named for Apple Health, with a switch an
   await page.evaluate(() => { day(today()).entries.length = 0; save(); writeHealth(true); });
   expect(phone.written.length).toBe(sent);
 });
+
+test('Settings shows the version and build of the app', async ({ context }) => {
+  // apple/Phone/PageView.swift gives the page these two.
+  await context.addInitScript(() => { window.fuelApp = { version: '1.0', build: '71' }; });
+  const page = await openApp(context);
+  await tab(page, 'Settings');
+  await expect(page.locator('#buildsec')).toContainText('Version 1.0');
+  await expect(page.locator('#buildsec')).toContainText('Build 71');
+  await expect(page.locator('#buildsec')).not.toContainText('Published');
+});

@@ -11,6 +11,7 @@ The app is called mTOR. Fuel is its old name; the repo and the site address keep
 ## iPhone and Watch apps (`apple/`)
 
 - Install on the iPhone and watch: `bash apple/install.sh`. The team id is in `~/.config/fuel/signing.xcconfig`; never commit it.
+- A push to main that changes the apps also sends them to TestFlight (`.github/workflows/testflight.yml`). Its first comment holds the rules for secrets.
 - Shared logic goes in `apple/FuelCore`, which imports Foundation only. Test: `swift test --package-path apple/FuelCore`.
 - Install script test: `bash apple/install_test.sh`.
 - Build: `xcodegen generate --spec apple/project.yml`, then build scheme `Fuel` or `FuelWatch` in `apple/Fuel.xcodeproj` with `CODE_SIGNING_ALLOWED=NO`. `.github/workflows/apple.yml` has the full commands.

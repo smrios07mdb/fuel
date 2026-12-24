@@ -1255,7 +1255,7 @@ async function keepCopy(rec){
 }
 /* the first open after an update keeps the stored text as it was before this version touched it, letter for letter,
    with the snapshots. Publishing the site fills BUILD in (.github/workflows/site.sh). It is empty in the iPhone app,
-   which is updated from the Mac and keeps its data in files, so nothing here runs there. OPENED is the version that
+   which keeps its data in files, so no copy is made there. The app gives its own version in window.fuelApp. OPENED is the version that
    last opened on this phone: it is written only once the copy is safe, so a copy that failed is tried again */
 const BUILD={version:'',published:''};
 const OPENED='fuel.opened', SNAP_UPDATE=5;
@@ -1278,6 +1278,10 @@ async function keepBeforeUpdate(text){ // called right after load(), while S sti
   }catch(e){noUpdateCopy=true}
 }
 function buildSec(){
+  const app=window.fuelApp; // apple/Phone/PageView.swift. Build 0 was put on the phone from the Mac
+  if(app)return `<div class="sec">${sech('This app')}<div class="card list">
+    <div class="row"><span class="nm">Version ${esc(app.version)}<small>Build ${esc(app.build)}${app.build==='0'?', installed from the Mac':''}</small></span></div>
+  </div></div>`;
   if(!BUILD.version)return '';
   const when=new Date(BUILD.published).toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
   const kept=(ui.snaps||[]).some(x=>isUpdate(x)&&x.why===updateWhy());
