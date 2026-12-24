@@ -18,9 +18,13 @@ public struct PackBody: Codable, Equatable, Sendable {
         public var band: String?
         /// The Load to aim for. Nil with too few days of Load.
         public var from, to: Double?
+        /// "up", "level" or "down": heart rate variability over the week up to that day.
+        public var trend: String?
 
-        public init(day: String, value: Double, band: String? = nil, from: Double? = nil, to: Double? = nil) {
-            (self.day, self.value, self.band, self.from, self.to) = (day, value, band, from, to)
+        public init(
+            day: String, value: Double, band: String? = nil, from: Double? = nil, to: Double? = nil, trend: String? = nil
+        ) {
+            (self.day, self.value, self.band, self.from, self.to, self.trend) = (day, value, band, from, to, trend)
         }
     }
 
@@ -47,7 +51,12 @@ public struct PackBody: Codable, Equatable, Sendable {
     public var sleep, load: Score?
     public var ready: Ready?
     public var learning: Bool?
-    public var hrv: Usual?
+    /// Why `day` has no Ready, when learning is not why: a `BodyScores.Why`.
+    public var why: String?
+    /// The readings of `day` that are far from usual.
+    public var warnings: [BodyScores.Warning]?
+    /// His usual heart rate variability (RMSSD).
+    public var rmssd: Usual?
     public var resting: Resting?
     /// True while Show Body is off on the phone.
     public var off: Bool?
@@ -66,6 +75,7 @@ public struct PackBody: Codable, Equatable, Sendable {
     public var withoutScores: PackBody {
         var body = self
         (body.sleep, body.ready, body.load, body.learning, body.off) = (nil, nil, nil, nil, true)
+        (body.why, body.warnings) = (nil, nil)
         return body
     }
 
@@ -97,16 +107,21 @@ public struct PackBody: Codable, Equatable, Sendable {
         }
         (body.sleep, body.load) = (score(\.sleep), score(\.load))
         body.ready = newest.first { $0.ready != nil }.flatMap { row in
-            row.ready.map { Ready(day: row.k, value: $0, band: row.band, from: row.loadFrom, to: row.loadTo) }
+            row.ready.map {
+                Ready(
+                    day: row.k, value: $0, band: row.band, from: row.loadFrom, to: row.loadTo,
+                    trend: row.trend?.rawValue)
+            }
         }
         body.learning = today.learning
+        (body.why, body.warnings) = (today.why?.rawValue, today.warnings)
         body.resting = newest.first { $0.resting != nil }.flatMap { row in
             row.resting.map { Resting(day: row.k, value: $0, daily: row.restingDaily) }
         }
         let nights = rows.dropLast().compactMap(\.hrv).sorted()
         if nights.count >= settings.usual.leastNights, let mean = BodyScores.mean(nights) {
             func shown(_ value: Double) -> Double { (value * 10).rounded() / 10 }
-            body.hrv = Usual(
+            body.rmssd = Usual(
                 mean: shown(mean), low: shown(BodyScreen.quantile(nights, 0.25)),
                 high: shown(BodyScreen.quantile(nights, 0.75)))
         }

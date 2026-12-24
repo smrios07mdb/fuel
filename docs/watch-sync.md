@@ -36,7 +36,7 @@ Both carry `format` and `version`, like backups do, inside the JSON and beside i
 - `targets: {rest, train}`, each `{kcal, p, c, f}`, with `training` and `mark` for `day`. Both targets travel, so the watch is right after midnight with the phone off.
 - `eaten`: the totals of `day`.
 - `saved` and `recent` meals, each `{name, items}`, most logged in the last 30 days first; a tie keeps saved meals in the order they were made and recent foods newest first. The watch shows them in the order given. `weight`: the newest, `{day, kg}`. When the watch logged it, also `from` (that entry's id) and `before`, the weight that stands without it, for an Undo on the watch.
-- `program`: `next`, the day the page's Train tab would open on, and every day left in that cycle and the next, plus any day trained today, with warm-ups, rest times, last time, target, and what a tap on Done would log for each set. Loads are kg.
+- `program`: `next`, the day the page's Train tab would open on, and every day left in that cycle and the next, plus any day trained today, with warm-ups, rest times, last time, target, and what a tap on Done would log for each set. Loads are kg. An exercise may also carry its swap choices, the ones the page would offer, in its order, each with what the watch needs to show and log it. A pack without them is read as before.
 - `added`: the ids of the entries now in the data. This is the confirmation (below).
 - `dropBefore`: see "Phone restored from an older backup".
 - `body`: Sleep, Ready and Load, which the app adds (below). The page does not write it.
@@ -48,11 +48,13 @@ A pack is made after each save that worked, and only from data that opened. A bu
 The scores are worked out in Swift from the readings on the phone, so the app adds `body` to the page's pack before it sends it. `PackBody.swift` makes it. A field that is not known is left out, never zero.
 
 - `day`: the phone's date when it was worked out.
-- `sleep` and `load`: each `{day, value}`. `ready`: `{day, value, band, from, to}`, with the band's word and the Load to aim for. Each is the newest one of the last 7 days with the day it belongs to, because on some days one is there and another is not.
+- `sleep` and `load`: each `{day, value}`. `ready`: `{day, value, band, from, to, trend}`, with the band's word, the Load to aim for, and `trend`, "up", "level" or "down": heart rate variability over the 7 nights up to that day. Each is the newest one of the last 7 days with the day it belongs to, because on some days one is there and another is not.
+- `why`: why `day` has no Ready, when learning is not why: "noSleep", "noHRV" or "fewHRV". The watch passes over a word it does not know.
+- `warnings`: the readings of `day` that are far from usual, each `{id, diff}`, `id` "wrist" or "breathing". The watch shows them on that day only.
 - `learning`: true while Ready has too few nights to judge one by.
-- `hrv`: his usual heart rate variability `{mean, low, high}` from the 30 days before, by the rules in `docs/body.md`. The reading itself is not in the pack: the watch reads that from its own Apple Health.
+- `rmssd`: his usual heart rate variability (RMSSD) `{mean, low, high}` from the 30 days before, by the rules in `docs/body.md`. The reading itself is not in the pack: the watch reads that from its own Apple Health. Older builds sent `hrv`, the usual of SDNN, another measure. Neither side reads the other's.
 - `resting`: `{day, value, daily}`, the newest resting heart rate. `daily` is true when it is Apple's value for the day.
-- `off`: true while Show Body is off on the phone. The three scores and `learning` are then left out. It is sent also when there are no readings at all.
+- `off`: true while Show Body is off on the phone. The three scores, `learning`, `why` and `warnings` are then left out. It is sent also when there are no readings at all.
 
 With no readings, `body` still holds `day`, so the watch can tell a phone that has nothing from one that was not opened today.
 
@@ -74,9 +76,9 @@ The app sends the pack again each time the scores changed: after a read of Apple
 - The fields by kind: `meal` has `slot`, `items` (each `foodId, name, g, kcal, p, c, f, amt?`) and `group` (the saved meal's name). `weight` has `kg`. `set` has `key, name, weight, reps`. `unset` and `skip` have `key`. `undo` has `of`. `workout` has `key, start, end, health`. An empty field is left out.
 - `health: true` on a workout says the watch wrote it to Health. The page keeps that on the workout's times, so the phone never writes it a second time.
 - A set's 4 hour rule (same workout, same date past midnight) is applied by the page from `at`. It compares both ways, since the phone may already hold later ticks. A set takes the date of a tick up to 4 hours before it, else its entry's `day`, and ticks up to 4 hours after it take that date. With other sets ticked, the workout's start and end only widen, and only for a tick within 4 hours of them.
-- `undo` names the `id` it undoes. If that entry has not been added yet, both are dropped, also when the undo arrives first. If it was added, the meal or set comes out, the weight goes back to what it was, a skipped exercise comes back. What was changed on the phone since stays, also a meal item edited there: the edit ends its tie to the entry. An `unset` has no undo: the watch sends the set again.
+- `undo` names the `id` it undoes. If that entry has not been added yet, both are dropped, also when the undo arrives first. If it was added, the meal or set comes out, the weight goes back to what it was, a skipped exercise comes back. What was changed on the phone since stays, also a meal item edited there: the edit ends its tie to the entry. An `unset` has no undo: the watch sends the set again. An `undo` of a `set` also clears that set's numbers when the watch's own `unset` came after it. What was changed on the phone since still stays.
 - `skip` is the whole exercise, the page's Skip exercise (`skips` in the block). Neither side skips one set: a set not done is not sent, and stays open on the phone.
-- There is no kind for a swap or a warm-up tick. The watch has no Swap: a swap is made on the phone and reaches the watch in the next pack. A set names its exercise, so the phone can follow it (table below). Warm-up ticks stay on the watch, and the phone shows those warm-ups unticked.
+- There is no kind for a swap or a warm-up tick. The watch offers Swap only for an exercise with no set done, so a swap there never takes a done set back or leaves one under another exercise. A set names its exercise, so the phone follows a swap from the first set of the new exercise (table below). A swap made on the phone reaches the watch in the next pack. When the watch swaps out an exercise, it sends `undo` for the `set` entries it made for it, which he had unticked, so their numbers do not count as a last time. Warm-up ticks stay on the watch, and the phone shows those warm-ups unticked.
 - Weights are kg. The pack says which unit to show.
 
 ## Adding entries on the phone
@@ -115,11 +117,12 @@ The watch sends an entry with `transferUserInfo` when it is made. It sends it ag
 Nothing about progression, and none of the scores. Targets come from the pack. It does add up what is left today and which sets are done: the pack's numbers plus its own waiting entries, each counted once. A waiting undo of an entry the phone already has is taken off the pack's numbers, sets, skips and weight. An entry the phone once confirmed and no longer lists, after an erase or a restore, counts as nothing on the pack's day. The next workout is the pack's `next`, passed over only when the watch's own entries finish it. For a day that depends on sets still waiting, the watch shows its own last numbers and "Target updates after sync" (already in the watch training task). If that proves annoying on the wrist, the fix is to let the phone app add entries in the background, not to copy the rules into Swift.
 
 ## A workout on the watch
-The sets are entries and nothing else is: `workout.json`, beside `entries.json`, holds only where he is (the workout, the warm-ups done, the next set, the rest, and a save under way). Losing it loses no set.
+The sets are entries and nothing else is: `workout.json`, beside `entries.json`, holds only where he is (the workout, the warm-ups done, the next set, the rest, a swap, which sets were done at Start, and a save under way). Losing it loses no set.
 
 - A set is written as an entry before the next set shows. A tick that cannot be written says so, and the screen stays on that set.
 - An entry about a set is always given a later `at` than the ones before it about the same set, also when the watch's clock was set back. The phone keeps the later one, so a change can never lose to what it changes.
 - Changing a done set sends the set again. Taking a tick back sends `unset`. Undoing a skip sends `undo`. Warm-up ticks stay on the watch.
+- Don't save sends `undo` for every `skip` entry made since Start, and for every `set` entry of a set that was to do at Start. A set that was done at Start gets no `undo`: it stays as he last left it. No `workout` entry is sent.
 - A workout goes on from its own copy when a pack no longer holds it, such as after another program was loaded. Its sets keep the block they were done in.
 - Save goes in steps, each noted on the watch before the next: the end time, the workout in Health, the `workout` entry, then the workout is over. The entry's id is made when the workout starts, and the Health workout carries `watch-workout.<that id>`. Before writing, the watch asks Health whether it has that id. So a stop at any point ends with one workout in Health and one entry.
 - `health` is set only when Health has the watch's workout. When Health is refused the field is left out, and the phone writes the workout as it does its own.
@@ -129,7 +132,8 @@ The sets are entries and nothing else is: `workout.json`, beside `entries.json`,
 ## Heart rate variability on the watch
 The newest reading does not wait for the phone. The watch app and its face parts both read it from the watch's Apple Health.
 
-- `hrv.json`, beside `entries.json`, keeps today's readings and the newest one. Either side writes it, whole. When Health cannot be read, such as with the watch off the wrist and locked, it still has the last ones. Losing it loses nothing.
+- The measure is RMSSD, as Ready's, so it needs watchOS 27.
+- `rmssd.json`, beside `entries.json`, keeps today's readings and the newest one. Either side writes it, whole. (Older builds kept SDNN in `hrv.json`, which nothing reads now.) When Health cannot be read, such as with the watch off the wrist and locked, it still has the last ones. Losing it loses nothing.
 - Only the watch app may ask for permission. It asks when the Body screen first opens.
 - A face part asks for a new reading every 20 minutes, and the system decides when it gets one. Health also wakes the app for a new reading, once an hour at most.
 - The number always goes with the time of the reading, or is dimmed when it is from before today. It is never called live.

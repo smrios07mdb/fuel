@@ -23,7 +23,7 @@ private func usualDay(_ day: Int) -> BodyDays.Day {
     var record = BodyDays.Day(k: key(day))
     let move = Double(abs(day) % 3) - 1
     record.night = night(day, asleep: 7.4 + move * 0.2)
-    (record.hrv, record.hrvReadings, record.resting) = (50 + move * 5, 5, 55 - move * 2)
+    (record.hrv, record.hrvReadings, record.resting) = (50 + move * 5, 80, 55 - move * 2)
     (record.breathing, record.wrist) = (14 + move * 0.4, 34.5 + move * 0.1)
     record.heart = beats(from: 12, minutes: 30, bpm: 60)
     return record
@@ -80,8 +80,10 @@ private func load(_ log: TrainingLog = TrainingLog(age: 40), _ change: (inout Bo
     @Test func theFileHoldsTheWeightsOfTheDesign() {
         let (sleep, ready) = (settings.sleep, settings.ready.weights)
         #expect([sleep.hoursAsleepWeight, sleep.onTimeWeight, sleep.timeInBedWeight] == [0.6, 0.2, 0.2])
-        #expect([ready.hrv, ready.resting, ready.sleep, ready.breathing] == [0.55, 0.25, 0.15, 0.05])
-        #expect(settings.ready.bands.map(\.from) == [57, 38, 0])
+        #expect([ready.hrv, ready.resting, ready.sleep, ready.breathing] == [0.70, 0.15, 0.10, 0.05])
+        #expect(settings.ready.bands.map(\.from) == [57, 37, 0])
+        #expect(settings.ready.hrvLeastReadings == 20 && settings.ready.usualNights == 21)
+        #expect((settings.ready.curveSteepness, settings.ready.curveStart) == (1.1, 0.75))
     }
 
     @Test func aChangedSettingChangesTheScore() {
@@ -152,8 +154,20 @@ private func load(_ log: TrainingLog = TrainingLog(age: 40), _ change: (inout Bo
 @Suite struct ReadyScoreTests {
     @Test func aUsualNightSaysGo() {
         let row = judged()
-        #expect((57...61).contains(row.ready!))
-        #expect(row.band == "Go")
+        #expect((66...70).contains(row.ready!))
+        #expect(row.band == "Go" && row.why == nil && row.warnings == nil && row.trend == .level)
+    }
+
+    @Test func eachBandStartsAtItsCutOff() {
+        // Every night between far below usual and far above it, so every whole number around the cut-offs shows up.
+        let rows = stride(from: 30.0, through: 60, by: 0.1).map { hrv in judged { $0.hrv = hrv } }
+        for row in rows {
+            let ready = row.ready!
+            #expect(row.band == (ready >= 57 ? "Go" : ready >= 37 ? "Ease off" : "Rest"))
+        }
+        let seen = Set(rows.compactMap(\.ready))
+        #expect(seen.isSuperset(of: [36, 37, 56, 57]))
+        #expect(Set(rows.compactMap(\.band)) == ["Go", "Ease off", "Rest"])
     }
 
     @Test func aGreatNightIsGo() {
@@ -161,7 +175,7 @@ private func load(_ log: TrainingLog = TrainingLog(age: 40), _ change: (inout Bo
             ($0.hrv, $0.resting) = (60, 51)
             $0.night = night(0, asleep: 7.9)
         }
-        #expect(row.ready! >= 80)
+        #expect(row.ready! >= 85)
         #expect(row.band == "Go")
     }
 
@@ -170,22 +184,13 @@ private func load(_ log: TrainingLog = TrainingLog(age: 40), _ change: (inout Bo
             ($0.hrv, $0.resting) = (40, 58)
             $0.night = night(0, bed: 2, wake: 6.5, asleep: 4)
         }
-        #expect(row.ready! < 38)
+        #expect(row.ready! < 37)
         #expect(row.band == "Rest" && row.loadFrom == 0)
     }
 
-    @Test func aSickNightLosesPointsForItsWristTemperature() {
-        func sick(_ wrist: Double?) -> Double {
-            judged {
-                ($0.hrv, $0.resting, $0.breathing, $0.wrist) = (47, 56, 15.5, wrist)
-            }.ready!
-        }
-        #expect(sick(36) < 38)
-        // The first half degree is free, then 20 points a degree, up to 20. Both ways count.
-        #expect(sick(34.9) == sick(nil))
-        #expect(abs(sick(nil) - sick(35.5) - 10) <= 1)
-        #expect(abs(sick(nil) - sick(33.5) - 10) <= 1)
-        #expect(abs(sick(nil) - sick(38) - 20) <= 1)
+    @Test func heartRateVariabilityCountsMost() {
+        let usual = judged().ready!
+        #expect(usual - judged { $0.hrv = 42 }.ready! > 3 * (usual - judged { $0.resting = 59 }.ready!))
     }
 
     @Test func breathingCountsAgainstBothWays() {
@@ -194,29 +199,101 @@ private func load(_ log: TrainingLog = TrainingLog(age: 40), _ change: (inout Bo
         #expect(judged { $0.breathing = 12 }.ready! < usual)
     }
 
-    @Test func aMissingReadingLeavesItsWeightToTheOthersButNotWithoutHeartRateVariability() {
+    @Test func wristTemperatureIsNotInTheNumber() {
+        let usual = judged()
+        for wrist: Double? in [nil, 33, 36, 38] {
+            let row = judged { $0.wrist = wrist }
+            #expect(row.ready == usual.ready && row.points == usual.points)
+        }
+    }
+
+    @Test func anUnusualWristOrBreathingWarnsAndNamesTheReading() {
+        #expect(judged { ($0.wrist, $0.breathing) = (34.6, 14.3) }.warnings == nil)
+        let warm = judged { $0.wrist = 35.4 }
+        #expect(warm.warnings == [.init(id: "wrist", diff: 0.9)] && warm.warnings?.first?.short == "Wrist temp up")
+        #expect(judged { $0.wrist = 33.5 }.warnings?.first?.short == "Wrist temp down")
+        let both = judged { ($0.wrist, $0.breathing) = (35.4, 16) }
+        #expect(both.warnings?.map(\.short) == ["Wrist temp up", "Breathing up"])
+        // Far in spreads but not in itself: a very even month would make a tenth of a degree look like much.
+        #expect(judged(before: { $1.wrist = 34.5 }) { $0.wrist = 34.9 }.warnings == nil)
+        // Far in itself but not in spreads: his wrist often moves that much.
+        let uneven = judged(before: { $1.wrist = $0 % 2 == 0 ? 34 : 35 }) { $0.wrist = 35.4 }
+        #expect(uneven.warnings == nil)
+        // It does not wait for Ready.
+        let without = judged { ($0.hrv, $0.hrvReadings, $0.wrist) = (nil, nil, 35.4) }
+        #expect(without.ready == nil && without.warnings?.count == 1)
+    }
+
+    @Test func theTrendIsTheLastSevenNightsAgainstThoseBefore() {
+        func trend(_ week: Double) -> BodyScores.Trend? {
+            judged(before: { if $0 > -7 { $1.hrv = week } }) { $0.hrv = week }.trend
+        }
+        #expect(trend(44) == .down && trend(50) == .level && trend(56) == .up)
+        // One low night does not turn it.
+        #expect(judged { $0.hrv = 40 }.trend == .level)
+        // Three weeks low: Ready has got used to it, and the trend still says down.
+        let long = judged(before: { if $0 > -21 { $1.hrv = 40 } }) { $0.hrv = 40 }
+        #expect(long.ready! > 50 && judged(before: { if $0 > -7 { $1.hrv = 40 } }) { $0.hrv = 40 }.trend == .down)
+        #expect(long.trend == .down)
+        // Three nights of the week are too few to say.
+        #expect(judged(before: { if $0 > -5 { ($1.hrv, $1.hrvReadings) = (nil, nil) } }).trend == nil)
+    }
+
+    @Test func aMissingReadingLeavesItsWeightToTheOthers() {
         let row = judged { ($0.resting, $0.breathing, $0.wrist) = (nil, nil, nil) }
-        #expect((50...65).contains(row.ready!))
-        let without = judged { $0.hrv = nil }
-        #expect(without.ready == nil && without.learning == nil && without.band == nil)
+        #expect((60...75).contains(row.ready!))
+    }
+
+    @Test func aNightWithoutHeartRateVariabilityHasNoNumberAndSaysWhy() {
+        let without = judged { ($0.hrv, $0.hrvReadings) = (nil, nil) }
+        #expect(without.ready == nil && without.learning == nil && without.band == nil && without.why == .noHRV)
         #expect(without.sleep != nil)
+        let asleep = judged { $0.night = nil }
+        #expect(asleep.ready == nil && asleep.why == .noSleep)
+    }
+
+    @Test func tooFewReadingsAreMissingAndNotZero() {
+        func ready(_ readings: Int) -> BodyScores.Row { judged { ($0.hrv, $0.hrvReadings) = (50, readings) } }
+        let few = ready(19)
+        #expect(few.hrv == nil && few.hrvReadings == 19 && few.ready == nil && few.why == .fewHRV && few.sleep != nil)
+        #expect(ready(20).ready != nil && ready(20).why == nil)
+        // Such a night counts in no usual either.
+        let past = judged(before: { if $0 == -2 { ($1.hrv, $1.hrvReadings) = (5, 19) } })
+        #expect(abs(past.ready! - judged().ready!) <= 2)
     }
 
     @Test func underSevenNightsItIsStillLearning() {
         let six = judged(nights: 6)
-        #expect(six.ready == nil && six.learning == true && six.band == nil)
+        #expect(six.ready == nil && six.learning == true && six.usualNights == 6 && six.band == nil && six.why == nil)
+        #expect(six.trend == nil)
         let seven = judged(nights: 7)
-        #expect(seven.ready != nil && seven.learning == nil)
+        #expect(seven.ready != nil && seven.learning == nil && seven.usualNights == nil)
+        // Without a reading last night, that is what it says, not that it is learning.
+        let without = judged(nights: 3) { ($0.hrv, $0.hrvReadings) = (nil, nil) }
+        #expect(without.learning == nil && without.why == .noHRV)
     }
 
-    @Test func onlyThe30DaysBeforeCount() {
-        let changed = judged(before: { if $0 < -30 { ($1.hrv, $1.resting) = (90, 40) } })
-        #expect(changed.ready == judged().ready)
+    @Test func recentNightsCountMoreAndOnlySixtyDaysCount() {
+        let changed = judged(nights: 90, before: { if $0 < -60 { ($1.hrv, $1.resting) = (90, 40) } })
+        #expect(changed.ready == judged(nights: 90).ready)
+        // The same ten low nights cost a usual night more when they are the latest ones.
+        let late = judged(before: { if $0 >= -10 { $1.hrv = 40 } })
+        let early = judged(before: { if $0 < -30 { $1.hrv = 40 } })
+        #expect(late.usuals!["hrv"]! < early.usuals!["hrv"]!)
+        #expect(late.ready! > early.ready!)
+    }
+
+    @Test func theWeightedUsualIsTheStudys() {
+        // Worked out by hand: span 3 halves the weight with each step back, so 1/4, 1/2 and 1.
+        let usual = BodyScores.weightedSpread([10, 20, 40], nights: 3, least: 2)!
+        #expect(abs(usual.mean - 30) < 1e-9)
+        #expect(abs(usual.spread - (250.0 * 1.75 / (1.75 * 1.75 - 1.3125)).squareRoot()) < 1e-9)
+        #expect(BodyScores.weightedSpread([10], nights: 21, least: 1) == nil)
     }
 
     @Test func anEvenMonthDoesNotMakeASmallChangeLarge() {
         let row = judged(before: { $1.hrv = 50 }) { $0.hrv = 49 }
-        #expect((40...65).contains(row.ready!))
+        #expect((55...68).contains(row.ready!))
     }
 }
 
@@ -443,7 +520,7 @@ private struct MadeUp {
             record.night!.sleeping = [.init(start: ms(day, bed), end: ms(day, wake))]
             let level = 50 * exp(0.05 * form + 0.09 * bell())
             let readings = (0..<6).map { _ in level * exp(0.25 * bell()) }
-            (record.hrv, record.hrvReadings) = (BodyDays.middle(readings), readings.count)
+            (record.hrv, record.hrvReadings) = (readings.reduce(0, +) / 6, 60)
             record.breathing = 14 + 0.4 * bell()
             record.wrist = 34.5 + 0.2 * bell()
             let low = 50 - 0.8 * form + 1.2 * bell()
@@ -460,7 +537,7 @@ private struct MadeUp {
 }
 
 @Suite struct BandTests {
-    @Test func overAMadeUpYearAboutHalfTheDaysSayGoAndOneInTenRest() {
+    @Test func overAMadeUpYearAboutSevenDaysInTenSayGoAndUnderOneInTenRest() {
         var counts: [String: Int] = [:]
         for seed in 1...3 as ClosedRange<UInt64> {
             var made = MadeUp(seed)
@@ -471,9 +548,9 @@ private struct MadeUp {
             for row in rows { counts[row.band!, default: 0] += 1 }
         }
         let share = counts.mapValues { Double($0) / (3 * 365) }
-        #expect((0.45...0.6).contains(share["Go"]!), "\(share)")
-        #expect((0.3...0.45).contains(share["Ease off"]!), "\(share)")
-        #expect((0.07...0.13).contains(share["Rest"]!), "\(share)")
+        #expect((0.6...0.75).contains(share["Go"]!), "\(share)")
+        #expect((0.2...0.35).contains(share["Ease off"]!), "\(share)")
+        #expect((0.05...0.13).contains(share["Rest"]!), "\(share)")
     }
 
     /// Day 0 after a month in which every other day had an hour at this heart rate.
@@ -511,54 +588,15 @@ private struct MadeUp {
 }
 
 @Suite struct VariabilityTests {
-    private func ready(_ hrv: Double, _ readings: Int = 5) -> BodyScores.Row {
-        judged { ($0.hrv, $0.hrvReadings) = (hrv, readings) }
-    }
-
-    @Test func oneOddReadingBarelyMovesReady() {
-        let night = [46.0, 48, 50, 51, 53, 55]
-        func ready(_ readings: [Double]) -> Double {
-            var read = BodyDays.Readings()
-            read.sleep = [.init(start: date(0, -1), end: date(0, 7), stage: .core, source: "com.apple.health.made-up")]
-            read.hrv = readings.enumerated().map { n, value in
-                let at = date(0, Double(n))
-                return .init(start: at, end: at.addingTimeInterval(60), value: value, source: "com.apple.health.made-up")
-            }
-            let made = BodyDays.days(read, in: today..<date(1), calendar: calendar)[0]
-            #expect(made.hrvReadings == readings.count)
-            return judged { ($0.hrv, $0.hrvReadings) = (made.hrv, made.hrvReadings) }.ready!
+    @Test func theNightsIsTheMeanOfItsReadingsWithTheirCount() {
+        var read = BodyDays.Readings()
+        read.sleep = [.init(start: date(0, -1), end: date(0, 7), stage: .core, source: "com.apple.health.made-up")]
+        read.hrv = [40.0, 42, 44, 70].enumerated().map { n, value in
+            let at = date(0, Double(n))
+            return .init(start: at, end: at.addingTimeInterval(60), value: value, source: "com.apple.health.made-up")
         }
-        let plain = ready(night)
-        for odd in [10.0, 20, 120, 250] {
-            for n in night.indices {
-                var readings = night
-                readings[n] = odd
-                #expect(abs(ready(readings) - plain) <= 4)
-            }
-        }
-    }
-
-    @Test func tooFewReadingsAreMissingAndNotZero() {
-        let two = ready(50, 2)
-        #expect(two.hrv == nil && two.hrvReadings == 2 && two.ready == nil && two.sleep != nil)
-        #expect(ready(50, 3).ready != nil)
-        // Such a night counts in no mean either.
-        let few = judged(before: { if $0 == -2 { ($1.hrv, $1.hrvReadings) = (5, 2) } })
-        #expect(abs(few.ready! - ready(50).ready!) <= 1)
-    }
-
-    @Test func theLastWeekCountsWithLastNight() {
-        let lowWeek = judged(before: { if $0 > -7 { $1.hrv = 42 } })
-        #expect(lowWeek.ready! < judged().ready! - 3)
-        // A low night after a usual week costs less than one after a low week.
-        #expect(ready(42).ready! > judged(before: { if $0 > -7 { $1.hrv = 42 } }) { $0.hrv = 42 }.ready!)
-    }
-
-    @Test func theLogMakesHalfAndDoubleTheSameSize() {
-        var tuned = settings
-        (tuned.ready.hrvLastNightShare, tuned.ready.leastSpread.hrv, tuned.ready.curveStart) = (1, 1, 0)
-        func ready(_ hrv: Double) -> Double { judged(tuned, before: { $1.hrv = 50 }) { $0.hrv = hrv }.ready! }
-        #expect(abs((ready(100) - ready(50)) - (ready(50) - ready(25))) <= 1)
+        let made = BodyDays.days(read, in: today..<date(1), calendar: calendar)[0]
+        #expect(made.hrv == 49 && made.hrvReadings == 4)
     }
 }
 

@@ -81,7 +81,9 @@ private struct CountdownScreen: View {
                 (Text("Next: \(next.name)\(next.amount.isEmpty ? "" : ", ")").foregroundStyle(look.muted)
                     + Text(next.amount).font(Type.sans(12, .bold)).foregroundStyle(look.text))
                     .font(Type.sans(12))
-                    .lineLimit(1).minimumScaleFactor(0.75)
+                    // Cut in the middle: the weight and reps at the end stay.
+                    .lineLimit(2).truncationMode(.middle).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 16).padding(.top, 11)
             }
             Spacer(minLength: 0)
@@ -112,7 +114,7 @@ private struct GoScreen: View {
                     Text("\(step.warmup ? "Warm-up" : "Set") \(step.index + 1) of \(count)")
                         .font(Type.sans(15, .bold)).frame(height: 20).padding(.top, 2)
                     Text(amount.isEmpty ? exercise.name : "\(exercise.name), \(amount)").font(Type.sans(13))
-                        .lineLimit(2).minimumScaleFactor(0.8)
+                        .lineLimit(3).truncationMode(.middle)
                 }
             }
             .foregroundStyle(Color.ink)
@@ -145,7 +147,8 @@ private struct WristDownScreen: View {
                 .frame(height: 14).padding(.horizontal, 21).padding(.top, Screen.top)
             Spacer()
             Text(time).display(58).lineLimit(1).minimumScaleFactor(0.7).frame(height: 62)
-            Text(next).font(Type.sans(13)).lineLimit(1).minimumScaleFactor(0.7).padding(.top, 5)
+            Text(next).font(Type.sans(13)).lineLimit(2).multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true).padding(.top, 5)
             Spacer()
         }
         .foregroundStyle(Color.dim)

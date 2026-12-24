@@ -45,6 +45,10 @@ public struct BodyFace: Equatable, Sendable {
     public let restingDaily: Bool
     /// Only for today's Ready.
     public let band: Band?
+    /// "7-day HRV up", beside today's Ready. Nil with too few nights to say.
+    public let trend: String?
+    /// Today's readings that are far from usual, such as "Wrist temp up". Nil when none is.
+    public let warning: String?
     public let block: Block
 
     public init(_ body: PackBody?, at date: Date, timeZone: TimeZone = .current) {
@@ -60,6 +64,9 @@ public struct BodyFace: Equatable, Sendable {
 
         let now = body?.ready.flatMap { $0.day < today ? nil : $0 }
         band = now?.band.flatMap(Band.init)
+        trend = body?.off == true ? nil : now?.trend.map { "7-day HRV \($0)" }
+        let far = body.flatMap { $0.off == true || $0.day < today ? nil : $0.warnings } ?? []
+        warning = far.isEmpty ? nil : far.map(\.short).joined(separator: ", ")
         block =
             if body?.off == true {
                 Block(title: "Scores are off", line: "Turn on Show Body on your iPhone.")
@@ -71,11 +78,20 @@ public struct BodyFace: Equatable, Sendable {
                 // Opened today, and Apple Health has nothing: opening it again would not help.
                 Block(title: "No readings yet", line: "Wear your watch to bed.")
             } else if let body, body.day >= today {
-                Block(title: "No Ready today", line: "Needs last night’s readings.")
+                Block(title: "No Ready today", line: Self.why(body.why))
             } else {
                 // The phone has not been opened today, or never.
                 Block(title: body == nil ? "No scores yet" : "No Ready today", line: "Open mTOR on your iPhone.")
             }
+    }
+
+    private static func why(_ why: String?) -> String {
+        switch why.flatMap(BodyScores.Why.init) {
+        case .noSleep: "No sleep was recorded."
+        case .noHRV: "No variability readings."
+        case .fewHRV: "Too few variability readings."
+        case nil: "Needs last night’s readings."
+        }
     }
 
     /// 6 is "6" and 6.5 is "6.5".
@@ -121,7 +137,9 @@ public struct BodyFace: Equatable, Sendable {
             .joined(separator: ". ")
     }
 
-    public var readyWords: String { Self.words("Ready", ready, band?.rawValue) }
+    public var readyWords: String {
+        [Self.words("Ready", ready, band?.rawValue), trend].compactMap { $0 }.joined(separator: ", ")
+    }
     public var loadWords: String { Self.words("Load", load, nil) }
     public var sleepWords: String { Self.words("Sleep", sleep, nil) }
 

@@ -24,13 +24,17 @@ public enum BodyScores {
         public var sleep, ready, load: Double?
         /// True when the night is there, and too few nights before it to judge it by: "Learning your usual".
         public var learning: Bool?
+        /// While learning, how many nights before it there are.
+        public var usualNights: Int?
+        /// Why there is no Ready, when learning is not why.
+        public var why: Why?
         /// The word of the Ready band, and the Load to aim for.
         public var band: String?
         public var loadFrom, loadTo: Double?
         public var asleep, needed, inBed, bed, wake: Double?
         /// 0 to 100.
         public var onTime: Double?
-        /// Heart rate variability is nil when the night has too few readings of it.
+        /// Heart rate variability (RMSSD, ms) is nil when the night has too few readings of it.
         public var hrv, resting, breathing, wrist: Double?
         public var hrvReadings: Int?
         /// True when there was no heart rate from sleep, so that `resting` is Apple's value for the day.
@@ -40,8 +44,39 @@ public enum BodyScores {
         public var workouts: [Workout] = []
         /// What each reading added to Ready or took from it, in points, against a night where it was usual.
         public var points: [String: Double]?
+        /// The usual each of them was set against, as Ready weighs it.
+        public var usuals: [String: Double]?
+        /// Which way heart rate variability has gone over the last week. Nil with too few nights to say.
+        public var trend: Trend?
+        /// Readings far from usual. They are not in Ready.
+        public var warnings: [Warning]?
 
         init(k: String) { self.k = k }
+    }
+
+    /// Why a day has no Ready.
+    public enum Why: String, Codable, Equatable, Sendable {
+        /// No night's sleep.
+        case noSleep
+        /// Sleep, and no reading of heart rate variability in it.
+        case noHRV
+        /// Some readings, and fewer than it takes.
+        case fewHRV
+    }
+
+    public enum Trend: String, Codable, Equatable, Sendable { case up, level, down }
+
+    /// A reading of the night that is far from usual. It names the reading and says nothing about why.
+    public struct Warning: Codable, Equatable, Sendable {
+        /// "wrist" or "breathing".
+        public var id: String
+        /// The night's value less the usual, degrees C or breaths a minute, to one decimal.
+        public var diff: Double
+
+        public init(id: String, diff: Double) { (self.id, self.diff) = (id, diff) }
+
+        /// The short words of the watch.
+        public var short: String { "\(id == "wrist" ? "Wrist temp" : "Breathing") \(diff > 0 ? "up" : "down")" }
     }
 
     /// The means of the 30 days before a day.
@@ -109,17 +144,22 @@ public enum BodyScores {
         }
         addLoad(to: &rows, records, dates, log, settings)
         for i in rows.indices {
-            guard let night = records[i].night else { continue }
+            guard let night = records[i].night else {
+                rows[i].why = .noSleep
+                continue
+            }
             addSleep(to: &rows, i, night, records, dates, settings, calendar)
+            rows[i].warnings = warnings(i, rows, settings)
             addReady(to: &rows, i, settings.ready, settings.usual)
         }
+        for i in rows.indices { rows[i].trend = trend(i, rows, settings) }
         return Array(rows.suffix(dates.count { $0 >= calendar.startOfDay(for: from) }))
     }
 
-    /// Ready looks at a month of Sleep, Sleep at the Load of the day before, and that Load at a month of its own.
-    /// The month before that gives the oldest of them their resting and top heart rate.
+    /// Ready looks `usualDays` back at Sleep, Sleep at the Load of the day before, and that Load at a month of its
+    /// own, which gives the oldest of them their resting and top heart rate.
     static func first(for day: Date, _ settings: ScoreSettings, _ calendar: Calendar) -> Date {
-        BodyDays.add(-(3 * settings.usual.days + 1), to: day, calendar)
+        BodyDays.add(-(settings.ready.usualDays + settings.usual.days + 1), to: day, calendar)
     }
 
     static func usual(before i: Int, in rows: [Row], _ settings: ScoreSettings) -> Usual {
@@ -127,7 +167,7 @@ public enum BodyScores {
         func mean(_ reading: (Row) -> Double?, _ parts: Double) -> Double? {
             BodyScores.mean(past.compactMap(reading)).map { ($0 * parts).rounded() / parts }
         }
-        let resting = restingBefore(i, in: rows, settings.usual)
+        let resting = restingBefore(i, in: rows, days: settings.usual.days)
         return Usual(
             sleep: mean(\.sleep, 1), ready: mean(\.ready, 1), load: mean(\.load, 10), asleep: mean(\.asleep, 1),
             hrv: mean(\.hrv, 10), resting: BodyScores.mean(resting.values).map { ($0 * 10).rounded() / 10 },
@@ -222,10 +262,8 @@ public enum BodyScores {
 
     /// The resting heart rates day `i` is set against: those from sleep, or Apple's values when its own is one. Apple's
     /// is for the whole day and runs higher, so the two are never compared.
-    static func restingBefore(
-        _ i: Int, in rows: [Row], _ usual: ScoreSettings.Usual
-    ) -> (values: [Double], daily: Bool) {
-        let past = rows[max(0, i - usual.days)..<i]
+    static func restingBefore(_ i: Int, in rows: [Row], days: Int) -> (values: [Double], daily: Bool) {
+        let past = rows[max(0, i - days)..<i]
         let asleep = past.compactMap { $0.restingDaily == true ? nil : $0.resting }
         let daily = rows[i].restingDaily == true || (rows[i].resting == nil && asleep.isEmpty)
         return (daily ? past.compactMap(\.restingOfDay) : asleep, daily)
@@ -256,72 +294,127 @@ public enum BodyScores {
         return nil
     }
 
-    /// How many spreads each reading is on the good side of usual, weighted into one number, then put on 0 to 100 by
-    /// an S curve: a usual night lands near 59, and the ends are hard to reach.
+    /// A mean and spread in which each night counts for less than the one after it, as over `nights` of them: what the
+    /// study behind Ready used (pandas `ewm(span:)`). `values` are oldest first.
+    static func weightedSpread(_ values: [Double], nights: Int, least: Int) -> (mean: Double, spread: Double)? {
+        guard values.count >= max(2, least) else { return nil }
+        let keep = 1 - 2 / Double(nights + 1)
+        var weights: [Double] = []
+        var weight = 1.0
+        for _ in values {
+            weights.append(weight)
+            weight *= keep
+        }
+        weights.reverse()
+        let total = weights.reduce(0, +)
+        let squares = weights.reduce(0) { $0 + $1 * $1 }
+        let mean = zip(weights, values).reduce(0) { $0 + $1.0 * $1.1 } / total
+        let around = zip(weights, values).reduce(0) { $0 + $1.0 * ($1.1 - mean) * ($1.1 - mean) }
+        // Made up for the mean being taken from the same nights.
+        return (mean, (around * total / (total * total - squares)).squareRoot())
+    }
+
+    /// How many spreads each reading of last night is on the good side of its usual, weighted into one number, then
+    /// put on 0 to 100 by an S curve: a usual night lands near 68, and the ends are hard to reach. Without heart rate
+    /// variability there is no number.
     private static func addReady(
         to rows: inout [Row], _ i: Int, _ settings: ScoreSettings.Ready, _ usual: ScoreSettings.Usual
     ) {
-        let past = rows[max(0, i - usual.days)..<i]
-        var waiting = 0.0
-        /// Above zero is above usual.
-        func spreads(_ value: Double?, _ before: [Double], _ part: KeyPath<ScoreSettings.Parts, Double>) -> Double? {
-            guard let value else { return nil }
-            guard let usual = spread(before, usual.leastNights) else {
-                waiting += settings.weights[keyPath: part]
-                return nil
-            }
-            let away = (value - usual.mean) / max(usual.spread, settings.leastSpread[keyPath: part])
-            return min(max(away, -settings.mostSpreadsFromUsual), settings.mostSpreadsFromUsual)
-        }
-        // One night's heart rate variability is noisy, so the last week counts with it. Both are set against single
-        // nights: against past weeks, which differ less, the noise would count in full again.
-        let week = rows[max(0, i - settings.hrvWeekNights + 1)...i].compactMap { $0.hrv.map(log) }
-        let hrv = rows[i].hrv.flatMap { last in
-            mean(week).map { settings.hrvLastNightShare * log(last) + (1 - settings.hrvLastNightShare) * $0 }
-        }
-        let parts: [(value: Double?, weight: Double)] = [
-            (spreads(hrv, past.compactMap { $0.hrv.map(log) }, \.hrv), settings.weights.hrv),
-            (
-                spreads(rows[i].resting, restingBefore(i, in: rows, usual).values, \.resting).map { -$0 },
-                settings.weights.resting
-            ),
-            (spreads(rows[i].sleep, past.compactMap(\.sleep), \.sleep), settings.weights.sleep),
-            (
-                spreads(rows[i].breathing, past.compactMap(\.breathing), \.breathing).map { -abs($0) },
-                settings.weights.breathing
-            ),
-        ]
-        guard let score = weighted(parts), score.known >= settings.leastWeightKnown else {
-            let known = parts.reduce(0) { $0 + ($1.value == nil ? 0 : $1.weight) }
-            if known + waiting >= settings.leastWeightKnown { rows[i].learning = true }
+        guard rows[i].hrv != nil else {
+            rows[i].why = (rows[i].hrvReadings ?? 0) > 0 ? .fewHRV : .noHRV
             return
         }
+        let past = rows[max(0, i - settings.usualDays)..<i]
+        var usuals: [String: Double] = [:]
+        /// Above zero is above usual.
+        func spreads(
+            _ name: String, _ value: Double?, _ before: [Double], least floor: (Double) -> Double
+        ) -> Double? {
+            guard let value,
+                let usual = weightedSpread(before, nights: settings.usualNights, least: usual.leastNights)
+            else { return nil }
+            usuals[name] = usual.mean
+            let away = (value - usual.mean) / max(usual.spread, floor(usual.mean))
+            return min(max(away, -settings.mostSpreadsFromUsual), settings.mostSpreadsFromUsual)
+        }
+        let least = settings.leastSpread
+        let nights = past.compactMap(\.hrv)
+        guard let hrv = spreads("hrv", rows[i].hrv, nights, least: { least.hrv * $0 }) else {
+            (rows[i].learning, rows[i].usualNights) = (true, nights.count)
+            return
+        }
+        let parts: [(name: String, value: Double?, weight: Double)] = [
+            ("hrv", hrv, settings.weights.hrv),
+            (
+                "resting",
+                spreads(
+                    "resting", rows[i].resting, restingBefore(i, in: rows, days: settings.usualDays).values,
+                    least: { _ in least.resting }
+                ).map { -$0 }, settings.weights.resting
+            ),
+            (
+                "sleep", spreads("sleep", rows[i].sleep, past.compactMap(\.sleep), least: { _ in least.sleep }),
+                settings.weights.sleep
+            ),
+            (
+                "breathing",
+                spreads(
+                    "breathing", rows[i].breathing, past.compactMap(\.breathing), least: { _ in least.breathing }
+                ).map { -abs($0) }, settings.weights.breathing
+            ),
+        ]
+        guard let score = weighted(parts.map { ($0.value, $0.weight) }) else { return }
         func curve(_ value: Double) -> Double {
             100 / (1 + exp(-(settings.curveSteepness * value + settings.curveStart)))
         }
-        var ready = curve(score.value)
+        let ready = curve(score.value)
         // Each reading gets its share of the way from a usual night to this one, so the shares add up to it.
         let usualNight = curve(0)
         let perSpread =
             abs(score.value) > 1e-9
             ? (ready - usualNight) / score.value : settings.curveSteepness * usualNight * (1 - usualNight / 100)
         var points: [String: Double] = [:]
-        for (name, part) in zip(["hrv", "resting", "sleep", "breathing"], parts) {
-            if let value = part.value { points[name] = perSpread * value * part.weight / score.known }
+        for part in parts {
+            if let value = part.value { points[part.name] = perSpread * value * part.weight / score.known }
         }
-        if let wrist = rows[i].wrist, let usual = spread(past.compactMap(\.wrist), usual.leastNights) {
-            let past = max(0, abs(wrist - usual.mean) - settings.wristFreeDegrees)
-            let taken = min(past * settings.wristPointsPerDegree, settings.wristMostPoints)
-            ready -= taken
-            points["wrist"] = -taken
-        }
-        rows[i].points = points
-        ready = max(0, ready).rounded()
-        rows[i].ready = ready
-        if let band = settings.bands.first(where: { ready >= Double($0.from) }) {
-            let aim = aim(band, past.compactMap(\.load), settings, usual.leastNights)
+        (rows[i].points, rows[i].usuals) = (points, usuals)
+        let shown = ready.rounded()
+        rows[i].ready = shown
+        if let band = settings.bands.first(where: { shown >= Double($0.from) }) {
+            let loads = rows[max(0, i - usual.days)..<i].compactMap(\.load)
+            let aim = aim(band, loads, settings, usual.leastNights)
             (rows[i].band, rows[i].loadFrom, rows[i].loadTo) = (band.word, aim?.from, aim?.to)
         }
+    }
+
+    /// The last week of heart rate variability against the nights before that week. The earlier ones are not weighted:
+    /// Ready's own usual gets used to a long low stretch, and this is there to still show it.
+    private static func trend(_ i: Int, _ rows: [Row], _ all: ScoreSettings) -> Trend? {
+        let settings = all.ready.trend
+        let start = max(0, i - settings.nights + 1)
+        let week = rows[start...i].compactMap(\.hrv)
+        let before = rows[max(0, i - all.ready.usualDays)..<start].compactMap(\.hrv)
+        guard week.count >= settings.leastNights, let last = mean(week),
+            let usual = spread(before, all.usual.leastNights)
+        else { return nil }
+        let step = settings.spreads * max(usual.spread, all.ready.leastSpread.hrv * usual.mean)
+        return last - usual.mean > step ? .up : usual.mean - last > step ? .down : .level
+    }
+
+    private static func warnings(_ i: Int, _ rows: [Row], _ all: ScoreSettings) -> [Warning]? {
+        let settings = all.warning
+        let past = rows[max(0, i - all.usual.days)..<i]
+        let found = [
+            ("wrist", \Row.wrist, settings.wristDegrees), ("breathing", \Row.breathing, settings.breaths),
+        ].compactMap { name, reading, least -> Warning? in
+            guard let value = rows[i][keyPath: reading],
+                let usual = spread(past.compactMap { $0[keyPath: reading] }, all.usual.leastNights)
+            else { return nil }
+            // As both are shown, so that the difference adds up.
+            let diff = ((value - usual.mean) * 10).rounded() / 10
+            return abs(diff) > least && abs(diff) > settings.spreads * usual.spread ? Warning(id: name, diff: diff) : nil
+        }
+        return found.isEmpty ? nil : found
     }
 
     // MARK: Load

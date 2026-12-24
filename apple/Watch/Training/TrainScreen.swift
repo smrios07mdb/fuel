@@ -41,58 +41,21 @@ struct TrainScreen: View {
         let sets = workout.exercises.map { exercise in
             started ? training.lines(exercise).count(where: \.done) : watch.done(exercise, in: workout).count
         }
-        let rows = waiting > 0 ? 2 : 3
-        let more = workout.exercises.count - rows
+        let usual = waiting > 0 ? 2 : 3
+        func plan(rows: Int, titleLines: Int) -> some View {
+            self.plan(
+                workout, training, sets: sets, waiting: waiting, rows: rows,
+                more: waiting == 0 || rows < usual ? workout.exercises.count - rows : 0, titleLines: titleLines)
+        }
         return VStack(alignment: .leading, spacing: 0) {
             TopRow(label: "TODAY")
-            Group {
-                Text(workout.name).display(24).foregroundStyle(look.text)
-                    .lineLimit(1).minimumScaleFactor(0.6)
-                    .frame(height: 28).padding(.top, 6)
-                Text(about(workout, done: sets.reduce(0, +)))
-                    .font(Type.sans(12)).foregroundStyle(look.muted)
-                    .lineLimit(1).minimumScaleFactor(0.8)
-                    .frame(height: 15).padding(.top, 1)
-                if waiting > 0 {
-                    HStack(spacing: 5) {
-                        Chip(words: "NOT SYNCED YET", fill: .sun)
-                        Text(waiting == 1 ? "1 workout" : "\(waiting) workouts")
-                            .font(Type.sans(11)).foregroundStyle(look.muted).lineLimit(1)
-                    }
-                    .frame(height: 16).padding(.top, 5)
-                }
-                DashedLine().padding(.top, 5)
-                ForEach(Array(workout.exercises.prefix(rows).enumerated()), id: \.element.slot) { index, exercise in
-                    HStack(spacing: 6) {
-                        Text(exercise.name).font(Type.sans(12, .medium)).foregroundStyle(look.text)
-                        Spacer(minLength: 0)
-                        Text(state(exercise, done: sets[index], in: workout, training)).label()
-                            .foregroundStyle(look.muted).fixedSize()
-                    }
-                    .lineLimit(1)
-                    .frame(height: 25)
-                    DashedLine()
-                }
+            // The first of these that fits above Start. A long name takes a second line and leaves room for
+            // fewer rows.
+            ViewThatFits(in: .vertical) {
+                ForEach((1...usual).reversed(), id: \.self) { plan(rows: $0, titleLines: 2) }
+                plan(rows: 1, titleLines: 1)
             }
-            .padding(.horizontal, 16)
-            HStack(spacing: 0) {
-                if waiting == 0 && more > 0 {
-                    Text("+ \(more) more").label().foregroundStyle(look.muted)
-                }
-                Spacer(minLength: 0)
-                if !started && training.days.count > 1 {
-                    Button {
-                        picking = true
-                    } label: {
-                        Text("OTHER DAY").label(medium: true).foregroundStyle(look.text)
-                            .frame(height: 38).padding(.leading, 20)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(.horizontal, 16)
-            .frame(maxHeight: .infinity)
+            .frame(minHeight: 0, maxHeight: .infinity, alignment: .top)
             Button(started || sets.contains { $0 > 0 } ? "Continue" : "Start") {
                 if !started {
                     training.close()
@@ -107,6 +70,69 @@ struct TrainScreen: View {
             .handGestureShortcut(.primaryAction, isEnabled: shown)
             .padding(.horizontal, Screen.side)
             .padding(.bottom, 13)
+        }
+    }
+
+    /// Everything between the top row and Start, with so many exercises in it.
+    private func plan(
+        _ workout: Pack.Workout, _ training: WorkoutStore, sets: [Int], waiting: Int, rows: Int, more: Int,
+        titleLines: Int
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Group {
+                Text(workout.name).display(24).foregroundStyle(look.text)
+                    .lineLimit(titleLines).minimumScaleFactor(0.6)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 5)
+                Text(about(workout, done: sets.reduce(0, +)))
+                    .font(Type.sans(12)).foregroundStyle(look.muted)
+                    .lineLimit(1).minimumScaleFactor(0.8)
+                    .frame(height: 15).padding(.top, 1)
+                if waiting > 0 {
+                    HStack(spacing: 5) {
+                        Chip(words: "NOT SYNCED YET", fill: .sun)
+                        Text(waiting == 1 ? "1 workout" : "\(waiting) workouts")
+                            .font(Type.sans(11)).foregroundStyle(look.muted).lineLimit(1)
+                    }
+                    .frame(height: 16).padding(.top, 5)
+                }
+                DashedLine().padding(.top, 5)
+                ForEach(Array(workout.exercises.prefix(rows).enumerated()), id: \.element.slot) { index, exercise in
+                    // The row is 25 high or as high as its name. `frame(minHeight:)` would let a second line
+                    // count as none, and too many rows would seem to fit.
+                    ZStack {
+                        Color.clear.frame(height: 25)
+                        HStack(spacing: 6) {
+                            Text(exercise.name).font(Type.sans(12, .medium)).foregroundStyle(look.text)
+                                .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: 0)
+                            Text(state(exercise, done: sets[index], in: workout, training)).label()
+                                .foregroundStyle(look.muted).lineLimit(1).fixedSize()
+                        }
+                        .padding(.vertical, 2)
+                    }
+                    DashedLine()
+                }
+            }
+            .padding(.horizontal, 16)
+            HStack(spacing: 0) {
+                if more > 0 {
+                    Text("+ \(more) more").label().foregroundStyle(look.muted)
+                }
+                Spacer(minLength: 0)
+                if training.session?.start == nil && training.days.count > 1 {
+                    Button {
+                        picking = true
+                    } label: {
+                        Text("OTHER DAY").label(medium: true).foregroundStyle(look.text)
+                            .frame(height: 38).padding(.leading, 20)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 16)
+            .frame(maxHeight: .infinity)
         }
     }
 

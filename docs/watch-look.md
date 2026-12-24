@@ -1,5 +1,7 @@
 # Watch look
 
+The set screen's buttons, the rest screen, the exercise list, More, changing a set, ending a workout, Today's list and Swap now follow `docs/watch-flows.md`. Where the two differ on those screens, that file wins.
+
 The look of mTOR on the Apple Watch. Sergio approved the five new screens on Dec 23, 2026 at 7:33 AM Eastern: food, meal logged with Undo, log weight, the Look switch with the waiting line, and the watch face. He approved the workout screens earlier (pull request 18). Building tasks copy this file and the pictures in `docs/watch/`. They do not invent a look. Every meal, exercise and number in the pictures is made up.
 
 Screens 4 to 7, the phone-away screens and the other workout screens are the design in `docs/watch-design.md`, unchanged: their pictures are the same files as in `docs/watch-design/`. Screens 1 to 3, 8 and 9 are new and follow the same rules. This file calls the app mTOR. The phone look in `docs/look.md` stays light only.
@@ -136,12 +138,14 @@ Nothing you tap is under 44 points high, with one exception: the exercise list r
 | Set bars (set, superset, warm-up) | 5 high, 4 apart, pill ends; about 164 across in all, split evenly; not tapped |
 | Rest ring | about 115 across; stroke about 11 |
 | Start set, Try again, End workout | 44 high, full width, pill |
-| Exercise list rows | 35 apart; the current row's highlight is 33 high |
+| Exercise list rows | 35 apart; the current row's highlight is 33 high. That is the smallest: a name on two lines makes its row higher |
 | More tiles | about 61 high, two by two, 6 apart |
 | Lime tick circle (Meal logged) | 34 across; not tapped |
 | Top row | 14 high: label left, heart rate chip in the middle during a workout, time right |
 
 The Today list shows three exercises and "+ 3 more". With the sync chip it shows two and no "more" line.
+
+A long name takes a second line rather than smaller text, on every workout screen. Today then shows fewer exercises, as many as fit above the button, and counts the rest in "+ N more". A label in the top row that is a name and does not fit is shown whole right under it: as the first line of what scrolls, or above the tiles on More, on two lines at most.
 
 ## Words
 

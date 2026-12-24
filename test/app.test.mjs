@@ -2610,6 +2610,66 @@ test('a pull request that edits only a file under docs that a test reads still r
   for (const path of used) assert.ok(workflow.includes(`\n      - ${path}\n`), path);
 });
 
+// docs/watch-flows.md: the watch workout flows that building tasks copy.
+const flows = read('docs/watch-flows.md'), watchSync = read('docs/watch-sync.md');
+const flowsSection = name => flows.split(`\n## ${name}\n`)[1].split('\n## ')[0];
+
+test('docs/watch-flows.md has a dot for every page the watch app has', () => {
+  const pages = [...read('apple/Watch/FuelWatchApp.swift').matchAll(/\.tag\(Page\.(\w+)\)/g)]
+    .map(m => m[1][0].toUpperCase() + m[1].slice(1));
+  const count = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six'][pages.length];
+  const names = pages.slice(0, -1).join(', ') + ' and ' + pages.at(-1);
+  assert.ok(flows.includes(`${count} dots at the foot of each page show ${names},`), `${count} dots: ${names}`);
+});
+
+test('docs/watch-flows.md gives Skip warm-up a place now that More is gone', () => {
+  assert.match(flowsSection('What this replaces'), /\| More,.*Skip warm-up.*sit in the opened exercise/);
+  assert.match(flows, /While he is on a warm-up set, the opened current exercise has "Skip warm-up"/);
+});
+
+test('a swap on the watch never takes a done set back or leaves one out of view', () => {
+  assert.match(flows, /It shows only while no working set of the exercise is done/);
+  assert.match(flowsSection('5. Swap an exercise'), /"Swap" sits in every opened exercise that has no set done/);
+  assert.match(watchSync, /The watch offers Swap only for an exercise with no set done/);
+  assert.ok(!watchSync.includes('The watch has no Swap'));
+});
+
+test('Don’t save takes back what this session logged, numbers and all, and no set done before it', () => {
+  const end = flowsSection('3. End a workout');
+  assert.match(end, /`undo` for every `skip` entry it made since Start, and for every `set` entry of a set that was to do at Start/);
+  assert.match(end, /A set that was done before Start.*stays as he last left it/);
+  assert.match(watchSync, /Don't save sends `undo` for every `skip` entry made since Start/);
+  assert.match(watchSync, /An `undo` of a `set` also clears that set's numbers when the watch's own `unset` came after it/);
+});
+
+test('docs/watch-flows.md says where Skip and Undo skip leave him', () => {
+  for (const row of ['"Skip" on the one he is on', '"Skip" on another', '"Skip" on the last exercise with a set to do',
+    '"Undo skip" on the one he was on when he skipped it', '"Undo skip" on another'])
+    assert.ok(flows.includes(`\n| ${row} | `), row);
+  assert.match(flows, /\| "Skip" on the last exercise with a set to do \| The end screen opens/);
+});
+
+test('the swapped state keeps the 14 point floor of docs/watch-flows.md', () => {
+  const line = flowsSection('5. Swap an exercise').split('\n').find(l => l.startsWith('The "SWAPPED" chip'));
+  const sizes = [...line.matchAll(/DM (?:Sans|Mono) \d00, (\d+)/g)].map(m => +m[1]);
+  assert.equal(sizes.length, 2);
+  assert.ok(sizes.every(size => size >= 14), line);
+});
+
+test('docs/watch-flows.md gives the rest line its unit and marks what Sergio has not approved', () => {
+  assert.ok(flows.includes('"Set 2: 185 lb × 8"'));
+  assert.match(flows, /Besides logging a set with Done, only these move him: "Go to this exercise", a swap, "Skip"/);
+  assert.match(flows, /no workout screen leads to Food, Weight, Body or Settings until the workout ends/);
+  assert.match(flowsSection('Not yet asked of Sergio'), /Swap is hidden once a set of the exercise is done/);
+});
+
+test('the older watch designs send the set screen and the rest screen to docs/watch-flows.md', () => {
+  for (const path of ['docs/watch-design.md', 'docs/watch-look.md']) {
+    const pointer = read(path).split('\n').find(l => l.includes('docs/watch-flows.md'));
+    assert.match(pointer, /set screen's buttons, the rest screen,/, path);
+  }
+});
+
 // docs/body.md: the Body design, and the script that drew its pictures.
 const bodyPage = read('docs/body.md');
 const bodySection = title => bodyPage.split('\n## ' + title + '\n')[1].split('\n## ')[0];
@@ -2628,11 +2688,12 @@ function drawBody() {
   return bodyScreens;
 }
 
-test('the Ready picture takes points off for wrist temperature only past the limit in docs/body.md', () => {
-  const limit = Number(bodyPage.match(/Wrist temperature more than ([\d.]+) degrees C from usual takes points off/)[1]);
-  const [, degrees, points] = drawBody().Ready.match(/>Wrist temperature<\/div>.*?>([+-][\d.]+)°<\/span><span class="chip"[^>]*>([+-]?\d+)</);
-  assert.ok(Number(points) < 0, points);
-  assert.ok(Math.abs(Number(degrees)) > limit, `${degrees} takes ${points}, but the limit is ${limit}`);
+test('the Ready picture has no wrist temperature in the number, as docs/body.md says', () => {
+  assert.match(bodyPage, /## The three scores[\s\S]*?No number without enough heart rate variability readings/);
+  assert.match(bodyPage, /\*\*Beside Ready, and not in it\*\*[\s\S]*?wrist temperature or breathing rate/);
+  const ready = drawBody().Ready;
+  assert.doesNotMatch(ready, /Wrist temperature/);
+  for (const bar of ['Heart rate variability', 'Resting heart rate', 'Sleep', 'Breathing rate']) assert.match(ready, new RegExp(`>${bar}</div>`));
 });
 
 test('the watch Body block and face word in docs/body.md take the Ready band colour, readable as text', () => {
@@ -3277,6 +3338,15 @@ test('nothing is added while data is being replaced, so the watch’s entries ar
   await replace(app);
   assert.equal(app.json('entries(today())').length, 1);
   assert.deepEqual(phone.inbox, []);
+});
+
+test('undoing every watch entry of a set, its change too, leaves no numbers behind', async () => {
+  const phone = phoneInbox(), app = await watchWithProgram(phone);
+  arrive(app, phone, setEntry('c1', '2020-03-02', '18:00', {}, 40, 3));
+  arrive(app, phone, setEntry('c2', '2020-03-02', '18:01', {}, 45, 4));
+  const undo = (id, of) => entryOf(id, '2020-03-02', '18:05', 'undo', { of });
+  arrive(app, phone, undo('c3', 'c1'), undo('c4', 'c2'));
+  assert.deepEqual(sets(app).map(x => [x.done, x.weight, x.reps]), [[false, null, null]]);
 });
 
 test('a set ticked on the phone after the watch unticked it stands when the older watch set arrives', async () => {
@@ -4170,7 +4240,7 @@ test('Body shows the three dials, the chips and today’s sentence for each Read
   const { app, phone, k } = await openBody();
   assert.deepEqual(phone.asked, [k]);
   const seen = words(app.screen());
-  assert.match(seen, /84 % SLEEP 7:42 h 72 % READY GO 6\.3 LOAD of 10/);
+  assert.match(seen, /84 % SLEEP 7:42 h 72 % READY GO HRV level 7 nights 6\.3 LOAD of 10/);
   assert.match(seen, /Ready is 9 above your usual\. A hard session fits today: aim for Load 6 to 8\./);
   assert.match(app.screen(), /<span class="chip lime">GO</);
 
@@ -4179,9 +4249,33 @@ test('Body shows the three dials, the chips and today’s sentence for each Read
   assert.match(app.screen(), /<span class="chip sun">EASE OFF</);
   assert.match(say({ ready: 31, readyDiff: 0, band: 'Rest', loadFrom: 0, loadTo: 4 }), /Ready is at your usual\. Rest today: keep Load under 4\./);
   assert.match(app.screen(), /<span class="chip coral">REST</);
-  assert.match(say({ ready: undefined, band: undefined, readyDiff: undefined }), /No Ready today: last night has too few heart rate variability readings/);
+  const none = more => say({ ready: undefined, band: undefined, readyDiff: undefined, ...more });
+  assert.match(none({ why: 'noHRV' }), /No Ready today: last night has no heart rate variability readings\. Wear your watch to bed\./);
+  assert.match(none({ why: 'fewHRV', hrvReadings: 7, hrvNeeded: 20 }), /No Ready today: last night has 7 heart rate variability readings, and it takes 20\./);
+  assert.match(none({ why: 'fewHRV', hrvReadings: 1, hrvNeeded: 20 }), /last night has 1 heart rate variability reading, and/);
+  assert.match(none({ why: 'noSleep' }), /No Ready today: no sleep was recorded last night\./);
+  // A day with no number has no trend beside it.
+  assert.doesNotMatch(none({ why: 'noHRV', trend: 'down' }), /7 nights/);
   // Under 7 days of Load there is no range yet.
   assert.match(say({ readyDiff: 0, loadFrom: undefined, loadTo: undefined }), /Ready is at your usual\. A hard session fits today\. /);
+});
+
+test('the 7 night trend sits beside Ready, and an unusual reading is named without a diagnosis', async () => {
+  const { app, k } = await openBody();
+  const say = more => { app.context.window.fuelBody(JSON.stringify(bodyDay(k, more))); return words(app.screen()); };
+  for (const trend of ['up', 'level', 'down']) {
+    assert.match(say({ trend }), new RegExp(`READY GO HRV ${trend} 7 nights`));
+    assert.match(app.screen(), new RegExp(`heart rate variability ${trend} over 7 nights`));
+  }
+  assert.doesNotMatch(say({ trend: undefined }), /7 nights/);
+  assert.doesNotMatch(say({}), /your usual\.[^.]*temperature/);
+  assert.match(say({ warnings: [{ id: 'wrist', diff: 0.8 }, { id: 'breathing', diff: -1.4 }] }),
+    /Last night your wrist temperature was 0\.8\s°C above your usual\. Last night your breathing rate was 1\.4 a minute below your usual\./);
+  await app.tap('readyOpen');
+  const open = words(app.screen());
+  assert.match(open, /Heart rate variability over 7 nights: level\./);
+  assert.match(open, /wrist temperature was 0\.8\s°C above your usual/);
+  assert.doesNotMatch(open, /Wrist temperature \+/, 'wrist temperature is no part of the number');
 });
 
 test('My day lists sleep, each workout and what was eaten, in time order', async () => {
@@ -4268,8 +4362,8 @@ test('a tap on the Ready dial opens what made it, today’s Load range and tonig
   const seen = words(app.screen());
   assert.match(seen, /Ready 72 % GO 9 above your usual of 63\./);
   assert.match(seen, /last night your usual normal range/);
-  assert.match(seen, /Heart rate variability 62 ms \+7 30 90 Resting heart rate 51 bpm \+2 70 40 Sleep 84% \+1 40% 100% Breathing rate 14\.1 a minute 0 11 17 Wrist temperature \+0\.6° -1 -1\.0° \+1\.0°/);
-  assert.match(seen, /The chips are points against a usual night, which scores 59\. Heart rate variability counts your last 7 nights too\./);
+  assert.match(seen, /Heart rate variability 62 ms \+7 30 90 Resting heart rate 51 bpm \+2 70 40 Sleep 84% \+1 40% 100% Breathing rate 14\.1 a minute 0 11 17/);
+  assert.match(seen, /The chips are points against a usual night, which scores 68\. Ready’s usual leans to recent nights, so it can differ from the usual in Numbers\./);
   assert.doesNotMatch(seen, /Apple’s value for the day/);
   assert.match(seen, /TODAY Aim for Load 6 to 8 0 6\.3 SO FAR 10 .* brought 5\.4\. You are inside the range, so anything more is a choice\./);
   assert.match(seen, /TONIGHT Asleep by 10:50 PM For 7:45 of sleep before your usual 6:45 AM\. Today’s Load adds 10 minutes\./);
@@ -4288,7 +4382,7 @@ test('a tap on the Ready dial opens what made it, today’s Load range and tonig
   assert.match(app.screen(), /class="dials"/);
 });
 
-test('a bar on Ready never starts below zero, and wrist temperature keeps its negative end', async () => {
+test('a bar on Ready never starts below zero', async () => {
   const { app, k } = await openBody();
   const day = bodyDay(k);
   Object.assign(day.parts[0], { value: 22, usual: 20, low: 16, high: 24 });
@@ -4296,7 +4390,6 @@ test('a bar on Ready never starts below zero, and wrist temperature keeps its ne
   await app.tap('readyOpen');
   const seen = words(app.screen());
   assert.match(seen, /Heart rate variability 22 ms \+7 0 50 Resting/);
-  assert.match(seen, /Wrist temperature \+0\.6° -1 -1\.0° \+1\.0°/);
   // the usual sits where 20 is on a scale from 0 to 50
   assert.match(app.screen(), /class="mk below" style="left:calc\(40% - 6px\)"/);
 });
