@@ -30,7 +30,7 @@ extension Color {
     static let sun = Color(hex: 0xFFC736)
     /// The Rest band of Ready.
     static let coral = Color(hex: 0xFF6B5E)
-    /// What is not of today.
+    /// What is still to do, or not of today.
     static let dim = Color(hex: 0x8C84B8)
     static let ink = Color(hex: 0x14102B)
     /// Small labels on lime and pink.

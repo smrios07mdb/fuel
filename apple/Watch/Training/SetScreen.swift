@@ -196,7 +196,3 @@ extension Look {
     /// The dashed outline of anything still to do.
     var toDo: Color { self == .black ? .dim : .ink }
 }
-
-extension Color {
-    static let dim = Color(hex: 0x8C84B8)
-}
