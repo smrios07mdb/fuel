@@ -11,7 +11,8 @@ Changing any of these strands data that is already on the phone or watch. This i
 | --- | --- | --- |
 | iPhone bundle id | `io.github.smrios07mdb.fuel` | a new id is a new app with an empty data folder and new Health permissions |
 | Watch and widget ids | `io.github.smrios07mdb.fuel.watchkitapp`, `io.github.smrios07mdb.fuel.watchkitapp.widget` | same |
-| App group | `group.io.github.smrios07mdb.fuel` | the watch face reads the watch app's data through it |
+| iPhone widget id | `io.github.smrios07mdb.fuel.widget` | same, from the first build that has it |
+| App group | `group.io.github.smrios07mdb.fuel` | the watch face reads the watch app's data through it, and the iPhone widgets read their copy (below) |
 | iCloud container | `iCloud.io.github.smrios07mdb.fuel` | the daily copies of the backup are in it |
 | Signing team | the paid team | another team cannot update the installed app: it must be deleted first, and its data goes with it |
 | Page address in the app | `fuel://app/` | snapshots and kept originals (IndexedDB) belong to this address |
@@ -19,6 +20,7 @@ Changing any of these strands data that is already on the phone or watch. This i
 | Data folder on the phone and watch | `Fuel` | `fuel.json` and the waiting entries are in it |
 | Watch face part kind | `FuelFace` | a new kind drops the part already on the watch face |
 | Watch face part kinds for Body | `FuelHRV`, `FuelReady`, `FuelLoad` | same, from the first build that has them |
+| iPhone widget kinds | `FuelPhoneBody`, `FuelPhoneBodyFood`, `FuelPhoneLarge`, `FuelPhoneReady`, `FuelPhoneFood`, `FuelPhoneLock` | a new kind drops the widget already on the Home Screen or lock screen |
 | File formats | `fuel-backup`, `fuel-program` | old files must keep opening |
 
 The name on screen is mTOR. These keep the old name on purpose.
@@ -64,6 +66,17 @@ While the two sides differ: a new watch app reads an old phone's Load on 0 to 10
 The pack's version stays 1: `body` is a new field, a watch app that does not know it passes over it, and a pack without it is read as before. The version goes up only when an older watch would read a pack wrongly.
 
 The app sends the pack again each time the scores changed: after a read of Apple Health, and after a save, because the minutes of a workout logged in mTOR add to Load. It sends the page's newest pack with the last known `body` at once, then once more if `body` turns out different. The last `body` is kept in `Body/watch.json` on the phone, so a restart does not send a pack without scores. One kept by an older app has no `loadTop`, so it still reads right.
+
+## The copy for the iPhone widgets
+The iPhone widgets are a part of their own and cannot open the phone app's folder. The app group is on the iPhone too, for this copy only. A group on the iPhone and the same group on the watch are two separate folders: nothing crosses between them.
+
+- `fuel.json`, the waiting entries, the readings and their backups stay where they are. Nothing in them moves.
+- `Fuel/widget.json` in the group is a small copy of what the widgets show, and nothing else: today's scores and readings with their day, the two daily targets and what was eaten, with its day. `WidgetRecord.swift` in FuelCore makes and reads it.
+- Only the phone app writes it, whole, and a widget only reads it. Losing it loses nothing: the next save or read of Apple Health makes it again.
+- The food half comes from the page's pack, the scores from the readings, worked out as the Body screen does. The app writes the file only when something in it changed, and then asks the system to redraw the widgets.
+- With Show Body off the scores are taken out of the file at once. After a restart in the background the app does not know yet whether it is on, so the file keeps the last answer in `scores`.
+- It can be read while the phone is locked, once it has been unlocked since it was started, because the lock screen shows it. The readings themselves stay closed. It is left out of the phone's backup.
+- A file the widget cannot read counts as none, and the widget says "Open mTOR".
 
 ## Entry
 ```
