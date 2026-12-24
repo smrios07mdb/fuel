@@ -70,7 +70,11 @@ struct HomeView: View {
         .onOpenURL { url in
             guard url == FaceNumbers.foodLink else { return }
             (page, logged) = (.food, nil)
-            if model.training?.session?.saving == nil { inWorkout = false }
+            guard inWorkout, model.training?.session?.saving == nil else { return }
+            // With no workout left this is the Done screen: clean up as its Close button does, or the next
+            // workout starts with this one's heart rate and kcal.
+            if model.training?.session == nil { model.live.discard() }
+            inWorkout = false
         }
         .onAppear {
             // A restart opens the same workout.
