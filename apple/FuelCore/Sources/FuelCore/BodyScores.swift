@@ -4,8 +4,8 @@ import Foundation
 /// The rules are in `docs/body.md`, the numbers in `scores.json`. The shape of the Ready curve follows
 /// Pulsr (github.com/0xCodez/pulsr, MIT, copyright 2026 Pulsr contributors); none of its code is here.
 public enum BodyScores {
-    /// What the week view's titles call the second score, `ready` in the code and the data. The page has its own in
-    /// `SCORE` in `index.html`, and `test/app.test.mjs` keeps the two the same.
+    /// What the week view's titles, the face parts and the widgets call the second score, `ready` in the code and the
+    /// data. The page has its own in `SCORE` in `index.html`, and `test/app.test.mjs` keeps the two the same.
     public static let name = "ATP"
 
     public struct Workout: Codable, Equatable, Sendable {

@@ -54,8 +54,8 @@ import Testing
         #expect(table.contains("Sleep: average gap 7.0 over 2 days. Ours minus the band's is +3.0 on average."))
         #expect(table.contains("Load: average gap 0.5 over 1 day."))
         // 50 is Ease off and 60 is Go to mTOR, and both are yellow to the old band.
-        #expect(table.contains("Ready: same mTOR band on 0 of 1 day (0%)."))
-        #expect(table.contains("Ready: same colour by the old band's own cut-offs on 1 of 1 day (100%)."))
+        #expect(table.contains("ATP: same mTOR band on 0 of 1 day (0%)."))
+        #expect(table.contains("ATP: same colour by the old band's own cut-offs on 1 of 1 day (100%)."))
     }
 
     @Test func itRefusesACopyWithoutTheLogOrInsideARepositoryAndRunsOutside() throws {

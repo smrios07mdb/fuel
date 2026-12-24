@@ -28,12 +28,12 @@ This file replaces the "iPhone widgets" section of `docs/body.md` and its pictur
 
 | Widget | Size | Holds |
 | --- | --- | --- |
-| A. Body | Medium | Ready circle in the middle on a lighter blob (the nucleus), Tor peeking over it, sticker under it. Left: Sleep, HRV. Right: Load with today's aim on its own line under it, Burn. List this one first. |
+| A. Body | Medium | ATP circle in the middle on a lighter blob (the nucleus), Tor peeking over it, sticker under it. Left: Sleep, HRV. Right: Load with today's aim on its own line under it, Burn. List this one first. |
 | B. Body and food | Medium | The same, with Sleep and Load on the left and kcal left and protein left on the right. |
-| Large | Large | The cell on top: Sleep, Ready and Load circles (Load on 0 to 21 with the lime aim bracket, and the aim under its name), one short line from Tor, the sticker. Under it, on dotted paper, four health cells: HRV, resting heart rate, breathing, burn, each with an up, down or same chip against usual. |
-| Ready | Small | Ready circle top left. Beside it, Tor with the sticker under, neither on the circle; EASE OFF takes two lines. Below, "Ready", Load, and the aim on its own line. |
+| Large | Large | The cell on top: Sleep, ATP and Load circles (Load on 0 to 21 with the lime aim bracket, and the aim under its name), one short line from Tor, the sticker. Under it, on dotted paper, four health cells: HRV, resting heart rate, breathing, burn, each with an up, down or same chip against usual. |
+| ATP | Small | ATP circle top left. Beside it, Tor with the sticker under, neither on the circle; EASE OFF takes two lines. Below, "ATP", Load, and the aim on its own line. |
 | Food left | Small | Dotted paper ground. Kcal left over the striped mitochondrion bar, protein left over the bead chain. |
-| Lock screen | Line, box, circle | iOS draws these in one colour. Line: "Ready 72, Go · Load 4.2". Box: Tor as a line drawing beside four 14 px lines: "Ready 48", "Ease off", "Load 4.2", "aim 10.5–12.5". Circle: the Ready ring and number. |
+| Lock screen | Line, box, circle | iOS draws these in one colour. Line: "ATP 72, Go · Load 4.2". Box: Tor as a line drawing beside four 14 px lines: "ATP 48", "Ease off", "Load 4.2", "aim 10.5–12.5". Circle: the ATP ring and number. |
 
 A tap opens Today. Food left opens Foods.
 

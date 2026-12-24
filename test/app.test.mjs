@@ -2,7 +2,7 @@
 // No dependencies. Run: node --test test/app.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -2837,7 +2837,26 @@ test('the Tor design and its pictures call the score ATP', () => {
 test('VoiceOver reads the Tor part in the same words as the other sizes of its widget', () => {
   // Two names for one score on the watch would leave the part, which shows no word, with a name seen nowhere else.
   assert.match(read('apple/Widget/BodyWidgets.swift'), /TorPart\(tor[\s\S]{0,200}accessibilityLabel\(face\.readyWords\)/);
-  assert.match(bodySection('Watch'), /VoiceOver still says Ready here/);
+  assert.match(bodySection('Watch'), /VoiceOver says "ATP, 72 of 100, Go" here/);
+});
+
+// The second score is shown as "ATP" (CLAUDE.md). The code and the data keep `ready`, in lower case or inside a longer
+// name, so a "Ready" or "READY" of its own in a string is one Sergio would read or hear.
+test('no text shown to the user names the score "Ready"', () => {
+  const bare = /\b(Ready|READY)\b/;
+  const files = ['Phone', 'PhoneWidget', 'Watch', 'Widget', 'Config', 'FuelCore/Sources'].flatMap(dir =>
+    readdirSync(new URL(`../apple/${dir}`, import.meta.url), { recursive: true }).map(file => `apple/${dir}/${file}`));
+  // In Swift only the strings are shown. A comment is passed over whole, so a quote in one starts no string.
+  const strings = path => [...read(path).matchAll(/\/\/.*|\/\*[\s\S]*?\*\/|("""[\s\S]*?"""|"(?:\\.|[^"\\\n])*")/g)]
+    .flatMap(m => (m[1] ? [m[1]] : []));
+  const shown = [
+    ...files.filter(f => f.endsWith('.swift')).flatMap(f => strings(f).map(text => [f, text])),
+    ...[...files.filter(f => /\.(plist|strings|xcstrings)$/.test(f)), 'apple/project.yml'].map(f => [f, read(f)]),
+    ['index.html', html.replace(/\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->|(?<=^|[\s;{}),])\/\/.*$/gm, '')],
+  ];
+  assert.ok(shown.some(([file, text]) => file.endsWith('BodyScores.swift') && text === '"ATP"'), 'the strings are read');
+  assert.deepEqual(shown.filter(([, text]) => bare.test(text))
+    .map(([file, text]) => `${file}: ${text.split('\n').find(line => bare.test(line)).trim()}`), []);
 });
 
 test('docs/body.md judges a day that is still counting against the usual by the same time of day', () => {

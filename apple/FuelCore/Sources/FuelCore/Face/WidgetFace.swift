@@ -188,20 +188,24 @@ public struct WidgetFace: Equatable, Sendable {
     /// The line above the clock.
     public var lockLine: String {
         guard let band else { return Self.open }
-        return "Ready \(ready.text), \(band.rawValue)" + (load == .unknown ? "" : " · Load \(load.text)")
+        return "\(BodyScores.name) \(ready.text), \(band.rawValue)" + (load == .unknown ? "" : " · Load \(load.text)")
     }
 
     /// The lock screen box, a line each.
     public var lockBox: [String] {
         guard let band else { return [Self.open] }
-        return ["Ready \(ready.text)", band.rawValue, load == .unknown ? nil : "Load \(load.text)", aim]
+        return ["\(BodyScores.name) \(ready.text)", band.rawValue, load == .unknown ? nil : "Load \(load.text)", aim]
             .compactMap { $0 }
     }
 
-    /// Ready and Load, read out in place of a drawing.
+    /// "ATP, 72 of 100, Go", read out in place of the ring. Without today's score it is what the ring says instead.
+    public var readyWords: String {
+        band.map { "\(BodyScores.name), \(ready.text) of 100, \($0.rawValue)" } ?? Self.open
+    }
+
+    /// ATP and Load, read out in place of a drawing.
     public var scoreWords: String {
-        guard let band else { return Self.said([Self.open, noScore]) }
-        return Self.said(["Ready \(ready.text)", band.rawValue, loadWords])
+        Self.said(band == nil ? [readyWords, noScore] : [readyWords, loadWords])
     }
 
     private var loadWords: String? {

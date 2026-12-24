@@ -62,7 +62,7 @@ struct BodyWidget: Widget {
             HomeScreen(link: .today) { MediumView(face: entry.face, food: false) } ground: { CellGround() }
         }
         .configurationDisplayName("Body")
-        .description("Ready, with your sleep, HRV, Load and burn.")
+        .description("ATP, with your sleep, HRV, Load and burn.")
         .supportedFamilies([.systemMedium])
         .contentMarginsDisabled()
     }
@@ -74,7 +74,7 @@ struct BodyFoodWidget: Widget {
             HomeScreen(link: .today) { MediumView(face: entry.face, food: true) } ground: { CellGround() }
         }
         .configurationDisplayName("Body and food")
-        .description("Ready, sleep and Load, with the kcal and protein left today.")
+        .description("ATP, sleep and Load, with the kcal and protein left today.")
         .supportedFamilies([.systemMedium])
         .contentMarginsDisabled()
     }
@@ -86,7 +86,7 @@ struct LargeWidget: Widget {
             HomeScreen(link: .today) { LargeView(face: entry.face) } ground: { LargeGround() }
         }
         .configurationDisplayName("Body, large")
-        .description("Sleep, Ready and Load, with four readings against your usual.")
+        .description("Sleep, ATP and Load, with four readings against your usual.")
         .supportedFamilies([.systemLarge])
         .contentMarginsDisabled()
     }
@@ -97,7 +97,7 @@ struct ReadyWidget: Widget {
         StaticConfiguration(kind: WidgetFace.Kind.ready.rawValue, provider: FaceProvider()) { entry in
             HomeScreen(link: .today) { SmallReadyView(face: entry.face) } ground: { CellGround() }
         }
-        .configurationDisplayName("Ready")
+        .configurationDisplayName("ATP")
         .description("How rested you are, and the Load to aim for.")
         .supportedFamilies([.systemSmall])
         .contentMarginsDisabled()
@@ -123,8 +123,8 @@ struct LockWidget: Widget {
                 .containerBackground(.clear, for: .widget)
                 .widgetURL(WidgetFace.Link.today.url)
         }
-        .configurationDisplayName("Ready")
-        .description("Ready and Load on the lock screen.")
+        .configurationDisplayName("ATP")
+        .description("ATP and Load on the lock screen.")
         .supportedFamilies([.accessoryInline, .accessoryRectangular, .accessoryCircular])
         .contentMarginsDisabled()
     }
