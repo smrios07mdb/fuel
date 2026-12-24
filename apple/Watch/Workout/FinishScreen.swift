@@ -87,13 +87,13 @@ struct SavedScreen: View {
             WorkoutNumbers(summary: saved.summary, averageHeart: saved.averageHeart, kcal: saved.kcal)
             HStack(spacing: 5) {
                 if waits {
-                    Chip(words: "NOT SYNCED", fill: .sun)
+                    Chip(words: "NOT SYNCED", fill: .sun).fixedSize()
                 } else {
                     Image(systemName: "checkmark").font(.system(size: 11, weight: .bold))
                         .foregroundStyle(look == .black ? Color.lime : .ink).accessibilityHidden(true)
                 }
                 Text(saved.inHealth && !waits ? "Saved to Apple Health" : "Saved on the watch")
-                    .font(Type.sans(11)).foregroundStyle(look.muted).lineLimit(1)
+                    .font(Type.sans(11)).foregroundStyle(look.muted).lineLimit(1).minimumScaleFactor(0.8)
                 Spacer(minLength: 0)
             }
             .frame(height: 16)
