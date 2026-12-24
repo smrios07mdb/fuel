@@ -15,6 +15,8 @@ struct OverviewScreen: View {
     let close: () -> Void
     /// A tap on a done set.
     let change: (WorkoutStep) -> Void
+    /// "End workout", under the last exercise.
+    let end: () -> Void
     /// True when the top row has no room for the workout's whole name.
     @State private var cut = false
 
@@ -33,10 +35,14 @@ struct OverviewScreen: View {
                             }
                             .id(exercise.slot)
                         }
+                        Button("End workout", action: end)
+                            .buttonStyle(PillStyle())
+                            .padding(.horizontal, Screen.side - Self.side)
+                            .padding(.top, 9)
                     }
                     .padding(.horizontal, Self.side)
                     .padding(.top, 3)
-                    .padding(.bottom, 24)
+                    .padding(.bottom, 12)
                 }
                 .onAppear { show(reader) }
                 // The name's line moves the rows down once it shows.

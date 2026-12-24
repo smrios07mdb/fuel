@@ -126,10 +126,4 @@ extension WorkoutStore {
         case .undoSkip: try undoSkip(slot, now: now, timeZone: timeZone)
         }
     }
-
-    /// True on the end screen while a skipped exercise still has sets to do: the Workout screen can bring it back.
-    public var canGoBack: Bool {
-        guard let session, session.saving == nil, session.place == nil else { return false }
-        return workout?.exercises.contains { skipped($0) && !lines($0).allSatisfy(\.done) } ?? false
-    }
 }

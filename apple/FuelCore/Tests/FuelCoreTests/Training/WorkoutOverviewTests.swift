@@ -138,7 +138,6 @@ private func place(_ training: WorkoutStore) -> String {
         #expect(open.slot == nil)
         #expect(training.session == before)
         #expect(training.watch.waiting == entries)
-        #expect(training.canGoBack == false)
     }
 }
 
@@ -224,14 +223,13 @@ private func place(_ training: WorkoutStore) -> String {
     try withWorkout { training in
         try press(training, .skip, 1)
         try press(training, .skip, 2)
-        #expect(training.canGoBack == false)
+        #expect(place(training) != "end")
         try press(training, .skip, 0)
         #expect(place(training) == "end")
-        #expect(training.canGoBack)
+        #expect(try buttons(training, 0) == [.undoSkip])
         // One skipped while he was elsewhere: with no set on screen, it becomes the current one.
         try press(training, .undoSkip, 2)
         #expect(place(training) == "2s0")
-        #expect(training.canGoBack == false)
     }
 }
 
@@ -253,7 +251,7 @@ private func place(_ training: WorkoutStore) -> String {
     try withWorkout(skippedOnPhone: [1]) { training in
         try press(training, .skipWarmup, 0)
         while training.session?.place != nil { try tick(training) }
-        #expect(training.canGoBack)
+        #expect(try buttons(training, 1) == [.goTo])
         try press(training, .goTo, 1)
         try tick(training)
         #expect(training.lines(try find(training, 1)).map(\.done) == [true, false])

@@ -2,17 +2,22 @@ import FuelCore
 import SwiftUI
 import WatchKit
 
-/// The workout: the set on screen, the Workout screen a button or a scroll up from it, and More a swipe left. A
-/// swipe right goes back, from the set to the other pages. The workout goes on meanwhile.
+/// The workout: the set on screen, and the Workout screen a button or a scroll up from it. A swipe right goes
+/// back, from the set to the other pages. The workout goes on meanwhile.
 struct WorkoutScreen: View {
     private enum Panel: Equatable {
-        case set, list, more, words, finish
+        case set, list, words, finish, dontSave
         /// A done set, opened from the Workout screen or else from the rest screen. He returns there.
         case change(WorkoutStep, fromList: Bool)
 
-        /// Where a swipe right, Save and "Undo set" lead.
+        /// Where a swipe right leads, and from a done set also Save and "Undo set".
         var back: Panel {
-            if case .change(_, fromList: true) = self { .list } else { .set }
+            switch self {
+            // As the end screen's "Go back".
+            case .change(_, fromList: true), .finish: .list
+            case .dontSave: .finish
+            default: .set
+            }
         }
     }
 
@@ -50,13 +55,25 @@ struct WorkoutScreen: View {
 
     @ViewBuilder
     private func finish(_ training: WorkoutStore) -> some View {
-        FinishScreen(
-            model: model, training: training, back: training.canGoBack ? { panel = .list } : nil
-        ) { saved = $0 } discard: {
-            if act({ $0.end() }) {
-                model.live.discard()
-                leave()
+        if panel == .dontSave && training.session?.saving == nil {
+            DontSaveScreen(sets: training.takeBackCount) { panel = .finish } delete: { discard() }
+        } else {
+            FinishScreen(model: model, training: training) {
+                panel = .list
+            } dontSave: {
+                // With no set done there is nothing to lose, and nothing to ask.
+                if training.dontSaveAsks { panel = .dontSave } else { discard() }
+            } saved: {
+                saved = $0
             }
+        }
+    }
+
+    /// Nothing is kept: the sets and skips of this session are taken back, and Health gets no workout.
+    private func discard() {
+        if act({ try $0.discard() }) {
+            model.live.discard()
+            leave()
         }
     }
 
@@ -64,9 +81,9 @@ struct WorkoutScreen: View {
     private func finishing(_ training: WorkoutStore, _ exercise: Pack.Exercise?) -> Bool {
         if training.session?.saving != nil { return true }
         switch panel {
-        case .finish: return true
+        case .finish, .dontSave: return true
         case .set, .words: return exercise == nil
-        case .list, .more, .change: return false
+        case .list, .change: return false
         }
     }
 
@@ -100,20 +117,14 @@ struct WorkoutScreen: View {
                 panel = .set
             } change: {
                 panel = .change($0, fromList: true)
+            } end: {
+                panel = .finish
             }
         case .change(let step, _):
             SetScreen(training: training, workout: workout, step: step, changing: true, words: {}) { weight, reps in
                 if act({ try $0.change(step, weight: weight, reps: reps) }) { panel = panel.back }
             } undo: {
                 if act({ try $0.untick(step) }) { panel = panel.back }
-            }
-        case .more:
-            MoreScreen(name: exercise?.name ?? workout.name, warmup: step?.warmup == true) { choice in
-                switch choice {
-                case .skipWarmup:
-                    if let step, act({ $0.skipWarmup(step.slot) }) { panel = .set }
-                case .end: panel = .finish
-                }
             }
         case .words where exercise != nil:
             WordsScreen(exercise: exercise!, target: training.target(exercise!)) { panel = .set }
@@ -155,13 +166,9 @@ struct WorkoutScreen: View {
         guard saved == nil, model.training?.session?.saving == nil else { return }
         let (x, y) = (drag.translation.width, drag.translation.height)
         if abs(x) > abs(y) {
-            if x < 0 {
-                if panel == .set { panel = .more }
-            } else if panel == .set {
-                leave()
-            } else {
-                panel = panel.back
-            }
+            // Only a swipe right does anything.
+            if x < 0 { return }
+            if panel == .set { leave() } else { panel = panel.back }
         } else if y > 0, panel == .set {
             showWorkout()
         }
