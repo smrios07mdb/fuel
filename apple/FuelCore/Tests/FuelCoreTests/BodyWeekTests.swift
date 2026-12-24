@@ -26,14 +26,14 @@ private func title(_ ready: [Double?], _ load: [Double?] = [], _ span: BodyWeek.
         // The week of docs/body/week.png.
         #expect(
             title([58, 66, 44, 31, 64, 77, 72], [8.6, 14.8, 16.2, 4.6, 6.8, 11.1, 12.6])
-                == "Ready dipped after two hard days and was back by Wednesday.")
+                == "ATP dipped after two hard days and was back by Wednesday.")
         #expect(
             title([60, 62, 60, 60, 66, 45, 66], [3, 3, 3, 3, 13, 3, 3])
-                == "Ready dipped after a hard day and is back today.")
+                == "ATP dipped after a hard day and is back today.")
         #expect(
             title([60, 62, 60, 66, 45, 50, 55], [3, 3, 3, 14, 3, 3, 3])
-                == "Ready dipped after a hard day and is not back yet.")
-        #expect(title([60, 62, 60, 60, 60, 66, 45], [3, 3, 3, 3, 3, 14, 3]) == "Ready dipped after a hard day.")
+                == "ATP dipped after a hard day and is not back yet.")
+        #expect(title([60, 62, 60, 60, 60, 66, 45], [3, 3, 3, 3, 3, 14, 3]) == "ATP dipped after a hard day.")
         // An ordinary hour of lifting is not a hard day.
         #expect(!title([60, 62, 60, 60, 66, 45, 66], [3, 3, 3, 3, 12.9, 3, 3]).contains("dipped"))
         // A fall of 9 is no dip, nor is one three days after the hard day.
@@ -42,20 +42,20 @@ private func title(_ ready: [Double?], _ load: [Double?] = [], _ span: BodyWeek.
     }
 
     @Test func withoutADipTheTitleSaysHowReadyWent() {
-        #expect(title([48, 52, 53, 58, 60, 62, 64]) == "Ready rose from about 51 to about 62 over the week.")
-        #expect(title([64, 62, 60, 58, 53, 52, 48]) == "Ready fell from about 62 to about 51 over the week.")
-        #expect(title([60, 61, 62, 60, 58, 61, 60]) == "Ready said Go every morning this week.")
+        #expect(title([48, 52, 53, 58, 60, 62, 64]) == "ATP rose from about 51 to about 62 over the week.")
+        #expect(title([64, 62, 60, 58, 53, 52, 48]) == "ATP fell from about 62 to about 51 over the week.")
+        #expect(title([60, 61, 62, 60, 58, 61, 60]) == "ATP said Go every morning this week.")
         #expect(
             title([55, 60, 61, 30, 60, 58, 61])
-                == "Ready was lowest on Monday, at 30, against about 59 on the other days.")
+                == "ATP was lowest on Monday, at 30, against about 59 on the other days.")
     }
 
     @Test func whenNothingStandsOutTheTitleIsPlain() {
-        #expect(title([55, 60, 61, 55, 60, 58, 61]) == "Ready averaged 59 and Load 4.0. No day stands out.")
-        #expect(title([nil, nil, nil, nil, nil, 60, 58]) == "Ready has a number on 2 days so far.")
-        #expect(title([nil, nil, nil, nil, nil, nil, 58]) == "Ready has a number on 1 day so far.")
-        #expect(title(Array(repeating: nil, count: 7)) == "No Ready yet for these days.")
-        #expect(title(Array(repeating: nil, count: 26), [], .half) == "No Ready yet for these weeks.")
+        #expect(title([55, 60, 61, 55, 60, 58, 61]) == "ATP averaged 59 and Load 4.0. No day stands out.")
+        #expect(title([nil, nil, nil, nil, nil, 60, 58]) == "ATP has a number on 2 days so far.")
+        #expect(title([nil, nil, nil, nil, nil, nil, 58]) == "ATP has a number on 1 day so far.")
+        #expect(title(Array(repeating: nil, count: 7)) == "No ATP yet for these days.")
+        #expect(title(Array(repeating: nil, count: 26), [], .half) == "No ATP yet for these weeks.")
     }
 
     @Test func longerTimesSayDates() {
@@ -63,15 +63,15 @@ private func title(_ ready: [Double?], _ load: [Double?] = [], _ span: BodyWeek.
         var load = [Double?](repeating: 4, count: 30)
         (load[10], load[11], ready[12]) = (14, 14, 40)
         #expect(
-            title(ready, load, .month) == "Ready dipped most after two hard days from Jun 1 and was back by Jun 4.")
+            title(ready, load, .month) == "ATP dipped most after two hard days from Jun 1 and was back by Jun 4.")
         // The way it went comes first in a month.
         for i in 20..<30 { ready[i] = 75 }
-        #expect(title(ready, load, .month) == "Ready rose from about 60 to about 75 since May 22.")
+        #expect(title(ready, load, .month) == "ATP rose from about 60 to about 75 since May 22.")
         var weeks = [Double?](repeating: 60, count: 26)
         weeks[5] = 41
         #expect(
             title(weeks, [], .half)
-                == "Ready was lowest in the week of Jan 25, at 41, against about 60 in the other weeks.")
+                == "ATP was lowest in the week of Jan 25, at 41, against about 60 in the other weeks.")
     }
 
     /// A folder as the phone has it: made-up nights and food, no real reading.
@@ -135,7 +135,7 @@ private func title(_ ready: [Double?], _ load: [Double?] = [], _ span: BodyWeek.
         #expect(half.marks.last?.ready != nil && half.marks.dropLast().allSatisfy { $0.ready == nil })
         let none = FileManager.default.temporaryDirectory.appending(path: "none-\(UUID().uuidString)")
         let empty = try BodyWeek.reply(folder: none, span: "week", now: now, calendar: calendar)
-        #expect(empty.ok && empty.marks.count == 7 && empty.title == "No Ready yet for these days.")
+        #expect(empty.ok && empty.marks.count == 7 && empty.title == "No ATP yet for these days.")
         #expect(empty.habits?.next != nil)
     }
 }

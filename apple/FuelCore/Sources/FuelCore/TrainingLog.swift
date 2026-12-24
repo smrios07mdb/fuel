@@ -1,6 +1,6 @@
 import Foundation
 
-/// What the Body tab and the scores take from mTOR's own data, `fuel.json`: the ticked working sets, when each
+/// What Today and the scores take from mTOR's own data, `fuel.json`: the ticked working sets, when each
 /// workout began and ended, the weights (kg by day) and the age in the profile.
 /// Warm-up sets are kept apart in that file and are not here.
 public struct TrainingLog: Sendable {

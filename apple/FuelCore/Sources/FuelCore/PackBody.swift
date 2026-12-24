@@ -60,12 +60,12 @@ public struct PackBody: Codable, Equatable, Sendable {
     /// His usual heart rate variability (RMSSD).
     public var rmssd: Usual?
     public var resting: Resting?
-    /// True while Show Body is off on the phone.
+    /// True while Apple Health is not connected on the phone.
     public var off: Bool?
 
     public init(day: String) { self.day = day }
 
-    /// What goes in a pack. `last` is the last one worked out, nil before the first. While Show Body is off the watch is
+    /// What goes in a pack. `last` is the last one worked out, nil before the first. While there are no scores the watch is
     /// always told so, also with nothing worked out yet.
     public static func sent(
         _ last: PackBody?, scores: Bool, now: Date = .now, timeZone: TimeZone = .current
@@ -73,7 +73,7 @@ public struct PackBody: Codable, Equatable, Sendable {
         scores ? last : (last ?? PackBody(day: Day.name(now, timeZone: timeZone))).withoutScores
     }
 
-    /// The same without the scores, for while Show Body is off.
+    /// The same without the scores, for while Apple Health is not connected.
     public var withoutScores: PackBody {
         var body = self
         (body.sleep, body.ready, body.load, body.learning, body.off) = (nil, nil, nil, nil, true)

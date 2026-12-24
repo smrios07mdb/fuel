@@ -2,7 +2,7 @@
 // it keeps the files and answers each call. apple/FuelCore tests the real files and the real inbox. All data here is made up.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { test, expect, setUpPhone, tab, entry, fill, pasteLine } from './phone.mjs';
+import { test, expect, setUpPhone, tab, entry, fill, openMeal, pasteLine } from './phone.mjs';
 
 const BRIDGE = fileURLToPath(new URL('../../apple/Phone/bridge.js', import.meta.url));
 const PROGRAM = readFileSync(new URL('made-up-program.json', import.meta.url), 'utf8');
@@ -48,7 +48,10 @@ async function openApp(context, phone = newPhone(), options) { // options: as fo
     return dialog.accept(JSON.stringify({ ok: true, ...(fuel === 'get' && { value: phone.files.get(key) }) }));
   });
   await context.addInitScript({ path: BRIDGE });
-  return setUpPhone(context, options);
+  const page = await setUpPhone(context, options);
+  // Most of these read the food log, which is on Foods: the app opens on Today. Data that did not open has no tabs.
+  if (await page.locator('nav button[data-t="foods"]').isVisible()) await tab(page, 'Foods');
+  return page;
 }
 
 async function openBackup(page) {
@@ -233,8 +236,9 @@ test('a data file that cannot be read is not shown as an empty log, and Try agai
 
   phone.unreadable.clear();
   await button(page.locator('#app'), 'Try again').click();
-  await expect(entry(page)).toHaveCount(1);
   await expect(page.locator('nav')).toBeVisible();
+  await tab(page, 'Foods');
+  await expect(entry(page)).toHaveCount(1);
   await expect(bar(page)).toBeHidden();
   await pasteLine(page);
   expect(logged(phone.files.get('fuel.v1'))).toBe(2);
@@ -309,7 +313,8 @@ test('entries that waited are added on open with their own day, and the pack say
   await expect(entry(page)).toHaveCount(1);
   phone.inbox = [watchMeal('w2')];
   await page.evaluate(() => window.fuelArrived());
-  await expect(entry(page)).toHaveCount(2);
+  await openMeal(page, 'Dinner');
+  await expect(page.locator('#app .mealin button.row', { hasText: 'Test stew' })).toHaveCount(2);
   await expect.poll(() => phone.pack.added).toEqual(['w1', 'w2']);
   await button(page.locator('#app'), 'Next day').click();
   await pasteLine(page);
@@ -363,9 +368,10 @@ async function fits(page, name) {
 test('Connect Apple Health brings weight and yesterday’s burn in without pasting', async ({ context }) => {
   const phone = newPhone();
   const page = await openApp(context, phone);
-  // An earlier weigh-in, so Today says today's is missing. Its button was Paste from Health.
+  // An earlier weigh-in, so today's is missing. Until Apple Health is connected, connecting it is the thing to check.
   await page.evaluate(() => { S.weights['2030-01-13'] = 82; save(); render(); });
-  await expect(button(page.locator('#app'), 'Read now')).toBeVisible();
+  await tab(page, 'Settings');
+  await expect(page.locator('#app')).toContainText('Apple Health is not connected yet.');
   await expect(page.locator('#app')).not.toContainText('Paste from Health');
   await openHealth(page);
   const app = page.locator('#app');
@@ -387,8 +393,9 @@ test('Connect Apple Health brings weight and yesterday’s burn in without pasti
   await app.getByText('Before and after the first read').click();
   await fits(page, 'health-read');
 
-  await tab(page, 'Today');
-  await expect(page.locator('.okline')).toContainText('2,502 kcal burned Jan 14 · 179.9 lb on Jan 15');
+  await tab(page, 'Settings');
+  await expect(page.locator('#app')).not.toContainText('Apple Health is not connected yet.');
+  await expect(page.locator('#app')).not.toContainText('Missing from Health');
   await expect(page.locator('#app')).not.toContainText('Paste from Health');
 
   await tab(page, 'Progress');

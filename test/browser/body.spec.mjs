@@ -1,104 +1,28 @@
-// The Body tab in WebKit, as it runs inside the iPhone app. All data here is made up.
+// Ready opened and the week view, one tap from Today, in WebKit as they run inside the iPhone app. All data here is made up.
 import { readFileSync } from 'node:fs';
-import { test, expect, bodyPhone, setUpPhone, tab } from './phone.mjs';
-import { bodyDay, bodyHalf, bodyMonth, bodyWeek, emptyDay, learningDay } from './made-up-body.mjs';
+import { test, expect, bodyPhone } from './phone.mjs';
+import { bodyDay, bodyHalf, bodyMonth, bodyWeek, learningDay } from './made-up-body.mjs';
 
 const TODAY = '2030-01-15';
 const PROGRAM = readFileSync(new URL('made-up-program.json', import.meta.url), 'utf8');
-const nav = page => page.locator('nav');
 const app = page => page.locator('#app');
 const button = (scope, name) => scope.getByRole('button', { name, exact: true });
-// the tabs on screen, without the count Today can carry
-const tabs = page => nav(page).locator('button[data-t]:visible').evaluateAll(all => all.map(b => b.dataset.t));
+const circle = 'ATP 72 percent, Go, heart rate variability level over 7 nights. Open ATP';
 
-// Body open on today's made-up day, with three meals logged.
+// Today open on today's made-up day.
 async function openBody(context, day = bodyDay) {
   const phone = await bodyPhone(context);
   const { page } = phone;
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.evaluate(([program, k]) => {
-    addProgram(readProgram(program));
-    S.training.blocks['made-up-a'].sets = [{ block: 'made-up-a', cycle: 0, day: 0, slot: 0, set: 0, exercise: 'wobble-press', name: 'Wobble press', weight: 20, reps: 9, done: true, date: k }];
-    S.log[k] = { entries: ['Breakfast', 'Lunch', 'Dinner'].map(slot => ({ id: slot, slot, name: 'Test stew', g: 300, kcal: 646.67, p: 50, c: 40, f: 12 })) };
-    save();
-  }, [PROGRAM, TODAY]);
-  await tab(page, 'Body');
+  await page.evaluate(program => { addProgram(readProgram(program)); render(); document.querySelector('#toast').classList.remove('on'); }, PROGRAM);
   await phone.answer(day(TODAY));
   return phone;
 }
 
-test('the web page has no Body tab', async ({ context }) => {
-  const page = await setUpPhone(context);
-  await expect(button(nav(page), 'Body')).toBeHidden();
-  expect(await tabs(page)).toEqual(['today', 'foods', 'train', 'progress']);
-});
-
-test('Show Body is off at first, and turning it on puts the tab between Train and Progress', async ({ context }) => {
-  const { page, asked } = await bodyPhone(context, { on: false });
-  await expect(button(nav(page), 'Body')).toBeHidden();
-  await expect(button(nav(page), 'Settings')).toHaveCount(0);
-  await tab(page, 'Settings');
-  await page.getByRole('button', { name: /^Apple Health/ }).click();
-  const show = page.getByRole('switch', { name: 'Show Body' });
-  await expect(show).not.toBeChecked();
-  await show.click();
-  await expect(show).toBeChecked();
-  expect(await tabs(page)).toEqual(['today', 'foods', 'train', 'body', 'progress']);
-  expect(asked).toEqual([]);
-  await button(nav(page), 'Body').click();
-  await expect.poll(() => asked).toEqual([TODAY]);
-});
-
-test('the dials, My day and Numbers show the day the app worked out', async ({ context }) => {
+test('the ATP circle opens what made it, today’s Load range and tonight’s bedtime', async ({ context }) => {
   const { page } = await openBody(context);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Body');
-  await expect(page.locator('.dialcol')).toHaveText([/84%\s*SLEEP\s*7:42 h/, /72%\s*READY\s*GO/, /12\.6\s*LOAD\s*of 21/]);
-  await expect(page.locator('.bodyhero .say')).toHaveText('Ready is 9 above your usual. A hard session fits today: aim for Load 11.5 to 14.5.');
-  const day = await page.evaluate(() => trDay(S.training.blocks['made-up-a'], 0, 0).name);
-  const myDay = page.locator('.bcard', { hasText: 'MY DAY' }).locator('.nm');
-  await expect(myDay).toHaveText([/^Sleep\s*11:05 PM to 6:47 AM$/, /^Walk\s*7:30 to 8:05 AM$/, new RegExp(`^${day}\\s*18 sets, 5:10 to 6:20 PM$`), /^Eaten\s*3 meals, 150 g protein$/]);
-  const numbers = page.locator('.bcard', { hasText: 'NUMBERS' }).locator('.brow');
-  await expect(numbers).toHaveCount(6);
-  await expect(numbers.locator('.chip')).toHaveText(['4 above', '1 below', 'same', '680 below', '3 below', '70 above']);
-  // lime for good, sun for worth a look, card colour when it means nothing
-  const fill = chip => chip.evaluate(el => getComputedStyle(el).backgroundColor);
-  expect(await Promise.all([0, 3, 5].map(i => fill(numbers.locator('.chip').nth(i))))).toEqual(['rgb(198, 244, 50)', 'rgb(255, 199, 54)', 'rgb(255, 255, 255)']);
-  // the icons are drawn at the sizes of the pictures
-  expect((await page.locator('.bcard .bi').first().boundingBox()).width).toBe(44);
-  expect((await numbers.locator('.bi').first().boundingBox()).width).toBe(40);
-});
-
-test('Edit chooses and orders the rows, and the choice stays', async ({ context }) => {
-  const { page } = await openBody(context);
-  await button(app(page), 'Edit').click();
-  const sheet = page.locator('#sheet');
-  await button(sheet, 'Show Steps').click();
-  await button(sheet, 'Show VO2 max').click();
-  await button(sheet, 'Move VO2 max up').click();
-  await button(sheet, 'Done').click();
-  const names = page.locator('.bcard', { hasText: 'NUMBERS' }).locator('.nm');
-  const want = [/^Heart rate variability/, /^Resting heart rate/, /^Breathing rate/, /^Sleep on time/, /^VO2 max/, /^Burn/];
-  await expect(names).toHaveText(want);
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('fuel.body.rows')))).toEqual(['hrv', 'resting', 'breathing', 'onTime', 'vo2max', 'burn']);
-});
-
-test('the arrows move one day, and a day with no readings says so', async ({ context }) => {
-  const phone = await openBody(context);
-  const { page } = phone;
-  await expect(button(page, 'Next day')).toBeDisabled();
-  await button(page, 'Previous day').click();
-  await expect.poll(() => phone.asked.at(-1)).toBe('2030-01-14');
-  await phone.answer(emptyDay('2030-01-14'));
-  await expect(app(page)).toContainText('No readings for this day.');
-  await expect(page.locator('.dials')).toHaveCount(0);
-  await button(page, 'Next day').click();
-  await expect(page.locator('.dials')).toBeVisible();
-});
-
-test('the Ready dial opens what made it, today’s Load range and tonight’s bedtime', async ({ context }) => {
-  const { page } = await openBody(context);
-  await page.getByRole('button', { name: 'Ready 72 percent, Go, heart rate variability level over 7 nights. Open Ready' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ready');
+  await page.getByRole('button', { name: circle }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('ATP');
   await expect(page.locator('.readyhero')).toContainText('9 above your usual of 63.');
   await expect(page.locator('.why .whyhead')).toHaveText([/Heart rate variability\s*62 ms\s*\+7/, /Resting heart rate\s*51 bpm\s*\+2/, /Sleep\s*84%\s*\+1/, /Breathing rate\s*14\.1 a minute\s*0/]);
   await expect(app(page)).toContainText('Aim for Load 11.5 to 14.5');
@@ -113,8 +37,11 @@ test('the Ready dial opens what made it, today’s Load range and tonight’s be
   expect(usual).toBeCloseTo((58 - 30) / 60, 1);
   expect(above).toBeLessThan(0);
   expect(below).toBeGreaterThan(bar.height);
-  await button(page, 'Back to Body').click();
-  await expect(page.locator('.dials')).toBeVisible();
+  await button(page, 'Back to Today').click();
+  await expect(page.locator('.cell')).toBeVisible();
+  await app(page).getByRole('button', { name: 'How ATP is worked out' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('ATP');
+  await expect(app(page).locator('.whatis')).toHaveText('ATP is how recovered your body is today, 0 to 100, named after the fuel cells run on.');
 });
 
 test('a resting heart rate that is Apple’s value for the day says so', async ({ context }) => {
@@ -123,38 +50,45 @@ test('a resting heart rate that is Apple’s value for the day says so', async (
     return { ...day, numbers: mark(day.numbers), parts: mark(day.parts) };
   };
   const { page } = await openBody(context, daily);
-  await expect(page.locator('.bcard', { hasText: 'NUMBERS' }).locator('.brow').nth(1)).toContainText('usual 52. Apple’s value for the day');
-  await page.getByRole('button', { name: 'Ready 72 percent, Go, heart rate variability level over 7 nights. Open Ready' }).click();
+  const cell = page.locator('.mc').nth(1), said = cell.getByText('Apple’s value for the day');
+  await expect(said).toHaveCSS('font-size', '16px'); // read, so the text size, not the unit's
+  for (const width of [390, 375]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await cell.evaluate(c => [...c.querySelectorAll('*')].every(e => e.getBoundingClientRect().right <= c.getBoundingClientRect().right + 0.5)), `${width} wide`).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width} wide`).toBe(true);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: circle }).click();
   await expect(app(page)).toContainText('resting heart rate is Apple’s value for the day. It can still change today.');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-test('a warning and the 7 night trend fit the phone beside Ready', async ({ context }) => {
+test('a warning fits under the cell, and the 7 night trend is on Ready opened', async ({ context }) => {
   const warned = k => bodyDay(k, { trend: 'down', warnings: [{ id: 'wrist', diff: 0.8 }, { id: 'breathing', diff: 1.4 }] });
   const { page } = await openBody(context, warned);
-  await expect(page.locator('.dialcol .trend')).toHaveText(/HRV down\s*7 nights/);
   await expect(page.locator('.bodywarn .alert')).toHaveText(['Last night your wrist temperature was 0.8 °C above your usual.', 'Last night your breathing rate was 1.4 a minute above your usual.']);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.screenshot({ path: test.info().outputPath('body.png') });
-  await page.getByRole('button', { name: /Open Ready$/ }).click();
+  await page.screenshot({ path: test.info().outputPath('warning.png') });
+  await page.getByRole('button', { name: /Open ATP$/ }).click();
   await expect(page.locator('.readyhero')).toContainText('Heart rate variability over 7 nights: down.');
   await page.screenshot({ path: test.info().outputPath('ready.png') });
 });
 
-test('under 7 nights Ready says it is learning your usual', async ({ context }) => {
+test('under 7 nights ATP says it is learning your usual', async ({ context }) => {
   const { page } = await openBody(context, learningDay);
-  await expect(page.locator('.dialcol').nth(1)).toHaveText(/Learning your usual\s*READY\s*4 of 7/);
-  await page.getByRole('button', { name: 'Ready, learning your usual. Open Ready' }).click();
-  await expect(page.locator('.readyhero')).toContainText('Ready needs 7 nights of readings. 4 are in.');
+  await expect(page.locator('.ccol').nth(1)).toHaveText(/––\s*ATP\s*Learning/);
+  await expect(page.locator('.cell .msg')).toHaveText('Learning your usual.');
+  await page.getByRole('button', { name: 'ATP, learning your usual. Open ATP' }).click();
+  await expect(page.locator('.readyhero')).toContainText('ATP needs 7 nights. 4 are in.');
 });
 
 test('the week view fits the phone, and its marks keep apart', async ({ context }) => {
   const phone = await openBody(context);
   const { page } = phone;
-  await button(app(page), 'See the week').click();
+  await app(page).getByRole('button', { name: /^This week/ }).click();
   await expect.poll(() => phone.spans).toEqual(['week']);
   await phone.answerWeek(bodyWeek(TODAY));
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Body, by week');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('This week');
   const chart = page.locator('.wkchart');
   await expect(chart.getByText('LIFT')).toHaveCount(4);
   // no two labels of the chart touch, and none leaves its card
@@ -169,14 +103,14 @@ test('the week view fits the phone, and its marks keep apart', async ({ context 
     return bad;
   });
   expect(await clear()).toEqual([]);
-  // the ends of both scales on the first days, right under READY and LOAD
+  // the ends of both scales on the first days, right under ATP and LOAD
   const ends = (reply, marks) => {
     marks.forEach((m, i) => Object.assign(reply.marks[i], m));
     return reply;
   };
   for (const ready of [95, 100, 0]) {
     await phone.answerWeek(ends(bodyWeek(TODAY), [{ ready, load: 21 }]));
-    expect(await clear(), `a first day with Ready ${ready} and Load 21`).toEqual([]);
+    expect(await clear(), `a first day with ATP ${ready} and Load 21`).toEqual([]);
   }
   for (const [name, reply, marks] of [['Month', bodyMonth, 30], ['6 months', bodyHalf, 26]]) {
     await button(app(page), name).click();
@@ -192,8 +126,8 @@ test('the week view fits the phone, and its marks keep apart', async ({ context 
     // a finger on the last mark shows its value
     const box = await chart.locator('svg').boundingBox();
     await page.mouse.move(box.x + box.width - 4, box.y + 60);
-    await expect(page.locator('.tip')).toContainText(/Ready \d+, .* · Load \d/);
+    await expect(page.locator('.tip')).toContainText(/ATP \d+, .* · Load \d/);
   }
-  await button(page, 'Back to Body').click();
-  await expect(page.locator('.dials')).toBeVisible();
+  await button(page, 'Back to Today').click();
+  await expect(page.locator('.cell')).toBeVisible();
 });

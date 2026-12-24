@@ -53,7 +53,7 @@ public struct WidgetRecord: Codable, Equatable, Sendable {
         }
     }
 
-    /// Whether Show Body was on when the page last said. Nil until it has.
+    /// Whether there are scores to give: Apple Health was connected when the page last said. Nil until it has.
     public var scores: Bool?
     public var body: Body?
     public var food: Food?
@@ -76,8 +76,8 @@ public struct WidgetRecord: Codable, Equatable, Sendable {
         return turnedOn
     }
 
-    /// Today's scores and readings from the files in `folder`, the one `fuel.json` is in. While Show Body is off there
-    /// are none. Throws while the phone is locked, and then the last ones stand.
+    /// Today's scores and readings from the files in `folder`, the one `fuel.json` is in. While Apple Health is not connected
+    /// there are none. Throws while the phone is locked, and then the last ones stand.
     public mutating func takeBody(folder: URL, now: Date = .now, calendar: Calendar) throws {
         guard scores == true else { return body = nil }
         let day = HealthDays.key(now, calendar)

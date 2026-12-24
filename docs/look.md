@@ -17,7 +17,7 @@ From `docs/today-health.md`. They apply to every screen, old and new.
 7. One question per screen, with the answer first and few words.
 8. Colour never carries a meaning alone: a word or an arrow says it too.
 
-Screens move to these rules as they are rebuilt. Foods on Today and the plus sheet follow them now. Where these rules and a part below disagree, such as DM Mono labels or dashed lines between rows, the rules are right and the part below describes only screens not yet rebuilt.
+Screens move to these rules as they are rebuilt. Today, Foods on Today and the plus sheet follow them now. Where these rules and a part below disagree, such as DM Mono labels or dashed lines between rows, the rules are right and the part below describes only screens not yet rebuilt.
 
 ## Colours
 
@@ -63,13 +63,13 @@ Muted fails on coral, at about 3.2 to 1. Lime, sun, aqua and pink would pass, bu
 | --- | --- | --- |
 | Bricolage Grotesque | 800, letter spacing -0.02em | titles and big numbers |
 | DM Sans | 400, 500, 700 | text, buttons, fields |
-| DM Mono | 400, 500 | labels, chips, chart axes, tab names |
+| DM Mono | 400, 500 | labels, chips and chart axes on screens not yet rebuilt |
 
 Six sizes, in px: 12, 14, 16, 20, 28, 40.
 
 | Size | Used for |
 | --- | --- |
-| 12 | labels, chips, chart axes, tab names |
+| 12 | labels, chips, chart axes, tab names (DM Sans) |
 | 14 | second lines, notes, small buttons |
 | 16 | running text, row names, fields, buttons |
 | 20 | card titles, the number at the end of a row |
@@ -117,7 +117,7 @@ The browser chrome is light too: `theme-color` and both manifest colours are the
 
 ### Hero block
 
-One per screen at most: what the screen is about. That is one number, except on Today, which shows kcal left and g protein left side by side, each with its own meter. Violet, ink border, corners 20, card shadow. Text sitting directly on violet is white. A meter inside it has a violet tint track, an ink border and a fill in the colour of what it counts: aqua for food eaten, lime for work done. Over target, the block stays violet and gains a coral chip that says "over", in ink text.
+One per screen at most: what the screen is about. That is one number, except on Today, where it is the cell: an uneven violet wall with a dotted white membrane just inside it, holding the Sleep, ATP and Load circles, one message, one line, at most one lime button and Tor (`docs/today-health.md`). Today's aim for Load is a lime bracket with an ink edge outside the Load ring. Violet, ink border, corners 20, card shadow. Text sitting directly on violet is white. A meter inside it has a violet tint track, an ink border and a fill in the colour of what it counts: aqua for food eaten, lime for work done. Over target, the block stays violet and gains a coral chip that says "over", in ink text.
 
 ### Buttons and chips
 
@@ -171,4 +171,8 @@ A passing message ("Backup saved") is an ink pill with white text above the tabs
 
 ### Tabs
 
-A card-colour bar at the bottom with an ink border on top. Each tab is an icon (2px ink stroke) over its name in DM Mono 12, ink. The current tab's icon sits in an ink pill and turns white; its name turns to weight 500. In the middle, a round 56 lime button with a plus, ink border and button shadow. A count on a tab is a sun chip.
+A card-colour bar at the bottom with an ink border on top. Each tab is an icon (2px ink stroke) over its name in DM Sans 12, ink: a cell for Today, a flask for Foods, two atoms on a bond for Train, a slim DNA twist for Progress. The current tab's icon sits in an ink pill and turns white; its name turns to weight 700. In the middle, a round 56 lime button with a plus, ink border and button shadow, and a dotted ink ring inside it. The website has no Today tab.
+
+### Gear count
+
+The gear carries a sun badge with the number of things to check, in 14 bold. Settings lists them under "Things to check".

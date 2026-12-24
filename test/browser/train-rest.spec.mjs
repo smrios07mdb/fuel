@@ -77,7 +77,7 @@ test('a ticked set starts that exercise’s rest, and the bar stays on every tab
     return t.y + t.height <= r.y;
   }).toBe(true);
 
-  for (const name of ['Today', 'Foods', 'Progress', 'Settings', 'Train']) {
+  for (const name of ['Foods', 'Progress', 'Settings', 'Train']) {
     await tab(page, name);
     await expect(time(page)).toHaveText('1:45');
     const r = await box(bar(page)), nav = await box(page.locator('nav')), fab = await box(page.locator('nav .fab'));
