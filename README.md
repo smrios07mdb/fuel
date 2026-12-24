@@ -25,7 +25,7 @@ This repository holds no training program and nobody's log. The tests use made-u
 
 ## iPhone and Watch apps
 
-The `apple/` folder holds an iPhone app, a watch app and a watch face part. The iPhone app shows the same mTOR page as the web app and keeps its data in a file on the phone. The watch app and watch face part are empty so far.
+The `apple/` folder holds an iPhone app, a watch app and a watch face part. The iPhone app shows the same mTOR page as the web app and keeps its data in a file on the phone. The watch app logs food, weight and workouts. The watch face part shows the calories left today, and its rectangular shape also shows protein left.
 
 The iPhone app starts with no data. In the web app, tap **Back up now**. Then tap **Import backup** in the iPhone app. After that, log in one of them only, because they do not sync.
 

@@ -8,6 +8,8 @@ options:
     iOS: "18.0"
     watchOS: "11.0"
   defaultSourceDirectoryType: syncedFolder
+  # Or the two files the watch face takes from Watch/Look are looked for in apple/.
+  createIntermediateGroups: true
 
 settings:
   base:
@@ -68,6 +70,14 @@ targets:
     platform: watchOS
     sources:
       - Widget
+      # The watch app's colours and fonts, for the watch face part.
+      - path: Watch/Look/Look.swift
+        type: file
+      - path: Watch/Look/Type.swift
+        type: file
+      - path: ../fonts
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: FuelCore
     settings:

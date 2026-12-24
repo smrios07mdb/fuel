@@ -3244,9 +3244,11 @@ test('a failed write by the phone is sent again at the next save', async () => {
 });
 
 test('in another time zone only the worked-out times differ, which the phone does not count as an edit', async () => {
-  const phone = writePhone(), app = await connected(phone), zone = process.env.TZ;
+  const zone = process.env.TZ;
   try {
+    // Set before connecting: Health writing starts at that day, which in UTC is a day ahead each New York evening.
     process.env.TZ = 'America/New_York';
+    const phone = writePhone(), app = await connected(phone);
     logMeal(app, 'lunch ' + STEW);
     const [home] = held(app, phone);
     process.env.TZ = 'Asia/Tokyo';
