@@ -231,3 +231,49 @@ test('Settings opens from the gear, and every Settings screen is there', async (
   await page.getByRole('button', { name: '‹ Foods' }).click();
   await expect(page.locator('#ffigs')).toBeVisible();
 });
+
+test('on a finished day the general warm-up opens from the Done list, and its steps can be ticked', async ({ context }) => {
+  const page = await onTrain(context);
+  for (const n of [1, 2, 3]) await tickSet(page, 'Wobble press', n);
+  for (const n of [1, 2]) await tickSet(page, 'Teapot row', n);
+  await expect(page.locator('.trdone')).toBeVisible();
+  const list = page.locator('.general');
+  await expect(list).toHaveCount(0); // it is a row of the Done list
+  await page.getByRole('button', { name: /General warm-up/ }).click();
+  await expect(list.locator('.trline')).toHaveCount(2);
+  await list.getByRole('button', { name: 'Walk to the kettle done' }).click();
+  await expect(list.getByRole('button', { name: 'Walk to the kettle done' })).toHaveAttribute('aria-pressed', 'true');
+  await list.getByRole('button', { name: /General warm-up/ }).click();
+  await expect(list.locator('.trline')).toHaveCount(0);
+});
+
+test('a weight cleared from a done set leaves an empty field, not the planned number', async ({ context }) => {
+  const page = await onTrain(context);
+  await (await weight(page, 'Wobble press', 1)).fill('40');
+  await tickSet(page, 'Wobble press', 1);
+  const field = await weight(page, 'Wobble press', 1);
+  await field.fill('');
+  await expect(field).toHaveValue('');
+  await expect(field).toHaveAttribute('placeholder', '');
+  await card(page, 'Wobble press').getByRole('button', { name: 'Save, Wobble press set 1' }).click();
+  expect((await saved(page)).sets[0]).toMatchObject({ weight: null, done: true });
+  await expect(await weight(page, 'Wobble press', 1)).toHaveAttribute('placeholder', '');
+});
+
+test('in focus mode, a load step typed in the exercise’s sheet changes the target in the sheet', async ({ context }) => {
+  const page = await onTrain(context);
+  await (await weight(page, 'Wobble press', 1)).fill('40');
+  await (await reps(page, 'Wobble press', 1)).fill('11');
+  for (const n of [1, 2, 3]) {
+    if (n > 1) { await (await weight(page, 'Wobble press', n)).fill('40'); await (await reps(page, 'Wobble press', n)).fill('11'); }
+    await tickSet(page, 'Wobble press', n);
+  }
+  await (await dayDots(page)).getByRole('button', { name: 'Next cycle' }).click();
+  await page.locator('#sheet').getByRole('button', { name: /^Focus/ }).click();
+  await page.evaluate(() => { setNote('wobble-press', 'Seat at 4.'); render(); });
+  await page.locator('.focus').getByRole('button', { name: /Your note/ }).click();
+  const sheet = page.locator('#sheet');
+  await sheet.getByRole('button', { name: 'How to do it' }).click();
+  await sheet.getByLabel('Load step (lb)').fill('2.5');
+  await expect(sheet.locator('[id^="tgs-"]')).toContainText('42.5 lb');
+});

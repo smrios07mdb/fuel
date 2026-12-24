@@ -3651,8 +3651,9 @@ function trRefresh(){
   const v=ui.tr,b=blocks()[v.b];
   for(const q of trSlots(b,v.c,v.d)){
     if(q.skip)continue;
-    const look=trLook(b,q),tg=$('#tg-'+q.s),wu=$('#wu-'+q.s);
-    if(tg)tg.innerHTML=ui.focus?targetHTML(b,q,look.t):trTargetHTML(b,q,look.t);
+    const look=trLook(b,q),tg=$('#tg-'+q.s),tgs=$('#tgs-'+q.s),wu=$('#wu-'+q.s); // tg- on the focus card, tgs- in the sheet
+    if(tg)tg.innerHTML=targetHTML(b,q,look.t);
+    if(tgs)tgs.innerHTML=trTargetHTML(b,q,look.t);
     if(wu)wu.innerHTML=ui.focus?warmHTML(b,q,look):trWarmSets(b,q,look);
   }
 }
@@ -3896,10 +3897,10 @@ function trSetsHTML(b,q,look){
   const at=i=>`data-s="${s}" data-i="${i}"`;
   const tick=i=>trCircle(done(i),`data-a="trTick" ${at(i)}`,`${name} set ${i+1} done`);
   const fields=i=>{
-    const x=logs[i]||{},was=(look.last&&look.last.sets[i])||{},load=trPlanLoad(b,look,i),reps=trReps(q,look.t,was,i);
+    const x=logs[i]||{},was=(look.last&&look.last.sets[i])||{},load=done(i)?null:trPlanLoad(b,look,i),reps=done(i)?null:trReps(q,look.t,was,i);
     return `<div class="trin"><input class="${load===null?'':'plan'}" id="w-${s}-${i}" data-tw="weight" ${at(i)} inputmode="decimal" autocomplete="off" aria-label="Weight in ${u}, ${name} set ${i+1}" placeholder="${load??''}" value="${x.weight==null?'':r2(toDisp(x.weight))}">
     <span class="u">${u}</span><span class="x" aria-hidden="true">×</span>
-    <input class="${reps===null?'':'plan'}" id="r-${s}-${i}" data-tw="reps" ${at(i)} inputmode="numeric" autocomplete="off" aria-label="Reps, ${name} set ${i+1}" placeholder="${esc(reps??((slot.setReps||[])[i]||slot.reps))}" value="${x.reps==null?'':r2(x.reps)}"><span class="u">reps</span></div>`;
+    <input class="${reps===null?'':'plan'}" id="r-${s}-${i}" data-tw="reps" ${at(i)} inputmode="numeric" autocomplete="off" aria-label="Reps, ${name} set ${i+1}" placeholder="${esc(done(i)?'':reps??((slot.setReps||[])[i]||slot.reps))}" value="${x.reps==null?'':r2(x.reps)}"><span class="u">reps</span></div>`;
   };
   const amount=i=>{
     const x=logs[i]||{};
@@ -4026,7 +4027,7 @@ function trExSheet(s,panel){
     const usual=step?r2(toDisp(toKg(unit,step))):null,own=step&&hasKey(b.steps,q.id)?r2(toDisp(b.steps[q.id])):usual;
     return part('The plan',esc(trPlanWords(b,q)))
       +(look.last?part('Last time',esc(trLastFull(b,look.last))):'')
-      +part('Target',`<div id="tg-${s}">${trTargetHTML(b,q,look.t)}</div>`)
+      +part('Target',`<div id="tgs-${s}">${trTargetHTML(b,q,look.t)}</div>`)
       +(q.ex.cue?part('Cue',esc(q.ex.cue)):'')
       +(q.slot.note?part('For this day',esc(q.slot.note)):'')
       +part('How to progress',esc(b.program.rules[q.slot.rule].text))
@@ -4801,7 +4802,7 @@ const A={
     if(to)to.scrollIntoView({block:'center'})},
   trWarmN(d){const v=ui.tr,b=blocks()[v.b],q=trSlot(b,v.c,v.d,+d.s),w=trWarm(b,q,trLook(b,q));
     b.warmCounts[trKey(v.c,v.d,q.s)]=clamp(w.n+ +d.n,w.min,w.max);save();render()},
-  trGeneral(){const v=ui.tr,k=trKey(v.b,v.c,v.d),el=$('.general .fold');ui.warm={...ui.warm,[k]:el.getAttribute('aria-expanded')!=='true'};render()},
+  trGeneral(d,el){const v=ui.tr,k=trKey(v.b,v.c,v.d);ui.warm={...ui.warm,[k]:el.getAttribute('aria-expanded')!=='true'};render()},
   trGeneralTick(d){const v=ui.tr,b=blocks()[v.b],k=trKey(v.c,v.d),a=b.generalTicks[k]||(b.generalTicks[k]=[]),i=+d.i;
     while(a.length<i)a.push(false);
     a[i]=!a[i];save();render()},

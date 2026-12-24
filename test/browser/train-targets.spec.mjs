@@ -39,7 +39,7 @@ async function onTrain(context, ...programs) {
 // The target and its button are behind How to do it, in the exercise's sheet
 async function target(page, name, check) {
   const sheet = await howTo(page, name);
-  await check(sheet.locator('[id^="tg-"]'), sheet);
+  await check(sheet.locator('[id^="tgs-"]'), sheet);
   if (await page.evaluate(() => sheetOpen())) await shut(page); // Use target closes the sheet by itself
 }
 const says = (page, name, text) => target(page, name, t => expect(t).toContainText(text));
