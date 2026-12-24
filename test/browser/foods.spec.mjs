@@ -1,0 +1,91 @@
+// Foods (docs/today-health.md): the switch, the day's figures and meals, and the plus sheet. All data here is made up.
+import { test, expect, setUpPhone, tab, fill, plus } from './phone.mjs';
+
+const DAY = '2030-01-15';
+const sheet = page => page.locator('#sheet');
+const meal = (page, name) => page.locator('#fmeals .meal', { has: page.locator('.nm', { hasText: name }) });
+const half = (page, name) => page.locator('.seg.fview').getByRole('button', { name, exact: true });
+
+// The phone of the approved picture's size: two weeks of made-up days, and breakfast and lunch eaten today.
+async function onFoods(context) {
+  const page = await setUpPhone(context);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fill(page, DAY);
+  await tab(page, 'Foods');
+  return page;
+}
+
+test('the switch goes between the day and the saved foods', async ({ context }) => {
+  const page = await onFoods(context);
+  await expect(half(page, 'Today')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#ffigs')).toContainText('kcal left');
+  await expect(page.locator('#ffigs')).toContainText('g protein left');
+  await expect(page.locator('#flist')).toHaveCount(0);
+
+  await half(page, 'Saved foods').click();
+  await expect(page.locator('#flist')).toBeVisible();
+  await expect(page.locator('#ffigs')).toHaveCount(0);
+
+  await tab(page, 'Today');
+  await tab(page, 'Foods');
+  await expect(half(page, 'Today')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('Foods shows the figures, the meals, what fits, then paste and copy, in that order', async ({ context }) => {
+  const page = await onFoods(context);
+  const ys = [];
+  for (const s of ['#ffigs', '#fmeals', '#ffits', '#fquick']) ys.push((await page.locator(s).boundingBox()).y);
+  expect(ys).toEqual([...ys].sort((a, b) => a - b));
+  await expect(page.locator('#fmeals .meal .nm')).toContainText(['Breakfast', 'Lunch', 'Snacks', 'Dinner']);
+  await expect(meal(page, 'Dinner')).toContainText('Usually beef and pasta');
+  await expect(page.locator('#app .btn.pri')).toHaveCount(1);
+  await expect(meal(page, 'Snacks').locator('.btn')).toHaveClass(/pri/);
+  await expect(page.locator('#fquick button .nm')).toHaveText(['Paste a meal', 'Copy last day', 'Usual days', 'Mark day complete']);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
+test('a meal opens to its food, which can be edited, deleted and brought back', async ({ context }) => {
+  const page = await onFoods(context);
+  await meal(page, 'Breakfast').click();
+  await page.locator('.mealin button.row.grp').click();
+  await page.locator('.mealin button.row.sub', { hasText: 'Oats, rolled' }).click();
+  await page.getByLabel('Grams').fill('80');
+  await sheet(page).getByRole('button', { name: 'Save' }).click();
+  await expect(page.locator('.mealin')).toContainText('80 g');
+
+  await page.locator('.mealin button.row.sub', { hasText: 'Oats, rolled' }).click();
+  await sheet(page).getByRole('button', { name: 'Delete' }).click();
+  await expect(page.locator('.mealin')).not.toContainText('Oats,');
+  await page.locator('#toast').getByRole('button', { name: 'Undo' }).click();
+  await expect(page.locator('.mealin')).toContainText('80 g');
+});
+
+test('Carbs and fat opens in place', async ({ context }) => {
+  const page = await onFoods(context);
+  const row = page.getByRole('button', { name: 'Carbs and fat' });
+  await expect(page.locator('.macro')).toHaveCount(0);
+  await row.click();
+  await expect(row).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('.macro .two')).toContainText(['Carbs', 'Fat']);
+});
+
+test('the plus sheet is search, then food, paste, copy last day and weight', async ({ context }) => {
+  const page = await onFoods(context);
+  await plus(page).click();
+  await expect(sheet(page).locator('#shttl')).toHaveText('Add');
+  await expect(sheet(page).getByLabel('Search your foods')).toBeVisible();
+  await expect(page.locator('#arows .nm')).toContainText(['Food for snacks', 'Paste a meal', 'Copy last day', 'Weight']);
+  await expect(page.locator('#arows')).toContainText(/Last: [\d.]+ lb, today/);
+
+  await sheet(page).getByLabel('Search your foods').fill('yogurt');
+  await expect(page.locator('#arows')).toBeHidden();
+  await expect(page.locator('#afound h2')).toHaveText('Add to Snacks');
+  await expect(sheet(page).getByLabel('Search your foods')).toBeFocused();
+  await page.locator('#plist').getByRole('button', { name: /^Add .*Yogurt/ }).click();
+  await expect(sheet(page)).toBeHidden();
+  await expect(meal(page, 'Snacks')).toContainText('Yogurt');
+
+  await plus(page).click();
+  await page.locator('#arows').getByRole('button', { name: 'Weight' }).click();
+  await expect(sheet(page).getByLabel(/^Weight \(/)).toBeVisible();
+});

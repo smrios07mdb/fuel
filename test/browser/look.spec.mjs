@@ -2,7 +2,7 @@
 // every screen. All data here is made up.
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { test, expect, setUpPhone, tab, fill, bodyPhone } from './phone.mjs';
+import { test, expect, setUpPhone, tab, fill, bodyPhone, savedFoods } from './phone.mjs';
 import { bodyDay, bodyHalf, bodyMonth, bodyWeek, emptyDay, habits, learningDay } from './made-up-body.mjs';
 
 const look = readFileSync(new URL('../../docs/look.md', import.meta.url), 'utf8');
@@ -108,7 +108,21 @@ const PROGRAM = readFileSync(new URL('made-up-program.json', import.meta.url), '
 async function everyTab(page) {
   await check(page, 'Today');
   await tab(page, 'Foods');
-  await check(page, 'Foods');
+  await check(page, 'Foods, today');
+  await page.getByRole('button', { name: 'Carbs and fat' }).click();
+  await check(page, 'Foods, carbs and fat opened');
+  if (await page.locator('button.meal').count()) {
+    await page.locator('button.meal').first().click();
+    if (await page.locator('.mealin button.row.grp').count()) await page.locator('.mealin button.row.grp').click();
+    await check(page, 'Foods, a meal opened');
+  }
+  await savedFoods(page);
+  await check(page, 'Foods, saved');
+  await page.locator('nav .fab').click();
+  await check(page, 'the plus sheet', '#sheet');
+  await page.getByLabel('Search your foods').fill('a');
+  await check(page, 'the plus sheet, searching', '#sheet');
+  await page.evaluate(() => closeSheet());
   await tab(page, 'Progress');
   for (const view of ['Week', 'Charts']) {
     await page.locator('.seg.views').getByRole('button', { name: view }).click();
@@ -138,7 +152,7 @@ test('every tab can be read and fits a 375 wide phone', async ({ context }) => {
   await page.evaluate(text => addProgram(readProgram(text)), PROGRAM);
   await page.evaluate(() => { document.querySelector('#toast').classList.remove('on'); });
   await everyTab(page);
-  await tab(page, 'Foods');
+  await savedFoods(page);
   await page.getByRole('button', { name: /^Meals ·/ }).click();
   await check(page, 'Foods, meals');
   await tab(page, 'Today');

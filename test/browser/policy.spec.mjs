@@ -1,7 +1,7 @@
 // The content security policy in index.html: what the app needs works under it, and the rest is blocked. phone.mjs fails
 // a test on any error in the console, and a blocked load is one, so every other browser test checks the policy too.
 // test/phone-page checks it at the iPhone app's own address. All data here is made up.
-import { test, expect, setUpPhone, takeErrors, tab } from './phone.mjs';
+import { test, expect, setUpPhone, takeErrors, tab, savedFoods } from './phone.mjs';
 
 const USDA = 'https://api.nal.usda.gov/';
 const answer = { foods: [{ fdcId: 1, description: 'MADE UP SALMON', foodNutrients: [
@@ -14,7 +14,7 @@ test('a USDA food search works', async ({ context }) => {
     asked.push(new URL(route.request().url()));
     return route.fulfill({ json: answer, headers: { 'access-control-allow-origin': '*' } });
   });
-  await tab(page, 'Foods');
+  await savedFoods(page);
   await page.getByRole('button', { name: 'Search USDA' }).click();
   await page.locator('#pq').fill('salmon');
   await page.locator('#pq').press('Enter');

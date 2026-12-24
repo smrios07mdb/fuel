@@ -1,7 +1,7 @@
 // The rest of the approved look: the sheet the plus opens, the rest bar, and Progress as Week and Charts with
 // titles that state the finding. All data here is made up.
 import { readFileSync } from 'node:fs';
-import { test, expect, setUpPhone, tab } from './phone.mjs';
+import { test, expect, setUpPhone, tab, logFood } from './phone.mjs';
 
 const PROGRAM = readFileSync(new URL('made-up-program.json', import.meta.url), 'utf8');
 const TODAY = '2030-01-15';
@@ -11,7 +11,6 @@ const sheet = page => page.locator('#sheet');
 const toast = page => page.locator('#toast');
 const rows = page => page.locator('#plist .row');
 const left = page => page.locator('.heroblock .left').first(); // kcal left on Today
-const plus = page => page.getByRole('button', { name: 'Log food' }).and(page.locator('nav button'));
 const view = (page, name) => page.locator('.seg.views').getByRole('button', { name, exact: true });
 const noSideways = async page => expect(await page.evaluate(() =>
   [document.documentElement, ...document.querySelectorAll('.shb')].filter(e => e.scrollWidth > e.clientWidth).length)).toBe(0);
@@ -36,7 +35,7 @@ async function phone(context, options) {
 
 test('the sheet the plus opens says what is left, then searches, then lists what fits', async ({ context }) => {
   const page = await phone(context);
-  await plus(page).click();
+  await logFood(page);
   await expect(sheet(page).locator('#shmicro')).toHaveText('ADD TO TODAY');
   await expect(sheet(page).locator('#shttl')).toHaveText('Log a meal');
   await expect(sheet(page).getByRole('button', { name: 'Close' })).toBeVisible();
@@ -63,7 +62,7 @@ test('the sheet the plus opens says what is left, then searches, then lists what
 test('Add on a row lowers kcal left on Today by that food’s kcal, and Undo brings it back', async ({ context }) => {
   const page = await phone(context);
   await expect(left(page)).toHaveText('2,600');
-  await plus(page).click();
+  await logFood(page);
   await sheet(page).getByRole('button', { name: 'Add 300 g of Test rice bowl' }).click();
   await expect(sheet(page)).toBeHidden();
   await expect(toast(page).locator('span')).toHaveText('Test rice bowl added');
@@ -72,7 +71,7 @@ test('Add on a row lowers kcal left on Today by that food’s kcal, and Undo bri
   await expect(left(page)).toHaveText('2,600');
 
   // a saved meal, from the same list
-  await plus(page).click();
+  await logFood(page);
   await sheet(page).getByRole('button', { name: 'Add Test supper' }).click();
   await expect(toast(page).locator('span')).toHaveText('Test supper added');
   await expect(left(page)).toHaveText('2,350'); // 200 g of stew and 100 g of plum: 250 kcal
@@ -82,7 +81,7 @@ test('Add on a row lowers kcal left on Today by that food’s kcal, and Undo bri
 
 test('the search finds any saved food or meal, and says what to do when nothing matches', async ({ context }) => {
   const page = await phone(context);
-  await plus(page).click();
+  await logFood(page);
   const search = sheet(page).getByLabel('Search foods and meals');
   await search.fill('arugula'); // saved, but never logged
   await expect(rows(page)).toHaveCount(1);
@@ -102,7 +101,7 @@ test('the search finds any saved food or meal, and says what to do when nothing 
 
 test('with nothing logged yet, the sheet still searches saved meals as well as foods', async ({ context }) => {
   const page = await setUpPhone(context);
-  await plus(page).click();
+  await logFood(page);
   const search = sheet(page).getByLabel('Search foods and meals');
   await expect(search).toBeVisible();
   await search.fill('chicken and rice'); // a saved meal, and no food has all those words
@@ -130,7 +129,7 @@ test('“See your burn” in Settings opens Charts at the burn estimate', async 
 
 test('a food never logged is added as the amount its row shows', async ({ context }) => {
   const page = await phone(context);
-  await plus(page).click();
+  await logFood(page);
   await sheet(page).getByRole('button', { name: 'Foods', exact: true }).click();
   await sheet(page).getByLabel('Search foods').fill('egg');
   await expect(rows(page).locator('.nm small')).toHaveText(/^50\sg · /); // one large egg, as the amount sheet starts

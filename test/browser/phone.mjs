@@ -65,6 +65,18 @@ export async function tab(page, name) {
 }
 export const entry = page => page.locator('button.row', { hasText: 'Test stew' });
 
+// The saved ingredients and meals, on the other half of Foods.
+export async function savedFoods(page) {
+  await tab(page, 'Foods');
+  await page.getByRole('button', { name: 'Saved foods', exact: true }).click();
+}
+export const plus = page => page.locator('nav .fab');
+// The log sheet from the plus: its first row is food for the next meal.
+export async function logFood(page) {
+  await plus(page).click();
+  await page.locator('#arows').getByRole('button', { name: /^Food for / }).click();
+}
+
 // Fills the phone with two made-up weeks up to `day`, which shows every kind of row, chip, bar and chart:
 // complete days, one day left open, burn, weigh-ins, body fat, saved meals, and a today with two meals empty.
 export const fill = (page, day) => page.evaluate(day => {
