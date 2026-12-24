@@ -355,6 +355,34 @@ private func followed(_ bench: Bench, _ choice: Pack.Choice, done: Int) throws -
     }
 }
 
+/// He logged one, unticked it and swapped, while the phone was still adding it.
+@Test func aLatePackWithASetHeTookBackKeepsTheSwap() throws {
+    try withBench { bench in
+        try bench.tick()
+        var late = try madePack()
+        late.added = bench.watch.waiting.map(\.id)
+        late.program!.days[0].exercises[0].rows[0].done = true
+        try bench.training.untick(.init(slot: 0, index: 0), now: noon + 9, timeZone: utc)
+        try bench.swap(0, "machine", at: 10)
+        try bench.give(late)
+        #expect(try bench.exercise(0).name == "Machine press")
+        #expect(try bench.training.lines(bench.exercise(0)).allSatisfy { !$0.done })
+    }
+}
+
+/// The same with a second swap: the late pack shows the exercise he swapped out.
+@Test func aPackThatShowsAnExerciseHeSwappedOutKeepsTheNewerSwap() throws {
+    try withBench { bench in
+        try bench.swap(0, "machine")
+        try bench.tick()
+        let late = try followed(bench, machine, done: 1)
+        try bench.training.untick(.init(slot: 0, index: 0), now: noon + 9, timeZone: utc)
+        try bench.swap(0, "barbell", at: 10)
+        try bench.give(late)
+        #expect(try bench.exercise(0).name == "Barbell press")
+    }
+}
+
 @Test func aSetTickedOnThePhoneBeforeAnySetOfTheNewOneWins() throws {
     try withBench { bench in
         try bench.swap(0, "machine")

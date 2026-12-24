@@ -8,8 +8,9 @@ extension WorkoutStore {
     struct Swap: Codable, Equatable {
         /// The slot with the chosen exercise in it, for a pack that no longer offers it.
         var exercise: Pack.Exercise
-        /// What the pack had in the slot then. When that changes, the phone swapped it.
-        var from: String
+        /// What the pack can show in the slot without the phone having chosen it: what it had at the first swap, and
+        /// each exercise he logged here and then swapped out, which the phone may still be adding.
+        var ours: Set<String>
         var at: Int64
     }
 
@@ -77,9 +78,9 @@ extension WorkoutStore {
         }
         try watch.log(undos(mine, now: now, timeZone: timeZone))
         var swaps = session.swaps ?? [:]
-        swaps[slot] =
-            id == held.exercise
-            ? nil : Swap(exercise: held.holding(choice), from: held.exercise, at: now.milliseconds)
+        var ours = swaps[slot]?.ours ?? [held.exercise]
+        if !mine.isEmpty { ours.insert(current.exercise) }
+        swaps[slot] = id == held.exercise ? nil : Swap(exercise: held.holding(choice), ours: ours, at: now.milliseconds)
         self.session?.swaps = swaps
         go(toSlot: slot)
         setRest(nil)
@@ -101,7 +102,9 @@ extension WorkoutStore {
             if sets.contains(where: \.confirmed) { return false }
             let undone = watch.undone
             if sets.contains(where: { $0.entry.kind == .set && undone[$0.entry.id] == nil }) { return true }
-            return held.exercise == swap.from && !held.rows.contains(where: \.done)
+            // Done sets he took back here are his own, on their way out. Any other is the phone's.
+            return swap.ours.contains(held.exercise)
+                && !watch.lines(held, block: session.block, workout: fresh, held: false).contains(where: \.done)
         }
     }
 }
