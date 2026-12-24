@@ -1,5 +1,5 @@
 // Numbers typed with a comma, and an app left open past midnight. All data here is made up.
-import { test, expect, setUpPhone, tab, openMeal, pasteLine, savedFoods } from './phone.mjs';
+import { test, expect, setUpPhone, tab, progressScreen, openMeal, pasteLine, savedFoods } from './phone.mjs';
 
 const TUE = '2030-01-15', WED = '2030-01-16', MON = '2030-01-14';
 const LATE = { at: TUE + 'T23:57:00' };
@@ -29,8 +29,7 @@ async function chooseArugula(page, grams) {
   await page.getByLabel('Amount (g)').fill(grams);
 }
 async function openWeighSheet(page) {
-  await tab(page, 'Progress');
-  await page.getByRole('button', { name: 'Charts', exact: true }).click();
+  await progressScreen(page, 'weight');
   await page.getByRole('button', { name: 'Log weight' }).first().click();
 }
 

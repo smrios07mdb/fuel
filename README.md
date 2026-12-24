@@ -10,7 +10,7 @@ Open [the site](https://smrios07mdb.github.io/fuel/) in Safari on iPhone, then t
 - **Logging food:** start on Foods or the plus button. Foods shows calories and protein left, and days you train can have their own targets. Add saved foods, meals or a USDA result, or paste lines.
 - **Foods:** add and edit your saved ingredients, recipes and meals. You can search USDA for new ingredients there.
 - **Train:** log each set of your program, with targets from last time, warm-ups and a rest timer.
-- **Progress:** the week at a glance, and charts for weight, food and lifts.
+- **Progress:** one page with this week, sets per muscle, and a line each for weight, food, ATP and a lift. A tap opens the full chart.
 
 It opens with no network after the first visit. Only the USDA food search needs one.
 

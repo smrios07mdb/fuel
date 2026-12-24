@@ -1,7 +1,7 @@
-// The rest of the approved look: the sheet the plus opens, the rest bar, and Progress as Week and Charts with
+// The rest of the approved look: the sheet the plus opens, the rest bar, and Progress’s full charts with
 // titles that state the finding. All data here is made up.
 import { readFileSync } from 'node:fs';
-import { test, expect, setUpPhone, tab, logFood } from './phone.mjs';
+import { test, expect, setUpPhone, tab, progressScreen, logFood } from './phone.mjs';
 import { tickSet } from './train-page.mjs';
 
 const PROGRAM = readFileSync(new URL('made-up-program.json', import.meta.url), 'utf8');
@@ -12,7 +12,6 @@ const sheet = page => page.locator('#sheet');
 const toast = page => page.locator('#toast');
 const rows = page => page.locator('#plist .row');
 const left = page => page.locator('#ffigs .fig b').first(); // kcal left on Foods
-const view = (page, name) => page.locator('.seg.views').getByRole('button', { name, exact: true });
 const noSideways = async page => expect(await page.evaluate(() =>
   [document.documentElement, ...document.querySelectorAll('.shb')].filter(e => e.scrollWidth > e.clientWidth).length)).toBe(0);
 
@@ -115,15 +114,14 @@ test('with nothing logged yet, the sheet still searches saved meals as well as f
   await expect(toast(page).locator('span')).toHaveText('Oats bowl added');
 });
 
-test('“See your burn” in Settings opens Charts at the burn estimate', async ({ context }) => {
+test('“See your burn” in Settings opens the food chart at the burn estimate', async ({ context }) => {
   const page = await phone(context);
   await page.evaluate(() => { S.weights[today()] = 82; save(); render(); });
-  await tab(page, 'Progress');
-  await view(page, 'Week').click(); // a remembered Week must not send the button there
+  await progressScreen(page, 'week'); // another screen of Progress was open last: the button still finds its own
   await tab(page, 'Settings');
   await page.getByRole('button', { name: /^Profile/ }).click();
   await page.getByRole('button', { name: 'See your burn' }).click();
-  await expect(view(page, 'Charts')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Food');
   await expect(page.locator('#energy').getByText('Daily burn, estimate')).toBeInViewport();
   await expect(page.locator('#energy .hero')).toBeInViewport();
 });
@@ -164,34 +162,24 @@ test('the rest bar is lime only when the rest is over', async ({ context }) => {
   await expect(bar).toHaveCSS('background-color', CARD);
 });
 
-test('Week and Charts switch without a reload, and the choice survives one', async ({ context }) => {
+test('Progress is one page, and every full chart opens from it and goes back', async ({ context }) => {
   const page = await phone(context);
   await tab(page, 'Progress');
-  await expect(page.locator('.seg.views button')).toHaveText(['Week', 'Charts']);
-  await expect(view(page, 'Week')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('.totals')).toBeVisible();
-  await expect(page.locator('button.dayline')).toHaveCount(7);
-  await expect(page.locator('.pacecard')).toBeVisible();
+  await expect(page.locator('.seg.views')).toHaveCount(0);
+  await expect(page.locator('#app h2')).toHaveText(['This week', 'Last 28 days']);
+  await expect(page.locator('.dish')).toHaveCount(7);
   await expect(page.locator('.chartcard')).toHaveCount(0);
 
   const saved = await page.evaluate(() => localStorage.getItem('fuel.v1'));
-  await page.evaluate(() => { window.sameOpen = true; });
-  await view(page, 'Charts').click();
-  await expect(page.locator('.chartcard')).not.toHaveCount(0);
-  await expect(page.locator('.totals')).toHaveCount(0);
-  await view(page, 'Week').click();
-  await view(page, 'Charts').click();
-  expect(await page.evaluate(() => window.sameOpen)).toBe(true);
+  for (const [name, heading, part] of [['week', 'Day by day', '.pacecard'], ['weight', 'Weight', '#chart, .chartcard'],
+    ['food', 'Food', '#energy'], ['lift', 'Training', '#training']]) {
+    await progressScreen(page, name);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(heading);
+    await expect(page.locator(part).first()).toBeVisible();
+    await page.getByRole('button', { name: 'Back to Progress' }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Progress');
+  }
   expect(await page.evaluate(() => localStorage.getItem('fuel.v1'))).toBe(saved); // nothing new in the saved log
-
-  await page.reload();
-  await tab(page, 'Progress');
-  await expect(view(page, 'Charts')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('.totals')).toHaveCount(0);
-  await view(page, 'Week').click();
-  await page.reload();
-  await tab(page, 'Progress');
-  await expect(view(page, 'Week')).toHaveAttribute('aria-pressed', 'true');
 });
 
 // Six weeks of daily weigh-ins up to today, moving evenly from one weight to another, in lb.
@@ -205,8 +193,7 @@ const weightTitle = page => page.locator('.chartcard', { has: page.locator('#cha
 
 test('six weeks of weigh-ins give the weight chart a “down” or “up” title', async ({ context }) => {
   const page = await phone(context);
-  await tab(page, 'Progress');
-  await view(page, 'Charts').click();
+  await progressScreen(page, 'weight');
   await expect(page.locator('.ctitle').first()).toHaveText('Weight'); // too little data: the plain name
   await weigh(page, 190, 187.75);
   await expect(weightTitle(page)).toHaveText('Weight is down 2.1 lb in 6 weeks');
@@ -232,17 +219,16 @@ test('every chart states its finding, with one muted line under it that says wha
     document.querySelector('#toast').classList.remove('on');
   }, { program: PROGRAM, today: TODAY });
   await weigh(page, 190, 187.75);
-  await tab(page, 'Progress');
-  await view(page, 'Charts').click();
-
-  await expect(page.locator('.chartcard .ctitle')).toHaveText(['Weight is down 2.1 lb in 6 weeks',
-    'Food was on target 5 of the last 7 days', 'Wobble press is up 15 lb in 6 cycles']);
-  const notes = page.locator('.chartcard .note');
-  await expect(notes).toHaveText([/^Dots: daily readings in lb\. Line: 7-day average\./,
-    /^Bars: kcal a day.*Dashed line: target/, /^Dots: each cycle’s best set/]);
-  for (let i = 0; i < 3; i++) {
-    await expect(notes.nth(i)).toHaveCSS('font-size', '14px');
-    await expect(notes.nth(i)).toHaveCSS('color', MUTED);
+  for (const [name, title, note] of [
+    ['weight', 'Weight is down 2.1 lb in 6 weeks', /^Dots: daily readings in lb\. Line: 7-day average\./],
+    ['lift', 'Wobble press is up 15 lb in 6 cycles', /^Dots: each cycle’s best set/],
+    ['food', 'Food was on target 5 of the last 7 days', /^Bars: kcal a day.*Dashed line: target/]]) {
+    await progressScreen(page, name);
+    await expect(page.locator('.chartcard .ctitle')).toHaveText([title]);
+    const notes = page.locator('.chartcard .note');
+    await expect(notes).toHaveText([note]);
+    await expect(notes).toHaveCSS('font-size', '14px');
+    await expect(notes).toHaveCSS('color', MUTED);
   }
   await expect(page.locator('#foodchart rect.done')).toHaveCount(7);
   await expect(page.locator('#foodchart rect.past')).toHaveCount(2); // the 2,700 and the 3,400, each over 2,600

@@ -2,7 +2,7 @@
 // every screen. All data here is made up.
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { test, expect, setUpPhone, tab, fill, bodyPhone, savedFoods } from './phone.mjs';
+import { test, expect, setUpPhone, tab, progressScreen, fill, bodyPhone, savedFoods } from './phone.mjs';
 import { openEx, openSet, dots, more, dayDots, shut, tickSet } from './train-page.mjs';
 import { bodyDay, bodyHalf, bodyMonth, bodyWeek, emptyDay, habits, learningDay } from './made-up-body.mjs';
 
@@ -126,9 +126,10 @@ async function everyTab(page) {
   await check(page, 'the plus sheet, searching', '#sheet');
   await page.evaluate(() => closeSheet());
   await tab(page, 'Progress');
-  for (const view of ['Week', 'Charts']) {
-    await page.locator('.seg.views').getByRole('button', { name: view }).click();
-    await check(page, 'Progress, ' + view);
+  await check(page, 'Progress');
+  for (const name of await page.locator('#app [data-a="pgOpen"]').evaluateAll(els => els.map(e => e.dataset.p))) {
+    await progressScreen(page, name);
+    await check(page, 'Progress, ' + name);
   }
   await tab(page, 'Train');
   await check(page, 'Train');
@@ -176,7 +177,7 @@ test('every tab can be read and fits a 375 wide phone', async ({ context }) => {
   await check(page, 'a past day');
 });
 
-test('Progress, Charts can be read and fits with sets logged', async ({ context }) => {
+test('Progress’s full charts can be read and fit with sets logged', async ({ context }) => {
   const page = await phone(context);
   await page.evaluate(text => {
     addProgram(readProgram(text));
@@ -191,15 +192,18 @@ test('Progress, Charts can be read and fits with sets logged', async ({ context 
     render();
     document.querySelector('#toast').classList.remove('on');
   }, PROGRAM);
-  await tab(page, 'Progress');
-  await page.locator('.seg.views').getByRole('button', { name: 'Charts' }).click();
+  await progressScreen(page, 'weight');
   await expect(page.locator('#chart svg')).toBeVisible();
+  await check(page, 'Progress, the weight chart');
+  await progressScreen(page, 'food');
   await expect(page.locator('#foodchart svg')).toBeVisible();
+  await check(page, 'Progress, the food chart');
+  await progressScreen(page, 'lift');
   await expect(page.locator('#liftchart svg')).toBeVisible();
   await expect(page.locator('.lifts .row')).toHaveCount(2);
   await expect(page.locator('.chip.coral')).toHaveText('over limit');
   await page.locator('details summary').click();
-  await check(page, 'Progress, Charts with sets');
+  await check(page, 'Progress, training with sets');
 });
 
 test('an empty phone reads and fits too', async ({ context }) => {

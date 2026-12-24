@@ -138,3 +138,9 @@ export async function bodyPhone(context, { health = true, at } = {}) {
   const answerWeek = reply => page.evaluate(text => window.fuelBodyWeek(text), JSON.stringify(reply));
   return { page, asked, spans, answer, answerWeek };
 }
+
+// One of the screens opened from Progress: the week, the muscles, or a full chart (week, muscles, weight, food, lift, score).
+export async function progressScreen(page, name) {
+  await tab(page, 'Progress');
+  await page.locator(`#app [data-a="pgOpen"][data-p="${name}"]`).click();
+}

@@ -1,6 +1,6 @@
 // Training days with their own calories and carbs. All data here is made up.
 import { readFileSync } from 'node:fs';
-import { test, expect, setUpPhone, tab, fill, pasteLine } from './phone.mjs';
+import { test, expect, setUpPhone, tab, progressScreen, fill, pasteLine } from './phone.mjs';
 import { tickSet } from './train-page.mjs';
 
 const PROGRAM = readFileSync(new URL('made-up-program.json', import.meta.url), 'utf8');
@@ -50,8 +50,7 @@ async function everyNumber(page) {
   await foods(page);
   const out = { foods: await page.locator('#ffigs').innerHTML() };
   out.fits = await page.locator('#ffits').innerHTML();
-  await tab(page, 'Progress');
-  await page.locator('.seg.views').getByRole('button', { name: 'Week' }).click();
+  await progressScreen(page, 'week');
   out.week = await page.locator('#app').innerHTML();
   out.copied = await page.evaluate(() => weekText(ui.week));
   await tab(page, 'Settings');
@@ -161,8 +160,7 @@ test('each day of the week is set against its own target, on Progress and in the
   // Monday and Tuesday are training days, the other five are not
   expect(await page.evaluate(day => weekStats(monday(day)).all.map(k => targetsOn(k).kcal), TUE)).toEqual([2900, 2900, 2600, 2600, 2600, 2600, 2600]);
 
-  await tab(page, 'Progress');
-  await page.locator('.seg.views').getByRole('button', { name: 'Week' }).click();
+  await progressScreen(page, 'week');
   const eaten = await page.evaluate(day => dayKcal(day), MON);
   await expect(page.locator(`.dayline[data-k="${MON}"] .of`)).toContainText('of 2,900');
   await expect(page.locator('#leadp')).toContainText(`${Math.abs(Math.round(eaten - 2900)).toLocaleString('en-US')} kcal`);

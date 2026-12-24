@@ -604,6 +604,42 @@ html{scroll-padding-top:var(--bar,0px)}
 body.barred #bar{display:block}
 body.barred #app{padding-top:calc(var(--bar,0px) + 14px)}
 body.barred #sheet{max-height:calc(92vh - var(--bar,0px))}
+/* Progress and Sets per muscle (docs/today-health.md), under .reads */
+.prog .mu,.reads.prog p{margin:0}
+.prog .mu{color:var(--muted)}
+.prog .ctitle{display:block;margin:0 0 4px}
+.reads .card.pad{padding:16px}
+.weekcard{display:block;width:100%;text-align:left;line-height:1.35}
+.weekcard>span{display:block}
+.weekcard>.hd{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.weekcard .hd svg{flex:none;width:18px;height:18px;margin-top:3px}
+.weekcard>.dishes{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;margin-top:14px;text-align:center}
+.dish{display:block;position:relative;width:36px;max-width:100%;aspect-ratio:1;margin:0 auto 4px;border:var(--line);border-radius:50%;background:var(--card);overflow:hidden}
+.dish i{position:absolute;left:0;right:0;bottom:0;border-top:var(--line);background:var(--lime)}
+.dish.no{border-style:dashed}
+.reads .card.muscard{padding-bottom:6px}
+.reads .muscard>.row{min-height:var(--tap);padding:6px 0;border-top:2px solid var(--violet-tint)}
+.reads .card.mlist{padding:4px 16px}
+.mus{padding:12px 0;border-top:2px solid var(--violet-tint)}
+.mlist>.mus:first-child,.muscard>p+.mus{border-top:0}
+.mhead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mhead p{min-width:0;overflow-wrap:anywhere}
+.mhead .chip{flex:none}
+.reads .mhead .chip{display:inline-flex;align-items:center;min-height:26px;padding:0 10px}
+.mbar{position:relative;height:20px;margin:8px 0 6px;border:var(--line);border-radius:10px;background:var(--card)}
+.mbar i{position:absolute;left:-2px;top:-2px;bottom:-2px;border:var(--line);border-radius:10px}
+.mbar i.sun{background:var(--sun)}
+.mbar i.lime{background:var(--lime)}
+.mbar i.coral{background:var(--coral)}
+.mbar b{position:absolute;top:-7px;bottom:-7px;border:var(--dash);border-radius:8px}
+.spark{flex:none;width:76px;height:30px}
+.spark polyline{fill:none;stroke:var(--ink);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.spark circle{stroke:var(--ink);stroke-width:2}
+.spark .pink{fill:var(--pink)}
+.spark .aqua{fill:var(--aqua)}
+.spark .lime{fill:var(--lime)}
+.pghead h1{font-size:var(--f-sheet)}
+.pghead p{margin:0;color:var(--muted)}
 </style>
 </head>
 <body>
@@ -790,7 +826,7 @@ function rollDay(){
   queuePack(); // the pack's totals are for one day
   if(document.body.classList.contains('sheet')){ui.crossed=true;if(ui.redate)ui.redate(was)}
   if(ui.tab==='today'||ui.tab==='foods'&&ui.fv==='today')render(); // other screens redraw when opened: a redraw now could drop half-typed text
-  if(ui.tab==='today')askBodyTab();
+  if(ui.tab==='today')askBodyTab();if(ui.tab==='progress')askProgress();
 }
 const savedMsg=(k,msg)=>ui.crossed&&k===today()?'Saved to '+niceDate(k):msg;
 
@@ -1500,7 +1536,7 @@ function okProgram(p){
   const exercise=x=>isObj(x)&&isText(x.name)&&opt(x.muscles,a=>list(a,isText))&&opt(x.equipment,isStr)&&opt(x.rank,isNum)&&opt(x.cue,isStr)
     &&opt(x.rankNote,isStr)&&opt(x.standsFor,isStr)&&opt(x.inProgram,isBool)&&opt(x.swap,isBool)&&opt(x.rest,isPos)&&opt(x.volume,v=>keyed(v,isPos,isText));
   const past=h=>isObj(h)&&opt(h.label,isStr)&&some(h.sets,x=>isObj(x)&&opt(x.load,isAmount)&&opt(x.reps,isAmount));
-  const volume=v=>isObj(v)&&[v.cycleDays,v.target,v.low].every(n=>opt(n,isPos))&&opt(v.muscles,a=>list(a,isText));
+  const volume=v=>isObj(v)&&[v.cycleDays,v.target,v.low,v.high].every(n=>opt(n,isPos))&&opt(v.muscles,a=>list(a,isText));
   return isObj(p)&&p.format==='fuel-program'&&p.version===1&&isKey(p.block)&&isText(p.name)
     &&(p.mark==null||isText(p.mark)||isNum(p.mark))&&(p.unit==='lb'||p.unit==='kg')
     &&keyed(p.exercises,exercise)
@@ -1639,7 +1675,7 @@ const programFields=fieldsOf('format version block name mark unit exercises rule
   warmup:fieldsOf('general ramp roundTo rest',{general:eachOf(fieldsOf('text amount optional')),
     ramp:valuesOf(eachOf(fieldsOf('percent reps'))),rest:fieldsOf('between last')}),
   history:valuesOf(fieldsOf('label sets',{sets:eachOf(fieldsOf('load reps'))})),
-  volume:fieldsOf('cycleDays target low muscles')});
+  volume:fieldsOf('cycleDays target low high muscles')});
 function backupData(){
   const d=seed(),out={format:BACKUP_FORMAT,version:BACKUP_VERSION,app:'mTOR',...only(S,[...Object.keys(d),'synced','weighed'])};
   for(const k of ['meta','profile','settings'])out[k]=only(S[k],Object.keys(d[k]));
@@ -2598,21 +2634,135 @@ function bindChart(){
     el.addEventListener('pointermove',move);el.addEventListener('pointerdown',move);el.addEventListener('pointerleave',hide);
   }
 }
-/* Week or Charts, remembered. It is a choice about the screen, so it is kept apart from the log and its backups */
-const PV='fuel.progress';
-function progressView(){let v=ui.pv;if(!v){try{v=localStorage.getItem(PV)}catch(e){}}return v==='charts'?'charts':'week'}
+/* ---------- progress ---------- */
+/* One page (docs/today-health.md, "Progress"): this week, sets per muscle, then a line each for the last 28 days.
+   ui.pg is the screen opened from it: the muscles, or one of the full charts. null: the page itself */
+const FULL_DAY=0.9; // a day's food is full from this part of its target, the line Today draws for "kcal are short"
+const weekday=k=>parseD(k).toLocaleDateString('en-US',{weekday:'short'});
+const lastDays=n=>Array.from({length:n},(_,i)=>addDays(today(),i-n+1)); // the n days that end today, oldest first
+function weekDishes(){
+  const t=today(),days=Array.from({length:7},(_,i)=>{
+    const k=addDays(monday(t),i),aim=r0(targetsOn(k).kcal),v=k>t?0:r0(dayKcal(k));
+    return {k,aim,v,ahead:k>t,full:aim>0&&v>=aim*FULL_DAY};
+  });
+  const counted=days.filter(d=>d.k<t||d.k===t&&d.full),full=counted.filter(d=>d.full).length;
+  const title=counted.length?`${full} full ${full===1?'day':'days'} out of ${counted.length}`:'No full day yet';
+  const said=days.map(d=>`${weekday(d.k)} ${d.ahead?'to come':`${fmt(d.v)} of ${fmt(d.aim)} kcal`}`).join(', ');
+  const dish=d=>{const part=d.full?100:d.aim?r0(clamp(d.v/d.aim*100,0,100)):0;
+    return `<span><span class="dish${d.ahead?' no':''}">${part?`<i style="height:${part}%"></i>`:''}</span>${weekday(d.k)}</span>`};
+  return `<div><h2>This week</h2><button class="card pad weekcard" data-a="pgOpen" data-p="week" aria-label="${title}. ${said}. Open the week day by day">
+    <span class="hd"><b class="ctitle">${title}</b>${CHEV}</span><span class="mu">A dish fills as you eat toward the day’s target.</span>
+    <span class="dishes">${days.map(dish).join('')}</span></button></div>`;
+}
+/* the muscles a ticked set counts for, and by how much: the exercise's volume, else 1 for each of its muscles. A swapped
+   exercise without volume counts as the programmed one. A set brought over with no place in the program has no slot */
+function muscleShares(b,x,unfit){
+  const ex=b.program.exercises,of=id=>hasKey(ex,id)?ex[id]:null,done=of(x.exercise);
+  const cy=!unfit&&b.program.cycles[x.cycle],day=cy&&b.program.plans[cy.plan][x.day],slot=day&&day.slots[x.slot];
+  const from=done&&done.volume?done:slot&&of(slot.exercise)||done;
+  return !from?[]:from.volume?Object.entries(from.volume):[...new Set(from.muscles||[])].map(m=>[m,1]);
+}
+/* this week's ticked sets for each muscle against the current block's aim. null: the program does not say enough */
+function muscleSets(){
+  const cur=blocks()[S.training&&S.training.current],v=cur&&cur.program.volume;
+  if(!v||!v.low)return null;
+  const all=Object.values(cur.program.exercises).flatMap(e=>e.volume?Object.keys(e.volume):e.muscles||[]);
+  const names=[...new Set(v.muscles&&v.muscles.length?v.muscles:all)];
+  if(!all.length||!names.length)return null;
+  const from=monday(today()),to=addDays(from,6),sets=new Map(),last=new Map();
+  for(const w of trRuns()){
+    if(w.date>to)continue;
+    for(const{x,unfit}of w.sets)for(const[m,n]of muscleShares(w.b,x,unfit)){
+      if(w.date>=from)sets.set(m,(sets.get(m)||0)+n);
+      if(!last.has(m)||w.date>last.get(m))last.set(m,w.date);
+    }
+  }
+  const low=v.low,high=v.high>=low?v.high:null; // the file's target is a goal inside the aim, not its top
+  const rows=names.map(name=>{
+    const n=r2(sets.get(name)||0),d=last.get(name),state=n<low?'Short':high&&n>high?'High':'On target';
+    return {name,n,state,off:state==='Short'?`Short by ${r2(low-n)}. `:state==='High'?`${r2(n-high)} over. `:'',
+      when:d?`Last trained ${d>=from?weekday(d):shortDate(d)}.`:'Not trained yet.'};
+  });
+  return {rows,low,high,max:Math.max(20,(high||low)*1.25,...rows.map(m=>m.n)),short:rows.filter(m=>m.state==='Short').length};
+}
+const MUSCLE_TONE={Short:'sun','On target':'lime',High:'coral'};
+function muscleRow(m,q,full){
+  const at=v=>r1(clamp(v/q.max*100,0,100)),tone=MUSCLE_TONE[m.state];
+  return `<div class="mus"><div class="mhead"><p><b>${esc(m.name)}</b>&ensp;${m.n} ${m.n===1?'set':'sets'}, aim ${q.high?`${q.low} to ${q.high}`:`${q.low} or more`}</p><span class="chip ${tone}">${m.state}</span></div>
+    <div class="mbar" aria-hidden="true"><b style="left:${at(q.low)}%;width:${r1(at(q.high||q.max)-at(q.low))}%"></b>${m.n?`<i class="${tone}" style="width:calc(${at(m.n)}% + 2px)"></i>`:''}</div>${full?`<p class="mu">${m.off}${m.when}</p>`:''}</div>`;
+}
+function muscleCard(){
+  const q=muscleSets();if(!q)return '';
+  const n=q.rows.length,title=q.short?`${q.short} ${q.short===1?'muscle is':'muscles are'} short`:'No muscle is short';
+  return `<div id="muscles"><h2>Sets per muscle</h2><div class="card pad muscard"><h3 class="ctitle">${title}</h3><p class="mu">Sets this week. The dashed box is your aim.</p>${
+    q.rows.slice(0,3).map(m=>muscleRow(m,q)).join('')}<button class="row" data-a="pgOpen" data-p="muscles"><span class="nm">${n>1?`All ${n} muscles`:'All muscles'}</span>${CHEV}</button></div></div>`;
+}
+/* the lines of the last 28 days: each its name with the figure, what changed, and the points of its small line */
+function weightLine(){
+  const all=Object.keys(S.weights).sort(),days=lastDays(28),u=wUnit();
+  const pts=all.filter(k=>k>=days[0]&&k<=today()).map(k=>mean(all.filter(o=>o<=k&&o>addDays(k,-7)).map(o=>toDisp(S.weights[o]))));
+  if(!pts.length)return {name:'Weight',says:all.length?'No weigh-ins in 28 days':'No weigh-ins yet'};
+  const now=r1(pts[pts.length-1]),d=r1(now-r1(pts[0]));
+  return {name:`Weight ${now} ${u}`,says:pts.length<2?'1 weigh-in in 28 days':d?`${d<0?'Down':'Up'} ${Math.abs(d)} ${u}`:'Level',pts};
+}
+function foodLine(){ // complete days only, one point for each 7 of the 28
+  const days=lastDays(28),weeks=[0,7,14,21].map(i=>days.slice(i,i+7).filter(isComplete)).filter(w=>w.length),done=weeks.flat();
+  if(!done.length)return {name:'Food',says:'No complete days in 28 days'};
+  const ate=mean(done.map(dayKcal)),aim=mean(done.map(k=>targetsOn(k).kcal));
+  const how=Math.abs(ate-aim)<=aim*ON_TARGET?'on':ate>aim?'over':'under';
+  return {name:`Food ${fmt(ate)} kcal`,says:`A day, ${how} target`,pts:weeks.map(w=>mean(w.map(dayKcal)))};
+}
+/* ATP comes from the 6-month view, a mean for each 7 days: the last four against the four before. null: no readings here */
+const hasScores=()=>hasToday()&&healthOn()&&!!window.fuelHealth.bodyWeek;
+function scoreLine(){
+  if(!hasScores())return null;
+  const r=bodyWeeks.half;
+  if(!r)return {name:SCORE,says:'Reading…'};
+  if(!r.ok)return {name:SCORE,says:'Could not be worked out'};
+  const of=list=>list.map(m=>m.ready).filter(v=>v!=null),pts=of(r.marks.slice(-4)),was=of(r.marks.slice(-8,-4));
+  if(!pts.length)return {name:SCORE,says:`No ${SCORE} in 28 days`};
+  const now=r0(mean(pts)),d=was.length?now-r0(mean(was)):null;
+  return {name:`${SCORE} ${now}%`,says:d===null?'No month before to compare':d?`${Math.abs(d)} ${d>0?'above':'below'} last month`:'Same as last month',pts};
+}
+function liftLine(){ // the lift on the training chart, else the first with a set in the 28 days: its heaviest load by workout
+  const from=lastDays(28)[0],runs=trRuns().filter(w=>w.date>=from&&w.date<=today()).sort((a,z)=>a.date.localeCompare(z.date));
+  const of=id=>runs.map(w=>w.sets.filter(s=>!s.unfit&&s.x.exercise===id&&s.x.reps>0).map(s=>s.x)).filter(l=>l.length);
+  const names=liftNames(),id=[ui.lift,...names.keys()].find(x=>names.has(x)&&of(x).length);
+  if(!id)return {name:'Lifts',says:Object.values(blocks()).some(b=>ticked(b).length)?'No sets in 28 days':'No sets yet'};
+  const workouts=of(id),reps=!workouts.flat().some(x=>x.weight>0),amount=v=>reps?plural(v,'rep'):`${r2(v)} ${wUnit()}`;
+  const pts=workouts.map(l=>Math.max(...l.map(x=>reps?x.reps:x.weight>0?r2(toDisp(x.weight)):0))).filter(v=>v>0);
+  const now=pts[pts.length-1],d=r2(now-pts[0]);
+  return {id,name:`${esc(names.get(id))} ${amount(now)}`,says:pts.length<2?'1 workout in 28 days':d?`${d<0?'Down':'Up'} ${amount(Math.abs(d))}`:'Level',pts};
+}
+function spark(pts,tone){
+  if(!pts||pts.length<2)return '<span class="spark"></span>';
+  const lo=Math.min(...pts),hi=Math.max(...pts);
+  const xy=pts.map((v,i)=>[r1(3+i*66/(pts.length-1)),r1(hi===lo?15:26-(v-lo)/(hi-lo)*22)]),[x,y]=xy[xy.length-1];
+  return `<svg class="spark" aria-hidden="true" viewBox="0 0 76 30"><polyline points="${xy.join(' ')}"/><circle class="${tone}" cx="${x}" cy="${y}" r="4"/></svg>`;
+}
+function trendRows(){
+  const row=(page,icon,bg,tone,l)=>l?`<button class="row" data-a="pgOpen" data-p="${page}"${l.id?` data-id="${esc(l.id)}"`:''}>${bicon(icon,bg,1)}<span class="nm">${l.name}<small>${l.says}</small></span>${spark(l.pts,tone)}${CHEV}</button>`:'';
+  return `<div id="trends"><h2>Last 28 days</h2><div class="card">${row('weight','weight','pinkt','pink',weightLine())}${row('food','eat','aquat','aqua',foodLine())}${
+    row('score','ready','limeg','lime',scoreLine())}${row('lift','lift','limeg','lime',liftLine())}</div></div>`;
+}
+const progressHead=(title,sub)=>`<div class="readytop pghead"><button class="btn round" data-a="pgBack" aria-label="Back to Progress">${chevron(-1)}</button><div><h1>${title}</h1>${sub?`<p>${sub}</p>`:''}</div></div>`;
+const FULL_PAGES={week:['Day by day',()=>weekLead()+pWeek()],weight:['Weight',()=>trendLead()+pTrend()+pBody()],
+  food:['Food',()=>pFood()+pEnergy()],lift:['Training',()=>pTraining()]};
 function vProgress(){
-  const v=progressView();charts={};chartW=chartWidth();
-  return `<div class="top"><div><h1>Progress</h1></div></div>
-  <div class="seg views" role="group" aria-label="Progress view">${[['week','Week'],['charts','Charts']].map(([k,l])=>`<button data-a="pv" data-v="${k}" class="${v===k?'on':''}" aria-pressed="${v===k}">${l}</button>`).join('')}</div>`
-    +(v==='week'?weekLead()+pWeek():trendLead()+pTrend()+pBody()+pFood()+pEnergy()+pTraining());
+  charts={};chartW=chartWidth();
+  if(ui.pg==='score')return vBodyWeek();
+  const q=ui.pg==='muscles'&&muscleSets();
+  if(q)return progressHead('Sets per muscle','This week, Mon to Sun')+`<div class="reads prog"><div class="card mlist">${q.rows.map(m=>muscleRow(m,q,true)).join('')}</div><p class="mu">Aims come from your program. A set counts once it is ticked.</p></div>`;
+  const full=FULL_PAGES[ui.pg];
+  if(full)return progressHead(full[0])+full[1]();
+  return `<div class="top foodtop"><div><h1>Progress</h1><p>Week of ${shortDate(monday(today()))}</p></div></div><div class="reads prog">${weekDishes()}${muscleCard()}${trendRows()}</div>`;
 }
 const pFood=()=>`<div class="sec">${foodChart()}</div>`;
 function trendLead(){
   const r=tdee().kgPerDay,u=wUnit(),on=shortDate(today()),weighed=S.weights[today()]!=null;
   const v=r===null?null:r1(toDisp(r*7));
   const text=v===null?'No weight trend yet. It needs 5 weigh-ins over 10 days.':v===0?`Your weight is steady over the 28 days to ${on}.`:`Your weight is ${v<0?'down':'up'} ${Math.abs(v)} ${u} a week over the 28 days to ${on}.`;
-  return lead(text,weighed?['See this week','data-a="pv" data-v="week"']:['Log weight','data-a="weigh"'],healthBtn());
+  return lead(text,weighed?null:['Log weight','data-a="weigh"'],healthBtn());
 }
 /* the next step for a week: close the first open day, log, or share the summary */
 function weekNext(s){
@@ -2797,9 +2947,9 @@ function lengthCard(b){
 const trTotal=p=>p.cycles.reduce((n,c)=>n+p.plans[c.plan].reduce((m,d)=>m+d.slots.reduce((k,s)=>k+s.sets,0),0),0); // the program's sets
 function pTraining(){
   const l=liftNow();
-  if(!l)return `<div class="sec" id="training">${sech('Training')}<div class="card ahead"><div class="empty"><p>${LIFT_EMPTY}</p><button class="btn" data-a="tab" data-t="train">Go to Train</button></div></div></div>`;
+  if(!l)return `<div class="sec" id="training"><div class="card ahead"><div class="empty"><p>${LIFT_EMPTY}</p><button class="btn" data-a="tab" data-t="train">Go to Train</button></div></div></div>`;
   const list=trHistory();
-  return `<div id="training">${sech('Training')}<label class="field" style="margin-bottom:22px"><span class="micro">Exercise</span><select id="liftpick">${[...l.names].map(([id,n])=>`<option value="${esc(id)}"${id===l.id?' selected':''}>${esc(n)}</option>`).join('')}</select></label>`
+  return `<div id="training"><label class="field" style="margin-bottom:22px"><span class="micro">Exercise</span><select id="liftpick">${[...l.names].map(([id,n])=>`<option value="${esc(id)}"${id===l.id?' selected':''}>${esc(n)}</option>`).join('')}</select></label>`
     +`<div class="sec">${l.s.reps?sech('Best reps'):sech(l.what,wUnit())}${liftChart(l)}</div>`
     +(l.s.blocks.length?`<div class="sec">${sech('Best set','by cycle')}${liftRows(l)}</div>`:'')
     +`<div class="sec">${sech('Workout length')}<div class="stack">${list.map(lengthCard).join('')}</div></div>`
@@ -2810,27 +2960,32 @@ function pTraining(){
 const signed=(n,dp)=>{const v=+n.toFixed(dp);return (v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(dp)};
 const signedK=n=>(r0(n)>0?'+':r0(n)<0?'−':'')+fmt(Math.abs(n));
 function avgW(k){const v=[];for(let i=0;i<7;i++){const w=S.weights[addDays(k,-i)];if(w!=null)v.push(w)}return v.length>=2?mean(v):null}
-/* the workouts begun in the week from `start` and their ticked sets, by the day each began. A workout is one day of a
-   program, and all its ticked sets count on the earliest date among them. A set without a date is in no week.
-   planned is the days in the plan of the week's last workout: with none yet this week, of the workout up next */
-function weekTraining(start){
-  const end=addDays(start,6),runs=[],sets={};
+/* every workout with a ticked set, by the day it began: a workout is one day of a program, and all its ticked sets
+   count on the earliest date among them. A set without a date is in none. unfit: brought over with no place in the program */
+function trRuns(){
+  const runs=[];
   for(const b of Object.values(blocks())){
     const by=new Map();
-    for(const x of b.sets.concat(b.unfit||[])){
+    for(const[list,unfit]of[[b.sets,false],[b.unfit||[],true]])for(const x of list){
       if(!x.done||!x.date)continue;
-      const key=trKey(x.cycle,x.day),w=by.get(key)||{b,c:x.cycle,date:x.date,n:0};
-      w.n++;if(x.date<w.date)w.date=x.date;
+      const key=trKey(x.cycle,x.day),w=by.get(key)||{b,c:x.cycle,date:x.date,sets:[]};
+      w.sets.push({x,unfit});if(x.date<w.date)w.date=x.date;
       by.set(key,w);
     }
     runs.push(...by.values());
   }
+  return runs;
+}
+/* the workouts begun in the week from `start` and their ticked sets, by the day each began.
+   planned is the days in the plan of the week's last workout: with none yet this week, of the workout up next */
+function weekTraining(start){
+  const end=addDays(start,6),runs=trRuns(),sets={};
   const began=runs.filter(w=>w.date>=start&&w.date<=end);
-  for(const w of began)sets[w.date]=(sets[w.date]||0)+w.n;
+  for(const w of began)sets[w.date]=(sets[w.date]||0)+w.sets.length;
   const days=(b,c)=>b.program.cycles[c]?b.program.plans[b.program.cycles[c].plan].length:null;
   const cur=blocks()[S.training&&S.training.current],last=runs.filter(w=>w.date<=end&&days(w.b,w.c)).sort((a,z)=>a.date.localeCompare(z.date)||a.c-z.c).pop();
   const next=!began.length&&start===monday(today());
-  return {sets,workouts:began.length,total:began.reduce((n,w)=>n+w.n,0),
+  return {sets,workouts:began.length,total:began.reduce((n,w)=>n+w.sets.length,0),
     planned:next?(cur&&!trOver(cur)?days(cur,trStart(cur).c):null):last?days(last.b,last.c):null};
 }
 function weekStats(start){
@@ -2953,8 +3108,8 @@ function trainHTML(){
 /* first lines that depend on a field on the same screen: [text, button, second button] */
 const SP_LEAD={
   targets:()=>[targetLine(),
-    S.targets.goalKg?['See goal date','data-a="go" data-t="progress" data-v="charts" data-at="goal"']:['Set goal weight','data-a="focus" data-id="gw"']],
-  profile:()=>{const f=formulaTdee();return f?[`These details estimate a burn of ${fmt(f)} kcal a day (${shortDate(today())}).`,['See your burn','data-a="go" data-t="progress" data-v="charts" data-at="energy"']]
+    S.targets.goalKg?['See goal date','data-a="go" data-t="progress" data-v="weight" data-at="goal"']:['Set goal weight','data-a="focus" data-id="gw"']],
+  profile:()=>{const f=formulaTdee();return f?[`These details estimate a burn of ${fmt(f)} kcal a day (${shortDate(today())}).`,['See your burn','data-a="go" data-t="progress" data-v="food" data-at="energy"']]
     :['Add a weight to get a burn estimate from these details.',['Log weight','data-a="weigh"']]},
   usda:()=>S.settings.usdaKey?['Search uses your own USDA key.',['Search USDA','data-a="usdaLib"']]
     :['Search uses a shared demo key with a low hourly limit.',['Add your key','data-a="focus" data-id="ukey"'],['Search USDA','data-a="usdaLib"']]
@@ -2992,6 +3147,10 @@ function askBody(){
   try{window.fuelHealth.body(k)}catch(e){bodyArrived(JSON.stringify({ok:false,k}))}
 }
 const askBodyTab=()=>ui.span?askBodyWeek():askBody(); // whichever of its screens is open
+function askProgress(){ // the ATP line's figures, or the ATP chart when that is open
+  if(ui.pg==='score')return askBodyWeek();
+  if(!ui.pg&&hasScores()&&!unopened)try{window.fuelHealth.bodyWeek('half')}catch(e){bodyWeekArrived(JSON.stringify({ok:false,span:'half'}))}
+}
 function bodyArrived(reply){
   let r=null;try{r=JSON.parse(reply)}catch(e){}
   if(!r||!isDay(r.k))return;
@@ -3316,7 +3475,7 @@ function bodyWeekArrived(reply){
   let r=null;try{r=JSON.parse(reply)}catch(e){}
   if(!r||!Object.hasOwn(SPANS,r.span))return;
   bodyWeeks[r.span]=r.ok&&Array.isArray(r.marks)&&r.marks.length&&r.habits?r:{ok:false,span:r.span};
-  if(ui.tab==='today'&&ui.span===r.span)showAdded();
+  if((ui.tab==='today'||ui.pg==='score')&&ui.span===r.span||ui.tab==='progress'&&!ui.pg&&r.span==='half')showAdded();
 }
 const dates=(a,b)=>parseD(a).getMonth()===parseD(b).getMonth()?shortDate(a)+' to '+parseD(b).getDate():shortDate(a)+' to '+shortDate(b);
 /* gen.py's chart. In a week each mark has its value, and LIFT is written out. Thirty days, or 26 weeks, leave 10 to 12
@@ -3376,7 +3535,8 @@ function vBodyWeek(){
   const span=ui.span,r=bodyWeeks[span],back={week:6,month:29,half:181}[span],t=today();
   charts={};chartW=chartWidth()-4; // this card has 16 of padding, not 14
   const from=r&&r.ok?r.marks[0].k:addDays(t,-back),to=r&&r.ok?r.marks.at(-1).to||r.marks.at(-1).k:t;
-  const head=`<div class="readytop"><button class="btn round" data-a="bodyWeekClose" aria-label="Back to Today">${chevron(-1)}</button><div><div class="micro">${dates(from,to)}</div><h1>${SPANS[span][1]}</h1></div></div>
+  const home=ui.tab==='progress'?['pgBack','Progress']:['bodyWeekClose','Today'];
+  const head=`<div class="readytop"><button class="btn round" data-a="${home[0]}" aria-label="Back to ${home[1]}">${chevron(-1)}</button><div><div class="micro">${dates(from,to)}</div><h1>${SPANS[span][1]}</h1></div></div>
   <div class="seg views" role="group" aria-label="How far back">${Object.entries(SPANS).map(([k,[l]])=>`<button data-a="bodySpan" data-s="${k}" class="${span===k?'on':''}" aria-pressed="${span===k}">${l}</button>`).join('')}</div>`;
   const say=(text,more='')=>`<div class="card bcard ahead"><p class="ans">${text}</p>${more}</div>`;
   if(!r)return head+say('Working out these days…');
@@ -4061,7 +4221,7 @@ const SP={
     <div class="seg">${GOALS.map(([k,l])=>`<button data-a="goal" data-g="${k}" class="${(T.goal||'custom')===k?'on':''}">${l}</button>`).join('')}</div>
     <p class="note">${T.goal&&T.goal!=='custom'?(td.best?'Target = daily burn of '+fmt(td.best)+' kcal'+(T.goal==='lose'?' − 500 kcal':T.goal==='bulk'?' + 500 kcal':'')+'. It changes as your burn changes. Protein and fat stay; carbs make up the rest.'+(T.trainOn?' The training day target moves by the same amount.':''):'No burn estimate yet. Add a weight or '+(inApp()?'read Apple Health.':'paste Health data.')):'Your target is the kcal you type below.'}</p>
     <div class="inline"><label class="field"><span class="micro">Goal weight (${u})</span><input id="gw" inputmode="decimal" value="${T.goalKg?r1(toDisp(T.goalKg)):''}" placeholder="e.g. ${u==='lb'?'175':'79.5'}"></label><button class="btn" data-a="saveGoalW">Save</button></div>
-    <p class="note">The projected goal date is on Progress, Charts.</p>
+    <p class="note">The projected goal date is on Progress, under Weight.</p>
     </div></div>
     <div class="sec">${sech('Daily targets')}<div class="stack">
     <div class="seg"><button data-a="tmode" data-m="g" class="${T.mode!=='pct'?'on':''}">Grams</button><button data-a="tmode" data-m="pct" class="${T.mode==='pct'?'on':''}">Percent of calories</button></div>
@@ -4507,7 +4667,7 @@ const sheetOpen=()=>document.body.classList.contains('sheet');
 /* Add on a row of the log sheet: log it, close the sheet and offer Undo */
 function addNow(name,es){const msg=savedMsg(ui.date,name+' added');closeSheet();undoable(msg,()=>day(ui.date).entries.push(...es))}
 const A={
-  tab(d){if(d.t==='today'||d.t==='foods'||d.t==='settings')ui.date=today();if(d.t==='foods'){ui.fv='today';ui.meal=null;ui.cf=false}if(d.t==='train')ui.tr=ui.focus=ui.ex=ui.set=null;if(d.t==='today'){ui.bodyDay=null;ui.ready=false;ui.span=null}ui.tab=d.t;ui.q='';ui.sp=null;window.scrollTo(0,0);render();if(d.t==='today')askBody()},
+  tab(d){if(d.t==='today'||d.t==='foods'||d.t==='settings')ui.date=today();if(d.t==='foods'){ui.fv='today';ui.meal=null;ui.cf=false}if(d.t==='train')ui.tr=ui.focus=ui.ex=ui.set=null;if(d.t==='today'){ui.bodyDay=null;ui.ready=false}ui.tab=d.t;ui.q='';ui.sp=ui.pg=ui.span=null;window.scrollTo(0,0);render();if(d.t==='today')askBody();if(d.t==='progress')askProgress()},
   day(d){const k=addDays(ui.date,+d.n);if(k>today())return;ui.date=k;render()},
   close(){closeSheet();render()},
   goDay(d){ui.tab='foods';ui.fv='today';ui.meal=null;ui.cf=false;ui.date=d.k;window.scrollTo(0,0);render()},
@@ -4515,7 +4675,7 @@ const A={
   gen(){ui.gen=!ui.gen;ui.q='';render()},
   genAll(){ui.tab='foods';ui.fv='saved';ui.seg='foods';ui.gen=true;ui.q='';window.scrollTo(0,0);render()},
   snooze(){undoable('Backup reminder hidden today',()=>S.meta.snooze=today())},
-  go(d){ui.tab=d.t;ui.pv=d.v;ui.sp=null;ui.metric=d.m||'weight';window.scrollTo(0,0);render();if(d.at)$('#'+d.at).scrollIntoView()},
+  go(d){ui.tab=d.t;ui.pg=d.v;ui.sp=ui.span=null;ui.metric=d.m||'weight';window.scrollTo(0,0);render();if(d.at)$('#'+d.at).scrollIntoView()},
   focus(d){$('#'+d.id).focus()},
   quickFood(d){const f=food(d.id);addNow(f.name,[quickEntry(f,ctx.pick.slot)])},
   quickMeal(d){const m=S.meals.find(x=>x.id===d.id),es=mealItems(m).filter(i=>i.g>0).map(i=>mkEntry(food(i.foodId),i.g,ctx.pick.slot,m.name));if(es.length)addNow(m.name,es)},
@@ -4726,7 +4886,8 @@ const A={
   grpDel(d){const dd=day(ui.date),old=dd.entries;dd.entries=old.filter(e=>!(e.slot===d.slot&&e.group===d.g));save();render();done(d.g+' removed',()=>{dd.entries=old;save();render()})},
   weigh(d){openWeigh(d.k)},
   wAll(){ui.wAll=!ui.wAll;render()},
-  pv(d){ui.pv=d.v;try{localStorage.setItem(PV,d.v)}catch(e){}window.scrollTo(0,0);render()},
+  pgOpen(d){ui.pg=d.p;if(d.id)ui.lift=d.id;if(d.p==='week')ui.week=monday(today());ui.span=d.p==='score'?'month':null;window.scrollTo(0,0);render();if(ui.span)askBodyWeek()},
+  pgBack(){ui.pg=ui.span=null;window.scrollTo(0,0);render();askProgress()},
   liftAll(d){(ui.all||(ui.all={}))[d.k]=true;render()},
   sp(d){ui.sp=d.p||null;ui.lost=null;if(!ui.sp)ui.date=today(); /* Things to check acts on today */window.scrollTo(0,0);render();if(ui.sp==='bring')keptInfo();if(ui.sp==='health')askScores();if(ui.sp==='backup')checkCloud()},
   scoresAsk(){scores=null;render();askScores()},
@@ -4745,7 +4906,7 @@ const A={
   bringPick(){$('#oldfiles').click()},
   async saveOld(d){const f=(ui.kept||[]).find(x=>x.k===d.k);if(f&&await shareFile(f.name,f.bytes,'application/json'))toast('File saved')},
   editGoal(){ui.tab='settings';ui.sp='targets';window.scrollTo(0,0);render()},
-  home(){ui.tab=hasToday()?'today':'foods';ui.sp=null;window.scrollTo(0,0);render();if(ui.tab==='today')askBody()},
+  home(){ui.tab=hasToday()?'today':'foods';ui.sp=ui.span=null;window.scrollTo(0,0);render();if(ui.tab==='today')askBody()},
   openWorkout(d){ui.tab='train';ui.sp=ui.focus=ui.ex=ui.set=null;ui.tr={b:d.b,c:+d.c,d:+d.d};window.scrollTo(0,0);render()},
   trCycle(d){const v=ui.tr,p=blocks()[v.b].program,c=v.c+ +d.n;if(!p.cycles[c])return;ui.tr={b:v.b,c,d:p.plans[p.cycles[c].plan][v.d]?v.d:0};ui.ex=ui.set=null;render();trRedraw()},
   trPick(d){ui.tr={...ui.tr,d:+d.d};ui.ex=ui.set=null;closeSheet();window.scrollTo(0,0);render()},
@@ -4914,7 +5075,7 @@ load();const updateKept=keepBeforeUpdate(textBefore);rest=restLoad();render();
 window.fuelArrived=addWaiting; // the app calls it while the page is open
 window.fuelHealthRead=healthArrived; // and this when a Health read is done
 window.fuelScores=scoresArrived; // the scores it was asked for
-window.fuelScoresChanged=()=>{if(onHealthPage())askScores();if(ui.tab==='today')askBodyTab()}; // new body readings are on the phone
+window.fuelScoresChanged=()=>{if(onHealthPage())askScores();if(ui.tab==='today')askBodyTab();if(ui.tab==='progress')askProgress()}; // new body readings are on the phone
 window.fuelOpen=t=>{if(!sheetOpen())A.tab({t})}; // a tap on a widget. A sheet stays open: it may hold typed text
 window.fuelBody=bodyArrived; // one day of Today
 window.fuelBodyWeek=bodyWeekArrived; // its week view
@@ -4924,7 +5085,7 @@ checkCloud();
 offerSnapshot();addWaiting();sendPack();askHealth();writeHealth(true);askBody();
 if('ResizeObserver' in window)new ResizeObserver(()=>document.documentElement.style.setProperty('--bar',$('#bar').offsetHeight+'px')).observe($('#bar'));
 if('ResizeObserver' in window)new ResizeObserver(()=>document.documentElement.style.setProperty('--rest',$('#rest').offsetHeight+8+'px')).observe($('#rest'));
-if(window.addEventListener)window.addEventListener('resize',()=>{if(ui.tab==='progress'&&chartWidth()!==chartW||ui.tab==='today'&&ui.span&&chartWidth()-4!==chartW)render()}); // the chart is drawn at its real width
+if(window.addEventListener)window.addEventListener('resize',()=>{if(ui.tab==='progress'&&!ui.span&&chartWidth()!==chartW||ui.span&&chartWidth()-4!==chartW)render()}); // the chart is drawn at its real width
 (navigator.storage&&navigator.storage.persist?navigator.storage.persist().catch(()=>{}):Promise.resolve()).then(()=>updateKept).then(snapInfo);
 function offerSnapshot(){ // after the data opens: an empty phone, or one whose data was damaged, is offered a snapshot
   if(unopened)return;
