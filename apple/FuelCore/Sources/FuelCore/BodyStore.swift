@@ -17,23 +17,29 @@ public struct BodyStore: Sendable {
         func readings(days: Range<Date>, nights: Range<Date>) async throws -> BodyDays.Readings
     }
 
+    /// Older days still to be read, the newest month of them first. `to` moves back until it meets `from`.
+    private struct Older: Codable {
+        var from, to: Date
+    }
+
     private struct Done: Codable {
         /// Raise it when the records or their rules change: everything is then read again.
         static let version = 3
         var version = Done.version
-        /// Up to when everything is read.
+        /// Up to when everything is read, but for the days in `older`.
         var until: Date
         /// The kinds that have given a reading, in the order of `Kind`, so the same read writes the same file.
         var found: [Kind]
-        /// When a read last got to the end. Nil until the first one has.
+        /// When a read last got to today. Nil until the first one has.
         var last: Date?
+        var older: Older?
     }
 
     /// What Settings says about the reading.
     public struct Progress: Codable, Equatable, Sendable {
-        /// When a read last got to the end, in milliseconds. Nil until the first one has.
+        /// When a read last got to today, in milliseconds. Nil until the first one has.
         public var at: Double?
-        /// While older days are still being read: the day it has come to, yyyy-MM-dd.
+        /// While older days are still being read: the oldest day it has gone back to, yyyy-MM-dd.
         public var reached: String?
     }
 
@@ -46,9 +52,13 @@ public struct BodyStore: Sendable {
     }
 
     /// Reads as far back as the data goes the first time, later from 7 days before the last read. A kind that gives
-    /// its first reading, such as one allowed later, is read from its start. One month is read and saved at a time,
-    /// oldest first, so a read that was cut off goes on where it stopped. One run at a time: `ReadTurns` sees to it.
-    public func update(from source: some Source, now: Date = .now, calendar: Calendar) async throws {
+    /// its first reading, such as one allowed later, is read from its start. The months today's scores need come first,
+    /// and `recent` is called once they are in. Older ones follow, newest first, so a month that cannot be read never
+    /// keeps the scores waiting. Each month is saved by itself, so a read that was cut off goes on where it stopped.
+    /// One run at a time: `ReadTurns` sees to it.
+    public func update(
+        from source: some Source, now: Date = .now, calendar: Calendar, recent: @Sendable () async -> Void = {}
+    ) async throws {
         var done = try readDone()
         if done == nil, FileManager.default.fileExists(atPath: folder.path) {
             try FileManager.default.removeItem(at: folder)
@@ -62,24 +72,49 @@ public struct BodyStore: Sendable {
         }
         guard let earliest = starts.min() else { return }
         let kinds = Kind.allCases.filter(found.contains)
+        let today = calendar.startOfDay(for: now)
+        let needed = month(of: BodyDays.add(-Self.recentDays, to: today, calendar), calendar)
         var from = calendar.startOfDay(for: min(earliest, now))
-        if kinds != done?.found {
+        var older = done?.older
+        if from < needed {
+            older = Older(from: min(from, older?.from ?? from), to: max(needed, older?.to ?? needed))
+            from = needed
+        }
+        if kinds != done?.found || older?.from != done?.older?.from || older?.to != done?.older?.to {
             // Before the read, so one that is cut off starts here again and not at the last read.
-            done = Done(until: from, found: kinds, last: done?.last)
+            done = Done(until: from, found: kinds, last: done?.last, older: older)
             try write(done, to: doneFile)
         }
-        let end = BodyDays.add(1, to: calendar.startOfDay(for: now), calendar)
+        let end = BodyDays.add(1, to: today, calendar)
         while from < end {
-            let month = calendar.dateInterval(of: .month, for: from)?.end ?? end
-            let days = from..<min(month, end)
-            let read = try await source.readings(days: days, nights: BodyDays.nights(for: days, calendar: calendar))
-            // A read that was stopped may have given back only a part.
-            try Task.checkCancellation()
-            try put(BodyDays.days(read, in: days, calendar: calendar), in: days, calendar)
+            let days = from..<min(calendar.dateInterval(of: .month, for: from)?.end ?? end, end)
+            try await read(days, from: source, calendar)
             let last = days.upperBound < end ? done?.last : now
-            try write(Done(until: min(days.upperBound, now), found: kinds, last: last), to: doneFile)
+            try write(Done(until: min(days.upperBound, now), found: kinds, last: last, older: older), to: doneFile)
             from = days.upperBound
         }
+        await recent()
+        while let left = older {
+            let start = max(left.from, month(of: left.to.addingTimeInterval(-1), calendar))
+            try await read(start..<left.to, from: source, calendar)
+            older = start > left.from ? Older(from: left.from, to: start) : nil
+            try write(Done(until: now, found: kinds, last: now, older: older), to: doneFile)
+        }
+    }
+
+    /// `BodyScores.first(for:)` goes back 91 days for today's scores.
+    private static let recentDays = 91
+
+    private func month(of date: Date, _ calendar: Calendar) -> Date {
+        calendar.dateInterval(of: .month, for: date)?.start ?? calendar.startOfDay(for: date)
+    }
+
+    /// Reads and saves days of one month.
+    private func read(_ days: Range<Date>, from source: some Source, _ calendar: Calendar) async throws {
+        let read = try await source.readings(days: days, nights: BodyDays.nights(for: days, calendar: calendar))
+        // A read that was stopped may have given back only a part.
+        try Task.checkCancellation()
+        try put(BodyDays.days(read, in: days, calendar: calendar), in: days, calendar)
     }
 
     /// Up to when the records are read. Nil before the first read.
@@ -88,11 +123,9 @@ public struct BodyStore: Sendable {
     /// Nil before the first read has saved anything. Throws while the phone is locked.
     public func progress(calendar: Calendar) throws -> Progress? {
         guard let done = try readDone() else { return nil }
-        // Each later read starts 7 days back, and is not one of older days.
-        let older = done.last.map { done.until < BodyDays.add(-7, to: calendar.startOfDay(for: $0), calendar) } ?? true
         return Progress(
             at: done.last.map { ($0.timeIntervalSince1970 * 1000).rounded() },
-            reached: older ? HealthDays.key(done.until, calendar) : nil)
+            reached: done.older.map { HealthDays.key($0.to, calendar) })
     }
 
     /// The records from one day to another, both included, yyyy-MM-dd. A day with no readings has none.

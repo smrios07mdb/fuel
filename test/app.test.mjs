@@ -3113,12 +3113,12 @@ test('Settings says when Health was last read, also while mTOR was closed, and h
 
   // A first read that was cut off, on an open page and then a read that came to the end.
   phone.last = () => ({ reached: '2024-03-01' });
-  assert.match(line(app), /^mTOR is still reading older days, oldest first\. It has come to March 2024\./);
+  assert.match(line(app), /^mTOR is still reading older days, newest first\. It has gone back to March 2024\./);
   await app.tap('sp', { p: 'health' });
-  assert.match(app.screen(), /It has come to March 2024/);
-  phone.last = () => ({ reached: '2024-04-01' });
+  assert.match(app.screen(), /It has gone back to March 2024/);
+  phone.last = () => ({ reached: '2024-02-01' });
   app.run('healthTick()');
-  assert.match(app.run("$('#leadp').textContent"), /April 2024/);
+  assert.match(app.run("$('#leadp').textContent"), /February 2024/);
 
   // Locked, or an app from before this: what the page knows stands.
   for (const last of [() => { throw new Error('locked'); }, () => null, undefined]) {

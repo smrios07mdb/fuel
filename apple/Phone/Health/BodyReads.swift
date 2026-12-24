@@ -56,7 +56,13 @@ import UIKit
         Task {
             let (health, folder) = (health, folder)
             do {
-                try await turns.body { try await health.updateBody(in: folder) }
+                try await turns.body {
+                    try await health.updateBody(in: folder) {
+                        // Older years can take long, or fail. Today's scores do not wait for them.
+                        PhoneLink.shared.refreshScores()
+                        await MainActor.run { NotificationCenter.default.post(name: Self.read, object: nil) }
+                    }
+                }
                 owed = false
                 // Opening mTOR reads again, so this line is what shows that one ran while it was closed.
                 let place = UIApplication.shared.applicationState == .background ? "in the background" : "with mTOR open"
