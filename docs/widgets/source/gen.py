@@ -77,13 +77,13 @@ LOADAIM = {'go': '6 to 8', 'done': '6 to 8', 'ease': '3 to 5', 'rest': 'under 3'
 def med_body(state='go'):
     r, mood, load = STATES[state]
     L = '<div style="display:flex;flex-direction:column;justify-content:space-between;height:100%%">%s%s</div>' % (stat('sleep', 'Sleep', '7:42', 'h'), stat('hrv', 'HRV', '62', 'ms'))
-    R = '<div style="display:flex;flex-direction:column;justify-content:space-between;height:100%%">%s%s</div>' % (stat('load', 'Load', '%.1f' % load, 'of ' + LOADAIM[state].replace('under 3', '0 to 3'), True), stat('burn', 'Burn', '2,710', 'kcal', True))
+    R = '<div style="display:flex;flex-direction:column;justify-content:space-between;height:100%%">%s%s</div>' % (stat('load', 'Load', '%.1f' % load, 'aim ' + LOADAIM[state].replace('under 3', '0 to 3').replace(' to ', '–'), True), stat('burn', 'Burn', '2,710', 'kcal', True))
     return ('<div class="wg M">%s<div class="mem"></div><div class="in" style="display:grid;grid-template-columns:minmax(0,1fr) 112px minmax(0,1fr);gap:8px;align-items:center">%s<div style="margin-top:-12px">%s</div>%s</div></div>'
             % (organelles(364, 170), L, centre(r, mood), R))
 
 def med_food(state='done'):
     r, mood, load = STATES[state]
-    L = '<div style="display:flex;flex-direction:column;justify-content:space-between;height:100%%">%s%s</div>' % (stat('sleep', 'Sleep', '7:42', 'h'), stat('load', 'Load', '%.1f' % load, 'of ' + LOADAIM[state]))
+    L = '<div style="display:flex;flex-direction:column;justify-content:space-between;height:100%%">%s%s</div>' % (stat('sleep', 'Sleep', '7:42', 'h'), stat('load', 'Load', '%.1f' % load, 'aim ' + LOADAIM[state].replace(' to ', '–')))
     R = '<div style="display:flex;flex-direction:column;justify-content:space-between;height:100%%">%s%s</div>' % (stat('cardio', 'Kcal', '960', 'left', True).replace('#FF9BDD', '#3DDBCB'), stat('eat', 'Protein', '40', 'g left', True))
     return ('<div class="wg M">%s<div class="mem"></div><div class="in" style="display:grid;grid-template-columns:minmax(0,1fr) 112px minmax(0,1fr);gap:8px;align-items:center">%s<div style="margin-top:-12px">%s</div>%s</div></div>'
             % (organelles(364, 170), L, centre(r, mood), R))
@@ -94,7 +94,7 @@ def small_ready(state='go'):
             '<div style="position:relative;width:96px;height:96px"><div class="nuc" style="inset:-5px -7px -4px -6px"></div><div style="position:relative">%s</div></div>'
             '<div style="position:absolute;right:12px;top:12px">%s</div><div style="position:absolute;right:12px;top:74px">%s</div>'
             '<div style="position:absolute;left:16px;right:12px;bottom:13px"><div class="d" style="font-size:22px">Ready</div><div style="font-size:14px;font-weight:500;margin-top:2px;white-space:nowrap">Load %.1f, aim %s</div></div></div></div>'
-            % (organelles(170, 170), ring(96, r / 100, c, str(r), 30, '%', sw=10), tor(mood, 50), sticker(r), load, LOADAIM[state].replace(' to ', '-')))
+            % (organelles(170, 170), ring(96, r / 100, c, str(r), 30, '%', sw=10), tor(mood, 50), sticker(r), load, LOADAIM[state].replace(' to ', '–')))
 
 def small_food():
     beads = ''.join('<i%s></i>' % ('' if i < 9 else ' class="no"') for i in range(12))
@@ -129,7 +129,7 @@ def lock_circle(r=72):
     return ('<div class="lw" style="position:relative;width:76px;height:76px;border-radius:50%%"><svg aria-hidden="true" width="76" height="76" viewBox="0 0 76 76" style="transform:rotate(-90deg)"><circle cx="38" cy="38" r="31" fill="none" stroke="rgba(255,255,255,.3)" stroke-width="7"/>'
             '<circle cx="38" cy="38" r="31" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-dasharray="%.1f %.1f"/></svg><div class="d" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:26px">%d</div></div>' % (C * r / 100, C, r))
 def lock_rect():
-    return ('<div class="lw" style="width:172px;height:76px;padding:8px 10px;display:flex;align-items:center;gap:8px;text-align:left">%s<div style="line-height:1.2"><div class="d" style="font-size:17px;white-space:nowrap">Ready 72, Go</div><div style="font-size:14px;font-weight:500;white-space:nowrap;margin-top:3px">Load 1.2 of 6-8</div></div></div>' % tor_line(36))
+    return ('<div class="lw" style="width:172px;height:76px;padding:8px 10px;display:flex;align-items:center;gap:8px;text-align:left">%s<div style="line-height:1.2"><div class="d" style="font-size:17px;white-space:nowrap">Ready 72, Go</div><div style="font-size:14px;font-weight:500;white-space:nowrap;margin-top:3px">Load 1.2, aim 6–8</div></div></div>' % tor_line(36))
 
 # ---------- phones ----------
 def apps(n): return ''.join('<div class="app"></div>' for _ in range(n))

@@ -26,7 +26,7 @@ This file replaces the "iPhone widgets" section of `docs/body.md` and its pictur
 
 | Widget | Size | Holds |
 | --- | --- | --- |
-| A. Body | Medium | Ready circle in the middle on a lighter blob (the nucleus), Tor peeking over it, sticker under it. Left: Sleep, HRV. Right: Load with today's aim ("1.2 of 6 to 8"), Burn. List this one first. |
+| A. Body | Medium | Ready circle in the middle on a lighter blob (the nucleus), Tor peeking over it, sticker under it. Left: Sleep, HRV. Right: Load with today's aim, always with the word aim ("1.2 aim 6–8", never "of"), Burn. List this one first. |
 | B. Body and food | Medium | The same, with Sleep and Load on the left and kcal left and protein left on the right. |
 | Large | Large | The cell on top: Sleep, Ready and Load circles (Load with the lime aim bracket), one short line from Tor, the sticker. Under it, on dotted paper, four health cells: HRV, resting heart rate, breathing, burn, each with an up, down or same chip against usual. |
 | Ready | Small | Ready circle, Tor, sticker, "Ready", and Load with its aim. |
