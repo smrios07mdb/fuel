@@ -19,16 +19,25 @@ public struct Rest: Codable, Equatable, Sendable {
         "\(seconds / 60):" + String(format: "%02d", seconds % 60)
     }
 
+    /// The time and the sleep `wait` goes by. Tests pass their own, so a slow machine makes no difference.
+    public struct Timing: Sendable {
+        var now: @MainActor @Sendable () -> Date
+        var sleep: @MainActor @Sendable (TimeInterval) async -> Void
+
+        public static let system = Timing(now: { .now }, sleep: { try? await Task.sleep(for: .seconds($0)) })
+    }
+
     /// Calls `tap` when the rest is over. `notify` runs beside the wait, as it may still be waiting for the answer to
     /// the notification question long after that. Cancelling stops both.
     @MainActor
     public static func wait(
-        until end: Date, notify: @escaping @MainActor @Sendable () async -> Void, tap: @MainActor () -> Void
+        until end: Date, timing: Timing = .system, notify: @escaping @MainActor @Sendable () async -> Void,
+        tap: @MainActor () -> Void
     ) async {
         async let notified: Void = notify()
-        try? await Task.sleep(for: .seconds(max(end.timeIntervalSinceNow, 0)))
+        await timing.sleep(max(end.timeIntervalSince(timing.now()), 0))
         // Late when the app was asleep: the notification has tapped by then.
-        if !Task.isCancelled, Date.now.timeIntervalSince(end) < 3 { tap() }
+        if !Task.isCancelled, timing.now().timeIntervalSince(end) < 3 { tap() }
         await notified
     }
 }
