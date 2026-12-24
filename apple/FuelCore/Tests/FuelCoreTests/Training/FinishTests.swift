@@ -92,16 +92,22 @@ private func opened(_ store: WorkoutStore) throws -> WorkoutStore {
 }
 
 @MainActor
-@Test func theRestGoesWithTheTickThatStartedIt() async throws {
+@Test func theRestKeepsItsTimeAcrossAChangeAndAnUndo() async throws {
     try await withFolder { _, start in
         let store = try opened(start())
         store.skipWarmup(0)
         #expect(store.session?.rest == nil)
         try tick(store, at: 0)
+        let rest = try #require(store.session?.rest)
         try store.change(.init(slot: 0, index: 0), weight: 21, reps: 7, now: noon + 5, timeZone: utc)
-        #expect(store.session?.rest?.left(noon + 5) == 100)
+        #expect(store.session?.rest == rest)
+        #expect(store.restedSet?.step == .init(slot: 0, index: 0))
         try store.untick(.init(slot: 0, index: 0), now: noon + 6, timeZone: utc)
-        #expect(store.session?.rest == nil)
+        #expect(store.session?.rest == rest)
+        #expect(store.session?.rest?.left(noon + 6) == 99)
+        // The set is to do again: there is nothing logged to change.
+        #expect(store.session?.place == .init(slot: 0, index: 0))
+        #expect(store.restedSet == nil)
     }
 }
 

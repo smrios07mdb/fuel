@@ -13,6 +13,8 @@ struct OverviewScreen: View {
     let press: (OverviewButton, _ slot: Int) -> Void
     /// A tap on "NOW".
     let close: () -> Void
+    /// A tap on a done set.
+    let change: (WorkoutStep) -> Void
     /// True when the top row has no room for the workout's whole name.
     @State private var cut = false
 
@@ -183,6 +185,10 @@ struct OverviewScreen: View {
                     Button(action: close) { setRow(set) }.buttonStyle(.plain)
                         .accessibilityLabel(spoken(set))
                         .accessibilityHint("Goes back to the set")
+                } else if let step = set.change {
+                    Button { change(step) } label: { setRow(set) }.buttonStyle(.plain)
+                        .accessibilityLabel(spoken(set))
+                        .accessibilityHint("Changes it")
                 } else {
                     setRow(set)
                         .accessibilityElement(children: .ignore)
@@ -220,8 +226,10 @@ struct OverviewScreen: View {
                     Image(systemName: "checkmark").font(.system(size: 9, weight: .bold)).foregroundStyle(Color.ink)
                 }
                 .frame(width: 18, height: 18)
-                // The place of the arrow that comes with tapping a done set.
-                .padding(.trailing, 9)
+                // A done warm-up cannot be changed: it keeps the arrow's place.
+                Text("›").font(Type.sans(14)).foregroundStyle(look.muted)
+                    .frame(width: 9, alignment: .trailing)
+                    .opacity(set.change == nil ? 0 : 1)
             }
         }
         .padding(.horizontal, 10)

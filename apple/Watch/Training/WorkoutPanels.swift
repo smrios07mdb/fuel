@@ -18,12 +18,11 @@ struct WholeHeading: View {
 
 /// What else can be done in the workout.
 struct MoreScreen: View {
-    enum Choice { case skipWarmup, change, end }
+    enum Choice { case skipWarmup, end }
 
     @Environment(\.look) private var look
     let name: String
     let warmup: Bool
-    let canChange: Bool
     let choose: (Choice) -> Void
     @State private var asked = false
     @State private var cut = false
@@ -37,7 +36,6 @@ struct MoreScreen: View {
                     .padding(.horizontal, Screen.side).padding(.top, 4)
             }
             HStack(spacing: 6) {
-                if canChange { tile("Change a set", "Or undo it", .change) }
                 if warmup { tile("Skip warm-up", "To the first set", .skipWarmup) }
             }
             .padding(.horizontal, Screen.side)
@@ -72,51 +70,6 @@ struct MoreScreen: View {
             .contentShape(shape)
         }
         .buttonStyle(.plain)
-    }
-}
-
-/// The sets of one exercise, to change or undo a done one.
-struct SetsScreen: View {
-    @Environment(\.look) private var look
-    let training: WorkoutStore
-    let exercise: Pack.Exercise
-    let pick: (_ index: Int, _ done: Bool) -> Void
-    @State private var cut = false
-
-    var body: some View {
-        VStack(spacing: 0) {
-            TopRow(label: exercise.name.uppercased(), cut: $cut)
-            ScrollView {
-                VStack(spacing: 0) {
-                    if cut { WholeHeading(words: exercise.name) }
-                    ForEach(Array(training.lines(exercise).enumerated()), id: \.offset) { index, line in
-                        Button {
-                            pick(index, line.done)
-                        } label: {
-                            HStack {
-                                Text("Set \(index + 1)").font(Type.sans(13, .medium)).foregroundStyle(look.text)
-                                Spacer(minLength: 0)
-                                Text(words(line)).label(medium: line.done)
-                                    .foregroundStyle(line.done ? look.text : look.muted)
-                            }
-                            .padding(.horizontal, 7)
-                            .frame(height: 44)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        DashedLine()
-                    }
-                }
-                .padding(.horizontal, Screen.side)
-                .padding(.bottom, 24)
-            }
-        }
-    }
-
-    private func words(_ line: Pack.Exercise.Line) -> String {
-        guard line.done else { return "TO DO" }
-        let set = LoadText.set(kg: line.weight, reps: line.reps, unit: training.session?.unit ?? "lb")
-        return set.isEmpty ? "DONE" : set.uppercased()
     }
 }
 

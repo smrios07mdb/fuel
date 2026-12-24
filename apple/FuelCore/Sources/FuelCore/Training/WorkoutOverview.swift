@@ -56,6 +56,8 @@ public struct OverviewSet: Equatable, Sendable {
     public var done: Bool
     /// The set he is on.
     public var now: Bool
+    /// The set a tap opens the change screen for: a working set that is done.
+    public var change: WorkoutStep?
 }
 
 /// The buttons under the sets of an opened exercise.
@@ -95,7 +97,8 @@ extension WorkoutStore {
             + lines(exercise).enumerated().map { index, line in
                 OverviewSet(
                     number: index + 1, words: SetWords([(line.weight, line.reps.map(LoadText.number))], unit: unit),
-                    done: line.done, now: !line.done && place == WorkoutStep(slot: exercise.slot, index: index))
+                    done: line.done, now: !line.done && place == WorkoutStep(slot: exercise.slot, index: index),
+                    change: line.done ? WorkoutStep(slot: exercise.slot, index: index) : nil)
             }
     }
 
