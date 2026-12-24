@@ -57,6 +57,53 @@ Developer Mode shows up only after the device has been connected to a Mac with X
 
 With a free Apple ID, the apps stop opening after 7 days. Run the command again to renew them.
 
+### Updates by TestFlight
+
+With a paid Apple Developer Program account, every merge that changes the apps goes to TestFlight once the tests pass. The iPhone and the watch then update by themselves, and the Mac is not needed. Until the steps below are done, the [TestFlight workflow](https://github.com/smrios07mdb/fuel/actions/workflows/testflight.yml) runs the tests, sends nothing and says so.
+
+Do this once, on the Mac, signed in as the owner of the developer account:
+
+1. **Back up.** In the iPhone app, tap the gear on Today, then Backup, then **Back up now**. If the app was installed with a free Apple ID, iOS may refuse to update it. Then delete it, install it again and import the backup.
+2. **Register the apps.** Put the paid team's id in `~/.config/fuel/signing.xcconfig` and run `bash apple/install.sh` once. Xcode then registers the three bundle ids, Health and the shared group with Apple. The team id is on [the account page](https://developer.apple.com/account), under Membership details.
+3. **Create the app record.** In [App Store Connect](https://appstoreconnect.apple.com/apps), click **+**, then **New App**. Choose iOS and the bundle id `io.github.smrios07mdb.fuel`. The SKU can be `fuel`. The name must be free on the App Store, so add a word if `mTOR` is taken. The name under the icon stays mTOR.
+4. **Create the group.** Open the app, then **TestFlight**. Click **+** next to Internal Testing, name the group and keep **Enable automatic distribution** on. Add yourself with **Invite Testers**.
+5. **Make the key.** In App Store Connect, open Users and Access > Integrations > App Store Connect API > **Team Keys**. Request access if it asks. Generate a key with the role **App Manager**, never Admin, because this repository is public. Download the key file, which Apple offers only once. Note the key id and the issuer id on that page.
+6. **Make the certificate.** In Xcode, open Settings > Accounts, choose the team and click **Manage Certificates**. Click **+**, then **Apple Distribution**. Control-click the new certificate, choose **Export Certificate**, and save it as `mtor.p12` with a password.
+7. **Make three profiles.** On [the profiles page](https://developer.apple.com/account/resources/profiles/list), click **+** and choose **App Store Connect** under Distribution. Do this for each bundle id below, with the certificate from step 6, and download each profile:
+   - `io.github.smrios07mdb.fuel`, saved as `phone.mobileprovision`
+   - `io.github.smrios07mdb.fuel.watchkitapp`, saved as `watch.mobileprovision`
+   - `io.github.smrios07mdb.fuel.watchkitapp.widget`, saved as `widget.mobileprovision`
+8. **Add the secrets.** Four are for the key and the team, and five are for signing. An App Manager key cannot sign in Apple's cloud, so the certificate and the profiles are secrets too. In the folder with the files, run these. The ones with no file ask for the value:
+
+   ```
+   export GH_REPO=smrios07mdb/fuel
+   gh secret set ASC_KEY_ID
+   gh secret set ASC_ISSUER_ID
+   gh secret set ASC_KEY < AuthKey_YOUR_KEY_ID.p8
+   gh secret set APPLE_TEAM_ID
+   base64 -i mtor.p12 | gh secret set DIST_CERTIFICATE
+   gh secret set DIST_CERTIFICATE_PASSWORD
+   base64 -i phone.mobileprovision | gh secret set PROFILE_PHONE
+   base64 -i watch.mobileprovision | gh secret set PROFILE_WATCH
+   base64 -i widget.mobileprovision | gh secret set PROFILE_WIDGET
+   ```
+
+   Then move the files out of Downloads to a safe place, never into this repository.
+9. **Send the first build.** Open [the TestFlight workflow](https://github.com/smrios07mdb/fuel/actions/workflows/testflight.yml), tap **Run workflow** and keep `main`.
+10. **Install TestFlight on the iPhone** from the App Store. Accept the invitation Apple sends by email, then install mTOR. On its page in TestFlight, also install the watch app.
+11. **Turn on automatic updates.** On the mTOR page in TestFlight, turn on **Automatic Updates**.
+
+To see that an update arrived, open Settings in the iPhone app. The version and build are at the bottom. The build is the number of the workflow run, such as 12. If that run was run again, it is 12.2. Build 0 was installed from the Mac.
+
+A TestFlight build works for 90 days. With no merge in that time, run the workflow by hand as in step 9. The certificate and the profiles last a year. After that, do steps 6 and 7 again and replace those five secrets.
+
+To go back to an earlier build:
+
+1. Back up first, as in step 1. An earlier build may not read everything a newer one saved.
+2. In TestFlight, open mTOR and turn off **Automatic Updates**, or the newest build comes back.
+3. Tap **Previous Builds**, choose the build and tap **Install**. Builds older than 90 days are gone.
+4. Check the build in Settings. Turn automatic updates on again once a fixed build is out.
+
 ## Load a training program
 
 mTOR ships with no program. A program is one file for one block of training. [docs/training-data.md](docs/training-data.md) describes its format.
@@ -78,6 +125,8 @@ The one file holds your food, weight and training, including your programs. Keep
 To restore it, or to move to another phone, open Backup and tap **Import backup**. mTOR shows the counts before and after, and asks before it replaces anything.
 
 ## Updates and the way back
+
+This is about the web app. For the iPhone and watch apps, see [Updates by TestFlight](#updates-by-testflight).
 
 Every merge to main goes to [the site](https://smrios07mdb.github.io/fuel/) once the tests pass. The address and your data stay the same. The phone fetches an update the first time you open mTOR after it, and shows it the next time. To see that it arrived, open Settings and look for the version and its date at the bottom.
 

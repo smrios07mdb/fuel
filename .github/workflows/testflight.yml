@@ -1,0 +1,175 @@
+# This repository is public. So this workflow never runs on a pull request or on a fork, never prints a
+# secret, and reads secrets only in the upload job, after the tests. It uses GitHub's own Macs only, and
+# every action here is pinned to one commit. Keep it that way.
+#
+# Every merge that changes the apps goes to TestFlight. README.md has the one-time steps and the way back.
+name: TestFlight
+
+on:
+  push:
+    branches: [main]
+    paths: [apple/**, index.html, fonts/**]
+  # By hand, from main only: the first build after the secrets are added, or a new one before the 90 days
+  # that a TestFlight build works are over.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # One at a time, so build numbers reach Apple in order. Of the runs that wait, only the newest is kept.
+  group: testflight
+  cancel-in-progress: false
+
+jobs:
+  test:
+    if: github.repository == 'smrios07mdb/fuel' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/test.yml
+
+  browser:
+    if: github.repository == 'smrios07mdb/fuel' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/browser.yml
+
+  apple:
+    if: github.repository == 'smrios07mdb/fuel' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/apple.yml
+
+  upload:
+    needs: [test, browser, apple]
+    if: github.repository == 'smrios07mdb/fuel' && github.ref == 'refs/heads/main'
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      # None set: Sergio has not done the one-time steps yet, so there is nothing to do. Some set: say which are missing.
+      - name: Check that the secrets are there
+        id: secrets
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY: ${{ secrets.ASC_KEY }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          DIST_CERTIFICATE: ${{ secrets.DIST_CERTIFICATE }}
+          DIST_CERTIFICATE_PASSWORD: ${{ secrets.DIST_CERTIFICATE_PASSWORD }}
+          PROFILE_PHONE: ${{ secrets.PROFILE_PHONE }}
+          PROFILE_WATCH: ${{ secrets.PROFILE_WATCH }}
+          PROFILE_WIDGET: ${{ secrets.PROFILE_WIDGET }}
+        run: |
+          names=(ASC_KEY_ID ASC_ISSUER_ID ASC_KEY APPLE_TEAM_ID DIST_CERTIFICATE DIST_CERTIFICATE_PASSWORD PROFILE_PHONE PROFILE_WATCH PROFILE_WIDGET)
+          missing=()
+          for name in "${names[@]}"; do
+            [[ -n ${!name} ]] || missing+=("$name")
+          done
+          if [[ ${#missing[@]} -eq ${#names[@]} ]]; then
+            echo '::warning::Nothing was sent to TestFlight: its secrets are not set up yet. See "Updates by TestFlight" in README.md.'
+            echo 'ready=false' >> "$GITHUB_OUTPUT"
+          elif [[ ${#missing[@]} -gt 0 ]]; then
+            echo "::error::Nothing was sent to TestFlight. These secrets are missing: ${missing[*]}. See \"Updates by TestFlight\" in README.md."
+            exit 1
+          else
+            echo 'ready=true' >> "$GITHUB_OUTPUT"
+          fi
+
+      # Before any secret is written to this Mac.
+      - name: Generate the project
+        if: steps.secrets.outputs.ready == 'true'
+        run: |
+          brew install xcodegen
+          xcodegen generate --spec apple/project.yml
+
+      - name: Put the certificate and the profiles in place
+        if: steps.secrets.outputs.ready == 'true'
+        env:
+          DIST_CERTIFICATE: ${{ secrets.DIST_CERTIFICATE }}
+          DIST_CERTIFICATE_PASSWORD: ${{ secrets.DIST_CERTIFICATE_PASSWORD }}
+          PROFILE_PHONE: ${{ secrets.PROFILE_PHONE }}
+          PROFILE_WATCH: ${{ secrets.PROFILE_WATCH }}
+          PROFILE_WIDGET: ${{ secrets.PROFILE_WIDGET }}
+        run: |
+          umask 077
+          keychain=$RUNNER_TEMP/signing.keychain-db
+          password=$(uuidgen)
+          echo "::add-mask::$password"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 7200 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          base64 --decode <<< "$DIST_CERTIFICATE" > "$RUNNER_TEMP/certificate.p12"
+          # What these two print holds the name on the certificate, so it is dropped. Errors still show.
+          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" -P "$DIST_CERTIFICATE_PASSWORD" -T /usr/bin/codesign > /dev/null
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          rm "$RUNNER_TEMP/certificate.p12"
+
+          folder="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
+          mkdir -p "$folder"
+          for name in PROFILE_PHONE PROFILE_WATCH PROFILE_WIDGET; do
+            base64 --decode <<< "${!name}" > "$RUNNER_TEMP/profile"
+            security cms -D -i "$RUNNER_TEMP/profile" > "$RUNNER_TEMP/profile.plist"
+            id=$(plutil -extract UUID raw -o - "$RUNNER_TEMP/profile.plist")
+            echo "::add-mask::$id"
+            mv "$RUNNER_TEMP/profile" "$folder/$id.mobileprovision"
+            echo "${name}_ID=$id" >> "$GITHUB_ENV"
+          done
+          rm "$RUNNER_TEMP/profile.plist"
+
+      # The iPhone app carries the watch app, which carries the watch face part. All three get the same build
+      # number, which Apple asks for. Each target takes the profile with its own name; FuelCore has none.
+      - name: Archive
+        if: steps.secrets.outputs.ready == 'true'
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          build=$GITHUB_RUN_NUMBER
+          # Apple takes each build number once, so running the same run again needs its own: 12, then 12.2.
+          [[ $GITHUB_RUN_ATTEMPT == 1 ]] || build+=.$GITHUB_RUN_ATTEMPT
+          echo "BUILD=$build" >> "$GITHUB_ENV"
+          xcodebuild -quiet -project apple/Fuel.xcodeproj -scheme Fuel -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Fuel.xcarchive" \
+            -derivedDataPath apple/build/testflight \
+            CURRENT_PROJECT_VERSION="$build" DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY='Apple Distribution' \
+            'PROVISIONING_PROFILE_SPECIFIER=$(PROFILE_FOR_$(TARGET_NAME))' \
+            PROFILE_FOR_Fuel="$PROFILE_PHONE_ID" PROFILE_FOR_FuelWatch="$PROFILE_WATCH_ID" \
+            PROFILE_FOR_FuelWidget="$PROFILE_WIDGET_ID" \
+            archive
+
+      - name: Upload to TestFlight
+        if: steps.secrets.outputs.ready == 'true'
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY: ${{ secrets.ASC_KEY }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          umask 077
+          key=$RUNNER_TEMP/key.p8
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$ASC_KEY" > "$key"
+          # Internal testing only: such a build can never go to the App Store or to people outside the team.
+          cat > "$RUNNER_TEMP/export.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>testFlightInternalTestingOnly</key><true/>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+            <key>teamID</key><string>$APPLE_TEAM_ID</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>signingCertificate</key><string>Apple Distribution</string>
+            <key>provisioningProfiles</key>
+            <dict>
+              <key>io.github.smrios07mdb.fuel</key><string>$PROFILE_PHONE_ID</string>
+              <key>io.github.smrios07mdb.fuel.watchkitapp</key><string>$PROFILE_WATCH_ID</string>
+              <key>io.github.smrios07mdb.fuel.watchkitapp.widget</key><string>$PROFILE_WIDGET_ID</string>
+            </dict>
+          </dict>
+          </plist>
+          PLIST
+          xcodebuild -quiet -exportArchive -archivePath "$RUNNER_TEMP/Fuel.xcarchive" \
+            -exportPath "$RUNNER_TEMP/export" -exportOptionsPlist "$RUNNER_TEMP/export.plist" \
+            -authenticationKeyPath "$key" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          echo "Build $BUILD is with Apple. It reaches the phone once Apple has processed it." >> "$GITHUB_STEP_SUMMARY"

@@ -4,6 +4,9 @@
 <dict>
 	<key>CFBundleDisplayName</key>
 	<string>mTOR</string>
+	<!-- mTOR has no encryption of its own. Without this answer TestFlight holds every build back. -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>NSHealthShareUsageDescription</key>
 	<string>mTOR reads your weight, body fat, lean mass, energy burned and workouts to show them in your log. It reads your sleep, heart rate, breathing rate, wrist temperature, steps, VO2 max and workout effort to work out how rested you are and how hard your days are.</string>
 	<key>NSHealthUpdateUsageDescription</key>
