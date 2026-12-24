@@ -81,8 +81,10 @@ final class LiveWorkout: NSObject {
     /// With no workout here, a session still running belongs to none.
     func endLeftover() {
         guard id == nil, HKHealthStore.isHealthDataAvailable(), allowed else { return }
+        let earlier = starting
         starting = Task {
-            guard let running = try? await store.recoverActiveWorkoutSession() else { return }
+            await earlier?.value
+            guard id == nil, let running = try? await store.recoverActiveWorkoutSession() else { return }
             running.end()
             running.associatedWorkoutBuilder().discardWorkout()
         }

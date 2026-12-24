@@ -57,6 +57,8 @@ struct TrainScreen: View {
             }
             .frame(minHeight: 0, maxHeight: .infinity, alignment: .top)
             Button(started || sets.contains { $0 > 0 } ? "Continue" : "Start") {
+                // Not a second tap meant for the screen before.
+                guard training.takesStart() else { return }
                 if !started {
                     training.close()
                     training.open(workout)

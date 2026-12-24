@@ -26,12 +26,18 @@ struct WorkoutScreen: View {
     @Binding var lime: Bool
     let leave: () -> Void
     @State private var saved: SavedWorkout?
-    @State private var panel = Panel.set
+    @State private var panel: Panel
     @State private var failed = false
     /// The exercise open on the Workout screen. It stays open from the end screen's "Go back".
     @State private var open = OpenExercise()
     /// What the crown turned on the set screen and Done has not logged yet.
     @State private var dialed = Dialed()
+
+    init(model: WatchModel, lime: Binding<Bool>, leave: @escaping () -> Void) {
+        (self.model, self._lime, self.leave) = (model, lime, leave)
+        // A restart with the end screen open shows it again.
+        _panel = State(initialValue: model.training?.endScreenOpen == true ? .finish : .set)
+    }
 
     var body: some View {
         ZStack {
@@ -39,6 +45,7 @@ struct WorkoutScreen: View {
             if let saved {
                 SavedScreen(model: model, saved: saved) {
                     model.live.discard()
+                    model.training?.leftWorkout()
                     leave()
                 }
             } else if let training = model.training, let workout = training.workout {
@@ -59,7 +66,7 @@ struct WorkoutScreen: View {
             DontSaveScreen(sets: training.takeBackCount) { panel = .finish } delete: { discard() }
         } else {
             FinishScreen(model: model, training: training) {
-                panel = .list
+                goBack()
             } dontSave: {
                 // With no set done there is nothing to lose, and nothing to ask.
                 if training.dontSaveAsks { panel = .dontSave } else { discard() }
@@ -73,8 +80,15 @@ struct WorkoutScreen: View {
     private func discard() {
         if act({ try $0.discard() }) {
             model.live.discard()
+            model.training?.leftWorkout()
             leave()
         }
+    }
+
+    /// To the Workout screen. From an end screen this is going back to the workout: its time runs on.
+    private func goBack() {
+        act { $0.closeEndScreen() }
+        panel = .list
     }
 
     /// True when the finish screen shows: he ended the workout, no set is left, or a save is under way.
@@ -152,7 +166,8 @@ struct WorkoutScreen: View {
     /// Opens the Workout screen, with every exercise closed.
     private func showWorkout() {
         open = OpenExercise()
-        panel = .list
+        // Also a swipe down from an end screen that opened by itself.
+        goBack()
     }
 
     @discardableResult
@@ -168,7 +183,14 @@ struct WorkoutScreen: View {
         if abs(x) > abs(y) {
             // Only a swipe right does anything.
             if x < 0 { return }
-            if panel == .set { leave() } else { panel = panel.back }
+            switch panel {
+            case .set:
+                // Also from an end screen that opened by itself.
+                act { $0.closeEndScreen() }
+                leave()
+            case .finish: goBack()
+            default: panel = panel.back
+            }
         } else if y > 0, panel == .set {
             showWorkout()
         }
