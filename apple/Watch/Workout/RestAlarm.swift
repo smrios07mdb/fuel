@@ -4,8 +4,8 @@ import UserNotifications
 import WatchKit
 
 /// Taps the wrist when the rest is over. With a workout session the app runs with the wrist down and does it
-/// itself, with the vibration he chose. Without one, such as with Health refused or not yet answered, the system does it with a notification,
-/// whose vibration no app can change.
+/// itself, with the vibration he chose. Without one, such as with Health refused or not yet answered, the system
+/// does it with a notification, whose vibration no app can change.
 @MainActor
 final class RestAlarm {
     private static let id = "rest"

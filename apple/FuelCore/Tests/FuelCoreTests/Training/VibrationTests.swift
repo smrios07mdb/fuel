@@ -123,7 +123,12 @@ func aSkippedRestStopsThePattern(after taps: Int) async {
 @Test @MainActor
 func aNewPatternStopsTheOneBefore() async {
     let wrist = Wrist()
-    wrist.inPause = (1, { await wrist.player.play(.fourEven) })
+    wrist.inPause = (1, {
+        let due = wrist.now
+        await wrist.player.play(.fourEven)
+        // The old pattern wakes on time, so it is not lateness that stops it.
+        wrist.now = due
+    })
 
     await wrist.player.play(.longShortLong)
 
