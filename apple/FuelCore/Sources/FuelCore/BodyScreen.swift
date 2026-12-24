@@ -21,7 +21,8 @@ public enum BodyScreen {
         public var daily: Bool?
     }
 
-    /// One bar of Ready opened: last night against usual, and the middle half of the 30 days before.
+    /// One bar of Ready opened: last night against the usual Ready judges it by, and the middle half of the 30 days
+    /// before.
     public struct Part: Codable, Equatable, Sendable {
         public var id: String
         public var value: Double
@@ -54,6 +55,14 @@ public enum BodyScreen {
         /// True while there are too few nights to judge one by, with how many there are and how many it takes.
         public var learning: Bool?
         public var nights, nightsNeeded: Int?
+        /// Why there is no Ready, when learning is not why, with the night's readings of heart rate variability and how
+        /// many it takes.
+        public var why: BodyScores.Why?
+        public var hrvReadings, hrvNeeded: Int?
+        /// Which way heart rate variability has gone over the last week.
+        public var trend: BodyScores.Trend?
+        /// Readings far from usual, which Ready leaves out.
+        public var warnings: [BodyScores.Warning]?
         public var asleep, bed, wake: Double?
         public var workouts: [BodyScores.Workout] = []
         public var numbers: [Number] = []
@@ -110,9 +119,13 @@ public enum BodyScreen {
         reply.usualNight = (100 / (1 + exp(-settings.ready.curveStart))).rounded()
         if row.learning == true {
             reply.learning = true
-            reply.nights = rows[..<window].count { $0.hrv != nil }
+            reply.nights = row.usualNights
             reply.nightsNeeded = settings.usual.leastNights
         }
+        if let why = row.why {
+            (reply.why, reply.hrvReadings, reply.hrvNeeded) = (why, row.hrvReadings, settings.ready.hrvLeastReadings)
+        }
+        (reply.trend, reply.warnings) = (row.trend, row.warnings)
 
         /// The mean of the days before, once there are enough of them.
         func usual(_ values: [Double], _ least: Int = settings.usual.leastNights) -> Double? {
@@ -162,7 +175,7 @@ public enum BodyScreen {
         if onTime.value != nil { onTime.nights = week.count }
 
         var wrist = number("wrist", row.wrist, usual(past(\.wrist)), step: 0.1)
-        if let diff = wrist.diff, abs(diff) > settings.ready.wristFreeDegrees { wrist.tone = "look" }
+        if let diff = wrist.diff, abs(diff) > settings.warning.wristDegrees { wrist.tone = "look" }
 
         // VO2 max and weight are not taken every day, so two readings make a usual.
         let measured = records.lastIndex { $0.vo2max != nil }
@@ -174,7 +187,7 @@ public enum BodyScreen {
             id: "weight", value: log.weights[row.k],
             usual: usual(records[..<window].compactMap { log.weights[$0.k] }, 2))
 
-        let restings = BodyScores.restingBefore(window, in: rows, settings.usual).values
+        let restings = BodyScores.restingBefore(window, in: rows, days: settings.usual.days).values
         var resting = number("resting", row.resting, usual(restings), step: 1, up: "look", down: "good")
         resting.daily = row.restingDaily
 
@@ -194,21 +207,17 @@ public enum BodyScreen {
             number("asleep", row.asleep, usual(past(\.asleep)), step: 60, up: "good", down: "look"),
         ]
 
-        // The bars of Ready opened.
-        func bar(_ id: String, _ value: Double?, _ values: [Double], from zero: (Double) -> Double = { _ in 0 }) {
+        // The bars of Ready opened. With no Ready there is none of its usual, and the plain mean stands in.
+        func bar(_ id: String, _ value: Double?, _ values: [Double]) {
             guard let value else { return }
             var bar = Part(
                 id: id, value: value, points: row.points?[id]?.rounded(), daily: id == "resting" ? row.restingDaily : nil)
-            if let usually = usual(values) {
-                let base = zero(usually)
-                let sorted = values.sorted()
-                bar.value = value - base
-                bar.usual = usually - base
-                bar.low = quantile(sorted, 0.25) - base
-                bar.high = quantile(sorted, 0.75) - base
-            } else if id == "wrist" {
-                // Only its distance from usual is shown, and there is none yet.
-                return
+            if let usually = row.usuals?[id] ?? usual(values) {
+                bar.usual = usually
+                if !values.isEmpty {
+                    let sorted = values.sorted()
+                    (bar.low, bar.high) = (quantile(sorted, 0.25), quantile(sorted, 0.75))
+                }
             }
             reply.parts.append(bar)
         }
@@ -216,7 +225,6 @@ public enum BodyScreen {
         bar("resting", row.resting, restings)
         bar("sleep", row.sleep, past(\.sleep))
         bar("breathing", row.breathing, past(\.breathing))
-        bar("wrist", row.wrist, past(\.wrist), from: { $0 })
 
         if !over {
             let nights = records.enumerated().compactMap { i, record in

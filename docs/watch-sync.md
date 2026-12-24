@@ -48,11 +48,13 @@ A pack is made after each save that worked, and only from data that opened. A bu
 The scores are worked out in Swift from the readings on the phone, so the app adds `body` to the page's pack before it sends it. `PackBody.swift` makes it. A field that is not known is left out, never zero.
 
 - `day`: the phone's date when it was worked out.
-- `sleep` and `load`: each `{day, value}`. `ready`: `{day, value, band, from, to}`, with the band's word and the Load to aim for. Each is the newest one of the last 7 days with the day it belongs to, because on some days one is there and another is not.
+- `sleep` and `load`: each `{day, value}`. `ready`: `{day, value, band, from, to, trend}`, with the band's word, the Load to aim for, and `trend`, "up", "level" or "down": heart rate variability over the 7 nights up to that day. Each is the newest one of the last 7 days with the day it belongs to, because on some days one is there and another is not.
+- `why`: why `day` has no Ready, when learning is not why: "noSleep", "noHRV" or "fewHRV". The watch passes over a word it does not know.
+- `warnings`: the readings of `day` that are far from usual, each `{id, diff}`, `id` "wrist" or "breathing". The watch shows them on that day only.
 - `learning`: true while Ready has too few nights to judge one by.
-- `hrv`: his usual heart rate variability `{mean, low, high}` from the 30 days before, by the rules in `docs/body.md`. The reading itself is not in the pack: the watch reads that from its own Apple Health.
+- `rmssd`: his usual heart rate variability (RMSSD) `{mean, low, high}` from the 30 days before, by the rules in `docs/body.md`. The reading itself is not in the pack: the watch reads that from its own Apple Health. Older builds sent `hrv`, the usual of SDNN, another measure. Neither side reads the other's.
 - `resting`: `{day, value, daily}`, the newest resting heart rate. `daily` is true when it is Apple's value for the day.
-- `off`: true while Show Body is off on the phone. The three scores and `learning` are then left out. It is sent also when there are no readings at all.
+- `off`: true while Show Body is off on the phone. The three scores, `learning`, `why` and `warnings` are then left out. It is sent also when there are no readings at all.
 
 With no readings, `body` still holds `day`, so the watch can tell a phone that has nothing from one that was not opened today.
 
@@ -129,7 +131,8 @@ The sets are entries and nothing else is: `workout.json`, beside `entries.json`,
 ## Heart rate variability on the watch
 The newest reading does not wait for the phone. The watch app and its face parts both read it from the watch's Apple Health.
 
-- `hrv.json`, beside `entries.json`, keeps today's readings and the newest one. Either side writes it, whole. When Health cannot be read, such as with the watch off the wrist and locked, it still has the last ones. Losing it loses nothing.
+- The measure is RMSSD, as Ready's, so it needs watchOS 27.
+- `rmssd.json`, beside `entries.json`, keeps today's readings and the newest one. Either side writes it, whole. (Older builds kept SDNN in `hrv.json`, which nothing reads now.) When Health cannot be read, such as with the watch off the wrist and locked, it still has the last ones. Losing it loses nothing.
 - Only the watch app may ask for permission. It asks when the Body screen first opens.
 - A face part asks for a new reading every 20 minutes, and the system decides when it gets one. Health also wakes the app for a new reading, once an hour at most.
 - The number always goes with the time of the reading, or is dimmed when it is from before today. It is never called live.

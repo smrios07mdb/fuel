@@ -83,7 +83,7 @@ private func title(_ ready: [Double?], _ load: [Double?] = [], _ span: BodyWeek.
             let move = Double(abs(n) % 3) - 1
             day.night = .init(
                 bed: start - 3_600_000, wake: start + 7 * 3_600_000, inBed: 8 * 3600, asleep: (7.4 + move * 0.2) * 3600)
-            (day.hrv, day.hrvReadings, day.resting, day.breathing) = (50 + move * 6, 5, 55 - move * 3, 14)
+            (day.hrv, day.hrvReadings, day.resting, day.breathing) = (50 + move * 6, 80, 55 - move * 3, 14)
             // A big walk on every other day.
             day.steps = n % 2 == 0 ? 9000 : 4000
             day.heart = .init(minute: Array(720..<750), bpm: Array(repeating: 130, count: 30))

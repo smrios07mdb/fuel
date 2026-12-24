@@ -12,7 +12,9 @@ final class HealthReader: Sendable {
     private static let types = Set<HKObjectType>([
         HKQuantityType(.bodyMass), HKQuantityType(.bodyFatPercentage), HKQuantityType(.leanBodyMass),
         HKQuantityType(.activeEnergyBurned), HKQuantityType(.basalEnergyBurned), HKObjectType.workoutType(),
-    ]).union(BodyStore.Kind.allCases.map(type))
+    ]).union(BodyStore.Kind.allCases.compactMap(type))
+
+    private static let rmssd = HKQuantityTypeIdentifier(rawValue: AppInfo.rmssd)
 
     /// Everything from the start of `since`, a day the page named. The first call asks for permission; later
     /// ones show nothing. Health does not say that reading was refused: it just gives nothing back.
@@ -223,10 +225,11 @@ extension HealthReader: BodyStore.Source {
         let call: HKObserverQueryCompletionHandler
     }
 
-    private static func type(_ kind: BodyStore.Kind) -> HKSampleType {
+    /// Nil for a kind this iOS does not have: heart rate variability is RMSSD, new in iOS 27.
+    private static func type(_ kind: BodyStore.Kind) -> HKSampleType? {
         switch kind {
         case .sleep: HKCategoryType(.sleepAnalysis)
-        case .hrv: HKQuantityType(.heartRateVariabilitySDNN)
+        case .hrv: HKObjectType.quantityType(forIdentifier: rmssd)
         case .breathing: HKQuantityType(.respiratoryRate)
         case .wrist: HKQuantityType(.appleSleepingWristTemperature)
         case .resting: HKQuantityType(.restingHeartRate)
@@ -241,8 +244,10 @@ extension HealthReader: BodyStore.Source {
     }
 
     func first(_ kind: BodyStore.Kind) async throws -> Date? {
+        guard let type = Self.type(kind) else { return nil }
         let query = HKSampleQueryDescriptor(
-            predicates: [.sample(type: Self.type(kind))], sortDescriptors: [SortDescriptor(\.startDate)], limit: 1)
+            predicates: [.sample(type: type)], sortDescriptors: [SortDescriptor(\.startDate)], limit: 1)
+        if kind == .hrv { return try await unlessNotAsked { try await query.result(for: self.store).first?.startDate } }
         guard kind == .estimatedEffort else { return try await query.result(for: store).first?.startDate }
         return try await unlessRefused { try await query.result(for: self.store).first?.startDate }
     }
@@ -251,7 +256,12 @@ extension HealthReader: BodyStore.Source {
         let beats = HKUnit.count().unitDivided(by: .minute())
         var read = BodyDays.Readings()
         read.sleep = try await sleep(nights)
-        read.hrv = try await samples(.heartRateVariabilitySDNN, .secondUnit(with: .milli), in: nights)
+        if Self.type(.hrv) != nil {
+            read.hrv =
+                try await unlessNotAsked {
+                    try await self.samples(Self.rmssd, .secondUnit(with: .milli), in: nights)
+                } ?? []
+        }
         read.breathing = try await samples(.respiratoryRate, beats, in: nights)
         read.wrist = try await samples(.appleSleepingWristTemperature, .degreeCelsius(), in: nights)
         read.resting = try await samples(.restingHeartRate, beats, in: days)
@@ -352,6 +362,16 @@ extension HealthReader: BodyStore.Source {
                     predicate: HKQuery.predicateForWorkoutEffortSamplesRelated(workout: workout, activity: nil))
             ], sortDescriptors: [])
         return try await query.result(for: store).last?.quantity.doubleValue(for: .appleEffortScore())
+    }
+
+    /// Nil while he has not been asked for it: a read in the background can come first after an update that reads
+    /// something new. The next read after he is asked takes it from its start.
+    private func unlessNotAsked<T: Sendable>(_ read: () async throws -> T?) async throws -> T? {
+        do {
+            return try await read()
+        } catch let error as HKError where error.code == .errorAuthorizationNotDetermined {
+            return nil
+        }
     }
 
     /// Nil when Health will not give it. A locked phone is still an error, so nothing is saved without its scores.

@@ -11,7 +11,7 @@ const part = (id, value, usual, low, high, points) => ({ id, value, usual, low, 
 
 export const bodyDay = (k, more = {}) => ({
   ok: true, k, readings: true,
-  sleep: 84, ready: 72, load: 6.3, band: 'Go', loadFrom: 6, loadTo: 8, readyUsual: 63, readyDiff: 9, usualNight: 59,
+  sleep: 84, ready: 72, load: 6.3, band: 'Go', loadFrom: 6, loadTo: 8, readyUsual: 63, readyDiff: 9, usualNight: 68, trend: 'level',
   asleep: 462 * 60, bed: at(k, -1, 23, 5), wake: at(k, 0, 6, 47),
   workouts: [
     { name: 'Walking', load: 1.2, start: at(k, 0, 7, 30), end: at(k, 0, 8, 5) },
@@ -25,7 +25,7 @@ export const bodyDay = (k, more = {}) => ({
   ],
   parts: [
     part('hrv', 62, 58, 51, 66, 7), part('resting', 51, 52, 49, 55, 2), part('sleep', 84, 81, 73, 88, 1),
-    part('breathing', 14.1, 14, 13.7, 14.3, 0), part('wrist', 0.6, 0, -0.24, 0.24, -1),
+    part('breathing', 14.1, 14, 13.7, 14.3, 0),
   ],
   tonight: { bed: 22 * 60 + 50, wake: 6 * 60 + 45, base: 465, fromLoad: 10 },
   ...more,
@@ -34,9 +34,9 @@ export const bodyDay = (k, more = {}) => ({
 // Fewer than 7 nights: no number yet, and nothing to set a reading against.
 export const learningDay = k => bodyDay(k, {
   ready: undefined, band: undefined, loadFrom: undefined, loadTo: undefined, readyUsual: undefined,
-  readyDiff: undefined, learning: true, nights: 4, nightsNeeded: 7,
+  readyDiff: undefined, trend: undefined, learning: true, nights: 4, nightsNeeded: 7,
   numbers: bodyDay(k).numbers.map(({ id, value }) => ({ id, value })),
-  parts: bodyDay(k).parts.filter(p => p.id !== 'wrist').map(({ id, value }) => ({ id, value })),
+  parts: bodyDay(k).parts.map(({ id, value }) => ({ id, value })),
 });
 
 export const emptyDay = k => ({
@@ -48,7 +48,7 @@ const addDays = (k, n) => {
   const [y, m, d] = k.split('-').map(Number);
   return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
 };
-const band = ready => (ready >= 57 ? 'Go' : ready >= 38 ? 'Ease off' : 'Rest');
+const band = ready => (ready >= 57 ? 'Go' : ready >= 37 ? 'Ease off' : 'Rest');
 const mark = (k, ready, load, lift) => ({ k, ready, load, band: band(ready), ...(lift && { lift }) });
 const line = (id, name, outcome, points, withIt, without) => ({ id, name, outcome, points, with: withIt, without });
 

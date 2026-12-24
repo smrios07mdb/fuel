@@ -37,12 +37,12 @@ These are mTOR's own rules. They are starting points, to be tuned on Sergio's ow
 | Score | Scale | Rule |
 | --- | --- | --- |
 | Sleep | 0 to 100% | 60% hours asleep out of hours needed, capped at 1. 20% on time: how close bedtime and wake time are to the mean of the last 14 nights, falling to 0 at 2 hours off. 20% time asleep out of time in bed. |
-| Ready | 0 to 100% | Last night against the mean and spread of the 30 days before it: heart rate variability 55% (last night mixed with the last 7 nights), resting heart rate asleep 25% (lower is better), Sleep 15%, breathing rate 5% (any move away from usual counts against). Wrist temperature more than 0.5 degrees C from usual takes points off. |
+| Ready | 0 to 100% | Last night alone against his usual, about the last 21 nights with recent ones counting more: heart rate variability 70%, resting heart rate asleep 15% (lower is better), Sleep 10%, breathing rate 5% (any move away from usual counts against). No number without enough heart rate variability readings. |
 | Load | 0 to 10, one decimal | Each minute of heart rate is placed between resting and top heart rate. Minutes under a quarter of the way count nothing; harder minutes count far more than easy ones. The day's total is squeezed onto 0 to 10 so each extra point is harder to earn. Hard sets logged in mTOR add to it, because heart rate undercounts lifting. |
 
 - Hours needed start at 7:45, rise after a day with Load above usual, and rise by part of the shortfall of the last three nights.
 - A night belongs to the day Sergio woke up. Sleep under 2 hours in the daytime is a nap and is left out.
-- Heart rate variability is Apple's SDNN, read during sleep. A night with under 3 readings has none. It is not the measure Whoop used, so no old number carries over.
+- Heart rate variability is Apple's RMSSD, read during sleep. It needs iOS 27 and watchOS 27. A night with under 20 readings has none. SDNN, Apple's older measure, never stands in for it.
 - Ready shows "Learning your usual" in place of a number until 7 nights are in.
 - Apple's own Sleep Score cannot be read by apps. Do not try.
 - The published method behind Load is Banister's training impulse. The MIT-licensed project Pulsr (github.com/0xCodez/pulsr, `docs/ALGORITHMS.md`) has worked rules for baselines and Load; its code may be reused with its notice. Copy nothing from projects without a licence.
@@ -52,13 +52,13 @@ Ready has three bands. The word always sits beside the colour.
 | Ready | Colour | Word | Load to aim for |
 | --- | --- | --- | --- |
 | 57 or more | lime | Go | his usual Load to one spread above it |
-| 38 to 56 | sun | Ease off | one spread under his usual Load up to it |
-| under 38 | coral | Rest | more than one spread under his usual Load |
+| 37 to 56 | sun | Ease off | one spread under his usual Load up to it |
+| under 37 | coral | Rest | more than one spread under his usual Load |
 
 Sergio chose on Dec 23, 2026 that a usual night says Go and that Rest shows on about 1 day in 10. The bands and the ranges in the pictures are from before that.
 
-- A night where every reading is usual scores 59, so Go starts at 57.
-- Rest starts at 38, not at the 34 first thought of. Mixing in the last 7 nights keeps Ready closer to usual, and on made-up years 34 gave Rest on about 1 day in 20. Set it again from his own 30 days.
+- A night where every reading is usual scores 68, so it says Go.
+- Go from 57 and Rest under 37 are a starting point. They are not Whoop's cut-offs: with them Go shows on about 7 days in 10. Set both again from his own spread of Ready once 90 watch nights are in. Both are in `scores.json`.
 - Usual Load and its spread come from the 30 days before. The spread counts as at least 1, no range is narrower than 1, and Rest always leaves room for a Load of 1, an easy walk. The ends are rounded to halves. With under 7 days of Load there is a band and no range.
 
 ### How they are worked out
@@ -72,14 +72,22 @@ Sergio chose on Dec 23, 2026 that a usual night says Go and that Rest shows on a
 
 **Ready**
 
-- Each reading counts in spreads (standard deviations) from its mean over the 30 days before, up to 3. The weighted mean goes through an S curve, so a usual night lands near 59 and the ends are hard to reach.
-- A spread is never taken as less than a set floor, or a very even month would make a small change look large.
-- Heart rate variability is the middle one of the night's readings, so one odd reading does not carry it. Under 3 readings counts as missing, never as zero. How many his watch takes in a night is not known: the 30 day table shows the count, to set this by.
-- It goes in as a log, half last night and half the mean of the last 7 nights, last night too. It is set against single nights of the 30 days before. Set against past weeks, which differ less, one noisy night would count in full again.
+The aim is a number close to the recovery score of the band Sergio used before (Whoop). He approved this on Dec 24, 2026. It copies that score, one night at a time, so it moves a lot from day to day. Nothing shows that either score predicts how a session will go.
+
+- Each reading counts in spreads (standard deviations) from its usual, up to 3. The weighted mean goes through an S curve: `100 / (1 + e^-(1.1 × S + 0.75))`. So a usual night lands near 68 and the ends are hard to reach.
+- The usual is a weighted mean and spread of the nights before, not last night. Each night counts for 10/11 of the one after it, as over about 21 nights. It looks back 60 days at most. It needs 7 nights.
+- So after two or three weeks of low readings, low becomes usual and Ready climbs back. The 7 night trend below is there for that.
+- A spread is never taken as less than a set floor, or a very even month would make a small change look large. For heart rate variability the floor is 6% of the usual.
+- Heart rate variability is the mean of the night's RMSSD readings. Under 20 counts as missing, never as zero. On his watch a night has none or far more than 20.
+- Without it there is no number, and the screen says why: no sleep, no readings, or too few.
 - Resting heart rate is the lowest steady one asleep: the lowest middle value of any 30 minutes asleep with 3 readings or more. It is known when he wakes, so Ready does not move during the day. Two things can still move it: sleeping 2 hours or more in the daytime, which adds to the night, and Apple correcting yesterday's readings, by a point at most.
 - Without a steady heart rate asleep, Apple's value for the day stands in, and the screen says so. Apple's runs higher, so it is set against Apple's own values of the 30 days before.
-- A reading needs 7 nights before it to have a usual. A missing reading leaves its weight to the others. Without heart rate variability there is no number.
-- Wrist temperature takes 20 points for each degree past the first half, up to 20, both warmer and colder.
+- A reading needs 7 nights before it to have a usual. A missing reading leaves its weight to the others.
+
+**Beside Ready, and not in it**
+
+- **The 7 night trend**, in words: up, level or down. It is the mean heart rate variability of the last 7 nights against the plain mean of the nights before them, back to 60 days. Within half a spread is level. It needs 4 of the 7 nights and 7 before them.
+- **A warning** when last night's wrist temperature or breathing rate is far from the mean of the 30 days before, either way. Far means more than 2.5 spreads, and more than 0.5 degrees C or 1 breath a minute. It names the reading and how far off it was. It gives no diagnosis.
 
 **Load**
 
@@ -125,8 +133,9 @@ Once Apple Health is connected, Sergio never has to tap a button for it. "Read n
 `BodyScreen.swift` in FuelCore works out one day at a time and the page only draws it.
 
 - Resting heart rate is marked when it is Apple's value for the day, in Numbers, on Ready opened and in the 30 day table.
-- The chips on Ready opened are points against a night where every reading is usual, which scores 59. Each reading gets its share of the way from there, so they add up to Ready less 59. They do not add up to the difference from Sergio's usual Ready, and the card says which it is.
-- The normal range is from the lower to the upper quarter of the 30 days before. Wrist temperature is drawn as its distance from usual.
+- The chips on Ready opened are points against a night where every reading is usual, which scores 68. Each reading gets its share of the way from there, so they add up to Ready less 68. They do not add up to the difference from Sergio's usual Ready, and the card says which it is.
+- On Ready opened, "your usual" is the weighted one Ready is judged by. So it can differ a little from the usual in Numbers, which is the plain mean of 30 days. The normal range is from the lower to the upper quarter of the 30 days before.
+- The trend and any warning show on Body and on Ready opened.
 - A usual needs 7 nights. VO2 max and weight are not taken daily, so 2 readings make their usual.
 - A difference of nothing as shown is "same". So is breathing within 0.15 a minute.
 - Steps and burn are kept by the hour. The same time of day is the time of the last read of Apple Health. Burn is what Health holds, active and resting, not the calibrated figure on Today.
@@ -180,7 +189,7 @@ Once Apple Health is connected, Sergio never has to tap a button for it. "Read n
 - Numbers: heart rate variability, resting heart rate, breathing rate, steps, sleep on time, burn. Edit lets Sergio choose and order the rows. The others on offer: wrist temperature, VO2 max, weight, hours of sleep.
 - The day arrows move one day at a time.
 
-**Ready, opened** comes from a tap on the Ready dial. Each reading has a bar: a pink band for the normal range (the middle half of the last 30 days), a filled triangle above for last night, an open triangle below for usual, and a chip with the points it added or took. Then Today, with the Load range and what the day's mTOR workout brought, and Tonight, with the bedtime for the hours needed.
+**Ready, opened** comes from a tap on the Ready dial. Beside the dial it says the 7 night trend. Each of the four readings in Ready has a bar: a pink band for the normal range (the middle half of the last 30 days), a filled triangle above for last night, an open triangle below for usual, and a chip with the points it added or took. Then Today, with the Load range and what the day's mTOR workout brought, and Tonight, with the bedtime for the hours needed.
 
 **The week** has Week, Month and 6 months. Ready is a row of dots in band colours joined by an ink line; Load is pink bars under it; days with an mTOR workout say LIFT. The card's title states the finding in one sentence.
 
@@ -216,7 +225,7 @@ The Eaten icon colours protein lime, carbs aqua and fat sun, as the Riptide Cult
 One size, the Ultra, as in `docs/watch-look.md`, in Black and Light.
 
 - The phone works out the scores and sends them in the pack. The watch does not read Apple Health for them. Change `docs/watch-sync.md` first.
-- The Body screen: three dials, a block in the Ready band colour with the band word and the Load range, then heart rate variability and resting heart rate. The block is lime for Go, sun for Ease off and coral for Rest. In Black and in Light, its band word is ink and its Load range is ink on colour (#2B2547). Light adds a 2 point ink border.
+- The Body screen: three dials, a block in the Ready band colour with the band word, the 7 night trend ("7-day HRV down") and the Load range, then heart rate variability and resting heart rate. A warning is one more line under those, ink on sun: "Wrist temp up". The block is lime for Go, sun for Ease off and coral for Rest. In Black and in Light, its band word is ink and its Load range is ink on colour (#2B2547). Light adds a 2 point ink border.
 - Face parts: Ready in a circle, Load in a circle, Load in a corner, one line ("READY 72 · LOAD 6.3"), and a rectangle with the Ready dial, the band word and the Load range. The one line is plain text in every band, white on a dark face and ink on a light face: it has no band word to go beside a colour. On a dark face, the rectangle's band word is in the band colour: lime for Go, sun for Ease off, coral for Rest. On a light face it is ink, because those colours cannot be read as text there. The rectangle also serves the Smart Stack. They sit beside the kcal left part in `docs/watch-look.md`.
 - The round Ready part is Tor. Sergio chose this on Dec 24, 2026, after seeing the ring on his wrist: its dark violet track showed as a bright band wider than the score, and nothing said whose number it was. It is not built yet. Column "B. Tor" in `docs/body/ready-face/2-every-state.png` is the design, `1-on-your-face.png` shows it among busy neighbours, and `tor` in `docs/body/ready-face/source/gen.py` holds the shapes, drawn in a box of 56. The other columns are the versions he did not choose.
   - The part is about 40 points wide on his face, so the number, the colour and the shape carry it. Small words there cannot be read.
@@ -229,7 +238,8 @@ One size, the Ultra, as in `docs/watch-look.md`, in Black and Light.
   - What VoiceOver says stays as it is. Tapping it opens the same place as before.
   - The Load circle, the rectangle and the other parts keep their look until Sergio asks.
 - A score older than today shows dim with no band colour. Then the block says there is no Ready today, not yesterday's Load range. When the phone was opened today and Apple Health has no readings, it says to wear the watch to bed. The watch face draws the one line itself and cannot dim it, so there an old number is two dashes. Sergio chose this on Dec 24, 2026.
-- On the Body screen, heart rate variability is the newest reading of the day, the same number as the face part. It is not the night's, which Ready is worked out from. Resting heart rate comes from the phone.
+- On the Body screen, heart rate variability is the newest RMSSD reading of the day, the same number as the face part. It is not the night's, which Ready is worked out from. Resting heart rate comes from the phone.
+- With no Ready today, the block says why in a few words.
 - The Body screen is between Train and Settings, as the phone has Body after Train.
 - While Show Body is off on the phone, the watch gets no scores and the block says where to turn it on.
 - Built so far: every face part named above. Ready is first in the watch face's list. The wide place offers Ready and heart rate variability (`docs/look-culture-screens.md`).
@@ -246,7 +256,7 @@ Before a score appears on any screen, the app works out 30 days of Sleep, Ready 
 
 The table is on Settings, Apple Health. It is worked out when that page opens and kept nowhere.
 
-`fuel-compare` runs on the Mac only. It prints our scores beside the daily scores in the history export of his old band, with the average gap. Strain is put on 0 to 10 first. It uses the same rules and the same `scores.json`, and refuses a copy whose readings an older mTOR kept. The export and the copy of mTOR's data stay outside every repository, and the tool refuses files inside one. No number from them goes in the repository, a pull request or a task. Run it without arguments for the steps:
+`fuel-compare` runs on the Mac only. It prints our scores beside the daily scores in the history export of his old band, with the average gap, and on how many days the two Ready numbers land in the same band. Strain is put on 0 to 10 first. It uses the same rules and the same `scores.json`, and refuses a copy whose readings an older mTOR kept. The export and the copy of mTOR's data stay outside every repository, and the tool refuses files inside one. No number from them goes in the repository, a pull request or a task. Run it without arguments for the steps:
 
 `swift run --package-path apple/FuelCore fuel-compare`
 

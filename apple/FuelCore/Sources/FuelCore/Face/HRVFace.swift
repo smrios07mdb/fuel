@@ -11,7 +11,8 @@ public struct HRVReading: Codable, Equatable, Sendable {
 /// The readings the watch last got from its own Apple Health: today's, and the newest one. Kept for the times Health
 /// is closed, such as with the watch off the wrist.
 public enum HRVLog {
-    public static let file = "hrv.json"
+    /// Not `hrv.json`, which older builds wrote with Apple's other measure, SDNN. The two are not to be compared.
+    public static let file = "rmssd.json"
 
     public static func kept(in folder: URL?) -> [HRVReading] {
         (try? folder.flatMap { try Files.read($0.appending(path: file)) })
@@ -120,7 +121,7 @@ public struct HRVFace: Equatable, Sendable {
     public static func timeline(
         _ readings: [HRVReading], folder: URL?, now: Date = .now, timeZone: TimeZone = .current
     ) -> [HRVFace] {
-        let usual = folder.flatMap { try? WatchStore(folder: $0, now: now, readOnly: true) }?.pack?.body?.hrv
+        let usual = folder.flatMap { try? WatchStore(folder: $0, now: now, readOnly: true) }?.pack?.body?.rmssd
         return [now, Day.next(now, timeZone: timeZone)].map {
             HRVFace(readings, usual: usual, at: $0, timeZone: timeZone)
         }

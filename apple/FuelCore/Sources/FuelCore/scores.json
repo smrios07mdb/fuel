@@ -20,27 +20,26 @@
     "onTimeZeroAtHoursOff": 2
   },
   "ready": {
-    "weights": { "hrv": 0.55, "resting": 0.25, "sleep": 0.15, "breathing": 0.05 },
+    "weights": { "hrv": 0.70, "resting": 0.15, "sleep": 0.10, "breathing": 0.05 },
     "leastSpread": { "hrv": 0.06, "resting": 1, "sleep": 5, "breathing": 0.3 },
-    "leastWeightKnown": 0.5,
-    "hrvLeastReadings": 3,
-    "hrvLastNightShare": 0.5,
-    "hrvWeekNights": 7,
+    "usualNights": 21,
+    "usualDays": 60,
+    "hrvLeastReadings": 20,
     "sleepingHeartMinutes": 30,
     "sleepingHeartLeastReadings": 3,
     "mostSpreadsFromUsual": 3,
-    "curveSteepness": 1.25,
-    "curveStart": 0.35,
-    "wristFreeDegrees": 0.5,
-    "wristPointsPerDegree": 20,
-    "wristMostPoints": 20,
+    "curveSteepness": 1.1,
+    "curveStart": 0.75,
+    "trend": { "nights": 7, "leastNights": 4, "spreads": 0.5 },
+    "bandsNote": "A starting point. Set both cut-offs again from Sergio's own spread of Ready once 90 watch nights are in.",
     "bands": [
       { "word": "Go", "from": 57, "loadToSpreads": 1 },
-      { "word": "Ease off", "from": 38, "loadToSpreads": 0 },
+      { "word": "Ease off", "from": 37, "loadToSpreads": 0 },
       { "word": "Rest", "from": 0, "loadToSpreads": -1 }
     ],
     "aim": { "leastSpread": 1, "leastTop": 1, "step": 0.5 }
   },
+  "warning": { "spreads": 2.5, "wristDegrees": 0.5, "breaths": 1 },
   "load": {
     "leastFraction": 0.25,
     "minuteScale": 0.64,
