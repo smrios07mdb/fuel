@@ -36,7 +36,8 @@ public final class WorkoutStore {
         /// When the workout ended, once Save was tapped. It is saved with this end, also after a restart.
         public internal(set) var saving: Int64?
         var inHealth = false
-        /// When a set was last logged. The entries cannot tell: they go some days after the phone has them.
+        /// When a set was last newly done. A correction does not move it.
+        /// The entries cannot tell: they go some days after the phone has them.
         var lastSet: Int64?
     }
 
@@ -238,7 +239,12 @@ public final class WorkoutStore {
         if step.warmup {
             session?.warmups.append(Warmup(step: step, exercise: exercise.exercise))
         } else {
-            try log(step, exercise, weight: weight, reps: reps, now: now, timeZone: timeZone)
+            let newlyDone = isOpen(step)
+            let at = try log(step, exercise, weight: weight, reps: reps, now: now, timeZone: timeZone)
+            if let at, newlyDone {
+                let last = max(session?.lastSet ?? 0, at)
+                session?.lastSet = last
+            }
         }
         if session?.start == nil { session?.start = now.milliseconds }
         let next = next(after: step.slot)
@@ -280,16 +286,18 @@ public final class WorkoutStore {
         keep()
     }
 
+    /// The time on the entry, for `tick`. Nil when there is no workout.
+    @discardableResult
     private func log(
         _ step: WorkoutStep, _ exercise: Pack.Exercise, weight: Double?, reps: Double?, now: Date, timeZone: TimeZone
-    ) throws {
-        guard let session else { return }
+    ) throws -> Int64? {
+        guard let session else { return nil }
         var entry = Entry(.set, at: now, timeZone: timeZone)
         let key = key(step, exercise, session)
         (entry.key, entry.name, entry.weight, entry.reps) = (key, exercise.name, weight, reps)
         entry.at = watch.time(now, for: key)
         try watch.log(entry)
-        self.session?.lastSet = max(session.lastSet ?? 0, entry.at)
+        return entry.at
     }
 
     /// Skips the rest of an exercise. The sets done in it stay.
