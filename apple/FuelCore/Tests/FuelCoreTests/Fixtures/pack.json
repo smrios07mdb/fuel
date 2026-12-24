@@ -148,6 +148,49 @@
         "weight": 6.804,
         "done": false
        }
+      ],
+      "swaps": [
+       {
+        "exercise": "alt:mop-twirl",
+        "name": "Mop twirl",
+        "rest": 75,
+        "step": 2.268,
+        "cue": "",
+        "last": "",
+        "target": "No history yet. Pick a weight you can lift for the lowest reps.",
+        "lastSets": [],
+        "rows": [
+         {
+          "weight": null,
+          "reps": null,
+          "done": false
+         },
+         {
+          "weight": null,
+          "reps": null,
+          "done": false
+         },
+         {
+          "weight": null,
+          "reps": null,
+          "done": false
+         }
+        ],
+        "warmups": [
+         {
+          "percent": 35,
+          "reps": "9",
+          "weight": null,
+          "done": false
+         },
+         {
+          "percent": 65,
+          "reps": "3",
+          "weight": null,
+          "done": false
+         }
+        ]
+       }
       ]
      },
      {
@@ -311,6 +354,49 @@
         "reps": "3",
         "weight": 6.804,
         "done": false
+       }
+      ],
+      "swaps": [
+       {
+        "exercise": "alt:mop-twirl",
+        "name": "Mop twirl",
+        "rest": 75,
+        "step": 2.268,
+        "cue": "",
+        "last": "",
+        "target": "No history yet. Pick a weight you can lift for the lowest reps.",
+        "lastSets": [],
+        "rows": [
+         {
+          "weight": null,
+          "reps": null,
+          "done": false
+         },
+         {
+          "weight": null,
+          "reps": null,
+          "done": false
+         },
+         {
+          "weight": null,
+          "reps": null,
+          "done": false
+         }
+        ],
+        "warmups": [
+         {
+          "percent": 35,
+          "reps": "9",
+          "weight": null,
+          "done": false
+         },
+         {
+          "percent": 65,
+          "reps": "3",
+          "weight": null,
+          "done": false
+         }
+        ]
        }
       ]
      },

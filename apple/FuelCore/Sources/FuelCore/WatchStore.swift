@@ -211,6 +211,7 @@ public final class WatchStore {
     /// next is the page's rule, so it is not worked out again.
     public var nextWorkout: Pack.Workout? {
         guard let program = pack?.program else { return nil }
+        let days = program.days.map(slotted)
         let undone = undone
         let mine = waiting.filter { undone[$0.id] == nil }
         func isOpen(_ workout: Pack.Workout) -> Bool {
@@ -228,16 +229,16 @@ public final class WatchStore {
         // where the page would go back to.
         let back = (takenBack.filter { $0.kind == .set || $0.kind == .skip } + mine.filter { $0.kind == .unset })
             .compactMap(\.key).filter { $0.block == program.block }
-        let reopened = program.days.indices.first { index in
-            let workout = program.days[index]
+        let reopened = days.indices.first { index in
+            let workout = days[index]
             return back.contains { $0.cycle == workout.cycle && $0.day == workout.day } && isOpen(workout)
-                && !program.days[(index + 1)...].contains { later in
+                && !days[(index + 1)...].contains { later in
                     later.exercises.contains { !done($0, in: later).isEmpty }
                 }
         }
-        if let reopened { return program.days[reopened] }
+        if let reopened { return days[reopened] }
 
-        let start = program.days.firstIndex { $0.cycle == program.next.cycle && $0.day == program.next.day } ?? 0
-        return (program.days[start...] + program.days[..<start]).first(where: isOpen)
+        let start = days.firstIndex { $0.cycle == program.next.cycle && $0.day == program.next.day } ?? 0
+        return (days[start...] + days[..<start]).first(where: isOpen)
     }
 }

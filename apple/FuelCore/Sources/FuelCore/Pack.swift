@@ -97,6 +97,24 @@ public struct Pack: Codable, Equatable, Sendable {
         public var lastSets: [Load]
         public var rows: [Row]
         public var warmups: [Warmup]
+        /// What the slot can be swapped to, as the phone's swap sheet offers it. Nil from an older phone app, and
+        /// when there is nothing to swap to: the watch then offers no Swap.
+        public var swaps: [Choice]?
+        /// True when the slot holds another exercise than the program's.
+        public var swapped: Bool?
+    }
+
+    /// One thing to swap to: the slot as the phone would fill it right after that swap.
+    public struct Choice: Codable, Equatable, Sendable {
+        public var exercise, name: String
+        public var rest: Double
+        public var step: Double?
+        public var cue, last, target: String
+        public var lastSets: [Exercise.Load]
+        public var rows: [Exercise.Row]
+        public var warmups: [Exercise.Warmup]
+        /// The one the program has in that slot.
+        public var original: Bool?
     }
 
     public var format: String

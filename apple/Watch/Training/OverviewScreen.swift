@@ -254,7 +254,9 @@ struct OverviewScreen: View {
     @ViewBuilder
     private func under(_ buttons: [OverviewButton], _ slot: Int) -> some View {
         VStack(spacing: 6) {
-            ForEach(buttons, id: \.self) { button in
+            // "Swap" and "Skip" share a line. One alone takes the full width.
+            let pair = buttons.filter { $0 == .swap || $0 == .skip }
+            ForEach(buttons.filter { !pair.contains($0) }, id: \.self) { button in
                 switch button {
                 case .goTo:
                     Button("Go to this exercise") { press(button, slot) }
@@ -262,8 +264,15 @@ struct OverviewScreen: View {
                         // 9 to the button under it.
                         .padding(.bottom, 3)
                 case .skipWarmup: outline("Skip warm-up") { press(button, slot) }
-                case .skip: outline("Skip") { press(button, slot) }
                 case .undoSkip: outline("Undo skip") { press(button, slot) }
+                case .swap, .skip: EmptyView()
+                }
+            }
+            if !pair.isEmpty {
+                HStack(spacing: 6) {
+                    ForEach(pair, id: \.self) { button in
+                        outline(button == .swap ? "Swap" : "Skip") { press(button, slot) }
+                    }
                 }
             }
         }

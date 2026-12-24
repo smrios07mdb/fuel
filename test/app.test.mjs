@@ -3752,6 +3752,83 @@ test('the pack holds the targets, today, the meals and the days left, as the pag
   assert.deepEqual(pack.targets.train, { kcal: 2900, p: 190, c: 366, f: 75 });
 });
 
+// docs/watch-sync.md, "Swap choices in the pack": the watch offers what the swap sheet offers.
+// A made-up program with several things to swap the first slot to, one of them with history.
+const swapProgram = () => {
+  const program = JSON.parse(PROGRAM_A);
+  Object.assign(program.exercises, {
+    'ladle-press': { name: 'Ladle press', muscles: ['Imaginary'], rank: 9, cue: 'Elbows in.', rest: 130 },
+    'pillow-fly': { name: 'Pillow fly', muscles: ['Imaginary'], rank: 8 },
+    'kettle-push': { name: 'Kettle push', muscles: ['Imaginary'], rank: 1 },
+  });
+  program.history['ladle-press'] = { label: 'Attic block, cycle 4', sets: [{ load: 120, reps: 12 }, { load: 120, reps: 12 }] };
+  return JSON.stringify(program);
+};
+const sheetChoices = app => [...app.sheet().matchAll(/data-a="trSwapTo" data-id="([^"]+)"/g)].map(m => m[1]);
+const packedSlot = app => { app.run('sendPack()'); return app.phone.lastPack().program.days[0].exercises[0]; };
+async function swapPhone() {
+  const phone = phoneInbox(), app = watchApp(phone);
+  await loadProgram(app, swapProgram());
+  app.phone = phone;
+  return app;
+}
+
+test('the pack offers for each exercise what the swap sheet offers, in its order, with each one’s last weight and reps', async () => {
+  const app = await swapPhone();
+  await app.tap('tab', { t: 'train' });
+  await app.tap('trSwap', { s: '0' });
+  const offered = sheetChoices(app);
+  assert.equal(offered.length, 4);
+  const press = packedSlot(app);
+  assert.deepEqual(press.swaps.map(c => c.exercise), offered);
+  assert.equal(press.swapped, undefined);
+  const [ladle, pillow] = press.swaps;
+  assert.deepEqual(ladle.lastSets.map(x => Math.round(x.weight / 0.45359237) + ' × ' + x.reps), ['120 × 12', '120 × 12']);
+  assert.deepEqual(pillow.lastSets, []);
+  assert.deepEqual([ladle.name, ladle.rest, ladle.cue, ladle.rows.length, ladle.rows.every(r => !r.done)],
+    ['Ladle press', 130, 'Elbows in.', 3, true]);
+  assert.match(ladle.last, /^Last time, Attic block, cycle 4: 120 lb × 12, 12$/);
+});
+
+test('each swap choice is the slot as the page fills it after that swap, without the cuts and warm-up ticks a swap drops', async () => {
+  const app = await swapPhone();
+  app.run(`(b=>{const k='0|0|0';b.cuts[k]=1;b.cutFor[k]='wobble-press';b.warmCounts[k]=1;b.warmTicks[k]=[true]})(blocks()['made-up-a'])`);
+  const before = packedSlot(app), choice = before.swaps.find(c => c.exercise === 'ladle-press');
+  assert.equal(before.rows.length, 2);
+  await app.tap('tab', { t: 'train' });
+  await app.tap('trSwap', { s: '0' });
+  await app.tap('trSwapTo', { id: 'ladle-press' });
+  const after = packedSlot(app);
+  assert.equal(after.swapped, true);
+  for (const key of ['exercise', 'name', 'rest', 'step', 'cue', 'last', 'target', 'lastSets', 'rows', 'warmups'])
+    assert.deepEqual(choice[key], after[key], key);
+});
+
+test('a slot that holds another exercise offers the programmed one first', async () => {
+  const app = await swapPhone();
+  await app.tap('tab', { t: 'train' });
+  await app.tap('trSwap', { s: '0' });
+  await app.tap('trSwapTo', { id: 'ladle-press' });
+  const slot = packedSlot(app);
+  assert.deepEqual(slot.swaps.map(c => [c.exercise, c.original]),
+    [['wobble-press', true], ['pillow-fly', undefined], ['kettle-push', undefined], ['alt:mop-twirl', undefined]]);
+});
+
+// The entry is the one apple/FuelCore makes when a set is logged after a swap on the watch: its tests write these bytes.
+test('a set logged after a swap on the watch reaches the phone under the swapped exercise', async () => {
+  const entry = JSON.parse(read('apple/FuelCore/Tests/FuelCoreTests/Fixtures/swap-entry.json'));
+  const phone = phoneInbox(), app = await watchWithProgram(phone);
+  arrive(app, phone, entry);
+  assert.equal(app.run("exIn(blocks()['made-up-a'],'0|0|0',slotAt(blocks()['made-up-a'].program,'0|0|0'))"), 'alt:mop-twirl');
+  assert.deepEqual(sets(app).map(x => [x.slot, x.set, x.exercise, x.done, x.weight, x.reps]),
+    [[0, 0, 'alt:mop-twirl', true, entry.weight, entry.reps]]);
+  app.run('sendPack()');
+  const slot = phone.lastPack().program.days.find(d => d.cycle === 0 && d.day === 0).exercises[0];
+  assert.deepEqual([slot.exercise, slot.swapped, slot.rows[0].done, slot.swaps[0].exercise, slot.swaps[0].original],
+    ['alt:mop-twirl', true, true, 'wobble-press', true]);
+  assert.deepEqual(phone.told, [entry.id]);
+});
+
 // Apple Health in the iPhone app. The test is the phone: it notes what day each read starts at and answers it. Made up.
 const healthPhone = () => {
   const phone = { asked: [], read: since => phone.asked.push(since) };

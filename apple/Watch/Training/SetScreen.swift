@@ -50,18 +50,13 @@ struct SetScreen: View {
             let reps = dials.reps.value(turned: repsTurned)
             let start = Dialed.Start(step: step, weight: dials.weight.start, reps: dials.reps.start)
             let partner = changing ? nil : training.partner(of: step)
+            let swapped = !changing && exercise.swapped == true
             VStack(alignment: .leading, spacing: 0) {
                 TopRow(label: label(exercise))
                 VStack(alignment: .leading, spacing: 0) {
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(exercise.name).display(20).foregroundStyle(look.text)
-                            .lineLimit(2).minimumScaleFactor(0.6)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Text(underTitle(exercise, partner: partner))
-                            .font(Type.sans(12)).foregroundStyle(look.muted)
-                            // Cut in the middle: "no rest" at the end stays.
-                            .lineLimit(2).truncationMode(.middle)
-                            .fixedSize(horizontal: false, vertical: true)
+                        title(exercise.name, swapped: swapped)
+                        secondLine(underTitle(exercise, partner: partner), swapped: swapped)
                             .padding(.top, 1)
                     }
                     // No `frame(minHeight:)` on these two texts: it measures a second line as none.
@@ -80,8 +75,13 @@ struct SetScreen: View {
                     .padding(.horizontal, Screen.side).padding(.top, tall ? 4 : 6)
                     // As many lines as there is room for. A tap shows the rest.
                     ViewThatFits(in: .vertical) {
-                        note(underBoxes(exercise, partner: partner), lines: 2)
-                        note(underBoxes(exercise, partner: partner), lines: 1)
+                        if swapped {
+                            swappedNote(partner == nil ? "" : WorkoutStore.lastShort(exercise))
+                            swappedNote("")
+                        } else {
+                            note(underBoxes(exercise, partner: partner), lines: 2)
+                            note(underBoxes(exercise, partner: partner), lines: 1)
+                        }
                         Color.clear
                     }
                     .padding(.horizontal, 16)
@@ -112,6 +112,59 @@ struct SetScreen: View {
                 dialed?.weight = weightTurned
                 dialed?.reps = repsTurned
             }
+        }
+    }
+
+    /// The name, in up to two lines. Swapped in, the chip takes a line of its own room, so a name that fits on one
+    /// line a size smaller, as in `set-swapped-light.png`, stays on one.
+    @ViewBuilder
+    private func title(_ name: String, swapped: Bool) -> some View {
+        let two = Text(name).display(20).foregroundStyle(look.text)
+            .lineLimit(2).minimumScaleFactor(0.6)
+            .fixedSize(horizontal: false, vertical: true)
+        if swapped {
+            ViewThatFits(in: .horizontal) {
+                Text(name).display(20).foregroundStyle(look.text).fixedSize()
+                Text(name).display(17).foregroundStyle(look.text).fixedSize()
+                two
+            }
+        } else {
+            two
+        }
+    }
+
+    /// Under the name: the last time or what follows, and "SWAPPED" beside it, or under it when there is no room.
+    @ViewBuilder
+    private func secondLine(_ words: String, swapped: Bool) -> some View {
+        let text = Text(words).font(Type.sans(12)).foregroundStyle(look.muted)
+        if swapped && words.isEmpty {
+            SwappedChip()
+        } else if swapped {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 5) {
+                    text.fixedSize()
+                    SwappedChip()
+                }
+                VStack(alignment: .leading, spacing: 1) {
+                    text.lineLimit(1).truncationMode(.middle)
+                    SwappedChip()
+                }
+            }
+        } else {
+            // Cut in the middle: "no rest" at the end stays.
+            text.lineLimit(2).truncationMode(.middle)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// In the place of the target. With a superset partner over the boxes, the last time goes above it.
+    private func swappedNote(_ last: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if !last.isEmpty { note(last, lines: 1) }
+            Text("Swapped in for today only")
+                .font(Type.sans(14, .medium)).foregroundStyle(look.muted)
+                .lineLimit(1).minimumScaleFactor(0.8)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -222,6 +275,19 @@ struct SetScreen: View {
             let by = direction == .increment ? 1.0 : -1
             clicks.wrappedValue = max(clicks.wrappedValue + by, lowest)
         }
+    }
+}
+
+/// Sun with an ink border: the exercise is in the slot for today only.
+private struct SwappedChip: View {
+    var body: some View {
+        Text("SWAPPED").label(14, medium: true)
+            .foregroundStyle(Color.ink)
+            .padding(.horizontal, 5)
+            .frame(height: 17)
+            .background(Color.sun, in: Capsule())
+            .overlay(Capsule().strokeBorder(Color.ink, lineWidth: 1))
+            .fixedSize()
     }
 }
 
