@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws the round Ready watch face part three ways. Made-up numbers only.
+"""Draws the round ATP watch face part three ways. Made-up numbers only.
 Use: python3 gen.py FONTS_FOLDER OUT_FOLDER   (writes four pages)
 Then: node shot.cjs OUT_FOLDER PICTURES_FOLDER"""
 import math, sys
@@ -42,13 +42,14 @@ def today(score, band, old, tint, wrist=False):
     return s + num(str(score) if score else '--', 19, 34.6, text)
 
 def cell(score, band, old, tint):
-    """A. The cell: dotted membrane, band arc, the word READY."""
+    """A. The cell: dotted membrane, band arc, the word ATP."""
     part = (score or 0) / 100
     if tint: dots, fill, text, sub = 'rgba(255,255,255,.4)', tint, '#fff', 'rgba(255,255,255,.75)'
     else: dots, fill, text, sub = '#6A5FB0', (DIM if old or not band else BAND[band][0]), (DIM if old else '#fff'), (DIM if old else MUTED)
     s = f'<circle cx="28" cy="28" r="24.5" fill="none" stroke="{dots}" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="0.1 4.176"/>'
-    if score: s += f'<path d="{arc(24.5, 0, 359.9 * part)}" fill="none" stroke="{'#99600A' if tint and old else fill}" stroke-width="5" stroke-linecap="round"/>'
-    return s + num(str(score) if score else '--', 21, 32.5, text) + lab('READY', 7.2, 41.5, sub)
+    band_stroke = '#99600A' if tint and old else fill
+    if score: s += f'<path d="{arc(24.5, 0, 359.9 * part)}" fill="none" stroke="{band_stroke}" stroke-width="5" stroke-linecap="round"/>'
+    return s + num(str(score) if score else '--', 21, 32.5, text) + lab('ATP', 7.2, 41.5, sub)
 
 def eyes(kind, col, y=14.5):
     if kind == 'open':
@@ -58,7 +59,7 @@ def eyes(kind, col, y=14.5):
     return ''.join(f'<path d="M{x - 2.6} {y - .4}q2.6 2.8 5.2 0" fill="none" stroke="{col}" stroke-width="1.5" stroke-linecap="round"/>' for x in (21.5, 34.5))
 
 def tor(score, band, old, tint):
-    """B. Tor: the whole part is the cell, in the band colour. The number is ink."""
+    """B. Tor: the whole part is the cell, in the band colour. The number is ink. There is no word."""
     b = blob()
     if tint:
         s = f'<path d="{b}" fill="{tint}" opacity="{.22 if old or not score else .36}"/>'
@@ -73,7 +74,7 @@ def tor(score, band, old, tint):
     s += eyes(kind, ink)
     if kind == 'shut' and (old or not score):
         s += f'<text x="41" y="12" style="{MONO};font-size:6px" fill="{sub}">z</text>'
-    return s + num(str(score) if score else '--', 22, 36.5, ink) + lab('READY', 6.6, 45, sub, .85)
+    return s + num(str(score) if score else '--', 22, 40, ink)
 
 def gauge(score, band, old, tint):
     """C. The gauge: open at the foot like the heart rate variability part, with the band word in the gap."""
@@ -86,7 +87,7 @@ def gauge(score, band, old, tint):
     if score:
         s += f'<path d="{arc(24, 225, 225 + 270 * part)}" fill="none" stroke="{fill}" stroke-width="6" stroke-linecap="round"/>'.replace(TINT, '#99600A' if old else TINT)
     s += num(str(score) if score else '--', 22, 34, text)
-    w = 'READY' if old or not score else BAND[band][1]
+    w = 'ATP' if old or not score else BAND[band][1]
     return s + lab(w, 8, 52.5, word if not (old or not score) else (DIM if not tint else 'rgba(255,255,255,.7)'))
 
 VERSIONS = [('Today', lambda *a: today(*a, wrist=True)), ('A. The cell', cell), ('B. Tor', tor), ('C. The gauge', gauge)]
@@ -147,12 +148,13 @@ td.c{padding:0 14px}.tile{background:#000;border-radius:22px;padding:14px 18px;d
 .pick{outline:4px solid #5B2EFF;outline-offset:6px;border-radius:26px}
 """
 def page(name, body):
-    open(f'{OUT}/{name}.html', 'w').write(f'<!doctype html><meta charset="utf-8"><style>{CSS}</style><div class="sheet" style="{'padding:20px 2px 24px' if name.startswith('4') else ''}">{body}</div>')
+    pad = 'padding:20px 2px 24px' if name.startswith('4') else ''
+    open(f'{OUT}/{name}.html', 'w').write(f'<!doctype html><meta charset="utf-8"><style>{CSS}</style><div class="sheet" style="{pad}">{body}</div>')
 
-NOTES = {'Today': 'Solid violet track, no name', 'A. The cell': 'Dotted cell wall, the word READY',
+NOTES = {'Today': 'Solid violet track, no name', 'A. The cell': 'Dotted cell wall, the word ATP',
          'B. Tor': 'The whole part is Tor, in the band colour', 'C. The gauge': 'Open ring, the band word at the foot'}
 ease = STATES[1][1]
-b = '<h1>Ready on your watch face</h1><p>Made-up numbers. A dark face with busy neighbours like yours. Ready is bottom right, here on an Ease off day.</p><div class="row">'
+b = '<h1>ATP on your watch face</h1><p>Made-up numbers. A dark face with busy neighbours like yours. ATP is bottom right, here on an Ease off day.</p><div class="row">'
 b += ''.join(face(d, ease, None, 1.7, f'{n}<small>{NOTES[n]}</small>') for n, d in VERSIONS)
 b += '</div>'
 page('1-on-your-face', b)

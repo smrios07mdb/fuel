@@ -1,6 +1,6 @@
 import Foundation
 
-/// Tor, the cell, as the round Ready face part draws it (`docs/body.md`, "Watch"). Measures are in a box of 56, as in
+/// Tor, the cell, as the round ATP face part draws it (`docs/body.md`, "Watch"). Measures are in a box of 56, as in
 /// `tor` of `docs/body/ready-face/source/gen.py`.
 public struct Tor: Equatable, Sendable {
     public enum Eyes: Equatable, Sendable { case open, half, shut }

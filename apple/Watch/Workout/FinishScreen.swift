@@ -49,6 +49,8 @@ struct FinishScreen: View {
                     .padding(.horizontal, Screen.side)
                     .padding(.bottom, 11)
             }
+            // Also after "Keep" on Don't save: the first time stays.
+            .onAppear { _ = model.train { $0.openEndScreen() } }
             .task {
                 if training.session?.saving != nil { await save(summary) }
             }

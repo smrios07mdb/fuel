@@ -59,6 +59,8 @@ struct TrainScreen: View {
                     Button("Other day") { picking = true }.buttonStyle(PillStyle())
                 }
                 Button(started || sets.contains { $0 > 0 } ? "Continue" : "Start") {
+                    // Not a second tap meant for the screen before.
+                    guard training.takesStart() else { return }
                     if !started {
                         training.close()
                         training.open(workout)
