@@ -1304,10 +1304,12 @@ const snapWhen=x=>shortDate(ymd(new Date(x.t)))+', '+new Date(x.t).toLocaleTimeS
    until it is dismissed or the data is replaced. BAD_OFFER holds its name: later ones hold only the new data */
 function dropOffer(){ui.recover=null;try{store().removeItem(BAD_OFFER)}catch(e){}}
 async function endBad(){
+  looking=true; // until the offer is decided: the watch's entries would count as data and end it
   closeBad();save();markBadDays();render(); // marked again: the small text just saved may have made the room
   let sn=[];try{sn=await snapList()}catch(e){}
   const offer=!hasData()&&(autoBefore(sn,badDay)||sn.find(x=>!x.k.startsWith('new-')));
   if(offer){ui.recover=offer;try{store().setItem(BAD_OFFER,offer.k)}catch(e){}render()}
+  looking=false;addWaiting();
   toast(offer||!sn.length?'File saved':'File saved. Snapshots are on the Backup screen.');
 }
 function restoreSnap(rec){
@@ -1404,7 +1406,7 @@ function okTraining(t){
   const at=n=>k=>new RegExp('^\\d+'+'\\|\\d+'.repeat(n-1)+'$').test(k),day=at(2),slot=at(3);
   const orNull=ok=>x=>x===null||ok(x);
   const set=x=>isObj(x)&&isKey(x.block)&&isIndex(x.cycle)&&isIndex(x.day)&&isIndex(x.slot)&&isIndex(x.set)&&isKey(x.exercise)&&isStr(x.name)
-    &&orNull(isNum)(x.weight)&&orNull(isNum)(x.reps)&&isBool(x.done)&&orNull(isDate)(x.date)&&opt(x.at,isNum)&&opt(x.off,isNum);
+    &&orNull(isNum)(x.weight)&&orNull(isNum)(x.reps)&&isBool(x.done)&&orNull(isDate)(x.date)&&opt(x.at,isNum)&&opt(x.off,isNum)&&opt(x.typed,isNum);
   const isDate=d=>isStr(d)&&/^\d{4}-\d{2}-\d{2}$/.test(d);
   const unfit=x=>isObj(x)&&[x.cycle,x.day,x.slot,x.set].every(isIndex)&&isStr(x.exercise)
     &&orNull(isNum)(x.weight)&&orNull(isNum)(x.reps)&&isBool(x.done)&&orNull(isDate)(x.date);
@@ -1872,7 +1874,7 @@ function weekText(start){
    added here. The pack the watch works from is made here too, so the training rules exist once. window.fuelWatch is set
    by apple/Phone/bridge.js. A browser has none */
 const ENTRY_FORMAT='fuel-entry', PACK_FORMAT='fuel-pack', SYNC_VERSION=1;
-const SYNC_KEEP=60*DAY_MS; // the watch gives up on an entry this old, so its id is no longer needed
+const SYNC_KEEP=60*DAY_MS; // an added id is kept this long: the watch stops sending at the first pack that has it
 const isDay=x=>isStr(x)&&/^\d{4}-\d{2}-\d{2}$/.test(x);
 const okSlotKey=k=>isObj(k)&&isKey(k.block)&&[k.cycle,k.day,k.slot].every(isIndex);
 const okSetKey=k=>okSlotKey(k)&&isIndex(k.set)&&isKey(k.exercise);
@@ -1900,7 +1902,7 @@ function addSetEntry(e){ // a set or an unset. The later of the two sides wins
   const planned=slotAt(b.program,k),fits=!!planned&&hasKey(b.program.exercises,exercise);
   const list=fits?b.sets:b.unfit||(b.unfit=[]); // a slot the program no longer has: kept, as Bring in old data does
   let x=list.find(y=>y.cycle===cycle&&y.day===d&&y.slot===slot&&y.set===set&&y.exercise===exercise);
-  if(x&&e.at<=Math.max(x.at||0,x.off||0)){
+  if(x&&e.at<=Math.max(x.at||0,x.off||0,x.typed||0)){
     // its unset arrived first: the numbers are still the ones typed for this set
     if(x.early&&e.kind==='set'){x.weight=e.weight??null;x.reps=e.reps??null;delete x.early}
     return;
@@ -1971,11 +1973,11 @@ function addEntries(texts){
   const list=got.filter(x=>!x.why).map(x=>x.e).sort((a,b)=>a.at-b.at);
   const has=id=>hasKey(S.synced||{},id);
   let changed=false;
-  const mark=(id,at)=>{if(!has(id)){(S.synced||(S.synced={}))[id]=at;changed=true}};
+  const mark=id=>{if(!has(id)){(S.synced||(S.synced={}))[id]=Date.now();changed=true}};
   // undo first: an entry not added yet is dropped with its undo, also one that has not arrived
   for(const u of list.filter(e=>e.kind==='undo')){
-    if(u.at<(S.dropBefore||0)){mark(u.id,u.at);done.push(u.id);continue}
-    if(!has(u.id)){if(has(u.of))takeBack(u.of,u.at);mark(u.of,u.at);mark(u.id,u.at)}
+    if(u.at<(S.dropBefore||0)){mark(u.id);done.push(u.id);continue}
+    if(!has(u.id)){if(has(u.of))takeBack(u.of,u.at);mark(u.of);mark(u.id)}
     done.push(u.id,u.of);
   }
   for(const e of list.filter(e=>e.kind!=='undo')){
@@ -1984,23 +1986,23 @@ function addEntries(texts){
         if(BLOCK_KINDS.includes(e.kind)&&!hasKey(blocks(),e.key.block)){held.push({e,why:'block'});continue}
         ADD[e.kind](e);
       }
-      mark(e.id,e.at);
+      mark(e.id);
     }
     done.push(e.id);
   }
   if(changed){
     const old=Date.now()-SYNC_KEEP,now=new Set(done);
     for(const[id,at]of Object.entries(S.synced))if(at<old&&!now.has(id))delete S.synced[id];
-    for(const[k,w]of Object.entries(S.weighed||{}))if(w.at<old)delete S.weighed[k];
   }
   return {done:[...new Set(done)],held,changed};
 }
-let heldEntries=[],deferred=false;
+let heldEntries=[],deferred=false,looking=false; // looking: for a snapshot to offer
 /* the app calls this when an entry arrives, and it runs on each open. The data is saved once, and only then are the ids
    said to be in: the app drops them from its inbox and the watch is told */
 function addWaiting(){
   const watch=window.fuelWatch;
-  if(!watch||unopened||bad)return; // not into data that did not open: the entries stay in the inbox
+  // not into data that did not open, nor while a restore is on offer: it would take them out again. They stay in the inbox
+  if(!watch||unopened||bad||looking||ui.recover)return;
   if(rep){deferred=true;return} // the data is about to be replaced by what was worked out before
   let texts;try{texts=watch.waiting()}catch(e){return}
   const r=addEntries(texts),shown=JSON.stringify(heldEntries);
@@ -4044,7 +4046,7 @@ const A={
   snaps(){openSnaps()},
   snapRestore(d){const rec=(ui.snaps||[]).find(x=>x.k===d.k);if(rec)restoreSnap(rec)},
   recover(){if(ui.recover)restoreSnap(ui.recover)},
-  recoverNo(){dropOffer();render()},
+  recoverNo(){dropOffer();addWaiting();render()},
   editMeal(d){openMeal(S.meals.find(m=>m.id===d.id))},
   mealAdd(){syncMeal();openPicker('meal',null,'foods')},
   mealRm(d){syncMeal();const m=ctx.meal,[gone]=m.items.splice(+d.i,1);drawMeal();toast(food(gone.foodId).name+' removed',()=>{syncMeal();m.items.splice(+d.i,0,gone);drawMeal()})},
@@ -4237,7 +4239,9 @@ document.addEventListener('input',ev=>{
   else if(t.id==='hp')textDay(ctx.burn,t.value,ev);
   else if(t.dataset.tw){ // a load or a rep count: kept as typed, without redrawing the field
     const x=trSet(+t.dataset.s,+t.dataset.i),n=/\d/.test(t.value)?num(t.value):null;
-    x[t.dataset.tw]=n===null||t.dataset.tw==='reps'?n:Math.round(fromDisp(n)*1000)/1000;byHand(x);save();
+    x[t.dataset.tw]=n===null||t.dataset.tw==='reps'?n:Math.round(fromDisp(n)*1000)/1000;byHand(x);
+    if(x.done)x.typed=Date.now(); // a correction: an older tick from the watch does not put the numbers back
+    save();
     if(t.dataset.tw==='weight')trRefresh();
   }
   else if(t.dataset.step){ // the load step belongs to the exercise, in kg like every load. Blank goes back to the program's
@@ -4305,7 +4309,7 @@ window.fuelScoresChanged=()=>{if(onHealthPage())askScores();if(ui.tab==='body')a
 window.fuelBody=bodyArrived; // one day of the Body tab
 window.fuelBodyWeek=bodyWeekArrived; // its week view
 window.fuelHealthWritten=healthWritten; // and this after a write
-addWaiting();sendPack();askHealth();writeHealth(true);
+offerSnapshot();addWaiting();sendPack();askHealth();writeHealth(true);
 if('ResizeObserver' in window)new ResizeObserver(()=>document.documentElement.style.setProperty('--bar',$('#bar').offsetHeight+'px')).observe($('#bar'));
 if('ResizeObserver' in window)new ResizeObserver(()=>document.documentElement.style.setProperty('--rest',$('#rest').offsetHeight+8+'px')).observe($('#rest'));
 if(window.addEventListener)window.addEventListener('resize',()=>{if(ui.tab==='progress'&&chartWidth()!==chartW||ui.tab==='body'&&ui.span&&chartWidth()-4!==chartW)render()}); // the chart is drawn at its real width
@@ -4313,9 +4317,11 @@ if(window.addEventListener)window.addEventListener('resize',()=>{if(ui.tab==='pr
 function offerSnapshot(){ // after the data opens: an empty phone, or one whose data was damaged, is offered a snapshot
   if(unopened)return;
   let offered='';try{offered=store().getItem(BAD_OFFER)||''}catch(e){}
-  if(fresh||offered)snapList().then(sn=>{const rec=offered?sn.find(x=>x.k===offered):!hasData()&&sn[0];if(rec){ui.recover=rec;if(ui.tab==='today'&&!document.body.classList.contains('sheet'))render()}}).catch(()=>{});
+  if(!fresh&&!offered||typeof indexedDB==='undefined')return; // with no IndexedDB there are no snapshots
+  looking=true;
+  snapList().then(sn=>{const rec=offered?sn.find(x=>x.k===offered):!hasData()&&sn[0];if(rec){ui.recover=rec;if(ui.tab==='today'&&!document.body.classList.contains('sheet'))render()}})
+    .catch(()=>{}).then(()=>{looking=false;addWaiting()});
 }
-offerSnapshot();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>

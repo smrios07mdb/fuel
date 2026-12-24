@@ -215,6 +215,7 @@ A set:
 | `brought` | `true` on a set brought from an older tracker. It stays when the set is edited or ticked. Not there on other sets |
 | `off` | when the set was unticked, so an older tick from the watch does not put it back. Not there on a ticked set |
 | `from` | the watch entry that last logged the set (`docs/watch-sync.md`). Gone once the phone changes it |
+| `typed` | when a weight or reps was last typed on the ticked set, so an older tick from the watch does not put the numbers back |
 | `early` | `true` while an untick from the watch is here and its set has not arrived. Gone once the set arrives or the phone ticks, fills or types into it |
 
 Weights are always kg in storage. `unit` in a program only says how to read the file's loads: steps, rounding and history.
@@ -265,7 +266,7 @@ Back up now makes `mtor-backup-<date>.json`. It is the saved data, training incl
 | `version` | `2`. A file from before versions has no `format` or `version` and counts as older |
 | `app` | `"mTOR"`. Import does not read it. A backup made when the app was called Fuel has no `app`, may be named `fuel-backup-<date>.json`, and opens the same |
 
-It holds food (`foods`, `meals`, `days`, `log`), `weights`, `weightTyped` (the days whose weight was typed in mTOR, so only those go to Apple Health), `health`, `body`, `targets`, `profile`, `settings` (the USDA key among them), `meta` and `training`, as stored above. So an empty phone gets every block with its program, sets, `unfit` sets, workout times, cuts, skips, swaps, order, rest times, load steps and warm-ups.
+It holds food (`foods`, `meals`, `days`, `log`), `weights`, `weightTyped` (the days whose weight was typed in mTOR, so only those go to Apple Health), `health`, `body`, `targets`, `profile`, `settings` (the USDA key among them), `meta` and `training`, as stored above. It also holds `synced` and `weighed`, the watch entries already added and when each weight was taken (`docs/watch-sync.md`). So an empty phone gets every block with its program, sets, `unfit` sets, workout times, cuts, skips, swaps, order, rest times, load steps and warm-ups.
 
 - At the top of the data and in `profile`, `settings`, `meta`, `targets` and each block, only the fields mTOR writes go in. So a sync address added there by something else is left out.
 - Each `program` goes in with the fields under Program file only, at every level. A field of the file's own, such as a sync address, is left out, however it is named or nested. A new program field has to be added to `programFields` too.

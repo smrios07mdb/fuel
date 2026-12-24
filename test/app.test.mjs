@@ -2713,6 +2713,143 @@ test('the pack says what stands without a weight the watch logged', async () => 
   assert.deepEqual(phone.lastPack().weight, { day: '2030-01-02', kg: 81, from: 's1', before: { day: '2030-01-01', kg: 80 } });
 });
 
+test('an entry sent again after a backup is restored on another phone is not added twice', async () => {
+  const phone = phoneInbox(), app = watchApp(phone);
+  const sent = [meal('p1', '2030-01-01'), entryOf('p2', '2030-01-01', '07:00', 'weight', { kg: 81 })];
+  arrive(app, phone, ...sent);
+  const next = phoneInbox(), other = watchApp(next);
+  await other.tap('tab', { t: 'settings' });
+  await other.tap('sp', { p: 'backup' });
+  await importFile(other, app.run('madeBackup()'));
+  arrive(other, next, ...sent);
+  assert.equal(mealsOn(other, '2030-01-01').length, 1);
+  assert.deepEqual(other.json('S.weighed'), app.json('S.weighed'));
+  assert.deepEqual(next.told.sort(), ['p1', 'p2']);
+});
+
+test('a watch set for another exercise swaps the slot, unless the phone ticked a later set there', async () => {
+  const slot = app => app.run("exIn(blocks()['made-up-a'],'0|0|0',slotAt(blocks()['made-up-a'].program,'0|0|0'))");
+  const other = setEntry('q1', '2020-03-02', '18:00', { exercise: 'alt:mop-twirl' });
+  const phone = phoneInbox(), app = await watchWithProgram(phone);
+  arrive(app, phone, other);
+  assert.equal(slot(app), 'alt:mop-twirl');
+
+  const phone2 = phoneInbox(), app2 = await watchWithProgram(phone2);
+  await app2.tap('tab', { t: 'train' });
+  await app2.tap('trTick', { s: '0', i: '1' });
+  arrive(app2, phone2, other);
+  assert.equal(slot(app2), 'wobble-press');
+  assert.deepEqual(sets(app2).map(x => [x.exercise, x.done]).sort(), [['alt:mop-twirl', true], ['wobble-press', true]]);
+});
+
+test('every handled entry is recorded, and confirmed again each time it arrives', async () => {
+  const phone = phoneInbox(), app = await watchWithProgram(phone);
+  const sent = [meal('r1', '2030-01-01'), entryOf('r2', '2030-01-01', '12:30', 'undo', { of: 'r1' }),
+    setEntry('r3', '2030-01-01', '13:00', { slot: 9 })];
+  arrive(app, phone, ...sent);
+  assert.deepEqual(Object.keys(app.json('S.synced')).sort(), ['r1', 'r2', 'r3']);
+  for (const e of sent) { // each alone, as when a confirmation was lost
+    phone.told.length = 0;
+    arrive(app, phone, e);
+    assert.ok(phone.told.includes(e.id), e.id);
+  }
+  assert.equal(mealsOn(app, '2030-01-01').length, 0, 'the undone meal stays dropped');
+  assert.equal(app.json("S.training.blocks['made-up-a'].unfit").length, 1);
+  assert.deepEqual(phone.inbox, []);
+});
+
+test('a number typed on a ticked set stands against an older watch tick, and a removed set the watch ticked comes back', async () => {
+  const phone = phoneInbox(), app = await watchWithProgram(phone);
+  const day = app.run('today()'), first = () => sets(app).find(x => x.set === 0);
+  await app.tap('tab', { t: 'train' });
+  await app.tap('trTick', { s: '0', i: '0' });
+  const now = Date.now();
+  app.run(`S.training.blocks['made-up-a'].sets[0].at=${now - 120000}`);
+  app.fire('input', { dataset: { tw: 'reps', s: '0', i: '0' }, value: '6' });
+  arrive(app, phone, { ...setEntry('s1', day, '12:00', {}, 40, 9), at: now - 60000 });
+  assert.equal(first().reps, 6, 'the watch ticked before the correction');
+  assert.notEqual(app.run('madeBackup()'), null);
+  arrive(app, phone, { ...setEntry('s2', day, '12:00', {}, 40, 8), at: Date.now() + 60000 });
+  assert.equal(first().reps, 8, 'and a later tick wins');
+
+  await app.tap('trRemove', { s: '0' });
+  arrive(app, phone, setEntry('s3', '2020-03-02', '18:00', { set: 2 }));
+  assert.equal(sets(app).find(x => x.set === 2).done, true);
+  assert.equal(app.run("trSlot(blocks()['made-up-a'],0,0,0).rows"), 3);
+});
+
+test('a watch set from before the phone’s ticks takes its own day, and only widens the workout', async () => {
+  const phone = phoneInbox(), app = await watchWithProgram(phone);
+  const set = i => sets(app).find(x => x.set === i);
+  const times = () => app.json("S.training.blocks['made-up-a'].times['0|0']");
+  await app.tap('tab', { t: 'train' });
+  await app.tap('trTick', { s: '0', i: '1' });
+  const mine = set(1).at;
+  arrive(app, phone, setEntry('t1', '2020-03-02', '18:00'));
+  assert.equal(set(0).date, '2020-03-02');
+  assert.deepEqual(times(), { start: mine, end: mine });
+  // within 4 hours before the phone's tick: one workout, which starts earlier and ends where it did
+  arrive(app, phone, { ...setEntry('t2', '2020-03-03', '10:00', { set: 2 }), at: mine - 3600000 });
+  assert.deepEqual(times(), { start: mine - 3600000, end: mine });
+  assert.deepEqual([set(1).date, set(2).date], ['2020-03-03', '2020-03-03']);
+});
+
+test('an entry more than 60 days old is added once, and its id is kept 60 days from then', () => {
+  const phone = phoneInbox(), app = watchApp(phone);
+  const old = [meal('u1', '2020-03-02'), entryOf('u2', '2020-03-02', '07:00', 'weight', { kg: 82 })];
+  arrive(app, phone, ...old);
+  arrive(app, phone, meal('u3', '2030-01-01')); // a later entry is when old ids are cleared
+  arrive(app, phone, ...old);
+  assert.equal(mealsOn(app, '2020-03-02').length, 1);
+  // a weight's time is not cleared with age, so an older one still does not replace it
+  arrive(app, phone, entryOf('u4', '2020-03-02', '06:00', 'weight', { kg: 90 }));
+  assert.equal(app.run("S.weights['2020-03-02']"), 82);
+  app.run('S.synced.u1=Date.now()-61*DAY_MS');
+  arrive(app, phone, meal('u5', '2030-01-01'));
+  assert.equal(app.run("'u1' in S.synced"), false);
+});
+
+test('while a snapshot is on offer the watch’s entries wait, and Restore or Dismiss adds them', async () => {
+  for (const answer of ['recover', 'recoverNo']) {
+    const { db, storage } = await damagedWithSnapshot(), phone = phoneInbox();
+    const app = openApp(storage, db, undefined, phone), day = app.run('today()');
+    arrive(app, phone, meal('v1', day));
+    await app.tap('saveBad');
+    await settle();
+    app.run('window.fuelArrived()');
+    assert.match(app.screen(), /No data here yet/);
+    assert.equal(phone.inbox.length, 1, 'not added to the starter data');
+
+    const again = openApp(storage, db, undefined, phone);
+    assert.equal(phone.inbox.length, 1, 'nor before the next open has found the snapshot');
+    await settle();
+    assert.deepEqual([phone.inbox.length, phone.told], [1, []]);
+    await again.tap(answer);
+    if (answer === 'recover') await again.tap('repOk');
+    await settle();
+    assert.deepEqual(phone.inbox, []);
+    const lunch = again.json(`entries('${day}')`);
+    assert.equal(lunch.filter(e => e.from === 'v1').length, 1);
+    assert.equal(lunch.length, answer === 'recover' ? 3 : 1);
+  }
+});
+
+test('a phone found empty holds the watch’s entries while it offers a snapshot, and adds them when it has none', async () => {
+  const before = openApp(), db = memoryDb(), none = phoneInbox();
+  const plain = openApp(memoryStorage(), memoryDb(), undefined, none);
+  arrive(plain, none, meal('w1', '2030-01-01'));
+  await settle();
+  assert.deepEqual(none.inbox, []);
+
+  await logByPaste(before, LINES);
+  await putSnap(openApp(memoryStorage(), db), 'auto-2020-01-01', 1, JSON.stringify(before.json('S')));
+  const phone = phoneInbox(), app = openApp(memoryStorage(), db, undefined, phone);
+  arrive(app, phone, meal('w2', '2030-01-01'));
+  await settle();
+  assert.match(app.screen(), /No data here yet/);
+  assert.equal(phone.inbox.length, 1);
+});
+
 test('the pack lists saved meals and recent foods most logged first', async () => {
   const phone = phoneInbox(), app = watchApp(phone);
   app.run(`const made=id=>({id,name:id,kcal:100,p:10,c:10,f:1}),meal=(name,id)=>({id:name,name,items:[{foodId:id,g:100}]});
@@ -2960,7 +3097,7 @@ test('Health’s weight counts from when it was measured, so a later watch weigh
   arrive(app, watch, entryOf('back', t, '09:00', 'undo', { of: 'later' }));
   assert.deepEqual(app.json(`[S.weights['${t}'],S.weightBy]`), [81.647, {}], 'the Undo leaves no mark, so Health’s weight may change');
 
-  // The sync times are cleared after 60 days. The mark keeps the watch weight's time.
+  // With no sync times, as in data from a backup without them, the mark keeps the watch weight's time.
   arrive(app, watch, weighed('again', 76, '10:00'));
   app.run('delete S.weighed');
   await readHealthNow(app, days);
