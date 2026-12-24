@@ -13,7 +13,7 @@ struct BodyPage: View {
         TimelineView(.everyMinute) { _ in
             if let watch = model.watch, let pack = watch.pack {
                 screen(
-                    BodyFace(pack.body, at: .now), HRVFace(model.hrv, usual: pack.body?.hrv, at: .now),
+                    BodyFace(pack.body, at: .now), HRVFace(model.hrv, usual: pack.body?.rmssd, at: .now),
                     needsUpdate: watch.needsUpdate)
             } else {
                 NoPack(model: model)
@@ -52,7 +52,7 @@ struct BodyPage: View {
             .padding(.top, warning == nil ? 10 : 7)
             if let warning {
                 // Ink on sun in both looks: sun text cannot be read on the Light ground.
-                Text(warning).font(Type.sans(12, .bold)).foregroundStyle(.ink)
+                Text(warning).font(Type.sans(12, .bold)).foregroundStyle(Color.ink)
                     .lineLimit(1).minimumScaleFactor(0.7)
                     .padding(.horizontal, 10).frame(height: 18)
                     .background(Color.sun, in: Capsule())
