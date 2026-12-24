@@ -37,6 +37,9 @@
   window.fuelHealth={
     read(since){sync('health',{since})},
     write(what){sync('healthWrite',{write:what})},
+    // {at, reached}: when the body readings were last read, also in the background, and the day a first read has
+    // come to. null before the first one
+    last:()=>sync('healthLast').read||null,
     scores(){sync('scores')},
     body(day){sync('body',{day})},
     bodyWeek(span){sync('bodyWeek',{span})},

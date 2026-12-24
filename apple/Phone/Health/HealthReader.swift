@@ -161,14 +161,46 @@ final class HealthReader: Sendable {
 /// The readings for the body records. `BodyStore` asks for them one month at a time.
 extension HealthReader: BodyStore.Source {
     /// Brings the records on the phone up to date. It shows no permission sheet: `read` has asked for these too.
-    func updateBody(in folder: URL) async {
+    /// Throws such as when the phone is locked in the middle of it: the next one goes on from the last month saved.
+    func updateBody(in folder: URL) async throws {
         guard HKHealthStore.isHealthDataAvailable() else { return }
-        do {
-            try await BodyStore(folder: folder).update(from: self, calendar: HealthDays.calendar())
-        } catch {
-            // Such as a phone locked in the middle of it. The next read goes on from the last month that was saved.
-            log.error("Body readings were not read: \(error.localizedDescription, privacy: .public)")
+        try await BodyStore(folder: folder).update(from: self, calendar: HealthDays.calendar())
+    }
+
+    /// Calls `woken` once now and for new steps or sleep, also when the app has to be started for it. Steps come on
+    /// most days without a watch, and sleep once he is up. Whoever is called must call back when done, or Health
+    /// stops waking the app. `failed` when Health ended the query, and then there are no more calls.
+    func follow(
+        _ woken: @escaping @MainActor @Sendable (@escaping () -> Void) -> Void,
+        failed: @escaping @MainActor @Sendable () -> Void
+    ) {
+        guard HKHealthStore.isHealthDataAvailable() else { return }
+        let types: [HKSampleType] = [HKQuantityType(.stepCount), HKCategoryType(.sleepAnalysis)]
+        let query = HKObserverQuery(
+            queryDescriptors: types.map { HKQueryDescriptor(sampleType: $0, predicate: nil) }
+        ) { [store, log] query, _, done, error in
+            let done = Done(call: done)
+            if let error {
+                log.error("Health is not followed: \(error.localizedDescription, privacy: .public)")
+                store.stop(query)
+                done.call()
+                Task { await failed() }
+                return
+            }
+            Task { @MainActor in woken { done.call() } }
         }
+        store.execute(query)
+        for type in types {
+            store.enableBackgroundDelivery(for: type, frequency: .hourly) { [log] ok, error in
+                guard !ok else { return }
+                log.error("No background reads: \(error?.localizedDescription ?? "refused", privacy: .public)")
+            }
+        }
+    }
+
+    /// Health's own callback, which may be called from any thread.
+    private struct Done: @unchecked Sendable {
+        let call: HKObserverQueryCompletionHandler
     }
 
     private static func type(_ kind: BodyStore.Kind) -> HKSampleType {

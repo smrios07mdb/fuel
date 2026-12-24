@@ -988,6 +988,27 @@ function firstTable(f){
     +(f.copy?'<p class="note">The data from before is saved. It is on Backup, under Restore a snapshot.</p>':'');
 }
 function showFirst(f){sheet('Burn, before and after',`<div class="stack"><p class="ans">${firstSays(f)}</p>${firstTable(f)}<button class="btn pri full" data-a="close">Done</button></div>`,'Apple Health')}
+/* The app also reads the body readings by itself while mTOR is closed (apple/Phone/Health/BodyReads.swift), so the last
+   read is the later one of the page's and the app's. fuelHealth.last gives {at, reached}: reached is the day that a
+   first read of older days has come to. On a locked phone it gives nothing, and what the page knows stands */
+function bodyRead(){try{return (window.fuelHealth.last&&window.fuelHealth.last())||{}}catch(e){return {}}}
+const lastRead=got=>Math.max(S.healthRead?S.healthRead.at:0,isNum(got.at)?got.at:0);
+function atWhen(at){
+  const k=ymd(new Date(at)),t=today();
+  return (k===t?'today':k===addDays(t,-1)?'yesterday':shortDate(k))+' at '+new Date(at).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+}
+function healthLine(){ // on Settings, Apple Health, once connected
+  const got=bodyRead(),at=lastRead(got);
+  if(healthBusy&&healthBusy.asked)return 'Reading Apple Health…';
+  if(isDay(got.reached))return `mTOR is still reading older days, oldest first. It has come to ${parseD(got.reached).toLocaleDateString('en-US',{month:'long',year:'numeric'})}. It goes on by itself, and is quicker while mTOR is open.`;
+  if(healthBusy&&!at)return 'Reading Apple Health…';
+  if(S.healthRead&&S.healthRead.none&&!got.at)return NO_HEALTH;
+  return at?`Last read ${atWhen(at)}. mTOR reads by itself every day.`:'Apple Health is connected, and not read yet.';
+}
+function healthTick(){ // the line follows a read that goes on while the page is open
+  if(document.hidden||!inApp()||!onHealthPage()||!healthOn())return;
+  const p=$('#leadp'),line=healthLine();if(p&&p.textContent!==line)p.textContent=line;
+}
 /* the Paste from Health button, which in the app reads Health itself */
 const healthBtn=(web='Paste from Health',short)=>inApp()?['Read now','data-a="healthRead"']:[web,'data-a="paste"',short];
 
@@ -2143,9 +2164,9 @@ function bindPin(){ // one-line summary that pins to the top once the Today summ
   io=new IntersectionObserver(e=>p.classList.toggle('on',!e[0].isIntersecting&&e[0].boundingClientRect.top<0));io.observe(s);
 }
 const btn=(b,pri,sm)=>`<button class="btn${pri?' pri':''}${sm?' sm':''}" ${b[1]}>${b[0]}</button>`;
-/* every screen opens with one answer and one filled button for the next step */
-const leadBtns=(main,alt)=>btn(main,1)+(alt?btn(alt):'');
-const lead=(text,main,alt)=>`<div class="lead"><p id="leadp">${text}</p><div class="btns" id="leadb">${leadBtns(main,alt)}</div></div>`;
+/* every screen opens with one answer and one filled button for the next step. No main: nothing needs doing */
+const leadBtns=(main,...alts)=>(main?btn(main,1):'')+alts.filter(Boolean).map(b=>btn(b)).join('');
+const lead=(text,main,...alts)=>`<div class="lead"><p id="leadp">${text}</p><div class="btns" id="leadb">${leadBtns(main,...alts)}</div></div>`;
 const sech=(t,r)=>`<div class="sech"><h2 class="t">${t}</h2>${r?`<span class="r">${r}</span>`:''}</div>`;
 const notice=(text,btns,plain)=>`<div class="alert${plain?' plain':''}"><span class="at">${text}</span>${btns}</div>`;
 /* what a day should have: Health paste (burn, weight, body fat) and the three meals */
@@ -2167,6 +2188,7 @@ function todos(k){
   if(isT&&ui.recover)out.push({id:'recover',text:hasData()?'A snapshot from '+snapWhen(ui.recover)+' still exists. Restoring it replaces what is on this phone now.':'No data here yet. A snapshot from '+snapWhen(ui.recover)+' exists.',main:['Restore it','data-a="recover"'],alt:['Dismiss','data-a="recoverNo"']});
   if(mm.length)out.push({id:'meals',text:cap(andList(mm.map(c=>c.name)))+(mm.length>1?' are':' is')+' not logged for '+on+'.',main:['Log '+mm[0].name,`data-a="add" data-slot="${mm[0].slot}"`,'Log'],alt:[mm.length>1?'Skipped them':'Skipped it','data-a="skip"','Skipped']});
   if(mh.length)out.push({id:'health',text:'Missing from Health: '+andList(mh.map(c=>c.id==='burn'?c.name+(isT?' ('+shortDate(y)+')':''):c.name))+'.',main:healthBtn(undefined,'Paste'),alt:['Enter by hand',`data-a="${mh.some(c=>c.id!=='burn')?'weigh':'healthManual'}" data-k="${k}"`,'Enter']});
+  if(mh.length&&inApp()&&healthOn()){const o=out.at(-1);[o.main,o.alt]=[o.alt,o.main]} // connected, mTOR reads by itself, so Read now is the spare one
   if(!isT&&entries(k).length&&!d.complete)out.push({id:'done',text:on+' is not marked complete.',main:['Mark day complete','data-a="complete"']});
   if(isT){
     const open=entries(y).length&&!yd.complete,none=!entries(y).length&&!(yd.skip||[]).length&&Object.keys(S.log).some(x=>x<y&&entries(x).length);
@@ -3590,11 +3612,10 @@ const SP={
 };
 function healthPage(){
   const on=healthOn(),last=S.healthRead,when=last?snapWhen({t:last.at}):'',none=!!(last&&last.none);
-  const say=healthBusy?'Reading Apple Health…':!on?'mTOR can read your weight, burn and workouts from Apple Health, and write what you log.'
-    :none?NO_HEALTH:last?'Apple Health was last read '+when+'.':'Apple Health is connected, and not read yet.';
-  const main=[on?'Read now':'Connect Apple Health','data-a="healthRead"'+(healthBusy?' disabled':'')];
-  return lead(say,main,['Enter burn','data-a="healthManual"'])
-    +`<div class="stack">${on?writeHTML():''}${none&&!healthBusy?`<p class="note">Last read ${when}.</p>`:''}<p class="note">mTOR reads weight, body fat, lean mass, burn and workouts. It reads each time you open the app. A day’s burn comes in after the day ends.</p>
+  const say=on?healthLine():healthBusy?'Reading Apple Health…':'mTOR can read your weight, burn and workouts from Apple Health, and write what you log.';
+  const read=[on?'Read now':'Connect Apple Health','data-a="healthRead"'+(healthBusy?' disabled':'')],enter=['Enter burn','data-a="healthManual"'];
+  return (on?lead(say,null,read,enter):lead(say,read,enter))
+    +`<div class="stack">${on?writeHTML():''}${none&&say===NO_HEALTH?`<p class="note">Last read ${when}.</p>`:''}<p class="note">mTOR reads weight, body fat, lean mass, burn and workouts. ${on?'They come in each time you open the app. Sleep, heart and step readings also come in while it is closed, when iOS allows it.':'It reads each time you open the app.'} A day’s burn comes in after the day ends.</p>
     <p class="note">A number you type stays, unless Apple Health has one for that day. A weigh-in you delete stays deleted.</p>
     ${on?'':'<p class="note">If iOS asks how far back to share, choose all. Older days need it.</p>'}
     ${last&&last.first?`<details><summary>Before and after the first read</summary>${firstTable(last.first)}</details>`:''}</div>${on&&window.fuelHealth.body?bodySwitch():''}${on&&window.fuelHealth.scores?scoresHTML():''}`;
@@ -3615,7 +3636,7 @@ function vSettings(){
   const hk=Object.keys(S.health).sort().pop();
   const app=inApp(),last=S.healthRead,set=app?healthOn():!!hk;
   const healthSays=!app?(hk?'Last burn imported: '+niceDate(hk):'Shortcut not set up yet')
-    :!set?'Not connected':!last?'Connected':last.none?'No Health data found':'Last read '+snapWhen({t:last.at});
+    :!set?'Not connected':!last?'Connected':last.none&&!bodyRead().at?'No Health data found':'Last read '+atWhen(lastRead(bodyRead()));
   const top=ba===null||ba>=7?lead(backupText(),['Back up now','data-a="export"'])
     :!set?lead(app?'Apple Health is not connected yet.':'Apple Health is not set up yet.',['Set up Health','data-a="sp" data-p="health"'])
     :lead(targetLine(),['Edit targets','data-a="sp" data-p="targets"']);
@@ -4299,6 +4320,7 @@ if(window.addEventListener)for(const type of ['pageshow','focus'])window.addEven
 setInterval(rollDay,1000); // while the app is open
 document.addEventListener('visibilitychange',()=>{noWake=false;restPaint()});
 setInterval(restPaint,250);
+setInterval(healthTick,3000);
 
 const textBefore=textBeforeUpdate();
 load();const updateKept=keepBeforeUpdate(textBefore);rest=restLoad();render();
