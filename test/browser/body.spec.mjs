@@ -52,8 +52,8 @@ test('Show Body is off at first, and turning it on puts the tab between Train an
 test('the dials, My day and Numbers show the day the app worked out', async ({ context }) => {
   const { page } = await openBody(context);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Body');
-  await expect(page.locator('.dialcol')).toHaveText([/84%\s*SLEEP\s*7:42 h/, /72%\s*READY\s*GO/, /6\.3\s*LOAD\s*of 10/]);
-  await expect(page.locator('.bodyhero .say')).toHaveText('Ready is 9 above your usual. A hard session fits today: aim for Load 6 to 8.');
+  await expect(page.locator('.dialcol')).toHaveText([/84%\s*SLEEP\s*7:42 h/, /72%\s*READY\s*GO/, /12\.6\s*LOAD\s*of 21/]);
+  await expect(page.locator('.bodyhero .say')).toHaveText('Ready is 9 above your usual. A hard session fits today: aim for Load 11.5 to 14.5.');
   const day = await page.evaluate(() => trDay(S.training.blocks['made-up-a'], 0, 0).name);
   const myDay = page.locator('.bcard', { hasText: 'MY DAY' }).locator('.nm');
   await expect(myDay).toHaveText([/^Sleep\s*11:05 PM to 6:47 AM$/, /^Walk\s*7:30 to 8:05 AM$/, new RegExp(`^${day}\\s*18 sets, 5:10 to 6:20 PM$`), /^Eaten\s*3 meals, 150 g protein$/]);
@@ -101,7 +101,7 @@ test('the Ready dial opens what made it, today’s Load range and tonight’s be
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ready');
   await expect(page.locator('.readyhero')).toContainText('9 above your usual of 63.');
   await expect(page.locator('.why .whyhead')).toHaveText([/Heart rate variability\s*62 ms\s*\+7/, /Resting heart rate\s*51 bpm\s*\+2/, /Sleep\s*84%\s*\+1/, /Breathing rate\s*14\.1 a minute\s*0/]);
-  await expect(app(page)).toContainText('Aim for Load 6 to 8');
+  await expect(app(page)).toContainText('Aim for Load 11.5 to 14.5');
   await expect(app(page)).toContainText('Asleep by 10:50 PM');
   await expect(app(page)).toContainText('For 7:45 of sleep before your usual 6:45 AM. Today’s Load adds 10 minutes.');
   // last night sits above its bar and usual below it, where the scale puts them
@@ -175,15 +175,15 @@ test('the week view fits the phone, and its marks keep apart', async ({ context 
     return reply;
   };
   for (const ready of [95, 100, 0]) {
-    await phone.answerWeek(ends(bodyWeek(TODAY), [{ ready, load: 10 }]));
-    expect(await clear(), `a first day with Ready ${ready} and Load 10`).toEqual([]);
+    await phone.answerWeek(ends(bodyWeek(TODAY), [{ ready, load: 21 }]));
+    expect(await clear(), `a first day with Ready ${ready} and Load 21`).toEqual([]);
   }
   for (const [name, reply, marks] of [['Month', bodyMonth, 30], ['6 months', bodyHalf, 26]]) {
     await button(app(page), name).click();
     await phone.answerWeek(reply(TODAY));
     await expect(chart.locator('.dot')).toHaveCount(marks);
     expect(await clear(), name).toEqual([]);
-    for (const marks of [[{ ready: 95, load: 10 }], [{ ready: 95 }, { ready: 0, load: 10 }]]) {
+    for (const marks of [[{ ready: 95, load: 21 }], [{ ready: 95 }, { ready: 0, load: 21 }]]) {
       await phone.answerWeek(ends(reply(TODAY), marks));
       expect(await clear(), `${name}, the ends of the scales first`).toEqual([]);
     }

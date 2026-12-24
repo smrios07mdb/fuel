@@ -15,7 +15,7 @@ import Testing
             ])
     }
 
-    @Test func theBandsOwnColumnsGoByWakeDayAndStrainIsPutOnOurScale() throws {
+    @Test func theBandsOwnColumnsGoByWakeDayAndStrainIsOnOurScale() throws {
         let csv = """
             Cycle start time,Recovery score %,Day Strain,Wake onset,Sleep performance %
             2030-01-01 23:10:00,60,10.5,2030-01-02 07:00:00,85
@@ -23,8 +23,8 @@ import Testing
             """
         #expect(
             try Compare.old(csv) == [
-                .init(day: "2030-01-02", sleep: 85, ready: 60, load: 5),
-                .init(day: "2030-01-03", sleep: nil, ready: 40, load: 10),
+                .init(day: "2030-01-02", sleep: 85, ready: 60, load: 10.5),
+                .init(day: "2030-01-03", sleep: nil, ready: 40, load: 21),
             ])
     }
 

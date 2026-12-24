@@ -1,5 +1,5 @@
 // One made-up day of the Body tab, as apple/FuelCore/Sources/FuelCore/BodyScreen.swift hands it to the page: the
-// numbers of the pictures in docs/body/. The page tests and the WebKit tests share it. It imports nothing.
+// numbers of the pictures in docs/body/, with Load on 0 to 21. The page tests and the WebKit tests share it. It imports nothing.
 
 // Milliseconds for a time on day `k`, or `days` from it, by the clock where the test runs.
 const at = (k, days, hour, minute) => {
@@ -11,11 +11,11 @@ const part = (id, value, usual, low, high, points) => ({ id, value, usual, low, 
 
 export const bodyDay = (k, more = {}) => ({
   ok: true, k, readings: true,
-  sleep: 84, ready: 72, load: 6.3, band: 'Go', loadFrom: 6, loadTo: 8, readyUsual: 63, readyDiff: 9, usualNight: 68, trend: 'level',
+  sleep: 84, ready: 72, load: 12.6, band: 'Go', loadFrom: 11.5, loadTo: 14.5, readyUsual: 63, readyDiff: 9, usualNight: 68, trend: 'level',
   asleep: 462 * 60, bed: at(k, -1, 23, 5), wake: at(k, 0, 6, 47),
   workouts: [
-    { name: 'Walking', load: 1.2, start: at(k, 0, 7, 30), end: at(k, 0, 8, 5) },
-    { name: 'Strength training', load: 5.4, sets: 18, fuel: true, start: at(k, 0, 17, 10), end: at(k, 0, 18, 20) },
+    { name: 'Walking', load: 3.4, start: at(k, 0, 7, 30), end: at(k, 0, 8, 5) },
+    { name: 'Strength training', load: 11.2, sets: 18, fuel: true, start: at(k, 0, 17, 10), end: at(k, 0, 18, 20) },
   ],
   numbers: [
     reading('hrv', 62, 58, 4, 'good'), reading('resting', 51, 52, -1, 'good'), reading('breathing', 14.1, 14, 0),
@@ -66,19 +66,19 @@ export const habits = {
 // The week of the picture docs/body/week.png, ending on day `k`.
 export const bodyWeek = (k, more = {}) => ({
   ok: true, span: 'week', title: 'Ready dipped after two hard days and was back by Tuesday.',
-  marks: [[58, 4.1], [66, 7.8, true], [44, 8.6, true], [31, 2], [64, 3.2], [77, 5.5, true], [72, 6.3, true]]
+  marks: [[58, 8.6], [66, 14.8, true], [44, 16.2, true], [31, 4.6], [64, 6.8], [77, 11.1, true], [72, 12.6, true]]
     .map(([ready, load, lift], i) => mark(addDays(k, i - 6), ready, load, lift)),
   habits, ...more,
 });
 export const bodyMonth = (k, more = {}) => ({
   ok: true, span: 'month', title: 'Ready dipped most after two hard days from Jan 1 and was back by Jan 5.',
   marks: Array.from({ length: 30 }, (_, i) =>
-    mark(addDays(k, i - 29), i === 18 ? 29 : 52 + (i * 7) % 26, 1.5 + (i * 13) % 70 / 10, i % 3 === 0)),
+    mark(addDays(k, i - 29), i === 18 ? 29 : 52 + (i * 7) % 26, 3 + (i * 13) % 70 / 5, i % 3 === 0)),
   habits, ...more,
 });
 export const bodyHalf = (k, more = {}) => ({
   ok: true, span: 'half', title: 'Ready rose from about 52 to about 66 since Jul 18.',
   marks: Array.from({ length: 26 }, (_, i) =>
-    ({ ...mark(addDays(k, (i - 25) * 7 - 6), 48 + Math.round(i * .8) + (i * 5) % 7, 3 + (i * 3) % 4 + .4), to: addDays(k, (i - 25) * 7) })),
+    ({ ...mark(addDays(k, (i - 25) * 7 - 6), 48 + Math.round(i * .8) + (i * 5) % 7, 7 + (i * 3) % 4 * 2 + .4), to: addDays(k, (i - 25) * 7) })),
   habits, ...more,
 });

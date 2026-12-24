@@ -37,7 +37,7 @@ A tap opens Today. Food left opens Foods.
 
 ## Rules
 
-- Load runs from 0 to 21 (Sergio chose this on Dec 24, 2026). `docs/body.md` and the app still say 0 to 10; a separate task changes them.
+- Load runs from 0 to 21 (Sergio chose this on Dec 24, 2026). The rule is in `docs/body.md`.
 - The Load aim has its own line, never beside the number: "aim 11.5–14.5". Keep the word aim, join the ends with a short dash, and never write "of". A Rest aim starts at 0 and reads "aim 0–10.5" in every widget, not "under 10.5".
 - Draw each size to fit the smallest iPhone that runs iOS 18, then let larger phones add space. There the small widget is 148 × 148 pt, the medium 321 × 148 and the lock box 153 × 68. The small medium uses 9 × 12 pt padding, 28 px icons and a narrower middle column (`.M.c` in the source). The large widget was drawn only at 364 × 382, not at its smallest, 321 × 324.
 - Widgets are still pictures. Tor and the sticker change when the numbers change; nothing moves by itself. Do not promise or fake animation.

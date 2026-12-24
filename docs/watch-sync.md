@@ -49,6 +49,7 @@ The scores are worked out in Swift from the readings on the phone, so the app ad
 
 - `day`: the phone's date when it was worked out.
 - `sleep` and `load`: each `{day, value}`. `ready`: `{day, value, band, from, to, trend}`, with the band's word, the Load to aim for, and `trend`, "up", "level" or "down": heart rate variability over the 7 nights up to that day. Each is the newest one of the last 7 days with the day it belongs to, because on some days one is there and another is not.
+- `loadTop`: the top of the scale that `load`, `from` and `to` are on, 21. Left out means 10: the pack is from a phone app before Dec 24, 2026, whose Load ran from 0 to 10. The watch fills the Load ring to `value / loadTop`, so it never needs to know which rule the phone uses.
 - `why`: why `day` has no Ready, when learning is not why: "noSleep", "noHRV" or "fewHRV". The watch passes over a word it does not know.
 - `warnings`: the readings of `day` that are far from usual, each `{id, diff}`, `id` "wrist" or "breathing". The watch shows them on that day only.
 - `learning`: true while Ready has too few nights to judge one by.
@@ -58,9 +59,11 @@ The scores are worked out in Swift from the readings on the phone, so the app ad
 
 With no readings, `body` still holds `day`, so the watch can tell a phone that has nothing from one that was not opened today.
 
+While the two sides differ: a new watch app reads an old phone's Load on 0 to 10 and fills the ring right. An old watch app passes over `loadTop` and still divides by 10, so its Load ring is full from 10 up. Its numbers, its aim and its words are right, because it shows them as sent. It mends itself when the watch app updates. Refusing the pack over a ring would cost the watch its food and training, so the version does not go up for this.
+
 The pack's version stays 1: `body` is a new field, a watch app that does not know it passes over it, and a pack without it is read as before. The version goes up only when an older watch would read a pack wrongly.
 
-The app sends the pack again each time the scores changed: after a read of Apple Health, and after a save, because a ticked set adds to Load. It sends the page's newest pack with the last known `body` at once, then once more if `body` turns out different. The last `body` is kept in `Body/watch.json` on the phone, so a restart does not send a pack without scores.
+The app sends the pack again each time the scores changed: after a read of Apple Health, and after a save, because the minutes of a workout logged in mTOR add to Load. It sends the page's newest pack with the last known `body` at once, then once more if `body` turns out different. The last `body` is kept in `Body/watch.json` on the phone, so a restart does not send a pack without scores. One kept by an older app has no `loadTop`, so it still reads right.
 
 ## Entry
 ```

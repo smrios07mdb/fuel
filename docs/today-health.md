@@ -53,8 +53,8 @@ The gear carries a count when something needs a look (a day left open, Apple Hea
 
 ### The circles
 
-- Sleep and Ready fill to their score out of 100. Load fills to its score out of 10.
-- Today's aim for Load is a lime bracket outside the Load ring, and the words "aim 6 to 8" under it. The aim is the "Load to aim for" range in `docs/body.md`. With under 7 days of Load there is no bracket and no aim line.
+- Sleep and Ready fill to their score out of 100. Load fills to its score out of 21. The pictures here are from before that and draw it out of 10.
+- Today's aim for Load is a lime bracket outside the Load ring, and the words "aim 11.5 to 14.5" under it. The aim is the "Load to aim for" range in `docs/body.md`. With under 7 days of Load there is no bracket and no aim line.
 - The second line under each circle: hours slept, the Ready word (Go, Ease off, Rest), the aim.
 
 ### The message
@@ -121,7 +121,7 @@ Light look. These go with the simpler workout flows Sergio liked on Dec 24.
 
 - The set screen shows the note under the exercise name. A tap opens it.
 - The note screen shows the whole note and "Change it on the iPhone."
-- Body shows the Load circle with the aim bracket, Sleep and Ready beside it, and "Load 1.2. Aim 6 to 8."
+- Body shows the Load circle with the aim bracket, Sleep and Ready beside it, and "Load 3.4. Aim 11.5 to 14.5."
 
 `docs/watch-sync.md` must gain the note and the aim before either is built.
 

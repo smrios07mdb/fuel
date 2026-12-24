@@ -78,7 +78,19 @@ public struct ScoreSettings: Codable, Equatable, Sendable {
     }
 
     public struct Load: Codable, Equatable, Sendable {
-        public var leastFraction, minuteScale, minuteGrowth, pointsFor63Percent, pointsPerHardSet: Double
+        public var leastFraction, minuteScale, minuteGrowth: Double
+        /// Heart rate undercounts lifting, so each minute of it adds this on top.
+        public var pointsPerLiftingMinute: Double
+        /// In a session of mTOR's, a longer time than this between two ticks was not lifting: the later one came late.
+        public var longestPauseMinutes: Int
+        /// For a session whose sets have no tick times. Another app's record of it counts in place of mTOR's when it
+        /// covers at least this share. Under it that record was cut short.
+        public var leastRecordShare: Double
+        /// A longer strength workout, by any app, was never ended. Its minutes do not count, but for the parts of one of
+        /// mTOR's that its ticks show.
+        public var longestSessionMinutes: Int
+        /// Load is `curveScale * ln(1 + points / curvePoints)`, and never over `top`.
+        public var curveScale, curvePoints, top: Double
         public var effortLowFraction, effortHighFraction: Double
         /// Heart rate sets a workout's Load when at least this share of its minutes has one. Under it the effort score
         /// does, if there is one: the watch may have come off after a minute.

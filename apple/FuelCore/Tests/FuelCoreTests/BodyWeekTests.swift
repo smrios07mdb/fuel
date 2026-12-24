@@ -25,18 +25,20 @@ private func title(_ ready: [Double?], _ load: [Double?] = [], _ span: BodyWeek.
     @Test func aDipAfterHardDaysIsTheTitle() {
         // The week of docs/body/week.png.
         #expect(
-            title([58, 66, 44, 31, 64, 77, 72], [4.1, 7.8, 8.6, 2.0, 3.2, 5.5, 6.3])
+            title([58, 66, 44, 31, 64, 77, 72], [8.6, 14.8, 16.2, 4.6, 6.8, 11.1, 12.6])
                 == "Ready dipped after two hard days and was back by Wednesday.")
         #expect(
-            title([60, 62, 60, 60, 66, 45, 66], [3, 3, 3, 3, 8, 3, 3])
+            title([60, 62, 60, 60, 66, 45, 66], [3, 3, 3, 3, 13, 3, 3])
                 == "Ready dipped after a hard day and is back today.")
         #expect(
-            title([60, 62, 60, 66, 45, 50, 55], [3, 3, 3, 8, 3, 3, 3])
+            title([60, 62, 60, 66, 45, 50, 55], [3, 3, 3, 14, 3, 3, 3])
                 == "Ready dipped after a hard day and is not back yet.")
-        #expect(title([60, 62, 60, 60, 60, 66, 45], [3, 3, 3, 3, 3, 8, 3]) == "Ready dipped after a hard day.")
+        #expect(title([60, 62, 60, 60, 60, 66, 45], [3, 3, 3, 3, 3, 14, 3]) == "Ready dipped after a hard day.")
+        // An ordinary hour of lifting is not a hard day.
+        #expect(!title([60, 62, 60, 60, 66, 45, 66], [3, 3, 3, 3, 12.9, 3, 3]).contains("dipped"))
         // A fall of 9 is no dip, nor is one three days after the hard day.
-        #expect(!title([60, 60, 60, 66, 57, 66, 60], [3, 3, 3, 8, 3, 3, 3]).contains("dipped"))
-        #expect(!title([60, 66, 66, 66, 45, 66, 60], [3, 8, 3, 3, 3, 3, 3]).contains("dipped"))
+        #expect(!title([60, 60, 60, 66, 57, 66, 60], [3, 3, 3, 14, 3, 3, 3]).contains("dipped"))
+        #expect(!title([60, 66, 66, 66, 45, 66, 60], [3, 14, 3, 3, 3, 3, 3]).contains("dipped"))
     }
 
     @Test func withoutADipTheTitleSaysHowReadyWent() {
@@ -59,7 +61,7 @@ private func title(_ ready: [Double?], _ load: [Double?] = [], _ span: BodyWeek.
     @Test func longerTimesSayDates() {
         var ready = [Double?](repeating: 60, count: 30)
         var load = [Double?](repeating: 4, count: 30)
-        (load[10], load[11], ready[12]) = (8, 8, 40)
+        (load[10], load[11], ready[12]) = (14, 14, 40)
         #expect(
             title(ready, load, .month) == "Ready dipped most after two hard days from Jun 1 and was back by Jun 4.")
         // The way it went comes first in a month.

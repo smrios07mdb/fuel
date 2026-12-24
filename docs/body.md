@@ -38,7 +38,7 @@ These are mTOR's own rules. They are starting points, to be tuned on Sergio's ow
 | --- | --- | --- |
 | Sleep | 0 to 100% | 60% hours asleep out of hours needed, capped at 1. 20% on time: how close bedtime and wake time are to the mean of the last 14 nights, falling to 0 at 2 hours off. 20% time asleep out of time in bed. |
 | Ready | 0 to 100% | Last night alone against his usual, about the last 21 nights with recent ones counting more: heart rate variability 70%, resting heart rate asleep 15% (lower is better), Sleep 10%, breathing rate 5% (any move away from usual counts against). No number without enough heart rate variability readings. |
-| Load | 0 to 10, one decimal | Each minute of heart rate is placed between resting and top heart rate. Minutes under a quarter of the way count nothing; harder minutes count far more than easy ones. The day's total is squeezed onto 0 to 10 so each extra point is harder to earn. Hard sets logged in mTOR add to it, because heart rate undercounts lifting. |
+| Load | 0 to 21, one decimal | Each minute of heart rate is placed between resting and top heart rate. Minutes under a quarter of the way count nothing; harder minutes count far more than easy ones. Minutes of lifting add to it, because heart rate undercounts lifting. The day's total goes through a logarithm onto 0 to 21, the curve and scale of Whoop's strain: Load climbs fast on an easy day and slowly on a hard one. |
 
 - Hours needed start at 7:45, rise after a day with Load above usual, and rise by part of the shortfall of the last three nights.
 - A night belongs to the day Sergio woke up. Sleep under 2 hours in the daytime is a nap and is left out.
@@ -55,19 +55,19 @@ Ready has three bands. The word always sits beside the colour.
 | 37 to 56 | sun | Ease off | one spread under his usual Load up to it |
 | under 37 | coral | Rest | more than one spread under his usual Load |
 
-Sergio chose on Dec 23, 2026 that a usual night says Go and that Rest shows on about 1 day in 10. The bands and the ranges in the pictures are from before that.
+Sergio chose on Dec 23, 2026 that a usual night says Go and that Rest shows on about 1 day in 10. The bands and the ranges in the pictures are from before that. So is Load: the pictures in `docs/body/` and `docs/today-health/` still draw it on 0 to 10.
 
 - A night where every reading is usual scores 68, so it says Go.
 - Go from 57 and Rest under 37 are a starting point. They are not Whoop's cut-offs: on made-up years Go shows on about 7 days in 10. Set both again from his own spread of Ready once 90 watch nights are in. Both are in `scores.json`.
-- Usual Load and its spread come from the 30 days before. The spread counts as at least 1, no range is narrower than 1, and Rest always leaves room for a Load of 1, an easy walk. The ends are rounded to halves. With under 7 days of Load there is a band and no range.
+- Usual Load and its spread come from the 30 days before. The spread counts as at least 2, and no range is narrower than 2. Rest always leaves room for a Load of 5: an easy half hour walk is 3.4 by itself, and the rest is for moving about the house. The ends are rounded to halves. With under 7 days of Load there is a band and no range.
 
 ### How they are worked out
 
-`BodyScores.swift` in FuelCore has the rules. Every weight and cut-off is in `scores.json` beside it, which the app and `fuel-compare` both read, so tuning is an edit there. The shapes of the Ready and Load curves follow Pulsr; none of its code is copied.
+`BodyScores.swift` in FuelCore has the rules. Every weight and cut-off is in `scores.json` beside it, which the app and `fuel-compare` both read, so tuning is an edit there. The shape of the Ready curve follows Pulsr; none of its code is copied.
 
 **Sleep**
 
-- Hours needed rise by 7.5 minutes for each point the day before was above the usual Load, and by a quarter of what each of the last three nights fell short of 7:45. The rise stops at 1:30.
+- Hours needed rise by 6 minutes for each point the day before was above the usual Load, and by a quarter of what each of the last three nights fell short of 7:45. The rise stops at 1:30.
 - On time is the mean of bedtime and wake time. It needs 3 nights before; until then its weight goes to the other two parts.
 
 **Ready**
@@ -91,13 +91,21 @@ The aim is a number close to the recovery score of the band Sergio used before (
 
 **Load**
 
+The aim is a number close to Whoop's strain, on the same 0 to 21. Sergio chose this on Dec 24, 2026. It copies that score, and a day without lifting is where the two differ most.
+
 - A minute at `x` of the way from resting to top heart rate earns `x × 0.64 × e^(1.92x)` points, Banister's rule. Top heart rate is 208 less 0.7 for each year of age in the profile, or the highest minute of the last 30 days if that is more.
 - Heart rate always sets a workout's Load when at least half of its minutes have one, short gaps joined. With less, such as when the watch came off after a minute, its effort score does, for all of its minutes. Without an effort score, what heart rate there is counts. His own score wins over Apple's estimate, and two records of one workout count once.
 - For effort, 1 is a quarter of the way up and 10 is the top. That runs higher than heart rate, most of all in lifting. So the points are multiplied by how the two compared in his own workouts of that name in the 30 days before: the middle one, from 3 workouts with an effort score and heart rate in at least half of their minutes. Until there are 3, by 0.5, which is a guess.
-- Each working set ticked in mTOR adds 3 points. Warm-up sets do not count.
-- The day's points become `10 × (1 - e^(-points / 125))`. This curve is close to a straight line for small days, so walks add up. Each further point costs more, and it never passes 10, so nothing is cut off. One number sets it: 125 puts a hard hour near 7 and an easy half hour walk near 1.
+- Each minute of lifting adds 1.5 points on top of its heart rate. Lifting is a workout done in mTOR, from its first tick to its last, or a strength workout by any app in Apple Health. A session with two records counts each minute once.
+- A set ticked hours late stretches mTOR's own session. So a pause of more than 30 minutes between two ticks is left out, and what remains is joined with any other app's record.
+- Sessions from an older tracker have no tick times. There, another app's record counts in place of mTOR's when it covers a quarter of it or more.
+- A strength workout over 3 hours, by any app, was never ended, so its minutes do not count. Only the parts that mTOR's ticks show do. A lift with no length to trust, no heart rate and no effort score has no Load, which is not zero.
+- The number of sets does not change Load. Sets with no time, such as ones brought from an older tracker, show in the day and add nothing.
+- Heart rate is one mean a minute from Apple Health, whichever devices wrote it. So a minute that the watch and Whoop both measured counts once, at the mean of the two.
+- The day's points become `4.9 × ln(1 + points / 13)`, held to 21. By themselves, an easy half hour walk is about 3.4, an hour of lifting with no heart rate about 10, and a hard hour about 12. It takes about 930 points to reach 21.
+- Every day is worked out from its readings each time, none is kept. So a change of the rule changes past days too, and usual Load is always on the same scale as today's.
 - Readings up to 10 minutes apart are joined by a straight line, because outside a workout the watch looks every few minutes.
-- A day with no heart rate, effort or sets has no Load. It is not zero.
+- A day with no heart rate, effort or lifting time has no Load. It is not zero.
 
 ## Where the readings are kept
 
@@ -157,7 +165,7 @@ Once Apple Health is connected, Sergio never has to tap a button for it. "Read n
 
 | Finding | Rule | Order in Week, Month, 6 months |
 | --- | --- | --- |
-| Ready dipped after hard days | A hard day has a Load of 7 or more. Ready fell 10 points or more from the morning of the first one, within 2 days of the last one. It is back when it is where it was that morning | 1, 2, not used |
+| Ready dipped after hard days | A hard day has a Load of 13 or more: a hard hour on top of an ordinary day. An ordinary hour of lifting stays just under it. Ready fell 10 points or more from the morning of the first one, within 2 days of the last one. It is back when it is where it was that morning | 1, 2, not used |
 | Ready rose or fell | The means of the first and the last third, each 3 marks or more, are 8 points or more apart | 2, 1, 1 |
 | Ready said Go every morning | All 7 days | 3, not used, not used |
 | One low day or week | 15 points or more under the mean of the others | 4, 3, 2 |
@@ -226,7 +234,7 @@ One size, the Ultra, as in `docs/watch-look.md`, in Black and Light.
 
 - The phone works out the scores and sends them in the pack. The watch does not read Apple Health for them. Change `docs/watch-sync.md` first.
 - The Body screen: three dials, a block in the Ready band colour with the band word, the 7 night trend ("7-day HRV down") and the Load range, then heart rate variability and resting heart rate. A warning is one more line under those, ink on sun: "Wrist temp up". The block is lime for Go, sun for Ease off and coral for Rest. In Black and in Light, its band word is ink and its Load range is ink on colour (#2B2547). Light adds a 2 point ink border.
-- Face parts: Ready in a circle, Load in a circle, Load in a corner, one line ("READY 72 · LOAD 6.3"), and a rectangle with the Ready dial, the band word and the Load range. The one line is plain text in every band, white on a dark face and ink on a light face: it has no band word to go beside a colour. On a dark face, the rectangle's band word is in the band colour: lime for Go, sun for Ease off, coral for Rest. On a light face it is ink, because those colours cannot be read as text there. The rectangle also serves the Smart Stack. They sit beside the kcal left part in `docs/watch-look.md`.
+- Face parts: Ready in a circle, Load in a circle, Load in a corner, one line ("READY 72 · LOAD 12.6"), and a rectangle with the Ready dial, the band word and the Load range. The one line is plain text in every band, white on a dark face and ink on a light face: it has no band word to go beside a colour. On a dark face, the rectangle's band word is in the band colour: lime for Go, sun for Ease off, coral for Rest. On a light face it is ink, because those colours cannot be read as text there. The rectangle also serves the Smart Stack. They sit beside the kcal left part in `docs/watch-look.md`.
 - The round Ready part is Tor. Sergio chose this on Dec 24, 2026, after seeing the ring on his wrist: its dark violet track showed as a bright band wider than the score, and nothing said whose number it was. Column "B. Tor" in `docs/body/ready-face/2-every-state.png` is the design, `1-on-your-face.png` shows it among busy neighbours, and `tor` in `docs/body/ready-face/source/gen.py` holds the shapes, drawn in a box of 56. The other columns are the versions he did not choose.
   - The part is about 40 points wide on his face, so the number, the colour and the shape carry it. Small words there cannot be read.
   - Tor's body is a soft blob that fills the circle (`blob`), in the band colour: lime for Go, sun for Ease off, coral for Rest. There is no ring, no track and no edge.
@@ -256,7 +264,7 @@ Before a score appears on any screen, the app works out 30 days of Sleep, Ready 
 
 The table is on Settings, Apple Health. It is worked out when that page opens and kept nowhere.
 
-`fuel-compare` runs on the Mac only. It prints our scores beside the daily scores in the history export of his old band, with the average gap, and on how many days the two Ready numbers land in the same band. Strain is put on 0 to 10 first. It uses the same rules and the same `scores.json`, and refuses a copy whose readings an older mTOR kept. The export and the copy of mTOR's data stay outside every repository, and the tool refuses files inside one. No number from them goes in the repository, a pull request or a task. Run it without arguments for the steps:
+`fuel-compare` runs on the Mac only. It prints our scores beside the daily scores in the history export of his old band, with the average gap, and on how many days the two Ready numbers land in the same band. Strain and Load are both 0 to 21. It uses the same rules and the same `scores.json`, and refuses a copy whose readings an older mTOR kept. The export and the copy of mTOR's data stay outside every repository, and the tool refuses files inside one. No number from them goes in the repository, a pull request or a task. Run it without arguments for the steps:
 
 `swift run --package-path apple/FuelCore fuel-compare`
 
