@@ -17,6 +17,8 @@ final class WatchModel: NSObject {
     /// How the end of a rest feels during a workout session.
     private(set) var vibration = Vibration.kept()
     private var changes = 0
+    /// Goes up each time a pack ends the workout, so that its screen can leave.
+    private(set) var endedByPack = 0
     /// Today's heart rate variability and the newest reading, from the watch's own Health.
     private(set) var hrv = HRVLog.kept(in: HRVReader.folder)
     @ObservationIgnored private let reader = HRVReader()
@@ -139,7 +141,14 @@ final class WatchModel: NSObject {
         if let message {
             let before = store?.pack?.body
             try? store?.receive(message)
-            workouts?.packChanged()
+            // Also with the wrist down: the Health session keeps the app running.
+            if workouts?.packChanged() == true {
+                live.discard()
+                // After a restart, its session may still be on the way back.
+                live.endLeftover()
+                followWorkout()
+                endedByPack += 1
+            }
             if store?.pack?.body != before {
                 for kind in [BodyFace.readyKind, BodyFace.loadKind, HRVFace.kind] {
                     WidgetCenter.shared.reloadTimelines(ofKind: kind)

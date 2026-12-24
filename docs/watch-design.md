@@ -12,6 +12,12 @@ Screens: Today (day name, count, minutes, Start). Log a set (label "SET 2 OF 3",
 
 Controls: the crown changes the focused box, weight by the slot's step, reps by 1. Tap the other box to focus it. On Rest the crown adds or takes 15 s. Action button and Double Tap do the main button: Done, Skip rest, Start set. Rest starts by itself after Done; wrist tap at zero, in the pattern chosen on Settings (`docs/watch-look.md`). Keep the watch app's `audio` background mode: watchOS needs it for that tap during a workout session.
 
+The end screen ("END WORKOUT?"), on the watch:
+
+- Its TIME stops when it opens, and Save uses that end. "Go back", or leaving it any other way, lets the time run on. A workout ended more than 4 hours after its last set still ends at that set.
+- When the iPhone unticks every set that was done while it shows, the workout ends with nothing kept, and the watch goes back to Today. This also happens with the wrist down. With no set done when it opened, it stays.
+- After a workout is over ("Close", "Don't save", or the case above), "Start" ignores taps and Double Tap for 1 second. A second tap meant for the screen before cannot start a new workout.
+
 Alone: a whole workout runs with the iPhone off. Sets save on the watch and to Apple Health. A sun chip "NOT SYNCED YET" on Today and "NOT SYNCED" on Done shows until the iPhone has them; no double entries. First run with no program: "No program yet. Open mTOR on your iPhone once, near the watch. After that the watch works alone."
 
 Two looks with a switch in the watch's settings, until Sergio picks one. Black: ground #000000, card #221A47, line #4B4180, text #FFFFFF, muted #C3BCE0, focused box 4 pt lime border. Light: ground #FBF7FF, card #FFFFFF, ink #14102B borders 2 pt, muted #4A4563, focused box lime fill, buttons with a hard ink shadow. Both: lime #C6F432 next step and done, violet #5B2EFF rest ring, pink #FF9BDD heart rate and burn, sun #FFC736 not synced. Ink text on every colour.
