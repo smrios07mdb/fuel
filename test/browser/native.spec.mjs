@@ -30,7 +30,8 @@ async function openApp(context, phone = newPhone()) {
     // Like the pack, a write follows a save by a moment.
     if (fuel === 'healthWrite') { phone.written.push(write); return dialog.accept('{"ok":true}').catch(() => {}); }
     if (fuel === 'awake') { phone.screenOn = on; return dialog.dismiss(); }
-    if (fuel === 'waiting') return dialog.accept(JSON.stringify({ ok: true, entries: phone.inbox }));
+    // A test that closes its page can leave this call open too.
+    if (fuel === 'waiting') return dialog.accept(JSON.stringify({ ok: true, entries: phone.inbox })).catch(() => {});
     if (fuel === 'added') { phone.inbox = phone.inbox.filter(text => !ids.includes(JSON.parse(text).id)); return dialog.accept('{"ok":true}'); }
     // The pack goes out a moment after a save, so a test can end with the call still open: the closed page is no error.
     if (fuel === 'pack') { phone.pack = JSON.parse(pack); return dialog.accept('{"ok":true}').catch(() => {}); }
