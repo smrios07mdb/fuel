@@ -2772,6 +2772,25 @@ test('in the iPhone app the data goes to the phone’s files, and a failed write
   assert.equal(files.getItem('fuel.v1'), before);
 });
 
+// apple/Phone/PageView.swift calls it with the last part of the address a widget opens.
+test('a tap on an iPhone widget opens Today or Foods, and leaves an open sheet alone', async () => {
+  const links = read('apple/FuelCore/Sources/FuelCore/Face/WidgetFace.swift').match(/case (today, foods)\n/)[1].split(', ');
+  const app = openApp();
+  await app.tap('tab', { t: 'train' });
+  for (const link of links) {
+    app.context.window.fuelOpen(link);
+    assert.equal(app.run('ui.tab'), link);
+  }
+  // On an earlier day it comes back to today, as a tap on the tab does.
+  app.run('ui.date=addDays(today(),-3)');
+  app.context.window.fuelOpen('today');
+  assert.equal(app.run('ui.date===today()'), true);
+
+  await app.tap('paste');
+  app.context.window.fuelOpen('foods');
+  assert.equal(app.run('ui.tab'), 'today');
+});
+
 test('in the iPhone app a damaged file is kept beside the data and not written over', async () => {
   const files = memoryStorage(), damaged = '{"v":1,"foods":[{"name":"Made up';
   files.setItem('fuel.v1', damaged);
@@ -3026,17 +3045,19 @@ test('the names that never change are the same in the code as in docs/watch-sync
     const found = [...read(path).matchAll(pattern)].map(m => m[1]);
     assert.deepEqual(found, want, `${name}: ${path} has "${found.join('", "') || 'nothing'}", docs/watch-sync.md says "${want.join('", "')}"`);
   };
-  const [phone] = frozen('iPhone bundle id'), [watch, widget] = frozen('Watch and widget ids');
+  const [phone] = frozen('iPhone bundle id'), [watch, widget] = frozen('Watch and widget ids'), [phoneWidget] = frozen('iPhone widget id');
   const target = t => new RegExp(`^  ${t}:\\n(?:(?: {4}.*)?\\n)*? +PRODUCT_BUNDLE_IDENTIFIER: *(\\S+)`, 'gm');
   check('iPhone bundle id', 'apple/project.yml', target('Fuel'), [phone]);
   check('Watch bundle id', 'apple/project.yml', target('FuelWatch'), [watch]);
   check('Widget bundle id', 'apple/project.yml', target('FuelWidget'), [widget]);
-  check('Bundle ids', 'apple/project.yml', /PRODUCT_BUNDLE_IDENTIFIER: *(\S+)/g, [phone, watch, widget]);
+  check('Bundle ids', 'apple/project.yml', /PRODUCT_BUNDLE_IDENTIFIER: *(\S+)/g, [phone, phoneWidget, watch, widget]);
+  check('iPhone widget id', 'apple/project.yml', target('FuelPhoneWidget'), [phoneWidget]);
 
   const group = frozen('App group'), groups = /<string>(group\.[^<]*)<\/string>/g;
   check('App group', 'apple/Config/Watch.entitlements', groups, group);
   check('App group', 'apple/Config/Widget.entitlements', groups, group);
-  check('App group', 'apple/Config/Phone.entitlements', groups, []); // the phone app shares none
+  check('App group', 'apple/Config/Phone.entitlements', groups, group);
+  check('App group', 'apple/Config/PhoneWidget.entitlements', groups, group);
   check('App group', 'apple/FuelCore/Sources/FuelCore/AppInfo.swift', /appGroup = "([^"]*)"/g, group);
 
   const address = frozen('Page address in the app'), pages = 'apple/Phone/PageFiles.swift';
@@ -3059,6 +3080,8 @@ test('the names that never change are the same in the code as in docs/watch-sync
   check('Watch face part kind for HRV', face + 'HRVFace.swift', /let kind = "([^"]*)"/g, [hrv]);
   check('Watch face part kind for Ready', face + 'BodyFace.swift', /readyKind = "([^"]*)"/g, [ready]);
   check('Watch face part kind for Load', face + 'BodyFace.swift', /loadKind = "([^"]*)"/g, [load]);
+
+  check('iPhone widget kinds', face + 'WidgetFace.swift', /case \w+ = "(Fuel[^"]*)"/g, frozen('iPhone widget kinds'));
 
   const cloud = frozen('iCloud container');
   check('iCloud container', 'apple/Config/Phone.entitlements', /<string>(iCloud\.[^<]*)<\/string>/g, [...cloud, ...cloud]);

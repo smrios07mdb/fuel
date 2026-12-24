@@ -4625,6 +4625,7 @@ window.fuelArrived=addWaiting; // the app calls it while the page is open
 window.fuelHealthRead=healthArrived; // and this when a Health read is done
 window.fuelScores=scoresArrived; // the scores it was asked for
 window.fuelScoresChanged=()=>{if(onHealthPage())askScores();if(ui.tab==='body')askBodyTab()}; // new body readings are on the phone
+window.fuelOpen=t=>{if(!sheetOpen())A.tab({t})}; // a tap on a widget. A sheet stays open: it may hold typed text
 window.fuelBody=bodyArrived; // one day of the Body tab
 window.fuelBodyWeek=bodyWeekArrived; // its week view
 window.fuelHealthWritten=healthWritten; // and this after a write

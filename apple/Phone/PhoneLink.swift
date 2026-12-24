@@ -21,6 +21,8 @@ final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
     /// They are worked out here, one at a time.
     private let scoring = DispatchQueue(label: "io.github.smrios07mdb.fuel.scores", qos: .utility)
     private var scoringWaits = false
+    /// Used on `scoring` only.
+    private let widgets = WidgetCopy()
 
     func start() {
         guard WCSession.isSupported() else { return }
@@ -35,6 +37,7 @@ final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
         (pack, self.scores) = (json, scores)
         lock.unlock()
         push()
+        scoring.async { self.widgets.take(pack: json, scores: scores, from: Self.folder) }
         refreshScores()
     }
 
@@ -53,6 +56,7 @@ final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
         scoringWaits = false
         let last = body
         lock.unlock()
+        widgets.takeScores(from: Self.folder)
         do {
             let new = try PackBody.make(folder: Self.folder, calendar: HealthDays.calendar())
             guard new != last else { return }

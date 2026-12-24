@@ -24,7 +24,7 @@ public struct BodyStore: Sendable {
 
     private struct Done: Codable {
         /// Raise it when the records or their rules change: everything is then read again.
-        static let version = 4
+        static let version = 5
         var version = Done.version
         /// Up to when everything is read, but for the days in `older`.
         var until: Date

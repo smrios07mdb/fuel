@@ -159,6 +159,33 @@ private func withBench(_ body: @MainActor (Bench) async throws -> Void) async th
     }
 }
 
+/// With flow 2: sets opened from the Workout screen, changed and undone.
+@MainActor
+@Test func aSetChangedOrUndoneOnTheWatchIsTakenBackOnlyIfItWasTickedHere() async throws {
+    try await withBench { bench in
+        try bench.start()
+        try bench.tick(0, 1, at: 60)
+        try bench.tick(0, 2, at: 120)
+        let exercise = try #require(bench.workout.workout?.exercise(0))
+        // The change screen opens from each done set: the one done on the phone, and the two ticked here.
+        let steps = bench.workout.sets(exercise).compactMap(\.change)
+        #expect(steps.map(\.index) == [0, 1, 2])
+        for (number, step) in steps.enumerated() {
+            try bench.workout.change(step, weight: 22, reps: 7, now: noon + 130 + Double(number), timeZone: utc)
+        }
+        // "Undo set", then ticked and undone again.
+        try bench.workout.untick(steps[2], now: noon + 140, timeZone: utc)
+        try bench.tick(0, 2, at: 150)
+        try bench.workout.untick(steps[2], now: noon + 160, timeZone: utc)
+        #expect(bench.workout.takeBackCount == 1)
+
+        let here = bench.watch.stored.map(\.entry).filter { $0.kind == .set && $0.key?.set != 0 }.map(\.id)
+        try bench.discard()
+        #expect(bench.taken.sorted() == here.sorted())
+        #expect(try bench.done(0) == [true, false, false])
+    }
+}
+
 @MainActor
 @Test func aSkipAlreadyUndoneNeedsNoSecondUndo() async throws {
     try await withBench { bench in

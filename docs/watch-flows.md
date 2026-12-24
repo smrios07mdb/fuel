@@ -21,7 +21,7 @@ Where this file and `docs/watch-design.md` or `docs/watch-look.md` differ on the
 ## The rules that hold on every screen
 
 1. Everything Sergio can do has a button he can see. A swipe is only ever a second way.
-2. Looking never moves him. Opening an exercise on the Workout screen does not change the exercise he is on. Besides logging a set with Done, only these move him: "Go to this exercise", a swap, "Skip" on the one he is on, and "Undo skip" on the one he was on when he skipped it.
+2. Looking never moves him. Opening an exercise on the Workout screen does not change the exercise he is on. Besides logging a set with Done, only these move him: "Go to this exercise", a swap, "Skip" on the one he is on, "Undo skip" on the one he was on when he skipped it, and "Undo set". "Undo set" puts him on the first set still to do of that exercise when it is the exercise he is on, when the set's "Done" started the rest he is in, or when no set is on screen. It never moves him to a skipped exercise. Else he stays where he is.
 3. A weight on a new screen or line always carries its unit, "lb" or "kg", the one the set screen uses. The "Last", "Aim" and "Next" lines that the set and rest screens already have stay as `docs/watch-look.md` writes them.
 4. A name takes up to two lines. A name too long for two lines ends in "...", and VoiceOver reads all of it.
 5. Text sizes follow the reading rules in `docs/today-health.md`: nothing new under 14, and names and reps at 16. The top row keeps its size from `docs/watch-look.md`.
@@ -188,5 +188,6 @@ Claude chose these. He has not approved them.
 - The end screen opens by itself after the last set.
 - Swap is hidden once a set of the exercise is done.
 - Skip and Undo skip stay on the Workout screen, and the "Skipped" screen is gone.
+- "Undo set" moves him as rule 2 says, to the first set still to do.
 - "Skip warm-up" sits in the opened exercise.
 - Delete leaves a set that was done before Start.

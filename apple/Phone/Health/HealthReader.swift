@@ -72,16 +72,18 @@ final class HealthReader: Sendable {
 
     /// The same for whole days. For some stretches Health fails with "Unable to invalidate interval: no data source
     /// available" (developer.apple.com/forums/thread/818327), and shorter ones work. So a stretch that fails is read in
-    /// parts, and a day that still fails has none of these readings.
+    /// parts, and a day that still fails has none of these readings. `skipped` is told its start.
     private func statistics(
         _ id: HKQuantityTypeIdentifier, _ unit: HKUnit = .kilocalorie(), _ options: HKStatisticsOptions = .cumulativeSum,
-        in days: Range<Date>, every interval: DateComponents, only: NSPredicate? = nil
+        in days: Range<Date>, every interval: DateComponents, only: NSPredicate? = nil,
+        skipped: (Date) -> Void = { _ in }
     ) async throws -> [(start: Date, value: Double)] {
         try await InParts.read(
             days, calendar: HealthDays.calendar(), splits: { ($0 as? HKError)?.code == .errorInvalidArgument },
-            skipped: { [log] _, error in
+            skipped: { [log] day, error in
                 log.error(
                     "A day of \(id.rawValue, privacy: .public) was not read: \(error.localizedDescription, privacy: .public)")
+                skipped(day)
             }
         ) {
             try await self.statistics(
@@ -276,11 +278,14 @@ extension HealthReader: BodyStore.Source {
         let hour = DateComponents(hour: 1)
         let steps = try await statistics(.stepCount, .count(), in: days, every: hour)
         read.steps = Dictionary(steps.map { ($0.start, $0.value) }) { first, _ in first }
-        var energy = try await statistics(.activeEnergyBurned, in: days, every: hour)
+        var missed = Set<Date>()
+        var energy = try await statistics(
+            .activeEnergyBurned, in: days, every: hour, skipped: { missed.insert($0) })
         if let apple = try await appleResting() {
-            energy += try await statistics(.basalEnergyBurned, in: days, every: hour, only: apple)
+            energy += try await statistics(
+                .basalEnergyBurned, in: days, every: hour, only: apple, skipped: { missed.insert($0) })
         }
-        read.energy = Dictionary(energy.map { ($0.start, $0.value) }, uniquingKeysWith: +)
+        read.energy = BodyDays.energy(energy, missed: missed, calendar: HealthDays.calendar())
         read.workouts = try await trained(days)
         return read
     }

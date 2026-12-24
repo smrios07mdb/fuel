@@ -2,12 +2,23 @@ import FuelCore
 import SwiftUI
 import WatchKit
 
-/// The workout: the set on screen, the Workout screen a button or a scroll up from it, and More a swipe left. A
-/// swipe right goes back, from the set to the other pages. The workout goes on meanwhile.
+/// The workout: the set on screen, and the Workout screen a button or a scroll up from it. A swipe right goes
+/// back, from the set to the other pages. The workout goes on meanwhile.
 struct WorkoutScreen: View {
     private enum Panel: Equatable {
-        case set, list, more, sets, words, finish, dontSave
-        case change(WorkoutStep)
+        case set, list, words, finish, dontSave
+        /// A done set, opened from the Workout screen or else from the rest screen. He returns there.
+        case change(WorkoutStep, fromList: Bool)
+
+        /// Where a swipe right leads, and from a done set also Save and "Undo set".
+        var back: Panel {
+            switch self {
+            // As the end screen's "Go back".
+            case .change(_, fromList: true), .finish: .list
+            case .dontSave: .finish
+            default: .set
+            }
+        }
     }
 
     @Environment(\.look) private var look
@@ -71,8 +82,8 @@ struct WorkoutScreen: View {
         if training.session?.saving != nil { return true }
         switch panel {
         case .finish, .dontSave: return true
-        case .set, .sets, .words: return exercise == nil
-        case .list, .more, .change: return false
+        case .set, .words: return exercise == nil
+        case .list, .change: return false
         }
     }
 
@@ -104,35 +115,16 @@ struct WorkoutScreen: View {
                 }
             } close: {
                 panel = .set
+            } change: {
+                panel = .change($0, fromList: true)
             } end: {
                 panel = .finish
             }
-        case .change(let step):
+        case .change(let step, _):
             SetScreen(training: training, workout: workout, step: step, changing: true, words: {}) { weight, reps in
-                if act({ try $0.change(step, weight: weight, reps: reps) }) { panel = .set }
+                if act({ try $0.change(step, weight: weight, reps: reps) }) { panel = panel.back }
             } undo: {
-                if act({ try $0.untick(step) }) { panel = .set }
-            }
-        case .more:
-            MoreScreen(
-                name: exercise?.name ?? workout.name, warmup: step?.warmup == true, canChange: exercise != nil
-            ) { choice in
-                switch choice {
-                case .skipWarmup:
-                    if let step, act({ $0.skipWarmup(step.slot) }) { panel = .set }
-                case .change: panel = .sets
-                case .end: panel = .finish
-                }
-            }
-        case .sets where exercise != nil:
-            SetsScreen(training: training, exercise: exercise!) { index, done in
-                let step = WorkoutStep(slot: exercise!.slot, index: index)
-                if done {
-                    panel = .change(step)
-                } else {
-                    act { $0.go(to: step) }
-                    panel = .set
-                }
+                if act({ try $0.untick(step) }) { panel = panel.back }
             }
         case .words where exercise != nil:
             WordsScreen(exercise: exercise!, target: training.target(exercise!)) { panel = .set }
@@ -142,6 +134,8 @@ struct WorkoutScreen: View {
                     act { $0.addRest(seconds) }
                 } done: {
                     act { $0.endRest() }
+                } change: {
+                    panel = .change($0, fromList: false)
                 }
             } else if let step, exercise != nil {
                 SetScreen(
@@ -172,15 +166,9 @@ struct WorkoutScreen: View {
         guard saved == nil, model.training?.session?.saving == nil else { return }
         let (x, y) = (drag.translation.width, drag.translation.height)
         if abs(x) > abs(y) {
-            if x < 0 {
-                if panel == .set { panel = .more }
-            } else if panel == .set {
-                leave()
-            } else if panel == .dontSave {
-                panel = .finish
-            } else {
-                panel = .set
-            }
+            // Only a swipe right does anything.
+            if x < 0 { return }
+            if panel == .set { leave() } else { panel = panel.back }
         } else if y > 0, panel == .set {
             showWorkout()
         }

@@ -148,7 +148,8 @@ struct SetScreen: View {
 
     private func label(_ exercise: Pack.Exercise) -> String {
         if step.warmup { return "WARM-UP \(step.index + 1)/\(exercise.warmups.count)" }
-        if !changing, let superset = training.superset(step.slot) {
+        if changing { return "CHANGE SET \(step.index + 1)" }
+        if let superset = training.superset(step.slot) {
             return "SUPERSET \(superset.letter) \(superset.number)/\(superset.of)"
         }
         return "SET \(step.index + 1) OF \(training.lines(exercise).count)"
