@@ -39,11 +39,18 @@ public final class WorkoutStore {
         /// When a set was last newly done. A correction does not move it.
         /// The entries cannot tell: they go some days after the phone has them.
         var lastSet: Int64?
+        // Optional: a workout an older app started has neither.
+        /// The working sets done before Start, such as on the iPhone. Don't save leaves them.
+        var doneAtStart: [Entry.Key]?
+        /// The entries made here. The watch forgets a confirmed entry after two days; this list does not.
+        var made: [Made]?
+        /// Don't save was tapped. After a stop it goes on.
+        var discarding: Bool?
     }
 
     public let watch: WatchStore
     private let url: URL
-    public private(set) var session: Session?
+    public internal(set) var session: Session?
     /// The save under way. There is only ever one.
     @MainActor var saveRunning: Task<Bool, any Error>?
 
@@ -55,6 +62,9 @@ public final class WorkoutStore {
             session = try? JSONDecoder().decode(Session.self, from: data)
         }
         packChanged()
+        findDoneAtStart()
+        // Stopped in the middle of Don't save.
+        if session?.discarding == true { try? discard() }
     }
 
     // MARK: Which workout
@@ -71,6 +81,8 @@ public final class WorkoutStore {
 
     public func start(now: Date = .now) {
         guard session != nil, session?.start == nil else { return }
+        let done = doneSets()
+        session?.doneAtStart = done
         session?.start = now.milliseconds
         keep()
     }
@@ -236,6 +248,11 @@ public final class WorkoutStore {
         _ step: WorkoutStep, weight: Double?, reps: Double?, now: Date = .now, timeZone: TimeZone = .current
     ) throws {
         guard session?.saving == nil, let exercise = workout?.exercise(step.slot) else { return }
+        // Before the set is logged: the first tick is also the Start.
+        if session?.start == nil {
+            let done = doneSets()
+            session?.doneAtStart = done
+        }
         if step.warmup {
             session?.warmups.append(Warmup(step: step, exercise: exercise.exercise))
         } else {
@@ -297,15 +314,23 @@ public final class WorkoutStore {
         (entry.key, entry.name, entry.weight, entry.reps) = (key, exercise.name, weight, reps)
         entry.at = watch.time(now, for: key)
         try watch.log(entry)
+        note(entry, key)
         return entry.at
+    }
+
+    private func note(_ entry: Entry, _ key: Entry.Key) {
+        let made = (session?.made ?? []) + [Made(id: entry.id, key: key, at: entry.at)]
+        session?.made = made
     }
 
     /// Skips the rest of an exercise. The sets done in it stay.
     public func skip(_ slot: Int, now: Date = .now, timeZone: TimeZone = .current) throws {
         guard let session, let exercise = workout?.exercise(slot), !skipped(exercise) else { return }
         var entry = Entry(.skip, at: now, timeZone: timeZone)
-        entry.key = slotKey(slot, session)
+        let key = slotKey(slot, session)
+        entry.key = key
         try watch.log(entry)
+        note(entry, key)
         move(to: next(after: slot))
         keep()
     }
@@ -325,7 +350,7 @@ public final class WorkoutStore {
         Entry.Key(block: session.block, cycle: session.workout.cycle, day: session.workout.day, slot: slot)
     }
 
-    private func key(_ step: WorkoutStep, _ exercise: Pack.Exercise, _ session: Session) -> Entry.Key {
+    func key(_ step: WorkoutStep, _ exercise: Pack.Exercise, _ session: Session) -> Entry.Key {
         var key = slotKey(step.slot, session)
         (key.set, key.exercise) = (step.index, exercise.exercise)
         return key

@@ -6,7 +6,7 @@ import WatchKit
 /// goes back, from the set to the other pages. The workout goes on meanwhile.
 struct WorkoutScreen: View {
     private enum Panel: Equatable {
-        case set, list, more, sets, words, finish
+        case set, list, more, sets, words, finish, dontSave
         case change(WorkoutStep)
         case skipped(Int)
     }
@@ -41,11 +41,25 @@ struct WorkoutScreen: View {
 
     @ViewBuilder
     private func finish(_ training: WorkoutStore) -> some View {
-        FinishScreen(model: model, training: training) { saved = $0 } discard: {
-            if act({ $0.end() }) {
-                model.live.discard()
-                leave()
+        if panel == .dontSave && training.session?.saving == nil {
+            DontSaveScreen(sets: training.takeBackCount) { panel = .finish } delete: { discard() }
+        } else {
+            FinishScreen(model: model, training: training) {
+                panel = .list
+            } dontSave: {
+                // With no set to delete there is nothing to ask.
+                if training.takeBackCount == 0 { discard() } else { panel = .dontSave }
+            } saved: {
+                saved = $0
             }
+        }
+    }
+
+    /// Nothing is kept: the sets and skips of this session are taken back, and Health gets no workout.
+    private func discard() {
+        if act({ try $0.discard() }) {
+            model.live.discard()
+            leave()
         }
     }
 
@@ -53,7 +67,7 @@ struct WorkoutScreen: View {
     private func finishing(_ training: WorkoutStore, _ exercise: Pack.Exercise?) -> Bool {
         if training.session?.saving != nil { return true }
         switch panel {
-        case .finish: return true
+        case .finish, .dontSave: return true
         case .set, .sets, .words: return exercise == nil
         case .list, .more, .change, .skipped: return false
         }
@@ -152,6 +166,8 @@ struct WorkoutScreen: View {
                 if panel == .set { panel = .more }
             } else if panel == .set {
                 leave()
+            } else if panel == .dontSave {
+                panel = .finish
             } else {
                 panel = .set
             }

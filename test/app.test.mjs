@@ -3349,6 +3349,29 @@ test('undoing every watch entry of a set, its change too, leaves no numbers behi
   assert.deepEqual(sets(app).map(x => [x.done, x.weight, x.reps]), [[false, null, null]]);
 });
 
+test('the watch’s Don’t save clears the numbers of a set it had unticked, also when the untick came first', async () => {
+  const late = () => entryOf('d3', '2020-03-02', '18:09', 'undo', { of: 'd1' });
+  const tick = () => setEntry('d1', '2020-03-02', '18:00', {}, 40, 3);
+  const untick = () => entryOf('d2', '2020-03-02', '18:05', 'unset', { key: KEY });
+  const kept = app => sets(app).map(x => [x.done, x.weight, x.reps]);
+  for (const order of [[tick, untick], [untick, tick]]) {
+    const phone = phoneInbox(), app = await watchWithProgram(phone);
+    for (const made of order) arrive(app, phone, made());
+    assert.deepEqual(kept(app), [[false, 40, 3]]);
+    arrive(app, phone, late());
+    assert.deepEqual(kept(app), [[false, null, null]]);
+  }
+});
+
+test('numbers typed on the phone after the watch unticked a set stay through its Don’t save', async () => {
+  const phone = phoneInbox(), app = await watchWithProgram(phone);
+  arrive(app, phone, setEntry('e1', '2020-03-02', '18:00', {}, 40, 3));
+  arrive(app, phone, entryOf('e2', '2020-03-02', '18:05', 'unset', { key: KEY }));
+  app.run(`(x=>{x.reps=5;byHand(x)})(S.training.blocks['made-up-a'].sets[0])`);
+  arrive(app, phone, entryOf('e3', '2020-03-02', '18:09', 'undo', { of: 'e1' }));
+  assert.deepEqual(sets(app).map(x => [x.done, x.reps]), [[false, 5]]);
+});
+
 test('a set ticked on the phone after the watch unticked it stands when the older watch set arrives', async () => {
   const phone = phoneInbox(), app = await watchWithProgram(phone);
   arrive(app, phone, entryOf('o2', '2020-03-02', '18:05', 'unset', { key: KEY }));

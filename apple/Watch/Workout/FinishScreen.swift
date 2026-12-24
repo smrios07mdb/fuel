@@ -10,54 +10,83 @@ struct SavedWorkout {
     let inHealth: Bool
 }
 
-/// The end of the workout: its numbers, and Save. A save that was cut short goes on by itself.
+/// The end of the workout, which is also the question: save it, don't, or go back. A save that was cut short
+/// goes on by itself.
 struct FinishScreen: View {
     @Environment(\.look) private var look
     let model: WatchModel
     let training: WorkoutStore
+    let back: () -> Void
+    let dontSave: () -> Void
     let saved: (SavedWorkout) -> Void
-    let discard: () -> Void
     @State private var saving = false
     @State private var failed = false
 
     var body: some View {
         if let summary = training.summary() {
             VStack(spacing: 0) {
-                WorkoutNumbers(summary: summary, averageHeart: model.live.averageHeart, kcal: model.live.kcal)
-                Text(note(summary)).font(Type.sans(11)).foregroundStyle(look.muted)
-                    .lineLimit(1).minimumScaleFactor(0.75)
-                    .padding(.horizontal, 16).padding(.top, 5)
+                TopRow(label: "END WORKOUT?")
+                // Up to two lines, smaller then, so that the buttons stay on the screen.
+                ViewThatFits(in: .horizontal) {
+                    Text(summary.name).display(20).lineLimit(1).fixedSize()
+                    Text(summary.name).display(16).lineLimit(2).minimumScaleFactor(0.7)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .foregroundStyle(look.text)
+                .frame(maxWidth: .infinity, minHeight: 24, alignment: .leading)
+                .padding(.top, 4).padding(.horizontal, 16)
+                HStack(spacing: 6) {
+                    NumberTile(number: "\(summary.minutes) min", label: "TIME", fill: look.card)
+                    NumberTile(number: "\(summary.done) of \(summary.planned)", label: "SETS", fill: look.card)
+                }
+                .padding(.horizontal, Screen.side).padding(.top, 3)
+                Text(note(summary) ?? heartLine).font(Type.sans(14)).foregroundStyle(look.muted)
+                    .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 16).padding(.top, 4)
                 Spacer(minLength: 0)
                 buttons(summary)
                     .padding(.horizontal, Screen.side)
                     .padding(.bottom, 11)
             }
-            .environment(\.heart, nil)
             .task {
                 if training.session?.saving != nil { await save(summary) }
             }
         }
     }
 
-    private func note(_ summary: WorkoutSummary) -> String {
+    private var heartLine: String {
+        let rate = model.live.averageHeart.map(String.init) ?? "--"
+        let burned = model.live.kcal.map(String.init) ?? "--"
+        return "\(rate) avg bpm, \(burned) kcal"
+    }
+
+    /// What takes the place of the heart line when there is something to say.
+    private func note(_ summary: WorkoutSummary) -> String? {
         if failed { return "Not saved yet. Your sets are safe." }
-        return summary.done == 0 ? "No sets logged, so nothing to save." : ""
+        return summary.done == 0 ? "No sets logged, so nothing to save." : nil
     }
 
     @ViewBuilder
     private func buttons(_ summary: WorkoutSummary) -> some View {
-        if summary.done == 0 && training.session?.saving == nil {
-            Button("Close", action: discard).buttonStyle(PillStyle(fill: .lime)).handGestureShortcut(.primaryAction)
-        } else if failed {
+        if failed {
             HStack(spacing: 6) {
                 Button("Skip Health") { Task { await save(summary, skipHealth: true) } }.buttonStyle(PillStyle())
                 Button("Try again") { Task { await save(summary) } }.buttonStyle(PillStyle(fill: .lime))
             }
         } else {
-            Button(saving ? "Saving" : "Save") { Task { await save(summary) } }
-                .buttonStyle(PillStyle(fill: .lime))
-                .handGestureShortcut(.primaryAction)
-                .disabled(saving)
+            VStack(spacing: 6) {
+                if summary.done > 0 || training.session?.saving != nil {
+                    Button(saving ? "Saving" : "Save workout") { Task { await save(summary) } }
+                        .buttonStyle(PillStyle(fill: .lime))
+                        .handGestureShortcut(.primaryAction)
+                }
+                HStack(spacing: 6) {
+                    Button("Don't save", action: dontSave).buttonStyle(PillStyle())
+                    Button("Go back", action: back).buttonStyle(PillStyle())
+                }
+            }
+            .disabled(saving)
         }
     }
 
@@ -71,6 +100,35 @@ struct FinishScreen: View {
         saved(
             SavedWorkout(
                 summary: summary, averageHeart: model.live.averageHeart, kcal: model.live.kcal, inHealth: inHealth))
+    }
+}
+
+/// Don't save cannot be undone, so it asks once. `sets` is how many Delete takes back.
+struct DontSaveScreen: View {
+    @Environment(\.look) private var look
+    let sets: Int
+    let keep: () -> Void
+    let delete: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            TopRow(label: "DON'T SAVE")
+            VStack(alignment: .leading, spacing: 8) {
+                Text(sets == 1 ? "Delete this set?" : "Delete these \(sets) sets?").display(23)
+                    .foregroundStyle(look.text)
+                Text("They will not count anywhere. This cannot be undone.")
+                    .font(Type.sans(14)).foregroundStyle(look.muted)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 16).padding(.top, 13)
+            Spacer(minLength: 0)
+            HStack(spacing: 6) {
+                Button("Keep", action: keep).buttonStyle(PillStyle())
+                Button("Delete", action: delete).buttonStyle(PillStyle())
+            }
+            .padding(.horizontal, Screen.side)
+            .padding(.bottom, 11)
+        }
     }
 }
 
@@ -122,22 +180,28 @@ private struct WorkoutNumbers: View {
                 .frame(height: 24).padding(.top, 7).padding(.horizontal, 16)
             VStack(spacing: 6) {
                 HStack(spacing: 6) {
-                    tile("\(summary.minutes) min", "TIME", look.card)
-                    tile("\(summary.done) of \(summary.planned)", "SETS", look.card)
+                    NumberTile(number: "\(summary.minutes) min", label: "TIME", fill: look.card)
+                    NumberTile(number: "\(summary.done) of \(summary.planned)", label: "SETS", fill: look.card)
                 }
                 HStack(spacing: 6) {
-                    tile(averageHeart.map(String.init) ?? "--", "AVG BPM", .pink)
-                    tile(kcal.map(String.init) ?? "--", "KCAL BURNED", .pink)
+                    NumberTile(number: averageHeart.map(String.init) ?? "--", label: "AVG BPM", fill: .pink)
+                    NumberTile(number: kcal.map(String.init) ?? "--", label: "KCAL BURNED", fill: .pink)
                 }
             }
             .padding(.horizontal, Screen.side).padding(.top, 4)
         }
     }
+}
 
-    private func tile(_ number: String, _ label: String, _ fill: Color) -> some View {
+private struct NumberTile: View {
+    @Environment(\.look) private var look
+    let number, label: String
+    let fill: Color
+
+    var body: some View {
         let shape = RoundedRectangle(cornerRadius: 14)
         let onColour = fill == .pink
-        return VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: 0) {
             Text(number).display(20).foregroundStyle(onColour ? .ink : look.text)
                 .lineLimit(1).minimumScaleFactor(0.6).frame(height: 23)
             Text(label).label(9).foregroundStyle(onColour ? .inkOnColour : look.muted)
