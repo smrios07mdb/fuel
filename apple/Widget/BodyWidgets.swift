@@ -13,7 +13,7 @@ struct ReadyWidget: Widget {
             ReadyView(face: entry.face)
                 .widgetURL(BodyFace.link)
         }
-        .configurationDisplayName("Ready")
+        .configurationDisplayName("ATP")
         .description("How rested you are today, from 0 to 100.")
         .supportedFamilies([.accessoryCircular, .accessoryRectangular, .accessoryInline])
     }

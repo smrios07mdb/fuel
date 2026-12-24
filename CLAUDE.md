@@ -2,6 +2,8 @@
 
 The app is called mTOR. Fuel is its old name; the repo and the site address keep it.
 
+The second score is shown as "ATP"; "Ready" in older briefs and pictures means ATP. The code and the data keep `ready`.
+
 ## Commands
 
 - Test: `node --test test/app.test.mjs test/site.test.mjs` (Node 24, as in CI; nothing to install). CI runs it on pull requests, unless only text no test reads changed, on every push to main, and nightly.

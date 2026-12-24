@@ -126,7 +126,7 @@ struct LargeView: View {
                     score("Sleep", face.asleep == .unknown ? nil : "\(face.asleep.text) \(face.asleep.unit)") {
                         ScoreRing(dial: face.sleep, unit: unit, fill: .pink, size: size, number: 24)
                     }
-                    score("Ready", face.band?.rawValue) {
+                    score("ATP", face.band?.rawValue) {
                         ScoreRing(dial: face.ready, unit: unit, fill: face.band?.colour ?? .dim, size: size, number: 24)
                     }
                     score("Load", face.aim) {
@@ -268,7 +268,7 @@ struct SmallReadyView: View {
                 .padding(.trailing, compact ? 8 : 10)
                 .padding(.top, compact ? 10 : 12)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(face.band == nil ? WidgetFace.open : "Ready").display(22).minimumScaleFactor(0.9).row(23)
+                    Text(face.band == nil ? WidgetFace.open : "ATP").display(22).minimumScaleFactor(0.9).row(23)
                     ForEach(lines, id: \.self) { Text($0).font(Type.sans(14, .medium)).row(16) }
                 }
                 .padding(EdgeInsets(top: 0, leading: compact ? 14 : 16, bottom: compact ? 12 : 13, trailing: 10))
@@ -400,6 +400,6 @@ struct LockCircleView: View {
         }
         .foregroundStyle(.white)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(face.band == nil ? WidgetFace.open : "Ready \(face.ready.text)")
+        .accessibilityLabel(face.readyWords)
     }
 }

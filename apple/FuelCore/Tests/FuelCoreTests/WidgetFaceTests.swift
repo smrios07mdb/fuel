@@ -58,8 +58,10 @@ private func temporary() -> URL { .temporaryDirectory.appending(path: "widget-\(
         #expect(face.breathingChip == .init(way: .same, text: "Same", tone: .plain))
         #expect(face.burnChip == .init(way: .up, text: "70", tone: .plain))
         #expect(face.line == "Push day fits.")
-        #expect(face.lockLine == "Ready 72, Go · Load 4.2")
-        #expect(face.lockBox == ["Ready 72", "Go", "Load 4.2", "aim 11.5–14.5"])
+        #expect(face.lockLine == "ATP 72, Go · Load 4.2")
+        #expect(face.lockBox == ["ATP 72", "Go", "Load 4.2", "aim 11.5–14.5"])
+        #expect(face.readyWords == "ATP, 72 of 100, Go")
+        #expect(face.scoreWords == "ATP, 72 of 100, Go. Load 4.2, aim 11.5 to 14.5")
     }
 
     @Test func torFlexesOnlyWhileLoadIsInsideTheAim() {
@@ -76,7 +78,7 @@ private func temporary() -> URL { .temporaryDirectory.appending(path: "widget-\(
     @Test func eachBandHasItsWordsAndTor() {
         let ease = face(body(48, band: "Ease off", from: 10.5, to: 12.5))
         #expect(ease.band == .easeOff && ease.mood == .awake && ease.line == "Keep it light.")
-        #expect(ease.lockBox == ["Ready 48", "Ease off", "Load 4.2", "aim 10.5–12.5"])
+        #expect(ease.lockBox == ["ATP 48", "Ease off", "Load 4.2", "aim 10.5–12.5"])
         // Rest wins: its aim starts at 0, so any light day is inside it.
         let rest = face(body(31, band: "Rest", load: 2.4, from: 0, to: 10.5))
         #expect(rest.band == .rest && rest.mood == .asleep && rest.line == "Rest today.")
@@ -97,7 +99,7 @@ private func temporary() -> URL { .temporaryDirectory.appending(path: "widget-\(
         #expect(old.line == "Open mTOR" && old.lockLine == "Open mTOR" && old.lockBox == ["Open mTOR"])
         // Yesterday's readings would be read as today's.
         #expect(old.asleep == .unknown && old.hrv == .unknown && old.burn == .unknown && old.load == .unknown)
-        #expect(old.hrvChip == nil && old.scoreWords == "Open mTOR. Old score")
+        #expect(old.hrvChip == nil && old.scoreWords == "Open mTOR. Old score" && old.readyWords == "Open mTOR")
     }
 
     @Test func noScoreKeepsTheReadingsThereAre() {

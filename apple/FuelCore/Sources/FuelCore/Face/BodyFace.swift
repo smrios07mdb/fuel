@@ -73,17 +73,19 @@ public struct BodyFace: Equatable, Sendable {
             if body?.off == true {
                 Block(title: "No scores yet", line: "Connect Apple Health on your iPhone.")
             } else if let now {
-                Block(title: now.band ?? "Ready", line: Self.aim(now.from, now.to))
+                Block(title: now.band ?? BodyScores.name, line: Self.aim(now.from, now.to))
             } else if let body, body.learning == true, body.day >= today {
-                Block(title: "Learning your usual", line: "Ready needs more nights.")
+                Block(title: "Learning your usual", line: "\(BodyScores.name) needs more nights.")
             } else if let body, body.day >= today, body.sleep == nil, body.ready == nil, body.load == nil {
                 // Opened today, and Apple Health has nothing: opening it again would not help.
                 Block(title: "No readings yet", line: "Wear your watch to bed.")
             } else if let body, body.day >= today {
-                Block(title: "No Ready today", line: Self.why(body.why))
+                Block(title: "No \(BodyScores.name) today", line: Self.why(body.why))
             } else {
                 // The phone has not been opened today, or never.
-                Block(title: body == nil ? "No scores yet" : "No Ready today", line: "Open mTOR on your iPhone.")
+                Block(
+                    title: body == nil ? "No scores yet" : "No \(BodyScores.name) today",
+                    line: "Open mTOR on your iPhone.")
             }
     }
 
@@ -114,7 +116,7 @@ public struct BodyFace: Equatable, Sendable {
     /// old number is two dashes there, or it would be read as today's.
     public var line: String {
         func now(_ dial: Dial) -> String { dial.old ? Dial.unknown.text : dial.text }
-        return "READY \(now(ready)) · LOAD \(now(load))"
+        return "\(BodyScores.name) \(now(ready)) · LOAD \(now(load))"
     }
 
     /// Sleep or Load under the range in the rectangle. Each has its own day, so each is dimmed by itself.
@@ -131,7 +133,7 @@ public struct BodyFace: Equatable, Sendable {
 
     /// Read out in place of the drawing.
     public var wideWords: String {
-        // With a band, the title is the band's word, which the Ready words already have.
+        // With a band, the title is the band's word, which the score's words already have.
         let words = [readyWords, band == nil ? block.title : nil, block.line]
         let under = under.isEmpty ? [] : [sleepWords, loadWords]
         return (words.compactMap { $0 } + under)
@@ -139,15 +141,18 @@ public struct BodyFace: Equatable, Sendable {
             .joined(separator: ". ")
     }
 
+    /// "ATP, 72 of 100, Go", then the trend.
     public var readyWords: String {
-        [Self.words("Ready", ready, band?.rawValue), trend].compactMap { $0 }.joined(separator: ", ")
+        let number = ready == .unknown ? "no number yet" : "\(ready.text) of 100"
+        return [BodyScores.name, number, band?.rawValue, ready.old ? "from an earlier day" : nil, trend]
+            .compactMap { $0 }.joined(separator: ", ")
     }
-    public var loadWords: String { Self.words("Load", load, nil) }
-    public var sleepWords: String { Self.words("Sleep", sleep, nil) }
+    public var loadWords: String { Self.words("Load", load) }
+    public var sleepWords: String { Self.words("Sleep", sleep) }
 
-    private static func words(_ name: String, _ dial: Dial, _ more: String?) -> String {
+    private static func words(_ name: String, _ dial: Dial) -> String {
         dial == .unknown ? "\(name), no number yet"
-            : [name + " " + dial.text, more, dial.old ? "from an earlier day" : nil].compactMap { $0 }.joined(separator: ", ")
+            : [name + " " + dial.text, dial.old ? "from an earlier day" : nil].compactMap { $0 }.joined(separator: ", ")
     }
 
     /// Now, and the next midnight, when today's scores become old. It only reads the folder.

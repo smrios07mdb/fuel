@@ -32,7 +32,7 @@ struct BodyPage: View {
             HStack(spacing: 0) {
                 dial(face.sleep, "SLEEP", .pink, face.sleepWords)
                 Spacer(minLength: 0)
-                dial(face.ready, "READY", face.band?.colour ?? .pink, face.readyWords)
+                dial(face.ready, "ATP", face.band?.colour ?? .pink, face.readyWords)
                 Spacer(minLength: 0)
                 dial(face.load, "LOAD", .pink, face.loadWords)
             }
