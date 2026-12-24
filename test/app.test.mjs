@@ -2750,6 +2750,77 @@ test('the face part tracks are drawn in the colours docs/body.md names for them'
   for (const [value, track] of dials) assert.equal(track, value === '960' ? kcal : body, value);
 });
 
+// The round ATP face part as Tor: docs/body/ready-face/source/gen.py drew its pictures.
+let torDrawn;
+function drawTor() {
+  if (torDrawn) return torDrawn;
+  const dir = mkdtempSync(join(tmpdir(), 'ready-face-'));
+  try {
+    execFileSync('python3', ['-I', '-B', fileURLToPath(new URL('../docs/body/ready-face/source/gen.py', import.meta.url)), '/fonts', dir]);
+    const pages = ['1-on-your-face', '2-every-state', '3-one-colour']
+      .map(n => readFileSync(join(dir, n + '.html'), 'utf8').replace(/<style>[\s\S]*?<\/style>/, ''));
+    // A row per state: its name, its caption, then a cell per version. B. Tor is the third.
+    const rows = [...pages[1].matchAll(/<tr><td class="n">([^<]+)<small>([^<]+)<\/small><\/td>([\s\S]*?)<\/tr>/g)]
+      .map(([, name, caption, cells]) => ({ name, caption, tor: cells.split('<td class="c">')[3] }));
+    torDrawn = { pages, rows };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  return torDrawn;
+}
+
+test('the ATP as Tor script has no f-string that Python before 3.12 cannot read', () => {
+  // From 3.12 a quote may repeat inside an f-string, so compiling there proves nothing: look at the tokens instead.
+  execFileSync('python3', ['-I', '-c', `
+import sys, tokenize
+if sys.version_info < (3, 12):
+    compile(open(sys.argv[1]).read(), sys.argv[1], 'exec')
+    sys.exit()
+quotes = []
+with tokenize.open(sys.argv[1]) as f:
+    for t in tokenize.generate_tokens(f.readline):
+        if t.type in (tokenize.STRING, tokenize.FSTRING_START):
+            assert t.string.lstrip('rRbBfF')[0] not in quotes, f'line {t.start[0]} repeats the quote of its f-string'
+        if t.type == tokenize.FSTRING_START: quotes.append(t.string[-1])
+        if t.type == tokenize.FSTRING_END: quotes.pop()
+`, fileURLToPath(new URL('../docs/body/ready-face/source/gen.py', import.meta.url))]);
+});
+
+test('the ATP as Tor picture names the band edges of scores.json', () => {
+  const [go, ease] = JSON.parse(read('apple/FuelCore/Sources/FuelCore/scores.json')).ready.bands;
+  const captions = Object.fromEntries(drawTor().rows.map(r => [r.name, r.caption]));
+  assert.equal(captions['Go'], `${go.from} and up`);
+  assert.equal(captions['Ease off'], `${ease.from} to ${go.from - 1}`);
+  assert.equal(captions['Rest'], `under ${ease.from}`);
+});
+
+test('Tor carries no word, in docs/body.md, its drawing and the watch widget', () => {
+  const watch = bodySection('Watch');
+  assert.match(watch, /There is no word on Tor/);
+  assert.match(watch, /the eyes and number are white/);
+  assert.doesNotMatch(watch, /word READY is/);
+  const { rows } = drawTor(), widget = read('apple/Widget/TorPart.swift');
+  assert.equal(rows.length, 7);
+  for (const { name, tor } of rows) assert.doesNotMatch(tor, />(READY|ATP)</, name);
+  assert.doesNotMatch(widget, /Text\("(READY|ATP)"\)/);
+  // The number sits at the same height in the drawing and on the watch.
+  const [, y] = widget.match(/Text\(tor\.number\).*y: ([\d.]+)\)/);
+  assert.match(rows[0].tor, new RegExp(`<text x="28" y="${y}"[^>]*>72</text>`));
+});
+
+test('the Tor design and its pictures call the score ATP', () => {
+  const tor = bodySection('Watch').split('\n- The round ATP part is Tor')[1].split('\n- ')[0];
+  assert.doesNotMatch(tor, /READY|round Ready/);
+  for (const page of drawTor().pages) assert.doesNotMatch(page, />[^<]*\b(Ready|READY)\b/);
+  for (const text of [bodyPage, read('apple/FuelCore/Sources/FuelCore/Face/Tor.swift')]) assert.doesNotMatch(text, /round Ready/);
+});
+
+test('VoiceOver reads the Tor part in the same words as the other sizes of its widget', () => {
+  // Two names for one score on the watch would leave the part, which shows no word, with a name seen nowhere else.
+  assert.match(read('apple/Widget/BodyWidgets.swift'), /TorPart\(tor[\s\S]{0,200}accessibilityLabel\(face\.readyWords\)/);
+  assert.match(bodySection('Watch'), /VoiceOver still says Ready here/);
+});
+
 test('docs/body.md judges a day that is still counting against the usual by the same time of day', () => {
   assert.match(drawBody().Main, />SO FAR</);
   const usual = bodySection('Colours and chips').split('\n').find(l => l.startsWith('- "Usual"'));
@@ -2786,6 +2857,25 @@ test('in the iPhone app the data goes to the phone’s files, and a failed write
   await logByPaste(app, LINES);
   assert.match(app.bar(), /Not saved\. Your last change is only on this screen\./);
   assert.equal(files.getItem('fuel.v1'), before);
+});
+
+// apple/Phone/PageView.swift calls it with the last part of the address a widget opens.
+test('a tap on an iPhone widget opens Today or Foods, and leaves an open sheet alone', async () => {
+  const links = read('apple/FuelCore/Sources/FuelCore/Face/WidgetFace.swift').match(/case (today, foods)\n/)[1].split(', ');
+  const { app } = made();
+  await app.tap('tab', { t: 'train' });
+  for (const link of links) {
+    app.context.window.fuelOpen(link);
+    assert.equal(app.run('ui.tab'), link);
+  }
+  // On an earlier day it comes back to today, as a tap on the tab does.
+  app.run('ui.date=addDays(today(),-3)');
+  app.context.window.fuelOpen('today');
+  assert.equal(app.run('ui.date===today()'), true);
+
+  await app.tap('navAdd');
+  app.context.window.fuelOpen('foods');
+  assert.equal(app.run('ui.tab'), 'today');
 });
 
 test('in the iPhone app a damaged file is kept beside the data and not written over', async () => {
@@ -3041,17 +3131,19 @@ test('the names that never change are the same in the code as in docs/watch-sync
     const found = [...read(path).matchAll(pattern)].map(m => m[1]);
     assert.deepEqual(found, want, `${name}: ${path} has "${found.join('", "') || 'nothing'}", docs/watch-sync.md says "${want.join('", "')}"`);
   };
-  const [phone] = frozen('iPhone bundle id'), [watch, widget] = frozen('Watch and widget ids');
+  const [phone] = frozen('iPhone bundle id'), [watch, widget] = frozen('Watch and widget ids'), [phoneWidget] = frozen('iPhone widget id');
   const target = t => new RegExp(`^  ${t}:\\n(?:(?: {4}.*)?\\n)*? +PRODUCT_BUNDLE_IDENTIFIER: *(\\S+)`, 'gm');
   check('iPhone bundle id', 'apple/project.yml', target('Fuel'), [phone]);
   check('Watch bundle id', 'apple/project.yml', target('FuelWatch'), [watch]);
   check('Widget bundle id', 'apple/project.yml', target('FuelWidget'), [widget]);
-  check('Bundle ids', 'apple/project.yml', /PRODUCT_BUNDLE_IDENTIFIER: *(\S+)/g, [phone, watch, widget]);
+  check('Bundle ids', 'apple/project.yml', /PRODUCT_BUNDLE_IDENTIFIER: *(\S+)/g, [phone, phoneWidget, watch, widget]);
+  check('iPhone widget id', 'apple/project.yml', target('FuelPhoneWidget'), [phoneWidget]);
 
   const group = frozen('App group'), groups = /<string>(group\.[^<]*)<\/string>/g;
   check('App group', 'apple/Config/Watch.entitlements', groups, group);
   check('App group', 'apple/Config/Widget.entitlements', groups, group);
-  check('App group', 'apple/Config/Phone.entitlements', groups, []); // the phone app shares none
+  check('App group', 'apple/Config/Phone.entitlements', groups, group);
+  check('App group', 'apple/Config/PhoneWidget.entitlements', groups, group);
   check('App group', 'apple/FuelCore/Sources/FuelCore/AppInfo.swift', /appGroup = "([^"]*)"/g, group);
 
   const address = frozen('Page address in the app'), pages = 'apple/Phone/PageFiles.swift';
@@ -3074,6 +3166,8 @@ test('the names that never change are the same in the code as in docs/watch-sync
   check('Watch face part kind for HRV', face + 'HRVFace.swift', /let kind = "([^"]*)"/g, [hrv]);
   check('Watch face part kind for Ready', face + 'BodyFace.swift', /readyKind = "([^"]*)"/g, [ready]);
   check('Watch face part kind for Load', face + 'BodyFace.swift', /loadKind = "([^"]*)"/g, [load]);
+
+  check('iPhone widget kinds', face + 'WidgetFace.swift', /case \w+ = "(Fuel[^"]*)"/g, frozen('iPhone widget kinds'));
 
   const cloud = frozen('iCloud container');
   check('iCloud container', 'apple/Config/Phone.entitlements', /<string>(iCloud\.[^<]*)<\/string>/g, [...cloud, ...cloud]);
@@ -3362,6 +3456,38 @@ test('undoing every watch entry of a set, its change too, leaves no numbers behi
   const undo = (id, of) => entryOf(id, '2020-03-02', '18:05', 'undo', { of });
   arrive(app, phone, undo('c3', 'c1'), undo('c4', 'c2'));
   assert.deepEqual(sets(app).map(x => [x.done, x.weight, x.reps]), [[false, null, null]]);
+});
+
+test('the watch’s Don’t save clears the numbers of a set it had unticked, also when the untick came first', async () => {
+  const late = () => entryOf('d3', '2020-03-02', '18:09', 'undo', { of: 'd1' });
+  const tick = () => setEntry('d1', '2020-03-02', '18:00', {}, 40, 3);
+  const untick = () => entryOf('d2', '2020-03-02', '18:05', 'unset', { key: KEY });
+  const kept = app => sets(app).map(x => [x.done, x.weight, x.reps]);
+  for (const order of [[tick, untick], [untick, tick]]) {
+    const phone = phoneInbox(), app = await watchWithProgram(phone);
+    for (const made of order) arrive(app, phone, made());
+    assert.deepEqual(kept(app), [[false, 40, 3]]);
+    arrive(app, phone, late());
+    assert.deepEqual(kept(app), [[false, null, null]]);
+  }
+});
+
+test('the watch’s Don’t save also removes a set the program has no place for, when the untick came first', async () => {
+  const phone = phoneInbox(), app = await watchWithProgram(phone), key = { ...KEY, slot: 9 };
+  arrive(app, phone, entryOf('f2', '2020-03-02', '18:05', 'unset', { key }));
+  arrive(app, phone, setEntry('f1', '2020-03-02', '18:00', { slot: 9 }, 40, 3));
+  assert.equal(app.json("S.training.blocks['made-up-a'].unfit").length, 1);
+  arrive(app, phone, entryOf('f3', '2020-03-02', '18:09', 'undo', { of: 'f1' }));
+  assert.equal(app.run("S.training.blocks['made-up-a'].unfit"), undefined);
+});
+
+test('numbers typed on the phone after the watch unticked a set stay through its Don’t save', async () => {
+  const phone = phoneInbox(), app = await watchWithProgram(phone);
+  arrive(app, phone, setEntry('e1', '2020-03-02', '18:00', {}, 40, 3));
+  arrive(app, phone, entryOf('e2', '2020-03-02', '18:05', 'unset', { key: KEY }));
+  app.run(`(x=>{x.reps=5;byHand(x)})(S.training.blocks['made-up-a'].sets[0])`);
+  arrive(app, phone, entryOf('e3', '2020-03-02', '18:09', 'undo', { of: 'e1' }));
+  assert.deepEqual(sets(app).map(x => [x.done, x.reps]), [[false, 5]]);
 });
 
 test('a set ticked on the phone after the watch unticked it stands when the older watch set arrives', async () => {
@@ -4266,10 +4392,19 @@ test('the message on a rest day is the ATP word and the aim', () => {
 
 test('the message with no ATP says why, and a past day is spoken of in the past', () => {
   const app = openApp(), none = day({ ready: undefined, band: undefined, readyDiff: undefined, why: 'noSleep' });
-  assert.deepEqual(message(app, { d: none, workout: planned }), { lines: ['Push day is next.'], sub: 'No sleep was recorded last night. Wear your watch to bed.', mood: 'awake', button: 'workout' });
+  assert.deepEqual(message(app, { d: none, workout: planned }), { lines: ['No ATP today.'], sub: 'No sleep was recorded last night. Wear your watch to bed.', mood: 'awake', button: 'workout' });
   assert.deepEqual(message(app, { d: none }).lines, ['No ATP today.']);
   const learning = day({ ready: undefined, band: undefined, learning: true, nights: 4, nightsNeeded: 7 });
   assert.deepEqual(message(app, { d: learning }), { lines: ['Learning your usual.'], sub: 'ATP needs 7 nights. 4 are in.', mood: 'awake', button: null });
+  // once the workout is done or the evening comes, the message table applies again, without the number
+  assert.deepEqual(message(app, { d: none, workout: planned, evening: true }).lines, ['Push day is next.']);
+  assert.deepEqual(message(app, { d: none, workout: done }).lines, ['Push day is done.', 'Load is on aim.']);
+  assert.deepEqual(message(app, { d: { readings: false }, workout: planned }),
+    { lines: ['No readings yet today.'], sub: 'Wear your watch to bed and through the day.', mood: 'awake', button: 'workout' });
+  assert.deepEqual(message(app, { d: { state: 'unlinked' } }),
+    { lines: ['Connect Apple Health.'], sub: 'Today reads your sleep and heart readings from it.', mood: 'awake', button: 'health' });
+  assert.deepEqual(message(app, { d: { state: 'failed' }, evening: true }),
+    { lines: ['Today could not be worked out.'], sub: 'Unlock the phone, then try again.', mood: 'asleep', button: 'retry' });
   assert.deepEqual(message(app, { past: true, evening: true, workout: done }),
     { lines: ['Push day is done.'], sub: 'ATP was 9 above your usual. A hard session fit that day: the aim was Load 6 to 8.', mood: 'proud', button: null });
   assert.deepEqual(message(app, { past: true }).lines, ['ATP was 72.']);
@@ -4434,8 +4569,9 @@ test('with no readings yet, Today stays and says to wear the watch', async () =>
   addProgramTo(app);
   const seen = words(app.screen());
   assert.match(seen, /^Today .*No readings yet today\. Wear your watch to bed and through the day\./);
-  assert.match(seen, /My day .* Planned, \d+ sets Not done yet This week Day by day$/);
-  assert.doesNotMatch(app.screen(), /class="cell"|class="cells"|ATP is worked out/);
+  assert.match(seen, /–– Sleep – –– ATP – –– Load No readings yet today\..* Start workout My day .* Planned, \d+ sets Not done yet Health today Edit Heart rate variability ––/);
+  assert.doesNotMatch(app.screen().split('class="cells"')[1].split('This week')[0], /class="chip/);
+  assert.doesNotMatch(app.screen(), /ATP is worked out|data-a="readyOpen"/);
   assert.equal(app.run('ui.tab'), 'today');
 });
 
@@ -4443,7 +4579,7 @@ test('without Apple Health, Today asks to connect it', async () => {
   const { app, phone } = made(memoryStorage());
   atHour(app, 9); // before breakfast is due
   await app.tap('tab', { t: 'today' });
-  assert.match(words(app.screen()), /^Today .*Today reads your sleep and heart readings from Apple Health\. Connect Apple Health/);
+  assert.match(words(app.screen()), /^Today .*–– Sleep – –– ATP – –– Load Connect Apple Health\. Today reads your sleep and heart readings from it\. Connect Apple Health$/);
   assert.match(app.screen(), /aria-label="Settings, 1 thing to check"/);
   assert.deepEqual(phone.asked, []);
   await app.tap('bodyHealth');
@@ -4458,7 +4594,7 @@ test('a past day speaks of that day, and a day that could not be worked out can 
   assert.match(words(app.screen()), /ATP was 9 above your usual\. A hard session fit that day: the aim was Load 11\.5 to 14\.5\./);
   assert.match(words(app.screen()), /Health that day Edit .* Steps 8,420 steps 680 below usual/);
   app.context.window.fuelBody(JSON.stringify({ ok: false, k: y }));
-  assert.match(app.screen(), /This day could not be worked out\. Unlock the phone/);
+  assert.match(words(app.screen()), /This day could not be worked out\. Unlock the phone, then try again\. Try again/);
   await app.tap('bodyAsk');
   assert.equal(phone.asked.filter(d => d === y).length, 2);
 });
@@ -4468,12 +4604,12 @@ test('the gear counts what needs a look, and Settings lists it', async () => {
   app.run('S.meta.lastBackup=Date.now();render()');
   const y = app.run('addDays(today(),-1)');
   app.run(`S.log['${y}']={entries:[{id:'m',slot:'Lunch',name:'Test stew',g:300,kcal:640,p:50,c:40,f:12}]};render()`);
-  // at noon on day k: breakfast is due, and yesterday is open
-  assert.match(app.screen(), /aria-label="Settings, 2 things to check"[\s\S]*class="badge" aria-hidden="true">2</);
+  // yesterday is open. A meal not eaten is not counted: it has its Add button on Foods
+  assert.match(app.screen(), /aria-label="Settings, 1 thing to check"[\s\S]*class="badge" aria-hidden="true">1</);
   assert.doesNotMatch(words(app.screen()), /not logged|not marked complete/, 'Today has no line for it');
   await app.tap('tab', { t: 'settings' });
   const seen = words(app.screen());
-  assert.match(seen, /Things to check Breakfast is not logged for [A-Z][a-z]{2} \d+\. Log Skipped [A-Z][a-z]{2} \d+ is not marked complete\. Open/);
+  assert.match(seen, /Things to check [A-Z][a-z]{2} \d+ is not marked complete\. Open/);
   assert.equal(app.screen().match(/class="btn pri/g).length, 1);
   await app.tap('goDay', { k: y });
   assert.equal(app.run('ui.tab'), 'foods');
@@ -4533,9 +4669,9 @@ test('a bar on ATP never starts below zero', async () => {
 test('under 7 nights ATP says it is learning your usual', async () => {
   const { app } = await openBody(learningDay);
   const seen = words(app.screen());
-  assert.match(seen, /– ATP 4 of 7/);
+  assert.match(seen, /–– ATP Learning /);
   assert.match(seen, /Learning your usual\. ATP needs 7 nights. 4 are in\./);
-  assert.match(seen, /Heart rate variability 62 ms no usual yet/);
+  assert.match(seen, /Heart rate variability 62 ms No usual yet/);
   await app.tap('readyOpen');
   const open = words(app.screen());
   assert.match(open, /Learning your usual ATP needs 7 nights\. 4 are in\./);
@@ -4662,4 +4798,82 @@ test('every Body icon is the drawing in docs/body/source/gen.py', () => {
   const heart = gen.match(/^HEART='([^']+)'/m)[1];
   for (const d of paths) assert.ok(gen.includes(d) || d === heart, d);
   for (const [, shape] of icons.matchAll(/<(?:circle|ellipse|rect) ([^>]*?)(?: style| class)/g)) assert.ok(gen.includes(shape.replace(/ fill="none"$/, '')), shape);
+});
+
+// docs/today-health.md: the health-first design that building tasks copy.
+const todayPage = read('docs/today-health.md');
+const todaySection = title => todayPage.split('\n## ' + title + '\n')[1].split('\n## ')[0];
+
+test('docs/today-health.md gives completing a day and Usual days a place on Foods, and says skipping a meal goes', () => {
+  const foods = todaySection('Foods'), built = html.match(/function foodDay\(k\)\{[\s\S]*?\n\}/)[0];
+  for (const row of ['Usual days', 'Mark day complete', 'Day is complete. Tap to reopen']) {
+    assert.ok(built.includes(row), row);
+    assert.ok(foods.includes(row), row);
+  }
+  assert.match(foods, /Skipping a meal is removed/);
+});
+
+test('docs/today-health.md says the program format cannot hold the muscle aims yet', () => {
+  assert.match(todaySection('Progress'), /must first gain an upper limit and per-muscle aims/);
+  assert.doesNotMatch(todayPage, /already accepts/);
+});
+
+test('docs/today-health.md keeps food eaten off Today, and names the message lines about food', () => {
+  const line = todaySection('Today').split('\n').find(l => l.startsWith('No food eaten is on Today'));
+  for (const words of [/no kcal eaten, no protein meters and no meal rows/, /protein still to go/, /food is done/])
+    assert.match(line, words);
+});
+
+test('docs/today-health.md drops each signal line of the older watch screens, and keeps the crossed-eyes Tor', () => {
+  const older = screensPage.split('\n## Watch\n')[1].split('\n## ')[0];
+  const signals = [...older.matchAll(/^\| [^|]+ \| ("[^|]+) \|/gm)]
+    .flatMap(m => [...m[1].matchAll(/"([^"]+)"/g)].map(q => q[1])).filter(words => /signal|Switch/.test(words));
+  assert.equal(signals.length, 5);
+  const changes = todaySection('What this changes in the other design files');
+  for (const words of signals) assert.ok(changes.includes(`"${words}"`), words);
+  assert.match(changes, /crossed eyes and a plaster stays on "mTOR did not open"/);
+});
+
+test('docs/today-health.md says what Today shows with no score, and that the Show Body switch goes', () => {
+  const states = todaySection('Today').split('\n### When a score is missing\n')[1].split('\n### ')[0];
+  for (const state of ['Apple Health is not connected', 'The day could not be worked out', 'No readings yet today',
+    'Fewer than 7 nights of readings', 'Last night is missing']) {
+    const row = states.split('\n').find(l => l.startsWith('| ' + state));
+    assert.equal(row?.split('|').length, 7, `${state}: message, line, button, circles and cells`);
+  }
+  assert.match(states, /The Show Body switch goes away/);
+});
+
+let todayPictures;
+function drawTodayHealth() {
+  if (todayPictures) return todayPictures;
+  const dir = mkdtempSync(join(tmpdir(), 'today-health-'));
+  try {
+    execFileSync('python3', ['-B', fileURLToPath(new URL('../docs/today-health/source/gen.py', import.meta.url))], { cwd: dir });
+    todayPictures = Object.fromEntries(['today', 'train'].map(n => [n, readFileSync(join(dir, n + '.html'), 'utf8')]));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  return todayPictures;
+}
+
+test('the set checks in the Train picture are 44 points, the least for a thing to tap', () => {
+  const { train } = drawTodayHealth();
+  const checks = [...train.matchAll(/<span class="rb(?: lime)?" style="([^"]*)"/g)].map(m => m[1]);
+  assert.equal(checks.length, 2);
+  for (const style of checks) assert.doesNotMatch(style, /width|height/);
+  assert.match(train, /\.rb\{[^}]*width:44px;height:44px/);
+});
+
+test('the Today picture’s heading keeps only food eaten off Today, as docs/today-health.md does', () => {
+  const { today } = drawTodayHealth();
+  assert.doesNotMatch(today, /No kcal, protein or meals/);
+  assert.match(today, /No food eaten is here any more/);
+});
+
+test('docs/today-health.md says what the watch shows before Apple Health is connected, now that Show Body goes', () => {
+  const watch = todaySection('Watch');
+  for (const words of ['`off` mark now means just that: Apple Health is not connected', '"No scores yet"',
+    '"Connect Apple Health on your iPhone."', '`BodyFace.swift`']) assert.ok(watch.includes(words), words);
+  assert.match(watch, /`docs\/watch-sync\.md` must .*`off` its new meaning/);
 });

@@ -153,8 +153,13 @@ test('from 7 PM, with training and food done, the cell says when to be asleep an
 test('with no readings yet, Today stays and says to wear the watch', async ({ context }) => {
   const { page } = await openToday(context, { day: emptyDay });
   await expect(title(page)).toHaveText('Today');
-  await expect(page.locator('#app')).toContainText('No readings yet today. Wear your watch to bed and through the day.');
-  await expect(cell(page)).toHaveCount(0);
+  await expect(message(page)).toHaveText('No readings yet today.');
+  await expect(cell(page).locator('.csub')).toHaveText('Wear your watch to bed and through the day.');
+  await expect(cell(page).locator('.dnum')).toHaveText(['––', '––', '––']);
+  await expect(page.locator('.mc p b')).toHaveText(Array(6).fill('––'));
+  await expect(page.locator('.mc .chip')).toHaveCount(0);
+  expect(await filled(page)).toEqual(['Start workout']);
+  expect(await sideways(page)).toBeLessThanOrEqual(0);
   await expect(myday(page)).toHaveText([/Kitchen day\s*Planned, 5 sets\s*Not done yet/]);
   await shot(page, 'no-readings');
 });
@@ -162,11 +167,17 @@ test('with no readings yet, Today stays and says to wear the watch', async ({ co
 test('before Apple Health is connected, Today shows how to connect it', async ({ context }) => {
   const { page, asked } = await openToday(context, { health: false, day: null });
   await expect(title(page)).toHaveText('Today');
-  await expect(page.locator('#app')).toContainText('Today reads your sleep and heart readings from Apple Health.');
+  await expect(message(page)).toHaveText('Connect Apple Health.');
+  await expect(cell(page).locator('.csub')).toHaveText('Today reads your sleep and heart readings from it.');
+  await expect(page.locator('.mc')).toHaveCount(0);
   await expect(page.locator('nav button[data-t="today"]')).toBeVisible();
   expect(await filled(page)).toEqual(['Connect Apple Health']);
   expect(asked).toEqual([]);
   await shot(page, 'not-connected');
+  // the planned workout still opens from My day
+  await myday(page).last().click();
+  await expect(title(page)).toHaveText('Kitchen day');
+  await tab(page, 'Today');
   await page.getByRole('button', { name: 'Connect Apple Health' }).click();
   await expect(title(page)).toHaveText('Apple Health');
 });
@@ -180,13 +191,13 @@ test('the gear carries the count of things to check, and Settings lists them', a
     render();
   }, TODAY);
   const gear = page.getByRole('button', { name: GEAR });
-  // breakfast is due, yesterday is open and there is no backup
-  await expect(gear.locator('.badge')).toHaveText('3');
-  await expect(gear).toHaveAccessibleName('Settings, 3 things to check');
+  // yesterday is open and there is no backup
+  await expect(gear.locator('.badge')).toHaveText('2');
+  await expect(gear).toHaveAccessibleName('Settings, 2 things to check');
   await expect(gear.locator('.badge')).toHaveCSS('background-color', 'rgb(255, 199, 54)');
   await expect(page.locator('#app')).not.toContainText(/not logged|No backup/);
   await gear.click();
-  await expect(page.locator('#app .alert .at')).toHaveText([/^Breakfast is not logged for Jan 15\.$/, 'Jan 14 is not marked complete.', 'No backup yet.']);
+  await expect(page.locator('#app .alert .at')).toHaveText(['Jan 14 is not marked complete.', 'No backup yet.']);
   await expect(page.locator('#app .btn.pri')).toHaveCount(1);
   await page.locator('#app .alert', { hasText: 'not marked complete' }).getByRole('button', { name: 'Open' }).click();
   await expect(title(page)).toHaveText('Foods');

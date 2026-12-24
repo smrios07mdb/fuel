@@ -3,7 +3,7 @@ import Foundation
 /// The rest after a set. It is worked out from the clock time it ends, so it is right after a restart.
 public struct Rest: Codable, Equatable, Sendable {
     public internal(set) var start, end: Date
-    /// The set whose tick started it. When that tick is undone, the rest goes with it.
+    /// The set whose tick started it.
     var after: WorkoutStep
 
     /// Whole seconds left, rounded up, so that it reads zero only when it is over. A screen drawn a hair before a
@@ -19,25 +19,27 @@ public struct Rest: Codable, Equatable, Sendable {
         "\(seconds / 60):" + String(format: "%02d", seconds % 60)
     }
 
-    /// The time and the sleep `wait` goes by. Tests pass their own, so a slow machine makes no difference.
+    /// The time and the sleep `wait` and `VibrationPlayer` go by. Tests pass their own, so a slow machine makes no difference.
     public struct Timing: Sendable {
         var now: @MainActor @Sendable () -> Date
         var sleep: @MainActor @Sendable (TimeInterval) async -> Void
 
-        public static let system = Timing(now: { .now }, sleep: { try? await Task.sleep(for: .seconds($0)) })
+        /// No tolerance: the system may otherwise stretch the short pauses inside a vibration.
+        public static let system = Timing(
+            now: { .now }, sleep: { try? await Task.sleep(for: .seconds($0), tolerance: .zero) })
     }
 
     /// Calls `tap` when the rest is over. `notify` runs beside the wait, as it may still be waiting for the answer to
-    /// the notification question long after that. Cancelling stops both.
+    /// the notification question long after that. Cancelling stops both, also a `tap` of several taps still playing.
     @MainActor
     public static func wait(
         until end: Date, timing: Timing = .system, notify: @escaping @MainActor @Sendable () async -> Void,
-        tap: @MainActor () -> Void
+        tap: @MainActor () async -> Void
     ) async {
         async let notified: Void = notify()
         await timing.sleep(max(end.timeIntervalSince(timing.now()), 0))
         // Late when the app was asleep: the notification has tapped by then.
-        if !Task.isCancelled, timing.now().timeIntervalSince(end) < 3 { tap() }
+        if !Task.isCancelled, timing.now().timeIntervalSince(end) < 3 { await tap() }
         await notified
     }
 }
@@ -62,6 +64,17 @@ extension WorkoutStore {
 
     /// "Skip rest", and "Start set" once it is over.
     public func endRest() { setRest(nil) }
+
+    /// The set whose Done started the rest, while it is still done: the one the rest screen offers to change.
+    /// A warm-up's tick is not a set, so it has none.
+    public var restedSet: (step: WorkoutStep, amount: String)? {
+        guard let session, let step = session.rest?.after, !step.warmup, let exercise = workout?.exercise(step.slot)
+        else { return nil }
+        let lines = lines(exercise)
+        guard lines.indices.contains(step.index), lines[step.index].done else { return nil }
+        let line = lines[step.index]
+        return (step, LoadText.set(kg: line.weight, reps: line.reps, unit: session.unit, named: true))
+    }
 
     /// The set after the rest: "set 3", "warm-up 2" or another exercise's name, and what to lift.
     public var nextWords: (name: String, amount: String)? {

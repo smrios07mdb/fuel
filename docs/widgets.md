@@ -1,6 +1,6 @@
 # iPhone widgets, in the cell look
 
-Sergio approved these on Dec 24, 2026 at 9:10 AM Eastern ("Build all of them"). Nothing here is built yet.
+Sergio approved these on Dec 24, 2026 at 9:10 AM Eastern ("Build all of them"). They are built in `apple/PhoneWidget`. What they say comes from `WidgetFace.swift` in FuelCore, and `docs/widgets/built` shows them as drawn by that code.
 
 His words, the same morning, on the plain widgets in `docs/body/iphone-widgets.png`: "I want the icon to be larger with info like the whoop screenshot I sent you", then "It looks good, but where are my cells drawings and making it funky?"
 
@@ -13,6 +13,8 @@ This file replaces the "iPhone widgets" section of `docs/body.md` and its pictur
 | ![On your iPhone](widgets/on-your-iphone.png) | Home screen, the large widget, lock screen |
 | ![Every widget](widgets/every-widget.png) | Each widget beside the earlier plain one |
 | ![How it changes](widgets/how-it-changes.png) | The medium widget in Go, Go after training, Ease off, Rest. The small widget and the lock box in Ease off and Rest |
+
+`bash docs/widgets/source/render.sh` draws `docs/widgets/built` on a Mac from the widgets' own code: every state, the smallest and a larger size, dark, and one colour. Run it after a change to a widget.
 
 ## What makes a widget a cell
 

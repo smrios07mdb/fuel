@@ -4,6 +4,16 @@ import WebKit
 
 /// The mTOR page, the same `index.html` as the web app, with its data kept in files on the phone.
 struct PageView: UIViewRepresentable {
+    /// One tap on a widget. A second tap on the same widget is another one.
+    struct Tap: Equatable {
+        let link: WidgetFace.Link
+        private let id = UUID()
+
+        init(link: WidgetFace.Link) { self.link = link }
+    }
+
+    var tap: Tap?
+
     func makeCoordinator() -> Page { Page() }
 
     func makeUIView(context: Context) -> WKWebView {
@@ -47,7 +57,7 @@ struct PageView: UIViewRepresentable {
         return "window.fuelApp=\(String(decoding: data, as: UTF8.self))"
     }
 
-    func updateUIView(_ view: WKWebView, context: Context) {}
+    func updateUIView(_ view: WKWebView, context: Context) { context.coordinator.follow(tap) }
 }
 
 /// Answers the page's calls and keeps the web view on the page.
@@ -61,6 +71,10 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
     /// The write under way. The next one waits for it, so the list of what was written has one writer.
     private var writing: Task<Void, Never>?
     private weak var view: WKWebView?
+    private var followed: PageView.Tap?
+    /// What a widget asked for while the page was still opening.
+    private var wanted: WidgetFace.Link?
+    private var opened = false
 
     /// A call from the page that is not about its files.
     private struct Call: Decodable {
@@ -100,6 +114,25 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
         NotificationCenter.default.addObserver(
             self, selector: #selector(entryArrived), name: PhoneLink.arrived, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(bodyRead), name: BodyReads.read, object: nil)
+    }
+
+    /// Goes to the tab a tapped widget is about, at once or when the page has opened.
+    func follow(_ tap: PageView.Tap?) {
+        guard let tap, tap != followed else { return }
+        followed = tap
+        wanted = tap.link
+        goToWanted()
+    }
+
+    private func goToWanted() {
+        guard opened, let link = wanted else { return }
+        wanted = nil
+        view?.evaluateJavaScript("window.fuelOpen && window.fuelOpen('\(link.rawValue)')")
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        opened = true
+        goToWanted()
     }
 
     @objc private func entryArrived() {
@@ -255,6 +288,7 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
     // iOS may end the web view's process to free memory. The data is in the file, so open it again.
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         UIApplication.shared.isIdleTimerDisabled = false
+        opened = false
         webView.load(URLRequest(url: PageFiles.start))
     }
 }

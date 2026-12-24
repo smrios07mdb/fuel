@@ -71,7 +71,7 @@ public struct BodyFace: Equatable, Sendable {
         warning = far.isEmpty ? nil : far.map(\.short).joined(separator: ", ")
         block =
             if body?.off == true {
-                Block(title: "Scores are off", line: "Connect Apple Health on your iPhone.")
+                Block(title: "No scores yet", line: "Connect Apple Health on your iPhone.")
             } else if let now {
                 Block(title: now.band ?? "Ready", line: Self.aim(now.from, now.to))
             } else if let body, body.learning == true, body.day >= today {

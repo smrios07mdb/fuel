@@ -79,7 +79,12 @@ struct HomeView: View {
             // With no workout left this is the Done screen: clean up as its Close button does, or the next
             // workout starts with this one's heart rate and kcal.
             if model.training?.session == nil { model.live.discard() }
+            _ = model.train { $0.closeEndScreen() }
             inWorkout = false
+        }
+        .onChange(of: model.endedByPack) {
+            // Never a workout screen with no workout on it.
+            if inWorkout { (page, inWorkout) = (.train, false) }
         }
         .onAppear {
             // A restart opens the same workout.

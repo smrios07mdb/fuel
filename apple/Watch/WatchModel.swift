@@ -14,7 +14,11 @@ final class WatchModel: NSObject {
     @ObservationIgnored private let workouts: WorkoutStore?
     let live = LiveWorkout()
     @ObservationIgnored private let alarm = RestAlarm()
+    /// How the end of a rest feels during a workout session.
+    private(set) var vibration = Vibration.kept()
     private var changes = 0
+    /// Goes up each time a pack ends the workout, so that its screen can leave.
+    private(set) var endedByPack = 0
     /// Today's heart rate variability and the newest reading, from the watch's own Health.
     private(set) var hrv = HRVLog.kept(in: HRVReader.folder)
     @ObservationIgnored private let reader = HRVReader()
@@ -74,6 +78,13 @@ final class WatchModel: NSObject {
         alarm.set(session?.saving == nil ? session?.rest?.end : nil, next: next ?? "", session: live.state == .running)
     }
 
+    /// Kept on the watch, and played at once: he can only judge it on the wrist.
+    func choose(_ vibration: Vibration) {
+        vibration.keep()
+        self.vibration = vibration
+        alarm.play(vibration)
+    }
+
     /// Saves the finished workout. Says whether Health has it. Nil when it could not be saved: it is kept, and can
     /// be saved again.
     func saveWorkout(skipHealth: Bool) async -> Bool? {
@@ -130,7 +141,14 @@ final class WatchModel: NSObject {
         if let message {
             let before = store?.pack?.body
             try? store?.receive(message)
-            workouts?.packChanged()
+            // Also with the wrist down: the Health session keeps the app running.
+            if workouts?.packChanged() == true {
+                live.discard()
+                // After a restart, its session may still be on the way back.
+                live.endLeftover()
+                followWorkout()
+                endedByPack += 1
+            }
             if store?.pack?.body != before {
                 for kind in [BodyFace.readyKind, BodyFace.loadKind, HRVFace.kind] {
                     WidgetCenter.shared.reloadTimelines(ofKind: kind)

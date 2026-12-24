@@ -6,6 +6,11 @@
 	<true/>
 	<key>com.apple.developer.healthkit.background-delivery</key>
 	<true/>
+	<!-- For the small copy the iPhone widgets read, and nothing else (docs/watch-sync.md). -->
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.io.github.smrios07mdb.fuel</string>
+	</array>
 	<!-- The daily copy of the backup in iCloud Drive. The container id never changes (docs/watch-sync.md). -->
 	<key>com.apple.developer.icloud-container-identifiers</key>
 	<array>

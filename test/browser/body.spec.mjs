@@ -69,8 +69,8 @@ test('a warning fits under the cell, and the 7 night trend is on Ready opened', 
 
 test('under 7 nights ATP says it is learning your usual', async ({ context }) => {
   const { page } = await openBody(context, learningDay);
-  await expect(page.locator('.ccol').nth(1)).toHaveText(/–\s*ATP\s*4 of 7/);
-  await expect(page.locator('.cell .msg')).toHaveText('Kitchen day is next.');
+  await expect(page.locator('.ccol').nth(1)).toHaveText(/––\s*ATP\s*Learning/);
+  await expect(page.locator('.cell .msg')).toHaveText('Learning your usual.');
   await page.getByRole('button', { name: 'ATP, learning your usual. Open ATP' }).click();
   await expect(page.locator('.readyhero')).toContainText('ATP needs 7 nights. 4 are in.');
 });

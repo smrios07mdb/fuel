@@ -1,0 +1,98 @@
+import Foundation
+
+// Don't save: what was logged in this session is taken back (`docs/watch-sync.md`).
+
+extension WorkoutStore {
+    /// A `set` or `skip` entry made in this workout. A skip's key names no set.
+    struct Made: Codable, Equatable {
+        var id: String
+        var key: Entry.Key
+        var at: Int64
+    }
+
+    /// The sets Don't save takes back: ticked here since Start, and done now.
+    public var takeBackCount: Int {
+        guard let session, let workout else { return 0 }
+        let keys = Set(toTakeBack(session).map(\.key).filter { $0.set != nil })
+        return keys.count { key in
+            // A set of an exercise the iPhone has since swapped out is in no line here.
+            guard let exercise = key.slot.flatMap({ workout.exercise($0) }), exercise.exercise == key.exercise,
+                let set = key.set
+            else { return true }
+            let lines = lines(exercise)
+            return lines.indices.contains(set) && lines[set].done
+        }
+    }
+
+    /// Don't save asks whenever there is a workout to lose: a set done, also on the iPhone, or one to take back.
+    public var dontSaveAsks: Bool { takeBackCount > 0 || count.done > 0 }
+
+    /// Ends the workout with nothing kept: an `undo` for every skip made since Start, and for every `set` entry of
+    /// a set that was to do then. No workout entry, and nothing for Health. All the undos are saved in one write, so
+    /// a stop leaves all of them or none, and the next open finishes the job.
+    /// When this throws, nothing was taken back and the workout goes on.
+    public func discard(now: Date = .now, timeZone: TimeZone = .current) throws {
+        guard let session, session.saving == nil else { return }
+        do {
+            try noteDiscard()
+            try watch.log(toTakeBack(session).map { made in
+                // Later than what it takes back, also when the watch's clock was set back since.
+                let at = max(now.milliseconds, made.at + 1)
+                return Entry.undo(made.id, at: Date(timeIntervalSince1970: Double(at) / 1000), timeZone: timeZone)
+            })
+        } catch {
+            self.session = session
+            self.session?.discarding = nil
+            keep()
+            throw error
+        }
+        end()
+    }
+
+    /// The first step, on disk before anything is taken back.
+    func noteDiscard() throws {
+        guard var next = session else { return }
+        next.discarding = true
+        try replace(next)
+    }
+
+    /// The working sets done now, so that Don't save can leave the ones done before Start.
+    func doneSets() -> [Entry.Key] {
+        guard let session, let workout else { return [] }
+        return workout.exercises.flatMap { exercise in
+            lines(exercise).enumerated().compactMap { index, line in
+                line.done ? key(WorkoutStep(slot: exercise.slot, index: index), exercise, session) : nil
+            }
+        }
+    }
+
+    /// For a workout an older app started: the sets that show as done and were not logged here since Start.
+    func findDoneAtStart() {
+        guard let session, session.start != nil, session.doneAtStart == nil else { return }
+        let here = Set(madeSinceStart(session).map(\.key))
+        let done = doneSets().filter { !here.contains($0) }
+        self.session?.doneAtStart = done
+        keep()
+    }
+
+    /// The entries still standing that are on the watch for this workout since Start.
+    private func madeSinceStart(_ session: Session) -> [Made] {
+        guard let start = session.start else { return [] }
+        return watch.stored.map(\.entry).compactMap { entry in
+            guard entry.kind == .set || entry.kind == .skip, entry.at >= start, let key = entry.key,
+                key.block == session.block, key.cycle == session.workout.cycle, key.day == session.workout.day
+            else { return nil }
+            return Made(id: entry.id, key: key, at: entry.at)
+        }
+    }
+
+    private func toTakeBack(_ session: Session) -> [Made] {
+        var all = session.made ?? []
+        // One logged just before the app stopped, or by an older app, is not in the list.
+        let listed = Set(all.map(\.id))
+        all += madeSinceStart(session).filter { !listed.contains($0.id) }
+        let atStart = Set(session.doneAtStart ?? [])
+        let undone = watch.undone
+        return all.filter { undone[$0.id] == nil && !atStart.contains($0.key) }
+    }
+}

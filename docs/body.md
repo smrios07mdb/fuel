@@ -115,7 +115,9 @@ The aim is a number close to Whoop's strain, on the same 0 to 21. Sergio chose t
 
 - They stay out of `fuel.json`. They are a copy of what Apple Health holds, and a heart rate for each minute would make every save and backup of the log far larger. The folder is also left out of the phone's backup. A lost file is read again from Health.
 - The first read takes the last three to four months first, which is what today's scores need, and shows them. Then it goes back to the oldest reading, a month at a time, newest first. A month that cannot be read stops only the older ones. Later reads start 7 days before the last read.
-- For some stretches Apple Health fails on totals by the hour or minute. Such a month is read in halves, down to single days. A day that still fails has none of that reading, and the rest goes on.
+- For some stretches Apple Health fails on totals by the hour or minute. Such a month is read in halves, down to single days. A day that still fails has none of that reading, and the rest goes on. Heart rate is the exception (next line).
+- A day Apple Health gives no minute means of heart rate for is worked out from the day's own readings, with a sample query an hour at a time (`RawHeart.swift`). A workout's series counts heart rate by heart rate. Each device or app counts once in a minute: the mean of its readings there, then the mean of those. Apple weighs its own means by time and does not say how, so such a day can differ a little from what Apple would have said. If any hour of the raw read fails, the day has no heart rate at all, never a part of it. A locked phone saves nothing and reads again later.
+- Days that were left without a heart rate before this way of reading are tried once more, newest first, a day at a time. A read that is cut off goes on from the last day tried. Nothing else is read again.
 - When iPhone, watch and other apps recorded the same sleep, one of them counts: one with stages first, then Apple's own.
 - A nap is under 2 hours asleep, all of it between 9 AM and 10 PM. Stretches of sleep up to 3 hours apart are one broken night. Two hours or more in the daytime add to that day's sleep.
 - Each night keeps when he was asleep and how many readings its heart rate variability is from. After a change of what is kept, everything is read again once.
@@ -238,15 +240,15 @@ One size, the Ultra, as in `docs/watch-look.md`, in Black and Light.
 - The phone works out the scores and sends them in the pack. The watch does not read Apple Health for them. Change `docs/watch-sync.md` first.
 - The Body screen: three dials, a block in the ATP band colour with the band word, the 7 night trend ("7-day HRV down") and the Load range, then heart rate variability and resting heart rate. A warning is one more line under those, ink on sun: "Wrist temp up". The block is lime for Go, sun for Ease off and coral for Rest. In Black and in Light, its band word is ink and its Load range is ink on colour (#2B2547). Light adds a 2 point ink border.
 - Face parts: ATP in a circle, Load in a circle, Load in a corner, one line ("ATP 72 · LOAD 12.6"), and a rectangle with the ATP dial, the band word and the Load range. The one line is plain text in every band, white on a dark face and ink on a light face: it has no band word to go beside a colour. On a dark face, the rectangle's band word is in the band colour: lime for Go, sun for Ease off, coral for Rest. On a light face it is ink, because those colours cannot be read as text there. The rectangle also serves the Smart Stack. They sit beside the kcal left part in `docs/watch-look.md`.
-- The round ATP part is Tor. Sergio chose this on Dec 24, 2026, after seeing the ring on his wrist: its dark violet track showed as a bright band wider than the score, and nothing said whose number it was. Column "B. Tor" in `docs/body/ready-face/2-every-state.png` is the design, `1-on-your-face.png` shows it among busy neighbours, and `tor` in `docs/body/ready-face/source/gen.py` holds the shapes, drawn in a box of 56. The other columns are the versions he did not choose.
-  - The part is about 40 points wide on his face, so the number, the colour and the shape carry it. Small words there cannot be read.
+- The round ATP part is Tor. ATP is the new name of the Ready score, from Dec 24, 2026. Sergio chose Tor that day, after seeing the ring on his wrist: its dark violet track showed as a bright band wider than the score, and nothing said whose number it was. Column "B. Tor" in `docs/body/ready-face/2-every-state.png` is the design, `1-on-your-face.png` shows it among busy neighbours, and `tor` in `docs/body/ready-face/source/gen.py` holds the shapes, drawn in a box of 56. The other columns are the versions he did not choose.
+  - The part is about 40 points wide on his face, so the number, the colour and the shape carry it. Small words there cannot be read, so it has none.
   - Tor's body is a soft blob that fills the circle (`blob`), in the band colour: lime for Go, sun for Ease off, coral for Rest. There is no ring, no track and no edge.
-  - The number is ink, Bricolage, 22 in the box of 56, and smaller for 100. Under it the word ATP is ink, 6.6.
+  - The number is ink, Bricolage, 22 in the box of 56, and smaller for 100. There is no word on Tor: its shape and eyes set it apart. Sergio chose this on Dec 24, 2026, as the word there was under 5 points tall.
   - Two eyes sit above the number, in ink: open with a white glint for Go, half closed for Ease off, shut for Rest.
   - An old score: the body is #1B1638 with a dim line around it (#8C84B8), the eyes are shut with a small z, and the number is dim. No band colour.
   - No score: the same body with a dashed line, two dashes for the number, eyes shut.
-  - On a face set to one colour: the body takes the face's colour at 36% (22% for an old score or none) and the eyes, number and word are white. The band colour is lost there, as it is for every part.
-  - What VoiceOver says stays as it is. Tapping it opens the same place as before.
+  - On a face set to one colour: the body takes the face's colour at 36% (22% for an old score or none) and the eyes and number are white. The band colour is lost there, as it is for every part.
+  - VoiceOver still says Ready here, as the rest of the watch does, until the watch is renamed. Sergio chose this on Dec 24, 2026. Tapping it opens the same place as before.
   - The Load circle, the rectangle and the other parts keep their look until Sergio asks.
 - A score older than today shows dim with no band colour. Then the block says there is no ATP today, not yesterday's Load range. When the phone was opened today and Apple Health has no readings, it says to wear the watch to bed. The watch face draws the one line itself and cannot dim it, so there an old number is two dashes. Sergio chose this on Dec 24, 2026.
 - On the Body screen, heart rate variability is the newest RMSSD reading of the day, the same number as the face part. It is not the night's, which ATP is worked out from. Resting heart rate comes from the phone.
@@ -257,9 +259,7 @@ One size, the Ultra, as in `docs/watch-look.md`, in Black and Light.
 
 ## iPhone widgets
 
-Medium, small, and the two lock screen sizes. The medium one has the ATP dial in the middle, Sleep and Load on the left, kcal left and protein left on the right. Widgets follow the phone's light or dark setting: dark is an ink ground with white text, which `docs/look.md` allows.
-
-The iPhone app has no widget part yet. The one in `apple/Widget` belongs to the watch. A new part needs an id of its own; none of the names in `docs/watch-sync.md` may change.
+`docs/widgets.md` replaces this section and picture 7. They are built to it, in `apple/PhoneWidget`.
 
 ## Tune before showing
 

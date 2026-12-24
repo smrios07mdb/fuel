@@ -4,13 +4,17 @@ import UserNotifications
 import WatchKit
 
 /// Taps the wrist when the rest is over. With a workout session the app runs with the wrist down and does it
-/// itself. Without one, such as with Health refused or not yet answered, the system does it with a notification.
+/// itself, with the vibration he chose. Without one, such as with Health refused or not yet answered, the system
+/// does it with a notification, whose vibration no app can change.
 @MainActor
 final class RestAlarm {
     private static let id = "rest"
     private var end: Date?
+    private var next = ""
     private var alone = false
     private var wait: Task<Void, Never>?
+    private var trial: Task<Void, Never>?
+    private let player = VibrationPlayer { WKInterfaceDevice.current().play($0 == .long ? .notification : .start) }
 
     /// Asks to notify, the first time only. False when it may not.
     static func ask() async -> Bool {
@@ -19,8 +23,9 @@ final class RestAlarm {
 
     /// Call after each change. Nil when no rest runs.
     func set(_ end: Date?, next: String, session: Bool) {
-        guard end != self.end || alone == session else { return }
-        (self.end, alone) = (end, !session)
+        // The notification names the next set, which an Undo changes while the same rest runs.
+        guard end != self.end || alone == session || alone && next != self.next else { return }
+        (self.end, alone, self.next) = (end, !session, next)
         wait?.cancel()
         let center = UNUserNotificationCenter.current()
         center.removePendingNotificationRequests(withIdentifiers: [Self.id])
@@ -29,9 +34,19 @@ final class RestAlarm {
             await Rest.wait(until: end) {
                 if !session { await self.notify(end, next: next) }
             } tap: {
-                WKInterfaceDevice.current().play(.notification)
+                if session {
+                    await self.player.play(.kept())
+                } else {
+                    WKInterfaceDevice.current().play(.notification)
+                }
             }
         }
+    }
+
+    /// Plays a pattern now, for the choice in Settings.
+    func play(_ vibration: Vibration) {
+        trial?.cancel()
+        trial = Task { await player.play(vibration) }
     }
 
     private func notify(_ end: Date, next: String) async {

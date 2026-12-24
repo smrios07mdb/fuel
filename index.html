@@ -2007,14 +2007,16 @@ function addSetEntry(e){ // a set or an unset. The later of the two sides wins
   let x=list.find(y=>y.cycle===cycle&&y.day===d&&y.slot===slot&&y.set===set&&y.exercise===exercise);
   if(x&&e.at<=Math.max(x.at||0,x.off||0,x.typed||0)){
     // its unset arrived first: the numbers are still the ones typed for this set
-    if(x.early&&e.kind==='set'){x.weight=e.weight??null;x.reps=e.reps??null;delete x.early}
+    if(x.early&&e.kind==='set'){x.weight=e.weight??null;x.reps=e.reps??null;x.wasFrom=e.id;delete x.early}
     return;
   }
   const early=!x||x.early;
   if(x)delete x.early;
   if(!x)list.push(x={...(fits?{block,name:b.program.exercises[exercise].name}:{}),cycle,day:d,slot,set,exercise,weight:null,reps:null,done:false,date:null});
   if(e.kind==='unset'){
+    const was=x.from||x.wasFrom; // kept: the watch's Don't save undoes that entry, and then the numbers go too
     if(fits)untickSet(b,x,e.at);else{x.done=false;x.date=null;delete x.at;x.off=e.at}
+    if(was)x.wasFrom=was;
     if(early)x.early=true; // no set yet: its numbers are still to come
     return;
   }
@@ -2026,7 +2028,7 @@ function addSetEntry(e){ // a set or an unset. The later of the two sides wins
     if(now!==exercise&&!b.sets.some(y=>y.done&&y.exercise===now&&y.cycle===cycle&&y.day===d&&y.slot===slot&&y.at>e.at)){
       if(exercise===planned.exercise)delete b.swaps[k];else b.swaps[k]=exercise;
     }
-  }else{x.done=true;x.at=e.at;x.date=e.day;delete x.off}
+  }else{x.done=true;x.at=e.at;x.date=e.day;delete x.off;delete x.wasFrom}
   x.from=e.id;
 }
 const ADD={
@@ -2062,8 +2064,8 @@ function takeBack(of,at){ // an Undo on the watch of an entry already added. Wha
     S.weighed[k]={at};
   }
   for(const b of Object.values(blocks())){
-    for(const x of b.sets.filter(x=>x.from===of)){untickSet(b,x,at);x.weight=x.reps=null}
-    if(b.unfit){b.unfit=b.unfit.filter(x=>x.from!==of);if(!b.unfit.length)delete b.unfit}
+    for(const x of b.sets.filter(x=>x.from===of||x.wasFrom===of)){untickSet(b,x,at);x.weight=x.reps=null}
+    if(b.unfit){b.unfit=b.unfit.filter(x=>x.from!==of&&x.wasFrom!==of);if(!b.unfit.length)delete b.unfit}
     for(const[k,id]of Object.entries(b.skipFrom||{}))if(id===of){delete b.skips[k];delete b.skipFrom[k]}
     for(const t of Object.values(b.times))if(t.from===of){delete t.from;delete t.health}
   }
@@ -2268,8 +2270,7 @@ function thingsToCheck(){
   if(ui.recover)add(recoverText(),...RECOVER_BTNS);
   if(heldEntries.some(x=>x.why==='newer'))add('Update mTOR on your iPhone. Your watch sent entries this version cannot read. They are kept.');
   if(unlinked)add('Apple Health is not connected yet.',['Set up Health','data-a="sp" data-p="health"']);
-  const cs=missing(k),mm=cs.filter(c=>c.kind==='m'),mh=unlinked?[]:cs.filter(c=>c.kind==='h');
-  if(mm.length)add(cap(andList(mm.map(c=>c.name)))+(mm.length>1?' are':' is')+' not logged for '+shortDate(k)+'.',['Log',`data-a="add" data-slot="${mm[0].slot}"`],['Skipped','data-a="skip"']);
+  const mh=unlinked?[]:missing(k).filter(c=>c.kind==='h'); // a meal not eaten has its Add button on Foods
   if(mh.length){
     const read=healthBtn(undefined,'Paste');
     let main=[read[2]||read[0],read[1]],alt=['Enter',`data-a="${mh.some(c=>c.id!=='burn')?'weigh':'healthManual'}" data-k="${k}"`];
@@ -2973,15 +2974,17 @@ function cellRing(part,tone,num,aim){
   if(aim){const at=r+sw/2+6.5,round=' stroke-linecap="round"';h+=arc('aimedge',at,8,...aim,round)+arc('aim',at,4,...aim,round)}
   return `<div class="dial cdial"><svg aria-hidden="true" viewBox="0 0 108 108">${h}</svg><div class="dnum">${num}</div></div>`;
 }
+const NONE='––'; // two dashes: no number
 const aimWords=b=>b.loadTo==null?'':b.loadFrom>0?`aim ${b.loadFrom} to ${b.loadTo}`:`aim under ${b.loadTo}`; // none under 7 days of Load
 function cellDials(b){
-  const col=(ring,name,line)=>`${ring}<b>${name}</b><span>${line}</span>`,trend=b.ready!=null&&TREND[b.trend];
-  const ready=col(b.learning?cellRing(0,'lime','–'):cellRing(b.ready/100,BAND[b.band]||'lime',pct(b.ready)),SCORE,
-    b.learning?`${b.nights} of ${b.nightsNeeded}`:b.band?esc(b.band):'–');
+  const col=(ring,name,line)=>`${ring}<b>${name}</b><span>${line}</span>`,trend=b.ready!=null&&TREND[b.trend],num=v=>v==null?NONE:pct(v);
+  const ready=col(b.ready==null?cellRing(0,'lime',NONE):cellRing(b.ready/100,BAND[b.band]||'lime',pct(b.ready)),SCORE,
+    b.learning?'Learning':b.band?esc(b.band):'–');
+  const open=b.ok&&b.readings; // with nothing worked out there is nothing to open
   const label=b.learning?`${SCORE}, learning your usual`:b.ready==null?`${SCORE}, no number`:`${SCORE} ${r0(b.ready)} percent, ${esc(b.band)}${trend?`, heart rate variability ${trend} over 7 nights`:''}`;
-  return `<div class="cdials"><div class="ccol">${col(cellRing(b.sleep/100,'pink',pct(b.sleep)),'Sleep',b.asleep==null?'–':hmm(Math.round(b.asleep/60))+' h')}</div>
-    <button class="ccol" data-a="readyOpen" aria-label="${label}. Open ${SCORE}">${ready}</button>
-    <div class="ccol">${col(cellRing(b.load/LOAD_TOP,'pink',b.load==null?'–':one(b.load),b.loadTo==null?null:[b.loadFrom/LOAD_TOP,b.loadTo/LOAD_TOP]),'Load',aimWords(b))}</div></div>`;
+  return `<div class="cdials"><div class="ccol">${col(cellRing(b.sleep/100,'pink',num(b.sleep)),'Sleep',b.asleep==null?'–':hmm(Math.round(b.asleep/60))+' h')}</div>
+    ${open?`<button class="ccol" data-a="readyOpen" aria-label="${label}. Open ${SCORE}">${ready}</button>`:`<div class="ccol">${ready}</div>`}
+    <div class="ccol">${col(cellRing(b.load/LOAD_TOP,'pink',b.load==null?NONE:one(b.load),b.loadTo==null?null:[b.loadFrom/LOAD_TOP,b.loadTo/LOAD_TOP]),'Load',aimWords(b))}</div></div>`;
 }
 /* Tor, the cell: awake, proud after training, or asleep */
 function tor(mood){
@@ -2998,13 +3001,21 @@ function tor(mood){
 /* The one message on Today: the first rule of the table in docs/today-health.md that fits. Plain code, never a model.
    d: the day as the app worked it out. past: a day before today. evening: from EVENING on.
    workout: {name, done, started} of the day, null on a rest day. short: {protein, kcal} still to eat, 0 when not short.
-   Returns the message's sentences, the line under it, Tor's mood and the button: 'workout', 'foods' or null */
+   Returns the message's sentences, the line under it, Tor's mood and the button: 'workout', 'foods', 'health', 'retry' or null */
 function todayMessage({d,past,evening,workout,short}){
   const has=d.ready!=null&&!!d.band,done=!!workout&&workout.done,planned=!!workout&&!workout.done,hungry=short.protein>0||short.kcal>0;
   const say=(lines,sub,mood,button=null)=>({lines,sub,mood,button});
   const ready=has?r0(d.ready):null,diff=d.readyDiff;
   const usually=diff==null?'':diff?`That is ${Math.abs(diff)} ${diff>0?'above':'below'} your usual.`:'That is your usual.';
-  const why=d.learning?needsNights(d):noReady(d,!past,true);
+  const why=d.learning?needsNights(d):noReady(d,!past,true),face=evening?'asleep':'awake';
+  if(d.state==='unlinked')return say(['Connect Apple Health.'],'Today reads your sleep and heart readings from it.',face,'health');
+  if(d.state==='failed')return say([`${past?'This day':'Today'} could not be worked out.`],'Unlock the phone, then try again.',face,'retry');
+  // no score today: what is missing, until the workout is done or the evening comes
+  if(!past&&!has&&!done&&!evening){
+    const [line,under]=d.readings===false?['No readings yet today.','Wear your watch to bed and through the day.']
+      :d.learning?['Learning your usual.',needsNights(d)]:[`No ${SCORE} today.`,why];
+    return say([line],under,'awake',planned?'workout':null);
+  }
   if(past)return say([done?`${workout.name} is done.`:has?`${SCORE} was ${ready}.`:d.learning?'Learning your usual.':`No ${SCORE} that day.`],
     has?bodySays(d,false):why,done?'proud':'awake');
   if(evening&&!planned&&!hungry){
@@ -3045,7 +3056,9 @@ function foodShort(k){
 function cellCard(b,k,workout){
   const now=k===today(),m=todayMessage({d:b,past:!now,evening:isEvening(),workout,short:foodShort(k)});
   const button=m.button==='workout'?`<button class="btn pri full" ${workout.open}>${workout.started?'Continue workout':'Start workout'}</button>`
-    :m.button==='foods'?'<button class="btn pri full" data-a="tab" data-t="foods">Open Foods</button>':'';
+    :m.button==='foods'?'<button class="btn pri full" data-a="tab" data-t="foods">Open Foods</button>'
+    :m.button==='health'?'<button class="btn pri full" data-a="bodyHealth">Connect Apple Health</button>'
+    :m.button==='retry'?'<button class="btn pri full" data-a="bodyAsk">Try again</button>':'';
   return `<div class="cell">${cellDials(b)}<div class="csay"><h2 class="msg">${m.lines.map(l=>`<span>${esc(l)}</span>`).join(' ')}</h2>${tor(m.mood)}</div>${
     m.sub?`<p class="csub">${esc(m.sub)}</p>`:''}${button}</div>`;
 }
@@ -3063,8 +3076,8 @@ function trainedName(k,w){
 const ours=w=>!!(w.fuel||w.sets); // done in mTOR
 const workoutName=(k,w)=>(ours(w)&&trainedName(k,w))||(w.name==='Walking'?'Walk':w.name);
 function myDay(k,b,workout){ // sleep and each workout in time order, then today's planned one while it is not done
-  const rows=[],row=(icon,ground,name,sub,right,cls='')=>
-    `<div class="row${cls}">${bicon(icon,ground)}<span class="nm">${esc(name)}${sub?`<small>${sub}</small>`:''}</span>${right}</div>`;
+  const rows=[],row=(icon,ground,name,sub,right,cls='',open='')=>{const tag=open?'button':'div';
+    return `<${tag} class="row${cls}"${open&&' '+open}>${bicon(icon,ground)}<span class="nm">${esc(name)}${sub?`<small>${sub}</small>`:''}</span>${right}</${tag}>`};
   const val=(n,unit)=>`<span class="val"><b>${n}</b> <span class="u">${unit}</span></span>`;
   const planned=k===today()&&workout&&!workout.done;
   let lifted=false;
@@ -3077,7 +3090,7 @@ function myDay(k,b,workout){ // sleep and each workout in time order, then today
     rows.push(row(icon,mine?'limeg':'pinkt',name,sub,val(w.load==null?'–':one(w.load),'Load')));
   }
   if(workout&&workout.done&&!lifted)rows.push(row('lift','limeg',workout.name,plural(workout.ticked,'set'),'')); // not in the readings yet
-  if(planned)rows.push(row('lift','whiteg',workout.name,workout.started?`${workout.did} of ${plural(workout.sets,'set')} done`:`Planned, ${plural(workout.sets,'set')}`,'<span class="chip">Not done yet</span>',' todo'));
+  if(planned)rows.push(row('lift','whiteg',workout.name,workout.started?`${workout.did} of ${plural(workout.sets,'set')} done`:`Planned, ${plural(workout.sets,'set')}`,'<span class="chip">Not done yet</span>',' todo',workout.open));
   return rows.length?`<div><h2>My day</h2><div class="card" id="myday">${rows.join('')}</div></div>`:'';
 }
 /* the readings a cell can show: name, icon, unit */
@@ -3102,10 +3115,9 @@ function healthCell(n,now){
   if(n.measured)cap+=' on '+shortDate(n.measured);
   const word=value==null||diff==null?'':diff===0?'Same as usual':`${amount(Math.abs(diff))} ${diff>0?'above':'below'} usual`;
   const tone=n.tone==='good'?' lime':n.tone==='look'?' sun':'';
-  const chip=word?`<span class="chip${tone}">${diff?arrow(diff>0):''}${word}</span>`
-    :`<span class="chip">${usual==null?'no usual yet':'usual '+show(usual)+(n.id==='onTime'?'%':'')}</span>`;
-  return `<div class="mc"><div class="t">${ficon(icon,'pinkt')}<span>${name}</span></div><p><b>${value==null?'–':show(value)}</b> <span class="u">${cap}</span></p>${
-    n.daily?'<p class="u">Apple’s value for the day</p>':''}<p>${chip}</p></div>`;
+  const chip=value==null?'':word?`<span class="chip${tone}">${diff?arrow(diff>0):''}${word}</span>`:usual==null?'<span class="chip">No usual yet</span>':'';
+  return `<div class="mc"><div class="t">${ficon(icon,'pinkt')}<span>${name}</span></div><p><b>${value==null?NONE:show(value)}</b>${value==null?'':` <span class="u">${cap}</span>`}</p>${
+    n.daily?'<p class="u">Apple’s value for the day</p>':''}${chip&&`<p>${chip}</p>`}</div>`;
 }
 function healthCells(b,now){
   const list=bodyRows().map(id=>b.numbers.find(n=>n.id===id)).filter(Boolean);
@@ -3139,11 +3151,12 @@ function vToday(){
   const workout=todayWorkout(k),say=(text,more='')=>`<div class="card"><p class="ans">${text}</p>${more}</div>`;
   const rest=myDay(k,b&&b.ok?b:null,workout)+todayLinks(b);
   let h;
-  if(!healthOn())h=say('Today reads your sleep and heart readings from Apple Health.','<button class="btn pri full" data-a="bodyHealth">Connect Apple Health</button>')+rest;
+  const empty=()=>({numbers:bodyRows().map(id=>({id}))}); // every cell with two dashes
+  if(!healthOn())h=cellCard({state:'unlinked'},k,workout)+myDay(k,null,workout);
   else if(!b)h=say('Reading this day…')+rest;
-  else if(!b.ok)h=say('This day could not be worked out. Unlock the phone, then tap Try again.','<button class="btn full" data-a="bodyAsk">Try again</button>')+rest;
-  else if(!b.readings)h=say(now?'No readings yet today. Wear your watch to bed and through the day. The first read of Apple Health can take a few minutes.':'No readings for this day. Apple Health has nothing from the watch for it.')+rest;
-  else h=cellCard(b,k,workout)+warningsHTML(b,now)+myDay(k,b,workout)+healthCells(b,now)+todayLinks(b);
+  else if(!b.ok)h=cellCard({state:'failed'},k,workout)+myDay(k,null,workout)+healthCells(empty(),now)+todayLinks(b);
+  else if(!b.readings&&!now)h=say('No readings for this day. Apple Health has nothing from the watch for it.')+rest;
+  else h=cellCard(b,k,workout)+(b.readings?warningsHTML(b,now):'')+myDay(k,b,workout)+healthCells(b,now)+todayLinks(b);
   return head+`<div class="reads">${h}</div>`;
 }
 /* Ready, opened: what made it, the day's Load range and tonight's bedtime */
@@ -3324,7 +3337,7 @@ function trSet(s,i){ // the record of set i in slot s of the day on screen, made
 /* a workout is one day of the program. A set ticked soon after its last tick joins it and takes its date, also past
    midnight. Later than that, the set is dated the day it is ticked, and the workout's start and end stay as they were */
 const SAME_WORKOUT=4*36e5;
-const byHand=x=>{delete x.from;delete x.early}; // changed on the phone: the watch's Undo and its older sets leave it
+const byHand=x=>{delete x.from;delete x.early;delete x.wasFrom}; // changed on the phone: the watch's Undo and its older sets leave it
 const otherTicks=(b,x)=>b.sets.filter(y=>y!==x&&y.done&&y.cycle===x.cycle&&y.day===x.day); // the rest of its workout
 /* off says when a set was unticked, so an older tick from the watch does not put it back */
 function untickSet(b,x,at){
@@ -4404,7 +4417,6 @@ const A={
   pslot(d){ctx.pick.slot=d.s;drawPicker()},
   grp(d){ui.open=ui.open===d.key?null:d.key;render()},
   grpDel(d){const dd=day(ui.date),old=dd.entries;dd.entries=old.filter(e=>!(e.slot===d.slot&&e.group===d.g));save();render();done(d.g+' removed',()=>{dd.entries=old;save();render()})},
-  skip(){undoable('Marked as skipped',()=>{const d=day(ui.date);d.skip=[...new Set((d.skip||[]).concat(missing(ui.date).filter(c=>c.kind==='m').map(c=>c.slot)))]})},
   weigh(d){openWeigh(d.k)},
   wAll(){ui.wAll=!ui.wAll;render()},
   pv(d){ui.pv=d.v;try{localStorage.setItem(PV,d.v)}catch(e){}window.scrollTo(0,0);render()},
@@ -4575,6 +4587,7 @@ window.fuelArrived=addWaiting; // the app calls it while the page is open
 window.fuelHealthRead=healthArrived; // and this when a Health read is done
 window.fuelScores=scoresArrived; // the scores it was asked for
 window.fuelScoresChanged=()=>{if(onHealthPage())askScores();if(ui.tab==='today')askBodyTab()}; // new body readings are on the phone
+window.fuelOpen=t=>{if(!sheetOpen())A.tab({t})}; // a tap on a widget. A sheet stays open: it may hold typed text
 window.fuelBody=bodyArrived; // one day of Today
 window.fuelBodyWeek=bodyWeekArrived; // its week view
 window.fuelHealthWritten=healthWritten; // and this after a write

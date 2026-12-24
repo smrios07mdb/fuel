@@ -72,16 +72,18 @@ final class HealthReader: Sendable {
 
     /// The same for whole days. For some stretches Health fails with "Unable to invalidate interval: no data source
     /// available" (developer.apple.com/forums/thread/818327), and shorter ones work. So a stretch that fails is read in
-    /// parts, and a day that still fails has none of these readings.
+    /// parts, and a day that still fails has none of these readings. `skipped` is told its start.
     private func statistics(
         _ id: HKQuantityTypeIdentifier, _ unit: HKUnit = .kilocalorie(), _ options: HKStatisticsOptions = .cumulativeSum,
-        in days: Range<Date>, every interval: DateComponents, only: NSPredicate? = nil
+        in days: Range<Date>, every interval: DateComponents, only: NSPredicate? = nil,
+        skipped: (Date) -> Void = { _ in }
     ) async throws -> [(start: Date, value: Double)] {
         try await InParts.read(
             days, calendar: HealthDays.calendar(), splits: { ($0 as? HKError)?.code == .errorInvalidArgument },
-            skipped: { [log] _, error in
+            skipped: { [log] day, error in
                 log.error(
                     "A day of \(id.rawValue, privacy: .public) was not read: \(error.localizedDescription, privacy: .public)")
+                skipped(day)
             }
         ) {
             try await self.statistics(
@@ -269,20 +271,58 @@ extension HealthReader: BodyStore.Source {
             .vo2Max,
             .literUnit(with: .milli).unitDivided(by: .gramUnit(with: .kilo).unitMultiplied(by: .minute())), in: days)
         // One mean a minute from Health itself: a workout keeps many heart rates in one sample.
+        var unmeant: [Date] = []
         read.heart = try await statistics(
-            .heartRate, beats, .discreteAverage, in: days, every: DateComponents(minute: 1)
+            .heartRate, beats, .discreteAverage, in: days, every: DateComponents(minute: 1),
+            skipped: { unmeant.append($0) }
         ).map { BodyDays.Beat(at: $0.start, bpm: $0.value) }
+        for start in unmeant {
+            guard let day = HealthDays.calendar().dateInterval(of: .day, for: start) else { continue }
+            read.heart += try await heart(day: day.start..<day.end)
+        }
         // By the hour: a day that is not over is judged against what earlier days had by the same time.
         let hour = DateComponents(hour: 1)
         let steps = try await statistics(.stepCount, .count(), in: days, every: hour)
         read.steps = Dictionary(steps.map { ($0.start, $0.value) }) { first, _ in first }
-        var energy = try await statistics(.activeEnergyBurned, in: days, every: hour)
+        var missed = Set<Date>()
+        var energy = try await statistics(
+            .activeEnergyBurned, in: days, every: hour, skipped: { missed.insert($0) })
         if let apple = try await appleResting() {
-            energy += try await statistics(.basalEnergyBurned, in: days, every: hour, only: apple)
+            energy += try await statistics(
+                .basalEnergyBurned, in: days, every: hour, only: apple, skipped: { missed.insert($0) })
         }
-        read.energy = Dictionary(energy.map { ($0.start, $0.value) }, uniquingKeysWith: +)
+        read.energy = BodyDays.energy(energy, missed: missed, calendar: HealthDays.calendar())
         read.workouts = try await trained(days)
         return read
+    }
+
+    /// A day's heart rate from the readings themselves, for a day Health has no means for. It is read an hour at a
+    /// time, and a series, such as a workout's, heart rate by heart rate. None when Health fails on this too.
+    func heart(day: Range<Date>) async throws -> [BodyDays.Beat] {
+        let unit = HKUnit.count().unitDivided(by: .minute())
+        let beats = try await RawHeart.beats(
+            day,
+            leavesOut: { ($0 as? HKError).map { $0.code != .errorDatabaseInaccessible } ?? false },
+            failed: { [log] error in
+                log.error("A day's heart rates were not read: \(error.localizedDescription, privacy: .public)")
+            }
+        ) { time, take in
+            let query = HKQuantitySeriesSampleQueryDescriptor(
+                predicate: .quantitySample(
+                    type: HKQuantityType(.heartRate),
+                    predicate: HKQuery.predicateForSamples(withStart: time.lowerBound, end: time.upperBound)),
+                // For who wrote each one.
+                options: .includeSample)
+            for try await reading in query.results(for: self.store) {
+                take(
+                    RawHeart.Reading(
+                        start: reading.dateInterval.start, end: reading.dateInterval.end,
+                        bpm: reading.quantity.doubleValue(for: unit),
+                        source: reading.sample?.sourceRevision.source.bundleIdentifier ?? ""))
+            }
+        }
+        log.notice("A day's heart rate from its readings: \(beats.count, privacy: .public) minutes")
+        return beats
     }
 
     private func sleep(_ time: Range<Date>) async throws -> [BodyDays.Sleep] {

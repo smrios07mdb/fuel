@@ -154,6 +154,27 @@ private let hour = 3600.0
         }
     }
 
+    /// Active and resting energy are two reads, and Apple Health can fail on a day for one of them only.
+    @Test(arguments: [true, false]) func aDayThatOneEnergyReadFailsOnHasNoBurn(activeFails: Bool) async throws {
+        struct Broken: Error {}
+        var missed = Set<Date>()
+        var totals: [(start: Date, value: Double)] = []
+        for (value, fails) in [(30.0, activeFails), (70.0, !activeFails)] {
+            totals += try await InParts.read(
+                at(sun)..<at(wed), calendar: calendar, splits: { $0 is Broken },
+                skipped: { day, _ in missed.insert(day) }
+            ) { part in
+                if fails && part.contains(at(mon)) { throw Broken() }
+                return [sun, mon, tue].map { (start: at($0, 9), value: value) }.filter { part.contains($0.start) }
+            }
+        }
+        var read = BodyDays.Readings()
+        read.energy = BodyDays.energy(totals, missed: missed, calendar: calendar)
+        let got = days(read)
+        #expect(got.map(\.k) == [sun, tue])
+        #expect(got.map(\.burn) == [100, 100])
+    }
+
     @Test func eachMinuteHasOneHeartRate() {
         var read = BodyDays.Readings()
         read.heart = [
@@ -197,12 +218,18 @@ private actor Fake: BodyStore.Source {
     var failAfter = Int.max
     /// A month Health never gives, by its start.
     var broken: Date?
+    /// What the raw heart read gives, by the start of the day, and the days it was asked for.
+    var raw: [Date: [BodyDays.Beat]] = [:]
+    var tried: [Date] = []
+    var lockedAfter = Int.max
 
     init(_ read: BodyDays.Readings) { self.read = read }
 
     func set(_ change: @Sendable (inout BodyDays.Readings) -> Void) { change(&read) }
     func fail(after count: Int) { failAfter = count }
     func fail(month: Date?) { broken = month }
+    func set(raw beats: [Date: [BodyDays.Beat]]) { raw = beats }
+    func lock(after count: Int) { lockedAfter = count }
     func forget() -> [Range<Date>] {
         defer { asked = [] }
         return asked
@@ -213,6 +240,7 @@ private actor Fake: BodyStore.Source {
         case .sleep: read.sleep.map(\.start).min()
         case .hrv: read.hrv.map(\.start).min()
         case .steps: read.steps.keys.min()
+        case .heart: (read.heart.map(\.at) + raw.keys).min()
         default: nil
         }
     }
@@ -224,7 +252,14 @@ private actor Fake: BodyStore.Source {
         part.sleep = read.sleep.filter { $0.start < nights.upperBound && $0.end > nights.lowerBound }
         part.hrv = read.hrv.filter { nights.contains($0.start) }
         part.steps = read.steps.filter { days.contains($0.key) }
+        part.heart = read.heart.filter { days.contains($0.at) }
         return part
+    }
+
+    func heart(day: Range<Date>) throws -> [BodyDays.Beat] {
+        if tried.count >= lockedAfter { throw CocoaError(.fileReadNoPermission) }
+        tried.append(day.lowerBound)
+        return raw[day.lowerBound] ?? []
     }
 }
 
@@ -396,6 +431,21 @@ private actor Fake: BodyStore.Source {
         #expect(try store.progress(calendar: calendar) == .init(at: at(tue, 13).timeIntervalSince1970 * 1000))
     }
 
+    /// Version 4 could save one of a day's two energy totals as its whole burn, long before the week read again.
+    @Test func recordsFromBeforeTheBurnRuleChangedAreReadAgain() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: body, withIntermediateDirectories: true)
+        let until = at(tue, 12).timeIntervalSinceReferenceDate
+        try Data(#"{"found":["sleep","steps"],"until":\#(until),"version":4}"#.utf8).write(
+            to: body.appending(path: "read.json"))
+        try Data(#"[{"k":"2029-11-20","naps":[],"workouts":[],"burn":1500}]"#.utf8).write(
+            to: body.appending(path: "2029-11.json"))
+        try await store.update(from: Fake(made()), now: at(wed, 12), calendar: calendar)
+        let old = try store.days(from: "2029-11-20", through: "2029-11-20")
+        #expect(old.map(\.steps) == [5000])
+        #expect(old.map(\.burn) == [nil])
+    }
+
     /// The week a later read starts with can cross into a new month, and that is no first read.
     @Test func aLaterReadThatWasCutOffKeepsTheTimeOfTheLastOne() async throws {
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -457,6 +507,75 @@ private actor Fake: BodyStore.Source {
         try await store.update(from: health, now: at(tue, 9), calendar: calendar)
         #expect(try store.progress(calendar: calendar)?.at == at(tue, 9).timeIntervalSince1970 * 1000)
         #expect(try store.days(from: tue, through: tue).map(\.steps) == [4000])
+    }
+
+    /// Records as they were saved before a failed day was read from its heart rates: up to January 15.
+    private func before() throws {
+        try FileManager.default.createDirectory(at: body, withIntermediateDirectories: true)
+        let until = at(tue, 12).timeIntervalSinceReferenceDate
+        try Data(#"{"found":["sleep","steps","heart"],"until":\#(until),"version":5}"#.utf8).write(
+            to: body.appending(path: "read.json"))
+        try Data(#"[{"k":"2029-12-30","naps":[],"workouts":[],"steps":3000}]"#.utf8).write(
+            to: body.appending(path: "2029-12.json"))
+        try Data(
+            #"[{"k":"2030-01-02","naps":[],"workouts":[],"heart":{"minute":[1],"bpm":[55]}}]"#.utf8
+        ).write(to: body.appending(path: "2030-01.json"))
+    }
+
+    /// December 29 has no record yet, the 30th has one with steps, and January 2 has its heart rate.
+    private func skipped() -> [Date: [BodyDays.Beat]] {
+        Dictionary(
+            uniqueKeysWithValues: ["2029-12-29", "2029-12-30", "2030-01-02"].map {
+                (at($0), [BodyDays.Beat(at: at($0, 10, 5), bpm: 72)])
+            })
+    }
+
+    /// Where the read starts, a week before January 15, the days are read the usual way.
+    private let retried = ["2030-01-07", "2030-01-06", "2030-01-05", "2030-01-04", "2030-01-03", "2030-01-01",
+        "2029-12-31", "2029-12-30", "2029-12-29"]
+
+    @Test func theDaysLeftWithoutAHeartRateAreTriedOnceNewestFirst() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try before()
+        let health = Fake(.init())
+        await health.set(raw: skipped())
+        try await store.update(from: health, now: at(wed, 12), calendar: calendar)
+        #expect(await health.tried == retried.map { at($0) })
+        let days = try store.days(from: "2029-12-29", through: "2030-01-02")
+        #expect(days.map(\.k) == ["2029-12-29", "2029-12-30", "2030-01-02"])
+        #expect(days.map(\.heart?.minute) == [[605], [605], [1]])
+        #expect(days.map(\.steps) == [nil, 3000, nil])
+        // The days before were not read again.
+        #expect(await health.forget().map(\.lowerBound) == [at("2030-01-08")])
+
+        try await store.update(from: health, now: at(wed, 13), calendar: calendar)
+        #expect(await health.tried.count == retried.count)
+    }
+
+    @Test func aRetryThatWasCutOffGoesOnAtTheDayItStoppedAt() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try before()
+        let health = Fake(.init())
+        await health.set(raw: skipped())
+        await health.lock(after: 8)
+        await #expect(throws: CocoaError.self) {
+            try await store.update(from: health, now: at(wed, 12), calendar: calendar)
+        }
+        #expect(try store.days(from: "2029-12-29", through: "2029-12-29").isEmpty)
+        #expect(try store.days(from: "2029-12-30", through: "2029-12-30").first?.heart != nil)
+        await health.lock(after: .max)
+        try await store.update(from: health, now: at(wed, 13), calendar: calendar)
+        #expect(await health.tried == retried.map { at($0) })
+        #expect(try store.days(from: "2029-12-29", through: "2029-12-29").first?.heart != nil)
+    }
+
+    @Test func aFirstReadHasNoDaysToTryAgain() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var read = made()
+        read.heart = [.init(at: at("2029-11-20", 9), bpm: 60)]
+        let health = Fake(read)
+        for hour in [12, 13] { try await store.update(from: health, now: at(tue, hour), calendar: calendar) }
+        #expect(await health.tried.isEmpty)
     }
 
     @Test func aFileThatCannotBeOpenedIsReadAgain() async throws {

@@ -39,13 +39,27 @@ public final class WorkoutStore {
         /// When a set was last newly done. A correction does not move it.
         /// The entries cannot tell: they go some days after the phone has them.
         var lastSet: Int64?
+        // Optional: a workout an older app started has neither.
+        /// The working sets done before Start, such as on the iPhone. Don't save leaves them.
+        var doneAtStart: [Entry.Key]?
+        /// The entries made here. The watch forgets a confirmed entry after two days; this list does not.
+        var made: [Made]?
+        /// Don't save was tapped. After a stop it goes on.
+        var discarding: Bool?
+        /// The exercises he was on when he skipped them: undoing one of these takes him back to it.
+        /// Optional, so that a workout kept by an earlier version still opens.
+        var skippedHere: Set<Int>?
+        /// Set while the end screen is open. Optional, as above.
+        var endScreen: EndScreen?
     }
 
     public let watch: WatchStore
     private let url: URL
-    public private(set) var session: Session?
+    public internal(set) var session: Session?
     /// The save under way. There is only ever one.
     @MainActor var saveRunning: Task<Bool, any Error>?
+    /// When the screen last left a workout that was over, for `takesStart`.
+    var left: Date?
 
     public init(watch: WatchStore, folder: URL) {
         self.watch = watch
@@ -55,6 +69,9 @@ public final class WorkoutStore {
             session = try? JSONDecoder().decode(Session.self, from: data)
         }
         packChanged()
+        findDoneAtStart()
+        // Stopped in the middle of Don't save.
+        if session?.discarding == true { try? discard() }
     }
 
     // MARK: Which workout
@@ -71,6 +88,8 @@ public final class WorkoutStore {
 
     public func start(now: Date = .now) {
         guard session != nil, session?.start == nil else { return }
+        let done = doneSets()
+        session?.doneAtStart = done
         session?.start = now.milliseconds
         keep()
     }
@@ -86,18 +105,20 @@ public final class WorkoutStore {
         try? FileManager.default.removeItem(at: url)
     }
 
-    /// Call after each pack.
-    public func packChanged() {
-        guard let held = session else { return }
+    /// Call after each pack. True when the pack ended the workout (`endIfCleared`).
+    @discardableResult
+    public func packChanged(now: Date = .now, timeZone: TimeZone = .current) -> Bool {
+        guard let held = session else { return false }
         if let pack = watch.pack, let fresh = inPack(held) {
             session?.workout = fresh
             session?.unit = pack.unit
         }
         if let place = held.place, !isOpen(place) { move(to: next(after: place.slot)) }
         if session != held { keep() }
+        return endIfCleared(now: now, timeZone: timeZone)
     }
 
-    private func inPack(_ session: Session) -> Pack.Workout? {
+    func inPack(_ session: Session) -> Pack.Workout? {
         guard let program = watch.pack?.program, program.block == session.block else { return nil }
         return program.days.first { $0.isSame(session.workout) }
     }
@@ -145,7 +166,7 @@ public final class WorkoutStore {
 
     private func doneCount(_ exercise: Pack.Exercise) -> Int { lines(exercise).count(where: \.done) }
 
-    private func warmupDone(_ exercise: Pack.Exercise, _ index: Int) -> Bool {
+    func warmupDone(_ exercise: Pack.Exercise, _ index: Int) -> Bool {
         let step = WorkoutStep(slot: exercise.slot, index: index, warmup: true)
         return exercise.warmups[index].done
             || session?.warmups.contains(Warmup(step: step, exercise: exercise.exercise)) ?? false
@@ -236,6 +257,11 @@ public final class WorkoutStore {
         _ step: WorkoutStep, weight: Double?, reps: Double?, now: Date = .now, timeZone: TimeZone = .current
     ) throws {
         guard session?.saving == nil, let exercise = workout?.exercise(step.slot) else { return }
+        // Before the set is logged: the first tick is also the Start.
+        if session?.start == nil {
+            let done = doneSets()
+            session?.doneAtStart = done
+        }
         if step.warmup {
             session?.warmups.append(Warmup(step: step, exercise: exercise.exercise))
         } else {
@@ -273,7 +299,10 @@ public final class WorkoutStore {
         keep()
     }
 
-    /// Takes a tick back. The numbers stay on the set, as on the phone.
+    /// Takes a tick back. The numbers stay on the set, as on the phone, and a rest that is running keeps running.
+    /// He moves to the first set to do of its exercise when that is the one he is on, when the set's Done started the
+    /// rest, or when no set is on screen. Else a set of another exercise leaves him where he is, and so does one of
+    /// a skipped exercise.
     public func untick(_ step: WorkoutStep, now: Date = .now, timeZone: TimeZone = .current) throws {
         guard !step.warmup, let session, let exercise = workout?.exercise(step.slot) else { return }
         var entry = Entry(.unset, at: now, timeZone: timeZone)
@@ -281,8 +310,12 @@ public final class WorkoutStore {
         entry.key = key
         entry.at = watch.time(now, for: key)
         try watch.log(entry)
-        self.session?.place = step
-        if session.rest?.after == step { self.session?.rest = nil }
+        let back = session.place == nil || session.rest?.after == step
+        if session.place?.slot == step.slot || back && !skipped(exercise) {
+            // Not always this one: an earlier undo may have left a set before it. Worked out first, as for `move`.
+            let first = firstOpen(exercise) ?? step
+            self.session?.place = first
+        }
         keep()
     }
 
@@ -297,16 +330,31 @@ public final class WorkoutStore {
         (entry.key, entry.name, entry.weight, entry.reps) = (key, exercise.name, weight, reps)
         entry.at = watch.time(now, for: key)
         try watch.log(entry)
+        note(entry, key)
         return entry.at
     }
 
-    /// Skips the rest of an exercise. The sets done in it stay.
+    private func note(_ entry: Entry, _ key: Entry.Key) {
+        let made = (session?.made ?? []) + [Made(id: entry.id, key: key, at: entry.at)]
+        session?.made = made
+    }
+
+    /// Skips the rest of an exercise. The sets done in it stay. Only the one he is on moves him.
     public func skip(_ slot: Int, now: Date = .now, timeZone: TimeZone = .current) throws {
         guard let session, let exercise = workout?.exercise(slot), !skipped(exercise) else { return }
         var entry = Entry(.skip, at: now, timeZone: timeZone)
-        entry.key = slotKey(slot, session)
+        let key = slotKey(slot, session)
+        entry.key = key
         try watch.log(entry)
-        move(to: next(after: slot))
+        note(entry, key)
+        var here = self.session?.skippedHere ?? []
+        if session.place?.slot == slot {
+            here.insert(slot)
+            move(to: next(after: slot))
+        } else {
+            here.remove(slot)
+        }
+        self.session?.skippedHere = here
         keep()
     }
 
@@ -318,14 +366,19 @@ public final class WorkoutStore {
     public func undoSkip(_ slot: Int, now: Date = .now, timeZone: TimeZone = .current) throws {
         guard let session, let skip = watch.skip(slotKey(slot, session)) else { return }
         try watch.log(Entry.undo(skip.id, at: now, timeZone: timeZone))
-        go(toSlot: slot)
+        // With no set on screen there is nothing to move him from.
+        if self.session?.skippedHere?.remove(slot) != nil || session.place == nil {
+            go(toSlot: slot)
+        } else {
+            keep()
+        }
     }
 
     private func slotKey(_ slot: Int, _ session: Session) -> Entry.Key {
         Entry.Key(block: session.block, cycle: session.workout.cycle, day: session.workout.day, slot: slot)
     }
 
-    private func key(_ step: WorkoutStep, _ exercise: Pack.Exercise, _ session: Session) -> Entry.Key {
+    func key(_ step: WorkoutStep, _ exercise: Pack.Exercise, _ session: Session) -> Entry.Key {
         var key = slotKey(step.slot, session)
         (key.set, key.exercise) = (step.index, exercise.exercise)
         return key
