@@ -58,7 +58,7 @@ Ready has three bands. The word always sits beside the colour.
 Sergio chose on Dec 23, 2026 that a usual night says Go and that Rest shows on about 1 day in 10. The bands and the ranges in the pictures are from before that.
 
 - A night where every reading is usual scores 68, so it says Go.
-- Go from 57 and Rest under 37 are a starting point. They are not Whoop's cut-offs: with them Go shows on about 7 days in 10. Set both again from his own spread of Ready once 90 watch nights are in. Both are in `scores.json`.
+- Go from 57 and Rest under 37 are a starting point. They are not Whoop's cut-offs: on made-up years Go shows on about 7 days in 10. Set both again from his own spread of Ready once 90 watch nights are in. Both are in `scores.json`.
 - Usual Load and its spread come from the 30 days before. The spread counts as at least 1, no range is narrower than 1, and Rest always leaves room for a Load of 1, an easy walk. The ends are rounded to halves. With under 7 days of Load there is a band and no range.
 
 ### How they are worked out
@@ -78,7 +78,7 @@ The aim is a number close to the recovery score of the band Sergio used before (
 - The usual is a weighted mean and spread of the nights before, not last night. Each night counts for 10/11 of the one after it, as over about 21 nights. It looks back 60 days at most. It needs 7 nights.
 - So after two or three weeks of low readings, low becomes usual and Ready climbs back. The 7 night trend below is there for that.
 - A spread is never taken as less than a set floor, or a very even month would make a small change look large. For heart rate variability the floor is 6% of the usual.
-- Heart rate variability is the mean of the night's RMSSD readings. Under 20 counts as missing, never as zero. On his watch a night has none or far more than 20.
+- Heart rate variability is the mean of the night's RMSSD readings. Under 20 counts as missing, never as zero.
 - Without it there is no number, and the screen says why: no sleep, no readings, or too few.
 - Resting heart rate is the lowest steady one asleep: the lowest middle value of any 30 minutes asleep with 3 readings or more. It is known when he wakes, so Ready does not move during the day. Two things can still move it: sleeping 2 hours or more in the daytime, which adds to the night, and Apple correcting yesterday's readings, by a point at most.
 - Without a steady heart rate asleep, Apple's value for the day stands in, and the screen says so. Apple's runs higher, so it is set against Apple's own values of the 30 days before.
