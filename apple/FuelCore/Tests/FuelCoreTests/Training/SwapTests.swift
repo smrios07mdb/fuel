@@ -409,6 +409,53 @@ private func followed(_ bench: Bench, _ choice: Pack.Choice, done: Int) throws -
     }
 }
 
+/// Swaps to "Barbell press", which has a warm-up the original does not, logs one set, and ends the workout with
+/// the iPhone away. Then opens it again.
+private func reopenedAfterASwap(_ bench: Bench) throws {
+    try bench.swap(0, "barbell")
+    bench.training.skipWarmup(0)
+    try bench.tick()
+    bench.training.end()
+    try bench.start()
+}
+
+@Test func undoingTheOnlySetInAReopenedWorkoutKeepsTheSwap() throws {
+    try withBench { bench in
+        try reopenedAfterASwap(bench)
+        try bench.training.untick(.init(slot: 0, index: 0), now: noon + 9, timeZone: utc)
+        #expect(try bench.exercise(0).name == "Barbell press")
+        let step = try #require(bench.training.session?.place)
+        #expect(bench.training.dials(step) != nil)  // a real set, so the screen is not blank
+        #expect(bench.training.days.first?.exercises[0].name == "Barbell press")
+        try bench.restart()
+        #expect(try bench.exercise(0).name == "Barbell press")
+    }
+}
+
+@Test func swappingBackInAReopenedWorkoutTakesTheEarlierSetBack() throws {
+    try withBench { bench in
+        try reopenedAfterASwap(bench)
+        let made = try #require(bench.watch.waiting.first { $0.kind == .set })
+        try bench.training.untick(.init(slot: 0, index: 0), now: noon + 9, timeZone: utc)
+        try bench.swap(0, "incline", at: 10)
+        #expect(try bench.exercise(0).name == "Incline press")
+        #expect(bench.watch.waiting.filter { $0.kind == .undo }.map(\.of) == [made.id])
+    }
+}
+
+/// The set done on the iPhone was taken back here, so it does not hold the slot.
+@Test func aSwapAfterUntickingAPhoneSetStillShowsAfterTheWorkout() throws {
+    var pack = try madePack()
+    pack.program!.days[0].exercises[0].rows[0].done = true
+    try withBench(pack) { bench in
+        try bench.training.untick(.init(slot: 0, index: 0), now: noon + 1, timeZone: utc)
+        try bench.swap(0, "machine", at: 2)
+        try bench.tick(at: 3)
+        bench.training.end()
+        #expect(bench.training.days.first?.exercises[0].name == "Machine press")
+    }
+}
+
 @Test func dontSaveTakesBackTheSetsLoggedAfterASwap() throws {
     try withBench { bench in
         try bench.swap(0, "machine")

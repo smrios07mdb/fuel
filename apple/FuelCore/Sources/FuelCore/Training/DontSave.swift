@@ -71,11 +71,14 @@ extension WorkoutStore {
         keep()
     }
 
-    /// The entries still standing that are on the watch for this workout since Start.
     private func madeSinceStart(_ session: Session) -> [Made] {
-        guard let start = session.start else { return [] }
-        return watch.stored.map(\.entry).compactMap { entry in
-            guard entry.kind == .set || entry.kind == .skip, entry.at >= start, let key = entry.key,
+        session.start.map { onWatch(session, since: $0) } ?? []
+    }
+
+    /// The `set` and `skip` entries on the watch for this workout, from `since` on, also the ones undone.
+    func onWatch(_ session: Session, since: Int64) -> [Made] {
+        watch.stored.map(\.entry).compactMap { entry in
+            guard entry.kind == .set || entry.kind == .skip, entry.at >= since, let key = entry.key,
                 key.block == session.block, key.cycle == session.workout.cycle, key.day == session.workout.day
             else { return nil }
             return Made(id: entry.id, key: key, at: entry.at)

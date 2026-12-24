@@ -72,10 +72,13 @@ extension WorkoutStore {
         guard let session, session.saving == nil, let current = workout?.exercise(slot), canSwap(current),
             let held = unswapped(session).exercise(slot), let choice = choices(slot).first(where: { $0.exercise == id })
         else { return }
-        // The sets logged here for the one swapped out were unticked since: their numbers must not count as a last time.
-        let mine = madeHere(session).filter {
-            $0.key.slot == slot && $0.key.set != nil && $0.key.exercise == current.exercise
-        }
+        // The sets logged on the watch for the one swapped out were unticked since: their numbers must not count as a
+        // last time. Also the ones from before the workout was opened again, which still hold the slot (`slotted`).
+        var logged = madeHere(session)
+        let listed = Set(logged.map(\.id))
+        let undone = watch.undone
+        logged += onWatch(session, since: 0).filter { !listed.contains($0.id) && undone[$0.id] == nil }
+        let mine = logged.filter { $0.key.slot == slot && $0.key.set != nil && $0.key.exercise == current.exercise }
         try watch.log(undos(mine, now: now, timeZone: timeZone))
         var swaps = session.swaps ?? [:]
         var ours = swaps[slot]?.ours ?? [held.exercise]
@@ -110,15 +113,16 @@ extension WorkoutStore {
 }
 
 extension WatchStore {
-    /// A day with each slot holding the exercise of its sets that still wait, such as after a swap made here: the
-    /// phone will take it from them. A slot with a set done in the pack is left as it is.
+    /// A day with each slot holding the exercise of its sets that still wait, such as after a swap made here. As the
+    /// phone takes them: a set gives its slot its exercise, also one unticked since, and only an undo takes that back.
+    /// A slot with a set done that was not taken back here is left as it is.
     func slotted(_ workout: Pack.Workout) -> Pack.Workout {
         guard let block = pack?.program?.block else { return workout }
-        let done = setsDone()
+        let undone = undone
         var latest: [Int: (exercise: String, at: Int64)] = [:]
-        for entry in waiting where entry.kind == .set {
+        for entry in waiting where entry.kind == .set && undone[entry.id] == nil {
             guard let key = entry.key, key.block == block, key.cycle == workout.cycle, key.day == workout.day,
-                done[key] == true, let slot = key.slot, let exercise = key.exercise,
+                let slot = key.slot, let exercise = key.exercise,
                 entry.at >= latest[slot]?.at ?? 0
             else { continue }
             latest[slot] = (exercise, entry.at)
@@ -126,8 +130,9 @@ extension WatchStore {
         var next = workout
         for index in next.exercises.indices {
             let held = next.exercises[index]
-            guard let id = latest[held.slot]?.exercise, id != held.exercise, !held.rows.contains(where: \.done),
-                let choice = held.swaps?.first(where: { $0.exercise == id })
+            guard let id = latest[held.slot]?.exercise, id != held.exercise,
+                let choice = held.swaps?.first(where: { $0.exercise == id }),
+                !lines(held, block: block, workout: workout, held: false).contains(where: \.done)
             else { continue }
             next.exercises[index] = held.holding(choice)
         }
