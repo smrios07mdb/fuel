@@ -256,6 +256,25 @@ private func opened(_ store: WorkoutStore) throws -> WorkoutStore {
 }
 
 @MainActor
+@Test func aSetCorrectedTheNextDayLeavesTheEndAtTheLastTick() async throws {
+    try await withFolder { _, start in
+        let store = try opened(start())
+        store.start(now: noon)
+        store.skipWarmup(0)
+        try tick(store, at: 1200)
+        let later = noon + 20 * 3600
+        try store.change(.init(slot: 0, index: 0), weight: 21, reps: 7, now: later, timeZone: utc)
+        // The set screen can tick a set that is done already: that set is not newly done.
+        try store.tick(.init(slot: 0, index: 0), weight: 22, reps: 6, now: later + 1, timeZone: utc)
+        #expect(store.summary(now: later + 60)?.minutes == 20)
+        let health = StandIn()
+        #expect(try await store.save(to: health, now: later + 60, timeZone: utc))
+        #expect(health.ends == [noon + 1200])
+        #expect(store.watch.waiting.last?.end == (noon + 1200).milliseconds)
+    }
+}
+
+@MainActor
 @Test(arguments: [false, true]) func twoSavesAtOnceAreOne(fails: Bool) async throws {
     try await withFolder { _, start in
         let store = try opened(start())
