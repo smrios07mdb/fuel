@@ -126,5 +126,4 @@ extension WorkoutStore {
         case .undoSkip: try undoSkip(slot, now: now, timeZone: timeZone)
         }
     }
-
 }
