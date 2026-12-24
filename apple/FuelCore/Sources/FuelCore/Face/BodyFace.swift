@@ -67,6 +67,9 @@ public struct BodyFace: Equatable, Sendable {
                 Block(title: now.band ?? "Ready", line: Self.aim(now.from, now.to))
             } else if let body, body.learning == true, body.day >= today {
                 Block(title: "Learning your usual", line: "Ready needs more nights.")
+            } else if let body, body.day >= today, body.sleep == nil, body.ready == nil, body.load == nil {
+                // Opened today, and Apple Health has nothing: opening it again would not help.
+                Block(title: "No readings yet", line: "Wear your watch to bed.")
             } else if let body, body.day >= today {
                 Block(title: "No Ready today", line: "Needs last night’s readings.")
             } else {

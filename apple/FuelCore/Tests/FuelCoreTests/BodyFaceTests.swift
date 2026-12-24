@@ -125,7 +125,10 @@ private func plain(_ text: String?) -> String? { text?.replacingOccurrences(of: 
         #expect(PackBody.make((0...30).map { BodyScores.Row(k: "\($0)") }, settings: settings) == nil)
         try withFolder { folder in
             let none = try PackBody.make(folder: folder, now: noon, calendar: calendar)
-            #expect(none == nil)
+            #expect(none == PackBody(day: today))
+            // Nothing is written where the readings would be: their first read starts from no folder.
+            try none.keep(in: folder)
+            #expect(!FileManager.default.fileExists(atPath: folder.appending(path: "Body").path))
         }
     }
 
@@ -134,6 +137,29 @@ private func plain(_ text: String?) -> String? { text?.replacingOccurrences(of: 
         #expect(body.sleep == nil && body.ready == nil && body.load == nil && body.off == true)
         #expect(body.hrv == usual && body.resting?.value == 51.4)
         #expect(BodyFace(body, at: noon, timeZone: utc).block.title == "Scores are off")
+    }
+
+    @Test func withNoReadingsTheWatchStillHearsThatShowBodyIsOff() throws {
+        try withFolder { folder in
+            let none = try PackBody.make(folder: folder, now: noon, calendar: calendar)
+            // Before the first one is worked out, and after.
+            for last in [nil, none] {
+                let body = PackBody.sent(last, scores: false, now: noon, timeZone: utc)
+                let watch = try WatchStore(folder: folder, now: noon)
+                try watch.receive(.pack(Wire.adding(body, to: fixture())), now: noon)
+                let face = BodyFace.timeline(folder: folder, now: noon, timeZone: utc)[0]
+                #expect(face.block == .init(title: "Scores are off", line: "Turn on Show Body on your iPhone."))
+                #expect(face.ready == .unknown)
+            }
+        }
+    }
+
+    @Test func withNoReadingsAndShowBodyOnTheWatchDoesNotAskToOpenThePhoneAgain() {
+        let body = PackBody.sent(PackBody(day: today), scores: true, now: noon, timeZone: utc)
+        func block(_ date: Date) -> BodyFace.Block { BodyFace(body, at: date, timeZone: utc).block }
+        #expect(block(noon) == .init(title: "No readings yet", line: "Wear your watch to bed."))
+        #expect(block(at(36)).line == "Open mTOR on your iPhone.")
+        #expect(PackBody.sent(scores(), scores: true) == scores())
     }
 
     @Test func theLastOneIsKeptOverARestart() throws {

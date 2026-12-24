@@ -60,7 +60,7 @@ final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
             body = new
             lock.unlock()
             push()
-            try new?.keep(in: Self.folder)
+            try new.keep(in: Self.folder)
         } catch {
             // Such as a phone that was locked meanwhile. The last ones stay, each with its day.
             log.error("the scores were not worked out: \(error.localizedDescription, privacy: .public)")
@@ -76,7 +76,7 @@ final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
             return
         }
         do {
-            let sent = try Wire.adding(scores ? body : body?.withoutScores, to: pack)
+            let sent = try Wire.adding(PackBody.sent(body, scores: scores), to: pack)
             try session.updateApplicationContext(Wire.pack(sent))
         } catch {
             // The next save makes a new pack and tries again.

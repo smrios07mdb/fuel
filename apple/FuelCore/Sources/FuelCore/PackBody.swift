@@ -54,6 +54,14 @@ public struct PackBody: Codable, Equatable, Sendable {
 
     public init(day: String) { self.day = day }
 
+    /// What goes in a pack. `last` is the last one worked out, nil before the first. While Show Body is off the watch is
+    /// always told so, also with nothing worked out yet.
+    public static func sent(
+        _ last: PackBody?, scores: Bool, now: Date = .now, timeZone: TimeZone = .current
+    ) -> PackBody? {
+        scores ? last : (last ?? PackBody(day: Day.name(now, timeZone: timeZone))).withoutScores
+    }
+
     /// The same without the scores, for while Show Body is off.
     public var withoutScores: PackBody {
         var body = self
@@ -64,18 +72,20 @@ public struct PackBody: Codable, Equatable, Sendable {
     /// How far back a score is still sent.
     static let days = 7
 
-    /// From the files in `folder`, the one `fuel.json` is in. Nil when there is no reading to say anything from.
-    public static func make(folder: URL, now: Date = .now, calendar: Calendar) throws -> PackBody? {
+    /// From the files in `folder`, the one `fuel.json` is in. With no readings it holds only the day, which tells the watch
+    /// that the phone was opened.
+    public static func make(folder: URL, now: Date = .now, calendar: Calendar) throws -> PackBody {
         let settings = try ScoreSettings.bundled()
         let today = calendar.startOfDay(for: now)
-        return make(
+        let body = make(
             try BodyScores.rows(
                 folder: folder, from: BodyDays.add(-settings.usual.days, to: today, calendar), through: today,
                 settings: settings, calendar: calendar),
             settings: settings)
+        return body ?? PackBody(day: HealthDays.key(today, calendar))
     }
 
-    /// `rows` are the 30 days before today, then today.
+    /// `rows` are the 30 days before today, then today. Nil when none of them has a reading.
     static func make(_ rows: [BodyScores.Row], settings: ScoreSettings) -> PackBody? {
         guard let today = rows.last,
             rows.contains(where: { $0.sleep != nil || $0.load != nil || $0.hrv != nil || $0.resting != nil })
@@ -113,7 +123,9 @@ public struct PackBody: Codable, Equatable, Sendable {
     }
 
     /// Beside the readings it comes from: out of backups, and closed while the phone is locked.
+    /// With no readings there is no such folder, and nothing worth keeping.
     public func keep(in folder: URL) throws {
+        guard FileManager.default.fileExists(atPath: Self.file(folder).deletingLastPathComponent().path) else { return }
         try JSONEncoder().encode(self).write(to: Self.file(folder), options: [.atomic, .completeFileProtection])
     }
 }

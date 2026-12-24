@@ -51,7 +51,9 @@ The scores are worked out in Swift from the readings on the phone, so the app ad
 - `learning`: true while Ready has too few nights to judge one by.
 - `hrv`: his usual heart rate variability `{mean, low, high}` from the 30 days before, by the rules in `docs/body.md`. The reading itself is not in the pack: the watch reads that from its own Apple Health.
 - `resting`: `{day, value, daily}`, the newest resting heart rate. `daily` is true when it is Apple's value for the day.
-- `off`: true while Show Body is off on the phone. The three scores and `learning` are then left out.
+- `off`: true while Show Body is off on the phone. The three scores and `learning` are then left out. It is sent also when there are no readings at all.
+
+With no readings, `body` still holds `day`, so the watch can tell a phone that has nothing from one that was not opened today.
 
 The pack's version stays 1: `body` is a new field, a watch app that does not know it passes over it, and a pack without it is read as before. The version goes up only when an older watch would read a pack wrongly.
 
