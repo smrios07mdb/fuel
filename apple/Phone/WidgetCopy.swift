@@ -13,20 +13,25 @@ final class WidgetCopy {
     /// What the file holds. Nil until it was read, or when it could not be.
     private var kept: WidgetRecord?
 
-    /// The page saved: food, and whether scores may be shown.
-    func take(pack: Data, scores: Bool) {
-        change { $0.take(pack: pack, scores: scores) }
+    /// The page saved: food, and whether scores may be shown. When they may be from now on they are worked out here: the
+    /// job of `PhoneLink` that does it may have run just before this one, and seen them off.
+    func take(pack: Data, scores: Bool, from data: URL) {
+        change { record in
+            if record.take(pack: pack, scores: scores) { score(&record, from: data) }
+        }
     }
 
     /// The readings or the workouts may have changed.
     func takeScores(from data: URL) {
-        change { record in
-            do {
-                try record.takeBody(folder: data, calendar: HealthDays.calendar())
-            } catch {
-                // Such as a phone that was locked meanwhile. The last ones stay, with their day.
-                log.error("the widgets' scores were not worked out: \(error.localizedDescription, privacy: .public)")
-            }
+        change { score(&$0, from: data) }
+    }
+
+    private func score(_ record: inout WidgetRecord, from data: URL) {
+        do {
+            try record.takeBody(folder: data, calendar: HealthDays.calendar())
+        } catch {
+            // Such as a phone that was locked meanwhile. The last ones stay, with their day.
+            log.error("the widgets' scores were not worked out: \(error.localizedDescription, privacy: .public)")
         }
     }
 

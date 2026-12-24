@@ -116,16 +116,18 @@ struct LargeView: View {
 
     private func cell(compact: Bool) -> some View {
         let size: CGFloat = compact ? 84 : 88
+        // The smaller ring has room for the number alone.
+        let unit = compact ? "" : "%"
         return ZStack {
             Organelles()
             Membrane()
             VStack(spacing: 0) {
                 HStack(spacing: 0) {
                     score("Sleep", face.asleep == .unknown ? nil : "\(face.asleep.text) \(face.asleep.unit)") {
-                        ScoreRing(dial: face.sleep, unit: "%", fill: .pink, size: size, number: 24)
+                        ScoreRing(dial: face.sleep, unit: unit, fill: .pink, size: size, number: 24)
                     }
                     score("Ready", face.band?.rawValue) {
-                        ScoreRing(dial: face.ready, unit: "%", fill: face.band?.colour ?? .dim, size: size, number: 24)
+                        ScoreRing(dial: face.ready, unit: unit, fill: face.band?.colour ?? .dim, size: size, number: 24)
                     }
                     score("Load", face.aim) {
                         ScoreRing(dial: face.load, fill: .pink, size: size, number: 22, aim: face.aimPart)
@@ -279,7 +281,7 @@ struct SmallReadyView: View {
     }
 
     private var lines: [String] {
-        guard face.band != nil else { return [face.ready.old ? "Old score" : "No score yet"] }
+        guard face.band != nil else { return [face.noScore] }
         return ["Load \(face.load.text)", face.aim].compactMap { $0 }
     }
 }

@@ -37,7 +37,7 @@ final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
         (pack, self.scores) = (json, scores)
         lock.unlock()
         push()
-        scoring.async { self.widgets.take(pack: json, scores: scores) }
+        scoring.async { self.widgets.take(pack: json, scores: scores, from: Self.folder) }
         refreshScores()
     }
 

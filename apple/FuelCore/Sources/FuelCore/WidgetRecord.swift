@@ -53,29 +53,33 @@ public struct WidgetRecord: Codable, Equatable, Sendable {
         }
     }
 
-    /// Whether Show Body was on when the page last said.
-    public var scores = false
+    /// Whether Show Body was on when the page last said. Nil until it has.
+    public var scores: Bool?
     public var body: Body?
     public var food: Food?
 
-    public init(scores: Bool = false, body: Body? = nil, food: Food? = nil) {
+    public init(scores: Bool? = nil, body: Body? = nil, food: Food? = nil) {
         (self.scores, self.body, self.food) = (scores, body, food)
     }
 
     // MARK: Made by the app
 
-    /// Takes the food from the page's pack, and the page's word on whether scores may be shown.
-    public mutating func take(pack json: Data, scores: Bool) {
+    /// Takes the food from the page's pack, and the page's word on whether scores may be shown. True when they may be now
+    /// and might not before: then nothing worked them out yet, so call `takeBody` next.
+    @discardableResult
+    public mutating func take(pack json: Data, scores: Bool) -> Bool {
+        let turnedOn = scores && self.scores != true
         self.scores = scores
         if !scores { body = nil }
         // A pack that does not read leaves the last food, which has its day.
         if let pack = try? JSONDecoder().decode(Pack.self, from: json) { food = Food(pack) }
+        return turnedOn
     }
 
     /// Today's scores and readings from the files in `folder`, the one `fuel.json` is in. While Show Body is off there
     /// are none. Throws while the phone is locked, and then the last ones stand.
     public mutating func takeBody(folder: URL, now: Date = .now, calendar: Calendar) throws {
-        guard scores else { return body = nil }
+        guard scores == true else { return body = nil }
         let day = HealthDays.key(now, calendar)
         body = Body(
             try BodyScreen.reply(folder: folder, day: day, now: now, calendar: calendar),
@@ -125,7 +129,8 @@ extension WidgetRecord.Food {
         guard pack.targets.rest.kcal > 0 else { return nil }
         // A day marked by hand is the mark. Else it is a training day because sets are done, and then the program's
         // next workout is one for another day.
-        let done = pack.training && pack.mark != true
+        // On a marked day the sets say it: the page sends a day with nothing left to do only when it was trained today.
+        let done = pack.training && pack.mark != true || pack.program?.days.contains(where: \.finished) == true
         let next = pack.program.flatMap { program in
             program.days.first { $0.cycle == program.next.cycle && $0.day == program.next.day }?.name
         }
@@ -133,5 +138,13 @@ extension WidgetRecord.Food {
             day: pack.day, training: pack.mark ?? pack.training, rest: .init(pack.targets.rest),
             train: .init(pack.targets.train), eaten: .init(pack.eaten),
             workout: done || pack.mark == false ? nil : next)
+    }
+}
+
+extension Pack.Workout {
+    /// Something was done, and every exercise has its sets or is skipped.
+    fileprivate var finished: Bool {
+        func done(_ exercise: Pack.Exercise) -> Int { exercise.rows.count(where: \.done) }
+        return exercises.contains { done($0) > 0 } && exercises.allSatisfy { $0.skipped || done($0) >= $0.sets }
     }
 }

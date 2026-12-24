@@ -36,6 +36,7 @@ private let rest = face(body(31, "Rest", 2.4, 0, 10.5))
 private let old = face(body(72, "Go", 4.2, 11.5, 14.5), days: 1)
 private let none = face(body(nil, nil, 4.2, 0, 0))
 private let nothing = face(nil, nil)
+private let off = WidgetFace(WidgetRecord(scores: false, food: food()), at: noon)
 private let noTargets = face(body(72, "Go", 4.2, 11.5, 14.5), nil)
 private let over = face(body(72, "Go", 15.2, 11.5, 14.5), food(2720, 195))
 /// The widest numbers.
@@ -134,7 +135,7 @@ private func lock(_ name: String, _ face: WidgetFace) -> some View {
         }
         save("small-and-lock") {
             HStack(alignment: .top, spacing: 24) { r("Ready", go, small.1); r("After training", done, small.1); r("Ease off", ease, small.1); r("Rest", rest, small.1) }
-            HStack(spacing: 24) { r("Smallest", go); r("Ease off", ease); r("Rest", rest); r("Old score", old); r("No score yet", nothing); r("Widest", wide) }
+            HStack(spacing: 24) { r("Smallest", go); r("Ease off", ease); r("Rest", rest); r("Old score", old); r("No score yet", nothing); r("Show Body off", off); r("Widest", wide) }
             HStack(alignment: .top, spacing: 24) { f("Food left", go, small.1); f("In dark", go, small.1, dark: true); f("Over", over, small.1); f("Over, dark", over, small.1, dark: true) }
             HStack(spacing: 24) { f("Smallest", go); f("Over", over); f("Widest", wide); f("New day", old); f("No targets", nothing); f("Dark", go, dark: true) }
             HStack(spacing: 24) { lock("Go", go); lock("Ease off", ease); lock("Rest", rest); lock("Old or none", old) }

@@ -97,7 +97,7 @@ private func temporary() -> URL { .temporaryDirectory.appending(path: "widget-\(
         #expect(old.line == "Open mTOR" && old.lockLine == "Open mTOR" && old.lockBox == ["Open mTOR"])
         // Yesterday's readings would be read as today's.
         #expect(old.asleep == .unknown && old.hrv == .unknown && old.burn == .unknown && old.load == .unknown)
-        #expect(old.hrvChip == nil && old.scoreWords == "Open mTOR")
+        #expect(old.hrvChip == nil && old.scoreWords == "Open mTOR. Old score")
     }
 
     @Test func noScoreKeepsTheReadingsThereAre() {
@@ -107,6 +107,9 @@ private func temporary() -> URL { .temporaryDirectory.appending(path: "widget-\(
 
         let nothing = WidgetFace(nil, at: noon, timeZone: zone)
         #expect(nothing.ready == .unknown && nothing.kcal == nil && nothing.beadsFilled == 0)
+        #expect(nothing.noScore == "No score yet")
+        let off = WidgetFace(WidgetRecord(scores: false, food: food()), at: noon, timeZone: zone)
+        #expect(off.noScore == "Scores are off" && off.line == "Open mTOR" && off.kcal?.text == "960")
         #expect(nothing.lockLine == "Open mTOR" && nothing.foodWords == "Food: Open mTOR")
     }
 
@@ -157,7 +160,7 @@ private func temporary() -> URL { .temporaryDirectory.appending(path: "widget-\(
         (pack.training, pack.mark) = (false, nil)
         var record = WidgetRecord()
         record.take(pack: try JSONEncoder().encode(pack), scores: true)
-        #expect(record.scores)
+        #expect(record.scores == true)
         #expect(record.food?.rest == .init(kcal: 2600, p: 190) && record.food?.eaten == .init(kcal: 266, p: 20))
         #expect(record.food?.workout == "Kitchen day")
 
@@ -174,6 +177,44 @@ private func temporary() -> URL { .temporaryDirectory.appending(path: "widget-\(
 
         record.take(pack: Data("{".utf8), scores: true)
         #expect(record.food?.eaten.kcal == 266)
+    }
+
+    /// The page's next workout is then the one for another day, also when he marked the day by hand.
+    @Test func aWorkoutFinishedTodayLeavesNoneToDo() throws {
+        var pack = try pack()
+        (pack.training, pack.mark) = (true, true)
+        var program = try #require(pack.program)
+        let count = program.days[0].exercises.count
+        #expect(count > 1)
+        /// The first `done` exercises have their sets, and the last is skipped or not.
+        func workout(done: Int, skipLast: Bool) -> String? {
+            for i in 0..<count {
+                program.days[0].exercises[i].skipped = skipLast && i == count - 1
+                for row in program.days[0].exercises[i].rows.indices {
+                    program.days[0].exercises[i].rows[row].done = i < done
+                }
+            }
+            pack.program = program
+            return WidgetRecord.Food(pack)?.workout
+        }
+        #expect(workout(done: 0, skipLast: false) == "Kitchen day")
+        #expect(workout(done: count - 1, skipLast: false) == "Kitchen day")
+
+        program.next = .init(cycle: program.days[1].cycle, day: program.days[1].day)
+        #expect(workout(done: 0, skipLast: false) == "Hallway day")
+        #expect(workout(done: count, skipLast: false) == nil)
+        #expect(workout(done: count - 1, skipLast: true) == nil)
+
+        var done = food(training: true)
+        done.workout = WidgetRecord.Food(pack)?.workout
+        #expect(face(body(), done).line == "Good to go.")
+    }
+
+    @Test func turningShowBodyOnAsksForTheScoresAtOnce() throws {
+        let json = try JSONEncoder().encode(pack())
+        var record = WidgetRecord()
+        let asked = [true, true, false, true].map { record.take(pack: json, scores: $0) }
+        #expect(asked == [true, false, false, true])
     }
 
     @Test func showBodyOffTakesTheScoresOut() throws {

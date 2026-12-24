@@ -84,6 +84,8 @@ public struct WidgetFace: Equatable, Sendable {
     public let aimPart: ClosedRange<Double>?
     /// One short line from Tor.
     public let line: String
+    /// Why there is no score of today, under "Open mTOR".
+    public let noScore: String
     /// Nil with no targets saved.
     public let kcal, protein: Amount?
 
@@ -133,6 +135,8 @@ public struct WidgetFace: Equatable, Sendable {
             case nil, .rest: .asleep
             case .go, .easeOff: inside ? .proud : .awake
             }
+
+        noScore = record?.scores == false ? "Scores are off" : ready.old ? "Old score" : "No score yet"
 
         let food = record?.food
         let now = food.flatMap { $0.day == today ? $0 : nil }
@@ -196,7 +200,7 @@ public struct WidgetFace: Equatable, Sendable {
 
     /// Ready and Load, read out in place of a drawing.
     public var scoreWords: String {
-        guard let band else { return Self.open }
+        guard let band else { return Self.said([Self.open, noScore]) }
         return Self.said(["Ready \(ready.text)", band.rawValue, loadWords])
     }
 
