@@ -2328,6 +2328,14 @@ test('docs/look-culture-screens.md lists each line the watch pictures add', () =
   }
 });
 
+test('the Finish workout tiles are the drawn height, and win over the height in docs/watch-look.md', () => {
+  const drawn = drawRest()['WDone-black'].match(/height: (\d+)px;[^>]*>(<span[^>]*>)38 min</)[1];
+  const approved = read('docs/watch-look.md').match(/\| Done tiles \| (\d+) high/)[1];
+  assert.notEqual(drawn, approved);
+  const order = screensPage.split('\n').find(line => line.startsWith('2. Where the drawing'));
+  assert.ok(order.includes(`Finish workout tiles: they are ${drawn} high, as drawn here, not ${approved}.`));
+});
+
 test('the pictured ideas the app does not have are each listed, to be built only when a task names it', () => {
   const ideas = screensPage.split('\n## New ideas, not in the app today\n')[1].split('\n## ')[0];
   for (const [idea, where] of [['FIG. 3', 'Progress, charts'], ['6 weeks and 6 months', 'Progress, charts'],
@@ -2345,6 +2353,7 @@ test('the over target picture says what its energy bar shows: all of it is coral
 test('the HRV face parts have colours for a light face', () => {
   const rule = screensPage.split('\n## Watch face: the newest HRV reading\n')[1].split('\n').find(line => line.startsWith('1. '));
   assert.match(rule, /corner part has no ground\..*On a light face both are ink/);
+  assert.match(screensPage, /corner part also still uses the dark face colours on a light face\. Changing that is its own task\./);
 });
 
 test('the HRV face parts compare with usual only for a reading taken asleep, and the picture shows one', () => {

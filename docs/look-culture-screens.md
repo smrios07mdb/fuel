@@ -97,7 +97,7 @@ Food scrolls. Its picture shows what is on the screen when it opens. Turning the
 This answers the three questions in `docs/look-culture.md`:
 
 1. The ring drawing is the top of screen 1, Food. It takes the place of the violet block. Tor's line sits under it and the saved meals follow.
-2. Where the drawing and `docs/watch-look.md` differ on a colour or size, `docs/watch-look.md` wins, apart from the ring itself: violet for what is left, aqua for eaten, with dots on it.
+2. Where the drawing and `docs/watch-look.md` differ on a colour or size, `docs/watch-look.md` wins, apart from two things. One is the ring itself: violet for what is left, aqua for eaten, with dots on it. The other is the Finish workout tiles: they are 40 high, as drawn here, not 52.
 3. The other screens:
 
 | Screen | What changes |
@@ -137,6 +137,7 @@ Rules:
    - The rule is the same for the round, corner and wide parts.
    - With no usual yet, leave out the same things.
    - The face built on Dec 23 still compares every reading. Changing it is its own task.
+   - Its corner part also still uses the dark face colours on a light face. Changing that is its own task.
 5. Use the face's own tint where the face asks for it.
 
 How it works, checked on Dec 23, 2026:
