@@ -35,8 +35,8 @@ You need a Mac with Xcode, XcodeGen (`brew install xcodegen`), an iPhone on iOS 
 
 ### Set up once
 
-1. In Xcode, open Settings > Accounts and add your Apple ID. A free one is enough. Then click **Manage Certificates**. If no Apple Development certificate is listed, click **+** and add one.
-2. Create the file `~/.config/fuel/signing.xcconfig` with this line, using your team id:
+1. Join the [Apple Developer Program](https://developer.apple.com/programs/), which is paid. In Xcode, open Settings > Accounts and add that Apple ID. Then click **Manage Certificates**. If no Apple Development certificate is listed, click **+** and add one.
+2. Create the file `~/.config/fuel/signing.xcconfig` with this line, using the id of your paid team. Do not use a free team, which Xcode marks as one:
 
    ```
    DEVELOPMENT_TEAM = YOUR_TEAM_ID
@@ -55,7 +55,7 @@ Developer Mode shows up only after the device has been connected to a Mac with X
 2. Run `bash apple/install.sh`. It builds the apps and installs them on both. Run it again to update.
 3. If the iPhone will not open the app, open Settings > General > VPN & Device Management. Tap your developer account, then **Trust**.
 
-With a free Apple ID, the apps stop opening after 7 days. Run the command again to renew them.
+Apps installed this way last a year. Run the command again before then to renew them. Keep the same team, because another one cannot update the installed app.
 
 ### Updates by TestFlight
 
@@ -63,7 +63,7 @@ With a paid Apple Developer Program account, every merge that changes the apps g
 
 Do this once, on the Mac, signed in as the owner of the developer account:
 
-1. **Back up.** In the iPhone app, tap the gear on Today, then Backup, then **Back up now**. If the app was installed with a free Apple ID, iOS may refuse to update it. Then delete it, install it again and import the backup.
+1. **Back up.** In the iPhone app, tap the gear on Today, then Backup, then **Back up now**. If the app was installed under another team, iOS may refuse to update it. Then delete it, install it again and import the backup.
 2. **Register the apps.** Put the paid team's id in `~/.config/fuel/signing.xcconfig` and run `bash apple/install.sh` once. Xcode then registers the three bundle ids, Health and the shared group with Apple. The team id is on [the account page](https://developer.apple.com/account), under Membership details.
 3. **Create the app record.** In [App Store Connect](https://appstoreconnect.apple.com/apps), click **+**, then **New App**. Choose iOS and the bundle id `io.github.smrios07mdb.fuel`. The SKU can be `fuel`. The name must be free on the App Store, so add a word if `mTOR` is taken. The name under the icon stays mTOR.
 4. **Create the group.** Open the app, then **TestFlight**. Click **+** next to Internal Testing, name the group and keep **Enable automatic distribution** on. Add yourself with **Invite Testers**.

@@ -2517,6 +2517,133 @@ test('in the iPhone app a damaged file is kept beside the data and not written o
   assert.equal(app.localStorage.getItem('fuel.v1.unreadable'), null);
 });
 
+// A newer mTOR may keep things this page knows nothing of, and one save here would drop them. So after a roll back
+// its data is left alone. Every name here is made up.
+test('data from a newer mTOR is not shown, saved over, copied, replaced or sent to the watch', async () => {
+  const used = await usedPhone(), mine = used.json('S');
+  const newer = JSON.stringify({ ...mine, v: 2, addedLater: ['Made up'] });
+  const backup = JSON.stringify(mine);
+  for (const inApp of [false, true]) {
+    const files = memoryStorage(), db = memoryDb(), phone = phoneInbox(), writes = [];
+    files.setItem('fuel.v1', newer);
+    const watched = { ...files, setItem: k => writes.push(k), removeItem: k => writes.push(k) };
+    const app = inApp ? openApp(memoryStorage(), db, watched, phone) : openApp(watched, db);
+    const shown = () => assert.match(app.screen(), /This data is from a newer mTOR\. Update the app, then open it again\./);
+    shown();
+    assert.doesNotMatch(app.screen(), /<button/);
+    assert.equal(app.run("document.body.classList.contains('unopened')"), true, 'the tabs are hidden');
+
+    for (const t of ['foods', 'train', 'body', 'progress', 'settings', 'today']) { await app.tap('tab', { t }); shown(); }
+    const onScreen = app.run('JSON.stringify(S)');
+    await pickFile(app, backup); // Import backup
+    app.run(`restoreSnap({ data: ${JSON.stringify(backup)}, t: 0 })`); // Restore a snapshot
+    app.run('A.reset()'); // Erase all data
+    await flush();
+    assert.equal(app.sheet(), '', 'no sheet offers to replace the data');
+    assert.equal(app.run('rep'), null);
+    assert.equal(app.run('JSON.stringify(S)'), onScreen);
+    if (inApp) arrive(app, phone, meal('n1', '2030-01-15'));
+    app.context.document.hidden = true;
+    app.fire('visibilitychange');
+    app.run('sendPack()');
+    await app.run('snapshot()');
+    await flush();
+
+    shown();
+    assert.deepEqual(writes, []);
+    assert.equal(files.getItem('fuel.v1'), newer);
+    assert.equal((await app.run('snapList()')).length, 0, 'no snapshot');
+    assert.deepEqual([phone.packs.length, phone.told.length, phone.inbox.length], [0, 0, inApp ? 1 : 0]);
+  }
+});
+
+test('data with v:1 or with no v opens as before', async () => {
+  const mine = (await usedPhone()).json('S'), { v, ...older } = mine;
+  assert.equal(v, 1);
+  for (const data of [mine, older]) {
+    const storage = memoryStorage();
+    storage.setItem('fuel.v1', JSON.stringify(data));
+    const app = openApp(storage);
+    assert.deepEqual(rounded(todayTotals(app)), LINES_TOTAL);
+    assert.match(app.screen(), /Chicken rice bbq/);
+  }
+});
+
+// Only seed() takes DATA_VERSION. Raise it without setting v on data a phone already has, and this fails: that data
+// would still be saved as v:1, and a rolled back page would write over it.
+test('data loaded or restored from v:1 is saved with the v this page writes', async () => {
+  const { v, ...older } = (await usedPhone()).json('S');
+  for (const data of [{ ...older, v: 1 }, older]) {
+    const storage = memoryStorage();
+    storage.setItem('fuel.v1', JSON.stringify(data));
+    const app = openApp(storage);
+    const savedAs = () => JSON.parse(storage.getItem('fuel.v1')).v ?? 1; // no v counts as 1
+    await logByPaste(app, LINES);
+    assert.equal(savedAs(), app.run('DATA_VERSION'), 'loaded data');
+    await importFile(app, JSON.stringify(data));
+    assert.equal(savedAs(), app.run('DATA_VERSION'), 'restored data');
+  }
+});
+
+test('a backup or snapshot is read with every v up to the one this page writes, and none above', () => {
+  const app = openApp(), { v, ...data } = app.json('S'), newest = app.run('DATA_VERSION');
+  const read = v => app.run(`readData(${JSON.stringify(JSON.stringify({ ...data, v }))}) !== null`);
+  for (let old = 1; old <= newest; old++) assert.equal(read(old), true, `v:${old}`);
+  for (const bad of [newest + 1, 0, 1.5, '1']) assert.equal(read(bad), false, `v:${bad}`);
+});
+
+/* ---------- names that never change ---------- */
+// docs/watch-sync.md holds the one list. An app with another id, group, address or file name starts with no data.
+function frozen(name) {
+  const table = read('docs/watch-sync.md').split('## Names that never change')[1].split('\n## ')[0];
+  const row = table.split('\n').find(line => line.startsWith(`| ${name} |`));
+  assert.ok(row, `docs/watch-sync.md has no "${name}" row`);
+  return [...row.split('|')[2].matchAll(/`([^`]+)`/g)].map(m => m[1]);
+}
+test('the names that never change are the same in the code as in docs/watch-sync.md', () => {
+  const check = (name, path, pattern, want) => {
+    const found = [...read(path).matchAll(pattern)].map(m => m[1]);
+    assert.deepEqual(found, want, `${name}: ${path} has "${found.join('", "') || 'nothing'}", docs/watch-sync.md says "${want.join('", "')}"`);
+  };
+  const [phone] = frozen('iPhone bundle id'), [watch, widget] = frozen('Watch and widget ids');
+  const target = t => new RegExp(`^  ${t}:\\n(?:(?: {4}.*)?\\n)*? +PRODUCT_BUNDLE_IDENTIFIER: *(\\S+)`, 'gm');
+  check('iPhone bundle id', 'apple/project.yml', target('Fuel'), [phone]);
+  check('Watch bundle id', 'apple/project.yml', target('FuelWatch'), [watch]);
+  check('Widget bundle id', 'apple/project.yml', target('FuelWidget'), [widget]);
+  check('Bundle ids', 'apple/project.yml', /PRODUCT_BUNDLE_IDENTIFIER: *(\S+)/g, [phone, watch, widget]);
+
+  const group = frozen('App group'), groups = /<string>(group\.[^<]*)<\/string>/g;
+  check('App group', 'apple/Config/Watch.entitlements', groups, group);
+  check('App group', 'apple/Config/Widget.entitlements', groups, group);
+  check('App group', 'apple/Config/Phone.entitlements', groups, []); // the phone app shares none
+  check('App group', 'apple/FuelCore/Sources/FuelCore/AppInfo.swift', /appGroup = "([^"]*)"/g, group);
+
+  const address = frozen('Page address in the app'), pages = 'apple/Phone/PageFiles.swift';
+  check('Page address in the app', pages, /URL\(string: "([^"]*)"\)/g, address);
+  check('Page address in the app', pages, /scheme = "([^"]*)"/g, [address[0].split(':')[0]]);
+
+  const [file, key] = frozen('Data file and key'), store = 'apple/FuelCore/Sources/FuelCore/FileStore.swift';
+  check('Data file', store, /dataFile = "([^"]*)"/g, [file]);
+  check('Data key', store, /dataKey = "([^"]*)"/g, [key]);
+
+  const folder = frozen('Data folder on the phone and watch');
+  for (const path of ['apple/Phone/PageView.swift', 'apple/Phone/PhoneLink.swift', 'apple/Phone/Health/BodyReads.swift']) {
+    check('Data folder', path, /applicationSupportDirectory\.appending\(path: "([^"]*)"\)/g, folder);
+  }
+  const face = 'apple/FuelCore/Sources/FuelCore/Face/';
+  check('Data folder', face + 'FaceNumbers.swift', /folderName = "([^"]*)"/g, folder);
+
+  const [hrv, ready, load] = frozen('Watch face part kinds for Body');
+  check('Watch face part kind', face + 'FaceNumbers.swift', /let kind = "([^"]*)"/g, frozen('Watch face part kind'));
+  check('Watch face part kind for HRV', face + 'HRVFace.swift', /let kind = "([^"]*)"/g, [hrv]);
+  check('Watch face part kind for Ready', face + 'BodyFace.swift', /readyKind = "([^"]*)"/g, [ready]);
+  check('Watch face part kind for Load', face + 'BodyFace.swift', /loadKind = "([^"]*)"/g, [load]);
+
+  const [backup, program] = frozen('File formats');
+  check('Backup format', 'index.html', /BACKUP_FORMAT='([^']*)'/g, [backup]);
+  check('Program format', 'index.html', /p\.format==='([^']*)'/g, [program]);
+});
+
 /* ---------- the watch (docs/watch-sync.md) ---------- */
 // The iPhone app gives the page window.fuelWatch: the inbox of entries from the watch, and where the pack goes.
 // This stand-in keeps an entry until the page says its id is in. All entries here are made up.

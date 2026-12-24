@@ -543,6 +543,10 @@ body.barred #sheet{max-height:calc(92vh - var(--bar,0px))}
 <script>
 'use strict';
 /* ---------- helpers ---------- */
+/* the newest v of saved data this page knows. A change that an older page must not write over raises it. Raising it
+   is not enough: only seed() writes it, so a new phone. Loaded and restored data keeps its own v, which save() writes
+   back. Set v on that data before its first save, or a rolled back page takes it as its own and writes over it */
+const DATA_VERSION=1;
 const LS='fuel.v1', SLOTS=['Breakfast','Lunch','Dinner','Snacks'], KG_PER_LB=0.45359237, OZ=28.3495, KCAL_PER_KG=7700;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -594,7 +598,7 @@ function seed(){
     {id:uid(),name:'Chicken and rice',items:[{foodId:id('Chicken'),g:227},{foodId:id('Brown rice'),g:225}]},
     {id:uid(),name:'Beef and pasta',items:[{foodId:id('Ground beef'),g:227},{foodId:id('Pasta'),g:225}]}
   ];
-  return {v:1,foods,meals,days:[],meta:{lastBackup:0,snooze:''},log:{},weights:{},weightBy:{},weightTyped:{},health:{},body:{},workouts:{},
+  return {v:DATA_VERSION,foods,meals,days:[],meta:{lastBackup:0,snooze:''},log:{},weights:{},weightBy:{},weightTyped:{},health:{},body:{},workouts:{},
     targets:{kcal:2600,p:190,c:290,f:75,mode:'g',pp:30,pc:45,pf:25,goal:'custom',goalKg:0},
     profile:{sex:'m',age:35,heightCm:178,activity:1.55},
     settings:{unit:'lb',usdaKey:'',branded:false}};
@@ -624,16 +628,19 @@ function readKept(out){ // every kept copy, oldest first. Throws at one that can
 }
 function keptKeys(){const out=[];try{readKept(out)}catch(e){}return out} // as many as can be read
 /* in the app the data file can be there and fail to open. That is not an empty phone: nothing is shown or saved
-   until it opens. A browser with no storage still starts empty, and says that nothing is saved */
-let unopened=false;
+   until it opens. A browser with no storage still starts empty, and says that nothing is saved.
+   Data from a newer mTOR, such as after a roll back, is left alone the same way, here and in a browser */
+let unopened=false,newer=false;
 function load(){
   let raw=null,open=null,j=null;
   unopened=false;
   try{raw=store().getItem(LS)}catch(e){unopened=!!window.fuelFiles}
+  try{j=JSON.parse(raw)}catch(e){}
+  newer=!!j&&j.v>DATA_VERSION;
+  if(newer)unopened=true;
   document.body.classList.toggle('unopened',unopened);
   if(unopened){S=seed();normalize(S);showBar();return} // S only so that the timers have something to look at
   try{open=store().getItem(BAD_OPEN)}catch(e){}
-  try{j=JSON.parse(raw)}catch(e){}
   if(j&&Array.isArray(j.foods))S=j;
   else{
     S=seed();
@@ -1257,7 +1264,7 @@ async function prune(){
   if(out.length)await idb('readwrite',st=>{out.forEach(x=>st.delete(x.k))});
 }
 async function snapshot(){ // the automatic one, once a day
-  if(!hasData())return;
+  if(unopened||!hasData())return;
   // unreadable data makes the older snapshots the way back: while its notice is open, and for the rest of that day,
   // automatic ones go under their own name, and only those are cleaned up while the notice is open
   await snapPut(snapRec((bad||badDay===today()?'new-':'auto-')+today(),''));
@@ -1288,7 +1295,7 @@ function textBeforeUpdate(){ // null when this version has opened here before, o
   try{return BUILD.version&&localStorage.getItem(OPENED)!==BUILD.version?localStorage.getItem(LS):null}catch(e){return null}
 }
 async function keepBeforeUpdate(text){ // called right after load(), while S still holds what text says
-  if(!BUILD.version||bad&&bad.text===text)return; // text that cannot be read is kept aside by load()
+  if(!BUILD.version||unopened||bad&&bad.text===text)return; // text that cannot be read is kept aside by load()
   try{
     if(text!==null){
       const rec={...snapRec('update-'+Date.now(),updateWhy()),data:text};
@@ -1360,7 +1367,7 @@ const okDay=d=>isObj(d)&&list(d.entries,e=>okEntry(e)&&isId(e.id))&&opt(d.comple
 function okData(j){
   const d=seed(); // targets, profile, settings and meta: each known field has the type a new phone gives it
   const choice={unit:['lb','kg'],sex:['m','f'],mode:['g','pct'],goal:GOALS.map(x=>x[0])}; // and these, one of the app's own values
-  return isObj(j)&&opt(j.v,v=>v===1)&&list(j.foods,okFood)&&dated(j.log,okDay)
+  return isObj(j)&&opt(j.v,v=>isCount(v)&&v<=DATA_VERSION)&&list(j.foods,okFood)&&dated(j.log,okDay)
     &&opt(j.meals,a=>list(a,m=>isObj(m)&&isId(m.id)&&isStr(m.name)&&list(m.items,okItem)))
     &&opt(j.days,a=>list(a,x=>isObj(x)&&isId(x.id)&&isStr(x.name)&&list(x.entries,okEntry)))
     &&opt(j.weights,o=>dated(o,w=>isNum(w)&&w>0))
@@ -1467,6 +1474,7 @@ const COUNTS=[
 /* rep: the replace waiting for a tap. copy: 'taking', 'saved', 'failed', or 'none' on a phone with nothing of its own */
 let rep=null;
 function askReplace(o){
+  if(unopened)return; // Import, Restore and Erase all come through here: data that did not open is never replaced
   if(!o.erase&&S.training&&!o.next.training)o.next.training=S.training; // a backup from before training leaves it in place
   const table=()=>countsTable(['On this phone','After'],COUNTS.filter(([,n,rare])=>!rare||n(S)||n(o.next)).map(([l,n])=>[l,n(S),n(o.next)]));
   sheet(o.title,`<div class="stack">${o.body||table()+(o.note?`<p class="note">${o.note}</p>`:'')}<div class="stack" id="repfoot"></div></div>`,o.micro);
@@ -2143,8 +2151,10 @@ function dropWatch(){ // the pack tells the watch to drop what was made before t
 
 /* ---------- views ---------- */
 let io=null,pinHtml='';
-const vUnopened=()=>`<div class="top"><h1>mTOR did not open</h1></div>`+lead('Your saved data could not be opened. It is kept, and nothing was changed.',['Try again','data-a="reopen"'])
-  +'<p class="note">If it still does not open, close mTOR and open it again.</p>';
+const vUnopened=()=>`<div class="top"><h1>mTOR did not open</h1></div>`+(newer // trying again cannot help newer data
+  ?'<div class="lead"><p>This data is from a newer mTOR. Update the app, then open it again.</p></div>'
+  :lead('Your saved data could not be opened. It is kept, and nothing was changed.',['Try again','data-a="reopen"'])
+    +'<p class="note">If it still does not open, close mTOR and open it again.</p>');
 function render(){
   if(unopened){$('#app').innerHTML=vUnopened();return}
   syncGoal();

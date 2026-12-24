@@ -120,6 +120,49 @@ test('a damaged file is kept and never written over', async ({ context, browser 
   await again.close();
 });
 
+test('data from a newer mTOR leaves the phone’s file and the previous one byte for byte', async ({ context, browser }) => {
+  // indented, so that any rewrite would change the text
+  const newer = JSON.stringify({ ...JSON.parse(SAVED), v: 2, addedLater: ['Made up é 💪'] }, null, 1);
+  const phone = newPhone({ 'fuel.v1': newer });
+  phone.previous = SAVED;
+  const waiting = JSON.stringify({ format: 'fuel-entry', version: 1, id: 'n1', at: 1894708800000, day: '2030-01-15', kind: 'weight', kg: 80 });
+  phone.inbox = [waiting];
+  const untouched = async page => {
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('mTOR did not open');
+    await expect(page.locator('#app')).toContainText('This data is from a newer mTOR. Update the app, then open it again.');
+    await expect(page.locator('nav')).toBeHidden();
+    await expect(page.locator('#app button')).toHaveCount(0);
+    await expect(bar(page)).toBeHidden();
+    expect(await page.evaluate(() => snapList().then(all => all.length))).toBe(0);
+    expect(phone.writes).toBe(0);
+    expect([...phone.files]).toEqual([['fuel.v1', newer]]);
+    expect(phone.previous).toBe(SAVED);
+    expect([phone.pack, phone.inbox]).toEqual([null, [waiting]]);
+  };
+  const page = await openApp(context, phone);
+  await untouched(page);
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+
+  // taps around: the title, the message, the hidden tabs, and what the app calls on its own
+  await page.getByRole('heading', { level: 1 }).click();
+  await page.locator('#app p').click();
+  await page.evaluate(() => {
+    document.querySelectorAll('nav button[data-t]').forEach(b => b.click());
+    window.fuelArrived();
+    Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    A.reset(); // Erase all data
+  });
+  await expect(page.locator('#sheet')).toBeHidden();
+  await page.waitForTimeout(2000); // past the delayed pack and snapshot
+  await untouched(page);
+  await page.close();
+
+  const again = await browser.newContext();
+  await untouched(await openApp(again, phone));
+  await again.close();
+});
+
 test('Import backup shows Food days, Weigh-ins and Training sets before and after', async ({ context, browser }) => {
   // The backup comes from the web app on another phone: two made-up weeks and two sets.
   const web = await browser.newContext();
