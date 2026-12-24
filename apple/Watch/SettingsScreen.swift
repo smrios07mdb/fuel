@@ -36,9 +36,10 @@ struct SettingsScreen: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, Screen.side)
-                .padding(.bottom, 16)
+                .padding(.bottom, Screen.dots + 12)
             }
             .scrollBounceBehavior(.basedOnSize)
+            .fadedFoot(12, clear: Screen.dots)
         }
     }
 

@@ -26,9 +26,10 @@ struct FuelWatchApp: App {
     }
 }
 
-/// Pages side by side, a swipe apart. The screens follow `docs/watch-look.md`. A workout covers them.
+/// Pages side by side, a swipe apart, with a dot for each at the foot. The screens follow `docs/watch-look.md`
+/// and `docs/watch-flows.md`. A workout covers them.
 struct HomeView: View {
-    private enum Page { case food, weight, train, body, settings }
+    private enum Page: Int, CaseIterable { case food, weight, train, body, settings }
 
     @Environment(\.look) private var picked
     @Environment(\.isLuminanceReduced) private var wristDown
@@ -49,13 +50,18 @@ struct HomeView: View {
                 full { FoodScreen(model: model) { logged = $0 } }.tag(Page.food)
                 full { WeightScreen(model: model, shown: page == .weight && logged == nil && !inWorkout) }
                     .tag(Page.weight)
-                full { TrainScreen(model: model, shown: page == .train && !inWorkout) { inWorkout = true } }
-                    .tag(Page.train)
+                full {
+                    TrainScreen(model: model, shown: page == .train && !inWorkout, covered: inWorkout) {
+                        inWorkout = true
+                    }
+                }
+                .tag(Page.train)
                 full { BodyPage(model: model, shown: page == .body && logged == nil && !inWorkout) }.tag(Page.body)
                 full { SettingsScreen(model: model) }.tag(Page.settings)
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
             .ignoresSafeArea()
+            PageDots(count: Page.allCases.count, current: page.rawValue).ignoresSafeArea()
             if let logged {
                 LoggedScreen(model: model, logged: logged) { self.logged = nil }
                     .ignoresSafeArea()

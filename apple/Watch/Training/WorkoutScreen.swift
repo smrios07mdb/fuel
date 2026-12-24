@@ -2,15 +2,15 @@ import FuelCore
 import SwiftUI
 import WatchKit
 
-/// The workout: the set on screen, and the Workout screen a button or a scroll up from it. A swipe right goes
-/// back, from the set to the other pages. The workout goes on meanwhile.
+/// The workout: the set on screen, and the Workout screen a button or a swipe down from it. A swipe right goes
+/// back one screen, and on the set screen does nothing: no workout screen leads to the other pages.
 struct WorkoutScreen: View {
     private enum Panel: Equatable {
         case set, list, words, finish, dontSave
         /// A done set, opened from the Workout screen or else from the rest screen. He returns there.
         case change(WorkoutStep, fromList: Bool)
 
-        /// Where a swipe right leads, and from a done set also Save and "Undo set".
+        /// Where a swipe right leads, and from a done set also Save and "Undo set". The set has nothing before it.
         var back: Panel {
             switch self {
             // As the end screen's "Go back".
@@ -184,10 +184,9 @@ struct WorkoutScreen: View {
             // Only a swipe right does anything.
             if x < 0 { return }
             switch panel {
-            case .set:
-                // Also from an end screen that opened by itself.
-                act { $0.closeEndScreen() }
-                leave()
+            // The set has nothing before it. With no set left the end screen opened by itself: it goes back as
+            // its "Go back" does.
+            case .set: if model.training?.session?.place == nil { goBack() }
             case .finish: goBack()
             default: panel = panel.back
             }
