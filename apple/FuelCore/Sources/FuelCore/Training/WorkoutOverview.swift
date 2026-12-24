@@ -101,11 +101,14 @@ extension WorkoutStore {
 
     /// From the top of the card down.
     public func buttons(_ exercise: Pack.Exercise) -> [OverviewButton] {
-        // A skip made on the phone can only be undone there.
-        if skipped(exercise) { return canUndoSkip(exercise.slot) ? [.undoSkip] : [] }
+        let skipped = skipped(exercise)
+        if skipped && canUndoSkip(exercise.slot) { return [.undoSkip] }
         if lines(exercise).allSatisfy(\.done) { return [] }
-        guard let place = session?.place, place.slot == exercise.slot else { return [.goTo, .skip] }
-        return place.warmup ? [.skipWarmup, .skip] : [.skip]
+        // Skipped on the phone: only the phone can undo that, but he can still train it from here. There is
+        // nothing left to skip.
+        let skip: [OverviewButton] = skipped ? [] : [.skip]
+        guard let place = session?.place, place.slot == exercise.slot else { return [.goTo] + skip }
+        return (place.warmup ? [.skipWarmup] : []) + skip
     }
 
     public func press(_ button: OverviewButton, slot: Int, now: Date = .now, timeZone: TimeZone = .current) throws {
@@ -121,9 +124,9 @@ extension WorkoutStore {
         }
     }
 
-    /// True on the end screen when the last set to do was skipped here: the Workout screen still has "Undo skip".
+    /// True on the end screen while a skipped exercise still has sets to do: the Workout screen can bring it back.
     public var canGoBack: Bool {
         guard let session, session.saving == nil, session.place == nil else { return false }
-        return workout?.exercises.contains { canUndoSkip($0.slot) } ?? false
+        return workout?.exercises.contains { skipped($0) && !lines($0).allSatisfy(\.done) } ?? false
     }
 }

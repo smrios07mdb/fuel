@@ -76,7 +76,7 @@ private func exercise(
     return made
 }
 
-private func withWorkout(_ body: (WorkoutStore) throws -> Void) throws {
+private func withWorkout(skippedOnPhone: Set<Int> = [], _ body: (WorkoutStore) throws -> Void) throws {
     let folder = FileManager.default.temporaryDirectory.appending(path: "fuel-" + UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: folder) }
     let url = try #require(Bundle.module.url(forResource: "pack", withExtension: "json", subdirectory: "Fixtures"))
@@ -87,6 +87,7 @@ private func withWorkout(_ body: (WorkoutStore) throws -> Void) throws {
         exercise(0, "Teapot row", press, sets: 2, warmups: 2), exercise(1, "Mop fly", press, sets: 2),
         exercise(2, "Broom raise", press, sets: 1),
     ]
+    for index in skippedOnPhone { pack.program!.days[0].exercises[index].skipped = true }
     let watch = try WatchStore(folder: folder, now: noon)
     try watch.receive(.pack(JSONEncoder().encode(pack)), now: noon)
     let training = WorkoutStore(watch: watch, folder: folder)
@@ -229,5 +230,42 @@ private func place(_ training: WorkoutStore) -> String {
         try press(training, .undoSkip, 2)
         #expect(place(training) == "2s0")
         #expect(training.canGoBack == false)
+    }
+}
+
+@Test func anExerciseSkippedOnThePhoneCanStillBeTrained() throws {
+    try withWorkout(skippedOnPhone: [0, 1]) { training in
+        #expect(place(training) == "2s0")
+        #expect(try buttons(training, 1) == [.goTo])
+        try press(training, .goTo, 1)
+        #expect(place(training) == "1s0")
+        // He is on it: nothing to skip, and the set rows have "NOW".
+        #expect(try buttons(training, 1) == [])
+        #expect(training.sets(try find(training, 1)).map(\.now) == [true, false])
+        try press(training, .goTo, 0)
+        #expect(try buttons(training, 0) == [.skipWarmup])
+    }
+}
+
+@Test func theEndScreenLeadsBackToAnExerciseSkippedOnThePhone() throws {
+    try withWorkout(skippedOnPhone: [1]) { training in
+        try press(training, .skipWarmup, 0)
+        while training.session?.place != nil { try tick(training) }
+        #expect(training.canGoBack)
+        try press(training, .goTo, 1)
+        try tick(training)
+        #expect(training.lines(try find(training, 1)).map(\.done) == [true, false])
+    }
+}
+
+@Test func aSkipMadeHereCanStillBeUndoneOnceThePhoneHasIt() throws {
+    try withWorkout { training in
+        try press(training, .skip, 1)
+        var pack = try #require(training.watch.pack)
+        pack.added = training.watch.waiting.map(\.id)
+        pack.program!.days[0].exercises[1].skipped = true
+        try training.watch.receive(.pack(JSONEncoder().encode(pack)), now: noon)
+        training.packChanged()
+        #expect(try buttons(training, 1) == [.undoSkip])
     }
 }
