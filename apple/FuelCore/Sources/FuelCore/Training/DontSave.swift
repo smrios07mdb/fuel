@@ -35,11 +35,7 @@ extension WorkoutStore {
         guard let session, session.saving == nil else { return }
         do {
             try noteDiscard()
-            try watch.log(toTakeBack(session).map { made in
-                // Later than what it takes back, also when the watch's clock was set back since.
-                let at = max(now.milliseconds, made.at + 1)
-                return Entry.undo(made.id, at: Date(timeIntervalSince1970: Double(at) / 1000), timeZone: timeZone)
-            })
+            try watch.log(undos(toTakeBack(session), now: now, timeZone: timeZone))
         } catch {
             self.session = session
             self.session?.discarding = nil
@@ -86,13 +82,26 @@ extension WorkoutStore {
         }
     }
 
-    private func toTakeBack(_ session: Session) -> [Made] {
+    /// The `set` and `skip` entries made in this workout that still stand.
+    func madeHere(_ session: Session) -> [Made] {
         var all = session.made ?? []
         // One logged just before the app stopped, or by an older app, is not in the list.
         let listed = Set(all.map(\.id))
         all += madeSinceStart(session).filter { !listed.contains($0.id) }
-        let atStart = Set(session.doneAtStart ?? [])
         let undone = watch.undone
-        return all.filter { undone[$0.id] == nil && !atStart.contains($0.key) }
+        return all.filter { undone[$0.id] == nil }
+    }
+
+    func undos(_ made: [Made], now: Date, timeZone: TimeZone) -> [Entry] {
+        made.map { made in
+            // Later than what it takes back, also when the watch's clock was set back since.
+            let at = max(now.milliseconds, made.at + 1)
+            return Entry.undo(made.id, at: Date(timeIntervalSince1970: Double(at) / 1000), timeZone: timeZone)
+        }
+    }
+
+    private func toTakeBack(_ session: Session) -> [Made] {
+        let atStart = Set(session.doneAtStart ?? [])
+        return madeHere(session).filter { !atStart.contains($0.key) }
     }
 }

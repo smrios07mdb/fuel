@@ -71,6 +71,7 @@ private func exercise(
     var made = press
     (made.slot, made.exercise, made.name, made.sets) = (slot, "x\(slot)", name, sets)
     (made.superset, made.step, made.reps, made.skipped) = (superset, lb(5), "8-10", false)
+    made.swaps = nil  // "Swap" has its own tests, in SwapTests.
     made.rows = Array(repeating: .init(weight: lb(100), reps: 8, done: false), count: sets)
     made.warmups = (0..<warmups).map { .init(percent: 50, reps: "\(8 - $0)", weight: lb(50), done: false) }
     return made

@@ -62,7 +62,7 @@ public struct OverviewSet: Equatable, Sendable {
 
 /// The buttons under the sets of an opened exercise.
 public enum OverviewButton: Sendable {
-    case goTo, skipWarmup, skip, undoSkip
+    case goTo, skipWarmup, swap, skip, undoSkip
 }
 
 /// The exercise opened on the Workout screen, one at most. It is only what he looks at, and holds nothing that
@@ -110,8 +110,10 @@ extension WorkoutStore {
         // Skipped on the phone: only the phone can undo that, but he can still train it from here. There is
         // nothing left to skip.
         let skip: [OverviewButton] = skipped ? [] : [.skip]
-        guard let place = session?.place, place.slot == exercise.slot else { return [.goTo] + skip }
-        return (place.warmup ? [.skipWarmup] : []) + skip
+        // "Swap" stands beside "Skip".
+        let under: [OverviewButton] = (canSwap(exercise) ? [.swap] : []) + skip
+        guard let place = session?.place, place.slot == exercise.slot else { return [.goTo] + under }
+        return (place.warmup ? [.skipWarmup] : []) + under
     }
 
     public func press(_ button: OverviewButton, slot: Int, now: Date = .now, timeZone: TimeZone = .current) throws {
@@ -122,6 +124,8 @@ extension WorkoutStore {
             // It shows the set screen, so a rest still running is over.
             setRest(nil)
         case .skipWarmup: skipWarmup(slot)
+        // It opens the list of choices: nothing changes before one is tapped (`swap`).
+        case .swap: break
         case .skip: try skip(slot, now: now, timeZone: timeZone)
         case .undoSkip: try undoSkip(slot, now: now, timeZone: timeZone)
         }
