@@ -2,6 +2,7 @@
 // count on the gear. The website has no Today. All data here is made up.
 import { readFileSync } from 'node:fs';
 import { test, expect, setUpPhone, bodyPhone, tab, fill, GEAR } from './phone.mjs';
+import { tickSet } from './train-page.mjs';
 import { bodyDay, emptyDay } from './made-up-body.mjs';
 
 const TODAY = '2030-01-15';
@@ -110,7 +111,7 @@ test('Start workout opens that day on Train, and after one set it reads Continue
   await cell(page).getByRole('button', { name: 'Start workout' }).click();
   await expect(title(page)).toHaveText('Kitchen day');
   await expect(page.locator('nav button[data-t="train"]')).toHaveClass('on');
-  await page.getByRole('button', { name: 'Wobble press set 1 done', exact: true }).click();
+  await tickSet(page, 'Wobble press', 1);
   await page.evaluate(() => document.querySelector('#toast').classList.remove('on'));
   await tab(page, 'Today');
   await expect(cell(page).getByRole('button', { name: 'Continue workout' })).toBeVisible();

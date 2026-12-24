@@ -3,6 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { test, expect, setUpPhone, tab, entry, fill, openMeal, pasteLine } from './phone.mjs';
+import { tickSet } from './train-page.mjs';
 
 const BRIDGE = fileURLToPath(new URL('../../apple/Phone/bridge.js', import.meta.url));
 const PROGRAM = readFileSync(new URL('made-up-program.json', import.meta.url), 'utf8');
@@ -212,7 +213,7 @@ test('a running rest asks the app to keep the screen on, and lets go when it is 
   const page = await openApp(context, phone);
   await page.evaluate(program => addProgram(readProgram(program)), PROGRAM);
   await tab(page, 'Train');
-  await page.getByRole('button', { name: 'Wobble press set 1 done', exact: true }).click();
+  await tickSet(page, 'Wobble press', 1);
   await expect.poll(() => phone.screenOn).toBe(true);
   await button(page.getByRole('region', { name: 'Rest timer' }), 'Skip rest').click();
   await expect.poll(() => phone.screenOn).toBe(false);

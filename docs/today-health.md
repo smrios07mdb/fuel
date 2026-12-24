@@ -1,6 +1,6 @@
 # Today is health, food is behind Foods
 
-Sergio approved these screens on Dec 24, 2026 at 8:44 AM Eastern ("Use these"). Today, Foods and the plus sheet are built. The other screens are not yet.
+Sergio approved these screens on Dec 24, 2026 at 8:44 AM Eastern ("Use these"). Today, Foods, the plus sheet and Train are built. The other screens are not yet.
 
 His words, the same morning: "Let's leave today for today and just health metrics, similar to whoop, move food for behind food. Make the cells and icons." Before that: "the app right now feels a bit too cluttered", and "do a readability and design best practices pass. Some things are hard to read."
 
@@ -154,7 +154,19 @@ The plus sheet: search, then four rows. Food, Paste a meal, Copy last day, Weigh
 - The muscle fibre strip at the top has one block per set: striped when done, dashed when not.
 - The open exercise shows its note under its name, then last time, then its sets. A done set is one line with a tick. The set to do now has two large fields and the one lime button, "Done, start rest". A set still to come has a dashed line above it.
 - The three dots on the exercise open a sheet: the note, then Swap, Skip, Add a set, Remove a set, Rest time, Move up or down, How to do it.
-- **The note** is typed by Sergio, stays with the exercise from workout to workout, and shows on the watch.
+- **The note** is typed by Sergio, stays with the exercise from workout to workout, and shows on the watch. The phone keeps it now. Sending it to the watch, and the words "Shows on your watch" under its field, come with the watch step.
+
+### The rest of Train
+
+Sergio approved these on Dec 24, 2026 ("Yes, build from these"). The pictures are in `today-health/train/`, their source is `today-health/source/train_gaps.py`, and `today-health/train-notes.md` has the choices and every new word.
+
+- **The dots beside the day** ([picture](today-health/train/01-day-dots.png), [two blocks](today-health/train/02-day-dots-other-block.png)): Focus, Go to next set, Program guide. Then "Cycle and day": two arrows with the cycle's name, phase and "Loads stay", its note, and one row a day ("Open now" on the day on screen, a tick on a finished one). With 2 or more blocks a "Training block" row unfolds. "Reset order" shows only when the order was changed. "Not current" sits beside the block's name, and beside the set count on the page.
+- **Warm-ups** ([picture](today-health/train/03-warm-ups.png), [folded](today-health/train/04-warm-ups-folded.png)): the day's card above the open exercise folds to one line once every step that is not optional is ticked. An exercise's own warm-up sits between "Last time" and set 1, one line a set, with minus and plus when the program allows a range.
+- **Extra lines on the open card** ([picture](today-health/train/05-extra-lines.png)), each only when it exists, in this order: the safety flag, the note, "Swapped in for" with "Use original", "Superset with", the technique, then "Last time".
+- **How to do it** ([picture](today-health/train/06-how-to-do-it.png)) unfolds in the sheet: The plan, Last time, Target with "Use target", Cue, For this day, How to progress, Load step. **Rest time** and **Move up or down** unfold the same way ([picture](today-health/train/07-rest-and-move.png)).
+- **Below Next** ([picture](today-health/train/08-done-and-skipped.png), [skipped, opened](today-health/train/09-skipped-open.png)): "Done" lists finished and skipped exercises, and a tap opens one again. "Logged before the plan changed" is last.
+- **Day done** ([picture](today-health/train/10-day-done.png)): a card with proud Tor, the sets and minutes, "Open the next day", the cycle's note, then everything under "Done".
+- **Correcting a set** ([picture](today-health/train/11-correct-a-set.png)): a tap on a done set opens it with "Save" and "Mark not done". While it is open the next set is a plain line, so no lime button shows. With no note the card shows nothing under the name ([picture](today-health/train/12-no-note.png), [sheet](today-health/train/13-no-note-sheet.png)).
 
 ## Progress
 

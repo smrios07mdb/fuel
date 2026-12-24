@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, expect, setUpPhone, tab, pasteLine, plus } from './phone.mjs';
+import { dayDots, weight, reps, tickSet } from './train-page.mjs';
 
 const read = name => readFileSync(new URL(name, import.meta.url), 'utf8');
 const PROGRAM_A = read('made-up-program.json'), PROGRAM_B = read('made-up-program-2.json');
@@ -206,13 +207,14 @@ test('the whole move: every day and set comes in, is added to, and reaches an em
   await expect(toast(page)).toContainText('Weight saved');
   await hideToast(page);
   await tab(page, 'Train');
-  const next = button(page, 'Next cycle');
+  const day = await dayDots(page);
+  const next = button(day, 'Next cycle');
   while (await next.isEnabled()) await next.click();
-  await page.getByRole('button', { name: /Hallway day/ }).click();
+  await day.getByRole('button', { name: /^Hallway day/ }).click();
   await expect(title(page)).toHaveText('Hallway day');
-  await page.getByLabel('Weight in lb, Sofa lift set 1', { exact: true }).fill('35');
-  await page.getByLabel('Reps, Sofa lift set 1', { exact: true }).fill('12');
-  await button(page, 'Sofa lift set 1 done').click();
+  await (await weight(page, 'Sofa lift', 1)).fill('35');
+  await (await reps(page, 'Sofa lift', 1)).fill('12');
+  await tickSet(page, 'Sofa lift', 1);
   await expect(toast(page)).toContainText('Set logged');
   const mine = await stored(page);
   expectEverything(mine, true);

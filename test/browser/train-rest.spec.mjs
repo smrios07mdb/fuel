@@ -1,6 +1,7 @@
 // The rest timer, rest times per exercise and supersets. The program here is made up.
 import { readFileSync } from 'node:fs';
 import { test, expect, setUpPhone, tab } from './phone.mjs';
+import { card, exLine, openEx, tick, ticked, tickSet, setRows, more, dots, restPanel, shut, fromDay, dayDots } from './train-page.mjs';
 
 // The shared made-up program, with a superset of two in the middle of its first day.
 // Rest times: Wobble press 105 (the exercise), Kettle curl 50 (the slot), Broom kickback and Teapot row none.
@@ -44,8 +45,6 @@ async function reload(page) {
   await page.reload();
   await tab(page, 'Train');
 }
-const card = (page, name) => page.locator('.ex', { has: page.getByRole('heading', { name }) });
-const tick = (page, name, n) => page.getByRole('button', { name: `${name} set ${n} done`, exact: true });
 const bar = page => page.getByRole('region', { name: 'Rest timer' });
 const time = page => page.locator('#rtime');
 const label = page => page.locator('#rlabel');
@@ -53,10 +52,17 @@ const next = page => page.locator('#rnext');
 const press = (page, name) => bar(page).getByRole('button', { name, exact: true }).click();
 const toast = page => page.locator('#toast');
 const undo = page => toast(page).getByRole('button', { name: 'Undo' }).click();
-const restTime = (page, name) => card(page, name).locator('.resttime b');
-const longer = (page, name) => page.getByRole('button', { name: `Longer rest time, ${name}`, exact: true });
-const shorter = (page, name) => page.getByRole('button', { name: `Shorter rest time, ${name}`, exact: true });
-const programTime = (page, name) => card(page, name).getByRole('button', { name: 'Use program time' });
+// An exercise's rest time, shown beside "Rest time" behind its dots, and stepped once that row is unfolded
+async function restIs(page, name, time) {
+  const sheet = await dots(page, name);
+  await expect(sheet.getByRole('button', { name: /^Rest time/ })).toContainText(time);
+  await shut(page);
+}
+async function step(page, name, way, times = 1) {
+  const sheet = await restPanel(page, name);
+  for (let i = 0; i < times; i++) await sheet.getByRole('button', { name: `${way} rest time, ${name}`, exact: true }).click();
+  await shut(page);
+}
 const saved = page => page.evaluate(() => JSON.parse(localStorage.getItem('fuel.v1')).training.blocks['made-up-a']);
 const box = async locator => locator.boundingBox();
 // how far the top of a card is from the top of the screen, once the page has moved to it
@@ -65,7 +71,7 @@ const topOf = (page, name) => expect.poll(async () => Math.abs((await box(card(p
 test('a ticked set starts that exercise’s rest, and the bar stays on every tab above the tabs', async ({ context }) => {
   const page = await onTrain(context);
   await expect(bar(page)).toBeHidden();
-  await tick(page, 'Wobble press', 1).click();
+  await tickSet(page, 'Wobble press', 1);
   await expect(time(page)).toHaveText('1:45'); // the exercise's time, over the slot's 75 seconds
   await expect(label(page)).toHaveText('Rest');
   await expect(next(page)).toHaveText('Next: Wobble press, set 2');
@@ -92,60 +98,65 @@ test('a ticked set starts that exercise’s rest, and the bar stays on every tab
 
   // the last thing on the page scrolls clear of the bar
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  const last = await box(page.locator('.ex').last());
+  const last = await box(page.locator('.trn > :last-child'));
   expect(last.y + last.height).toBeLessThanOrEqual((await box(bar(page))).y);
 });
 
 test('a changed rest time is used next time, also after a reload, and Use program time removes it', async ({ context }) => {
   const page = await onTrain(context);
-  await expect(restTime(page, 'Wobble press')).toHaveText('1:45');
-  await expect(restTime(page, 'Kettle curl')).toHaveText('0:50');
-  await expect(restTime(page, 'Teapot row')).toHaveText('1:30'); // the program gives none
-  await expect(programTime(page, 'Teapot row')).toHaveCount(0);
+  await restIs(page, 'Wobble press', '1:45');
+  await restIs(page, 'Kettle curl', '0:50');
+  await restIs(page, 'Teapot row', '1:30'); // the program gives none
+  await expect((await restPanel(page, 'Teapot row')).getByRole('button', { name: 'Use program time' })).toHaveCount(0);
+  await shut(page);
 
-  await longer(page, 'Teapot row').click();
-  await longer(page, 'Teapot row').click();
-  await expect(restTime(page, 'Teapot row')).toHaveText('2:00');
-  await tick(page, 'Teapot row', 1).click();
+  await step(page, 'Teapot row', 'Longer', 2);
+  await restIs(page, 'Teapot row', '2:00');
+  await tickSet(page, 'Teapot row', 1);
   await expect(time(page)).toHaveText('2:00');
   await reload(page);
-  await expect(restTime(page, 'Teapot row')).toHaveText('2:00');
+  await restIs(page, 'Teapot row', '2:00');
   expect((await saved(page)).rest).toEqual({ 'teapot-row': 120 });
-  await tick(page, 'Teapot row', 2).click();
+  await tickSet(page, 'Teapot row', 2);
   await expect(time(page)).toHaveText('2:00');
 
-  await programTime(page, 'Teapot row').click();
-  await expect(restTime(page, 'Teapot row')).toHaveText('1:30');
+  const sheet = await restPanel(page, 'Teapot row');
+  await expect(sheet).toContainText('The program says 1:30 min.');
+  await sheet.getByRole('button', { name: 'Use program time' }).click();
+  await expect(sheet.locator('.trbig')).toContainText('1:30');
   expect((await saved(page)).rest).toEqual({});
-  await undo(page);
-  await expect(restTime(page, 'Teapot row')).toHaveText('2:00');
+  await undo(page); // Undo closes the sheet, as it does on every sheet
+  await expect(page.locator('#sheet')).not.toBeInViewport();
+  await restIs(page, 'Teapot row', '2:00');
 
   // stepping back to the program's time keeps nothing
-  await longer(page, 'Wobble press').click();
-  await shorter(page, 'Wobble press').click();
+  await step(page, 'Wobble press', 'Longer');
+  await step(page, 'Wobble press', 'Shorter');
   expect((await saved(page)).rest).toEqual({ 'teapot-row': 120 });
 });
 
 test('a rest time of his own stays between 15 seconds and 10 minutes', async ({ context }) => {
   const page = await onTrain(context);
-  for (let i = 0; i < 3; i++) await shorter(page, 'Kettle curl').click();
-  await expect(restTime(page, 'Kettle curl')).toHaveText('0:15'); // 50, 35, 20, then the lowest
-  await expect(shorter(page, 'Kettle curl')).toBeDisabled();
-  for (let i = 0; i < 39; i++) await longer(page, 'Kettle curl').click();
-  await expect(restTime(page, 'Kettle curl')).toHaveText('10:00');
-  await expect(longer(page, 'Kettle curl')).toBeDisabled();
+  const sheet = await restPanel(page, 'Kettle curl');
+  const way = name => sheet.getByRole('button', { name: `${name} rest time, Kettle curl`, exact: true });
+  for (let i = 0; i < 3; i++) await way('Shorter').click();
+  await expect(sheet.locator('.trbig')).toContainText('0:15'); // 50, 35, 20, then the lowest
+  await expect(way('Shorter')).toBeDisabled();
+  for (let i = 0; i < 39; i++) await way('Longer').click();
+  await expect(sheet.locator('.trbig')).toContainText('10:00');
+  await expect(way('Longer')).toBeDisabled();
   expect((await saved(page)).rest).toEqual({ 'kettle-curl': 600 });
 });
 
 test('the time left comes from the clock, and the end makes one sound and counts up', async ({ context }) => {
   const page = await onTrain(context);
-  await tick(page, 'Wobble press', 1).click();
+  await tickSet(page, 'Wobble press', 1);
   await expect(time(page)).toHaveText('1:45');
   await page.clock.fastForward(60000);
   await reload(page);
   await expect(time(page)).toHaveText('0:45'); // 60 seconds less
 
-  await tick(page, 'Wobble press', 2).click(); // a tap, so the sound may play
+  await tickSet(page, 'Wobble press', 2); // a tap, so the sound may play
   await page.clock.runFor(104000);
   await expect(time(page)).toHaveText('0:01');
   expect(await page.evaluate(() => window.sounds)).toBe(0);
@@ -171,7 +182,7 @@ test('the time left comes from the clock, and the end makes one sound and counts
 
 test('a rest that ended hours ago is gone', async ({ context }) => {
   const page = await onTrain(context);
-  await tick(page, 'Wobble press', 1).click();
+  await tickSet(page, 'Wobble press', 1);
   await page.clock.fastForward(5 * 3600000);
   await reload(page);
   await expect(bar(page)).toBeHidden();
@@ -179,24 +190,23 @@ test('a rest that ended hours ago is gone', async ({ context }) => {
 
 test('−15 s and +15 s change the running rest only', async ({ context }) => {
   const page = await onTrain(context);
-  await tick(page, 'Wobble press', 1).click();
+  await tickSet(page, 'Wobble press', 1);
   await press(page, '−15 s');
   await expect(time(page)).toHaveText('1:30');
   await press(page, '+15 s');
   await press(page, '+15 s');
   await expect(time(page)).toHaveText('2:00');
-  await expect(restTime(page, 'Wobble press')).toHaveText('1:45');
+  await restIs(page, 'Wobble press', '1:45');
   expect((await saved(page)).rest).toEqual({});
 });
 
-test('a superset is one block, and each tick points to the partner and moves to it', async ({ context }) => {
+test('the two of a superset take turns, and each tick points to the partner and opens it', async ({ context }) => {
   const page = await onTrain(context);
-  const block = page.locator('.ssblock');
-  await expect(block).toHaveCount(1);
-  await expect(block.locator('.sshead')).toHaveText('Superset');
-  await expect(block.locator('.ex h2 span:not(.chev)')).toHaveText(['Kettle curl', 'Broom kickback']);
+  await expect(exLine(page, 'Kettle curl')).toContainText('Superset with Broom kickback');
+  await openEx(page, 'Kettle curl');
+  await expect(card(page, 'Kettle curl')).toContainText('Superset with Broom kickback. They take turns.');
 
-  await tick(page, 'Kettle curl', 1).click();
+  await tickSet(page, 'Kettle curl', 1);
   await expect(time(page)).toHaveText('0:50');
   await expect(next(page)).toHaveText('Next: Broom kickback, set 1');
   await topOf(page, 'Broom kickback').toBeLessThan(20);
@@ -214,7 +224,7 @@ test('a superset is one block, and each tick points to the partner and moves to 
 
 test('Go to next opens Train at the next set from another tab', async ({ context }) => {
   const page = await onTrain(context);
-  await tick(page, 'Kettle curl', 1).click();
+  await tickSet(page, 'Kettle curl', 1);
   await tab(page, 'Foods');
   await press(page, 'Go to next');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Kitchen day');
@@ -223,74 +233,79 @@ test('Go to next opens Train at the next set from another tab', async ({ context
 
 test('Undo of a set also stops the timer it started, and unticking does too', async ({ context }) => {
   const page = await onTrain(context);
-  await tick(page, 'Wobble press', 1).click();
+  await tickSet(page, 'Wobble press', 1);
   await expect(bar(page)).toBeVisible();
   await undo(page);
   await expect(bar(page)).toBeHidden();
-  await expect(tick(page, 'Wobble press', 1)).toHaveAttribute('aria-pressed', 'false');
+  await expect(ticked(page, 'Wobble press', 1)).toHaveCount(0);
   expect(await page.evaluate(() => window.screenOn)).toBe(false);
   await reload(page);
   await expect(bar(page)).toBeHidden();
 
-  await tick(page, 'Wobble press', 1).click();
-  await tick(page, 'Wobble press', 1).click();
+  await tickSet(page, 'Wobble press', 1);
+  await tickSet(page, 'Wobble press', 1);
   await expect(bar(page)).toBeHidden();
 
   // another set unticked, or another change undone, leaves the rest running
-  await tick(page, 'Wobble press', 1).click();
-  await tick(page, 'Teapot row', 1).click();
-  await tick(page, 'Wobble press', 1).click();
+  await tickSet(page, 'Wobble press', 1);
+  await tickSet(page, 'Teapot row', 1);
+  await tickSet(page, 'Wobble press', 1);
   await expect(time(page)).toHaveText('1:30');
-  await card(page, 'Kettle curl').getByRole('button', { name: 'Skip exercise' }).click();
+  await more(page, 'Kettle curl', 'Skip it today');
   await undo(page);
   await expect(time(page)).toHaveText('1:30');
 });
 
 test('a warm-up set rests as the program says, and unticking it stops the rest', async ({ context }) => {
   const page = await onTrain(context);
-  await tick(page, 'Wobble press warm-up', 1).click();
+  await (await openEx(page, 'Wobble press')).getByRole('button', { name: 'Wobble press warm-up set 1 done' }).click();
   await expect(time(page)).toHaveText('0:35');
   await expect(next(page)).toHaveText('Next: Wobble press, warm-up W2');
-  await tick(page, 'Wobble press warm-up', 2).click();
+  await (await openEx(page, 'Wobble press')).getByRole('button', { name: 'Wobble press warm-up set 2 done' }).click();
   await expect(time(page)).toHaveText('0:55');
   await expect(next(page)).toHaveText('Next: Wobble press, set 1');
-  await tick(page, 'Wobble press warm-up', 2).click();
+  await (await openEx(page, 'Wobble press')).getByRole('button', { name: 'Wobble press warm-up set 2 done' }).click();
   await expect(bar(page)).toBeHidden();
 });
 
-test('a set added with Add set comes before moving on, also on the last exercise', async ({ context }) => {
+test('a set added with Add a set comes before moving on, also on the last exercise', async ({ context }) => {
   const page = await onTrain(context);
-  const top = page.locator('#leadp'), goSet = page.getByRole('button', { name: 'Go to next set' });
-  const focus = page.getByRole('button', { name: 'Focus', exact: true }), close = page.getByRole('button', { name: 'Close', exact: true });
-  const workoutDone = page.getByRole('heading', { name: 'Workout done' }), day = page.locator('.daypick.on');
-  for (const name of ['Wobble press', 'Teapot row']) await card(page, name).getByRole('button', { name: 'Add set' }).click();
+  const sub = page.locator('#trsub'), sheet = page.locator('#sheet');
+  const goSet = sheet.getByRole('button', { name: /^Go to next set/ }), day = sheet.locator('button[data-a="trPick"]');
+  const focus = () => fromDay(page, /^Focus/), close = page.getByRole('button', { name: 'Close', exact: true });
+  const workoutDone = page.getByRole('heading', { name: 'Workout done' });
+  for (const name of ['Wobble press', 'Teapot row']) await more(page, name, 'Add a set');
 
-  // on an earlier exercise: the top line and its buttons name the same set as the bar
-  for (const n of [1, 2, 3]) await tick(page, 'Wobble press', n).click(); // every planned set of it
+  // on an earlier exercise: the dots and the bar name the same set
+  for (const n of [1, 2, 3]) await tickSet(page, 'Wobble press', n); // every planned set of it
   await expect(next(page)).toHaveText('Next: Wobble press, set 4');
-  await expect(top).toContainText('Next: Wobble press, set 4 of 4. 3 of 9 sets logged.'); // planned sets are counted
+  await expect(sub).toHaveText('3 of 11 sets done');
+  await dayDots(page);
+  await expect(goSet).toContainText('Wobble press, set 4 of 4');
   await goSet.click();
   await expect(page.getByLabel('Weight in lb, Wobble press set 4', { exact: true })).toBeFocused();
-  await focus.click();
+  await focus();
   await expect(tick(page, 'Wobble press', 4)).toBeVisible(); // focus shows one exercise, and opens on this one
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(page.locator('.fdots i.done')).toHaveCount(0); // its dot is not done with the added set open
   await close.click();
 
-  await tick(page, 'Wobble press', 4).click();
-  for (const n of [1, 2]) for (const name of ['Kettle curl', 'Broom kickback']) await tick(page, name, n).click();
-  await tick(page, 'Teapot row', 1).click();
-  await tick(page, 'Teapot row', 2).click(); // the last planned set, on the last exercise
+  await tickSet(page, 'Wobble press', 4);
+  for (const n of [1, 2]) for (const name of ['Kettle curl', 'Broom kickback']) await tickSet(page, name, n);
+  await tickSet(page, 'Teapot row', 1);
+  await tickSet(page, 'Teapot row', 2); // the last planned set, on the last exercise
   await expect(next(page)).toHaveText('Next: Teapot row, set 3');
   await expect(bar(page).getByRole('button', { name: 'Go to next' })).toBeEnabled();
   await expect(tick(page, 'Teapot row', 3)).toBeInViewport();
-  await expect(top).toContainText('Next: Teapot row, set 3 of 3. 9 of 9 sets logged.');
-  await expect(goSet).toBeVisible();
+  await expect(sub).toHaveText('10 of 11 sets done');
   await expect(page.getByRole('button', { name: 'Open the next day' })).toBeHidden();
 
-  // neither the day button nor focus mode calls the day done with the added set open
-  await expect(day).not.toContainText('✓');
-  await focus.click();
+  // neither the day's row nor focus mode calls the day done with the added set open
+  await dayDots(page);
+  await expect(goSet).toBeVisible();
+  await expect(day.first()).toContainText('10 of 11 sets done');
+  await shut(page);
+  await focus();
   await expect(tick(page, 'Teapot row', 3)).toBeVisible();
   await expect(workoutDone).toBeHidden();
   await expect(close).not.toHaveClass(/\bpri\b/);
@@ -299,16 +314,17 @@ test('a set added with Add set comes before moving on, also on the last exercise
   await expect(workoutDone).toBeVisible();
   await expect(close).toHaveClass(/\bpri\b/);
   await close.click();
-  await expect(day).toContainText('✓');
-  await expect(top).toContainText('Day done: 11 sets logged.');
+  await expect(page.locator('.trdone')).toContainText('11 sets logged');
   await expect(page.getByRole('button', { name: 'Open the next day' })).toBeVisible();
+  await dayDots(page);
+  await expect(day.first()).toContainText('Done');
 });
 
 test('Undo of a mistaken tick or untick brings back the rest that was running', async ({ context }) => {
   const page = await onTrain(context);
-  await tick(page, 'Wobble press', 1).click();
+  await tickSet(page, 'Wobble press', 1);
   await page.clock.fastForward(10000);
-  await tick(page, 'Teapot row', 1).click(); // the wrong set
+  await tickSet(page, 'Teapot row', 1); // the wrong set
   await expect(time(page)).toHaveText('1:30');
   await undo(page);
   await expect(time(page)).toHaveText('1:35'); // the first rest, 10 seconds on
@@ -316,28 +332,28 @@ test('Undo of a mistaken tick or untick brings back the rest that was running', 
   await reload(page);
   await expect(time(page)).toHaveText('1:35');
 
-  await tick(page, 'Wobble press', 1).click(); // unticks the set that started it
+  await tickSet(page, 'Wobble press', 1); // unticks the set that started it
   await expect(bar(page)).toBeHidden();
   await undo(page);
   await expect(time(page)).toHaveText('1:35');
 
   // with no rest running before the tick, Undo leaves none
   await press(page, 'Skip rest');
-  await tick(page, 'Teapot row', 1).click();
+  await tickSet(page, 'Teapot row', 1);
   await undo(page);
   await expect(bar(page)).toBeHidden();
 });
 
 test('after a warm-up set, a skipped or finished exercise is passed over', async ({ context }) => {
   const page = await onTrain(context);
-  await tick(page, 'Wobble press warm-up', 1).click();
-  await card(page, 'Wobble press').getByRole('button', { name: 'Skip exercise' }).click();
+  await (await openEx(page, 'Wobble press')).getByRole('button', { name: 'Wobble press warm-up set 1 done' }).click();
+  await more(page, 'Wobble press', 'Skip it today');
   await expect(next(page)).toHaveText('Next: Kettle curl, set 1');
   await press(page, 'Go to next');
   await expect(page.getByLabel('Weight in lb, Kettle curl set 1', { exact: true })).toBeInViewport();
-  await card(page, 'Wobble press').getByRole('button', { name: 'Bring back' }).click();
+  await (await openEx(page, 'Wobble press')).getByRole('button', { name: 'Bring back' }).click();
 
-  for (const n of [1, 2, 3]) await tick(page, 'Wobble press', n).click();
-  await tick(page, 'Wobble press warm-up', 2).click(); // ticked late, with every working set done
+  for (const n of [1, 2, 3]) await tickSet(page, 'Wobble press', n);
+  await (await openEx(page, 'Wobble press')).getByRole('button', { name: 'Wobble press warm-up set 2 done' }).click(); // ticked late, with every working set done
   await expect(next(page)).toHaveText('Next: Kettle curl, set 1');
 });

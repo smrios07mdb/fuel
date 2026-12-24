@@ -2,6 +2,7 @@
 // titles that state the finding. All data here is made up.
 import { readFileSync } from 'node:fs';
 import { test, expect, setUpPhone, tab, logFood } from './phone.mjs';
+import { tickSet } from './train-page.mjs';
 
 const PROGRAM = readFileSync(new URL('made-up-program.json', import.meta.url), 'utf8');
 const TODAY = '2030-01-15';
@@ -145,7 +146,7 @@ test('the rest bar is lime only when the rest is over', async ({ context }) => {
     document.querySelector('#toast').classList.remove('on');
   }, PROGRAM);
   await tab(page, 'Train');
-  await page.getByRole('button', { name: 'Wobble press set 1 done', exact: true }).click();
+  await tickSet(page, 'Wobble press', 1);
   const bar = page.locator('#rest');
   const button = name => bar.getByRole('button', { name, exact: true });
   await expect(page.locator('#rlabel')).toHaveText('Rest');
