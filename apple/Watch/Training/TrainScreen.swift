@@ -92,7 +92,8 @@ struct TrainScreen: View {
                 }
             }
             .padding(.horizontal, 16)
-            .frame(maxHeight: .infinity)
+            // Takes only the room that is left, so that the button below keeps its place.
+            .frame(minHeight: 0, maxHeight: .infinity)
             Button(started || sets.contains { $0 > 0 } ? "Continue" : "Start") {
                 if !started {
                     training.close()
@@ -165,6 +166,7 @@ private struct DaysScreen: View {
                     Button("Back") { pick(nil) }.buttonStyle(PillStyle()).padding(.vertical, 12)
                 }
                 .padding(.horizontal, Screen.side)
+                .padding(.top, 8)
             }
         }
     }
