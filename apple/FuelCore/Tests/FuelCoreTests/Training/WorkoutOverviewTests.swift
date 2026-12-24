@@ -76,7 +76,9 @@ private func exercise(
     return made
 }
 
-private func withWorkout(skippedOnPhone: Set<Int> = [], _ body: (WorkoutStore) throws -> Void) throws {
+private func withWorkout(
+    skippedOnPhone: Set<Int> = [], teapotSets: Int = 2, _ body: (WorkoutStore) throws -> Void
+) throws {
     let folder = FileManager.default.temporaryDirectory.appending(path: "fuel-" + UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: folder) }
     let url = try #require(Bundle.module.url(forResource: "pack", withExtension: "json", subdirectory: "Fixtures"))
@@ -84,7 +86,7 @@ private func withWorkout(skippedOnPhone: Set<Int> = [], _ body: (WorkoutStore) t
     (pack.added, pack.unit) = ([], "lb")
     let press = try #require(pack.program?.days[0].exercises[0])
     pack.program!.days[0].exercises = [
-        exercise(0, "Teapot row", press, sets: 2, warmups: 2), exercise(1, "Mop fly", press, sets: 2),
+        exercise(0, "Teapot row", press, sets: teapotSets, warmups: 2), exercise(1, "Mop fly", press, sets: 2),
         exercise(2, "Broom raise", press, sets: 1),
     ]
     for index in skippedOnPhone { pack.program!.days[0].exercises[index].skipped = true }
@@ -346,6 +348,20 @@ private func withSetsInTwo(_ body: (WorkoutStore, Rest) throws -> Void) throws {
         #expect(place(training) == "0s1")
         try training.untick(teapot, now: noon + 9, timeZone: utc)
         #expect(place(training) == "0s0")
+    }
+}
+
+@Test func twoUndosInTheExerciseHeIsOnLeaveHimOnTheFirstSetToDo() throws {
+    try withWorkout(teapotSets: 3) { training in
+        try press(training, .skipWarmup, 0)
+        try tick(training)
+        try tick(training)
+        #expect(place(training) == "0s2")
+        try training.untick(teapot, now: noon + 9, timeZone: utc)
+        try training.untick(.init(slot: 0, index: 1), now: noon + 10, timeZone: utc)
+        #expect(place(training) == "0s0")
+        try tick(training)
+        #expect(place(training) == "0s1")
     }
 }
 

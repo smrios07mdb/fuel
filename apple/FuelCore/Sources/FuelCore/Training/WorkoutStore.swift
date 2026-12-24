@@ -277,8 +277,9 @@ public final class WorkoutStore {
     }
 
     /// Takes a tick back. The numbers stay on the set, as on the phone, and a rest that is running keeps running.
-    /// He moves to the set when it is in the exercise he is on, when its Done started the rest, or when no set is
-    /// on screen. Else a set of another exercise leaves him where he is, and so does one of a skipped exercise.
+    /// He moves to the first set to do of its exercise when that is the one he is on, when the set's Done started the
+    /// rest, or when no set is on screen. Else a set of another exercise leaves him where he is, and so does one of
+    /// a skipped exercise.
     public func untick(_ step: WorkoutStep, now: Date = .now, timeZone: TimeZone = .current) throws {
         guard !step.warmup, let session, let exercise = workout?.exercise(step.slot) else { return }
         var entry = Entry(.unset, at: now, timeZone: timeZone)
@@ -287,7 +288,11 @@ public final class WorkoutStore {
         entry.at = watch.time(now, for: key)
         try watch.log(entry)
         let back = session.place == nil || session.rest?.after == step
-        if session.place?.slot == step.slot || back && !skipped(exercise) { self.session?.place = step }
+        if session.place?.slot == step.slot || back && !skipped(exercise) {
+            // Not always this one: an earlier undo may have left a set before it. Worked out first, as for `move`.
+            let first = firstOpen(exercise) ?? step
+            self.session?.place = first
+        }
         keep()
     }
 
