@@ -20,6 +20,8 @@ struct SetScreen: View {
     @State private var weightClicks = 0.0
     @State private var repsClicks = 0.0
     @State private var chosen = Box.weight
+    /// True when the words over the boxes take more than a line each: the boxes then give them room.
+    @State private var tall = false
     @FocusState private var crown: Box?
 
     var body: some View {
@@ -30,32 +32,44 @@ struct SetScreen: View {
             VStack(alignment: .leading, spacing: 0) {
                 TopRow(label: label(exercise))
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(exercise.name).display(20).foregroundStyle(look.text)
-                        .lineLimit(1).minimumScaleFactor(0.6)
-                        .frame(height: 24).padding(.top, 8)
-                    Text(underTitle(exercise, partner: partner))
-                        .font(Type.sans(12)).foregroundStyle(look.muted)
-                        .lineLimit(1).minimumScaleFactor(0.75)
-                        .frame(height: 15).padding(.top, 1)
-                }
-                .padding(.horizontal, 16)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
-                .onTapGesture(perform: words)
-                SetBars(states: bars(exercise))
-                    .padding(.horizontal, 24).padding(.top, 6)
-                HStack(spacing: 7) {
-                    box(.weight, session.unit.uppercased(), weight, dials.weight, $weightClicks)
-                    box(.reps, "REPS", reps, dials.reps, $repsClicks)
-                }
-                .padding(.horizontal, Screen.side).padding(.top, 6)
-                Text(underBoxes(exercise, partner: partner))
-                    .font(Type.sans(11)).foregroundStyle(look.muted)
-                    .lineLimit(2).minimumScaleFactor(0.85)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(exercise.name).display(20).foregroundStyle(look.text)
+                            .lineLimit(2).minimumScaleFactor(0.6)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text(underTitle(exercise, partner: partner))
+                            .font(Type.sans(12)).foregroundStyle(look.muted)
+                            // Cut in the middle: "no rest" at the end stays.
+                            .lineLimit(2).truncationMode(.middle)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.top, 1)
+                    }
+                    // No `frame(minHeight:)` on these two texts: it measures a second line as none.
+                    .onGeometryChange(for: Bool.self) { $0.size.height > 48 } action: { tall = $0 }
+                    .padding(.top, tall ? 2 : 8)
+                    .padding(.horizontal, 16)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                    .onTapGesture(perform: words)
+                    SetBars(states: bars(exercise))
+                        .padding(.horizontal, 24).padding(.top, tall ? 4 : 6)
+                    HStack(spacing: 7) {
+                        box(.weight, session.unit.uppercased(), weight, dials.weight, $weightClicks)
+                        box(.reps, "REPS", reps, dials.reps, $repsClicks)
+                    }
+                    .padding(.horizontal, Screen.side).padding(.top, tall ? 4 : 6)
+                    // As many lines as there is room for. A tap shows the rest.
+                    ViewThatFits(in: .vertical) {
+                        note(underBoxes(exercise, partner: partner), lines: 2).minimumScaleFactor(0.85)
+                        note(underBoxes(exercise, partner: partner), lines: 1)
+                        Color.clear
+                    }
                     .padding(.horizontal, 16)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
                     .onTapGesture(perform: words)
+                }
+                // Whatever the words take, the button under them stays on the screen.
+                .frame(minHeight: 0, maxHeight: .infinity, alignment: .top)
                 buttons(next: partner != nil) {
                     // A weight that was not turned is saved as it came, not rounded through the unit on screen.
                     let kept = weightClicks.rounded() == 0 && !step.warmup
@@ -70,6 +84,13 @@ struct SetScreen: View {
             .onAppear { crown = chosen }
             .onChange(of: chosen) { crown = chosen }
         }
+    }
+
+    private func note(_ words: String, lines: Int) -> some View {
+        Text(words)
+            .font(Type.sans(11)).foregroundStyle(look.muted)
+            .lineLimit(lines)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     @ViewBuilder
@@ -141,7 +162,7 @@ struct SetScreen: View {
                 .padding(.horizontal, 8)
         }
         .frame(maxWidth: .infinity)
-        .frame(height: 75)
+        .frame(height: tall ? 62 : 75)
         .background(lime ? .lime : look.card, in: shape)
         .overlay(shape.strokeBorder(on && look == .black ? Color.lime : look.line, lineWidth: on ? 2 : 1))
         .overlay(alignment: .trailing) {

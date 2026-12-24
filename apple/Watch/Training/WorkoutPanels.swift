@@ -8,13 +8,16 @@ struct ListScreen: View {
     let workout: Pack.Workout
     let current: Int?
     let jump: (Int) -> Void
+    /// True when the top row has no room for the workout's whole name.
+    @State private var cut = false
 
     var body: some View {
         VStack(spacing: 0) {
-            TopRow(label: workout.name.uppercased())
+            TopRow(label: workout.name.uppercased(), cut: $cut)
             ScrollViewReader { reader in
                 ScrollView {
                     VStack(spacing: 2) {
+                        if cut { WholeHeading(words: workout.name) }
                         ForEach(workout.exercises, id: \.slot) { exercise in
                             row(exercise).id(exercise.slot)
                         }
@@ -24,6 +27,8 @@ struct ListScreen: View {
                     .padding(.bottom, 24)
                 }
                 .onAppear { if let current { reader.scrollTo(current, anchor: .center) } }
+                // The name's line moves the rows down once it shows.
+                .onChange(of: cut) { if let current { reader.scrollTo(current, anchor: .center) } }
             }
         }
     }
@@ -40,13 +45,14 @@ struct ListScreen: View {
             HStack(spacing: 7) {
                 circle(done: done == lines.count, here: here)
                 Text(exercise.name).font(Type.sans(13, .medium)).foregroundStyle(skipped ? look.muted : look.text)
-                    .minimumScaleFactor(0.8)
-                Spacer(minLength: 0)
+                    .lineLimit(2).multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 Text(skipped ? "SKIPPED" : "\(done)/\(lines.count)").label().foregroundStyle(look.muted).fixedSize()
             }
-            .lineLimit(1)
             .padding(.horizontal, 7)
-            .frame(height: 33)
+            .padding(.vertical, 3)
+            .frame(minHeight: 33)
             .background {
                 if here {
                     shape.fill(look.card)
@@ -74,6 +80,21 @@ struct ListScreen: View {
             }
         }
         .frame(width: 20, height: 20)
+    }
+}
+
+/// A name the top row had to cut, whole, as the first line of what scrolls under it.
+private struct WholeHeading: View {
+    @Environment(\.look) private var look
+    let words: String
+
+    var body: some View {
+        Text(words).font(Type.sans(12, .bold)).foregroundStyle(look.text)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 7)
+            .padding(.bottom, 3)
+            .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -145,12 +166,14 @@ struct SetsScreen: View {
     let training: WorkoutStore
     let exercise: Pack.Exercise
     let pick: (_ index: Int, _ done: Bool) -> Void
+    @State private var cut = false
 
     var body: some View {
         VStack(spacing: 0) {
-            TopRow(label: exercise.name.uppercased())
+            TopRow(label: exercise.name.uppercased(), cut: $cut)
             ScrollView {
                 VStack(spacing: 0) {
+                    if cut { WholeHeading(words: exercise.name) }
                     ForEach(Array(training.lines(exercise).enumerated()), id: \.offset) { index, line in
                         Button {
                             pick(index, line.done)
