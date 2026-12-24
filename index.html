@@ -1361,7 +1361,7 @@ async function keepCopy(rec){
    with the snapshots. Publishing the site fills BUILD in (.github/workflows/site.sh). It is empty in the iPhone app,
    which keeps its data in files, so no copy is made there. The app gives its own version in window.fuelApp. OPENED is the version that
    last opened on this phone: it is written only once the copy is safe, so a copy that failed is tried again */
-const BUILD={version:'108',published:'2026-12-24T18:38:12Z'};
+const BUILD={version:'109',published:'2026-12-24T18:45:12Z'};
 const OPENED='fuel.opened', SNAP_UPDATE=5;
 const isUpdate=x=>x.k.startsWith('update-');
 const updateWhy=()=>'before the update to version '+BUILD.version;
@@ -2075,14 +2075,16 @@ function addSetEntry(e){ // a set or an unset. The later of the two sides wins
   let x=list.find(y=>y.cycle===cycle&&y.day===d&&y.slot===slot&&y.set===set&&y.exercise===exercise);
   if(x&&e.at<=Math.max(x.at||0,x.off||0,x.typed||0)){
     // its unset arrived first: the numbers are still the ones typed for this set
-    if(x.early&&e.kind==='set'){x.weight=e.weight??null;x.reps=e.reps??null;delete x.early}
+    if(x.early&&e.kind==='set'){x.weight=e.weight??null;x.reps=e.reps??null;x.wasFrom=e.id;delete x.early}
     return;
   }
   const early=!x||x.early;
   if(x)delete x.early;
   if(!x)list.push(x={...(fits?{block,name:b.program.exercises[exercise].name}:{}),cycle,day:d,slot,set,exercise,weight:null,reps:null,done:false,date:null});
   if(e.kind==='unset'){
+    const was=x.from||x.wasFrom; // kept: the watch's Don't save undoes that entry, and then the numbers go too
     if(fits)untickSet(b,x,e.at);else{x.done=false;x.date=null;delete x.at;x.off=e.at}
+    if(was)x.wasFrom=was;
     if(early)x.early=true; // no set yet: its numbers are still to come
     return;
   }
@@ -2094,7 +2096,7 @@ function addSetEntry(e){ // a set or an unset. The later of the two sides wins
     if(now!==exercise&&!b.sets.some(y=>y.done&&y.exercise===now&&y.cycle===cycle&&y.day===d&&y.slot===slot&&y.at>e.at)){
       if(exercise===planned.exercise)delete b.swaps[k];else b.swaps[k]=exercise;
     }
-  }else{x.done=true;x.at=e.at;x.date=e.day;delete x.off}
+  }else{x.done=true;x.at=e.at;x.date=e.day;delete x.off;delete x.wasFrom}
   x.from=e.id;
 }
 const ADD={
@@ -2130,8 +2132,8 @@ function takeBack(of,at){ // an Undo on the watch of an entry already added. Wha
     S.weighed[k]={at};
   }
   for(const b of Object.values(blocks())){
-    for(const x of b.sets.filter(x=>x.from===of)){untickSet(b,x,at);x.weight=x.reps=null}
-    if(b.unfit){b.unfit=b.unfit.filter(x=>x.from!==of);if(!b.unfit.length)delete b.unfit}
+    for(const x of b.sets.filter(x=>x.from===of||x.wasFrom===of)){untickSet(b,x,at);x.weight=x.reps=null}
+    if(b.unfit){b.unfit=b.unfit.filter(x=>x.from!==of&&x.wasFrom!==of);if(!b.unfit.length)delete b.unfit}
     for(const[k,id]of Object.entries(b.skipFrom||{}))if(id===of){delete b.skips[k];delete b.skipFrom[k]}
     for(const t of Object.values(b.times))if(t.from===of){delete t.from;delete t.health}
   }
@@ -3369,7 +3371,7 @@ function trSet(s,i){ // the record of set i in slot s of the day on screen, made
 /* a workout is one day of the program. A set ticked soon after its last tick joins it and takes its date, also past
    midnight. Later than that, the set is dated the day it is ticked, and the workout's start and end stay as they were */
 const SAME_WORKOUT=4*36e5;
-const byHand=x=>{delete x.from;delete x.early}; // changed on the phone: the watch's Undo and its older sets leave it
+const byHand=x=>{delete x.from;delete x.early;delete x.wasFrom}; // changed on the phone: the watch's Undo and its older sets leave it
 const otherTicks=(b,x)=>b.sets.filter(y=>y!==x&&y.done&&y.cycle===x.cycle&&y.day===x.day); // the rest of its workout
 /* off says when a set was unticked, so an older tick from the watch does not put it back */
 function untickSet(b,x,at){
