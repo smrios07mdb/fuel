@@ -58,6 +58,9 @@ import UIKit
             do {
                 try await turns.body { try await health.updateBody(in: folder) }
                 owed = false
+                // Opening mTOR reads again, so this line is what shows that one ran while it was closed.
+                let place = UIApplication.shared.applicationState == .background ? "in the background" : "with mTOR open"
+                log.notice("Body readings were read \(place, privacy: .public)")
                 PhoneLink.shared.refreshScores()
             } catch is CancellationError {
                 // The page's read took its turn, or the time was up. The next one goes on from the last month saved.
