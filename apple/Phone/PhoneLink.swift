@@ -81,7 +81,13 @@ final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
         }
         do {
             let sent = try Wire.adding(PackBody.sent(body, scores: scores), to: pack)
-            try session.updateApplicationContext(Wire.pack(sent))
+            do {
+                try session.updateApplicationContext(Wire.pack(sent))
+            } catch {
+                // Such as over the system's size limit: without the swap choices it is far smaller.
+                log.error("the pack goes without swaps: \(error.localizedDescription, privacy: .public)")
+                try session.updateApplicationContext(Wire.pack(Wire.withoutSwaps(sent)))
+            }
         } catch {
             // The next save makes a new pack and tries again.
             log.error("the pack was not sent: \(error.localizedDescription, privacy: .public)")

@@ -51,6 +51,8 @@ public final class WorkoutStore {
         var skippedHere: Set<Int>?
         /// Set while the end screen is open. Optional, as above.
         var endScreen: EndScreen?
+        /// The swaps made here that the phone does not show yet, by slot. Optional, as above.
+        var swaps: [Int: Swap]?
     }
 
     public let watch: WatchStore
@@ -77,7 +79,7 @@ public final class WorkoutStore {
     // MARK: Which workout
 
     /// The days to pick from, in the program's order.
-    public var days: [Pack.Workout] { watch.pack?.program?.days ?? [] }
+    public var days: [Pack.Workout] { watch.pack?.program?.days.map(watch.slotted) ?? [] }
 
     /// Opens a workout to look at. The first tick, or `start`, starts it. One that was started stays.
     public func open(_ workout: Pack.Workout) {
@@ -112,6 +114,7 @@ public final class WorkoutStore {
         if let pack = watch.pack, let fresh = inPack(held) {
             session?.workout = fresh
             session?.unit = pack.unit
+            dropSwaps(fresh)
         }
         if let place = held.place, !isOpen(place) { move(to: next(after: place.slot)) }
         if session != held { keep() }
@@ -123,7 +126,8 @@ public final class WorkoutStore {
         return program.days.first { $0.isSame(session.workout) }
     }
 
-    public var workout: Pack.Workout? { session.map { inPack($0) ?? $0.workout } }
+    /// With the swaps made here in their slots.
+    public var workout: Pack.Workout? { session.map(swapped) }
 
     /// The same, where the next step must not start before this is on disk.
     func replace(_ next: Session) throws {

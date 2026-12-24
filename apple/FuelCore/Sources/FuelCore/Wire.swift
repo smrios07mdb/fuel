@@ -30,6 +30,21 @@ public enum Wire {
         return try JSONSerialization.data(withJSONObject: pack)
     }
 
+    /// The same pack without the swap choices, which are most of its size. For a pack the system refuses: the watch
+    /// then has no Swap, and everything else.
+    public static func withoutSwaps(_ json: Data) throws -> Data {
+        guard var pack = try JSONSerialization.jsonObject(with: json) as? [String: Any],
+            var program = pack["program"] as? [String: Any], let days = program["days"] as? [[String: Any]]
+        else { return json }
+        program["days"] = days.map { day in
+            var day = day
+            day["exercises"] = (day["exercises"] as? [[String: Any]])?.map { $0.filter { $0.key != "swaps" } }
+            return day
+        }
+        pack["program"] = program
+        return try JSONSerialization.data(withJSONObject: pack)
+    }
+
     public enum Received: Equatable, Sendable {
         case pack(Data)
         /// From a newer phone app, which may compress or lay it out another way. Kept as it came.

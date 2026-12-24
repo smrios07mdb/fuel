@@ -7,6 +7,8 @@ import WatchKit
 struct WorkoutScreen: View {
     private enum Panel: Equatable {
         case set, list, words, finish, dontSave
+        /// What an exercise can be swapped for, opened from the Workout screen.
+        case swap(slot: Int)
         /// A done set, opened from the Workout screen or else from the rest screen. He returns there.
         case change(WorkoutStep, fromList: Bool)
 
@@ -14,7 +16,7 @@ struct WorkoutScreen: View {
         var back: Panel {
             switch self {
             // As the end screen's "Go back".
-            case .change(_, fromList: true), .finish: .list
+            case .change(_, fromList: true), .finish, .swap: .list
             case .dontSave: .finish
             default: .set
             }
@@ -97,7 +99,7 @@ struct WorkoutScreen: View {
         switch panel {
         case .finish, .dontSave: return true
         case .set, .words: return exercise == nil
-        case .list, .change: return false
+        case .list, .change, .swap: return false
         }
     }
 
@@ -120,12 +122,16 @@ struct WorkoutScreen: View {
         switch panel {
         case .list:
             OverviewScreen(training: training, workout: workout, open: $open) { button, slot in
+                if button == .swap {
+                    panel = .swap(slot: slot)
+                    return
+                }
                 guard act({ try $0.press(button, slot: slot) }) else { return }
                 switch button {
                 case .goTo, .skipWarmup: panel = .set
                 // He stays here, unless no set is left to do.
                 case .skip: if model.training?.session?.place == nil { panel = .finish }
-                case .undoSkip: break
+                case .swap, .undoSkip: break
                 }
             } close: {
                 panel = .set
@@ -139,6 +145,15 @@ struct WorkoutScreen: View {
                 if act({ try $0.change(step, weight: weight, reps: reps) }) { panel = panel.back }
             } undo: {
                 if act({ try $0.untick(step) }) { panel = panel.back }
+            }
+        case .swap(let slot):
+            SwapScreen(training: training, slot: slot) { id in
+                guard act({ try $0.swap(slot, to: id) }) else { return }
+                // What was turned on the set screen was for the other exercise.
+                dialed.start = nil
+                panel = .set
+            } back: {
+                panel = .list
             }
         case .words where exercise != nil:
             WordsScreen(exercise: exercise!, target: training.target(exercise!)) { panel = .set }

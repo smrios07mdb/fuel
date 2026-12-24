@@ -191,5 +191,8 @@ Claude chose these. He has not approved them.
 - Skip and Undo skip stay on the Workout screen, and the "Skipped" screen is gone.
 - "Undo set" moves him as rule 2 says, to the first set still to do.
 - "Skip warm-up" sits in the opened exercise.
+- The swap list ends with a "Back" button, so a swipe is not the only way out.
+- On a swapped set screen, a name too wide for one line drops to 17, the picture's size, before it takes two.
+- A swap made on the iPhone also shows the "SWAPPED" chip on the watch.
 - Delete leaves a set that was done before Start.
 - "Don't save" asks "Delete this workout?" when there are done sets and none to delete, and does not ask when no set is done.
