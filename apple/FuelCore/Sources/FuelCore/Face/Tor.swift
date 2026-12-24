@@ -11,6 +11,11 @@ public struct Tor: Equatable, Sendable {
         case old, noScore
     }
 
+    /// A place in the box, from its top left. A type of its own, as CGPoint holds Floats on the 32-bit watch.
+    public struct Point: Equatable, Sendable {
+        public let x, y: Double
+    }
+
     public static let box = 56.0
     /// The width of the line round an old score or none.
     public static let line = 1.4
@@ -40,13 +45,13 @@ public struct Tor: Equatable, Sendable {
 
     /// The corners of the soft blob that is Tor's body, clockwise from the right. `inset` pulls it in, so that a line
     /// round it stays inside the circle.
-    public static func outline(inset: Double = 0) -> [CGPoint] {
+    public static func outline(inset: Double = 0) -> [Point] {
         let centre = box / 2
         let seed = 0.6
         return (0..<72).map { i in
             let turn = 2 * Double.pi * Double(i) / 72
             let radius = 26.2 - inset + 1.1 * sin(3 * turn + seed) + 0.6 * sin(5 * turn + 2 * seed)
-            return CGPoint(x: centre + radius * cos(turn), y: centre + radius * sin(turn))
+            return Point(x: centre + radius * cos(turn), y: centre + radius * sin(turn))
         }
     }
 }

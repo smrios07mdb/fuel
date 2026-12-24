@@ -105,7 +105,7 @@ private struct TorShape: Shape {
 
     func path(in rect: CGRect) -> Path {
         var path = Path()
-        path.addLines(Tor.outline(inset: inset))
+        path.addLines(Tor.outline(inset: inset).map { CGPoint(x: $0.x, y: $0.y) })
         path.closeSubpath()
         let unit = min(rect.width, rect.height) / Tor.box
         let middle = unit * Tor.box / 2

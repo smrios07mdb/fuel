@@ -54,7 +54,7 @@ private func tor(_ value: Double?, _ band: String? = nil, day: String = "2030-01
     }
 
     /// The farthest a corner is from the middle.
-    private func reach(_ points: [CGPoint]) -> Double {
+    private func reach(_ points: [Tor.Point]) -> Double {
         points.map { hypot($0.x - Tor.box / 2, $0.y - Tor.box / 2) }.max() ?? 0
     }
 
