@@ -4595,16 +4595,36 @@ test('docs/today-health.md says what Today shows with no score, and that the Sho
   assert.match(states, /The Show Body switch goes away/);
 });
 
-test('the set checks in the Train picture are 44 points, the least for a thing to tap', () => {
+let todayPictures;
+function drawTodayHealth() {
+  if (todayPictures) return todayPictures;
   const dir = mkdtempSync(join(tmpdir(), 'today-health-'));
   try {
     execFileSync('python3', ['-B', fileURLToPath(new URL('../docs/today-health/source/gen.py', import.meta.url))], { cwd: dir });
-    const train = readFileSync(join(dir, 'train.html'), 'utf8');
-    const checks = [...train.matchAll(/<span class="rb(?: lime)?" style="([^"]*)"/g)].map(m => m[1]);
-    assert.equal(checks.length, 2);
-    for (const style of checks) assert.doesNotMatch(style, /width|height/);
-    assert.match(train, /\.rb\{[^}]*width:44px;height:44px/);
+    todayPictures = Object.fromEntries(['today', 'train'].map(n => [n, readFileSync(join(dir, n + '.html'), 'utf8')]));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+  return todayPictures;
+}
+
+test('the set checks in the Train picture are 44 points, the least for a thing to tap', () => {
+  const { train } = drawTodayHealth();
+  const checks = [...train.matchAll(/<span class="rb(?: lime)?" style="([^"]*)"/g)].map(m => m[1]);
+  assert.equal(checks.length, 2);
+  for (const style of checks) assert.doesNotMatch(style, /width|height/);
+  assert.match(train, /\.rb\{[^}]*width:44px;height:44px/);
+});
+
+test('the Today picture’s heading keeps only food eaten off Today, as docs/today-health.md does', () => {
+  const { today } = drawTodayHealth();
+  assert.doesNotMatch(today, /No kcal, protein or meals/);
+  assert.match(today, /No food eaten is here any more/);
+});
+
+test('docs/today-health.md says what the watch shows before Apple Health is connected, now that Show Body goes', () => {
+  const watch = todaySection('Watch');
+  for (const words of ['`off` mark now means just that: Apple Health is not connected', '"No scores yet"',
+    '"Connect Apple Health on your iPhone."', '`BodyFace.swift`']) assert.ok(watch.includes(words), words);
+  assert.match(watch, /`docs\/watch-sync\.md` must .*`off` its new meaning/);
 });

@@ -157,7 +157,9 @@ Light look. These go with the simpler workout flows Sergio liked on Dec 24.
 - The note screen shows the whole note and "Change it on the iPhone."
 - Body shows the Load circle with the aim bracket, Sleep and Ready beside it, and "Load 3.4. Aim 11.5 to 14.5."
 
-`docs/watch-sync.md` must gain the note and the aim before either is built.
+Before Apple Health is connected on the iPhone, the watch gets no scores. The pack's `off` mark now means just that: Apple Health is not connected. The watch then says "No scores yet" and "Connect Apple Health on your iPhone." These replace "Scores are off" and "Turn on Show Body on your iPhone." in `BodyFace.swift`, and change when the Show Body switch goes.
+
+`docs/watch-sync.md` must gain the note and the aim before either is built. It must also give `off` its new meaning before the switch goes.
 
 ## iPad and the website
 
@@ -186,7 +188,7 @@ He approved the pictures as a whole. Ask before building anything here that turn
 
 - which six readings show first on Today;
 - the words of each message, and the hour "evening" starts;
-- what Today says and shows when a score is missing;
+- what Today and the watch say and show when a score is missing;
 - that the "things to check" line is now a count on the gear;
 - that the website opens on Foods;
 - that carbs, fat and the training day or rest day choice sit behind one row on Foods.

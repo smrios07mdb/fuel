@@ -323,7 +323,7 @@ def kit():
 def cell(t, s, x, fr=True): return '<div><p class="cap"><b>%s</b>%s</p>%s</div>' % (t, s, '<div class="ph">%s</div>' % x if fr else x)
 def board(t, s, cs): return '<div class="board"><h2>%s</h2><p>%s</p><div class="line">%s</div></div>' % (t, s, ''.join(cs))
 B = {
- 'today': board('Today is only your health', 'Made-up numbers. No kcal, protein or meals here any more: they live behind Foods. Today takes the place of the Body tab.',
+ 'today': board('Today is only your health', 'Made-up numbers. No food eaten is here any more: that is behind Foods. Today takes the place of the Body tab.',
     [cell('Morning', 'One message, one button', today('morning')), cell('After training', 'The button opens Foods', today('after')), cell('Evening', 'Nothing to press', today('evening'))]),
  'foods': board('Foods holds everything about food', 'Made-up numbers. What is left, today&rsquo;s meals, what fits, paste and copy. The plus button still adds from any screen.',
     [cell('Foods, on Today', 'Saved foods is the other half of the switch', FOODS), cell('The plus button', 'Four things you can add', PLUSSHEET)]),
