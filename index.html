@@ -3117,7 +3117,7 @@ function healthCell(n,now){
   const tone=n.tone==='good'?' lime':n.tone==='look'?' sun':'';
   const chip=value==null?'':word?`<span class="chip${tone}">${diff?arrow(diff>0):''}${word}</span>`:usual==null?'<span class="chip">No usual yet</span>':'';
   return `<div class="mc"><div class="t">${ficon(icon,'pinkt')}<span>${name}</span></div><p><b>${value==null?NONE:show(value)}</b>${value==null?'':` <span class="u">${cap}</span>`}</p>${
-    n.daily?'<p class="u">Apple’s value for the day</p>':''}${chip&&`<p>${chip}</p>`}</div>`;
+    n.daily?'<p>Apple’s value for the day</p>':''}${chip&&`<p>${chip}</p>`}</div>`;
 }
 function healthCells(b,now){
   const list=bodyRows().map(id=>b.numbers.find(n=>n.id===id)).filter(Boolean);
@@ -4374,7 +4374,7 @@ const A={
   },
   reopen(){
     load();if(unopened)return toast('Still could not be opened.');
-    rest=restLoad();render();offerSnapshot();addWaiting();sendPack();askHealth();writeHealth(true);
+    rest=restLoad();render();offerSnapshot();addWaiting();sendPack();askHealth();writeHealth(true);askBody();
   },
   retry(){
     if(save()){render();done('Saved')}

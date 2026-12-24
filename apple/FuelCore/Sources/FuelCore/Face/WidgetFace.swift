@@ -136,7 +136,7 @@ public struct WidgetFace: Equatable, Sendable {
             case .go, .easeOff: inside ? .proud : .awake
             }
 
-        noScore = record?.scores == false ? "Scores are off" : ready.old ? "Old score" : "No score yet"
+        noScore = record?.scores == false ? "No scores yet" : ready.old ? "Old score" : "No score yet"
 
         let food = record?.food
         let now = food.flatMap { $0.day == today ? $0 : nil }

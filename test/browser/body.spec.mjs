@@ -50,7 +50,14 @@ test('a resting heart rate that is Apple’s value for the day says so', async (
     return { ...day, numbers: mark(day.numbers), parts: mark(day.parts) };
   };
   const { page } = await openBody(context, daily);
-  await expect(page.locator('.mc').nth(1)).toContainText('Apple’s value for the day');
+  const cell = page.locator('.mc').nth(1), said = cell.getByText('Apple’s value for the day');
+  await expect(said).toHaveCSS('font-size', '16px'); // read, so the text size, not the unit's
+  for (const width of [390, 375]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await cell.evaluate(c => [...c.querySelectorAll('*')].every(e => e.getBoundingClientRect().right <= c.getBoundingClientRect().right + 0.5)), `${width} wide`).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width} wide`).toBe(true);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: circle }).click();
   await expect(app(page)).toContainText('resting heart rate is Apple’s value for the day. It can still change today.');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

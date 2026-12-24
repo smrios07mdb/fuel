@@ -4575,6 +4575,21 @@ test('with no readings yet, Today stays and says to wear the watch', async () =>
   assert.equal(app.run('ui.tab'), 'today');
 });
 
+test('after Try again opens the data, Today asks for the day', async () => {
+  const kept = new Map(), phone = bodyPhone();
+  let locked = true;
+  const files = {
+    getItem: k => { if (locked && k === 'fuel.v1') throw new Error('locked'); return kept.get(k) ?? null; },
+    setItem: (k, v) => kept.set(k, v), removeItem: k => kept.delete(k),
+  };
+  const app = openApp(bodyStorage(), undefined, files, undefined, phone);
+  assert.match(app.screen(), /mTOR did not open/);
+  assert.deepEqual(phone.asked, []);
+  locked = false;
+  await app.tap('reopen');
+  assert.deepEqual(phone.asked, [app.run('today()')]);
+});
+
 test('without Apple Health, Today asks to connect it', async () => {
   const { app, phone } = made(memoryStorage());
   atHour(app, 9); // before breakfast is due

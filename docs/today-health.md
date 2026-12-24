@@ -82,7 +82,7 @@ One rule picks it. It never comes from a language model.
 
 #### The exact rules
 
-**Evening starts at 7:00 PM**, by the phone's clock. Sergio chose the hour on Dec 24, 2026, and saw the lines below.
+**Evening starts at 7:00 PM**, by the phone's clock. Sergio chose the hour on Dec 24, 2026. The same day he asked for "ATP" in place of "Ready". Asked again that day, with the message lines below written out, he answered "Confirm both": the lines and the 7 PM start.
 
 What the words below mean:
 
@@ -210,7 +210,6 @@ Before Apple Health is connected on the iPhone, the watch gets no scores. The pa
 He approved the pictures as a whole. Ask before building anything here that turns out to matter:
 
 - which six readings show first on Today;
-- the words of each message, and the hour "evening" starts;
 - what Today and the watch say and show when a score is missing;
 - that the "things to check" line is now a count on the gear;
 - that the website opens on Foods;
