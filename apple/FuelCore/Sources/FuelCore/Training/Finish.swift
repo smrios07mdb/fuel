@@ -19,9 +19,6 @@ extension WorkoutStore {
     /// A set ticked this long after the last one is another workout, as on the phone.
     static let sameWorkout: Int64 = 4 * 3_600_000
 
-    /// The workout's id in Health. The phone's copy of a workout has another, so neither can touch the other's.
-    static func healthID(_ session: Session) -> String { "watch-workout.\(session.id)" }
-
     /// When it ended: now, or its last set when that is over 4 hours ago and he forgot to end it.
     func endTime(_ now: Date) -> Int64 {
         guard let session, let start = session.start else { return now.milliseconds }
@@ -65,7 +62,7 @@ extension WorkoutStore {
         session.saving = end
         try replace(session)
 
-        let id = Self.healthID(session)
+        let id = session.healthID
         if !session.inHealth {
             if skipHealth {
                 session.inHealth = (try? await health.holds(id)) ?? false

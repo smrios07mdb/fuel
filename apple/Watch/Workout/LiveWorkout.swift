@@ -20,6 +20,8 @@ final class LiveWorkout: NSObject {
     @ObservationIgnored private var id: String?
     @ObservationIgnored private var starting: Task<Void, Never>?
     @ObservationIgnored private var collected = false
+    /// True once the live session's own workout is in Health.
+    @ObservationIgnored private var written = false
 
     private static let beats = HKUnit.count().unitDivided(by: .minute())
 
@@ -55,8 +57,8 @@ final class LiveWorkout: NSObject {
                     return
                 }
                 // Of a workout this app no longer has.
-                running.end()
                 builder.discardWorkout()
+                running.end()
             }
             do {
                 let session = try HKWorkoutSession(healthStore: store, configuration: Self.configuration)
@@ -77,8 +79,8 @@ final class LiveWorkout: NSObject {
         guard id == nil, HKHealthStore.isHealthDataAvailable(), allowed else { return }
         starting = Task {
             guard let running = try? await store.recoverActiveWorkoutSession() else { return }
-            running.end()
             running.associatedWorkoutBuilder().discardWorkout()
+            running.end()
         }
     }
 
@@ -98,21 +100,22 @@ final class LiveWorkout: NSObject {
     }
 
     private func take(_ session: HKWorkoutSession, _ builder: HKLiveWorkoutBuilder) {
-        (self.session, self.builder, collected) = (session, builder, false)
+        (self.session, self.builder, collected, written) = (session, builder, false, false)
         session.delegate = self
         builder.delegate = self
         builder.dataSource = HKLiveWorkoutDataSource(healthStore: store, workoutConfiguration: Self.configuration)
         state = .running
     }
 
+    /// Health saves the workout of a session that ends, unless it was thrown away before that.
     private func drop() {
+        if !written { builder?.discardWorkout() }
         session?.end()
-        builder?.discardWorkout()
         clear()
     }
 
     private func clear() {
-        (session, builder, state, collected) = (nil, nil, .none, false)
+        (session, builder, state, collected, written) = (nil, nil, .none, false, false)
         (heart, averageHeart, kcal) = (nil, nil, nil)
     }
 
@@ -156,6 +159,7 @@ extension LiveWorkout: WorkoutHealth {
                 collected = true
             }
             _ = try await builder.finishWorkout()
+            written = true
             session.end()
         } else {
             // The session was lost, such as by a restart of the watch: the workout itself is still written.
@@ -169,9 +173,10 @@ extension LiveWorkout: WorkoutHealth {
     }
 
     /// The workout is over. Its numbers go once the Done screen closes, with `discard`.
-    func finished(inHealth: Bool) {
+    /// A live workout that is not the one saved is thrown away, or Health would keep it as a second one.
+    func finished() {
+        if !written { builder?.discardWorkout() }
         session?.end()
-        if !inHealth { builder?.discardWorkout() }
         (session, builder, state) = (nil, nil, .none)
     }
 }

@@ -38,6 +38,10 @@ public final class WorkoutStore {
         var inHealth = false
         /// When a set was last logged. The entries cannot tell: they go some days after the phone has them.
         var lastSet: Int64?
+
+        /// The workout's id in Health, for the live session and for the save: with two ids Health would get two
+        /// workouts. The phone's copy of a workout has another, so neither can touch the other's.
+        public var healthID: String { "watch-workout.\(id)" }
     }
 
     public let watch: WatchStore
