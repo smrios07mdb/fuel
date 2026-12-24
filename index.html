@@ -179,6 +179,54 @@ h1{font-size:var(--f-big);line-height:1.05;margin:0}
 .note.bad{background:var(--coral-tint)}
 .note.under{margin-top:12px}
 
+/* Foods, Today and the plus sheet, under .reads, follow the reading rules in docs/look.md */
+.foodtop p{margin:0;color:var(--muted)}
+.seg.fview{margin-bottom:16px}
+.seg.fview button{font-size:var(--f-text);font-weight:700}
+.reads{display:flex;flex-direction:column;gap:16px;line-height:1.35}
+.reads h2{display:flex;align-items:center;min-height:var(--tap);margin:0;font-size:var(--f-title);line-height:1.2}
+.reads .card{padding:6px 16px}
+.reads .card.figs{padding:16px}
+.reads .row{gap:12px;min-height:64px;padding:10px 0;border-top:2px solid var(--violet-tint)}
+.reads .card>.row:first-child{border-top:0}
+.reads .row .nm{font-weight:700}
+.reads .row .nm small{font-size:var(--f-text);margin-top:2px}
+.reads .row .k small,.reads .u{font-family:var(--sans);font-size:var(--f-note);font-weight:500;letter-spacing:0}
+.reads .row svg.chev{width:18px;height:18px}
+svg.chev,.foodtop .btn svg{fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.foodtop .btn svg{width:18px;height:18px}
+.reads .row[aria-expanded=true] .chev{transform:rotate(90deg)}
+.reads .row.split{padding:0;gap:12px}
+.reads .row.split .main{min-height:64px;padding:10px 0}
+.reads .row.rm{justify-content:center;min-height:var(--tap);font-size:var(--f-text)}
+.reads .row.sub{padding-left:16px}
+.reads .chip,.foodtop .chip{font-family:var(--sans);font-size:var(--f-note);font-weight:700}
+.reads .seg button,.reads .note,.reads .btn.sm{font-size:var(--f-text)}
+.reads .q{margin-right:0}
+.mealin{padding-left:52px}
+.fig{display:block;font-family:var(--sans);font-weight:700}
+.fig b{font-family:var(--display);font-weight:800;font-size:var(--f-big);line-height:1.05;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.figs p{margin:0;color:var(--muted)}
+.figs hr{margin:14px 0 12px;border:0;border-top:2px solid var(--violet-tint)}
+.figs>.row{min-height:var(--tap);margin-top:12px;padding:6px 0 0}
+/* the striped bar: what was eaten, and coral once it is over */
+.mito{height:20px;margin:10px 0 6px;border:var(--line);border-radius:var(--r-pill);background:var(--card);overflow:hidden}
+.mito i{display:block;height:100%;border-right:var(--line);background:repeating-linear-gradient(115deg,var(--aqua) 0 7px,var(--ink) 7px 8.5px)}
+.mito i.over{background:repeating-linear-gradient(115deg,var(--coral) 0 7px,var(--ink) 7px 8.5px)}
+/* the chain of beads: one bead is 10 g of protein */
+.beads{position:relative;display:flex;justify-content:space-between;align-items:center;margin:12px 0 8px}
+.beads::before{content:'';position:absolute;left:4px;right:4px;top:50%;margin-top:-1px;border-top:var(--line)}
+.beads i{position:relative;flex:0 1 15px;min-width:0;aspect-ratio:1;border:var(--line);border-radius:50%;background:var(--lime)}
+.beads i.no{background:var(--card);border-style:dashed}
+.macro{padding:10px 0 0}
+.macro .two{display:flex;justify-content:space-between;gap:12px;margin-bottom:6px;color:var(--ink)}
+.macro .meter{margin-bottom:6px}
+.figs .seg{margin-top:12px}
+.find{display:flex;align-items:center;gap:10px;height:var(--field);padding:0 14px;background:var(--card);border:var(--line);border-radius:var(--r-field)}
+.find:focus-within{outline:var(--line);outline-offset:2px}
+.find svg{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.find input{flex:1;min-width:0;height:var(--tap);padding:0;border:0;outline:0;background:none}
+
 /* meal slots and rows */
 .quick{margin-bottom:16px}
 .slot{margin-bottom:16px}
@@ -446,6 +494,7 @@ body.hasbody nav button[data-t=body]{display:flex}
 .bi b{font-family:var(--display);font-size:var(--f-text)}
 .pinkt{background:var(--pink-tint)}
 .aquat{background:var(--aqua-tint)}
+.vtint{background:var(--violet-tint)}
 .limeg{background:var(--lime)}
 .numedit{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:var(--dash)}
 .note+.numedit{border-top:0}
@@ -528,7 +577,7 @@ body.barred #sheet{max-height:calc(92vh - var(--bar,0px))}
 <nav><div>
   <button data-a="tab" data-t="today"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></span>Today<i id="nb" class="chip sun"></i></button>
   <button data-a="tab" data-t="foods"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16a8 8 0 0 1-16 0zM9 8c0-1.6 1.2-2 1.2-3.6M14 8c0-1.6 1.2-2 1.2-3.6"/></svg></span>Foods</button>
-  <button class="btn fab" data-a="navAdd" aria-label="Log food"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button class="btn fab" data-a="navAdd" aria-label="Add"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
   <button data-a="tab" data-t="train"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12"/></svg></span>Train</button>
   <button data-a="tab" data-t="body"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l2-6 4 12 2-6h7"/></svg></span>Body</button>
   <button data-a="tab" data-t="progress"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17l5-5 4 3 7-8M15 7h5v5"/></svg></span>Progress</button>
@@ -691,7 +740,7 @@ function showBar(){ // stays until a save works, or the unreadable data is dealt
 }
 const done=(msg,undo)=>{if(save.ok!==false)toast(msg,undo)}; // "it worked" messages: never over a failed save
 const monday=k=>addDays(k,-((parseD(k).getDay()+6)%7));
-const ui={tab:'today',date:today(),now:today(),seg:'foods',q:'',range:90,week:monday(today()),gen:false};
+const ui={tab:'today',date:today(),now:today(),seg:'foods',fv:'today',meal:null,cf:false,q:'',range:90,week:monday(today()),gen:false};
 /* midnight. ui.now is the day the app last saw: a screen that was on it moves to the new one, and a past day chosen by hand stays.
    A sheet open at that moment redraws its date (ui.redate), and what it then saves to the new day says so (ui.crossed). */
 function rollDay(){
@@ -699,7 +748,7 @@ function rollDay(){
   ui.now=now;if(ui.date===was)ui.date=now;
   queuePack(); // the pack's totals are for one day
   if(document.body.classList.contains('sheet')){ui.crossed=true;if(ui.redate)ui.redate(was)}
-  if(ui.tab==='today')render(); // other tabs redraw when opened: a redraw now could drop half-typed text
+  if(ui.tab==='today'||ui.tab==='foods'&&ui.fv==='today')render(); // other screens redraw when opened: a redraw now could drop half-typed text
   if(ui.tab==='body'){render();askBodyTab()} // nothing is typed there
 }
 const savedMsg=(k,msg)=>ui.crossed&&k===today()?'Saved to '+niceDate(k):msg;
@@ -824,8 +873,30 @@ function usualMeals(slot){ // saved meals logged in this slot in the last 30 day
 }
 function lastSlot(slot,before){ // most recent earlier day with something logged in this slot
   const ks=Object.keys(S.log).filter(k=>k<before).sort();
-  for(let i=ks.length-1;i>=0;i--){const es=entries(ks[i]).filter(e=>e.slot===slot);if(es.length){const names=[...new Set(es.map(e=>e.group||e.name))];return {k:ks[i],kcal:sum(es).kcal,label:names.slice(0,2).join(', ')+(names.length>2?' +'+(names.length-2):'')}}}
+  for(let i=ks.length-1;i>=0;i--){const es=entries(ks[i]).filter(e=>e.slot===slot);if(es.length)return {k:ks[i],kcal:sum(es).kcal,label:slotLabel(es)}}
   return null;
+}
+/* a meal in a few words: saved meals by name, other foods by theirs */
+const slotLabel=es=>{const n=[...new Set(es.map(e=>e.group||e.name))];return n.slice(0,2).join(', ')+(n.length>2?' +'+(n.length-2):'')};
+/* what a meal usually is: the saved meal or food logged there on the most days of the last 30, and on 2 at least */
+function usualName(slot){
+  const from=addDays(today(),-30),cnt=new Map();
+  for(const k of Object.keys(S.log).filter(k=>k>=from).sort().reverse()) // newest first: a tie goes to the latest
+    for(const n of new Set(entries(k).filter(e=>e.slot===slot).map(e=>e.group||e.name)))cnt.set(n,(cnt.get(n)||0)+1);
+  const top=[...cnt].sort((a,b)=>b[1]-a[1])[0];
+  return top&&top[1]>1?top[0]:'';
+}
+/* the next meal to eat on day k: the first one not eaten or skipped from now on, else the first such one. null with none */
+function nextMeal(k){
+  const skip=(S.log[k]||{}).skip||[],open=BY_TIME.filter(s=>!skip.includes(s)&&!entries(k).some(e=>e.slot===s));
+  const from=k===today()?BY_TIME.indexOf(slotNow()):0;
+  return open.find(s=>BY_TIME.indexOf(s)>=from)||open[0]||null;
+}
+/* the meal that Fits what is left and the plus sheet add to today: the next one, never one whose time has passed.
+   After 22:00 that is Snacks, as on Today */
+function addSlot(){
+  const now=slotNow(),next=nextMeal(today());
+  return next&&new Date().getHours()<22&&BY_TIME.indexOf(next)>=BY_TIME.indexOf(now)?next:now;
 }
 function kcalByFood(days){const from=addDays(today(),-days+1),m={};for(const k of Object.keys(S.log))if(k>=from)for(const e of entries(k))m[e.foodId]=(m[e.foodId]||0)+e.kcal;return m}
 function genericFoods(){const m=kcalByFood(30);return S.foods.filter(isEst).sort((a,b)=>(m[b.id]||0)-(m[a.id]||0)||a.name.localeCompare(b.name))}
@@ -1140,6 +1211,7 @@ function writeHTML(){ // on Settings, Apple Health, once connected
 /* paste log: one food per line, slot | name | amount | kcal=N p=N c=N f=N (macros are for the amount eaten) */
 const SLOT_ALIAS={b:'Breakfast',breakfast:'Breakfast',l:'Lunch',lunch:'Lunch',d:'Dinner',dinner:'Dinner',s:'Snacks',snack:'Snacks',snacks:'Snacks'};
 const slotNow=()=>{const h=new Date().getHours();return h<11?'Breakfast':h<15?'Lunch':h<17?'Snacks':h<22?'Dinner':'Snacks'};
+const BY_TIME=['Breakfast','Lunch','Snacks','Dinner']; // the order of the day, as Foods lists the meals
 const isEst=f=>f.src==='seed'||f.src==='est';
 const toks=s=>String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9%]+/g,' ').trim().split(' ').filter(Boolean).map(w=>w.length>3&&w.endsWith('s')?w.slice(0,-1):w);
 function findByName(list,name,fuzzy){ // exact first; then a single item whose words contain (or are contained in) the pasted words
@@ -2398,14 +2470,85 @@ function foodsList(){
   if(ui.seg==='foods'){const fs=(ui.gen?genericFoods():S.foods.slice().sort((a,b)=>a.name.localeCompare(b.name))).filter(f=>match(f.name,q));return fs.length?fs.map(f=>foodRow(f,'editFood')).join(''):'<div class="empty">No foods match.</div>'}
   const ms=S.meals.filter(m=>match(m.name,q));return ms.length?ms.map(m=>mealRow(m,'editMeal')).join(''):'<div class="empty">No meals yet.</div>';
 }
+/* Foods (docs/today-health.md): a switch between the day's food and the saved foods */
 function vFoods(){
+  const saved=ui.fv==='saved',k=ui.date,d=S.log[k]||{};
+  const nav=(n,label,sign)=>`<button class="btn round" data-a="day" data-n="${n}" aria-label="${label}">${sign}</button>`;
+  const half=(v,l)=>`<button data-a="foodsView" data-v="${v}" class="${(v==='saved')===saved?'on':''}" aria-pressed="${(v==='saved')===saved}">${l}</button>`;
+  return `<div class="top foodtop"><div><h1>Foods</h1>${saved?'':`<p>${niceDate(k)}${d.complete?' · <span class="chip lime">complete</span>':''}</p>`}</div>${saved?'':`<div class="datenav">${nav(-1,'Previous day',BACK)}${k===today()?'':nav(1,'Next day',CHEV.replace(' class="chev"',''))}</div>`}</div>
+  <div class="seg fview" role="group" aria-label="Foods">${half('today','Today')}${half('saved','Saved foods')}</div>${saved?savedFoods():foodDay(k)}`;
+}
+/* the icons of docs/today-health that Body does not have */
+const FOOD_ICONS={
+ weight:'<circle cx="16" cy="15" r="11" style="fill:var(--white)" class="k"/><circle cx="16" cy="15" r="7.500" style="fill:var(--violet-tint)" class="k"/><circle cx="18.500" cy="13" r="2.200" style="fill:var(--pink)" class="k"/><path d="M8 29.500h16" fill="none" class="k"/>',
+ paste:'<rect x="6" y="6" width="20" height="23" rx="4" style="fill:var(--white)" class="k"/><rect x="11" y="3" width="10" height="6" rx="3" style="fill:var(--aqua)" class="k"/><path d="M11 15h10M11 20h10M11 25h6" fill="none" class="k"/>',
+ copy:'<circle cx="11" cy="16" r="8" style="fill:var(--lime)" class="k"/><circle cx="21" cy="16" r="8" style="fill:var(--lime)" class="k"/><circle cx="10" cy="16" r="2" style="fill:var(--ink)"/><circle cx="22" cy="16" r="2" style="fill:var(--ink)"/>',
+ week:'<path d="M3 24h26" fill="none" class="k"/><circle cx="8" cy="15" r="4" style="fill:var(--lime)" class="k"/><circle cx="16" cy="15" r="4" style="fill:var(--lime)" class="k"/><circle cx="24" cy="15" r="4" style="fill:var(--white)" class="k"/>',
+ done:'<path d="M7 17l6 6 12-13" fill="none" style="stroke:var(--ink)" stroke-width="3.500" stroke-linecap="round" stroke-linejoin="round"/>'
+};
+const ficon=(k,bg)=>`<span class="bi sm ${bg}" aria-hidden="true"><svg viewBox="0 0 32 32">${FOOD_ICONS[k]||BODY_ICONS[k]}</svg></span>`;
+/* gen.py's chevron, on the rows and the day arrows of Foods */
+const CHEV='<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
+const BACK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
+/* a row that does or opens one thing */
+const linkRow=(icon,name,act,sub)=>`<button class="row" ${act}>${icon}<span class="nm">${name}${sub?`<small>${sub}</small>`:''}</span>${CHEV}</button>`;
+/* what was eaten and what is left on day k */
+function foodFigs(k){
+  const t=sum(entries(k)),T=targetsOn(k),left=r0(T.kcal)-r0(t.kcal),pl=r0(T.p)-r0(t.p),part=T.kcal?clamp(t.kcal/T.kcal*100,0,100):0;
+  const beads=Math.ceil(r0(T.p)/10),full=pl<=0?beads:Math.min(beads,Math.floor(r0(t.p)/10));
+  const macro=(name,v,tg)=>{const l=r0(tg)-r0(v);return `<div class="macro"><p class="two"><b>${name}</b><span>${fmt(Math.abs(l))} g ${l<0?'over':'left'}</span></p><div class="meter"><i${l<0?' class="over"':''} style="width:${tg?clamp(v/tg*100,0,100):0}%"></i></div><p>${fmt(v)} of ${fmt(tg)} g eaten</p></div>`};
+  let more='';
+  if(ui.cf){
+    more=macro('Carbs',t.c,T.c)+macro('Fat',t.f,T.f);
+    if(T.trainOn){const on=isTraining(k),b=(v,l,is)=>`<button data-a="dayKind" data-v="${v}" class="${is?'on':''}" aria-pressed="${is}">${l}</button>`;
+      more+=`<div class="seg" role="group" aria-label="Kind of day">${b('train','Training day',on)}${b('rest','Rest day',!on)}</div>`}
+  }
+  return `<div class="card figs" id="ffigs"><span class="fig"><b>${fmt(Math.abs(left))}</b> kcal ${left<0?'over':'left'}</span>
+  <div class="mito" aria-hidden="true">${part?`<i${left<0?' class="over"':''} style="width:${part}%"></i>`:''}</div>
+  <p>${fmt(t.kcal)} of ${fmt(T.kcal)} kcal eaten${T.trainOn?(isTraining(k)?'. Training day target':'. Rest day target'):''}</p><hr>
+  <span class="fig"><b>${fmt(Math.abs(pl))}</b> g protein ${pl<0?'over':'left'}</span>
+  <div class="beads" aria-hidden="true">${Array.from({length:beads},(_,i)=>`<i${i<full?'':' class="no"'}></i>`).join('')}</div>
+  <p>${fmt(t.p)} of ${fmt(T.p)} g eaten. One bead is 10 g.</p>
+  <button class="row" data-a="carbsFat" aria-expanded="${ui.cf}"><span class="nm">Carbs and fat</span>${CHEV}</button>${more}</div>`;
+}
+/* one row for each meal. An eaten one opens to what is in it, and next is the one with the filled button */
+function foodMeals(k){
+  const all=entries(k),d=S.log[k]||{},next=d.complete?null:nextMeal(k),icon=ficon('eat','aquat');
+  const meal=s=>{
+    const es=all.filter(e=>e.slot===s);
+    if(es.length){const open=ui.meal===s;
+      return `<button class="row meal" data-a="mealOpen" data-slot="${s}" aria-expanded="${open}">${icon}<span class="nm">${s}<small>${esc(slotLabel(es))}</small></span><span class="k">${fmt(sum(es).kcal)} <span class="u">kcal</span></span>${CHEV}</button>${open?`<div class="mealin">${slotRows(k,s,es)}<button class="row rm" data-a="addMeal" data-slot="${s}">Add to ${s}</button></div>`:''}`}
+    const usual=(d.skip||[]).includes(s)?'':usualName(s);
+    const sub=(d.skip||[]).includes(s)?'Skipped':usual?'Usually '+esc(/^.[a-z ]/.test(usual)?usual[0].toLowerCase()+usual.slice(1):usual):'';
+    return `<div class="row meal">${icon}<span class="nm">${s}${sub?`<small>${sub}</small>`:''}</span><button class="btn${s===next?' pri':''}" data-a="addMeal" data-slot="${s}" aria-label="Add to ${s}">Add</button></div>`;
+  };
+  return `<div><h2>${k===today()?'Today’s meals':'Meals'}</h2><div class="card" id="fmeals">${BY_TIME.map(meal).join('')}</div></div>`;
+}
+/* the recent foods and saved meals that fit what is left today, as on Today */
+function foodFits(k){
+  const d=S.log[k]||{};if(k!==today()||d.complete||!entries(k).length)return '';
+  const r=fits(k);if(r.L<50)return '';
+  const slot=addSlot();
+  const row=o=>{
+    const nm=esc(o.m?o.m.name:o.f.name),key=(o.m?`data-m="${esc(o.m.id)}" data-s="${o.scale}"`:`data-f="${esc(o.f.id)}" data-g="${o.g}"`)+` data-slot="${slot}"`;
+    return `<div class="row split"><button class="main" data-a="fitOpen" ${key}><span class="nm">${nm}<small>${o.m&&o.scale!==1?'Half: ':''}${fmt(o.kcal)} kcal, ${r0(o.p)} g protein</small></span></button><button class="btn" data-a="fitAdd" ${key} aria-label="Add ${nm} to ${slot}">Add</button></div>`;
+  };
+  return `<div id="ffits"><h2>Fits what is left</h2><div class="card">${r.out.length?r.out.map(row).join(''):'<div class="empty">Nothing in your recent foods or meals fits.</div>'}</div>
+  ${r.P*4>r.L?`<p class="note warn under">The protein gap alone is ${fmt(r.P*4)} kcal, more than the ${fmt(r.L)} kcal left.</p>`:''}</div>`;
+}
+function foodDay(k){
+  const d=S.log[k]||{};
+  return `<div class="reads">${foodFigs(k)}${foodMeals(k)}${foodFits(k)}
+  <div class="card" id="fquick">${linkRow(ficon('paste','aquat'),'Paste a meal','data-a="paste"')}${linkRow(ficon('copy','aquat'),'Copy last day','data-a="copyPrev"')}${linkRow(ficon('week','vtint'),'Usual days','data-a="days"')}${d.complete||entries(k).length?linkRow(ficon('done',d.complete?'limeg':'vtint'),d.complete?'Day is complete. Tap to reopen':'Mark day complete',`data-a="complete" aria-pressed="${!!d.complete}"`):''}</div></div>`;
+}
+function savedFoods(){
   const ng=S.foods.filter(isEst).length;if(!ng)ui.gen=false;
   const isF=ui.seg==='foods';
   const top=ui.gen&&isF?lead(plural(ng,'ingredient')+' with generic or estimated macros, most eaten first. Tap one to enter your label.',['Show all ingredients','data-a="gen"'])
     :isF&&ng?lead(`${ng} of ${plural(S.foods.length,'ingredient')} ${ng>1?'use':'uses'} generic or estimated macros.`,['Check them','data-a="gen"'])
     :isF?lead(plural(S.foods.length,'ingredient')+' saved.',['Add ingredient','data-a="newFood"'])
     :lead(plural(S.meals.length,'meal')+' saved.',['Add meal','data-a="newMeal"']);
-  return `<div class="top"><div><h1>Foods</h1></div></div>${top}
+  return `${top}
   <div class="stack"><div class="seg"><button data-a="seg" data-s="foods" class="${ui.seg==='foods'?'on':''}">Ingredients · ${S.foods.length}</button><button data-a="seg" data-s="meals" class="${ui.seg==='meals'?'on':''}">Meals · ${S.meals.length}</button></div>
   <label class="field"><span class="micro">Search ${isF?'ingredients':'meals'}</span><input class="inp txt" id="fq" value="${esc(ui.q)}" autocomplete="off"></label>
   ${isF?`<div class="btns">${ng?'<button class="btn sm" data-a="newFood">+ Ingredient</button>':''}<button class="btn sm" data-a="newRecipe">+ Recipe</button><button class="btn sm" data-a="usdaLib">Search USDA</button></div>`:''}
@@ -2519,7 +2662,7 @@ function weekNext(s){
   const open=s.logged.find(k=>k<today()&&!isComplete(k));
   if(open)return ['Open '+niceDate(open),`data-a="goDay" data-k="${open}"`];
   if(s.logged.length)return ['Copy week summary','data-a="copyWeek"'];
-  return s.all[0]<monday(today())?['Open '+niceDate(s.all[0]),`data-a="goDay" data-k="${s.all[0]}"`]:['Log food','data-a="navAdd"'];
+  return s.all[0]<monday(today())?['Open '+niceDate(s.all[0]),`data-a="goDay" data-k="${s.all[0]}"`]:['Log food','data-a="logNow"'];
 }
 function weekLead(){
   const s=weekStats(ui.week),range=shortDate(ui.week)+' to '+shortDate(s.all[6]);
@@ -3768,6 +3911,42 @@ function sheet(title,body,micro){
 function closeSheet(){dropReplace();if(deferred){deferred=false;setTimeout(addWaiting)}ui.redate=null;ui.crossed=false;document.body.classList.remove('sheet');$('#sheet').innerHTML=''}
 function toast(m,undo){const t=$('#toast');t.innerHTML='<span>'+esc(m)+'</span>'+(undo?'<button data-a="undo">Undo</button>':'');toast.undo=undo||null;t.classList.toggle('act',!!undo);t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>{t.classList.remove('on');toast.undo=null},undo?6000:Math.max(2200,m.length*70))}
 
+/* the plus sheet: search, then what can be added */
+function addRows(){
+  const k=ui.date,t=sum(entries(k)),T=targetsOn(k),kcal=r0(T.kcal)-r0(t.kcal),p=r0(T.p)-r0(t.p),w=latestWeight();
+  const protein=p>0?`${fmt(p)} g protein left`:'Protein target met';
+  const left=kcal<0?`${fmt(-kcal)} kcal over, ${protein}`:p>0?`${fmt(kcal)} kcal and ${protein}`:`${fmt(kcal)} kcal left. ${protein}`;
+  const ago=w?dayDiff(w.k,today()):0;
+  return linkRow(ficon('eat','aquat'),'Food for '+ctx.add.slot.toLowerCase(),'data-a="addFood"',left)
+    +linkRow(ficon('paste','aquat'),'Paste a meal','data-a="paste"')
+    +linkRow(ficon('copy','aquat'),'Copy last day','data-a="copyPrev"')
+    +linkRow(ficon('weight','pinkt'),'Weight',`data-a="weigh" data-k="${k}"`,w?`Last: ${r1(toDisp(w.kg))} ${wUnit()}, ${ago===0?'today':ago===1?'yesterday':shortDate(w.k)}`:'');
+}
+function openAdd(){
+  ctx.pick=null;ctx.add={slot:addSlot()};
+  sheet('Add',`<div class="stack"><label class="find"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></svg><input id="aq" placeholder="Search your foods" aria-label="Search your foods" autocomplete="off" enterkeyhint="search"></label>
+  <div class="reads"><div class="card" id="arows">${addRows()}</div></div><div class="reads" id="afound"></div></div>`);
+  ui.redate=()=>{$('#arows').innerHTML=addRows()};
+}
+/* what is typed swaps the four rows for what it finds, listed as the log sheet lists it. The field stays */
+function addSearch(q){
+  const found=$('#afound'),rows=$('#arows');
+  rows.hidden=!!q.trim();
+  if(!rows.hidden){ctx.pick=null;found.innerHTML='';return}
+  const slot=ctx.add.slot,t=usage(slot).length?'recent':'foods';
+  ctx.pick={mode:'log',slot,tab:t,first:t,q,usda:[],msg:'',repeat:true};
+  const l=pickerList();
+  found.innerHTML=`<h2>Add to ${slot}</h2><div class="card list" id="plist">${l}</div><div id="pfoot">${pickerFoot(l)}</div>`;
+}
+/* the log sheet for one meal, from Foods or the plus sheet. It offers to repeat the last one while the meal is empty */
+function openMealPicker(slot){openPicker('log',slot);ctx.pick.repeat=true;drawPicker()}
+function repeatRow(){
+  const p=ctx.pick,k=ui.date,rp=p.repeat&&!entries(k).some(e=>e.slot===p.slot)?lastSlot(p.slot,k):null;
+  if(!rp)return '';
+  const when=dayDiff(rp.k,k)===1?(k===today()?'yesterday':'previous day'):shortDate(rp.k);
+  return `<div class="reads"><div class="card"><div class="row"><span class="nm">Repeat ${when}<small>${esc(rp.label)}, ${fmt(rp.kcal)} kcal</small></span><button class="btn" data-a="copySlot" data-slot="${p.slot}" data-k="${rp.k}" aria-label="Repeat ${when}">Add</button></div></div></div>`;
+}
+
 /* picker: mode 'log' (slot) | 'meal' (ingredient for meal draft) | 'lib' (USDA into library) */
 function openPicker(mode,slot,tab){
   const t=tab||(mode==='log'&&usage(slot).length?'recent':'foods');
@@ -3792,7 +3971,7 @@ function drawPicker(){
   const search=`<div class="inline"><label class="field"><span class="micro">${searches}</span><input class="inp txt" id="pq" value="${esc(p.q)}" autocomplete="off" enterkeyhint="search"></label>${p.tab==='usda'?'<button class="btn pri" data-a="usdaGo">Search</button>':''}</div>`;
   const rows=`<div class="card list" id="plist">${list}</div>`;
   sheet(log?'Log a meal':p.mode==='meal'?'Add ingredient':'USDA search',
-    `<div class="stack">${intro}${log?search+slots+sources+`<div><div class="micro listlab">${listLabel(p)}</div>${rows}</div>`:sources+search+rows}
+    `<div class="stack">${intro}${log?repeatRow()+search+slots+sources+`<div><div class="micro listlab">${listLabel(p)}</div>${rows}</div>`:sources+search+rows}
     <div id="pfoot">${pickerFoot(list)}</div></div>`,
     log?micro():p.mode==='meal'?(ctx.meal&&ctx.meal.kind==='recipe'?'Recipe builder':'Meal builder'):'Add to library');
   if(log)ui.redate=()=>{$('#pans').textContent=line();$('#shmicro').textContent=micro()}; // in place: the search box keeps its focus
@@ -4044,23 +4223,24 @@ async function shareFile(name,text,type){
 }
 
 /* ---------- actions ---------- */
+const sheetOpen=()=>document.body.classList.contains('sheet');
 /* Add on a row of the log sheet: log it, close the sheet and offer Undo */
 function addNow(name,es){const msg=savedMsg(ui.date,name+' added');closeSheet();undoable(msg,()=>day(ui.date).entries.push(...es))}
 const A={
-  tab(d){if(d.t==='today')ui.date=today();if(d.t==='train')ui.tr=ui.focus=null;if(d.t==='body'){ui.bodyDay=null;ui.ready=false;ui.span=null}ui.tab=d.t;ui.q='';ui.sp=null;window.scrollTo(0,0);render();if(d.t==='body')askBody()},
+  tab(d){if(d.t==='today'||d.t==='foods')ui.date=today();if(d.t==='foods'){ui.fv='today';ui.meal=null;ui.cf=false}if(d.t==='train')ui.tr=ui.focus=null;if(d.t==='body'){ui.bodyDay=null;ui.ready=false;ui.span=null}ui.tab=d.t;ui.q='';ui.sp=null;window.scrollTo(0,0);render();if(d.t==='body')askBody()},
   day(d){const k=addDays(ui.date,+d.n);if(k>today())return;ui.date=k;render()},
   close(){closeSheet();render()},
   goDay(d){ui.tab='today';ui.date=d.k;window.scrollTo(0,0);render()},
   goWeek(d){ui.tab='progress';ui.pv='week';ui.week=monday(d.k);window.scrollTo(0,0);render()},
   week(d){const k=addDays(ui.week,7*+d.n);if(k>monday(today()))return;ui.week=k;render()},
   gen(){ui.gen=!ui.gen;ui.q='';render()},
-  genAll(){ui.tab='foods';ui.seg='foods';ui.gen=true;ui.q='';window.scrollTo(0,0);render()},
+  genAll(){ui.tab='foods';ui.fv='saved';ui.seg='foods';ui.gen=true;ui.q='';window.scrollTo(0,0);render()},
   snooze(){undoable('Backup reminder hidden today',()=>S.meta.snooze=today())},
   go(d){ui.tab=d.t;ui.pv=d.v;ui.sp=null;ui.metric=d.m||'weight';window.scrollTo(0,0);render();if(d.at)$('#'+d.at).scrollIntoView()},
   focus(d){$('#'+d.id).focus()},
   quickFood(d){const f=food(d.id);addNow(f.name,[quickEntry(f,ctx.pick.slot)])},
   quickMeal(d){const m=S.meals.find(x=>x.id===d.id),es=mealItems(m).filter(i=>i.g>0).map(i=>mkEntry(food(i.foodId),i.g,ctx.pick.slot,m.name));if(es.length)addNow(m.name,es)},
-  copySlot(d){const es=entries(d.k).filter(e=>e.slot===d.slot);if(!es.length)return;undoable(d.slot+' copied from '+shortDate(d.k),()=>day(ui.date).entries.push(...es.map(e=>cloneEntry(e))))},
+  copySlot(d){const es=entries(d.k).filter(e=>e.slot===d.slot);if(!es.length)return;const msg=savedMsg(ui.date,d.slot+' copied from '+shortDate(d.k));if(sheetOpen())closeSheet();undoable(msg,()=>day(ui.date).entries.push(...es.map(e=>cloneEntry(e))))},
   days(){openDays()},
   daySave(){const es=entries(ctx.daysFrom);if(!es.length)return;const name=$('#dn').value.trim()||'Usual day '+(S.days.length+1);S.days.push({id:uid(),name,entries:es.map(e=>({slot:e.slot,foodId:e.foodId,name:e.name,g:e.g,kcal:e.kcal,p:e.p,c:e.c,f:e.f,group:e.group||'',...(e.amt?{amt:e.amt}:{})}))});save();openDays();done('Saved '+name)},
   dayLog(d){const t=S.days.find(x=>x.id===d.id);if(!t)return;const msg=savedMsg(ui.date,t.name+' added');closeSheet();undoable(msg,()=>day(ui.date).entries.push(...t.entries.map(e=>cloneEntry(e))))},
@@ -4089,7 +4269,7 @@ const A={
   complete(){const d=day(ui.date);if(!d.complete&&!d.entries.length)return toast('Log a food first, then mark the day complete.');d.complete=!d.complete;save();render();done(d.complete?'Day complete. It now counts toward calibration':'Day reopened')},
   copyPrev(){
     const ks=Object.keys(S.log).filter(k=>k<ui.date&&entries(k).length).sort();if(!ks.length)return toast('No earlier day to copy. Log a food first.');
-    const src=ks[ks.length-1];undoable('Copied '+niceDate(src),()=>day(ui.date).entries.push(...entries(src).map(e=>cloneEntry(e))));
+    const src=ks[ks.length-1],msg=savedMsg(ui.date,'Copied '+niceDate(src));if(sheetOpen())closeSheet();undoable(msg,()=>day(ui.date).entries.push(...entries(src).map(e=>cloneEntry(e))));
   },
   saveW(d){
     const v=num($('#'+d.src).value),k=d.date?$('#'+d.date).value:ui.date;
@@ -4146,12 +4326,12 @@ const A={
   },
   recipeDel(){const id=ctx.meal.id,n=ctx.meal.name;ctx.meal=null;closeSheet();undoable(n+' deleted',()=>S.foods=S.foods.filter(f=>f.id!==id))},
   fitAdd(d){
-    const slot=slotNow();
+    const slot=d.slot||slotNow();
     if(d.m){const m=S.meals.find(x=>x.id===d.m),es=mealItems(m).filter(i=>i.g>0).map(i=>mkEntry(food(i.foodId),r1(i.g*+d.s),slot,m.name));return undoable(m.name+' added to '+slot,()=>day(ui.date).entries.push(...es))}
     const f=food(d.f);undoable(f.name+' added to '+slot,()=>day(ui.date).entries.push(fromLast(f,+d.g,slot)));
   },
   fitOpen(d){
-    ctx.pick={mode:'log',slot:slotNow(),tab:'recent',first:'recent',q:'',usda:[],msg:''};
+    ctx.pick={mode:'log',slot:d.slot||slotNow(),tab:'recent',first:'recent',q:'',usda:[],msg:''};
     if(d.m)openMealLog(S.meals.find(x=>x.id===d.m),+d.s);else openAmount(food(d.f),+d.g);
   },
   copyWeek(){copyText(weekText(ui.week),'Week summary copied','Week summary')},
@@ -4255,7 +4435,13 @@ const A={
   import(){$('#imp').click()},
   loadProgram(){$('#progfile').click()},
   useBlock(d){if(hasKey(blocks(),d.id))undoable('Current block: '+blocks()[d.id].program.name,()=>S.training.current=d.id)},
-  navAdd(){ui.tab='today';ui.date=today();ui.sp=null;window.scrollTo(0,0);render();openPicker('log',slotNow())},
+  navAdd(){ui.date=today();render();openAdd()}, // adds to today, over whatever screen is open
+  logNow(){ui.date=today();render();openPicker('log',slotNow())},
+  addFood(){openMealPicker(ctx.add.slot)},
+  addMeal(d){openMealPicker(d.slot)},
+  foodsView(d){ui.fv=d.v;ui.q='';window.scrollTo(0,0);render()},
+  carbsFat(){ui.cf=!ui.cf;render()},
+  mealOpen(d){ui.meal=ui.meal===d.slot?null:d.slot;render()},
   pslot(d){ctx.pick.slot=d.s;drawPicker()},
   grp(d){ui.open=ui.open===d.key?null:d.key;render()},
   grpDel(d){const dd=day(ui.date),old=dd.entries;dd.entries=old.filter(e=>!(e.slot===d.slot&&e.group===d.g));save();render();done(d.g+' removed',()=>{dd.entries=old;save();render()})},
@@ -4358,6 +4544,7 @@ document.addEventListener('input',ev=>{
   const t=ev.target;
   if(t.id==='ukey'){S.settings.usdaKey=t.value.trim();save();refreshLead()}
   else if(t.id==='fq'){ui.q=t.value;$('#flist').innerHTML=foodsList()}
+  else if(t.id==='aq')addSearch(t.value);
   else if(t.id==='pq'){ctx.pick.q=t.value;if(ctx.pick.tab!=='usda'){const l=pickerList();$('#plist').innerHTML=l;$('#pfoot').innerHTML=pickerFoot(l)}}
   else if(t.id==='pl'){textDay(ctx.paste,t.value,ev);$('#plout').innerHTML=pasteOut()}
   else if(t.id==='hp')textDay(ctx.burn,t.value,ev);

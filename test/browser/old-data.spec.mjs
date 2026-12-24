@@ -3,7 +3,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { test, expect, setUpPhone, tab } from './phone.mjs';
+import { test, expect, setUpPhone, tab, savedFoods } from './phone.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const APP = 'http://localhost/';
@@ -107,7 +107,8 @@ for (const [name, old] of Object.entries(OLD)) {
     // It is on the screens, not only in storage.
     await expect(page.locator('#app')).toContainText('Test stew "à la" <b>');
     await expect(page.locator('#app')).toContainText('Test chili');
-    await tab(page, 'Foods');
+    await savedFoods(page);
+    await page.getByRole('button', { name: /^Meals ·|^Ingredients ·/ }).first().click();
     await expect(page.locator('#app')).toContainText('Test chili');
     await tab(page, 'Progress');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Progress');
