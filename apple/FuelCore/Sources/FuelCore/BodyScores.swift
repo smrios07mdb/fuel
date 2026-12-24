@@ -1,17 +1,18 @@
 import Foundation
 
 /// Sleep, Ready and Load for each day, from the records of `BodyStore` and the sets logged in mTOR.
-/// The rules are in `docs/body.md`, the numbers in `scores.json`. The shapes of the Ready and Load curves follow
+/// The rules are in `docs/body.md`, the numbers in `scores.json`. The shape of the Ready curve follows
 /// Pulsr (github.com/0xCodez/pulsr, MIT, copyright 2026 Pulsr contributors); none of its code is here.
 public enum BodyScores {
     public struct Workout: Codable, Equatable, Sendable {
         public var name: String
-        public var load: Double
+        /// Nil for sets with no workout around them: how long they took is not known.
+        public var load: Double?
         /// Hard sets logged in mTOR that count in it.
         public var sets: Int?
         /// The effort score its Load came from. Nil when it came from heart rate, also if the workout has a score.
         public var effort: Double?
-        /// When it began and ended. Nil for sets with no workout in Health.
+        /// When it began and ended. Nil for sets with no workout around them.
         public var start, end: Double?
         /// True when it is one of mTOR's own.
         public var fuel: Bool?
@@ -150,7 +151,7 @@ public enum BodyScores {
             }
             addSleep(to: &rows, i, night, records, dates, settings, calendar)
             rows[i].warnings = warnings(i, rows, settings)
-            addReady(to: &rows, i, settings.ready, settings.usual)
+            addReady(to: &rows, i, settings.ready, settings.usual, topLoad: settings.load.top)
         }
         for i in rows.indices { rows[i].trend = trend(i, rows, settings) }
         return Array(rows.suffix(dates.count { $0 >= calendar.startOfDay(for: from) }))
@@ -278,12 +279,12 @@ public enum BodyScores {
     /// The Load to aim for in a band, from his own usual Load and how far his days spread around it. Nil when there
     /// are too few days to say.
     private static func aim(
-        _ band: ScoreSettings.Band, _ loads: [Double], _ settings: ScoreSettings.Ready, _ least: Int
+        _ band: ScoreSettings.Band, _ loads: [Double], _ settings: ScoreSettings.Ready, _ least: Int, top: Double
     ) -> (from: Double, to: Double)? {
         guard let usual = spread(loads, least) else { return nil }
         let spread = max(usual.spread, settings.aim.leastSpread)
         func shown(_ load: Double) -> Double {
-            min((load / settings.aim.step).rounded() * settings.aim.step, 10)
+            min((load / settings.aim.step).rounded() * settings.aim.step, top)
         }
         var (from, room) = (0.0, settings.aim.leastTop)
         for one in settings.bands.reversed() {
@@ -318,7 +319,7 @@ public enum BodyScores {
     /// put on 0 to 100 by an S curve: a usual night lands near 68, and the ends are hard to reach. Without heart rate
     /// variability there is no number.
     private static func addReady(
-        to rows: inout [Row], _ i: Int, _ settings: ScoreSettings.Ready, _ usual: ScoreSettings.Usual
+        to rows: inout [Row], _ i: Int, _ settings: ScoreSettings.Ready, _ usual: ScoreSettings.Usual, topLoad: Double
     ) {
         guard rows[i].hrv != nil else {
             rows[i].why = (rows[i].hrvReadings ?? 0) > 0 ? .fewHRV : .noHRV
@@ -382,7 +383,7 @@ public enum BodyScores {
         rows[i].ready = shown
         if let band = settings.bands.first(where: { shown >= Double($0.from) }) {
             let loads = rows[max(0, i - usual.days)..<i].compactMap(\.load)
-            let aim = aim(band, loads, settings, usual.leastNights)
+            let aim = aim(band, loads, settings, usual.leastNights, top: topLoad)
             (rows[i].band, rows[i].loadFrom, rows[i].loadTo) = (band.word, aim?.from, aim?.to)
         }
     }
@@ -424,10 +425,10 @@ public enum BodyScores {
         fraction * settings.minuteScale * exp(settings.minuteGrowth * fraction)
     }
 
-    /// Points on 0 to 10. Each further point closes the same share of what is left to 10, so it is harder to earn,
-    /// 10 is never passed, and small amounts still add up nearly one for one.
+    /// Points on 0 to `top`, 21, by a logarithm: Load climbs fast on small days and slowly after, close to the strain of
+    /// the band Sergio wore before.
     static func squeeze(_ points: Double, _ settings: ScoreSettings.Load) -> Double {
-        (100 * (1 - exp(-points / settings.pointsFor63Percent))).rounded() / 10
+        min((settings.curveScale * log(1 + points / settings.curvePoints) * 10).rounded() / 10, settings.top)
     }
 
     /// Everything is kept as points for a minute since 1970, so two records of one workout count its minutes once.
@@ -522,36 +523,73 @@ public enum BodyScores {
         }
         let worked = beaten.merging(estimated) { $1 }.merging(rated) { $1 }
 
+        // Kept as minutes too, so one session with two records counts once. Another app's record is timed by hand, and
+        // mTOR's by its ticks: one set ticked hours late stretches it. So where both have a session, the other one counts.
+        let lifts = records.flatMap(\.workouts).filter(isLifting)
+        let others = lifts.filter { $0.fuel != true }.reduce(into: Set<Int>()) { $0.formUnion(minutes($1)) }
+        // A session far too long was never ended, as an older tracker could leave one, so its length says nothing.
+        func counts(_ own: BodyDays.Workout) -> Bool {
+            let all = minutes(own)
+            guard all.count <= settings.longestSessionMinutes else { return false }
+            let both = all.count(where: others.contains)
+            return both == 0 || Double(both) < settings.leastRecordShare * Double(all.count)
+        }
+        var lifting = others
+        for own in lifts where own.fuel == true && counts(own) { lifting.formUnion(minutes(own)) }
+        /// mTOR's own sessions that Health does not have, on the day each began.
+        var unrecorded: [String: [BodyDays.Workout]] = [:]
+        for (i, day) in records.enumerated() {
+            let start = dates[i].timeIntervalSince1970 * 1000
+            let next = i + 1 < dates.count ? dates[i + 1].timeIntervalSince1970 * 1000 : start + 25 * 3_600_000
+            for session in log.sessions where start <= session.start && session.start < next {
+                let own = BodyDays.Workout(start: session.start, end: session.end, name: "Sets in mTOR", fuel: true)
+                guard counts(own) else { continue }
+                lifting.formUnion(minutes(own))
+                // One that began before midnight is with the day before.
+                let recorded = (i > 0 ? records[i - 1].workouts : []) + day.workouts
+                if !recorded.contains(where: { $0.fuel == true && $0.start < own.end && own.start < $0.end }) {
+                    unrecorded[day.k, default: []].append(own)
+                }
+            }
+        }
+
         let logged = Dictionary(grouping: log.sets, by: \.day)
         for (i, day) in records.enumerated() {
             let sets = logged[day.k] ?? []
-            var counts = [Int](repeating: 0, count: day.workouts.count)
+            let workouts = day.workouts + (unrecorded[day.k] ?? [])
+            var counts = [Int](repeating: 0, count: workouts.count)
             var alone = 0
             for set in sets {
-                if let n = workout(of: set, in: day.workouts) { counts[n] += 1 } else { alone += 1 }
+                if let n = workout(of: set, in: workouts) { counts[n] += 1 } else { alone += 1 }
             }
-            rows[i].workouts = day.workouts.enumerated().map { n, workout in
-                let sum = minutes(workout).reduce(0) { $0 + (worked[$1] ?? 0) }
+            rows[i].workouts = workouts.enumerated().map { n, workout in
+                let own = minutes(workout)
+                let heart = own.reduce(0) { $0 + (worked[$1] ?? 0) }
+                let lifted = isLifting(workout) ? own.count(where: lifting.contains) : 0
                 return Workout(
-                    name: workout.name, load: squeeze(sum + Double(counts[n]) * settings.pointsPerHardSet, settings),
+                    name: workout.name,
+                    load: squeeze(heart + Double(lifted) * settings.pointsPerLiftingMinute, settings),
                     sets: counts[n] > 0 ? counts[n] : nil, effort: byEffort(workout), start: workout.start,
                     end: workout.end, fuel: workout.fuel)
             }
             if alone > 0 {
-                rows[i].workouts.append(
-                    Workout(
-                        name: "Sets in mTOR", load: squeeze(Double(alone) * settings.pointsPerHardSet, settings),
-                        sets: alone, fuel: true))
+                rows[i].workouts.append(Workout(name: "Sets in mTOR", sets: alone, fuel: true))
             }
             let from = minute(dates[i].timeIntervalSince1970 * 1000)
             let to = i + 1 < dates.count ? minute(dates[i + 1].timeIntervalSince1970 * 1000) : from + 1500
-            // Nothing measured and nothing logged is a day that is not known, not a day of rest.
-            guard day.heart != nil || !sets.isEmpty || day.workouts.contains(where: { byEffort($0) != nil }) else {
+            let lifted = (from..<to).count(where: lifting.contains)
+            // Nothing measured and no lifting is a day that is not known, not a day of rest.
+            guard day.heart != nil || lifted > 0 || day.workouts.contains(where: { byEffort($0) != nil }) else {
                 continue
             }
-            let sum = (from..<to).reduce(0) { $0 + (worked[$1] ?? 0) }
-            rows[i].load = squeeze(sum + Double(sets.count) * settings.pointsPerHardSet, settings)
+            let heart = (from..<to).reduce(0) { $0 + (worked[$1] ?? 0) }
+            rows[i].load = squeeze(heart + Double(lifted) * settings.pointsPerLiftingMinute, settings)
         }
+    }
+
+    /// mTOR's own, or strength training by any app in Health.
+    private static func isLifting(_ workout: BodyDays.Workout) -> Bool {
+        workout.fuel == true || workout.name.localizedCaseInsensitiveContains("strength")
     }
 
     /// The workout a set was done in: one under way when it was ticked, mTOR's own first. A set with no such workout
@@ -565,7 +603,7 @@ public enum BodyScores {
             return n
         }
         return order.first { workouts[$0].fuel == true }
-            ?? order.first { workouts[$0].name.localizedCaseInsensitiveContains("strength") }
+            ?? order.first { isLifting(workouts[$0]) }
     }
 
     // MARK: Numbers

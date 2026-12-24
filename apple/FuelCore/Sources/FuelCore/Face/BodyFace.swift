@@ -57,8 +57,10 @@ public struct BodyFace: Equatable, Sendable {
         self.date = date
         sleep = body?.sleep.map { Dial(text: whole($0.value), part: $0.value / 100, old: $0.day < today) } ?? .unknown
         ready = body?.ready.map { Dial(text: whole($0.value), part: $0.value / 100, old: $0.day < today) } ?? .unknown
+        // A phone app from before Load ran to 21 sends no top, and its Load runs to 10.
+        let top = body?.loadTop ?? 10
         load =
-            body?.load.map { Dial(text: Self.one($0.value), part: $0.value / 10, old: $0.day < today) } ?? .unknown
+            body?.load.map { Dial(text: Self.one($0.value), part: $0.value / top, old: $0.day < today) } ?? .unknown
         resting = body?.resting.map { Dial(text: whole($0.value), part: 0, old: $0.day < today) } ?? .unknown
         restingDaily = body?.resting?.daily == true
 

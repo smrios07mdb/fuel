@@ -118,8 +118,9 @@ private func load(_ log: TrainingLog = TrainingLog(age: 40), _ change: (inout Bo
     }
 
     @Test func aHardDayAndShortNightsAskForMoreSleepUpToALimit() {
-        let hard = judged(before: { if $0 == -1 { $1.heart = beats(from: 12, minutes: 60, bpm: 165) } })
-        #expect(hard.needed! > judged().needed! + 0.5 * 3600)
+        let hard = judged(before: { if $0 == -1 { $1.heart = beats(from: 12, minutes: 60, bpm: 156) } })
+        // 6 minutes for each of the about 12 points over a usual of 0.
+        #expect((1.15...1.3).contains((hard.needed! - judged().needed!) / 3600))
         let short = judged(before: { if $0 > -4 { $1.night = night($0, bed: 1, wake: 5, asleep: 3) } })
         #expect(short.needed == 9.25 * 3600)
     }
@@ -298,20 +299,82 @@ private func load(_ log: TrainingLog = TrainingLog(age: 40), _ change: (inout Bo
 }
 
 @Suite struct LoadScoreTests {
-    @Test func aHardHourIsNearSevenAndAnEasyWalkNearOne() {
+    @Test func aHardHourIsNearTwelveAndAnEasyWalkNearThree() {
         // 156 is 80% of the way from 60 to 180, 102 is 35%.
-        let hard = load { $0.heart = beats(from: 12, minutes: 60, bpm: 156) }
-        #expect((6.5...7.5).contains(hard.load!))
-        let walk = load { $0.heart = beats(from: 12, minutes: 30, bpm: 102) }
-        #expect((0.8...1.3).contains(walk.load!))
+        // 60 minutes of 0.8 * 0.64 * e^(1.92 * 0.8) are 142.7 points, and 4.9 * ln(1 + 142.7 / 13) is 12.2.
+        #expect(load { $0.heart = beats(from: 12, minutes: 60, bpm: 156) }.load == 12.2)
+        // 30 minutes of 0.35 * 0.64 * e^(1.92 * 0.35) are 13.2 points.
+        #expect(load { $0.heart = beats(from: 12, minutes: 30, bpm: 102) }.load == 3.4)
+    }
+
+    @Test func liftingAloneCountsItsMinutesFromEitherSource() {
+        // 60 minutes at 1.5 are 90 points, and 4.9 * ln(1 + 90 / 13) is 10.1.
+        let hour = TrainingLog.Session(start: ms(0, 17), end: ms(0, 18))
+        let strength = workout(0, from: 17, minutes: 60, "Functional strength training")
+        let fromLog = load(TrainingLog(sessions: [hour], age: 40)) { _ in }
+        #expect(fromLog.load == 10.1)
+        #expect(fromLog.workouts == [
+            .init(name: "Sets in mTOR", load: 10.1, start: ms(0, 17), end: ms(0, 18), fuel: true)
+        ])
+        #expect(load { $0.workouts = [strength] }.load == 10.1)
+        // On top of its heart rate: 60 minutes at 108 are 33.1 points more.
+        let both = load { ($0.heart, $0.workouts) = (beats(from: 17, minutes: 60, bpm: 108), [strength]) }
+        #expect(both.load == 11.5 && both.workouts[0].load == 11.5)
+    }
+
+    @Test func aSessionRecordedTwiceCountsItsMinutesOnce() {
+        let hour = TrainingLog.Session(start: ms(0, 17), end: ms(0, 18))
+        let strength = workout(0, from: 17, minutes: 60, "Strength training")
+        let own = workout(0, from: 17, minutes: 60, "Strength training", fuel: true)
+        let twice = load(TrainingLog(sessions: [hour], age: 40)) { $0.workouts = [strength] }
+        #expect(twice.load == 10.1 && twice.workouts.count == 1)
+        #expect(load(TrainingLog(sessions: [hour, hour], age: 40)) { $0.workouts = [strength, own] }.load == 10.1)
+        // The watch started 6 minutes before the first tick and ran on: the hour and those minutes, not two hours.
+        let around = workout(0, from: 16.9, minutes: 72, "Strength training")
+        #expect(
+            load(TrainingLog(sessions: [hour], age: 40)) { $0.workouts = [around] }.load
+                == load { $0.workouts = [around] }.load)
+        // One set ticked hours late stretches mTOR's session. The other record stands.
+        let stretched = TrainingLog.Session(start: ms(0, 17), end: ms(0, 20.5))
+        #expect(load(TrainingLog(sessions: [stretched], age: 40)) { $0.workouts = [strength] }.load == 10.1)
+        #expect(
+            load { $0.workouts = [strength, workout(0, from: 17, minutes: 210, "Strength training", fuel: true)] }.load == 10.1)
+        // An older tracker could leave a session open for days. Its minutes are nobody's.
+        let open = TrainingLog.Session(start: ms(0, 17), end: ms(3, 17))
+        #expect(load(TrainingLog(sessions: [open], age: 40)) { $0.workouts = [strength] }.load == 10.1)
+        #expect(load(TrainingLog(sessions: [open], age: 40)) { _ in }.load == nil)
+        #expect(load(TrainingLog(sessions: [.init(start: ms(-2, 17), end: ms(1, 17))], age: 40)) { _ in }.load == nil)
+        // A record that stopped after 5 minutes does not take the hour's place.
+        let cut = workout(0, from: 17, minutes: 5, "Strength training")
+        #expect(load(TrainingLog(sessions: [hour], age: 40)) { $0.workouts = [cut] }.load == 10.1)
+        // Two sessions apart are two.
+        let later = TrainingLog.Session(start: ms(0, 20), end: ms(0, 21))
+        let two = load(TrainingLog(sessions: [hour, later], age: 40)) { $0.workouts = [strength] }
+        #expect(two.load! > twice.load! + 2 && two.workouts.map(\.load) == [10.1, 10.1])
+    }
+
+    @Test func aRunDuringALiftGetsNoLiftingPointsOfItsOwn() {
+        let row = load {
+            $0.workouts = [
+                workout(0, from: 17, minutes: 60, "Strength training"), workout(0, from: 17, minutes: 60, "Running"),
+            ]
+        }
+        #expect(row.load == 10.1 && row.workouts.map(\.load) == [10.1, 0])
+    }
+
+    @Test func aLiftAcrossMidnightIsSplitBetweenItsDays() {
+        let late = TrainingLog(sessions: [.init(start: ms(-1, 23.5), end: ms(0, 0.5))], age: 40)
+        // 45 points on each side.
+        #expect(load(late) { _ in }.load == 7.3)
+        #expect(load(late) { _ in }.workouts.isEmpty)
     }
 
     @Test func effortCountsForAWorkoutWithNoHeartRate() {
         let hard = load { $0.workouts = [workout(0, from: 12, minutes: 60, effort: 8)] }
         let walk = load { $0.workouts = [workout(0, from: 12, minutes: 30, "Walking", effort: 2)] }
-        #expect(hard.load! > 3 && walk.load! < 1 && walk.load! > 0)
+        #expect(hard.load! > 7 && walk.load! < 4 && walk.load! > 0)
         #expect(walk.workouts == [
-            .init(name: "Walking", load: walk.load!, sets: nil, effort: 2, start: ms(0, 12), end: ms(0, 12.5))
+            .init(name: "Walking", load: walk.load, sets: nil, effort: 2, start: ms(0, 12), end: ms(0, 12.5))
         ])
     }
 
@@ -327,11 +390,11 @@ private func load(_ log: TrainingLog = TrainingLog(age: 40), _ change: (inout Bo
     }
 
     @Test func anEffortScoreIsPutOnTheScaleOfHisOwnWorkoutsOfThatName() {
-        // Three lifts and three runs of the last weeks have both, and heart rate runs far lower in the lifts.
+        // Three climbs and three runs of the last weeks have both, and heart rate runs far lower in the climbs.
         func like(_ name: String, _ bpm: Double) -> (heart: Double, effort: Double) {
             let before = { (n: Int, day: inout BodyDays.Day) in
                 day.resting = 60
-                for (name, bpm, days) in [("Strength training", 108.0, [-3, -6, -9]), ("Running", 150.0, [-4, -7, -10])]
+                for (name, bpm, days) in [("Climbing", 108.0, [-3, -6, -9]), ("Running", 150.0, [-4, -7, -10])]
                 where days.contains(n) {
                     day.workouts = [workout(n, from: 12, minutes: 60, name, effort: 7)]
                     day.heart = beats(from: 12, minutes: 60, bpm: bpm)
@@ -348,12 +411,12 @@ private func load(_ log: TrainingLog = TrainingLog(age: 40), _ change: (inout Bo
             #expect(byEffort.workouts[0].effort == 7)
             return (byHeart.load!, byEffort.load!)
         }
-        let (lift, run) = (like("Strength training", 108), like("Running", 150))
-        #expect(abs(lift.heart - lift.effort) <= 0.1 && abs(run.heart - run.effort) <= 0.1)
-        #expect(run.effort > lift.effort + 2)
+        let (climb, run) = (like("Climbing", 108), like("Running", 150))
+        #expect(abs(climb.heart - climb.effort) <= 0.1 && abs(run.heart - run.effort) <= 0.1)
+        #expect(run.effort > climb.effort + 2)
         // With none to compare with it lands between the two.
         let plain = like("Rowing", 130)
-        #expect(plain.effort > lift.effort && plain.effort < run.effort)
+        #expect(plain.effort > climb.effort && plain.effort < run.effort)
     }
 
     @Test func oneReadingInAnHourLeavesTheWorkoutToItsEffortScore() {
@@ -430,10 +493,10 @@ private func load(_ log: TrainingLog = TrainingLog(age: 40), _ change: (inout Bo
         #expect(load { $0.workouts = [workout(0, from: 12, minutes: 60)] }.load == nil)
     }
 
-    @Test func eachFurtherPointIsHarderToEarnAndTenIsTheEnd() {
+    @Test func eachFurtherPointIsHarderToEarnAndTwentyOneIsTheEnd() {
         func hours(_ n: Int) -> Double { load { $0.heart = beats(from: 6, minutes: 60 * n, bpm: 156) }.load! }
         #expect(hours(1) - 0 > hours(2) - hours(1) && hours(2) - hours(1) > hours(3) - hours(2))
-        #expect(hours(14) == 10)
+        #expect(hours(5) < 21 && hours(14) == 21 && hours(16) == 21)
     }
 
     @Test func twoRecordsOfOneWorkoutCountOnceAndSergiosEffortWins() {
@@ -454,7 +517,7 @@ private func load(_ log: TrainingLog = TrainingLog(age: 40), _ change: (inout Bo
         #expect(every(11) == every(1))
     }
 
-    @Test func hardSetsAddToTheirWorkoutAndTheDay() {
+    @Test func setsGoToTheirWorkoutAndTheirNumberDoesNotChangeLoad() {
         let sets = (0..<18).map { TrainingLog.HardSet(day: key(0), at: ms(0, 17 + Double($0) * 0.05)) }
         let lifted = [
             workout(0, from: 12, minutes: 30, "Walking"),
@@ -463,16 +526,26 @@ private func load(_ log: TrainingLog = TrainingLog(age: 40), _ change: (inout Bo
         let heart = beats(from: 17, minutes: 60, bpm: 100)
         let with = load(TrainingLog(sets: sets, age: 40)) { ($0.heart, $0.workouts) = (heart, lifted) }
         let without = load { ($0.heart, $0.workouts) = (heart, lifted) }
-        #expect(with.load! > without.load! + 2)
+        #expect(with.load == without.load)
         #expect(with.workouts.map(\.sets) == [nil, 18])
         #expect(with.workouts[1].load == with.load)
     }
 
-    @Test func setsWithNoWorkoutInHealthStillCount() {
+    @Test func setsWithNoTimeShowWithoutALoad() {
         let sets = Array(repeating: TrainingLog.HardSet(day: key(0)), count: 10)
         let row = load(TrainingLog(sets: sets, age: 40)) { _ in }
-        #expect(row.workouts == [.init(name: "Sets in mTOR", load: row.load!, sets: 10, effort: nil, fuel: true)])
-        #expect(row.load! > 1)
+        #expect(row.workouts == [.init(name: "Sets in mTOR", sets: 10, fuel: true)])
+        // How long they took is not known, so neither is the day.
+        #expect(row.load == nil)
+    }
+
+    @Test func setsOfASessionThatHealthLacksAreCountedInIt() {
+        let sets = (0..<10).map { TrainingLog.HardSet(day: key(0), at: ms(0, 17 + Double($0) * 0.1)) }
+        let hour = TrainingLog.Session(start: ms(0, 17), end: ms(0, 18))
+        let row = load(TrainingLog(sets: sets, sessions: [hour], age: 40)) {
+            $0.workouts = [workout(0, from: 9, minutes: 60, "Strength training", fuel: true)]
+        }
+        #expect(row.workouts.map(\.sets) == [nil, 10] && row.workouts.map(\.load) == [10.1, 10.1])
     }
 
     @Test func aWorkoutAcrossMidnightIsSplitBetweenItsDays() {
@@ -564,21 +637,46 @@ private struct MadeUp {
     @Test func theLoadToAimForFollowsHisOwnDays() {
         let (easy, hard) = (aim(120), aim(156))
         #expect(easy.band == "Go" && hard.band == "Go")
-        #expect(easy.loadTo! < hard.loadTo! && easy.loadFrom! < hard.loadFrom!)
-        // Go never asks for more than about his hard days, which are near 7 here, and starts at his usual, near 3.5.
-        #expect(hard.loadFrom == 3.5 && (6.5...7.5).contains(hard.loadTo!))
+        #expect(easy.loadTo! < hard.loadTo! && easy.loadFrom! <= hard.loadFrom!)
+        // Go never asks for more than about his hard days, which are 12.2 here, and starts between those and the easy ones.
+        #expect((6...7.5).contains(hard.loadFrom!) && (12...13).contains(hard.loadTo!))
     }
 
     @Test func theRangesMeetAndRestLeavesRoomForAWalk() {
         for bpm: Double? in [nil, 100, 130, 156, 178] {
             let (go, ease, rest) = (aim(bpm), aim(bpm, 45), aim(bpm, 25))
             #expect([go.band, ease.band, rest.band] == ["Go", "Ease off", "Rest"])
-            #expect(rest.loadFrom == 0 && rest.loadTo! >= 1)
+            #expect(rest.loadFrom == 0 && rest.loadTo! >= 5)
             #expect(rest.loadTo == ease.loadFrom)
             #expect(ease.loadTo == go.loadFrom)
             let ends: [Double] = [ease.loadFrom!, ease.loadTo!, go.loadTo!]
-            #expect(ends[0] < ends[1] && ends[1] < ends[2] && ends[2] <= 10)
+            #expect(ends[0] < ends[1] && ends[1] < ends[2] && ends[2] <= 21)
+            #expect(ends[1] - ends[0] >= 2 && ends[2] - ends[1] >= 2)
         }
+    }
+
+    /// The bands of day 0 after 40 made-up days with these minutes of lifting, over and over.
+    private func aims(_ lifting: [Double]) -> [BodyScores.Row] {
+        [50, 45, 25].map { hrv in
+            judged(before: { n, day in
+                (day.resting, day.heart) = (60, beats(from: 12, minutes: 30, bpm: 60))
+                let minutes = lifting[(n + 40) % lifting.count]
+                if minutes > 0 { day.workouts = [workout(n, from: 9, minutes: minutes, "Strength training")] }
+            }) { ($0.hrv, $0.resting) = (hrv, 60) }
+        }
+    }
+
+    @Test func eachBandsAimFitsAnEasyMonthAndALiftingMonth() {
+        func ranges(_ rows: [BodyScores.Row]) -> [[Double]] { rows.map { [$0.loadFrom!, $0.loadTo!] } }
+        // Nothing but rest: the narrowest ranges, and a walk of 3.4 still fits in Rest.
+        #expect(ranges(aims([0])) == [[7, 9], [5, 7], [0, 5]])
+        // The same hour each day is 10.1 each day: the spread counts as 2.
+        #expect(ranges(aims([60])) == [[10, 12], [8, 10], [0, 8]])
+        #expect(aims([60]).map(\.band) == ["Go", "Ease off", "Rest"])
+    }
+
+    @Test func aMonthAtTheTopNeverAimsPastIt() {
+        #expect(aims([1200])[0].loadTo == 21)
     }
 
     @Test func withoutEnoughDaysOfLoadThereIsABandAndNoRange() {
@@ -644,7 +742,7 @@ private struct MadeUp {
         }
         #expect(morning.ready != nil && morning.ready == evening.ready && morning.points == evening.points)
         #expect(morning.band == evening.band && morning.loadFrom == evening.loadFrom && morning.loadTo == evening.loadTo)
-        #expect(evening.load! > 5 && morning.load == 0)
+        #expect(evening.load! > 10 && morning.load == 0)
     }
 
     @Test func aCorrectionOfYesterdayMovesReadyByAPointAtMost() {
@@ -687,6 +785,20 @@ private struct MadeUp {
                 """.utf8))
         #expect(log.age == 40)
         #expect(log.sets.sorted { $0.day < $1.day } == [.init(day: "2030-06-18"), .init(day: "2030-06-19", at: 5)])
+    }
+
+    @Test func aSessionCountsOnceItHasATickedSet() throws {
+        let log = try TrainingLog(
+            Data(
+                """
+                {"training":{"blocks":{
+                 "a":{"sets":[{"done":true,"date":"2030-06-19","cycle":0,"day":1},{"done":false,"cycle":0,"day":2}],
+                      "times":{"0|1":{"start":1000,"end":5000},"0|2":{"start":6000,"end":9000},
+                               "0|3":{"start":6000,"end":9000}}},
+                 "b":{"sets":[],"unfit":[{"done":true,"cycle":4,"day":0},{"done":true,"cycle":5,"day":0}],
+                      "times":{"4|0":{"start":100,"end":900,"health":true,"from":"x"},"5|0":{"start":7,"end":7}}}}}}
+                """.utf8))
+        #expect(log.sessions == [.init(start: 100, end: 900), .init(start: 1000, end: 5000)])
     }
 
     @Test func aClearedAgeAndNoTrainingAreFineAndOtherFilesAreNot() throws {

@@ -4034,14 +4034,14 @@ test('Body shows the three dials, the chips and today’s sentence for each Read
   const { app, phone, k } = await openBody();
   assert.deepEqual(phone.asked, [k]);
   const seen = words(app.screen());
-  assert.match(seen, /84 % SLEEP 7:42 h 72 % READY GO HRV level 7 nights 6\.3 LOAD of 10/);
-  assert.match(seen, /Ready is 9 above your usual\. A hard session fits today: aim for Load 6 to 8\./);
+  assert.match(seen, /84 % SLEEP 7:42 h 72 % READY GO HRV level 7 nights 12\.6 LOAD of 21/);
+  assert.match(seen, /Ready is 9 above your usual\. A hard session fits today: aim for Load 11\.5 to 14\.5\./);
   assert.match(app.screen(), /<span class="chip lime">GO</);
 
   const say = more => { app.context.window.fuelBody(JSON.stringify(bodyDay(k, more))); return words(app.screen()); };
-  assert.match(say({ ready: 55, readyDiff: -8, band: 'Ease off', loadFrom: 4, loadTo: 6 }), /READY EASE OFF .* Ready is 8 below your usual\. Go easier today: aim for Load 4 to 6\./);
+  assert.match(say({ ready: 55, readyDiff: -8, band: 'Ease off', loadFrom: 9, loadTo: 11.5 }), /READY EASE OFF .* Ready is 8 below your usual\. Go easier today: aim for Load 9 to 11\.5\./);
   assert.match(app.screen(), /<span class="chip sun">EASE OFF</);
-  assert.match(say({ ready: 31, readyDiff: 0, band: 'Rest', loadFrom: 0, loadTo: 4 }), /Ready is at your usual\. Rest today: keep Load under 4\./);
+  assert.match(say({ ready: 31, readyDiff: 0, band: 'Rest', loadFrom: 0, loadTo: 9 }), /Ready is at your usual\. Rest today: keep Load under 9\./);
   assert.match(app.screen(), /<span class="chip coral">REST</);
   const none = more => say({ ready: undefined, band: undefined, readyDiff: undefined, ...more });
   assert.match(none({ why: 'noHRV' }), /No Ready today: last night has no heart rate variability readings\. Wear your watch to bed\./);
@@ -4080,9 +4080,9 @@ test('My day lists sleep, each workout and what was eaten, in time order', async
     render()`);
   const day = app.run("trDay(S.training.blocks['made-up-a'],0,0).name");
   const seen = words(app.screen().split('MY DAY')[1].split('NUMBERS')[0]);
-  assert.match(seen, new RegExp(`Sleep 11:05 PM to 6:47 AM 7:42 HOURS Walk 7:30 to 8:05 AM 1\\.2 LOAD ${day} 18 sets, 5:10 to 6:20 PM 5\\.4 LOAD Eaten 3 meals, 150 g protein 1,940 KCAL`));
-  assert.match(app.screen(), /class="bval bbox limeg"><b>5\.4</, 'a workout done in mTOR is on lime');
-  assert.match(app.screen(), /class="bval bbox pinkt"><b>1\.2</);
+  assert.match(seen, new RegExp(`Sleep 11:05 PM to 6:47 AM 7:42 HOURS Walk 7:30 to 8:05 AM 3\\.4 LOAD ${day} 18 sets, 5:10 to 6:20 PM 11\\.2 LOAD Eaten 3 meals, 150 g protein 1,940 KCAL`));
+  assert.match(app.screen(), /class="bval bbox limeg"><b>11\.2</, 'a workout done in mTOR is on lime');
+  assert.match(app.screen(), /class="bval bbox pinkt"><b>3\.4</);
   assert.match(app.screen(), /class="bval bbox aquat"><b>1,940</);
 });
 
@@ -4142,7 +4142,7 @@ test('a past day speaks of that day, and a day that could not be worked out can 
   await app.tap('bodyStep', { n: '-1' });
   const y = app.run('addDays(today(),-1)');
   app.context.window.fuelBody(JSON.stringify(bodyDay(y, { tonight: undefined })));
-  assert.match(words(app.screen()), /Ready was 9 above your usual\. A hard session fit that day: the aim was Load 6 to 8\./);
+  assert.match(words(app.screen()), /Ready was 9 above your usual\. A hard session fit that day: the aim was Load 11\.5 to 14\.5\./);
   assert.match(words(app.screen()), /Steps usual 9,100 680 below 8,420 STEPS/);
   app.context.window.fuelBody(JSON.stringify({ ok: false, k: y }));
   assert.match(app.screen(), /This day could not be worked out\. Unlock the phone/);
@@ -4159,7 +4159,7 @@ test('a tap on the Ready dial opens what made it, today’s Load range and tonig
   assert.match(seen, /Heart rate variability 62 ms \+7 30 90 Resting heart rate 51 bpm \+2 70 40 Sleep 84% \+1 40% 100% Breathing rate 14\.1 a minute 0 11 17/);
   assert.match(seen, /The chips are points against a usual night, which scores 68\. Ready’s usual leans to recent nights, so it can differ from the usual in Numbers\./);
   assert.doesNotMatch(seen, /Apple’s value for the day/);
-  assert.match(seen, /TODAY Aim for Load 6 to 8 0 6\.3 SO FAR 10 .* brought 5\.4\. You are inside the range, so anything more is a choice\./);
+  assert.match(seen, /TODAY Aim for Load 11\.5 to 14\.5 0 12\.6 SO FAR 21 .* brought 11\.2\. You are inside the range, so anything more is a choice\./);
   assert.match(seen, /TONIGHT Asleep by 10:50 PM For 7:45 of sleep before your usual 6:45 AM\. Today’s Load adds 10 minutes\./);
   assert.match(app.screen(), /aria-label="62 ms last night, usual 58 ms, normal range 51 ms to 66 ms"/);
   // Resting heart rate runs from 70 to 40, so lower is further right: 51 sits at 19 of the 30 steps.
@@ -4170,10 +4170,22 @@ test('a tap on the Ready dial opens what made it, today’s Load range and tonig
   const daily = list => list.map(x => (x.id === 'resting' ? { ...x, daily: true } : x));
   assert.match(load({ parts: daily(bodyDay(k).parts) }), /resting heart rate is Apple’s value for the day\. It can still change today\./);
   assert.match(load({ load: 2 }), /You are under the range so far\./);
-  assert.match(load({ load: 9 }), /You are over the range, so take the rest of the day easy\./);
-  assert.match(load({ load: 4, band: 'Rest', loadFrom: 0, loadTo: 4 }), /Aim for Load under 4 .* You are over the range/);
+  assert.match(load({ load: 15 }), /You are over the range, so take the rest of the day easy\./);
+  assert.match(load({ load: 9, band: 'Rest', loadFrom: 0, loadTo: 9 }), /Aim for Load under 9 .* You are over the range/);
+  // 12.6 of 21 is 60%, and the aim runs from 11.5 to 14.5.
+  load({});
+  assert.match(app.screen(), /class="sofar" style="width:60%"><\/i><i class="aim" style="left:54\.8%;width:14\.2%"/);
+  // Sets with no time around them have no Load of their own.
+  const untimed = load({ workouts: [{ name: 'Sets in mTOR', sets: 10, fuel: true }] });
+  assert.doesNotMatch(untimed, /brought|NaN/);
   await app.tap('readyClose');
   assert.match(app.screen(), /class="dials"/);
+  assert.match(words(app.screen()), /10 sets – LOAD/);
+});
+
+test('the page draws Load on the scale the app works it out on', () => {
+  const { top } = JSON.parse(read('apple/FuelCore/Sources/FuelCore/scores.json')).load;
+  assert.equal(openApp().run('LOAD_TOP'), top);
 });
 
 test('a bar on Ready never starts below zero', async () => {
@@ -4197,7 +4209,7 @@ test('under 7 nights Ready says it is learning your usual', async () => {
   await app.tap('readyOpen');
   const open = words(app.screen());
   assert.match(open, /Learning your usual Ready needs 7 nights of readings\. 4 are in\./);
-  assert.match(open, /No Load yet|Load 6\.3/);
+  assert.match(open, /No Load yet|Load 12\.6/);
   assert.doesNotMatch(open, /normal range|points against|Aim for/);
 });
 
@@ -4233,7 +4245,7 @@ test('the week view opens from Body with its title, each value, LIFT and today i
   assert.deepEqual(phone.spans, ['week']);
   assert.match(seen, /Body, by week Week Month 6 months LOAD AND READY Ready dipped after two hard days and was back by Tuesday\. /);
   const chart = app.screen().split('wkchart')[1].split('</svg>')[0];
-  assert.match(words(chart.slice(chart.indexOf('>') + 1)), /4\.1 7\.8 8\.6 2\.0 3\.2 5\.5 6\.3 58 66 44 31 64 77 72/);
+  assert.match(words(chart.slice(chart.indexOf('>') + 1)), /8\.6 14\.8 16\.2 4\.6 6\.8 11\.1 12\.6 58 66 44 31 64 77 72/);
   assert.deepEqual([...chart.matchAll(/class="dot (\w+)"/g)].map(m => m[1]), ['lime', 'lime', 'sun', 'coral', 'lime', 'lime', 'lime']);
   assert.equal(chart.match(/>LIFT</g).length, 4);
   assert.equal(chart.match(/<polyline/g).length, 1);
@@ -4253,7 +4265,7 @@ test('a day with no Ready breaks the line, and one with no Load has no bar', asy
   assert.equal(chart.match(/class="dot/g).length, 6);
   assert.equal(chart.match(/<rect/g).length, 6);
   assert.doesNotMatch(chart, /NaN|undefined|null/);
-  assert.match(chart, /no Ready · Load 2\.0/);
+  assert.match(chart, /no Ready · Load 4\.6/);
 });
 
 test('Month has a mark a day and 6 months a mark a week, and a late answer does not take the screen over', async () => {

@@ -20,7 +20,7 @@ enum Compare {
     private static let sleepNames = ["sleep", "sleep %", "sleep score", "sleep performance %"]
     private static let readyNames = ["ready", "ready %", "readiness", "recovery", "recovery %", "recovery score %"]
     private static let loadNames = ["load"]
-    /// Strain runs from 0 to 21 and Load from 0 to 10.
+    /// Strain runs from 0 to 21, as Load does.
     private static let strainNames = ["strain", "day strain"]
 
     /// One row a day, oldest first. Where a day has more than one, the first with a score counts for that score.
@@ -58,7 +58,7 @@ enum Compare {
                 throw Problem("Row \(n + 1) of the history export has a date that does not start as 2030-01-31.")
             }
             var old = days[k] ?? Old(day: k)
-            let ours = try number(load) ?? number(strain).map { $0 * 10 / 21 }
+            let ours = try number(load) ?? number(strain)
             old.sleep = try old.sleep ?? number(sleep)
             old.ready = try old.ready ?? number(ready)
             old.load = old.load ?? ours
@@ -137,7 +137,7 @@ enum Compare {
             String(repeating: " ", count: max(0, width - text.count)) + text
         }
         var lines = [
-            "              Sleep, %               Ready, %               Load, 0 to 10",
+            "              Sleep, %               Ready, %               Load, 0 to 21",
             "Day        " + String(repeating: pad("ours", 7) + pad("band", 7) + pad("gap", 7) + "  ", count: 3),
         ]
         let scores: [(name: String, places: Int, ours: (BodyScores.Row) -> Double?, old: (Old) -> Double?)] = [

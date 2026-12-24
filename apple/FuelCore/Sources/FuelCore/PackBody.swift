@@ -49,6 +49,8 @@ public struct PackBody: Codable, Equatable, Sendable {
     /// The phone's date when this was worked out.
     public var day: String
     public var sleep, load: Score?
+    /// The top of the scale that Load and the Load to aim for are on. Nil is 10, from a phone app before Load ran to 21.
+    public var loadTop: Double?
     public var ready: Ready?
     public var learning: Bool?
     /// Why `day` has no Ready, when learning is not why: a `BodyScores.Why`.
@@ -75,7 +77,7 @@ public struct PackBody: Codable, Equatable, Sendable {
     public var withoutScores: PackBody {
         var body = self
         (body.sleep, body.ready, body.load, body.learning, body.off) = (nil, nil, nil, nil, true)
-        (body.why, body.warnings) = (nil, nil)
+        (body.why, body.warnings, body.loadTop) = (nil, nil, nil)
         return body
     }
 
@@ -106,6 +108,7 @@ public struct PackBody: Codable, Equatable, Sendable {
             newest.lazy.compactMap { row in row[keyPath: reading].map { Score(day: row.k, value: $0) } }.first
         }
         (body.sleep, body.load) = (score(\.sleep), score(\.load))
+        body.loadTop = settings.load.top
         body.ready = newest.first { $0.ready != nil }.flatMap { row in
             row.ready.map {
                 Ready(

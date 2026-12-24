@@ -27,7 +27,7 @@ struct LoadWidget: Widget {
                 .containerBackground(.clear, for: .widget)
         }
         .configurationDisplayName("Load")
-        .description("How hard today has been, from 0 to 10.")
+        .description("How hard today has been, from 0 to 21.")
         .supportedFamilies([.accessoryCircular, .accessoryCorner])
     }
 }

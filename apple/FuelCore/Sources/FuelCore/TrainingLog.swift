@@ -1,7 +1,7 @@
 import Foundation
 
-/// What the Body tab and the scores take from mTOR's own data, `fuel.json`: the ticked working sets, the weights (kg
-/// by day) and the age in the profile.
+/// What the Body tab and the scores take from mTOR's own data, `fuel.json`: the ticked working sets, when each
+/// workout began and ended, the weights (kg by day) and the age in the profile.
 /// Warm-up sets are kept apart in that file and are not here.
 public struct TrainingLog: Sendable {
     public struct HardSet: Equatable, Sendable {
@@ -12,12 +12,23 @@ public struct TrainingLog: Sendable {
         public init(day: String, at: Double? = nil) { (self.day, self.at) = (day, at) }
     }
 
+    /// From the first tick of a workout to the last one, in milliseconds since 1970. The watch also knows the time around
+    /// them.
+    public struct Session: Equatable, Sendable {
+        public var start, end: Double
+
+        public init(start: Double, end: Double) { (self.start, self.end) = (start, end) }
+    }
+
     public var sets: [HardSet]
+    public var sessions: [Session]
     public var age: Double?
     public var weights: [String: Double]
 
-    public init(sets: [HardSet] = [], age: Double? = nil, weights: [String: Double] = [:]) {
-        (self.sets, self.age, self.weights) = (sets, age, weights)
+    public init(
+        sets: [HardSet] = [], sessions: [Session] = [], age: Double? = nil, weights: [String: Double] = [:]
+    ) {
+        (self.sets, self.sessions, self.age, self.weights) = (sets, sessions, age, weights)
     }
 
     /// Throws when it is not mTOR's data: a Load without its sets would be wrong and not look it.
@@ -28,6 +39,15 @@ public struct TrainingLog: Sendable {
             guard set.done == true, let day = set.date else { return nil }
             return HardSet(day: day, at: set.at)
         }
+        sessions = (file.training?.blocks ?? [:]).values.flatMap { block -> [Session] in
+            // As the page counts them: a workout with no ticked set left was not done.
+            let done = Set(((block.sets ?? []) + (block.unfit ?? [])).compactMap { set in
+                set.done == true ? set.cycle.flatMap { cycle in set.day.map { "\(cycle)|\($0)" } } : nil
+            })
+            return (block.times ?? [:]).compactMap { key, time in
+                done.contains(key) && time.end > time.start ? Session(start: time.start, end: time.end) : nil
+            }
+        }.sorted { ($0.start, $0.end) < ($1.start, $1.end) }
         age = file.profile?.age
         weights = file.weights ?? [:]
     }
@@ -35,11 +55,17 @@ public struct TrainingLog: Sendable {
     private struct File: Decodable {
         struct Training: Decodable { let blocks: [String: Block]? }
         /// `unfit` holds sets of slots the program no longer has. They were still done.
-        struct Block: Decodable { let sets, unfit: [Logged]? }
+        /// `times` goes by "cycle|day" of the program.
+        struct Block: Decodable {
+            let sets, unfit: [Logged]?
+            let times: [String: Time]?
+        }
+        struct Time: Decodable { let start, end: Double }
         struct Logged: Decodable {
             let done: Bool?
             let date: String?
             let at: Double?
+            let cycle, day: Int?
         }
         struct Profile: Decodable {
             let age: Double?

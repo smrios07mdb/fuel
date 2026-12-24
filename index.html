@@ -1054,14 +1054,14 @@ function scoresHTML(){
     d.breathing!=null&&`Breathing ${n1(d.breathing)} a minute`,d.wrist!=null&&`Wrist ${n1(d.wrist)} °C`];
   const bed=d=>d.asleep==null?[]:[d.needed!=null?`Asleep ${hm(d.asleep)} of ${hm(d.needed)} needed`:`Asleep ${hm(d.asleep)}`,
     d.bed!=null&&`In bed ${at(d.bed)} to ${at(d.wake)}`,d.onTime!=null&&`On time ${r0(d.onTime)}%`];
-  const did=d=>(d.workouts||[]).map(w=>`${esc(w.name)}, Load ${n1(w.load)}${w.effort!=null?`, effort ${r0(w.effort)}`:''}${w.sets?`, ${plural(w.sets,'hard set')}`:''}`);
+  const did=d=>(d.workouts||[]).map(w=>`${esc(w.name)}${w.load==null?', no Load':`, Load ${n1(w.load)}`}${w.effort!=null?`, effort ${r0(w.effort)}`:''}${w.sets?`, ${plural(w.sets,'hard set')}`:''}`);
   const line=parts=>{const t=parts.filter(Boolean).join(' · ');return t?`<p>${t}</p>`:''};
   const day=(name,d,ready)=>{const more=line(bed(d))+line(body(d))+line(did(d));
     return `<tbody><tr><th scope="row">${name}</th><td>${pct(d.sleep)}</td><td>${ready}</td><td>${load(d.load)}</td></tr>${more?`<tr class="more"><td colspan="4">${more}</td></tr>`:''}</tbody>`};
   const u=scores.usual||{},all=scores.days,open=(ui.all||{}).scores,list=open?all:all.slice(0,SCORE_ROWS);
   const ready=d=>d.learning?'Learning your usual':pct(d.ready)+(d.band?`<small>${esc(d.band)}</small>`:'');
   return box(`<p class="note">These are a first try, so do not train by them yet. Note the days that look wrong: the rules get tuned from those.</p>
-    <div class="card scorecard"><table class="counts scores"><thead><tr><th scope="col">Day</th><th scope="col">Sleep</th><th scope="col">Ready</th><th scope="col">Load, 0 to 10</th></tr></thead>
+    <div class="card scorecard"><table class="counts scores"><thead><tr><th scope="col">Day</th><th scope="col">Sleep</th><th scope="col">Ready</th><th scope="col">Load, 0 to ${LOAD_TOP}</th></tr></thead>
     ${day('Usual',u,pct(u.ready))}${list.map(d=>day(d.k===today()?'Today so far':shortDate(d.k),d,ready(d))).join('')}</table></div>
     ${all.length>SCORE_ROWS&&!open?`<button class="btn full" data-a="liftAll" data-k="scores">Show all ${all.length} days</button>`:''}
     <details><summary>How the scores work</summary>
@@ -1071,7 +1071,8 @@ function scoresHTML(){
     <p class="note">A night with too few heart rate variability readings has no Ready. An unusual wrist temperature or breathing rate shows as a warning, and does not change Ready.</p>
     <p class="note">Resting heart rate is the lowest steady one in your sleep. Without one, Apple’s value for the day stands in and says so.</p>
     <p class="note">The Load to aim for comes from your usual Load and how much your days differ.</p>
-    <p class="note">Load adds up your heart rate through the day. An effort score counts only for a workout with no heart rate for most of it. Each set ticked in training adds to it.</p></details>`);
+    <p class="note">Load adds up your heart rate through the day. An effort score counts only for a workout with no heart rate for most of it. Each minute of lifting adds to it, because heart rate undercounts lifting.</p>
+    <p class="note">Load runs from 0 to ${LOAD_TOP}, as Whoop’s strain does. It climbs fast on an easy day and slowly on a hard one.</p></details>`);
 }
 const SLOT_HOUR={Breakfast:8,Lunch:12,Snacks:15,Dinner:19}; // food is logged to a meal, not a time
 function writeSet(){ // {from, off}. null until Health is connected
@@ -2931,6 +2932,7 @@ function dial(size,part,tone,inner,cls){ // gen.py's ring: an ink edge, a violet
 const pct=v=>v==null?'–':r0(v)+'<span>%</span>';
 const readyDial=(b,size,cls='')=>b.learning?dial(size,0,'lime','Learning your usual','words')
   :dial(size,b.ready/100,BAND[b.band]||'lime',pct(b.ready),cls);
+const LOAD_TOP=21; // the end of the scale, "top" in scores.json
 const aimOf=b=>b.loadFrom>0?`Load ${b.loadFrom} to ${b.loadTo}`:`Load under ${b.loadTo}`;
 function noReady(b,now){ // why a day has no number
   const night=now?'last night':'that night',head=now?'No Ready today: ':'No Ready for this day: ',wear=now?' Wear your watch to bed.':'';
@@ -2960,7 +2962,7 @@ function bodyHero(b,now){
     b.learning?`<span class="chip">${b.nights} of ${b.nightsNeeded}</span>`:`<span class="chip ${BAND[b.band]||''}">${b.band?esc(b.band.toUpperCase()):'–'}</span>`}${trend?`<span class="micro trend">HRV ${trend}<br>7 nights</span>`:''}</button>`;
   return `<div class="heroblock bodyhero"><div class="dials">${
     col(dial(96,b.sleep/100,'pink',pct(b.sleep)),'SLEEP',`<span class="chip">${b.asleep==null?'–':hmm(Math.round(b.asleep/60))+' h'}</span>`)}${ready}${
-    col(dial(96,b.load/10,'pink',b.load==null?'–':one(b.load)),'LOAD','<span class="chip">of 10</span>')}</div><p class="say">${bodySays(b,now)}</p></div>`;
+    col(dial(96,b.load/LOAD_TOP,'pink',b.load==null?'–':one(b.load)),'LOAD',`<span class="chip">of ${LOAD_TOP}</span>`)}</div><p class="say">${bodySays(b,now)}</p></div>`;
 }
 /* the program day whose sets were ticked on day k, those of this workout first */
 function trainedName(k,w){
@@ -2982,7 +2984,7 @@ function myDay(k,b){ // sleep, each workout and what was eaten, in time order. E
   for(const w of b?[...b.workouts].sort((x,y)=>(x.start||Infinity)-(y.start||Infinity)):[]){
     const mine=ours(w),icon=mine||/strength|core/i.test(w.name)?'lift':/walk|hik/i.test(w.name)?'walk':'cardio';
     const sub=[w.sets&&plural(w.sets,'set'),w.start&&w.end&&span(w.start,w.end)].filter(Boolean).join(', ');
-    rows.push(row(icon,mine?'limeg':'pinkt',workoutName(k,w),sub,b.load==null?'–':one(w.load),'LOAD',mine?'limeg':'pinkt'));
+    rows.push(row(icon,mine?'limeg':'pinkt',workoutName(k,w),sub,b.load==null||w.load==null?'–':one(w.load),'LOAD',mine?'limeg':'pinkt'));
   }
   const es=entries(k);
   if(es.length){const t=sum(es),meals=new Set(es.map(e=>e.slot)).size;
@@ -3066,15 +3068,16 @@ function whyBar(p,now){
 }
 function loadCard(k,b,now){
   const has=b.band&&b.loadTo!=null,load=b.load,w=b.workouts.find(ours);
+  const at=v=>r1(clamp(v/LOAD_TOP*100,0,100));
   const title=has?(now?'Aim for ':'The aim was ')+aimOf(b):load==null?'No Load yet':`Load ${one(load)}`;
-  const brought=w&&load!=null?`${esc(workoutName(k,w))} brought ${one(w.load)}. `:'';
+  const brought=w&&w.load!=null&&load!=null?`${esc(workoutName(k,w))} brought ${one(w.load)}. `:'';
   const where=load==null?(now?'No Load yet today.':'No Load for this day.'):!has?''
     :load<b.loadFrom?(now?'You are under the range so far.':'The day ended under the range.')
     :load>b.loadTo||(!b.loadFrom&&load>=b.loadTo)?(now?'You are over the range, so take the rest of the day easy.':'The day ended over the range.')
     :now?'You are inside the range, so anything more is a choice.':'The day ended inside the range.';
   return `<div class="card bcard"><div class="micro">${now?'TODAY':'THAT DAY'}</div><h2>${title}</h2>
-    <div class="loadbar" aria-hidden="true">${load==null?'':`<i class="sofar" style="width:${clamp(load*10,0,100)}%"></i>`}${has?`<i class="aim" style="left:${b.loadFrom*10}%;width:${(b.loadTo-b.loadFrom)*10}%"></i>`:''}</div>
-    <div class="micro ends"><span>0</span><span>${load==null?'':one(load)+(now?' SO FAR':'')}</span><span>10</span></div>
+    <div class="loadbar" aria-hidden="true">${load==null?'':`<i class="sofar" style="width:${at(load)}%"></i>`}${has?`<i class="aim" style="left:${at(b.loadFrom)}%;width:${r1(at(b.loadTo)-at(b.loadFrom))}%"></i>`:''}</div>
+    <div class="micro ends"><span>0</span><span>${load==null?'':one(load)+(now?' SO FAR':'')}</span><span>${LOAD_TOP}</span></div>
     ${brought||where?`<p class="note">${brought}${where}</p>`:''}</div>`;
 }
 function vReady(k,b,now){
@@ -3112,9 +3115,9 @@ const dates=(a,b)=>parseD(a).getMonth()===parseD(b).getMonth()?shortDate(a)+' to
    square marks a lifting day, and a finger on the chart shows any other */
 function weekChart(r){
   const W=chartW,ms=r.marks,n=ms.length,wide=r.span==='week',col=W/n,x=i=>i*col+col/2,last=n-1;
-  // READY and LOAD each have a line of their own, above the value of a 100 or a 10 and under that of a Ready of 0
+  // READY and LOAD each have a line of their own, above the value of a 100 or a 21 and under that of a Ready of 0
   const RT=32,RH=84,LT=RT+RH+48,LH=96,B=LT+LH,H=B+(wide?44:28),half=wide?12:col*.34,edge=wide?2:1.5,rad=wide?7:4;
-  const y=v=>RT+RH-v/100*RH,top=v=>B-v/10*LH,p=v=>v.toFixed(1);
+  const y=v=>RT+RH-v/100*RH,top=v=>B-v/LOAD_TOP*LH,p=v=>v.toFixed(1);
   const text=(at,h,t,cls='',anchor='middle')=>`<text x="${p(at)}" y="${p(h)}" text-anchor="${anchor}"${cls&&` class="${cls}"`}>${t}</text>`;
   const near=at=>at<22?'start':at>W-22?'end':'middle',put=(i,h,t,cls)=>near(x(i))==='middle'?text(x(i),h,t,cls):near(x(i))==='start'?text(0,h,t,cls,'start'):text(W,h,t,cls,'end');
   const has=k=>ms.map((_,i)=>i).filter(i=>ms[i][k]!=null),ready=has('ready'),load=has('load');
@@ -3128,7 +3131,7 @@ function weekChart(r){
   // a day with no Ready breaks the line: nothing is known there
   const runs=ready.reduce((all,i)=>{const run=all[all.length-1];if(run&&run[run.length-1]===i-1)run.push(i);else all.push([i]);return all},[]);
   const line=runs.filter(run=>run.length>1).map(run=>`<polyline class="trend" points="${run.map(i=>p(x(i))+','+p(y(ms[i].ready))).join(' ')}"/>`).join('');
-  const bars=load.map(i=>`<rect x="${p(x(i)-half)}" y="${p(top(ms[i].load))}" width="${p(half*2)}" height="${p(ms[i].load/10*LH)}" style="stroke-width:${edge}"/>`).join('');
+  const bars=load.map(i=>`<rect x="${p(x(i)-half)}" y="${p(top(ms[i].load))}" width="${p(half*2)}" height="${p(ms[i].load/LOAD_TOP*LH)}" style="stroke-width:${edge}"/>`).join('');
   const dots=ready.map(i=>`<circle class="dot ${BAND[ms[i].band]||''}" cx="${p(x(i))}" cy="${p(y(ms[i].ready))}" r="${rad}" stroke-width="${edge}"/>`).join('');
   const wd=k=>parseD(k).toLocaleDateString('en-US',{weekday:'short'}),axis=ms.map((m,i)=>{
     if(wide)return text(x(i),B+18,wd(m.k)[0]+' '+parseD(m.k).getDate(),i===last?'b':'')+(m.lift?text(x(i),B+36,'LIFT'):'');
