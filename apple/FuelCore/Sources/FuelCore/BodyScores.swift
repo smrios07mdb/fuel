@@ -6,7 +6,8 @@ import Foundation
 public enum BodyScores {
     public struct Workout: Codable, Equatable, Sendable {
         public var name: String
-        /// Nil for sets with no workout around them: how long they took is not known.
+        /// Nil when nothing says how hard or how long it was: sets with no workout around them, or a lift that was never
+        /// ended.
         public var load: Double?
         /// Hard sets logged in mTOR that count in it.
         public var sets: Int?
@@ -523,33 +524,51 @@ public enum BodyScores {
         }
         let worked = beaten.merging(estimated) { $1 }.merging(rated) { $1 }
 
-        // Kept as minutes too, so one session with two records counts once. Another app's record is timed by hand, and
-        // mTOR's by its ticks: one set ticked hours late stretches it. So where both have a session, the other one counts.
+        // Kept as minutes too, so one session with two records counts once. A record far too long was never ended, so its
+        // length says nothing, whichever app made it.
         let lifts = records.flatMap(\.workouts).filter(isLifting)
-        let others = lifts.filter { $0.fuel != true }.reduce(into: Set<Int>()) { $0.formUnion(minutes($1)) }
-        // A session far too long was never ended, as an older tracker could leave one, so its length says nothing.
-        func counts(_ own: BodyDays.Workout) -> Bool {
-            let all = minutes(own)
-            guard all.count <= settings.longestSessionMinutes else { return false }
-            let both = all.count(where: others.contains)
-            return both == 0 || Double(both) < settings.leastRecordShare * Double(all.count)
+        func isTooLong(_ workout: BodyDays.Workout) -> Bool { minutes(workout).count > settings.longestSessionMinutes }
+        let others = lifts.filter { $0.fuel != true && !isTooLong($0) }
+            .reduce(into: Set<Int>()) { $0.formUnion(minutes($1)) }
+        let ticks = log.sets.compactMap(\.at).sorted()
+        /// The parts of one of mTOR's own sessions in which sets were done. A set ticked hours late stretches the session,
+        /// and the long pause before that tick is left out.
+        func parts(_ own: BodyDays.Workout) -> [Range<Int>] {
+            let inside = ticks.filter { own.start <= $0 && $0 <= own.end }
+            guard !inside.isEmpty else {
+                // No tick times, as from an older tracker: a stretched session looks like any other, so another record
+                // of a good part of it is trusted more.
+                let all = minutes(own)
+                let both = all.count(where: others.contains)
+                let hasOther = both > 0 && Double(both) >= settings.leastRecordShare * Double(all.count)
+                return isTooLong(own) || hasOther ? [] : [all]
+            }
+            let marks = ([own.start] + inside + [own.end]).map(minute)
+            return zip(marks, marks.dropFirst()).filter { $1 > $0 && $1 - $0 <= settings.longestPauseMinutes }
+                .map { $0..<$1 }
         }
         var lifting = others
-        for own in lifts where own.fuel == true && counts(own) { lifting.formUnion(minutes(own)) }
+        for own in lifts where own.fuel == true { parts(own).forEach { lifting.formUnion($0) } }
         /// mTOR's own sessions that Health does not have, on the day each began.
         var unrecorded: [String: [BodyDays.Workout]] = [:]
         for (i, day) in records.enumerated() {
             let start = dates[i].timeIntervalSince1970 * 1000
             let next = i + 1 < dates.count ? dates[i + 1].timeIntervalSince1970 * 1000 : start + 25 * 3_600_000
             for session in log.sessions where start <= session.start && session.start < next {
-                let own = BodyDays.Workout(start: session.start, end: session.end, name: "Sets in mTOR", fuel: true)
-                guard counts(own) else { continue }
-                lifting.formUnion(minutes(own))
+                var own = BodyDays.Workout(start: session.start, end: session.end, name: "Sets in mTOR", fuel: true)
+                let parts = parts(own)
+                guard let from = parts.first, let to = parts.last else { continue }
+                parts.forEach { lifting.formUnion($0) }
                 // One that began before midnight is with the day before.
                 let recorded = (i > 0 ? records[i - 1].workouts : []) + day.workouts
-                if !recorded.contains(where: { $0.fuel == true && $0.start < own.end && own.start < $0.end }) {
-                    unrecorded[day.k, default: []].append(own)
-                }
+                if recorded.contains(where: { $0.fuel == true && $0.start < own.end && own.start < $0.end }) { continue }
+                // Another app's record of most of it stands for it in the list.
+                let all = parts.flatMap { Array($0) }
+                if 2 * all.count(where: others.contains) >= all.count { continue }
+                // Without a late tick at either end.
+                own.start = max(own.start, Double(from.lowerBound) * 60_000)
+                own.end = min(own.end, Double(to.upperBound + 1) * 60_000)
+                unrecorded[day.k, default: []].append(own)
             }
         }
 
@@ -585,9 +604,11 @@ public enum BodyScores {
                 let own = minutes(workout)
                 let heart = own.reduce(0) { $0 + (worked[$1] ?? 0) }
                 let lifted = isLifting(workout) ? own.count(where: lifting.contains) : 0
+                // A lift with no heart rate or effort and no length to trust is not known, which is not a Load of 0.
+                let known = !isLifting(workout) || lifted > 0 || heart > 0
                 return Workout(
                     name: workout.name,
-                    load: squeeze(heart + Double(lifted) * settings.pointsPerLiftingMinute, settings),
+                    load: known ? squeeze(heart + Double(lifted) * settings.pointsPerLiftingMinute, settings) : nil,
                     sets: counts[n] > 0 ? counts[n] : nil, effort: byEffort(workout), start: workout.start,
                     end: workout.end, fuel: workout.fuel)
             }

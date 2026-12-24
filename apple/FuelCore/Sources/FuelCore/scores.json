@@ -45,6 +45,7 @@
     "minuteScale": 0.64,
     "minuteGrowth": 1.92,
     "pointsPerLiftingMinute": 1.5,
+    "longestPauseMinutes": 30,
     "leastRecordShare": 0.25,
     "longestSessionMinutes": 180,
     "curveScale": 4.9,

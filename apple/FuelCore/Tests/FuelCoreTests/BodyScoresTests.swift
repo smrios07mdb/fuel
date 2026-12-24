@@ -353,6 +353,57 @@ private func load(_ log: TrainingLog = TrainingLog(age: 40), _ change: (inout Bo
         #expect(two.load! > twice.load! + 2 && two.workouts.map(\.load) == [10.1, 10.1])
     }
 
+    /// A set every 5 minutes for an hour from 5 PM, and those ticked at these hours too.
+    private func ticked(_ late: [Double] = []) -> TrainingLog {
+        let hours = (0...12).map { 17 + Double($0) / 12 } + late
+        return TrainingLog(
+            sets: hours.map { .init(day: key(0), at: ms(0, $0)) },
+            sessions: [.init(start: ms(0, 17), end: ms(0, hours.max()!))], age: 40)
+    }
+
+    @Test func aRecordOfPartOfASessionIsJoinedWithItsTicks() {
+        // Another app caught 20 minutes of the hour.
+        let third = workout(0, from: 17.25, minutes: 20, "Strength training")
+        let row = load(ticked()) { $0.workouts = [third] }
+        #expect(row.load == 10.1)
+        #expect(row.workouts.map(\.load) == [5.9, 10.1] && row.workouts.map(\.sets) == [nil, 13])
+        // One that began 6 minutes before the first tick adds those.
+        let early = load(ticked()) { $0.workouts = [workout(0, from: 16.9, minutes: 60, "Strength training")] }
+        #expect(early.load == load { $0.workouts = [workout(0, from: 16.9, minutes: 66, "Strength training")] }.load)
+        #expect(early.workouts.map(\.sets) == [13])
+    }
+
+    @Test func aSetTickedLateDoesNotStretchTheSession() {
+        for late in [19.5, 20.9] {
+            #expect(load(ticked([late])) { _ in }.load == 10.1)
+            // The phone writes the stretched time to Health.
+            let own = workout(0, from: 17, minutes: (late - 17) * 60, "Strength training", fuel: true)
+            let row = load(ticked([late])) { $0.workouts = [own] }
+            #expect(row.load == 10.1 && row.workouts.map(\.load) == [10.1] && row.workouts[0].sets == 14)
+        }
+    }
+
+    @Test func aRecordLeftRunningByAnotherAppCountsNoMinutes() {
+        let running = workout(0, from: 15, minutes: 360, "Strength training")
+        #expect(load(ticked()) { $0.workouts = [running] }.load == 10.1)
+        let hour = TrainingLog(sessions: [.init(start: ms(0, 17), end: ms(0, 18))], age: 40)
+        #expect(load(hour) { $0.workouts = [running] }.load == 10.1)
+        let alone = load { $0.workouts = [running] }
+        #expect(alone.load == nil && alone.workouts.map(\.load) == [nil])
+    }
+
+    @Test func aLiftOfUnknownLengthHasNoLoadAndNotZero() {
+        let long = workout(0, from: 9, minutes: 300, "Strength training", fuel: true)
+        // The day is known from its heart rate, and the lift is not.
+        let row = load { ($0.heart, $0.workouts) = (beats(from: 20, minutes: 60, bpm: 156), [long]) }
+        #expect(row.load == 12.2 && row.workouts.map(\.load) == [nil])
+        // With heart rate or an effort score in it, that is its Load.
+        let beaten = load { ($0.heart, $0.workouts) = (beats(from: 9, minutes: 300, bpm: 102), [long]) }
+        #expect(beaten.workouts[0].load! > 0 && beaten.workouts[0].load == beaten.load)
+        let rated = workout(0, from: 9, minutes: 300, "Strength training", effort: 5, fuel: true)
+        #expect(load { $0.workouts = [rated] }.workouts[0].load! > 0)
+    }
+
     @Test func aRunDuringALiftGetsNoLiftingPointsOfItsOwn() {
         let row = load {
             $0.workouts = [
@@ -676,7 +727,10 @@ private struct MadeUp {
     }
 
     @Test func aMonthAtTheTopNeverAimsPastIt() {
-        #expect(aims([1200])[0].loadTo == 21)
+        let row = judged(before: { ($1.resting, $1.heart) = (60, beats(from: 0, minutes: 1440, bpm: 170)) }) {
+            ($0.hrv, $0.resting) = (50, 60)
+        }
+        #expect(row.band == "Go" && row.loadTo == 21)
     }
 
     @Test func withoutEnoughDaysOfLoadThereIsABandAndNoRange() {
