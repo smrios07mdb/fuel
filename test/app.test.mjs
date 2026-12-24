@@ -653,7 +653,7 @@ test('an empty past week leads to a day in that week, not to today', async () =>
   app.run('ui.week = addDays(monday(today()), -28)');
   await app.tap('pv', { v: 'week' });
   assert.match(app.screen(), new RegExp(`data-a="goDay" data-k="${app.run('ui.week')}"`));
-  assert.doesNotMatch(app.screen(), /data-a="navAdd"/);
+  assert.doesNotMatch(app.screen(), /data-a="logNow"/);
 });
 
 const BAD_FILE = /This file cannot be used\. Nothing was changed\./;
@@ -1596,8 +1596,8 @@ const filled = screen => screen.match(/class="btn pri[^"]*"[^>]*>/g) || [];
 // A phone at noon with one saved meal eaten for breakfast, and a made-up beef bowl that is the usual dinner.
 async function foodPhone() {
   const app = openApp();
-  app.run(`const RealDate = Date; Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : ['2030-01-15T12:00:00'])); } static now() { return new Date().getTime(); } };
-    ui.date = ui.now = today();
+  setClock(app, '2030-01-15T12:00:00');
+  app.run(`ui.date = ui.now = today();
     S.foods.push({ id: 'stew', name: 'Test stew', kcal: 100, p: 10, c: 5, f: 2, src: 'manual' });
     S.meals.push({ id: 'beef', name: 'Made-up beef bowl', items: [{ foodId: 'stew', g: 200 }] });
     for (const n of [1, 2]) day(addDays(today(), -n)).entries.push(mkEntry(food('stew'), 300, 'Dinner', 'Made-up beef bowl'));
@@ -1646,6 +1646,41 @@ test('each meal is one row, and only the next one to eat has the filled Add', as
   app.run(`day(today()).skip = ['Lunch']; save(); render()`);
   assert.deepEqual(mealRows(app.screen())[1], ['Lunch', 'Skipped']);
   assert.match(filled(app.screen())[0], /data-slot="Snacks"/);
+});
+
+test('in the evening, Fits what is left and the plus add to that time’s meal, not to a missed breakfast', async () => {
+  const app = await foodPhone();
+  setClock(app, '2030-01-15T20:00:00');
+  app.run(`const d = day(today()); d.entries = [mkEntry(food('stew'), 250, 'Lunch'), mkEntry(food('stew'), 300, 'Dinner')]; save(); render()`);
+  let screen = await onFoods(app);
+  assert.match(filled(screen)[0], /data-slot="Breakfast"/, 'the list still points at the missed meal');
+  const slots = [...screen.split('id="ffits"')[1].split('id="fquick"')[0].matchAll(/data-a="fitAdd"[^>]*data-slot="(\w+)"/g)].map(m => m[1]);
+  assert.ok(slots.length && slots.every(s => s === 'Dinner'), `Fits what is left adds to ${slots}`);
+
+  await app.tap('navAdd');
+  assert.match(app.sheet(), /Food for dinner/);
+  app.fire('input', { id: 'aq', dataset: {}, value: 'beef' });
+  assert.match(text(app, '#afound'), /<h2>Add to Dinner<\/h2>/);
+  await app.tap('quickMeal', { id: 'beef' });
+  assert.deepEqual(app.json('entries(today()).map(e => e.slot)'), ['Lunch', 'Dinner', 'Dinner']);
+
+  // after 22:00 it is Snacks, as on Today, also with dinner not logged
+  setClock(app, '2030-01-15T23:00:00');
+  app.run(`day(today()).entries = []; save()`);
+  await app.tap('navAdd');
+  assert.match(app.sheet(), /Food for snacks/);
+});
+
+test('Log food on Progress opens the log sheet for the meal of the hour', async () => {
+  const app = openApp();
+  setClock(app, '2030-01-15T12:00:00');
+  app.run('ui.date = ui.now = today(); ui.week = monday(today())');
+  await app.tap('tab', { t: 'progress' });
+  await app.tap('pv', { v: 'week' });
+  await app.tap('logNow');
+  assert.match(app.sheet(), />Log a meal</);
+  assert.equal(app.run('ctx.pick.slot'), 'Lunch');
+  assert.equal(app.run('ui.date'), '2030-01-15');
 });
 
 test('an eaten meal opens on Foods: edit, delete with Undo, and add more', async () => {

@@ -44,6 +44,35 @@ test('Foods shows the figures, the meals, what fits, then paste and copy, in tha
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
+test('what the plus sheet finds is 16 px on light solid lines, and fits 375 and 390 wide', async ({ context }) => {
+  const page = await onFoods(context);
+  for (const width of [375, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await plus(page).click();
+    await sheet(page).getByLabel('Search your foods').fill('o');
+    const rows = page.locator('#plist .row');
+    await expect(rows.nth(1)).toBeVisible();
+    await expect(rows.nth(1)).toHaveCSS('border-top-style', 'solid');
+    await expect(rows.nth(1)).toHaveCSS('border-top-color', 'rgb(228, 218, 255)');
+    await expect(rows.first().locator('.nm small')).toHaveCSS('font-size', '16px');
+    await expect(rows.first().locator('.k small')).toHaveCSS('font-family', /DM Sans/);
+    await expect(rows.first().locator('.k small')).toHaveCSS('font-size', '14px');
+    await expect(rows.first().locator('.btn')).toHaveCSS('font-size', '16px');
+    for (const row of await rows.all()) {
+      const [outer, add] = [await row.boundingBox(), await row.locator('.btn').boundingBox()];
+      expect(add.x + add.width).toBeLessThanOrEqual(outer.x + outer.width + 0.5);
+    }
+    expect(await sheet(page).locator('.shb').evaluate(e => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+    await page.evaluate(() => closeSheet());
+  }
+});
+
+test('the protein gap warning is 16 px', async ({ context }) => {
+  const page = await onFoods(context);
+  await page.evaluate(() => { S.targets.p = 600; save(); render(); });
+  await expect(page.locator('#ffits .note')).toHaveCSS('font-size', '16px');
+});
+
 test('a meal opens to its food, which can be edited, deleted and brought back', async ({ context }) => {
   const page = await onFoods(context);
   await meal(page, 'Breakfast').click();

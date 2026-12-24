@@ -201,7 +201,8 @@ svg.chev,.foodtop .btn svg{fill:none;stroke:currentColor;stroke-width:3;stroke-l
 .reads .row.rm{justify-content:center;min-height:var(--tap);font-size:var(--f-text)}
 .reads .row.sub{padding-left:16px}
 .reads .chip,.foodtop .chip{font-family:var(--sans);font-size:var(--f-note);font-weight:700}
-.reads .seg button{font-size:var(--f-text)}
+.reads .seg button,.reads .note,.reads .btn.sm{font-size:var(--f-text)}
+.reads .q{margin-right:0}
 .mealin{padding-left:52px}
 .fig{display:block;font-family:var(--sans);font-weight:700}
 .fig b{font-family:var(--display);font-weight:800;font-size:var(--f-big);line-height:1.05;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
@@ -225,7 +226,6 @@ svg.chev,.foodtop .btn svg{fill:none;stroke:currentColor;stroke-width:3;stroke-l
 .find:focus-within{outline:var(--line);outline-offset:2px}
 .find svg{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 .find input{flex:1;min-width:0;height:var(--tap);padding:0;border:0;outline:0;background:none}
-.found h2{margin:0;font-size:var(--f-title);line-height:1.2}
 
 /* meal slots and rows */
 .quick{margin-bottom:16px}
@@ -890,6 +890,12 @@ function nextMeal(k){
   const skip=(S.log[k]||{}).skip||[],open=BY_TIME.filter(s=>!skip.includes(s)&&!entries(k).some(e=>e.slot===s));
   const from=k===today()?BY_TIME.indexOf(slotNow()):0;
   return open.find(s=>BY_TIME.indexOf(s)>=from)||open[0]||null;
+}
+/* the meal that Fits what is left and the plus sheet add to today: the next one, never one whose time has passed.
+   After 22:00 that is Snacks, as on Today */
+function addSlot(){
+  const now=slotNow(),next=nextMeal(today());
+  return next&&new Date().getHours()<22&&BY_TIME.indexOf(next)>=BY_TIME.indexOf(now)?next:now;
 }
 function kcalByFood(days){const from=addDays(today(),-days+1),m={};for(const k of Object.keys(S.log))if(k>=from)for(const e of entries(k))m[e.foodId]=(m[e.foodId]||0)+e.kcal;return m}
 function genericFoods(){const m=kcalByFood(30);return S.foods.filter(isEst).sort((a,b)=>(m[b.id]||0)-(m[a.id]||0)||a.name.localeCompare(b.name))}
@@ -2520,7 +2526,7 @@ function foodMeals(k){
 function foodFits(k){
   const d=S.log[k]||{};if(k!==today()||d.complete||!entries(k).length)return '';
   const r=fits(k);if(r.L<50)return '';
-  const slot=nextMeal(k)||slotNow();
+  const slot=addSlot();
   const row=o=>{
     const nm=esc(o.m?o.m.name:o.f.name),key=(o.m?`data-m="${esc(o.m.id)}" data-s="${o.scale}"`:`data-f="${esc(o.f.id)}" data-g="${o.g}"`)+` data-slot="${slot}"`;
     return `<div class="row split"><button class="main" data-a="fitOpen" ${key}><span class="nm">${nm}<small>${o.m&&o.scale!==1?'Half: ':''}${fmt(o.kcal)} kcal, ${r0(o.p)} g protein</small></span></button><button class="btn" data-a="fitAdd" ${key} aria-label="Add ${nm} to ${slot}">Add</button></div>`;
@@ -2654,7 +2660,7 @@ function weekNext(s){
   const open=s.logged.find(k=>k<today()&&!isComplete(k));
   if(open)return ['Open '+niceDate(open),`data-a="goDay" data-k="${open}"`];
   if(s.logged.length)return ['Copy week summary','data-a="copyWeek"'];
-  return s.all[0]<monday(today())?['Open '+niceDate(s.all[0]),`data-a="goDay" data-k="${s.all[0]}"`]:['Log food','data-a="navAdd"'];
+  return s.all[0]<monday(today())?['Open '+niceDate(s.all[0]),`data-a="goDay" data-k="${s.all[0]}"`]:['Log food','data-a="logNow"'];
 }
 function weekLead(){
   const s=weekStats(ui.week),range=shortDate(ui.week)+' to '+shortDate(s.all[6]);
@@ -3901,9 +3907,9 @@ function addRows(){
     +linkRow(ficon('weight','pinkt'),'Weight',`data-a="weigh" data-k="${k}"`,w?`Last: ${r1(toDisp(w.kg))} ${wUnit()}, ${ago===0?'today':ago===1?'yesterday':shortDate(w.k)}`:'');
 }
 function openAdd(){
-  ctx.pick=null;ctx.add={slot:nextMeal(ui.date)||slotNow()};
+  ctx.pick=null;ctx.add={slot:addSlot()};
   sheet('Add',`<div class="stack"><label class="find"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></svg><input id="aq" placeholder="Search your foods" aria-label="Search your foods" autocomplete="off" enterkeyhint="search"></label>
-  <div class="reads"><div class="card" id="arows">${addRows()}</div></div><div class="stack found" id="afound"></div></div>`);
+  <div class="reads"><div class="card" id="arows">${addRows()}</div></div><div class="reads" id="afound"></div></div>`);
   ui.redate=()=>{$('#arows').innerHTML=addRows()};
 }
 /* what is typed swaps the four rows for what it finds, listed as the log sheet lists it. The field stays */
@@ -4414,6 +4420,7 @@ const A={
   loadProgram(){$('#progfile').click()},
   useBlock(d){if(hasKey(blocks(),d.id))undoable('Current block: '+blocks()[d.id].program.name,()=>S.training.current=d.id)},
   navAdd(){ui.date=today();render();openAdd()}, // adds to today, over whatever screen is open
+  logNow(){ui.date=today();render();openPicker('log',slotNow())},
   addFood(){openMealPicker(ctx.add.slot)},
   addMeal(d){openMealPicker(d.slot)},
   foodsView(d){ui.fv=d.v;ui.q='';window.scrollTo(0,0);render()},
