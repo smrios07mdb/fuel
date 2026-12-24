@@ -145,7 +145,7 @@ Nothing you tap is under 44 points high, with one exception: the exercise list r
 
 The Today list shows three exercises and "+ 3 more". With the sync chip it shows two and no "more" line.
 
-A long name takes a second line rather than smaller text, on every workout screen. Today then shows fewer exercises, as many as fit above the button, and counts the rest in "+ N more". A label in the top row that is a name and does not fit is shown whole as the first line of what scrolls under it.
+A long name takes a second line rather than smaller text, on every workout screen. Today then shows fewer exercises, as many as fit above the button, and counts the rest in "+ N more". A label in the top row that is a name and does not fit is shown whole right under it: as the first line of what scrolls, or above the tiles on More, on two lines at most.
 
 ## Words
 

@@ -59,7 +59,7 @@ struct SetScreen: View {
                     .padding(.horizontal, Screen.side).padding(.top, tall ? 4 : 6)
                     // As many lines as there is room for. A tap shows the rest.
                     ViewThatFits(in: .vertical) {
-                        note(underBoxes(exercise, partner: partner), lines: 2).minimumScaleFactor(0.85)
+                        note(underBoxes(exercise, partner: partner), lines: 2)
                         note(underBoxes(exercise, partner: partner), lines: 1)
                         Color.clear
                     }

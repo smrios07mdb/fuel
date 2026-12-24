@@ -83,7 +83,7 @@ struct ListScreen: View {
     }
 }
 
-/// A name the top row had to cut, whole, as the first line of what scrolls under it.
+/// A name the top row had to cut, whole, right under it: the first line of what scrolls, where a screen does.
 private struct WholeHeading: View {
     @Environment(\.look) private var look
     let words: String
@@ -109,10 +109,16 @@ struct MoreScreen: View {
     let canChange: Bool
     let choose: (Choice) -> Void
     @State private var asked = false
+    @State private var cut = false
 
     var body: some View {
         VStack(spacing: 0) {
-            TopRow(label: name.uppercased()).environment(\.heart, nil)
+            TopRow(label: name.uppercased(), cut: $cut).environment(\.heart, nil)
+            // Nothing scrolls here, so two lines at most: with the warm-up's tile there is room for no more.
+            if cut {
+                WholeHeading(words: name).lineLimit(2)
+                    .padding(.horizontal, Screen.side).padding(.top, 4)
+            }
             VStack(spacing: 6) {
                 HStack(spacing: 6) {
                     if canSkip { tile("Skip exercise", "Undo after", .skipExercise) }
@@ -121,12 +127,12 @@ struct MoreScreen: View {
                 if warmup {
                     HStack(spacing: 6) {
                         tile("Skip warm-up", "To the first set", .skipWarmup)
-                        Color.clear.frame(height: 61)
+                        Color.clear.frame(height: tileHeight)
                     }
                 }
             }
             .padding(.horizontal, Screen.side)
-            .padding(.top, 9)
+            .padding(.top, cut ? 4 : 9)
             Spacer(minLength: 0)
             // Ending asks twice.
             Button(asked ? "Tap again to end" : "End workout") {
@@ -137,6 +143,9 @@ struct MoreScreen: View {
             .padding(.bottom, 13)
         }
     }
+
+    /// Lower only where a name's two lines and two rows of tiles share the screen.
+    private var tileHeight: CGFloat { cut && warmup ? 56 : 61 }
 
     private func tile(_ title: String, _ note: String, _ choice: Choice) -> some View {
         let shape = RoundedRectangle(cornerRadius: 14)
@@ -150,7 +159,7 @@ struct MoreScreen: View {
             }
             .padding(.horizontal, 10)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .frame(height: 61)
+            .frame(height: tileHeight)
             .background(look.card, in: shape)
             .overlay(shape.strokeBorder(look.line, lineWidth: look == .black ? 1 : 2))
             .background(shape.fill(look.shadow).offset(x: 2, y: 2))
