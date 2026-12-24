@@ -2281,6 +2281,98 @@ test('the Riptide Culture watch part says how it stands to the approved watch lo
   assert.ok(read('docs/look-culture-screens.md').includes('the top of screen 1, Food'));
 });
 
+// docs/look-culture-screens.md: the rest of the screens, and the script that drew their pictures.
+const screensPage = read('docs/look-culture-screens.md');
+let restScreens;
+function drawRest() {
+  if (restScreens) return restScreens;
+  const dir = mkdtempSync(join(tmpdir(), 'look-screens-'));
+  try {
+    // -B and TMPDIR: the script imports gen.py, and nothing it writes on the way may stay behind.
+    execFileSync('python3', ['-I', '-B', fileURLToPath(new URL('../docs/look-culture/screens/source/screens.py', import.meta.url))],
+      { cwd: dir, env: { ...process.env, TMPDIR: dir } });
+    const names = ['Over', 'WFood-black', 'WFood-light', 'WLogged-black', 'WLogged-light', 'WToday-black', 'WToday-light',
+      'WRest-black', 'WRest-light', 'WDone-black', 'WDone-light', 'WFaceHRVWide'];
+    restScreens = Object.fromEntries(names.map(n => [n, readFileSync(join(dir, 'preview', n + '.html'), 'utf8')]));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  return restScreens;
+}
+const pictureWords = page => page.replace(/<(style|svg)[\s\S]*?<\/\1>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+
+test('the new watch pictures keep the approved words of docs/watch-look.md', () => {
+  const pages = drawRest(), look = read('docs/watch-look.md').split('\n## Words\n')[1].split('\n## ')[0];
+  for (const [page, screen, approved] of [
+    ['WFood', 'Food', ['KCAL LEFT', 'G PROTEIN LEFT', 'SAVED']],
+    ['WLogged', 'Meal logged', ['kcal left today', 'Undo']],
+    ['WDone', 'Finish workout', ['TIME', 'SETS', 'AVG BPM', 'KCAL BURNED', 'Saved to Apple Health', 'Close']],
+  ]) {
+    const row = look.split('\n').find(line => line.startsWith(`| ${screen} |`));
+    for (const words of approved) {
+      assert.ok(row.includes(words), `${words} is not approved for ${screen}`);
+      for (const side of ['black', 'light']) assert.ok(pictureWords(pages[`${page}-${side}`]).includes(words), `${page}-${side}: ${words}`);
+    }
+  }
+});
+
+test('docs/look-culture-screens.md lists each line the watch pictures add', () => {
+  const pages = drawRest(), watch = screensPage.split('\n## Watch\n')[1].split('\n## ')[0];
+  assert.ok(!watch.includes('change shapes only'));
+  assert.ok(watch.includes('replaces none'));
+  for (const [screen, page] of [['Food', 'WFood'], ['Meal logged', 'WLogged'], ["Today's workout", 'WToday'],
+    ['Rest timer', 'WRest'], ['Finish workout', 'WDone']]) {
+    const added = watch.split('\n').find(line => line.startsWith(`| ${screen} | "`)).split('|')[2];
+    for (const [, words] of added.matchAll(/"([^"]+)"/g))
+      for (const side of ['black', 'light']) assert.ok(pictureWords(pages[`${page}-${side}`]).includes(words), `${page}-${side}: ${words}`);
+  }
+});
+
+test('the Finish workout tiles are the drawn height, and win over the height in docs/watch-look.md', () => {
+  const drawn = drawRest()['WDone-black'].match(/height: (\d+)px;[^>]*>(<span[^>]*>)38 min</)[1];
+  const approved = read('docs/watch-look.md').match(/\| Done tiles \| (\d+) high/)[1];
+  assert.notEqual(drawn, approved);
+  const order = screensPage.split('\n').find(line => line.startsWith('2. Where the drawing'));
+  assert.ok(order.includes(`Finish workout tiles: they are ${drawn} high, as drawn here, not ${approved}.`));
+});
+
+test('the pictured ideas the app does not have are each listed, to be built only when a task names it', () => {
+  const ideas = screensPage.split('\n## New ideas, not in the app today\n')[1].split('\n## ')[0];
+  for (const [idea, where] of [['FIG. 3', 'Progress, charts'], ['6 weeks and 6 months', 'Progress, charts'],
+    ['Kcal burned', 'Workout done'], ['Saved to Apple Health', 'Workout done'], ['Over-target notice', 'Today, over target']])
+    assert.ok(ideas.split('\n').some(line => line.startsWith(`| ${idea}`) && line.includes(`| ${where} |`)), idea);
+});
+
+test('the over target picture says what its energy bar shows: all of it is coral', () => {
+  const { Over } = drawRest();
+  assert.match(Over, /width: 100%; [^"]*repeating-linear-gradient\(115deg, #FF6B5E /);
+  assert.match(pictureWords(Over), /The energy bar is coral while you are over\./);
+  assert.doesNotMatch(pictureWords(Over), /coral end|part past your target/);
+});
+
+test('the HRV face parts have colours for a light face', () => {
+  const rule = screensPage.split('\n## Watch face: the newest HRV reading\n')[1].split('\n').find(line => line.startsWith('1. '));
+  assert.match(rule, /corner part has no ground\..*On a light face both are ink/);
+  assert.match(screensPage, /corner part also still uses the dark face colours on a light face\. Changing that is its own task\./);
+});
+
+test('the HRV face parts compare with usual only for a reading taken asleep, and the picture shows one', () => {
+  const part = screensPage.split('\n## Watch face: the newest HRV reading\n')[1];
+  assert.match(part, /Compare with usual only when the newest reading was taken asleep/);
+  assert.match(part, /no "usual" text, no dashed usual line, no arc marker/);
+  assert.match(part, /same for the round, corner and wide parts/);
+  const picture = pictureWords(drawRest().WFaceHRVWide);
+  assert.match(picture, /above usual .*READ 5:40 AM/);
+});
+
+test('a pull request that edits only a file under docs that a test reads still runs the tests', () => {
+  const workflow = read('.github/workflows/test.yml');
+  const used = [...(read('test/app.test.mjs') + read('test/site.test.mjs'))
+    .matchAll(/(?:read\('|new URL\('\.\.\/)(docs\/[^'$]+)'/g)].map(m => m[1]);
+  assert.ok(used.includes('docs/look-culture-screens.md'));
+  for (const path of used) assert.ok(workflow.includes(`\n      - ${path}\n`), path);
+});
+
 // docs/body.md: the Body design, and the script that drew its pictures.
 const bodyPage = read('docs/body.md');
 const bodySection = title => bodyPage.split('\n## ' + title + '\n')[1].split('\n## ')[0];

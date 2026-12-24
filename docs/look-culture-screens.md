@@ -1,6 +1,6 @@
 # Riptide Culture: the rest of the screens
 
-Sergio approved these on Dec 23, 2026 at 3:09 PM Eastern ("I like everything"), and chose the watch face parts later the same day. They carry the look in `docs/look-culture.md` to the screens that file did not draw. Nothing here is built yet.
+Sergio approved these on Dec 23, 2026 at 3:09 PM Eastern ("I like everything"), and chose the watch face parts later the same day. They carry the look in `docs/look-culture.md` to the screens that file did not draw. Nothing here is built yet, apart from the watch face parts.
 
 Read `docs/look-culture.md` first: the idea, the pieces and the signal rules are there and are not repeated here. Every meal, exercise and number in the pictures is made up.
 
@@ -25,6 +25,11 @@ Sergio saw these in the pictures and liked them. Each needs its own small piece 
 | Its molecule | New ingredient | the molecule for the numbers typed so far |
 | Snapshot dishes | Backup | one dish for each of the last 7 days, filled when that day has a snapshot |
 | Lifted in all | Workout done | the weight times reps of every ticked set, added up |
+| Kcal burned | Workout done | the workout's kcal |
+| Saved to Apple Health | Workout done | a line that says the workout reached Apple Health |
+| FIG. 3, food against burn | Progress, charts | for each of the last 6 weeks, average kcal eaten a day against average kcal burned, with the target |
+| 6 weeks and 6 months | Progress, charts | two chart ranges in place of 90 days, beside 30 days and All |
+| Over-target notice | Today, over target | a line under the cell with the kcal over |
 
 ## Phone
 
@@ -63,7 +68,17 @@ What each piece does on these screens:
 
 ## Watch
 
-One size: 211 by 257 points, drawn at 2x. `docs/watch-look.md` still holds for colours, sizes, words, buttons and gestures. These pictures change shapes only.
+One size: 211 by 257 points, drawn at 2x. `docs/watch-look.md` still holds for colours, sizes, words, buttons and gestures. These pictures change shapes and add the lines below.
+
+Every approved word stays. Each new line joins the approved words and replaces none:
+
+| Screen | New line | Approved words it sits with |
+| --- | --- | --- |
+| Food | "1 of 3 signals in", "Switch is off" | "960 KCAL LEFT" and "40 G PROTEIN LEFT", now inside the ring |
+| Meal logged | "Protein signal is in", when one came in | "320 kcal left today" |
+| Today's workout | "Lift signal is not in yet" | "2 exercises, about 25 min" |
+| Rest timer | "Recharging." | "Next: set 3, 45 × 7" |
+| Finish workout | "Lift signal is in" | "Saved to Apple Health", or "Saved on the watch" |
 
 | Screen | Black | Light |
 | --- | --- | --- |
@@ -82,7 +97,7 @@ Food scrolls. Its picture shows what is on the screen when it opens. Turning the
 This answers the three questions in `docs/look-culture.md`:
 
 1. The ring drawing is the top of screen 1, Food. It takes the place of the violet block. Tor's line sits under it and the saved meals follow.
-2. Where the drawing and `docs/watch-look.md` differ on a colour or size, `docs/watch-look.md` wins, apart from the ring itself: violet for what is left, aqua for eaten, with dots on it.
+2. Where the drawing and `docs/watch-look.md` differ on a colour or size, `docs/watch-look.md` wins, apart from two things. One is the ring itself: violet for what is left, aqua for eaten, with dots on it. The other is the Finish workout tiles: they are 40 high, as drawn here, not 52.
 3. The other screens:
 
 | Screen | What changes |
@@ -93,7 +108,7 @@ This answers the three questions in `docs/look-culture.md`:
 | One exercise | the set bars become muscle fibre blocks: striped lime when done, solid for the current set, dashed to do |
 | Rest timer | seven dots round the time fill aqua as the rest runs, in place of the ring; "Recharging." before the next set |
 | Rest over | seven filled dots under "Go" |
-| Finish workout | all fibre blocks striped, and "Lift signal is in" |
+| Finish workout | all fibre blocks striped, and "Lift signal is in"; the tiles are 40 high, so both lines and the button fit |
 | No program yet | Tor dozing beside the title |
 
 Every other watch screen in `docs/watch-look.md` stays as it is, with fibre blocks wherever it has set bars.
@@ -108,16 +123,21 @@ Sergio chose this on Dec 23, 2026 at 3:21 PM Eastern: the main face part reads h
 
 | Part | Shows |
 | --- | --- |
-| Round | the newest reading in ms, "HRV MS" under it, and a pink arc with a white marker for where the reading sits in his usual range |
+| Round | the newest reading in ms, "HRV MS" under it, and a pink arc with a white marker for where a sleep reading sits in his usual range |
 | Corner | the same number and arc along the corner |
-| Wide | "HRV NOW", the number, how far it is above or below usual, today's readings as a line with the newest one marked, and the time of the newest reading |
+| Wide | "HRV NOW", the number, for a sleep reading how far it is above or below usual, today's readings as a line with the newest one marked, and the time of the newest reading |
 
 Rules:
 
-1. Pink is the body colour, as in `docs/watch-look.md`. The parts are black in both looks, because a watch face is.
+1. Pink is the body colour, as in `docs/watch-look.md`. The round and wide parts have an ink (#14102B) ground of their own, so they look the same on a dark and on a light face. The corner part has no ground. On a dark face its number is white and "HRV MS" is pink. On a light face both are ink, the arc stays pink on a violet tint (#E4DAFF) track, the marker is ink, and an older reading is muted (#4A4563).
 2. The number is the newest reading the watch has taken. The app cannot make the watch take one, so the wide part always says when the reading was taken. Never call it live.
 3. A reading from a day before today shows dim. With no reading yet, show two dashes.
-4. The usual range and "above usual" follow the Body rules in `docs/body.md`. If those are not built yet, show the number and its time without the arc marker and without the "usual" line.
+4. Compare with usual only when the newest reading was taken asleep, by the sleep in Apple Health. Usual and its range come from sleep readings, by the Body rules in `docs/body.md`. Sergio chose this on Dec 23, 2026.
+   - A daytime reading shows its number, with no "usual" text, no dashed usual line, no arc marker and no pink fill. The wide part keeps the time and today's line. The corner shows the time where the arc was.
+   - The rule is the same for the round, corner and wide parts.
+   - With no usual yet, leave out the same things.
+   - The face built on Dec 23 still compares every reading. Changing it is its own task.
+   - Its corner part also still uses the dark face colours on a light face. Changing that is its own task.
 5. Use the face's own tint where the face asks for it.
 
 How it works, checked on Dec 23, 2026:
@@ -125,7 +145,7 @@ How it works, checked on Dec 23, 2026:
 - Apple says the Ultra 4 measures heart rate variability [as often as every five minutes](https://www.apple.com/newsroom/2026/09/apple-advances-health-and-fitness-capabilities-using-apple-intelligence/). It does not say how many of those readings reach Apple Health, where mTOR reads them. Count them on Sergio's watch.
 - A face part gets [about 40 to 70 refreshes a day](https://developer.apple.com/documentation/widgetkit/keeping-a-widget-up-to-date), which is one every 15 to 60 minutes. Health wakes a watch app for a new reading [once an hour at most](https://developer.apple.com/documentation/healthkit/hkhealthstore/enablebackgrounddelivery(for:frequency:withcompletion:)). So the number can be up to an hour behind the watch, and the app's words promise no rate.
 - The number is Apple's SDNN, the measure Body uses. The watch also has a second one, RMSSD, which has a different scale and is not mixed in.
-- The arc runs over the normal range in `docs/body.md`, the middle half of the last 30 nights. A reading outside it sits at the end of the arc. Usual comes from nights, and a daytime reading can differ from those for no bad reason.
+- The arc runs over the normal range in `docs/body.md`, the middle half of the last 30 nights. A reading outside it sits at the end of the arc. Usual comes from nights and a daytime reading can differ for no bad reason, so the two are not compared.
 - "HRV NOW" is the label on a day that has a reading. On an older reading it is "HRV", and the time names the day.
 
 The four other face looks on the design canvas (the cell, plain, signals, protein beads) were not chosen. Do not build them.
