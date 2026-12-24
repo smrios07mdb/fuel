@@ -44,6 +44,14 @@
     body(day){sync('body',{day})},
     bodyWeek(span){sync('bodyWeek',{span})},
   };
+  /* the daily copy of the backup file in iCloud Drive (apple/Phone/CloudDrive.swift). check and copy only start: the
+     app answers by calling window.fuelCloudStatus with {day, uploaded, waiting, problem, fewer} */
+  window.fuelCloud={
+    // the day of the newest uploaded copy, as last seen. null before the first one
+    last:()=>sync('cloudLast').uploaded||null,
+    check(){sync('cloudCheck')},
+    copy(day,text){sync('cloudCopy',{day,text})},
+  };
   /* the web view refuses the page's screen lock, so the app keeps the screen on for it. Same calls as the browser's */
   Object.defineProperty(navigator,'wakeLock',{value:{async request(){
     ask('awake',{on:true});
