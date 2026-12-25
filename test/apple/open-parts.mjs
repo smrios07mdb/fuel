@@ -1,4 +1,26 @@
 // The parts of open.mjs that need no simulator. test/site.test.mjs tests them.
+import { execFileSync } from 'node:child_process';
+
+/** Runs a command and gives back what it printed. One that hangs is ended after `limit` milliseconds, and run again
+ *  while `tries` are left: simctl can hang on a slow Mac. */
+export function run(command, args, limit, tries = 1) {
+  try {
+    return execFileSync(command, args, { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'], timeout: limit, killSignal: 'SIGKILL' }).trim();
+  } catch (error) {
+    if (error.code !== 'ETIMEDOUT') throw error;
+    if (tries > 1) return run(command, args, limit, tries - 1);
+    throw new Error(`${[command, ...args].join(' ')} took over ${Math.round(limit / 1000)} seconds`);
+  }
+}
+
+/** An older Package.swift with the tool that makes the data, for a version from before that tool. */
+export function withTool(manifest) {
+  if (manifest.includes('"fuel-made-up"')) return manifest;
+  const at = manifest.indexOf('        .testTarget(');
+  if (at < 0) throw new Error('the version before has no place for fuel-made-up in its Package.swift');
+  return `${manifest.slice(0, at)}        .executableTarget(name: "fuel-made-up", dependencies: ["FuelCore"]),\n${manifest.slice(at)}`;
+}
+
 /** The report's own lines: what happened, and where in the code, newest call first. */
 export function crashLines(file, text) {
   // One line about the file, then the report.

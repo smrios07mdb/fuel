@@ -2,9 +2,10 @@ import FuelCore
 import Foundation
 
 // The made-up readings for test/apple/open.mjs, which opens the finished apps before they go to TestFlight. Every number
-// here is made up. They go through the same `BodyStore` and `WatchStore` as the apps', so the files are the apps' own.
+// here is made up. They go through the same `BodyStore`, `AppleScores` and `WatchStore` as the apps', so the files are
+// the apps' own. The next version's check runs this one's `fill`, built with this one's FuelCore: keep how it is called.
 //
-//   fuel-made-up fill <folder> <days>   phone/Body beside phone/fuel.json, and watch/ from pack.json and those scores
+//   fuel-made-up fill <folder> <days>   phone/Body and phone/Apple beside phone/fuel.json, and watch/ from pack.json
 //   fuel-made-up scores <folder>        what the two apps must show for today, as JSON
 
 struct Refused: Error { let text: String }
@@ -104,6 +105,18 @@ func fill(_ folder: URL, days: Int) async throws {
         from: MadeUp(start: start, now: now, lifting: lifting, calendar: calendar), now: now, calendar: calendar)
     // A phone with Apple Health connected (BodyReads.swift).
     try Data().write(to: phone.appending(path: "health-connected"))
+
+    // Apple's Readiness, as he types it in on the watch. These are in no backup, so an update must keep them.
+    let inbox = Inbox(folder: phone)
+    for back in 1...5 {
+        var ours = AppleOurs()
+        (ours.value, ours.morning) = (60 + Double(back), 64)
+        let score = Entry.apple(
+            4 + back % 4, marks: .init(activity: .lowering, vitals: .raising, sleep: .notShown), sleepScore: 80 + back,
+            ours: ours, at: calendar.date(byAdding: .day, value: -back, to: now)!)
+        try inbox.receive(score.data())
+    }
+    guard try AppleScores(folder: phone).take(from: inbox, now: now) else { throw Refused(text: "no Apple scores") }
 
     let body = try PackBody.make(folder: phone, now: now, calendar: calendar)
     try body.keep(in: phone)

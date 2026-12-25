@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { madeUpYear, packFrom } from './apple/made-up-year.mjs';
-import { crashLines, lost } from './apple/open-parts.mjs';
+import { crashLines, lost, run, withTool } from './apple/open-parts.mjs';
 
 const SCRIPT = fileURLToPath(new URL('../.github/workflows/site.sh', import.meta.url));
 const workflow = name => readFileSync(new URL(`../.github/workflows/${name}`, import.meta.url), 'utf8');
@@ -302,6 +302,21 @@ test('an update may add to the data, and anything that is gone or changed counts
   assert.deepEqual(after(d => { delete d.note; }), ['/note']);
   assert.deepEqual(after(d => { d.log = null; }), ['/log']);
   assert.deepEqual(after(d => d.log.a.entries.reverse()), ['/log/a/entries[1]']);
+});
+
+test('the version before makes its own data, also one from before the tool for it', () => {
+  const now = readFileSync(new URL('../apple/FuelCore/Package.swift', import.meta.url), 'utf8');
+  assert.equal(withTool(now), now);
+  const older = now.replace(/^.*fuel-made-up.*\n/m, '');
+  assert.notEqual(older, now);
+  assert.equal(withTool(older), now);
+  assert.throws(() => withTool('let package = 1'));
+});
+
+test('a command that hangs is ended, and one that fails says so at once', () => {
+  assert.equal(run(process.execPath, ['-e', 'console.log(5)'], 10_000), '5');
+  assert.throws(() => run('sleep', ['20'], 100, 2), /sleep 20 took over/);
+  assert.throws(() => run(process.execPath, ['-e', 'process.exit(3)'], 10_000, 2), { status: 3 });
 });
 
 test('a crash is shown with the lines of its own report', () => {

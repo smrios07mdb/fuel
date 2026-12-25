@@ -3,13 +3,14 @@
 //   node test/apple/open.mjs phone [commit]      or: node test/apple/open.mjs watch [commit]
 //
 // `commit` is the version before this one, such as the last one on TestFlight. Without it that is origin/main.
-// 1. Builds both versions in Release, and makes over a year of made-up data (made-up-year.mjs, fuel-made-up).
-// 2. Opens the version before on that data, so what is on the simulator is that version's own.
+// 1. Builds both versions in Release. Over a year of made-up data (made-up-year.mjs, fuel-made-up) goes through the
+//    version before's own code: its page makes the pack, and its FuelCore writes the files.
+// 2. Opens the version before on that data, so all that is on the simulator is that version's own.
 // 3. Installs this version over it and opens it. It must run for 30 seconds and show the right scores.
 // 4. Checks that everything that was saved is still there.
 // When the app crashes, the crash report is printed. It needs a Mac with Xcode, XcodeGen and Node 24, makes its own
 // simulator and deletes it. KEEP=1 keeps that. Logs are in apple/build/open.
-import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { availableParallelism, homedir, loadavg } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -17,7 +18,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { DAYS, madeUpYear, packFrom } from './made-up-year.mjs';
-import { crashLines, lost } from './open-parts.mjs';
+import { crashLines, lost, run as limited, withTool } from './open-parts.mjs';
 
 const PHONE_APP = 'io.github.smrios07mdb.fuel';
 const GROUP = `group.${PHONE_APP}`;
@@ -48,23 +49,28 @@ let device;
 
 const began = Date.now();
 const say = (text) => console.log(`==> ${String(Math.round((Date.now() - began) / 60_000)).padStart(2)} min  ${text}`);
-const run = (command, ...args) => execFileSync(command, args, { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
-const simctl = (...args) => run('xcrun', 'simctl', ...args);
+/** The longest that one command may take, and all of them. GitHub ends the job at 60 minutes and then keeps no log. */
+const MINUTES = 15, ALL = 50;
+/** How long a command may take now, in milliseconds. */
+const time = (minutes) => {
+  const left = began + ALL * 60_000 - Date.now();
+  if (left <= 0) throw new Error(`the check took over ${ALL} minutes`);
+  return Math.min(minutes * 60_000, left);
+};
+const run = (command, ...args) => limited(command, args, time(5));
+const simctl = (...args) => limited('xcrun', ['simctl', ...args], time(4), 2);
 const must = (ok, text) => { if (!ok) throw new Error(text); };
 const readJSON = (path) => JSON.parse(readFileSync(path, 'utf8'));
-
-/** The longest that one command may take. */
-const MINUTES = 15;
 
 /** Runs a command into a log file. When it fails or hangs, the lines that say why are shown. It is ended at once when
  *  `stop`, asked every second, says so. */
 async function logged(log, command, args, env = {}, stop = () => false) {
   const path = join(WORK, `${log}.log`);
-  const file = openSync(path, 'w');
+  const file = openSync(path, 'w'), limit = time(MINUTES);
   const code = await new Promise((done, failed) => {
     // SIGKILL: a test that hangs does not listen to less.
-    const child = spawn(command, args, { stdio: ['ignore', file, file], env: { ...process.env, ...env }, timeout: MINUTES * 60_000, killSignal: 'SIGKILL' });
-    let why = `took over ${MINUTES} minutes`;
+    const child = spawn(command, args, { stdio: ['ignore', file, file], env: { ...process.env, ...env }, timeout: limit, killSignal: 'SIGKILL' });
+    let why = `took over ${Math.round(limit / 60_000)} minutes`;
     const look = setInterval(() => { if (stop()) { why = 'was stopped'; child.kill('SIGKILL'); } }, 1000);
     child.on('error', failed).on('close', (status, signal) => { clearInterval(look); done(signal ? why : status); });
   });
@@ -92,9 +98,15 @@ async function buildSteps() {
     '-destination', `generic/platform=${kind.platform} Simulator`, '-derivedDataPath', join(WORK, 'build-steps'), 'ARCHS=arm64', 'COMPILER_INDEX_STORE_ENABLE=NO', 'build-for-testing']);
 }
 
-async function madeUp() {
-  const at = ['--package-path', 'apple/FuelCore'];
-  await logged('build-made-up', 'swift', ['build', ...at, '--product', 'fuel-made-up']);
+/** The tool that makes the data and works out the scores, with the FuelCore of the checkout at `root`. */
+async function madeUp(root, version) {
+  const core = join(root, 'apple/FuelCore'), at = ['--package-path', core], source = 'Sources/fuel-made-up';
+  if (!existsSync(join(core, source))) {
+    cpSync(join('apple/FuelCore', source), join(core, source), { recursive: true });
+    const manifest = join(core, 'Package.swift');
+    writeFileSync(manifest, withTool(readFileSync(manifest, 'utf8')));
+  }
+  await logged(`build-made-up-${version}`, 'swift', ['build', ...at, '--product', 'fuel-made-up']);
   return join(run('swift', 'build', ...at, '--show-bin-path'), 'fuel-made-up');
 }
 
@@ -104,7 +116,7 @@ function deleteOwn() {
   const { devices } = JSON.parse(simctl('list', 'devices', '-j'));
   for (const { name: own, udid } of Object.values(devices).flat()) {
     if (own !== DEVICE) continue;
-    spawnSync('xcrun', ['simctl', 'shutdown', udid]);
+    spawnSync('xcrun', ['simctl', 'shutdown', udid], { timeout: 60_000, killSignal: 'SIGKILL' });
     simctl('delete', udid);
   }
 }
@@ -132,7 +144,7 @@ async function start() {
   return runtime.split('.').at(-1);
 }
 
-const close = () => spawnSync('xcrun', ['simctl', 'terminate', device, kind.app]);
+const close = () => spawnSync('xcrun', ['simctl', 'terminate', device, kind.app], { timeout: 60_000, killSignal: 'SIGKILL' });
 const home = () => simctl('get_app_container', device, kind.app, 'data');
 /** Where the app keeps its data. */
 const folder = () => (name === 'phone' ? join(home(), 'Library/Application Support/Fuel')
@@ -170,14 +182,15 @@ async function fill(app) {
   cpSync(join(DATA, name), folder(), { recursive: true });
 }
 
-/** A food from the watch that waits on the iPhone. The page adds it when it opens, and so writes all of its data anew. */
+/** A food and an Apple score from the watch that wait on the iPhone. When it opens, the page adds the food and so writes
+ *  all of its data anew, and the app does the same with Apple's scores. Without one it would not even read those. */
 function wait(id) {
   if (name !== 'phone') return;
   const now = new Date(), day = Object.keys(readJSON(join(DATA, 'phone/fuel.json')).log).at(-1);
   writeFileSync(join(folder(), 'inbox.json'), JSON.stringify([JSON.stringify({
     format: 'fuel-entry', version: 1, id, at: now.getTime(), day, kind: 'meal', slot: 'Snacks',
     items: [{ foodId: 'madeoats', name: 'Made-up oats', g: 10, kcal: 38, p: 1.3, c: 6.8, f: 0.65 }],
-  })]));
+  }), JSON.stringify({ format: 'fuel-entry', version: 2, id: `${id}apple`, at: now.getTime(), day, kind: 'apple', score: 6 })]));
 }
 
 /** Opens the installed version with the UI test, which waits for these scores and half a minute. A crash ends it: the
@@ -206,9 +219,9 @@ async function crashes(since, seconds) {
 
 // Nothing lost
 
-/** What a person would miss. The other files are worked out from these again. */
+/** What a person would miss. The other files are worked out from these again, or hold what is on its way. */
 const kept = () => files(folder()).map((f) => f.slice(folder().length + 1))
-  .filter((f) => (name === 'phone' ? /^(fuel\.json|health-connected|Body\/(\d{4}-\d{2}|read)\.json)$/ : /^(entries|pack)\.json$/).test(f));
+  .filter((f) => (name === 'phone' ? /^(fuel\.json|health-connected|Apple\/scores\.json|Body\/(\d{4}-\d{2}|read)\.json)$/ : /^(entries|pack)\.json$/).test(f));
 const contents = (file) => { const text = readFileSync(join(folder(), file), 'utf8'); return text ? JSON.parse(text) : text; };
 
 // The check
@@ -223,7 +236,8 @@ async function check() {
 
   say(`Building this version and the one before it, ${commit.slice(0, 7)}, with ${run('xcodebuild', '-version').replace('\n', ', ')}`);
   // One after another, and the simulator last: GitHub's Mac is small, and all at once took it 39 minutes.
-  const tool = await madeUp();
+  const tool = await madeUp(process.cwd(), 'now');
+  const oldTool = await madeUp(OLD, 'before');
   const app = await build(process.cwd(), 'now');
   const oldApp = await build(OLD, 'before');
   await buildSteps();
@@ -233,20 +247,36 @@ async function check() {
   const year = madeUpYear();
   writeFileSync(join(DATA, 'phone/fuel.json'), JSON.stringify(year));
   writeFileSync(join(DATA, 'pack.json'), packFrom(join(OLD, 'index.html'), year));
-  await logged('fill', tool, ['fill', DATA, String(DAYS)]);
-  const scores = JSON.parse(run(tool, 'scores', DATA))[name];
+  // The files are the version before's own. This version's tool only reads them, in a copy, to say what must show.
+  // A version before this one that does not work must not stop the one that mends it.
+  let updated = true;
+  const fails = (error) => console.log(`::warning::The version before this one does not work as it should. ${error.message.split('\n').join(' ')}`);
+  try { await logged('fill-before', oldTool, ['fill', DATA, String(DAYS)]); } catch (error) {
+    fails(error);
+    updated = false;
+    for (const made of ['phone/Body', 'phone/Apple', 'watch']) rmSync(join(DATA, made), { recursive: true, force: true });
+    await logged('fill-now', tool, ['fill', DATA, String(DAYS)]);
+  }
+  const shown = (by) => {
+    const copy = `${DATA}-read`;
+    rmSync(copy, { recursive: true, force: true });
+    cpSync(DATA, copy, { recursive: true });
+    return JSON.parse(run(by, 'scores', copy))[name];
+  };
+  const scores = shown(tool);
   const { sets } = Object.values(year.training.blocks)[0];
   say(`Made up ${Object.keys(year.log).length} days of food, ${sets.length} sets and a heart rate for each minute. Simulator: ${os}`);
 
-  // A version before this one that does not work must not stop the one that mends it.
-  say('Opening the version before on it');
-  let updated = true;
+  if (updated) say('Opening the version before on it');
   try {
-    await fill(oldApp);
-    wait('madefrombefore');
-    await open('before', scores);
+    if (updated) {
+      await fill(oldApp);
+      wait('madefrombefore');
+      await open('before', shown(oldTool));
+    } else await fill(app);
   } catch (error) {
-    console.log(`::warning::The version before this one did not open as it should. ${error.message.split('\n').join(' ')}`);
+    if (!updated) throw error;
+    fails(error);
     close();
     if (!existsSync(join(folder(), name === 'phone' ? 'fuel.json' : 'pack.json'))) {
       updated = false;
@@ -255,7 +285,7 @@ async function check() {
     }
   }
   const saved = new Map(kept().map((file) => [file, contents(file)]));
-  must(saved.size >= (name === 'phone' ? DAYS / 31 : 2), 'the made-up data is not in the app');
+  must(saved.size >= (name === 'phone' ? DAYS / 31 : 2) && (name !== 'phone' || saved.get('Apple/scores.json')?.length >= 5), 'the made-up data is not in the app');
 
   say(updated ? 'Installing this version over it, and opening it' : 'Opening this version');
   const since = Date.now();
@@ -271,8 +301,12 @@ async function check() {
 
   const gone = [...saved].flatMap(([file, was]) => (existsSync(join(folder(), file)) ? lost(was, contents(file), file) : [file]));
   must(!gone.length, `the update lost ${gone.length} things: ${gone.slice(0, 10).join(', ')}`);
-  if (name === 'phone') must(contents('fuel.json').synced?.madefromnow, 'the app saved nothing');
-  say(`Nothing was lost: ${saved.size} files hold all they held before the update`);
+  if (name === 'phone') {
+    must(contents('fuel.json').synced?.madefromnow, 'the app saved nothing');
+    must(contents('Apple/scores.json').some((kept) => kept.id === 'madefromnowapple'), 'the app did not keep a new Apple score');
+  }
+  say(`Nothing was lost: ${saved.size} files hold all they held before`);
+  if (!updated) console.log('::warning::The update was not checked: the version before could not make its own data or be opened on it.');
 }
 
 try {
