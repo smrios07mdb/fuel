@@ -16,7 +16,7 @@ final class LiveReader: Sendable {
         return settings.flatMap {
             LiveReady(
                 body, LiveDay.kept(in: HRVReader.folder, now: now, calendar: calendar),
-                training: WorkoutStore.underWay(in: HRVReader.folder), now: now, settings: $0, calendar: calendar)
+                own: WorkoutStore.own(in: HRVReader.folder, now: now), now: now, settings: $0, calendar: calendar)
         }
     }
 

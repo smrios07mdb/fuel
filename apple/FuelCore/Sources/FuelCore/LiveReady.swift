@@ -24,9 +24,10 @@ public struct LiveReady: Equatable, Sendable {
     }
 
     /// Nil with no morning ATP for today, or from a phone app that does not send the usuals. `read` is what the watch
-    /// has of today, nil for nothing. `training` is when the workout under way began: Health has it only once it is over.
+    /// has of today, nil for nothing. `own` is mTOR's workouts from the watch's files: Health has one only once it is saved,
+    /// and never when it may not be written there.
     public init?(
-        _ body: PackBody?, _ read: LiveDay?, training: Date? = nil, now: Date = .now, settings: ScoreSettings,
+        _ body: PackBody?, _ read: LiveDay?, own: WorkoutStore.Own = .init(), now: Date = .now, settings: ScoreSettings,
         calendar: Calendar
     ) {
         let midnight = calendar.startOfDay(for: now)
@@ -34,21 +35,32 @@ public struct LiveReady: Equatable, Sendable {
         guard let start = Self.start(body, today) else { return nil }
         let (rules, usual) = (settings.live, start.usual)
         var day = read.flatMap { $0.midnight == midnight ? $0.day : nil } ?? BodyDays.Day(k: today)
+        let nowMs = now.timeIntervalSince1970 * 1000
+        var mine = own.finished
         // One longer than a workout can be was never ended, and says nothing about today.
-        if let training, training < now,
-            now.timeIntervalSince(training) <= Double(settings.load.longestSessionMinutes) * 60
+        if let start = own.underWay, start < nowMs,
+            nowMs - start <= Double(settings.load.longestSessionMinutes) * 60_000
         {
+            mine.append(.init(start: start, end: nowMs))
+        }
+        let inHealth = day.workouts.filter { $0.fuel == true }
+        for one in mine where one.end > midnight.timeIntervalSince1970 * 1000 && one.start < one.end {
+            if inHealth.contains(where: { $0.start < one.end && one.start < $0.end }) { continue }
             day.workouts.append(
-                BodyDays.Workout(
-                    start: training.timeIntervalSince1970 * 1000, end: now.timeIntervalSince1970 * 1000,
-                    name: "Strength training", fuel: true))
+                BodyDays.Workout(start: one.start, end: one.end, name: "Strength training", fuel: true))
         }
 
         // The phone also knows late ticks and effort scores. Load only grows, so the higher one is the newer.
-        let own = usual.resting.flatMap { resting in
-            usual.top.flatMap { BodyScores.load(of: day, from: midnight, resting: resting, top: $0, settings) }
+        // Only what came since he woke counts: the night's readings show the rest.
+        let own = usual.wake.flatMap { wake -> Double? in
+            guard let resting = usual.resting, let top = usual.top else { return nil }
+            return BodyScores.load(
+                ofLast: [Self.part(of: day, midnight, from: wake)], [midnight], resting: resting, top: top, settings)
         }
-        let sent = body?.load.flatMap { $0.day == today ? $0.value : nil }
+        let sent = body?.load.flatMap {
+            $0.day == today && usual.wake != nil
+                ? BodyScores.load($0.value, without: usual.loadAtWake ?? 0, settings.load) : nil
+        }
         if let load = [own, sent].compactMap({ $0 }).max(), let normal = usual.load {
             let part = load / max(normal, rules.load.leastUsual)
             self.load = -min(rules.load.pointsAtUsual * pow(part, rules.load.growth), rules.load.most)
@@ -85,6 +97,24 @@ public struct LiveReady: Equatable, Sendable {
         band = settings.ready.bands.first { value >= Double($0.from) }?.word
     }
 
+    /// The heart rate and workouts of a day from one time to another, milliseconds since 1970.
+    private static func part(
+        of day: BodyDays.Day, _ midnight: Date, from: Double = -.infinity, to: Double = .infinity
+    ) -> BodyDays.Day {
+        var day = day
+        let start = midnight.timeIntervalSince1970 * 1000
+        day.heart = day.heart.map { heart in
+            let kept = zip(heart.minute, heart.bpm).filter { (from..<to).contains(start + Double($0.0) * 60_000) }
+            return BodyDays.Heart(minute: kept.map(\.0), bpm: kept.map(\.1))
+        }
+        day.workouts = day.workouts.compactMap {
+            var workout = $0
+            (workout.start, workout.end) = (max(workout.start, from), min(workout.end, to))
+            return workout.start < workout.end ? workout : nil
+        }
+        return day
+    }
+
     /// The heart rate that the quietest part of the day's waking time stays under. The phone's usual and the watch's own
     /// number both come from here. `asleep` is other sleep of the day than its naps.
     static func heartAtRest(
@@ -108,7 +138,8 @@ public struct LiveReady: Equatable, Sendable {
 
     /// What the phone sends for this. `rows` are the 30 days before today, then today. `days` are the readings of those.
     static func usuals(
-        _ rows: [BodyScores.Row], _ days: [BodyDays.Day], age: Double?, settings: ScoreSettings, calendar: Calendar
+        _ rows: [BodyScores.Row], _ days: [BodyDays.Day], _ log: TrainingLog, settings: ScoreSettings,
+        calendar: Calendar
     ) -> PackBody.Live? {
         guard let today = rows.last else { return nil }
         func shown(_ value: Double) -> Double { (value * 10).rounded() / 10 }
@@ -118,8 +149,21 @@ public struct LiveReady: Equatable, Sendable {
         live.wake = today.wake
 
         let range = BodyScores.heartRange(
-            records.count - 1, records, highest: records.map { $0.heart?.bpm.max() }, age: age, settings)
+            records.count - 1, records, highest: records.map { $0.heart?.bpm.max() }, age: log.age, settings)
         (live.resting, live.top) = (range.resting, range.top)
+        if let wake = today.wake {
+            // By the same rule as the Load it is taken out of.
+            let midnight = calendar.startOfDay(for: Date(timeIntervalSince1970: wake / 1000))
+            let dates = records.indices.map { BodyDays.add($0 - records.count + 1, to: midnight, calendar) }
+            var early = log
+            early.sets.removeAll { ($0.at ?? 0) >= wake }
+            early.sessions = log.sessions.filter { $0.start < wake }.map {
+                TrainingLog.Session(start: $0.start, end: min($0.end, wake), watch: $0.watch)
+            }
+            let part = part(of: records[records.count - 1], midnight, to: wake)
+            live.loadAtWake = BodyScores.load(
+                ofLast: records.dropLast() + [part], dates, early, resting: range.resting, top: range.top, settings)
+        }
 
         let (before, rules) = (rows.dropLast(), settings.live.history)
         func mean(_ score: KeyPath<BodyScores.Row, Double?>, of rows: ArraySlice<BodyScores.Row>, least: Int) -> Double? {
@@ -226,13 +270,38 @@ public struct LiveDay: Codable, Equatable, Sendable {
 }
 
 extension WorkoutStore {
-    /// When the workout under way began, for the face part, which has only the files. Nil when there is none, or when it
-    /// is being saved: then Health has it.
-    public static func underWay(in folder: URL?) -> Date? {
+    /// mTOR's workouts as the watch's files have them, milliseconds since 1970.
+    public struct Own: Equatable, Sendable {
+        /// When the workout under way began.
+        public var underWay: Double?
+        /// The ones that are over, also one whose save has not worked yet.
+        public var finished: [BodyDays.Stretch]
+
+        public init(underWay: Double? = nil, finished: [BodyDays.Stretch] = []) {
+            (self.underWay, self.finished) = (underWay, finished)
+        }
+    }
+
+    /// For the app and the face part, which has only the files. The entries of the last two days are there, also the
+    /// ones the phone has.
+    public static func own(in folder: URL?, now: Date = .now) -> Own {
         struct Kept: Decodable { var start, saving: Int64? }
-        guard let data = try? folder.flatMap({ try Files.read($0.appending(path: file)) }),
-            let kept = try? JSONDecoder().decode(Kept.self, from: data), kept.saving == nil
-        else { return nil }
-        return kept.start.map { Date(timeIntervalSince1970: Double($0) / 1000) }
+        guard let folder else { return Own() }
+        var own = Own()
+        let entries = (try? WatchStore(folder: folder, now: now, readOnly: true))?.stored.map(\.entry) ?? []
+        for entry in entries where entry.kind == .workout {
+            guard let start = entry.start, let end = entry.end else { continue }
+            own.finished.append(.init(start: Double(start), end: Double(end)))
+        }
+        if let data = try? Files.read(folder.appending(path: file)),
+            let kept = try? JSONDecoder().decode(Kept.self, from: data), let start = kept.start
+        {
+            if let end = kept.saving {
+                own.finished.append(.init(start: Double(start), end: Double(end)))
+            } else {
+                own.underWay = Double(start)
+            }
+        }
+        return own
     }
 }

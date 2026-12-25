@@ -144,6 +144,7 @@ private struct ReadyView: View {
             case .accessoryInline:
                 ViewThatFits {
                     Text(face.line)
+                    Text(face.bandLine)
                     Text(face.shortLine)
                 }
             case .accessoryRectangular: WideReady(face: face)

@@ -56,8 +56,8 @@ private func day(
     return day
 }
 
-private func live(_ body: PackBody?, _ day: LiveDay?, training: Date? = nil, at hour: Double = 21) -> LiveReady? {
-    LiveReady(body, day, training: training, now: at(hour), settings: settings, calendar: calendar)
+private func live(_ body: PackBody?, _ day: LiveDay?, own: WorkoutStore.Own = .init(), at hour: Double = 21) -> LiveReady? {
+    LiveReady(body, day, own: own, now: at(hour), settings: settings, calendar: calendar)
 }
 
 private func value(_ body: PackBody?, _ day: LiveDay?, at hour: Double = 21) -> Double? { live(body, day, at: hour)?.value }
@@ -141,13 +141,13 @@ private func pottering(to hour: Double, bpm: Double = 66) -> [BodyDays.Beat] {
 
     @Test func aWorkoutUnderWayCountsAsOne() {
         let heart = day(beats(to: 18, busy: [(17, 18, 135)]), to: 18)
-        let (without, with) = (live(morning(), heart, at: 18)!, live(morning(), heart, training: at(17), at: 18)!)
+        let (without, with) = (live(morning(), heart, at: 18)!, live(morning(), heart, own: .init(underWay: ms(17)), at: 18)!)
         #expect(with.load < without.load)
         let done = day(
             beats(to: 18, busy: [(17, 18, 135)]), workouts: [trained(17, 18, "Strength training")], to: 18)
         #expect(live(morning(), done, at: 18)?.load == with.load)
         // One left open for hours was never ended.
-        #expect(live(morning(), heart, training: at(9), at: 18) == without)
+        #expect(live(morning(), heart, own: .init(underWay: ms(9)), at: 18) == without)
     }
 
     @Test func thePhonesLoadCountsWhenItIsHigher() {
@@ -298,19 +298,59 @@ private func pottering(to hour: Double, bpm: Double = 66) -> [BodyDays.Beat] {
         #expect(live(morning(), day([], sleep: [slept(13, 15.5)]))?.nap == 0)
     }
 
-    @Test func theWorkoutUnderWayIsReadFromItsFile() throws {
+    @Test func mTORsOwnWorkoutsAreReadFromTheWatchsFiles() throws {
         try withFolder { folder in
-            #expect(WorkoutStore.underWay(in: folder) == nil && WorkoutStore.underWay(in: nil) == nil)
+            #expect(WorkoutStore.own(in: folder) == .init() && WorkoutStore.own(in: nil) == .init())
             func put(_ json: String) throws {
                 try Files.write(Data(json.utf8), to: folder.appending(path: WorkoutStore.file))
             }
+            func own() -> WorkoutStore.Own { WorkoutStore.own(in: folder, now: at(21)) }
             try put(#"{"id":"a","start":1893520800000}"#)
-            #expect(WorkoutStore.underWay(in: folder) == at(18))
+            #expect(own() == .init(underWay: ms(18)))
+            // A save that has not worked yet.
             try put(#"{"id":"a","start":1893520800000,"saving":1893524400000}"#)
-            #expect(WorkoutStore.underWay(in: folder) == nil)
+            #expect(own() == .init(finished: [.init(start: ms(18), end: ms(19))]))
             try put(#"{"id":"a"}"#)
-            #expect(WorkoutStore.underWay(in: folder) == nil)
+            #expect(own() == .init())
+            var entry = Entry(.workout, at: at(19), timeZone: utc)
+            (entry.start, entry.end) = (Int64(ms(18)), Int64(ms(19)))
+            try WatchStore(folder: folder, now: at(19)).log(entry)
+            #expect(own() == .init(finished: [.init(start: ms(18), end: ms(19))]))
         }
+    }
+
+    @Test func aWorkoutSavedWithoutHealthStillCounts() {
+        let heart = beats(to: 21, busy: [(17, 18.25, 135), (18.25, 19.25, 95)])
+        let lift = trained(17, 18.25, "Strength training")
+        let own = WorkoutStore.Own(finished: [.init(start: ms(17), end: ms(18.25))])
+        let inHealth = live(morning(), day(heart, workouts: [lift]))
+        #expect(live(morning(), day(heart), own: own) == inHealth)
+        #expect(live(morning(), day(heart))!.load > inHealth!.load)
+        // In both, it counts once. With no heart rate either, its minutes still do.
+        let mine = BodyDays.Trained(
+            start: at(17), end: at(18.25), name: "Strength training", source: "io.github.smrios07mdb.fuel.watchkitapp")
+        #expect(live(morning(), day(heart, workouts: [mine]), own: own) == inHealth)
+        #expect(live(morning(), nil, own: own)!.load < -5)
+        // The number does not jump up when the lift ends.
+        let before = live(morning(), day(heart), own: .init(underWay: ms(17)), at: 18.25)!
+        #expect(live(morning(), day(heart), own: own, at: 18.25)! == before)
+        // Yesterday's is not today's.
+        #expect(live(morning(), nil, own: .init(finished: [.init(start: ms(-6), end: ms(-5))]))?.load == 0)
+    }
+
+    @Test func effortAfterMidnightIsInTheMorningNumberAlready() {
+        let night = (0..<120).map { BodyDays.Beat(at: midnight + Double($0) * 60, bpm: 140) }
+        let danced = day(night + pottering(to: 21), workouts: [trained(0, 2, "Dance")])
+        var body = morning { $0.loadAtWake = 15 }
+        body.load = .init(day: today, value: 15)
+        #expect(live(body, day(night, workouts: [trained(0, 2, "Dance")], to: 7), at: 7)?.value == 72)
+        #expect(live(body, danced)?.load == live(morning(), day(pottering(to: 21)))?.load)
+        // The phone's later Load costs what it would have after a quiet night.
+        let rules = settings.load
+        let points = 13 * (exp(15 / 4.9) - 1) + 13 * (exp(9 / 4.9) - 1)
+        body.load?.value = BodyScores.squeeze(points, rules)
+        #expect(abs(BodyScores.load(body.load!.value, without: 15, rules) - 9) <= 0.3)
+        #expect(BodyScores.load(9, without: 0, rules) == 9 && BodyScores.load(9, without: 10, rules) == 0)
     }
 }
 
@@ -321,8 +361,12 @@ private func pottering(to hour: Double, bpm: Double = 66) -> [BodyDays.Beat] {
         let (number, face) = (Int(now.value), BodyFace(morning(), live: now, at: at(21), timeZone: utc))
         #expect(face.ready.text == "\(number)" && face.ready.part == now.value / 100 && face.band == .easeOff)
         #expect(Tor(face).number == "\(number)" && Tor(face).eyes == .half)
-        // The Load to aim for is the day's, from the morning.
-        #expect(face.block == .init(title: "Ease off", line: "Aim for Load 11.5 to 14.5"))
+        // The Load to aim for is the day's, and under another band's word it says it is from the morning.
+        #expect(face.block == .init(title: "Ease off", line: "Morning aim 11.5 to 14.5"))
+        let same = BodyFace(morning(), live: live(morning(), nil), at: at(21), timeZone: utc)
+        #expect(same.block == .init(title: "Go", line: "Aim for Load 11.5 to 14.5"))
+        #expect(face.bandLine == "ATP \(number), Ease off")
+        #expect(BodyFace(nil, at: at(21), timeZone: utc).bandLine == "ATP -- · LOAD --")
         #expect(face.line == "ATP \(number), Ease off · LOAD --" && face.shortLine == "ATP \(number) · LOAD --")
         #expect(face.readyWords == "ATP, \(number) of 100, Ease off")
         // The Body screen gives none, and keeps the morning.
@@ -362,7 +406,7 @@ private func pottering(to hour: Double, bpm: Double = 66) -> [BodyDays.Beat] {
             rows[30].load = 20
         }
         let days = rows.enumerated().map { record($1, bpm: $0 % 2 == 0 ? 64 : 68) }
-        let live = try #require(LiveReady.usuals(rows, days, age: 40, settings: settings, calendar: calendar))
+        let live = try #require(LiveReady.usuals(rows, days, TrainingLog(age: 40), settings: settings, calendar: calendar))
         #expect(live.wake == ms(7) && live.resting == 54 && live.top == 180)
         #expect(live.load == 5.6 && live.recentLoad == 11 && live.sleep == 79 && live.recentSleep == 70)
         // The sleep before midnight, at 48, is not heart rate at rest.
@@ -375,7 +419,7 @@ private func pottering(to hour: Double, bpm: Double = 66) -> [BodyDays.Beat] {
             rows[28].sleep = nil
         }
         let live = try #require(
-            LiveReady.usuals(rows, [record(rows[29], bpm: 64)], age: nil, settings: settings, calendar: calendar))
+            LiveReady.usuals(rows, [record(rows[29], bpm: 64)], TrainingLog(), settings: settings, calendar: calendar))
         #expect(live.load == nil && live.sleep == nil && live.heart == nil)
         #expect(live.recentLoad == 5 && live.recentSleep == nil)
         #expect(live.resting == 54 && live.top == 208 - 0.7 * 35)
@@ -390,8 +434,33 @@ private func pottering(to hour: Double, bpm: Double = 66) -> [BodyDays.Beat] {
         days[30].heart = watch.day.heart
         let phone = BodyScores.rows(
             days, TrainingLog(age: 40), from: midnight, through: midnight, settings: settings, calendar: calendar)[0]
-        let live = LiveReady.usuals(rows, days, age: 40, settings: settings, calendar: calendar)!
-        let own = BodyScores.load(of: watch.day, from: midnight, resting: live.resting!, top: live.top!, settings)
+        let live = LiveReady.usuals(rows, days, TrainingLog(age: 40), settings: settings, calendar: calendar)!
+        let own = BodyScores.load(
+            ofLast: [watch.day], [midnight], resting: live.resting!, top: live.top!, settings)
         #expect(own != nil && own == phone.load)
+    }
+    @Test func thePhoneSendsTheLoadHeWokeWith() {
+        let rows = rows()
+        var days = rows.map { record($0, bpm: 66) }
+        func atWake(_ log: TrainingLog = TrainingLog(age: 40)) -> Double? {
+            LiveReady.usuals(rows, days, log, settings: settings, calendar: calendar)?.loadAtWake
+        }
+        #expect(atWake() == 0)
+        let danced = (0..<120).map { ($0, 140.0) }
+        let quiet = days[30].heart!
+        let later = zip(quiet.minute, quiet.bpm).filter { $0.0 >= 120 }.map { ($0.0, $0.0 >= 1080 ? 150 : $0.1) }
+        days[30].heart = .init(minute: (danced + later).map(\.0), bpm: (danced + later).map(\.1))
+        let whole = BodyScores.rows(
+            days, TrainingLog(age: 40), from: midnight, through: midnight, settings: settings, calendar: calendar)[0]
+        let early = atWake()!
+        #expect(early > 10 && early < whole.load!)
+        // A lift logged in mTOR alone, before bed and after waking.
+        days[30].heart = quiet
+        let lift = { (from: Double, to: Double) in
+            TrainingLog(
+                sets: stride(from: from, through: to, by: 0.25).map { .init(day: today, at: ms($0)) },
+                sessions: [.init(start: ms(from), end: ms(to))], age: 40)
+        }
+        #expect(atWake(lift(0.5, 1.5))! > 5 && atWake(lift(17, 18)) == 0)
     }
 }

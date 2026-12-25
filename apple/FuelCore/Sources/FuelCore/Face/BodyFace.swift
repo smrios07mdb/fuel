@@ -80,7 +80,10 @@ public struct BodyFace: Equatable, Sendable {
             if body?.off == true {
                 Block(title: "No scores yet", line: "Connect Apple Health on your iPhone.")
             } else if let now {
-                Block(title: word ?? BodyScores.name, line: Self.aim(now.from, now.to))
+                Block(
+                    title: word ?? BodyScores.name,
+                    // The range is the morning's: under another band's word it would read as that band's.
+                    line: Self.aim(now.from, now.to, word == now.band ? "Aim for Load" : "Morning aim"))
             } else if let body, body.learning == true, body.day >= today {
                 Block(title: "Learning your usual", line: "\(BodyScores.name) needs more nights.")
             } else if let body, body.day >= today, body.sleep == nil, body.ready == nil, body.load == nil {
@@ -113,16 +116,18 @@ public struct BodyFace: Equatable, Sendable {
     }
 
     /// The phone's words (`aimOf` in `index.html`).
-    private static func aim(_ from: Double?, _ to: Double?) -> String {
+    private static func aim(_ from: Double?, _ to: Double?, _ words: String) -> String {
         guard let to else { return "No Load range yet" }
-        guard let from, from > 0 else { return "Aim for Load under \(short(to))" }
-        return "Aim for Load \(short(from)) to \(short(to))"
+        guard let from, from > 0 else { return "\(words) under \(short(to))" }
+        return "\(words) \(short(from)) to \(short(to))"
     }
 
     /// The one line beside the time. It has no colour. The face draws it, so it cannot be dimmed: an old number is two
     /// dashes there, or it would be read as today's.
     public var line: String { line(band?.rawValue) }
-    /// Without the band word, for a face with less room.
+    /// For a face with less room: ATP and its band alone, as the word says that the band changed.
+    public var bandLine: String { band.map { "\(BodyScores.name) \(ready.text), \($0.rawValue)" } ?? line }
+    /// For the least room.
     public var shortLine: String { line(nil) }
 
     private func line(_ word: String?) -> String {

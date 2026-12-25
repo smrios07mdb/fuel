@@ -58,6 +58,8 @@ public struct PackBody: Codable, Equatable, Sendable {
         public var wake: Double?
         /// The heart rates that Load is measured between today.
         public var resting, top: Double?
+        /// What today's Load was when he woke. It is in the night's readings already.
+        public var loadAtWake: Double?
         /// His usual Load and Sleep, and their means over the last days before `day`.
         public var load, sleep, recentLoad, recentSleep: Double?
         /// His usual heart rate at rest in the daytime.
@@ -120,7 +122,8 @@ public struct PackBody: Codable, Equatable, Sendable {
         if rows.last?.ready != nil {
             let log = try Files.read(folder.appending(path: FileStore.dataFile)).map(TrainingLog.init)
             body.live = LiveReady.usuals(
-                rows, try BodyStore(folder: folder).days(from: first.k, through: body.day), age: log?.age,
+                rows, try BodyStore(folder: folder).days(from: first.k, through: body.day),
+                log ?? TrainingLog(),
                 settings: settings, calendar: calendar)
         }
         return body

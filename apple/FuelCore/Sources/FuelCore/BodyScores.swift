@@ -436,6 +436,13 @@ public enum BodyScores {
         min((settings.curveScale * log(1 + points / settings.curvePoints) * 10).rounded() / 10, settings.top)
     }
 
+    /// What is left of a Load once the part of the day that made `early` is taken out: the points are, and what is left
+    /// goes back on the scale.
+    static func load(_ load: Double, without early: Double, _ settings: ScoreSettings.Load) -> Double {
+        func points(_ load: Double) -> Double { (exp(load / settings.curveScale) - 1) * settings.curvePoints }
+        return squeeze(max(0, points(load) - points(early)), settings)
+    }
+
     /// The resting and top heart rate that the Load of day `i` is measured between. `highest` is the top one of each day.
     static func heartRange(
         _ i: Int, _ records: [BodyDays.Day], highest: [Double?], age: Double?, _ all: ScoreSettings
@@ -448,16 +455,19 @@ public enum BodyScores {
         )
     }
 
-    /// The Load of one day by itself, between heart rates worked out before: the watch has no other days.
+    /// The Load of the last day, between heart rates worked out before. The watch gives that day alone. The days before
+    /// it tell only how effort scores compare with heart rate.
     static func load(
-        of day: BodyDays.Day, from midnight: Date, resting: Double, top: Double, _ all: ScoreSettings
+        ofLast days: [BodyDays.Day], _ dates: [Date], _ log: TrainingLog = TrainingLog(), resting: Double, top: Double,
+        _ all: ScoreSettings
     ) -> Double? {
-        var (day, all) = (day, all)
-        day.resting = resting
+        guard !days.isEmpty else { return nil }
+        var (days, all) = (days, all)
+        days[days.count - 1].resting = resting
         (all.load.topHeartAtBirth, all.load.topHeartDropPerYear) = (top, 0)
-        var rows = [Row(k: day.k)]
-        addLoad(to: &rows, [day], [midnight], TrainingLog(), all)
-        return rows[0].load
+        var rows = days.map { Row(k: $0.k) }
+        addLoad(to: &rows, days, dates, log, all)
+        return rows[rows.count - 1].load
     }
 
     /// Everything is kept as points for a minute since 1970, so two records of one workout count its minutes once.

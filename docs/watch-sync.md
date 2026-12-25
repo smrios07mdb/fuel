@@ -67,6 +67,7 @@ The scores are worked out in Swift from the readings on the phone, so the app ad
 - `live`: what the watch needs to move ATP through the day (`docs/body.md`, "ATP through the day"). Sent only when `day` has a Ready. Every field in it can be missing, and then its part of the rule changes nothing:
   - `wake`: when he woke, milliseconds since 1970.
   - `resting` and `top`: the two heart rates that Load is measured between today.
+  - `loadAtWake`: what today's Load was when he woke, from effort after midnight. The watch takes it out of `load` of today.
   - `load` and `sleep`: his usual Load and Sleep. `recentLoad` and `recentSleep`: their means over the last 3 days before `day`.
   - `heart`: his usual heart rate at rest in the daytime, `{mean, spread}`.
 - `off`: true while Apple Health is not connected on the phone. The three scores, `learning`, `why`, `warnings` and `live` are then left out. It is sent also when there are no readings at all.
@@ -182,7 +183,7 @@ The newest reading does not wait for the phone. The watch app and its face parts
 ## Live ATP on the watch
 The watch moves ATP through the day by itself, because the iPhone may be away. The rule is in `docs/body.md`, "ATP through the day". The morning ATP and the usuals come from the pack.
 
-- It reads from the watch's Apple Health: heart rate as one mean a minute, sleep since he woke, and today's workouts. The workout under way is taken from `workout.json`.
+- It reads from the watch's Apple Health: heart rate as one mean a minute, sleep since he woke, and today's workouts. The workout under way, or being saved, is taken from `workout.json`, and the finished ones from the `workout` entries in `entries.json`. So a workout that Health never got counts too. One that Health returns as well is taken from Health.
 - `live.json`, beside `entries.json`, keeps what was read of today. Either side writes it, whole. A read goes on 2 hours before the end of the last one, so it stays small and still picks up readings that came late. Losing it loses nothing: the next read takes the whole day.
 - A reading that fails, such as on a locked watch, leaves what was kept. The three are read apart, so one that fails does not hold up the others.
 - With no morning ATP for today, or no `live` in the pack, nothing is read.
