@@ -28,6 +28,8 @@ async function openApp(context, phone = newPhone(), options) { // options: as fo
     const { fuel, key, value, keepPrevious, on, ids, pack, since, write } = JSON.parse(dialog.message());
     if (fuel === 'health') { phone.asked.push(since); return dialog.accept('{"ok":true}'); }
     if (fuel === 'healthLast') return dialog.accept(JSON.stringify({ ok: true, ...(phone.last && { read: phone.last }) })).catch(() => {});
+    if (fuel === 'appleScores') return dialog.accept(JSON.stringify({ ok: true, saved: phone.apple || { count: 0, days: 0, goal: 28, twoLowering: 0, compared: 0 } })).catch(() => {});
+    if (fuel === 'appleShare') { phone.appleShares = (phone.appleShares || 0) + 1; return dialog.accept('{"ok":true}'); }
     if (fuel === 'scores') { phone.scoresAsked++; return dialog.accept(JSON.stringify({ ok: !phone.failScores })); }
     // Like the pack, a write follows a save by a moment.
     if (fuel === 'healthWrite') { phone.written.push(write); return dialog.accept('{"ok":true}').catch(() => {}); }
@@ -432,6 +434,29 @@ test('Settings follows a first read of older days, and counts a read in the back
   await page.evaluate(() => healthTick());
   await expect(line).toHaveText('Last read today at 7:10 AM. mTOR reads by itself every day.');
   await fits(page, 'health-background');
+});
+
+test('Settings, Apple Health says how far ours is from Apple’s and shares the file only at a tap', async ({ context }) => {
+  const phone = newPhone();
+  phone.last = { at: new Date('2030-01-15T07:10:00').getTime() };
+  await context.addInitScript(() => localStorage.setItem('fuel.health', '1'));
+  const page = await openApp(context, phone);
+  await openHealth(page);
+  const apple = page.locator('#apple'), share = button(apple, 'Share scores and readings');
+  await expect(apple).toContainText('None saved yet.');
+  await expect(share).toHaveCount(0);
+  await fits(page, 'apple-none');
+  // One arrives from the watch while the page is open.
+  phone.apple = { count: 12, days: 6, goal: 28, twoLowering: 2, compared: 10, off: 0.9, first: '2030-01-02', last: '2030-01-14' };
+  await page.evaluate(() => window.fuelArrived());
+  await expect(page.locator('#applesays')).toHaveText('12 scores saved, from Jan 2 to Jan 14. ATP is 0.9 points from Apple’s on average, out of 10, over the 10 with a live ATP.Days with a score: 6 of 28Scores with two or more marks lowering: 2');
+  await fits(page, 'apple-scores');
+  expect(phone.appleShares).toBeUndefined();
+  await share.click();
+  await expect.poll(() => phone.appleShares).toBe(1);
+  await expect(button(apple, 'Making the file…')).toBeDisabled();
+  await page.evaluate(() => window.fuelAppleShared('true'));
+  await expect(share).toBeEnabled();
 });
 
 // 30 made-up days, newest first: a day with everything, one still learning, and one with no readings.

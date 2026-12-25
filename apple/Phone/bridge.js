@@ -43,6 +43,10 @@
     scores(){sync('scores')},
     body(day){sync('body',{day})},
     bodyWeek(span){sync('bodyWeek',{span})},
+    // Apple's scores, typed on the watch: {count, compared, off, first, last}. The app keeps them, not the page.
+    // shareApple opens the share sheet with the file, and the app then calls window.fuelAppleShared
+    apple:()=>sync('appleScores').saved,
+    shareApple(){sync('appleShare')},
   };
   /* the daily copy of the backup file in iCloud Drive (apple/Phone/CloudDrive.swift). check and copy only start: the
      app answers by calling window.fuelCloudStatus with {day, uploaded, waiting, problem, fewer} */

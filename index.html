@@ -1122,6 +1122,28 @@ function scoresArrived(reply){
   scores=r&&r.ok&&Array.isArray(r.days)?r:{ok:false};
   if(onHealthPage())showAdded();
 }
+/* Apple's scores, typed on the watch (docs/body.md, "Apple's score beside ours"). The app keeps them and makes the file */
+let sharing=false;
+function appleHTML(){
+  if(!window.fuelHealth.apple)return '';
+  let a=null;try{a=window.fuelHealth.apple()}catch(e){}
+  const box=x=>`<div style="margin-top:24px" id="apple">${sech('Apple’s score','from your watch')}<div class="stack">${x}</div></div>`;
+  if(!a)return box('<p class="note">Your saved scores could not be read. Close mTOR and open it again.</p>');
+  if(!a.count)return box('<p class="note">None saved yet. On your watch, open Body and tap “What does Apple say?” at the foot.</p>');
+  const days=a.first===a.last?`on ${shortDate(a.first)}`:`from ${shortDate(a.first)} to ${shortDate(a.last)}`;
+  const reached=a.days<a.goal?`${a.days} of ${a.goal}`:`${a.days}, goal of ${a.goal} reached`;
+  const off=a.off==null?`None has a live ${SCORE} to compare with yet.`
+    :`${SCORE} is ${a.off.toFixed(1)} ${a.off===1?'point':'points'} from Apple’s on average, out of 10${a.compared<a.count?`, over the ${a.compared} with a live ${SCORE}`:''}.`;
+  return box(`<div class="card" id="applesays"><p style="margin:0"><b>${plural(a.count,'score')} saved</b>, ${days}. ${off}</p><p style="margin:8px 0 0">Days with a score: <b>${reached}</b></p><p style="margin:8px 0 0">Scores with two or more marks lowering: <b>${a.twoLowering}</b></p></div>
+    <button class="btn full" data-a="shareApple"${sharing?' disabled':''}>${sharing?'Making the file…':'Share scores and readings'}</button>
+    <p class="note">About ${a.goal} days of scores should settle how ${SCORE} should follow Apple’s. Scores with two marks lowering tell the most.</p>
+    <p class="note">The file is for that fit. It holds your sleep, heart, step and workout readings of those days and the 30 days before each, with your lifting times and age. It leaves this phone only when you share it.</p>`);
+}
+function appleShared(reply){ // the share sheet is open, or the file could not be made
+  sharing=false;
+  if(reply!=='true')toast('The file could not be made. Unlock the phone and try again.');
+  if(onHealthPage())showAdded();
+}
 const SCORE_ROWS=10;
 function scoresHTML(){
   const head=sech(`Sleep, ${SCORE} and Load`,'last 30 days'),box=x=>`<div style="margin-top:24px" id="scores">${head}<div class="stack">${x}</div></div>`;
@@ -4134,7 +4156,7 @@ function healthPage(){
     +`<div class="stack">${on?writeHTML():''}${none&&say===NO_HEALTH?`<p class="note">Last read ${when}.</p>`:''}<p class="note">mTOR reads weight, body fat, lean mass, burn and workouts. ${on?'They come in each time you open the app. Sleep, heart and step readings also come in while it is closed, when iOS allows it.':'It reads each time you open the app.'} A day’s burn comes in after the day ends.</p>
     <p class="note">A number you type stays, unless Apple Health has one for that day. A weigh-in you delete stays deleted.</p>
     ${on?'':'<p class="note">If iOS asks how far back to share, choose all. Older days need it.</p>'}
-    ${last&&last.first?`<details><summary>Before and after the first read</summary>${firstTable(last.first)}</details>`:''}</div>${on&&window.fuelHealth.scores?scoresHTML():''}`;
+    ${last&&last.first?`<details><summary>Before and after the first read</summary>${firstTable(last.first)}</details>`:''}</div>${on?appleHTML():''}${on&&window.fuelHealth.scores?scoresHTML():''}`;
 }
 function keptSec(){
   const ks=keptKeys();if(!ks.length)return '';
@@ -4730,6 +4752,7 @@ const A={
   liftAll(d){(ui.all||(ui.all={}))[d.k]=true;render()},
   sp(d){ui.sp=d.p||null;ui.lost=null;if(!ui.sp)ui.date=today(); /* Things to check acts on today */window.scrollTo(0,0);render();if(ui.sp==='bring')keptInfo();if(ui.sp==='health')askScores();if(ui.sp==='backup')checkCloud()},
   scoresAsk(){scores=null;render();askScores()},
+  shareApple(){sharing=true;render();try{window.fuelHealth.shareApple()}catch(e){appleShared('false')}},
   bodyStep(d){const k=addDays(bodyKey(),+d.n);if(k>today())return;ui.bodyDay=k===today()?null:k;render();askBody()},
   bodyAsk(){delete bodyDays[bodyKey()];render();askBody()},
   bodyHealth(){ui.tab='settings';ui.sp='health';window.scrollTo(0,0);render();askScores()},
@@ -4911,8 +4934,9 @@ setInterval(healthTick,3000);
 const textBefore=textBeforeUpdate();
 if(window.fuelCloud)try{cloud={uploaded:window.fuelCloud.last()}}catch(e){cloud={}} // before the first draw: Today's reminder looks at it
 load();const updateKept=keepBeforeUpdate(textBefore);rest=restLoad();render();
-window.fuelArrived=addWaiting; // the app calls it while the page is open
+window.fuelArrived=()=>{addWaiting();if(onHealthPage())showAdded()}; // the app calls it while the page is open. Apple's scores show there
 window.fuelHealthRead=healthArrived; // and this when a Health read is done
+window.fuelAppleShared=appleShared; // and this when the file with Apple's scores is shared
 window.fuelScores=scoresArrived; // the scores it was asked for
 window.fuelScoresChanged=()=>{if(onHealthPage())askScores();if(ui.tab==='today')askBodyTab()}; // new body readings are on the phone
 window.fuelOpen=t=>{if(!sheetOpen())A.tab({t})}; // a tap on a widget. A sheet stays open: it may hold typed text

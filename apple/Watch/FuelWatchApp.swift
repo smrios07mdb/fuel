@@ -37,6 +37,8 @@ struct HomeView: View {
     let model: WatchModel
     @State private var page = WatchPage.body
     @State private var logged: Logged?
+    /// True while the screen for Apple's score is open.
+    @State private var asking = false
     /// True while the workout is on screen.
     @State private var inWorkout = false
     /// True while the full lime "Go" screen shows: the time is ink there, in both looks.
@@ -48,7 +50,7 @@ struct HomeView: View {
     var body: some View {
         ZStack {
             TabView(selection: $page) {
-                full { BodyPage(model: model, shown: page == .body && logged == nil && !inWorkout) }
+                full { BodyPage(model: model, shown: page == .body && logged == nil && !inWorkout) { asking = true } }
                     .tag(WatchPage.body)
                 full {
                     TrainScreen(model: model, shown: page == .train && !inWorkout, covered: inWorkout) {
@@ -68,6 +70,10 @@ struct HomeView: View {
                 LoggedScreen(model: model, logged: logged) { self.logged = nil }
                     .ignoresSafeArea()
             }
+            if asking {
+                AppleScreen(model: model) { asking = false }
+                    .ignoresSafeArea()
+            }
             if inWorkout {
                 WorkoutScreen(model: model, lime: $lime) { inWorkout = false }
                     .ignoresSafeArea()
@@ -82,7 +88,7 @@ struct HomeView: View {
         // A tap on a watch face part opens Food or Body. A workout goes on meanwhile, and Train leads back to it.
         .onOpenURL { url in
             guard let linked = WatchPage(link: url) else { return }
-            (page, logged) = (linked, nil)
+            (page, logged, asking) = (linked, nil, false)
             guard inWorkout, model.training?.session?.saving == nil else { return }
             // With no workout left this is the Done screen: clean up as its Close button does, or the next
             // workout starts with this one's heart rate and kcal.

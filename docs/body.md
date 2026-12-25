@@ -30,6 +30,8 @@ The look is Riptide: `docs/look.md` on the phone and `docs/watch-look.md` on the
 | ![The live ATP on the Body screen](body/live/body.png) | 6c. The Body screen with the live ATP, in both looks. On the right with a warning too. Drawn from the app's own code |
 | ![The live ATP on the watch face](body/live/face.png) | 6d. Tor and the rectangle with the live ATP |
 | ![Load, three looks, every state](body/load-face/2-every-state.png) | 6e. The round Load face part: the muscle, the pulse and the bundle, one a day. They replace the Load circle in picture 6 |
+| ![Apple's score on the watch](body/apple/watch.png) | 6f. The row on the Body screen, the screen it opens, and what it says after Save, in both looks. Drawn from the app's own code |
+| ![Apple's score on the iPhone](body/apple/phone.png) | 6g. The same in Settings, Apple Health on the iPhone |
 | ![iPhone widgets](body/iphone-widgets.png) | 7. iPhone widgets, light and dark |
 | ![Icons](body/icons.png) | 8. The 16 icons |
 
@@ -213,6 +215,21 @@ Once Apple Health is connected, Sergio never has to tap a button for it. "Read n
 - Two habits that fell on the same days, or on opposite ones, both show, and the lower one says which of the two it was and that either could be the reason.
 - With no line to show, it names the habit that needs the fewest more days, and how many on each side.
 
+## Apple's score beside ours
+
+Apple's Readiness runs from 0 to 10, and apps cannot read it. So Sergio copies it from Apple's app now and then, in a few seconds on the watch, and the numbers of the live ATP are later fitted to it. He asked for this on Dec 24, 2026: no screenshots. mTOR never reminds him.
+
+- **On the watch.** The last row of the Body screen, under the readings, says "What does Apple say?". It opens one screen. The crown sets 0 to 10, in whole numbers as Apple shows them, and Save keeps it. Nothing is filled in until the crown turns, so our own number cannot lead his and a stray tap saves nothing.
+- **The three marks**, under Save, are optional: Activity, Vitals and Sleep. Each starts at Add, which means he has not answered. Apple lists a part as raising or lowering the score, or does not show it, so taps go to Raising, to Lowering, to Not shown and back to Add. A quick log that skips the marks is therefore kept apart from one where he looked and Apple showed none, and a fit must not read a skipped mark as neutral. Raising is lime and Lowering is sun, as on the chips.
+- **Apple's sleep score**, 0 to 100, has the fourth place on the first log of a day only, because Apple Health does not give it to apps. A tap gives it the crown, and one more tap takes the number away. Save works without it. A log takes about 5 seconds.
+- **Undo.** After Save the screen says what was saved, with Undo, and closes by itself. The last one saved can also be taken back later on the same screen, for as long as the watch keeps it: until 2 days after the iPhone has it. It has the fourth place on the later logs of a day, and is at the foot on the first. After an undo of a day's only log, the next one is the first again.
+- Every word on these screens is 14 points or more, in Black and in Light.
+- **What is kept:** Apple's score, the marks, its sleep score, the exact time, and our live number at that moment with the morning ATP and the points each of its four parts added or took. With no live number, only the morning ATP is kept, and with none, nothing of ours.
+- **On the iPhone**, Settings, Apple Health says how many are saved and how far ours is from Apple's on average. Ours counts as a tenth of itself there, so 72 is 7.2. It is the mean of the differences without their sign, over the scores that have a live number of ours, as it was when he saved each one. It also says on how many days there is a score, against the goal of 28, and how many scores have two or more marks on Lowering. Those are the ones that tell whether Apple adds its three parts up or lets the weakest lead.
+- **The file.** One button there shares a file with the scores, and with what is needed to fit to them for those days and the 30 days before each: the readings (`BodyDays`), the daily scores, the times of lifting, the age in the profile and the rule in use (`scores.json`). It is made at the tap and deleted from the phone when the share sheet closes.
+- **Where they are.** On the phone they are in `Apple/scores.json`, beside `fuel.json` and not in it: `fuel.json` is copied to iCloud Drive each day, and these hold numbers made from health readings. The folder is left out of the phone's backup too. So they leave the phone by that button only, and a new iPhone starts without them. "Erase all data" and a restore leave them alone, as they do the readings.
+- `AppleScores.swift` in FuelCore keeps them and works out the average, and `AppleShare.swift` makes the file. How they travel is in `docs/watch-sync.md`, "Apple's score".
+
 ## Colours and chips
 
 - Pink is a body reading, as in `docs/look.md`: the Sleep and Load dials, Load bars, the normal range on a bar.
@@ -289,6 +306,7 @@ One size, the Ultra, as in `docs/watch-look.md`, in Black and Light.
   - On a light face, the number is ink (#14102B), what is done is pink, and what is not is violet tint (#E4DAFF). The aim marks are ink, because lime cannot be seen there. The muscle's number has a white outline, and its pills a thin #FBF7FF edge. The pulse's sun beat has an ink edge. An old score has a #4A4563 number, its shape in #8C84B8 on violet tint, and no aim marks. No score is two #4A4563 dashes on violet tint, and the pulse's flat line is #8C84B8. The last rows of `2-every-state.png` show it.
   - On a face set to one colour: what is done takes the face's colour, what is not is white at 22%, and the aim marks and the number are white.
   - VoiceOver says the same words as before for all three, and a tap opens the same place.
+- The last row of the Body screen, "What does Apple say?", is under the readings, and the screen scrolls to it ("Apple's score beside ours" above).
 - A score older than today shows dim with no band colour. Then the block says there is no ATP today, not yesterday's Load range. When the phone was opened today and Apple Health has no readings, it says to wear the watch to bed. The watch face draws the one line itself and cannot dim it, so there an old number is two dashes. Sergio chose this on Dec 24, 2026.
 - On the Body screen, heart rate variability is the newest RMSSD reading of the day, the same number as the face part. It is not the night's, which ATP is worked out from. Resting heart rate comes from the phone.
 - With no ATP today, the block says why in a few words.
