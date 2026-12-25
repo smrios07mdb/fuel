@@ -57,6 +57,34 @@ test('the website has no Today: it opens on Foods, with the gear there', async (
   await shot(page, 'website-foods');
 });
 
+test('while an update has the readings read again, one line stands over the last scores', async ({ context }) => {
+  const { page, answer } = await openToday(context);
+  const at = await page.evaluate(() => new Date(2030, 0, 15, 7, 10).getTime());
+  await page.evaluate(at => { window.fuelHealth.last = () => ({ at, updating: true }); }, at);
+  const line = page.locator('.tsay');
+  await answer({ ...morning(TODAY), updating: true, at });
+  await expect(line).toContainText('Updating your readings after the update. Keep mTOR open.');
+  await expect(line).toContainText('These are your last scores, from today at 7:10 AM.');
+  await expect(message(page)).toContainText('ATP is 72.');
+  expect(await sideways(page)).toBeLessThanOrEqual(0);
+  await shot(page, 'updating-today');
+  // the line stands above the cell on a wide screen too, and neither covers the other
+  for (const [width, height] of [[744, 1133], [1133, 744], [1280, 800], [2560, 1440]]) {
+    await page.setViewportSize({ width, height });
+    const [says, scores] = [await line.boundingBox(), await cell(page).boundingBox()];
+    expect(says.y + says.height).toBeLessThanOrEqual(scores.y);
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+    await shot(page, `updating-${width}`);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await answer({ ...morning(TODAY), updating: true, at: at - 864e5, of: '2030-01-14', tonight: undefined });
+  await expect(line).toContainText('from yesterday at 7:10 AM.');
+  await expect(message(page)).toHaveText('ATP was 72.');
+  await shot(page, 'updating-day-before');
+  await answer(morning(TODAY));
+  await expect(line).toHaveCount(0);
+});
+
 test('in the morning the cell says what fits, with one button to start it', async ({ context }) => {
   const { page, asked } = await openToday(context);
   expect(asked).toEqual([TODAY]);

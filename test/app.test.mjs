@@ -4776,6 +4776,66 @@ test('the day arrows move one day at a time, and a day with no readings says so'
   assert.equal(app.run('ui.bodyDay'), null);
 });
 
+test('while an update has the readings read again, Today says so over the last scores and their time', async () => {
+  const { app, phone, k } = await openBody();
+  const at = new Date(); at.setHours(7, 10, 0, 0);
+  const says = 'Updating your readings after the update. Keep mTOR open.', send = b => app.context.window.fuelBody(JSON.stringify(b));
+  phone.last = () => ({ at: +at, updating: true });
+
+  // before the app has answered, and on an earlier day too
+  app.run('bodyDays={};render()');
+  assert.ok(words(app.screen()).includes(says));
+  assert.doesNotMatch(app.screen(), /Reading this day/);
+
+  send(bodyDay(k, { updating: true, at: +at }));
+  let seen = words(app.screen());
+  assert.ok(seen.includes(says + ' These are your last scores, from today at 7:10 AM. 84 % Sleep'), seen);
+  assert.match(seen, /72 % ATP Go/);
+  assert.match(seen, /Health today Edit/);
+
+  // those of the day before speak of that day, and give no advice for this one
+  const y = app.run('addDays(today(),-1)');
+  send(bodyDay(k, { updating: true, at: +at, of: y, tonight: undefined }));
+  seen = words(app.screen());
+  assert.match(seen, /ATP was 72\./);
+  assert.match(seen, /Health that day Edit/);
+  assert.doesNotMatch(seen, /Aim for|Start workout|Asleep by/);
+
+  // with no scores to show there is the line, and no word of a night without the watch
+  send(emptyDay(k));
+  assert.match(app.screen(), /No readings yet today/);
+  send({ ...emptyDay(k), updating: true });
+  seen = words(app.screen());
+  assert.ok(seen.includes(says));
+  assert.doesNotMatch(seen, /No readings|Wear your watch|last scores/);
+
+  // with only a Load it is drawn, and the missing ATP is not put down to a night without the watch
+  const bare = { ready: undefined, band: undefined, sleep: undefined, why: 'noSleep', updating: true, at: +at };
+  send(bodyDay(k, bare));
+  seen = words(app.screen());
+  assert.match(seen, /last scores, from today at 7:10 AM\. .*12\.6 Load .*No ATP yet\./);
+  assert.doesNotMatch(seen, /Wear your watch|No sleep was recorded/);
+  send(bodyDay(k, { ...bare, load: undefined }));
+  assert.doesNotMatch(app.screen(), /last scores|class="cell"/);
+
+  // Health gave nothing: no read is under way, and the line says where to look
+  const none = 'No Health data found. Check Settings, Health, Data Access.';
+  phone.last = () => ({ at: +at, updating: true, nothing: true });
+  send(bodyDay(k, { updating: true, nothing: true, at: +at }));
+  seen = words(app.screen());
+  assert.ok(seen.includes(none + ' These are your last scores, from today at 7:10 AM. 84 % Sleep'), seen);
+  assert.doesNotMatch(seen, /Keep mTOR open/);
+  assert.equal(app.run('healthLine()'), none);
+  phone.last = () => ({ at: +at, updating: true });
+
+  // the other screens with scores, when none can be worked out meanwhile
+  await app.tap('bodyWeekOpen');
+  app.context.window.fuelBodyWeek(JSON.stringify({ ok: false, span: app.run('ui.span') }));
+  assert.ok(words(app.screen()).includes(says));
+  assert.doesNotMatch(app.screen(), /Unlock the phone/);
+  assert.equal(app.run('healthLine()'), says);
+});
+
 test('with no readings yet, Today stays and says to wear the watch', async () => {
   const { app } = await openBody(emptyDay);
   addProgramTo(app);
@@ -5417,4 +5477,75 @@ test('docs/body.md says the new Load looks are not built while the app has no "L
     assert.ok(line.includes('round Load part still shows the old ring'), `${start}: the old ring`);
     assert.ok(line.includes('the three looks, the daily change and the Settings row are not built yet'), `${start}: not built`);
   }
+});
+
+// docs/widgets.md with Tor: docs/tor-everywhere/source/gen.py drew its pictures.
+let torWidgetsDrawn;
+function drawTorWidgets() {
+  if (torWidgetsDrawn) return torWidgetsDrawn;
+  const dir = mkdtempSync(join(tmpdir(), 'tor-widgets-'));
+  try {
+    // -B and TMPDIR: the script imports other drawing scripts, and nothing it writes on the way may stay behind.
+    execFileSync('python3', ['-I', '-B', fileURLToPath(new URL('../docs/tor-everywhere/source/gen.py', import.meta.url)),
+      fileURLToPath(new URL('..', import.meta.url)), dir], { env: { ...process.env, TMPDIR: dir } });
+    const page = n => readFileSync(join(dir, n + '.html'), 'utf8').replace(/<style>[\s\S]*?<\/style>/, '');
+    // A piece for each widget on the page of the smallest iPhone, with its Tor.
+    const widgets = page('9-widgets-smallest').split(/(?=<div class="(?:lw|wg S c|wg M c)")/).slice(1).map(html => ({
+      size: { lw: 'lock', 'wg S c': 'small', 'wg M c': 'medium' }[html.match(/^<div class="([^"]+)"/)[1]],
+      html, tor: html.match(/<svg[^>]*viewBox="0 0 56 56"[\s\S]*?<\/svg>/)[0],
+    }));
+    torWidgetsDrawn = { widgets, states: page('3-iphone-states') };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  return torWidgetsDrawn;
+}
+
+test('Tor at the widths in docs/widgets.md fits the widgets of the smallest iPhone', () => {
+  const doc = read('docs/widgets.md');
+  const said = start => Number(doc.split('\n').find(l => l.startsWith(start)).match(/(\d+) (?:wide )?\((\d+) on the smallest iPhone\)/)[2]);
+  const width = { medium: said('| A. Body |'), small: said('| ATP |'), lock: said('| Lock screen |') };
+  const { widgets } = drawTorWidgets();
+  assert.deepEqual([...new Set(widgets.map(w => w.size))], ['lock', 'small', 'medium']);
+  const px = (html, re) => Number(html.match(re)[1]);
+  for (const { size, html, tor } of widgets) {
+    assert.equal(px(tor, /width="(\d+)"/), width[size], `${size}: the drawn Tor`);
+    // The lowest point of Tor's body, as a part of its box of 56.
+    const low = Math.max(...[...tor.match(/<path d="(M[\d. L]+Z)"/)[1].matchAll(/[\d.]+ ([\d.]+)/g)].map(m => Number(m[1]))) / 56;
+    if (size === 'lock') {
+      assert.match(html, /width:153px;height:68px/);
+      // 87 is the widest of its lines, "aim 10.5–12.5", in 14 px DM Sans as a browser measures it.
+      assert.ok(2 * px(html, /padding:0 (\d+)px/) + width.lock + px(html, /gap:(\d+)px/) + 87 <= 153, 'lock box: too wide');
+      assert.ok(width.lock <= 68, 'lock box: too high');
+    } else if (size === 'small') {
+      // 148 high, less the edge of 2 twice, the space under the words, and their lines of 23, 16 and 16.
+      const words = 148 - 4 - px(html, /bottom:(\d+)px;line-height:16px/) - 23 - 16 - 16;
+      assert.ok(px(html, /left:12px;top:(\d+)px/) + low * width.small <= words, 'small: Tor runs into the words');
+    } else {
+      const column = px(html, /minmax\(0,1fr\) (\d+)px minmax/), gap = px(html, /gap:(\d+)px;align-items/);
+      assert.ok(width.medium <= column, 'medium: Tor is wider than the middle column');
+      // Flexing, the arms reach from -6.7 to 62.7 in the box of 56. They may use the space beside the column.
+      assert.ok(width.medium * 69.4 / 56 <= column + 2 * gap, 'medium: the arms reach the readings');
+    }
+  }
+});
+
+test('docs/widgets.md keeps the number of an old score in a solid line, and dashes only no score', () => {
+  const rule = read('docs/widgets.md').split('\n').find(l => l.startsWith('- No score yet'));
+  assert.match(rule, /An old score keeps its number in a dim Tor with a solid line and shut eyes/);
+  assert.match(rule, /Only no score is dashed/);
+  const { widgets, states } = drawTorWidgets();
+  const old = widgets.filter(w => w.html.includes('Open mTOR'));
+  assert.deepEqual(old.map(w => w.size), ['lock', 'small', 'medium']);
+  for (const { size, html, tor } of old) {
+    assert.ok(tor.includes('>72</text>'), `${size}: the old number`);
+    assert.ok(!tor.includes('stroke-dasharray'), `${size}: a dashed line`);
+    assert.equal(tor.split('q2.600 2.800').length, 3, `${size}: two shut eyes`);
+    assert.ok(!html.includes('class="stk'), `${size}: a sticker`);
+    if (size === 'lock') assert.ok(tor.includes('opacity="0.22"'), 'lock: the body at 22%');
+    else assert.ok(tor.includes('fill="#1B1638" stroke="#8C84B8"'), `${size}: the dim colours`);
+  }
+  // No score yet, as the same script draws it on Today.
+  const none = states.match(/<svg[^>]*viewBox="0 0 56 56"(?:(?!<\/svg>)[\s\S])*>--<\/text><\/svg>/)[0];
+  assert.ok(none.includes('stroke-dasharray'), 'no score: dashed');
 });

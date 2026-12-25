@@ -26,14 +26,17 @@ def blob(r=26.2, seed=0.6):
     return 'M' + 'L'.join(pts) + 'Z'
 BLOB = blob()
 
-def tor(n, band, px, mode='ink', arms=False, line=2, dark=False):
+def tor(n, band, px, mode='ink', arms=False, line=2, dark=False, old=False):
     """n: the number as text, '' for none inside, None for no score. band: go, ease, rest.
-    mode: ink (ink line round it, for paper and violet), flat (no line, on black), tint (one colour: white only)."""
+    mode: ink (ink line round it, for paper and violet), flat (no line, on black), tint (one colour: white only).
+    old: a score from before today. It keeps its number, dim, in a solid dim line, asleep."""
     none = n is None
     col = BAND[band][0] if band else PINK
     ns = 'vector-effect="non-scaling-stroke"'
     if mode == 'tint':
-        body = '<path d="%s" fill="#fff" opacity="%s"/>' % (BLOB, .22 if none else .36); ink = '#fff'
+        body = '<path d="%s" fill="#fff" opacity="%s"/>' % (BLOB, .22 if none or old else .36); ink = '#fff'
+    elif old:
+        body = '<path d="%s" fill="#1B1638" stroke="#8C84B8" stroke-width="%s" %s/>' % (BLOB, line, ns); ink = '#8C84B8'
     elif none:
         fill, edge = ('#1B1638', '#8C84B8') if (mode == 'flat' or dark) else ('#fff', INK)
         body = '<path d="%s" fill="%s" stroke="%s" stroke-width="%s" stroke-dasharray="4 4" %s/>' % (BLOB, fill, edge, line, ns)
@@ -42,18 +45,18 @@ def tor(n, band, px, mode='ink', arms=False, line=2, dark=False):
         st = 'stroke="%s" stroke-width="%s" %s' % (INK, line, ns) if mode == 'ink' else ''
         body = '<path d="%s" fill="%s" %s/>' % (BLOB, col, st); ink = INK
     a = ''
-    if arms and not none:
+    if arms and not none and not old:
         st = 'stroke="%s" stroke-width="%s" stroke-linecap="round" %s' % (INK if mode != 'tint' else '#fff', line, ns)
         a = ('<path d="M5.500 36c-8 0-11-8-7.500-15M50.500 36c8 0 11-8 7.500-15" fill="none" %s/>' % st
              + ''.join('<circle cx="%s" cy="19" r="4.200" fill="%s" %s/>' % (x, col if mode != 'tint' else 'none', st) for x in (-2.5, 58.5)))
-    kind = 'shut' if none or band == 'rest' else 'happy' if arms else 'half' if band == 'ease' else 'open'
+    kind = 'shut' if none or old or band == 'rest' else 'happy' if arms else 'half' if band == 'ease' else 'open'
     y = 14.5; e = ''
     for x in (21.5, 34.5):
         if kind == 'open': e += '<circle cx="%s" cy="%s" r="2.500" fill="%s"/><circle cx="%s" cy="%s" r=".800" fill="#fff"/>' % (x, y, ink, x + .9, y - .9)
         elif kind == 'half': e += '<path d="M%s %sa2.600 2.600 0 0 0 5.200 0z" fill="%s"/>' % (x - 2.6, y, ink)
         elif kind == 'happy': e += '<path d="M%s %sq2.600 -3.400 5.200 0" fill="none" stroke="%s" stroke-width="1.600" stroke-linecap="round"/>' % (x - 2.6, y + 1, ink)
         else: e += '<path d="M%s %sq2.600 2.800 5.200 0" fill="none" stroke="%s" stroke-width="1.500" stroke-linecap="round"/>' % (x - 2.6, y - .4, ink)
-    if none: e += '<text x="40.500" y="12.500" style="font-family:\'DM Mono\';font-weight:500;font-size:6px" fill="%s">z</text>' % ink
+    if none or old: e += '<text x="40.500" y="12.500" style="font-family:\'DM Mono\';font-weight:500;font-size:6px" fill="%s">z</text>' % ink
     if n == '':
         t = '<path d="M22.500 26q5.500 5.500 11 0" fill="none" stroke="%s" stroke-width="1.800" stroke-linecap="round"/>' % ink
     else:
@@ -276,6 +279,43 @@ page('6-widget-states', 'Widgets: Ease off and Rest', 'Tor, the sticker and the 
      sec('Ease off', '', med_body('ease')) + sec('Rest', '', med_body('rest'))
      + sec('Small', '', '<div style="display:flex;gap:24px">%s%s</div>' % (small_atp('ease'), small_atp('rest')))
      + sec('Lock screen', 'The eyes carry the band', dark('<div style="display:flex;gap:14px">%s%s</div><div style="display:flex;gap:14px">%s%s</div>' % (lock_rect('ease'), lock_circle('ease'), lock_rect('rest'), lock_circle('rest')))))
+# ---------- iPhone widgets on the smallest iPhone that runs iOS 18 ----------
+# Tor's width in each. docs/widgets.md gives the same three.
+SMALLEST = {'lock': 46, 'small': 68, 'medium': 90}
+def small_lock(s, old=False):
+    r, load = WS[s][:2]
+    words = ['Open mTOR'] if old else ['ATP, %s' % BAND[BK[s]][1], 'Load %.1f' % load, aim(s)]
+    return ('<div class="lw" style="width:153px;height:68px;padding:0 6px;display:flex;align-items:center;gap:5px;text-align:left"><div style="flex:none">%s</div>'
+            '<div style="font-size:14px;font-weight:500;line-height:16px;white-space:nowrap"><div style="font-weight:700">%s</div>%s</div></div>'
+            % (tor(str(r), BK[s], SMALLEST['lock'], 'tint', old=old), words[0], ''.join('<div>%s</div>' % w for w in words[1:])))
+def small_small(s, old=False):
+    r, load = WS[s][:2]; px = SMALLEST['small']
+    title, lines = ('Open mTOR', ['Old score']) if old else ('ATP', ['Load %.1f' % load, aim(s)])
+    return ('<div class="wg S c">%s<div class="mem"></div>'
+            '<div style="position:absolute;left:12px;top:10px;width:%dpx;height:%dpx"><div class="nuc" style="inset:-3px -5px -2px -4px"></div><div style="position:relative">%s</div></div>'
+            '<div style="position:absolute;right:7px;top:28px;width:56px;display:flex;justify-content:center">%s</div>'
+            '<div style="position:absolute;left:14px;right:8px;bottom:10px;line-height:16px;white-space:nowrap"><div class="d" style="font-size:22px;line-height:23px">%s</div>%s</div></div>'
+            % (W.organelles(148, 148), px, px, tor(str(r), BK[s], px, old=old), '' if old else sticker(BK[s], True),
+               title, ''.join('<div style="font-size:14px;font-weight:500">%s</div>' % x for x in lines)))
+def small_medium(s, old=False):
+    r, load, lo, hi, arms = WS[s]; px = SMALLEST['medium']
+    foot = '<div style="font-size:14px;font-weight:700">Open mTOR</div>' if old else sticker(BK[s])
+    mid = ('<div style="position:relative;width:100px;height:100px"><div class="nuc" style="inset:-4px -5px -2px -4px"></div>'
+           '<div style="position:relative;display:flex;align-items:center;justify-content:center;height:100%%">%s</div>'
+           '<div style="position:absolute;left:0;right:0;bottom:-13px;text-align:center;white-space:nowrap">%s</div></div>') % (tor(str(r), BK[s], px, arms=arms, old=old), foot)
+    stat = lambda k, n, v, u, right=False, under='': W.stat(k, n, v, u, right, under, 28)
+    col = lambda x: '<div style="display:flex;flex-direction:column;justify-content:space-between;height:100%%">%s</div>' % ''.join(x)
+    none = lambda v: '--' if old else v
+    left = [stat('sleep', 'Sleep', none('7:42'), '' if old else 'h'), stat('hrv', 'HRV', none('62'), '' if old else 'ms')]
+    right = [stat('load', 'Load', none('%.1f' % load), '', True, '' if old else aim(s)), stat('burn', 'Burn', none('2,710'), '' if old else 'kcal', True)]
+    return ('<div class="wg M c">%s<div class="mem"></div><div class="in" style="display:grid;grid-template-columns:minmax(0,1fr) 100px minmax(0,1fr);gap:6px;align-items:center">%s<div style="margin-top:-8px">%s</div>%s</div></div>'
+            % (W.organelles(321, 148), col(left), mid, col(right)))
+row_ = lambda *x: '<div style="display:flex;gap:14px">%s</div>' % ''.join(x)
+page('9-widgets-smallest', 'Widgets: the smallest iPhone', 'Made-up numbers. Real size: lock box 153 by 68, small 148 by 148, medium 321 by 148.',
+     sec('Lock box', 'Ease off, Go, then an old score', dark(row_(small_lock('ease'), small_lock('go')) + small_lock('go', old=True)))
+     + sec('Small', 'Ease off, then an old score', '<div style="display:flex;gap:24px">%s%s</div>' % (small_small('ease'), small_small('go', old=True)))
+     + sec('Medium', 'Ease off', small_medium('ease')) + sec('Medium, after training', 'Tor flexes', small_medium('done'))
+     + sec('Medium, an old score', 'The number stays, dim. No sticker', small_medium('go', old=True)))
 two = lambda a, b: '<div style="display:flex;gap:10px">%s%s</div>' % (wz(a, .86), wz(b, .86))
 AIM = (11.5, 14.5)
 page('7-watch', 'Watch', 'Light look first, as you use it. Food, Weight, Train and Settings show no ATP, so they stay as they are.',
