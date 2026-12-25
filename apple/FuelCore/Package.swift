@@ -13,6 +13,7 @@ let package = Package(
         .target(name: "FuelCore", resources: [.copy("scores.json")]),
         // Run on the Mac only. The apps take the library above and never this.
         .executableTarget(name: "fuel-compare", dependencies: ["FuelCore"]),
+        .executableTarget(name: "fuel-made-up", dependencies: ["FuelCore"]),
         .testTarget(
             name: "FuelCoreTests", dependencies: ["FuelCore", "fuel-compare"], resources: [.copy("Fixtures")]),
     ]

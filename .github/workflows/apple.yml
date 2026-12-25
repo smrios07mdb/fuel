@@ -2,11 +2,12 @@ name: Apple apps
 
 on:
   pull_request:
-    paths: [apple/**, index.html, fonts/**, .github/workflows/apple.yml]
+    paths: [apple/**, index.html, fonts/**, test/apple/**, .github/workflows/apple.yml, .github/actions/xcode/**]
   workflow_call:
 
 permissions:
   contents: read
+  actions: read # which version went to TestFlight last. A workflow that calls this one has to give it too
 
 concurrency:
   # A new push to a pull request cancels the older run. The name is typed out because
@@ -16,15 +17,14 @@ concurrency:
 
 jobs:
   build:
-    # GitHub's own Mac, never a self-hosted one: the repository is public. It has Xcode 27: Xcode 26 builds an app
-    # that crashes at open. Keep it the same as the upload job's in testflight.yml.
+    # GitHub's own Mac, never a self-hosted one: the repository is public. Its Xcode is picked in .github/actions/xcode.
     runs-on: xcode-27
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - run: brew install xcodegen
+      - uses: ./.github/actions/xcode
       - run: swift test --package-path apple/FuelCore
       # Again as the app is built, optimized: only there did Xcode 26 get the Load wrong.
       - run: swift test -c release -Xswiftc -enable-testing --package-path apple/FuelCore
@@ -75,3 +75,41 @@ jobs:
           done
           [ "$(value "$phone" ITSAppUsesNonExemptEncryption)" = false ]
           test -f "$watch/PrivacyInfo.xcprivacy"
+
+  # Opens the finished apps on a year of made-up data, over the version that went to TestFlight last. testflight.yml
+  # uploads nothing until both have passed: it needs this whole workflow. README.md says what this does not cover.
+  open:
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [phone, watch]
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/xcode
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      # The scores are of one day, and the check takes a while. So it is noon on this Mac, never just before midnight.
+      - name: Set the clock's time zone to one where it is noon
+        run: |
+          zone=$(printf 'Etc/GMT%+d' $((10#$(date -u +%H) - 12)))
+          sudo ln -sf "/var/db/timezone/zoneinfo/$zone" /etc/localtime
+          date
+      # This Mac has three cores, and a new simulator needs them all.
+      - name: Stop the Mac from indexing its files
+        run: sudo mdutil -a -i off
+      - name: Get the version that went to TestFlight last
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          last=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/testflight.yml/runs?branch=main&status=success&per_page=1" --jq '.workflow_runs[0].head_sha')
+          git fetch --quiet --depth=1 origin "$last"
+          echo "BEFORE=$last" >> "$GITHUB_ENV"
+      - name: Open the ${{ matrix.app }} app
+        env:
+          APP: ${{ matrix.app }}
+        run: node test/apple/open.mjs "$APP" "$BEFORE"

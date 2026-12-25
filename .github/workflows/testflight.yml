@@ -32,12 +32,16 @@ jobs:
 
   apple:
     if: github.repository == 'smrios07mdb/fuel' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      actions: read # which version was sent last
     uses: ./.github/workflows/apple.yml
 
+  # Only after `apple`, which also opens both apps: one that crashes is never sent.
   upload:
     needs: [test, browser, apple]
     if: github.repository == 'smrios07mdb/fuel' && github.ref == 'refs/heads/main'
-    # The same Mac as in apple.yml, so what was tested is what is sent.
+    # The same Mac, and below the same Xcode, as in apple.yml, so what was tested is what is sent.
     runs-on: xcode-27
     timeout-minutes: 45
     steps:
@@ -75,12 +79,12 @@ jobs:
             echo 'ready=true' >> "$GITHUB_OUTPUT"
           fi
 
-      # Before any secret is written to this Mac.
+      # Both before any secret is written to this Mac.
+      - uses: ./.github/actions/xcode
+        if: steps.secrets.outputs.ready == 'true'
       - name: Generate the project
         if: steps.secrets.outputs.ready == 'true'
-        run: |
-          brew install xcodegen
-          xcodegen generate --spec apple/project.yml
+        run: xcodegen generate --spec apple/project.yml
 
       - name: Put the certificate and the profiles in place
         if: steps.secrets.outputs.ready == 'true'

@@ -7,6 +7,8 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { madeUpYear, packFrom } from './apple/made-up-year.mjs';
+import { crashLines, lost, run, withTool } from './apple/open-parts.mjs';
 
 const SCRIPT = fileURLToPath(new URL('../.github/workflows/site.sh', import.meta.url));
 const workflow = name => readFileSync(new URL(`../.github/workflows/${name}`, import.meta.url), 'utf8');
@@ -259,4 +261,75 @@ test('the apps go to TestFlight only from main of this repository, after the tes
   for (const line of upload.split('\n').filter(l => l.includes('${{'))) assert.match(line, /^          (\w+): \$\{\{ secrets\.\1 \}\}$/, 'a secret is only ever the value of a variable');
   assert.doesNotMatch(upload, /set -x|printenv|runs-on: .*self-hosted/);
   for (const [, used] of text.matchAll(/uses: (\S+)/g)) assert.match(used, /^\.\/|@[0-9a-f]{40}$/, 'pinned to one commit');
+});
+
+test('nothing goes to TestFlight before both finished apps have been opened, with one Xcode for all of it', () => {
+  const apple = workflow('apple.yml'), testflight = workflow('testflight.yml');
+  const action = readFileSync(new URL('../.github/actions/xcode/action.yml', import.meta.url), 'utf8');
+  // `upload` needs `apple` (the test above), and a workflow passes only when each of its jobs does.
+  assert.match(testflight, /^  apple:\n    if: [^\n]+\n    permissions:\n      contents: read\n      actions: read[^\n]*\n    uses: \.\/\.github\/workflows\/apple\.yml$/m);
+  const open = apple.slice(apple.indexOf('\n  open:\n'));
+  assert.match(open, /^        app: \[phone, watch\]$/m);
+  assert.match(open, /run: node test\/apple\/open\.mjs "\$APP" "\$BEFORE"$/m);
+  assert.doesNotMatch(apple, /continue-on-error|secrets[.:[]|exportArchive|\n    if:/);
+
+  const macs = [...(apple + testflight).matchAll(/^    runs-on: (.+)$/gm)].map(m => m[1]);
+  assert.equal(macs.length, 3);
+  assert.equal(new Set(macs).size, 1, 'the same kind of Mac tests, opens and uploads');
+  assert.equal((apple + testflight).match(/- uses: \.\/\.github\/actions\/xcode$/gm).length, 3);
+  assert.doesNotMatch(apple + testflight, /xcode-select|DEVELOPER_DIR|Xcode_|brew install/, 'the version is in one place');
+  assert.match(action, /^        XCODE: '\d+\.\d+'$/m);
+});
+
+test('the made-up phone is a year in size, and the page makes a watch pack from it', () => {
+  const year = madeUpYear(new Date(2030, 0, 15, 12));
+  assert.ok(Object.keys(year.log).length > 365);
+  const { sets, times } = year.training.blocks['made-up-year'];
+  assert.ok(sets.length > 3000 && Object.keys(times).length > 150);
+  const pack = JSON.parse(packFrom(new URL('../index.html', import.meta.url), madeUpYear()));
+  assert.equal(pack.saved.length, 3);
+  assert.equal(pack.program.block, 'made-up-year');
+  assert.ok(pack.program.days.length > 0 && pack.weight.kg > 0);
+});
+
+test('an update may add to the data, and anything that is gone or changed counts as lost', () => {
+  const before = { log: { a: { entries: [{ id: 1, g: 5 }, { id: 2, g: 6 }] } }, note: null };
+  const after = change => { const copy = structuredClone(before); change(copy); return lost(before, copy); };
+  assert.deepEqual(after(() => {}), []);
+  assert.deepEqual(after(d => { d.log.a.entries.push({ id: 3 }); d.log.b = {}; d.log.a.entries[0].at = 9; }), []);
+  assert.deepEqual(after(d => d.log.a.entries.shift()), ['/log/a/entries[0]']);
+  assert.deepEqual(after(d => { d.log.a.entries[1].g = 7; }), ['/log/a/entries[1]']);
+  assert.deepEqual(after(d => { delete d.note; }), ['/note']);
+  assert.deepEqual(after(d => { d.log = null; }), ['/log']);
+  assert.deepEqual(after(d => d.log.a.entries.reverse()), ['/log/a/entries[1]']);
+});
+
+test('the version before makes its own data, also one from before the tool for it', () => {
+  const now = readFileSync(new URL('../apple/FuelCore/Package.swift', import.meta.url), 'utf8');
+  assert.equal(withTool(now), now);
+  const older = now.replace(/^.*fuel-made-up.*\n/m, '');
+  assert.notEqual(older, now);
+  assert.equal(withTool(older), now);
+  assert.throws(() => withTool('let package = 1'));
+});
+
+test('a command that hangs is ended, and one that fails says so at once', () => {
+  assert.equal(run(process.execPath, ['-e', 'console.log(5)'], 10_000), '5');
+  assert.throws(() => run('sleep', ['20'], 100, 2), /sleep 20 took over/);
+  assert.throws(() => run(process.execPath, ['-e', 'process.exit(3)'], 10_000, 2), { status: 3 });
+});
+
+test('a crash is shown with the lines of its own report', () => {
+  const report = {
+    procName: 'Fuel', osVersion: { train: 'iOS 27.0' }, exception: { type: 'EXC_BREAKPOINT', signal: 'SIGTRAP' },
+    termination: { indicator: 'Trace/BPT trap: 5' }, asi: { 'libswiftCore.dylib': ['Fatal error: made up'] }, faultingThread: 1,
+    usedImages: [{ name: 'Fuel' }], threads: [{}, { queue: 'made-up', frames: [
+      { imageIndex: 0, imageOffset: 4096, symbol: 'static BodyScores.rows', symbolLocation: 12, sourceFile: 'BodyScores.swift', sourceLine: 489 },
+      { imageIndex: 0, imageOffset: 4097, sourceFile: '<compiler-generated>' }] }],
+  };
+  assert.deepEqual(crashLines('Fuel.ips', '{"app_name":"Fuel"}\n' + JSON.stringify(report, null, 2)), [
+    'Crash report Fuel.ips', 'Process: Fuel, iOS 27.0', 'Exception: {"type":"EXC_BREAKPOINT","signal":"SIGTRAP"}',
+    'Termination: {"indicator":"Trace/BPT trap: 5"}', 'libswiftCore.dylib: Fatal error: made up', 'Thread 1 crashed, queue made-up:',
+    ' 0  Fuel  static BodyScores.rows + 12 (BodyScores.swift:489)', ' 1  Fuel  0x1001',
+  ]);
 });

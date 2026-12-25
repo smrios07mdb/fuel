@@ -48,4 +48,7 @@ jobs:
   apple:
     needs: changed
     if: needs.changed.outputs.run == 'true'
+    permissions:
+      contents: read
+      actions: read # which version went to TestFlight last
     uses: ./.github/workflows/apple.yml
