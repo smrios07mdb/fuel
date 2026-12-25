@@ -25,6 +25,9 @@ on:
       - docs/today-health.md
       - docs/today-health/source/gen.py
       - docs/today-health/source/base.py
+      - docs/widgets.md
+      - docs/widgets/source/gen.py
+      - docs/tor-everywhere/source/gen.py
   workflow_call:
 
 permissions:

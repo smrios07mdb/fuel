@@ -5418,3 +5418,74 @@ test('docs/body.md says the new Load looks are not built while the app has no "L
     assert.ok(line.includes('the three looks, the daily change and the Settings row are not built yet'), `${start}: not built`);
   }
 });
+
+// docs/widgets.md with Tor: docs/tor-everywhere/source/gen.py drew its pictures.
+let torWidgetsDrawn;
+function drawTorWidgets() {
+  if (torWidgetsDrawn) return torWidgetsDrawn;
+  const dir = mkdtempSync(join(tmpdir(), 'tor-widgets-'));
+  try {
+    // -B and TMPDIR: the script imports other drawing scripts, and nothing it writes on the way may stay behind.
+    execFileSync('python3', ['-I', '-B', fileURLToPath(new URL('../docs/tor-everywhere/source/gen.py', import.meta.url)),
+      fileURLToPath(new URL('..', import.meta.url)), dir], { env: { ...process.env, TMPDIR: dir } });
+    const page = n => readFileSync(join(dir, n + '.html'), 'utf8').replace(/<style>[\s\S]*?<\/style>/, '');
+    // A piece for each widget on the page of the smallest iPhone, with its Tor.
+    const widgets = page('9-widgets-smallest').split(/(?=<div class="(?:lw|wg S c|wg M c)")/).slice(1).map(html => ({
+      size: { lw: 'lock', 'wg S c': 'small', 'wg M c': 'medium' }[html.match(/^<div class="([^"]+)"/)[1]],
+      html, tor: html.match(/<svg[^>]*viewBox="0 0 56 56"[\s\S]*?<\/svg>/)[0],
+    }));
+    torWidgetsDrawn = { widgets, states: page('3-iphone-states') };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  return torWidgetsDrawn;
+}
+
+test('Tor at the widths in docs/widgets.md fits the widgets of the smallest iPhone', () => {
+  const doc = read('docs/widgets.md');
+  const said = start => Number(doc.split('\n').find(l => l.startsWith(start)).match(/(\d+) (?:wide )?\((\d+) on the smallest iPhone\)/)[2]);
+  const width = { medium: said('| A. Body |'), small: said('| ATP |'), lock: said('| Lock screen |') };
+  const { widgets } = drawTorWidgets();
+  assert.deepEqual([...new Set(widgets.map(w => w.size))], ['lock', 'small', 'medium']);
+  const px = (html, re) => Number(html.match(re)[1]);
+  for (const { size, html, tor } of widgets) {
+    assert.equal(px(tor, /width="(\d+)"/), width[size], `${size}: the drawn Tor`);
+    // The lowest point of Tor's body, as a part of its box of 56.
+    const low = Math.max(...[...tor.match(/<path d="(M[\d. L]+Z)"/)[1].matchAll(/[\d.]+ ([\d.]+)/g)].map(m => Number(m[1]))) / 56;
+    if (size === 'lock') {
+      assert.match(html, /width:153px;height:68px/);
+      // 87 is the widest of its lines, "aim 10.5–12.5", in 14 px DM Sans as a browser measures it.
+      assert.ok(2 * px(html, /padding:0 (\d+)px/) + width.lock + px(html, /gap:(\d+)px/) + 87 <= 153, 'lock box: too wide');
+      assert.ok(width.lock <= 68, 'lock box: too high');
+    } else if (size === 'small') {
+      // 148 high, less the edge of 2 twice, the space under the words, and their lines of 23, 16 and 16.
+      const words = 148 - 4 - px(html, /bottom:(\d+)px;line-height:16px/) - 23 - 16 - 16;
+      assert.ok(px(html, /left:12px;top:(\d+)px/) + low * width.small <= words, 'small: Tor runs into the words');
+    } else {
+      const column = px(html, /minmax\(0,1fr\) (\d+)px minmax/), gap = px(html, /gap:(\d+)px;align-items/);
+      assert.ok(width.medium <= column, 'medium: Tor is wider than the middle column');
+      // Flexing, the arms reach from -6.7 to 62.7 in the box of 56. They may use the space beside the column.
+      assert.ok(width.medium * 69.4 / 56 <= column + 2 * gap, 'medium: the arms reach the readings');
+    }
+  }
+});
+
+test('docs/widgets.md keeps the number of an old score in a solid line, and dashes only no score', () => {
+  const rule = read('docs/widgets.md').split('\n').find(l => l.startsWith('- No score yet'));
+  assert.match(rule, /An old score keeps its number in a dim Tor with a solid line and shut eyes/);
+  assert.match(rule, /Only no score is dashed/);
+  const { widgets, states } = drawTorWidgets();
+  const old = widgets.filter(w => w.html.includes('Open mTOR'));
+  assert.deepEqual(old.map(w => w.size), ['lock', 'small', 'medium']);
+  for (const { size, html, tor } of old) {
+    assert.ok(tor.includes('>72</text>'), `${size}: the old number`);
+    assert.ok(!tor.includes('stroke-dasharray'), `${size}: a dashed line`);
+    assert.equal(tor.split('q2.600 2.800').length, 3, `${size}: two shut eyes`);
+    assert.ok(!html.includes('class="stk'), `${size}: a sticker`);
+    if (size === 'lock') assert.ok(tor.includes('opacity="0.22"'), 'lock: the body at 22%');
+    else assert.ok(tor.includes('fill="#1B1638" stroke="#8C84B8"'), `${size}: the dim colours`);
+  }
+  // No score yet, as the same script draws it on Today.
+  const none = states.match(/<svg[^>]*viewBox="0 0 56 56"(?:(?!<\/svg>)[\s\S])*>--<\/text><\/svg>/)[0];
+  assert.ok(none.includes('stroke-dasharray'), 'no score: dashed');
+});
