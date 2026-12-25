@@ -18,7 +18,10 @@ struct FuelWatchApp: App {
                 .onChange(of: phase) {
                     guard phase == .active else { return }
                     model.refresh()
-                    Task { await model.readHRV() }
+                    Task {
+                        await model.readHRV()
+                        await model.readReady()
+                    }
                 }
         }
         // A new pack that comes while the app is closed also reaches the watch face.

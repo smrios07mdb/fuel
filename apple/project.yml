@@ -105,6 +105,8 @@ targets:
         type: file
       - path: Watch/Body/HRVReader.swift
         type: file
+      - path: Watch/Body/LiveReader.swift
+        type: file
       - path: ../fonts
         type: folder
         buildPhase: resources
