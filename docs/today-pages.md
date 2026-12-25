@@ -85,7 +85,7 @@ No page gives a diagnosis.
 
 ![The three pages without all five cards](today-pages/11-three-more.png)
 
-- **Wrist temperature** has no "What moved it". Its band is not a normal range: it is within 0.5 °C of your usual, where Today shows no notice.
+- **Wrist temperature** has no "What moved it". Its band is not a normal range: it is within 0.5 °C of your usual, where Today never shows a notice. Outside it, a notice also needs the night to be more than 2.5 spreads from your usual: far more than your nights usually differ.
 - **VO2 max** is not taken every day. It has no normal range, no week and no "What moved it". The number says its day, and the chart shows Month and 6 months.
 - **Weight** has no range, no chart and no "What moved it". One row leads to the chart Progress already draws. With no weigh-in that day, the page shows two dashes and says to log one.
 
@@ -239,4 +239,4 @@ He is asked about the pictures as a whole. Ask before building anything here tha
 - that hours of sleep opens the Sleep page and has no reading page of its own;
 - every sentence of advice under "What you can do";
 - that the live card says "Right now" only for a number under an hour old;
-- that the band for wrist temperature is where Today shows no notice, not a normal range.
+- that the band for wrist temperature is where Today never shows a notice, not a normal range.

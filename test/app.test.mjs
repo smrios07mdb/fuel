@@ -6089,6 +6089,17 @@ test('the Sleep on time page is drawn around the mean of 7 nights, as its tile i
   assert.match(todayDoc, /\*\*Sleep on time is a mean of 7 nights\*\*/);
 });
 
+test('the Wrist temperature page says a notice needs more than its 0.5 °C', () => {
+  // the app also needs the night to be far outside how much the nights differ (BodyScores.swift, warnings)
+  const { wristDegrees, spreads } = scoreRules().warning;
+  const page = todayPhone('11-three-more', 'Wrist temperature');
+  assert.ok(page.includes(`A notice on Today needs two things: more than ${wristDegrees} °C from it, and far more than your nights usually differ.`), page);
+  assert.doesNotMatch(page, /from it shows a notice|no notice/);
+  assert.match(page, /never a notice/);
+  assert.ok(todayDoc.includes(`within ${wristDegrees} °C of your usual, where Today never shows a notice.`));
+  assert.ok(todayDoc.includes(`more than ${spreads} spreads from your usual`));
+});
+
 test('the Steps and Burn pages use no figure the phone does not keep', () => {
   // steps and burn are kept by the hour, and a workout done in mTOR has no kcal
   const steps = todayPhone('04-six-readings', 'Steps'), burn = todayPhone('04-six-readings', 'Burn');
