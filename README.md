@@ -60,6 +60,17 @@ Apps installed this way last a year. Run the command again before then to renew 
 
 With a paid Apple Developer Program account, every merge that changes the apps goes to TestFlight once the tests pass. The iPhone and the watch then update by themselves, and the Mac is not needed. Until the steps below are done, the [TestFlight workflow](https://github.com/smrios07mdb/fuel/actions/workflows/testflight.yml) runs the tests, sends nothing and says so.
 
+Before anything is sent, GitHub opens both finished apps in simulators. Each opens on over a year of made-up data that the last version sent has used. It must run for 30 seconds, show the right Sleep, ATP and Load, and still hold all that was saved. If one crashes, nothing is sent, and the crash report is in the log of the run. To run it on a Mac: `node test/apple/open.mjs phone`, or `watch`.
+
+A pass does not cover:
+
+- **Signing.** The app that is opened is built again from the same code, not the signed file that Apple gets.
+- **A real iPhone or watch.** A simulator runs a Mac build of the code, and a real watch runs another kind still. Memory, speed and Bluetooth differ too.
+- **Reading Apple Health, and iCloud Drive.** The readings are already in the app when it opens.
+- **The iPhone and watch talking to each other**, and the widgets and watch face parts.
+
+The version of Xcode for the tests, this check and the upload is in one place: `.github/actions/xcode/action.yml`.
+
 Do this once, on the Mac, signed in as the owner of the developer account:
 
 1. **Back up.** In the iPhone app, tap the gear on Today, then Backup, then **Back up now**. If the app was installed under another team, iOS may refuse to update it. Then delete it, install it again and import the backup.

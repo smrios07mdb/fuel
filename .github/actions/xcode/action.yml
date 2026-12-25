@@ -1,0 +1,27 @@
+name: Xcode
+description: Picks the one Xcode, and the one XcodeGen, that every job uses to test, open and upload the apps.
+
+# The only place with their versions, so what is tested is what is sent. Xcode 26 builds an app that crashes at open.
+# After a change here, apple.yml opens the apps built with the new one before anything is uploaded.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        XCODE: '27.1'
+        XCODEGEN: 2.48.0
+        XCODEGEN_SHA256: 620c9f0dc10849f94728ab5df52d225ebab8187439dd6fee1925e59e80dff892
+      run: |
+        app=/Applications/Xcode_$XCODE.app
+        if [[ ! -d $app ]]; then
+          echo "::error::This Mac has no Xcode $XCODE. Pick one of these in .github/actions/xcode/action.yml: $(cd /Applications && ls -d Xcode_*.app | xargs)"
+          exit 1
+        fi
+        echo "DEVELOPER_DIR=$app/Contents/Developer" >> "$GITHUB_ENV"
+        DEVELOPER_DIR=$app/Contents/Developer xcodebuild -version
+
+        cd "$RUNNER_TEMP"
+        curl -fsSL --retry 3 -o xcodegen.zip "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN/xcodegen.zip"
+        echo "$XCODEGEN_SHA256  xcodegen.zip" | shasum -a 256 -c -
+        unzip -q xcodegen.zip
+        echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
