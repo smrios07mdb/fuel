@@ -1908,7 +1908,7 @@ function backupData(){
   out.body=Object.fromEntries(Object.entries(S.body).filter(([,x])=>x));
   out.meals=S.meals.map(m=>m.items?m:{...m,items:[]});
   if(S.training)out.training={current:S.training.current,...only(S.training,['notes']),blocks:Object.fromEntries(Object.entries(blocks()).map(([id,b])=>
-    [id,{program:programFields(b.program),...only(b,[...Object.keys(newLogs()),'unfit','skipFrom'])}]))};
+    [id,{program:programFields(b.program),...only(b,[...Object.keys(newLogs()),'unfit','skipFrom','swapFrom'])}]))};
   return out;
 }
 /* the file's text, once it has been read back as Import reads it and has the phone's counts. null when it does not */
@@ -2514,8 +2514,8 @@ function packSwaps(b,v,q){
   return [...(q.id!==original?[{...choice(original),original:true}]:[]),...trChoices(b,q.s,v).map(choice)];
 }
 function packSlot(b,v,q){ // the exercise in a slot, with its swaps
-  const swaps=packSwaps(b,v,q);
-  return {...packExercise(b,v,q),...(q.id!==q.slot.exercise?{swapped:true}:{}),...(swaps.length?{swaps}:{})};
+  const swaps=packSwaps(b,v,q),from=(b.swapFrom||{})[trKey(v.c,v.d,q.s)];
+  return {...packExercise(b,v,q),...(q.id!==q.slot.exercise?{swapped:true}:{}),...(from&&from.to===q.id?{before:from.was}:{}),...(swaps.length?{swaps}:{})};
 }
 function packDay(b,v){
   const plan=trDay(b,v.c,v.d),k=trKey(v.c,v.d),w=b.program.warmup||{},ticks=b.generalTicks[k]||[];

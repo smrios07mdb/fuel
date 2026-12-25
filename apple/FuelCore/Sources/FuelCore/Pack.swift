@@ -102,6 +102,9 @@ public struct Pack: Codable, Equatable, Sendable {
         public var swaps: [Choice]?
         /// True when the slot holds another exercise than the program's.
         public var swapped: Bool?
+        /// The exercise the phone puts back when the watch takes back every set of this one. Set only when a set from
+        /// the watch swapped the slot.
+        public var before: String?
         /// The note Sergio typed for this exercise on the iPhone. Nil with none, and from an older phone app. `note`
         /// is the program's words.
         public var myNote: String?

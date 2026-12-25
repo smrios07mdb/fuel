@@ -3693,6 +3693,9 @@ test('when the watch takes back every set of a swapped-in exercise, the slot get
   const phone = phoneInbox(), app = await watchWithProgram(phone);
   arrive(app, phone, swapped('s1'), swapped('s2', 1, '18:01'));
   arrive(app, phone, entryOf('s3', '2020-03-02', '18:05', 'unset', { key: { ...KEY, exercise: 'alt:mop-twirl' } }));
+  const packed = () => phone.lastPack().program.days.find(d => d.cycle === 0 && d.day === 0).exercises[0];
+  app.run('sendPack()');
+  assert.equal(packed().before, 'wobble-press', 'the watch learns what will come back');
   const again = watchApp(phone, app.localStorage); // what the slot held is saved with the data
   arrive(again, phone, takenBack('s4', 's1'));
   assert.equal(slotHolds(again), 'alt:mop-twirl', 'the other set still holds the slot');
@@ -3700,8 +3703,7 @@ test('when the watch takes back every set of a swapped-in exercise, the slot get
   assert.equal(slotHolds(again), 'wobble-press');
   assert.deepEqual(again.json("S.training.blocks['made-up-a'].swaps"), {});
   again.run('sendPack()');
-  const slot = phone.lastPack().program.days.find(d => d.cycle === 0 && d.day === 0).exercises[0];
-  assert.deepEqual([slot.exercise, slot.swapped], ['wobble-press', undefined]);
+  assert.deepEqual([packed().exercise, packed().swapped, packed().before], ['wobble-press', undefined, undefined]);
 
   // he had swapped on the phone, and a watch set of the programmed exercise took the slot
   const phone2 = phoneInbox(), app2 = await watchWithProgram(phone2);
@@ -3710,6 +3712,19 @@ test('when the watch takes back every set of a swapped-in exercise, the slot get
   assert.equal(slotHolds(app2), 'wobble-press');
   arrive(app2, phone2, takenBack('t2', 't1'));
   assert.equal(slotHolds(app2), 'alt:mop-twirl');
+});
+
+test('a backup made after a watch swap still knows what the slot held', async () => {
+  const phone = phoneInbox(), app = await watchWithProgram(phone);
+  arrive(app, phone, swapped('w1'));
+  const backup = app.run('madeBackup()');
+  const phone2 = phoneInbox(), app2 = watchApp(phone2);
+  await app2.tap('tab', { t: 'settings' });
+  await app2.tap('sp', { p: 'backup' });
+  await importFile(app2, backup);
+  assert.equal(slotHolds(app2), 'alt:mop-twirl');
+  arrive(app2, phone2, takenBack('w2', 'w1'));
+  assert.equal(slotHolds(app2), 'wobble-press');
 });
 
 test('a swap made or used on the phone stays when the watch takes its sets back', async () => {

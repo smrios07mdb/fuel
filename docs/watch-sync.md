@@ -55,7 +55,8 @@ A pack is made after each save that worked, and only from data that opened. A bu
 - `swaps`, on an exercise: what the watch may swap it to. These are the choices the page's swap sheet offers (`trChoices`), in its order, all of them, also those behind "Show all". Each is `{exercise, name, rest, step?, cue, last, target, lastSets, rows, warmups}`, worked out as the page would fill the slot right after that swap. `lastSets` is its last weight and reps, empty when it has none. So the watch can show and log it with the phone off.
 - When the slot holds another exercise than the program's, the programmed one comes first, marked `original: true`, and the exercise carries `swapped: true`.
 - An exercise with nothing to swap to has no `swaps`. The watch then shows no Swap button, also for a pack from an older iPhone app.
-- An older watch app passes over both fields, so the pack's version stays 1.
+- When a set from the watch swapped the slot, the exercise also carries `before`: what the phone puts back when the watch takes back every set of it. The watch then does not read that as a swap made on the phone.
+- An older watch app passes over these fields, so the pack's version stays 1.
 - The system limits the size of the message. When it refuses a pack, the iPhone sends it again without `swaps`: the watch loses Swap and keeps everything else.
 
 ### Your note in the pack
@@ -202,7 +203,7 @@ Nothing about progression, and none of the scores. The live ATP is the one excep
 ## A workout on the watch
 The sets are entries and nothing else is: `workout.json`, beside `entries.json`, holds only where he is (the workout, the warm-ups done, the next set, the rest, the swaps, which sets were done at Start, the ids of the `set` and `skip` entries made since, when the end screen opened, and a save or a Don't save under way). Losing it loses no set.
 
-- A swap is for one workout. The watch holds it until a pack shows the slot with that exercise, or shows the phone had a set of it. It also drops it when the phone swapped the slot, or ticked a set of it, with no set of the new exercise waiting. The phone putting the programmed exercise back after the watch's own `undo` is not such a swap: the watch keeps its newer one.
+- A swap is for one workout. The watch holds it until a pack shows the slot with that exercise, or shows the phone had a set of it. It also drops it when the phone swapped the slot, or ticked a set of it, with no set of the new exercise waiting. The phone putting `before` back after the watch's own `undo` is not such a swap: the watch keeps its newer one, also one back to the exercise the pack still shows.
 - After the workout, or when it is opened again, a waiting set still gives its slot that exercise, as the phone will take it: also a set unticked since. Only an `undo` takes that back. It needs the pack to offer the exercise, and no set done there that was not taken back on the watch.
 - A set is written as an entry before the next set shows. A tick that cannot be written says so, and the screen stays on that set.
 - An entry about a set is always given a later `at` than the ones before it about the same set, also when the watch's clock was set back. The phone keeps the later one, so a change can never lose to what it changes.

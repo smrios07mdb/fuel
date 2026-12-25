@@ -114,13 +114,14 @@ private func withBench(_ pack: Pack? = nil, _ body: (Bench) throws -> Void) thro
 }
 
 /// What the phone would send once it has added everything waiting and slot 0 holds `choice`.
-private func followed(_ bench: Bench, _ choice: Pack.Choice, done: Int) throws -> Pack {
+private func followed(_ bench: Bench, _ choice: Pack.Choice, done: Int, before: String? = nil) throws -> Pack {
     var pack = try madePack()
     pack.added = bench.watch.waiting.map(\.id)
     var slot = pack.program!.days[0].exercises[0]
     var original = slot.choice(original: true)
     original.lastSets = slot.lastSets
     slot = slot.holding(choice)
+    slot.before = before
     for index in 0..<done { slot.rows[index].done = true }
     slot.swaps = [original] + slot.swaps!.filter { $0.exercise != choice.exercise }
     pack.program!.days[0].exercises[0] = slot
@@ -388,13 +389,48 @@ private func followed(_ bench: Bench, _ choice: Pack.Choice, done: Int) throws -
     try withBench { bench in
         try bench.swap(0, "machine")
         try bench.tick()
-        try bench.give(followed(bench, machine, done: 1))
+        try bench.give(followed(bench, machine, done: 1, before: "incline"))
         try bench.training.untick(.init(slot: 0, index: 0), now: noon + 9, timeZone: utc)
         try bench.swap(0, "barbell", at: 10)
         var back = try madePack()
         back.added = bench.watch.waiting.map(\.id)
         try bench.give(back)
         #expect(try bench.exercise(0).name == "Barbell press")
+    }
+}
+
+/// The same when he had swapped on the phone first: the phone puts that exercise back, not the programmed one.
+@Test func thePhonePuttingItsOwnSwapBackKeepsTheNewerSwap() throws {
+    try withBench { bench in
+        try bench.give(followed(bench, barbell, done: 0))
+        try bench.swap(0, "machine", at: 1)
+        bench.training.skipWarmup(0)
+        try bench.tick(at: 2)
+        try bench.give(followed(bench, machine, done: 1, before: "barbell"))
+        try bench.training.untick(.init(slot: 0, index: 0), now: noon + 9, timeZone: utc)
+        try bench.swap(0, "fly", at: 10)
+        try bench.give(followed(bench, barbell, done: 0))
+        #expect(try bench.exercise(0).name == "Low fly")
+    }
+}
+
+/// He swaps away and back again while the iPhone still shows that exercise and has not had the undo.
+@Test func swappingBackBeforeThePhoneHasTheUndoKeepsThatPick() throws {
+    try withBench { bench in
+        try bench.swap(0, "machine")
+        try bench.tick()
+        try bench.give(followed(bench, machine, done: 1, before: "incline"))
+        try bench.training.untick(.init(slot: 0, index: 0), now: noon + 9, timeZone: utc)
+        try bench.swap(0, "barbell", at: 10)
+        try bench.swap(0, "machine", at: 11)
+        var late = try followed(bench, machine, done: 0, before: "incline")
+        late.added = []
+        try bench.give(late)
+        #expect(try bench.exercise(0).name == "Machine press")
+        var back = try madePack()
+        back.added = bench.watch.waiting.map(\.id)
+        try bench.give(back)
+        #expect(try bench.exercise(0).name == "Machine press")
     }
 }
 
