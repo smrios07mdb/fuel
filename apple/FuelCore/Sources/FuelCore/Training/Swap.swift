@@ -83,17 +83,32 @@ extension WorkoutStore {
         var swaps = session.swaps ?? [:]
         var ours = swaps[slot]?.ours ?? [held.exercise]
         if !mine.isEmpty { ours.insert(current.exercise) }
-        swaps[slot] = id == held.exercise ? nil : Swap(exercise: held.holding(choice), ours: ours, at: now.milliseconds)
+        // The phone putting that one there is no swap made on it. Until it has, a pick of the exercise it still shows
+        // must be held too.
+        let back = goingBack(slot, held, session)
+        if back, let before = held.before { ours.insert(before) }
+        swaps[slot] =
+            id == held.exercise && !back ? nil : Swap(exercise: held.holding(choice), ours: ours, at: now.milliseconds)
         self.session?.swaps = swaps
         go(toSlot: slot)
         setRest(nil)
+    }
+
+    /// True while an undo still waits that will have the phone put `held.before` back in the slot.
+    private func goingBack(_ slot: Int, _ held: Pack.Exercise, _ session: Session) -> Bool {
+        guard held.before != nil else { return false }
+        let waiting = Set(watch.waiting.compactMap(\.of))
+        return onWatch(session, since: 0).contains {
+            $0.key.slot == slot && $0.key.exercise == held.exercise && waiting.contains($0.id)
+        }
     }
 
     /// After a pack that holds this workout: forgets each swap the phone now knows of, and each it made another of.
     func dropSwaps(_ fresh: Pack.Workout) {
         guard let session, let swaps = session.swaps else { return }
         self.session?.swaps = swaps.filter { slot, swap in
-            guard let held = fresh.exercise(slot), held.exercise != swap.exercise.exercise else { return false }
+            guard let held = fresh.exercise(slot) else { return false }
+            if held.exercise == swap.exercise.exercise { return goingBack(slot, held, session) }
             // The sets of the new exercise logged since the swap.
             let sets = watch.stored.filter { item in
                 let key = item.entry.key
@@ -150,6 +165,7 @@ extension Pack.Exercise {
         next.sets = choice.rows.count
         next.myNote = choice.myNote
         next.swapped = choice.original == true ? nil : true
+        next.before = nil
         return next
     }
 

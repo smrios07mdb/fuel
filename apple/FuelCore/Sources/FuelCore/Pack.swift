@@ -102,6 +102,9 @@ public struct Pack: Codable, Equatable, Sendable {
         public var swaps: [Choice]?
         /// True when the slot holds another exercise than the program's.
         public var swapped: Bool?
+        /// The exercise the phone puts back when the watch takes back every set of this one. Set only when a set from
+        /// the watch swapped the slot.
+        public var before: String?
         /// The note Sergio typed for this exercise on the iPhone. Nil with none, and from an older phone app. `note`
         /// is the program's words.
         public var myNote: String?
@@ -120,6 +123,12 @@ public struct Pack: Codable, Equatable, Sendable {
         public var original: Bool?
         /// Its own note: a note stays with the exercise, not the slot.
         public var myNote: String?
+    }
+
+    /// The pick of the Load look (`docs/watch-sync.md`, "The Load look"). The time of the pick is not read here: the
+    /// widgets only need the choice, and a field nothing reads must not be able to fail the whole pack.
+    public struct LoadPick: Codable, Equatable, Sendable {
+        public var choice: String
     }
 
     public var format: String
@@ -142,6 +151,8 @@ public struct Pack: Codable, Equatable, Sendable {
     public var dropBefore: Int64
     /// Sleep, Ready and Load. Nil from an older phone app, and before Apple Health was read.
     public var body: PackBody?
+    /// Nil from an older phone app.
+    public var loadLook: LoadPick?
 }
 
 extension Pack.Exercise {

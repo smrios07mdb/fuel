@@ -2,23 +2,18 @@ import FuelCore
 import SwiftUI
 import WidgetKit
 
-/// The round Load face part: the exact Load on the muscle, over the pulse or on the bundle. `stack`, `pulse` and
-/// `bundle` in `docs/body/load-face/source/gen.py`. A face that tints its parts keeps only how solid a colour is, so
-/// there what is done takes the tint, and the rest, the aim marks and the number are white.
+/// Load in its three looks: the exact Load on the muscle, over the pulse or over the bundle. `stack`, `pulse` and
+/// `bundle` in `docs/body/load-face/source/gen.py`, and `loadp` in `docs/cell-looks/source/gen.py` for the violet of an
+/// iPhone widget. It is the round Load face part on the watch, and the large widget shows the same drawing. A face that
+/// tints its parts and a tinted Home Screen keep only how solid a colour is, so there what is done takes the tint, and
+/// the rest, the aim marks and the number are white.
 struct LoadPart: View {
     let drawing: LoadDrawing
     let look: LoadLook
-    /// False on a face that tints its parts.
-    let full: Bool
-    /// True on a light face, where the pulse's number is ink: it has no ground of its own.
-    let light: Bool
+    let ground: DrawingGround
 
-    /// What a canvas draws. On a tinting face the two are apart, so that only what is done takes the tint.
-    private struct Layers: OptionSet {
-        let rawValue: Int
-        static let done = Layers(rawValue: 1)
-        static let rest = Layers(rawValue: 2)
-    }
+    /// False where only how solid a colour is counts.
+    private var full: Bool { ground != .tint }
 
     var body: some View {
         ZStack {
@@ -30,7 +25,7 @@ struct LoadPart: View {
         .aspectRatio(1, contentMode: .fit)
     }
 
-    private func canvas(_ layers: Layers) -> some View {
+    private func canvas(_ layers: DrawingLayers) -> some View {
         Canvas { context, size in
             var context = context
             let unit = size.width / LoadDrawing.box
@@ -51,24 +46,39 @@ struct LoadPart: View {
     }
 
     private var unlit: Color {
-        guard full else { return .white.opacity(0.22) }
-        return Color(hex: drawing.state == .today ? 0x3B3170 : 0x2C2553)
+        switch ground {
+        case .violet: Color(hex: 0x4520D6)
+        case .light: .violetTint
+        case .black: Color(hex: drawing.state == .today ? 0x3B3170 : 0x2C2553)
+        case .tint: .white.opacity(0.22)
+        }
     }
 
-    private var aim: Color { full ? .lime : .white }
+    /// Lime cannot be seen on a light face, so the aim marks there are ink.
+    private var aim: Color {
+        switch ground {
+        case .violet, .black: .lime
+        case .light: .ink
+        case .tint: .white
+        }
+    }
 
     private var text: Color {
-        guard full else { return .white }
-        return switch drawing.state {
-        case .today: .white
-        case .old: .dim
-        case .noScore: Look.black.muted
+        switch ground {
+        case .tint: .white
+        case .light: drawing.state == .today ? Look.light.text : Look.light.muted
+        case .violet, .black:
+            switch drawing.state {
+            case .today: .white
+            case .old: .dim
+            case .noScore: Look.black.muted
+            }
         }
     }
 
     // MARK: The looks
 
-    private func muscle(_ context: GraphicsContext, _ layers: Layers) {
+    private func muscle(_ context: GraphicsContext, _ layers: DrawingLayers) {
         let radius = LoadDrawing.discRadius
         var disc = context
         disc.clip(to: circle(LoadDrawing.box / 2, LoadDrawing.box / 2, radius))
@@ -90,10 +100,11 @@ struct LoadPart: View {
                 let rect = CGRect(x: x, y: pill.top, width: LoadDrawing.pillWidth, height: pill.bottom - pill.top)
                 let path = Path(roundedRect: rect, cornerRadius: 2.4)
                 if full {
+                    let edge: Color = ground == .black ? .black : ground == .light ? Look.light.ground : .ink
                     context.fill(path, with: .color(aim))
-                    context.stroke(path, with: .color(.black), lineWidth: 1)
+                    context.stroke(path, with: .color(edge), lineWidth: 1)
                 } else {
-                    // The black line round the pill is a gap here: black would take the colour of the face.
+                    // The line round the pill is a gap here: black would take the colour of the face.
                     let outer = Path(roundedRect: rect.insetBy(dx: -0.5, dy: -0.5), cornerRadius: 2.9)
                     var gap = context
                     gap.blendMode = .destinationOut
@@ -105,10 +116,20 @@ struct LoadPart: View {
                 }
             }
         }
-        outlinedNumber(context, layers)
+        // On a tinting face the line round the number is a gap, cut out of both canvases.
+        var around = context
+        if !full { around.blendMode = .destinationOut }
+        let outline: Color = ground == .tint || ground == .light ? .white : .ink
+        around.numberOutline(drawing.number, size: 18.5, baseline: 34.6, colour: outline)
+        if layers.contains(.rest) { context.number(drawing.number, size: 18.5, baseline: 34.6, colour: text) }
+        // The violet has a thin ink line round the muscle, which would else be lost in it.
+        if ground == .violet {
+            context.stroke(
+                circle(LoadDrawing.box / 2, LoadDrawing.box / 2, radius), with: .color(.ink), lineWidth: 1.2)
+        }
     }
 
-    private func pulse(_ context: GraphicsContext, _ layers: Layers) {
+    private func pulse(_ context: GraphicsContext, _ layers: DrawingLayers) {
         let y = 40.0
         let line = StrokeStyle(lineWidth: 2.3, lineCap: .round, lineJoin: .round)
         let beats = drawing.beats
@@ -139,22 +160,24 @@ struct LoadPart: View {
             for beat in beats where beat.kind == .done { done.addPath(shape(beat)) }
             context.stroke(done, with: .color(lit), style: line)
         }
-        if layers.contains(.rest) {
-            for beat in beats where beat.kind == .over {
-                context.stroke(shape(beat), with: .color(full ? .sun : .white), style: line)
-            }
-            for beat in beats where beat.kind == .missing {
-                context.stroke(
-                    shape(beat), with: .color(aim),
-                    style: StrokeStyle(lineWidth: 1.3, lineJoin: .round, dash: [1.8, 1.5]))
-            }
-        }
         guard layers.contains(.rest) else { return }
-        let ink = drawing.state == .today ? Look.light.text : Look.light.old
-        number(context, size: 20.5, baseline: 22.6, colour: full && light ? ink : text)
+        for beat in beats where beat.kind == .over {
+            // Sun alone is too faint on a light face.
+            if ground == .light {
+                context.stroke(
+                    shape(beat), with: .color(.ink),
+                    style: StrokeStyle(lineWidth: 4.2, lineCap: .round, lineJoin: .round))
+            }
+            context.stroke(shape(beat), with: .color(full ? .sun : .white), style: line)
+        }
+        for beat in beats where beat.kind == .missing {
+            context.stroke(
+                shape(beat), with: .color(aim), style: StrokeStyle(lineWidth: 2, lineJoin: .round, dash: [2, 1.4]))
+        }
+        context.number(drawing.number, size: 20.5, baseline: 22.6, colour: text)
     }
 
-    private func bundle(_ context: GraphicsContext, _ layers: Layers) {
+    private func bundle(_ context: GraphicsContext, _ layers: DrawingLayers) {
         let radius = LoadDrawing.fibreRadius
         for fibre in drawing.fibres {
             switch fibre.kind {
@@ -170,42 +193,41 @@ struct LoadPart: View {
                 }
             }
         }
-        outlinedNumber(context, layers)
-    }
-
-    // MARK: The number
-
-    /// The number on the muscle and on the bundle, with a line round it that keeps it off the shape. On a tinting
-    /// face the line is a gap, cut out of both canvases.
-    private func outlinedNumber(_ context: GraphicsContext, _ layers: Layers) {
-        let size = 18.5
-        let baseline = 34.6
-        var around = context
-        if !full { around.blendMode = .destinationOut }
-        // The line is 4.6 wide with half of it under the number: copies of the number, this far out on every side.
-        for (reach, copies) in [(2.3, 24), (1.15, 12)] {
-            for i in 0..<copies {
-                let turn = 2 * Double.pi * Double(i) / Double(copies)
-                number(
-                    around, size: size, baseline: baseline, colour: full ? .ink : .white,
-                    dx: reach * cos(turn), dy: reach * sin(turn))
-            }
-        }
-        if layers.contains(.rest) { number(context, size: size, baseline: baseline, colour: text) }
-    }
-
-    /// The number with its baseline at `baseline`, centred in the box.
-    private func number(
-        _ context: GraphicsContext, size: Double, baseline: Double, colour: Color, dx: Double = 0, dy: Double = 0
-    ) {
-        let resolved = context.resolve(Text(drawing.number).display(size).foregroundStyle(colour))
-        let room = resolved.measure(in: CGSize(width: 2 * LoadDrawing.box, height: LoadDrawing.box))
-        let origin = CGPoint(
-            x: (LoadDrawing.box - room.width) / 2 + dx, y: baseline - resolved.firstBaseline(in: room) + dy)
-        context.draw(resolved, in: CGRect(origin: origin, size: room))
+        if layers.contains(.rest) { context.number(drawing.number, size: 20.5, baseline: 22.6, colour: text) }
     }
 
     private func circle(_ x: Double, _ y: Double, _ radius: Double) -> Path {
         Path(ellipseIn: CGRect(x: x - radius, y: y - radius, width: 2 * radius, height: 2 * radius))
+    }
+}
+
+/// What one canvas of a drawing draws. In one colour what is lit and the rest are two canvases, so that only what is
+/// lit takes the tint.
+struct DrawingLayers: OptionSet {
+    let rawValue: Int
+    static let done = DrawingLayers(rawValue: 1)
+    static let rest = DrawingLayers(rawValue: 2)
+}
+
+extension GraphicsContext {
+    /// The number in a drawing with a box of 56, centred in it, with its baseline at `baseline`.
+    func number(_ text: String, size: Double, baseline: Double, colour: Color, dx: Double = 0, dy: Double = 0) {
+        let box = LoadDrawing.box
+        let resolved = resolve(Text(text).display(size).foregroundStyle(colour))
+        let room = resolved.measure(in: CGSize(width: 2 * box, height: box))
+        let origin = CGPoint(x: (box - room.width) / 2 + dx, y: baseline - resolved.firstBaseline(in: room) + dy)
+        draw(resolved, in: CGRect(origin: origin, size: room))
+    }
+
+    /// The line round that number, which keeps it off the shape. It is 4.6 wide with half of it under the number:
+    /// copies of the number, this far out on every side.
+    func numberOutline(_ text: String, size: Double, baseline: Double, colour: Color) {
+        for (reach, copies) in [(2.3, 24), (1.15, 12)] {
+            for i in 0..<copies {
+                let turn = 2 * Double.pi * Double(i) / Double(copies)
+                number(
+                    text, size: size, baseline: baseline, colour: colour, dx: reach * cos(turn), dy: reach * sin(turn))
+            }
+        }
     }
 }

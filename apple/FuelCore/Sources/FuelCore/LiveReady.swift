@@ -50,8 +50,8 @@ public struct LiveReady: Equatable, Sendable {
     /// The score as it is shown, from 0 to 100.
     public var value: Double { score * 10 }
 
-    /// The line on the Body screen.
-    public var words: String { "This morning \(Int(morning)), now \(Int(value))" }
+    /// The line on the Body screen, under the live number that Tor shows.
+    public var words: String { "This morning \(Int(morning))" }
 
     /// Today's morning ATP with the usuals for the live one. Without them there is no live number, and nothing to read.
     static func start(_ body: PackBody?, _ today: String) -> (ready: Double, usual: PackBody.Live)? {

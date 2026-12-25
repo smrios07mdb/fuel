@@ -95,7 +95,7 @@ struct TorScore: View {
     var arms = true
 
     var body: some View {
-        TorPart(tor: Tor(face, arms: arms), full: !oneColour, inked: true).frame(width: width, height: width)
+        TorPart(tor: Tor(face, arms: arms), full: !oneColour, ground: .violet).frame(width: width, height: width)
     }
 }
 
@@ -131,54 +131,6 @@ struct Sticker: View {
         }
         .widgetAccentable()
         .rotationEffect(.degrees(-7))
-    }
-}
-
-// MARK: A score
-
-/// Sleep or Load in a ring. Dim when there is none.
-struct ScoreRing: View {
-    @Environment(\.oneColour) private var oneColour
-    let dial: BodyFace.Dial
-    var unit = ""
-    let fill: Color
-    let size: CGFloat
-    let number: CGFloat
-    var aim: ClosedRange<Double>?
-
-    private var dim: Bool { dial.old || dial == .unknown }
-
-    var body: some View {
-        // The ring's width, and the room round it, which the aim's bracket is drawn in.
-        let (line, margin): (CGFloat, CGFloat) = (10, 10)
-        let ring = Circle().inset(by: line / 2 + margin)
-        ZStack {
-            if !oneColour { ring.stroke(Color.ink, lineWidth: line + 4) }
-            ring.stroke(oneColour ? .white.opacity(0.25) : Color.violetTint, lineWidth: line)
-            ring.trim(from: 0, to: dial.part)
-                .stroke(oneColour ? .white.opacity(dim ? 0.5 : 1) : dim ? .dim : fill, lineWidth: line)
-                .rotationEffect(.degrees(-90))
-                .widgetAccentable()
-            if let aim {
-                let bracket = Circle().inset(by: margin - 6.5).trim(from: aim.lowerBound, to: aim.upperBound)
-                if !oneColour {
-                    bracket.stroke(Color.ink, style: StrokeStyle(lineWidth: 8, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                }
-                bracket.stroke(oneColour ? .white : Color.lime, style: StrokeStyle(lineWidth: 4, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-            }
-            HStack(alignment: .firstTextBaseline, spacing: 1) {
-                Text(dial.text).display(number)
-                // 100 has the ring to itself.
-                if !unit.isEmpty, dial != .unknown, dial.text.count < 3 {
-                    Text(unit).font(Type.sans(14, .bold))
-                }
-            }
-            .fixedSize()
-            .foregroundStyle(oneColour ? .white.opacity(dim ? 0.6 : 1) : dim ? Color.violetTint : .white)
-        }
-        .frame(width: size, height: size)
     }
 }
 

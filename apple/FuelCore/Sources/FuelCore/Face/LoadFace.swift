@@ -1,7 +1,7 @@
 import Foundation
 
-/// The three looks of the round Load face part (`docs/body.md`, "Watch"). Their shapes are `stack`, `pulse` and
-/// `bundle` in `docs/body/load-face/source/gen.py`.
+/// The three looks of Load, on the round face part (`docs/body.md`, "Watch") and the large iPhone widget. Their
+/// shapes are `stack`, `pulse` and `bundle` in `docs/body/load-face/source/gen.py`.
 public enum LoadLook: String, CaseIterable, Sendable {
     case muscle, pulse, bundle
 
@@ -75,6 +75,15 @@ public struct LoadFace: Equatable, Sendable {
     }
 }
 
+/// What the drawing is put on.
+public enum DrawingGround: CaseIterable, Sendable {
+    /// The violet cell of an iPhone widget.
+    case violet
+    case light, black
+    /// One colour: a tinted face or a tinted or clear Home Screen, where only how solid a colour is counts.
+    case tint
+}
+
 /// The numbers the three looks are drawn from, in a box of 56.
 public struct LoadDrawing: Equatable, Sendable {
     public enum State: Equatable, Sendable { case today, old, noScore }
@@ -133,6 +142,33 @@ public struct LoadDrawing: Equatable, Sendable {
         aim = state == .today ? face.loadAim : nil
     }
 
+    /// On an iPhone widget, where an old score is shown as none.
+    public init(_ face: WidgetFace) {
+        state = face.load == .unknown ? .noScore : .today
+        number = face.load.text
+        part = face.load.part
+        aim = state == .today ? face.aimPart : nil
+    }
+
+    // MARK: Against the aim
+
+    /// How many beats or fibres there are to draw, how many of them are done, and how many of those are past the aim.
+    /// Under the low end one is always left to do, and over the high end the last is always past it, also when Load
+    /// and the aim round to the same count.
+    private func marks(_ count: (Double) -> Int) -> (total: Int, done: Int, over: Int) {
+        let done = state == .noScore ? 0 : count(part)
+        guard let aim else { return (done, done, 0) }
+        if part < aim.lowerBound {
+            let total = max(count(aim.lowerBound), 1)
+            return (total, min(done, total - 1), 0)
+        }
+        if part > aim.upperBound {
+            let total = max(done, 1)
+            return (total, total, max(1, total - count(aim.upperBound)))
+        }
+        return (done, done, 0)
+    }
+
     // MARK: The muscle
 
     public static let discRadius = 26.5
@@ -168,11 +204,9 @@ public struct LoadDrawing: Equatable, Sendable {
 
     /// None with no Load of at least an eighth of the scale, and none to aim for.
     public var beats: [Beat] {
-        let done = state == .noScore ? 0 : Self.beatCount(part)
-        let want = aim.map { max(done, Self.beatCount($0.lowerBound)) } ?? done
-        let over = aim.map { max(0, done - Self.beatCount($0.upperBound)) } ?? 0
-        let start = Self.box / 2 - Self.beatWidth * Double(max(want, 1)) / 2
-        return (0..<want).map { i in
+        let (total, done, over) = marks(Self.beatCount)
+        let start = Self.box / 2 - Self.beatWidth * Double(max(total, 1)) / 2
+        return (0..<total).map { i in
             Beat(
                 x: start + Double(i) * Self.beatWidth,
                 kind: i >= done ? .missing : i >= done - over ? .over : .done)
@@ -181,24 +215,27 @@ public struct LoadDrawing: Equatable, Sendable {
 
     // MARK: The bundle
 
-    public static let fibreRadius = 4.75
+    public static let fibreRadius = 3.05
+    /// The line under the number that the bundle's middle row sits on.
+    private static let bundleMiddle = 40.0
 
     private static func fibreCount(_ part: Double) -> Int { Int(part * 19 + 0.5) }
 
-    /// 19 fibres in rows of 3, 4, 5, 4 and 3, from the foot up and left to right: the order they turn pink in.
+    /// 19 fibres in rows of 3, 4, 5, 4 and 3 under the number, from the foot up and left to right: the order they turn
+    /// pink in.
     public var fibres: [Fibre] {
-        let step = 10.7
-        let done = state == .noScore ? 0 : Self.fibreCount(part)
-        let low = aim.map { Self.fibreCount($0.lowerBound) } ?? 0
-        let middle = Self.box / 2
+        let step = 6.8
+        let (total, done, _) = marks(Self.fibreCount)
         let rows: [(down: Double, count: Int)] = [(2, 3), (1, 4), (0, 5), (-1, 4), (-2, 3)]
         var places: [(x: Double, y: Double)] = []
         for row in rows {
-            let first = middle - Double(row.count - 1) / 2 * step
-            for k in 0..<row.count { places.append((first + Double(k) * step, middle + row.down * step * 0.866)) }
+            let first = Self.box / 2 - Double(row.count - 1) / 2 * step
+            for k in 0..<row.count {
+                places.append((first + Double(k) * step, Self.bundleMiddle + row.down * step * 0.866))
+            }
         }
         return places.enumerated().map { i, place in
-            Fibre(x: place.x, y: place.y, kind: i < done ? .done : i < low ? .aim : .rest)
+            Fibre(x: place.x, y: place.y, kind: i < done ? .done : i < total ? .aim : .rest)
         }
     }
 }
