@@ -6,7 +6,7 @@ His words, the same morning, on the plain widgets in `docs/body/iphone-widgets.p
 
 This file replaces the "iPhone widgets" section of `docs/body.md` and its picture. The scores, the bands and how they are worked out still come from `docs/body.md` and the shared core. Every number in the pictures is made up.
 
-**Tor shows ATP in every widget, in place of the ATP circle.** Sergio chose this on Dec 25, 2026 ("Use Tor everywhere"). `docs/today-health.md`, "Tor is the ATP score", has the rules, and `tor` in `docs/tor-everywhere/source/gen.py` the shapes. `apple/Widget/TorPart.swift` draws Tor for the widgets and the round watch face part. For ATP and Tor the pictures below win over the older ones. The third shows the lock box, small and medium widgets on the smallest iPhone, where Tor is narrower.
+**Tor shows ATP in every widget, in place of the ATP circle.** Sergio chose this on Dec 25, 2026 ("Use Tor everywhere"). `docs/today-health.md`, "Tor is the ATP score", has the rules, and `tor` in `docs/tor-everywhere/source/gen.py` the shapes. `apple/Widget/TorPart.swift` draws Tor for the widgets and the round watch face part. For ATP and Tor the pictures below win over the older ones. For Sleep and Load on the large widget, the next section wins over them. The third shows the lock box, small and medium widgets on the smallest iPhone, where Tor is narrower.
 
 ![The widgets with Tor](tor-everywhere/5-widgets.png)
 
@@ -16,7 +16,9 @@ This file replaces the "iPhone widgets" section of `docs/body.md` and its pictur
 
 `docs/widgets/source/gen.py` draws every older picture and holds the exact sizes, colours and SVG paths. Read it before you build a piece. The score circles and the icons come from `docs/today-health/source/gen.py`.
 
-**In the large widget, Sleep is a mitochondrion and Load has its three looks, in place of their circles** ([picture](cell-looks/5-watch-and-widget.png)). Sergio chose this on Dec 25, 2026. `docs/today-health.md`, "Sleep is a mitochondrion" and "Load has three looks", has the rules. It is not built yet, and for these two it wins over the table and the pictures below.
+**In the large widget, Sleep is a mitochondrion and Load has its three looks, in place of their circles** ([picture](cell-looks/5-watch-and-widget.png)). Sergio chose this on Dec 25, 2026. `docs/today-health.md`, "Sleep is a mitochondrion" and "Load has three looks", has the rules. It is built: `apple/Widget/MitoPart.swift` draws Sleep and `apple/Widget/LoadPart.swift` draws Load, the same drawing as the round watch face part. For these two it wins over the pictures below.
+
+As built, on made-up data: [the muscle](widgets/built/large-muscle.png), [the pulse](widgets/built/large-pulse.png) and [the bundle](widgets/built/large-bundle.png).
 
 - Each is 78 wide, beside Tor's 76, in the place of its ring. Where the cell is lower, on a smaller iPhone, all three shrink alike. The names and the lines under them stay.
 - The Load look is the one of the day, or the one chosen in Settings. The widget changes it at midnight, with the phone closed too.
@@ -45,7 +47,7 @@ This file replaces the "iPhone widgets" section of `docs/body.md` and its pictur
 | --- | --- | --- |
 | A. Body | Medium | Tor in the middle, 106 wide (90 on the smallest iPhone), on a lighter blob (the nucleus), sticker on the foot. Left: Sleep, HRV. Right: Load with today's aim on its own line under it, Burn. List this one first. |
 | B. Body and food | Medium | The same, with Sleep and Load on the left and kcal left and protein left on the right. |
-| Large | Large | The cell on top: the Sleep circle, Tor 76 wide, the Load circle (0 to 21 with the lime aim bracket, and the aim under its name), one short line, the sticker. Under it, on dotted paper, four health cells: HRV, resting heart rate, breathing, burn, each with an up, down or same chip against usual. |
+| Large | Large | The cell on top: Sleep as a mitochondrion, Tor 76 wide, Load in the day's look (with today's aim marked, and in words under its name), one short line, the sticker. Under it, on dotted paper, four health cells: HRV, resting heart rate, breathing, burn, each with an up, down or same chip against usual. |
 | ATP | Small | Tor top left, 86 wide (68 on the smallest iPhone). The sticker beside, not on Tor; EASE OFF takes two lines. Below, "ATP", Load, and the aim on its own line. |
 | Food left | Small | Dotted paper ground. Kcal left over the striped mitochondrion bar, protein left over the bead chain. |
 | Lock screen | Line, box, circle | iOS draws these in one colour. Line: "ATP 72, Go · Load 4.2". Box: Tor with the number, 56 wide (46 on the smallest iPhone), beside three 14 px lines: "ATP, Ease off", "Load 4.2", "aim 10.5–12.5". Circle: Tor with the number. In one colour Tor's body is that colour at 36%, with white eyes and number, so the eyes carry Go, Ease off or Rest. |

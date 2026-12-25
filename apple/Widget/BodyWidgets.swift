@@ -203,8 +203,8 @@ private struct LoadView: View {
                 // The system draws the arc and places it.
                 .widgetLabel { ProgressView(value: face.load.part).tint(paint.fill) }
         } else {
-            LoadPart(
-                drawing: LoadDrawing(face), look: part.look, full: mode == .fullColor, light: scheme == .light)
+            let ground: DrawingGround = mode != .fullColor ? .tint : scheme == .light ? .light : .black
+            LoadPart(drawing: LoadDrawing(face), look: part.look, ground: ground)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(face.loadWords)
         }

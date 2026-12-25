@@ -57,22 +57,26 @@ public struct WidgetRecord: Codable, Equatable, Sendable {
     public var scores: Bool?
     public var body: Body?
     public var food: Food?
+    /// The choice of the Load look, a `LoadChoice`. Nil, or a word this version does not know, means "daily".
+    public var loadLook: String?
 
-    public init(scores: Bool? = nil, body: Body? = nil, food: Food? = nil) {
-        (self.scores, self.body, self.food) = (scores, body, food)
+    public init(scores: Bool? = nil, body: Body? = nil, food: Food? = nil, loadLook: String? = nil) {
+        (self.scores, self.body, self.food, self.loadLook) = (scores, body, food, loadLook)
     }
 
     // MARK: Made by the app
 
-    /// Takes the food from the page's pack, and the page's word on whether scores may be shown. True when they may be now
+    /// Takes the food and the Load look from the page's pack, and the page's word on whether scores may be shown. True when they may be now
     /// and might not before: then nothing worked them out yet, so call `takeBody` next.
     @discardableResult
     public mutating func take(pack json: Data, scores: Bool) -> Bool {
         let turnedOn = scores && self.scores != true
         self.scores = scores
         if !scores { body = nil }
-        // A pack that does not read leaves the last food, which has its day.
-        if let pack = try? JSONDecoder().decode(Pack.self, from: json) { food = Food(pack) }
+        // A pack that does not read leaves the last food, which has its day, and the last look.
+        if let pack = try? JSONDecoder().decode(Pack.self, from: json) {
+            (food, loadLook) = (Food(pack), pack.loadLook?.choice)
+        }
         return turnedOn
     }
 

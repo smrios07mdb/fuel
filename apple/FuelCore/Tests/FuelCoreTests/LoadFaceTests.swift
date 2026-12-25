@@ -35,9 +35,9 @@ private func count(_ fibres: [LoadDrawing.Fibre], _ kind: LoadDrawing.Fibre.Kind
     /// still to do. The aim is 11.5 to 14.5.
     @Test(arguments: [
         (4.2, 2, 42.7, [LoadDrawing.Beat.Kind.done, .missing], 4, 6),
-        (9.8, 4, 29.6333, [.done, .done], 9, 1),
+        (9.8, 4, 29.6333, [.done, .missing], 9, 1),
         (12.6, 5, 23.1, [.done, .done], 11, 0),
-        (17.3, 6, 12.1333, [.done, .done, .done], 16, 0),
+        (17.3, 6, 12.1333, [.done, .done, .over], 16, 0),
     ])
     func eachLoadThroughADay(
         load: Double, stripes: Int, level: Double, beats: [LoadDrawing.Beat.Kind], done: Int, aimed: Int
@@ -63,6 +63,44 @@ private func count(_ fibres: [LoadDrawing.Fibre], _ kind: LoadDrawing.Fibre.Kind
         #expect(drawing(body(21)).beats.map(\.kind) == [.done, .done, .done, .over])
     }
 
+    /// 11 shows two beats of a full two, and 10 fibres of a full 10: one mark is still left to do.
+    @Test func underTheAimTheLastMarkIsAlwaysLeftToDo() {
+        let part = drawing(body(11.3))
+        #expect(part.beats.map(\.kind) == [.done, .missing])
+        #expect(count(part.fibres, .done) == 9 && count(part.fibres, .aim) == 1)
+        // At the low end it is reached.
+        let there = drawing(body(11.5))
+        #expect(there.beats.map(\.kind) == [.done, .done])
+        #expect(count(there.fibres, .done) == 10 && count(there.fibres, .aim) == 0)
+    }
+
+    /// A low end that rounds to no beat still shows one to do.
+    @Test func aSmallAimHasABeatAndAFibreToDo() {
+        let part = drawing(body(0.2, from: 1, to: 4))
+        #expect(part.beats.map(\.kind) == [.missing])
+        #expect(count(part.fibres, .aim) == 1 && count(part.fibres, .done) == 0)
+    }
+
+    /// 15 and 14.5 round to the same beat, and the last one is past the aim all the same.
+    @Test func overTheAimTheLastBeatIsAlwaysSun() {
+        #expect(drawing(body(14.6)).beats.map(\.kind) == [.done, .done, .over])
+        #expect(drawing(body(1.2, from: 0, to: 1)).beats.map(\.kind) == [.over])
+        #expect(drawing(body(19, from: 2, to: 5)).beats.map(\.kind) == [.done, .over, .over, .over])
+        // Also at the high end of the aim it is not over.
+        #expect(drawing(body(14.5)).beats.map(\.kind) == [.done, .done, .done])
+    }
+
+    @Test func anIPhoneWidgetDrawsFromItsOwnFace() {
+        var kept = WidgetRecord.Body(day: today, loadTop: 21)
+        (kept.ready, kept.load, kept.band, kept.from, kept.to) = (72, 9.8, "Go", 11.5, 14.5)
+        let record = WidgetRecord(scores: true, body: kept)
+        let part = LoadDrawing(WidgetFace(record, at: noon, timeZone: utc))
+        #expect(part == drawing(body(9.8)))
+        // An old score is shown as none there.
+        let later = LoadDrawing(WidgetFace(record, at: noon + 86_400, timeZone: utc))
+        #expect(later == drawing(nil))
+    }
+
     @Test func theBeatsStandInTheMiddle() {
         #expect(drawing(body(4.2)).beats.map { ($0.x * 10).rounded() / 10 } == [16.6, 28])
         let four = drawing(body(19)).beats
@@ -73,10 +111,12 @@ private func count(_ fibres: [LoadDrawing.Fibre], _ kind: LoadDrawing.Fibre.Kind
         let fibres = drawing(body(4.2)).fibres
         #expect(fibres.count == 19)
         // The foot row of 3, then one fibre of the row of 4 above it, from the left.
-        #expect(near(fibres[0].x, 17.3) && near(fibres[0].y, 46.5324) && near(fibres[2].x, 38.7))
-        #expect(near(fibres[3].x, 11.95) && near(fibres[3].y, 37.2662))
+        #expect(near(fibres[0].x, 21.2) && near(fibres[0].y, 51.7776) && near(fibres[2].x, 34.8))
+        #expect(near(fibres[3].x, 17.8) && near(fibres[3].y, 45.8888))
         #expect(fibres.map(\.kind).prefix(4).allSatisfy { $0 == .done })
-        #expect(near(fibres[18].x, 38.7) && near(fibres[18].y, 9.4676))
+        #expect(near(fibres[18].x, 34.8) && near(fibres[18].y, 28.2224))
+        // The number's baseline is at 22.6, so no fibre is behind it.
+        #expect(fibres.allSatisfy { $0.y - LoadDrawing.fibreRadius > 22.6 })
         // No fibre leaves the box.
         let room = LoadDrawing.box - LoadDrawing.fibreRadius
         #expect(fibres.allSatisfy { min($0.x, $0.y) >= LoadDrawing.fibreRadius && max($0.x, $0.y) <= room })

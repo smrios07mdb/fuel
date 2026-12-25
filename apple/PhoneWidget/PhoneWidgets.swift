@@ -29,7 +29,8 @@ struct FaceProvider: TimelineProvider {
 
     func getSnapshot(in context: Context, completion: @escaping (FaceEntry) -> Void) { completion(entries()[0]) }
 
-    /// Now and midnight, when the scores become old and the food starts again.
+    /// Now and the midnights ahead. At one the scores become old, the food starts again and the Load look changes. A
+    /// new timeline is asked for at the first.
     func getTimeline(in context: Context, completion: @escaping (Timeline<FaceEntry>) -> Void) {
         let entries = entries()
         completion(Timeline(entries: entries, policy: .after(entries[1].date)))
