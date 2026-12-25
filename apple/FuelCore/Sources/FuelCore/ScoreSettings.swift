@@ -69,6 +69,54 @@ public struct ScoreSettings: Codable, Equatable, Sendable {
         public var spreads: Double
     }
 
+    /// How far ATP moves through the day on the watch, in points (`LiveReady`). Each part has the most it can move it by.
+    public struct Live: Codable, Equatable, Sendable {
+        /// Off for the day's Load so far: `pointsAtUsual * (Load / usual Load) ^ growth`.
+        public struct Load: Codable, Equatable, Sendable {
+            public var pointsAtUsual, growth: Double
+            /// The usual Load is never taken as less than this, or a walk after easy weeks would cost a lot.
+            public var leastUsual: Double
+            public var most: Double
+        }
+
+        /// Off for heart rate at rest above usual.
+        public struct Heart: Codable, Equatable, Sendable {
+            /// The day is cut in blocks this long, and each with a reading counts once: a workout has many readings a
+            /// minute, and rest one every few minutes.
+            public var blockMinutes: Int
+            /// With fewer blocks than this there is no heart rate at rest.
+            public var leastBlocks: Int
+            /// The heart rate that this share of the blocks is under.
+            public var share: Double
+            /// A heart rate this soon after a workout is not one at rest.
+            public var afterWorkoutMinutes: Double
+            public var leastSpread: Double
+            /// This many spreads above usual cost nothing. Each one after them costs `pointsPerSpread`.
+            public var spareSpreads, pointsPerSpread: Double
+            public var most: Double
+        }
+
+        /// On for sleep in the daytime.
+        public struct Nap: Codable, Equatable, Sendable {
+            public var pointsPerHour, most: Double
+        }
+
+        /// A little on or off for the Load and Sleep of the last `days` days before today.
+        public struct History: Codable, Equatable, Sendable {
+            public var days: Int
+            /// Of those days, this many need the score.
+            public var leastDays: Int
+            public var pointsPerLoad, pointsPerSleep, most: Double
+            /// It grows from nothing when he wakes to its full size after this long.
+            public var fullAfterHours: Double
+        }
+
+        public var load: Load
+        public var heart: Heart
+        public var nap: Nap
+        public var history: History
+    }
+
     /// When a night's wrist temperature or breathing rate is worth a warning of its own, against the mean of the 30 days
     /// before. It has to be both far in spreads and far enough in itself, either way.
     public struct Warning: Codable, Equatable, Sendable {
@@ -148,6 +196,7 @@ public struct ScoreSettings: Codable, Equatable, Sendable {
     public var numbers: Numbers
     public var sleep: Sleep
     public var ready: Ready
+    public var live: Live
     public var warning: Warning
     public var load: Load
     public var week: Week

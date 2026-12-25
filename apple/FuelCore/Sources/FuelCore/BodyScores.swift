@@ -4,8 +4,8 @@ import Foundation
 /// The rules are in `docs/body.md`, the numbers in `scores.json`. The shape of the Ready curve follows
 /// Pulsr (github.com/0xCodez/pulsr, MIT, copyright 2026 Pulsr contributors); none of its code is here.
 public enum BodyScores {
-    /// What the week view's titles call the second score, `ready` in the code and the data. The page has its own in
-    /// `SCORE` in `index.html`, and `test/app.test.mjs` keeps the two the same.
+    /// What the week view's titles, the face parts and the widgets call the second score, `ready` in the code and the
+    /// data. The page has its own in `SCORE` in `index.html`, and `test/app.test.mjs` keeps the two the same.
     public static let name = "ATP"
 
     public struct Workout: Codable, Equatable, Sendable {
@@ -275,7 +275,7 @@ public enum BodyScores {
         return (daily ? past.compactMap(\.restingOfDay) : asleep, daily)
     }
 
-    private static func spread(_ values: [Double], _ least: Int) -> (mean: Double, spread: Double)? {
+    static func spread(_ values: [Double], _ least: Int) -> (mean: Double, spread: Double)? {
         guard values.count >= max(2, least), let mean = mean(values) else { return nil }
         let squares = values.reduce(0) { $0 + ($1 - mean) * ($1 - mean) }
         return (mean, (squares / Double(values.count - 1)).squareRoot())
@@ -436,6 +436,40 @@ public enum BodyScores {
         min((settings.curveScale * log(1 + points / settings.curvePoints) * 10).rounded() / 10, settings.top)
     }
 
+    /// What is left of a Load once the part of the day that made `early` is taken out: the points are, and what is left
+    /// goes back on the scale.
+    static func load(_ load: Double, without early: Double, _ settings: ScoreSettings.Load) -> Double {
+        func points(_ load: Double) -> Double { (exp(load / settings.curveScale) - 1) * settings.curvePoints }
+        return squeeze(max(0, points(load) - points(early)), settings)
+    }
+
+    /// The resting and top heart rate that the Load of day `i` is measured between. `highest` is the top one of each day.
+    static func heartRange(
+        _ i: Int, _ records: [BodyDays.Day], highest: [Double?], age: Double?, _ all: ScoreSettings
+    ) -> (resting: Double, top: Double) {
+        let window = max(0, i - all.usual.days)
+        let byAge = all.load.topHeartAtBirth - all.load.topHeartDropPerYear * (age ?? all.load.ageIfNotSet)
+        return (
+            records[i].resting ?? mean(records[window..<i].compactMap(\.resting)) ?? all.load.restingIfUnknown,
+            highest[window...i].compactMap(\.self).reduce(byAge, max)
+        )
+    }
+
+    /// The Load of the last day, between heart rates worked out before. The watch gives that day alone. The days before
+    /// it tell only how effort scores compare with heart rate.
+    static func load(
+        ofLast days: [BodyDays.Day], _ dates: [Date], _ log: TrainingLog = TrainingLog(), resting: Double, top: Double,
+        _ all: ScoreSettings
+    ) -> Double? {
+        guard !days.isEmpty else { return nil }
+        var (days, all) = (days, all)
+        days[days.count - 1].resting = resting
+        (all.load.topHeartAtBirth, all.load.topHeartDropPerYear) = (top, 0)
+        var rows = days.map { Row(k: $0.k) }
+        addLoad(to: &rows, days, dates, log, all)
+        return rows[rows.count - 1].load
+    }
+
     /// Everything is kept as points for a minute since 1970, so two records of one workout count its minutes once.
     private static func addLoad(
         to rows: inout [Row], _ records: [BodyDays.Day], _ dates: [Date], _ log: TrainingLog, _ all: ScoreSettings
@@ -450,14 +484,10 @@ public enum BodyScores {
         var beaten: [Int: Double] = [:]
         // Also the minutes too easy to earn points.
         var measured: Set<Int> = []
-        let byAge = settings.topHeartAtBirth - settings.topHeartDropPerYear * (log.age ?? settings.ageIfNotSet)
         let highest = records.map { $0.heart?.bpm.max() }
         for (i, day) in records.enumerated() {
             guard let heart = day.heart else { continue }
-            let window = max(0, i - all.usual.days)
-            let resting =
-                day.resting ?? mean(records[window..<i].compactMap(\.resting)) ?? settings.restingIfUnknown
-            let top = highest[window...i].compactMap(\.self).reduce(byAge, max)
+            let (resting, top) = heartRange(i, records, highest: highest, age: log.age, all)
             guard top > resting else { continue }
             let midnight = minute(dates[i].timeIntervalSince1970 * 1000)
             func add(_ at: Int, _ bpm: Double) {

@@ -185,7 +185,7 @@ private func plain(_ text: String?) -> String? { text?.replacingOccurrences(of: 
         #expect(sent == body)
         let face = BodyFace(sent, at: noon, timeZone: utc)
         #expect(face.trend == "7-day HRV down" && face.warning == "Wrist temp up, Breathing up")
-        #expect(face.readyWords == "Ready 72, Go, 7-day HRV down")
+        #expect(face.readyWords == "ATP, 72 of 100, Go, 7-day HRV down")
         #expect(face.block == .init(title: "Go", line: "Aim for Load 11.5 to 14.5"))
         // Neither is carried into the next day.
         let later = BodyFace(body, at: at(36), timeZone: utc)
@@ -215,14 +215,14 @@ private func plain(_ text: String?) -> String? { text?.replacingOccurrences(of: 
         #expect(!face.sleep.old && !face.ready.old && !face.load.old && !face.resting.old)
         #expect(face.band == .go)
         #expect(face.block == .init(title: "Go", line: "Aim for Load 11.5 to 14.5"))
-        #expect(face.readyWords == "Ready 72, Go")
+        #expect(face.readyWords == "ATP, 72 of 100, Go")
     }
 
     @Test func anOldScoreIsDimmedWithNoBand() {
         let face = BodyFace(scores(yesterday), at: noon, timeZone: utc)
         #expect(face.ready.text == "72" && face.ready.old && face.sleep.old && face.load.old && face.resting.old)
         #expect(face.band == nil)
-        #expect(face.block == .init(title: "No Ready today", line: "Open mTOR on your iPhone."))
+        #expect(face.block == .init(title: "No ATP today", line: "Open mTOR on your iPhone."))
         #expect(face.loadWords == "Load 12.6, from an earlier day")
     }
 
@@ -257,7 +257,7 @@ private func plain(_ text: String?) -> String? { text?.replacingOccurrences(of: 
     @Test func aDayWithoutReadySaysWhy() {
         var body = scores()
         body.ready = nil
-        #expect(BodyFace(body, at: noon, timeZone: utc).block.title == "No Ready today")
+        #expect(BodyFace(body, at: noon, timeZone: utc).block.title == "No ATP today")
         body.learning = true
         #expect(BodyFace(body, at: noon, timeZone: utc).block.title == "Learning your usual")
     }
@@ -277,18 +277,18 @@ private func plain(_ text: String?) -> String? { text?.replacingOccurrences(of: 
         #expect(face.band == band && !face.ready.old && face.ready.part == value / 100)
         #expect(face.block == .init(title: band.rawValue, line: range))
         #expect(face.under == [.init(text: "SLEEP 84", old: false), .init(text: "LOAD 12.6", old: false)])
-        #expect(face.line == "READY \(number) · LOAD 12.6")
-        #expect(face.wideWords == "Ready \(number), \(band.rawValue). \(range). Sleep 84. Load 12.6")
+        #expect(face.line == "ATP \(number), \(band.rawValue) · LOAD 12.6")
+        #expect(face.wideWords == "ATP, \(number) of 100, \(band.rawValue). \(range). Sleep 84. Load 12.6")
     }
 
     @Test func anOldScoreInTheRectangleHasNoBandAndNoRange() {
         let face = BodyFace(scores(yesterday), at: noon, timeZone: utc)
         #expect(face.ready.text == "72" && face.ready.old && face.band == nil)
-        #expect(face.block == .init(title: "No Ready today", line: "Open mTOR on your iPhone."))
+        #expect(face.block == .init(title: "No ATP today", line: "Open mTOR on your iPhone."))
         #expect(face.under == [.init(text: "SLEEP 84", old: true), .init(text: "LOAD 12.6", old: true)])
-        #expect(face.line == "READY -- · LOAD --")
+        #expect(face.line == "ATP -- · LOAD --")
         #expect(
-            face.wideWords == "Ready 72, from an earlier day. No Ready today. Open mTOR on your iPhone. "
+            face.wideWords == "ATP, 72 of 100, from an earlier day. No ATP today. Open mTOR on your iPhone. "
                 + "Sleep 84, from an earlier day. Load 12.6, from an earlier day")
     }
 
@@ -298,25 +298,25 @@ private func plain(_ text: String?) -> String? { text?.replacingOccurrences(of: 
         body.sleep = nil
         let face = BodyFace(body, at: noon, timeZone: utc)
         #expect(face.under == [.init(text: "SLEEP --", old: false), .init(text: "LOAD 12.6", old: false)])
-        #expect(face.line == "READY -- · LOAD 12.6")
+        #expect(face.line == "ATP -- · LOAD 12.6")
     }
 
     @Test func inTheLineEachOldNumberIsDashesByItself() {
         var body = scores()
         body.load = .init(day: yesterday, value: 12.6)
-        #expect(BodyFace(body, at: noon, timeZone: utc).line == "READY 72 · LOAD --")
+        #expect(BodyFace(body, at: noon, timeZone: utc).line == "ATP 72, Go · LOAD --")
         body = scores(yesterday)
         body.load = .init(day: today, value: 0.4)
-        #expect(BodyFace(body, at: noon, timeZone: utc).line == "READY -- · LOAD 0.4")
+        #expect(BodyFace(body, at: noon, timeZone: utc).line == "ATP -- · LOAD 0.4")
     }
 
     @Test func withNoScoreOrShowBodyOffThereAreDashesAndTheWhy() {
         for (body, title) in [(nil, "No scores yet"), (scores().withoutScores, "No scores yet")] {
             let face = BodyFace(body, at: noon, timeZone: utc)
             #expect(face.ready == .unknown && face.band == nil && face.block.title == title)
-            #expect(face.line == "READY -- · LOAD --")
+            #expect(face.line == "ATP -- · LOAD --")
             #expect(face.under.isEmpty)
-            #expect(face.wideWords == "Ready, no number yet. \(title). \(face.block.line.dropLast())")
+            #expect(face.wideWords == "ATP, no number yet. \(title). \(face.block.line.dropLast())")
         }
     }
 

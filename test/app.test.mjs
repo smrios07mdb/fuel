@@ -2,7 +2,7 @@
 // No dependencies. Run: node --test test/app.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -2655,11 +2655,33 @@ const flows = read('docs/watch-flows.md'), watchSync = read('docs/watch-sync.md'
 const flowsSection = name => flows.split(`\n## ${name}\n`)[1].split('\n## ')[0];
 
 test('docs/watch-flows.md has a dot for every page the watch app has', () => {
-  const pages = [...read('apple/Watch/FuelWatchApp.swift').matchAll(/\.tag\(Page\.(\w+)\)/g)]
+  const pages = [...read('apple/Watch/FuelWatchApp.swift').matchAll(/\.tag\(WatchPage\.(\w+)\)/g)]
     .map(m => m[1][0].toUpperCase() + m[1].slice(1));
   const count = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six'][pages.length];
   const names = pages.slice(0, -1).join(', ') + ' and ' + pages.at(-1);
   assert.ok(flows.includes(`${count} dots at the foot of each page show ${names},`), `${count} dots: ${names}`);
+});
+
+// apple/FuelCore tests WatchPage itself (WatchPageTests). This reads what the watch app and the face parts do with it.
+test('the watch pages are Body, Train, Food, Weight, Settings, and the app opens on Body or a running workout', () => {
+  const order = ['body', 'train', 'food', 'weight', 'settings'];
+  const app = read('apple/Watch/FuelWatchApp.swift');
+  assert.deepEqual(read('apple/FuelCore/Sources/FuelCore/WatchPage.swift').match(/\n    case ([a-z, ]+)\n/)[1].split(', '), order);
+  // The swipe order is the order in the TabView. The dots count the enum's.
+  assert.deepEqual([...app.matchAll(/\.tag\(WatchPage\.(\w+)\)/g)].map(m => m[1]), order);
+  assert.match(app, /@State private var page = WatchPage\.body\n/);
+  assert.match(app, /\.onAppear \{[^}]*if model\.training\?\.session\?\.start != nil \{ \(page, inWorkout\) = \(\.train, true\) \}/);
+  assert.ok(read('docs/watch-design.md').includes('Body, Train, Food, Weight and Settings'));
+});
+
+test('each watch face part opens its own page, whatever its place', () => {
+  assert.match(read('apple/Watch/FuelWatchApp.swift'),
+    /guard let linked = WatchPage\(link: url\) else \{ return \}\s*\(page, logged\) = \(linked, nil\)/);
+  const parts = read('apple/Widget/FuelWidget.swift') + read('apple/Widget/BodyWidgets.swift');
+  assert.deepEqual(Object.fromEntries([...parts.matchAll(/struct (\w+): Widget \{[\s\S]*?\.widgetURL\(([\w.]+)\)/g)]
+    .map(m => [m[1], m[2]])), {
+    FuelFaceWidget: 'FaceNumbers.foodLink', ReadyWidget: 'BodyFace.link', LoadWidget: 'BodyFace.link', HRVWidget: 'BodyFace.link',
+  });
 });
 
 test('docs/watch-flows.md gives Skip warm-up a place now that More is gone', () => {
@@ -2699,7 +2721,7 @@ test('the swapped state keeps the 14 point floor of docs/watch-flows.md', () => 
 test('docs/watch-flows.md gives the rest line its unit and marks what Sergio has not approved', () => {
   assert.ok(flows.includes('"Set 2: 185 lb × 8"'));
   assert.match(flows, /Besides logging a set with Done, only these move him: "Go to this exercise", a swap, "Skip"/);
-  assert.match(flows, /no workout screen leads to Food, Weight, Body or Settings until the workout ends/);
+  assert.match(flows, /no workout screen leads to Body, Food, Weight or Settings until the workout ends/);
   assert.match(flowsSection('Not yet asked of Sergio'), /Swap is hidden once a set of the exercise is done/);
 });
 
@@ -2842,7 +2864,26 @@ test('the Tor design and its pictures call the score ATP', () => {
 test('VoiceOver reads the Tor part in the same words as the other sizes of its widget', () => {
   // Two names for one score on the watch would leave the part, which shows no word, with a name seen nowhere else.
   assert.match(read('apple/Widget/BodyWidgets.swift'), /TorPart\(tor[\s\S]{0,200}accessibilityLabel\(face\.readyWords\)/);
-  assert.match(bodySection('Watch'), /VoiceOver still says Ready here/);
+  assert.match(bodySection('Watch'), /VoiceOver says "ATP, 72 of 100, Go" here/);
+});
+
+// The second score is shown as "ATP" (CLAUDE.md). The code and the data keep `ready`, in lower case or inside a longer
+// name, so a "Ready" or "READY" of its own in a string is one Sergio would read or hear.
+test('no text shown to the user names the score "Ready"', () => {
+  const bare = /\b(Ready|READY)\b/;
+  const files = ['Phone', 'PhoneWidget', 'Watch', 'Widget', 'Config', 'FuelCore/Sources'].flatMap(dir =>
+    readdirSync(new URL(`../apple/${dir}`, import.meta.url), { recursive: true }).map(file => `apple/${dir}/${file}`));
+  // In Swift only the strings are shown. A comment is passed over whole, so a quote in one starts no string.
+  const strings = path => [...read(path).matchAll(/\/\/.*|\/\*[\s\S]*?\*\/|("""[\s\S]*?"""|"(?:\\.|[^"\\\n])*")/g)]
+    .flatMap(m => (m[1] ? [m[1]] : []));
+  const shown = [
+    ...files.filter(f => f.endsWith('.swift')).flatMap(f => strings(f).map(text => [f, text])),
+    ...[...files.filter(f => /\.(plist|strings|xcstrings)$/.test(f)), 'apple/project.yml'].map(f => [f, read(f)]),
+    ['index.html', html.replace(/\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->|(?<=^|[\s;{}),])\/\/.*$/gm, '')],
+  ];
+  assert.ok(shown.some(([file, text]) => file.endsWith('BodyScores.swift') && text === '"ATP"'), 'the strings are read');
+  assert.deepEqual(shown.filter(([, text]) => bare.test(text))
+    .map(([file, text]) => `${file}: ${text.split('\n').find(line => bare.test(line)).trim()}`), []);
 });
 
 test('docs/body.md judges a day that is still counting against the usual by the same time of day', () => {

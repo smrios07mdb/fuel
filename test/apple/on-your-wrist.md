@@ -12,9 +12,9 @@ Nine steps on your own iPhone and watch. Stop at the first step that shows somet
    **You see:** the "After" numbers match the ones you wrote down. Tap Replace my data, and "Backup restored" shows.
 
 4. **Connect Health and the watch.** Open Settings, then Apple Health, then Connect Apple Health. Tap Select All, then Continue, choose All Recorded Data, and tap Allow. Then open mTOR on the watch with the iPhone near.
-   **You see:** on the watch, kcal left and your saved meals. Swipe to Train for the next workout.
+   **You see:** on the watch, Body opens first. Swipe to Train for the next workout, then to Food for kcal left and your saved meals.
 
-5. **Turn the iPhone off. Log a meal and a weight.** On the watch, tap a saved meal. Then swipe to Weight, turn the crown, and tap Save.
+5. **Turn the iPhone off. Log a meal and a weight.** On the watch, swipe to Food and tap a saved meal. Then swipe to Weight, turn the crown, and tap Save.
    **You see:** "LOGGED" with the meal's name and kcal. Under the weight, "LAST", your number and "today".
 
 6. **Still off, do a workout.** Swipe to Train and tap Start. If the watch asks about Health, tap Review and turn everything on. Tap Done after each set. To stop early, tap Skip rest or Start set if one shows. Then tap Workout, turn the crown to the foot of the list, and tap End workout once. Then tap Save workout.

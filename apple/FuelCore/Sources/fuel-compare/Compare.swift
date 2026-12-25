@@ -119,7 +119,8 @@ enum Compare {
         func line(_ what: String, _ band: (Double) -> Int) -> String {
             let same = pairs.count { band($0.mine) == band($0.his) }
             let share = Int((Double(same) / Double(pairs.count) * 100).rounded())
-            return "Ready: same \(what) on \(same) of \(pairs.count) \(pairs.count == 1 ? "day" : "days") (\(share)%)."
+            let days = pairs.count == 1 ? "day" : "days"
+            return "\(BodyScores.name): same \(what) on \(same) of \(pairs.count) \(days) (\(share)%)."
         }
         return [
             line("mTOR band", { score in bands.firstIndex { score >= Double($0.from) } ?? bands.count }),
@@ -137,11 +138,11 @@ enum Compare {
             String(repeating: " ", count: max(0, width - text.count)) + text
         }
         var lines = [
-            "              Sleep, %               Ready, %               Load, 0 to 21",
+            "              Sleep, %               ATP, %                 Load, 0 to 21",
             "Day        " + String(repeating: pad("ours", 7) + pad("band", 7) + pad("gap", 7) + "  ", count: 3),
         ]
         let scores: [(name: String, places: Int, ours: (BodyScores.Row) -> Double?, old: (Old) -> Double?)] = [
-            ("Sleep", 0, \.sleep, \.sleep), ("Ready", 0, \.ready, \.ready), ("Load", 1, \.load, \.load),
+            ("Sleep", 0, \.sleep, \.sleep), (BodyScores.name, 0, \.ready, \.ready), ("Load", 1, \.load, \.load),
         ]
         var gaps = [[Double]](repeating: [], count: scores.count)
         var ready: [(mine: Double, his: Double)] = []
@@ -172,14 +173,14 @@ enum Compare {
                 String(
                     format: "\(score.name): average gap %.1f over \(gaps.count) \(gaps.count == 1 ? "day" : "days"). Ours minus the band's is %+.1f on average.",
                     size, lean))
-            if score.name == "Ready" { lines += matches(ready, bands) }
+            if score.name == BodyScores.name { lines += matches(ready, bands) }
         }
         return lines.joined(separator: "\n")
     }
 
     static let help = """
-        Prints mTOR's Sleep, Ready and Load beside the daily scores of an old band, with the average gaps and on how
-        many days the two Ready numbers land in the same band.
+        Prints mTOR's Sleep, ATP and Load beside the daily scores of an old band, with the average gaps and on how
+        many days the two ATP numbers land in the same band.
 
         1. Unlock the iPhone, connect it, and copy mTOR's data to a folder outside any repository:
            xcrun devicectl device copy from --device <name of the iPhone> --domain-type appDataContainer \\

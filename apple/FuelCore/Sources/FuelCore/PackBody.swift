@@ -46,6 +46,28 @@ public struct PackBody: Codable, Equatable, Sendable {
         }
     }
 
+    /// What the watch needs to move ATP through the day (`LiveReady`). A part with a field missing changes nothing.
+    public struct Live: Codable, Equatable, Sendable {
+        public struct Heart: Codable, Equatable, Sendable {
+            public var mean, spread: Double
+
+            public init(mean: Double, spread: Double) { (self.mean, self.spread) = (mean, spread) }
+        }
+
+        /// When he woke, milliseconds since 1970.
+        public var wake: Double?
+        /// The heart rates that Load is measured between today.
+        public var resting, top: Double?
+        /// What today's Load was when he woke. It is in the night's readings already.
+        public var loadAtWake: Double?
+        /// His usual Load and Sleep, and their means over the last days before `day`.
+        public var load, sleep, recentLoad, recentSleep: Double?
+        /// His usual heart rate at rest in the daytime.
+        public var heart: Heart?
+
+        public init() {}
+    }
+
     /// The phone's date when this was worked out.
     public var day: String
     public var sleep, load: Score?
@@ -60,6 +82,8 @@ public struct PackBody: Codable, Equatable, Sendable {
     /// His usual heart rate variability (RMSSD).
     public var rmssd: Usual?
     public var resting: Resting?
+    /// Only when `day` has a Ready.
+    public var live: Live?
     /// True while Apple Health is not connected on the phone.
     public var off: Bool?
 
@@ -77,7 +101,7 @@ public struct PackBody: Codable, Equatable, Sendable {
     public var withoutScores: PackBody {
         var body = self
         (body.sleep, body.ready, body.load, body.learning, body.off) = (nil, nil, nil, nil, true)
-        (body.why, body.warnings, body.loadTop) = (nil, nil, nil)
+        (body.why, body.warnings, body.loadTop, body.live) = (nil, nil, nil, nil)
         return body
     }
 
@@ -89,12 +113,20 @@ public struct PackBody: Codable, Equatable, Sendable {
     public static func make(folder: URL, now: Date = .now, calendar: Calendar) throws -> PackBody {
         let settings = try ScoreSettings.bundled()
         let today = calendar.startOfDay(for: now)
-        let body = make(
-            try BodyScores.rows(
-                folder: folder, from: BodyDays.add(-settings.usual.days, to: today, calendar), through: today,
-                settings: settings, calendar: calendar),
-            settings: settings)
-        return body ?? PackBody(day: HealthDays.key(today, calendar))
+        let rows = try BodyScores.rows(
+            folder: folder, from: BodyDays.add(-settings.usual.days, to: today, calendar), through: today,
+            settings: settings, calendar: calendar)
+        guard var body = make(rows, settings: settings), let first = rows.first else {
+            return PackBody(day: HealthDays.key(today, calendar))
+        }
+        if rows.last?.ready != nil {
+            let log = try Files.read(folder.appending(path: FileStore.dataFile)).map(TrainingLog.init)
+            body.live = LiveReady.usuals(
+                rows, try BodyStore(folder: folder).days(from: first.k, through: body.day),
+                log ?? TrainingLog(),
+                settings: settings, calendar: calendar)
+        }
+        return body
     }
 
     /// `rows` are the 30 days before today, then today. Nil when none of them has a reading.

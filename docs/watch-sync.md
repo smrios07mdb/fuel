@@ -64,11 +64,19 @@ The scores are worked out in Swift from the readings on the phone, so the app ad
 - `learning`: true while Ready has too few nights to judge one by.
 - `rmssd`: his usual heart rate variability (RMSSD) `{mean, low, high}` from the 30 days before, by the rules in `docs/body.md`. The reading itself is not in the pack: the watch reads that from its own Apple Health. Older builds sent `hrv`, the usual of SDNN, another measure. Neither side reads the other's.
 - `resting`: `{day, value, daily}`, the newest resting heart rate. `daily` is true when it is Apple's value for the day.
-- `off`: true while Apple Health is not connected on the phone. The three scores, `learning`, `why` and `warnings` are then left out. It is sent also when there are no readings at all.
+- `live`: what the watch needs to move ATP through the day (`docs/body.md`, "ATP through the day"). Sent only when `day` has a Ready. Every field in it can be missing, and then its part of the rule changes nothing:
+  - `wake`: when he woke, milliseconds since 1970.
+  - `resting` and `top`: the two heart rates that Load is measured between today.
+  - `loadAtWake`: what today's Load was when he woke, from effort after midnight. The watch takes it out of `load` of today.
+  - `load` and `sleep`: his usual Load and Sleep. `recentLoad` and `recentSleep`: their means over the last 3 days before `day`.
+  - `heart`: his usual heart rate at rest in the daytime, `{mean, spread}`.
+- `off`: true while Apple Health is not connected on the phone. The three scores, `learning`, `why`, `warnings` and `live` are then left out. It is sent also when there are no readings at all.
 
 With no readings, `body` still holds `day`, so the watch can tell a phone that has nothing from one that was not opened today.
 
 While the two sides differ: a new watch app reads an old phone's Load on 0 to 10 and fills the ring right. An old watch app passes over `loadTop` and still divides by 10, so its Load ring is full from 10 up. Its numbers, its aim and its words are right, because it shows them as sent. It mends itself when the watch app updates. Refusing the pack over a ring would cost the watch its food and training, so the version does not go up for this.
+
+`live` is newer than the rest of `body`. An old watch app passes over it and keeps showing the morning ATP. A new watch app with an old phone gets no `live`, so it works out no live number and shows the morning ATP too.
 
 The pack's version stays 1: `body` is a new field, a watch app that does not know it passes over it, and a pack without it is read as before. The version goes up only when an older watch would read a pack wrongly.
 
@@ -141,7 +149,7 @@ The watch sends an entry with `transferUserInfo` when it is made. It sends it ag
 | Pack older than the entries the watch already holds | the watch keeps showing its own waiting numbers on top of the pack |
 
 ## What the watch may work out by itself
-Nothing about progression, and none of the scores. Targets come from the pack. It does add up what is left today and which sets are done: the pack's numbers plus its own waiting entries, each counted once. A waiting undo of an entry the phone already has is taken off the pack's numbers, sets, skips and weight. An entry the phone once confirmed and no longer lists, after an erase or a restore, counts as nothing on the pack's day. The next workout is the pack's `next`, passed over only when the watch's own entries finish it. For a day that depends on sets still waiting, the watch shows its own last numbers and "Target updates after sync" (already in the watch training task). If that proves annoying on the wrist, the fix is to let the phone app add entries in the background, not to copy the rules into Swift.
+Nothing about progression, and none of the scores. The live ATP is the one exception ("Live ATP on the watch" below). Targets come from the pack. It does add up what is left today and which sets are done: the pack's numbers plus its own waiting entries, each counted once. A waiting undo of an entry the phone already has is taken off the pack's numbers, sets, skips and weight. An entry the phone once confirmed and no longer lists, after an erase or a restore, counts as nothing on the pack's day. The next workout is the pack's `next`, passed over only when the watch's own entries finish it. For a day that depends on sets still waiting, the watch shows its own last numbers and "Target updates after sync" (already in the watch training task). If that proves annoying on the wrist, the fix is to let the phone app add entries in the background, not to copy the rules into Swift.
 
 ## A workout on the watch
 The sets are entries and nothing else is: `workout.json`, beside `entries.json`, holds only where he is (the workout, the warm-ups done, the next set, the rest, the swaps, which sets were done at Start, the ids of the `set` and `skip` entries made since, when the end screen opened, and a save or a Don't save under way). Losing it loses no set.
@@ -171,6 +179,17 @@ The newest reading does not wait for the phone. The watch app and its face parts
 - Only the watch app may ask for permission. It asks when the Body screen first opens.
 - A face part asks for a new reading every 20 minutes, and the system decides when it gets one. Health also wakes the app for a new reading, once an hour at most.
 - The number always goes with the time of the reading, or is dimmed when it is from before today. It is never called live.
+
+## Live ATP on the watch
+The watch moves ATP through the day by itself, because the iPhone may be away. The rule is in `docs/body.md`, "ATP through the day". The morning ATP and the usuals come from the pack.
+
+- It reads from the watch's Apple Health: heart rate as one mean a minute, sleep since he woke, and today's workouts. The workout under way, or being saved, is taken from `workout.json`, and the finished ones from the `workout` entries in `entries.json`. So a workout that Health never got counts too. One that Health returns as well is taken from Health.
+- `live.json`, beside `entries.json`, keeps what was read of today. Either side writes it, whole. A read goes on 2 hours before the end of the last one, so it stays small and still picks up readings that came late. Losing it loses nothing: the next read takes the whole day.
+- A reading that fails, such as on a locked watch, leaves what was kept. The three are read apart, so one that fails does not hold up the others.
+- With no morning ATP for today, or no `live` in the pack, nothing is read.
+- Only the watch app may ask for permission. It asks when the Body screen is open, for heart rate variability, heart rate, sleep and workouts together. Until he answers, the face shows the morning ATP.
+- The ATP face part asks for a refresh every 20 minutes, and the system decides when it gets one. It reads again only when the last read is over 5 minutes old, so two ATP parts on one face cost one read.
+- The app reads at once when an mTOR workout ends, and when it comes to the front, and then has the face drawn again if the number changed.
 
 ## Tests without simulators
 The page's rules are tested in `test/app.test.mjs`, the two ends in `FuelCoreTests/SyncTests.swift`. `Fixtures/entries.json` is read by both: the Swift tests check the watch writes exactly that, and the Node tests add it.

@@ -8,6 +8,8 @@ The pictures are drawn at 2x for a 211 by 257 point screen (49 mm). Sizes below 
 
 Sergio has not picked between Black and Light. Build both, with a switch, until he does.
 
+Pages, side by side, a swipe apart, left to right: Body, Train, Food, Weight and Settings, with a dot for each at the foot. Sergio chose this order on Dec 24, 2026. The app opens on Body, or on the workout while one is running. A tap on a watch face part opens Food or Body, whatever place that page has.
+
 Screens: Today (day name, count, minutes, Start). Log a set (label "SET 2 OF 3", exercise name, "Last 180 × 8. Aim 185 × 8", one bar per set, two boxes LB and REPS, Done). Rest (ring, time left, "Next: set 3, 185 × 8", "+15 s", "Skip rest"). Rest over (full lime screen, "Go", set and load, "Start set"). Done (time, sets, avg bpm, kcal, "Saved to Apple Health", Close). List (scroll up; done, current, to do; tap to jump). More (swipe left; Skip set, Swap, Add set, Pause, End workout; End asks twice). Superset and warm-up reuse the set screen. Wrist down: time left and next set only, always black.
 
 Controls: the crown changes the focused box, weight by the slot's step, reps by 1. Tap the other box to focus it. On Rest the crown adds or takes 15 s. Action button and Double Tap do the main button: Done, Skip rest, Start set. Rest starts by itself after Done; wrist tap at zero, in the pattern chosen on Settings (`docs/watch-look.md`). Keep the watch app's `audio` background mode: watchOS needs it for that tap during a workout session.
