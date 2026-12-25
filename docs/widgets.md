@@ -18,7 +18,7 @@ This file replaces the "iPhone widgets" section of `docs/body.md` and its pictur
 
 **In the large widget, Sleep is a mitochondrion and Load has its three looks, in place of their circles** ([picture](cell-looks/5-watch-and-widget.png)). Sergio chose this on Dec 25, 2026. `docs/today-health.md`, "Sleep is a mitochondrion" and "Load has three looks", has the rules. It is built: `apple/Widget/MitoPart.swift` draws Sleep and `apple/Widget/LoadPart.swift` draws Load, the same drawing as the round watch face part. For these two it wins over the pictures below.
 
-**Load becomes a heart** ([picture](cell-looks/7-heart-small.png)), in place of the three looks. Sergio chose this on Dec 25, 2026. `docs/today-health.md`, "Load is a heart", has the rules. It is not built yet. Until it is, the lines below on the Load look stand.
+**Load becomes a heart** ([picture](cell-looks/7-heart-small.png)), in place of the three looks. Sergio chose this on Dec 25, 2026. `docs/today-health.md`, "Load is a heart", has the rules. It is not built on the widgets yet. Until it is, the lines below on the Load look stand, without the choice: the iPhone app no longer has one, so the widget shows the look of the day.
 
 As built, on made-up data: [the muscle](widgets/built/large-muscle.png), [the pulse](widgets/built/large-pulse.png) and [the bundle](widgets/built/large-bundle.png).
 

@@ -30,7 +30,7 @@ Every screen follows them. The biology look comes from `docs/look-culture.md`, `
 | ink on colour | #2B2547 | second lines on a colour or a tint |
 | muted | #4A4563 | second lines on page, card or a tint |
 | violet | #5B2EFF | the hero block, the wordmark's nucleus and the app icon's ground |
-| violet deep | #4520D6 | what is not lit of a drawing on violet: Sleep's mitochondrion and Load's looks |
+| violet deep | #4520D6 | what is not lit of a drawing on violet: Sleep's mitochondrion and Load's heart |
 | lime | #C6F432 | go or done; the cell of the wordmark; a molecule's protein |
 | sun | #FFC736 | look again; the lab sticker; a molecule's fat |
 | coral | #FF6B5E | over or failed |

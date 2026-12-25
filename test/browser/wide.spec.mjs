@@ -23,7 +23,7 @@ const audit = (page, root, sizes) => page.evaluate(([root, sizes]) => {
   const box = document.querySelector(root), range = document.createRange();
   const side = parseFloat(document.documentElement.style.getPropertyValue('--safe-l')) || 0; // set by cutout()
   for (const el of box.querySelectorAll('*')) {
-    if (!seen(el)) continue;
+    if (!seen(el) || el.matches('.sr')) continue; // .sr: the words only VoiceOver reads, which are never drawn
     const s = getComputedStyle(el), r = el.getBoundingClientRect();
     const words = [...el.childNodes].filter(n => n.nodeType === 3 && n.textContent.trim());
     if (words.length && !el.closest('option')) {

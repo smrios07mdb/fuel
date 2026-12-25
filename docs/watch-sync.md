@@ -46,7 +46,7 @@ The pack and the entry carry `format` and `version`, like backups do, inside the
 - An exercise, and each swap choice, may carry `myNote` ("Your note in the pack" below).
 - `added`: the ids of the entries now in the data. This is the confirmation (below). The app adds the ids of Apple's scores to the page's.
 - `dropBefore`: see "Phone restored from an older backup".
-- `loadLook`: how Load is drawn ("The Load look" below).
+- No `loadLook`: an older iPhone app sends one ("The Load look" below).
 - `body`: Sleep, Ready and Load, which the app adds (below). The page does not write it.
 
 
@@ -74,7 +74,7 @@ The aim is `from` and `to` of `body.ready` ("Body in the pack" below). They have
 - A pack with no `loadTop` is from an older iPhone app, and its `from` and `to` run to 10.
 
 ### The Load look
-**This choice is going away.** On Dec 25, 2026 Sergio chose one drawing for Load, the heart (`docs/today-health.md`, "Load is a heart"). The rules under "Until then" hold for a part until the heart is built there. After that, these do:
+**This choice is going away.** On Dec 25, 2026 Sergio chose one drawing for Load, the heart (`docs/today-health.md`, "Load is a heart"). The rules under "Until then" hold for a part until the heart is built there. After that, these do. The page has the heart, so these hold on it; the widgets and the watch do not have it yet.
 
 - **A saved pick is never an error.** The page opens data, a snapshot or a backup with any `loadLook` in its settings: a known word, an unknown one, or something damaged. It ignores it, drops it, and writes none in a new backup.
 - New packs and new copies for the widgets have no `loadLook`. A new watch app and new widgets ignore one from an older iPhone app. An older watch app that gets a pack without it goes on with its own choice.
@@ -83,7 +83,7 @@ The aim is `from` and `to` of `body.ready` ("Body in the pack" below). They have
 
 **Until then:**
 
-One choice for the iPhone, its widgets and the watch, changed on either device (`docs/today-health.md`, "Load has three looks"). It is built: the page keeps the pick, draws Today by it and puts it in every pack, the large iPhone widget draws Load by it, and the watch reads it and sends its own. The watch's part is in `LoadLookSync.swift`.
+One choice for its widgets and the watch (`docs/today-health.md`, "Load has three looks"). The page no longer keeps a pick or sends one, so the large iPhone widget shows the look of the day, and a watch goes on with its own. An older iPhone app still does as below: the large iPhone widget draws Load by its pick, and the watch reads it and sends its own. The watch's part is in `LoadLookSync.swift`.
 
 - The page keeps it in its settings as `loadLook: {choice, at}`: `choice` is "daily", "muscle", "pulse" or "bundle", the words `LoadChoice` has, and `at` is when it was picked, milliseconds since 1970. Until a pick there is none, which means "daily".
 - Every pack carries it, as `loadLook: {choice, at}`, or `{choice: "daily"}` without a pick. A side that does not know the word takes "daily". A pack without the field is from an older iPhone app: the watch goes on with its own.

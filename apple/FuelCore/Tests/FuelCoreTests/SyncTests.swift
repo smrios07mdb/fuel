@@ -98,6 +98,17 @@ private func withFolders(_ body: (URL, URL) throws -> Void) throws {
     try body(root.appending(path: "watch"), root.appending(path: "phone"))
 }
 
+/// The page no longer sends a Load look, and an older iPhone app still does.
+@Test func thePackReadsWithAndWithoutALoadLook() throws {
+    let bare = try fixture("pack")
+    var json = try #require(JSONSerialization.jsonObject(with: bare) as? [String: Any])
+    #expect(json["loadLook"] == nil)
+    #expect(try JSONDecoder().decode(Pack.self, from: bare).loadLook == nil)
+    json["loadLook"] = ["choice": "bundle", "at": 1_893_502_800_000]
+    let older = try JSONDecoder().decode(Pack.self, from: JSONSerialization.data(withJSONObject: json))
+    #expect(older.loadLook == Pack.LoadPick(choice: "bundle", at: 1_893_502_800_000))
+}
+
 @Test func theWatchWritesEntriesAsThePageReadsThem() throws {
     let expected = try #require(JSONSerialization.jsonObject(with: fixture("entries")) as? [NSDictionary])
     var made: [Entry] = []

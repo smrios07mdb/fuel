@@ -92,7 +92,7 @@ test('in the morning the cell says what fits, with one button to start it', asyn
   await expect(title(page)).toHaveText('Today');
   await expect(page.locator('nav').getByRole('button')).toHaveText(['Today', 'Foods', '', 'Train', 'Progress']);
   await expect(cell(page)).toHaveCSS('background-color', VIOLET);
-  await expect(cell(page).locator('.ccol')).toHaveText([/84\s*Sleep\s*7:42 h/, /72\s*ATP\s*Go/, /1\.2\s*Load\s*aim 6 to 8/]);
+  await expect(cell(page).locator('.ccol')).toHaveText([/84\s*Sleep\s*7:42 h/, /72\s*ATP\s*Go/, /1\.2\s*Load\s*aim 6–8/]);
   await expect(cell(page).getByRole('img')).toHaveCount(2); // Sleep and Load, by name: Tor sits in the button to ATP
   await expect(cell(page).getByRole('img', { name: '84%' })).toBeVisible();
   await expect(cell(page).getByRole('img', { name: '1.2' })).toBeVisible();
@@ -124,18 +124,18 @@ test('in the morning the cell says what fits, with one button to start it', asyn
   await shot(page, 'morning');
 });
 
-test('today’s aim is lime on the Load drawing, in each look, and there is none without a range', async ({ context }) => {
+test('today’s aim is two lime marks on the heart, and there is none without a range', async ({ context }) => {
   const phone = await openToday(context);
   const { page } = phone;
   const load = cell(page).locator('.ccol').nth(2);
-  for (const [look, paint] of [['muscle', 'fill'], ['pulse', 'stroke'], ['bundle', 'stroke']]) {
-    await pick(page, look);
-    await phone.answer(morning(TODAY));
-    await expect(load.locator(`.bit.${look} .aim`).first(), look).toHaveCSS(paint, LIME);
-    await phone.answer({ ...morning(TODAY), loadFrom: undefined, loadTo: undefined });
-    await expect(load.locator('.aim'), look).toHaveCount(0);
-    await expect(load).toHaveText(/1\.2\s*Load$/);
-  }
+  await expect(load.locator('.bit.heart .aim')).toHaveCSS('stroke', LIME);
+  // VoiceOver reads the words, and the screen has the short dash
+  await expect(load.locator(':scope > span [aria-hidden]')).toHaveText('aim 6–8');
+  await expect(load.locator(':scope > span .sr')).toHaveText('aim 6 to 8');
+  expect((await load.locator('.sr').boundingBox()).width).toBeLessThanOrEqual(1);
+  await phone.answer({ ...morning(TODAY), loadFrom: undefined, loadTo: undefined });
+  await expect(load.locator('.aim')).toHaveCount(0);
+  await expect(load).toHaveText(/1\.2\s*Load$/);
 });
 
 test('Start workout opens that day on Train, and after one set it reads Continue workout', async ({ context }) => {
@@ -247,7 +247,7 @@ test('the gear carries the count of things to check, and Settings lists them', a
 // than the bean is.
 const uncut = page => cell(page).evaluate(el => {
   const card = el.getBoundingClientRect(), bad = [], box = n => n.getBoundingClientRect();
-  const texts = [...el.querySelectorAll('.ccol b, .ccol span, .bit text, .msg span, .csub, .btn, .tor text')];
+  const texts = [...el.querySelectorAll('.ccol b, .ccol span:not(.sr), .bit text, .msg span, .csub, .btn, .tor text')];
   for (const t of texts) {
     const r = box(t);
     if (r.left < card.left + 2 || r.right > card.right - 2) bad.push(t.textContent + ' leaves the cell');
@@ -272,8 +272,6 @@ const uncut = page => cell(page).evaluate(el => {
   }
   return bad;
 });
-// The Load look, as a pick in Settings leaves it.
-const pick = (page, choice) => page.evaluate(choice => { S.settings.loadLook = { choice, at: 1 }; save(); render(); }, choice);
 const DAYS = {
   go: { eyes: 'open', fill: LIME, says: '72', word: 'Go', day: {} },
   ease: { eyes: 'half', fill: SUN, says: '48', word: 'Ease off', day: { ready: 48, band: 'Ease off', readyDiff: -15, loadFrom: 10.5, loadTo: 12.5 } },
@@ -330,13 +328,20 @@ test('the drawings and the cells fit a 375 wide phone', async ({ context }) => {
   expect(dials[1][1]).toBeLessThanOrEqual(dials[2][0] + 0.5);
   const lines = await cell(page).locator('.ccol > span').evaluateAll(all => all.map(s => { const r = s.getBoundingClientRect(); return [r.left, r.right]; }));
   const box = await cell(page).boundingBox();
+  // the aim words, the letters themselves: clear of the cell's edge and of the dotted line 8.5 px inside it
+  const words = await cell(page).locator('.ccol > span [aria-hidden]').evaluate(el => {
+    const range = document.createRange(); range.selectNodeContents(el);
+    const r = range.getBoundingClientRect(); return { right: r.right, lines: range.getClientRects().length };
+  });
+  expect(words.right).toBeLessThanOrEqual(box.x + box.width - 12);
+  expect(words.lines).toBe(1);
   expect(lines[2][1]).toBeLessThanOrEqual(box.x + box.width - 4);
   expect(lines[1][1]).toBeLessThanOrEqual(lines[2][0]);
   expect(await sideways(page)).toBeLessThanOrEqual(0);
 });
 
-// docs/today-health.md, "Sleep is a mitochondrion" and "Load has three looks". The aim of the loads is 11.5 to 14.5.
-const LOADS = [0, 2.4, 4.2, 9.8, 12.6, 17.3, undefined];
+// docs/today-health.md, "Sleep is a mitochondrion" and "Load is a heart". The aim of the loads is 11.5 to 14.5.
+const LOADS = [0, 4.2, 12.6, 14.5, 15.4, 20.9, undefined];
 const NARROW = [320, 568], IPADS = [[744, 1133], [1133, 744]];
 const sized = async (page, [width, height]) => page.setViewportSize({ width, height });
 
@@ -348,37 +353,37 @@ test('the three drawings are 96 wide in a row 104 high, on one line', async ({ c
   expect(await cell(page).locator('.cdraw').evaluateAll(all => all.map(x => x.getBoundingClientRect().height))).toEqual([104, 104, 104]);
 });
 
-for (const look of ['muscle', 'pulse', 'bundle']) {
-  test(`the ${look} look shows every Load, with and without an aim, and nothing is cut`, async ({ context }) => {
-    test.setTimeout(90_000);
-    const phone = await openToday(context);
-    const { page } = phone;
-    await pick(page, look);
-    const drawing = cell(page).locator(`.bit.${look}`);
-    for (const load of LOADS) {
-      for (const aim of [true, false]) {
-        await sized(page, [390, 844]);
-        await phone.answer({ ...morning(TODAY), load, ...(aim ? { loadFrom: 11.5, loadTo: 14.5 } : { loadFrom: undefined, loadTo: undefined }) });
-        const at = `Load ${load}, ${aim ? 'aim' : 'no aim'}`;
-        await expect(drawing.locator('text'), at).toHaveText(load === undefined ? '--' : load.toFixed(1));
-        if (!aim || load === undefined) await expect(drawing.locator('.aim'), at).toHaveCount(0);
-        if (load === undefined || load === 0) await expect(drawing.locator('.lit'), at).toHaveCount(0);
-        await shot(page, `${look}-${load ?? 'none'}${aim ? '' : '-no-aim'}`);
-        await sized(page, NARROW);
-        expect.soft(await uncut(page), `${at}, 320 wide`).toEqual([]);
-        expect(await sideways(page), at).toBeLessThanOrEqual(0);
-      }
+test('the heart shows every Load, with and without an aim, red only over it, and nothing is cut', async ({ context }) => {
+  test.setTimeout(90_000);
+  const phone = await openToday(context);
+  const { page } = phone;
+  const heart = cell(page).locator('.bit.heart');
+  for (const load of LOADS) {
+    for (const aim of [true, false]) {
+      await sized(page, [390, 844]);
+      await phone.answer({ ...morning(TODAY), load, ...(aim ? { loadFrom: 11.5, loadTo: 14.5 } : { loadFrom: undefined, loadTo: undefined }) });
+      const at = `Load ${load}, ${aim ? 'aim' : 'no aim'}`;
+      await expect(heart.locator('text'), at).toHaveText(load === undefined ? '--' : load.toFixed(1));
+      await expect(heart.locator('.aim'), at).toHaveCount(aim && load !== undefined ? 1 : 0);
+      // the two vessels and the body: none of the vessels is ever reached by the pink, and they are clipped to it
+      await expect(heart.locator('.lit'), at).toHaveCount(load ? 3 : 0);
+      await expect(heart.locator('.over'), at).toHaveCount(aim && load > 14.5 ? 3 : 0);
+      if (aim && load > 14.5) await expect(heart.locator('.over').first(), at).toHaveCSS('fill', CORAL);
+      await shot(page, `heart-${load ?? 'none'}${aim ? '' : '-no-aim'}`);
+      await sized(page, NARROW);
+      expect.soft(await uncut(page), `${at}, 320 wide`).toEqual([]);
+      expect(await sideways(page), at).toBeLessThanOrEqual(0);
     }
-    for (const size of IPADS) {
-      await sized(page, size);
-      for (const load of [17.3, undefined]) {
-        await phone.answer({ ...morning(TODAY), load, loadFrom: 11.5, loadTo: 14.5 });
-        expect.soft(await uncut(page), `Load ${load} at ${size[0]}`).toEqual([]);
-        await shot(page, `${look}-${load ?? 'none'}-${size[0]}`);
-      }
+  }
+  for (const size of IPADS) {
+    await sized(page, size);
+    for (const load of [17.3, undefined]) {
+      await phone.answer({ ...morning(TODAY), load, loadFrom: 11.5, loadTo: 14.5 });
+      expect.soft(await uncut(page), `Load ${load} at ${size[0]}`).toEqual([]);
+      await shot(page, `heart-${load ?? 'none'}-${size[0]}`);
     }
-  });
-}
+  }
+});
 
 test('Sleep shows each score with no % sign, lit from the left to that part, and nothing with none', async ({ context }) => {
   const phone = await openToday(context);
@@ -397,57 +402,4 @@ test('Sleep shows each score with no % sign, lit from the left to that part, and
       expect(await sideways(page)).toBeLessThanOrEqual(0);
     }
   }
-});
-
-test('Load look is picked in Settings, stays after a reload, and counts on Today', async ({ context }) => {
-  const phone = await openToday(context);
-  const { page } = phone;
-  await tab(page, 'Settings');
-  const row = page.locator('#app button.row', { hasText: 'Load look' });
-  await expect(row).toHaveText(/Load look\s*Change every day/);
-  await shot(page, 'settings');
-  await row.click();
-  await expect(title(page)).toHaveText('Load look');
-  const choices = page.getByRole('radiogroup', { name: 'Load look' }).getByRole('radio');
-  await expect(choices).toHaveText([/Change every day\s*Muscle, pulse, bundle, in turn/, /The muscle\s*A striped fibre that fills up/,
-    /The pulse\s*A beat for about 5 points/, /The bundle\s*19 fibres that light up/].map(x => new RegExp(x.source)));
-  await expect(choices.nth(0)).toHaveAttribute('aria-checked', 'true');
-  await shot(page, 'load-look');
-  for (const size of [NARROW, ...IPADS, [390, 844]]) {
-    await sized(page, size);
-    expect(await sideways(page), `the page at ${size[0]}`).toBeLessThanOrEqual(0);
-    for (const choice of await choices.all()) {
-      const [b, name] = [await choice.boundingBox(), await choice.locator('.nm').boundingBox()];
-      expect(b.height).toBeGreaterThanOrEqual(44);
-      expect(name.x + name.width).toBeLessThanOrEqual(b.x + b.width);
-    }
-    await shot(page, `load-look-${size[0]}`);
-  }
-
-  await choices.filter({ hasText: 'The bundle' }).click();
-  await expect(choices.nth(3)).toHaveAttribute('aria-checked', 'true');
-  await expect(choices.nth(3).locator('.lpick')).toHaveCSS('background-color', LIME);
-  await shot(page, 'load-look-bundle');
-  await page.reload();
-  // the made-up iPhone cannot be asked anything while a page goes away. The app never reloads its page
-  expect(takeErrors().filter(e => !e.includes('not allowed while unloading'))).toEqual([]);
-  await phone.answer(morning(TODAY));
-  await expect(cell(page).locator('.bit.bundle')).toBeVisible();
-  await tab(page, 'Settings');
-  await expect(row).toHaveText(/Load look\s*The bundle/);
-  await page.getByRole('button', { name: /^‹ Today/ }).click();
-  await expect(title(page)).toHaveText('Today');
-});
-
-test('at midnight the look of the day changes, and an earlier day shows today’s', async ({ context }) => {
-  const phone = await openToday(context, { at: TODAY + 'T23:59:00' });
-  const { page } = phone;
-  await expect(cell(page).locator('.bit.bundle')).toBeVisible(); // Jan 15, 2030
-  await page.clock.runFor('02:00');
-  await phone.answer(morning('2030-01-16'));
-  await expect(cell(page).locator('.bit.muscle')).toBeVisible();
-  await page.getByRole('button', { name: 'Previous day' }).click();
-  await phone.answer(morning(TODAY));
-  await expect(title(page)).toHaveText('Jan 15');
-  await expect(cell(page).locator('.bit.muscle')).toBeVisible();
 });

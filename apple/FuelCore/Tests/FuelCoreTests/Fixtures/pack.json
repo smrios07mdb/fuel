@@ -61,10 +61,6 @@
   "day": "2030-01-01",
   "kg": 82.5
  },
- "loadLook": {
-  "choice": "pulse",
-  "at": 1893502800000
- },
  "program": {
   "block": "made-up-a",
   "name": "Made-up block A",
