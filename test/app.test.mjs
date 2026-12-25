@@ -3794,7 +3794,8 @@ test('the pack holds the targets, today, the meals and the days left, as the pag
   app.run(`S.foods=[{id:'madeup1',name:'Test stew',kcal:133,p:10,c:13,f:4}];
     S.meals=[{id:'meal1',name:'Made-up bowl',items:[{foodId:'madeup1',g:300}]}];
     S.log[today()]={entries:[{id:'e1',slot:'Lunch',foodId:'madeup1',name:'Test stew',g:200,kcal:266,p:20,c:26,f:8}]};
-    S.weights={'2030-01-01':82.5};S.targets.trainOn=true;S.targets.trainKcal=2900;S.synced={a1:1893502800000}`);
+    S.weights={'2030-01-01':82.5};S.targets.trainOn=true;S.targets.trainKcal=2900;S.synced={a1:1893502800000};
+    setNote('wobble-press','Elbows in. Seat at 4.')`);
   arrive(app, phone, setEntry('n1', '2030-01-01', '18:00'));
   app.run('sendPack()');
   const pack = { ...phone.lastPack(), at: 1893506400000, day: '2030-01-01' };
@@ -3806,6 +3807,8 @@ test('the pack holds the targets, today, the meals and the days left, as the pag
   assert.deepEqual(pack.program.next, { cycle: 0, day: 0 });
   const press = first.exercises[0];
   assert.equal(press.rest, 105);
+  assert.equal(press.myNote, 'Elbows in. Seat at 4.');
+  assert.ok(!('myNote' in first.exercises[1]), 'an exercise with no note has no field');
   assert.equal(press.warmups.length, 2);
   assert.match(press.target, /^Target: /);
   assert.deepEqual(press.rows.map(r => r.done), [true, false, false]);
@@ -3875,6 +3878,20 @@ test('a slot that holds another exercise offers the programmed one first', async
   const slot = packedSlot(app);
   assert.deepEqual(slot.swaps.map(c => [c.exercise, c.original]),
     [['wobble-press', true], ['pillow-fly', undefined], ['kettle-push', undefined], ['alt:mop-twirl', undefined]]);
+});
+
+test('the pack carries each exercise’s own note, also on a swap choice, and a changed note goes with the next save', async () => {
+  const app = await swapPhone();
+  const notes = () => { const slot = packedSlot(app); return [slot.myNote, ...slot.swaps.map(c => [c.exercise, c.myNote])]; };
+  assert.deepEqual(notes(), [undefined, ['ladle-press', undefined], ['pillow-fly', undefined], ['kettle-push', undefined],
+    ['alt:mop-twirl', undefined]]);
+  app.run(`setNote('wobble-press','Seat at 4.');setNote('ladle-press','Wide grip.')`);
+  assert.deepEqual(notes().slice(0, 2), ['Seat at 4.', ['ladle-press', 'Wide grip.']]);
+  app.run(`setNote('wobble-press','  ')`);
+  assert.ok(!('myNote' in packedSlot(app)), 'a note taken out leaves no field');
+  await app.tap('tab', { t: 'train' });
+  await app.tap('trSheet', { s: '0' });
+  assert.match(app.sheet(), /Stays with this exercise\. Shows on your watch\./);
 });
 
 // The entry is the one apple/FuelCore makes when a set is logged after a swap on the watch: its tests write these bytes.

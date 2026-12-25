@@ -154,7 +154,7 @@ The plus sheet: search, then four rows. Food, Paste a meal, Copy last day, Weigh
 - The muscle fibre strip at the top has one block per set: striped when done, dashed when not.
 - The open exercise shows its note under its name, then last time, then its sets. A done set is one line with a tick. The set to do now has two large fields and the one lime button, "Done, start rest". A set still to come has a dashed line above it.
 - The three dots on the exercise open a sheet: the note, then Swap, Skip, Add a set, Remove a set, Rest time, Move up or down, How to do it.
-- **The note** is typed by Sergio, stays with the exercise from workout to workout, and shows on the watch. The phone keeps it now. Sending it to the watch, and the words "Shows on your watch" under its field, come with the watch step.
+- **The note** is typed by Sergio, stays with the exercise from workout to workout, and shows on the watch. The phone keeps it and sends it to the watch, and the iPhone app says "Shows on your watch." under its field.
 
 ### The rest of Train
 

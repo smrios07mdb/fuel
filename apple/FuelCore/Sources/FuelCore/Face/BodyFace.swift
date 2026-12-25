@@ -49,6 +49,10 @@ public struct BodyFace: Equatable, Sendable {
     public let trend: String?
     /// Today's Load to aim for, on the scale of `load.part`. Nil with no range, or no Ready of today.
     public let loadAim: ClosedRange<Double>?
+    /// "Load 1.2.", under the Load circle of the Body screen. Nil with no Load of today.
+    public let loadSays: String?
+    /// "Aim 6 to 8.", or "Aim under 8.", after it: the words for `loadAim`. Nil when there is none.
+    public let aimSays: String?
     /// Today's readings that are far from usual, such as "Wrist temp up". Nil when none is.
     public let warning: String?
     public let block: Block
@@ -81,6 +85,15 @@ public struct BodyFace: Equatable, Sendable {
             let low = min(max((now?.from ?? 0) / top, 0), 1)
             return low...min(max(to / top, low), 1)
         }
+        loadSays = load == .unknown || load.old ? nil : "Load \(load.text)."
+        aimSays =
+            if loadAim == nil {
+                nil
+            } else if let to = now?.to {
+                Self.aim(now?.from, to, "Aim") + "."
+            } else {
+                nil
+            }
         trend = body?.off == true ? nil : now?.trend.map { "7-day HRV \($0)" }
         let far = body.flatMap { $0.off == true || $0.day < today ? nil : $0.warnings } ?? []
         warning = far.isEmpty ? nil : far.map(\.short).joined(separator: ", ")

@@ -6,7 +6,7 @@ import WatchKit
 /// back one screen, and on the set screen does nothing: no workout screen leads to the other pages.
 struct WorkoutScreen: View {
     private enum Panel: Equatable {
-        case set, list, words, finish, dontSave
+        case set, list, words, note, finish, dontSave
         /// What an exercise can be swapped for, opened from the Workout screen.
         case swap(slot: Int)
         /// A done set, opened from the Workout screen or else from the rest screen. He returns there.
@@ -98,7 +98,7 @@ struct WorkoutScreen: View {
         if training.session?.saving != nil { return true }
         switch panel {
         case .finish, .dontSave: return true
-        case .set, .words: return exercise == nil
+        case .set, .words, .note: return exercise == nil
         case .list, .change, .swap: return false
         }
     }
@@ -157,6 +157,9 @@ struct WorkoutScreen: View {
             }
         case .words where exercise != nil:
             WordsScreen(exercise: exercise!, target: training.target(exercise!)) { panel = .set }
+        case .note where exercise != nil:
+            // A pack may take the note away while it is open.
+            NoteScreen(name: exercise!.name, note: exercise!.yourNote ?? "No note.") { panel = .set }
         default:
             if let rest = training.session?.rest, step != nil {
                 RestScreen(training: training, rest: rest, lime: $lime) { seconds in
@@ -169,7 +172,7 @@ struct WorkoutScreen: View {
             } else if let step, exercise != nil {
                 SetScreen(
                     training: training, workout: workout, step: step, dialed: dialed, overview: showWorkout,
-                    words: { panel = .words }
+                    words: { panel = .words }, openNote: { panel = .note }
                 ) { weight, reps in
                     if act({ try $0.tick(step, weight: weight, reps: reps) }) { WKInterfaceDevice.current().play(.click) }
                 }

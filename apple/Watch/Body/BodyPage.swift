@@ -1,7 +1,8 @@
 import FuelCore
 import SwiftUI
 
-/// Sleep, Ready and Load from the phone, the Load to aim for, and the two readings (`docs/body.md`, "Watch").
+/// Load in a circle with today's aim outside it, Sleep and Ready beside it, the band's block and the two readings
+/// (`docs/today-health.md`, "Watch", and `docs/body.md`, "Watch").
 struct BodyPage: View {
     @Environment(\.look) private var look
     let model: WatchModel
@@ -27,55 +28,114 @@ struct BodyPage: View {
         }
     }
 
-    /// `now` is the line with the live ATP. The dial and the block are the morning one's.
+    /// `now` is the line with the live ATP. The numbers and the block are the morning one's.
     private func screen(_ face: BodyFace, _ hrv: HRVFace, now: String?, needsUpdate: Bool) -> some View {
-        // The line with the live ATP and a warning under the tiles each take room: the rows close up for one, and the
-        // dials and tiles get smaller for both.
-        let warning = needsUpdate ? nil : face.warning
-        let extra = (warning == nil ? 0 : 1) + (now == nil || needsUpdate ? 0 : 1)
-        let gap: CGFloat = [10, 6, 4][extra]
-        return VStack(spacing: 0) {
+        VStack(spacing: 0) {
             TopRow(label: "BODY")
-            // It scrolls to the last row. All above it is on screen at once.
+            // The circle and the block are on screen at once. It scrolls to the readings and the last row.
             ScrollView {
                 VStack(spacing: 0) {
-                    HStack(spacing: 0) {
-                        dial(face.sleep, "SLEEP", .pink, face.sleepWords, small: extra == 2)
+                    HStack(spacing: 8) {
+                        loadCircle(face)
+                        VStack(alignment: .leading, spacing: 6) {
+                            beside("Sleep", face.sleep, face.sleepWords)
+                            beside(BodyScores.name, face.ready, face.readyWords)
+                        }
                         Spacer(minLength: 0)
-                        dial(face.ready, "ATP", face.band?.colour ?? .pink, face.readyWords, small: extra == 2)
-                        Spacer(minLength: 0)
-                        dial(face.load, "LOAD", .pink, face.loadWords, small: extra == 2)
                     }
                     .padding(.horizontal, Screen.side)
-                    .padding(.top, gap)
+                    .padding(.top, 6)
+                    loadLine(face)
                     block(
                         needsUpdate ? .init(title: "Update mTOR", line: "Update mTOR on your watch.") : face.block,
                         needsUpdate ? nil : face.band?.colour, trend: needsUpdate ? nil : face.trend,
-                        now: needsUpdate ? nil : now)
-                        .padding(.top, gap + 2)
+                        now: needsUpdate ? nil : now,
+                        // Already said over the block.
+                        saysAim: !needsUpdate && face.aimSays != nil)
+                        .padding(.top, 8)
                     HStack(spacing: 6) {
-                        tile("HRV", hrv.text, old: hrv.old, words: hrv.words, small: extra == 2)
+                        tile("HRV", hrv.text, old: hrv.old, words: hrv.words)
                         tile(
-                            face.restingDaily ? "REST HR, DAY" : "REST HR", face.resting.text, old: face.resting.old,
-                            words: restingWords(face), small: extra == 2)
+                            face.restingDaily ? "Rest, day" : "Rest HR", face.resting.text, old: face.resting.old,
+                            words: restingWords(face))
                     }
                     .padding(.horizontal, Screen.side)
-                    .padding(.top, gap)
-                    if let warning {
+                    .padding(.top, 8)
+                    if !needsUpdate, let warning = face.warning {
                         // Ink on sun in both looks: sun text cannot be read on the Light ground.
-                        Text(warning).font(Type.sans(12, .bold)).foregroundStyle(Color.ink)
-                            .lineLimit(1).minimumScaleFactor(0.7)
-                            .padding(.horizontal, 10).frame(height: 18)
+                        Text(warning).font(Type.sans(14, .bold)).foregroundStyle(Color.ink)
+                            .lineLimit(1).minimumScaleFactor(0.8)
+                            .padding(.horizontal, 10).frame(height: 20)
                             .background(Color.sun, in: Capsule())
                             .padding(.horizontal, Screen.side)
-                            .padding(.top, 3)
+                            .padding(.top, 4)
                     }
-                    askRow.padding(.top, gap)
+                    askRow.padding(.top, 8)
                 }
                 .padding(.bottom, Screen.dots + 12)
             }
             .scrollBounceBehavior(.basedOnSize)
             .fadedFoot(8, clear: Screen.dots)
+        }
+    }
+
+    /// Today's Load in its ring, with the day's aim as a lime bracket outside it: `ring` in
+    /// `docs/today-health/source/gen.py`. No aim, no bracket.
+    private func loadCircle(_ face: BodyFace) -> some View {
+        // In a circle of 112: the ring's middle is 41 out, and the bracket's 52.5.
+        let ring = Circle().inset(by: 15)
+        return ZStack {
+            ring.stroke(look.line, lineWidth: 14)
+            ring.stroke(look == .black ? look.card : .violetTint, lineWidth: 10)
+            ring.trim(from: 0, to: face.load.part)
+                .stroke(face.load.old ? Color.dim : .pink, lineWidth: 10)
+                .rotationEffect(.degrees(-90))
+            if let aim = face.loadAim {
+                let bracket = Circle().inset(by: 3.5).trim(from: aim.lowerBound, to: aim.upperBound)
+                bracket.stroke(Color.ink, style: StrokeStyle(lineWidth: 8, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                bracket.stroke(Color.lime, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+            }
+            Text(face.load.text).display(30)
+                .foregroundStyle(face.load.old ? look.old : look.text)
+                .lineLimit(1).minimumScaleFactor(0.6)
+                .frame(width: 66)
+        }
+        .frame(width: 112, height: 112)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(face.loadWords)
+    }
+
+    /// Sleep or Ready, beside the circle. An old one is dimmed, and no number has no unit.
+    private func beside(_ name: String, _ dial: BodyFace.Dial, _ words: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(name).font(Type.sans(14)).foregroundStyle(look.muted)
+            HStack(alignment: .firstTextBaseline, spacing: 1) {
+                Text(dial.text).display(22)
+                if dial != .unknown { Text("%").font(Type.sans(14, .bold)) }
+            }
+            .foregroundStyle(dial.old ? look.old : look.text)
+        }
+        .lineLimit(1)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(words)
+    }
+
+    /// "Load 1.2. Aim 6 to 8.", on two lines when the numbers are long.
+    @ViewBuilder
+    private func loadLine(_ face: BodyFace) -> some View {
+        let words = [
+            face.loadSays.map { Text($0).font(Type.sans(16, .bold)) },
+            face.aimSays.map { Text($0).font(Type.sans(16)) },
+        ].compactMap { $0 }
+        if let first = words.first {
+            words.dropFirst().reduce(first) { Text("\($0) \($1)") }
+                .foregroundStyle(look.text)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, Screen.side)
+                .padding(.top, 6)
         }
     }
 
@@ -98,46 +158,45 @@ struct BodyPage: View {
         .accessibilityHint("Saves Apple's Readiness score")
     }
 
-    /// Old scores have no colour of their own.
-    private func dial(_ dial: BodyFace.Dial, _ name: String, _ fill: Color, _ words: String, small: Bool) -> some View {
-        VStack(spacing: 3) {
-            ScoreDial(
-                dial: dial, size: small ? 52 : 60, line: small ? 5 : 6, number: 17, fill: dial.old ? .dim : fill,
-                track: look == .black ? look.card : .violetTint, edge: look.line,
-                text: dial.old ? look.old : look.text)
-            Text(name).label().foregroundStyle(look.muted).frame(height: 11)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(words)
-    }
-
     /// In the band's colour, with its word and which way heart rate variability has gone. A plain card when there is
-    /// no Ready today.
-    private func block(_ words: BodyFace.Block, _ colour: Color?, trend: String?, now: String?) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 4) {
-                Text(words.title).display(17)
-                    .foregroundStyle(colour == nil ? look.text : .ink)
-                if let trend {
-                    Spacer(minLength: 0)
-                    Text(trend).font(Type.sans(12, .bold))
-                        .foregroundStyle(colour == nil ? look.muted : .inkOnColour)
+    /// no Ready today. `saysAim` leaves out the line with the Load range.
+    private func block(_ words: BodyFace.Block, _ colour: Color?, trend: String?, now: String?, saysAim: Bool)
+        -> some View
+    {
+        let title = Text(words.title).display(17).foregroundStyle(colour == nil ? look.text : .ink)
+        return VStack(alignment: .leading, spacing: 1) {
+            if let trend {
+                let trend = Text(trend).font(Type.sans(14, .bold))
+                    .foregroundStyle(colour == nil ? look.muted : .inkOnColour)
+                // Beside the word, or under it where there is no room.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 6) {
+                        title.fixedSize()
+                        Spacer(minLength: 0)
+                        trend.fixedSize()
+                    }
+                    VStack(alignment: .leading, spacing: 1) {
+                        title
+                        trend
+                    }
                 }
+            } else {
+                title
             }
-            .frame(height: 17)
-            Text(words.line).font(Type.sans(12, .medium))
-                .foregroundStyle(colour == nil ? look.muted : .inkOnColour)
-                .frame(height: 15)
+            if !saysAim {
+                Text(words.line).font(Type.sans(14, .medium))
+                    .foregroundStyle(colour == nil ? look.muted : .inkOnColour)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if let now {
                 Text(now).font(Type.sans(14, .bold)).allowsTightening(true)
                     .foregroundStyle(colour == nil ? look.text : .ink)
-                    .frame(height: 18)
+                    .lineLimit(1).minimumScaleFactor(0.9)
             }
         }
-        .lineLimit(1).minimumScaleFactor(0.7)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, look == .black ? 10 : 12)
-        .frame(height: (look == .black ? 50 : 54) + (now == nil ? 0 : 16))
+        .padding(.vertical, 8)
         .background(colour ?? look.card, in: RoundedRectangle(cornerRadius: 14))
         .overlay {
             if look == .light || colour == nil {
@@ -148,15 +207,15 @@ struct BodyPage: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func tile(_ name: String, _ value: String, old: Bool, words: String, small: Bool) -> some View {
+    private func tile(_ name: String, _ value: String, old: Bool, words: String) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(name).label().foregroundStyle(look.muted).frame(height: 13)
-            Text(value).display(17).foregroundStyle(old ? look.old : look.text).frame(height: 17)
+            Text(name).font(Type.sans(14, .bold)).foregroundStyle(look.muted)
+            Text(value).display(17).foregroundStyle(old ? look.old : look.text)
         }
-        .lineLimit(1).minimumScaleFactor(0.7)
+        .lineLimit(1).minimumScaleFactor(0.9)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 8 + look.border)
-        .frame(height: small ? 43 : look == .black ? 47 : 49)
+        .padding(.vertical, 7)
         .background(look.card, in: RoundedRectangle(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(look.line, lineWidth: look.border))
         .accessibilityElement(children: .ignore)

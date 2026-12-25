@@ -102,6 +102,9 @@ public struct Pack: Codable, Equatable, Sendable {
         public var swaps: [Choice]?
         /// True when the slot holds another exercise than the program's.
         public var swapped: Bool?
+        /// The note Sergio typed for this exercise on the iPhone. Nil with none, and from an older phone app. `note`
+        /// is the program's words.
+        public var myNote: String?
     }
 
     /// One thing to swap to: the slot as the phone would fill it right after that swap.
@@ -115,6 +118,8 @@ public struct Pack: Codable, Equatable, Sendable {
         public var warmups: [Exercise.Warmup]
         /// The one the program has in that slot.
         public var original: Bool?
+        /// Its own note: a note stays with the exercise, not the slot.
+        public var myNote: String?
     }
 
     public var format: String
@@ -137,4 +142,17 @@ public struct Pack: Codable, Equatable, Sendable {
     public var dropBefore: Int64
     /// Sleep, Ready and Load. Nil from an older phone app, and before Apple Health was read.
     public var body: PackBody?
+}
+
+extension Pack.Exercise {
+    /// Sergio's note, whole, as the note screen shows it. Nil with nothing to read.
+    public var yourNote: String? {
+        let words = myNote?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return words.isEmpty ? nil : words
+    }
+
+    /// The same on the one line it has under the exercise name.
+    public var yourNoteLine: String? {
+        yourNote?.split(whereSeparator: \.isNewline).joined(separator: " ")
+    }
 }

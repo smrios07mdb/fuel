@@ -29,6 +29,8 @@ struct SetScreen: View {
     var overview: (() -> Void)?
     /// A tap on the words: they can be longer than their place here.
     let words: () -> Void
+    /// A tap on his note. A set being changed shows none.
+    var openNote: () -> Void = {}
     /// The weight in kg and the reps. Nil is blank.
     let save: (Double?, Double?) -> Void
     var undo: (() -> Void)?
@@ -51,28 +53,32 @@ struct SetScreen: View {
             let start = Dialed.Start(step: step, weight: dials.weight.start, reps: dials.reps.start)
             let partner = changing ? nil : training.partner(of: step)
             let swapped = !changing && exercise.swapped == true
+            let mine = changing ? nil : exercise.yourNoteLine
+            // With his note above them the boxes are the small ones, as with long words.
+            let small = tall || mine != nil
             VStack(alignment: .leading, spacing: 0) {
                 TopRow(label: label(exercise))
                 VStack(alignment: .leading, spacing: 0) {
                     VStack(alignment: .leading, spacing: 0) {
                         title(exercise.name, swapped: swapped)
-                        secondLine(underTitle(exercise, partner: partner), swapped: swapped)
+                        if let mine { noteRow(mine) }
+                        secondLine(underTitle(exercise, partner: partner), swapped: swapped, short: mine != nil)
                             .padding(.top, 1)
                     }
                     // No `frame(minHeight:)` on these two texts: it measures a second line as none.
                     .onGeometryChange(for: Bool.self) { $0.size.height > 48 } action: { tall = $0 }
-                    .padding(.top, tall ? 2 : 8)
+                    .padding(.top, small ? 2 : 8)
                     .padding(.horizontal, 16)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
                     .onTapGesture(perform: words)
                     SetBars(states: bars(exercise))
-                        .padding(.horizontal, 24).padding(.top, tall ? 4 : 6)
+                        .padding(.horizontal, 24).padding(.top, small ? 4 : 6)
                     HStack(spacing: 7) {
-                        box(.weight, session.unit.uppercased(), weight, dials.weight, before.weight, $weightClicks)
-                        box(.reps, "REPS", reps, dials.reps, before.reps, $repsClicks)
+                        box(.weight, session.unit.uppercased(), weight, dials.weight, before.weight, $weightClicks, small: small)
+                        box(.reps, "REPS", reps, dials.reps, before.reps, $repsClicks, small: small)
                     }
-                    .padding(.horizontal, Screen.side).padding(.top, tall ? 4 : 6)
+                    .padding(.horizontal, Screen.side).padding(.top, small ? 4 : 6)
                     // As many lines as there is room for. A tap shows the rest.
                     ViewThatFits(in: .vertical) {
                         if swapped {
@@ -133,12 +139,35 @@ struct SetScreen: View {
         }
     }
 
+    /// His note, on one line under the name. A tap shows it whole. The row is 28 high, and its tap reaches 44.
+    private func noteRow(_ words: String) -> some View {
+        Button(action: openNote) {
+            HStack(spacing: 6) {
+                Image(systemName: "pencil").font(.system(size: 14, weight: .bold)).accessibilityHidden(true)
+                Text(words).font(Type.sans(16)).lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(look.text)
+            .frame(height: 28)
+            .contentShape(Rectangle().inset(by: -8))
+        }
+        .buttonStyle(.plain)
+        .zIndex(1)
+        .accessibilityLabel("Your note: \(words)")
+    }
+
     /// Under the name: the last time or what follows, and "SWAPPED" beside it, or under it when there is no room.
+    /// `short` keeps it to one line, under his note.
     @ViewBuilder
-    private func secondLine(_ words: String, swapped: Bool) -> some View {
+    private func secondLine(_ words: String, swapped: Bool, short: Bool) -> some View {
         let text = Text(words).font(Type.sans(12)).foregroundStyle(look.muted)
         if swapped && words.isEmpty {
             SwappedChip()
+        } else if swapped && short {
+            HStack(spacing: 5) {
+                text.lineLimit(1).truncationMode(.middle)
+                SwappedChip()
+            }
         } else if swapped {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 5) {
@@ -152,7 +181,7 @@ struct SetScreen: View {
             }
         } else {
             // Cut in the middle: "no rest" at the end stays.
-            text.lineLimit(2).truncationMode(.middle)
+            text.lineLimit(short ? 1 : 2).truncationMode(.middle)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -235,7 +264,8 @@ struct SetScreen: View {
 
     /// `turned` is what the dial had before these clicks: the crown stops that much sooner or later.
     private func box(
-        _ which: Box, _ name: String, _ value: Double?, _ dial: Dial, _ turned: Int, _ clicks: Binding<Double>
+        _ which: Box, _ name: String, _ value: Double?, _ dial: Dial, _ turned: Int, _ clicks: Binding<Double>,
+        small: Bool
     ) -> some View {
         let lowest = Double(dial.lowest - turned)
         let on = chosen == which
@@ -252,7 +282,7 @@ struct SetScreen: View {
                 .padding(.horizontal, 8)
         }
         .frame(maxWidth: .infinity)
-        .frame(height: tall ? 62 : 75)
+        .frame(height: small ? 62 : 75)
         .background(lime ? .lime : look.card, in: shape)
         .overlay(shape.strokeBorder(on && look == .black ? Color.lime : look.line, lineWidth: on ? 2 : 1))
         .overlay(alignment: .trailing) {
