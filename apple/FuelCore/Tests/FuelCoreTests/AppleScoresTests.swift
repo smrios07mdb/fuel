@@ -77,7 +77,8 @@ private func withPair(_ body: (Pair) throws -> Void) throws {
         let at = Date(timeIntervalSince1970: 1_893_502_800)
         let made = [
             Entry.apple(
-                7, marks: .init(activity: .lowering, sleep: .raising), sleepScore: 88, ours: mine, at: at, timeZone: utc, id: "p1"),
+                7, marks: .init(activity: .lowering, vitals: .notShown, sleep: .raising), sleepScore: 88, ours: mine, at: at,
+                timeZone: utc, id: "p1"),
             back("p2", "p1", at: at + 60),
         ]
         let written = try made.map { try #require(JSONSerialization.jsonObject(with: $0.data()) as? NSDictionary) }
@@ -96,9 +97,32 @@ private func withPair(_ body: (Pair) throws -> Void) throws {
     }
 
     @Test func theMarksGoRoundAndNoneIsLeftOut() {
-        #expect([nil, .raising, .lowering].map(AppleMarks.Mark.after) == [.raising, .lowering, nil])
-        #expect([nil, .raising, .lowering].map(AppleMarks.Mark.word) == ["Not shown", "Raising", "Lowering"])
+        let all: [AppleMarks.Mark?] = [nil, .raising, .lowering, .notShown]
+        #expect(all.map(AppleMarks.Mark.after) == [.raising, .lowering, .notShown, nil])
+        #expect(all.map(AppleMarks.Mark.word) == ["Add", "Raising", "Lowering", "Not shown"])
         #expect(Entry.apple(5, ours: nil).marks == nil && Entry.apple(5, ours: nil).sleepScore == nil)
+    }
+
+    /// Else a fit reads answers he never gave.
+    @Test func aSkippedMarkIsKeptApartFromOneAppleDoesNotShow() throws {
+        try withPair { pair in
+            let none = AppleMarks(activity: .notShown, vitals: .notShown, sleep: .notShown)
+            for (id, marks) in [("r1", AppleMarks()), ("r2", none), ("r3", .init(vitals: .notShown))] {
+                try pair.watch.log(.apple(6, marks: marks, ours: nil, at: noon, timeZone: utc, id: id))
+            }
+            for data in pair.sent() { try pair.inbox.receive(data) }
+            try pair.scores.take(from: pair.inbox, now: noon)
+            let kept = try pair.scores.scores()
+            func marks(_ id: String) throws -> NSDictionary? {
+                let one = try #require(kept.first { $0.id == id })
+                let object = try #require(JSONSerialization.jsonObject(with: one.data()) as? NSDictionary)
+                return object["marks"] as? NSDictionary
+            }
+            #expect(try marks("r1") == nil)
+            #expect(try marks("r2") == ["activity": "notShown", "vitals": "notShown", "sleep": "notShown"])
+            #expect(try marks("r3") == ["vitals": "notShown"])
+            #expect(AppleScores.summary(kept).twoLowering == 0)
+        }
     }
 
     @Test func ourSideIsTheLiveNumberWithItsPartsElseTheMorningOne() throws {

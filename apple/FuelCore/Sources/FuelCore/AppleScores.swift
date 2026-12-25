@@ -1,20 +1,30 @@
 import Foundation
 
-/// What Apple's Readiness says beside its number, for each of the three things it is made of. Nil is not shown there.
+/// What Apple's Readiness says beside its number, for each of the three things it is made of. Nil is one
+/// he did not answer, which says nothing about what Apple showed.
 public struct AppleMarks: Codable, Equatable, Sendable {
     public enum Mark: String, Codable, Equatable, Sendable {
-        case raising, lowering
+        /// `notShown` is his answer that Apple does not list it.
+        case raising, lowering, notShown
 
-        /// What a tap makes of it: through the two and back to none.
+        /// What a tap makes of it: through the three and back to no answer.
         public static func after(_ mark: Mark?) -> Mark? {
             switch mark {
             case nil: .raising
             case .raising: .lowering
-            case .lowering: nil
+            case .lowering: .notShown
+            case .notShown: nil
             }
         }
 
-        public static func word(_ mark: Mark?) -> String { mark?.rawValue.capitalized ?? "Not shown" }
+        public static func word(_ mark: Mark?) -> String {
+            switch mark {
+            case nil: "Add"
+            case .raising: "Raising"
+            case .lowering: "Lowering"
+            case .notShown: "Not shown"
+            }
+        }
     }
 
     public var activity, vitals, sleep: Mark?

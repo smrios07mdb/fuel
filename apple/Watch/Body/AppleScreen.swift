@@ -141,7 +141,7 @@ struct AppleScreen: View {
     private func edge(_ mine: Bool) -> Color { mine && look == .black ? .lime : look.line }
     private func width(_ mine: Bool) -> CGFloat { look == .light ? 2 : mine ? 3 : 1 }
 
-    /// One of Apple's three marks. A tap goes through the two and back to not shown.
+    /// One of Apple's three marks. A tap goes through the three answers and back to none.
     private func mark(_ name: String, _ which: WritableKeyPath<AppleMarks, AppleMarks.Mark?>) -> some View {
         let mark = marks[keyPath: which]
         let word = AppleMarks.Mark.word(mark)
@@ -153,8 +153,8 @@ struct AppleScreen: View {
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
-        .accessibilityLabel(name)
-        .accessibilityValue(word)
+        .accessibilityLabel("\(name), optional")
+        .accessibilityValue(mark == nil ? "Not set" : word)
     }
 
     /// Apple's sleep score, 0 to 100. Passing over it takes nothing. A tap while it has the crown takes the number away.
