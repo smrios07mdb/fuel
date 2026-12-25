@@ -6187,6 +6187,7 @@ test('the Sleep page holds no bedtime pattern against Sleep, and keeps the cut-o
   assert.match(why, /It is part of the score, under On time\./);
   const gaps = [...why.matchAll(/Sleep (\d+) (?:higher|lower)/g)].map(m => +m[1]);
   assert.ok(gaps.length && gaps.every(gap => gap >= scoreRules().habits.leastGap), String(gaps));
+});
 
 // ---------- warm-up sets with their own weight and reps ----------
 const warmEntry = (id, day, time, rest = {}, warmup = 0, exercise = 'wobble-press') => ({ ...entryOf(id, day, time, 'warmup',
