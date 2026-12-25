@@ -1,8 +1,8 @@
 import FuelCore
 import SwiftUI
 
-/// Load in a circle with today's aim outside it, Sleep and Ready beside it, the band's block and the two readings
-/// (`docs/today-health.md`, "Watch", and `docs/body.md`, "Watch").
+/// Sleep, Tor as the ATP score and Load in one row, the band's block and the two readings (`docs/body.md`, "Watch",
+/// and `wbody` in `docs/tor-everywhere/source/gen.py`).
 struct BodyPage: View {
     @Environment(\.look) private var look
     let model: WatchModel
@@ -13,12 +13,11 @@ struct BodyPage: View {
 
     var body: some View {
         // Drawn again each minute, so that yesterday's scores dim at midnight with nothing from the phone.
-        TimelineView(.everyMinute) { time in
+        TimelineView(.everyMinute) { _ in
             if let watch = model.watch, let pack = watch.pack {
                 screen(
-                    BodyFace(pack.body, at: .now), HRVFace(model.hrv, usual: pack.body?.rmssd, at: .now),
-                    now: model.ready.flatMap { $0.day == Day.name(time.date) ? $0.words : nil },
-                    needsUpdate: watch.needsUpdate)
+                    BodyFace(pack.body, live: model.ready, at: .now),
+                    HRVFace(model.hrv, usual: pack.body?.rmssd, at: .now), needsUpdate: watch.needsUpdate)
             } else {
                 NoPack(model: model)
             }
@@ -28,23 +27,25 @@ struct BodyPage: View {
         }
     }
 
-    /// `now` is the line with the live ATP. The numbers and the block are the morning one's.
-    private func screen(_ face: BodyFace, _ hrv: HRVFace, now: String?, needsUpdate: Bool) -> some View {
+    /// Tor and the block show the live ATP, as the face does. The Load aim is the morning's.
+    private func screen(_ face: BodyFace, _ hrv: HRVFace, needsUpdate: Bool) -> some View {
         VStack(spacing: 0) {
             TopRow(label: "Body")
-            // The circle and the block are on screen at once. It scrolls to the readings and the last row.
+            // The row and the block are on screen at once. It scrolls to the readings and the last row.
             ScrollView {
                 VStack(spacing: 0) {
-                    HStack(spacing: 8) {
-                        loadCircle(face)
-                        VStack(alignment: .leading, spacing: 6) {
-                            beside("Sleep", face.sleep, face.sleepWords)
-                            beside(BodyScores.name, face.ready, face.readyWords)
+                    HStack(spacing: 0) {
+                        score("Sleep", face.sleepWords) { ScoreDial(dial: face.sleep) }
+                        Spacer(minLength: 0)
+                        score(BodyScores.name, face.readyWords) {
+                            TorPart(tor: Tor(face), full: true, ground: look == .light ? .light : .black)
+                                .frame(width: 59, height: 59)
                         }
                         Spacer(minLength: 0)
+                        score("Load", face.loadWords) { ScoreDial(dial: face.load, aim: face.loadAim) }
                     }
                     .padding(.horizontal, Screen.side)
-                    .padding(.top, 6)
+                    .padding(.top, 7)
                     loadLine(face)
                     // Above the block and the readings, so that it shows as the screen opens.
                     if !needsUpdate, let warning = face.warning {
@@ -60,7 +61,7 @@ struct BodyPage: View {
                     block(
                         needsUpdate ? .init(title: "Update mTOR", line: "Update mTOR on your watch.") : face.block,
                         needsUpdate ? nil : face.band?.colour, trend: needsUpdate ? nil : face.trend,
-                        now: needsUpdate ? nil : now,
+                        morning: needsUpdate ? nil : face.morningSays,
                         // Already said over the block.
                         saysAim: !needsUpdate && face.aimSays != nil)
                         .padding(.top, 8)
@@ -81,45 +82,12 @@ struct BodyPage: View {
         }
     }
 
-    /// Today's Load in its ring, with the day's aim as a lime bracket outside it: `ring` in
-    /// `docs/today-health/source/gen.py`. No aim, no bracket.
-    private func loadCircle(_ face: BodyFace) -> some View {
-        // In a circle of 112: the ring's middle is 41 out, and the bracket's 52.5.
-        let ring = Circle().inset(by: 15)
-        return ZStack {
-            ring.stroke(look.line, lineWidth: 14)
-            ring.stroke(look == .black ? look.card : .violetTint, lineWidth: 10)
-            ring.trim(from: 0, to: face.load.part)
-                .stroke(face.load.old ? Color.dim : .pink, lineWidth: 10)
-                .rotationEffect(.degrees(-90))
-            if let aim = face.loadAim {
-                let bracket = Circle().inset(by: 3.5).trim(from: aim.lowerBound, to: aim.upperBound)
-                bracket.stroke(Color.ink, style: StrokeStyle(lineWidth: 8, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                bracket.stroke(Color.lime, style: StrokeStyle(lineWidth: 4, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-            }
-            Text(face.load.text).display(30)
-                .foregroundStyle(face.load.old ? look.old : look.text)
-                .lineLimit(1).minimumScaleFactor(0.6)
-                .frame(width: 66)
-        }
-        .frame(width: 112, height: 112)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(face.loadWords)
-    }
-
-    /// Sleep or Ready, beside the circle. An old one is dimmed, and no number has no unit.
-    private func beside(_ name: String, _ dial: BodyFace.Dial, _ words: String) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+    /// Sleep, ATP or Load, about 60 wide, with its name under it.
+    private func score(_ name: String, _ words: String, @ViewBuilder drawing: () -> some View) -> some View {
+        VStack(spacing: 2) {
+            drawing().frame(width: 60, height: 60)
             Text(name).font(Type.sans(14)).foregroundStyle(look.muted)
-            HStack(alignment: .firstTextBaseline, spacing: 1) {
-                Text(dial.text).display(22)
-                if dial != .unknown { Text("%").font(Type.sans(14, .bold)) }
-            }
-            .foregroundStyle(dial.old ? look.old : look.text)
         }
-        .lineLimit(1)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(words)
     }
@@ -162,7 +130,7 @@ struct BodyPage: View {
 
     /// In the band's colour, with its word and which way heart rate variability has gone. A plain card when there is
     /// no Ready today. `saysAim` leaves out the line with the Load range.
-    private func block(_ words: BodyFace.Block, _ colour: Color?, trend: String?, now: String?, saysAim: Bool)
+    private func block(_ words: BodyFace.Block, _ colour: Color?, trend: String?, morning: String?, saysAim: Bool)
         -> some View
     {
         let title = Text(words.title).display(17).foregroundStyle(colour == nil ? look.text : .ink)
@@ -190,8 +158,8 @@ struct BodyPage: View {
                     .foregroundStyle(colour == nil ? look.muted : .inkOnColour)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if let now {
-                Text(now).font(Type.sans(14, .bold)).allowsTightening(true)
+            if let morning {
+                Text(morning).font(Type.sans(14, .bold))
                     .foregroundStyle(colour == nil ? look.text : .ink)
                     .fixedSize(horizontal: false, vertical: true)
             }
