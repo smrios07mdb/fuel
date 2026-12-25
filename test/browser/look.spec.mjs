@@ -79,13 +79,17 @@ const audit = (page, root) => page.evaluate(root => {
     if (!text || el.closest('option') || !seen(el)) continue;
     const s = getComputedStyle(el), svg = el instanceof SVGElement;
     const fg = svg ? s.fill : el.matches('input,textarea') && !el.value ? getComputedStyle(el, '::placeholder').color : s.color;
-    // Tor's number lies on Tor's own body, and grows with Tor: it is a drawing, not one of the six sizes
-    const tor = el.closest('svg.tor');
-    const bg = tor ? getComputedStyle(tor.querySelector('.blob')).fill : ground(el), a = light(rgb(fg)), b = light(rgb(bg));
+    // The number in a drawing grows with it, so it is not one of the six sizes. Tor's lies on Tor's own body, and one
+    // with an outline on that
+    const tor = el.closest('svg.tor'), drawing = tor || el.closest('svg.bit');
+    const bg = tor ? getComputedStyle(tor.querySelector('.blob')).fill : svg && s.stroke !== 'none' ? s.stroke : ground(el);
+    const a = light(rgb(fg)), b = light(rgb(bg));
     const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
     if (ratio < 4.5) out.push(`"${text.slice(0, 40)}" reads at ${ratio.toFixed(2)} to 1 (${fg} on ${bg})`);
-    const size = parseFloat(s.fontSize) * (tor ? tor.getBoundingClientRect().width / tor.viewBox.baseVal.width : 1);
-    if (tor ? size < 16 : ![12, 14, 16, 20, 28, 40].includes(size)) out.push(`"${text.slice(0, 40)}" is ${size}px`);
+    const size = parseFloat(s.fontSize) * (drawing ? drawing.getBoundingClientRect().width / drawing.viewBox.baseVal.width : 1);
+    // the three small ones beside "Change every day" are a picture of the looks, which its words name
+    if (el.closest('.lthumb.all')) continue;
+    if (drawing ? size < (el.closest('.lthumb') ? 12 : 16) : ![12, 14, 16, 20, 28, 40].includes(size)) out.push(`"${text.slice(0, 40)}" is ${size}px`);
     if (el.getBoundingClientRect().right > innerWidth + 0.5) out.push(`"${text.slice(0, 40)}" runs off the screen`);
   }
   for (const el of box.querySelectorAll('button,input:not([type=file]),select,textarea,summary')) {
@@ -294,6 +298,15 @@ test('Today, Ready opened and their states can be read and fit', async ({ contex
     await page.evaluate(() => A.tab({ t: 'settings' }));
     await expect(page.getByRole('heading', { name: 'Things to check' })).toBeVisible();
     await check(page, 'Settings with things to check');
+    for (const choice of ['muscle', 'pulse', 'bundle']) {
+      await page.evaluate(choice => { S.settings.loadLook = { choice, at: 1 }; A.tab({ t: 'today' }); }, choice);
+      for (const [name, day] of [['a full day', bodyDay], ['no readings', emptyDay]]) {
+        await answer(day('2030-01-15'));
+        await check(page, `Today, the ${choice} look, ${name}, ${width} wide`);
+      }
+    }
+    await page.evaluate(() => { A.tab({ t: 'settings' }); A.sp({ p: 'look' }); });
+    await check(page, `Settings, Load look, ${width} wide`);
   }
 });
 
