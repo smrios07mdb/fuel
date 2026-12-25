@@ -16,8 +16,9 @@ concurrency:
 
 jobs:
   build:
-    # GitHub's own Mac, never a self-hosted one: the repository is public.
-    runs-on: macos-26
+    # GitHub's own Mac, never a self-hosted one: the repository is public. It has Xcode 27: Xcode 26 builds an app
+    # that crashes at open. Keep it the same as the upload job's in testflight.yml.
+    runs-on: xcode-27
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
@@ -25,6 +26,8 @@ jobs:
           persist-credentials: false
       - run: brew install xcodegen
       - run: swift test --package-path apple/FuelCore
+      # Again as the app is built, optimized: only there did Xcode 26 get the Load wrong.
+      - run: swift test -c release -Xswiftc -enable-testing --package-path apple/FuelCore
       - run: bash apple/install_test.sh
       - run: xcodegen generate --spec apple/project.yml
       # Unsigned, so no Apple account is needed.

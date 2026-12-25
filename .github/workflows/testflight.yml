@@ -37,7 +37,8 @@ jobs:
   upload:
     needs: [test, browser, apple]
     if: github.repository == 'smrios07mdb/fuel' && github.ref == 'refs/heads/main'
-    runs-on: macos-26
+    # The same Mac as in apple.yml, so what was tested is what is sent.
+    runs-on: xcode-27
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
