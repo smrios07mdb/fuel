@@ -14,6 +14,8 @@ Every meal, exercise and number in the pictures is made up.
 
 **Sleep is a mitochondrion, and Load has three looks, in place of their circles.** Sergio chose the mitochondrion on Dec 25, 2026 at 9:58 AM Eastern ("F. The textbook bean"). The ask for Load, "with the 3 options in settings", came the same morning. "Sleep is a mitochondrion" and "Load has three looks" below have the rules. They are built on Today in the iPhone app, with the Settings row ("As built" under "The circles"). The iPhone widgets and the watch still show circles. Every picture made before, the ones with Tor too, shows the two circles.
 
+**Load is a heart, with its number inside.** Sergio chose this on Dec 25, 2026 at 1:19 PM Eastern ("Do the heart and the over limit should be red"), and at 1:41 PM that it replaces the three looks and their setting. "Load is a heart" below has the rules. It is not built yet: until it is, the screens show the three looks. Pictures made before still show the muscle, the pulse and the bundle, or circles. For Load, the heart wins over them.
+
 ## What this changes in the other design files
 
 Where this file and an older one disagree, this file is right.
@@ -58,7 +60,7 @@ These apply to every screen, old and new.
 
 From top to bottom:
 
-1. **The cell.** The violet card has a slightly uneven wall and a dotted membrane just inside it. In it: Sleep as a mitochondrion, Tor with the ATP score, Load in one of its three looks, one message, one line under it, and at most one lime button.
+1. **The cell.** The violet card has a slightly uneven wall and a dotted membrane just inside it. In it: Sleep as a mitochondrion, Tor with the ATP score, Load as a heart, one message, one line under it, and at most one lime button.
 2. **My day.** One row for each thing the body did: sleep, walks, workouts. Today's planned workout, while not done, is a row with a dashed line above it and the chip "Not done yet".
 3. **Health today.** Six readings as small cells, two across: heart rate variability, resting heart rate, breathing rate, sleep on time, steps, burn. Each has its icon, its number with the unit, and a chip that says how far it is from the usual. "Edit" chooses which readings show.
 4. Two rows: "This week" and "How ATP is worked out".
@@ -74,10 +76,10 @@ The gear carries a count when something needs a look (a day left open, Apple Hea
 There are no circles any more: each score is a piece of a cell, and the next three parts have their rules. Where a rule here or in another file still says "circle" for Sleep or Load, it means the drawing.
 
 - Sleep fills to its score out of 100, and Load to its score out of 21. The older pictures draw Load out of 10.
-- The aim is the "Load to aim for" range in `docs/body.md`. Each Load look marks it in lime, and the words "aim 11.5 to 14.5" stand under it. With under 7 days of Load there is no mark and no aim line.
+- The aim is the "Load to aim for" range in `docs/body.md`. The heart marks it in lime, and the words "aim 11.5–14.5" stand under it, with a short dash as in the widgets, because "aim 11.5 to 14.5" nearly reaches the edge of the card. An aim from nothing reads "aim 0–10.5", not "aim under 10.5". With under 7 days of Load there is no mark and no aim line. The dash comes with the heart.
 - All three drawings are 96 wide on Today, on one line, in a row 104 high.
 - The second line under each: hours slept, the ATP word (Go, Ease off, Rest), the aim.
-- VoiceOver says the same words as before, and a tap does what it did on the circle.
+- VoiceOver says the same words as before, "to" in the aim included, and a tap does what it did on the circle.
 
 As built, on made-up data:
 
@@ -132,7 +134,30 @@ The cell's power plant, drawn as a biology book draws it, so that it is recognis
 - In one colour, on a tinted or clear Home Screen: lit is white at 85%, unlit at 22%, and the outline of the number is a gap.
 - Sleep has one look. The Sleep icon (the cells that carry a reading's name) does not change.
 
+### Load is a heart
+
+![The heart through a day, in the aim, over it and on a Rest day](cell-looks/6-heart.png)
+
+![The heart on the watch, on the large widget and in one colour](cell-looks/7-heart-small.png)
+
+Load is counted from heart rate, so it is the organ that does the work. Like the Sleep bean and Tor, it is one solid shape with its number inside. `heart` in `cell-looks/source/heart.py` holds the shapes, in a box of 56, with the colours for each ground (`GROUND` and `OLD`). It is the same heart on the iPhone, its widgets, the watch's Body screen and the round watch face part.
+
+- **Pink rises from the foot as Load grows.** The foot of the heart is 0 and the top of its body is 21. The two vessels stand above that and never fill. The heart is tilted 8 degrees, but the edge of the pink is level.
+- **What is over the aim is red**: the coral of Tor on Rest (#FF6B5E), from the top of the aim up to Load. Pink stays below it.
+- **Today's aim is two lime marks on the wall**, from its low end to its high end, with an ink line round them. An aim from nothing is one mark round the foot. Load and the aim are compared as they show, with one decimal. With no aim there are no marks and no red.
+- The number is the exact Load with one decimal, white with an ink outline. On every ground what is not done, the crease and the line round the heart have the bean's colours. On black there is no line round it.
+- With no score: the unlit heart, two dashes, no marks.
+- An old score, which only the watch shows: the pink part is dim (#8C84B8), the number has the bean's old colours, and there are no marks and no red.
+- In one colour, on a tinted or clear Home Screen and on a face set to one colour: lit is white at 85%, unlit at 22%, the marks are white, and the outline of the number is a gap. Red cannot show there, so the part over the aim is solid white above a thin gap at the top of the aim.
+- The Load icon, the striped muscle fibre beside Load's name, does not change.
+
+**The setting "Load look" goes away**, on the iPhone and on the watch, and so does the look of the day. A pick saved by an older version must never be an error: `docs/watch-sync.md`, "The Load look", has the rules.
+
+**The Lock Screen gets a Load circle** beside Tor's: `docs/widgets.md`.
+
 ### Load has three looks
+
+The heart replaces all of this part. It stays here only until the heart is built on the iPhone, the widgets and the watch. The last of those builds removes it.
 
 ![Load in every state](cell-looks/2-load.png)
 
@@ -300,7 +325,7 @@ Light look. These go with the simpler workout flows Sergio liked on Dec 24.
 
 - The set screen shows the note under the exercise name. A tap opens it.
 - The note screen shows the whole note and "Change it on the iPhone."
-- Body shows Sleep, Tor and Load in one row ([picture](cell-looks/5-watch-and-widget.png)), and "Load 3.4. Aim 11.5 to 14.5." Sleep is the mitochondrion, and Load has the look of the day, or the one chosen in Settings. Tor shows the live ATP, as on the watch face (`docs/body.md`, "Watch"). This replaces the large Load circle with Sleep and ATP as text beside it.
+- Body shows Sleep, Tor and Load in one row ([picture](cell-looks/5-watch-and-widget.png)), and "Load 3.4. Aim 11.5 to 14.5." Sleep is the mitochondrion, and Load is the heart, which that picture does not show yet ([the heart there](cell-looks/7-heart-small.png)). Tor shows the live ATP, as on the watch face (`docs/body.md`, "Watch"). This replaces the large Load circle with Sleep and ATP as text beside it.
 
 Before Apple Health is connected on the iPhone, the watch gets no scores. The pack's `off` mark now means just that: Apple Health is not connected. The watch then says "No scores yet" and "Connect Apple Health on your iPhone." These replace "Scores are off" and "Turn on Show Body on your iPhone." in `BodyFace.swift`, and change when the Show Body switch goes.
 
@@ -335,7 +360,7 @@ The iPhone app is still for iPhone only and upright, so an iPad shows it as a sm
 
 He approved the pictures as a whole. Ask before building anything here that turns out to matter:
 
-- that "Load look" starts on Change every day, and that one choice counts for the iPhone, the widgets and the watch. Sergio was told both on Dec 25, 2026;
+- how the heart looks with an old score, which follows the Sleep bean;
 - which six readings show first on Today;
 - what Today and the watch say and show when a score is missing;
 - that the "things to check" line is now a count on the gear;

@@ -68,11 +68,20 @@ A pack is made after each save that worked, and only from data that opened. A bu
 
 ### Today's Load aim in the pack
 The aim is `from` and `to` of `body.ready` ("Body in the pack" below). They have travelled since the first Body pack, so there is no second field for it: two fields for one range could disagree.
-- It is today's aim only when `ready.day` is today. Then the Body screen marks it on the Load drawing, in the way of each look (`docs/body.md`, "Watch"), and says it in words. Until the looks are built there, it is a lime bracket outside the Load ring. An earlier day's aim is not shown.
+- It is today's aim only when `ready.day` is today. Then the Body screen marks it on the Load drawing (`docs/body.md`, "Watch"), and says it in words. Until the looks are built there, it is a lime bracket outside the Load ring. An earlier day's aim is not shown.
 - No `to` means no aim: too few days of Load. The watch then marks no aim and says none. No `from`, or 0, means the range starts at nothing: "Aim under 8."
 - A pack with no `loadTop` is from an older iPhone app, and its `from` and `to` run to 10.
 
 ### The Load look
+**This choice is going away.** On Dec 25, 2026 Sergio chose one drawing for Load, the heart (`docs/today-health.md`, "Load is a heart"). The rules under "Until then" hold for a part until the heart is built there. After that, these do:
+
+- **A saved pick is never an error.** The page opens data, a snapshot or a backup with any `loadLook` in its settings: a known word, an unknown one, or something damaged. It ignores it, drops it, and writes none in a new backup.
+- New packs and new copies for the widgets have no `loadLook`. A new watch app and new widgets ignore one from an older iPhone app. An older watch app that gets a pack without it goes on with its own choice.
+- **The kind `look` is known**, on the phone and on the watch, at version 2, also after the choice is gone. The page's `ENTRY_KINDS` and `Entry.swift` do not have it yet: the watch build of the three looks adds it to both. The heart's builds keep it, and add it where it is still missing. An older watch app can still send one, and one can still wait on the watch or in the phone's inbox after the update. The page changes nothing, records the id in `synced` and confirms it, so that it never waits for ever. The watch must still be able to read a waiting one, or it could not read the entries kept beside it. No app makes a new one.
+- `load-look.txt` on the watch is no longer read or written.
+
+**Until then:**
+
 One choice for the iPhone, its widgets and the watch, changed on either device (`docs/today-health.md`, "Load has three looks"). Built so far: the page keeps the pick, draws Today by it and puts it in every pack, and the large iPhone widget draws Load by it. The watch does not read it yet, and sends no pick.
 
 - The page keeps it in its settings as `loadLook: {choice, at}`: `choice` is "daily", "muscle", "pulse" or "bundle", the words `LoadChoice` has, and `at` is when it was picked, milliseconds since 1970. Until a pick there is none, which means "daily".
