@@ -59,6 +59,15 @@ async function everyNumber(page) {
   return out;
 }
 
+test('on a Custom goal, the note under Goal points up to the kcal field', async ({ context }) => {
+  const page = await setUpPhone(context);
+  await settings(page);
+  const note = page.getByText('Your target is the kcal you type above.');
+  await expect(note).toBeVisible();
+  const field = await page.getByLabel('Kcal', { exact: true }).boundingBox();
+  expect(field.y).toBeLessThan((await note.boundingBox()).y);
+});
+
 test('off at first, and then no number changes, whatever is marked or ticked', async ({ context }) => {
   const page = await setUpPhone(context);
   await fill(page, TUE);
@@ -164,7 +173,7 @@ test('each day of the week is set against its own target, on Progress and in the
   const eaten = await page.evaluate(day => dayKcal(day), MON);
   await expect(page.locator(`.dayline[data-k="${MON}"] .of`)).toContainText('of 2,900');
   await expect(page.locator('#leadp')).toContainText(`${Math.abs(Math.round(eaten - 2900)).toLocaleString('en-US')} kcal`);
-  await expect(page.locator(`.dayline[data-k="${MON}"] .wd small`)).toHaveText('TRAINING');
+  await expect(page.locator(`.dayline[data-k="${MON}"] .wd small`)).toHaveText('Training');
   const copied = await page.evaluate(() => weekText(ui.week));
   expect(copied).toContain('target 2,600 kcal');
   expect(copied).toContain('training days 2,900 kcal, C 366 g');

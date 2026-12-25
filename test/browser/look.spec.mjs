@@ -300,13 +300,13 @@ const faces = page => page.evaluate(async () => {
   await Promise.all(all.map(f => f.load().catch(() => {})));
   return all.map(f => `${f.family.replaceAll('"', '')} ${f.weight} ${f.status}`).sort();
 });
-const FACES = ['Bricolage Grotesque 800 loaded', 'DM Mono 400 loaded', 'DM Mono 500 loaded',
+const FACES = ['Bricolage Grotesque 800 loaded',
   'DM Sans 400 loaded', 'DM Sans 500 loaded', 'DM Sans 700 loaded'];
 
 test('with the phone set to dark, the app looks the same', async ({ context }) => {
   const page = await phone(context);
-  // A face is fetched when text first needs it, and a stand-in is drawn until it arrives. The sheet is the first
-  // to need DM Mono, so its two pictures could differ by chance. Every face is loaded before the first picture.
+  // A face is fetched when text first needs it, and a stand-in is drawn until it arrives, so the two pictures of a
+  // screen could differ by chance. Every face is loaded before the first picture.
   expect(await faces(page)).toEqual(FACES);
   for (const open of [() => {}, () => openWeigh('2030-01-15')]) {
     await page.evaluate(open);

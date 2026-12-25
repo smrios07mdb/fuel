@@ -851,10 +851,10 @@ test('the app carries the tokens in docs/look.md, and only they hold colours', (
 
 test('every font the app uses is cached for offline use and has its licence', () => {
   const fonts = [...html.matchAll(/url\((fonts\/[^)]+\.woff2)\)/g)].map(m => m[1]);
-  assert.equal(fonts.length, 6);
+  assert.equal(fonts.length, 4);
   const sw = read('sw.js');
   for (const f of fonts) assert.ok(sw.includes(`'${f}'`), `${f} is not in sw.js`);
-  for (const family of ['bricolage-grotesque', 'dm-sans', 'dm-mono']) {
+  for (const family of ['bricolage-grotesque', 'dm-sans', 'dm-mono']) { // DM Mono: the watch app builds from fonts/
     assert.match(read(`fonts/LICENSE-${family}.txt`), /SIL Open Font License/i);
     assert.ok(sw.includes(`'fonts/LICENSE-${family}.txt'`));
   }
@@ -4847,13 +4847,13 @@ test('a tap on the ATP circle or its row opens what made it, today’s Load rang
   const { app } = await openBody();
   await app.tap('readyOpen');
   const seen = words(app.screen());
-  assert.match(seen, /ATP is how recovered your body is today, 0 to 100, named after the fuel cells run on\. 72 % GO 9 above your usual of 63\./);
+  assert.match(seen, /ATP is how recovered your body is today, 0 to 100, named after the fuel cells run on\. 72 % Go 9 above your usual of 63\./);
   assert.match(seen, /last night your usual normal range/);
   assert.match(seen, /Heart rate variability 62 ms \+7 30 90 Resting heart rate 51 bpm \+2 70 40 Sleep 84% \+1 40% 100% Breathing rate 14\.1 a minute 0 11 17/);
   assert.match(seen, /The chips are points against a usual night, which scores 68\. ATP’s usual leans to recent nights, so it can differ from the usual on Today\./);
   assert.doesNotMatch(seen, /Apple’s value for the day/);
-  assert.match(seen, /TODAY Aim for Load 11\.5 to 14\.5 0 12\.6 SO FAR 21 .* brought 11\.2\. You are inside the range, so anything more is a choice\./);
-  assert.match(seen, /TONIGHT Asleep by 10:50 PM For 7:45 of sleep before your usual 6:45 AM\. Today’s Load adds 10 minutes\./);
+  assert.match(seen, /Today Aim for Load 11\.5 to 14\.5 0 12\.6 so far 21 .* brought 11\.2\. You are inside the range, so anything more is a choice\./);
+  assert.match(seen, /Tonight Asleep by 10:50 PM For 7:45 of sleep before your usual 6:45 AM\. Today’s Load adds 10 minutes\./);
   assert.match(app.screen(), /aria-label="62 ms last night, usual 58 ms, normal range 51 ms to 66 ms"/);
   // Resting heart rate runs from 70 to 40, so lower is further right: 51 sits at 19 of the 30 steps.
   assert.match(app.screen(), /left:calc\(63\.3% - 6px\)/);
@@ -4922,14 +4922,14 @@ async function openWeek(week = bodyWeek) {
   return opened;
 }
 
-test('the week view opens from Today with its title, each value, LIFT and today in bold', async () => {
+test('the week view opens from Today with its title, each value, Lift and today in bold', async () => {
   const { app, phone, k, seen } = await openWeek();
   assert.deepEqual(phone.spans, ['week']);
-  assert.match(seen, /This week Week Month 6 months LOAD AND ATP ATP dipped after two hard days and was back by Tuesday\. /);
+  assert.match(seen, /This week Week Month 6 months Fig\. 4 Load and ATP ATP dipped after two hard days and was back by Tuesday\. /);
   const chart = app.screen().split('wkchart')[1].split('</svg>')[0];
   assert.match(words(chart.slice(chart.indexOf('>') + 1)), /8\.6 14\.8 16\.2 4\.6 6\.8 11\.1 12\.6 58 66 44 31 64 77 72/);
   assert.deepEqual([...chart.matchAll(/class="dot (\w+)"/g)].map(m => m[1]), ['lime', 'lime', 'sun', 'coral', 'lime', 'lime', 'lime']);
-  assert.equal(chart.match(/>LIFT</g).length, 4);
+  assert.equal(chart.match(/>Lift</g).length, 4);
   assert.equal(chart.match(/<polyline/g).length, 1);
   assert.match(chart, new RegExp(`class="b">[A-Z] ${+k.slice(8)}<`), 'today is bold');
   assert.match(seen, /Load go ease off rest/);
@@ -4970,7 +4970,7 @@ test('Month has a mark a day and 6 months a mark a week, and a late answer does 
 
 test('what helps and what hurts show the points on a chip and both day counts in words', async () => {
   const { app, k, seen, answer } = await openWeek();
-  assert.match(seen, /WHAT HELPS Protein target hit ATP next morning, 22 days against 8 \+9 Asleep before 11 PM ATP next morning, 19 days against 11 \+7 8,000 steps or more Sleep that night, 17 days against 13 \+4 WHAT HURTS 20 or more sets for legs ATP next morning, 6 days against 24 -11/);
+  assert.match(seen, /What helps Protein target hit ATP next morning, 22 days against 8 \+9 Asleep before 11 PM ATP next morning, 19 days against 11 \+7 8,000 steps or more Sleep that night, 17 days against 13 \+4 What hurts 20 or more sets for legs ATP next morning, 6 days against 24 -11/);
   assert.match(seen, /From your last 30 days of meals, workouts, steps and nights in mTOR and Apple Health\. A line shows only with 5 days or more on each side and a gap of 4 points or more\./);
   assert.match(app.screen(), /chip lime">\+9</);
   assert.match(app.screen(), /chip sun">-11</);
@@ -4983,7 +4983,7 @@ test('what helps and what hurts show the points on a chip and both day counts in
   const opposite = answer(bodyWeek(k, { habits: other }));
   assert.match(opposite, /Under 2,200 kcal ATP next morning, 8 days against 22\. Exactly the days without “Protein target hit”, so either could be the reason/);
   assert.doesNotMatch(opposite, /The same days as/);
-  assert.match(answer(bodyWeek(k, { habits: { ...habits, hurts: [] } })), /WHAT HURTS Nothing stands out yet\. From your last/);
+  assert.match(answer(bodyWeek(k, { habits: { ...habits, hurts: [] } })), /What hurts Nothing stands out yet\. From your last/);
 });
 
 test('with nothing to show it says how many more days are needed', async () => {

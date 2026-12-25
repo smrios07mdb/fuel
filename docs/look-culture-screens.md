@@ -1,6 +1,6 @@
 # Riptide Culture: the rest of the screens
 
-Sergio approved these on Dec 23, 2026 at 3:09 PM Eastern ("I like everything"), and chose the watch face parts later the same day. They carry the look in `docs/look-culture.md` to the screens that file did not draw. Nothing here is built yet, apart from the watch face parts.
+Sergio approved these on Dec 23, 2026 at 3:09 PM Eastern ("I like everything"), and chose the watch face parts later the same day. They carry the look in `docs/look-culture.md` to the screens that file did not draw. The phone screens and the watch face parts are built. Pictures of the phone screens as built are in `docs/look-culture/built`.
 
 Read `docs/look-culture.md` first: the idea, the pieces and the signal rules are there and are not repeated here. Every meal, exercise and number in the pictures is made up.
 

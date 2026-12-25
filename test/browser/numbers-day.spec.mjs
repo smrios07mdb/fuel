@@ -58,7 +58,7 @@ test('80,5 is 80.5 and 0,125 is 0.125', async ({ context }) => {
   expect((await stored(page)).weights[TUE]).toBeCloseTo(80.5 * 0.45359237, 3);
 
   await savedFoods(page);
-  await page.getByRole('button', { name: '+ Ingredient' }).click();
+  await page.getByRole('button', { name: 'Add ingredient' }).click();
   await page.getByLabel('Name', { exact: true }).fill('Test salt');
   await page.getByLabel('Name, e.g. egg').fill('pinch');
   await page.getByLabel('Grams each').fill('0,125');
@@ -109,7 +109,7 @@ test('a food list left open over midnight adds to the new day and says so', asyn
   await page.getByRole('button', { name: 'Add to Lunch' }).click();
   await expect(sheet(page).locator('.leftline')).toContainText('You have 2,200 kcal');
   await passMidnight(page);
-  await expect(sheet(page)).toContainText('ADD TO TODAY');
+  await expect(sheet(page)).toContainText('Add to today');
   await expect(sheet(page).locator('.leftline')).toContainText('You have 2,600 kcal'); // the new day has nothing yet
   await sheet(page).getByRole('button', { name: 'Add 300 g of Test stew' }).click();
   await expect(toast(page)).toContainText(SAVED);

@@ -223,7 +223,7 @@ test('Settings opens from the gear, and every Settings screen is there', async (
   // the website has no Today, so the gear is on Foods
   await expect(page.locator('nav').getByRole('button')).toHaveText(['Foods', '', 'Train', 'Progress']);
   await page.getByRole('button', { name: GEAR }).click();
-  for (const name of ['Targets', 'Profile', 'Training program', 'Apple Health', 'Log by chat', 'USDA food search', 'Backup']) {
+  for (const name of ['Daily targets', 'Profile', 'Training program', 'Apple Health', 'Log by chat', 'USDA food search', 'Backup']) {
     await page.locator('#app button.row', { hasText: name }).click();
     await expect(title(page)).toHaveText(name);
     await page.getByRole('button', { name: '‹ Settings' }).click();

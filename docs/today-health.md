@@ -1,6 +1,6 @@
 # Today is health, food is behind Foods
 
-Sergio approved these screens on Dec 24, 2026 at 8:44 AM Eastern ("Use these"). Today, Foods, the plus sheet and Train are built. The other screens are not yet.
+Sergio approved these screens on Dec 24, 2026 at 8:44 AM Eastern ("Use these"). Today, Foods, the plus sheet and Train are built, and so are the other phone screens, with their pictures in `docs/look-culture/built`.
 
 His words, the same morning: "Let's leave today for today and just health metrics, similar to whoop, move food for behind food. Make the cells and icons." Before that: "the app right now feels a bit too cluttered", and "do a readability and design best practices pass. Some things are hard to read."
 
