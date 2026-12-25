@@ -28,7 +28,7 @@ const audit = (page, root, sizes) => page.evaluate(([root, sizes]) => {
     const words = [...el.childNodes].filter(n => n.nodeType === 3 && n.textContent.trim());
     if (words.length && !el.closest('option')) {
       // 16 and up, but 14 for units and chips, and 12 for tab names
-      const least = el.closest('nav button[data-t]') ? 12 : el.matches('.u,.u *,.k small,.chip,.badge,.dnum span') ? 14 : 16;
+      const least = el.closest('nav button[data-t]') ? 12 : el.matches('.u,.u *,.k small,.chip,.badge') ? 14 : 16;
       if (sizes && parseFloat(s.fontSize) < least) out.push(`${name(el)} is ${s.fontSize}`);
       // every line of the text is on the screen, and inside the card, cell or button that holds it
       const frame = el.closest('.card,.mc,.cell,.btn,.chip,.seg,.alert');
@@ -216,7 +216,7 @@ for (const [width, height] of SIZES) {
       A.tab({ t: 'today' });
     }, TODAY);
     const n = columnsAt(width);
-    const cell = page.locator('#app .cell'), dials = cell.locator('.cdials'), say = cell.locator('.csay');
+    const cell = page.locator('#app .cell'), dials = cell.locator('.cdials'), say = cell.locator('.msg');
     const myday = page.locator('#myday'), links = page.locator('#app .tlinks'), health = page.locator('#app .cells');
     const done = bodyDay(TODAY, { load: 6.3, loadFrom: 6, loadTo: 8 });
     await answer(done);

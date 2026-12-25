@@ -10,7 +10,7 @@ struct SettingsScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TopRow(label: "SETTINGS")
+            TopRow(label: "Settings")
             // It scrolls when entries wait, or on a smaller watch.
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
@@ -24,7 +24,7 @@ struct SettingsScreen: View {
                         PatternMarks(vibration: $0)
                     }
                     .padding(.top, 6)
-                    Text(model.vibration.name).font(Type.sans(12)).foregroundStyle(look.muted)
+                    Text(model.vibration.name).font(Type.sans(14)).foregroundStyle(look.muted)
                         .padding(.top, 4)
                         .accessibilityHidden(true)
                     // One from before midnight is not today's.
@@ -32,7 +32,7 @@ struct SettingsScreen: View {
                     if let watch = model.watch {
                         if !watch.waiting.isEmpty { waiting(watch.waiting.count) }
                         if watch.needsUpdate {
-                            Text("Update mTOR on your watch").font(Type.sans(12)).foregroundStyle(look.text)
+                            Text("Update mTOR on your watch").font(Type.sans(16)).foregroundStyle(look.text)
                                 .padding(.top, 8)
                         }
                     }
@@ -73,25 +73,24 @@ struct SettingsScreen: View {
             .frame(height: 22)
             .accessibilityElement(children: .combine)
         }
-        Text("−1 to +1, and 0 is your usual. mTOR’s own estimate.").font(Type.sans(12)).foregroundStyle(look.muted)
+        Text("−1 to +1, and 0 is your usual. mTOR’s own estimate.").font(Type.sans(16)).foregroundStyle(look.muted)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.top, 2)
     }
 
     @ViewBuilder
     private func waiting(_ count: Int) -> some View {
-        DashedLine().padding(.top, 9)
-        Chip(words: "NOT SYNCED YET", fill: .sun).padding(.top, 7)
+        RowLine().padding(.top, 9)
+        Chip(words: "Not synced yet", fill: .sun).padding(.top, 7)
         Group {
             Text(count == 1 ? "1 entry waits for your iPhone." : "\(count) entries wait for your iPhone.")
-                .font(Type.sans(12)).foregroundStyle(look.text)
+                .font(Type.sans(16)).foregroundStyle(look.text)
                 .padding(.top, 4)
             Text("They send when it is near.")
-                .font(Type.sans(11)).foregroundStyle(look.muted)
+                .font(Type.sans(16)).foregroundStyle(look.muted)
                 .padding(.top, 1)
         }
-        .lineLimit(1)
-        .minimumScaleFactor(0.8)
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
 

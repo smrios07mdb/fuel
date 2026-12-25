@@ -30,6 +30,7 @@ Every screen follows them. The biology look comes from `docs/look-culture.md`, `
 | ink on colour | #2B2547 | second lines on a colour or a tint |
 | muted | #4A4563 | second lines on page, card or a tint |
 | violet | #5B2EFF | the hero block, the wordmark's nucleus and the app icon's ground |
+| violet deep | #4520D6 | what is not lit of a drawing on violet: Sleep's mitochondrion and Load's looks |
 | lime | #C6F432 | go or done; the cell of the wordmark; a molecule's protein |
 | sun | #FFC736 | look again; the lab sticker; a molecule's fat |
 | coral | #FF6B5E | over or failed |
@@ -47,14 +48,14 @@ One colour, one meaning. A tint means what its colour means. Never use a colour 
 
 ## Text pairs
 
-Text is ink. White only on violet and on ink. These are the only pairs; each is at least 4.5 to 1.
+Text is ink. White only on violet, violet deep and ink. These are the only pairs; each is at least 4.5 to 1.
 
 | Text | May sit on |
 | --- | --- |
 | ink | page, card, lime, sun, coral, aqua, pink, violet tint, coral tint, aqua tint, sun tint, pink tint, locked, graph dot |
 | ink on colour | lime, sun, coral, aqua, pink, violet tint, coral tint, aqua tint, sun tint, pink tint, locked |
 | muted | page, card, violet tint, coral tint, aqua tint, sun tint, pink tint, locked, graph dot |
-| white | violet, ink |
+| white | violet, violet deep, ink |
 
 Muted fails on coral, at about 3.2 to 1. Lime, sun, aqua and pink would pass, but they use ink on colour by choice, so second lines look the same on every colour. Coral, sun, lime, aqua and pink are fills, never text colours.
 
@@ -98,7 +99,7 @@ Fields stay at 16 so the phone does not zoom. Numbers that line up use tabular f
   color-scheme:light;
   --page:#FBF7FF;--card:#FFFFFF;--white:#FFFFFF;--ink:#14102B;--ink-on:#2B2547;--muted:#4A4563;
   --violet:#5B2EFF;--coral:#FF6B5E;--lime:#C6F432;--aqua:#3DDBCB;--sun:#FFC736;--pink:#FF9BDD;
-  --violet-tint:#E4DAFF;--coral-tint:#FFE3DF;--aqua-tint:#D8F8F4;--sun-tint:#FFF3CF;--pink-tint:#FFE4F5;--locked:#F1ECFF;--graph-dot:#E1D6F8;
+  --violet-tint:#E4DAFF;--violet-deep:#4520D6;--coral-tint:#FFE3DF;--aqua-tint:#D8F8F4;--sun-tint:#FFF3CF;--pink-tint:#FFE4F5;--locked:#F1ECFF;--graph-dot:#E1D6F8;
   --line:2px solid var(--ink);--dash:2px dashed var(--ink);
   --r-card:20px;--r-field:14px;--r-pill:999px;
   --shadow-card:5px 5px 0 var(--ink);--shadow-btn:3px 3px 0 var(--ink);
@@ -118,7 +119,7 @@ The browser chrome is light too: `theme-color` and both manifest colours are the
 
 ### Hero block
 
-One per screen at most: what the screen is about. That is one number, except on Today, where it is the cell: an uneven violet wall with a dotted white membrane just inside it, holding the Sleep, ATP and Load circles, one message, one line, at most one lime button and Tor (`docs/today-health.md`). Today's aim for Load is a lime bracket with an ink edge outside the Load ring. Violet, ink border, corners 20, card shadow. Text sitting directly on violet is white. A meter inside it has a violet tint track, an ink border and a fill in the colour of what it counts: aqua for food eaten, lime for work done. Over target, the block stays violet and gains a coral chip that says "over", in ink text.
+One per screen at most: what the screen is about. That is one number, except on Today, where it is the cell: an uneven violet wall with a dotted white membrane just inside it, holding Sleep as a mitochondrion, Tor with the ATP score, Load in one of its three looks, one message, one line and at most one lime button (`docs/today-health.md`, "The circles"). The numbers in the three drawings grow with them, so they are not among the six sizes. Today's aim for Load is lime, drawn in the way of each look. Violet, ink border, corners 20, card shadow. Text sitting directly on violet is white. A meter inside it has a violet tint track, an ink border and a fill in the colour of what it counts: aqua for food eaten, lime for work done. Over target, the block stays violet and gains a coral chip that says "over", in ink text.
 
 ### Buttons and chips
 

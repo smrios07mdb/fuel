@@ -12,12 +12,12 @@ struct SwapScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TopRow(label: "SWAP")
+            TopRow(label: "Swap")
             ScrollView {
                 VStack(spacing: 0) {
                     ForEach(training.choices(slot), id: \.exercise) { choice in
                         row(choice)
-                        DashedLine()
+                        RowLine()
                     }
                     // Under the list: every screen has a button for what a swipe does.
                     Button("Back", action: back).buttonStyle(PillStyle()).padding(.top, 12)

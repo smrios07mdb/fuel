@@ -126,12 +126,14 @@ export async function pasteLine(page) {
 // notes each day and each week view the page asks for. `answer` sends a day back, and `answerWeek` a week view.
 // `health: false` for a phone that has not connected Apple Health.
 export async function bodyPhone(context, { health = true, at } = {}) {
-  const asked = [], spans = [];
+  const asked = [], spans = [], files = new Map(); // the phone's files, so that a reload finds what was saved
   context.on('dialog', dialog => {
-    const { fuel, day, span } = JSON.parse(dialog.message());
+    const { fuel, day, span, key, value } = JSON.parse(dialog.message());
     if (fuel === 'body') asked.push(day);
     if (fuel === 'bodyWeek') spans.push(span);
-    const reply = fuel === 'get' ? { ok: true } : fuel === 'waiting' ? { ok: true, entries: [] } : { ok: true };
+    if (fuel === 'set') files.set(key, value);
+    if (fuel === 'remove') files.delete(key);
+    const reply = fuel === 'get' ? { ok: true, value: files.get(key) } : fuel === 'waiting' ? { ok: true, entries: [] } : { ok: true };
     return dialog.accept(JSON.stringify(reply)).catch(() => {});
   });
   await context.addInitScript({ path: fileURLToPath(new URL('apple/Phone/bridge.js', ROOT)) });

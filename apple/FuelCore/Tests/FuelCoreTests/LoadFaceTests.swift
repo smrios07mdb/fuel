@@ -156,15 +156,15 @@ private func withFolder(_ body: (URL) throws -> Void) throws {
 }
 
 @Suite struct LoadLookTests {
-    @Test(arguments: [
-        ("2026-01-01", LoadLook.muscle), ("2026-01-02", .pulse), ("2026-01-03", .bundle), ("2026-01-04", .muscle),
-        // 357 days on, then over the new year.
-        ("2026-12-24", .muscle), ("2026-12-31", .pulse), ("2027-01-01", .bundle), ("2027-01-02", .muscle),
-        // A clock set back before the first day.
-        ("2025-12-31", .bundle), ("2025-12-29", .muscle),
-    ])
-    func theDayPicksTheLook(name: String, look: LoadLook) {
-        #expect(LoadLook.daily(day(name), timeZone: utc) == look)
+    /// The dates and their looks are in a file the page's tests read too, so the two rules cannot drift apart. It has
+    /// the first days, both clock changes, a new year, a leap day and a clock set back before the first day.
+    @Test func theDayPicksTheLook() throws {
+        let url = try #require(Bundle.module.url(forResource: "load-days", withExtension: "json", subdirectory: "Fixtures"))
+        let days = try JSONDecoder().decode([String: String].self, from: Data(contentsOf: url))
+        #expect(days.count >= 10)
+        for (name, look) in days {
+            #expect(LoadLook.daily(day(name), timeZone: utc).rawValue == look, "\(name)")
+        }
     }
 
     /// Also over both clock changes, where a day is not 24 hours.

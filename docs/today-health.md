@@ -10,9 +10,9 @@ Every meal, exercise and number in the pictures is made up.
 
 **The second score is shown as "ATP" on every screen.** "Ready" in older briefs and pictures means ATP. The data and the code keep the name `ready`. Sergio chose the name on Dec 24, 2026. The words Go, Ease off and Rest stay. "How ATP is worked out" opens with one line: "ATP is how recovered your body is today, 0 to 100, named after the fuel cells run on."
 
-**Tor shows ATP, in place of the ATP circle, on every screen.** Sergio chose this on Dec 25, 2026 at 9:16 AM Eastern ("Use Tor everywhere"), after seeing the pictures in `tor-everywhere/`. "Tor is the ATP score" below has the rules. It is not built yet. The older pictures here still show the circle and the small Tor beside the message.
+**Tor shows ATP, in place of the ATP circle, on every screen.** Sergio chose this on Dec 25, 2026 at 9:16 AM Eastern ("Use Tor everywhere"), after seeing the pictures in `tor-everywhere/`. "Tor is the ATP score" below has the rules. The older design pictures here still show the circle and the small Tor beside the message.
 
-**Sleep is a mitochondrion, and Load has three looks, in place of their circles.** Sergio chose the mitochondrion on Dec 25, 2026 at 9:58 AM Eastern ("F. The textbook bean"). The ask for Load, "with the 3 options in settings", came the same morning. "Sleep is a mitochondrion" and "Load has three looks" below have the rules. It is not built yet. Every picture made before, the ones with Tor too, still shows the two circles.
+**Sleep is a mitochondrion, and Load has three looks, in place of their circles.** Sergio chose the mitochondrion on Dec 25, 2026 at 9:58 AM Eastern ("F. The textbook bean"). The ask for Load, "with the 3 options in settings", came the same morning. "Sleep is a mitochondrion" and "Load has three looks" below have the rules. They are built on Today in the iPhone app, with the Settings row ("As built" under "The circles"). The iPhone widgets and the watch still show circles. Every picture made before, the ones with Tor too, shows the two circles.
 
 ## What this changes in the other design files
 
@@ -79,6 +79,18 @@ There are no circles any more: each score is a piece of a cell, and the next thr
 - The second line under each: hours slept, the ATP word (Go, Ease off, Rest), the aim.
 - VoiceOver says the same words as before, and a tap does what it did on the circle.
 
+As built, on made-up data:
+
+![The cell in the morning, after training, on a rest day and with no sleep recorded](today-health/built/sleep-and-load.png)
+
+![Each Load look through the day, with and without an aim, and Sleep through the scores](today-health/built/load-looks.png)
+
+![The Load look row in Settings, and its page](today-health/built/load-look-setting.png)
+
+- With no score, the two Load dashes are violet tint. The picture's dimmer lilac reads at under 4.5 to 1 on violet.
+- With an aim from nothing, such as "aim under 7", only the muscle marks it in lime. The pulse and the bundle mark what is still to do, and there is nothing.
+- On a phone under about 390 wide the three drawings are a little narrower than 96, so that they stay apart.
+
 ### Tor is the ATP score
 
 ![Today with Tor](tor-everywhere/2-iphone-today.png)
@@ -98,6 +110,13 @@ There are no circles any more: each score is a piece of a cell, and the next thr
 - The small Tor beside the message goes, so Tor is on the screen once. The evening has no sleeping Tor any more: the eyes follow the score all day.
 - **The week.** Each day of the Week view is a small Tor, 26 wide, in its colour, with the number above it. Month and 6 months keep their dots: a mark there is 10 to 12 px wide.
 - **The icon.** Tor with a small mouth and no number is the ATP icon, on Progress and on "How ATP is worked out". It replaces the mTOR switch.
+
+As built, on made-up data:
+
+- Today: [in the morning](today-health/built/today-morning.png), [after training](today-health/built/today-after-training.png) and [in the evening](today-health/built/today-evening.png).
+- [Every state of Tor](today-health/built/tor-states.png): Go, Ease off, Rest, flexed, 100, no score and a past day.
+- [ATP opened](today-health/built/atp.png), [the week](today-health/built/week.png) and [Progress](today-health/built/progress.png).
+- iPad: [upright](today-health/built/wide-ipad-upright.png) and [sideways](today-health/built/wide-ipad-sideways.png).
 
 ### Sleep is a mitochondrion
 
@@ -128,7 +147,7 @@ The muscle, the pulse and the bundle, as on the round watch face part. Their rul
 
 - It starts on Change every day: the muscle, the pulse and the bundle in turn, by the rule in `docs/body.md`. The day is today by the phone's clock, also while an earlier day is on the screen, so the look never changes with the day arrows.
 - One choice counts for the iPhone, its widgets and the watch, and it can be changed on the iPhone and on the watch. The later pick wins. `docs/watch-sync.md`, "The Load look", has how it travels.
-- On the iPhone it is a row in Settings, with the choice as its second line, and a page of its own. The website has no Load on it, so it has no such row.
+- On the iPhone it is a row in Settings, under "You", with the choice as its second line, and a page of its own. The website has no Load on it, so it has no such row. The widgets and the watch do not follow the iPhone's pick yet.
 - On the watch it is the last part of Settings, where the face part's own choice was.
 - The page keeps the choice with its other settings, so a backup holds it. An older backup without it loads as Change every day.
 
@@ -308,7 +327,7 @@ The iPhone app is still for iPhone only and upright, so an iPad shows it as a sm
 
 ![Every piece](today-health/cells-and-icons.png)
 
-- Tor with a number is the ATP score ("Tor is the ATP score" above). Without one, Tor is awake, proud or asleep, on screens with no score, such as Day done and the empty ones. Crossed eyes and a plaster are not a mood: they say something is wrong, on "mTOR did not open". Tor is on a screen once at most. Icons and the days of the week chart do not count.
+- Tor with a number is the ATP score ("Tor is the ATP score" above). Without one, Tor is proud or asleep, on screens with no score, such as Day done and the empty ones. Crossed eyes and a plaster are not a mood: they say something is wrong, on "mTOR did not open". Tor is on a screen once at most. Icons and the days of the week chart do not count.
 - The 16 icons of `docs/body.md` stand. Four are new, in the same hand: weight, paste a meal, copy last day, this week.
 - Tab icons: a cell, a flask, two atoms on a bond, a slim DNA twist. The plus has a dotted ring.
 

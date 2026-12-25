@@ -63,7 +63,7 @@ struct SetScreen: View {
             // With his note above them or words under them the boxes are the small ones, as with long words.
             let small = tall || mine != nil || !under.isEmpty
             VStack(alignment: .leading, spacing: 0) {
-                TopRow(label: label(exercise), large: true, shorter: shortLabel)
+                TopRow(label: label(exercise), shorter: shortLabel)
                 VStack(alignment: .leading, spacing: 0) {
                     VStack(alignment: .leading, spacing: 0) {
                         title(exercise.name, swapped: swapped)
@@ -82,13 +82,14 @@ struct SetScreen: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
                     .onTapGesture(perform: words)
-                    SetBars(states: bars(exercise))
-                        .padding(.horizontal, 24).padding(.top, small ? 4 : 6)
+                    // Lower and closer where room is short, so that the lines under the boxes stay.
+                    SetBars(states: bars(exercise), height: small ? 8 : 10)
+                        .padding(.horizontal, 17).padding(.top, small ? 2 : 6)
                     HStack(spacing: 7) {
-                        box(.weight, session.unit.uppercased(), weight, dials.weight, before.weight, $weightClicks, small: small)
-                        box(.reps, "REPS", reps, dials.reps, before.reps, $repsClicks, small: small)
+                        box(.weight, session.unit, weight, dials.weight, before.weight, $weightClicks, small: small)
+                        box(.reps, "reps", reps, dials.reps, before.reps, $repsClicks, small: small)
                     }
-                    .padding(.horizontal, Screen.side).padding(.top, small ? 4 : 6)
+                    .padding(.horizontal, Screen.side).padding(.top, small ? 2 : 6)
                     // As many lines as there is room for. A tap shows the rest.
                     ViewThatFits(in: .vertical) {
                         if swapped {
@@ -288,7 +289,7 @@ struct SetScreen: View {
         let shape = RoundedRectangle(cornerRadius: 14)
         let lime = on && look == .light
         return VStack(spacing: 0) {
-            Text(name).label(14)
+            Text(name).font(Type.sans(14, .medium))
                 .foregroundStyle(lime ? .inkOnColour : look.muted)
                 .frame(height: 18)
             Text(value.map(LoadText.number) ?? "--").display(40)
@@ -327,7 +328,7 @@ struct SetScreen: View {
 /// Sun with an ink border: the exercise is in the slot for today only.
 private struct SwappedChip: View {
     var body: some View {
-        Text("SWAPPED").label(14, medium: true)
+        Text("Swapped").font(Type.sans(14, .bold))
             .foregroundStyle(Color.ink)
             .padding(.horizontal, 5)
             .frame(height: 17)
@@ -337,27 +338,39 @@ private struct SwappedChip: View {
     }
 }
 
-/// One bar a set: done, current and to do.
+/// One block of muscle fibre a set: striped when done, solid for the set on screen, dashed to do.
 struct SetBars: View {
     enum State { case done, current, open }
 
     @Environment(\.look) private var look
     let states: [State]
+    var height: CGFloat = 10
 
     var body: some View {
-        HStack(spacing: 4) {
+        // A whole workout's sets side by side make narrow blocks: closer together, with a finer edge.
+        let narrow = states.count > 14
+        HStack(spacing: states.count > 30 ? 1 : narrow ? 2 : 3) {
             ForEach(Array(states.enumerated()), id: \.offset) { _, state in
+                let shape = RoundedRectangle(cornerRadius: narrow ? 2 : 4)
                 switch state {
                 case .done:
-                    Capsule().fill(Color.lime)
-                        .overlay { if look == .light { Capsule().strokeBorder(Color.ink, lineWidth: 1) } }
-                case .current: Capsule().fill(look.text)
+                    Canvas { context, size in
+                        context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.lime))
+                        let stripes = WatchPieces.stripes(width: Double(size.width))
+                        for x in stripes.at {
+                            let stripe = CGRect(x: CGFloat(x), y: 0, width: CGFloat(stripes.thick), height: size.height)
+                            context.fill(Path(stripe), with: .color(.ink))
+                        }
+                    }
+                    .clipShape(shape)
+                    .overlay(shape.strokeBorder(look == .black ? Color.lime : .ink, lineWidth: narrow ? 1 : 1.5))
+                case .current: shape.fill(look.text)
                 case .open:
-                    Capsule().strokeBorder(look.toDo, style: StrokeStyle(lineWidth: 1, dash: [3, 2]))
+                    shape.strokeBorder(look.toDo, style: StrokeStyle(lineWidth: narrow ? 1 : 1.5, dash: narrow ? [2, 1.5] : [3, 2]))
                 }
             }
         }
-        .frame(height: 5)
+        .frame(height: height)
         .accessibilityHidden(true)
     }
 }
