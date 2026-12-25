@@ -25,12 +25,8 @@ private func food(_ kcal: Double = 1640, _ p: Double = 150) -> WidgetRecord.Food
         eaten: .init(kcal: kcal, p: p), workout: "Push day")
 }
 
-private func face(
-    _ body: WidgetRecord.Body?, _ food: WidgetRecord.Food? = food(), days: Double = 0, look: LoadLook? = nil
-) -> WidgetFace {
-    WidgetFace(
-        WidgetRecord(scores: true, body: body, food: food, loadLook: look?.rawValue),
-        at: noon.addingTimeInterval(days * 86_400))
+private func face(_ body: WidgetRecord.Body?, _ food: WidgetRecord.Food? = food(), days: Double = 0) -> WidgetFace {
+    WidgetFace(WidgetRecord(scores: true, body: body, food: food), at: noon.addingTimeInterval(days * 86_400))
 }
 
 private let go = face(body(72, "Go", 4.2, 11.5, 14.5))
@@ -57,31 +53,50 @@ private let wideFlexed = face(
         ($0.hrv, $0.burn) = (.init(112, diff: -14, tone: "look"), .init(4710, diff: 1070))
     }, food(10, 0))
 
-/// The large widget with one Load look, in every state.
-@MainActor private func looks(_ look: LoadLook) {
-    func with(_ body: WidgetRecord.Body, days: Double = 0) -> WidgetFace {
-        face(body, days: days, look: look)
-    }
+/// Load as the heart, on the large widget and in the lock screen circle, in every state.
+@MainActor private func hearts() {
     let go = body(72, "Go", 4.2, 11.5, 14.5)
     let done = body(72, "Go", 12.6, 11.5, 14.5)
-    let ease = body(48, "Ease off", 4.2, 10.5, 12.5)
+    let over = body(72, "Go", 17.3, 11.5, 14.5)
     let rest = body(31, "Rest", 2.4, 0, 10.5)
+    let restOver = body(31, "Rest", 12.2, 0, 10.5)
     // No sleep, no ATP and no Load.
-    let none = face(body(nil, nil, 0, 0, 0) { ($0.sleep, $0.load, $0.asleep) = (nil, nil, nil) }, look: look)
-    save("large-\(look.rawValue)") {
+    let none = face(body(nil, nil, 0, 0, 0) { ($0.sleep, $0.load, $0.asleep) = (nil, nil, nil) })
+    save("large-load") {
         HStack(alignment: .top, spacing: 24) {
-            l("Go, on aim", with(done), large.1); l("Go, under aim", with(go), large.1)
-            l("Ease off", with(ease), large.1); l("Rest", with(rest), large.1)
+            l("In your aim", face(done), large.1); l("Over aim", face(over), large.1)
+            l("Rest day", face(rest), large.1); l("Rest day, over", face(restOver), large.1)
         }
         HStack(alignment: .top, spacing: 24) {
-            l("Over aim", with(body(72, "Go", 17.3, 11.5, 14.5)), large.1); l("Old score", with(go, days: 1), large.1)
-            l("No score", none, large.1); l("One colour", with(done), large.1, one: true)
+            l("Under aim", face(go), large.1); l("No score", none, large.1)
+            l("One colour", face(done), large.1, one: true); l("One colour, over", face(over), large.1, one: true)
         }
         HStack(alignment: .top, spacing: 24) {
-            l("Smallest, Go", with(done), large.0); l("Smallest, Ease off", with(ease), large.0)
-            l("Smallest, Rest", with(rest), large.0); l("Smallest, old score", with(go, days: 1), large.0)
-            l("Smallest, no score", none, large.0); l("Smallest, one colour", with(go), large.0, one: true)
+            l("Smallest, in your aim", face(done), large.0); l("Smallest, old score", face(go, days: 1), large.0)
+            l("Smallest, no score", none, large.0); l("Smallest, one colour", face(over), large.0, one: true)
         }
+    }
+    save("lock-load") {
+        HStack(spacing: 24) {
+            circles("Early", face(go)); circles("In your aim", face(done)); circles("Over aim", face(over))
+            circles("Far over", face(body(72, "Go", 20.9, 11.5, 14.5)))
+        }
+        HStack(spacing: 24) {
+            circles("Rest day", face(rest)); circles("Rest day, over", face(restOver)); circles("No score", none)
+            circles("Old score", face(go, days: 1))
+        }
+    }
+}
+
+/// Tor's circle and the Load one beside it, on the lock screen.
+private func circles(_ name: String, _ face: WidgetFace) -> some View {
+    VStack(alignment: .leading, spacing: 8) {
+        Text(name).font(Type.sans(14, .bold)).foregroundStyle(Color.ink).fixedSize()
+        HStack(spacing: 10) {
+            LockCircleView(face: face).frame(width: 76, height: 76).background(.white.opacity(0.2), in: Circle())
+            LoadCircleView(face: face).frame(width: 76, height: 76).background(.white.opacity(0.2), in: Circle())
+        }
+        .padding(14).background(Color(hex: 0x3A4A6A), in: RoundedRectangle(cornerRadius: 20))
     }
 }
 
@@ -180,7 +195,7 @@ private func lock(_ name: String, _ face: WidgetFace, box: CGSize = CGSize(width
             HStack(spacing: 24) { m("Widest numbers, flexed, A", wideFlexed); m("Widest numbers, flexed, B", wideFlexed, food: true) }
             HStack(alignment: .top, spacing: 24) { m("A, on a larger phone", go, medium.1); m("B, on a larger phone", done, food: true, medium.1) }
         }
-        for look in LoadLook.allCases { looks(look) }
+        hearts()
         save("large") {
             HStack(alignment: .top, spacing: 24) { l("Large", go, large.1); l("In dark, after training", done, large.1, dark: true); l("Rest", rest, large.1) }
             HStack(alignment: .top, spacing: 24) { l("Smallest", ease, large.0); l("Smallest, widest numbers", wide, large.0); l("Smallest, old score", old, large.0); l("Smallest, no score, dark", none, large.0, dark: true) }

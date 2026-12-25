@@ -3,7 +3,8 @@ import Testing
 
 @testable import FuelCore
 
-// The three looks of the round Load face part, which one a day gets, and the choice on Settings. All data is made up.
+// The numbers of the heart, and the three looks it took the place of, which the watch's setting still names. All data
+// is made up.
 
 private let utc = TimeZone(identifier: "UTC")!
 /// Noon on Tuesday 2030-01-01.
@@ -26,145 +27,88 @@ private func drawing(_ body: PackBody?) -> LoadDrawing { LoadDrawing(BodyFace(bo
 
 private func near(_ a: Double?, _ b: Double) -> Bool { a.map { abs($0 - b) < 0.001 } ?? false }
 
-private func count(_ fibres: [LoadDrawing.Fibre], _ kind: LoadDrawing.Fibre.Kind) -> Int {
-    fibres.filter { $0.kind == kind }.count
+private func near(_ span: LoadDrawing.Span?, _ top: Double, _ bottom: Double) -> Bool {
+    near(span?.top, top) && near(span?.bottom, bottom)
 }
 
+/// A Load of 0 stands at 53 and one of 21 at 11, so each point of Load is 2.
 @Suite struct LoadDrawingTests {
-    /// Load, the stripes with pink, where pink starts in the highest of them, the beats, and the fibres done and
-    /// still to do. The aim is 11.5 to 14.5.
+    /// Load, where the pink starts, and where the red does. The aim is 11.5 to 14.5.
     @Test(arguments: [
-        (4.2, 2, 42.7, [LoadDrawing.Beat.Kind.done, .missing], 4, 6),
-        (9.8, 4, 29.6333, [.done, .missing], 9, 1),
-        (12.6, 5, 23.1, [.done, .done], 11, 0),
-        (17.3, 6, 12.1333, [.done, .done, .over], 16, 0),
-    ])
-    func eachLoadThroughADay(
-        load: Double, stripes: Int, level: Double, beats: [LoadDrawing.Beat.Kind], done: Int, aimed: Int
-    ) {
-        let part = drawing(body(load))
-        #expect(part.state == .today)
-        #expect(part.number == String(load))
-        let lit = part.stripes.filter { $0.lit != nil }
-        #expect(lit.count == stripes)
-        #expect(near(lit.last?.lit, level))
-        // Every stripe under the highest one is full.
-        #expect(lit.dropLast().allSatisfy { $0.lit == $0.span.top })
-        #expect(part.beats.map(\.kind) == beats)
-        #expect(count(part.fibres, .done) == done)
-        #expect(count(part.fibres, .aim) == aimed)
-        #expect(count(part.fibres, .rest) == 19 - done - aimed)
-        // The pill runs from the low end of the aim to the high end, whatever the Load.
-        #expect(near(part.pill?.top, 18.6667) && near(part.pill?.bottom, 25.6667))
+        (4.2, 44.6, nil),
+        (12.6, 27.8, nil),
+        (15.4, 22.2, 22.2),
+        (17.3, 18.4, 18.4),
+        (21.0, 11.0, 11.0),
+    ] as [(Double, Double, Double?)])
+    func eachLoadThroughADay(load: Double, level: Double, red: Double?) {
+        let heart = drawing(body(load))
+        #expect(heart.state == .today)
+        #expect(heart.number == String(format: "%.1f", load))
+        #expect(near(heart.level, level))
+        // The red runs from the Load down to the top of the aim, 14.5.
+        if let red { #expect(near(heart.over, red, 24)) } else { #expect(heart.over == nil) }
+        // The marks run from the high end of the aim to the low end, whatever the Load.
+        #expect(near(heart.marks, 24, 30))
     }
 
-    @Test func aBeatPastTheHighEndOfTheAimIsOver() {
-        #expect(drawing(body(19)).beats.map(\.kind) == [.done, .done, .done, .over])
-        #expect(drawing(body(21)).beats.map(\.kind) == [.done, .done, .done, .over])
+    /// The Load and the aim are compared as they show: 14.54 reads 14.5, which is not over an aim that ends there.
+    @Test(arguments: [14.5, 14.54, 14.46])
+    func aLoadAtTheTopOfTheAimHasNoRed(load: Double) {
+        let heart = drawing(body(load))
+        #expect(heart.number == "14.5" && heart.over == nil)
+        #expect(near(heart.level, 24))
+        #expect(near(drawing(body(14.56)).over, 23.8, 24))
     }
 
-    /// 11 shows two beats of a full two, and 10 fibres of a full 10: one mark is still left to do.
-    @Test func underTheAimTheLastMarkIsAlwaysLeftToDo() {
-        let part = drawing(body(11.3))
-        #expect(part.beats.map(\.kind) == [.done, .missing])
-        #expect(count(part.fibres, .done) == 9 && count(part.fibres, .aim) == 1)
-        // At the low end it is reached.
-        let there = drawing(body(11.5))
-        #expect(there.beats.map(\.kind) == [.done, .done])
-        #expect(count(there.fibres, .done) == 10 && count(there.fibres, .aim) == 0)
+    /// A Rest day: one mark round the foot, and red from 10.5 up.
+    @Test(arguments: [nil, 0.0] as [Double?])
+    func anAimFromNothingStartsAtTheFoot(from: Double?) {
+        let low = drawing(body(2.4, from: from, to: 10.5))
+        #expect(near(low.marks, 32, 53) && low.over == nil)
+        #expect(near(drawing(body(12.2, from: from, to: 10.5)).over, 28.6, 32))
     }
 
-    /// A low end that rounds to no beat still shows one to do.
-    @Test func aSmallAimHasABeatAndAFibreToDo() {
-        let part = drawing(body(0.2, from: 1, to: 4))
-        #expect(part.beats.map(\.kind) == [.missing])
-        #expect(count(part.fibres, .aim) == 1 && count(part.fibres, .done) == 0)
+    @Test func withNoAimThereAreNoMarksAndNoRed() {
+        for body in [body(17.3, from: nil, to: nil), body(17.3, readyDay: yesterday)] {
+            let heart = drawing(body)
+            #expect(heart.state == .today && heart.marks == nil && heart.over == nil)
+            #expect(near(heart.level, 18.4))
+        }
     }
 
-    /// 15 and 14.5 round to the same beat, and the last one is past the aim all the same.
-    @Test func overTheAimTheLastBeatIsAlwaysSun() {
-        #expect(drawing(body(14.6)).beats.map(\.kind) == [.done, .done, .over])
-        #expect(drawing(body(1.2, from: 0, to: 1)).beats.map(\.kind) == [.over])
-        #expect(drawing(body(19, from: 2, to: 5)).beats.map(\.kind) == [.done, .over, .over, .over])
-        // Also at the high end of the aim it is not over.
-        #expect(drawing(body(14.5)).beats.map(\.kind) == [.done, .done, .done])
+    @Test func nothingDoneHasNoPink() {
+        #expect(drawing(body(0)).level == nil)
+        #expect(drawing(body(0.04)).level == nil)
+        #expect(near(drawing(body(30)).level, 11))
+    }
+
+    @Test func anOldScoreHasNoMarksAndNoRed() {
+        let heart = drawing(body(17.3, loadDay: yesterday))
+        #expect(heart.state == .old && heart.number == "17.3")
+        #expect(near(heart.level, 18.4))
+        #expect(heart.marks == nil && heart.over == nil)
+    }
+
+    @Test func noScoreIsTwoDashesOnTheUnlitHeart() {
+        for heart in [drawing(body(nil)), drawing(nil)] {
+            #expect(heart.state == .noScore && heart.number == "--")
+            #expect(heart.level == nil && heart.marks == nil && heart.over == nil)
+        }
     }
 
     @Test func anIPhoneWidgetDrawsFromItsOwnFace() {
         var kept = WidgetRecord.Body(day: today, loadTop: 21)
-        (kept.ready, kept.load, kept.band, kept.from, kept.to) = (72, 9.8, "Go", 11.5, 14.5)
+        (kept.ready, kept.load, kept.band, kept.from, kept.to) = (72, 14.54, "Go", 11.5, 14.5)
         let record = WidgetRecord(scores: true, body: kept)
-        let part = LoadDrawing(WidgetFace(record, at: noon, timeZone: utc))
-        #expect(part == drawing(body(9.8)))
+        let heart = LoadDrawing(WidgetFace(record, at: noon, timeZone: utc))
+        #expect(heart == drawing(body(14.54)) && heart.over == nil)
+        kept.load = 17.3
+        let over = LoadDrawing(WidgetFace(WidgetRecord(scores: true, body: kept), at: noon, timeZone: utc))
+        #expect(over == drawing(body(17.3)) && over.over != nil)
         // An old score is shown as none there.
         let later = LoadDrawing(WidgetFace(record, at: noon + 86_400, timeZone: utc))
         #expect(later == drawing(nil))
-    }
-
-    @Test func theBeatsStandInTheMiddle() {
-        #expect(drawing(body(4.2)).beats.map { ($0.x * 10).rounded() / 10 } == [16.6, 28])
-        let four = drawing(body(19)).beats
-        #expect(near(four.first?.x, 5.2) && near(four.last.map { $0.x + LoadDrawing.beatWidth }, 50.8))
-    }
-
-    @Test func theFibresAreTheDrawingsAndTurnPinkFromTheFootUp() {
-        let fibres = drawing(body(4.2)).fibres
-        #expect(fibres.count == 19)
-        // The foot row of 3, then one fibre of the row of 4 above it, from the left.
-        #expect(near(fibres[0].x, 21.2) && near(fibres[0].y, 51.7776) && near(fibres[2].x, 34.8))
-        #expect(near(fibres[3].x, 17.8) && near(fibres[3].y, 45.8888))
-        #expect(fibres.map(\.kind).prefix(4).allSatisfy { $0 == .done })
-        #expect(near(fibres[18].x, 34.8) && near(fibres[18].y, 28.2224))
-        // The number's baseline is at 22.6, so no fibre is behind it.
-        #expect(fibres.allSatisfy { $0.y - LoadDrawing.fibreRadius > 22.6 })
-        // No fibre leaves the box.
-        let room = LoadDrawing.box - LoadDrawing.fibreRadius
-        #expect(fibres.allSatisfy { min($0.x, $0.y) >= LoadDrawing.fibreRadius && max($0.x, $0.y) <= room })
-    }
-
-    @Test func nothingToDoneAndAllTheWayFull() {
-        let none = drawing(body(0))
-        #expect(none.stripes.allSatisfy { $0.lit == nil } && count(none.fibres, .done) == 0)
-        #expect(none.beats.map(\.kind) == [.missing, .missing])
-        let full = drawing(body(21))
-        #expect(full.stripes.allSatisfy { $0.lit == $0.span.top } && count(full.fibres, .done) == 19)
-    }
-
-    @Test func withNoAimThereIsNoLime() {
-        for body in [body(9.8, from: nil, to: nil), body(9.8, readyDay: yesterday)] {
-            let part = drawing(body)
-            #expect(part.state == .today && part.pill == nil)
-            #expect(part.beats.map(\.kind) == [.done, .done])
-            #expect(count(part.fibres, .aim) == 0)
-        }
-    }
-
-    @Test(arguments: [nil, 0.0] as [Double?])
-    func aRangeUnderANumberStartsAtNothing(from: Double?) {
-        let part = drawing(body(4.2, from: from, to: 8))
-        #expect(near(part.pill?.top, 33.8333) && near(part.pill?.bottom, 52.5))
-        // Nothing is left to reach the low end.
-        #expect(part.beats.map(\.kind) == [.done])
-        #expect(count(part.fibres, .aim) == 0)
-    }
-
-    @Test func anOldScoreHasNoLime() {
-        let part = drawing(body(9.2, loadDay: yesterday))
-        #expect(part.state == .old && part.number == "9.2")
-        #expect(part.pill == nil)
-        // Three full stripes. The 0.2 left over is inside the gap under the fourth.
-        #expect(part.stripes.filter { $0.lit != nil }.count == 3)
-        #expect(part.beats.map(\.kind) == [.done, .done])
-        #expect(count(part.fibres, .done) == 8 && count(part.fibres, .aim) == 0)
-    }
-
-    @Test func noScoreIsTwoDashesOnTheUnlitShape() {
-        for part in [drawing(body(nil)), drawing(nil)] {
-            #expect(part.state == .noScore && part.number == "--")
-            #expect(part.pill == nil && part.beats.isEmpty)
-            #expect(part.stripes.count == 7 && part.stripes.allSatisfy { $0.lit == nil })
-            #expect(count(part.fibres, .rest) == 19)
-        }
     }
 
     /// A phone app from before Load ran to 21 sends no top, and its Load and aim run to 10.
@@ -172,8 +116,8 @@ private func count(_ fibres: [LoadDrawing.Fibre], _ kind: LoadDrawing.Fibre.Kind
         let old = drawing(body(6, from: 5.5, to: 7, top: nil))
         let new = drawing(body(12.6, from: 11.55, to: 14.7))
         #expect(old.number == "6.0")
-        #expect(old.stripes == new.stripes && old.fibres == new.fibres)
-        #expect(near(old.pill?.top, new.pill?.top ?? 0))
+        #expect(near(old.level, new.level ?? 0))
+        #expect(old.over == nil)
     }
 
     @Test func anAimOffTheScaleOrBackwardsIsHeldInside() {

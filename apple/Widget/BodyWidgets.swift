@@ -204,7 +204,7 @@ private struct LoadView: View {
                 .widgetLabel { ProgressView(value: face.load.part).tint(paint.fill) }
         } else {
             let ground: DrawingGround = mode != .fullColor ? .tint : scheme == .light ? .light : .black
-            LoadPart(drawing: LoadDrawing(face), look: part.look, ground: ground)
+            LoadPart(drawing: LoadDrawing(face), ground: ground)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(face.loadWords)
         }
@@ -486,38 +486,21 @@ extension BodyFaceEntry {
 
 extension LoadEntry {
     /// A made-up Load for the previews, with an aim of 11.5 to 14.5. A day in the year 9999 is never old.
-    fileprivate static func made(_ load: Double?, _ look: LoadChoice, day: String = "9999-01-01") -> LoadEntry {
+    fileprivate static func made(_ load: Double?, day: String = "9999-01-01") -> LoadEntry {
         var body = PackBody(day: day)
         body.load = load.map { .init(day: day, value: $0) }
         body.loadTop = 21
         body.ready = .init(day: day, value: 72, band: "Go", from: 11.5, to: 14.5)
-        return LoadEntry(part: LoadFace(BodyFace(body, at: .now), choice: look))
+        return LoadEntry(part: LoadFace(BodyFace(body, at: .now), choice: .daily))
     }
 }
 
-#Preview("Muscle", as: .accessoryCircular) {
+#Preview("Load", as: .accessoryCircular) {
     LoadWidget()
 } timeline: {
-    LoadEntry.made(4.2, .muscle)
-    LoadEntry.made(12.6, .muscle)
-    LoadEntry.made(9.2, .muscle, day: "2000-01-01")
-    LoadEntry.made(nil, .muscle)
-}
-
-#Preview("Pulse", as: .accessoryCircular) {
-    LoadWidget()
-} timeline: {
-    LoadEntry.made(4.2, .pulse)
-    LoadEntry.made(19, .pulse)
-    LoadEntry.made(9.2, .pulse, day: "2000-01-01")
-    LoadEntry.made(nil, .pulse)
-}
-
-#Preview("Bundle", as: .accessoryCircular) {
-    LoadWidget()
-} timeline: {
-    LoadEntry.made(4.2, .bundle)
-    LoadEntry.made(17.3, .bundle)
-    LoadEntry.made(9.2, .bundle, day: "2000-01-01")
-    LoadEntry.made(nil, .bundle)
+    LoadEntry.made(4.2)
+    LoadEntry.made(12.6)
+    LoadEntry.made(17.3)
+    LoadEntry.made(9.2, day: "2000-01-01")
+    LoadEntry.made(nil)
 }
