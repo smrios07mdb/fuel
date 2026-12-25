@@ -65,8 +65,8 @@ A pack is made after each save that worked, and only from data that opened. A bu
 
 ### Today's Load aim in the pack
 The aim is `from` and `to` of `body.ready` ("Body in the pack" below). They have travelled since the first Body pack, so there is no second field for it: two fields for one range could disagree.
-- It is today's aim only when `ready.day` is today. Then the Body screen draws it as a lime bracket outside the Load ring and says it in words. An earlier day's aim is not shown.
-- No `to` means no aim: too few days of Load. The watch then draws no bracket and says no aim. No `from`, or 0, means the range starts at nothing: "Aim under 8."
+- It is today's aim only when `ready.day` is today. Then the Body screen marks it on the Load drawing, in the way of each look (`docs/body.md`, "Watch"), and says it in words. Until the looks are built there, it is a lime bracket outside the Load ring. An earlier day's aim is not shown.
+- No `to` means no aim: too few days of Load. The watch then marks no aim and says none. No `from`, or 0, means the range starts at nothing: "Aim under 8."
 - A pack with no `loadTop` is from an older iPhone app, and its `from` and `to` run to 10.
 
 ### The Load look
@@ -77,7 +77,7 @@ One choice for the iPhone, its widgets and the watch, changed on either device (
 - A pick on the watch is an entry of the kind `look`, with `choice`. It has version 2, as the kind `apple` has: an older iPhone app keeps it in the inbox and changes nothing. The page adds it, and `added` confirms it as any other.
 - **The later pick wins**, by `at`. The page passes over an entry that is older than its own pick, and confirms it. It has no undo: another pick changes it.
 - The watch shows its newest waiting pick, else the pack's. It writes the result to `load-look.txt`, which the face part reads, and has the face drawn again when it changed. So a pick shows on the wrist at once, with the phone away too.
-- A look picked on the watch before this was built is in `load-look.txt` and nowhere else. The first start of the new watch app sends it once as an entry, unless it is "daily". Else the first pack would undo it.
+- A look picked on the watch before this was built is in `load-look.txt` and nowhere else. The first start of the new watch app sends it once as an entry, unless it is "daily". Else the first pack would undo it. This entry's `at` is when `load-look.txt` was last written, its modification date, and `day` is that date's. It is never the time of sending: that would beat a newer pick on the iPhone. The app reads the date before it writes the file for the first time.
 - The look of the day under "daily" does not travel. Each side works it out from its own date, by the same rule, and one list of dates tests the page and FuelCore.
 
 ### Body in the pack
@@ -85,7 +85,7 @@ The scores are worked out in Swift from the readings on the phone, so the app ad
 
 - `day`: the phone's date when it was worked out.
 - `sleep` and `load`: each `{day, value}`. `ready`: `{day, value, band, from, to, trend}`, with the band's word, the Load to aim for, and `trend`, "up", "level" or "down": heart rate variability over the 7 nights up to that day. Each is the newest one of the last 7 days with the day it belongs to, because on some days one is there and another is not.
-- `loadTop`: the top of the scale that `load`, `from` and `to` are on, 21. Left out means 10: the pack is from a phone app before Dec 24, 2026, whose Load ran from 0 to 10. The watch fills the Load ring and the round face part to `value / loadTop`, and marks the aim on that part at `ready.from / loadTop` to `ready.to / loadTop`, so it never needs to know which rule the phone uses.
+- `loadTop`: the top of the scale that `load`, `from` and `to` are on, 21. Left out means 10: the pack is from a phone app before Dec 24, 2026, whose Load ran from 0 to 10. The watch fills its Load drawing and the round face part to `value / loadTop`, and marks the aim on that part at `ready.from / loadTop` to `ready.to / loadTop`, so it never needs to know which rule the phone uses.
 - `why`: why `day` has no Ready, when learning is not why: "noSleep", "noHRV" or "fewHRV". The watch passes over a word it does not know.
 - `warnings`: the readings of `day` that are far from usual, each `{id, diff}`, `id` "wrist" or "breathing". The watch shows them on that day only.
 - `learning`: true while Ready has too few nights to judge one by.

@@ -278,7 +278,7 @@ Apple's Readiness runs from 0 to 10, and apps cannot read it. So Sergio copies i
 
 ## Colours and chips
 
-- Pink is a body reading, as in `docs/look.md`: the Sleep and Load dials, Load bars, the normal range on a bar.
+- Pink is a body reading, as in `docs/look.md`: the Sleep and Load drawings, Load bars, the normal range on a bar.
 - No score is a dial any more. Sleep is a mitochondrion, ATP is Tor, and Load has three looks. `docs/today-health.md` has the rules, and `docs/cell-looks/` the pictures. For Sleep and Load it is not built yet: until then they are rings with an ink edge. Where a picture here has a Sleep or Load circle, the drawing replaces it.
 - The three sit in the violet cell on Today, with Tor in the middle. Under them, one message says what to do (`docs/today-health.md`, "The message").
 - Today's aim for Load is marked in lime on the drawing, in the way of each look, with "aim 11.5 to 14.5" under it. With under 7 days of Load there is neither.
