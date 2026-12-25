@@ -151,47 +151,6 @@ extension EnvironmentValues {
     @Entry var oneColour = false
 }
 
-// MARK: Tor
-
-enum TorDrawing {
-    private static let body = "M32 9c12 0 21 8 22 20s-6 24-21 24S10 45 10 31 20 9 32 9z"
-
-    static func awake() -> [Piece] {
-        [
-            Piece(body, .lime, line: 2.5), Piece(.circle(42, 21, 3), .white, line: 2.5),
-            Piece(.circle(24, 30, 2.6), .ink, line: nil), Piece(.circle(38, 30, 2.6), .ink, line: nil),
-            Piece("M26 38q5 4 10 0", line: 2.5),
-        ]
-    }
-
-    static func proud() -> [Piece] {
-        [
-            Piece("M11 36c-7 1-9-6-5-11M53 36c7 1 9-6 5-11", line: 2.5),
-            Piece(.circle(6, 23, 3.5), .lime, line: 2.5), Piece(.circle(58, 23, 3.5), .lime, line: 2.5),
-            Piece(body, .lime, line: 2.5), Piece(.circle(42, 21, 3), .white, line: 2.5),
-            Piece("M21 31q3-4 6 0M35 31q3-4 6 0", line: 2.5), Piece("M25 38q6 7 12 0z", .ink, line: 2.5),
-        ]
-    }
-
-    static func asleep() -> [Piece] {
-        [
-            Piece(body, .violetTint, line: 2.5), Piece("M21 31q3 3 6 0M35 31q3 3 6 0M29 39q2 1.500 4 0", line: 2.5),
-            Piece("M47 4h7l-7 7h7", line: 2.5),
-        ]
-    }
-
-    /// `tor_line` of `docs/widgets/source/gen.py`, for the lock screen: a body and a face, and nothing else.
-    static func line(asleep: Bool) -> [Piece] {
-        [Piece(body, line: 3)]
-            + (asleep
-                ? [Piece("M21 31q3 3 6 0M35 31q3 3 6 0M29 39q2 1.500 4 0", line: 3)]
-                : [
-                    Piece(.circle(24, 30, 2.8), .ink, line: nil), Piece(.circle(38, 30, 2.8), .ink, line: nil),
-                    Piece("M26 38q5 4 10 0", line: 3),
-                ])
-    }
-}
-
 // MARK: The icons
 
 enum IconDrawing {

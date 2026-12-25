@@ -177,7 +177,7 @@ public struct WidgetFace: Equatable, Sendable {
         protein.map { $0.met ? Self.beads : min(Int($0.eaten * Double(Self.beads)), Self.beads - 1) } ?? 0
     }
 
-    /// Beside the Ready circle.
+    /// Beside Tor.
     public var kcalReading: Reading { kcal.map { Reading(text: $0.text, unit: $0.word) } ?? .unknown }
     public var proteinReading: Reading {
         protein.map { $0.met ? Reading(text: "Met", unit: "") : Reading(text: $0.text, unit: "g left") } ?? .unknown
@@ -191,14 +191,13 @@ public struct WidgetFace: Equatable, Sendable {
         return "\(BodyScores.name) \(ready.text), \(band.rawValue)" + (load == .unknown ? "" : " · Load \(load.text)")
     }
 
-    /// The lock screen box, a line each.
+    /// The lines beside Tor in the lock screen box. The number is inside Tor.
     public var lockBox: [String] {
         guard let band else { return [Self.open] }
-        return ["\(BodyScores.name) \(ready.text)", band.rawValue, load == .unknown ? nil : "Load \(load.text)", aim]
-            .compactMap { $0 }
+        return ["\(BodyScores.name), \(band.rawValue)", load == .unknown ? nil : "Load \(load.text)", aim].compactMap { $0 }
     }
 
-    /// "ATP, 72 of 100, Go", read out in place of the ring. Without today's score it is what the ring says instead.
+    /// "ATP, 72 of 100, Go", read out in place of Tor. Without today's score it is what the widget says instead.
     public var readyWords: String {
         band.map { "\(BodyScores.name), \(ready.text) of 100, \($0.rawValue)" } ?? Self.open
     }

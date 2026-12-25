@@ -86,18 +86,16 @@ struct Organelles: View {
     }
 }
 
-struct TorView: View {
-    let mood: WidgetFace.Mood
+/// Tor as the ATP score, in place of a circle: the watch face's drawing, with the ink line of the violet ground. `arms`
+/// is false where there is no room for Tor to flex.
+struct TorScore: View {
+    @Environment(\.oneColour) private var oneColour
+    let face: WidgetFace
     let width: CGFloat
+    var arms = true
 
     var body: some View {
-        let pieces =
-            switch mood {
-            case .awake: TorDrawing.awake()
-            case .proud: TorDrawing.proud()
-            case .asleep: TorDrawing.asleep()
-            }
-        Drawing(pieces: pieces, box: CGSize(width: 64, height: 60), width: width)
+        TorPart(tor: Tor(face, arms: arms), full: !oneColour, inked: true).frame(width: width, height: width)
     }
 }
 
@@ -138,22 +136,21 @@ struct Sticker: View {
 
 // MARK: A score
 
-/// A score in a ring. Dim, with no band colour, when it is old or there is none.
+/// Sleep or Load in a ring. Dim when there is none.
 struct ScoreRing: View {
     @Environment(\.oneColour) private var oneColour
     let dial: BodyFace.Dial
     var unit = ""
     let fill: Color
     let size: CGFloat
-    var line: CGFloat = 10
     let number: CGFloat
-    /// Room round the ring, which the aim's bracket is drawn in.
-    var margin: CGFloat = 10
     var aim: ClosedRange<Double>?
 
     private var dim: Bool { dial.old || dial == .unknown }
 
     var body: some View {
+        // The ring's width, and the room round it, which the aim's bracket is drawn in.
+        let (line, margin): (CGFloat, CGFloat) = (10, 10)
         let ring = Circle().inset(by: line / 2 + margin)
         ZStack {
             if !oneColour { ring.stroke(Color.ink, lineWidth: line + 4) }
@@ -185,7 +182,7 @@ struct ScoreRing: View {
     }
 }
 
-/// The lighter blob the Ready ring sits in: the cell's nucleus.
+/// The lighter blob Tor sits in: the cell's nucleus.
 struct Nucleus: View {
     @Environment(\.oneColour) private var oneColour
 
@@ -216,7 +213,7 @@ struct IconTile: View {
     }
 }
 
-/// A reading beside the Ready circle on a medium widget.
+/// A reading beside Tor on a medium widget.
 struct Stat: View {
     let icon: IconDrawing
     let name: String
@@ -225,6 +222,7 @@ struct Stat: View {
     var under: String?
     var right = false
     let compact: Bool
+    var number: CGFloat = 24
 
     var body: some View {
         VStack(alignment: right ? .trailing : .leading, spacing: 1) {
@@ -234,7 +232,7 @@ struct Stat: View {
                 if right { IconTile(icon: icon, size: compact ? 28 : 30) }
             }
             HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(reading.text).display(24).row(25)
+                Text(reading.text).display(number).row(25)
                 if !reading.unit.isEmpty { Text(reading.unit).font(Type.sans(14, .medium)).row(17) }
             }
             if let under { Text(under).font(Type.sans(14, .medium)).row(17) }

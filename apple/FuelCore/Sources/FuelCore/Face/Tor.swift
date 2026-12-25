@@ -1,9 +1,10 @@
 import Foundation
 
-/// Tor, the cell, as the round ATP face part draws it (`docs/body.md`, "Watch"). Measures are in a box of 56, as in
-/// `tor` of `docs/body/ready-face/source/gen.py`.
+/// Tor, the cell, as the ATP score: the round face part on the watch (`docs/body.md`, "Watch") and the Tor in every
+/// iPhone widget (`docs/today-health.md`, "Tor is the ATP score"). Measures are in a box of 56, as in `tor` of
+/// `docs/tor-everywhere/source/gen.py`.
 public struct Tor: Equatable, Sendable {
-    public enum Eyes: Equatable, Sendable { case open, half, shut }
+    public enum Eyes: Equatable, Sendable { case open, half, shut, happy }
 
     public enum State: Equatable, Sendable {
         /// Today's score. Nil is a band word this version does not know.
@@ -23,14 +24,25 @@ public struct Tor: Equatable, Sendable {
     public let state: State
     /// The score, or two dashes.
     public let number: String
+    /// Arms up and happy eyes, while Load is inside today's aim. The watch's Tor never flexes.
+    public let flexed: Bool
 
     public init(_ face: BodyFace) {
         state = face.ready == .unknown ? .noScore : face.ready.old ? .old : .today(face.band)
         number = face.ready.text
+        flexed = false
+    }
+
+    /// Tor on an iPhone widget. `arms` is false where there is no room for them: the small widget and the lock screen.
+    public init(_ face: WidgetFace, arms: Bool) {
+        state = face.ready == .unknown ? .noScore : face.ready.old ? .old : .today(face.band)
+        number = face.ready.text
+        flexed = arms && face.mood == .proud
     }
 
     public var eyes: Eyes {
-        switch state {
+        if flexed { return .happy }
+        return switch state {
         case .today(.easeOff): .half
         case .today(.rest), .old, .noScore: .shut
         case .today: .open

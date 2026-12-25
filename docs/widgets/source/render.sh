@@ -12,6 +12,6 @@ swiftc -swift-version 6 -parse-as-library -emit-library -static -emit-module -mo
   -o "$work/libFuelCore.a" -emit-module-path "$work/FuelCore.swiftmodule" \
   $(find apple/FuelCore/Sources/FuelCore -name '*.swift') "$work/Module.swift"
 swiftc -swift-version 6 -parse-as-library -I "$work" -L "$work" -lFuelCore -o "$work/render" \
-  docs/widgets/source/render.swift apple/PhoneWidget/{Shapes,Parts,Views}.swift \
+  docs/widgets/source/render.swift apple/PhoneWidget/{Shapes,Parts,Views}.swift apple/Widget/TorPart.swift \
   apple/Watch/Look/{Look,Type,ScoreDial}.swift
 "$work/render" "$out"
