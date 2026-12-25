@@ -1,8 +1,8 @@
 import FuelCore
 import SwiftUI
 
-/// The Black and Light switch, how the end of a rest feels, what the live ATP is made of, what still waits for the iPhone,
-/// and the look of Load.
+/// The Black and Light switch, how the end of a rest feels, what the live ATP is made of and what still waits for the
+/// iPhone.
 struct SettingsScreen: View {
     @Environment(\.look) private var look
     @AppStorage(Look.key) private var picked = Look.black
@@ -36,10 +36,6 @@ struct SettingsScreen: View {
                                 .padding(.top, 8)
                         }
                     }
-                    // Last, where the face part's own choice was (`docs/today-health.md`, "Load has three looks").
-                    title("Load look").padding(.top, 9)
-                    LookRows(chosen: model.loadChoice) { model.choose($0) }
-                        .padding(.top, 6)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, Screen.side)
@@ -122,52 +118,6 @@ private struct PickSwitch<Choice: Hashable, Words: View>: View {
         }
         .clipShape(Capsule())
         .overlay(Capsule().strokeBorder(look.line, lineWidth: look == .black ? 1 : 2))
-    }
-}
-
-/// One choice of the Load look to a row, each look with a small drawing of it. The chosen row is lime with a tick
-/// (`docs/cell-looks/4-setting.png`).
-private struct LookRows: View {
-    @Environment(\.look) private var look
-    let chosen: LoadChoice
-    let pick: (LoadChoice) -> Void
-
-    var body: some View {
-        VStack(spacing: 5) {
-            ForEach(LoadChoice.allCases, id: \.self) { choice in row(choice, isChosen: choice == chosen) }
-        }
-    }
-
-    private func row(_ choice: LoadChoice, isChosen: Bool) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 13)
-        return Button {
-            pick(choice)
-        } label: {
-            HStack(spacing: 8) {
-                // "Change every day" is all three, so it has none.
-                if choice != .daily {
-                    // The chosen row's stands on white, as in Light: on lime the pink and a white number cannot be read.
-                    let ground: DrawingGround = isChosen || look == .light ? .light : .black
-                    LoadPart(drawing: .sample, ground: ground)
-                        .frame(width: 28, height: 28)
-                        .background(isChosen ? Color.white : .clear, in: RoundedRectangle(cornerRadius: 8).inset(by: -3))
-                        .accessibilityHidden(true)
-                }
-                Text(choice.name).font(Type.sans(14, .bold)).lineLimit(1).minimumScaleFactor(0.8)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                if isChosen {
-                    Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).accessibilityHidden(true)
-                }
-            }
-            .foregroundStyle(isChosen ? Color.ink : look.text)
-            .padding(.horizontal, 9)
-            .frame(height: 44)
-            .background(isChosen ? Color.lime : look.card, in: shape)
-            .overlay(shape.strokeBorder(look.line, lineWidth: look == .black ? 1 : 2))
-            .contentShape(shape)
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(isChosen ? .isSelected : [])
     }
 }
 

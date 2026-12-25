@@ -3,8 +3,7 @@ import Testing
 
 @testable import FuelCore
 
-// The numbers of the heart, and the three looks it took the place of, which the watch's setting still names. All data
-// is made up.
+// The numbers of the heart, and when the round Load part turns a score old. All data is made up.
 
 private let utc = TimeZone(identifier: "UTC")!
 /// Noon on Tuesday 2030-01-01.
@@ -139,71 +138,20 @@ private func withFolder(_ body: (URL) throws -> Void) throws {
     try body(folder)
 }
 
-@Suite struct LoadLookTests {
-    /// The dates and their looks are in a file the page's tests read too, so the two rules cannot drift apart. It has
-    /// the first days, both clock changes, a new year, a leap day and a clock set back before the first day.
-    @Test func theDayPicksTheLook() throws {
-        let url = try #require(Bundle.module.url(forResource: "load-days", withExtension: "json", subdirectory: "Fixtures"))
-        let days = try JSONDecoder().decode([String: String].self, from: Data(contentsOf: url))
-        #expect(days.count >= 10)
-        for (name, look) in days {
-            #expect(LoadLook.daily(day(name), timeZone: utc).rawValue == look, "\(name)")
-        }
-    }
-
-    /// Also over both clock changes, where a day is not 24 hours.
-    @Test func theLookChangesAtTheWatchsMidnightOnly() {
-        let zone = TimeZone(identifier: "America/New_York")!
-        for name in ["2026-12-24", "2026-03-08", "2026-11-01"] {
-            let first = LoadLook.daily(day(name, 0, 0, zone), timeZone: zone)
-            #expect(LoadLook.daily(day(name, 23, 59, zone), timeZone: zone) == first)
-            let next = LoadLook.daily(day(name, 23, 59, zone) + 60, timeZone: zone)
-            #expect(next != first)
-            let order = LoadLook.allCases
-            #expect(order.firstIndex(of: next) == (order.firstIndex(of: first)! + 1) % 3)
-        }
-    }
-
-    @Test func changeEveryDayIsTheStartAndTheChoiceIsKept() throws {
-        #expect(LoadChoice.allCases.map(\.name) == ["Change every day", "The muscle", "The pulse", "The bundle"])
-        #expect(LoadChoice.kept(in: nil) == .daily)
-        try withFolder { folder in
-            #expect(LoadChoice.kept(in: folder) == .daily)
-            for choice in LoadChoice.allCases {
-                try choice.keep(in: folder)
-                #expect(LoadChoice.kept(in: folder) == choice)
-            }
-            try Data("something else".utf8).write(to: folder.appending(path: LoadChoice.file))
-            #expect(LoadChoice.kept(in: folder) == .daily)
-        }
-    }
-
-    @Test func aPickedLookStaysWhateverTheDay() {
-        for name in ["2026-01-01", "2026-01-02", "2026-01-03"] {
-            #expect(LoadChoice.muscle.look(on: day(name), timeZone: utc) == .muscle)
-            #expect(LoadChoice.pulse.look(on: day(name), timeZone: utc) == .pulse)
-            #expect(LoadChoice.bundle.look(on: day(name), timeZone: utc) == .bundle)
-            #expect(LoadChoice.daily.look(on: day(name), timeZone: utc) == LoadLook.daily(day(name), timeZone: utc))
-        }
-    }
-
-    @Test func theTimelineHasAnEntryAtEachMidnight() throws {
+@Suite struct LoadPartTimelineTests {
+    /// With the phone away the face part is given now and the next midnight, where the score turns old and stays.
+    @Test func theScoreTurnsOldAtMidnight() throws {
         try withFolder { folder in
             let url = try #require(Bundle.module.url(forResource: "pack", withExtension: "json", subdirectory: "Fixtures"))
             let watch = try WatchStore(folder: folder, now: noon)
             try watch.receive(.pack(Wire.adding(body(12.6), to: Data(contentsOf: url))), now: noon)
 
-            let entries = LoadFace.timeline(folder: folder, now: noon, timeZone: utc)
-            #expect(entries.map(\.date) == [noon] + (1...7).map { day("2030-01-01", 0) + Double($0) * 24 * 3600 })
-            #expect(entries.map(\.look) == entries.map { LoadLook.daily($0.date, timeZone: utc) })
-            #expect(Set(entries.prefix(3).map(\.look)).count == 3)
-            // With the phone away, the score is old from the first midnight on and keeps its number.
-            #expect(entries.map(\.face.load.old) == [false] + Array(repeating: true, count: 7))
-            #expect(entries.allSatisfy { $0.face.load.text == "12.6" })
-
-            try LoadChoice.bundle.keep(in: folder)
-            #expect(LoadFace.timeline(folder: folder, now: noon, timeZone: utc).allSatisfy { $0.look == .bundle })
+            let entries = BodyFace.timeline(folder: folder, now: noon, timeZone: utc)
+            #expect(entries.map(\.date) == [noon, day("2030-01-02", 0)])
+            #expect(entries.map { LoadDrawing($0).state } == [.today, .old])
+            #expect(entries.map(\.load.text) == ["12.6", "12.6"])
+            #expect(entries.map { LoadDrawing($0).marks != nil } == [true, false])
         }
-        #expect(LoadFace.timeline(folder: nil, now: noon, timeZone: utc).allSatisfy { $0.face.load == .unknown })
+        #expect(BodyFace.timeline(folder: nil, now: noon, timeZone: utc).allSatisfy { $0.load == .unknown })
     }
 }

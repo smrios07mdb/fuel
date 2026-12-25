@@ -3242,9 +3242,15 @@ test('the names that never change are the same in the code as in docs/watch-sync
   check('iCloud container', 'apple/Config/Phone-Info.plist', /<key>(iCloud\.[^<]*)<\/key>/g, cloud);
   check('iCloud container', 'apple/FuelCore/Sources/FuelCore/CloudCopies.swift', /containerID = "([^"]*)"/g, cloud);
 
-  const looks = 'apple/FuelCore/Sources/FuelCore/', [pick, sent] = frozen('Load look on the watch');
-  check('Load look on the watch', looks + 'Face/LoadFace.swift', /static let file = "([^"]*)"/g, [pick]);
-  check('Load look on the watch', looks + 'LoadLookSync.swift', /lookSentFile = "([^"]*)"/g, [sent]);
+  // Retired with the Load look. An older watch still holds these two files, so no code may take their names again.
+  const retired = frozen('Load look on the watch');
+  assert.deepEqual(retired, ['load-look.txt', 'load-look.sent']);
+  const sources = readdirSync(new URL('../apple/', import.meta.url), { recursive: true })
+    .filter(path => path.endsWith('.swift') && !/(^|\/)(\.build|Tests)\//.test(path));
+  assert.ok(sources.length > 50, 'the Swift sources were not found');
+  for (const path of sources) {
+    for (const name of retired) assert.ok(!read('apple/' + path).includes(name), `apple/${path} uses the retired ${name}`);
+  }
 
   check('Apple’s scores on the phone', 'apple/FuelCore/Sources/FuelCore/AppleScores.swift', /let file = "([^"]*)"/g, frozen('Apple\'s scores on the phone'));
 
@@ -5648,16 +5654,6 @@ test('the three Load looks have their own colours on a light watch face', () => 
     assert.equal(attr(number, 'fill'), state === 'old' || state === 'none' ? '#4A4563' : '#14102B', `${at}: number`);
     assert.ok(!svg.includes('#C6F432'), `${at}: lime cannot be seen on a light face`);
     assert.ok(!svg.includes('#3B3170') && !svg.includes('#2C2553'), `${at}: a dark face's unlit colour`);
-  }
-});
-
-test('docs/body.md says the new Load looks are not built while the app has no "Load look" setting', () => {
-  if (read('apple/Watch/SettingsScreen.swift').includes('Load look')) return;
-  const lines = read('docs/body.md').split('\n');
-  for (const start of ['The Body part of mTOR', '- Built so far:']) {
-    const line = lines.find(l => l.startsWith(start));
-    assert.ok(line.includes('round Load part still shows the old ring'), `${start}: the old ring`);
-    assert.ok(line.includes('the three looks, the daily change and the Settings row are not built yet'), `${start}: not built`);
   }
 });
 

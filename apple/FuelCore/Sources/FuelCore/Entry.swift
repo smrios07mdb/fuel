@@ -8,7 +8,8 @@ public struct Entry: Codable, Equatable, Sendable, Identifiable {
 
     /// The version of the kind `apple`. An iPhone app from before it keeps a newer entry until it is updated.
     static let appleVersion = 2
-    /// The same for the kind `look`, a pick of the Load look.
+    /// The same for the kind `look`, a pick of the Load look. No watch app makes one any more, but one can still wait,
+    /// and it must be read and sent with the entries beside it (`docs/watch-sync.md`, "The Load look").
     static let lookVersion = 2
 
     public enum Kind: String, Codable, Sendable { case meal, weight, set, unset, skip, undo, workout, apple, look }
@@ -68,7 +69,7 @@ public struct Entry: Codable, Equatable, Sendable, Identifiable {
     public var marks: AppleMarks?
     public var sleepScore: Int?
     public var ours: AppleOurs?
-    /// The pick of the Load look, the word of a `LoadChoice`.
+    /// The word of a waiting `look` entry, sent on as it was saved.
     public var choice: String?
 
     public init(_ kind: Kind, at date: Date = .now, timeZone: TimeZone = .current, id: String = Entry.newID()) {

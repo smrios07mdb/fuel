@@ -22,7 +22,7 @@ struct ReadyWidget: Widget {
 struct LoadWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: BodyFace.loadKind, provider: LoadProvider()) { entry in
-            LoadView(part: entry.part)
+            LoadView(face: entry.face)
                 .widgetURL(BodyFace.link)
                 .containerBackground(.clear, for: .widget)
         }
@@ -37,26 +37,19 @@ struct BodyFaceEntry: TimelineEntry {
     var date: Date { face.date }
 }
 
-struct LoadEntry: TimelineEntry {
-    let part: LoadFace
-    var date: Date { part.date }
-}
-
 struct LoadProvider: TimelineProvider {
-    func placeholder(in context: Context) -> LoadEntry {
-        LoadEntry(part: LoadFace(BodyFace(nil, at: .now), choice: .daily))
-    }
+    func placeholder(in context: Context) -> BodyFaceEntry { BodyFaceEntry(face: BodyFace(nil, at: .now)) }
 
-    func getSnapshot(in context: Context, completion: @escaping (LoadEntry) -> Void) { completion(entries()[0]) }
+    func getSnapshot(in context: Context, completion: @escaping (BodyFaceEntry) -> Void) { completion(entries()[0]) }
 
-    /// Now and the midnights ahead, each with its day's look. The app asks for a new one when the phone sends other
-    /// scores, or when the look is picked on Settings.
-    func getTimeline(in context: Context, completion: @escaping (Timeline<LoadEntry>) -> Void) {
+    /// Now and the next midnight, when today's Load turns old with the phone away. The app asks for a new one when the
+    /// phone sends other scores.
+    func getTimeline(in context: Context, completion: @escaping (Timeline<BodyFaceEntry>) -> Void) {
         let entries = entries()
         completion(Timeline(entries: entries, policy: .after(entries[1].date)))
     }
 
-    private func entries() -> [LoadEntry] { LoadFace.timeline(folder: HRVReader.folder).map(LoadEntry.init) }
+    private func entries() -> [BodyFaceEntry] { BodyFace.timeline(folder: HRVReader.folder).map(BodyFaceEntry.init) }
 }
 
 /// ATP as it stands now. It reads Apple Health itself, so the number moves through the day with the phone away.
@@ -191,10 +184,9 @@ private struct LoadView: View {
     @Environment(\.widgetFamily) private var family
     @Environment(\.widgetRenderingMode) private var mode
     @Environment(\.colorScheme) private var scheme
-    let part: LoadFace
+    let face: BodyFace
 
     var body: some View {
-        let face = part.face
         if family == .accessoryCorner {
             let paint = BodyPaint(mode, scheme, .pink, old: face.load.old)
             CornerNumber(text: face.load.text, label: "LOAD", colour: paint.text, labelColour: paint.muted)
@@ -484,23 +476,23 @@ extension BodyFaceEntry {
     BodyFaceEntry.made(nil)
 }
 
-extension LoadEntry {
+extension BodyFaceEntry {
     /// A made-up Load for the previews, with an aim of 11.5 to 14.5. A day in the year 9999 is never old.
-    fileprivate static func made(_ load: Double?, day: String = "9999-01-01") -> LoadEntry {
+    fileprivate static func madeLoad(_ load: Double?, day: String = "9999-01-01") -> BodyFaceEntry {
         var body = PackBody(day: day)
         body.load = load.map { .init(day: day, value: $0) }
         body.loadTop = 21
         body.ready = .init(day: day, value: 72, band: "Go", from: 11.5, to: 14.5)
-        return LoadEntry(part: LoadFace(BodyFace(body, at: .now), choice: .daily))
+        return BodyFaceEntry(face: BodyFace(body, at: .now))
     }
 }
 
 #Preview("Load", as: .accessoryCircular) {
     LoadWidget()
 } timeline: {
-    LoadEntry.made(4.2)
-    LoadEntry.made(12.6)
-    LoadEntry.made(17.3)
-    LoadEntry.made(9.2, day: "2000-01-01")
-    LoadEntry.made(nil)
+    BodyFaceEntry.madeLoad(4.2)
+    BodyFaceEntry.madeLoad(12.6)
+    BodyFaceEntry.madeLoad(17.3)
+    BodyFaceEntry.madeLoad(9.2, day: "2000-01-01")
+    BodyFaceEntry.madeLoad(nil)
 }

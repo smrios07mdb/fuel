@@ -18,8 +18,6 @@ final class WatchModel: NSObject {
     @ObservationIgnored private let alarm = RestAlarm()
     /// How the end of a rest feels during a workout session.
     private(set) var vibration = Vibration.kept()
-    /// The Load look, from the folder the face part reads: the Body screen shows the same one.
-    private(set) var loadChoice = LoadChoice.kept(in: HRVReader.folder)
     private var changes = 0
     /// Goes up each time a pack ends the workout, so that its screen can leave.
     private(set) var endedByPack = 0
@@ -55,13 +53,6 @@ final class WatchModel: NSObject {
         store = try? WatchStore(folder: folder)
         workouts = store.map { WorkoutStore(watch: $0, folder: folder) }
         super.init()
-        // Before anything writes the file: an earlier pick is dated by it.
-        try? store?.sendEarlierLoadLook { file in
-            guard let date = try file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
-            else { throw CocoaError(.fileReadUnknown) }
-            return date
-        }
-        showLoadLook()
         ready = LiveReader.kept(store?.pack?.body)
         live.stateChanged = { [weak self] in self?.followWorkout() }
         if let store { sender = WatchSender(store: store, transport: SystemQueue()) }
@@ -121,20 +112,6 @@ final class WatchModel: NSObject {
         alarm.play(vibration)
     }
 
-    /// Shows at once, with the phone away too, and goes to the iPhone as an entry. Nothing changes when it could not be
-    /// saved.
-    func choose(_ choice: LoadChoice) {
-        guard let store, (try? store.pickLoadLook(choice)) != nil else { return }
-        refresh()
-    }
-
-    /// Writes the pick to show where the face part reads it, and has that part drawn again when it changed.
-    private func showLoadLook() {
-        if (try? store?.keepLoadLook()) == true { WidgetCenter.shared.reloadTimelines(ofKind: BodyFace.loadKind) }
-        let kept = LoadChoice.kept(in: HRVReader.folder)
-        if kept != loadChoice { loadChoice = kept }
-    }
-
     /// Saves the finished workout. Says whether Health has it. Nil when it could not be saved: it is kept, and can
     /// be saved again.
     func saveWorkout(skipHealth: Bool) async -> Bool? {
@@ -149,7 +126,6 @@ final class WatchModel: NSObject {
     /// On each open and after each change: the day may have changed, something may still wait to be sent, and the
     /// watch face may show an older number.
     func refresh() {
-        showLoadLook()
         sender?.flush()
         changes += 1
         WidgetCenter.shared.reloadTimelines(ofKind: FaceNumbers.kind)

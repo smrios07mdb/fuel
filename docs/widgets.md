@@ -16,7 +16,7 @@ This file replaces the "iPhone widgets" section of `docs/body.md` and its pictur
 
 `docs/widgets/source/gen.py` draws every older picture and holds the exact sizes, colours and SVG paths. Read it before you build a piece. The score circles and the icons come from `docs/today-health/source/gen.py`.
 
-**In the large widget, Sleep is a mitochondrion and Load is a heart, in place of their circles** ([picture](cell-looks/7-heart-small.png)). Sergio chose both on Dec 25, 2026. `docs/today-health.md`, "Sleep is a mitochondrion" and "Load is a heart", has the rules. It is built: `apple/Widget/MitoPart.swift` draws Sleep and `apple/Widget/LoadPart.swift` draws the heart, the same drawing as the round watch face part. The heart took the place of the three Load looks. For these two it wins over the pictures below.
+**In the large widget, Sleep is a mitochondrion and Load is a heart, in place of their circles** ([picture](cell-looks/7-heart-small.png)). Sergio chose both on Dec 25, 2026. `docs/today-health.md`, "Sleep is a mitochondrion" and "Load is a heart", has the rules. It is built: `apple/Widget/MitoPart.swift` draws Sleep and `apple/Widget/LoadPart.swift` draws the heart, the same drawing as the round watch face part. For these two it wins over the pictures below.
 
 As built, on made-up data: [the heart on the large widget](widgets/built/large-load.png).
 

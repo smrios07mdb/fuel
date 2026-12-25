@@ -17,15 +17,6 @@
 				<string>CA92.1</string>
 			</array>
 		</dict>
-		<!-- A Load look picked before it was shared with the iPhone is dated by its file. -->
-		<dict>
-			<key>NSPrivacyAccessedAPIType</key>
-			<string>NSPrivacyAccessedAPICategoryFileTimestamp</string>
-			<key>NSPrivacyAccessedAPITypeReasons</key>
-			<array>
-				<string>C617.1</string>
-			</array>
-		</dict>
 	</array>
 </dict>
 </plist>
