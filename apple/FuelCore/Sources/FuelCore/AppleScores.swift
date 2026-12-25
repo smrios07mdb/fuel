@@ -1,21 +1,20 @@
 import Foundation
 
-/// What Apple's Readiness says beside its number, for each of the three things it is made of. All are optional.
+/// What Apple's Readiness says beside its number, for each of the three things it is made of. Nil is not shown there.
 public struct AppleMarks: Codable, Equatable, Sendable {
     public enum Mark: String, Codable, Equatable, Sendable {
-        case helps, neutral, hurts
+        case raising, lowering
 
-        public var word: String { rawValue.capitalized }
-
-        /// What a tap makes of it: through the three and back to none.
+        /// What a tap makes of it: through the two and back to none.
         public static func after(_ mark: Mark?) -> Mark? {
             switch mark {
-            case nil: .helps
-            case .helps: .neutral
-            case .neutral: .hurts
-            case .hurts: nil
+            case nil: .raising
+            case .raising: .lowering
+            case .lowering: nil
             }
         }
+
+        public static func word(_ mark: Mark?) -> String { mark?.rawValue.capitalized ?? "Not shown" }
     }
 
     public var activity, vitals, sleep: Mark?
@@ -23,6 +22,8 @@ public struct AppleMarks: Codable, Equatable, Sendable {
     public init(activity: Mark? = nil, vitals: Mark? = nil, sleep: Mark? = nil) {
         (self.activity, self.vitals, self.sleep) = (activity, vitals, sleep)
     }
+
+    var lowering: Int { [activity, vitals, sleep].count { $0 == .lowering } }
 }
 
 /// mTOR's own number at the moment one of Apple's was saved: the live ATP, the morning one, and the points each part
@@ -50,15 +51,17 @@ public struct AppleOurs: Codable, Equatable, Sendable {
 
 extension Entry {
     public static let appleScores = 0...10
+    public static let sleepScores = 0...100
 
-    /// Apple's Readiness as he read it off the watch.
+    /// Apple's Readiness as he read it off the watch. `sleepScore` is Apple's too, asked for once a day.
     public static func apple(
-        _ score: Int, marks: AppleMarks = .init(), ours: AppleOurs?, at date: Date = .now, timeZone: TimeZone = .current,
+        _ score: Int, marks: AppleMarks = .init(), sleepScore: Int? = nil, ours: AppleOurs?, at date: Date = .now, timeZone: TimeZone = .current,
         id: String = Entry.newID()
     ) -> Entry {
         var entry = Entry(.apple, at: date, timeZone: timeZone, id: id)
         entry.score = score
         entry.marks = marks == AppleMarks() ? nil : marks
+        entry.sleepScore = sleepScore
         entry.ours = ours
         return entry
     }
@@ -88,9 +91,17 @@ public final class AppleScores: @unchecked Sendable {
         var score: Entry?
     }
 
+    /// About this many days of scores settle the rule (`docs/body.md`).
+    static let goalDays = 28
+
     /// What Settings on the phone says.
     public struct Summary: Codable, Equatable, Sendable {
         public var count = 0
+        /// On how many days there is a score, and how many it takes.
+        public var days = 0
+        public var goal = AppleScores.goalDays
+        /// How many scores have two or more marks lowering.
+        public var twoLowering = 0
         /// How many of them have a live number of ours to compare with.
         public var compared = 0
         /// The mean distance between the two on Apple's 0 to 10. Nil with none to compare.
@@ -155,7 +166,8 @@ public final class AppleScores: @unchecked Sendable {
             return abs(value / 10 - Double(score))
         }
         return Summary(
-            count: scores.count, compared: off.count, off: BodyScores.mean(off).map { ($0 * 10).rounded() / 10 },
+            count: scores.count, days: Set(scores.map(\.day)).count,
+            twoLowering: scores.count { ($0.marks?.lowering ?? 0) >= 2 }, compared: off.count, off: BodyScores.mean(off).map { ($0 * 10).rounded() / 10 },
             first: scores.map(\.day).min(), last: scores.map(\.day).max())
     }
 
@@ -163,7 +175,8 @@ public final class AppleScores: @unchecked Sendable {
     private static func entry(_ text: String) -> Entry? {
         guard let entry = try? JSONDecoder().decode(Entry.self, from: Data(text.utf8)), entry.format == Entry.format,
             entry.kind == .apple, entry.version <= Entry.appleVersion,
-            entry.of != nil || entry.score.map(Entry.appleScores.contains) == true
+            entry.of != nil || entry.score.map(Entry.appleScores.contains) == true,
+            entry.sleepScore.map(Entry.sleepScores.contains) != false
         else { return nil }
         return entry
     }

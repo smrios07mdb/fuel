@@ -77,7 +77,7 @@ private func withPair(_ body: (Pair) throws -> Void) throws {
         let at = Date(timeIntervalSince1970: 1_893_502_800)
         let made = [
             Entry.apple(
-                7, marks: .init(activity: .hurts, sleep: .helps), ours: mine, at: at, timeZone: utc, id: "p1"),
+                7, marks: .init(activity: .lowering, sleep: .raising), sleepScore: 88, ours: mine, at: at, timeZone: utc, id: "p1"),
             back("p2", "p1", at: at + 60),
         ]
         let written = try made.map { try #require(JSONSerialization.jsonObject(with: $0.data()) as? NSDictionary) }
@@ -96,8 +96,9 @@ private func withPair(_ body: (Pair) throws -> Void) throws {
     }
 
     @Test func theMarksGoRoundAndNoneIsLeftOut() {
-        #expect([nil, .helps, .neutral, .hurts].map(AppleMarks.Mark.after) == [.helps, .neutral, .hurts, nil])
-        #expect(Entry.apple(5, ours: nil).marks == nil)
+        #expect([nil, .raising, .lowering].map(AppleMarks.Mark.after) == [.raising, .lowering, nil])
+        #expect([nil, .raising, .lowering].map(AppleMarks.Mark.word) == ["Not shown", "Raising", "Lowering"])
+        #expect(Entry.apple(5, ours: nil).marks == nil && Entry.apple(5, ours: nil).sleepScore == nil)
     }
 
     @Test func ourSideIsTheLiveNumberWithItsPartsElseTheMorningOne() throws {
@@ -161,6 +162,18 @@ private func withPair(_ body: (Pair) throws -> Void) throws {
         }
     }
 
+    @Test func onlyTheFirstOfADayAsksForTheSleepScore() throws {
+        try withPair { pair in
+            #expect(pair.watch.isFirstAppleScore(on: today))
+            try pair.watch.log(score("r0", at: noon - day))
+            #expect(pair.watch.isFirstAppleScore(on: today))
+            try pair.watch.log(score("r1"))
+            #expect(!pair.watch.isFirstAppleScore(on: today) && pair.watch.isFirstAppleScore(on: "2030-01-02"))
+            try pair.watch.log(back("u1", "r1"))
+            #expect(pair.watch.isFirstAppleScore(on: today))
+        }
+    }
+
     // MARK: The way to the phone
 
     @Test func deliveredTwiceAndAcrossRestartsEachCountsOnce() throws {
@@ -205,10 +218,11 @@ private func withPair(_ body: (Pair) throws -> Void) throws {
             undo.of = "w1"
             var newer = score("r9")
             newer.version = 3
-            for entry in [weight, undo, newer, score("r1"), score("r8", 11)] { try pair.inbox.receive(entry.data()) }
+            let badSleep = Entry.apple(7, sleepScore: 101, ours: nil, at: noon, timeZone: utc, id: "r7")
+            for entry in [weight, undo, newer, score("r1"), score("r8", 11), badSleep] { try pair.inbox.receive(entry.data()) }
             try pair.inbox.receive(Data("not an entry".utf8))
             try pair.scores.take(from: pair.inbox, now: noon)
-            #expect(try pair.inbox.waiting().count == 5)
+            #expect(try pair.inbox.waiting().count == 6)
             #expect(try pair.scores.scores().map(\.id) == ["r1"])
         }
     }
@@ -280,9 +294,21 @@ private func withPair(_ body: (Pair) throws -> Void) throws {
             score("r1", 7, ours: 60, at: noon - 9 * day), score("r2", 5, ours: 55), score("r3", 9, ours: nil),
         ]
         #expect(
-            AppleScores.summary(all) == .init(count: 3, compared: 2, off: 0.8, first: "2029-12-23", last: today))
+            AppleScores.summary(all) == .init(count: 3, days: 2, compared: 2, off: 0.8, first: "2029-12-23", last: today))
         #expect(AppleScores.summary([score("r3", ours: nil)]).off == nil)
         #expect(AppleScores.summary([]) == .init())
+    }
+
+    @Test func theSummaryCountsDaysAndScoresWithTwoMarksLowering() {
+        let marks: [AppleMarks] = [
+            .init(activity: .lowering, sleep: .lowering), .init(activity: .lowering, vitals: .raising), .init(),
+            .init(activity: .lowering, vitals: .lowering, sleep: .lowering),
+        ]
+        let all = marks.enumerated().map { index, marks in
+            Entry.apple(4, marks: marks, ours: nil, at: noon + Double(index / 3) * day, timeZone: utc, id: "r\(index)")
+        }
+        let summary = AppleScores.summary(all)
+        #expect(summary.count == 4 && summary.days == 2 && summary.goal == 28 && summary.twoLowering == 2)
     }
 
     @Test func theFileHoldsTheSameDaysAndThe30Before() throws {

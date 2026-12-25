@@ -1131,11 +1131,13 @@ function appleHTML(){
   if(!a)return box('<p class="note">Your saved scores could not be read. Close mTOR and open it again.</p>');
   if(!a.count)return box('<p class="note">None saved yet. On your watch, open Body and tap “What does Apple say?” at the foot.</p>');
   const days=a.first===a.last?`on ${shortDate(a.first)}`:`from ${shortDate(a.first)} to ${shortDate(a.last)}`;
+  const reached=a.days<a.goal?`${a.days} of ${a.goal}`:`${a.days}, goal of ${a.goal} reached`;
   const off=a.off==null?`None has a live ${SCORE} to compare with yet.`
     :`${SCORE} is ${a.off.toFixed(1)} ${a.off===1?'point':'points'} from Apple’s on average, out of 10${a.compared<a.count?`, over the ${a.compared} with a live ${SCORE}`:''}.`;
-  return box(`<div class="card" id="applesays"><b>${plural(a.count,'score')} saved</b>, ${days}. ${off}</div>
+  return box(`<div class="card" id="applesays"><p style="margin:0"><b>${plural(a.count,'score')} saved</b>, ${days}. ${off}</p><p style="margin:8px 0 0">Days with a score: <b>${reached}</b></p><p style="margin:8px 0 0">Scores with two or more marks lowering: <b>${a.twoLowering}</b></p></div>
     <button class="btn full" data-a="shareApple"${sharing?' disabled':''}>${sharing?'Making the file…':'Share scores and readings'}</button>
-    <p class="note">Use the file to fit ${SCORE} to Apple’s score. It holds your sleep, heart, step and workout readings of those days and the 30 days before each, with your lifting times and age. It leaves this phone only when you share it.</p>`);
+    <p class="note">About ${a.goal} days of scores should settle how ${SCORE} should follow Apple’s. Scores with two marks lowering tell the most.</p>
+    <p class="note">The file is for that fit. It holds your sleep, heart, step and workout readings of those days and the 30 days before each, with your lifting times and age. It leaves this phone only when you share it.</p>`);
 }
 function appleShared(reply){ // the share sheet is open, or the file could not be made
   sharing=false;

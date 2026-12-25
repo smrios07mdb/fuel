@@ -64,6 +64,7 @@ public struct Entry: Codable, Equatable, Sendable, Identifiable {
     /// Apple's Readiness, 0 to 10, with its marks and what mTOR's own number was then (`AppleScores`).
     public var score: Int?
     public var marks: AppleMarks?
+    public var sleepScore: Int?
     public var ours: AppleOurs?
 
     public init(_ kind: Kind, at date: Date = .now, timeZone: TimeZone = .current, id: String = Entry.newID()) {

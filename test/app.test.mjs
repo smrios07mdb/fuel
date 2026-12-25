@@ -4403,7 +4403,7 @@ test('with the switch off, nothing is written', async () => {
 });
 
 test('Settings says how many of Apple’s scores are saved and how far ours is, and shares the file at a tap only', async () => {
-  const phone = writePhone();let saved = { count: 0, compared: 0 }, shares = 0;
+  const phone = writePhone();let saved = { count: 0, days: 0, goal: 28, twoLowering: 0, compared: 0 }, shares = 0;
   phone.apple = () => saved;
   phone.shareApple = () => { shares++; };
   const app = await connected(phone);
@@ -4412,13 +4412,15 @@ test('Settings says how many of Apple’s scores are saved and how far ours is, 
   assert.match(app.screen(), /None saved yet\. On your watch, open Body/);
   assert.doesNotMatch(app.screen(), /data-a="shareApple"/);
 
-  saved = { count: 12, compared: 10, off: 0.9, first: '2030-01-02', last: '2030-01-14' };
+  saved = { count: 12, days: 6, goal: 28, twoLowering: 2, compared: 10, off: 0.9, first: '2030-01-02', last: '2030-01-14' };
   app.run('window.fuelArrived&&window.fuelArrived()');
   assert.match(app.screen(), /12 scores saved<\/b>, from Jan 2 to Jan 14\. ATP is 0\.9 points from Apple’s on average, out of 10, over the 10 with a live ATP\./);
-  saved = { count: 1, compared: 1, off: 1, first: '2030-01-02', last: '2030-01-02' };
+  assert.match(app.screen(), /Days with a score: <b>6 of 28<\/b>[\s\S]*two or more marks lowering: <b>2<\/b>/);
+  saved = { count: 1, days: 28, goal: 28, twoLowering: 0, compared: 1, off: 1, first: '2030-01-02', last: '2030-01-02' };
   await open();
   assert.match(app.screen(), /1 score saved<\/b>, on Jan 2\. ATP is 1\.0 point from Apple’s on average, out of 10\./);
-  saved = { count: 1, compared: 0, first: '2030-01-02', last: '2030-01-02' };
+  assert.match(app.screen(), /Days with a score: <b>28, goal of 28 reached<\/b>/);
+  saved = { count: 1, days: 1, goal: 28, twoLowering: 0, compared: 0, first: '2030-01-02', last: '2030-01-02' };
   await open();
   assert.match(app.screen(), /None has a live ATP to compare with yet\./);
 
