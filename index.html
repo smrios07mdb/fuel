@@ -1433,7 +1433,7 @@ async function keepCopy(rec){
    with the snapshots. Publishing the site fills BUILD in (.github/workflows/site.sh). It is empty in the iPhone app,
    which keeps its data in files, so no copy is made there. The app gives its own version in window.fuelApp. OPENED is the version that
    last opened on this phone: it is written only once the copy is safe, so a copy that failed is tried again */
-const BUILD={version:'129',published:'2026-12-25T09:15:37Z'};
+const BUILD={version:'130',published:'2026-12-25T09:22:07Z'};
 const OPENED='fuel.opened', SNAP_UPDATE=5;
 const isUpdate=x=>x.k.startsWith('update-');
 const updateWhy=()=>'before the update to version '+BUILD.version;
@@ -2275,10 +2275,11 @@ function recentFoods(){ // the last foods logged on their own, newest first
   }
   return [...out.values()].slice(0,8);
 }
+const packNote=id=>noteOf(id)?{myNote:noteOf(id)}:{}; // his own note. No field with none
 function packExercise(b,v,q){
   const look=trLook(b,q,v),warm=trWarm(b,q,look,v),unit=b.program.unit,kg=n=>n==null?null:toKg(unit,n);
   return {slot:q.s,exercise:q.id,name:q.ex.name,sets:q.need,reps:q.slot.reps,rest:restOf(b,q),step:kg(trStep(b,q)),
-    superset:q.slot.superset||'',skipped:q.skip,cue:q.ex.cue||'',note:q.slot.note||'',
+    superset:q.slot.superset||'',skipped:q.skip,cue:q.ex.cue||'',note:q.slot.note||'',...packNote(q.id),
     last:lastText(b,look.last),target:targetText(b,q,look.t),
     lastSets:look.last?look.last.sets.map(x=>({weight:kg(x.load),reps:x.reps??null})):[],
     rows:[...Array(q.rows).keys()].map(i=>({...trPlanSet(b,q,look,i),done:!!(q.logs[i]&&q.logs[i].done)})),
@@ -2290,7 +2291,7 @@ function packSwaps(b,v,q){
   const after={...b,cuts:{},warmTicks:{},warmCounts:{}},original=q.slot.exercise;
   const choice=id=>{
     const {exercise,name,rest,step,cue,last,target,lastSets,rows,warmups}=packExercise(after,v,trSlot(after,v.c,v.d,q.s,id));
-    return {exercise,name,rest,step,cue,last,target,lastSets,rows,warmups};
+    return {exercise,name,rest,step,cue,last,target,lastSets,rows,warmups,...packNote(exercise)};
   };
   return [...(q.id!==original?[{...choice(original),original:true}]:[]),...trChoices(b,q.s,v).map(choice)];
 }
@@ -4218,7 +4219,7 @@ function trExSheet(s,panel){
       +(step?part('Load step',`<label class="trstep"><input data-step="${s}" inputmode="decimal" autocomplete="off" aria-label="Load step (${wUnit()})" placeholder="${usual}" value="${own}"> <span class="u">${wUnit()}</span> <span class="mu">added each time</span></label>`):'');
   };
   sheet(q.ex.name,`<div class="trs" id="trex">
-  <div><label class="trh" for="mynote">Your note</label><textarea id="mynote" data-note="${esc(q.id)}" rows="1" maxlength="200" placeholder="Seat height, grip, a cue">${esc(noteOf(q.id))}</textarea><p class="mu">Stays with this exercise.</p></div>
+  <div><label class="trh" for="mynote">Your note</label><textarea id="mynote" data-note="${esc(q.id)}" rows="1" maxlength="200" placeholder="Seat height, grip, a cue">${esc(noteOf(q.id))}</textarea><p class="mu">Stays with this exercise.${window.fuelWatch?' Shows on your watch.':''}</p></div>
   <div class="card trlist">`
     +(trChoices(b,s).length?row('Swap for another exercise','data-a="trSwap"'):'')
     +(swapped?row('Use original','data-a="trOriginal"'):'')
