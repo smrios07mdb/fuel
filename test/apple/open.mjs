@@ -46,22 +46,27 @@ const DEVICE = `mTOR open ${name}`;
 const REPORTS = join(homedir(), 'Library/Logs/DiagnosticReports');
 let device;
 
-const say = (text) => console.log(`==> ${text}`);
+const began = Date.now();
+const say = (text) => console.log(`==> ${String(Math.round((Date.now() - began) / 60_000)).padStart(2)} min  ${text}`);
 const run = (command, ...args) => execFileSync(command, args, { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const simctl = (...args) => run('xcrun', 'simctl', ...args);
 const must = (ok, text) => { if (!ok) throw new Error(text); };
 const readJSON = (path) => JSON.parse(readFileSync(path, 'utf8'));
 
-/** Runs a command into a log file. When it fails, the lines that say why are shown. */
+/** The longest that one command may take. */
+const MINUTES = 15;
+
+/** Runs a command into a log file. When it fails or hangs, the lines that say why are shown. */
 async function logged(log, command, args, env = {}) {
   const path = join(WORK, `${log}.log`);
   const file = openSync(path, 'w');
   const code = await new Promise((done, failed) => {
-    spawn(command, args, { stdio: ['ignore', file, file], env: { ...process.env, ...env } }).on('error', failed).on('close', done);
+    spawn(command, args, { stdio: ['ignore', file, file], env: { ...process.env, ...env }, timeout: MINUTES * 60_000 })
+      .on('error', failed).on('close', (status, signal) => done(signal ? `stopped after ${MINUTES} minutes` : status));
   });
   if (code === 0) return;
   const lines = readFileSync(path, 'utf8').trimEnd().split('\n'), errors = lines.filter((line) => /error:/.test(line));
-  throw new Error(`${log} failed, see ${path}\n${(errors.length ? errors.slice(0, 8) : lines.slice(-8)).join('\n')}`);
+  throw new Error(`${log} ${Number.isInteger(code) ? 'failed' : code}, see ${path}\n${(errors.length ? errors.slice(0, 8) : lines.slice(-8)).join('\n')}`);
 }
 
 // Building
@@ -72,7 +77,7 @@ async function build(root, version) {
   const out = join(WORK, `build-${version}`);
   await logged(`build-${version}`, 'xcodebuild', ['-quiet', '-project', join(root, 'apple/Fuel.xcodeproj'), '-scheme', kind.scheme,
     '-configuration', 'Release', '-destination', `generic/platform=${kind.platform} Simulator`, '-derivedDataPath', out,
-    'ARCHS=arm64', `CODE_SIGN_ENTITLEMENTS=${resolve('test/apple/open.entitlements')}`, 'build']);
+    'ARCHS=arm64', 'COMPILER_INDEX_STORE_ENABLE=NO', `CODE_SIGN_ENTITLEMENTS=${resolve('test/apple/open.entitlements')}`, 'build']);
   return join(out, `Build/Products/Release-${kind.sdk}/${kind.scheme}.app`);
 }
 
@@ -80,7 +85,7 @@ async function buildSteps() {
   mkdirSync(join(WORK, 'steps'), { recursive: true });
   await logged('xcodegen-steps', 'xcodegen', ['generate', '--quiet', '--spec', 'test/apple/project.yml', '--project', join(WORK, 'steps')]);
   await logged('build-steps', 'xcodebuild', ['-quiet', '-project', join(WORK, 'steps/PhoneOff.xcodeproj'), '-scheme', kind.steps,
-    '-destination', `generic/platform=${kind.platform} Simulator`, '-derivedDataPath', join(WORK, 'build-steps'), 'ARCHS=arm64', 'build-for-testing']);
+    '-destination', `generic/platform=${kind.platform} Simulator`, '-derivedDataPath', join(WORK, 'build-steps'), 'ARCHS=arm64', 'COMPILER_INDEX_STORE_ENABLE=NO', 'build-for-testing']);
 }
 
 async function madeUp() {
@@ -208,7 +213,13 @@ async function check() {
   run('tar', '-xf', join(WORK, 'before.tar'), '-C', OLD);
 
   say(`Building this version and the one before it, ${commit.slice(0, 7)}, with ${run('xcodebuild', '-version').replace('\n', ', ')}`);
-  const [app, oldApp, tool, os] = await Promise.all([build(process.cwd(), 'now'), build(OLD, 'before'), madeUp(), start(), buildSteps()]);
+  // One after another, and the simulator last: GitHub's Mac is small, and all at once took it 39 minutes.
+  const tool = await madeUp();
+  const app = await build(process.cwd(), 'now');
+  const oldApp = await build(OLD, 'before');
+  await buildSteps();
+  say('Starting the simulator');
+  const os = await start();
 
   const year = madeUpYear();
   writeFileSync(join(DATA, 'phone/fuel.json'), JSON.stringify(year));
