@@ -25,7 +25,7 @@
   color-scheme:light;
   --page:#FBF7FF;--card:#FFFFFF;--white:#FFFFFF;--ink:#14102B;--ink-on:#2B2547;--muted:#4A4563;
   --violet:#5B2EFF;--coral:#FF6B5E;--lime:#C6F432;--aqua:#3DDBCB;--sun:#FFC736;--pink:#FF9BDD;
-  --violet-tint:#E4DAFF;--coral-tint:#FFE3DF;--aqua-tint:#D8F8F4;--sun-tint:#FFF3CF;--pink-tint:#FFE4F5;--locked:#F1ECFF;--graph-dot:#E1D6F8;
+  --violet-tint:#E4DAFF;--violet-deep:#4520D6;--coral-tint:#FFE3DF;--aqua-tint:#D8F8F4;--sun-tint:#FFF3CF;--pink-tint:#FFE4F5;--locked:#F1ECFF;--graph-dot:#E1D6F8;
   --line:2px solid var(--ink);--dash:2px dashed var(--ink);
   --r-card:20px;--r-field:14px;--r-pill:999px;
   --shadow-card:5px 5px 0 var(--ink);--shadow-btn:3px 3px 0 var(--ink);
@@ -227,6 +227,14 @@ svg.chev,.foodtop .btn svg{fill:none;stroke:currentColor;stroke-width:3;stroke-l
 .seg button.on{background:var(--ink);color:var(--white)}
 .seg.views{margin-bottom:22px}
 .switch{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:var(--tap);text-align:left;font-weight:500}
+/* a look to pick under Settings, Load look: its drawing on violet, and a tick on the one that is picked */
+.lrow{gap:12px}
+.lthumb{flex:none;display:flex;align-items:center;justify-content:center;gap:3px;width:76px;height:48px;background:var(--violet);border:var(--line);border-radius:14px}
+.lthumb>.bit{width:38px}
+.lthumb.all>.bit{width:21px}
+.lpick{flex:none;display:flex;align-items:center;justify-content:center;width:26px;height:26px;border:var(--line);border-radius:50%;background:var(--card)}
+.lrow[aria-checked=true] .lpick{background:var(--lime)}
+.lpick svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
 .switch i{position:relative;flex:none;width:60px;height:32px;border:var(--line);border-radius:var(--r-pill);background:var(--violet-tint)}
 .switch i::after{content:'';box-sizing:border-box;position:absolute;top:3px;left:3px;width:22px;height:22px;border:var(--line);border-radius:50%;background:var(--white)}
 .switch[aria-checked=true] i{background:var(--lime)}
@@ -484,23 +492,21 @@ html:has(body.resting){scroll-padding-bottom:calc(env(safe-area-inset-bottom) + 
 /* the cell: a violet card with an uneven wall and a dotted membrane just inside it */
 .cell{position:relative;background:var(--violet);color:var(--white);border:var(--line);border-radius:34px 28px 36px 30px/30px 36px 28px 34px;box-shadow:var(--shadow-card);padding:22px 20px}
 .cell::before{content:'';position:absolute;inset:6px;border:2.5px dotted var(--white);border-radius:28px 23px 30px 25px/25px 30px 23px 28px;opacity:.6;pointer-events:none}
-/* 6 px into the cell's padding on each side, with rings of 37: room for the hands of a flexing Tor */
+/* 6 px into the cell's padding on each side: room for the hands of a flexing Tor */
 .cdials{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0 -6px;text-align:center}
 .ccol{display:flex;flex-direction:column;align-items:center;min-width:0;white-space:nowrap;line-height:1.35}
 .ccol b{margin-top:6px}
 /* 320 wide: an aim with decimals is longer than its column, so it takes a second line */
 @media (max-width:359px){.ccol>span{white-space:normal;text-wrap:balance}}
-.dial.cdial{width:100%;max-width:108px;aspect-ratio:1}
-.dial.cdial svg{width:100%;height:100%;overflow:visible}
-.dial .aimedge{stroke:var(--ink)}
-.dial .aim{stroke:var(--lime)}
 .reads .cell .msg{position:relative;display:block;min-height:0;margin:18px 0 0;font-size:var(--f-sheet);line-height:1.15;text-wrap:balance}
 .msg span{display:block}
 .tor{flex:none;width:60px;height:56px}
-/* Tor with the ATP score: 96 wide between circles of 108, and 124 on ATP opened. Its arms reach out of the box */
-.ctor{display:flex;align-items:center;justify-content:center;width:100%;max-width:108px;aspect-ratio:1}
+/* Sleep, Tor and Load: 96 wide, on one line, in a row 104 high. A narrow phone gives them less, so that they stay
+   apart. Tor's arms reach out of its box. Tor is 124 wide on ATP opened */
+.cdraw{display:flex;align-items:center;justify-content:center;width:100%;height:104px}
+.cdraw>svg{width:min(96px,calc(100% - 12px));height:auto;overflow:visible}
+.bit{display:block;aspect-ratio:1}
 .tor.atp{height:auto;overflow:visible}
-.ctor>.tor.atp{width:min(96px,89%)}
 .readyhero>.tor.atp{width:124px}
 .csub{position:relative;margin:8px 0 0}
 .cell .btn{margin-top:16px}
@@ -517,14 +523,6 @@ html:has(body.resting){scroll-padding-bottom:calc(env(safe-area-inset-bottom) + 
 .mc p b{font-family:var(--display);font-weight:800;letter-spacing:-.02em;font-size:var(--f-sheet);line-height:1.05;font-variant-numeric:tabular-nums}
 .reads .mc .chip{display:inline-flex;align-items:center;gap:4px;min-height:26px;padding:0 6px;white-space:normal;line-height:1.2} /* 680 below usual fits one line at 390 */
 .mc .chip svg{flex:none;width:12px;height:10px;fill:var(--ink);stroke:var(--ink);stroke-width:1.5;stroke-linejoin:round}
-.dial{position:relative;flex:none}
-.dial svg{display:block;transform:rotate(-90deg)}
-.dial circle{fill:none}
-.dial .edge{stroke:var(--ink)}
-.dial .track{stroke:var(--violet-tint)}
-.dial .pink{stroke:var(--pink)}
-.dnum{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:var(--display);font-weight:800;letter-spacing:-.02em;font-size:var(--f-sheet);line-height:1;font-variant-numeric:tabular-nums}
-.dnum span{font-size:var(--f-note)}
 .bcard{position:relative;margin-bottom:16px;padding:16px}
 .brow{display:flex;align-items:center;gap:10px;min-height:var(--row);padding:8px 0;border-top:2px solid var(--violet-tint)}
 .micro+.brow{border-top:0}
@@ -979,6 +977,7 @@ function normalize(S){ // fill in what older or imported data does not have
   for(const k of ['targets','profile','settings','meta'])S[k]=Object.assign({},d[k],S[k]||{});
   for(const k of ['log','weights','weightBy','weightTyped','health','body','workouts'])S[k]=S[k]||{};
   S.meals=S.meals||[];S.days=S.days||[];
+  if(!okLoadLook(S.settings.loadLook))delete S.settings.loadLook; // none, or one this version does not know: a new one every day
   if(S.training)for(const[id,b]of Object.entries(S.training.blocks||(S.training.blocks={})))S.training.blocks[id]={...newLogs(),...b};
   // a cut saved before cuts named their exercise is for the one in the slot now. With no such slot there is no telling, so it goes
   for(const b of Object.values(blocks(S)))for(const k in b.cuts)if(!b.cutFor[k]){const slot=slotAt(b.program,k);if(slot)b.cutFor[k]=exIn(b,k,slot);else delete b.cuts[k]}
@@ -1725,7 +1724,8 @@ function okData(j){
     &&opt(j.synced,o=>keyed(o,isNum,isId))&&opt(j.weighed,o=>dated(o,w=>isObj(w)&&isNum(w.at)&&opt(w.was,isNum)&&opt(w.from,isId)))
     &&['targets','profile','settings','meta'].every(k=>opt(j[k],o=>isObj(o)&&Object.entries(o).every(([f,v])=>
       !d[k].hasOwnProperty(f)||(choice[f]?choice[f].includes(v):typeof d[k][f]==='number'?isNum(v):typeof v===typeof d[k][f]))))
-    &&opt(j.targets,t=>opt(t.trainOn,x=>typeof x==='boolean')&&opt(t.trainKcal,isNum));
+    &&opt(j.targets,t=>opt(t.trainOn,x=>typeof x==='boolean')&&opt(t.trainKcal,isNum))
+    &&opt(j.settings,s=>opt(s.loadLook,okLoadLook));
 }
 function readData(text){ // the data in a backup or snapshot, or null if any part of it is damaged
   try{const j=JSON.parse(text);if(okData(j)){delete j.format;delete j.version;delete j.app;normalize(j);return j}}catch(e){} // those three are about the file
@@ -1900,7 +1900,8 @@ const programFields=fieldsOf('format version block name mark unit exercises rule
   volume:fieldsOf('cycleDays target low high muscles')});
 function backupData(){
   const d=seed(),out={format:BACKUP_FORMAT,version:BACKUP_VERSION,app:'mTOR',...only(S,[...Object.keys(d),'synced','weighed'])};
-  for(const k of ['meta','profile','settings'])out[k]=only(S[k],Object.keys(d[k]));
+  for(const k of ['meta','profile'])out[k]=only(S[k],Object.keys(d[k]));
+  out.settings=only(S.settings,[...Object.keys(d.settings),'loadLook']); // no default: there is none until a pick
   out.targets=only(S.targets,[...Object.keys(d.targets),...TRAIN_TARGETS]);
   // half-there records count as nothing on the phone, and Import would refuse the whole file for one
   out.log=Object.fromEntries(Object.entries(S.log).filter(([,x])=>x).map(([k,x])=>[k,x.entries?x:{...x,entries:[]}]));
@@ -2540,6 +2541,7 @@ function makePack(){
     eaten:sum(entries(k)),
     saved:most(meals,m=>'meal '+m.name),recent:most(recentFoods(),e=>'food '+e.foodId).map(e=>({name:e.name,items:[packItem(e)]})),
     weight:packWeight(),
+    loadLook:S.settings.loadLook?{choice:S.settings.loadLook.choice,at:S.settings.loadLook.at}:{choice:'daily'},
     program:packProgram(),
     added:Object.keys(S.synced||{}),dropBefore:S.dropBefore||0};
 }
@@ -3468,15 +3470,107 @@ function bodySays(b,now){ // a day in two sentences: Ready against the usual, an
   return vs+(now?{'Go':`A hard session fits today${aim&&`: aim for ${aim}`}.`,'Ease off':`Go easier today${aim&&`: aim for ${aim}`}.`,'Rest':`Rest today${aim&&`: keep ${aim}`}.`}
     :{'Go':`A hard session fit that day${aim&&`: the aim was ${aim}`}.`,'Ease off':`An easier day fit${aim&&`: the aim was ${aim}`}.`,'Rest':`It was a day to rest${aim&&`: the aim was ${aim}`}.`})[b.band];
 }
-/* a circle of the cell (gen.py's ring), with room outside it for the day's aim: a lime bracket from one part of the
-   scale to another */
-function cellRing(part,num,aim){
-  const x=54,r=37,sw=10;
-  const circle=(name,at,w,more='')=>`<circle class="${name}" cx="${x}" cy="${x}" r="${at}" stroke-width="${w}"${more}/>`;
-  const arc=(name,at,w,from,to,more='')=>{const c=2*Math.PI*at;return circle(name,at,w,` stroke-dasharray="${(c*(to-from)).toFixed(1)} ${c.toFixed(1)}" stroke-dashoffset="${(-c*from||0).toFixed(1)}"${more}`)};
-  let h=circle('edge',r,sw+4)+circle('track',r,sw)+(part>0?arc('pink',r,sw,0,Math.min(1,part)):'');
-  if(aim){const at=r+sw/2+6.5,round=' stroke-linecap="round"';h+=arc('aimedge',at,8,...aim,round)+arc('aim',at,4,...aim,round)}
-  return `<div class="dial cdial"><svg aria-hidden="true" viewBox="0 0 108 108">${h}</svg><div class="dnum">${num}</div></div>`;
+/* Sleep and Load are drawings in a box of 56, as Tor is. Sleep is a mitochondrion, `bean` in
+   docs/cell-looks/source/gen.py: an oval bent into a bean, with nine folds from the top and the foot in turn, short
+   behind the number so that it reads */
+const BEAN=(()=>{
+  const A=26.5,B=17.5,N=2.7,WALL=3.1,lift=x=>4.6*((x/A)**2-.4),at=n=>n.toFixed(2);
+  const outline=inset=>'M'+Array.from({length:96},(_,i)=>{
+    const t=2*Math.PI*i/96,c=Math.cos(t),s=Math.sin(t);
+    const x=Math.sign(c)*(A-inset)*Math.abs(c)**(2/N),y=Math.sign(s)*(B-inset)*Math.abs(s)**(2/N);
+    return at(28+x)+' '+at(28+y+lift(x));
+  }).join('L')+'Z';
+  const folds=Array.from({length:9},(_,i)=>{
+    const x=5*i-20,w=(B-WALL)*Math.max(0,1-Math.abs(x/(A-WALL))**N)**(1/N),long=2*w*(Math.abs(x)>12?.64:.2),y=28+lift(x);
+    return `M${at(28+x)} ${at(i%2?y+w+1:y-w-1)}V${at(i%2?y+w-long:y-w+long)}`;
+  }).join('');
+  return {left:28-A,wide:2*A,outer:outline(0),inner:outline(WALL),folds};
+})();
+let clips=0; // each drawing names its own clip paths
+const bit=(kind,shapes,label)=>`<svg class="bit ${kind}" viewBox="0 0 56 56" ${label?`role="img" aria-label="${label}"`:'aria-hidden="true"'}>${shapes}</svg>`;
+// the number in a drawing. outline: an ink line round it, where it lies on the drawing
+const bitNumber=(said,size,y,fill,outline)=>`<text x="28" y="${y}" text-anchor="middle" font-size="${size}"${outline?' stroke-width="4.600" stroke-linejoin="round" paint-order="stroke"':''} style="fill:var(--${fill});font-family:var(--display);font-weight:800;letter-spacing:-.02em${outline?';stroke:var(--ink)':''}">${said}</text>`;
+/* v: 0 to 100, or null for no score. The pink part is the score: from the left end to v parts of the bean's width */
+function beanShapes(v){
+  const k='bit'+ ++clips,part=`<rect x="${BEAN.left}" y="0" width="${(BEAN.wide*Math.min(v||0,100)/100).toFixed(2)}" height="56"`;
+  const folds=(colour,width,more='')=>`<path d="${BEAN.folds}" fill="none" style="stroke:var(--${colour})" stroke-width="${width}" stroke-linecap="round"${more}/>`;
+  return `<defs><clipPath id="${k}o"><path d="${BEAN.outer}"/></clipPath><clipPath id="${k}i"><path d="${BEAN.inner}"/></clipPath><clipPath id="${k}p">${part}/></clipPath></defs><g transform="rotate(-10 28 28)">`
+    +`<g clip-path="url(#${k}o)"><rect width="56" height="56" style="fill:var(--violet-deep)"/>${part} class="lit" style="fill:var(--pink)"/></g>`
+    +`<path d="${BEAN.inner}" style="fill:var(--ink);stroke:var(--ink)" fill-opacity=".2" stroke-width="1.100"/>`
+    +`<g clip-path="url(#${k}i)">${folds('ink',5.4)}${folds('violet-deep',3.2)}<g clip-path="url(#${k}p)">${folds('pink',3.2)}${folds('white',3.2,' stroke-opacity=".55"')}</g></g>`
+    +`<path class="edge" d="${BEAN.outer}" fill="none" style="stroke:var(--ink)" stroke-width="1.500" stroke-linejoin="round"/></g>${bitNumber(v==null?'--':v,19,34.8,'white',true)}`;
+}
+/* Load's three looks: `stack`, `pulse` and `bundle` in docs/body/load-face/source/gen.py, in the colours `loadp` of
+   docs/cell-looks/source/gen.py gives them on violet. load: the number as it shows, or null. aim: [from, to] or null.
+   Lime marks the aim, and there is none without a score.
+   The pulse and the bundle draw marks: `aimed` gives how many, how many are done and how many are past the aim. Under
+   the low end one is always left to do, and over the high end the last is always past it, also when Load and the aim
+   round to the same count */
+function aimed(load,aim,count){
+  const n=load==null?0:count(load);
+  if(!aim||load==null)return [n,n,0];
+  const[low,high]=aim;
+  if(load<low){const all=Math.max(count(low),1);return [all,Math.min(n,all-1),0]}
+  if(load>high){const all=Math.max(n,1);return [all,all,Math.max(1,all-count(high))]}
+  return [n,n,0];
+}
+const loadSaid=load=>load==null?'--':one(load);
+function muscleShapes(load,aim){ // one striped fibre that fills from the foot, three points of Load a stripe
+  const k='bit'+ ++clips,at=n=>n.toFixed(2),yOf=v=>52.5-49*Math.min(v,LOAD_TOP)/LOAD_TOP;
+  let h=`<defs><clipPath id="${k}"><circle cx="28" cy="28" r="26.500"/></clipPath></defs><g clip-path="url(#${k})">`;
+  for(let i=0;i<7;i++){
+    const foot=52.5-7*i-.55,top=52.5-7*(i+1)+.55,lit=load==null?foot:Math.max(top,Math.min(foot,yOf(load)));
+    h+=`<rect x="0" y="${at(top)}" width="56" height="${at(foot-top)}" style="fill:var(--violet-deep)"/>`;
+    if(foot-lit>.4)h+=`<rect class="lit" x="0" y="${at(lit)}" width="56" height="${at(foot-lit)}" style="fill:var(--pink)"/>`;
+  }
+  h+='</g>';
+  if(aim&&load!=null)for(const x of [.6,50.6])h+=`<rect class="aim" x="${x}" y="${at(yOf(aim[1]))}" width="4.800" height="${at(yOf(aim[0])-yOf(aim[1]))}" rx="2.400" style="fill:var(--lime);stroke:var(--ink)" stroke-width="1"/>`;
+  return h+bitNumber(loadSaid(load),18.5,34.6,load==null?'violet-tint':'white',true)
+    +'<circle class="edge" cx="28" cy="28" r="26.500" fill="none" style="stroke:var(--ink)" stroke-width="1.200"/>';
+}
+function pulseShapes(load,aim){ // a heartbeat line under the number: up to four beats, a dashed lime one still to do
+  const[all,did,over]=aimed(load,aim,v=>Math.min(4,Math.floor(v/LOAD_TOP*4+.5))),y=40,wide=11.4,from=28-wide*Math.max(all,1)/2,at=n=>n.toFixed(2);
+  const line=(d,colour,width,more=' stroke-linecap="round"')=>`<path d="${d}" fill="none" style="stroke:var(--${colour})" stroke-width="${width}" stroke-linejoin="round"${more}/>`;
+  const flat=load==null?['violet-tint',2.3]:['pink',2.3];
+  let h=line(`M2.500 ${y}H${at(from)}M${at(from+wide*Math.max(all,1))} ${y}H53.500`,...flat);
+  if(!all)h+=line(`M${at(from)} ${y}h${wide}`,...flat);
+  if(load==null)h=`<g opacity=".5">${h}</g>`; // dim as one, so that where the pieces meet is no brighter
+  for(let i=0;i<all;i++){
+    const beat=`M${at(from+i*wide)} ${y}h2.600l1.500-2.200l1.400 2.200l1.300-12.500l1.900 18l1.300-5.500h1.400`;
+    h+=i>=did?line(beat,'lime',2,' stroke-dasharray="2 1.400" class="aim"'):line(beat,i<did-over?'pink':'sun',2.3);
+  }
+  return h+bitNumber(loadSaid(load),20.5,22.6,load==null?'violet-tint':'white');
+}
+/* a muscle cut across: 19 round fibres that light from the foot up, under the number so that none is ever behind it.
+   A lime ring is a fibre still to do */
+const FIBRES=[[-2,3],[-1,4],[0,5],[1,4],[2,3]].flatMap(([row,n])=>Array.from({length:n},(_,i)=>[28+(i-(n-1)/2)*6.8,40+row*6.8*.866])).sort((a,b)=>b[1]-a[1]||a[0]-b[0]);
+function bundleShapes(load,aim){
+  const[all,did]=aimed(load,aim,v=>Math.floor(v/LOAD_TOP*19+.5));
+  return FIBRES.map(([x,y],i)=>{
+    const ring=i>=did&&i<all;
+    return `<circle${ring?' class="aim"':i<did?' class="lit"':''} cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="${ring?2.35:3.05}" style="fill:var(--${i<did?'pink':'violet-deep'})${ring?';stroke:var(--lime)" stroke-width="1.400':''}"/>`;
+  }).join('')+bitNumber(loadSaid(load),20.5,22.6,load==null?'violet-tint':'white');
+}
+const LOOKS={
+  muscle:{name:'The muscle',note:'A striped fibre that fills up',draw:muscleShapes},
+  pulse:{name:'The pulse',note:'A beat for about 5 points',draw:pulseShapes},
+  bundle:{name:'The bundle',note:'19 fibres that light up',draw:bundleShapes},
+};
+/* which look. settings.loadLook is {choice, at} once one is picked (docs/watch-sync.md, "The Load look"): there is none
+   until then, which means a new one every day */
+const LOOK_CHOICES=['daily',...Object.keys(LOOKS)];
+const okLoadLook=l=>isObj(l)&&LOOK_CHOICES.includes(l.choice)&&isNum(l.at);
+const loadChoice=()=>okLoadLook(S.settings.loadLook)?S.settings.loadLook.choice:'daily';
+const lookName=c=>c==='daily'?'Change every day':LOOKS[c].name;
+// LoadLook.daily in FuelCore: the days since Jan 1, 2026, divided by 3. Fixtures/load-days.json there holds both to it
+const dailyLook=k=>Object.keys(LOOKS)[(dayDiff('2026-01-01',k)%3+3)%3];
+const lookOfDay=()=>loadChoice()==='daily'?dailyLook(today()):loadChoice(); // today's, also while an earlier day shows
+const TICK='<svg viewBox="0 0 24 24"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg>';
+function loadLookPage(){
+  const on=loadChoice(),sample=c=>bit(c,LOOKS[c].draw(12.6,[11.5,14.5])); // made-up numbers, to show the look
+  const row=(c,art,note)=>`<button class="row lrow" data-a="loadPick" data-v="${c}" role="radio" aria-checked="${on===c}"><span class="lthumb${c==='daily'?' all':''}" aria-hidden="true">${art}</span><span class="nm">${lookName(c)}<small>${note}</small></span><span class="lpick" aria-hidden="true">${on===c?TICK:''}</span></button>`;
+  return `<div class="stack"><div class="card list inset" role="radiogroup" aria-label="Load look">${row('daily',Object.keys(LOOKS).map(sample).join(''),'Muscle, pulse, bundle, in turn')
+    +Object.entries(LOOKS).map(([c,l])=>row(c,sample(c),l.note)).join('')}</div><p class="note">Sleep and ${SCORE} have one look each. Only Load has a choice.</p></div>`;
 }
 const NONE='––'; // two dashes: no number
 /* Tor for a day. The eyes say what the colour says, and it flexes once that day's Load is inside its aim, never on Rest */
@@ -3488,14 +3582,16 @@ function scoreTor(b,label,line){
 }
 const aimWords=b=>b.loadTo==null?'':b.loadFrom>0?`aim ${b.loadFrom} to ${b.loadTo}`:`aim under ${b.loadTo}`; // none under 7 days of Load
 function cellDials(b){
-  const col=(ring,name,line)=>`${ring}<b>${name}</b><span>${line}</span>`,trend=b.ready!=null&&TREND[b.trend],num=v=>v==null?NONE:pct(v);
-  const ready=col(`<div class="ctor">${scoreTor(b)}</div>`,SCORE,
-    b.learning?'Learning':b.band?esc(b.band):'–');
+  const col=(art,name,line)=>`<div class="cdraw">${art}</div><b>${name}</b><span>${line}</span>`,trend=b.ready!=null&&TREND[b.trend];
+  const ready=col(scoreTor(b),SCORE,b.learning?'Learning':b.band?esc(b.band):'–');
   const open=b.ok&&b.readings; // with nothing worked out there is nothing to open
   const label=b.learning?`${SCORE}, learning your usual`:b.ready==null?`${SCORE}, no number`:`${SCORE} ${r0(b.ready)} percent, ${esc(b.band)}${trend?`, heart rate variability ${trend} over 7 nights`:''}`;
-  return `<div class="cdials"><div class="ccol">${col(cellRing(b.sleep/100,num(b.sleep)),'Sleep',b.asleep==null?'–':hmm(Math.round(b.asleep/60))+' h')}</div>
+  const sleep=b.sleep==null?null:r0(b.sleep),load=b.load==null?null:+one(b.load),look=lookOfDay(); // the numbers as they show
+  const aim=b.loadTo==null?null:[b.loadFrom||0,b.loadTo];
+  // VoiceOver reads what it read before: Sleep's number as a percentage, which the drawing does not write
+  return `<div class="cdials"><div class="ccol">${col(bit('sleep',beanShapes(sleep),sleep==null?NONE:sleep+'%'),'Sleep',b.asleep==null?'–':hmm(Math.round(b.asleep/60))+' h')}</div>
     ${open?`<button class="ccol" data-a="readyOpen" aria-label="${label}. Open ${SCORE}">${ready}</button>`:`<div class="ccol">${ready}</div>`}
-    <div class="ccol">${col(cellRing(b.load/LOAD_TOP,b.load==null?NONE:one(b.load),b.loadTo==null?null:[b.loadFrom/LOAD_TOP,b.loadTo/LOAD_TOP]),'Load',aimWords(b))}</div></div>`;
+    <div class="ccol">${col(bit(look,LOOKS[look].draw(load,aim),load==null?NONE:one(load)),'Load',aimWords(b))}</div></div>`;
 }
 /* Tor on a screen with no score: proud on Day done, asleep on an empty one, hurt on the page that did not open */
 function tor(mood){
@@ -4552,7 +4648,8 @@ const SP={
     <input type="file" id="imp" accept="application/json,.json" style="display:none">
     </div>`],
   training:['Training program',vTraining],
-  bring:['Bring in old data',vBring]
+  bring:['Bring in old data',vBring],
+  look:['Load look',loadLookPage,'iPhone, widgets and watch'] // only where Today is: the website shows no Load
 };
 function healthPage(){
   const on=healthOn(),last=S.healthRead,when=last?snapWhen({t:last.at}):'',none=!!(last&&last.none);
@@ -4586,6 +4683,7 @@ function fileText(){
 }
 /* a round icon for each page of Settings, from docs/look-culture/screens/source/screens.py */
 const SP_ICONS={
+  look:'<circle cx="12" cy="12" r="8.500"/><path d="M4.700 9h14.600M3.700 13h16.600M5.800 17h12.400"/>',
   targets:'<circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="12" r="4.500"/><circle cx="12" cy="12" r="1"/>',
   profile:'<path d="M12 3.500c4.500 0 7.500 2.800 7.500 7 0 4.500-3.200 8-7.600 8-4.400 0-7.400-3.400-7.400-7.800C4.500 6.500 7.500 3.500 12 3.500z"/><path d="M9 10.500h.010M15 10.500h.010M9.500 14c1.500 1.200 3.500 1.200 5 0"/>',
   health:'<path d="M12 20s-7.500-4.500-7.500-10A4.200 4.200 0 0 1 12 7.500 4.200 4.200 0 0 1 19.500 10c0 5.500-7.500 10-7.500 10z"/><path d="M6.500 12.500h3l1.500-3 2 5 1.500-2h3"/>',
@@ -4598,7 +4696,11 @@ const SP_ICONS={
 const setFld=(label,path,val,extra='')=>`<label class="field"><span class="micro">${label}</span><input data-set="${path}" inputmode="decimal" value="${esc(val)}" ${extra}></label>`;
 function vSettings(){
   const p=ui.sp&&SP[ui.sp]?ui.sp:null;
-  if(p)return `<div class="top"><div><button class="btn sm back" data-a="sp" data-p="">‹ Settings</button><h1>${SP[p][0]}</h1></div></div>`+SP[p][1]();
+  if(p){
+    const[title,body,under]=SP[p]; // a page with a line under its title has the header of the pages of Progress
+    return (under?`<div class="readytop pghead"><button class="btn round" data-a="sp" data-p="" aria-label="Back to Settings">${chevron(-1)}</button><div><h1>${title}</h1><p>${under}</p></div></div>`
+      :`<div class="top"><div><button class="btn sm back" data-a="sp" data-p="">‹ Settings</button><h1>${title}</h1></div></div>`)+body();
+  }
   const T=S.targets,P=S.profile,st=S.settings,ba=backupAge(),u=wUnit(),gname=(GOALS.find(x=>x[0]===T.goal)||[])[1]||'Custom';
   const hk=Object.keys(S.health).sort().pop();
   const app=inApp(),last=S.healthRead,set=app?healthOn():!!hk;
@@ -4615,6 +4717,7 @@ function vSettings(){
   <div class="sec">${sech('You')}<div class="card list inset">
     ${row('targets',gname+' · '+fmt(T.kcal)+' kcal a day'+(trainSays()?' · '+fmt(trainKcal())+' on training days':'')+' · '+r0(T.p)+' g protein'+(T.goalKg?' · goal '+r1(toDisp(T.goalKg))+' '+u:''))}
     ${row('profile',(P.sex==='f'?'Female':'Male')+' · '+P.age+' years · '+P.heightCm+' cm · weight in '+u)}
+    ${hasToday()?row('look',lookName(loadChoice())):''}
   </div></div>
   <div class="sec">${sech('Data in')}<div class="card list inset">
     ${row('health',healthSays)}
@@ -5013,6 +5116,7 @@ const A={
   editEntry(d){openEntry(d.id)},
   entryOk(){const e=ctx.entry,g=num($('#eg').value);if(g<=0)return toast('Enter grams above 0.');const back=keep(),k=g/e.g;delete e.from;e.kcal*=k;e.p*=k;e.c*=k;e.f*=k;e.g=g;e.slot=$('#es').value;const a=$('#ea').value.trim().slice(0,300);if(a)e.amt=a;else delete e.amt;save();closeSheet();render();done('Entry saved',back)},
   entryDel(){const d=day(ctx.entryDay),old=d.entries,e=ctx.entry;d.entries=old.filter(x=>x.id!==e.id);save();closeSheet();render();done(e.name+' deleted',()=>{d.entries=old;save();render()})},
+  loadPick(d){S.settings.loadLook={choice:d.v,at:Date.now()};save();render()},
   complete(){const d=day(ui.date);if(!d.complete&&!d.entries.length)return toast('Log a food first, then mark the day complete.');d.complete=!d.complete;save();render();done(d.complete?'Day complete. It now counts toward calibration':'Day reopened')},
   copyPrev(){
     const ks=Object.keys(S.log).filter(k=>k<ui.date&&entries(k).length).sort();if(!ks.length)return toast('No earlier day to copy. Log a food first.');

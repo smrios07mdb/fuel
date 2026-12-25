@@ -12,7 +12,7 @@ Every meal, exercise and number in the pictures is made up.
 
 **Tor shows ATP, in place of the ATP circle, on every screen.** Sergio chose this on Dec 25, 2026 at 9:16 AM Eastern ("Use Tor everywhere"), after seeing the pictures in `tor-everywhere/`. "Tor is the ATP score" below has the rules. The older design pictures here still show the circle and the small Tor beside the message.
 
-**Sleep is a mitochondrion, and Load has three looks, in place of their circles.** Sergio chose the mitochondrion on Dec 25, 2026 at 9:58 AM Eastern ("F. The textbook bean"). The ask for Load, "with the 3 options in settings", came the same morning. "Sleep is a mitochondrion" and "Load has three looks" below have the rules. It is not built yet. Every picture made before, the ones with Tor too, still shows the two circles.
+**Sleep is a mitochondrion, and Load has three looks, in place of their circles.** Sergio chose the mitochondrion on Dec 25, 2026 at 9:58 AM Eastern ("F. The textbook bean"). The ask for Load, "with the 3 options in settings", came the same morning. "Sleep is a mitochondrion" and "Load has three looks" below have the rules. They are built on Today in the iPhone app, with the Settings row ("As built" under "The circles"). The iPhone widgets and the watch still show circles. Every picture made before, the ones with Tor too, shows the two circles.
 
 ## What this changes in the other design files
 
@@ -79,6 +79,18 @@ There are no circles any more: each score is a piece of a cell, and the next thr
 - The second line under each: hours slept, the ATP word (Go, Ease off, Rest), the aim.
 - VoiceOver says the same words as before, and a tap does what it did on the circle.
 
+As built, on made-up data:
+
+![The cell in the morning, after training, on a rest day and with no sleep recorded](today-health/built/sleep-and-load.png)
+
+![Each Load look through the day, with and without an aim, and Sleep through the scores](today-health/built/load-looks.png)
+
+![The Load look row in Settings, and its page](today-health/built/load-look-setting.png)
+
+- With no score, the two Load dashes are violet tint. The picture's dimmer lilac reads at under 4.5 to 1 on violet.
+- With an aim from nothing, such as "aim under 7", only the muscle marks it in lime. The pulse and the bundle mark what is still to do, and there is nothing.
+- On a phone under about 390 wide the three drawings are a little narrower than 96, so that they stay apart.
+
 ### Tor is the ATP score
 
 ![Today with Tor](tor-everywhere/2-iphone-today.png)
@@ -135,7 +147,7 @@ The muscle, the pulse and the bundle, as on the round watch face part. Their rul
 
 - It starts on Change every day: the muscle, the pulse and the bundle in turn, by the rule in `docs/body.md`. The day is today by the phone's clock, also while an earlier day is on the screen, so the look never changes with the day arrows.
 - One choice counts for the iPhone, its widgets and the watch, and it can be changed on the iPhone and on the watch. The later pick wins. `docs/watch-sync.md`, "The Load look", has how it travels.
-- On the iPhone it is a row in Settings, with the choice as its second line, and a page of its own. The website has no Load on it, so it has no such row.
+- On the iPhone it is a row in Settings, under "You", with the choice as its second line, and a page of its own. The website has no Load on it, so it has no such row. The widgets and the watch do not follow the iPhone's pick yet.
 - On the watch it is the last part of Settings, where the face part's own choice was.
 - The page keeps the choice with its other settings, so a backup holds it. An older backup without it loads as Change every day.
 
