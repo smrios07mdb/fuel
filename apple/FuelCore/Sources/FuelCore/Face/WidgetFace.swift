@@ -88,10 +88,13 @@ public struct WidgetFace: Equatable, Sendable {
     public let noScore: String
     /// Nil with no targets saved.
     public let kcal, protein: Amount?
+    /// How Load is drawn on the day of `date`: the look picked in Settings, or the day's own.
+    public let loadLook: LoadLook
 
     public init(_ record: WidgetRecord?, at date: Date, timeZone: TimeZone = .current) {
         let today = Day.name(date, timeZone: timeZone)
         self.date = date
+        loadLook = (record?.loadLook.flatMap(LoadChoice.init) ?? .daily).look(on: date, timeZone: timeZone)
         let kept = record?.body
         // A clock set back, or a flight west, leaves a day that is still ahead. It is not old.
         let body = kept.flatMap { $0.day < today ? nil : $0 }
@@ -166,10 +169,16 @@ public struct WidgetFace: Equatable, Sendable {
         protein = target.map { Amount(target: $0.p, eaten: eaten.p) }
     }
 
-    /// Now, and the next midnight. It only reads the folder.
+    /// The midnights that are given ahead, so that the Load look goes on changing when iOS is late with a new
+    /// timeline.
+    static let midnights = 7
+
+    /// Now, then each of the next midnights. It only reads the folder.
     public static func timeline(folder: URL?, now: Date = .now, timeZone: TimeZone = .current) -> [WidgetFace] {
         let record = folder.flatMap(WidgetRecord.kept)
-        return [now, Day.next(now, timeZone: timeZone)].map { WidgetFace(record, at: $0, timeZone: timeZone) }
+        var dates = [now]
+        for _ in 0..<midnights { dates.append(Day.next(dates[dates.count - 1], timeZone: timeZone)) }
+        return dates.map { WidgetFace(record, at: $0, timeZone: timeZone) }
     }
 
     /// The protein beads that are filled. All of them only when the target is met.

@@ -147,7 +147,7 @@ The muscle, the pulse and the bundle, as on the round watch face part. Their rul
 
 - It starts on Change every day: the muscle, the pulse and the bundle in turn, by the rule in `docs/body.md`. The day is today by the phone's clock, also while an earlier day is on the screen, so the look never changes with the day arrows.
 - One choice counts for the iPhone, its widgets and the watch, and it can be changed on the iPhone and on the watch. The later pick wins. `docs/watch-sync.md`, "The Load look", has how it travels.
-- On the iPhone it is a row in Settings, under "You", with the choice as its second line, and a page of its own. The website has no Load on it, so it has no such row. The widgets and the watch do not follow the iPhone's pick yet.
+- On the iPhone it is a row in Settings, under "You", with the choice as its second line, and a page of its own. The website has no Load on it, so it has no such row. The large widget follows the iPhone's pick. The watch does not yet.
 - On the watch it is the last part of Settings, where the face part's own choice was.
 - The page keeps the choice with its other settings, so a backup holds it. An older backup without it loads as Change every day.
 

@@ -72,7 +72,7 @@ The aim is `from` and `to` of `body.ready` ("Body in the pack" below). They have
 - A pack with no `loadTop` is from an older iPhone app, and its `from` and `to` run to 10.
 
 ### The Load look
-One choice for the iPhone, its widgets and the watch, changed on either device (`docs/today-health.md`, "Load has three looks"). Built so far: the page keeps the pick, draws Today by it and puts it in every pack. The widgets and the watch do not read it yet, and the watch sends no pick.
+One choice for the iPhone, its widgets and the watch, changed on either device (`docs/today-health.md`, "Load has three looks"). Built so far: the page keeps the pick, draws Today by it and puts it in every pack, and the large iPhone widget draws Load by it. The watch does not read it yet, and sends no pick.
 
 - The page keeps it in its settings as `loadLook: {choice, at}`: `choice` is "daily", "muscle", "pulse" or "bundle", the words `LoadChoice` has, and `at` is when it was picked, milliseconds since 1970. Until a pick there is none, which means "daily".
 - Every pack carries it, as `loadLook: {choice, at}`, or `{choice: "daily"}` without a pick. A side that does not know the word takes "daily". A pack without the field is from an older iPhone app: the watch goes on with its own.

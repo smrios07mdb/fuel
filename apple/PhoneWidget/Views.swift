@@ -108,6 +108,7 @@ private struct MediumTor: View {
 
 /// The cell on top, four health cells on dotted paper under it.
 struct LargeView: View {
+    @Environment(\.oneColour) private var oneColour
     let face: WidgetFace
 
     /// The cell's part of the height. The rest is for the four cells, which need 146.
@@ -126,20 +127,23 @@ struct LargeView: View {
     }
 
     private func cell(compact: Bool) -> some View {
-        let size: CGFloat = compact ? 84 : 88
-        // The smaller ring has room for the number alone.
-        let unit = compact ? "" : "%"
+        // Where the cell is lower, all three shrink alike.
+        let scale: CGFloat = compact ? 84 / 88 : 1
+        let (row, drawing, tor) = (88 * scale, 78 * scale, 76 * scale)
+        let ground: DrawingGround = oneColour ? .tint : .violet
         return ZStack {
             Organelles()
             Membrane()
             VStack(spacing: 0) {
                 HStack(spacing: 0) {
                     score("Sleep", face.asleep == .unknown ? nil : "\(face.asleep.text) \(face.asleep.unit)") {
-                        ScoreRing(dial: face.sleep, unit: unit, fill: .pink, size: size, number: 24)
+                        MitoPart(mito: Mito(face), ground: ground).frame(width: drawing, height: drawing)
+                            .frame(height: row)
                     }
-                    score("ATP", face.band?.rawValue) { TorScore(face: face, width: 76).frame(height: size) }
+                    score("ATP", face.band?.rawValue) { TorScore(face: face, width: tor).frame(height: row) }
                     score("Load", face.aim) {
-                        ScoreRing(dial: face.load, fill: .pink, size: size, number: 22, aim: face.aimPart)
+                        LoadPart(drawing: LoadDrawing(face), look: face.loadLook, ground: ground)
+                            .frame(width: drawing, height: drawing).frame(height: row)
                     }
                 }
                 Spacer(minLength: 0)
