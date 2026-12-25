@@ -109,14 +109,19 @@ test('the week view fits the phone, and its marks keep apart', async ({ context 
   // each day is a small Tor, 26 wide, with its number above it
   await expect(chart.locator('.tor.atp')).toHaveCount(7);
   await expect(chart.locator('.dot')).toHaveCount(0);
-  const marks = await chart.locator('.tor.atp .blob').evaluateAll(all => all.map(b => { const r = b.getBoundingClientRect(); return { w: r.width, top: r.top, x: r.x + r.width / 2 }; }));
-  const numbers = await chart.locator('text.n').evaluateAll(all => all.map(t => { const r = t.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }));
-  marks.forEach((m, i) => {
-    expect(m.w).toBeGreaterThan(22);
-    expect(m.w).toBeLessThanOrEqual(26);
-    expect(numbers[i].x).toBeCloseTo(m.x, 0);
-    expect(numbers[i].y).toBeLessThan(m.top);
-  });
+  // the box of a Tor's body is a little under 26, and its number is centred over it, also on a narrow phone
+  const over = async width => {
+    const marks = await chart.locator('.tor.atp .blob').evaluateAll(all => all.map(b => { const r = b.getBoundingClientRect(); return { w: r.width, top: r.top, x: r.x + r.width / 2 }; }));
+    const numbers = await chart.locator('text.n').evaluateAll(all => all.map(t => { const r = t.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }));
+    expect(numbers, `${width} wide`).toHaveLength(7);
+    marks.forEach((m, i) => {
+      expect(m.w, `${width} wide`).toBeGreaterThan(22);
+      expect(m.w, `${width} wide`).toBeLessThanOrEqual(26);
+      expect(Math.abs(numbers[i].x - m.x), `${width} wide, day ${i + 1}`).toBeLessThan(1);
+      expect(numbers[i].y, `${width} wide`).toBeLessThan(m.top);
+    });
+  };
+  await over(390);
   await page.screenshot({ path: test.info().outputPath('week.png') });
   // no two labels of the chart touch, and none leaves its card
   const clear = () => chart.evaluate(el => {
@@ -141,6 +146,7 @@ test('the week view fits the phone, and its marks keep apart', async ({ context 
       await phone.answerWeek(ends(bodyWeek(TODAY), [{ ready, load: 21 }]));
       expect(await clear(), `${width} wide, a first day with ATP ${ready} and Load 21`).toEqual([]);
     }
+    await over(width);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width} wide`).toBe(true);
   }
   await page.setViewportSize({ width: 390, height: 844 });

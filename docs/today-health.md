@@ -315,7 +315,7 @@ The iPhone app is still for iPhone only and upright, so an iPad shows it as a sm
 
 ![Every piece](today-health/cells-and-icons.png)
 
-- Tor with a number is the ATP score ("Tor is the ATP score" above). Without one, Tor is awake, proud or asleep, on screens with no score, such as Day done and the empty ones. Crossed eyes and a plaster are not a mood: they say something is wrong, on "mTOR did not open". Tor is on a screen once at most. Icons and the days of the week chart do not count.
+- Tor with a number is the ATP score ("Tor is the ATP score" above). Without one, Tor is proud or asleep, on screens with no score, such as Day done and the empty ones. Crossed eyes and a plaster are not a mood: they say something is wrong, on "mTOR did not open". Tor is on a screen once at most. Icons and the days of the week chart do not count.
 - The 16 icons of `docs/body.md` stand. Four are new, in the same hand: weight, paste a meal, copy last day, this week.
 - Tab icons: a cell, a flask, two atoms on a bond, a slim DNA twist. The plus has a dotted ring.
 

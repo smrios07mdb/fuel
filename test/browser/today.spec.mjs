@@ -238,7 +238,8 @@ test('the gear carries the count of things to check, and Settings lists them', a
   await expect(page.locator('#app .foodtop p')).toContainText('Mon, Jan 14');
 });
 
-// Every text of the cell is inside it and clear of the others, and Tor, arms and all, touches neither circle's ring.
+// Every text of the cell is inside it and clear of the others, and there is a gap between Tor, arms and all, and each
+// circle's ring. A shape's box leaves out half of its line, which is added here.
 const uncut = page => cell(page).evaluate(el => {
   const card = el.getBoundingClientRect(), bad = [], box = n => n.getBoundingClientRect();
   const texts = [...el.querySelectorAll('.ccol b, .ccol span, .dnum, .msg span, .csub, .btn, .tor text')];
@@ -249,11 +250,15 @@ const uncut = page => cell(page).evaluate(el => {
   }
   const lines = [...el.querySelectorAll('.ccol > span')].map(box);
   for (let i = 1; i < lines.length; i++) if (lines[i - 1].right > lines[i].left) bad.push('the second lines touch');
-  const parts = [...el.querySelectorAll('.tor.atp > :not(text)')].map(box);
-  const left = Math.min(...parts.map(r => r.left)), right = Math.max(...parts.map(r => r.right));
-  const rings = [...el.querySelectorAll('.cdial .edge')].map(box);
-  if (rings[0].right > left) bad.push('Tor touches the Sleep ring');
-  if (rings[1].left < right) bad.push('Tor touches the Load ring');
+  // Tor's line is 2 px at any size. A ring's is a width in the units of its drawing, which has a box of 108
+  const parts = [...el.querySelectorAll('.tor.atp > :not(text)')].filter(p => getComputedStyle(p).stroke !== 'none').map(box);
+  const left = Math.min(...parts.map(r => r.left)) - 1, right = Math.max(...parts.map(r => r.right)) + 1;
+  const [sleep, load] = [...el.querySelectorAll('.cdial .edge')].map(edge => {
+    const r = box(edge), half = edge.getAttribute('stroke-width') / 2 * box(edge.ownerSVGElement).width / 108;
+    return { left: r.left - half, right: r.right + half };
+  });
+  if (left - sleep.right < 2) bad.push(`Tor is ${(left - sleep.right).toFixed(1)} px from the Sleep ring`);
+  if (load.left - right < 2) bad.push(`Tor is ${(load.left - right).toFixed(1)} px from the Load ring`);
   return bad;
 });
 const DAYS = {
@@ -280,9 +285,9 @@ test('Tor shows the ATP score in every state, on a narrow phone and on both iPad
     await expect(cell(page).locator('.ccol').nth(1).locator('span').last(), name).toHaveText(word);
     expect(await tor(page).locator('.blob[stroke-dasharray]').count(), name).toBe(dashed ? 1 : 0);
     await shot(page, 'tor-' + name);
-    for (const [width, height] of [[320, 568], [375, 667], [390, 844], [744, 1133], [1133, 744]]) {
+    for (const [width, height] of [[320, 568], [360, 780], [375, 667], [390, 844], [430, 932], [744, 1133], [1133, 744]]) {
       await page.setViewportSize({ width, height });
-      expect(await uncut(page), `${name} at ${width}`).toEqual([]);
+      expect.soft(await uncut(page), `${name} at ${width}`).toEqual([]);
       expect(await sideways(page), `${name} at ${width}`).toBeLessThanOrEqual(0);
     }
   }

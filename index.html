@@ -484,7 +484,8 @@ html:has(body.resting){scroll-padding-bottom:calc(env(safe-area-inset-bottom) + 
 /* the cell: a violet card with an uneven wall and a dotted membrane just inside it */
 .cell{position:relative;background:var(--violet);color:var(--white);border:var(--line);border-radius:34px 28px 36px 30px/30px 36px 28px 34px;box-shadow:var(--shadow-card);padding:22px 20px}
 .cell::before{content:'';position:absolute;inset:6px;border:2.5px dotted var(--white);border-radius:28px 23px 30px 25px/25px 30px 23px 28px;opacity:.6;pointer-events:none}
-.cdials{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center}
+/* 6 px into the cell's padding on each side, with rings of 37: room for the hands of a flexing Tor */
+.cdials{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0 -6px;text-align:center}
 .ccol{display:flex;flex-direction:column;align-items:center;min-width:0;white-space:nowrap;line-height:1.35}
 .ccol b{margin-top:6px}
 /* 320 wide: an aim with decimals is longer than its column, so it takes a second line */
@@ -499,7 +500,7 @@ html:has(body.resting){scroll-padding-bottom:calc(env(safe-area-inset-bottom) + 
 /* Tor with the ATP score: 96 wide between circles of 108, and 124 on ATP opened. Its arms reach out of the box */
 .ctor{display:flex;align-items:center;justify-content:center;width:100%;max-width:108px;aspect-ratio:1}
 .tor.atp{height:auto;overflow:visible}
-.ctor>.tor.atp{width:min(96px,92%)}
+.ctor>.tor.atp{width:min(96px,89%)}
 .readyhero>.tor.atp{width:124px}
 .csub{position:relative;margin:8px 0 0}
 .cell .btn{margin-top:16px}
@@ -3470,7 +3471,7 @@ function bodySays(b,now){ // a day in two sentences: Ready against the usual, an
 /* a circle of the cell (gen.py's ring), with room outside it for the day's aim: a lime bracket from one part of the
    scale to another */
 function cellRing(part,num,aim){
-  const x=54,r=39,sw=10;
+  const x=54,r=37,sw=10;
   const circle=(name,at,w,more='')=>`<circle class="${name}" cx="${x}" cy="${x}" r="${at}" stroke-width="${w}"${more}/>`;
   const arc=(name,at,w,from,to,more='')=>{const c=2*Math.PI*at;return circle(name,at,w,` stroke-dasharray="${(c*(to-from)).toFixed(1)} ${c.toFixed(1)}" stroke-dashoffset="${(-c*from||0).toFixed(1)}"${more}`)};
   let h=circle('edge',r,sw+4)+circle('track',r,sw)+(part>0?arc('pink',r,sw,0,Math.min(1,part)):'');
@@ -3779,7 +3780,7 @@ function weekChart(r){
   const label=wide?ms.map(m=>day(m)+': '+said(m)).join('. '):`${SCORE} as dots and Load as bars, ${r.span==='half'?'a mark a week for 26 weeks':'a mark a day for 30 days'}. ${r.title}`;
   return `<div class="chart wkchart"${wide?'':' id="weekchart"'}><svg role="img" aria-label="${esc(label)}" viewBox="0 0 ${W} ${H}">${text(0,8,SCORE,'','start')}${text(0,LT-24,'Load','','start')}
     ${bars}${topped.map(i=>put(i,top(ms[i].load)-5,one(ms[i].load),'v')).join('')}<line class="base" x1="0" x2="${W}" y1="${B}" y2="${B}"/>${line}${dots}${
-    named.map(i=>put(i,y(ms[i].ready)+(wide?-17:i===low?17:-9),r0(ms[i].ready),wide?'n':'b')).join('')}${axis}
+    named.map(i=>wide?text(x(i),y(ms[i].ready)-17,r0(ms[i].ready),'n'):put(i,y(ms[i].ready)+(i===low?17:-9),r0(ms[i].ready),'b')).join('')}${axis}
     ${wide?'':`<line class="cross" y1="${RT}" y2="${B}" style="display:none"/><circle class="mark crossdot" r="5" style="display:none"/>`}</svg>${wide?'':'<div class="tip"></div>'}</div>`;
 }
 function habitCards(h){

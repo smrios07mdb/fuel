@@ -4779,9 +4779,9 @@ test('the ATP icon is Tor with a mouth and no number, on the link on Today', asy
 test('today’s aim is a bracket on the Load circle and words under it, and neither under 7 days of Load', async () => {
   const { app, k } = await openBody();
   // the bracket is outside the ring, from 11.5 to 14.5 of 21
-  const r = 50.5, round = 2 * Math.PI * r;
+  const r = 48.5, round = 2 * Math.PI * r;
   for (const cls of ['aimedge', 'aim']) {
-    const arc = app.screen().match(new RegExp(`class="${cls}" cx="54" cy="54" r="50.5"[^>]*stroke-dasharray="([\\d.]+) [\\d.]+" stroke-dashoffset="(-[\\d.]+)"`));
+    const arc = app.screen().match(new RegExp(`class="${cls}" cx="54" cy="54" r="48.5"[^>]*stroke-dasharray="([\\d.]+) [\\d.]+" stroke-dashoffset="(-[\\d.]+)"`));
     assert.ok(arc, cls);
     assert.equal(arc[1], (round * 3 / 21).toFixed(1));
     assert.equal(arc[2], (-round * 11.5 / 21).toFixed(1));
