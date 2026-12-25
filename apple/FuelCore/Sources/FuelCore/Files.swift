@@ -17,6 +17,16 @@ enum Files {
         try data.write(to: url, options: .atomic)
     }
 
+    /// The same, left out of the device's backup. The mark goes with a file each time it is written anew.
+    static func writeApart(_ data: Data, to url: URL, _ protection: Data.WritingOptions = []) throws {
+        try FileManager.default.createDirectory(
+            at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try data.write(to: url, options: [.atomic, protection])
+        var (url, values) = (url, URLResourceValues())
+        values.isExcludedFromBackup = true
+        try url.setResourceValues(values)
+    }
+
     /// A list kept in one file. A file that is not such a list is moved aside, never written over.
     static func list<T: Decodable>(_ type: T.Type, at url: URL) throws -> [T] {
         guard let data = try read(url) else { return [] }

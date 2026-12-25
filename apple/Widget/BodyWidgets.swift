@@ -74,6 +74,7 @@ struct ReadyProvider: TimelineProvider {
         let answer = Answer(call: completion)
         Task {
             let live = await LiveReader().latest(Self.sent)
+            ReadyRecord.noteOnFace(live, in: HRVReader.folder)
             let entries = Self.entries(live)
             // With no morning ATP nothing moves: the app asks for a new one when the phone sends it.
             let next = live == nil ? entries[1].date : min(.now + Self.again, entries[1].date)

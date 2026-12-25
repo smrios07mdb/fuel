@@ -159,6 +159,9 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
             guard let pack = call.pack else { return #"{"ok":false}"# }
             link.send(Data(pack.utf8), scores: call.scores ?? false)
             return #"{"ok":true}"#
+        case "erased":
+            link.erased()
+            return #"{"ok":true}"#
         case "health":
             guard let since = call.since else { return #"{"ok":false}"# }
             readHealth(since: since)

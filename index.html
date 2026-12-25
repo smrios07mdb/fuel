@@ -1859,7 +1859,7 @@ async function doReplace(){
   rep=null;
   const back=r.erase||hasOwn()?keep():null;
   S=r.next;if(window.fuelWatch&&r.older)S.replacedAt=Date.now();
-  if(save()){closeBad();dropOffer()}if(r.after)r.after();closeSheet();render();done(r.msg(),back);
+  if(save()){closeBad();dropOffer();if(r.erase&&window.fuelWatch)try{window.fuelWatch.erased()}catch(e){}}if(r.after)r.after();closeSheet();render();done(r.msg(),back);
   addWaiting();
 }
 

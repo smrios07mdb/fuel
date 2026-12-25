@@ -13,6 +13,8 @@ final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
     let inbox = Inbox(folder: PhoneLink.folder)
     /// Apple's scores from the watch. The page never sees them.
     let apple = AppleScores(folder: PhoneLink.folder)
+    /// Why the live ATP was what it was, for the Mac. The page never sees it.
+    private let why = ReadyLog(folder: PhoneLink.folder)
     private static let folder = URL.applicationSupportDirectory.appending(path: "Fuel")
     private let log = Logger(subsystem: "io.github.smrios07mdb.fuel", category: "watch")
     private let lock = NSLock()
@@ -41,8 +43,24 @@ final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
         body = body ?? PackBody.kept(in: Self.folder)
         lock.unlock()
         push()
+        do {
+            try why.connected(scores)
+        } catch {
+            // The next pack says it again.
+            log.error("the ATP records were not updated: \(error.localizedDescription, privacy: .public)")
+        }
         scoring.async { self.widgets.take(pack: json, scores: scores, from: Self.folder) }
         refreshScores()
+    }
+
+    /// He erased all data on the page.
+    func erased() {
+        do {
+            try why.erase()
+        } catch {
+            // It is done before the next change to that file.
+            log.error("the ATP records were not erased: \(error.localizedDescription, privacy: .public)")
+        }
     }
 
     /// Works out the scores from the files on the phone, and sends the pack again when they are new. Call after each
@@ -112,6 +130,16 @@ final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
     }
 
     func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {
+        if let records = Wire.records(in: userInfo) {
+            do {
+                // Until the page has said whether Apple Health is connected, its last word to the widgets counts.
+                try why.take(records, connected: WidgetCopy.folder.flatMap(WidgetRecord.kept(in:))?.scores == true)
+            } catch {
+                // Such as a phone not unlocked since it was started. The next change of ATP comes by itself.
+                log.error("the ATP records were not kept: \(error.localizedDescription, privacy: .public)")
+            }
+            return
+        }
         guard let data = Wire.entryData(in: userInfo) else { return }
         do {
             try inbox.receive(data)

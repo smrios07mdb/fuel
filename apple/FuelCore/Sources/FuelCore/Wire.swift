@@ -17,6 +17,22 @@ public enum Wire {
         return message["entry"] as? Data
     }
 
+    public static let recordsFormat = "fuel-atp"
+    public static let recordsVersion = 1
+
+    /// The live ATP and what it is made of, for `transferUserInfo`. A phone app that does not know the format passes over it.
+    static func records(_ records: [ReadyRecord]) throws -> [String: Any] {
+        ["format": recordsFormat, "version": recordsVersion, "records": try JSONEncoder().encode(records)]
+    }
+
+    /// Nil for another kind of message, and for one from a newer watch app: the next one after an update is read again.
+    public static func records(in message: [String: Any]) -> [ReadyRecord]? {
+        guard message["format"] as? String == recordsFormat, message["version"] as? Int == recordsVersion,
+            let data = message["records"] as? Data
+        else { return nil }
+        return try? JSONDecoder().decode([ReadyRecord].self, from: data)
+    }
+
     /// The message for `updateApplicationContext`. Two cycles of workouts are a lot of repeated text,
     /// and the system limits the size, so the pack travels compressed.
     public static func pack(_ json: Data) throws -> [String: Any] {
