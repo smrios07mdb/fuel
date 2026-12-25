@@ -134,7 +134,7 @@ The end screen is the question. Top label "END WORKOUT?", the workout's name, th
 - "Don't save" asks once more: "Delete these 6 sets?", "They will not count anywhere. This cannot be undone.", with "Keep" and "Delete". The number counts the sets Delete takes back. Keep returns to the end screen. Delete ends the workout with nothing written to Apple Health.
 - When no set was ticked on the watch, but some are done, "Don't save" asks "Delete this workout?" and says the sets done on the iPhone stay. With no set done at all there is nothing to lose, so it does not ask.
 
-**What Delete takes back.** The watch sends `undo` for every `skip` entry it made since Start, and for every `set` entry of a set that was to do at Start. Those sets lose their numbers, so they never show as "last time" or set a target. A set that was done before Start, such as on the iPhone, stays as he last left it on the watch: changed numbers stay, and an undone set stays to do. `docs/watch-sync.md` has the rule.
+**What Delete takes back.** The watch sends `undo` for every `skip` entry it made since Start, and for every `set` entry of a set that was to do at Start. Those sets lose their numbers, so they never show as "last time" or set a target. A set that was done before Start, such as on the iPhone, stays as he last left it on the watch: changed numbers stay, and an undone set stays to do. A swap goes with its sets: when none of the swapped-in exercise is left, the iPhone puts back the exercise the slot held before. `docs/watch-sync.md` has the rules.
 
 After Save workout the Done screen of `docs/watch-look.md` shows, with "Close".
 

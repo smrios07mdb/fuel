@@ -164,6 +164,8 @@ training: {
       cutFor:       {}   "cycle|day|slot" -> exercise id that cut was made for
       skips:        {}   "cycle|day|slot" -> true
       swaps:        {}   "cycle|day|slot" -> exercise id used instead
+      swapFrom:     {}   "cycle|day|slot" -> {was, to}: the watch swapped the slot from was to to
+                         (docs/watch-sync.md). Not there before the watch has
       order:        {}   "cycle|day"      -> slot numbers in the order done
       rest:         {}   exercise id      -> rest seconds
       steps:        {}   exercise id      -> load step in kg
