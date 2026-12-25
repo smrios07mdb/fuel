@@ -293,7 +293,7 @@ One size, the Ultra, as in `docs/watch-look.md`, in Black and Light.
 - With no ATP today, the block says why in a few words.
 - The watch's Body screen is the first page, before Train, and the app opens on it. The phone shows the same scores on Today.
 - While Apple Health is not connected on the phone, the watch gets no scores and the block says to connect it.
-- Built so far: every face part named above, with the round ATP part as Tor (`apple/Widget/TorPart.swift`). It has not been seen on a watch yet. ATP is first in the watch face's list. The wide place offers ATP and heart rate variability (`docs/look-culture-screens.md`).
+- Built so far: every face part named above, with the round ATP part as Tor (`apple/Widget/TorPart.swift`) and the round Load part in its three looks (`apple/Widget/LoadPart.swift`). They have not been seen on a watch yet. ATP is first in the watch face's list. The wide place offers ATP and heart rate variability (`docs/look-culture-screens.md`).
 
 ## iPhone widgets
 

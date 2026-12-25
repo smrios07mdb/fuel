@@ -16,6 +16,8 @@ final class WatchModel: NSObject {
     @ObservationIgnored private let alarm = RestAlarm()
     /// How the end of a rest feels during a workout session.
     private(set) var vibration = Vibration.kept()
+    /// The look of the round Load face part, from the folder the face part reads.
+    private(set) var loadChoice = LoadChoice.kept(in: HRVReader.folder)
     private var changes = 0
     /// Goes up each time a pack ends the workout, so that its screen can leave.
     private(set) var endedByPack = 0
@@ -95,6 +97,13 @@ final class WatchModel: NSObject {
         vibration.keep()
         self.vibration = vibration
         alarm.play(vibration)
+    }
+
+    /// Kept where the face part reads it, which is then drawn again. Nothing changes when it could not be kept.
+    func choose(_ choice: LoadChoice) {
+        guard (try? choice.keep(in: HRVReader.folder)) != nil else { return }
+        loadChoice = choice
+        WidgetCenter.shared.reloadTimelines(ofKind: BodyFace.loadKind)
     }
 
     /// Saves the finished workout. Says whether Health has it. Nil when it could not be saved: it is kept, and can

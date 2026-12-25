@@ -58,7 +58,7 @@ The scores are worked out in Swift from the readings on the phone, so the app ad
 
 - `day`: the phone's date when it was worked out.
 - `sleep` and `load`: each `{day, value}`. `ready`: `{day, value, band, from, to, trend}`, with the band's word, the Load to aim for, and `trend`, "up", "level" or "down": heart rate variability over the 7 nights up to that day. Each is the newest one of the last 7 days with the day it belongs to, because on some days one is there and another is not.
-- `loadTop`: the top of the scale that `load`, `from` and `to` are on, 21. Left out means 10: the pack is from a phone app before Dec 24, 2026, whose Load ran from 0 to 10. The watch fills the Load ring to `value / loadTop`, so it never needs to know which rule the phone uses.
+- `loadTop`: the top of the scale that `load`, `from` and `to` are on, 21. Left out means 10: the pack is from a phone app before Dec 24, 2026, whose Load ran from 0 to 10. The watch fills the Load ring and the round face part to `value / loadTop`, and marks the aim on that part at `ready.from / loadTop` to `ready.to / loadTop`, so it never needs to know which rule the phone uses.
 - `why`: why `day` has no Ready, when learning is not why: "noSleep", "noHRV" or "fewHRV". The watch passes over a word it does not know.
 - `warnings`: the readings of `day` that are far from usual, each `{id, diff}`, `id` "wrist" or "breathing". The watch shows them on that day only.
 - `learning`: true while Ready has too few nights to judge one by.

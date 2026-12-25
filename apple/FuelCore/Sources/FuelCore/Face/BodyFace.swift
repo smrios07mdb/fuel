@@ -47,6 +47,8 @@ public struct BodyFace: Equatable, Sendable {
     public let band: Band?
     /// "7-day HRV up", beside today's Ready. Nil with too few nights to say.
     public let trend: String?
+    /// Today's Load to aim for, on the scale of `load.part`. Nil with no range, or no Ready of today.
+    public let loadAim: ClosedRange<Double>?
     /// Today's readings that are far from usual, such as "Wrist temp up". Nil when none is.
     public let warning: String?
     public let block: Block
@@ -73,6 +75,12 @@ public struct BodyFace: Equatable, Sendable {
 
         let word = live?.band ?? now?.band
         band = word.flatMap(Band.init)
+        // With no low end the range starts at nothing, as the words "under 8" do.
+        loadAim = now?.to.flatMap { to in
+            guard top > 0 else { return nil }
+            let low = min(max((now?.from ?? 0) / top, 0), 1)
+            return low...min(max(to / top, low), 1)
+        }
         trend = body?.off == true ? nil : now?.trend.map { "7-day HRV \($0)" }
         let far = body.flatMap { $0.off == true || $0.day < today ? nil : $0.warnings } ?? []
         warning = far.isEmpty ? nil : far.map(\.short).joined(separator: ", ")
