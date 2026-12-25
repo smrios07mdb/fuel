@@ -168,6 +168,17 @@ public final class WatchStore {
         return held
     }
 
+    /// The last of Apple's scores saved here and not taken back. Known until 2 days after the phone has it.
+    public var lastAppleScore: Entry? { appleScores.max { $0.at < $1.at } }
+
+    /// Whether the next one is the first of that day, which also asks for Apple's sleep score.
+    public func isFirstAppleScore(on day: String) -> Bool { !appleScores.contains { $0.day == day } }
+
+    private var appleScores: [Entry] {
+        let undone = undone
+        return stored.map(\.entry).filter { $0.kind == .apple && $0.score != nil && undone[$0.id] == nil }
+    }
+
     // MARK: The workout
 
     /// The sets ticked here that the pack does not hold, after unticks and undos.

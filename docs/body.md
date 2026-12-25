@@ -1,6 +1,6 @@
 # Body
 
-The Body part of mTOR: three daily numbers from Apple Health, every reading against Sergio's own usual, a week view, and what helps or hurts. Sergio approved the design and the light look on Dec 23, 2026 at 2:15 PM Eastern. The readings are read and kept on the phone (see "Where the readings are kept"), and the scores are shown in a plain table to tune them. In the iPhone app, Today shows the scores and readings (`docs/today-health.md`, which wins where the two differ). It took the place of the Body tab and its Show Body switch on Dec 24, 2026. ATP opened and the week view (pictures 2 and 3) are built, one tap from Today. The watch Body screen, and the ATP and Load face parts named under Watch, are built. The rest of the design is not built yet. Building tasks copy this file and the pictures in `docs/body/`. They do not invent a look.
+The Body part of mTOR: three daily numbers from Apple Health, every reading against Sergio's own usual, a week view, and what helps or hurts. Sergio approved the design and the light look on Dec 23, 2026 at 2:15 PM Eastern. The readings are read and kept on the phone (see "Where the readings are kept"), and the scores are shown in a plain table to tune them. In the iPhone app, Today shows the scores and readings (`docs/today-health.md`, which wins where the two differ). It took the place of the Body tab and its Show Body switch on Dec 24, 2026. ATP opened and the week view (pictures 2 and 3) are built, one tap from Today. The watch Body screen, and the ATP and Load face parts named under Watch, are built. The round Load part still shows the old ring: the three looks, the daily change and the Settings row are not built yet. The rest of the design is not built yet. Building tasks copy this file and the pictures in `docs/body/`. They do not invent a look.
 
 Every number, meal and workout in the pictures is made up. Keep it that way in tests, samples and pull requests: this repository is public, and real health readings never go in it.
 
@@ -29,6 +29,9 @@ The look is Riptide: `docs/look.md` on the phone and `docs/watch-look.md` on the
 | ![ATP as Tor, every state](body/ready-face/2-every-state.png) | 6b. The round ATP face part, column "B. Tor". It replaces the ATP circle in picture 6 |
 | ![The live ATP on the Body screen](body/live/body.png) | 6c. The Body screen with the live ATP, in both looks. On the right with a warning too. Drawn from the app's own code |
 | ![The live ATP on the watch face](body/live/face.png) | 6d. Tor and the rectangle with the live ATP |
+| ![Load, three looks, every state](body/load-face/2-every-state.png) | 6e. The round Load face part: the muscle, the pulse and the bundle, one a day. They replace the Load circle in picture 6 |
+| ![Apple's score on the watch](body/apple/watch.png) | 6f. The row on the Body screen, the screen it opens, and what it says after Save, in both looks. Drawn from the app's own code |
+| ![Apple's score on the iPhone](body/apple/phone.png) | 6g. The same in Settings, Apple Health on the iPhone |
 | ![iPhone widgets](body/iphone-widgets.png) | 7. iPhone widgets, light and dark |
 | ![Icons](body/icons.png) | 8. The 16 icons |
 
@@ -258,6 +261,21 @@ Once Apple Health is connected, Sergio never has to tap a button for it. "Read n
 - Two habits that fell on the same days, or on opposite ones, both show, and the lower one says which of the two it was and that either could be the reason.
 - With no line to show, it names the habit that needs the fewest more days, and how many on each side.
 
+## Apple's score beside ours
+
+Apple's Readiness runs from 0 to 10, and apps cannot read it. So Sergio copies it from Apple's app now and then, in a few seconds on the watch, and the numbers of the live ATP are later fitted to it. He asked for this on Dec 24, 2026: no screenshots. mTOR never reminds him.
+
+- **On the watch.** The last row of the Body screen, under the readings, says "What does Apple say?". It opens one screen. The crown sets 0 to 10, in whole numbers as Apple shows them, and Save keeps it. Nothing is filled in until the crown turns, so our own number cannot lead his and a stray tap saves nothing.
+- **The three marks**, under Save, are optional: Activity, Vitals and Sleep. Each starts at Add, which means he has not answered. Apple lists a part as raising or lowering the score, or does not show it, so taps go to Raising, to Lowering, to Not shown and back to Add. A quick log that skips the marks is therefore kept apart from one where he looked and Apple showed none, and a fit must not read a skipped mark as neutral. Raising is lime and Lowering is sun, as on the chips.
+- **Apple's sleep score**, 0 to 100, has the fourth place on the first log of a day only, because Apple Health does not give it to apps. A tap gives it the crown, and one more tap takes the number away. Save works without it. A log takes about 5 seconds.
+- **Undo.** After Save the screen says what was saved, with Undo, and closes by itself. The last one saved can also be taken back later on the same screen, for as long as the watch keeps it: until 2 days after the iPhone has it. It has the fourth place on the later logs of a day, and is at the foot on the first. After an undo of a day's only log, the next one is the first again.
+- Every word on these screens is 14 points or more, in Black and in Light.
+- **What is kept:** Apple's score, the marks, its sleep score, the exact time, and our live number at that moment with the morning ATP and its three parts, each from -1 to +1. A part with nothing known is left out. Scores saved before the three parts keep the points of the four there were then. With no live number, only the morning ATP is kept, and with none, nothing of ours.
+- **On the iPhone**, Settings, Apple Health says how many are saved and how far ours is from Apple's on average. Ours counts as a tenth of itself there, so 72 is 7.2. It is the mean of the differences without their sign, over the scores that have a live number of ours, as it was when he saved each one. It also says on how many days there is a score, against the goal of 28, and how many scores have two or more marks on Lowering. Those are the ones that tell whether Apple adds its three parts up or lets the weakest lead.
+- **The file.** One button there shares a file with the scores, and with what is needed to fit to them for those days and the 49 days before each: the readings (`BodyDays`), the daily scores, the times of lifting, the age in the profile and the rule in use (`scores.json`). It is made at the tap and deleted from the phone when the share sheet closes.
+- **Where they are.** On the phone they are in `Apple/scores.json`, beside `fuel.json` and not in it: `fuel.json` is copied to iCloud Drive each day, and these hold numbers made from health readings. The folder is left out of the phone's backup too. So they leave the phone by that button only, and a new iPhone starts without them. "Erase all data" and a restore leave them alone, as they do the readings.
+- `AppleScores.swift` in FuelCore keeps them and works out the average, and `AppleShare.swift` makes the file. How they travel is in `docs/watch-sync.md`, "Apple's score".
+
 ## Colours and chips
 
 - Pink is a body reading, as in `docs/look.md`: the Sleep and Load dials, Load bars, the normal range on a bar.
@@ -322,13 +340,25 @@ One size, the Ultra, as in `docs/watch-look.md`, in Black and Light.
   - No score: the same body with a dashed line, two dashes for the number, eyes shut.
   - On a face set to one colour: the body takes the face's colour at 36% (22% for an old score or none) and the eyes and number are white. The band colour is lost there, as it is for every part.
   - VoiceOver says "ATP, 72 of 100, Go" here, as the other sizes of the part do. Tapping it opens the same place as before.
-  - The Load circle, the rectangle and the other parts keep their look until Sergio asks.
+  - The rectangle, the one line and the Load corner keep their look until Sergio asks.
+- The round Load part has three looks, and shows a different one each day. Sergio asked for this on Dec 24, 2026: he liked all three, and will choose one after wearing them. Columns C, D and E in `docs/body/load-face/2-every-state.png` are the designs, `1-on-your-face.png` shows each beside Tor, and `stack`, `pulse` and `bundle` in `docs/body/load-face/source/gen.py` hold the shapes, drawn in a box of 56. The column "Today" is the ring they replace. Every look is from biology, as Tor is; Sergio turned down a barbell for that reason.
+  - The looks change at midnight, in this order: the muscle, the pulse, the bundle. The day's look is the number of days since Jan 1, 2026 divided by 3: a remainder of 0 is the muscle, 1 the pulse, 2 the bundle. The rule lives in FuelCore with tests.
+  - The watch's Settings page gets a row "Load look": Change daily (the start), The muscle, The pulse, The bundle. Once Sergio chooses one, that becomes the start and the row can go.
+  - In all three the number is the exact Load with one decimal, in Bricolage. Pink (#FF9BDD) is what is done, #3B3170 is what is not, and lime (#C6F432) is today's aim. Those are the colours on a dark face; a light face has its own, below. With no aim range there is no aim mark. The part is about 40 points wide and has no word.
+  - The muscle: a disc of 7 stripes with thin black gaps. It fills with pink from the foot, 3 points of Load a stripe, a part of a stripe for a part of 3. The number is white, 18.5 in the box, with an ink outline, in the middle. A lime pill on each side runs from the low end of the aim to the high end.
+  - The pulse: the number, 20.5 in the box, sits on top with a heartbeat line under it, because Load is counted from heart rate. The line has 0 to 4 beats: Load times 4, divided by 21, rounded to the nearest whole. Rounding never hides the aim. Under its low end, the line has as many beats as that end, and at least one. The beats not reached are dashed lime, and the last is always one of them. Over the high end, the last beat is always sun (#FFC736), as is every beat past the high end's. With no Load the line is flat and dim.
+  - The bundle: a muscle cut across, 19 round fibres in rows of 3, 4, 5, 4 and 3. The number is as on the pulse, on top, and the fibres sit under it, so none is ever behind the number. They turn pink from the foot up, left to right: Load times 19, divided by 21, rounded. A fibre still missing to reach the low end of the aim has a lime ring. Under that end, the last of those always keeps its ring, even when Load rounds to the same count.
+  - An old score is dim (#8C84B8) with no lime, and no score shows two dashes on the unlit shape, as in the pictures.
+  - On a light face, the number is ink (#14102B), what is done is pink, and what is not is violet tint (#E4DAFF). The aim marks are ink, because lime cannot be seen there. The muscle's number has a white outline, and its pills a thin #FBF7FF edge. The pulse's sun beat has an ink edge. An old score has a #4A4563 number, its shape in #8C84B8 on violet tint, and no aim marks. No score is two #4A4563 dashes on violet tint, and the pulse's flat line is #8C84B8. The last rows of `2-every-state.png` show it.
+  - On a face set to one colour: what is done takes the face's colour, what is not is white at 22%, and the aim marks and the number are white.
+  - VoiceOver says the same words as before for all three, and a tap opens the same place.
+- The last row of the Body screen, "What does Apple say?", is under the readings, and the screen scrolls to it ("Apple's score beside ours" above).
 - A score older than today shows dim with no band colour. Then the block says there is no ATP today, not yesterday's Load range. When the phone was opened today and Apple Health has no readings, it says to wear the watch to bed. The watch face draws the one line itself and cannot dim it, so there an old number is two dashes. Sergio chose this on Dec 24, 2026.
 - On the Body screen, heart rate variability is the newest RMSSD reading of the day, the same number as the face part. It is not the night's, which ATP is worked out from. Resting heart rate comes from the phone.
 - With no ATP today, the block says why in a few words.
 - The watch's Body screen is the first page, before Train, and the app opens on it. The phone shows the same scores on Today.
 - While Apple Health is not connected on the phone, the watch gets no scores and the block says to connect it.
-- Built so far: every face part named above, with the round ATP part as Tor (`apple/Widget/TorPart.swift`). It has not been seen on a watch yet. ATP is first in the watch face's list. The wide place offers ATP and heart rate variability (`docs/look-culture-screens.md`).
+- Built so far: every face part named above, with the round ATP part as Tor (`apple/Widget/TorPart.swift`) and the round Load part in its three looks (`apple/Widget/LoadPart.swift`). They have not been seen on a watch yet. ATP is first in the watch face's list. The wide place offers ATP and heart rate variability (`docs/look-culture-screens.md`). The three looks are built as first drawn: the changes above to the pulse against the aim, the bundle's number and a light face are not built yet.
 
 ## iPhone widgets
 

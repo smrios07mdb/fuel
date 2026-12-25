@@ -16,6 +16,8 @@ final class WatchModel: NSObject {
     @ObservationIgnored private let alarm = RestAlarm()
     /// How the end of a rest feels during a workout session.
     private(set) var vibration = Vibration.kept()
+    /// The look of the round Load face part, from the folder the face part reads.
+    private(set) var loadChoice = LoadChoice.kept(in: HRVReader.folder)
     private var changes = 0
     /// Goes up each time a pack ends the workout, so that its screen can leave.
     private(set) var endedByPack = 0
@@ -74,6 +76,14 @@ final class WatchModel: NSObject {
         return true
     }
 
+    /// Apple's Readiness as he read it, with what mTOR's own number is at this moment. Nil when it could not be saved.
+    func saveApple(_ score: Int, marks: AppleMarks, sleepScore: Int?) -> Entry? {
+        let (now, body) = (Date.now, store?.pack?.body)
+        let ours = AppleOurs(LiveReader.kept(body, now: now), body, day: Day.name(now))
+        let entry = Entry.apple(score, marks: marks, sleepScore: sleepScore, ours: ours, at: now)
+        return log(entry) ? entry : nil
+    }
+
     /// A change to the workout. False when it could not be saved: then nothing changed.
     func train(_ change: (WorkoutStore) throws -> Void) -> Bool {
         guard let workouts, (try? change(workouts)) != nil else { return false }
@@ -100,6 +110,13 @@ final class WatchModel: NSObject {
         vibration.keep()
         self.vibration = vibration
         alarm.play(vibration)
+    }
+
+    /// Kept where the face part reads it, which is then drawn again. Nothing changes when it could not be kept.
+    func choose(_ choice: LoadChoice) {
+        guard (try? choice.keep(in: HRVReader.folder)) != nil else { return }
+        loadChoice = choice
+        WidgetCenter.shared.reloadTimelines(ofKind: BodyFace.loadKind)
     }
 
     /// Saves the finished workout. Says whether Health has it. Nil when it could not be saved: it is kept, and can

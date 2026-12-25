@@ -7,6 +7,8 @@ struct BodyPage: View {
     let model: WatchModel
     /// Whether it is the page on screen. The pages beside it are drawn too.
     let shown: Bool
+    /// Opens the screen for Apple's score.
+    let ask: () -> Void
 
     var body: some View {
         // Drawn again each minute, so that yesterday's scores dim at midnight with nothing from the phone.
@@ -34,39 +36,66 @@ struct BodyPage: View {
         let gap: CGFloat = [10, 6, 4][extra]
         return VStack(spacing: 0) {
             TopRow(label: "BODY")
-            HStack(spacing: 0) {
-                dial(face.sleep, "SLEEP", .pink, face.sleepWords, small: extra == 2)
-                Spacer(minLength: 0)
-                dial(face.ready, "ATP", face.band?.colour ?? .pink, face.readyWords, small: extra == 2)
-                Spacer(minLength: 0)
-                dial(face.load, "LOAD", .pink, face.loadWords, small: extra == 2)
-            }
-            .padding(.horizontal, Screen.side)
-            .padding(.top, gap)
-            block(
-                needsUpdate ? .init(title: "Update mTOR", line: "Update mTOR on your watch.") : face.block,
-                needsUpdate ? nil : face.band?.colour, trend: needsUpdate ? nil : face.trend,
-                now: needsUpdate ? nil : now)
-                .padding(.top, gap + 2)
-            HStack(spacing: 6) {
-                tile("HRV", hrv.text, old: hrv.old, words: hrv.words, small: extra == 2)
-                tile(
-                    face.restingDaily ? "REST HR, DAY" : "REST HR", face.resting.text, old: face.resting.old,
-                    words: restingWords(face), small: extra == 2)
-            }
-            .padding(.horizontal, Screen.side)
-            .padding(.top, gap)
-            if let warning {
-                // Ink on sun in both looks: sun text cannot be read on the Light ground.
-                Text(warning).font(Type.sans(12, .bold)).foregroundStyle(Color.ink)
-                    .lineLimit(1).minimumScaleFactor(0.7)
-                    .padding(.horizontal, 10).frame(height: 18)
-                    .background(Color.sun, in: Capsule())
+            // It scrolls to the last row. All above it is on screen at once.
+            ScrollView {
+                VStack(spacing: 0) {
+                    HStack(spacing: 0) {
+                        dial(face.sleep, "SLEEP", .pink, face.sleepWords, small: extra == 2)
+                        Spacer(minLength: 0)
+                        dial(face.ready, "ATP", face.band?.colour ?? .pink, face.readyWords, small: extra == 2)
+                        Spacer(minLength: 0)
+                        dial(face.load, "LOAD", .pink, face.loadWords, small: extra == 2)
+                    }
                     .padding(.horizontal, Screen.side)
-                    .padding(.top, 3)
+                    .padding(.top, gap)
+                    block(
+                        needsUpdate ? .init(title: "Update mTOR", line: "Update mTOR on your watch.") : face.block,
+                        needsUpdate ? nil : face.band?.colour, trend: needsUpdate ? nil : face.trend,
+                        now: needsUpdate ? nil : now)
+                        .padding(.top, gap + 2)
+                    HStack(spacing: 6) {
+                        tile("HRV", hrv.text, old: hrv.old, words: hrv.words, small: extra == 2)
+                        tile(
+                            face.restingDaily ? "REST HR, DAY" : "REST HR", face.resting.text, old: face.resting.old,
+                            words: restingWords(face), small: extra == 2)
+                    }
+                    .padding(.horizontal, Screen.side)
+                    .padding(.top, gap)
+                    if let warning {
+                        // Ink on sun in both looks: sun text cannot be read on the Light ground.
+                        Text(warning).font(Type.sans(12, .bold)).foregroundStyle(Color.ink)
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                            .padding(.horizontal, 10).frame(height: 18)
+                            .background(Color.sun, in: Capsule())
+                            .padding(.horizontal, Screen.side)
+                            .padding(.top, 3)
+                    }
+                    askRow.padding(.top, gap)
+                }
+                .padding(.bottom, Screen.dots + 12)
             }
-            Spacer(minLength: 0)
+            .scrollBounceBehavior(.basedOnSize)
+            .fadedFoot(8, clear: Screen.dots)
         }
+    }
+
+    private var askRow: some View {
+        Button(action: ask) {
+            HStack(spacing: 0) {
+                Text("What does Apple say?").font(Type.sans(14, .bold)).fixedSize()
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).accessibilityHidden(true)
+            }
+            .foregroundStyle(look.text)
+            .padding(.horizontal, 10)
+            .frame(height: 44)
+            .background(look.card, in: RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(look.line, lineWidth: look.border))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, Screen.side)
+        .accessibilityHint("Saves Apple's Readiness score")
     }
 
     /// Old scores have no colour of their own.

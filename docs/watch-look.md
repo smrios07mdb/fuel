@@ -168,7 +168,7 @@ Exact text. Numbers and names are examples.
 | Warm-up | WARM-UP 1/2 | "Done" with a tick before it | exercise name, "Working sets start at 185", "LB", "REPS" |
 | No program yet | mTOR | "Try again" | "No program yet", "Open mTOR on your iPhone once, near the watch. After that the watch works alone." |
 | Wrist down | REST | none | "1:24", "Next: 185 × 8" |
-| Settings | SETTINGS | "Black", "Light" | title "Look", title "Workout vibration" with the chosen pattern's name under its switch ("One long, three short", "Long, short, long" or "Four even taps"), chip "NOT SYNCED YET", "3 entries wait for your iPhone.", "They send when it is near." With 1 entry: "1 entry waits for your iPhone." |
+| Settings | SETTINGS | "Black", "Light" | title "Look", title "Workout vibration" with the chosen pattern's name under its switch ("One long, three short", "Long, short, long" or "Four even taps"), chip "NOT SYNCED YET", "3 entries wait for your iPhone.", "They send when it is near." With 1 entry: "1 entry waits for your iPhone." Then title "Load look" with "Change daily", "The muscle", "The pulse", "The bundle" |
 | Phone away, today | TODAY | "Start" | chip "NOT SYNCED YET", "2 workouts" |
 | Phone away, done | DONE | "Close" | chip "NOT SYNCED", "Saved on the watch" |
 | Watch face | none | none | the kcal left number over "KCAL" |

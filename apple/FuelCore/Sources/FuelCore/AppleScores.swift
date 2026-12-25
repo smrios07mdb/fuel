@@ -1,0 +1,210 @@
+import Foundation
+
+/// What Apple's Readiness says beside its number, for each of the three things it is made of. Nil is one
+/// he did not answer, which says nothing about what Apple showed.
+public struct AppleMarks: Codable, Equatable, Sendable {
+    public enum Mark: String, Codable, Equatable, Sendable {
+        /// `notShown` is his answer that Apple does not list it.
+        case raising, lowering, notShown
+
+        /// What a tap makes of it: through the three and back to no answer.
+        public static func after(_ mark: Mark?) -> Mark? {
+            switch mark {
+            case nil: .raising
+            case .raising: .lowering
+            case .lowering: .notShown
+            case .notShown: nil
+            }
+        }
+
+        public static func word(_ mark: Mark?) -> String {
+            switch mark {
+            case nil: "Add"
+            case .raising: "Raising"
+            case .lowering: "Lowering"
+            case .notShown: "Not shown"
+            }
+        }
+    }
+
+    public var activity, vitals, sleep: Mark?
+
+    public init(activity: Mark? = nil, vitals: Mark? = nil, sleep: Mark? = nil) {
+        (self.activity, self.vitals, self.sleep) = (activity, vitals, sleep)
+    }
+
+    var lowering: Int { [activity, vitals, sleep].count { $0 == .lowering } }
+}
+
+/// mTOR's own number at the moment one of Apple's was saved: the live ATP, the morning one, and its three parts, each
+/// from -1 to 1. A part with nothing known is left out, which is not 0.
+public struct AppleOurs: Codable, Equatable, Sendable {
+    public var value, morning: Double?
+    public var activity, vitals, sleep: Double?
+    /// The points of the four parts that the live ATP had before those three. Only in scores saved then.
+    public var load, heart, nap, history: Double?
+
+    public init() {}
+
+    /// Nil with no ATP that day. With a morning one and no live number, only the morning one.
+    public init?(_ live: LiveReady?, _ body: PackBody?, day: String) {
+        if let live, live.day == day {
+            func shown(_ part: LiveReady.Part) -> Double? { part.known ? (part.number * 100).rounded() / 100 : nil }
+            (value, morning) = (live.value, live.morning)
+            (activity, vitals, sleep) = (shown(live.activity), shown(live.vitals), shown(live.sleep))
+        } else if let body, body.off != true, let ready = body.ready, ready.day == day {
+            morning = ready.value.rounded()
+        } else {
+            return nil
+        }
+    }
+}
+
+extension Entry {
+    public static let appleScores = 0...10
+    public static let sleepScores = 0...100
+
+    /// Apple's Readiness as he read it off the watch. `sleepScore` is Apple's too, asked for once a day.
+    public static func apple(
+        _ score: Int, marks: AppleMarks = .init(), sleepScore: Int? = nil, ours: AppleOurs?, at date: Date = .now, timeZone: TimeZone = .current,
+        id: String = Entry.newID()
+    ) -> Entry {
+        var entry = Entry(.apple, at: date, timeZone: timeZone, id: id)
+        entry.score = score
+        entry.marks = marks == AppleMarks() ? nil : marks
+        entry.sleepScore = sleepScore
+        entry.ours = ours
+        return entry
+    }
+
+    /// Takes one of them back. Not an `undo`, which is the page's: the page never sees Apple's scores.
+    public static func appleUndo(
+        _ of: String, at date: Date = .now, timeZone: TimeZone = .current, id: String = Entry.newID()
+    ) -> Entry {
+        var entry = Entry(.apple, at: date, timeZone: timeZone, id: id)
+        entry.of = of
+        return entry
+    }
+}
+
+/// Apple's scores on the phone, in a file of their own beside `fuel.json`: that one goes to iCloud Drive each day, and
+/// these hold numbers made from health readings (`docs/body.md`, "Apple's score beside ours").
+public final class AppleScores: @unchecked Sendable {
+    public static let file = "Apple/scores.json"
+    /// The pack names an id this long after it last arrived, as the page does with the others.
+    static let keepID: Int64 = 60 * 86_400_000
+
+    /// One id that came. `score` is nil for one taken back, and for what took it back.
+    private struct Kept: Codable, Equatable {
+        var id: String
+        /// When it last arrived.
+        var came: Int64
+        var score: Entry?
+    }
+
+    /// About this many days of scores settle the rule (`docs/body.md`).
+    static let goalDays = 28
+
+    /// What Settings on the phone says.
+    public struct Summary: Codable, Equatable, Sendable {
+        public var count = 0
+        /// On how many days there is a score, and how many it takes.
+        public var days = 0
+        public var goal = AppleScores.goalDays
+        /// How many scores have two or more marks lowering.
+        public var twoLowering = 0
+        /// How many of them have a live number of ours to compare with.
+        public var compared = 0
+        /// The mean distance between the two on Apple's 0 to 10. Nil with none to compare.
+        public var off: Double?
+        /// The days of the first and the last one, yyyy-MM-dd.
+        public var first, last: String?
+    }
+
+    private let url: URL
+    private let lock = NSLock()
+
+    /// `folder` is the one `fuel.json` is in.
+    public init(folder: URL) { url = folder.appending(path: Self.file) }
+
+    /// Moves what the watch sent of these from the inbox to the file. True when there was any: the watch is owed a pack.
+    /// The file is written before the inbox lets go, so a stop in between only has it done again.
+    @discardableResult
+    public func take(from inbox: Inbox, now: Date = .now) throws -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        let new = try inbox.waiting().compactMap(Self.entry)
+        guard !new.isEmpty else { return false }
+        var kept = try Files.list(Kept.self, at: url)
+        let time = now.milliseconds
+        func note(_ id: String, taken: Bool = false, score: Entry? = nil) {
+            if let index = kept.firstIndex(where: { $0.id == id }) {
+                kept[index].came = time
+                if taken { kept[index].score = nil }
+            } else {
+                kept.append(Kept(id: id, came: time, score: score))
+            }
+        }
+        // First what takes one back: its score may be behind it.
+        for entry in new {
+            guard let of = entry.of else { continue }
+            note(of, taken: true)
+            note(entry.id)
+        }
+        for entry in new where entry.of == nil { note(entry.id, score: entry) }
+        kept.removeAll { $0.score == nil && $0.came < time - Self.keepID }
+        try write(kept)
+        try inbox.remove(Set(new.map(\.id)))
+        return true
+    }
+
+    /// The ids for the pack: the watch stops sending these.
+    public func added(now: Date = .now) throws -> [String] {
+        try list().filter { $0.came >= now.milliseconds - Self.keepID }.map(\.id)
+    }
+
+    /// The scores that stand, oldest first.
+    public func scores() throws -> [Entry] {
+        try list().compactMap(\.score).sorted { $0.at < $1.at }
+    }
+
+    public func summary() throws -> Summary { Self.summary(try scores()) }
+
+    static func summary(_ scores: [Entry]) -> Summary {
+        // Ours counts as a tenth of itself, on Apple's scale.
+        let off = scores.compactMap { one -> Double? in
+            guard let score = one.score, let value = one.ours?.value else { return nil }
+            return abs(value / 10 - Double(score))
+        }
+        return Summary(
+            count: scores.count, days: Set(scores.map(\.day)).count,
+            twoLowering: scores.count { ($0.marks?.lowering ?? 0) >= 2 }, compared: off.count, off: BodyScores.mean(off).map { ($0 * 10).rounded() / 10 },
+            first: scores.map(\.day).min(), last: scores.map(\.day).max())
+    }
+
+    /// Nil for the page's entries, and for one this version cannot read: both stay in the inbox.
+    private static func entry(_ text: String) -> Entry? {
+        guard let entry = try? JSONDecoder().decode(Entry.self, from: Data(text.utf8)), entry.format == Entry.format,
+            entry.kind == .apple, entry.version <= Entry.appleVersion,
+            entry.of != nil || entry.score.map(Entry.appleScores.contains) == true,
+            entry.sleepScore.map(Entry.sleepScores.contains) != false
+        else { return nil }
+        return entry
+    }
+
+    private func list() throws -> [Kept] {
+        lock.lock()
+        defer { lock.unlock() }
+        return try Files.list(Kept.self, at: url)
+    }
+
+    /// Not closed while the phone is locked: one may arrive then.
+    private func write(_ kept: [Kept]) throws {
+        var folder = url.deletingLastPathComponent()
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try folder.setResourceValues(values)
+        try Files.write(try JSONEncoder().encode(kept), to: url)
+    }
+}

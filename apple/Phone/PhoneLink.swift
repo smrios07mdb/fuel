@@ -11,6 +11,8 @@ final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
     static let arrived = Notification.Name("fuel.entryArrived")
 
     let inbox = Inbox(folder: PhoneLink.folder)
+    /// Apple's scores from the watch. The page never sees them.
+    let apple = AppleScores(folder: PhoneLink.folder)
     private static let folder = URL.applicationSupportDirectory.appending(path: "Fuel")
     private let log = Logger(subsystem: "io.github.smrios07mdb.fuel", category: "watch")
     private let lock = NSLock()
@@ -80,7 +82,9 @@ final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
             return
         }
         do {
-            let sent = try Wire.adding(PackBody.sent(body, scores: scores), to: pack)
+            // Without their ids the watch only sends them again.
+            let added = (try? apple.added()) ?? []
+            let sent = try Wire.adding(PackBody.sent(body, scores: scores), added: added, to: pack)
             do {
                 try session.updateApplicationContext(Wire.pack(sent))
             } catch {
@@ -94,6 +98,17 @@ final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
         }
     }
 
+    /// Takes Apple's scores out of the inbox, and tells the watch. At each arrival, and before the page is told what
+    /// waits: an older app may have left some there.
+    func takeApple() {
+        do {
+            if try apple.take(from: inbox) { push() }
+        } catch {
+            // They stay in the inbox for the next time.
+            log.error("Apple's scores were not kept: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
     func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {
         guard let data = Wire.entryData(in: userInfo) else { return }
         do {
@@ -103,6 +118,7 @@ final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
             log.error("an entry was not written: \(error.localizedDescription, privacy: .public)")
             return
         }
+        takeApple()
         DispatchQueue.main.async { NotificationCenter.default.post(name: Self.arrived, object: nil) }
     }
 

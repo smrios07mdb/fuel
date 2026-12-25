@@ -2671,7 +2671,7 @@ test('the watch pages are Body, Train, Food, Weight, Settings, and the app opens
 
 test('each watch face part opens its own page, whatever its place', () => {
   assert.match(read('apple/Watch/FuelWatchApp.swift'),
-    /guard let linked = WatchPage\(link: url\) else \{ return \}\s*\(page, logged\) = \(linked, nil\)/);
+    /guard let linked = WatchPage\(link: url\) else \{ return \}\s*\(page, logged, asking\) = \(linked, nil, false\)/);
   const parts = read('apple/Widget/FuelWidget.swift') + read('apple/Widget/BodyWidgets.swift');
   assert.deepEqual(Object.fromEntries([...parts.matchAll(/struct (\w+): Widget \{[\s\S]*?\.widgetURL\(([\w.]+)\)/g)]
     .map(m => [m[1], m[2]])), {
@@ -3234,6 +3234,8 @@ test('the names that never change are the same in the code as in docs/watch-sync
   check('iCloud container', 'apple/Config/Phone-Info.plist', /<key>(iCloud\.[^<]*)<\/key>/g, cloud);
   check('iCloud container', 'apple/FuelCore/Sources/FuelCore/CloudCopies.swift', /containerID = "([^"]*)"/g, cloud);
 
+  check('Apple’s scores on the phone', 'apple/FuelCore/Sources/FuelCore/AppleScores.swift', /let file = "([^"]*)"/g, frozen('Apple\'s scores on the phone'));
+
   const [backup, program] = frozen('File formats');
   check('Backup format', 'index.html', /BACKUP_FORMAT='([^']*)'/g, [backup]);
   check('Program format', 'index.html', /p\.format==='([^']*)'/g, [program]);
@@ -3387,6 +3389,18 @@ test('an entry from a newer watch app is kept, changes nothing and says to updat
   await app.tap('sp', { p: 'backup' });
   assert.match(app.screen(), /From your watch/);
   assert.match(app.screen(), /1 entry not added\. Update mTOR on your iPhone/);
+});
+
+// The iPhone app takes these out of the inbox before the page sees them. One from before it could do that leaves them to the page.
+test('an iPhone app from before Apple’s scores keeps them for its update and changes nothing', async () => {
+  const phone = phoneInbox(), app = watchApp(phone), before = app.localStorage.getItem('fuel.v1');
+  const entries = JSON.parse(read('apple/FuelCore/Tests/FuelCoreTests/Fixtures/apple-entries.json'));
+  arrive(app, phone, ...entries);
+  assert.equal(app.localStorage.getItem('fuel.v1'), before);
+  assert.deepEqual(phone.inbox.map(text => JSON.parse(text)), entries);
+  assert.deepEqual(phone.told, []);
+  await app.tap('tab', { t: 'settings' });
+  assert.match(app.screen(), /Things to check[\s\S]*Update mTOR on your iPhone/);
 });
 
 test('the same set logged on both sides ends with the later one', async () => {
@@ -4388,6 +4402,42 @@ test('with the switch off, nothing is written', async () => {
   assert.deepEqual(phone.writes.at(-1).records.map(r => r.name), ['Test stew']);
 });
 
+test('Settings says how many of Apple’s scores are saved and how far ours is, and shares the file at a tap only', async () => {
+  const phone = writePhone();let saved = { count: 0, days: 0, goal: 28, twoLowering: 0, compared: 0 }, shares = 0;
+  phone.apple = () => saved;
+  phone.shareApple = () => { shares++; };
+  const app = await connected(phone);
+  const open = async () => { await app.tap('tab', { t: 'settings' }); await app.tap('sp', { p: 'health' }); };
+  await open();
+  assert.match(app.screen(), /None saved yet\. On your watch, open Body/);
+  assert.doesNotMatch(app.screen(), /data-a="shareApple"/);
+
+  saved = { count: 12, days: 6, goal: 28, twoLowering: 2, compared: 10, off: 0.9, first: '2030-01-02', last: '2030-01-14' };
+  app.run('window.fuelArrived&&window.fuelArrived()');
+  assert.match(app.screen(), /12 scores saved<\/b>, from Jan 2 to Jan 14\. ATP is 0\.9 points from Apple’s on average, out of 10, over the 10 with a live ATP\./);
+  assert.match(app.screen(), /Days with a score: <b>6 of 28<\/b>[\s\S]*two or more marks lowering: <b>2<\/b>/);
+  saved = { count: 1, days: 28, goal: 28, twoLowering: 0, compared: 1, off: 1, first: '2030-01-02', last: '2030-01-02' };
+  await open();
+  assert.match(app.screen(), /1 score saved<\/b>, on Jan 2\. ATP is 1\.0 point from Apple’s on average, out of 10\./);
+  assert.match(app.screen(), /Days with a score: <b>28, goal of 28 reached<\/b>/);
+  saved = { count: 1, days: 1, goal: 28, twoLowering: 0, compared: 0, first: '2030-01-02', last: '2030-01-02' };
+  await open();
+  assert.match(app.screen(), /None has a live ATP to compare with yet\./);
+
+  assert.equal(shares, 0);
+  await app.tap('shareApple');
+  assert.equal(shares, 1);
+  assert.match(app.screen(), /data-a="shareApple" disabled/);
+  app.context.window.fuelAppleShared('true');
+  assert.doesNotMatch(app.screen(), /data-a="shareApple" disabled/);
+  phone.shareApple = () => { throw new Error('the phone could not do appleShare'); };
+  await app.tap('shareApple');
+  assert.doesNotMatch(app.screen(), /data-a="shareApple" disabled/);
+  phone.apple = () => { throw new Error('the phone could not do appleScores'); };
+  await open();
+  assert.match(app.screen(), /Your saved scores could not be read/);
+});
+
 test('a refused type is named on Settings, and a write that fails leaves the save alone', async () => {
   const phone = writePhone(), app = await connected(phone);
   await app.tap('tab', { t: 'settings' });
@@ -5117,4 +5167,74 @@ test('data and backups saved before there were notes still load', async () => {
   assert.equal(openCard(screen), 'Wobble press');
   assert.doesNotMatch(screen, /Your note\./);
   assert.doesNotMatch(await onTrain(openApp(app.localStorage)), /Your note\./);
+});
+
+// docs/body.md, "Watch": the three looks of the round Load part, drawn by the script a building task copies.
+let loadFace;
+function drawLoadFace() {
+  if (loadFace) return loadFace;
+  const dir = mkdtempSync(join(tmpdir(), 'load-face-'));
+  const run = `
+import json, runpy, sys
+script, out = sys.argv[1], sys.argv[2]
+sys.argv = [script, 'no-fonts', out]
+g = runpy.run_path(script)
+aims = [(0, 3), (4, 6), (9, 11.5), (11.5, 14.5), (16, 18)]
+drawn = [{'look': look, 'load': i / 10, 'lo': lo, 'hi': hi, 'svg': g[look](i / 10, lo, hi, False, None)}
+         for look in ('pulse', 'bundle') for lo, hi in aims for i in range(211)]
+states = {'under': (9.8, 11.5, 14.5, False), 'over': (17.3, 11.5, 14.5, False), 'old': (9.2, None, None, True),
+          'none': (None, None, None, False)}
+light = [{'look': look, 'state': name, 'svg': g[look](*state, None, True)}
+         for look in ('stack', 'pulse', 'bundle') for name, state in states.items()]
+print(json.dumps({'drawn': drawn, 'light': light, 'page': open(out + '/2-every-state.html').read()}))`;
+  try {
+    const script = fileURLToPath(new URL('../docs/body/load-face/source/gen.py', import.meta.url));
+    loadFace = JSON.parse(execFileSync('python3', ['-I', '-B', '-c', run, script, dir], { maxBuffer: 1 << 26 }));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  return loadFace;
+}
+const tags = (svg, name) => [...svg.matchAll(new RegExp(`<${name} [^>]*>`, 'g'))].map(m => m[0]);
+const attr = (tag, name) => tag.match(new RegExp(` ${name}="([^"]*)"`))?.[1];
+
+test('the pulse Load look shows under and over the aim, even within the same whole beat', () => {
+  for (const { load, lo, hi, svg } of drawLoadFace().drawn.filter(d => d.look === 'pulse')) {
+    const paths = tags(svg, 'path'), at = `Load ${load}, aim ${lo} to ${hi}`;
+    const lime = paths.filter(p => attr(p, 'stroke') === '#C6F432' && attr(p, 'stroke-dasharray'));
+    const sun = paths.filter(p => attr(p, 'stroke') === '#FFC736');
+    assert.equal(lime.length > 0, load < lo, `${at}: dashed lime`);
+    assert.equal(sun.length > 0, load > hi, `${at}: sun`);
+  }
+});
+
+test('the bundle Load look keeps what is left of the aim clear of the number', () => {
+  for (const { load, lo, hi, svg } of drawLoadFace().drawn.filter(d => d.look === 'bundle')) {
+    const fibres = tags(svg, 'circle'), at = `Load ${load}, aim ${lo} to ${hi}`;
+    const baseline = Number(attr(tags(svg, 'text')[0], 'y'));
+    assert.equal(fibres.length, 19);
+    for (const f of fibres) assert.ok(attr(f, 'cy') - attr(f, 'r') > baseline, `${at}: a fibre is behind the number`);
+    assert.equal(fibres.some(f => attr(f, 'stroke') === '#C6F432'), load < lo, `${at}: lime ring`);
+  }
+});
+
+test('the three Load looks have their own colours on a light watch face', () => {
+  const { light, page } = drawLoadFace();
+  assert.ok(page.includes('Light face'), 'no light face row in the picture');
+  for (const { look, state, svg } of light) {
+    const at = `${look}, ${state}`, number = tags(svg, 'text')[0];
+    assert.equal(attr(number, 'fill'), state === 'old' || state === 'none' ? '#4A4563' : '#14102B', `${at}: number`);
+    assert.ok(!svg.includes('#C6F432'), `${at}: lime cannot be seen on a light face`);
+    assert.ok(!svg.includes('#3B3170') && !svg.includes('#2C2553'), `${at}: a dark face's unlit colour`);
+  }
+});
+
+test('docs/body.md says the new Load looks are not built while the app has no "Load look" setting', () => {
+  if (read('apple/Watch/SettingsScreen.swift').includes('Load look')) return;
+  const lines = read('docs/body.md').split('\n');
+  for (const start of ['The Body part of mTOR', '- Built so far:']) {
+    const line = lines.find(l => l.startsWith(start));
+    assert.ok(line.includes('round Load part still shows the old ring'), `${start}: the old ring`);
+    assert.ok(line.includes('the three looks, the daily change and the Settings row are not built yet'), `${start}: not built`);
+  }
 });

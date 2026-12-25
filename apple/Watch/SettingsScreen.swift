@@ -1,8 +1,8 @@
 import FuelCore
 import SwiftUI
 
-/// The Black and Light switch, how the end of a rest feels, what the live ATP is made of, and what still waits for the
-/// iPhone.
+/// The Black and Light switch, how the end of a rest feels, what the live ATP is made of, what still waits for the iPhone,
+/// and the look of the round Load face part.
 struct SettingsScreen: View {
     @Environment(\.look) private var look
     @AppStorage(Look.key) private var picked = Look.black
@@ -36,6 +36,10 @@ struct SettingsScreen: View {
                                 .padding(.top, 8)
                         }
                     }
+                    // Last, as it is here until he chooses one (`docs/body.md`, "Watch").
+                    title("Load look").padding(.top, 9)
+                    PickList(choices: LoadChoice.allCases, chosen: model.loadChoice) { model.choose($0) }
+                        .padding(.top, 6)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, Screen.side)
@@ -119,6 +123,36 @@ private struct PickSwitch<Choice: Hashable, Words: View>: View {
         }
         .clipShape(Capsule())
         .overlay(Capsule().strokeBorder(look.line, lineWidth: look == .black ? 1 : 2))
+    }
+}
+
+/// The same as `PickSwitch`, one choice to a row, for names too long to stand side by side.
+private struct PickList: View {
+    @Environment(\.look) private var look
+    let choices: [LoadChoice]
+    let chosen: LoadChoice
+    let pick: (LoadChoice) -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(choices, id: \.self) { choice in
+                let isChosen = choice == chosen
+                Button {
+                    pick(choice)
+                } label: {
+                    Text(choice.name).font(Type.sans(14, .bold))
+                        .foregroundStyle(isChosen ? look.chosenText : look.text)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 44)
+                        .background(isChosen ? look.chosen : look.card)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(isChosen ? .isSelected : [])
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 22))
+        .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(look.line, lineWidth: look == .black ? 1 : 2))
     }
 }
 

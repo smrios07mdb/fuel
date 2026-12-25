@@ -6,7 +6,10 @@ public struct Entry: Codable, Equatable, Sendable, Identifiable {
     public static let format = "fuel-entry"
     public static let version = 1
 
-    public enum Kind: String, Codable, Sendable { case meal, weight, set, unset, skip, undo, workout }
+    /// The version of the kind `apple`. An iPhone app from before it keeps a newer entry until it is updated.
+    static let appleVersion = 2
+
+    public enum Kind: String, Codable, Sendable { case meal, weight, set, unset, skip, undo, workout, apple }
 
     /// One food of a meal, with its own numbers, so it can be added after the phone has deleted the food.
     public struct Item: Codable, Equatable, Sendable {
@@ -58,10 +61,16 @@ public struct Entry: Codable, Equatable, Sendable, Identifiable {
     public var start: Int64?
     public var end: Int64?
     public var health: Bool?
+    /// Apple's Readiness, 0 to 10, with its marks and what mTOR's own number was then (`AppleScores`).
+    public var score: Int?
+    public var marks: AppleMarks?
+    public var sleepScore: Int?
+    public var ours: AppleOurs?
 
     public init(_ kind: Kind, at date: Date = .now, timeZone: TimeZone = .current, id: String = Entry.newID()) {
         self.id = id
         self.kind = kind
+        version = kind == .apple ? Entry.appleVersion : Entry.version
         at = date.milliseconds
         day = Day.name(date, timeZone: timeZone)
     }
