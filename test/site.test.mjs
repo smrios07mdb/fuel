@@ -310,7 +310,7 @@ test('a crash is shown with the lines of its own report', () => {
     termination: { indicator: 'Trace/BPT trap: 5' }, asi: { 'libswiftCore.dylib': ['Fatal error: made up'] }, faultingThread: 1,
     usedImages: [{ name: 'Fuel' }], threads: [{}, { queue: 'made-up', frames: [
       { imageIndex: 0, imageOffset: 4096, symbol: 'static BodyScores.rows', symbolLocation: 12, sourceFile: 'BodyScores.swift', sourceLine: 489 },
-      { imageIndex: 0, imageOffset: 4097 }] }],
+      { imageIndex: 0, imageOffset: 4097, sourceFile: '<compiler-generated>' }] }],
   };
   assert.deepEqual(crashLines('Fuel.ips', '{"app_name":"Fuel"}\n' + JSON.stringify(report, null, 2)), [
     'Crash report Fuel.ips', 'Process: Fuel, iOS 27.0', 'Exception: {"type":"EXC_BREAKPOINT","signal":"SIGTRAP"}',

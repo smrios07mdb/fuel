@@ -10,7 +10,7 @@ export function crashLines(file, text) {
   out.push(`Thread ${r.faultingThread} crashed${thread?.queue ? `, queue ${thread.queue}` : ''}:`);
   for (const [i, f] of (thread?.frames ?? []).slice(0, 40).entries()) {
     const place = f.symbol ? `${f.symbol} + ${f.symbolLocation}` : `0x${f.imageOffset.toString(16)}`;
-    out.push(`${String(i).padStart(2)}  ${r.usedImages?.[f.imageIndex]?.name ?? '?'}  ${place}${f.sourceFile ? ` (${f.sourceFile}:${f.sourceLine})` : ''}`);
+    out.push(`${String(i).padStart(2)}  ${r.usedImages?.[f.imageIndex]?.name ?? '?'}  ${place}${f.sourceLine ? ` (${f.sourceFile}:${f.sourceLine})` : ''}`);
   }
   return out;
 }
