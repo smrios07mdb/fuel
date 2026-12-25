@@ -60,8 +60,8 @@ async function logged(log, command, args, env = {}) {
     spawn(command, args, { stdio: ['ignore', file, file], env: { ...process.env, ...env } }).on('error', failed).on('close', done);
   });
   if (code === 0) return;
-  const lines = readFileSync(path, 'utf8').split('\n').filter((line) => /error:/.test(line));
-  throw new Error(`${log} failed, see ${path}\n${lines.slice(0, 8).join('\n')}`);
+  const lines = readFileSync(path, 'utf8').trimEnd().split('\n'), errors = lines.filter((line) => /error:/.test(line));
+  throw new Error(`${log} failed, see ${path}\n${(errors.length ? errors.slice(0, 8) : lines.slice(-8)).join('\n')}`);
 }
 
 // Building
@@ -77,6 +77,7 @@ async function build(root, version) {
 }
 
 async function buildSteps() {
+  mkdirSync(join(WORK, 'steps'), { recursive: true });
   await logged('xcodegen-steps', 'xcodegen', ['generate', '--quiet', '--spec', 'test/apple/project.yml', '--project', join(WORK, 'steps')]);
   await logged('build-steps', 'xcodebuild', ['-quiet', '-project', join(WORK, 'steps/PhoneOff.xcodeproj'), '-scheme', kind.steps,
     '-destination', `generic/platform=${kind.platform} Simulator`, '-derivedDataPath', join(WORK, 'build-steps'), 'ARCHS=arm64', 'build-for-testing']);
