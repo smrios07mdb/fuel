@@ -73,7 +73,7 @@ struct SettingsScreen: View {
             .frame(height: 22)
             .accessibilityElement(children: .combine)
         }
-        Text("−1 to +1, and 0 is your usual. mTOR’s own estimate.").font(Type.sans(14)).foregroundStyle(look.muted)
+        Text("−1 to +1, and 0 is your usual. mTOR’s own estimate.").font(Type.sans(16)).foregroundStyle(look.muted)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.top, 2)
     }
@@ -87,7 +87,7 @@ struct SettingsScreen: View {
                 .font(Type.sans(16)).foregroundStyle(look.text)
                 .padding(.top, 4)
             Text("They send when it is near.")
-                .font(Type.sans(14)).foregroundStyle(look.muted)
+                .font(Type.sans(16)).foregroundStyle(look.muted)
                 .padding(.top, 1)
         }
         .fixedSize(horizontal: false, vertical: true)

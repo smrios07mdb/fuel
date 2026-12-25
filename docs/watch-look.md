@@ -21,10 +21,14 @@ The pictures here were drawn from the app's own views on a Mac, at 211 × 257, w
 | Meal logged | ![Meal logged, black](look-culture/built/watch/food-logged-black.png) | ![Meal logged, light](look-culture/built/watch/food-logged-light.png) |
 | Log weight | ![Log weight, black](look-culture/built/watch/weight-black.png) | ![Log weight, light](look-culture/built/watch/weight-light.png) |
 | Today's workout | ![Today, black](look-culture/built/watch/today-black.png) | ![Today, light](look-culture/built/watch/today-light.png) |
+| A workout of 24 sets | ![Today, 24 sets, black](look-culture/built/watch/many-sets-black.png) | ![Today, 24 sets, light](look-culture/built/watch/many-sets-light.png) |
+| A workout of 24 sets, saved | ![Done, 24 sets, black](look-culture/built/watch/many-sets-done-black.png) | ![Done, 24 sets, light](look-culture/built/watch/many-sets-done-light.png) |
 | One exercise | ![Set, black](look-culture/built/watch/set-black.png) | ![Set, light](look-culture/built/watch/set-light.png) |
 | One exercise, with a note | ![Set with a note, black](look-culture/built/watch/set-note-black.png) | ![Set with a note, light](look-culture/built/watch/set-note-light.png) |
 | Warm-up | ![Warm-up, black](look-culture/built/watch/set-warmup-black.png) | ![Warm-up, light](look-culture/built/watch/set-warmup-light.png) |
 | Rest after a set | ![Rest with Change, black](look-culture/built/watch/rest-change-black.png) | ![Rest with Change, light](look-culture/built/watch/rest-change-light.png) |
+| Rest, long next exercise | ![Rest, long name, black](look-culture/built/watch/rest-long-black.png) | ![Rest, long name, light](look-culture/built/watch/rest-long-light.png) |
+| Rest, longer still | ![Rest, longer name, black](look-culture/built/watch/rest-longer-black.png) | ![Rest, longer name, light](look-culture/built/watch/rest-longer-light.png) |
 | Rest with no set to change | ![Rest, black](look-culture/built/watch/rest-black.png) | ![Rest, light](look-culture/built/watch/rest-light.png) |
 | Rest over (lime in both looks) | ![Rest over](look-culture/built/watch/go.png) | the same |
 | Wrist down (black in both looks) | ![Wrist down](look-culture/built/watch/wrist-down.png) | the same |
@@ -47,8 +51,8 @@ The pictures here were drawn from the app's own views on a Mac, at 211 × 257, w
 | Meal molecule | 26 across, on each meal row: protein lime at top left, carbs aqua at right, fat sun below. A bigger circle means more grams. |
 | Protein chain | On Meal logged: a bead for each 10 g of the protein target, lime when eaten, violet when not. |
 | Petri dish | The weight box, 124 across: a lime ring in Black, lime fill in Light, with the crown's bar beside it. |
-| Muscle fibre | In place of the set bars, one block a set: lime with ink stripes when done, solid for the set on screen, dashed to do. 10 high, 8 where the set screen is short of room. Today's workout and Done show one for every set of the workout. |
-| Rest dots | Seven dots round the time, in place of the ring, filled aqua as the rest runs: a circle, or an oval where the "Change" line leaves less height. "Recharging." stands before the next set. Seven filled dots sit under "Go". |
+| Muscle fibre | In place of the set bars, one block a set: lime with ink stripes when done, solid for the set on screen, dashed to do. 10 high, 8 where the set screen is short of room. Today's workout and Done show one for every set of the workout: a block too narrow for more has one stripe in its middle. |
+| Rest dots | Seven dots round the time, in place of the ring, filled aqua as the rest runs: a circle, or an oval where the "Change" line leaves less height. "Recharging." stands before the next set, and is left out when a long name needs its room. Seven filled dots sit under "Go". |
 | Tor | Asleep beside "No program yet". Tor is on no other screen of the watch app. |
 | App icon | The cell of `docs/look-culture/logo/`. |
 

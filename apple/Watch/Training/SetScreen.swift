@@ -356,8 +356,10 @@ struct SetBars: View {
                 case .done:
                     Canvas { context, size in
                         context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.lime))
-                        for x in stride(from: CGFloat(5), to: size.width - 2, by: 6.5) {
-                            context.fill(Path(CGRect(x: x, y: 0, width: 1.5, height: size.height)), with: .color(.ink))
+                        let stripes = WatchPieces.stripes(width: Double(size.width))
+                        for x in stripes.at {
+                            let stripe = CGRect(x: CGFloat(x), y: 0, width: CGFloat(stripes.thick), height: size.height)
+                            context.fill(Path(stripe), with: .color(.ink))
                         }
                     }
                     .clipShape(shape)

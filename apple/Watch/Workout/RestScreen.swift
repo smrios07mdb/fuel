@@ -63,7 +63,8 @@ private struct CountdownScreen: View {
                 dots(across: space.size.width, down: min(space.size.height, 116))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .frame(minHeight: 70)
+            // The dots go flatter for a next set of three lines over the "Change" line.
+            .frame(minHeight: 58)
             .padding(.top, 1)
             .focusable()
             .focused($crown)
@@ -75,14 +76,8 @@ private struct CountdownScreen: View {
             .onChange(of: Int(clicks.rounded())) { was, now in add(Double(now - was) * 15) }
             .onAppear { crown = true }
             if let next {
-                (Text("Recharging. Next: \(next.name)\(next.amount.isEmpty ? "" : ", ")").foregroundStyle(look.muted)
-                    + Text(next.amount).font(Type.sans(16, .bold)).foregroundStyle(look.text))
-                    .font(Type.sans(16))
-                    // Cut in the middle: the weight and reps at the end stay.
-                    // Two lines where the "Change" line is under them: a long name is shown whole on "Go".
-                    .lineLimit(logged == nil ? 3 : 2).truncationMode(.middle).multilineTextAlignment(.center)
-                    .lineSpacing(-2)
-                    .fixedSize(horizontal: false, vertical: true)
+                // Two lines where the "Change" line is under them, or three for a name that needs them.
+                nextLine(next, lines: logged == nil ? 3 : 2)
                     .padding(.horizontal, Screen.side)
             }
             if let logged {
@@ -97,6 +92,33 @@ private struct CountdownScreen: View {
             .padding(.horizontal, Screen.side)
             .padding(.top, logged == nil ? 9 : 4)
             .padding(.bottom, 13)
+        }
+    }
+
+    /// The next set, in up to this many lines. "Recharging." is left out when the name needs its room. A name
+    /// too long even then is cut in the middle, so that the weight and reps stay: "Go" shows it whole.
+    private func nextLine(_ next: (name: String, amount: String), lines: Int) -> some View {
+        func words(_ lead: String) -> some View {
+            (Text("\(lead)\(next.name)\(next.amount.isEmpty ? "" : ", ")").foregroundStyle(look.muted)
+                + Text(next.amount).font(Type.sans(16, .bold)).foregroundStyle(look.text))
+                .font(Type.sans(16))
+                .truncationMode(.middle).multilineTextAlignment(.center)
+                .lineSpacing(-2)
+        }
+        let full = "Recharging. Next: "
+        // The room: the whole line up to its limit, or the name without "Recharging." on up to three.
+        return ZStack {
+            words(full).lineLimit(lines)
+            words("Next: ").lineLimit(3)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .hidden()
+        .overlay {
+            ViewThatFits(in: .vertical) {
+                words(full).fixedSize(horizontal: false, vertical: true)
+                words("Next: ").fixedSize(horizontal: false, vertical: true)
+                words("Next: ").lineLimit(3)
+            }
         }
     }
 
