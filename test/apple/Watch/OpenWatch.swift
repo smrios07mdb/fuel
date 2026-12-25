@@ -17,10 +17,11 @@ final class OpenWatch: XCTestCase {
         let scores = try ["SLEEP", "ATP", "LOAD"].map { try XCTUnwrap(wanted[$0]) }
         app.launch()
         let opened = Date.now
-        XCTAssertTrue(app.staticTexts["FOOD"].waitForExistence(timeout: 90), "the first screen is not there")
-        // Food, Weight, Train, Body. A swipe can be lost while the watch is still busy, so it goes by what shows.
-        for _ in 0..<8 where !onScreen(scores[1]) {
-            app.swipeLeft()
+        // The app opens on Body, and a slow Mac can take a while to draw it. A version with another order of pages
+        // needs a swipe or two, there and back.
+        for _ in 0..<30 where !onScreen(scores[1]) { Thread.sleep(forTimeInterval: 1) }
+        for swipe in 0..<8 where !onScreen(scores[1]) {
+            if swipe < 4 { app.swipeLeft() } else { app.swipeRight() }
             Thread.sleep(forTimeInterval: 2)
         }
         for score in scores { XCTAssertTrue(onScreen(score), "Body does not show \(score)") }
