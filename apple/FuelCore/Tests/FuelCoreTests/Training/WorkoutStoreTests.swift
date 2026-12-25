@@ -364,3 +364,19 @@ private func withBench(_ body: (Bench) throws -> Void) throws {
     #expect(LoadText.set(kg: nil, reps: 8, unit: "lb") == "8 reps")
     #expect(LoadText.set(kg: 62.5, reps: nil, unit: "kg") == "62.5 kg")
 }
+
+@Test func theTargetIsTheLineKeptUnderTheBoxes() throws {
+    try withBench { bench in
+        try bench.open()
+        var fly = try #require(bench.workout.workout?.exercise(1))
+        let raise = try #require(bench.workout.workout?.exercise(3))
+        let target = bench.workout.target(fly), last = WorkoutStore.lastShort(fly)
+        #expect(target.hasPrefix("Target:") && last.hasPrefix("Last "))
+        #expect(bench.workout.underBoxes(fly, partner: nil) == [target])
+        // In a superset the last time goes above it: a screen with one line shows the last of these.
+        #expect(bench.workout.underBoxes(fly, partner: raise) == [last, target])
+        // No history, so no empty line.
+        fly.last = ""
+        #expect(bench.workout.underBoxes(fly, partner: raise) == [target])
+    }
+}
