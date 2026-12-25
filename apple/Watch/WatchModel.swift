@@ -69,6 +69,14 @@ final class WatchModel: NSObject {
         return true
     }
 
+    /// Apple's Readiness as he read it, with what mTOR's own number is at this moment. Nil when it could not be saved.
+    func saveApple(_ score: Int, marks: AppleMarks) -> Entry? {
+        let (now, body) = (Date.now, store?.pack?.body)
+        let ours = AppleOurs(LiveReader.kept(body, now: now), body, day: Day.name(now))
+        let entry = Entry.apple(score, marks: marks, ours: ours, at: now)
+        return log(entry) ? entry : nil
+    }
+
     /// A change to the workout. False when it could not be saved: then nothing changed.
     func train(_ change: (WorkoutStore) throws -> Void) -> Bool {
         guard let workouts, (try? change(workouts)) != nil else { return false }

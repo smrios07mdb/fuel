@@ -31,7 +31,7 @@ public final class WatchSender {
         for entry in store.waiting where !queued.contains(entry.id) {
             if let last = sent[entry.id], now.timeIntervalSince(last) < Self.again { continue }
             guard let data = try? entry.data() else { continue }
-            transport.send(Wire.entry(data), id: entry.id)
+            transport.send(Wire.entry(data, version: entry.version), id: entry.id)
             sent[entry.id] = now
         }
     }

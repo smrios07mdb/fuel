@@ -168,6 +168,13 @@ public final class WatchStore {
         return held
     }
 
+    /// The last of Apple's scores saved here and not taken back. Known until 2 days after the phone has it.
+    public var lastAppleScore: Entry? {
+        let undone = undone
+        return stored.map(\.entry).filter { $0.kind == .apple && $0.score != nil && undone[$0.id] == nil }
+            .max { $0.at < $1.at }
+    }
+
     // MARK: The workout
 
     /// The sets ticked here that the pack does not hold, after unticks and undos.

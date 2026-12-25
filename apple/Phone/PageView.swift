@@ -98,6 +98,11 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
         let read: BodyStore.Progress?
     }
 
+    private struct AppleSaved: Encodable {
+        var ok = true
+        let saved: AppleScores.Summary
+    }
+
     private struct LastCopy: Encodable {
         var ok = true
         let uploaded: String?
@@ -142,6 +147,7 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
     private func answer(_ call: Call) -> String? {
         switch call.fuel {
         case "waiting":
+            link.takeApple()
             guard let entries = try? link.inbox.waiting(),
                 let reply = try? JSONEncoder().encode(Entries(entries: entries))
             else { return #"{"ok":false}"# }
@@ -172,6 +178,13 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
         case "bodyWeek":
             guard let span = call.span else { return #"{"ok":false}"# }
             readBodyWeek(span)
+            return #"{"ok":true}"#
+        case "appleScores":
+            guard let summary = try? link.apple.summary(), let reply = try? JSONEncoder().encode(AppleSaved(saved: summary))
+            else { return #"{"ok":false}"# }
+            return String(decoding: reply, as: UTF8.self)
+        case "appleShare":
+            shareApple()
             return #"{"ok":true}"#
         case "healthWrite":
             guard let write = call.write else { return #"{"ok":false}"# }
@@ -239,6 +252,39 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
                 (try? BodyWeek.reply(folder: folder, span: span, calendar: HealthDays.calendar())) ?? .failed(span)
             }.value
             await tell("fuelBodyWeek", reply)
+        }
+    }
+
+    /// Makes the file with Apple's scores and the readings beside them, and opens the share sheet. The file is deleted
+    /// once that closes. The page hears true when the sheet is open.
+    private func shareApple() {
+        Task {
+            let folder = folder
+            let place = FileManager.default.temporaryDirectory.appending(path: "Share")
+            let file = await Task.detached { () -> URL? in
+                // Also one that a stopped app left.
+                try? FileManager.default.removeItem(at: place)
+                guard let data = try? AppleShare.make(folder: folder, calendar: HealthDays.calendar())?.data() else {
+                    return nil
+                }
+                let file = place.appending(path: AppleShare.name())
+                do {
+                    try FileManager.default.createDirectory(at: place, withIntermediateDirectories: true)
+                    try data.write(to: file, options: [.atomic, .completeFileProtectionUnlessOpen])
+                } catch { return nil }
+                return file
+            }.value
+            var top = view?.window?.rootViewController
+            while let next = top?.presentedViewController { top = next }
+            // A second tap while a sheet is open does not open another.
+            guard let file, let top, !(top is UIActivityViewController) else {
+                try? FileManager.default.removeItem(at: place)
+                return await tell("fuelAppleShared", false)
+            }
+            let sheet = UIActivityViewController(activityItems: [file], applicationActivities: nil)
+            sheet.completionWithItemsHandler = { _, _, _, _ in try? FileManager.default.removeItem(at: place) }
+            top.present(sheet, animated: true)
+            await tell("fuelAppleShared", true)
         }
     }
 

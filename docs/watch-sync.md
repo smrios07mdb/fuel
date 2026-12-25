@@ -21,6 +21,7 @@ Changing any of these strands data that is already on the phone or watch. This i
 | Watch face part kind | `FuelFace` | a new kind drops the part already on the watch face |
 | Watch face part kinds for Body | `FuelHRV`, `FuelReady`, `FuelLoad` | same, from the first build that has them |
 | iPhone widget kinds | `FuelPhoneBody`, `FuelPhoneBodyFood`, `FuelPhoneLarge`, `FuelPhoneReady`, `FuelPhoneFood`, `FuelPhoneLock` | a new kind drops the widget already on the Home Screen or lock screen |
+| Apple's scores on the phone | `Apple/scores.json` | in the data folder. They are typed by hand and are nowhere else |
 | File formats | `fuel-backup`, `fuel-program` | old files must keep opening |
 
 The name on screen is mTOR. These keep the old name on purpose.
@@ -39,7 +40,7 @@ Both carry `format` and `version`, like backups do, inside the JSON and beside i
 - `eaten`: the totals of `day`.
 - `saved` and `recent` meals, each `{name, items}`, most logged in the last 30 days first; a tie keeps saved meals in the order they were made and recent foods newest first. The watch shows them in the order given. `weight`: the newest, `{day, kg}`. When the watch logged it, also `from` (that entry's id) and `before`, the weight that stands without it, for an Undo on the watch.
 - `program`: `next`, the day the page's Train tab would open on, and every day left in that cycle and the next, plus any day trained today, with warm-ups, rest times, last time, target, and what a tap on Done would log for each set. Loads are kg. An exercise may also carry its swap choices ("Swap choices in the pack" below).
-- `added`: the ids of the entries now in the data. This is the confirmation (below).
+- `added`: the ids of the entries now in the data. This is the confirmation (below). The app adds the ids of Apple's scores to the page's.
 - `dropBefore`: see "Phone restored from an older backup".
 - `body`: Sleep, Ready and Load, which the app adds (below). The page does not write it.
 
@@ -95,22 +96,33 @@ The iPhone widgets are a part of their own and cannot open the phone app's folde
 
 ## Entry
 ```
-{ format: "fuel-entry", version: 1,
+{ format: "fuel-entry", version: 1, or 2 for the kind "apple",
   id:   made on the watch, never reused,
   at:   when it was done, milliseconds since 1970,
   day:  the watch's own local date then, yyyy-MM-dd,
-  kind: "meal" | "weight" | "set" | "unset" | "skip" | "undo" | "workout",
+  kind: "meal" | "weight" | "set" | "unset" | "skip" | "undo" | "workout" | "apple",
   ...the fields of that kind }
 ```
 - `at` and `day` come from the watch at the moment of the tap. The phone never replaces them with the time it adds the entry. Today the page stamps its own clock (`trToggle` uses `Date.now()`, a meal goes to the day on screen), so the page needs "add this entry" functions that take `at` and `day`. Without them a Monday workout synced on Tuesday is dated Tuesday.
 - A set is named by `block, cycle, day, slot, set, exercise`, the same key the page and Bring in old data use. Sets have no id of their own and need none. In an entry these sit in `key`, because the program's `day` (a number) and the entry's `day` (a date) would otherwise have the same name. `skip` names `block, cycle, day, slot`, `workout` names `block, cycle, day`.
-- The fields by kind: `meal` has `slot`, `items` (each `foodId, name, g, kcal, p, c, f, amt?`) and `group` (the saved meal's name). `weight` has `kg`. `set` has `key, name, weight, reps`. `unset` and `skip` have `key`. `undo` has `of`. `workout` has `key, start, end, health`. An empty field is left out.
+- The fields by kind: `meal` has `slot`, `items` (each `foodId, name, g, kcal, p, c, f, amt?`) and `group` (the saved meal's name). `weight` has `kg`. `set` has `key, name, weight, reps`. `unset` and `skip` have `key`. `undo` has `of`. `workout` has `key, start, end, health`. `apple` has `score, marks, ours`, or only `of` ("Apple's score" below). An empty field is left out.
 - `health: true` on a workout says the watch wrote it to Health. The page keeps that on the workout's times, so the phone never writes it a second time.
 - A set's 4 hour rule (same workout, same date past midnight) is applied by the page from `at`. It compares both ways, since the phone may already hold later ticks. A set takes the date of a tick up to 4 hours before it, else its entry's `day`, and ticks up to 4 hours after it take that date. With other sets ticked, the workout's start and end only widen, and only for a tick within 4 hours of them.
 - `undo` names the `id` it undoes. If that entry has not been added yet, both are dropped, also when the undo arrives first. If it was added, the meal or set comes out, the weight goes back to what it was, a skipped exercise comes back. What was changed on the phone since stays, also a meal item edited there: the edit ends its tie to the entry. An `unset` has no undo: the watch sends the set again. An `undo` of a `set` also clears that set's numbers when the watch's own `unset` came after it. What was changed on the phone since still stays.
 - `skip` is the whole exercise, the page's Skip exercise (`skips` in the block). Neither side skips one set: a set not done is not sent, and stays open on the phone.
 - There is no kind for a swap or a warm-up tick. The watch offers Swap only for an exercise with no set done, so a swap there never takes a done set back or leaves one under another exercise. A set names its exercise, so the phone follows a swap from the first set of the new exercise (table below). A swap made on the phone reaches the watch in the next pack. When the watch swaps out an exercise, it sends `undo` for the `set` entries it made for it in that workout, which he had unticked, also the ones from before it was opened again, so their numbers do not count as a last time. Warm-up ticks stay on the watch, and the phone shows those warm-ups unticked. How long the watch holds its own swap is under "A workout on the watch".
 - Weights are kg. The pack says which unit to show.
+
+### Apple's score
+The kind `apple` is Apple's Readiness as Sergio typed it (`docs/body.md`, "Apple's score beside ours").
+
+- `score` is 0 to 10. `marks` is `{activity, vitals, sleep}`, each "helps", "neutral" or "hurts", and a mark he did not set is left out. `ours` is `{value, morning, load, heart, nap, history}`: the live ATP then, the morning one, and the points of each part. `at` is the moment of Save.
+- Taking one back is an entry of the same kind with `of`, the id it takes back, and no `score`. It is not an `undo`, because the page handles those and the page never sees these.
+- **The app adds them, not the page.** They stay out of `fuel.json`, which goes to iCloud Drive each day. `AppleScores.swift` moves them from the inbox to `Apple/scores.json`: when one arrives, also with the page closed, and each time the page asks what waits. It writes that file first and drops them from the inbox after, so a stop in between only repeats the step.
+- Each counts once. An id that is there already changes nothing. A score taken back stays out, also when the two arrive the other way round. Both ids go into the pack's `added` for 60 days from when they last arrived, and that is what the watch waits for.
+- Changes to the page's data do not touch them: not Erase, not a restore. Only `dropBefore` does, for one that still waits on the watch.
+- **An older iPhone app** does not know the kind. So these entries, and only these, have version 2: the older app keeps them in its inbox, changes nothing, and says "Update mTOR on your iPhone". The watch goes on holding them. After the update the app finds them in the inbox and adds them.
+- **An older watch app** never makes one, and passes over an id in `added` that it does not know.
 
 ## Adding entries on the phone
 1. The app writes each arriving entry to the inbox file first, whole or not at all.

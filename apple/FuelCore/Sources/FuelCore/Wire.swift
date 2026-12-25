@@ -7,8 +7,8 @@ public enum Wire {
     public static let packVersion = 1
 
     /// The message for `transferUserInfo`.
-    public static func entry(_ data: Data) -> [String: Any] {
-        ["format": Entry.format, "version": Entry.version, "entry": data]
+    public static func entry(_ data: Data, version: Int = Entry.version) -> [String: Any] {
+        ["format": Entry.format, "version": version, "entry": data]
     }
 
     /// The entry's own JSON. The phone keeps it as it is, also one from a newer watch.
@@ -23,10 +23,14 @@ public enum Wire {
         ["format": packFormat, "version": packVersion, "pack": try (json as NSData).compressed(using: .zlib) as Data]
     }
 
-    /// The page's pack with the scores in it. Everything the page wrote stays, also a field this version does not know.
-    public static func adding(_ body: PackBody?, to json: Data) throws -> Data {
-        guard let body, var pack = try JSONSerialization.jsonObject(with: json) as? [String: Any] else { return json }
-        pack["body"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(body))
+    /// The page's pack with the scores in it, and the ids of the entries that the app added itself. Everything the page
+    /// wrote stays, also a field this version does not know.
+    public static func adding(_ body: PackBody?, added: [String] = [], to json: Data) throws -> Data {
+        guard body != nil || !added.isEmpty,
+            var pack = try JSONSerialization.jsonObject(with: json) as? [String: Any]
+        else { return json }
+        if let body { pack["body"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(body)) }
+        if !added.isEmpty { pack["added"] = (pack["added"] as? [String] ?? []) + added }
         return try JSONSerialization.data(withJSONObject: pack)
     }
 

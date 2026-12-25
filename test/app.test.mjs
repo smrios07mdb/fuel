@@ -2671,7 +2671,7 @@ test('the watch pages are Body, Train, Food, Weight, Settings, and the app opens
 
 test('each watch face part opens its own page, whatever its place', () => {
   assert.match(read('apple/Watch/FuelWatchApp.swift'),
-    /guard let linked = WatchPage\(link: url\) else \{ return \}\s*\(page, logged\) = \(linked, nil\)/);
+    /guard let linked = WatchPage\(link: url\) else \{ return \}\s*\(page, logged, asking\) = \(linked, nil, false\)/);
   const parts = read('apple/Widget/FuelWidget.swift') + read('apple/Widget/BodyWidgets.swift');
   assert.deepEqual(Object.fromEntries([...parts.matchAll(/struct (\w+): Widget \{[\s\S]*?\.widgetURL\(([\w.]+)\)/g)]
     .map(m => [m[1], m[2]])), {
@@ -3234,6 +3234,8 @@ test('the names that never change are the same in the code as in docs/watch-sync
   check('iCloud container', 'apple/Config/Phone-Info.plist', /<key>(iCloud\.[^<]*)<\/key>/g, cloud);
   check('iCloud container', 'apple/FuelCore/Sources/FuelCore/CloudCopies.swift', /containerID = "([^"]*)"/g, cloud);
 
+  check('Apple’s scores on the phone', 'apple/FuelCore/Sources/FuelCore/AppleScores.swift', /let file = "([^"]*)"/g, frozen('Apple\'s scores on the phone'));
+
   const [backup, program] = frozen('File formats');
   check('Backup format', 'index.html', /BACKUP_FORMAT='([^']*)'/g, [backup]);
   check('Program format', 'index.html', /p\.format==='([^']*)'/g, [program]);
@@ -3387,6 +3389,18 @@ test('an entry from a newer watch app is kept, changes nothing and says to updat
   await app.tap('sp', { p: 'backup' });
   assert.match(app.screen(), /From your watch/);
   assert.match(app.screen(), /1 entry not added\. Update mTOR on your iPhone/);
+});
+
+// The iPhone app takes these out of the inbox before the page sees them. One from before it could do that leaves them to the page.
+test('an iPhone app from before Apple’s scores keeps them for its update and changes nothing', async () => {
+  const phone = phoneInbox(), app = watchApp(phone), before = app.localStorage.getItem('fuel.v1');
+  const entries = JSON.parse(read('apple/FuelCore/Tests/FuelCoreTests/Fixtures/apple-entries.json'));
+  arrive(app, phone, ...entries);
+  assert.equal(app.localStorage.getItem('fuel.v1'), before);
+  assert.deepEqual(phone.inbox.map(text => JSON.parse(text)), entries);
+  assert.deepEqual(phone.told, []);
+  await app.tap('tab', { t: 'settings' });
+  assert.match(app.screen(), /Things to check[\s\S]*Update mTOR on your iPhone/);
 });
 
 test('the same set logged on both sides ends with the later one', async () => {
@@ -4386,6 +4400,40 @@ test('with the switch off, nothing is written', async () => {
   await again.tap('sp', { p: 'health' });
   await again.tap('healthWrite');
   assert.deepEqual(phone.writes.at(-1).records.map(r => r.name), ['Test stew']);
+});
+
+test('Settings says how many of Apple’s scores are saved and how far ours is, and shares the file at a tap only', async () => {
+  const phone = writePhone();let saved = { count: 0, compared: 0 }, shares = 0;
+  phone.apple = () => saved;
+  phone.shareApple = () => { shares++; };
+  const app = await connected(phone);
+  const open = async () => { await app.tap('tab', { t: 'settings' }); await app.tap('sp', { p: 'health' }); };
+  await open();
+  assert.match(app.screen(), /None saved yet\. On your watch, open Body/);
+  assert.doesNotMatch(app.screen(), /data-a="shareApple"/);
+
+  saved = { count: 12, compared: 10, off: 0.9, first: '2030-01-02', last: '2030-01-14' };
+  app.run('window.fuelArrived&&window.fuelArrived()');
+  assert.match(app.screen(), /12 scores saved<\/b>, from Jan 2 to Jan 14\. ATP is 0\.9 points from Apple’s on average, out of 10, over the 10 with a live ATP\./);
+  saved = { count: 1, compared: 1, off: 1, first: '2030-01-02', last: '2030-01-02' };
+  await open();
+  assert.match(app.screen(), /1 score saved<\/b>, on Jan 2\. ATP is 1\.0 point from Apple’s on average, out of 10\./);
+  saved = { count: 1, compared: 0, first: '2030-01-02', last: '2030-01-02' };
+  await open();
+  assert.match(app.screen(), /None has a live ATP to compare with yet\./);
+
+  assert.equal(shares, 0);
+  await app.tap('shareApple');
+  assert.equal(shares, 1);
+  assert.match(app.screen(), /data-a="shareApple" disabled/);
+  app.context.window.fuelAppleShared('true');
+  assert.doesNotMatch(app.screen(), /data-a="shareApple" disabled/);
+  phone.shareApple = () => { throw new Error('the phone could not do appleShare'); };
+  await app.tap('shareApple');
+  assert.doesNotMatch(app.screen(), /data-a="shareApple" disabled/);
+  phone.apple = () => { throw new Error('the phone could not do appleScores'); };
+  await open();
+  assert.match(app.screen(), /Your saved scores could not be read/);
 });
 
 test('a refused type is named on Settings, and a write that fails leaves the save alone', async () => {
