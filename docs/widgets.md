@@ -20,18 +20,18 @@ This file replaces the "iPhone widgets" section of `docs/body.md` and its pictur
 
 **Load becomes a heart** ([picture](cell-looks/7-heart-small.png)), in place of the three looks. Sergio chose this on Dec 25, 2026. `docs/today-health.md`, "Load is a heart", has the rules. It is not built yet. Until it is, the lines below on the Load look stand.
 
-**The Lock Screen gets a second circle, for Load** ([picture](cell-looks/8-heart-lock-screen.png)). Sergio asked for it the same day ("One for here as well"). Not built yet.
-
-- It is a widget of its own, in the circle size only, so that it can stand beside Tor's circle. The list calls it "Load". Its kind is `FuelPhoneLoad`. The build adds that to "Names that never change" in `docs/watch-sync.md`, because a test there compares the list with the code.
-- The heart is 60 wide in the circle of 76, on the same faint ground as Tor's circle, and drawn by the rules for one colour: brighter up to Load, white marks at the aim, and solid white above a thin gap for what is over it.
-- With no score, or an old one: the unlit heart with two dashes, and VoiceOver says "Open mTOR". Else it says what the watch's round Load part says. A tap opens Today.
-
 As built, on made-up data: [the muscle](widgets/built/large-muscle.png), [the pulse](widgets/built/large-pulse.png) and [the bundle](widgets/built/large-bundle.png).
 
 - Each is 78 wide, beside Tor's 76, in the place of its ring. Where the cell is lower, on a smaller iPhone, all three shrink alike. The names and the lines under them stay.
 - The Load look is the one of the day, or the one chosen in Settings. The widget changes it at midnight, with the phone closed too.
 - An old score and no score: the unlit shapes with two dashes.
-- The medium and small widgets and the lock screen show Sleep and Load as words with an icon, and stay as they are.
+- The medium and small widgets show Sleep and Load as words with an icon, and stay as they are. So do the lock screen's line and box, in words.
+
+**The Lock Screen gets a second circle, for Load** ([picture](cell-looks/8-heart-lock-screen.png)). Sergio asked for it the same day ("One for here as well"). Not built yet.
+
+- It is a widget of its own, in the circle size only, so that it can stand beside Tor's circle. The list calls it "Load". Its kind is `FuelPhoneLoad`. The build adds that to "Names that never change" in `docs/watch-sync.md`, because a test there compares the list with the code.
+- The heart is 60 wide in the circle of 76, on the same faint ground as Tor's circle, and drawn by the rules for one colour: brighter up to Load, white marks at the aim, and solid white above a thin gap for what is over it.
+- With no score, or an old one: the unlit heart with two dashes, and VoiceOver says "Open mTOR". Else it says what the watch's round Load part says. A tap opens Today.
 
 | Picture | What it shows |
 | --- | --- |
@@ -58,7 +58,7 @@ As built, on made-up data: [the muscle](widgets/built/large-muscle.png), [the pu
 | Large | Large | The cell on top: Sleep as a mitochondrion, Tor 76 wide, Load in the day's look (with today's aim marked, and in words under its name), one short line, the sticker. Under it, on dotted paper, four health cells: HRV, resting heart rate, breathing, burn, each with an up, down or same chip against usual. |
 | ATP | Small | Tor top left, 86 wide (68 on the smallest iPhone). The sticker beside, not on Tor; EASE OFF takes two lines. Below, "ATP", Load, and the aim on its own line. |
 | Food left | Small | Dotted paper ground. Kcal left over the striped mitochondrion bar, protein left over the bead chain. |
-| Lock screen | Line, box, circle | iOS draws these in one colour. Line: "ATP 72, Go · Load 4.2". Box: Tor with the number, 56 wide (46 on the smallest iPhone), beside three 14 px lines: "ATP, Ease off", "Load 4.2", "aim 10.5–12.5". Circle: Tor with the number. In one colour Tor's body is that colour at 36%, with white eyes and number, so the eyes carry Go, Ease off or Rest. |
+| Lock screen | Line, box, circle | iOS draws these in one colour. Line: "ATP 72, Go · Load 4.2". Box: Tor with the number, 56 wide (46 on the smallest iPhone), beside three 14 px lines: "ATP, Ease off", "Load 4.2", "aim 10.5–12.5". Circle: Tor with the number. A second circle, for Load, is a widget of its own and not built yet (above). In one colour Tor's body is that colour at 36%, with white eyes and number, so the eyes carry Go, Ease off or Rest. |
 
 A tap opens Today. Food left opens Foods.
 
