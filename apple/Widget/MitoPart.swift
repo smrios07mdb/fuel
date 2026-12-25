@@ -3,7 +3,7 @@ import SwiftUI
 import WidgetKit
 
 /// Sleep as a mitochondrion: `bean` in `docs/cell-looks/source/gen.py`, with its colours for each ground. The large
-/// iPhone widget shows it, and the watch can too. In one colour what is lit takes the tint, and the dark lines are
+/// iPhone widget and the watch's Body screen show it. In one colour what is lit takes the tint, and the dark lines are
 /// gaps, or they would take the tint as well.
 struct MitoPart: View {
     let mito: Mito

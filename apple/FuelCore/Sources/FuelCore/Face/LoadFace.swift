@@ -18,7 +18,8 @@ public enum LoadLook: String, CaseIterable, Sendable {
     }
 }
 
-/// What the watch's Settings page picks under "Load look". The watch app writes it and the face part reads it.
+/// The choice "Load look", made in Settings on the watch or the iPhone. The watch app writes the one that counts and the
+/// face part reads it (`docs/watch-sync.md`, "The Load look").
 public enum LoadChoice: String, CaseIterable, Sendable {
     case daily, muscle, pulse, bundle
 
@@ -27,7 +28,7 @@ public enum LoadChoice: String, CaseIterable, Sendable {
 
     public var name: String {
         switch self {
-        case .daily: "Change daily"
+        case .daily: "Change every day"
         case .muscle: "The muscle"
         case .pulse: "The pulse"
         case .bundle: "The bundle"
@@ -38,7 +39,7 @@ public enum LoadChoice: String, CaseIterable, Sendable {
         LoadLook(rawValue: rawValue) ?? .daily(date, timeZone: timeZone)
     }
 
-    /// Change daily until he picks, and when what is kept cannot be read.
+    /// Change every day until he picks, and when what is kept cannot be read.
     public static func kept(in folder: URL?) -> LoadChoice {
         (try? folder.flatMap { try Files.read($0.appending(path: file)) })
             .flatMap { LoadChoice(rawValue: String(decoding: $0, as: UTF8.self)) } ?? .daily
@@ -149,6 +150,13 @@ public struct LoadDrawing: Equatable, Sendable {
         part = face.load.part
         aim = state == .today ? face.aimPart : nil
     }
+
+    private init(number: String, part: Double, aim: ClosedRange<Double>) {
+        (state, self.number, self.part, self.aim) = (.today, number, part, aim)
+    }
+
+    /// Made-up numbers that show a look in Settings, the ones of the iPhone's page: 12.6 inside an aim of 11.5 to 14.5.
+    public static let sample = LoadDrawing(number: "12.6", part: 12.6 / 21, aim: 11.5 / 21...14.5 / 21)
 
     // MARK: Against the aim
 

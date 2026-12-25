@@ -220,8 +220,8 @@ private func withFolder(_ body: (URL) throws -> Void) throws {
         }
     }
 
-    @Test func changeDailyIsTheStartAndTheChoiceIsKept() throws {
-        #expect(LoadChoice.allCases.map(\.name) == ["Change daily", "The muscle", "The pulse", "The bundle"])
+    @Test func changeEveryDayIsTheStartAndTheChoiceIsKept() throws {
+        #expect(LoadChoice.allCases.map(\.name) == ["Change every day", "The muscle", "The pulse", "The bundle"])
         #expect(LoadChoice.kept(in: nil) == .daily)
         try withFolder { folder in
             #expect(LoadChoice.kept(in: folder) == .daily)

@@ -4,13 +4,15 @@ import WidgetKit
 
 /// Load in its three looks: the exact Load on the muscle, over the pulse or over the bundle. `stack`, `pulse` and
 /// `bundle` in `docs/body/load-face/source/gen.py`, and `loadp` in `docs/cell-looks/source/gen.py` for the violet of an
-/// iPhone widget. It is the round Load face part on the watch, and the large widget shows the same drawing. A face that
-/// tints its parts and a tinted Home Screen keep only how solid a colour is, so there what is done takes the tint, and
-/// the rest, the aim marks and the number are white.
+/// iPhone widget. It is the round Load face part on the watch, and the large widget and the watch app show the same
+/// drawing. A face that tints its parts and a tinted Home Screen keep only how solid a colour is, so there what is done
+/// takes the tint, and the rest, the aim marks and the number are white.
 struct LoadPart: View {
     let drawing: LoadDrawing
     let look: LoadLook
     let ground: DrawingGround
+    /// The thin ink line round the muscle, which the violet always has and a screen of the watch app has in Light.
+    var ringed = false
 
     /// False where only how solid a colour is counts.
     private var full: Bool { ground != .tint }
@@ -123,7 +125,7 @@ struct LoadPart: View {
         around.numberOutline(drawing.number, size: 18.5, baseline: 34.6, colour: outline)
         if layers.contains(.rest) { context.number(drawing.number, size: 18.5, baseline: 34.6, colour: text) }
         // The violet has a thin ink line round the muscle, which would else be lost in it.
-        if ground == .violet {
+        if ground == .violet || ringed {
             context.stroke(
                 circle(LoadDrawing.box / 2, LoadDrawing.box / 2, radius), with: .color(.ink), lineWidth: 1.2)
         }
