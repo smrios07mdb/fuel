@@ -282,6 +282,16 @@ Apple's Readiness runs from 0 to 10, and apps cannot read it. So Sergio copies i
 - **Where they are.** On the phone they are in `Apple/scores.json`, beside `fuel.json` and not in it: `fuel.json` is copied to iCloud Drive each day, and these hold numbers made from health readings. The folder is left out of the phone's backup too. So they leave the phone by that button only, and a new iPhone starts without them. "Erase all data" and a restore leave them alone, as they do the readings.
 - `AppleScores.swift` in FuelCore keeps them and works out the average, and `AppleShare.swift` makes the file. How they travel is in `docs/watch-sync.md`, "Apple's score".
 
+## Why ATP is what it is
+
+Sergio, Dec 25, 2026: the watch face showed an ATP nobody could explain from the Mac. So each time the live ATP changes, the watch sends the iPhone what its three parts were and what each reading in them gave. `docs/watch-sync.md`, "Why ATP is what it is", has the rules.
+
+- **To read it**: `node apple/why-atp.mjs` on a Mac that is paired with the iPhone. The iPhone may be locked, once it has been unlocked since it was started. It prints the newest record in plain words, how old it is and the last changes. `--all` shows all of the 7 days.
+- A Mac can probably only read the files of an app that was installed from a Mac (`apple/install.sh`), not from TestFlight. The script says so when it is refused.
+- **What it prints comes from real health readings.** It never goes into a log, a pull request or this public repository. Tests and docs use made-up numbers.
+- It changes no weight and no score.
+- "Erase all data" clears these records, unlike the readings and Apple's scores. So does Apple Health not being connected.
+
 ## Colours and chips
 
 - Pink is a body reading, as in `docs/look.md`: the Sleep and Load drawings, Load bars, the normal range on a bar.

@@ -2,12 +2,13 @@
 // No dependencies. Run: node --test test/app.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
+import * as atp from '../apple/why-atp.mjs';
 import { bodyDay, bodyHalf, bodyMonth, bodyWeek, emptyDay, habits, learningDay } from './browser/made-up-body.mjs';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
@@ -3241,6 +3242,10 @@ test('the names that never change are the same in the code as in docs/watch-sync
 
   check('Apple’s scores on the phone', 'apple/FuelCore/Sources/FuelCore/AppleScores.swift', /let file = "([^"]*)"/g, frozen('Apple\'s scores on the phone'));
 
+  const records = frozen('Live ATP records on the phone');
+  check('Live ATP records on the phone', 'apple/FuelCore/Sources/FuelCore/ReadyRecord.swift', /public static let file = "([^"]*)"/g, records);
+  check('Live ATP records in the Mac script', 'apple/why-atp.mjs', /'Library\/Application Support\/Fuel\/([^']*)'/g, records);
+
   const [backup, program] = frozen('File formats');
   check('Backup format', 'index.html', /BACKUP_FORMAT='([^']*)'/g, [backup]);
   check('Program format', 'index.html', /p\.format==='([^']*)'/g, [program]);
@@ -3264,6 +3269,22 @@ function phoneInbox() {
   };
   return phone;
 }
+test('erasing all data tells the iPhone app to clear its ATP records, and nothing else does', async () => {
+  const phone = phoneInbox();
+  let erased = 0;
+  phone.erased = () => { erased++; };
+  const app = watchApp(phone);
+  app.run("S.weights['2030-01-01']=80;save()");
+  app.run('A.reset()');
+  await flush();
+  assert.equal(erased, 0); // not before he says so
+  app.run("rep.copy='saved'");
+  await app.tap('repOk');
+  assert.deepEqual([erased, app.json('S.weights')], [1, {}]);
+  app.run("askReplace({next:seed(),why:'before import',title:'Import',msg:()=>'Done'});rep.copy='saved'");
+  await app.tap('repOk');
+  assert.equal(erased, 1);
+});
 const watchApp = (phone, storage = memoryStorage()) => openApp(storage, undefined, undefined, phone);
 const arrive = (app, phone, ...entries) => { phone.deliver(...entries); app.run('window.fuelArrived()'); };
 const ENTRIES = JSON.parse(read('apple/FuelCore/Tests/FuelCoreTests/Fixtures/entries.json'));
@@ -5548,4 +5569,98 @@ test('docs/widgets.md keeps the number of an old score in a solid line, and dash
   // No score yet, as the same script draws it on Today.
   const none = states.match(/<svg[^>]*viewBox="0 0 56 56"(?:(?!<\/svg>)[\s\S])*>--<\/text><\/svg>/)[0];
   assert.ok(none.includes('stroke-dasharray'), 'no score: dashed');
+});
+
+/* ---------- why ATP is what it is, read on the Mac (apple/why-atp.mjs) ---------- */
+// Every number is made up, and no device is touched: a stand-in for xcrun answers.
+const ATP_NOW = new Date(2030, 0, 15, 14, 20).getTime();
+const atpRecord = (minutes, more) => ({ at: ATP_NOW - minutes * 60000, day: '2030-01-15', value: 40, morning: 72, band: 'Ease off',
+  activity: { number: -0.36, mark: 'Lowering', readings: { today: -0.36 } },
+  vitals: { number: -0.6, mark: 'Lowering', readings: { breathing: -0.6, hrv: 0.25, madeUpLater: 0.1 } },
+  sleep: { number: 0, readings: {} }, watch: '1.0 (71)', phone: '1.0 (72)', ...more });
+const atpFile = (...records) => ({ format: 'mtor-atp', version: 1, off: false, records });
+
+test('the ATP script says in plain words which part leads, what each reading gave and how old it is', () => {
+  const said = atp.words(atpFile(atpRecord(200, { value: 70 }), atpRecord(12)), ATP_NOW);
+  assert.match(said, /^ATP 40, Ease off\. Worked out 12 minutes ago, Tue, Jan 15/);
+  for (const line of ['The morning ATP that day was 72.', 'Vitals is the lowest part, and the lowest part leads.',
+    'Activity -0.36, lowering', "  -0.36  Today's effort and active calories", '  Not known: The last 7 days of effort',
+    'Vitals -0.60, lowering', '  -0.60  Breathing rate asleep', '  +0.25  Heart rate variability last night', '  +0.10  madeUpLater',
+    'Sleep: nothing known, so it changed nothing.', 'Changes, newest first (2 of 2):', 'mTOR 1.0 (71) on the watch, 1.0 (72) on the iPhone.']) {
+    assert.ok(said.split('\n').includes(line), `${line}\n---\n${said}`);
+  }
+  const many = atpFile(...Array.from({ length: 14 }, (_, i) => atpRecord(i * 30)));
+  assert.match(atp.words(many, ATP_NOW), /\(10 of 14\):[\s\S]*Add --all for the rest\./);
+  assert.match(atp.words(many, ATP_NOW, true), /\(14 of 14\):/);
+  assert.match(atp.words({ ...atpFile(), off: true }, ATP_NOW), /not connected to Apple Health/);
+  assert.match(atp.words(atpFile(), ATP_NOW), /no ATP record from the last 7 days/);
+  assert.deepEqual([0, 1, 59, 60, 47 * 60, 48 * 60].map(m => atp.ago(ATP_NOW - m * 60000, ATP_NOW)),
+    ['just now', '1 minute ago', '59 minutes ago', '1 hour ago', '47 hours ago', '2 days ago']);
+});
+
+test('the ATP script names every reading that the watch sends', () => {
+  const live = read('apple/FuelCore/Sources/FuelCore/LiveReady.swift'), script = read('apple/why-atp.mjs');
+  const names = [...live.matchAll(/^ {16}"(\w+)": /gm)].map(m => m[1]);
+  assert.equal(names.length, 12);
+  for (const name of names) assert.match(script, new RegExp(`[{ ]${name}: ['"]`), name);
+});
+
+test('the ATP script copies one file, deletes its copy and says why when it cannot read', () => {
+  const root = mkdtempSync(join(tmpdir(), 'atp-test-')), bin = join(root, 'bin'), temp = join(root, 'tmp'), calls = join(root, 'calls');
+  try {
+    mkdirSync(bin);
+    mkdirSync(temp);
+    const phone = udid => ({ properties: { hardware: { deviceType: 'iPhone', reality: 'physical', udid }, connection: { pairingState: 'paired' }, state: { name: 'Made up' } } });
+    const older = { hardwareProperties: { deviceType: 'iPhone', udid: 'OLD' }, connectionProperties: { pairingState: 'paired' }, deviceProperties: { name: 'Made up' } };
+    const run = ({ devices = [phone('ONE')], file = atpFile(atpRecord(5)), fails = '', env = {} } = {}) => {
+      writeFileSync(join(root, 'devices.json'), JSON.stringify({ result: { devices } }));
+      writeFileSync(join(root, 'file.json'), JSON.stringify(file));
+      writeFileSync(join(root, 'fails'), fails);
+      writeFileSync(calls, '');
+      writeFileSync(join(bin, 'xcrun'), `#!/bin/bash
+echo "$*" >>'${calls}'
+kind=$2
+while [[ $# -gt 0 ]]; do
+  [[ $1 == --json-output ]] && json=$2
+  [[ $1 == --destination ]] && to=$2
+  shift
+done
+if [[ $kind == list ]]; then cp '${root}/devices.json' "$json"; exit; fi
+cp '${root}/file.json' "$to"
+if [[ -s '${root}/fails' ]]; then cat '${root}/fails' >&2; exit 1; fi
+`);
+      chmodSync(join(bin, 'xcrun'), 0o755);
+      const { CI, GITHUB_ACTIONS, FUEL_IPHONE, ...clean } = process.env;
+      const done = spawnSync(process.execPath, [fileURLToPath(new URL('../apple/why-atp.mjs', import.meta.url))],
+        { encoding: 'utf8', env: { ...clean, PATH: `${bin}:/usr/bin:/bin`, TMPDIR: temp, ...env } });
+      assert.deepEqual(readdirSync(temp), [], 'the copy is deleted');
+      return { ...done, calls: readFileSync(calls, 'utf8') };
+    };
+    const good = run();
+    assert.equal(good.status, 0, good.stderr);
+    assert.match(good.stdout, /^ATP 40, Ease off/);
+    // It lists, it copies from the phone, and it asks for nothing else.
+    const asked = good.calls.trim().split('\n');
+    assert.equal(asked.length, 2);
+    assert.match(asked[0], /^devicectl list devices /);
+    assert.match(asked[1], /^devicectl device copy from --device ONE .*--source Library\/Application Support\/Fuel\/ATP\/live\.json /);
+
+    assert.match(run({ devices: [older] }).calls, /--device OLD /);
+    assert.match(run({ devices: [], env: { FUEL_IPHONE: 'MINE' } }).calls, /^devicectl device copy from --device MINE /);
+    const refused = (how, why) => {
+      const { status, stdout, stderr } = run(how);
+      assert.deepEqual([status, stdout], [1, '']);
+      assert.match(stderr, why);
+    };
+    refused({ devices: [] }, /No paired iPhone found/);
+    refused({ devices: [phone('ONE'), phone('TWO')] }, /More than one iPhone[\s\S]*ONE[\s\S]*TWO/);
+    refused({ fails: 'ERROR: made up, new' }, /could not be copied[\s\S]*ERROR: made up, new/);
+    refused({ file: { ...atpFile(), version: 2 } }, /from a newer mTOR/);
+    refused({ file: { format: 'other' } }, /not an ATP file/);
+    refused({ env: { CI: 'true' } }, /does not run in CI/);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+  assert.match(atp.reason('The specified device was not found.'), /cannot be reached/);
+  assert.match(atp.reason('The operation timed out.'), /cannot be reached/);
+  assert.match(atp.reason('No such file or directory'), /no ATP file yet/);
+  assert.match(atp.reason('Operation not permitted'), /Unlock it once after a restart/);
 });

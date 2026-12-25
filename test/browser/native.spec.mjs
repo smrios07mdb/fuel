@@ -38,6 +38,7 @@ async function openApp(context, phone = newPhone(), options) { // options: as fo
     if (fuel === 'waiting') return dialog.accept(JSON.stringify({ ok: true, entries: phone.inbox })).catch(() => {});
     if (fuel === 'added') { phone.inbox = phone.inbox.filter(text => !ids.includes(JSON.parse(text).id)); return dialog.accept('{"ok":true}'); }
     // The pack goes out a moment after a save, so a test can end with the call still open: the closed page is no error.
+    if (fuel === 'erased') { phone.erased = (phone.erased || 0) + 1; return dialog.accept('{"ok":true}').catch(() => {}); }
     if (fuel === 'pack') { phone.pack = JSON.parse(pack); return dialog.accept('{"ok":true}').catch(() => {}); }
     if (fuel !== 'set' && phone.unreadable.has(key)) return dialog.accept('{"ok":false}');
     if (fuel === 'set') {
@@ -528,6 +529,17 @@ test('with no Health data the app says where to look', async ({ context }) => {
   await expect(page.locator('#leadp')).toHaveText(NO_HEALTH);
   await expect(page.locator('#toast')).toHaveText(NO_HEALTH);
   await fits(page, 'health-none');
+});
+
+test('erasing all data also tells the app, through its bridge, to clear its ATP records', async ({ context }) => {
+  const phone = newPhone({ 'fuel.v1': SAVED });
+  const page = await openApp(context, phone);
+  await openBackup(page);
+  await button(page.locator('#app'), 'Erase all data').click();
+  expect(phone.erased).toBeUndefined();
+  await button(sheet(page), 'Erase all data').click();
+  await expect(page.locator('#toast')).toContainText('All data erased');
+  expect(phone.erased).toBe(1);
 });
 
 test('a long list of workouts shows 8 and then all', async ({ context }) => {

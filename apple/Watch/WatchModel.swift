@@ -11,6 +11,8 @@ final class WatchModel: NSObject {
     /// Nil when the stored data could not be read. It is left as it is.
     @ObservationIgnored private let store: WatchStore?
     @ObservationIgnored private var sender: WatchSender?
+    /// Tells the phone why ATP is what it is, each time it changes.
+    @ObservationIgnored private let outbox = ReadyOutbox(folder: HRVReader.folder, transport: RecordQueue())
     @ObservationIgnored private let workouts: WorkoutStore?
     let live = LiveWorkout()
     @ObservationIgnored private let alarm = RestAlarm()
@@ -152,6 +154,8 @@ final class WatchModel: NSObject {
         let latest = await liveReader.latest(store?.pack?.body, atOnce: atOnce)
         let changed = latest?.value != ready?.value || latest?.day != ready?.day
         if latest != ready { ready = latest }
+        outbox.note(latest)
+        outbox.flush()
         if changed || redraw { WidgetCenter.shared.reloadTimelines(ofKind: BodyFace.readyKind) }
     }
 
@@ -213,6 +217,7 @@ final class WatchModel: NSObject {
                 followWorkout()
                 endedByPack += 1
             }
+            if store?.pack?.body?.off == true { outbox.clear() }
             if store?.pack?.body != before {
                 ready = LiveReader.kept(store?.pack?.body)
                 Task { await readReady() }
@@ -221,6 +226,8 @@ final class WatchModel: NSObject {
                 }
             }
         }
+        // Also as the link comes up, which may be after the number was worked out.
+        outbox.flush()
         refresh()
     }
 }
@@ -256,4 +263,15 @@ private final class SystemQueue: EntryTransport {
         message["id"] = id
         WCSession.default.transferUserInfo(message)
     }
+}
+
+/// The same queue for the records of the live ATP. One message is in it at a time.
+private final class RecordQueue: RecordTransport {
+    var ready: Bool { WCSession.isSupported() && WCSession.default.activationState == .activated }
+
+    var busy: Bool {
+        WCSession.default.outstandingUserInfoTransfers.contains { $0.userInfo["format"] as? String == Wire.recordsFormat }
+    }
+
+    func send(_ message: [String: Any]) { WCSession.default.transferUserInfo(message) }
 }

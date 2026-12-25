@@ -22,15 +22,17 @@ Changing any of these strands data that is already on the phone or watch. This i
 | Watch face part kinds for Body | `FuelHRV`, `FuelReady`, `FuelLoad` | same, from the first build that has them |
 | iPhone widget kinds | `FuelPhoneBody`, `FuelPhoneBodyFood`, `FuelPhoneLarge`, `FuelPhoneReady`, `FuelPhoneFood`, `FuelPhoneLock` | a new kind drops the widget already on the Home Screen or lock screen |
 | Apple's scores on the phone | `Apple/scores.json` | in the data folder. They are typed by hand and are nowhere else |
+| Live ATP records on the phone | `ATP/live.json` | in the data folder. `apple/why-atp.mjs` on the Mac reads it there, also from an older app |
 | File formats | `fuel-backup`, `fuel-program` | old files must keep opening |
 
 The name on screen is mTOR. These keep the old name on purpose.
 
-## Two kinds of message
+## Three kinds of message
 - **Pack** (phone to watch): everything the watch needs to work alone. Only the newest matters, so send it with `updateApplicationContext`.
 - **Entry** (watch to phone): one thing Sergio did on the watch. Each must arrive, in order, so send it with `transferUserInfo`, which the system queues and keeps across restarts. Never `sendMessage`: it needs both apps awake.
+- **ATP record** (watch to phone): why the live ATP is what it is. Losing one costs nothing, so nothing confirms it. Its rules are in "Why ATP is what it is" below, and the next lines are not about it.
 
-Both carry `format` and `version`, like backups do, inside the JSON and beside it in the message, so a side can tell a newer message without opening it. An entry travels as `{format, version, entry: <JSON bytes>, id}`, a pack as `{format, version, pack: <zlib bytes>}`. The pack is compressed because two cycles of workouts are mostly repeated text, and the system limits the size of an application context. A side that sees a higher version keeps the message, changes nothing, and shows "Update mTOR on your iPhone" or "on your watch". The watch app can be a version behind the phone after an install, so this will happen.
+The pack and the entry carry `format` and `version`, like backups do, inside the JSON and beside it in the message, so a side can tell a newer message without opening it. An entry travels as `{format, version, entry: <JSON bytes>, id}`, a pack as `{format, version, pack: <zlib bytes>}`. The pack is compressed because two cycles of workouts are mostly repeated text, and the system limits the size of an application context. A side that sees a higher version keeps the message, changes nothing, and shows "Update mTOR on your iPhone" or "on your watch". The watch app can be a version behind the phone after an install, so this will happen.
 
 ## Pack
 `makePack` in `index.html` makes it and `Pack.swift` reads it. `test/app.test.mjs` writes one from made-up data to `apple/FuelCore/Tests/FuelCoreTests/Fixtures/pack.json`, and the Swift tests read that file, so the two cannot drift apart.
@@ -237,6 +239,28 @@ The watch moves ATP through the day by itself, because the iPhone may be away. T
 - Health also wakes the watch app for a new reading of any of the five. watchOS allows one wake an hour for each kind, and four an hour in all while a part of mTOR is on the face. So a new reading can take up to an hour to show, and the 20 minute refresh often comes first.
 - Heart rate and calories change all the time, so for those the app reads at most every 5 minutes. For the other three it reads at once.
 - The app also reads at once when an mTOR workout ends, and when it comes to the front. It has the face drawn again only if the number changed.
+
+## Why ATP is what it is
+The live ATP is worked out on the watch only, and the Mac often cannot reach the watch. So the watch tells the iPhone what the number is made of, and the Mac reads that from the iPhone. `ReadyRecord.swift` has both ends. No screen shows it.
+
+**On the watch**
+- A record is made when the number he sees changes: the live ATP, the morning ATP, the day, or the watch app's build. The parts move all day and are no change by themselves. So the newest record explains the number on the watch as it was when it last changed.
+- A record is `{at, day, value, morning, band, activity, vitals, sleep, watch}`. Each part is `{number, mark, readings}`, and `readings` holds what each reading gave, from -1 to 1, by its name in `LiveReady.swift`. A reading that is not known is left out. `watch` is the watch app's version and build. **No heart rate, sleep or other reading from Apple Health is in it.**
+- The face part works the number out by itself while the app sleeps, and cannot send. It leaves its records in `atp-face.json`, beside `entries.json`, and only it writes that file. The app takes them from there the next time it runs, and keeps what waits in `atp-app.json`. At most 50 wait in each, the newest ones. Both are left out of backups.
+- It is sent with `transferUserInfo`, as `{format: "fuel-atp", version: 1, records: <JSON bytes>}`. All that waits goes as one message, at most one every 10 minutes, and none while the system still holds the last. The app does not wake for it: it sends when it is awake anyway. So a change can reach the iPhone up to an hour late, or later with the iPhone away.
+- When a pack says `off`, both files are deleted.
+
+**On the iPhone**
+- The app adds its own version and build as `phone`, and keeps the records of the last 7 days in `ATP/live.json`: `{format: "mtor-atp", version: 1, off, cleared, records}`. A record that is there already, by its `at`, changes nothing. The page never sees them.
+- They are outside `fuel.json`, so they are in no backup file and not in iCloud Drive. The folder is left out of the iPhone's own backup.
+- **The file can be read while the phone is locked, once it has been unlocked since it was started.** This is weaker than the `Body` folder, which is closed while the phone is locked. It holds for this file only, and it is why there are no readings in it. A Mac that is paired with the iPhone can read it then.
+- "Erase all data" clears it: the page calls `fuelWatch.erased()` once the erase is saved. Records from before that moment that arrive later stay out. If the file cannot be written then, it is cleared before the next change to it. An Undo of the erase does not bring the records back.
+- While Apple Health is not connected, which the page says with each pack (`scores: false`), the file is empty with `off` true and takes nothing in. The app cannot see access being taken away in the iPhone's Settings. Then the records go after 7 days.
+- Until the page has said it for the first time after the update, its last word to the widgets counts.
+
+**While the two sides differ.** An older iPhone app passes over a message with a format it does not know, and an older watch app sends none: then the file has no records. An iPhone app that gets a higher version passes over it, and nobody is told, as nothing he typed is lost. A new field in a record does not raise the version.
+
+**On the Mac**, `node apple/why-atp.mjs` copies the file, prints it in plain words with its age, and deletes its copy. It writes nothing to the phone. When it cannot read, it says why.
 
 ## Tests without simulators
 The page's rules are tested in `test/app.test.mjs`, the two ends in `FuelCoreTests/SyncTests.swift`. `Fixtures/entries.json` is read by both: the Swift tests check the watch writes exactly that, and the Node tests add it.

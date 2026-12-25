@@ -6,7 +6,7 @@ import WidgetKit
 /// Keeps the small copy that the iPhone widgets read (`docs/watch-sync.md`, "The copy for the iPhone widgets"), and
 /// has the system redraw them when something in it changed. Used on one queue, that of the scores in `PhoneLink`.
 final class WidgetCopy {
-    private let folder = FileManager.default
+    static let folder = FileManager.default
         .containerURL(forSecurityApplicationGroupIdentifier: AppInfo.appGroup)?
         .appending(path: FaceNumbers.folderName)
     private let log = Logger(subsystem: "io.github.smrios07mdb.fuel", category: "widgets")
@@ -36,7 +36,7 @@ final class WidgetCopy {
     }
 
     private func change(_ edit: (inout WidgetRecord) -> Void) {
-        guard let folder else { return log.error("the widgets' folder is not there") }
+        guard let folder = Self.folder else { return log.error("the widgets' folder is not there") }
         kept = kept ?? WidgetRecord.kept(in: folder)
         var new = kept ?? WidgetRecord()
         edit(&new)
