@@ -31,7 +31,7 @@ struct BodyPage: View {
     /// `now` is the line with the live ATP. The numbers and the block are the morning one's.
     private func screen(_ face: BodyFace, _ hrv: HRVFace, now: String?, needsUpdate: Bool) -> some View {
         VStack(spacing: 0) {
-            TopRow(label: "BODY")
+            TopRow(label: "Body", large: true)
             // The circle and the block are on screen at once. It scrolls to the readings and the last row.
             ScrollView {
                 VStack(spacing: 0) {
@@ -46,6 +46,17 @@ struct BodyPage: View {
                     .padding(.horizontal, Screen.side)
                     .padding(.top, 6)
                     loadLine(face)
+                    // Above the block and the readings, so that it shows as the screen opens.
+                    if !needsUpdate, let warning = face.warning {
+                        // Ink on sun in both looks: sun text cannot be read on the Light ground.
+                        Text(warning).font(Type.sans(14, .bold)).foregroundStyle(Color.ink)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.horizontal, 10).padding(.vertical, 1)
+                            .background(Color.sun, in: RoundedRectangle(cornerRadius: 10))
+                            .padding(.horizontal, Screen.side)
+                            .padding(.top, 4)
+                    }
                     block(
                         needsUpdate ? .init(title: "Update mTOR", line: "Update mTOR on your watch.") : face.block,
                         needsUpdate ? nil : face.band?.colour, trend: needsUpdate ? nil : face.trend,
@@ -61,15 +72,6 @@ struct BodyPage: View {
                     }
                     .padding(.horizontal, Screen.side)
                     .padding(.top, 8)
-                    if !needsUpdate, let warning = face.warning {
-                        // Ink on sun in both looks: sun text cannot be read on the Light ground.
-                        Text(warning).font(Type.sans(14, .bold)).foregroundStyle(Color.ink)
-                            .lineLimit(1).minimumScaleFactor(0.8)
-                            .padding(.horizontal, 10).frame(height: 20)
-                            .background(Color.sun, in: Capsule())
-                            .padding(.horizontal, Screen.side)
-                            .padding(.top, 4)
-                    }
                     askRow.padding(.top, 8)
                 }
                 .padding(.bottom, Screen.dots + 12)
@@ -191,7 +193,7 @@ struct BodyPage: View {
             if let now {
                 Text(now).font(Type.sans(14, .bold)).allowsTightening(true)
                     .foregroundStyle(colour == nil ? look.text : .ink)
-                    .lineLimit(1).minimumScaleFactor(0.9)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -212,7 +214,7 @@ struct BodyPage: View {
             Text(name).font(Type.sans(14, .bold)).foregroundStyle(look.muted)
             Text(value).display(17).foregroundStyle(old ? look.old : look.text)
         }
-        .lineLimit(1).minimumScaleFactor(0.9)
+        .lineLimit(1)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 8 + look.border)
         .padding(.vertical, 7)

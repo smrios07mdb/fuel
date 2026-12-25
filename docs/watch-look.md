@@ -110,6 +110,8 @@ Bricolage Grotesque 800, letter spacing -0.02em: titles and numbers. DM Sans: te
 
 The workout sizes marked "about" are measured from the approved pictures.
 
+The set screen, the note screen and the Body screen follow the reading rules in `docs/today-health.md`: their words are 14 or more, and the top label and heart rate are DM Sans 700 14, the label in normal case. The time at top right keeps its size, as on every screen. The other screens are as below.
+
 | Part | Size |
 | --- | --- |
 | Screen title | 23 on the new screens; 24 on Today; about 20 on the other workout screens |

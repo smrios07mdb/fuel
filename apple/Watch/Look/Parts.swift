@@ -59,11 +59,15 @@ struct TopRow: View {
     /// For a label that is a name. Set to true when it does not fit here, and left so: the screen then shows
     /// it whole further down.
     var cut: Binding<Bool>?
+    /// On a screen whose words are 14 or more: DM Sans in normal case, and the heart rate as large.
+    var large = false
+    /// Said in place of a `large` label that does not fit, such as beside the heart rate.
+    var shorter: String?
 
     var body: some View {
         HStack(spacing: 0) {
-            Text(label).label()
-                .foregroundStyle(look.muted)
+            words
+                .foregroundStyle(large ? look.text : look.muted)
                 .lineLimit(1)
                 .background {
                     if let cut {
@@ -77,17 +81,35 @@ struct TopRow: View {
                 }
             if let heart {
                 Spacer(minLength: 2)
-                HeartChip(heart: heart).fixedSize()
+                HeartChip(heart: heart, large: large).fixedSize()
             }
             // A long name stops further from the time's place, clear of an hour of two digits. The short
             // labels need that room themselves.
             Spacer(minLength: cut != nil || heart == nil ? 7 : 2)
             // The time's place: a long label stops before it, with a heart rate or without.
-            Color.clear.frame(width: 27)
+            Color.clear.frame(width: large ? 33 : 27)
         }
-        .frame(height: 14)
-            .padding(.horizontal, 21)
-            .padding(.top, Screen.top)
+        .frame(height: large ? 18 : 14)
+            // A large label starts a little further left, to keep its room beside the heart rate.
+            .padding(.leading, large ? 17 : 21)
+            .padding(.trailing, 21)
+            // The taller row has the same middle, level with the time.
+            .padding(.top, large ? Screen.top - 2 : Screen.top)
+    }
+
+    @ViewBuilder
+    private var words: some View {
+        if !large {
+            Text(label).label()
+        } else if let shorter {
+            ViewThatFits(in: .horizontal) {
+                Text(label).fixedSize()
+                Text(shorter)
+            }
+            .font(Type.sans(14, .bold))
+        } else {
+            Text(label).font(Type.sans(14, .bold))
+        }
     }
 }
 

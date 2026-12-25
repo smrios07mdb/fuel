@@ -15,17 +15,19 @@ extension EnvironmentValues {
 struct HeartChip: View {
     @Environment(\.look) private var look
     let heart: Heart
+    var large = false
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 15)) { context in
             let fresh = heart.at.map { context.date.timeIntervalSince($0) < 60 } ?? false
-            HStack(spacing: 3) {
-                Image(systemName: "heart.fill").font(.system(size: 7))
-                Text(fresh ? heart.rate.map(String.init) ?? "--" : "--").label(medium: true)
+            let rate = Text(fresh ? heart.rate.map(String.init) ?? "--" : "--")
+            HStack(spacing: large ? 2 : 3) {
+                Image(systemName: "heart.fill").font(.system(size: large ? 9 : 7))
+                large ? rate.font(Type.sans(14, .bold)) : rate.label(medium: true)
             }
             .foregroundStyle(Color.ink)
-            .padding(.horizontal, 7)
-            .frame(height: 16)
+            .padding(.horizontal, large ? 5 : 7)
+            .frame(height: large ? 18 : 16)
             .background(Color.pink, in: Capsule())
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(fresh ? "Heart rate \(heart.rate ?? 0)" : "No heart rate")

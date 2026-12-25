@@ -50,7 +50,7 @@ struct NoteScreen: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            TopRow(label: "NOTE")
+            TopRow(label: "Note", large: true)
             // A long note scrolls. The line about the iPhone and the button stay.
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {

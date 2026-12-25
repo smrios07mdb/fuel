@@ -57,7 +57,7 @@ struct SetScreen: View {
             // With his note above them the boxes are the small ones, as with long words.
             let small = tall || mine != nil
             VStack(alignment: .leading, spacing: 0) {
-                TopRow(label: label(exercise))
+                TopRow(label: label(exercise), large: true, shorter: shortLabel)
                 VStack(alignment: .leading, spacing: 0) {
                     VStack(alignment: .leading, spacing: 0) {
                         title(exercise.name, swapped: swapped)
@@ -84,6 +84,10 @@ struct SetScreen: View {
                         if swapped {
                             swappedNote(partner == nil ? "" : WorkoutStore.lastShort(exercise))
                             swappedNote("")
+                        } else if mine != nil {
+                            // His note has the target's room: a tap on the name shows it. With a partner under the
+                            // name, the last time has no other place.
+                            if partner != nil { note(WorkoutStore.lastShort(exercise), lines: 1) }
                         } else {
                             note(underBoxes(exercise, partner: partner), lines: 2)
                             note(underBoxes(exercise, partner: partner), lines: 1)
@@ -139,7 +143,7 @@ struct SetScreen: View {
         }
     }
 
-    /// His note, on one line under the name. A tap shows it whole. The row is 28 high, and its tap reaches 44.
+    /// His note, on one line under the name. A tap shows it whole. The row is 26 high, and its tap reaches 44.
     private func noteRow(_ words: String) -> some View {
         Button(action: openNote) {
             HStack(spacing: 6) {
@@ -148,8 +152,8 @@ struct SetScreen: View {
                 Spacer(minLength: 0)
             }
             .foregroundStyle(look.text)
-            .frame(height: 28)
-            .contentShape(Rectangle().inset(by: -8))
+            .frame(height: 26)
+            .contentShape(Rectangle().inset(by: -9))
         }
         .buttonStyle(.plain)
         .zIndex(1)
@@ -160,7 +164,7 @@ struct SetScreen: View {
     /// `short` keeps it to one line, under his note.
     @ViewBuilder
     private func secondLine(_ words: String, swapped: Bool, short: Bool) -> some View {
-        let text = Text(words).font(Type.sans(12)).foregroundStyle(look.muted)
+        let text = Text(words).font(Type.sans(14)).foregroundStyle(look.muted)
         if swapped && words.isEmpty {
             SwappedChip()
         } else if swapped && short {
@@ -199,7 +203,7 @@ struct SetScreen: View {
 
     private func note(_ words: String, lines: Int) -> some View {
         Text(words)
-            .font(Type.sans(11)).foregroundStyle(look.muted)
+            .font(Type.sans(14)).foregroundStyle(look.muted)
             .lineLimit(lines)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -229,12 +233,18 @@ struct SetScreen: View {
     }
 
     private func label(_ exercise: Pack.Exercise) -> String {
-        if step.warmup { return "WARM-UP \(step.index + 1)/\(exercise.warmups.count)" }
-        if changing { return "CHANGE SET \(step.index + 1)" }
+        if step.warmup { return "Warm-up \(step.index + 1)/\(exercise.warmups.count)" }
+        if changing { return "Change set \(step.index + 1)" }
         if let superset = training.superset(step.slot) {
-            return "SUPERSET \(superset.letter) \(superset.number)/\(superset.of)"
+            return "Superset \(superset.letter) \(superset.number)/\(superset.of)"
         }
-        return "SET \(step.index + 1) OF \(training.lines(exercise).count)"
+        return "Set \(step.index + 1) of \(training.lines(exercise).count)"
+    }
+
+    /// A superset without its letter, for beside the heart rate.
+    private var shortLabel: String? {
+        guard !step.warmup, !changing, let superset = training.superset(step.slot) else { return nil }
+        return "Superset \(superset.number)/\(superset.of)"
     }
 
     private func underTitle(_ exercise: Pack.Exercise, partner: Pack.Exercise?) -> String {
@@ -272,9 +282,9 @@ struct SetScreen: View {
         let shape = RoundedRectangle(cornerRadius: 14)
         let lime = on && look == .light
         return VStack(spacing: 0) {
-            Text(name).label()
+            Text(name).label(14)
                 .foregroundStyle(lime ? .inkOnColour : look.muted)
-                .frame(height: 13)
+                .frame(height: 18)
             Text(value.map(LoadText.number) ?? "--").display(40)
                 .foregroundStyle(look.text)
                 .lineLimit(1).minimumScaleFactor(0.5)
@@ -282,7 +292,7 @@ struct SetScreen: View {
                 .padding(.horizontal, 8)
         }
         .frame(maxWidth: .infinity)
-        .frame(height: small ? 62 : 75)
+        .frame(height: small ? 60 : 75)
         .background(lime ? .lime : look.card, in: shape)
         .overlay(shape.strokeBorder(on && look == .black ? Color.lime : look.line, lineWidth: on ? 2 : 1))
         .overlay(alignment: .trailing) {
