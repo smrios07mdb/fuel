@@ -205,7 +205,8 @@ enum Compare {
             throw Problem(
                 "The folder has no \(FileStore.dataFile) in it. Copy all of mTOR's data from the iPhone first.\n\n\(help)")
         }
-        guard try BodyStore(folder: paths[1]).readUntil() != nil else {
+        let store = BodyStore(folder: paths[1])
+        guard try store.readUntil() != nil, try !store.updating() else {
             // Records from before a change of the rules lack what the scores now need, and Ready would stay empty.
             throw Problem(
                 "The readings in the folder are from an older mTOR. Install the new one, open it, wait until Settings, Apple Health shows the scores, then copy again.\n\n\(help)")
