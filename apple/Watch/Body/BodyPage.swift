@@ -10,46 +10,52 @@ struct BodyPage: View {
 
     var body: some View {
         // Drawn again each minute, so that yesterday's scores dim at midnight with nothing from the phone.
-        TimelineView(.everyMinute) { _ in
+        TimelineView(.everyMinute) { time in
             if let watch = model.watch, let pack = watch.pack {
                 screen(
                     BodyFace(pack.body, at: .now), HRVFace(model.hrv, usual: pack.body?.rmssd, at: .now),
+                    now: model.ready.flatMap { $0.day == Day.name(time.date) ? $0.words : nil },
                     needsUpdate: watch.needsUpdate)
             } else {
                 NoPack(model: model)
             }
         }
         .onChange(of: shown, initial: true) {
-            if shown { Task { await model.askForHRV() } }
+            if shown { Task { await model.askForHealth() } }
         }
     }
 
-    private func screen(_ face: BodyFace, _ hrv: HRVFace, needsUpdate: Bool) -> some View {
-        // With a warning under the tiles, the rows above close up to leave it room.
+    /// `now` is the line with the live ATP. The dial and the block are the morning one's.
+    private func screen(_ face: BodyFace, _ hrv: HRVFace, now: String?, needsUpdate: Bool) -> some View {
+        // The line with the live ATP and a warning under the tiles each take room: the rows close up for one, and the
+        // dials and tiles get smaller for both.
         let warning = needsUpdate ? nil : face.warning
+        let extra = (warning == nil ? 0 : 1) + (now == nil || needsUpdate ? 0 : 1)
+        let gap: CGFloat = [10, 6, 4][extra]
         return VStack(spacing: 0) {
             TopRow(label: "BODY")
             HStack(spacing: 0) {
-                dial(face.sleep, "SLEEP", .pink, face.sleepWords)
+                dial(face.sleep, "SLEEP", .pink, face.sleepWords, small: extra == 2)
                 Spacer(minLength: 0)
-                dial(face.ready, "ATP", face.band?.colour ?? .pink, face.readyWords)
+                dial(face.ready, "ATP", face.band?.colour ?? .pink, face.readyWords, small: extra == 2)
                 Spacer(minLength: 0)
-                dial(face.load, "LOAD", .pink, face.loadWords)
+                dial(face.load, "LOAD", .pink, face.loadWords, small: extra == 2)
             }
             .padding(.horizontal, Screen.side)
-            .padding(.top, warning == nil ? 10 : 6)
+            .padding(.top, gap)
             block(
                 needsUpdate ? .init(title: "Update mTOR", line: "Update mTOR on your watch.") : face.block,
-                needsUpdate ? nil : face.band?.colour, trend: needsUpdate ? nil : face.trend)
-                .padding(.top, warning == nil ? 12 : 8)
+                needsUpdate ? nil : face.band?.colour, trend: needsUpdate ? nil : face.trend,
+                now: needsUpdate ? nil : now)
+                .padding(.top, gap + 2)
             HStack(spacing: 6) {
-                tile("HRV", hrv.text, old: hrv.old, words: hrv.words)
+                tile("HRV", hrv.text, old: hrv.old, words: hrv.words, small: extra == 2)
                 tile(
                     face.restingDaily ? "REST HR, DAY" : "REST HR", face.resting.text, old: face.resting.old,
-                    words: restingWords(face))
+                    words: restingWords(face), small: extra == 2)
             }
             .padding(.horizontal, Screen.side)
-            .padding(.top, warning == nil ? 10 : 6)
+            .padding(.top, gap)
             if let warning {
                 // Ink on sun in both looks: sun text cannot be read on the Light ground.
                 Text(warning).font(Type.sans(12, .bold)).foregroundStyle(Color.ink)
@@ -64,10 +70,10 @@ struct BodyPage: View {
     }
 
     /// Old scores have no colour of their own.
-    private func dial(_ dial: BodyFace.Dial, _ name: String, _ fill: Color, _ words: String) -> some View {
+    private func dial(_ dial: BodyFace.Dial, _ name: String, _ fill: Color, _ words: String, small: Bool) -> some View {
         VStack(spacing: 3) {
             ScoreDial(
-                dial: dial, size: 60, number: 17, fill: dial.old ? .dim : fill,
+                dial: dial, size: small ? 52 : 60, line: small ? 5 : 6, number: 17, fill: dial.old ? .dim : fill,
                 track: look == .black ? look.card : .violetTint, edge: look.line,
                 text: dial.old ? look.old : look.text)
             Text(name).label().foregroundStyle(look.muted).frame(height: 11)
@@ -78,7 +84,7 @@ struct BodyPage: View {
 
     /// In the band's colour, with its word and which way heart rate variability has gone. A plain card when there is
     /// no Ready today.
-    private func block(_ words: BodyFace.Block, _ colour: Color?, trend: String?) -> some View {
+    private func block(_ words: BodyFace.Block, _ colour: Color?, trend: String?, now: String?) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 4) {
                 Text(words.title).display(17)
@@ -93,11 +99,16 @@ struct BodyPage: View {
             Text(words.line).font(Type.sans(12, .medium))
                 .foregroundStyle(colour == nil ? look.muted : .inkOnColour)
                 .frame(height: 15)
+            if let now {
+                Text(now).font(Type.sans(14, .bold)).allowsTightening(true)
+                    .foregroundStyle(colour == nil ? look.text : .ink)
+                    .frame(height: 18)
+            }
         }
         .lineLimit(1).minimumScaleFactor(0.7)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, look == .black ? 10 : 12)
-        .frame(height: look == .black ? 50 : 54)
+        .frame(height: (look == .black ? 50 : 54) + (now == nil ? 0 : 16))
         .background(colour ?? look.card, in: RoundedRectangle(cornerRadius: 14))
         .overlay {
             if look == .light || colour == nil {
@@ -108,7 +119,7 @@ struct BodyPage: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func tile(_ name: String, _ value: String, old: Bool, words: String) -> some View {
+    private func tile(_ name: String, _ value: String, old: Bool, words: String, small: Bool) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(name).label().foregroundStyle(look.muted).frame(height: 13)
             Text(value).display(17).foregroundStyle(old ? look.old : look.text).frame(height: 17)
@@ -116,7 +127,7 @@ struct BodyPage: View {
         .lineLimit(1).minimumScaleFactor(0.7)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 8 + look.border)
-        .frame(height: look == .black ? 47 : 49)
+        .frame(height: small ? 43 : look == .black ? 47 : 49)
         .background(look.card, in: RoundedRectangle(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(look.line, lineWidth: look.border))
         .accessibilityElement(children: .ignore)

@@ -9,12 +9,12 @@ import WidgetKit
 
 struct ReadyWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: BodyFace.readyKind, provider: BodyFaceProvider()) { entry in
+        StaticConfiguration(kind: BodyFace.readyKind, provider: ReadyProvider()) { entry in
             ReadyView(face: entry.face)
                 .widgetURL(BodyFace.link)
         }
         .configurationDisplayName("ATP")
-        .description("How rested you are today, from 0 to 100.")
+        .description("How rested you are now, from 0 to 100.")
         .supportedFamilies([.accessoryCircular, .accessoryRectangular, .accessoryInline])
     }
 }
@@ -49,6 +49,42 @@ struct BodyFaceProvider: TimelineProvider {
     }
 
     private func entries() -> [BodyFaceEntry] { BodyFace.timeline(folder: HRVReader.folder).map(BodyFaceEntry.init) }
+}
+
+/// ATP as it stands now. It reads Apple Health itself, so the number moves through the day with the phone away.
+struct ReadyProvider: TimelineProvider {
+    /// As often as the heart rate variability part: see `HRVProvider`.
+    private static let again: TimeInterval = 20 * 60
+
+    func placeholder(in context: Context) -> BodyFaceEntry { BodyFaceEntry(face: BodyFace(nil, at: .now)) }
+
+    func getSnapshot(in context: Context, completion: @escaping (BodyFaceEntry) -> Void) {
+        completion(Self.entries(LiveReader.kept(Self.sent))[0])
+    }
+
+    func getTimeline(in context: Context, completion: @escaping (Timeline<BodyFaceEntry>) -> Void) {
+        let answer = Answer(call: completion)
+        Task {
+            let live = await LiveReader().latest(Self.sent)
+            let entries = Self.entries(live)
+            // With no morning ATP nothing moves: the app asks for a new one when the phone sends it.
+            let next = live == nil ? entries[1].date : min(.now + Self.again, entries[1].date)
+            answer.call(Timeline(entries: entries, policy: .after(next)))
+        }
+    }
+
+    private static var sent: PackBody? {
+        (try? WatchStore(folder: HRVReader.folder, readOnly: true))?.pack?.body
+    }
+
+    private static func entries(_ live: LiveReady?) -> [BodyFaceEntry] {
+        BodyFace.timeline(folder: HRVReader.folder, live: live).map(BodyFaceEntry.init)
+    }
+
+    /// WidgetKit's callback, called once, from any thread.
+    private struct Answer: @unchecked Sendable {
+        let call: (Timeline<BodyFaceEntry>) -> Void
+    }
 }
 
 /// The colours of a part. A face that tints its parts keeps only how solid a colour is, so there the numbers are
@@ -105,7 +141,11 @@ private struct ReadyView: View {
         Group {
             switch family {
             // The system draws this one in the face's own colour.
-            case .accessoryInline: Text(face.line)
+            case .accessoryInline:
+                ViewThatFits {
+                    Text(face.line)
+                    Text(face.shortLine)
+                }
             case .accessoryRectangular: WideReady(face: face)
             default:
                 TorPart(tor: Tor(face), full: mode == .fullColor)

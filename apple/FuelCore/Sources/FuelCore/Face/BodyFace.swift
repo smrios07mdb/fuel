@@ -43,7 +43,7 @@ public struct BodyFace: Equatable, Sendable {
     public let sleep, ready, load, resting: Dial
     /// True when `resting` is Apple's value for the day.
     public let restingDaily: Bool
-    /// Only for today's Ready.
+    /// Only for today's Ready. In a face made with a live number, `ready` is that number, and this is its band.
     public let band: Band?
     /// "7-day HRV up", beside today's Ready. Nil with too few nights to say.
     public let trend: String?
@@ -51,12 +51,19 @@ public struct BodyFace: Equatable, Sendable {
     public let warning: String?
     public let block: Block
 
-    public init(_ body: PackBody?, at date: Date, timeZone: TimeZone = .current) {
+    /// With `live`, today's Ready is the live one, as the face parts show it. The Body screen gives none.
+    public init(_ body: PackBody?, live: LiveReady? = nil, at date: Date, timeZone: TimeZone = .current) {
         let today = Day.name(date, timeZone: timeZone)
         func whole(_ value: Double) -> String { String(Int(value.rounded())) }
         self.date = date
         sleep = body?.sleep.map { Dial(text: whole($0.value), part: $0.value / 100, old: $0.day < today) } ?? .unknown
-        ready = body?.ready.map { Dial(text: whole($0.value), part: $0.value / 100, old: $0.day < today) } ?? .unknown
+        let now = body?.ready.flatMap { $0.day < today ? nil : $0 }
+        let live = now == nil || live?.day != today ? nil : live
+        ready =
+            body?.ready.map {
+                let value = live?.value ?? $0.value
+                return Dial(text: whole(value), part: value / 100, old: $0.day < today)
+            } ?? .unknown
         // A phone app from before Load ran to 21 sends no top, and its Load runs to 10.
         let top = body?.loadTop ?? 10
         load =
@@ -64,8 +71,8 @@ public struct BodyFace: Equatable, Sendable {
         resting = body?.resting.map { Dial(text: whole($0.value), part: 0, old: $0.day < today) } ?? .unknown
         restingDaily = body?.resting?.daily == true
 
-        let now = body?.ready.flatMap { $0.day < today ? nil : $0 }
-        band = now?.band.flatMap(Band.init)
+        let word = live?.band ?? now?.band
+        band = word.flatMap(Band.init)
         trend = body?.off == true ? nil : now?.trend.map { "7-day HRV \($0)" }
         let far = body.flatMap { $0.off == true || $0.day < today ? nil : $0.warnings } ?? []
         warning = far.isEmpty ? nil : far.map(\.short).joined(separator: ", ")
@@ -73,7 +80,7 @@ public struct BodyFace: Equatable, Sendable {
             if body?.off == true {
                 Block(title: "No scores yet", line: "Connect Apple Health on your iPhone.")
             } else if let now {
-                Block(title: now.band ?? BodyScores.name, line: Self.aim(now.from, now.to))
+                Block(title: word ?? BodyScores.name, line: Self.aim(now.from, now.to))
             } else if let body, body.learning == true, body.day >= today {
                 Block(title: "Learning your usual", line: "\(BodyScores.name) needs more nights.")
             } else if let body, body.day >= today, body.sleep == nil, body.ready == nil, body.load == nil {
@@ -112,11 +119,15 @@ public struct BodyFace: Equatable, Sendable {
         return "Aim for Load \(short(from)) to \(short(to))"
     }
 
-    /// The one line beside the time. It has no band word and no colour. The face draws it, so it cannot be dimmed: an
-    /// old number is two dashes there, or it would be read as today's.
-    public var line: String {
+    /// The one line beside the time. It has no colour. The face draws it, so it cannot be dimmed: an old number is two
+    /// dashes there, or it would be read as today's.
+    public var line: String { line(band?.rawValue) }
+    /// Without the band word, for a face with less room.
+    public var shortLine: String { line(nil) }
+
+    private func line(_ word: String?) -> String {
         func now(_ dial: Dial) -> String { dial.old ? Dial.unknown.text : dial.text }
-        return "\(BodyScores.name) \(now(ready)) · LOAD \(now(load))"
+        return "\(BodyScores.name) \([now(ready), word].compactMap { $0 }.joined(separator: ", ")) · LOAD \(now(load))"
     }
 
     /// Sleep or Load under the range in the rectangle. Each has its own day, so each is dimmed by itself.
@@ -156,8 +167,12 @@ public struct BodyFace: Equatable, Sendable {
     }
 
     /// Now, and the next midnight, when today's scores become old. It only reads the folder.
-    public static func timeline(folder: URL?, now: Date = .now, timeZone: TimeZone = .current) -> [BodyFace] {
+    public static func timeline(
+        folder: URL?, live: LiveReady? = nil, now: Date = .now, timeZone: TimeZone = .current
+    ) -> [BodyFace] {
         let body = folder.flatMap { try? WatchStore(folder: $0, now: now, readOnly: true) }?.pack?.body
-        return [now, Day.next(now, timeZone: timeZone)].map { BodyFace(body, at: $0, timeZone: timeZone) }
+        return [now, Day.next(now, timeZone: timeZone)].map {
+            BodyFace(body, live: live, at: $0, timeZone: timeZone)
+        }
     }
 }

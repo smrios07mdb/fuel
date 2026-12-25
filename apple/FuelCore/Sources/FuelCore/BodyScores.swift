@@ -275,7 +275,7 @@ public enum BodyScores {
         return (daily ? past.compactMap(\.restingOfDay) : asleep, daily)
     }
 
-    private static func spread(_ values: [Double], _ least: Int) -> (mean: Double, spread: Double)? {
+    static func spread(_ values: [Double], _ least: Int) -> (mean: Double, spread: Double)? {
         guard values.count >= max(2, least), let mean = mean(values) else { return nil }
         let squares = values.reduce(0) { $0 + ($1 - mean) * ($1 - mean) }
         return (mean, (squares / Double(values.count - 1)).squareRoot())
@@ -436,6 +436,30 @@ public enum BodyScores {
         min((settings.curveScale * log(1 + points / settings.curvePoints) * 10).rounded() / 10, settings.top)
     }
 
+    /// The resting and top heart rate that the Load of day `i` is measured between. `highest` is the top one of each day.
+    static func heartRange(
+        _ i: Int, _ records: [BodyDays.Day], highest: [Double?], age: Double?, _ all: ScoreSettings
+    ) -> (resting: Double, top: Double) {
+        let window = max(0, i - all.usual.days)
+        let byAge = all.load.topHeartAtBirth - all.load.topHeartDropPerYear * (age ?? all.load.ageIfNotSet)
+        return (
+            records[i].resting ?? mean(records[window..<i].compactMap(\.resting)) ?? all.load.restingIfUnknown,
+            highest[window...i].compactMap(\.self).reduce(byAge, max)
+        )
+    }
+
+    /// The Load of one day by itself, between heart rates worked out before: the watch has no other days.
+    static func load(
+        of day: BodyDays.Day, from midnight: Date, resting: Double, top: Double, _ all: ScoreSettings
+    ) -> Double? {
+        var (day, all) = (day, all)
+        day.resting = resting
+        (all.load.topHeartAtBirth, all.load.topHeartDropPerYear) = (top, 0)
+        var rows = [Row(k: day.k)]
+        addLoad(to: &rows, [day], [midnight], TrainingLog(), all)
+        return rows[0].load
+    }
+
     /// Everything is kept as points for a minute since 1970, so two records of one workout count its minutes once.
     private static func addLoad(
         to rows: inout [Row], _ records: [BodyDays.Day], _ dates: [Date], _ log: TrainingLog, _ all: ScoreSettings
@@ -450,14 +474,10 @@ public enum BodyScores {
         var beaten: [Int: Double] = [:]
         // Also the minutes too easy to earn points.
         var measured: Set<Int> = []
-        let byAge = settings.topHeartAtBirth - settings.topHeartDropPerYear * (log.age ?? settings.ageIfNotSet)
         let highest = records.map { $0.heart?.bpm.max() }
         for (i, day) in records.enumerated() {
             guard let heart = day.heart else { continue }
-            let window = max(0, i - all.usual.days)
-            let resting =
-                day.resting ?? mean(records[window..<i].compactMap(\.resting)) ?? settings.restingIfUnknown
-            let top = highest[window...i].compactMap(\.self).reduce(byAge, max)
+            let (resting, top) = heartRange(i, records, highest: highest, age: log.age, all)
             guard top > resting else { continue }
             let midnight = minute(dates[i].timeIntervalSince1970 * 1000)
             func add(_ at: Int, _ bpm: Double) {

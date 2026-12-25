@@ -23,6 +23,11 @@ final class WatchModel: NSObject {
     private(set) var hrv = HRVLog.kept(in: HRVReader.folder)
     @ObservationIgnored private let reader = HRVReader()
     @ObservationIgnored private var following = false
+    /// ATP as it stands now, from the watch's own Health. Nil with no morning ATP.
+    private(set) var ready: LiveReady?
+    @ObservationIgnored private let liveReader = LiveReader()
+    /// Whether a workout was under way when last looked at.
+    @ObservationIgnored private var training = false
 
     /// Reading this redraws the view after each change.
     var watch: WatchStore? {
@@ -41,13 +46,17 @@ final class WatchModel: NSObject {
         store = try? WatchStore(folder: folder)
         workouts = store.map { WorkoutStore(watch: $0, folder: folder) }
         super.init()
+        ready = LiveReader.kept(store?.pack?.body)
         live.stateChanged = { [weak self] in self?.followWorkout() }
         if let store { sender = WatchSender(store: store, transport: SystemQueue()) }
         // Also when the system starts the app again in the middle of a workout.
         if workouts?.session?.start == nil { live.endLeftover() }
         followWorkout()
         // At each start: Health may have started the app for a new reading.
-        Task { await readHRV() }
+        Task {
+            await readHRV()
+            await readReady()
+        }
         guard WCSession.isSupported() else { return }
         WCSession.default.delegate = self
         WCSession.default.activate()
@@ -71,6 +80,9 @@ final class WatchModel: NSObject {
     /// Keeps the Health session and the tap at the end of the rest in step with the workout.
     func followWorkout() {
         let session = workouts?.session
+        // The workout just ended: the watch face shows at once what it cost.
+        if training && session?.start == nil { Task { await readReady(atOnce: true) } }
+        training = session?.start != nil
         if let session, let start = session.start {
             live.begin(WorkoutStore.healthID(session), start: Date(timeIntervalSince1970: Double(start) / 1000))
         }
@@ -104,10 +116,19 @@ final class WatchModel: NSObject {
         WidgetCenter.shared.reloadTimelines(ofKind: FaceNumbers.kind)
     }
 
-    /// The Body screen is open. The face part cannot ask, so this is also what lets it read.
-    func askForHRV() async {
-        if await !reader.asked() { await reader.ask() }
+    /// The Body screen is open. The face parts cannot ask, so this is also what lets them read.
+    func askForHealth() async {
+        await reader.ask()
         await readHRV()
+        await readReady()
+    }
+
+    /// Reads what moves ATP through the day, and has the watch face drawn again when the number changed.
+    func readReady(atOnce: Bool = false) async {
+        let latest = await liveReader.latest(store?.pack?.body, atOnce: atOnce)
+        guard latest?.value != ready?.value || latest?.day != ready?.day || atOnce else { return }
+        ready = latest
+        WidgetCenter.shared.reloadTimelines(ofKind: BodyFace.readyKind)
     }
 
     /// Reads the newest heart rate variability, and follows new readings once he has been asked.
@@ -150,6 +171,8 @@ final class WatchModel: NSObject {
                 endedByPack += 1
             }
             if store?.pack?.body != before {
+                ready = LiveReader.kept(store?.pack?.body)
+                Task { await readReady() }
                 for kind in [BodyFace.readyKind, BodyFace.loadKind, HRVFace.kind] {
                     WidgetCenter.shared.reloadTimelines(ofKind: kind)
                 }

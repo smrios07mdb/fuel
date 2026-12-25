@@ -36,16 +36,22 @@ final class HRVReader: Sendable {
         }
     }
 
-    /// Whether he has been asked. Health does not say what he answered.
+    /// Whether he has been asked for this. Health does not say what he answered.
     func asked() async -> Bool {
-        guard HKHealthStore.isHealthDataAvailable(), let type = Self.type else { return false }
-        return (try? await store.statusForAuthorizationRequest(toShare: [], read: [type])) == .unnecessary
+        guard let type = Self.type else { return false }
+        return await asked([type])
     }
 
-    /// Only the app may ask, and only from the screen.
+    private func asked(_ types: Set<HKObjectType>) async -> Bool {
+        guard HKHealthStore.isHealthDataAvailable() else { return false }
+        return (try? await store.statusForAuthorizationRequest(toShare: [], read: types)) == .unnecessary
+    }
+
+    /// Asks for all the Body screen reads, in one question. Only the app may ask, and only from the screen.
     func ask() async {
-        guard HKHealthStore.isHealthDataAvailable(), let type = Self.type else { return }
-        try? await store.requestAuthorization(toShare: [], read: [type])
+        let types = LiveReader.types.union(Self.type.map { [$0] } ?? [])
+        guard HKHealthStore.isHealthDataAvailable(), await !asked(types) else { return }
+        try? await store.requestAuthorization(toShare: [], read: types)
     }
 
     /// Calls `changed` for each new reading, also when the app has to be started for it. Health does that once an hour
