@@ -3451,9 +3451,9 @@ test('a later pick on the watch wins over the iPhone’s, and goes back to the w
   assert.deepEqual(pickOf(watchApp(phone, app.localStorage)), { choice: 'muscle', at: 2000 }, 'it is saved');
 });
 
-test('an older pick that arrives late changes nothing and is still confirmed', async () => {
+test('an older pick that arrives late changes nothing and is still confirmed', () => {
   const phone = phoneInbox(), app = watchApp(phone);
-  await app.tap('loadPick', { v: 'bundle' });
+  app.run("S.settings.loadLook={choice:'bundle',at:Date.now()};save()");
   const mine = pickOf(app);
   // such as the one-time send of a look picked long ago, to an iPhone with a newer pick
   arrive(app, phone, lookEntry('look1000', 'muscle', 1000));
