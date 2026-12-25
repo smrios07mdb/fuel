@@ -20,7 +20,7 @@ Changing any of these strands data that is already on the phone or watch. This i
 | Data folder on the phone and watch | `Fuel` | `fuel.json` and the waiting entries are in it |
 | Watch face part kind | `FuelFace` | a new kind drops the part already on the watch face |
 | Watch face part kinds for Body | `FuelHRV`, `FuelReady`, `FuelLoad` | same, from the first build that has them |
-| iPhone widget kinds | `FuelPhoneBody`, `FuelPhoneBodyFood`, `FuelPhoneLarge`, `FuelPhoneReady`, `FuelPhoneFood`, `FuelPhoneLock` | a new kind drops the widget already on the Home Screen or lock screen |
+| iPhone widget kinds | `FuelPhoneBody`, `FuelPhoneBodyFood`, `FuelPhoneLarge`, `FuelPhoneReady`, `FuelPhoneFood`, `FuelPhoneLock`, `FuelPhoneLoad` | a new kind drops the widget already on the Home Screen or lock screen |
 | Load look on the watch | `load-look.txt`, `load-look.sent` | the first is the pick the face part reads. Without the second the next start sends that pick again, dated later, and it could beat a newer one on the iPhone |
 | Apple's scores on the phone | `Apple/scores.json` | in the data folder. They are typed by hand and are nowhere else |
 | Live ATP records on the phone | `ATP/live.json` | in the data folder. `apple/why-atp.mjs` on the Mac reads it there, also from an older app |
@@ -74,7 +74,7 @@ The aim is `from` and `to` of `body.ready` ("Body in the pack" below). They have
 - A pack with no `loadTop` is from an older iPhone app, and its `from` and `to` run to 10.
 
 ### The Load look
-**This choice is going away.** On Dec 25, 2026 Sergio chose one drawing for Load, the heart (`docs/today-health.md`, "Load is a heart"). The rules under "Until then" hold for a part until the heart is built there. After that, these do. The page has the heart, so these hold on it; the widgets and the watch do not have it yet.
+**This choice is going away.** On Dec 25, 2026 Sergio chose one drawing for Load, the heart (`docs/today-health.md`, "Load is a heart"). The page and the iPhone widgets have the heart, so these hold on them. The watch draws the heart too, but still has its setting and its files: "Until then" holds there.
 
 - **A saved pick is never an error.** The page opens data, a snapshot or a backup with any `loadLook` in its settings: a known word, an unknown one, or something damaged. It ignores it, drops it, and writes none in a new backup.
 - New packs and new copies for the widgets have no `loadLook`. A new watch app and new widgets ignore one from an older iPhone app. An older watch app that gets a pack without it goes on with its own choice.
@@ -83,7 +83,7 @@ The aim is `from` and `to` of `body.ready` ("Body in the pack" below). They have
 
 **Until then:**
 
-One choice for its widgets and the watch (`docs/today-health.md`, "Load has three looks"). The page no longer keeps a pick or sends one, so the large iPhone widget shows the look of the day, and a watch goes on with its own. An older iPhone app still does as below: the large iPhone widget draws Load by its pick, and the watch reads it and sends its own. The watch's part is in `LoadLookSync.swift`.
+The watch still has one choice for itself (`docs/today-health.md`, "Load has three looks"), though nothing is drawn from it any more. The page no longer keeps a pick or sends one, so a watch goes on with its own. An older iPhone app still does as below, and the watch reads its pick and sends its own. The watch's part is in `LoadLookSync.swift`.
 
 - The page keeps it in its settings as `loadLook: {choice, at}`: `choice` is "daily", "muscle", "pulse" or "bundle", the words `LoadChoice` has, and `at` is when it was picked, milliseconds since 1970. Until a pick there is none, which means "daily".
 - Every pack carries it, as `loadLook: {choice, at}`, or `{choice: "daily"}` without a pick. A side that does not know the word takes "daily". A pack without the field is from an older iPhone app: the watch goes on with its own.
@@ -91,7 +91,7 @@ One choice for its widgets and the watch (`docs/today-health.md`, "Load has thre
 - **The later pick wins**, by `at`. The page passes over an entry that is older than its own pick, and confirms it. It has no undo: another pick changes it. A pick on the watch is given a later `at` than the one it replaces, the pack's or a waiting one, also when the watch's clock is behind.
 - The watch shows its newest waiting pick, else the pack's. It writes the result to `load-look.txt`, which the face part reads, and has the face drawn again when it changed. So a pick shows on the wrist at once, with the phone away too.
 - A look picked on the watch before this was built is in `load-look.txt` and nowhere else. The first start of the new watch app sends it once as an entry, unless it is "daily". Else the first pack would undo it. This entry's `at` is when `load-look.txt` was last written, its modification date, and `day` is that date's. It is never the time of sending: that would beat a newer pick on the iPhone. The app reads the date before it writes the file for the first time. `load-look.sent` then says that this is done. A pick made on the watch also writes it.
-- The look of the day under "daily" does not travel. Each side works it out from its own date, by the same rule, and one list of dates tests the page and FuelCore.
+- The look of the day under "daily" does not travel. Each side works it out from its own date, by the same rule.
 
 ### Body in the pack
 The scores are worked out in Swift from the readings on the phone, so the app adds `body` to the page's pack before it sends it. `PackBody.swift` makes it. A field that is not known is left out, never zero.
@@ -138,7 +138,7 @@ The iPhone widgets are a part of their own and cannot open the phone app's folde
 - While Apple Health is not connected the scores are taken out of the file at once. After a restart in the background the app does not know yet whether it is, so the file keeps the last answer in `scores`.
 - It can be read while the phone is locked, once it has been unlocked since it was started, because the lock screen shows it. The readings themselves stay closed. It is left out of the phone's backup.
 - A file the widget cannot read counts as none, and the widget says "Open mTOR".
-- `loadLook` in the file is the choice of the Load look, from the page's pack. Left out, or a word the widget does not know, means "daily".
+- A file from an older app has `loadLook`, the pick of a Load look. It is passed over, and no new file has one.
 
 ## Entry
 ```

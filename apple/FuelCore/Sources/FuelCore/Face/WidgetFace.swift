@@ -11,6 +11,7 @@ public struct WidgetFace: Equatable, Sendable {
         case ready = "FuelPhoneReady"
         case food = "FuelPhoneFood"
         case lock = "FuelPhoneLock"
+        case load = "FuelPhoneLoad"
     }
 
     /// What a tap opens. The page's own address is `fuel://app/`.
@@ -88,13 +89,10 @@ public struct WidgetFace: Equatable, Sendable {
     public let noScore: String
     /// Nil with no targets saved.
     public let kcal, protein: Amount?
-    /// How Load is drawn on the day of `date`: the look picked in Settings, or the day's own.
-    public let loadLook: LoadLook
 
     public init(_ record: WidgetRecord?, at date: Date, timeZone: TimeZone = .current) {
         let today = Day.name(date, timeZone: timeZone)
         self.date = date
-        loadLook = (record?.loadLook.flatMap(LoadChoice.init) ?? .daily).look(on: date, timeZone: timeZone)
         let kept = record?.body
         // A clock set back, or a flight west, leaves a day that is still ahead. It is not old.
         let body = kept.flatMap { $0.day < today ? nil : $0 }
@@ -105,7 +103,11 @@ public struct WidgetFace: Equatable, Sendable {
         ready =
             kept?.ready.map { .init(text: whole($0), part: $0 / 100, old: body == nil) } ?? .unknown
         sleep = dial(body?.sleep, top: 100, whole)
-        load = dial(body?.load, top: body?.loadTop ?? 21, tenth)
+        // The Load and the ends of its aim are as they show, with one decimal: a Load of 14.5 on screen is not over an
+        // aim that ends there.
+        func shown(_ load: Double) -> Double { (load * 10).rounded() / 10 }
+        let value = body?.load.map(shown)
+        load = dial(value, top: body?.loadTop ?? 21, tenth)
         band = body?.ready == nil ? nil : body?.band.flatMap(BodyFace.Band.init)
 
         asleep = body?.asleep.map { Reading(text: Self.hours($0), unit: "h") } ?? .unknown
@@ -122,9 +124,8 @@ public struct WidgetFace: Equatable, Sendable {
         breathingChip = Self.chip(body?.breathing, tenth)
         burnChip = Self.chip(body?.burn, whole)
 
-        // As shown, so that a Load of 14.5 on screen is not over an aim that ends there.
-        let value = body?.load.map { ($0 * 10).rounded() / 10 }
-        let ends: (from: Double, to: Double)? = band == nil ? nil : body?.to.map { (max(body?.from ?? 0, 0), $0) }
+        let ends: (from: Double, to: Double)? =
+            band == nil ? nil : body?.to.map { (shown(max(body?.from ?? 0, 0)), shown($0)) }
         if let ends, let top = body?.loadTop, ends.from <= ends.to, top > 0 {
             aim = "aim \(Self.short(ends.from))–\(Self.short(ends.to))"
             aimPart = min(ends.from / top, 1)...min(ends.to / top, 1)
@@ -169,16 +170,10 @@ public struct WidgetFace: Equatable, Sendable {
         protein = target.map { Amount(target: $0.p, eaten: eaten.p) }
     }
 
-    /// The midnights that are given ahead, so that the Load look goes on changing when iOS is late with a new
-    /// timeline.
-    static let midnights = 7
-
-    /// Now, then each of the next midnights. It only reads the folder.
+    /// Now, and the next midnight, when today's scores become old and the food starts again. It only reads the folder.
     public static func timeline(folder: URL?, now: Date = .now, timeZone: TimeZone = .current) -> [WidgetFace] {
         let record = folder.flatMap(WidgetRecord.kept)
-        var dates = [now]
-        for _ in 0..<midnights { dates.append(Day.next(dates[dates.count - 1], timeZone: timeZone)) }
-        return dates.map { WidgetFace(record, at: $0, timeZone: timeZone) }
+        return [now, Day.next(now, timeZone: timeZone)].map { WidgetFace(record, at: $0, timeZone: timeZone) }
     }
 
     /// The protein beads that are filled. All of them only when the target is met.
@@ -210,6 +205,10 @@ public struct WidgetFace: Equatable, Sendable {
     public var readyWords: String {
         band.map { "\(BodyScores.name), \(ready.text) of 100, \($0.rawValue)" } ?? Self.open
     }
+
+    /// Read out in place of the Load circle: the words of the watch's round Load part. With no score of today, what
+    /// the other widgets say then.
+    public var loadCircleWords: String { load == .unknown ? Self.open : "Load \(load.text)" }
 
     /// ATP and Load, read out in place of a drawing.
     public var scoreWords: String {

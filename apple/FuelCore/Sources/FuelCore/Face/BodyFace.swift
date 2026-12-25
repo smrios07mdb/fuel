@@ -75,8 +75,11 @@ public struct BodyFace: Equatable, Sendable {
             } ?? .unknown
         // A phone app from before Load ran to 21 sends no top, and its Load runs to 10.
         let top = body?.loadTop ?? 10
+        // The Load and the ends of its aim are as they show, with one decimal, so that a drawing compares what is read.
+        func shown(_ value: Double) -> Double { Double(Self.one(value)) ?? value }
         load =
-            body?.load.map { Dial(text: Self.one($0.value), part: $0.value / top, old: $0.day < today) } ?? .unknown
+            body?.load.map { Dial(text: Self.one($0.value), part: shown($0.value) / top, old: $0.day < today) }
+            ?? .unknown
         resting = body?.resting.map { Dial(text: whole($0.value), part: 0, old: $0.day < today) } ?? .unknown
         restingDaily = body?.resting?.daily == true
 
@@ -88,8 +91,8 @@ public struct BodyFace: Equatable, Sendable {
         // With no low end the range starts at nothing, as the words "under 8" do.
         loadAim = now?.to.flatMap { to in
             guard top > 0 else { return nil }
-            let low = min(max((now?.from ?? 0) / top, 0), 1)
-            return low...min(max(to / top, low), 1)
+            let low = min(max(shown(now?.from ?? 0) / top, 0), 1)
+            return low...min(max(shown(to) / top, low), 1)
         }
         loadSays = load == .unknown || load.old ? nil : "Load \(load.text)."
         aimSays =

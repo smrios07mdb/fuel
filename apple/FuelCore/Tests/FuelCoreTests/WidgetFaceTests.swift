@@ -212,60 +212,50 @@ private func temporary() -> URL { .temporaryDirectory.appending(path: "widget-\(
         #expect(face(body(), done).line == "Good to go.")
     }
 
-    @Test func theLoadLookComesFromThePagesPack() throws {
-        var pack = try pack()
-        var record = WidgetRecord()
-        pack.loadLook = .init(choice: "bundle")
-        record.take(pack: try JSONEncoder().encode(pack), scores: true)
-        #expect(record.loadLook == "bundle")
-        // A pack that does not read leaves the last one.
-        record.take(pack: Data("{".utf8), scores: true)
-        #expect(record.loadLook == "bundle")
-        // As the page writes a pick, with its time.
-        var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(pack)) as? [String: Any])
-        json["loadLook"] = ["choice": "daily", "at": 1_900_000_000_000]
-        record.take(pack: try JSONSerialization.data(withJSONObject: json), scores: true)
-        #expect(record.loadLook == "daily")
-        // An older app sends none.
-        pack.loadLook = nil
-        record.take(pack: try JSONEncoder().encode(pack), scores: true)
-        #expect(record.loadLook == nil)
-    }
-
-    /// The day's look is the one of the face's own day, so the entry given for midnight already has the next one.
-    @Test func theLookOfTheDayChangesAtMidnight() {
-        for (kept, looks) in [
-            (nil, nil), ("daily", nil), ("something new", nil), ("muscle", [LoadLook.muscle]),
-            ("pulse", [.pulse]), ("bundle", [.bundle]),
-        ] as [(String?, [LoadLook]?)] {
-            let record = WidgetRecord(scores: true, body: body(), food: food(), loadLook: kept)
-            let dates = [noon, calendar.date(bySettingHour: 23, minute: 59, second: 0, of: noon)!]
-                + (1...3).map { calendar.date(byAdding: .day, value: $0, to: calendar.startOfDay(for: noon))! }
-            let shown = dates.map { WidgetFace(record, at: $0, timeZone: zone).loadLook }
-            if let looks {
-                #expect(shown == Array(repeating: looks[0], count: 5), "\(kept ?? "nil")")
-            } else {
-                #expect(shown == dates.map { LoadLook.daily($0, timeZone: zone) }, "\(kept ?? "nil")")
-                #expect(shown[0] == shown[1] && Set(shown.dropFirst(2)).count == 3)
-            }
-        }
-    }
-
-    /// A file written before there was a Load look.
-    @Test func anOlderFileStillReads() throws {
+    /// The Load look is gone: nothing of it is written, and a file of an older app, which has it, still reads.
+    @Test func anOlderFileWithALoadLookStillReads() throws {
         let folder = temporary()
         defer { try? FileManager.default.removeItem(at: folder) }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let older = """
-            {"scores":true,"body":{"day":"\(today)","loadTop":21,"ready":72,"band":"Go","load":4.2,"sleep":84},
-             "food":{"day":"\(today)","training":false,"rest":{"kcal":2600,"p":190},"train":{"kcal":2900,"p":200},
-             "eaten":{"kcal":1640,"p":150}}}
-            """
-        try Data(older.utf8).write(to: WidgetRecord.file(folder))
-        let record = try #require(WidgetRecord.kept(in: folder))
-        #expect(record.loadLook == nil && record.body?.load == 4.2 && record.food?.eaten.kcal == 1640)
-        let face = WidgetFace(record, at: noon, timeZone: zone)
-        #expect(face.loadLook == LoadLook.daily(noon, timeZone: zone))
+        for look in ["", #""loadLook":"bundle","#, #""loadLook":"something new","#] {
+            let older = """
+                {"scores":true,\(look)"body":{"day":"\(today)","loadTop":21,"ready":72,"band":"Go","load":4.2,"sleep":84},
+                 "food":{"day":"\(today)","training":false,"rest":{"kcal":2600,"p":190},"train":{"kcal":2900,"p":200},
+                 "eaten":{"kcal":1640,"p":150}}}
+                """
+            try Data(older.utf8).write(to: WidgetRecord.file(folder))
+            let record = try #require(WidgetRecord.kept(in: folder))
+            #expect(record.body?.load == 4.2 && record.food?.eaten.kcal == 1640, "\(look)")
+            #expect(face(record.body, record.food).load.text == "4.2")
+        }
+    }
+
+    @Test func noLoadLookIsWritten() throws {
+        var pack = try pack()
+        pack.loadLook = .init(choice: "bundle")
+        var record = WidgetRecord()
+        record.take(pack: try JSONEncoder().encode(pack), scores: true)
+        let written = String(decoding: try JSONEncoder().encode(record), as: UTF8.self)
+        #expect(!written.contains("loadLook") && written.contains("food"))
+    }
+
+    /// The circle says what the watch's round Load part says, and "Open mTOR" with no score or an old one.
+    @Test func theLoadCircleIsReadAsTheWatchsPartIs() {
+        var sent = PackBody(day: today)
+        sent.load = .init(day: today, value: 4.2)
+        sent.loadTop = 21
+        #expect(face().loadCircleWords == BodyFace(sent, at: noon, timeZone: zone).loadWords)
+        #expect(face().loadCircleWords == "Load 4.2")
+        #expect(face(at: tomorrow).loadCircleWords == "Open mTOR")
+        #expect(face(body(load: nil)).loadCircleWords == "Open mTOR")
+        #expect(WidgetFace(nil, at: noon, timeZone: zone).loadCircleWords == "Open mTOR")
+    }
+
+    /// The line and Tor read the Load as the heart does.
+    @Test func aLoadThatShowsAsTheTopOfTheAimIsOnAim() {
+        let shown = face(body(load: 14.54))
+        #expect(shown.load.text == "14.5" && shown.line == "Load is on aim." && shown.mood == .proud)
+        #expect(LoadDrawing(shown).over == nil)
     }
 
     @Test func turningShowBodyOnAsksForTheScoresAtOnce() throws {
@@ -307,12 +297,12 @@ private func temporary() -> URL { .temporaryDirectory.appending(path: "widget-\(
         let folder = temporary()
         defer { try? FileManager.default.removeItem(at: folder) }
         #expect(WidgetRecord.kept(in: folder) == nil)
-        let record = WidgetRecord(scores: true, body: body(), food: food(), loadLook: "pulse")
+        let record = WidgetRecord(scores: true, body: body(), food: food())
         try record.keep(in: folder)
         #expect(WidgetRecord.kept(in: folder) == record)
 
         let faces = WidgetFace.timeline(folder: folder, now: noon, timeZone: zone)
-        #expect(faces.map(\.ready.old) == [false] + Array(repeating: true, count: 7))
+        #expect(faces.map(\.ready.old) == [false, true])
         #expect(faces[1].date == calendar.date(from: DateComponents(year: 2030, month: 6, day: 21)))
 
         try Data("{".utf8).write(to: WidgetRecord.file(folder))

@@ -145,10 +145,10 @@ private struct LookRows: View {
         } label: {
             HStack(spacing: 8) {
                 // "Change every day" is all three, so it has none.
-                if let drawn = LoadLook(rawValue: choice.rawValue) {
+                if choice != .daily {
                     // The chosen row's stands on white, as in Light: on lime the pink and a white number cannot be read.
                     let ground: DrawingGround = isChosen || look == .light ? .light : .black
-                    LoadPart(drawing: .sample, look: drawn, ground: ground, ringed: ground == .light)
+                    LoadPart(drawing: .sample, ground: ground)
                         .frame(width: 28, height: 28)
                         .background(isChosen ? Color.white : .clear, in: RoundedRectangle(cornerRadius: 8).inset(by: -3))
                         .accessibilityHidden(true)

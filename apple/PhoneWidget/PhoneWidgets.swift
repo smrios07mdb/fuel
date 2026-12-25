@@ -16,6 +16,7 @@ struct PhoneWidgets: WidgetBundle {
         ReadyWidget()
         FoodWidget()
         LockWidget()
+        LoadCircleWidget()
     }
 }
 
@@ -29,8 +30,8 @@ struct FaceProvider: TimelineProvider {
 
     func getSnapshot(in context: Context, completion: @escaping (FaceEntry) -> Void) { completion(entries()[0]) }
 
-    /// Now and the midnights ahead. At one the scores become old, the food starts again and the Load look changes. A
-    /// new timeline is asked for at the first.
+    /// Now and the next midnight, when the scores become old and the food starts again. A new timeline is asked for
+    /// then.
     func getTimeline(in context: Context, completion: @escaping (Timeline<FaceEntry>) -> Void) {
         let entries = entries()
         completion(Timeline(entries: entries, policy: .after(entries[1].date)))
@@ -127,6 +128,24 @@ struct LockWidget: Widget {
         .configurationDisplayName("ATP")
         .description("ATP and Load on the lock screen.")
         .supportedFamilies([.accessoryInline, .accessoryRectangular, .accessoryCircular])
+        .contentMarginsDisabled()
+    }
+}
+
+/// Load beside Tor on the lock screen. It is a widget of its own, so that the two circles can stand side by side.
+struct LoadCircleWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: WidgetFace.Kind.load.rawValue, provider: FaceProvider()) { entry in
+            ZStack {
+                AccessoryWidgetBackground()
+                LoadCircleView(face: entry.face)
+            }
+            .containerBackground(.clear, for: .widget)
+            .widgetURL(WidgetFace.Link.today.url)
+        }
+        .configurationDisplayName("Load")
+        .description("Today’s Load and your aim on the lock screen.")
+        .supportedFamilies([.accessoryCircular])
         .contentMarginsDisabled()
     }
 }
