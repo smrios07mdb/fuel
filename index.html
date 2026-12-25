@@ -1134,8 +1134,8 @@ function addSlot(){
 }
 function kcalByFood(days){const from=addDays(today(),-days+1),m={};for(const k of Object.keys(S.log))if(k>=from)for(const e of entries(k))m[e.foodId]=(m[e.foodId]||0)+e.kcal;return m}
 function genericFoods(){const m=kcalByFood(30);return S.foods.filter(isEst).sort((a,b)=>(m[b.id]||0)-(m[a.id]||0)||a.name.localeCompare(b.name))}
-function relog(f){ // push corrected macros into past entries (usual days recompute when logged)
-  let n=0;const fix=e=>{if(e.foodId!==f.id)return;e.name=f.name;e.kcal=f.kcal*e.g/100;e.p=f.p*e.g/100;e.c=f.c*e.g/100;e.f=f.f*e.g/100;delete e.from;n++};
+function relog(f,nameOnly){ // push a corrected ingredient into past entries (usual days recompute when logged). nameOnly: their numbers stay as logged
+  let n=0;const fix=e=>{if(e.foodId!==f.id)return;e.name=f.name;n++;if(nameOnly)return;e.kcal=f.kcal*e.g/100;e.p=f.p*e.g/100;e.c=f.c*e.g/100;e.f=f.f*e.g/100;delete e.from};
   for(const k of Object.keys(S.log))entries(k).forEach(fix);
   return n;
 }
@@ -1623,7 +1623,7 @@ async function keepCopy(rec){
    with the snapshots. Publishing the site fills BUILD in (.github/workflows/site.sh). It is empty in the iPhone app,
    which keeps its data in files, so no copy is made there. The app gives its own version in window.fuelApp. OPENED is the version that
    last opened on this phone: it is written only once the copy is safe, so a copy that failed is tried again */
-const BUILD={version:'151',published:'2026-12-25T22:43:13Z'};
+const BUILD={version:'152',published:'2026-12-25T23:10:20Z'};
 const OPENED='fuel.opened', SNAP_UPDATE=5;
 const isUpdate=x=>x.k.startsWith('update-');
 const updateWhy=()=>'before the update to version '+BUILD.version;
@@ -5124,11 +5124,12 @@ const A={
     const per=num($('#fper').value);if(per<=0)return toast('Enter how many grams the values are for, like 100.');
     const sc=id=>Math.round(num($(id).value)*1000/per)/10;
     const v={name,kcal:sc('#fk'),p:sc('#fp'),c:sc('#fc'),f:sc('#ff')};
+    let f=ctx.food.id&&food(ctx.food.id);
+    const newNums=f&&['kcal','p','c','f'].some(x=>Math.round(f[x]*1000/100)/10!==v[x]); // against what the sheet showed, rounded as sc rounds it
     if(!v.kcal&&(v.p||v.c||v.f))v.kcal=r0(4*v.p+4*v.c+9*v.f);
     const sl=$('#fsl').value.trim(),sg=num($('#fsg').value);v.serving=sl&&sg>0?{label:sl,g:sg}:null;
-    let f=ctx.food.id&&food(ctx.food.id);
     const back=f?keep():null;let fixed=0;
-    if(f){const ch=['name','kcal','p','c','f'].some(x=>f[x]!==v[x]),past=$('#fpast').value==='1';Object.assign(f,v);if(isEst(f))f.src='label';if(ch&&past)fixed=relog(f);if(ch)recalcRecipes()}
+    if(f){const renamed=f.name!==name,past=$('#fpast').value==='1';Object.assign(f,newNums?v:{name,serving:v.serving});if(isEst(f))f.src='label';if((renamed||newNums)&&past)fixed=relog(f,!newNums);if(newNums)recalcRecipes()}
     else{f=Object.assign({id:uid(),src:'manual'},v);S.foods.push(f)}
     save();if(ctx.food.ret==='pick')openAmount(f);else{closeSheet();render();if(back)done('Ingredient saved'+(fixed?' · updated '+fixed+' past entr'+(fixed>1?'ies':'y'):''),back)}
   },
