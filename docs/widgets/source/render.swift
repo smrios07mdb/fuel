@@ -46,6 +46,13 @@ private let wide = face(
         ($0.hrv, $0.burn) = (.init(112, diff: -14, tone: "look"), .init(4710, diff: 1070))
     }, food(10, 0))
 
+/// The widest numbers beside Tor's arms: Load inside an aim of two long ends.
+private let wideFlexed = face(
+    body(100, "Go", 12.2, 10.5, 12.5) {
+        ($0.sleep, $0.asleep) = (100, 10.8 * 3600)
+        ($0.hrv, $0.burn) = (.init(112, diff: -14, tone: "look"), .init(4710, diff: 1070))
+    }, food(10, 0))
+
 private struct Shown<Content: View, Ground: View>: View {
     let name: String
     let size: CGSize
@@ -73,6 +80,7 @@ private struct Shown<Content: View, Ground: View>: View {
 private let medium = (CGSize(width: 321, height: 148), CGSize(width: 364, height: 170))
 private let small = (CGSize(width: 148, height: 148), CGSize(width: 170, height: 170))
 private let large = (CGSize(width: 321, height: 324), CGSize(width: 364, height: 382))
+private let largeBox = CGSize(width: 172, height: 76)
 
 private func m(_ name: String, _ face: WidgetFace, food: Bool = false, _ size: CGSize = medium.0, one: Bool = false)
     -> some View
@@ -90,15 +98,16 @@ private func f(_ name: String, _ face: WidgetFace, _ size: CGSize = small.0, dar
 {
     Shown(name: name, size: size, dark: dark, oneColour: one) { SmallFoodView(face: face) } ground: { PaperGround() }
 }
-private func lock(_ name: String, _ face: WidgetFace) -> some View {
+private func lock(_ name: String, _ face: WidgetFace, box: CGSize = CGSize(width: 153, height: 68)) -> some View {
     VStack(alignment: .leading, spacing: 8) {
         Text(name).font(Type.sans(14, .bold)).foregroundStyle(Color.ink)
         VStack(alignment: .leading, spacing: 10) {
             Text(face.lockLine).font(Type.sans(16, .bold)).foregroundStyle(.white)
             HStack(spacing: 10) {
-                LockBoxView(face: face).frame(width: 153, height: 68)
+                LockBoxView(face: face).frame(width: box.width, height: box.height)
                     .background(.white.opacity(0.2), in: RoundedRectangle(cornerRadius: 16))
-                LockCircleView(face: face).frame(width: 68, height: 68).background(.white.opacity(0.2), in: Circle())
+                LockCircleView(face: face).frame(width: box.height, height: box.height)
+                    .background(.white.opacity(0.2), in: Circle())
             }
         }
         .padding(14).background(Color.ink, in: RoundedRectangle(cornerRadius: 20))
@@ -127,6 +136,7 @@ private func lock(_ name: String, _ face: WidgetFace) -> some View {
             HStack(spacing: 24) { m("Rest", rest); m("Old score", old); m("No score yet", none) }
             HStack(spacing: 24) { m("B. Body and food", go, food: true); m("Over kcal, protein met", over, food: true); m("Nothing saved", nothing, food: true) }
             HStack(spacing: 24) { m("No targets", noTargets, food: true); m("Widest numbers, A", wide); m("Widest numbers, B", wide, food: true) }
+            HStack(spacing: 24) { m("Widest numbers, flexed, A", wideFlexed); m("Widest numbers, flexed, B", wideFlexed, food: true) }
             HStack(alignment: .top, spacing: 24) { m("A, on a larger phone", go, medium.1); m("B, on a larger phone", done, food: true, medium.1) }
         }
         save("large") {
@@ -138,10 +148,12 @@ private func lock(_ name: String, _ face: WidgetFace) -> some View {
             HStack(spacing: 24) { r("Smallest", go); r("Ease off", ease); r("Rest", rest); r("Old score", old); r("No score yet", nothing); r("Show Body off", off); r("Widest", wide) }
             HStack(alignment: .top, spacing: 24) { f("Food left", go, small.1); f("In dark", go, small.1, dark: true); f("Over", over, small.1); f("Over, dark", over, small.1, dark: true) }
             HStack(spacing: 24) { f("Smallest", go); f("Over", over); f("Widest", wide); f("New day", old); f("No targets", nothing); f("Dark", go, dark: true) }
-            HStack(spacing: 24) { lock("Go", go); lock("Ease off", ease); lock("Rest", rest); lock("Old or none", old) }
+            HStack(spacing: 24) { lock("Go", go); lock("Ease off", ease); lock("Rest", rest); lock("Old score", old); lock("No score", none) }
+            HStack(spacing: 24) { lock("Go, a larger phone", go, box: largeBox); lock("Ease off", ease, box: largeBox); lock("Old score", old, box: largeBox) }
         }
         save("one-colour") {
-            HStack(spacing: 24) { m("Body", go, one: true); m("Body and food", ease, food: true, one: true); m("Old score", old, one: true) }
+            HStack(spacing: 24) { m("Body", go, one: true); m("Body and food", ease, food: true, one: true); m("After training", done, one: true) }
+            HStack(spacing: 24) { m("Rest", rest, one: true); m("Old score", old, one: true); m("No score yet", none, one: true) }
             HStack(alignment: .top, spacing: 24) { l("Large", done, large.0, one: true); r("Ready", rest, one: true); f("Food left", go, one: true); f("Over", over, one: true) }
         }
     }

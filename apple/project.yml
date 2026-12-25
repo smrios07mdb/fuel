@@ -61,6 +61,9 @@ targets:
         type: file
       - path: Watch/Look/ScoreDial.swift
         type: file
+      # Tor as the ATP score, which the watch face has too.
+      - path: Widget/TorPart.swift
+        type: file
       - path: ../fonts
         type: folder
         buildPhase: resources

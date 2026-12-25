@@ -59,7 +59,7 @@ private func temporary() -> URL { .temporaryDirectory.appending(path: "widget-\(
         #expect(face.burnChip == .init(way: .up, text: "70", tone: .plain))
         #expect(face.line == "Push day fits.")
         #expect(face.lockLine == "ATP 72, Go · Load 4.2")
-        #expect(face.lockBox == ["ATP 72", "Go", "Load 4.2", "aim 11.5–14.5"])
+        #expect(face.lockBox == ["ATP, Go", "Load 4.2", "aim 11.5–14.5"])
         #expect(face.readyWords == "ATP, 72 of 100, Go")
         #expect(face.scoreWords == "ATP, 72 of 100, Go. Load 4.2, aim 11.5 to 14.5")
     }
@@ -78,7 +78,7 @@ private func temporary() -> URL { .temporaryDirectory.appending(path: "widget-\(
     @Test func eachBandHasItsWordsAndTor() {
         let ease = face(body(48, band: "Ease off", from: 10.5, to: 12.5))
         #expect(ease.band == .easeOff && ease.mood == .awake && ease.line == "Keep it light.")
-        #expect(ease.lockBox == ["ATP 48", "Ease off", "Load 4.2", "aim 10.5–12.5"])
+        #expect(ease.lockBox == ["ATP, Ease off", "Load 4.2", "aim 10.5–12.5"])
         // Rest wins: its aim starts at 0, so any light day is inside it.
         let rest = face(body(31, band: "Rest", load: 2.4, from: 0, to: 10.5))
         #expect(rest.band == .rest && rest.mood == .asleep && rest.line == "Rest today.")

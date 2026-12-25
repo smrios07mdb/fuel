@@ -7,7 +7,7 @@ import WidgetKit
 
 // MARK: Medium
 
-/// Ready in the middle of a cell, with two readings on each side.
+/// Tor in the middle of a cell, as the ATP score, with two readings on each side.
 struct MediumView: View {
     let face: WidgetFace
     /// Kcal and protein on the right, in place of HRV and Burn.
@@ -21,8 +21,8 @@ struct MediumView: View {
                 Membrane(compact: compact)
                 HStack(spacing: compact ? 6 : 8) {
                     column(.leading, left(compact))
-                    MediumReady(face: face, size: compact ? 100 : 112, number: compact ? 30 : 34)
-                        .offset(y: compact ? -3 : -6)
+                    MediumTor(face: face, compact: compact)
+                        .offset(y: compact ? -4 : -7)
                     column(.trailing, right(compact))
                 }
                 // The source counts from inside the edge, which is 2 wide.
@@ -62,33 +62,44 @@ struct MediumView: View {
                 Stat(icon: .burn, name: "Burn", reading: face.burn, right: true, compact: compact)
             )
         }
+        // Tor's raised hand is level with this number, and on the smallest iPhone a thousand or more would reach it.
+        let tight = compact && face.mood == .proud && face.kcalReading.text.count > 4
         return (
-            // With a score there, the words are not under the circle.
+            // With a score there, the words are not under Tor.
             Stat(
                 icon: .kcal, name: "Kcal", reading: face.kcalReading,
-                under: face.kcal == nil && face.band != nil ? WidgetFace.open : nil, right: true, compact: compact),
+                under: face.kcal == nil && face.band != nil ? WidgetFace.open : nil, right: true, compact: compact,
+                number: tight ? 22 : 24),
             Stat(icon: .protein, name: "Protein", reading: face.proteinReading, right: true, compact: compact)
         )
     }
 }
 
-/// The big Ready circle in its nucleus, with Tor looking over it and the sticker on its foot.
-private struct MediumReady: View {
+/// Tor on its nucleus, with the sticker on its foot.
+private struct MediumTor: View {
     let face: WidgetFace
-    let size, number: CGFloat
+    let compact: Bool
 
     var body: some View {
-        ScoreRing(dial: face.ready, unit: "%", fill: face.band?.colour ?? .dim, size: size, line: 11, number: number)
-            .background { Nucleus().padding(EdgeInsets(top: -7, leading: -8, bottom: -5, trailing: -9)) }
-            .overlay(alignment: .topLeading) {
-                TorView(mood: face.mood, width: 44).rotationEffect(.degrees(-14)).offset(x: -12, y: -12)
+        let room: CGFloat = compact ? 100 : 112
+        TorScore(face: face, width: compact ? 90 : 106)
+            .frame(width: room, height: room)
+            .background {
+                Nucleus().padding(
+                    compact
+                        ? EdgeInsets(top: -4, leading: -4, bottom: -2, trailing: -5)
+                        : EdgeInsets(top: -9, leading: -10, bottom: -7, trailing: -11))
             }
             .overlay(alignment: .bottom) {
-                if let band = face.band {
-                    Sticker(band: band).fixedSize().offset(y: 13)
-                } else {
-                    Text(WidgetFace.open).font(Type.sans(14, .bold)).fixedSize().offset(y: 11)
+                Group {
+                    if let band = face.band {
+                        Sticker(band: band)
+                    } else {
+                        Text(WidgetFace.open).font(Type.sans(14, .bold))
+                    }
                 }
+                .fixedSize()
+                .offset(y: compact ? 13 : 15)
             }
     }
 }
@@ -126,9 +137,7 @@ struct LargeView: View {
                     score("Sleep", face.asleep == .unknown ? nil : "\(face.asleep.text) \(face.asleep.unit)") {
                         ScoreRing(dial: face.sleep, unit: unit, fill: .pink, size: size, number: 24)
                     }
-                    score("ATP", face.band?.rawValue) {
-                        ScoreRing(dial: face.ready, unit: unit, fill: face.band?.colour ?? .dim, size: size, number: 24)
-                    }
+                    score("ATP", face.band?.rawValue) { TorScore(face: face, width: 76).frame(height: size) }
                     score("Load", face.aim) {
                         ScoreRing(dial: face.load, fill: .pink, size: size, number: 22, aim: face.aimPart)
                     }
@@ -138,18 +147,17 @@ struct LargeView: View {
                     Text(face.line).display(22).minimumScaleFactor(0.65).row(28)
                     Spacer(minLength: 0)
                     if let band = face.band { Sticker(band: band).fixedSize() }
-                    TorView(mood: face.mood, width: 40)
                 }
-                .padding(.leading, 6)
+                .padding(EdgeInsets(top: 0, leading: 6, bottom: 0, trailing: 8))
             }
             .padding(EdgeInsets(top: compact ? 6 : 10, leading: 16, bottom: compact ? 11 : 14, trailing: 16))
         }
         .foregroundStyle(.white)
     }
 
-    private func score(_ name: String, _ under: String?, _ ring: () -> ScoreRing) -> some View {
+    private func score(_ name: String, _ under: String?, _ drawing: () -> some View) -> some View {
         VStack(spacing: 0) {
-            ring()
+            drawing()
             Text(name).font(Type.sans(16, .bold)).row(19)
             Text(under ?? " ").font(Type.sans(14)).row(17)
         }
@@ -249,24 +257,24 @@ struct SmallReadyView: View {
     var body: some View {
         GeometryReader { box in
             let compact = box.size.height < 165
-            let size: CGFloat = compact ? 84 : 96
             ZStack(alignment: .topLeading) {
                 Organelles()
                 Membrane(compact: compact)
-                ScoreRing(
-                    dial: face.ready, unit: "%", fill: face.band?.colour ?? .dim, size: size,
-                    line: compact ? 9 : 10, number: compact ? 24 : 30, margin: compact ? 7 : 8
-                )
-                .background { Nucleus().padding(EdgeInsets(top: 2, leading: 2, bottom: 3, trailing: 1)) }
-                .offset(x: compact ? 5 : 8, y: compact ? 2 : 4)
-                VStack(spacing: compact ? 4 : 6) {
-                    TorView(mood: face.mood, width: compact ? 38 : 46)
-                    if let band = face.band { Sticker(band: band, small: true).fixedSize() }
+                TorScore(face: face, width: compact ? 68 : 86, arms: false)
+                    .background {
+                        Nucleus().padding(
+                            compact
+                                ? EdgeInsets(top: -3, leading: -4, bottom: -2, trailing: -5)
+                                : EdgeInsets(top: -6, leading: -6, bottom: -5, trailing: -7))
+                    }
+                    .offset(x: compact ? 14 : 15, y: compact ? 12 : 15)
+                if let band = face.band {
+                    Sticker(band: band, small: true).fixedSize()
+                        .frame(width: 56)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        .padding(.trailing, 9)
+                        .padding(.top, compact ? 30 : 36)
                 }
-                .frame(width: compact ? 50 : 56)
-                .frame(maxWidth: .infinity, alignment: .trailing)
-                .padding(.trailing, compact ? 8 : 10)
-                .padding(.top, compact ? 10 : 12)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(face.band == nil ? WidgetFace.open : "ATP").display(22).minimumScaleFactor(0.9).row(23)
                     ForEach(lines, id: \.self) { Text($0).font(Type.sans(14, .medium)).row(16) }
@@ -354,18 +362,21 @@ struct LockBoxView: View {
     let face: WidgetFace
 
     var body: some View {
-        HStack(spacing: 5) {
-            Drawing(
-                pieces: TorDrawing.line(asleep: face.mood == .asleep), box: CGSize(width: 64, height: 60), width: 36)
-            VStack(alignment: .leading, spacing: 0) {
-                ForEach(Array(face.lockBox.enumerated()), id: \.offset) { i, line in
-                    Text(line).font(Type.sans(14, i < 2 ? .bold : .medium)).row(16)
+        GeometryReader { box in
+            // Tor at 56 and the longest line need about 170.
+            let compact = box.size.width < 170
+            HStack(spacing: compact ? 5 : 9) {
+                TorScore(face: face, width: compact ? 46 : 56, arms: false)
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(face.lockBox.enumerated()), id: \.offset) { i, line in
+                        Text(line).font(Type.sans(14, i == 0 ? .bold : .medium)).row(16)
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            Spacer(minLength: 0)
+            .padding(.horizontal, compact ? 6 : 8)
+            .frame(width: box.size.width, height: box.size.height)
         }
-        .padding(.horizontal, 6)
-        .frame(maxHeight: .infinity)
         .environment(\.oneColour, true)
         .foregroundStyle(.white)
         .accessibilityElement(children: .ignore)
@@ -378,27 +389,10 @@ struct LockCircleView: View {
 
     var body: some View {
         GeometryReader { box in
-            let scale = min(box.size.width, box.size.height) / 76
-            let ring = Circle().inset(by: 7 * scale)
-            ZStack {
-                ring.stroke(.white.opacity(0.3), lineWidth: 7 * scale)
-                if face.band != nil {
-                    ring.trim(from: 0, to: face.ready.part)
-                        .stroke(.white, style: StrokeStyle(lineWidth: 7 * scale, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                        .widgetAccentable()
-                    Text(face.ready.text).display(face.ready.text.count > 2 ? 22 : 26).fixedSize()
-                } else {
-                    VStack(spacing: 0) {
-                        ForEach(WidgetFace.open.split(separator: " ").map(String.init), id: \.self) {
-                            Text($0).font(Type.sans(14, .bold)).fixedSize().frame(height: 15)
-                        }
-                    }
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            TorScore(face: face, width: min(box.size.width, box.size.height) * 66 / 76, arms: false)
+                .frame(width: box.size.width, height: box.size.height)
         }
-        .foregroundStyle(.white)
+        .environment(\.oneColour, true)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(face.readyWords)
     }

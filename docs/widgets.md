@@ -6,7 +6,7 @@ His words, the same morning, on the plain widgets in `docs/body/iphone-widgets.p
 
 This file replaces the "iPhone widgets" section of `docs/body.md` and its picture. The scores, the bands and how they are worked out still come from `docs/body.md` and the shared core. Every number in the pictures is made up.
 
-**Tor shows ATP in every widget, in place of the ATP circle.** Sergio chose this on Dec 25, 2026 ("Use Tor everywhere"). `docs/today-health.md`, "Tor is the ATP score", has the rules, and `tor` in `docs/tor-everywhere/source/gen.py` the shapes. It is not built yet. For ATP and Tor the pictures below win over the older ones. The third shows the lock box, small and medium widgets on the smallest iPhone, where Tor is narrower.
+**Tor shows ATP in every widget, in place of the ATP circle.** Sergio chose this on Dec 25, 2026 ("Use Tor everywhere"). `docs/today-health.md`, "Tor is the ATP score", has the rules, and `tor` in `docs/tor-everywhere/source/gen.py` the shapes. `apple/Widget/TorPart.swift` draws Tor for the widgets and the round watch face part. For ATP and Tor the pictures below win over the older ones. The third shows the lock box, small and medium widgets on the smallest iPhone, where Tor is narrower.
 
 ![The widgets with Tor](tor-everywhere/5-widgets.png)
 
