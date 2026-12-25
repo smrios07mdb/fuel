@@ -12,6 +12,8 @@ Every meal, exercise and number in the pictures is made up.
 
 **Tor shows ATP, in place of the ATP circle, on every screen.** Sergio chose this on Dec 25, 2026 at 9:16 AM Eastern ("Use Tor everywhere"), after seeing the pictures in `tor-everywhere/`. "Tor is the ATP score" below has the rules. It is not built yet. The older pictures here still show the circle and the small Tor beside the message.
 
+**Sleep is a mitochondrion, and Load has three looks, in place of their circles.** Sergio chose the mitochondrion on Dec 25, 2026 at 9:58 AM Eastern ("F. The textbook bean"). The ask for Load, "with the 3 options in settings", came the same morning. "Sleep is a mitochondrion" and "Load has three looks" below have the rules. It is not built yet. Every picture made before, the ones with Tor too, still shows the two circles.
+
 ## What this changes in the other design files
 
 Where this file and an older one disagree, this file is right.
@@ -56,7 +58,7 @@ These apply to every screen, old and new.
 
 From top to bottom:
 
-1. **The cell.** The violet card has a slightly uneven wall and a dotted membrane just inside it. In it: the Sleep circle, Tor with the ATP score, the Load circle, one message, one line under it, and at most one lime button.
+1. **The cell.** The violet card has a slightly uneven wall and a dotted membrane just inside it. In it: Sleep as a mitochondrion, Tor with the ATP score, Load in one of its three looks, one message, one line under it, and at most one lime button.
 2. **My day.** One row for each thing the body did: sleep, walks, workouts. Today's planned workout, while not done, is a row with a dashed line above it and the chip "Not done yet".
 3. **Health today.** Six readings as small cells, two across: heart rate variability, resting heart rate, breathing rate, sleep on time, steps, burn. Each has its icon, its number with the unit, and a chip that says how far it is from the usual. "Edit" chooses which readings show.
 4. Two rows: "This week" and "How ATP is worked out".
@@ -67,9 +69,15 @@ The gear carries a count when something needs a look (a day left open, Apple Hea
 
 ### The circles
 
-- Sleep fills to its score out of 100. ATP is Tor, not a circle (the next part). Load fills to its score out of 21. The pictures here are from before that and draw it out of 10.
-- Today's aim for Load is a lime bracket outside the Load ring, and the words "aim 11.5 to 14.5" under it. The aim is the "Load to aim for" range in `docs/body.md`. With under 7 days of Load there is no bracket and no aim line.
-- The second line under each circle, and under Tor: hours slept, the ATP word (Go, Ease off, Rest), the aim.
+![Today with the three drawings](cell-looks/3-today.png)
+
+There are no circles any more: each score is a piece of a cell, and the next three parts have their rules. Where a rule here or in another file still says "circle" for Sleep or Load, it means the drawing.
+
+- Sleep fills to its score out of 100, and Load to its score out of 21. The older pictures draw Load out of 10.
+- The aim is the "Load to aim for" range in `docs/body.md`. Each Load look marks it in lime, and the words "aim 11.5 to 14.5" stand under it. With under 7 days of Load there is no mark and no aim line.
+- All three drawings are 96 wide on Today, on one line, in a row 104 high.
+- The second line under each: hours slept, the ATP word (Go, Ease off, Rest), the aim.
+- VoiceOver says the same words as before, and a tap does what it did on the circle.
 
 ### Tor is the ATP score
 
@@ -86,10 +94,43 @@ The gear carries a count when something needs a look (a day left open, Apple Hea
 - Once the day's Load is inside its aim, Tor flexes and has happy eyes. On Rest Tor never flexes. The iPhone and its widgets do this, the watch does not.
 - With no score: white, a dashed ink line, eyes shut with a small z, and two dashes.
 - On violet and on paper there is a 2 px ink line round Tor. On black there is none.
-- Tor is 96 wide on Today, between circles of 108, and 124 on ATP opened. A tap opens ATP, as on the circle. VoiceOver says the same words as before.
+- Tor is 96 wide on Today, as Sleep and Load are, and 124 on ATP opened. A tap opens ATP, as on the circle. VoiceOver says the same words as before.
 - The small Tor beside the message goes, so Tor is on the screen once. The evening has no sleeping Tor any more: the eyes follow the score all day.
 - **The week.** Each day of the Week view is a small Tor, 26 wide, in its colour, with the number above it. Month and 6 months keep their dots: a mark there is 10 to 12 px wide.
 - **The icon.** Tor with a small mouth and no number is the ATP icon, on Progress and on "How ATP is worked out". It replaces the mTOR switch.
+
+### Sleep is a mitochondrion
+
+![Sleep in every state](cell-looks/1-sleep.png)
+
+The cell's power plant, drawn as a biology book draws it, so that it is recognised at once: a bean with a double wall, and folds that reach in from the top and the foot in turn. `bean` in `cell-looks/source/gen.py` holds the shapes, in a box of 56, with the colours for each ground (`GROUND` and `OLD`).
+
+- **The pink part is the score.** It runs from the left end to that part of the bean's width: wall, inside and folds alike. The bean is tilted 10 degrees, and the edge of the pink tilts with it.
+- The number is inside, white with an ink outline, with no % sign. The folds behind it are short, so it stays easy to read, also at 100.
+- With no score: nothing is lit, and two dashes.
+- On violet and on a light ground there is an ink line round the bean. On black there is none.
+- An old score, which only the watch shows: the lit part is dim (#8C84B8). The number stays.
+- In one colour, on a tinted or clear Home Screen: lit is white at 85%, unlit at 22%, and the outline of the number is a gap.
+- Sleep has one look. The Sleep icon (the cells that carry a reading's name) does not change.
+
+### Load has three looks
+
+![Load in every state](cell-looks/2-load.png)
+
+The muscle, the pulse and the bundle, as on the round watch face part. Their rules are in `docs/body.md`, "Watch", and `stack`, `pulse` and `bundle` in `docs/body/load-face/source/gen.py` hold the shapes, in a box of 56. `loadp` in `cell-looks/source/gen.py` puts them on each ground:
+
+- On violet, what is not done is #4520D6, and the lines that are black on the watch face are ink. The muscle has a thin ink line round it, on violet and on a light ground.
+- With no score: the unlit shape and two dashes. A Load under about 2.6 with no aim left to reach is a flat pulse, and that is right.
+
+**The setting "Load look".** It has four choices: Change every day, The muscle, The pulse, The bundle.
+
+![Load look in Settings](cell-looks/4-setting.png)
+
+- It starts on Change every day: the muscle, the pulse and the bundle in turn, by the rule in `docs/body.md`. The day is today by the phone's clock, also while an earlier day is on the screen, so the look never changes with the day arrows.
+- One choice counts for the iPhone, its widgets and the watch, and it can be changed on the iPhone and on the watch. The later pick wins. `docs/watch-sync.md`, "The Load look", has how it travels.
+- On the iPhone it is a row in Settings, with the choice as its second line, and a page of its own. The website has no Load on it, so it has no such row.
+- On the watch it is the last part of Settings, where the face part's own choice was.
+- The page keeps the choice with its other settings, so a backup holds it. An older backup without it loads as Change every day.
 
 ### The message
 
@@ -239,7 +280,7 @@ Light look. These go with the simpler workout flows Sergio liked on Dec 24.
 
 - The set screen shows the note under the exercise name. A tap opens it.
 - The note screen shows the whole note and "Change it on the iPhone."
-- Body shows Sleep, Tor and Load in one row, and "Load 3.4. Aim 11.5 to 14.5." The Load circle keeps its aim bracket. Tor shows the live ATP, as on the watch face (`docs/body.md`, "Watch"). This replaces the large Load circle with Sleep and ATP as text beside it.
+- Body shows Sleep, Tor and Load in one row ([picture](cell-looks/5-watch-and-widget.png)), and "Load 3.4. Aim 11.5 to 14.5." Sleep is the mitochondrion, and Load has the look of the day, or the one chosen in Settings. Tor shows the live ATP, as on the watch face (`docs/body.md`, "Watch"). This replaces the large Load circle with Sleep and ATP as text beside it.
 
 Before Apple Health is connected on the iPhone, the watch gets no scores. The pack's `off` mark now means just that: Apple Health is not connected. The watch then says "No scores yet" and "Connect Apple Health on your iPhone." These replace "Scores are off" and "Turn on Show Body on your iPhone." in `BodyFace.swift`, and change when the Show Body switch goes.
 
@@ -274,6 +315,7 @@ The iPhone app is still for iPhone only and upright, so an iPad shows it as a sm
 
 He approved the pictures as a whole. Ask before building anything here that turns out to matter:
 
+- that "Load look" starts on Change every day, and that one choice counts for the iPhone, the widgets and the watch. Sergio was told both on Dec 25, 2026;
 - which six readings show first on Today;
 - what Today and the watch say and show when a score is missing;
 - that the "things to check" line is now a count on the gear;
