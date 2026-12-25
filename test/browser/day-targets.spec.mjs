@@ -59,6 +59,15 @@ async function everyNumber(page) {
   return out;
 }
 
+test('on a Custom goal, the note under Goal points up to the kcal field', async ({ context }) => {
+  const page = await setUpPhone(context);
+  await settings(page);
+  const note = page.getByText('Your target is the kcal you type above.');
+  await expect(note).toBeVisible();
+  const field = await page.getByLabel('Kcal', { exact: true }).boundingBox();
+  expect(field.y).toBeLessThan((await note.boundingBox()).y);
+});
+
 test('off at first, and then no number changes, whatever is marked or ticked', async ({ context }) => {
   const page = await setUpPhone(context);
   await fill(page, TUE);

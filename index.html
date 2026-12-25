@@ -523,7 +523,7 @@ html:has(body.resting){scroll-padding-bottom:calc(env(safe-area-inset-bottom) + 
 .dnum span{font-size:var(--f-note)}
 .dnum.big{font-size:var(--f-big)}
 .dnum.big span{font-size:var(--f-title)}
-.dnum.words{padding:0 18px;text-align:center;font-family:var(--sans);font-weight:500;letter-spacing:0;font-size:var(--f-label);line-height:1.3}
+.dnum.words{padding:0 18px;text-align:center;font-family:var(--sans);font-weight:500;letter-spacing:0;font-size:var(--f-text);line-height:1.25}
 .bcard{position:relative;margin-bottom:16px;padding:16px}
 .brow{display:flex;align-items:center;gap:10px;min-height:var(--row);padding:8px 0;border-top:2px solid var(--violet-tint)}
 .micro+.brow{border-top:0}
@@ -694,7 +694,7 @@ body,#sheet.paper{background-image:radial-gradient(var(--graph-dot) 1.2px,transp
 .petri.empty>div{background:var(--white)}
 .petri.empty b{color:var(--muted)}
 .petri.empty i{display:none}
-.last{display:flex;align-items:center;justify-content:center;gap:8px;margin:12px 0 0}
+.last{display:flex;align-items:center;justify-content:center;gap:8px;margin:12px auto 0}
 /* an empty screen: Tor dozing in an empty dish */
 .none{display:flex;flex-direction:column;align-items:center;gap:14px;padding:30px 16px;text-align:center}
 .none h2,.none p{margin:0}
@@ -4465,7 +4465,7 @@ const SP={
     </div></div>
     <div class="sec">${sech('Goal')}<div class="stack">
     <div class="seg">${GOALS.map(([k,l])=>`<button data-a="goal" data-g="${k}" class="${(T.goal||'custom')===k?'on':''}">${l}</button>`).join('')}</div>
-    <p class="note">${T.goal&&T.goal!=='custom'?(td.best?'Target = daily burn of '+fmt(td.best)+' kcal'+(T.goal==='lose'?' − 500 kcal':T.goal==='bulk'?' + 500 kcal':'')+'. It changes as your burn changes. Protein and fat stay; carbs make up the rest.'+(T.trainOn?' The training day target moves by the same amount.':''):'No burn estimate yet. Add a weight or '+(inApp()?'read Apple Health.':'paste Health data.')):'Your target is the kcal you type below.'}</p>
+    <p class="note">${T.goal&&T.goal!=='custom'?(td.best?'Target = daily burn of '+fmt(td.best)+' kcal'+(T.goal==='lose'?' − 500 kcal':T.goal==='bulk'?' + 500 kcal':'')+'. It changes as your burn changes. Protein and fat stay; carbs make up the rest.'+(T.trainOn?' The training day target moves by the same amount.':''):'No burn estimate yet. Add a weight or '+(inApp()?'read Apple Health.':'paste Health data.')):'Your target is the kcal you type above.'}</p>
     <div class="inline"><label class="field"><span class="micro">Goal weight (${u})</span><input id="gw" inputmode="decimal" value="${T.goalKg?r1(toDisp(T.goalKg)):''}" placeholder="e.g. ${u==='lb'?'175':'79.5'}"></label><button class="btn" data-a="saveGoalW">Save</button></div>
     <p class="note">The projected goal date is on Progress, under Weight.</p>
     </div></div>`}],
