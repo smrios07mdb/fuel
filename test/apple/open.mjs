@@ -121,6 +121,25 @@ function deleteOwn() {
   }
 }
 
+/** Services of iOS that mTOR does not use: wallpapers, widgets, Siri, search, photos and such. A new simulator sets them
+ *  all up at once, which kept hundreds of threads waiting for the three cores of GitHub's Mac until it froze. */
+const UNUSED = /^com\.apple\.(chronod|assistant|intelligence|siri|search|spotlight|corespotlight|hybridsearch|knowledge|proactive|suggestd|photo|cloudphoto|mediaanalysis|newsd|weatherd|fitness|remindd|contacts\.postersyncd|callintelligenced)/;
+
+/** Switches them off in the new iPhone simulator. That takes a running one and counts from its next start, so this first
+ *  start is as short as it can be: all at the same time. `simctl boot --disabledJob` does nothing on iOS 27. */
+async function quiet({ runtimeRoot }) {
+  const all = readdirSync(join(runtimeRoot, 'System/Library/LaunchDaemons')).map((f) => basename(f, '.plist'));
+  const labels = ['com.apple.PosterBoard', ...all.filter((label) => UNUSED.test(label))];
+  simctl('boot', device);
+  await Promise.all(labels.map((label) => new Promise((done) => {
+    spawn('xcrun', ['simctl', 'spawn', device, 'launchctl', 'disable', `system/${label}`], { stdio: 'ignore', timeout: time(4), killSignal: 'SIGKILL' })
+      .on('error', done).on('close', done);
+  })));
+  const off = simctl('spawn', device, 'launchctl', 'print-disabled', 'system');
+  simctl('shutdown', device);
+  say(`Switched off ${labels.filter((label) => off.includes(`"${label}" => disabled`)).length} of ${labels.length} services that mTOR does not use`);
+}
+
 /** The newest system that this Xcode knows: a newer one can be there for another Xcode. */
 function system() {
   const parts = (version) => version.split('.').map(Number);
@@ -131,17 +150,18 @@ function system() {
       && r.supportedDeviceTypes.some((d) => d.identifier === kind.type);
   });
   must(fits.length, `no ${kind.platform} simulator for this Xcode: add one in Xcode, Settings, Components`);
-  return fits.sort((a, b) => b.version.localeCompare(a.version, undefined, { numeric: true }))[0].identifier;
+  return fits.sort((a, b) => b.version.localeCompare(a.version, undefined, { numeric: true }))[0];
 }
 
 async function start() {
   deleteOwn();
   const runtime = system();
-  device = simctl('create', DEVICE, kind.type, runtime);
+  device = simctl('create', DEVICE, kind.type, runtime.identifier);
+  if (name === 'phone') await quiet(runtime);
   await logged('boot', 'xcrun', ['simctl', 'bootstatus', device, '-b']);
   // A new simulator goes on setting itself up for minutes, which leaves GitHub's small Mac no room for the app.
-  if (process.env.CI) for (let i = 0; i < 60 && loadavg()[0] > availableParallelism(); i++) await sleep(5000);
-  return runtime.split('.').at(-1);
+  if (process.env.CI) for (let i = 0; i < 60 && loadavg()[0] > 10 * availableParallelism(); i++) await sleep(5000);
+  return `${runtime.name}, with ${Math.round(loadavg()[0])} threads at work on the Mac`;
 }
 
 const close = () => spawnSync('xcrun', ['simctl', 'terminate', device, kind.app], { timeout: 60_000, killSignal: 'SIGKILL' });

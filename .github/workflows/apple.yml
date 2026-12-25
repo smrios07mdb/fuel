@@ -99,6 +99,9 @@ jobs:
           zone=$(printf 'Etc/GMT%+d' $((10#$(date -u +%H) - 12)))
           sudo ln -sf "/var/db/timezone/zoneinfo/$zone" /etc/localtime
           date
+      # This Mac has three cores, and a new simulator needs them all.
+      - name: Stop the Mac from indexing its files
+        run: sudo mdutil -a -i off
       - name: Get the version that went to TestFlight last
         env:
           GH_TOKEN: ${{ github.token }}
