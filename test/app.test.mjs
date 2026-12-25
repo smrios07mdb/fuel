@@ -306,6 +306,48 @@ test('editing an ingredient for future entries only can be undone', async () => 
   assert.equal(egg().kcal, 143);
 });
 
+test('renaming a food keeps the logged calories and macros, and new numbers still follow Past logs', async () => {
+  const app = openApp();
+  await logByPaste(app, 'Lunch | Test bowl | 100 g | kcal=300 p=20 c=30 f=10');
+  // a made-up stew of 165 kcal per 100 g, with more decimals than Save keeps, eaten twice as 600 and 900 kcal
+  app.run(`S.foods.push({ id: 'stew', name: 'Test stew', kcal: 165, p: 10.25, c: 5, f: 2, src: 'manual' });
+    day(today()).entries.push(...[[600, 'Lunch'], [900, 'Dinner']].map(([kcal, slot]) =>
+      ({ id: 'e' + kcal, slot, foodId: 'stew', name: 'Test stew', g: 300, kcal, p: 30, c: 15, f: 6, from: 'w' + kcal })));
+    S.foods.find(f => f.name === 'Test bowl').kcal = 165;`);
+  const logged = () => app.json('entries(today())');
+  const records = () => app.json('healthRecords(today()).filter(r => r.kind === "food")');
+  const noName = list => list.map(({ name, ...rest }) => rest);
+  const edit = async (from, to, past = '1') => {
+    const f = app.json(`S.foods.find(f => f.name === ${JSON.stringify(from)})`);
+    app.run("ui.tab='foods';ui.fv='saved';ui.meal=null;render()");
+    await app.tap('editFood', { id: f.id });
+    fill(app, { '#fn': to.name || from, '#fper': '100', '#fk': String(to.kcal ?? f.kcal), '#fp': String(to.p ?? f.p),
+      '#fc': String(f.c), '#ff': String(f.f), '#fsl': '', '#fsg': '', '#fpast': past });
+    await app.tap('foodOk');
+  };
+  const before = logged(), sent = records();
+
+  await edit('Test bowl', { name: 'Test bowl, large' });
+  await edit('Test stew', { name: 'Test goulash' });
+  assert.deepEqual(logged().map(e => e.name), ['Test bowl, large', 'Test goulash', 'Test goulash']);
+  assert.deepEqual(noName(logged()), noName(before), 'calories, macros, amounts and the watch link stay');
+  assert.deepEqual(noName(records()), noName(sent), 'Apple Health gets the same numbers');
+  assert.equal(app.json(`S.foods.find(f => f.id === 'stew').p`), 10.25);
+  await app.tap('undo');
+  assert.deepEqual(logged().map(e => e.name), ['Test bowl, large', 'Test stew', 'Test stew']);
+
+  await edit('Test stew', { name: 'Test goulash' }, '0');
+  assert.equal(logged()[1].name, 'Test stew', 'Future entries only leaves past entries alone');
+
+  const renamed = logged();
+  await edit('Test goulash', { kcal: 200 }, '0');
+  assert.deepEqual(logged(), renamed);
+  await edit('Test goulash', { p: 12 });
+  assert.deepEqual(logged().slice(1).map(e => [e.name, e.kcal, e.p]), [['Test goulash', 600, 36], ['Test goulash', 600, 36]]);
+  await app.tap('undo');
+  assert.deepEqual(logged(), renamed);
+});
+
 test('undo closes a sheet that still holds the old data', async () => {
   const app = openApp();
   await logByPaste(app, LINES);
