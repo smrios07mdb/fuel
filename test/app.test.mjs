@@ -3242,6 +3242,10 @@ test('the names that never change are the same in the code as in docs/watch-sync
   check('iCloud container', 'apple/Config/Phone-Info.plist', /<key>(iCloud\.[^<]*)<\/key>/g, cloud);
   check('iCloud container', 'apple/FuelCore/Sources/FuelCore/CloudCopies.swift', /containerID = "([^"]*)"/g, cloud);
 
+  const looks = 'apple/FuelCore/Sources/FuelCore/', [pick, sent] = frozen('Load look on the watch');
+  check('Load look on the watch', looks + 'Face/LoadFace.swift', /static let file = "([^"]*)"/g, [pick]);
+  check('Load look on the watch', looks + 'LoadLookSync.swift', /lookSentFile = "([^"]*)"/g, [sent]);
+
   check('Apple’s scores on the phone', 'apple/FuelCore/Sources/FuelCore/AppleScores.swift', /let file = "([^"]*)"/g, frozen('Apple\'s scores on the phone'));
 
   const records = frozen('Live ATP records on the phone');
@@ -3307,14 +3311,15 @@ async function watchWithProgram(phone = phoneInbox(), storage = memoryStorage())
 // what every kind of entry leaves behind, without the random ids
 const synced = app => app.json(`{log:S.log['2030-01-01'].entries.map(e=>[e.name,e.kcal,e.group,e.from]),weights:S.weights,
   sets:S.training.blocks['made-up-a'].sets.map(x=>[x.set,x.done,x.weight,x.reps,x.date]).sort((a,z)=>a[0]-z[0]),
-  skips:S.training.blocks['made-up-a'].skips,times:S.training.blocks['made-up-a'].times,ids:Object.keys(S.synced).sort()}`);
+  skips:S.training.blocks['made-up-a'].skips,times:S.training.blocks['made-up-a'].times,look:S.settings.loadLook,ids:Object.keys(S.synced).sort()}`);
 const SYNCED = {
   log: [['Test stew', 400, 'Made-up bowl', 'a1'], ['Test bread', 120, 'Made-up bowl', 'a1']],
   weights: {},
   sets: [[0, true, 11.34, 9, '2030-01-01'], [1, false, null, 8, null]],
   skips: { '0|0|1': true },
   times: { '0|0': { start: 1893502920000, end: 1893503160000, from: 'a7', health: true } },
-  ids: ['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8'],
+  look: { choice: 'bundle', at: 1893503280000 },
+  ids: ['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8', 'a9'],
 };
 
 test('watch entries of every kind, delivered twice, out of order and after a restart, each show once', async () => {
@@ -3429,6 +3434,53 @@ test('an iPhone app from before Apple’s scores keeps them for its update and c
   assert.deepEqual(phone.told, []);
   await app.tap('tab', { t: 'settings' });
   assert.match(app.screen(), /Things to check[\s\S]*Update mTOR on your iPhone/);
+});
+
+// The Load look (docs/watch-sync.md, "The Load look"): one choice for both sides, and the later pick wins.
+const lookEntry = (id, choice, at) => ({ format: 'fuel-entry', version: 2, id, at, day: '2030-01-01', kind: 'look', choice });
+const pickOf = app => app.json('S.settings.loadLook');
+
+test('a later pick on the watch wins over the iPhone’s, and goes back to the watch in the pack', () => {
+  const phone = phoneInbox(), app = watchApp(phone);
+  app.run("S.settings.loadLook={choice:'pulse',at:1000};save()");
+  arrive(app, phone, lookEntry('l1', 'muscle', 2000));
+  assert.deepEqual(pickOf(app), { choice: 'muscle', at: 2000 });
+  assert.deepEqual(phone.lastPack().loadLook, { choice: 'muscle', at: 2000 });
+  assert.deepEqual(phone.lastPack().added, ['l1']);
+  assert.deepEqual(phone.inbox, []);
+  assert.deepEqual(pickOf(watchApp(phone, app.localStorage)), { choice: 'muscle', at: 2000 }, 'it is saved');
+});
+
+test('an older pick that arrives late changes nothing and is still confirmed', async () => {
+  const phone = phoneInbox(), app = watchApp(phone);
+  await app.tap('loadPick', { v: 'bundle' });
+  const mine = pickOf(app);
+  // such as the one-time send of a look picked long ago, to an iPhone with a newer pick
+  arrive(app, phone, lookEntry('look1000', 'muscle', 1000));
+  assert.deepEqual(pickOf(app), mine);
+  assert.deepEqual(phone.lastPack().loadLook, mine);
+  assert.deepEqual([phone.lastPack().added, phone.told, phone.inbox], [['look1000'], ['look1000'], []]);
+});
+
+test('of two picks on the watch the later stands, also when it arrives first, and also with no pick on the iPhone', () => {
+  const phone = phoneInbox(), app = watchApp(phone);
+  arrive(app, phone, lookEntry('l2', 'pulse', 2000));
+  arrive(app, phone, lookEntry('l1', 'muscle', 1000));
+  assert.deepEqual(pickOf(app), { choice: 'pulse', at: 2000 });
+  assert.deepEqual(phone.told, ['l2', 'l1']);
+  arrive(app, phone, lookEntry('l4', 'daily', 4000), lookEntry('l3', 'bundle', 3000));
+  assert.deepEqual(pickOf(app), { choice: 'daily', at: 4000 });
+});
+
+test('a look this iPhone app does not know is "daily", and a newer kind of entry waits for an update', () => {
+  const phone = phoneInbox(), app = watchApp(phone);
+  arrive(app, phone, lookEntry('l1', 'ribbon', 1000));
+  assert.deepEqual(pickOf(app), { choice: 'daily', at: 1000 });
+  assert.deepEqual(phone.told, ['l1']);
+  const before = app.localStorage.getItem('fuel.v1'), newer = { ...lookEntry('l2', 'pulse', 2000), version: 3 };
+  arrive(app, phone, newer);
+  assert.equal(app.localStorage.getItem('fuel.v1'), before);
+  assert.deepEqual(phone.inbox, [JSON.stringify(newer)]);
 });
 
 test('the same set logged on both sides ends with the later one', async () => {

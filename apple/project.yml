@@ -59,8 +59,6 @@ targets:
         type: file
       - path: Watch/Look/Type.swift
         type: file
-      - path: Watch/Look/ScoreDial.swift
-        type: file
       # Tor as the ATP score, which the watch face has too.
       - path: Widget/TorPart.swift
         type: file
@@ -86,8 +84,12 @@ targets:
     platform: watchOS
     sources:
       - Watch
-      # Tor as the ATP score, which the watch face has too.
+      # Tor as the ATP score, and Sleep and Load as drawings, which the watch face's folder has too.
       - path: Widget/TorPart.swift
+        type: file
+      - path: Widget/LoadPart.swift
+        type: file
+      - path: Widget/MitoPart.swift
         type: file
       - path: ../fonts
         type: folder
@@ -107,12 +109,10 @@ targets:
     platform: watchOS
     sources:
       - Widget
-      # The watch app's colours and fonts, the ring of a score, and its reading of Health, for the watch face parts.
+      # The watch app's colours and fonts, and its reading of Health, for the watch face parts.
       - path: Watch/Look/Look.swift
         type: file
       - path: Watch/Look/Type.swift
-        type: file
-      - path: Watch/Look/ScoreDial.swift
         type: file
       - path: Watch/Body/HRVReader.swift
         type: file

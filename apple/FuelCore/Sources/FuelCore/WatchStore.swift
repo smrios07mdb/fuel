@@ -15,7 +15,7 @@ public final class WatchStore {
         var confirmed = false
     }
 
-    private let folder: URL
+    let folder: URL
     private let readOnly: Bool
     private(set) var stored: [Stored]
     public private(set) var pack: Pack?

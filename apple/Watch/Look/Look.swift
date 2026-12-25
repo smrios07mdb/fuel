@@ -1,3 +1,4 @@
+import FuelCore
 import SwiftUI
 
 /// The two looks of `docs/watch-look.md`, picked on the Settings screen and kept on the watch. Views read it
@@ -46,4 +47,14 @@ extension Color {
 
 extension EnvironmentValues {
     @Entry var look = Look.black
+}
+
+extension BodyFace.Band {
+    var colour: Color {
+        switch self {
+        case .go: .lime
+        case .easeOff: .sun
+        case .rest: .coral
+        }
+    }
 }

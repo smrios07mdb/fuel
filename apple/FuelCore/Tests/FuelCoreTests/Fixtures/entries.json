@@ -7,5 +7,6 @@
   {"format":"fuel-entry","version":1,"id":"a5","at":1893503040000,"day":"2030-01-01","kind":"unset","key":{"block":"made-up-a","cycle":0,"day":0,"slot":0,"set":1,"exercise":"wobble-press"}},
   {"format":"fuel-entry","version":1,"id":"a6","at":1893503100000,"day":"2030-01-01","kind":"skip","key":{"block":"made-up-a","cycle":0,"day":0,"slot":1}},
   {"format":"fuel-entry","version":1,"id":"a7","at":1893503160000,"day":"2030-01-01","kind":"workout","key":{"block":"made-up-a","cycle":0,"day":0},"start":1893502920000,"end":1893503160000,"health":true},
-  {"format":"fuel-entry","version":1,"id":"a8","at":1893503220000,"day":"2030-01-01","kind":"undo","of":"a2"}
+  {"format":"fuel-entry","version":1,"id":"a8","at":1893503220000,"day":"2030-01-01","kind":"undo","of":"a2"},
+  {"format":"fuel-entry","version":2,"id":"a9","at":1893503280000,"day":"2030-01-01","kind":"look","choice":"bundle"}
 ]

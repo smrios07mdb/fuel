@@ -2,7 +2,7 @@ import FuelCore
 import SwiftUI
 
 /// Sleep, Tor as the ATP score and Load in one row, the band's block and the two readings (`docs/body.md`, "Watch",
-/// and `wbody` in `docs/tor-everywhere/source/gen.py`).
+/// and `watch` in `docs/cell-looks/source/gen.py`).
 struct BodyPage: View {
     @Environment(\.look) private var look
     let model: WatchModel
@@ -35,14 +35,21 @@ struct BodyPage: View {
             ScrollView {
                 VStack(spacing: 0) {
                     HStack(spacing: 0) {
-                        score("Sleep", face.sleepWords) { ScoreDial(dial: face.sleep) }
+                        score("Sleep", face.sleepWords) {
+                            MitoPart(mito: Mito(face), ground: ground).frame(width: 57, height: 57)
+                        }
                         Spacer(minLength: 0)
                         score(BodyScores.name, face.readyWords) {
                             TorPart(tor: Tor(face), full: true, ground: look == .light ? .light : .black)
                                 .frame(width: 59, height: 59)
                         }
                         Spacer(minLength: 0)
-                        score("Load", face.loadWords) { ScoreDial(dial: face.load, aim: face.loadAim) }
+                        score("Load", face.loadWords) {
+                            // The same look as the round face part that day.
+                            let drawn = model.loadChoice.look(on: face.date)
+                            LoadPart(drawing: LoadDrawing(face), look: drawn, ground: ground, ringed: ground == .light)
+                                .frame(width: 57, height: 57)
+                        }
                     }
                     .padding(.horizontal, Screen.side)
                     .padding(.top, 7)
@@ -81,6 +88,8 @@ struct BodyPage: View {
             .fadedFoot(8, clear: Screen.dots)
         }
     }
+
+    private var ground: DrawingGround { look == .light ? .light : .black }
 
     /// Sleep, ATP or Load, about 60 wide, with its name under it.
     private func score(_ name: String, _ words: String, @ViewBuilder drawing: () -> some View) -> some View {

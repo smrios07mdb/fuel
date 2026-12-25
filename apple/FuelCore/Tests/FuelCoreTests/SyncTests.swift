@@ -128,6 +128,7 @@ private func withFolders(_ body: (URL, URL) throws -> Void) throws {
         ($0.start, $0.end, $0.health) = (1_893_502_920_000, 1_893_503_160_000, true)
     }
     make(.undo, 8) { $0.of = "a2" }
+    make(.look, 9) { $0.choice = LoadChoice.bundle.rawValue }
 
     let written = try made.map { try #require(JSONSerialization.jsonObject(with: $0.data()) as? NSDictionary) }
     #expect(written == expected)
