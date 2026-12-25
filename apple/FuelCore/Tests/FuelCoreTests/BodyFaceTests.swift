@@ -277,7 +277,7 @@ private func plain(_ text: String?) -> String? { text?.replacingOccurrences(of: 
         #expect(face.band == band && !face.ready.old && face.ready.part == value / 100)
         #expect(face.block == .init(title: band.rawValue, line: range))
         #expect(face.under == [.init(text: "SLEEP 84", old: false), .init(text: "LOAD 12.6", old: false)])
-        #expect(face.line == "ATP \(number) · LOAD 12.6")
+        #expect(face.line == "ATP \(number), \(band.rawValue) · LOAD 12.6")
         #expect(face.wideWords == "ATP, \(number) of 100, \(band.rawValue). \(range). Sleep 84. Load 12.6")
     }
 
@@ -304,7 +304,7 @@ private func plain(_ text: String?) -> String? { text?.replacingOccurrences(of: 
     @Test func inTheLineEachOldNumberIsDashesByItself() {
         var body = scores()
         body.load = .init(day: yesterday, value: 12.6)
-        #expect(BodyFace(body, at: noon, timeZone: utc).line == "ATP 72 · LOAD --")
+        #expect(BodyFace(body, at: noon, timeZone: utc).line == "ATP 72, Go · LOAD --")
         body = scores(yesterday)
         body.load = .init(day: today, value: 0.4)
         #expect(BodyFace(body, at: noon, timeZone: utc).line == "ATP -- · LOAD 0.4")

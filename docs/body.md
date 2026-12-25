@@ -27,7 +27,9 @@ The look is Riptide: `docs/look.md` on the phone and `docs/watch-look.md` on the
 | ![Watch, black](body/watch-black.png) ![Watch, light](body/watch-light.png) | 5. The watch Body screen in both looks, 211 by 257 points |
 | ![Watch face parts](body/watch-face-parts.png) | 6. Watch face parts |
 | ![ATP as Tor, every state](body/ready-face/2-every-state.png) | 6b. The round ATP face part, column "B. Tor". It replaces the ATP circle in picture 6 |
-| ![Load, three looks, every state](body/load-face/2-every-state.png) | 6c. The round Load face part: the muscle, the pulse and the bundle, one a day. They replace the Load circle in picture 6 |
+| ![The live ATP on the Body screen](body/live/body.png) | 6c. The Body screen with the live ATP, in both looks. On the right with a warning too. Drawn from the app's own code |
+| ![The live ATP on the watch face](body/live/face.png) | 6d. Tor and the rectangle with the live ATP |
+| ![Load, three looks, every state](body/load-face/2-every-state.png) | 6e. The round Load face part: the muscle, the pulse and the bundle, one a day. They replace the Load circle in picture 6 |
 | ![iPhone widgets](body/iphone-widgets.png) | 7. iPhone widgets, light and dark |
 | ![Icons](body/icons.png) | 8. The 16 icons |
 
@@ -83,9 +85,34 @@ The aim is a number close to the recovery score of the band Sergio used before (
 - A spread is never taken as less than a set floor, or a very even month would make a small change look large. For heart rate variability the floor is 6% of the usual.
 - Heart rate variability is the mean of the night's RMSSD readings. Under 20 counts as missing, never as zero.
 - Without it there is no number, and the screen says why: no sleep, no readings, or too few.
-- Resting heart rate is the lowest steady one asleep: the lowest middle value of any 30 minutes asleep with 3 readings or more. It is known when he wakes, so ATP does not move during the day. Two things can still move it: sleeping 2 hours or more in the daytime, which adds to the night, and Apple correcting yesterday's readings, by a point at most.
+- Resting heart rate is the lowest steady one asleep: the lowest middle value of any 30 minutes asleep with 3 readings or more. It is known when he wakes, so the morning ATP does not move during the day. The live number on the watch does, and it is the one exception (see "ATP through the day"). Two things can still move the morning one: sleeping 2 hours or more in the daytime, which adds to the night, and Apple correcting yesterday's readings, by a point at most.
 - Without a steady heart rate asleep, Apple's value for the day stands in, and the screen says so. Apple's runs higher, so it is set against Apple's own values of the 30 days before.
 - A reading needs 7 nights before it to have a usual. A missing reading leaves its weight to the others.
+
+**ATP through the day**
+
+The watch shows a second, live number beside the morning ATP. Sergio chose this on Dec 24, 2026. It starts at the morning ATP and moves through the day. It is mTOR's own estimate, from rules made up here: nothing has been measured against it. Apps cannot read the readiness number Apple shows, and Apple publishes no formula, so never call this one Apple's.
+
+The morning ATP, its rule, its bands and everything on the iPhone stay as they are. `LiveReady.swift` in FuelCore has the rule and every number in it is under `live` in `scores.json`.
+
+| Part | Rule | At most |
+| --- | --- | --- |
+| Load since he woke | `10 × (Load / usual Load)^1.5` points off. So a day at his usual Load ends 10 lower, and a usual morning of 68 still says Go. His usual Load counts as at least 5 here | 30 off |
+| Heart rate at rest | 4 points off for each spread above his usual, after the first half spread. The spread counts as at least 3 beats. Under usual adds nothing | 12 off |
+| Nap | 8 points on for each hour asleep | 8 on |
+| The days before | 1 point off for each point of Load the last 3 days were above usual, and 1 for each 5 points of Sleep under usual. The other way round it adds. It comes in evenly over the first 3 hours awake, so the number starts at the morning ATP | 4 either way |
+
+- The four are added to the morning ATP. The result is rounded, held to 0 to 100, and put in the same three bands.
+- It has no memory of its own: each time it is worked out from the whole day so far. So the same readings always give the same number, however often it was refreshed.
+- Load only grows, so rest does not bring the number back up. A nap does, and so does a heart rate that settles.
+- Load is worked out by the rule under "Load", from the watch's own heart rate and workouts. Sets ticked late and effort scores are known on the phone only. So when the phone's Load of today is higher, that one counts.
+- Load from before he woke, such as dancing past midnight, is left out of both: the night's readings show it already. The phone sends what its Load was when he woke, and those points are taken off.
+- A workout finished in mTOR counts from the watch's own files at once, also when Apple Health does not get it. When Health has it too, it counts once.
+- Heart rate at rest: the minutes awake since the night, without naps, workouts and the hour after each workout. The middle value of each 10 minutes that has a reading, then the lower quarter of those. It needs 6 such stretches. His usual is the mean of the same number on the 30 days before, from 7 days.
+- Last night's sleep is not in "the days before", as it is in the morning ATP already. Two of the 3 days need a reading.
+- A nap is what the phone calls a nap: under 2 hours, between 9 AM and 10 PM. Longer daytime sleep moves the morning ATP, and does not count here too.
+- A missing reading, or one with no usual yet, changes nothing.
+- With no morning ATP today there is no live number. From midnight until the phone has the new night, the face shows yesterday's morning ATP, dimmed.
 
 **Beside ATP, and not in it**
 
@@ -238,9 +265,9 @@ The Eaten icon colours protein lime, carbs aqua and fat sun, as the Riptide Cult
 
 One size, the Ultra, as in `docs/watch-look.md`, in Black and Light.
 
-- The phone works out the scores and sends them in the pack. The watch does not read Apple Health for them. Change `docs/watch-sync.md` first.
-- The Body screen: three dials, a block in the ATP band colour with the band word, the 7 night trend ("7-day HRV down") and the Load range, then heart rate variability and resting heart rate. A warning is one more line under those, ink on sun: "Wrist temp up". The block is lime for Go, sun for Ease off and coral for Rest. In Black and in Light, its band word is ink and its Load range is ink on colour (#2B2547). Light adds a 2 point ink border.
-- Face parts: ATP in a circle, Load in a circle, Load in a corner, one line ("ATP 72 · LOAD 12.6"), and a rectangle with the ATP dial, the band word and the Load range. The one line is plain text in every band, white on a dark face and ink on a light face: it has no band word to go beside a colour. On a dark face, the rectangle's band word is in the band colour: lime for Go, sun for Ease off, coral for Rest. On a light face it is ink, because those colours cannot be read as text there. The rectangle also serves the Smart Stack. They sit beside the kcal left part in `docs/watch-look.md`.
+- The phone works out the scores and sends them in the pack. The watch does not read Apple Health for them. The live ATP is the one exception ("ATP through the day" above): the watch works it out from its own Apple Health, because the iPhone may be away. Change `docs/watch-sync.md` first.
+- The Body screen: three dials, a block in the ATP band colour with the band word, the 7 night trend ("7-day HRV down") and the Load range, then heart rate variability and resting heart rate. The dial, the block's colour and its word are the morning ATP's. While there is a live number, the block has a third line, 14 points: "This morning 72, now 58". The rows close up to make room for it. A warning is one more line under those, ink on sun: "Wrist temp up". The block is lime for Go, sun for Ease off and coral for Rest. In Black and in Light, its band word is ink and its Load range is ink on colour (#2B2547). Light adds a 2 point ink border.
+- Face parts: ATP in a circle, Load in a circle, Load in a corner, one line ("ATP 72, Go · LOAD 12.6", then "ATP 72, Go" where that does not fit, and "ATP 72 · LOAD 12.6" last), and a rectangle with the ATP dial, the band word and the Load range. The one line is plain text in every band, white on a dark face and ink on a light face: the system draws it in one colour. On a dark face, the rectangle's band word is in the band colour: lime for Go, sun for Ease off, coral for Rest. On a light face it is ink, because those colours cannot be read as text there. The circle, the rectangle and the one line show the live ATP and its band. The Load range in the rectangle stays the morning's, as it is the aim for the whole day. Once the live band is another one, it says so: "Morning aim 11.5 to 14.5". The rectangle also serves the Smart Stack. They sit beside the kcal left part in `docs/watch-look.md`.
 - The round ATP part is Tor. ATP is the new name of the Ready score, from Dec 24, 2026. Sergio chose Tor that day, after seeing the ring on his wrist: its dark violet track showed as a bright band wider than the score, and nothing said whose number it was. Column "B. Tor" in `docs/body/ready-face/2-every-state.png` is the design, `1-on-your-face.png` shows it among busy neighbours, and `tor` in `docs/body/ready-face/source/gen.py` holds the shapes, drawn in a box of 56. The other columns are the versions he did not choose.
   - The part is about 40 points wide on his face, so the number, the colour and the shape carry it. Small words there cannot be read, so it has none.
   - Tor's body is a soft blob that fills the circle (`blob`), in the band colour: lime for Go, sun for Ease off, coral for Rest. There is no ring, no track and no edge.
