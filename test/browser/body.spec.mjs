@@ -19,10 +19,16 @@ async function openBody(context, day = bodyDay) {
   return phone;
 }
 
-test('the ATP circle opens what made it, today’s Load range and tonight’s bedtime', async ({ context }) => {
+test('Tor opens what made ATP, today’s Load range and tonight’s bedtime', async ({ context }) => {
   const { page } = await openBody(context);
   await page.getByRole('button', { name: circle }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('ATP');
+  // Tor, 124 wide, where the circle was, flexing since Load 12.6 is inside 11.5 to 14.5
+  const hero = page.locator('.readyhero').getByRole('img', { name: 'ATP 72 percent' });
+  await expect(hero).toHaveAttribute('data-eyes', 'happy');
+  expect((await hero.boundingBox()).width).toBeCloseTo(124, 0);
+  await expect(page.locator('.readyhero .chip')).toHaveText('Go');
+  await page.screenshot({ path: test.info().outputPath('atp-opened.png') });
   await expect(page.locator('.readyhero')).toContainText('9 above your usual of 63.');
   await expect(page.locator('.why .whyhead')).toHaveText([/Heart rate variability\s*62 ms\s*\+7/, /Resting heart rate\s*51 bpm\s*\+2/, /Sleep\s*84%\s*\+1/, /Breathing rate\s*14\.1 a minute\s*0/]);
   await expect(app(page)).toContainText('Aim for Load 11.5 to 14.5');
@@ -76,10 +82,19 @@ test('a warning fits under the cell, and the 7 night trend is on Ready opened', 
 
 test('under 7 nights ATP says it is learning your usual', async ({ context }) => {
   const { page } = await openBody(context, learningDay);
-  await expect(page.locator('.ccol').nth(1)).toHaveText(/––\s*ATP\s*Learning/);
+  await expect(page.locator('.ccol').nth(1)).toHaveText(/--\s*ATP\s*Learning/);
   await expect(page.locator('.cell .msg')).toHaveText('Learning your usual.');
   await page.getByRole('button', { name: 'ATP, learning your usual. Open ATP' }).click();
   await expect(page.locator('.readyhero')).toContainText('ATP needs 7 nights. 4 are in.');
+  await expect(page.locator('.readyhero')).toContainText('Learning your usual');
+  await expect(page.locator('.readyhero .tor.atp .blob')).toHaveAttribute('stroke-dasharray', '4 4');
+  // nothing of it is cut on a narrow phone or an iPad
+  for (const [width, height] of [[320, 568], [744, 1133], [1133, 744]]) {
+    await page.setViewportSize({ width, height });
+    expect(await page.locator('.readyhero').evaluate(el => [...el.querySelectorAll('b, p, .tor')]
+      .every(e => e.getBoundingClientRect().right <= el.getBoundingClientRect().right - 2)), `${width} wide`).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width} wide`).toBe(true);
+  }
 });
 
 test('the week view fits the phone, and its marks keep apart', async ({ context }) => {
@@ -91,6 +106,18 @@ test('the week view fits the phone, and its marks keep apart', async ({ context 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('This week');
   const chart = page.locator('.wkchart');
   await expect(chart.getByText('Lift', { exact: true })).toHaveCount(4);
+  // each day is a small Tor, 26 wide, with its number above it
+  await expect(chart.locator('.tor.atp')).toHaveCount(7);
+  await expect(chart.locator('.dot')).toHaveCount(0);
+  const marks = await chart.locator('.tor.atp .blob').evaluateAll(all => all.map(b => { const r = b.getBoundingClientRect(); return { w: r.width, top: r.top, x: r.x + r.width / 2 }; }));
+  const numbers = await chart.locator('text.n').evaluateAll(all => all.map(t => { const r = t.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }));
+  marks.forEach((m, i) => {
+    expect(m.w).toBeGreaterThan(22);
+    expect(m.w).toBeLessThanOrEqual(26);
+    expect(numbers[i].x).toBeCloseTo(m.x, 0);
+    expect(numbers[i].y).toBeLessThan(m.top);
+  });
+  await page.screenshot({ path: test.info().outputPath('week.png') });
   // no two labels of the chart touch, and none leaves its card
   const clear = () => chart.evaluate(el => {
     const card = el.closest('.card').getBoundingClientRect();
@@ -108,10 +135,15 @@ test('the week view fits the phone, and its marks keep apart', async ({ context 
     marks.forEach((m, i) => Object.assign(reply.marks[i], m));
     return reply;
   };
-  for (const ready of [95, 100, 0]) {
-    await phone.answerWeek(ends(bodyWeek(TODAY), [{ ready, load: 21 }]));
-    expect(await clear(), `a first day with ATP ${ready} and Load 21`).toEqual([]);
+  for (const width of [390, 320, 744, 1133]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const ready of [95, 100, 0]) {
+      await phone.answerWeek(ends(bodyWeek(TODAY), [{ ready, load: 21 }]));
+      expect(await clear(), `${width} wide, a first day with ATP ${ready} and Load 21`).toEqual([]);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width} wide`).toBe(true);
   }
+  await page.setViewportSize({ width: 390, height: 844 });
   for (const [name, reply, marks] of [['Month', bodyMonth, 30], ['6 months', bodyHalf, 26]]) {
     await button(app(page), name).click();
     await phone.answerWeek(reply(TODAY));

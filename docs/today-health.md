@@ -10,7 +10,7 @@ Every meal, exercise and number in the pictures is made up.
 
 **The second score is shown as "ATP" on every screen.** "Ready" in older briefs and pictures means ATP. The data and the code keep the name `ready`. Sergio chose the name on Dec 24, 2026. The words Go, Ease off and Rest stay. "How ATP is worked out" opens with one line: "ATP is how recovered your body is today, 0 to 100, named after the fuel cells run on."
 
-**Tor shows ATP, in place of the ATP circle, on every screen.** Sergio chose this on Dec 25, 2026 at 9:16 AM Eastern ("Use Tor everywhere"), after seeing the pictures in `tor-everywhere/`. "Tor is the ATP score" below has the rules. It is not built yet. The older pictures here still show the circle and the small Tor beside the message.
+**Tor shows ATP, in place of the ATP circle, on every screen.** Sergio chose this on Dec 25, 2026 at 9:16 AM Eastern ("Use Tor everywhere"), after seeing the pictures in `tor-everywhere/`. "Tor is the ATP score" below has the rules. The older design pictures here still show the circle and the small Tor beside the message.
 
 ## What this changes in the other design files
 
@@ -90,6 +90,13 @@ The gear carries a count when something needs a look (a day left open, Apple Hea
 - The small Tor beside the message goes, so Tor is on the screen once. The evening has no sleeping Tor any more: the eyes follow the score all day.
 - **The week.** Each day of the Week view is a small Tor, 26 wide, in its colour, with the number above it. Month and 6 months keep their dots: a mark there is 10 to 12 px wide.
 - **The icon.** Tor with a small mouth and no number is the ATP icon, on Progress and on "How ATP is worked out". It replaces the mTOR switch.
+
+As built, on made-up data:
+
+- Today: [in the morning](today-health/built/today-morning.png), [after training](today-health/built/today-after-training.png) and [in the evening](today-health/built/today-evening.png).
+- [Every state of Tor](today-health/built/tor-states.png): Go, Ease off, Rest, flexed, 100, no score and a past day.
+- [ATP opened](today-health/built/atp.png), [the week](today-health/built/week.png) and [Progress](today-health/built/progress.png).
+- iPad: [upright](today-health/built/wide-ipad-upright.png) and [sideways](today-health/built/wide-ipad-sideways.png).
 
 ### The message
 

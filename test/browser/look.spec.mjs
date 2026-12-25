@@ -79,10 +79,13 @@ const audit = (page, root) => page.evaluate(root => {
     if (!text || el.closest('option') || !seen(el)) continue;
     const s = getComputedStyle(el), svg = el instanceof SVGElement;
     const fg = svg ? s.fill : el.matches('input,textarea') && !el.value ? getComputedStyle(el, '::placeholder').color : s.color;
-    const bg = ground(el), a = light(rgb(fg)), b = light(rgb(bg));
+    // Tor's number lies on Tor's own body, and grows with Tor: it is a drawing, not one of the six sizes
+    const tor = el.closest('svg.tor');
+    const bg = tor ? getComputedStyle(tor.querySelector('.blob')).fill : ground(el), a = light(rgb(fg)), b = light(rgb(bg));
     const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
     if (ratio < 4.5) out.push(`"${text.slice(0, 40)}" reads at ${ratio.toFixed(2)} to 1 (${fg} on ${bg})`);
-    if (![12, 14, 16, 20, 28, 40].includes(parseFloat(s.fontSize))) out.push(`"${text.slice(0, 40)}" is ${s.fontSize}`);
+    const size = parseFloat(s.fontSize) * (tor ? tor.getBoundingClientRect().width / tor.viewBox.baseVal.width : 1);
+    if (tor ? size < 16 : ![12, 14, 16, 20, 28, 40].includes(size)) out.push(`"${text.slice(0, 40)}" is ${size}px`);
     if (el.getBoundingClientRect().right > innerWidth + 0.5) out.push(`"${text.slice(0, 40)}" runs off the screen`);
   }
   for (const el of box.querySelectorAll('button,input:not([type=file]),select,textarea,summary')) {

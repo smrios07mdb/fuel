@@ -474,7 +474,7 @@ html:has(body.resting){scroll-padding-bottom:calc(env(safe-area-inset-bottom) + 
 .readytop{display:flex;align-items:center;gap:12px;margin-bottom:16px}
 .heroblock.readyhero{padding:16px}
 .heroblock .micro{color:var(--white)}
-.readyhero{display:flex;align-items:center;gap:16px}
+.readyhero{display:flex;align-items:center;gap:18px}
 .whatis{margin-bottom:16px}
 .readyhero p{margin:8px 0 0;font-weight:500;line-height:1.35}
 /* the gear, with the count of things to check */
@@ -487,14 +487,20 @@ html:has(body.resting){scroll-padding-bottom:calc(env(safe-area-inset-bottom) + 
 .cdials{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center}
 .ccol{display:flex;flex-direction:column;align-items:center;min-width:0;white-space:nowrap;line-height:1.35}
 .ccol b{margin-top:6px}
+/* 320 wide: an aim with decimals is longer than its column, so it takes a second line */
+@media (max-width:359px){.ccol>span{white-space:normal;text-wrap:balance}}
 .dial.cdial{width:100%;max-width:108px;aspect-ratio:1}
 .dial.cdial svg{width:100%;height:100%;overflow:visible}
 .dial .aimedge{stroke:var(--ink)}
 .dial .aim{stroke:var(--lime)}
-.csay{position:relative;display:flex;align-items:center;gap:12px;margin-top:18px}
-.reads .cell .msg{display:block;flex:1;min-width:0;min-height:0;margin:0;font-size:var(--f-sheet);line-height:1.15;text-wrap:balance}
+.reads .cell .msg{position:relative;display:block;min-height:0;margin:18px 0 0;font-size:var(--f-sheet);line-height:1.15;text-wrap:balance}
 .msg span{display:block}
 .tor{flex:none;width:60px;height:56px}
+/* Tor with the ATP score: 96 wide between circles of 108, and 124 on ATP opened. Its arms reach out of the box */
+.ctor{display:flex;align-items:center;justify-content:center;width:100%;max-width:108px;aspect-ratio:1}
+.tor.atp{height:auto;overflow:visible}
+.ctor>.tor.atp{width:min(96px,92%)}
+.readyhero>.tor.atp{width:124px}
 .csub{position:relative;margin:8px 0 0}
 .cell .btn{margin-top:16px}
 .cell .btn.full{min-height:52px}
@@ -516,14 +522,8 @@ html:has(body.resting){scroll-padding-bottom:calc(env(safe-area-inset-bottom) + 
 .dial .edge{stroke:var(--ink)}
 .dial .track{stroke:var(--violet-tint)}
 .dial .pink{stroke:var(--pink)}
-.dial .lime{stroke:var(--lime)}
-.dial .sun{stroke:var(--sun)}
-.dial .coral{stroke:var(--coral)}
 .dnum{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:var(--display);font-weight:800;letter-spacing:-.02em;font-size:var(--f-sheet);line-height:1;font-variant-numeric:tabular-nums}
 .dnum span{font-size:var(--f-note)}
-.dnum.big{font-size:var(--f-big)}
-.dnum.big span{font-size:var(--f-title)}
-.dnum.words{padding:0 18px;text-align:center;font-family:var(--sans);font-weight:500;letter-spacing:0;font-size:var(--f-text);line-height:1.25}
 .bcard{position:relative;margin-bottom:16px;padding:16px}
 .brow{display:flex;align-items:center;gap:10px;min-height:var(--row);padding:8px 0;border-top:2px solid var(--violet-tint)}
 .micro+.brow{border-top:0}
@@ -574,6 +574,7 @@ html:has(body.resting){scroll-padding-bottom:calc(env(safe-area-inset-bottom) + 
 .wkchart text{fill:var(--muted)}
 .wkchart text.v{fill:var(--ink)}
 .wkchart text.b{fill:var(--ink);font-weight:500}
+.wkchart text.n{fill:var(--ink);font-family:var(--display);font-weight:800;font-size:var(--f-text)}
 .wkchart rect{fill:var(--pink)}
 .wkchart .lifted{fill:var(--ink)}
 .wkchart .dot{stroke:var(--ink);fill:var(--card)}
@@ -789,7 +790,7 @@ body,#sheet.paper{background-image:radial-gradient(var(--graph-dot) 1.2px,transp
 @media (min-width:700px) and (max-width:1039.98px){
   .tgrid>.cell{display:grid;grid-template-columns:minmax(0,288px) minmax(0,1fr);align-items:center;column-gap:24px;padding:26px 24px}
   .cell>.cright{display:block;position:relative}
-  .cright>.csay{margin-top:0}
+  .reads .cell .cright>.msg{margin-top:0}
 }
 @media (min-width:1040px){
   .reads.tgrid{grid-template-columns:minmax(0,380fr) minmax(0,300fr) minmax(0,357fr);grid-template-rows:repeat(3,auto) 1fr}
@@ -2977,7 +2978,7 @@ function spark(pts,tone){
 function trendRows(){
   const row=(page,icon,bg,tone,l)=>l?`<button class="row" data-a="pgOpen" data-p="${page}"${l.id?` data-id="${esc(l.id)}"`:''}>${bicon(icon,bg,1)}<span class="nm">${l.name}<small>${l.says}</small></span>${spark(l.pts,tone)}${CHEV}</button>`:'';
   return `<div id="trends"><h2>Last 28 days</h2><div class="card">${row('weight','weight','pinkt','pink',weightLine())}${row('food','eat','aquat','aqua',foodLine())}${
-    row('score','ready','limeg','lime',scoreLine())}${row('lift','lift','limeg','lime',liftLine())}</div></div>`;
+    row('score','ready','vtint','lime',scoreLine())}${row('lift','lift','limeg','lime',liftLine())}</div></div>`;
 }
 const progressHead=(title,sub)=>`<div class="readytop pghead"><button class="btn round" data-a="pgBack" aria-label="Back to Progress">${chevron(-1)}</button><div><h1>${title}</h1>${sub?`<p>${sub}</p>`:''}</div></div>`;
 const FULL_PAGES={week:['Day by day',()=>weekLead()+pWeek()],weight:['Weight',()=>trendLead()+pTrend()+pBody()],
@@ -3392,6 +3393,20 @@ function bodyArrived(reply){
   bodyDays[r.k]=r.ok&&Array.isArray(r.numbers)&&Array.isArray(r.workouts)&&Array.isArray(r.parts)?r:{ok:false,k:r.k};
   if(ui.tab==='today'&&r.k===bodyKey())showAdded();
 }
+/* Tor, the ATP score, in a box of 56 as the round watch face part draws it (`tor` in docs/tor-everywhere/source/gen.py).
+   n: the number inside, '' for none, null for no score. fill: the band's colour. The line round it is 2 px at any size */
+const TOR_BODY='M'+Array.from({length:72},(_,i)=>{const t=2*Math.PI*i/72,r=26.2+1.1*Math.sin(3*t+.6)+.6*Math.sin(5*t+1.2);return (28+r*Math.cos(t)).toFixed(2)+' '+(28+r*Math.sin(t)).toFixed(2)}).join('L')+'Z';
+function torShapes(n,fill,eyes,{arms,mouth,line=2}={}){
+  const paint=name=>`fill:var(--${name})`,edge=name=>`style="${paint(name)};stroke:var(--ink)" stroke-width="${line}" stroke-linecap="round" vector-effect="non-scaling-stroke"`,ink=`style="${paint('ink')}"`;
+  const curve=(d,w)=>`<path d="${d}" style="fill:none;stroke:var(--ink)" stroke-width="${w}" stroke-linecap="round"/>`;
+  const flex=arms?`<path class="arms" d="M5.500 36c-8 0-11-8-7.500-15M50.500 36c8 0 11-8 7.500-15" style="fill:none;stroke:var(--ink)" stroke-width="${line}" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`+[-2.5,58.5].map(x=>`<circle cx="${x}" cy="19" r="4.200" ${edge(fill)}/>`).join(''):'';
+  const eye=x=>eyes==='open'?`<circle cx="${x}" cy="14.500" r="2.500" ${ink}/><circle cx="${x+.9}" cy="13.600" r=".800" style="${paint('white')}"/>`
+    :eyes==='half'?`<path d="M${x-2.6} 14.500a2.600 2.600 0 0 0 5.200 0z" ${ink}/>`
+    :eyes==='happy'?curve(`M${x-2.6} 15.500q2.600-3.400 5.200 0`,1.6):curve(`M${x-2.6} 14.100q2.600 2.800 5.200 0`,1.5);
+  const z=n===null?curve('M40.500 8.500h3.500l-3.500 4h3.500',1.2):'',said=n===null?'--':String(n); // the z is a drawing, not a word
+  return `${flex}<path class="blob" d="${TOR_BODY}" ${edge(fill)}${n===null?' stroke-dasharray="4 4"':''}/>${eye(21.5)}${eye(34.5)}${z}${
+    mouth?curve('M22.500 26q5.500 5.500 11 0',1.8):''}${said&&`<text x="28" y="40" text-anchor="middle" font-size="${said.length>2?17.6:22}" style="${paint('ink')};font-family:var(--display);font-weight:800">${said}</text>`}`;
+}
 /* the drawings of docs/body/source/gen.py, in the colours' names */
 const BODY_ICONS={
  sleep:'<path d="M16 7c5 0 9 3.500 9.500 8.500S23 26 16.500 26 6.500 22.500 6.500 16 11 7 16 7z" style="fill:var(--violet-tint)" class="k"/><path d="M11.500 16.500q1.500 1.500 3 0M17.500 16.500q1.500 1.500 3 0M15 20.500q1 .800 2 0" fill="none" class="k"/><path d="M23 3h4l-4 4h4" fill="none" style="stroke:var(--ink)" stroke-width="1.600" stroke-linecap="round" stroke-linejoin="round"/>',
@@ -3406,7 +3421,7 @@ const BODY_ICONS={
  ontime:'<circle cx="16" cy="16" r="12" style="fill:var(--white)" class="k"/><circle cx="16" cy="16" r="8.500" style="fill:var(--violet-tint)" class="k"/><path d="M16 16v-5M16 16l3.500 2.500" fill="none" class="k"/>',
  burn:'<path d="M18.500 3L8 18h6.500L12 29l12-16h-7z" style="fill:var(--sun)" class="k"/>',
  temp:'<path d="M13 4h6v14.500a5.500 5.500 0 1 1-6 0z" style="fill:var(--white)" class="k"/><path d="M16 12v9" fill="none" class="k"/><circle cx="16" cy="23" r="2.500" style="fill:var(--pink)" class="k"/><path d="M11.500 4h9" fill="none" class="k"/>',
- ready:'<rect x="3" y="9" width="26" height="14" rx="7" style="fill:var(--white)" class="k"/><circle cx="22" cy="16" r="4.500" style="fill:var(--ink)"/>',
+ ready:`<g transform="translate(1 1) scale(.536)">${torShapes('','lime','open',{mouth:true})}</g>`, // Tor with a mouth and no number
  vo2:'<path d="M16 3v8M16 11l-6 6M16 11l6 6M12 15l1.500 7M20 15l-1.500 7" fill="none" class="k"/><circle cx="8" cy="19.500" r="4" style="fill:var(--violet-tint)" class="k"/><circle cx="24" cy="19.500" r="4" style="fill:var(--violet-tint)" class="k"/><circle cx="13.500" cy="25" r="3.200" style="fill:var(--violet-tint)" class="k"/><circle cx="18.500" cy="25" r="3.200" style="fill:var(--violet-tint)" class="k"/>',
 };
 const bicon=(k,bg='pinkt',small)=>`<span class="bi ${bg}${small?' sm':''}" aria-hidden="true"><svg viewBox="0 0 32 32">${FOOD_ICONS[k]||BODY_ICONS[k]}</svg></span>`;
@@ -3420,14 +3435,7 @@ function span(from,to){ // 7:30 to 8:05 AM, 11:05 PM to 6:47 AM
   const a=clockOf(new Date(from)),b=clockOf(new Date(to));
   return (a.slice(-2)===b.slice(-2)?a.slice(0,-3):a)+' to '+b;
 }
-function dial(size,part,tone,inner,cls){ // gen.py's ring: an ink edge, a violet tint track, the part filled
-  const sw=10,r=size/2-sw/2-3,c=2*Math.PI*r,x=size/2;
-  const ring=(name,w,more='')=>`<circle class="${name}" cx="${x}" cy="${x}" r="${r.toFixed(1)}" stroke-width="${w}"${more}/>`;
-  return `<div class="dial" style="width:${size}px;height:${size}px"><svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">${ring('edge',sw+4)}${ring('track',sw)}${part>0?ring(tone,sw,` stroke-dasharray="${(c*Math.min(1,part)).toFixed(1)} ${c.toFixed(1)}"`):''}</svg><div class="dnum${cls?' '+cls:''}">${inner}</div></div>`;
-}
 const pct=v=>v==null?'–':r0(v)+'<span>%</span>';
-const readyDial=(b,size,cls='')=>b.learning?dial(size,0,'lime','Learning your usual','words')
-  :dial(size,b.ready/100,BAND[b.band]||'lime',pct(b.ready),cls);
 const LOAD_TOP=21; // the end of the scale, "top" in scores.json
 const aimOf=b=>b.loadFrom>0?`Load ${b.loadFrom} to ${b.loadTo}`:`Load under ${b.loadTo}`;
 function noReady(b,now,bare){ // why a day has no number. bare: the reason alone, under words that already say so
@@ -3455,27 +3463,34 @@ function bodySays(b,now){ // a day in two sentences: Ready against the usual, an
 }
 /* a circle of the cell (gen.py's ring), with room outside it for the day's aim: a lime bracket from one part of the
    scale to another */
-function cellRing(part,tone,num,aim){
+function cellRing(part,num,aim){
   const x=54,r=39,sw=10;
   const circle=(name,at,w,more='')=>`<circle class="${name}" cx="${x}" cy="${x}" r="${at}" stroke-width="${w}"${more}/>`;
   const arc=(name,at,w,from,to,more='')=>{const c=2*Math.PI*at;return circle(name,at,w,` stroke-dasharray="${(c*(to-from)).toFixed(1)} ${c.toFixed(1)}" stroke-dashoffset="${(-c*from||0).toFixed(1)}"${more}`)};
-  let h=circle('edge',r,sw+4)+circle('track',r,sw)+(part>0?arc(tone,r,sw,0,Math.min(1,part)):'');
+  let h=circle('edge',r,sw+4)+circle('track',r,sw)+(part>0?arc('pink',r,sw,0,Math.min(1,part)):'');
   if(aim){const at=r+sw/2+6.5,round=' stroke-linecap="round"';h+=arc('aimedge',at,8,...aim,round)+arc('aim',at,4,...aim,round)}
   return `<div class="dial cdial"><svg aria-hidden="true" viewBox="0 0 108 108">${h}</svg><div class="dnum">${num}</div></div>`;
 }
 const NONE='––'; // two dashes: no number
+/* Tor for a day. The eyes say what the colour says, and it flexes once that day's Load is inside its aim, never on Rest */
+const TOR_EYES={'Go':'open','Ease off':'half','Rest':'shut'};
+const flexes=b=>b.ready!=null&&b.band!=='Rest'&&b.load!=null&&b.loadTo!=null&&+one(b.load)>=b.loadFrom&&+one(b.load)<=b.loadTo; // the Load as it shows
+function scoreTor(b,label,line){
+  const none=b.ready==null,arms=flexes(b),eyes=none?'shut':arms?'happy':TOR_EYES[b.band]||'open';
+  return `<svg class="tor atp" data-eyes="${eyes}" viewBox="0 0 56 56" ${label?`role="img" aria-label="${label}"`:'aria-hidden="true"'}>${torShapes(none?null:r0(b.ready),none?'white':BAND[b.band]||'lime',eyes,{arms,line})}</svg>`;
+}
 const aimWords=b=>b.loadTo==null?'':b.loadFrom>0?`aim ${b.loadFrom} to ${b.loadTo}`:`aim under ${b.loadTo}`; // none under 7 days of Load
 function cellDials(b){
   const col=(ring,name,line)=>`${ring}<b>${name}</b><span>${line}</span>`,trend=b.ready!=null&&TREND[b.trend],num=v=>v==null?NONE:pct(v);
-  const ready=col(b.ready==null?cellRing(0,'lime',NONE):cellRing(b.ready/100,BAND[b.band]||'lime',pct(b.ready)),SCORE,
+  const ready=col(`<div class="ctor">${scoreTor(b)}</div>`,SCORE,
     b.learning?'Learning':b.band?esc(b.band):'–');
   const open=b.ok&&b.readings; // with nothing worked out there is nothing to open
   const label=b.learning?`${SCORE}, learning your usual`:b.ready==null?`${SCORE}, no number`:`${SCORE} ${r0(b.ready)} percent, ${esc(b.band)}${trend?`, heart rate variability ${trend} over 7 nights`:''}`;
-  return `<div class="cdials"><div class="ccol">${col(cellRing(b.sleep/100,'pink',num(b.sleep)),'Sleep',b.asleep==null?'–':hmm(Math.round(b.asleep/60))+' h')}</div>
+  return `<div class="cdials"><div class="ccol">${col(cellRing(b.sleep/100,num(b.sleep)),'Sleep',b.asleep==null?'–':hmm(Math.round(b.asleep/60))+' h')}</div>
     ${open?`<button class="ccol" data-a="readyOpen" aria-label="${label}. Open ${SCORE}">${ready}</button>`:`<div class="ccol">${ready}</div>`}
-    <div class="ccol">${col(cellRing(b.load/LOAD_TOP,'pink',b.load==null?NONE:one(b.load),b.loadTo==null?null:[b.loadFrom/LOAD_TOP,b.loadTo/LOAD_TOP]),'Load',aimWords(b))}</div></div>`;
+    <div class="ccol">${col(cellRing(b.load/LOAD_TOP,b.load==null?NONE:one(b.load),b.loadTo==null?null:[b.loadFrom/LOAD_TOP,b.loadTo/LOAD_TOP]),'Load',aimWords(b))}</div></div>`;
 }
-/* Tor, the cell: awake, proud after training, or asleep */
+/* Tor on a screen with no score: proud on Day done, asleep on an empty one, hurt on the page that did not open */
 function tor(mood){
   const st='style="stroke:var(--ink)" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round"';
   const solid=fill=>`style="fill:var(--${fill});stroke:var(--ink)" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round"`;
@@ -3484,49 +3499,47 @@ function tor(mood){
   // hurt is not a mood: crossed eyes and a plaster say something is wrong
   const face=mood==='hurt'?`<path d="M20 27l6 5M26 27l-6 5M38 27l6 5M44 27l-6 5M26 44c3-3 9-3 12 0" fill="none" ${st}/><rect x="40" y="9" width="16" height="8" rx="3" transform="rotate(28 48 13)" ${solid('white')}/>`
     :mood==='asleep'?`<path d="M21 31q3 3 6 0M35 31q3 3 6 0M29 39q2 1.500 4 0" fill="none" ${st}/><path d="M47 4h7l-7 7h7" fill="none" ${st}/>`
-    :(mood==='proud'?`<path d="M21 31q3-4 6 0M35 31q3-4 6 0" fill="none" ${st}/><path d="M25 38q6 7 12 0z" ${solid('ink')}/>`
-      :`<circle cx="24" cy="30" r="2.600" style="fill:var(--ink)"/><circle cx="38" cy="30" r="2.600" style="fill:var(--ink)"/><path d="M26 38q5 4 10 0" fill="none" ${st}/>`)
-      +`<circle cx="42" cy="21" r="3" ${solid('white')}/>`;
+    :`<path d="M21 31q3-4 6 0M35 31q3-4 6 0" fill="none" ${st}/><path d="M25 38q6 7 12 0z" ${solid('ink')}/><circle cx="42" cy="21" r="3" ${solid('white')}/>`;
   return `<svg class="tor" data-mood="${mood}" aria-hidden="true" viewBox="0 0 64 60">${arms}${body}${face}</svg>`;
 }
 /* The one message on Today: the first rule of the table in docs/today-health.md that fits. Plain code, never a model.
    d: the day as the app worked it out. past: a day before today. evening: from EVENING on.
    workout: {name, done, started} of the day, null on a rest day. short: {protein, kcal} still to eat, 0 when not short.
-   Returns the message's sentences, the line under it, Tor's mood and the button: 'workout', 'foods', 'health', 'retry' or null */
+   Returns the message's sentences, the line under it and the button: 'workout', 'foods', 'health', 'retry' or null */
 function todayMessage({d,past,evening,workout,short}){
   const has=d.ready!=null&&!!d.band,done=!!workout&&workout.done,planned=!!workout&&!workout.done,hungry=short.protein>0||short.kcal>0;
-  const say=(lines,sub,mood,button=null)=>({lines,sub,mood,button});
+  const say=(lines,sub,button=null)=>({lines,sub,button});
   const ready=has?r0(d.ready):null,diff=d.readyDiff;
   const usually=diff==null?'':diff?`That is ${Math.abs(diff)} ${diff>0?'above':'below'} your usual.`:'That is your usual.';
-  const why=d.learning?needsNights(d):noReady(d,!past,true),face=evening?'asleep':'awake';
-  if(d.state==='unlinked')return say(['Connect Apple Health.'],'Today reads your sleep and heart readings from it.',face,'health');
-  if(d.state==='failed')return say([`${past?'This day':'Today'} could not be worked out.`],'Unlock the phone, then try again.',face,'retry');
+  const why=d.learning?needsNights(d):noReady(d,!past,true);
+  if(d.state==='unlinked')return say(['Connect Apple Health.'],'Today reads your sleep and heart readings from it.','health');
+  if(d.state==='failed')return say([`${past?'This day':'Today'} could not be worked out.`],'Unlock the phone, then try again.','retry');
   // no score today: what is missing, until the workout is done or the evening comes
   if(!past&&!has&&!done&&!evening){
     const [line,under]=d.readings===false?['No readings yet today.','Wear your watch to bed and through the day.']
       :d.learning?['Learning your usual.',needsNights(d)]:[`No ${SCORE} today.`,why];
-    return say([line],under,'awake',planned?'workout':null);
+    return say([line],under,planned?'workout':null);
   }
   if(past)return say([done?`${workout.name} is done.`:has?`${SCORE} was ${ready}.`:d.learning?'Learning your usual.':`No ${SCORE} that day.`],
-    has?bodySays(d,false):why,done?'proud':'awake');
+    has?bodySays(d,false):why);
   if(evening&&!planned&&!hungry){
     const t=d.tonight,all='Training and food are done for today.';
-    return t?say([`Asleep by ${clockMin(t.bed).replace(/\s[AP]M$/,'')} gets you ${hmm(t.base+t.fromLoad)}.`],all,'asleep'):say([all],'','asleep');
+    return t?say([`Asleep by ${clockMin(t.bed).replace(/\s[AP]M$/,'')} gets you ${hmm(t.base+t.fromLoad)}.`],all):say([all],'');
   }
   if(done){
     const load=d.load==null||d.loadTo==null?''
       :d.load<d.loadFrom?'Load is under aim.':d.load>d.loadTo||(!d.loadFrom&&d.load>=d.loadTo)?'Load is over aim.':'Load is on aim.';
     return say([`${workout.name} is done.`,load].filter(Boolean),
       short.protein>0?`You have ${fmt(short.protein)} g of protein to go.`:short.kcal>0?`You have ${fmt(short.kcal)} kcal to go.`:'Food is done for today.',
-      'proud',hungry?'foods':null);
+      hungry?'foods':null);
   }
   if(planned){
     const lines=!has?[`${workout.name} is next.`]:[`${SCORE} is ${ready}.`,{'Go':`${workout.name} fits.`,'Ease off':`Go easier on ${workout.name}.`,'Rest':'Rest today.'}[d.band]];
-    return say(lines,has?usually:why,'awake','workout');
+    return say(lines,has?usually:why,'workout');
   }
-  if(!has)return say([d.learning?'Learning your usual.':`No ${SCORE} today.`],why,'awake');
+  if(!has)return say([d.learning?'Learning your usual.':`No ${SCORE} today.`],why);
   const aim=d.loadTo==null?'':d.loadFrom>0?`Aim for ${aimOf(d)}.`:`Keep ${aimOf(d)}.`;
-  return say(aim?[d.band+'.',aim]:[`${SCORE} says ${d.band}.`],usually,'awake');
+  return say(aim?[d.band+'.',aim]:[`${SCORE} says ${d.band}.`],usually);
 }
 /* the day's workout as Today needs it, or null on a rest day: none, or marked Rest day on Foods and not done */
 function todayWorkout(k){
@@ -3550,7 +3563,7 @@ function cellCard(b,k,workout){
     :m.button==='foods'?'<button class="btn pri full" data-a="tab" data-t="foods">Open Foods</button>'
     :m.button==='health'?'<button class="btn pri full" data-a="bodyHealth">Connect Apple Health</button>'
     :m.button==='retry'?'<button class="btn pri full" data-a="bodyAsk">Try again</button>':'';
-  return `<div class="cell">${cellDials(b)}<div class="cright"><div class="csay"><h2 class="msg">${m.lines.map(l=>`<span>${esc(l)}</span>`).join(' ')}</h2>${tor(m.mood)}</div>${
+  return `<div class="cell">${cellDials(b)}<div class="cright"><h2 class="msg">${m.lines.map(l=>`<span>${esc(l)}</span>`).join(' ')}</h2>${
     m.sub?`<p class="csub">${esc(m.sub)}</p>`:''}${button}</div></div>`;
 }
 /* the program day whose sets were ticked on day k, those of this workout first */
@@ -3691,7 +3704,7 @@ function vReady(k,b,now){
     :b.ready==null?noReady(b,now)
     :d==null?`No usual ${SCORE} yet.`:d?`${Math.abs(d)} ${d>0?'above':'below'} your usual of ${b.readyUsual}.`:`The same as your usual of ${b.readyUsual}.`;
   const trend=b.ready!=null&&TREND[b.trend];
-  const hero=`<div class="heroblock readyhero">${readyDial(b,120,'big')}<div>${b.band?`<span class="chip ${BAND[b.band]||''}">${esc(cap(b.band.toLowerCase()))}</span>`:''}<p>${said}</p>${trend?`<p>Heart rate variability over 7 nights: ${trend}.</p>`:''}</div></div>`;
+  const hero=`<div class="heroblock readyhero">${scoreTor(b,b.ready==null?'':`${SCORE} ${r0(b.ready)} percent`,2.5)}<div>${b.band?`<span class="chip ${BAND[b.band]||''}">${esc(cap(b.band.toLowerCase()))}</span>`:b.learning?'<b>Learning your usual</b>':''}<p>${said}</p>${trend?`<p>Heart rate variability over 7 nights: ${trend}.</p>`:''}</div></div>`;
   const usual=b.parts.some(p=>p.usual!=null),points=b.parts.some(p=>p.points!=null);
   const why=b.parts.length?`<div class="card bcard"><div class="micro">What made it</div><div class="legend" aria-hidden="true"><span>${tri(false)} ${now?'last night':'that night'}</span>${usual?`<span>${tri(true)} your usual</span><span><i></i>normal range</span>`:''}</div>${
     b.parts.map(p=>whyBar(p,now)).join('')}${points?`<p class="note">The chips are points against a usual night, which scores ${b.usualNight}. ${SCORE}’s usual leans to recent nights, so it can differ from the usual on Today.</p>`:''}${
@@ -3721,7 +3734,7 @@ const dates=(a,b)=>parseD(a).getMonth()===parseD(b).getMonth()?shortDate(a)+' to
 function weekChart(r){
   const W=chartW,ms=r.marks,n=ms.length,wide=r.span==='week',col=W/n,x=i=>i*col+col/2,last=n-1;
   // READY and LOAD each have a line of their own, above the value of a 100 or a 21 and under that of a Ready of 0
-  const RT=38,RH=84,LT=RT+RH+58,LH=96,B=LT+LH,H=B+(wide?44:28),half=wide?12:col*.34,edge=wide?2:1.5,rad=wide?7:4;
+  const RT=wide?44:38,RH=84,LT=RT+RH+58,LH=96,B=LT+LH,H=B+(wide?44:28),half=wide?12:col*.34,edge=wide?2:1.5;
   const y=v=>RT+RH-v/100*RH,top=v=>B-v/LOAD_TOP*LH,p=v=>v.toFixed(1);
   const text=(at,h,t,cls='',anchor='middle')=>`<text x="${p(at)}" y="${p(h)}" text-anchor="${anchor}"${cls&&` class="${cls}"`}>${t}</text>`;
   const near=at=>at<22?'start':at>W-22?'end':'middle',put=(i,h,t,cls)=>near(x(i))==='middle'?text(x(i),h,t,cls):near(x(i))==='start'?text(0,h,t,cls,'start'):text(W,h,t,cls,'end');
@@ -3737,7 +3750,9 @@ function weekChart(r){
   const runs=ready.reduce((all,i)=>{const run=all[all.length-1];if(run&&run[run.length-1]===i-1)run.push(i);else all.push([i]);return all},[]);
   const line=runs.filter(run=>run.length>1).map(run=>`<polyline class="trend" points="${run.map(i=>p(x(i))+','+p(y(ms[i].ready))).join(' ')}"/>`).join('');
   const bars=load.map(i=>`<rect x="${p(x(i)-half)}" y="${p(top(ms[i].load))}" width="${p(half*2)}" height="${p(ms[i].load/LOAD_TOP*LH)}" style="stroke-width:${edge}"/>`).join('');
-  const dots=ready.map(i=>`<circle class="dot ${BAND[ms[i].band]||''}" cx="${p(x(i))}" cy="${p(y(ms[i].ready))}" r="${rad}" stroke-width="${edge}"/>`).join('');
+  // a week has room for a Tor, 26 wide, on each day. A month or 6 months has 10 to 12 px a mark: dots
+  const dots=ready.map(i=>wide?`<g class="tor atp" data-band="${BAND[ms[i].band]||''}" transform="translate(${p(x(i)-13)} ${p(y(ms[i].ready)-13)}) scale(${(26/56).toFixed(4)})">${torShapes('',BAND[ms[i].band]||'lime',TOR_EYES[ms[i].band]||'open',{line:1.8})}</g>`
+    :`<circle class="dot ${BAND[ms[i].band]||''}" cx="${p(x(i))}" cy="${p(y(ms[i].ready))}" r="4" stroke-width="${edge}"/>`).join('');
   const wd=k=>parseD(k).toLocaleDateString('en-US',{weekday:'short'}),axis=ms.map((m,i)=>{
     if(wide)return text(x(i),B+18,wd(m.k)[0]+' '+parseD(m.k).getDate(),i===last?'b':'')+(m.lift?text(x(i),B+36,'Lift'):'');
     const lift=m.lift?`<rect class="lifted" x="${p(x(i)-2.5)}" y="${B+4}" width="5" height="5" style="stroke:none"/>`:'';
@@ -3752,7 +3767,7 @@ function weekChart(r){
   const label=wide?ms.map(m=>day(m)+': '+said(m)).join('. '):`${SCORE} as dots and Load as bars, ${r.span==='half'?'a mark a week for 26 weeks':'a mark a day for 30 days'}. ${r.title}`;
   return `<div class="chart wkchart"${wide?'':' id="weekchart"'}><svg role="img" aria-label="${esc(label)}" viewBox="0 0 ${W} ${H}">${text(0,8,SCORE,'','start')}${text(0,LT-24,'Load','','start')}
     ${bars}${topped.map(i=>put(i,top(ms[i].load)-5,one(ms[i].load),'v')).join('')}<line class="base" x1="0" x2="${W}" y1="${B}" y2="${B}"/>${line}${dots}${
-    named.map(i=>put(i,y(ms[i].ready)+(wide?-12:i===low?17:-9),r0(ms[i].ready),'b')).join('')}${axis}
+    named.map(i=>put(i,y(ms[i].ready)+(wide?-17:i===low?17:-9),r0(ms[i].ready),wide?'n':'b')).join('')}${axis}
     ${wide?'':`<line class="cross" y1="${RT}" y2="${B}" style="display:none"/><circle class="mark crossdot" r="5" style="display:none"/>`}</svg>${wide?'':'<div class="tip"></div>'}</div>`;
 }
 function habitCards(h){

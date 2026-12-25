@@ -118,7 +118,7 @@ The browser chrome is light too: `theme-color` and both manifest colours are the
 
 ### Hero block
 
-One per screen at most: what the screen is about. That is one number, except on Today, where it is the cell: an uneven violet wall with a dotted white membrane just inside it, holding the Sleep, ATP and Load circles, one message, one line, at most one lime button and Tor (`docs/today-health.md`). Today's aim for Load is a lime bracket with an ink edge outside the Load ring. Violet, ink border, corners 20, card shadow. Text sitting directly on violet is white. A meter inside it has a violet tint track, an ink border and a fill in the colour of what it counts: aqua for food eaten, lime for work done. Over target, the block stays violet and gains a coral chip that says "over", in ink text.
+One per screen at most: what the screen is about. That is one number, except on Today, where it is the cell: an uneven violet wall with a dotted white membrane just inside it, holding the Sleep circle, Tor with the ATP score, the Load circle, one message, one line and at most one lime button (`docs/today-health.md`, "Tor is the ATP score"). Tor's number grows with Tor, so it is not one of the six sizes. Today's aim for Load is a lime bracket with an ink edge outside the Load ring. Violet, ink border, corners 20, card shadow. Text sitting directly on violet is white. A meter inside it has a violet tint track, an ink border and a fill in the colour of what it counts: aqua for food eaten, lime for work done. Over target, the block stays violet and gains a coral chip that says "over", in ink text.
 
 ### Buttons and chips
 

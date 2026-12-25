@@ -59,28 +59,21 @@ test('labels are normal case in DM Sans, at 14 or more, on the screens the look 
   await check('focus mode');
 });
 
-test('while ATP is learning, its screen keeps the reading rules and the words sit inside the ring', async ({ context }) => {
+test('while ATP is learning, its screen keeps the reading rules, with the words beside a sleeping Tor', async ({ context }) => {
   const { page, answer } = await bodyPhone(context);
   await page.setViewportSize({ width: 390, height: 844 });
   await fill(page, TODAY);
   await page.evaluate(() => A.tab({ t: 'today' }));
   await answer(learningDay(TODAY));
   await page.evaluate(() => A.readyOpen());
-  const words = page.locator('.readyhero .dnum.words');
+  const words = page.locator('.readyhero b');
   await expect(words).toHaveText('Learning your usual');
   await expect(words).toHaveCSS('font-size', '16px');
+  await expect(page.locator('.readyhero .tor')).toHaveAttribute('data-eyes', 'shut');
   await page.evaluate(() => document.fonts.ready);
   expect(await unread(page, '#app')).toEqual([]);
-  // the farthest corner of any line of words, from the middle of the ring, against the ring's inner edge
-  const [reach, inside] = await words.evaluate(el => {
-    const ring = el.parentElement.querySelector('.track'), box = el.parentElement.getBoundingClientRect();
-    const range = document.createRange();
-    range.selectNodeContents(el);
-    const far = [...range.getClientRects()].flatMap(r => [r.left, r.right].flatMap(x => [r.top + 3, r.bottom - 3]
-      .map(y => Math.hypot(x - box.left - box.width / 2, y - box.top - box.height / 2))));
-    return [Math.max(...far), ring.r.baseVal.value - parseFloat(ring.getAttribute('stroke-width')) / 2];
-  });
-  expect(reach).toBeLessThanOrEqual(inside);
+  const [tor, box] = await Promise.all([page.locator('.readyhero .tor').boundingBox(), words.boundingBox()]);
+  expect(box.x).toBeGreaterThanOrEqual(tor.x + tor.width);
 });
 
 test('every saved food and meal has a molecule, and a bigger atom means more grams', async ({ context }) => {

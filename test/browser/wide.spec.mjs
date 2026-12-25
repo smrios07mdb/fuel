@@ -216,7 +216,7 @@ for (const [width, height] of SIZES) {
       A.tab({ t: 'today' });
     }, TODAY);
     const n = columnsAt(width);
-    const cell = page.locator('#app .cell'), dials = cell.locator('.cdials'), say = cell.locator('.csay');
+    const cell = page.locator('#app .cell'), dials = cell.locator('.cdials'), say = cell.locator('.msg');
     const myday = page.locator('#myday'), links = page.locator('#app .tlinks'), health = page.locator('#app .cells');
     const done = bodyDay(TODAY, { load: 6.3, loadFrom: 6, loadTo: 8 });
     await answer(done);
