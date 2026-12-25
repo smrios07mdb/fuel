@@ -17,7 +17,7 @@ extension WorkoutStore {
     /// The pack's day, or the kept copy of one it no longer holds, without the swaps made here.
     private func unswapped(_ session: Session) -> Pack.Workout { inPack(session) ?? session.workout }
 
-    /// The same with them.
+    /// The same with them, and with the warm-up sets as they stand here.
     func swapped(_ session: Session) -> Pack.Workout {
         // A set that still waits also gives its slot its exercise, such as one logged before this workout was opened.
         var workout = inPack(session).map(watch.slotted) ?? session.workout
@@ -29,6 +29,12 @@ extension WorkoutStore {
             // The newest pack's numbers for it, else the ones it had when he swapped.
             let choice = held.swaps?.first { $0.exercise == swap.exercise.exercise }
             workout.exercises[index] = choice.map(held.holding) ?? swap.exercise
+        }
+        let kept = inPack(session) == nil
+        for index in workout.exercises.indices {
+            let warmups = watch.warmups(
+                workout.exercises[index], block: session.block, workout: workout, held: kept)
+            workout.exercises[index].warmups = warmups
         }
         return workout
     }
@@ -99,7 +105,7 @@ extension WorkoutStore {
         guard held.before != nil else { return false }
         let waiting = Set(watch.waiting.compactMap(\.of))
         return onWatch(session, since: 0).contains {
-            $0.key.slot == slot && $0.key.exercise == held.exercise && waiting.contains($0.id)
+            $0.key.slot == slot && $0.key.set != nil && $0.key.exercise == held.exercise && waiting.contains($0.id)
         }
     }
 

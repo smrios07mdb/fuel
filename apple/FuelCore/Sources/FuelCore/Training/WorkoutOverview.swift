@@ -56,7 +56,7 @@ public struct OverviewSet: Equatable, Sendable {
     public var done: Bool
     /// The set he is on.
     public var now: Bool
-    /// The set a tap opens the change screen for: a working set that is done.
+    /// The set a tap opens the change screen for: one that is done.
     public var change: WorkoutStep?
 }
 
@@ -88,10 +88,11 @@ extension WorkoutStore {
     public func sets(_ exercise: Pack.Exercise) -> [OverviewSet] {
         let place = session?.place
         let warmups = exercise.warmups.enumerated().map { index, warmup in
-            let done = warmupDone(exercise, index)
+            // One passed over was not done, and shows no tick.
+            let step = WorkoutStep(slot: exercise.slot, index: index, warmup: true)
             return OverviewSet(
                 number: nil, words: SetWords([(warmup.weight, warmup.reps.isEmpty ? nil : warmup.reps)], unit: unit),
-                done: done, now: !done && place == WorkoutStep(slot: exercise.slot, index: index, warmup: true))
+                done: warmup.done, now: !warmup.done && place == step, change: warmup.done ? step : nil)
         }
         return warmups
             + lines(exercise).enumerated().map { index, line in

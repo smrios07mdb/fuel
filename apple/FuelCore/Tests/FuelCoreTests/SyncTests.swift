@@ -175,6 +175,11 @@ private func withFolders(_ body: (URL, URL) throws -> Void) throws {
     make(.undo, 8) { $0.of = "a2" }
     // No watch app makes one any more. An older one did, and it may still wait.
     make(.look, 9) { $0.choice = "bundle" }
+    func warmup(_ index: Int) -> Entry.Key {
+        Entry.Key(block: "made-up-a", cycle: 0, day: 0, slot: 0, exercise: "wobble-press", warmup: index)
+    }
+    make(.warmup, 10) { ($0.key, $0.done, $0.weight, $0.reps) = (warmup(0), true, 13.608, 6) }
+    make(.warmup, 11) { ($0.key, $0.done) = (warmup(1), false) }
 
     let written = try made.map { try #require(JSONSerialization.jsonObject(with: $0.data()) as? NSDictionary) }
     #expect(written == expected)

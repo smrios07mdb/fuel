@@ -317,15 +317,13 @@ body.web nav>div{grid-template-columns:1fr 72px 1fr 1fr}
 .warm{margin-top:12px}
 .warmhead{display:flex;align-items:center;justify-content:flex-end;gap:10px;padding-bottom:4px}
 .warmhead .micro{margin-right:auto}
-.wrow{display:grid;grid-template-columns:44px minmax(0,1fr) var(--tap);align-items:center;gap:10px;padding:8px 0;border-top:2px solid var(--violet-tint)}
-.wrow .wl{line-height:1.3}
-.wrow .wl small{display:block;font-size:var(--f-text);color:var(--muted)}
+.warm .wl{grid-column:2/-1;margin-top:-4px;line-height:1.3;font-size:var(--f-text);color:var(--muted)}
+.warm .inp.plan::placeholder{color:var(--ink)}
 .wtick:not(.on){border-style:dashed}
 .wtick.on{background:var(--lime)}
 .general{margin-bottom:16px;overflow-wrap:anywhere}
 .general h2{font-size:var(--f-title);line-height:1.2;margin:0}
 .general .note{margin:4px 0}
-.general .wrow{grid-template-columns:minmax(0,1fr) var(--tap)}
 .fold{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:var(--tap);text-align:left}
 .fold .chev{flex:none;width:12px}
 .fold[aria-expanded=true] .chev{transform:rotate(90deg)}
@@ -381,6 +379,10 @@ body.web nav>div{grid-template-columns:1fr 72px 1fr 1fr}
 .trwu>.trhead{min-height:var(--tap);padding:4px 0}
 .trwu>.trhead>span{display:flex;gap:10px}
 .trwu>p{padding:4px 0 12px}
+.trwu .trline{padding:10px 0 12px}
+.trwu .trin{flex:1 0 100%}
+.trwu .trin input{height:48px;font-size:var(--f-title)}
+.trlk[hidden]{display:none}
 .trset>span:first-child>.mu{display:block}
 .trn .general .fold{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:var(--tap);padding:0 0 6px;text-align:left;font:inherit}
 .trn .general .fold .mu{display:block;font-family:var(--sans);font-weight:400;letter-spacing:0;font-size:var(--f-text)}
@@ -1728,7 +1730,7 @@ function readData(text){ // the data in a backup or snapshot, or null if any par
    S.training is there only once a program has been loaded, so an older backup has none */
 const BAD_PROGRAM='This is not a training program file. Nothing was changed.';
 const RULE_KINDS=['double','every-set','fixed-reps','reps'];
-const newLogs=()=>({cycle:0,sets:[],times:{},cuts:{},cutFor:{},skips:{},swaps:{},order:{},rest:{},steps:{},warmTicks:{},generalTicks:{},warmCounts:{}});
+const newLogs=()=>({cycle:0,sets:[],times:{},cuts:{},cutFor:{},skips:{},swaps:{},order:{},rest:{},steps:{},warmSets:[],warmTicks:{},generalTicks:{},warmCounts:{}});
 const blocks=(s=S)=>(s.training&&s.training.blocks)||{};
 const hasKey=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 const isKey=x=>isStr(x)&&/^[a-z0-9][a-z0-9_:-]{0,63}$/i.test(x); // names of blocks, exercises, rules and plans
@@ -1776,10 +1778,12 @@ function okTraining(t){
   const isDate=d=>isStr(d)&&/^\d{4}-\d{2}-\d{2}$/.test(d);
   const unfit=x=>isObj(x)&&[x.cycle,x.day,x.slot,x.set].every(isIndex)&&isStr(x.exercise)
     &&orNull(isNum)(x.weight)&&orNull(isNum)(x.reps)&&isBool(x.done)&&orNull(isDate)(x.date);
+  const warmSet=x=>isObj(x)&&[x.cycle,x.day,x.slot,x.set].every(isIndex)&&isKey(x.exercise)&&orNull(isNum)(x.weight)&&orNull(isNum)(x.reps)
+    &&isBool(x.done)&&[x.at,x.weightAt,x.repsAt].every(n=>opt(n,isNum))&&opt(x.from,o=>isObj(o)&&Object.values(o).every(isId));
   const block=b=>isObj(b)&&okProgram(b.program)&&opt(b.cycle,isIndex)&&opt(b.sets,a=>list(a,set))&&opt(b.unfit,a=>list(a,unfit))
     &&opt(b.times,o=>keyed(o,v=>isObj(v)&&isNum(v.start)&&isNum(v.end),day))&&opt(b.cuts,o=>keyed(o,isCount,slot))&&opt(b.cutFor,o=>keyed(o,isKey,slot))&&opt(b.skips,o=>keyed(o,isBool,slot))&&opt(b.skipFrom,o=>keyed(o,isId,slot))&&opt(b.swaps,o=>keyed(o,isKey,slot))&&opt(b.swapFrom,o=>keyed(o,v=>isObj(v)&&isKey(v.was)&&isKey(v.to),slot))
     &&opt(b.order,o=>keyed(o,a=>list(a,isIndex),day))&&opt(b.rest,o=>keyed(o,isPos))&&opt(b.steps,o=>keyed(o,isNum))
-    &&opt(b.warmTicks,o=>keyed(o,a=>list(a,isBool),slot))&&opt(b.generalTicks,o=>keyed(o,a=>list(a,isBool),day))&&opt(b.warmCounts,o=>keyed(o,isIndex,slot));
+    &&opt(b.warmSets,a=>list(a,warmSet))&&opt(b.warmTicks,o=>keyed(o,a=>list(a,isBool),slot))&&opt(b.generalTicks,o=>keyed(o,a=>list(a,isBool),day))&&opt(b.warmCounts,o=>keyed(o,isIndex,slot));
   return isObj(t)&&keyed(t.blocks,block)&&Object.entries(t.blocks).every(([id,b])=>b.program.block===id&&(b.sets||[]).every(x=>x.block===id))
     &&opt(t.notes,o=>keyed(o,isStr))
     &&(Object.keys(t.blocks).length?isStr(t.current)&&hasKey(t.blocks,t.current):t.current===null); // blocks mean one is current
@@ -2309,7 +2313,7 @@ function weekText(start){
    added here. The pack the watch works from is made here too, so the training rules exist once. window.fuelWatch is set
    by apple/Phone/bridge.js. A browser has none */
 const ENTRY_FORMAT='fuel-entry', PACK_FORMAT='fuel-pack', SYNC_VERSION=1;
-const ENTRY_VERSIONS={look:2}; // kinds with a newer version than 1, so that an older app keeps them until it is updated
+const ENTRY_VERSIONS={look:2,warmup:2}; // kinds with a newer version than 1, so that an older app keeps them until it is updated
 const SYNC_KEEP=60*DAY_MS; // an added id is kept this long: the watch stops sending at the first pack that has it
 const isDay=x=>isStr(x)&&/^\d{4}-\d{2}-\d{2}$/.test(x);
 const okSlotKey=k=>isObj(k)&&isKey(k.block)&&[k.cycle,k.day,k.slot].every(isIndex);
@@ -2323,6 +2327,7 @@ const ENTRY_KINDS={
   skip:e=>okSlotKey(e.key),
   undo:e=>isId(e.of),
   workout:e=>isObj(e.key)&&isKey(e.key.block)&&[e.key.cycle,e.key.day].every(isIndex)&&isNum(e.start)&&isNum(e.end)&&opt(e.health,isBool),
+  warmup:e=>okSlotKey(e.key)&&isKey(e.key.exercise)&&isIndex(e.key.warmup)&&e.key.warmup<99&&isBool(e.done)&&okAmount(e.weight)&&okAmount(e.reps),
   look:()=>true, // an older watch's pick of the Load look. Nothing in it is read
 };
 /* an inbox text as an entry. why, when it cannot be added by this version: 'newer' or 'bad' */
@@ -2395,6 +2400,10 @@ const ADD={
   },
   set:addSetEntry,
   unset:addSetEntry,
+  warmup({id,at,key:k,...e}){ // the later of the two sides wins, for the tick and for each number it brings
+    const b=blocks()[k.block],w=trWarmSet(b,k.cycle,k.day,k.slot,k.exercise,k.warmup);
+    for(const f of Object.keys(WARM_AT))if(e[f]!=null&&!(at<=w[WARM_AT[f]]))warmPut(w,f,e[f],at,id);
+  },
   look(){}, // the Load look is gone: nothing changes, and the id is recorded, so that it is confirmed and never waits
   skip(e){
     const b=blocks()[e.key.block],k=trKey(e.key.cycle,e.key.day,e.key.slot);
@@ -2420,12 +2429,13 @@ function takeBack(of,at){ // an Undo on the watch of an entry already added. Wha
     const gone=b.sets.filter(x=>x.from===of||x.wasFrom===of);
     for(const x of gone){untickSet(b,x,at);x.weight=x.reps=null}
     for(const x of gone)swapBack(b,trKey(x.cycle,x.day,x.slot));
+    for(const x of b.warmSets)for(const f of Object.keys(x.from||{}))if(x.from[f]===of)warmPut(x,f,f==='done'?false:null,at);
     if(b.unfit){b.unfit=b.unfit.filter(x=>x.from!==of&&x.wasFrom!==of);if(!b.unfit.length)delete b.unfit}
     for(const[k,id]of Object.entries(b.skipFrom||{}))if(id===of){delete b.skips[k];delete b.skipFrom[k]}
     for(const t of Object.values(b.times))if(t.from===of){delete t.from;delete t.health}
   }
 }
-const BLOCK_KINDS=['set','unset','skip','workout']; // the kinds that name a training block
+const BLOCK_KINDS=['set','unset','skip','workout','warmup']; // the kinds that name a training block
 /* every waiting entry, oldest tap first. done: the ids now in the data, added here, added before, or taken back on the
    watch. held: the others, which stay in the inbox, each with why. Nothing is saved here */
 function addEntries(texts){
@@ -2497,10 +2507,11 @@ function packExercise(b,v,q){
     last:lastText(b,look.last),target:targetText(b,q,look.t),
     lastSets:look.last?look.last.sets.map(x=>({weight:kg(x.load),reps:x.reps??null})):[],
     rows:[...Array(q.rows).keys()].map(i=>({...trPlanSet(b,q,look,i),done:!!(q.logs[i]&&q.logs[i].done)})),
-    warmups:warm?warm.sets.map((x,i)=>({percent:x.percent,reps:x.reps,weight:kg(x.load),done:!!warm.ticks[i]})):[]};
+    warmups:warm?warm.sets.map((x,i)=>({percent:x.percent,reps:x.own.reps==null?x.reps:String(r2(x.own.reps)),weight:x.own.weight??kg(x.load),done:warm.ticks[i]})):[]};
 }
 /* what the watch may swap a slot to: the swap sheet's choices, in its order, and first the programmed exercise when the
-   slot holds another. Each as the slot would be right after that swap, which drops its cuts and warm-up ticks */
+   slot holds another. Each as the slot would be right after that swap, which drops its cuts and the
+   ticks from before warmSets. What warmSets has is each exercise's own, so a choice shows its own */
 function packSwaps(b,v,q){
   const after={...b,cuts:{},warmTicks:{},warmCounts:{}},original=q.slot.exercise;
   const choice=id=>{
@@ -2570,7 +2581,7 @@ function sendPack(){
 /* on Backup: entries this phone cannot add yet, and after older data was brought back, dropping the watch's */
 const HELD_WHY={block:'For a training program this phone does not have. Load that program file to add what waits.',
   newer:'Update mTOR on your iPhone to add what your newer watch app sent.',bad:'Could not be read. Kept as received.'};
-const ENTRY_WORDS={meal:'Meal',weight:'Weight',set:'Set',unset:'Set unchecked',skip:'Skipped exercise',undo:'Undo',workout:'Finished workout',look:'Load look'};
+const ENTRY_WORDS={meal:'Meal',weight:'Weight',set:'Set',unset:'Set unchecked',skip:'Skipped exercise',undo:'Undo',workout:'Finished workout',look:'Load look',warmup:'Warm-up set'};
 function heldRow({e}){
   const set=e&&e.kind==='set',what=set?[isStr(e.name)?e.name:'',e.weight==null?'':r2(toDisp(e.weight))+' '+wUnit(),e.reps==null?'':plural(e.reps,'rep')]:[];
   return `<div class="row"><span class="nm">${esc(e&&hasKey(ENTRY_WORDS,e.kind)?ENTRY_WORDS[e.kind]:'Entry')}<small>${esc([e&&isDay(e.day)?shortDate(e.day):'No date',...what].filter(Boolean).join(' · '))}</small></span></div>`;
@@ -3991,6 +4002,7 @@ function trReplace(s,id){
   if(id===q.id||!hasKey(b.program.exercises,id))return;
   undoable('Exercise swapped',()=>{
     b.sets=b.sets.filter(x=>!(x.cycle===v.c&&x.day===v.d&&x.slot===s&&x.exercise===q.id));
+    b.warmSets=b.warmSets.filter(x=>!(x.cycle===v.c&&x.day===v.d&&x.slot===s&&x.exercise===q.id));
     delete b.cuts[k];delete b.cutFor[k];delete b.warmTicks[k];delete b.warmCounts[k];
     if(!b.sets.some(x=>x.done&&x.cycle===v.c&&x.day===v.d))delete b.times[trKey(v.c,v.d)]; // as when the last tick goes
     slotTo(b,k,q.slot,id);
@@ -4101,11 +4113,28 @@ function targetHTML(b,q,t){
 /* ---------- warm-ups ---------- */
 /* the warm-up sets of a slot, from the program. Their loads come from what is typed today, else the target, else
    the last time. null when the program gives the slot none */
+/* A warm-up set ticked or changed has a record in warmSets, under its exercise. A blank number follows the suggestion.
+   The tick, the weight and the reps each keep when they were last changed, and in from the watch entry that did it, so
+   the later of phone and watch wins for each. They are no working sets: nothing that counts sets reads them */
+const WARM_AT={done:'at',weight:'weightAt',reps:'repsAt'};
+const warmFind=(b,c,d,s,id,i)=>b.warmSets.find(x=>x.cycle===c&&x.day===d&&x.slot===s&&x.exercise===id&&x.set===i);
+function warmDone(b,c,d,s,id,i){const x=warmFind(b,c,d,s,id,i);return x?x.done:!!(b.warmTicks[trKey(c,d,s)]||[])[i]}
+function trWarmSet(b,c,d,s,id,i){ // the record, made when first needed
+  let x=warmFind(b,c,d,s,id,i);
+  if(!x)b.warmSets.push(x={cycle:c,day:d,slot:s,set:i,exercise:id,weight:null,reps:null,done:warmDone(b,c,d,s,id,i)});
+  return x;
+}
+function warmPut(x,field,value,at,from){ // from: the watch entry. None when changed on the phone
+  const by={...x.from};if(from)by[field]=from;else delete by[field];
+  x[field]=value;x[WARM_AT[field]]=at;
+  if(Object.keys(by).length)x.from=by;else delete x.from;
+}
+function warmHere(d){const v=ui.tr,b=blocks()[v.b];return trWarmSet(b,v.c,v.d,+d.s,trSlot(b,v.c,v.d,+d.s).id,+d.i)} // on the day on screen
 function trWarmSteps(b,c,d,q){ // how many warm-up sets the slot has, and their steps
   const w=b.program.warmup||{},r=q.slot.warmups,k=trKey(c,d,q.s);
   if(!r||!w.ramp)return null;
   const n=clamp(hasKey(b.warmCounts,k)?b.warmCounts[k]:r.usual,r.min,r.max),steps=w.ramp[n]||[];
-  return steps.length||r.min<r.max?{n,steps,ticks:b.warmTicks[k]||[]}:null;
+  return steps.length||r.min<r.max?{n,steps,ticks:steps.map((_,i)=>warmDone(b,c,d,q.s,q.id,i))}:null;
 }
 function trWarm(b,q,{last,t},v=ui.tr){
   const w=b.program.warmup||{},r=q.slot.warmups,found=trWarmSteps(b,v.c,v.d,q);
@@ -4114,15 +4143,27 @@ function trWarm(b,q,{last,t},v=ui.tr){
   const max=a=>{const found=a.filter(x=>x!=null);return found.length?Math.max(...found):null};
   const base=max(q.logs.map(x=>x&&x.weight!=null?inUnit(b.program.unit,x.weight):null))??max(t.fill||[])??max(last?last.sets.map(x=>x.load):[]);
   const load=percent=>{if(base===null)return null;const v=base*(percent/100),to=w.roundTo;return r2(to?Math.max(to,Math.round(v/to)*to):v)};
-  return {n,min:r.min,max:r.max,base,ticks,sets:steps.map(x=>({percent:x.percent,reps:x.reps,load:load(x.percent)}))};
+  return {n,min:r.min,max:r.max,base,ticks,sets:steps.map((x,i)=>({percent:x.percent,reps:x.reps,load:load(x.percent),own:warmFind(b,v.c,v.d,q.s,q.id,i)||{}}))};
 }
+/* the weight and reps boxes of warm-up set i. The suggestion stands in an empty one, so clearing it goes back to that */
+function warmFields(b,q,x,i,cls=''){
+  const u=wUnit(),name=esc(q.ex.name),at=`data-s="${q.s}" data-i="${i}" autocomplete="off"`,load=x.load===null?'':shownLoad(b.program.unit,x.load);
+  return [`<input class="${cls} plan" id="ww-${q.s}-${i}" data-ww="weight" ${at} inputmode="decimal" aria-label="Weight in ${u}, ${name} warm-up set ${i+1}" placeholder="${load}" value="${x.own.weight==null?'':r2(toDisp(x.own.weight))}">`,
+    `<input class="${cls} plan" id="wr-${q.s}-${i}" data-ww="reps" ${at} inputmode="numeric" aria-label="Reps, ${name} warm-up set ${i+1}" placeholder="${esc(x.reps)}" value="${x.own.reps==null?'':r2(x.own.reps)}">`];
+}
+const warmOwn=x=>x.weight!=null||x.reps!=null;
+/* where the weight comes from, with reps that are more than a number, which a box has no room for */
+const warmFrom=(b,w,x)=>`${x.percent}% of ${w.base===null?'your working weight':shownLoad(b.program.unit,w.base)+' '+wUnit()}${/^\d+(\s*[-–]\s*\d+)?$/.test(x.reps)?'':', '+esc(x.reps)+' reps'}`;
+/* shown once a number was changed */
+const warmBack=(b,q,x,i)=>`<button class="trlk" id="wb-${q.s}-${i}" data-a="trWarmPlan" data-s="${q.s}" data-i="${i}" aria-label="Use the suggestion, ${esc(q.ex.name)} warm-up set ${i+1}"${warmOwn(x.own)?'':' hidden'}>Use ${x.load===null?'':shownLoad(b.program.unit,x.load)+' '+wUnit()+' × '}${esc(x.reps)} reps</button>`;
 const wtick=(on,attrs,label)=>`<button class="btn round wtick${on?' on':''}" ${attrs} aria-pressed="${!!on}" aria-label="${label}">✓</button>`;
 function warmHTML(b,q,look){
   const w=trWarm(b,q,look);if(!w)return '';
-  const name=esc(q.ex.name),unit=b.program.unit;
+  const name=esc(q.ex.name);
   const arrow=(d,label,sign,can)=>`<button class="btn round" data-a="trWarmN" data-s="${q.s}" data-n="${d}" aria-label="${label}, ${name}"${can?'':' disabled'}>${sign}</button>`;
   return `<div class="warm"><div class="warmhead"><span class="micro">Warm-up · ${plural(w.n,'set')}</span>${w.max>w.min?arrow(-1,'Fewer warm-up sets','−',w.n>w.min)+arrow(1,'More warm-up sets','+',w.n<w.max):''}</div>`
-    +w.sets.map((x,i)=>`<div class="wrow"><span class="micro">W${i+1}</span><span class="wl">${x.load===null?'':shownLoad(unit,x.load)+' '+wUnit()+' × '}${esc(x.reps)} reps<small>${x.percent}% of your working weight</small></span>${wtick(w.ticks[i],`data-a="trWarmTick" data-s="${q.s}" data-i="${i}"`,`${name} warm-up set ${i+1} done`)}</div>`).join('')
+    +(w.sets.length?`<div class="sethead" aria-hidden="true"><span></span><span class="micro">Weight (${wUnit()})</span><span class="micro">Reps</span><span></span></div>`:'')
+    +w.sets.map((x,i)=>`<div class="set"><span class="micro">W${i+1}</span>${warmFields(b,q,x,i,'inp').join('')}${wtick(w.ticks[i],`data-a="trWarmTick" data-s="${q.s}" data-i="${i}"`,`${name} warm-up set ${i+1} done`)}<span class="wl">${warmFrom(b,w,x)} ${warmBack(b,q,x,i)}</span></div>`).join('')
     +(w.base===null&&w.sets.length?'<p class="note">Type a weight for set 1 to see the warm-up weights.</p>':'')+'</div>';
 }
 /* a mark that is not pressed: done */
@@ -4190,7 +4231,7 @@ function restAt(){ // the block and slot of the rest, null when there is none le
   if(!r||!hasKey(all,r.b)||Date.now()-r.end>SAME_WORKOUT)return null;
   const b=all[r.b],day=b.program.cycles[r.c]&&trDay(b,r.c,r.d);
   if(!day||!day.slots[r.s])return null;
-  const q=trSlot(b,r.c,r.d,r.s),ticked=r.warm?(b.warmTicks[trKey(r.c,r.d,r.s)]||[])[r.i]:q.logs[r.i]&&q.logs[r.i].done;
+  const q=trSlot(b,r.c,r.d,r.s),ticked=r.warm?warmDone(b,r.c,r.d,r.s,r.ex,r.i):q.logs[r.i]&&q.logs[r.i].done;
   return q.id===r.ex&&ticked?{b,q}:null;
 }
 /* the rest after ticking set i of slot s on the day on screen. A warm-up set rests only as the program says */
@@ -4379,13 +4420,14 @@ function trTargetHTML(b,q,t){
 }
 /* a weight or reps as a set line shows it */
 const trAmt=(load,reps)=>[load===null?'':`<b>${load}</b> <span class="u">${wUnit()}</span>`,reps==null?'':`<b>${esc(reps)}</b> <span class="u">reps</span>`].filter(Boolean).join('<span class="t">×</span>');
-/* the exercise's own warm-up: each set a line, before set 1 */
+/* the exercise's own warm-up: each set with its two boxes, before set 1 */
 function trWarmSets(b,q,look){
   const w=trWarm(b,q,look);if(!w)return '';
-  const name=esc(q.ex.name),unit=b.program.unit;
+  const name=esc(q.ex.name);
   const arrow=(d,label,sign,can)=>`<button class="btn round" data-a="trWarmN" data-s="${q.s}" data-n="${d}" aria-label="${label}, ${name}"${can?'':' disabled'}>${sign}</button>`;
   return `<div class="trwu"><div class="trhead"><b>Warm-up, ${plural(w.n,'set')}</b>${w.max>w.min?`<span>${arrow(-1,'Fewer warm-up sets','−',w.n>w.min)}${arrow(1,'More warm-up sets','+',w.n<w.max)}</span>`:''}</div>`
-    +w.sets.map((x,i)=>`<div class="trline"><span class="trset"><span><b>Warm-up ${i+1}</b><span class="mu">${x.percent}% of ${w.base===null?'your working weight':shownLoad(unit,w.base)+' '+wUnit()}</span></span><span class="amt">${trAmt(x.load===null?null:shownLoad(unit,x.load),x.reps)}</span></span>${trCircle(w.ticks[i],`data-a="trWarmTick" data-s="${q.s}" data-i="${i}"`,`${name} warm-up set ${i+1} done`)}</div>`).join('')
+    +w.sets.map((x,i)=>{const [load,reps]=warmFields(b,q,x,i);
+      return `<div class="trline"><div class="trset"><span><b>Warm-up ${i+1}</b><span class="mu">${warmFrom(b,w,x)}</span></span>${warmBack(b,q,x,i)}<div class="trin">${load}<span class="u">${wUnit()}</span><span class="x" aria-hidden="true">×</span>${reps}<span class="u">reps</span></div></div>${trCircle(w.ticks[i],`data-a="trWarmTick" data-s="${q.s}" data-i="${i}"`,`${name} warm-up set ${i+1} done`)}</div>`}).join('')
     +(w.base===null&&w.sets.length?'<p class="mu">Type a weight for set 1 to see the warm-up weights.</p>':'')+'</div>';
 }
 function trSetsHTML(b,q,look){
@@ -5328,9 +5370,8 @@ const A={
   focusStep(d){focusStep(+d.n)},
   trUse(d){const v=ui.tr,b=blocks()[v.b],s=+d.s,q=trSlot(b,v.c,v.d,s),{t}=trLook(b,q);
     closeSheet();undoable('Target filled in',()=>{for(let i=0;i<q.rows;i++){const load=trFill(t,i);if(load==null)continue;const x=trSet(s,i);if(x.weight==null){x.weight=toKg(b.program.unit,load);byHand(x)}}})},
-  trWarmTick(d){const v=ui.tr,b=blocks()[v.b],k=trKey(v.c,v.d,d.s),a=b.warmTicks[k]||(b.warmTicks[k]=[]),i=+d.i;
-    while(a.length<i)a.push(false);
-    a[i]=!a[i];if(a[i])restStart(+d.s,i,true);save();render()},
+  trWarmTick(d){const x=warmHere(d);warmPut(x,'done',!x.done,Date.now());if(x.done)restStart(+d.s,+d.i,true);save();render()},
+  trWarmPlan(d){undoable('Using the suggestion',()=>{const x=warmHere(d);for(const f of ['weight','reps'])if(x[f]!=null)warmPut(x,f,null,Date.now())})},
   trRest(d){const v=ui.tr,b=blocks()[v.b],q=trSlot(b,v.c,v.d,+d.s),n=clamp(restOf(b,q)+ +d.n,REST_MIN,REST_MAX);
     if(n===restPlan(q))delete b.rest[q.id];else b.rest[q.id]=n;
     save();render();trRedraw()},
@@ -5393,6 +5434,12 @@ document.addEventListener('input',ev=>{
     if(x.done)x.typed=Date.now(); // a correction: an older tick from the watch does not put the numbers back
     save();
     if(t.dataset.tw==='weight')trRefresh();
+  }
+  else if(t.dataset.ww){ // the same for a warm-up set. Blank follows the suggestion again
+    const x=warmHere(t.dataset),n=/\d/.test(t.value)?num(t.value):null;
+    warmPut(x,t.dataset.ww,n===null||t.dataset.ww==='reps'?n:Math.round(fromDisp(n)*1000)/1000,Date.now());
+    save();
+    const back=$(`#wb-${t.dataset.s}-${t.dataset.i}`);if(back)back.hidden=!warmOwn(x);
   }
   else if(t.dataset.note!==undefined){setNote(t.dataset.note,t.value);save();render()} // the sheet stays as it is typed in
   else if(t.dataset.step){ // the load step belongs to the exercise, in kg like every load. Blank goes back to the program's

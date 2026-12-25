@@ -11,8 +11,10 @@ public struct Entry: Codable, Equatable, Sendable, Identifiable {
     /// The same for the kind `look`, a pick of the Load look. No watch app makes one any more, but one can still wait,
     /// and it must be read and sent with the entries beside it (`docs/watch-sync.md`, "The Load look").
     static let lookVersion = 2
+    /// The same for the kind `warmup`, a warm-up set of an exercise.
+    static let warmupVersion = 2
 
-    public enum Kind: String, Codable, Sendable { case meal, weight, set, unset, skip, undo, workout, apple, look }
+    public enum Kind: String, Codable, Sendable { case meal, weight, set, unset, skip, undo, workout, apple, look, warmup }
 
     /// One food of a meal, with its own numbers, so it can be added after the phone has deleted the food.
     public struct Item: Codable, Equatable, Sendable {
@@ -29,17 +31,22 @@ public struct Entry: Codable, Equatable, Sendable, Identifiable {
         }
     }
 
-    /// Names a set (all fields), an exercise's slot (no `set`, no `exercise`) or a workout (no `slot` either).
+    /// Names a set (all fields but `warmup`), a warm-up set (`warmup` in place of `set`), an exercise's slot (no `set`, no `exercise`) or a workout (no `slot` either).
     /// `day` is the program's day, counted from 0, not a date.
     public struct Key: Codable, Equatable, Hashable, Sendable {
         public var block: String
         public var cycle, day: Int
         public var slot, set: Int?
         public var exercise: String?
+        /// The number of a warm-up set, from 0. Not in `set`, so that one is never taken for a working set.
+        public var warmup: Int?
 
-        public init(block: String, cycle: Int, day: Int, slot: Int? = nil, set: Int? = nil, exercise: String? = nil) {
+        public init(
+            block: String, cycle: Int, day: Int, slot: Int? = nil, set: Int? = nil, exercise: String? = nil,
+            warmup: Int? = nil
+        ) {
             (self.block, self.cycle, self.day) = (block, cycle, day)
-            (self.slot, self.set, self.exercise) = (slot, set, exercise)
+            (self.slot, self.set, self.exercise, self.warmup) = (slot, set, exercise, warmup)
         }
     }
 
@@ -60,6 +67,8 @@ public struct Entry: Codable, Equatable, Sendable, Identifiable {
     public var name: String?
     public var weight: Double?
     public var reps: Double?
+    /// Of a warm-up set. Its `weight` and `reps` are there only when he turned them.
+    public var done: Bool?
     public var of: String?
     public var start: Int64?
     public var end: Int64?
@@ -79,6 +88,7 @@ public struct Entry: Codable, Equatable, Sendable, Identifiable {
             switch kind {
             case .apple: Entry.appleVersion
             case .look: Entry.lookVersion
+            case .warmup: Entry.warmupVersion
             default: Entry.version
             }
         at = date.milliseconds

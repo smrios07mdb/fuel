@@ -66,10 +66,14 @@ extension WorkoutStore {
     public func endRest() { setRest(nil) }
 
     /// The set whose Done started the rest, while it is still done: the one the rest screen offers to change.
-    /// A warm-up's tick is not a set, so it has none.
     public var restedSet: (step: WorkoutStep, amount: String)? {
-        guard let session, let step = session.rest?.after, !step.warmup, let exercise = workout?.exercise(step.slot)
+        guard let session, let step = session.rest?.after, let exercise = workout?.exercise(step.slot)
         else { return nil }
+        if step.warmup {
+            let warmups = exercise.warmups
+            return warmups.indices.contains(step.index) && warmups[step.index].done
+                ? (step, amount(step, named: true)) : nil
+        }
         let lines = lines(exercise)
         guard lines.indices.contains(step.index), lines[step.index].done else { return nil }
         let line = lines[step.index]

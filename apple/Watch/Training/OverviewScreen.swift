@@ -232,10 +232,8 @@ struct OverviewScreen: View {
                     Image(systemName: "checkmark").font(.system(size: 9, weight: .bold)).foregroundStyle(Color.ink)
                 }
                 .frame(width: 18, height: 18)
-                // A done warm-up cannot be changed: it keeps the arrow's place.
                 Text("›").font(Type.sans(14)).foregroundStyle(look.muted)
                     .frame(width: 9, alignment: .trailing)
-                    .opacity(set.change == nil ? 0 : 1)
             }
         }
         .padding(.horizontal, 10)

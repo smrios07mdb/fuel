@@ -78,6 +78,7 @@ public struct Pack: Codable, Equatable, Sendable {
             public var done: Bool
         }
 
+        /// A warm-up set as it stands: `weight` and `reps` are the changed numbers, else the program's suggestion.
         public struct Warmup: Codable, Equatable, Sendable {
             public var percent: Double
             public var reps: String
