@@ -25,7 +25,7 @@ struct FinishScreen: View {
     var body: some View {
         if let summary = training.summary() {
             VStack(spacing: 0) {
-                TopRow(label: "END WORKOUT?")
+                TopRow(label: "End workout?")
                 // Up to two lines, smaller then, so that the buttons stay on the screen.
                 ViewThatFits(in: .horizontal) {
                     Text(summary.name).display(20).lineLimit(1).fixedSize()
@@ -36,11 +36,11 @@ struct FinishScreen: View {
                 .frame(maxWidth: .infinity, minHeight: 24, alignment: .leading)
                 .padding(.top, 4).padding(.horizontal, 16)
                 HStack(spacing: 6) {
-                    NumberTile(number: "\(summary.minutes) min", label: "TIME", fill: look.card)
-                    NumberTile(number: "\(summary.done) of \(summary.planned)", label: "SETS", fill: look.card)
+                    NumberTile(number: "\(summary.minutes) min", label: "Time", fill: look.card)
+                    NumberTile(number: "\(summary.done) of \(summary.planned)", label: "Sets", fill: look.card)
                 }
                 .padding(.horizontal, Screen.side).padding(.top, 3)
-                Text(note(summary) ?? heartLine).font(Type.sans(14)).foregroundStyle(look.muted)
+                Text(note(summary) ?? heartLine).font(Type.sans(16)).foregroundStyle(look.muted)
                     .lineLimit(2).fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 16).padding(.top, 4)
@@ -115,10 +115,10 @@ struct DontSaveScreen: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            TopRow(label: "DON'T SAVE")
+            TopRow(label: "Don't save")
             VStack(alignment: .leading, spacing: 8) {
                 Text(title).display(23).foregroundStyle(look.text)
-                Text(words).font(Type.sans(14)).foregroundStyle(look.muted)
+                Text(words).font(Type.sans(16)).foregroundStyle(look.muted)
             }
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 16).padding(.top, 13)
@@ -158,19 +158,27 @@ struct SavedScreen: View {
         let waits = model.watch?.waiting.contains { $0.kind == .set || $0.kind == .workout } ?? false
         VStack(spacing: 0) {
             WorkoutNumbers(summary: saved.summary, averageHeart: saved.averageHeart, kcal: saved.kcal)
-            HStack(spacing: 5) {
+            let words = Text(saved.inHealth && !waits ? "Saved to Apple Health" : "Saved on the watch")
+                .font(Type.sans(14)).foregroundStyle(look.muted)
+            Group {
                 if waits {
-                    Chip(words: "NOT SYNCED", fill: .sun)
+                    // The chip and its words do not fit side by side.
+                    VStack(alignment: .leading, spacing: 1) {
+                        Chip(words: "Not synced", fill: .sun)
+                        words.frame(height: 18)
+                    }
                 } else {
-                    Image(systemName: "checkmark").font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(look == .black ? Color.lime : .ink).accessibilityHidden(true)
+                    HStack(spacing: 5) {
+                        Image(systemName: "checkmark").font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(look == .black ? Color.lime : .ink).accessibilityHidden(true)
+                        words
+                    }
+                    .frame(height: 18)
                 }
-                Text(saved.inHealth && !waits ? "Saved to Apple Health" : "Saved on the watch")
-                    .font(Type.sans(11)).foregroundStyle(look.muted).lineLimit(1)
-                Spacer(minLength: 0)
             }
-            .frame(height: 16)
-            .padding(.horizontal, 16).padding(.top, 5)
+            .lineLimit(1)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Screen.side).padding(.top, 4)
             Spacer(minLength: 0)
             Button("Close", action: close)
                 .buttonStyle(PillStyle(fill: .lime))
@@ -189,44 +197,57 @@ private struct WorkoutNumbers: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            TopRow(label: "DONE")
+            TopRow(label: "Done")
             Text(summary.name).display(20).foregroundStyle(look.text)
-                .lineLimit(1).minimumScaleFactor(0.6)
-                .frame(height: 24).padding(.top, 7).padding(.horizontal, 16)
-            VStack(spacing: 6) {
-                HStack(spacing: 6) {
-                    NumberTile(number: "\(summary.minutes) min", label: "TIME", fill: look.card)
-                    NumberTile(number: "\(summary.done) of \(summary.planned)", label: "SETS", fill: look.card)
+                .lineLimit(1).minimumScaleFactor(0.7)
+                .frame(height: 24).padding(.top, 2).padding(.horizontal, 16)
+            // One block a planned set, striped when done.
+            SetBars(states: (0..<summary.planned).map { $0 < summary.done ? .done : .open })
+                .padding(.horizontal, 17).padding(.top, 2)
+            VStack(spacing: 4) {
+                HStack(spacing: 5) {
+                    NumberTile(number: "\(summary.minutes) min", label: "Time", fill: look.card, height: 40)
+                    NumberTile(
+                        number: "\(summary.done) of \(summary.planned)", label: "Sets", fill: look.card, height: 40)
                 }
-                HStack(spacing: 6) {
-                    NumberTile(number: averageHeart.map(String.init) ?? "--", label: "AVG BPM", fill: .pink)
-                    NumberTile(number: kcal.map(String.init) ?? "--", label: "KCAL BURNED", fill: .pink)
+                HStack(spacing: 5) {
+                    NumberTile(
+                        number: averageHeart.map(String.init) ?? "--", label: "Avg bpm", fill: .pink, height: 40)
+                    NumberTile(number: kcal.map(String.init) ?? "--", label: "kcal burned", fill: .pink, height: 40)
                 }
             }
-            .padding(.horizontal, Screen.side).padding(.top, 4)
+            .padding(.horizontal, Screen.side).padding(.top, 5)
         }
     }
 }
 
+/// A number with what it is under it: 52 high on the question, 40 on Done, where the fibre blocks need the room.
 private struct NumberTile: View {
     @Environment(\.look) private var look
     let number, label: String
     let fill: Color
+    var height: CGFloat = 52
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 14)
+        let shape = RoundedRectangle(cornerRadius: height < 52 ? 12 : 14)
         let onColour = fill == .pink
         VStack(alignment: .leading, spacing: 0) {
             Text(number).display(20).foregroundStyle(onColour ? .ink : look.text)
-                .lineLimit(1).minimumScaleFactor(0.6).frame(height: 23)
-            Text(label).label(9).foregroundStyle(onColour ? .inkOnColour : look.muted)
-                .lineLimit(1).minimumScaleFactor(0.8).frame(height: 13)
+                .lineLimit(1).minimumScaleFactor(0.7).frame(height: height < 52 ? 20 : 23)
+            Text(label).font(Type.sans(14)).foregroundStyle(onColour ? .inkOnColour : look.muted)
+                .lineLimit(1).allowsTightening(true).frame(height: 17)
         }
-        .padding(.horizontal, 9)
+        .padding(.horizontal, 5)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .frame(height: 52)
+        .frame(height: height)
         .background(fill, in: shape)
-        .overlay { if look == .light { shape.strokeBorder(Color.ink, lineWidth: 1) } }
+        .overlay {
+            if look == .light {
+                shape.strokeBorder(Color.ink, lineWidth: 2)
+            } else if fill != .pink {
+                shape.strokeBorder(look.line, lineWidth: 1)
+            }
+        }
         .accessibilityElement(children: .combine)
     }
 }

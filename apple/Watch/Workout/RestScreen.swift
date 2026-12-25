@@ -1,8 +1,8 @@
 import FuelCore
 import SwiftUI
 
-/// The rest: a ring that empties, the time left, the next set, and the set just logged with "Change". At zero it
-/// turns into "Go". With the wrist down only the time left and the next set show.
+/// The rest: seven dots that fill round the time left, the next set, and the set just logged with "Change". At zero
+/// it turns into "Go". With the wrist down only the time left and the next set show.
 struct RestScreen: View {
     @Environment(\.isLuminanceReduced) private var wristDown
     let training: WorkoutStore
@@ -56,30 +56,16 @@ private struct CountdownScreen: View {
     @FocusState private var crown: Bool
 
     var body: some View {
-        // With the "Change" line the ring is 84 across, so that the line fits.
-        let small = logged != nil
-        let stroke: CGFloat = small ? 10 : 11
         VStack(spacing: 0) {
-            TopRow(label: "REST")
-            // Gives way when the next exercise's name takes two lines.
-            if small { Spacer(minLength: 5).frame(maxHeight: 8) }
-            ZStack {
-                Circle().stroke(look == .black ? look.card : .violetTint, lineWidth: stroke)
-                Circle().trim(from: 0, to: part)
-                    .stroke(Color.violet, style: StrokeStyle(lineWidth: stroke, lineCap: small ? .butt : .round))
-                    .rotationEffect(.degrees(-90))
-                VStack(spacing: 0) {
-                    Text(Rest.clock(left)).display(small ? 27 : 37).foregroundStyle(look.text)
-                        .lineLimit(1).minimumScaleFactor(0.7).frame(height: small ? 30 : 40)
-                    Text("OF \(Rest.clock(total))").label().foregroundStyle(look.muted)
-                }
-                .padding(.horizontal, small ? 10 : 12)
-                .accessibilityElement(children: .combine)
+            TopRow(label: "Rest")
+            // Takes the height the words and buttons leave: less with the "Change" line or a long name.
+            GeometryReader { space in
+                dots(across: space.size.width, down: min(space.size.height, 116))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            // Half of the stroke lies outside these.
-            .frame(width: small ? 74 : 104, height: small ? 74 : 104)
-            .padding(small ? stroke / 2 : 0)
-            .padding(.top, small ? 0 : 14)
+            // The dots go flatter for a next set of three lines over the "Change" line.
+            .frame(minHeight: 58)
+            .padding(.top, 1)
             .focusable()
             .focused($crown)
             .focusEffectDisabled()
@@ -90,26 +76,67 @@ private struct CountdownScreen: View {
             .onChange(of: Int(clicks.rounded())) { was, now in add(Double(now - was) * 15) }
             .onAppear { crown = true }
             if let next {
-                (Text("Next: \(next.name)\(next.amount.isEmpty ? "" : ", ")").foregroundStyle(look.muted)
-                    + Text(next.amount).font(Type.sans(12, .bold)).foregroundStyle(look.text))
-                    .font(Type.sans(12))
-                    // Cut in the middle: the weight and reps at the end stay.
-                    .lineLimit(2).truncationMode(.middle).multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 16).padding(.top, small ? 5 : 11)
+                // Two lines where the "Change" line is under them, or three for a name that needs them.
+                nextLine(next, lines: logged == nil ? 3 : 2)
+                    .padding(.horizontal, Screen.side)
             }
-            Spacer(minLength: 0)
             if let logged {
                 ChangeLine(number: logged.step.index + 1, amount: logged.amount) { change(logged.step) }
                     .padding(.horizontal, Screen.side)
-                    .padding(.bottom, 9)
+                    .padding(.top, 2)
             }
             HStack(spacing: 6) {
                 Button("+15 s") { add(15) }.buttonStyle(PillStyle())
                 Button("Skip rest", action: skip).buttonStyle(PillStyle()).handGestureShortcut(.primaryAction)
             }
             .padding(.horizontal, Screen.side)
+            .padding(.top, logged == nil ? 9 : 4)
             .padding(.bottom, 13)
+        }
+    }
+
+    /// The next set, in up to this many lines. "Recharging." is left out when the name needs its room. A name
+    /// too long even then is cut in the middle, so that the weight and reps stay: "Go" shows it whole.
+    private func nextLine(_ next: (name: String, amount: String), lines: Int) -> some View {
+        func words(_ lead: String) -> some View {
+            (Text("\(lead)\(next.name)\(next.amount.isEmpty ? "" : ", ")").foregroundStyle(look.muted)
+                + Text(next.amount).font(Type.sans(16, .bold)).foregroundStyle(look.text))
+                .font(Type.sans(16))
+                .truncationMode(.middle).multilineTextAlignment(.center)
+                .lineSpacing(-2)
+        }
+        let full = "Recharging. Next: "
+        // The room: the whole line up to its limit, or the name without "Recharging." on up to three.
+        return ZStack {
+            words(full).lineLimit(lines)
+            words("Next: ").lineLimit(3)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .hidden()
+        .overlay {
+            ViewThatFits(in: .vertical) {
+                words(full).fixedSize(horizontal: false, vertical: true)
+                words("Next: ").fixedSize(horizontal: false, vertical: true)
+                words("Next: ").lineLimit(3)
+            }
+        }
+    }
+
+    /// The dots and the time in them, in a room of this width and height.
+    private func dots(across: CGFloat, down: CGFloat) -> some View {
+        // With height to spare it is a circle. With less, an oval, so that the time stays clear of the dots.
+        // The flatter it is, the wider, so that the dots under the time stand beside "of 1:45".
+        let width = down >= 104 ? down : min(across, down >= 80 ? 132 : 176)
+        return ZStack {
+            RestDots(filled: WatchPieces.restDotsFilled(left: part), width: width, height: down)
+            VStack(spacing: 0) {
+                let size: CGFloat = down >= 104 ? 37 : 27
+                Text(Rest.clock(left)).display(size).foregroundStyle(look.text)
+                    .lineLimit(1).minimumScaleFactor(0.7).frame(width: 76, height: size + 2)
+                Text("of \(Rest.clock(total))").font(Type.sans(14)).foregroundStyle(look.muted)
+                    .lineLimit(1).frame(height: 17)
+            }
+            .accessibilityElement(children: .combine)
         }
     }
 }
@@ -150,16 +177,25 @@ private struct GoScreen: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("REST OVER").label().foregroundStyle(Color.inkOnColour)
-                .frame(height: 14).padding(.horizontal, 21).padding(.top, Screen.top)
+            Text("Rest over").font(Type.sans(14, .bold)).foregroundStyle(Color.inkOnColour)
+                .frame(height: 18).padding(.leading, 17).padding(.top, Screen.top - 2)
             VStack(alignment: .leading, spacing: 0) {
-                Text("Go").display(54).frame(height: 56).padding(.top, 39)
+                Text("Go").display(54).frame(height: 56).padding(.top, 12)
+                // Every dot filled: the rest is over.
+                HStack(spacing: 4) {
+                    ForEach(0..<WatchPieces.restDots, id: \.self) { _ in
+                        Circle().fill(Color.aqua).overlay(Circle().strokeBorder(Color.ink, lineWidth: 2))
+                            .frame(width: 14, height: 14)
+                    }
+                }
+                .padding(.top, 4).padding(.bottom, 8)
+                .accessibilityHidden(true)
                 if let step = training.session?.place, let exercise = training.workout?.exercise(step.slot) {
                     let count = step.warmup ? exercise.warmups.count : training.lines(exercise).count
                     let amount = training.amount(step, named: true)
                     Text("\(step.warmup ? "Warm-up" : "Set") \(step.index + 1) of \(count)")
-                        .font(Type.sans(15, .bold)).frame(height: 20).padding(.top, 2)
-                    Text(amount.isEmpty ? exercise.name : "\(exercise.name), \(amount)").font(Type.sans(13))
+                        .font(Type.sans(16, .bold)).frame(height: 21)
+                    Text(amount.isEmpty ? exercise.name : "\(exercise.name), \(amount)").font(Type.sans(16))
                         .lineLimit(3).truncationMode(.middle)
                 }
             }
@@ -188,12 +224,12 @@ private struct WristDownScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Text("REST").label()
+            Text("Rest").font(Type.sans(14, .bold))
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .frame(height: 14).padding(.horizontal, 21).padding(.top, Screen.top)
+                .frame(height: 18).padding(.leading, 9).padding(.top, Screen.top - 2)
             Spacer()
             Text(time).display(58).lineLimit(1).minimumScaleFactor(0.7).frame(height: 62)
-            Text(next).font(Type.sans(13)).lineLimit(2).multilineTextAlignment(.center)
+            Text(next).font(Type.sans(16)).lineLimit(2).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true).padding(.top, 5)
             Spacer()
         }

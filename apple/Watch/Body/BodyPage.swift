@@ -31,7 +31,7 @@ struct BodyPage: View {
     /// `now` is the line with the live ATP. The numbers and the block are the morning one's.
     private func screen(_ face: BodyFace, _ hrv: HRVFace, now: String?, needsUpdate: Bool) -> some View {
         VStack(spacing: 0) {
-            TopRow(label: "Body", large: true)
+            TopRow(label: "Body")
             // The circle and the block are on screen at once. It scrolls to the readings and the last row.
             ScrollView {
                 VStack(spacing: 0) {

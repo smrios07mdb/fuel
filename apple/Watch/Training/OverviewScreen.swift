@@ -11,7 +11,7 @@ struct OverviewScreen: View {
     let workout: Pack.Workout
     @Binding var open: OpenExercise
     let press: (OverviewButton, _ slot: Int) -> Void
-    /// A tap on "NOW".
+    /// A tap on "Now".
     let close: () -> Void
     /// A tap on a done set.
     let change: (WorkoutStep) -> Void
@@ -24,7 +24,7 @@ struct OverviewScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TopRow(label: workout.name.uppercased(), cut: $cut)
+            TopRow(label: workout.name, cut: $cut)
             ScrollViewReader { reader in
                 ScrollView {
                     VStack(spacing: 3) {
@@ -110,12 +110,12 @@ struct OverviewScreen: View {
         let lines = training.lines(exercise)
         let done = lines.count(where: \.done)
         let skipped = training.skipped(exercise)
-        // "SKIPPED" is wider than a count: the circle stays in line with the others.
+        // "Skipped" is wider than a count: the circle stays in line with the others.
         return VStack(alignment: skipped ? .leading : .center, spacing: 1) {
             circle(done: done == lines.count, here: exercise.slot == current)
                 .frame(width: 28)
                 .padding(.top, 2)
-            Text(skipped ? "SKIPPED" : "\(done)/\(lines.count)").label(14)
+            Text(skipped ? "Skipped" : "\(done)/\(lines.count)").font(Type.sans(14))
                 .foregroundStyle(look.muted)
                 .fixedSize()
         }
@@ -186,7 +186,7 @@ struct OverviewScreen: View {
             .accessibilityLabel("\(exercise.name), \(state(exercise))")
             .accessibilityHint("Closes")
             ForEach(Array(training.sets(exercise).enumerated()), id: \.offset) { _, set in
-                DashedLine().padding(.horizontal, 10)
+                RowLine().padding(.horizontal, 10)
                 if set.now {
                     Button(action: close) { setRow(set) }.buttonStyle(.plain)
                         .accessibilityLabel(spoken(set))
@@ -209,17 +209,17 @@ struct OverviewScreen: View {
         .background(shape.fill(look.shadow).offset(x: 2, y: 2))
     }
 
-    /// 38 high with the dashed line above it.
+    /// 38 high with the line above it.
     private func setRow(_ set: OverviewSet) -> some View {
         HStack(spacing: 0) {
-            Text(set.number.map(String.init) ?? "W").label(14)
+            Text(set.number.map(String.init) ?? "W").font(Type.sans(14, .medium))
                 .foregroundStyle(look.muted)
                 .frame(width: 22, alignment: .leading)
             (set.words.map { line($0, number: 22, reps: .bold, gap: 7) } ?? Text("--").display(22).foregroundStyle(look.text))
                 .lineLimit(1).minimumScaleFactor(0.6)
             Spacer(minLength: 2)
             if set.now {
-                Text("NOW").label(14, medium: true)
+                Text("Now").font(Type.sans(14, .bold))
                     .foregroundStyle(look == .black ? Color.ink : .white)
                     .padding(.horizontal, 5)
                     .frame(height: 18)

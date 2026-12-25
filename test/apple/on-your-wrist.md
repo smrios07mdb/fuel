@@ -15,10 +15,10 @@ Nine steps on your own iPhone and watch. Stop at the first step that shows somet
    **You see:** on the watch, Body opens first. Swipe to Train for the next workout, then to Food for kcal left and your saved meals.
 
 5. **Turn the iPhone off. Log a meal and a weight.** On the watch, swipe to Food and tap a saved meal. Then swipe to Weight, turn the crown, and tap Save.
-   **You see:** "LOGGED" with the meal's name and kcal. Under the weight, "LAST", your number and "today".
+   **You see:** "Logged" with the meal's name and kcal. Under the weight, "Last", your number and "today".
 
 6. **Still off, do a workout.** Swipe to Train and tap Start. If the watch asks about Health, tap Review and turn everything on. Tap Done after each set. To stop early, tap Skip rest or Start set if one shows. Then tap Workout, turn the crown to the foot of the list, and tap End workout once. Then tap Save workout.
-   **You see:** the Done screen with time and sets, marked "NOT SYNCED" and "Saved on the watch".
+   **You see:** the Done screen with time and sets, marked "Not synced" and "Saved on the watch".
 
 7. **Turn the iPhone on and open mTOR.** Keep the watch near. Open mTOR on the watch too.
    **You see:** on the iPhone, the meal once on Today, your new weight, and the sets ticked on Train. The watch's last page no longer says anything waits.

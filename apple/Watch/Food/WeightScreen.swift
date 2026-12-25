@@ -30,20 +30,19 @@ struct WeightScreen: View {
         let start = last.map { BodyWeight.tenths(kg: $0.kg, unit: unit) } ?? (unit == "lb" ? 1500 : 700)
         let tenths = turned.map { Int($0.rounded()) } ?? start
         return VStack(spacing: 0) {
-            TopRow(label: "WEIGHT")
-            box(tenths: tenths, unit: unit, start: start)
-                .padding(.horizontal, Screen.side)
-                .padding(.top, 41)
+            TopRow(label: "Weight")
+            dish(tenths: tenths, unit: unit, start: start)
+                .padding(.top, 5)
             if let last {
                 HStack(spacing: 6) {
-                    Chip(words: "LAST", fill: .pink)
+                    Chip(words: "Last", fill: .pink)
                     Text(
                         "\(BodyWeight.text(tenths: BodyWeight.tenths(kg: last.kg, unit: unit))) \(unit) \(Day.since(last.day, today: Day.name(.now)))"
                     )
-                    .font(Type.sans(11)).foregroundStyle(look.muted).lineLimit(1)
+                    .font(Type.sans(14)).foregroundStyle(look.muted).lineLimit(1)
                 }
-                .frame(height: 14)
-                .padding(.top, 6)
+                .frame(height: 18)
+                .padding(.top, 7)
             }
             Spacer(minLength: 0)
             Button("Save") { save(tenths: tenths, unit: unit) }
@@ -54,28 +53,36 @@ struct WeightScreen: View {
         }
     }
 
-    private func box(tenths: Int, unit: String, start: Int) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 14)
-        return VStack(spacing: 0) {
-            Text(unit.uppercased()).label()
-                .foregroundStyle(look == .black ? look.muted : .inkOnColour)
-                .frame(height: 13)
-            Text(BodyWeight.text(tenths: tenths)).display(40)
-                .foregroundStyle(look == .black ? look.text : .ink)
-                .lineLimit(1)
-                .frame(height: 42)
+    /// The number in a petri dish. The dish is the box the crown changes: a lime ring on black, lime fill in Light.
+    private func dish(tenths: Int, unit: String, start: Int) -> some View {
+        let black = look == .black
+        return ZStack {
+            Circle().fill(black ? Color.black : .white)
+            Circle().strokeBorder(black ? Color.lime : .ink, lineWidth: 3)
+            Circle().inset(by: 7).fill(black ? look.card : .lime)
+            Circle().inset(by: 7).strokeBorder(look.line, lineWidth: black ? 1 : 2)
+            // Two specks in the dish, as in the picture.
+            Circle().fill(Color.pink).frame(width: 6, height: 6).offset(x: -34, y: -31)
+            Circle().fill(Color.pink).frame(width: 8, height: 8).offset(x: 31, y: 29)
+            VStack(spacing: 0) {
+                Text(unit).font(Type.sans(14, .medium))
+                    .foregroundStyle(black ? look.muted : .inkOnColour)
+                    .frame(height: 18)
+                Text(BodyWeight.text(tenths: tenths)).display(40)
+                    .foregroundStyle(black ? look.text : .ink)
+                    .lineLimit(1).minimumScaleFactor(0.5)
+                    .frame(width: 100, height: 42)
+            }
         }
-        .frame(maxWidth: .infinity)
-        .frame(height: 75)
-        .background(look == .black ? look.card : .lime, in: shape)
-        .overlay(shape.strokeBorder(look == .black ? Color.lime : .ink, lineWidth: look == .black ? 3 : 2))
+        .frame(width: 124, height: 124)
+        .background(Circle().fill(look.shadow).offset(x: 2, y: 2))
+        // The bar that says the crown is tied to this dish.
         .overlay(alignment: .trailing) {
-            // The bar that says the crown is tied to this box.
             RoundedRectangle(cornerRadius: 2)
-                .fill(look == .black ? Color.lime : .ink)
-                .frame(width: 6, height: 22)
+                .fill(black ? Color.lime : .ink)
+                .frame(width: 3, height: 22)
+                .offset(x: 9)
         }
-        .background(shape.fill(look.shadow).offset(x: 2, y: 2))
         .focusable(shown)
         .focused($crown)
         .focusEffectDisabled()

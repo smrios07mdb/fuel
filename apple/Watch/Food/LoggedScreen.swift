@@ -19,7 +19,7 @@ struct LoggedScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TopRow(label: "LOGGED")
+            TopRow(label: "Logged")
             Image(systemName: "checkmark")
                 .font(.system(size: 17, weight: .bold))
                 .foregroundStyle(Color.ink)
@@ -30,20 +30,30 @@ struct LoggedScreen: View {
                         Circle().strokeBorder(Color.ink, lineWidth: 2)
                     }
                 }
-                .padding(.top, 41)
+                .padding(.top, 8)
                 .accessibilityHidden(true)
-            Text(logged.name).display(23).foregroundStyle(look.text)
-                .lineLimit(1).minimumScaleFactor(0.6)
-                .frame(height: 28)
-                .padding(.top, 4)
+            Text(logged.name).display(20).foregroundStyle(look.text)
+                .lineLimit(2).minimumScaleFactor(0.8).multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, Screen.side)
+                .padding(.top, 6)
             Text("\(Int(logged.total.kcal.rounded()).formatted()) kcal, \(Int(logged.total.p.rounded())) g protein")
-                .font(Type.sans(12)).foregroundStyle(look.muted)
-                .frame(height: 15)
-            if let left = model.watch?.left(on: Day.name(.now)) {
+                .font(Type.sans(14)).foregroundStyle(look.muted)
+                .lineLimit(1).frame(height: 19)
+            let day = Day.name(.now)
+            if let left = model.watch?.left(on: day) {
                 let remaining = Remaining(left.kcal)
                 Text("\(remaining.amount.formatted()) kcal \(remaining.word) today")
-                    .font(Type.sans(12, .bold)).foregroundStyle(look.text)
-                    .frame(height: 15)
+                    .font(Type.sans(16, .bold)).foregroundStyle(look.text)
+                    .lineLimit(1).frame(height: 21)
+                if let target = model.watch?.targets(on: day) {
+                    let beads = WatchPieces.beads(left: left.p, target: target.p)
+                    if beads.count > 0 {
+                        ProteinChain(count: beads.count, filled: beads.filled)
+                            .padding(.horizontal, Screen.side)
+                            .padding(.top, 7)
+                    }
+                }
             }
             Spacer(minLength: 0)
             Button("Undo", action: undo)
