@@ -16,6 +16,13 @@ This file replaces the "iPhone widgets" section of `docs/body.md` and its pictur
 
 `docs/widgets/source/gen.py` draws every older picture and holds the exact sizes, colours and SVG paths. Read it before you build a piece. The score circles and the icons come from `docs/today-health/source/gen.py`.
 
+**In the large widget, Sleep is a mitochondrion and Load has its three looks, in place of their circles** ([picture](cell-looks/5-watch-and-widget.png)). Sergio chose this on Dec 25, 2026. `docs/today-health.md`, "Sleep is a mitochondrion" and "Load has three looks", has the rules. It is not built yet, and for these two it wins over the table and the pictures below.
+
+- Each is 78 wide, beside Tor's 76, in the place of its ring. Where the cell is lower, on a smaller iPhone, all three shrink alike. The names and the lines under them stay.
+- The Load look is the one of the day, or the one chosen in Settings. The widget changes it at midnight, with the phone closed too.
+- An old score and no score: the unlit shapes with two dashes.
+- The medium and small widgets and the lock screen show Sleep and Load as words with an icon, and stay as they are.
+
 | Picture | What it shows |
 | --- | --- |
 | ![On your iPhone](widgets/on-your-iphone.png) | Home screen, the large widget, lock screen |

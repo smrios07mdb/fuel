@@ -1,0 +1,281 @@
+import Foundation
+import Testing
+
+@testable import FuelCore
+
+// An update of the app that has the readings read again. Every number here is made up.
+private let calendar = HealthDays.calendar(TimeZone(identifier: "America/New_York")!)
+private let today = "2030-06-20"
+
+private func at(_ day: String, _ hour: Double = 0) -> Date {
+    HealthDays.start(of: day, calendar: calendar)!.addingTimeInterval(hour * 3600)
+}
+private func day(_ count: Int) -> String { HealthDays.key(BodyDays.add(count, to: at(today), calendar), calendar) }
+private let noon = at(today, 12)
+
+/// A year of nights and steps. After the update Health gives 100 steps more, to tell the new records from the old.
+private actor Health: BodyStore.Source {
+    var more = 0.0
+    var asked: [Range<Date>] = []
+    var lockedAfter = Int.max
+    var refused = false
+    let first = at(day(-365))
+
+    func updated() { more = 100 }
+    func refuse(_ on: Bool) { refused = on }
+    func lock(after count: Int) { lockedAfter = count }
+    func forget() -> [Range<Date>] {
+        defer { asked = [] }
+        return asked
+    }
+
+    func first(_ kind: BodyStore.Kind) -> Date? { !refused && [.sleep, .hrv, .steps].contains(kind) ? first : nil }
+    func heart(day: Range<Date>) -> [BodyDays.Beat] { [] }
+
+    func readings(days: Range<Date>, nights: Range<Date>) throws -> BodyDays.Readings {
+        if asked.count >= lockedAfter { throw CocoaError(.fileReadNoPermission) }
+        asked.append(days)
+        var read = BodyDays.Readings()
+        for count in -365...0 {
+            let (wake, move) = (at(day(count), 7), Double(-count % 3))
+            let bed = wake.addingTimeInterval(-8 * 3600)
+            if days.contains(at(day(count))) { read.steps[at(day(count), 10)] = 5000 + more }
+            guard bed < nights.upperBound, wake > nights.lowerBound else { continue }
+            read.sleep.append(.init(start: bed, end: wake, stage: .core, source: "com.apple.health.WATCH"))
+            for i in 0..<40 {
+                let start = bed.addingTimeInterval(Double(i) * 600 + 60)
+                read.hrv.append(
+                    .init(start: start, end: start.addingTimeInterval(60), value: 50 + move * 4, source: "com.apple.health.WATCH"))
+            }
+        }
+        return read
+    }
+}
+
+@Suite struct BodyUpdateTests {
+    private let folder = FileManager.default.temporaryDirectory.appending(path: "update-\(UUID().uuidString)")
+    private var body: URL { folder.appending(path: "Body") }
+    private var store: BodyStore { BodyStore(folder: folder) }
+
+    /// The records as version `version` of the rules left them: the whole year, read up to `read`.
+    private func before(_ version: Int, read: Date = at(today, 9)) async throws -> Health {
+        let health = Health()
+        try await store.update(from: health, now: read, calendar: calendar)
+        // The day's scores were on screen, on the widgets and on the watch.
+        _ = try screen(HealthDays.key(read, calendar), now: read)
+        try PackBody.make(folder: folder, now: read, calendar: calendar).keep(in: folder)
+        let file = body.appending(path: "read.json")
+        var state = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+        state["version"] = version
+        try JSONSerialization.data(withJSONObject: state).write(to: file)
+        await health.updated()
+        _ = await health.forget()
+        return health
+    }
+
+    private func screen(_ k: String = today, now: Date = noon) throws -> BodyScreen.Reply {
+        try BodyScreen.reply(folder: folder, day: k, now: now, calendar: calendar)
+    }
+    private func steps() throws -> [Double?] { try store.days(from: day(-365), through: today).map(\.steps) }
+    private func update(_ health: Health, _ now: Date = noon, recent: @Sendable () async -> Void = {}) async throws {
+        try await store.update(from: health, now: now, calendar: calendar, recent: recent)
+    }
+    private func clean() { try? FileManager.default.removeItem(at: folder) }
+
+    @Test func theOldRecordsStayUntilTheMonthsTodayNeedsAreInAndOlderOnesUntilTheirTurn() async throws {
+        defer { clean() }
+        let health = try await before(5), store = store
+        #expect(try store.progress(calendar: calendar) == .init(at: at(today, 9).timeIntervalSince1970 * 1000, updating: true))
+        let old = try screen()
+        #expect(old.ready != nil && old.updating == true && old.of == nil)
+        #expect(old.at == at(today, 9).timeIntervalSince1970 * 1000)
+
+        try await update(health) {
+            // 91 days before June 20 is in March: from there on the records are new, and before it still the old ones.
+            #expect(await health.forget().map(\.lowerBound) == ["2030-03-01", "2030-04-01", "2030-05-01", "2030-06-01"].map { at($0) })
+            let days = try! store.days(from: day(-365), through: today)
+            #expect(days.count == 366)
+            #expect(days.allSatisfy { $0.steps == ($0.k < "2030-03-01" ? 5000 : 5100) })
+            #expect(try! store.progress(calendar: calendar)?.updating == nil)
+            #expect(try! store.progress(calendar: calendar)?.reached == "2030-03-01")
+        }
+        #expect(try steps() == Array(repeating: 5100, count: 366))
+        let new = try screen()
+        #expect(new.ready == old.ready && new.updating == nil && new.at == nil)
+        #expect(!FileManager.default.fileExists(atPath: body.appending(path: "Next").path))
+        // The next read is an ordinary one.
+        _ = await health.forget()
+        try await update(health)
+        #expect(await health.forget().map(\.lowerBound) == [at("2030-06-13")])
+    }
+
+    @Test(arguments: [4, 5]) func aPhoneLockedInTheMiddleKeepsTheOldRecordsAndGoesOnThere(_ version: Int) async throws {
+        defer { clean() }
+        let health = try await before(version)
+        func files() throws -> [String: Data] {
+            let names = try FileManager.default.contentsOfDirectory(atPath: body.path).filter { $0 != "Next" }
+            return try Dictionary(uniqueKeysWithValues: names.map { ($0, try Data(contentsOf: body.appending(path: $0))) })
+        }
+        let (kept, shown) = (try files(), try screen())
+        #expect(shown.ready != nil && shown.updating == true)
+        await health.lock(after: 2)
+        await #expect(throws: CocoaError.self) { try await update(health) }
+        #expect(try files() == kept)
+        #expect(try screen() == shown)
+
+        // Opened again: the two months that were in are not read again, but for the last week of them.
+        _ = await health.forget()
+        await health.lock(after: .max)
+        try await update(health, at(today, 13)) {
+            #expect(await health.forget().map(\.lowerBound) == ["2030-04-24", "2030-05-01", "2030-06-01"].map { at($0) })
+        }
+        #expect(try steps() == Array(repeating: 5100, count: 366))
+        #expect(try screen().updating == nil)
+    }
+
+    @Test func olderMonthsCutOffHalfwayKeepTheOldOnesAndGoOn() async throws {
+        defer { clean() }
+        let health = try await before(5)
+        await health.lock(after: 6)
+        await #expect(throws: CocoaError.self) { try await update(health) }
+        // January and February are new, and nothing is missing.
+        #expect(try store.days(from: day(-365), through: today).allSatisfy { $0.steps == ($0.k < "2030-01-01" ? 5000 : 5100) })
+        #expect(try steps().count == 366)
+        #expect(try screen().updating == nil)
+        _ = await health.forget()
+        await health.lock(after: .max)
+        try await update(health)
+        #expect(await health.forget().prefix(2).map(\.lowerBound) == ["2030-06-13", "2029-12-01"].map { at($0) })
+        #expect(try steps() == Array(repeating: 5100, count: 366))
+    }
+
+    /// The app can stop after the new months are written and before its state is.
+    @Test func aSwapThatWasCutOffIsDoneAgain() async throws {
+        defer { clean() }
+        let health = try await before(5)
+        await health.lock(after: 3)
+        await #expect(throws: CocoaError.self) { try await update(health) }
+        let next = body.appending(path: "Next")
+        try Data(contentsOf: next.appending(path: "2030-04.json")).write(to: body.appending(path: "2030-04.json"))
+        #expect(try screen().ready != nil)
+        #expect(try steps().count == 366)
+        await health.lock(after: .max)
+        try await update(health)
+        #expect(try steps() == Array(repeating: 5100, count: 366))
+    }
+
+    @Test func recordsThatDoNotDecodeOrGiveWrongScoresLeaveTheLastScoresWithTheirTime() async throws {
+        for broken in [true, false] {
+            defer { clean() }
+            let health = try await before(broken ? 5 : 4)
+            if broken { try Data(#"[{"day":1}]"#.utf8).write(to: body.appending(path: "2030-05.json")) }
+            #expect(throws: BodyStore.Outdated.self) { try steps() }
+            let last = try screen()
+            #expect(last.ok && last.readings && last.ready != nil && last.updating == true)
+            #expect(last.at == at(today, 9).timeIntervalSince1970 * 1000)
+            // The next morning they are those of the day before, and an earlier day has none.
+            let later = try screen(day(1), now: at(day(1), 8))
+            #expect(later.k == day(1) && later.of == today && later.ready == last.ready && later.tonight == nil)
+            let past = try screen(day(-3))
+            #expect(past.ok && !past.readings && past.updating == true)
+
+            try await update(health)
+            #expect(try steps() == Array(repeating: 5100, count: 366))
+            #expect(try screen().ready == last.ready)
+        }
+    }
+
+    @Test func anOldStateThatDoesNotDecodeLosesNothingEither() async throws {
+        defer { clean() }
+        let health = try await before(5)
+        try Data("not json".utf8).write(to: body.appending(path: "read.json"))
+        #expect(try screen().ready != nil)
+        #expect(try store.progress(calendar: calendar) == .init(updating: true))
+        try await update(health)
+        #expect(try steps() == Array(repeating: 5100, count: 366))
+    }
+
+    /// Access was taken away, or Health is still empty after a restore. No read is under way.
+    @Test(arguments: [4, 5]) func aHealthThatGivesNothingIsNotAnUpdateUnderWay(_ version: Int) async throws {
+        defer { clean() }
+        let health = try await before(version)
+        let shown = try screen()
+        #expect(shown.updating == true && shown.nothing == nil)
+        await health.refuse(true)
+        for _ in 0..<2 { try await update(health) }
+        let read = at(today, 9).timeIntervalSince1970 * 1000
+        #expect(try store.progress(calendar: calendar) == .init(at: read, updating: true, nothing: true))
+        let reply = try screen()
+        #expect(reply.nothing == true && reply.ready == shown.ready && reply.at == read)
+
+        // Allowed again: the read is under way as soon as one month is in, and then ends as any other.
+        await health.refuse(false)
+        await health.lock(after: 1)
+        await #expect(throws: CocoaError.self) { try await update(health) }
+        #expect(try store.progress(calendar: calendar) == .init(at: read, updating: true))
+        await health.lock(after: .max)
+        try await update(health)
+        #expect(try steps() == Array(repeating: 5100, count: 366))
+        #expect(try screen().updating == nil && screen().nothing == nil)
+    }
+
+    /// Health started the app while the phone was locked, so it holds no last scores.
+    @Test func anAppThatCouldNotReadItsLastWatchScoresReadsThemAgain() async throws {
+        defer { clean() }
+        _ = try await before(4)
+        let kept = try #require(PackBody.kept(in: folder))
+        #expect(kept.ready != nil)
+        #expect(try PackBody.next(after: nil, folder: folder, now: noon, calendar: calendar) == kept)
+    }
+
+    /// Updated overnight: the old records end before last night, which is no night without the watch.
+    @Test func beforeLastNightIsReadTodayShowsTheScoresOfTheDayBefore() async throws {
+        defer { clean() }
+        _ = try await before(5, read: at(day(-1), 21))
+        for kept in [true, false] {
+            if !kept { try FileManager.default.removeItem(at: body.appending(path: "today.json")) }
+            let reply = try screen()
+            #expect(reply.k == today && reply.of == day(-1) && reply.ready != nil && reply.updating == true)
+            #expect(reply.at == at(day(-1), 21).timeIntervalSince1970 * 1000)
+        }
+    }
+
+    @Test(arguments: [4, 5]) func theWatchAndTheWidgetsKeepTheirLastScores(_ version: Int) async throws {
+        defer { clean() }
+        let read = at(day(-1), 21)
+        let health = try await before(version, read: read)
+        let last = try #require(PackBody.kept(in: folder))
+        #expect(last.ready != nil)
+        var record = WidgetRecord(scores: true)
+        var body = WidgetRecord.Body(day: day(-1), loadTop: 21)
+        (body.sleep, body.ready) = (last.sleep?.value, last.ready?.value)
+        record.body = body
+        func look() throws {
+            #expect(try PackBody.next(after: last, folder: folder, now: noon, calendar: calendar) == last)
+            #expect(PackBody.kept(in: folder) == last)
+            try record.takeBody(folder: folder, now: noon, calendar: calendar)
+            #expect(record.body == body)
+        }
+        try look()
+        await health.lock(after: 2)
+        await #expect(throws: CocoaError.self) { try await update(health) }
+        try look()
+        await health.lock(after: .max)
+        try await update(health)
+        #expect(try PackBody.next(after: last, folder: folder, now: noon, calendar: calendar).ready?.day == today)
+        try record.takeBody(folder: folder, now: noon, calendar: calendar)
+        #expect(record.body?.day == today && record.body?.ready != nil)
+    }
+
+    @Test func aWidgetWithNothingYetGetsTheLastScoresUnderTheirOwnDay() async throws {
+        defer { clean() }
+        _ = try await before(4, read: at(day(-1), 21))
+        var record = WidgetRecord(scores: true)
+        try record.takeBody(folder: folder, now: noon, calendar: calendar)
+        #expect(record.body?.day == day(-1) && record.body?.ready != nil)
+        try FileManager.default.removeItem(at: body.appending(path: "today.json"))
+        var none = WidgetRecord(scores: true)
+        try none.takeBody(folder: folder, now: noon, calendar: calendar)
+        #expect(none.body == nil)
+    }
+}

@@ -43,6 +43,7 @@ Both carry `format` and `version`, like backups do, inside the JSON and beside i
 - An exercise, and each swap choice, may carry `myNote` ("Your note in the pack" below).
 - `added`: the ids of the entries now in the data. This is the confirmation (below). The app adds the ids of Apple's scores to the page's.
 - `dropBefore`: see "Phone restored from an older backup".
+- `loadLook`: how Load is drawn ("The Load look" below).
 - `body`: Sleep, Ready and Load, which the app adds (below). The page does not write it.
 
 
@@ -64,16 +65,27 @@ A pack is made after each save that worked, and only from data that opened. A bu
 
 ### Today's Load aim in the pack
 The aim is `from` and `to` of `body.ready` ("Body in the pack" below). They have travelled since the first Body pack, so there is no second field for it: two fields for one range could disagree.
-- It is today's aim only when `ready.day` is today. Then the Body screen draws it as a lime bracket outside the Load ring and says it in words. An earlier day's aim is not shown.
-- No `to` means no aim: too few days of Load. The watch then draws no bracket and says no aim. No `from`, or 0, means the range starts at nothing: "Aim under 8."
+- It is today's aim only when `ready.day` is today. Then the Body screen marks it on the Load drawing, in the way of each look (`docs/body.md`, "Watch"), and says it in words. Until the looks are built there, it is a lime bracket outside the Load ring. An earlier day's aim is not shown.
+- No `to` means no aim: too few days of Load. The watch then marks no aim and says none. No `from`, or 0, means the range starts at nothing: "Aim under 8."
 - A pack with no `loadTop` is from an older iPhone app, and its `from` and `to` run to 10.
+
+### The Load look
+One choice for the iPhone, its widgets and the watch, changed on either device (`docs/today-health.md`, "Load has three looks"). Not built yet.
+
+- The page keeps it in its settings as `loadLook: {choice, at}`: `choice` is "daily", "muscle", "pulse" or "bundle", the words `LoadChoice` has, and `at` is when it was picked, milliseconds since 1970. Until a pick there is none, which means "daily".
+- Every pack carries it, as `loadLook: {choice, at}`, or `{choice: "daily"}` without a pick. A side that does not know the word takes "daily". A pack without the field is from an older iPhone app: the watch goes on with its own.
+- A pick on the watch is an entry of the kind `look`, with `choice`. It has version 2, as the kind `apple` has: an older iPhone app keeps it in the inbox and changes nothing. The page adds it, and `added` confirms it as any other.
+- **The later pick wins**, by `at`. The page passes over an entry that is older than its own pick, and confirms it. It has no undo: another pick changes it.
+- The watch shows its newest waiting pick, else the pack's. It writes the result to `load-look.txt`, which the face part reads, and has the face drawn again when it changed. So a pick shows on the wrist at once, with the phone away too.
+- A look picked on the watch before this was built is in `load-look.txt` and nowhere else. The first start of the new watch app sends it once as an entry, unless it is "daily". Else the first pack would undo it. This entry's `at` is when `load-look.txt` was last written, its modification date, and `day` is that date's. It is never the time of sending: that would beat a newer pick on the iPhone. The app reads the date before it writes the file for the first time.
+- The look of the day under "daily" does not travel. Each side works it out from its own date, by the same rule, and one list of dates tests the page and FuelCore.
 
 ### Body in the pack
 The scores are worked out in Swift from the readings on the phone, so the app adds `body` to the page's pack before it sends it. `PackBody.swift` makes it. A field that is not known is left out, never zero.
 
 - `day`: the phone's date when it was worked out.
 - `sleep` and `load`: each `{day, value}`. `ready`: `{day, value, band, from, to, trend}`, with the band's word, the Load to aim for, and `trend`, "up", "level" or "down": heart rate variability over the 7 nights up to that day. Each is the newest one of the last 7 days with the day it belongs to, because on some days one is there and another is not.
-- `loadTop`: the top of the scale that `load`, `from` and `to` are on, 21. Left out means 10: the pack is from a phone app before Dec 24, 2026, whose Load ran from 0 to 10. The watch fills the Load ring and the round face part to `value / loadTop`, and marks the aim on that part at `ready.from / loadTop` to `ready.to / loadTop`, so it never needs to know which rule the phone uses.
+- `loadTop`: the top of the scale that `load`, `from` and `to` are on, 21. Left out means 10: the pack is from a phone app before Dec 24, 2026, whose Load ran from 0 to 10. The watch fills its Load drawing and the round face part to `value / loadTop`, and marks the aim on that part at `ready.from / loadTop` to `ready.to / loadTop`, so it never needs to know which rule the phone uses.
 - `why`: why `day` has no Ready, when learning is not why: "noSleep", "noHRV" or "fewHRV". The watch passes over a word it does not know.
 - `warnings`: the readings of `day` that are far from usual, each `{id, diff}`, `id` "wrist" or "breathing". The watch shows them on that day only.
 - `learning`: true while Ready has too few nights to judge one by.
@@ -109,22 +121,24 @@ The iPhone widgets are a part of their own and cannot open the phone app's folde
 - `Fuel/widget.json` in the group is a small copy of what the widgets show, and nothing else: today's scores and readings with their day, the two daily targets and what was eaten, with its day. `WidgetRecord.swift` in FuelCore makes and reads it.
 - Only the phone app writes it, whole, and a widget only reads it. Losing it loses nothing: the next save or read of Apple Health makes it again.
 - The food half comes from the page's pack, the scores from the readings, worked out as the Body screen does. The app writes the file only when something in it changed, and then asks the system to redraw the widgets.
+- While the readings are read again after an update, the last scores stay, with their day, here and in the pack.
 - While Apple Health is not connected the scores are taken out of the file at once. After a restart in the background the app does not know yet whether it is, so the file keeps the last answer in `scores`.
 - It can be read while the phone is locked, once it has been unlocked since it was started, because the lock screen shows it. The readings themselves stay closed. It is left out of the phone's backup.
 - A file the widget cannot read counts as none, and the widget says "Open mTOR".
+- `loadLook` in the file is the choice of the Load look, from the page's pack. Left out, or a word the widget does not know, means "daily".
 
 ## Entry
 ```
-{ format: "fuel-entry", version: 1, or 2 for the kind "apple",
+{ format: "fuel-entry", version: 1, or 2 for the kinds "apple" and "look",
   id:   made on the watch, never reused,
   at:   when it was done, milliseconds since 1970,
   day:  the watch's own local date then, yyyy-MM-dd,
-  kind: "meal" | "weight" | "set" | "unset" | "skip" | "undo" | "workout" | "apple",
+  kind: "meal" | "weight" | "set" | "unset" | "skip" | "undo" | "workout" | "apple" | "look",
   ...the fields of that kind }
 ```
 - `at` and `day` come from the watch at the moment of the tap. The phone never replaces them with the time it adds the entry. Today the page stamps its own clock (`trToggle` uses `Date.now()`, a meal goes to the day on screen), so the page needs "add this entry" functions that take `at` and `day`. Without them a Monday workout synced on Tuesday is dated Tuesday.
 - A set is named by `block, cycle, day, slot, set, exercise`, the same key the page and Bring in old data use. Sets have no id of their own and need none. In an entry these sit in `key`, because the program's `day` (a number) and the entry's `day` (a date) would otherwise have the same name. `skip` names `block, cycle, day, slot`, `workout` names `block, cycle, day`.
-- The fields by kind: `meal` has `slot`, `items` (each `foodId, name, g, kcal, p, c, f, amt?`) and `group` (the saved meal's name). `weight` has `kg`. `set` has `key, name, weight, reps`. `unset` and `skip` have `key`. `undo` has `of`. `workout` has `key, start, end, health`. `apple` has `score, marks, sleepScore, ours`, or only `of` ("Apple's score" below). An empty field is left out.
+- The fields by kind: `meal` has `slot`, `items` (each `foodId, name, g, kcal, p, c, f, amt?`) and `group` (the saved meal's name). `weight` has `kg`. `set` has `key, name, weight, reps`. `unset` and `skip` have `key`. `undo` has `of`. `workout` has `key, start, end, health`. `apple` has `score, marks, sleepScore, ours`, or only `of` ("Apple's score" below). `look` has `choice` ("The Load look" above). An empty field is left out.
 - `health: true` on a workout says the watch wrote it to Health. The page keeps that on the workout's times, so the phone never writes it a second time.
 - A set's 4 hour rule (same workout, same date past midnight) is applied by the page from `at`. It compares both ways, since the phone may already hold later ticks. A set takes the date of a tick up to 4 hours before it, else its entry's `day`, and ticks up to 4 hours after it take that date. With other sets ticked, the workout's start and end only widen, and only for a tick within 4 hours of them.
 - `undo` names the `id` it undoes. If that entry has not been added yet, both are dropped, also when the undo arrives first. If it was added, the meal or set comes out, the weight goes back to what it was, a skipped exercise comes back. What was changed on the phone since stays, also a meal item edited there: the edit ends its tie to the entry. An `unset` has no undo: the watch sends the set again. An `undo` of a `set` also clears that set's numbers when the watch's own `unset` came after it. What was changed on the phone since still stays.
