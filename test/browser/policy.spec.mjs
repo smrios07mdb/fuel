@@ -40,14 +40,15 @@ test('the page’s icons load', async ({ context }) => {
   }))).toBe(192);
 });
 
-// Each puts one thing in the page that the policy must stop, and names the rule that stops it.
+// Each puts one thing in the page that the policy must stop, and names the rule that stops it. WebKit also reports each
+// one in the console, except those marked `quiet`.
 const blocked = {
   'a request to another address': ['connect-src', () => { fetch('https://made-up.example.test/').catch(() => {}); }],
   'a request to the USDA address without https': ['connect-src', () => { fetch('http://api.nal.usda.gov/').catch(() => {}); }],
   'an image from another address': ['img-src', () => { new Image().src = 'https://made-up.example.test/a.png'; }],
   'a script from another address': ['script-src-elem', () => { document.head.append(Object.assign(document.createElement('script'), { src: 'https://made-up.example.test/a.js' })); }],
   'a script inside a tag': ['script-src-attr', () => { document.body.insertAdjacentHTML('beforeend', '<button id="made-up" onclick="window.ran=1">x</button>'); document.querySelector('#made-up').click(); }],
-  'text run as a script': ['script-src', () => { setTimeout(() => { try { (0, eval)('window.ran=1'); } catch (e) {} }); }],
+  'text run as a script': ['script-src', () => { setTimeout(() => { try { (0, eval)('window.ran=1'); } catch (e) {} }); }, 'quiet'],
   'a style sheet from another address': ['style-src-elem', () => { document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: 'https://made-up.example.test/a.css' })); }],
   'a font from another address': ['font-src', () => { new FontFace('Made up', 'url(https://made-up.example.test/a.woff2)').load().catch(() => {}); }],
   'a frame': ['frame-src', () => { document.body.append(Object.assign(document.createElement('iframe'), { src: 'https://made-up.example.test/' })); }],
@@ -56,17 +57,36 @@ const blocked = {
   'another base address': ['base-uri', () => { document.head.append(Object.assign(document.createElement('base'), { href: 'https://made-up.example.test/' })); }],
   'a form sent to another address': ['form-action', () => { const f = Object.assign(document.createElement('form'), { action: 'https://made-up.example.test/' }); document.body.append(f); f.submit(); }],
 };
-for (const [name, [rule, act]] of Object.entries(blocked)) {
+async function expectStopped(page, rule, act, quiet) {
+  await page.evaluate(() => {
+    window.stopped = [];
+    document.addEventListener('securitypolicyviolation', e => window.stopped.push(e.effectiveDirective));
+  });
+  await page.evaluate(act);
+  await expect.poll(() => page.evaluate(() => window.stopped)).toEqual([rule]);
+  expect(await page.evaluate(() => [window.ran, document.baseURI])).toEqual([undefined, 'http://localhost/']);
+  // The console's message comes on its own path and can be later than the page's event. If the errors are taken before
+  // it is here, it fails the test as an error in the page.
+  const errors = [];
+  await expect.poll(() => {
+    errors.push(...takeErrors());
+    return errors.filter(e => /^Refused to /.test(e)).length;
+  }, 'refusals in the console').toBe(quiet ? 0 : 1);
+  // Nothing was sent: phone.mjs notes a request to any other address as "unexpected request".
+  expect(errors.filter(e => /unexpected request/.test(e))).toEqual([]);
+}
+for (const [name, [rule, act, quiet]] of Object.entries(blocked)) {
   test(`the policy stops ${name}`, async ({ context }) => {
-    const page = await setUpPhone(context);
-    await page.evaluate(() => {
-      window.stopped = [];
-      document.addEventListener('securitypolicyviolation', e => window.stopped.push(e.effectiveDirective));
-    });
-    await page.evaluate(act);
-    await expect.poll(() => page.evaluate(() => window.stopped)).toEqual([rule]);
-    expect(await page.evaluate(() => [window.ran, document.baseURI])).toEqual([undefined, 'http://localhost/']);
-    // Nothing was sent: phone.mjs notes a request to any other address as "unexpected request".
-    expect(takeErrors().filter(e => /unexpected request/.test(e))).toEqual([]);
+    await expectStopped(await setUpPhone(context), rule, act, quiet);
   });
 }
+
+test('a refusal that reaches the console late is still taken as the expected one', async ({ context }) => {
+  const page = await setUpPhone(context);
+  await expectStopped(page, 'object-src', () => {
+    document.dispatchEvent(new SecurityPolicyViolationEvent('securitypolicyviolation', { effectiveDirective: 'object-src' }));
+    setTimeout(() => console.error('Refused to load a made-up object, said late'), 500);
+  });
+  // A message not waited for would have come by now, and fails the test.
+  await page.waitForTimeout(700);
+});
