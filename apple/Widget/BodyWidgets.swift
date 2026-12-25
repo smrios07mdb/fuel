@@ -21,8 +21,8 @@ struct ReadyWidget: Widget {
 
 struct LoadWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: BodyFace.loadKind, provider: BodyFaceProvider()) { entry in
-            LoadView(face: entry.face)
+        StaticConfiguration(kind: BodyFace.loadKind, provider: LoadProvider()) { entry in
+            LoadView(part: entry.part)
                 .widgetURL(BodyFace.link)
                 .containerBackground(.clear, for: .widget)
         }
@@ -37,18 +37,26 @@ struct BodyFaceEntry: TimelineEntry {
     var date: Date { face.date }
 }
 
-struct BodyFaceProvider: TimelineProvider {
-    func placeholder(in context: Context) -> BodyFaceEntry { BodyFaceEntry(face: BodyFace(nil, at: .now)) }
+struct LoadEntry: TimelineEntry {
+    let part: LoadFace
+    var date: Date { part.date }
+}
 
-    func getSnapshot(in context: Context, completion: @escaping (BodyFaceEntry) -> Void) { completion(entries()[0]) }
+struct LoadProvider: TimelineProvider {
+    func placeholder(in context: Context) -> LoadEntry {
+        LoadEntry(part: LoadFace(BodyFace(nil, at: .now), choice: .daily))
+    }
 
-    /// Now and midnight. The app asks for a new one when the phone sends other scores.
-    func getTimeline(in context: Context, completion: @escaping (Timeline<BodyFaceEntry>) -> Void) {
+    func getSnapshot(in context: Context, completion: @escaping (LoadEntry) -> Void) { completion(entries()[0]) }
+
+    /// Now and the midnights ahead, each with its day's look. The app asks for a new one when the phone sends other
+    /// scores, or when the look is picked on Settings.
+    func getTimeline(in context: Context, completion: @escaping (Timeline<LoadEntry>) -> Void) {
         let entries = entries()
         completion(Timeline(entries: entries, policy: .after(entries[1].date)))
     }
 
-    private func entries() -> [BodyFaceEntry] { BodyFace.timeline(folder: HRVReader.folder).map(BodyFaceEntry.init) }
+    private func entries() -> [LoadEntry] { LoadFace.timeline(folder: HRVReader.folder).map(LoadEntry.init) }
 }
 
 /// ATP as it stands now. It reads Apple Health itself, so the number moves through the day with the phone away.
@@ -104,30 +112,6 @@ private struct BodyPaint {
             (text, muted) = (.white.opacity(old ? 0.55 : 1), .white.opacity(0.7))
             (self.fill, track) = (.white.opacity(old ? 0.5 : 1), .white.opacity(0.25))
         }
-    }
-}
-
-private struct RoundScore: View {
-    @Environment(\.widgetRenderingMode) private var mode
-    @Environment(\.colorScheme) private var scheme
-    let dial: BodyFace.Dial
-    let fill: Color
-    /// The number's size in a ring of 56.
-    let number: CGFloat
-    let words: String
-
-    var body: some View {
-        let paint = BodyPaint(mode, scheme, fill, old: dial.old)
-        GeometryReader { space in
-            let side = min(space.size.width, space.size.height)
-            ScoreDial(
-                dial: dial, size: side, line: side * 6 / 56, number: side * number / 56, fill: paint.fill,
-                // Two see-through rings on each other would show as one more solid.
-                track: paint.track, edge: paint.full ? paint.track : .clear, text: paint.text)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(words)
     }
 }
 
@@ -209,9 +193,10 @@ private struct LoadView: View {
     @Environment(\.widgetFamily) private var family
     @Environment(\.widgetRenderingMode) private var mode
     @Environment(\.colorScheme) private var scheme
-    let face: BodyFace
+    let part: LoadFace
 
     var body: some View {
+        let face = part.face
         if family == .accessoryCorner {
             let paint = BodyPaint(mode, scheme, .pink, old: face.load.old)
             CornerNumber(text: face.load.text, label: "LOAD", colour: paint.text, labelColour: paint.muted)
@@ -220,7 +205,10 @@ private struct LoadView: View {
                 // The system draws the arc and places it.
                 .widgetLabel { ProgressView(value: face.load.part).tint(paint.fill) }
         } else {
-            RoundScore(dial: face.load, fill: .pink, number: 17, words: face.loadWords)
+            LoadPart(
+                drawing: LoadDrawing(face), look: part.look, full: mode == .fullColor, light: scheme == .light)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(face.loadWords)
         }
     }
 }
@@ -496,4 +484,42 @@ extension BodyFaceEntry {
     ReadyWidget()
 } timeline: {
     BodyFaceEntry.made(nil)
+}
+
+extension LoadEntry {
+    /// A made-up Load for the previews, with an aim of 11.5 to 14.5. A day in the year 9999 is never old.
+    fileprivate static func made(_ load: Double?, _ look: LoadChoice, day: String = "9999-01-01") -> LoadEntry {
+        var body = PackBody(day: day)
+        body.load = load.map { .init(day: day, value: $0) }
+        body.loadTop = 21
+        body.ready = .init(day: day, value: 72, band: "Go", from: 11.5, to: 14.5)
+        return LoadEntry(part: LoadFace(BodyFace(body, at: .now), choice: look))
+    }
+}
+
+#Preview("Muscle", as: .accessoryCircular) {
+    LoadWidget()
+} timeline: {
+    LoadEntry.made(4.2, .muscle)
+    LoadEntry.made(12.6, .muscle)
+    LoadEntry.made(9.2, .muscle, day: "2000-01-01")
+    LoadEntry.made(nil, .muscle)
+}
+
+#Preview("Pulse", as: .accessoryCircular) {
+    LoadWidget()
+} timeline: {
+    LoadEntry.made(4.2, .pulse)
+    LoadEntry.made(19, .pulse)
+    LoadEntry.made(9.2, .pulse, day: "2000-01-01")
+    LoadEntry.made(nil, .pulse)
+}
+
+#Preview("Bundle", as: .accessoryCircular) {
+    LoadWidget()
+} timeline: {
+    LoadEntry.made(4.2, .bundle)
+    LoadEntry.made(17.3, .bundle)
+    LoadEntry.made(9.2, .bundle, day: "2000-01-01")
+    LoadEntry.made(nil, .bundle)
 }
