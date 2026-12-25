@@ -124,6 +124,33 @@ private let hour = 3600.0
         #expect(days.first?.night?.bed == ms(at(mon, 22)))
     }
 
+    @Test func variabilityWhileAwakeIsKeptApartFromTheNights() {
+        var read = BodyDays.Readings()
+        read.sleep = watchNight() + [
+            sleep(at(tue, 14), at(tue, 15), .core), sleep(at(tue, 23), at(wed, 6), .core),
+        ]
+        read.hrv = [
+            sample(at(tue, 16), 41.234), sample(at(tue, 9), 38), sample(at(tue, 14, 30), 99), sample(at(tue, 23, 30), 98),
+            sample(at(tue, 3), 60), sample(at(tue, 10), 97, app),
+        ]
+        let day = days(read).first { $0.k == tue }
+        #expect(day?.hrvAwake == .init(minute: [540, 960], ms: [38, 41.23]))
+        // The night's own number is as it was.
+        #expect(day?.hrv == 60 && day?.hrvReadings == 1)
+        read.hrv = []
+        #expect(days(read).allSatisfy { $0.hrvAwake == nil })
+    }
+
+    @Test func activeCaloriesAreKeptBesideTheWholeBurn() {
+        var read = BodyDays.Readings()
+        read.active = [at(tue, 9): 200.4, at(tue, 18): 300]
+        read.energy = [at(tue, 9): 280.4, at(tue, 18): 380]
+        let day = days(read).first
+        #expect(day?.active == 500 && day?.burn == 660)
+        read.active = [:]
+        #expect(days(read).first?.active == nil)
+    }
+
     @Test func onlyWhatWasMeasuredAsleepCountsForTheNight() {
         var read = BodyDays.Readings()
         read.sleep = watchNight()

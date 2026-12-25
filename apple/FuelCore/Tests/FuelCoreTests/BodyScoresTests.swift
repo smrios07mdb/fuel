@@ -240,6 +240,15 @@ private func load(_ log: TrainingLog = TrainingLog(age: 40), _ change: (inout Bo
         #expect(judged(before: { if $0 > -5 { ($1.hrv, $1.hrvReadings) = (nil, nil) } }).trend == nil)
     }
 
+    @Test func theReadingsOfVariabilitySinceWakingAreCounted() {
+        let plain = judged()
+        #expect(plain.hrvByDay == 0)
+        let read = judged { $0.hrvAwake = .init(minute: [30, 700, 800, 900], ms: [60, 40, 41, 42]) }
+        // The one just past midnight was before he woke. None of them changes the morning's scores.
+        #expect(read.hrvByDay == 3 && read.ready == plain.ready && read.hrv == plain.hrv)
+        #expect(judged { $0.heart = nil }.hrvByDay == nil)
+    }
+
     @Test func aMissingReadingLeavesItsWeightToTheOthers() {
         let row = judged { ($0.resting, $0.breathing, $0.wrist) = (nil, nil, nil) }
         #expect((60...75).contains(row.ready!))
