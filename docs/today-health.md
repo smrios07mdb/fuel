@@ -115,6 +115,7 @@ Use the first row that fits.
 | --- | --- | --- | --- | --- |
 | Apple Health is not connected | "Connect Apple Health." | "Today reads your sleep and heart readings from it." | Connect Apple Health | three empty circles, no health cells. A planned workout still opens from My day |
 | The day could not be worked out | "Today could not be worked out." | "Unlock the phone, then try again." | Try again | all empty |
+| The readings are read again after an update of the app | above the cell: "Updating your readings after the update. Keep mTOR open." The cell speaks of the last scores | above the cell: "These are your last scores, from today at 7:10 AM." | none for the update | the last scores. With none to show there is only the first line |
 | No readings yet today | "No readings yet today." | "Wear your watch to bed and through the day." | Start workout, if one is planned | all empty |
 | Fewer than 7 nights of readings | "Learning your usual." | "ATP needs 7 nights. 3 are in." | Start workout, if one is planned | ATP is empty, with "Learning" under it. The rest show what was read |
 | Last night is missing, or cannot give a ATP | "No ATP today." | why: no sleep recorded, or too few heart rate variability readings, or none | Start workout, if one is planned | ATP is empty, and Sleep too with no sleep recorded. The rest show what was read |

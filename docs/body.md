@@ -196,7 +196,12 @@ The aim is a number close to Whoop's strain, on the same 0 to 21. Sergio chose t
 - Days that were left without a heart rate before this way of reading are tried once more, newest first, a day at a time. A read that is cut off goes on from the last day tried. Nothing else is read again.
 - When iPhone, watch and other apps recorded the same sleep, one of them counts: one with stages first, then Apple's own.
 - A nap is under 2 hours asleep, all of it between 9 AM and 10 PM. Stretches of sleep up to 3 hours apart are one broken night. Two hours or more in the daytime add to that day's sleep.
-- Each night keeps when he was asleep and how many readings its heart rate variability is from. After a change of what is kept, everything is read again once.
+- Each night keeps when he was asleep and how many readings its heart rate variability is from. After a change of what is kept, everything is read again once (next lines).
+- **After an update that changes the records**, the old ones stay and the scores go on coming from them. The months today's scores need are read into `Body/Next` first. Once all of them are in, they take the place of the old ones. Each older month then stays until its own turn. A read that is cut off, by a locked phone or a closed app, goes on where it stopped, and the old records stay as they were.
+- In `BodyStore.swift`, `version` goes up with every change of the records or their rules. `scoredFrom` is the oldest version whose records still give the right scores. When a change would make those scores wrong, raise it too.
+- When the old records do not decode, or are from before `scoredFrom`, no score is worked out from them. Today then shows the last scores worked out, which it keeps in `Body/today.json`. It shows the same when the old records end before last night, or else the scores of the day before.
+- Until the swap, Today says "Updating your readings after the update. Keep mTOR open." and from when its scores are. There is nothing to tap. Scores of an earlier day are worded as that day's, with no advice for today. The watch and the widgets keep their last scores, with their day.
+- A new kind of reading alone needs no new version. It is read from its first reading on, month by month, and the records in use stay in place. Those months are read whole: a night's blood oxygen, say, needs that night's sleep, so one kind cannot be added to a record by itself.
 - A workout keeps the effort Sergio gave it, else Apple's estimate, marked as one, else none. Whether apps can read the estimate is not confirmed on his phone.
 
 ## When it reads

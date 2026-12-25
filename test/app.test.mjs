@@ -4776,6 +4776,47 @@ test('the day arrows move one day at a time, and a day with no readings says so'
   assert.equal(app.run('ui.bodyDay'), null);
 });
 
+test('while an update has the readings read again, Today says so over the last scores and their time', async () => {
+  const { app, phone, k } = await openBody();
+  const at = new Date(); at.setHours(7, 10, 0, 0);
+  const says = 'Updating your readings after the update. Keep mTOR open.', send = b => app.context.window.fuelBody(JSON.stringify(b));
+  phone.last = () => ({ at: +at, updating: true });
+
+  // before the app has answered, and on an earlier day too
+  app.run('bodyDays={};render()');
+  assert.ok(words(app.screen()).includes(says));
+  assert.doesNotMatch(app.screen(), /Reading this day/);
+
+  send(bodyDay(k, { updating: true, at: +at }));
+  let seen = words(app.screen());
+  assert.ok(seen.includes(says + ' These are your last scores, from today at 7:10 AM. 84 % Sleep'), seen);
+  assert.match(seen, /72 % ATP Go/);
+  assert.match(seen, /Health today Edit/);
+
+  // those of the day before speak of that day, and give no advice for this one
+  const y = app.run('addDays(today(),-1)');
+  send(bodyDay(k, { updating: true, at: +at, of: y, tonight: undefined }));
+  seen = words(app.screen());
+  assert.match(seen, /ATP was 72\./);
+  assert.match(seen, /Health that day Edit/);
+  assert.doesNotMatch(seen, /Aim for|Start workout|Asleep by/);
+
+  // with no scores to show there is the line, and no word of a night without the watch
+  send(emptyDay(k));
+  assert.match(app.screen(), /No readings yet today/);
+  send({ ...emptyDay(k), updating: true });
+  seen = words(app.screen());
+  assert.ok(seen.includes(says));
+  assert.doesNotMatch(seen, /No readings|Wear your watch|last scores/);
+
+  // the other screens with scores, when none can be worked out meanwhile
+  await app.tap('bodyWeekOpen');
+  app.context.window.fuelBodyWeek(JSON.stringify({ ok: false, span: app.run('ui.span') }));
+  assert.ok(words(app.screen()).includes(says));
+  assert.doesNotMatch(app.screen(), /Unlock the phone/);
+  assert.equal(app.run('healthLine()'), says);
+});
+
 test('with no readings yet, Today stays and says to wear the watch', async () => {
   const { app } = await openBody(emptyDay);
   addProgramTo(app);

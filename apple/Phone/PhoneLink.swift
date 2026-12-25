@@ -60,7 +60,7 @@ final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
         lock.unlock()
         widgets.takeScores(from: Self.folder)
         do {
-            let new = try PackBody.make(folder: Self.folder, calendar: HealthDays.calendar())
+            let new = try PackBody.next(after: last, folder: Self.folder, calendar: HealthDays.calendar())
             guard new != last else { return }
             lock.lock()
             body = new

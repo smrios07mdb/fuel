@@ -109,6 +109,7 @@ The iPhone widgets are a part of their own and cannot open the phone app's folde
 - `Fuel/widget.json` in the group is a small copy of what the widgets show, and nothing else: today's scores and readings with their day, the two daily targets and what was eaten, with its day. `WidgetRecord.swift` in FuelCore makes and reads it.
 - Only the phone app writes it, whole, and a widget only reads it. Losing it loses nothing: the next save or read of Apple Health makes it again.
 - The food half comes from the page's pack, the scores from the readings, worked out as the Body screen does. The app writes the file only when something in it changed, and then asks the system to redraw the widgets.
+- While the readings are read again after an update, the last scores stay, with their day, here and in the pack.
 - While Apple Health is not connected the scores are taken out of the file at once. After a restart in the background the app does not know yet whether it is, so the file keeps the last answer in `scores`.
 - It can be read while the phone is locked, once it has been unlocked since it was started, because the lock screen shows it. The readings themselves stay closed. It is left out of the phone's backup.
 - A file the widget cannot read counts as none, and the widget says "Open mTOR".

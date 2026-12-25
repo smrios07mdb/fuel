@@ -26,8 +26,13 @@ public struct BodyStore: Sendable {
     }
 
     private struct Done: Codable {
-        /// Raise it when the records or their rules change: everything is then read again.
+        /// Raise it when the records or their rules change: everything is then read again. The records from before go
+        /// on being shown meanwhile. A new `Kind` alone needs no new version: it is read from its first reading.
         static let version = 6
+        /// The oldest version whose records still give the right scores. Raise it to `version` too when they would not:
+        /// then the last scores worked out are shown instead. Version 5 only lacks readings that the live ATP can do
+        /// without.
+        static let scoredFrom = 5
         var version = Done.version
         /// Up to when everything is read, but for the days in `older`.
         var until: Date
@@ -39,6 +44,26 @@ public struct BodyStore: Sendable {
         /// Days read before a day Health has no means for was read from its readings. Those left without a heart
         /// rate are tried once more, newest first, and `to` moves back until it meets `from`. Nil until worked out.
         var heartRetry: Older?
+        /// The months before this one, yyyy-MM, are still those of an earlier version. Each stays until it is read again.
+        var stale: String?
+    }
+
+    /// The records are of an earlier version, and no score can be worked out from them.
+    struct Outdated: Error {}
+
+    private enum Kept {
+        case none
+        case current(Done)
+        /// To be read again, mostly as they are from an earlier version. `right`: the scores from them are right.
+        case old(Done?, right: Bool)
+
+        var done: Done? {
+            switch self {
+            case .none: nil
+            case .current(let done): done
+            case .old(let done, _): done
+            }
+        }
     }
 
     /// What Settings says about the reading.
@@ -47,28 +72,65 @@ public struct BodyStore: Sendable {
         public var at: Double?
         /// While older days are still being read: the oldest day it has gone back to, yyyy-MM-dd.
         public var reached: String?
+        /// True while the records are those of an earlier version, until the months today's scores need are read again.
+        public var updating: Bool?
     }
 
     private let folder: URL
     private var doneFile: URL { folder.appending(path: "read.json") }
+    /// Where the records are read again after an update, beside the ones shown meanwhile.
+    private var next: BodyStore { BodyStore(records: folder.appending(path: "Next")) }
 
     /// `folder` is the one `fuel.json` is in.
     public init(folder: URL) {
-        self.folder = folder.appending(path: "Body")
+        self.init(records: folder.appending(path: "Body"))
     }
+
+    private init(records: URL) { folder = records }
 
     /// Reads as far back as the data goes the first time, later from 7 days before the last read. A kind that gives
     /// its first reading, such as one allowed later, is read from its start. The months today's scores need come first,
     /// and `recent` is called once they are in. Older ones follow, newest first, so a month that cannot be read never
     /// keeps the scores waiting. Each month is saved by itself, so a read that was cut off goes on where it stopped.
-    /// One run at a time: `ReadTurns` sees to it.
+    /// After an update that changed the records, those months are read into a folder of their own, and take the place
+    /// of the old ones once all are in. One run at a time: `ReadTurns` sees to it.
     public func update(
         from source: some Source, now: Date = .now, calendar: Calendar, recent: @Sendable () async -> Void = {}
     ) async throws {
-        let done = try readDone()
-        if done == nil, FileManager.default.fileExists(atPath: folder.path) {
-            try FileManager.default.removeItem(at: folder)
+        let next = next
+        var state: Done
+        if case .old(_, let right) = try kept() {
+            // Begun by yet another version.
+            if case .old = try next.kept() { try next.remove() }
+            guard let read = try await next.readRecent(from: source, now: now, calendar) else { return }
+            state = try take(read, keepingOlder: right, calendar)
+        } else {
+            guard let read = try await readRecent(from: source, now: now, calendar) else { return }
+            state = read
         }
+        // Also what an app stopped in the middle of the swap left.
+        try next.remove()
+        await recent()
+        // Before the older months: the days to try again are mostly recent ones.
+        if try await retryHeart(&state, from: source, calendar) { await recent() }
+        while let left = state.older {
+            let start = max(left.from, month(of: left.to.addingTimeInterval(-1), calendar))
+            let stale = state.stale.map { name(start, calendar) < $0 } ?? false
+            try await read(start..<left.to, from: source, calendar, wholeMonth: stale)
+            state.older = start > left.from ? Older(from: left.from, to: start) : nil
+            if stale {
+                state.stale = state.older == nil ? nil : name(start, calendar)
+                // Health has nothing from before.
+                if state.older == nil { try removeMonths { $0 < name(start, calendar) } }
+            }
+            (state.until, state.last) = (now, now)
+            try write(state, to: doneFile)
+        }
+    }
+
+    /// The months today's scores need, and what changed since the last read. Nil when Health has nothing.
+    private func readRecent(from source: some Source, now: Date, _ calendar: Calendar) async throws -> Done? {
+        let done = try kept().done
         var found = Set(done?.found ?? [])
         var starts = done.map { [BodyDays.add(-7, to: min($0.until, now), calendar)] } ?? []
         for kind in Kind.allCases where !found.contains(kind) {
@@ -76,7 +138,7 @@ public struct BodyStore: Sendable {
             starts.append(first)
             found.insert(kind)
         }
-        guard let earliest = starts.min() else { return }
+        guard let earliest = starts.min() else { return nil }
         let kinds = Kind.allCases.filter(found.contains)
         let today = calendar.startOfDay(for: now)
         let needed = month(of: BodyDays.add(-Self.recentDays, to: today, calendar), calendar)
@@ -88,7 +150,7 @@ public struct BodyStore: Sendable {
         }
         var retry = done?.heartRetry
         if retry == nil { retry = try await daysToRetry(done, from: source, now: now, calendar) }
-        var state = Done(until: from, found: kinds, last: done?.last, older: older, heartRetry: retry)
+        var state = Done(until: from, found: kinds, last: done?.last, older: older, heartRetry: retry, stale: done?.stale)
         if kinds != done?.found || older?.from != done?.older?.from || older?.to != done?.older?.to
             || done?.heartRetry == nil
         {
@@ -104,16 +166,22 @@ public struct BodyStore: Sendable {
             try write(state, to: doneFile)
             from = days.upperBound
         }
-        await recent()
-        // Before the older months: the days to try again are mostly recent ones.
-        if try await retryHeart(&state, from: source, calendar) { await recent() }
-        while let left = state.older {
-            let start = max(left.from, month(of: left.to.addingTimeInterval(-1), calendar))
-            try await read(start..<left.to, from: source, calendar)
-            state.older = start > left.from ? Older(from: left.from, to: start) : nil
-            (state.until, state.last) = (now, now)
-            try write(state, to: doneFile)
+        return state
+    }
+
+    /// Puts the months read again in place of the old ones. Older months stay until they are read again too, if the
+    /// scores from them are right. The state goes last: stopped before it, the swap is done again from `next`.
+    private func take(_ read: Done, keepingOlder: Bool, _ calendar: Calendar) throws -> Done {
+        let new = Set(try next.months())
+        for month in new {
+            guard let data = try Files.read(next.file(month)) else { continue }
+            try save(data, to: file(month))
         }
+        var done = read
+        done.stale = keepingOlder ? read.older.map { name($0.to, calendar) } : nil
+        try removeMonths { !new.contains($0) && $0 >= done.stale ?? "" }
+        try write(done, to: doneFile)
+        return done
     }
 
     /// From the first heart rate up to where this read starts. None before the first read, or in days still to be
@@ -165,35 +233,80 @@ public struct BodyStore: Sendable {
         calendar.dateInterval(of: .month, for: date)?.start ?? calendar.startOfDay(for: date)
     }
 
-    /// Reads and saves days of one month.
-    private func read(_ days: Range<Date>, from source: some Source, _ calendar: Calendar) async throws {
+    /// Reads and saves days of one month. `wholeMonth`: nothing that was there for the month stays.
+    private func read(
+        _ days: Range<Date>, from source: some Source, _ calendar: Calendar, wholeMonth: Bool = false
+    ) async throws {
         let read = try await source.readings(days: days, nights: BodyDays.nights(for: days, calendar: calendar))
         // A read that was stopped may have given back only a part.
         try Task.checkCancellation()
-        try put(BodyDays.days(read, in: days, calendar: calendar), in: days, calendar)
+        let records = BodyDays.days(read, in: days, calendar: calendar)
+        guard wholeMonth else { return try put(records, in: days, calendar) }
+        let month = name(days.lowerBound, calendar)
+        if records.isEmpty { try removeMonths { $0 == month } } else { try write(records, to: file(month)) }
     }
 
     /// Up to when the records are read. Nil before the first read.
-    public func readUntil() throws -> Date? { try readDone()?.until }
+    public func readUntil() throws -> Date? { try kept().done?.until }
+
+    /// True while the records are those of an earlier version, and the ones today's scores need are being read again.
+    public func updating() throws -> Bool {
+        if case .old = try kept() { true } else { false }
+    }
 
     /// Nil before the first read has saved anything. Throws while the phone is locked.
     public func progress(calendar: Calendar) throws -> Progress? {
-        guard let done = try readDone() else { return nil }
-        return Progress(
-            at: done.last.map { ($0.timeIntervalSince1970 * 1000).rounded() },
-            reached: done.older.map { HealthDays.key($0.to, calendar) })
+        let kept = try kept(), done = kept.done
+        func at(_ date: Date?) -> Double? { date.map { ($0.timeIntervalSince1970 * 1000).rounded() } }
+        return switch kept {
+        case .none: nil
+        case .old: Progress(at: at(done?.last), updating: true)
+        case .current: Progress(at: at(done?.last), reached: done?.older.map { HealthDays.key($0.to, calendar) })
+        }
     }
 
     /// The records from one day to another, both included, yyyy-MM-dd. A day with no readings has none.
+    /// Throws `Outdated` when they are of an earlier version and no score can be worked out from them.
     public func days(from: String, through: String) throws -> [BodyDays.Day] {
+        let kept = try kept()
+        var old = false
+        if case .old(_, let right) = kept {
+            guard right else { throw Outdated() }
+            old = true
+        }
+        let stale = kept.done?.stale ?? ""
+        return try months().filter { $0 >= from.prefix(7) && $0 <= through.prefix(7) }
+            .flatMap { name in
+                do {
+                    return try month(file(name))
+                } catch is DecodingError where old {
+                    throw Outdated()
+                } catch is DecodingError where name < stale {
+                    // It is read again soon, and the newer ones do not wait for it.
+                    return []
+                }
+            }
+            .filter { $0.k >= from && $0.k <= through }.sorted { $0.k < $1.k }
+    }
+
+    /// The months there is a file for, yyyy-MM.
+    private func months() throws -> [String] {
         guard FileManager.default.fileExists(atPath: folder.path) else { return [] }
         return try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
-            .filter {
-                let name = $0.deletingPathExtension().lastPathComponent
-                return $0.pathExtension == "json" && name.wholeMatch(of: /\d{4}-\d{2}/) != nil
-                    && name >= from.prefix(7) && name <= through.prefix(7)
-            }
-            .flatMap(month).filter { $0.k >= from && $0.k <= through }.sorted { $0.k < $1.k }
+            .filter { $0.pathExtension == "json" }.map { $0.deletingPathExtension().lastPathComponent }
+            .filter { $0.wholeMatch(of: /\d{4}-\d{2}/) != nil }.sorted()
+    }
+
+    private func file(_ month: String) -> URL { folder.appending(path: "\(month).json") }
+
+    private func name(_ date: Date, _ calendar: Calendar) -> String { String(HealthDays.key(date, calendar).prefix(7)) }
+
+    private func removeMonths(where gone: (String) -> Bool) throws {
+        for month in try months() where gone(month) { try FileManager.default.removeItem(at: file(month)) }
+    }
+
+    private func remove() throws {
+        if FileManager.default.fileExists(atPath: folder.path) { try FileManager.default.removeItem(at: folder) }
     }
 
     /// Puts these days, all of one month, in place of what was there for them.
@@ -202,14 +315,14 @@ public struct BodyStore: Sendable {
         let name = String(from.prefix(7))
         let old = try records(of: name)
         let new = (old.filter { $0.k < from || $0.k >= to } + days).sorted { $0.k < $1.k }
-        if new != old { try write(new, to: folder.appending(path: "\(name).json")) }
+        if new != old { try write(new, to: file(name)) }
     }
 
     /// What is kept for a month, yyyy-MM, before it is written over. A file that cannot be opened has the next read
-    /// start from nothing.
+    /// go through everything again.
     private func records(of name: String) throws -> [BodyDays.Day] {
         do {
-            return try month(folder.appending(path: "\(name).json"))
+            return try month(file(name))
         } catch let error as DecodingError {
             try FileManager.default.removeItem(at: doneFile)
             throw error
@@ -220,23 +333,30 @@ public struct BodyStore: Sendable {
         try Files.read(url).map { try JSONDecoder().decode([BodyDays.Day].self, from: $0) } ?? []
     }
 
-    private func readDone() throws -> Done? {
-        guard let data = try Files.read(doneFile), let done = try? JSONDecoder().decode(Done.self, from: data),
-            done.version == Done.version
-        else { return nil }
-        return done
+    private func kept() throws -> Kept {
+        guard let data = try Files.read(doneFile) else {
+            // `records(of:)` found one file of this version that does not open. The others do.
+            return try months().isEmpty ? .none : .old(nil, right: true)
+        }
+        guard let done = try? JSONDecoder().decode(Done.self, from: data) else { return .old(nil, right: false) }
+        if done.version == Done.version { return .current(done) }
+        return .old(done, right: (Done.scoredFrom..<Done.version).contains(done.version))
     }
 
     private func write(_ value: some Encodable, to url: URL) throws {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        try save(encoder.encode(value), to: url)
+    }
+
+    private func save(_ data: Data, to url: URL) throws {
         if !FileManager.default.fileExists(atPath: folder.path) {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             var (url, values) = (folder, URLResourceValues())
             values.isExcludedFromBackup = true
             try url.setResourceValues(values)
         }
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = .sortedKeys
         // Closed while the phone is locked, as Health itself is.
-        try encoder.encode(value).write(to: url, options: [.atomic, .completeFileProtection])
+        try data.write(to: url, options: [.atomic, .completeFileProtection])
     }
 }

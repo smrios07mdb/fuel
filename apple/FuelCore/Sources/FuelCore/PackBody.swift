@@ -132,6 +132,19 @@ public struct PackBody: Codable, Equatable, Sendable {
     /// How far back a score is still sent.
     static let days = 7
 
+    /// The one to send after `last`. While the readings are read again after an update that is `last` itself: what is
+    /// kept of them may end before last night. Throws while the phone is locked, and then the last one stands.
+    public static func next(
+        after last: PackBody?, folder: URL, now: Date = .now, calendar: Calendar
+    ) throws -> PackBody {
+        if let last, last.sleep != nil || last.ready != nil || last.load != nil,
+            try BodyStore(folder: folder).updating()
+        {
+            return last
+        }
+        return try make(folder: folder, now: now, calendar: calendar)
+    }
+
     /// From the files in `folder`, the one `fuel.json` is in. With no readings it holds only the day, which tells the watch
     /// that the phone was opened.
     public static func make(folder: URL, now: Date = .now, calendar: Calendar) throws -> PackBody {

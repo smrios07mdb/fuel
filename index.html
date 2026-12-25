@@ -654,13 +654,14 @@ body.barred #sheet{max-height:calc(92vh - var(--bar,0px))}
   .reads h2.wideonly{display:flex}
 
   /* Today. A column stacks by itself: whatever stands beside it spans the last row too, which takes what is left over */
-  .reads.tgrid{display:grid;grid-template-columns:minmax(0,292fr) minmax(0,376fr);grid-template-rows:repeat(4,auto) 1fr;column-gap:20px;row-gap:0;align-items:start}
+  .reads.tgrid{display:grid;grid-template-columns:minmax(0,292fr) minmax(0,376fr);grid-template-rows:repeat(5,auto) 1fr;column-gap:20px;row-gap:0;align-items:start}
   .tgrid>*{margin-bottom:16px}
-  .tgrid>.cell,.tgrid>.tsay{grid-column:1/-1;grid-row:1}
-  .tgrid>.bodywarn{grid-column:1/-1;grid-row:2}
-  .tgrid>.tday{grid-column:1;grid-row:3}
-  .tgrid>.tlinks{grid-column:1;grid-row:4}
-  .tgrid>.tcells{grid-column:2;grid-row:3/-1}
+  .tgrid>.tsay{grid-column:1/-1;grid-row:1}
+  .tgrid>.cell{grid-column:1/-1;grid-row:2}
+  .tgrid>.bodywarn{grid-column:1/-1;grid-row:3}
+  .tgrid>.tday{grid-column:1;grid-row:4}
+  .tgrid>.tlinks{grid-column:1;grid-row:5}
+  .tgrid>.tcells{grid-column:2;grid-row:4/-1}
 
   /* Foods: what is left, then the rest beside it */
   .reads.fday{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,auto) 1fr;column-gap:20px;align-items:start}
@@ -702,12 +703,13 @@ body.barred #sheet{max-height:calc(92vh - var(--bar,0px))}
   .cright>.csay{margin-top:0}
 }
 @media (min-width:1040px){
-  .reads.tgrid{grid-template-columns:minmax(0,380fr) minmax(0,300fr) minmax(0,357fr);grid-template-rows:repeat(3,auto) 1fr}
-  .tgrid>.bodywarn{grid-column:1/-1;grid-row:1}
-  .tgrid>.cell,.tgrid>.tsay{grid-column:1;grid-row:2/-1}
-  .tgrid>.tday{grid-column:2;grid-row:2}
-  .tgrid>.tlinks{grid-column:2;grid-row:3}
-  .tgrid>.tcells{grid-column:3;grid-row:2/-1}
+  .reads.tgrid{grid-template-columns:minmax(0,380fr) minmax(0,300fr) minmax(0,357fr);grid-template-rows:repeat(4,auto) 1fr}
+  .tgrid>.bodywarn{grid-column:1/-1;grid-row:2}
+  .tgrid>.cell,.tgrid>.tsay{grid-column:1;grid-row:3/-1}
+  .tgrid>.tsay:has(+.cell){grid-column:1/-1;grid-row:1}
+  .tgrid>.tday{grid-column:2;grid-row:3}
+  .tgrid>.tlinks{grid-column:2;grid-row:4}
+  .tgrid>.tcells{grid-column:3;grid-row:3/-1}
 
   .reads.fday{grid-template-columns:repeat(3,minmax(0,1fr))}
   .fday>.fmid{grid-column:2;grid-row:1/-1}
@@ -1217,9 +1219,10 @@ function firstTable(f){
 }
 function showFirst(f){sheet('Burn, before and after',`<div class="stack"><p class="ans">${firstSays(f)}</p>${firstTable(f)}<button class="btn pri full" data-a="close">Done</button></div>`,'Apple Health')}
 /* The app also reads the body readings by itself while mTOR is closed (apple/Phone/Health/BodyReads.swift), so the last
-   read is the later one of the page's and the app's. fuelHealth.last gives {at, reached}: reached is the day that a
-   read of older days has gone back to. On a locked phone it gives nothing, and what the page knows stands */
+   read is the later one of the page's and the app's. fuelHealth.last gives {at, reached, updating}: reached is the day that a
+   read of older days has gone back to, and updating is true while an update of the app has the readings read again. On a locked phone it gives nothing, and what the page knows stands */
 function bodyRead(){try{return (window.fuelHealth.last&&window.fuelHealth.last())||{}}catch(e){return {}}}
+const UPDATING='Updating your readings after the update. Keep mTOR open.';
 const lastRead=got=>Math.max(S.healthRead?S.healthRead.at:0,isNum(got.at)?got.at:0);
 function atWhen(at){
   const k=ymd(new Date(at)),t=today();
@@ -1228,6 +1231,7 @@ function atWhen(at){
 function healthLine(){ // on Settings, Apple Health, once connected
   const got=bodyRead(),at=lastRead(got);
   if(healthBusy&&healthBusy.asked)return 'Reading Apple Health…';
+  if(got.updating)return UPDATING;
   if(isDay(got.reached))return `mTOR is still reading older days, newest first. It has gone back to ${parseD(got.reached).toLocaleDateString('en-US',{month:'long',year:'numeric'})}. It goes on by itself, and is quicker while mTOR is open.`;
   if(healthBusy&&!at)return 'Reading Apple Health…';
   if(S.healthRead&&S.healthRead.none&&!got.at)return NO_HEALTH;
@@ -1284,6 +1288,7 @@ const SCORE_ROWS=10;
 function scoresHTML(){
   const head=sech(`Sleep, ${SCORE} and Load`,'last 30 days'),box=x=>`<div style="margin-top:24px" id="scores">${head}<div class="stack">${x}</div></div>`;
   if(!scores)return box('<p class="note">Working out the scores…</p>');
+  if(!scores.ok&&bodyRead().updating)return box(`<p class="note">${UPDATING}</p>`);
   if(!scores.ok)return box('<p class="note">The scores could not be worked out. Unlock the phone, then tap Try again.</p><button class="btn full" data-a="scoresAsk">Try again</button>');
   const has=d=>d.sleep!=null||d.ready!=null||d.load!=null||d.learning||d.hrv!=null||d.resting!=null;
   if(!scores.days.some(has))return box('<p class="note">No sleep or heart readings yet. The first read can take a few minutes.</p>');
@@ -2844,7 +2849,7 @@ function scoreLine(){
   if(!hasScores())return null;
   const r=bodyWeeks.half;
   if(!r)return {name:SCORE,says:'Reading…'};
-  if(!r.ok)return {name:SCORE,says:'Could not be worked out'};
+  if(!r.ok)return {name:SCORE,says:bodyRead().updating?'Updating your readings':'Could not be worked out'};
   const of=list=>list.map(m=>m.ready).filter(v=>v!=null),pts=of(r.marks.slice(-4)),was=of(r.marks.slice(-8,-4));
   if(!pts.length)return {name:SCORE,says:`No ${SCORE} in 28 days`};
   const now=r0(mean(pts)),d=was.length?now-r0(mean(was)):null;
@@ -3525,7 +3530,9 @@ function todayLinks(b){
 function vToday(){
   const k=bodyKey(),now=k===today(),b=bodyDays[k];
   if(ui.span&&healthOn())return vBodyWeek();
-  if(ui.ready&&b&&b.ok&&b.readings)return vReady(k,b,now);
+  // while an update has the readings read again these are the last scores, maybe those of a day before
+  const from=b&&b.of||k,fresh=now&&from===k;
+  if(ui.ready&&b&&b.ok&&b.readings)return vReady(from,b,fresh);
   const nav=(n,label,sign)=>`<button class="btn round" data-a="bodyStep" data-n="${n}" aria-label="${label}">${sign}</button>`;
   const head=`<div class="top foodtop"><div><h1>${now?'Today':shortDate(k)}</h1><p>${now?niceDate(k):dayDiff(k,today())===1?'Yesterday':parseD(k).toLocaleDateString('en-US',{weekday:'long'})}</p></div><div class="datenav">${nav(-1,'Previous day',BACK)}${now?'':nav(1,'Next day',NEXT)}${gearBtn()}</div></div>${recoverNote()}`;
   const workout=todayWorkout(k),say=(text,more='')=>`<div class="card tsay"><p class="ans">${text}</p>${more}</div>`;
@@ -3533,8 +3540,11 @@ function vToday(){
   let h;
   const empty=()=>({numbers:bodyRows().map(id=>({id}))}); // every cell with two dashes
   if(!healthOn())h=cellCard({state:'unlinked'},k,workout)+myDay(k,null,workout);
-  else if(!b)h=say('Reading this day…')+rest;
+  else if(!b)h=say(bodyRead().updating?UPDATING:'Reading this day…')+rest;
   else if(!b.ok)h=cellCard({state:'failed'},k,workout)+myDay(k,null,workout)+healthCells(empty(),now)+todayLinks(b);
+  else if(b.updating&&!b.readings)h=say(UPDATING)+rest;
+  else if(b.updating&&now)h=say(UPDATING,isNum(b.at)?`<p class="note">These are your last scores, from ${atWhen(b.at)}.</p>`:'')
+    +(b.ready==null&&b.sleep==null?'':cellCard(b,from,todayWorkout(from)))+(fresh?warningsHTML(b,now):'')+myDay(k,fresh?b:null,workout)+healthCells(b,fresh)+todayLinks(b);
   else if(!b.readings&&!now)h=say('No readings for this day. Apple Health has nothing from the watch for it.')+rest;
   else h=cellCard(b,k,workout)+(b.readings?warningsHTML(b,now):'')+myDay(k,b,workout)+healthCells(b,now)+todayLinks(b);
   return head+`<div class="reads tgrid broad">${h}</div>`;
@@ -3666,6 +3676,7 @@ function vBodyWeek(){
   <div class="seg views" role="group" aria-label="How far back">${Object.entries(SPANS).map(([k,[l]])=>`<button data-a="bodySpan" data-s="${k}" class="${span===k?'on':''}" aria-pressed="${span===k}">${l}</button>`).join('')}</div>`;
   const say=(text,more='')=>`<div class="card bcard ahead"><p class="ans">${text}</p>${more}</div>`;
   if(!r)return head+say('Working out these days…');
+  if(!r.ok&&bodyRead().updating)return head+say(UPDATING);
   if(!r.ok)return head+say('These days could not be worked out. Unlock the phone, then tap Try again.','<button class="btn full" style="margin-top:12px" data-a="bodyWeekAsk">Try again</button>');
   const key=(cls,t)=>`<span><i class="${cls}"></i>${t}</span>`;
   const any=r.marks.some(m=>m.ready!=null||m.load!=null),lift=span==='month'&&r.marks.some(m=>m.lift);

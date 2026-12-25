@@ -69,13 +69,61 @@ public enum BodyScreen {
         public var parts: [Part] = []
         /// Only for the day that is not over.
         public var tonight: Tonight?
+        /// True while the readings are read again after an update. The scores are then the last ones: from when, in
+        /// milliseconds, and their day when it is not `k`. With nothing to show `readings` is false.
+        public var updating: Bool?
+        public var at: Double?
+        public var of: String?
 
         public static func failed(_ day: String) -> Reply { Reply(ok: false, k: day) }
+
+        /// Beside the readings it comes from, as `PackBody` is.
+        fileprivate func keep(in folder: URL) throws {
+            let file = BodyScreen.file(folder)
+            guard FileManager.default.fileExists(atPath: file.deletingLastPathComponent().path) else { return }
+            try JSONEncoder().encode(self).write(to: file, options: [.atomic, .completeFileProtection])
+        }
     }
 
-    /// The day `day`, yyyy-MM-dd, from the files in `folder`, the one `fuel.json` is in.
+    /// The day `day`, yyyy-MM-dd, from the files in `folder`, the one `fuel.json` is in. Today's is kept there too, for
+    /// when an update leaves records that no score can be worked out from.
     public static func reply(folder: URL, day: String, now: Date = .now, calendar: Calendar) throws -> Reply {
         guard let date = HealthDays.start(of: day, calendar: calendar) else { return .failed(day) }
+        let store = BodyStore(folder: folder)
+        let read = try store.progress(calendar: calendar)
+        let isToday = calendar.isDate(date, inSameDayAs: now)
+        guard read?.updating == true else {
+            let reply = try worked(folder, date, now: now, calendar)
+            if isToday, reply.ready != nil || kept(in: folder)?.ready == nil {
+                var last = reply
+                last.at = read?.at
+                // Only for later: what was worked out is shown all the same.
+                try? last.keep(in: folder)
+            }
+            return reply
+        }
+        /// The last scores of today or a day before, marked with their time and day.
+        func marked(_ last: Reply) -> Reply {
+            var reply = last
+            (reply.k, reply.updating, reply.at) = (day, true, last.at ?? read?.at)
+            if last.k != day { (reply.of, reply.tonight) = (last.k, nil) }
+            return reply
+        }
+        let last = kept(in: folder).flatMap { $0.k == day || isToday && $0.k < day ? $0 : nil }
+        do {
+            let reply = try worked(folder, date, now: now, calendar)
+            guard isToday, reply.ready == nil else { return marked(reply) }
+            // The old records may end before last night.
+            if let last, last.ready != nil { return marked(last) }
+            let until = try store.readUntil() ?? now
+            let before = try worked(folder, min(until, BodyDays.add(-1, to: date, calendar)), now: now, calendar)
+            return marked(before.ready == nil ? reply : before)
+        } catch is BodyStore.Outdated {
+            return marked(last ?? Reply(ok: true, k: day))
+        }
+    }
+
+    private static func worked(_ folder: URL, _ date: Date, now: Date, _ calendar: Calendar) throws -> Reply {
         let settings = try ScoreSettings.bundled()
         let from = BodyDays.add(-settings.usual.days, to: date, calendar)
         let store = BodyStore(folder: folder)
@@ -85,6 +133,13 @@ public enum BodyScreen {
         let log = try Files.read(folder.appending(path: FileStore.dataFile)).map(TrainingLog.init) ?? TrainingLog()
         return try reply(
             days, log, day: date, readUntil: store.readUntil(), now: now, settings: settings, calendar: calendar)
+    }
+
+    fileprivate static func file(_ folder: URL) -> URL { folder.appending(path: "Body").appending(path: "today.json") }
+
+    /// Nil with none, or one that cannot be read.
+    static func kept(in folder: URL) -> Reply? {
+        (try? Files.read(file(folder))).flatMap { $0 }.flatMap { try? JSONDecoder().decode(Reply.self, from: $0) }
     }
 
     /// `days` should go back to 30 days before `day` and then `BodyScores.first(for:)`. `readUntil` is up to when

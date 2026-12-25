@@ -77,13 +77,17 @@ public struct WidgetRecord: Codable, Equatable, Sendable {
     }
 
     /// Today's scores and readings from the files in `folder`, the one `fuel.json` is in. While Apple Health is not connected
-    /// there are none. Throws while the phone is locked, and then the last ones stand.
+    /// there are none. While the readings are read again after an update the last ones stand. So they do when this throws, such as
+    /// while the phone is locked.
     public mutating func takeBody(folder: URL, now: Date = .now, calendar: Calendar) throws {
         guard scores == true else { return body = nil }
         let day = HealthDays.key(now, calendar)
-        body = Body(
-            try BodyScreen.reply(folder: folder, day: day, now: now, calendar: calendar),
-            loadTop: try ScoreSettings.bundled().load.top)
+        let updating = try BodyStore(folder: folder).updating()
+        if updating, let body, body.sleep != nil || body.ready != nil || body.load != nil { return }
+        var reply = try BodyScreen.reply(folder: folder, day: day, now: now, calendar: calendar)
+        if updating, !reply.readings { return }
+        reply.k = reply.of ?? day
+        body = Body(reply, loadTop: try ScoreSettings.bundled().load.top)
     }
 
     // MARK: The file
