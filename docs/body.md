@@ -1,6 +1,6 @@
 # Body
 
-The Body part of mTOR: three daily numbers from Apple Health, every reading against Sergio's own usual, a week view, and what helps or hurts. Sergio approved the design and the light look on Dec 23, 2026 at 2:15 PM Eastern. The readings are read and kept on the phone (see "Where the readings are kept"), and the scores are shown in a plain table to tune them. In the iPhone app, Today shows the scores and readings (`docs/today-health.md`, which wins where the two differ). It took the place of the Body tab and its Show Body switch on Dec 24, 2026. ATP opened and the week view (pictures 2 and 3) are built, one tap from Today. The watch Body screen, and the ATP and Load face parts named under Watch, are built. The rest of the design is not built yet. Building tasks copy this file and the pictures in `docs/body/`. They do not invent a look.
+The Body part of mTOR: three daily numbers from Apple Health, every reading against Sergio's own usual, a week view, and what helps or hurts. Sergio approved the design and the light look on Dec 23, 2026 at 2:15 PM Eastern. The readings are read and kept on the phone (see "Where the readings are kept"), and the scores are shown in a plain table to tune them. In the iPhone app, Today shows the scores and readings (`docs/today-health.md`, which wins where the two differ). It took the place of the Body tab and its Show Body switch on Dec 24, 2026. ATP opened and the week view (pictures 2 and 3) are built, one tap from Today. The watch Body screen, and the ATP and Load face parts named under Watch, are built. The round Load part still shows the old ring: the three looks, the daily change and the Settings row are not built yet. The rest of the design is not built yet. Building tasks copy this file and the pictures in `docs/body/`. They do not invent a look.
 
 Every number, meal and workout in the pictures is made up. Keep it that way in tests, samples and pull requests: this repository is public, and real health readings never go in it.
 
@@ -29,6 +29,7 @@ The look is Riptide: `docs/look.md` on the phone and `docs/watch-look.md` on the
 | ![ATP as Tor, every state](body/ready-face/2-every-state.png) | 6b. The round ATP face part, column "B. Tor". It replaces the ATP circle in picture 6 |
 | ![The live ATP on the Body screen](body/live/body.png) | 6c. The Body screen with the live ATP, in both looks. On the right with a warning too. Drawn from the app's own code |
 | ![The live ATP on the watch face](body/live/face.png) | 6d. Tor and the rectangle with the live ATP |
+| ![Load, three looks, every state](body/load-face/2-every-state.png) | 6e. The round Load face part: the muscle, the pulse and the bundle, one a day. They replace the Load circle in picture 6 |
 | ![iPhone widgets](body/iphone-widgets.png) | 7. iPhone widgets, light and dark |
 | ![Icons](body/icons.png) | 8. The 16 icons |
 
@@ -276,13 +277,24 @@ One size, the Ultra, as in `docs/watch-look.md`, in Black and Light.
   - No score: the same body with a dashed line, two dashes for the number, eyes shut.
   - On a face set to one colour: the body takes the face's colour at 36% (22% for an old score or none) and the eyes and number are white. The band colour is lost there, as it is for every part.
   - VoiceOver says "ATP, 72 of 100, Go" here, as the other sizes of the part do. Tapping it opens the same place as before.
-  - The Load circle, the rectangle and the other parts keep their look until Sergio asks.
+  - The rectangle, the one line and the Load corner keep their look until Sergio asks.
+- The round Load part has three looks, and shows a different one each day. Sergio asked for this on Dec 24, 2026: he liked all three, and will choose one after wearing them. Columns C, D and E in `docs/body/load-face/2-every-state.png` are the designs, `1-on-your-face.png` shows each beside Tor, and `stack`, `pulse` and `bundle` in `docs/body/load-face/source/gen.py` hold the shapes, drawn in a box of 56. The column "Today" is the ring they replace. Every look is from biology, as Tor is; Sergio turned down a barbell for that reason.
+  - The looks change at midnight, in this order: the muscle, the pulse, the bundle. The day's look is the number of days since Jan 1, 2026 divided by 3: a remainder of 0 is the muscle, 1 the pulse, 2 the bundle. The rule lives in FuelCore with tests.
+  - The watch's Settings page gets a row "Load look": Change daily (the start), The muscle, The pulse, The bundle. Once Sergio chooses one, that becomes the start and the row can go.
+  - In all three the number is the exact Load with one decimal, in Bricolage. Pink (#FF9BDD) is what is done, #3B3170 is what is not, and lime (#C6F432) is today's aim. Those are the colours on a dark face; a light face has its own, below. With no aim range there is no aim mark. The part is about 40 points wide and has no word.
+  - The muscle: a disc of 7 stripes with thin black gaps. It fills with pink from the foot, 3 points of Load a stripe, a part of a stripe for a part of 3. The number is white, 18.5 in the box, with an ink outline, in the middle. A lime pill on each side runs from the low end of the aim to the high end.
+  - The pulse: the number, 20.5 in the box, sits on top with a heartbeat line under it, because Load is counted from heart rate. The line has 0 to 4 beats: Load times 4, divided by 21, rounded to the nearest whole. Rounding never hides the aim. Under its low end, the line has as many beats as that end, and at least one. The beats not reached are dashed lime, and the last is always one of them. Over the high end, the last beat is always sun (#FFC736), as is every beat past the high end's. With no Load the line is flat and dim.
+  - The bundle: a muscle cut across, 19 round fibres in rows of 3, 4, 5, 4 and 3. The number is as on the pulse, on top, and the fibres sit under it, so none is ever behind the number. They turn pink from the foot up, left to right: Load times 19, divided by 21, rounded. A fibre still missing to reach the low end of the aim has a lime ring. Under that end, the last of those always keeps its ring, even when Load rounds to the same count.
+  - An old score is dim (#8C84B8) with no lime, and no score shows two dashes on the unlit shape, as in the pictures.
+  - On a light face, the number is ink (#14102B), what is done is pink, and what is not is violet tint (#E4DAFF). The aim marks are ink, because lime cannot be seen there. The muscle's number has a white outline, and its pills a thin #FBF7FF edge. The pulse's sun beat has an ink edge. An old score has a #4A4563 number, its shape in #8C84B8 on violet tint, and no aim marks. No score is two #4A4563 dashes on violet tint, and the pulse's flat line is #8C84B8. The last rows of `2-every-state.png` show it.
+  - On a face set to one colour: what is done takes the face's colour, what is not is white at 22%, and the aim marks and the number are white.
+  - VoiceOver says the same words as before for all three, and a tap opens the same place.
 - A score older than today shows dim with no band colour. Then the block says there is no ATP today, not yesterday's Load range. When the phone was opened today and Apple Health has no readings, it says to wear the watch to bed. The watch face draws the one line itself and cannot dim it, so there an old number is two dashes. Sergio chose this on Dec 24, 2026.
 - On the Body screen, heart rate variability is the newest RMSSD reading of the day, the same number as the face part. It is not the night's, which ATP is worked out from. Resting heart rate comes from the phone.
 - With no ATP today, the block says why in a few words.
 - The watch's Body screen is the first page, before Train, and the app opens on it. The phone shows the same scores on Today.
 - While Apple Health is not connected on the phone, the watch gets no scores and the block says to connect it.
-- Built so far: every face part named above, with the round ATP part as Tor (`apple/Widget/TorPart.swift`). It has not been seen on a watch yet. ATP is first in the watch face's list. The wide place offers ATP and heart rate variability (`docs/look-culture-screens.md`).
+- Built so far: every face part named above, with the round ATP part as Tor (`apple/Widget/TorPart.swift`). It has not been seen on a watch yet. ATP is first in the watch face's list. The wide place offers ATP and heart rate variability (`docs/look-culture-screens.md`). The round Load part still shows the old ring: the three looks, the daily change and the Settings row are not built yet.
 
 ## iPhone widgets
 

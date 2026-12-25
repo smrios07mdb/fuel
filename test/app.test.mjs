@@ -5281,3 +5281,73 @@ test('the ATP line is the last four weeks of the 6-month view against the four b
   assert.match(app.screen(), /<h1>Progress<\/h1>/);
   assert.equal(app.run('ui.span'), null);
 });
+
+// docs/body.md, "Watch": the three looks of the round Load part, drawn by the script a building task copies.
+let loadFace;
+function drawLoadFace() {
+  if (loadFace) return loadFace;
+  const dir = mkdtempSync(join(tmpdir(), 'load-face-'));
+  const run = `
+import json, runpy, sys
+script, out = sys.argv[1], sys.argv[2]
+sys.argv = [script, 'no-fonts', out]
+g = runpy.run_path(script)
+aims = [(0, 3), (4, 6), (9, 11.5), (11.5, 14.5), (16, 18)]
+drawn = [{'look': look, 'load': i / 10, 'lo': lo, 'hi': hi, 'svg': g[look](i / 10, lo, hi, False, None)}
+         for look in ('pulse', 'bundle') for lo, hi in aims for i in range(211)]
+states = {'under': (9.8, 11.5, 14.5, False), 'over': (17.3, 11.5, 14.5, False), 'old': (9.2, None, None, True),
+          'none': (None, None, None, False)}
+light = [{'look': look, 'state': name, 'svg': g[look](*state, None, True)}
+         for look in ('stack', 'pulse', 'bundle') for name, state in states.items()]
+print(json.dumps({'drawn': drawn, 'light': light, 'page': open(out + '/2-every-state.html').read()}))`;
+  try {
+    const script = fileURLToPath(new URL('../docs/body/load-face/source/gen.py', import.meta.url));
+    loadFace = JSON.parse(execFileSync('python3', ['-I', '-B', '-c', run, script, dir], { maxBuffer: 1 << 26 }));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  return loadFace;
+}
+const tags = (svg, name) => [...svg.matchAll(new RegExp(`<${name} [^>]*>`, 'g'))].map(m => m[0]);
+const attr = (tag, name) => tag.match(new RegExp(` ${name}="([^"]*)"`))?.[1];
+
+test('the pulse Load look shows under and over the aim, even within the same whole beat', () => {
+  for (const { load, lo, hi, svg } of drawLoadFace().drawn.filter(d => d.look === 'pulse')) {
+    const paths = tags(svg, 'path'), at = `Load ${load}, aim ${lo} to ${hi}`;
+    const lime = paths.filter(p => attr(p, 'stroke') === '#C6F432' && attr(p, 'stroke-dasharray'));
+    const sun = paths.filter(p => attr(p, 'stroke') === '#FFC736');
+    assert.equal(lime.length > 0, load < lo, `${at}: dashed lime`);
+    assert.equal(sun.length > 0, load > hi, `${at}: sun`);
+  }
+});
+
+test('the bundle Load look keeps what is left of the aim clear of the number', () => {
+  for (const { load, lo, hi, svg } of drawLoadFace().drawn.filter(d => d.look === 'bundle')) {
+    const fibres = tags(svg, 'circle'), at = `Load ${load}, aim ${lo} to ${hi}`;
+    const baseline = Number(attr(tags(svg, 'text')[0], 'y'));
+    assert.equal(fibres.length, 19);
+    for (const f of fibres) assert.ok(attr(f, 'cy') - attr(f, 'r') > baseline, `${at}: a fibre is behind the number`);
+    assert.equal(fibres.some(f => attr(f, 'stroke') === '#C6F432'), load < lo, `${at}: lime ring`);
+  }
+});
+
+test('the three Load looks have their own colours on a light watch face', () => {
+  const { light, page } = drawLoadFace();
+  assert.ok(page.includes('Light face'), 'no light face row in the picture');
+  for (const { look, state, svg } of light) {
+    const at = `${look}, ${state}`, number = tags(svg, 'text')[0];
+    assert.equal(attr(number, 'fill'), state === 'old' || state === 'none' ? '#4A4563' : '#14102B', `${at}: number`);
+    assert.ok(!svg.includes('#C6F432'), `${at}: lime cannot be seen on a light face`);
+    assert.ok(!svg.includes('#3B3170') && !svg.includes('#2C2553'), `${at}: a dark face's unlit colour`);
+  }
+});
+
+test('docs/body.md says the new Load looks are not built while the app has no "Load look" setting', () => {
+  if (read('apple/Watch/SettingsScreen.swift').includes('Load look')) return;
+  const lines = read('docs/body.md').split('\n');
+  for (const start of ['The Body part of mTOR', '- Built so far:']) {
+    const line = lines.find(l => l.startsWith(start));
+    assert.ok(line.includes('round Load part still shows the old ring'), `${start}: the old ring`);
+    assert.ok(line.includes('the three looks, the daily change and the Settings row are not built yet'), `${start}: not built`);
+  }
+});

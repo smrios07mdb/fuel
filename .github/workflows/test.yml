@@ -21,6 +21,7 @@ on:
       - docs/body.md
       - docs/body/source/gen.py
       - docs/body/ready-face/source/gen.py
+      - docs/body/load-face/source/gen.py
       - docs/today-health.md
       - docs/today-health/source/gen.py
       - docs/today-health/source/base.py
