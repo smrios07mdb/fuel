@@ -98,7 +98,7 @@ test('a ticked set starts that exercise’s rest, and the bar stays on every tab
 
   // the last thing on the page scrolls clear of the bar
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  const last = await box(page.locator('.trn > :last-child'));
+  const last = await box(page.locator('.trn > :last-child > :last-child'));
   expect(last.y + last.height).toBeLessThanOrEqual((await box(bar(page))).y);
 });
 
