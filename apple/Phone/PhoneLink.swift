@@ -37,6 +37,8 @@ final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
     func send(_ json: Data, scores: Bool) {
         lock.lock()
         (pack, self.scores) = (json, scores)
+        // Closed to an app that Health started while the phone was locked. The page is open now, so the phone is too.
+        body = body ?? PackBody.kept(in: Self.folder)
         lock.unlock()
         push()
         scoring.async { self.widgets.take(pack: json, scores: scores, from: Self.folder) }
@@ -60,7 +62,7 @@ final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
         lock.unlock()
         widgets.takeScores(from: Self.folder)
         do {
-            let new = try PackBody.make(folder: Self.folder, calendar: HealthDays.calendar())
+            let new = try PackBody.next(after: last, folder: Self.folder, calendar: HealthDays.calendar())
             guard new != last else { return }
             lock.lock()
             body = new
