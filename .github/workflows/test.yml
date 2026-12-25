@@ -29,6 +29,7 @@ on:
       - docs/widgets/source/gen.py
       - docs/tor-everywhere/source/gen.py
       - docs/cell-looks/source/gen.py
+      - docs/cell-looks/source/heart.py
   workflow_call:
 
 permissions:

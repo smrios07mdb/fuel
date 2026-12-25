@@ -3311,14 +3311,13 @@ async function watchWithProgram(phone = phoneInbox(), storage = memoryStorage())
 // what every kind of entry leaves behind, without the random ids
 const synced = app => app.json(`{log:S.log['2030-01-01'].entries.map(e=>[e.name,e.kcal,e.group,e.from]),weights:S.weights,
   sets:S.training.blocks['made-up-a'].sets.map(x=>[x.set,x.done,x.weight,x.reps,x.date]).sort((a,z)=>a[0]-z[0]),
-  skips:S.training.blocks['made-up-a'].skips,times:S.training.blocks['made-up-a'].times,look:S.settings.loadLook,ids:Object.keys(S.synced).sort()}`);
+  skips:S.training.blocks['made-up-a'].skips,times:S.training.blocks['made-up-a'].times,ids:Object.keys(S.synced).sort()}`);
 const SYNCED = {
   log: [['Test stew', 400, 'Made-up bowl', 'a1'], ['Test bread', 120, 'Made-up bowl', 'a1']],
   weights: {},
   sets: [[0, true, 11.34, 9, '2030-01-01'], [1, false, null, 8, null]],
   skips: { '0|0|1': true },
   times: { '0|0': { start: 1893502920000, end: 1893503160000, from: 'a7', health: true } },
-  look: { choice: 'bundle', at: 1893503280000 },
   ids: ['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8', 'a9'],
 };
 
@@ -3436,48 +3435,33 @@ test('an iPhone app from before Apple’s scores keeps them for its update and c
   assert.match(app.screen(), /Things to check[\s\S]*Update mTOR on your iPhone/);
 });
 
-// The Load look (docs/watch-sync.md, "The Load look"): one choice for both sides, and the later pick wins.
-const lookEntry = (id, choice, at) => ({ format: 'fuel-entry', version: 2, id, at, day: '2030-01-01', kind: 'look', choice });
-const pickOf = app => app.json('S.settings.loadLook');
+// The Load look is gone (docs/watch-sync.md, "The Load look"), and an older watch app can still send a pick of one.
+const lookEntry = (id, choice) => ({ format: 'fuel-entry', version: 2, id, at: 1893502800000, day: '2030-01-01', kind: 'look', choice });
+// the saved data without the list of what came from the watch
+const unsynced = app => app.json('(({synced,...rest})=>rest)(S)');
 
-test('a later pick on the watch wins over the iPhone’s, and goes back to the watch in the pack', () => {
+test('a look entry from an older watch changes nothing, is recorded and is confirmed, also a repeat', () => {
   const phone = phoneInbox(), app = watchApp(phone);
-  app.run("S.settings.loadLook={choice:'pulse',at:1000};save()");
-  arrive(app, phone, lookEntry('l1', 'muscle', 2000));
-  assert.deepEqual(pickOf(app), { choice: 'muscle', at: 2000 });
-  assert.deepEqual(phone.lastPack().loadLook, { choice: 'muscle', at: 2000 });
-  assert.deepEqual(phone.lastPack().added, ['l1']);
+  app.run('save()');
+  const before = unsynced(app);
+  // a word the page knew, one it never did, and none at all: nothing in it is read, so none waits for ever
+  arrive(app, phone, lookEntry('l1', 'muscle'), lookEntry('l2', 'ribbon'), lookEntry('l3', undefined));
+  assert.deepEqual(unsynced(app), before);
+  assert.deepEqual(app.json('Object.keys(S.synced).sort()'), ['l1', 'l2', 'l3']);
+  assert.deepEqual([phone.told, phone.lastPack().added, phone.inbox], [['l1', 'l2', 'l3'], ['l1', 'l2', 'l3'], []]);
+  assert.ok(!('loadLook' in phone.lastPack()));
+
+  const again = watchApp(phone, app.localStorage);
+  arrive(again, phone, lookEntry('l1', 'muscle'));
+  assert.deepEqual(unsynced(again), before);
+  assert.deepEqual(phone.told.slice(3), ['l1'], 'the repeat is confirmed again');
   assert.deepEqual(phone.inbox, []);
-  assert.deepEqual(pickOf(watchApp(phone, app.localStorage)), { choice: 'muscle', at: 2000 }, 'it is saved');
 });
 
-test('an older pick that arrives late changes nothing and is still confirmed', () => {
+test('a newer version of a look entry waits for an update, as any newer entry does', () => {
   const phone = phoneInbox(), app = watchApp(phone);
-  app.run("S.settings.loadLook={choice:'bundle',at:Date.now()};save()");
-  const mine = pickOf(app);
-  // such as the one-time send of a look picked long ago, to an iPhone with a newer pick
-  arrive(app, phone, lookEntry('look1000', 'muscle', 1000));
-  assert.deepEqual(pickOf(app), mine);
-  assert.deepEqual(phone.lastPack().loadLook, mine);
-  assert.deepEqual([phone.lastPack().added, phone.told, phone.inbox], [['look1000'], ['look1000'], []]);
-});
-
-test('of two picks on the watch the later stands, also when it arrives first, and also with no pick on the iPhone', () => {
-  const phone = phoneInbox(), app = watchApp(phone);
-  arrive(app, phone, lookEntry('l2', 'pulse', 2000));
-  arrive(app, phone, lookEntry('l1', 'muscle', 1000));
-  assert.deepEqual(pickOf(app), { choice: 'pulse', at: 2000 });
-  assert.deepEqual(phone.told, ['l2', 'l1']);
-  arrive(app, phone, lookEntry('l4', 'daily', 4000), lookEntry('l3', 'bundle', 3000));
-  assert.deepEqual(pickOf(app), { choice: 'daily', at: 4000 });
-});
-
-test('a look this iPhone app does not know is "daily", and a newer kind of entry waits for an update', () => {
-  const phone = phoneInbox(), app = watchApp(phone);
-  arrive(app, phone, lookEntry('l1', 'ribbon', 1000));
-  assert.deepEqual(pickOf(app), { choice: 'daily', at: 1000 });
-  assert.deepEqual(phone.told, ['l1']);
-  const before = app.localStorage.getItem('fuel.v1'), newer = { ...lookEntry('l2', 'pulse', 2000), version: 3 };
+  app.run('save()');
+  const before = app.localStorage.getItem('fuel.v1'), newer = { ...lookEntry('l1', 'pulse'), version: 3 };
   arrive(app, phone, newer);
   assert.equal(app.localStorage.getItem('fuel.v1'), before);
   assert.deepEqual(phone.inbox, [JSON.stringify(newer)]);
@@ -3931,7 +3915,6 @@ test('the pack holds the targets, today, the meals and the days left, as the pag
     S.meals=[{id:'meal1',name:'Made-up bowl',items:[{foodId:'madeup1',g:300}]}];
     S.log[today()]={entries:[{id:'e1',slot:'Lunch',foodId:'madeup1',name:'Test stew',g:200,kcal:266,p:20,c:26,f:8}]};
     S.weights={'2030-01-01':82.5};S.targets.trainOn=true;S.targets.trainKcal=2900;S.synced={a1:1893502800000};
-    S.settings.loadLook={choice:'pulse',at:1893502800000};
     setNote('wobble-press','Elbows in. Seat at 4.')`);
   arrive(app, phone, setEntry('n1', '2030-01-01', '18:00'));
   app.run('sendPack()');
@@ -3950,7 +3933,7 @@ test('the pack holds the targets, today, the meals and the days left, as the pag
   assert.match(press.target, /^Target: /);
   assert.deepEqual(press.rows.map(r => r.done), [true, false, false]);
   assert.deepEqual(pack.targets.train, { kcal: 2900, p: 190, c: 366, f: 75 });
-  assert.deepEqual(pack.loadLook, { choice: 'pulse', at: 1893502800000 });
+  assert.ok(!('loadLook' in pack), 'the Load look is gone');
 });
 
 // docs/watch-sync.md, "Swap choices in the pack": the watch offers what the swap sheet offers.
@@ -4804,7 +4787,7 @@ test('Today shows the three drawings, one message with one button, My day and si
   const name = firstDay(app), seen = words(app.screen());
   assert.match(seen, /^Today [A-Z][a-z]{2}, [A-Z][a-z]{2} \d+/);
   assert.deepEqual(drawings(app), [['84%', '84'], ['12.6', '12.6']], 'what VoiceOver says, and what is drawn');
-  assert.match(seen, new RegExp(`Sleep 7:42 h ATP Go Load aim 11\\.5 to 14\\.5 ATP is 72\\. ${name} fits\\. That is 9 above your usual\\. Start workout`));
+  assert.match(seen, new RegExp(`Sleep 7:42 h ATP Go Load aim 11\\.5–14\\.5 aim 11\\.5 to 14\\.5 ATP is 72\\. ${name} fits\\. That is 9 above your usual\\. Start workout`));
   assert.match(seen, new RegExp(`My day Sleep 11:05 PM to 6:47 AM 7:42 h Walk 7:30 to 8:05 AM 3\\.4 Load Strength training 18 sets, 70 minutes 11\\.2 Load ${name} Planned, \\d+ sets Not done yet Health today Edit`));
   assert.match(seen, new RegExp('This week Day by day How ATP is worked out$'));
   assert.doesNotMatch(seen, /kcal left|protein left|Test stew|Breakfast|Lunch/);
@@ -4913,27 +4896,6 @@ test('the ATP icon is Tor with a mouth and no number, on the link on Today', asy
   const link = app.screen().split('data-a="readyOpen"').at(-1).split('</button>')[0];
   assert.match(link, /class="bi vtint"[\s\S]*class="blob"[\s\S]*q5\.500 5\.500 11 0/);
   assert.doesNotMatch(link, /<text/);
-});
-
-test('today’s aim is lime on the Load drawing and words under it, and neither under 7 days of Load', async () => {
-  const { app, k } = await openBody();
-  const send = more => app.context.window.fuelBody(JSON.stringify(bodyDay(k, more)));
-  for (const look of LOOK_NAMES) {
-    pickLook(app, look);
-    send({ load: 4.2 }); // under the aim, so every look has something left to mark
-    assert.match(loadDrawing(app, look), /var\(--lime\)/, look);
-    assert.match(words(app.screen()), /Load aim 11\.5 to 14\.5/);
-    send({ load: 4.2, band: 'Rest', ready: 30, loadFrom: 0, loadTo: 7 });
-    // from nothing there is nothing left to do, so only the muscle still marks where the aim is
-    assert.equal(loadDrawing(app, look).includes('var(--lime)'), look === 'muscle', `${look}, an aim from nothing`);
-    assert.match(words(app.screen()), /Load aim under 7/);
-    send({ load: 4.2, loadFrom: undefined, loadTo: undefined });
-    assert.doesNotMatch(loadDrawing(app, look), /var\(--lime\)|class="aim/, look);
-    assert.doesNotMatch(app.screen(), /aim 11|aim under/);
-    send({ load: undefined }); // no score: nothing lit and no lime
-    assert.doesNotMatch(loadDrawing(app, look), /var\(--lime\)|class="(aim|lit)|var\(--pink\)(?![^>]*opacity)/, `${look}, no score`);
-    assert.match(loadDrawing(app, look), />--<\/text>/);
-  }
 });
 
 test('each reading is a cell with its unit and a chip that says how far it is from the usual', async () => {
@@ -5699,10 +5661,11 @@ test('docs/body.md says the new Load looks are not built while the app has no "L
   }
 });
 
-// docs/today-health.md, "Sleep is a mitochondrion" and "Load has three looks": the page's shapes are the ones of the
-// script that drew the approved pictures, `bean` and `loadp` in docs/cell-looks/source/gen.py.
-const CELL_LOADS = [0, 2.4, 4.2, 9.8, 12.6, 17.3, null], CELL_SLEEPS = [48, 84, 100, null], CELL_AIMS = [[11.5, 14.5], null];
-function drawCellLooks() {
+// docs/today-health.md, "Sleep is a mitochondrion" and "Load is a heart": the page's shapes are the ones of the scripts
+// that drew the approved pictures, `bean` in docs/cell-looks/source/gen.py and `heart` in heart.py beside it.
+const CELL_LOADS = [0, 2.4, 4.2, 9.8, 11.5, 12.6, 14.5, 14.6, 15.4, 17.3, 20.9, 21, null], CELL_SLEEPS = [48, 84, 100, null];
+const CELL_AIMS = [[11.5, 14.5], [0, 10.5], null];
+function drawCells() {
   const dir = mkdtempSync(join(tmpdir(), 'cell-looks-'));
   const run = `
 import json, runpy, sys
@@ -5711,9 +5674,9 @@ sys.argv = [script, repo, out]
 g = runpy.run_path(script)
 loads, sleeps, aims = json.loads(${JSON.stringify(JSON.stringify([CELL_LOADS, CELL_SLEEPS, CELL_AIMS]))})
 print(json.dumps({'sleep': [g['sleep'](v, 96) for v in sleeps],
-    'load': [g['loadp'](k, v, 96, aim=aim and tuple(aim)) for k in ('muscle', 'pulse', 'bundle') for v in loads for aim in aims]}))`;
+    'load': [g['heart'](v, 'violet', aim=aim and tuple(aim)) for v in loads for aim in aims]}))`;
   try {
-    const script = fileURLToPath(new URL('../docs/cell-looks/source/gen.py', import.meta.url));
+    const script = fileURLToPath(new URL('../docs/cell-looks/source/heart.py', import.meta.url));
     // -B and TMPDIR: it imports other drawing scripts, and nothing it writes on the way may stay behind.
     return JSON.parse(execFileSync('python3', ['-I', '-B', '-c', run, script, fileURLToPath(new URL('..', import.meta.url)), dir],
       { env: { ...process.env, TMPDIR: dir }, maxBuffer: 1 << 26 }));
@@ -5749,150 +5712,133 @@ function shapes(svg) {
 }
 
 test('the Sleep and Load drawings have the shapes and colours of the approved pictures, in every state', () => {
-  const app = openApp(), python = drawCellLooks();
+  const app = openApp(), python = drawCells();
   // the script writes the number's size in its style
   const sized = svg => svg.replace(/(<text [^>]*?)style="[^"]*font-size:([\d.]+)px[^"]*"/, '$1font-size="$2"');
   CELL_SLEEPS.forEach((v, i) => {
     assert.deepEqual(shapes(app.run(`beanShapes(${v})`)), shapes(sized(python.sleep[i])), `Sleep ${v}`);
   });
   let i = 0;
-  for (const look of LOOK_NAMES) for (const load of CELL_LOADS) for (const aim of CELL_AIMS) {
-    const page = shapes(app.run(`LOOKS.${look}.draw(${load},${JSON.stringify(aim)})`)), drawn = shapes(sized(python.load[i++]));
-    // With no score the script's dim lilac is too faint for two dashes on violet: the page takes the violet tint.
-    if (load === null) for (const list of [page, drawn])
-      for (const x of list) if (x.tag === 'text' || x.d) [x.fill, x.stroke] = [x.tag === 'text', !!x.stroke].map(y => (y ? 'any' : ''));
-    assert.deepEqual(page, drawn, `${look}, Load ${load}, aim ${aim}`);
+  for (const load of CELL_LOADS) for (const aim of CELL_AIMS) {
+    const page = app.run(`heartShapes(${load},${JSON.stringify(aim)})`), drawn = python.load[i++];
+    assert.deepEqual(shapes(page), shapes(sized(drawn)), `Load ${load}, aim ${aim}`);
+    // the tilt, which the shapes above leave out: of the walls, never of the pink, the red or the stretch of the marks
+    const tilts = svg => tags(svg, '(?:path|rect)').map(t => attr(t, 'transform') || '');
+    assert.deepEqual(tilts(page), tilts(drawn), `Load ${load}, aim ${aim}: the tilt`);
   }
 });
 
-const LOOK_NAMES = ['muscle', 'pulse', 'bundle'];
-const pickLook = (app, choice) => app.run(`S.settings.loadLook={choice:'${choice}',at:1};render()`);
-const loadDrawing = (app, look) => app.screen().match(new RegExp(`<svg class="bit ${look}"[\\s\\S]*?</svg>`))[0];
-// Sleep's drawing and Load's: what VoiceOver says for each, and the number in it.
+// The heart on Today, as the page draws it for what the phone answers with.
+const heartOn = app => app.screen().match(/<svg class="bit heart"[\s\S]*?<\/svg>/)[0];
+// Where the pink, the red and the lime marks run, each as [top, foot] in the box of 56, or null when not drawn.
+function heartParts(app) {
+  const svg = heartOn(app), span = tag => tag && [+attr(tag, 'y'), +(+attr(tag, 'y') + +attr(tag, 'height')).toFixed(2)];
+  const body = tags(svg, 'rect').filter(t => /class="(lit|over)"/.test(t)), last = name => span(body.filter(t => attr(t, 'class') === name).at(-1));
+  const clip = svg.match(/<clipPath id="bit\d+-aim"><rect [^>]*>/);
+  return { lit: last('lit')?.[0] ?? null, over: last('over') ?? null, marks: clip ? span(clip[0].match(/<rect [^>]*>/)[0]) : null };
+}
+const heartAt = v => +(53 - 2 * v).toFixed(2); // the foot is 0 and the top of the body, 42 higher, is 21
+async function heartDay() {
+  const { app, k } = await openBody();
+  const show = more => app.context.window.fuelBody(JSON.stringify(bodyDay(k, { loadFrom: 11.5, loadTo: 14.5, ...more })));
+  return { app, k, show };
+}
+
+test('the heart fills to the Load, marks the aim in lime and turns red over it, and only over it', async () => {
+  const { app, show } = await heartDay(), marks = [heartAt(14.5), heartAt(11.5)];
+  const red = load => [heartAt(load), heartAt(14.5)];
+  for (const [load, over] of [[0, null], [4.2, null], [12.6, null], [14.5, null], [14.54, null], [14.6, red(14.6)], [15.4, red(15.4)], [20.9, red(20.9)]]) {
+    show({ load });
+    assert.deepEqual(heartParts(app), { lit: load ? heartAt(+load.toFixed(1)) : null, over, marks }, `Load ${load}`);
+  }
+  // an aim from nothing is one mark round the foot, and its top is where the red starts
+  for (const [load, over] of [[2.4, null], [10.5, null], [12.2, [heartAt(12.2), heartAt(10.5)]]]) {
+    show({ load, loadFrom: 0, loadTo: 10.5 });
+    assert.deepEqual(heartParts(app), { lit: heartAt(load), over, marks: [heartAt(10.5), 53] }, `Rest day, Load ${load}`);
+  }
+  // no score, or too few days for an aim
+  show({ load: undefined });
+  assert.deepEqual(heartParts(app), { lit: null, over: null, marks: null });
+  assert.doesNotMatch(heartOn(app), /var\(--(pink|coral|lime)\)/);
+  show({ load: 20.9, loadFrom: undefined, loadTo: undefined });
+  assert.deepEqual(heartParts(app), { lit: heartAt(20.9), over: null, marks: null });
+  assert.doesNotMatch(heartOn(app), /var\(--(coral|lime)\)/);
+});
+
+// What the line under Load shows, and what VoiceOver reads there.
+const aimLine = app => [...app.screen().matchAll(/<b>Load<\/b><span>(?:<span aria-hidden="true">([^<]*)<\/span><span class="sr">([^<]*)<\/span>)?<\/span>/g)]
+  .map(m => [m[1] ?? '', m[2] ?? ''])[0];
+
+test('under Load the aim has a short dash, one from nothing starts at 0, and VoiceOver keeps its words', async () => {
+  const { app, show } = await heartDay();
+  show({});
+  assert.deepEqual(aimLine(app), ['aim 11.5–14.5', 'aim 11.5 to 14.5']);
+  show({ loadFrom: 0, loadTo: 10.5 });
+  assert.deepEqual(aimLine(app), ['aim 0–10.5', 'aim under 10.5']);
+  show({ loadFrom: undefined, loadTo: undefined });
+  assert.deepEqual(aimLine(app), ['', ''], 'none under 7 days of Load');
+});
+
+// The number in Sleep's drawing and in Load's, with what VoiceOver says for each.
 const drawings = app => [...app.screen().matchAll(/<svg class="bit \w+"[^>]*aria-label="([^"]*)">[\s\S]*?>([^<]*)<\/text>/g)]
   .map(m => [m[1], m[2]]);
-const lookOnToday = app => app.screen().match(/<svg class="bit (muscle|pulse|bundle)"/)[1];
-const LOAD_DAYS = JSON.parse(read('apple/FuelCore/Tests/FuelCoreTests/Fixtures/load-days.json'));
 
-test('the look changes each day by the rule FuelCore has, on the same list of dates', () => {
-  const app = openApp();
-  assert.ok(Object.keys(LOAD_DAYS).length >= 10);
-  for (const [day, look] of Object.entries(LOAD_DAYS)) assert.equal(app.run(`dailyLook('${day}')`), look, day);
-});
-
-test('each number shows on Today, in each look, and Sleep with no % sign', async () => {
-  const { app, k } = await openBody();
-  const send = more => app.context.window.fuelBody(JSON.stringify(bodyDay(k, more)));
-  for (const look of LOOK_NAMES) {
-    pickLook(app, look);
-    for (const load of [0, 2.4, 4.2, 9.8, 12.6, 17.3, undefined]) {
-      send({ load });
-      const shown = load === undefined ? ['––', '--'] : [load.toFixed(1), load.toFixed(1)];
-      assert.deepEqual(drawings(app)[1], shown, `${look}, ${load}`);
-      assert.equal(lookOnToday(app), look);
-    }
+test('each number shows on Today, and Sleep with no % sign', async () => {
+  const { app, show } = await heartDay();
+  for (const load of [0, 2.4, 4.2, 9.8, 12.6, 17.3, 20.9, undefined]) {
+    show({ load });
+    assert.deepEqual(drawings(app)[1], load === undefined ? ['––', '--'] : [load.toFixed(1), load.toFixed(1)], `${load}`);
   }
   for (const sleep of [48, 84, 100, undefined]) {
-    send({ sleep });
+    show({ sleep });
     assert.deepEqual(drawings(app)[0], sleep === undefined ? ['––', '--'] : [sleep + '%', String(sleep)]);
     assert.doesNotMatch(app.screen().match(/<svg class="bit sleep"[\s\S]*?<\/svg>/)[0], /%<\/text>/);
   }
 });
 
-test('Settings has a Load look row where Today is, and its page keeps the pick, also after a reload', async () => {
-  const { app } = await openBody();
-  await app.tap('tab', { t: 'settings' });
-  assert.match(words(app.screen()), /Load look Change every day/);
-  await app.tap('sp', { p: 'look' });
-  assert.match(app.screen(), /aria-label="Back to Settings"[\s\S]*<h1>Load look<\/h1><p>iPhone, widgets and watch<\/p>/);
-  assert.deepEqual([...app.screen().matchAll(/data-v="(\w+)" role="radio" aria-checked="(\w+)"/g)].map(m => m.slice(1)),
-    [['daily', 'true'], ['muscle', 'false'], ['pulse', 'false'], ['bundle', 'false']]);
-  assert.equal(words(app.screen()), 'Load look iPhone, widgets and watch Change every day Muscle, pulse, bundle, in turn '
-    + 'The muscle A striped fibre that fills up The pulse A beat for about 5 points The bundle 19 fibres that light up '
-    + 'Sleep and ATP have one look each. Only Load has a choice.');
-  assert.equal(app.run('S.settings.loadLook'), undefined, 'there is no pick until one is made');
-
-  const before = Date.now();
-  await app.tap('loadPick', { v: 'bundle' });
-  const pick = app.json('S.settings.loadLook');
-  assert.equal(pick.choice, 'bundle');
-  assert.ok(pick.at >= before && pick.at <= Date.now());
-  assert.match(app.screen(), /data-v="bundle" role="radio" aria-checked="true"/);
-  assert.deepEqual(app.json('makePack().loadLook'), pick);
-  await app.tap('sp', { p: '' });
-  assert.match(words(app.screen()), /Load look The bundle/);
-
-  const again = openApp(app.localStorage, undefined, undefined, undefined, bodyPhone());
-  assert.deepEqual(again.json('S.settings.loadLook'), pick);
-  await again.tap('tab', { t: 'today' });
-  again.context.window.fuelBody(JSON.stringify(bodyDay(again.run('today()'))));
-  assert.equal(lookOnToday(again), 'bundle');
-  // back to a new one each day
-  await again.tap('tab', { t: 'settings' });
-  await again.tap('sp', { p: 'look' });
-  await again.tap('loadPick', { v: 'daily' });
-  assert.equal(again.run('loadChoice()'), 'daily');
-  assert.equal(again.run('makePack().loadLook.choice'), 'daily');
-});
-
-test('the website has no Load look row, and a phone with no pick sends "daily"', async () => {
-  const app = openApp();
+test('the heart is the one drawing for Load on every day, and Settings has no row for a look', async () => {
+  const { app } = await heartDay();
+  for (const day of ['2026-01-01', '2026-01-02', '2026-01-03']) {
+    setClock(app, day + 'T12:00:00');
+    app.run('rollDay()');
+    app.context.window.fuelBody(JSON.stringify(bodyDay(app.run('bodyKey()'))));
+    assert.deepEqual([...app.screen().matchAll(/<svg class="bit (\w+)"/g)].map(m => m[1]), ['sleep', 'heart'], day);
+  }
   await app.tap('tab', { t: 'settings' });
   assert.doesNotMatch(app.screen(), /Load look|data-p="look"/);
-  assert.deepEqual(app.json('makePack().loadLook'), { choice: 'daily' });
+  // a screen that was on the old page opens Settings
+  app.run("ui.sp='look';render()");
+  assert.match(app.screen(), /<h1>Settings<\/h1>/);
 });
 
-test('the look of the day is today’s, also on an earlier day, and changes at midnight', async () => {
-  const { app } = await openBody();
-  const show = () => app.context.window.fuelBody(JSON.stringify(bodyDay(app.run('bodyKey()'))));
-  setClock(app, '2026-01-01T23:59:30');
-  app.run('rollDay()');
-  show();
-  assert.equal(lookOnToday(app), 'muscle');
-  setClock(app, '2026-01-02T00:00:30');
-  app.run('rollDay()');
-  show();
-  assert.equal(lookOnToday(app), 'pulse');
-  await app.tap('bodyStep', { n: '-1' });
-  show();
-  assert.equal(app.run('bodyKey()'), '2026-01-01');
-  assert.equal(lookOnToday(app), 'pulse', 'the day arrows do not change the look');
-  setClock(app, '2026-01-03T00:00:30');
-  app.run('rollDay()');
-  show();
-  assert.equal(app.run('bodyKey()'), '2026-01-01');
-  assert.equal(lookOnToday(app), 'bundle');
-});
+// docs/watch-sync.md, "The Load look": a saved pick is never an error, whatever it holds.
+const OLD_PICKS = [{ choice: 'pulse', at: 1893502800000 }, { choice: 'daily', at: 1 }, { choice: 'ring', at: 1 }, { choice: 'pulse' },
+  { choice: 'pulse', at: '1' }, {}, null, 'pulse', 7, ['pulse', 1]];
 
-test('a backup holds the pick, one without it loads as Change every day, and a wrong one is refused', async () => {
-  const app = openApp(), bare = app.json('backupData()');
-  assert.ok(!('loadLook' in bare.settings), 'none until a pick');
-  app.run("S.settings.loadLook={choice:'pulse',at:1893502800000};save()");
-  const backup = app.json('backupData()');
-  assert.deepEqual(backup.settings.loadLook, { choice: 'pulse', at: 1893502800000 });
-  assert.ok(app.run('readData(madeBackup())'));
-
-  const other = openApp();
-  await importFile(other, JSON.stringify(backup));
-  assert.deepEqual(other.json('S.settings.loadLook'), backup.settings.loadLook);
-  assert.deepEqual(openApp(other.localStorage).json('S.settings.loadLook'), backup.settings.loadLook);
-  await importFile(other, JSON.stringify(bare));
-  assert.equal(other.run('loadChoice()'), 'daily');
-  assert.equal(other.run('S.settings.loadLook'), undefined);
-
-  for (const wrong of ['pulse', null, {}, { choice: 'ring', at: 1 }, { choice: 'pulse' }, { choice: 'pulse', at: '1' }, ['pulse', 1]]) {
-    const bad = { ...backup, settings: { ...backup.settings, loadLook: wrong } };
-    assert.equal(app.run(`readData(${JSON.stringify(JSON.stringify(bad))})`), null, JSON.stringify(wrong));
+test('saved data, a snapshot and a backup open with any saved Load look, which is then dropped', async () => {
+  const app = openApp();
+  app.run('S.weights={\'2030-01-01\':82.5};save()');
+  const data = app.json('S'), backup = app.json('backupData()');
+  assert.ok(!('loadLook' in backup.settings));
+  for (const loadLook of OLD_PICKS) {
+    const at = JSON.stringify(loadLook), saved = JSON.stringify({ ...data, settings: { ...data.settings, loadLook } });
+    const storage = memoryStorage();
+    storage.setItem('fuel.v1', saved);
+    const opened = openApp(storage);
+    assert.deepEqual([opened.json('S.weights'), opened.json("'loadLook' in S.settings")], [data.weights, false], `saved: ${at}`);
+    assert.ok(!('loadLook' in opened.json('backupData().settings')), `a new backup: ${at}`);
+    assert.ok(!('loadLook' in opened.json('makePack()')), `a new pack: ${at}`);
+    opened.run('save()');
+    assert.ok(!('loadLook' in JSON.parse(storage.getItem('fuel.v1')).settings), `saved again: ${at}`);
+    // a snapshot holds the data as saved, and a backup is the file: both are read by the same check
+    for (const text of [saved, JSON.stringify({ ...backup, settings: { ...backup.settings, loadLook } })]) {
+      const read = app.json(`readData(${JSON.stringify(text)})`);
+      assert.ok(read && !('loadLook' in read.settings), `read back: ${at}`);
+    }
+    const other = openApp();
+    await importFile(other, JSON.stringify({ ...backup, settings: { ...backup.settings, loadLook } }));
+    assert.deepEqual([other.json('S.weights'), other.json("'loadLook' in S.settings")], [data.weights, false], `imported: ${at}`);
   }
-  await pickFile(other, JSON.stringify({ ...backup, settings: { ...backup.settings, loadLook: { choice: 'ring', at: 1 } } }));
-  assert.equal(other.run('loadChoice()'), 'daily', 'nothing was changed');
-
-  // saved data with a pick this version does not know: a new look every day, and it can still be backed up
-  const odd = memoryStorage();
-  odd.setItem('fuel.v1', JSON.stringify({ ...app.json('S'), settings: { ...app.json('S.settings'), loadLook: { choice: 'ring', at: 1 } } }));
-  const opened = openApp(odd);
-  assert.equal(opened.run('loadChoice()'), 'daily');
-  assert.ok(opened.run('readData(madeBackup())'));
 });
 
 // docs/widgets.md with Tor: docs/tor-everywhere/source/gen.py drew its pictures.

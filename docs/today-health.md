@@ -12,9 +12,9 @@ Every meal, exercise and number in the pictures is made up.
 
 **Tor shows ATP, in place of the ATP circle, on every screen.** Sergio chose this on Dec 25, 2026 at 9:16 AM Eastern ("Use Tor everywhere"), after seeing the pictures in `tor-everywhere/`. "Tor is the ATP score" below has the rules. The older design pictures here still show the circle and the small Tor beside the message.
 
-**Sleep is a mitochondrion, and Load has three looks, in place of their circles.** Sergio chose the mitochondrion on Dec 25, 2026 at 9:58 AM Eastern ("F. The textbook bean"). The ask for Load, "with the 3 options in settings", came the same morning. "Sleep is a mitochondrion" and "Load has three looks" below have the rules. They are built on Today in the iPhone app, with the Settings row ("As built" under "The circles"), on the large iPhone widget and on the watch's Body screen. Every picture made before, the ones with Tor too, shows the two circles.
+**Sleep is a mitochondrion, and Load has three looks, in place of their circles.** Sergio chose the mitochondrion on Dec 25, 2026 at 9:58 AM Eastern ("F. The textbook bean"). The ask for Load, "with the 3 options in settings", came the same morning. "Sleep is a mitochondrion" and "Load has three looks" below have the rules. They are built on the large iPhone widget and on the watch's Body screen. On Today in the iPhone app the mitochondrion is built, and the heart has since taken the place of the three looks and their Settings row. Every picture made before, the ones with Tor too, shows the two circles.
 
-**Load is a heart, with its number inside.** Sergio chose this on Dec 25, 2026 at 1:19 PM Eastern ("Do the heart and the over limit should be red"), and at 1:41 PM that it replaces the three looks and their setting. "Load is a heart" below has the rules. It is not built yet: until it is, the screens show the three looks. Pictures made before still show the muscle, the pulse and the bundle, or circles. For Load, the heart wins over them.
+**Load is a heart, with its number inside.** Sergio chose this on Dec 25, 2026 at 1:19 PM Eastern ("Do the heart and the over limit should be red"), and at 1:41 PM that it replaces the three looks and their setting. "Load is a heart" below has the rules. It is built on Today in the iPhone app ("As built" under "The circles"). The iPhone widgets and the watch still show the three looks. Pictures made before still show the muscle, the pulse and the bundle, or circles. For Load, the heart wins over them.
 
 ## What this changes in the other design files
 
@@ -83,15 +83,13 @@ There are no circles any more: each score is a piece of a cell, and the next thr
 
 As built, on made-up data:
 
-![The cell in the morning, after training, on a rest day and with no sleep recorded](today-health/built/sleep-and-load.png)
+![The cell early in the day, inside the aim, over it, over on a Rest day, with no score and with no aim](today-health/built/sleep-and-load.png)
 
-![Each Load look through the day, with and without an aim, and Sleep through the scores](today-health/built/load-looks.png)
+![The heart through the day with an aim, on a Rest day and with none, and Sleep through the scores](today-health/built/heart.png)
 
-![The Load look row in Settings, and its page](today-health/built/load-look-setting.png)
-
-- With no score, the two Load dashes are violet tint. The picture's dimmer lilac reads at under 4.5 to 1 on violet.
-- With an aim from nothing, such as "aim under 7", only the muscle marks it in lime. The pulse and the bundle mark what is still to do, and there is nothing.
+- With no score the heart is unlit, with two white dashes and no marks. The line under it still gives the aim, when there is one.
 - On a phone under about 390 wide the three drawings are a little narrower than 96, so that they stay apart.
+- On a phone about 320 wide, a long aim can take a second line.
 
 ### Tor is the ATP score
 
