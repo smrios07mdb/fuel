@@ -110,6 +110,8 @@ Bricolage Grotesque 800, letter spacing -0.02em: titles and numbers. DM Sans: te
 
 The workout sizes marked "about" are measured from the approved pictures.
 
+The set screen, the note screen and the Body screen follow the reading rules in `docs/today-health.md`: their words are 14 or more, and the top label and heart rate are DM Sans 700 14, the label in normal case. The time at top right keeps its size, as on every screen. The other screens are as below.
+
 | Part | Size |
 | --- | --- |
 | Screen title | 23 on the new screens; 24 on Today; about 20 on the other workout screens |
@@ -164,6 +166,7 @@ Exact text. Numbers and names are examples.
 | Rest over | REST OVER | "Start set" | "Go", "Set 3 of 3", "Incline press, 185 lb × 8" |
 | Exercise list | workout name, "PUSH A" | none; tap a row to jump to it | each row: exercise name, "3/3" |
 | More | exercise name, "CABLE FLY" | "Skip set", "Swap", "Add set", "Pause", "End workout" | under the first four: "Undo after", "4 choices", "One more", "Stops clock" |
+| Note, from a tap on the note under the name | NOTE | "Back to set" | exercise name, the whole note, "Change it on the iPhone." |
 | Superset | SUPERSET A 1/2 | "Done, next" with a tick before it | exercise name, "Then Lateral raise, no rest", "LB", "REPS" |
 | Warm-up | WARM-UP 1/2 | "Done" with a tick before it | exercise name, "Working sets start at 185", "LB", "REPS" |
 | No program yet | mTOR | "Try again" | "No program yet", "Open mTOR on your iPhone once, near the watch. After that the watch works alone." |

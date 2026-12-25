@@ -40,6 +40,7 @@ Both carry `format` and `version`, like backups do, inside the JSON and beside i
 - `eaten`: the totals of `day`.
 - `saved` and `recent` meals, each `{name, items}`, most logged in the last 30 days first; a tie keeps saved meals in the order they were made and recent foods newest first. The watch shows them in the order given. `weight`: the newest, `{day, kg}`. When the watch logged it, also `from` (that entry's id) and `before`, the weight that stands without it, for an Undo on the watch.
 - `program`: `next`, the day the page's Train tab would open on, and every day left in that cycle and the next, plus any day trained today, with warm-ups, rest times, last time, target, and what a tap on Done would log for each set. Loads are kg. An exercise may also carry its swap choices ("Swap choices in the pack" below).
+- An exercise, and each swap choice, may carry `myNote` ("Your note in the pack" below).
 - `added`: the ids of the entries now in the data. This is the confirmation (below). The app adds the ids of Apple's scores to the page's.
 - `dropBefore`: see "Phone restored from an older backup".
 - `body`: Sleep, Ready and Load, which the app adds (below). The page does not write it.
@@ -53,6 +54,19 @@ A pack is made after each save that worked, and only from data that opened. A bu
 - An exercise with nothing to swap to has no `swaps`. The watch then shows no Swap button, also for a pack from an older iPhone app.
 - An older watch app passes over both fields, so the pack's version stays 1.
 - The system limits the size of the message. When it refuses a pack, the iPhone sends it again without `swaps`: the watch loses Swap and keeps everything else.
+
+### Your note in the pack
+- `myNote`, on an exercise and on each swap choice: the note Sergio typed for that exercise on the iPhone. It belongs to the exercise, not to the slot, so a swap choice carries its own. An exercise with no note has no field. Never an empty one.
+- It is not `note`, which every exercise already carries: the program's words for that exercise on that day.
+- The watch only shows it: under the exercise name on the set screen, and whole on the note screen. It is typed and changed on the iPhone, so no entry carries it back.
+- An older watch app passes over it, and a new watch app with an older iPhone app gets no field and shows nothing. So the pack's version stays 1.
+- A change to a note is a save, so the next pack carries it.
+
+### Today's Load aim in the pack
+The aim is `from` and `to` of `body.ready` ("Body in the pack" below). They have travelled since the first Body pack, so there is no second field for it: two fields for one range could disagree.
+- It is today's aim only when `ready.day` is today. Then the Body screen draws it as a lime bracket outside the Load ring and says it in words. An earlier day's aim is not shown.
+- No `to` means no aim: too few days of Load. The watch then draws no bracket and says no aim. No `from`, or 0, means the range starts at nothing: "Aim under 8."
+- A pack with no `loadTop` is from an older iPhone app, and its `from` and `to` run to 10.
 
 ### Body in the pack
 The scores are worked out in Swift from the readings on the phone, so the app adds `body` to the page's pack before it sends it. `PackBody.swift` makes it. A field that is not known is left out, never zero.

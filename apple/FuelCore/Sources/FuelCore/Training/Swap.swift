@@ -141,13 +141,14 @@ extension WatchStore {
 }
 
 extension Pack.Exercise {
-    /// This slot with `choice` in it. The slot keeps its reps, superset, note and list of swaps.
+    /// This slot with `choice` in it. The slot keeps its reps, superset, program note and list of swaps.
     func holding(_ choice: Pack.Choice) -> Pack.Exercise {
         var next = self
         (next.exercise, next.name, next.rest, next.step) = (choice.exercise, choice.name, choice.rest, choice.step)
         (next.cue, next.last, next.target) = (choice.cue, choice.last, choice.target)
         (next.lastSets, next.rows, next.warmups) = (choice.lastSets, choice.rows, choice.warmups)
         next.sets = choice.rows.count
+        next.myNote = choice.myNote
         next.swapped = choice.original == true ? nil : true
         return next
     }
@@ -156,6 +157,6 @@ extension Pack.Exercise {
     func choice(original: Bool) -> Pack.Choice {
         Pack.Choice(
             exercise: exercise, name: name, rest: rest, step: step, cue: cue, last: last, target: target,
-            lastSets: lastSets, rows: rows, warmups: warmups, original: original ? true : nil)
+            lastSets: lastSets, rows: rows, warmups: warmups, original: original ? true : nil, myNote: myNote)
     }
 }

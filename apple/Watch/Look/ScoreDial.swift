@@ -2,7 +2,7 @@ import FuelCore
 import SwiftUI
 import WidgetKit
 
-/// A score in a ring, on the Body screen and in the round face parts: `dial` in `docs/body/source/gen.py`.
+/// A score in a ring, in the round face parts: `dial` in `docs/body/source/gen.py`.
 struct ScoreDial: View {
     let dial: BodyFace.Dial
     let size: CGFloat
