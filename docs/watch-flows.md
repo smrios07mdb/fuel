@@ -144,13 +144,13 @@ When the last set of the workout is done, the end screen opens by itself, as the
 
 ![Today and the pages](watch-flows/4-today.png)
 
-- Five dots at the foot of each page show Food, Weight, Train, Body and Settings, and which one he is on.
+- Five dots at the foot of each page show Body, Train, Food, Weight and Settings, and which one he is on.
 - The crown scrolls every exercise of the day. There is no "+ 2 more" line.
 - "Other day" is a button beside the lime "Start". Both are 44 high.
 
 ![Today](watch-flows/today-light.png)
 
-During a workout, a swipe right no longer leaves to the pages. It goes back one screen, and on the set screen it does nothing. So no workout screen leads to Food, Weight, Body or Settings until the workout ends. A tap on a watch face part still opens Food or Body, as today: the workout goes on, and Train leads back to it.
+During a workout, a swipe right no longer leaves to the pages. It goes back one screen, and on the set screen it does nothing. So no workout screen leads to Body, Food, Weight or Settings until the workout ends. A tap on a watch face part still opens Food or Body, as today: the workout goes on, and Train leads back to it.
 
 ## 5. Swap an exercise
 

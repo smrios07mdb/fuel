@@ -24,6 +24,11 @@ final class WatchSteps: XCTestCase {
     /// With the iPhone off: a meal and a weight, then a workout, with the app closed and reopened in the middle.
     func testLogWithPhoneOff() {
         app.launch()
+        // The app opens on Body, which asks to read Health the first time.
+        allowHealth()
+        // Past Train to Food.
+        app.swipeLeft()
+        app.swipeLeft()
         logMeal()
         logWeight()
         startWorkout()
@@ -53,14 +58,16 @@ final class WatchSteps: XCTestCase {
     }
 
     private func startWorkout() {
-        app.swipeLeft()
+        // Back from Weight, past Food, to Train.
+        app.swipeRight()
+        app.swipeRight()
         XCTAssertTrue(app.buttons["Start"].waitForExistence(timeout: patience), "no workout to start")
         app.buttons["Start"].tap()
         allowHealth()
     }
 
-    /// Health asks on the first workout: a Review button, then pages with a switch for everything, how far back
-    /// to share, and a button below to go on.
+    /// Health asks on the first open of Body and on the first workout: a Review button, then pages with a switch
+    /// for everything, how far back to share, and a button below to go on.
     private func allowHealth() {
         let review = system.buttons["UIA.Health.WatchAuthSheet.ReviewButton"]
         // A watch that answered before is not asked again. Without Health the command's Health step fails.
