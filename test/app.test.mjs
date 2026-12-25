@@ -6005,3 +6005,136 @@ if [[ -s '${root}/fails' ]]; then cat '${root}/fails' >&2; exit 1; fi
   assert.match(atp.reason('No such file or directory'), /no ATP file yet/);
   assert.match(atp.reason('Operation not permitted'), /Unlock it once after a restart/);
 });
+
+// docs/today-pages: the design of the page behind each card on Today. The script that draws it holds made-up figures and
+// words, and they have to follow the app's own rules.
+const todayDoc = read('docs/today-pages.md');
+const scoreRules = () => JSON.parse(read('apple/FuelCore/Sources/FuelCore/scores.json'));
+let todayBoards;
+function drawTodayPages() {
+  if (todayBoards) return todayBoards;
+  const dir = mkdtempSync(join(tmpdir(), 'today-pages-'));
+  try {
+    const script = fileURLToPath(new URL('../docs/today-pages/source/gen.py', import.meta.url));
+    const root = fileURLToPath(new URL('..', import.meta.url)), out = join(dir, 'out');
+    // the drawings it reuses write pictures of their own into temporary folders, which go with this one
+    execFileSync('python3', ['-I', '-B', script, root, out], { env: { ...process.env, TMPDIR: dir } });
+    todayBoards = Object.fromEntries(readdirSync(out).map(f => [f.replace('.html', ''), readFileSync(join(out, f), 'utf8').split('<body>')[1]]));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  return todayBoards;
+}
+// one phone of a board, from its caption to the next, and its words
+function todayDrawn(board, title) {
+  const part = drawTodayPages()[board].split('<p class="cap"><b>').find(p => p.startsWith(`${title}</b>`));
+  assert.ok(part, `${board} has a phone "${title}"`);
+  return part;
+}
+const todayPhone = (board, title) => pictureWords(todayDrawn(board, title))
+  .replaceAll('&rsquo;', '’').replaceAll('&deg;', '°').replaceAll('&ndash;', '–').replace(/\s+/g, ' ');
+
+test('the Sleep on time page is drawn around the mean of 7 nights, as its tile is', () => {
+  const nights = [...todayDrawn('04-six-readings', 'Sleep on time').matchAll(/class="b">(\d+)<\/text>/g)].map(m => +m[1]);
+  assert.equal(nights.length, 7);
+  const mean = Math.round(nights.reduce((a, b) => a + b) / 7), page = todayPhone('04-six-readings', 'Sleep on time');
+  assert.match(page, new RegExp(`Sleep on time ${mean} % `));
+  assert.match(todayPhone('01-what-you-can-tap', 'Today, with the arrows'), new RegExp(`Sleep on time ${mean} % `));
+  assert.match(page, /as the mean of your last 7 nights\./);
+  assert.match(page, /last 7 nights your usual/);
+  assert.doesNotMatch(page, /last night your usual|Last 7 nights \d+%/);
+  assert.match(page, /Last night Bed 11:20 PM, up 7:09 AM\. One of the seven\./);
+  assert.match(todayDoc, /\*\*Sleep on time is a mean of 7 nights\*\*/);
+});
+
+test('the Steps and Burn pages use no figure the phone does not keep', () => {
+  // steps and burn are kept by the hour, and a workout done in mTOR has no kcal
+  const steps = todayPhone('04-six-readings', 'Steps'), burn = todayPhone('04-six-readings', 'Burn');
+  assert.doesNotMatch(steps, /steps a minute|3,900 steps/);
+  assert.match(steps, /7 to 9 AM .* 4,450 steps/);
+  assert.doesNotMatch(burn, /380 kcal|12:00 to 1:10 PM/);
+  assert.match(burn, /12 to 2 PM .* 570 kcal/);
+  assert.match(burn, /A workout done in mTOR has no kcal of its own\./);
+  assert.match(todayDoc, /\*\*Not kept:\*\* the steps of one walk, and the kcal of a workout done in mTOR\./);
+});
+
+test('the live ATP card says how late it can be, and does not call an old number "Right now"', () => {
+  assert.match(todayPhone('05-atp', 'ATP'), /Right now 50 .* an hour late, or later\./);
+  const old = todayPhone('05-atp', 'When it is not fresh');
+  assert.doesNotMatch(old, /Right now|watch face/);
+  assert.match(old, /earlier today It was 60, Go, at 9:40 AM\./);
+  assert.match(old, /Nothing from today yet\. The last one was 60, on Mon, Jan 14/);
+  assert.match(old, /No live number yet\. It comes from your watch\. Open mTOR on the watch\./);
+  assert.match(todayDoc, /up to an hour late, or later/);
+  assert.doesNotMatch(todayDoc, /up to an hour old/);
+});
+
+test('the walk page says its easy minutes count nothing, and not that every minute was steady', () => {
+  const walk = todayPhone('08-workout', 'A walk');
+  assert.doesNotMatch(walk, /Every minute|Steady all the way/);
+  assert.match(walk, /Mostly steady: .* Most minutes were steady\. .* the easy ones count nothing\./);
+  assert.match(walk, /Easy, counts nothing 6 min/);
+});
+
+test('the Steps page does not say that steps add to Load', () => {
+  const steps = todayPhone('04-six-readings', 'Steps');
+  assert.doesNotMatch(steps, /They add to Load/);
+  assert.match(steps, /Steps are in none of the three scores\. A brisk walk can add to Load through heart rate\./);
+});
+
+test('the Load page’s shares and walk estimate follow the rule in scores.json', () => {
+  const { curveScale, curvePoints } = scoreRules().load;
+  const points = load => (Math.exp(load / curveScale) - 1) * curvePoints;
+  const load = p => Math.round(curveScale * Math.log(1 + p / curvePoints) * 10) / 10;
+  const share = v => Math.round(points(v) / points(12.6) * 100), push = share(9.8), walk = share(3.4);
+  const page = todayPhone('07-load', 'Load');
+  assert.match(page, new RegExp(`Push day, 70 minutes ${push}% Walk, 35 minutes ${walk}% The rest of the day ${100 - push - walk}%`));
+  assert.ok(push > 50 && push < 60);
+  assert.match(page, /Push day did just over half of the work\./);
+  const adds = (load(points(12.6) + points(3.4) * 30 / 35) - 12.6).toFixed(1); // 30 more minutes of the 35 minute walk
+  assert.ok(page.includes(`An easy 30 minute walk adds about ${adds} from here.`), adds);
+});
+
+test('the ATP page keeps the 7 night trend, today’s Load card and tonight’s bedtime, in the built order', () => {
+  const page = todayPhone('05-atp', 'ATP');
+  assert.match(page, /Heart rate variability over 7 nights: down\./);
+  assert.match(page, /Today Aim for Load 11\.5 to 14\.5 0 12\.6 so far 21 Push day brought 9\.8\./);
+  assert.match(page, /Tonight Asleep by 10:45 PM .* Today’s Load adds 6 minutes\./);
+  const at = ['This morning', 'Right now', 'Last 7 days', 'What made', 'Today Aim', 'Tonight'].map(words => page.indexOf(words));
+  assert.ok(at.every((place, i) => place > (at[i - 1] ?? -1)), String(at));
+});
+
+test('the ATP, Load and workout pages are drawn for a day without their number', () => {
+  const atpPage = todayPhone('12-no-score', 'ATP, no score');
+  assert.match(atpPage, /No ATP today: no sleep was recorded last night\. .* No live number today\./);
+  assert.doesNotMatch(atpPage, /What made|Aim for Load/);
+  const noAim = todayPhone('12-no-score', 'Load, no aim yet');
+  assert.match(noAim, /No aim yet The aim starts after 7 days of Load\./);
+  assert.doesNotMatch(noAim, /Aim 11\.5/);
+  assert.match(todayPhone('12-no-score', 'Load, no Load'), /No Load yet today\./);
+  assert.match(todayPhone('12-no-score', 'No heart rate'), /No heart rate for this walk\. .* Its effort score did\./);
+  assert.match(todayPhone('12-no-score', 'No Load'), /That is not zero\./);
+  assert.match(todayPhone('12-no-score', 'Not read yet'), /Done, 9 sets\. Not read yet\./);
+  // the aim comes from ATP, so a day with none has no aim on Today either
+  assert.doesNotMatch(todayPhone('09-no-reading', 'Today'), /aim/);
+});
+
+test('wrist temperature, VO2 max and weight have pages and words of their own', () => {
+  for (const title of ['Wrist temperature', 'VO2 max', 'Weight']) {
+    const page = todayPhone('11-three-more', title).split('Tue, Jan 15')[1]; // the screen, without its caption
+    assert.match(page, /Against your usual .* How it has moved .* What you can do/, title);
+    assert.doesNotMatch(page, /What moved it/, title);
+    assert.match(todayDoc, new RegExp(`\n\\| ${title} \\|`), title);
+  }
+  assert.match(todayPhone('11-three-more', 'VO2 max'), /It has no normal range\./);
+  assert.match(todayPhone('11-three-more', 'Weight'), /Weight chart On Progress/);
+  assert.doesNotMatch(todayDoc, /not drawn|still to write/);
+});
+
+test('the Sleep page holds no bedtime pattern against Sleep, and keeps the cut-off for a pattern', () => {
+  const why = todayPhone('06-sleep', 'Sleep').split('What moved it')[1].split('What you can do')[0];
+  assert.doesNotMatch(why, /Asleep before/);
+  assert.match(why, /It is part of the score, under On time\./);
+  const gaps = [...why.matchAll(/Sleep (\d+) (?:higher|lower)/g)].map(m => +m[1]);
+  assert.ok(gaps.length && gaps.every(gap => gap >= scoreRules().habits.leastGap), String(gaps));
+});

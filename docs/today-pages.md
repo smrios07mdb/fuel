@@ -63,6 +63,8 @@ One layout serves all ten readings. It gives five answers, always in this order,
 
 Steps and Burn grow through the day. Their second card shows today so far as a line against a usual day, by the clock.
 
+**Sleep on time is a mean of 7 nights**, on its tile and so on its page. The sentence under the number says so, and the mark on the bar says "last 7 nights". The chart has one dot a night, and last night is one of the seven. "What moved it" names the nights that pulled the mean down, not last night's bedtime alone.
+
 What each reading says:
 
 | Reading | Good side | What it is, in one sentence | What moved it draws on | What you can do |
@@ -70,27 +72,45 @@ What each reading says:
 | Heart rate variability | above | The small changes in time between heartbeats, read while you sleep | yesterday's Load, last meal time, hours asleep | fits a hard session, or go easier |
 | Resting heart rate | below | Your lowest steady heart rate while asleep | the same three | 5 bpm or more above usual is a sign to go easier |
 | Breathing rate | near | Breaths a minute while asleep | hard days before it | a jump of 1 or more: take that day easy |
-| Sleep on time | above | How close bedtime and wake time were to your usual | bedtime and wake time against the usual | tonight's bedtime |
-| Steps | above | Steps today, from watch and iPhone | walks, and steps by the hour against usual | minutes of walking to catch up |
-| Burn | neither | What the body used, at rest and moving | each workout's kcal | nothing. It says Foods uses its own figure |
-| Wrist temperature | near | How far last night was from your usual | not drawn | not drawn |
-| VO2 max | above | Apple's estimate, not taken daily | not drawn | not drawn |
-| Weight | neither | The last weigh-in | not drawn. Its row leads to the weight chart on Progress | not drawn |
+| Sleep on time | above | How close bedtime and wake time were to your usual, as the mean of the last 7 nights | the nights furthest off, and last night | tonight's bedtime |
+| Steps | above | Steps today, from watch and iPhone | steps by the hour against usual, with the hours of a walk | a short walk. It says steps are in none of the three scores |
+| Burn | neither | What the body used, at rest and moving | burn by the hour against usual, and the kcal of another app's workout | nothing. It says Foods uses its own figure |
+| Wrist temperature | near | The temperature of your wrist while you slept | nothing. The card drops out | a change over 0.5 °C: take that day easy |
+| VO2 max | above | Apple's estimate of how much oxygen your body can use in hard exercise | nothing. The card drops out | where Apple's estimate comes from |
+| Weight | neither | Your weigh-in on this day | nothing. The card drops out | weigh at the same time each morning |
 
-No page gives a diagnosis. The words for wrist temperature, VO2 max and weight are still to write, with the build.
+No page gives a diagnosis.
+
+### Wrist temperature, VO2 max and weight
+
+![The three pages without all five cards](today-pages/11-three-more.png)
+
+- **Wrist temperature** has no "What moved it". Its band is not a normal range: it is within 0.5 °C of your usual, where Today shows no notice.
+- **VO2 max** is not taken every day. It has no normal range, no week and no "What moved it". The number says its day, and the chart shows Month and 6 months.
+- **Weight** has no range, no chart and no "What moved it". One row leads to the chart Progress already draws. With no weigh-in that day, the page shows two dashes and says to log one.
 
 ## ATP: this morning and right now
 
-![ATP in Light and Dark, and with no live number](today-pages/05-atp.png)
+![ATP in Light and Dark, and the live card when it is not fresh](today-pages/05-atp.png)
 
-The page that is built stays, in the same order. Three things are new:
+The page that is built stays, in the same order: Tor with the 7 night heart rate variability trend, the four bars, today's Load and tonight's bedtime. Three things are new:
 
-- **Right now.** The live ATP from the watch, as a plain number with its word, the time it is from, and "mTOR's own estimate". Under it are its three parts, Activity, Vitals and Sleep, each with its mark: Raising, Neutral or Lowering. One sentence says why it differs from the morning number.
-- Tor shows the morning number, as on Today, so Tor is on the screen once.
+- **The live ATP**, from the watch, as a plain number with its word, its time and "mTOR's own estimate". Under it are its three parts, Activity, Vitals and Sleep, each with its mark: Raising, Neutral or Lowering. One sentence says why it differs from the morning number.
 - **Last 7 days**, a Tor a day, with a row to the week view.
 - Each of the four bars under "What made this morning's 72" has an arrow and opens that reading's page. Sleep opens the Sleep page.
 
-The live number is always a whole ten, as the watch works it out. With no watch, or before its first number of the day, the card says so and how to get one.
+Tor shows the morning number, as on Today, so Tor is on the screen once.
+
+**The live number can be late.** The watch makes a record only when its number changes, and sends it only while its app is awake (`docs/watch-sync.md`, "Why ATP is what it is"). So a change can reach the iPhone up to an hour late, or later. The card says what it knows:
+
+| The newest record | The card |
+| --- | --- |
+| Under an hour old | "Right now", the number, its time, and that it can be late |
+| Older, from today | "From your watch, earlier today": "It was 60, Go, at 9:40 AM." Open mTOR on the watch |
+| From an earlier day | "Nothing from today yet.", then the last number with its day. Open mTOR on the watch |
+| None | "No live number yet." Open mTOR on the watch |
+
+The live number is always a whole ten, as the watch works it out. With no ATP this morning there is none. On a day before today the card is not there.
 
 ## Sleep
 
@@ -104,6 +124,8 @@ Opens from the Sleep drawing and from the Sleep row. From top to bottom:
 4. **Why you needed 8:00.** Where the need starts, what short nights added and what yesterday's Load added.
 5. How it has moved, what moved it and what you can do, as on a reading page. What you can do is tonight's bedtime.
 
+Bedtime is never a pattern for Sleep, because Sleep is worked out from it (`docs/body.md`). It shows as a part of the score. A pattern still needs a gap of 4 points or more.
+
 ## Load
 
 ![Load in Light and Dark](today-pages/07-load.png)
@@ -112,7 +134,7 @@ Opens from the Load heart. From top to bottom:
 
 1. The heart, whether Load is under, on or over the aim, the aim and the usual full day.
 2. **Today so far.** Load through the day as a line, with the aim as a lime band and a usual day as a thin line.
-3. **What made 12.6.** Each workout's share of the day's effort, and the rest of the day. A note says why Loads do not add up.
+3. **What made 12.6.** Each workout's share of the day's effort, and the rest of the day. A note says why Loads do not add up. The shares and the walk estimate come from Load's own rule, so they are not the Loads divided by each other.
 4. **Why the aim is 11.5 to 14.5.** The ATP word, the usual Load and the spread.
 5. How it has moved, with days over their aim in coral and the words "over that day's aim". Then what you can do.
 
@@ -137,6 +159,20 @@ One page for a walk, a workout from another app and a workout done in mTOR:
 - With fewer than 7 nights the number shows with the chip "No usual yet". The second card says how many nights are in.
 - With no reading at all, on any day, the page shows only its first card.
 - Before Apple Health is connected Today has no tiles, so there is nothing to open.
+- With no ATP today, Today shows no Load aim, because the aim comes from ATP.
+
+![ATP with no score, Load with no aim and with no Load, and a workout with no heart rate, no Load or not yet read](today-pages/12-no-score.png)
+
+| Page | What is missing | What it shows |
+| --- | --- | --- |
+| ATP | No score | Tor asleep and why. No bars and no live number. The days before, today's Load and tonight's bedtime stay |
+| ATP | Fewer than 7 nights | "Learning your usual" and how many nights are in, as on the built page |
+| Load | No aim: under 7 days of Load | "No aim yet" and how many days are in. No band on the chart and no "Why the aim" |
+| Load | No aim: no ATP this morning | The same, with "The aim comes from this morning's ATP, and today has none." |
+| Load | No Load | Two dashes, what Load needs, and the days before. No day line and no shares |
+| Workout | No heart rate | The Load from the effort score, and that it did. No heart rate line |
+| Workout | No heart rate and no effort score | Two dashes, "That is not zero.", and where to set an effort score |
+| Workout | Done in mTOR, not read from Apple Health yet | Its sets and "Not read yet", with the row to Train |
 
 ## What each device shows
 
@@ -151,17 +187,22 @@ One page for a walk, a workout from another app and a workout done in mTOR:
 
 ## What mTOR already has, and what it does not
 
-**Already kept on the phone**, so these need no new data: every reading by day, the usual and the normal range, the three scores and their parts, hours needed and why, sleep stages when the watch records them, heart rate by the minute, steps and burn by the hour, each workout with its Load, and the live ATP records the watch sends.
+**Already kept on the phone**, so these need no new data: every reading by day, the usual and the normal range, the three scores and their parts, hours needed and why, sleep stages when the watch records them, heart rate by the minute, steps and burn by the hour, each workout with its time and Load, the kcal of workouts other apps recorded, and the live ATP records the watch sends.
+
+**Not kept:** the steps of one walk, and the kcal of a workout done in mTOR. So the Steps and Burn pages use totals by the hour. Only another app's workout shows its own kcal.
 
 **New sums on those readings.** None of these needs new data, but each needs new code in FuelCore, with tests:
 
 - a reading over a week, a month and 6 months, with its finding;
 - the pattern rows under "What moved it" for a reading. Today the habits are held against ATP and Sleep only;
 - each workout's share of the day's Load, and Load by the hour;
+- steps and burn in a stretch of hours, against the usual for those hours;
 - a workout's minutes by effort, and the usual Load of workouts of one name;
 - the three parts of Sleep as points, and the parts of the hours needed.
 
-**Shown nowhere yet.** The live ATP records reach the iPhone, but the page never sees them. They can be up to an hour old, so the card always says its time.
+**Shown nowhere yet.** The live ATP records reach the iPhone, but the page never sees them. They can be hours old, so the card always says its time.
+
+**Needs a change to what the watch sends.** To say that a number is still current, the watch would have to send the time it last checked it, not only the time it changed. That is new work: task 12.
 
 **Needs new data, and is not in this design.** Alcohol, caffeine, illness and stress would need a daily note from Sergio. The first reading picture marks this with a dashed box. It is not built and not in the tasks.
 
@@ -182,6 +223,7 @@ Each is one pull request. S is about half a day for a worker, M about a day, L t
 | 9 | "What moved it" on the reading and Sleep pages: the patterns for each reading | L |
 | 10 | The two columns on iPad | S |
 | 11 | Dark for the whole iPhone app. Only if Sergio wants it | L |
+| 12 | The watch sends when it last checked the live number, so the card can say it is current. Only if Sergio wants it | M |
 
 Tasks 1 to 3 make every tile open a useful page. The rest can follow in any order.
 
@@ -195,4 +237,6 @@ He is asked about the pictures as a whole. Ask before building anything here tha
 - that the live ATP shows on the iPhone, where no screen showed it before;
 - that a workout done in mTOR opens this page first, and Train from a row on it;
 - that hours of sleep opens the Sleep page and has no reading page of its own;
-- every sentence of advice under "What you can do".
+- every sentence of advice under "What you can do";
+- that the live card says "Right now" only for a number under an hour old;
+- that the band for wrist temperature is where Today shows no notice, not a normal range.
