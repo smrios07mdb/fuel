@@ -18,6 +18,14 @@ This file replaces the "iPhone widgets" section of `docs/body.md` and its pictur
 
 **In the large widget, Sleep is a mitochondrion and Load has its three looks, in place of their circles** ([picture](cell-looks/5-watch-and-widget.png)). Sergio chose this on Dec 25, 2026. `docs/today-health.md`, "Sleep is a mitochondrion" and "Load has three looks", has the rules. It is built: `apple/Widget/MitoPart.swift` draws Sleep and `apple/Widget/LoadPart.swift` draws Load, the same drawing as the round watch face part. For these two it wins over the pictures below.
 
+**Load becomes a heart** ([picture](cell-looks/7-heart-small.png)), in place of the three looks. Sergio chose this on Dec 25, 2026. `docs/today-health.md`, "Load is a heart", has the rules. It is not built yet. Until it is, the lines below on the Load look stand.
+
+**The Lock Screen gets a second circle, for Load** ([picture](cell-looks/8-heart-lock-screen.png)). Sergio asked for it the same day ("One for here as well"). Not built yet.
+
+- It is a widget of its own, in the circle size only, so that it can stand beside Tor's circle. The list calls it "Load". Its kind is `FuelPhoneLoad`. The build adds that to "Names that never change" in `docs/watch-sync.md`, because a test there compares the list with the code.
+- The heart is 60 wide in the circle of 76, on the same faint ground as Tor's circle, and drawn by the rules for one colour: brighter up to Load, white marks at the aim, and solid white above a thin gap for what is over it.
+- With no score, or an old one: the unlit heart with two dashes, and VoiceOver says "Open mTOR". Else it says what the watch's round Load part says. A tap opens Today.
+
 As built, on made-up data: [the muscle](widgets/built/large-muscle.png), [the pulse](widgets/built/large-pulse.png) and [the bundle](widgets/built/large-bundle.png).
 
 - Each is 78 wide, beside Tor's 76, in the place of its ring. Where the cell is lower, on a smaller iPhone, all three shrink alike. The names and the lines under them stay.
