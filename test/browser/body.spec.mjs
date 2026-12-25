@@ -90,7 +90,7 @@ test('the week view fits the phone, and its marks keep apart', async ({ context 
   await phone.answerWeek(bodyWeek(TODAY));
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('This week');
   const chart = page.locator('.wkchart');
-  await expect(chart.getByText('LIFT')).toHaveCount(4);
+  await expect(chart.getByText('Lift', { exact: true })).toHaveCount(4);
   // no two labels of the chart touch, and none leaves its card
   const clear = () => chart.evaluate(el => {
     const card = el.closest('.card').getBoundingClientRect();

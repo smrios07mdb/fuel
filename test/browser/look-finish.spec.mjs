@@ -35,14 +35,14 @@ async function phone(context, options) {
 test('the sheet the plus opens says what is left, then searches, then lists what fits', async ({ context }) => {
   const page = await phone(context);
   await logFood(page);
-  await expect(sheet(page).locator('#shmicro')).toHaveText('ADD TO TODAY');
+  await expect(sheet(page).locator('#shmicro')).toHaveText('Add to today');
   await expect(sheet(page).locator('#shttl')).toHaveText('Log a meal');
   await expect(sheet(page).getByRole('button', { name: 'Close' })).toBeVisible();
   const line = sheet(page).locator('.leftline');
   await expect(line).toHaveText('You have 2,600 kcal and 160 g protein left today.');
   await expect(line).toHaveCSS('background-color', 'rgb(216, 248, 244)');
   await expect(sheet(page).getByLabel('Search foods and meals')).toBeVisible();
-  await expect(sheet(page).locator('.listlab')).toHaveText('WHAT FITS');
+  await expect(sheet(page).locator('.listlab')).toHaveText('What fits');
   const order = await Promise.all(['.leftline', '#pq', '.listlab', '#plist'].map(async s => (await sheet(page).locator(s).boundingBox()).y));
   expect(order).toEqual([...order].sort((a, b) => a - b));
 
@@ -226,7 +226,7 @@ test('every chart states its finding, with one muted line under it that says wha
     await expect(page.locator('.chartcard .ctitle')).toHaveText([title]);
     const notes = page.locator('.chartcard .note');
     await expect(notes).toHaveText([note]);
-    await expect(notes).toHaveCSS('font-size', '14px');
+    await expect(notes).toHaveCSS('font-size', '16px');
     await expect(notes).toHaveCSS('color', MUTED);
   }
   await expect(page.locator('#foodchart rect.done')).toHaveCount(7);

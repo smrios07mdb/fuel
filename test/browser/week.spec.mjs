@@ -51,9 +51,9 @@ test('food, sets and weigh-ins show on their own days, and a day without one sho
   await expect(line(page, TUE)).toHaveAccessibleName('Tue, Jan 15, rest day, food 2,800 of 2,600 kcal, over, complete, no sets, no weigh-in');
 });
 
-test('training days read TRAINING under the weekday, other days REST, and today TODAY', async ({ context }) => {
+test('training days read Training under the weekday, other days Rest, and today Today', async ({ context }) => {
   const page = await week(context);
-  await expect(cells(page, '.wd small')).toHaveText(['TRAINING', 'REST', 'TRAINING', 'REST', 'TODAY', 'REST', 'REST']);
+  await expect(cells(page, '.wd small')).toHaveText(['Training', 'Rest', 'Training', 'Rest', 'Today', 'Rest', 'Rest']);
   // a mark made by hand wins over the sets, and the day's own target follows it
   await page.evaluate(([mon, tue]) => {
     Object.assign(S.targets, { trainOn: true, trainKcal: 2900 });
@@ -62,7 +62,7 @@ test('training days read TRAINING under the weekday, other days REST, and today 
     save();
     render();
   }, [MON, TUE]);
-  await expect(cells(page, '.wd small')).toHaveText(['REST', 'TRAINING', 'TRAINING', 'REST', 'TODAY', 'REST', 'REST']);
+  await expect(cells(page, '.wd small')).toHaveText(['Rest', 'Training', 'Training', 'Rest', 'Today', 'Rest', 'Rest']);
   await expect(line(page, TUE).locator('.of')).toHaveText('2,800 of 2,900');
 });
 
@@ -81,7 +81,7 @@ test('each meter is filled in the colour of its day, and a day ahead is empty an
 
 test('the totals card gives average food and weight, the workouts and the sets', async ({ context }) => {
   const page = await week(context);
-  await expect(totals(page).locator('.subtop .micro')).toHaveText('THIS WEEK');
+  await expect(totals(page).locator('.subtop .micro')).toHaveText('This week');
   await expect(totals(page).locator('.subtop .big')).toHaveText('Jan 14 – 20');
   await expect(totals(page).locator('.pair .micro')).toHaveText(['Average food', 'Average weight', 'Workouts', 'Sets']);
   await expect(totals(page).locator('.fig')).toHaveText(['2,567 kcal', '182.5 lb', '2', '12']);
@@ -90,7 +90,7 @@ test('the totals card gives average food and weight, the workouts and the sets',
 
   // the week before: one weigh-in, nothing to compare it with, and nothing trained yet
   await totals(page).getByRole('button', { name: 'Previous week' }).click();
-  await expect(totals(page).locator('.subtop .micro')).toHaveText('PAST WEEK');
+  await expect(totals(page).locator('.subtop .micro')).toHaveText('Past week');
   await expect(totals(page).locator('.fig')).toHaveText(['—', '183.2 lb', '—', '—']);
   await expect(totals(page).locator('.under')).toHaveText(['no complete days', 'no weigh-ins the week before', 'plan unknown']);
 });

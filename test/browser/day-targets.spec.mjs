@@ -164,7 +164,7 @@ test('each day of the week is set against its own target, on Progress and in the
   const eaten = await page.evaluate(day => dayKcal(day), MON);
   await expect(page.locator(`.dayline[data-k="${MON}"] .of`)).toContainText('of 2,900');
   await expect(page.locator('#leadp')).toContainText(`${Math.abs(Math.round(eaten - 2900)).toLocaleString('en-US')} kcal`);
-  await expect(page.locator(`.dayline[data-k="${MON}"] .wd small`)).toHaveText('TRAINING');
+  await expect(page.locator(`.dayline[data-k="${MON}"] .wd small`)).toHaveText('Training');
   const copied = await page.evaluate(() => weekText(ui.week));
   expect(copied).toContain('target 2,600 kcal');
   expect(copied).toContain('training days 2,900 kcal, C 366 g');

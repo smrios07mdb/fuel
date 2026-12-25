@@ -17,7 +17,7 @@ From `docs/today-health.md`. They apply to every screen, old and new.
 7. One question per screen, with the answer first and few words.
 8. Colour never carries a meaning alone: a word or an arrow says it too.
 
-Screens move to these rules as they are rebuilt. Today, Foods on Today and the plus sheet follow them now. Where these rules and a part below disagree, such as DM Mono labels or dashed lines between rows, the rules are right and the part below describes only screens not yet rebuilt.
+Every screen follows them. The biology look comes from `docs/look-culture.md`, `docs/look-culture-screens.md` and `docs/today-health.md`; where those and this file disagree, this file is what the app does.
 
 ## Colours
 
@@ -29,11 +29,11 @@ Screens move to these rules as they are rebuilt. Today, Foods on Today and the p
 | ink | #14102B | text, borders, shadows |
 | ink on colour | #2B2547 | second lines on a colour or a tint |
 | muted | #4A4563 | second lines on page, card or a tint |
-| violet | #5B2EFF | the hero block, nothing else |
-| lime | #C6F432 | go or done |
-| sun | #FFC736 | look again |
+| violet | #5B2EFF | the hero block, the wordmark's nucleus and the app icon's ground |
+| lime | #C6F432 | go or done; the cell of the wordmark; a molecule's protein |
+| sun | #FFC736 | look again; the lab sticker; a molecule's fat |
 | coral | #FF6B5E | over or failed |
-| aqua | #3DDBCB | eaten: food counted against a target |
+| aqua | #3DDBCB | eaten: food counted against a target; a molecule's carbs |
 | pink | #FF9BDD | body: weight, Apple Health, burn |
 | violet tint | #E4DAFF | the track of a meter inside the hero block |
 | coral tint | #FFE3DF | the ground of an over or failed notice |
@@ -41,8 +41,9 @@ Screens move to these rules as they are rebuilt. Today, Foods on Today and the p
 | sun tint | #FFF3CF | the ground of a look-again notice |
 | pink tint | #FFE4F5 | the ground of a body figure |
 | locked | #F1ECFF | cannot be used now: a disabled button, a day ahead |
+| graph dot | #E1D6F8 | the dots of the graph paper ground, nothing else |
 
-One colour, one meaning. A tint means what its colour means. Never use a colour for decoration, or to tell protein, carbs and fat apart: their labels do that. There is no lime tint: go and done are always full lime.
+One colour, one meaning. A tint means what its colour means. Never use a colour for decoration. A molecule colours protein, carbs and fat, but its places tell them apart (protein top left, carbs right, fat below), and the grams are in text beside it. There is no lime tint: go and done are always full lime.
 
 ## Text pairs
 
@@ -50,9 +51,9 @@ Text is ink. White only on violet and on ink. These are the only pairs; each is 
 
 | Text | May sit on |
 | --- | --- |
-| ink | page, card, lime, sun, coral, aqua, pink, violet tint, coral tint, aqua tint, sun tint, pink tint, locked |
+| ink | page, card, lime, sun, coral, aqua, pink, violet tint, coral tint, aqua tint, sun tint, pink tint, locked, graph dot |
 | ink on colour | lime, sun, coral, aqua, pink, violet tint, coral tint, aqua tint, sun tint, pink tint, locked |
-| muted | page, card, violet tint, coral tint, aqua tint, sun tint, pink tint, locked |
+| muted | page, card, violet tint, coral tint, aqua tint, sun tint, pink tint, locked, graph dot |
 | white | violet, ink |
 
 Muted fails on coral, at about 3.2 to 1. Lime, sun, aqua and pink would pass, but they use ink on colour by choice, so second lines look the same on every colour. Coral, sun, lime, aqua and pink are fills, never text colours.
@@ -62,17 +63,18 @@ Muted fails on coral, at about 3.2 to 1. Lime, sun, aqua and pink would pass, bu
 | Face | Weights | For |
 | --- | --- | --- |
 | Bricolage Grotesque | 800, letter spacing -0.02em | titles and big numbers |
-| DM Sans | 400, 500, 700 | text, buttons, fields |
-| DM Mono | 400, 500 | labels, chips and chart axes on screens not yet rebuilt |
+| DM Sans | 400, 500, 700 | everything else: text, buttons, fields, labels, chips and chart axes |
+
+Normal case everywhere: no small capitals. The `fonts` folder also holds DM Mono, for the watch app and the widgets; the page does not load it.
 
 Six sizes, in px: 12, 14, 16, 20, 28, 40.
 
 | Size | Used for |
 | --- | --- |
-| 12 | labels, chips, chart axes, tab names (DM Sans) |
-| 14 | second lines, notes, small buttons |
-| 16 | running text, row names, fields, buttons |
-| 20 | card titles, the number at the end of a row |
+| 12 | tab names, nothing else |
+| 14 | units, chips, chart axes |
+| 16 | running text, second lines, notes, labels, row names, fields, buttons |
+| 20 | card titles, the first line of a screen, the number at the end of a row |
 | 28 | sheet titles |
 | 40 | screen title, the hero number |
 
@@ -81,7 +83,7 @@ Fields stay at 16 so the phone does not zoom. Numbers that line up use tabular f
 ## Shape
 
 - Borders: 2px solid ink.
-- Between rows: 2px dashed ink. The same dashed line marks anything unknown or not yet: an empty slot, a repeat on offer, a target, a set not done.
+- Between rows: a 2px solid violet tint line. A dashed ink line marks what is unknown or not yet, and nothing else: an empty slot, a repeat on offer, a target, a set not done.
 - Corners: cards 20, fields 14. Buttons and chips are pills.
 - Shadows are hard, with no blur: cards 5px 5px 0 ink, buttons 3px 3px 0 ink. Chips and fields have none.
 - Press: a control with the button shadow moves 3px right and 3px down and drops the shadow. Nothing else moves.
@@ -96,14 +98,13 @@ Fields stay at 16 so the phone does not zoom. Numbers that line up use tabular f
   color-scheme:light;
   --page:#FBF7FF;--card:#FFFFFF;--white:#FFFFFF;--ink:#14102B;--ink-on:#2B2547;--muted:#4A4563;
   --violet:#5B2EFF;--coral:#FF6B5E;--lime:#C6F432;--aqua:#3DDBCB;--sun:#FFC736;--pink:#FF9BDD;
-  --violet-tint:#E4DAFF;--coral-tint:#FFE3DF;--aqua-tint:#D8F8F4;--sun-tint:#FFF3CF;--pink-tint:#FFE4F5;--locked:#F1ECFF;
+  --violet-tint:#E4DAFF;--coral-tint:#FFE3DF;--aqua-tint:#D8F8F4;--sun-tint:#FFF3CF;--pink-tint:#FFE4F5;--locked:#F1ECFF;--graph-dot:#E1D6F8;
   --line:2px solid var(--ink);--dash:2px dashed var(--ink);
   --r-card:20px;--r-field:14px;--r-pill:999px;
   --shadow-card:5px 5px 0 var(--ink);--shadow-btn:3px 3px 0 var(--ink);
   --tap:44px;--edge:16px;
   --display:"Bricolage Grotesque",system-ui,sans-serif;
   --sans:"DM Sans",system-ui,sans-serif;
-  --mono:"DM Mono",ui-monospace,monospace;
 }
 .btn:not(:disabled){box-shadow:var(--shadow-btn)}
 .btn:active:not(:disabled){transform:translate(3px,3px);box-shadow:none}
@@ -126,46 +127,77 @@ One per screen at most: what the screen is about. That is one number, except on 
 - Delete or erase: card colour, ink text. After the first of its two taps it turns sun and asks.
 - Disabled: locked fill, dashed border, muted text, no shadow.
 - A segmented choice: a pill with an ink border, the chosen part ink with white text.
-- Chips: DM Mono 12, ink text, ink border, filled with the colour that matches their meaning, or card colour when they have none.
+- Chips: DM Sans 14 bold, ink text, ink border, filled with the colour that matches their meaning, or card colour when they have none.
+- A switch: a 60 by 32 pill with a white knob. Off: violet tint, knob left. On: lime, knob right.
 
 ### Meal row
 
-A saved meal, a food or a logged entry. At least 56 high, dashed line above every row but the first.
+A saved meal, a food or a logged entry. At least 56 high, a violet tint line above every row but the first.
 
-- Left: name in DM Sans 500 16. Under it, DM Sans 14 muted: grams or item count, then P, C and F.
-- Right: kcal in Bricolage 20, "kcal" under it in DM Mono 12.
+- First: the meal molecule, 44 by 44.
+- Left: name in DM Sans 700 16. Under it, DM Sans 16 muted: grams or item count, then P, C and F.
+- Right: kcal in Bricolage 20, "kcal" under it in 14.
 - A meal logged as a group shows a chevron and opens to its ingredients, indented 16.
 - A repeat on offer, not yet logged: dashed pill around "Add", text muted.
 - An estimated or generic food: a sun chip, "estimate" or "generic".
 
+The rows of Foods on Today keep their own shape (`docs/today-health.md`).
+
+### Meal molecule
+
+Three joined circles: protein top left (lime), carbs right (aqua), fat below (sun). A bigger circle means more grams. No letters inside. Every food and meal row has one. The whole-meal total has a large one.
+
+The sheets that build a meal or a recipe list each item as a molecule, its name and kcal, a grams field and a remove button, on one card with "Add ingredient" at the foot. A meal's total is an uneven aqua tint box: "The whole meal", the kcal in 28, then P, C and F.
+
 ### Set row
 
-A set is a row in the exercise's card, with the same dashed lines as a meal row. "Weight (lb)" or "Weight (kg)" and "Reps" label the columns above the first row.
+A set is a row in focus mode's card, parted by violet tint lines. "Weight (lb)" or "Weight (kg)" and "Reps" label the columns above the first row.
 
-- Left: "SET 1" in DM Mono 12.
+- Left: "Set 1" in DM Sans 16.
 - Middle: a weight field and a reps field. Typed values are ink. The planned reps sit in an empty field, muted.
 - Right: a round 44 check button.
 - Not done: dashed check button.
 - Done: lime check button with an ink tick.
 
+The day's set rows are in `docs/today-health.md`.
+
+### Workout done
+
+A finished workout in focus mode: "5 of 5 sets done." and the muscle fibres, then a lime cell. The cell has a 10px ink wall with white beads on it, uneven corners and a shadow 6 right and 7 down. In it: "Workout done", the sets and minutes, and a tick in a round white button shape.
+
+### Petri dish
+
+A double ring round one number. On Log weight it holds the weight typed, on pink tint with pink dots, and "Last 182.8 lb on Thursday" sits under it. With no number it is dashed, white, with a "?".
+
+### Empty screen
+
+No training program: a card with Tor dozing in a dashed petri dish, what is missing, and the one lime button. An empty full chart has the dozing Tor over its words.
+
+Tor with crossed eyes and a plaster is only on "mTOR did not open", under the wordmark. It says something is wrong.
+
+### Graph paper
+
+A very faint dot grid on the page ground, dots 18 apart. It is under every screen, and under the sheets except the plus sheet and the sheets of Today and Train. Sergio chose dots on every screen on Dec 25, 2026. The dots show only in the gaps: words and numbers sit on a card, or have the page colour behind them, never a dot.
+
 ### Chart
 
-On a card. No gridlines, only a 2px ink baseline and axis labels in DM Mono 12 muted. A target is a dashed ink line.
+On a card, over a faint violet tint grid, with a 2px ink baseline and axis labels in 14 muted. A target is a dashed ink line. A lab sticker names the card ("Fig. 1"): sun, 2px ink border, 4px corners, tilted 3 degrees, at the top left.
 
 - Trend: a 2px ink line. Daily body readings: pink dots with an ink edge.
-- Bars have an ink border. Eaten so far is aqua, a complete day lime, a past day still open sun, the part over target coral. A day ahead is empty, parted from the next by a dashed line.
+- Bars have an ink border and rounded corners. Eaten so far is aqua, a complete day lime, a past day still open sun, the part over target coral. A day ahead is empty, parted from the next by a dashed line.
 - Meters for protein, carbs and fat: card track, ink border, aqua fill, coral when over.
 - The value under a finger shows in a small card: ink border, corners 14, no shadow.
+- The ranges of the weight chart are a pill each. The chosen one is ink with white text.
 
 Colour is never the only sign: put the word or the number beside it.
 
 ### Sheet
 
-Rises from the bottom as a page-colour panel: ink border on the top and sides, top corners 20, no shadow. Behind it, ink at 60% opacity. A DM Mono 12 label, a Bricolage 28 title, and a round 44 close button at the top right. Padding 16. Fields are card colour with an ink border, corners 14, 48 high. The sheet's main button is full width at the end of its content.
+Rises from the bottom as a page-colour panel: ink border on the top and sides, top corners 20 (28 on graph paper), no shadow. Behind it, ink at 60% opacity. A DM Sans 16 label, a Bricolage 28 title, and a round 44 close button at the top right. Padding 16. Fields are card colour with an ink border, corners 14, 48 high. The sheet's main button is full width at the end of its content.
 
 ### Save bar
 
-The bar that says a change was not saved, or saved data could not be read. It sits at the top, above every screen and open sheet, until the problem is gone. Coral, ink border along the bottom, ink text in DM Sans 14, its two buttons in card colour. It is not a message: it has no close button and does not fade.
+The bar that says a change was not saved, or saved data could not be read. It sits at the top, above every screen and open sheet, until the problem is gone. Coral, ink border along the bottom, ink text in DM Sans 16, its two buttons in card colour. It is not a message: it has no close button and does not fade.
 
 A passing message ("Backup saved") is an ink pill with white text above the tabs, its Undo underlined.
 
@@ -176,3 +208,13 @@ A card-colour bar at the bottom with an ink border on top. Each tab is an icon (
 ### Gear count
 
 The gear carries a sun badge with the number of things to check, in 14 bold. Settings lists them under "Things to check".
+
+### Settings
+
+A back pill, the title, then what needs doing. Three groups of rows: "You", "Data in" and "Keep it safe". Each row has a round 44 icon (pink for Apple Health), its name, a second line and a chevron. The wordmark closes the page.
+
+### Wordmark and app icon
+
+The wordmark is "mTOR" in Bricolage Grotesque 800. The O is a lime cell with a ring of light dots on its ink edge and a violet nucleus, up and right of centre. It is at the foot of Settings, on "mTOR did not open" and in the website's top bar.
+
+The app icon is that cell alone on violet: `docs/look-culture/logo/mtor-app-icon-1024.png`. The iPhone app and the website use it. The watch app's icon is not changed.

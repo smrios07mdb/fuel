@@ -298,7 +298,7 @@ test('after the first visit, Foods and Train open with no network', async ({ bro
       await Promise.all(all.map(f => f.load().catch(() => {})));
       return all.map(f => `${f.family.replaceAll('"', '')} ${f.weight} ${f.status}`).sort();
     });
-    expect(faces).toEqual(['Bricolage Grotesque 800 loaded', 'DM Mono 400 loaded', 'DM Mono 500 loaded',
+    expect(faces).toEqual(['Bricolage Grotesque 800 loaded',
       'DM Sans 400 loaded', 'DM Sans 500 loaded', 'DM Sans 700 loaded']);
     expect(errors, 'errors in the page').toEqual([]);
     // and there really is no network: a file that was never kept cannot be had
