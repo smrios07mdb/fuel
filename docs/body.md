@@ -12,7 +12,7 @@ The look is Riptide: `docs/look.md` on the phone and `docs/watch-look.md` on the
 - The cell on Today holds three numbers. The Body age number is 64 px, and the widgets have number sizes of their own.
 - The widgets follow the phone's light or dark setting. The rest of the phone is light only.
 - On a dark face, the ATP and Load dial tracks in the face parts are #221A47. The kcal left gauge keeps #2A2A2E from `docs/watch-look.md`.
-- The round ATP face part is Tor in the band colour, with no ring and no track (see "Watch"). It is the one face part drawn in the cell look of `docs/look-culture.md`.
+- ATP is Tor in the band colour on every screen, with no ring and no track. Sergio chose this for the round face part on Dec 24, 2026, and for every screen on Dec 25 ("Use Tor everywhere"). `docs/today-health.md`, "Tor is the ATP score", has the rules. Outside the round part it is not built yet. Where a picture here has an ATP circle, Tor replaces it.
 
 **The second score is shown as "ATP" on every screen.** "Ready" in older briefs and pictures means ATP. The data, `scores.json` and the code keep the name `ready`. Sergio chose the name on Dec 24, 2026. The watch, its face parts and the iPhone widgets use it too, and VoiceOver there says "ATP, 72 of 100, Go".
 
@@ -223,7 +223,7 @@ Once Apple Health is connected, Sergio never has to tap a button for it. "Read n
 - Resting heart rate is marked when it is Apple's value for the day, in Health today, on ATP opened and in the 30 day table.
 - The chips on ATP opened are points against a night where every reading is usual, which scores 68. Each reading gets its share of the way from there, so they add up to ATP less 68. They do not add up to the difference from Sergio's usual ATP, and the card says which it is.
 - On ATP opened, "your usual" is the weighted one ATP is judged by. So it can differ a little from the usual on Today, which is the plain mean of 30 days. The normal range is from the lower to the upper quarter of the 30 days before.
-- A warning shows on Today and on ATP opened. The trend shows on ATP opened, and the ATP circle says it to VoiceOver.
+- A warning shows on Today and on ATP opened. The trend shows on ATP opened, and Tor on Today says it to VoiceOver.
 - A usual needs 7 nights. VO2 max and weight are not taken daily, so 2 readings make their usual.
 - A difference of nothing as shown is "same". So is breathing within 0.15 a minute.
 - Steps, burn and active calories are kept by the hour. The same time of day is the time of the last read of Apple Health. Burn is what Health holds, active and resting, not the calibrated figure on Progress. Active calories by the hour are for the shared file of Apple's scores: they say how many there were when a score was saved.
@@ -279,8 +279,8 @@ Apple's Readiness runs from 0 to 10, and apps cannot read it. So Sergio copies i
 ## Colours and chips
 
 - Pink is a body reading, as in `docs/look.md`: the Sleep and Load dials, Load bars, the normal range on a bar.
-- A dial is a ring with an ink edge: track violet tint, fill pink or the ATP band colour, the number inside in Bricolage.
-- The three dials sit in the violet cell on Today. Under them, one message says what to do (`docs/today-health.md`, "The message").
+- A dial is a ring with an ink edge: track violet tint, fill pink, the number inside in Bricolage. Sleep and Load are dials. ATP is Tor.
+- The two dials sit in the violet cell on Today, with Tor between them. Under them, one message says what to do (`docs/today-health.md`, "The message").
 - Today's aim for Load is a lime bracket outside the Load ring, with "aim 11.5 to 14.5" under it. With under 7 days of Load there is neither.
 - Every reading shows today's value with its unit, and a chip with an arrow and words: "4 above usual", "3 below usual" or "Same as usual". The chip is lime when the change is good, sun when it is worth a look, card colour when it means nothing either way (burn, weight).
 - "Usual" is the mean of the 30 days before today. Steps and burn grow through the day. Until the day is over, their usual is the mean of what each of those days had reached by the same time of day. The chip uses that figure. A day that is over uses full days.
@@ -293,9 +293,9 @@ Apple's Readiness runs from 0 to 10, and apps cannot read it. So Sergio copies i
 - Health today: heart rate variability, resting heart rate, breathing rate, sleep on time, steps, burn, as cells two across. Edit lets Sergio choose and order them. The others on offer: wrist temperature, VO2 max, weight, hours of sleep.
 - The day arrows move one day at a time.
 
-**ATP, opened** comes from a tap on the ATP dial, or the "How ATP is worked out" row. Beside the dial it says the 7 night trend. Each of the four readings in ATP has a bar: a pink band for the normal range (the middle half of the last 30 days), a filled triangle above for last night, an open triangle below for usual, and a chip with the points it added or took. Then Today, with the Load range and what the day's mTOR workout brought, and Tonight, with the bedtime for the hours needed.
+**ATP, opened** comes from a tap on Tor, or the "How ATP is worked out" row. Tor is at the top. Beside Tor it says the 7 night trend. Each of the four readings in ATP has a bar: a pink band for the normal range (the middle half of the last 30 days), a filled triangle above for last night, an open triangle below for usual, and a chip with the points it added or took. Then Today, with the Load range and what the day's mTOR workout brought, and Tonight, with the bedtime for the hours needed.
 
-**The week** has Week, Month and 6 months. ATP is a row of dots in band colours joined by an ink line; Load is pink bars under it; days with an mTOR workout say LIFT. The card's title states the finding in one sentence.
+**The week** has Week, Month and 6 months. ATP is a row of marks in band colours joined by an ink line: a small Tor a day in Week, dots in Month and 6 months; Load is pink bars under it; days with an mTOR workout say LIFT. The card's title states the finding in one sentence.
 
 **What helps, what hurts** compares days with a habit against days without it, over the last 30 days. The habits come from mTOR's own log: protein target hit, kcal under or over a line, time of the last meal, sets by muscle group, steps, bedtime. The outcome is ATP the next morning or Sleep that night. A line shows only with 5 days or more on each side and a gap of 4 points or more, and it always shows both day counts. It is a pattern, not proof; the note under the list says where it comes from.
 
@@ -316,7 +316,7 @@ Sixteen icons, each a piece of cell biology, as a nod to mTOR. They sit in a rou
 | Steps | kinesin footprints |
 | Sleep on time | a petri dish with clock hands |
 | Burn | an ATP spark |
-| ATP | the mTOR switch, on |
+| ATP | Tor, awake |
 | Load | a muscle fibre, striped |
 | Body age | a slim DNA twist with lime end caps |
 | Wrist temperature | a test tube as a thermometer |
@@ -329,8 +329,13 @@ The Eaten icon colours protein lime, carbs aqua and fat sun, as the Riptide Cult
 One size, the Ultra, as in `docs/watch-look.md`, in Black and Light.
 
 - The phone works out the scores and sends them in the pack. The watch does not read Apple Health for them. The live ATP is the one exception ("ATP through the day" above): the watch works it out from its own Apple Health, because the iPhone may be away. Change `docs/watch-sync.md` first.
-- The Body screen (`docs/today-health.md`, "Watch"): Load in a large circle with today's aim as a lime bracket outside it, Sleep and ATP beside it, and "Load 1.2. Aim 6 to 8." under them. No aim, no bracket and no aim words. Then a block in the ATP band colour with the band word and the 7 night trend ("7-day HRV down"), then heart rate variability and resting heart rate, which the screen scrolls to. The block gives the Load range only when the line above does not. The number, the block's colour and its word are the morning ATP's. While there is a live number, the block has one more line: "This morning 72, now 58". A warning, ink on sun, sits right under the Load words, above the block, so it shows as the screen opens: "Wrist temp up". Text is 14 points or more. The block is lime for Go, sun for Ease off and coral for Rest. In Black and in Light, its band word is ink and its Load range is ink on colour (#2B2547). Light adds a 2 point ink border.
-- Face parts: ATP in a circle, Load in a circle, Load in a corner, one line ("ATP 72, Go · LOAD 12.6", then "ATP 72, Go" where that does not fit, and "ATP 72 · LOAD 12.6" last), and a rectangle with the ATP dial, the band word and the Load range. The one line is plain text in every band, white on a dark face and ink on a light face: the system draws it in one colour. On a dark face, the rectangle's band word is in the band colour: lime for Go, sun for Ease off, coral for Rest. On a light face it is ink, because those colours cannot be read as text there. The circle, the rectangle and the one line show the live ATP and its band. The Load range in the rectangle stays the morning's, as it is the aim for the whole day. Once the live band is another one, it says so: "Morning aim 11.5 to 14.5". The rectangle also serves the Smart Stack. They sit beside the kcal left part in `docs/watch-look.md`.
+- The Body screen ([picture](tor-everywhere/7-watch.png)): Sleep, Tor and Load in one row, each 60 wide with its name under it. Load has today's aim as a lime bracket outside its ring. Under them "Load 1.2. Aim 6 to 8." No aim, no bracket and no aim words. Then a block in the ATP band colour with the band word and the 7 night trend ("7-day HRV down"), then heart rate variability and resting heart rate, which the screen scrolls to. The block gives the Load range only when the line above does not. The block is lime for Go, sun for Ease off and coral for Rest. In Black and in Light, its band word is ink and its Load range is ink on colour (#2B2547). Light adds a 2 point ink border.
+  - **Tor shows the live ATP and its band, as on the watch face.** The block's word and colour are the live band's too, so the two never differ. While there is a live number, the block has one more line with the morning one: "This morning 72". Without one, Tor and the block show the morning ATP and that line is not there.
+  - The Load aim stays the morning's. Once the live band is another one, the line says so: "Load 14.1. Morning aim 11.5 to 14.5."
+  - In Light, Tor has a 2 point ink line. In Black there is none. An old score and none look as on the round face part, in Light on white with an ink line. Tor does not flex on the watch.
+  - A warning, ink on sun, sits right under the Load words, above the block, so it shows as the screen opens: "Wrist temp up". Text is 14 points or more.
+  - Built on Dec 25, 2026, and to be replaced by this: a large Load circle with Sleep and the morning ATP as text beside it, and "This morning 72, now 58" in a block of the morning band.
+- Face parts: ATP in a circle, Load in a circle, Load in a corner, one line ("ATP 72, Go · LOAD 12.6", then "ATP 72, Go" where that does not fit, and "ATP 72 · LOAD 12.6" last), and a rectangle with Tor, the band word and the Load range. The one line is plain text in every band, white on a dark face and ink on a light face: the system draws it in one colour. On a dark face, the rectangle's band word is in the band colour: lime for Go, sun for Ease off, coral for Rest. On a light face it is ink, because those colours cannot be read as text there. The circle, the rectangle and the one line show the live ATP and its band. The Load range in the rectangle stays the morning's, as it is the aim for the whole day. Once the live band is another one, it says so: "Morning aim 11.5 to 14.5". The rectangle also serves the Smart Stack. They sit beside the kcal left part in `docs/watch-look.md`.
 - The round ATP part is Tor. ATP is the new name of the Ready score, from Dec 24, 2026. Sergio chose Tor that day, after seeing the ring on his wrist: its dark violet track showed as a bright band wider than the score, and nothing said whose number it was. Column "B. Tor" in `docs/body/ready-face/2-every-state.png` is the design, `1-on-your-face.png` shows it among busy neighbours, and `tor` in `docs/body/ready-face/source/gen.py` holds the shapes, drawn in a box of 56. The other columns are the versions he did not choose.
   - The part is about 40 points wide on his face, so the number, the colour and the shape carry it. Small words there cannot be read, so it has none.
   - Tor's body is a soft blob that fills the circle (`blob`), in the band colour: lime for Go, sun for Ease off, coral for Rest. There is no ring, no track and no edge.
@@ -340,7 +345,7 @@ One size, the Ultra, as in `docs/watch-look.md`, in Black and Light.
   - No score: the same body with a dashed line, two dashes for the number, eyes shut.
   - On a face set to one colour: the body takes the face's colour at 36% (22% for an old score or none) and the eyes and number are white. The band colour is lost there, as it is for every part.
   - VoiceOver says "ATP, 72 of 100, Go" here, as the other sizes of the part do. Tapping it opens the same place as before.
-  - The rectangle, the one line and the Load corner keep their look until Sergio asks.
+  - The rectangle, which is also the Smart Stack card, has the same Tor, 44 wide, in place of its dial ([picture](tor-everywhere/8-watch-face.png)). On a light card Tor has a 2 point ink line. An old score, none, and one colour look as on the round part. The one line and the Load corner keep their look.
 - The round Load part has three looks, and shows a different one each day. Sergio asked for this on Dec 24, 2026: he liked all three, and will choose one after wearing them. Columns C, D and E in `docs/body/load-face/2-every-state.png` are the designs, `1-on-your-face.png` shows each beside Tor, and `stack`, `pulse` and `bundle` in `docs/body/load-face/source/gen.py` hold the shapes, drawn in a box of 56. The column "Today" is the ring they replace. Every look is from biology, as Tor is; Sergio turned down a barbell for that reason.
   - The looks change at midnight, in this order: the muscle, the pulse, the bundle. The day's look is the number of days since Jan 1, 2026 divided by 3: a remainder of 0 is the muscle, 1 the pulse, 2 the bundle. The rule lives in FuelCore with tests.
   - The watch's Settings page gets a row "Load look": Change daily (the start), The muscle, The pulse, The bundle. Once Sergio chooses one, that becomes the start and the row can go.

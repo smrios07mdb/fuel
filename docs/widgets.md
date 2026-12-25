@@ -6,7 +6,13 @@ His words, the same morning, on the plain widgets in `docs/body/iphone-widgets.p
 
 This file replaces the "iPhone widgets" section of `docs/body.md` and its picture. The scores, the bands and how they are worked out still come from `docs/body.md` and the shared core. Every number in the pictures is made up.
 
-`docs/widgets/source/gen.py` draws every picture and holds the exact sizes, colours and SVG paths. Read it before you build a piece. Tor, the score circle and the icons come from `docs/today-health/source/gen.py`.
+**Tor shows ATP in every widget, in place of the ATP circle.** Sergio chose this on Dec 25, 2026 ("Use Tor everywhere"). `docs/today-health.md`, "Tor is the ATP score", has the rules, and `tor` in `docs/tor-everywhere/source/gen.py` the shapes. It is not built yet. For ATP and Tor the two pictures below win over the older ones.
+
+![The widgets with Tor](tor-everywhere/5-widgets.png)
+
+![Ease off and Rest](tor-everywhere/6-widget-states.png)
+
+`docs/widgets/source/gen.py` draws every older picture and holds the exact sizes, colours and SVG paths. Read it before you build a piece. The score circles and the icons come from `docs/today-health/source/gen.py`.
 
 | Picture | What it shows |
 | --- | --- |
@@ -20,20 +26,20 @@ This file replaces the "iPhone widgets" section of `docs/body.md` and its pictur
 
 1. Violet ground (`#5B2EFF`), a 2 px ink line at the edge, and a wobbly dotted white line 6 px inside it: the membrane. iOS cuts the widget's outer shape, so the edge itself stays plain and the wobble is the dotted line.
 2. Faint cell insides behind the numbers, in darker violet only (`organelles` in the source): a mitochondrion, a few vesicles, one strand. They never sit under text.
-3. Tor, once per widget. Rest wins: on Rest, Tor is asleep whatever the Load. On Go or Ease off, Tor is awake, and flexes once Load is inside today's aim.
-4. The band as a tilted lab sticker: GO lime, EASE OFF yellow, REST coral. The score circle takes the same colour. The band comes from the shared core, never a cutoff of the widget's own.
+3. Tor, once per widget, with the ATP number inside. The small Tor over the circle or beside the line goes. Rest wins: on Rest, Tor's eyes are shut whatever the Load. On Go or Ease off, Tor flexes once Load is inside today's aim, except on the small widget and the lock screen, which have no room for arms.
+4. The band as a tilted lab sticker: GO lime, EASE OFF yellow, REST coral. Tor takes the same colour. The band comes from the shared core, never a cutoff of the widget's own.
 5. Each reading has its cell biology icon from `ICONS`, on its tint, 28 to 30 px.
 
 ## The widgets
 
 | Widget | Size | Holds |
 | --- | --- | --- |
-| A. Body | Medium | ATP circle in the middle on a lighter blob (the nucleus), Tor peeking over it, sticker under it. Left: Sleep, HRV. Right: Load with today's aim on its own line under it, Burn. List this one first. |
+| A. Body | Medium | Tor in the middle, 106 wide, on a lighter blob (the nucleus), sticker on the foot. Left: Sleep, HRV. Right: Load with today's aim on its own line under it, Burn. List this one first. |
 | B. Body and food | Medium | The same, with Sleep and Load on the left and kcal left and protein left on the right. |
-| Large | Large | The cell on top: Sleep, ATP and Load circles (Load on 0 to 21 with the lime aim bracket, and the aim under its name), one short line from Tor, the sticker. Under it, on dotted paper, four health cells: HRV, resting heart rate, breathing, burn, each with an up, down or same chip against usual. |
-| ATP | Small | ATP circle top left. Beside it, Tor with the sticker under, neither on the circle; EASE OFF takes two lines. Below, "ATP", Load, and the aim on its own line. |
+| Large | Large | The cell on top: the Sleep circle, Tor 76 wide, the Load circle (0 to 21 with the lime aim bracket, and the aim under its name), one short line, the sticker. Under it, on dotted paper, four health cells: HRV, resting heart rate, breathing, burn, each with an up, down or same chip against usual. |
+| ATP | Small | Tor top left, 86 wide. The sticker beside, not on Tor; EASE OFF takes two lines. Below, "ATP", Load, and the aim on its own line. |
 | Food left | Small | Dotted paper ground. Kcal left over the striped mitochondrion bar, protein left over the bead chain. |
-| Lock screen | Line, box, circle | iOS draws these in one colour. Line: "ATP 72, Go · Load 4.2". Box: Tor as a line drawing beside four 14 px lines: "ATP 48", "Ease off", "Load 4.2", "aim 10.5–12.5". Circle: the ATP ring and number. |
+| Lock screen | Line, box, circle | iOS draws these in one colour. Line: "ATP 72, Go · Load 4.2". Box: Tor with the number, 56 wide, beside three 14 px lines: "ATP, Ease off", "Load 4.2", "aim 10.5–12.5". Circle: Tor with the number. In one colour Tor's body is that colour at 36%, with white eyes and number, so the eyes carry Go, Ease off or Rest. |
 
 A tap opens Today. Food left opens Foods.
 
@@ -44,7 +50,7 @@ A tap opens Today. Food left opens Foods.
 - Draw each size to fit the smallest iPhone that runs iOS 18, then let larger phones add space. There the small widget is 148 × 148 pt, the medium 321 × 148 and the lock box 153 × 68. The small medium uses 9 × 12 pt padding, 28 px icons and a narrower middle column (`.M.c` in the source). The large widget was drawn only at 364 × 382, not at its smallest, 321 × 324.
 - Widgets are still pictures. Tor and the sticker change when the numbers change; nothing moves by itself. Do not promise or fake animation.
 - Sizes: readings 22 px or more; labels, units and the aim 14; nothing under 14. The lock box is all 14. This is the one place a label may be 14: `docs/today-health.md` rule 1 holds everywhere else.
-- No score yet, or an old one: the circle is dim with no band colour, no sticker, Tor asleep, and the words "Open mTOR".
+- No score yet, or an old one: Tor is a dashed outline, asleep, with two dashes, no band colour and no sticker, and the words "Open mTOR". On the lock screen the outline is the body at 22%, and VoiceOver says "Open mTOR".
 - Food on a new day, before the app has saved anything for it: show the day's full target as left, as the watch does, never yesterday's amount. Use the rest day target unless the day is already a training day. With no saved targets, show "Open mTOR".
 - Over the kcal target: the amount over, with "over" in place of "left" ("120 over", "120 kcal over"), never a minus sign. The Food left bar is full, in coral.
 - Protein target met: "Met" in place of the grams on the medium widget, "Protein met" on Food left, with every bead filled.
@@ -60,5 +66,5 @@ A tap opens Today. Food left opens Foods.
 | Mitochondrion bar | empty part `#221A47`, border `#4B4180`; the aqua stripes stay |
 | Bead chain | line `#8C84B8`; filled beads stay lime; empty beads fill `#221A47` with a dashed `#8C84B8` edge |
 | Icon tiles | unchanged |
-- iOS can also show Home Screen widgets tinted or clear, in one colour. Check each widget there: readings and the circle must stay readable, and the organelles may be dropped. This was not drawn.
+- iOS can also show Home Screen widgets tinted or clear, in one colour. Check each widget there: readings and Tor must stay readable, and the organelles may be dropped. This was not drawn.
 - The line widget above the clock is plain text; iOS styles it.
