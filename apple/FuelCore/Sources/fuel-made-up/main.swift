@@ -139,7 +139,10 @@ func scores(_ folder: URL) throws -> [String: Shown] {
     let calendar = HealthDays.calendar()
     let day = try BodyScreen.reply(
         folder: folder.appending(path: "phone"), day: Day.name(.now), calendar: calendar)
-    let face = BodyFace(try WatchStore(folder: folder.appending(path: "watch"), readOnly: true).pack?.body, at: .now)
+    // As BodyPage in the watch app draws it: the live ATP, here with nothing read from Health since the pack came.
+    let body = try WatchStore(folder: folder.appending(path: "watch"), readOnly: true).pack?.body
+    let live = LiveReady(body, nil, settings: try ScoreSettings.bundled(), calendar: calendar)
+    let face = BodyFace(body, live: live, at: .now)
     guard let sleep = day.sleep, let ready = day.ready, let load = day.load, let band = day.band, face.band != nil,
         ![face.sleep, face.ready, face.load].contains(where: { $0 == .unknown || $0.old })
     else { throw Refused(text: "the made-up data has no scores for today") }
