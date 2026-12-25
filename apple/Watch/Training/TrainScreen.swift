@@ -45,7 +45,7 @@ struct TrainScreen: View {
             started ? training.lines(exercise).count(where: \.done) : watch.done(exercise, in: workout).count
         }
         return VStack(alignment: .leading, spacing: 0) {
-            TopRow(label: "TODAY")
+            TopRow(label: "Today")
             heading(workout, done: sets.reduce(0, +), waiting: waiting)
                 .padding(.horizontal, 16)
             // Not under a workout: the crown there is the workout's own.
@@ -86,18 +86,30 @@ struct TrainScreen: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 5)
             Text(about(workout, done: done))
-                .font(Type.sans(12)).foregroundStyle(look.muted)
-                .lineLimit(1).minimumScaleFactor(0.8)
-                .frame(height: 15).padding(.top, 1)
+                .font(Type.sans(16)).foregroundStyle(look.muted)
+                .lineLimit(1).minimumScaleFactor(0.875)
+                .frame(height: 20).padding(.top, 1)
             if waiting > 0 {
-                HStack(spacing: 5) {
-                    Chip(words: "NOT SYNCED YET", fill: .sun)
-                    Text(waiting == 1 ? "1 workout" : "\(waiting) workouts")
-                        .font(Type.sans(11)).foregroundStyle(look.muted).lineLimit(1)
+                let chip = Chip(words: "Not synced yet", fill: .sun)
+                let count = Text(waiting == 1 ? "1 workout" : "\(waiting) workouts")
+                    .font(Type.sans(14)).foregroundStyle(look.muted)
+                // Beside the chip, or under it where there is no room.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 5) {
+                        chip
+                        count.fixedSize()
+                    }
+                    VStack(alignment: .leading, spacing: 1) {
+                        chip
+                        count.lineLimit(1)
+                    }
                 }
-                .frame(height: 16).padding(.top, 5)
+                // A little wider than the words above, which is what it takes to stay on one line.
+                .padding(.horizontal, -3).padding(.top, 4)
             }
-            DashedLine().padding(.top, 5)
+            SetBars(states: blocks(workout, done: done))
+                .padding(.horizontal, 1).padding(.top, 5)
+            RowLine().padding(.top, 6)
         }
     }
 
@@ -105,19 +117,19 @@ struct TrainScreen: View {
         ScrollView {
             VStack(spacing: 0) {
                 ForEach(Array(workout.exercises.enumerated()), id: \.element.slot) { index, exercise in
-                    // The row is 25 high or as high as its name.
+                    // The row is 27 high or as high as its name.
                     ZStack {
-                        Color.clear.frame(height: 25)
+                        Color.clear.frame(height: 27)
                         HStack(spacing: 6) {
-                            Text(exercise.name).font(Type.sans(12, .medium)).foregroundStyle(look.text)
+                            Text(exercise.name).font(Type.sans(16, .bold)).foregroundStyle(look.text)
                                 .lineLimit(2).fixedSize(horizontal: false, vertical: true)
                             Spacer(minLength: 0)
-                            Text(state(exercise, done: sets[index], in: workout, training)).label()
+                            Text(state(exercise, done: sets[index], in: workout, training)).font(Type.sans(14))
                                 .foregroundStyle(look.muted).lineLimit(1).fixedSize()
                         }
                         .padding(.vertical, 2)
                     }
-                    DashedLine()
+                    RowLine()
                 }
             }
             .padding(.horizontal, 16)
@@ -128,6 +140,12 @@ struct TrainScreen: View {
         .fadedFoot(22)
         // Another day starts at its first exercise.
         .id([workout.cycle, workout.day])
+    }
+
+    /// One block a set of the whole workout, the done ones first.
+    private func blocks(_ workout: Pack.Workout, done: Int) -> [SetBars.State] {
+        let total = workout.exercises.reduce(0) { $0 + $1.sets }
+        return (0..<total).map { $0 < done ? .done : .open }
     }
 
     private func about(_ workout: Pack.Workout, done: Int) -> String {
@@ -158,7 +176,7 @@ private struct DaysScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TopRow(label: "OTHER DAY")
+            TopRow(label: "Other day")
             ScrollView {
                 VStack(spacing: 0) {
                     ForEach(training.days, id: \.position) { day in
@@ -167,20 +185,20 @@ private struct DaysScreen: View {
                         } label: {
                             HStack(spacing: 6) {
                                 VStack(alignment: .leading, spacing: 0) {
-                                    Text(day.name).font(Type.sans(13, .medium)).foregroundStyle(look.text)
-                                    Text(day.cycleName).font(Type.sans(10)).foregroundStyle(look.muted)
+                                    Text(day.name).font(Type.sans(16, .bold)).foregroundStyle(look.text)
+                                    Text(day.cycleName).font(Type.sans(14)).foregroundStyle(look.muted)
                                 }
                                 Spacer(minLength: 0)
-                                Text("\(done(day))/\(day.exercises.reduce(0) { $0 + $1.sets })").label()
+                                Text("\(done(day))/\(day.exercises.reduce(0) { $0 + $1.sets })").font(Type.sans(14))
                                     .foregroundStyle(look.muted)
                             }
                             .lineLimit(1)
                             .padding(.horizontal, 7)
-                            .frame(height: 44)
+                            .frame(height: 46)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        DashedLine()
+                        RowLine()
                     }
                     Button("Back") { pick(nil) }.buttonStyle(PillStyle()).padding(.top, 12)
                 }

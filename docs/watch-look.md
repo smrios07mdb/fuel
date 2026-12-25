@@ -8,9 +8,65 @@ Screens 4 to 7, the phone-away screens and the other workout screens are the des
 
 The watch has two looks, Black and Light, with a switch on the Settings screen. Build both until Sergio picks one.
 
+## The biology look
+
+The watch app has the biology look of `docs/look-culture-screens.md`, with the changes of `docs/today-health.md`. Where this part differs from the rest of this file, or from `docs/watch-flows.md` on a font, a row line or the rest ring, this part is what the app does. The words table and the buttons below still hold.
+
+The pictures here were drawn from the app's own views on a Mac, at 211 × 257, with made-up data. They are not from a simulator or a watch. The time at the top right is drawn in place of the system's.
+
+| Screen | Black | Light |
+| --- | --- | --- |
+| Food | ![Food, black](look-culture/built/watch/food-black.png) | ![Food, light](look-culture/built/watch/food-light.png) |
+| Food, scrolled | ![Food scrolled, black](look-culture/built/watch/food-scrolled-black.png) | ![Food scrolled, light](look-culture/built/watch/food-scrolled-light.png) |
+| Meal logged | ![Meal logged, black](look-culture/built/watch/food-logged-black.png) | ![Meal logged, light](look-culture/built/watch/food-logged-light.png) |
+| Log weight | ![Log weight, black](look-culture/built/watch/weight-black.png) | ![Log weight, light](look-culture/built/watch/weight-light.png) |
+| Today's workout | ![Today, black](look-culture/built/watch/today-black.png) | ![Today, light](look-culture/built/watch/today-light.png) |
+| One exercise | ![Set, black](look-culture/built/watch/set-black.png) | ![Set, light](look-culture/built/watch/set-light.png) |
+| One exercise, with a note | ![Set with a note, black](look-culture/built/watch/set-note-black.png) | ![Set with a note, light](look-culture/built/watch/set-note-light.png) |
+| Warm-up | ![Warm-up, black](look-culture/built/watch/set-warmup-black.png) | ![Warm-up, light](look-culture/built/watch/set-warmup-light.png) |
+| Rest after a set | ![Rest with Change, black](look-culture/built/watch/rest-change-black.png) | ![Rest with Change, light](look-culture/built/watch/rest-change-light.png) |
+| Rest with no set to change | ![Rest, black](look-culture/built/watch/rest-black.png) | ![Rest, light](look-culture/built/watch/rest-light.png) |
+| Rest over (lime in both looks) | ![Rest over](look-culture/built/watch/go.png) | the same |
+| Wrist down (black in both looks) | ![Wrist down](look-culture/built/watch/wrist-down.png) | the same |
+| Finish workout | ![Done, black](look-culture/built/watch/done-black.png) | ![Done, light](look-culture/built/watch/done-light.png) |
+| No program yet | ![No program yet, black](look-culture/built/watch/no-program-black.png) | ![No program yet, light](look-culture/built/watch/no-program-light.png) |
+| End workout? | ![End workout, black](look-culture/built/watch/end-black.png) | ![End workout, light](look-culture/built/watch/end-light.png) |
+| Don't save | ![Don't save, black](look-culture/built/watch/dont-save-black.png) | ![Don't save, light](look-culture/built/watch/dont-save-light.png) |
+| Workout screen | ![Workout, black](look-culture/built/watch/workout-black.png) | ![Workout, light](look-culture/built/watch/workout-light.png) |
+| Workout screen, one opened | ![Opened, black](look-culture/built/watch/workout-open-black.png) | ![Opened, light](look-culture/built/watch/workout-open-light.png) |
+| Other day | ![Other day, black](look-culture/built/watch/other-day-black.png) | ![Other day, light](look-culture/built/watch/other-day-light.png) |
+| Swap | ![Swap, black](look-culture/built/watch/swap-black.png) | ![Swap, light](look-culture/built/watch/swap-light.png) |
+| Notes | ![Notes, black](look-culture/built/watch/notes-black.png) | ![Notes, light](look-culture/built/watch/notes-light.png) |
+| Settings | ![Settings, black](look-culture/built/watch/settings-black.png) | ![Settings, light](look-culture/built/watch/settings-light.png) |
+
+### The pieces
+
+| Piece | What it is |
+| --- | --- |
+| Cell ring | On Food, in place of the violet block. 146 across, stroke 10: violet for what is left, aqua for eaten kcal, with dots in the screen's colour on it. Inside: kcal left or over (27), then protein left or over (20; lime on black, ink on Light). |
+| Meal molecule | 26 across, on each meal row: protein lime at top left, carbs aqua at right, fat sun below. A bigger circle means more grams. |
+| Protein chain | On Meal logged: a bead for each 10 g of the protein target, lime when eaten, violet when not. |
+| Petri dish | The weight box, 124 across: a lime ring in Black, lime fill in Light, with the crown's bar beside it. |
+| Muscle fibre | In place of the set bars, one block a set: lime with ink stripes when done, solid for the set on screen, dashed to do. 10 high, 8 where the set screen is short of room. Today's workout and Done show one for every set of the workout. |
+| Rest dots | Seven dots round the time, in place of the ring, filled aqua as the rest runs: a circle, or an oval where the "Change" line leaves less height. "Recharging." stands before the next set. Seven filled dots sit under "Go". |
+| Tor | Asleep beside "No program yet". Tor is on no other screen of the watch app. |
+| App icon | The cell of `docs/look-culture/logo/`. |
+
+The lamp round the tick, the signal lines and the switch are not built (`docs/today-health.md`). Nothing moves by itself.
+
+### Reading rules
+
+`docs/today-health.md`, "Reading rules", on every watch screen:
+
+- Words are 14 or more. Names and sentences are 16, names in bold. Units, chips, second lines and labels are 14. Buttons stay 15.
+- Normal case, in DM Sans. The words table below writes some words in capitals: they are the approved words, not their case.
+- The top row is DM Sans 700 14, in the text colour. The time keeps its size.
+- A light solid line sits between rows: violet tint in Light, the line colour in Black. A dashed line means not done yet, and the outline of the "Change" line.
+- Done tiles are 40 high on Done, so that the fibre blocks and both lines fit, and 52 on "End workout?".
+
 ## Pictures
 
-Every screen is in `docs/watch/` as `NAME-LOOK.png`, where look is `black` or `light`. They are drawn at 2x.
+The first approved pictures, from before the biology look. Every screen is in `docs/watch/` as `NAME-LOOK.png`, where look is `black` or `light`. They are drawn at 2x.
 
 | Screen | Black | Light |
 | --- | --- | --- |
@@ -61,14 +117,14 @@ The bottom edge runs from the foot of the screen to the lowest button. The Light
 | Name | Hex | Use |
 | --- | --- | --- |
 | lime | #C6F432 | the next step, done, the focused box |
-| violet | #5B2EFF | the rest ring, and the block that holds kcal left and protein left |
-| aqua | #3DDBCB | eaten: the meters in the violet block and the watch face gauge |
+| violet | #5B2EFF | what is left, on the cell ring; protein still to eat, on the chain |
+| aqua | #3DDBCB | eaten: the cell ring and the watch face gauge; the rest dots |
 | pink | #FF9BDD | body: heart rate chip, avg bpm, kcal burned, the LAST weight chip |
 | sun | #FFC736 | not synced |
 | ink | #14102B | text on every colour above except violet |
 | ink on colour | #2B2547 | small labels on lime and pink |
 | white | #FFFFFF | text on violet and on ink |
-| violet tint | #E4DAFF | the empty part of a meter; the rest ring's track in Light |
+| violet tint | #E4DAFF | the line between rows in Light; Tor asleep |
 | dim | #8C84B8 | all text on the wrist-down screen; in Black, the dashed outline of anything still to do |
 
 Black look:
@@ -76,8 +132,8 @@ Black look:
 | Name | Hex | Use |
 | --- | --- | --- |
 | ground | #000000 | the screen |
-| card | #221A47 | boxes, tiles, plain buttons, the rest ring's track |
-| line | #4B4180 | 1 pt card borders, 1 pt dashed row lines |
+| card | #221A47 | boxes, tiles, plain buttons |
+| line | #4B4180 | 1 pt card borders, 1 pt row lines |
 | text | #FFFFFF | text on ground and card |
 | muted | #C3BCE0 | second lines and labels |
 
@@ -87,18 +143,18 @@ Light look:
 | --- | --- | --- |
 | ground | #FBF7FF | the screen |
 | card | #FFFFFF | boxes, tiles, plain buttons |
-| ink | #14102B | text, 2 pt borders, 1 pt dashed row lines, the hard shadow (2 right, 2 down, no blur) on buttons, the focused box and the violet block |
+| ink | #14102B | text, 2 pt borders, the hard shadow (2 right, 2 down, no blur) on buttons, the focused box and the weight dish |
 | muted | #4A4563 | second lines and labels |
 
 The focused box, the one the crown changes: Black gives it a lime border, Light fills it lime. A small bar on its right edge shows the crown is tied to it: lime in Black, ink in Light.
 
 Border widths: build each screen as its picture shows it. The focused border is 2 pt on the set screens and 3 pt on Log weight. `docs/watch-design.md` writes the set screen's as 4 pt, which is its width in picture pixels. In Light, the workout pictures draw tile and box borders 1 pt and the new pictures 2 pt.
 
-Set bars, one per set, and the circles in the exercise list show where you are:
+Fibre blocks, one per set, and the circles in the exercise list show where you are:
 
-| State | Black | Light | Set bar | List circle |
+| State | Black | Light | Fibre block | List circle |
 | --- | --- | --- | --- | --- |
-| done | lime | lime with an ink edge | filled | filled, with a tick |
+| done | lime | lime with an ink edge | striped | filled, with a tick |
 | current | white | ink | filled | ring with a dot |
 | to do | dim | ink | dashed outline, empty | dashed outline, empty |
 
@@ -106,23 +162,21 @@ The Rest over screen is full lime in both looks, with an ink button and white te
 
 ## Type
 
-Bricolage Grotesque 800, letter spacing -0.02em: titles and numbers. DM Sans: text and buttons. DM Mono: labels and chips, in capitals, letter spacing 0.04em.
+Bricolage Grotesque 800, letter spacing -0.02em: titles and numbers. DM Sans: text, buttons, labels and chips. DM Mono: only the time in Light, and the watch face parts.
 
 The workout sizes marked "about" are measured from the approved pictures.
 
-The set screen, the note screen and the Body screen follow the reading rules in `docs/today-health.md`: their words are 14 or more, and the top label and heart rate are DM Sans 700 14, the label in normal case. The time at top right keeps its size, as on every screen. The other screens are as below.
+Every screen of the watch app follows the reading rules above. The sizes of titles and numbers:
 
 | Part | Size |
 | --- | --- |
-| Screen title | 23 on the new screens; 24 on Today; about 20 on the other workout screens |
-| Number in a set or weight box | 40 |
-| Number in the violet block | 27 |
-| "Go" | about 54 |
-| Wrist-down time | about 58 |
-| Rest time in the ring | about 37 |
-| Number in a done tile | about 20 |
-
-Button text DM Sans 700 15. Meal name DM Sans 500 13, its second line 10, its kcal Bricolage 16. Second lines 12. Workout row DM Sans 500 12. Top label, time and box labels DM Mono 10. Chips DM Mono 500 9. Tile labels DM Mono about 9.
+| Screen title | 23; 24 on Today; 20 on the other workout screens and beside Tor |
+| Number in a set box or the weight dish | 40 |
+| Numbers in the cell ring | 27 and 20 |
+| "Go" | 54 |
+| Wrist-down time | 58 |
+| Rest time in the dots | 37, and 27 in the oval |
+| Number in a done tile | 20 |
 
 ## Sizes and tap sizes
 
@@ -132,14 +186,13 @@ Nothing you tap is under 44 points high, with one exception: the exercise list r
 | --- | --- |
 | Button | 44 high, full width, pill |
 | Two buttons side by side (Rest) | 44 high, 6 apart |
-| Meal row | 44 high, full width; the whole row is the tap |
+| Meal row | 48 high or more, full width; the whole row is the tap |
 | Black and Light switch | 44 high, full width, pill, two halves |
 | Workout vibration switch | the same pill in three parts; a long tap is a bar of 15 by 6, a short one a dot of 6 |
 | Set and weight boxes | 75 high; corners 14 |
-| Violet block | corners 14; meters 6 high |
 | Done tiles | 52 high; corners 14; not tapped |
-| Set bars (set, superset, warm-up) | 5 high, 4 apart, pill ends; about 164 across in all, split evenly; not tapped |
-| Rest ring | about 115 across; stroke about 11 |
+| Fibre blocks (set, superset, warm-up, Today, Done) | 10 high, 3 apart, corners 4; split evenly; closer with a finer edge above 14 blocks; not tapped |
+| Rest dots | up to 116 high; each 10 to 14 across |
 | Start set, Try again, End workout | 44 high, full width, pill |
 | Exercise list rows | 35 apart; the current row's highlight is 33 high. That is the smallest: a name on two lines makes its row higher |
 | More tiles | about 61 high, two by two, 6 apart |
@@ -161,7 +214,7 @@ Exact text. Numbers and names are examples.
 | Log weight | WEIGHT | "Save" | "LB" (or "KG"), chip "LAST", "181.8 lb on Monday" |
 | Today's workout | TODAY | "Start" | day name, "6 exercises, about 55 min", "+ 3 more" |
 | One exercise | SET 2 OF 3 | "Done" with a tick before it | exercise name, "Last 180 × 8. Aim 185 × 8", "LB", "REPS" |
-| Rest timer | REST | "+15 s", "Skip rest" | "OF 2:00", "Next: set 3, 185 × 8" |
+| Rest timer | REST | "+15 s", "Skip rest" | "OF 2:00", "Recharging.", "Next: set 3, 185 × 8" |
 | Finish workout | DONE | "Close" | "TIME", "SETS", "AVG BPM", "KCAL BURNED", "Saved to Apple Health" |
 | Rest over | REST OVER | "Start set" | "Go", "Set 3 of 3", "Incline press, 185 lb × 8" |
 | Exercise list | workout name, "PUSH A" | none; tap a row to jump to it | each row: exercise name, "3/3" |

@@ -7,7 +7,7 @@ struct WholeHeading: View {
     let words: String
 
     var body: some View {
-        Text(words).font(Type.sans(12, .bold)).foregroundStyle(look.text)
+        Text(words).font(Type.sans(14, .bold)).foregroundStyle(look.text)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 7)
@@ -25,12 +25,12 @@ struct WordsScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TopRow(label: "NOTES")
+            TopRow(label: "Notes")
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(exercise.name).display(20).foregroundStyle(look.text)
                     ForEach([target, exercise.last, exercise.cue, exercise.note].filter { !$0.isEmpty }, id: \.self) {
-                        Text($0).font(Type.sans(13)).foregroundStyle(look.text)
+                        Text($0).font(Type.sans(16)).foregroundStyle(look.text)
                     }
                     Button("Back", action: close).buttonStyle(PillStyle()).padding(.vertical, 6)
                 }
@@ -50,7 +50,7 @@ struct NoteScreen: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            TopRow(label: "Note", large: true)
+            TopRow(label: "Note")
             // A long note scrolls. The line about the iPhone and the button stay.
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {

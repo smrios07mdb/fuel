@@ -42,8 +42,8 @@ final class WatchSteps: XCTestCase {
         let meal = button("Teapot bowl")
         XCTAssertTrue(meal.waitForExistence(timeout: patience), "the saved meal is not on the watch")
         meal.tap()
-        XCTAssertTrue(app.staticTexts["LOGGED"].waitForExistence(timeout: patience), "the meal did not show as logged")
-        XCTAssertTrue(app.staticTexts["FOOD"].waitForExistence(timeout: patience))
+        XCTAssertTrue(app.staticTexts["Logged"].waitForExistence(timeout: patience), "the meal did not show as logged")
+        XCTAssertTrue(app.staticTexts["Food"].waitForExistence(timeout: patience))
         sleep(3)
     }
 
@@ -130,7 +130,7 @@ final class WatchSteps: XCTestCase {
 
     private var setOnScreen: String {
         let label = app.staticTexts.matching(
-            NSPredicate(format: "label BEGINSWITH 'SET ' OR label BEGINSWITH 'WARM-UP' OR label BEGINSWITH 'SUPERSET'")
+            NSPredicate(format: "label BEGINSWITH 'Set ' OR label BEGINSWITH 'Warm-up' OR label BEGINSWITH 'Superset'")
         ).firstMatch
         XCTAssertTrue(label.waitForExistence(timeout: patience), "no set on screen")
         return label.label

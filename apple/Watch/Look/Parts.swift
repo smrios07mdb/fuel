@@ -59,21 +59,20 @@ struct TopRow: View {
     /// For a label that is a name. Set to true when it does not fit here, and left so: the screen then shows
     /// it whole further down.
     var cut: Binding<Bool>?
-    /// On a screen whose words are 14 or more: DM Sans in normal case, and the heart rate as large.
-    var large = false
-    /// Said in place of a `large` label that does not fit, such as beside the heart rate.
+    /// Said in place of a label that does not fit, such as beside the heart rate.
     var shorter: String?
 
     var body: some View {
         HStack(spacing: 0) {
             words
-                .foregroundStyle(large ? look.text : look.muted)
+                .font(Type.sans(14, .bold))
+                .foregroundStyle(look.text)
                 .lineLimit(1)
                 .background {
                     if let cut {
                         // Proposed the room the label got: the whole words fit in it, or they were cut.
                         ViewThatFits(in: .horizontal) {
-                            Text(label).label().fixedSize().hidden()
+                            Text(label).font(Type.sans(14, .bold)).fixedSize().hidden()
                             Color.clear.onAppear { cut.wrappedValue = true }
                         }
                         .accessibilityHidden(true)
@@ -81,34 +80,31 @@ struct TopRow: View {
                 }
             if let heart {
                 Spacer(minLength: 2)
-                HeartChip(heart: heart, large: large).fixedSize()
+                HeartChip(heart: heart).fixedSize()
             }
             // A long name stops further from the time's place, clear of an hour of two digits. The short
             // labels need that room themselves.
             Spacer(minLength: cut != nil || heart == nil ? 7 : 2)
             // The time's place: a long label stops before it, with a heart rate or without.
-            Color.clear.frame(width: large ? 33 : 27)
+            Color.clear.frame(width: 33)
         }
-        .frame(height: large ? 18 : 14)
-            // A large label starts a little further left, to keep its room beside the heart rate.
-            .padding(.leading, large ? 17 : 21)
-            .padding(.trailing, 21)
-            // The taller row has the same middle, level with the time.
-            .padding(.top, large ? Screen.top - 2 : Screen.top)
+        .frame(height: 18)
+        // A little left of the time's margin, to keep the label's room beside the heart rate.
+        .padding(.leading, 17)
+        .padding(.trailing, 21)
+        // The middle of the row is level with the time.
+        .padding(.top, Screen.top - 2)
     }
 
     @ViewBuilder
     private var words: some View {
-        if !large {
-            Text(label).label()
-        } else if let shorter {
+        if let shorter {
             ViewThatFits(in: .horizontal) {
                 Text(label).fixedSize()
                 Text(shorter)
             }
-            .font(Type.sans(14, .bold))
         } else {
-            Text(label).font(Type.sans(14, .bold))
+            Text(label)
         }
     }
 }
@@ -166,32 +162,28 @@ struct PillStyle: ButtonStyle {
     }
 }
 
-/// The dashed line between rows.
-struct DashedLine: View {
+/// The line between rows: solid and light (`docs/today-health.md`, "Reading rules"). A dashed line means "not done
+/// yet", so rows do not use one.
+struct RowLine: View {
     @Environment(\.look) private var look
 
     var body: some View {
-        Canvas { context, size in
-            var path = Path()
-            path.move(to: CGPoint(x: 0, y: size.height / 2))
-            path.addLine(to: CGPoint(x: size.width, y: size.height / 2))
-            context.stroke(path, with: .color(look.line), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
-        }
-        .frame(height: 1)
+        Rectangle().fill(look == .black ? look.line : .violetTint).frame(height: 1)
     }
 }
 
-/// A small pill of capitals on a colour.
+/// A small pill on a colour.
 struct Chip: View {
     @Environment(\.look) private var look
     let words: String
     let fill: Color
 
     var body: some View {
-        Text(words).label(9, medium: true)
+        Text(words).font(Type.sans(14, .bold))
             .foregroundStyle(Color.ink)
+            .fixedSize()
             .padding(.horizontal, 6)
-            .frame(height: 14)
+            .frame(height: 18)
             .background(fill, in: Capsule())
             .overlay {
                 if look == .light {
@@ -206,19 +198,25 @@ struct MessageScreen: View {
     @Environment(\.look) private var look
     let title: String
     let text: String
+    /// Tor asleep beside the title, where there is no program yet.
+    var tor = false
     var retry: (() -> Void)?
 
     var body: some View {
         VStack(spacing: 0) {
             TopRow(label: "mTOR")
             VStack(alignment: .leading, spacing: 8) {
-                Text(title).display(23).foregroundStyle(look.text)
-                Text(text).font(Type.sans(12)).foregroundStyle(look.muted)
+                HStack(spacing: 10) {
+                    if tor { SleepingTor() }
+                    // Smaller beside Tor, so that it takes two lines and not three.
+                    Text(title).display(tor ? 20 : 23).foregroundStyle(look.text)
+                }
+                Text(text).font(Type.sans(16)).foregroundStyle(look.muted)
             }
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 16)
-            .padding(.top, 44)
+            .padding(.horizontal, Screen.side)
+            .padding(.top, 14)
             Spacer(minLength: 0)
             if let retry {
                 Button("Try again", action: retry)

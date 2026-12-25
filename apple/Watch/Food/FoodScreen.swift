@@ -2,7 +2,7 @@ import FuelCore
 import SwiftUI
 import WatchKit
 
-/// What is left today, then the saved meals and recent foods of the pack. One tap on a row logs it.
+/// What is left today in a cell ring, then the saved meals and recent foods of the pack. One tap on a row logs it.
 struct FoodScreen: View {
     @Environment(\.look) private var look
     let model: WatchModel
@@ -23,21 +23,21 @@ struct FoodScreen: View {
 
     private func list(_ watch: WatchStore, _ pack: Pack) -> some View {
         VStack(spacing: 0) {
-            TopRow(label: "FOOD").padding(.bottom, 6)
+            TopRow(label: "Food").padding(.bottom, 4)
             ScrollView {
                 VStack(spacing: 0) {
                     if watch.needsUpdate {
                         Text("Update mTOR on your watch")
-                            .font(Type.sans(12)).foregroundStyle(look.text).padding(.bottom, 6)
+                            .font(Type.sans(16)).foregroundStyle(look.text).padding(.bottom, 6)
                     }
                     // Plain values, not the store: it is the same object after a tap, so a view given it would
                     // not be drawn again.
                     let day = Day.name(.now)
                     if let left = watch.left(on: day), let target = watch.targets(on: day) {
-                        LeftBlock(left: left, target: target)
+                        LeftRing(left: left, target: target)
                     }
-                    section("SAVED", pack.saved, saved: true)
-                    section("RECENT", pack.recent, saved: false)
+                    section("Saved", pack.saved, saved: true)
+                    section("Recent", pack.recent, saved: false)
                 }
                 .padding(.horizontal, Screen.side)
                 .padding(.bottom, Screen.dots + 12)
@@ -49,17 +49,15 @@ struct FoodScreen: View {
     @ViewBuilder
     private func section(_ title: String, _ meals: [Pack.Meal], saved: Bool) -> some View {
         if !meals.isEmpty {
-            Text(title).label()
+            Text(title).font(Type.sans(14, .bold))
                 .foregroundStyle(look.muted)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .frame(height: 20, alignment: .bottom)
+                .frame(height: 22, alignment: .bottom)
                 .padding(.leading, 8)
-                .padding(.bottom, 1)
-            ForEach(Array(meals.enumerated()), id: \.offset) { index, meal in
+                .padding(.bottom, 3)
+            ForEach(Array(meals.enumerated()), id: \.offset) { _, meal in
                 MealRow(meal: meal) { log(meal, saved: saved) }
-                    .overlay(alignment: .top) {
-                        if index > 0 { DashedLine().allowsHitTesting(false) }
-                    }
+                    .overlay(alignment: .top) { RowLine().allowsHitTesting(false) }
             }
         }
     }
@@ -72,55 +70,28 @@ struct FoodScreen: View {
     }
 }
 
-/// The violet block: kcal and protein left, or over, and how much of each target is eaten.
-private struct LeftBlock: View {
+/// The cell ring: kcal left, or over, with the protein left under it. The ring fills aqua as kcal are eaten.
+private struct LeftRing: View {
     @Environment(\.look) private var look
     let left, target: Pack.Macros
 
     var body: some View {
-        HStack(spacing: 10) {
-            column(left.kcal, of: target.kcal, "KCAL")
-            column(left.p, of: target.p, "G PROTEIN")
+        let kcal = Remaining(left.kcal), protein = Remaining(left.p)
+        CellRing(part: Remaining.eaten(left: left.kcal, target: target.kcal)) {
+            number(kcal, "kcal", size: 27, colour: look.text)
+            // Protein's number is lime on black. Lime cannot be read on white.
+            number(protein, "g protein", size: 20, colour: look == .black ? .lime : .ink)
         }
-        .padding(.horizontal, 9)
-        .padding(.top, 6)
-        .padding(.bottom, 8)
-        .background(Color.violet, in: RoundedRectangle(cornerRadius: 14))
-        .overlay {
-            if look == .light {
-                RoundedRectangle(cornerRadius: 14).strokeBorder(Color.ink, lineWidth: 2)
-            }
-        }
-        .background(RoundedRectangle(cornerRadius: 14).fill(look.shadow).offset(x: 2, y: 2))
     }
 
-    private func column(_ left: Double, of target: Double, _ unit: String) -> some View {
-        let remaining = Remaining(left)
-        return VStack(alignment: .leading, spacing: 0) {
-            Text(remaining.amount.formatted()).display(27).lineLimit(1).frame(height: 29)
-            Text("\(unit) \(remaining.word.uppercased())").label().lineLimit(1).frame(height: 13)
-            Meter(part: Remaining.eaten(left: left, target: target))
-                .padding(.top, 4)
+    private func number(_ remaining: Remaining, _ unit: String, size: CGFloat, colour: Color) -> some View {
+        VStack(spacing: 0) {
+            Text(remaining.amount.formatted()).display(size).foregroundStyle(colour)
+                .lineLimit(1).frame(height: size + 3)
+            Text("\(unit) \(remaining.word)").font(Type.sans(14)).foregroundStyle(look.muted)
+                .lineLimit(1).frame(height: 18)
         }
-        .foregroundStyle(.white)
-        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
-    }
-}
-
-private struct Meter: View {
-    let part: Double
-
-    var body: some View {
-        GeometryReader { space in
-            ZStack(alignment: .leading) {
-                Color.violetTint
-                Color.aqua.frame(width: space.size.width * part)
-            }
-            .clipShape(Capsule())
-            .overlay(Capsule().strokeBorder(Color.ink, lineWidth: 1))
-        }
-        .frame(height: 6)
     }
 }
 
@@ -134,22 +105,23 @@ private struct MealRow: View {
         let total = meal.total
         Button(action: tap) {
             HStack(spacing: 6) {
+                MealMolecule(total: total)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(meal.name).font(Type.sans(13, .medium)).foregroundStyle(look.text)
-                        .lineLimit(1).frame(height: 15)
-                    Text("\(Int(total.p.rounded())) g protein").font(Type.sans(10)).foregroundStyle(look.muted)
-                        .frame(height: 12)
+                    Text(meal.name).font(Type.sans(16, .bold)).foregroundStyle(look.text)
+                        .lineLimit(2).multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text("\(Int(total.p.rounded())) g protein").font(Type.sans(14)).foregroundStyle(look.muted)
+                        .lineLimit(1)
                 }
                 Spacer(minLength: 0)
                 VStack(alignment: .trailing, spacing: 0) {
                     Text(Int(total.kcal.rounded()).formatted()).display(16).foregroundStyle(look.text)
-                        .frame(height: 17)
-                    Text("KCAL").label(8).foregroundStyle(look.muted).frame(height: 10)
+                    Text("kcal").font(Type.sans(14)).foregroundStyle(look.muted)
                 }
                 .fixedSize()
             }
-            .padding(.horizontal, 4)
-            .frame(height: 44)
+            .padding(.vertical, 5)
+            .frame(minHeight: 48)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -169,7 +141,7 @@ struct NoPack: View {
             MessageScreen(
                 title: "No program yet",
                 text: "Open mTOR on your iPhone once, near the watch. After that the watch works alone.",
-                retry: model.retry)
+                tor: true, retry: model.retry)
         }
     }
 }
