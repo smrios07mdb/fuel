@@ -253,7 +253,7 @@ One size, the Ultra, as in `docs/watch-look.md`, in Black and Light.
 - A score older than today shows dim with no band colour. Then the block says there is no ATP today, not yesterday's Load range. When the phone was opened today and Apple Health has no readings, it says to wear the watch to bed. The watch face draws the one line itself and cannot dim it, so there an old number is two dashes. Sergio chose this on Dec 24, 2026.
 - On the Body screen, heart rate variability is the newest RMSSD reading of the day, the same number as the face part. It is not the night's, which ATP is worked out from. Resting heart rate comes from the phone.
 - With no ATP today, the block says why in a few words.
-- The watch's Body screen is between Train and Settings. The phone shows the same scores on Today.
+- The watch's Body screen is the first page, before Train, and the app opens on it. The phone shows the same scores on Today.
 - While Apple Health is not connected on the phone, the watch gets no scores and the block says to connect it.
 - Built so far: every face part named above, with the round ATP part as Tor (`apple/Widget/TorPart.swift`). It has not been seen on a watch yet. ATP is first in the watch face's list. The wide place offers ATP and heart rate variability (`docs/look-culture-screens.md`).
 
