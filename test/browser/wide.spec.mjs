@@ -1,5 +1,5 @@
-// The wide screens (docs/today-health.md, "iPad and the website"): a phone, an iPad mini both ways, a small laptop
-// and a 32 inch monitor. On each, nothing runs off the screen, out of its card or over another card, no text is too
+// The wide screens (docs/today-health.md, "iPad and the website"): a phone upright and sideways, an iPad mini both
+// ways, a small laptop and a 32 inch monitor. On each, nothing runs off the screen, out of its card or over another card, no text is too
 // small, and the columns stand where the approved pictures put them. All data here is made up.
 import { readFileSync } from 'node:fs';
 import { test, expect, setUpPhone, bodyPhone, tab, progressScreen, savedFoods, fill, GEAR } from './phone.mjs';
@@ -8,8 +8,11 @@ import { bodyDay, emptyDay, learningDay } from './made-up-body.mjs';
 
 const TODAY = '2030-01-15';
 const PROGRAM = JSON.parse(readFileSync(new URL('made-up-program.json', import.meta.url), 'utf8'));
-// a phone, an iPad mini upright and sideways, a small laptop, a 32 inch monitor
-const SIZES = [[390, 844], [744, 1133], [1133, 744], [1280, 800], [2560, 1440]];
+// a phone, the same phone sideways, an iPad mini upright and sideways, a small laptop, a 32 inch monitor
+const SIZES = [[390, 844], [844, 390], [744, 1133], [1133, 744], [1280, 800], [2560, 1440]];
+// The strip at each side of a sideways phone that its camera cutout takes. A test browser has none, so it is set here.
+const CUTOUT = 59;
+const cutout = page => page.evaluate(px => ['--safe-l', '--safe-r'].forEach(v => document.documentElement.style.setProperty(v, px + 'px')), CUTOUT);
 const columnsAt = width => (width < 700 ? 1 : width < 1040 ? 2 : 3);
 
 // What is wrong with the screen as it is now, inside `root`. `sizes`: also hold its text to the reading rules of the
@@ -18,6 +21,7 @@ const audit = (page, root, sizes) => page.evaluate(([root, sizes]) => {
   const out = [], seen = el => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && el.getClientRects().length;
   const name = el => `"${(el.textContent.trim() || el.ariaLabel || el.className).toString().slice(0, 40)}"`;
   const box = document.querySelector(root), range = document.createRange();
+  const side = parseFloat(document.documentElement.style.getPropertyValue('--safe-l')) || 0; // set by cutout()
   for (const el of box.querySelectorAll('*')) {
     if (!seen(el)) continue;
     const s = getComputedStyle(el), r = el.getBoundingClientRect();
@@ -38,6 +42,8 @@ const audit = (page, root, sizes) => page.evaluate(([root, sizes]) => {
       }
     }
     if (r.width && (r.left < -0.5 || r.right > innerWidth + 0.5)) out.push(`${name(el)} is wider than the screen`);
+    // Settings and the other one-column screens are centred, far from the sides
+    if (r.width && el.matches('#app *') && (r.left < side - 0.5 || r.right > innerWidth - side + 0.5)) out.push(`${name(el)} is under the camera cutout`);
     // cut: more inside than shows. An input's own text scrolls, which is how an input works
     if (!el.matches('input,textarea,select,svg *') && s.overflowX !== 'visible' && el.scrollWidth > el.clientWidth + 1) out.push(`${name(el)} is cut at the side`);
     if (s.textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth) out.push(`${name(el)} ends in dots`);
@@ -93,6 +99,7 @@ for (const [width, height] of SIZES) {
     test.setTimeout(90_000);
     const page = await setUpPhone(context, { viewport: { width, height } });
     await fillAll(page);
+    if (height < 500) await cutout(page);
     const n = columnsAt(width), top = width >= 1040;
     const nav = page.locator('nav');
 
@@ -126,7 +133,10 @@ for (const [width, height] of SIZES) {
 
     await savedFoods(page);
     await quiet(page);
-    await fits(page, 'Saved foods');
+    await (n > 1 ? check : fits)(page, 'Saved foods'); // on a phone it is as it was
+    await page.locator('#app [data-a="seg"][data-s="meals"]').click();
+    await (n > 1 ? check : fits)(page, 'Saved foods, meals');
+    await page.locator('#app [data-a="seg"][data-s="foods"]').click();
     expect(await columns(page.locator('#app .seg:has([data-a="seg"])'), page.locator('#flist'))).toBe(n > 1 ? 2 : 1);
     await page.getByRole('button', { name: 'Today', exact: true }).click();
 
@@ -197,6 +207,7 @@ for (const [width, height] of SIZES) {
     const { page, answer } = await bodyPhone(context);
     await page.setViewportSize({ width, height });
     await fillAll(page);
+    if (height < 500) await cutout(page);
     // the day of the approved pictures: the workout done, protein still to go
     await page.evaluate(k => {
       const b = S.training.blocks['made-up-a'];
@@ -225,7 +236,7 @@ for (const [width, height] of SIZES) {
       expect(m.y + m.height).toBeLessThan(h.y);
       expect(h.y + h.height).toBeLessThan(l.y);
     } else if (n === 2) { // the cell lies flat, then My day beside the health cells
-      expect(c.width).toBeGreaterThan(width - 70);
+      expect(c.width).toBeGreaterThan(width - 70 - (height < 500 ? 2 * CUTOUT : 0));
       expect(d.x + d.width).toBeLessThanOrEqual(s.x);
       expect(m.y).toBeGreaterThan(c.y + c.height);
       expect(m.x + m.width).toBeLessThan(h.x);
@@ -271,4 +282,52 @@ test('text is the same size on a monitor as on a phone', async ({ context }) => 
   const small = await sizes();
   await page.setViewportSize({ width: 2560, height: 1440 });
   expect(await sizes()).toEqual(small);
+});
+
+// The offer to restore an earlier copy, on Today in the app and on Foods of the website.
+const offer = (page, t) => page.evaluate(t => { ui.recover = { k: 'made-up', t: Date.now() }; A.tab({ t }); }, t);
+// how long the longest line of the notice is, in characters
+const longestLine = page => page.locator('#app .alert .at').evaluate(at => {
+  const node = at.firstChild, range = document.createRange(), lines = {};
+  for (let i = 0; i < node.length; i++) {
+    range.setStart(node, i);
+    range.setEnd(node, i + 1);
+    const top = Math.round(range.getBoundingClientRect().top);
+    lines[top] = (lines[top] || 0) + 1;
+  }
+  return Math.max(...Object.values(lines));
+});
+for (const [width, height] of SIZES.filter(([w]) => w >= 700)) {
+  for (const [t, open] of [['today', async context => (await bodyPhone(context)).page], ['foods', context => setUpPhone(context)]]) {
+    test(`the restore notice on ${t} reads well ${width} wide`, async ({ context }) => {
+      const page = await open(context);
+      await page.setViewportSize({ width, height });
+      await fillAll(page);
+      if (height < 500) await cutout(page);
+      await offer(page, t);
+      await quiet(page);
+      await check(page, t);
+      expect(await longestLine(page)).toBeLessThanOrEqual(75);
+    });
+  }
+}
+
+test('the top bar of the website stays clear of a cutout at the sides', async ({ context }) => {
+  const page = await setUpPhone(context, { viewport: { width: 1280, height: 800 } });
+  await cutout(page);
+  const brand = await rect(page.locator('nav .brand')), gear = await rect(page.locator('nav').getByRole('button', { name: GEAR }));
+  expect(brand.x).toBeGreaterThanOrEqual(CUTOUT);
+  expect(gear.x + gear.width).toBeLessThanOrEqual(1280 - CUTOUT);
+});
+
+// A past day has no "Fits what is left", so the third column has no heading.
+test('with nothing that fits, the third column of Foods starts level with the other cards', async ({ context }) => {
+  const page = await setUpPhone(context, { viewport: { width: 1280, height: 800 } });
+  await fillAll(page);
+  await tab(page, 'Foods');
+  await page.getByRole('button', { name: 'Previous day' }).click();
+  await expect(page.locator('#ffits')).toHaveCount(0);
+  const [figs, meals, quick] = await Promise.all(['#ffigs', '#fmeals', '#fquick'].map(x => rect(page.locator(x))));
+  expect(Math.abs(quick.y - meals.y)).toBeLessThanOrEqual(1);
+  expect(Math.abs(quick.y - figs.y)).toBeLessThanOrEqual(1);
 });

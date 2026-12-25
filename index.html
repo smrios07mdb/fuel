@@ -647,7 +647,10 @@ body.barred #sheet{max-height:calc(92vh - var(--bar,0px))}
 .fhd,.fleft,.saved,.cright,.trmain,.trside{display:contents}
 .reads h2.wideonly,nav .brand,nav .navend{display:none}
 @media (min-width:700px){
-  #app:has(.broad){max-width:1240px;padding-left:28px;padding-right:28px}
+  /* a phone held sideways is this wide too: the sides stay clear of its camera cutout */
+  :root{--safe-l:env(safe-area-inset-left);--safe-r:env(safe-area-inset-right)}
+  /* 8 more than the cutout: the gear's count badge sticks out that far */
+  #app:has(.broad){max-width:1240px;padding-left:max(28px,calc(var(--safe-l) + 8px));padding-right:max(28px,calc(var(--safe-r) + 8px))}
   .reads h2.wideonly{display:flex}
 
   /* Today. A column stacks by itself: whatever stands beside it spans the last row too, which takes what is left over */
@@ -687,6 +690,10 @@ body.barred #sheet{max-height:calc(92vh - var(--bar,0px))}
   .reads .card.mlist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:32px}
   .mlist>.mus:nth-child(2){border-top:0}
   .rinfo span,.rbtns .btn{font-size:var(--f-text)} /* the rest bar lies over Train */
+  /* Saved foods and a notice's buttons follow the reading rules too: 16, and 14 for units and chips */
+  .saved .micro,.saved .row .nm small,.saved .seg button,.saved .btn.sm,.alert .btn.sm{font-size:var(--f-text)}
+  .saved .row .k small,.saved .chip{font-size:var(--f-note)}
+  .alert .at{max-width:32em} /* no more than 75 characters a line */
 }
 /* the cell lies flat, circles left and message right, while it has the width to itself */
 @media (min-width:700px) and (max-width:1039.98px){
@@ -705,10 +712,11 @@ body.barred #sheet{max-height:calc(92vh - var(--bar,0px))}
   .reads.fday{grid-template-columns:repeat(3,minmax(0,1fr))}
   .fday>.fmid{grid-column:2;grid-row:1/-1}
   .fday>#ffits,.fday>#fquick{grid-column:3}
+  .fday:not(:has(>#ffits))>#fquick{margin-top:var(--tap)} /* no heading over it: level with the other cards */
 
   /* the website: the tabs go across the top, with Add and the gear on the right. The app keeps them at the bottom */
   body.web>nav{top:var(--bar,0px);bottom:auto;border-top:0;border-bottom:var(--line);padding:env(safe-area-inset-top) 0 0}
-  body.web>nav>div{display:flex;align-items:center;gap:8px;max-width:none;padding:10px 28px}
+  body.web>nav>div{display:flex;align-items:center;gap:8px;max-width:none;padding:10px max(28px,var(--safe-r)) 10px max(28px,var(--safe-l))}
   body.web nav .brand{display:block;margin-right:18px;font-family:var(--display);font-weight:800;letter-spacing:-.02em;font-size:var(--f-title)}
   body.web nav>div>button[data-t]:not([data-t=today]){flex-direction:row;height:var(--tap);gap:8px;padding:0 16px;border-radius:var(--r-pill);font-size:var(--f-text);font-weight:700}
   body.web nav>div>button[data-t].on{background:var(--ink);color:var(--white)}
