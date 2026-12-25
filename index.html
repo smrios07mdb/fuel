@@ -1785,7 +1785,7 @@ function okTraining(t){
   const unfit=x=>isObj(x)&&[x.cycle,x.day,x.slot,x.set].every(isIndex)&&isStr(x.exercise)
     &&orNull(isNum)(x.weight)&&orNull(isNum)(x.reps)&&isBool(x.done)&&orNull(isDate)(x.date);
   const block=b=>isObj(b)&&okProgram(b.program)&&opt(b.cycle,isIndex)&&opt(b.sets,a=>list(a,set))&&opt(b.unfit,a=>list(a,unfit))
-    &&opt(b.times,o=>keyed(o,v=>isObj(v)&&isNum(v.start)&&isNum(v.end),day))&&opt(b.cuts,o=>keyed(o,isCount,slot))&&opt(b.cutFor,o=>keyed(o,isKey,slot))&&opt(b.skips,o=>keyed(o,isBool,slot))&&opt(b.skipFrom,o=>keyed(o,isId,slot))&&opt(b.swaps,o=>keyed(o,isKey,slot))
+    &&opt(b.times,o=>keyed(o,v=>isObj(v)&&isNum(v.start)&&isNum(v.end),day))&&opt(b.cuts,o=>keyed(o,isCount,slot))&&opt(b.cutFor,o=>keyed(o,isKey,slot))&&opt(b.skips,o=>keyed(o,isBool,slot))&&opt(b.skipFrom,o=>keyed(o,isId,slot))&&opt(b.swaps,o=>keyed(o,isKey,slot))&&opt(b.swapFrom,o=>keyed(o,v=>isObj(v)&&isKey(v.was)&&isKey(v.to),slot))
     &&opt(b.order,o=>keyed(o,a=>list(a,isIndex),day))&&opt(b.rest,o=>keyed(o,isPos))&&opt(b.steps,o=>keyed(o,isNum))
     &&opt(b.warmTicks,o=>keyed(o,a=>list(a,isBool),slot))&&opt(b.generalTicks,o=>keyed(o,a=>list(a,isBool),day))&&opt(b.warmCounts,o=>keyed(o,isIndex,slot));
   return isObj(t)&&keyed(t.blocks,block)&&Object.entries(t.blocks).every(([id,b])=>b.program.block===id&&(b.sets||[]).every(x=>x.block===id))
@@ -2340,6 +2340,23 @@ function readEntry(text){
   return {e:ok?e:null,why:ok?'':'bad'};
 }
 function markWeighed(k,at){if(window.fuelWatch)(S.weighed||(S.weighed={}))[k]={at:at||Date.now()}}
+const slotHas=(b,k,exercise)=>b.sets.some(x=>x.exercise===exercise&&trKey(x.cycle,x.day,x.slot)===k&&(x.done||x.weight!=null||x.reps!=null));
+function slotTo(b,k,planned,exercise){if(exercise===planned.exercise)delete b.swaps[k];else b.swaps[k]=exercise}
+/* the watch's set swaps the slot. swapFrom keeps what the phone held before, for takeBack. After one watch swap on
+   another, with nothing left of the first, that is still the one before both */
+function followSwap(b,k,planned,exercise){
+  const all=b.swapFrom||(b.swapFrom={}),now=exIn(b,k,planned),from=all[k];
+  const was=from&&from.to===now&&!slotHas(b,k,now)?from.was:now;
+  if(was===exercise)delete all[k];else all[k]={was,to:exercise};
+  slotTo(b,k,planned,exercise);
+}
+/* nothing is left of an exercise the watch swapped in: the slot gets back what it held. A swap on this phone forgets
+   swapFrom, so it stays */
+function swapBack(b,k){
+  const from=(b.swapFrom||{})[k],planned=from&&slotAt(b.program,k);
+  if(!planned||exIn(b,k,planned)!==from.to||slotHas(b,k,from.to))return;
+  slotTo(b,k,planned,from.was);delete b.swapFrom[k];
+}
 function addSetEntry(e){ // a set or an unset. The later of the two sides wins
   const {block,cycle,day:d,slot,set,exercise}=e.key,b=blocks()[block],k=trKey(cycle,d,slot);
   const planned=slotAt(b.program,k),fits=!!planned&&hasKey(b.program.exercises,exercise);
@@ -2366,7 +2383,7 @@ function addSetEntry(e){ // a set or an unset. The later of the two sides wins
     // the slot takes the exercise that was lifted, such as after a swap on this phone, unless a later set was ticked here
     const now=exIn(b,k,planned);
     if(now!==exercise&&!b.sets.some(y=>y.done&&y.exercise===now&&y.cycle===cycle&&y.day===d&&y.slot===slot&&y.at>e.at)){
-      if(exercise===planned.exercise)delete b.swaps[k];else b.swaps[k]=exercise;
+      followSwap(b,k,planned,exercise);
     }
   }else{x.done=true;x.at=e.at;x.date=e.day;delete x.off;delete x.wasFrom}
   x.from=e.id;
@@ -2404,7 +2421,9 @@ function takeBack(of,at){ // an Undo on the watch of an entry already added. Wha
     S.weighed[k]={at};
   }
   for(const b of Object.values(blocks())){
-    for(const x of b.sets.filter(x=>x.from===of||x.wasFrom===of)){untickSet(b,x,at);x.weight=x.reps=null}
+    const gone=b.sets.filter(x=>x.from===of||x.wasFrom===of);
+    for(const x of gone){untickSet(b,x,at);x.weight=x.reps=null}
+    for(const x of gone)swapBack(b,trKey(x.cycle,x.day,x.slot));
     if(b.unfit){b.unfit=b.unfit.filter(x=>x.from!==of&&x.wasFrom!==of);if(!b.unfit.length)delete b.unfit}
     for(const[k,id]of Object.entries(b.skipFrom||{}))if(id===of){delete b.skips[k];delete b.skipFrom[k]}
     for(const t of Object.values(b.times))if(t.from===of){delete t.from;delete t.health}
@@ -4020,7 +4039,8 @@ function trReplace(s,id){
     b.sets=b.sets.filter(x=>!(x.cycle===v.c&&x.day===v.d&&x.slot===s&&x.exercise===q.id));
     delete b.cuts[k];delete b.cutFor[k];delete b.warmTicks[k];delete b.warmCounts[k];
     if(!b.sets.some(x=>x.done&&x.cycle===v.c&&x.day===v.d))delete b.times[trKey(v.c,v.d)]; // as when the last tick goes
-    if(id===q.slot.exercise)delete b.swaps[k];else b.swaps[k]=id;
+    slotTo(b,k,q.slot,id);
+    if(b.swapFrom)delete b.swapFrom[k]; // his own swap: nothing the watch takes back changes it
   });
 }
 /* ---------- targets ---------- */

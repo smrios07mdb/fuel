@@ -2694,6 +2694,8 @@ test('a swap on the watch never takes a done set back or leaves one out of view'
   assert.match(flows, /It shows only while no working set of the exercise is done/);
   assert.match(flowsSection('5. Swap an exercise'), /"Swap" sits in every opened exercise that has no set done/);
   assert.match(watchSync, /The watch offers Swap only for an exercise with no set done/);
+  assert.match(watchSync, /When an `undo` leaves no set of the exercise the watch swapped in, the phone puts back/);
+  assert.match(flowsSection('3. End a workout'), /the iPhone puts back the exercise the slot held before/);
   assert.ok(!watchSync.includes('The watch has no Swap'));
 });
 
@@ -3681,6 +3683,52 @@ test('a watch set for another exercise swaps the slot, unless the phone ticked a
   arrive(app2, phone2, other);
   assert.equal(slot(app2), 'wobble-press');
   assert.deepEqual(sets(app2).map(x => [x.exercise, x.done]).sort(), [['alt:mop-twirl', true], ['wobble-press', true]]);
+});
+
+const slotHolds = app => app.run("exIn(blocks()['made-up-a'],'0|0|0',slotAt(blocks()['made-up-a'].program,'0|0|0'))");
+const swapped = (id, set = 0, time = '18:00') => setEntry(id, '2020-03-02', time, { exercise: 'alt:mop-twirl', set });
+const takenBack = (id, of) => entryOf(id, '2020-03-02', '18:09', 'undo', { of });
+
+test('when the watch takes back every set of a swapped-in exercise, the slot gets back what it held', async () => {
+  const phone = phoneInbox(), app = await watchWithProgram(phone);
+  arrive(app, phone, swapped('s1'), swapped('s2', 1, '18:01'));
+  arrive(app, phone, entryOf('s3', '2020-03-02', '18:05', 'unset', { key: { ...KEY, exercise: 'alt:mop-twirl' } }));
+  const again = watchApp(phone, app.localStorage); // what the slot held is saved with the data
+  arrive(again, phone, takenBack('s4', 's1'));
+  assert.equal(slotHolds(again), 'alt:mop-twirl', 'the other set still holds the slot');
+  arrive(again, phone, takenBack('s5', 's2'));
+  assert.equal(slotHolds(again), 'wobble-press');
+  assert.deepEqual(again.json("S.training.blocks['made-up-a'].swaps"), {});
+  again.run('sendPack()');
+  const slot = phone.lastPack().program.days.find(d => d.cycle === 0 && d.day === 0).exercises[0];
+  assert.deepEqual([slot.exercise, slot.swapped], ['wobble-press', undefined]);
+
+  // he had swapped on the phone, and a watch set of the programmed exercise took the slot
+  const phone2 = phoneInbox(), app2 = await watchWithProgram(phone2);
+  app2.run("blocks()['made-up-a'].swaps['0|0|0']='alt:mop-twirl';save()");
+  arrive(app2, phone2, setEntry('t1', '2020-03-02', '18:00'));
+  assert.equal(slotHolds(app2), 'wobble-press');
+  arrive(app2, phone2, takenBack('t2', 't1'));
+  assert.equal(slotHolds(app2), 'alt:mop-twirl');
+});
+
+test('a swap made or used on the phone stays when the watch takes its sets back', async () => {
+  const phone = phoneInbox(), app = await watchWithProgram(phone);
+  arrive(app, phone, swapped('u1'));
+  await onTrain(app);
+  await app.tap('trTick', { s: '0', i: '1' }); // a set of it done on the phone
+  arrive(app, phone, takenBack('u2', 'u1'));
+  assert.equal(slotHolds(app), 'alt:mop-twirl');
+
+  const phone2 = phoneInbox(), app2 = await watchWithProgram(phone2);
+  arrive(app2, phone2, swapped('v1'));
+  await onTrain(app2);
+  await app2.tap('trOriginal', { s: '0' }); // away and back again, on the phone
+  await onExercise(app2, '0', 'trSwap');
+  await app2.tap('trSwapTo', { id: 'alt:mop-twirl' });
+  arrive(app2, phone2, swapped('v2', 0, '23:00'));
+  arrive(app2, phone2, takenBack('v3', 'v2'));
+  assert.equal(slotHolds(app2), 'alt:mop-twirl');
 });
 
 test('every handled entry is recorded, and confirmed again each time it arrives', async () => {

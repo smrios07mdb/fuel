@@ -82,7 +82,11 @@ extension WorkoutStore {
         try watch.log(undos(mine, now: now, timeZone: timeZone))
         var swaps = session.swaps ?? [:]
         var ours = swaps[slot]?.ours ?? [held.exercise]
-        if !mine.isEmpty { ours.insert(current.exercise) }
+        if !mine.isEmpty {
+            ours.insert(current.exercise)
+            // With those sets taken back, the phone puts the programmed one back: not a swap made there.
+            if let original = held.swaps?.first(where: { $0.original == true }) { ours.insert(original.exercise) }
+        }
         swaps[slot] = id == held.exercise ? nil : Swap(exercise: held.holding(choice), ours: ours, at: now.milliseconds)
         self.session?.swaps = swaps
         go(toSlot: slot)

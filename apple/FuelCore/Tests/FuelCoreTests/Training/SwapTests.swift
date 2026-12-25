@@ -383,6 +383,21 @@ private func followed(_ bench: Bench, _ choice: Pack.Choice, done: Int) throws -
     }
 }
 
+/// The phone had a set of the first swap. He takes it back and swaps again, and the phone puts the slot back.
+@Test func thePhonePuttingTheSlotBackKeepsTheNewerSwap() throws {
+    try withBench { bench in
+        try bench.swap(0, "machine")
+        try bench.tick()
+        try bench.give(followed(bench, machine, done: 1))
+        try bench.training.untick(.init(slot: 0, index: 0), now: noon + 9, timeZone: utc)
+        try bench.swap(0, "barbell", at: 10)
+        var back = try madePack()
+        back.added = bench.watch.waiting.map(\.id)
+        try bench.give(back)
+        #expect(try bench.exercise(0).name == "Barbell press")
+    }
+}
+
 @Test func aSetTickedOnThePhoneBeforeAnySetOfTheNewOneWins() throws {
     try withBench { bench in
         try bench.swap(0, "machine")
