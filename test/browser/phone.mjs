@@ -21,8 +21,10 @@ export const takeErrors = () => errors.splice(0);
 
 // Sets up a browser context as a phone: the app is served from the repo, and nothing leaves the machine.
 // The clock stands still at noon. Give `at` for one that starts then and can be moved,
-// and `html` for another version of the page than the one in the repo.
-export async function setUpPhone(context, { at, html } = {}) {
+// `html` for another version of the page than the one in the repo, and `viewport` for another size of screen.
+// The size is set before the page loads: resized afterwards, WebKit keeps 100dvh at the old height, and a tap below a
+// short page then misses the tab bar.
+export async function setUpPhone(context, { at, html, viewport } = {}) {
   await context.route('**/*', route => {
     const url = new URL(route.request().url());
     if (url.origin + '/' !== APP) {
@@ -47,6 +49,7 @@ export async function setUpPhone(context, { at, html } = {}) {
   });
 
   const page = await context.newPage();
+  if (viewport) await page.setViewportSize(viewport);
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('response', r => { if (r.status() >= 400) errors.push(r.status() + ' ' + r.url()); });
@@ -137,4 +140,10 @@ export async function bodyPhone(context, { health = true, at } = {}) {
   const answer = day => page.evaluate(text => window.fuelBody(text), JSON.stringify(day));
   const answerWeek = reply => page.evaluate(text => window.fuelBodyWeek(text), JSON.stringify(reply));
   return { page, asked, spans, answer, answerWeek };
+}
+
+// One of the screens opened from Progress: the week, the muscles, or a full chart (week, muscles, weight, food, lift, score).
+export async function progressScreen(page, name) {
+  await tab(page, 'Progress');
+  await page.locator(`#app [data-a="pgOpen"][data-p="${name}"]`).click();
 }

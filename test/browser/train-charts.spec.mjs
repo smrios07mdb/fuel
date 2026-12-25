@@ -1,6 +1,6 @@
-// Training on Progress, Charts: is a lift going up, how long workouts took, and the sets done. All made up.
+// Training, opened from a lift’s line on Progress: is a lift going up, how long workouts took, and the sets done. All made up.
 import { readFileSync } from 'node:fs';
-import { test, expect, setUpPhone, tab } from './phone.mjs';
+import { test, expect, setUpPhone, tab, progressScreen } from './phone.mjs';
 import { more, weight, reps, tickSet } from './train-page.mjs';
 
 const read = name => JSON.parse(readFileSync(new URL(name, import.meta.url), 'utf8'));
@@ -25,8 +25,7 @@ async function phone(context, programs = [blockA()]) {
   return page;
 }
 async function training(page) {
-  await tab(page, 'Progress');
-  await page.locator('.seg.views').getByRole('button', { name: 'Charts' }).click();
+  await progressScreen(page, 'lift');
 }
 // Sets as the app stores them, for workouts of earlier days: [cycle, day, slot, exercise, lb, reps, date, done]
 const log = (page, block, sets, times = {}) => page.evaluate(({ block, sets, times, LB }) => {

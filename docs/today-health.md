@@ -178,9 +178,34 @@ Progress is one page. There is no Week and Charts switch.
 2. Sets per muscle: how many muscles are short, the first three, and a row that opens all of them.
 3. Last 28 days: one row per line (weight, food, ATP, a lift), each with its small line. A tap opens the full chart that exists today.
 
-**Sets per muscle.** For each muscle: its sets this week, the aim, a chip (Short, On target, High), a bar with the aim as a dashed box, and under it how far off it is and when it was last trained. A set counts once it is ticked.
+**Sets per muscle.** For each muscle: its sets this week, the aim, a chip (Short, On target, High), a bar with the aim as a dashed box, and under it how far off it is and when it was last trained. A set counts once it is ticked. The card shows the first three muscles and "All 7 muscles"; its title says how many of all of them are short.
 
-The program file cannot say all of this yet. `volume` has `muscles`, and one `target` and one `low` for all muscles, with no upper limit (`docs/training-data.md`). So the program format must first gain an upper limit and per-muscle aims. A build task adds them to that file and to the app before it builds the card. A program without those aims shows no card.
+#### The counting rule
+
+- **This week** is Monday to Sunday of the phone's date, as the line under the title says.
+- A workout is one day of a program. All its ticked sets count on the earliest date among them, as on the week screen. A set without a date is in no week.
+- `volume.cycleDays` is not used here. It turns a cycle's planned sets into sets a week, and this counts sets really ticked in one real week. The aims are already sets a week.
+- A ticked set counts for each muscle in the exercise's `volume`, by its share. An exercise with no `volume` counts 1 for each of its `muscles`. A swapped exercise with no `volume` counts as the programmed one. Warm-up sets do not count.
+- Every block's sets of the week count, by muscle name. The muscles and the aim come from the current block's program.
+- The muscles are `volume.muscles`, in that order. Without that list, every muscle the program's exercises count for.
+- **The bottom of the aim** is `volume.low`. Below it a muscle is **Short**, and the line says by how much.
+- **The top of the aim** is `volume.high`, a new optional field. Above it a muscle is **High**. Sergio chose this on Dec 24, 2026 ("Add volume.high"). Anything else is **On target**.
+- With no `high` (or one below `low`) the aim reads "aim 6 or more", the dashed box runs to the end of the bar, and no muscle is High.
+- `volume.target` is not drawn: it is a goal inside the aim, not its top.
+- **Last trained** is the day of the latest workout with a ticked set for that muscle: the weekday when it is this week, else the date. With none it reads "Not trained yet".
+- A program with no `volume.low`, or with no muscle on any exercise, shows no card.
+
+One `low` and one `high` hold for every muscle. The picture's different aims for each muscle need a new field, which is not built.
+
+#### This week and Last 28 days
+
+- A dish fills to that day's food as a part of its target. A day is **full** from 90% of the target, the same line Today uses for "kcal are short". The count is over the days before today, and today once it is full. A tap on the card opens the week screen, day by day, with the pace and the week summary.
+- **Weight** is the 7-day average at the last weigh-in, and its change since the first weigh-in of the 28 days.
+- **Food** is the mean of the complete days of the 28, against the mean of their targets. On target is within 10%, as on the food chart. The line has one point for each 7 days.
+- **ATP** is the mean of the last four 7-day means of the 6-month view, against the four before. It needs Apple Health, so the website has no ATP row.
+- **A lift** is the exercise the training chart is on, or else the first one with a ticked set in the 28 days. It shows the heaviest load of the latest workout, and its change since the first workout of the 28 days.
+
+Each row opens the full chart that was on Progress before: weight with body fat, weigh-ins and the goal; food with the energy burned; ATP with Load; training.
 
 ## Watch
 

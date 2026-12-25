@@ -1,6 +1,6 @@
 // The week view shows food, sets and weight together. All data here is made up.
 import { readFileSync } from 'node:fs';
-import { test, expect, setUpPhone, tab } from './phone.mjs';
+import { test, expect, setUpPhone, tab, progressScreen } from './phone.mjs';
 
 const PROGRAM = readFileSync(new URL('made-up-program.json', import.meta.url), 'utf8');
 const MON = '2030-01-14', TUE = '2030-01-15', WED = '2030-01-16', THU = '2030-01-17', FRI = '2030-01-18', SAT = '2030-01-19', SUN = '2030-01-20';
@@ -11,8 +11,7 @@ const cells = (page, sel) => page.locator('button.dayline ' + sel);
 const totals = page => page.locator('.totals');
 
 async function showWeek(page) {
-  await tab(page, 'Progress');
-  await page.locator('.seg.views').getByRole('button', { name: 'Week' }).click();
+  await progressScreen(page, 'week');
 }
 
 // A Friday at noon, on a phone 375 wide. Food Monday to Friday, 7 sets on Monday and 5 on Wednesday, weigh-ins on

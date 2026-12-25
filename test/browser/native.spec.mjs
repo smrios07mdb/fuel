@@ -2,7 +2,7 @@
 // it keeps the files and answers each call. apple/FuelCore tests the real files and the real inbox. All data here is made up.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { test, expect, setUpPhone, tab, entry, fill, openMeal, pasteLine } from './phone.mjs';
+import { test, expect, setUpPhone, tab, progressScreen, entry, fill, openMeal, pasteLine } from './phone.mjs';
 import { tickSet } from './train-page.mjs';
 
 const BRIDGE = fileURLToPath(new URL('../../apple/Phone/bridge.js', import.meta.url));
@@ -401,8 +401,7 @@ test('Connect Apple Health brings weight and yesterday’s burn in without pasti
   await expect(page.locator('#app')).not.toContainText('Missing from Health');
   await expect(page.locator('#app')).not.toContainText('Paste from Health');
 
-  await tab(page, 'Progress');
-  await button(page.locator('#app'), 'Charts').click();
+  await progressScreen(page, 'food');
   const energy = page.locator('#energy');
   await expect(energy).toContainText('Their energy is already in the day’s burn. It is never added again.');
   await expect(energy.locator('.row')).toHaveText('RunningJan 14 · 32 min310kcal');
@@ -537,8 +536,7 @@ test('a long list of workouts shows 8 and then all', async ({ context }) => {
   await button(page.locator('#app'), 'Connect Apple Health').click();
   await healthRead(page, DAYS, Array.from({ length: 12 }, () => WORKOUTS[0]));
   await button(sheet(page), 'Done').click();
-  await tab(page, 'Progress');
-  await button(page.locator('#app'), 'Charts').click();
+  await progressScreen(page, 'food');
   const rows = page.locator('#energy .row:not(.rm)');
   await expect(rows).toHaveCount(8);
   await button(page.locator('#energy'), 'Show all 12 workouts').click();

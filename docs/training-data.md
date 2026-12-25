@@ -135,12 +135,15 @@ A set counts for each muscle by the exercise's `volume`. A swapped exercise with
 | --- | --- |
 | `cycleDays` | days a cycle really takes, to turn a cycle's sets into sets a week |
 | `target` | sets a week to aim for |
-| `low` | below this a muscle is marked as short |
+| `low` | below this a muscle is marked as short. Progress shows Sets per muscle only with it |
+| `high` | above this a muscle is marked as high. Without it, or below `low`, none is |
 | `muscles` | the muscles to list, in order |
 
 ```
-"volume": { "cycleDays": 8.5, "target": 12, "low": 6, "muscles": ["Imaginary", "Pretend"] }
+"volume": { "cycleDays": 8.5, "target": 12, "low": 6, "high": 16, "muscles": ["Imaginary", "Pretend"] }
 ```
+
+An exercise with `muscles` and no `volume` counts 1 set for each of them. `docs/today-health.md`, "The counting rule", has how Progress counts.
 
 ## How training is stored
 
