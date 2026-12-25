@@ -42,7 +42,8 @@ struct SetScreen: View {
     @State private var chosen = Box.weight
     /// True when the words over the boxes take more than a line each: the boxes then give them room.
     @State private var tall = false
-    /// True when the name takes two lines. In a superset, what follows then takes one, to leave the target its line.
+    /// True when the name takes two lines. With words under the boxes, the line under the name then takes one, to
+    /// leave them their room.
     @State private var longName = false
     @FocusState private var crown: Box?
 
@@ -68,8 +69,10 @@ struct SetScreen: View {
                         title(exercise.name, swapped: swapped)
                             .onGeometryChange(for: Bool.self) { $0.size.height > 36 } action: { longName = $0 }
                         if let mine { noteRow(mine) }
-                        let short = mine != nil || (longName && partner != nil && !under.isEmpty)
-                        secondLine(underTitle(exercise, partner: partner), swapped: swapped, short: short)
+                        secondLine(
+                            underTitle(exercise, partner: partner), swapped: swapped,
+                            short: mine != nil || (longName && !under.isEmpty),
+                            cutEnd: partner == nil && !under.isEmpty)
                             .padding(.top, 1)
                     }
                     // No `frame(minHeight:)` on these two texts: it measures a second line as none.
@@ -170,9 +173,10 @@ struct SetScreen: View {
     }
 
     /// Under the name: the last time or what follows, and "SWAPPED" beside it, or under it when there is no room.
-    /// `short` keeps it to one line, under his note or a two-line name.
+    /// `short` keeps it to one line, under his note or a two-line name. `cutEnd` is for the last time over a target:
+    /// its first sets stay whole.
     @ViewBuilder
-    private func secondLine(_ words: String, swapped: Bool, short: Bool) -> some View {
+    private func secondLine(_ words: String, swapped: Bool, short: Bool, cutEnd: Bool) -> some View {
         let text = Text(words).font(Type.sans(14)).foregroundStyle(look.muted)
         if swapped && words.isEmpty {
             SwappedChip()
@@ -194,7 +198,7 @@ struct SetScreen: View {
             }
         } else {
             // Cut in the middle: "no rest" at the end stays.
-            text.lineLimit(short ? 1 : 2).truncationMode(.middle)
+            text.lineLimit(short ? 1 : 2).truncationMode(cutEnd ? .tail : .middle)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
