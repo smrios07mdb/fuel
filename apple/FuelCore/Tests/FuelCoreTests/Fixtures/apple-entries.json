@@ -1,2 +1,2 @@
-[{"at":1893502800000,"day":"2030-01-01","format":"fuel-entry","id":"p1","kind":"apple","marks":{"activity":"lowering","sleep":"raising","vitals":"notShown"},"ours":{"heart":-2.5,"history":0,"load":-9.13,"morning":72,"nap":0,"value":60},"score":7,"sleepScore":88,"version":2},
+[{"at":1893502800000,"day":"2030-01-01","format":"fuel-entry","id":"p1","kind":"apple","marks":{"activity":"lowering","sleep":"raising","vitals":"notShown"},"ours":{"activity":-0.45,"morning":72,"sleep":0.8,"value":60,"vitals":0},"score":7,"sleepScore":88,"version":2},
  {"at":1893502860000,"day":"2030-01-01","format":"fuel-entry","id":"p2","kind":"apple","of":"p1","version":2}]

@@ -4,7 +4,6 @@ import Foundation
 /// at the tap and leaves the phone only by his choice.
 public struct AppleShare: Encodable {
     static let format = "mtor-apple-scores"
-    static let daysBefore = 30
 
     /// When he was lifting, which Load counts, in milliseconds since 1970.
     struct Lifting: Encodable {
@@ -16,7 +15,7 @@ public struct AppleShare: Encodable {
     var made: Int64
     var timeZone: String
     var scores: [Entry]
-    /// The readings and the daily scores of each day with one of Apple's scores and of the 30 days before it.
+    /// The readings and the daily scores of each day with one of Apple's scores and of the days before it that its usuals come from.
     var days: [BodyDays.Day]
     var daily: [BodyScores.Row]
     /// Of the same days: mTOR's workouts, and when each set was ticked.
@@ -32,9 +31,10 @@ public struct AppleShare: Encodable {
         guard !scores.isEmpty else { return nil }
         let rules = try ScoreSettings.bundled()
         let dates = Set(scores.compactMap { HealthDays.start(of: $0.day, calendar: calendar) })
+        let back = max(rules.usual.days, rules.live.usual.days)
         let wanted = Set(
             dates.flatMap { day in
-                (0...daysBefore).map { HealthDays.key(BodyDays.add(-$0, to: day, calendar), calendar) }
+                (0...back).map { HealthDays.key(BodyDays.add(-$0, to: day, calendar), calendar) }
             })
         guard let from = wanted.min(), let through = wanted.max(), let start = HealthDays.start(of: from, calendar: calendar),
             let end = HealthDays.start(of: through, calendar: calendar)

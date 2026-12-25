@@ -48,10 +48,27 @@ public struct PackBody: Codable, Equatable, Sendable {
 
     /// What the watch needs to move ATP through the day (`LiveReady`). A part with a field missing changes nothing.
     public struct Live: Codable, Equatable, Sendable {
-        public struct Heart: Codable, Equatable, Sendable {
+        public struct Normal: Codable, Equatable, Sendable {
             public var mean, spread: Double
 
             public init(mean: Double, spread: Double) { (self.mean, self.spread) = (mean, spread) }
+        }
+
+        /// A reading of last night and the usual it is set against.
+        public struct Reading: Codable, Equatable, Sendable {
+            public var value, mean, spread: Double
+
+            public init(value: Double, mean: Double, spread: Double) {
+                (self.value, self.mean, self.spread) = (value, mean, spread)
+            }
+        }
+
+        /// Heart rate variability (RMSSD, ms), heart rate asleep, breaths a minute, wrist temperature in degrees C and
+        /// blood oxygen in percent.
+        public struct Night: Codable, Equatable, Sendable {
+            public var hrv, resting, breathing, wrist, oxygen: Reading?
+
+            public init() {}
         }
 
         /// When he woke, milliseconds since 1970.
@@ -62,8 +79,15 @@ public struct PackBody: Codable, Equatable, Sendable {
         public var loadAtWake: Double?
         /// His usual Load and Sleep, and their means over the last days before `day`.
         public var load, sleep, recentLoad, recentSleep: Double?
-        /// His usual heart rate at rest in the daytime.
-        public var heart: Heart?
+        /// The same of active calories, kcal.
+        public var active, recentActive: Double?
+        /// His usual heart rate at rest by day.
+        public var heart: Normal?
+        /// His usual heart rate variability (RMSSD) by day, for each hour of the clock: 24, nil for an hour with too few
+        /// days. The night's is `PackBody.rmssd`.
+        public var hrvByHour: [Normal?]?
+        /// Nil from a phone app before it sent this.
+        public var night: Night?
 
         public init() {}
     }
@@ -113,10 +137,12 @@ public struct PackBody: Codable, Equatable, Sendable {
     public static func make(folder: URL, now: Date = .now, calendar: Calendar) throws -> PackBody {
         let settings = try ScoreSettings.bundled()
         let today = calendar.startOfDay(for: now)
+        // The live ATP looks further back than the rest, which gets no more days than before.
+        let back = max(settings.usual.days, settings.live.usual.days)
         let rows = try BodyScores.rows(
-            folder: folder, from: BodyDays.add(-settings.usual.days, to: today, calendar), through: today,
+            folder: folder, from: BodyDays.add(-back, to: today, calendar), through: today,
             settings: settings, calendar: calendar)
-        guard var body = make(rows, settings: settings), let first = rows.first else {
+        guard var body = make(Array(rows.suffix(settings.usual.days + 1)), settings: settings), let first = rows.first else {
             return PackBody(day: HealthDays.key(today, calendar))
         }
         if rows.last?.ready != nil {

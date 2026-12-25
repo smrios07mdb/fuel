@@ -73,7 +73,7 @@ private func withPair(_ body: (Pair) throws -> Void) throws {
     @Test func theWatchWritesWhatTheFixtureHolds() throws {
         let expected = try #require(JSONSerialization.jsonObject(with: fixture("apple-entries")) as? [NSDictionary])
         var mine = ours(60)
-        (mine.load, mine.heart, mine.nap, mine.history) = (-9.13, -2.5, 0, 0)
+        (mine.activity, mine.vitals, mine.sleep) = (-0.45, 0, 0.8)
         let at = Date(timeIntervalSince1970: 1_893_502_800)
         let made = [
             Entry.apple(
@@ -134,12 +134,28 @@ private func withPair(_ body: (Pair) throws -> Void) throws {
         body.live = usual
         let live = LiveReady(body, nil, now: noon, settings: try .bundled(), calendar: calendar)
         let both = try #require(AppleOurs(live, body, day: today))
-        #expect(both.value == 59 && both.morning == 72)
-        #expect(both.load == -10 && both.heart == 0 && both.nap == 0 && both.history == -3)
+        #expect(both.value == 50 && both.morning == 72)
+        // Usual Load so far, after days a third over usual. The other two are not known, which is not 0.
+        #expect(both.activity == -0.38 && both.vitals == nil && both.sleep == nil && both.load == nil)
 
         #expect(AppleOurs(nil, body, day: today) == ours(nil))
         #expect(AppleOurs(live, body, day: "2030-01-02") == nil)
         #expect(AppleOurs(nil, body.withoutScores, day: today) == nil && AppleOurs(nil, nil, day: today) == nil)
+    }
+
+    /// Scores saved before the live ATP had its three parts keep the four it had.
+    @Test func anOlderScoreKeepsItsFourParts() throws {
+        try withPair { pair in
+            let old = """
+                {"at":1893502800000,"day":"2030-01-01","format":"fuel-entry","id":"o1","kind":"apple","ours":{"heart":-2.5,
+                "history":0,"load":-9.13,"morning":72,"nap":0,"value":60},"score":7,"version":2}
+                """
+            try pair.inbox.receive(Data(old.utf8))
+            try pair.scores.take(from: pair.inbox, now: noon)
+            let kept = try #require(try pair.scores.scores().first?.ours)
+            #expect(kept.load == -9.13 && kept.heart == -2.5 && kept.nap == 0 && kept.history == 0)
+            #expect(kept.value == 60 && kept.activity == nil)
+        }
     }
 
     // MARK: Undo
@@ -339,15 +355,16 @@ private func withPair(_ body: (Pair) throws -> Void) throws {
         try withPair { pair in
             #expect(try AppleShare.make(folder: pair.phoneFolder, now: noon, calendar: calendar) == nil)
             try pair.inbox.receive(score("r1").data())
-            try pair.inbox.receive(score("r2", at: noon - 50 * day).data())
+            try pair.inbox.receive(score("r2", at: noon - 60 * day).data())
             try pair.scores.take(from: pair.inbox, now: noon)
 
-            // A record a day for 100 days, up to the day after.
+            // A record a day for 114 days, up to the day after.
             let body = pair.phoneFolder.appending(path: "Body")
             try FileManager.default.createDirectory(at: body, withIntermediateDirectories: true)
-            let records = (-98...1).map { index -> BodyDays.Day in
+            let records = (-112...1).map { index -> BodyDays.Day in
                 var one = BodyDays.Day(k: HealthDays.key(noon + Double(index) * day, calendar))
                 one.heart = .init(minute: [600], bpm: [60])
+                one.activeByHour = Array(repeating: 20, count: 24)
                 return one
             }
             for (month, days) in Dictionary(grouping: records, by: { String($0.k.prefix(7)) }) {
@@ -357,22 +374,23 @@ private func withPair(_ body: (Pair) throws -> Void) throws {
             let log = """
                 {"foods":[],"profile":{"age":40},"training":{"blocks":{"made-up":{"sets":[
                 {"done":true,"date":"2030-01-01","at":\(tick),"cycle":0,"day":0},
-                {"done":true,"date":"2029-11-25","at":\(tick - 37 * 86_400_000),"cycle":0,"day":1}],
+                {"done":true,"date":"2029-11-07","at":\(tick - 55 * 86_400_000),"cycle":0,"day":1}],
                 "times":{"0|0":{"start":\(tick - 60_000),"end":\(tick)}}}}}}
                 """
             try Data(log.utf8).write(to: pair.phoneFolder.appending(path: "fuel.json"))
 
             let file = try #require(try AppleShare.make(folder: pair.phoneFolder, now: noon, calendar: calendar))
-            // 31 days for each. Between the two are 19 days that belong to neither.
-            #expect(file.days.count == 62 && file.daily.map(\.k) == file.days.map(\.k))
-            #expect(file.days.first?.k == "2029-10-13" && file.days.last?.k == today)
-            #expect(!file.days.contains { $0.k > "2029-11-12" && $0.k < "2029-12-02" })
+            // 50 days for each, as the live ATP looks 49 back. Between the two are 10 days that belong to neither.
+            #expect(file.days.count == 100 && file.daily.map(\.k) == file.days.map(\.k))
+            #expect(file.days.first?.k == "2029-09-14" && file.days.last?.k == today)
+            #expect(!file.days.contains { $0.k > "2029-11-02" && $0.k < "2029-11-13" })
             #expect(file.scores.map(\.id) == ["r2", "r1"] && file.age == 40)
             #expect(file.lifting.count == 1 && file.sets == [Double(tick)])
 
             let json = try #require(JSONSerialization.jsonObject(with: file.data()) as? [String: Any])
             #expect(json["format"] as? String == "mtor-apple-scores" && json["version"] as? Int == 1)
             #expect((json["days"] as? [[String: Any]])?.last?["heart"] != nil && json["rules"] != nil)
+            #expect(((json["days"] as? [[String: Any]])?.last?["activeByHour"] as? [Double])?.count == 24)
             #expect(AppleShare.name(noon, timeZone: utc) == "mTOR and Apple scores 2030-01-01.json")
         }
     }

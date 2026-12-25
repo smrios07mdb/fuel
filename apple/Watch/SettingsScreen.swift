@@ -1,8 +1,8 @@
 import FuelCore
 import SwiftUI
 
-/// The Black and Light switch, how the end of a rest feels, what still waits for the iPhone, and the look of the
-/// round Load face part.
+/// The Black and Light switch, how the end of a rest feels, what the live ATP is made of, what still waits for the iPhone,
+/// and the look of the round Load face part.
 struct SettingsScreen: View {
     @Environment(\.look) private var look
     @AppStorage(Look.key) private var picked = Look.black
@@ -27,6 +27,8 @@ struct SettingsScreen: View {
                     Text(model.vibration.name).font(Type.sans(12)).foregroundStyle(look.muted)
                         .padding(.top, 4)
                         .accessibilityHidden(true)
+                    // One from before midnight is not today's.
+                    if let ready = model.ready, ready.day == Day.name(.now) { parts(ready) }
                     if let watch = model.watch {
                         if !watch.waiting.isEmpty { waiting(watch.waiting.count) }
                         if watch.needsUpdate {
@@ -52,6 +54,28 @@ struct SettingsScreen: View {
         Text(words).display(23).foregroundStyle(look.text)
             .lineLimit(1).minimumScaleFactor(0.8)
             .frame(height: 28)
+    }
+
+    /// What raises the live ATP, what lowers it, and what is close to usual.
+    @ViewBuilder
+    private func parts(_ ready: LiveReady) -> some View {
+        title("\(BodyScores.name) now \(Int(ready.value))").padding(.top, 9)
+        ForEach(
+            [("Activity", ready.activity), ("Vitals", ready.vitals), ("Sleep", ready.sleep)], id: \.0
+        ) { name, part in
+            HStack(spacing: 4) {
+                Text(name).font(Type.sans(14, .bold)).foregroundStyle(look.text)
+                Spacer(minLength: 0)
+                Text(part.mark.map { "\($0.rawValue) \(part.text)" } ?? "No readings")
+                    .font(Type.sans(14)).foregroundStyle(look.muted)
+            }
+            .lineLimit(1).minimumScaleFactor(0.8)
+            .frame(height: 22)
+            .accessibilityElement(children: .combine)
+        }
+        Text("−1 to +1, and 0 is your usual. mTOR’s own estimate.").font(Type.sans(12)).foregroundStyle(look.muted)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.top, 2)
     }
 
     @ViewBuilder

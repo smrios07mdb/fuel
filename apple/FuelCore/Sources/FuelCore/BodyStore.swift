@@ -6,7 +6,7 @@ import Foundation
 public struct BodyStore: Sendable {
     /// What is read. Each needs its own yes from Sergio.
     public enum Kind: String, Codable, CaseIterable, Sendable {
-        case sleep, hrv, breathing, wrist, resting, heart, steps, vo2max, workouts, effort, estimatedEffort, energy
+        case sleep, hrv, breathing, wrist, resting, heart, steps, vo2max, workouts, effort, estimatedEffort, energy, oxygen
     }
 
     /// Apple Health, or a test's stand-in for it.
@@ -27,7 +27,7 @@ public struct BodyStore: Sendable {
 
     private struct Done: Codable {
         /// Raise it when the records or their rules change: everything is then read again.
-        static let version = 5
+        static let version = 6
         var version = Done.version
         /// Up to when everything is read, but for the days in `older`.
         var until: Date

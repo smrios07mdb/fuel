@@ -465,8 +465,8 @@ function madeScores() {
     const k = new Date(Date.UTC(2030, 0, 15 - i)).toISOString().slice(0, 10);
     return { k, sleep: 80, ready: 50, band: 'Ease off', loadFrom: 9, loadTo: 11.5, load: 8.6, asleep: 25200, needed: 27900, inBed: 28800, bed: at(k, '00:05'), wake: at(k, '08:05'), onTime: 75, hrv: 50, resting: 55, breathing: 14, wrist: 34.5, workouts: [] };
   });
-  Object.assign(days[0], { sleep: 91, ready: 74, band: 'Go', load: 12.6, hrvReadings: 5, restingDaily: true, workouts: [{ name: 'Strength training', load: 11.2, sets: 18, effort: 7 }, { name: 'Walking', load: 1 }] });
-  days[1] = { k: days[1].k, sleep: 62, learning: true, load: 0, hrvReadings: 2, workouts: [] };
+  Object.assign(days[0], { sleep: 91, ready: 74, band: 'Go', load: 12.6, hrvReadings: 5, hrvByDay: 9, restingDaily: true, workouts: [{ name: 'Strength training', load: 11.2, sets: 18, effort: 7 }, { name: 'Walking', load: 1 }] });
+  days[1] = { k: days[1].k, sleep: 62, learning: true, load: 0, hrvReadings: 2, hrvByDay: 0, workouts: [] };
   days[2] = { k: days[2].k, workouts: [] };
   return { ok: true, days, usual: { sleep: 80, ready: 60, load: 8.6, hrv: 50, resting: 55, breathing: 14, wrist: 34.5, asleep: 25200 } };
 }
@@ -505,10 +505,10 @@ test('Settings, Apple Health shows 30 days of Sleep, Ready and Load with their r
   const more = scores.locator('tbody', { has: page.getByRole('rowheader', { name: 'Today so far' }) }).locator('.more p');
   await expect(more).toHaveText([
     'Asleep 7:00 of 7:45 needed · In bed 12:05 AM to 8:05 AM · On time 75%',
-    'Heart rate variability 50 ms from 5 readings · Resting 55 bpm, Apple’s value for the day · Breathing 14.0 a minute · Wrist 34.5 °C',
+    'Heart rate variability 50 ms from 5 readings · 9 variability readings by day · Resting 55 bpm, Apple’s value for the day · Breathing 14.0 a minute · Wrist 34.5 °C',
     'Strength training, Load 11.2, effort 7, 18 hard sets · Walking, Load 1.0',
   ]);
-  await expect(scores).toContainText('Heart rate variability has too few readings: 2');
+  await expect(scores).toContainText('Heart rate variability has too few readings: 2 · 0 variability readings by day');
   await expect(scores.getByRole('rowheader')).toHaveCount(11);
   await fits(page, 'health-scores');
   await button(scores, 'Show all 30 days').click();

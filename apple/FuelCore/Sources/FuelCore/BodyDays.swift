@@ -57,11 +57,17 @@ public enum BodyDays {
         public var hrv: [Sample] = []
         public var breathing: [Sample] = []
         public var wrist: [Sample] = []
+        /// Blood oxygen, percent.
+        public var oxygen: [Sample] = []
         public var resting: [Sample] = []
         public var vo2max: [Sample] = []
         public var heart: [Beat] = []
         public var steps: [Date: Double] = [:]
         public var energy: [Date: Double] = [:]
+        /// Steps again, one total for each `stepMinutes`, keyed by its start: whether he moved around a reading.
+        public var moves: [Date: Double] = [:]
+        /// The active part of `energy`.
+        public var active: [Date: Double] = [:]
         public var workouts: [Trained] = []
 
         public init() {}
@@ -101,6 +107,16 @@ public enum BodyDays {
         public var bpm: [Double]
     }
 
+    /// Heart rate variability (RMSSD, ms) while awake, oldest first. `minute` counts from the start of the day.
+    public struct Awake: Codable, Equatable, Sendable {
+        public var minute: [Int]
+        public var ms: [Double]
+        /// The steps around each reading: in its own `stepMinutes` and the ones before.
+        public var steps: [Double]
+    }
+
+    public static let stepMinutes = 5
+
     /// `effort` is nil when the workout has no score. `estimated` is true when the score is Apple's guess, and
     /// `fuel` when mTOR wrote the workout. Both are left out otherwise.
     public struct Workout: Codable, Equatable, Sendable {
@@ -123,6 +139,13 @@ public enum BodyDays {
         /// The day's steps and burn by the clock, 24 totals: what a day had reached by some time of day.
         public var stepsByHour, burnByHour: [Double]?
         public var heart: Heart?
+        /// The day's readings of heart rate variability that were not in any sleep. `hrv` is the night's.
+        public var hrvAwake: Awake?
+        /// The mean of the night's blood oxygen, percent.
+        public var oxygen: Double?
+        /// Active calories, kcal, and the same by the clock, 24 totals. `burn` has the resting ones too.
+        public var active: Double?
+        public var activeByHour: [Double]?
         public var workouts: [Workout] = []
 
         init(k: String) { self.k = k }
@@ -158,12 +181,30 @@ public enum BodyDays {
                 $0.hrv = average(hrv)
                 $0.hrvReadings = hrv.isEmpty ? nil : hrv.count
                 $0.breathing = average(inSleep(read.breathing))
+                $0.oxygen = average(inSleep(read.oxygen))
                 // One reading spans the whole night, awake minutes too.
                 $0.wrist = average(
                     read.wrist.filter { sample in
                         HealthDays.isApple(sample.source)
                             && asleep.contains { $0.lowerBound < sample.end && sample.start < $0.upperBound }
                     }.map(\.value))
+            }
+        }
+
+        let sleeping = blocks.flatMap(\.sleeping)
+        let awake = read.hrv.filter { HealthDays.isApple($0.source) }
+            .map { (at: $0.start.addingTimeInterval($0.end.timeIntervalSince($0.start) / 2), ms: $0.value) }
+            .filter { one in !sleeping.contains { $0.contains(one.at) } }
+            .sorted { ($0.at, $0.ms) < ($1.at, $1.ms) }
+        for (day, samples) in Dictionary(grouping: awake, by: { calendar.startOfDay(for: $0.at) }) {
+            put(day) {
+                let length = Double(stepMinutes * 60)
+                $0.hrvAwake = Awake(
+                    minute: samples.map { Int($0.at.timeIntervalSince(day) / 60) }, ms: samples.map { round($0.ms) },
+                    steps: samples.map { one in
+                        let block = day.addingTimeInterval((one.at.timeIntervalSince(day) / length).rounded(.down) * length)
+                        return ((read.moves[block] ?? 0) + (read.moves[block.addingTimeInterval(-length)] ?? 0)).rounded()
+                    })
             }
         }
 
@@ -185,6 +226,7 @@ public enum BodyDays {
             }
         }
         for (day, steps) in byDay(read.steps) { put(day) { ($0.steps, $0.stepsByHour) = steps } }
+        for (day, active) in byDay(read.active) { put(day) { ($0.active, $0.activeByHour) = active } }
         for (day, burn) in byDay(read.energy) { put(day) { ($0.burn, $0.burnByHour) = burn } }
 
         for (day, beats) in Dictionary(grouping: read.heart, by: { calendar.startOfDay(for: $0.at) }) {

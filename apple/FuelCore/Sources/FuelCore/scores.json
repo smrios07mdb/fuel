@@ -40,14 +40,32 @@
     "aim": { "leastSpread": 2, "leastTop": 5, "step": 0.5 }
   },
   "live": {
-    "load": { "pointsAtUsual": 10, "growth": 1.5, "leastUsual": 5, "most": 30 },
-    "heart": {
-      "blockMinutes": 10, "leastBlocks": 6, "share": 0.25, "afterWorkoutMinutes": 60,
-      "leastSpread": 3, "spareSpreads": 0.5, "pointsPerSpread": 4, "most": 12
+    "note": "Starting guesses until fitted to Sergio's own logs. Each part runs from -1 to 1, and 0 is his usual.",
+    "base": 7,
+    "raise": 1,
+    "penalties": { "activity": 5, "vitals": 5, "sleep": 5 },
+    "share": 0.35,
+    "loweringFrom": 0.2,
+    "raisingFrom": 0.1,
+    "usual": { "days": 49, "leastNights": 7, "leastHoursAsleep": 4 },
+    "recent": { "days": 7, "leastDays": 3, "keep": 0.7 },
+    "activity": {
+      "loadWeight": 0.6, "activeWeight": 0.4, "leastLoad": 5, "leastActive": 200,
+      "worstAtUsuals": 2.5, "growth": 2, "recentSpare": 0.2, "recentFull": 0.8
     },
-    "nap": { "pointsPerHour": 8, "most": 8 },
-    "history": {
-      "days": 3, "leastDays": 2, "pointsPerLoad": 1, "pointsPerSleep": 0.2, "most": 4, "fullAfterHours": 3
+    "vitals": {
+      "hrv": { "leastSpread": 0, "leastShare": 0.06, "spare": 0.5, "full": 3, "low": 1, "high": 1 },
+      "resting": { "leastSpread": 1, "leastShare": 0, "spare": 0.5, "full": 3, "low": 1, "high": 0.5 },
+      "breathing": { "leastSpread": 0.3, "leastShare": 0, "spare": 1, "full": 4, "low": 0.6, "high": 0 },
+      "wrist": { "leastSpread": 0.2, "leastShare": 0, "spare": 1, "full": 4, "low": 0.8, "high": 0 },
+      "oxygen": { "leastSpread": 1, "leastShare": 0, "spare": 1, "full": 4, "low": 0.6, "high": 0 },
+      "dayHRV": { "leastSpread": 0, "leastShare": 0.1, "spare": 0.5, "full": 3, "low": 0.3, "high": 0.3 },
+      "dayHeart": { "leastSpread": 3, "leastShare": 0, "spare": 0.5, "full": 3, "low": 0.6, "high": 0.2 }
+    },
+    "sleep": { "worstUnder": 20, "bestOver": 15, "recentWeight": 0.3, "napPerHour": 0.3 },
+    "atRest": {
+      "afterWorkoutMinutes": 60, "mostSteps": 20, "blockMinutes": 10, "leastBlocks": 6, "share": 0.25,
+      "hrvReadings": 5, "hrvHours": 6, "hrvLeastReadings": 3, "hourReach": 1
     }
   },
   "warning": { "spreads": 2.5, "wristDegrees": 0.5, "breaths": 1 },

@@ -69,52 +69,97 @@ public struct ScoreSettings: Codable, Equatable, Sendable {
         public var spreads: Double
     }
 
-    /// How far ATP moves through the day on the watch, in points (`LiveReady`). Each part has the most it can move it by.
+    /// The live ATP on the watch (`LiveReady`). Activity, Vitals and Sleep each run from -1 to 1, and 0 is his usual. The
+    /// weakest part leads: from `base`, each part above 0 adds up to `raise`, the largest penalty comes off in full, and
+    /// `share` of the others. A `share` of 0 is "only the worst part counts", and 1 is a plain sum. All are starting guesses,
+    /// to be fitted.
     public struct Live: Codable, Equatable, Sendable {
-        /// Off for the day's Load so far: `pointsAtUsual * (Load / usual Load) ^ growth`.
-        public struct Load: Codable, Equatable, Sendable {
-            public var pointsAtUsual, growth: Double
-            /// The usual Load is never taken as less than this, or a walk after easy weeks would cost a lot.
-            public var leastUsual: Double
-            public var most: Double
+        /// What a part at its worst takes off.
+        public struct Penalties: Codable, Equatable, Sendable {
+            public var activity, vitals, sleep: Double
         }
 
-        /// Off for heart rate at rest above usual.
-        public struct Heart: Codable, Equatable, Sendable {
-            /// The day is cut in blocks this long, and each with a reading counts once: a workout has many readings a
-            /// minute, and rest one every few minutes.
-            public var blockMinutes: Int
-            /// With fewer blocks than this there is no heart rate at rest.
-            public var leastBlocks: Int
+        /// The usuals of this score. The morning ATP has windows of its own.
+        public struct Usual: Codable, Equatable, Sendable {
+            public var days, leastNights: Int
+            /// A shorter night counts in no usual.
+            public var leastHoursAsleep: Double
+        }
+
+        /// The days before today that still count. Each counts for `keep` of the one after it, so they ease over days.
+        public struct Recent: Codable, Equatable, Sendable {
+            public var days, leastDays: Int
+            public var keep: Double
+        }
+
+        /// Load and active calories, each as a share of his usual whole day, weighted into one share.
+        public struct Activity: Codable, Equatable, Sendable {
+            public var loadWeight, activeWeight: Double
+            /// His usual is never taken as less than these, or a walk after easy weeks would cost a lot.
+            public var leastLoad, leastActive: Double
+            /// Today alone is at its worst at this many usual days: `(share / worstAtUsuals) ^ growth`.
+            public var worstAtUsuals, growth: Double
+            /// Recent days this near to usual are steady, and at `recentFull` from it they count in full.
+            public var recentSpare, recentFull: Double
+        }
+
+        /// One reading, in spreads on the good or the bad side of its usual.
+        public struct Vital: Codable, Equatable, Sendable {
+            /// A spread is never taken as less than this, or than this share of the usual.
+            public var leastSpread, leastShare: Double
+            /// The first `spare` spreads count for nothing, and from `full` it counts in full.
+            public var spare, full: Double
+            /// How far down and up it can take Vitals, from 0 to 1.
+            public var low, high: Double
+        }
+
+        public struct Vitals: Codable, Equatable, Sendable {
+            /// Of the night.
+            public var hrv, resting, breathing, wrist, oxygen: Vital
+            /// Since he woke.
+            public var dayHRV, dayHeart: Vital
+        }
+
+        public struct Sleep: Codable, Equatable, Sendable {
+            /// Points of Sleep under his usual that are the worst, and over it that are the best.
+            public var worstUnder, bestOver: Double
+            /// How much the recent nights count beside last night.
+            public var recentWeight: Double
+            /// What an hour of nap adds to the part.
+            public var napPerHour: Double
+        }
+
+        /// What counts as a reading at rest in the daytime.
+        public struct AtRest: Codable, Equatable, Sendable {
+            /// A reading this soon after a workout is not one at rest.
+            public var afterWorkoutMinutes: Double
+            /// A reading of heart rate variability with more steps than this around it was taken while he moved.
+            public var mostSteps: Double
+            /// The day's heart rate is cut in blocks this long, and each with a reading counts once: a workout has many
+            /// readings a minute, and rest one every few minutes. With fewer than `leastBlocks` there is none.
+            public var blockMinutes, leastBlocks: Int
             /// The heart rate that this share of the blocks is under.
             public var share: Double
-            /// A heart rate this soon after a workout is not one at rest.
-            public var afterWorkoutMinutes: Double
-            public var leastSpread: Double
-            /// This many spreads above usual cost nothing. Each one after them costs `pointsPerSpread`.
-            public var spareSpreads, pointsPerSpread: Double
-            public var most: Double
+            /// Heart rate variability is the middle one of the last `hrvReadings` of the last `hrvHours`.
+            public var hrvReadings: Int
+            public var hrvHours: Double
+            public var hrvLeastReadings: Int
+            /// The usual of an hour is from the readings of that hour and this many before and after it.
+            public var hourReach: Int
         }
 
-        /// On for sleep in the daytime.
-        public struct Nap: Codable, Equatable, Sendable {
-            public var pointsPerHour, most: Double
-        }
-
-        /// A little on or off for the Load and Sleep of the last `days` days before today.
-        public struct History: Codable, Equatable, Sendable {
-            public var days: Int
-            /// Of those days, this many need the score.
-            public var leastDays: Int
-            public var pointsPerLoad, pointsPerSleep, most: Double
-            /// It grows from nothing when he wakes to its full size after this long.
-            public var fullAfterHours: Double
-        }
-
-        public var load: Load
-        public var heart: Heart
-        public var nap: Nap
-        public var history: History
+        public var base, raise: Double
+        public var penalties: Penalties
+        public var share: Double
+        /// A part this far under 0 is marked as lowering the score, and one this far over 0 as raising it. Between the two
+        /// it is neutral. Both are above 0, so that no part that takes points off is called raising.
+        public var loweringFrom, raisingFrom: Double
+        public var usual: Usual
+        public var recent: Recent
+        public var activity: Activity
+        public var vitals: Vitals
+        public var sleep: Sleep
+        public var atRest: AtRest
     }
 
     /// When a night's wrist temperature or breathing rate is worth a warning of its own, against the mean of the 30 days

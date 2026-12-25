@@ -124,6 +124,40 @@ private let hour = 3600.0
         #expect(days.first?.night?.bed == ms(at(mon, 22)))
     }
 
+    @Test func variabilityWhileAwakeIsKeptApartFromTheNights() {
+        var read = BodyDays.Readings()
+        read.sleep = watchNight() + [
+            sleep(at(tue, 14), at(tue, 15), .core), sleep(at(tue, 23), at(wed, 6), .core),
+        ]
+        read.hrv = [
+            sample(at(tue, 16), 41.234), sample(at(tue, 9), 38), sample(at(tue, 14, 30), 99), sample(at(tue, 23, 30), 98),
+            sample(at(tue, 3), 60), sample(at(tue, 10), 97, app),
+        ]
+        // In the 5 minutes of the reading at 9, in the 5 before, and earlier.
+        read.moves = [at(tue, 9): 40, at(tue, 8, 55): 30, at(tue, 8, 50): 500]
+        read.oxygen = [sample(at(tue, 3), 95), sample(at(tue, 4), 97), sample(at(tue, 12), 80)]
+        let day = days(read).first { $0.k == tue }
+        #expect(day?.oxygen == 96)
+        #expect(day?.hrvAwake == .init(minute: [540, 960], ms: [38, 41.23], steps: [70, 0]))
+        // The night's own number is as it was.
+        #expect(day?.hrv == 60 && day?.hrvReadings == 1)
+        read.hrv = []
+        #expect(days(read).allSatisfy { $0.hrvAwake == nil })
+    }
+
+    @Test func activeCaloriesAreKeptBesideTheWholeBurn() {
+        var read = BodyDays.Readings()
+        read.active = [at(tue, 9): 200.4, at(tue, 18): 300]
+        read.energy = [at(tue, 9): 280.4, at(tue, 18): 380]
+        let day = days(read).first
+        #expect(day?.active == 500 && day?.burn == 660)
+        // By the hour too: the shared file has to say how many there were when a score was saved.
+        #expect(day?.activeByHour?.count == 24 && day?.activeByHour?[9] == 200 && day?.activeByHour?[18] == 300)
+        #expect(day?.activeByHour?.reduce(0, +) == 500 && day?.burnByHour?[9] == 280)
+        read.active = [:]
+        #expect(days(read).first?.active == nil && days(read).first?.activeByHour == nil)
+    }
+
     @Test func onlyWhatWasMeasuredAsleepCountsForTheNight() {
         var read = BodyDays.Readings()
         read.sleep = watchNight()
@@ -513,7 +547,7 @@ private actor Fake: BodyStore.Source {
     private func before() throws {
         try FileManager.default.createDirectory(at: body, withIntermediateDirectories: true)
         let until = at(tue, 12).timeIntervalSinceReferenceDate
-        try Data(#"{"found":["sleep","steps","heart"],"until":\#(until),"version":5}"#.utf8).write(
+        try Data(#"{"found":["sleep","steps","heart"],"until":\#(until),"version":6}"#.utf8).write(
             to: body.appending(path: "read.json"))
         try Data(#"[{"k":"2029-12-30","naps":[],"workouts":[],"steps":3000}]"#.utf8).write(
             to: body.appending(path: "2029-12.json"))

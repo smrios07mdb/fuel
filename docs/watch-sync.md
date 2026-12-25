@@ -69,8 +69,11 @@ The scores are worked out in Swift from the readings on the phone, so the app ad
   - `wake`: when he woke, milliseconds since 1970.
   - `resting` and `top`: the two heart rates that Load is measured between today.
   - `loadAtWake`: what today's Load was when he woke, from effort after midnight. The watch takes it out of `load` of today.
-  - `load` and `sleep`: his usual Load and Sleep. `recentLoad` and `recentSleep`: their means over the last 3 days before `day`.
-  - `heart`: his usual heart rate at rest in the daytime, `{mean, spread}`.
+  - `load`, `active` and `sleep`: his usual Load, active calories (kcal) and Sleep. `recentLoad`, `recentActive` and `recentSleep`: the same over the last 7 days before `day`, the newest counting most. Last night's own Sleep is `sleep` of the pack, when that is of today.
+  - `heart`: his usual heart rate at rest by day, `{mean, spread}`.
+  - `hrvByHour`: his usual heart rate variability (RMSSD) by day, a list of 24, one for each hour of the clock, each `{mean, spread}` or null. `rmssd` above is the night's usual, and the two are never mixed.
+  - `night`: last night's readings, each with the usual it is set against: `hrv`, `resting`, `breathing`, `wrist` and `oxygen`, each `{value, mean, spread}`.
+  - These usuals cover 49 days and nights of 4 hours or more. The rest of `body` keeps its 30 days.
 - `off`: true while Apple Health is not connected on the phone. The three scores, `learning`, `why`, `warnings` and `live` are then left out. It is sent also when there are no readings at all.
 
 With no readings, `body` still holds `day`, so the watch can tell a phone that has nothing from one that was not opened today.
@@ -78,6 +81,8 @@ With no readings, `body` still holds `day`, so the watch can tell a phone that h
 While the two sides differ: a new watch app reads an old phone's Load on 0 to 10 and fills the ring right. An old watch app passes over `loadTop` and still divides by 10, so its Load ring is full from 10 up. Its numbers, its aim and its words are right, because it shows them as sent. It mends itself when the watch app updates. Refusing the pack over a ring would cost the watch its food and training, so the version does not go up for this.
 
 `live` is newer than the rest of `body`. An old watch app passes over it and keeps showing the morning ATP. A new watch app with an old phone gets no `live`, so it works out no live number and shows the morning ATP too.
+
+`active`, `recentActive`, `hrvByHour` and `night` are newer than the rest of `live`. A new watch app with a phone that does not send them leaves those readings out and works out the rest: the night's readings then count for nothing until the iPhone app updates. An older watch app passes over them and moves its number by its own older rule.
 
 The pack's version stays 1: `body` is a new field, a watch app that does not know it passes over it, and a pack without it is read as before. The version goes up only when an older watch would read a pack wrongly.
 
@@ -116,7 +121,7 @@ The iPhone widgets are a part of their own and cannot open the phone app's folde
 ### Apple's score
 The kind `apple` is Apple's Readiness as Sergio typed it (`docs/body.md`, "Apple's score beside ours").
 
-- `score` is 0 to 10. `marks` is `{activity, vitals, sleep}`, each "raising", "lowering" or "notShown", which is his answer that Apple does not show that part. A missing mark, or no `marks` at all, means he did not answer: what Apple showed is then unknown, not neutral. `sleepScore` is Apple's sleep score, 0 to 100, only on the first log of a day and only when he set it. `ours` is `{value, morning, load, heart, nap, history}`: the live ATP then, the morning one, and the points of each part. `at` is the moment of Save.
+- `score` is 0 to 10. `marks` is `{activity, vitals, sleep}`, each "raising", "lowering" or "notShown", which is his answer that Apple does not show that part. A missing mark, or no `marks` at all, means he did not answer: what Apple showed is then unknown, not neutral. `sleepScore` is Apple's sleep score, 0 to 100, only on the first log of a day and only when he set it. `ours` is `{value, morning, activity, vitals, sleep}`: the live ATP then, the morning one, and its three parts from -1 to 1, one with nothing known left out. Older scores have `load, heart, nap, history` in place of the three, and keep them. `at` is the moment of Save.
 - Taking one back is an entry of the same kind with `of`, the id it takes back, and no `score`. It is not an `undo`, because the page handles those and the page never sees these.
 - **The app adds them, not the page.** They stay out of `fuel.json`, which goes to iCloud Drive each day. `AppleScores.swift` moves them from the inbox to `Apple/scores.json`: when one arrives, also with the page closed, and each time the page asks what waits. It writes that file first and drops them from the inbox after, so a stop in between only repeats the step.
 - Each counts once. An id that is there already changes nothing. A score taken back stays out, also when the two arrive the other way round. Both ids go into the pack's `added` for 60 days from when they last arrived, and that is what the watch waits for.
@@ -195,13 +200,15 @@ The newest reading does not wait for the phone. The watch app and its face parts
 ## Live ATP on the watch
 The watch moves ATP through the day by itself, because the iPhone may be away. The rule is in `docs/body.md`, "ATP through the day". The morning ATP and the usuals come from the pack.
 
-- It reads from the watch's Apple Health: heart rate as one mean a minute, sleep since he woke, and today's workouts. The workout under way, or being saved, is taken from `workout.json`, and the finished ones from the `workout` entries in `entries.json`. So a workout that Health never got counts too. One that Health returns as well is taken from Health.
+- It reads from the watch's Apple Health: heart rate as one mean a minute, today's workouts, and since he woke sleep, active calories and heart rate variability (RMSSD, which needs watchOS 27) with the steps around each reading. Active calories stop at the start of a workout under way in mTOR, until it is over. Blood oxygen comes from the iPhone, in `night`. The workout under way, or being saved, is taken from `workout.json`, and the finished ones from the `workout` entries in `entries.json`. So a workout that Health never got counts too. One that Health returns as well is taken from Health.
 - `live.json`, beside `entries.json`, keeps what was read of today. Either side writes it, whole. A read goes on 2 hours before the end of the last one, so it stays small and still picks up readings that came late. Losing it loses nothing: the next read takes the whole day.
-- A reading that fails, such as on a locked watch, leaves what was kept. The three are read apart, so one that fails does not hold up the others.
+- A reading that fails, such as on a locked watch, leaves what was kept. The five are read apart, so one that fails does not hold up the others.
 - With no morning ATP for today, or no `live` in the pack, nothing is read.
-- Only the watch app may ask for permission. It asks when the Body screen is open, for heart rate variability, heart rate, sleep and workouts together. Until he answers, the face shows the morning ATP.
+- Only the watch app may ask for permission. It asks when the Body screen is open, for heart rate variability, heart rate, active calories, steps, sleep and workouts together. Until he answers, the face shows the morning ATP.
 - The ATP face part asks for a refresh every 20 minutes, and the system decides when it gets one. It reads again only when the last read is over 5 minutes old, so two ATP parts on one face cost one read.
-- The app reads at once when an mTOR workout ends, and when it comes to the front, and then has the face drawn again if the number changed.
+- Health also wakes the watch app for a new reading of any of the five. watchOS allows one wake an hour for each kind, and four an hour in all while a part of mTOR is on the face. So a new reading can take up to an hour to show, and the 20 minute refresh often comes first.
+- Heart rate and calories change all the time, so for those the app reads at most every 5 minutes. For the other three it reads at once.
+- The app also reads at once when an mTOR workout ends, and when it comes to the front. It has the face drawn again only if the number changed.
 
 ## Tests without simulators
 The page's rules are tested in `test/app.test.mjs`, the two ends in `FuelCoreTests/SyncTests.swift`. `Fixtures/entries.json` is read by both: the Swift tests check the watch writes exactly that, and the Node tests add it.

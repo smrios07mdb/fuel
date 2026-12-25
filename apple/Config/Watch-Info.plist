@@ -5,7 +5,7 @@
 	<key>CFBundleDisplayName</key>
 	<string>mTOR</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>mTOR reads your heart rate and energy burned to show them during and after a workout. It reads workouts to check that yours is saved once. It reads your heart rate variability to show the newest reading on the Body screen and the watch face. It reads your heart rate, sleep and workouts to move your ATP score through the day.</string>
+	<string>mTOR reads your heart rate and energy burned to show them during and after a workout. It reads workouts to check that yours is saved once. It reads your heart rate variability to show the newest reading on the Body screen and the watch face. It reads your heart rate, heart rate variability, energy burned, steps, sleep and workouts to work out your ATP score through the day.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>mTOR saves your workouts to Health, so they count toward your activity.</string>
 	<key>UIBackgroundModes</key>

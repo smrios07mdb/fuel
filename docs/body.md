@@ -91,30 +91,76 @@ The aim is a number close to the recovery score of the band Sergio used before (
 - Without a steady heart rate asleep, Apple's value for the day stands in, and the screen says so. Apple's runs higher, so it is set against Apple's own values of the 30 days before.
 - A reading needs 7 nights before it to have a usual. A missing reading leaves its weight to the others.
 
+**What Apple says its readiness score counts**
+
+Read on Dec 24, 2026: [Understand your readiness score](https://support.apple.com/en-us/128112), published Oct 6, 2026, and [the watch guide](https://support.apple.com/guide/watch/flx4gnzby346/watchos). Apple gives the parts and which way they push. It gives no weights and no formula.
+
+- The score is a whole number from 0 to 10. Recover is 0 to 1, Pace Yourself 2 to 4, Ready 5 to 7, Go for it 8 to 10.
+- **Activity**, today's and recent: active calories, workout effort ratings and Training Load. More activity than usual lowers the score. Steady or less activity raises it. It can fall during the day after a workout.
+- **Vitals**, overnight: heart rate, breathing rate, wrist temperature, heart rate variability and blood oxygen. By day, the guide names heart rate alone. The article says "daytime and overnight metrics" and does not list them. Each is set against a recent baseline, from at least 7 of the last 49 nights. One that is slightly or notably off lowers the score. All of them typical or favorable raises it. Heart rate variability above usual can give a high score.
+- **Sleep**: the sleep score of last night and recent ones. A low one lowers the score. A high or improved one raises it.
+- It updates through the day from calories burned, naps and the daytime heart rate.
+
+Reported by others, not by Apple. A study for this app on Dec 24, 2026 gathered it from reviews and owners' posts:
+
+- The usual covers 49 days, and a night in it needs 4 hours of sleep. Heart rate variability by day is judged too, against the same hour of the day, with movement left out.
+- Most people see 7 or 8 on most days. The score fell from 7 to 5 when a 2 hour ride was saved, and to 3 after a hard hour. It did not climb back between the two.
+- Each part has been seen to pull the score to 2 or 3 alone. No report shows two low parts at once.
+- The screen lists parts as raising or lowering the score. Nobody shows a neutral one.
+
 **ATP through the day**
 
-The watch shows a second, live number beside the morning ATP. Sergio chose this on Dec 24, 2026. It starts at the morning ATP and moves through the day. It is mTOR's own estimate, from rules made up here: nothing has been measured against it. Apps cannot read the readiness number Apple shows, and Apple publishes no formula, so never call this one Apple's.
+The watch shows a second, live number beside the morning ATP. Its aim, set by Sergio on Dec 24, 2026, is to follow the readiness score Apple shows through the day as closely as it can. It is mTOR's own estimate: apps cannot read Apple's number, so never call this one Apple's.
 
-The morning ATP, its rule, its bands and everything on the iPhone stay as they are. `LiveReady.swift` in FuelCore has the rule and every number in it is under `live` in `scores.json`.
+**Every weight is a guess until it is fitted to Sergio's own logs of Apple's score.** They are all under `live` in `scores.json`, so fitting changes numbers there and no code. `LiveReady.swift` in FuelCore has the rule.
 
-| Part | Rule | At most |
-| --- | --- | --- |
-| Load since he woke | `10 × (Load / usual Load)^1.5` points off. So a day at his usual Load ends 10 lower, and a usual morning of 68 still says Go. His usual Load counts as at least 5 here | 30 off |
-| Heart rate at rest | 4 points off for each spread above his usual, after the first half spread. The spread counts as at least 3 beats. Under usual adds nothing | 12 off |
-| Nap | 8 points on for each hour asleep | 8 on |
-| The days before | 1 point off for each point of Load the last 3 days were above usual, and 1 for each 5 points of Sleep under usual. The other way round it adds. It comes in evenly over the first 3 hours awake, so the number starts at the morning ATP | 4 either way |
+The live number is worked out by itself and need not start at the morning ATP. The morning ATP, its rule, its windows, its bands and everything the iPhone shows of it stay as they are.
 
-- The four are added to the morning ATP. The result is rounded, held to 0 to 100, and put in the same three bands.
-- It has no memory of its own: each time it is worked out from the whole day so far. So the same readings always give the same number, however often it was refreshed.
-- Load only grows, so rest does not bring the number back up. A nap does, and so does a heart rate that settles.
+**The weakest part leads.** Activity, Vitals and Sleep are each a number from -1 to +1, and 0 is his usual.
+
+1. Start at 7 (`base`).
+2. Add up to 1 for each part above 0 (`raise`).
+3. A part under 0 has a penalty, up to 5 at -1 (`penalties`, one for each part). Take off the largest in full, and 35% of the other two (`share`).
+4. Hold it to 0 to 10 and round to a whole number. It is shown times 10, in the same three bands as the morning ATP.
+
+`share` slides the rule: at 0 only the worst part counts, at 1 it is a plain sum. The two differ only on days with two low parts, so those days decide it.
+
+| Part | What it is made of, added up and held to -1 to +1 |
+| --- | --- |
+| Activity | Today's Load and active calories since he woke, as a share of his usual whole day: `-(share / 2.5)^2`. So a usual day ends at -0.16, and 2.5 usual days are the worst. The last 7 days against usual: within 20% is steady and counts 0, and 80% over is -1, under +1 |
+| Vitals | The worst reading in the next table sets it. Only with none of them off does the best one raise it |
+| Sleep | Last night's Sleep against his usual: 20 points under is -1, 15 over is +1. The last 7 nights the same way, at 0.3 of the weight. A nap adds 0.3 for each hour asleep |
+
+| Vital | Good side | A spread counts as at least | Free, then full at | Can lower Vitals to | Can raise it to |
+| --- | --- | --- | --- | --- | --- |
+| Heart rate variability, night | above | 6% of usual | 0.5, 3 spreads | -1 | +1 |
+| Heart rate asleep | below | 1 beat | 0.5, 3 | -1 | +0.5 |
+| Breathing rate | near | 0.3 breaths | 1, 4 | -0.6 | 0 |
+| Wrist temperature | near | 0.2 °C | 1, 4 | -0.8 | 0 |
+| Blood oxygen, night | above | 1 point | 1, 4 | -0.6 | 0 |
+| Heart rate variability, day | above | 10% of usual | 0.5, 3 | -0.3 | +0.3 |
+| Heart rate at rest, day | below | 3 beats | 0.5, 3 | -0.6 | +0.2 |
+
+- **Each part has a mark**: raising, neutral or lowering. It lowers from -0.2 down (`loweringFrom`) and raises from +0.1 up (`raisingFrom`). Between the two it is neutral, so a usual day, which ends with Activity at -0.16, is not called raising. With nothing known it has none. Apple shows only two marks and says a steady part raises the score. So when ours are compared with Apple's, count a neutral one as raising. The mark shown stays neutral. The watch app's Settings page lists the three with their numbers.
+- **A missing reading, or one with no usual yet, changes nothing.** With nothing known in any part there is no live number.
+- The number has no memory of its own: it is worked out from the whole day so far each time. The same readings always give the same number, however often it was refreshed.
+- **The usuals of this number** cover the 49 days before today and need 7 of them. A night under 4 hours of sleep is in none of the night's usuals, and its day is in none of the usuals for vitals by day. The morning ATP keeps its own windows.
+- **The last 7 days** count for less the older they are: each for 0.7 of the one after it. So a hard day lowers the next day most and eases over days. It needs 3 of the 7.
+- Today's Load counts 0.6 and active calories 0.4, each as a share of his usual whole day. When one is not known the other counts alone. The recent days are weighted the same way. His usual Load counts as at least 5 here, and his usual active calories as at least 200.
+- **Activity falls when a workout is saved**, as Apple's does, and does not ease the same day. While a workout runs in mTOR, its minutes and calories wait. For a workout in another app the watch cannot tell, so those count as they come.
 - Load is worked out by the rule under "Load", from the watch's own heart rate and workouts. Sets ticked late and effort scores are known on the phone only. So when the phone's Load of today is higher, that one counts.
-- Load from before he woke, such as dancing past midnight, is left out of both: the night's readings show it already. The phone sends what its Load was when he woke, and those points are taken off.
+- Effort from before he woke, such as dancing past midnight, is left out of today: the night's readings show it already.
 - A workout finished in mTOR counts from the watch's own files at once, also when Apple Health does not get it. When Health has it too, it counts once.
-- Heart rate at rest: the minutes awake since the night, without naps, workouts and the hour after each workout. The middle value of each 10 minutes that has a reading, then the lower quarter of those. It needs 6 such stretches. His usual is the mean of the same number on the 30 days before, from 7 days.
-- Last night's sleep is not in "the days before", as it is in the morning ATP already. Two of the 3 days need a reading.
-- A nap is what the phone calls a nap: under 2 hours, between 9 AM and 10 PM. Longer daytime sleep moves the morning ATP, and does not count here too.
-- A missing reading, or one with no usual yet, changes nothing.
+- **Heart rate variability by day** is RMSSD since he woke, without workouts, the hour after each, naps, and readings with more than 20 steps around them. Around means in the same 5 minutes or the 5 before. Each reading is set against his usual by day for that hour of the clock, in spreads. The number is the middle one of the last 5 of the last 6 hours, and it needs 3. It is never set against the night's usual: the two are not on one level.
+- The usual of an hour is from the readings of that hour and of the ones before and after it, on 7 days or more. A reading in an hour with no usual is passed over. Its weight is small until his logs say otherwise.
+- Heart rate at rest by day: the minutes awake since the night, without naps, workouts and the hour after each. The middle value of each 10 minutes that has a reading, then the lower quarter of those. It needs 6 such stretches.
+- Apple's value for the day never stands in for heart rate asleep here.
+- Blood oxygen is the mean of the night's readings, read by the iPhone. Some watches sold in the United States have none, and then it changes nothing.
+- A nap is what the phone calls a nap: under 2 hours, between 9 AM and 10 PM.
+- Load and Sleep stand in for Apple's Training Load and sleep score, which apps cannot read.
 - With no morning ATP today there is no live number. From midnight until the phone has the new night, the face shows yesterday's morning ATP, dimmed.
+
+Settings, Apple Health on the iPhone says for each day how many readings of heart rate variability reached Apple Health while he was awake. They are the ones since waking, workouts included. How many the watch takes on a usual day is not known yet, and with under 3 in 6 hours that vital says nothing.
 
 **Beside ATP, and not in it**
 
@@ -180,7 +226,7 @@ Once Apple Health is connected, Sergio never has to tap a button for it. "Read n
 - A warning shows on Today and on ATP opened. The trend shows on ATP opened, and the ATP circle says it to VoiceOver.
 - A usual needs 7 nights. VO2 max and weight are not taken daily, so 2 readings make their usual.
 - A difference of nothing as shown is "same". So is breathing within 0.15 a minute.
-- Steps and burn are kept by the hour. The same time of day is the time of the last read of Apple Health. Burn is what Health holds, active and resting, not the calibrated figure on Progress.
+- Steps, burn and active calories are kept by the hour. The same time of day is the time of the last read of Apple Health. Burn is what Health holds, active and resting, not the calibrated figure on Progress. Active calories by the hour are for the shared file of Apple's scores: they say how many there were when a score was saved.
 - Tonight's bedtime is the mean wake time of the last 14 nights less the hours needed.
 - Weight uses the petri dish on a scale line from `docs/today-health.md`.
 
@@ -224,9 +270,9 @@ Apple's Readiness runs from 0 to 10, and apps cannot read it. So Sergio copies i
 - **Apple's sleep score**, 0 to 100, has the fourth place on the first log of a day only, because Apple Health does not give it to apps. A tap gives it the crown, and one more tap takes the number away. Save works without it. A log takes about 5 seconds.
 - **Undo.** After Save the screen says what was saved, with Undo, and closes by itself. The last one saved can also be taken back later on the same screen, for as long as the watch keeps it: until 2 days after the iPhone has it. It has the fourth place on the later logs of a day, and is at the foot on the first. After an undo of a day's only log, the next one is the first again.
 - Every word on these screens is 14 points or more, in Black and in Light.
-- **What is kept:** Apple's score, the marks, its sleep score, the exact time, and our live number at that moment with the morning ATP and the points each of its four parts added or took. With no live number, only the morning ATP is kept, and with none, nothing of ours.
+- **What is kept:** Apple's score, the marks, its sleep score, the exact time, and our live number at that moment with the morning ATP and its three parts, each from -1 to +1. A part with nothing known is left out. Scores saved before the three parts keep the points of the four there were then. With no live number, only the morning ATP is kept, and with none, nothing of ours.
 - **On the iPhone**, Settings, Apple Health says how many are saved and how far ours is from Apple's on average. Ours counts as a tenth of itself there, so 72 is 7.2. It is the mean of the differences without their sign, over the scores that have a live number of ours, as it was when he saved each one. It also says on how many days there is a score, against the goal of 28, and how many scores have two or more marks on Lowering. Those are the ones that tell whether Apple adds its three parts up or lets the weakest lead.
-- **The file.** One button there shares a file with the scores, and with what is needed to fit to them for those days and the 30 days before each: the readings (`BodyDays`), the daily scores, the times of lifting, the age in the profile and the rule in use (`scores.json`). It is made at the tap and deleted from the phone when the share sheet closes.
+- **The file.** One button there shares a file with the scores, and with what is needed to fit to them for those days and the 49 days before each: the readings (`BodyDays`), the daily scores, the times of lifting, the age in the profile and the rule in use (`scores.json`). It is made at the tap and deleted from the phone when the share sheet closes.
 - **Where they are.** On the phone they are in `Apple/scores.json`, beside `fuel.json` and not in it: `fuel.json` is copied to iCloud Drive each day, and these hold numbers made from health readings. The folder is left out of the phone's backup too. So they leave the phone by that button only, and a new iPhone starts without them. "Erase all data" and a restore leave them alone, as they do the readings.
 - `AppleScores.swift` in FuelCore keeps them and works out the average, and `AppleShare.swift` makes the file. How they travel is in `docs/watch-sync.md`, "Apple's score".
 

@@ -28,6 +28,11 @@ final class WatchModel: NSObject {
     /// ATP as it stands now, from the watch's own Health. Nil with no morning ATP.
     private(set) var ready: LiveReady?
     @ObservationIgnored private let liveReader = LiveReader()
+    @ObservationIgnored private var followingLive = false
+    /// When a new heart rate or new calories last had it worked out again.
+    @ObservationIgnored private var lastOften = Date.distantPast
+    /// The same for the other kinds.
+    @ObservationIgnored private var lastOther = Date.distantPast
     /// Whether a workout was under way when last looked at.
     @ObservationIgnored private var wasTraining = false
 
@@ -91,7 +96,7 @@ final class WatchModel: NSObject {
     func followWorkout() {
         let session = workouts?.session
         // The workout just ended: the watch face shows at once what it cost.
-        if wasTraining && session?.start == nil { Task { await readReady(atOnce: true) } }
+        if wasTraining && session?.start == nil { Task { await readReady(atOnce: true, redraw: true) } }
         wasTraining = session?.start != nil
         if let session, let start = session.start {
             live.begin(WorkoutStore.healthID(session), start: Date(timeIntervalSince1970: Double(start) / 1000))
@@ -140,12 +145,30 @@ final class WatchModel: NSObject {
         await readReady()
     }
 
-    /// Reads what moves ATP through the day, and has the watch face drawn again when the number changed.
-    func readReady(atOnce: Bool = false) async {
+    /// Reads what the live ATP is worked out from, and has the watch face drawn again when the number changed. `atOnce`
+    /// reads also when the last read was a moment ago, and `redraw` draws the face also with the same number.
+    func readReady(atOnce: Bool = false, redraw: Bool = false) async {
+        await followReady()
         let latest = await liveReader.latest(store?.pack?.body, atOnce: atOnce)
-        guard latest?.value != ready?.value || latest?.day != ready?.day || atOnce else { return }
-        ready = latest
-        WidgetCenter.shared.reloadTimelines(ofKind: BodyFace.readyKind)
+        let changed = latest?.value != ready?.value || latest?.day != ready?.day
+        if latest != ready { ready = latest }
+        if changed || redraw { WidgetCenter.shared.reloadTimelines(ofKind: BodyFace.readyKind) }
+    }
+
+    /// Has Health say when there is something new for the live ATP, once he has been asked.
+    private func followReady() async {
+        guard !followingLive, await liveReader.asked(), !followingLive else { return }
+        followingLive = true
+        liveReader.follow { [weak self] often in await self?.newReading(often: often) }
+    }
+
+    /// Heart rate and calories come every few seconds in a workout, so they count only every few minutes. Health also
+    /// calls once for every kind when the app starts: those are one read.
+    private func newReading(often: Bool) async {
+        let last = often ? lastOften : lastOther
+        guard abs(last.timeIntervalSinceNow) >= (often ? LiveDay.fresh : 10) else { return }
+        if often { lastOften = .now } else { lastOther = .now }
+        await readReady(atOnce: !often)
     }
 
     /// Reads the newest heart rate variability, and follows new readings once he has been asked.
@@ -153,7 +176,10 @@ final class WatchModel: NSObject {
         guard await reader.asked() else { return }
         if !following {
             following = true
-            reader.follow { [weak self] in await self?.readHRV() }
+            reader.follow { [weak self] in
+                await self?.readHRV()
+                await self?.newReading(often: false)
+            }
         }
         let latest = await reader.latest()
         guard latest != hrv else { return }

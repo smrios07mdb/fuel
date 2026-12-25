@@ -36,10 +36,12 @@ public struct AppleMarks: Codable, Equatable, Sendable {
     var lowering: Int { [activity, vitals, sleep].count { $0 == .lowering } }
 }
 
-/// mTOR's own number at the moment one of Apple's was saved: the live ATP, the morning one, and the points each part
-/// added or took.
+/// mTOR's own number at the moment one of Apple's was saved: the live ATP, the morning one, and its three parts, each
+/// from -1 to 1. A part with nothing known is left out, which is not 0.
 public struct AppleOurs: Codable, Equatable, Sendable {
     public var value, morning: Double?
+    public var activity, vitals, sleep: Double?
+    /// The points of the four parts that the live ATP had before those three. Only in scores saved then.
     public var load, heart, nap, history: Double?
 
     public init() {}
@@ -47,10 +49,9 @@ public struct AppleOurs: Codable, Equatable, Sendable {
     /// Nil with no ATP that day. With a morning one and no live number, only the morning one.
     public init?(_ live: LiveReady?, _ body: PackBody?, day: String) {
         if let live, live.day == day {
-            func shown(_ points: Double) -> Double { (points * 100).rounded() / 100 }
+            func shown(_ part: LiveReady.Part) -> Double? { part.known ? (part.number * 100).rounded() / 100 : nil }
             (value, morning) = (live.value, live.morning)
-            (load, heart) = (shown(live.load), shown(live.heart))
-            (nap, history) = (shown(live.nap), shown(live.history))
+            (activity, vitals, sleep) = (shown(live.activity), shown(live.vitals), shown(live.sleep))
         } else if let body, body.off != true, let ready = body.ready, ready.day == day {
             morning = ready.value.rounded()
         } else {

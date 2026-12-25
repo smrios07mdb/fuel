@@ -74,11 +74,11 @@ import Testing
         try Data(#"{"profile":{"age":40},"training":{"blocks":{}}}"#.utf8).write(to: folder.appending(path: "fuel.json"))
         // A copy from before the last change of the records, then one of now.
         let done = folder.appending(path: "Body/read.json")
-        try Data(#"{"version":4,"until":0,"found":[]}"#.utf8).write(to: done)
+        try Data(#"{"version":5,"until":0,"found":[]}"#.utf8).write(to: done)
         #expect {
             try Compare.run([csv.path, folder.path], calendar: calendar)
         } throws: { "\($0)".contains("older mTOR") }
-        try Data(#"{"version":5,"until":0,"found":[]}"#.utf8).write(to: done)
+        try Data(#"{"version":6,"until":0,"found":[]}"#.utf8).write(to: done)
         #expect(try Compare.run([csv.path, folder.path], calendar: calendar).contains("average gap 2.0 over 1 day."))
 
         try FileManager.default.createDirectory(at: folder.appending(path: ".git"), withIntermediateDirectories: true)
