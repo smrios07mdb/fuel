@@ -30,6 +30,8 @@ on:
       - docs/tor-everywhere/source/gen.py
       - docs/cell-looks/source/gen.py
       - docs/cell-looks/source/heart.py
+      - docs/today-pages.md
+      - docs/today-pages/source/gen.py
   workflow_call:
 
 permissions:
