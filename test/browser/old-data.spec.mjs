@@ -52,6 +52,8 @@ function expectKept(now, was) {
   for (const part of Object.keys(was)) {
     const want = structuredClone(was[part]);
     if (part === 'training') for (const b of Object.values(want.blocks)) b.cutFor = { '0|0|0': 'wobble-press', '1|0|1': 'sofa-lift', ...b.cutFor };
+    // The warm-ups changed by hand: none yet in data from before they could be.
+    if (part === 'training') for (const b of Object.values(want.blocks)) b.warmSets ??= [];
     if (['targets', 'profile', 'settings', 'meta'].includes(part)) expect(now[part], part).toMatchObject(want);
     else expect(now[part], part).toEqual(want);
   }
