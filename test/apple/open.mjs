@@ -56,13 +56,17 @@ const readJSON = (path) => JSON.parse(readFileSync(path, 'utf8'));
 /** The longest that one command may take. */
 const MINUTES = 15;
 
-/** Runs a command into a log file. When it fails or hangs, the lines that say why are shown. */
-async function logged(log, command, args, env = {}) {
+/** Runs a command into a log file. When it fails or hangs, the lines that say why are shown. It is ended at once when
+ *  `stop`, asked every second, says so. */
+async function logged(log, command, args, env = {}, stop = () => false) {
   const path = join(WORK, `${log}.log`);
   const file = openSync(path, 'w');
   const code = await new Promise((done, failed) => {
-    spawn(command, args, { stdio: ['ignore', file, file], env: { ...process.env, ...env }, timeout: MINUTES * 60_000 })
-      .on('error', failed).on('close', (status, signal) => done(signal ? `stopped after ${MINUTES} minutes` : status));
+    // SIGKILL: a test that hangs does not listen to less.
+    const child = spawn(command, args, { stdio: ['ignore', file, file], env: { ...process.env, ...env }, timeout: MINUTES * 60_000, killSignal: 'SIGKILL' });
+    let why = `took over ${MINUTES} minutes`;
+    const look = setInterval(() => { if (stop()) { why = 'was stopped'; child.kill('SIGKILL'); } }, 1000);
+    child.on('error', failed).on('close', (status, signal) => { clearInterval(look); done(signal ? why : status); });
   });
   if (code === 0) return;
   const lines = readFileSync(path, 'utf8').trimEnd().split('\n'), errors = lines.filter((line) => /error:/.test(line));
@@ -174,12 +178,14 @@ function wait(id) {
   })]));
 }
 
-/** Opens the installed version with the UI test, which waits for these scores and half a minute. */
+/** Opens the installed version with the UI test, which waits for these scores and half a minute. A crash ends it: the
+ *  test itself can then take very long to give up. */
 async function open(version, scores) {
+  const since = Date.now();
   await logged(`open-${version}`, 'xcodebuild', ['-project', join(WORK, 'steps/PhoneOff.xcodeproj'), '-scheme', kind.steps,
     '-destination', `id=${device}`, '-derivedDataPath', join(WORK, 'build-steps'), 'test-without-building',
     `-only-testing:${kind.steps}/${kind.test}/testOpen`, '-collect-test-diagnostics', 'never'],
-  { TEST_RUNNER_SLEEP: scores.sleep, TEST_RUNNER_ATP: scores.atp, TEST_RUNNER_LOAD: scores.load });
+  { TEST_RUNNER_SLEEP: scores.sleep, TEST_RUNNER_ATP: scores.atp, TEST_RUNNER_LOAD: scores.load }, () => newReports(since).length > 0);
   close();
 }
 
@@ -192,6 +198,7 @@ const newReports = (since) => (existsSync(REPORTS) ? readdirSync(REPORTS) : [])
 /** The system takes a while to write one. */
 async function crashes(since, seconds) {
   for (let i = 0; i < seconds && !newReports(since).length; i++) await sleep(1000);
+  if (newReports(since).length) await sleep(2000); // it may still be writing
   return newReports(since);
 }
 
@@ -274,5 +281,6 @@ try {
   console.log(error.message);
   process.exitCode = 1;
 } finally {
-  if (device && !process.env.KEEP) deleteOwn();
+  // GitHub's Mac is thrown away after this, and a clean-up that hangs would hold up the answer.
+  if (device && !process.env.KEEP && !process.env.CI) deleteOwn();
 }
