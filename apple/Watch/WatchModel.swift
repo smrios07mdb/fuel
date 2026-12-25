@@ -27,7 +27,7 @@ final class WatchModel: NSObject {
     private(set) var ready: LiveReady?
     @ObservationIgnored private let liveReader = LiveReader()
     /// Whether a workout was under way when last looked at.
-    @ObservationIgnored private var training = false
+    @ObservationIgnored private var wasTraining = false
 
     /// Reading this redraws the view after each change.
     var watch: WatchStore? {
@@ -81,8 +81,8 @@ final class WatchModel: NSObject {
     func followWorkout() {
         let session = workouts?.session
         // The workout just ended: the watch face shows at once what it cost.
-        if training && session?.start == nil { Task { await readReady(atOnce: true) } }
-        training = session?.start != nil
+        if wasTraining && session?.start == nil { Task { await readReady(atOnce: true) } }
+        wasTraining = session?.start != nil
         if let session, let start = session.start {
             live.begin(WorkoutStore.healthID(session), start: Date(timeIntervalSince1970: Double(start) / 1000))
         }
