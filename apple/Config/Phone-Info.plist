@@ -21,7 +21,7 @@
 		</dict>
 	</dict>
 	<key>NSHealthShareUsageDescription</key>
-	<string>mTOR reads your weight, body fat, lean mass, energy burned and workouts to show them in your log. It reads your sleep, heart rate, heart rate variability, breathing rate, wrist temperature, steps, VO2 max and workout effort to work out how rested you are and how hard your days are.</string>
+	<string>mTOR reads your weight, body fat, lean mass, energy burned and workouts to show them in your log. It reads your sleep, heart rate, heart rate variability, breathing rate, wrist temperature, blood oxygen, steps, VO2 max and workout effort to work out how rested you are and how hard your days are.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>mTOR saves your food, weight and workouts to Health, so your other apps can use them.</string>
 	<key>UILaunchScreen</key>

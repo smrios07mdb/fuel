@@ -6,7 +6,7 @@ import Foundation
 public struct BodyStore: Sendable {
     /// What is read. Each needs its own yes from Sergio.
     public enum Kind: String, Codable, CaseIterable, Sendable {
-        case sleep, hrv, breathing, wrist, resting, heart, steps, vo2max, workouts, effort, estimatedEffort, energy
+        case sleep, hrv, breathing, wrist, resting, heart, steps, vo2max, workouts, effort, estimatedEffort, energy, oxygen
     }
 
     /// Apple Health, or a test's stand-in for it.

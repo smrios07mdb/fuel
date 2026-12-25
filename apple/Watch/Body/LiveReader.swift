@@ -5,7 +5,8 @@ import HealthKit
 /// part, which both run this (`docs/watch-sync.md`, "Live ATP on the watch"). The rule is in `FuelCore/LiveReady.swift`.
 final class LiveReader: Sendable {
     static let types: Set<HKObjectType> = [
-        HKQuantityType(.heartRate), HKQuantityType(.activeEnergyBurned), HKCategoryType(.sleepAnalysis), .workoutType(),
+        HKQuantityType(.heartRate), HKQuantityType(.activeEnergyBurned), HKQuantityType(.stepCount),
+        HKCategoryType(.sleepAnalysis), .workoutType(),
     ]
     /// New ones of these come every few minutes, and every few seconds in a workout.
     private static let frequent: [HKSampleType] = [HKQuantityType(.heartRate), HKQuantityType(.activeEnergyBurned)]
@@ -53,7 +54,11 @@ final class LiveReader: Sendable {
         async let heart = try? heart(from.heart..<now, calendar)
         async let sleep = sleep(from.sinceWaking)
         async let hrv = hrv(from.sinceWaking)
-        async let active = active(from.sinceWaking)
+        async let active = active(
+            from.sinceWaking,
+            // Those of a workout count once it is saved.
+            to: Self.settings.flatMap { WorkoutStore.own(in: HRVReader.folder, now: now).began(now: now, $0) }
+                .map { Date(timeIntervalSince1970: $0 / 1000) })
         async let workouts = try? workouts(from.workouts)
         let read = await (heart: heart, sleep: sleep, workouts: workouts, hrv: hrv, active: active)
         // Taken again after the wait: the app and the face part may both have been reading.
@@ -104,27 +109,41 @@ final class LiveReader: Sendable {
     }
 
     /// Heart rate variability by day. Which readings count is up to `LiveReady`.
-    private func hrv(_ woke: Date?) async -> [BodyDays.Sample]? {
+    private func hrv(_ woke: Date?) async -> (samples: [BodyDays.Sample], steps: [Date: Double])? {
         guard let woke, let type = HRVReader.type else { return nil }
         let query = HKSampleQueryDescriptor(
             predicates: [
                 .quantitySample(
                     type: type, predicate: HKQuery.predicateForSamples(withStart: woke, end: nil, options: .strictStartDate))
             ], sortDescriptors: [SortDescriptor(\.startDate)])
-        return try? await query.result(for: store).map {
+        let samples = try? await query.result(for: store).map {
             BodyDays.Sample(
                 start: $0.startDate, end: $0.endDate, value: $0.quantity.doubleValue(for: .secondUnit(with: .milli)),
                 source: $0.sourceRevision.source.bundleIdentifier)
         }
+        guard let samples else { return nil }
+        return (samples, samples.isEmpty ? [:] : await steps(since: woke))
+    }
+
+    /// Steps in the blocks that `BodyDays` looks in, by the start of each. None when they cannot be read: then no reading is
+    /// left out for moving.
+    private func steps(since woke: Date) async -> [Date: Double] {
+        let query = HKStatisticsCollectionQueryDescriptor(
+            predicate: .quantitySample(
+                type: HKQuantityType(.stepCount), predicate: HKQuery.predicateForSamples(withStart: woke, end: nil)),
+            options: .cumulativeSum, anchorDate: HealthDays.calendar().startOfDay(for: woke),
+            intervalComponents: DateComponents(minute: BodyDays.stepMinutes))
+        let blocks = (try? await query.result(for: store).statistics()) ?? []
+        return Dictionary(blocks.map { ($0.startDate, $0.sumQuantity()?.doubleValue(for: .count()) ?? 0) }) { $0 + $1 }
     }
 
     /// Active calories since he woke, kcal. Health counts the same minutes of two devices once. Nil with none, which is
     /// also the answer when reading is refused.
-    private func active(_ woke: Date?) async -> Double? {
+    private func active(_ woke: Date?, to end: Date?) async -> Double? {
         guard let woke else { return nil }
         let query = HKStatisticsQueryDescriptor(
             predicate: .quantitySample(
-                type: HKQuantityType(.activeEnergyBurned), predicate: HKQuery.predicateForSamples(withStart: woke, end: nil)),
+                type: HKQuantityType(.activeEnergyBurned), predicate: HKQuery.predicateForSamples(withStart: woke, end: end, options: end == nil ? [] : .strictEndDate)),
             options: .cumulativeSum)
         return try? await query.result(for: store)?.sumQuantity()?.doubleValue(for: .kilocalorie())
     }

@@ -63,9 +63,10 @@ public struct PackBody: Codable, Equatable, Sendable {
             }
         }
 
-        /// Heart rate variability (RMSSD, ms), heart rate asleep, breaths a minute and wrist temperature in degrees C.
+        /// Heart rate variability (RMSSD, ms), heart rate asleep, breaths a minute, wrist temperature in degrees C and
+        /// blood oxygen in percent.
         public struct Night: Codable, Equatable, Sendable {
-            public var hrv, resting, breathing, wrist: Reading?
+            public var hrv, resting, breathing, wrist, oxygen: Reading?
 
             public init() {}
         }
@@ -80,8 +81,11 @@ public struct PackBody: Codable, Equatable, Sendable {
         public var load, sleep, recentLoad, recentSleep: Double?
         /// The same of active calories, kcal.
         public var active, recentActive: Double?
-        /// His usual heart rate at rest, and heart rate variability (RMSSD), by day. The night's is `PackBody.rmssd`.
-        public var heart, hrv: Normal?
+        /// His usual heart rate at rest by day.
+        public var heart: Normal?
+        /// His usual heart rate variability (RMSSD) by day, for each hour of the clock: 24, nil for an hour with too few
+        /// days. The night's is `PackBody.rmssd`.
+        public var hrvByHour: [Normal?]?
         /// Nil from a phone app before it sent this.
         public var night: Night?
 
@@ -133,10 +137,12 @@ public struct PackBody: Codable, Equatable, Sendable {
     public static func make(folder: URL, now: Date = .now, calendar: Calendar) throws -> PackBody {
         let settings = try ScoreSettings.bundled()
         let today = calendar.startOfDay(for: now)
+        // The live ATP looks further back than the rest, which gets no more days than before.
+        let back = max(settings.usual.days, settings.live.usual.days)
         let rows = try BodyScores.rows(
-            folder: folder, from: BodyDays.add(-settings.usual.days, to: today, calendar), through: today,
+            folder: folder, from: BodyDays.add(-back, to: today, calendar), through: today,
             settings: settings, calendar: calendar)
-        guard var body = make(rows, settings: settings), let first = rows.first else {
+        guard var body = make(Array(rows.suffix(settings.usual.days + 1)), settings: settings), let first = rows.first else {
             return PackBody(day: HealthDays.key(today, calendar))
         }
         if rows.last?.ready != nil {

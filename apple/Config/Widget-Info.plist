@@ -5,7 +5,7 @@
 	<key>CFBundleDisplayName</key>
 	<string>mTOR</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>mTOR reads your heart rate variability to show the newest reading on the watch face, and your heart rate, energy burned, sleep and workouts to work out your ATP score through the day.</string>
+	<string>mTOR reads your heart rate variability to show the newest reading on the watch face, and your heart rate, energy burned, steps, sleep and workouts to work out your ATP score through the day.</string>
 	<key>NSExtension</key>
 	<dict>
 		<key>NSExtensionPointIdentifier</key>

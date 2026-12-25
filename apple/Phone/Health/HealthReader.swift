@@ -242,6 +242,7 @@ extension HealthReader: BodyStore.Source {
         case .effort: HKQuantityType(.workoutEffortScore)
         case .estimatedEffort: HKQuantityType(.estimatedWorkoutEffortScore)
         case .energy: HKQuantityType(.activeEnergyBurned)
+        case .oxygen: HKQuantityType(.oxygenSaturation)
         }
     }
 
@@ -249,7 +250,9 @@ extension HealthReader: BodyStore.Source {
         guard let type = Self.type(kind) else { return nil }
         let query = HKSampleQueryDescriptor(
             predicates: [.sample(type: type)], sortDescriptors: [SortDescriptor(\.startDate)], limit: 1)
-        if kind == .hrv { return try await unlessNotAsked { try await query.result(for: self.store).first?.startDate } }
+        if [.hrv, .oxygen].contains(kind) {
+            return try await unlessNotAsked { try await query.result(for: self.store).first?.startDate }
+        }
         guard kind == .estimatedEffort else { return try await query.result(for: store).first?.startDate }
         return try await unlessRefused { try await query.result(for: self.store).first?.startDate }
     }
@@ -266,6 +269,11 @@ extension HealthReader: BodyStore.Source {
         }
         read.breathing = try await samples(.respiratoryRate, beats, in: nights)
         read.wrist = try await samples(.appleSleepingWristTemperature, .degreeCelsius(), in: nights)
+        // Health keeps 97% as 0.97. Some watches sold in the United States have no readings of it.
+        read.oxygen =
+            (try await unlessNotAsked { try await self.samples(.oxygenSaturation, .percent(), in: nights) } ?? []).map {
+                BodyDays.Sample(start: $0.start, end: $0.end, value: $0.value * 100, source: $0.source)
+            }
         read.resting = try await samples(.restingHeartRate, beats, in: days)
         read.vo2max = try await samples(
             .vo2Max,
@@ -284,6 +292,9 @@ extension HealthReader: BodyStore.Source {
         let hour = DateComponents(hour: 1)
         let steps = try await statistics(.stepCount, .count(), in: days, every: hour)
         read.steps = Dictionary(steps.map { ($0.start, $0.value) }) { first, _ in first }
+        let moves = try await statistics(
+            .stepCount, .count(), in: days, every: DateComponents(minute: BodyDays.stepMinutes))
+        read.moves = Dictionary(moves.map { ($0.start, $0.value) }) { first, _ in first }
         var missed = Set<Date>()
         var energy = try await statistics(
             .activeEnergyBurned, in: days, every: hour, skipped: { missed.insert($0) })

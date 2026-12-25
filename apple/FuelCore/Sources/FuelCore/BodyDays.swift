@@ -57,11 +57,15 @@ public enum BodyDays {
         public var hrv: [Sample] = []
         public var breathing: [Sample] = []
         public var wrist: [Sample] = []
+        /// Blood oxygen, percent.
+        public var oxygen: [Sample] = []
         public var resting: [Sample] = []
         public var vo2max: [Sample] = []
         public var heart: [Beat] = []
         public var steps: [Date: Double] = [:]
         public var energy: [Date: Double] = [:]
+        /// Steps again, one total for each `stepMinutes`, keyed by its start: whether he moved around a reading.
+        public var moves: [Date: Double] = [:]
         /// The active part of `energy`.
         public var active: [Date: Double] = [:]
         public var workouts: [Trained] = []
@@ -107,7 +111,11 @@ public enum BodyDays {
     public struct Awake: Codable, Equatable, Sendable {
         public var minute: [Int]
         public var ms: [Double]
+        /// The steps around each reading: in its own `stepMinutes` and the ones before.
+        public var steps: [Double]
     }
+
+    public static let stepMinutes = 5
 
     /// `effort` is nil when the workout has no score. `estimated` is true when the score is Apple's guess, and
     /// `fuel` when mTOR wrote the workout. Both are left out otherwise.
@@ -133,6 +141,8 @@ public enum BodyDays {
         public var heart: Heart?
         /// The day's readings of heart rate variability that were not in any sleep. `hrv` is the night's.
         public var hrvAwake: Awake?
+        /// The mean of the night's blood oxygen, percent.
+        public var oxygen: Double?
         /// Active calories, kcal. `burn` has the resting ones too.
         public var active: Double?
         public var workouts: [Workout] = []
@@ -170,6 +180,7 @@ public enum BodyDays {
                 $0.hrv = average(hrv)
                 $0.hrvReadings = hrv.isEmpty ? nil : hrv.count
                 $0.breathing = average(inSleep(read.breathing))
+                $0.oxygen = average(inSleep(read.oxygen))
                 // One reading spans the whole night, awake minutes too.
                 $0.wrist = average(
                     read.wrist.filter { sample in
@@ -186,8 +197,13 @@ public enum BodyDays {
             .sorted { ($0.at, $0.ms) < ($1.at, $1.ms) }
         for (day, samples) in Dictionary(grouping: awake, by: { calendar.startOfDay(for: $0.at) }) {
             put(day) {
+                let length = Double(stepMinutes * 60)
                 $0.hrvAwake = Awake(
-                    minute: samples.map { Int($0.at.timeIntervalSince(day) / 60) }, ms: samples.map { round($0.ms) })
+                    minute: samples.map { Int($0.at.timeIntervalSince(day) / 60) }, ms: samples.map { round($0.ms) },
+                    steps: samples.map { one in
+                        let block = day.addingTimeInterval((one.at.timeIntervalSince(day) / length).rounded(.down) * length)
+                        return ((read.moves[block] ?? 0) + (read.moves[block.addingTimeInterval(-length)] ?? 0)).rounded()
+                    })
             }
         }
 

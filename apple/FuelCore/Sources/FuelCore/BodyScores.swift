@@ -41,7 +41,7 @@ public enum BodyScores {
         /// 0 to 100.
         public var onTime: Double?
         /// Heart rate variability (RMSSD, ms) is nil when the night has too few readings of it.
-        public var hrv, resting, breathing, wrist: Double?
+        public var hrv, resting, breathing, wrist, oxygen: Double?
         public var hrvReadings: Int?
         /// How many readings of heart rate variability there are since he woke. Nil with no heart rate that day either:
         /// then the watch was not worn, or nothing was read.
@@ -153,7 +153,7 @@ public enum BodyScores {
             let asleep = sleepingHeart(i, records, dates, settings.ready)
             (rows[i].resting, rows[i].restingOfDay) = (asleep ?? day.resting, day.resting)
             rows[i].restingDaily = asleep == nil && day.resting != nil ? true : nil
-            (rows[i].breathing, rows[i].wrist) = (day.breathing, day.wrist)
+            (rows[i].breathing, rows[i].wrist, rows[i].oxygen) = (day.breathing, day.wrist, day.oxygen)
         }
         addLoad(to: &rows, records, dates, log, settings)
         for i in rows.indices {

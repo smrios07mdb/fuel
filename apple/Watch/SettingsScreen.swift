@@ -52,7 +52,7 @@ struct SettingsScreen: View {
             .frame(height: 28)
     }
 
-    /// What helps the live ATP and what pulls it down, in points of its 0 to 10.
+    /// What raises the live ATP and what lowers it.
     @ViewBuilder
     private func parts(_ ready: LiveReady) -> some View {
         title("\(BodyScores.name) now \(Int(ready.value))").padding(.top, 9)
@@ -62,14 +62,14 @@ struct SettingsScreen: View {
             HStack(spacing: 4) {
                 Text(name).font(Type.sans(14, .bold)).foregroundStyle(look.text)
                 Spacer(minLength: 0)
-                Text(part.known ? "\(part.mark.rawValue) \(part.text)" : "No readings")
+                Text(part.mark.map { "\($0.rawValue) \(part.text)" } ?? "No readings")
                     .font(Type.sans(14)).foregroundStyle(look.muted)
             }
             .lineLimit(1).minimumScaleFactor(0.8)
             .frame(height: 22)
             .accessibilityElement(children: .combine)
         }
-        Text("Points out of 10. mTOR’s own estimate.").font(Type.sans(12)).foregroundStyle(look.muted)
+        Text("−1 to +1, and 0 is your usual. mTOR’s own estimate.").font(Type.sans(12)).foregroundStyle(look.muted)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.top, 2)
     }

@@ -1,51 +1,50 @@
 import Foundation
 
-/// ATP through the day, as the watch works it out (`docs/body.md`, "ATP through the day"): a start and three parts that add
-/// to it or take from it, on 0 to 10, as Apple's readiness score has them. It is mTOR's own estimate, not Apple's. Every
-/// number of the rule is in `scores.json`, under `live`, so that fitting it changes no code.
+/// ATP through the day, as the watch works it out (`docs/body.md`, "ATP through the day"). Activity, Vitals and Sleep each
+/// run from -1 to 1 against his usual, and the weakest part leads. It is mTOR's own estimate, not Apple's. Every number of
+/// the rule is in `scores.json`, under `live`, so that fitting it changes no code.
 public struct LiveReady: Equatable, Sendable {
     public enum Mark: String, Equatable, Sendable {
-        case helping = "Helping"
-        case neutral = "Neutral"
-        case pullingDown = "Pulling down"
+        case raising = "Raising"
+        case lowering = "Lowering"
     }
 
     public struct Part: Equatable, Sendable {
-        /// On the scale of 0 to 10. Below zero took off. Zero too when nothing in it is known.
-        public let points: Double
-        public let mark: Mark
-        /// What each reading in it gave, before the part's own limits. A reading that is missing, or has no usual, is not
-        /// there and changes nothing.
+        /// From -1, his worst, to 1. 0 is his usual, and also what it is when nothing in it is known.
+        public let number: Double
+        /// Nil when nothing in it is known. A usual one raises the score, as Apple says of steady days.
+        public let mark: Mark?
+        /// What each reading gave. A reading that is missing, or has no usual, is not there and changes nothing.
         let readings: [String: Double]
         public var known: Bool { !readings.isEmpty }
-        /// "+0.4" or "-1.2", and two dashes when nothing is known.
+        /// "+0.4" or "-1.0", and two dashes when nothing is known.
         public var text: String {
             guard known else { return "--" }
-            let shown = (points * 10).rounded() / 10
+            let shown = (number * 10).rounded() / 10
             return (shown > 0 ? "+" : "")
                 + (shown == 0 ? 0 : shown).formatted(
                     .number.precision(.fractionLength(1)).locale(Locale(identifier: "en_US")))
         }
 
-        init(_ readings: [String: Double?], off: Double, on: Double, pulls: Double, helps: Double) {
+        init(_ readings: [String: Double?], _ rules: ScoreSettings.Live, together: ([Double]) -> Double) {
             self.readings = readings.compactMapValues { $0 }
-            // In order, so that the same readings always add up to the same number.
-            points = min(max(self.readings.sorted { $0.key < $1.key }.reduce(0) { $0 + $1.value }, -off), on)
-            mark = points >= helps ? .helping : points <= -pulls ? .pullingDown : .neutral
+            // In order, so that the same readings always give the same number.
+            number = min(max(together(self.readings.sorted { $0.key < $1.key }.map(\.value)), -1), 1)
+            mark = self.readings.isEmpty ? nil : number <= -rules.loweringFrom ? .lowering : .raising
         }
     }
 
     public let day: String
     /// The morning ATP as the phone sent it, a whole number. The live one does not start from it.
     public let morning: Double
-    /// From 0 to 10.
+    /// A whole number from 0 to 10, as Apple's is.
     public let score: Double
     /// The word of the band `value` is in.
     public let band: String?
     public let activity, vitals, sleep: Part
 
-    /// The score as it is shown: a whole number from 0 to 100.
-    public var value: Double { (score * 10).rounded() }
+    /// The score as it is shown, from 0 to 100.
+    public var value: Double { score * 10 }
 
     /// The line on the Body screen.
     public var words: String { "This morning \(Int(morning)), now \(Int(value))" }
@@ -56,6 +55,17 @@ public struct LiveReady: Equatable, Sendable {
             return nil
         }
         return (ready.value, live)
+    }
+
+    /// The weakest part leads: the largest penalty in full, and a share of the others. Not rounded.
+    static func score(activity: Double, vitals: Double, sleep: Double, _ rules: ScoreSettings.Live) -> Double {
+        let raised = [activity, vitals, sleep].reduce(0) { $0 + max($1, 0) } * rules.raise
+        let penalties = [
+            (activity, rules.penalties.activity), (vitals, rules.penalties.vitals), (sleep, rules.penalties.sleep),
+        ].map { max(-$0.0, 0) * $0.1 }
+        let worst = penalties.max() ?? 0
+        let others = penalties.reduce(0, +) - worst
+        return min(max(rules.base + raised - worst - rules.share * others, 0), 10)
     }
 
     /// Nil with no morning ATP for today, from a phone app that does not send the usuals, or with nothing known in any
@@ -72,12 +82,8 @@ public struct LiveReady: Equatable, Sendable {
         var day = read.flatMap { $0.midnight == midnight ? $0.day : nil } ?? BodyDays.Day(k: today)
         let nowMs = now.timeIntervalSince1970 * 1000
         var mine = own.finished
-        // One longer than a workout can be was never ended, and says nothing about today.
-        if let start = own.underWay, start < nowMs,
-            nowMs - start <= Double(settings.load.longestSessionMinutes) * 60_000
-        {
-            mine.append(.init(start: start, end: nowMs))
-        }
+        let underWay = own.began(now: now, settings)
+        if let underWay { mine.append(.init(start: underWay, end: nowMs)) }
         let inHealth = day.workouts.filter { $0.fuel == true }
         for one in mine where one.end > midnight.timeIntervalSince1970 * 1000 && one.start < one.end {
             if inHealth.contains(where: { $0.start < one.end && one.start < $0.end }) { continue }
@@ -87,20 +93,23 @@ public struct LiveReady: Equatable, Sendable {
 
         self.day = today
         morning = start.ready.rounded()
-        activity = Self.activity(day, body, usual, midnight, settings)
+        activity = Self.activity(day, body, usual, midnight, until: underWay, settings)
         vitals = Self.vitals(day, usual, midnight, now: nowMs, rules)
         let night = body?.sleep.flatMap { $0.day == today ? $0.value : nil }
         sleep = Self.sleep(night, naps: day.naps, usual, rules)
         guard activity.known || vitals.known || sleep.known else { return nil }
-        let score = min(max(rules.start + activity.points + vitals.points + sleep.points, 0), 10)
-        self.score = score
-        band = settings.ready.bands.first { (score * 10).rounded() >= Double($0.from) }?.word
+        score = Self.score(activity: activity.number, vitals: vitals.number, sleep: sleep.number, rules).rounded()
+        let value = score * 10
+        band = settings.ready.bands.first { value >= Double($0.from) }?.word
     }
 
     // MARK: The three parts
 
+    /// Today only ever takes off, and more as the day goes on. The recent days go either way. `until` is when the workout
+    /// under way began: Apple's score falls once one is saved, so its minutes wait for that.
     private static func activity(
-        _ day: BodyDays.Day, _ body: PackBody?, _ usual: PackBody.Live, _ midnight: Date, _ settings: ScoreSettings
+        _ day: BodyDays.Day, _ body: PackBody?, _ usual: PackBody.Live, _ midnight: Date, until: Double?,
+        _ settings: ScoreSettings
     ) -> Part {
         let rules = settings.live.activity
         // The phone also knows late ticks and effort scores. Load only grows, so the higher one is the newer.
@@ -108,7 +117,8 @@ public struct LiveReady: Equatable, Sendable {
         let own = usual.wake.flatMap { wake -> Double? in
             guard let resting = usual.resting, let top = usual.top else { return nil }
             return BodyScores.load(
-                ofLast: [part(of: day, midnight, from: wake)], [midnight], resting: resting, top: top, settings)
+                ofLast: [part(of: day, midnight, from: wake, to: until ?? .infinity)], [midnight], resting: resting,
+                top: top, settings)
         }
         let sent = body?.load.flatMap {
             $0.day == day.k && usual.wake != nil
@@ -133,65 +143,89 @@ public struct LiveReady: Equatable, Sendable {
         return Part(
             [
                 "today": share([own, sent].compactMap { $0 }.max(), day.active).map {
-                    -rules.pointsAtUsual * pow($0, rules.growth)
+                    -min(pow($0 / rules.worstAtUsuals, rules.growth), 1)
                 },
-                "recent": recent.map { -$0 * rules.recentPointsPerUsual },
-            ], off: rules.mostOff, on: rules.mostOn, pulls: rules.pullsFrom, helps: rules.helpsFrom)
+                "recent": recent.map { away in
+                    let counts = min(max(abs(away) - rules.recentSpare, 0) / (rules.recentFull - rules.recentSpare), 1)
+                    return away > 0 ? -counts : counts
+                },
+            ], settings.live) { $0.reduce(0, +) }
     }
 
+    /// The worst reading sets it. Only with none of them off does the best one raise it.
     private static func vitals(
         _ day: BodyDays.Day, _ usual: PackBody.Live, _ midnight: Date, now: Double, _ all: ScoreSettings.Live
     ) -> Part {
         enum Good { case above, below, near }
-        func points(
-            _ value: Double?, _ mean: Double?, _ spread: Double?, _ good: Good, _ rules: ScoreSettings.Live.Vital
-        ) -> Double? {
-            guard let value, let mean, let spread else { return nil }
-            let least = max(spread, rules.leastSpread, rules.leastShare * mean)
-            guard least > 0 else { return nil }
-            let away = (value - mean) / least
+        /// `away` is in spreads.
+        func number(_ away: Double?, _ good: Good, _ rules: ScoreSettings.Live.Vital) -> Double? {
+            guard let away else { return nil }
             let side = good == .above ? away : good == .below ? -away : -abs(away)
-            let counts = max(abs(side) - rules.spare, 0)
-            return side < 0 ? -min(counts * rules.off, rules.mostOff) : min(counts * rules.on, rules.mostOn)
+            let counts = min(max(abs(side) - rules.spare, 0) / (rules.full - rules.spare), 1)
+            return side < 0 ? -counts * rules.low : counts * rules.high
         }
         func night(
             _ reading: PackBody.Live.Reading?, _ good: Good, _ rules: ScoreSettings.Live.Vital
-        ) -> Double? { points(reading?.value, reading?.mean, reading?.spread, good, rules) }
+        ) -> Double? {
+            number(
+                reading.flatMap { away($0.value, .init(mean: $0.mean, spread: $0.spread), rules) }, good, rules)
+        }
 
+        let rules = all.vitals
         var (hrv, heart): (Double?, Double?)
         if let wake = usual.wake {
             let asleep = day.night?.sleeping ?? []
-            hrv = hrvAtRest(day, wake: wake, asleep: asleep, midnight: midnight, now: now, all.atRest)
-            heart = heartAtRest(day, wake: wake, asleep: asleep, midnight: midnight, all.atRest)
+            if let normal = usual.hrvByHour {
+                let rest = hrvAtRest(day, wake: wake, asleep: asleep, midnight: midnight, all.atRest)
+                hrv = recent(rest, against: normal, now: now, all)
+            }
+            heart = usual.heart.flatMap { normal in
+                heartAtRest(day, wake: wake, asleep: asleep, midnight: midnight, all.atRest)
+                    .flatMap { away($0, normal, rules.dayHeart) }
+            }
         }
-        let rules = all.vitals
         return Part(
             [
                 "hrv": night(usual.night?.hrv, .above, rules.hrv),
                 "resting": night(usual.night?.resting, .below, rules.resting),
                 "breathing": night(usual.night?.breathing, .near, rules.breathing),
                 "wrist": night(usual.night?.wrist, .near, rules.wrist),
-                "dayHRV": points(hrv, usual.hrv?.mean, usual.hrv?.spread, .above, rules.dayHRV),
-                "dayHeart": points(heart, usual.heart?.mean, usual.heart?.spread, .below, rules.dayHeart),
-            ], off: rules.mostOff, on: rules.mostOn, pulls: rules.pullsFrom, helps: rules.helpsFrom)
+                "oxygen": night(usual.night?.oxygen, .above, rules.oxygen),
+                "dayHRV": number(hrv, .above, rules.dayHRV),
+                "dayHeart": number(heart, .below, rules.dayHeart),
+            ], all
+        ) { numbers in
+            let worst = numbers.min() ?? 0
+            return worst < 0 ? worst : numbers.max() ?? 0
+        }
     }
 
     private static func sleep(
         _ night: Double?, naps: [BodyDays.Nap], _ usual: PackBody.Live, _ all: ScoreSettings.Live
     ) -> Part {
         let rules = all.sleep
-        let recent = usual.recentSleep.flatMap { recent in usual.sleep.map { recent - $0 } }
+        func number(_ sleep: Double?) -> Double? {
+            guard let sleep, let normal = usual.sleep else { return nil }
+            let away = sleep - normal
+            return min(max(away / (away < 0 ? rules.worstUnder : rules.bestOver), -1), 1)
+        }
         return Part(
             [
-                "night": night.map {
-                    ($0 - rules.level) * ($0 < rules.level ? rules.offPerPoint : rules.onPerPoint)
-                },
-                "recent": recent.map { $0 * rules.recentPerPoint },
+                "night": number(night),
+                "recent": number(usual.recentSleep).map { $0 * rules.recentWeight },
                 "nap": naps.isEmpty ? nil : naps.reduce(0) { $0 + $1.asleep } / 3600 * rules.napPerHour,
-            ], off: rules.mostOff, on: rules.mostOn, pulls: rules.pullsFrom, helps: rules.helpsFrom)
+            ], all) { $0.reduce(0, +) }
     }
 
     // MARK: Readings at rest
+
+    /// How many spreads a reading is above its usual. Nil when there is no spread to go by.
+    private static func away(
+        _ value: Double, _ normal: PackBody.Live.Normal, _ rules: ScoreSettings.Live.Vital
+    ) -> Double? {
+        let spread = max(normal.spread, rules.leastSpread, rules.leastShare * normal.mean)
+        return spread > 0 ? (value - normal.mean) / spread : nil
+    }
 
     /// The naps, the other sleep, and the workouts with the time after them: no reading in these is one at rest.
     private static func notAtRest(
@@ -202,32 +236,39 @@ public struct LiveReady: Equatable, Sendable {
             + day.workouts.map { ($0.start, $0.end + after) }).filter { $0.0 < $0.1 }.map { $0.0..<$0.1 }
     }
 
-    /// The middle one of the last few readings of heart rate variability at rest up to `now`, milliseconds since 1970.
-    /// The phone's usual and the watch's own number both come from here.
-    static func hrvAtRest(
-        _ day: BodyDays.Day, wake: Double, asleep: [BodyDays.Stretch], midnight: Date, now: Double,
-        _ rules: ScoreSettings.Live.AtRest
-    ) -> Double? {
-        recent(hrvReadings(day, wake: wake, asleep: asleep, midnight: midnight, rules), now: now, rules)
+    struct Variability: Equatable {
+        /// Milliseconds since 1970, and the hour of the day it was in.
+        var at: Double
+        var hour: Int
+        var ms: Double
     }
 
-    /// The day's readings of it at rest, oldest first.
-    private static func hrvReadings(
-        _ day: BodyDays.Day, wake: Double, asleep: [BodyDays.Stretch], midnight: Date,
-        _ rules: ScoreSettings.Live.AtRest
-    ) -> [(at: Double, ms: Double)] {
+    /// The day's readings of heart rate variability since `wake` that were taken at rest, oldest first. The phone's usuals
+    /// and the watch's own number both come from here.
+    static func hrvAtRest(
+        _ day: BodyDays.Day, wake: Double, asleep: [BodyDays.Stretch], midnight: Date, _ rules: ScoreSettings.Live.AtRest
+    ) -> [Variability] {
         guard let hrv = day.hrvAwake else { return [] }
         let (start, left) = (midnight.timeIntervalSince1970 * 1000, notAtRest(day, asleep: asleep, rules))
-        return zip(hrv.minute, hrv.ms).map { (at: start + Double($0) * 60_000, ms: $1) }
-            .filter { one in one.at >= wake && !left.contains { $0.contains(one.at) } }
+        return hrv.minute.indices.compactMap { i in
+            let at = start + Double(hrv.minute[i]) * 60_000
+            guard at >= wake, hrv.steps[i] <= rules.mostSteps, !left.contains(where: { $0.contains(at) }) else {
+                return nil
+            }
+            return Variability(at: at, hour: min(hrv.minute[i] / 60, 23), ms: hrv.ms[i])
+        }
     }
 
-    private static func recent(
-        _ readings: [(at: Double, ms: Double)], now: Double, _ rules: ScoreSettings.Live.AtRest
+    /// The middle of the last few, each in spreads from the usual of its own hour. One in an hour with no usual is passed
+    /// over.
+    static func recent(
+        _ readings: [Variability], against normal: [PackBody.Live.Normal?], now: Double, _ all: ScoreSettings.Live
     ) -> Double? {
-        let from = now - rules.hrvHours * 3_600_000
-        let kept = readings.filter { $0.at >= from && $0.at <= now }.suffix(rules.hrvReadings).map(\.ms)
-        return kept.count >= rules.hrvLeastReadings ? BodyDays.middle(kept) : nil
+        let from = now - all.atRest.hrvHours * 3_600_000
+        let kept = readings.filter { $0.at >= from && $0.at <= now }.compactMap { one in
+            normal.indices.contains(one.hour) ? normal[one.hour].flatMap { away(one.ms, $0, all.vitals.dayHRV) } : nil
+        }.suffix(all.atRest.hrvReadings)
+        return kept.count >= all.atRest.hrvLeastReadings ? BodyDays.middle(Array(kept)) : nil
     }
 
     /// The heart rate and workouts of a day from one time to another, milliseconds since 1970.
@@ -266,7 +307,7 @@ public struct LiveReady: Equatable, Sendable {
         return BodyScreen.quantile(blocks.values.compactMap(BodyDays.middle).sorted(), rules.share)
     }
 
-    /// What the phone sends for this. `rows` are the 30 days before today, then today. `days` are the readings of those.
+    /// What the phone sends for this. `rows` are the days before today that count, then today. `days` are the readings of those.
     static func usuals(
         _ rows: [BodyScores.Row], _ days: [BodyDays.Day], _ log: TrainingLog, settings: ScoreSettings,
         calendar: Calendar
@@ -295,37 +336,45 @@ public struct LiveReady: Equatable, Sendable {
                 ofLast: records.dropLast() + [part], dates, early, resting: range.resting, top: range.top, settings)
         }
 
-        let (before, rules, least) = (rows.dropLast(), settings.live, settings.usual.leastNights)
-        /// His usual, and the mean of the last days before today.
-        func means(_ values: [Double?]) -> (usual: Double?, recent: Double?) {
-            func mean(_ values: [Double?], least: Int) -> Double? {
-                let known = values.compactMap(\.self)
-                return known.count >= least ? BodyScores.mean(known).map(shown) : nil
+        let (rules, least) = (settings.live, settings.live.usual.leastNights)
+        /// The readings of the days before today. A night under the least hours counts in no usual.
+        let past = Array(rows.indices.dropLast().suffix(rules.usual.days))
+        let slept = past.filter { (rows[$0].asleep ?? 0) >= rules.usual.leastHoursAsleep * 3600 }
+        func usual(_ values: [Double?]) -> Double? {
+            let known = values.compactMap(\.self)
+            return known.count >= least ? BodyScores.mean(known).map(shown) : nil
+        }
+        /// The mean of the last days, in which each counts for less than the one after it.
+        func recent(_ value: (Int) -> Double?) -> Double? {
+            let known = past.suffix(rules.recent.days).reversed().enumerated().compactMap { ago, i in
+                value(i).map { (value: $0, weight: pow(rules.recent.keep, Double(ago))) }
             }
-            return (mean(values, least: least), mean(values.suffix(rules.recent.days), least: rules.recent.leastDays))
+            guard known.count >= rules.recent.leastDays else { return nil }
+            return shown(known.reduce(0) { $0 + $1.value * $1.weight } / known.reduce(0) { $0 + $1.weight })
         }
-        (live.load, live.recentLoad) = means(before.map(\.load))
-        (live.sleep, live.recentSleep) = means(before.map(\.sleep))
-        (live.active, live.recentActive) = means(records.dropLast().map(\.active))
+        (live.load, live.recentLoad) = (usual(past.map { rows[$0].load }), recent { rows[$0].load })
+        (live.active, live.recentActive) = (usual(past.map { records[$0].active }), recent { records[$0].active })
+        (live.sleep, live.recentSleep) = (usual(slept.map { rows[$0].sleep }), recent { rows[$0].sleep })
 
-        func night(_ value: Double?, _ past: [Double?]) -> PackBody.Live.Reading? {
-            guard let value, let usual = BodyScores.spread(past.compactMap(\.self), least) else { return nil }
+        func night(_ value: (BodyScores.Row) -> Double?) -> PackBody.Live.Reading? {
+            guard let now = value(today), let usual = BodyScores.spread(slept.compactMap { value(rows[$0]) }, least) else {
+                return nil
+            }
             func shown(_ value: Double) -> Double { (value * 100).rounded() / 100 }
-            return .init(value: shown(value), mean: shown(usual.mean), spread: shown(usual.spread))
+            return .init(value: shown(now), mean: shown(usual.mean), spread: shown(usual.spread))
         }
-        /// Apple's value for the day is not one of the night.
-        func asleep(_ row: BodyScores.Row) -> Double? { row.restingDaily == true ? nil : row.resting }
         var last = PackBody.Live.Night()
-        last.hrv = night(today.hrv, before.map(\.hrv))
-        last.resting = night(asleep(today), before.map(asleep))
-        last.breathing = night(today.breathing, before.map(\.breathing))
-        last.wrist = night(today.wrist, before.map(\.wrist))
+        last.hrv = night(\.hrv)
+        // Apple's value for the day is not one of the night.
+        last.resting = night { $0.restingDaily == true ? nil : $0.resting }
+        last.breathing = night(\.breathing)
+        last.wrist = night(\.wrist)
+        last.oxygen = night(\.oxygen)
         live.night = last
 
         var hearts: [Double] = []
-        // Heart rate variability as the watch would have had it at each reading, day by day.
-        var variability: [[Double]] = []
-        for i in records.indices.dropLast() {
+        var variability: [[Variability]] = []
+        for i in slept {
             guard let wake = records[i].night?.wake else { continue }
             // The next night can begin before midnight.
             let asleep = records[i + 1].night?.sleeping ?? []
@@ -333,16 +382,19 @@ public struct LiveReady: Equatable, Sendable {
             if let heart = heartAtRest(records[i], wake: wake, asleep: asleep, midnight: midnight, rules.atRest) {
                 hearts.append(heart)
             }
-            let rest = hrvReadings(records[i], wake: wake, asleep: asleep, midnight: midnight, rules.atRest)
-            let each = rest.compactMap { recent(rest, now: $0.at, rules.atRest) }
-            if !each.isEmpty { variability.append(each) }
+            variability.append(hrvAtRest(records[i], wake: wake, asleep: asleep, midnight: midnight, rules.atRest))
         }
-        func normal(_ values: [Double], _ days: Int) -> PackBody.Live.Normal? {
-            guard days >= least, let usual = BodyScores.spread(values, least) else { return nil }
-            return .init(mean: shown(usual.mean), spread: shown(usual.spread))
+        func normal(_ values: [Double]) -> PackBody.Live.Normal? {
+            BodyScores.spread(values, least).map { .init(mean: shown($0.mean), spread: shown($0.spread)) }
         }
-        live.heart = normal(hearts, hearts.count)
-        live.hrv = normal(variability.flatMap(\.self), variability.count)
+        live.heart = normal(hearts)
+        let hours = (0..<24).map { hour -> PackBody.Live.Normal? in
+            let near = variability.map { day in
+                day.filter { abs($0.hour - hour) <= rules.atRest.hourReach }.map(\.ms)
+            }.filter { !$0.isEmpty }
+            return near.count >= least ? normal(near.flatMap(\.self)) : nil
+        }
+        if hours.contains(where: { $0 != nil }) { live.hrvByHour = hours }
         return live
     }
 }
@@ -404,7 +456,7 @@ public struct LiveDay: Codable, Equatable, Sendable {
     /// says nothing: Health gives the same answer when reading is refused.
     public mutating func take(
         heart: [BodyDays.Beat]?, from: Date, sleep: [BodyDays.Sleep]?, workouts: [BodyDays.Trained]?,
-        hrv: [BodyDays.Sample]? = nil, active: Double? = nil, now: Date = .now, calendar: Calendar
+        hrv: (samples: [BodyDays.Sample], steps: [Date: Double])? = nil, active: Double? = nil, now: Date = .now, calendar: Calendar
     ) {
         asked = now
         let end = calendar.date(byAdding: .day, value: 1, to: midnight) ?? midnight.addingTimeInterval(86_400)
@@ -426,7 +478,7 @@ public struct LiveDay: Codable, Equatable, Sendable {
         }
         if let workouts { day.workouts = today { $0.workouts = workouts }?.workouts ?? [] }
         // All since he woke, each time.
-        if let hrv { day.hrvAwake = today { $0.hrv = hrv }?.hrvAwake }
+        if let hrv { day.hrvAwake = today { ($0.hrv, $0.moves) = (hrv.samples, hrv.steps) }?.hrvAwake }
         if let active { day.active = active.rounded() }
     }
 }
@@ -441,6 +493,15 @@ extension WorkoutStore {
 
         public init(underWay: Double? = nil, finished: [BodyDays.Stretch] = []) {
             (self.underWay, self.finished) = (underWay, finished)
+        }
+
+        /// When the workout under way began. Nil for one longer than a workout can be: it was never ended, and says nothing
+        /// about today.
+        public func began(now: Date, _ settings: ScoreSettings) -> Double? {
+            let nowMs = now.timeIntervalSince1970 * 1000
+            return underWay.flatMap {
+                $0 < nowMs && nowMs - $0 <= Double(settings.load.longestSessionMinutes) * 60_000 ? $0 : nil
+            }
         }
     }
 

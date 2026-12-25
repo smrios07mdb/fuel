@@ -133,8 +133,12 @@ private let hour = 3600.0
             sample(at(tue, 16), 41.234), sample(at(tue, 9), 38), sample(at(tue, 14, 30), 99), sample(at(tue, 23, 30), 98),
             sample(at(tue, 3), 60), sample(at(tue, 10), 97, app),
         ]
+        // In the 5 minutes of the reading at 9, in the 5 before, and earlier.
+        read.moves = [at(tue, 9): 40, at(tue, 8, 55): 30, at(tue, 8, 50): 500]
+        read.oxygen = [sample(at(tue, 3), 95), sample(at(tue, 4), 97), sample(at(tue, 12), 80)]
         let day = days(read).first { $0.k == tue }
-        #expect(day?.hrvAwake == .init(minute: [540, 960], ms: [38, 41.23]))
+        #expect(day?.oxygen == 96)
+        #expect(day?.hrvAwake == .init(minute: [540, 960], ms: [38, 41.23], steps: [70, 0]))
         // The night's own number is as it was.
         #expect(day?.hrv == 60 && day?.hrvReadings == 1)
         read.hrv = []
