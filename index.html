@@ -1219,10 +1219,11 @@ function firstTable(f){
 }
 function showFirst(f){sheet('Burn, before and after',`<div class="stack"><p class="ans">${firstSays(f)}</p>${firstTable(f)}<button class="btn pri full" data-a="close">Done</button></div>`,'Apple Health')}
 /* The app also reads the body readings by itself while mTOR is closed (apple/Phone/Health/BodyReads.swift), so the last
-   read is the later one of the page's and the app's. fuelHealth.last gives {at, reached, updating}: reached is the day that a
-   read of older days has gone back to, and updating is true while an update of the app has the readings read again. On a locked phone it gives nothing, and what the page knows stands */
+   read is the later one of the page's and the app's. fuelHealth.last gives {at, reached, updating, nothing}: reached is the day that a
+   read of older days has gone back to, and updating is true while an update of the app has the readings read again. With nothing too, Health gave none, and no read is under way. On a locked phone it gives nothing, and what the page knows stands */
 function bodyRead(){try{return (window.fuelHealth.last&&window.fuelHealth.last())||{}}catch(e){return {}}}
 const UPDATING='Updating your readings after the update. Keep mTOR open.';
+const rereadLine=got=>got.nothing?NO_HEALTH:got.updating?UPDATING:''; // got: that, or a day of Today
 const lastRead=got=>Math.max(S.healthRead?S.healthRead.at:0,isNum(got.at)?got.at:0);
 function atWhen(at){
   const k=ymd(new Date(at)),t=today();
@@ -1231,7 +1232,7 @@ function atWhen(at){
 function healthLine(){ // on Settings, Apple Health, once connected
   const got=bodyRead(),at=lastRead(got);
   if(healthBusy&&healthBusy.asked)return 'Reading Apple Health…';
-  if(got.updating)return UPDATING;
+  if(got.updating)return rereadLine(got);
   if(isDay(got.reached))return `mTOR is still reading older days, newest first. It has gone back to ${parseD(got.reached).toLocaleDateString('en-US',{month:'long',year:'numeric'})}. It goes on by itself, and is quicker while mTOR is open.`;
   if(healthBusy&&!at)return 'Reading Apple Health…';
   if(S.healthRead&&S.healthRead.none&&!got.at)return NO_HEALTH;
@@ -1288,7 +1289,7 @@ const SCORE_ROWS=10;
 function scoresHTML(){
   const head=sech(`Sleep, ${SCORE} and Load`,'last 30 days'),box=x=>`<div style="margin-top:24px" id="scores">${head}<div class="stack">${x}</div></div>`;
   if(!scores)return box('<p class="note">Working out the scores…</p>');
-  if(!scores.ok&&bodyRead().updating)return box(`<p class="note">${UPDATING}</p>`);
+  const again=scores.ok?'':rereadLine(bodyRead());if(again)return box(`<p class="note">${again}</p>`);
   if(!scores.ok)return box('<p class="note">The scores could not be worked out. Unlock the phone, then tap Try again.</p><button class="btn full" data-a="scoresAsk">Try again</button>');
   const has=d=>d.sleep!=null||d.ready!=null||d.load!=null||d.learning||d.hrv!=null||d.resting!=null;
   if(!scores.days.some(has))return box('<p class="note">No sleep or heart readings yet. The first read can take a few minutes.</p>');
@@ -2849,7 +2850,7 @@ function scoreLine(){
   if(!hasScores())return null;
   const r=bodyWeeks.half;
   if(!r)return {name:SCORE,says:'Reading…'};
-  if(!r.ok)return {name:SCORE,says:bodyRead().updating?'Updating your readings':'Could not be worked out'};
+  if(!r.ok){const got=bodyRead();return {name:SCORE,says:got.nothing?'No Health data found':got.updating?'Updating your readings':'Could not be worked out'}}
   const of=list=>list.map(m=>m.ready).filter(v=>v!=null),pts=of(r.marks.slice(-4)),was=of(r.marks.slice(-8,-4));
   if(!pts.length)return {name:SCORE,says:`No ${SCORE} in 28 days`};
   const now=r0(mean(pts)),d=was.length?now-r0(mean(was)):null;
@@ -3396,6 +3397,7 @@ function todayMessage({d,past,evening,workout,short}){
   if(d.state==='unlinked')return say(['Connect Apple Health.'],'Today reads your sleep and heart readings from it.',face,'health');
   if(d.state==='failed')return say([`${past?'This day':'Today'} could not be worked out.`],'Unlock the phone, then try again.',face,'retry');
   // no score today: what is missing, until the workout is done or the evening comes
+  if(!past&&!has&&!done&&!d.learning&&d.updating)return say([`No ${SCORE} yet.`],'',face,planned?'workout':null); // last night may not be read yet
   if(!past&&!has&&!done&&!evening){
     const [line,under]=d.readings===false?['No readings yet today.','Wear your watch to bed and through the day.']
       :d.learning?['Learning your usual.',needsNights(d)]:[`No ${SCORE} today.`,why];
@@ -3531,7 +3533,7 @@ function vToday(){
   const k=bodyKey(),now=k===today(),b=bodyDays[k];
   if(ui.span&&healthOn())return vBodyWeek();
   // while an update has the readings read again these are the last scores, maybe those of a day before
-  const from=b&&b.of||k,fresh=now&&from===k;
+  const from=b&&b.of||k,fresh=now&&from===k,any=b&&(b.ready!=null||b.sleep!=null||b.load!=null);
   if(ui.ready&&b&&b.ok&&b.readings)return vReady(from,b,fresh);
   const nav=(n,label,sign)=>`<button class="btn round" data-a="bodyStep" data-n="${n}" aria-label="${label}">${sign}</button>`;
   const head=`<div class="top foodtop"><div><h1>${now?'Today':shortDate(k)}</h1><p>${now?niceDate(k):dayDiff(k,today())===1?'Yesterday':parseD(k).toLocaleDateString('en-US',{weekday:'long'})}</p></div><div class="datenav">${nav(-1,'Previous day',BACK)}${now?'':nav(1,'Next day',NEXT)}${gearBtn()}</div></div>${recoverNote()}`;
@@ -3540,11 +3542,11 @@ function vToday(){
   let h;
   const empty=()=>({numbers:bodyRows().map(id=>({id}))}); // every cell with two dashes
   if(!healthOn())h=cellCard({state:'unlinked'},k,workout)+myDay(k,null,workout);
-  else if(!b)h=say(bodyRead().updating?UPDATING:'Reading this day…')+rest;
+  else if(!b)h=say(rereadLine(bodyRead())||'Reading this day…')+rest;
   else if(!b.ok)h=cellCard({state:'failed'},k,workout)+myDay(k,null,workout)+healthCells(empty(),now)+todayLinks(b);
-  else if(b.updating&&!b.readings)h=say(UPDATING)+rest;
-  else if(b.updating&&now)h=say(UPDATING,isNum(b.at)?`<p class="note">These are your last scores, from ${atWhen(b.at)}.</p>`:'')
-    +(b.ready==null&&b.sleep==null?'':cellCard(b,from,todayWorkout(from)))+(fresh?warningsHTML(b,now):'')+myDay(k,fresh?b:null,workout)+healthCells(b,fresh)+todayLinks(b);
+  else if(b.updating&&!b.readings)h=say(rereadLine(b))+rest;
+  else if(b.updating&&now)h=say(rereadLine(b),any&&isNum(b.at)?`<p class="note">These are your last scores, from ${atWhen(b.at)}.</p>`:'')
+    +(any?cellCard(b,from,todayWorkout(from)):'')+(fresh?warningsHTML(b,now):'')+myDay(k,fresh?b:null,workout)+healthCells(b,fresh)+todayLinks(b);
   else if(!b.readings&&!now)h=say('No readings for this day. Apple Health has nothing from the watch for it.')+rest;
   else h=cellCard(b,k,workout)+(b.readings?warningsHTML(b,now):'')+myDay(k,b,workout)+healthCells(b,now)+todayLinks(b);
   return head+`<div class="reads tgrid broad">${h}</div>`;
@@ -3676,7 +3678,7 @@ function vBodyWeek(){
   <div class="seg views" role="group" aria-label="How far back">${Object.entries(SPANS).map(([k,[l]])=>`<button data-a="bodySpan" data-s="${k}" class="${span===k?'on':''}" aria-pressed="${span===k}">${l}</button>`).join('')}</div>`;
   const say=(text,more='')=>`<div class="card bcard ahead"><p class="ans">${text}</p>${more}</div>`;
   if(!r)return head+say('Working out these days…');
-  if(!r.ok&&bodyRead().updating)return head+say(UPDATING);
+  const again=r.ok?'':rereadLine(bodyRead());if(again)return head+say(again);
   if(!r.ok)return head+say('These days could not be worked out. Unlock the phone, then tap Try again.','<button class="btn full" style="margin-top:12px" data-a="bodyWeekAsk">Try again</button>');
   const key=(cls,t)=>`<span><i class="${cls}"></i>${t}</span>`;
   const any=r.marks.some(m=>m.ready!=null||m.load!=null),lift=span==='month'&&r.marks.some(m=>m.lift);

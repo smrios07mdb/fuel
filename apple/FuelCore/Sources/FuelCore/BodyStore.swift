@@ -74,12 +74,17 @@ public struct BodyStore: Sendable {
         public var reached: String?
         /// True while the records are those of an earlier version, until the months today's scores need are read again.
         public var updating: Bool?
+        /// True with `updating` when Health gave nothing at all to read again, such as with access taken away. No read
+        /// is under way then, and the old records stay.
+        public var nothing: Bool?
     }
 
     private let folder: URL
     private var doneFile: URL { folder.appending(path: "read.json") }
     /// Where the records are read again after an update, beside the ones shown meanwhile.
     private var next: BodyStore { BodyStore(records: folder.appending(path: "Next")) }
+    /// In `next` when Health gave nothing. It counts until something is read there.
+    private var nothingFile: URL { folder.appending(path: "nothing") }
 
     /// `folder` is the one `fuel.json` is in.
     public init(folder: URL) {
@@ -102,7 +107,9 @@ public struct BodyStore: Sendable {
         if case .old(_, let right) = try kept() {
             // Begun by yet another version.
             if case .old = try next.kept() { try next.remove() }
-            guard let read = try await next.readRecent(from: source, now: now, calendar) else { return }
+            guard let read = try await next.readRecent(from: source, now: now, calendar) else {
+                return try next.save(Data(), to: next.nothingFile)
+            }
             state = try take(read, keepingOlder: right, calendar)
         } else {
             guard let read = try await readRecent(from: source, now: now, calendar) else { return }
@@ -254,13 +261,18 @@ public struct BodyStore: Sendable {
         if case .old = try kept() { true } else { false }
     }
 
+    private var gaveNothing: Bool {
+        let files = FileManager.default
+        return files.fileExists(atPath: next.nothingFile.path) && !files.fileExists(atPath: next.doneFile.path)
+    }
+
     /// Nil before the first read has saved anything. Throws while the phone is locked.
     public func progress(calendar: Calendar) throws -> Progress? {
         let kept = try kept(), done = kept.done
         func at(_ date: Date?) -> Double? { date.map { ($0.timeIntervalSince1970 * 1000).rounded() } }
         return switch kept {
         case .none: nil
-        case .old: Progress(at: at(done?.last), updating: true)
+        case .old: Progress(at: at(done?.last), updating: true, nothing: gaveNothing ? true : nil)
         case .current: Progress(at: at(done?.last), reached: done?.older.map { HealthDays.key($0.to, calendar) })
         }
     }

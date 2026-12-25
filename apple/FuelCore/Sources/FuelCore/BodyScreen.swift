@@ -72,6 +72,8 @@ public enum BodyScreen {
         /// True while the readings are read again after an update. The scores are then the last ones: from when, in
         /// milliseconds, and their day when it is not `k`. With nothing to show `readings` is false.
         public var updating: Bool?
+        /// True with `updating` when Health gave nothing to read again (`BodyStore.Progress`).
+        public var nothing: Bool?
         public var at: Double?
         public var of: String?
 
@@ -106,6 +108,7 @@ public enum BodyScreen {
         func marked(_ last: Reply) -> Reply {
             var reply = last
             (reply.k, reply.updating, reply.at) = (day, true, last.at ?? read?.at)
+            reply.nothing = read?.nothing
             if last.k != day { (reply.of, reply.tonight) = (last.k, nil) }
             return reply
         }

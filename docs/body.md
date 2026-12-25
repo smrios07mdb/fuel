@@ -201,6 +201,7 @@ The aim is a number close to Whoop's strain, on the same 0 to 21. Sergio chose t
 - In `BodyStore.swift`, `version` goes up with every change of the records or their rules. `scoredFrom` is the oldest version whose records still give the right scores. When a change would make those scores wrong, raise it too.
 - When the old records do not decode, or are from before `scoredFrom`, no score is worked out from them. Today then shows the last scores worked out, which it keeps in `Body/today.json`. It shows the same when the old records end before last night, or else the scores of the day before.
 - Until the swap, Today says "Updating your readings after the update. Keep mTOR open." and from when its scores are. There is nothing to tap. Scores of an earlier day are worded as that day's, with no advice for today. The watch and the widgets keep their last scores, with their day.
+- When Health gives nothing at all to read again, such as with access taken away, no read is under way. The old scores stay with their time, and the line is "No Health data found. Check Settings, Health, Data Access."
 - A new kind of reading alone needs no new version. It is read from its first reading on, month by month, and the records in use stay in place. Those months are read whole: a night's blood oxygen, say, needs that night's sleep, so one kind cannot be added to a record by itself.
 - A workout keeps the effort Sergio gave it, else Apple's estimate, marked as one, else none. Whether apps can read the estimate is not confirmed on his phone.
 

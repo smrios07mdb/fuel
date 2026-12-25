@@ -133,11 +133,12 @@ public struct PackBody: Codable, Equatable, Sendable {
     static let days = 7
 
     /// The one to send after `last`. While the readings are read again after an update that is `last` itself: what is
-    /// kept of them may end before last night. Throws while the phone is locked, and then the last one stands.
+    /// kept of them may end before last night. With no `last` it is the one kept in the folder: an app that was started
+    /// while the phone was locked could not read that. Throws while the phone is locked, and then the last one stands.
     public static func next(
         after last: PackBody?, folder: URL, now: Date = .now, calendar: Calendar
     ) throws -> PackBody {
-        if let last, last.sleep != nil || last.ready != nil || last.load != nil,
+        if let last = last ?? kept(in: folder), last.sleep != nil || last.ready != nil || last.load != nil,
             try BodyStore(folder: folder).updating()
         {
             return last

@@ -18,16 +18,18 @@ private actor Health: BodyStore.Source {
     var more = 0.0
     var asked: [Range<Date>] = []
     var lockedAfter = Int.max
+    var refused = false
     let first = at(day(-365))
 
     func updated() { more = 100 }
+    func refuse(_ on: Bool) { refused = on }
     func lock(after count: Int) { lockedAfter = count }
     func forget() -> [Range<Date>] {
         defer { asked = [] }
         return asked
     }
 
-    func first(_ kind: BodyStore.Kind) -> Date? { [.sleep, .hrv, .steps].contains(kind) ? first : nil }
+    func first(_ kind: BodyStore.Kind) -> Date? { !refused && [.sleep, .hrv, .steps].contains(kind) ? first : nil }
     func heart(day: Range<Date>) -> [BodyDays.Beat] { [] }
 
     func readings(days: Range<Date>, nights: Range<Date>) throws -> BodyDays.Readings {
@@ -191,6 +193,39 @@ private actor Health: BodyStore.Source {
         #expect(try store.progress(calendar: calendar) == .init(updating: true))
         try await update(health)
         #expect(try steps() == Array(repeating: 5100, count: 366))
+    }
+
+    /// Access was taken away, or Health is still empty after a restore. No read is under way.
+    @Test(arguments: [4, 5]) func aHealthThatGivesNothingIsNotAnUpdateUnderWay(_ version: Int) async throws {
+        defer { clean() }
+        let health = try await before(version)
+        let shown = try screen()
+        #expect(shown.updating == true && shown.nothing == nil)
+        await health.refuse(true)
+        for _ in 0..<2 { try await update(health) }
+        let read = at(today, 9).timeIntervalSince1970 * 1000
+        #expect(try store.progress(calendar: calendar) == .init(at: read, updating: true, nothing: true))
+        let reply = try screen()
+        #expect(reply.nothing == true && reply.ready == shown.ready && reply.at == read)
+
+        // Allowed again: the read is under way as soon as one month is in, and then ends as any other.
+        await health.refuse(false)
+        await health.lock(after: 1)
+        await #expect(throws: CocoaError.self) { try await update(health) }
+        #expect(try store.progress(calendar: calendar) == .init(at: read, updating: true))
+        await health.lock(after: .max)
+        try await update(health)
+        #expect(try steps() == Array(repeating: 5100, count: 366))
+        #expect(try screen().updating == nil && screen().nothing == nil)
+    }
+
+    /// Health started the app while the phone was locked, so it holds no last scores.
+    @Test func anAppThatCouldNotReadItsLastWatchScoresReadsThemAgain() async throws {
+        defer { clean() }
+        _ = try await before(4)
+        let kept = try #require(PackBody.kept(in: folder))
+        #expect(kept.ready != nil)
+        #expect(try PackBody.next(after: nil, folder: folder, now: noon, calendar: calendar) == kept)
     }
 
     /// Updated overnight: the old records end before last night, which is no night without the watch.

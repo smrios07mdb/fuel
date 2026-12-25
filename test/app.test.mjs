@@ -4809,6 +4809,25 @@ test('while an update has the readings read again, Today says so over the last s
   assert.ok(seen.includes(says));
   assert.doesNotMatch(seen, /No readings|Wear your watch|last scores/);
 
+  // with only a Load it is drawn, and the missing ATP is not put down to a night without the watch
+  const bare = { ready: undefined, band: undefined, sleep: undefined, why: 'noSleep', updating: true, at: +at };
+  send(bodyDay(k, bare));
+  seen = words(app.screen());
+  assert.match(seen, /last scores, from today at 7:10 AM\. .*12\.6 Load .*No ATP yet\./);
+  assert.doesNotMatch(seen, /Wear your watch|No sleep was recorded/);
+  send(bodyDay(k, { ...bare, load: undefined }));
+  assert.doesNotMatch(app.screen(), /last scores|class="cell"/);
+
+  // Health gave nothing: no read is under way, and the line says where to look
+  const none = 'No Health data found. Check Settings, Health, Data Access.';
+  phone.last = () => ({ at: +at, updating: true, nothing: true });
+  send(bodyDay(k, { updating: true, nothing: true, at: +at }));
+  seen = words(app.screen());
+  assert.ok(seen.includes(none + ' These are your last scores, from today at 7:10 AM. 84 % Sleep'), seen);
+  assert.doesNotMatch(seen, /Keep mTOR open/);
+  assert.equal(app.run('healthLine()'), none);
+  phone.last = () => ({ at: +at, updating: true });
+
   // the other screens with scores, when none can be worked out meanwhile
   await app.tap('bodyWeekOpen');
   app.context.window.fuelBodyWeek(JSON.stringify({ ok: false, span: app.run('ui.span') }));
