@@ -143,8 +143,9 @@ public enum BodyDays {
         public var hrvAwake: Awake?
         /// The mean of the night's blood oxygen, percent.
         public var oxygen: Double?
-        /// Active calories, kcal. `burn` has the resting ones too.
+        /// Active calories, kcal, and the same by the clock, 24 totals. `burn` has the resting ones too.
         public var active: Double?
+        public var activeByHour: [Double]?
         public var workouts: [Workout] = []
 
         init(k: String) { self.k = k }
@@ -225,7 +226,7 @@ public enum BodyDays {
             }
         }
         for (day, steps) in byDay(read.steps) { put(day) { ($0.steps, $0.stepsByHour) = steps } }
-        for (day, active) in byDay(read.active) { put(day) { $0.active = active.total } }
+        for (day, active) in byDay(read.active) { put(day) { ($0.active, $0.activeByHour) = active } }
         for (day, burn) in byDay(read.energy) { put(day) { ($0.burn, $0.burnByHour) = burn } }
 
         for (day, beats) in Dictionary(grouping: read.heart, by: { calendar.startOfDay(for: $0.at) }) {

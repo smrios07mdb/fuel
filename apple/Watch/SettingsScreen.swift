@@ -56,7 +56,7 @@ struct SettingsScreen: View {
             .frame(height: 28)
     }
 
-    /// What raises the live ATP and what lowers it.
+    /// What raises the live ATP, what lowers it, and what is close to usual.
     @ViewBuilder
     private func parts(_ ready: LiveReady) -> some View {
         title("\(BodyScores.name) now \(Int(ready.value))").padding(.top, 9)

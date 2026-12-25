@@ -141,7 +141,7 @@ The live number is worked out by itself and need not start at the morning ATP. T
 | Heart rate variability, day | above | 10% of usual | 0.5, 3 | -0.3 | +0.3 |
 | Heart rate at rest, day | below | 3 beats | 0.5, 3 | -0.6 | +0.2 |
 
-- **Each part has a mark**, raising or lowering. It lowers from -0.2 down (`loweringFrom`), else it raises, as Apple says a steady one does. With nothing known it has none. The watch app's Settings page lists the three with their numbers.
+- **Each part has a mark**: raising, neutral or lowering. It lowers from -0.2 down (`loweringFrom`) and raises from +0.1 up (`raisingFrom`). Between the two it is neutral, so a usual day, which ends with Activity at -0.16, is not called raising. With nothing known it has none. Apple shows only two marks and says a steady part raises the score. So when ours are compared with Apple's, count a neutral one as raising. The mark shown stays neutral. The watch app's Settings page lists the three with their numbers.
 - **A missing reading, or one with no usual yet, changes nothing.** With nothing known in any part there is no live number.
 - The number has no memory of its own: it is worked out from the whole day so far each time. The same readings always give the same number, however often it was refreshed.
 - **The usuals of this number** cover the 49 days before today and need 7 of them. A night under 4 hours of sleep is in none of the night's usuals, and its day is in none of the usuals for vitals by day. The morning ATP keeps its own windows.
@@ -226,7 +226,7 @@ Once Apple Health is connected, Sergio never has to tap a button for it. "Read n
 - A warning shows on Today and on ATP opened. The trend shows on ATP opened, and the ATP circle says it to VoiceOver.
 - A usual needs 7 nights. VO2 max and weight are not taken daily, so 2 readings make their usual.
 - A difference of nothing as shown is "same". So is breathing within 0.15 a minute.
-- Steps and burn are kept by the hour. The same time of day is the time of the last read of Apple Health. Burn is what Health holds, active and resting, not the calibrated figure on Progress.
+- Steps, burn and active calories are kept by the hour. The same time of day is the time of the last read of Apple Health. Burn is what Health holds, active and resting, not the calibrated figure on Progress. Active calories by the hour are for the shared file of Apple's scores: they say how many there were when a score was saved.
 - Tonight's bedtime is the mean wake time of the last 14 nights less the hours needed.
 - Weight uses the petri dish on a scale line from `docs/today-health.md`.
 

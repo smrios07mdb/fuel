@@ -364,6 +364,7 @@ private func withPair(_ body: (Pair) throws -> Void) throws {
             let records = (-112...1).map { index -> BodyDays.Day in
                 var one = BodyDays.Day(k: HealthDays.key(noon + Double(index) * day, calendar))
                 one.heart = .init(minute: [600], bpm: [60])
+                one.activeByHour = Array(repeating: 20, count: 24)
                 return one
             }
             for (month, days) in Dictionary(grouping: records, by: { String($0.k.prefix(7)) }) {
@@ -389,6 +390,7 @@ private func withPair(_ body: (Pair) throws -> Void) throws {
             let json = try #require(JSONSerialization.jsonObject(with: file.data()) as? [String: Any])
             #expect(json["format"] as? String == "mtor-apple-scores" && json["version"] as? Int == 1)
             #expect((json["days"] as? [[String: Any]])?.last?["heart"] != nil && json["rules"] != nil)
+            #expect(((json["days"] as? [[String: Any]])?.last?["activeByHour"] as? [Double])?.count == 24)
             #expect(AppleShare.name(noon, timeZone: utc) == "mTOR and Apple scores 2030-01-01.json")
         }
     }

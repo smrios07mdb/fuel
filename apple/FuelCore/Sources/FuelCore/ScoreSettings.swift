@@ -151,8 +151,9 @@ public struct ScoreSettings: Codable, Equatable, Sendable {
         public var base, raise: Double
         public var penalties: Penalties
         public var share: Double
-        /// A part this far under 0 lowers the score. One above that raises it, as steady days do in Apple's.
-        public var loweringFrom: Double
+        /// A part this far under 0 is marked as lowering the score, and one this far over 0 as raising it. Between the two
+        /// it is neutral. Both are above 0, so that no part that takes points off is called raising.
+        public var loweringFrom, raisingFrom: Double
         public var usual: Usual
         public var recent: Recent
         public var activity: Activity

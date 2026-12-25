@@ -109,17 +109,17 @@ private func pottering(to hour: Double, bpm: Double = 66) -> [BodyDays.Beat] {
 @Suite struct LiveReadyDays {
     /// The table in the pull request: the number at 7 AM, 1 PM and 9 PM, its band, and the marks at 9 PM.
     @Test(arguments: [
-        ("usual day", [7.0, 7, 6], "Go", "+ + +"),
-        ("day of rest", [7, 7, 7], "Go", "+ + +"),
-        ("hard lift", [7, 7, 5], "Ease off", "- + +"),
-        ("nap", [7, 7, 6], "Go", "+ + +"),
-        ("short night", [3, 3, 2], "Rest", "+ + -"),
-        ("short night and a nap", [3, 3, 4], "Ease off", "+ + -"),
-        ("very hard day, good vitals", [8, 6, 3], "Rest", "- + +"),
-        ("three hours of sleep, good vitals", [3, 3, 3], "Rest", "+ + -"),
-        ("bad vitals", [2, 2, 2], "Rest", "+ - +"),
-        ("short night and a hard lift", [3, 3, 2], "Rest", "- + -"),
-        ("great day", [9, 9, 9], "Go", "+ + +"),
+        ("usual day", [7.0, 7, 6], "Go", "0 0 0"),
+        ("day of rest", [7, 7, 7], "Go", "+ 0 0"),
+        ("hard lift", [7, 7, 5], "Ease off", "- 0 0"),
+        ("nap", [7, 7, 6], "Go", "0 0 +"),
+        ("short night", [3, 3, 2], "Rest", "0 0 -"),
+        ("short night and a nap", [3, 3, 4], "Ease off", "0 0 -"),
+        ("very hard day, good vitals", [8, 6, 3], "Rest", "- + 0"),
+        ("three hours of sleep, good vitals", [3, 3, 3], "Rest", "0 + -"),
+        ("bad vitals", [2, 2, 2], "Rest", "0 - 0"),
+        ("short night and a hard lift", [3, 3, 2], "Rest", "- 0 -"),
+        ("great day", [9, 9, 9], "Go", "0 + +"),
     ])
     func aMadeUpDay(name: String, values: [Double], band: String, marks: String) {
         var body = morning()
@@ -177,7 +177,7 @@ private func pottering(to hour: Double, bpm: Double = 66) -> [BodyDays.Beat] {
                     active: hour == 7 ? 0 : hour == 13 ? kcal.0 : kcal.1, to: hour), at: hour)
         }
         let last = got.last!
-        let signs: [LiveReady.Mark: String] = [.raising: "+", .lowering: "-"]
+        let signs: [LiveReady.Mark: String] = [.raising: "+", .neutral: "0", .lowering: "-"]
         #expect(got.map(\.score) == values, "\(name)")
         #expect(last.band == band, "\(name)")
         #expect([last.activity, last.vitals, last.sleep].map { signs[$0.mark!]! }.joined(separator: " ") == marks, "\(name)")
@@ -249,6 +249,20 @@ private func pottering(to hour: Double, bpm: Double = 66) -> [BodyDays.Beat] {
         #expect(short.vitals.mark == .raising && short.sleep.mark == .lowering && short.score == 3)
     }
 
+    /// Each mark on both sides of its limit. No part that takes points off is called raising.
+    @Test func aPartCloseToUsualIsNeutral() {
+        let rules = settings.live
+        #expect(rules.loweringFrom > 0 && rules.raisingFrom > 0)
+        func mark(_ number: Double) -> LiveReady.Mark? { LiveReady.Part(["one": number], rules) { $0[0] }.mark }
+        #expect([-1, -0.21, -0.2].map(mark) == [.lowering, .lowering, .lowering])
+        #expect([-0.19, -0.05, 0, 0.09].map(mark) == [.neutral, .neutral, .neutral, .neutral])
+        #expect([0.1, 0.11, 1].map(mark) == [.raising, .raising, .raising])
+        #expect(LiveReady.Part(["one": nil], rules) { _ in 0 }.mark == nil)
+        // A usual day ends a little under 0. The row on the watch says so.
+        let usual = live(morning(), day([], active: 500))!.activity
+        #expect(near(usual.number, -0.16) && usual.mark?.rawValue == "Neutral" && usual.text == "-0.2")
+    }
+
     @Test func theLiveNumberDoesNotStartAtTheMorningOne() {
         #expect([20, 50, 95].map { live(morning($0), nil, at: 7)?.value } == [70, 70, 70])
         #expect(live(morning(20), nil, at: 7)?.morning == 20)
@@ -280,8 +294,8 @@ private func pottering(to hour: Double, bpm: Double = 66) -> [BodyDays.Beat] {
         }
         #expect(near(recent(13.5, 750)?.number, -0.5) && recent(13.5, 750)?.mark == .lowering)
         #expect(near(recent(4.5, 250)?.number, 0.5) && recent(4.5, 250)?.mark == .raising)
-        // Within a fifth of usual is steady, and steady raises.
-        #expect(near(recent(10, 550)?.number, 0) && recent(10, 550)?.mark == .raising)
+        // Within a fifth of usual is steady, which is neutral.
+        #expect(near(recent(10, 550)?.number, 0) && recent(10, 550)?.mark == .neutral)
         // One alone, and none.
         #expect(near(recent(nil, 750)?.number, -0.5) && near(recent(13.5, nil)?.number, -0.5))
         #expect(recent(nil, nil)?.known == false && recent(nil, nil)?.mark == nil && recent(nil, nil)?.text == "--")
@@ -337,9 +351,9 @@ private func pottering(to hour: Double, bpm: Double = 66) -> [BodyDays.Beat] {
         #expect(near(number(night(breathing: 2.5), "breathing"), -0.3) && near(number(night(breathing: -2.5), "breathing"), -0.3))
         #expect(near(number(night(wrist: 2.5), "wrist"), -0.4) && near(number(night(wrist: -2.5), "wrist"), -0.4))
         #expect(near(number(night(oxygen: -2.5), "oxygen"), -0.3) && near(number(night(oxygen: 2.5), "oxygen"), 0))
-        // A little either way is a usual night, which raises.
+        // A little either way is a usual night, which is neutral.
         let usual = vitals(night(hrv: 0.5, resting: -0.5, breathing: 1, wrist: -1, oxygen: -1))
-        #expect(usual.number == 0 && usual.mark == .raising)
+        #expect(usual.number == 0 && usual.mark == .neutral)
         #expect(vitals(night(hrv: 2)).mark == .raising && vitals(night(hrv: -2)).mark == .lowering)
         // Each has a most.
         #expect(near(number(night(hrv: 20), "hrv"), 1) && near(number(night(breathing: 20), "breathing"), -0.6))
@@ -451,7 +465,7 @@ private func pottering(to hour: Double, bpm: Double = 66) -> [BodyDays.Beat] {
         }
         #expect(near(sleep(70).number, -0.5) && sleep(70).mark == .lowering && sleep(40).number == -1)
         #expect(near(sleep(86).number, 0.4) && sleep(86).mark == .raising && sleep(100).number == 1)
-        #expect(sleep(80).number == 0 && sleep(80).mark == .raising)
+        #expect(sleep(80).number == 0 && sleep(80).mark == .neutral)
         #expect(near(sleep(80, recent: 60).number, -0.3) && near(sleep(80, recent: 95).number, 0.3))
         // A nap raises it, also after a short night.
         #expect(near(sleep(80, nap: 0.5).number, 0.15) && near(sleep(70, nap: 0.5).number, -0.35))

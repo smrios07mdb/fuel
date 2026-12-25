@@ -46,6 +46,7 @@
     "penalties": { "activity": 5, "vitals": 5, "sleep": 5 },
     "share": 0.35,
     "loweringFrom": 0.2,
+    "raisingFrom": 0.1,
     "usual": { "days": 49, "leastNights": 7, "leastHoursAsleep": 4 },
     "recent": { "days": 7, "leastDays": 3, "keep": 0.7 },
     "activity": {

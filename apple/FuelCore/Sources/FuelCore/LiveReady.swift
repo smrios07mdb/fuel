@@ -6,13 +6,15 @@ import Foundation
 public struct LiveReady: Equatable, Sendable {
     public enum Mark: String, Equatable, Sendable {
         case raising = "Raising"
+        case neutral = "Neutral"
         case lowering = "Lowering"
     }
 
     public struct Part: Equatable, Sendable {
         /// From -1, his worst, to 1. 0 is his usual, and also what it is when nothing in it is known.
         public let number: Double
-        /// Nil when nothing in it is known. A usual one raises the score, as Apple says of steady days.
+        /// Nil when nothing in it is known. Neutral is close to his usual. Apple shows no such mark: beside its two, a
+        /// neutral one counts as raising, as Apple says of steady days.
         public let mark: Mark?
         /// What each reading gave. A reading that is missing, or has no usual, is not there and changes nothing.
         let readings: [String: Double]
@@ -30,7 +32,9 @@ public struct LiveReady: Equatable, Sendable {
             self.readings = readings.compactMapValues { $0 }
             // In order, so that the same readings always give the same number.
             number = min(max(together(self.readings.sorted { $0.key < $1.key }.map(\.value)), -1), 1)
-            mark = self.readings.isEmpty ? nil : number <= -rules.loweringFrom ? .lowering : .raising
+            mark =
+                self.readings.isEmpty
+                ? nil : number <= -rules.loweringFrom ? .lowering : number >= rules.raisingFrom ? .raising : .neutral
         }
     }
 

@@ -151,8 +151,11 @@ private let hour = 3600.0
         read.energy = [at(tue, 9): 280.4, at(tue, 18): 380]
         let day = days(read).first
         #expect(day?.active == 500 && day?.burn == 660)
+        // By the hour too: the shared file has to say how many there were when a score was saved.
+        #expect(day?.activeByHour?.count == 24 && day?.activeByHour?[9] == 200 && day?.activeByHour?[18] == 300)
+        #expect(day?.activeByHour?.reduce(0, +) == 500 && day?.burnByHour?[9] == 280)
         read.active = [:]
-        #expect(days(read).first?.active == nil)
+        #expect(days(read).first?.active == nil && days(read).first?.activeByHour == nil)
     }
 
     @Test func onlyWhatWasMeasuredAsleepCountsForTheNight() {
