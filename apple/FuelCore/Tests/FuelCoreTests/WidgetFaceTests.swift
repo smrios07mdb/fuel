@@ -215,15 +215,15 @@ private func temporary() -> URL { .temporaryDirectory.appending(path: "widget-\(
     @Test func theLoadLookComesFromThePagesPack() throws {
         var pack = try pack()
         var record = WidgetRecord()
-        pack.loadLook = .init(choice: "bundle", at: 1_900_000_000_000)
+        pack.loadLook = .init(choice: "bundle")
         record.take(pack: try JSONEncoder().encode(pack), scores: true)
         #expect(record.loadLook == "bundle")
         // A pack that does not read leaves the last one.
         record.take(pack: Data("{".utf8), scores: true)
         #expect(record.loadLook == "bundle")
-        // As the page writes it with no pick yet: no time.
+        // As the page writes a pick, with its time.
         var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(pack)) as? [String: Any])
-        json["loadLook"] = ["choice": "daily"]
+        json["loadLook"] = ["choice": "daily", "at": 1_900_000_000_000]
         record.take(pack: try JSONSerialization.data(withJSONObject: json), scores: true)
         #expect(record.loadLook == "daily")
         // An older app sends none.
