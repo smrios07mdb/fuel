@@ -219,7 +219,7 @@ Light look. These go with the simpler workout flows Sergio liked on Dec 24.
 
 Before Apple Health is connected on the iPhone, the watch gets no scores. The pack's `off` mark now means just that: Apple Health is not connected. The watch then says "No scores yet" and "Connect Apple Health on your iPhone." These replace "Scores are off" and "Turn on Show Body on your iPhone." in `BodyFace.swift`, and change when the Show Body switch goes.
 
-The note and the aim are built ([picture](today-health/built/watch.png)), and `docs/watch-sync.md` has their rules. The Show Body switch is gone, and `docs/watch-sync.md` must go on giving `off` its new meaning.
+The note and the aim are built ([picture](today-health/built/watch.png); [sets with no note](today-health/built/watch-no-note.png), which keep the target in view), and `docs/watch-sync.md` has their rules. The Show Body switch is gone, and `docs/watch-sync.md` must go on giving `off` its new meaning.
 
 ## iPad and the website
 

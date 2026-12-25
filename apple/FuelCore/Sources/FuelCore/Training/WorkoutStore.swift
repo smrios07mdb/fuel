@@ -441,6 +441,12 @@ public final class WorkoutStore {
         return "Target updates after sync."
     }
 
+    /// The words under the boxes of a working set with no note, a line each and the target last: a screen with
+    /// room for one line shows that one. With a superset partner over the boxes, the last time has no other place.
+    public func underBoxes(_ exercise: Pack.Exercise, partner: Pack.Exercise?) -> [String] {
+        [partner == nil ? "" : Self.lastShort(exercise), target(exercise)].filter { !$0.isEmpty }
+    }
+
     /// The sets of the last time in the pack's words, without where they are from: "Last 180 lb × 8, 8, 7".
     public static func lastShort(_ exercise: Pack.Exercise) -> String {
         guard let colon = exercise.last.range(of: ": ", options: .backwards) else { return exercise.last }

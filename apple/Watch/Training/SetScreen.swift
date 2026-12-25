@@ -42,6 +42,8 @@ struct SetScreen: View {
     @State private var chosen = Box.weight
     /// True when the words over the boxes take more than a line each: the boxes then give them room.
     @State private var tall = false
+    /// True when the name takes two lines. In a superset, what follows then takes one, to leave the target its line.
+    @State private var longName = false
     @FocusState private var crown: Box?
 
     var body: some View {
@@ -54,15 +56,20 @@ struct SetScreen: View {
             let partner = changing ? nil : training.partner(of: step)
             let swapped = !changing && exercise.swapped == true
             let mine = changing ? nil : exercise.yourNoteLine
-            // With his note above them the boxes are the small ones, as with long words.
-            let small = tall || mine != nil
+            // None on a warm-up or a change. Swapped in or with his note, other words have this place.
+            let under = step.warmup || changing || swapped || mine != nil
+                ? [] : training.underBoxes(exercise, partner: partner)
+            // With his note above them or words under them the boxes are the small ones, as with long words.
+            let small = tall || mine != nil || !under.isEmpty
             VStack(alignment: .leading, spacing: 0) {
                 TopRow(label: label(exercise), large: true, shorter: shortLabel)
                 VStack(alignment: .leading, spacing: 0) {
                     VStack(alignment: .leading, spacing: 0) {
                         title(exercise.name, swapped: swapped)
+                            .onGeometryChange(for: Bool.self) { $0.size.height > 36 } action: { longName = $0 }
                         if let mine { noteRow(mine) }
-                        secondLine(underTitle(exercise, partner: partner), swapped: swapped, short: mine != nil)
+                        let short = mine != nil || (longName && partner != nil && !under.isEmpty)
+                        secondLine(underTitle(exercise, partner: partner), swapped: swapped, short: short)
                             .padding(.top, 1)
                     }
                     // No `frame(minHeight:)` on these two texts: it measures a second line as none.
@@ -89,8 +96,10 @@ struct SetScreen: View {
                             // name, the last time has no other place.
                             if partner != nil { note(WorkoutStore.lastShort(exercise), lines: 1) }
                         } else {
-                            note(underBoxes(exercise, partner: partner), lines: 2)
-                            note(underBoxes(exercise, partner: partner), lines: 1)
+                            VStack(alignment: .leading, spacing: 0) {
+                                ForEach(under, id: \.self) { note($0, lines: under.count > 1 ? 1 : 2) }
+                            }
+                            if let target = under.last { note(target, lines: 1) }
                         }
                         Color.clear
                     }
@@ -161,7 +170,7 @@ struct SetScreen: View {
     }
 
     /// Under the name: the last time or what follows, and "SWAPPED" beside it, or under it when there is no room.
-    /// `short` keeps it to one line, under his note.
+    /// `short` keeps it to one line, under his note or a two-line name.
     @ViewBuilder
     private func secondLine(_ words: String, swapped: Bool, short: Bool) -> some View {
         let text = Text(words).font(Type.sans(14)).foregroundStyle(look.muted)
@@ -254,13 +263,6 @@ struct SetScreen: View {
         }
         if let partner { return "Then \(partner.name), no rest" }
         return WorkoutStore.lastShort(exercise)
-    }
-
-    private func underBoxes(_ exercise: Pack.Exercise, partner: Pack.Exercise?) -> String {
-        if step.warmup || changing { return "" }
-        let target = training.target(exercise)
-        let last = WorkoutStore.lastShort(exercise)
-        return partner == nil || last.isEmpty ? target : last + "\n" + target
     }
 
     private func bars(_ exercise: Pack.Exercise) -> [SetBars.State] {
