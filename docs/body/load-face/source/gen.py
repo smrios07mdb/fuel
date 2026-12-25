@@ -93,27 +93,43 @@ def gauge(score, band, old, tint):
 # ---------------- Load: 0 to 21, one decimal. A state is (load or None, aim low, aim high, old).
 TOP = 21
 UNLIT = '#3B3170'
+# A light face: its ground, the unlit part (violet tint) and the muted ink of an old or missing score.
+GROUND_LIGHT, UNLIT_LIGHT, MUTED_LIGHT = '#FBF7FF', '#E4DAFF', '#4A4563'
 def lnum(text, size, y, fill, stroke=None):
     st = f' stroke="{stroke}" stroke-width="4.6" stroke-linejoin="round" paint-order="stroke"' if stroke else ''
     return f'<text x="28" y="{y}" text-anchor="middle" style="{DISP};font-size:{size}px;letter-spacing:-.02em" fill="{fill}"{st}>{text}</text>'
 def ltxt(load): return f'{load:.1f}' if load is not None else '--'
-def lcols(old, tint, none=False):
-    """lit, unlit, aim, text"""
+def lcols(old, tint, none=False, light=False):
+    """lit, unlit, aim, text. Lime cannot be seen on a light face, so the aim marks there are ink."""
     if tint: return (tint + ('80' if old else '')), 'rgba(255,255,255,.22)', '#fff', '#fff'
+    if light: return (DIM, UNLIT_LIGHT, None, MUTED_LIGHT) if old or none else (PINK, UNLIT_LIGHT, INK, INK)
     if old or none: return DIM, '#2C2553', None, DIM if old else MUTED
     return PINK, UNLIT, LIME, '#fff'
 
-def ring(load, lo, hi, old, tint, wrist=False):
+def aimed(load, lo, hi, old, count):
+    """(marks to draw, marks done, marks over the aim). Under the low end one mark is always left to do, and over the
+    high end the last is always past it, even when Load and the aim round to the same count."""
+    n = 0 if load is None else count(load)
+    if lo is None or old or load is None: return n, n, 0
+    if load < lo:
+        total = max(count(lo), 1)
+        return total, min(n, total - 1), 0
+    if load > hi:
+        total = max(n, 1)
+        return total, total, max(1, total - count(hi))
+    return n, n, 0
+
+def ring(load, lo, hi, old, tint, light=False, wrist=False):
     """Today: a solid ring with a wide dark band under it."""
-    lit, _, _, text = lcols(old, tint)
-    track = 'rgba(255,255,255,.25)' if tint else ('#3A2FC0' if wrist else CARD)
+    lit, unlit, _, text = lcols(old, tint, light=light)
+    track = 'rgba(255,255,255,.25)' if tint else (unlit if light else '#3A2FC0' if wrist else CARD)
     s = f'<circle cx="28" cy="28" r="22" fill="none" stroke="{track}" stroke-width="{6 if tint else 10}"/>'
     if load: s += f'<path d="{arc(22, 0, 359.9 * load / TOP)}" fill="none" stroke="{lit}" stroke-width="6"/>'
     return s + lnum(ltxt(load), 17, 34, text)
 
-def stack(load, lo, hi, old, tint):
+def stack(load, lo, hi, old, tint, light=False):
     """C. The muscle: one striped muscle fibre that fills from the foot, three points of Load a stripe. Lime marks today's aim."""
-    lit, unlit, aim, text = lcols(old, tint, load is None)
+    lit, unlit, aim, text = lcols(old, tint, load is None, light)
     top, foot, bands = 3.5, 52.5, 7
     h = (foot - top) / bands
     yof = lambda v: foot - (foot - top) * v / TOP
@@ -126,8 +142,8 @@ def stack(load, lo, hi, old, tint):
             if y1 - yl > .4: s += f'<rect x="0" y="{yl:.2f}" width="56" height="{y1 - yl:.2f}" fill="{lit}"/>'
     s += '</g>'
     if aim and lo and not old and load is not None:
-        for x in (.6, 50.6): s += f'<rect x="{x}" y="{yof(hi):.2f}" width="4.8" height="{yof(lo) - yof(hi):.2f}" rx="2.4" fill="{aim}" stroke="#000" stroke-width="1"/>'
-    return s + lnum(ltxt(load), 18.5, 34.6, '#fff' if tint else text, '#000' if tint else INK)
+        for x in (.6, 50.6): s += f'<rect x="{x}" y="{yof(hi):.2f}" width="4.8" height="{yof(lo) - yof(hi):.2f}" rx="2.4" fill="{aim}" stroke="{GROUND_LIGHT if light else "#000"}" stroke-width="1"/>'
+    return s + lnum(ltxt(load), 18.5, 34.6, '#fff' if tint else text, '#000' if tint else '#fff' if light else INK)
 
 _n = [0]
 def uniq(f):
@@ -137,44 +153,43 @@ def uniq(f):
     return g
 stack = uniq(stack)
 
-def pulse(load, lo, hi, old, tint):
-    """D. The pulse: a heartbeat line under the number, because Load is counted from heart rate. Up to four beats; a dashed lime beat is still to do for today's aim."""
-    lit, unlit, aim, text = lcols(old, tint, load is None)
-    beats = lambda v: min(4, int(v / TOP * 4 + .5))
-    n = 0 if load is None else beats(load)
-    live = not (lo is None or old or load is None)
-    want = max(n, beats(lo)) if live else n
-    over = max(0, n - beats(hi)) if live else 0
+def pulse(load, lo, hi, old, tint, light=False):
+    """D. The pulse: a heartbeat line under the number, because Load is counted from heart rate. Up to four beats. A
+    dashed lime beat is still to do for today's aim, and a sun beat is past it."""
+    lit, unlit, aim, text = lcols(old, tint, load is None, light)
+    total, done, over = aimed(load, lo, hi, old, lambda v: min(4, int(v / TOP * 4 + .5)))
     cy, w = 40, 11.4
-    x0 = 28 - w * max(want, 1) / 2
+    x0 = 28 - w * max(total, 1) / 2
     flat = DIM if (old or load is None) else lit
     def beat(x): return f'M{x:.2f} {cy}h2.6l1.5 -2.2l1.4 2.2l1.3 -12.5l1.9 18l1.3 -5.5h1.4'
-    s = f'<path d="M2.5 {cy}H{x0:.2f}M{x0 + w * max(want, 1):.2f} {cy}H53.5" fill="none" stroke="{flat}" stroke-width="2.3" stroke-linecap="round"/>'
-    if want == 0: s += f'<path d="M{x0:.2f} {cy}h{w}" fill="none" stroke="{flat}" stroke-width="2.3"/>'
-    for i in range(want):
-        if i < n:
-            col = (SUN if not tint else '#fff') if i >= n - over else lit
-            s += f'<path d="{beat(x0 + i * w)}" fill="none" stroke="{col}" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>'
+    s = f'<path d="M2.5 {cy}H{x0:.2f}M{x0 + w * max(total, 1):.2f} {cy}H53.5" fill="none" stroke="{flat}" stroke-width="2.3" stroke-linecap="round"/>'
+    if total == 0: s += f'<path d="M{x0:.2f} {cy}h{w}" fill="none" stroke="{flat}" stroke-width="2.3"/>'
+    def line(x, col, width, more=' stroke-linecap="round"'):
+        return f'<path d="{beat(x)}" fill="none" stroke="{col}" stroke-width="{width}" stroke-linejoin="round"{more}/>'
+    for i in range(total):
+        x = x0 + i * w
+        if i >= done: s += line(x, aim, 2, ' stroke-dasharray="2 1.4"')
+        elif i < done - over: s += line(x, lit, 2.3)
         else:
-            s += f'<path d="{beat(x0 + i * w)}" fill="none" stroke="{aim or lit}" stroke-width="1.3" stroke-linejoin="round" stroke-dasharray="1.8 1.5"/>'
+            if light: s += line(x, INK, 4.2)  # sun alone is too faint on a light face
+            s += line(x, '#fff' if tint else SUN, 2.3)
     return s + lnum(ltxt(load), 20.5, 22.6, text)
 
-def bundle(load, lo, hi, old, tint):
-    """E. The bundle: a muscle cut across, 19 round fibres that light from the foot up. Lime rings are the fibres left for today's aim."""
-    lit, unlit, aim, text = lcols(old, tint, load is None)
-    d, r, cells = 10.7, 4.75, []
+def bundle(load, lo, hi, old, tint, light=False):
+    """E. The bundle: a muscle cut across, 19 round fibres that light from the foot up, under the number so that none
+    is ever behind it. Lime rings are the fibres left for today's aim."""
+    lit, unlit, aim, text = lcols(old, tint, load is None, light)
+    d, r, cy, cells = 6.8, 3.05, 40, []
     for row, cnt in ((-2, 3), (-1, 4), (0, 5), (1, 4), (2, 3)):
-        for k in range(cnt): cells.append((28 + (k - (cnt - 1) / 2) * d, 28 + row * d * .866))
+        for k in range(cnt): cells.append((28 + (k - (cnt - 1) / 2) * d, cy + row * d * .866))
     cells.sort(key=lambda c: (-c[1], c[0]))
-    k = lambda v: int(v / TOP * 19 + .5)
-    n = 0 if load is None else k(load)
-    live = not (lo is None or old or load is None)
+    total, done, _ = aimed(load, lo, hi, old, lambda v: int(v / TOP * 19 + .5))
     s = ''
     for i, (x, y) in enumerate(cells):
-        if i < n: s += f'<circle cx="{x:.2f}" cy="{y:.2f}" r="{r}" fill="{lit}"/>'
-        elif live and k(lo) > i: s += f'<circle cx="{x:.2f}" cy="{y:.2f}" r="{r - .7}" fill="{unlit}" stroke="{aim}" stroke-width="1.4"/>'
+        if i < done: s += f'<circle cx="{x:.2f}" cy="{y:.2f}" r="{r}" fill="{lit}"/>'
+        elif i < total: s += f'<circle cx="{x:.2f}" cy="{y:.2f}" r="{r - .7:.2f}" fill="{unlit}" stroke="{aim}" stroke-width="1.4"/>'
         else: s += f'<circle cx="{x:.2f}" cy="{y:.2f}" r="{r}" fill="{unlit}"/>'
-    return s + lnum(ltxt(load), 18.5, 34.6, '#fff' if tint else text, '#000' if tint else INK)
+    return s + lnum(ltxt(load), 20.5, 22.6, text)
 
 VERSIONS = [('Today', lambda *a: ring(*a, wrist=True)), ('C. The muscle', stack), ('D. The pulse', pulse), ('E. The bundle', bundle)]
 NOTES = {'Today': 'Solid ring on a wide dark band', 'C. The muscle': 'A striped muscle that fills from the foot',
@@ -184,8 +199,8 @@ STATES = [('Early in the day', (4.2, *AIM, False)), ('Still under your aim', (9.
           ('Over your aim', (17.3, *AIM, False)), ('Old score', (9.2, None, None, True)), ('No score', (None, None, None, False))]
 SUBS = ['morning', 'lime shows what is left', 'aim 11.5 to 14.5', 'a hard day', "yesterday's, dim", 'nothing today']
 
-def part_svg(draw, state, tint, px):
-    return f'<svg width="{px}" height="{px}" viewBox="0 0 56 56">{draw(*state, tint)}</svg>'
+def part_svg(draw, state, tint, px, light=False):
+    return f'<svg width="{px}" height="{px}" viewBox="0 0 56 56">{draw(*state, tint, light)}</svg>'
 
 # ---- a busy dark face, in points (205 x 251), with our part bottom right
 def face(draw, state, tint=None, scale=1.0, label='', torstate=(72, 'go', False)):
@@ -235,6 +250,7 @@ figcaption small{display:block;font-weight:400;font-size:14px;color:#4A4563;marg
 table{border-collapse:separate;border-spacing:0 10px}th{font-size:16px;text-align:center;padding:0 0 4px}
 td.n{font-weight:700;font-size:16px;padding-right:22px;white-space:nowrap}td.n small{display:block;font-weight:400;color:#4A4563;font-size:13px}
 td.c{padding:0 14px}.tile{background:#000;border-radius:22px;padding:14px 18px;display:flex;gap:16px;align-items:center;justify-content:center}
+.tile.light{background:#FBF7FF}
 .pick{outline:4px solid #5B2EFF;outline-offset:6px;border-radius:26px}
 """
 def page(name, body):
@@ -246,14 +262,15 @@ b = '<h1>Load on your watch face</h1><p>Made-up numbers. Load sits bottom middle
 b += ''.join(face(d, mid, None, 1.7, f'{n}<small>{NOTES[n]}</small>') for n, d in VERSIONS) + '</div>'
 page('1-on-your-face', b)
 
-b = '<h1>Through a day, enlarged and small</h1><p>The Load part changes its look each day: the muscle, the pulse, the bundle. Each box shows the part three times its size, then at the size it has on the face. Lime marks today&#39;s aim. The last row is a face set to one colour.</p><table><tr><th></th>'
+b = '<h1>Through a day, enlarged and small</h1><p>The Load part changes its look each day: the muscle, the pulse, the bundle. Each box shows the part three times its size, then at the size it has on the face. Lime marks today&#39;s aim, and ink does on a light face. The last rows are a face set to one colour, then a light face.</p><table><tr><th></th>'
 b += ''.join(f'<th>{n}</th>' for n, _ in VERSIONS) + '</tr>'
-rows = [(n, s, None, sub) for (n, s), sub in zip(STATES, SUBS)] + [('One colour', STATES[2][1], TINT, 'face tinted orange')]
-for n, st, tint, sub in rows:
+rows = [(n, s, None, sub, False) for (n, s), sub in zip(STATES, SUBS)] + [('One colour', STATES[2][1], TINT, 'face tinted orange', False)]
+rows += [('Light face', STATES[i][1], None, sub, True) for i, sub in ((1, 'under your aim'), (3, 'over your aim'), (4, 'old score'))]
+for n, st, tint, sub, light in rows:
     b += f'<tr><td class="n">{n}<small>{sub}</small></td>'
     for vn, d in VERSIONS:
         dd = d if vn != 'Today' else ring
-        b += f'<td class="c"><div class="tile">{part_svg(dd, st, tint, 120)}{part_svg(dd, st, tint, 40)}</div></td>'
+        b += f'<td class="c"><div class="tile{" light" if light else ""}">{part_svg(dd, st, tint, 120, light)}{part_svg(dd, st, tint, 40, light)}</div></td>'
     b += '</tr>'
 page('2-every-state', b + '</table>')
 
