@@ -8,8 +8,7 @@ const half = (page, name) => page.locator('.seg.fview').getByRole('button', { na
 
 // The phone of the approved picture's size: two weeks of made-up days, and breakfast and lunch eaten today.
 async function onFoods(context) {
-  const page = await setUpPhone(context);
-  await page.setViewportSize({ width: 390, height: 844 });
+  const page = await setUpPhone(context, { viewport: { width: 390, height: 844 } });
   await fill(page, DAY);
   await tab(page, 'Foods');
   return page;

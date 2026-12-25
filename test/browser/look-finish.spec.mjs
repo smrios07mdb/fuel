@@ -17,8 +17,7 @@ const noSideways = async page => expect(await page.evaluate(() =>
 
 // A phone with a target of 2,600 kcal and 160 g protein, and two made-up foods and a meal logged on earlier days.
 async function phone(context, options) {
-  const page = await setUpPhone(context, options);
-  await page.setViewportSize({ width: 390, height: 844 });
+  const page = await setUpPhone(context, { viewport: { width: 390, height: 844 }, ...options });
   await page.evaluate(() => {
     const bowl = { id: 'bowl', name: 'Test rice bowl', kcal: 150, p: 10, c: 18, f: 4, src: 'manual' };
     const stew = { id: 'stew', name: 'Test stew', kcal: 100, p: 8, c: 6, f: 5, src: 'manual' };

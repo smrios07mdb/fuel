@@ -8,8 +8,7 @@ const SUN = 'rgb(255, 199, 54)', LIME = 'rgb(198, 244, 50)', CORAL = 'rgb(255, 1
 
 // A Friday at noon, with this week's ticked sets for four made-up muscles and an aim of 10 to 16.
 async function phone(context, volume = { low: 10, high: 16 }) {
-  const page = await setUpPhone(context, { at: '2030-01-18T12:00:00' });
-  await page.setViewportSize({ width: 390, height: 844 });
+  const page = await setUpPhone(context, { at: '2030-01-18T12:00:00', viewport: { width: 390, height: 844 } });
   const program = structuredClone(PROGRAM);
   program.volume = { ...volume, muscles: Object.keys(MUSCLES) };
   for (const m of Object.keys(MUSCLES)) program.exercises['made-' + m] = { name: 'Made-up ' + m, muscles: [m] };
