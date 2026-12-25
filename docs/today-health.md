@@ -234,6 +234,10 @@ The note and the aim are built ([picture](today-health/built/watch.png); [sets w
 - The website has no sleep or heart readings, so it has no Today. It opens on Foods and has Foods, Train and Progress across the top.
 - On a large monitor the page is no wider than 1,240 points and is centred.
 
+These are built in the page. Two columns start at 700 wide and three at 1040. The website's tabs go across the top from 1040. Sets per muscle, Train and Progress take two columns, which the pictures do not draw.
+
+The iPhone app is still for iPhone only and upright, so an iPad shows it as a small iPhone window. On Dec 25, 2026 Sergio chose "Layouts now, iPad app later". The iPad app needs a plan for its data first: it would start with an empty log, and it would write to the same daily copy in iCloud Drive as the iPhone.
+
 ## The cells and icons
 
 ![Every piece](today-health/cells-and-icons.png)

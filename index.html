@@ -640,16 +640,116 @@ body.barred #sheet{max-height:calc(92vh - var(--bar,0px))}
 .spark .lime{fill:var(--lime)}
 .pghead h1{font-size:var(--f-sheet)}
 .pghead p{margin:0;color:var(--muted)}
+
+/* Wide screens (docs/today-health.md, "iPad and the website"). Under 700 wide nothing here applies: the wrappers are
+   not boxes there, and what only a wide screen shows is hidden. .broad marks a screen that uses the width; the others
+   stay one column. 700 is two columns, 1040 three, and the website's tabs go across the top */
+.fhd,.fleft,.saved,.cright,.trmain,.trside{display:contents}
+.reads h2.wideonly,nav .brand,nav .navend{display:none}
+@media (min-width:700px){
+  /* a phone held sideways is this wide too: the sides stay clear of its camera cutout */
+  :root{--safe-l:env(safe-area-inset-left);--safe-r:env(safe-area-inset-right)}
+  /* 8 more than the cutout: the gear's count badge sticks out that far */
+  #app:has(.broad){max-width:1240px;padding-left:max(28px,calc(var(--safe-l) + 8px));padding-right:max(28px,calc(var(--safe-r) + 8px))}
+  .reads h2.wideonly{display:flex}
+
+  /* Today. A column stacks by itself: whatever stands beside it spans the last row too, which takes what is left over */
+  .reads.tgrid{display:grid;grid-template-columns:minmax(0,292fr) minmax(0,376fr);grid-template-rows:repeat(4,auto) 1fr;column-gap:20px;row-gap:0;align-items:start}
+  .tgrid>*{margin-bottom:16px}
+  .tgrid>.cell,.tgrid>.tsay{grid-column:1/-1;grid-row:1}
+  .tgrid>.bodywarn{grid-column:1/-1;grid-row:2}
+  .tgrid>.tday{grid-column:1;grid-row:3}
+  .tgrid>.tlinks{grid-column:1;grid-row:4}
+  .tgrid>.tcells{grid-column:2;grid-row:3/-1}
+
+  /* Foods: what is left, then the rest beside it */
+  .reads.fday{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,auto) 1fr;column-gap:20px;align-items:start}
+  .fday>.fleft{display:block;grid-column:1;grid-row:1/-1}
+  .fday>:not(.fleft){grid-column:2}
+  .fhd{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;margin-bottom:16px}
+  .fhd>.top{flex:1;margin:0}
+  .fhd>.seg.fview{width:300px;margin:0}
+  .fhd>.status{order:1;flex-basis:100%;margin:0}
+  .saved{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);grid-template-rows:repeat(4,auto) 1fr;column-gap:20px;align-items:start}
+  .saved>.stack{display:contents}
+  .saved>.lead,.saved>.stack>*{grid-column:1}
+  .saved>.stack>*{margin-bottom:16px}
+  .saved>.stack>#flist{grid-column:2;grid-row:1/-1}
+
+  /* Train: the open exercise and the warm-up, then what comes next and what is done */
+  .trn{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20px;align-items:start}
+  .trn>.trtop,.trn>.fib{grid-column:1/-1}
+  .trmain,.trside{display:flex;flex-direction:column;gap:16px;min-width:0}
+
+  /* Progress: this week and the last 28 days, with the muscles beside them */
+  .reads.prog.pmain{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto 1fr;column-gap:20px;align-items:start}
+  .pmain>.pweek{grid-column:1;grid-row:1}
+  .pmain>#trends{grid-column:1;grid-row:2}
+  .pmain>#muscles{grid-column:2;grid-row:1/-1}
+  .pmain:not(:has(>#muscles))>#trends{grid-column:2;grid-row:1}
+  .reads .card.mlist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:32px}
+  .mlist>.mus:nth-child(2){border-top:0}
+  .rinfo span,.rbtns .btn{font-size:var(--f-text)} /* the rest bar lies over Train */
+  /* Saved foods and a notice's buttons follow the reading rules too: 16, and 14 for units and chips */
+  .saved .micro,.saved .row .nm small,.saved .seg button,.saved .btn.sm,.alert .btn.sm{font-size:var(--f-text)}
+  .saved .row .k small,.saved .chip{font-size:var(--f-note)}
+  .alert .at{max-width:32em} /* no more than 75 characters a line */
+}
+/* the cell lies flat, circles left and message right, while it has the width to itself */
+@media (min-width:700px) and (max-width:1039.98px){
+  .tgrid>.cell{display:grid;grid-template-columns:minmax(0,288px) minmax(0,1fr);align-items:center;column-gap:24px;padding:26px 24px}
+  .cell>.cright{display:block;position:relative}
+  .cright>.csay{margin-top:0}
+}
+@media (min-width:1040px){
+  .reads.tgrid{grid-template-columns:minmax(0,380fr) minmax(0,300fr) minmax(0,357fr);grid-template-rows:repeat(3,auto) 1fr}
+  .tgrid>.bodywarn{grid-column:1/-1;grid-row:1}
+  .tgrid>.cell,.tgrid>.tsay{grid-column:1;grid-row:2/-1}
+  .tgrid>.tday{grid-column:2;grid-row:2}
+  .tgrid>.tlinks{grid-column:2;grid-row:3}
+  .tgrid>.tcells{grid-column:3;grid-row:2/-1}
+
+  .reads.fday{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .fday>.fmid{grid-column:2;grid-row:1/-1}
+  .fday>#ffits,.fday>#fquick{grid-column:3}
+  .fday:not(:has(>#ffits))>#fquick{margin-top:var(--tap)} /* no heading over it: level with the other cards */
+
+  /* the website: the tabs go across the top, with Add and the gear on the right. The app keeps them at the bottom */
+  body.web>nav{top:var(--bar,0px);bottom:auto;border-top:0;border-bottom:var(--line);padding:env(safe-area-inset-top) 0 0}
+  body.web>nav>div{display:flex;align-items:center;gap:8px;max-width:none;padding:10px max(28px,var(--safe-r)) 10px max(28px,var(--safe-l))}
+  body.web nav .brand{display:block;margin-right:18px;font-family:var(--display);font-weight:800;letter-spacing:-.02em;font-size:var(--f-title)}
+  body.web nav>div>button[data-t]:not([data-t=today]){flex-direction:row;height:var(--tap);gap:8px;padding:0 16px;border-radius:var(--r-pill);font-size:var(--f-text);font-weight:700}
+  body.web nav>div>button[data-t].on{background:var(--ink);color:var(--white)}
+  body.web nav .ni{width:auto;height:auto}
+  body.web nav .fab{display:none}
+  body.web nav .navend{display:flex;align-items:center;gap:12px;margin-left:auto}
+  body.web nav .navend .btn.pri{gap:8px}
+  body.web .top .gear{display:none}
+  /* room for the bar, only where it shows: focus mode and a page that did not open have none */
+  body.web:not(.focusing,.unopened){
+    & #app{padding-top:calc(env(safe-area-inset-top) + 82px);padding-bottom:calc(env(safe-area-inset-bottom) + 40px)}
+    &.barred #app{padding-top:calc(var(--bar,0px) + 82px)}
+    & #rest{bottom:calc(env(safe-area-inset-bottom) + 8px)}
+    & #toast{bottom:calc(env(safe-area-inset-bottom) + 24px)}
+    &.resting #app{padding-bottom:calc(env(safe-area-inset-bottom) + 40px + var(--rest,0px))}
+    &.resting #toast{bottom:calc(env(safe-area-inset-bottom) + 8px + var(--rest,0px))}
+  }
+  body.web.barred>nav{padding-top:0}
+  html:has(body.web){scroll-padding-top:calc(var(--bar,0px) + 66px)}
+  html:has(body.web.resting:not(.focusing)){scroll-padding-bottom:calc(env(safe-area-inset-bottom) + 8px + var(--rest,0px))}
+}
 </style>
 </head>
 <body>
 <div id="app"></div>
 <nav><div>
+  <span class="brand">mTOR</span>
   <button data-a="tab" data-t="today"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><circle cx="10.500" cy="11" r="2.600"/><circle cx="16" cy="15.500" r=".600"/></svg></span>Today</button>
   <button data-a="tab" data-t="foods"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6l-5 9.500A1.700 1.700 0 0 0 6.500 21h11a1.700 1.700 0 0 0 1.500-2.500L14 9V3M7.500 15h9"/></svg></span>Foods</button>
   <button class="btn fab" data-a="navAdd" aria-label="Add"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
   <button data-a="tab" data-t="train"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.500" cy="12" r="3.500"/><circle cx="18.500" cy="12" r="3.500"/><path d="M9 12h6"/></svg></span>Train</button>
   <button data-a="tab" data-t="progress"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3c0 4.500 6 4.500 6 9s-6 4.500-6 9M15 3c0 4.500-6 4.500-6 9s6 4.500 6 9M10.500 7.500h3M10.500 16.500h3"/></svg></span>Progress</button>
+  <span class="navend"><button class="btn pri" data-a="navAdd"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add</button><span id="navgear"></span></span>
 </div></nav>
 <div id="rest" role="region" aria-label="Rest timer">
   <div class="rtop"><b class="rtime" id="rtime"></b><div class="rinfo"><b id="rlabel" role="status"></b><span id="rnext"></span></div></div>
@@ -2393,6 +2493,7 @@ function render(){
   const at=ui.tab==='settings'?(hasToday()?'today':'foods'):ui.tab; // Settings is reached from the gear there
   document.querySelectorAll('nav button[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===at));
   $('#app').innerHTML=({today:vToday,foods:vFoods,train:vTrain,progress:vProgress,settings:vSettings})[ui.tab]();
+  $('#navgear').innerHTML=hasToday()?'':gearBtn(); // on a wide website the gear is in the top bar
   document.body.classList.toggle('focusing',ui.tab==='train'&&!!ui.focus);
   if(ui.tab==='progress'||ui.tab==='today'&&ui.span)bindChart();
   restPaint();
@@ -2492,8 +2593,8 @@ function vFoods(){
   const nav=(n,label,sign)=>`<button class="btn round" data-a="day" data-n="${n}" aria-label="${label}">${sign}</button>`;
   const half=(v,l)=>`<button data-a="foodsView" data-v="${v}" class="${(v==='saved')===saved?'on':''}" aria-pressed="${(v==='saved')===saved}">${l}</button>`;
   const dates=saved?'':nav(-1,'Previous day',BACK)+(k===today()?'':nav(1,'Next day',NEXT)),web=!hasToday();
-  return `<div class="top foodtop"><div><h1>Foods</h1>${saved?'':`<p>${niceDate(k)}${d.complete?' · <span class="chip lime">complete</span>':''}</p>`}</div>${dates||web?`<div class="datenav">${dates}${web?gearBtn():''}</div>`:''}</div>${web?recoverNote():''}
-  <div class="seg fview" role="group" aria-label="Foods">${half('today','Today')}${half('saved','Saved foods')}</div>${saved?savedFoods():foodDay(k)}`;
+  return `<div class="fhd broad"><div class="top foodtop"><div><h1>Foods</h1>${saved?'':`<p>${niceDate(k)}${d.complete?' · <span class="chip lime">complete</span>':''}</p>`}</div>${dates||web?`<div class="datenav">${dates}${web?gearBtn():''}</div>`:''}</div>${web?recoverNote():''}
+  <div class="seg fview" role="group" aria-label="Foods">${half('today','Today')}${half('saved','Saved foods')}</div></div>${saved?`<div class="saved">${savedFoods()}</div>`:foodDay(k)}`;
 }
 /* the icons of docs/today-health that Body does not have */
 const FOOD_ICONS={
@@ -2540,7 +2641,7 @@ function foodMeals(k){
     const sub=(d.skip||[]).includes(s)?'Skipped':usual?'Usually '+esc(/^.[a-z ]/.test(usual)?usual[0].toLowerCase()+usual.slice(1):usual):'';
     return `<div class="row meal">${icon}<span class="nm">${s}${sub?`<small>${sub}</small>`:''}</span><button class="btn${s===next?' pri':''}" data-a="addMeal" data-slot="${s}" aria-label="Add to ${s}">Add</button></div>`;
   };
-  return `<div><h2>${k===today()?'Today’s meals':'Meals'}</h2><div class="card" id="fmeals">${BY_TIME.map(meal).join('')}</div></div>`;
+  return `<div class="fmid"><h2>${k===today()?'Today’s meals':'Meals'}</h2><div class="card" id="fmeals">${BY_TIME.map(meal).join('')}</div></div>`;
 }
 /* the recent foods and saved meals that fit what is left today, as on Today */
 function foodFits(k){
@@ -2556,7 +2657,7 @@ function foodFits(k){
 }
 function foodDay(k){
   const d=S.log[k]||{};
-  return `<div class="reads">${foodFigs(k)}${foodMeals(k)}${foodFits(k)}
+  return `<div class="reads fday"><div class="fleft"><h2 class="wideonly">Left ${k===today()?'today':'that day'}</h2>${foodFigs(k)}</div>${foodMeals(k)}${foodFits(k)}
   <div class="card" id="fquick">${linkRow(ficon('paste','aquat'),'Paste a meal','data-a="paste"')}${linkRow(ficon('copy','aquat'),'Copy last day','data-a="copyPrev"')}${linkRow(ficon('week','vtint'),'Usual days','data-a="days"')}${d.complete||entries(k).length?linkRow(ficon('done',d.complete?'limeg':'vtint'),d.complete?'Day is complete. Tap to reopen':'Mark day complete',`data-a="complete" aria-pressed="${!!d.complete}"`):''}</div></div>`;
 }
 function savedFoods(){
@@ -2675,7 +2776,7 @@ function weekDishes(){
   const said=days.map(d=>`${weekday(d.k)} ${d.ahead?'to come':`${fmt(d.v)} of ${fmt(d.aim)} kcal`}`).join(', ');
   const dish=d=>{const part=d.full?100:d.aim?r0(clamp(d.v/d.aim*100,0,100)):0;
     return `<span><span class="dish${d.ahead?' no':''}">${part?`<i style="height:${part}%"></i>`:''}</span>${weekday(d.k)}</span>`};
-  return `<div><h2>This week</h2><button class="card pad weekcard" data-a="pgOpen" data-p="week" aria-label="${title}. ${said}. Open the week day by day">
+  return `<div class="pweek"><h2>This week</h2><button class="card pad weekcard" data-a="pgOpen" data-p="week" aria-label="${title}. ${said}. Open the week day by day">
     <span class="hd"><b class="ctitle">${title}</b>${CHEV}</span><span class="mu">A dish fills as you eat toward the day’s target.</span>
     <span class="dishes">${days.map(dish).join('')}</span></button></div>`;
 }
@@ -2777,10 +2878,10 @@ function vProgress(){
   charts={};chartW=chartWidth();
   if(ui.pg==='score')return vBodyWeek();
   const q=ui.pg==='muscles'&&muscleSets();
-  if(q)return progressHead('Sets per muscle','This week, Mon to Sun')+`<div class="reads prog"><div class="card mlist">${q.rows.map(m=>muscleRow(m,q,true)).join('')}</div><p class="mu">Aims come from your program. A set counts once it is ticked.</p></div>`;
+  if(q)return progressHead('Sets per muscle','This week, Mon to Sun')+`<div class="reads prog broad"><div class="card mlist">${q.rows.map(m=>muscleRow(m,q,true)).join('')}</div><p class="mu">Aims come from your program. A set counts once it is ticked.</p></div>`;
   const full=FULL_PAGES[ui.pg];
   if(full)return progressHead(full[0])+full[1]();
-  return `<div class="top foodtop"><div><h1>Progress</h1><p>Week of ${shortDate(monday(today()))}</p></div></div><div class="reads prog">${weekDishes()}${muscleCard()}${trendRows()}</div>`;
+  return `<div class="top foodtop"><div><h1>Progress</h1><p>Week of ${shortDate(monday(today()))}</p></div></div><div class="reads prog pmain broad">${weekDishes()}${muscleCard()}${trendRows()}</div>`;
 }
 const pFood=()=>`<div class="sec">${foodChart()}</div>`;
 function trendLead(){
@@ -3338,8 +3439,8 @@ function cellCard(b,k,workout){
     :m.button==='foods'?'<button class="btn pri full" data-a="tab" data-t="foods">Open Foods</button>'
     :m.button==='health'?'<button class="btn pri full" data-a="bodyHealth">Connect Apple Health</button>'
     :m.button==='retry'?'<button class="btn pri full" data-a="bodyAsk">Try again</button>':'';
-  return `<div class="cell">${cellDials(b)}<div class="csay"><h2 class="msg">${m.lines.map(l=>`<span>${esc(l)}</span>`).join(' ')}</h2>${tor(m.mood)}</div>${
-    m.sub?`<p class="csub">${esc(m.sub)}</p>`:''}${button}</div>`;
+  return `<div class="cell">${cellDials(b)}<div class="cright"><div class="csay"><h2 class="msg">${m.lines.map(l=>`<span>${esc(l)}</span>`).join(' ')}</h2>${tor(m.mood)}</div>${
+    m.sub?`<p class="csub">${esc(m.sub)}</p>`:''}${button}</div></div>`;
 }
 /* the program day whose sets were ticked on day k, those of this workout first */
 function trainedName(k,w){
@@ -3370,7 +3471,7 @@ function myDay(k,b,workout){ // sleep and each workout in time order, then today
   }
   if(workout&&workout.done&&!lifted)rows.push(row('lift','limeg',workout.name,plural(workout.ticked,'set'),'')); // not in the readings yet
   if(planned)rows.push(row('lift','whiteg',workout.name,workout.started?`${workout.did} of ${plural(workout.sets,'set')} done`:`Planned, ${plural(workout.sets,'set')}`,'<span class="chip">Not done yet</span>',' todo',workout.open));
-  return rows.length?`<div><h2>My day</h2><div class="card" id="myday">${rows.join('')}</div></div>`:'';
+  return rows.length?`<div class="tday"><h2>My day</h2><div class="card" id="myday">${rows.join('')}</div></div>`:'';
 }
 /* the readings a cell can show: name, icon, unit */
 const NUMS={hrv:['Heart rate variability','hrv','ms'],resting:['Resting heart rate','rhr','bpm'],breathing:['Breathing rate','breath','a minute'],
@@ -3400,7 +3501,7 @@ function healthCell(n,now){
 }
 function healthCells(b,now){
   const list=bodyRows().map(id=>b.numbers.find(n=>n.id===id)).filter(Boolean);
-  return `<div><div class="hhead"><h2>Health ${now?'today':'that day'}</h2><button class="textbtn" data-a="bodyEdit">Edit</button></div>${
+  return `<div class="tcells"><div class="hhead"><h2>Health ${now?'today':'that day'}</h2><button class="textbtn" data-a="bodyEdit">Edit</button></div>${
     list.length?`<div class="cells">${list.map(n=>healthCell(n,now)).join('')}</div>`:'<p class="note">No readings are chosen. Tap Edit to choose some.</p>'}</div>`;
 }
 function editNumbers(){ // chosen rows first, in their order, then the rest
@@ -3419,7 +3520,7 @@ const chevron=d=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d<0?'M1
 function todayLinks(b){
   const rows=(window.fuelHealth.bodyWeek?linkRow(bicon('week','vtint'),'This week','data-a="bodyWeekOpen"','Day by day'):'')
     +(b&&b.ok&&b.readings?linkRow(bicon('ready','vtint'),`How ${SCORE} is worked out`,'data-a="readyOpen"'):'');
-  return rows?`<div class="card">${rows}</div>`:'';
+  return rows?`<div class="card tlinks">${rows}</div>`:'';
 }
 function vToday(){
   const k=bodyKey(),now=k===today(),b=bodyDays[k];
@@ -3427,7 +3528,7 @@ function vToday(){
   if(ui.ready&&b&&b.ok&&b.readings)return vReady(k,b,now);
   const nav=(n,label,sign)=>`<button class="btn round" data-a="bodyStep" data-n="${n}" aria-label="${label}">${sign}</button>`;
   const head=`<div class="top foodtop"><div><h1>${now?'Today':shortDate(k)}</h1><p>${now?niceDate(k):dayDiff(k,today())===1?'Yesterday':parseD(k).toLocaleDateString('en-US',{weekday:'long'})}</p></div><div class="datenav">${nav(-1,'Previous day',BACK)}${now?'':nav(1,'Next day',NEXT)}${gearBtn()}</div></div>${recoverNote()}`;
-  const workout=todayWorkout(k),say=(text,more='')=>`<div class="card"><p class="ans">${text}</p>${more}</div>`;
+  const workout=todayWorkout(k),say=(text,more='')=>`<div class="card tsay"><p class="ans">${text}</p>${more}</div>`;
   const rest=myDay(k,b&&b.ok?b:null,workout)+todayLinks(b);
   let h;
   const empty=()=>({numbers:bodyRows().map(id=>({id}))}); // every cell with two dashes
@@ -3436,7 +3537,7 @@ function vToday(){
   else if(!b.ok)h=cellCard({state:'failed'},k,workout)+myDay(k,null,workout)+healthCells(empty(),now)+todayLinks(b);
   else if(!b.readings&&!now)h=say('No readings for this day. Apple Health has nothing from the watch for it.')+rest;
   else h=cellCard(b,k,workout)+(b.readings?warningsHTML(b,now):'')+myDay(k,b,workout)+healthCells(b,now)+todayLinks(b);
-  return head+`<div class="reads">${h}</div>`;
+  return head+`<div class="reads tgrid broad">${h}</div>`;
 }
 /* Ready, opened: what made it, the day's Load range and tonight's bedtime */
 const BARS={hrv:{name:'Heart rate variability',half:30,step:10,show:v=>r0(v)+' ms',end:v=>String(v)},
@@ -4159,15 +4260,16 @@ function vTrain(){
   const done=others.filter(q=>!next.includes(q)).map(trDoneLine),g=trGeneralNow(b);
   const gCard=g&&(g.held??(!g.done&&!over));
   if(g&&over&&!gCard)done.unshift(trGeneralRow(g));
-  return `<div class="trn"><div class="trtop"><div><h1>${esc(day.name)}</h1><p class="mu" id="trsub">${sub}</p>${v.b===S.training.current?'':'<p><span class="chip">Not current</span></p>'}</div><button class="btn round" data-a="trDaySheet" aria-label="Day, focus and program guide">${DOTS}</button></div>`
-    +(fibres.length?`<div class="fib${fibres.length>20?' many':''}" aria-hidden="true">${fibres.map(x=>`<i${x?'':' class="no"'}></i>`).join('')}</div>`:'')
-    +(over?trDoneCard(b,v,list)+(cy.note?`<div class="card trx"><b>Cycle ${v.c+1} of ${p.cycles.length}${cy.name?', '+esc(cy.name):''}</b><p>${esc(cy.note)}</p></div>`:''):'')
+  const main=(over?trDoneCard(b,v,list)+(cy.note?`<div class="card trx"><b>Cycle ${v.c+1} of ${p.cycles.length}${cy.name?', '+esc(cy.name):''}</b><p>${esc(cy.note)}</p></div>`:''):'')
     +(!todo.length&&trAfter(b,v)?'<button class="btn pri full" data-a="trNext">Open the next day</button>':'')
     +(!g?'':gCard?trGeneralCard(g):over?'':`<div class="card trlist general">${trGeneralRow(g)}</div>`)
-    +(open?trCard(b,list,open):'')
-    +trListHTML('Next',next.map(q=>trLine(b,list,q)))
+    +(open?trCard(b,list,open):'');
+  const side=trListHTML('Next',next.map(q=>trLine(b,list,q)))
     +trListHTML('Done',done)
-    +(was.length?`<div><h2>Logged before the plan changed</h2><p class="mu">The program changed. These sets keep their old name.</p><div class="card trlist">${was.map(old).join('')}</div></div>`:'')+'</div>';
+    +(was.length?`<div><h2>Logged before the plan changed</h2><p class="mu">The program changed. These sets keep their old name.</p><div class="card trlist">${was.map(old).join('')}</div></div>`:'');
+  return `<div class="trn broad"><div class="trtop"><div><h1>${esc(day.name)}</h1><p class="mu" id="trsub">${sub}</p>${v.b===S.training.current?'':'<p><span class="chip">Not current</span></p>'}</div><button class="btn round" data-a="trDaySheet" aria-label="Day, focus and program guide">${DOTS}</button></div>`
+    +(fibres.length?`<div class="fib${fibres.length>20?' many':''}" aria-hidden="true">${fibres.map(x=>`<i${x?'':' class="no"'}></i>`).join('')}</div>`:'')
+    +(main?`<div class="trmain">${main}</div>`:'')+(side?`<div class="trside">${side}</div>`:'')+'</div>';
 }
 /* the dots at the top: focus mode, the program guide, and which day is on screen */
 function trDaySheet(){
