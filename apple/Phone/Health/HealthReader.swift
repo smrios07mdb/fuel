@@ -287,6 +287,7 @@ extension HealthReader: BodyStore.Source {
         var missed = Set<Date>()
         var energy = try await statistics(
             .activeEnergyBurned, in: days, every: hour, skipped: { missed.insert($0) })
+        read.active = BodyDays.energy(energy, missed: missed, calendar: HealthDays.calendar())
         if let apple = try await appleResting() {
             energy += try await statistics(
                 .basalEnergyBurned, in: days, every: hour, only: apple, skipped: { missed.insert($0) })

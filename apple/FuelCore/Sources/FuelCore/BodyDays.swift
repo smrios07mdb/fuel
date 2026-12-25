@@ -62,6 +62,8 @@ public enum BodyDays {
         public var heart: [Beat] = []
         public var steps: [Date: Double] = [:]
         public var energy: [Date: Double] = [:]
+        /// The active part of `energy`.
+        public var active: [Date: Double] = [:]
         public var workouts: [Trained] = []
 
         public init() {}
@@ -101,6 +103,12 @@ public enum BodyDays {
         public var bpm: [Double]
     }
 
+    /// Heart rate variability (RMSSD, ms) while awake, oldest first. `minute` counts from the start of the day.
+    public struct Awake: Codable, Equatable, Sendable {
+        public var minute: [Int]
+        public var ms: [Double]
+    }
+
     /// `effort` is nil when the workout has no score. `estimated` is true when the score is Apple's guess, and
     /// `fuel` when mTOR wrote the workout. Both are left out otherwise.
     public struct Workout: Codable, Equatable, Sendable {
@@ -123,6 +131,10 @@ public enum BodyDays {
         /// The day's steps and burn by the clock, 24 totals: what a day had reached by some time of day.
         public var stepsByHour, burnByHour: [Double]?
         public var heart: Heart?
+        /// The day's readings of heart rate variability that were not in any sleep. `hrv` is the night's.
+        public var hrvAwake: Awake?
+        /// Active calories, kcal. `burn` has the resting ones too.
+        public var active: Double?
         public var workouts: [Workout] = []
 
         init(k: String) { self.k = k }
@@ -167,6 +179,18 @@ public enum BodyDays {
             }
         }
 
+        let sleeping = blocks.flatMap(\.sleeping)
+        let awake = read.hrv.filter { HealthDays.isApple($0.source) }
+            .map { (at: $0.start.addingTimeInterval($0.end.timeIntervalSince($0.start) / 2), ms: $0.value) }
+            .filter { one in !sleeping.contains { $0.contains(one.at) } }
+            .sorted { ($0.at, $0.ms) < ($1.at, $1.ms) }
+        for (day, samples) in Dictionary(grouping: awake, by: { calendar.startOfDay(for: $0.at) }) {
+            put(day) {
+                $0.hrvAwake = Awake(
+                    minute: samples.map { Int($0.at.timeIntervalSince(day) / 60) }, ms: samples.map { round($0.ms) })
+            }
+        }
+
         // The watch corrects both through the day, so the last one stands.
         for sample in read.resting.sorted(by: { ($0.end, $0.start) < ($1.end, $1.start) })
         where HealthDays.isApple(sample.source) {
@@ -185,6 +209,7 @@ public enum BodyDays {
             }
         }
         for (day, steps) in byDay(read.steps) { put(day) { ($0.steps, $0.stepsByHour) = steps } }
+        for (day, active) in byDay(read.active) { put(day) { $0.active = active.total } }
         for (day, burn) in byDay(read.energy) { put(day) { ($0.burn, $0.burnByHour) = burn } }
 
         for (day, beats) in Dictionary(grouping: read.heart, by: { calendar.startOfDay(for: $0.at) }) {

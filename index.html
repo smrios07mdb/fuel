@@ -1133,6 +1133,7 @@ function scoresHTML(){
   const hm=s=>{const m=Math.round(s/60);return Math.floor(m/60)+':'+String(m%60).padStart(2,'0')};
   const at=ms=>new Date(ms).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
   const body=d=>[d.hrv!=null?`Heart rate variability ${r0(d.hrv)} ms${d.hrvReadings?` from ${d.hrvReadings} readings`:''}`:d.hrvReadings&&`Heart rate variability has too few readings: ${d.hrvReadings}`,
+    d.hrvByDay!=null&&`${plural(d.hrvByDay,'variability reading')} by day`,
     d.resting!=null&&`Resting ${r0(d.resting)} bpm${d.restingDaily?', Apple’s value for the day':''}`,
     d.breathing!=null&&`Breathing ${n1(d.breathing)} a minute`,d.wrist!=null&&`Wrist ${n1(d.wrist)} °C`];
   const bed=d=>d.asleep==null?[]:[d.needed!=null?`Asleep ${hm(d.asleep)} of ${hm(d.needed)} needed`:`Asleep ${hm(d.asleep)}`,
@@ -1152,6 +1153,7 @@ function scoresHTML(){
     <p class="note">Sleep is hours asleep out of hours needed, how close bed and wake times are to usual, and time asleep out of time in bed.</p>
     <p class="note">${SCORE} sets last night against about your last 21 nights, and recent ones count more. Heart rate variability counts most, then resting heart rate, Sleep and breathing.</p>
     <p class="note">A night with too few heart rate variability readings has no ${SCORE}. An unusual wrist temperature or breathing rate shows as a warning, and does not change ${SCORE}.</p>
+    <p class="note">Variability readings by day are the ones since you woke. They count only in the ${SCORE} your watch works out through the day, and it needs 3 in 6 hours.</p>
     <p class="note">Resting heart rate is the lowest steady one in your sleep. Without one, Apple’s value for the day stands in and says so.</p>
     <p class="note">The Load to aim for comes from your usual Load and how much your days differ.</p>
     <p class="note">Load adds up your heart rate through the day. An effort score counts only for a workout with no heart rate for most of it. Each minute of lifting adds to it, because heart rate undercounts lifting.</p>

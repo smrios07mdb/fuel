@@ -40,14 +40,30 @@
     "aim": { "leastSpread": 2, "leastTop": 5, "step": 0.5 }
   },
   "live": {
-    "load": { "pointsAtUsual": 10, "growth": 1.5, "leastUsual": 5, "most": 30 },
-    "heart": {
-      "blockMinutes": 10, "leastBlocks": 6, "share": 0.25, "afterWorkoutMinutes": 60,
-      "leastSpread": 3, "spareSpreads": 0.5, "pointsPerSpread": 4, "most": 12
+    "note": "Starting guesses, not fitted to anything yet. Points are on a scale of 0 to 10.",
+    "start": 7,
+    "recent": { "days": 3, "leastDays": 2 },
+    "activity": {
+      "loadWeight": 0.6, "activeWeight": 0.4, "leastLoad": 5, "leastActive": 200,
+      "pointsAtUsual": 1, "growth": 2, "recentPointsPerUsual": 3, "mostOff": 5, "mostOn": 1,
+      "pullsFrom": 1.2, "helpsFrom": 0.3
     },
-    "nap": { "pointsPerHour": 8, "most": 8 },
-    "history": {
-      "days": 3, "leastDays": 2, "pointsPerLoad": 1, "pointsPerSleep": 0.2, "most": 4, "fullAfterHours": 3
+    "vitals": {
+      "hrv": { "leastSpread": 0, "leastShare": 0.06, "spare": 0.5, "off": 0.8, "mostOff": 2.5, "on": 0.6, "mostOn": 1.2 },
+      "resting": { "leastSpread": 1, "leastShare": 0, "spare": 0.5, "off": 0.6, "mostOff": 2, "on": 0.3, "mostOn": 0.5 },
+      "breathing": { "leastSpread": 0.3, "leastShare": 0, "spare": 1, "off": 0.4, "mostOff": 1, "on": 0, "mostOn": 0 },
+      "wrist": { "leastSpread": 0.2, "leastShare": 0, "spare": 1, "off": 0.4, "mostOff": 1, "on": 0, "mostOn": 0 },
+      "dayHRV": { "leastSpread": 0, "leastShare": 0.1, "spare": 0.5, "off": 0.6, "mostOff": 1.5, "on": 0.5, "mostOn": 1 },
+      "dayHeart": { "leastSpread": 3, "leastShare": 0, "spare": 0.5, "off": 0.6, "mostOff": 2, "on": 0.2, "mostOn": 0.4 },
+      "mostOff": 5, "mostOn": 2, "pullsFrom": 0.3, "helpsFrom": 0.3
+    },
+    "sleep": {
+      "level": 80, "offPerPoint": 0.17, "onPerPoint": 0.1, "recentPerPoint": 0.04, "napPerHour": 0.8,
+      "mostOff": 5, "mostOn": 1.5, "pullsFrom": 0.3, "helpsFrom": 0.3
+    },
+    "atRest": {
+      "afterWorkoutMinutes": 60, "blockMinutes": 10, "leastBlocks": 6, "share": 0.25,
+      "hrvReadings": 5, "hrvHours": 6, "hrvLeastReadings": 3
     }
   },
   "warning": { "spreads": 2.5, "wristDegrees": 0.5, "breaths": 1 },

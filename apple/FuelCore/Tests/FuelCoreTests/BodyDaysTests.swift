@@ -513,7 +513,7 @@ private actor Fake: BodyStore.Source {
     private func before() throws {
         try FileManager.default.createDirectory(at: body, withIntermediateDirectories: true)
         let until = at(tue, 12).timeIntervalSinceReferenceDate
-        try Data(#"{"found":["sleep","steps","heart"],"until":\#(until),"version":5}"#.utf8).write(
+        try Data(#"{"found":["sleep","steps","heart"],"until":\#(until),"version":6}"#.utf8).write(
             to: body.appending(path: "read.json"))
         try Data(#"[{"k":"2029-12-30","naps":[],"workouts":[],"steps":3000}]"#.utf8).write(
             to: body.appending(path: "2029-12.json"))

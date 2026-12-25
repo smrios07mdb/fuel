@@ -1,12 +1,14 @@
 import FuelCore
 import HealthKit
 
-/// Reads what moves ATP through the day from the watch's own Apple Health, for the Body screen and for the watch face
+/// Reads what the live ATP is worked out from in the watch's own Apple Health, for the Body screen and for the watch face
 /// part, which both run this (`docs/watch-sync.md`, "Live ATP on the watch"). The rule is in `FuelCore/LiveReady.swift`.
 final class LiveReader: Sendable {
     static let types: Set<HKObjectType> = [
-        HKQuantityType(.heartRate), HKCategoryType(.sleepAnalysis), .workoutType(),
+        HKQuantityType(.heartRate), HKQuantityType(.activeEnergyBurned), HKCategoryType(.sleepAnalysis), .workoutType(),
     ]
+    /// New ones of these come every few minutes, and every few seconds in a workout.
+    private static let frequent: [HKSampleType] = [HKQuantityType(.heartRate), HKQuantityType(.activeEnergyBurned)]
     private static let settings = try? ScoreSettings.bundled()
     private let store = HKHealthStore()
 
@@ -26,7 +28,22 @@ final class LiveReader: Sendable {
         return Self.kept(body)
     }
 
-    /// The three are read apart: one that fails, such as on a locked watch, leaves what was kept of it.
+    /// Whether he has been asked for these. Health does not say what he answered.
+    func asked() async -> Bool {
+        guard HKHealthStore.isHealthDataAvailable() else { return false }
+        return (try? await store.statusForAuthorizationRequest(toShare: [], read: Self.types)) == .unnecessary
+    }
+
+    /// Calls `changed` for each new reading, also when the app has to be started for it. `often` says that it is of a kind
+    /// that comes all the time. Heart rate variability is followed by `HRVReader`.
+    func follow(_ changed: @escaping @Sendable (_ often: Bool) async -> Void) {
+        for type in Self.frequent { HRVReader.follow(type, in: store) { await changed(true) } }
+        for type in [HKCategoryType(.sleepAnalysis), HKObjectType.workoutType()] as [HKSampleType] {
+            HRVReader.follow(type, in: store) { await changed(false) }
+        }
+    }
+
+    /// The five are read apart: one that fails, such as on a locked watch, leaves what was kept of it.
     private func read(_ body: PackBody?, atOnce: Bool) async {
         let (calendar, now) = (HealthDays.calendar(), Date.now)
         guard HKHealthStore.isHealthDataAvailable(),
@@ -34,14 +51,16 @@ final class LiveReader: Sendable {
                 .next(body, now: now, atOnce: atOnce, calendar: calendar)
         else { return }
         async let heart = try? heart(from.heart..<now, calendar)
-        async let sleep = sleep(from.sleep)
+        async let sleep = sleep(from.sinceWaking)
+        async let hrv = hrv(from.sinceWaking)
+        async let active = active(from.sinceWaking)
         async let workouts = try? workouts(from.workouts)
-        let read = await (heart: heart, sleep: sleep, workouts: workouts)
+        let read = await (heart: heart, sleep: sleep, workouts: workouts, hrv: hrv, active: active)
         // Taken again after the wait: the app and the face part may both have been reading.
         var day = LiveDay.kept(in: HRVReader.folder, now: now, calendar: calendar)
         day.take(
-            heart: read.heart, from: from.heart, sleep: read.sleep, workouts: read.workouts, now: now,
-            calendar: calendar)
+            heart: read.heart, from: from.heart, sleep: read.sleep, workouts: read.workouts, hrv: read.hrv,
+            active: read.active, now: now, calendar: calendar)
         day.keep(in: HRVReader.folder)
     }
 
@@ -82,6 +101,32 @@ final class LiveReader: Sendable {
             return BodyDays.Sleep(
                 start: $0.startDate, end: $0.endDate, stage: stage, source: $0.sourceRevision.source.bundleIdentifier)
         }
+    }
+
+    /// Heart rate variability by day. Which readings count is up to `LiveReady`.
+    private func hrv(_ woke: Date?) async -> [BodyDays.Sample]? {
+        guard let woke, let type = HRVReader.type else { return nil }
+        let query = HKSampleQueryDescriptor(
+            predicates: [
+                .quantitySample(
+                    type: type, predicate: HKQuery.predicateForSamples(withStart: woke, end: nil, options: .strictStartDate))
+            ], sortDescriptors: [SortDescriptor(\.startDate)])
+        return try? await query.result(for: store).map {
+            BodyDays.Sample(
+                start: $0.startDate, end: $0.endDate, value: $0.quantity.doubleValue(for: .secondUnit(with: .milli)),
+                source: $0.sourceRevision.source.bundleIdentifier)
+        }
+    }
+
+    /// Active calories since he woke, kcal. Health counts the same minutes of two devices once. Nil with none, which is
+    /// also the answer when reading is refused.
+    private func active(_ woke: Date?) async -> Double? {
+        guard let woke else { return nil }
+        let query = HKStatisticsQueryDescriptor(
+            predicate: .quantitySample(
+                type: HKQuantityType(.activeEnergyBurned), predicate: HKQuery.predicateForSamples(withStart: woke, end: nil)),
+            options: .cumulativeSum)
+        return try? await query.result(for: store)?.sumQuantity()?.doubleValue(for: .kilocalorie())
     }
 
     private func workouts(_ midnight: Date) async throws -> [BodyDays.Trained] {

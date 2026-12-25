@@ -48,10 +48,26 @@ public struct PackBody: Codable, Equatable, Sendable {
 
     /// What the watch needs to move ATP through the day (`LiveReady`). A part with a field missing changes nothing.
     public struct Live: Codable, Equatable, Sendable {
-        public struct Heart: Codable, Equatable, Sendable {
+        public struct Normal: Codable, Equatable, Sendable {
             public var mean, spread: Double
 
             public init(mean: Double, spread: Double) { (self.mean, self.spread) = (mean, spread) }
+        }
+
+        /// A reading of last night and the usual it is set against.
+        public struct Reading: Codable, Equatable, Sendable {
+            public var value, mean, spread: Double
+
+            public init(value: Double, mean: Double, spread: Double) {
+                (self.value, self.mean, self.spread) = (value, mean, spread)
+            }
+        }
+
+        /// Heart rate variability (RMSSD, ms), heart rate asleep, breaths a minute and wrist temperature in degrees C.
+        public struct Night: Codable, Equatable, Sendable {
+            public var hrv, resting, breathing, wrist: Reading?
+
+            public init() {}
         }
 
         /// When he woke, milliseconds since 1970.
@@ -62,8 +78,12 @@ public struct PackBody: Codable, Equatable, Sendable {
         public var loadAtWake: Double?
         /// His usual Load and Sleep, and their means over the last days before `day`.
         public var load, sleep, recentLoad, recentSleep: Double?
-        /// His usual heart rate at rest in the daytime.
-        public var heart: Heart?
+        /// The same of active calories, kcal.
+        public var active, recentActive: Double?
+        /// His usual heart rate at rest, and heart rate variability (RMSSD), by day. The night's is `PackBody.rmssd`.
+        public var heart, hrv: Normal?
+        /// Nil from a phone app before it sent this.
+        public var night: Night?
 
         public init() {}
     }

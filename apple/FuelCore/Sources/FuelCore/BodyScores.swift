@@ -43,6 +43,9 @@ public enum BodyScores {
         /// Heart rate variability (RMSSD, ms) is nil when the night has too few readings of it.
         public var hrv, resting, breathing, wrist: Double?
         public var hrvReadings: Int?
+        /// How many readings of heart rate variability there are since he woke. Nil with no heart rate that day either:
+        /// then the watch was not worn, or nothing was read.
+        public var hrvByDay: Int?
         /// True when there was no heart rate from sleep, so that `resting` is Apple's value for the day.
         public var restingDaily: Bool?
         /// Apple's value for the day, whatever `resting` is.
@@ -143,6 +146,10 @@ public enum BodyScores {
             let readings = day.hrvReadings ?? 0
             rows[i].hrv = readings >= settings.ready.hrvLeastReadings ? day.hrv : nil
             rows[i].hrvReadings = day.hrvReadings
+            if day.heart != nil || day.hrvAwake != nil {
+                let (midnight, wake) = (dates[i].timeIntervalSince1970 * 1000, day.night?.wake ?? 0)
+                rows[i].hrvByDay = day.hrvAwake?.minute.count { midnight + Double($0) * 60_000 >= wake } ?? 0
+            }
             let asleep = sleepingHeart(i, records, dates, settings.ready)
             (rows[i].resting, rows[i].restingOfDay) = (asleep ?? day.resting, day.resting)
             rows[i].restingDaily = asleep == nil && day.resting != nil ? true : nil

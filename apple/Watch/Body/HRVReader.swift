@@ -5,7 +5,7 @@ import HealthKit
 /// which both run this. What they show of it is in `FuelCore/Face/HRVFace.swift`.
 final class HRVReader: Sendable {
     /// The measure Ready uses, RMSSD. Apple's other one, SDNN, has a scale of its own. Nil before watchOS 27.
-    private static let type = HKObjectType.quantityType(forIdentifier: HKQuantityTypeIdentifier(rawValue: AppInfo.rmssd))
+    static let type = HKObjectType.quantityType(forIdentifier: HKQuantityTypeIdentifier(rawValue: AppInfo.rmssd))
     private let store = HKHealthStore()
 
     /// The folder the watch app and the face parts share.
@@ -54,10 +54,10 @@ final class HRVReader: Sendable {
         try? await store.requestAuthorization(toShare: [], read: types)
     }
 
-    /// Calls `changed` for each new reading, also when the app has to be started for it. Health does that once an hour
-    /// at most, and stops doing it when an app does not say it is done.
-    func follow(_ changed: @escaping @Sendable () async -> Void) {
-        guard let type = Self.type else { return }
+    /// Calls `changed` for each new reading of this type, also when the app has to be started for it. Health does that
+    /// once an hour at most for each type, and four times an hour for all of them together, while a part of mTOR is on the
+    /// watch face. It stops doing it when an app does not say it is done.
+    static func follow(_ type: HKSampleType, in store: HKHealthStore, _ changed: @escaping @Sendable () async -> Void) {
         store.execute(
             HKObserverQuery(sampleType: type, predicate: nil) { _, done, error in
                 let done = Done(call: done)
@@ -68,6 +68,11 @@ final class HRVReader: Sendable {
                 }
             })
         store.enableBackgroundDelivery(for: type, frequency: .hourly) { _, _ in }
+    }
+
+    /// The same for heart rate variability.
+    func follow(_ changed: @escaping @Sendable () async -> Void) {
+        if let type = Self.type { Self.follow(type, in: store, changed) }
     }
 
     /// Health's own callback, which may be called from any thread.
