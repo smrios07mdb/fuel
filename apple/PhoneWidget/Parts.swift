@@ -95,7 +95,7 @@ struct TorScore: View {
     var arms = true
 
     var body: some View {
-        TorPart(tor: Tor(face, arms: arms), full: !oneColour, inked: true).frame(width: width, height: width)
+        TorPart(tor: Tor(face, arms: arms), full: !oneColour, ground: .violet).frame(width: width, height: width)
     }
 }
 

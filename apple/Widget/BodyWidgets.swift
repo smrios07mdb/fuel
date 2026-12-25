@@ -97,9 +97,9 @@ struct ReadyProvider: TimelineProvider {
 }
 
 /// The colours of a part. A face that tints its parts keeps only how solid a colour is, so there the numbers are
-/// plain white and the ring takes the tint.
+/// plain white and the arc takes the tint.
 private struct BodyPaint {
-    let text, muted, fill, track: Color
+    let text, muted, fill: Color
     let full: Bool
 
     init(_ mode: WidgetRenderingMode, _ scheme: ColorScheme, _ fill: Color, old: Bool) {
@@ -108,10 +108,9 @@ private struct BodyPaint {
             let look: Look = scheme == .light ? .light : .black
             (text, muted) = (old ? look.old : look.text, look.muted)
             self.fill = old ? .dim : fill
-            track = look == .light ? .violetTint : look.card
         } else {
             (text, muted) = (.white.opacity(old ? 0.55 : 1), .white.opacity(0.7))
-            (self.fill, track) = (.white.opacity(old ? 0.5 : 1), .white.opacity(0.25))
+            self.fill = .white.opacity(old ? 0.5 : 1)
         }
     }
 }
@@ -149,7 +148,7 @@ extension Color {
     fileprivate static let readyGround = Color(hex: 0x0E0A22)
 }
 
-/// `rect` in `docs/body/source/gen.py`, which also serves the Smart Stack: the Ready dial, then the band word, the
+/// `rect` in `docs/tor-everywhere/source/gen.py`, which also serves the Smart Stack: Tor, then the band word, the
 /// Load range, and Sleep and Load.
 private struct WideReady: View {
     @Environment(\.widgetRenderingMode) private var mode
@@ -159,13 +158,11 @@ private struct WideReady: View {
     var body: some View {
         let paint = BodyPaint(mode, scheme, face.band?.colour ?? .pink, old: false)
         let older = BodyPaint(mode, scheme, .pink, old: true).text
-        let ring = BodyPaint(mode, scheme, face.band?.colour ?? .pink, old: face.ready.old)
         // The band word takes its colour on a dark face only: it cannot be read as text on a light one.
         let word = paint.full && scheme == .dark ? face.band?.colour ?? paint.text : paint.text
         HStack(spacing: 8) {
-            ScoreDial(
-                dial: face.ready, size: 48, line: 5, number: 16, fill: ring.fill,
-                track: ring.track, edge: ring.full ? ring.track : .clear, text: ring.text)
+            TorPart(tor: Tor(face), full: paint.full, ground: scheme == .light ? .card : .black)
+                .frame(width: 44, height: 44)
             VStack(alignment: .leading, spacing: 2) {
                 Text(face.block.title).display(16).foregroundStyle(word)
                     .lineLimit(1).minimumScaleFactor(0.6)

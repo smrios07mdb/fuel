@@ -1,31 +1,36 @@
 import FuelCore
 import SwiftUI
-import WidgetKit
 
-/// A score in a ring, in the round face parts: `dial` in `docs/body/source/gen.py`.
+/// Sleep or Load on the watch's Body screen: a score in a ring in a box of 60, with today's aim as a lime bracket
+/// outside it. `wring` in `docs/tor-everywhere/source/gen.py`.
 struct ScoreDial: View {
+    @Environment(\.look) private var look
     let dial: BodyFace.Dial
-    let size: CGFloat
-    var line: CGFloat = 6
-    let number: CGFloat
-    let fill, track, edge, text: Color
+    /// Parts of the circle. No aim, no bracket.
+    var aim: ClosedRange<Double>?
 
     var body: some View {
-        // The edge shows 2 on each side of the ring.
-        let ring = Circle().inset(by: line)
+        // In a box of 60: the ring's middle is 21.5 out, and the bracket's 28.5.
+        let ring = Circle().inset(by: 8.5)
         ZStack {
-            ring.stroke(edge, lineWidth: line * 10 / 6)
-            ring.stroke(track, lineWidth: line)
+            ring.stroke(look.line, lineWidth: 9.5)
+            ring.stroke(look == .black ? look.card : .violetTint, lineWidth: 6.5)
             ring.trim(from: 0, to: dial.part)
-                .stroke(fill, lineWidth: line)
+                .stroke(dial.old ? Color.dim : .pink, lineWidth: 6.5)
                 .rotationEffect(.degrees(-90))
-                .widgetAccentable()
-            Text(dial.text).display(number)
-                .foregroundStyle(text)
-                .lineLimit(1).minimumScaleFactor(0.6)
-                .frame(width: size - line * 4)
+            if let aim {
+                let bracket = Circle().inset(by: 1.5).trim(from: aim.lowerBound, to: aim.upperBound)
+                bracket.stroke(Color.ink, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                bracket.stroke(Color.lime, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+            }
+            // "11.3" is set smaller than "84", to stay inside the ring.
+            Text(dial.text).display(dial.text.count > 3 ? 14.5 : 16)
+                .foregroundStyle(dial.old ? look.old : look.text)
+                .fixedSize()
         }
-        .frame(width: size, height: size)
+        .frame(width: 60, height: 60)
     }
 }
 

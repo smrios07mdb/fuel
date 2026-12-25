@@ -81,6 +81,9 @@ targets:
     platform: watchOS
     sources:
       - Watch
+      # Tor as the ATP score, which the watch face has too.
+      - path: Widget/TorPart.swift
+        type: file
       - path: ../fonts
         type: folder
         buildPhase: resources

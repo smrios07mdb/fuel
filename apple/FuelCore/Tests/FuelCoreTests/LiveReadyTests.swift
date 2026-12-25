@@ -184,8 +184,9 @@ private func pottering(to hour: Double, bpm: Double = 66) -> [BodyDays.Beat] {
         #expect(got.allSatisfy { $0.morning == 72 && $0.value == $0.score * 10 })
     }
 
-    @Test func theWordsNameBothNumbers() {
-        #expect(live(morning(), day([], active: 500))?.words == "This morning 72, now 60")
+    @Test func theWordsNameTheMorningNumber() {
+        let got = live(morning(), day([], active: 500))
+        #expect(got?.value == 60 && got?.words == "This morning 72")
     }
 
     private func score(_ activity: Double, _ vitals: Double, _ sleep: Double, share: Double? = nil) -> Double {
@@ -724,9 +725,74 @@ private func pottering(to hour: Double, bpm: Double = 66) -> [BodyDays.Beat] {
         #expect(BodyFace(nil, at: at(21), timeZone: utc).bandLine == "ATP -- · LOAD --")
         #expect(face.line == "ATP \(number), Ease off · LOAD --" && face.shortLine == "ATP \(number) · LOAD --")
         #expect(face.readyWords == "ATP, \(number) of 100, Ease off")
-        // The Body screen gives none, and keeps the morning.
-        let screen = BodyFace(morning(), at: at(21), timeZone: utc)
-        #expect(screen.ready.text == "72" && screen.band == .go && screen.block.title == "Go")
+    }
+
+    // The Body screen: what Tor, the block and the line over it say (`docs/body.md`, "Watch").
+
+    private func face(_ body: PackBody?, _ now: LiveReady?, at hour: Double = 21) -> BodyFace {
+        BodyFace(body, live: now, at: at(hour), timeZone: utc)
+    }
+
+    /// Everything bad at once, so the live number is in Rest.
+    private func worn(_ value: Double = 72) -> PackBody {
+        var body = morning(value) {
+            ($0.recentLoad, $0.recentSleep) = (21, 10)
+            $0.night = night(hrv: -9, resting: 9, breathing: 9, wrist: 9, oxygen: -9)
+        }
+        body.sleep?.value = 10
+        return body
+    }
+
+    @Test func liveAndMorningInTheSameBand() {
+        let now = live(morning(), day([], active: 500))
+        let face = face(morning(), now)
+        #expect(face.ready.text == "60" && face.band == .go && face.block.title == "Go")
+        #expect(face.morningSays == "This morning 72")
+        #expect(face.aimSays == "Aim 11.5 to 14.5." && face.block.line == "Aim for Load 11.5 to 14.5")
+        #expect(Tor(face).state == .today(.go) && Tor(face).number == "60" && !Tor(face).flexed)
+    }
+
+    @Test func liveAndMorningInDifferentBands() {
+        let body = worn()
+        let now = live(body, day(beats(to: 21, bpm: 100, busy: [(9, 12, 170)]), active: 3000))
+        let face = face(body, now)
+        #expect(face.band == .rest && face.block.title == "Rest" && Tor(face).state == .today(.rest))
+        #expect(face.morningSays == "This morning 72")
+        #expect(face.aimSays == "Morning aim 11.5 to 14.5." && face.block.line == "Morning aim 11.5 to 14.5")
+        var under = body
+        under.ready?.from = nil
+        #expect(self.face(under, now).aimSays == "Morning aim under 14.5.")
+    }
+
+    @Test func withNoLiveNumberBothShowTheMorningATP() {
+        let face = face(morning(), nil)
+        #expect(face.ready.text == "72" && face.band == .go && face.block.title == "Go")
+        #expect(face.morningSays == nil && face.aimSays == "Aim 11.5 to 14.5.")
+        #expect(Tor(face).state == .today(.go) && Tor(face).number == "72")
+    }
+
+    @Test func anOldScoreHasNoMorningLine() {
+        // Also with a live number left over from that day.
+        let face = face(morning(), live(morning(), nil), at: 45)
+        #expect(face.ready.text == "72" && face.ready.old && face.band == nil && Tor(face).state == .old)
+        #expect(face.morningSays == nil && face.aimSays == nil && face.block.title == "No ATP today")
+    }
+
+    @Test func withNoScoreThereIsNoMorningLine() {
+        var body = morning()
+        body.ready = nil
+        for face in [face(nil, nil), face(body, live(morning(), nil))] {
+            #expect(face.ready == .unknown && face.morningSays == nil && face.aimSays == nil)
+            #expect(Tor(face).state == .noScore && Tor(face).number == "--")
+        }
+    }
+
+    @Test func aHundredIsSetSmaller() {
+        var body = morning { ($0.recentLoad, $0.recentActive, $0.night) = (1, 50, night(hrv: 9, resting: -9)) }
+        body.sleep?.value = 100
+        let face = face(body, live(body, nil))
+        #expect(face.ready.text == "100" && face.ready.part == 1 && face.morningSays == "This morning 72")
+        #expect(Tor(face).number == "100" && Tor(face).numberSize < 22)
     }
 }
 

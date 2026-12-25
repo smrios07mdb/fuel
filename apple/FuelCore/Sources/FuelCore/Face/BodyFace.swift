@@ -51,13 +51,16 @@ public struct BodyFace: Equatable, Sendable {
     public let loadAim: ClosedRange<Double>?
     /// "Load 1.2.", under the Load circle of the Body screen. Nil with no Load of today.
     public let loadSays: String?
-    /// "Aim 6 to 8.", or "Aim under 8.", after it: the words for `loadAim`. Nil when there is none.
+    /// "Aim 6 to 8.", or "Aim under 8.", after it: the words for `loadAim`. Nil when there is none. The range is the
+    /// morning's: once the live band is another one, they start "Morning aim".
     public let aimSays: String?
+    /// "This morning 72", the last line of the Body screen's block while `ready` is a live number. Nil with none.
+    public let morningSays: String?
     /// Today's readings that are far from usual, such as "Wrist temp up". Nil when none is.
     public let warning: String?
     public let block: Block
 
-    /// With `live`, today's Ready is the live one, as the face parts show it. The Body screen gives none.
+    /// With `live`, today's Ready is the live one, as the face parts and the Body screen show it.
     public init(_ body: PackBody?, live: LiveReady? = nil, at date: Date, timeZone: TimeZone = .current) {
         let today = Day.name(date, timeZone: timeZone)
         func whole(_ value: Double) -> String { String(Int(value.rounded())) }
@@ -79,6 +82,9 @@ public struct BodyFace: Equatable, Sendable {
 
         let word = live?.band ?? now?.band
         band = word.flatMap(Band.init)
+        morningSays = live?.words
+        // The Load range is the morning's: under another band's word it would read as that band's.
+        let moved = word != now?.band
         // With no low end the range starts at nothing, as the words "under 8" do.
         loadAim = now?.to.flatMap { to in
             guard top > 0 else { return nil }
@@ -90,7 +96,7 @@ public struct BodyFace: Equatable, Sendable {
             if loadAim == nil {
                 nil
             } else if let to = now?.to {
-                Self.aim(now?.from, to, "Aim") + "."
+                Self.aim(now?.from, to, moved ? "Morning aim" : "Aim") + "."
             } else {
                 nil
             }
@@ -103,8 +109,7 @@ public struct BodyFace: Equatable, Sendable {
             } else if let now {
                 Block(
                     title: word ?? BodyScores.name,
-                    // The range is the morning's: under another band's word it would read as that band's.
-                    line: Self.aim(now.from, now.to, word == now.band ? "Aim for Load" : "Morning aim"))
+                    line: Self.aim(now.from, now.to, moved ? "Morning aim" : "Aim for Load"))
             } else if let body, body.learning == true, body.day >= today {
                 Block(title: "Learning your usual", line: "\(BodyScores.name) needs more nights.")
             } else if let body, body.day >= today, body.sleep == nil, body.ready == nil, body.load == nil {

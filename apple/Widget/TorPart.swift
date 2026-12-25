@@ -3,16 +3,35 @@ import SwiftUI
 import WidgetKit
 
 /// Tor as the ATP score: in the band colour, with its eyes and the number, and no word. `tor` in
-/// `docs/tor-everywhere/source/gen.py`. It is the round ATP face part on the watch, and the iPhone widgets show the same
-/// drawing. A face that tints its parts, the lock screen and a tinted Home Screen keep only how solid a colour is, so
-/// there the body takes the tint and the rest is white.
+/// `docs/tor-everywhere/source/gen.py`. It is the ATP face parts and the Body screen on the watch, and the iPhone
+/// widgets show the same drawing. A face that tints its parts, the lock screen and a tinted Home Screen keep only how
+/// solid a colour is, so there the body takes the tint and the rest is white.
 struct TorPart: View {
+    /// What is behind Tor, which says where it has an ink line 2 wide.
+    enum Ground {
+        /// A watch face and the watch's Black look: no line. An old score or none is a dim body with a dim line.
+        case black
+        /// A light card on a watch face: the line round today's Tor. An old score or none look as on black.
+        case card
+        /// The watch's Light look: the line round every Tor, and an old score or none is white.
+        case light
+        /// The violet of an iPhone widget: the line round today's Tor, and no score is white with a dashed line.
+        case violet
+    }
+
     let tor: Tor
     /// False where only how solid a colour is counts.
     let full: Bool
-    /// On the violet of an iPhone widget: an ink line 2 wide round Tor, and no score is white with a dashed ink line.
-    /// The watch face is black, and has neither.
-    var inked = false
+    var ground = Ground.black
+
+    /// Drawn with its 2 wide line, in place of the drawing's own.
+    private var inked: Bool {
+        guard full else { return false }
+        return switch tor.state {
+        case .today: ground != .black
+        case .old, .noScore: ground == .light || ground == .violet
+        }
+    }
 
     var body: some View {
         ZStack {
@@ -44,7 +63,8 @@ struct TorPart: View {
         guard full else { return .white }
         return switch tor.state {
         case .today: .ink
-        case .old: .dim
+        // Dim cannot be read on white.
+        case .old: ground == .light ? Look.light.old : .dim
         case .noScore: inked ? .ink : Look.black.muted
         }
     }
@@ -52,7 +72,7 @@ struct TorPart: View {
     /// The z.
     private var small: Color {
         guard full else { return .white.opacity(0.8) }
-        return inked ? ink : .dim
+        return inked && ground != .card ? ink : .dim
     }
 
     /// Lines 2 wide at every size, which a Canvas would cut at its edge.
@@ -60,7 +80,7 @@ struct TorPart: View {
         let (fill, line, dash): (Color, Color, [CGFloat]) =
             switch tor.state {
             case .today: (colour, .ink, [])
-            case .old: (Color(hex: 0x1B1638), .dim, [])
+            case .old: ground == .light ? (.white, .ink, []) : (Color(hex: 0x1B1638), .dim, [])
             case .noScore: (.white, .ink, [4, 4])
             }
         return TorShape().fill(fill)
