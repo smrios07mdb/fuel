@@ -142,7 +142,7 @@ struct LargeView: View {
                     }
                     score("ATP", face.band?.rawValue) { TorScore(face: face, width: tor).frame(height: row) }
                     score("Load", face.aim) {
-                        LoadPart(drawing: LoadDrawing(face), look: face.loadLook, ground: ground)
+                        LoadPart(drawing: LoadDrawing(face), ground: ground)
                             .frame(width: drawing, height: drawing).frame(height: row)
                     }
                 }
@@ -399,5 +399,20 @@ struct LockCircleView: View {
         .environment(\.oneColour, true)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(face.readyWords)
+    }
+}
+
+/// The heart beside Tor's circle: 60 wide in a circle of 76, by the rules for one colour.
+struct LoadCircleView: View {
+    let face: WidgetFace
+
+    var body: some View {
+        GeometryReader { box in
+            let side = min(box.size.width, box.size.height) * 60 / 76
+            LoadPart(drawing: LoadDrawing(face), ground: .tint).frame(width: side, height: side)
+                .frame(width: box.size.width, height: box.size.height)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(face.loadCircleWords)
     }
 }

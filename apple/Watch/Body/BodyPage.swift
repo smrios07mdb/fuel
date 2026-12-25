@@ -45,9 +45,7 @@ struct BodyPage: View {
                         }
                         Spacer(minLength: 0)
                         score("Load", face.loadWords) {
-                            // The same look as the round face part that day.
-                            let drawn = model.loadChoice.look(on: face.date)
-                            LoadPart(drawing: LoadDrawing(face), look: drawn, ground: ground, ringed: ground == .light)
+                            LoadPart(drawing: LoadDrawing(face), ground: ground)
                                 .frame(width: 57, height: 57)
                         }
                     }
