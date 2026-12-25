@@ -1630,7 +1630,7 @@ async function keepCopy(rec){
    with the snapshots. Publishing the site fills BUILD in (.github/workflows/site.sh). It is empty in the iPhone app,
    which keeps its data in files, so no copy is made there. The app gives its own version in window.fuelApp. OPENED is the version that
    last opened on this phone: it is written only once the copy is safe, so a copy that failed is tried again */
-const BUILD={version:'148',published:'2026-12-25T20:20:10Z'};
+const BUILD={version:'149',published:'2026-12-25T20:31:23Z'};
 const OPENED='fuel.opened', SNAP_UPDATE=5;
 const isUpdate=x=>x.k.startsWith('update-');
 const updateWhy=()=>'before the update to version '+BUILD.version;
@@ -2317,6 +2317,7 @@ function weekText(start){
    added here. The pack the watch works from is made here too, so the training rules exist once. window.fuelWatch is set
    by apple/Phone/bridge.js. A browser has none */
 const ENTRY_FORMAT='fuel-entry', PACK_FORMAT='fuel-pack', SYNC_VERSION=1;
+const ENTRY_VERSIONS={look:2}; // kinds with a newer version than 1, so that an older app keeps them until it is updated
 const SYNC_KEEP=60*DAY_MS; // an added id is kept this long: the watch stops sending at the first pack that has it
 const isDay=x=>isStr(x)&&/^\d{4}-\d{2}-\d{2}$/.test(x);
 const okSlotKey=k=>isObj(k)&&isKey(k.block)&&[k.cycle,k.day,k.slot].every(isIndex);
@@ -2330,12 +2331,14 @@ const ENTRY_KINDS={
   skip:e=>okSlotKey(e.key),
   undo:e=>isId(e.of),
   workout:e=>isObj(e.key)&&isKey(e.key.block)&&[e.key.cycle,e.key.day].every(isIndex)&&isNum(e.start)&&isNum(e.end)&&opt(e.health,isBool),
+  look:e=>isStr(e.choice), // a word this version does not know is taken as 'daily'
 };
 /* an inbox text as an entry. why, when it cannot be added by this version: 'newer' or 'bad' */
 function readEntry(text){
   let e=null;try{e=JSON.parse(text)}catch(x){}
-  if(isObj(e)&&e.format===ENTRY_FORMAT&&e.version>SYNC_VERSION)return {e,why:'newer'};
-  const ok=isObj(e)&&e.format===ENTRY_FORMAT&&e.version===SYNC_VERSION&&isId(e.id)&&isNum(e.at)&&isDay(e.day)
+  const version=isObj(e)&&hasKey(ENTRY_VERSIONS,e.kind)?ENTRY_VERSIONS[e.kind]:SYNC_VERSION;
+  if(isObj(e)&&e.format===ENTRY_FORMAT&&e.version>version)return {e,why:'newer'};
+  const ok=isObj(e)&&e.format===ENTRY_FORMAT&&e.version===version&&isId(e.id)&&isNum(e.at)&&isDay(e.day)
     &&hasKey(ENTRY_KINDS,e.kind)&&ENTRY_KINDS[e.kind](e);
   return {e:ok?e:null,why:ok?'':'bad'};
 }
@@ -2400,6 +2403,10 @@ const ADD={
   },
   set:addSetEntry,
   unset:addSetEntry,
+  look(e){ // a pick of the Load look on the watch. The later pick wins (docs/watch-sync.md, "The Load look")
+    const mine=S.settings.loadLook;
+    if(!mine||e.at>=mine.at)S.settings.loadLook={choice:LOOK_CHOICES.includes(e.choice)?e.choice:'daily',at:e.at};
+  },
   skip(e){
     const b=blocks()[e.key.block],k=trKey(e.key.cycle,e.key.day,e.key.slot);
     if(slotAt(b.program,k)&&!b.skips[k]){b.skips[k]=true;(b.skipFrom||(b.skipFrom={}))[k]=e.id}
@@ -2575,7 +2582,7 @@ function sendPack(){
 /* on Backup: entries this phone cannot add yet, and after older data was brought back, dropping the watch's */
 const HELD_WHY={block:'For a training program this phone does not have. Load that program file to add what waits.',
   newer:'Update mTOR on your iPhone to add what your newer watch app sent.',bad:'Could not be read. Kept as received.'};
-const ENTRY_WORDS={meal:'Meal',weight:'Weight',set:'Set',unset:'Set unchecked',skip:'Skipped exercise',undo:'Undo',workout:'Finished workout'};
+const ENTRY_WORDS={meal:'Meal',weight:'Weight',set:'Set',unset:'Set unchecked',skip:'Skipped exercise',undo:'Undo',workout:'Finished workout',look:'Load look'};
 function heldRow({e}){
   const set=e&&e.kind==='set',what=set?[isStr(e.name)?e.name:'',e.weight==null?'':r2(toDisp(e.weight))+' '+wUnit(),e.reps==null?'':plural(e.reps,'rep')]:[];
   return `<div class="row"><span class="nm">${esc(e&&hasKey(ENTRY_WORDS,e.kind)?ENTRY_WORDS[e.kind]:'Entry')}<small>${esc([e&&isDay(e.day)?shortDate(e.day):'No date',...what].filter(Boolean).join(' · '))}</small></span></div>`;
