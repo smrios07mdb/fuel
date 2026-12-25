@@ -113,6 +113,8 @@ Two ways in.
 
 **Warm-up sets work the same way**, since Dec 25, 2026: "Warm-up 1: 95 lb × 8" with "Change" on the rest screen, and a tap on a done "W" row. The top label is then "CHANGE WARM-UP 1". A warm-up passed over with "Skip warm-up" was not done, so it has no tick and nothing to change.
 
+![Warm-up sets, Black and Light](watch-flows/warm-ups.png)
+
 Both open the change screen: the set screen with the top label "CHANGE SET 2" and two buttons, "Undo set" and lime "Save". Save keeps the new numbers. Undo set makes the set to do again. Either one returns him to the screen he came from: the rest screen with its timer still running, or the Workout screen with that exercise still open.
 
 | Rest | Change a set |

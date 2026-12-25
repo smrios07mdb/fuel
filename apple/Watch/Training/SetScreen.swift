@@ -261,10 +261,10 @@ struct SetScreen: View {
         return "Set \(step.index + 1) of \(training.lines(exercise).count)"
     }
 
-    /// A superset without its letter, or a warm-up set being changed, for beside the heart rate.
+    /// A superset without its letter, or a warm-up set by its number alone, for beside the heart rate.
     private var shortLabel: String? {
-        if step.warmup, changing { return "Warm-up \(step.index + 1)" }
-        guard !step.warmup, !changing, let superset = training.superset(step.slot) else { return nil }
+        if step.warmup { return "Warm-up \(step.index + 1)" }
+        guard !changing, let superset = training.superset(step.slot) else { return nil }
         return "Superset \(superset.number)/\(superset.of)"
     }
 
