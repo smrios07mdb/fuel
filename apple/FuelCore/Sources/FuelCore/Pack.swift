@@ -125,13 +125,6 @@ public struct Pack: Codable, Equatable, Sendable {
         public var myNote: String?
     }
 
-    /// The pick of the Load look (`docs/watch-sync.md`, "The Load look").
-    public struct LoadPick: Codable, Equatable, Sendable {
-        public var choice: String
-        /// When it was picked, in milliseconds since 1970. None until there is a pick.
-        public var at: Double?
-    }
-
     public var format: String
     public var version: Int
     public var at: Int64
@@ -152,8 +145,6 @@ public struct Pack: Codable, Equatable, Sendable {
     public var dropBefore: Int64
     /// Sleep, Ready and Load. Nil from an older phone app, and before Apple Health was read.
     public var body: PackBody?
-    /// Nil from an older phone app.
-    public var loadLook: LoadPick?
 }
 
 extension Pack.Exercise {

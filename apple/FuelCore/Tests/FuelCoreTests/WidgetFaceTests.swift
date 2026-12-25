@@ -231,10 +231,10 @@ private func temporary() -> URL { .temporaryDirectory.appending(path: "widget-\(
     }
 
     @Test func noLoadLookIsWritten() throws {
-        var pack = try pack()
-        pack.loadLook = .init(choice: "bundle")
+        var older = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(pack())) as? [String: Any])
+        older["loadLook"] = ["choice": "bundle"]
         var record = WidgetRecord()
-        record.take(pack: try JSONEncoder().encode(pack), scores: true)
+        record.take(pack: try JSONSerialization.data(withJSONObject: older), scores: true)
         let written = String(decoding: try JSONEncoder().encode(record), as: UTF8.self)
         #expect(!written.contains("loadLook") && written.contains("food"))
     }

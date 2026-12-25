@@ -98,15 +98,49 @@ private func withFolders(_ body: (URL, URL) throws -> Void) throws {
     try body(root.appending(path: "watch"), root.appending(path: "phone"))
 }
 
-/// The page no longer sends a Load look, and an older iPhone app still does.
+/// The page sends no Load look, and an older iPhone app still does: the pack reads the same either way.
 @Test func thePackReadsWithAndWithoutALoadLook() throws {
     let bare = try fixture("pack")
+    let plain = try JSONDecoder().decode(Pack.self, from: bare)
     var json = try #require(JSONSerialization.jsonObject(with: bare) as? [String: Any])
     #expect(json["loadLook"] == nil)
-    #expect(try JSONDecoder().decode(Pack.self, from: bare).loadLook == nil)
-    json["loadLook"] = ["choice": "bundle", "at": 1_893_502_800_000]
-    let older = try JSONDecoder().decode(Pack.self, from: JSONSerialization.data(withJSONObject: json))
-    #expect(older.loadLook == Pack.LoadPick(choice: "bundle", at: 1_893_502_800_000))
+    let picks: [Any] = [["choice": "bundle", "at": 1_893_502_800_000], ["choice": "something new"], "damaged"]
+    for pick in picks {
+        json["loadLook"] = pick
+        let older = try JSONSerialization.data(withJSONObject: json)
+        #expect(try JSONDecoder().decode(Pack.self, from: older) == plain, "\(pick)")
+    }
+}
+
+/// An older watch app may have left a pick of a Load look waiting. It and the entries beside it still open and send.
+@Test func aWaitingLookEntryOpensAndSendsWithTheOthers() throws {
+    try withFolders { watchFolder, phoneFolder in
+        let all = try #require(JSONSerialization.jsonObject(with: fixture("entries")) as? [[String: Any]])
+        let held = all.filter { ["a1", "a3", "a9"].contains($0["id"] as? String) }
+        #expect(held.map { $0["kind"] as? String } == ["meal", "set", "look"])
+        try FileManager.default.createDirectory(at: watchFolder, withIntermediateDirectories: true)
+        try JSONSerialization.data(withJSONObject: held.map { ["entry": $0, "confirmed": false] })
+            .write(to: watchFolder.appending(path: WatchStore.entriesFile))
+
+        let watch = try WatchStore(folder: watchFolder, now: noon)
+        #expect(watch.waiting.map(\.id) == ["a1", "a3", "a9"])
+        // A new entry is saved beside it, and the old one is kept as it was.
+        try watch.log(meal("m1", at: noon + 7200))
+        #expect(try WatchStore(folder: watchFolder, now: noon).waiting.map(\.id) == ["a1", "a3", "a9", "m1"])
+
+        let transport = StandIn()
+        WatchSender(store: watch, transport: transport).flush(now: noon)
+        #expect(transport.messages.count == 4)
+        let sent = transport.take()
+        let entries = try sent.map { try #require(JSONSerialization.jsonObject(with: $0) as? NSDictionary) }
+        #expect(entries.contains(try #require(held.last) as NSDictionary))
+
+        let phone = PhoneStandIn(folder: phoneFolder)
+        for data in sent { try phone.inbox.receive(data) }
+        try phone.add()
+        try watch.receive(phone.pack(), now: noon)
+        #expect(watch.waiting.isEmpty)
+    }
 }
 
 @Test func theWatchWritesEntriesAsThePageReadsThem() throws {
@@ -139,7 +173,8 @@ private func withFolders(_ body: (URL, URL) throws -> Void) throws {
         ($0.start, $0.end, $0.health) = (1_893_502_920_000, 1_893_503_160_000, true)
     }
     make(.undo, 8) { $0.of = "a2" }
-    make(.look, 9) { $0.choice = LoadChoice.bundle.rawValue }
+    // No watch app makes one any more. An older one did, and it may still wait.
+    make(.look, 9) { $0.choice = "bundle" }
 
     let written = try made.map { try #require(JSONSerialization.jsonObject(with: $0.data()) as? NSDictionary) }
     #expect(written == expected)

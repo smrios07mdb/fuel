@@ -12,9 +12,9 @@ Every meal, exercise and number in the pictures is made up.
 
 **Tor shows ATP, in place of the ATP circle, on every screen.** Sergio chose this on Dec 25, 2026 at 9:16 AM Eastern ("Use Tor everywhere"), after seeing the pictures in `tor-everywhere/`. "Tor is the ATP score" below has the rules. The older design pictures here still show the circle and the small Tor beside the message.
 
-**Sleep is a mitochondrion, and Load has three looks, in place of their circles.** Sergio chose the mitochondrion on Dec 25, 2026 at 9:58 AM Eastern ("F. The textbook bean"). The ask for Load, "with the 3 options in settings", came the same morning. "Sleep is a mitochondrion" and "Load has three looks" below have the rules. The mitochondrion is built on Today, the large iPhone widget and the watch's Body screen. The heart has since taken the place of the three looks in all of them. Every picture made before, the ones with Tor too, shows the two circles.
+**Sleep is a mitochondrion, in place of its circle.** Sergio chose the mitochondrion on Dec 25, 2026 at 9:58 AM Eastern ("F. The textbook bean"). "Sleep is a mitochondrion" below has the rules. It is built on Today, the large iPhone widget and the watch's Body screen. Every picture made before, the ones with Tor too, shows the two circles.
 
-**Load is a heart, with its number inside.** Sergio chose this on Dec 25, 2026 at 1:19 PM Eastern ("Do the heart and the over limit should be red"), and at 1:41 PM that it replaces the three looks and their setting. "Load is a heart" below has the rules. It is built on Today in the iPhone app ("As built" under "The circles"), on the iPhone widgets, and on the watch's Body screen and round face part. The watch still has the "Load look" setting, which changes nothing now. Pictures made before still show the muscle, the pulse and the bundle, or circles. For Load, the heart wins over them.
+**Load is a heart, with its number inside.** Sergio chose this on Dec 25, 2026 at 1:19 PM Eastern ("Do the heart and the over limit should be red"), and at 1:41 PM that it replaces three looks that took turns by the day, and the setting that picked one. "Load is a heart" below has the rules. It is built on Today in the iPhone app ("As built" under "The circles"), on the iPhone widgets, and on the watch's Body screen and round face part. The "Load look" setting is gone from the iPhone and the watch. Pictures made before still show circles, or those three looks. For Load, the heart wins over them.
 
 ## What this changes in the other design files
 
@@ -149,30 +149,9 @@ Load is counted from heart rate, so it is the organ that does the work. Like the
 - In one colour, on a tinted or clear Home Screen and on a face set to one colour: lit is white at 85%, unlit at 22%, the marks are white, and the outline of the number is a gap. Red cannot show there, so the part over the aim is solid white above a thin gap at the top of the aim.
 - The Load icon, the striped muscle fibre beside Load's name, does not change.
 
-**The setting "Load look" goes away**, on the iPhone and on the watch, and so does the look of the day. A pick saved by an older version must never be an error: `docs/watch-sync.md`, "The Load look", has the rules.
+**There is no setting "Load look"**, on the iPhone or on the watch, and no look of the day. A pick saved by an older version must never be an error: `docs/watch-sync.md`, "The Load look", has the rules.
 
 **The Lock Screen gets a Load circle** beside Tor's: `docs/widgets.md`.
-
-### Load has three looks
-
-The heart replaces all of this part. It stays here only until the heart is built on the iPhone, the widgets and the watch. The last of those builds removes it.
-
-![Load in every state](cell-looks/2-load.png)
-
-The muscle, the pulse and the bundle, as on the round watch face part. Their rules are in `docs/body.md`, "Watch", and `stack`, `pulse` and `bundle` in `docs/body/load-face/source/gen.py` hold the shapes, in a box of 56. `loadp` in `cell-looks/source/gen.py` puts them on each ground:
-
-- On violet, what is not done is #4520D6, and the lines that are black on the watch face are ink. The muscle has a thin ink line round it, on violet and on a light ground.
-- With no score: the unlit shape and two dashes. A Load under about 2.6 with no aim left to reach is a flat pulse, and that is right.
-
-**The setting "Load look".** It has four choices: Change every day, The muscle, The pulse, The bundle.
-
-![Load look in Settings](cell-looks/4-setting.png)
-
-- It starts on Change every day: the muscle, the pulse and the bundle in turn, by the rule in `docs/body.md`. The day is today by the phone's clock, also while an earlier day is on the screen, so the look never changes with the day arrows.
-- One choice counts for the iPhone, its widgets and the watch, and it can be changed on the iPhone and on the watch. The later pick wins. `docs/watch-sync.md`, "The Load look", has how it travels.
-- On the iPhone it is a row in Settings, under "You", with the choice as its second line, and a page of its own. The website has no Load on it, so it has no such row. The large widget follows the iPhone's pick.
-- On the watch it is the last part of Settings, where the face part's own choice was, a row to a choice with a small drawing of the look ([as built](look-culture/built/watch/settings-light.png)). A chosen look's drawing stands on white, as its colours cannot be read on lime.
-- The page keeps the choice with its other settings, so a backup holds it. An older backup without it loads as Change every day.
 
 ### The message
 
@@ -319,15 +298,19 @@ Each row opens the full chart that was on Progress before: weight with body fat,
 
 ![Body with Tor](tor-everywhere/7-watch.png)
 
-Body as built, with each Load look, an old score and none:
+Body as built: in the aim, over it, an old score and none. Settings, which has no "Load look" any more, is in [Black](look-culture/built/watch/settings-black.png) and in [Light](look-culture/built/watch/settings-light.png).
 
-![Body with the mitochondrion and the Load looks](tor-everywhere/built/watch.png)
+![Body with the mitochondrion, Tor and the heart](tor-everywhere/built/watch.png)
+
+The round Load face part as built, in Black, in Light and in one colour. Drawn on the Mac with the app's own code and made-up data. Not yet seen on a watch.
+
+![The round Load face part, every state](today-health/built/watch-load-part.png)
 
 Light look. These go with the simpler workout flows Sergio liked on Dec 24.
 
 - The set screen shows the note under the exercise name. A tap opens it.
 - The note screen shows the whole note and "Change it on the iPhone."
-- Body shows Sleep, Tor and Load in one row ([picture](cell-looks/5-watch-and-widget.png)), and "Load 3.4. Aim 11.5 to 14.5." Sleep is the mitochondrion, and Load is the heart, which that picture does not show yet ([the heart there](cell-looks/7-heart-small.png)). Tor shows the live ATP, as on the watch face (`docs/body.md`, "Watch"). This replaces the large Load circle with Sleep and ATP as text beside it.
+- Body shows Sleep, Tor and Load in one row ([picture](cell-looks/5-watch-and-widget.png)), and "Load 3.4. Aim 11.5 to 14.5." Sleep is the mitochondrion, and Load is the heart, which that picture does not show ([the heart there](cell-looks/7-heart-small.png)). Tor shows the live ATP, as on the watch face (`docs/body.md`, "Watch"). This replaces the large Load circle with Sleep and ATP as text beside it.
 
 Before Apple Health is connected on the iPhone, the watch gets no scores. The pack's `off` mark now means just that: Apple Health is not connected. The watch then says "No scores yet" and "Connect Apple Health on your iPhone." These replace "Scores are off" and "Turn on Show Body on your iPhone." in `BodyFace.swift`, and change when the Show Body switch goes.
 
