@@ -1,0 +1,31 @@
+# Temporary: builds the Release app for the simulator with both Xcodes, to find a crash at launch. Goes away before the merge.
+name: Crash check
+on:
+  push:
+    branches: [fix/testflight-launch-crash]
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-26, xcode-27]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: xcodebuild -version; which xcodegen || brew install xcodegen
+      - run: xcodegen generate --spec apple/project.yml
+      - run: >
+          xcodebuild -quiet -project apple/Fuel.xcodeproj -scheme Fuel -configuration Release
+          -destination 'generic/platform=iOS Simulator' ARCHS=arm64
+          -derivedDataPath apple/build/ci CODE_SIGNING_ALLOWED=NO build
+      - run: ditto -c -k --keepParent apple/build/ci/Build/Products/Release-iphonesimulator/Fuel.app Fuel.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Fuel-${{ matrix.runner }}
+          path: Fuel.zip
+          retention-days: 1
