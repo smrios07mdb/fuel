@@ -6,12 +6,6 @@ final class OpenPhone: XCTestCase {
 
     override func setUp() { continueAfterFailure = false }
 
-    /// What is on screen goes into the log when it fails.
-    override func record(_ issue: XCTIssue) {
-        if app.state == .runningForeground { print(app.debugDescription) }
-        super.record(issue)
-    }
-
     func testOpen() throws {
         let wanted = ProcessInfo.processInfo.environment
         let (sleep, atp, load) = try (
@@ -24,8 +18,9 @@ final class OpenPhone: XCTestCase {
             app.staticTexts.matching(NSPredicate(format: "label IN %@", [sleep, sleep + "%"])).firstMatch,
             app.staticTexts[load].firstMatch,
         ]
+        // Long: a simulator that just started on GitHub's small Mac can take minutes to draw the page.
         for (score, name) in zip(scores, [atp, "Sleep \(sleep)", "Load \(load)"]) {
-            XCTAssertTrue(score.waitForExistence(timeout: 90), "Today does not show \(name)")
+            XCTAssertTrue(score.waitForExistence(timeout: 300), "Today does not show \(name)")
         }
         // For half a minute, and once more after that: a late crash counts too.
         while Date.now.timeIntervalSince(opened) < 30 {

@@ -11,7 +11,7 @@
 // simulator and deletes it. KEEP=1 keeps that. Logs are in apple/build/open.
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { availableParallelism, homedir, loadavg } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -127,6 +127,8 @@ async function start() {
   const runtime = system();
   device = simctl('create', DEVICE, kind.type, runtime);
   await logged('boot', 'xcrun', ['simctl', 'bootstatus', device, '-b']);
+  // A new simulator goes on setting itself up for minutes, which leaves GitHub's small Mac no room for the app.
+  if (process.env.CI) for (let i = 0; i < 60 && loadavg()[0] > availableParallelism(); i++) await sleep(5000);
   return runtime.split('.').at(-1);
 }
 

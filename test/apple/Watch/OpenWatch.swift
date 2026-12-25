@@ -6,12 +6,6 @@ final class OpenWatch: XCTestCase {
 
     override func setUp() { continueAfterFailure = false }
 
-    /// What is on screen goes into the log when it fails.
-    override func record(_ issue: XCTIssue) {
-        if app.state == .runningForeground { print(app.debugDescription) }
-        super.record(issue)
-    }
-
     func testOpen() throws {
         let wanted = ProcessInfo.processInfo.environment
         let scores = try ["SLEEP", "ATP", "LOAD"].map { try XCTUnwrap(wanted[$0]) }
@@ -19,7 +13,7 @@ final class OpenWatch: XCTestCase {
         let opened = Date.now
         // The app opens on Body, and a slow Mac can take a while to draw it. A version with another order of pages
         // needs a swipe or two, there and back.
-        for _ in 0..<30 where !onScreen(scores[1]) { Thread.sleep(forTimeInterval: 1) }
+        for _ in 0..<120 where !onScreen(scores[1]) { Thread.sleep(forTimeInterval: 1) }
         for swipe in 0..<8 where !onScreen(scores[1]) {
             if swipe < 4 { app.swipeLeft() } else { app.swipeRight() }
             Thread.sleep(forTimeInterval: 2)
