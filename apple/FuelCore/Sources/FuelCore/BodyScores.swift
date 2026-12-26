@@ -63,6 +63,19 @@ public enum BodyScores {
         init(k: String) { self.k = k }
     }
 
+    /// What every Load is added up from, by the minute since 1970. `BodyLoad` draws a day from it and `BodyWorkout` one
+    /// workout.
+    struct Minutes {
+        /// The points of each minute that earned any, from heart rate or an effort score.
+        var worked: [Int: Double] = [:]
+        /// Each minute since 1970 that has a heart rate, short gaps joined: the rate, and its part of the way from
+        /// resting to top.
+        var beats: [Int: (bpm: Double, fraction: Double)] = [:]
+        var lifting: Set<Int> = []
+        /// The resting and top heart rate each day was measured between, by its yyyy-MM-dd.
+        var ranges: [String: (resting: Double, top: Double)] = [:]
+    }
+
     /// Why a day has no Ready.
     public enum Why: String, Codable, Equatable, Sendable {
         /// No night's sleep.
@@ -123,13 +136,6 @@ public enum BodyScores {
             from: HealthDays.key(start, calendar), through: HealthDays.key(through, calendar))
         let log = try Files.read(folder.appending(path: FileStore.dataFile)).map(TrainingLog.init) ?? TrainingLog()
         return rows(days, log, from: from, through: through, settings: settings, calendar: calendar)
-    }
-
-    /// What every Load is added up from: the points of each minute since 1970 that earned any, from heart rate or an
-    /// effort score, and each minute of lifting. `BodyLoad` draws a day from them.
-    struct Minutes {
-        var worked: [Int: Double] = [:]
-        var lifting: Set<Int> = []
     }
 
     /// The minute since 1970 of a time in milliseconds.
@@ -508,6 +514,7 @@ public enum BodyScores {
     ) -> Minutes {
         let settings = all.load
         func minutes(_ workout: BodyDays.Workout) -> Range<Int> { Self.minutes(from: workout.start, to: workout.end) }
+        var found = Minutes()
 
         var beaten: [Int: Double] = [:]
         // Also the minutes too easy to earn points.
@@ -517,10 +524,12 @@ public enum BodyScores {
             guard let heart = day.heart else { continue }
             let (resting, top) = heartRange(i, records, highest: highest, age: log.age, all)
             guard top > resting else { continue }
+            found.ranges[day.k] = (resting, top)
             let midnight = minute(dates[i].timeIntervalSince1970 * 1000)
             func add(_ at: Int, _ bpm: Double) {
                 measured.insert(midnight + at)
                 let fraction = min(1, (bpm - resting) / (top - resting))
+                found.beats[midnight + at] = (bpm, fraction)
                 if fraction >= settings.leastFraction { beaten[midnight + at] = points(fraction, settings) }
             }
             let beats = Array(zip(heart.minute, heart.bpm))
@@ -679,7 +688,11 @@ public enum BodyScores {
                 let heart = own.reduce(0) { $0 + (worked[$1] ?? 0) }
                 let lifted = isLifting(workout) ? own.count(where: lifting.contains) : 0
                 // A lift with no heart rate or effort and no length to trust is not known, which is not a Load of 0.
-                let known = !isLifting(workout) || lifted > 0 || heart > 0
+                // Nor is any other workout with no heart rate and no effort score.
+                let known =
+                    isLifting(workout)
+                    ? lifted > 0 || heart > 0
+                    : heart > 0 || own.contains(where: measured.contains) || byEffort(workout) != nil
                 return Workout(
                     name: workout.name,
                     load: known ? squeeze(heart + Double(lifted) * settings.pointsPerLiftingMinute, settings) : nil,
@@ -695,11 +708,12 @@ public enum BodyScores {
             }
             rows[i].load = squeeze(heartPoints[i] + Double(lifted[i]) * settings.pointsPerLiftingMinute, settings)
         }
-        return Minutes(worked: worked, lifting: lifting)
+        (found.worked, found.lifting) = (worked, lifting)
+        return found
     }
 
     /// mTOR's own, or strength training by any app in Health.
-    private static func isLifting(_ workout: BodyDays.Workout) -> Bool {
+    static func isLifting(_ workout: BodyDays.Workout) -> Bool {
         workout.fuel == true || workout.name.localizedCaseInsensitiveContains("strength")
     }
 

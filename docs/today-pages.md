@@ -1,6 +1,6 @@
 # The page behind each card on Today
 
-This is the design. Tasks 1 to 4, 6, 8 and 12 of "Proposed build tasks" are built ("Task 1, as built", "Task 3, as built", "Task 4, as built", "Task 6, as built", "Task 8, as built" and "Task 12, as built" below). Sergio asked for it on Dec 24, 2026, with a screenshot of Today: "we will have to do several of these screens with fable to make them all clickable." Building starts after his yes, as the tasks at the end of this file.
+This is the design. Tasks 1 to 4, 6 to 8 and 12 of "Proposed build tasks" are built ("Task 1, as built", "Task 3, as built", "Task 4, as built", "Task 6, as built", "Task 7, as built", "Task 8, as built" and "Task 12, as built" below). Sergio asked for it on Dec 24, 2026, with a screenshot of Today: "we will have to do several of these screens with fable to make them all clickable." Building starts after his yes, as the tasks at the end of this file.
 
 Every number, meal and workout in the pictures is made up. The made-up day is Tuesday, Jan 15, at 2:10 PM: a walk in the morning, Push day done at 1:10 PM, an easy day before it.
 
@@ -246,6 +246,22 @@ One page for a walk, a workout from another app and a workout done in mTOR:
 3. What made its Load: minutes that were easy, steady and hard, and what lifting added. A note says whether Load came from heart rate or from the effort score.
 4. The last three of that name.
 5. What you can do. A workout done in mTOR has a row to its sets in Train.
+
+### Task 7, as built
+
+On made-up data, drawn beside built, in Light:
+
+![A walk, a workout done in mTOR and one from another app](today-pages/built/workout.png)
+
+![A workout with no heart rate, with no Load, and not read yet](today-pages/built/workout-missing.png)
+
+Where the pages differ from the pictures:
+
+- The title over the minutes does not repeat the Load: "Steady minutes made all of it", not "They make the 3.4".
+- A walk "with no hard minutes" fits every day, not "an easy walk like this": most of its minutes are steady.
+- A lift's heart rate card says what its minutes were, as a walk's does. "Up and down with each set" is not something the minutes show.
+- On a lift, easy minutes have "no heart rate points": lifting still adds its own.
+- With only two earlier ones, the title says whether the later one was higher or lower.
 
 ## A day without a reading
 
