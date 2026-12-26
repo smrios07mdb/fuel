@@ -112,7 +112,7 @@ public enum BodyReading {
     }
 
     /// The first day a reading is needed for: the first one drawn, or the first of the 30 before the last 30.
-    private static func first(_ day: Date, _ settings: ScoreSettings, _ calendar: Calendar) -> Date {
+    static func first(_ day: Date, _ settings: ScoreSettings, _ calendar: Calendar) -> Date {
         let back = max(settings.week.halfYearWeeks * 7, 2 * settings.week.monthDays + 1) - 1
         return min(
             calendar.startOfDay(for: BodyDays.add(-back, to: day, calendar)), firstMonth(day, calendar))
@@ -202,46 +202,22 @@ public enum BodyReading {
             reply.count = readings.count
             reply.before = readings.last { tile.number.value == nil || $0.k < measured }
         } else {
-            let usually = usual
-            if id == "onTime" {
-                if let night = values[end] { reply.last7 = BodyScreen.number(id, night, usually, settings) }
-            } else {
-                // For steps and burn only full days count, so a day that is not over leaves 6 of the 7.
-                let last = stretch(6, daysSoFar ? 1 : 0)
-                if let mean = BodyScreen.usual(last, settings.week.weekLeastDays) {
-                    reply.last7 = BodyScreen.number(id, mean, usually, settings)
-                }
-            }
-            let (month, skip) = (settings.week.monthDays, daysSoFar ? 1 : 0)
-            let least = settings.usual.leastNights
-            if let mean = BodyScreen.usual(stretch(month - 1 + skip, skip), least) {
-                reply.last30 = BodyScreen.number(
-                    id, mean, BodyScreen.usual(stretch(2 * month - 1 + skip, month + skip), least), settings)
-            }
+            (reply.last7, reply.last30) = lately(id, values, usual, daysSoFar: daysSoFar, settings)
+            // Sleep on time's number is already the last 7 nights.
+            if id == "onTime" { reply.last7 = values[end].map { BodyScreen.number(id, $0, usual, settings) } }
         }
 
         let halfDays = settings.week.halfYearWeeks * 7
         let firstDrawn = id == "vo2max" ? HealthDays.key(firstMonth(day, calendar), calendar) : rows[end - halfDays + 1].k
         guard rows.indices.contains(where: { rows[$0].k >= firstDrawn && values[$0] != nil }) else { return reply }
 
-        func daily(_ count: Int) -> [Mark] {
-            (rows.count - count..<rows.count).map { i in
-                Mark(k: rows[i].k, value: values[i].map(shown), soFar: daysSoFar && i == end ? true : nil)
-            }
-        }
-        /// A day that is not over is in no mean.
-        func mean(_ some: [Int], _ least: Int) -> Mark {
-            let full = some.compactMap { daysSoFar && $0 == end ? nil : values[$0] }
-            return Mark(k: rows[some[0]].k, to: rows[some.last!].k, value: BodyScreen.usual(full, least).map(shown))
-        }
+        let marks = Marks(id: id, keys: rows.map(\.k), values: values, daysSoFar: daysSoFar)
         let half: [Mark]
         if id == "vo2max" {
             let months = Dictionary(grouping: rows.indices.filter { rows[$0].k >= firstDrawn }) { rows[$0].k.prefix(7) }
-            half = months.keys.sorted().map { mean(months[$0]!, 1) }
+            half = months.keys.sorted().map { marks.mean(months[$0]!, 1) }
         } else {
-            half = stride(from: rows.count - halfDays, to: rows.count, by: 7).map {
-                mean(Array($0..<$0 + 7), settings.week.weekLeastDays)
-            }
+            half = marks.weekly(halfDays, settings.week.weekLeastDays)
         }
 
         let finding = Finding(
@@ -249,12 +225,65 @@ public enum BodyReading {
         func span(_ kind: BodyWeek.Span, _ marks: [Mark], thin: Bool = false) -> Span {
             Span(marks: marks, title: finding.title(kind, marks, thin: thin))
         }
-        if id != "vo2max" { reply.week = span(.week, daily(7)) }
-        reply.month = span(.month, daily(settings.week.monthDays))
+        if id != "vo2max" { reply.week = span(.week, marks.daily(7)) }
+        reply.month = span(.month, marks.daily(settings.week.monthDays))
         // A week with too few readings has no mean, so there can be readings and no mark.
         let full = rows.count - halfDays..<rows.count - (daysSoFar ? 1 : 0)
         reply.half = span(.half, half, thin: full.contains { values[$0] != nil })
         return reply
+    }
+
+    // MARK: Marks and means, which the Sleep page uses too
+
+    /// The marks of a chart: one value a day, oldest first, by the days `keys`. The last one is the day shown.
+    struct Marks {
+        var id: String
+        var keys: [String]
+        var values: [Double?]
+        /// True for steps and burn of a day that is not over.
+        var daysSoFar = false
+
+        func daily(_ count: Int) -> [Mark] {
+            (keys.count - count..<keys.count).map { i in
+                Mark(
+                    k: keys[i], value: values[i].map { BodyScreen.shown($0, id) },
+                    soFar: daysSoFar && i == keys.count - 1 ? true : nil)
+            }
+        }
+
+        /// The mean of some days, once there are `least` of them. A day that is not over is in no mean.
+        func mean(_ some: [Int], _ least: Int) -> Mark {
+            let full = some.compactMap { daysSoFar && $0 == keys.count - 1 ? nil : values[$0] }
+            return Mark(
+                k: keys[some[0]], to: keys[some.last!],
+                value: BodyScreen.usual(full, least).map { BodyScreen.shown($0, id) })
+        }
+
+        /// The mean of each 7 days of the last `days`.
+        func weekly(_ days: Int, _ least: Int) -> [Mark] {
+            stride(from: keys.count - days, to: keys.count, by: 7).map { mean(Array($0..<$0 + 7), least) }
+        }
+    }
+
+    /// The last 7 days against `usual`, and the last 30 against the 30 before them. `values` ends with the day shown.
+    /// Of a day that is not over, steps and burn have only the full days.
+    static func lately(
+        _ id: String, _ values: [Double?], _ usual: Double?, daysSoFar: Bool, _ settings: ScoreSettings
+    ) -> (last7: BodyScreen.Number?, last30: BodyScreen.Number?) {
+        let end = values.count - 1
+        /// The values of `from` to `to` days before the day shown, without the gaps.
+        func stretch(_ from: Int, _ to: Int) -> [Double] {
+            values[max(0, end - from)...max(0, end - to)].compactMap { $0 }
+        }
+        let (month, skip) = (settings.week.monthDays, daysSoFar ? 1 : 0)
+        let least = settings.usual.leastNights
+        return (
+            BodyScreen.usual(stretch(6, skip), settings.week.weekLeastDays)
+                .map { BodyScreen.number(id, $0, usual, settings) },
+            BodyScreen.usual(stretch(month - 1 + skip, skip), least).map {
+                BodyScreen.number(
+                    id, $0, BodyScreen.usual(stretch(2 * month - 1 + skip, month + skip), least), settings)
+            })
     }
 
     // MARK: The title
