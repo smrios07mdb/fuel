@@ -1,8 +1,8 @@
 import FuelCore
 import SwiftUI
 
-/// Sleep, Tor as the ATP score and Load in one row, the band's block and the two readings (`docs/body.md`, "Watch",
-/// and `watch` in `docs/cell-looks/source/gen.py`).
+/// Sleep, Tor as the ATP score and Load in one row under their names, the Load to aim for and the two readings
+/// (`docs/body.md`, "Watch"). The block shows only to say what is missing: Tor alone says the band.
 struct BodyPage: View {
     @Environment(\.look) private var look
     let model: WatchModel
@@ -27,11 +27,11 @@ struct BodyPage: View {
         }
     }
 
-    /// Tor and the block show the live ATP, as the face does. The Load aim is the morning's.
+    /// Tor shows the live ATP, as the face does. The Load aim is the morning's.
     private func screen(_ face: BodyFace, _ hrv: HRVFace, needsUpdate: Bool) -> some View {
         VStack(spacing: 0) {
             TopRow(label: "Body")
-            // The row and the block are on screen at once. It scrolls to the readings and the last row.
+            // With a Ready today the readings are on screen at once. It scrolls to what comes after.
             ScrollView {
                 VStack(spacing: 0) {
                     HStack(spacing: 0) {
@@ -51,7 +51,7 @@ struct BodyPage: View {
                     }
                     .padding(.horizontal, Screen.side)
                     .padding(.top, 7)
-                    loadLine(face)
+                    if let aim = face.aim { aimLine(aim) }
                     // Above the block and the readings, so that it shows as the screen opens.
                     if !needsUpdate, let warning = face.warning {
                         // Ink on sun in both looks: sun text cannot be read on the Light ground.
@@ -63,13 +63,14 @@ struct BodyPage: View {
                             .padding(.horizontal, Screen.side)
                             .padding(.top, 4)
                     }
-                    block(
-                        needsUpdate ? .init(title: "Update mTOR", line: "Update mTOR on your watch.") : face.block,
-                        needsUpdate ? nil : face.band?.colour, trend: needsUpdate ? nil : face.trend,
-                        morning: needsUpdate ? nil : face.morningSays,
-                        // Already said over the block.
-                        saysAim: !needsUpdate && face.aimSays != nil)
-                        .padding(.top, 8)
+                    if !needsUpdate, let morning = face.morningSays {
+                        line(Text(morning).font(Type.sans(16, .bold)))
+                    }
+                    if let words = needsUpdate ? BodyFace.Block(title: "Update mTOR", line: "Update mTOR on your watch.")
+                        : face.screenBlock
+                    {
+                        block(words).padding(.top, 8)
+                    }
                     HStack(spacing: 6) {
                         tile("HRV", hrv.text, old: hrv.old, words: hrv.words)
                         tile(
@@ -89,31 +90,30 @@ struct BodyPage: View {
 
     private var ground: DrawingGround { look == .light ? .light : .black }
 
-    /// Sleep, ATP or Load, about 60 wide, with its name under it.
+    /// Sleep, ATP or Load, about 60 wide, with its name over it.
     private func score(_ name: String, _ words: String, @ViewBuilder drawing: () -> some View) -> some View {
         VStack(spacing: 2) {
-            drawing().frame(width: 60, height: 60)
             Text(name).font(Type.sans(14)).foregroundStyle(look.muted)
+            drawing().frame(width: 60, height: 60)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(words)
     }
 
-    /// "Load 1.2. Aim 6 to 8.", on two lines when the numbers are long.
-    @ViewBuilder
-    private func loadLine(_ face: BodyFace) -> some View {
-        let words = [
-            face.loadSays.map { Text($0).font(Type.sans(16, .bold)) },
-            face.aimSays.map { Text($0).font(Type.sans(16)) },
-        ].compactMap { $0 }
-        if let first = words.first {
-            words.dropFirst().reduce(first) { Text("\($0) \($1)") }
-                .foregroundStyle(look.text)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, Screen.side)
-                .padding(.top, 6)
-        }
+    /// "Aim 11.5 to 14.5". The Load itself is in the heart above it.
+    private func aimLine(_ aim: BodyFace.Aim) -> some View {
+        let lead = Text(aim.lead).font(Type.sans(16))
+        return line(aim.range.map { Text("\(lead) \(Text($0).font(Type.sans(16, .bold)))") } ?? lead)
+    }
+
+    /// A plain line under the drawings.
+    private func line(_ words: Text) -> some View {
+        words
+            .foregroundStyle(look.text)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Screen.side)
+            .padding(.top, 6)
     }
 
     private var askRow: some View {
@@ -135,51 +135,18 @@ struct BodyPage: View {
         .accessibilityHint("Saves Apple's Readiness score")
     }
 
-    /// In the band's colour, with its word and which way heart rate variability has gone. A plain card when there is
-    /// no Ready today. `saysAim` leaves out the line with the Load range.
-    private func block(_ words: BodyFace.Block, _ colour: Color?, trend: String?, morning: String?, saysAim: Bool)
-        -> some View
-    {
-        let title = Text(words.title).display(17).foregroundStyle(colour == nil ? look.text : .ink)
-        return VStack(alignment: .leading, spacing: 1) {
-            if let trend {
-                let trend = Text(trend).font(Type.sans(14, .bold))
-                    .foregroundStyle(colour == nil ? look.muted : .inkOnColour)
-                // Beside the word, or under it where there is no room.
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 6) {
-                        title.fixedSize()
-                        Spacer(minLength: 0)
-                        trend.fixedSize()
-                    }
-                    VStack(alignment: .leading, spacing: 1) {
-                        title
-                        trend
-                    }
-                }
-            } else {
-                title
-            }
-            if !saysAim {
-                Text(words.line).font(Type.sans(14, .medium))
-                    .foregroundStyle(colour == nil ? look.muted : .inkOnColour)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            if let morning {
-                Text(morning).font(Type.sans(14, .bold))
-                    .foregroundStyle(colour == nil ? look.text : .ink)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+    /// A plain card: what is missing, and what to do about it.
+    private func block(_ words: BodyFace.Block) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(words.title).display(17).foregroundStyle(look.text)
+            Text(words.line).font(Type.sans(14, .medium)).foregroundStyle(look.muted)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, look == .black ? 10 : 12)
         .padding(.vertical, 8)
-        .background(colour ?? look.card, in: RoundedRectangle(cornerRadius: 14))
-        .overlay {
-            if look == .light || colour == nil {
-                RoundedRectangle(cornerRadius: 14).strokeBorder(look.line, lineWidth: look.border)
-            }
-        }
+        .background(look.card, in: RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(look.line, lineWidth: look.border))
         .padding(.horizontal, Screen.side)
         .accessibilityElement(children: .combine)
     }

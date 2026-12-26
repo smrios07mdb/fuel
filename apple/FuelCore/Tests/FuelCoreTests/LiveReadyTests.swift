@@ -727,7 +727,7 @@ private func pottering(to hour: Double, bpm: Double = 66) -> [BodyDays.Beat] {
         #expect(face.readyWords == "ATP, \(number) of 100, Ease off")
     }
 
-    // The Body screen: what Tor, the block and the line over it say (`docs/body.md`, "Watch").
+    // The Body screen and the block: what Tor and the words say (`docs/body.md`, "Watch").
 
     private func face(_ body: PackBody?, _ now: LiveReady?, at hour: Double = 21) -> BodyFace {
         BodyFace(body, live: now, at: at(hour), timeZone: utc)
@@ -748,7 +748,9 @@ private func pottering(to hour: Double, bpm: Double = 66) -> [BodyDays.Beat] {
         let face = face(morning(), now)
         #expect(face.ready.text == "60" && face.band == .go && face.block.title == "Go")
         #expect(face.morningSays == "This morning 72")
-        #expect(face.aimSays == "Aim 11.5 to 14.5." && face.block.line == "Aim for Load 11.5 to 14.5")
+        #expect(face.aim == .init("Aim", "11.5 to 14.5") && face.block.line == "Aim for Load 11.5 to 14.5")
+        // The Body screen has no block for a band: Tor says it.
+        #expect(face.screenBlock == nil)
         #expect(Tor(face).state == .today(.go) && Tor(face).number == "60" && !Tor(face).flexed)
     }
 
@@ -758,16 +760,17 @@ private func pottering(to hour: Double, bpm: Double = 66) -> [BodyDays.Beat] {
         let face = face(body, now)
         #expect(face.band == .rest && face.block.title == "Rest" && Tor(face).state == .today(.rest))
         #expect(face.morningSays == "This morning 72")
-        #expect(face.aimSays == "Morning aim 11.5 to 14.5." && face.block.line == "Morning aim 11.5 to 14.5")
+        #expect(face.aim == .init("Morning aim", "11.5 to 14.5") && face.block.line == "Morning aim 11.5 to 14.5")
+        #expect(face.screenBlock == nil)
         var under = body
         under.ready?.from = nil
-        #expect(self.face(under, now).aimSays == "Morning aim under 14.5.")
+        #expect(self.face(under, now).aim == .init("Morning aim", "under 14.5"))
     }
 
     @Test func withNoLiveNumberBothShowTheMorningATP() {
         let face = face(morning(), nil)
         #expect(face.ready.text == "72" && face.band == .go && face.block.title == "Go")
-        #expect(face.morningSays == nil && face.aimSays == "Aim 11.5 to 14.5.")
+        #expect(face.morningSays == nil && face.aim == .init("Aim", "11.5 to 14.5") && face.screenBlock == nil)
         #expect(Tor(face).state == .today(.go) && Tor(face).number == "72")
     }
 
@@ -775,14 +778,14 @@ private func pottering(to hour: Double, bpm: Double = 66) -> [BodyDays.Beat] {
         // Also with a live number left over from that day.
         let face = face(morning(), live(morning(), nil), at: 45)
         #expect(face.ready.text == "72" && face.ready.old && face.band == nil && Tor(face).state == .old)
-        #expect(face.morningSays == nil && face.aimSays == nil && face.block.title == "No ATP today")
+        #expect(face.morningSays == nil && face.aim == nil && face.screenBlock?.title == "No ATP today")
     }
 
     @Test func withNoScoreThereIsNoMorningLine() {
         var body = morning()
         body.ready = nil
         for face in [face(nil, nil), face(body, live(morning(), nil))] {
-            #expect(face.ready == .unknown && face.morningSays == nil && face.aimSays == nil)
+            #expect(face.ready == .unknown && face.morningSays == nil && face.aim == nil)
             #expect(Tor(face).state == .noScore && Tor(face).number == "--")
         }
     }
