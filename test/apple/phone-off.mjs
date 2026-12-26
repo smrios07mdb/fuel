@@ -95,6 +95,8 @@ function boot(udid) {
   run('xcrun', ['simctl', 'bootstatus', udid]);
 }
 
+const state = (udid) => Object.values(JSON.parse(simctl('list', 'devices', '-j')).devices).flat()
+  .find((device) => device.udid === udid).state;
 const launch = (udid, app) => simctl('launch', udid, app);
 const close = (udid, app) => spawnSync('xcrun', ['simctl', 'terminate', udid, app]);
 /**
@@ -199,6 +201,8 @@ function markHealthConnected() {
  * `unconnected` runs on that data before Health is marked as connected.
  */
 async function installMadeUp(unconnected) {
+  // An earlier step that failed can have left the iPhone shut down, and then nothing can be installed on it.
+  if (state(phone) === 'Shutdown') boot(phone);
   close(phone, PHONE_APP);
   close(watch, WATCH_APP);
   simctl('uninstall', watch, WATCH_APP);
@@ -349,8 +353,7 @@ async function steps() {
   await step('2', 'the iPhone is shut down', async () => {
     close(watch, WATCH_APP);
     simctl('shutdown', phone);
-    const { devices } = JSON.parse(simctl('list', 'devices', '-j'));
-    must(Object.values(devices).flat().find((d) => d.udid === phone).state === 'Shutdown', 'the iPhone is still on');
+    must(state(phone) === 'Shutdown', 'the iPhone is still on');
   });
 
   await step('3', 'with the iPhone off, the watch logs a meal, a weight and a workout, with one restart', async () => {
@@ -386,7 +389,7 @@ async function steps() {
     await until('the iPhone to add them', 300, () => arrived() === entries.length);
     return {
       state: 'not tested',
-      note: 'the Simulator cannot send them, so the command put them in the iPhone’s inbox. Check on your watch: on-your-wrist.md step 7',
+      note: 'the Simulator cannot send them, so the command put them in the iPhone’s inbox. Check on your watch: on-your-wrist.md step 9, “Turn the iPhone on”',
     };
   });
 

@@ -81,7 +81,7 @@ Black and Light were both drawn.
 | Settings | `look-culture/built/watch/settings-*.png` | Matches |
 | What does Apple say?, and a part's list of words | `body/apple-words.png` | Matches. The fade at the foot shades the lower edge of the Sleep row a little |
 | Apple's score: Saved | `body/apple/watch.png` | Matches |
-| Superset, the second ask on a long rest name | `look-culture/built/watch`, `watch/superset-*.png` | Not drawn in this check |
+| Superset, the second ask on a long rest name | `look-culture/built/watch`, `watch/superset-*.png` | Not drawn in this check. Step 8 of `on-your-wrist.md` asks for both |
 
 ## Watch face
 
@@ -92,7 +92,7 @@ Black and Light were both drawn.
 | Rectangle with Tor | `tor-everywhere/built/watch-face.png` | Matches |
 | HRV, round and wide | `look-culture/watch/face-hrv*.png` | Matches the pictures. It still compares daytime readings with usual, which is its own task |
 | Kcal left, round | `watch/face-black.png`, `face-light.png` | Matches. The wide form also drew |
-| Corner forms and the one line | `body/watch-face-parts.png` | Not checked: the system draws them |
+| Corner forms and the one line | `body/watch-face-parts.png` | Not checked: the system draws them. Step 6 of `on-your-wrist.md` asks for one corner form and the one line |
 
 ## Drawn and not built
 
