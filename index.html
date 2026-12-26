@@ -25,7 +25,7 @@
   color-scheme:light;
   --page:#FBF7FF;--card:#FFFFFF;--white:#FFFFFF;--ink:#14102B;--ink-on:#2B2547;--muted:#4A4563;
   --violet:#5B2EFF;--coral:#FF6B5E;--lime:#C6F432;--aqua:#3DDBCB;--sun:#FFC736;--pink:#FF9BDD;
-  --violet-tint:#E4DAFF;--violet-deep:#4520D6;--coral-tint:#FFE3DF;--aqua-tint:#D8F8F4;--sun-tint:#FFF3CF;--pink-tint:#FFE4F5;--locked:#F1ECFF;--graph-dot:#E1D6F8;
+  --violet-tint:#E4DAFF;--press:#F1EAFF;--violet-deep:#4520D6;--coral-tint:#FFE3DF;--aqua-tint:#D8F8F4;--sun-tint:#FFF3CF;--pink-tint:#FFE4F5;--locked:#F1ECFF;--graph-dot:#E1D6F8;
   --line:2px solid var(--ink);--dash:2px dashed var(--ink);
   --r-card:20px;--r-field:14px;--r-pill:999px;
   --shadow-card:5px 5px 0 var(--ink);--shadow-btn:3px 3px 0 var(--ink);
@@ -491,7 +491,7 @@ html:has(body.resting){scroll-padding-bottom:calc(env(safe-area-inset-bottom) + 
 /* 6 px into the cell's padding on each side: room for the hands of a flexing Tor */
 .cdials{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0 -6px;text-align:center}
 .ccol{display:flex;flex-direction:column;align-items:center;min-width:0;white-space:nowrap;line-height:1.35}
-.ccol b{margin-top:6px}
+.ccol b{display:flex;align-items:center;gap:4px;margin-top:6px}
 .sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} /* only VoiceOver reads it */
 /* 320 wide: an aim with decimals is longer than its column, so it takes a second line */
 @media (max-width:359px){.ccol>span{white-space:normal;text-wrap:balance}}
@@ -520,6 +520,28 @@ html:has(body.resting){scroll-padding-bottom:calc(env(safe-area-inset-bottom) + 
 .mc p b{font-family:var(--display);font-weight:800;letter-spacing:-.02em;font-size:var(--f-sheet);line-height:1.05;font-variant-numeric:tabular-nums}
 .reads .mc .chip{display:inline-flex;align-items:center;gap:4px;min-height:26px;padding:0 6px;white-space:normal;line-height:1.2} /* 680 below usual fits one line at 390 */
 .mc .chip svg{flex:none;width:12px;height:10px;fill:var(--ink);stroke:var(--ink);stroke-width:1.5;stroke-linejoin:round}
+/* a small arrow: this opens a page (docs/today-pages.md). The whole tile, row, column or notice is the button */
+svg.go{flex:none;width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}
+.mc{position:relative;text-align:left}
+.mc .go{position:absolute;top:14px;right:10px}
+/* the name keeps clear of the arrow on its first line only, so a long second word still has the whole width */
+.mc .t>span:last-child::before{content:'';float:right;width:12px;height:1em}
+/* under 390 wide that first word needs more: the tile's sides and its icon's gap close up */
+@media (max-width:389px){.mc{padding-left:10px;padding-right:10px}.mc .t{gap:6px}.mc .t>span:last-child::before{width:10px}.mc .go{right:6px}}
+button.alert{width:100%;text-align:left}
+.tgrid .alert svg.chev{flex:none;width:18px;height:18px;margin-left:auto} /* at the right end, also where the words stop short of it */
+/* under a finger it sinks into its shadow. A row is a part of its card, so only its ground changes */
+.mc:active,button.alert:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--ink)}
+.mc:active{background:var(--press)}
+.tgrid button.row:active{background:var(--press);box-shadow:-10px 0 0 var(--press),10px 0 0 var(--press)}
+button.ccol:active{transform:translate(3px,3px)}
+/* the head of a page opened from Today, and its number */
+.pagetop h1{font-size:var(--f-sheet);line-height:1.08;overflow-wrap:anywhere}
+.pagetop>div{min-width:0}
+.pnum{display:flex;align-items:center;gap:12px}
+.pnum p{margin:0;min-width:0}
+.pnum b{font-family:var(--display);font-weight:800;letter-spacing:-.02em;font-size:var(--f-big);line-height:1.05;font-variant-numeric:tabular-nums}
+.pnum .u{font-size:var(--f-note);font-weight:500}
 .bcard{position:relative;margin-bottom:16px;padding:16px}
 .brow{display:flex;align-items:center;gap:10px;min-height:var(--row);padding:8px 0;border-top:2px solid var(--violet-tint)}
 .micro+.brow{border-top:0}
@@ -1627,7 +1649,7 @@ async function keepCopy(rec){
    with the snapshots. Publishing the site fills BUILD in (.github/workflows/site.sh). It is empty in the iPhone app,
    which keeps its data in files, so no copy is made there. The app gives its own version in window.fuelApp. OPENED is the version that
    last opened on this phone: it is written only once the copy is safe, so a copy that failed is tried again */
-const BUILD={version:'159',published:'2026-12-26T02:05:31Z'};
+const BUILD={version:'160',published:'2026-12-26T02:46:45Z'};
 const OPENED='fuel.opened', SNAP_UPDATE=5;
 const isUpdate=x=>x.k.startsWith('update-');
 const updateWhy=()=>'before the update to version '+BUILD.version;
@@ -2737,6 +2759,8 @@ const ficon=(k,bg)=>bicon(k,bg,1);
 /* gen.py's chevron, on the rows and the day arrows of Foods */
 const CHEV='<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
 const BACK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
+const GO='<svg class="go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>'; // the small one, on a tile and beside a name
+const opensWords=(page,stop='.')=>`<i class="sr">${stop} Open ${esc(page)}</i>`; // VoiceOver says what was there before, then this. stop: '' after a sentence
 const NEXT=CHEV.replace(' class="chev"','');
 /* The pieces of the biology look (docs/look.md). The wordmark: its O is the app icon's cell */
 const MARK='<span class="mark" role="img" aria-label="mTOR"><span aria-hidden="true">mT</span><svg aria-hidden="true" viewBox="0 0 32 32"><circle cx="16" cy="16" r="13" style="fill:var(--lime);stroke:var(--ink)" stroke-width="3.500"/><circle cx="16" cy="16" r="13" fill="none" style="stroke:var(--page)" stroke-width="1.800" stroke-linecap="round" stroke-dasharray="0.1 5.800"/><circle cx="18.500" cy="14.500" r="5" style="fill:var(--violet);stroke:var(--ink)" stroke-width="2.500"/></svg><span aria-hidden="true">R</span></span>';
@@ -3487,10 +3511,11 @@ function noReady(b,now,bare){ // why a day has no number. bare: the reason alone
   return bare?cap(why):(now?`No ${SCORE} today: `:`No ${SCORE} for this day: `)+why;
 }
 const TREND={up:'up',level:'level',down:'down'}; // heart rate variability over the last week
-function warningsHTML(b,now){ // readings far from usual, which Ready leaves out. It names them and says no more
+function warningsHTML(b,now,opens){ // readings far from usual, which Ready leaves out. It names them and says no more. opens: each leads to its reading's page
   const night=now?'Last night':'That night';
   const list=(b.warnings||[]).map(w=>{const d=Math.abs(w.diff),where=w.diff>0?'above':'below';
-    return notice(w.id==='wrist'?`${night} your wrist temperature was ${one(d)}\u00a0°C ${where} your usual.`:`${night} your breathing rate was ${one(d)} a minute ${where} your usual.`,'')});
+    const id=w.id==='wrist'?'wrist':'breathing',said=id==='wrist'?`${night} your wrist temperature was ${one(d)}\u00a0°C ${where} your usual.`:`${night} your breathing rate was ${one(d)} a minute ${where} your usual.`;
+    return opens?`<button class="alert" data-a="cardOpen" data-id="${id}"><span class="at">${said}</span>${CHEV}${opensWords(NUMS[id][0],'')}</button>`:notice(said,'')});
   return list.length?`<div class="status bodywarn">${list.join('')}</div>`:'';
 }
 const needsNights=b=>`${SCORE} needs ${b.nightsNeeded} nights. ${b.nights} ${b.nights===1?'is':'are'} in.`;
@@ -3567,22 +3592,27 @@ function scoreTor(b,label,line){
   return `<svg class="tor atp" data-eyes="${eyes}" viewBox="0 0 56 56" ${label?`role="img" aria-label="${label}"`:'aria-hidden="true"'}>${torShapes(none?null:r0(b.ready),none?'white':BAND[b.band]||'lime',eyes,{arms,line})}</svg>`;
 }
 // The aim under Load, with a short dash. VoiceOver says it in words. None under 7 days of Load
+const aimSaid=b=>b.loadTo==null?'':`aim ${b.loadFrom>0?b.loadFrom+' to':'under'} ${b.loadTo}`;
 function aimWords(b){
   if(b.loadTo==null)return '';
-  const from=b.loadFrom>0;
-  return `<span aria-hidden="true">aim ${from?b.loadFrom:0}–${b.loadTo}</span><span class="sr">aim ${from?b.loadFrom+' to':'under'} ${b.loadTo}</span>`;
+  return `<span aria-hidden="true">aim ${b.loadFrom>0?b.loadFrom:0}–${b.loadTo}</span><span class="sr">${aimSaid(b)}</span>`;
 }
 function cellDials(b){
-  const col=(art,name,line)=>`<div class="cdraw">${art}</div><b>${name}</b><span>${line}</span>`,trend=b.ready!=null&&TREND[b.trend];
-  const ready=col(scoreTor(b),SCORE,b.learning?'Learning':b.band?esc(b.band):'–');
-  const open=b.ok&&b.readings; // with nothing worked out there is nothing to open
+  const col=(art,name,line,opens)=>`<div class="cdraw">${art}</div><b>${name}${opens?GO:''}</b><span>${line}</span>`,trend=b.ready!=null&&TREND[b.trend];
+  const open=b.ok&&b.readings; // with nothing worked out there is no ATP to open
+  const ready=col(scoreTor(b),SCORE,b.learning?'Learning':b.band?esc(b.band):'–',open);
+  // Sleep and Load open their pages, once Apple Health is connected. A label of their own, as ATP's: the iPhone reads a
+  // button as one, and test/apple/Phone/OpenPhone.swift finds each score at the start of it
+  const door=(id,name,art,line,said)=>healthOn()?`<button class="ccol" data-a="cardOpen" data-id="${id}" aria-label="${said.filter(Boolean).join(', ')}. Open ${name}">${col(art,name,line,true)}</button>`
+    :`<div class="ccol">${col(art,name,line)}</div>`;
   const label=b.learning?`${SCORE}, learning your usual`:b.ready==null?`${SCORE}, no number`:`${SCORE} ${r0(b.ready)} percent, ${esc(b.band)}${trend?`, heart rate variability ${trend} over 7 nights`:''}`;
   const sleep=b.sleep==null?null:r0(b.sleep),load=b.load==null?null:+one(b.load); // the numbers as they show
   const aim=b.loadTo==null?null:[b.loadFrom||0,b.loadTo];
   // VoiceOver reads what it read before: Sleep's number as a percentage, which the drawing does not write
-  return `<div class="cdials"><div class="ccol">${col(bit('sleep',beanShapes(sleep),sleep==null?NONE:sleep+'%'),'Sleep',b.asleep==null?'–':hmm(Math.round(b.asleep/60))+' h')}</div>
+  const slept=b.asleep==null?'–':hmm(Math.round(b.asleep/60))+' h',sleepSaid=sleep==null?NONE:sleep+'%',loadSaid=load==null?NONE:one(load);
+  return `<div class="cdials">${door('sleep','Sleep',bit('sleep',beanShapes(sleep),sleepSaid),slept,[sleepSaid,'Sleep',slept])}
     ${open?`<button class="ccol" data-a="readyOpen" aria-label="${label}. Open ${SCORE}">${ready}</button>`:`<div class="ccol">${ready}</div>`}
-    <div class="ccol">${col(bit('heart',heartShapes(load,aim),load==null?NONE:one(load)),'Load',aimWords(b))}</div></div>`;
+    ${door('load','Load',bit('heart',heartShapes(load,aim),loadSaid),aimWords(b),[loadSaid,'Load',aimSaid(b)])}</div>`;
 }
 /* Tor on a screen with no score: proud on Day done, asleep on an empty one, hurt on the page that did not open */
 function tor(mood){
@@ -3674,21 +3704,25 @@ function trainedName(k,w){
 }
 const ours=w=>!!(w.fuel||w.sets); // done in mTOR
 const workoutName=(k,w)=>(ours(w)&&trainedName(k,w))||(w.name==='Walking'?'Walk':w.name);
+const workoutKey=(b,w)=>w.start?w.start+'|'+w.name:'#'+b.workouts.indexOf(w); // which workout a page is about
 function myDay(k,b,workout){ // sleep and each workout in time order, then today's planned one while it is not done
-  const rows=[],row=(icon,ground,name,sub,right,cls='',open='')=>{const tag=open?'button':'div';
-    return `<${tag} class="row${cls}"${open&&' '+open}>${bicon(icon,ground)}<span class="nm">${esc(name)}${sub?`<small>${sub}</small>`:''}</span>${right}</${tag}>`};
+  const rows=[],row=(icon,ground,name,sub,right,cls='',open='',end='')=>{const tag=open?'button':'div';
+    return `<${tag} class="row${cls}"${open&&' '+open}>${bicon(icon,ground)}<span class="nm">${esc(name)}${sub?`<small>${sub}</small>`:''}</span>${right}${end}</${tag}>`};
+  // a row that opens its page, once Apple Health is connected: the arrow at its right end
+  const door=(icon,ground,name,sub,right,page,attrs)=>healthOn()
+    ?row(icon,ground,name,sub,right,'',`data-a="cardOpen" ${attrs}`,CHEV+opensWords(page)):row(icon,ground,name,sub,right);
   const val=(n,unit)=>`<span class="val"><b>${n}</b> <span class="u">${unit}</span></span>`;
   const planned=k===today()&&workout&&!workout.done;
   let lifted=false;
-  if(b&&b.asleep!=null)rows.push(row('sleep','pinkt','Sleep',b.bed!=null&&b.wake!=null?span(b.bed,b.wake):'',val(hmm(Math.round(b.asleep/60)),'h')));
+  if(b&&b.asleep!=null)rows.push(door('sleep','pinkt','Sleep',b.bed!=null&&b.wake!=null?span(b.bed,b.wake):'',val(hmm(Math.round(b.asleep/60)),'h'),'Sleep','data-id="sleep"'));
   for(const w of b?[...b.workouts].sort((x,y)=>(x.start||Infinity)-(y.start||Infinity)):[]){
     const mine=ours(w),name=workoutName(k,w),icon=mine||/strength|core/i.test(w.name)?'lift':/walk|hik/i.test(w.name)?'walk':'cardio';
     if(mine&&planned&&name===workout.name)continue; // the planned row stands for it until it is done
     lifted=lifted||mine;
     const timed=w.start&&w.end,sub=mine&&w.sets?[plural(w.sets,'set'),timed&&plural(Math.round((w.end-w.start)/6e4),'minute')].filter(Boolean).join(', '):timed?span(w.start,w.end):'';
-    rows.push(row(icon,mine?'limeg':'pinkt',name,sub,val(w.load==null?'–':one(w.load),'Load')));
+    rows.push(door(icon,mine?'limeg':'pinkt',name,sub,val(w.load==null?'–':one(w.load),'Load'),name,`data-id="workout" data-w="${esc(workoutKey(b,w))}" data-name="${esc(name)}"`));
   }
-  if(workout&&workout.done&&!lifted)rows.push(row('lift','limeg',workout.name,plural(workout.ticked,'set'),'')); // not in the readings yet
+  if(workout&&workout.done&&!lifted)rows.push(door('lift','limeg',workout.name,plural(workout.ticked,'set'),'',workout.name,`data-id="workout" data-w="done" data-name="${esc(workout.name)}"`)); // not in the readings yet
   if(planned)rows.push(row('lift','whiteg',workout.name,workout.started?`${workout.did} of ${plural(workout.sets,'set')} done`:`Planned, ${plural(workout.sets,'set')}`,'<span class="chip">Not done yet</span>',' todo',workout.open));
   return rows.length?`<div class="tday"><h2>My day</h2><div class="card" id="myday">${rows.join('')}</div></div>`:'';
 }
@@ -3702,7 +3736,8 @@ function bodyRows(){
   return [...NUMS_FIRST];
 }
 const arrow=up=>`<svg aria-hidden="true" viewBox="0 0 12 10"><path d="${up?'M1 9L6 1l5 8z':'M1 1l5 8 5-8z'}"/></svg>`;
-function healthCell(n,now){
+/* a reading as its tile and its page write it. value is null with no reading */
+function reading(n,now){
   const [name,icon,unit]=NUMS[n.id];
   let value=n.value,usual=n.usual,diff=n.diff,cap=unit,show=v=>commas(v),amount=show;
   if(n.id==='weight'){
@@ -3712,11 +3747,16 @@ function healthCell(n,now){
   else if(n.id==='asleep'){show=v=>hmm(Math.round(v/60));amount=v=>v<3600?Math.round(v/60)+' min':hmm(Math.round(v/60))+' h'}
   else if(n.id==='steps'&&now)cap='so far';
   if(n.measured)cap+=' on '+shortDate(n.measured);
+  return {name,icon,value,usual,diff,cap,amount,shown:value==null?null:show(value)};
+}
+function healthCell(n,now){
+  const {name,icon,value,usual,diff,cap,amount,shown}=reading(n,now);
+  const page=n.id==='asleep'?'Sleep':name; // hours of sleep has no page of its own
   const word=value==null||diff==null?'':diff===0?'Same as usual':`${amount(Math.abs(diff))} ${diff>0?'above':'below'} usual`;
   const tone=n.tone==='good'?' lime':n.tone==='look'?' sun':'';
   const chip=value==null?'':word?`<span class="chip${tone}">${diff?arrow(diff>0):''}${word}</span>`:usual==null?'<span class="chip">No usual yet</span>':'';
-  return `<div class="mc"><div class="t">${ficon(icon,'pinkt')}<span>${name}</span></div><p><b>${value==null?NONE:show(value)}</b>${value==null?'':` <span class="u">${cap}</span>`}</p>${
-    n.daily?'<p>Apple’s value for the day</p>':''}${chip&&`<p>${chip}</p>`}</div>`;
+  return `<button class="mc" data-a="cardOpen" data-id="${n.id==='asleep'?'sleep':n.id}"><div class="t">${ficon(icon,'pinkt')}<span>${name}</span></div>${GO}<p><b>${shown??NONE}</b>${value==null?'':` <span class="u">${cap}</span>`}</p>${
+    n.daily?'<p>Apple’s value for the day</p>':''}${chip&&`<p>${chip}</p>`}${opensWords(page)}</button>`;
 }
 function healthCells(b,now){
   const list=bodyRows().map(id=>b.numbers.find(n=>n.id===id)).filter(Boolean);
@@ -3746,6 +3786,7 @@ function vToday(){
   if(ui.span&&healthOn())return vBodyWeek();
   // while an update has the readings read again these are the last scores, maybe those of a day before
   const from=b&&b.of||k,fresh=now&&from===k,any=b&&(b.ready!=null||b.sleep!=null||b.load!=null);
+  if(ui.card&&healthOn())return vCard(k,from,b&&b.ok?b:null,fresh);
   if(ui.ready&&b&&b.ok&&b.readings)return vReady(from,b,fresh);
   const nav=(n,label,sign)=>`<button class="btn round" data-a="bodyStep" data-n="${n}" aria-label="${label}">${sign}</button>`;
   const head=`<div class="top foodtop"><div><h1>${now?'Today':shortDate(k)}</h1><p>${now?niceDate(k):dayDiff(k,today())===1?'Yesterday':parseD(k).toLocaleDateString('en-US',{weekday:'long'})}</p></div><div class="datenav">${nav(-1,'Previous day',BACK)}${now?'':nav(1,'Next day',NEXT)}${gearBtn()}</div></div>${recoverNote()}`;
@@ -3758,10 +3799,39 @@ function vToday(){
   else if(!b.ok)h=cellCard({state:'failed'},k,workout)+myDay(k,null,workout)+healthCells(empty(),now)+todayLinks(b);
   else if(b.updating&&!b.readings)h=say(rereadLine(b))+rest;
   else if(b.updating&&now)h=say(rereadLine(b),any&&isNum(b.at)?`<p class="note">These are your last scores, from ${atWhen(b.at)}.</p>`:'')
-    +(any?cellCard(b,from,todayWorkout(from)):'')+(fresh?warningsHTML(b,now):'')+myDay(k,fresh?b:null,workout)+healthCells(b,fresh)+todayLinks(b);
+    +(any?cellCard(b,from,todayWorkout(from)):'')+(fresh?warningsHTML(b,now,true):'')+myDay(k,fresh?b:null,workout)+healthCells(b,fresh)+todayLinks(b);
   else if(!b.readings&&!now)h=say('No readings for this day. Apple Health has nothing from the watch for it.')+rest;
-  else h=cellCard(b,k,workout)+(b.readings?warningsHTML(b,now):'')+myDay(k,b,workout)+healthCells(b,now)+todayLinks(b);
+  else h=cellCard(b,k,workout)+(b.readings?warningsHTML(b,now,true):'')+myDay(k,b,workout)+healthCells(b,now)+todayLinks(b);
   return head+`<div class="reads tgrid broad">${h}</div>`;
+}
+/* a page opened from Today (docs/today-pages.md): the way back, the day and the page's name */
+const pageTop=(title,day,close)=>`<div class="readytop pagetop"><button class="btn round" data-a="${close}" data-back aria-label="Back to Today">${chevron(-1)}</button><div><div class="micro">${niceDate(day)}</div><h1>${esc(title)}</h1></div></div>`;
+/* The page behind a card, until it is built: its name and its number. k: the day on Today. from: the day the scores
+   are of, which is one before it while an update has the readings read again. b: that day, or null */
+function vCard(k,from,b,fresh){
+  const {id,w,name}=ui.card;
+  let title=name,day=from,icon='',value=null,unit='';
+  if(id==='sleep'){
+    title='Sleep';icon=ficon('sleep','pinkt');
+    if(b&&b.sleep!=null){value=r0(b.sleep);unit='of 100'}
+  }else if(id==='load'){
+    title='Load';
+    if(b&&b.load!=null){value=one(b.load);unit='of '+LOAD_TOP}
+  }else if(id==='workout'){
+    day=k; // My day's rows are the day on Today's
+    if(w==='done'){ // ticked in Train, and not in the readings yet
+      const t=todayWorkout(k);icon=ficon('lift','limeg');
+      if(t){value=t.ticked;unit=t.ticked===1?'set':'sets'}
+    }else{
+      const x=b&&b.workouts.find(x=>workoutKey(b,x)===w);
+      if(x){title=workoutName(k,x);icon=ficon(ours(x)||/strength|core/i.test(x.name)?'lift':/walk|hik/i.test(x.name)?'walk':'cardio',ours(x)?'limeg':'pinkt')}
+      if(x&&x.load!=null){value=one(x.load);unit='Load'}
+    }
+  }else{
+    const r=reading(b&&b.numbers.find(n=>n.id===id)||{id},fresh);
+    title=r.name;icon=ficon(r.icon,'pinkt');value=r.shown;unit=r.cap;
+  }
+  return pageTop(title,day,'cardClose')+`<div class="card bcard pnum">${icon}<p><b>${value??NONE}</b>${value==null?'':` <span class="u">${unit}</span>`}</p></div>`;
 }
 /* Ready, opened: what made it, the day's Load range and tonight's bedtime */
 const BARS={hrv:{name:'Heart rate variability',half:30,step:10,show:v=>r0(v)+' ms',end:v=>String(v)},
@@ -3799,7 +3869,7 @@ function loadCard(k,b,now){
     ${brought||where?`<p class="note">${brought}${where}</p>`:''}</div>`;
 }
 function vReady(k,b,now){
-  const d=b.readyDiff,head=`<div class="readytop"><button class="btn round" data-a="readyClose" aria-label="Back to Today">${chevron(-1)}</button><div><div class="micro">${niceDate(k)}</div><h1>${SCORE}</h1></div></div>`;
+  const d=b.readyDiff,head=`<div class="readytop"><button class="btn round" data-a="readyClose" data-back aria-label="Back to Today">${chevron(-1)}</button><div><div class="micro">${niceDate(k)}</div><h1>${SCORE}</h1></div></div>`;
   const said=b.learning?needsNights(b)
     :b.ready==null?noReady(b,now)
     :d==null?`No usual ${SCORE} yet.`:d?`${Math.abs(d)} ${d>0?'above':'below'} your usual of ${b.readyUsual}.`:`The same as your usual of ${b.readyUsual}.`;
@@ -3888,7 +3958,7 @@ function vBodyWeek(){
   charts={};chartW=chartWidth()-4; // this card has 16 of padding, not 14
   const from=r&&r.ok?r.marks[0].k:addDays(t,-back),to=r&&r.ok?r.marks.at(-1).to||r.marks.at(-1).k:t;
   const home=ui.tab==='progress'?['pgBack','Progress']:['bodyWeekClose','Today'];
-  const head=`<div class="readytop"><button class="btn round" data-a="${home[0]}" aria-label="Back to ${home[1]}">${chevron(-1)}</button><div><div class="micro">${dates(from,to)}</div><h1>${SPANS[span][1]}</h1></div></div>
+  const head=`<div class="readytop"><button class="btn round" data-a="${home[0]}"${ui.tab==='today'?' data-back':''} aria-label="Back to ${home[1]}">${chevron(-1)}</button><div><div class="micro">${dates(from,to)}</div><h1>${SPANS[span][1]}</h1></div></div>
   <div class="seg views" role="group" aria-label="How far back">${Object.entries(SPANS).map(([k,[l]])=>`<button data-a="bodySpan" data-s="${k}" class="${span===k?'on':''}" aria-pressed="${span===k}">${l}</button>`).join('')}</div>`;
   const say=(text,more='')=>`<div class="card bcard ahead"><p class="ans">${text}</p>${more}</div>`;
   if(!r)return head+say('Working out these days…');
@@ -5094,10 +5164,14 @@ async function shareFile(name,text,type){
 
 /* ---------- actions ---------- */
 const sheetOpen=()=>document.body.classList.contains('sheet');
+/* a page opened from Today starts at its top. Its way back returns to the same place on Today */
+let todayAt=0;
+function leaveToday(){todayAt=window.scrollY||0;window.scrollTo(0,0)}
+function backToToday(){render();window.scrollTo(0,todayAt)}
 /* Add on a row of the log sheet: log it, close the sheet and offer Undo */
 function addNow(name,es){const msg=savedMsg(ui.date,name+' added');closeSheet();undoable(msg,()=>day(ui.date).entries.push(...es))}
 const A={
-  tab(d){if(d.t==='today'||d.t==='foods'||d.t==='settings')ui.date=today();if(d.t==='foods'){ui.fv='today';ui.meal=null;ui.cf=false}if(d.t==='train')ui.tr=ui.focus=ui.ex=ui.set=null;if(d.t==='today'){ui.bodyDay=null;ui.ready=false}ui.tab=d.t;ui.q='';ui.sp=ui.pg=ui.span=null;window.scrollTo(0,0);render();if(d.t==='today')askBody();if(d.t==='progress')askProgress()},
+  tab(d){if(d.t==='today'||d.t==='foods'||d.t==='settings')ui.date=today();if(d.t==='foods'){ui.fv='today';ui.meal=null;ui.cf=false}if(d.t==='train')ui.tr=ui.focus=ui.ex=ui.set=null;if(d.t==='today'){ui.bodyDay=null;ui.ready=false;ui.card=null}ui.tab=d.t;ui.q='';ui.sp=ui.pg=ui.span=null;window.scrollTo(0,0);render();if(d.t==='today')askBody();if(d.t==='progress')askProgress()},
   day(d){const k=addDays(ui.date,+d.n);if(k>today())return;ui.date=k;render()},
   close(){closeSheet();render()},
   goDay(d){ui.tab='foods';ui.fv='today';ui.meal=null;ui.cf=false;ui.date=d.k;window.scrollTo(0,0);render()},
@@ -5326,11 +5400,13 @@ const A={
   bodyStep(d){const k=addDays(bodyKey(),+d.n);if(k>today())return;ui.bodyDay=k===today()?null:k;render();askBody()},
   bodyAsk(){delete bodyDays[bodyKey()];render();askBody()},
   bodyHealth(){ui.tab='settings';ui.sp='health';window.scrollTo(0,0);render();askScores()},
-  readyOpen(){const b=bodyDays[bodyKey()];if(!b||!b.ok)return;ui.ready=true;window.scrollTo(0,0);render()},
-  readyClose(){ui.ready=false;window.scrollTo(0,0);render()},
+  cardOpen(d){ui.card={id:d.id,w:d.w,name:d.name};leaveToday();render()},
+  cardClose(){ui.card=null;backToToday()},
+  readyOpen(){const b=bodyDays[bodyKey()];if(!b||!b.ok)return;ui.ready=true;leaveToday();render()},
+  readyClose(){ui.ready=false;backToToday()},
   bodyEdit(){editNumbers()},
-  bodyWeekOpen(){ui.span='week';window.scrollTo(0,0);render();askBodyWeek()},
-  bodyWeekClose(){ui.span=null;window.scrollTo(0,0);render();askBody()},
+  bodyWeekOpen(){ui.span='week';leaveToday();render();askBodyWeek()},
+  bodyWeekClose(){ui.span=null;backToToday();askBody()},
   bodySpan(d){if(!Object.hasOwn(SPANS,d.s))return;ui.span=d.s;render();askBodyWeek()},
   bodyWeekAsk(){delete bodyWeeks[ui.span];render();askBodyWeek()},
   bodyRow(d){const on=bodyRows();setBodyRows(on.includes(d.id)?on.filter(x=>x!==d.id):[...on,d.id])},
@@ -5481,6 +5557,20 @@ document.addEventListener('touchend',ev=>{
   if(ui.focus&&Math.abs(dx)>SWIPE_MIN&&Math.abs(dy)<SWIPE_DRIFT)focusStep(dx<0?1:-1);
 },{passive:true});
 document.addEventListener('touchcancel',()=>{swipe=null});
+/* a swipe from the left edge goes back from a page opened from Today, as its back button does */
+const EDGE=24;
+let edge=null;
+document.addEventListener('touchstart',ev=>{
+  const t=ev.touches.length===1&&ev.touches[0];
+  edge=t&&t.clientX<=EDGE&&ui.tab==='today'&&!sheetOpen()?{x:t.clientX,y:t.clientY}:null;
+},{passive:true});
+document.addEventListener('touchend',ev=>{
+  if(!edge)return;
+  const t=ev.changedTouches[0],dx=t.clientX-edge.x,dy=t.clientY-edge.y;edge=null;
+  const back=$('#app [data-back]');
+  if(back&&dx>SWIPE_MIN&&Math.abs(dy)<SWIPE_DRIFT)back.click();
+},{passive:true});
+document.addEventListener('touchcancel',()=>{edge=null});
 document.addEventListener('change',ev=>{
   const t=ev.target;
   if(t.id==='imp'&&t.files[0]){const file=t.files[0],rd=new FileReader();rd.onload=()=>openFile(rd.result,file);
