@@ -2685,12 +2685,29 @@ test('the HRV face parts compare with usual only for a reading taken asleep, and
   assert.match(picture, /above usual .*READ 5:40 AM/);
 });
 
+test('docs/ARCHITECTURE.md names every stored key that a fresh install does not start with', () => {
+  const fresh = openApp().run('Object.keys(seed())');
+  const later = new Set([...read('index.html').matchAll(/\bS\.([a-zA-Z]\w*)/g)].map(m => m[1]).filter(k => !fresh.includes(k)));
+  assert.ok(later.has('training'));
+  const said = read('docs/ARCHITECTURE.md').split('## Food data, as stored')[1].split('\n## ')[0];
+  for (const key of later) assert.ok(said.includes('`' + key + '`'), key);
+  assert.ok(!read('CLAUDE.md').includes("the data's shape"));
+});
+
+test('both notes name the rules the watch applies itself', () => {
+  for (const path of ['docs/ARCHITECTURE.md', 'CLAUDE.md']) {
+    const line = read(path).split('\n').find(l => l.includes('which daily target applies')) || '';
+    for (const words of ['which daily target applies', 'the order of sets in a superset', 'when a rest starts', 'in the page and in FuelCore'])
+      assert.ok(line.includes(words), `${path}: ${words}`);
+  }
+});
+
 test('a pull request that edits only a file under docs that a test reads still runs the tests', () => {
   const workflow = read('.github/workflows/test.yml');
   const used = [...(read('test/app.test.mjs') + read('test/site.test.mjs'))
     .matchAll(/(?:read\('|new URL\('\.\.\/)(docs\/[^'$]+)'/g)].map(m => m[1]);
   assert.ok(used.includes('docs/look-culture-screens.md'));
-  for (const path of used) assert.ok(workflow.includes(`\n      - ${path}\n`), path);
+  for (const path of [...used, 'CLAUDE.md']) assert.ok(workflow.includes(`\n      - ${path}\n`), path);
 });
 
 // docs/watch-flows.md: the watch workout flows that building tasks copy.
@@ -5283,6 +5300,26 @@ test('a workout from the watch brings new scores to the open screen, once it is 
   assert.deepEqual(after(workout('w4', 3)), [0, ['month'], ['with the workout']]);
   await app.tap('tab', { t: 'foods' });
   assert.deepEqual(after(meal('m1', '2030-01-01')), [0, [], []], 'no score is on Foods');
+});
+
+test('a watch workout saved only by Try again brings new scores then', async () => {
+  const watch = phoneInbox(), health = bodyPhone(), storage = bodyStorage();
+  const saved = [], lifted = () => JSON.parse(storage.getItem('fuel.v1')).training?.blocks['made-up-a'].times['0|0'] ? 'with the workout' : 'without it';
+  health.body = k => { health.asked.push(k); saved.push(lifted()); };
+  const app = openApp(storage, undefined, undefined, watch, health);
+  await loadProgram(app, PROGRAM_A);
+  await app.tap('tab', { t: 'today' });
+  health.asked.length = saved.length = 0;
+
+  const free = fillUp(storage);
+  arrive(app, watch, entryOf('w1', '2030-01-01', '12:00', 'workout', { key: { block: 'made-up-a', cycle: 0, day: 0 },
+    start: tapTime('2030-01-01', '11:00'), end: tapTime('2030-01-01', '12:00') }));
+  assert.match(app.bar(), /Not saved/);
+  await app.tap('retry');
+  assert.deepEqual(saved, [], 'no save has worked, so there is nothing new to read');
+  free();
+  await app.tap('retry');
+  assert.deepEqual(saved, ['with the workout']);
 });
 
 // BodyReads.swift needs HealthKit and UIKit, so no test here can run it. This reads what it does with a wake for new

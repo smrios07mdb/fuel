@@ -1,30 +1,11 @@
 import Foundation
 
-/// What Apple's Readiness says beside its number, for each of the three things it is made of. Nil is one
-/// he did not answer, which says nothing about what Apple showed.
+/// Under which heading Apple's Readiness lists each of the three things it is made of. Nil is one he did not answer,
+/// which says nothing about what Apple showed. `activity` is the part Apple calls Fitness.
 public struct AppleMarks: Codable, Equatable, Sendable {
     public enum Mark: String, Codable, Equatable, Sendable {
         /// `notShown` is his answer that Apple does not list it.
         case raising, lowering, notShown
-
-        /// What a tap makes of it: through the three and back to no answer.
-        public static func after(_ mark: Mark?) -> Mark? {
-            switch mark {
-            case nil: .raising
-            case .raising: .lowering
-            case .lowering: .notShown
-            case .notShown: nil
-            }
-        }
-
-        public static func word(_ mark: Mark?) -> String {
-            switch mark {
-            case nil: "Add"
-            case .raising: "Raising"
-            case .lowering: "Lowering"
-            case .notShown: "Not shown"
-            }
-        }
     }
 
     public var activity, vitals, sleep: Mark?
@@ -34,6 +15,101 @@ public struct AppleMarks: Codable, Equatable, Sendable {
     }
 
     var lowering: Int { [activity, vitals, sleep].count { $0 == .lowering } }
+}
+
+/// Apple's own word for each part. Kept as text, so that the phone keeps one it does not know (`docs/watch-sync.md`,
+/// "Apple's score").
+public struct AppleWords: Codable, Equatable, Sendable {
+    public var activity, vitals, sleep: String?
+
+    public init(activity: String? = nil, vitals: String? = nil, sleep: String? = nil) {
+        (self.activity, self.vitals, self.sleep) = (activity, vitals, sleep)
+    }
+}
+
+/// The three parts, in the order the watch asks them.
+public enum ApplePart: CaseIterable, Sendable {
+    case fitness, vitals, sleep
+
+    public struct Word: Equatable, Sendable {
+        /// What is saved, and what is read on the watch.
+        public let id, name: String
+    }
+
+    public var name: String {
+        switch self {
+        case .fitness: "Fitness"
+        case .vitals: "Vitals"
+        case .sleep: "Sleep"
+        }
+    }
+
+    /// Apple's words for it, best to worst, then Other. Which of them are assumed is in `docs/body.md`, "Apple's words".
+    public var words: [Word] {
+        let words: [(String, String)] =
+            switch self {
+            case .fitness: [("reduced", "Reduced"), ("steady", "Steady"), ("increased", "Increased")]
+            case .vitals:
+                [
+                    ("favorable", "Favorable"), ("typical", "Typical"), ("slightlyOff", "Slightly Off"),
+                    ("notablyOff", "Notably Off"),
+                ]
+            case .sleep:
+                [("veryHigh", "Very High"), ("high", "High"), ("ok", "OK"), ("low", "Low"), ("veryLow", "Very Low")]
+            }
+        return (words + [("other", "Other")]).map { Word(id: $0.0, name: $0.1) }
+    }
+}
+
+/// What he has put in for the three parts. A word and a heading are apart: neither is worked out from the other.
+public struct AppleAnswers: Equatable, Sendable {
+    public var marks = AppleMarks()
+    public var words = AppleWords()
+
+    public init() {}
+
+    public func mark(_ part: ApplePart) -> AppleMarks.Mark? { marks[keyPath: Self.path(part).mark] }
+    public func word(_ part: ApplePart) -> String? { words[keyPath: Self.path(part).word] }
+
+    /// Raising or Lowering, in one tap. The same one again takes it away.
+    public mutating func tap(_ mark: AppleMarks.Mark, of part: ApplePart) {
+        marks[keyPath: Self.path(part).mark] = self.mark(part) == mark ? nil : mark
+    }
+
+    /// The same word again takes it away. A word is of a part that Apple shows, so it ends "Not shown".
+    public mutating func pick(_ word: String, of part: ApplePart) {
+        let same = self.word(part) == word
+        words[keyPath: Self.path(part).word] = same ? nil : word
+        if !same, mark(part) == .notShown { marks[keyPath: Self.path(part).mark] = nil }
+    }
+
+    /// A part Apple does not list has no word and no heading. Again takes it back.
+    public mutating func notShown(_ part: ApplePart) {
+        let was = mark(part) == .notShown
+        marks[keyPath: Self.path(part).mark] = was ? nil : .notShown
+        if !was { words[keyPath: Self.path(part).word] = nil }
+    }
+
+    /// What the part's row says: the word, else the heading, else that there is nothing yet.
+    public func said(_ part: ApplePart) -> String {
+        if let word = word(part) { return part.words.first { $0.id == word }?.name ?? word }
+        return switch mark(part) {
+        case nil: "Add"
+        case .raising: "Raising"
+        case .lowering: "Lowering"
+        case .notShown: "Not shown"
+        }
+    }
+
+    private static func path(_ part: ApplePart) -> (
+        mark: WritableKeyPath<AppleMarks, AppleMarks.Mark?>, word: WritableKeyPath<AppleWords, String?>
+    ) {
+        switch part {
+        case .fitness: (\.activity, \.activity)
+        case .vitals: (\.vitals, \.vitals)
+        case .sleep: (\.sleep, \.sleep)
+        }
+    }
 }
 
 /// mTOR's own number at the moment one of Apple's was saved: the live ATP, the morning one, and its three parts, each
@@ -66,23 +142,28 @@ extension Entry {
 
     /// Apple's Readiness as he read it off the watch. `sleepScore` is Apple's too, asked for once a day.
     public static func apple(
-        _ score: Int, marks: AppleMarks = .init(), sleepScore: Int? = nil, ours: AppleOurs?, at date: Date = .now, timeZone: TimeZone = .current,
-        id: String = Entry.newID()
+        _ score: Int, marks: AppleMarks = .init(), words: AppleWords = .init(), sleepScore: Int? = nil, ours: AppleOurs?,
+        at date: Date = .now, timeZone: TimeZone = .current, id: String = Entry.newID()
     ) -> Entry {
         var entry = Entry(.apple, at: date, timeZone: timeZone, id: id)
         entry.score = score
         entry.marks = marks == AppleMarks() ? nil : marks
+        entry.words = words == AppleWords() ? nil : words
+        // An iPhone app from before the words would take it without them.
+        if entry.words != nil { entry.version = Entry.appleWordsVersion }
         entry.sleepScore = sleepScore
         entry.ours = ours
         return entry
     }
 
-    /// Takes one of them back. Not an `undo`, which is the page's: the page never sees Apple's scores.
+    /// Takes one of them back. Not an `undo`, which is the page's: the page never sees Apple's scores. It has the
+    /// version of what it takes back, so that no app takes the one without being able to take the other.
     public static func appleUndo(
-        _ of: String, at date: Date = .now, timeZone: TimeZone = .current, id: String = Entry.newID()
+        of score: Entry, at date: Date = .now, timeZone: TimeZone = .current, id: String = Entry.newID()
     ) -> Entry {
         var entry = Entry(.apple, at: date, timeZone: timeZone, id: id)
-        entry.of = of
+        entry.of = score.id
+        entry.version = score.version
         return entry
     }
 }
@@ -185,7 +266,7 @@ public final class AppleScores: @unchecked Sendable {
     /// Nil for the page's entries, and for one this version cannot read: both stay in the inbox.
     private static func entry(_ text: String) -> Entry? {
         guard let entry = try? JSONDecoder().decode(Entry.self, from: Data(text.utf8)), entry.format == Entry.format,
-            entry.kind == .apple, entry.version <= Entry.appleVersion,
+            entry.kind == .apple, entry.version <= Entry.appleWordsVersion,
             entry.of != nil || entry.score.map(Entry.appleScores.contains) == true,
             entry.sleepScore.map(Entry.sleepScores.contains) != false
         else { return nil }

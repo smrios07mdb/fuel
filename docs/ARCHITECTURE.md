@@ -32,9 +32,11 @@ The web page and the iPhone app do not sync. A backup file moves data between th
 
 ## One copy of the rules
 
-Food and training rules exist once, in the page. The watch is sent answers: totals, targets, saved meals and each set to do. That is the **pack** (`makePack`). The watch sends **entries** back, and the page adds them (`addEntries`). On its own the watch only adds what still waits to the pack's numbers. It never works out progression.
+Food and training rules are in the page. The watch is sent answers: totals, targets, saved meals and each set to do. That is the **pack** (`makePack`). The watch sends **entries** back, and the page adds them (`addEntries`). On its own the watch adds what still waits to the pack's numbers. It never works out progression.
 
-The body scores are different. Swift works out Sleep, ATP and Load from Apple Health (`docs/body.md`), and the watch moves ATP through the day.
+Three rules are exceptions. The watch applies them itself, in `apple/FuelCore`: which daily target applies (training or rest day), the order of sets in a superset, and when a rest starts. A change to one of them must be made in the page and in FuelCore. On rests the two differ today: the watch starts none before a superset partner or after the last set of a workout, and the page does.
+
+The body scores are another exception. Swift works out Sleep, ATP and Load from Apple Health (`docs/body.md`), and the watch moves ATP through the day.
 
 ## Where data lives
 
@@ -99,7 +101,13 @@ weights: {date: kg}
 targets: {kcal, p, c, f, mode, pp, pc, pf, goal, goalKg, trainOn?, trainKcal?}
 ```
 
-A logged entry has its own numbers, for the grams eaten. Editing a food changes past entries only if Sergio chooses that. `seed` in `index.html` lists the rest of the data.
+A logged entry has its own numbers, for the grams eaten. Editing a food changes past entries only if Sergio chooses that. `seed` in `index.html` is only what a fresh install starts with. Added later:
+
+- `training`: every program and logged set. [Training data](training-data.md) describes it, and the backup file.
+- `healthRead`: when Apple Health was last read.
+- The watch bookkeeping: `synced`, `weighed`, `replacedAt` (when older data was brought back) and `dropBefore` ([phone and watch](watch-sync.md)).
+
+The backup file holds `training`, `synced` and `weighed` of these, not the others.
 
 More: [training data and the backup file](training-data.md) · [phone and watch](watch-sync.md) · [the look](look.md) · [scores and readings](body.md).
 

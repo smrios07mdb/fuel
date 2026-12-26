@@ -32,6 +32,8 @@ on:
       - docs/cell-looks/source/heart.py
       - docs/today-pages.md
       - docs/today-pages/source/gen.py
+      - docs/ARCHITECTURE.md
+      - CLAUDE.md
   workflow_call:
 
 permissions:
