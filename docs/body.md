@@ -267,6 +267,45 @@ Once Apple Health is connected, Sergio never has to tap a button for it. "Read n
 - Two habits that fell on the same days, or on opposite ones, both show, and the lower one says which of the two it was and that either could be the reason.
 - With no line to show, it names the habit that needs the fewest more days, and how many on each side.
 
+## What moved a reading
+
+`BodyMoved.swift` in FuelCore works out the card "What moved it" of a reading's page and of the Sleep page (`docs/today-pages.md`): its title, at most three rows and the note. The page will draw it and work out none of it. No screen asks for it yet. The numbers are in `scores.json`, under `moved`.
+
+| Reading | What is looked at |
+| --- | --- |
+| Heart rate variability, resting heart rate | An easy or a hard day before, the last meal before 8 PM or later, a night under 7 hours or not |
+| Breathing rate | A hard day in the two days before |
+| Sleep | The last meal only |
+| Sleep on time | No pattern: of the last 7 nights, the two furthest under the normal range, then last night |
+| Steps, burn | No pattern: the hours that were far from their own usual |
+| Wrist temperature, VO2 max, weight, hours of sleep | Nothing. There is no card |
+
+- **A row is about the day shown.** It takes what yesterday or last night was, and holds the days like it against the others of the 30 days before. After an ordinary day there is no row for Load.
+- **The day shown is in no pattern.** One far night would otherwise be a reason for itself.
+- A hard day has a Load of 13 or more, as in the week view. An easy one is 2 or more under the usual Load.
+- **Sleep has no row for a part of itself.** The hours asleep and the bedtime are in the score, and the Load of the day before is in the hours needed.
+- A day is on neither side when it is not known: no Load, food not marked complete, or a meal with no time.
+
+**The two limits.** With three things to look at and only 30 days, chance alone makes gaps that look like reasons. So a pattern shows only when both hold:
+
+1. **8 days or more on each side** (`leastDays`). A mean of a few days moves with each of them. "What helps, what hurts" takes 5, for scores that he looks up himself. Here the card names a reason, so it takes more. More than 8 would leave out most weekly habits: two hard days a week are 8 or 9 in 30.
+2. **A gap over the reading's usual change from day to day** (`leastChanges`, 1 time). That is the mean change between one night and the next. A smaller gap is no more than any night does by itself. When good and bad nights come in rows, neighbours are alike and that change looks too small. So it is never taken as less than the mean difference between any two of the nights. For Sleep the gap is also at least 4 points.
+
+How often a page showed a pattern on 600 made-up months where nothing is related, over the four readings:
+
+| The made-up months | Pages with a false pattern |
+| --- | --- |
+| Each night on its own | under 0.1 in 100 |
+| Good and bad nights in rows (each keeps half of the one before) | 0.3 in 100 |
+| His habits in rows too | 0.9 in 100 |
+| Both in long rows (0.7 of the one before) | 3.3 in 100 |
+
+With no limits, more than half of the pages would claim something. `BodyMovedTests.swift` keeps the first three rare. The limits cannot see one thing: a reading and a habit that both drift over the same weeks look related. And a real but small effect, under one usual change, does not show.
+
+**The title** names the largest gap that pushed the way the reading went. With rows and none that did, it says "Nothing here explains it.", and at the usual "It is at your usual." With no row it says "Nothing stands out." With under 16 nights it says there are too few days. The note always says it is a pattern, not proof. Two rows that part the days the same way say so (`sameAs`), as nothing here can tell them apart.
+
+**Steps and burn** are not held against habits: the hours happened. Hours in a row on one side of their usual are one stretch. It gets a row when it alone is further from its usual than the day so far usually changes from one day to the next. An hour that is not over is left out. It names the workouts in those hours. The kcal of another app's workout is known to the page only.
+
 ## What a reading's page is given
 
 `BodyReading.swift` in FuelCore works out the page behind one health tile (`docs/today-pages.md`): the tile itself, the normal range, the marks of a week, a month and 6 months, and a title for each. The page asks with `bodyReading(id, day)` and is answered at `window.fuelBodyReading`. The page draws it (`docs/today-pages.md`, "Task 3, as built").
