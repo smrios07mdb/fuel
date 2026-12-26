@@ -186,7 +186,7 @@ The aim is a number close to Whoop's strain, on the same 0 to 21. Sergio chose t
 
 ## Where the readings are kept
 
-`HealthReader.swift` reads them, after each Apple Health read of the page and by itself in the background (see "When it reads"). `BodyDays.swift` in FuelCore makes one record a day, and `BodyStore.swift` keeps them on the phone in `Body/`, beside `fuel.json`, one file a month.
+`HealthReader.swift` reads them, after each Apple Health read of the page and by itself (see "When it reads"). `BodyDays.swift` in FuelCore makes one record a day, and `BodyStore.swift` keeps them on the phone in `Body/`, beside `fuel.json`, one file a month.
 
 - They stay out of `fuel.json`. They are a copy of what Apple Health holds, and a heart rate for each minute would make every save and backup of the log far larger. The folder is also left out of the phone's backup. A lost file is read again from Health.
 - The first read takes the last three to four months first, which is what today's scores need, and shows them. Then it goes back to the oldest reading, a month at a time, newest first. A month that cannot be read stops only the older ones. Later reads start 7 days before the last read.
@@ -211,14 +211,15 @@ Once Apple Health is connected, Sergio never has to tap a button for it. "Read n
 | Read | When | What comes in |
 | --- | --- | --- |
 | The page's | mTOR is opened, or comes back to the front | Weight, body fat, lean mass, burn and workouts. Then the body readings |
-| In the background | Apple Health has new steps or sleep, once an hour at most | The body readings only |
+| By itself | Apple Health has new steps or sleep: as they come while mTOR is open, and once an hour at most while it is closed | The body readings only |
 
 - Apple Health wakes the app, also when iOS has closed it (`HKObserverQuery` with background delivery, in `BodyReads.swift`). It needs an entitlement and no new permission. It starts after the first read that worked, and again at each launch. An empty file `health-connected` beside `fuel.json` says so.
 - iOS decides when, and does not promise a time or a read each day. It gives about half a minute. It does not wake an app that was swiped away until it is opened again. Developers report that Low Power Mode, or Background App Refresh switched off, can stop the wakes too.
 - Health and the files are closed while the phone is locked. Then nothing is read, nothing kept is changed, and no error shows. It tries again at the next unlock if the app is still running, else at the next wake, else at the next open. The app tells Health it is done every time: after three wakes with no answer, Health stops waking it.
-- One read at a time (`ReadTurns.swift`). Updates of the body readings asked for together are one. The page's read stops one under way and goes first, because someone is looking at it, and the update then goes on from the last month that was saved.
+- One read at a time (`ReadTurns.swift`). Updates of the body readings asked for together are one. New steps or sleep that come while one is under way make it go round once more, so none are read past. The page's read stops one under way and goes first, because someone is looking at it, and the update then goes on from the last month that was saved.
 - The page alone decides how weight, burn and workouts are merged, and it does not run in the background. So they come in at the next open, with no tap. That rule is not copied into Swift.
 - Scores worked out in the background reach the watch at once only if iOS kept the app in memory. If not, they go with the next open.
+- The open screen asks for its scores again after each read, and after entries from the watch are added and saved, because Load counts their sets. That is Today, the ATP line or chart on Progress, and the 30 days on Settings, Apple Health.
 - Settings, Apple Health says when it last read, the page's or the background's, whichever is later. While older days are still being read, it says which month it has gone back to.
 
 ## What Today is given
