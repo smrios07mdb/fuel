@@ -2577,9 +2577,9 @@ function packSwaps(b,v,q){
   };
   return [...(q.id!==original?[{...choice(original),original:true}]:[]),...trChoices(b,q.s,v).map(choice)];
 }
-function packSlot(b,v,q){ // the exercise in a slot, with its swaps
-  const swaps=packSwaps(b,v,q),from=(b.swapFrom||{})[trKey(v.c,v.d,q.s)];
-  return {...packExercise(b,v,q),...(q.id!==q.slot.exercise?{swapped:true}:{}),...(from&&from.to===q.id?{before:from.was}:{}),...(swaps.length?{swaps}:{})};
+function packSlot(b,v,q){ // the exercise in a slot, with its swaps, and the watch entry behind its skip
+  const swaps=packSwaps(b,v,q),k=trKey(v.c,v.d,q.s),from=(b.swapFrom||{})[k],by=(b.skipFrom||{})[k];
+  return {...packExercise(b,v,q),...(q.id!==q.slot.exercise?{swapped:true}:{}),...(from&&from.to===q.id?{before:from.was}:{}),...(q.skip&&by?{skipFrom:by}:{}),...(swaps.length?{swaps}:{})};
 }
 function packDay(b,v){
   const plan=trDay(b,v.c,v.d),k=trKey(v.c,v.d),w=b.program.warmup||{},ticks=b.generalTicks[k]||[];

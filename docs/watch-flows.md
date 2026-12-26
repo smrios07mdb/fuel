@@ -66,7 +66,8 @@ Under the sets:
 | The one he is on | "Swap" and "Skip" |
 | Another, not finished | lime "Go to this exercise", then "Swap" and "Skip" |
 | Finished | none |
-| Skipped | "Undo skip" |
+| Skipped on the watch, and that skip still stands | "Undo skip" |
+| Skipped on the iPhone, not the one he is on | lime "Go to this exercise" |
 
 **Swap.** It shows only while no working set of the exercise is done. After the first one, "Skip" takes the full width. Warm-up sets do not count. Undoing every done set brings "Swap" back.
 
