@@ -1,6 +1,6 @@
 # The page behind each card on Today
 
-This is the design. Tasks 1 to 3 of "Proposed build tasks" are built ("Task 1, as built" and "Task 3, as built" below). Sergio asked for it on Dec 24, 2026, with a screenshot of Today: "we will have to do several of these screens with fable to make them all clickable." Building starts after his yes, as the tasks at the end of this file.
+This is the design. Tasks 1 to 4 of "Proposed build tasks" are built ("Task 1, as built", "Task 3, as built" and "Task 4, as built" below). Sergio asked for it on Dec 24, 2026, with a screenshot of Today: "we will have to do several of these screens with fable to make them all clickable." Building starts after his yes, as the tasks at the end of this file.
 
 Every number, meal and workout in the pictures is made up. The made-up day is Tuesday, Jan 15, at 2:10 PM: a walk in the morning, Push day done at 1:10 PM, an easy day before it.
 
@@ -114,7 +114,6 @@ Where the pages differ from the pictures:
 - A sentence that only repeats what the picture shows is left out: "near its top" and "in its lower half" under the range, "The number at the top is the mean of these 7", and a second "Wear your watch" on a day with a card for that.
 - VO2 max and weight say the usual as the second card's title, as their chip already says above or below.
 - Sleep on time says when to be asleep, not when to be in bed: the app works out no time to be in bed by.
-- Steps and Burn say a usual full day in their second card, until task 4 draws the day.
 - With no usual yet, the card counts earlier nights, since today's is not part of a usual.
 - Steps says its usual is what was reached "by this time", not by a clock time.
 - A reading in its range says "Inside your normal range", not "Right on your usual".
@@ -122,6 +121,25 @@ Where the pages differ from the pictures:
 - With older readings but none in the last 30 days, VO2 max says that, not "No VO2 max yet".
 - Far behind on steps, the page suggests a walk without saying it closes the gap.
 - With no weigh-in on any day, "Log weight" sits in the first card, so the page stays one card.
+
+### Task 4, as built
+
+The second card of Steps and Burn is today so far as a line against a usual day, by the clock. On made-up data, drawn beside built:
+
+![Steps and burn through the day](today-pages/built/day-lines.png)
+
+![A past day, too few days, and no steps yet](today-pages/built/day-states.png)
+
+Where it differs from the pictures:
+
+- The title gives the difference with its unit: "680 steps behind a usual day at 2:10 PM."
+- "A usual full day is 11,200 steps" is left out under the chart, which says it.
+- A past day is drawn to midnight, and its title says how the day ended.
+- With fewer than 7 earlier days there is no usual line, and the title says how many are in.
+- With nothing read today, the title says what a usual day had by the last read.
+- Before 7 AM the line starts at midnight, not at 6 AM.
+- Where today's line reaches the words "usual day", they go under the chart.
+- Steps and Burn now say what their number is used for also with no reading and no usual.
 
 ## ATP: this morning and right now
 

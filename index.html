@@ -572,6 +572,9 @@ button.ccol:active{transform:translate(3px,3px)}
 .rchart circle.dot{fill:var(--pink);stroke:var(--ink);stroke-width:2}
 .rchart rect.bar{fill:var(--pink);stroke:var(--ink);stroke-width:2}
 .rchart rect.sofar{stroke-dasharray:5 4}
+.rchart .area{fill:var(--pink-tint);stroke:none}
+.rchart polyline.usual{stroke:var(--muted);stroke-width:1.5}
+.rchart text.m{fill:var(--muted)}
 .bcard{position:relative;margin-bottom:16px;padding:16px}
 .brow{display:flex;align-items:center;gap:10px;min-height:var(--row);padding:8px 0;border-top:2px solid var(--violet-tint)}
 .micro+.brow{border-top:0}
@@ -3913,21 +3916,66 @@ const rnote=t=>t?`<p class="note">${t}</p>`:'';
 const rsum=(name,value)=>`<div class="rsum"><span>${name}</span><b>${value}</b></div>`;
 const pageRow=(label,act,icon='')=>`<button class="row" ${act}>${icon}<span class="nm">${label}</span>${CHEV}</button>`;
 const newsLine=(text,act)=>`<div class="card bcard"><p class="ans">${text}</p>${act?`<button class="btn full" style="margin-top:12px" data-a="${act}">Try again</button>`:''}</div>`;
+/* steps and burn through the day against a usual day, by the clock. A line runs from 6 AM, or from midnight while the
+   day is younger than 7 AM. clock: the running total up to the last read, and a usual day to midnight */
+function dayChart(id,clock,full,now){
+  const {line,usual,upTo}=clock;
+  if(!line&&!usual)return '';
+  const W=chartW,H=170,T=26,B=H-28,from=upTo<420?0:360,unit=id==='burn'?'kcal':'steps';
+  const x=m=>(m-from)/(1440-from)*W,p=v=>v.toFixed(1);
+  const today=(line||[]).filter(a=>a.at>=from),usually=(usual||[]).map((value,h)=>({at:h*60,value})).filter(a=>a.at>=from);
+  const last=today[today.length-1],end=usually[usually.length-1];
+  const hi=Math.max(1,end?end.value:0,full||0,last?last.value:0)*1.1,y=v=>B-v/hi*(B-T);
+  const points=list=>list.map(a=>p(x(a.at))+','+p(y(a.value))).join(' ');
+  const text=(tx,ty,anchor,cls,t)=>`<text x="${p(tx)}" y="${p(ty)}" text-anchor="${anchor}" class="${cls}">${t}</text>`;
+  let body=end?`<polyline class="usual" points="${points(usually)}"/>`:'';
+  if(last)body+=`<polygon class="area" points="${points(today)} ${p(x(last.at))},${B} ${p(x(today[0].at))},${B}"/><polyline points="${points(today)}"/>`;
+  body+=`<path class="base" d="M0 ${B}H${W}"/>`;
+  // Both lines only rise, so the words above a line's end are clear of it. Where today's line or its number would cross
+  // the usual day's words at the right end, those go under the chart instead
+  const name=`usual day, ${commas(full??(end?end.value:0))}`,wide=name.length*8+4;
+  const at=m=>{const i=today.findIndex(a=>a.at>=m);if(i<1)return today[0].value;
+    const a=today[i-1],b=today[i];return a.value+(b.value-a.value)*(m-a.at)/(b.at-a.at||1)};
+  const under=!!(end&&last&&x(last.at)>W-wide&&y(last.value)-30<y(end.value)-4&&y(at(from+(W-wide)/W*(1440-from)))>y(end.value)-24);
+  if(end&&!under)body+=text(W,y(end.value)-8,'end','m o',name);
+  if(last){
+    const said=commas(last.value)+(now?' now':''),right=x(last.at)<said.length*9+10;
+    body+=`<circle class="dot" cx="${p(x(last.at))}" cy="${p(y(last.value))}" r="6"/>`
+      +text(x(last.at)+(right?10:-10),Math.max(16,y(last.value)-8),right?'start':'end','b o',said);
+  }
+  const ticks=(from?[360,720,1080,1440]:[0,360,720,1080,1440]).map(m=>
+    text(x(m),H-6,m===from?'start':m===1440?'end':'middle','m',clockMin(m%1440).replace(':00','')));
+  const label=[`${NUMS[id][0]} through the day.`,last&&`${commas(line[line.length-1].value)} ${unit} by ${now?clockMin(upTo):'midnight'}.`,
+    end&&`A usual day: ${commas(full??end.value)} ${unit}.`].filter(Boolean).join(' ');
+  return `<div class="chart rchart dchart"><svg role="img" aria-label="${esc(label)}" viewBox="0 0 ${W} ${H}">${body}${ticks.join('')}</svg></div>`
+    +(under?`<div class="legend" aria-hidden="true"><span><i class="uline"></i>${name}</span></div>`:'');
+}
+/* is today's steps or burn normal for this time of day. The number and the difference are the tile's */
+function dayCard(id,data,now){
+  const {clock}=data,n=data.now||{},{value,usual,diff}=n,full=data.full,unit=id==='burn'?'kcal':'steps';
+  const chart=clock?dayChart(id,clock,full,now):'';
+  if(full==null||usual==null)return learningCard(id,data,now,chart);
+  const by=clock&&clockMin(clock.upTo%1440),gap=diff&&`${commas(Math.abs(diff))} ${unit} ${diff>0?'ahead of':'behind'}`;
+  const title=value==null?(now&&by?`A usual day has ${SAID[id](usual)} by ${by}.`:'Your usual day, by the clock.')
+    :now?(diff?`${gap} a usual day`:'Level with a usual day')+(by?` at ${by}.`:'.')
+    :diff?`The day ended ${gap} a usual one.`:'The day ended level with a usual one.';
+  const range=data.low!=null&&data.high!=null&&`Half of ${now?'your last 30 days':'the 30 days before'} ended between ${bare(id,data.low)} and ${bare(id,data.high)}.`;
+  return rcard(value==null?'Your usual':'Against your usual',title,chart+rnote(range));
+}
 /* while there is no usual: how many readings are in, of how many it takes */
-function learningCard(id,data,now){
+function learningCard(id,data,now,chart=''){
   // these two are not taken daily, so older ones than the usual counts can be on the chart or on Progress
   const since=id==='weight'||id==='vo2max'?` from the ${now?'last 30 days':'30 days before'}`:'';
   const unit=id==='weight'?'weigh-in':id==='vo2max'?'reading':id==='steps'||id==='burn'?'day':'night',has=data.nights,need=data.nightsNeeded;
   if(need==null)return '';
   return rcard('Against your usual',`Learning your usual. ${has} of ${need} earlier ${unit}s${since} ${has===1?'is':'are'} in.`,
-    id==='weight'||id==='vo2max'?'':rnote(`Once ${need} are in, this page says whether a reading is normal for you.`));
+    chart+(id==='weight'||id==='vo2max'?'':rnote(`Once ${need} are in, this page says whether a reading is normal for you.`)));
 }
 /* is that normal for you */
 function normalCard(id,n,r,data,now){
   const said=SAID[id],{value,usual}=r,has=data.low!=null&&data.high!=null;
   const kicker=value==null?'Your usual':'Against your usual';
-  if(id==='steps'||id==='burn')return data.full==null?learningCard(id,data,now)
-    :rcard(kicker,`A usual full day is ${said(data.full)}.`,rnote(has&&`Half of your last 30 days ended between ${bare(id,data.low)} and ${bare(id,data.high)}.`));
+  if(id==='steps'||id==='burn')return dayCard(id,data,now);
   if(usual==null)return learningCard(id,data,now);
   const yours=`Your usual is ${said(usual)}.`;
   if(id==='vo2max')return rcard(kicker,yours,rnote('The mean of the readings before this one. It has no normal range.'));
@@ -4027,11 +4075,13 @@ function trendCard(id,n,r,data,now){
 function doCard(id,r,data,b,now,k){
   const {value,diff:d}=r,card=(title,lines=[],row='')=>rcard('What you can do',title,lines.filter(Boolean).map(t=>`<p class="rline">${t}</p>`).join('')+row);
   if(id==='weight'&&value==null)return card('Log your weight.',['Weigh at the same time each morning, so the days compare.'],pageRow('Log weight',`data-a="weigh" data-k="${k}"`));
-  if(value==null&&id!=='vo2max'){
-    if(!now)return '';
-    return id==='steps'||id==='burn'?card('Wear your watch through the day.')
-      :card('Wear your watch tonight.',['Charge it before bed, so it lasts the night.',id==='hrv'&&b.ready==null&&`Today has no ${SCORE} either. ${SCORE} needs this reading.`]);
-  }
+  // steps and burn say what their number is used for, also with no number and no usual
+  if(id==='steps')return card(value==null?(now?'Wear your watch through the day.':'Nothing to do.')
+      :!(now&&d<0)?'Nothing to do.':d>=-1500?'A short walk gets you back to a usual day.':'A walk would add to your day.',
+    ['Steps are in none of the three scores. A brisk walk can add to Load through heart rate.'],pageRow('Open Load','data-a="cardLink" data-id="load"'));
+  if(id==='burn')return card(value==null&&now?'Wear your watch through the day.':'Nothing to do here.',
+    ['Your kcal target on Foods uses its own, corrected figure, so it can differ from this one.'],pageRow('Open Foods','data-a="tab" data-t="foods"'));
+  if(value==null&&id!=='vo2max')return now?card('Wear your watch tonight.',['Charge it before bed, so it lasts the night.',id==='hrv'&&b.ready==null&&`Today has no ${SCORE} either. ${SCORE} needs this reading.`]):'';
   const atp=b.ok&&b.readings?pageRow(`How ${SCORE} uses this reading`,'data-a="cardReady"'):'';
   if(id==='hrv'){
     const below=data.low!=null&&value<data.low,band=now&&b.ready!=null?b.band:null;
@@ -4049,9 +4099,6 @@ function doCard(id,r,data,b,now,k){
     if(!(d<0))return card('Nothing to fix.',[same],sleep);
     return now&&t?card(`Be asleep by ${clockMin(t.bed)} tonight.`,[`That gets you the ${hmm(t.base+t.fromLoad)} you need.`,same],sleep):card(same,[],sleep);
   }
-  if(id==='steps')return card(!(now&&d<0)?'Nothing to do.':d>=-1500?'A short walk gets you back to a usual day.':'A walk would add to your day.',
-    ['Steps are in none of the three scores. A brisk walk can add to Load through heart rate.'],pageRow('Open Load','data-a="cardLink" data-id="load"'));
-  if(id==='burn')return card('Nothing to do here.',['Your kcal target on Foods uses its own, corrected figure, so it can differ from this one.'],pageRow('Open Foods','data-a="tab" data-t="foods"'));
   if(id==='vo2max')return value==null?'':card(now?'Nothing to do today.':'Nothing to do.',['Apple estimates it from an outdoor walk, run or hike with your watch.']);
   return card('Nothing to do.',['Weigh at the same time each morning, so the days compare.']);
 }
@@ -4090,7 +4137,7 @@ function vReading(k,from,fresh){
     return head+top+line+(has&&(data.week||data.month)?normalCard(id,n,r,data,fresh)+trendCard(id,n,r,data,fresh):'');
   }
   if(!has)return head+top+(data?newsLine('These days could not be worked out. Unlock the phone, then tap Try again.','readingAsk'):newsLine('Working out these days…'));
-  return head+top+normalCard(id,n,r,data,fresh)+trendCard(id,n,r,data,fresh)+(r.usual==null&&value!=null?'':doCard(id,r,data,b,fresh,k));
+  return head+top+normalCard(id,n,r,data,fresh)+trendCard(id,n,r,data,fresh)+(r.usual==null&&value!=null&&!grows?'':doCard(id,r,data,b,fresh,k));
 }
 /* Ready, opened: what made it, the day's Load range and tonight's bedtime */
 const BARS={hrv:{name:'Heart rate variability',half:30,step:10,show:v=>r0(v)+' ms',end:v=>String(v)},

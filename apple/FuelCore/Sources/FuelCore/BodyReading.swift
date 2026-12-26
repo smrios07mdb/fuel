@@ -26,6 +26,23 @@ public enum BodyReading {
         public var value: Double
     }
 
+    /// A running total at a time of day, in minutes from midnight by the clock.
+    public struct Point: Codable, Equatable, Sendable {
+        public var at: Int
+        public var value: Double
+    }
+
+    /// Steps and burn only: the day by the clock, from the hourly totals. Nothing finer is kept.
+    public struct Clock: Codable, Equatable, Sendable {
+        /// How far the day goes: the time of the last read of Health, or 1440 once it is over.
+        public var upTo: Int
+        /// The day shown, from midnight: at the end of each full hour, and last its number at `upTo`. Nil with none.
+        public var line: [Point]?
+        /// A usual day at the end of each hour, 25 values from midnight to midnight: the mean of what the days before
+        /// had by then. The last one is the usual of a full day. Nil while there are too few days.
+        public var usual: [Double]?
+    }
+
     /// The page (`index.html`) reads these exact field names. Units are those of `BodyScreen.Number`.
     public struct Reply: Codable, Equatable, Sendable {
         public var ok: Bool
@@ -41,6 +58,8 @@ public enum BodyReading {
         public var full: Double?
         /// Burn only: the day's kcal at rest and from moving, which add up to the tile's number.
         public var rest, moving: Double?
+        /// Steps and burn only.
+        public var clock: Clock?
         /// While there is no usual, how many earlier readings are in and how many it takes.
         public var nights, nightsNeeded: Int?
         /// None of the three for weight, nor for a reading with nothing in 6 months. VO2 max has no week.
@@ -133,10 +152,10 @@ public enum BodyReading {
         let window = settings.usual.days
         let recent = Array(rows.suffix(window + 1))
         let over = day < calendar.startOfDay(for: now)
+        let time = BodyScreen.asOf(day, readUntil: readUntil, now: now, calendar)
         // The very tile of Today, so that the two cannot say different things.
         let tile = BodyScreen.tiles(
-            recent, Array(records.suffix(window + 1)), log.weights, over: over,
-            asOf: BodyScreen.asOf(day, readUntil: readUntil, now: now, calendar), settings: settings
+            recent, Array(records.suffix(window + 1)), log.weights, over: over, asOf: time, settings: settings
         ).first { $0.number.id == id }!
 
         let end = rows.count - 1
@@ -149,6 +168,11 @@ public enum BodyReading {
         }
         let grows = id == "steps" || id == "burn"
         let daysSoFar = grows && !over
+        if grows {
+            reply.clock = clock(
+                Array(records.suffix(window + 1)), id: id, upTo: over ? 1440 : (time.hour ?? 0) * 60 + (time.minute ?? 0),
+                least: tile.least, hasUsual: tile.number.usual != nil)
+        }
 
         let values: [Double?]
         switch id {
@@ -255,6 +279,43 @@ public enum BodyReading {
         let full = rows.count - halfDays..<rows.count - (daysSoFar ? 1 : 0)
         reply.half = span(.half, half, thin: full.contains { values[$0] != nil })
         return reply
+    }
+
+    // MARK: By the clock
+
+    /// The running total of the last day in `records` and of a usual one among those before it. A day counts only with
+    /// its total and all its hours. `hasUsual` is false when the tile has no usual: then there is no usual line either.
+    static func clock(
+        _ records: [BodyDays.Day], id: String, upTo: Int, least: Int, hasUsual: Bool
+    ) -> Clock {
+        let steps = id == "steps"
+        func day(_ record: BodyDays.Day) -> (total: Double, hours: [Double])? {
+            guard let total = steps ? record.steps : record.burn,
+                let hours = steps ? record.stepsByHour : record.burnByHour, hours.count == 24
+            else { return nil }
+            return (total, hours)
+        }
+        var clock = Clock(upTo: upTo)
+        if let shown = records.last.flatMap(day) {
+            var points = [Point(at: 0, value: 0)]
+            var sum = 0.0
+            for hour in 0..<24 where (hour + 1) * 60 < upTo {
+                sum += shown.hours[hour]
+                // Each hour is rounded by itself, so their sum can pass the total by a little. The line never does.
+                points.append(Point(at: (hour + 1) * 60, value: min(sum, shown.total).rounded()))
+            }
+            points.append(Point(at: upTo, value: shown.total.rounded()))
+            clock.line = points
+        }
+        let before = records.dropLast().compactMap(day)
+        if hasUsual, before.count >= least {
+            clock.usual = (0...24).map { hour in
+                // A full day is its total, so that the line ends at the usual full day.
+                let reached = before.map { hour == 24 ? $0.total : $0.hours[..<hour].reduce(0, +) }
+                return (reached.reduce(0, +) / Double(reached.count)).rounded()
+            }
+        }
+        return clock
     }
 
     // MARK: The title
