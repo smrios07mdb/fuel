@@ -5108,7 +5108,9 @@ test('a reading\'s page with no number says why, and shows what there still is',
   await app.tap('cardClose');
   app.run('S.weights={}');
   const never = bodyDay(k, { numbers: bodyDay(k).numbers.map(({ id }) => ({ id })) });
-  assert.match(await openReading(app, 'weight', never), /Weight –– No weigh-in yet\. Log one to see it here\. Log weight$|Weight –– No weigh-in yet\. Log one to see it here\.$/);
+  assert.match(await openReading(app, 'weight', never), /Weight –– No weigh-in yet\. Log one to see it here\. Log weight$/);
+  assert.equal((app.screen().match(/class="card /g) || []).length, 1);
+  assert.match(app.screen(), new RegExp(`data-a="weigh" data-k="${k}"`));
   await app.tap('cardClose');
   // nothing on any day: the first card alone, with what to do
   const nothing = await openReading(app, 'wrist', never, NOTHING_IN_IT);
@@ -5117,6 +5119,33 @@ test('a reading\'s page with no number says why, and shows what there still is',
   await app.tap('cardClose');
   const vo2 = await openReading(app, 'vo2max', never, { ...NOTHING_IN_IT, count: undefined, before: undefined });
   assert.match(vo2, /VO2 max –– No VO2 max yet\. Apple estimates it from an outdoor walk, run or hike with your watch\.$/);
+});
+
+test('a VO2 max page with none in the last 30 days does not say there is none yet', async () => {
+  const { app, k } = await openBody();
+  const empty = without(k, 'vo2max');
+  empty.numbers = empty.numbers.map(n => n.id === 'vo2max' ? { id: n.id } : n);
+  const marks = [45, 46, null].map(value => ({ k, value }));
+  const said = await openReading(app, 'vo2max', empty, { ...NOTHING_IN_IT, nights: 0, nightsNeeded: 2, count: 2, before: { k, value: 46 },
+    month: { marks: [{ k, value: null }], title: 'No reading in these 30 days.' }, half: { marks, title: 'Up 1 since August.' } });
+  assert.match(said, /–– No VO2 max in the last 30 days\. /);
+  assert.match(said, /Learning your usual\. 0 of 2 earlier readings from the last 30 days are in\./);
+  assert.match(said, /Up 1 since August\. .*Readings in 6 months 2 Latest 46\.0 on/);
+  assert.doesNotMatch(said, /No VO2 max yet|before this/);
+});
+
+test('a resting heart rate from Apple\'s value for the day is not called one from sleep', async () => {
+  const { app, k } = await openBody();
+  const said = await openReading(app, 'resting', withNumber(k, 'resting', n => ({ ...n, daily: true })));
+  assert.match(said, /Apple’s value for the day Your sleep gave no steady heart rate, so this stands in for it\. Lower usually means your body has recovered\./);
+  assert.doesNotMatch(said, /while asleep/);
+});
+
+test('far behind on steps, a walk is not said to close the gap', async () => {
+  const { app, k } = await openBody();
+  const said = await openReading(app, 'steps', withNumber(k, 'steps', n => ({ ...n, value: n.usual - 6000, diff: -6000 })));
+  assert.match(said, /What you can do A walk would add to your day\./);
+  assert.doesNotMatch(said, /gets you back/);
 });
 
 test('with too few nights for a usual, the page says how many are in', async () => {
@@ -5130,7 +5159,7 @@ test('with too few nights for a usual, the page says how many are in', async () 
   await app.tap('cardClose');
   assert.match(await openReading(app, 'steps', learning, few), /Learning your usual\. 3 of 7 earlier days are in\./);
   await app.tap('cardClose');
-  assert.match(await openReading(app, 'vo2max', learning, { ...few, nights: 1, nightsNeeded: 2 }), /Learning your usual\. 1 of 2 earlier readings is in\. How it has moved/);
+  assert.match(await openReading(app, 'vo2max', learning, { ...few, nights: 1, nightsNeeded: 2 }), /Learning your usual\. 1 of 2 earlier readings from the last 30 days is in\. How it has moved/);
 });
 
 test('Week, Month and 6 months change the chart and its title', async () => {

@@ -3892,7 +3892,7 @@ const bare=(id,v)=>['breathing','wrist','vo2max','weight'].includes(id)?one(v):c
 /* what each reading is. now: the day is today. n: its tile */
 const WHAT={
   hrv:()=>'The small changes in time between heartbeats, read while you sleep. Higher usually means your body has recovered.',
-  resting:()=>'Your lowest steady heart rate while asleep. Lower usually means your body has recovered.',
+  resting:(now,n)=>(n.daily?'Your sleep gave no steady heart rate, so this stands in for it.':'Your lowest steady heart rate while asleep.')+' Lower usually means your body has recovered.',
   breathing:()=>'How many breaths you take a minute while asleep. It hardly moves, so a change either way is worth a look.',
   onTime:(now,n)=>`How close your bedtime and wake time were to your usual, as the mean of ${n.nights<7?n.nights+' of your last 7':'your last 7'} nights. 100% is right on both.`,
   steps:now=>now?'Steps today, from your watch and iPhone. The usual is what you had reached by this time on your last 30 days.':'Steps that day, from your watch and iPhone.',
@@ -3909,19 +3909,21 @@ const rsum=(name,value)=>`<div class="rsum"><span>${name}</span><b>${value}</b><
 const pageRow=(label,act,icon='')=>`<button class="row" ${act}>${icon}<span class="nm">${label}</span>${CHEV}</button>`;
 const newsLine=(text,act)=>`<div class="card bcard"><p class="ans">${text}</p>${act?`<button class="btn full" style="margin-top:12px" data-a="${act}">Try again</button>`:''}</div>`;
 /* while there is no usual: how many readings are in, of how many it takes */
-function learningCard(id,data){
+function learningCard(id,data,now){
+  // these two are not taken daily, so older ones than the usual counts can be on the chart or on Progress
+  const since=id==='weight'||id==='vo2max'?` from the ${now?'last 30 days':'30 days before'}`:'';
   const unit=id==='weight'?'weigh-in':id==='vo2max'?'reading':id==='steps'||id==='burn'?'day':'night',has=data.nights,need=data.nightsNeeded;
   if(need==null)return '';
-  return rcard('Against your usual',`Learning your usual. ${has} of ${need} earlier ${unit}s ${has===1?'is':'are'} in.`,
+  return rcard('Against your usual',`Learning your usual. ${has} of ${need} earlier ${unit}s${since} ${has===1?'is':'are'} in.`,
     id==='weight'||id==='vo2max'?'':rnote(`Once ${need} are in, this page says whether a reading is normal for you.`));
 }
 /* is that normal for you */
 function normalCard(id,n,r,data,now){
   const said=SAID[id],{value,usual}=r,has=data.low!=null&&data.high!=null;
   const kicker=value==null?'Your usual':'Against your usual';
-  if(id==='steps'||id==='burn')return data.full==null?learningCard(id,data)
+  if(id==='steps'||id==='burn')return data.full==null?learningCard(id,data,now)
     :rcard(kicker,`A usual full day is ${said(data.full)}.`,rnote(has&&`Half of your last 30 days ended between ${bare(id,data.low)} and ${bare(id,data.high)}.`));
-  if(usual==null)return learningCard(id,data);
+  if(usual==null)return learningCard(id,data,now);
   const yours=`Your usual is ${said(usual)}.`;
   if(id==='vo2max')return rcard(kicker,yours,rnote('The mean of the readings before this one. It has no normal range.'));
   if(id==='weight')return rcard(kicker,yours,rnote('The mean of your weigh-ins in the 30 days before. Neither side is good or bad.'));
@@ -4010,7 +4012,7 @@ function trendCard(id,n,r,data,now){
   const amount=v=>id==='steps'?commas(v)+' a day':SAID[id](v)+(grows?' a day':'');
   const against=(m,than)=>m.diff==null?'':m.diff===0?`, same as ${than}`:`, ${bare(id,Math.abs(m.diff))} ${m.diff>0?'above':'below'} ${than}`;
   const noun=grows||n.daily?'days':'nights',soFar=grows&&!!data.week&&data.week.marks.some(m=>m.soFar);
-  const lines=learning?[]:id==='vo2max'?[data.count!=null&&rsum('Readings in 6 months',data.count),data.before&&rsum('Latest before this',`${one(data.before.value)} on ${shortDate(data.before.k)}`)]
+  const lines=learning?[]:id==='vo2max'?[data.count!=null&&rsum('Readings in 6 months',data.count),data.before&&rsum(data.now.value==null?'Latest':'Latest before this',`${one(data.before.value)} on ${shortDate(data.before.k)}`)]
     :[data.last7&&rsum(id==='onTime'?'Last night':soFar?'Last 6 full days':`Last 7 ${noun}`,amount(data.last7.value)+against(data.last7,'usual')),
       data.last30&&rsum(`Last 30 ${noun}`,amount(data.last30.value)+against(data.last30,'the 30 before'))];
   const sums=lines.filter(Boolean).join('');
@@ -4042,7 +4044,7 @@ function doCard(id,r,data,b,now,k){
     if(!(d<0))return card('Nothing to fix.',[same],sleep);
     return now&&t?card(`Be asleep by ${clockMin(t.bed)} tonight.`,[`That gets you the ${hmm(t.base+t.fromLoad)} you need.`,same],sleep):card(same,[],sleep);
   }
-  if(id==='steps')return card(now&&d<0?'A short walk gets you back to a usual day.':'Nothing to do.',
+  if(id==='steps')return card(!(now&&d<0)?'Nothing to do.':d>=-1500?'A short walk gets you back to a usual day.':'A walk would add to your day.',
     ['Steps are in none of the three scores. A brisk walk can add to Load through heart rate.'],pageRow('Open Load','data-a="cardLink" data-id="load"'));
   if(id==='burn')return card('Nothing to do here.',['Your kcal target on Foods uses its own, corrected figure, so it can differ from this one.'],pageRow('Open Foods','data-a="tab" data-t="foods"'));
   if(id==='vo2max')return value==null?'':card(now?'Nothing to do today.':'Nothing to do.',['Apple estimates it from an outdoor walk, run or hike with your watch.']);
@@ -4051,7 +4053,7 @@ function doCard(id,r,data,b,now,k){
 /* why a day has no number, and on a reading with nothing at all what to do about it */
 function noReading(id,b,now,none){
   const when=now?'last night':'that night',steps=id==='steps'||id==='burn';
-  if(id==='vo2max')return ['No VO2 max yet.','Apple estimates it from an outdoor walk, run or hike with your watch.'];
+  if(id==='vo2max')return [none?'No VO2 max yet.':`No VO2 max in the ${now?'last 30 days':'30 days up to this one'}.`,'Apple estimates it from an outdoor walk, run or hike with your watch.'];
   if(id==='weight')return none?['No weigh-in yet.','Log one to see it here.']:[`No weigh-in ${now?'today':'that day'}.`];
   const lines=steps?[`No ${id==='burn'?'burn':'steps'} ${now?'yet today':'that day'}.`,'Apple Health has none from your watch or iPhone.']
     :[id==='onTime'?`No sleep times for ${when}.`:`No ${NUMS[id][0].toLowerCase()} ${when}.`,
@@ -4075,7 +4077,8 @@ function vReading(k,from,fresh){
   const top=`<div class="card bcard rnow"><div class="pnum">${bicon(icon,'pinkt')}<p><b>${r.shown??NONE}</b>${value==null?'':` <span class="u">${unit}</span>`}</p></div>${
     chip&&`<p>${chip}</p>`}${n.daily?'<p>Apple’s value for the day</p>':''}${
     value==null?noReading(id,b,fresh,none).map((t,i)=>`<p${i?'':' class="nm"'}><${i?'span':'b'}>${t}</${i?'span':'b'}></p>`).join(''):''}${
-    value==null&&(id==='vo2max'||id==='weight')?'':`<p class="micro">${WHAT[id](fresh,n)}</p>`}${rest}</div>`;
+    value==null&&(id==='vo2max'||id==='weight')?'':`<p class="micro">${WHAT[id](fresh,n)}</p>`}${rest}${
+    none&&id==='weight'?pageRow('Log weight',`data-a="weigh" data-k="${k}"`):''}</div>`;
   if(none)return head+top;
   if(b.updating){ // the last scores: no advice from them, and a chart only when it ends in the tile's own number
     const line=newsLine(rereadLine(b))+(b.nothing||!isNum(b.at)?'':rnote(`These are your last scores, from ${atWhen(b.at)}.`));

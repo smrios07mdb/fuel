@@ -119,6 +119,9 @@ Where the pages differ from the pictures:
 - Steps says its usual is what was reached "by this time", not by a clock time.
 - A reading in its range says "Inside your normal range", not "Right on your usual".
 - Saving now refreshes an open page, so a weigh-in logged from the Weight page shows on it at once.
+- With older readings but none in the last 30 days, VO2 max says that, not "No VO2 max yet".
+- Far behind on steps, the page suggests a walk without saying it closes the gap.
+- With no weigh-in on any day, "Log weight" sits in the first card, so the page stays one card.
 
 ## ATP: this morning and right now
 
