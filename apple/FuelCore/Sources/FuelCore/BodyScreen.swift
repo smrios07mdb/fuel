@@ -185,96 +185,27 @@ public enum BodyScreen {
         }
         (reply.trend, reply.warnings) = (row.trend, row.warnings)
 
-        /// The mean of the days before, once there are enough of them.
-        func usual(_ values: [Double], _ least: Int = settings.usual.leastNights) -> Double? {
-            values.count < least ? nil : BodyScores.mean(values)
-        }
+        reply.readyUsual = usual(rows[..<window].compactMap(\.ready), settings.usual.leastNights)?.rounded()
+        if let ready = row.ready, let usually = reply.readyUsual { reply.readyDiff = ready - usually }
+
         func past(_ reading: KeyPath<BodyScores.Row, Double?>) -> [Double] {
             rows[..<window].compactMap { $0[keyPath: reading] }
         }
-        reply.readyUsual = usual(past(\.ready))?.rounded()
-        if let ready = row.ready, let usually = reply.readyUsual { reply.readyDiff = ready - usually }
-
-        /// `up` is what more than usual means, and `down` what less means. A difference under `same` is none.
-        func number(
-            _ id: String, _ value: Double?, _ usually: Double?, step: Double, up: String? = nil, down: String? = nil,
-            same: Double = 0
-        ) -> Number {
-            // A step under 1 divides by its inverse, so that 14.1 is 14.1 and not 14.100000000000001.
-            func rounded(_ value: Double) -> Double {
-                step < 1 ? (value / step).rounded() / (1 / step).rounded() : (value / step).rounded() * step
-            }
-            var number = Number(id: id, value: value.map(rounded), usual: usually.map(rounded))
-            guard let value = number.value, let usually = number.usual else { return number }
-            var diff = rounded(value - usually)
-            if abs(diff) < same || diff == 0 { diff = 0 }
-            number.diff = diff
-            number.tone = diff > 0 ? up : diff < 0 ? down : nil
-            return number
-        }
-
-        // Steps and burn grow through the day. Until it is over, each day before counts what it had by the same time.
-        let asOf = readUntil.map { min($0, now) } ?? now
-        let time = calendar.dateComponents([.hour, .minute], from: calendar.isDate(asOf, inSameDayAs: day) ? asOf : now)
-        let hour = time.hour ?? 0
-        let part = Double(time.minute ?? 0) / 60
-        func soFar(_ total: KeyPath<BodyDays.Day, Double?>, _ hours: KeyPath<BodyDays.Day, [Double]?>) -> [Double] {
-            records[..<window].compactMap { record in
-                if over { return record[keyPath: total] }
-                guard let hours = record[keyPath: hours], hours.count == 24 else { return nil }
-                return hours[..<hour].reduce(0, +) + hours[hour] * part
-            }
-        }
-
-        let week = rows[(window - 6)...window].compactMap(\.onTime)
-        var onTime = number(
-            "onTime", row.onTime == nil ? nil : BodyScores.mean(week), usual(past(\.onTime)), step: 1, up: "good",
-            down: "look")
-        if onTime.value != nil { onTime.nights = week.count }
-
-        var wrist = number("wrist", row.wrist, usual(past(\.wrist)), step: 0.1)
-        if let diff = wrist.diff, abs(diff) > settings.warning.wristDegrees { wrist.tone = "look" }
-
-        // VO2 max and weight are not taken every day, so two readings make a usual.
-        let measured = records.lastIndex { $0.vo2max != nil }
-        var vo2max = number(
-            "vo2max", measured.flatMap { records[$0].vo2max },
-            measured.flatMap { usual(records[..<$0].compactMap(\.vo2max), 2) }, step: 0.1, up: "good", down: "look")
-        if let measured, measured != window { vo2max.measured = records[measured].k }
-        let weight = Number(
-            id: "weight", value: log.weights[row.k],
-            usual: usual(records[..<window].compactMap { log.weights[$0.k] }, 2))
-
+        reply.numbers = tiles(
+            rows, records, log.weights, over: over, asOf: asOf(day, readUntil: readUntil, now: now, calendar),
+            settings: settings
+        ).map(\.number)
         let restings = BodyScores.restingBefore(window, in: rows, days: settings.usual.days).values
-        var resting = number("resting", row.resting, usual(restings), step: 1, up: "look", down: "good")
-        resting.daily = row.restingDaily
-
-        reply.numbers = [
-            number("hrv", row.hrv, usual(past(\.hrv)), step: 1, up: "good", down: "look"),
-            resting,
-            number(
-                "breathing", row.breathing, usual(past(\.breathing)), step: 0.1, up: "look", down: "look",
-                same: settings.numbers.breathingSame),
-            number(
-                "steps", record.steps, usual(soFar(\.steps, \.stepsByHour)), step: 1, up: "good", down: "look"),
-            onTime,
-            number("burn", record.burn, usual(soFar(\.burn, \.burnByHour)), step: 1),
-            wrist,
-            vo2max,
-            weight,
-            number("asleep", row.asleep, usual(past(\.asleep)), step: 60, up: "good", down: "look"),
-        ]
 
         // The bars of Ready opened. With no Ready there is none of its usual, and the plain mean stands in.
         func bar(_ id: String, _ value: Double?, _ values: [Double]) {
             guard let value else { return }
             var bar = Part(
                 id: id, value: value, points: row.points?[id]?.rounded(), daily: id == "resting" ? row.restingDaily : nil)
-            if let usually = row.usuals?[id] ?? usual(values) {
+            if let usually = row.usuals?[id] ?? usual(values, settings.usual.leastNights) {
                 bar.usual = usually
                 if !values.isEmpty {
-                    let sorted = values.sorted()
-                    (bar.low, bar.high) = (quantile(sorted, 0.25), quantile(sorted, 0.75))
+                    (bar.low, bar.high) = middleHalf(values)
                 }
             }
             reply.parts.append(bar)
@@ -299,6 +230,121 @@ public enum BodyScreen {
             }
         }
         return reply
+    }
+
+    // MARK: One reading
+
+    /// One tile, with the earlier readings its usual is the mean of and how many of them it takes. `BodyReading` takes
+    /// the normal range of the page behind the tile from the same ones.
+    struct Tile {
+        var number: Number
+        var past: [Double]
+        var least: Int
+    }
+
+    /// The mean of the earlier readings, once there are enough of them.
+    static func usual(_ values: [Double], _ least: Int) -> Double? {
+        values.count < least ? nil : BodyScores.mean(values)
+    }
+
+    /// The normal range: from the lower to the upper quarter. `values` is not empty.
+    static func middleHalf(_ values: [Double]) -> (low: Double, high: Double) {
+        let sorted = values.sorted()
+        return (quantile(sorted, 0.25), quantile(sorted, 0.75))
+    }
+
+    /// A reading as it is shown: whole, to one decimal, or to the minute for hours of sleep. Weight stays in kg as it
+    /// is, for the page to turn into its own unit.
+    static func shown(_ value: Double, _ id: String) -> Double {
+        switch id {
+        case "weight": value
+        // Divided by ten, so that 14.1 is 14.1 and not 14.100000000000001.
+        case "breathing", "wrist", "vo2max": (value / 0.1).rounded() / 10
+        case "asleep": (value / 60).rounded() * 60
+        default: value.rounded()
+        }
+    }
+
+    /// The chip: a value against what it is set against, both as shown, and whether that is worth a look.
+    static func number(_ id: String, _ value: Double?, _ usually: Double?, _ settings: ScoreSettings) -> Number {
+        var number = Number(id: id, value: value.map { shown($0, id) }, usual: usually.map { shown($0, id) })
+        guard id != "weight", let value = number.value, let usually = number.usual else { return number }
+        var diff = shown(value - usually, id)
+        if diff == 0 || id == "breathing" && abs(diff) < settings.numbers.breathingSame { diff = 0 }
+        number.diff = diff
+        /// What more than usual means, and what less means.
+        let (up, down): (String?, String?) =
+            switch id {
+            case "hrv", "steps", "onTime", "vo2max", "asleep": ("good", "look")
+            case "resting": ("look", "good")
+            case "breathing": ("look", "look")
+            default: (nil, nil)
+            }
+        number.tone = diff > 0 ? up : diff < 0 ? down : nil
+        if id == "wrist", abs(diff) > settings.warning.wristDegrees { number.tone = "look" }
+        return number
+    }
+
+    /// The time of day that steps and burn are counted up to on a day that is not over: the last read of Health.
+    static func asOf(_ day: Date, readUntil: Date?, now: Date, _ calendar: Calendar) -> DateComponents {
+        let asOf = readUntil.map { min($0, now) } ?? now
+        return calendar.dateComponents([.hour, .minute], from: calendar.isDate(asOf, inSameDayAs: day) ? asOf : now)
+    }
+
+    /// Every tile of the last day in `rows`. `rows` and `records` are that day and the `usual.days` before it.
+    static func tiles(
+        _ rows: [BodyScores.Row], _ records: [BodyDays.Day], _ weights: [String: Double], over: Bool,
+        asOf time: DateComponents, settings: ScoreSettings
+    ) -> [Tile] {
+        let window = settings.usual.days
+        let row = rows[window]
+        let record = records[window]
+        let least = settings.usual.leastNights
+        func past(_ reading: KeyPath<BodyScores.Row, Double?>) -> [Double] {
+            rows[..<window].compactMap { $0[keyPath: reading] }
+        }
+        func tile(_ id: String, _ value: Double?, _ values: [Double], _ least: Int = least) -> Tile {
+            Tile(number: number(id, value, usual(values, least), settings), past: values, least: least)
+        }
+
+        // Steps and burn grow through the day. Until it is over, each day before counts what it had by the same time.
+        let hour = time.hour ?? 0
+        let part = Double(time.minute ?? 0) / 60
+        func soFar(_ total: KeyPath<BodyDays.Day, Double?>, _ hours: KeyPath<BodyDays.Day, [Double]?>) -> [Double] {
+            records[..<window].compactMap { record in
+                if over { return record[keyPath: total] }
+                guard let hours = record[keyPath: hours], hours.count == 24 else { return nil }
+                return hours[..<hour].reduce(0, +) + hours[hour] * part
+            }
+        }
+
+        let week = rows[(window - 6)...window].compactMap(\.onTime)
+        var onTime = tile("onTime", row.onTime == nil ? nil : BodyScores.mean(week), past(\.onTime))
+        if onTime.number.value != nil { onTime.number.nights = week.count }
+
+        // VO2 max and weight are not taken every day, so two readings make a usual.
+        let measured = records.lastIndex { $0.vo2max != nil }
+        var vo2max = tile(
+            "vo2max", measured.flatMap { records[$0].vo2max },
+            measured.map { records[..<$0].compactMap(\.vo2max) } ?? [], 2)
+        if let measured, measured != window { vo2max.number.measured = records[measured].k }
+
+        let restings = BodyScores.restingBefore(window, in: rows, days: settings.usual.days).values
+        var resting = tile("resting", row.resting, restings)
+        resting.number.daily = row.restingDaily
+
+        return [
+            tile("hrv", row.hrv, past(\.hrv)),
+            resting,
+            tile("breathing", row.breathing, past(\.breathing)),
+            tile("steps", record.steps, soFar(\.steps, \.stepsByHour)),
+            onTime,
+            tile("burn", record.burn, soFar(\.burn, \.burnByHour)),
+            tile("wrist", row.wrist, past(\.wrist)),
+            vo2max,
+            tile("weight", weights[row.k], records[..<window].compactMap { weights[$0.k] }, 2),
+            tile("asleep", row.asleep, past(\.asleep)),
+        ]
     }
 
     /// Between two values, a straight line. `sorted` is not empty.

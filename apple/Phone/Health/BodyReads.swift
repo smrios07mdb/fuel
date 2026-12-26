@@ -4,8 +4,8 @@ import OSLog
 import UIKit
 
 /// Every read of Apple Health on the phone goes through here, one at a time: the page's own, and that of the body
-/// records, after the page's and by itself in the background. Health wakes the app for new steps or sleep, once an
-/// hour at most and when iOS sees fit. The rules are in `docs/body.md`, under "When it reads".
+/// records, after the page's and by itself for new steps or sleep: with mTOR open as they come, and in the background
+/// once an hour at most and when iOS sees fit. The rules are in `docs/body.md`, under "When it reads".
 @MainActor final class BodyReads {
     static let shared = BodyReads()
     /// Posted when the body records have been read.
@@ -50,13 +50,14 @@ import UIKit
     }
 
     /// Brings the body records up to date. `done` is called once: when that has ended, or when iOS wants its time back.
-    func update(done: @escaping () -> Void = {}) {
+    /// `newReadings`: Health has just said so, and a read under way may be past them.
+    func update(newReadings: Bool = false, done: @escaping () -> Void = {}) {
         let time = Time(done: done)
         time.start { [turns] in Task { await turns.stop() } }
         Task {
             let (health, folder) = (health, folder)
             do {
-                try await turns.body {
+                try await turns.body(newReadings: newReadings) {
                     try await health.updateBody(in: folder) {
                         // Older years can take long, or fail. Today's scores do not wait for them.
                         PhoneLink.shared.refreshScores()
@@ -94,16 +95,14 @@ import UIKit
         }
     }
 
-    /// At the front the page reads by itself, at open and on return.
+    /// New steps or sleep. Also at the front: the page reads only at open and on return, and these can come between.
     private func woken(_ done: @escaping () -> Void) {
-        let app = UIApplication.shared
-        guard app.applicationState == .background else { return done() }
-        guard app.isProtectedDataAvailable else {
+        guard UIApplication.shared.isProtectedDataAvailable else {
             // Not an error, and Health must hear that the app is done all the same: after three silent wakes it stops.
             owed = true
             return done()
         }
-        update(done: done)
+        update(newReadings: true, done: done)
     }
 
     @objc private func unlocked() {

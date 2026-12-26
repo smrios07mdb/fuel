@@ -5255,6 +5255,44 @@ test('new readings on the phone bring Today up to date, and nothing of it is sav
   assert.doesNotMatch(app.localStorage.getItem('fuel.v1'), /"sleep"|"ready"|bodyDays/);
 });
 
+test('a workout from the watch brings new scores to the open screen, once it is saved', async () => {
+  const watch = phoneInbox(), health = bodyPhone(), storage = bodyStorage();
+  // what each ask found saved: the app works Load out from the file, not from the page
+  const saved = [], lifted = () => JSON.parse(storage.getItem('fuel.v1')).training?.blocks['made-up-a'].times['0|0'] ? 'with the workout' : 'without it';
+  health.body = k => { health.asked.push(k); saved.push(lifted()); };
+  health.bodyWeek = s => { health.spans.push(s); saved.push(lifted()); };
+  const app = openApp(storage, undefined, undefined, watch, health);
+  await loadProgram(app, PROGRAM_A);
+  const workout = (id, day) => entryOf(id, '2030-01-01', '12:00', 'workout', { key: { block: 'made-up-a', cycle: 0, day },
+    start: tapTime('2030-01-01', '11:00'), end: tapTime('2030-01-01', '12:00') });
+  const after = entry => {
+    health.asked.length = health.spans.length = saved.length = 0;
+    arrive(app, watch, entry);
+    return [health.asked.length, [...health.spans], [...saved]];
+  };
+
+  await app.tap('tab', { t: 'today' });
+  assert.deepEqual(after(workout('w1', 0)), [1, [], ['with the workout']]);
+  assert.deepEqual(after(workout('w1', 0)), [0, [], []], 'the same entry again changes nothing');
+  await app.tap('bodyWeekOpen');
+  assert.deepEqual(after(workout('w2', 1)), [0, ['week'], ['with the workout']]);
+  await app.tap('tab', { t: 'progress' });
+  assert.deepEqual(after(workout('w3', 2)), [0, ['half'], ['with the workout']]);
+  await app.tap('pgOpen', { p: 'score' });
+  assert.deepEqual(after(workout('w4', 3)), [0, ['month'], ['with the workout']]);
+  await app.tap('tab', { t: 'foods' });
+  assert.deepEqual(after(meal('m1', '2030-01-01')), [0, [], []], 'no score is on Foods');
+});
+
+// BodyReads.swift needs HealthKit and UIKit, so no test here can run it. This reads what it does with a wake for new
+// steps or sleep. ReadTurnsTests.swift runs what happens to a read already under way.
+test('the iPhone app reads new steps and sleep also while it is in front', () => {
+  const woken = read('apple/Phone/Health/BodyReads.swift').match(/private func woken\([\s\S]*?\n    \}\n/)[0];
+  assert.doesNotMatch(woken, /applicationState/, 'in front or behind, it reads');
+  assert.match(woken, /guard UIApplication\.shared\.isProtectedDataAvailable else \{[^}]*owed = true/, 'a locked phone owes the read');
+  assert.match(woken, /update\(newReadings: true, done: done\)/);
+});
+
 async function openWeek(week = bodyWeek) {
   const opened = await openBody();
   await opened.app.tap('bodyWeekOpen');

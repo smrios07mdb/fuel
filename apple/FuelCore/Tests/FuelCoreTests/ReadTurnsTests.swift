@@ -47,6 +47,38 @@ private actor Log {
         #expect(await log.lines.suffix(2) == ["three starts", "three ends"])
     }
 
+    @Test func newReadingsDuringAnUpdateAreReadByOneMoreRound() async throws {
+        let first = Task { try await turns.body { await log.read("body") } }
+        await log.started("body")
+        // New steps, then new sleep: one more round takes both.
+        let steps = Task { try await turns.body(newReadings: true) { await log.read("never") } }
+        let sleep = Task { try await turns.body(newReadings: true) { await log.read("never") } }
+        try await settle()
+        await log.finish("body")
+        try await settle()
+        try #require(await log.lines == ["body starts", "body ends", "body starts"])
+        await log.finish("body")
+        try await first.value
+        try await steps.value
+        try await sleep.value
+        #expect(await log.lines == ["body starts", "body ends", "body starts", "body ends"])
+    }
+
+    @Test func newReadingsBeforeAnUpdateStartsNeedNoSecondRound() async throws {
+        let page = Task { await turns.page { await log.read("page") } }
+        await log.started("page")
+        let update = Task { try await turns.body { await log.read("body") } }
+        try await settle()
+        let steps = Task { try await turns.body(newReadings: true) { await log.read("never") } }
+        try await settle()
+        await log.finish("page")
+        await log.finish("body")
+        await page.value
+        try await update.value
+        try await steps.value
+        #expect(await log.lines == ["page starts", "page ends", "body starts", "body ends"])
+    }
+
     @Test func anUpdateWaitsForThePagesRead() async throws {
         let page = Task {
             await turns.page {

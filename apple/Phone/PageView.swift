@@ -91,6 +91,8 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
         let text: String?
         /// How far back the week view of Body goes.
         let span: String?
+        /// Which health reading a page behind a tile is about.
+        let id: String?
     }
 
     private struct LastRead: Encodable {
@@ -182,6 +184,10 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
             guard let span = call.span else { return #"{"ok":false}"# }
             readBodyWeek(span)
             return #"{"ok":true}"#
+        case "bodyReading":
+            guard let id = call.id, let day = call.day else { return #"{"ok":false}"# }
+            readBodyReading(id, day: day)
+            return #"{"ok":true}"#
         case "appleScores":
             guard let summary = try? link.apple.summary(), let reply = try? JSONEncoder().encode(AppleSaved(saved: summary))
             else { return #"{"ok":false}"# }
@@ -244,6 +250,18 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
                 (try? BodyScreen.reply(folder: folder, day: day, calendar: HealthDays.calendar())) ?? .failed(day)
             }.value
             await tell("fuelBody", reply)
+        }
+    }
+
+    /// One health reading of a day, over a week, a month and 6 months.
+    private func readBodyReading(_ id: String, day: String) {
+        Task {
+            let folder = folder
+            let reply = await Task.detached {
+                (try? BodyReading.reply(folder: folder, id: id, day: day, calendar: HealthDays.calendar()))
+                    ?? .failed(id, day)
+            }.value
+            await tell("fuelBodyReading", reply)
         }
     }
 
