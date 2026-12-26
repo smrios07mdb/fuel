@@ -16,8 +16,6 @@ struct AppleScreen: View {
     @State private var answers = AppleAnswers()
     /// The part whose list is open.
     @State private var picking: ApplePart?
-    /// The one that was open last, to come back to its row.
-    @State private var picked: ApplePart?
     /// Apple's sleep score, by the same rule. A tap gives it the crown.
     @State private var sleepCrown = 80.0
     @State private var sleepTurned = false
@@ -54,32 +52,28 @@ struct AppleScreen: View {
     }
 
     private var entry: some View {
-        // With more than the three parts above Save, the foot fades to say so. It fits them whole.
-        let fade: CGFloat = first || model.watch?.lastAppleScore != nil ? 14 : 0
+        // The sleep score or Undo is always under the three parts, so the foot fades to say there is more. At the top
+        // of the list the fade is all under the Sleep row, in both looks.
+        let fade: CGFloat = 6
         return VStack(spacing: 0) {
             AppleBack(name: "Body", action: close)
                 // The part that can be tapped reaches a little over the box, which takes no taps.
                 .padding(.bottom, -12)
                 .zIndex(1)
-            ScrollViewReader { reader in
-                ScrollView {
-                    VStack(spacing: 3) {
-                        box
-                        ForEach(ApplePart.allCases, id: \.self) { part in row(part) }
-                        if first { sleepField }
-                        if let last = model.watch?.lastAppleScore { undoTile(last) }
-                    }
-                    .padding(.horizontal, Screen.side)
-                    // What is under the fold goes out under Save.
-                    .padding(.bottom, fade)
+            // Back from a list it is built anew, at the top: the number and the three rows all show there.
+            ScrollView {
+                VStack(spacing: 3) {
+                    box
+                    ForEach(ApplePart.allCases, id: \.self) { part in row(part) }
+                    if first { sleepField }
+                    if let last = model.watch?.lastAppleScore { undoTile(last) }
                 }
-                .scrollBounceBehavior(.basedOnSize)
-                .fadedFoot(fade)
-                // Back from a list: at the row it was opened from.
-                .onAppear {
-                    if let picked { reader.scrollTo(picked, anchor: .center) }
-                }
+                .padding(.horizontal, Screen.side)
+                // What is under the fold goes out under Save.
+                .padding(.bottom, fade)
             }
+            .scrollBounceBehavior(.basedOnSize)
+            .fadedFoot(fade)
             // Always in reach, so that a log without the parts is the crown and Save.
             Button("Save", action: save)
                 .buttonStyle(PillStyle(fill: turned ? .lime : nil))
@@ -143,7 +137,7 @@ struct AppleScreen: View {
         let both: String = [said, heading].compactMap(\.self).joined(separator: ", ")
         let spoken: String = answers.word(part) != nil ? both : set ? said : "Not set"
         return Button {
-            (picked, picking) = (part, part)
+            picking = part
         } label: {
             HStack(spacing: 5) {
                 Text(part.name).font(Type.sans(14))
@@ -159,14 +153,13 @@ struct AppleScreen: View {
             .lineLimit(1)
             .padding(.horizontal, 12)
             .frame(maxWidth: .infinity)
-            // Low enough that the three are on the screen with the number and Save.
-            .frame(height: 38)
+            // Low enough that the three are on the screen with the number and Save, with the fade under them.
+            .frame(height: 36)
             .background(fill ?? look.card, in: shape)
             .overlay(shape.strokeBorder(edge(false), lineWidth: width(false)))
             .contentShape(shape)
         }
         .buttonStyle(.plain)
-        .id(part)
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel("\(part.name), optional")

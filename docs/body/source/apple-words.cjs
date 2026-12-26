@@ -32,13 +32,21 @@ function draw(name) {
       t('Apple says', 14, 500, light ? ON : k.muted) + '<span style="flex:1"></span>'
       + `<span style="font:800 32px/40px 'Bricolage';color:${light ? INK : k.text};letter-spacing:-0.02em">7</span>` + t('of 10', 14, 500, light ? ON : k.muted))
     + at(light ? 175 : 173, light ? 10 : 9, 6, 22, `background:${light ? INK : LIME};border-radius:2px`));
-  const row = (y, part, said, fill, set, arrow) => at(13, y, 185, 38, card(fill || k.card, k.line, light ? 2 : 1, 14) + flex + 'padding:0 11px;gap:5px',
+  const row = (y, part, said, fill, set, arrow) => at(13, y, 185, 36, card(fill || k.card, k.line, light ? 2 : 1, 14) + flex + 'padding:0 11px;gap:5px',
     t(part, 14, 400, fill ? ON : k.muted) + '<span style="flex:1"></span>' + t(said, 14, set ? 700 : 400, fill ? INK : set ? k.text : k.muted)
     + (arrow ? t(arrow, 15, 700, INK) : ''));
   const pill = (y, words, fill) => at(13, y, 185, 44,
     card(fill, light ? INK : fill, light ? 2 : 0, 22) + flex + `justify-content:center;box-shadow:2px 2px 0 ${k.shadow}`, t(words, 15, 700, INK));
-  const main = box + row(81, 'Fitness', 'Steady', LIME, true, '↑') + row(122, 'Vitals', 'Favorable', LIME, true, '↑')
-    + row(163, 'Sleep', 'Add', null, false) + back('Body') + pill(203, 'Save', LIME);
+  // The list, from 32 down to Save, which stands higher in Light. It is at its top: the first log of a day, so the
+  // sleep score follows the Sleep row, and the last 6 points fade it out.
+  const save = 257 - (light ? 12 : 10) - 44;
+  const score = at(13, 198, 185, 46, card(k.card, k.line, light ? 2 : 1, 18) + 'display:flex;flex-direction:column;align-items:center;justify-content:center',
+    t('Sleep score', 14, 400, k.muted) + t('Add', 14, 400, k.muted));
+  const rows = box + row(81, 'Fitness', 'Steady', LIME, true, '↑') + row(120, 'Vitals', 'Favorable', LIME, true, '↑')
+    + row(159, 'Sleep', 'Add', null, false) + score;
+  const fade = `-webkit-mask-image:linear-gradient(#000 calc(100% - 6px),transparent)`;
+  const main = at(0, 32, 211, save - 32, `overflow:hidden;${fade}`, at(0, -32, 211, 257, '', rows))
+    + back('Body') + pill(save, 'Save', LIME);
 
   // Sleep's list, from the top, with OK and its heading picked.
   const line = (y, x, w, words, picked, fill, centre) => at(x, y, w, 44,

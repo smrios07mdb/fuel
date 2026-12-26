@@ -2744,6 +2744,34 @@ test('each watch face part opens its own page, whatever its place', () => {
   });
 });
 
+// The screen for Apple's score, on the one watch size there is (docs/watch-look.md). No test here can run Swift, so
+// these read its sizes.
+const appleScreen = read('apple/Watch/Body/AppleScreen.swift');
+
+test('on the watch the Sleep row sits whole above the fade at the foot of the list', () => {
+  const of = (text, re) => Number(text.match(re)[1]);
+  const screen = of(read('docs/watch-look.md'), /The screen is 211 by (\d+) points/);
+  const [, black, light] = read('apple/Watch/Look/Parts.swift')
+    .match(/func foot\(_ look: Look\) -> CGFloat \{ look == \.black \? (\d+) : (\d+) \}/);
+  // The way back is this high, and the list starts a little up under it.
+  const back = of(appleScreen, /\.frame\(height: (\d+), alignment: \.top\)/);
+  const over = of(appleScreen, /\.padding\(\.bottom, -(\d+)\)/);
+  const save = of(read('apple/Watch/Look/Parts.swift'), /struct PillStyle[\s\S]*?\.frame\(height: (\d+)\)/);
+  const box = of(appleScreen, /private var box[\s\S]*?\.frame\(height: (\d+)\)/);
+  const row = of(appleScreen, /private func row[\s\S]*?\.frame\(height: (\d+)\)/);
+  const gap = of(appleScreen, /VStack\(spacing: (\d+)\) \{\s*box\n/);
+  const fade = of(appleScreen, /let fade: CGFloat = (\d+)\n/); // one number: the sleep score or Undo is always below
+  assert.ok(fade > 0);
+  for (const foot of [black, light]) {
+    const list = screen - Number(foot) - save - (back - over);
+    assert.ok(box + 3 * (gap + row) <= list - fade, `foot ${foot}: the Sleep row ends above the fade`);
+  }
+});
+
+test('back from a list of Apple\'s words the watch shows the number and the rows, not scrolled away', () => {
+  assert.doesNotMatch(appleScreen, /scrollTo|ScrollViewReader|scrollPosition|defaultScrollAnchor/);
+});
+
 test('docs/watch-flows.md gives Skip warm-up a place now that More is gone', () => {
   assert.match(flowsSection('What this replaces'), /\| More,.*Skip warm-up.*sit in the opened exercise/);
   assert.match(flows, /While he is on a warm-up set, the opened current exercise has "Skip warm-up"/);
