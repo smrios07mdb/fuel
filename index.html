@@ -3587,25 +3587,27 @@ function scoreTor(b,label,line){
   return `<svg class="tor atp" data-eyes="${eyes}" viewBox="0 0 56 56" ${label?`role="img" aria-label="${label}"`:'aria-hidden="true"'}>${torShapes(none?null:r0(b.ready),none?'white':BAND[b.band]||'lime',eyes,{arms,line})}</svg>`;
 }
 // The aim under Load, with a short dash. VoiceOver says it in words. None under 7 days of Load
+const aimSaid=b=>b.loadTo==null?'':`aim ${b.loadFrom>0?b.loadFrom+' to':'under'} ${b.loadTo}`;
 function aimWords(b){
   if(b.loadTo==null)return '';
-  const from=b.loadFrom>0;
-  return `<span aria-hidden="true">aim ${from?b.loadFrom:0}–${b.loadTo}</span><span class="sr">aim ${from?b.loadFrom+' to':'under'} ${b.loadTo}</span>`;
+  return `<span aria-hidden="true">aim ${b.loadFrom>0?b.loadFrom:0}–${b.loadTo}</span><span class="sr">${aimSaid(b)}</span>`;
 }
 function cellDials(b){
   const col=(art,name,line,opens)=>`<div class="cdraw">${art}</div><b>${name}${opens?GO:''}</b><span>${line}</span>`,trend=b.ready!=null&&TREND[b.trend];
   const open=b.ok&&b.readings; // with nothing worked out there is no ATP to open
   const ready=col(scoreTor(b),SCORE,b.learning?'Learning':b.band?esc(b.band):'–',open);
-  // Sleep and Load open their pages, once Apple Health is connected
-  const door=(id,name,art,line)=>healthOn()?`<button class="ccol" data-a="cardOpen" data-id="${id}">${col(art,name,line,true)}${opensWords(name)}</button>`
+  // Sleep and Load open their pages, once Apple Health is connected. A label of their own, as ATP's: the iPhone reads a
+  // button as one, and test/apple/Phone/OpenPhone.swift finds each score at the start of it
+  const door=(id,name,art,line,said)=>healthOn()?`<button class="ccol" data-a="cardOpen" data-id="${id}" aria-label="${said.filter(Boolean).join(', ')}. Open ${name}">${col(art,name,line,true)}</button>`
     :`<div class="ccol">${col(art,name,line)}</div>`;
   const label=b.learning?`${SCORE}, learning your usual`:b.ready==null?`${SCORE}, no number`:`${SCORE} ${r0(b.ready)} percent, ${esc(b.band)}${trend?`, heart rate variability ${trend} over 7 nights`:''}`;
   const sleep=b.sleep==null?null:r0(b.sleep),load=b.load==null?null:+one(b.load); // the numbers as they show
   const aim=b.loadTo==null?null:[b.loadFrom||0,b.loadTo];
   // VoiceOver reads what it read before: Sleep's number as a percentage, which the drawing does not write
-  return `<div class="cdials">${door('sleep','Sleep',bit('sleep',beanShapes(sleep),sleep==null?NONE:sleep+'%'),b.asleep==null?'–':hmm(Math.round(b.asleep/60))+' h')}
+  const slept=b.asleep==null?'–':hmm(Math.round(b.asleep/60))+' h',sleepSaid=sleep==null?NONE:sleep+'%',loadSaid=load==null?NONE:one(load);
+  return `<div class="cdials">${door('sleep','Sleep',bit('sleep',beanShapes(sleep),sleepSaid),slept,[sleepSaid,'Sleep',slept])}
     ${open?`<button class="ccol" data-a="readyOpen" aria-label="${label}. Open ${SCORE}">${ready}</button>`:`<div class="ccol">${ready}</div>`}
-    ${door('load','Load',bit('heart',heartShapes(load,aim),load==null?NONE:one(load)),aimWords(b))}</div>`;
+    ${door('load','Load',bit('heart',heartShapes(load,aim),loadSaid),aimWords(b),[loadSaid,'Load',aimSaid(b)])}</div>`;
 }
 /* Tor on a screen with no score: proud on Day done, asleep on an empty one, hurt on the page that did not open */
 function tor(mood){

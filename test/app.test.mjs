@@ -4836,7 +4836,12 @@ test('Today shows the three drawings, one message with one button, My day and si
   const name = firstDay(app), seen = words(app.screen());
   assert.match(seen, /^Today [A-Z][a-z]{2}, [A-Z][a-z]{2} \d+/);
   assert.deepEqual(drawings(app), [['84%', '84'], ['12.6', '12.6']], 'what VoiceOver says, and what is drawn');
-  assert.match(seen, new RegExp(`Sleep 7:42 h \\. Open Sleep ATP Go Load aim 11\\.5–14\\.5 aim 11\\.5 to 14\\.5 \\. Open Load ATP is 72\\. ${name} fits\\. That is 9 above your usual\\. Start workout`));
+  // a button is read as one, and the check that opens the iPhone app looks for each score at its start
+  assert.deepEqual([...app.screen().matchAll(/data-id="(?:sleep|load)" aria-label="([^"]+)"/g)].map(m => m[1]),
+    ['84%, Sleep, 7:42 h. Open Sleep', '12.6, Load, aim 11.5 to 14.5. Open Load']);
+  const steps = read('test/apple/Phone/OpenPhone.swift');
+  assert.ok(steps.includes('sleep + "%, Sleep"') && steps.includes('load + ", Load"'));
+  assert.match(seen, new RegExp(`Sleep 7:42 h ATP Go Load aim 11\\.5–14\\.5 aim 11\\.5 to 14\\.5 ATP is 72\\. ${name} fits\\. That is 9 above your usual\\. Start workout`));
   assert.match(seen, new RegExp(`My day Sleep 11:05 PM to 6:47 AM 7:42 h \\. Open Sleep Walk 7:30 to 8:05 AM 3\\.4 Load \\. Open Walk Strength training 18 sets, 70 minutes 11\\.2 Load \\. Open Strength training ${name} Planned, \\d+ sets Not done yet Health today Edit`));
   assert.match(seen, new RegExp('This week Day by day How ATP is worked out$'));
   assert.doesNotMatch(seen, /kcal left|protein left|Test stew|Breakfast|Lunch/);
@@ -5116,7 +5121,7 @@ test('with no readings yet, Today stays and says to wear the watch', async () =>
   const seen = words(app.screen());
   assert.match(seen, /^Today .*No readings yet today\. Wear your watch to bed and through the day\./);
   assert.deepEqual(drawings(app), [['––', '--'], ['––', '--']]);
-  assert.match(seen, /Sleep – \. Open Sleep ATP – Load \. Open Load No readings yet today\..* Start workout My day .* Planned, \d+ sets Not done yet Health today Edit Heart rate variability –– \. Open Heart rate variability/);
+  assert.match(seen, /Sleep – ATP – Load No readings yet today\..* Start workout My day .* Planned, \d+ sets Not done yet Health today Edit Heart rate variability –– \. Open Heart rate variability/);
   assert.doesNotMatch(app.screen().split('class="cells"')[1].split('This week')[0], /class="chip/);
   assert.doesNotMatch(app.screen(), /ATP is worked out|data-a="readyOpen"/);
   assert.equal(app.run('ui.tab'), 'today');
