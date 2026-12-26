@@ -364,6 +364,18 @@ The title of a week or a month is the first that fits: no Load in it; no usual y
 - **Kcal** is not worked out here. The page shows Apple Health's figure, and only for another app's workout.
 - The numbers are in `scores.json` under `workoutPage`.
 
+## What the Sleep page is given
+
+`BodySleep.swift` in FuelCore works out the Sleep page (`docs/today-pages.md`, "Task 5, as built"). The page asks with `bodySleep(day)` and is answered at `window.fuelBodySleep`. The parts and the hours needed come from the code that works out the score (`BodyScores`), so the rule is written once.
+
+- **Points.** Each part's share of the score is a whole number out of a whole number. Each is rounded down, and the points left go to the parts that lost most by that. So the points add up to the score shown, and the "of" numbers to 100. A part with no value gives its weight to the others.
+- **The page shows parts only when they are of the score Today shows.** Otherwise they would not add up to it.
+- **The need** is in whole minutes that add up: where it starts, what short nights added and what the Load of the day before added. The limit is named when the night reached it.
+- **Stages** are given only when what recorded the night tells them apart. Time asleep that was not told apart is shown as its own stage from one minute up.
+- **Hours asleep** have a week, a month and 6 months of marks, as a reading does. Their titles count the nights under where the need starts.
+- **The last 7 and 30 days** are of the score, set as on a reading's page.
+- **After an update**, the page follows Today, as a reading's page does, and gives no advice.
+
 ## Apple's score beside ours
 
 Apple's Readiness runs from 0 to 10, and apps cannot read it. So Sergio copies it from Apple's app now and then, in a few seconds on the watch, and the numbers of the live ATP are later fitted to it. He asked for this on Dec 24, 2026: no screenshots. mTOR never reminds him.

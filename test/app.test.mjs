@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import * as atp from '../apple/why-atp.mjs';
-import { atpDays, bodyDay, bodyHalf, bodyMonth, bodyReading, bodyWeek, bodyWorkout, emptyDay, habits, learningDay, liveRecord } from './browser/made-up-body.mjs';
+import { atpDays, bodyDay, bodyHalf, bodyMonth, bodyReading, bodySleep, bodyWeek, bodyWorkout, emptyDay, habits, learningDay, liveRecord, sleepDay } from './browser/made-up-body.mjs';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const html = read('index.html');
@@ -4772,8 +4772,9 @@ test('the list to write holds the food, the typed weight and the finished workou
 
 // Today in the iPhone app. The app works the day out and the page draws it; the test is the app. Made up.
 const bodyPhone = () => {
-  const phone = { asked: [], spans: [], readings: [], loads: [], workouts: [], read() {}, write() {}, scores() {}, body: k => phone.asked.push(k), bodyWeek: s => phone.spans.push(s),
-    bodyReading: (id, k) => phone.readings.push(id + ' ' + k), bodyLoad: k => phone.loads.push(k), bodyWorkout: (k, start, name) => phone.workouts.push([k, start, name]) };
+  const phone = { asked: [], spans: [], readings: [], loads: [], workouts: [], sleeps: [], read() {}, write() {}, scores() {}, body: k => phone.asked.push(k), bodyWeek: s => phone.spans.push(s),
+    bodyReading: (id, k) => phone.readings.push(id + ' ' + k), bodyLoad: k => phone.loads.push(k), bodyWorkout: (k, start, name) => phone.workouts.push([k, start, name]),
+    bodySleep: k => phone.sleeps.push(k) };
   return phone;
 };
 const bodyStorage = () => {
@@ -5039,7 +5040,7 @@ test('every card on Today opens a page with the day, its name and its number, an
   const { app, k } = await openBody();
   assert.deepEqual(doors(app), ['sleep', 'load', 'sleep', 'workout', 'workout', 'hrv', 'resting', 'breathing', 'onTime', 'steps', 'burn']);
   const day = app.run(`niceDate('${k}')`);
-  for (const [id, says] of [['sleep', 'Sleep 84 of 100'], ['load', 'Load Load is how hard your heart worked today, 0 to 21.'], ['hrv', 'Heart rate variability 62 ms'],
+  for (const [id, says] of [['sleep', 'Sleep Sleep says how well last night covered what your body needed, 0 to 100.'], ['load', 'Load Load is how hard your heart worked today, 0 to 21.'], ['hrv', 'Heart rate variability 62 ms'],
     ['resting', 'Resting heart rate 51 bpm'], ['breathing', 'Breathing rate 14.1 breaths a minute'], ['onTime', 'Sleep on time 78 %'],
     ['steps', 'Steps 8,420 steps so far'], ['burn', 'Burn 2,710 kcal so far'], ['wrist', 'Wrist temperature 34.6 °C'], ['vo2max', 'VO2 max 46.2 ml/kg/min'],
     ['weight', 'Weight 179.9 lb']]) {
@@ -5129,7 +5130,7 @@ test('a reading\'s page says what it is now, whether that is normal, how it move
   assert.doesNotMatch(await page('vo2max'), / Week /);
   assert.doesNotMatch(await page('wrist'), /uses this reading/);
   await app.tap('cardOpen', { id: 'sleep' });
-  assert.equal(shellOf(app), `${app.run(`niceDate('${k}')`)} Sleep 84 of 100`);
+  assert.match(shellOf(app), / Sleep Sleep says how well last night covered what your body needed, 0 to 100\./);
 });
 
 test('what to do keeps to the day\'s ATP, and a past day is given no advice for today', async () => {
@@ -5296,6 +5297,130 @@ test('while the answer is on its way, after a failure and during an update, the 
   app.context.window.fuelBody(JSON.stringify(bodyDay(k, { updating: true, at: Date.now() })));
   app.context.window.fuelBodyReading(JSON.stringify({ ok: true, id: 'hrv', k, now: bodyDay(k).numbers[0], updating: true }));
   assert.match(words(app.screen()), /62 ms 4 above usual .*Updating your readings after the update\. Keep mTOR open\. These are your last scores, from today at [^.]+\.$/);
+});
+
+// docs/today-pages.md, task 5: the Sleep page
+// Opens the Sleep page on the day shown, and answers it as the app would. `more` changes the answer.
+const openSleep = async (day = sleepDay, more) => {
+  const { app, k, phone } = await openBody(day);
+  await app.tap('cardOpen', { id: 'sleep' });
+  assert.equal(phone.sleeps.at(-1), k);
+  app.context.window.fuelBodySleep(JSON.stringify(bodySleep(k, day(k), more)));
+  return { app, k, phone, said: words(app.screen()) };
+};
+const cards = app => [...app.screen().matchAll(/<div class="card bcard"><div class="micro">([^<]*)<\/div><h2>([^<]*)<\/h2>/g)].map(m => [m[1], m[2]]);
+
+test('the Sleep page of a full night: the parts that add up, the night, the need, the nights and the bedtime', async () => {
+  const { app, said } = await openSleep();
+  assert.match(said, /Sleep says how well last night covered what your body needed, 0 to 100\. 6:48 asleep\. You needed 8:00\. 3 above your usual of 81\. Normal for you is 76 to 88\./);
+  assert.deepEqual(cards(app), [
+    ['What made 84', 'Hours cost the most: 1:12 short.'], ['Last night', '11:20 PM to 7:09 AM, awake for 1:01 of it.'],
+    ['Why you needed 8:00', '3 short nights added 15 minutes.'.replace('3', 'Three')],
+    ['How it has moved', 'Under 7:45 asleep on each of the last 7 nights.'], ['What you can do', 'Be asleep by 10:45 PM tonight.'],
+  ]);
+  assert.match(said, /Hours 51 of 60 points Hours asleep against the hours you needed\. On time 16 of 20 points Bed 11:20 PM and up 7:09 AM\. Usual: 10:50 PM and 6:45 AM\. Asleep in bed 17 of 20 points In bed for 7:49\./);
+  assert.match(said, /Deep 1:02 h Core 3:50 h REM 1:56 h Awake 1:01 h Stages show when your watch recorded them\. They are not in the score\./);
+  assert.match(said, /Where it starts 7:45 Short nights, the last three \+0:15 Yesterday’s Load, 6\.8, under usual \+0:00 Needed last night 8:00/);
+  assert.match(said, /7:45, where your need starts Sleep, last 7 nights 80, 1 below usual Sleep, last 30 nights 81, 2 above the 30 before/);
+  assert.match(said, /That gives you the 8:00 you need before your usual 6:45 AM wake\. The same bedtime every night also lifts On time\.$/);
+  assert.doesNotMatch(app.screen(), /btn pri/); // no lime button
+});
+
+test('the points of the Sleep page are the Sleep of Today, or they are not shown', async () => {
+  const { app, k } = await openSleep();
+  app.context.window.fuelBody(JSON.stringify(sleepDay(k, { sleep: 79 })));
+  assert.match(words(app.screen()), /Working out this night…$/);
+  app.context.window.fuelBodySleep(JSON.stringify(bodySleep(k, sleepDay(k, { sleep: 79 }), { parts: [{ id: 'hours', points: 47, of: 60 }, { id: 'onTime', points: 15, of: 20 }, { id: 'inBed', points: 17, of: 20 }] })));
+  assert.deepEqual(cards(app)[0], ['What made 79', 'Hours cost the most: 1:12 short.']);
+});
+
+test('a night without stages has no card for them, and before 3 nights On time is not counted', async () => {
+  const { app, said } = await openSleep(sleepDay, { stages: undefined });
+  assert.doesNotMatch(said, /Stages|REM|Last night [0-9]/);
+  assert.equal(cards(app)[1][0], 'Why you needed 8:00');
+  const early = await openSleep(sleepDay, { parts: [{ id: 'hours', points: 63, of: 75 }, { id: 'inBed', points: 21, of: 25 }], onTimeNeeded: 3, usualBed: undefined, usual: undefined, low: undefined, high: undefined, nights: 2, nightsNeeded: 7 });
+  assert.match(early.said, /Learning your usual\. 2 of 7 earlier nights are in\./);
+  assert.match(early.said, /Hours 63 of 75 points .* On time Not counted yet It needs 3 nights before this one\. The other two parts carry its points\. Asleep in bed 21 of 25 points/);
+});
+
+test('the title of the points names the part that cost the most', async () => {
+  const title = async parts => cards((await openSleep(sleepDay, { parts })).app)[0][1];
+  const points = (hours, onTime, inBed) => [{ id: 'hours', points: hours, of: 60 }, { id: 'onTime', points: onTime, of: 20 }, { id: 'inBed', points: inBed, of: 20 }];
+  assert.equal(await title(points(58, 14, 12)), 'Time awake in bed cost the most: 1:01.');
+  assert.equal(await title(points(58, 8, 18)), 'On time cost the most: bed 30 minutes late.');
+  assert.equal(await title(points(58, 18, 18)), 'Hours and On time and Asleep in bed cost the most: 2 points each.');
+  assert.equal(await title(points(60, 20, 20)), 'Full points in all three.');
+});
+
+test('no night: two dashes, why, the nights before and what to do', async () => {
+  const none = k => sleepDay(k, { sleep: undefined, asleep: undefined, bed: undefined, wake: undefined, ready: undefined, band: undefined });
+  const { app, said } = await openSleep(none);
+  assert.match(app.screen(), />--<\/text>/);
+  assert.match(said, /0 to 100\. No sleep was recorded last night\. How it has moved/);
+  assert.deepEqual(cards(app), [['How it has moved', 'No night to add. The six nights before are below.'], ['What you can do', 'Wear your watch tonight.']]);
+  assert.match(said, /Charge it before bed, so it lasts the night\. Today has no Sleep score and no ATP\. Both need the night\. Be asleep by 10:45 PM for the 8:00 you need\.$/);
+  // with no night on any day the page is its first card
+  const never = await openSleep(none, { week: undefined, month: undefined, half: undefined, last7: undefined, last30: undefined });
+  assert.deepEqual(cards(never.app), []);
+  assert.match(never.said, /No sleep was recorded last night\. Wear your watch to bed\.$/);
+});
+
+test('a day that is over speaks of that night and gives no bedtime', async () => {
+  const { app, k, phone } = await openBody(sleepDay);
+  await app.tap('bodyStep', { n: -1 });
+  const before = app.run('bodyKey()');
+  app.context.window.fuelBody(JSON.stringify(sleepDay(before, { tonight: undefined })));
+  await app.tap('cardOpen', { id: 'sleep' });
+  assert.equal(phone.sleeps.at(-1), before);
+  app.context.window.fuelBodySleep(JSON.stringify(bodySleep(before, sleepDay(before))));
+  const said = words(app.screen());
+  assert.match(said, /how well that night covered/);
+  assert.deepEqual(cards(app).map(c => c[0]), ['What made 84', 'That night', 'Why you needed 8:00', 'How it has moved', 'What you can do']);
+  assert.match(said, /The Load the day before, 6\.8, under usual \+0:00 Needed that night 8:00/);
+  assert.match(said, /A steady bedtime lifts On time\.$/);
+  assert.doesNotMatch(said, /tonight/);
+});
+
+test('while the Sleep answer is on its way, after a failure and during an update, the page says so', async () => {
+  const { app, k, phone } = await openBody(sleepDay);
+  await app.tap('cardOpen', { id: 'sleep' });
+  assert.match(words(app.screen()), /6:48 asleep\. Working out this night…$/);
+  app.context.window.fuelBodySleep(JSON.stringify({ ok: false, k }));
+  assert.match(words(app.screen()), /This night could not be worked out\. Unlock the phone, then tap Try again\. Try again$/);
+  phone.sleeps.length = 0;
+  await app.tap('readingAsk');
+  assert.deepEqual(phone.sleeps, [k]);
+  // new readings on the phone ask for the page again, as for Today
+  phone.sleeps.length = 0;
+  app.context.window.fuelScoresChanged(true);
+  assert.deepEqual(phone.sleeps, [k]);
+  app.context.window.fuelBodySleep('not an answer');
+  assert.match(words(app.screen()), /Working out this night…$/);
+  app.context.window.fuelBody(JSON.stringify(sleepDay(k, { updating: true, at: Date.now() })));
+  app.context.window.fuelBodySleep(JSON.stringify(bodySleep(k, sleepDay(k), { updating: true })));
+  const said = words(app.screen());
+  assert.match(said, /Updating your readings after the update\. Keep mTOR open\. These are your last scores, from today at/);
+  assert.doesNotMatch(said, /What you can do/);
+});
+
+test('Sleep opens from hours of sleep and from its bar on ATP, and goes back there', async () => {
+  const storage = bodyStorage();
+  storage.setItem('fuel.body.rows', '["asleep"]');
+  const { app, k, phone } = await openBody(sleepDay, storage);
+  await app.tap('cardOpen', { id: 'sleep' });
+  await app.tap('cardClose');
+  await app.tap('readyOpen');
+  assert.match(app.screen(), /<button class="why" data-a="cardLink" data-id="sleep">[\s\S]*?Open Sleep</);
+  phone.sleeps.length = 0;
+  await app.tap('cardLink', { id: 'sleep' });
+  assert.deepEqual(phone.sleeps, [k]);
+  assert.match(app.screen(), /<h1>Sleep<\/h1>/);
+  assert.match(app.screen(), /data-a="cardClose" data-back aria-label="Back to ATP"/);
+  await app.tap('cardClose');
+  assert.match(app.screen(), /<h1>ATP<\/h1>/);
+  assert.match(app.screen(), /data-a="readyClose" data-back aria-label="Back to Today"/);
+  await app.tap('readyClose');
+  assert.match(app.screen(), /class="cell"/);
 });
 
 test('the notice of a reading far from usual opens that reading, and only on Today', async () => {
