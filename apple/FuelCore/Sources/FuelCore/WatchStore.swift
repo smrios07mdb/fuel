@@ -215,21 +215,26 @@ public final class WatchStore {
         let slot = Entry.Key(block: block, cycle: workout.cycle, day: workout.day, slot: exercise.slot)
         let undone = undone
         if waiting.contains(where: { $0.kind == .skip && $0.key == slot && undone[$0.id] == nil }) { return true }
-        return exercise.skipped && !takenBack.contains { $0.kind == .skip && $0.key == slot }
+        return exercise.skipped
+            && !takenBack.contains {
+                $0.kind == .skip && $0.key == slot && (exercise.skipFrom == nil || exercise.skipFrom == $0.id)
+            }
     }
 
-    /// The workout the pack names as next, passed over only when the entries here finish it. Which one is
-    /// next is the page's rule, so it is not worked out again.
+    /// The workout the pack names as next, passed over only when it is done: saved here or on the phone's word, or
+    /// every set ticked or skipped. Which one is next is the page's rule, so it is not worked out again.
     public var nextWorkout: Pack.Workout? {
         guard let program = pack?.program else { return nil }
         let days = program.days.map(slotted)
         let undone = undone
         let mine = waiting.filter { undone[$0.id] == nil }
         func isOpen(_ workout: Pack.Workout) -> Bool {
-            let finished = mine.contains {
-                $0.kind == .workout && $0.key?.block == program.block && $0.key?.cycle == workout.cycle
-                    && $0.key?.day == workout.day
-            }
+            let finished =
+                workout.saved == true
+                || mine.contains {
+                    $0.kind == .workout && $0.key?.block == program.block && $0.key?.cycle == workout.cycle
+                        && $0.key?.day == workout.day
+                }
             return !finished
                 && workout.exercises.contains {
                     !skipped($0, in: workout) && done($0, in: workout).count < $0.sets

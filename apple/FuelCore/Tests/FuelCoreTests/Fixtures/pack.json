@@ -411,7 +411,7 @@
       "rest": 90,
       "step": null,
       "superset": "pair",
-      "skipped": false,
+      "skipped": true,
       "cue": "",
       "note": "",
       "last": "",
@@ -429,7 +429,8 @@
         "done": false
        }
       ],
-      "warmups": []
+      "warmups": [],
+      "skipFrom": "n2"
      }
     ]
    },
@@ -493,7 +494,8 @@
  },
  "added": [
   "a1",
-  "n1"
+  "n1",
+  "n2"
  ],
  "dropBefore": 0
 }

@@ -572,6 +572,9 @@ button.ccol:active{transform:translate(3px,3px)}
 .rchart circle.dot{fill:var(--pink);stroke:var(--ink);stroke-width:2}
 .rchart rect.bar{fill:var(--pink);stroke:var(--ink);stroke-width:2}
 .rchart rect.sofar{stroke-dasharray:5 4}
+.rchart .area{fill:var(--pink-tint);stroke:none}
+.rchart polyline.usual{stroke:var(--muted);stroke-width:1.5}
+.rchart text.m{fill:var(--muted)}
 .rchart rect.over,.legend i.over{fill:var(--coral);background:var(--coral)}
 /* the Load page: the heart and the aim on the violet cell, the day by the hour, and each workout's share */
 .loadhero{display:flex;align-items:center;gap:18px;margin-bottom:16px}
@@ -582,8 +585,6 @@ button.ccol:active{transform:translate(3px,3px)}
 .loadhero p:first-child{margin-top:0}
 .daycurve rect.aim{fill:var(--lime);stroke:none;opacity:.55}
 .legend i.aimkey{background:var(--lime)}
-.daycurve path.area{fill:var(--pink-tint)}
-.daycurve polyline.usual{stroke:var(--muted);stroke-width:1.5}
 .stage{display:flex;height:22px;margin-top:12px;background:var(--card);border:var(--line);border-radius:10px;overflow:hidden}
 .stage i{display:block;flex:none;border-right:var(--line)}
 .stage i.lime,.sw.lime{background:var(--lime)}
@@ -1493,7 +1494,7 @@ function writeSet(){ // {from, off}. null until Health is connected
   return w;
 }
 const atHour=(k,h)=>parseD(k).setHours(h,0,0,0);
-/* a workout on the phone is finished when every set is ticked or skipped, or 4 hours after its last tick. One the watch
+/* a workout on the phone is finished when it is done (trDone), or 4 hours after its last tick. One the watch
    wrote to Health is left to the watch. No calories: mTOR does not know them */
 function doneWorkouts(from){
   const out=[];
@@ -1503,7 +1504,7 @@ function doneWorkouts(from){
     const[c,d]=key.split('|').map(Number);
     if(!b.sets.some(x=>x.done&&x.at&&x.cycle===c&&x.day===d))continue; // brought in from an old tracker, not ticked here
     const cycle=b.program.cycles[c],plan=cycle&&b.program.plans[cycle.plan][d];
-    if(Date.now()-t.end<=SAME_WORKOUT&&!(plan&&trDone(trSlots(b,c,d))))continue;
+    if(Date.now()-t.end<=SAME_WORKOUT&&!(plan&&trDone(b,c,d)))continue;
     out.push({id:'workout.'+id+'.'+c+'.'+d,kind:'workout',day:k,at:t.start,name:plan?plan.name:'Workout',start:t.start,end:t.end});
   }
   return out;
@@ -1856,7 +1857,7 @@ function okTraining(t){
   const warmSet=x=>isObj(x)&&[x.cycle,x.day,x.slot,x.set].every(isIndex)&&isKey(x.exercise)&&orNull(isNum)(x.weight)&&orNull(isNum)(x.reps)
     &&isBool(x.done)&&[x.at,x.weightAt,x.repsAt].every(n=>opt(n,isNum))&&opt(x.from,o=>isObj(o)&&Object.values(o).every(isId));
   const block=b=>isObj(b)&&okProgram(b.program)&&opt(b.cycle,isIndex)&&opt(b.sets,a=>list(a,set))&&opt(b.unfit,a=>list(a,unfit))
-    &&opt(b.times,o=>keyed(o,v=>isObj(v)&&isNum(v.start)&&isNum(v.end),day))&&opt(b.cuts,o=>keyed(o,isCount,slot))&&opt(b.cutFor,o=>keyed(o,isKey,slot))&&opt(b.skips,o=>keyed(o,isBool,slot))&&opt(b.skipFrom,o=>keyed(o,isId,slot))&&opt(b.swaps,o=>keyed(o,isKey,slot))&&opt(b.swapFrom,o=>keyed(o,v=>isObj(v)&&isKey(v.was)&&isKey(v.to),slot))
+    &&opt(b.times,o=>keyed(o,v=>isObj(v)&&isNum(v.start)&&isNum(v.end),day))&&opt(b.cuts,o=>keyed(o,isCount,slot))&&opt(b.cutFor,o=>keyed(o,isKey,slot))&&opt(b.skips,o=>keyed(o,isBool,slot))&&opt(b.skipFrom,o=>keyed(o,isId,slot))&&opt(b.saved,o=>keyed(o,isId,day))&&opt(b.swaps,o=>keyed(o,isKey,slot))&&opt(b.swapFrom,o=>keyed(o,v=>isObj(v)&&isKey(v.was)&&isKey(v.to),slot))
     &&opt(b.order,o=>keyed(o,a=>list(a,isIndex),day))&&opt(b.rest,o=>keyed(o,isPos))&&opt(b.steps,o=>keyed(o,isNum))
     &&opt(b.warmSets,a=>list(a,warmSet))&&opt(b.warmTicks,o=>keyed(o,a=>list(a,isBool),slot))&&opt(b.generalTicks,o=>keyed(o,a=>list(a,isBool),day))&&opt(b.warmCounts,o=>keyed(o,isIndex,slot));
   return isObj(t)&&keyed(t.blocks,block)&&Object.entries(t.blocks).every(([id,b])=>b.program.block===id&&(b.sets||[]).every(x=>x.block===id))
@@ -1979,7 +1980,7 @@ function backupData(){
   out.body=Object.fromEntries(Object.entries(S.body).filter(([,x])=>x));
   out.meals=S.meals.map(m=>m.items?m:{...m,items:[]});
   if(S.training)out.training={current:S.training.current,...only(S.training,['notes']),blocks:Object.fromEntries(Object.entries(blocks()).map(([id,b])=>
-    [id,{program:programFields(b.program),...only(b,[...Object.keys(newLogs()),'unfit','skipFrom','swapFrom'])}]))};
+    [id,{program:programFields(b.program),...only(b,[...Object.keys(newLogs()),'unfit','skipFrom','swapFrom','saved'])}]))};
   return out;
 }
 /* the file's text, once it has been read back as Import reads it and has the phone's counts. null when it does not */
@@ -2485,7 +2486,11 @@ const ADD={
     if(slotAt(b.program,k)&&!b.skips[k]){b.skips[k]=true;(b.skipFrom||(b.skipFrom={}))[k]=e.id}
   },
   workout(e){
-    const b=blocks()[e.key.block],k=trKey(e.key.cycle,e.key.day),t=b.times[k];
+    const{cycle:c,day:d}=e.key,b=blocks()[e.key.block],k=trKey(c,d),t=b.times[k];
+    (b.saved||(b.saved={}))[k]=e.id;
+    // Train moves on from the day he saved with sets left, but not under a sheet or a field he is typing in
+    const v=ui.tr;
+    if(v&&v.b===e.key.block&&v.c===c&&v.d===d&&!sheetOpen()&&!typing()&&trSlots(b,c,d).some(q=>!q.skip&&q.done<q.need))ui.tr=ui.focus=ui.ex=ui.set=null;
     if(!t)b.times[k]={start:e.start,end:e.end};
     else if(e.start<=t.end+SAME_WORKOUT&&e.end>=t.start-SAME_WORKOUT){t.start=Math.min(t.start,e.start);t.end=Math.max(t.end,e.end)}
     else return; // another time the same program day was done: its own times stay
@@ -2508,6 +2513,7 @@ function takeBack(of,at){ // an Undo on the watch of an entry already added. Wha
     if(b.unfit){b.unfit=b.unfit.filter(x=>x.from!==of&&x.wasFrom!==of);if(!b.unfit.length)delete b.unfit}
     for(const[k,id]of Object.entries(b.skipFrom||{}))if(id===of){delete b.skips[k];delete b.skipFrom[k]}
     for(const t of Object.values(b.times))if(t.from===of){delete t.from;delete t.health}
+    for(const[k,id]of Object.entries(b.saved||{}))if(id===of)delete b.saved[k];
   }
 }
 const BLOCK_KINDS=['set','unset','skip','workout','warmup']; // the kinds that name a training block
@@ -2597,13 +2603,13 @@ function packSwaps(b,v,q){
   };
   return [...(q.id!==original?[{...choice(original),original:true}]:[]),...trChoices(b,q.s,v).map(choice)];
 }
-function packSlot(b,v,q){ // the exercise in a slot, with its swaps
-  const swaps=packSwaps(b,v,q),from=(b.swapFrom||{})[trKey(v.c,v.d,q.s)];
-  return {...packExercise(b,v,q),...(q.id!==q.slot.exercise?{swapped:true}:{}),...(from&&from.to===q.id?{before:from.was}:{}),...(swaps.length?{swaps}:{})};
+function packSlot(b,v,q){ // the exercise in a slot, with its swaps, and the watch entry behind its skip
+  const swaps=packSwaps(b,v,q),k=trKey(v.c,v.d,q.s),from=(b.swapFrom||{})[k],by=(b.skipFrom||{})[k];
+  return {...packExercise(b,v,q),...(q.id!==q.slot.exercise?{swapped:true}:{}),...(from&&from.to===q.id?{before:from.was}:{}),...(q.skip&&by?{skipFrom:by}:{}),...(swaps.length?{swaps}:{})};
 }
 function packDay(b,v){
   const plan=trDay(b,v.c,v.d),k=trKey(v.c,v.d),w=b.program.warmup||{},ticks=b.generalTicks[k]||[];
-  return {cycle:v.c,day:v.d,name:plan.name,cycleName:b.program.cycles[v.c].name||'',minutes:plan.minutes??null,
+  return {cycle:v.c,day:v.d,...(trSaved(b,v.c,v.d)?{saved:true}:{}),name:plan.name,cycleName:b.program.cycles[v.c].name||'',minutes:plan.minutes??null,
     general:(w.general||[]).map((g,i)=>({text:g.text,amount:g.amount||'',optional:!!g.optional,done:!!ticks[i]})),
     warmupRest:{between:(w.rest||{}).between??null,last:(w.rest||{}).last??null},
     exercises:trSlots(b,v.c,v.d).map(q=>packSlot(b,v,q))};
@@ -3721,7 +3727,7 @@ function todayMessage({d,past,evening,workout,short}){
 /* the day's workout as Today needs it, or null on a rest day: none, or marked Rest day on Foods and not done */
 function todayWorkout(k){
   const v=dayWorkout(k);if(!v)return null;
-  const b=blocks()[v.b],list=trSlots(b,v.c,v.d),todo=list.filter(q=>!q.skip),done=trDone(list),ticked=trTicked(list);
+  const b=blocks()[v.b],list=trSlots(b,v.c,v.d),todo=list.filter(q=>!q.skip),done=trDone(b,v.c,v.d,list),ticked=trTicked(list);
   if(!done&&(S.log[k]||{}).train===false)return null;
   return {name:trDay(b,v.c,v.d).name,done,started:ticked>0,ticked,
     sets:todo.reduce((n,q)=>n+q.need,0),did:todo.reduce((n,q)=>n+Math.min(q.done,q.need),0),
@@ -3927,21 +3933,66 @@ const rnote=t=>t?`<p class="note">${t}</p>`:'';
 const rsum=(name,value)=>`<div class="rsum"><span>${name}</span><b>${value}</b></div>`;
 const pageRow=(label,act,icon='')=>`<button class="row" ${act}>${icon}<span class="nm">${label}</span>${CHEV}</button>`;
 const newsLine=(text,act)=>`<div class="card bcard"><p class="ans">${text}</p>${act?`<button class="btn full" style="margin-top:12px" data-a="${act}">Try again</button>`:''}</div>`;
+/* steps and burn through the day against a usual day, by the clock. A line runs from 6 AM, or from midnight while the
+   day is younger than 7 AM. clock: the running total up to the last read, and a usual day to midnight */
+function dayChart(id,clock,full,now){
+  const {line,usual,upTo}=clock;
+  if(!line&&!usual)return '';
+  const W=chartW,H=170,T=26,B=H-28,from=upTo<420?0:360,unit=id==='burn'?'kcal':'steps';
+  const x=m=>(m-from)/(1440-from)*W,p=v=>v.toFixed(1);
+  const today=(line||[]).filter(a=>a.at>=from),usually=(usual||[]).map((value,h)=>({at:h*60,value})).filter(a=>a.at>=from);
+  const last=today[today.length-1],end=usually[usually.length-1];
+  const hi=Math.max(1,end?end.value:0,full||0,last?last.value:0)*1.1,y=v=>B-v/hi*(B-T);
+  const points=list=>list.map(a=>p(x(a.at))+','+p(y(a.value))).join(' ');
+  const text=(tx,ty,anchor,cls,t)=>`<text x="${p(tx)}" y="${p(ty)}" text-anchor="${anchor}" class="${cls}">${t}</text>`;
+  let body=end?`<polyline class="usual" points="${points(usually)}"/>`:'';
+  if(last)body+=`<polygon class="area" points="${points(today)} ${p(x(last.at))},${B} ${p(x(today[0].at))},${B}"/><polyline points="${points(today)}"/>`;
+  body+=`<path class="base" d="M0 ${B}H${W}"/>`;
+  // Both lines only rise, so the words above a line's end are clear of it. Where today's line or its number would cross
+  // the usual day's words at the right end, those go under the chart instead
+  const name=`usual day, ${commas(full??(end?end.value:0))}`,wide=name.length*8+4;
+  const at=m=>{const i=today.findIndex(a=>a.at>=m);if(i<1)return today[0].value;
+    const a=today[i-1],b=today[i];return a.value+(b.value-a.value)*(m-a.at)/(b.at-a.at||1)};
+  const under=!!(end&&last&&x(last.at)>W-wide&&y(last.value)-30<y(end.value)-4&&y(at(from+(W-wide)/W*(1440-from)))>y(end.value)-24);
+  if(end&&!under)body+=text(W,y(end.value)-8,'end','m o',name);
+  if(last){
+    const said=commas(last.value)+(now?' now':''),right=x(last.at)<said.length*9+10;
+    body+=`<circle class="dot" cx="${p(x(last.at))}" cy="${p(y(last.value))}" r="6"/>`
+      +text(x(last.at)+(right?10:-10),Math.max(16,y(last.value)-8),right?'start':'end','b o',said);
+  }
+  const ticks=(from?[360,720,1080,1440]:[0,360,720,1080,1440]).map(m=>
+    text(x(m),H-6,m===from?'start':m===1440?'end':'middle','m',clockMin(m%1440).replace(':00','')));
+  const label=[`${NUMS[id][0]} through the day.`,last&&`${commas(line[line.length-1].value)} ${unit} by ${now?clockMin(upTo):'midnight'}.`,
+    end&&`A usual day: ${commas(full??end.value)} ${unit}.`].filter(Boolean).join(' ');
+  return `<div class="chart rchart dchart"><svg role="img" aria-label="${esc(label)}" viewBox="0 0 ${W} ${H}">${body}${ticks.join('')}</svg></div>`
+    +(under?`<div class="legend" aria-hidden="true"><span><i class="uline"></i>${name}</span></div>`:'');
+}
+/* is today's steps or burn normal for this time of day. The number and the difference are the tile's */
+function dayCard(id,data,now){
+  const {clock}=data,n=data.now||{},{value,usual,diff}=n,full=data.full,unit=id==='burn'?'kcal':'steps';
+  const chart=clock?dayChart(id,clock,full,now):'';
+  if(full==null||usual==null)return learningCard(id,data,now,chart);
+  const by=clock&&clockMin(clock.upTo%1440),gap=diff&&`${commas(Math.abs(diff))} ${unit} ${diff>0?'ahead of':'behind'}`;
+  const title=value==null?(now&&by?`A usual day has ${SAID[id](usual)} by ${by}.`:'Your usual day, by the clock.')
+    :now?(diff?`${gap} a usual day`:'Level with a usual day')+(by?` at ${by}.`:'.')
+    :diff?`The day ended ${gap} a usual one.`:'The day ended level with a usual one.';
+  const range=data.low!=null&&data.high!=null&&`Half of ${now?'your last 30 days':'the 30 days before'} ended between ${bare(id,data.low)} and ${bare(id,data.high)}.`;
+  return rcard(value==null?'Your usual':'Against your usual',title,chart+rnote(range));
+}
 /* while there is no usual: how many readings are in, of how many it takes */
-function learningCard(id,data,now){
+function learningCard(id,data,now,chart=''){
   // these two are not taken daily, so older ones than the usual counts can be on the chart or on Progress
   const since=id==='weight'||id==='vo2max'?` from the ${now?'last 30 days':'30 days before'}`:'';
   const unit=id==='weight'?'weigh-in':id==='vo2max'?'reading':id==='steps'||id==='burn'?'day':'night',has=data.nights,need=data.nightsNeeded;
   if(need==null)return '';
   return rcard('Against your usual',`Learning your usual. ${has} of ${need} earlier ${unit}s${since} ${has===1?'is':'are'} in.`,
-    id==='weight'||id==='vo2max'?'':rnote(`Once ${need} are in, this page says whether a reading is normal for you.`));
+    chart+(id==='weight'||id==='vo2max'?'':rnote(`Once ${need} are in, this page says whether a reading is normal for you.`)));
 }
 /* is that normal for you */
 function normalCard(id,n,r,data,now){
   const said=SAID[id],{value,usual}=r,has=data.low!=null&&data.high!=null;
   const kicker=value==null?'Your usual':'Against your usual';
-  if(id==='steps'||id==='burn')return data.full==null?learningCard(id,data,now)
-    :rcard(kicker,`A usual full day is ${said(data.full)}.`,rnote(has&&`Half of your last 30 days ended between ${bare(id,data.low)} and ${bare(id,data.high)}.`));
+  if(id==='steps'||id==='burn')return dayCard(id,data,now);
   if(usual==null)return learningCard(id,data,now);
   const yours=`Your usual is ${said(usual)}.`;
   if(id==='vo2max')return rcard(kicker,yours,rnote('The mean of the readings before this one. It has no normal range.'));
@@ -4041,11 +4092,13 @@ function trendCard(id,n,r,data,now){
 function doCard(id,r,data,b,now,k){
   const {value,diff:d}=r,card=(title,lines=[],row='')=>rcard('What you can do',title,lines.filter(Boolean).map(t=>`<p class="rline">${t}</p>`).join('')+row);
   if(id==='weight'&&value==null)return card('Log your weight.',['Weigh at the same time each morning, so the days compare.'],pageRow('Log weight',`data-a="weigh" data-k="${k}"`));
-  if(value==null&&id!=='vo2max'){
-    if(!now)return '';
-    return id==='steps'||id==='burn'?card('Wear your watch through the day.')
-      :card('Wear your watch tonight.',['Charge it before bed, so it lasts the night.',id==='hrv'&&b.ready==null&&`Today has no ${SCORE} either. ${SCORE} needs this reading.`]);
-  }
+  // steps and burn say what their number is used for, also with no number and no usual
+  if(id==='steps')return card(value==null?(now?'Wear your watch through the day.':'Nothing to do.')
+      :!(now&&d<0)?'Nothing to do.':d>=-1500?'A short walk gets you back to a usual day.':'A walk would add to your day.',
+    ['Steps are in none of the three scores. A brisk walk can add to Load through heart rate.'],pageRow('Open Load','data-a="cardLink" data-id="load"'));
+  if(id==='burn')return card(value==null&&now?'Wear your watch through the day.':'Nothing to do here.',
+    ['Your kcal target on Foods uses its own, corrected figure, so it can differ from this one.'],pageRow('Open Foods','data-a="tab" data-t="foods"'));
+  if(value==null&&id!=='vo2max')return now?card('Wear your watch tonight.',['Charge it before bed, so it lasts the night.',id==='hrv'&&b.ready==null&&`Today has no ${SCORE} either. ${SCORE} needs this reading.`]):'';
   const atp=b.ok&&b.readings?pageRow(`How ${SCORE} uses this reading`,'data-a="cardReady"'):'';
   if(id==='hrv'){
     const below=data.low!=null&&value<data.low,band=now&&b.ready!=null?b.band:null;
@@ -4063,9 +4116,6 @@ function doCard(id,r,data,b,now,k){
     if(!(d<0))return card('Nothing to fix.',[same],sleep);
     return now&&t?card(`Be asleep by ${clockMin(t.bed)} tonight.`,[`That gets you the ${hmm(t.base+t.fromLoad)} you need.`,same],sleep):card(same,[],sleep);
   }
-  if(id==='steps')return card(!(now&&d<0)?'Nothing to do.':d>=-1500?'A short walk gets you back to a usual day.':'A walk would add to your day.',
-    ['Steps are in none of the three scores. A brisk walk can add to Load through heart rate.'],pageRow('Open Load','data-a="cardLink" data-id="load"'));
-  if(id==='burn')return card('Nothing to do here.',['Your kcal target on Foods uses its own, corrected figure, so it can differ from this one.'],pageRow('Open Foods','data-a="tab" data-t="foods"'));
   if(id==='vo2max')return value==null?'':card(now?'Nothing to do today.':'Nothing to do.',['Apple estimates it from an outdoor walk, run or hike with your watch.']);
   return card('Nothing to do.',['Weigh at the same time each morning, so the days compare.']);
 }
@@ -4104,7 +4154,7 @@ function vReading(k,from,fresh){
     return head+top+line+(has&&(data.week||data.month)?normalCard(id,n,r,data,fresh)+trendCard(id,n,r,data,fresh):'');
   }
   if(!has)return head+top+(data?newsLine('These days could not be worked out. Unlock the phone, then tap Try again.','readingAsk'):newsLine('Working out these days…'));
-  return head+top+normalCard(id,n,r,data,fresh)+trendCard(id,n,r,data,fresh)+(r.usual==null&&value!=null?'':doCard(id,r,data,b,fresh,k));
+  return head+top+normalCard(id,n,r,data,fresh)+trendCard(id,n,r,data,fresh)+(r.usual==null&&value!=null&&!grows?'':doCard(id,r,data,b,fresh,k));
 }
 /* The page behind the Load heart (docs/today-pages.md): the heart and the aim, the day's Load by the hour, what made
    it, why the aim is what it is, how it has moved and what to do. The number and the aim are Today's own. The app works
@@ -4174,7 +4224,7 @@ function dayTitle(k,b,data,now){
 }
 /* gen.py's day curve: the day's Load up to now from 6 AM, or from midnight when something counted before that, the aim
    as a band across the day and a usual day as a thin line */
-function dayChart(b,data,now){
+function loadDayChart(b,data,now){
   const line=data.line,usual=data.usualLine||[],end=line[line.length-1],load=+one(b.load),aim=b.loadTo==null?null:[b.loadFrom||0,b.loadTo];
   const first=end.at<=360||line.some(p=>p.at<=360&&p.load>0)?0:360;
   const W=chartW,H=170,T=26,B=H-28,hi=Math.max(1,load,aim?aim[1]:0,...usual.map(p=>p.load))*1.08;
@@ -4276,7 +4326,7 @@ function vLoad(k,from,now){
     return head+top+line+(has?movedCard(data,now):'');
   }
   if(!has)return head+top+(data?newsLine('These days could not be worked out. Unlock the phone, then tap Try again.','loadAsk'):newsLine('Working out these days…'));
-  const day=b.load==null||!data.line||data.line.length<2?'':rcard(now?'Today so far':'That day',dayTitle(k,b,data,now),dayChart(b,data,now))
+  const day=b.load==null||!data.line||data.line.length<2?'':rcard(now?'Today so far':'That day',dayTitle(k,b,data,now),loadDayChart(b,data,now))
     +madeCard(k,b,data,now)+whyAimCard(b,data,now);
   return head+top+day+movedCard(data,now)+(now?loadDoCard(b,data):'');
 }
@@ -4441,9 +4491,12 @@ function trUnits(b,c,d,o=b.order[trKey(c,d)]||[]){ // slot numbers that move tog
   return units.sort((x,y)=>at(x[0])-at(y[0]));
 }
 const trSlots=(b,c,d)=>trUnits(b,c,d).flat().map(s=>trSlot(b,c,d,s)); // in the order they are done
-const trDone=list=>list.every(x=>x.skip||x.done>=x.need);
+/* one rule for done, the watch's too (docs/watch-sync.md): the day was saved on the watch, or every set is ticked or
+   skipped. A workout's times say so for a save from before `saved` */
+const trSaved=(b,c,d)=>{const k=trKey(c,d);return !!((b.saved||{})[k]||(b.times[k]||{}).from)};
+const trDone=(b,c,d,list=trSlots(b,c,d))=>trSaved(b,c,d)||list.every(x=>x.skip||x.done>=x.need);
 const trTicked=list=>list.reduce((n,x)=>n+x.done,0); // every set ticked, also in an exercise skipped partway
-const trOpen=(b,x)=>!trDone(trSlots(b,x.c,x.d));
+const trOpen=(b,x)=>!trDone(b,x.c,x.d);
 const trOver=b=>!trDays(b).some(x=>trOpen(b,x)); // no day left to do
 function trStart(b){ // the workout in progress, or the first unfinished day after the furthest one trained
   const days=trDays(b),last=days.reduce((n,x,i)=>b.sets.some(y=>y.done&&y.cycle===x.c&&y.day===x.d)?i:n,0);
@@ -5032,13 +5085,13 @@ function vTrain(){
   if(!v)return `<div class="top"><div><h1>Train</h1></div></div><div class="card none"><div class="petri sleeps" aria-hidden="true"><div>${tor('asleep')}</div></div><div><h2 id="leadp">No training program yet.</h2><p>The dish is empty. Load a program file and your days grow here.</p></div><button class="btn pri" data-a="loadProgram">Load program file</button></div><p class="note under">A program file is a .json file that holds one training block.</p><input type="file" id="progfile" accept="application/json,.json" style="display:none">`;
   const b=blocks()[v.b],p=b.program,cy=p.cycles[v.c],day=trDay(b,v.c,v.d),list=trSlots(b,v.c,v.d);
   const todo=list.filter(x=>!x.skip),nx=trNextUp(list),open=trOpenOne(list),over=todo.length>0&&!nx;
-  const fib=fibres(list);
+  const fib=fibres(list),saved=!over&&trSaved(b,v.c,v.d);
   const first=list.flatMap(q=>q.logs.filter(x=>x&&x.done&&x.date).map(x=>x.date)).sort()[0];
   // ticked sets no card shows: the program has changed since, and they stay under the names they were logged with
   const was=b.sets.filter(x=>x.done&&x.cycle===v.c&&x.day===v.d&&!list.some(q=>q.s===x.slot&&q.id===x.exercise));
   const old=x=>`<div class="trrow"><span class="nm"><b>${esc(x.name)}</b></span><span class="amt">${trAmt(x.weight==null?null:r2(toDisp(x.weight)),x.reps)||'Done'}</span></div>`;
   const sub=!todo.length?'Every exercise on this day is skipped.'
-    :fib.filter(Boolean).length+' of '+fib.length+' sets done'+(!over&&first&&first!==today()?'. Started '+niceDate(first)+'.':'');
+    :fib.filter(Boolean).length+' of '+fib.length+' sets done'+(!over&&first&&first!==today()?'. Started '+niceDate(first)+'.':saved?'.':'')+(saved?' Saved on your watch.':'');
   const others=list.filter(q=>q!==open),next=others.filter(q=>!q.skip&&trRow(q)!==undefined);
   const done=others.filter(q=>!next.includes(q)).map(trDoneLine),g=trGeneralNow(b);
   const gCard=g&&(g.held??(!g.done&&!over));
@@ -5060,9 +5113,9 @@ function trDaySheet(){
   const nx=trNextUp(list);
   const row=(label,attrs,sub,right=NEXT)=>`<button class="trrow" ${attrs}><span class="nm"><b>${label}</b>${sub?`<span class="mu">${sub}</span>`:''}</span>${right}</button>`;
   const dayRow=(x,d)=>{
-    const l=trSlots(b,v.c,d),todo=l.filter(q=>!q.skip),all=todo.reduce((n,q)=>n+q.rows,0),did=todo.reduce((n,q)=>n+q.done,0),full=todo.length>0&&!trNextUp(l),on=d===v.d;
-    const line='Day '+(d+1)+' · '+(!todo.length?'Skipped':full?'Done':did?did+' of '+all+' sets done':plural(all,'set'));
-    return row(esc(x.name),`data-a="trPick" data-d="${d}" aria-pressed="${on}"`,line,on?'<span class="chip vt">Open now</span>':full?DONE:NEXT);
+    const l=trSlots(b,v.c,d),todo=l.filter(q=>!q.skip),all=todo.reduce((n,q)=>n+q.rows,0),did=todo.reduce((n,q)=>n+q.done,0),full=todo.length>0&&!trNextUp(l),saved=trSaved(b,v.c,d),on=d===v.d;
+    const line='Day '+(d+1)+' · '+(!todo.length?'Skipped':full?'Done':saved?'Done, '+did+' of '+all+' sets':did?did+' of '+all+' sets done':plural(all,'set'));
+    return row(esc(x.name),`data-a="trPick" data-d="${d}" aria-pressed="${on}"`,line,on?'<span class="chip vt">Open now</span>':full||saved?DONE:NEXT);
   };
   const arrow=(n,label,flip)=>`<button class="btn round${flip?' flip':''}" data-a="trCycle" data-n="${n}" aria-label="${label}"${p.cycles[v.c+n]?'':' disabled'}>${NEXT}</button>`;
   const radio=id=>{const x=blocks()[id],on=id===v.b,now=id===S.training.current,last=!now&&trOver(x)&&x.sets.filter(y=>y.done&&y.date).map(y=>y.date).sort().pop();

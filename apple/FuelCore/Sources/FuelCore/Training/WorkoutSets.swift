@@ -92,6 +92,20 @@ extension WatchStore {
         return stored.map(\.entry).last { $0.kind == .skip && $0.key == key && undone[$0.id] == nil }
     }
 
+    /// The skip an `undo` from here takes back: one that waits, or the one the pack names. Any other is the
+    /// phone's, also when it follows an older one made here (`docs/watch-sync.md`, "Who skipped an exercise").
+    func skipToUndo(_ key: Entry.Key) -> Entry? {
+        let program = pack?.program
+        let day = program?.block == key.block
+            ? program?.days.first { $0.cycle == key.cycle && $0.day == key.day } : nil
+        let named = key.slot.flatMap { day?.exercise($0) }.flatMap { $0.skipped ? $0.skipFrom : nil }
+        let undone = undone
+        return stored.last {
+            $0.entry.kind == .skip && $0.entry.key == key && undone[$0.entry.id] == nil
+                && (!$0.confirmed || $0.entry.id == named)
+        }?.entry
+    }
+
     /// True when the phone will work this target out again: sets it does not have yet are part of its last time.
     /// As on the phone, that is the same day of an earlier cycle, and for a swapped exercise any earlier day.
     public func targetWaits(_ exercise: Pack.Exercise, in workout: Pack.Workout) -> Bool {

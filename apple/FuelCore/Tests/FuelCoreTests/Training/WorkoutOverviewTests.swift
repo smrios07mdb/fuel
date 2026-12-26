@@ -302,15 +302,69 @@ private func place(_ training: WorkoutStore) -> String {
     }
 }
 
+/// The phone's next pack: it has every entry made here, and exercise 1 stands as given.
+private func sync(_ training: WorkoutStore, skipped: Bool, from: String? = nil) throws {
+    var pack = try #require(training.watch.pack)
+    pack.added += training.watch.waiting.map(\.id)
+    pack.program!.days[0].exercises[1].skipped = skipped
+    pack.program!.days[0].exercises[1].skipFrom = from
+    try training.watch.receive(.pack(JSONEncoder().encode(pack)), now: noon)
+    training.packChanged()
+}
+
 @Test func aSkipMadeHereCanStillBeUndoneOnceThePhoneHasIt() throws {
     try withWorkout { training in
         try press(training, .skip, 1)
-        var pack = try #require(training.watch.pack)
-        pack.added = training.watch.waiting.map(\.id)
-        pack.program!.days[0].exercises[1].skipped = true
-        try training.watch.receive(.pack(JSONEncoder().encode(pack)), now: noon)
-        training.packChanged()
+        let skip = try #require(training.watch.waiting.last)
+        try sync(training, skipped: true, from: skip.id)
         #expect(try buttons(training, 1) == [.undoSkip])
+        try press(training, .undoSkip, 1)
+        #expect(training.watch.waiting.map(\.of) == [skip.id])
+        #expect(!training.skipped(try find(training, 1)))
+        // The phone took it back.
+        try sync(training, skipped: false)
+        #expect(training.watch.waiting.isEmpty)
+        #expect(!training.skipped(try find(training, 1)))
+        #expect(try buttons(training, 1) == [.goTo, .skip])
+    }
+}
+
+@Test func aNewerSkipOnThePhoneIsNotUndoneHere() throws {
+    try withWorkout { training in
+        try press(training, .skip, 1)
+        try sync(training, skipped: true, from: training.watch.waiting.last?.id)
+        try sync(training, skipped: false)  // "Bring back" on the phone
+        #expect(try buttons(training, 1) == [.goTo, .skip])
+        try sync(training, skipped: true)  // skipped again there
+        #expect(training.skipped(try find(training, 1)))
+        #expect(!training.canUndoSkip(1))
+        #expect(try buttons(training, 1) == [.goTo])
+        try training.undoSkip(1, now: noon, timeZone: utc)
+        #expect(training.watch.waiting.isEmpty)
+        #expect(training.skipped(try find(training, 1)))
+    }
+}
+
+@Test func aSkipSkippedAgainHereIsUndoneByItsOwnEntry() throws {
+    try withWorkout { training in
+        try press(training, .skip, 1)
+        try sync(training, skipped: true, from: training.watch.waiting.last?.id)
+        try sync(training, skipped: false)  // "Bring back" on the phone
+        try press(training, .skip, 1)
+        let second = try #require(training.watch.waiting.last)
+        try sync(training, skipped: true, from: second.id)
+        try press(training, .undoSkip, 1)
+        #expect(training.watch.waiting.map(\.of) == [second.id])
+    }
+}
+
+@Test func withAnOlderPhoneAppASkipIsUndoneOnlyWhileItWaits() throws {
+    try withWorkout { training in
+        try press(training, .skip, 1)
+        #expect(try buttons(training, 1) == [.undoSkip])
+        try sync(training, skipped: true)
+        #expect(training.skipped(try find(training, 1)))
+        #expect(try buttons(training, 1) == [.goTo])
     }
 }
 

@@ -206,6 +206,10 @@ private func temporary() -> URL { .temporaryDirectory.appending(path: "widget-\(
         #expect(workout(done: 0, skipLast: false) == "Hallway day")
         #expect(workout(done: count, skipLast: false) == nil)
         #expect(workout(done: count - 1, skipLast: true) == nil)
+        // Saved on the watch with sets left: finished too.
+        program.days[0].saved = true
+        #expect(workout(done: 1, skipLast: false) == nil)
+        program.days[0].saved = nil
 
         var done = food(training: true)
         done.workout = WidgetRecord.Food(pack)?.workout

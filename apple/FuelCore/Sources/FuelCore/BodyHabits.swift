@@ -168,21 +168,29 @@ public enum BodyHabits {
         ]
     }
 
-    /// Whether the last food was logged after the hour. Not known when some food has no time or was filled in on
-    /// another day, or when breakfast or lunch was logged that late: the day was then written down in one go.
+    /// Whether the last food was logged after the hour.
     private static func lateMeal(
         _ food: [HabitLog.Food], _ day: Date, _ settings: ScoreSettings.Habits, _ calendar: Calendar
     ) -> Bool? {
+        lastMeal(food, day, settings, calendar).map { $0 >= Double(settings.mealAfterHour * 60) }
+    }
+
+    /// When the last food of a day was logged, in minutes from its midnight. Not known when some food has no time or was
+    /// filled in on another day, or when breakfast or lunch was logged late in the evening: the day was then written
+    /// down in one go.
+    static func lastMeal(
+        _ food: [HabitLog.Food], _ day: Date, _ settings: ScoreSettings.Habits, _ calendar: Calendar
+    ) -> Double? {
         let late = Double(settings.mealAfterHour * 60)
-        var last = 0.0
+        var last: Double?
         for one in food {
             guard let at = one.at else { return nil }
             let minute = BodyScores.clock(at, day, calendar)
             guard minute >= 0, minute < Double((24 + settings.dayEndsHour) * 60) else { return nil }
             if minute >= late, ["Breakfast", "Lunch"].contains(one.slot) { return nil }
-            last = max(last, minute)
+            last = max(last ?? 0, minute)
         }
-        return last >= late
+        return last
     }
 
     /// 2,200
@@ -191,5 +199,5 @@ public enum BodyHabits {
     }
 
     /// 9 PM
-    private static func hour(_ hour: Int) -> String { "\((hour + 11) % 12 + 1) \(hour % 24 < 12 ? "AM" : "PM")" }
+    static func hour(_ hour: Int) -> String { "\((hour + 11) % 12 + 1) \(hour % 24 < 12 ? "AM" : "PM")" }
 }

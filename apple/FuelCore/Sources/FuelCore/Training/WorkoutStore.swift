@@ -403,13 +403,13 @@ public final class WorkoutStore {
         keep()
     }
 
-    /// True when the skip was made here, so that it can be undone here.
+    /// True when the skip that stands was made here, so that it can be undone here.
     public func canUndoSkip(_ slot: Int) -> Bool {
-        session.map { watch.skip(slotKey(slot, $0)) != nil } ?? false
+        session.map { watch.skipToUndo(slotKey(slot, $0)) != nil } ?? false
     }
 
     public func undoSkip(_ slot: Int, now: Date = .now, timeZone: TimeZone = .current) throws {
-        guard let session, let skip = watch.skip(slotKey(slot, session)) else { return }
+        guard let session, let skip = watch.skipToUndo(slotKey(slot, session)) else { return }
         try watch.log(Entry.undo(skip.id, at: now, timeZone: timeZone))
         // With no set on screen there is nothing to move him from.
         if self.session?.skippedHere?.remove(slot) != nil || session.place == nil {
