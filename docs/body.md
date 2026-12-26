@@ -266,6 +266,31 @@ Once Apple Health is connected, Sergio never has to tap a button for it. "Read n
 - Two habits that fell on the same days, or on opposite ones, both show, and the lower one says which of the two it was and that either could be the reason.
 - With no line to show, it names the habit that needs the fewest more days, and how many on each side.
 
+## What a reading's page is given
+
+`BodyReading.swift` in FuelCore works out the page behind one health tile (`docs/today-pages.md`): the tile itself, the normal range, the marks of a week, a month and 6 months, and a title for each. The page asks with `bodyReading(id, day)` and is answered at `window.fuelBodyReading`. No page draws it yet.
+
+- **The number, usual and chip are the tile's**, from the same code, so the two cannot differ. A usual needs 7 nights, or 2 readings for VO2 max and weight. Until then the page is told how many earlier ones are in.
+- **The normal range** is the middle half of the values the usual is the mean of. For wrist temperature it is within 0.5 °C of the usual, where Today never shows a notice. VO2 max and weight have none.
+- **Marks.** A week and a month have one a day, and 6 months 26 means of 7 days, each of 3 days or more. VO2 max has no week, and its 6 months are 6 calendar months. Weight has no marks. A day with no reading is a gap, never zero. With nothing in 6 months there are no marks at all.
+- **Resting heart rate** shows either the values from sleep or Apple's for the day, whichever today's tile is set against, never both.
+- **Steps and burn.** The chart, the normal range and the lines under it are of full days. Today is marked "so far" and is in no mean and no title. The tile's usual stays the one by the same time of day.
+- **The last 7 days** are set against the usual. For sleep on time, whose number is already those 7, it is last night. **The last 30 days** are set against the 30 before.
+
+**The title** of each span is the first of these that fits:
+
+| Finding | Rule | Spans |
+| --- | --- | --- |
+| Nothing to say | No reading in the span. VO2 max then says how far it went from the first mark to the last | All |
+| No usual yet | How many nights are in. With more than 7 marks, that too few of the last 30 days have a reading | All |
+| No reading today | The day shown has none, and how many of the six before do | Week |
+| Under your usual | Steps only: on how many days it was | All |
+| Up or down | The means of the first and the last third, each 3 marks or more, are half the normal range or more apart | Month, 6 months |
+| The highest | Burn only, which has no good side | All |
+| Level | No mark is outside the normal range | All |
+| Back to your usual | A mark was outside it on the bad side, and the last one is on the good side of the usual. Not for breathing or wrist temperature, which are good near it | Week |
+| Furthest off | The mark outside the range that is furthest from the usual | All |
+
 ## Apple's score beside ours
 
 Apple's Readiness runs from 0 to 10, and apps cannot read it. So Sergio copies it from Apple's app now and then, in a few seconds on the watch, and the numbers of the live ATP are later fitted to it. He asked for this on Dec 24, 2026: no screenshots. mTOR never reminds him.
