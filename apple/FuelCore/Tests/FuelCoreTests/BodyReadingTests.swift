@@ -318,6 +318,128 @@ private let charted = BodyReading.ids.filter { $0 != "weight" }
         #expect(made.reading("steps", -1).moving == nil)
     }
 
+    // MARK: By the clock
+
+    /// Every day the same: 100 steps in each hour from 8 to 18, and today 500 in each from 8 to 13 and 200 in 14.
+    private func halfADay(_ change: (Int, inout BodyDays.Day) -> Void = { _, _ in }) -> Made {
+        Made { n, day in
+            var hours = (0..<24).map { (8..<18).contains($0) ? 100.0 : 0 }
+            if n == 0 { hours = (0..<24).map { (8..<14).contains($0) ? 500 : $0 == 14 ? 200 : 0 } }
+            let total = hours.reduce(0, +)
+            (day.steps, day.stepsByHour, day.burn, day.burnByHour) = (total, hours, total / 10, hours.map { $0 / 10 })
+            change(n, &day)
+        }
+    }
+
+    /// The usual line at `minute`, as the page draws it: straight from one hour to the next.
+    private func usual(_ clock: BodyReading.Clock, at minute: Int) -> Double {
+        let (hour, part) = (minute / 60, Double(minute % 60) / 60)
+        let line = clock.usual!
+        return line[hour] + (line[min(hour + 1, 24)] - line[hour]) * part
+    }
+
+    @Test func todayStopsAtTheLastReadAndEndsInTheTilesNumber() throws {
+        let read = date(0, 14.5)
+        let reply = halfADay().reading("steps", now: read, readUntil: read)
+        let clock = try #require(reply.clock)
+        #expect(clock.upTo == 870)
+        let line = try #require(clock.line)
+        #expect(line.map(\.at) == Array(stride(from: 0, through: 840, by: 60)) + [870])
+        #expect(line.map(\.value) == [0, 0, 0, 0, 0, 0, 0, 0, 0, 500, 1000, 1500, 2000, 2500, 3000, 3200])
+        #expect(line.last?.value == reply.now?.value)
+        // The usual line: the whole day, and at the last read the tile's own usual.
+        #expect(clock.usual?.count == 25 && clock.usual?.last == reply.full && reply.full == 1000)
+        #expect(usual(clock, at: 870) == reply.now?.usual && reply.now?.usual == 650)
+        #expect(usual(clock, at: 8 * 60) == 0 && usual(clock, at: 9 * 60) == 100)
+    }
+
+    @Test func burnIsDrawnFromItsOwnHours() throws {
+        let made = halfADay()
+        let reply = made.reading("burn", now: date(0, 14.5), readUntil: date(0, 14.5))
+        let clock = try #require(reply.clock)
+        #expect(clock.line?.last == .init(at: 870, value: 320) && reply.now?.value == 320)
+        #expect(clock.usual?.last == 100 && reply.full == 100)
+        // Only steps and burn grow through the day.
+        for id in BodyReading.ids where id != "steps" && id != "burn" {
+            #expect(made.reading(id).clock == nil, "\(id)")
+        }
+    }
+
+    @Test func aPastDayIsTheWholeDay() throws {
+        let reply = halfADay().reading("steps", -1)
+        let clock = try #require(reply.clock)
+        #expect(clock.upTo == 1440)
+        #expect(clock.line?.map(\.at) == Array(stride(from: 0, through: 1440, by: 60)))
+        #expect(clock.line?.last?.value == 1000 && reply.now?.value == 1000)
+        #expect(clock.usual?.last == 1000 && reply.now?.usual == 1000)
+    }
+
+    @Test func aGapIsNotPartOfTheUsualAndNeverZero() throws {
+        // Three days with nothing read, and one with a total and no hours.
+        let gap = halfADay { n, day in
+            if (-3 ... -1).contains(n) { empty(&day) }
+            if n == -4 { day.stepsByHour = nil }
+        }
+        let clock = try #require(gap.reading("steps").clock)
+        #expect(clock.usual?.last == 1000 && clock.usual?[9] == 100)
+
+        // Nothing read today: no line for today, and the usual one still shows.
+        let reply = halfADay { n, day in if n == 0 { empty(&day) } }.reading("steps")
+        #expect(reply.now?.value == nil && reply.clock?.line == nil)
+        #expect(reply.clock?.usual?.last == 1000 && reply.clock?.upTo == 720)
+
+        // A total with no hours cannot be drawn by the clock.
+        let flat = halfADay { n, day in if n == 0 { day.stepsByHour = nil } }
+        #expect(flat.reading("steps").clock?.line == nil)
+    }
+
+    @Test func aShortHistoryHasNoUsualLineAndSaysHowManyAreIn() throws {
+        let six = Made(nights: 6).reading("steps")
+        #expect(six.clock?.usual == nil && six.clock?.line?.last?.value == six.now?.value)
+        #expect(six.nights == 6 && six.nightsNeeded == 7)
+        let seven = Made(nights: 7).reading("steps")
+        #expect(seven.clock?.usual?.count == 25 && seven.nights == nil)
+        // Seven days with a total and only six with hours: no usual by the time of day, and no line for one.
+        let thin = Made(nights: 7) { n, day in if n == -1 { day.stepsByHour = nil } }.reading("steps")
+        #expect(thin.clock?.usual == nil && thin.nights == 6)
+    }
+
+    @Test func aTimeZoneChangeKeepsTheLineInsideTheDay() throws {
+        // Records kept by one clock and read by another: the usual is at the same time on the clock.
+        let noon = date(0, 12, in: tokyo)
+        let reply = full.reading("steps", now: noon, readUntil: noon, in: tokyo)
+        let clock = try #require(reply.clock)
+        #expect(clock.upTo == 720 && usual(clock, at: 720) == reply.now?.usual)
+
+        // Flown west: today's hours are still by the old clock, so some lie after the new time of day.
+        let read = date(0, 11 + 1.0 / 6)
+        let west = halfADay().reading("steps", now: read, readUntil: read)
+        let line = try #require(west.clock?.line)
+        #expect(west.clock?.upTo == 670 && line.last == .init(at: 670, value: 3200))
+        #expect(line.map(\.at) == line.map(\.at).sorted() && line.map(\.value) == line.map(\.value).sorted())
+    }
+
+    @Test func theSameStepsFallInOtherHoursInAnotherTimeZone() {
+        var read = BodyDays.Readings()
+        // 09:00 to 10:00 in New York is 22:00 to 23:00 the same day in Tokyo.
+        read.steps = [date(0, 9): 800]
+        let range = date(-1)..<date(2)
+        let home = BodyDays.days(read, in: range, calendar: newYork)
+        let away = BodyDays.days(read, in: range, calendar: tokyo)
+        #expect(home.map { $0.stepsByHour?.firstIndex(of: 800) } == [9])
+        #expect(away.map { $0.stepsByHour?.firstIndex(of: 800) } == [22])
+    }
+
+    @Test func theRoundingOfTheHoursNeverTakesTheLinePastTheDay() throws {
+        // Six hours of 1 where the day adds up to 3, as rounding each hour by itself can do.
+        let made = halfADay { n, day in
+            if n == 0 { (day.steps, day.stepsByHour) = (3, (0..<24).map { (8..<14).contains($0) ? 1 : 0 }) }
+        }
+        let read = date(0, 20)
+        let line = try #require(made.reading("steps", now: read, readUntil: read).clock?.line)
+        #expect(line.allSatisfy { $0.value <= 3 } && line.last?.value == 3)
+    }
+
     // MARK: The titles, on the made-up numbers of the pictures in `docs/today-pages/`
 
     private func title(
