@@ -299,6 +299,15 @@ test('each bar on ATP opens its reading, and the week view comes back to ATP', a
   expect(await place(page)).toBe(at);
 });
 
+test('a number that changed hours ago is right now when the watch just checked it', async ({ context }) => {
+  const { page } = await openAtp(context, atp(liveRecord(TODAY, clock(15, 9, 40), { checked: clock(15, 11, 40) })));
+  await expect(liveCard(page)).toContainText('Right now');
+  await expect(liveCard(page)).toContainText('Your watch had this at 11:40 AM.');
+  expect(await sideways(page)).toBeLessThanOrEqual(0);
+  expect(await small(page)).toEqual([]);
+  await shot(page, 'atp-checked');
+});
+
 for (const [what, live, more, says] of [
   ['from earlier today', liveRecord(TODAY, clock(15, 9, 40), { value: 60, band: 'Go' }), {}, 'It was 60, Go, at 9:40 AM.'],
   ['from an earlier day', liveRecord('2030-01-14', clock(14, 21, 20), { value: 60 }), {}, 'Nothing from today yet.'],

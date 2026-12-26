@@ -131,18 +131,26 @@ final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
         }
     }
 
+    /// Keeps why the live ATP is what it is, and when the watch last checked it.
+    private func note(_ records: [ReadyRecord], _ check: ReadyCheck?) {
+        do {
+            // Until the page has said whether Apple Health is connected, its last word to the widgets counts.
+            let connected = WidgetCopy.folder.flatMap(WidgetRecord.kept(in:))?.scores == true
+            guard try why.take(records, check: check, connected: connected) else { return }
+            DispatchQueue.main.async { NotificationCenter.default.post(name: Self.noted, object: nil) }
+        } catch {
+            // Such as a phone not unlocked since it was started. The next change of ATP comes by itself.
+            log.error("the ATP records were not kept: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
     func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {
         if let records = Wire.records(in: userInfo) {
-            do {
-                // Until the page has said whether Apple Health is connected, its last word to the widgets counts.
-                try why.take(records, connected: WidgetCopy.folder.flatMap(WidgetRecord.kept(in:))?.scores == true)
-                DispatchQueue.main.async { NotificationCenter.default.post(name: Self.noted, object: nil) }
-            } catch {
-                // Such as a phone not unlocked since it was started. The next change of ATP comes by itself.
-                log.error("the ATP records were not kept: \(error.localizedDescription, privacy: .public)")
-            }
+            note(records, Wire.check(in: userInfo))
             return
         }
+        // Rides on an entry, and has nothing to do with it.
+        if let check = Wire.check(in: userInfo) { note([], check) }
         guard let data = Wire.entryData(in: userInfo) else { return }
         do {
             try inbox.receive(data)

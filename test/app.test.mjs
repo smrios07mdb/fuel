@@ -5558,6 +5558,35 @@ test('an older record of today says when it was, and to open mTOR on the watch',
   assert.match(liveCardOf((await atpPage(madeAt(9, 40, { value: 60, band: undefined }))).app), /It was 60, at 9:40 AM\./);
 });
 
+// Task 12: the watch also says when it last found the number unchanged.
+test('a number the watch checked under an hour ago is "Right now", with the time of the check', async () => {
+  const checked = (hour, minute, more) => madeAt(9, 40, { checked: local(15, hour, minute), ...more });
+  assert.match(liveCardOf((await atpPage(checked(14, 5))).app), /^Right now 50 Ease off Your watch had this at 2:05 PM\. mTOR/);
+  assert.match(liveCardOf((await atpPage(checked(13, 11))).app), /^Right now 50 /, '59 minutes ago is under an hour');
+  assert.match(liveCardOf((await atpPage(madeAt(14, 0, { checked: local(15, 13, 0) }))).app), /had this at 2:00 PM\./, 'a check from before the change adds nothing');
+});
+
+test('an old check, or none, gives the time the number changed', async () => {
+  const old = /^From your watch, earlier today It was 50, Ease off, at 9:40 AM\./;
+  assert.match(liveCardOf((await atpPage(madeAt(9, 40, { checked: local(15, 13, 10) }))).app), old, 'an hour ago is not under an hour');
+  for (const checked of [undefined, null, 'soon']) assert.match(liveCardOf((await atpPage(madeAt(9, 40, { checked }))).app), old);
+  // also one of yesterday's numbers, checked just before midnight
+  const night = await atpPage({ live: liveRecord('2030-01-14', local(14, 21, 20), { checked: local(14, 23, 55) }) }, { clock: TUE + 'T00:20:00' });
+  assert.match(liveCardOf(night.app), /Nothing from today yet\. The last one was 50, on Mon, Jan 14 at 9:20 PM\./);
+});
+
+test('a check that arrives while ATP is open makes the card current, and it ages from there', async () => {
+  const { app, answer } = await atpPage(madeAt(9, 40));
+  assert.match(liveCardOf(app), /^From your watch, earlier today/);
+  answer(madeAt(9, 40, { checked: local(15, 14, 9) }));
+  assert.match(liveCardOf(app), /^Right now 50 Ease off Your watch had this at 2:09 PM\./);
+  answer(madeAt(9, 40, { checked: local(15, 14, 10) }));
+  assert.match(liveCardOf(app), /Your watch had this at 2:10 PM\./);
+  setClock(app, TUE + 'T15:10:00');
+  app.run('liveTick()');
+  assert.match(liveCardOf(app), /^From your watch, earlier today It was 50, Ease off, at 9:40 AM\./);
+});
+
 test('a record from an earlier day says there is nothing from today yet, and gives the last one with its day', async () => {
   const yesterday = { live: liveRecord('2030-01-14', local(14, 21, 20), { value: 60 }) };
   const { app } = await atpPage(yesterday);
