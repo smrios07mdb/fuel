@@ -160,7 +160,9 @@ public final class WorkoutStore {
     public func skipped(_ exercise: Pack.Exercise) -> Bool {
         guard let session, let workout else { return exercise.skipped }
         if inPack(session) != nil { return watch.skipped(exercise, in: workout) }
-        return watch.skip(slotKey(exercise.slot, session)) != nil || exercise.skipped
+        if watch.skip(slotKey(exercise.slot, session)) != nil { return true }
+        // The kept copy may name a skip that was undone here since.
+        return exercise.skipped && !(exercise.skipFrom.map { watch.undone[$0] != nil } ?? false)
     }
 
     /// Sets done of planned. A skipped exercise counts only what was done.
@@ -405,11 +407,16 @@ public final class WorkoutStore {
 
     /// True when the skip that stands was made here, so that it can be undone here.
     public func canUndoSkip(_ slot: Int) -> Bool {
-        session.map { watch.skipToUndo(slotKey(slot, $0)) != nil } ?? false
+        skipToUndo(slot) != nil
+    }
+
+    private func skipToUndo(_ slot: Int) -> Entry? {
+        guard let session else { return nil }
+        return watch.skipToUndo(slotKey(slot, session), kept: inPack(session) == nil ? session.workout : nil)
     }
 
     public func undoSkip(_ slot: Int, now: Date = .now, timeZone: TimeZone = .current) throws {
-        guard let session, let skip = watch.skipToUndo(slotKey(slot, session)) else { return }
+        guard let session, let skip = skipToUndo(slot) else { return }
         try watch.log(Entry.undo(skip.id, at: now, timeZone: timeZone))
         // With no set on screen there is nothing to move him from.
         if self.session?.skippedHere?.remove(slot) != nil || session.place == nil {

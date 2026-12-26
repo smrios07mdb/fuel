@@ -78,8 +78,9 @@ Sergio chose on Dec 25, 2026: saving a workout on the watch finishes it, also wi
 
 ### Who skipped an exercise
 - `skipFrom`, on a skipped exercise: the id of the `skip` entry that made the skip. The page keeps it (`docs/training-data.md`). A skip made on the iPhone has no field, also one made there after "Bring back" took the watch's own skip away.
-- The watch offers "Undo skip" for two skips only: its own that still waits, and its own that the pack names here. Its `undo` can take back no other, so for any other skip it shows the buttons of an exercise skipped on the iPhone (`docs/watch-flows.md`, "Under the sets").
-- A pack from an older iPhone app has no such field, so there "Undo skip" goes once the skip is confirmed. It also goes when the newest pack no longer holds the day, such as after every exercise in it was skipped: nothing then says whose skip stands.
+- While the pack holds the day, the watch offers "Undo skip" for two skips only: its own that still waits, and its own that the pack names here. Its `undo` can take back no other, so for any other skip it shows the buttons of an exercise skipped on the iPhone (`docs/watch-flows.md`, "Under the sets").
+- The pack leaves a day out once every exercise in it is done or skipped and no set in it was done today. The watch then decides from its own copy of the workout, the last one a pack gave it. It offers "Undo skip" for its own skip, also a confirmed one. It does not when the skip is confirmed and that copy showed the exercise skipped without naming it. The copy can be older than a change on the iPhone. An `undo` of a skip the iPhone has replaced since takes nothing back there.
+- A pack from an older iPhone app has no such field, so there "Undo skip" goes once a pack that holds the day has the skip.
 - An older watch app passes over the field and offers "Undo skip" as before. So the pack's version stays 1.
 
 ### Your note in the pack
