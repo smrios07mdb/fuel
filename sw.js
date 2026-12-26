@@ -1,6 +1,6 @@
 // mTOR service worker: app shell works offline, updates land on the next open.
 // Publishing the site fills in the commit (.github/workflows/site.sh), so every version has a cache of its own.
-const CACHE = 'fuel-cb8d2e895c08';
+const CACHE = 'fuel-eebff343677b';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png',
   'fonts/bricolage-grotesque-latin-800.woff2', 'fonts/dm-sans-latin-400.woff2', 'fonts/dm-sans-latin-500.woff2',
   'fonts/dm-sans-latin-700.woff2',

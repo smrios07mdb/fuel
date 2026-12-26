@@ -1649,7 +1649,7 @@ async function keepCopy(rec){
    with the snapshots. Publishing the site fills BUILD in (.github/workflows/site.sh). It is empty in the iPhone app,
    which keeps its data in files, so no copy is made there. The app gives its own version in window.fuelApp. OPENED is the version that
    last opened on this phone: it is written only once the copy is safe, so a copy that failed is tried again */
-const BUILD={version:'163',published:'2026-12-26T03:52:19Z'};
+const BUILD={version:'164',published:'2026-12-26T04:15:15Z'};
 const OPENED='fuel.opened', SNAP_UPDATE=5;
 const isUpdate=x=>x.k.startsWith('update-');
 const updateWhy=()=>'before the update to version '+BUILD.version;
@@ -5349,7 +5349,7 @@ const A={
     rest=restLoad();render();offerSnapshot();addWaiting();sendPack();askHealth();writeHealth(true);askBody();
   },
   retry(){
-    if(save()){render();done('Saved')}
+    if(save()){render();done('Saved');askOpenScores()} // what did not save may be a watch workout, which Load counts
     else toast(bad&&!bad.k?'Still not saved. Tap Save the unreadable file first.':'Still not saved. Free up storage'+(window.fuelFiles?'':' or turn off Private Browsing')+', then try again.');
   },
   async saveBad(d){ // once the text is in a file it is safe: the notice ends and what is on screen is saved
