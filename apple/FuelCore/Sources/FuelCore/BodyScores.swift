@@ -125,11 +125,35 @@ public enum BodyScores {
         return rows(days, log, from: from, through: through, settings: settings, calendar: calendar)
     }
 
+    /// What every Load is added up from: the points of each minute since 1970 that earned any, from heart rate or an
+    /// effort score, and each minute of lifting. `BodyLoad` draws a day from them.
+    struct Minutes {
+        var worked: [Int: Double] = [:]
+        var lifting: Set<Int> = []
+    }
+
+    /// The minute since 1970 of a time in milliseconds.
+    static func minute(_ ms: Double) -> Int { Int((ms / 60_000).rounded(.down)) }
+
+    /// The minutes of a workout: from the one it began in, to its end rounded.
+    static func minutes(from start: Double, to end: Double) -> Range<Int> {
+        let first = minute(start)
+        return first..<max(first, Int((end / 60_000).rounded()))
+    }
+
     /// `days` should go back to `first(for:)`: earlier days are what the first ones are judged by.
     public static func rows(
         _ days: [BodyDays.Day], _ log: TrainingLog, from: Date, through: Date, settings: ScoreSettings,
         calendar: Calendar
     ) -> [Row] {
+        counted(days, log, from: from, through: through, settings: settings, calendar: calendar).rows
+    }
+
+    /// The rows, and the minutes their Loads are added up from.
+    static func counted(
+        _ days: [BodyDays.Day], _ log: TrainingLog, from: Date, through: Date, settings: ScoreSettings,
+        calendar: Calendar
+    ) -> (rows: [Row], minutes: Minutes) {
         var dates: [Date] = []
         var date = calendar.startOfDay(for: first(for: from, settings, calendar))
         while date <= through {
@@ -155,7 +179,7 @@ public enum BodyScores {
             rows[i].restingDaily = asleep == nil && day.resting != nil ? true : nil
             (rows[i].breathing, rows[i].wrist, rows[i].oxygen) = (day.breathing, day.wrist, day.oxygen)
         }
-        addLoad(to: &rows, records, dates, log, settings)
+        let minutes = addLoad(to: &rows, records, dates, log, settings)
         for i in rows.indices {
             guard let night = records[i].night else {
                 rows[i].why = .noSleep
@@ -166,7 +190,7 @@ public enum BodyScores {
             addReady(to: &rows, i, settings.ready, settings.usual, topLoad: settings.load.top)
         }
         for i in rows.indices { rows[i].trend = trend(i, rows, settings) }
-        return Array(rows.suffix(dates.count { $0 >= calendar.startOfDay(for: from) }))
+        return (Array(rows.suffix(dates.count { $0 >= calendar.startOfDay(for: from) })), minutes)
     }
 
     /// Ready looks `usualDays` back at Sleep, Sleep at the Load of the day before, and that Load at a month of its
@@ -478,15 +502,12 @@ public enum BodyScores {
     }
 
     /// Everything is kept as points for a minute since 1970, so two records of one workout count its minutes once.
+    @discardableResult
     private static func addLoad(
         to rows: inout [Row], _ records: [BodyDays.Day], _ dates: [Date], _ log: TrainingLog, _ all: ScoreSettings
-    ) {
+    ) -> Minutes {
         let settings = all.load
-        func minute(_ ms: Double) -> Int { Int((ms / 60_000).rounded(.down)) }
-        func minutes(_ workout: BodyDays.Workout) -> Range<Int> {
-            let start = minute(workout.start)
-            return start..<max(start, Int((workout.end / 60_000).rounded()))
-        }
+        func minutes(_ workout: BodyDays.Workout) -> Range<Int> { Self.minutes(from: workout.start, to: workout.end) }
 
         var beaten: [Int: Double] = [:]
         // Also the minutes too easy to earn points.
@@ -674,6 +695,7 @@ public enum BodyScores {
             }
             rows[i].load = squeeze(heartPoints[i] + Double(lifted[i]) * settings.pointsPerLiftingMinute, settings)
         }
+        return Minutes(worked: worked, lifting: lifting)
     }
 
     /// mTOR's own, or strength training by any app in Health.

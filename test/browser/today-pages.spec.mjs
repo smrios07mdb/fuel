@@ -46,7 +46,7 @@ const swipe = (page, x, dx, dy = 0) => page.evaluate(([x, dx, dy]) => {
 const reading = (id, name, number) => ({ what: name + ' tile', find: page => page.locator(`.mc[data-id="${id}"]`), name, number });
 const CARDS = [
   { what: 'Sleep drawing', find: page => cell(page).locator('.ccol').nth(0), name: 'Sleep', number: '84 of 100' },
-  { what: 'Load drawing', find: page => cell(page).locator('.ccol').nth(2), name: 'Load', number: '12.6 of 21' },
+  { what: 'Load drawing', find: page => cell(page).locator('.ccol').nth(2), name: 'Load', heart: 'Load 12.6, aim 11.5 to 14.5' },
   { what: 'wrist notice', find: page => page.locator('button.alert[data-id="wrist"]'), name: 'Wrist temperature', number: '34.6 °C' },
   { what: 'breathing notice', find: page => page.locator('button.alert[data-id="breathing"]'), name: 'Breathing rate', number: '14.1 breaths a minute' },
   { what: 'Sleep row', find: page => page.locator('#myday .row').nth(0), name: 'Sleep', number: '84 of 100' },
@@ -77,7 +77,7 @@ test('every card on Today opens its page, and the way back returns to the same p
   const { page } = await openToday(context);
   await expect(page.locator('.mc')).toHaveCount(10);
   const places = [];
-  for (const { what, find, name, number } of CARDS) {
+  for (const { what, find, name, number, heart } of CARDS) {
     const card = find(page);
     await expect(card.locator('svg.go, svg.chev'), what).toHaveCount(1);
     const box = await card.boundingBox();
@@ -87,7 +87,9 @@ test('every card on Today opens its page, and the way back returns to the same p
     places.push(at);
     await expect(title(page), what).toHaveText(name);
     await expect(page.locator('.pagetop .micro'), what).toHaveText(DATE);
-    await expect(page.locator('.pnum p'), what).toHaveText(number);
+    // the Load page has its number in the heart (load-page.spec.mjs)
+    if (heart) await expect(page.locator('.loadhero svg'), what).toHaveAccessibleName(heart);
+    else await expect(page.locator('.pnum p'), what).toHaveText(number);
     await expect(todayTab(page), what).toHaveClass('on');
     await expect(page.locator('nav'), what).toBeVisible();
     expect(await place(page), what).toBe(0);

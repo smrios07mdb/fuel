@@ -1,6 +1,6 @@
 // The page behind each health tile (docs/today-pages.md, build task 3) in WebKit, as the iPhone app runs it: every
 // reading, every empty state, and the number and chip of the tile. All data here is made up.
-import { test, expect, bodyPhone } from './phone.mjs';
+import { test, expect, bodyPhone, small } from './phone.mjs';
 import { bodyDay, bodyReading } from './made-up-body.mjs';
 
 const TODAY = '2030-01-15';
@@ -26,23 +26,6 @@ const chipOf = locator => locator.locator('.chip').evaluateAll(all => all.map(c 
 const headings = page => page.locator('#app .bcard h2').allTextContents();
 const sideways = page => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 const shot = (page, name) => page.screenshot({ path: test.info().outputPath(name + '.png'), fullPage: true });
-// Text under 16 that is not a unit or a chip, and buttons under 44.
-const small = page => page.evaluate(() => {
-  const found = [], walk = document.createTreeWalker(document.querySelector('#app'), NodeFilter.SHOW_TEXT);
-  for (let node = walk.nextNode(); node; node = walk.nextNode()) {
-    const el = node.parentElement;
-    if (!node.textContent.trim() || el.closest('.u,.chip,.sr,.tip')) continue;
-    const svg = el.closest('svg');
-    const size = parseFloat(getComputedStyle(el).fontSize) * (svg ? svg.getBoundingClientRect().width / svg.viewBox.baseVal.width : 1);
-    if (size < 15.9) found.push(`${size.toFixed(1)} ${node.textContent.trim()}`);
-  }
-  for (const b of document.querySelectorAll('#app button')) {
-    const r = b.getBoundingClientRect();
-    if (r.width && Math.min(r.width, r.height) < 44) found.push(`button ${r.width}x${r.height} ${b.textContent.trim()}`);
-  }
-  return found;
-});
-
 async function openToday(context, day = bodyDay(TODAY)) {
   await context.addInitScript(rows => localStorage.setItem('fuel.body.rows', JSON.stringify(rows)), Object.keys(PAGES));
   const phone = await bodyPhone(context);
