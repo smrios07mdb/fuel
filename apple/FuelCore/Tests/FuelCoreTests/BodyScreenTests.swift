@@ -217,6 +217,57 @@ private func number(_ reply: BodyScreen.Reply, _ id: String) -> BodyScreen.Numbe
         #expect(try !BodyScreen.reply(folder: folder, day: "not a day", calendar: calendar).ok)
     }
 
+    @Test func theWeekIsTheSevenDaysUpToTheDayWithTheirATP() {
+        let reply = made()
+        let week = reply.week!
+        #expect(week.marks.map(\.k) == (-6...0).map(key))
+        #expect(week.marks.last?.ready == reply.ready && week.marks.last?.band == reply.band)
+        #expect(week.marks.allSatisfy { $0.ready != nil && $0.load == nil && $0.lift == nil })
+        #expect(!week.title.isEmpty)
+        // A day that is over ends its own 7.
+        #expect(made(-3).week!.marks.map(\.k) == (-9 ... -3).map(key))
+    }
+
+    @Test func aDayWithNoATPSaysTheDaysBeforeAreBelow() {
+        let today = made { $0.night = nil }.week!
+        #expect(today.marks.last?.ready == nil)
+        #expect(today.title == "No ATP today. The six days before are below.")
+        #expect(made(-3) { $0.night = nil }.week!.title == "No ATP that day. The six days before are below.")
+        // With no number on any of them it says that instead.
+        #expect(made(nights: 4).week!.title == "No ATP yet for these days.")
+    }
+
+    @Test func todayCarriesTheWatchsNewestLiveNumberAndItIsNotKept() throws {
+        let folder = URL.temporaryDirectory.appending(path: "live-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        for name in ["Body", "ATP"] {
+            try FileManager.default.createDirectory(at: folder.appending(path: name), withIntermediateDirectories: true)
+        }
+        for (month, days) in Dictionary(grouping: (-70...0).map(usualDay), by: { $0.k.prefix(7) }) {
+            try JSONEncoder().encode(days).write(to: folder.appending(path: "Body/\(month).json"))
+        }
+        // Read in full by this version, so that today's answer is kept.
+        try Data(#"{"version":6,"until":0,"found":[]}"#.utf8).write(to: folder.appending(path: "Body/read.json"))
+        func read(_ day: Int) throws -> BodyScreen.Reply {
+            try BodyScreen.reply(folder: folder, day: key(day), now: date(0, 12), calendar: calendar)
+        }
+        #expect(try read(0).live == nil)
+        func record(_ hour: Double, _ value: Int) -> String {
+            let part = #"{"number":0,"readings":{}}"#
+            return #"{"at":\#(Int(ms(0, hour))),"day":"\#(key(0))","value":\#(value),"morning":72,"band":"Ease off","#
+                + #""activity":{"number":-0.5,"mark":"Lowering","readings":{}},"vitals":{"number":0,"mark":"Neutral","#
+                + #""readings":{}},"sleep":\#(part),"watch":"1.0 (71)"}"#
+        }
+        try Data(#"{"format":"mtor-atp","version":1,"off":false,"records":[\#(record(9, 70)),\#(record(11, 50))]}"#.utf8)
+            .write(to: folder.appending(path: ReadyLog.file))
+        let live = try read(0).live!
+        #expect(live.value == 50 && live.at == Int64(ms(0, 11)) && live.day == key(0) && live.band == "Ease off")
+        #expect(live.activity == "Lowering" && live.vitals == "Neutral" && live.sleep == nil)
+        // A day that is over has none, and the copy kept for after an update holds none.
+        #expect(try read(-1).live == nil)
+        #expect(BodyScreen.kept(in: folder)?.live == nil && BodyScreen.kept(in: folder)?.week != nil)
+    }
+
     @Test func hourlyTotalsBecomeADaysHoursByTheClock() {
         var read = BodyDays.Readings()
         read.steps = [date(0, 8): 300.4, date(0, 17): 200.4]

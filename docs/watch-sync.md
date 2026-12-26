@@ -265,7 +265,7 @@ The watch moves ATP through the day by itself, because the iPhone may be away. T
 - The app also reads at once when an mTOR workout ends, and when it comes to the front. It has the face drawn again only if the number changed.
 
 ## Why ATP is what it is
-The live ATP is worked out on the watch only, and the Mac often cannot reach the watch. So the watch tells the iPhone what the number is made of, and the Mac reads that from the iPhone. `ReadyRecord.swift` has both ends. No screen shows it.
+The live ATP is worked out on the watch only, and the Mac often cannot reach the watch. So the watch tells the iPhone what the number is made of, and the Mac reads that from the iPhone. ATP opened on the iPhone shows the newest record (`docs/today-pages.md`, "ATP: this morning and right now"). `ReadyRecord.swift` has both ends.
 
 **On the watch**
 - A record is made when the number he sees changes: the live ATP, the morning ATP, the day, or the watch app's build. The parts move all day and are no change by themselves. So the newest record explains the number on the watch as it was when it last changed.
@@ -275,7 +275,8 @@ The live ATP is worked out on the watch only, and the Mac often cannot reach the
 - When a pack says `off`, both files are deleted.
 
 **On the iPhone**
-- The app adds its own version and build as `phone`, and keeps the records of the last 7 days in `ATP/live.json`: `{format: "mtor-atp", version: 1, off, cleared, records}`. A record that is there already, by its `at`, changes nothing. The page never sees them.
+- The app adds its own version and build as `phone`, and keeps the records of the last 7 days in `ATP/live.json`: `{format: "mtor-atp", version: 1, off, cleared, records}`. A record that is there already, by its `at`, changes nothing.
+- The page never reads the file. The app hands it the newest record with its answer for today (`live` in `BodyScreen.swift`): `at`, `day`, `value`, `band` and each part's mark, and nothing else. A past day gets none. After records arrive the app tells an open page to ask again.
 - They are outside `fuel.json`, so they are in no backup file and not in iCloud Drive. The folder is left out of the iPhone's own backup.
 - **The file can be read while the phone is locked, once it has been unlocked since it was started.** This is weaker than the `Body` folder, which is closed while the phone is locked. It holds for this file only, and it is why there are no readings in it. A Mac that is paired with the iPhone can read it then.
 - "Erase all data" clears it: the page calls `fuelWatch.erased()` once the erase is saved. Records from before that moment that arrive later stay out. If the file cannot be written then, it is cleared before the next change to it. An Undo of the erase does not bring the records back.

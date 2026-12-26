@@ -1,6 +1,6 @@
 # The page behind each card on Today
 
-This is the design. Tasks 1 to 3 of "Proposed build tasks" are built ("Task 1, as built" and "Task 3, as built" below). Sergio asked for it on Dec 24, 2026, with a screenshot of Today: "we will have to do several of these screens with fable to make them all clickable." Building starts after his yes, as the tasks at the end of this file.
+This is the design. Tasks 1 to 3 and 8 of "Proposed build tasks" are built ("Task 1, as built", "Task 3, as built" and "Task 8, as built" below). Sergio asked for it on Dec 24, 2026, with a screenshot of Today: "we will have to do several of these screens with fable to make them all clickable." Building starts after his yes, as the tasks at the end of this file.
 
 Every number, meal and workout in the pictures is made up. The made-up day is Tuesday, Jan 15, at 2:10 PM: a walk in the morning, Push day done at 1:10 PM, an easy day before it.
 
@@ -146,6 +146,23 @@ Tor shows the morning number, as on Today, so Tor is on the screen once.
 
 The live number is always a whole ten, as the watch works it out. With no ATP this morning there is none. On a day before today the card is not there.
 
+### Task 8, as built
+
+The live card, the last 7 days and the arrows on the four bars, in Light. On made-up data, drawn beside built:
+
+![ATP with a live number under an hour old](today-pages/built/atp.png)
+
+![The live card when the number is older, from an earlier day, or not there](today-pages/built/atp-not-fresh.png)
+
+![ATP on a day with no score](today-pages/built/atp-no-score.png)
+
+Where the page differs from the pictures:
+
+- The sentence on why the two numbers differ names the part that moves it, not the workout: a record holds no workout.
+- Vitals says "Readings by night and day", as it uses more than heart readings, and some are from the night.
+- The line "Normal for you is 55 to 71" and the title over the four bars are not built. They are not among the three new things.
+- Dark is task 11.
+
 ## Sleep
 
 ![Sleep in Light and Dark](today-pages/06-sleep.png)
@@ -234,7 +251,7 @@ One page for a walk, a workout from another app and a workout done in mTOR:
 - a workout's minutes by effort, and the usual Load of workouts of one name;
 - the three parts of Sleep as points, and the parts of the hours needed.
 
-**Shown nowhere yet.** The live ATP records reach the iPhone, but the page never sees them. They can be hours old, so the card always says its time.
+**Shown on ATP opened since task 8.** The live ATP records reach the iPhone, and the app gives the page the newest one. It can be hours old, so the card always says its time.
 
 **Needs a change to what the watch sends.** To say that a number is still current, the watch would have to send the time it last checked it, not only the time it changed. That is new work: task 12.
 
