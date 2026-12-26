@@ -6711,3 +6711,117 @@ test('data and backups from before warm-ups could be changed keep their ticks, a
   old.training.blocks['made-up-a'].warmSets = [{ cycle: 0, day: 0, slot: 0, set: 0, exercise: 'wobble-press', weight: 'heavy', reps: null, done: true }];
   assert.equal(app.run(`readData(${JSON.stringify(JSON.stringify(old))})`), null);
 });
+
+/* ---------- a workout saved on the watch is finished (docs/watch-sync.md, "When a workout is done") ---------- */
+// The same two files the Swift test reads: what the watch sends for a Save with sets left, and the page's pack after it.
+const SAVED_EARLY = JSON.parse(read('apple/FuelCore/Tests/FuelCoreTests/Fixtures/saved-early.json'));
+const SAVED_PACK = new URL('../apple/FuelCore/Tests/FuelCoreTests/Fixtures/pack-saved.json', import.meta.url);
+const SAVE_DAY = '2030-01-01';
+const dayOne = app => block(app, 'made-up-a').sets.filter(x => x.cycle === 0 && x.day === 0);
+const doneSets = app => dayOne(app).filter(x => x.done).map(x => `${x.slot}.${x.set}`).sort();
+const trainDay = app => app.json('ui.tr && [ui.tr.c, ui.tr.d]');
+const nextDay = app => app.json(`(x => [x.c, x.d])(trStart(blocks()['made-up-a']))`);
+const saveEntry = (id, time = '12:10', key = {}, rest = {}) => entryOf(id, SAVE_DAY, time, 'workout', {
+  key: { block: 'made-up-a', cycle: 0, day: 0, ...key }, start: tapTime(SAVE_DAY, '12:00'), end: tapTime(SAVE_DAY, time), ...rest });
+async function watchOnSaveDay(phone = phoneInbox(), storage = memoryStorage()) {
+  const app = watchApp(phone, storage);
+  setClock(app, SAVE_DAY + 'T18:00:00');
+  await loadProgram(app, PROGRAM_A);
+  app.run('S.meals=[];save()'); // the seed's meals have new ids each run
+  return app;
+}
+
+test('a Save with sets left finishes the day for the iPhone, Today and the pack the watch reads', async () => {
+  const phone = phoneInbox(), app = await watchOnSaveDay(phone);
+  assert.deepEqual(await onTrain(app) && trainDay(app), [0, 0]);
+  arrive(app, phone, ...SAVED_EARLY);
+
+  assert.deepEqual(doneSets(app), ['0.0', '0.1']);
+  assert.deepEqual(block(app, 'made-up-a').skips, {}, 'the sets left are not skipped');
+  assert.deepEqual(nextDay(app), [0, 1]);
+  assert.deepEqual(trainDay(app), [0, 1], 'Train was on that day, and moved on');
+  const today = app.json(`todayWorkout('${SAVE_DAY}')`);
+  assert.deepEqual([today.name, today.done, today.did, today.sets], ['Kitchen day', true, 2, 5]);
+
+  app.run('sendPack()');
+  const pack = { ...phone.lastPack(), at: 1893506400000, day: SAVE_DAY };
+  if (process.env.UPDATE_FIXTURES) writeFileSync(SAVED_PACK, JSON.stringify(pack, null, 1) + '\n');
+  assert.deepEqual(pack, JSON.parse(readFileSync(SAVED_PACK, 'utf8')), 'run with UPDATE_FIXTURES=1 if the pack changed on purpose');
+  assert.deepEqual(pack.program.next, { cycle: 0, day: 1 });
+  assert.deepEqual(pack.program.days.map(d => d.saved), [true, undefined, undefined, undefined]);
+});
+
+test('the day saved with sets left opens again, and doing or unticking sets does not make it unfinished', async () => {
+  const phone = phoneInbox(), app = await watchOnSaveDay(phone);
+  arrive(app, phone, ...SAVED_EARLY);
+  await onTrain(app);
+  await app.tap('trDaySheet');
+  assert.match(shown(app.sheet()), /Kitchen day Day 1 · Done, 2 of 5 sets/);
+  await app.tap('trPick', { d: 0 });
+  assert.equal(shown(under(app.screen())), '2 of 5 sets done. Saved on your watch.');
+
+  // the same entries again change nothing, and leave him on the day he opened
+  arrive(app, phone, ...SAVED_EARLY);
+  assert.deepEqual(trainDay(app), [0, 0]);
+
+  app.run('trToggle(0,2);trToggle(1,0);trToggle(1,1);save();render()');
+  assert.deepEqual(doneSets(app), ['0.0', '0.1', '0.2', '1.0', '1.1']);
+  assert.deepEqual(nextDay(app), [0, 1]);
+  app.run('for(const [s,i] of [[0,0],[0,1],[0,2],[1,0],[1,1]])trToggle(s,i);save();render()');
+  assert.deepEqual(doneSets(app), []);
+  assert.deepEqual(nextDay(app), [0, 1], 'no set is ticked, and it stays finished');
+});
+
+test('a Save from an older watch, with no set and nothing about Health, finishes the day too', async () => {
+  const phone = phoneInbox(), app = await watchOnSaveDay(phone);
+  setClock(app, SAVE_DAY + 'T12:30:00'); // well inside the 4 hours after which any workout counts
+  arrive(app, phone, setEntry('o1', SAVE_DAY, '12:00'), saveEntry('o2'));
+  assert.deepEqual(nextDay(app), [0, 1]);
+  assert.deepEqual(app.json(`doneWorkouts('${SAVE_DAY}').map(w => w.name)`), ['Kitchen day'], 'the phone writes it to Health at once');
+  arrive(app, phone, saveEntry('o3', '12:20', { day: 1 }));
+  assert.deepEqual(nextDay(app), [1, 0]);
+});
+
+test('a workout saved before the phone kept a list of saves counts as finished', async () => {
+  const phone = phoneInbox(), app = await watchOnSaveDay(phone);
+  arrive(app, phone, ...SAVED_EARLY);
+  app.run(`delete S.training.blocks['made-up-a'].saved`);
+  assert.deepEqual(nextDay(app), [0, 1]);
+});
+
+test('the backup keeps which workouts were saved', async () => {
+  const phone = phoneInbox(), app = await watchOnSaveDay(phone);
+  arrive(app, phone, ...SAVED_EARLY);
+  const file = app.json('JSON.parse(madeBackup())');
+  assert.deepEqual(file.training.blocks['made-up-a'].saved, { '0|0': 'r5' });
+  assert.ok(app.run('!!readData(madeBackup())'), 'and it reads back');
+  file.training.blocks['made-up-a'].saved = { '0|0': 5 };
+  assert.ok(!app.run(`readData(${JSON.stringify(JSON.stringify(file))})`), 'damaged');
+});
+
+/* A replay in a made-up order, the same for a seed: the watch's entries arrive late, twice and shuffled, the app is
+   opened again in between, and the sets left are ticked on the phone at any point. */
+test('saves replayed in random orders lose no set, double none and leave the day finished', async () => {
+  const all = [[0, 0], [0, 1], [0, 2], [1, 0], [1, 1]];
+  for (let seed = 1; seed <= 25; seed++) {
+    let n = seed;
+    const rand = below => { n = (n * 48271) % 2147483647; return n % below; };
+    const mix = list => list.map(x => [rand(1000), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+    const phone = phoneInbox(), storage = memoryStorage();
+    let app = await watchOnSaveDay(phone, storage);
+    const order = mix(all), onWatch = order.slice(0, 1 + rand(4)), onPhone = order.slice(onWatch.length).filter(() => rand(2));
+    const entries = [...onWatch.map(([slot, set], i) => setEntry(`s${i}`, SAVE_DAY, `12:0${i}`,
+      { slot, set, exercise: slot ? 'teapot-row' : 'wobble-press' })), saveEntry('w')];
+    const steps = mix([...entries, ...entries.filter(() => rand(2)), ...onPhone]);
+    for (const step of steps) {
+      if (rand(3) === 0) { app = watchApp(phone, storage); setClock(app, SAVE_DAY + 'T18:00:00'); }
+      if (!Array.isArray(step)) arrive(app, phone, step);
+      else app.run(`ui.tr={b:'made-up-a',c:0,d:0};trToggle(${step[0]},${step[1]});save()`);
+    }
+    const expected = [...onWatch, ...onPhone].map(x => x.join('.')).sort();
+    assert.deepEqual(doneSets(app), expected, `seed ${seed}`);
+    assert.equal(dayOne(app).length, expected.length, `seed ${seed}: no set twice`);
+    assert.deepEqual(nextDay(app), [0, 1], `seed ${seed}`);
+    assert.deepEqual(phone.inbox, [], `seed ${seed}`);
+  }
+});

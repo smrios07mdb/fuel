@@ -166,6 +166,8 @@ training: {
       swaps:        {}   "cycle|day|slot" -> exercise id used instead
       swapFrom:     {}   "cycle|day|slot" -> {was, to}: the watch swapped the slot from was to to
                          (docs/watch-sync.md). Not there before the watch has
+      saved:        {}   "cycle|day"      -> the watch entry that saved the workout, which finishes it. Not there
+                         before the watch has
       order:        {}   "cycle|day"      -> slot numbers in the order done
       rest:         {}   exercise id      -> rest seconds
       steps:        {}   exercise id      -> load step in kg
@@ -180,7 +182,7 @@ training: {
 }
 ```
 
-A workout's `times` cover its first sitting: a set ticked more than 4 hours later does not move them. A workout the watch finished also has `health: true`, when the watch wrote it to Health, and `from`, the entry that said so.
+A workout's `times` cover its first sitting: a set ticked more than 4 hours later does not move them. A workout the watch finished also has `health: true`, when the watch wrote it to Health, and `from`, the entry that said so. A day is done when it is in `saved`, or its `times` have `from` (saved before Dec 25, 2026), or every set is ticked or skipped (`docs/watch-sync.md`, "When a workout is done").
 
 `notes` belongs to the exercise, not to a block, so a new block that uses the same exercise id shows the note. An emptied note is removed. It is in the backup with the rest of `training`, and data saved before it existed loads as before.
 

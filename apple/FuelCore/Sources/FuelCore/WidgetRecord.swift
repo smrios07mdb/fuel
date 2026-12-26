@@ -146,9 +146,10 @@ extension WidgetRecord.Food {
 }
 
 extension Pack.Workout {
-    /// Something was done, and every exercise has its sets or is skipped.
+    /// Saved on the watch, or something was done and every exercise has its sets or is skipped.
     fileprivate var finished: Bool {
         func done(_ exercise: Pack.Exercise) -> Int { exercise.rows.count(where: \.done) }
-        return exercises.contains { done($0) > 0 } && exercises.allSatisfy { $0.skipped || done($0) >= $0.sets }
+        return saved == true
+            || exercises.contains { done($0) > 0 } && exercises.allSatisfy { $0.skipped || done($0) >= $0.sets }
     }
 }
