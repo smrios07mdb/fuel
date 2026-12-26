@@ -219,7 +219,7 @@ test('every chart states its finding, with one muted line under it that says wha
   }, { program: PROGRAM, today: TODAY });
   await weigh(page, 190, 187.75);
   for (const [name, title, note] of [
-    ['weight', 'Weight is down 2.1 lb in 6 weeks', /^Dots: daily readings in lb\. Line: 7-day average\./],
+    ['weight', 'Weight is down 2.1 lb in 6 weeks', /^Dots: each day\. Line: 7-day average\.$/],
     ['lift', 'Wobble press is up 15 lb in 6 cycles', /^Dots: each cycle’s best set/],
     ['food', 'Food was on target 5 of the last 7 days', /^Bars: kcal a day.*Dashed line: target/]]) {
     await progressScreen(page, name);

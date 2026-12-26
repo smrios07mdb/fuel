@@ -1,5 +1,5 @@
 // Numbers typed with a comma, and an app left open past midnight. All data here is made up.
-import { test, expect, setUpPhone, tab, progressScreen, openMeal, pasteLine, savedFoods } from './phone.mjs';
+import { test, expect, setUpPhone, tab, progressScreen, openMeal, pasteLine, savedFoods, fromPlus } from './phone.mjs';
 
 const TUE = '2030-01-15', WED = '2030-01-16', MON = '2030-01-14';
 const LATE = { at: TUE + 'T23:57:00' };
@@ -42,7 +42,7 @@ test('1,250 is read as 1250, typed as grams and pasted as kcal', async ({ contex
   await expect(page.locator('#app .mealin button.row', { hasText: 'Arugula' })).toContainText('1250 g');
 
   await page.evaluate(() => { window.testClipboard = 'Dinner | Test feast | 900 g | kcal=1,250 p=80,5 c=100 f=40 | 1 tray'; });
-  await page.getByRole('button', { name: 'Paste a meal' }).click();
+  await fromPlus(page, 'Paste a meal');
   await page.getByRole('button', { name: 'Add 1 item · 1,250 kcal' }).click();
   const [grams, feast] = (await stored(page)).log[TUE].entries;
   expect(grams.g).toBe(1250);
@@ -58,7 +58,8 @@ test('80,5 is 80.5 and 0,125 is 0.125', async ({ context }) => {
   expect((await stored(page)).weights[TUE]).toBeCloseTo(80.5 * 0.45359237, 3);
 
   await savedFoods(page);
-  await page.getByRole('button', { name: 'Add ingredient' }).click();
+  await page.locator('#leadb').getByRole('button', { name: 'Add', exact: true }).click();
+  await sheet(page).getByRole('button', { name: 'Ingredient' }).click();
   await page.getByLabel('Name', { exact: true }).fill('Test salt');
   await page.getByLabel('Name, e.g. egg').fill('pinch');
   await page.getByLabel('Grams each').fill('0,125');
@@ -119,7 +120,7 @@ test('a food list left open over midnight adds to the new day and says so', asyn
 
 test('a paste sheet left open over midnight saves to the new day and says so', async ({ context }) => {
   const page = await atNight(context);
-  await page.getByRole('button', { name: 'Paste a meal' }).click(); // empty clipboard: the sheet opens
+  await fromPlus(page, 'Paste a meal'); // empty clipboard: the sheet opens
   await sheet(page).locator('#pl').fill('lunch | Test stew | 300 g | kcal=400 p=30 c=40 f=12');
   await passMidnight(page);
   await expect(sheet(page)).toContainText('Add to Wed, Jan 16');
@@ -130,7 +131,7 @@ test('a paste sheet left open over midnight saves to the new day and says so', a
 
 const STEW = 'lunch | Test stew | 300 g | kcal=400 p=30 c=40 f=12';
 async function openPasteSheet(page) { // empty clipboard: the sheet opens
-  await page.getByRole('button', { name: 'Paste a meal' }).click();
+  await fromPlus(page, 'Paste a meal');
 }
 
 test('yesterday and an undated Health line keep their day in a sheet left open over midnight', async ({ context }) => {

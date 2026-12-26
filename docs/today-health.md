@@ -216,7 +216,11 @@ On Today, from top to bottom:
 3. "Carbs and fat", one row. It opens carbs, fat and the training day or rest day choice.
 4. Today's meals, one row each. A meal not eaten yet shows what it usually is and an Add button. The next one to eat has the lime button.
 5. Fits what is left.
-6. One card with four rows: Paste a meal, Copy last day, Usual days and Mark day complete. The picture shows only the first two.
+6. One card with two rows: Usual days and Mark day complete. On a day before today it also has Paste a meal and Copy last day.
+
+Paste a meal and Copy last day left this card for today on Dec 26, 2026, because the plus sheet has both. The plus sheet always adds to today, so an earlier day keeps them. "One bead is 10 g" is not written any more. [How it looks now](declutter/built/tabs.png).
+
+Saved foods has one "Add" button. It opens a sheet with Ingredient, Recipe and Search USDA. The "generic" and "estimate" chips are hidden while every food would have one; the line at the top says it once.
 
 "Usual days" saves a whole day and adds it again in one tap. "Mark day complete" shows once the day has food. On a complete day it reads "Day is complete. Tap to reopen", and "complete" shows under the title. The arrows beside the title step through the days, so an earlier day can be marked too. Calibration, the week figures and the habit lines count only complete days.
 
@@ -257,7 +261,7 @@ Progress is one page. There is no Week and Charts switch.
 2. Sets per muscle: how many muscles are short, the first three, and a row that opens all of them.
 3. Last 28 days: one row per line (weight, food, ATP, a lift), each with its small line. A tap opens the full chart that exists today.
 
-**Sets per muscle.** For each muscle: its sets this week, the aim, a chip (Short, On target, High), a bar with the aim as a dashed box, and under it how far off it is and when it was last trained. A set counts once it is ticked. The card shows the first three muscles and "All 7 muscles"; its title says how many of all of them are short.
+**Sets per muscle.** For each muscle: its sets this week, the aim, a chip (Short, On target, High), a bar with the aim as a dashed box, and under it how far off it is and when it was last trained. A set counts once it is ticked. The card shows the first three muscles and "All 7 muscles"; its title says how many of all of them are short. Since Dec 26, 2026 there is no Short chip: the card's title counts the short muscles and the bar shows it, and the full page says "Short by 3". VoiceOver still hears it on the card.
 
 #### The counting rule
 

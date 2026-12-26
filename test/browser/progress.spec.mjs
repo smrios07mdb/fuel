@@ -43,8 +43,8 @@ test('the card shows the first three muscles, and its last row opens all of them
   await progressScreen(page, 'muscles');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sets per muscle');
   expect((await page.getByRole('heading', { level: 1 }).boundingBox()).height).toBeLessThan(40); // one line, as drawn
-  await expect(rows(page).locator('.chip')).toHaveText(['Short', 'On target', 'High', 'Short']);
-  for (const [i, colour] of [SUN, LIME, CORAL, SUN].entries()) await expect(rows(page).nth(i).locator('.chip')).toHaveCSS('background-color', colour);
+  await expect(rows(page).locator('.chip')).toHaveText(['On target', 'High']); // a short one says so under its bar
+  for (const [i, colour] of [SUN, LIME, CORAL].entries()) await expect(rows(page).nth(i).locator('.mbar i')).toHaveCSS('background-color', colour);
   await expect(rows(page).locator('p.mu')).toHaveText(['Short by 2. Last trained Tue.', 'Last trained Tue.', '1 over. Last trained Tue.', 'Short by 10. Not trained yet.']);
   // the bar runs to 20 sets: the fill to what was done, the dashed box to the top of the aim
   const { fill, aim } = await bar(rows(page).first());
@@ -61,7 +61,7 @@ test('with no top in the file the aim reads “or more” and its box runs to th
   const page = await phone(context, { low: 10 });
   await progressScreen(page, 'muscles');
   await expect(rows(page).nth(2)).toContainText('17 sets, aim 10 or more');
-  await expect(rows(page).locator('.chip')).toHaveText(['Short', 'On target', 'On target', 'Short']);
+  await expect(rows(page).locator('.chip')).toHaveText(['On target', 'On target']);
   expect((await bar(rows(page).first())).aim).toBeCloseTo(1, 1);
 });
 
