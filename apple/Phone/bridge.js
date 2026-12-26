@@ -36,7 +36,8 @@
      by calling window.fuelHealthRead or window.fuelHealthWritten. The scores come the same way, to window.fuelScores,
      and window.fuelScoresChanged says that there are newer readings to work them out from. One day of Today
      comes to window.fuelBody, its week view ('week', 'month' or 'half') to window.fuelBodyWeek, one health
-     reading of a day (the id of its tile) to window.fuelBodyReading, a day's Load page to window.fuelBodyLoad, one
+     reading of a day (the id of its tile) to window.fuelBodyReading, what moved it (also of Sleep, whose id
+     is "sleep") to window.fuelBodyMoved, a day's Load page to window.fuelBodyLoad, one
      workout of a day (when it began, in milliseconds, and its name in Health) to window.fuelBodyWorkout, and a day's
      Sleep page to window.fuelBodySleep */
   window.fuelHealth={
@@ -49,6 +50,7 @@
     body(day){sync('body',{day})},
     bodyWeek(span){sync('bodyWeek',{span})},
     bodyReading(id,day){sync('bodyReading',{id,day})},
+    bodyMoved(id,day){sync('bodyMoved',{id,day})},
     bodyLoad(day){sync('bodyLoad',{day})},
     bodyWorkout(day,start,name){sync('bodyWorkout',{day,start,name})},
     bodySleep(day){sync('bodySleep',{day})},

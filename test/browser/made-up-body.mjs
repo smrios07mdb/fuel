@@ -196,6 +196,48 @@ export const bodyReading = (k, id, day = bodyDay(k), more = {}) => {
   };
 };
 
+// "What moved it" on a reading's page and on Sleep, as apple/FuelCore/Sources/FuelCore/BodyMoved.swift hands it to the
+// page. Its sentences are that file's own, on the made-up days of the pictures 03, 04 and 06 in docs/today-pages/.
+const PATTERN = 'A pattern from the 30 days before, not proof.';
+const cause = (id, name, detail, change, tone, withIt, without) => ({ id, name, detail, change, ...(tone && { tone }), with: withIt, without });
+const hours = (from, to, name, detail, value, change, tone) => ({ id: 'hours', name, detail, value, change, ...(tone && { tone }), from, to });
+const MOVED = {
+  hrv: ['An easy day yesterday is the likely reason.', PATTERN, [
+    cause('load', 'Easy day yesterday', 'Load 6.8, usual 11.6. After days like it: 9 ms higher, 9 days against 21.', 9, 'good', 9, 21),
+    cause('asleep', 'A short night', '6:48 asleep. On nights under 7 hours: 8 ms lower, 8 nights against 22.', -8, 'look', 8, 22),
+    cause('meal', 'Last meal at 7:40 PM', 'After a last meal before 8 PM: 7 ms higher, 12 days against 14.', 7, 'good', 12, 14),
+  ]],
+  resting: ['An easy day yesterday is the likely reason.', PATTERN, [
+    cause('load', 'Easy day yesterday', 'Load 6.8, usual 11.6. After days like it: 3 bpm lower, 9 days against 21.', -3, 'good', 9, 21),
+    cause('meal', 'Last meal at 7:40 PM', 'After a last meal before 8 PM: 2 bpm lower, 12 days against 14.', -2, 'good', 12, 14),
+  ]],
+  breathing: ['Hard days on Sunday and Monday are the likely reason.', PATTERN, [
+    cause('hardDays', 'Hard days on Sunday and Monday', 'Load 14.8 and 16.2. After a hard day in the two days before: 0.4 a minute higher, 9 days against 17.', .4, 'look', 9, 17),
+  ]],
+  onTime: ['Friday and Saturday pulled it down.', 'Each night is held against your usual times then, the mean of the 14 nights before.', k => [
+    { id: 'night', name: 'To Friday, Jan 11', detail: 'Bed 11:48 PM, up 7:28 AM.', value: 58, tone: 'look', k: addDays(k, -4) },
+    { id: 'night', name: 'To Saturday, Jan 12', detail: 'Bed 11:35 PM, up 7:17 AM.', value: 68, tone: 'look', k: addDays(k, -3) },
+    { id: 'night', name: 'Last night', detail: 'Bed 11:20 PM, up 7:09 AM.', value: 78, k },
+  ]],
+  steps: ['9 AM to 12 PM put you behind.', 'Steps are kept as one total an hour.', [
+    hours(9, 12, '9 AM to 12 PM', 'Your usual is 2,500.', 1100, -1400, 'look'),
+    hours(7, 9, '7 to 9 AM', 'Walking was in these hours. Your usual is 3,900.', 4950, 1050, 'good'),
+  ]],
+  burn: ['12 to 2 PM put you ahead.', 'Totals are by the hour, at rest included.', [
+    hours(12, 14, '12 to 2 PM', 'Your mTOR workout was in these hours. Your usual is 390.', 570, 180),
+    hours(7, 9, '7 to 9 AM', 'Walking was in these hours. Your usual is 220.', 370, 150),
+  ]],
+  sleep: ['An early last meal is the likely reason.', PATTERN, [
+    cause('meal', 'Last meal at 7:40 PM', 'After a last meal before 8 PM: 6 points higher, 12 days against 14.', 6, 'good', 12, 14),
+  ]],
+};
+export const bodyMoved = (k, id, more = {}) => {
+  const [title, note, rows] = MOVED[id];
+  return { ok: true, id, k, title, rows: typeof rows === 'function' ? rows(k) : rows, note, ...more };
+};
+// with no reason to name
+export const nothingMoved = (k, id, title = 'Nothing stands out.') => ({ ok: true, id, k, title, rows: [] });
+
 // The page behind the Load heart, as apple/FuelCore/Sources/FuelCore/BodyLoad.swift hands it to the page: the made-up
 // day of the picture docs/today-pages/07-load.png, at 2:10 PM.
 export const loadDay = (k, more = {}) => bodyDay(k, {

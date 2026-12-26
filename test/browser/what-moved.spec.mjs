@@ -1,0 +1,91 @@
+// "What moved it" on the reading and Sleep pages (docs/today-pages.md, build task 9) in WebKit, as the iPhone app runs
+// it, on the made-up days of the pictures 03, 04 and 06.
+import { test, expect, bodyPhone, small } from './phone.mjs';
+import { bodyDay, bodyMoved, bodyReading, bodySleep, nothingMoved, sleepDay } from './made-up-body.mjs';
+
+const TODAY = '2030-01-15';
+// 2:10 PM, after a walk and Push day
+const time = (h, m) => new Date(2030, 0, 15, h, m).getTime();
+const DAY = bodyDay(TODAY, {
+  workouts: [
+    { name: 'Walking', load: 3.4, start: time(7, 30), end: time(8, 5) },
+    { name: 'Strength training', load: 9.8, sets: 18, fuel: true, start: time(12, 0), end: time(13, 10) },
+  ],
+});
+// id: the title of the card, and what stands at the right of each row
+const PAGES = {
+  hrv: ['An easy day yesterday is the likely reason.', ['9 ms', '8 ms', '7 ms']],
+  resting: ['An easy day yesterday is the likely reason.', ['3 bpm', '2 bpm']],
+  breathing: ['Hard days on Sunday and Monday are the likely reason.', ['0.4']],
+  onTime: ['Friday and Saturday pulled it down.', ['58%', '68%', '78%']],
+  steps: ['9 AM to 12 PM put you behind.', ['1,400 fewer', '4,950 steps']],
+  burn: ['12 to 2 PM put you ahead.', ['570 kcal', '370 kcal', '160 kcal']],
+  sleep: ['A late bedtime cost you points.', ['30 min late', '6']],
+};
+const card = page => page.locator('.bcard', { has: page.locator('.micro', { hasText: /^What moved it$/ }) });
+const shot = (page, name) => page.screenshot({ path: test.info().outputPath(name + '.png'), fullPage: true });
+// Rows that are wider than their card, or whose words lie under what stands at the right.
+const crowded = page => card(page).evaluate(el => [...el.querySelectorAll('.mrow')].flatMap(row => {
+  const [box, words, right] = [el, row.querySelector('.nm'), row.lastElementChild].map(x => x.getBoundingClientRect());
+  return right.right > box.right - 15 || words.right > right.left || words.width < 110 ? [`${Math.round(words.width)} ${row.textContent}`] : [];
+}));
+
+async function open(context, id, day = id === 'sleep' ? sleepDay(TODAY) : DAY) {
+  const phone = await bodyPhone(context);
+  const { page } = phone;
+  await page.evaluate(() => { S.workouts[today()] = [{ name: 'Walking', min: 35, kcal: 160 }]; });
+  await phone.answer(day);
+  await page.evaluate(() => document.fonts.ready);
+  await page.locator(id === 'sleep' ? '.cell .ccol' : `.mc[data-id="${id}"]`).first().click();
+  await expect.poll(() => phone.moves.at(-1)).toBe(`${id} ${TODAY}`);
+  if (id === 'sleep') await phone.answerSleep(bodySleep(TODAY, day));
+  else await phone.answerReading(bodyReading(TODAY, id, day));
+  return phone;
+}
+
+for (const [id, [title, rights]] of Object.entries(PAGES)) {
+  test(`what moved it: ${id}`, async ({ context }) => {
+    const phone = await open(context, id);
+    const { page } = phone;
+    await expect(page.locator('.rchart').last()).toBeVisible();
+    await expect(card(page)).toHaveCount(0); // not before its answer
+    await phone.answerMoved(bodyMoved(TODAY, id));
+    await expect(card(page).locator('h2')).toHaveText(title);
+    await expect(card(page).locator('.mrow > :last-child')).toHaveText(rights);
+    await expect(card(page).locator('.mrow .bi svg')).toHaveCount(rights.length);
+    await expect(page.locator('.bcard').last().locator('.micro').first()).toHaveText('What you can do');
+    expect(await small(page)).toEqual(id === 'sleep' ? await sleepDrawing(page) : []);
+    for (const width of [360, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${width} wide`).toBeLessThanOrEqual(0);
+      // a poll: the page draws itself anew for the new width, and the old card may be the one just measured
+      await expect.poll(() => crowded(page), `${width} wide`).toEqual([]);
+    }
+    await shot(page, id);
+  });
+}
+// the number inside the Sleep drawing is part of the drawing
+const sleepDrawing = page => page.locator('.sleephero svg text').evaluateAll(all => all.map(t => {
+  const svg = t.closest('svg'), size = parseFloat(getComputedStyle(t).fontSize) * svg.getBoundingClientRect().width / svg.viewBox.baseVal.width;
+  return size < 15.9 ? `${size.toFixed(1)} ${t.textContent.trim()}` : null;
+}).filter(Boolean));
+
+test('nothing stands out: one line, and no note', async ({ context }) => {
+  const phone = await open(context, 'hrv');
+  await phone.answerMoved(nothingMoved(TODAY, 'hrv'));
+  await expect(card(phone.page)).toHaveText('What moved itNothing stands out.');
+  await shot(phone.page, 'nothing');
+});
+
+test('it could not be worked out: the page says so, and Try again asks for it again', async ({ context }) => {
+  const phone = await open(context, 'steps');
+  const { page, moves } = phone;
+  await phone.answerMoved({ ok: false, id: 'steps', k: TODAY, rows: [] });
+  await expect(page.locator('#app')).toContainText('What moved it could not be worked out.');
+  const asked = moves.length;
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect.poll(() => moves.length).toBe(asked + 1);
+  await phone.answerReading(bodyReading(TODAY, 'steps', DAY));
+  await phone.answerMoved(bodyMoved(TODAY, 'steps'));
+  await expect(card(page).locator('h2')).toHaveText(PAGES.steps[0]);
+});
