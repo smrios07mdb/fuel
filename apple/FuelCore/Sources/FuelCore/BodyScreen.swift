@@ -40,6 +40,31 @@ public enum BodyScreen {
         public var base, fromLoad: Double
     }
 
+    /// The 7 days up to the day, for ATP opened, with what stands out in them.
+    public struct Week: Codable, Equatable, Sendable {
+        /// Oldest first, with `ready` and `band` only. The last one is the day.
+        public var marks: [BodyWeek.Mark]
+        public var title: String
+    }
+
+    /// The newest record of the live ATP the watch sent (`docs/watch-sync.md`, "Why ATP is what it is"), as the page shows
+    /// it. Each part is its mark, nil when nothing in it is known.
+    public struct Live: Codable, Equatable, Sendable {
+        /// Milliseconds, and the watch's date then.
+        public var at: Int64
+        /// When the watch last found the number unchanged. Nil from an older watch app.
+        public var checked: Int64?
+        public var day: String
+        public var value: Double
+        public var band: String?
+        public var activity, vitals, sleep: String?
+
+        init(_ record: ReadyRecord) {
+            (at, checked, day, value, band) = (record.at, record.checked, record.day, record.value, record.band)
+            (activity, vitals, sleep) = (record.activity.mark, record.vitals.mark, record.sleep.mark)
+        }
+    }
+
     /// The page (`index.html`) reads these exact field names. Nil is not known, never zero.
     public struct Reply: Codable, Equatable, Sendable {
         public var ok: Bool
@@ -69,6 +94,11 @@ public enum BodyScreen {
         public var parts: [Part] = []
         /// Only for the day that is not over.
         public var tonight: Tonight?
+        /// The 7 days up to `k`, or up to `of`.
+        public var week: Week?
+        /// Only for today, and nil when the watch has sent none that is still kept. It is not kept with the rest: it is
+        /// read again each time.
+        public var live: Live?
         /// True while the readings are read again after an update. The scores are then the last ones: from when, in
         /// milliseconds, and their day when it is not `k`. With nothing to show `readings` is false.
         public var updating: Bool?
@@ -91,6 +121,14 @@ public enum BodyScreen {
     /// when an update leaves records that no score can be worked out from.
     public static func reply(folder: URL, day: String, now: Date = .now, calendar: Calendar) throws -> Reply {
         guard let date = HealthDays.start(of: day, calendar: calendar) else { return .failed(day) }
+        var reply = try scored(folder, day: day, date: date, now: now, calendar: calendar)
+        if reply.ok, calendar.isDate(date, inSameDayAs: now) {
+            reply.live = ReadyLog.newest(in: folder).map(Live.init)
+        }
+        return reply
+    }
+
+    private static func scored(_ folder: URL, day: String, date: Date, now: Date, calendar: Calendar) throws -> Reply {
         let store = BodyStore(folder: folder)
         let read = try store.progress(calendar: calendar)
         let isToday = calendar.isDate(date, inSameDayAs: now)
@@ -184,6 +222,7 @@ public enum BodyScreen {
             (reply.why, reply.hrvReadings, reply.hrvNeeded) = (why, row.hrvReadings, settings.ready.hrvLeastReadings)
         }
         (reply.trend, reply.warnings) = (row.trend, row.warnings)
+        reply.week = week(Array(rows[(window - 6)...window]), over: over, settings, calendar)
 
         reply.readyUsual = usual(rows[..<window].compactMap(\.ready), settings.usual.leastNights)?.rounded()
         if let ready = row.ready, let usually = reply.readyUsual { reply.readyDiff = ready - usually }
@@ -232,6 +271,20 @@ public enum BodyScreen {
         return reply
     }
 
+    /// The 7 days up to the day, and what stands out, by the week view's rules.
+    private static func week(
+        _ rows: [BodyScores.Row], over: Bool, _ settings: ScoreSettings, _ calendar: Calendar
+    ) -> Week {
+        let marks = rows.map { BodyWeek.Mark(k: $0.k, ready: $0.ready, band: $0.band) }
+        let before = marks.dropLast().filter { $0.ready != nil }.count
+        var title = BodyWeek.title(marks, .week, settings, calendar, endsToday: !over)
+        if marks.last?.ready == nil, before > 0 {
+            let days = before == marks.count - 1 ? "six days before" : "days before"
+            title = "No \(BodyScores.name) \(over ? "that day" : "today"). The \(days) are below."
+        }
+        return Week(marks: marks, title: title)
+    }
+
     // MARK: One reading
 
     /// One tile, with the earlier readings its usual is the mean of and how many of them it takes. `BodyReading` takes
@@ -259,7 +312,7 @@ public enum BodyScreen {
         switch id {
         case "weight": value
         // Divided by ten, so that 14.1 is 14.1 and not 14.100000000000001.
-        case "breathing", "wrist", "vo2max": (value / 0.1).rounded() / 10
+        case "breathing", "wrist", "vo2max", "load": (value / 0.1).rounded() / 10
         case "asleep": (value / 60).rounded() * 60
         default: value.rounded()
         }

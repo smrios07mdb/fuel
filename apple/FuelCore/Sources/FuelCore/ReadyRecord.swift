@@ -1,5 +1,11 @@
 import Foundation
 
+/// The watch app worked the live ATP out again and got the number of the record made `at` that time. Both are milliseconds
+/// since 1970. It rides on messages the watch sends anyway (`docs/watch-sync.md`, "Why ATP is what it is").
+public struct ReadyCheck: Codable, Equatable, Sendable {
+    public var at, checked: Int64
+}
+
 /// Why the live ATP is what it is, at one moment (`docs/watch-sync.md`, "Why ATP is what it is"). The watch makes one each
 /// time the number changes. It holds what the rule gave and none of the readings from Apple Health.
 public struct ReadyRecord: Codable, Equatable, Sendable {
@@ -27,6 +33,8 @@ public struct ReadyRecord: Codable, Equatable, Sendable {
     /// The app builds. The phone adds its own when the record comes in.
     public var watch: String
     public var phone: String?
+    /// When the watch last said that this is still its number. The phone adds it. Nil from an older watch app.
+    public var checked: Int64?
 
     public init(_ live: LiveReady, at: Date = .now, watch: String = AppInfo.build) {
         (self.at, day) = (at.milliseconds, live.day)
@@ -93,6 +101,8 @@ public final class ReadyOutbox {
     private let folder: URL
     private let transport: any RecordTransport
     private var kept: Kept
+    /// The last check of the number, for the next message of any kind. In memory only: a check costs no write.
+    public private(set) var check: ReadyCheck?
 
     public init(folder: URL, transport: any RecordTransport) {
         (self.folder, self.transport) = (folder, transport)
@@ -106,7 +116,8 @@ public final class ReadyOutbox {
         let face = ReadyRecord.left(at: folder.appending(path: ReadyRecord.faceFile))
         // By its place and not by its time, or a clock set back would hold up the ones that follow.
         let taken = face.lastIndex { $0.at == kept.face }.map { $0 + 1 } ?? 0
-        let new = Array(face[taken...]) + (live.map { [ReadyRecord($0, at: now, watch: watch)] } ?? [])
+        let mine = live.map { ReadyRecord($0, at: now, watch: watch) }
+        let new = Array(face[taken...]) + (mine.map { [$0] } ?? [])
         var changed = false
         for one in new.sorted(by: { $0.at < $1.at }) where !one.shows(the: kept.last) {
             kept.last = one
@@ -115,6 +126,8 @@ public final class ReadyOutbox {
         }
         if let last = face.last?.at, last != kept.face { (kept.face, changed) = (last, true) }
         if changed { save() }
+        // With no live number there was nothing to check.
+        if let mine, let last = kept.last, mine.shows(the: last) { check = ReadyCheck(at: last.at, checked: now.milliseconds) }
     }
 
     /// Sends all that waits as one message. The next one waits until the phone has this one: with the phone away they
@@ -122,7 +135,7 @@ public final class ReadyOutbox {
     public func flush(now: Date = .now) {
         guard !kept.waiting.isEmpty, transport.ready, !transport.busy,
             kept.sent.map({ abs(now.timeIntervalSince($0)) >= Self.again }) ?? true,
-            let message = try? Wire.records(kept.waiting)
+            let message = try? Wire.records(kept.waiting, check: check)
         else { return }
         transport.send(message)
         (kept.waiting, kept.sent) = ([], now)
@@ -131,7 +144,7 @@ public final class ReadyOutbox {
 
     /// Apple Health is off on the phone: nothing of it stays here.
     public func clear() {
-        kept = Kept()
+        (kept, check) = (Kept(), nil)
         for name in [Self.file, ReadyRecord.faceFile] {
             try? FileManager.default.removeItem(at: folder.appending(path: name))
         }
@@ -171,10 +184,21 @@ public final class ReadyLog: @unchecked Sendable {
     /// `folder` is the one `fuel.json` is in.
     public init(folder: URL) { url = folder.appending(path: Self.file) }
 
-    /// Adds what the watch sent. `connected` stands in for the page's word on Apple Health until it has given it.
+    /// The newest record in the file in `folder`, the one `fuel.json` is in. Nil with none, with Apple Health not connected,
+    /// and with a file that cannot be read.
+    static func newest(in folder: URL) -> ReadyRecord? {
+        let data = (try? Files.read(folder.appending(path: file))).flatMap { $0 }
+        return data.flatMap { try? JSONDecoder().decode(Kept.self, from: $0) }?.records.last
+    }
+
+    /// Adds what the watch sent, and says whether that changed anything. `connected` stands in for the page's word on Apple
+    /// Health until it has given it. A check counts only for the record it is about: with that one not here, the watch has a
+    /// number this phone does not know yet.
+    @discardableResult
     public func take(
-        _ records: [ReadyRecord], connected: Bool, now: Date = .now, phone: String = AppInfo.build
-    ) throws {
+        _ records: [ReadyRecord] = [], check: ReadyCheck? = nil, connected: Bool, now: Date = .now,
+        phone: String = AppInfo.build
+    ) throws -> Bool {
         try change(now) { kept in
             guard !(kept.off ?? !connected) else { return }
             var held = Set(kept.records.map(\.at))
@@ -183,6 +207,10 @@ public final class ReadyLog: @unchecked Sendable {
                 kept.records.append(one)
             }
             kept.records.sort { $0.at < $1.at }
+            if let check, let i = kept.records.lastIndex(where: { $0.at == check.at }) {
+                let checked = min(check.checked, now.milliseconds)
+                if checked > kept.records[i].checked ?? check.at { kept.records[i].checked = checked }
+            }
         }
     }
 
@@ -213,7 +241,8 @@ public final class ReadyLog: @unchecked Sendable {
     }
 
     /// Throws when the file is there and closed, before the first unlock since a restart: then it is not written over.
-    private func change(_ now: Date, _ edit: (inout Kept) -> Void) throws {
+    @discardableResult
+    private func change(_ now: Date, _ edit: (inout Kept) -> Void) throws -> Bool {
         lock.lock()
         defer { lock.unlock() }
         let old = try Files.read(url).flatMap { try? JSONDecoder().decode(Kept.self, from: $0) } ?? Kept()
@@ -227,5 +256,6 @@ public final class ReadyLog: @unchecked Sendable {
                 try JSONEncoder().encode(new), to: url, .completeFileProtectionUntilFirstUserAuthentication)
         }
         owed = nil
+        return new != old
     }
 }

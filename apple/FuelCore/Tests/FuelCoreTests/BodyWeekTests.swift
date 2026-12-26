@@ -50,6 +50,23 @@ private func title(_ ready: [Double?], _ load: [Double?] = [], _ span: BodyWeek.
                 == "ATP was lowest on Monday, at 30, against about 59 on the other days.")
     }
 
+    @Test func aWeekThatEndsOnADayThatIsOverNeverSaysToday() {
+        func past(_ ready: [Double?], _ load: [Double?] = []) -> String {
+            let marks = ready.indices.map { i in
+                BodyWeek.Mark(
+                    k: key(i - 6), ready: ready[i], load: load.isEmpty ? 4 : load[i],
+                    band: ready[i].flatMap { ready in settings.ready.bands.first { ready >= Double($0.from) }?.word })
+            }
+            return BodyWeek.title(marks, .week, settings, calendar, endsToday: false)
+        }
+        #expect(
+            past([58, 66, 44, 31, 40, 50, 72], [8.6, 14.8, 16.2, 4.6, 6.8, 11.1, 12.6])
+                == "ATP dipped after two hard days and was back by Thursday.")
+        #expect(past([60, 61, 62, 60, 58, 61, 60]) == "ATP said Go every morning that week.")
+        #expect(past([60, 60, 60, 60, 66, 66, 40]).contains("lowest on Thursday"))
+        #expect(!past([66, 66, 44, 31, 40, 45, 50], [3, 14, 16, 3, 3, 3, 3]).contains("yet"))
+    }
+
     @Test func whenNothingStandsOutTheTitleIsPlain() {
         #expect(title([55, 60, 61, 55, 60, 58, 61]) == "ATP averaged 59 and Load 4.0. No day stands out.")
         #expect(title([nil, nil, nil, nil, nil, 60, 58]) == "ATP has a number on 2 days so far.")

@@ -63,6 +63,19 @@ public enum BodyScores {
         init(k: String) { self.k = k }
     }
 
+    /// What every Load is added up from, by the minute since 1970. `BodyLoad` draws a day from it and `BodyWorkout` one
+    /// workout.
+    struct Minutes {
+        /// The points of each minute that earned any, from heart rate or an effort score.
+        var worked: [Int: Double] = [:]
+        /// Each minute since 1970 that has a heart rate, short gaps joined: the rate, and its part of the way from
+        /// resting to top.
+        var beats: [Int: (bpm: Double, fraction: Double)] = [:]
+        var lifting: Set<Int> = []
+        /// The resting and top heart rate each day was measured between, by its yyyy-MM-dd.
+        var ranges: [String: (resting: Double, top: Double)] = [:]
+    }
+
     /// Why a day has no Ready.
     public enum Why: String, Codable, Equatable, Sendable {
         /// No night's sleep.
@@ -125,11 +138,28 @@ public enum BodyScores {
         return rows(days, log, from: from, through: through, settings: settings, calendar: calendar)
     }
 
+    /// The minute since 1970 of a time in milliseconds.
+    static func minute(_ ms: Double) -> Int { Int((ms / 60_000).rounded(.down)) }
+
+    /// The minutes of a workout: from the one it began in, to its end rounded.
+    static func minutes(from start: Double, to end: Double) -> Range<Int> {
+        let first = minute(start)
+        return first..<max(first, Int((end / 60_000).rounded()))
+    }
+
     /// `days` should go back to `first(for:)`: earlier days are what the first ones are judged by.
     public static func rows(
         _ days: [BodyDays.Day], _ log: TrainingLog, from: Date, through: Date, settings: ScoreSettings,
         calendar: Calendar
     ) -> [Row] {
+        counted(days, log, from: from, through: through, settings: settings, calendar: calendar).rows
+    }
+
+    /// The rows, and the minutes their Loads are added up from.
+    static func counted(
+        _ days: [BodyDays.Day], _ log: TrainingLog, from: Date, through: Date, settings: ScoreSettings,
+        calendar: Calendar
+    ) -> (rows: [Row], minutes: Minutes) {
         var dates: [Date] = []
         var date = calendar.startOfDay(for: first(for: from, settings, calendar))
         while date <= through {
@@ -155,7 +185,7 @@ public enum BodyScores {
             rows[i].restingDaily = asleep == nil && day.resting != nil ? true : nil
             (rows[i].breathing, rows[i].wrist, rows[i].oxygen) = (day.breathing, day.wrist, day.oxygen)
         }
-        addLoad(to: &rows, records, dates, log, settings)
+        let minutes = addLoad(to: &rows, records, dates, log, settings)
         for i in rows.indices {
             guard let night = records[i].night else {
                 rows[i].why = .noSleep
@@ -166,7 +196,7 @@ public enum BodyScores {
             addReady(to: &rows, i, settings.ready, settings.usual, topLoad: settings.load.top)
         }
         for i in rows.indices { rows[i].trend = trend(i, rows, settings) }
-        return Array(rows.suffix(dates.count { $0 >= calendar.startOfDay(for: from) }))
+        return (Array(rows.suffix(dates.count { $0 >= calendar.startOfDay(for: from) })), minutes)
     }
 
     /// Ready looks `usualDays` back at Sleep, Sleep at the Load of the day before, and that Load at a month of its
@@ -197,49 +227,107 @@ public enum BodyScores {
         let settings = all.sleep
 
         let needed = needed(night: i, rows, records, all).seconds
-        func clock(_ ms: Double, _ day: Date) -> Double { BodyScores.clock(ms, day, calendar) }
-        let past = (max(0, i - all.usual.days)..<i).compactMap { j in records[j].night.map { ($0, dates[j]) } }
-            .suffix(settings.onTimeNights)
-        var onTime: Double?
-        if past.count >= settings.onTimeLeastNights, let bed = mean(past.map { clock($0.0.bed, $0.1) }),
-            let wake = mean(past.map { clock($0.0.wake, $0.1) })
-        {
-            func near(_ minutes: Double) -> Double { max(0, 1 - abs(minutes) / (settings.onTimeZeroAtHoursOff * 60)) }
-            onTime = (near(clock(night.bed, dates[i]) - bed) + near(clock(night.wake, dates[i]) - wake)) / 2
+        let onTime = usualTimes(i, records, dates, all, calendar).map {
+            onTimeShare(night, $0, day: dates[i], settings, calendar)
         }
 
-        let score = weighted([
-            (min(1, night.asleep / needed), settings.hoursAsleepWeight),
-            (onTime, settings.onTimeWeight),
-            (night.inBed > 0 ? min(1, night.asleep / night.inBed) : nil, settings.timeInBedWeight),
-        ])
-        rows[i].sleep = score.map { ($0.value * 100).rounded() }
+        rows[i].sleep = score(sleepParts(night, needed: needed, onTime: onTime, settings))
         (rows[i].asleep, rows[i].inBed, rows[i].needed) = (night.asleep, night.inBed, needed.rounded())
         (rows[i].bed, rows[i].wake) = (night.bed, night.wake)
         rows[i].onTime = onTime.map { ($0 * 100).rounded() }
     }
 
-    /// The sleep needed in the night that ends on day `i`, and how much of it the Load of the day before asks for,
-    /// both in seconds. `i` may be the day after the last one: that is tonight.
-    static func needed(
-        night i: Int, _ rows: [Row], _ records: [BodyDays.Day], _ all: ScoreSettings
-    ) -> (seconds: Double, fromLoad: Double) {
+    /// One of the three parts of Sleep. `value` is 0 to 1, and nil when it is not known: its weight then goes to the
+    /// other parts.
+    struct SleepPart {
+        var id: String
+        var value: Double?
+        var weight: Double
+    }
+
+    /// What Sleep is made of: hours asleep out of the hours needed, how close to the usual times, and time asleep out
+    /// of time in bed.
+    static func sleepParts(
+        _ night: BodyDays.Night, needed: Double, onTime: Double?, _ settings: ScoreSettings.Sleep
+    ) -> [SleepPart] {
+        [
+            SleepPart(id: "hours", value: min(1, night.asleep / needed), weight: settings.hoursAsleepWeight),
+            SleepPart(id: "onTime", value: onTime, weight: settings.onTimeWeight),
+            SleepPart(
+                id: "inBed", value: night.inBed > 0 ? min(1, night.asleep / night.inBed) : nil,
+                weight: settings.timeInBedWeight),
+        ]
+    }
+
+    /// Sleep, 0 to 100 and whole, from its parts.
+    static func score(_ parts: [SleepPart]) -> Double? {
+        weighted(parts.map { ($0.value, $0.weight) }).map { ($0.value * 100).rounded() }
+    }
+
+    /// How on time a night was, 0 to 1: the mean of bed time and wake time, each against the usual one.
+    static func onTimeShare(
+        _ night: BodyDays.Night, _ usual: (bed: Double, wake: Double), day: Date, _ settings: ScoreSettings.Sleep,
+        _ calendar: Calendar
+    ) -> Double {
+        func near(_ ms: Double, _ usually: Double) -> Double {
+            max(0, 1 - abs(clock(ms, day, calendar) - usually) / (settings.onTimeZeroAtHoursOff * 60))
+        }
+        return (near(night.bed, usual.bed) + near(night.wake, usual.wake)) / 2
+    }
+
+    /// The bed and wake times a night is on time by, the means of the nights before it, in minutes from midnight of the
+    /// wake day. Nil with too few of them.
+    static func usualTimes(
+        _ i: Int, _ records: [BodyDays.Day], _ dates: [Date], _ all: ScoreSettings, _ calendar: Calendar
+    ) -> (bed: Double, wake: Double)? {
+        let past = (max(0, i - all.usual.days)..<i).compactMap { j in records[j].night.map { ($0, dates[j]) } }
+            .suffix(all.sleep.onTimeNights)
+        guard past.count >= all.sleep.onTimeLeastNights,
+            let bed = mean(past.map { clock($0.0.bed, $0.1, calendar) }),
+            let wake = mean(past.map { clock($0.0.wake, $0.1, calendar) })
+        else { return nil }
+        return (bed, wake)
+    }
+
+    /// The sleep needed in one night and what it is made of. Lengths are seconds.
+    struct Need {
+        var seconds: Double
+        /// What the Load of the day before adds, and what short nights add. Where the limit is reached, short nights
+        /// count first.
+        var fromLoad, fromShort: Double
+        /// How many of the last nights fell short.
+        var shortNights: Int
+        /// The Load of the day before and the usual it is set against. Nil when not known.
+        var load, usualLoad: Double?
+    }
+
+    /// The sleep needed in the night that ends on day `i`. `i` may be the day after the last one: that is tonight.
+    static func needed(night i: Int, _ rows: [Row], _ records: [BodyDays.Day], _ all: ScoreSettings) -> Need {
         let settings = all.sleep
         var forLoad = 0.0
-        if i > 0, let load = rows[i - 1].load {
+        var usualLoad: Double?
+        let load = i > 0 ? rows[i - 1].load : nil
+        if let load {
             let before = rows[max(0, i - 1 - all.usual.days)..<(i - 1)].compactMap(\.load)
             if before.count >= all.usual.leastNights, let usual = mean(before) {
+                usualLoad = usual
                 forLoad = max(0, load - usual) * settings.extraHoursPerLoadPointAboveUsual
             }
         }
         // Short of the plain hours needed. Measured against the raised ones, one short night would feed on itself.
         var short = 0.0
+        var shortNights = 0
         for past in records[max(0, i - settings.shortfallNights)..<i] {
             guard let asleep = past.night?.asleep else { continue }
-            short += max(0, settings.hoursNeeded - asleep / 3600) * settings.shortfallShare
+            let under = max(0, settings.hoursNeeded - asleep / 3600)
+            short += under * settings.shortfallShare
+            if under > 0 { shortNights += 1 }
         }
         let extra = min(forLoad + short, settings.mostExtraHours)
-        return ((settings.hoursNeeded + extra) * 3600, (extra - min(short, settings.mostExtraHours)) * 3600)
+        let fromShort = min(short, settings.mostExtraHours)
+        return Need(
+            seconds: (settings.hoursNeeded + extra) * 3600, fromLoad: (extra - fromShort) * 3600,
+            fromShort: fromShort * 3600, shortNights: shortNights, load: load, usualLoad: usualLoad)
     }
 
     /// Minutes from midnight of the wake day by the clock on the wall. A bed time before midnight is below zero.
@@ -478,15 +566,13 @@ public enum BodyScores {
     }
 
     /// Everything is kept as points for a minute since 1970, so two records of one workout count its minutes once.
+    @discardableResult
     private static func addLoad(
         to rows: inout [Row], _ records: [BodyDays.Day], _ dates: [Date], _ log: TrainingLog, _ all: ScoreSettings
-    ) {
+    ) -> Minutes {
         let settings = all.load
-        func minute(_ ms: Double) -> Int { Int((ms / 60_000).rounded(.down)) }
-        func minutes(_ workout: BodyDays.Workout) -> Range<Int> {
-            let start = minute(workout.start)
-            return start..<max(start, Int((workout.end / 60_000).rounded()))
-        }
+        func minutes(_ workout: BodyDays.Workout) -> Range<Int> { Self.minutes(from: workout.start, to: workout.end) }
+        var found = Minutes()
 
         var beaten: [Int: Double] = [:]
         // Also the minutes too easy to earn points.
@@ -496,10 +582,12 @@ public enum BodyScores {
             guard let heart = day.heart else { continue }
             let (resting, top) = heartRange(i, records, highest: highest, age: log.age, all)
             guard top > resting else { continue }
+            found.ranges[day.k] = (resting, top)
             let midnight = minute(dates[i].timeIntervalSince1970 * 1000)
             func add(_ at: Int, _ bpm: Double) {
                 measured.insert(midnight + at)
                 let fraction = min(1, (bpm - resting) / (top - resting))
+                found.beats[midnight + at] = (bpm, fraction)
                 if fraction >= settings.leastFraction { beaten[midnight + at] = points(fraction, settings) }
             }
             let beats = Array(zip(heart.minute, heart.bpm))
@@ -658,7 +746,11 @@ public enum BodyScores {
                 let heart = own.reduce(0) { $0 + (worked[$1] ?? 0) }
                 let lifted = isLifting(workout) ? own.count(where: lifting.contains) : 0
                 // A lift with no heart rate or effort and no length to trust is not known, which is not a Load of 0.
-                let known = !isLifting(workout) || lifted > 0 || heart > 0
+                // Nor is any other workout with no heart rate and no effort score.
+                let known =
+                    isLifting(workout)
+                    ? lifted > 0 || heart > 0
+                    : heart > 0 || own.contains(where: measured.contains) || byEffort(workout) != nil
                 return Workout(
                     name: workout.name,
                     load: known ? squeeze(heart + Double(lifted) * settings.pointsPerLiftingMinute, settings) : nil,
@@ -674,10 +766,12 @@ public enum BodyScores {
             }
             rows[i].load = squeeze(heartPoints[i] + Double(lifted[i]) * settings.pointsPerLiftingMinute, settings)
         }
+        (found.worked, found.lifting) = (worked, lifting)
+        return found
     }
 
     /// mTOR's own, or strength training by any app in Health.
-    private static func isLifting(_ workout: BodyDays.Workout) -> Bool {
+    static func isLifting(_ workout: BodyDays.Workout) -> Bool {
         workout.fuel == true || workout.name.localizedCaseInsensitiveContains("strength")
     }
 

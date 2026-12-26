@@ -43,6 +43,13 @@ export const emptyDay = k => ({
   ok: true, k, readings: false, workouts: [], parts: [], numbers: bodyDay(k).numbers.map(({ id }) => ({ id })),
 });
 
+// The 7 days up to day `k` as ATP opened gets them (BodyScreen.swift), and the newest record of the watch's live ATP,
+// made at `at`, in milliseconds. A null ATP is a day with none.
+export const atpDays = (k, ready = [58, 66, 44, 31, 64, 77, 72], title = 'ATP dipped after two hard days and was back by Tuesday.') => ({
+  title, marks: ready.map((value, i) => ({ k: addDays(k, i - 6), ...(value != null && { ready: value, band: band(value) }) })),
+});
+export const liveRecord = (k, at, more = {}) => ({ at, day: k, value: 50, band: 'Ease off', activity: 'Lowering', vitals: 'Neutral', sleep: 'Raising', ...more });
+
 // The week view, as apple/FuelCore/Sources/FuelCore/BodyWeek.swift hands it to the page.
 const addDays = (k, n) => {
   const [y, m, d] = k.split('-').map(Number);
@@ -83,6 +90,37 @@ export const bodyHalf = (k, more = {}) => ({
   habits, ...more,
 });
 
+// The Sleep page (docs/today-pages/06-sleep.png): a short night, 6:48 asleep of the 8:00 needed. `sleepDay` is that day as
+// Today has it, and `bodySleep` is what BodySleep.swift in apple/FuelCore hands the page for it.
+export const sleepDay = (k, more = {}) => bodyDay(k, {
+  sleep: 84, asleep: 408 * 60, bed: at(k, -1, 23, 20), wake: at(k, 0, 7, 9),
+  tonight: { bed: 22 * 60 + 45, wake: 6 * 60 + 45, base: 480, fromLoad: 0 }, ...more,
+});
+// Hours asleep of the last 7 nights, in minutes, last night at the end
+const NIGHTS = [444, 426, 378, 445, 450, 440, 408];
+export const bodySleep = (k, day = sleepDay(k), more = {}) => {
+  const night = day.sleep != null;
+  const hours = i => (i === 6 && !night ? null : NIGHTS[i] * 60);
+  const week = NIGHTS.map((_, i) => ({ k: addDays(k, i - 6), value: hours(i) }));
+  const month = Array.from({ length: 30 }, (_, i) => week[i - 23] ?? { k: addDays(k, i - 29), value: NIGHTS[(i * 3) % 6] * 60 });
+  const half = Array.from({ length: 26 }, (_, i) => ({ k: addDays(k, (i - 25) * 7 - 6), to: addDays(k, (i - 25) * 7), value: NIGHTS[(i * 5) % 6] * 60 }));
+  const title = night ? 'Under 7:45 asleep on each of the last 7 nights.' : 'No night to add. The six nights before are below.';
+  return {
+    ok: true, k, line: 465 * 60,
+    ...(night && {
+      score: day.sleep, usual: 81, diff: day.sleep - 81, low: 76, high: 88, asleep: day.asleep, inBed: 469 * 60, bed: day.bed, wake: day.wake,
+      usualBed: 22 * 60 + 50, usualWake: 6 * 60 + 45, bedOff: 30, wakeOff: 24,
+      parts: [{ id: 'hours', points: 51, of: 60 }, { id: 'onTime', points: 16, of: 20 }, { id: 'inBed', points: 17, of: 20 }],
+      stages: { deep: 62 * 60, core: 230 * 60, rem: 116 * 60, awake: 61 * 60 },
+      need: { total: 480, start: 465, short: 15, load: 0, shortNights: 3, ofNights: 3, yesterday: 6.8, usualLoad: 11.6 },
+    }),
+    week: { marks: week, title }, month: { marks: month, title: 'Under 7:45 asleep on each of the last 30 nights.' },
+    half: { marks: half, title: 'Under 7:45 asleep in each of the last 26 weeks.' },
+    last7: { id: 'sleep', value: 80, usual: 81, diff: -1 }, last30: { id: 'sleep', value: 81, usual: 79, diff: 2 },
+    ...more,
+  };
+};
+
 // One health reading's page, as apple/FuelCore/Sources/FuelCore/BodyReading.swift hands it to the page: the tile of
 // `day` itself, with the weeks of the pictures in docs/today-pages/.
 const WEEKS = {
@@ -104,6 +142,26 @@ const LAST = { // the last 7 days against the usual, and the last 30 against the
   hrv: [[55, -3], [58, 1]], resting: [[53, 1], [52, 0]], breathing: [[14.2, 0.2], [14.1, 0]], onTime: [[78, -3], [81, 2]],
   steps: [[10000, -1200], [11200, 400]], burn: [[2670, 30], [2640, -20]], wrist: [[34.5, 0], [34.5, 0]],
 };
+// Steps and burn through the day, as the pictures draw them: the running total at the end of each hour, of today up to
+// the last read at 2:10 PM and of a usual day up to midnight.
+const BY_HOUR = {
+  steps: {
+    today: [0, 0, 0, 0, 0, 0, 0, 150, 3900, 4600, 4900, 5200, 5700, 7500, 8300],
+    usual: [0, 0, 0, 0, 0, 0, 0, 400, 2600, 4300, 5200, 5900, 6800, 8100, 9000, 9600, 9800, 10150, 10500, 10750, 11000, 11050, 11100, 11150, 11200],
+  },
+  burn: {
+    today: [0, 70, 140, 210, 280, 350, 420, 480, 720, 830, 900, 975, 1050, 1450, 1620],
+    usual: [0, 70, 140, 210, 280, 350, 420, 530, 640, 760, 880, 1015, 1150, 1350, 1540, 1720, 1830, 2005, 2180, 2290, 2400, 2460, 2520, 2580, 2640],
+  },
+};
+export const byClock = (id, now, upTo = 850) => ({
+  upTo,
+  ...(now.value != null && {
+    line: [...BY_HOUR[id].today.map((value, h) => ({ at: h * 60, value: Math.min(value, now.value) })), { at: upTo, value: now.value }],
+  }),
+  ...(now.usual != null && { usual: BY_HOUR[id].usual }),
+});
+
 export const bodyReading = (k, id, day = bodyDay(k), more = {}) => {
   const now = day.numbers.find(n => n.id === id);
   const reply = { ok: true, id, k, now };
@@ -131,9 +189,79 @@ export const bodyReading = (k, id, day = bodyDay(k), more = {}) => {
   const against = ([value, diff]) => ({ id, value, usual: Math.round((value - diff) * 10) / 10, diff });
   const title = now.value == null ? 'No reading today. The six days before are below.' : TITLES[id];
   return {
-    ...reply, low, high, ...(grows && { full: id === 'steps' ? 11200 : 2640 }), ...(id === 'burn' && now.value != null && { rest: 1810, moving: now.value - 1810 }),
+    ...reply, low, high, ...(grows && { full: id === 'steps' ? 11200 : 2640, clock: byClock(id, now) }), ...(id === 'burn' && now.value != null && { rest: 1810, moving: now.value - 1810 }),
     week: { marks: week, title }, month: { marks: month, title: 'Level all month, inside your normal range.' },
     half: { marks: half, title: 'Level over 6 months.' },
     last7: against(LAST[id][0]), last30: against(LAST[id][1]), ...more,
+  };
+};
+
+// The page behind the Load heart, as apple/FuelCore/Sources/FuelCore/BodyLoad.swift hands it to the page: the made-up
+// day of the picture docs/today-pages/07-load.png, at 2:10 PM.
+export const loadDay = (k, more = {}) => bodyDay(k, {
+  workouts: [
+    { name: 'Walking', load: 3.4, start: at(k, 0, 7, 30), end: at(k, 0, 8, 5) },
+    { name: 'Strength training', load: 9.8, sets: 18, fuel: true, start: at(k, 0, 11, 48), end: at(k, 0, 12, 58) },
+  ],
+  tonight: { bed: 22 * 60 + 50, wake: 6 * 60 + 45, base: 465, fromLoad: 0 },
+  ...more,
+});
+const DAY_LINE = [0, 0, 0, 0, 0, 0, 0, .2, 3, 3.6, 4.5, 5.6, 6.4, 12.2, 12.5];
+const USUAL_LINE = [0, 0, 0, 0, 0, 0, .2, 1.8, 3.4, 4.2, 4.8, 5.4, 6, 6.5, 7, 7.6, 8.4, 9.4, 10.4, 11, 11.3, 11.5, 11.6, 11.6, 11.6];
+const WEEK_LOADS = [[8.6], [14.8, true], [16.2, true], [4.6], [11.1], [6.8], [12.6]];
+export const bodyLoad = (k, day = loadDay(k), more = {}) => {
+  const walk = day.workouts.find(w => w.name === 'Walking'), lift = day.workouts.find(w => w.fuel);
+  const session = (w, minutes, share) => w && { name: w.name, start: w.start, end: w.end, ...(w.fuel && { fuel: true, sets: w.sets }), load: w.load, minutes, share };
+  const week = WEEK_LOADS.map(([value, over], i) => ({
+    k: addDays(k, i - 6), value: i === 6 ? day.load ?? null : value, ...(over && { over }), ...(i === 6 && { soFar: true }),
+  }));
+  const month = Array.from({ length: 30 }, (_, i) => week[i - 23] ?? { k: addDays(k, i - 29), value: 8 + (i * 7) % 9, ...(i % 11 === 3 && { over: true }) });
+  const half = Array.from({ length: 26 }, (_, i) => ({ k: addDays(k, (i - 25) * 7 - 6), to: addDays(k, (i - 25) * 7), value: 9 + Math.round(i / 6) + (i * 5) % 3 / 2 }));
+  const lastAt = 14 * 60 + 10;
+  return {
+    ok: true, k, load: day.load, band: day.band, loadFrom: day.loadFrom, loadTo: day.loadTo,
+    usual: 11.6, days: 30, need: 7, spread: 2.9, plain: true, sleepMinutes: 6, walk: .3,
+    ...(day.load != null && {
+      line: [...DAY_LINE.map((load, i) => ({ at: i * 60, load })), { at: lastAt, load: day.load }],
+      sessions: [session(lift, 70, 53), session(walk, 35, 8)].filter(Boolean), rest: 39,
+      ...(lift && { reached: { at: at(k, 0, 12, 58), during: session(lift, 70, 53) } }),
+    }),
+    usualLine: USUAL_LINE.map((load, i) => ({ at: i * 60, load })),
+    week: { marks: week, title: 'Over your aim on 2 of the last 7 days.' },
+    month: { marks: month, title: 'Over your aim on 5 of the last 30 days.' },
+    half: { marks: half, title: 'Up from about 9.6 to about 13.2 since Jul 17.' },
+    last7: { id: 'load', value: 10.2, usual: 11.6, diff: -1.4 }, last30: { id: 'load', value: 11.6, usual: 11, diff: .6 },
+    ...more,
+  };
+};
+
+// One workout's page, as apple/FuelCore/Sources/FuelCore/BodyWorkout.swift hands it to the page, for a workout of
+// `day` itself: the walk and the lifting of the pictures in docs/today-pages/. A made-up person, whose heart rate
+// counts from 84 bpm and is hard from 129.
+const WORKOUTS = {
+  Walking: {
+    beats: [76, 79, 82, ...Array.from({ length: 29 }, (_, i) => i === 17 ? 111 : 101 + (i * 3) % 8), 83, 80, 78],
+    steady: 29, hard: 0, steadyPoints: 13, hardPoints: 0, heartLoad: 3.4, lifting: 0, usual: 3.1, last: [3.1, 2.9, 3.3],
+  },
+  'Strength training': {
+    // ten minutes of sets and rests, seven times over
+    beats: Array.from({ length: 70 }, (_, i) => [78, 90, 106, 122, 108, 82, 100, 133 + i % 6, 116, 94][i % 10]),
+    steadyPoints: 58, hardPoints: 31, heartLoad: 9.6, lifting: 48, usual: 10.9, last: [10.4, 11.8, 10.9],
+  },
+};
+export const bodyWorkout = (day, name, more = {}) => {
+  const workout = day.workouts.find(w => w.name === name), shape = WORKOUTS[name] || WORKOUTS.Walking;
+  const known = shape.beats.filter(v => v != null), easy = known.filter(v => v < 84).length;
+  const hard = known.filter(v => v >= 129).length;
+  return {
+    ok: true, k: day.k, start: workout.start, name, load: workout.load,
+    minutes: shape.beats.length, covered: known.length, beats: shape.beats,
+    mean: Math.round(known.reduce((a, b) => a + b, 0) / known.length), top: Math.max(...known),
+    steadyFrom: 84, hardFrom: 129, easy, steady: known.length - easy - hard, hard,
+    steadyPoints: shape.steadyPoints, hardPoints: shape.hardPoints, heartLoad: shape.heartLoad,
+    lifting: shape.lifting, liftingPoints: 1.5,
+    usual: shape.usual, usualCount: 6, usualNeeded: 3, usualDays: 30,
+    last: shape.last.map((load, i) => ({ k: addDays(day.k, [-3, -7, -10][i]), load })), lastDays: 90,
+    ...more,
   };
 };

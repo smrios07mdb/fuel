@@ -361,6 +361,19 @@ private func withFolders(_ body: (URL, URL) throws -> Void) throws {
     }
 }
 
+@Test func anEntryCarriesWhenTheLiveATPWasCheckedAndNothingIsSentForThatAlone() throws {
+    let link = StandIn()
+    let store = try WatchStore(folder: .temporaryDirectory.appending(path: "check-\(UUID().uuidString)"), now: noon)
+    let sender = WatchSender(store: store, transport: link)
+    let check = ReadyCheck(at: noon.milliseconds - 7_200_000, checked: noon.milliseconds)
+    sender.flush(now: noon, check: check)
+    #expect(link.messages.isEmpty)
+    try store.log(Entry(.weight, at: noon, timeZone: utc, id: "w1"))
+    sender.flush(now: noon, check: check)
+    #expect(link.messages.map { Wire.check(in: $0) } == [check])
+    #expect(link.take().count == 1)
+}
+
 @Test func thePackTravelsCompressedAndArrivesAsItWas() throws {
     let json = try fixture("pack")
     let message = try Wire.pack(json)

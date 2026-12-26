@@ -1,6 +1,6 @@
 # The page behind each card on Today
 
-This is the design. Tasks 1 to 3 of "Proposed build tasks" are built ("Task 1, as built" and "Task 3, as built" below). Sergio asked for it on Dec 24, 2026, with a screenshot of Today: "we will have to do several of these screens with fable to make them all clickable." Building starts after his yes, as the tasks at the end of this file.
+This is the design. Tasks 1 to 8 and 12 of "Proposed build tasks" are built ("Task 1, as built", "Task 3, as built", "Task 4, as built", "Task 5, as built", "Task 6, as built", "Task 7, as built", "Task 8, as built" and "Task 12, as built" below). Sergio asked for it on Dec 24, 2026, with a screenshot of Today: "we will have to do several of these screens with fable to make them all clickable." Building starts after his yes, as the tasks at the end of this file.
 
 Every number, meal and workout in the pictures is made up. The made-up day is Tuesday, Jan 15, at 2:10 PM: a walk in the morning, Push day done at 1:10 PM, an easy day before it.
 
@@ -114,7 +114,6 @@ Where the pages differ from the pictures:
 - A sentence that only repeats what the picture shows is left out: "near its top" and "in its lower half" under the range, "The number at the top is the mean of these 7", and a second "Wear your watch" on a day with a card for that.
 - VO2 max and weight say the usual as the second card's title, as their chip already says above or below.
 - Sleep on time says when to be asleep, not when to be in bed: the app works out no time to be in bed by.
-- Steps and Burn say a usual full day in their second card, until task 4 draws the day.
 - With no usual yet, the card counts earlier nights, since today's is not part of a usual.
 - Steps says its usual is what was reached "by this time", not by a clock time.
 - A reading in its range says "Inside your normal range", not "Right on your usual".
@@ -122,6 +121,25 @@ Where the pages differ from the pictures:
 - With older readings but none in the last 30 days, VO2 max says that, not "No VO2 max yet".
 - Far behind on steps, the page suggests a walk without saying it closes the gap.
 - With no weigh-in on any day, "Log weight" sits in the first card, so the page stays one card.
+
+### Task 4, as built
+
+The second card of Steps and Burn is today so far as a line against a usual day, by the clock. On made-up data, drawn beside built:
+
+![Steps and burn through the day](today-pages/built/day-lines.png)
+
+![A past day, too few days, and no steps yet](today-pages/built/day-states.png)
+
+Where it differs from the pictures:
+
+- The title gives the difference with its unit: "680 steps behind a usual day at 2:10 PM."
+- "A usual full day is 11,200 steps" is left out under the chart, which says it.
+- A past day is drawn to midnight, and its title says how the day ended.
+- With fewer than 7 earlier days there is no usual line, and the title says how many are in.
+- With nothing read today, the title says what a usual day had by the last read.
+- Before 7 AM the line starts at midnight, not at 6 AM.
+- Where today's line reaches the words "usual day", they go under the chart.
+- Steps and Burn now say what their number is used for also with no reading and no usual.
 
 ## ATP: this morning and right now
 
@@ -139,12 +157,39 @@ Tor shows the morning number, as on Today, so Tor is on the screen once.
 
 | The newest record | The card |
 | --- | --- |
-| Under an hour old | "Right now", the number, its time, and that it can be late |
+| Under an hour old, or checked by the watch under an hour ago | "Right now", the number, its time, and that it can be late |
 | Older, from today | "From your watch, earlier today": "It was 60, Go, at 9:40 AM." Open mTOR on the watch |
 | From an earlier day | "Nothing from today yet.", then the last number with its day. Open mTOR on the watch |
 | None | "No live number yet." Open mTOR on the watch |
 
 The live number is always a whole ten, as the watch works it out. With no ATP this morning there is none. On a day before today the card is not there.
+
+### Task 8, as built
+
+The live card, the last 7 days and the arrows on the four bars, in Light. On made-up data, drawn beside built:
+
+![ATP with a live number under an hour old](today-pages/built/atp.png)
+
+![The live card when the number is older, from an earlier day, or not there](today-pages/built/atp-not-fresh.png)
+
+![ATP on a day with no score](today-pages/built/atp-no-score.png)
+
+Where the page differs from the pictures:
+
+- The sentence on why the two numbers differ names the part that moves it, not the workout: a record holds no workout.
+- Vitals says "Readings by night and day", as it uses more than heart readings, and some are from the night.
+- The line "Normal for you is 55 to 71" and the title over the four bars are not built. They are not among the three new things.
+- Dark is task 11.
+
+### Task 12, as built
+
+The watch now also says when it last checked its number (`docs/watch-sync.md`, "Why ATP is what it is"). The card looks the same. Only what counts as fresh changed:
+
+- **"Right now" goes by the newer of two times**: when the number last changed, and when the watch last found it unchanged. The card shows that time: "Your watch had this at 2:05 PM."
+- **The cut-off stays one hour**, in one place, `LIVE_FRESH` in `index.html`. Apple Health may wake the watch app only once an hour for each kind of reading. A shorter limit would call a number old that the watch itself still shows. A longer one would call it current after the watch may have seen a new reading.
+- Past the hour the card gives the time the number changed, as before: "It was 60, Go, at 9:40 AM."
+- A record from an older watch app has no check time and goes by its own time alone.
+- The check time rides on messages the watch sends anyway: a change of the number, and anything logged on the watch. On a quiet stretch neither happens, so the card can still say "earlier today" while the number on the watch is unchanged.
 
 ## Sleep
 
@@ -160,6 +205,24 @@ Opens from the Sleep drawing and from the Sleep row. From top to bottom:
 
 Bedtime is never a pattern for Sleep, because Sleep is worked out from it (`docs/body.md`). It shows as a part of the score. A pattern still needs a gap of 4 points or more.
 
+### Task 5, as built
+
+The Sleep page, without "What moved it" (task 9). It opens from the Sleep drawing, the Sleep row, hours of sleep and the Sleep bar on ATP. On made-up data, drawn beside built:
+
+![The Sleep page, drawn and built](today-pages/built/sleep.png)
+
+![No night, drawn and built, and a night with no stages](today-pages/built/sleep-empty.png)
+
+Where the page differs from the pictures:
+
+- The line that adds up the points is left out, and so are sentences that only repeat the numbers above them. Hours says what it compares, and Asleep in bed says the time in bed.
+- Before 3 earlier nights, On time is not counted yet. Hours then carries 75 points and Asleep in bed 25.
+- A past day says "That night" and gives no bedtime.
+- With a night, the advice to wear the watch is under "What you can do" and not also in the first card.
+- With no night in 6 months, the page is its first card only.
+- The Sleep bar on ATP has an arrow, because it now opens something.
+- It is Light only, like the rest of the iPhone app.
+
 ## Load
 
 ![Load in Light and Dark](today-pages/07-load.png)
@@ -172,6 +235,24 @@ Opens from the Load heart. From top to bottom:
 4. **Why the aim is 11.5 to 14.5.** The ATP word, the usual Load and the spread.
 5. How it has moved, with days over their aim in coral and the words "over that day's aim". Then what you can do.
 
+### Task 6, as built
+
+The Load page. FuelCore works out the hours, the shares and the titles of the days (`docs/body.md`, "What the Load page is given"). On made-up data, drawn beside built:
+
+![The Load page](today-pages/built/load.png)
+
+![Load with no aim yet and with no Load](today-pages/built/load-empty.png)
+
+Where the page differs from the pictures:
+
+- With no aim, today's line and the shares still show, with no band and no "Why the aim", as the table under "A day without a reading" says. Picture 12 leaves them out.
+- The aim starts after 7 **full** days, so today is not counted, and the page says "Once 7 full days are in".
+- "Last 6 full days" stands where the picture has "Last 7 days". A day that is not over is in no mean, as on the Steps page.
+- "Why the aim" also says the ends are rounded to halves. On light days, where a floor holds the aim, it gives the aim without claiming the plain rule.
+- When today's Load already adds to tonight's sleep need, the page says by how many minutes.
+- With no Load there is no "Why the aim", as in the picture.
+- A day before today has no "What you can do".
+
 ## A row of My day
 
 ![A walk, a workout done in mTOR, and Dark](today-pages/08-workout.png)
@@ -183,6 +264,22 @@ One page for a walk, a workout from another app and a workout done in mTOR:
 3. What made its Load: minutes that were easy, steady and hard, and what lifting added. A note says whether Load came from heart rate or from the effort score.
 4. The last three of that name.
 5. What you can do. A workout done in mTOR has a row to its sets in Train.
+
+### Task 7, as built
+
+On made-up data, drawn beside built, in Light:
+
+![A walk, a workout done in mTOR and one from another app](today-pages/built/workout.png)
+
+![A workout with no heart rate, with no Load, and not read yet](today-pages/built/workout-missing.png)
+
+Where the pages differ from the pictures:
+
+- The title over the minutes does not repeat the Load: "Steady minutes made all of it", not "They make the 3.4".
+- A walk "with no hard minutes" fits every day, not "an easy walk like this": most of its minutes are steady.
+- A lift's heart rate card says what its minutes were, as a walk's does. "Up and down with each set" is not something the minutes show.
+- On a lift, easy minutes have "no heart rate points": lifting still adds its own.
+- With only two earlier ones, the title says whether the later one was higher or lower.
 
 ## A day without a reading
 
@@ -234,9 +331,9 @@ One page for a walk, a workout from another app and a workout done in mTOR:
 - a workout's minutes by effort, and the usual Load of workouts of one name;
 - the three parts of Sleep as points, and the parts of the hours needed.
 
-**Shown nowhere yet.** The live ATP records reach the iPhone, but the page never sees them. They can be hours old, so the card always says its time.
+**Shown on ATP opened since task 8.** The live ATP records reach the iPhone, and the app gives the page the newest one. It can be hours old, so the card always says its time.
 
-**Needs a change to what the watch sends.** To say that a number is still current, the watch would have to send the time it last checked it, not only the time it changed. That is new work: task 12.
+**Changed in what the watch sends.** To say that a number is still current, the watch also sends the time it last checked it, not only the time it changed. That was task 12.
 
 **Needs new data, and is not in this design.** Alcohol, caffeine, illness and stress would need a daily note from Sergio. The first reading picture marks this with a dashed box. It is not built and not in the tasks.
 
@@ -272,5 +369,5 @@ He is asked about the pictures as a whole. Ask before building anything here tha
 - that a workout done in mTOR opens this page first, and Train from a row on it;
 - that hours of sleep opens the Sleep page and has no reading page of its own;
 - every sentence of advice under "What you can do";
-- that the live card says "Right now" only for a number under an hour old;
+- that the live card says "Right now" only for a number that changed, or that the watch checked, under an hour ago;
 - that the band for wrist temperature is where Today never shows a notice, not a normal range.

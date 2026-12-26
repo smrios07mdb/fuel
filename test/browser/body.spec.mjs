@@ -91,7 +91,8 @@ test('under 7 nights ATP says it is learning your usual', async ({ context }) =>
   // nothing of it is cut on a narrow phone or an iPad
   for (const [width, height] of [[320, 568], [744, 1133], [1133, 744]]) {
     await page.setViewportSize({ width, height });
-    expect(await page.locator('.readyhero').evaluate(el => [...el.querySelectorAll('b, p, .tor')]
+    // asked again: ATP is drawn anew for the new width, and the card found first can be the old one
+    await expect.poll(() => page.locator('.readyhero').evaluate(el => [...el.querySelectorAll('b, p, .tor')]
       .every(e => e.getBoundingClientRect().right <= el.getBoundingClientRect().right - 2)), `${width} wide`).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width} wide`).toBe(true);
   }

@@ -130,6 +130,46 @@ private func temporary() -> URL { .temporaryDirectory.appending(path: "atp-\(UUI
         #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path) == [])
     }
 
+    @Test func aCheckSaysWhichRecordStillHoldsAndNeverMakesAMessage() {
+        let (folder, link) = (temporary(), StandIn())
+        let box = ReadyOutbox(folder: folder, transport: link)
+        #expect(box.check == nil)
+        box.note(live(), now: nine, watch: build)
+        box.flush(now: nine)
+        #expect(Wire.check(in: link.messages[0]) == ReadyCheck(at: nine.milliseconds, checked: nine.milliseconds))
+        // The same number an hour later: a new check of the same record, and nothing is sent or written for it.
+        let file = folder.appending(path: ReadyOutbox.file)
+        let written = try? Data(contentsOf: file)
+        box.note(live(), now: nine + 3600, watch: build)
+        box.flush(now: nine + 3600)
+        #expect(box.check == ReadyCheck(at: nine.milliseconds, checked: (nine + 3600).milliseconds))
+        #expect(link.messages.count == 1)
+        #expect((try? Data(contentsOf: file)) == written)
+        // With no live number nothing was checked.
+        box.note(nil, now: nine + 4000, watch: build)
+        #expect(box.check?.checked == (nine + 3600).milliseconds)
+        // A new number is a new record, and the check is of that one.
+        box.note(live(-10), now: nine + 4200, watch: build)
+        #expect(box.check == ReadyCheck(at: (nine + 4200).milliseconds, checked: (nine + 4200).milliseconds))
+        box.clear()
+        #expect(box.check == nil)
+    }
+
+    @Test func aCheckRidesOnBothKindsOfMessageAndChangesNeither() throws {
+        let check = ReadyCheck(at: nine.milliseconds, checked: (nine + 600).milliseconds)
+        let messages = [Wire.entry(Data("an entry".utf8), check: check), try Wire.records([record(nine)], check: check)]
+        for message in messages {
+            #expect(Wire.check(in: message) == check)
+            #expect(PropertyListSerialization.propertyList(message, isValidFor: .binary))
+        }
+        // What an app that does not know the field reads.
+        #expect(Wire.entryData(in: messages[0]) == Data("an entry".utf8))
+        #expect(Wire.records(in: messages[1]) == [record(nine)])
+        // From an older watch app, and one that cannot be read.
+        #expect(Wire.check(in: Wire.entry(Data())) == nil)
+        #expect(Wire.check(in: ["format": "fuel-entry", "check": Data("no".utf8)]) == nil)
+    }
+
     @Test func anOlderPhonePassesOverTheMessageAndANewerOneIsPassedOverHere() throws {
         var message = try Wire.records([record(nine)])
         #expect(Wire.entryData(in: message) == nil)
@@ -165,6 +205,49 @@ private func temporary() -> URL { .temporaryDirectory.appending(path: "atp-\(UUI
         // A pack is enough for the old ones to go.
         try log.connected(true, now: nine + 2 * 86_400)
         #expect(try kept(folder).records.map(\.at) == [nine.milliseconds])
+    }
+
+    @Test func theNewestIsTheOneWithTheLatestTimeAndOffLeavesNone() throws {
+        let (folder, log) = try started()
+        #expect(ReadyLog.newest(in: folder) == nil)
+        try log.take([record(nine), record(nine - 3600)], connected: true, now: nine)
+        #expect(ReadyLog.newest(in: folder)?.at == nine.milliseconds)
+        try log.connected(false, now: nine)
+        #expect(ReadyLog.newest(in: folder) == nil)
+        #expect(ReadyLog.newest(in: temporary()) == nil)
+    }
+
+    @Test func aCheckCountsForItsOwnRecordAndOnlyForward() throws {
+        let (folder, log) = try started()
+        func check(_ at: Date, _ checked: Date) -> ReadyCheck {
+            ReadyCheck(at: at.milliseconds, checked: checked.milliseconds)
+        }
+        // With the record, later with an entry, and then one that comes late.
+        try log.take([record(nine)], check: check(nine, nine), connected: true, now: nine)
+        #expect(try kept(folder).records.last?.checked == nil)
+        #expect(try log.take(check: check(nine, nine + 1800), connected: true, now: nine + 1810))
+        #expect(try !log.take(check: check(nine, nine + 600), connected: true, now: nine + 1820))
+        #expect(ReadyLog.newest(in: folder)?.checked == (nine + 1800).milliseconds)
+        // The watch has a newer number that is not here yet: the old one must not look current.
+        #expect(try !log.take(check: check(nine + 2000, nine + 2400), connected: true, now: nine + 2400))
+        #expect(ReadyLog.newest(in: folder)?.checked == (nine + 1800).milliseconds)
+        // The newer number arrives with no check, as from an older watch app.
+        try log.take([record(nine + 2000, -10)], connected: true, now: nine + 2500)
+        #expect(ReadyLog.newest(in: folder)?.checked == nil)
+        // A clock ahead of the phone's counts as now.
+        try log.take(check: check(nine + 2000, nine + 90_000), connected: true, now: nine + 3000)
+        #expect(ReadyLog.newest(in: folder)?.checked == (nine + 3000).milliseconds)
+    }
+
+    @Test func aCheckBringsNothingInWithHealthOffOrAfterAnErase() throws {
+        let (folder, log) = try started()
+        let check = ReadyCheck(at: nine.milliseconds, checked: (nine + 100).milliseconds)
+        try log.take([record(nine)], connected: true, now: nine)
+        try log.erase(now: nine + 60)
+        #expect(try !log.take(check: check, connected: true, now: nine + 100))
+        try log.connected(false, now: nine + 120)
+        #expect(try !log.take(check: check, connected: true, now: nine + 130))
+        #expect(try kept(folder).records.isEmpty)
     }
 
     @Test func itIsOutOfTheBackupAlsoAfterItIsWrittenAnew() throws {

@@ -93,6 +93,9 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
         let span: String?
         /// Which health reading a page behind a tile is about.
         let id: String?
+        /// Which workout of the day a page is about: when it began, in milliseconds, and its name in Health.
+        let start: Double?
+        let name: String?
     }
 
     private struct LastRead: Encodable {
@@ -121,6 +124,7 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
         NotificationCenter.default.addObserver(
             self, selector: #selector(entryArrived), name: PhoneLink.arrived, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(bodyRead), name: BodyReads.read, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(bodyRead), name: PhoneLink.noted, object: nil)
     }
 
     /// Goes to the tab a tapped widget is about, at once or when the page has opened.
@@ -188,6 +192,18 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
             guard let id = call.id, let day = call.day else { return #"{"ok":false}"# }
             readBodyReading(id, day: day)
             return #"{"ok":true}"#
+        case "bodyLoad":
+            guard let day = call.day else { return #"{"ok":false}"# }
+            readBodyLoad(day)
+            return #"{"ok":true}"#
+        case "bodyWorkout":
+            guard let day = call.day, let start = call.start, let name = call.name else { return #"{"ok":false}"# }
+            readBodyWorkout(day, start: start, name: name)
+            return #"{"ok":true}"#
+        case "bodySleep":
+            guard let day = call.day else { return #"{"ok":false}"# }
+            readBodySleep(day)
+            return #"{"ok":true}"#
         case "appleScores":
             guard let summary = try? link.apple.summary(), let reply = try? JSONEncoder().encode(AppleSaved(saved: summary))
             else { return #"{"ok":false}"# }
@@ -226,7 +242,7 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
         }
     }
 
-    /// Also after a read in the background, if the page is still open behind it.
+    /// Also after a read in the background, if the page is still open behind it, and when the watch's live ATP arrives.
     @objc private func bodyRead() {
         Task { await tell("fuelScoresChanged", true) }
     }
@@ -262,6 +278,41 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
                     ?? .failed(id, day)
             }.value
             await tell("fuelBodyReading", reply)
+        }
+    }
+
+    /// The page behind the Load heart.
+    private func readBodyLoad(_ day: String) {
+        Task {
+            let folder = folder
+            let reply = await Task.detached {
+                (try? BodyLoad.reply(folder: folder, day: day, calendar: HealthDays.calendar())) ?? .failed(day)
+            }.value
+            await tell("fuelBodyLoad", reply)
+        }
+    }
+
+    /// One walk or workout of a day, and the earlier ones of its name.
+    private func readBodyWorkout(_ day: String, start: Double, name: String) {
+        Task {
+            let folder = folder
+            let reply = await Task.detached {
+                (try? BodyWorkout.reply(
+                    folder: folder, day: day, start: start, name: name, calendar: HealthDays.calendar()))
+                    ?? .failed(day, start, name)
+            }.value
+            await tell("fuelBodyWorkout", reply)
+        }
+    }
+
+    /// The Sleep page of a day.
+    private func readBodySleep(_ day: String) {
+        Task {
+            let folder = folder
+            let reply = await Task.detached {
+                (try? BodySleep.reply(folder: folder, day: day, calendar: HealthDays.calendar())) ?? .failed(day)
+            }.value
+            await tell("fuelBodySleep", reply)
         }
     }
 

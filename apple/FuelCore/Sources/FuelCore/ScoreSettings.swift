@@ -202,6 +202,16 @@ public struct ScoreSettings: Codable, Equatable, Sendable {
         public var breathingSame: Double
     }
 
+    /// The page behind a walk or a workout (`BodyWorkout`).
+    public struct WorkoutPage: Codable, Equatable, Sendable {
+        /// A minute this far from resting to top heart rate, or further, is hard. One that counts and is not is steady.
+        public var hardFraction: Double
+        /// A name has a usual Load once this many earlier workouts of it, in the last `usual.days`, have one.
+        public var usualLeast: Int
+        /// The page lists this many earlier ones of the name, from the last `lastDays`.
+        public var lastCount, lastDays: Int
+    }
+
     /// The week view: how far it goes back, and what its title calls a finding.
     public struct Week: Codable, Equatable, Sendable {
         public var monthDays, halfYearWeeks: Int
@@ -237,6 +247,23 @@ public struct ScoreSettings: Codable, Equatable, Sendable {
         public var muscleGroups: [Group]
     }
 
+    /// "What moved it" (`BodyMoved`). Why each limit is what it is: `docs/body.md`, "What moved a reading".
+    public struct Moved: Codable, Equatable, Sendable {
+        /// The least days like the one shown, and unlike it, behind a pattern.
+        public var leastDays: Int
+        /// A gap shows when it is over this many times the reading's usual change from day to day.
+        public var leastChanges: Double
+        /// A day this far under the usual Load is an easy one. A hard one is `week.hardLoad`.
+        public var easyUnder: Double
+        /// Breathing looks for a hard day in this many days before.
+        public var hardDays: Int
+        public var mealBeforeHour: Int
+        public var shortNightHours: Double
+        /// An hour at the end of a stretch with less than this share of its gap is not part of it.
+        public var hourEndShare: Double
+        public var mostRows: Int
+    }
+
     public var usual: Usual
     public var numbers: Numbers
     public var sleep: Sleep
@@ -244,8 +271,10 @@ public struct ScoreSettings: Codable, Equatable, Sendable {
     public var live: Live
     public var warning: Warning
     public var load: Load
+    public var workoutPage: WorkoutPage
     public var week: Week
     public var habits: Habits
+    public var moved: Moved
 
     public static func bundled() throws -> ScoreSettings {
         guard let url = Bundle.module.url(forResource: "scores", withExtension: "json") else {

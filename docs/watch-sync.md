@@ -42,7 +42,7 @@ The pack and the entry carry `format` and `version`, like backups do, inside the
 - `targets: {rest, train}`, each `{kcal, p, c, f}`, with `training` and `mark` for `day`. Both targets travel, so the watch is right after midnight with the phone off.
 - `eaten`: the totals of `day`.
 - `saved` and `recent` meals, each `{name, items}`, most logged in the last 30 days first; a tie keeps saved meals in the order they were made and recent foods newest first. The watch shows them in the order given. `weight`: the newest, `{day, kg}`. When the watch logged it, also `from` (that entry's id) and `before`, the weight that stands without it, for an Undo on the watch.
-- `program`: `next`, the day the page's Train tab would open on, and every day left in that cycle and the next, plus any day trained today, with warm-ups, rest times, last time, target, and what a tap on Done would log for each set. Loads are kg. An exercise may also carry its swap choices ("Swap choices in the pack" below).
+- `program`: `next`, the day the page's Train tab would open on, and every day left in that cycle and the next, plus any day trained today, a finished one too, with warm-ups, rest times, last time, target, and what a tap on Done would log for each set. Loads are kg. An exercise may also carry its swap choices ("Swap choices in the pack" below). A day saved on the watch carries `saved: true` ("When a workout is done" below).
 - An exercise, and each swap choice, may carry `myNote` ("Your note in the pack" below).
 - `added`: the ids of the entries now in the data. This is the confirmation (below). The app adds the ids of Apple's scores to the page's.
 - `dropBefore`: see "Phone restored from an older backup".
@@ -51,6 +51,17 @@ The pack and the entry carry `format` and `version`, like backups do, inside the
 
 
 A pack is made after each save that worked, and only from data that opened. A burst of saves, such as typing, makes one.
+
+### When a workout is done
+Sergio chose on Dec 25, 2026: saving a workout on the watch finishes it, also with sets left.
+
+- **One rule, on both sides.** A day of the program is done when it was saved on the watch, or when every set is ticked or skipped.
+- The sets left stay unticked, not skipped. The day can still be opened and its sets done. Doing or unticking them later does not make it unfinished again.
+- The iPhone keeps which days were saved in `saved` (`docs/training-data.md`). The `workout` entry says it, so an older watch app finishes a workout too: it sends nothing new.
+- A day saved on the watch carries `saved: true` in the pack, so the watch does not offer it as next once its own entry is confirmed and gone. Any other day has no field.
+- An older watch app passes over the field, and a new watch app with an older iPhone app gets none. So the pack's version stays 1.
+- On the watch, a saved day with sets left stays under "Other day" on the day it was trained. After that it is on the iPhone only.
+- Don't save sends no `workout` entry, so it finishes nothing. A day saved before stays done.
 
 ### Swap choices in the pack
 - `swaps`, on an exercise: what the watch may swap it to. These are the choices the page's swap sheet offers (`trChoices`), in its order, all of them, also those behind "Show all". Each is `{exercise, name, rest, step?, cue, last, target, lastSets, rows, warmups}`, worked out as the page would fill the slot right after that swap. `lastSets` is its last weight and reps, empty when it has none. So the watch can show and log it with the phone off.
@@ -64,6 +75,12 @@ A pack is made after each save that worked, and only from data that opened. A bu
 - `warmups`, on an exercise and on each swap choice: each warm-up set as it stands, `{percent, reps, weight, done}`. `weight` and `reps` are the changed numbers where he changed them, on either side, else the suggestion worked out from the program. `reps` is text, such as "8" or "8-10".
 - Nothing in the pack says which of the two a number is, and the watch does not need to know: it sends back only what is turned on it. So there is no new field, an older watch app shows the changed numbers too, and the pack's version stays 1.
 - A pack from an older iPhone app carries the suggestions, read as before.
+
+### Who skipped an exercise
+- `skipFrom`, on a skipped exercise: the id of the `skip` entry that made the skip. The page keeps it (`docs/training-data.md`). A skip made on the iPhone has no field, also one made there after "Bring back" took the watch's own skip away.
+- The watch offers "Undo skip" for two skips only: its own that still waits, and its own that the pack names here. Its `undo` can take back no other, so for any other skip it shows the buttons of an exercise skipped on the iPhone (`docs/watch-flows.md`, "Under the sets").
+- A pack from an older iPhone app has no such field, so there "Undo skip" goes once the skip is confirmed. It also goes when the newest pack no longer holds the day, such as after every exercise in it was skipped: nothing then says whose skip stands.
+- An older watch app passes over the field and offers "Undo skip" as before. So the pack's version stays 1.
 
 ### Your note in the pack
 - `myNote`, on an exercise and on each swap choice: the note Sergio typed for that exercise on the iPhone. It belongs to the exercise, not to the slot, so a swap choice carries its own. An exercise with no note has no field. Never an empty one.
@@ -220,7 +237,7 @@ The watch sends an entry with `transferUserInfo` when it is made. It sends it ag
 | Pack older than the entries the watch already holds | the watch keeps showing its own waiting numbers on top of the pack |
 
 ## What the watch may work out by itself
-Nothing about progression, and none of the scores. The live ATP is the one exception ("Live ATP on the watch" below). Targets come from the pack. It does add up what is left today and which sets are done: the pack's numbers plus its own waiting entries, each counted once. A waiting undo of an entry the phone already has is taken off the pack's numbers, sets, skips and weight. An entry the phone once confirmed and no longer lists, after an erase or a restore, counts as nothing on the pack's day. The next workout is the pack's `next`, passed over only when the watch's own entries finish it. For a day that depends on sets still waiting, the watch shows its own last numbers and "Target updates after sync" (already in the watch training task). If that proves annoying on the wrist, the fix is to let the phone app add entries in the background, not to copy the rules into Swift.
+Nothing about progression, and none of the scores. The live ATP is the one exception ("Live ATP on the watch" below). Targets come from the pack. It does add up what is left today and which sets are done: the pack's numbers plus its own waiting entries, each counted once. A waiting undo of an entry the phone already has is taken off the pack's numbers, sets, skips and weight. An entry the phone once confirmed and no longer lists, after an erase or a restore, counts as nothing on the pack's day. The next workout is the pack's `next`, passed over only when the watch's own entries finish it, or the pack marks it `saved` ("When a workout is done" above). For a day that depends on sets still waiting, the watch shows its own last numbers and "Target updates after sync" (already in the watch training task). If that proves annoying on the wrist, the fix is to let the phone app add entries in the background, not to copy the rules into Swift.
 
 ## A workout on the watch
 The sets are entries and nothing else is: `workout.json`, beside `entries.json`, holds only where he is (the workout, the warm-ups passed over with "Skip warm-up", the next set, the rest, the swaps, which sets were done at Start, the ids of the `set`, `skip` and `warmup` entries made since, when the end screen opened, and a save or a Don't save under way). Losing it loses no set.
@@ -229,7 +246,7 @@ The sets are entries and nothing else is: `workout.json`, beside `entries.json`,
 - After the workout, or when it is opened again, a waiting set still gives its slot that exercise, as the phone will take it: also a set unticked since. Only an `undo` takes that back. It needs the pack to offer the exercise, and no set done there that was not taken back on the watch.
 - A set is written as an entry before the next set shows. A tick that cannot be written says so, and the screen stays on that set.
 - An entry about a set is always given a later `at` than the ones before it about the same set, also when the watch's clock was set back. The phone keeps the later one, so a change can never lose to what it changes.
-- Changing a done set sends the set again. Taking a tick back sends `unset`. Undoing a skip sends `undo`. A warm-up set ticked, changed or taken back sends `warmup`, and the watch shows what waits on top of the pack, as with sets.
+- Changing a done set sends the set again. Taking a tick back sends `unset`. Undoing a skip sends `undo`, and only the watch's own skip can be undone there ("Who skipped an exercise" above). A warm-up set ticked, changed or taken back sends `warmup`, and the watch shows what waits on top of the pack, as with sets.
 - Don't save sends `undo` for every `skip` entry made since Start, and for every `set` and `warmup` entry of one that was to do at Start. A set that was done at Start gets no `undo`: it stays as he last left it. No `workout` entry is sent, nothing is written to Health, and the live session is dropped.
 - The watch keeps those ids itself. It forgets a confirmed entry after 2 days, and a workout can stay open longer.
 - Don't save goes in steps. The watch notes it, saves every `undo` in one write of `entries.json`, and then the workout is over. A stop before that write leaves the note, and the next open finishes the job. So no set is left half taken back, and none comes back. When a write fails, nothing is deleted and the workout goes on.
@@ -265,7 +282,7 @@ The watch moves ATP through the day by itself, because the iPhone may be away. T
 - The app also reads at once when an mTOR workout ends, and when it comes to the front. It has the face drawn again only if the number changed.
 
 ## Why ATP is what it is
-The live ATP is worked out on the watch only, and the Mac often cannot reach the watch. So the watch tells the iPhone what the number is made of, and the Mac reads that from the iPhone. `ReadyRecord.swift` has both ends. No screen shows it.
+The live ATP is worked out on the watch only, and the Mac often cannot reach the watch. So the watch tells the iPhone what the number is made of, and the Mac reads that from the iPhone. ATP opened on the iPhone shows the newest record (`docs/today-pages.md`, "ATP: this morning and right now"). `ReadyRecord.swift` has both ends.
 
 **On the watch**
 - A record is made when the number he sees changes: the live ATP, the morning ATP, the day, or the watch app's build. The parts move all day and are no change by themselves. So the newest record explains the number on the watch as it was when it last changed.
@@ -273,16 +290,21 @@ The live ATP is worked out on the watch only, and the Mac often cannot reach the
 - The face part works the number out by itself while the app sleeps, and cannot send. It leaves its records in `atp-face.json`, beside `entries.json`, and only it writes that file. The app takes them from there the next time it runs, and keeps what waits in `atp-app.json`. At most 50 wait in each, the newest ones. Both are left out of backups.
 - It is sent with `transferUserInfo`, as `{format: "fuel-atp", version: 1, records: <JSON bytes>}`. All that waits goes as one message, at most one every 10 minutes, and none while the system still holds the last. The app does not wake for it: it sends when it is awake anyway. So a change can reach the iPhone up to an hour late, or later with the iPhone away.
 - When a pack says `off`, both files are deleted.
+- **When it last checked.** A number that stays the same makes no record, so the watch also says when it last worked the number out. That is `check`, an optional field beside `format` in a message: JSON bytes of `{at, checked}`. `at` is the time of the record that the number still matches, and `checked` is when the watch app last worked it out and got the same, both in milliseconds since 1970.
+- `check` goes only in messages the watch sends anyway: with the records, and with each entry. It never causes a message, a wake, a read of Apple Health or a write to a file. So while nothing changes and nothing is logged, no new time arrives. The watch app keeps it in memory only. After a restart there is none until the number has been worked out once.
+- The time is of the watch app's own check. The face part's checks are not in it: noting one would cost a write each time. The app checks when it comes to the front, so an entry logged there carries a fresh one. A check may rest on readings up to 5 minutes old ("Live ATP on the watch" above).
 
 **On the iPhone**
-- The app adds its own version and build as `phone`, and keeps the records of the last 7 days in `ATP/live.json`: `{format: "mtor-atp", version: 1, off, cleared, records}`. A record that is there already, by its `at`, changes nothing. The page never sees them.
+- The app adds its own version and build as `phone`, and keeps the records of the last 7 days in `ATP/live.json`: `{format: "mtor-atp", version: 1, off, cleared, records}`. A record that is there already, by its `at`, changes nothing.
+- A `check` puts its time on the record with the same `at`, as that record's optional `checked`, unless a later one is there. With no such record it is dropped: the watch may have a newer number that is still on its way, and a check must never make an older one look current. A `checked` later than the phone's clock counts as now.
+- The page never reads the file. The app hands it the newest record with its answer for today (`live` in `BodyScreen.swift`): `at`, `checked` when there is one, `day`, `value`, `band` and each part's mark, and nothing else. A past day gets none. After records arrive the app tells an open page to ask again.
 - They are outside `fuel.json`, so they are in no backup file and not in iCloud Drive. The folder is left out of the iPhone's own backup.
 - **The file can be read while the phone is locked, once it has been unlocked since it was started.** This is weaker than the `Body` folder, which is closed while the phone is locked. It holds for this file only, and it is why there are no readings in it. A Mac that is paired with the iPhone can read it then.
 - "Erase all data" clears it: the page calls `fuelWatch.erased()` once the erase is saved. Records from before that moment that arrive later stay out. If the file cannot be written then, it is cleared before the next change to it. An Undo of the erase does not bring the records back.
 - While Apple Health is not connected, which the page says with each pack (`scores: false`), the file is empty with `off` true and takes nothing in. The app cannot see access being taken away in the iPhone's Settings. Then the records go after 7 days.
 - Until the page has said it for the first time after the update, its last word to the widgets counts.
 
-**While the two sides differ.** An older iPhone app passes over a message with a format it does not know, and an older watch app sends none: then the file has no records. An iPhone app that gets a higher version passes over it, and nobody is told, as nothing he typed is lost. A new field in a record does not raise the version.
+**While the two sides differ.** An older iPhone app passes over a message with a format it does not know, and an older watch app sends none: then the file has no records. An iPhone app that gets a higher version passes over it, and nobody is told, as nothing he typed is lost. A new field in a record does not raise the version. Nor does `check`: an older iPhone app passes over it and takes the entry or the records as before. With an older watch app no record has a `checked`, and the ATP page goes by `at` alone.
 
 **On the Mac**, `node apple/why-atp.mjs` copies the file, prints it in plain words with its age, and deletes its copy. It writes nothing to the phone. When it cannot read, it says why.
 
