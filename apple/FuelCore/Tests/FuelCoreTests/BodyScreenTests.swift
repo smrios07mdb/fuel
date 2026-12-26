@@ -252,17 +252,23 @@ private func number(_ reply: BodyScreen.Reply, _ id: String) -> BodyScreen.Numbe
             try BodyScreen.reply(folder: folder, day: key(day), now: date(0, 12), calendar: calendar)
         }
         #expect(try read(0).live == nil)
-        func record(_ hour: Double, _ value: Int) -> String {
+        func record(_ hour: Double, _ value: Int, _ more: String = "") -> String {
             let part = #"{"number":0,"readings":{}}"#
             return #"{"at":\#(Int(ms(0, hour))),"day":"\#(key(0))","value":\#(value),"morning":72,"band":"Ease off","#
                 + #""activity":{"number":-0.5,"mark":"Lowering","readings":{}},"vitals":{"number":0,"mark":"Neutral","#
-                + #""readings":{}},"sleep":\#(part),"watch":"1.0 (71)"}"#
+                + #""readings":{}},"sleep":\#(part),"watch":"1.0 (71)"\#(more)}"#
         }
         try Data(#"{"format":"mtor-atp","version":1,"off":false,"records":[\#(record(9, 70)),\#(record(11, 50))]}"#.utf8)
             .write(to: folder.appending(path: ReadyLog.file))
         let live = try read(0).live!
         #expect(live.value == 50 && live.at == Int64(ms(0, 11)) && live.day == key(0) && live.band == "Ease off")
         #expect(live.activity == "Lowering" && live.vitals == "Neutral" && live.sleep == nil)
+        // A record from an older watch app has no time of a check.
+        #expect(live.checked == nil)
+        let checked = record(11, 50, #","checked":\#(Int(ms(0, 11.5)))"#)
+        try Data(#"{"format":"mtor-atp","version":1,"off":false,"records":[\#(checked)]}"#.utf8)
+            .write(to: folder.appending(path: ReadyLog.file))
+        #expect(try read(0).live?.checked == Int64(ms(0, 11.5)) && read(0).live?.at == live.at)
         // A day that is over has none, and the copy kept for after an update holds none.
         #expect(try read(-1).live == nil)
         #expect(BodyScreen.kept(in: folder)?.live == nil && BodyScreen.kept(in: folder)?.week != nil)

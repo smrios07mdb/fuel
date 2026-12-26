@@ -52,13 +52,15 @@ public enum BodyScreen {
     public struct Live: Codable, Equatable, Sendable {
         /// Milliseconds, and the watch's date then.
         public var at: Int64
+        /// When the watch last found the number unchanged. Nil from an older watch app.
+        public var checked: Int64?
         public var day: String
         public var value: Double
         public var band: String?
         public var activity, vitals, sleep: String?
 
         init(_ record: ReadyRecord) {
-            (at, day, value, band) = (record.at, record.day, record.value, record.band)
+            (at, checked, day, value, band) = (record.at, record.checked, record.day, record.value, record.band)
             (activity, vitals, sleep) = (record.activity.mark, record.vitals.mark, record.sleep.mark)
         }
     }

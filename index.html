@@ -4131,15 +4131,18 @@ function whyBar(p,now){
     ${rangeBar(d,p,says)}${opensWords(pageName({id:p.id}))}</button>`;
 }
 /* The watch's live ATP on ATP opened (docs/today-pages.md, "ATP: this morning and right now"). The watch makes a record
-   only when its number changes, and sends it only while its app is awake, so it can be hours old: the card always says its
-   time, and says "Right now" only for one under an hour old. r: the newest record, from b.live */
+   only when its number changes, and sends it only while its app is awake, so it can be hours old. r.checked: when the watch
+   last found the number unchanged, which a watch app from before Dec 26, 2026 never says. r: the newest record, from b.live.
+   LIVE_FRESH is the one cut-off for "Right now": Health may wake the watch app only once an hour for each kind of reading,
+   so within an hour the watch itself may not have seen anything newer */
 const LIVE_FRESH=36e5;
+const liveSeen=r=>isNum(r.checked)&&r.checked>r.at?r.checked:r.at; // when the watch last had this number
 function liveState(b){
   const r=b.live;
   if(b.ready==null)return 'noscore'; // the watch starts from the morning number
   if(!r||!isNum(r.at)||!isNum(r.value)||!isDay(r.day))return 'none';
   if(r.day!==today())return 'day';
-  return Date.now()-r.at<LIVE_FRESH?'now':'old';
+  return Date.now()-liveSeen(r)<LIVE_FRESH?'now':'old';
 }
 const LIVE_PARTS=[['activity','Activity','Today’s Load'],['vitals','Vitals','Readings by night and day'],['sleep','Sleep','Last night and the week']];
 const bandChip=band=>band?`<span class="chip ${BAND[band]||''}">${esc(cap(band.toLowerCase()))}</span>`:'';
@@ -4165,7 +4168,7 @@ function liveCard(b){
   if(state==='old')return card('From your watch, earlier today',`It was ${value},${r.band?` ${esc(cap(r.band.toLowerCase()))},`:''} at ${time}.`,
     say(['Your watch may show another number by now.','Open mTOR on the watch to see it.']));
   const marks=LIVE_PARTS.map(([id,name,of])=>`<div class="lmark"><span><b>${name}.</b> ${of}</span>${markChip(r[id])}</div>`).join('');
-  return card('Right now','',`<p class="lnum"><b>${value}</b>${bandChip(r.band)}</p><p class="lsub">Your watch had this at ${time}. mTOR’s own estimate.</p>${marks}<p class="note">${
+  return card('Right now','',`<p class="lnum"><b>${value}</b>${bandChip(r.band)}</p><p class="lsub">Your watch had this at ${clockOf(new Date(liveSeen(r)))}. mTOR’s own estimate.</p>${marks}<p class="note">${
     liveWhy(b)} ${b.loadTo!=null?'The morning number sets today’s aim and does not move.':'The morning number does not move.'}</p><p class="note">A change on your watch can show here an hour late, or later.</p>`);
 }
 /* a card ages while ATP is open: it is drawn again once it no longer says what is true */
