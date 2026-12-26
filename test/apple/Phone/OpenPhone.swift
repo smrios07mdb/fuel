@@ -17,7 +17,17 @@ final class OpenPhone: XCTestCase {
         func labelled(_ format: String, _ value: Any) -> XCUIElement {
             app.descendants(matching: .any).matching(NSPredicate(format: "label \(format) %@", argumentArray: [value])).firstMatch
         }
-        let scores = [labelled("BEGINSWITH", atp), labelled("IN", [sleep, sleep + "%"]), labelled("==", load)]
+        // Sleep and Load are a text of their own, or since they open a page, the start of their button's label.
+        func score(_ alone: [String], _ button: String) -> XCUIElement {
+            app.descendants(matching: .any)
+                .matching(NSPredicate(format: "label IN %@ OR label BEGINSWITH %@", argumentArray: [alone, button]))
+                .firstMatch
+        }
+        let scores = [
+            labelled("BEGINSWITH", atp),
+            score([sleep, sleep + "%"], sleep + "%, Sleep"),
+            score([load], load + ", Load"),
+        ]
         // Long: a simulator that just started on GitHub's small Mac can take minutes to draw the page.
         for (score, name) in zip(scores, [atp, "Sleep \(sleep)", "Load \(load)"]) {
             XCTAssertTrue(score.waitForExistence(timeout: 300), "Today does not show \(name)")
