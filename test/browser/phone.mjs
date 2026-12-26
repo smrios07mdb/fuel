@@ -123,14 +123,16 @@ export async function pasteLine(page) {
 }
 
 // The iPhone app, which has Today, on made-up data: the real apple/Phone/bridge.js, and the test as the phone. It
-// notes each day and each week view the page asks for. `answer` sends a day back, and `answerWeek` a week view.
+// notes each day, week view and health reading the page asks for. `answer` sends a day back, `answerWeek` a week view and
+// `answerReading` a reading.
 // `health: false` for a phone that has not connected Apple Health.
 export async function bodyPhone(context, { health = true, at } = {}) {
-  const asked = [], spans = [], files = new Map(); // the phone's files, so that a reload finds what was saved
+  const asked = [], spans = [], readings = [], files = new Map(); // the phone's files, so that a reload finds what was saved
   context.on('dialog', dialog => {
-    const { fuel, day, span, key, value } = JSON.parse(dialog.message());
+    const { fuel, day, span, id, key, value } = JSON.parse(dialog.message());
     if (fuel === 'body') asked.push(day);
     if (fuel === 'bodyWeek') spans.push(span);
+    if (fuel === 'bodyReading') readings.push(`${id} ${day}`);
     if (fuel === 'set') files.set(key, value);
     if (fuel === 'remove') files.delete(key);
     const reply = fuel === 'get' ? { ok: true, value: files.get(key) } : fuel === 'waiting' ? { ok: true, entries: [] } : { ok: true };
@@ -141,7 +143,8 @@ export async function bodyPhone(context, { health = true, at } = {}) {
   const page = await setUpPhone(context, { at });
   const answer = day => page.evaluate(text => window.fuelBody(text), JSON.stringify(day));
   const answerWeek = reply => page.evaluate(text => window.fuelBodyWeek(text), JSON.stringify(reply));
-  return { page, asked, spans, answer, answerWeek };
+  const answerReading = reply => page.evaluate(text => window.fuelBodyReading(text), JSON.stringify(reply));
+  return { page, asked, spans, readings, answer, answerWeek, answerReading };
 }
 
 // One of the screens opened from Progress: the week, the muscles, or a full chart (week, muscles, weight, food, lift, score).

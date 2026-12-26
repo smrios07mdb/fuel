@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import * as atp from '../apple/why-atp.mjs';
-import { bodyDay, bodyHalf, bodyMonth, bodyWeek, emptyDay, habits, learningDay } from './browser/made-up-body.mjs';
+import { bodyDay, bodyHalf, bodyMonth, bodyReading, bodyWeek, emptyDay, habits, learningDay } from './browser/made-up-body.mjs';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const html = read('index.html');
@@ -4695,7 +4695,8 @@ test('the list to write holds the food, the typed weight and the finished workou
 
 // Today in the iPhone app. The app works the day out and the page draws it; the test is the app. Made up.
 const bodyPhone = () => {
-  const phone = { asked: [], spans: [], read() {}, write() {}, scores() {}, body: k => phone.asked.push(k), bodyWeek: s => phone.spans.push(s) };
+  const phone = { asked: [], spans: [], readings: [], read() {}, write() {}, scores() {}, body: k => phone.asked.push(k), bodyWeek: s => phone.spans.push(s),
+    bodyReading: (id, k) => phone.readings.push(id + ' ' + k) };
   return phone;
 };
 const bodyStorage = () => {
@@ -4961,11 +4962,11 @@ test('every card on Today opens a page with the day, its name and its number, an
   assert.deepEqual(doors(app), ['sleep', 'load', 'sleep', 'workout', 'workout', 'hrv', 'resting', 'breathing', 'onTime', 'steps', 'burn']);
   const day = app.run(`niceDate('${k}')`);
   for (const [id, says] of [['sleep', 'Sleep 84 of 100'], ['load', 'Load 12.6 of 21'], ['hrv', 'Heart rate variability 62 ms'],
-    ['resting', 'Resting heart rate 51 bpm'], ['breathing', 'Breathing rate 14.1 a minute'], ['onTime', 'Sleep on time 78 %'],
-    ['steps', 'Steps 8,420 so far'], ['burn', 'Burn 2,710 kcal'], ['wrist', 'Wrist temperature 34.6 °C'], ['vo2max', 'VO2 max 46.2 ml/kg/min'],
+    ['resting', 'Resting heart rate 51 bpm'], ['breathing', 'Breathing rate 14.1 breaths a minute'], ['onTime', 'Sleep on time 78 %'],
+    ['steps', 'Steps 8,420 steps so far'], ['burn', 'Burn 2,710 kcal so far'], ['wrist', 'Wrist temperature 34.6 °C'], ['vo2max', 'VO2 max 46.2 ml/kg/min'],
     ['weight', 'Weight 179.9 lb']]) {
     await app.tap('cardOpen', { id });
-    assert.equal(shellOf(app), `${day} ${says}`, id);
+    assert.ok(shellOf(app).startsWith(`${day} ${says}`), `${id}: ${shellOf(app)}`);
     assert.match(app.screen(), /data-a="cardClose" data-back aria-label="Back to Today"/);
     await app.tap('cardClose');
     assert.match(app.screen(), /class="cell"/);
@@ -4982,10 +4983,207 @@ test('a card with two dashes still opens, and before Apple Health is connected n
   const { app } = await openBody(emptyDay);
   assert.deepEqual(doors(app), ['sleep', 'load', 'hrv', 'resting', 'breathing', 'onTime', 'steps', 'burn']);
   await app.tap('cardOpen', { id: 'hrv' });
-  assert.match(shellOf(app), /Heart rate variability ––$/);
+  assert.match(shellOf(app), /Heart rate variability –– No heart rate variability last night\./);
   app.run(`localStorage.removeItem(HEALTH_ON);render()`);
   assert.deepEqual(doors(app), []);
   assert.doesNotMatch(app.screen(), /class="go"|class="mc"/);
+});
+
+// docs/today-pages.md, task 3: a page for each health reading
+// Opens a reading's page on the day shown, and answers it as the app would. `more` changes the answer.
+const openReading = async (app, id, day, more) => {
+  app.context.window.fuelBody(JSON.stringify(day));
+  await app.tap('cardOpen', { id });
+  app.context.window.fuelBodyReading(JSON.stringify(bodyReading(day.k, id, day, more)));
+  return words(app.screen());
+};
+const READINGS = ['hrv', 'resting', 'breathing', 'onTime', 'steps', 'burn', 'wrist', 'vo2max', 'weight'];
+const chipOf = html => (html.match(/<span class="chip[^"]*">(?:<svg[\s\S]*?<\/svg>)?[^<]*<\/span>/) || [''])[0];
+const withNumber = (k, id, number, more) => bodyDay(k, { ...more, numbers: bodyDay(k).numbers.map(n => n.id === id ? number(n) : n) });
+const without = (k, id, more) => withNumber(k, id, ({ usual }) => ({ id, ...(usual != null && { usual }) }), more);
+// what a chart or a card was never to be given
+const NOTHING_IN_IT = { week: undefined, month: undefined, half: undefined, low: undefined, high: undefined, full: undefined, rest: undefined, moving: undefined, last7: undefined, last30: undefined };
+
+test('a reading\'s page shows the number and the chip of its tile', async () => {
+  const { app, k, phone } = await openBody();
+  app.run('S.weights[today()]=81.6');
+  const day = bodyDay(k);
+  app.context.window.fuelBody(JSON.stringify(day));
+  for (const id of READINGS) {
+    const tile = app.run(`healthCell(bodyDays['${k}'].numbers.find(n=>n.id==='${id}'),true)`);
+    await openReading(app, id, day);
+    const top = app.screen().split('class="card bcard rnow"')[1].split('<div class="card')[0];
+    assert.equal(top.match(/<b>([^<]*)<\/b>/)[1], tile.match(/<p><b>([^<]*)<\/b>/)[1], id);
+    assert.equal(chipOf(top), chipOf(tile), id);
+    assert.ok(chipOf(tile), id);
+    assert.equal(phone.readings.at(-1), `${id} ${k}`);
+    await app.tap('cardClose');
+  }
+});
+
+test('a reading\'s page says what it is now, whether that is normal, how it moved and what to do', async () => {
+  const { app, k } = await openBody();
+  app.run('S.weights[today()]=81.6');
+  const page = async id => { const said = await openReading(app, id, bodyDay(k)); await app.tap('cardClose'); return said; };
+  assert.equal(await page('hrv'), app.run(`niceDate('${k}')`) + ' Heart rate variability 62 ms 4 above usual '
+    + 'The small changes in time between heartbeats, read while you sleep. Higher usually means your body has recovered. '
+    + 'Against your usual Inside your normal range. last night your usual normal range 30 90 Your usual is 58 ms. Half of your last 30 nights were between 53 and 64 ms. '
+    + 'How it has moved Back above your usual after a low of 46 ms on Saturday. Week Month 6 months normal range your usual Last 7 nights 55 ms, 3 below usual Last 30 nights 58 ms, 1 above the 30 before '
+    + 'What you can do Nothing to fix. A hard session fits today. Aim for Load 11.5 to 14.5. Be asleep by 10:50 PM to keep it up. How ATP uses this reading');
+  const says = {
+    resting: [/Lower usually means your body has recovered\./, /between 50 and 54 bpm\./, /Last 7 nights 53 bpm, 1 above usual Last 30 nights 52 bpm, same as the 30 before What you can do Nothing to fix\. A resting heart rate 5 bpm or more above your usual is a sign to go easier that day\. How ATP/],
+    breathing: [/14\.1 breaths a minute Same as usual/, /Inside your normal range\./, /What you can do Nothing to do\. A jump of 1 breath a minute or more can come before you feel ill\. Take that day easy\./],
+    onTime: [/as the mean of your last 7 nights\./, /last 7 nights your usual/, /last 30 single nights were between 74 and 88%\./, /Each dot is one night\. Last night 78%, 3 below usual/, /Be asleep by 10:50 PM tonight\. That gets you the 7:55 you need\. The same bedtime every night raises this number most\. Open Sleep$/],
+    steps: [/8,420 steps so far 680 below usual/, /A usual full day is 11,200 steps\. Half of your last 30 days ended between 9,300 and 12,600\./, /usual day, 11,200 today so far Last 6 full days 10,000 a day, 1,200 below usual Last 30 days 11,200 a day, 400 above the 30 before/, /A short walk gets you back to a usual day\. Steps are in none of the three scores\. A brisk walk can add to Load through heart rate\. Open Load$/],
+    burn: [/2,710 kcal so far 70 above usual/, /At rest 1,810 kcal Moving 900 kcal/, /A usual full day is 2,640 kcal\./, /Nothing to do here\. Your kcal target on Foods uses its own, corrected figure, so it can differ from this one\. Open Foods$/],
+    wrist: [/Close to your usual\. last night your usual never a notice/, /A notice on Today needs two things: more than 0\.5 °C from it, and far more than your nights usually differ\./, /Nothing to do\. More than 0\.5 °C above your usual can come before you feel ill\. Take that day easy\.$/],
+    vo2max: [/Your usual is 45\.8\. The mean of the readings before this one\. It has no normal range\./, /Month 6 months your usual One mark a month, its mean\. It is not taken every day, so there is no week\. Readings in 6 months 14 Latest before this 45\.8 on/, /Nothing to do today\. Apple estimates it from an outdoor walk, run or hike with your watch\.$/],
+    weight: [/179\.9 lb 0\.9 below usual Your weigh-in on this day\. Against your usual Your usual is 180\.8 lb\. The mean of your weigh-ins in the 30 days before\. Neither side is good or bad\. How it has moved Progress already draws your weight\. Weight chart What you can do Nothing to do\. Weigh at the same time each morning, so the days compare\.$/],
+  };
+  for (const [id, wanted] of Object.entries(says)) {
+    const said = await page(id);
+    for (const words of wanted) assert.match(said, words, id);
+    assert.doesNotMatch(said, /What moved it|undefined|NaN|null/, id);
+  }
+  // VO2 max, weight and wrist temperature have no week and no ATP row, and hours of sleep has the Sleep page
+  assert.doesNotMatch(await page('vo2max'), / Week /);
+  assert.doesNotMatch(await page('wrist'), /uses this reading/);
+  await app.tap('cardOpen', { id: 'sleep' });
+  assert.equal(shellOf(app), `${app.run(`niceDate('${k}')`)} Sleep 84 of 100`);
+});
+
+test('what to do keeps to the day\'s ATP, and a past day is given no advice for today', async () => {
+  const { app, k } = await openBody();
+  const low = id => ({ hrv: 45, resting: 58, breathing: 15.2, wrist: 35.3 })[id];
+  const off = (id, more) => withNumber(k, id, n => ({ ...n, value: low(id), diff: Math.round((low(id) - n.usual) * 10) / 10, tone: 'look' }), more);
+  for (const [id, more, title] of [
+    ['hrv', {}, 'A hard session still fits today.'], ['hrv', { band: 'Ease off' }, 'Go easier today.'], ['hrv', { band: 'Rest' }, 'Rest today.'],
+    ['hrv', { band: undefined, ready: undefined }, 'Go easier today.'], ['resting', {}, 'Go easier today.'], ['breathing', {}, 'Take today easy.'], ['wrist', {}, 'Take today easy.'],
+  ]) {
+    assert.match(await openReading(app, id, off(id, more)), new RegExp(`What you can do ${title.replace('.', '\\.')}`), `${id} ${more.band}`);
+    await app.tap('cardClose');
+  }
+  assert.match(await openReading(app, 'resting', bodyDay(k)), /last night your usual/);
+  await app.tap('cardClose');
+  await app.tap('bodyStep', { n: -1 });
+  const before = app.run('addDays(today(),-1)');
+  const past = await openReading(app, 'hrv', bodyDay(before));
+  assert.match(past, /that night your usual/);
+  assert.match(past, /What you can do Nothing to fix\. How ATP uses this reading$/);
+  await app.tap('cardClose');
+  const steps = await openReading(app, 'steps', bodyDay(before));
+  assert.match(steps, /8,420 steps 680 below usual Steps that day, from your watch and iPhone\./);
+  assert.match(steps, /Last 7 days|Last 6 full days/);
+  assert.match(steps, /What you can do Nothing to do\./);
+});
+
+test('a reading\'s page with no number says why, and shows what there still is', async () => {
+  const { app, k } = await openBody();
+  const night = { asleep: undefined, ready: undefined };
+  const hrv = await openReading(app, 'hrv', without(k, 'hrv', night));
+  assert.match(hrv, /–– No heart rate variability last night\. No sleep was recorded, and this is read while you sleep\./);
+  assert.match(hrv, /Your usual Your usual is 58 ms\. your usual normal range 30 90 Half of your last 30 nights were between 53 and 64 ms\./);
+  assert.match(hrv, /No reading today\. The six days before are below\./);
+  assert.match(hrv, /What you can do Wear your watch tonight\. Charge it before bed, so it lasts the night\. Today has no ATP either\. ATP needs this reading\.$/);
+  assert.doesNotMatch(hrv, /No usual yet|last night your usual/);
+  await app.tap('cardClose');
+  // a night with sleep and no reading is not blamed on the sleep
+  assert.match(await openReading(app, 'resting', without(k, 'resting')), /No resting heart rate last night\. Apple Health has none for last night\./);
+  await app.tap('cardClose');
+  assert.match(await openReading(app, 'onTime', without(k, 'onTime', night)), /No sleep times for last night\. No sleep was recorded, so there are no times to compare\./);
+  await app.tap('cardClose');
+  for (const [id, word] of [['steps', 'steps'], ['burn', 'burn']]) {
+    const said = await openReading(app, id, without(k, id), { rest: undefined, moving: undefined });
+    assert.match(said, new RegExp(`No ${word} yet today\\. Apple Health has none from your watch or iPhone\\.`), id);
+    assert.match(said, /Your usual A usual full day is/, id);
+    assert.match(said, /What you can do Wear your watch through the day\.$/, id);
+    assert.doesNotMatch(said, /today so far|At rest/, id);
+    await app.tap('cardClose');
+  }
+  // no weigh-in this day: log one. With none ever, the page is its first card
+  app.run("S.weights[addDays(today(),-3)]=81.6");
+  const weight = await openReading(app, 'weight', without(k, 'weight'));
+  assert.match(weight, /No weigh-in today\. .*What you can do Log your weight\. Weigh at the same time each morning, so the days compare\. Log weight$/);
+  assert.match(app.screen(), new RegExp(`data-a="weigh" data-k="${k}"`));
+  await app.tap('cardClose');
+  app.run('S.weights={}');
+  const never = bodyDay(k, { numbers: bodyDay(k).numbers.map(({ id }) => ({ id })) });
+  assert.match(await openReading(app, 'weight', never), /Weight –– No weigh-in yet\. Log one to see it here\. Log weight$|Weight –– No weigh-in yet\. Log one to see it here\.$/);
+  await app.tap('cardClose');
+  // nothing on any day: the first card alone, with what to do
+  const nothing = await openReading(app, 'wrist', never, NOTHING_IN_IT);
+  assert.match(nothing, /No wrist temperature last night\. .* Wear your watch to bed\. The temperature of your wrist while you slept\. A change from your usual says more than the number\.$/);
+  assert.equal((app.screen().match(/class="card /g) || []).length, 1);
+  await app.tap('cardClose');
+  const vo2 = await openReading(app, 'vo2max', never, { ...NOTHING_IN_IT, count: undefined, before: undefined });
+  assert.match(vo2, /VO2 max –– No VO2 max yet\. Apple estimates it from an outdoor walk, run or hike with your watch\.$/);
+});
+
+test('with too few nights for a usual, the page says how many are in', async () => {
+  const { app, k } = await openBody();
+  const learning = bodyDay(k, { numbers: bodyDay(k).numbers.map(({ id, value }) => ({ id, value })) });
+  const few = { ...NOTHING_IN_IT, nights: 3, nightsNeeded: 7, week: { marks: [55, 61, 62].map((value, i) => ({ k, value })), title: 'Three nights so far.' }, month: { marks: [], title: '' }, half: { marks: [], title: '' } };
+  const said = await openReading(app, 'hrv', learning, few);
+  assert.match(said, /62 ms No usual yet /);
+  assert.match(said, /Learning your usual\. 3 of 7 earlier nights are in\. Once 7 are in, this page says whether a reading is normal for you\. How it has moved Three nights so far\.$/);
+  assert.doesNotMatch(app.screen(), /class="seg"|class="rbar"/);
+  await app.tap('cardClose');
+  assert.match(await openReading(app, 'steps', learning, few), /Learning your usual\. 3 of 7 earlier days are in\./);
+  await app.tap('cardClose');
+  assert.match(await openReading(app, 'vo2max', learning, { ...few, nights: 1, nightsNeeded: 2 }), /Learning your usual\. 1 of 2 earlier readings is in\. How it has moved/);
+});
+
+test('Week, Month and 6 months change the chart and its title', async () => {
+  const { app, k } = await openBody();
+  await openReading(app, 'hrv', bodyDay(k));
+  await app.tap('readingSpan', { s: 'month' });
+  assert.match(words(app.screen()), /Level all month, inside your normal range\..*One mark a day\. Touch the chart for values\./);
+  await app.tap('readingSpan', { s: 'half' });
+  assert.match(words(app.screen()), /Level over 6 months\..*One mark for each 7 days, their mean\. Touch the chart for values\./);
+  await app.tap('readingSpan', { s: 'nonsense' });
+  assert.match(words(app.screen()), /Level over 6 months\./);
+});
+
+test('a page opened from a reading\'s page goes back to it, and a tap on the tab leaves them all', async () => {
+  const { app, k } = await openBody();
+  for (const [id, act, data, title] of [['onTime', 'cardLink', { id: 'sleep' }, 'Sleep'], ['steps', 'cardLink', { id: 'load' }, 'Load'], ['hrv', 'cardReady', {}, 'ATP']]) {
+    await openReading(app, id, bodyDay(k));
+    const name = app.screen().match(/<h1>([^<]*)<\/h1>/)[1];
+    await app.tap(act, data);
+    assert.equal(app.screen().match(/<h1>([^<]*)<\/h1>/)[1], title);
+    assert.match(app.screen(), new RegExp(`aria-label="Back to ${name}"`), id);
+    await app.tap(act === 'cardReady' ? 'readyClose' : 'cardClose');
+    assert.equal(app.screen().match(/<h1>([^<]*)<\/h1>/)[1], name);
+    await app.tap('cardClose');
+    assert.match(app.screen(), /class="cell"/);
+  }
+  await openReading(app, 'onTime', bodyDay(k));
+  await app.tap('cardLink', { id: 'sleep' });
+  await app.tap('tab', { t: 'today' });
+  assert.match(app.screen(), /class="cell"/);
+});
+
+test('while the answer is on its way, after a failure and during an update, the page says so and keeps the tile\'s number', async () => {
+  const { app, k, phone } = await openBody();
+  await app.tap('cardOpen', { id: 'hrv' });
+  assert.match(words(app.screen()), /62 ms 4 above usual .* Working out these days…$/);
+  app.context.window.fuelBodyReading(JSON.stringify({ ok: false, id: 'hrv', k }));
+  assert.match(words(app.screen()), /These days could not be worked out\. Unlock the phone, then tap Try again\. Try again$/);
+  phone.readings.length = 0;
+  await app.tap('readingAsk');
+  assert.deepEqual(phone.readings, [`hrv ${k}`]);
+  assert.match(words(app.screen()), /Working out these days…$/);
+  // new readings on the phone ask for the page again, as for Today
+  phone.readings.length = 0;
+  app.context.window.fuelScoresChanged(true);
+  assert.deepEqual(phone.readings, [`hrv ${k}`]);
+  // an answer for another reading or another day changes nothing
+  app.context.window.fuelBodyReading(JSON.stringify(bodyReading(k, 'resting')));
+  app.context.window.fuelBodyReading('not an answer');
+  assert.match(words(app.screen()), /Working out these days…$/);
+  app.context.window.fuelBody(JSON.stringify(bodyDay(k, { updating: true, at: Date.now() })));
+  app.context.window.fuelBodyReading(JSON.stringify({ ok: true, id: 'hrv', k, now: bodyDay(k).numbers[0], updating: true }));
+  assert.match(words(app.screen()), /62 ms 4 above usual .*Updating your readings after the update\. Keep mTOR open\. These are your last scores, from today at [^.]+\.$/);
 });
 
 test('the notice of a reading far from usual opens that reading, and only on Today', async () => {

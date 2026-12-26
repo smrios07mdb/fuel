@@ -1,6 +1,6 @@
 # The page behind each card on Today
 
-This is the design. Only task 1 of "Proposed build tasks" is built ("Task 1, as built" below). Sergio asked for it on Dec 24, 2026, with a screenshot of Today: "we will have to do several of these screens with fable to make them all clickable." Building starts after his yes, as the tasks at the end of this file.
+This is the design. Tasks 1 to 3 of "Proposed build tasks" are built ("Task 1, as built" and "Task 3, as built" below). Sergio asked for it on Dec 24, 2026, with a screenshot of Today: "we will have to do several of these screens with fable to make them all clickable." Building starts after his yes, as the tasks at the end of this file.
 
 Every number, meal and workout in the pictures is made up. The made-up day is Tuesday, Jan 15, at 2:10 PM: a walk in the morning, Push day done at 1:10 PM, an easy day before it.
 
@@ -96,6 +96,26 @@ No page gives a diagnosis.
 - **Wrist temperature** has no "What moved it". Its band is not a normal range: it is within 0.5 °C of your usual, where Today never shows a notice. Outside it, a notice also needs the night to be more than 2.5 spreads from your usual: far more than your nights usually differ.
 - **VO2 max** is not taken every day. It has no normal range, no week and no "What moved it". The number says its day, and the chart shows Month and 6 months.
 - **Weight** has no range, no chart and no "What moved it". One row leads to the chart Progress already draws. With no weigh-in that day, the page shows two dashes and says to log one.
+
+### Task 3, as built
+
+The reading page, without "What moved it" (task 9) and without the line through the day for Steps and Burn (task 4). On made-up data, drawn beside built:
+
+![Heart rate variability, resting heart rate and breathing rate](today-pages/built/readings-night.png)
+
+![Sleep on time, steps and burn](today-pages/built/readings-day.png)
+
+![Wrist temperature, VO2 max and weight](today-pages/built/readings-three.png)
+
+![No reading, and no usual yet](today-pages/built/readings-empty.png)
+
+Where the pages differ from the pictures:
+
+- A sentence that only repeats what the picture shows is left out: "near its top" and "in its lower half" under the range, "The number at the top is the mean of these 7", and a second "Wear your watch" on a day with a card for that.
+- VO2 max and weight say the usual as the second card's title, as their chip already says above or below.
+- Sleep on time says when to be asleep, not when to be in bed: the app works out no time to be in bed by.
+- Steps and Burn say a usual full day in their second card, until task 4 draws the day.
+- With no usual yet, the card counts earlier nights, since today's is not part of a usual.
 
 ## ATP: this morning and right now
 
