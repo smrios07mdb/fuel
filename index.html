@@ -1124,6 +1124,8 @@ function normalize(S){ // fill in what older or imported data does not have
   if(S.training)for(const[id,b]of Object.entries(S.training.blocks||(S.training.blocks={})))S.training.blocks[id]={...newLogs(),...b};
   // a cut saved before cuts named their exercise is for the one in the slot now. With no such slot there is no telling, so it goes
   for(const b of Object.values(blocks(S)))for(const k in b.cuts)if(!b.cutFor[k]){const slot=slotAt(b.program,k);if(slot)b.cutFor[k]=exIn(b,k,slot);else delete b.cuts[k]}
+  // a workout saved before `saved` was kept says so only in its times, which go when its sets change. An id that is not one stays out: a backup with it would not open
+  for(const b of Object.values(blocks(S)))for(const[k,t]of Object.entries(b.times))if(isId(t.from)&&!(b.saved||{})[k])(b.saved||(b.saved={}))[k]=t.from;
   // sets brought in before they were marked. mTOR's own tick records its time, so only a tracker's set is ticked or dated without one
   for(const b of Object.values(blocks(S)))for(const x of b.sets)if(x.at===undefined&&(x.done||x.date))x.brought=true;
 }
