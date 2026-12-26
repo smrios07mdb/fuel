@@ -39,7 +39,7 @@ test('Foods shows the figures, the meals, what fits, then paste and copy, in tha
   await expect(meal(page, 'Dinner')).toContainText('Usually beef and pasta');
   await expect(page.locator('#app .btn.pri')).toHaveCount(1);
   await expect(meal(page, 'Snacks').locator('.btn')).toHaveClass(/pri/);
-  await expect(page.locator('#fquick button .nm')).toHaveText(['Paste a meal', 'Copy last day', 'Usual days', 'Mark day complete']);
+  await expect(page.locator('#fquick button .nm')).toHaveText(['Usual days', 'Mark day complete']);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 

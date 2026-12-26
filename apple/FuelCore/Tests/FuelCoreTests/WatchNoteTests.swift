@@ -125,32 +125,38 @@ private func withStore(_ pack: Pack, _ body: (WatchStore, WorkoutStore, URL) thr
 
     @Test func todaysAimIsABracketAndWords() {
         let face = face(body(from: 6, to: 8))
-        #expect(face.loadSays == "Load 1.2." && face.aimSays == "Aim 6 to 8.")
+        #expect(face.aim == .init("Aim", "6 to 8"))
         #expect(abs(face.loadAim!.lowerBound - 6 / 21) < 0.001 && abs(face.loadAim!.upperBound - 8 / 21) < 0.001)
-        #expect(self.face(body(from: 11.5, to: 14.5, load: 12.6)).aimSays == "Aim 11.5 to 14.5.")
+        #expect(self.face(body(from: 11.5, to: 14.5, load: 12.6)).aim == .init("Aim", "11.5 to 14.5"))
     }
 
     @Test func aRangeWithNoLowEndStartsAtNothing() {
         for from in [0, nil] as [Double?] {
             let face = face(body(from: from, to: 8))
-            #expect(face.aimSays == "Aim under 8." && face.loadAim?.lowerBound == 0)
+            #expect(face.aim == .init("Aim", "under 8") && face.loadAim?.lowerBound == 0)
         }
     }
 
     @Test func noAimMeansNoBracketAndNoWordsForIt() {
         var noReady = body(from: 6, to: 8)
         noReady.ready = nil
-        for without in [body(from: nil, to: nil), noReady] {
+        let off = body(from: 6, to: 8).withoutScores
+        for without in [noReady, off] {
             let face = face(without)
-            #expect(face.loadAim == nil && face.aimSays == nil && face.loadSays == "Load 1.2.")
+            #expect(face.loadAim == nil && face.aim == nil)
         }
-        let off = face(body(from: 6, to: 8).withoutScores)
-        #expect(off.loadAim == nil && off.aimSays == nil && off.loadSays == nil)
+        // With a Ready there is no block to say that there is no range, so the line under the drawings does.
+        for band in ["Go", "Ease off", "Rest", "A later word"] {
+            var open = body(from: nil, to: nil)
+            open.ready?.band = band
+            let face = face(open)
+            #expect(face.loadAim == nil && face.aim == .init("No Load range yet", nil) && face.screenBlock == nil)
+        }
     }
 
     @Test func yesterdaysAimAndLoadAreNotSaidAsTodays() {
         let face = face(body(from: 6, to: 8, day: "2029-12-31"))
-        #expect(face.loadAim == nil && face.aimSays == nil && face.loadSays == nil)
+        #expect(face.loadAim == nil && face.aim == nil)
         #expect(face.load.text == "1.2" && face.load.old)
     }
 
@@ -158,16 +164,16 @@ private func withStore(_ pack: Pack, _ body: (WatchStore, WorkoutStore, URL) thr
         var morning = body(from: 6, to: 8)
         morning.load = .init(day: "2029-12-31", value: 14.2)
         let face = face(morning)
-        #expect(face.loadSays == nil && face.aimSays == "Aim 6 to 8." && face.loadAim != nil)
+        #expect(face.load.old && face.aim == .init("Aim", "6 to 8") && face.loadAim != nil)
     }
 
     @Test func aPackFromAnOlderPhoneStillShowsItsAim() throws {
         // Before Load ran to 21 the pack named no top, and its Load and range ran to 10.
         let older = face(body(from: 6, to: 8, top: nil))
-        #expect(older.aimSays == "Aim 6 to 8." && abs(older.loadAim!.upperBound - 0.8) < 0.001)
+        #expect(older.aim == .init("Aim", "6 to 8") && abs(older.loadAim!.upperBound - 0.8) < 0.001)
         // And before Body, there was none at all.
         #expect(try fixture().body == nil)
         let none = face(nil)
-        #expect(none.loadAim == nil && none.aimSays == nil && none.loadSays == nil)
+        #expect(none.loadAim == nil && none.aim == nil)
     }
 }

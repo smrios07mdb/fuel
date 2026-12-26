@@ -15,7 +15,8 @@ test('a USDA food search works', async ({ context }) => {
     return route.fulfill({ json: answer, headers: { 'access-control-allow-origin': '*' } });
   });
   await savedFoods(page);
-  await page.getByRole('button', { name: 'Search USDA' }).click();
+  await page.locator('#leadb').getByRole('button', { name: 'Add', exact: true }).click();
+  await page.locator('#sheet').getByRole('button', { name: 'Search USDA' }).click();
   await page.locator('#pq').fill('salmon');
   await page.locator('#pq').press('Enter');
   await expect(page.locator('#plist')).toContainText('Made up salmon');

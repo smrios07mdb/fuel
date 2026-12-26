@@ -1,6 +1,6 @@
 # The page behind each card on Today
 
-This is the design. Tasks 1 to 9 and 12 of "Proposed build tasks" are built ("Task 1, as built", "Task 3, as built", "Task 4, as built", "Task 5, as built", "Task 6, as built", "Task 7, as built", "Task 8, as built", "Task 9, as built" and "Task 12, as built" below). Sergio asked for it on Dec 24, 2026, with a screenshot of Today: "we will have to do several of these screens with fable to make them all clickable." Building starts after his yes, as the tasks at the end of this file.
+This is the design. Tasks 1 to 10 and 12 of "Proposed build tasks" are built ("Task 1, as built", "Task 3, as built", "Task 4, as built", "Task 5, as built", "Task 6, as built", "Task 7, as built", "Task 8, as built", "Task 9, as built", "Task 10, as built" and "Task 12, as built" below). Sergio asked for it on Dec 24, 2026, with a screenshot of Today: "we will have to do several of these screens with fable to make them all clickable." Building starts after his yes, as the tasks at the end of this file.
 
 Every number, meal and workout in the pictures is made up. The made-up day is Tuesday, Jan 15, at 2:10 PM: a walk in the morning, Push day done at 1:10 PM, an easy day before it.
 
@@ -12,7 +12,7 @@ The look follows `docs/today-health.md` and its reading rules. Where the two fil
 
 ![Today now, what each tap does, and Today with the arrows](today-pages/01-what-you-can-tap.png)
 
-This is what is on main on Dec 25, 2026, read from the page's own code.
+This is what was on main on Dec 25, 2026, read from the page's own code. Since Dec 26 the card has no message on a day with a score, and row 13 is gone from Today (`today-health.md`).
 
 | # | On Today | What a tap does today | Where it leads in this design |
 | --- | --- | --- | --- |
@@ -54,6 +54,19 @@ Each new card has its arrow and opens a page that so far holds the day, its name
 ![Today as drawn and as built](today-pages/built/today-arrows.png)
 
 ![A tile under a finger, and a page not yet built](today-pages/built/tap-and-back.png)
+
+## Shorter pages, as built on Dec 26
+
+Task 2 of `docs/declutter.md`. It wins over the pictures and lists further down, which show the pages with more words.
+
+![ATP, Sleep, Load, heart rate variability and a walk](declutter/built/pages.png)
+
+- **What explains is closed.** What a score or a reading means is one row at the foot of its page: "How ATP is worked out", "How Sleep is worked out", "How Load is worked out", "What heart rate variability is". A tap opens it in place, and it stays open until the page is left for Today. Weight has none.
+- **"Why you needed 8:00" and "Why the aim is 11.5 to 14.5"** are closed the same way, under their own names.
+- **No Go, Ease off or Rest sticker on ATP.** Tor's colour and eyes say it. VoiceOver still hears the word.
+- **Tonight, on ATP**, gives the whole need, with what Load added: "For 7:55 of sleep."
+- **What moved it** keeps the fact and the chip of each row. The days a pattern was counted from come with the app's answer and are not shown.
+- **Said once.** The Load aim and the bedtime are not repeated on heart rate variability, nor the day's Load on a workout. A workout says where its Load came from only when minutes are missing.
 
 ## One page for every health tile
 
@@ -236,7 +249,7 @@ The Sleep page. "What moved it" came with task 9. It opens from the Sleep drawin
 
 Where the page differs from the pictures:
 
-- The line that adds up the points is left out, and so are sentences that only repeat the numbers above them. Hours says what it compares, and Asleep in bed says the time in bed.
+- The line that adds up the points is left out, and so are sentences that only repeat the numbers above them. Asleep in bed says the time in bed.
 - Before 3 earlier nights, On time is not counted yet. Hours then carries 75 points and Asleep in bed 25.
 - A past day says "That night" and gives no bedtime.
 - With no night, the advice to wear the watch is under "What you can do" and not also in the first card.
@@ -252,7 +265,7 @@ Opens from the Load heart. From top to bottom:
 
 1. The heart, whether Load is under, on or over the aim, the aim and the usual full day.
 2. **Today so far.** Load through the day as a line, with the aim as a lime band and a usual day as a thin line.
-3. **What made 12.6.** Each workout's share of the day's effort, and the rest of the day. A note says why Loads do not add up. The shares and the walk estimate come from Load's own rule, so they are not the Loads divided by each other.
+3. **What made 12.6.** Each workout's share of the day's effort, and the rest of the day. "How Load is worked out" says why Loads do not add up. The shares and the walk estimate come from Load's own rule, so they are not the Loads divided by each other.
 4. **Why the aim is 11.5 to 14.5.** The ATP word, the usual Load and the spread.
 5. How it has moved, with days over their aim in coral and the words "over that day's aim". Then what you can do.
 
@@ -335,6 +348,34 @@ Where the pages differ from the pictures:
 - **Apple Watch**: no change. Its Body screen stays as it is.
 
 ![The reading page on an iPad mini, upright](today-pages/10-ipad.png)
+
+### Task 10, as built
+
+Two columns from 700 wide, 20 apart, on every page opened from Today but the week view. The iPhone app is still for iPhone only (`docs/today-health.md`, "iPad and the website"), so an iPad shows this once it has an app of its own. On made-up data, upright and sideways:
+
+![Heart rate variability](today-pages/built/ipad-reading.png)
+
+![Sleep](today-pages/built/ipad-sleep.png)
+
+![Load](today-pages/built/ipad-load.png)
+
+![A workout done in mTOR](today-pages/built/ipad-workout.png)
+
+![ATP](today-pages/built/ipad-atp.png)
+
+Picture 10 draws only the reading page. The others keep its rule: what it is now and what to do on the left, how it moved and why on the right.
+
+| Page | Left | Right |
+| --- | --- | --- |
+| A reading | Now, Against your usual, What you can do | How it has moved, What moved it |
+| Sleep | The bean, What made the score, Last night, What you can do | Why you needed the hours, How it has moved, What moved it |
+| Load | The heart, Today so far, What made it, What you can do | Why the aim, How it has moved |
+| A workout | Its Load, Heart rate, What you can do | What made it, The last three |
+| ATP | This morning, Right now, Today, Tonight | Last 7 days, What made this morning's number |
+
+- Only the place of a card changes. The cards stay in the iPhone's order in the page, which is the order VoiceOver and the keyboard follow.
+- With nothing for the right, as while an answer is awaited, the cards stand on the left, so the page does not jump when the answer comes.
+- The charts are drawn anew when the iPad is turned.
 
 **Dark.** The pictures show every page in Light and in Dark. The iPhone app is Light only today: only the widgets follow the phone's setting. So Dark is a build of its own, for the whole app, and these pages do not wait for it. The Dark colours are the ones `docs/widgets.md` gives its paper widgets.
 

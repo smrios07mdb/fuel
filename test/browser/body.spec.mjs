@@ -27,13 +27,13 @@ test('Tor opens what made ATP, today’s Load range and tonight’s bedtime', as
   const hero = page.locator('.readyhero').getByRole('img', { name: 'ATP 72 percent' });
   await expect(hero).toHaveAttribute('data-eyes', 'happy');
   expect((await hero.boundingBox()).width).toBeCloseTo(124, 0);
-  await expect(page.locator('.readyhero .chip')).toHaveText('Go');
+  await expect(page.locator('.readyhero .chip')).toHaveCount(0); // Tor says the band
   await page.screenshot({ path: test.info().outputPath('atp-opened.png') });
   await expect(page.locator('.readyhero')).toContainText('9 above your usual of 63.');
   await expect(page.locator('.why .whyhead')).toHaveText([/Heart rate variability\s*62 ms\s*\+7/, /Resting heart rate\s*51 bpm\s*\+2/, /Sleep\s*84%\s*\+1/, /Breathing rate\s*14\.1 a minute\s*0/]);
   await expect(app(page)).toContainText('Aim for Load 11.5 to 14.5');
   await expect(app(page)).toContainText('Asleep by 10:50 PM');
-  await expect(app(page)).toContainText('For 7:45 of sleep before your usual 6:45 AM. Today’s Load adds 10 minutes.');
+  await expect(app(page)).toContainText('For 7:55 of sleep.');
   // last night sits above its bar and usual below it, where the scale puts them
   const first = page.locator('.why').first();
   const bar = await first.locator('.rtrack').boundingBox();
@@ -45,9 +45,6 @@ test('Tor opens what made ATP, today’s Load range and tonight’s bedtime', as
   expect(below).toBeGreaterThan(bar.height);
   await button(page, 'Back to Today').click();
   await expect(page.locator('.cell')).toBeVisible();
-  await app(page).getByRole('button', { name: 'How ATP is worked out' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('ATP');
-  await expect(app(page).locator('.whatis')).toHaveText('ATP is how recovered your body is today, 0 to 100, named after the fuel cells run on.');
 });
 
 test('a resting heart rate that is Apple’s value for the day says so', async ({ context }) => {
@@ -82,7 +79,7 @@ test('a warning fits under the cell, and the 7 night trend is on Ready opened', 
 
 test('under 7 nights ATP says it is learning your usual', async ({ context }) => {
   const { page } = await openBody(context, learningDay);
-  await expect(page.locator('.ccol').nth(1)).toHaveText(/--\s*ATP\s*Learning/);
+  await expect(page.locator('.ccol').nth(1)).toHaveText(/ATP\s*--$/);
   await expect(page.locator('.cell .msg')).toHaveText('Learning your usual.');
   await page.getByRole('button', { name: 'ATP, learning your usual. Open ATP' }).click();
   await expect(page.locator('.readyhero')).toContainText('ATP needs 7 nights. 4 are in.');

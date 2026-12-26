@@ -565,7 +565,10 @@ test('once connected, what is logged is named for Apple Health, with a switch an
   await expect.poll(() => phone.written.at(-1)).toEqual({ since: '2030-01-15', records: [] });
   const toggle = app.getByRole('switch', { name: 'Write to Apple Health' });
   await expect(toggle).toHaveAttribute('aria-checked', 'true');
-  await expect(app).toContainText('mTOR writes food, weights you type and workouts you finish here. It starts with Jan 15.');
+  const writes = app.getByText('mTOR writes food, weights you type and workouts you finish here. It starts with Jan 15.');
+  await expect(writes).toBeHidden();
+  await app.getByText('What mTOR reads and writes', { exact: true }).click();
+  await expect(writes).toBeVisible();
 
   await tab(page, 'Today');
   await page.evaluate(() => { commitLog(parseLog('lunch | Test stew | 300 | kcal=400 p=30 c=40 f=12', today())); save(); render(); });

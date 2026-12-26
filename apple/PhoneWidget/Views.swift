@@ -22,7 +22,8 @@ struct MediumView: View {
                 HStack(spacing: compact ? 6 : 8) {
                     column(.leading, left(compact))
                     MediumTor(face: face, compact: compact)
-                        .offset(y: compact ? -4 : -7)
+                        // With no score of today it is raised, to leave room for the words under it.
+                        .offset(y: face.band != nil ? 0 : compact ? -4 : -7)
                     column(.trailing, right(compact))
                 }
                 // The source counts from inside the edge, which is 2 wide.
@@ -75,7 +76,7 @@ struct MediumView: View {
     }
 }
 
-/// Tor on its nucleus, with the sticker on its foot.
+/// Tor on its nucleus, with "Open mTOR" on its foot when there is no score of today.
 private struct MediumTor: View {
     let face: WidgetFace
     let compact: Bool
@@ -91,15 +92,9 @@ private struct MediumTor: View {
                         : EdgeInsets(top: -9, leading: -10, bottom: -7, trailing: -11))
             }
             .overlay(alignment: .bottom) {
-                Group {
-                    if let band = face.band {
-                        Sticker(band: band)
-                    } else {
-                        Text(WidgetFace.open).font(Type.sans(14, .bold))
-                    }
+                if face.band == nil {
+                    Text(WidgetFace.open).font(Type.sans(14, .bold)).fixedSize().offset(y: compact ? 13 : 15)
                 }
-                .fixedSize()
-                .offset(y: compact ? 13 : 15)
             }
     }
 }
@@ -126,44 +121,62 @@ struct LargeView: View {
         .accessibilityLabel(face.largeWords)
     }
 
+    /// The three scores under their names, with a bar under Sleep and under Load and nothing under ATP. Tor alone says
+    /// Go, Ease off or Rest. With no score of today, "Open mTOR" is at the foot.
     private func cell(compact: Bool) -> some View {
         // Where the cell is lower, all three shrink alike.
-        let scale: CGFloat = compact ? 84 / 88 : 1
+        let scale: CGFloat = compact ? 80 / 88 : 1
         let (row, drawing, tor) = (88 * scale, 78 * scale, 76 * scale)
         let ground: DrawingGround = oneColour ? .tint : .violet
         return ZStack {
             Organelles()
             Membrane()
             VStack(spacing: 0) {
-                HStack(spacing: 0) {
-                    score("Sleep", face.asleep == .unknown ? nil : "\(face.asleep.text) \(face.asleep.unit)") {
+                HStack(alignment: .top, spacing: 0) {
+                    score("Sleep") {
                         MitoPart(mito: Mito(face), ground: ground).frame(width: drawing, height: drawing)
                             .frame(height: row)
+                    } under: {
+                        if let part = face.sleptPart, let need = face.needed {
+                            ScoreBar(fill: part)
+                            Text("\(face.asleep.text) of \(need)").font(Type.sans(14)).row(17)
+                        } else if face.asleep != .unknown {
+                            // A copy from an app that did not say how much sleep was needed.
+                            Text("\(face.asleep.text) \(face.asleep.unit)").font(Type.sans(14)).row(17)
+                        }
                     }
-                    score("ATP", face.band?.rawValue) { TorScore(face: face, width: tor).frame(height: row) }
-                    score("Load", face.aim) {
+                    score("ATP") {
+                        TorScore(face: face, width: tor).frame(height: row)
+                    } under: {
+                        EmptyView()
+                    }
+                    score("Load") {
                         LoadPart(drawing: LoadDrawing(face), ground: ground)
                             .frame(width: drawing, height: drawing).frame(height: row)
+                    } under: {
+                        if let aim = face.aim, let part = face.aimPart {
+                            ScoreBar(aim: part, mark: face.load == .unknown ? nil : face.load.part)
+                            Text(aim).font(Type.sans(14)).row(17)
+                        }
                     }
                 }
-                Spacer(minLength: 0)
-                HStack(spacing: 10) {
-                    Text(face.line).display(22).minimumScaleFactor(0.65).row(28)
+                if face.band == nil {
                     Spacer(minLength: 0)
-                    if let band = face.band { Sticker(band: band).fixedSize() }
+                    Text(WidgetFace.open).display(22).row(26)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.leading, 6)
                 }
-                .padding(EdgeInsets(top: 0, leading: 6, bottom: 0, trailing: 8))
             }
-            .padding(EdgeInsets(top: compact ? 6 : 10, leading: 16, bottom: compact ? 11 : 14, trailing: 16))
+            .padding(EdgeInsets(top: compact ? 11 : 12, leading: 16, bottom: compact ? 10 : 12, trailing: 16))
         }
         .foregroundStyle(.white)
     }
 
-    private func score(_ name: String, _ under: String?, _ drawing: () -> some View) -> some View {
+    private func score(_ name: String, _ drawing: () -> some View, @ViewBuilder under: () -> some View) -> some View {
         VStack(spacing: 0) {
-            drawing()
             Text(name).font(Type.sans(16, .bold)).row(19)
-            Text(under ?? " ").font(Type.sans(14)).row(17)
+            drawing()
+            under()
         }
         .frame(maxWidth: .infinity)
     }
@@ -272,13 +285,6 @@ struct SmallReadyView: View {
                                 : EdgeInsets(top: -6, leading: -6, bottom: -5, trailing: -7))
                     }
                     .offset(x: compact ? 14 : 15, y: compact ? 12 : 15)
-                if let band = face.band {
-                    Sticker(band: band, small: true).fixedSize()
-                        .frame(width: 56)
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                        .padding(.trailing, 9)
-                        .padding(.top, compact ? 30 : 36)
-                }
                 VStack(alignment: .leading, spacing: 0) {
                     Text(face.band == nil ? WidgetFace.open : "ATP").display(22).minimumScaleFactor(0.9).row(23)
                     ForEach(lines, id: \.self) { Text($0).font(Type.sans(14, .medium)).row(16) }

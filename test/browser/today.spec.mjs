@@ -66,7 +66,6 @@ test('while an update has the readings read again, one line stands over the last
   await answer({ ...morning(TODAY), updating: true, at });
   await expect(line).toContainText('Updating your readings after the update. Keep mTOR open.');
   await expect(line).toContainText('These are your last scores, from today at 7:10 AM.');
-  await expect(message(page)).toContainText('ATP is 72.');
   expect(await sideways(page)).toBeLessThanOrEqual(0);
   await shot(page, 'updating-today');
   // the line stands above the cell on a wide screen too, and neither covers the other
@@ -80,30 +79,36 @@ test('while an update has the readings read again, one line stands over the last
   await page.setViewportSize({ width: 390, height: 844 });
   await answer({ ...morning(TODAY), updating: true, at: at - 864e5, of: '2030-01-14', tonight: undefined });
   await expect(line).toContainText('from yesterday at 7:10 AM.');
-  await expect(message(page)).toHaveText('ATP was 72.');
+  await expect(message(page)).toHaveCount(0);
   await shot(page, 'updating-day-before');
   await answer(morning(TODAY));
   await expect(line).toHaveCount(0);
 });
 
-test('in the morning the cell says what fits, with one button to start it', async ({ context }) => {
+test('in the morning the cell has the names, the drawings and the bars, and one button to start the workout', async ({ context }) => {
   const { page, asked } = await openToday(context);
   expect(asked).toEqual([TODAY]);
   await expect(title(page)).toHaveText('Today');
   await expect(page.locator('nav').getByRole('button')).toHaveText(['Today', 'Foods', '', 'Train', 'Progress']);
   await expect(cell(page)).toHaveCSS('background-color', VIOLET);
-  await expect(cell(page).locator('.ccol')).toHaveText([/84\s*Sleep\s*7:42 h/, /72\s*ATP\s*Go/, /1\.2\s*Load\s*aim 6–8/]);
+  await expect(cell(page).locator('.ccol')).toHaveText([/^\s*Sleep\s*84\s*7:42 of 8:00$/, /^\s*ATP\s*72$/, /^\s*Load\s*1\.2\s*aim 6–8$/]);
   await expect(cell(page).getByRole('img')).toHaveCount(2); // Sleep and Load, by name: Tor sits in the button to ATP
   await expect(cell(page).getByRole('img', { name: '84%' })).toBeVisible();
   await expect(cell(page).getByRole('img', { name: '1.2' })).toBeVisible();
-  await expect(message(page)).toHaveText('ATP is 72. Kitchen day fits.');
-  await expect(cell(page).locator('.csub')).toHaveText('That is 9 above your usual.');
+  await expect(cell(page).locator('.msg, .csub')).toHaveCount(0); // no sentence about the day
+  // each name stands over its drawing, and the bars under Sleep and Load are on one line
+  for (const column of await cell(page).locator('.ccol').all()) {
+    const [name, drawing] = [await column.locator('b').boundingBox(), await column.locator('.cdraw').boundingBox()];
+    expect(name.y + name.height).toBeLessThanOrEqual(drawing.y);
+  }
+  const bars = await cell(page).locator('.dbar').evaluateAll(all => all.map(b => { const r = b.getBoundingClientRect(); return [Math.round(r.y), Math.round(r.width)]; }));
+  expect(bars).toEqual([[bars[0][0], 92], [bars[0][0], 92]]);
   expect(await filled(page)).toEqual(['Start workout']);
   // Tor is the ATP score, 96 wide between the two circles, and no other Tor is on the screen
   await expect(tor(page)).toHaveAttribute('data-eyes', 'open');
   await expect(page.locator('.tor')).toHaveCount(1);
   expect((await tor(page).boundingBox()).width).toBeCloseTo(96, 0);
-  await expect(myday(page)).toHaveText([/Sleep\s*11:05 PM to 6:47 AM\s*7:42 h/, /Walk\s*7:30 to 8:05 AM\s*3\.4 Load/, /Kitchen day\s*Planned, 5 sets\s*Not done yet/]);
+  await expect(myday(page)).toHaveText([/^\s*Sleep\s*11:05 PM to 6:47 AM[\s.]*Open Sleep$/, /Walk\s*7:30 to 8:05 AM\s*3\.4 Load/, /Kitchen day\s*Planned, 5 sets\s*Not done yet/]);
   await expect(myday(page).last()).toHaveCSS('border-top-style', 'dashed');
   await expect(myday(page).nth(1)).toHaveCSS('border-top-style', 'solid');
   await expect(page.locator('#app')).not.toContainText(/kcal left|protein|Breakfast/);
@@ -113,12 +118,14 @@ test('in the morning the cell says what fits, with one button to start it', asyn
   const boxes = await cells.evaluateAll(all => all.map(c => { const r = c.getBoundingClientRect(); return [Math.round(r.x), Math.round(r.y)]; }));
   expect(new Set(boxes.map(b => b[0])).size).toBe(2);
   expect(boxes[0][1]).toBe(boxes[1][1]);
-  await expect(cells.locator('.chip')).toHaveText(['4 above usual', '1 below usual', 'Same as usual', '3 below usual', '680 below usual', '70 above usual']);
+  await expect(page.locator('.tcells h2')).toHaveText('Health today, against usual');
+  await expect(cells.locator('.chip [aria-hidden="true"]:not(svg)')).toHaveText(['4', '1', 'Same', '3', '680', '70']);
+  await expect(cells.locator('.chip .sr')).toHaveText(['4 above usual', '1 below usual', 'Same as usual', '3 below usual', '680 below usual', '70 above usual']); // VoiceOver
   const fills = await cells.locator('.chip').evaluateAll(all => all.map(c => getComputedStyle(c).backgroundColor));
   expect(fills).toEqual([LIME, LIME, 'rgb(255, 255, 255)', 'rgb(255, 199, 54)', 'rgb(255, 199, 54)', 'rgb(255, 255, 255)']);
   // each chip is one line, as in the picture
   for (const chip of await cells.locator('.chip').all()) expect((await chip.boundingBox()).height).toBeLessThan(30);
-  await expect(page.locator('#app .row .nm').last()).toHaveText('How ATP is worked out');
+  await expect(page.locator('#app .row .nm').last()).toHaveText('This week');
   for (const b of await page.locator('#app button:visible').all()) expect((await b.boundingBox()).height).toBeGreaterThanOrEqual(43.5);
   expect(await sideways(page)).toBeLessThanOrEqual(0);
   await shot(page, 'morning');
@@ -129,13 +136,19 @@ test('today’s aim is two lime marks on the heart, and there is none without a 
   const { page } = phone;
   const load = cell(page).locator('.ccol').nth(2);
   await expect(load.locator('.bit.heart .aim')).toHaveCSS('stroke', LIME);
-  // VoiceOver reads the words, and the screen has the short dash
-  await expect(load.locator(':scope > span [aria-hidden]')).toHaveText('aim 6–8');
-  await expect(load.locator(':scope > span .sr')).toHaveText('aim 6 to 8');
-  expect((await load.locator('.sr').boundingBox()).width).toBeLessThanOrEqual(1);
+  // VoiceOver reads the words, and the screen has the short dash under a bar with the aim in lime
+  await expect(load.locator(':scope > span')).toHaveText('aim 6–8');
+  await expect(load).toHaveAccessibleName('1.2, Load, aim 6 to 8. Open Load');
+  await expect(load.locator('.goal')).toHaveCSS('background-color', LIME);
+  // the bar runs from 0 to 21, and the mark is the Load so far
+  const [track, goal, mark] = await Promise.all(['.dbar', '.goal', '.sofar'].map(part => load.locator(part).boundingBox()));
+  const at = v => track.x + 2 + (track.width - 4) * v / 21;
+  expect(goal.x).toBeCloseTo(at(6), 0);
+  expect(goal.x + goal.width).toBeCloseTo(at(8), 0);
+  expect(mark.x + mark.width / 2).toBeCloseTo(at(1.2), 0);
   await phone.answer({ ...morning(TODAY), loadFrom: undefined, loadTo: undefined });
-  await expect(load.locator('.aim')).toHaveCount(0);
-  await expect(load).toHaveText(/1\.2\s*Load$/);
+  await expect(load.locator('.aim, .dbar')).toHaveCount(0);
+  await expect(load).toHaveText(/Load\s*1\.2$/);
 });
 
 test('Start workout opens that day on Train, and after one set it reads Continue workout', async ({ context }) => {
@@ -151,13 +164,12 @@ test('Start workout opens that day on Train, and after one set it reads Continue
   await expect(myday(page).last()).toHaveText(/Kitchen day\s*1 of 5 sets done\s*Not done yet/);
 });
 
-test('after training the cell says where Load is, and its button opens Foods', async ({ context }) => {
+test('after training the button opens Foods while food is short, and then there is none', async ({ context }) => {
   const phone = await openToday(context);
   const { page } = phone;
   await train(page);
   await phone.answer({ ...after(TODAY), workouts: [...after(TODAY).workouts, { name: 'Strength training', load: 5.1, sets: 5, fuel: true, start: new Date('2030-01-15T10:00:00').getTime(), end: new Date('2030-01-15T11:10:00').getTime() }] });
-  await expect(message(page)).toHaveText('Kitchen day is done. Load is on aim.');
-  await expect(cell(page).locator('.csub')).toHaveText('You have 40 g of protein to go.');
+  await expect(message(page)).toHaveCount(0);
   await expect(tor(page)).toHaveAttribute('data-eyes', 'happy'); // Load 6.3, aim 6 to 8
   await expect(tor(page).locator('.arms')).toHaveCount(1);
   await expect(myday(page).last()).toHaveText(/Kitchen day\s*5 sets, 70 minutes\s*5\.1 Load/);
@@ -167,28 +179,33 @@ test('after training the cell says where Load is, and its button opens Foods', a
   await shot(page, 'after-training');
   await cell(page).getByRole('button', { name: 'Open Foods' }).click();
   await expect(title(page)).toHaveText('Foods');
+  // the day's food is done: only the drawings are left on the cell
+  await page.evaluate(k => { S.log[k].complete = true; save(); }, TODAY);
+  await tab(page, 'Today');
+  await expect(cell(page).locator('.cright, .btn')).toHaveCount(0);
+  expect(await filled(page)).toEqual([]);
+  await shot(page, 'all-done');
+  for (const [width, height] of [[744, 1133], [1133, 744]]) {
+    await page.setViewportSize({ width, height });
+    const [card, dials] = [await cell(page).boundingBox(), await cell(page).locator('.cdials').boundingBox()];
+    expect(dials.x + dials.width / 2).toBeCloseTo(card.x + card.width / 2, 0); // in the middle, with nothing beside them
+    await shot(page, `all-done-${width}`);
+  }
 });
 
-test('from 7 PM, with training and food done, the cell says when to be asleep and has nothing to press', async ({ context }) => {
-  const phone = await openToday(context, { at: TODAY + 'T18:59:00', day: null });
+test('on a day that says Rest the button is not lime', async ({ context }) => {
+  const phone = await openToday(context);
   const { page } = phone;
-  await train(page);
-  await page.evaluate(k => { S.log[k].complete = true; save(); render(); }, TODAY);
-  await phone.answer({ ...after(TODAY), load: 6.6 });
-  await expect(message(page)).toHaveText('Kitchen day is done. Load is on aim.');
-  await page.clock.runFor('02:00'); // the hour passes with the app open
-  await expect(message(page)).toHaveText('Asleep by 10:50 gets you 7:45.');
-  await expect(cell(page).locator('.csub')).toHaveText('Training and food are done for today.');
-  await expect(tor(page)).toHaveAttribute('data-eyes', 'happy'); // the eyes follow the score all day
-  await expect(cell(page).getByRole('button', { name: /workout|Foods/ })).toHaveCount(0);
+  await phone.answer({ ...morning(TODAY), ...DAYS.rest.day });
+  await expect(cell(page).getByRole('button', { name: 'Start workout' })).toHaveCSS('background-color', WHITE);
   expect(await filled(page)).toEqual([]);
-  await shot(page, 'evening');
+  await shot(page, 'rest-day-button');
 });
 
 test('with no readings yet, Today stays and says to wear the watch', async ({ context }) => {
   const { page } = await openToday(context, { day: emptyDay });
   await expect(title(page)).toHaveText('Today');
-  await expect(message(page)).toHaveText('No readings yet today.');
+  await expect(message(page)).toHaveText('No readings yet.');
   await expect(cell(page).locator('.csub')).toHaveText('Wear your watch to bed and through the day.');
   await expect(cell(page).locator('.bit text')).toHaveText(['--', '--']);
   await expect(cell(page).locator('.aim, .bit:not(.sleep) .lit')).toHaveCount(0); // no lime, and nothing lit
@@ -247,13 +264,13 @@ test('the gear carries the count of things to check, and Settings lists them', a
 // than the bean is.
 const uncut = page => cell(page).evaluate(el => {
   const card = el.getBoundingClientRect(), bad = [], box = n => n.getBoundingClientRect();
-  const texts = [...el.querySelectorAll('.ccol b, .ccol span:not(.sr), .bit text, .msg span, .csub, .btn, .tor text')];
+  const texts = [...el.querySelectorAll('.ccol b, .ccol span, .bit text, .msg, .csub, .btn, .tor text')];
   for (const t of texts) {
     const r = box(t);
     if (r.left < card.left + 2 || r.right > card.right - 2) bad.push(t.textContent + ' leaves the cell');
-    if (t.matches('.ccol b, .ccol span, .msg span, .csub, .btn') && t.scrollWidth > t.clientWidth + 1) bad.push(t.textContent + ' is cut');
+    if (t.matches('.ccol b, .ccol > span, .msg, .csub, .btn') && t.scrollWidth > t.clientWidth + 1) bad.push(t.textContent + ' is cut');
   }
-  const lines = [...el.querySelectorAll('.ccol > span')].map(box);
+  const lines = [...el.querySelectorAll('.ccol > span')].map(span => { const words = document.createRange(); words.selectNodeContents(span); return words.getBoundingClientRect(); });
   for (let i = 1; i < lines.length; i++) if (lines[i - 1].right > lines[i].left) bad.push('the second lines touch');
   // points along each shape, where they are on the screen, each with half the width of its line
   const points = shapes => shapes.flatMap(shape => {
@@ -273,18 +290,18 @@ const uncut = page => cell(page).evaluate(el => {
   return bad;
 });
 const DAYS = {
-  go: { eyes: 'open', fill: LIME, says: '72', word: 'Go', day: {} },
-  ease: { eyes: 'half', fill: SUN, says: '48', word: 'Ease off', day: { ready: 48, band: 'Ease off', readyDiff: -15, loadFrom: 10.5, loadTo: 12.5 } },
-  rest: { eyes: 'shut', fill: CORAL, says: '30', word: 'Rest', day: { ready: 30, band: 'Rest', readyDiff: -33, loadFrom: 0, loadTo: 10.5 } },
-  flexed: { eyes: 'happy', fill: LIME, says: '72', word: 'Go', arms: 1, day: { load: 12.6, loadFrom: 11.5, loadTo: 14.5 } },
-  hundred: { eyes: 'happy', fill: LIME, says: '100', word: 'Go', arms: 1, day: { ready: 100, load: 19.5, loadFrom: 17.5, loadTo: 21 } },
-  none: { eyes: 'shut', fill: WHITE, says: '--', word: 'Learning', dashed: true, day: { ready: undefined, band: undefined, readyDiff: undefined, trend: undefined, learning: true, nights: 3, nightsNeeded: 7 } },
+  go: { eyes: 'open', fill: LIME, says: '72', day: {} },
+  ease: { eyes: 'half', fill: SUN, says: '48', day: { ready: 48, band: 'Ease off', readyDiff: -15, loadFrom: 10.5, loadTo: 12.5 } },
+  rest: { eyes: 'shut', fill: CORAL, says: '30', day: { ready: 30, band: 'Rest', readyDiff: -33, loadFrom: 0, loadTo: 10.5 } },
+  flexed: { eyes: 'happy', fill: LIME, says: '72', arms: 1, day: { load: 12.6, loadFrom: 11.5, loadTo: 14.5 } },
+  hundred: { eyes: 'happy', fill: LIME, says: '100', arms: 1, day: { ready: 100, load: 19.5, loadFrom: 17.5, loadTo: 21 } },
+  none: { eyes: 'shut', fill: WHITE, says: '--', dashed: true, day: { ready: undefined, band: undefined, readyDiff: undefined, trend: undefined, learning: true, nights: 3, nightsNeeded: 7 } },
 };
 
 test('Tor shows the ATP score in every state, on a narrow phone and on both iPad sizes', async ({ context }) => {
   const phone = await openToday(context);
   const { page } = phone;
-  for (const [name, { eyes, fill, says, word, arms = 0, dashed, day }] of Object.entries(DAYS)) {
+  for (const [name, { eyes, fill, says, arms = 0, dashed, day }] of Object.entries(DAYS)) {
     await page.setViewportSize({ width: 390, height: 844 });
     await phone.answer({ ...morning(TODAY), ...day });
     await expect(tor(page), name).toHaveAttribute('data-eyes', eyes);
@@ -293,7 +310,7 @@ test('Tor shows the ATP score in every state, on a narrow phone and on both iPad
     await expect(tor(page).locator('.blob'), name).toHaveCSS('stroke-width', '2px');
     await expect(tor(page).locator('.arms'), name).toHaveCount(arms);
     await expect(tor(page).locator('text').last(), name).toHaveText(says);
-    await expect(cell(page).locator('.ccol').nth(1).locator('span').last(), name).toHaveText(word);
+    await expect(cell(page).locator('.ccol').nth(1).locator('span'), name).toHaveCount(0); // no word: the colour and the eyes say it
     expect(await tor(page).locator('.blob[stroke-dasharray]').count(), name).toBe(dashed ? 1 : 0);
     await shot(page, 'tor-' + name);
     for (const [width, height] of [[320, 568], [360, 780], [375, 667], [390, 844], [430, 932], [744, 1133], [1133, 744]]) {
@@ -329,14 +346,15 @@ test('the drawings and the cells fit a 375 wide phone', async ({ context }) => {
   const lines = await cell(page).locator('.ccol > span').evaluateAll(all => all.map(s => { const r = s.getBoundingClientRect(); return [r.left, r.right]; }));
   const box = await cell(page).boundingBox();
   // the aim words, the letters themselves: clear of the cell's edge and of the dotted line 8.5 px inside it
-  const words = await cell(page).locator('.ccol > span [aria-hidden]').evaluate(el => {
-    const range = document.createRange(); range.selectNodeContents(el);
+  const words = await cell(page).locator('.ccol > span').last().evaluate(el => {
+    const range = document.createRange(); range.selectNodeContents(el.lastChild);
     const r = range.getBoundingClientRect(); return { right: r.right, lines: range.getClientRects().length };
   });
   expect(words.right).toBeLessThanOrEqual(box.x + box.width - 12);
   expect(words.lines).toBe(1);
-  expect(lines[2][1]).toBeLessThanOrEqual(box.x + box.width - 4);
-  expect(lines[1][1]).toBeLessThanOrEqual(lines[2][0]);
+  expect(lines[1][1]).toBeLessThanOrEqual(box.x + box.width - 4);
+  expect(lines).toHaveLength(2);
+  expect(lines[0][1]).toBeLessThanOrEqual(lines[1][0]);
   expect(await sideways(page)).toBeLessThanOrEqual(0);
 });
 

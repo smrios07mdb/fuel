@@ -110,7 +110,6 @@ test('ATP and the week view go back to the same place too', async ({ context }) 
   const { page } = await openToday(context);
   for (const [what, card, name] of [
     ['ATP drawing', cell(page).locator('.ccol').nth(1), 'ATP'],
-    ['How ATP is worked out', page.locator('.tlinks [data-a="readyOpen"]'), 'ATP'],
     ['This week', page.locator('.tlinks [data-a="bodyWeekOpen"]'), 'This week'],
   ]) {
     await expect(card.locator('svg.go, svg.chev'), what).toHaveCount(1);
@@ -126,7 +125,7 @@ test('a swipe from the left edge goes back, and no other swipe does', async ({ c
   const { page } = await openToday(context);
   for (const [card, name] of [
     [page.locator('.mc[data-id="steps"]'), 'Steps'],
-    [page.locator('.tlinks [data-a="readyOpen"]'), 'ATP'],
+    [cell(page).locator('.ccol').nth(1), 'ATP'],
     [page.locator('.tlinks [data-a="bodyWeekOpen"]'), 'This week'],
   ]) {
     const at = await openFrom(page, card);

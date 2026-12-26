@@ -83,8 +83,10 @@ public struct WidgetFace: Equatable, Sendable {
     public let aim: String?
     /// Where the aim starts and ends on the Load ring, from 0 to 1.
     public let aimPart: ClosedRange<Double>?
-    /// One short line from Tor.
-    public let line: String
+    /// The hours of sleep needed, "8:00". Only beside the hours slept, `asleep`.
+    public let needed: String?
+    /// How much of that was slept, from 0 to 1.
+    public let sleptPart: Double?
     /// Why there is no score of today, under "Open mTOR".
     public let noScore: String
     /// Nil with no targets saved.
@@ -111,6 +113,11 @@ public struct WidgetFace: Equatable, Sendable {
         band = body?.ready == nil ? nil : body?.band.flatMap(BodyFace.Band.init)
 
         asleep = body?.asleep.map { Reading(text: Self.hours($0), unit: "h") } ?? .unknown
+        if let slept = body?.asleep, let need = body?.needed, need > 0 {
+            (needed, sleptPart) = (Self.hours(need), min(max(slept / need, 0), 1))
+        } else {
+            (needed, sleptPart) = (nil, nil)
+        }
         loadReading = Reading(text: load.text, unit: "")
         func reading(_ value: WidgetRecord.Reading?, _ unit: String, _ text: (Double) -> String) -> Reading {
             value.map { Reading(text: text($0.value), unit: unit) } ?? .unknown
@@ -133,7 +140,6 @@ public struct WidgetFace: Equatable, Sendable {
             (aim, aimPart) = (nil, nil)
         }
         let inside = if let value, let ends { value >= ends.from && value <= ends.to } else { false }
-        let past = if let value, let ends { value > ends.to } else { false }
         mood =
             switch band {
             case nil, .rest: .asleep
@@ -144,24 +150,6 @@ public struct WidgetFace: Equatable, Sendable {
 
         let food = record?.food
         let now = food.flatMap { $0.day == today ? $0 : nil }
-        line =
-            switch band {
-            case nil: Self.open
-            case .rest: "Rest today."
-            case .go, .easeOff:
-                if inside {
-                    "Load is on aim."
-                } else if past {
-                    "Load is over aim."
-                } else if band == .easeOff {
-                    "Keep it light."
-                } else if let workout = now?.workout, workout.count <= 10 {
-                    "\(workout) fits."
-                } else {
-                    // No workout to do, or a name too long for the line.
-                    "Good to go."
-                }
-            }
 
         // A new day the app has not saved anything for is a rest day with nothing eaten.
         let target = food.map { now?.training == true ? $0.train : $0.rest }
@@ -221,8 +209,10 @@ public struct WidgetFace: Equatable, Sendable {
                 .joined(separator: ", ")
     }
 
-    public var bodyWords: String {
-        Self.said([scoreWords, band == nil ? loadWords : nil, sleepWords, Self.words("HRV", hrv), Self.words("Burn", burn)])
+    public var bodyWords: String { bodyWords(sleep: sleepWords) }
+
+    private func bodyWords(sleep: String?) -> String {
+        Self.said([scoreWords, band == nil ? loadWords : nil, sleep, Self.words("HRV", hrv), Self.words("Burn", burn)])
     }
 
     public var bodyFoodWords: String {
@@ -231,8 +221,8 @@ public struct WidgetFace: Equatable, Sendable {
 
     public var largeWords: String {
         Self.said([
-            bodyWords, Self.words("Resting heart rate", resting), Self.words("Breathing", breathing),
-            band == nil ? nil : line,
+            bodyWords(sleep: needed.flatMap { need in sleepWords.map { "\($0) of \(need)" } } ?? sleepWords),
+            Self.words("Resting heart rate", resting), Self.words("Breathing", breathing),
         ])
     }
 
