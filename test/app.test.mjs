@@ -3359,14 +3359,15 @@ async function watchWithProgram(phone = phoneInbox(), storage = memoryStorage())
 // what every kind of entry leaves behind, without the random ids
 const synced = app => app.json(`{log:S.log['2030-01-01'].entries.map(e=>[e.name,e.kcal,e.group,e.from]),weights:S.weights,
   sets:S.training.blocks['made-up-a'].sets.map(x=>[x.set,x.done,x.weight,x.reps,x.date]).sort((a,z)=>a[0]-z[0]),
-  skips:S.training.blocks['made-up-a'].skips,times:S.training.blocks['made-up-a'].times,ids:Object.keys(S.synced).sort()}`);
+  skips:S.training.blocks['made-up-a'].skips,times:S.training.blocks['made-up-a'].times,warm:S.training.blocks['made-up-a'].warmSets.map(x=>[x.set,x.done,x.weight,x.reps]).sort((a,z)=>a[0]-z[0]),ids:Object.keys(S.synced).sort()}`);
 const SYNCED = {
   log: [['Test stew', 400, 'Made-up bowl', 'a1'], ['Test bread', 120, 'Made-up bowl', 'a1']],
   weights: {},
   sets: [[0, true, 11.34, 9, '2030-01-01'], [1, false, null, 8, null]],
   skips: { '0|0|1': true },
   times: { '0|0': { start: 1893502920000, end: 1893503160000, from: 'a7', health: true } },
-  ids: ['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8', 'a9'],
+  warm: [[0, true, 13.608, 6], [1, false, null, null]],
+  ids: ['a1', 'a10', 'a11', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8', 'a9'],
 };
 
 test('watch entries of every kind, delivered twice, out of order and after a restart, each show once', async () => {
@@ -6186,4 +6187,129 @@ test('the Sleep page holds no bedtime pattern against Sleep, and keeps the cut-o
   assert.match(why, /It is part of the score, under On time\./);
   const gaps = [...why.matchAll(/Sleep (\d+) (?:higher|lower)/g)].map(m => +m[1]);
   assert.ok(gaps.length && gaps.every(gap => gap >= scoreRules().habits.leastGap), String(gaps));
+});
+
+// ---------- warm-up sets with their own weight and reps ----------
+const warmEntry = (id, day, time, rest = {}, warmup = 0, exercise = 'wobble-press') => ({ ...entryOf(id, day, time, 'warmup',
+  { key: { block: 'made-up-a', cycle: 0, day: 0, slot: 0, exercise, warmup }, done: true, ...rest }), version: 2 });
+const typeWarm = (app, i, field, value) => app.fire('input', { id: '', value, dataset: { ww: field, s: '0', i: String(i) } });
+const typeSet = (app, i, field, value) => app.fire('input', { id: '', value, dataset: { tw: field, s: '0', i: String(i) } });
+const LB = n => Math.round(n * 0.45359237 * 1000) / 1000;
+// the warm-ups of the first exercise as the watch gets them, in lb
+const warmPack = (app, day = 0) => app.json(`makePack().program.days[${day}].exercises[0].warmups.map(w=>[w.weight==null?null:r2(w.weight/KG_PER_LB),w.reps,w.done])`);
+
+test('a changed warm-up survives a restart, a backup and an import, and one left alone follows the working weight', async () => {
+  const app = await watchWithProgram();
+  await onTrain(app);
+  typeSet(app, 0, 'weight', '100');
+  assert.deepEqual(warmPack(app), [[35, '9', false], [65, '3', false]]);
+  typeWarm(app, 0, 'weight', '42,5');
+  await app.tap('trWarmTick', { s: '0', i: '0' });
+  typeSet(app, 0, 'weight', '120');
+  const kept = [[42.5, '9', true], [80, '3', false]]; // 65% of 120, to the nearest 5
+  assert.deepEqual(warmPack(app), kept);
+
+  const again = watchApp(phoneInbox(), app.localStorage);
+  assert.deepEqual(warmPack(again), kept);
+  assert.match(await onTrain(again), /data-ww="weight"[^>]*Wobble press warm-up set 1" placeholder="40" value="42.5"/);
+
+  const other = watchApp(phoneInbox());
+  await importFile(other, app.run('madeBackup()'));
+  assert.deepEqual(warmPack(other), kept);
+
+  await again.tap('trWarmPlan', { s: '0', i: '0' });
+  assert.deepEqual(warmPack(again), [[40, '9', true], [80, '3', false]], 'back to the suggestion, and still ticked');
+  await again.tap('undo');
+  assert.deepEqual(warmPack(again), kept);
+  typeWarm(again, 0, 'weight', ''); // an emptied box does the same
+  assert.deepEqual(warmPack(again)[0], [40, '9', true]);
+});
+
+test('a warm-up changed on the watch reaches the phone once, also when it comes twice, late or in the wrong order', async () => {
+  const day = '2030-01-01', first = warmEntry('m1', day, '12:00', { weight: LB(40), reps: 8 });
+  const second = warmEntry('m2', day, '12:05', { reps: 6 }), other = warmEntry('m3', day, '12:06', {}, 1);
+  for (const sent of [[first, second, other], [other, second, first], [second, first, second, first, other]]) {
+    const phone = phoneInbox(), app = await watchWithProgram(phone);
+    for (const e of sent) arrive(app, phone, e);
+    arrive(app, phone, ...sent);
+    const warm = app.json("S.training.blocks['made-up-a'].warmSets");
+    assert.equal(warm.length, 2);
+    assert.deepEqual(warmPack(app).map(w => w.slice(1)), [['6', true], ['3', true]]);
+    assert.equal(warmPack(app)[0][0], 40, 'the later change did not name the weight, so it stays');
+    assert.deepEqual(phone.inbox, []);
+    assert.deepEqual(Object.keys(app.json('S.synced')).sort(), ['m1', 'm2', 'm3']);
+  }
+});
+
+test('of a warm-up changed on both sides the later one stands, for the tick, the weight and the reps each', async () => {
+  const phone = phoneInbox(), app = await watchWithProgram(phone), day = app.run('today()');
+  await onTrain(app);
+  typeWarm(app, 0, 'weight', '45');
+  const now = Date.now(), at = (e, ms) => ({ ...e, at: now + ms });
+  arrive(app, phone, at(warmEntry('n1', day, '12:00', { weight: LB(30), reps: 5 }), -60000));
+  assert.deepEqual(warmPack(app)[0], [45, '5', true], 'ticked and its reps kept, but the weight typed since stays');
+  arrive(app, phone, at(warmEntry('n2', day, '12:00', { weight: LB(50) }), 60000));
+  assert.deepEqual(warmPack(app)[0], [50, '5', true]);
+  arrive(app, phone, at(warmEntry('n3', day, '12:00', { done: false }), 120000));
+  assert.deepEqual(warmPack(app)[0], [50, '5', false], 'taken back, with its numbers');
+});
+
+test('Don’t save on the watch takes back its warm-ups, and leaves what was changed on the phone since', async () => {
+  const phone = phoneInbox(), app = await watchWithProgram(phone), day = '2020-03-02';
+  await onTrain(app);
+  arrive(app, phone, warmEntry('o1', day, '12:00', { weight: LB(40), reps: 8 }), warmEntry('o2', day, '12:01', { reps: 7 }));
+  typeWarm(app, 0, 'weight', '45');
+  arrive(app, phone, takenBack('o3', 'o1'), takenBack('o4', 'o2'));
+  assert.deepEqual(warmPack(app)[0], [45, '9', false]);
+  // taken back before it arrives: it never shows
+  arrive(app, phone, takenBack('o6', 'o5'));
+  arrive(app, phone, warmEntry('o5', day, '12:00', {}, 1));
+  assert.equal(warmPack(app)[1][2], false);
+});
+
+test('warm-ups change no count, target, last time, date or later workout', async () => {
+  const phone = phoneInbox(), app = await watchWithProgram(phone);
+  await onTrain(app);
+  const count = () => app.json(`(b=>({sets:b.sets,times:b.times,start:trStart(b),done:trTicked(trSlots(b,0,0)),trained:tickedOn(today()),
+    days:makePack().program.days.map(d=>d.exercises.map(x=>[x.target,x.last,x.lastSets,x.rows]))}))(blocks()['made-up-a'])`);
+  const before = count(), later = warmPack(app, 2);
+  for (const i of [0, 1]) { typeWarm(app, i, 'weight', '300'); typeWarm(app, i, 'reps', '30'); await app.tap('trWarmTick', { s: '0', i: String(i) }); }
+  arrive(app, phone, warmEntry('p1', app.run('today()'), '12:00', { weight: LB(310) }));
+  assert.deepEqual(count(), before);
+  assert.deepEqual(warmPack(app, 2), later, 'the same exercise in the next cycle starts from the program');
+});
+
+test('a warm-up belongs to its exercise: a swap on the watch shows its own, and one on the phone drops the old', async () => {
+  const phone = phoneInbox(), app = await watchWithProgram(phone);
+  await onTrain(app);
+  typeWarm(app, 0, 'weight', '45');
+  arrive(app, phone, warmEntry('q1', '2020-03-02', '18:00', { weight: LB(20) }, 0, 'alt:mop-twirl'));
+  assert.equal(slotHolds(app), 'wobble-press', 'a warm-up swaps nothing');
+  assert.equal(warmPack(app)[0][0], 45);
+  const offered = app.json('makePack().program.days[0].exercises[0].swaps').find(x => x.exercise === 'alt:mop-twirl');
+  assert.deepEqual([offered.warmups[0].weight, offered.warmups[0].done], [LB(20), true], 'the watch, which swapped, still shows its tick');
+  arrive(app, phone, swapped('q2'));
+  assert.equal(slotHolds(app), 'alt:mop-twirl');
+  assert.deepEqual(warmPack(app)[0].filter((_, i) => i !== 1), [20, true]);
+  await onTrain(app);
+  await app.tap('trOriginal', { s: '0' });
+  assert.equal(warmPack(app)[0][0], 45);
+  assert.deepEqual(app.json("S.training.blocks['made-up-a'].warmSets").map(x => x.exercise), ['wobble-press']);
+});
+
+test('data and backups from before warm-ups could be changed keep their ticks, and a damaged record is refused', async () => {
+  const app = await watchWithProgram();
+  app.run("blocks()['made-up-a'].warmTicks['0|0|0']=[true];save()");
+  const old = JSON.parse(app.run('madeBackup()'));
+  delete old.training.blocks['made-up-a'].warmSets;
+  const other = watchApp(phoneInbox());
+  await importFile(other, JSON.stringify(old));
+  assert.deepEqual(warmPack(other).map(w => w[2]), [true, false]);
+  await onTrain(other);
+  await other.tap('trWarmTick', { s: '0', i: '0' });
+  typeWarm(other, 1, 'reps', '4');
+  assert.deepEqual(warmPack(other).map(w => w.slice(1)), [['9', false], ['4', false]]);
+
+  old.training.blocks['made-up-a'].warmSets = [{ cycle: 0, day: 0, slot: 0, set: 0, exercise: 'wobble-press', weight: 'heavy', reps: null, done: true }];
+  assert.equal(app.run(`readData(${JSON.stringify(JSON.stringify(old))})`), null);
 });

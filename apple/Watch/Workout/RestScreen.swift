@@ -47,7 +47,7 @@ private struct CountdownScreen: View {
     let total: Int
     let part: Double
     let next: (name: String, amount: String)?
-    /// Nil after a warm-up, and once that set is undone.
+    /// Nil once that set is undone.
     let logged: (step: WorkoutStep, amount: String)?
     let add: (Double) -> Void
     let skip: () -> Void
@@ -81,7 +81,7 @@ private struct CountdownScreen: View {
                     .padding(.horizontal, Screen.side)
             }
             if let logged {
-                ChangeLine(number: logged.step.index + 1, amount: logged.amount) { change(logged.step) }
+                ChangeLine(step: logged.step, amount: logged.amount) { change(logged.step) }
                     .padding(.horizontal, Screen.side)
                     .padding(.top, 2)
             }
@@ -144,17 +144,18 @@ private struct CountdownScreen: View {
 /// The set just logged, with "Change": 40 high inside a dashed line. All of it is the button.
 private struct ChangeLine: View {
     @Environment(\.look) private var look
-    let number: Int
+    let step: WorkoutStep
     let amount: String
     let action: () -> Void
 
     var body: some View {
+        let name = "\(step.warmup ? "Warm-up" : "Set") \(step.index + 1)"
         // Only the space after the colon may end a line.
         let logged = Text(amount.replacingOccurrences(of: " ", with: "\u{00A0}"))
             .font(Type.sans(14, .bold)).foregroundStyle(look.text)
         Button(action: action) {
             HStack(spacing: 8) {
-                (Text(amount.isEmpty ? "Set \(number)" : "Set \(number): ").foregroundStyle(look.muted) + logged)
+                (Text(amount.isEmpty ? name : "\(name): ").foregroundStyle(look.muted) + logged)
                     .font(Type.sans(14))
                     .lineLimit(2).multilineTextAlignment(.center)
                 Text("Change").font(Type.sans(14, .bold)).foregroundStyle(look.text).fixedSize()
@@ -166,7 +167,7 @@ private struct ChangeLine: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Change set \(number), \(amount)")
+        .accessibilityLabel("Change \(name.lowercased()), \(amount)")
     }
 }
 

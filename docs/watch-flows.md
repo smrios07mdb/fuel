@@ -111,6 +111,10 @@ Two ways in.
 
 **On the Workout screen.** Open any exercise and tap a done set.
 
+**Warm-up sets work the same way**, since Dec 25, 2026: "Warm-up 1: 95 lb × 8" with "Change" on the rest screen, and a tap on a done "W" row. The top label is then "CHANGE WARM-UP 1", or "CHANGE W1" beside the heart rate, where the long one does not fit. A warm-up passed over with "Skip warm-up" was not done, so it has no tick and nothing to change.
+
+![Warm-up sets, Black and Light](watch-flows/warm-ups.png)
+
 Both open the change screen: the set screen with the top label "CHANGE SET 2" and two buttons, "Undo set" and lime "Save". Save keeps the new numbers. Undo set makes the set to do again. Either one returns him to the screen he came from: the rest screen with its timer still running, or the Workout screen with that exercise still open.
 
 | Rest | Change a set |
@@ -132,9 +136,9 @@ The end screen is the question. Top label "END WORKOUT?", the workout's name, th
 - "Save workout", lime. Double Tap presses this one, and never the other two.
 - "Go back" returns to the Workout screen. Nothing is lost.
 - "Don't save" asks once more: "Delete these 6 sets?", "They will not count anywhere. This cannot be undone.", with "Keep" and "Delete". The number counts the sets Delete takes back. Keep returns to the end screen. Delete ends the workout with nothing written to Apple Health.
-- When no set was ticked on the watch, but some are done, "Don't save" asks "Delete this workout?" and says the sets done on the iPhone stay. With no set done at all there is nothing to lose, so it does not ask.
+- When no set was ticked on the watch, but some are done, "Don't save" asks "Delete this workout?" and says the sets done on the iPhone stay. When only warm-up sets were done or changed on the watch, it asks "Delete these 2 warm-up sets?" and says "The weight and reps you set go too. This cannot be undone." With no set done, and no warm-up set done or changed, there is nothing to lose, so it does not ask.
 
-**What Delete takes back.** The watch sends `undo` for every `skip` entry it made since Start, and for every `set` entry of a set that was to do at Start. Those sets lose their numbers, so they never show as "last time" or set a target. A set that was done before Start, such as on the iPhone, stays as he last left it on the watch: changed numbers stay, and an undone set stays to do. A swap goes with its sets: when none of the swapped-in exercise is left, the iPhone puts back the exercise the slot held before. `docs/watch-sync.md` has the rules.
+**What Delete takes back.** The watch sends `undo` for every `skip` entry it made since Start, and for every `set` entry of a set that was to do at Start. The same goes for warm-up sets. The number counts them only when there is no other set to take back. Those sets lose their numbers, so they never show as "last time" or set a target. A set that was done before Start, such as on the iPhone, stays as he last left it on the watch: changed numbers stay, and an undone set stays to do. A swap goes with its sets: when none of the swapped-in exercise is left, the iPhone puts back the exercise the slot held before. `docs/watch-sync.md` has the rules.
 
 After Save workout the Done screen of `docs/watch-look.md` shows, with "Close".
 
@@ -188,6 +192,7 @@ Claude chose these. He has not approved them.
 - A swipe right no longer leaves a workout for the pages.
 - The end screen opens by itself after the last set.
 - Swap is hidden once a set of the exercise is done.
+- The rest screen offers "Change" for a warm-up set too.
 - Skip and Undo skip stay on the Workout screen, and the "Skipped" screen is gone.
 - "Undo set" moves him as rule 2 says, to the first set still to do.
 - "Skip warm-up" sits in the opened exercise.

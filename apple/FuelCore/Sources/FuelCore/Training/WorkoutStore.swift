@@ -11,8 +11,8 @@ public struct WorkoutStep: Codable, Hashable, Sendable {
 }
 
 /// The workout on the watch. Sets are entries in `WatchStore`, saved there before anything here changes, so
-/// nothing in this file can lose one. What is kept here is where he is: the workout, the warm-ups done, the
-/// next set. It is on disk from the first tick, so a restart opens the same workout.
+/// nothing in this file can lose one. What is kept here is where he is: the workout, the warm-ups passed over,
+/// the next set. It is on disk from the first tick, so a restart opens the same workout.
 public final class WorkoutStore {
     public static let file = "workout.json"
 
@@ -29,6 +29,7 @@ public final class WorkoutStore {
         public internal(set) var unit: String
         /// Nil while he only looks at the workout.
         public internal(set) var start: Int64?
+        /// Passed over with "Skip warm-up". An app from before warm-ups were entries kept its ticks here too.
         var warmups: [Warmup] = []
         /// The set on screen. Nil when every set is done or skipped.
         public internal(set) var place: WorkoutStep?
@@ -173,7 +174,8 @@ public final class WorkoutStore {
 
     private func doneCount(_ exercise: Pack.Exercise) -> Int { lines(exercise).count(where: \.done) }
 
-    func warmupDone(_ exercise: Pack.Exercise, _ index: Int) -> Bool {
+    /// Done, or passed over: neither is to do.
+    func warmupOver(_ exercise: Pack.Exercise, _ index: Int) -> Bool {
         let step = WorkoutStep(slot: exercise.slot, index: index, warmup: true)
         return exercise.warmups[index].done
             || session?.warmups.contains(Warmup(step: step, exercise: exercise.exercise)) ?? false
@@ -182,7 +184,7 @@ public final class WorkoutStore {
     /// The first set of an exercise not done yet. Warm-ups come first, and are over once a working set is done.
     public func firstOpen(_ exercise: Pack.Exercise) -> WorkoutStep? {
         let lines = lines(exercise)
-        if !lines.contains(where: \.done), let index = exercise.warmups.indices.first(where: { !warmupDone(exercise, $0) }) {
+        if !lines.contains(where: \.done), let index = exercise.warmups.indices.first(where: { !warmupOver(exercise, $0) }) {
             return WorkoutStep(slot: exercise.slot, index: index, warmup: true)
         }
         return lines.firstIndex { !$0.done }.map { WorkoutStep(slot: exercise.slot, index: $0) }
@@ -190,7 +192,7 @@ public final class WorkoutStore {
 
     private func isOpen(_ step: WorkoutStep) -> Bool {
         guard let exercise = workout?.exercise(step.slot) else { return false }
-        if step.warmup { return exercise.warmups.indices.contains(step.index) && !warmupDone(exercise, step.index) }
+        if step.warmup { return exercise.warmups.indices.contains(step.index) && !warmupOver(exercise, step.index) }
         let lines = lines(exercise)
         return lines.indices.contains(step.index) && !lines[step.index].done
     }
@@ -270,7 +272,8 @@ public final class WorkoutStore {
         go(to: firstOpen(exercise) ?? WorkoutStep(slot: slot, index: max(lines(exercise).count - 1, 0)))
     }
 
-    /// Logs a set and moves on. When this throws, nothing was logged and nothing moved.
+    /// Logs a set and moves on. For a warm-up set, `weight` and `reps` are only what he turned: nil leaves the number
+    /// as it is, so that it goes on following the working weight. When this throws, nothing was logged and nothing moved.
     public func tick(
         _ step: WorkoutStep, weight: Double?, reps: Double?, now: Date = .now, timeZone: TimeZone = .current
     ) throws {
@@ -281,7 +284,7 @@ public final class WorkoutStore {
             session?.doneAtStart = done
         }
         if step.warmup {
-            session?.warmups.append(Warmup(step: step, exercise: exercise.exercise))
+            try logWarmup(step, exercise, done: true, weight: weight, reps: reps, now: now, timeZone: timeZone)
         } else {
             let newlyDone = isOpen(step)
             let at = try log(step, exercise, weight: weight, reps: reps, now: now, timeZone: timeZone)
@@ -291,47 +294,57 @@ public final class WorkoutStore {
             }
         }
         if session?.start == nil { session?.start = now.milliseconds }
-        let next = (stays(in: exercise) ? firstOpen(exercise) : nil) ?? next(after: step.slot)
+        let next = (stays(in: exercise) ? workout?.exercise(step.slot).flatMap(firstOpen) : nil) ?? next(after: step.slot)
         move(to: next)
         let seconds = next.map { restSeconds(after: step, next: $0) } ?? 0
         session?.rest = seconds > 0 ? Rest(start: now, end: now.addingTimeInterval(seconds), after: step) : nil
         keep()
     }
 
-    /// Passes over the warm-ups left in an exercise. The phone keeps its own warm-up ticks, so nothing is sent.
+    /// Passes over the warm-ups left in an exercise. They were not done, so nothing is sent.
     public func skipWarmup(_ slot: Int) {
         guard let exercise = workout?.exercise(slot) else { return }
-        for index in exercise.warmups.indices where !warmupDone(exercise, index) {
+        for index in exercise.warmups.indices where !warmupOver(exercise, index) {
             session?.warmups.append(
                 Warmup(step: WorkoutStep(slot: slot, index: index, warmup: true), exercise: exercise.exercise))
         }
         go(toSlot: slot)
     }
 
-    /// Changes a set that is done. He stays where he was.
+    /// Changes a set that is done, `weight` and `reps` as in `tick`. He stays where he was.
     public func change(
         _ step: WorkoutStep, weight: Double?, reps: Double?, now: Date = .now, timeZone: TimeZone = .current
     ) throws {
-        guard !step.warmup, let exercise = workout?.exercise(step.slot) else { return }
-        try log(step, exercise, weight: weight, reps: reps, now: now, timeZone: timeZone)
+        guard let exercise = workout?.exercise(step.slot) else { return }
+        if !step.warmup {
+            try log(step, exercise, weight: weight, reps: reps, now: now, timeZone: timeZone)
+        } else if weight != nil || reps != nil {
+            try logWarmup(step, exercise, done: true, weight: weight, reps: reps, now: now, timeZone: timeZone)
+        }
         keep()
     }
 
     /// Takes a tick back. The numbers stay on the set, as on the phone, and a rest that is running keeps running.
     /// He moves to the first set to do of its exercise when that is the one he is on, when the set's Done started the
     /// rest, or when no set is on screen. Else a set of another exercise leaves him where he is, and so does one of
-    /// a skipped exercise.
+    /// a skipped exercise. A warm-up set taken back once a working set is done leaves him too: the warm-up is over.
     public func untick(_ step: WorkoutStep, now: Date = .now, timeZone: TimeZone = .current) throws {
-        guard !step.warmup, let session, let exercise = workout?.exercise(step.slot) else { return }
-        var entry = Entry(.unset, at: now, timeZone: timeZone)
-        let key = key(step, exercise, session)
-        entry.key = key
-        entry.at = watch.time(now, for: key)
-        try watch.log(entry)
+        guard let session, let exercise = workout?.exercise(step.slot) else { return }
+        if step.warmup {
+            try logWarmup(step, exercise, done: false, now: now, timeZone: timeZone)
+            self.session?.warmups.removeAll { $0 == Warmup(step: step, exercise: exercise.exercise) }
+            if lines(exercise).contains(where: \.done) { return keep() }
+        } else {
+            var entry = Entry(.unset, at: now, timeZone: timeZone)
+            let key = key(step, exercise, session)
+            entry.key = key
+            entry.at = watch.time(now, for: key)
+            try watch.log(entry)
+        }
         let back = session.place == nil || session.rest?.after == step
         if session.place?.slot == step.slot || back && !skipped(exercise) {
             // Not always this one: an earlier undo may have left a set before it. Worked out first, as for `move`.
-            let first = firstOpen(exercise) ?? step
+            let first = workout?.exercise(step.slot).flatMap(firstOpen) ?? step
             self.session?.place = first
         }
         keep()
@@ -350,6 +363,20 @@ public final class WorkoutStore {
         try watch.log(entry)
         note(entry, key)
         return entry.at
+    }
+
+    /// Ticked or changed (`done`), or taken back.
+    private func logWarmup(
+        _ step: WorkoutStep, _ exercise: Pack.Exercise, done: Bool, weight: Double? = nil, reps: Double? = nil,
+        now: Date, timeZone: TimeZone
+    ) throws {
+        guard let session else { return }
+        var entry = Entry(.warmup, at: now, timeZone: timeZone)
+        let key = key(step, exercise, session)
+        (entry.key, entry.done, entry.weight, entry.reps) = (key, done, weight, reps)
+        entry.at = watch.time(now, for: key)
+        try watch.log(entry)
+        note(entry, key)
     }
 
     private func note(_ entry: Entry, _ key: Entry.Key) {
@@ -398,7 +425,8 @@ public final class WorkoutStore {
 
     func key(_ step: WorkoutStep, _ exercise: Pack.Exercise, _ session: Session) -> Entry.Key {
         var key = slotKey(step.slot, session)
-        (key.set, key.exercise) = (step.index, exercise.exercise)
+        key.exercise = exercise.exercise
+        if step.warmup { key.warmup = step.index } else { key.set = step.index }
         return key
     }
 
@@ -433,7 +461,7 @@ public final class WorkoutStore {
     }
 
     private static func firstNumber(_ text: String) -> Double? {
-        text.firstMatch(of: /[0-9]+/).flatMap { Double($0.output) }
+        text.firstMatch(of: /[0-9]+(?:\.[0-9]+)?/).flatMap { Double($0.output) }
     }
 
     public func target(_ exercise: Pack.Exercise) -> String {

@@ -60,6 +60,11 @@ A pack is made after each save that worked, and only from data that opened. A bu
 - An older watch app passes over these fields, so the pack's version stays 1.
 - The system limits the size of the message. When it refuses a pack, the iPhone sends it again without `swaps`: the watch loses Swap and keeps everything else.
 
+### Warm-up sets in the pack
+- `warmups`, on an exercise and on each swap choice: each warm-up set as it stands, `{percent, reps, weight, done}`. `weight` and `reps` are the changed numbers where he changed them, on either side, else the suggestion worked out from the program. `reps` is text, such as "8" or "8-10".
+- Nothing in the pack says which of the two a number is, and the watch does not need to know: it sends back only what is turned on it. So there is no new field, an older watch app shows the changed numbers too, and the pack's version stays 1.
+- A pack from an older iPhone app carries the suggestions, read as before.
+
 ### Your note in the pack
 - `myNote`, on an exercise and on each swap choice: the note Sergio typed for that exercise on the iPhone. It belongs to the exercise, not to the slot, so a swap choice carries its own. An exercise with no note has no field. Never an empty one.
 - It is not `note`, which every exercise already carries: the program's words for that exercise on that day.
@@ -130,23 +135,36 @@ The iPhone widgets are a part of their own and cannot open the phone app's folde
 
 ## Entry
 ```
-{ format: "fuel-entry", version: 1, or 2 for the kinds "apple" and "look",
+{ format: "fuel-entry", version: 1, or 2 for the kinds "apple", "look" and "warmup",
   id:   made on the watch, never reused,
   at:   when it was done, milliseconds since 1970,
   day:  the watch's own local date then, yyyy-MM-dd,
-  kind: "meal" | "weight" | "set" | "unset" | "skip" | "undo" | "workout" | "apple" | "look",
+  kind: "meal" | "weight" | "set" | "unset" | "skip" | "undo" | "workout" | "apple" | "look" | "warmup",
   ...the fields of that kind }
 ```
 - `at` and `day` come from the watch at the moment of the tap. The phone never replaces them with the time it adds the entry. Today the page stamps its own clock (`trToggle` uses `Date.now()`, a meal goes to the day on screen), so the page needs "add this entry" functions that take `at` and `day`. Without them a Monday workout synced on Tuesday is dated Tuesday.
 - A set is named by `block, cycle, day, slot, set, exercise`, the same key the page and Bring in old data use. Sets have no id of their own and need none. In an entry these sit in `key`, because the program's `day` (a number) and the entry's `day` (a date) would otherwise have the same name. `skip` names `block, cycle, day, slot`, `workout` names `block, cycle, day`.
-- The fields by kind: `meal` has `slot`, `items` (each `foodId, name, g, kcal, p, c, f, amt?`) and `group` (the saved meal's name). `weight` has `kg`. `set` has `key, name, weight, reps`. `unset` and `skip` have `key`. `undo` has `of`. `workout` has `key, start, end, health`. `apple` has `score, marks, sleepScore, ours`, or only `of` ("Apple's score" below). `look` has `choice` ("The Load look" above). An empty field is left out.
+- The fields by kind: `meal` has `slot`, `items` (each `foodId, name, g, kcal, p, c, f, amt?`) and `group` (the saved meal's name). `weight` has `kg`. `set` has `key, name, weight, reps`. `unset` and `skip` have `key`. `undo` has `of`. `workout` has `key, start, end, health`. `apple` has `score, marks, sleepScore, ours`, or only `of` ("Apple's score" below). `look` has `choice` ("The Load look" above). `warmup` has `key, done, weight, reps` ("Warm-up sets" below). An empty field is left out.
 - `health: true` on a workout says the watch wrote it to Health. The page keeps that on the workout's times, so the phone never writes it a second time.
 - A set's 4 hour rule (same workout, same date past midnight) is applied by the page from `at`. It compares both ways, since the phone may already hold later ticks. A set takes the date of a tick up to 4 hours before it, else its entry's `day`, and ticks up to 4 hours after it take that date. With other sets ticked, the workout's start and end only widen, and only for a tick within 4 hours of them.
 - `undo` names the `id` it undoes. If that entry has not been added yet, both are dropped, also when the undo arrives first. If it was added, the meal or set comes out, the weight goes back to what it was, a skipped exercise comes back. What was changed on the phone since stays, also a meal item edited there: the edit ends its tie to the entry. An `unset` has no undo: the watch sends the set again. An `undo` of a `set` also clears that set's numbers when the watch's own `unset` came after it. What was changed on the phone since still stays.
 - `skip` is the whole exercise, the page's Skip exercise (`skips` in the block). Neither side skips one set: a set not done is not sent, and stays open on the phone.
-- There is no kind for a swap or a warm-up tick. The watch offers Swap only for an exercise with no set done, so a swap there never takes a done set back or leaves one under another exercise. A set names its exercise, so the phone follows a swap from the first set of the new exercise (table below). A swap made on the phone reaches the watch in the next pack. When the watch swaps out an exercise, it sends `undo` for the `set` entries it made for it in that workout, which he had unticked, also the ones from before it was opened again, so their numbers do not count as a last time. Warm-up ticks stay on the watch, and the phone shows those warm-ups unticked. How long the watch holds its own swap is under "A workout on the watch".
+- There is no kind for a swap. The watch offers Swap only for an exercise with no set done, so a swap there never takes a done set back or leaves one under another exercise. A set names its exercise, so the phone follows a swap from the first set of the new exercise (table below). A swap made on the phone reaches the watch in the next pack. When the watch swaps out an exercise, it sends `undo` for the `set` entries it made for it in that workout, which he had unticked, also the ones from before it was opened again, so their numbers do not count as a last time. How long the watch holds its own swap is under "A workout on the watch".
 - The phone notes what a slot held before a watch set swapped it (`swapFrom` in the block). When an `undo` leaves no set of the exercise the watch swapped in, the phone puts back the exercise noted. A set of it still done, or with numbers, keeps the swap, such as one ticked on the phone. A swap made or changed on the phone also stays.
 - Weights are kg. The pack says which unit to show.
+
+### Warm-up sets
+The kind `warmup` is a warm-up set of an exercise, ticked, unticked or changed on the watch. It is not for the general warm-up list, which the watch does not tick.
+
+- `key` names it as `block, cycle, day, slot, exercise, warmup`, with `warmup` counted from 0. It has no `set`, so a warm-up can never be taken for a working set.
+- `done` is always there: true for a tick or a change, false for a tick taken back. `weight` (kg) and `reps` are there only when he turned them. One left out means "not touched", never "blank": the phone keeps what it has, a changed number or the suggestion.
+- **The later change wins, for the tick, the weight and the reps each by itself.** The page keeps when each was last changed on either side. So a tick that arrives late does not take back a weight typed on the phone since.
+- The page keeps them in `warmSets` (`docs/training-data.md`), each under its exercise. A warm-up never swaps a slot: one of an exercise the phone's slot does not hold is kept, and shows once the slot takes that exercise, with its first working set.
+- `undo` of one, which only Don't save sends, takes back what that entry changed: the tick goes, and a number follows the suggestion again. What was changed on the phone since stays.
+- A warm-up is in no count: not in the sets done, the targets, last time, load steps, progress, the date or the length of a workout. It is for that workout only.
+- Setting a number back to the suggestion is done on the phone. A number turned on the watch stays as turned.
+- "Skip warm-up" sends nothing: the ones passed over were not done, and stay unticked on both sides.
+- **An older iPhone app** does not know the kind. So it has version 2: that app keeps it in its inbox, changes nothing and says "Update mTOR on your iPhone". The update then adds it. **An older watch app** never makes one, and keeps its warm-up ticks to itself.
 
 ### Apple's score
 The kind `apple` is Apple's Readiness as Sergio typed it (`docs/body.md`, "Apple's score beside ours").
@@ -178,6 +196,7 @@ The watch sends an entry with `transferUserInfo` when it is made. It sends it ag
 | --- | --- |
 | Same set logged on both | the later `at` wins. Unticking counts, on either side |
 | Weight or reps typed on the phone | on a ticked set, the typed numbers stand against a watch tick or untick made before the typing. On an unticked set, typing is not a log: the watch's tick replaces the numbers |
+| A warm-up changed on both | the later change wins, for its tick, its weight and its reps each by itself |
 | Set removed on the phone, then the watch's tick of it arrives | the watch wins: the set comes back, because it was lifted |
 | Same day's weight on both | the later wins, for the same reason |
 | What the phone writes to Apple Health | food and typed weights, also those the watch sent: the watch writes neither. A weight from Health is not written back. A workout the watch wrote (`health`) is left to the watch |
@@ -199,14 +218,14 @@ The watch sends an entry with `transferUserInfo` when it is made. It sends it ag
 Nothing about progression, and none of the scores. The live ATP is the one exception ("Live ATP on the watch" below). Targets come from the pack. It does add up what is left today and which sets are done: the pack's numbers plus its own waiting entries, each counted once. A waiting undo of an entry the phone already has is taken off the pack's numbers, sets, skips and weight. An entry the phone once confirmed and no longer lists, after an erase or a restore, counts as nothing on the pack's day. The next workout is the pack's `next`, passed over only when the watch's own entries finish it. For a day that depends on sets still waiting, the watch shows its own last numbers and "Target updates after sync" (already in the watch training task). If that proves annoying on the wrist, the fix is to let the phone app add entries in the background, not to copy the rules into Swift.
 
 ## A workout on the watch
-The sets are entries and nothing else is: `workout.json`, beside `entries.json`, holds only where he is (the workout, the warm-ups done, the next set, the rest, the swaps, which sets were done at Start, the ids of the `set` and `skip` entries made since, when the end screen opened, and a save or a Don't save under way). Losing it loses no set.
+The sets are entries and nothing else is: `workout.json`, beside `entries.json`, holds only where he is (the workout, the warm-ups passed over with "Skip warm-up", the next set, the rest, the swaps, which sets were done at Start, the ids of the `set`, `skip` and `warmup` entries made since, when the end screen opened, and a save or a Don't save under way). Losing it loses no set.
 
 - A swap is for one workout. The watch holds it until a pack shows the slot with that exercise, or shows the phone had a set of it. It also drops it when the phone swapped the slot, or ticked a set of it, with no set of the new exercise waiting. The phone putting `before` back after the watch's own `undo` is not such a swap: the watch keeps its newer one, also one back to the exercise the pack still shows.
 - After the workout, or when it is opened again, a waiting set still gives its slot that exercise, as the phone will take it: also a set unticked since. Only an `undo` takes that back. It needs the pack to offer the exercise, and no set done there that was not taken back on the watch.
 - A set is written as an entry before the next set shows. A tick that cannot be written says so, and the screen stays on that set.
 - An entry about a set is always given a later `at` than the ones before it about the same set, also when the watch's clock was set back. The phone keeps the later one, so a change can never lose to what it changes.
-- Changing a done set sends the set again. Taking a tick back sends `unset`. Undoing a skip sends `undo`. Warm-up ticks stay on the watch.
-- Don't save sends `undo` for every `skip` entry made since Start, and for every `set` entry of a set that was to do at Start. A set that was done at Start gets no `undo`: it stays as he last left it. No `workout` entry is sent, nothing is written to Health, and the live session is dropped.
+- Changing a done set sends the set again. Taking a tick back sends `unset`. Undoing a skip sends `undo`. A warm-up set ticked, changed or taken back sends `warmup`, and the watch shows what waits on top of the pack, as with sets.
+- Don't save sends `undo` for every `skip` entry made since Start, and for every `set` and `warmup` entry of one that was to do at Start. A set that was done at Start gets no `undo`: it stays as he last left it. No `workout` entry is sent, nothing is written to Health, and the live session is dropped.
 - The watch keeps those ids itself. It forgets a confirmed entry after 2 days, and a workout can stay open longer.
 - Don't save goes in steps. The watch notes it, saves every `undo` in one write of `entries.json`, and then the workout is over. A stop before that write leaves the note, and the next open finishes the job. So no set is left half taken back, and none comes back. When a write fails, nothing is deleted and the workout goes on.
 - A workout started by an older app has no list of the sets done at Start. The update takes it then: the sets that show as done and have no `set` entry made since Start.

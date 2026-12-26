@@ -114,7 +114,8 @@ private func press(_ training: WorkoutStore, _ button: OverviewButton, _ slot: I
 
 private func tick(_ training: WorkoutStore) throws {
     let step = try #require(training.session?.place)
-    try training.tick(step, weight: lb(100), reps: 8, now: noon, timeZone: utc)
+    // A warm-up set as it is suggested.
+    try training.tick(step, weight: step.warmup ? nil : lb(100), reps: step.warmup ? nil : 8, now: noon, timeZone: utc)
 }
 
 private func place(_ training: WorkoutStore) -> String {
@@ -329,11 +330,12 @@ private func withSetsInTwo(_ body: (WorkoutStore, Rest) throws -> Void) throws {
     }
 }
 
-@Test func onlyADoneWorkingSetCanBeTappedToChange() throws {
+@Test func onlyADoneSetCanBeTappedToChange() throws {
     try withWorkout { training in
         for _ in 0..<3 { try tick(training) }
         // Two warm-ups done, one working set done, one to do.
-        #expect(training.sets(try find(training, 0)).map(\.change) == [nil, nil, teapot, nil])
+        #expect(training.sets(try find(training, 0)).map(\.change)
+            == [.init(slot: 0, index: 0, warmup: true), .init(slot: 0, index: 1, warmup: true), teapot, nil])
         #expect(training.sets(try find(training, 1)).allSatisfy { $0.change == nil })
     }
 }
@@ -442,9 +444,10 @@ private func withSetsInTwo(_ body: (WorkoutStore, Rest) throws -> Void) throws {
     }
 }
 
-@Test func aWarmupsRestHasNoSetToChange() throws {
+@Test func theRestAfterAWarmupOffersToChangeIt() throws {
     try withWorkout { training in
         try tick(training)
-        #expect(training.restedSet == nil)
+        #expect(training.restedSet?.step == WorkoutStep(slot: 0, index: 0, warmup: true))
+        #expect(training.restedSet?.amount == "50 lb × 8")
     }
 }

@@ -125,7 +125,7 @@ Ticking a set fills its empty fields. The load comes from the target, else from 
 - The set's `setReps`.
 - Last time.
 
-Warm-up loads are a percent of the heaviest load typed today, else of the target, else of last time.
+Warm-up loads are a percent of the heaviest load typed today, else of the target, else of last time. That is the suggestion. The weight and reps of each warm-up set can be changed for that workout, on the iPhone or the watch. A changed one stays as typed, and one left alone keeps following the suggestion. Warm-up sets are in no count, target or last time.
 
 ### Weekly volume
 
@@ -169,7 +169,9 @@ training: {
       order:        {}   "cycle|day"      -> slot numbers in the order done
       rest:         {}   exercise id      -> rest seconds
       steps:        {}   exercise id      -> load step in kg
-      warmTicks:    {}   "cycle|day|slot" -> [true/false] by warm-up set
+      warmSets:     []   warm-up sets ticked or changed, below
+      warmTicks:    {}   "cycle|day|slot" -> [true/false] by warm-up set, from before warmSets. Read where a set has no
+                         record there, and no longer written
       generalTicks: {}   "cycle|day"      -> [true/false] by general warm-up step
       warmCounts:   {}   "cycle|day|slot" -> number of warm-up sets
       skipFrom:     {}   "cycle|day|slot" -> the watch entry that skipped it. Not there before the watch has
@@ -188,6 +190,8 @@ A cut counts only while the slot holds the exercise in `cutFor`, so a changed pr
 
 `cycle`, `day`, `slot` and `set` count from 0: the place in `cycles`, in that cycle's plan, in that day's `slots`, and among that slot's sets.
 
+A warm-up set in `warmSets` has `cycle`, `day`, `slot`, `set` and `exercise` as a logged set has, `done`, and `weight` (kg) and `reps`, each `null` while it follows the suggestion. `at`, `weightAt` and `repsAt` say when the tick, the weight and the reps were last changed. `from` names the watch entry behind each: `{done, weight, reps}`, only those from the watch. An untouched warm-up has no record. Data and backups from before Dec 25, 2026 have no `warmSets` and open as before.
+
 A made-up block with something in each part:
 
 ```
@@ -202,6 +206,8 @@ A made-up block with something in each part:
   "order": { "0|0": [1, 0] },
   "rest": { "wobble-press": 105 },
   "steps": { "wobble-press": 2.5 },
+  "warmSets": [{ "cycle": 0, "day": 0, "slot": 0, "set": 0, "exercise": "wobble-press",
+                 "weight": 9.072, "reps": null, "done": true, "at": 1894700100000, "weightAt": 1894700090000 }],
   "warmTicks": { "0|0|0": [true, false] },
   "generalTicks": { "0|0": [true, false] },
   "warmCounts": { "0|0|0": 2 } }

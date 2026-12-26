@@ -106,10 +106,11 @@ struct FinishScreen: View {
 }
 
 /// Don't save cannot be undone, so it asks once. `sets` is how many Delete takes back: none when the done sets
-/// were ticked on the iPhone or before this workout, and then they stay.
+/// were ticked on the iPhone or before this workout, and then they stay. `warmups` is named only when no set is.
 struct DontSaveScreen: View {
     @Environment(\.look) private var look
     let sets: Int
+    let warmups: Int
     let keep: () -> Void
     let delete: () -> Void
 
@@ -133,17 +134,21 @@ struct DontSaveScreen: View {
     }
 
     private var title: String {
-        switch sets {
-        case 0: "Delete this workout?"
-        case 1: "Delete this set?"
+        switch (sets, warmups) {
+        case (0, 0): "Delete this workout?"
+        case (0, 1): "Delete this warm-up set?"
+        case (0, _): "Delete these \(warmups) warm-up sets?"
+        case (1, _): "Delete this set?"
         default: "Delete these \(sets) sets?"
         }
     }
 
     private var words: String {
-        sets == 0
-            ? "Its time and heart rate cannot be brought back. Sets done on your iPhone stay."
-            : "They will not count anywhere. This cannot be undone."
+        switch (sets, warmups) {
+        case (0, 0): "Its time and heart rate cannot be brought back. Sets done on your iPhone stay."
+        case (0, _): "The weight and reps you set go too. This cannot be undone."
+        default: "They will not count anywhere. This cannot be undone."
+        }
     }
 }
 

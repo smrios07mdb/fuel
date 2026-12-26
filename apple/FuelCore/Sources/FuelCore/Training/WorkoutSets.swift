@@ -52,6 +52,33 @@ extension WatchStore {
         return lines
     }
 
+    /// The warm-up sets of an exercise: the pack's, under what was ticked, changed or taken back here. A number that
+    /// was not turned here stays the pack's. `held` as in `lines`.
+    func warmups(
+        _ exercise: Pack.Exercise, block: String, workout: Pack.Workout, held: Bool
+    ) -> [Pack.Exercise.Warmup] {
+        var warmups = exercise.warmups
+        func number(_ entry: Entry) -> Int? {
+            guard entry.kind == .warmup, let key = entry.key, key.block == block, key.cycle == workout.cycle,
+                key.day == workout.day, key.slot == exercise.slot, key.exercise == exercise.exercise,
+                let index = key.warmup, warmups.indices.contains(index)
+            else { return nil }
+            return index
+        }
+        let undone = undone
+        let all = stored.map(\.entry).sorted { $0.at < $1.at }
+        for entry in held ? all.filter({ undone[$0.id] != nil }) : takenBack {
+            if let index = number(entry) { warmups[index].done = false }
+        }
+        for entry in held ? all : waiting where undone[entry.id] == nil {
+            guard let index = number(entry) else { continue }
+            warmups[index].done = entry.done ?? false
+            if let weight = entry.weight { warmups[index].weight = weight }
+            if let reps = entry.reps { warmups[index].reps = LoadText.number(reps) }
+        }
+        return warmups
+    }
+
     /// The time for an entry about this set, always after the ones before it. The phone keeps the later of two,
     /// so a clock set back must not make a change look older than what it changes.
     func time(_ now: Date, for key: Entry.Key) -> Int64 {

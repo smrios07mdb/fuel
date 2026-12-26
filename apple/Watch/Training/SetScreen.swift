@@ -31,7 +31,7 @@ struct SetScreen: View {
     let words: () -> Void
     /// A tap on his note. A set being changed shows none.
     var openNote: () -> Void = {}
-    /// The weight in kg and the reps. Nil is blank.
+    /// The weight in kg and the reps. Nil is blank, or on a warm-up set not turned.
     let save: (Double?, Double?) -> Void
     var undo: (() -> Void)?
 
@@ -116,10 +116,14 @@ struct SetScreen: View {
                 .frame(minHeight: 0, maxHeight: .infinity, alignment: .top)
                 buttons(next: partner != nil) {
                     // A weight that was not turned is saved as it came, not rounded through the unit on screen.
-                    let kept = weightTurned == 0 && !step.warmup
-                    let kg = kept
+                    let turned = weight.map { LoadText.kg(shown: $0, unit: session.unit) }
+                    if step.warmup {
+                        // Only what was turned: a number left alone goes on following the working weight.
+                        return save(weightTurned == 0 ? nil : turned, repsTurned == 0 ? nil : reps)
+                    }
+                    let kg = weightTurned == 0
                         ? training.lines(exercise)[step.index].weight
-                        : weight.map { LoadText.kg(shown: $0, unit: session.unit) }
+                        : turned
                     save(kg, reps)
                 }
                 .padding(.horizontal, Screen.side)
@@ -247,7 +251,9 @@ struct SetScreen: View {
     }
 
     private func label(_ exercise: Pack.Exercise) -> String {
-        if step.warmup { return "Warm-up \(step.index + 1)/\(exercise.warmups.count)" }
+        if step.warmup {
+            return changing ? "Change warm-up \(step.index + 1)" : "Warm-up \(step.index + 1)/\(exercise.warmups.count)"
+        }
         if changing { return "Change set \(step.index + 1)" }
         if let superset = training.superset(step.slot) {
             return "Superset \(superset.letter) \(superset.number)/\(superset.of)"
@@ -255,9 +261,10 @@ struct SetScreen: View {
         return "Set \(step.index + 1) of \(training.lines(exercise).count)"
     }
 
-    /// A superset without its letter, for beside the heart rate.
+    /// A superset without its letter, or a warm-up set by its number alone, also when it is changed, for beside the heart rate.
     private var shortLabel: String? {
-        guard !step.warmup, !changing, let superset = training.superset(step.slot) else { return nil }
+        if step.warmup { return changing ? "Change W\(step.index + 1)" : "Warm-up \(step.index + 1)" }
+        guard !changing, let superset = training.superset(step.slot) else { return nil }
         return "Superset \(superset.number)/\(superset.of)"
     }
 
@@ -272,7 +279,9 @@ struct SetScreen: View {
 
     private func bars(_ exercise: Pack.Exercise) -> [SetBars.State] {
         if step.warmup {
-            return exercise.warmups.indices.map { $0 < step.index ? .done : $0 == step.index ? .current : .open }
+            return exercise.warmups.enumerated().map { index, warmup in
+                index == step.index ? .current : warmup.done ? .done : .open
+            }
         }
         return training.lines(exercise).enumerated().map { index, line in
             index == step.index ? .current : line.done ? .done : .open

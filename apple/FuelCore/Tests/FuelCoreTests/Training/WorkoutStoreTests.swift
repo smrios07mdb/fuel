@@ -95,12 +95,13 @@ private func withBench(_ body: (Bench) throws -> Void) throws {
             // The app is stopped right after each tick.
             let place = bench.place
             try bench.restart()
-            #expect(bench.watch.waiting.count == logged)
+            #expect(bench.watch.waiting.count(where: { $0.kind == .set }) == logged)
             #expect(bench.place == place)
             #expect(bench.workout.count.done == logged)
         }
         #expect(logged == 7)
-        #expect(Set(bench.watch.waiting.map(\.key)).count == 7)
+        // And the 3 warm-up sets, each under a name of its own.
+        #expect(Set(bench.watch.waiting.map(\.key)).count == 10)
     }
 }
 
@@ -118,14 +119,14 @@ private func withBench(_ body: (Bench) throws -> Void) throws {
         try FileManager.default.createDirectory(at: entries.appending(path: "x"), withIntermediateDirectories: true)
         #expect(throws: (any Error).self) { try bench.tick() }
         #expect(bench.place == "2s1")
-        #expect(bench.watch.waiting.count == 1)
+        #expect(bench.watch.waiting.count == 3)  // 2 warm-up sets and a set
 
         try FileManager.default.removeItem(at: entries)
         try FileManager.default.moveItem(at: aside, to: entries)
         try bench.tick()
         #expect(bench.place == "0s0")
         try bench.restart()
-        #expect(bench.watch.waiting.count == 2)
+        #expect(bench.watch.waiting.count == 4)
     }
 }
 
@@ -136,7 +137,7 @@ private func withBench(_ body: (Bench) throws -> Void) throws {
         try Data("Made up".utf8).write(to: bench.folder.appending(path: WorkoutStore.file))
         try bench.restart()
         #expect(bench.workout.session == nil)
-        #expect(bench.watch.waiting.count == 2)
+        #expect(bench.watch.waiting.count == 4)  // 2 warm-up sets and 2 sets
         // The same workout is next, and goes on after the sets that are done.
         try bench.open()
         #expect(bench.workout.count.done == 2)
@@ -185,7 +186,7 @@ private func withBench(_ body: (Bench) throws -> Void) throws {
         let first = WorkoutStep(slot: 2, index: 0)
         try bench.workout.change(first, weight: 60, reps: 9, now: noon - 3600, timeZone: utc)
         #expect(try bench.lines(2)[0] == .init(weight: 60, reps: 9, done: true))
-        let times = bench.watch.waiting.filter { $0.key?.slot == 2 }.map(\.at)
+        let times = bench.watch.waiting.filter { $0.key?.slot == 2 && $0.key?.set == 0 }.map(\.at)
         #expect(times.count == 2 && times[0] < times[1])
     }
 }

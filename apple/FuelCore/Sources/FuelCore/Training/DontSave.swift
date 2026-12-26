@@ -3,7 +3,7 @@ import Foundation
 // Don't save: what was logged in this session is taken back (`docs/watch-sync.md`).
 
 extension WorkoutStore {
-    /// A `set` or `skip` entry made in this workout. A skip's key names no set.
+    /// A `set`, `skip` or `warmup` entry made in this workout. Only the key of a `set` names a set.
     struct Made: Codable, Equatable {
         var id: String
         var key: Entry.Key
@@ -24,11 +24,19 @@ extension WorkoutStore {
         }
     }
 
-    /// Don't save asks whenever there is a workout to lose: a set done, also on the iPhone, or one to take back.
-    public var dontSaveAsks: Bool { takeBackCount > 0 || count.done > 0 }
+    /// The warm-up sets Don't save takes back: ticked or changed here since Start. Also one unticked since, as the
+    /// numbers dialled on it are still there.
+    public var takeBackWarmups: Int {
+        guard let session else { return 0 }
+        return Set(toTakeBack(session).map(\.key).filter { $0.warmup != nil }).count
+    }
 
-    /// Ends the workout with nothing kept: an `undo` for every skip made since Start, and for every `set` entry of
-    /// a set that was to do then. No workout entry, and nothing for Health. All the undos are saved in one write, so
+    /// Don't save asks whenever there is something to lose: a set done, also on the iPhone, or a set or warm-up set
+    /// to take back.
+    public var dontSaveAsks: Bool { takeBackCount > 0 || takeBackWarmups > 0 || count.done > 0 }
+
+    /// Ends the workout with nothing kept: an `undo` for every skip made since Start, and for every `set` and
+    /// `warmup` entry of one that was to do then. No workout entry, and nothing for Health. All the undos are saved in one write, so
     /// a stop leaves all of them or none, and the next open finishes the job.
     /// When this throws, nothing was taken back and the workout goes on.
     public func discard(now: Date = .now, timeZone: TimeZone = .current) throws {
@@ -52,13 +60,16 @@ extension WorkoutStore {
         try replace(next)
     }
 
-    /// The working sets done now, so that Don't save can leave the ones done before Start.
+    /// The working sets and warm-up sets done now, so that Don't save can leave the ones done before Start.
     func doneSets() -> [Entry.Key] {
         guard let session, let workout else { return [] }
         return workout.exercises.flatMap { exercise in
-            lines(exercise).enumerated().compactMap { index, line in
-                line.done ? key(WorkoutStep(slot: exercise.slot, index: index), exercise, session) : nil
+            exercise.warmups.indices.filter { exercise.warmups[$0].done }.map {
+                key(WorkoutStep(slot: exercise.slot, index: $0, warmup: true), exercise, session)
             }
+                + lines(exercise).enumerated().compactMap { index, line in
+                    line.done ? key(WorkoutStep(slot: exercise.slot, index: index), exercise, session) : nil
+                }
         }
     }
 
@@ -75,17 +86,17 @@ extension WorkoutStore {
         session.start.map { onWatch(session, since: $0) } ?? []
     }
 
-    /// The `set` and `skip` entries on the watch for this workout, from `since` on, also the ones undone.
+    /// The `set`, `skip` and `warmup` entries on the watch for this workout, from `since` on, also the ones undone.
     func onWatch(_ session: Session, since: Int64) -> [Made] {
         watch.stored.map(\.entry).compactMap { entry in
-            guard entry.kind == .set || entry.kind == .skip, entry.at >= since, let key = entry.key,
+            guard [.set, .skip, .warmup].contains(entry.kind), entry.at >= since, let key = entry.key,
                 key.block == session.block, key.cycle == session.workout.cycle, key.day == session.workout.day
             else { return nil }
             return Made(id: entry.id, key: key, at: entry.at)
         }
     }
 
-    /// The `set` and `skip` entries made in this workout that still stand.
+    /// The `set`, `skip` and `warmup` entries made in this workout that still stand.
     func madeHere(_ session: Session) -> [Made] {
         var all = session.made ?? []
         // One logged just before the app stopped, or by an older app, is not in the list.

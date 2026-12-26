@@ -1,7 +1,7 @@
 // Targets from last time and warm-up sets on Train. The programs here are made up.
 import { readFileSync } from 'node:fs';
 import { test, expect, setUpPhone, tab } from './phone.mjs';
-import { card, exLine, openEx, more, shut, cycle, goDay, weight, reps, tickSet, howTo, pickBlock, warmRows } from './train-page.mjs';
+import { card, exLine, openEx, more, shut, cycle, goDay, weight, reps, tickSet, howTo, pickBlock, warmRows, warmBox, warmPlans } from './train-page.mjs';
 
 const read = name => JSON.parse(readFileSync(new URL(name, import.meta.url), 'utf8'));
 const FIRST_TIME = 'No history yet. Pick a weight you can lift for the lowest reps.';
@@ -66,12 +66,13 @@ test('with no history it says so, and typing a first weight fills in the warm-up
     await expect(t).toHaveText(FIRST_TIME);
     await expect(t.getByRole('button', { name: 'Use target' })).toHaveCount(0);
   });
-  await expect(warmRows(page, 'Wobble press')).toHaveText([/35% of your working weight\s*9 reps$/, /65% of your working weight\s*3 reps$/]);
+  await expect(warmRows(page, 'Wobble press')).toContainText(['35% of your working weight', '65% of your working weight']);
+  expect(await warmPlans(page, 'Wobble press')).toEqual([['', '9'], ['', '3']]);
   await expect(press).toContainText('Type a weight for set 1 to see the warm-up weights.');
 
   const first = await weight(page, 'Wobble press', 1);
   await first.pressSequentially('100');
-  await expect(warmRows(page, 'Wobble press')).toHaveText([/35 lb\s*×\s*9 reps$/, /65 lb\s*×\s*3 reps$/]);
+  await expect.poll(() => warmPlans(page, 'Wobble press')).toEqual([['35', '9'], ['65', '3']]);
   await expect(press).not.toContainText('Type a weight');
   await expect(first).toBeFocused(); // the keyboard stays up
 });
@@ -83,7 +84,7 @@ test('all sets at the top of the range: the next cycle shows the weight plus the
   await openEx(page, 'Wobble press');
   await expect(card(page, 'Wobble press')).toContainText('Last time: 40 lb, 11, 11 and 12 reps');
   await expect(await weight(page, 'Wobble press', 1)).toHaveAttribute('placeholder', '45'); // the target's
-  await expect(warmRows(page, 'Wobble press')).toHaveText([/15 lb\s*×\s*9 reps$/, /30 lb\s*×\s*3 reps$/]); // from the target, 45 lb
+  await expect.poll(() => warmPlans(page, 'Wobble press')).toEqual([['15', '9'], ['30', '3']]); // from the target, 45 lb
 
   await target(page, 'Wobble press', async (t, sheet) => {
     await expect(sheet).toContainText('Cycle 1, Tue, Jan 15: 40 lb × 11, 11 and 12 reps');
@@ -216,7 +217,8 @@ test('warm-up sets can be ticked, and their number changed within the range', as
   await expect(done).toHaveAttribute('aria-pressed', 'true');
   await expect(press.getByRole('button', { name: 'More warm-up sets, Wobble press' })).toBeDisabled();
   await press.getByRole('button', { name: 'Fewer warm-up sets, Wobble press' }).click();
-  await expect(warmRows(page, 'Wobble press')).toHaveText([/55% of 100 lb\s*55 lb\s*×\s*7 reps$/]);
+  await expect(warmRows(page, 'Wobble press')).toContainText(['55% of 100 lb']);
+  expect(await warmPlans(page, 'Wobble press')).toEqual([['55', '7']]);
   await expect(press.getByRole('button', { name: 'Fewer warm-up sets, Wobble press' })).toBeDisabled();
   await page.reload();
   await tab(page, 'Train');
@@ -224,6 +226,67 @@ test('warm-up sets can be ticked, and their number changed within the range', as
   await expect(done).toHaveAttribute('aria-pressed', 'true');
   await openEx(page, 'Teapot row');
   await expect(card(page, 'Teapot row').locator('.trwu')).toHaveCount(0); // the program gives it none
+});
+
+test('the weight and reps of a warm-up can be typed, stay as typed, and go back to the suggestion', async ({ context }) => {
+  const page = await onTrain(context);
+  await (await weight(page, 'Wobble press', 1)).fill('100');
+  const back = page.getByRole('button', { name: 'Use the suggestion, Wobble press warm-up set 1' });
+  await expect(back).toBeHidden();
+  const box = warmBox(page, 'Wobble press', 1);
+  await box.click();
+  await page.keyboard.type('42.5');
+  await expect(box).toBeFocused(); // nothing is redrawn under the keyboard
+  await expect(back).toBeVisible();
+  await expect(back).toHaveText('Use 35 lb × 9 reps');
+  await warmBox(page, 'Wobble press', 2, 'Reps').fill('4');
+  await (await weight(page, 'Wobble press', 1)).fill('120');
+  await expect(box).toHaveValue('42.5');
+  await expect(warmBox(page, 'Wobble press', 2)).toHaveAttribute('placeholder', '80'); // left alone, it follows
+
+  await page.reload();
+  await tab(page, 'Train');
+  await expect(box).toHaveValue('42.5');
+  await page.getByRole('button', { name: 'Day, focus and program guide' }).click();
+  await page.locator('#sheet').getByRole('button', { name: /^Focus/ }).click();
+  await expect(box).toHaveValue('42.5'); // the same boxes in focus mode
+  await expect(warmBox(page, 'Wobble press', 2, 'Reps')).toHaveValue('4');
+  await back.click();
+  await expect(box).toHaveValue('');
+  await expect(box).toHaveAttribute('placeholder', '40');
+  await expect(back).toBeHidden();
+  await page.locator('#toast').getByRole('button', { name: 'Undo' }).click();
+  await expect(box).toHaveValue('42.5');
+});
+
+test('the warm-up boxes fit a phone: 44 points to tap, 16 for text, nothing past the edge', async ({ context }) => {
+  const page = await onTrain(context);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await (await weight(page, 'Wobble press', 1)).fill('1102.5');
+  await warmBox(page, 'Wobble press', 1).fill('722.5');
+  const check = async rows => {
+    const seen = await rows.evaluateAll(list => list.map(row => ({
+      inputs: [...row.querySelectorAll('input')].map(x => ({ h: x.offsetHeight, size: parseFloat(getComputedStyle(x).fontSize), cut: x.scrollWidth > x.clientWidth })),
+      back: [...row.querySelectorAll('.trlk')].filter(x => !x.hidden).map(x => x.getBoundingClientRect().height),
+      // how far the link's tap area reaches into a box or tick of any warm-up
+      over: Math.max(...[...row.querySelectorAll('.trlk')].filter(x => !x.hidden).flatMap(x => {
+        const a = x.getBoundingClientRect();
+        return [...row.parentElement.querySelectorAll('input, .wtick')].map(y => y.getBoundingClientRect())
+          .filter(b => b.left < a.right && b.right > a.left).map(b => Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+      })),
+    })));
+    for (const row of seen) {
+      for (const x of row.inputs) { expect(x.h).toBeGreaterThanOrEqual(44); expect(x.size).toBeGreaterThanOrEqual(16); expect(x.cut).toBe(false); }
+      if (row.back.length) expect(row.over).toBeLessThanOrEqual(0);
+      for (const h of row.back) expect(h).toBeGreaterThanOrEqual(44);
+    }
+    expect(seen.flatMap(row => row.back)).toHaveLength(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  };
+  await check(card(page, 'Wobble press').locator('.trwu .trline'));
+  await page.getByRole('button', { name: 'Day, focus and program guide' }).click();
+  await page.locator('#sheet').getByRole('button', { name: /^Focus/ }).click();
+  await check(page.locator('.warm .set'));
 });
 
 test('the general warm-up folds away once every step that is not optional is ticked', async ({ context }) => {

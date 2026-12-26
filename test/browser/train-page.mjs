@@ -63,6 +63,10 @@ export async function reps(page, name, n) {
 // the set lines of the open exercise, the one with the fields too
 export const setRows = (page, name) => card(page, name).locator('.trline:not(.trwu .trline), .trnow');
 export const warmRows = (page, name) => card(page, name).locator('.trwu .trline .trset');
+// the two boxes of warm-up set n, the same on the card and in focus mode
+export const warmBox = (page, name, n, field = 'Weight in lb') => page.getByLabel(`${field}, ${name} warm-up set ${n}`, { exact: true });
+// what each warm-up suggests, as [weight, reps]
+export const warmPlans = (page, name) => warmRows(page, name).evaluateAll(rows => rows.map(r => [...r.querySelectorAll('input')].map(x => x.placeholder)));
 // the names on Train in the order the sheet of the day keeps them: the open one, then the lines
 export const inOrder = page => page.evaluate(() => trSlots(blocks()[ui.tr.b], ui.tr.c, ui.tr.d).map(q => q.ex.name));
 // How to do it, unfolded in the exercise's sheet
