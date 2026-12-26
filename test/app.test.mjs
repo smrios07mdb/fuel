@@ -7290,6 +7290,52 @@ test('a workout saved before the phone kept a list of saves counts as finished',
   assert.deepEqual(nextDay(app), [0, 1]);
 });
 
+test('a workout saved before that list, and not in Health, stays finished when its sets change after', async () => {
+  // opens the app on such a save, with these sets ticked on the watch
+  const older = async (...entries) => {
+    const phone = phoneInbox(), storage = memoryStorage(), was = await watchOnSaveDay(phone, storage);
+    arrive(was, phone, ...entries, saveEntry('o2'));
+    was.run(`delete S.training.blocks['made-up-a'].saved;save()`);
+    const app = watchApp(phone, storage);
+    setClock(app, SAVE_DAY + 'T18:00:00');
+    await onTrain(app);
+    app.run(`ui.tr={b:'made-up-a',c:0,d:0}`);
+    assert.equal(block(app, 'made-up-a').times['0|0'].health, undefined);
+    assert.deepEqual(block(app, 'made-up-a').saved, { '0|0': 'o2' });
+    return { app, phone };
+  };
+  const from = app => block(app, 'made-up-a').times['0|0']?.from;
+  const set = setEntry('o1', SAVE_DAY, '12:00');
+
+  const { app: unticked } = await older(set);
+  unticked.run('trToggle(0,0);save()');
+  assert.deepEqual([doneSets(unticked), from(unticked)], [[], undefined]);
+  assert.deepEqual(nextDay(unticked), [0, 1], 'every set unticked');
+
+  const { app: ticked } = await older();
+  ticked.run('trToggle(0,0);save()');
+  assert.deepEqual([doneSets(ticked), from(ticked)], [['0.0'], undefined]);
+  assert.deepEqual(nextDay(ticked), [0, 1], 'a first set ticked');
+
+  const { app: swapped } = await older(set);
+  swapped.run(`trReplace(0,'alt:mop-twirl')`);
+  assert.deepEqual([doneSets(swapped), from(swapped)], [[], undefined]);
+  assert.deepEqual(nextDay(swapped), [0, 1], 'its only exercise with sets swapped away');
+
+  const { app: undone, phone } = await older(set);
+  arrive(undone, phone, entryOf('o3', SAVE_DAY, '12:15', 'undo', { of: 'o2' }));
+  assert.deepEqual(nextDay(undone), [0, 0], 'an Undo on the watch still opens it again');
+});
+
+test('a file whose workout names a damaged save still opens, and its backup does too', async () => {
+  const phone = phoneInbox(), app = await watchOnSaveDay(phone);
+  arrive(app, phone, ...SAVED_EARLY);
+  const file = app.json('JSON.parse(madeBackup())'), b = file.training.blocks['made-up-a'];
+  delete b.saved;
+  b.times['0|0'].from = 5;
+  assert.equal(app.run(`readData(${JSON.stringify(JSON.stringify(file))}).training.blocks['made-up-a'].saved`), undefined);
+});
+
 test('the backup keeps which workouts were saved', async () => {
   const phone = phoneInbox(), app = await watchOnSaveDay(phone);
   arrive(app, phone, ...SAVED_EARLY);
