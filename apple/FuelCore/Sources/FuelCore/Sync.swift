@@ -24,14 +24,14 @@ public final class WatchSender {
         self.transport = transport
     }
 
-    /// Call after logging, on each open and after each pack.
-    public func flush(now: Date = .now) {
+    /// Call after logging, on each open and after each pack. `check` goes along with what is sent, and never causes a message.
+    public func flush(now: Date = .now, check: ReadyCheck? = nil) {
         guard transport.ready else { return }
         let queued = transport.queued
         for entry in store.waiting where !queued.contains(entry.id) {
             if let last = sent[entry.id], now.timeIntervalSince(last) < Self.again { continue }
             guard let data = try? entry.data() else { continue }
-            transport.send(Wire.entry(data, version: entry.version), id: entry.id)
+            transport.send(Wire.entry(data, version: entry.version, check: check), id: entry.id)
             sent[entry.id] = now
         }
     }

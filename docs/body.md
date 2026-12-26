@@ -183,6 +183,7 @@ The aim is a number close to Whoop's strain, on the same 0 to 21. Sergio chose t
 - Every day is worked out from its readings each time, none is kept. So a change of the rule changes past days too, and usual Load is always on the same scale as today's.
 - Readings up to 10 minutes apart are joined by a straight line, because outside a workout the watch looks every few minutes.
 - A day with no heart rate, effort or lifting time has no Load. It is not zero.
+- Nor has a workout with no heart rate, no effort score and no lifting time of its own.
 
 ## Where the readings are kept
 
@@ -334,6 +335,46 @@ With no limits, more than half of the pages would claim something. `BodyMovedTes
 | Level | No mark is outside the normal range | All |
 | Back to your usual | A mark was outside the range and on the bad side of the usual, and the last one is on its good side. Not for breathing or wrist temperature, which are good near it | Week |
 | Furthest off | The highest or the lowest mark outside the range, whichever is further from the usual. The usual is a mean, so it can lie outside the range | All |
+
+## What the Load page is given
+
+`BodyLoad.swift` in FuelCore works out the page behind the Load heart (`docs/today-pages.md`). The page asks with `bodyLoad(day)` and is answered at `window.fuelBodyLoad`. The page draws it (`docs/today-pages.md`, "Task 6, as built"). The number, the ATP word and the aim on the page are Today's own.
+
+- **The day's line** is the Load up to each hour, from the same minutes and the same rule as the Load itself. Its last point is the day's Load. For a day that is not over it ends at the last read of Health, or at the last minute that counts if that is later.
+- **A usual day** is the mean, hour by hour, of the full days with a Load among the 30 before. It ends at the usual itself. Like the usual, it needs 7 of them.
+- **Shares** are of the day's effort points, never one Load divided by another. Two records are one session when both are lifting or have one name, and they share half or more of the shorter one. It is named after mTOR's own and then the longest. Any other two that overlap stay apart, and a minute they share goes to the shorter one. Of lifting only the minutes Load trusts count, so not the wait before a late tick. A lift over 3 hours with no set times has no length, and what it did is in the rest of the day. A workout that runs past midnight gives the next day its minutes. The rest of the day is what is left, and the whole percents add up to 100. A day with no points has none.
+- **Reached and passed** are the first minute by whose end the Load got to the low end of the aim, and the first that took it over the top. Each says which session was under way.
+- **Why the aim.** One spread is the standard deviation of the days the usual is the mean of, and at least 2. The page is told when that floor holds it, and when the aim is not what the plain rule of the band gives: Rest leaves room up to 5 and an aim is at least 2 wide.
+- **The walk.** An easy 30 minute walk is 30 minutes at the middle points a minute of the walks of the last 30 days and today. It adds what the rule says those points add to the day's. Only for a day that is not over.
+- **Week, month and 6 months.** A day over that day's aim is marked. 6 months are 26 means of the full days of 7, each of 3 or more. The last 7 full days are set against the usual, and the last 30 against the 30 before.
+- **After an update** the page follows Today's numbers. The history comes only when it gives that same Load and aim.
+
+The title of a week or a month is the first that fits: no Load in it; no usual yet, so how many days are in; no Load on the day shown (week only); no aim on any of its days; then how many days were over their aim. 6 months say up or down when the first and last third of the weeks, each 3 or more, are 1 point or more apart, and else that it is level.
+
+## What a workout's page is given
+
+`BodyWorkout.swift` in FuelCore works out the page behind a walk or a workout in My day (`docs/today-pages.md`): its minutes by effort, its heart rate, the usual Load of its name and the earlier ones. The page asks with `bodyWorkout(day, start, name)` and is answered at `window.fuelBodyWorkout`. The page draws it and picks the words (`docs/today-pages.md`, "Task 7, as built").
+
+- **The Load is Today's,** from the same code, so the two cannot differ.
+- **Minutes by effort.** Easy is under a quarter of the way from resting to top heart rate, and counts nothing. Hard is 0.6 of the way or more, where exercise science (ACSM) starts "vigorous". Steady is between. A minute with no heart rate is none of the three.
+- **Heart rate or effort score.** The page is told the effort score only when the Load came from it, and whether it is Apple's guess. What heart rate alone would give is sent too, so a lift can say what lifting added.
+- **A workout's name** is what the page calls it. One done in mTOR is called by the program day ticked inside it, or else the last one ticked that day.
+- **The usual** is the mean Load of earlier workouts of that name in the 30 days before, once there are 3. Until then the page is told how many are in.
+- **The last three** are the newest earlier ones of that name from the last 90 days. Two records of one workout count once, and one under way at the same time not at all.
+- **Kcal** is not worked out here. The page shows Apple Health's figure, and only for another app's workout.
+- The numbers are in `scores.json` under `workoutPage`.
+
+## What the Sleep page is given
+
+`BodySleep.swift` in FuelCore works out the Sleep page (`docs/today-pages.md`, "Task 5, as built"). The page asks with `bodySleep(day)` and is answered at `window.fuelBodySleep`. The parts and the hours needed come from the code that works out the score (`BodyScores`), so the rule is written once.
+
+- **Points.** Each part's share of the score is a whole number out of a whole number. Each is rounded down, and the points left go to the parts that lost most by that. So the points add up to the score shown, and the "of" numbers to 100. A part with no value gives its weight to the others.
+- **The page shows parts only when they are of the score Today shows.** Otherwise they would not add up to it.
+- **The need** is in whole minutes that add up: where it starts, what short nights added and what the Load of the day before added. The limit is named when the night reached it.
+- **Stages** are given only when what recorded the night tells them apart. Time asleep that was not told apart is shown as its own stage from one minute up.
+- **Hours asleep** have a week, a month and 6 months of marks, as a reading does. Their titles count the nights under where the need starts.
+- **The last 7 and 30 days** are of the score, set as on a reading's page.
+- **After an update**, the page follows Today, as a reading's page does, and gives no advice.
 
 ## Apple's score beside ours
 

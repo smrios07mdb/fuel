@@ -464,7 +464,8 @@ private func load(_ log: TrainingLog = TrainingLog(age: 40), _ change: (inout Bo
                 workout(0, from: 17, minutes: 60, "Strength training"), workout(0, from: 17, minutes: 60, "Running"),
             ]
         }
-        #expect(row.load == 10.1 && row.workouts.map(\.load) == [10.1, 0])
+        // The run has no heart rate and no effort score, so its own Load is not known.
+        #expect(row.load == 10.1 && row.workouts.map(\.load) == [10.1, nil])
     }
 
     @Test func aLiftAcrossMidnightIsSplitBetweenItsDays() {

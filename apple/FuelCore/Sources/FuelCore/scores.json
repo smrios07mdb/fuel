@@ -91,6 +91,13 @@
     "ageIfNotSet": 35,
     "restingIfUnknown": 60
   },
+  "workoutPage": {
+    "note": "The page behind a walk or a workout in My day. A minute from hardFraction of the way from resting to top heart rate is hard.",
+    "hardFraction": 0.6,
+    "usualLeast": 3,
+    "lastCount": 3,
+    "lastDays": 90
+  },
   "week": {
     "monthDays": 30,
     "halfYearWeeks": 26,

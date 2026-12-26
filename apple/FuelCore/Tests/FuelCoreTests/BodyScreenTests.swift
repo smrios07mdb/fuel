@@ -217,6 +217,82 @@ private func number(_ reply: BodyScreen.Reply, _ id: String) -> BodyScreen.Numbe
         #expect(try !BodyScreen.reply(folder: folder, day: "not a day", calendar: calendar).ok)
     }
 
+    @Test func theWeekIsTheSevenDaysUpToTheDayWithTheirATP() {
+        let reply = made()
+        let week = reply.week!
+        #expect(week.marks.map(\.k) == (-6...0).map(key))
+        #expect(week.marks.last?.ready == reply.ready && week.marks.last?.band == reply.band)
+        #expect(week.marks.allSatisfy { $0.ready != nil && $0.load == nil && $0.lift == nil })
+        #expect(!week.title.isEmpty)
+        // A day that is over ends its own 7.
+        #expect(made(-3).week!.marks.map(\.k) == (-9 ... -3).map(key))
+    }
+
+    @Test func theWeekSaysThatATPDippedAfterHardDaysAsTheWeekViewDoes() {
+        var days = (-70...0).map(usualDay)
+        let end = days.count - 1
+        for back in [3, 2] {
+            days[end - back].heart = .init(minute: Array(600..<720), bpm: Array(repeating: 170, count: 120))
+        }
+        (days[end - 1].hrv, days[end - 1].resting) = (36, 64)
+        let screen = BodyScreen.reply(
+            days, TrainingLog(age: 40), day: today, readUntil: date(0, 12), now: date(0, 12), settings: settings,
+            calendar: calendar)
+        let week = BodyWeek.reply(
+            days, TrainingLog(age: 40), HabitLog(), span: .week, now: date(0, 12), settings: settings,
+            calendar: calendar)
+        #expect(screen.week?.title.hasPrefix("ATP dipped after two hard days") == true, "\(screen.week!.title)")
+        #expect(screen.week?.title == week.title)
+        #expect(screen.week?.marks.map(\.ready) == week.marks.map(\.ready))
+        #expect(screen.week?.marks.allSatisfy { $0.load == nil } == true)
+    }
+
+    @Test func aDayWithNoATPSaysTheDaysBeforeAreBelow() {
+        let today = made { $0.night = nil }.week!
+        #expect(today.marks.last?.ready == nil)
+        #expect(today.title == "No ATP today. The six days before are below.")
+        #expect(made(-3) { $0.night = nil }.week!.title == "No ATP that day. The six days before are below.")
+        // With no number on any of them it says that instead.
+        #expect(made(nights: 4).week!.title == "No ATP yet for these days.")
+    }
+
+    @Test func todayCarriesTheWatchsNewestLiveNumberAndItIsNotKept() throws {
+        let folder = URL.temporaryDirectory.appending(path: "live-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        for name in ["Body", "ATP"] {
+            try FileManager.default.createDirectory(at: folder.appending(path: name), withIntermediateDirectories: true)
+        }
+        for (month, days) in Dictionary(grouping: (-70...0).map(usualDay), by: { $0.k.prefix(7) }) {
+            try JSONEncoder().encode(days).write(to: folder.appending(path: "Body/\(month).json"))
+        }
+        // Read in full by this version, so that today's answer is kept.
+        try Data(#"{"version":6,"until":0,"found":[]}"#.utf8).write(to: folder.appending(path: "Body/read.json"))
+        func read(_ day: Int) throws -> BodyScreen.Reply {
+            try BodyScreen.reply(folder: folder, day: key(day), now: date(0, 12), calendar: calendar)
+        }
+        #expect(try read(0).live == nil)
+        func record(_ hour: Double, _ value: Int, _ more: String = "") -> String {
+            let part = #"{"number":0,"readings":{}}"#
+            return #"{"at":\#(Int(ms(0, hour))),"day":"\#(key(0))","value":\#(value),"morning":72,"band":"Ease off","#
+                + #""activity":{"number":-0.5,"mark":"Lowering","readings":{}},"vitals":{"number":0,"mark":"Neutral","#
+                + #""readings":{}},"sleep":\#(part),"watch":"1.0 (71)"\#(more)}"#
+        }
+        try Data(#"{"format":"mtor-atp","version":1,"off":false,"records":[\#(record(9, 70)),\#(record(11, 50))]}"#.utf8)
+            .write(to: folder.appending(path: ReadyLog.file))
+        let live = try read(0).live!
+        #expect(live.value == 50 && live.at == Int64(ms(0, 11)) && live.day == key(0) && live.band == "Ease off")
+        #expect(live.activity == "Lowering" && live.vitals == "Neutral" && live.sleep == nil)
+        // A record from an older watch app has no time of a check.
+        #expect(live.checked == nil)
+        let checked = record(11, 50, #","checked":\#(Int(ms(0, 11.5)))"#)
+        try Data(#"{"format":"mtor-atp","version":1,"off":false,"records":[\#(checked)]}"#.utf8)
+            .write(to: folder.appending(path: ReadyLog.file))
+        #expect(try read(0).live?.checked == Int64(ms(0, 11.5)) && read(0).live?.at == live.at)
+        // A day that is over has none, and the copy kept for after an update holds none.
+        #expect(try read(-1).live == nil)
+        #expect(BodyScreen.kept(in: folder)?.live == nil && BodyScreen.kept(in: folder)?.week != nil)
+    }
+
     @Test func hourlyTotalsBecomeADaysHoursByTheClock() {
         var read = BodyDays.Readings()
         read.steps = [date(0, 8): 300.4, date(0, 17): 200.4]

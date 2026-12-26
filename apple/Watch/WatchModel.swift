@@ -127,7 +127,7 @@ final class WatchModel: NSObject {
     /// On each open and after each change: the day may have changed, something may still wait to be sent, and the
     /// watch face may show an older number.
     func refresh() {
-        sender?.flush()
+        sender?.flush(check: outbox.check)
         changes += 1
         WidgetCenter.shared.reloadTimelines(ofKind: FaceNumbers.kind)
     }

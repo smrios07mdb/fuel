@@ -7,8 +7,8 @@ public enum Wire {
     public static let packVersion = 1
 
     /// The message for `transferUserInfo`.
-    public static func entry(_ data: Data, version: Int = Entry.version) -> [String: Any] {
-        ["format": Entry.format, "version": version, "entry": data]
+    public static func entry(_ data: Data, version: Int = Entry.version, check: ReadyCheck? = nil) -> [String: Any] {
+        adding(check, to: ["format": Entry.format, "version": version, "entry": data])
     }
 
     /// The entry's own JSON. The phone keeps it as it is, also one from a newer watch.
@@ -21,8 +21,21 @@ public enum Wire {
     public static let recordsVersion = 1
 
     /// The live ATP and what it is made of, for `transferUserInfo`. A phone app that does not know the format passes over it.
-    static func records(_ records: [ReadyRecord]) throws -> [String: Any] {
-        ["format": recordsFormat, "version": recordsVersion, "records": try JSONEncoder().encode(records)]
+    static func records(_ records: [ReadyRecord], check: ReadyCheck? = nil) throws -> [String: Any] {
+        adding(
+            check, to: ["format": recordsFormat, "version": recordsVersion, "records": try JSONEncoder().encode(records)])
+    }
+
+    /// Either kind of message may carry when the watch last checked its live ATP. A phone app that does not know the field
+    /// passes over it.
+    private static func adding(_ check: ReadyCheck?, to message: [String: Any]) -> [String: Any] {
+        guard let check, let data = try? JSONEncoder().encode(check) else { return message }
+        return message.merging(["check": data]) { $1 }
+    }
+
+    /// Nil from an older watch app, and when it had not checked yet.
+    public static func check(in message: [String: Any]) -> ReadyCheck? {
+        (message["check"] as? Data).flatMap { try? JSONDecoder().decode(ReadyCheck.self, from: $0) }
     }
 
     /// Nil for another kind of message, and for one from a newer watch app: the next one after an update is read again.
