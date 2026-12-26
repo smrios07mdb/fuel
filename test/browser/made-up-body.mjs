@@ -82,3 +82,58 @@ export const bodyHalf = (k, more = {}) => ({
     ({ ...mark(addDays(k, (i - 25) * 7 - 6), 48 + Math.round(i * .8) + (i * 5) % 7, 7 + (i * 3) % 4 * 2 + .4), to: addDays(k, (i - 25) * 7) })),
   habits, ...more,
 });
+
+// One health reading's page, as apple/FuelCore/Sources/FuelCore/BodyReading.swift hands it to the page: the tile of
+// `day` itself, with the weeks of the pictures in docs/today-pages/.
+const WEEKS = {
+  hrv: [58, 56, 50, 46, 55, 61, 62], resting: [52, 53, 55, 57, 54, 52, 51], breathing: [14, 14.2, 14.3, 14.4, 14.2, 14.1, 14.1],
+  onTime: [83, 80, 58, 68, 83, 82, 78], steps: [11600, 12300, 11800, 6200, 7900, 10400, 8420],
+  burn: [2610, 2930, 3050, 2280, 2390, 2760, 2710], wrist: [34.5, 34.4, 34.6, 34.7, 34.5, 34.4, 34.6],
+};
+const RANGES = {
+  hrv: [53, 64], resting: [50, 54], breathing: [13.8, 14.5], onTime: [74, 88], steps: [9300, 12600], burn: [2480, 2820],
+  wrist: [34, 35],
+};
+const TITLES = {
+  hrv: 'Back above your usual after a low of 46 ms on Saturday.', resting: 'Back down to 51 bpm after a high of 57 on Saturday.',
+  breathing: 'Level all week, between 14.0 and 14.4.', onTime: 'Furthest off on Friday, at 58%.',
+  steps: 'Under your usual on 3 of the last 6 days.', burn: 'Highest on Friday, at 3,050 kcal.',
+  wrist: 'Level all week, between 34.4 and 34.7 °C.',
+};
+const LAST = { // the last 7 days against the usual, and the last 30 against the 30 before
+  hrv: [[55, -3], [58, 1]], resting: [[53, 1], [52, 0]], breathing: [[14.2, 0.2], [14.1, 0]], onTime: [[78, -3], [81, 2]],
+  steps: [[10000, -1200], [11200, 400]], burn: [[2670, 30], [2640, -20]], wrist: [[34.5, 0], [34.5, 0]],
+};
+export const bodyReading = (k, id, day = bodyDay(k), more = {}) => {
+  const now = day.numbers.find(n => n.id === id);
+  const reply = { ok: true, id, k, now };
+  if (id === 'weight') return { ...reply, ...more };
+  if (id === 'vo2max') {
+    const months = [44.6, 45, 45.2, 45.6, 45.8, now.value ?? null].map((value, i) => {
+      const [y, m] = k.split('-').map(Number);
+      const first = new Date(Date.UTC(y, m - 6 + i, 1)).toISOString().slice(0, 10);
+      return { k: first, to: i === 5 ? k : first.slice(0, 8) + '28', value };
+    });
+    const month = Array.from({ length: 30 }, (_, i) => ({ k: addDays(k, i - 29), value: i % 9 === 2 ? 45.4 + (i % 4) / 5 : null }));
+    return {
+      ...reply, count: 14, before: { k: addDays(k, -18), value: 45.8 },
+      month: { marks: month, title: 'Level since Dec 19, at 46.0.' }, half: { marks: months, title: 'Up 1.6 since August.' }, ...more,
+    };
+  }
+  const grows = id === 'steps' || id === 'burn';
+  const week = WEEKS[id].map((value, i) => ({ k: addDays(k, i - 6), value: i === 6 ? now.value ?? null : value, ...(grows && i === 6 && { soFar: true }) }));
+  const month = Array.from({ length: 30 }, (_, i) => {
+    const day = week[i - 23];
+    return day ?? { k: addDays(k, i - 29), value: WEEKS[id][(i * 3) % 6] };
+  });
+  const half = Array.from({ length: 26 }, (_, i) => ({ k: addDays(k, (i - 25) * 7 - 6), to: addDays(k, (i - 25) * 7), value: WEEKS[id][(i * 5) % 6] }));
+  const [low, high] = RANGES[id];
+  const against = ([value, diff]) => ({ id, value, usual: Math.round((value - diff) * 10) / 10, diff });
+  const title = now.value == null ? 'No reading today. The six days before are below.' : TITLES[id];
+  return {
+    ...reply, low, high, ...(grows && { full: id === 'steps' ? 11200 : 2640 }), ...(id === 'burn' && now.value != null && { rest: 1810, moving: now.value - 1810 }),
+    week: { marks: week, title }, month: { marks: month, title: 'Level all month, inside your normal range.' },
+    half: { marks: half, title: 'Level over 6 months.' },
+    last7: against(LAST[id][0]), last30: against(LAST[id][1]), ...more,
+  };
+};

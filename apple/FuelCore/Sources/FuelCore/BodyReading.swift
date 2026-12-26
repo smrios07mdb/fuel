@@ -39,6 +39,8 @@ public enum BodyReading {
         /// Steps and burn only: the usual of a full day, which `low`, `high` and the chart are about. The tile's is by
         /// the same time of day.
         public var full: Double?
+        /// Burn only: the day's kcal at rest and from moving, which add up to the tile's number.
+        public var rest, moving: Double?
         /// While there is no usual, how many earlier readings are in and how many it takes.
         public var nights, nightsNeeded: Int?
         /// None of the three for weight, nor for a reading with nothing in 6 months. VO2 max has no week.
@@ -140,6 +142,11 @@ public enum BodyReading {
         let end = rows.count - 1
         var reply = Reply(ok: true, id: id, k: rows[end].k)
         reply.now = tile.number
+        if id == "burn", let total = tile.number.value, let active = records[end].active.map({ $0.rounded() }),
+            active <= total
+        {
+            (reply.rest, reply.moving) = (total - active, active)
+        }
         let grows = id == "steps" || id == "burn"
         let daysSoFar = grows && !over
 

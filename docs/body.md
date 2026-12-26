@@ -269,10 +269,11 @@ Once Apple Health is connected, Sergio never has to tap a button for it. "Read n
 
 ## What a reading's page is given
 
-`BodyReading.swift` in FuelCore works out the page behind one health tile (`docs/today-pages.md`): the tile itself, the normal range, the marks of a week, a month and 6 months, and a title for each. The page asks with `bodyReading(id, day)` and is answered at `window.fuelBodyReading`. No page draws it yet.
+`BodyReading.swift` in FuelCore works out the page behind one health tile (`docs/today-pages.md`): the tile itself, the normal range, the marks of a week, a month and 6 months, and a title for each. The page asks with `bodyReading(id, day)` and is answered at `window.fuelBodyReading`. The page draws it (`docs/today-pages.md`, "Task 3, as built").
 
 - **The number, usual and chip are the tile's**, from the same code, so the two cannot differ. A usual needs 7 nights, or 2 readings for VO2 max and weight. Until then the page is told how many earlier ones are in.
 - **After an update**, while the readings are read again, the page follows the tiles: it shows the tile Today shows, with the day it is from, and says an update is under way. The normal range, the marks and the lines under them come only when the old records give that very tile.
+- **Burn** also gets the day's kcal at rest and from moving, which add up to the tile's number. With no active calories kept it gets neither.
 - **The normal range** is the middle half of the values the usual is the mean of. For wrist temperature it is within 0.5 °C of the usual, where Today never shows a notice. VO2 max and weight have none.
 - **Marks.** A week and a month have one a day, and 6 months 26 means of 7 days, each of 3 days or more. VO2 max has no week, and its 6 months are 6 calendar months. Weight has no marks. A day with no reading is a gap, never zero. With nothing in 6 months there are no marks at all.
 - **Resting heart rate** shows either the values from sleep or Apple's for the day, whichever today's tile is set against, never both.

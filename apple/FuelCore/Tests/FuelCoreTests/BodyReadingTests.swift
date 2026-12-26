@@ -308,6 +308,16 @@ private let charted = BodyReading.ids.filter { $0 != "weight" }
         #expect(try !BodyReading.reply(folder: folder, id: "hrv", day: "not a day", calendar: newYork).ok)
     }
 
+    @Test func burnIsSaidAtRestAndFromMoving() {
+        let made = Made { _, day in day.active = 400 }
+        let burn = made.reading("burn", -1)
+        #expect(burn.moving == 400 && burn.rest == burn.now!.value! - 400)
+        // No active calories kept, more of them than the whole, or another reading: neither part.
+        #expect(full.reading("burn", -1).rest == nil && full.reading("burn", -1).moving == nil)
+        #expect(Made { _, day in day.active = 90_000 }.reading("burn", -1).rest == nil)
+        #expect(made.reading("steps", -1).moving == nil)
+    }
+
     // MARK: The titles, on the made-up numbers of the pictures in `docs/today-pages/`
 
     private func title(
