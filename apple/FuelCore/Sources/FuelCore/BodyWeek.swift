@@ -97,8 +97,11 @@ public enum BodyWeek {
 
     /// The first rule that fits, in the order that says most over that time. One hard day and one low morning are
     /// news in a week. In a month there is nearly always one, so the way Ready went comes first.
-    static func title(_ marks: [Mark], _ span: Span, _ settings: ScoreSettings, _ calendar: Calendar) -> String {
-        let title = Title(marks: marks, span: span, settings: settings, calendar: calendar)
+    /// `endsToday` is false when the last mark is a day that is over, which then goes by its own name.
+    static func title(
+        _ marks: [Mark], _ span: Span, _ settings: ScoreSettings, _ calendar: Calendar, endsToday: Bool = true
+    ) -> String {
+        let title = Title(marks: marks, span: span, settings: settings, calendar: calendar, endsToday: endsToday)
         switch span {
         case .week: return title.dip ?? title.trend ?? title.allGo ?? title.low ?? title.plain
         case .month: return title.trend ?? title.dip ?? title.low ?? title.plain
@@ -111,6 +114,7 @@ public enum BodyWeek {
         var span: Span
         var settings: ScoreSettings
         var calendar: Calendar
+        var endsToday: Bool
         var known: [(at: Int, ready: Double)] {
             marks.enumerated().compactMap { i, mark in mark.ready.map { (i, $0) } }
         }
@@ -137,8 +141,8 @@ public enum BodyWeek {
             let later = marks.indices.filter { $0 > best.low && marks[$0].ready != nil }
             let back = later.first { marks[$0].ready! >= before }
             let ending =
-                back.map { $0 == marks.count - 1 ? " and is back today" : " and was back by \(day($0))" }
-                ?? (later.isEmpty ? "" : " and is not back yet")
+                back.map { $0 == marks.count - 1 && endsToday ? " and is back today" : " and was back by \(day($0))" }
+                ?? (later.isEmpty ? "" : endsToday ? " and is not back yet" : " and was not back")
             if span == .week {
                 return "\(BodyScores.name) dipped after \(best.hardDays == 1 ? "a hard day" : "\(word(best.hardDays)) hard days")\(ending)."
             }
@@ -161,7 +165,7 @@ public enum BodyWeek {
 
         var allGo: String? {
             guard let go = settings.ready.bands.first?.word, marks.allSatisfy({ $0.band == go }) else { return nil }
-            return "\(BodyScores.name) said \(go) every morning this week."
+            return "\(BodyScores.name) said \(go) every morning \(endsToday ? "this" : "that") week."
         }
 
         var low: String? {
@@ -170,7 +174,7 @@ public enum BodyWeek {
                 let others = BodyScores.mean(known.filter { $0.at != low.at }.map(\.ready)),
                 others - low.ready >= settings.week.lowPoints
             else { return nil }
-            let when = low.at == marks.count - 1 ? (span == .half ? "this week" : "today")
+            let when = low.at == marks.count - 1 && endsToday ? (span == .half ? "this week" : "today")
                 : span == .half ? "in the week of \(day(low.at))" : "on \(day(low.at))"
             let rest = span == .half ? "in the other weeks" : "on the other days"
             return "\(BodyScores.name) was lowest \(when), at \(Int(low.ready)), against about \(Int(others.rounded())) \(rest)."

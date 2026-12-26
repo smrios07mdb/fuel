@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import * as atp from '../apple/why-atp.mjs';
-import { bodyDay, bodyHalf, bodyMonth, bodyReading, bodyWeek, emptyDay, habits, learningDay } from './browser/made-up-body.mjs';
+import { atpDays, bodyDay, bodyHalf, bodyMonth, bodyReading, bodyWeek, emptyDay, habits, learningDay, liveRecord } from './browser/made-up-body.mjs';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const html = read('index.html');
@@ -5461,9 +5461,10 @@ test('a tap on the ATP circle or its row opens what made it, today’s Load rang
   const { app } = await openBody();
   await app.tap('readyOpen');
   const seen = words(app.screen());
-  assert.match(seen, /ATP is how recovered your body is today, 0 to 100, named after the fuel cells run on\. Go 9 above your usual of 63\./);
+  assert.match(seen, /ATP is how recovered your body is today, 0 to 100, named after the fuel cells run on\. This morning Go 9 above your usual of 63\./);
   assert.match(seen, /last night your usual normal range/);
-  assert.match(seen, /Heart rate variability 62 ms \+7 30 90 Resting heart rate 51 bpm \+2 70 40 Sleep 84% \+1 40% 100% Breathing rate 14\.1 a minute 0 11 17/);
+  assert.match(seen, /What made this morning’s 72 last night/);
+  assert.match(seen, /Heart rate variability 62 ms \+7 30 90 \. Open Heart rate variability Resting heart rate 51 bpm \+2 70 40 \. Open Resting heart rate Sleep 84% \+1 40% 100% \. Open Sleep Breathing rate 14\.1 a minute 0 11 17 \. Open Breathing rate/);
   assert.match(seen, /The chips are points against a usual night, which scores 68\. ATP’s usual leans to recent nights, so it can differ from the usual on Today\./);
   assert.doesNotMatch(seen, /Apple’s value for the day/);
   assert.match(seen, /Today Aim for Load 11\.5 to 14\.5 0 12\.6 so far 21 .* brought 11\.2\. You are inside the range, so anything more is a choice\./);
@@ -5502,7 +5503,7 @@ test('a bar on ATP never starts below zero', async () => {
   app.context.window.fuelBody(JSON.stringify(day));
   await app.tap('readyOpen');
   const seen = words(app.screen());
-  assert.match(seen, /Heart rate variability 22 ms \+7 0 50 Resting/);
+  assert.match(seen, /Heart rate variability 22 ms \+7 0 50 \. Open Heart rate variability Resting/);
   // the usual sits where 20 is on a scale from 0 to 50
   assert.match(app.screen(), /class="mk below" style="left:calc\(40% - 6px\)"/);
 });
@@ -5518,6 +5519,180 @@ test('under 7 nights ATP says it is learning your usual', async () => {
   assert.match(open, /Learning your usual ATP needs 7 nights\. 4 are in\./);
   assert.match(open, /No Load yet|Load 12\.6/);
   assert.doesNotMatch(open, /normal range|points against|Aim for/);
+});
+
+// docs/today-pages.md, "ATP: this morning and right now": the watch's live number, the last 7 days and the arrows.
+// The made-up day is Tuesday, Jan 15, 2030, at 2:10 PM.
+const local = (day, hour, minute) => new Date(2030, 0, day, hour, minute).getTime();
+const TUE = '2030-01-15';
+// Today, opened at `clock`, with the app's answer for it, and ATP opened from it.
+const atpPage = async (more = {}, { clock = TUE + 'T14:10:00', day = bodyDay, open = true } = {}) => {
+  const { app, phone } = made();
+  setClock(app, clock);
+  await app.tap('tab', { t: 'today' });
+  const k = app.run('today()');
+  const answer = extra => app.context.window.fuelBody(JSON.stringify(day(k, { week: atpDays(k), ...more, ...extra })));
+  answer();
+  if (open) await app.tap('readyOpen');
+  return { app, phone, k, answer };
+};
+const liveCardOf = app => { const found = app.screen().match(/<div class="card bcard livecard">[\s\S]*?(?=<div class="card bcard weekcard">)/); return found ? words(found[0]) : null; };
+const madeAt = (hour, minute, more) => ({ live: liveRecord(TUE, local(15, hour, minute), more) });
+
+test('a record under an hour old is "Right now", with its time, its three parts, why it differs and that it can be late', async () => {
+  const { app } = await atpPage(madeAt(14, 0));
+  assert.equal(liveCardOf(app), 'Right now 50 Ease off Your watch had this at 2:00 PM. mTOR’s own estimate.'
+    + ' Activity. Today’s Load Lowering Vitals. Readings by night and day Neutral Sleep. Last night and the week Raising'
+    + ' It is below this morning’s 72, and Activity is lowering it. The morning number sets today’s aim and does not move.'
+    + ' A change on your watch can show here an hour late, or later.');
+  const card = app.screen().match(/<div class="card bcard livecard">[\s\S]*?(?=<div class="card bcard weekcard">)/)[0];
+  assert.deepEqual([...card.matchAll(/<span class="chip ?(\w*)">(?:<svg[\s\S]*?d="M1 (\d)[\s\S]*?<\/svg>)?(\w+)/g)].map(m => [m[3], m[1], m[2]]),
+    [['Ease', 'sun', undefined], ['Lowering', 'sun', '1'], ['Neutral', '', undefined], ['Raising', 'lime', '9']], 'the arrows point the way of the mark');
+  assert.match(liveCardOf((await atpPage(madeAt(13, 11))).app), /^Right now 50 /, '59 minutes old is under an hour');
+});
+
+test('an older record of today says when it was, and to open mTOR on the watch', async () => {
+  const { app } = await atpPage(madeAt(9, 40, { value: 60, band: 'Go' }));
+  assert.equal(liveCardOf(app), 'From your watch, earlier today It was 60, Go, at 9:40 AM. Your watch may show another number by now. Open mTOR on the watch to see it.');
+  assert.doesNotMatch(liveCardOf((await atpPage(madeAt(13, 10))).app), /Right now/, 'an hour old is not under an hour');
+  assert.match(liveCardOf((await atpPage(madeAt(9, 40, { value: 60, band: undefined }))).app), /It was 60, at 9:40 AM\./);
+});
+
+test('a record from an earlier day says there is nothing from today yet, and gives the last one with its day', async () => {
+  const yesterday = { live: liveRecord('2030-01-14', local(14, 21, 20), { value: 60 }) };
+  const { app } = await atpPage(yesterday);
+  assert.equal(liveCardOf(app), 'From your watch Nothing from today yet. The last one was 60, on Mon, Jan 14 at 9:20 PM. Open mTOR on the watch for today’s.');
+  // also one under an hour old, from before midnight
+  const night = await atpPage({ live: liveRecord('2030-01-14', local(14, 23, 50)) }, { clock: TUE + 'T00:20:00' });
+  assert.match(liveCardOf(night.app), /Nothing from today yet\. The last one was 50, on Mon, Jan 14 at 11:50 PM\./);
+});
+
+test('with no record there is no live number yet', async () => {
+  for (const live of [undefined, { at: local(15, 14, 0), value: 50 }]) { // none, and one that lacks its day
+    const { app } = await atpPage({ live });
+    assert.equal(liveCardOf(app), 'From your watch No live number yet. It comes from your watch. Open mTOR on the watch.');
+  }
+});
+
+test('a day with no morning ATP has no live number and no bars, and keeps the days before, Load and bedtime', async () => {
+  const none = k => ({ ready: undefined, band: undefined, why: 'noSleep', week: atpDays(k, [58, 66, 44, 31, 64, 77, null], 'No ATP today. The six days before are below.') });
+  const { app } = await atpPage({}, { day: (k, more) => bodyDay(k, { ...more, ...none(k), ...madeAt(14, 0) }) });
+  assert.equal(liveCardOf(app), 'From your watch No live number today. The watch starts from this morning’s ATP, and today has none.');
+  const page = words(app.screen());
+  assert.match(page, /No ATP today: no sleep was recorded last night\./);
+  assert.match(page, /Last 7 days No ATP today\. The six days before are below\./);
+  assert.match(page, /Today Aim for Load|Today Load 12\.6/);
+  assert.match(page, /Tonight Asleep by 10:50 PM/);
+  assert.doesNotMatch(page, /What made|This morning|Open Heart rate variability/);
+});
+
+test('under 7 nights ATP opened is learning your usual, keeps its bars and has no live number', async () => {
+  const { app } = await atpPage(madeAt(14, 0), { day: (k, more) => learningDay(k) && { ...learningDay(k), ...more } });
+  const page = words(app.screen());
+  assert.match(page, /Learning your usual ATP needs 7 nights\. 4 are in\./);
+  assert.match(liveCardOf(app), /No live number today\./);
+  assert.match(page, /What made it .* Open Heart rate variability/);
+});
+
+test('a day before today has no live card, and its 7 days end on it', async () => {
+  const { app, k } = await atpPage(madeAt(14, 0), { open: false });
+  await app.tap('bodyStep', { n: '-1' });
+  const before = app.run('bodyKey()');
+  app.context.window.fuelBody(JSON.stringify(bodyDay(before, { week: atpDays(before), live: liveRecord(k, local(15, 14, 0)) })));
+  await app.tap('readyOpen');
+  assert.equal(liveCardOf(app), null);
+  const page = words(app.screen());
+  assert.match(page, /That morning Go .* 7 days to Mon, Jan 14 /);
+  assert.match(page, /What made that morning’s 72/);
+  assert.doesNotMatch(page, /Right now|From your watch|Last 7 days|Tonight/);
+});
+
+test('one sentence says why the live number is not the morning one, naming the parts that push its way', async () => {
+  const why = async (ready, record, more = {}) => {
+    const { app } = await atpPage({ ready, ...more, ...madeAt(14, 0, record) });
+    return liveCardOf(app).match(/Sleep\. Last night and the week (?:Raising|Lowering|Neutral|Not known) (.*) A change on/)[1];
+  };
+  assert.equal(await why(40, { value: 70, activity: 'Neutral', sleep: 'Raising' }),
+    'It is above this morning’s 40, and Sleep is raising it. The morning number sets today’s aim and does not move.');
+  assert.match(await why(90, { value: 30, activity: 'Lowering', vitals: 'Lowering', sleep: 'Lowering' }), /^It is below this morning’s 90, and Activity, Vitals and Sleep are lowering it\./);
+  assert.match(await why(90, { value: 70, activity: 'Neutral', vitals: 'Neutral', sleep: 'Neutral' }), /^It is worked out by itself from these three parts, not from this morning’s 90\./);
+  assert.match(await why(72, { value: 70 }), /^To the nearest ten it is the same as this morning’s 72\./);
+  assert.match(await why(40, { value: 30, activity: 'Raising', vitals: undefined, sleep: 'Neutral' }), /^It is worked out by itself/, 'a part that pushes the other way is not named');
+  assert.match(await why(72, {}, { loadTo: undefined, loadFrom: undefined }), /The morning number does not move\.$/);
+  const { app } = await atpPage(madeAt(14, 0, { vitals: undefined }));
+  assert.match(liveCardOf(app), /Vitals\. Readings by night and day Not known/);
+});
+
+test('ATP opened keeps what it had, in order, with the live card and the last 7 days under Tor', async () => {
+  const { app } = await atpPage(madeAt(14, 0));
+  const page = words(app.screen());
+  const places = ['ATP is how recovered', 'This morning', 'Heart rate variability over 7 nights', 'Right now', 'Last 7 days', 'What made this morning’s 72',
+    'Today Aim for Load', 'Tonight Asleep by'].map(text => page.indexOf(text));
+  assert.ok(places.every((place, i) => place > (places[i - 1] ?? -1)), String(places));
+  assert.equal(app.screen().match(/class="tor atp"[^>]*viewBox/g).length, 1, 'the big Tor is on the screen once');
+});
+
+test('the last 7 days have a Tor a day in its band, two dashes for a day with none, and the title of the app', async () => {
+  const { app, k } = await atpPage({}, { day: (k, more) => bodyDay(k, { ...more, week: atpDays(k, [58, 66, 44, 31, null, 77, 72]) }) });
+  const card = app.screen().match(/<div class="card bcard weekcard">[\s\S]*?(?=<div class="card bcard whycard">)/)[0];
+  assert.deepEqual([...card.matchAll(/<g class="tor atp" data-band="(\w*)"/g)].map(m => m[1]), ['lime', 'lime', 'sun', 'coral', 'lime', 'lime']);
+  assert.match(words(card), /Last 7 days ATP dipped after two hard days and was back by Tuesday\./);
+  assert.match(card, />––<\/text><text[^>]*>S 13</);
+  assert.equal(card.match(/<polyline/g).length, 2, 'the day with none breaks the line');
+  assert.match(card, /aria-label="Wed, Jan 9: ATP 58, go\.[^"]*Sun, Jan 13: no ATP\./);
+  assert.match(card, /<button class="row" data-a="bodyWeekOpen"><span class="nm">Week, month and 6 months<\/span><svg class="chev"/);
+});
+
+test('the row under the last 7 days opens the week view, which goes back to ATP and then to Today', async () => {
+  const { app, phone, k } = await atpPage();
+  await app.tap('bodyWeekOpen');
+  assert.equal(phone.spans.at(-1), 'week');
+  app.context.window.fuelBodyWeek(JSON.stringify(bodyWeek(k)));
+  assert.match(app.screen(), /data-a="bodyWeekClose" data-back aria-label="Back to ATP"/);
+  await app.tap('bodyWeekClose');
+  assert.match(app.screen(), /data-a="readyClose" data-back aria-label="Back to Today"/);
+  await app.tap('readyClose');
+  assert.match(app.screen(), /class="cell"/);
+  await app.tap('bodyWeekOpen');
+  assert.match(app.screen(), /data-a="bodyWeekClose" data-back aria-label="Back to Today"/, 'from Today it goes back to Today');
+});
+
+test('each of the four bars opens its reading’s page, Sleep opens Sleep, and back comes to ATP', async () => {
+  const { app, phone } = await atpPage(madeAt(14, 0));
+  assert.deepEqual([...app.screen().matchAll(/<button class="why" data-a="cardLink" data-id="(\w+)"/g)].map(m => m[1]), ['hrv', 'resting', 'sleep', 'breathing']);
+  for (const [id, title] of [['hrv', 'Heart rate variability'], ['resting', 'Resting heart rate'], ['sleep', 'Sleep'], ['breathing', 'Breathing rate']]) {
+    phone.readings.length = 0;
+    await app.tap('cardLink', { id });
+    assert.equal(app.screen().match(/<h1>([^<]*)<\/h1>/)[1], title);
+    assert.match(app.screen(), /data-a="cardClose" data-back aria-label="Back to ATP"/);
+    assert.deepEqual(phone.readings, id === 'sleep' ? [] : [`${id} ${app.run('today()')}`], 'a reading’s page asks for its days');
+    await app.tap('cardClose');
+    assert.equal(app.screen().match(/<h1>([^<]*)<\/h1>/)[1], 'ATP');
+  }
+  // from a reading's page to ATP, on to a bar, and back through each to Today
+  await app.tap('readyClose');
+  await app.tap('cardOpen', { id: 'hrv' });
+  app.context.window.fuelBodyReading(JSON.stringify(bodyReading(app.run('today()'), 'hrv', bodyDay(app.run('today()')))));
+  await app.tap('cardReady');
+  await app.tap('cardLink', { id: 'sleep' });
+  await app.tap('cardClose');
+  assert.match(app.screen(), /aria-label="Back to Heart rate variability"/);
+  await app.tap('readyClose');
+  await app.tap('cardClose');
+  assert.match(app.screen(), /class="cell"/);
+});
+
+test('a card that ages on an open page is drawn again, and coming back to mTOR asks the app again', async () => {
+  const { app, phone, k } = await atpPage(madeAt(14, 0));
+  app.run('liveTick()');
+  assert.match(liveCardOf(app), /^Right now/);
+  setClock(app, TUE + 'T15:05:00');
+  app.run('liveTick()');
+  assert.match(liveCardOf(app), /^From your watch, earlier today It was 50, Ease off, at 2:00 PM\./);
+  phone.asked.length = 0;
+  app.context.document.hidden = false;
+  app.fire('visibilitychange');
+  assert.ok(phone.asked.includes(k), 'the newest record may have come in meanwhile');
 });
 
 test('new readings on the phone bring Today up to date, and nothing of it is saved in the data', async () => {

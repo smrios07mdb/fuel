@@ -29,7 +29,7 @@
     added(ids){sync('added',{ids})},
     // the app adds Sleep, Ready and Load to it. scores: false while Apple Health is not connected, and then it leaves them out
     pack(text,scores){sync('pack',{pack:text,scores:!!scores})},
-    // he erased all data: the app also clears its own records of why ATP was what it was, which the page never sees
+    // he erased all data: the app also clears its own records of why ATP was what it was, which the page cannot reach
     erased(){sync('erased')},
   };
   /* Apple Health (apple/Phone/Health). A read or a write takes a while, so these only start it: the app answers later

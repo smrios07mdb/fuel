@@ -121,6 +121,7 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
         NotificationCenter.default.addObserver(
             self, selector: #selector(entryArrived), name: PhoneLink.arrived, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(bodyRead), name: BodyReads.read, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(bodyRead), name: PhoneLink.noted, object: nil)
     }
 
     /// Goes to the tab a tapped widget is about, at once or when the page has opened.
@@ -226,7 +227,7 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
         }
     }
 
-    /// Also after a read in the background, if the page is still open behind it.
+    /// Also after a read in the background, if the page is still open behind it, and when the watch's live ATP arrives.
     @objc private func bodyRead() {
         Task { await tell("fuelScoresChanged", true) }
     }

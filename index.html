@@ -518,8 +518,8 @@ html:has(body.resting){scroll-padding-bottom:calc(env(safe-area-inset-bottom) + 
 .mc .t{display:flex;align-items:center;gap:8px;min-height:var(--tap);font-weight:700;line-height:1.2;overflow-wrap:anywhere}
 .mc p{margin:0}
 .mc p b{font-family:var(--display);font-weight:800;letter-spacing:-.02em;font-size:var(--f-sheet);line-height:1.05;font-variant-numeric:tabular-nums}
-.reads .mc .chip,.rnow .chip{display:inline-flex;align-items:center;gap:4px;min-height:26px;padding:0 6px;white-space:normal;line-height:1.2} /* 680 below usual fits one line at 390 */
-.mc .chip svg,.rnow .chip svg{flex:none;width:12px;height:10px;fill:var(--ink);stroke:var(--ink);stroke-width:1.5;stroke-linejoin:round}
+.reads .mc .chip,.rnow .chip,.livecard .chip{display:inline-flex;align-items:center;gap:4px;min-height:26px;padding:0 6px;white-space:normal;line-height:1.2} /* 680 below usual fits one line at 390 */
+.mc .chip svg,.rnow .chip svg,.livecard .chip svg{flex:none;width:12px;height:10px;fill:var(--ink);stroke:var(--ink);stroke-width:1.5;stroke-linejoin:round}
 /* a small arrow: this opens a page (docs/today-pages.md). The whole tile, row, column or notice is the button */
 svg.go{flex:none;width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}
 .mc{position:relative;text-align:left}
@@ -598,7 +598,9 @@ button.ccol:active{transform:translate(3px,3px)}
 .tri{display:block;width:12px;height:8px;stroke:var(--ink);stroke-width:1.5;stroke-linejoin:round}
 .tri.full{fill:var(--ink)}
 .tri.open{fill:var(--card)}
-.why{padding:12px 0;border-top:2px solid var(--violet-tint)}
+.why{display:block;width:100%;padding:12px 0;border-top:2px solid var(--violet-tint);text-align:left}
+.why svg.chev{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+button.why:active{background:var(--press);box-shadow:-10px 0 0 var(--press),10px 0 0 var(--press)}
 .legend+.why{border-top:0}
 .whyhead{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:500}
 .whyhead>span:last-child{display:flex;align-items:center;gap:8px;flex:none}
@@ -633,6 +635,19 @@ button.ccol:active{transform:translate(3px,3px)}
 .legend i.round{width:12px;height:12px;border-radius:var(--r-pill)}
 .legend i.lifted{width:7px;height:7px;background:var(--ink)}
 .wkchart+.legend{margin-top:8px}
+
+/* ATP opened: the watch's live number with its parts, then the last 7 days with a Tor a day */
+.lnum{display:flex;align-items:center;gap:12px;margin:4px 0 0}
+.lnum b{font-family:var(--display);font-weight:800;letter-spacing:-.02em;font-size:var(--f-big);line-height:1.05;font-variant-numeric:tabular-nums}
+.lsub{margin:4px 0 8px;line-height:1.35;color:var(--muted)}
+.lmark{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:48px;padding:8px 0;border-top:2px solid var(--violet-tint);line-height:1.35}
+.lmark .chip{flex:none}
+.atpweek{margin-top:8px}
+.atpweek svg{overflow:visible}
+.chart.atpweek text{font-size:var(--f-text);fill:var(--muted)}
+.chart.atpweek text.n{fill:var(--ink);font-weight:700}
+.chart.atpweek text.b{fill:var(--ink);font-weight:700}
+.atpweek polyline{fill:none;stroke:var(--ink);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
 
 /* sheets */
 #scrim{position:fixed;inset:0;background:var(--ink);opacity:.6;z-index:10;display:none}
@@ -3842,6 +3857,7 @@ function vToday(){
 /* a page opened from Today (docs/today-pages.md): the way back, the day and the page's name */
 const pageTop=(title,day,close,back='Today')=>`<div class="readytop pagetop"><button class="btn round" data-a="${close}" data-back aria-label="Back to ${back}">${chevron(-1)}</button><div><div class="micro">${niceDate(day)}</div><h1>${esc(title)}</h1></div></div>`;
 const pageName=card=>isReading(card.id)?NUMS[card.id][0]:card.id==='load'?'Load':card.id==='sleep'?'Sleep':card.name;
+const backName=()=>{const f=ui.card.from;return !f?'Today':f.ready?SCORE:pageName(f.card)}; // where the way back leads
 /* A health reading has a page of its own. The other cards have their name and their number until theirs is built.
    k: the day on Today. from: the day the scores are of, which is one before it while an update has the readings read
    again. b: that day, or null */
@@ -3866,7 +3882,7 @@ function vCard(k,from,b,fresh){
       if(x&&x.load!=null){value=one(x.load);unit='Load'}
     }
   }
-  return pageTop(title,day,'cardClose',ui.card.from?pageName(ui.card.from.card):'Today')+`<div class="card bcard pnum">${icon}<p><b>${value??NONE}</b>${value==null?'':` <span class="u">${unit}</span>`}</p></div>`;
+  return pageTop(title,day,'cardClose',backName())+`<div class="card bcard pnum">${icon}<p><b>${value??NONE}</b>${value==null?'':` <span class="u">${unit}</span>`}</p></div>`;
 }
 /* A health reading's page (docs/today-pages.md): what it is now, whether that is normal, how it has moved and what to
    do. The number and the chip are the tile's own. The app works out the usual, the range, the marks and their titles
@@ -4063,7 +4079,7 @@ function noReading(id,b,now,none){
 }
 function vReading(k,from,fresh){
   const {id}=ui.card,b=bodyDays[k],data=bodyReadings[readingKey(id,k)],[name,icon]=NUMS[id];
-  const head=pageTop(name,from,'cardClose',ui.card.from?pageName(ui.card.from.card):'Today');
+  const head=pageTop(name,from,'cardClose',backName());
   charts={};chartW=chartWidth()-8; // the card has 16 of padding
   if(!b)return head+newsLine(rereadLine(bodyRead())||'Reading this day…');
   if(!b.ok)return head+newsLine('This day could not be worked out. Unlock the phone, then tap Try again.','bodyAsk');
@@ -4110,8 +4126,72 @@ function whyBar(p,now){
   const d=BARS[p.id];if(!d)return '';
   const points=p.points==null?'':`<span class="chip ${p.points>0?'lime':p.points<0?'sun':''}">${p.points>0?'+':''}${r0(p.points)||0}</span>`;
   const says=`${d.show(p.value)} ${now?'last night':'that night'}`+(p.usual==null?'':`, usual ${d.show(p.usual)}`)+(p.low!=null&&p.high!=null?`, normal range ${d.show(p.low)} to ${d.show(p.high)}`:'');
-  return `<div class="why"><div class="whyhead"><span>${d.name}</span><span><b>${d.show(p.value)}</b>${points}</span></div>
-    ${rangeBar(d,p,says)}</div>`;
+  // the whole bar is the button to the reading's page, or to Sleep
+  return `<button class="why" data-a="cardLink" data-id="${p.id}"><div class="whyhead"><span>${d.name}</span><span><b>${d.show(p.value)}</b>${points}${CHEV}</span></div>
+    ${rangeBar(d,p,says)}${opensWords(pageName({id:p.id}))}</button>`;
+}
+/* The watch's live ATP on ATP opened (docs/today-pages.md, "ATP: this morning and right now"). The watch makes a record
+   only when its number changes, and sends it only while its app is awake, so it can be hours old: the card always says its
+   time, and says "Right now" only for one under an hour old. r: the newest record, from b.live */
+const LIVE_FRESH=36e5;
+function liveState(b){
+  const r=b.live;
+  if(b.ready==null)return 'noscore'; // the watch starts from the morning number
+  if(!r||!isNum(r.at)||!isNum(r.value)||!isDay(r.day))return 'none';
+  if(r.day!==today())return 'day';
+  return Date.now()-r.at<LIVE_FRESH?'now':'old';
+}
+const LIVE_PARTS=[['activity','Activity','Today’s Load'],['vitals','Vitals','Readings by night and day'],['sleep','Sleep','Last night and the week']];
+const bandChip=band=>band?`<span class="chip ${BAND[band]||''}">${esc(cap(band.toLowerCase()))}</span>`:'';
+const markChip=mark=>`<span class="chip ${mark==='Raising'?'lime':mark==='Lowering'?'sun':''}">${mark==='Raising'||mark==='Lowering'?arrow(mark==='Raising'):''}${esc(mark||'Not known')}</span>`;
+/* why the live number is not the morning one. It is worked out by itself, so only the parts that push its way are named */
+function liveWhy(b){
+  const r=b.live,morning=r0(b.ready),value=r0(r.value),up=value>morning;
+  if(Math.round(morning/10)*10===value)return `To the nearest ten it is the same as this morning’s ${morning}.`;
+  const names=LIVE_PARTS.filter(([id])=>r[id]===(up?'Raising':'Lowering')).map(p=>p[1]);
+  const all=names.length>1?names.slice(0,-1).join(', ')+' and '+names.at(-1):names[0];
+  return names.length?`It is ${up?'above':'below'} this morning’s ${morning}, and ${all} ${names.length>1?'are':'is'} ${up?'raising':'lowering'} it.`
+    :`It is worked out by itself from these three parts, not from this morning’s ${morning}.`;
+}
+let liveShown=''; // the card's state as last drawn
+function liveCard(b){
+  const state=liveShown=liveState(b),r=b.live;
+  const card=(label,title,body)=>`<div class="card bcard livecard"><div class="micro">${label}</div>${title?`<h2>${title}</h2>`:''}${body}</div>`;
+  const say=lines=>lines.map(t=>`<p class="rline">${t}</p>`).join('');
+  if(state==='noscore')return card('From your watch','No live number today.',say([`The watch starts from this morning’s ${SCORE}, and today has none.`]));
+  if(state==='none')return card('From your watch','No live number yet.',say(['It comes from your watch.','Open mTOR on the watch.']));
+  const value=r0(r.value),time=clockOf(new Date(r.at));
+  if(state==='day')return card('From your watch','Nothing from today yet.',say([`The last one was ${value}, on ${niceDate(r.day)} at ${time}.`,'Open mTOR on the watch for today’s.']));
+  if(state==='old')return card('From your watch, earlier today',`It was ${value},${r.band?` ${esc(cap(r.band.toLowerCase()))},`:''} at ${time}.`,
+    say(['Your watch may show another number by now.','Open mTOR on the watch to see it.']));
+  const marks=LIVE_PARTS.map(([id,name,of])=>`<div class="lmark"><span><b>${name}.</b> ${of}</span>${markChip(r[id])}</div>`).join('');
+  return card('Right now','',`<p class="lnum"><b>${value}</b>${bandChip(r.band)}</p><p class="lsub">Your watch had this at ${time}. mTOR’s own estimate.</p>${marks}<p class="note">${
+    liveWhy(b)} ${b.loadTo!=null?'The morning number sets today’s aim and does not move.':'The morning number does not move.'}</p><p class="note">A change on your watch can show here an hour late, or later.</p>`);
+}
+/* a card ages while ATP is open: it is drawn again once it no longer says what is true */
+function liveTick(){
+  const b=ui.tab==='today'&&ui.ready&&!ui.span&&bodyDays[bodyKey()];
+  if(b&&b.ok&&liveShown&&!sheetOpen()&&liveState(b)!==liveShown)showAdded();
+}
+/* the last 7 days on ATP opened, a Tor a day (`weektors` in docs/today-pages/source/gen.py). The app words the title */
+function atpWeek(marks){
+  const W=chartW,H=132,col=W/marks.length,x=i=>i*col+col/2,p=v=>v.toFixed(1),known=marks.filter(m=>m.ready!=null).map(m=>m.ready);
+  const lo=Math.min(25,...known),hi=Math.max(85,...known),y=v=>H-44-(v-lo)/(hi-lo)*(H-84);
+  const wd=k=>parseD(k).toLocaleDateString('en-US',{weekday:'short'}),text=(at,h,t,cls='')=>`<text x="${p(at)}" y="${p(h)}" text-anchor="middle"${cls&&` class="${cls}"`}>${t}</text>`;
+  // a day with no ATP breaks the line: nothing is known there
+  const runs=marks.reduce((all,m,i)=>{if(m.ready==null)all.push([]);else all[all.length-1].push(i);return all},[[]]);
+  const line=runs.filter(run=>run.length>1).map(run=>`<polyline points="${run.map(i=>p(x(i))+','+p(y(marks[i].ready))).join(' ')}"/>`).join('');
+  const days=marks.map((m,i)=>(m.ready==null?text(x(i),66,NONE)
+      :`<g class="tor atp" data-band="${BAND[m.band]||''}" transform="translate(${p(x(i)-13)} ${p(y(m.ready)-13)}) scale(${(26/56).toFixed(4)})">${torShapes('',BAND[m.band]||'lime',TOR_EYES[m.band]||'open',{line:1.8})}</g>`
+        +text(x(i),y(m.ready)-18,r0(m.ready),'n'))+text(x(i),H-6,wd(m.k)[0]+' '+parseD(m.k).getDate(),i===marks.length-1?'b':'')).join('');
+  const said=marks.map(m=>`${wd(m.k)}, ${shortDate(m.k)}: ${m.ready==null?`no ${SCORE}`:`${SCORE} ${r0(m.ready)}, ${esc(String(m.band||'').toLowerCase())}`}`).join('. ');
+  return `<div class="chart atpweek"><svg role="img" aria-label="${said}" viewBox="0 0 ${W} ${H}">${line}${days}</svg></div>`;
+}
+function weekCard(b){
+  const w=b.week;if(!w||!Array.isArray(w.marks)||!w.marks.length)return '';
+  const last=w.marks.at(-1).k;
+  return `<div class="card bcard weekcard"><div class="micro">${last===today()?'Last 7 days':`7 days to ${niceDate(last)}`}</div><h2>${esc(w.title)}</h2>${atpWeek(w.marks)}${
+    window.fuelHealth.bodyWeek?pageRow('Week, month and 6 months','data-a="bodyWeekOpen"'):''}</div>`;
 }
 function loadCard(k,b,now){
   const has=b.band&&b.loadTo!=null,load=b.load,w=b.workouts.find(ours);
@@ -4128,18 +4208,21 @@ function loadCard(k,b,now){
     ${brought||where?`<p class="note">${brought}${where}</p>`:''}</div>`;
 }
 function vReady(k,b,now){
+  chartW=chartWidth()-8; // the card has 16 of padding
+  liveShown='';
   const d=b.readyDiff,head=`<div class="readytop"><button class="btn round" data-a="readyClose" data-back aria-label="Back to ${ui.card?pageName(ui.card):'Today'}">${chevron(-1)}</button><div><div class="micro">${niceDate(k)}</div><h1>${SCORE}</h1></div></div>`;
   const said=b.learning?needsNights(b)
     :b.ready==null?noReady(b,now)
     :d==null?`No usual ${SCORE} yet.`:d?`${Math.abs(d)} ${d>0?'above':'below'} your usual of ${b.readyUsual}.`:`The same as your usual of ${b.readyUsual}.`;
   const trend=b.ready!=null&&TREND[b.trend];
-  const hero=`<div class="heroblock readyhero">${scoreTor(b,b.ready==null?'':`${SCORE} ${r0(b.ready)} percent`,2.5)}<div>${b.band?`<span class="chip ${BAND[b.band]||''}">${esc(cap(b.band.toLowerCase()))}</span>`:b.learning?'<b>Learning your usual</b>':''}<p>${said}</p>${trend?`<p>Heart rate variability over 7 nights: ${trend}.</p>`:''}</div></div>`;
+  const hero=`<div class="heroblock readyhero">${scoreTor(b,b.ready==null?'':`${SCORE} ${r0(b.ready)} percent`,2.5)}<div>${b.ready==null?'':`<div class="micro">${now?'This':'That'} morning</div>`}${b.band?bandChip(b.band):b.learning?'<b>Learning your usual</b>':''}<p>${said}</p>${trend?`<p>Heart rate variability over 7 nights: ${trend}.</p>`:''}</div></div>`;
   const usual=b.parts.some(p=>p.usual!=null),points=b.parts.some(p=>p.points!=null);
-  const why=b.parts.length?`<div class="card bcard"><div class="micro">What made it</div><div class="legend" aria-hidden="true"><span>${tri(false)} ${now?'last night':'that night'}</span>${usual?`<span>${tri(true)} your usual</span><span><i></i>normal range</span>`:''}</div>${
+  // with no score, and not because it is still learning, there is nothing the readings made
+  const why=b.parts.length&&(b.ready!=null||b.learning)?`<div class="card bcard whycard"><div class="micro">${b.ready==null?'What made it':`What made ${now?'this':'that'} morning’s ${r0(b.ready)}`}</div><div class="legend" aria-hidden="true"><span>${tri(false)} ${now?'last night':'that night'}</span>${usual?`<span>${tri(true)} your usual</span><span><i></i>normal range</span>`:''}</div>${
     b.parts.map(p=>whyBar(p,now)).join('')}${points?`<p class="note">The chips are points against a usual night, which scores ${b.usualNight}. ${SCORE}’s usual leans to recent nights, so it can differ from the usual on Today.</p>`:''}${
     b.parts.some(p=>p.daily)?`<p class="note">Your sleep has no steady heart rate, so resting heart rate is Apple’s value for the day.${now?' It can still change today.':''}</p>`:''}</div>`:'';
   const t=b.tonight,tonight=now&&t?`<div class="card bcard"><div class="micro">Tonight</div><h2>Asleep by ${clockMin(t.bed)}</h2><p class="note">For ${hmm(t.base)} of sleep before your usual ${clockMin(t.wake)}.${t.fromLoad>0?` Today’s Load adds ${plural(t.fromLoad,'minute')}.`:''}</p></div>`:'';
-  return head+`<p class="ans whatis">${SCORE} is how recovered your body is today, 0 to 100, named after the fuel cells run on.</p>`+hero+warningsHTML(b,now)+why+loadCard(k,b,now)+tonight;
+  return head+`<p class="ans whatis">${SCORE} is how recovered your body is today, 0 to 100, named after the fuel cells run on.</p>`+hero+warningsHTML(b,now)+(now?liveCard(b):'')+weekCard(b)+why+loadCard(k,b,now)+tonight;
 }
 /* The week view of Body: a week, a month or 6 months of Ready and Load, and what helps or hurts. The app works all of
    it out (BodyWeek.swift and BodyHabits.swift in apple/FuelCore) and names the habits; this page only draws it */
@@ -4216,7 +4299,7 @@ function vBodyWeek(){
   const span=ui.span,r=bodyWeeks[span],back={week:6,month:29,half:181}[span],t=today();
   charts={};chartW=chartWidth()-4; // this card has 16 of padding, not 14
   const from=r&&r.ok?r.marks[0].k:addDays(t,-back),to=r&&r.ok?r.marks.at(-1).to||r.marks.at(-1).k:t;
-  const home=ui.tab==='progress'?['pgBack','Progress']:['bodyWeekClose','Today'];
+  const home=ui.tab==='progress'?['pgBack','Progress']:['bodyWeekClose',ui.ready?SCORE:'Today'];
   const head=`<div class="readytop"><button class="btn round" data-a="${home[0]}"${ui.tab==='today'?' data-back':''} aria-label="Back to ${home[1]}">${chevron(-1)}</button><div><div class="micro">${dates(from,to)}</div><h1>${SPANS[span][1]}</h1></div></div>
   <div class="seg views" role="group" aria-label="How far back">${Object.entries(SPANS).map(([k,[l]])=>`<button data-a="bodySpan" data-s="${k}" class="${span===k?'on':''}" aria-pressed="${span===k}">${l}</button>`).join('')}</div>`;
   const say=(text,more='')=>`<div class="card bcard ahead"><p class="ans">${text}</p>${more}</div>`;
@@ -5661,16 +5744,17 @@ const A={
   bodyHealth(){ui.tab='settings';ui.sp='health';window.scrollTo(0,0);render();askScores()},
   cardOpen(d){ui.card={id:d.id,w:d.w,name:d.name};leaveToday();render();askReading()},
   // a page opened from a page goes back to it, to the same place
-  cardLink(d){ui.card={id:d.id,from:{card:ui.card,at:window.scrollY||0}};window.scrollTo(0,0);render()},
+  cardLink(d){ui.card={id:d.id,from:{card:ui.card,ready:ui.ready,at:window.scrollY||0}};ui.ready=false;window.scrollTo(0,0);render();askReading()},
   cardReady(){ui.card.at=window.scrollY||0;ui.ready=true;window.scrollTo(0,0);render()},
-  cardClose(){const f=ui.card&&ui.card.from;if(!f){ui.card=null;return backToToday()}ui.card=f.card;render();window.scrollTo(0,f.at);askReading()},
+  cardClose(){const f=ui.card&&ui.card.from;if(!f){ui.card=null;return backToToday()}ui.card=f.card;ui.ready=!!f.ready;render();window.scrollTo(0,f.at);askReading()},
   readingSpan(d){if(!ui.card||!Object.hasOwn(SPANS,d.s))return;ui.card.span=d.s;render()},
   readingAsk(){delete bodyReadings[readingKey(ui.card.id,bodyKey())];render();askReading()},
   readyOpen(){const b=bodyDays[bodyKey()];if(!b||!b.ok)return;ui.ready=true;leaveToday();render()},
   readyClose(){ui.ready=false;if(!ui.card)return backToToday();render();window.scrollTo(0,ui.card.at||0)},
   bodyEdit(){editNumbers()},
-  bodyWeekOpen(){ui.span='week';leaveToday();render();askBodyWeek()},
-  bodyWeekClose(){ui.span=null;backToToday();askBody()},
+  // the week view opens from Today and from ATP opened, and goes back to where it was opened
+  bodyWeekOpen(){if(ui.ready){ui.spanAt=window.scrollY||0;window.scrollTo(0,0)}else leaveToday();ui.span='week';render();askBodyWeek()},
+  bodyWeekClose(){ui.span=null;if(ui.ready){render();window.scrollTo(0,ui.spanAt||0)}else backToToday();askBody()},
   bodySpan(d){if(!Object.hasOwn(SPANS,d.s))return;ui.span=d.s;render();askBodyWeek()},
   bodyWeekAsk(){delete bodyWeeks[ui.span];render();askBodyWeek()},
   bodyRow(d){const on=bodyRows();setBodyRows(on.includes(d.id)?on.filter(x=>x!==d.id):[...on,d.id])},
@@ -5855,10 +5939,11 @@ document.addEventListener('change',ev=>{
   refreshLead();
 });
 document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(snapT);snapshot().catch(()=>{});sendPack();writeHealth();dailyCopy()}else addWaiting()});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){rollDay();askHealth();checkCloud()}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){rollDay();askHealth();checkCloud();if(ui.tab==='today'&&ui.ready)askBody();liveTick()}});
 setInterval(()=>{if(cloud&&cloud.waiting&&!document.hidden)checkCloud()},5000); // until iCloud says it is uploaded
 if(window.addEventListener)for(const type of ['pageshow','focus'])window.addEventListener(type,rollDay);
 setInterval(rollDay,1000); // while the app is open
+setInterval(liveTick,30000);
 document.addEventListener('visibilitychange',()=>{noWake=false;restPaint()});
 setInterval(restPaint,250);
 setInterval(healthTick,3000);
@@ -5881,7 +5966,7 @@ checkCloud();
 offerSnapshot();addWaiting();sendPack();askHealth();writeHealth(true);askBody();
 if('ResizeObserver' in window)new ResizeObserver(()=>document.documentElement.style.setProperty('--bar',$('#bar').offsetHeight+'px')).observe($('#bar'));
 if('ResizeObserver' in window)new ResizeObserver(()=>document.documentElement.style.setProperty('--rest',$('#rest').offsetHeight+8+'px')).observe($('#rest'));
-if(window.addEventListener)window.addEventListener('resize',()=>{if(ui.tab==='progress'&&!ui.span&&chartWidth()!==chartW||ui.span&&chartWidth()-4!==chartW||ui.tab==='today'&&ui.card&&isReading(ui.card.id)&&chartWidth()-8!==chartW)render()}); // the chart is drawn at its real width
+if(window.addEventListener)window.addEventListener('resize',()=>{if(ui.tab==='progress'&&!ui.span&&chartWidth()!==chartW||ui.span&&chartWidth()-4!==chartW||ui.tab==='today'&&!ui.span&&(ui.ready||ui.card&&isReading(ui.card.id))&&chartWidth()-8!==chartW)render()}); // the chart is drawn at its real width
 (navigator.storage&&navigator.storage.persist?navigator.storage.persist().catch(()=>{}):Promise.resolve()).then(()=>updateKept).then(snapInfo);
 function offerSnapshot(){ // after the data opens: an empty phone, or one whose data was damaged, is offered a snapshot
   if(unopened)return;

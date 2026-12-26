@@ -171,6 +171,13 @@ public final class ReadyLog: @unchecked Sendable {
     /// `folder` is the one `fuel.json` is in.
     public init(folder: URL) { url = folder.appending(path: Self.file) }
 
+    /// The newest record in the file in `folder`, the one `fuel.json` is in. Nil with none, with Apple Health not connected,
+    /// and with a file that cannot be read.
+    static func newest(in folder: URL) -> ReadyRecord? {
+        let data = (try? Files.read(folder.appending(path: file))).flatMap { $0 }
+        return data.flatMap { try? JSONDecoder().decode(Kept.self, from: $0) }?.records.last
+    }
+
     /// Adds what the watch sent. `connected` stands in for the page's word on Apple Health until it has given it.
     public func take(
         _ records: [ReadyRecord], connected: Bool, now: Date = .now, phone: String = AppInfo.build
