@@ -294,6 +294,27 @@ private func falsePatterns(keep: Double, habits: Double, months: Int = 250, _ se
         #expect(short.reply("hrv").title == "It is at your usual.")
     }
 
+    @Test func aDayWrittenDownAfterEightHasNoLastMeal() {
+        var made = Made()
+        for day in -31 ... -1 { made.eat(day, at: day % 3 == -1 ? 19 : 21) }
+        for day in -30...0 { made.set("hrv", day, (day - 1) % 3 == -1 ? 62 : 50) }
+        /// Breakfast and dinner, both logged at the same time in the evening.
+        func inOneGo(_ day: Int, at hour: Double) {
+            made.log.food[key(day)] = ["Breakfast", "Dinner"].map {
+                .init(slot: $0, kcal: 800, protein: 40, at: ms(day, hour))
+            }
+        }
+        // One day that was early and one that was late are on neither side.
+        inOneGo(-4, at: 20.5)
+        inOneGo(-3, at: 20)
+        #expect(
+            made.reply("hrv").rows.map(\.detail) == ["After a last meal before 8 PM: 12 ms higher, 9 days against 19."])
+        // Yesterday written down that way has no meal row, though the reading is low, as after a late meal.
+        made.set("hrv", 0, 40)
+        inOneGo(-1, at: 20.5)
+        #expect(made.reply("hrv").rows.isEmpty)
+    }
+
     @Test func twoReasonsOnTheSameDaysSaySo() {
         var made = easyDays("hrv", after: 62, after: 50)
         for day in -31 ... -1 { made.eat(day, at: day % 3 == -1 ? 19 : 21) }
