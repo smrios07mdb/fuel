@@ -9,11 +9,13 @@ final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
     static let shared = PhoneLink()
     /// Posted on the main thread when an entry has been written to the inbox.
     static let arrived = Notification.Name("fuel.entryArrived")
+    /// Posted on the main thread when records of the live ATP have been kept, so that an open ATP page shows the newest.
+    static let noted = Notification.Name("fuel.atpRecords")
 
     let inbox = Inbox(folder: PhoneLink.folder)
     /// Apple's scores from the watch. The page never sees them.
     let apple = AppleScores(folder: PhoneLink.folder)
-    /// Why the live ATP was what it was, for the Mac. The page never sees it.
+    /// Why the live ATP was what it was, for the Mac and for ATP opened, which shows the newest record.
     private let why = ReadyLog(folder: PhoneLink.folder)
     private static let folder = URL.applicationSupportDirectory.appending(path: "Fuel")
     private let log = Logger(subsystem: "io.github.smrios07mdb.fuel", category: "watch")
@@ -134,6 +136,7 @@ final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
             do {
                 // Until the page has said whether Apple Health is connected, its last word to the widgets counts.
                 try why.take(records, connected: WidgetCopy.folder.flatMap(WidgetRecord.kept(in:))?.scores == true)
+                DispatchQueue.main.async { NotificationCenter.default.post(name: Self.noted, object: nil) }
             } catch {
                 // Such as a phone not unlocked since it was started. The next change of ATP comes by itself.
                 log.error("the ATP records were not kept: \(error.localizedDescription, privacy: .public)")

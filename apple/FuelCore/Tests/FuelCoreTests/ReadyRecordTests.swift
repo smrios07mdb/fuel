@@ -167,6 +167,16 @@ private func temporary() -> URL { .temporaryDirectory.appending(path: "atp-\(UUI
         #expect(try kept(folder).records.map(\.at) == [nine.milliseconds])
     }
 
+    @Test func theNewestIsTheOneWithTheLatestTimeAndOffLeavesNone() throws {
+        let (folder, log) = try started()
+        #expect(ReadyLog.newest(in: folder) == nil)
+        try log.take([record(nine), record(nine - 3600)], connected: true, now: nine)
+        #expect(ReadyLog.newest(in: folder)?.at == nine.milliseconds)
+        try log.connected(false, now: nine)
+        #expect(ReadyLog.newest(in: folder) == nil)
+        #expect(ReadyLog.newest(in: temporary()) == nil)
+    }
+
     @Test func itIsOutOfTheBackupAlsoAfterItIsWrittenAnew() throws {
         let (folder, log) = try started()
         for i in 0..<2 {
