@@ -38,6 +38,16 @@ public struct BodyFace: Equatable, Sendable {
         public init(title: String, line: String) { (self.title, self.line) = (title, line) }
     }
 
+    /// The line under the drawings of the Body screen, "Aim 11.5 to 14.5". The screen sets the range bold.
+    public struct Aim: Equatable, Sendable {
+        /// "Aim". "Morning aim" once the live band is another one, as the range is the morning's.
+        public let lead: String
+        /// "11.5 to 14.5" or "under 8". Nil when `lead` says that there is no range.
+        public let range: String?
+
+        public init(_ lead: String, _ range: String?) { (self.lead, self.range) = (lead, range) }
+    }
+
     /// From when it is shown.
     public let date: Date
     public let sleep, ready, load, resting: Dial
@@ -45,16 +55,14 @@ public struct BodyFace: Equatable, Sendable {
     public let restingDaily: Bool
     /// Only for today's Ready. In a face made with a live number, `ready` is that number, and this is its band.
     public let band: Band?
-    /// "7-day HRV up", beside today's Ready. Nil with too few nights to say.
+    /// "7-day HRV up", which VoiceOver says after today's Ready. Nil with too few nights to say.
     public let trend: String?
     /// Today's Load to aim for, on the scale of `load.part`. Nil with no range, or no Ready of today.
     public let loadAim: ClosedRange<Double>?
-    /// "Load 1.2.", under the Load circle of the Body screen. Nil with no Load of today.
-    public let loadSays: String?
-    /// "Aim 6 to 8.", or "Aim under 8.", after it: the words for `loadAim`. Nil when there is none. The range is the
-    /// morning's: once the live band is another one, they start "Morning aim".
-    public let aimSays: String?
-    /// "This morning 72", the last line of the Body screen's block while `ready` is a live number. Nil with none.
+    /// The words for `loadAim`. Nil with no Ready of today. A Go day with no range says so here, as the Body screen
+    /// draws no block for it.
+    public let aim: Aim?
+    /// "This morning 72", on the Body screen while `ready` is a live number. Nil with none.
     public let morningSays: String?
     /// Today's readings that are far from usual, such as "Wrist temp up". Nil when none is.
     public let warning: String?
@@ -94,12 +102,11 @@ public struct BodyFace: Equatable, Sendable {
             let low = min(max(shown(now?.from ?? 0) / top, 0), 1)
             return low...min(max(shown(to) / top, low), 1)
         }
-        loadSays = load == .unknown || load.old ? nil : "Load \(load.text)."
-        aimSays =
-            if loadAim == nil {
-                nil
-            } else if let to = now?.to {
-                Self.aim(now?.from, to, moved ? "Morning aim" : "Aim") + "."
+        aim =
+            if loadAim != nil, let to = now?.to {
+                Aim(moved ? "Morning aim" : "Aim", Self.range(now?.from, to))
+            } else if band == .go {
+                Aim(Self.noRange, nil)
             } else {
                 nil
             }
@@ -128,6 +135,10 @@ public struct BodyFace: Equatable, Sendable {
             }
     }
 
+    /// The block as the Body screen draws it: a warning, or what is missing. Nil on a Go day, when Tor says the band
+    /// alone, by its colour and its eyes.
+    public var screenBlock: Block? { band == .go ? nil : block }
+
     private static func why(_ why: String?) -> String {
         switch why.flatMap(BodyScores.Why.init) {
         case .noSleep: "No sleep was recorded."
@@ -144,11 +155,17 @@ public struct BodyFace: Equatable, Sendable {
         value.formatted(.number.precision(.fractionLength(1)).locale(Locale(identifier: "en_US")))
     }
 
+    private static let noRange = "No Load range yet"
+
     /// The phone's words (`aimOf` in `index.html`).
     private static func aim(_ from: Double?, _ to: Double?, _ words: String) -> String {
-        guard let to else { return "No Load range yet" }
-        guard let from, from > 0 else { return "\(words) under \(short(to))" }
-        return "\(words) \(short(from)) to \(short(to))"
+        guard let to else { return noRange }
+        return "\(words) \(range(from, to))"
+    }
+
+    private static func range(_ from: Double?, _ to: Double) -> String {
+        guard let from, from > 0 else { return "under \(short(to))" }
+        return "\(short(from)) to \(short(to))"
     }
 
     /// The one line beside the time. It has no colour. The face draws it, so it cannot be dimmed: an old number is two

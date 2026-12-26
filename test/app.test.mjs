@@ -2853,9 +2853,11 @@ test('the watch Body block and face word in docs/body.md take the Ready band col
   assert.equal(bands.length, 3);
   const watch = bodySection('Watch').split('\n');
   const block = watch.find(l => l.startsWith('- The Body screen')), face = watch.find(l => l.startsWith('- Face parts'));
+  // The Body screen has no block on Go: Tor alone says that band.
   for (const [colour, word] of bands)
-    for (const line of [block, face]) assert.ok(line.includes(`${colour} for ${word}`), `${colour} for ${word}`);
-  assert.match(block, /In Black and in Light, its band word is ink and its Load range is ink on colour/);
+    for (const line of word === 'Go' ? [face] : [block, face]) assert.ok(line.includes(`${colour} for ${word}`), `${colour} for ${word}`);
+  assert.match(block, /On a Go day there is no block/);
+  assert.match(block, /In Black and in Light, its band word is ink and its other words are ink on colour/);
   assert.match(face, /On a light face it is ink/);
   const light = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
     .map(c => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
