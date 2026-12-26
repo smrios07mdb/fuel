@@ -2685,12 +2685,29 @@ test('the HRV face parts compare with usual only for a reading taken asleep, and
   assert.match(picture, /above usual .*READ 5:40 AM/);
 });
 
+test('docs/ARCHITECTURE.md names every stored key that a fresh install does not start with', () => {
+  const fresh = openApp().run('Object.keys(seed())');
+  const later = new Set([...read('index.html').matchAll(/\bS\.([a-zA-Z]\w*)/g)].map(m => m[1]).filter(k => !fresh.includes(k)));
+  assert.ok(later.has('training'));
+  const said = read('docs/ARCHITECTURE.md').split('## Food data, as stored')[1].split('\n## ')[0];
+  for (const key of later) assert.ok(said.includes('`' + key + '`'), key);
+  assert.ok(!read('CLAUDE.md').includes("the data's shape"));
+});
+
+test('both notes name the rules the watch applies itself', () => {
+  for (const path of ['docs/ARCHITECTURE.md', 'CLAUDE.md']) {
+    const line = read(path).split('\n').find(l => l.includes('which daily target applies')) || '';
+    for (const words of ['which daily target applies', 'the order of sets in a superset', 'when a rest starts', 'in the page and in FuelCore'])
+      assert.ok(line.includes(words), `${path}: ${words}`);
+  }
+});
+
 test('a pull request that edits only a file under docs that a test reads still runs the tests', () => {
   const workflow = read('.github/workflows/test.yml');
   const used = [...(read('test/app.test.mjs') + read('test/site.test.mjs'))
     .matchAll(/(?:read\('|new URL\('\.\.\/)(docs\/[^'$]+)'/g)].map(m => m[1]);
   assert.ok(used.includes('docs/look-culture-screens.md'));
-  for (const path of used) assert.ok(workflow.includes(`\n      - ${path}\n`), path);
+  for (const path of [...used, 'CLAUDE.md']) assert.ok(workflow.includes(`\n      - ${path}\n`), path);
 });
 
 // docs/watch-flows.md: the watch workout flows that building tasks copy.

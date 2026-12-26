@@ -17,7 +17,7 @@ It is very large. Search it; do not read it whole. CSS comes first, its colour a
 | Name | Holds |
 | --- | --- |
 | helpers | constants, dates, numbers |
-| state | `seed` (the data's shape), `load`, `save`, unreadable data, midnight |
+| state | `seed` (what a fresh install starts with; `docs/ARCHITECTURE.md` names what is added later), `load`, `save`, unreadable data, midnight |
 | domain | day totals, targets, burn, Apple Health, pasted lines, snapshots, file checks, programs, replace and undo |
 | the backup file, the daily copy in iCloud Drive | what their names say |
 | old data | old backups; also what fits today, recipes, goal weight, week summary |
@@ -31,7 +31,7 @@ It is very large. Search it; do not read it whole. CSS comes first, its colour a
 
 ## Rules for a change
 
-- A new food or training rule goes in the page, never in Swift. The watch is sent the answer in the pack (`makePack`). The body scores are the exception: they are in `apple/FuelCore` (`docs/body.md`).
+- A new food or training rule goes in the page, never in Swift. The watch is sent the answer in the pack (`makePack`). The body scores are an exception: they are in `apple/FuelCore` (`docs/body.md`). So are three rules the watch applies itself: which daily target applies, the order of sets in a superset, and when a rest starts. A change to one of those must be made in the page and in FuelCore (`docs/ARCHITECTURE.md`).
 - Do not number or rename the cache in `sw.js`. `.github/workflows/site.sh` puts the commit in `'fuel-local'` at publish, and publishing stops if that line differs.
 - A new file the page needs goes in `SHELL` in `sw.js`, and in `FILES` in `site.sh` unless it is in `fonts/`. For the iPhone app, add it in `apple/project.yml` and `apple/Phone/PageFiles.swift` too.
 - The repo is public. Every example, test and picture uses made-up data, never a real program, log or health reading.
