@@ -128,19 +128,31 @@ const counts = {};
   const todayOn = day => async p => { await p.answer(day); };
 
   // ---------- Today ----------
-  await pair('01-today', 'Today', 'A Go day with Kitchen day planned. The card loses its three lines; the button names the workout.',
-    todayOn(B.bodyDay(TODAY)), 'today');
+  // The card in the two versions asked for on Dec 26: the names above the drawings, and no names.
+  const VERSIONS = [['top', 'After, names on top'], ['none', 'After, no names']];
+  if ('01-today'.startsWith(only)) {
+    const p = await phone();
+    await p.answer(B.bodyDay(TODAY));
+    const items = [{ caption: 'Before', ...await snap(p.page) }];
+    for (const [names, caption] of VERSIONS) {
+      await p.answer(B.bodyDay(TODAY));
+      await p.page.evaluate(names => D.today(names), names);
+      items.push({ caption, ...await snap(p.page) });
+    }
+    await board('01-today', 'Today', 'A Go day with Kitchen day planned. The card has no sentence. Sleep and Load each get a bar.', items, 3);
+    await p.page.context().close();
+  }
 
   if ('02-the-row'.startsWith(only)) {
     const p = await phone();
     await p.answer(B.bodyDay(TODAY));
     const items = [{ caption: 'Now', ...await snap(p.page, '.cell') }];
-    for (const [shape, caption] of [['A', 'A. Number first'], ['B', 'B. Tags'], ['C', 'C. Bars']]) {
+    for (const [shape, caption] of [['A', 'A. Number first'], ['B', 'B. Tags'], ['C', 'C. Bars, the one chosen']]) {
       await p.answer(B.bodyDay(TODAY));
-      await p.page.evaluate(shape => D.card({ shape, button: 'Start Kitchen day' }), shape);
+      await p.page.evaluate(shape => D.card({ shape, button: 'Start workout' }), shape);
       items.push({ caption, ...await snap(p.page, '.cell') });
     }
-    await board('02-the-row', 'The row under the three drawings', 'Three ways to shape the hours of sleep and the Load aim. A is the one recommended, and the one every other picture uses.', items);
+    await board('02-the-row', 'The row under the three drawings', 'The three shapes that were drawn for the hours of sleep and the Load aim. Bars were chosen.', items);
     await p.page.context().close();
   }
 
@@ -148,21 +160,28 @@ const counts = {};
     const p = await phone();
     const kitchen = { name: 'Kitchen day', done: false, started: false, open: '' }, done = { ...kitchen, done: true, started: true };
     const states = [
-      ['A rest day, ATP on Go', B.bodyDay(TODAY), null, { line: 'Rest day. Kitchen day is next.' }],
-      ['Low ATP: Ease off', B.bodyDay(TODAY, { ready: 48, band: 'Ease off', readyDiff: -15, loadFrom: 10.5, loadTo: 12.5, load: 4.2 }), kitchen, { line: 'Go easier today.', button: 'Start Kitchen day' }],
-      ['Low ATP: Rest', B.bodyDay(TODAY, { ready: 31, band: 'Rest', readyDiff: -32, loadFrom: 0, loadTo: 10.5, load: 2.4 }), kitchen, { line: 'Rest today.', button: 'Start Kitchen day anyway', plain: true }],
-      ['After the workout', B.bodyDay(TODAY), done, { line: 'Kitchen day is done.', button: 'Open Foods', sub: '80 g of protein to go.' }],
-      ['No reading', B.emptyDay(TODAY), kitchen, { line: 'No readings yet.', sub: 'Wear your watch to bed and through the day.', button: 'Start Kitchen day' }],
+      ['Go, workout planned', B.bodyDay(TODAY), kitchen, { button: 'Start workout' }],
+      ['A rest day', B.bodyDay(TODAY), null, {}],
+      ['Low ATP: Ease off', B.bodyDay(TODAY, { ready: 48, band: 'Ease off', readyDiff: -15, loadFrom: 10.5, loadTo: 12.5, load: 4.2 }), kitchen, { button: 'Start workout' }],
+      ['Low ATP: Rest', B.bodyDay(TODAY, { ready: 31, band: 'Rest', readyDiff: -32, loadFrom: 0, loadTo: 10.5, load: 2.4 }), kitchen, { button: 'Start workout', plain: true }],
+      ['After the workout', B.bodyDay(TODAY), done, { button: 'Open Foods' }],
+      ['No reading', B.emptyDay(TODAY), kitchen, { line: 'No readings yet.', sub: 'Wear your watch to bed and through the day.', button: 'Start workout' }],
     ];
     const items = [];
     for (const [caption, day, workout, after] of states) {
-      await p.answer(day);
-      await p.page.evaluate(([day, k, workout]) => { document.querySelector('.cell').outerHTML = cellCard(day, k, workout); }, [day, TODAY, workout]);
+      const before = async () => {
+        await p.answer(day);
+        await p.page.evaluate(([day, k, workout]) => { document.querySelector('.cell').outerHTML = cellCard(day, k, workout); }, [day, TODAY, workout]);
+      };
+      await before();
       items.push({ caption: caption + ', before', ...await snap(p.page, '.cell') });
-      await p.page.evaluate(after => D.card({ shape: 'A', ...after }), after);
-      items.push({ caption: 'After', ...await snap(p.page, '.cell') });
+      for (const [names, text] of VERSIONS) {
+        await before();
+        await p.page.evaluate(after => D.card(after), { names, ...after });
+        items.push({ caption: text, ...await snap(p.page, '.cell') });
+      }
     }
-    await board('03-today-states', 'The card on other days', 'Without its sentences the card still says what is next. A line stays only where it changes what you would do.', items);
+    await board('03-today-states', 'The card on other days', 'No sentence about Go, the workout or a rest day. Tor’s colour and eyes say the band. Only “No readings yet” stays, because it is not about the day but about a watch that was not worn.', items, 3);
     await p.page.context().close();
   }
 
@@ -237,7 +256,7 @@ const counts = {};
   const DRAWN = 'Drawn from the Swift code and the pictures in the repo, not taken from an iPhone.';
   await drawn('17-widget-medium', 'Medium widget', DRAWN + ' The GO sticker goes. A band that asks you to change something stays.', [
     ['Go, before', 'medium', false], ['Go, after', 'medium', true], ['Ease off, before', 'mediumEase', false], ['Ease off, after: the same', 'mediumEase', true]]);
-  await drawn('18-widget-large', 'Large widget', DRAWN + ' Go was said three times: Tor’s colour, the word under ATP and the sticker. The line stays, because a widget has no button to name the workout.', [
+  await drawn('18-widget-large', 'Large widget', DRAWN + ' The same card as on Today: names on top, a bar under Sleep and Load, no sentence. Go was said three times; Ease off and Rest keep their sticker.', [
     ['Go, before', 'large', false], ['Go, after', 'large', true], ['Ease off, before', 'largeEase', false], ['Ease off, after', 'largeEase', true]]);
   await drawn('19-widget-small', 'Small widget', DRAWN, [['Go, before', 'small', false, 1.6], ['Go, after', 'small', true, 1.6]]);
   await drawn('20-watch-body', 'Watch, Body', DRAWN + ' Light look, top of the page. Tor shows the live number, 58; the morning’s was 72.', [

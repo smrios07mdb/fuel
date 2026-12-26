@@ -40,9 +40,10 @@ window.D = (() => {
     + (fill ? `<i style="position:absolute;top:0;bottom:0;left:0;width:${fill}%;background:var(--pink);border-radius:999px 0 0 999px"></i>` : '')
     + (dot ? `<i style="position:absolute;top:-6px;left:calc(${dot}% - 4px);width:4px;height:18px;border-radius:3px;background:var(--white);border:2px solid var(--ink)"></i>` : '')
     + `</span>${text}`;
-  /* shape: how the row under the drawings is drawn (A, B or C). line: the one sentence, if the day needs one. sub: a
-     second, smaller one. button: its words. plain: a button that is not lime, for a day that says Rest. */
-  function card({ shape = 'A', line, sub, button, plain }) {
+  /* The card as chosen on Dec 26: a bar under Sleep and under Load, no sentence about the day, and the names either
+     above the drawings (names: 'top') or not written (names: 'none'). shape A, B or C is kept for the picture of the
+     three shapes. line and sub: an empty state's words. button: its words. plain: a button that is not lime. */
+  function card({ shape = 'C', names = 'under', line, sub, button, plain }) {
     const cell = document.querySelector('.cell'), [sleep, atp, load] = cell.querySelectorAll('.ccol');
     const under = col => col.querySelector(':scope > span');
     const hours = (under(sleep).textContent.match(/[\d:]+/) || [])[0], aim = (under(load).textContent.match(/[\d.]+–[\d.]+/) || [])[0];
@@ -55,14 +56,19 @@ window.D = (() => {
       const [from, to] = aim.split('–').map(Number);
       under(load).innerHTML = shape === 'A' ? big(aim, '', 'aim') : shape === 'B' ? tag('aim ' + aim) : bar(null, [from / .21, to / .21], now && now / .21, 'aim ' + aim);
     }
+    for (const col of [sleep, atp, load]) {
+      const name = col.querySelector(':scope > b');
+      if (names === 'none') name.remove();
+      if (names === 'top') { name.style.margin = '0 0 2px'; col.prepend(name); }
+    }
     const right = cell.querySelector('.cright');
     right.innerHTML = (line ? `<h2 class="msg"><span>${line}</span></h2>` : '') + (sub ? `<p class="csub">${sub}</p>` : '')
       + (button ? `<button class="btn ${plain ? '' : 'pri '}full">${button}</button>` : '');
   }
   const toMin = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
 
-  function today() {
-    card({ shape: 'A', button: 'Start Kitchen day' });
+  function today(names = 'top') {
+    card({ names, button: 'Start workout' });
     // My day: the hours are on the card
     const sleep = [...document.querySelectorAll('.row')].find(r => r.textContent.includes('11:05 PM'));
     [...sleep.children].find(c => c.textContent.includes('7:42')).remove();

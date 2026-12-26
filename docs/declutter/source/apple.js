@@ -44,16 +44,22 @@ window.Apple = (() => {
       <div style="position:absolute;right:12px;top:26px">${sticker(b, after)}</div>
       <div style="position:absolute;left:16px;bottom:12px;font-size:14px;font-weight:500;line-height:17px"><div class="d" style="font-size:22px;line-height:24px">ATP</div><div>Load ${b.load}</div><div>aim ${aim(b)}</div></div></div>`;
   }
+  // After: the names above the drawings and a bar under Sleep and Load, as on Today's card.
   function large(b, after, line) {
-    const big = (n, unit, before) => `${before || ''}<span class="d" style="font-size:16px">${n}</span>${unit || ''}`;
-    const one = (art, name, under) => `<div style="flex:1;text-align:center"><div style="height:88px;display:flex;align-items:center;justify-content:center">${art}</div>`
-      + `<div style="font-weight:700;font-size:16px">${name}</div><div style="font-size:14px;height:17px">${under}</div></div>`;
+    const bar = (fill, band, mark) => `<span style="display:block;position:relative;width:76px;height:8px;margin:5px auto 3px;border:2px solid #fff;border-radius:999px">`
+      + (band ? `<i style="position:absolute;top:0;bottom:0;left:${band[0]}%;width:${band[1] - band[0]}%;background:var(--lime)"></i>` : '')
+      + (fill ? `<i style="position:absolute;top:0;bottom:0;left:0;width:${fill}%;background:var(--pink);border-radius:999px 0 0 999px"></i>` : '')
+      + (mark ? `<i style="position:absolute;top:-6px;left:calc(${mark}% - 4px);width:4px;height:16px;border-radius:3px;background:#fff;border:2px solid var(--ink)"></i>` : '') + '</span>';
+    const name = text => `<div style="font-weight:700;font-size:16px">${text}</div>`;
+    const one = (art, text, under, height) => `<div style="flex:1;text-align:center">${after ? name(text) : ''}<div style="height:${height}px;display:flex;align-items:center;justify-content:center">${art}</div>`
+      + `${after ? '' : name(text)}<div style="font-size:14px;min-height:17px">${under}</div></div>`;
     const cell = (icon, name, n, unit, chip, tone = '') => `<div class="hc"><div class="l">${bicon(icon, 'pinkt')}<span>${name}</span></div>`
       + `<div style="display:flex;align-items:baseline;justify-content:space-between"><span style="white-space:nowrap"><span class="d" style="font-size:24px">${n}</span> <span style="font-size:14px;font-weight:500">${unit}</span></span><span class="chip ${tone}">${chip}</span></div></div>`;
+    const h = after ? 70 : 88, w = after ? 66 : 78;
     return `<div class="wg" style="width:364px;height:382px;background:var(--page)">
-      <div style="position:relative;height:192px;background:var(--violet);border-bottom:2px solid var(--ink);padding:10px 16px 0"><div class="mem" style="inset:6px 6px 5px"></div>
-      <div style="display:flex">${one(bean(b, 78), 'Sleep', after ? big('7:42', ' h') : '7:42 h')}${one(tor(b, 76), 'ATP', after ? '' : b.band)}${one(heart(b, 78), 'Load', after ? big(aim(b), '', 'aim ') : 'aim ' + aim(b))}</div>
-      <div style="display:flex;align-items:center;gap:10px;margin-top:6px;padding:0 6px"><div class="d" style="font-size:22px;flex:1">${line}</div>${sticker(b, after)}</div></div>
+      <div style="position:relative;height:192px;background:var(--violet);border-bottom:2px solid var(--ink);padding:${after ? 12 : 10}px 16px 0"><div class="mem" style="inset:6px 6px 5px"></div>
+      <div style="display:flex">${one(bean(b, w), 'Sleep', after ? bar(96) + '7:42 of 8:00' : '7:42 h', h)}${one(tor(b, w - 2), 'ATP', after ? '' : b.band, h)}${one(heart(b, w), 'Load', after ? bar(0, [b.loadFrom / .21, b.loadTo / .21], b.load / .21) + 'aim ' + aim(b) : 'aim ' + aim(b), h)}</div>
+      <div style="display:flex;align-items:center;gap:10px;margin-top:${after ? 2 : 6}px;padding:0 6px"><div class="d" style="font-size:22px;flex:1">${after ? '' : line}</div>${sticker(b, after)}</div></div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:9px 11px 0">
       ${cell('hrv', 'HRV', '62', 'ms', '▲ 4', 'lime')}${cell('rhr', 'Resting', '51', 'bpm', '▼ 1', 'lime')}${cell('breath', 'Breathing', '14.1', '', 'Same')}${cell('burn', 'Burn', '2,710', 'kcal', '▲ 70')}</div></div>`;
   }

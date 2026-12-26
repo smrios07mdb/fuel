@@ -18,6 +18,17 @@ These always stay: warnings, undo, empty states, and any sentence that changes w
 
 No new boxes and no coloured accent boxes are added. Text stays at 16 or more, units and chips at 14. The look is unchanged: cells, Tor, the fonts, the icons.
 
+## What Sergio chose, Dec 26
+
+After seeing the first drawings: "Build them all, but: put sleep, atp, load at the top and one version without them. No need for the kitchen days text and similar, make it clean. [...] I like bars for sleep and load. I don't want any text below the 3 icons related to go workout rest day, etc. Not needed."
+
+So the card is drawn in two versions, and one of them is still to be picked:
+
+- **Names on top.** "Sleep", "ATP" and "Load" stand above their drawings, each with its arrow.
+- **No names.** The drawings alone. One thing is lost with the names: the small arrow that shows each drawing opens a page. The drawings still open them.
+
+In both: a bar under Sleep and a bar under Load, nothing under ATP, no sentence about the day, and a button that reads "Start workout".
+
 ## The three things that were circled
 
 ### 1. The sentences on the purple card
@@ -27,53 +38,57 @@ No new boxes and no coloured accent boxes are added. Text stays at 16 or more, u
 | Part | Why it goes | What happens |
 | --- | --- | --- |
 | "ATP is 72." | Repeats the number on Tor, right above it | Removed |
-| "Kitchen day fits." | Repeats the button under it | Removed. The button reads "Start Kitchen day" |
+| "Kitchen day fits." | Repeats the button under it | Removed. The workout's name is in My day, right under the card |
 | "That is 9 above your usual." | Nothing to do about it | Removed. The ATP page already says it |
+| "Go easier on Kitchen day.", "Rest today.", "Go. Aim for Load 11.5 to 14.5.", "Kitchen day is done. Load is on aim." | Tor's colour and eyes say the band, and the Load bar shows the aim | Removed |
 
-On a Go day the card is now three drawings, one row and one button. A sentence comes back only on a day that asks for something else:
+The card on every kind of day:
 
 ![The card on other days](declutter/03-today-states.png)
 
 | Day | The card says | Button |
 | --- | --- | --- |
-| Go, workout planned | nothing | lime "Start Kitchen day" |
-| Workout started | nothing | lime "Continue Kitchen day" |
-| Ease off, workout planned | "Go easier today." | lime "Start Kitchen day" |
-| Rest, workout planned | "Rest today." | plain "Start Kitchen day anyway" |
-| A rest day in the program | "Rest day. Kitchen day is next." | none |
-| After the workout | "Kitchen day is done." and what is left to eat | "Open Foods", as now |
-| No reading | "No readings yet." and "Wear your watch to bed and through the day." | lime "Start Kitchen day" |
-| Learning, not connected, could not be worked out, evening, an earlier day | as now, without "ATP is N." and "That is N above your usual." | as now |
+| Go, workout planned | nothing | lime "Start workout" |
+| Workout started | nothing | lime "Continue workout" |
+| Ease off, workout planned | nothing. Tor is yellow, eyes half shut | lime "Start workout" |
+| Rest, workout planned | nothing. Tor is coral, eyes shut | plain "Start workout" |
+| A rest day in the program | nothing | none |
+| After the workout | nothing | "Open Foods" while food is left to eat, as now |
+| No reading | "No readings yet." and "Wear your watch to bed and through the day." | lime "Start workout" |
+| Learning, not connected, could not be worked out | as now: each is an empty state or a fault, not a word about the day | as now |
 
-One change here is more than words. On a day that says Rest, the button is lime today, so the card says "Rest today" and offers a lime "Start workout" at once. The picture makes that button plain and adds "anyway". Say so if it should stay lime.
+Two things here are Claude's reading and worth a look:
+
+- **"No readings yet" stays.** It is not about Go, the workout or a rest day. Without it the card would be three empty drawings and no reason.
+- **On a day that says Rest the button is plain, not lime.** Today it is lime, so the card would show a sleeping coral Tor over a lime "Start workout".
 
 ### 2. "Go"
 
-Tor already says the band twice without a word: by colour (lime, yellow, coral) and by its eyes (open, half shut, shut). So the word is written only when it asks for a change.
+Tor already says the band twice without a word: by colour (lime, yellow, coral) and by its eyes (open, half shut, shut).
 
 | Where | Now | Proposed |
 | --- | --- | --- |
-| Today, under ATP | "Go", "Ease off" or "Rest" | Nothing. Ease off and Rest are the card's one sentence |
+| Today, under ATP | "Go", "Ease off" or "Rest" | Nothing |
 | Medium widget | Sticker in every band | No sticker on Go. "EASE OFF" and "REST" stay |
 | Small widget | Sticker in every band | The same |
-| Large widget | The word under ATP and a sticker | No word under ATP. Sticker only for Ease off and Rest |
+| Large widget | The word under ATP, a sentence and a sticker | No word, no sentence. Sticker only for Ease off and Rest |
 | Watch, Body | A lime block that starts with "Go" | No block on Go (see the watch below) |
 | Lock screen | "ATP 72, Go" | Unchanged. It has one colour, so the word is the only sign |
+
+The widgets keep the Ease off and Rest stickers, which Today no longer writes. That is on purpose: a widget is read from the Home Screen at a glance and small, where Tor's eyes are a few points wide. Say so if the stickers should go too.
 
 ![Medium widget](declutter/17-widget-medium.png)
 ![Small widget](declutter/19-widget-small.png)
 
 ### 3. The row under the three drawings
 
-Now it is "7:42 h", "Go" and "aim 11.5–14.5": three small lines of the same weight, one of them a word. Three ways to shape it:
+Three shapes were drawn. **Bars were chosen.**
 
 ![Three shapes for the row](declutter/02-the-row.png)
 
-- **A. Number first (recommended).** The number is set in the heading font, its unit in plain text: **7:42** h, aim **11.5–14.5**. Nothing under ATP. It is the smallest change, reads at a glance, and adds no ink.
-- **B. Tags.** Each fact in an outlined tag. Tidy, but two more outlines on a card that already has a dotted wall, and tags elsewhere in the app mean a state ("Not done yet").
-- **C. Bars.** Sleep as hours against the hours needed, Load as a track with the aim marked. It shows the most, but the heart already draws the aim, so it says the same thing a second time.
-
-Every other picture here uses A.
+- **Sleep:** the bar is the hours asleep against the hours needed, with "7:42 of 8:00" under it.
+- **Load:** the track runs 0 to 21. The lime part is today's aim, the mark is the Load so far, with "aim 11.5–14.5" under it.
+- **ATP:** nothing.
 
 ## Every screen
 
@@ -83,7 +98,7 @@ Words are the words a person can see on the whole screen, counted by the script.
 
 | Screen | Before | After | Picture |
 | --- | --- | --- | --- |
-| Today | 118 | 86 | [01](declutter/01-today.png) |
+| Today | 118 | 86 with names, 83 without | [01](declutter/01-today.png) |
 | ATP | 167 | 103 | [04](declutter/04-atp.png) |
 | Sleep | 227 | 158 | [05](declutter/05-sleep.png) |
 | Load | 258 | 149 | [06](declutter/06-load.png) |
@@ -103,7 +118,7 @@ Words are the words a person can see on the whole screen, counted by the script.
 
 | Part | Rule | What happens |
 | --- | --- | --- |
-| My day, Sleep row: "7:42 h" on the right | Repeats the card | Removed. The row keeps the bed and wake times |
+| My day, Sleep row: "7:42 h" on the right | Repeats the card's Sleep bar | Removed. The row keeps the bed and wake times |
 | Health today: "4 above usual", six times | Repeats "usual" six times | Chips read "▲ 4", "▼ 3", "Same", as on the large widget. The heading reads "Health today, against usual" |
 | "How ATP is worked out" row | Repeats: it opens the same page as Tor | Removed from Today. It becomes the last row of the ATP page |
 | "Day by day" under "This week" | Nothing to do | Removed |
@@ -194,7 +209,7 @@ Drawn here from `apple/PhoneWidget/Views.swift` and the pictures in `docs/widget
 | --- | --- | --- |
 | Medium, both kinds | No sticker on Go | [17](declutter/17-widget-medium.png) |
 | Small, ATP | No sticker on Go | [19](declutter/19-widget-small.png) |
-| Large | No word under ATP, no sticker on Go, row in shape A. The line ("Kitchen day fits.") stays: a widget has no button to name the workout | [18](declutter/18-widget-large.png) |
+| Large | The same card as Today: names on top (or none, once picked), a bar under Sleep and Load, no word under ATP, no sentence, no sticker on Go. The cell can then be lower, which the build settles on a real iPhone | [18](declutter/18-widget-large.png) |
 | Small, food left | No change | |
 | Lock screen | No change | |
 
@@ -238,11 +253,11 @@ All of them wait until pull requests 158, 159 and 160 are merged, since they cha
 
 | # | Task | Changes | Size |
 | --- | --- | --- | --- |
-| 1 | Today: the card, the row, the chips | `todayMessage`, `cellCard`, `cellDials`, My day, Health today chips, the links card; the table in `docs/today-health.md`; page and browser tests | 120 minutes |
+| 1 | Today: the card with bars and no sentence, the chips | `todayMessage`, `cellCard`, `cellDials`, My day, Health today chips, the links card; the table in `docs/today-health.md`; page and browser tests | 120 minutes |
 | 2 | The pages behind Today | The closed rows at the foot of ATP, Sleep, Load and the readings; the two cards that close; shorter lines; `docs/today-pages.md`; tests | 150 minutes |
 | 3 | Foods, Train and Progress | The lines and chips listed above; the one "Add" button on Saved foods; tests | 120 minutes |
 | 4 | Settings | The Backup chip, the two closed rows, the Backup button | 60 minutes |
-| 5 | Widgets | Sticker only for Ease off and Rest; the large widget's row; `docs/widgets.md` and its pictures. Swift, so its pictures need a Mac | 90 minutes |
+| 5 | Widgets | Sticker only for Ease off and Rest; the large widget's names, bars and no sentence; `docs/widgets.md` and its pictures. Swift, so its pictures need a Mac | 90 minutes |
 | 6 | Watch, Body | The aim line, the morning line, no block on Go; `BodyFace` in FuelCore and its tests. Swift | 90 minutes |
 
 Tasks 5 and 6 share no file with 1 to 4.

@@ -5,8 +5,12 @@
    118
   ],
   [
-   "After",
+   "After, names on top",
    86
+  ],
+  [
+   "After, no names",
+   83
   ]
  ],
  "02-the-row": [
@@ -16,57 +20,89 @@
   ],
   [
    "A. Number first",
-   10
+   9
   ],
   [
    "B. Tags",
-   10
+   9
   ],
   [
-   "C. Bars",
-   11
+   "C. Bars, the one chosen",
+   10
   ]
  ],
  "03-today-states": [
   [
-   "A rest day, ATP on Go, before",
+   "Go, workout planned, before",
+   22
+  ],
+  [
+   "After, names on top",
+   10
+  ],
+  [
+   "After, no names",
+   7
+  ],
+  [
+   "A rest day, before",
    21
   ],
   [
-   "After",
-   13
+   "After, names on top",
+   8
+  ],
+  [
+   "After, no names",
+   5
   ],
   [
    "Low ATP: Ease off, before",
    25
   ],
   [
-   "After",
-   13
+   "After, names on top",
+   10
+  ],
+  [
+   "After, no names",
+   7
   ],
   [
    "Low ATP: Rest, before",
    21
   ],
   [
-   "After",
-   13
+   "After, names on top",
+   10
+  ],
+  [
+   "After, no names",
+   7
   ],
   [
    "After the workout, before",
    26
   ],
   [
-   "After",
-   19
+   "After, names on top",
+   10
+  ],
+  [
+   "After, no names",
+   7
   ],
   [
    "No reading, before",
    20
   ],
   [
-   "After",
-   18
+   "After, names on top",
+   17
+  ],
+  [
+   "After, no names",
+   14
   ]
  ],
  "04-atp": [
@@ -234,7 +270,7 @@
   ],
   [
    "Go, after",
-   28
+   26
   ],
   [
    "Ease off, before",
@@ -242,7 +278,7 @@
   ],
   [
    "Ease off, after",
-   30
+   28
   ]
  ],
  "19-widget-small": [
