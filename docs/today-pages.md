@@ -1,6 +1,6 @@
 # The page behind each card on Today
 
-This is the design. Tasks 1 to 9 and 12 of "Proposed build tasks" are built ("Task 1, as built", "Task 3, as built", "Task 4, as built", "Task 5, as built", "Task 6, as built", "Task 7, as built", "Task 8, as built", "Task 9, as built" and "Task 12, as built" below). Sergio asked for it on Dec 24, 2026, with a screenshot of Today: "we will have to do several of these screens with fable to make them all clickable." Building starts after his yes, as the tasks at the end of this file.
+This is the design. Tasks 1 to 10 and 12 of "Proposed build tasks" are built ("Task 1, as built", "Task 3, as built", "Task 4, as built", "Task 5, as built", "Task 6, as built", "Task 7, as built", "Task 8, as built", "Task 9, as built", "Task 10, as built" and "Task 12, as built" below). Sergio asked for it on Dec 24, 2026, with a screenshot of Today: "we will have to do several of these screens with fable to make them all clickable." Building starts after his yes, as the tasks at the end of this file.
 
 Every number, meal and workout in the pictures is made up. The made-up day is Tuesday, Jan 15, at 2:10 PM: a walk in the morning, Push day done at 1:10 PM, an easy day before it.
 
@@ -335,6 +335,34 @@ Where the pages differ from the pictures:
 - **Apple Watch**: no change. Its Body screen stays as it is.
 
 ![The reading page on an iPad mini, upright](today-pages/10-ipad.png)
+
+### Task 10, as built
+
+Two columns from 700 wide, 20 apart, on every page opened from Today but the week view. The iPhone app is still for iPhone only (`docs/today-health.md`, "iPad and the website"), so an iPad shows this once it has an app of its own. On made-up data, upright and sideways:
+
+![Heart rate variability](today-pages/built/ipad-reading.png)
+
+![Sleep](today-pages/built/ipad-sleep.png)
+
+![Load](today-pages/built/ipad-load.png)
+
+![A workout done in mTOR](today-pages/built/ipad-workout.png)
+
+![ATP](today-pages/built/ipad-atp.png)
+
+Picture 10 draws only the reading page. The others keep its rule: what it is now and what to do on the left, how it moved and why on the right.
+
+| Page | Left | Right |
+| --- | --- | --- |
+| A reading | Now, Against your usual, What you can do | How it has moved, What moved it |
+| Sleep | The bean, What made the score, Last night, What you can do | Why you needed the hours, How it has moved, What moved it |
+| Load | The heart, Today so far, What made it, What you can do | Why the aim, How it has moved |
+| A workout | Its Load, Heart rate, What you can do | What made it, The last three |
+| ATP | This morning, Right now, Today, Tonight | Last 7 days, What made this morning's number |
+
+- Only the place of a card changes. The cards stay in the iPhone's order in the page, which is the order VoiceOver and the keyboard follow.
+- With nothing for the right, as while an answer is awaited, the cards stand on the left, so the page does not jump when the answer comes.
+- The charts are drawn anew when the iPad is turned.
 
 **Dark.** The pictures show every page in Light and in Dark. The iPhone app is Light only today: only the widgets follow the phone's setting. So Dark is a build of its own, for the whole app, and these pages do not wait for it. The Dark colours are the ones `docs/widgets.md` gives its paper widgets.
 
