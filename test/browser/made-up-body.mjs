@@ -104,6 +104,26 @@ const LAST = { // the last 7 days against the usual, and the last 30 against the
   hrv: [[55, -3], [58, 1]], resting: [[53, 1], [52, 0]], breathing: [[14.2, 0.2], [14.1, 0]], onTime: [[78, -3], [81, 2]],
   steps: [[10000, -1200], [11200, 400]], burn: [[2670, 30], [2640, -20]], wrist: [[34.5, 0], [34.5, 0]],
 };
+// Steps and burn through the day, as the pictures draw them: the running total at the end of each hour, of today up to
+// the last read at 2:10 PM and of a usual day up to midnight.
+const BY_HOUR = {
+  steps: {
+    today: [0, 0, 0, 0, 0, 0, 0, 150, 3900, 4600, 4900, 5200, 5700, 7500, 8300],
+    usual: [0, 0, 0, 0, 0, 0, 0, 400, 2600, 4300, 5200, 5900, 6800, 8100, 9000, 9600, 9800, 10150, 10500, 10750, 11000, 11050, 11100, 11150, 11200],
+  },
+  burn: {
+    today: [0, 70, 140, 210, 280, 350, 420, 480, 720, 830, 900, 975, 1050, 1450, 1620],
+    usual: [0, 70, 140, 210, 280, 350, 420, 530, 640, 760, 880, 1015, 1150, 1350, 1540, 1720, 1830, 2005, 2180, 2290, 2400, 2460, 2520, 2580, 2640],
+  },
+};
+export const byClock = (id, now, upTo = 850) => ({
+  upTo,
+  ...(now.value != null && {
+    line: [...BY_HOUR[id].today.map((value, h) => ({ at: h * 60, value: Math.min(value, now.value) })), { at: upTo, value: now.value }],
+  }),
+  ...(now.usual != null && { usual: BY_HOUR[id].usual }),
+});
+
 export const bodyReading = (k, id, day = bodyDay(k), more = {}) => {
   const now = day.numbers.find(n => n.id === id);
   const reply = { ok: true, id, k, now };
@@ -131,7 +151,7 @@ export const bodyReading = (k, id, day = bodyDay(k), more = {}) => {
   const against = ([value, diff]) => ({ id, value, usual: Math.round((value - diff) * 10) / 10, diff });
   const title = now.value == null ? 'No reading today. The six days before are below.' : TITLES[id];
   return {
-    ...reply, low, high, ...(grows && { full: id === 'steps' ? 11200 : 2640 }), ...(id === 'burn' && now.value != null && { rest: 1810, moving: now.value - 1810 }),
+    ...reply, low, high, ...(grows && { full: id === 'steps' ? 11200 : 2640, clock: byClock(id, now) }), ...(id === 'burn' && now.value != null && { rest: 1810, moving: now.value - 1810 }),
     week: { marks: week, title }, month: { marks: month, title: 'Level all month, inside your normal range.' },
     half: { marks: half, title: 'Level over 6 months.' },
     last7: against(LAST[id][0]), last30: against(LAST[id][1]), ...more,
