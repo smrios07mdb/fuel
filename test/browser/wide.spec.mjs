@@ -2,7 +2,7 @@
 // ways, a small laptop and a 32 inch monitor. On each, nothing runs off the screen, out of its card or over another card, no text is too
 // small, and the columns stand where the approved pictures put them. All data here is made up.
 import { readFileSync } from 'node:fs';
-import { test, expect, setUpPhone, bodyPhone, tab, progressScreen, savedFoods, fill, GEAR } from './phone.mjs';
+import { test, expect, setUpPhone, bodyPhone, tab, progressScreen, savedFoods, fill, audit, GEAR } from './phone.mjs';
 import { tickSet } from './train-page.mjs';
 import { bodyDay, emptyDay, learningDay } from './made-up-body.mjs';
 
@@ -15,51 +15,6 @@ const CUTOUT = 59;
 const cutout = page => page.evaluate(px => ['--safe-l', '--safe-r'].forEach(v => document.documentElement.style.setProperty(v, px + 'px')), CUTOUT);
 const columnsAt = width => (width < 700 ? 1 : width < 1040 ? 2 : 3);
 
-// What is wrong with the screen as it is now, inside `root`. `sizes`: also hold its text to the reading rules of the
-// new screens (Today, Foods, Train, Progress, Sets per muscle). The older screens behind them are only held to fit.
-const audit = (page, root, sizes) => page.evaluate(([root, sizes]) => {
-  const out = [], seen = el => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && el.getClientRects().length;
-  const name = el => `"${(el.textContent.trim() || el.ariaLabel || el.className).toString().slice(0, 40)}"`;
-  const box = document.querySelector(root), range = document.createRange();
-  const side = parseFloat(document.documentElement.style.getPropertyValue('--safe-l')) || 0; // set by cutout()
-  for (const el of box.querySelectorAll('*')) {
-    if (!seen(el) || el.matches('.sr')) continue; // .sr: the words only VoiceOver reads, which are never drawn
-    const s = getComputedStyle(el), r = el.getBoundingClientRect();
-    const words = [...el.childNodes].filter(n => n.nodeType === 3 && n.textContent.trim());
-    if (words.length && !el.closest('option')) {
-      // 16 and up, but 14 for units and chips, and 12 for tab names
-      const least = el.closest('nav button[data-t]') ? 12 : el.matches('.u,.u *,.k small,.chip,.badge') ? 14 : 16;
-      if (sizes && parseFloat(s.fontSize) < least) out.push(`${name(el)} is ${s.fontSize}`);
-      // every line of the text is on the screen, and inside the card, cell or button that holds it
-      const frame = el.closest('.card,.mc,.cell,.btn,.chip,.seg,.alert');
-      const f = frame && frame.getBoundingClientRect();
-      for (const word of words) {
-        range.selectNodeContents(word);
-        for (const t of range.getClientRects()) {
-          if (t.left < -0.5 || t.right > innerWidth + 0.5) out.push(`${name(el)} runs off the screen`);
-          if (f && (t.left < f.left - 0.5 || t.right > f.right + 0.5)) out.push(`${name(el)} runs out of its box`);
-        }
-      }
-    }
-    if (r.width && (r.left < -0.5 || r.right > innerWidth + 0.5)) out.push(`${name(el)} is wider than the screen`);
-    // Settings and the other one-column screens are centred, far from the sides
-    if (r.width && el.matches('#app *') && (r.left < side - 0.5 || r.right > innerWidth - side + 0.5)) out.push(`${name(el)} is under the camera cutout`);
-    // cut: more inside than shows. An input's own text scrolls, which is how an input works
-    if (!el.matches('input,textarea,select,svg *') && s.overflowX !== 'visible' && el.scrollWidth > el.clientWidth + 1) out.push(`${name(el)} is cut at the side`);
-    if (s.textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth) out.push(`${name(el)} ends in dots`);
-  }
-  // no card lies over another
-  const cards = [...box.querySelectorAll('.card,.mc,.cell')].filter(seen);
-  cards.forEach((a, i) => cards.slice(i + 1).forEach(b => {
-    if (a.contains(b) || b.contains(a)) return;
-    const x = a.getBoundingClientRect(), y = b.getBoundingClientRect();
-    if (Math.min(x.right, y.right) - Math.max(x.left, y.left) > 1 && Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top) > 1) out.push(`${name(a)} lies over ${name(b)}`);
-  }));
-  for (const el of [document.documentElement, ...document.querySelectorAll('.shb')]) {
-    if (el.scrollWidth > el.clientWidth) out.push(`scrolls sideways: ${el.scrollWidth} in ${el.clientWidth}`);
-  }
-  return out;
-}, [root, sizes]);
 const check = async (page, name, root = 'body') => expect.soft(await audit(page, root, true), name).toEqual([]);
 const fits = async (page, name, root = 'body') => expect.soft(await audit(page, root, false), name).toEqual([]);
 const shot = (page, name) => page.screenshot({ path: test.info().outputPath(name + '.png') });

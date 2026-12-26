@@ -856,7 +856,7 @@ body,#sheet.paper{background-image:radial-gradient(var(--graph-dot) 1.2px,transp
 /* Wide screens (docs/today-health.md, "iPad and the website"). Under 700 wide nothing here applies: the wrappers are
    not boxes there, and what only a wide screen shows is hidden. .broad marks a screen that uses the width; the others
    stay one column. 700 is two columns, 1040 three, and the website's tabs go across the top */
-.fhd,.fleft,.saved,.cright,.trmain,.trside{display:contents}
+.fhd,.fleft,.saved,.cright,.trmain,.trside,.pcols,.pright{display:contents}
 .reads h2.wideonly,nav .brand,nav .navend{display:none}
 @media (min-width:700px){
   /* a phone held sideways is this wide too: the sides stay clear of its camera cutout */
@@ -902,6 +902,13 @@ body,#sheet.paper{background-image:radial-gradient(var(--graph-dot) 1.2px,transp
   .pmain:not(:has(>#muscles))>#trends{grid-column:2;grid-row:1}
   .reads .card.mlist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:32px}
   .mlist>.mus:nth-child(2){border-top:0}
+
+  /* A page opened from Today (docs/today-pages.md): .pright beside everything else. 1096 is 1040 and the page edges */
+  #app:has(.pcols){max-width:1096px}
+  .pcols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(9,auto) 1fr;column-gap:20px;align-items:start}
+  .pcols>*{grid-column:1}
+  .pcols>.pright{display:block;grid-column:2;grid-row:1/-1}
+
   .rinfo span,.rbtns .btn{font-size:var(--f-text)} /* the rest bar lies over Train */
   /* Saved foods and a notice's buttons follow the reading rules too: 16, and 14 for units and chips */
   .saved .micro,.saved .row .nm small,.saved .seg button,.saved .btn.sm,.alert .btn.sm{font-size:var(--f-text)}
@@ -2978,6 +2985,8 @@ function trendTitle(m,pts){
   return (m==='lean'?'Lean mass':name)+(d===0?' is level over '+time:` is ${d<0?'down':'up'} ${amount} in ${time}`);
 }
 const chartWidth=()=>Math.min(520,window.innerWidth||390)-60; // the screen less the page edges and the card's padding and border
+/* the same on a page opened from Today: its cards have 16 of padding, and from 700 wide it has two columns (.pcols) */
+const pageChartWidth=()=>{const w=window.innerWidth||390;return w<700?chartWidth()-8:(Math.min(1040,w-56)-20)/2-36};
 function chart(){
   const m=ui.metric||'weight',M=METRICS[m],pts=weightSeries(m),unit=M[2]();
   if(pts.length<2)return `<div class="card ahead chartcard">${fig(1)}${chartTitle(M[0])}<div class="empty">${tor('asleep')}${m==='weight'?'Log weight on two or more days to see the trend.':'Needs two or more days with body fat from your scale.'+(inApp()?' It comes from Apple Health.':' Add fat= to the Health Shortcut (Settings → Apple Health).')}</div></div>`;
@@ -3923,6 +3932,9 @@ function vToday(){
 }
 /* a page opened from Today (docs/today-pages.md): the way back, the day and the page's name */
 const pageTop=(title,day,close,back='Today')=>`<div class="readytop pagetop"><button class="btn round" data-a="${close}" data-back aria-label="Back to ${back}">${chevron(-1)}</button><div><div class="micro">${niceDate(day)}</div><h1>${esc(title)}</h1></div></div>`;
+/* its cards in the iPhone's order, which stays the reading order. On a wide screen `right` is the second column, and `first`
+   and `last` stand under each other in the first. At most 9 cards there: the grid has a row for each */
+const pageCols=(first,right='',last='')=>`<div class="pcols broad">${first}${right?`<div class="pright">${right}</div>`:''}${last}</div>`;
 const pageName=card=>isReading(card.id)?NUMS[card.id][0]:card.id==='load'?'Load':card.id==='sleep'?'Sleep':card.name;
 const backName=()=>{const f=ui.card.from;return !f?'Today':f.ready?SCORE:pageName(f.card)}; // where the way back leads
 /* A health reading, Sleep, Load and a workout each have a page of their own.
@@ -4247,9 +4259,9 @@ function noReading(id,b,now,none){
 function vReading(k,from,fresh){
   const {id}=ui.card,b=bodyDays[k],data=bodyReadings[readingKey(id,k)],[name,icon]=NUMS[id];
   const head=pageTop(name,from,'cardClose',backName());
-  charts={};chartW=chartWidth()-8; // the card has 16 of padding
-  if(!b)return head+newsLine(rereadLine(bodyRead())||'Reading this day…');
-  if(!b.ok)return head+newsLine('This day could not be worked out. Unlock the phone, then tap Try again.','bodyAsk');
+  charts={};chartW=pageChartWidth();
+  if(!b)return head+pageCols(newsLine(rereadLine(bodyRead())||'Reading this day…'));
+  if(!b.ok)return head+pageCols(newsLine('This day could not be worked out. Unlock the phone, then tap Try again.','bodyAsk'));
   const n=b.numbers.find(x=>x.id===id)||{id},r=reading(n,fresh),has=data&&data.ok,{value}=r;
   // nothing on any day: the page is its first card
   const none=value==null&&r.usual==null&&(id==='weight'?!Object.keys(S.weights).length:has&&!data.week&&!data.month&&!data.half);
@@ -4262,13 +4274,14 @@ function vReading(k,from,fresh){
     value==null?noReading(id,b,fresh,none).map((t,i)=>`<p${i?'':' class="nm"'}><${i?'span':'b'}>${t}</${i?'span':'b'}></p>`).join(''):''}${
     value==null&&(id==='vo2max'||id==='weight')?'':`<p class="micro">${WHAT[id](fresh,n)}</p>`}${rest}${
     none&&id==='weight'?pageRow('Log weight',`data-a="weigh" data-k="${k}"`):''}</div>`;
-  if(none)return head+top;
+  if(none)return head+pageCols(top);
   if(b.updating){ // the last scores: no advice from them, and a chart only when it ends in the tile's own number
     const line=newsLine(rereadLine(b))+(b.nothing||!isNum(b.at)?'':rnote(`These are your last scores, from ${atWhen(b.at)}.`));
-    return head+top+line+(has&&(data.week||data.month)?normalCard(id,n,r,data,fresh)+trendCard(id,n,r,data,fresh):'');
+    const shown=has&&(data.week||data.month);
+    return head+pageCols(top+line+(shown?normalCard(id,n,r,data,fresh):''),shown?trendCard(id,n,r,data,fresh):'');
   }
-  if(!has)return head+top+(data?newsLine('These days could not be worked out. Unlock the phone, then tap Try again.','readingAsk'):newsLine('Working out these days…'));
-  return head+top+normalCard(id,n,r,data,fresh)+trendCard(id,n,r,data,fresh)+(r.usual==null?'':causeCard(id,k,b))+(r.usual==null&&value!=null&&!grows?'':doCard(id,r,data,b,fresh,k));
+  if(!has)return head+pageCols(top+(data?newsLine('These days could not be worked out. Unlock the phone, then tap Try again.','readingAsk'):newsLine('Working out these days…')));
+  return head+pageCols(top+normalCard(id,n,r,data,fresh),trendCard(id,n,r,data,fresh)+(r.usual==null?'':causeCard(id,k,b)),r.usual==null&&value!=null&&!grows?'':doCard(id,r,data,b,fresh,k));
 }
 /* The page behind the Load heart (docs/today-pages.md): the heart and the aim, the day's Load by the hour, what made
    it, why the aim is what it is, how it has moved and what to do. The number and the aim are Today's own. The app works
@@ -4429,20 +4442,20 @@ function loadDoCard(b,data){
 function vLoad(k,from,now){
   const b=bodyDays[k],data=bodyLoads[k];
   const head=pageTop('Load',from,'cardClose',ui.card.from?pageName(ui.card.from.card):'Today');
-  charts={};chartW=chartWidth()-8; // the card has 16 of padding
-  if(!b)return head+newsLine(rereadLine(bodyRead())||'Reading this day…');
-  if(!b.ok)return head+newsLine('This day could not be worked out. Unlock the phone, then tap Try again.','bodyAsk');
+  charts={};chartW=pageChartWidth();
+  if(!b)return head+pageCols(newsLine(rereadLine(bodyRead())||'Reading this day…'));
+  if(!b.ok)return head+pageCols(newsLine('This day could not be worked out. Unlock the phone, then tap Try again.','bodyAsk'));
   const has=data&&data.ok;
   const top=`<p class="ans whatis">Load is how hard your heart worked ${now?'today':'that day'}, 0 to ${LOAD_TOP}. Hard minutes count far more than easy ones, and lifting adds to it.</p>`
     +loadHero(b,has?data:null,now);
   if(b.updating){ // the last numbers: no advice from them
     const line=newsLine(rereadLine(b))+(b.nothing||!isNum(b.at)?'':rnote(`These are your last scores, from ${atWhen(b.at)}.`));
-    return head+top+line+(has?movedCard(data,now):'');
+    return head+pageCols(top+line,has?movedCard(data,now):'');
   }
-  if(!has)return head+top+(data?newsLine('These days could not be worked out. Unlock the phone, then tap Try again.','loadAsk'):newsLine('Working out these days…'));
-  const day=b.load==null||!data.line||data.line.length<2?'':rcard(now?'Today so far':'That day',dayTitle(k,b,data,now),loadDayChart(b,data,now))
-    +madeCard(k,b,data,now)+whyAimCard(b,data,now);
-  return head+top+day+movedCard(data,now)+(now?loadDoCard(b,data):'');
+  if(!has)return head+pageCols(top+(data?newsLine('These days could not be worked out. Unlock the phone, then tap Try again.','loadAsk'):newsLine('Working out these days…')));
+  const drawn=b.load!=null&&data.line&&data.line.length>1; // with no line there are no shares either, and no "Why the aim"
+  const day=drawn?rcard(now?'Today so far':'That day',dayTitle(k,b,data,now),loadDayChart(b,data,now))+madeCard(k,b,data,now):'';
+  return head+pageCols(top+day,(drawn?whyAimCard(b,data,now):'')+movedCard(data,now),now?loadDoCard(b,data):'');
 }
 /* The page behind a walk or a workout in My day (docs/today-pages.md, "A row of My day"): its Load against the usual
    of its name, the heart rate through it, what made the Load, the last three of the name and what to do. The row is
@@ -4585,35 +4598,35 @@ function againstUsual(d,load,said,noun){
 function vWorkout(k,from){
   const {w,name}=ui.card,b=bodyDays[k],back=ui.card.from?pageName(ui.card.from.card):'Today';
   const head=title=>pageTop(title,k,'cardClose',back);
-  charts={};chartW=chartWidth()-8; // the card has 16 of padding
-  if(!b)return head(name)+newsLine(rereadLine(bodyRead())||'Reading this day…');
-  if(!b.ok)return head(name)+newsLine('This day could not be worked out. Unlock the phone, then tap Try again.','bodyAsk');
+  charts={};chartW=pageChartWidth();
+  if(!b)return head(name)+pageCols(newsLine(rereadLine(bodyRead())||'Reading this day…'));
+  if(!b.ok)return head(name)+pageCols(newsLine('This day could not be worked out. Unlock the phone, then tap Try again.','bodyAsk'));
   const x=b.workouts.find(x=>workoutKey(b,x)===w); // none for 'done': ticked in Train and not in the readings yet
   const trainRow=(to)=>to?`data-a="openWorkout" data-b="${esc(to.b)}" data-c="${to.c}" data-d="${to.d}"`:'';
   const lifted=rows=>rcard('What you can do','See what you lifted.',rows);
   if(!x&&w==='done'){
     const t=todayWorkout(k);
-    return head(name)+workoutTop('lift','limeg',null,t?[`Done, ${plural(t.ticked,'set')}. Not read yet.`,'Its time and Load show once mTOR reads it from Apple Health.']:['This workout has no ticked sets any more.'])
-      +(t?lifted(pageRow('Open the sets in Train',t.open)):'');
+    return head(name)+pageCols(workoutTop('lift','limeg',null,t?[`Done, ${plural(t.ticked,'set')}. Not read yet.`,'Its time and Load show once mTOR reads it from Apple Health.']:['This workout has no ticked sets any more.'])
+      +(t?lifted(pageRow('Open the sets in Train',t.open)):''));
   }
-  if(!x)return head(name)+newsLine(b.updating?rereadLine(b):'This workout is no longer in Apple Health.');
+  if(!x)return head(name)+pageCols(newsLine(b.updating?rereadLine(b):'This workout is no longer in Apple Health.'));
   const mine=ours(x),title=workoutName(k,x),program=mine?trainedDay(k,x):null;
   const icon=workoutIcon(x),ground=mine?'limeg':'pinkt';
   // a program day's name is Sergio's own, and keeps its capitals
   const said=program?title:title.toLowerCase(),noun=/walk/i.test(x.name)?'walk':'workout',sets=trainRow(program);
   if(!workoutAsked(w)){ // sets with no workout around them: no time, so no Load
-    return head(title)+workoutTop(icon,ground,null,[plural(x.sets||0,'set'),'No workout was recorded around them, so there is no time and no Load.'])
-      +(sets?lifted(pageRow('Open the sets in Train',sets)):'');
+    return head(title)+pageCols(workoutTop(icon,ground,null,[plural(x.sets||0,'set'),'No workout was recorded around them, so there is no time and no Load.'])
+      +(sets?lifted(pageRow('Open the sets in Train',sets)):''));
   }
   const d=bodyWorkouts[k+'|'+w],whole=d&&d.ok&&!d.updating,kcal=mine?null:workoutKcal(k,b,x);
   const when=[span(x.start,x.end),mine&&x.sets&&plural(x.sets,'set'),plural(Math.round((x.end-x.start)/6e4),'minute'),kcal&&fmt(kcal)+' kcal'].filter(Boolean).join(', ');
   const load=x.load??null;
-  const top=head(title)+workoutTop(icon,ground,load,[when,load==null?againstUsual(null,null,said,noun):whole?againstUsual(d,load,said,noun):'']);
-  if(!d)return top+newsLine(rereadLine(bodyRead())||'Reading this workout…');
-  if(d.updating)return top+newsLine(rereadLine(b)||'Updating your readings after the update. Keep mTOR open.');
-  if(!d.ok)return top+newsLine('This workout could not be worked out. Unlock the phone, then tap Try again.','workoutAsk');
+  const top=workoutTop(icon,ground,load,[when,load==null?againstUsual(null,null,said,noun):whole?againstUsual(d,load,said,noun):'']);
+  if(!d)return head(title)+pageCols(top+newsLine(rereadLine(bodyRead())||'Reading this workout…'));
+  if(d.updating)return head(title)+pageCols(top+newsLine(rereadLine(b)||'Updating your readings after the update. Keep mTOR open.'));
+  if(!d.ok)return head(title)+pageCols(top+newsLine('This workout could not be worked out. Unlock the phone, then tap Try again.','workoutAsk'));
   const lifts=mine||/strength/i.test(x.name);
-  return top+heartCard(d,x,noun,lifts)+(d.load==null?'':workoutMadeCard(d)+lastCard(d,said))+workoutDo(k,b,x,d,{mine,noun,sets});
+  return head(title)+pageCols(top+heartCard(d,x,noun,lifts),d.load==null?'':workoutMadeCard(d)+lastCard(d,said),workoutDo(k,b,x,d,{mine,noun,sets}));
 }
 /* The Sleep page (docs/today-pages.md): what made the score as points that add up to it, the night, why that many
    hours were needed, how they have moved and what to do. The app works out the parts, the need and the titles from
@@ -4724,20 +4737,21 @@ function sleepHero(data,b,now){
 }
 function vSleep(k,from,fresh){
   const b=bodyDays[k],data=bodySleeps[k],head=pageTop('Sleep',from,'cardClose',backName());
-  charts={};chartW=chartWidth()-8;
-  if(!b)return head+newsLine(rereadLine(bodyRead())||'Reading this day…');
-  if(!b.ok)return head+newsLine('This day could not be worked out. Unlock the phone, then tap Try again.','bodyAsk');
+  charts={};chartW=pageChartWidth();
+  if(!b)return head+pageCols(newsLine(rereadLine(bodyRead())||'Reading this day…'));
+  if(!b.ok)return head+pageCols(newsLine('This day could not be worked out. Unlock the phone, then tap Try again.','bodyAsk'));
   const intro=`<p class="pintro">Sleep says how well ${fresh?'last':'that'} night covered what your body needed, 0 to 100.</p>`;
   // parts that are not of the number shown would not add up to it
-  const has=data&&data.ok&&(data.score??null)===(b.sleep??null),top=head+intro+sleepHero(has?data:null,b,fresh);
+  const has=data&&data.ok&&(data.score??null)===(b.sleep??null),top=intro+sleepHero(has?data:null,b,fresh);
+  const night=()=>data.parts?partsCard(data)+stagesCard(data,fresh):'',why=()=>(data.parts?needCard(data,fresh):'')+sleepTrend(data,fresh);
   if(b.updating){ // the last scores: no advice from them
     const line=newsLine(rereadLine(b))+(b.nothing||!isNum(b.at)?'':rnote(`These are your last scores, from ${atWhen(b.at)}.`));
-    return top+line+(has?(data.parts?partsCard(data)+stagesCard(data,fresh)+needCard(data,fresh):'')+sleepTrend(data,fresh):'');
+    return head+pageCols(top+line+(has?night():''),has?why():'');
   }
-  if(!has)return top+(data&&!data.ok?newsLine('This night could not be worked out. Unlock the phone, then tap Try again.','readingAsk'):newsLine('Working out this night…'));
+  if(!has)return head+pageCols(top+(data&&!data.ok?newsLine('This night could not be worked out. Unlock the phone, then tap Try again.','readingAsk'):newsLine('Working out this night…')));
   // no night in 6 months: the page is its first card
-  if(data.score==null&&!data.week)return top;
-  return top+(data.parts?partsCard(data)+stagesCard(data,fresh)+needCard(data,fresh):'')+sleepTrend(data,fresh)+sleepMoved(k,data,b)+sleepDo(data,b,fresh);
+  if(data.score==null&&!data.week)return head+pageCols(top);
+  return head+pageCols(top+night(),why()+sleepMoved(k,data,b),sleepDo(data,b,fresh));
 }
 /* Ready, opened: what made it, the day's Load range and tonight's bedtime */
 const BARS={hrv:{name:'Heart rate variability',half:30,step:10,show:v=>r0(v)+' ms',end:v=>String(v)},
@@ -4847,7 +4861,7 @@ function loadCard(k,b,now){
     ${brought||where?`<p class="note">${brought}${where}</p>`:''}</div>`;
 }
 function vReady(k,b,now){
-  chartW=chartWidth()-8; // the card has 16 of padding
+  chartW=pageChartWidth();
   liveShown='';
   const d=b.readyDiff,head=`<div class="readytop"><button class="btn round" data-a="readyClose" data-back aria-label="Back to ${ui.card?pageName(ui.card):'Today'}">${chevron(-1)}</button><div><div class="micro">${niceDate(k)}</div><h1>${SCORE}</h1></div></div>`;
   const said=b.learning?needsNights(b)
@@ -4861,7 +4875,7 @@ function vReady(k,b,now){
     b.parts.map(p=>whyBar(p,now)).join('')}${points?`<p class="note">The chips are points against a usual night, which scores ${b.usualNight}. ${SCORE}’s usual leans to recent nights, so it can differ from the usual on Today.</p>`:''}${
     b.parts.some(p=>p.daily)?`<p class="note">Your sleep has no steady heart rate, so resting heart rate is Apple’s value for the day.${now?' It can still change today.':''}</p>`:''}</div>`:'';
   const t=b.tonight,tonight=now&&t?`<div class="card bcard"><div class="micro">Tonight</div><h2>Asleep by ${clockMin(t.bed)}</h2><p class="note">For ${hmm(t.base)} of sleep before your usual ${clockMin(t.wake)}.${t.fromLoad>0?` Today’s Load adds ${plural(t.fromLoad,'minute')}.`:''}</p></div>`:'';
-  return head+`<p class="ans whatis">${SCORE} is how recovered your body is today, 0 to 100, named after the fuel cells run on.</p>`+hero+warningsHTML(b,now)+(now?liveCard(b):'')+weekCard(b)+why+loadCard(k,b,now)+tonight;
+  return head+pageCols(`<p class="ans whatis">${SCORE} is how recovered your body is today, 0 to 100, named after the fuel cells run on.</p>`+hero+warningsHTML(b,now)+(now?liveCard(b):''),weekCard(b)+why,loadCard(k,b,now)+tonight);
 }
 /* The week view of Body: a week, a month or 6 months of Ready and Load, and what helps or hurts. The app works all of
    it out (BodyWeek.swift and BodyHabits.swift in apple/FuelCore) and names the habits; this page only draws it */
@@ -6614,7 +6628,7 @@ checkCloud();
 offerSnapshot();addWaiting();sendPack();askHealth();writeHealth(true);askBody();
 if('ResizeObserver' in window)new ResizeObserver(()=>document.documentElement.style.setProperty('--bar',$('#bar').offsetHeight+'px')).observe($('#bar'));
 if('ResizeObserver' in window)new ResizeObserver(()=>document.documentElement.style.setProperty('--rest',$('#rest').offsetHeight+8+'px')).observe($('#rest'));
-if(window.addEventListener)window.addEventListener('resize',()=>{if(ui.tab==='progress'&&!ui.span&&chartWidth()!==chartW||ui.span&&chartWidth()-4!==chartW||ui.tab==='today'&&!ui.span&&(ui.ready||ui.card&&(isReading(ui.card.id)||['sleep','load','workout'].includes(ui.card.id)))&&chartWidth()-8!==chartW)render()}); // the chart is drawn at its real width
+if(window.addEventListener)window.addEventListener('resize',()=>{if(ui.tab==='progress'&&!ui.span&&chartWidth()!==chartW||ui.span&&chartWidth()-4!==chartW||ui.tab==='today'&&!ui.span&&(ui.ready||ui.card&&(isReading(ui.card.id)||['sleep','load','workout'].includes(ui.card.id)))&&pageChartWidth()!==chartW)render()}); // the chart is drawn at its real width
 (navigator.storage&&navigator.storage.persist?navigator.storage.persist().catch(()=>{}):Promise.resolve()).then(()=>updateKept).then(snapInfo);
 function offerSnapshot(){ // after the data opens: an empty phone, or one whose data was damaged, is offered a snapshot
   if(unopened)return;
