@@ -72,7 +72,7 @@ test('a resting heart rate that is Apple’s value for the day says so', async (
 test('a warning fits under the cell, and the 7 night trend is on Ready opened', async ({ context }) => {
   const warned = k => bodyDay(k, { trend: 'down', warnings: [{ id: 'wrist', diff: 0.8 }, { id: 'breathing', diff: 1.4 }] });
   const { page } = await openBody(context, warned);
-  await expect(page.locator('.bodywarn .alert')).toHaveText(['Last night your wrist temperature was 0.8 °C above your usual.', 'Last night your breathing rate was 1.4 a minute above your usual.']);
+  await expect(page.locator('.bodywarn .alert .at')).toHaveText(['Last night your wrist temperature was 0.8 °C above your usual.', 'Last night your breathing rate was 1.4 a minute above your usual.']);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: test.info().outputPath('warning.png') });
   await page.getByRole('button', { name: /Open ATP$/ }).click();

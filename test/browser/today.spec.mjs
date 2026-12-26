@@ -132,10 +132,10 @@ test('today’s aim is two lime marks on the heart, and there is none without a 
   // VoiceOver reads the words, and the screen has the short dash
   await expect(load.locator(':scope > span [aria-hidden]')).toHaveText('aim 6–8');
   await expect(load.locator(':scope > span .sr')).toHaveText('aim 6 to 8');
-  expect((await load.locator('.sr').boundingBox()).width).toBeLessThanOrEqual(1);
+  expect((await load.locator(':scope > span .sr').boundingBox()).width).toBeLessThanOrEqual(1);
   await phone.answer({ ...morning(TODAY), loadFrom: undefined, loadTo: undefined });
   await expect(load.locator('.aim')).toHaveCount(0);
-  await expect(load).toHaveText(/1\.2\s*Load$/);
+  await expect(load).toHaveText(/1\.2\s*Load\. Open Load$/);
 });
 
 test('Start workout opens that day on Train, and after one set it reads Continue workout', async ({ context }) => {

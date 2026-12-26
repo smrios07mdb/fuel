@@ -1,0 +1,238 @@
+// The pages opened from Today (docs/today-pages.md, build task 1) in WebKit, as the iPhone app runs them: the arrows,
+// one shell with the way back, and the same place on Today after it. All data here is made up.
+import { readFileSync } from 'node:fs';
+import { test, expect, bodyPhone, tab } from './phone.mjs';
+import { bodyDay, emptyDay } from './made-up-body.mjs';
+
+const TODAY = '2030-01-15', DATE = 'Tue, Jan 15';
+const PROGRAM = readFileSync(new URL('made-up-program.json', import.meta.url), 'utf8');
+const ALL = ['hrv', 'resting', 'breathing', 'onTime', 'steps', 'burn', 'wrist', 'vo2max', 'weight', 'asleep'];
+// every reading shown, and both notices
+const full = k => bodyDay(k, { warnings: [{ id: 'wrist', diff: 0.9 }, { id: 'breathing', diff: 1.4 }] });
+
+const title = page => page.getByRole('heading', { level: 1 });
+const cell = page => page.locator('.cell');
+const back = page => page.getByRole('button', { name: 'Back to Today' });
+const todayTab = page => page.locator('nav button[data-t="today"]');
+const place = page => page.evaluate(() => Math.round(scrollY));
+const sideways = page => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+const shot = (page, name, fullPage = true) => page.screenshot({ path: test.info().outputPath(name + '.png'), fullPage });
+
+async function openToday(context, { day = full, rows = ALL, health } = {}) {
+  await context.addInitScript(rows => localStorage.setItem('fuel.body.rows', JSON.stringify(rows)), rows);
+  const phone = await bodyPhone(context, { health });
+  const { page } = phone;
+  // the iPhone's own size: resized after the load, WebKit would miss a tap on the tab bar below a short page (phone.mjs)
+  await page.evaluate(text => { addProgram(readProgram(text)); document.querySelector('#toast').classList.remove('on'); render(); }, PROGRAM);
+  if (day) await phone.answer(day(TODAY));
+  await page.evaluate(() => document.fonts.ready);
+  return phone;
+}
+
+// A finger that goes down at x and lifts dx points to the right and dy points down.
+const swipe = (page, x, dx, dy = 0) => page.evaluate(([x, dx, dy]) => {
+  const el = document.querySelector('#app');
+  const fire = (type, clientX, clientY) => {
+    const touch = { identifier: 1, target: el, clientX, clientY };
+    const event = new Event(type, { bubbles: true });
+    Object.defineProperties(event, { touches: { value: type === 'touchend' ? [] : [touch] }, changedTouches: { value: [touch] } });
+    el.dispatchEvent(event);
+  };
+  fire('touchstart', x, 300);
+  fire('touchend', x + dx, 300 + dy);
+}, [x, dx, dy]);
+
+// Each card: how to find it, the name of its page and what the page holds under it.
+const reading = (id, name, number) => ({ what: name + ' tile', find: page => page.locator(`.mc[data-id="${id}"]`), name, number });
+const CARDS = [
+  { what: 'Sleep drawing', find: page => cell(page).locator('.ccol').nth(0), name: 'Sleep', number: '84 of 100' },
+  { what: 'Load drawing', find: page => cell(page).locator('.ccol').nth(2), name: 'Load', number: '12.6 of 21' },
+  { what: 'wrist notice', find: page => page.locator('button.alert[data-id="wrist"]'), name: 'Wrist temperature', number: '34.6 °C' },
+  { what: 'breathing notice', find: page => page.locator('button.alert[data-id="breathing"]'), name: 'Breathing rate', number: '14.1 a minute' },
+  { what: 'Sleep row', find: page => page.locator('#myday .row').nth(0), name: 'Sleep', number: '84 of 100' },
+  { what: 'walk row', find: page => page.locator('#myday .row').nth(1), name: 'Walk', number: '3.4 Load' },
+  { what: 'mTOR workout row', find: page => page.locator('#myday .row').nth(2), name: 'Strength training', number: '11.2 Load' },
+  reading('hrv', 'Heart rate variability', '62 ms'),
+  reading('resting', 'Resting heart rate', '51 bpm'),
+  reading('breathing', 'Breathing rate', '14.1 a minute'),
+  reading('onTime', 'Sleep on time', '78 %'),
+  reading('steps', 'Steps', '8,420 so far'),
+  reading('burn', 'Burn', '2,710 kcal'),
+  reading('wrist', 'Wrist temperature', '34.6 °C'),
+  reading('vo2max', 'VO2 max', '46.2 ml/kg/min'),
+  reading('weight', 'Weight', '179.9 lb'),
+  { what: 'Hours of sleep tile', find: page => page.locator('.mc').nth(9), name: 'Sleep', number: '84 of 100' },
+];
+
+// Scrolls Today so that the card is in the middle of the screen, or as near as the page lets it, and taps it.
+async function openFrom(page, card) {
+  await card.evaluate(el => el.scrollIntoView({ block: 'center' }));
+  const at = await place(page);
+  await card.click();
+  return at;
+}
+
+test('every card on Today opens its page, and the way back returns to the same place', async ({ context }) => {
+  test.setTimeout(90_000);
+  const { page } = await openToday(context);
+  await expect(page.locator('.mc')).toHaveCount(10);
+  const places = [];
+  for (const { what, find, name, number } of CARDS) {
+    const card = find(page);
+    await expect(card.locator('svg.go, svg.chev'), what).toHaveCount(1);
+    const box = await card.boundingBox();
+    expect(Math.min(box.width, box.height), what).toBeGreaterThanOrEqual(44);
+    await expect(card, what).toHaveAccessibleName(new RegExp(`Open ${name}$`));
+    const at = await openFrom(page, card);
+    places.push(at);
+    await expect(title(page), what).toHaveText(name);
+    await expect(page.locator('.pagetop .micro'), what).toHaveText(DATE);
+    await expect(page.locator('.pnum p'), what).toHaveText(number);
+    await expect(todayTab(page), what).toHaveClass('on');
+    await expect(page.locator('nav'), what).toBeVisible();
+    expect(await place(page), what).toBe(0);
+    expect(await sideways(page), what).toBeLessThanOrEqual(0);
+    await back(page).click();
+    await expect(cell(page), what).toBeVisible();
+    expect(await place(page), what).toBe(at);
+  }
+  // the places tested are not all the top
+  expect(new Set(places).size).toBeGreaterThan(4);
+});
+
+test('ATP and the week view go back to the same place too', async ({ context }) => {
+  const { page } = await openToday(context);
+  for (const [what, card, name] of [
+    ['ATP drawing', cell(page).locator('.ccol').nth(1), 'ATP'],
+    ['How ATP is worked out', page.locator('.tlinks [data-a="readyOpen"]'), 'ATP'],
+    ['This week', page.locator('.tlinks [data-a="bodyWeekOpen"]'), 'This week'],
+  ]) {
+    await expect(card.locator('svg.go, svg.chev'), what).toHaveCount(1);
+    const at = await openFrom(page, card);
+    await expect(title(page), what).toHaveText(name);
+    await back(page).click();
+    await expect(cell(page), what).toBeVisible();
+    expect(await place(page), what).toBe(at);
+  }
+});
+
+test('a swipe from the left edge goes back, and no other swipe does', async ({ context }) => {
+  const { page } = await openToday(context);
+  for (const [card, name] of [
+    [page.locator('.mc[data-id="steps"]'), 'Steps'],
+    [page.locator('.tlinks [data-a="readyOpen"]'), 'ATP'],
+    [page.locator('.tlinks [data-a="bodyWeekOpen"]'), 'This week'],
+  ]) {
+    const at = await openFrom(page, card);
+    await swipe(page, 120, 200); // from the middle
+    await swipe(page, 8, 40); // too short
+    await swipe(page, 8, 90, 120); // more down than across
+    await swipe(page, 8, -90); // the wrong way
+    await expect(title(page)).toHaveText(name);
+    await swipe(page, 8, 90);
+    await expect(cell(page)).toBeVisible();
+    expect(await place(page)).toBe(at);
+  }
+  // on Today itself it does nothing
+  await swipe(page, 8, 90);
+  await expect(title(page)).toHaveText('Today');
+});
+
+test('a card sinks into its shadow under a finger', async ({ context }) => {
+  const { page } = await openToday(context);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const held = async (target, check) => {
+    await target.evaluate(el => el.scrollIntoView({ block: 'center' }));
+    const box = await target.boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await check();
+    await page.mouse.move(2, 2);
+    await page.mouse.up();
+  };
+  const tile = page.locator('.mc[data-id="hrv"]');
+  await held(tile, async () => {
+    await expect(tile).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 3, 3)');
+    await expect(tile).toHaveCSS('box-shadow', /1px 1px 0px 0px$/);
+    await expect(tile).toHaveCSS('background-color', 'rgb(241, 234, 255)');
+    await shot(page, 'pressed-tile', false);
+  });
+  const row = page.locator('#myday .row').nth(1);
+  await held(row, () => expect(row).toHaveCSS('background-color', 'rgb(241, 234, 255)'));
+  const sleep = cell(page).locator('.ccol').nth(0);
+  await held(sleep, () => expect(sleep).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 3, 3)'));
+  // with Reduce Motion nothing moves by itself, pressed or opened
+  await tile.click();
+  expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+});
+
+test('a page opens for the day shown on Today', async ({ context }) => {
+  const phone = await openToday(context);
+  const { page } = phone;
+  await page.getByRole('button', { name: 'Previous day' }).click();
+  await phone.answer(bodyDay('2030-01-14', { sleep: 61 }));
+  await cell(page).locator('.ccol').nth(0).click();
+  await expect(page.locator('.pagetop .micro')).toHaveText('Mon, Jan 14');
+  await expect(page.locator('.pnum p')).toHaveText('61 of 100');
+  await back(page).click();
+  await expect(title(page)).toHaveText('Jan 14');
+  // the Today tab goes to today's Today
+  await page.locator('.mc[data-id="steps"]').click();
+  await tab(page, 'Today');
+  await expect(title(page)).toHaveText('Today');
+});
+
+test('a card with two dashes keeps its arrow, and its page shows two dashes', async ({ context }) => {
+  const { page } = await openToday(context, { day: emptyDay });
+  await expect(page.locator('.mc svg.go')).toHaveCount(10);
+  await expect(cell(page).locator('.ccol svg.go')).toHaveCount(2); // with nothing worked out there is no ATP to open
+  await page.locator('.mc[data-id="hrv"]').click();
+  await expect(title(page)).toHaveText('Heart rate variability');
+  await expect(page.locator('.pnum p')).toHaveText('––');
+});
+
+test('before Apple Health is connected, nothing on Today opens a page', async ({ context }) => {
+  const { page } = await openToday(context, { health: false, day: null });
+  await expect(page.locator('#app svg.go, [data-a="cardOpen"]')).toHaveCount(0);
+});
+
+// The tiles and the drawings, as drawn: the arrow in the corner, beside the name, and no word broken in two.
+test('the arrows sit where they are drawn, and no tile breaks a word', async ({ context }) => {
+  const { page } = await openToday(context);
+  for (const [width, height] of [[360, 780], [375, 667], [390, 844], [430, 932], [744, 1133], [1133, 744]]) {
+    await page.setViewportSize({ width, height });
+    const broken = await page.locator('.mc .t > span:last-child').evaluateAll(all => all.flatMap(span => {
+      const text = span.firstChild, words = [...text.textContent.matchAll(/\S+/g)];
+      return words.filter(w => {
+        const range = document.createRange();
+        range.setStart(text, w.index); range.setEnd(text, w.index + w[0].length);
+        return range.getClientRects().length > 1;
+      }).map(w => w[0]);
+    }));
+    // "temperature" is 100 px and its tile was too narrow for it at these widths before the arrows came
+    expect(broken, `${width} wide`).toEqual([360, 375, 390, 1133].includes(width) ? ['temperature'] : []);
+    for (const tile of await page.locator('.mc').all()) {
+      const [card, go] = [await tile.boundingBox(), await tile.locator('svg.go').boundingBox()];
+      expect(card.x + card.width - go.x - go.width).toBeCloseTo(width < 390 ? 8 : 12, 0);
+      expect(go.y - card.y).toBeCloseTo(16, 0);
+      // no letter runs into the arrow: its line starts 4 px into the arrow's own box
+      const under = await tile.locator('.t > span:last-child').evaluate((span, go) => {
+        const range = document.createRange(); range.selectNodeContents(span);
+        return [...range.getClientRects()].filter(r => r.bottom > go.y + 2 && r.top < go.y + go.height - 2 && r.right > go.x + 4).map(r => r.right);
+      }, go);
+      expect(under, `${await tile.textContent()} at ${width}`).toEqual([]);
+    }
+    // a notice's arrow is at its right end, as a row's is
+    for (const notice of await page.locator('button.alert').all()) {
+      const [card, arrow] = [await notice.boundingBox(), await notice.locator('svg.chev').boundingBox()];
+      expect(card.x + card.width - arrow.x - arrow.width).toBeCloseTo(14, 0);
+    }
+    for (const column of await cell(page).locator('.ccol b').all()) expect((await column.boundingBox()).height).toBeLessThan(24);
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+    await shot(page, `today-${width}`);
+  }
+  // the pictures for the pull request: Today as drawn, and a page
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('.mc[data-id="hrv"]').click();
+  await shot(page, 'page-hrv', false);
+});

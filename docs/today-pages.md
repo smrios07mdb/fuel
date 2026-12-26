@@ -1,6 +1,6 @@
 # The page behind each card on Today
 
-This is a design, not a build. Nothing here is in the app yet. Sergio asked for it on Dec 24, 2026, with a screenshot of Today: "we will have to do several of these screens with fable to make them all clickable." Building starts after his yes, as the tasks at the end of this file.
+This is the design. Only task 1 of "Proposed build tasks" is built ("Task 1, as built" below). Sergio asked for it on Dec 24, 2026, with a screenshot of Today: "we will have to do several of these screens with fable to make them all clickable." Building starts after his yes, as the tasks at the end of this file.
 
 Every number, meal and workout in the pictures is made up. The made-up day is Tuesday, Jan 15, at 2:10 PM: a walk in the morning, Push day done at 1:10 PM, an easy day before it.
 
@@ -46,6 +46,14 @@ Seven things open something today and six do not. After this design every one of
 - **The way back** is the round button at the top left, as on ATP today, or a swipe from the left edge. The tab bar stays, with Today lit. Back returns to the same place on Today, not to its top.
 - A page opens for the day that was on Today. The date stands above the page's name.
 - VoiceOver says the tile as before and adds "Open" with the page's name.
+
+### Task 1, as built
+
+Each new card has its arrow and opens a page that so far holds the day, its name and its number. ATP and "This week" also return to the same place on Today. On made-up data:
+
+![Today as drawn and as built](today-pages/built/today-arrows.png)
+
+![A tile under a finger, and a page not yet built](today-pages/built/tap-and-back.png)
 
 ## One page for every health tile
 

@@ -79,7 +79,7 @@ There are no circles any more: each score is a piece of a cell, and the next thr
 - The aim is the "Load to aim for" range in `docs/body.md`. The heart marks it in lime, and the words "aim 11.5–14.5" stand under it, with a short dash as in the widgets, because "aim 11.5 to 14.5" nearly reaches the edge of the card. An aim from nothing reads "aim 0–10.5", not "aim under 10.5". With under 7 days of Load there is no mark and no aim line. The dash comes with the heart.
 - All three drawings are 96 wide on Today, on one line, in a row 104 high.
 - The second line under each: hours slept, the ATP word (Go, Ease off, Rest), the aim.
-- VoiceOver says the same words as before, "to" in the aim included, and a tap does what it did on the circle.
+- VoiceOver says the same words as before, "to" in the aim included. Each drawing now opens a page, and VoiceOver adds "Open" with its name (`today-pages.md`).
 
 As built, on made-up data:
 

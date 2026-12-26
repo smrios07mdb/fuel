@@ -4836,8 +4836,8 @@ test('Today shows the three drawings, one message with one button, My day and si
   const name = firstDay(app), seen = words(app.screen());
   assert.match(seen, /^Today [A-Z][a-z]{2}, [A-Z][a-z]{2} \d+/);
   assert.deepEqual(drawings(app), [['84%', '84'], ['12.6', '12.6']], 'what VoiceOver says, and what is drawn');
-  assert.match(seen, new RegExp(`Sleep 7:42 h ATP Go Load aim 11\\.5–14\\.5 aim 11\\.5 to 14\\.5 ATP is 72\\. ${name} fits\\. That is 9 above your usual\\. Start workout`));
-  assert.match(seen, new RegExp(`My day Sleep 11:05 PM to 6:47 AM 7:42 h Walk 7:30 to 8:05 AM 3\\.4 Load Strength training 18 sets, 70 minutes 11\\.2 Load ${name} Planned, \\d+ sets Not done yet Health today Edit`));
+  assert.match(seen, new RegExp(`Sleep 7:42 h \\. Open Sleep ATP Go Load aim 11\\.5–14\\.5 aim 11\\.5 to 14\\.5 \\. Open Load ATP is 72\\. ${name} fits\\. That is 9 above your usual\\. Start workout`));
+  assert.match(seen, new RegExp(`My day Sleep 11:05 PM to 6:47 AM 7:42 h \\. Open Sleep Walk 7:30 to 8:05 AM 3\\.4 Load \\. Open Walk Strength training 18 sets, 70 minutes 11\\.2 Load \\. Open Strength training ${name} Planned, \\d+ sets Not done yet Health today Edit`));
   assert.match(seen, new RegExp('This week Day by day How ATP is worked out$'));
   assert.doesNotMatch(seen, /kcal left|protein left|Test stew|Breakfast|Lunch/);
   assert.equal(app.screen().match(/class="btn pri/g).length, 1);
@@ -4947,16 +4947,62 @@ test('the ATP icon is Tor with a mouth and no number, on the link on Today', asy
   assert.doesNotMatch(link, /<text/);
 });
 
+// docs/today-pages.md, task 1: every card on Today opens a page, which so far holds its name and its number
+const shellOf = app => words(app.screen());
+const doors = app => [...app.screen().matchAll(/data-a="cardOpen" data-id="(\w+)"/g)].map(m => m[1]);
+
+test('every card on Today opens a page with the day, its name and its number, and the way back', async () => {
+  const { app, k } = await openBody();
+  assert.deepEqual(doors(app), ['sleep', 'load', 'sleep', 'workout', 'workout', 'hrv', 'resting', 'breathing', 'onTime', 'steps', 'burn']);
+  const day = app.run(`niceDate('${k}')`);
+  for (const [id, says] of [['sleep', 'Sleep 84 of 100'], ['load', 'Load 12.6 of 21'], ['hrv', 'Heart rate variability 62 ms'],
+    ['resting', 'Resting heart rate 51 bpm'], ['breathing', 'Breathing rate 14.1 a minute'], ['onTime', 'Sleep on time 78 %'],
+    ['steps', 'Steps 8,420 so far'], ['burn', 'Burn 2,710 kcal'], ['wrist', 'Wrist temperature 34.6 °C'], ['vo2max', 'VO2 max 46.2 ml/kg/min'],
+    ['weight', 'Weight 179.9 lb']]) {
+    await app.tap('cardOpen', { id });
+    assert.equal(shellOf(app), `${day} ${says}`, id);
+    assert.match(app.screen(), /data-a="cardClose" data-back aria-label="Back to Today"/);
+    await app.tap('cardClose');
+    assert.match(app.screen(), /class="cell"/);
+  }
+  const walk = app.screen().match(/data-id="workout" data-w="([^"]+)" data-name="Walk"/)[1];
+  await app.tap('cardOpen', { id: 'workout', w: walk, name: 'Walk' });
+  assert.equal(shellOf(app), `${day} Walk 3.4 Load`);
+  // the Today tab leaves the page too
+  await app.tap('tab', { t: 'today' });
+  assert.match(app.screen(), /class="cell"/);
+});
+
+test('a card with two dashes still opens, and before Apple Health is connected nothing does', async () => {
+  const { app } = await openBody(emptyDay);
+  assert.deepEqual(doors(app), ['sleep', 'load', 'hrv', 'resting', 'breathing', 'onTime', 'steps', 'burn']);
+  await app.tap('cardOpen', { id: 'hrv' });
+  assert.match(shellOf(app), /Heart rate variability ––$/);
+  app.run(`localStorage.removeItem(HEALTH_ON);render()`);
+  assert.deepEqual(doors(app), []);
+  assert.doesNotMatch(app.screen(), /class="go"|class="mc"/);
+});
+
+test('the notice of a reading far from usual opens that reading, and only on Today', async () => {
+  const far = k => bodyDay(k, { warnings: [{ id: 'wrist', diff: 0.9 }, { id: 'breathing', diff: -1.4 }] });
+  const { app } = await openBody(far);
+  const notices = [...app.screen().matchAll(/<button class="alert" data-a="cardOpen" data-id="(\w+)">([\s\S]*?)<\/button>/g)];
+  assert.deepEqual(notices.map(m => m[1]), ['wrist', 'breathing']);
+  assert.match(words(notices[0][2]), /wrist temperature was 0\.9 °C above your usual\. Open Wrist temperature$/);
+  await app.tap('readyOpen');
+  assert.match(app.screen(), /class="status bodywarn"><div class="alert">/);
+});
+
 test('each reading is a cell with its unit and a chip that says how far it is from the usual', async () => {
   const { app } = await openBody();
-  const cells = app.screen().split('class="cells"')[1].split('This week')[0].split('<div class="mc">').slice(1);
+  const cells = app.screen().split('class="cells"')[1].split('This week')[0].split(/<button class="mc"[^>]*>/).slice(1);
   assert.deepEqual(cells.map(c => words(c.replace(/<div class="card">[\s\S]*/, ''))), [
-    'Heart rate variability 62 ms 4 above usual',
-    'Resting heart rate 51 bpm 1 below usual',
-    'Breathing rate 14.1 a minute Same as usual',
-    'Sleep on time 78 % 3 below usual',
-    'Steps 8,420 so far 680 below usual',
-    'Burn 2,710 kcal 70 above usual',
+    'Heart rate variability 62 ms 4 above usual . Open Heart rate variability',
+    'Resting heart rate 51 bpm 1 below usual . Open Resting heart rate',
+    'Breathing rate 14.1 a minute Same as usual . Open Breathing rate',
+    'Sleep on time 78 % 3 below usual . Open Sleep on time',
+    'Steps 8,420 so far 680 below usual . Open Steps',
+    'Burn 2,710 kcal 70 above usual . Open Burn',
   ]);
   assert.deepEqual(cells.map(c => c.match(/<span class="chip ?(\w*)">/)[1]), ['lime', 'lime', '', 'sun', 'sun', '']);
   // an arrow says which way, except when it is the same
@@ -5070,7 +5116,7 @@ test('with no readings yet, Today stays and says to wear the watch', async () =>
   const seen = words(app.screen());
   assert.match(seen, /^Today .*No readings yet today\. Wear your watch to bed and through the day\./);
   assert.deepEqual(drawings(app), [['––', '--'], ['––', '--']]);
-  assert.match(seen, /Sleep – ATP – Load No readings yet today\..* Start workout My day .* Planned, \d+ sets Not done yet Health today Edit Heart rate variability ––/);
+  assert.match(seen, /Sleep – \. Open Sleep ATP – Load \. Open Load No readings yet today\..* Start workout My day .* Planned, \d+ sets Not done yet Health today Edit Heart rate variability –– \. Open Heart rate variability/);
   assert.doesNotMatch(app.screen().split('class="cells"')[1].split('This week')[0], /class="chip/);
   assert.doesNotMatch(app.screen(), /ATP is worked out|data-a="readyOpen"/);
   assert.equal(app.run('ui.tab'), 'today');
@@ -5805,7 +5851,7 @@ test('the heart fills to the Load, marks the aim in lime and turns red over it, 
 });
 
 // What the line under Load shows, and what VoiceOver reads there.
-const aimLine = app => [...app.screen().matchAll(/<b>Load<\/b><span>(?:<span aria-hidden="true">([^<]*)<\/span><span class="sr">([^<]*)<\/span>)?<\/span>/g)]
+const aimLine = app => [...app.screen().matchAll(/<b>Load(?:<svg class="go"[\s\S]*?<\/svg>)?<\/b><span>(?:<span aria-hidden="true">([^<]*)<\/span><span class="sr">([^<]*)<\/span>)?<\/span>/g)]
   .map(m => [m[1] ?? '', m[2] ?? ''])[0];
 
 test('under Load the aim has a short dash, one from nothing starts at 0, and VoiceOver keeps its words', async () => {
