@@ -4211,7 +4211,7 @@ function madeCard(k,b,data,now){
   const pct=n=>n?n+'%':'under 1%';
   const row=(ground,name,n)=>rsum(`<i class="sw ${ground}"></i>${name}`,pct(n));
   const alone=list.filter(w=>w.load!=null).slice(0,2).map(w=>`${esc(inWords(k,w))} alone is ${one(w.load)}`);
-  const note=alone.length?`Shares of the day’s effort. Loads do not add up: ${alone.join(' and ')}, because each extra hard minute moves the number less.`:'Shares of the day’s effort.';
+  const note=alone.length?`Shares of the day’s effort. Loads do not add up: ${alone.join(' and ')}. Each extra hard minute moves the number less.`:'Shares of the day’s effort.';
   return rcard(kicker,title,`<div class="stage" aria-hidden="true">${parts.filter(x=>x.w.share).map(x=>`<i class="${x.ground}" style="width:${x.w.share}%"></i>`).join('')}</div>`
     +`<div class="shares">${parts.map(x=>row(x.ground,`${named(x.w)}, ${plural(x.w.minutes,'minute')}`,x.w.share)).join('')}${row('','The rest of the day',rest)}</div>`
     +rnote(note));

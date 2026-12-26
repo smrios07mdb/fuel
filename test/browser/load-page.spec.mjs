@@ -47,8 +47,9 @@ async function open(context, { day = loadDay(TODAY), reply = bodyLoad(TODAY, day
 }
 async function fits(page) {
   expect(await small(page)).toEqual([]);
-  for (const width of [390, 360]) {
-    await page.setViewportSize({ width, height: 844 });
+  // the iPhone, a narrow one, and the iPad mini upright and sideways
+  for (const [width, height] of [[390, 844], [360, 740], [744, 1133], [1133, 744]]) {
+    await page.setViewportSize({ width, height });
     await expect.poll(() => sideways(page)).toBeLessThanOrEqual(0);
   }
 }
