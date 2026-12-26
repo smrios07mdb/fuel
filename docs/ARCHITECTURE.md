@@ -1,6 +1,107 @@
 # Architecture
 
-Where things are: `CLAUDE.md` has the commands, `docs/watch-sync.md` how the iPhone and the watch trade data, `docs/body.md` the scores and the readings.
+mTOR is Sergio's app for food, weight, training and recovery. It has no account and no server of its own. Commands are in `CLAUDE.md`.
+
+It runs three ways:
+
+- **Web page:** `index.html`, served by GitHub Pages. No build step.
+- **iPhone app:** the same `index.html` in a web view. Swift adds files, Apple Health, iCloud Drive, widgets and the watch link. Today (Sleep, ATP and Load) is only here.
+- **Watch app:** Swift. It logs food, weight and sets, also with the phone away. It shows the scores and has watch face parts.
+
+The web page and the iPhone app do not sync. A backup file moves data between them. Shared Swift is in `apple/FuelCore`.
+
+## Parts
+
+```
+   USDA food search
+          ^  search words out, foods back
+          |
+   index.html: screens, food and training rules
+     in Safari: from GitHub Pages, data in browser storage
+     in the iPhone app: reaches Swift through apple/Phone/bridge.js
+          |
+          v
+   iPhone app (Swift) <---> Apple Health
+     |  fuel.json    \----> iCloud Drive (daily backup file)
+     |
+     |  pack: answers, phone to watch
+     |  entries: what was done, watch to phone
+     v
+   Watch app <------------> Apple Health
+```
+
+## One copy of the rules
+
+Food and training rules exist once, in the page. The watch is sent answers: totals, targets, saved meals and each set to do. That is the **pack** (`makePack`). The watch sends **entries** back, and the page adds them (`addEntries`). On its own the watch only adds what still waits to the pack's numbers. It never works out progression.
+
+The body scores are different. Swift works out Sleep, ATP and Load from Apple Health (`docs/body.md`), and the watch moves ATP through the day.
+
+## Where data lives
+
+| Place | Holds | Backed up by |
+| --- | --- | --- |
+| Web: browser storage, key `fuel.v1` | all data | snapshots, a backup file saved by hand |
+| iPhone: `fuel.json` | all data | `fuel.previous.json`, snapshots, iCloud copy, backup file, the iPhone's own backup |
+| Snapshots, in browser or app | whole copies | nothing: gone with the app or Safari data |
+| iPhone: `inbox.json` | entries not yet added | the watch keeps them until confirmed |
+| iPhone: `Body`, `Apple`, `ATP` folders | scores, readings, typed Apple scores | nothing: left out of the iPhone's backup |
+| Watch: `pack.json` | the last pack | the phone makes a new one |
+| Watch: `entries.json` | entries made on the watch | the phone, once it confirms them |
+
+- `fuel.previous.json` is the last readable data before the latest change. No screen reads it.
+- Snapshots: the last 7 days used, 3 from before an erase, import or restore, and on the web 5 from before an update.
+- The iCloud copy is made at the first save of a day. It keeps 14, plus one a month for 6 months.
+- Apple scores typed on the watch are in the phone's `Apple` folder and nowhere else.
+
+## Outside
+
+- The only internet service the code calls is the USDA food search (`usdaSearch`). It sends the search words and the USDA key.
+- Apple Health: the iPhone reads it and writes food, typed weights and workouts. The watch reads it and writes its workouts.
+- Also leaving or arriving: iOS uploads the iCloud copy, and the web page downloads its own files.
+
+## Publish, install, go back
+
+| Part | How it goes out | How to go back |
+| --- | --- | --- |
+| Web | merge to main, tests pass, `publish.yml` | GitHub Actions, "Way back", tag `before-version-N` |
+| Apps by TestFlight | merge that changes `apple/`, `index.html` or `fonts/`, `testflight.yml` | TestFlight, "Previous Builds" |
+| Apps from the Mac | `bash apple/install.sh` | check out an earlier commit, run it again |
+
+Back up first: older code may not read newer data. `README.md` has the steps.
+
+## How it fails
+
+| What goes wrong | What Sergio sees |
+| --- | --- |
+| A save fails | a bar: "Not saved. Your last change is only on this screen." |
+| Saved data is damaged | a bar: "Your saved data could not be read. It has been kept." |
+| The data will not open, or is newer than the app | the screen "mTOR did not open" |
+| USDA cannot be reached | a message under the search |
+| The iCloud copy fails | the reason, on the Backup screen |
+| The phone cannot add a watch entry | it waits, listed on Backup under "From your watch" |
+| The watch app is older than the phone's | "Update mTOR on your watch" |
+| A widget has no score for today | "Open mTOR" |
+| Tests fail on main | nothing is published; the run on GitHub is red |
+| A finished app crashes in the TestFlight check | nothing is sent |
+| An app is too old | it stops opening: 90 days by TestFlight, a year from the Mac |
+
+## Food data, as stored
+
+Food values are per 100 g. Weights are kg. Dates are `yyyy-mm-dd`.
+
+```
+foods:   [{id, name, kcal, p, c, f, serving: {label, g} or null, src, recipe?}]
+meals:   [{id, name, items: [{foodId, g}]}]           saved meals
+days:    [{id, name, entries}]                        saved whole days
+log:     {date: {entries, complete, skip?, train?}}
+entry:   {id, slot, foodId, name, g, kcal, p, c, f, group, at, amt?, from?}
+weights: {date: kg}
+targets: {kcal, p, c, f, mode, pp, pc, pf, goal, goalKg, trainOn?, trainKcal?}
+```
+
+A logged entry has its own numbers, for the grams eaten. Editing a food changes past entries only if Sergio chooses that. `seed` in `index.html` lists the rest of the data.
+
+More: [training data and the backup file](training-data.md) · [phone and watch](watch-sync.md) · [the look](look.md) · [scores and readings](body.md).
 
 ## Health
 

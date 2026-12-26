@@ -4,6 +4,9 @@ public actor ReadTurns {
     private struct Update {
         let id: Int
         let task: Task<Void, any Error>
+        var started = false
+        /// New readings came after it started, so it may have read past them.
+        var again = false
     }
 
     /// The update under way or waiting for its turn. One that was stopped is no longer here.
@@ -27,10 +30,13 @@ public actor ReadTurns {
         return await task.value
     }
 
-    /// Brings the body records up to date. Asked for again meanwhile, it is the same run. Throws `CancellationError`
-    /// when it was stopped.
-    public func body(_ run: @escaping @Sendable () async throws -> Void) async throws {
-        if let update { return try await update.task.value }
+    /// Brings the body records up to date. Asked for again meanwhile, it is the same run. With `newReadings` after it
+    /// started, that run goes round once more. Throws `CancellationError` when it was stopped.
+    public func body(newReadings: Bool = false, _ run: @escaping @Sendable () async throws -> Void) async throws {
+        if let current = update {
+            if newReadings, current.started { update?.again = true }
+            return try await current.task.value
+        }
         let before = line
         ids += 1
         let id = ids
@@ -38,7 +44,14 @@ public actor ReadTurns {
             defer { if update?.id == id { update = nil } }
             await before?.value
             try Task.checkCancellation()
-            try await run()
+            // A stopped update is no longer `update`, and goes no more rounds.
+            repeat {
+                if update?.id == id {
+                    update?.started = true
+                    update?.again = false
+                }
+                try await run()
+            } while update?.id == id && update?.again == true
         }
         update = Update(id: id, task: task)
         line = Task { _ = await task.result }

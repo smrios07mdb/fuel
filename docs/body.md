@@ -186,7 +186,7 @@ The aim is a number close to Whoop's strain, on the same 0 to 21. Sergio chose t
 
 ## Where the readings are kept
 
-`HealthReader.swift` reads them, after each Apple Health read of the page and by itself in the background (see "When it reads"). `BodyDays.swift` in FuelCore makes one record a day, and `BodyStore.swift` keeps them on the phone in `Body/`, beside `fuel.json`, one file a month.
+`HealthReader.swift` reads them, after each Apple Health read of the page and by itself (see "When it reads"). `BodyDays.swift` in FuelCore makes one record a day, and `BodyStore.swift` keeps them on the phone in `Body/`, beside `fuel.json`, one file a month.
 
 - They stay out of `fuel.json`. They are a copy of what Apple Health holds, and a heart rate for each minute would make every save and backup of the log far larger. The folder is also left out of the phone's backup. A lost file is read again from Health.
 - The first read takes the last three to four months first, which is what today's scores need, and shows them. Then it goes back to the oldest reading, a month at a time, newest first. A month that cannot be read stops only the older ones. Later reads start 7 days before the last read.
@@ -211,14 +211,15 @@ Once Apple Health is connected, Sergio never has to tap a button for it. "Read n
 | Read | When | What comes in |
 | --- | --- | --- |
 | The page's | mTOR is opened, or comes back to the front | Weight, body fat, lean mass, burn and workouts. Then the body readings |
-| In the background | Apple Health has new steps or sleep, once an hour at most | The body readings only |
+| By itself | Apple Health has new steps or sleep: as they come while mTOR is open, and once an hour at most while it is closed | The body readings only |
 
 - Apple Health wakes the app, also when iOS has closed it (`HKObserverQuery` with background delivery, in `BodyReads.swift`). It needs an entitlement and no new permission. It starts after the first read that worked, and again at each launch. An empty file `health-connected` beside `fuel.json` says so.
 - iOS decides when, and does not promise a time or a read each day. It gives about half a minute. It does not wake an app that was swiped away until it is opened again. Developers report that Low Power Mode, or Background App Refresh switched off, can stop the wakes too.
 - Health and the files are closed while the phone is locked. Then nothing is read, nothing kept is changed, and no error shows. It tries again at the next unlock if the app is still running, else at the next wake, else at the next open. The app tells Health it is done every time: after three wakes with no answer, Health stops waking it.
-- One read at a time (`ReadTurns.swift`). Updates of the body readings asked for together are one. The page's read stops one under way and goes first, because someone is looking at it, and the update then goes on from the last month that was saved.
+- One read at a time (`ReadTurns.swift`). Updates of the body readings asked for together are one. New steps or sleep that come while one is under way make it go round once more, so none are read past. The page's read stops one under way and goes first, because someone is looking at it, and the update then goes on from the last month that was saved.
 - The page alone decides how weight, burn and workouts are merged, and it does not run in the background. So they come in at the next open, with no tap. That rule is not copied into Swift.
 - Scores worked out in the background reach the watch at once only if iOS kept the app in memory. If not, they go with the next open.
+- The open screen asks for its scores again after each read, and after entries from the watch are added and saved, because Load counts their sets. That is Today, the ATP line or chart on Progress, and the 30 days on Settings, Apple Health.
 - Settings, Apple Health says when it last read, the page's or the background's, whichever is later. While older days are still being read, it says which month it has gone back to.
 
 ## What Today is given
@@ -265,6 +266,33 @@ Once Apple Health is connected, Sergio never has to tap a button for it. "Read n
 - A set counts once, for the main muscle of its exercise. Muscles are put together as legs, chest, back, shoulders, arms and core. When it was the same group each time, the line names it.
 - Two habits that fell on the same days, or on opposite ones, both show, and the lower one says which of the two it was and that either could be the reason.
 - With no line to show, it names the habit that needs the fewest more days, and how many on each side.
+
+## What a reading's page is given
+
+`BodyReading.swift` in FuelCore works out the page behind one health tile (`docs/today-pages.md`): the tile itself, the normal range, the marks of a week, a month and 6 months, and a title for each. The page asks with `bodyReading(id, day)` and is answered at `window.fuelBodyReading`. No page draws it yet.
+
+- **The number, usual and chip are the tile's**, from the same code, so the two cannot differ. A usual needs 7 nights, or 2 readings for VO2 max and weight. Until then the page is told how many earlier ones are in.
+- **After an update**, while the readings are read again, the page follows the tiles: it shows the tile Today shows, with the day it is from, and says an update is under way. The normal range, the marks and the lines under them come only when the old records give that very tile.
+- **The normal range** is the middle half of the values the usual is the mean of. For wrist temperature it is within 0.5 °C of the usual, where Today never shows a notice. VO2 max and weight have none.
+- **Marks.** A week and a month have one a day, and 6 months 26 means of 7 days, each of 3 days or more. VO2 max has no week, and its 6 months are 6 calendar months. Weight has no marks. A day with no reading is a gap, never zero. With nothing in 6 months there are no marks at all.
+- **Resting heart rate** shows either the values from sleep or Apple's for the day, whichever today's tile is set against, never both.
+- **Steps and burn.** The chart, the normal range and the lines under it are of full days. Today is marked "so far" and is in no mean and no title. The tile's usual stays the one by the same time of day.
+- **The last 7 days** are set against the usual. For sleep on time, whose number is already those 7, it is last night. **The last 30 days** are set against the 30 before.
+
+**The title** of each span is the first of these that fits:
+
+| Finding | Rule | Spans |
+| --- | --- | --- |
+| Nothing to say | No reading in the span. VO2 max then says how far it went from the first mark to the last | All |
+| Too few for a mean | There are readings, and no 7 days with 3 of them | 6 months |
+| No usual yet | How many nights are in. With more than 7 marks, that too few of the last 30 days have a reading | All |
+| No reading today | The day shown has none, and how many of the six before do | Week |
+| Under your usual | Steps only: on how many days it was. With a gap, of the days with a reading | All |
+| Up or down | The means of the first and the last third, each 3 marks or more, are half the normal range or more apart | Month, 6 months |
+| The highest | Burn only, which has no good side | All |
+| Level | No mark is outside the normal range | All |
+| Back to your usual | A mark was outside the range and on the bad side of the usual, and the last one is on its good side. Not for breathing or wrist temperature, which are good near it | Week |
+| Furthest off | The highest or the lowest mark outside the range, whichever is further from the usual. The usual is a mean, so it can lie outside the range | All |
 
 ## Apple's score beside ours
 
