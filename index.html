@@ -550,7 +550,9 @@ button.ccol:active{transform:translate(3px,3px)}
 .rline{margin:8px 0 0;line-height:1.4}
 .rsum{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:2px solid var(--violet-tint);line-height:1.35}
 .rsum b{text-align:right}
+.wbar~.rsum b{white-space:nowrap}
 .rsum:last-child{padding-bottom:0}
+.bcard h2+.rsum{margin-top:10px}
 .bcard .seg{margin-top:10px}
 .bcard .legend{margin-top:8px}
 .bcard .legend+.rbar{margin-top:6px}
@@ -559,6 +561,19 @@ button.ccol:active{transform:translate(3px,3px)}
 .legend i.uline{width:18px;height:2px;border:0;background:var(--muted)}
 .legend i.band{background:var(--pink-tint)}
 .legend i.dashed{border-style:dashed}
+.legend i.steady{background:var(--pink-tint)}
+/* a workout's page: minutes by effort as one bar and its rows, and heart rate with steady and hard as bands */
+.wbar{display:flex;height:22px;margin:10px 0;border:var(--line);border-radius:var(--r-pill);background:var(--card);overflow:hidden}
+.wbar i{display:block;border-right:var(--line)}
+.wbar i:last-child{border-right:0}
+.sw{display:inline-block;width:18px;height:12px;margin-right:8px;border:var(--line);border-radius:4px}
+.sw.easy,.wbar .easy{background:var(--card)}
+.sw.steady,.wbar .steady{background:var(--pink-tint)}
+.sw.hard,.wbar .hard{background:var(--pink)}
+.sw.gap,.wbar .gap{background:var(--locked);border-style:dashed}
+.hrchart rect.steady{fill:var(--pink-tint);stroke:none}
+.hrchart rect.hard{fill:var(--pink);stroke:none}
+.hrchart circle{fill:var(--ink)}
 /* its chart: a line for a reading of a night, bars for steps and burn */
 .rchart{margin-top:12px}
 .rchart svg{overflow:visible}
@@ -3474,7 +3489,7 @@ function askBody(){
   if(!hasToday()||!healthOn()||unopened)return;
   const k=bodyKey();
   try{window.fuelHealth.body(k)}catch(e){bodyArrived(JSON.stringify({ok:false,k}))}
-  askReading(); // and what the open page draws of it
+  askReading();askWorkout(); // and what the open page draws of it
 }
 const askBodyTab=()=>ui.span?askBodyWeek():askBody(); // whichever of its screens is open
 function askProgress(){ // the ATP line's figures, or the ATP chart when that is open
@@ -3488,6 +3503,7 @@ function bodyArrived(reply){
   let r=null;try{r=JSON.parse(reply)}catch(e){}
   if(!r||!isDay(r.k))return;
   bodyDays[r.k]=r.ok&&Array.isArray(r.numbers)&&Array.isArray(r.workouts)&&Array.isArray(r.parts)?r:{ok:false,k:r.k};
+  workoutRead(r.k);
   if(ui.tab==='today'&&r.k===bodyKey())showAdded();
 }
 /* Tor, the ATP score, in a box of 56 as the round watch face part draws it (`tor` in docs/tor-everywhere/source/gen.py).
@@ -3724,16 +3740,17 @@ function cellCard(b,k,workout){
     m.sub?`<p class="csub">${esc(m.sub)}</p>`:''}${button}</div></div>`;
 }
 /* the program day whose sets were ticked on day k, those of this workout first */
-function trainedName(k,w){
+function trainedDay(k,w){
   let hit=null;
-  for(const b of Object.values(blocks()))for(const x of b.sets){
+  for(const[id,b]of Object.entries(blocks()))for(const x of b.sets){
     if(!x.done||x.date!==k||!b.program.cycles[x.cycle])continue;
     const day=trDay(b,x.cycle,x.day);if(!day)continue;
     const inside=!!(x.at&&w.start&&x.at>=w.start&&x.at<=w.end),at=x.at||0;
-    if(!hit||inside>hit.inside||(inside===hit.inside&&at>=hit.at))hit={name:day.name,inside,at};
+    if(!hit||inside>hit.inside||(inside===hit.inside&&at>=hit.at))hit={name:day.name,b:id,c:x.cycle,d:x.day,inside,at};
   }
-  return hit&&hit.name;
+  return hit;
 }
+const trainedName=(k,w)=>(trainedDay(k,w)||{}).name; // BodyWorkout.swift picks the same one, so a change is made in both
 const ours=w=>!!(w.fuel||w.sets); // done in mTOR
 const workoutName=(k,w)=>(ours(w)&&trainedName(k,w))||(w.name==='Walking'?'Walk':w.name);
 const workoutKey=(b,w)=>w.start?w.start+'|'+w.name:'#'+b.workouts.indexOf(w); // which workout a page is about
@@ -3842,31 +3859,21 @@ function vToday(){
 /* a page opened from Today (docs/today-pages.md): the way back, the day and the page's name */
 const pageTop=(title,day,close,back='Today')=>`<div class="readytop pagetop"><button class="btn round" data-a="${close}" data-back aria-label="Back to ${back}">${chevron(-1)}</button><div><div class="micro">${niceDate(day)}</div><h1>${esc(title)}</h1></div></div>`;
 const pageName=card=>isReading(card.id)?NUMS[card.id][0]:card.id==='load'?'Load':card.id==='sleep'?'Sleep':card.name;
-/* A health reading has a page of its own. The other cards have their name and their number until theirs is built.
+/* A health reading has a page of its own, and so has a workout. Sleep and Load have their name and number until theirs is built.
    k: the day on Today. from: the day the scores are of, which is one before it while an update has the readings read
    again. b: that day, or null */
 function vCard(k,from,b,fresh){
-  const {id,w,name}=ui.card;
+  const {id}=ui.card;
   if(isReading(id))return vReading(k,from,fresh);
-  let title=name,day=from,icon='',value=null,unit='';
+  if(id==='workout')return vWorkout(k,from); // My day's rows are the day on Today's
+  let title='Sleep',icon=ficon('sleep','pinkt'),value=null,unit='';
   if(id==='sleep'){
-    title='Sleep';icon=ficon('sleep','pinkt');
     if(b&&b.sleep!=null){value=r0(b.sleep);unit='of 100'}
-  }else if(id==='load'){
-    title='Load';
+  }else{
+    title='Load';icon='';
     if(b&&b.load!=null){value=one(b.load);unit='of '+LOAD_TOP}
-  }else if(id==='workout'){
-    day=k; // My day's rows are the day on Today's
-    if(w==='done'){ // ticked in Train, and not in the readings yet
-      const t=todayWorkout(k);icon=ficon('lift','limeg');
-      if(t){value=t.ticked;unit=t.ticked===1?'set':'sets'}
-    }else{
-      const x=b&&b.workouts.find(x=>workoutKey(b,x)===w);
-      if(x){title=workoutName(k,x);icon=ficon(ours(x)||/strength|core/i.test(x.name)?'lift':/walk|hik/i.test(x.name)?'walk':'cardio',ours(x)?'limeg':'pinkt')}
-      if(x&&x.load!=null){value=one(x.load);unit='Load'}
-    }
   }
-  return pageTop(title,day,'cardClose',ui.card.from?pageName(ui.card.from.card):'Today')+`<div class="card bcard pnum">${icon}<p><b>${value??NONE}</b>${value==null?'':` <span class="u">${unit}</span>`}</p></div>`;
+  return pageTop(title,from,'cardClose',ui.card.from?pageName(ui.card.from.card):'Today')+`<div class="card bcard pnum">${icon}<p><b>${value??NONE}</b>${value==null?'':` <span class="u">${unit}</span>`}</p></div>`;
 }
 /* A health reading's page (docs/today-pages.md): what it is now, whether that is normal, how it has moved and what to
    do. The number and the chip are the tile's own. The app works out the usual, the range, the marks and their titles
@@ -4086,6 +4093,177 @@ function vReading(k,from,fresh){
   }
   if(!has)return head+top+(data?newsLine('These days could not be worked out. Unlock the phone, then tap Try again.','readingAsk'):newsLine('Working out these days…'));
   return head+top+normalCard(id,n,r,data,fresh)+trendCard(id,n,r,data,fresh)+(r.usual==null&&value!=null?'':doCard(id,r,data,b,fresh,k));
+}
+/* The page behind a walk or a workout in My day (docs/today-pages.md, "A row of My day"): its Load against the usual
+   of its name, the heart rate through it, what made the Load, the last three of the name and what to do. The row is
+   Today's own. The app works out the minutes, the usual and the earlier ones (BodyWorkout.swift in apple/FuelCore), and
+   this page draws them and picks the words, which must match the minutes */
+let bodyWorkouts={}; // the answers by day and workout
+/* when it began and its name in Health, or null for one with no time: there is nothing to ask of it */
+function workoutAsked(w){const i=w?w.indexOf('|'):-1,start=i>0?+w.slice(0,i):0;return start>0?{start,name:w.slice(i+1)}:null}
+/* a row opened before its workout was read is that workout's once it has come in */
+function workoutRead(k){
+  const c=ui.card,b=bodyDays[k];if(!c||c.id!=='workout'||c.w!=='done'||k!==bodyKey()||!b.ok)return;
+  const x=b.workouts.find(x=>ours(x)&&workoutName(k,x)===c.name);
+  if(x){c.w=workoutKey(b,x);askWorkout()}
+}
+function askWorkout(){
+  if(!ui.card||ui.card.id!=='workout'||!hasToday()||!healthOn()||unopened||!window.fuelHealth.bodyWorkout)return;
+  const q=workoutAsked(ui.card.w),k=bodyKey();if(!q)return;
+  try{window.fuelHealth.bodyWorkout(k,q.start,q.name)}catch(e){workoutArrived(JSON.stringify({ok:false,k,...q}))}
+}
+function workoutArrived(reply){
+  let r=null;try{r=JSON.parse(reply)}catch(e){}
+  if(!r||!isDay(r.k)||!isNum(r.start)||!isStr(r.name))return;
+  const w=r.start+'|'+r.name,whole=r.ok&&(r.updating||Array.isArray(r.last));
+  bodyWorkouts[r.k+'|'+w]=whole?r:{ok:false,k:r.k,start:r.start,name:r.name};
+  if(ui.tab==='today'&&ui.card&&ui.card.w===w&&r.k===bodyKey())showAdded();
+}
+/* kcal, for another app's workout only: Apple Health's, as the page read it. The two lists are matched by the order of
+   the day's workouts of that name, and only when both have as many */
+function workoutKcal(k,b,w){
+  const theirs=b.workouts.filter(x=>x.name===w.name&&!x.fuel&&x.start).sort((x,y)=>x.start-y.start),read=(S.workouts[k]||[]).filter(x=>x.name===w.name);
+  const one=theirs.length===read.length&&read[theirs.indexOf(w)];
+  return one&&isNum(one.kcal)&&one.kcal>0?one.kcal:null;
+}
+const wsum=(cls,name,value)=>rsum(`<i class="sw ${cls}"></i>${name}`,value);
+const minSaid=n=>n+' min';
+/* heart rate through it, a mark a minute, with steady and hard as bands. A minute with none leaves a gap */
+function heartChart(d,x){
+  const W=chartW,H=150,T=10,B=H-30,beats=d.beats,n=beats.length,known=beats.filter(v=>v!=null);
+  const lo=Math.floor(Math.min(d.steadyFrom-25,Math.min(...known)-5)/10)*10,hi=Math.ceil(Math.max(d.hardFrom+25,d.top+5)/10)*10;
+  const px=i=>n>1?i/(n-1)*W:W/2,y=v=>B-(v-lo)/(hi-lo)*(B-T),p=v=>v.toFixed(1);
+  const runs=beats.reduce((list,v,i)=>{if(v==null)return list;const run=list[list.length-1];if(run&&run[run.length-1]===i-1)run.push(i);else list.push([i]);return list},[]);
+  const band=(cls,from,to)=>`<rect class="${cls}" x="0" y="${p(y(to))}" width="${W}" height="${p(y(from)-y(to))}"/>`;
+  const line=runs.map(run=>run.length>1?`<polyline points="${run.map(i=>p(px(i))+','+p(y(beats[i]))).join(' ')}"/>`
+    :`<circle cx="${p(px(run[0]))}" cy="${p(y(beats[run[0]]))}" r="2.500"/>`).join('');
+  const[from,to]=[clockOf(new Date(x.start)),clockOf(new Date(x.end))];
+  const says=`Heart rate from ${span(x.start,x.end)}. Mean ${r0(d.mean)} bpm, top ${r0(d.top)}. ${minutesSaid(d)}.`;
+  return `<div class="chart rchart hrchart"><svg role="img" aria-label="${says}" viewBox="0 0 ${W} ${H}">${
+    band('steady',d.steadyFrom,d.hardFrom)+band('hard',d.hardFrom,hi)}${line}<path class="base" d="M0 ${B}H${W}"/><text x="0" y="${H-6}">${
+    from.slice(-2)===to.slice(-2)?from.slice(0,-3):from}</text><text x="${W}" y="${H-6}" text-anchor="end">${to}</text></svg></div>
+    <div class="legend" aria-hidden="true"><span><i class="steady"></i>steady</span><span><i></i>hard</span></div>`;
+}
+const minutesSaid=d=>`${plural(d.easy,'minute')} easy, ${d.steady} steady, ${d.hard} hard`;
+/* what the minutes were, most of them first: a title that claims no more than they show */
+function mostly(d){
+  const list=[['easy',d.easy],['steady',d.steady],['hard',d.hard]].filter(x=>x[1]).sort((a,b)=>b[1]-a[1]);
+  return list[0][1]*2>d.covered?'Mostly '+list[0][0]:`Part ${list[0][0]}, part ${list[1][0]}`;
+}
+/* noun: "walk" or "workout". A lift can also be without a Load for having no length to go by */
+function heartCard(d,x,noun,lifts){
+  const card=(title,line)=>rcard('Heart rate',title,line?`<p class="rline">${line}</p>`:'');
+  if(d.load==null&&!d.covered)return lifts?card('No heart rate and no effort score.','Its length cannot be trusted either, so there is nothing to work its Load out from.')
+    :card('No heart rate and no effort score.','So there is nothing to work its Load out from.');
+  if(!d.covered)return card(`No heart rate for this ${noun}.`,'The watch may have been off.');
+  if(d.effort!=null)return card('Too little heart rate to draw.',`It covers ${d.covered} of the ${plural(d.minutes,'minute')}. The watch may have been off.`);
+  return rcard('Heart rate',`${mostly(d)}: mean ${r0(d.mean)} bpm, top ${r0(d.top)}.`,heartChart(d,x));
+}
+/* the title of "What made it" when heart rate set the Load: which minutes did */
+function madeBy(d){
+  const free=d.easy?' Easy ones count nothing.':'';
+  if(d.lifting){
+    if(!d.covered)return 'Lifting made it: there is no heart rate to add.';
+    if(!d.steady&&!d.hard)return 'Lifting made it. Every minute of heart rate was too easy to count.';
+    if(d.load>d.heartLoad)return `Heart rate gave ${one(d.heartLoad)}. Lifting added the rest, because heart rate undercounts lifting.`;
+  }
+  if(!d.steady&&!d.hard)return 'Every minute was easy, and easy minutes count nothing.';
+  if(!d.hard)return 'Steady minutes made all of it.'+free;
+  if(!d.steady)return 'Hard minutes made all of it.'+free;
+  return d.hardPoints>d.steadyPoints?`Hard minutes made most of it${d.hard<d.steady?', though there were fewer of them':''}.`:'Steady minutes made most of it.';
+}
+/* what made its Load, and whether that came from heart rate or from the effort score */
+function madeCard(d){
+  if(d.load==null)return '';
+  const kicker=`What made ${one(d.load)}`,lifted=`${d.liftingPoints} points for each minute of lifting`;
+  if(d.effort!=null)return rcard(kicker,d.lifting?'Its effort score and the lifting did.':'Its effort score did.',
+    `<p class="rline">${d.estimated?'Apple’s estimate, ':''}${r0(d.effort)} of 10, for all ${plural(d.minutes,'minute')}${d.lifting?`, plus ${lifted}`:''}.</p>`);
+  if(!d.covered)return d.lifting?rcard(kicker,madeBy(d),rnote(`Load came from lifting time alone, ${d.liftingPoints} points a minute.`)):'';
+  const gap=d.minutes-d.covered,parts=[['easy',d.easy],['steady',d.steady],['hard',d.hard],['gap',gap]].filter(x=>x[1]>0);
+  const bar=`<div class="wbar" aria-hidden="true">${parts.map(([c,n])=>`<i class="${c}" style="width:${r1(n/d.minutes*100)}%"></i>`).join('')}</div>`;
+  const rows=wsum('easy',d.lifting?'Easy, no heart rate points':'Easy, counts nothing',minSaid(d.easy))
+    +wsum('steady',!d.lifting&&!d.hard&&d.steady?'Steady, all of the Load':'Steady',minSaid(d.steady))
+    +wsum('hard',d.hard?'Hard, counts the most':'Hard',minSaid(d.hard))+(gap>0?wsum('gap','No heart rate',minSaid(gap)):'');
+  const from=`Load came from heart rate, which covered ${gap>0?`${d.covered} of the`:'all'} ${plural(d.minutes,'minute')}${d.lifting?`, plus ${lifted}`:''}.`;
+  return rcard(kicker,madeBy(d),bar+rows+rnote(from));
+}
+/* the last of its name. said: the name as it goes in a sentence */
+function lastCard(d,said){
+  const list=d.last,n=list.length,old=[...list].reverse().map(x=>x.load),far=Math.max(...old)-Math.min(...old);
+  const rising=old.every((v,i)=>!i||v>old[i-1]),falling=old.every((v,i)=>!i||v<old[i-1]);
+  const kicker=['Before this one','The one before','The last two','The last three'][n]||'The last ones';
+  const title=!n?`No earlier ${said} with a Load in the last ${d.lastDays} days.`:n===1?`Only one earlier ${said} so far.`
+    :r1(far)<=1?'About the same each time.':n===2?`The later one was ${rising?'higher':'lower'}.`:rising?'Rising each time.':falling?'Falling each time.':'They differ from time to time.';
+  return rcard(kicker,esc(title),list.map(x=>rsum(niceDate(x.k),one(x.load)+' Load')).join(''));
+}
+/* the day's Load against its aim, unless it is the very number at the top */
+function dayLoadLine(b,now,shown){
+  if(b.load==null||one(b.load)===shown)return '';
+  const whose=now?'Today’s Load is':'That day’s Load was',load=+one(b.load);
+  if(b.loadTo==null)return `${whose} ${one(b.load)}.`;
+  const aim=b.loadFrom>0?`${b.loadFrom} to ${b.loadTo}`:`under ${b.loadTo}`,side=load<b.loadFrom?'under':load>b.loadTo?'over':'inside';
+  return `${whose} ${one(b.load)}, ${side} ${now?'your':'its'} aim of ${aim}.`;
+}
+/* what you can do. sets: the attributes that open its sets in Train, or '' */
+function workoutDo(k,b,x,d,{mine,noun,sets}){
+  const now=k===today(),row=sets?pageRow('Open the sets in Train',sets):'';
+  const card=(title,line,note)=>rcard('What you can do',title,(line?`<p class="rline">${line}</p>`:'')+row+rnote(note));
+  const note=dayLoadLine(b,now,x.load==null?'':one(x.load));
+  if(d.load==null)return card('Give it an effort score.',`Set one in Apple’s Fitness app. mTOR then gives the ${noun} a Load.`);
+  if(mine){
+    const short=now?foodShort(k):null;
+    if(!short)return card('See what you lifted.','',note);
+    if(short.protein>0)return card('Food is what is left.',`You have ${fmt(short.protein)} g of protein to go today.`,note);
+    if(short.kcal>0)return card('Food is what is left.',`You have ${fmt(short.kcal)} kcal to go today.`,note);
+    return card('Food is done for today.','',note);
+  }
+  if(d.effort!=null)return card('Nothing to change.',`Wear your watch on the ${noun}, so heart rate can set its Load.`,note);
+  return card('Nothing to change.',noun==='walk'&&d.covered===d.minutes&&!d.hard?'A walk with no hard minutes fits every day, also on Rest.':'',note);
+}
+/* the top of the page: the Load, when it was and how it compares */
+function workoutTop(icon,ground,load,lines){
+  return `<div class="card bcard rnow"><div class="pnum">${bicon(icon,ground)}<p><b>${load==null?NONE:one(load)}</b> <span class="u">Load</span></p></div>${
+    lines.filter(Boolean).map(t=>`<p>${t}</p>`).join('')}</div>`;
+}
+/* how its Load compares with the usual of its name */
+function againstUsual(d,load,said,noun){
+  if(load==null)return `No Load for this ${noun}. That is not zero.`;
+  if(d.usual==null)return `A usual ${esc(said)} takes ${d.usualNeeded} earlier ones in ${d.usualDays} days. ${d.usualCount} ${d.usualCount===1?'is':'are'} in.`;
+  const off=r1(+one(load)-d.usual);
+  return off?`${one(Math.abs(off))} ${off>0?'above':'under'} your usual ${esc(said)}, ${one(d.usual)}.`:`The same as your usual ${esc(said)}, ${one(d.usual)}.`;
+}
+function vWorkout(k,from){
+  const {w,name}=ui.card,b=bodyDays[k],back=ui.card.from?pageName(ui.card.from.card):'Today';
+  const head=title=>pageTop(title,k,'cardClose',back);
+  charts={};chartW=chartWidth()-8; // the card has 16 of padding
+  if(!b)return head(name)+newsLine(rereadLine(bodyRead())||'Reading this day…');
+  if(!b.ok)return head(name)+newsLine('This day could not be worked out. Unlock the phone, then tap Try again.','bodyAsk');
+  const x=b.workouts.find(x=>workoutKey(b,x)===w); // none for 'done': ticked in Train and not in the readings yet
+  const trainRow=(to)=>to?`data-a="openWorkout" data-b="${esc(to.b)}" data-c="${to.c}" data-d="${to.d}"`:'';
+  const lifted=rows=>rcard('What you can do','See what you lifted.',rows);
+  if(!x&&w==='done'){
+    const t=todayWorkout(k);
+    return head(name)+workoutTop('lift','limeg',null,t?[`Done, ${plural(t.ticked,'set')}. Not read yet.`,'Its time and Load show once mTOR reads it from Apple Health.']:['This workout has no ticked sets any more.'])
+      +(t?lifted(pageRow('Open the sets in Train',t.open)):'');
+  }
+  if(!x)return head(name)+newsLine(b.updating?rereadLine(b):'This workout is no longer in Apple Health.');
+  const mine=ours(x),title=workoutName(k,x),program=mine?trainedDay(k,x):null;
+  const icon=mine||/strength|core/i.test(x.name)?'lift':/walk|hik/i.test(x.name)?'walk':'cardio',ground=mine?'limeg':'pinkt';
+  // a program day's name is Sergio's own, and keeps its capitals
+  const said=program?title:title.toLowerCase(),noun=/walk/i.test(x.name)?'walk':'workout',sets=trainRow(program);
+  if(!workoutAsked(w)){ // sets with no workout around them: no time, so no Load
+    return head(title)+workoutTop(icon,ground,null,[plural(x.sets||0,'set'),'No workout was recorded around them, so there is no time and no Load.'])
+      +(sets?lifted(pageRow('Open the sets in Train',sets)):'');
+  }
+  const d=bodyWorkouts[k+'|'+w],whole=d&&d.ok&&!d.updating,kcal=mine?null:workoutKcal(k,b,x);
+  const when=[span(x.start,x.end),mine&&x.sets&&plural(x.sets,'set'),plural(Math.round((x.end-x.start)/6e4),'minute'),kcal&&fmt(kcal)+' kcal'].filter(Boolean).join(', ');
+  const load=x.load??null;
+  const top=head(title)+workoutTop(icon,ground,load,[when,load==null?againstUsual(null,null,said,noun):whole?againstUsual(d,load,said,noun):'']);
+  if(!d)return top+newsLine(rereadLine(bodyRead())||'Reading this workout…');
+  if(d.updating)return top+newsLine(rereadLine(b)||'Updating your readings after the update. Keep mTOR open.');
+  if(!d.ok)return top+newsLine('This workout could not be worked out. Unlock the phone, then tap Try again.','workoutAsk');
+  const lifts=mine||/strength/i.test(x.name);
+  return top+heartCard(d,x,noun,lifts)+(d.load==null?'':madeCard(d)+lastCard(d,said))+workoutDo(k,b,x,d,{mine,noun,sets});
 }
 /* Ready, opened: what made it, the day's Load range and tonight's bedtime */
 const BARS={hrv:{name:'Heart rate variability',half:30,step:10,show:v=>r0(v)+' ms',end:v=>String(v)},
@@ -5659,13 +5837,14 @@ const A={
   bodyStep(d){const k=addDays(bodyKey(),+d.n);if(k>today())return;ui.bodyDay=k===today()?null:k;render();askBody()},
   bodyAsk(){delete bodyDays[bodyKey()];render();askBody()},
   bodyHealth(){ui.tab='settings';ui.sp='health';window.scrollTo(0,0);render();askScores()},
-  cardOpen(d){ui.card={id:d.id,w:d.w,name:d.name};leaveToday();render();askReading()},
+  cardOpen(d){ui.card={id:d.id,w:d.w,name:d.name};leaveToday();render();askReading();askWorkout()},
   // a page opened from a page goes back to it, to the same place
   cardLink(d){ui.card={id:d.id,from:{card:ui.card,at:window.scrollY||0}};window.scrollTo(0,0);render()},
   cardReady(){ui.card.at=window.scrollY||0;ui.ready=true;window.scrollTo(0,0);render()},
   cardClose(){const f=ui.card&&ui.card.from;if(!f){ui.card=null;return backToToday()}ui.card=f.card;render();window.scrollTo(0,f.at);askReading()},
   readingSpan(d){if(!ui.card||!Object.hasOwn(SPANS,d.s))return;ui.card.span=d.s;render()},
   readingAsk(){delete bodyReadings[readingKey(ui.card.id,bodyKey())];render();askReading()},
+  workoutAsk(){delete bodyWorkouts[bodyKey()+'|'+ui.card.w];render();askWorkout()},
   readyOpen(){const b=bodyDays[bodyKey()];if(!b||!b.ok)return;ui.ready=true;leaveToday();render()},
   readyClose(){ui.ready=false;if(!ui.card)return backToToday();render();window.scrollTo(0,ui.card.at||0)},
   bodyEdit(){editNumbers()},
@@ -5875,13 +6054,14 @@ window.fuelOpen=t=>{if(!sheetOpen())A.tab({t})}; // a tap on a widget. A sheet s
 window.fuelBody=bodyArrived; // one day of Today
 window.fuelBodyWeek=bodyWeekArrived; // its week view
 window.fuelBodyReading=readingArrived; // one health reading's page
+window.fuelBodyWorkout=workoutArrived; // one walk's or workout's
 window.fuelHealthWritten=healthWritten; // and this after a write
 window.fuelCloudStatus=cloudArrived; // and this about the copy in iCloud Drive
 checkCloud();
 offerSnapshot();addWaiting();sendPack();askHealth();writeHealth(true);askBody();
 if('ResizeObserver' in window)new ResizeObserver(()=>document.documentElement.style.setProperty('--bar',$('#bar').offsetHeight+'px')).observe($('#bar'));
 if('ResizeObserver' in window)new ResizeObserver(()=>document.documentElement.style.setProperty('--rest',$('#rest').offsetHeight+8+'px')).observe($('#rest'));
-if(window.addEventListener)window.addEventListener('resize',()=>{if(ui.tab==='progress'&&!ui.span&&chartWidth()!==chartW||ui.span&&chartWidth()-4!==chartW||ui.tab==='today'&&ui.card&&isReading(ui.card.id)&&chartWidth()-8!==chartW)render()}); // the chart is drawn at its real width
+if(window.addEventListener)window.addEventListener('resize',()=>{if(ui.tab==='progress'&&!ui.span&&chartWidth()!==chartW||ui.span&&chartWidth()-4!==chartW||ui.tab==='today'&&ui.card&&(isReading(ui.card.id)||ui.card.id==='workout')&&chartWidth()-8!==chartW)render()}); // the chart is drawn at its real width
 (navigator.storage&&navigator.storage.persist?navigator.storage.persist().catch(()=>{}):Promise.resolve()).then(()=>updateKept).then(snapInfo);
 function offerSnapshot(){ // after the data opens: an empty phone, or one whose data was damaged, is offered a snapshot
   if(unopened)return;

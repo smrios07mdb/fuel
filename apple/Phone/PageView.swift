@@ -93,6 +93,9 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
         let span: String?
         /// Which health reading a page behind a tile is about.
         let id: String?
+        /// Which workout of the day a page is about: when it began, in milliseconds, and its name in Health.
+        let start: Double?
+        let name: String?
     }
 
     private struct LastRead: Encodable {
@@ -188,6 +191,10 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
             guard let id = call.id, let day = call.day else { return #"{"ok":false}"# }
             readBodyReading(id, day: day)
             return #"{"ok":true}"#
+        case "bodyWorkout":
+            guard let day = call.day, let start = call.start, let name = call.name else { return #"{"ok":false}"# }
+            readBodyWorkout(day, start: start, name: name)
+            return #"{"ok":true}"#
         case "appleScores":
             guard let summary = try? link.apple.summary(), let reply = try? JSONEncoder().encode(AppleSaved(saved: summary))
             else { return #"{"ok":false}"# }
@@ -262,6 +269,19 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
                     ?? .failed(id, day)
             }.value
             await tell("fuelBodyReading", reply)
+        }
+    }
+
+    /// One walk or workout of a day, and the earlier ones of its name.
+    private func readBodyWorkout(_ day: String, start: Double, name: String) {
+        Task {
+            let folder = folder
+            let reply = await Task.detached {
+                (try? BodyWorkout.reply(
+                    folder: folder, day: day, start: start, name: name, calendar: HealthDays.calendar()))
+                    ?? .failed(day, start, name)
+            }.value
+            await tell("fuelBodyWorkout", reply)
         }
     }
 

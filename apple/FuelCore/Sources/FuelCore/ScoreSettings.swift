@@ -202,6 +202,16 @@ public struct ScoreSettings: Codable, Equatable, Sendable {
         public var breathingSame: Double
     }
 
+    /// The page behind a walk or a workout (`BodyWorkout`).
+    public struct WorkoutPage: Codable, Equatable, Sendable {
+        /// A minute this far from resting to top heart rate, or further, is hard. One that counts and is not is steady.
+        public var hardFraction: Double
+        /// A name has a usual Load once this many earlier workouts of it, in the last `usual.days`, have one.
+        public var usualLeast: Int
+        /// The page lists this many earlier ones of the name, from the last `lastDays`.
+        public var lastCount, lastDays: Int
+    }
+
     /// The week view: how far it goes back, and what its title calls a finding.
     public struct Week: Codable, Equatable, Sendable {
         public var monthDays, halfYearWeeks: Int
@@ -244,6 +254,7 @@ public struct ScoreSettings: Codable, Equatable, Sendable {
     public var live: Live
     public var warning: Warning
     public var load: Load
+    public var workoutPage: WorkoutPage
     public var week: Week
     public var habits: Habits
 

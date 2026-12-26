@@ -36,6 +36,8 @@ Food and training rules are in the page. The watch is sent answers: totals, targ
 
 Three rules are exceptions. The watch applies them itself, in `apple/FuelCore`: which daily target applies (training or rest day), the order of sets in a superset, and when a rest starts. A change to one of them must be made in the page and in FuelCore. On rests the two differ today: the watch starts none before a superset partner or after the last set of a workout, and the page does.
 
+One name is worked out in both too. A workout done in mTOR is called by its program day, in the page (`trainedDay`) and in `TrainingLog.dayName`, by which a workout's page compares it.
+
 The body scores are another exception. Swift works out Sleep, ATP and Load from Apple Health (`docs/body.md`), and the watch moves ATP through the day.
 
 ## Where data lives
