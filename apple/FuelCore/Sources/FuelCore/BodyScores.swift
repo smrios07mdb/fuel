@@ -63,6 +63,16 @@ public enum BodyScores {
         init(k: String) { self.k = k }
     }
 
+    /// What the minutes of the days held, as Load counted them, for the page behind one workout (`BodyWorkout`).
+    struct Minutes {
+        /// Each minute since 1970 that has a heart rate, short gaps joined: the rate, and its part of the way from
+        /// resting to top.
+        var beats: [Int: (bpm: Double, fraction: Double)] = [:]
+        var lifting: Set<Int> = []
+        /// The resting and top heart rate each day was measured between, by its yyyy-MM-dd.
+        var ranges: [String: (resting: Double, top: Double)] = [:]
+    }
+
     /// Why a day has no Ready.
     public enum Why: String, Codable, Equatable, Sendable {
         /// No night's sleep.
@@ -130,6 +140,14 @@ public enum BodyScores {
         _ days: [BodyDays.Day], _ log: TrainingLog, from: Date, through: Date, settings: ScoreSettings,
         calendar: Calendar
     ) -> [Row] {
+        worked(days, log, from: from, through: through, settings: settings, calendar: calendar).rows
+    }
+
+    /// `rows`, and the minutes their Loads were made of.
+    static func worked(
+        _ days: [BodyDays.Day], _ log: TrainingLog, from: Date, through: Date, settings: ScoreSettings,
+        calendar: Calendar
+    ) -> (rows: [Row], minutes: Minutes) {
         var dates: [Date] = []
         var date = calendar.startOfDay(for: first(for: from, settings, calendar))
         while date <= through {
@@ -155,7 +173,7 @@ public enum BodyScores {
             rows[i].restingDaily = asleep == nil && day.resting != nil ? true : nil
             (rows[i].breathing, rows[i].wrist, rows[i].oxygen) = (day.breathing, day.wrist, day.oxygen)
         }
-        addLoad(to: &rows, records, dates, log, settings)
+        let minutes = addLoad(to: &rows, records, dates, log, settings)
         for i in rows.indices {
             guard let night = records[i].night else {
                 rows[i].why = .noSleep
@@ -166,7 +184,7 @@ public enum BodyScores {
             addReady(to: &rows, i, settings.ready, settings.usual, topLoad: settings.load.top)
         }
         for i in rows.indices { rows[i].trend = trend(i, rows, settings) }
-        return Array(rows.suffix(dates.count { $0 >= calendar.startOfDay(for: from) }))
+        return (Array(rows.suffix(dates.count { $0 >= calendar.startOfDay(for: from) })), minutes)
     }
 
     /// Ready looks `usualDays` back at Sleep, Sleep at the Load of the day before, and that Load at a month of its
@@ -477,16 +495,24 @@ public enum BodyScores {
         return rows[rows.count - 1].load
     }
 
+    /// The minute since 1970 that a time, in milliseconds, falls in.
+    static func minute(_ ms: Double) -> Int { Int((ms / 60_000).rounded(.down)) }
+
+    /// The minutes a workout counts.
+    static func minutes(_ start: Double, _ end: Double) -> Range<Int> {
+        let first = minute(start)
+        return first..<max(first, Int((end / 60_000).rounded()))
+    }
+
     /// Everything is kept as points for a minute since 1970, so two records of one workout count its minutes once.
+    @discardableResult
     private static func addLoad(
         to rows: inout [Row], _ records: [BodyDays.Day], _ dates: [Date], _ log: TrainingLog, _ all: ScoreSettings
-    ) {
+    ) -> Minutes {
         let settings = all.load
-        func minute(_ ms: Double) -> Int { Int((ms / 60_000).rounded(.down)) }
-        func minutes(_ workout: BodyDays.Workout) -> Range<Int> {
-            let start = minute(workout.start)
-            return start..<max(start, Int((workout.end / 60_000).rounded()))
-        }
+        func minute(_ ms: Double) -> Int { BodyScores.minute(ms) }
+        func minutes(_ workout: BodyDays.Workout) -> Range<Int> { BodyScores.minutes(workout.start, workout.end) }
+        var found = Minutes()
 
         var beaten: [Int: Double] = [:]
         // Also the minutes too easy to earn points.
@@ -496,10 +522,12 @@ public enum BodyScores {
             guard let heart = day.heart else { continue }
             let (resting, top) = heartRange(i, records, highest: highest, age: log.age, all)
             guard top > resting else { continue }
+            found.ranges[day.k] = (resting, top)
             let midnight = minute(dates[i].timeIntervalSince1970 * 1000)
             func add(_ at: Int, _ bpm: Double) {
                 measured.insert(midnight + at)
                 let fraction = min(1, (bpm - resting) / (top - resting))
+                found.beats[midnight + at] = (bpm, fraction)
                 if fraction >= settings.leastFraction { beaten[midnight + at] = points(fraction, settings) }
             }
             let beats = Array(zip(heart.minute, heart.bpm))
@@ -658,7 +686,11 @@ public enum BodyScores {
                 let heart = own.reduce(0) { $0 + (worked[$1] ?? 0) }
                 let lifted = isLifting(workout) ? own.count(where: lifting.contains) : 0
                 // A lift with no heart rate or effort and no length to trust is not known, which is not a Load of 0.
-                let known = !isLifting(workout) || lifted > 0 || heart > 0
+                // Nor is any other workout with no heart rate and no effort score.
+                let known =
+                    isLifting(workout)
+                    ? lifted > 0 || heart > 0
+                    : heart > 0 || own.contains(where: measured.contains) || byEffort(workout) != nil
                 return Workout(
                     name: workout.name,
                     load: known ? squeeze(heart + Double(lifted) * settings.pointsPerLiftingMinute, settings) : nil,
@@ -674,10 +706,12 @@ public enum BodyScores {
             }
             rows[i].load = squeeze(heartPoints[i] + Double(lifted[i]) * settings.pointsPerLiftingMinute, settings)
         }
+        found.lifting = lifting
+        return found
     }
 
     /// mTOR's own, or strength training by any app in Health.
-    private static func isLifting(_ workout: BodyDays.Workout) -> Bool {
+    static func isLifting(_ workout: BodyDays.Workout) -> Bool {
         workout.fuel == true || workout.name.localizedCaseInsensitiveContains("strength")
     }
 

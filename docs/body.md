@@ -183,6 +183,7 @@ The aim is a number close to Whoop's strain, on the same 0 to 21. Sergio chose t
 - Every day is worked out from its readings each time, none is kept. So a change of the rule changes past days too, and usual Load is always on the same scale as today's.
 - Readings up to 10 minutes apart are joined by a straight line, because outside a workout the watch looks every few minutes.
 - A day with no heart rate, effort or lifting time has no Load. It is not zero.
+- Nor has a workout with no heart rate, no effort score and no lifting time of its own.
 
 ## Where the readings are kept
 
@@ -294,6 +295,19 @@ Once Apple Health is connected, Sergio never has to tap a button for it. "Read n
 | Level | No mark is outside the normal range | All |
 | Back to your usual | A mark was outside the range and on the bad side of the usual, and the last one is on its good side. Not for breathing or wrist temperature, which are good near it | Week |
 | Furthest off | The highest or the lowest mark outside the range, whichever is further from the usual. The usual is a mean, so it can lie outside the range | All |
+
+## What a workout's page is given
+
+`BodyWorkout.swift` in FuelCore works out the page behind a walk or a workout in My day (`docs/today-pages.md`): its minutes by effort, its heart rate, the usual Load of its name and the earlier ones. The page asks with `bodyWorkout(day, start, name)` and is answered at `window.fuelBodyWorkout`. The page draws it and picks the words (`docs/today-pages.md`, "Task 7, as built").
+
+- **The Load is Today's,** from the same code, so the two cannot differ.
+- **Minutes by effort.** Easy is under a quarter of the way from resting to top heart rate, and counts nothing. Hard is 0.6 of the way or more, where exercise science (ACSM) starts "vigorous". Steady is between. A minute with no heart rate is none of the three.
+- **Heart rate or effort score.** The page is told the effort score only when the Load came from it, and whether it is Apple's guess. What heart rate alone would give is sent too, so a lift can say what lifting added.
+- **A workout's name** is what the page calls it. One done in mTOR is called by the program day ticked inside it, or else the last one ticked that day.
+- **The usual** is the mean Load of earlier workouts of that name in the 30 days before, once there are 3. Until then the page is told how many are in.
+- **The last three** are the newest earlier ones of that name from the last 90 days. Two records of one workout count once, and one under way at the same time not at all.
+- **Kcal** is not worked out here. The page shows Apple Health's figure, and only for another app's workout.
+- The numbers are in `scores.json` under `workoutPage`.
 
 ## Apple's score beside ours
 

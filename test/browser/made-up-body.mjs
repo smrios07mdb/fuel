@@ -137,3 +137,34 @@ export const bodyReading = (k, id, day = bodyDay(k), more = {}) => {
     last7: against(LAST[id][0]), last30: against(LAST[id][1]), ...more,
   };
 };
+
+// One workout's page, as apple/FuelCore/Sources/FuelCore/BodyWorkout.swift hands it to the page, for a workout of
+// `day` itself: the walk and the lifting of the pictures in docs/today-pages/. A made-up person, whose heart rate
+// counts from 84 bpm and is hard from 129.
+const WORKOUTS = {
+  Walking: {
+    beats: [76, 79, 82, ...Array.from({ length: 29 }, (_, i) => i === 17 ? 111 : 101 + (i * 3) % 8), 83, 80, 78],
+    steady: 29, hard: 0, steadyPoints: 13, hardPoints: 0, heartLoad: 3.4, lifting: 0, usual: 3.1, last: [3.1, 2.9, 3.3],
+  },
+  'Strength training': {
+    // ten minutes of sets and rests, seven times over
+    beats: Array.from({ length: 70 }, (_, i) => [78, 90, 106, 122, 108, 82, 100, 133 + i % 6, 116, 94][i % 10]),
+    steadyPoints: 58, hardPoints: 31, heartLoad: 9.6, lifting: 48, usual: 10.9, last: [10.4, 11.8, 10.9],
+  },
+};
+export const bodyWorkout = (day, name, more = {}) => {
+  const workout = day.workouts.find(w => w.name === name), shape = WORKOUTS[name] || WORKOUTS.Walking;
+  const known = shape.beats.filter(v => v != null), easy = known.filter(v => v < 84).length;
+  const hard = known.filter(v => v >= 129).length;
+  return {
+    ok: true, k: day.k, start: workout.start, name, load: workout.load,
+    minutes: shape.beats.length, covered: known.length, beats: shape.beats,
+    mean: Math.round(known.reduce((a, b) => a + b, 0) / known.length), top: Math.max(...known),
+    steadyFrom: 84, hardFrom: 129, easy, steady: known.length - easy - hard, hard,
+    steadyPoints: shape.steadyPoints, hardPoints: shape.hardPoints, heartLoad: shape.heartLoad,
+    lifting: shape.lifting, liftingPoints: 1.5,
+    usual: shape.usual, usualCount: 6, usualNeeded: 3, usualDays: 30,
+    last: shape.last.map((load, i) => ({ k: addDays(day.k, [-3, -7, -10][i]), load })), lastDays: 90,
+    ...more,
+  };
+};

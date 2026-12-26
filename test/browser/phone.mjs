@@ -123,16 +123,17 @@ export async function pasteLine(page) {
 }
 
 // The iPhone app, which has Today, on made-up data: the real apple/Phone/bridge.js, and the test as the phone. It
-// notes each day, week view and health reading the page asks for. `answer` sends a day back, `answerWeek` a week view and
-// `answerReading` a reading.
+// notes each day, week view, health reading and workout the page asks for. `answer` sends a day back, `answerWeek` a week
+// view, `answerReading` a reading and `answerWorkout` a workout.
 // `health: false` for a phone that has not connected Apple Health.
 export async function bodyPhone(context, { health = true, at } = {}) {
-  const asked = [], spans = [], readings = [], files = new Map(); // the phone's files, so that a reload finds what was saved
+  const asked = [], spans = [], readings = [], workouts = [], files = new Map(); // the phone's files, so that a reload finds what was saved
   context.on('dialog', dialog => {
-    const { fuel, day, span, id, key, value } = JSON.parse(dialog.message());
+    const { fuel, day, span, id, name, key, value } = JSON.parse(dialog.message());
     if (fuel === 'body') asked.push(day);
     if (fuel === 'bodyWeek') spans.push(span);
     if (fuel === 'bodyReading') readings.push(`${id} ${day}`);
+    if (fuel === 'bodyWorkout') workouts.push(`${name} ${day}`);
     if (fuel === 'set') files.set(key, value);
     if (fuel === 'remove') files.delete(key);
     const reply = fuel === 'get' ? { ok: true, value: files.get(key) } : fuel === 'waiting' ? { ok: true, entries: [] } : { ok: true };
@@ -144,7 +145,8 @@ export async function bodyPhone(context, { health = true, at } = {}) {
   const answer = day => page.evaluate(text => window.fuelBody(text), JSON.stringify(day));
   const answerWeek = reply => page.evaluate(text => window.fuelBodyWeek(text), JSON.stringify(reply));
   const answerReading = reply => page.evaluate(text => window.fuelBodyReading(text), JSON.stringify(reply));
-  return { page, asked, spans, readings, answer, answerWeek, answerReading };
+  const answerWorkout = reply => page.evaluate(text => window.fuelBodyWorkout(text), JSON.stringify(reply));
+  return { page, asked, spans, readings, workouts, answer, answerWeek, answerReading, answerWorkout };
 }
 
 // One of the screens opened from Progress: the week, the muscles, or a full chart (week, muscles, weight, food, lift, score).
