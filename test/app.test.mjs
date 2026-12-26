@@ -5149,16 +5149,16 @@ test('a reading\'s page with no number says why, and shows what there still is',
   app.run('S.weights={}');
   const never = bodyDay(k, { numbers: bodyDay(k).numbers.map(({ id }) => ({ id })) });
   assert.match(await openReading(app, 'weight', never), /Weight –– No weigh-in yet\. Log one to see it here\. Log weight$/);
-  assert.equal((app.screen().match(/class="card /g) || []).length, 1);
+  assert.equal((app.screen().match(/class="card (?!bcard openrow)/g) || []).length, 1);
   assert.match(app.screen(), new RegExp(`data-a="weigh" data-k="${k}"`));
   await app.tap('cardClose');
   // nothing on any day: the first card alone, with what to do
   const nothing = await openReading(app, 'wrist', never, NOTHING_IN_IT);
   assert.match(nothing, /No wrist temperature last night\. .* Wear your watch to bed\. What wrist temperature is The temperature of your wrist while you slept\. A change from your usual says more than the number\.$/);
-  assert.equal((app.screen().match(/class="card /g) || []).length, 1);
+  assert.equal((app.screen().match(/class="card (?!bcard openrow)/g) || []).length, 1);
   await app.tap('cardClose');
   const vo2 = await openReading(app, 'vo2max', never, { ...NOTHING_IN_IT, count: undefined, before: undefined });
-  assert.match(vo2, /VO2 max –– No VO2 max yet\. Apple estimates it from an outdoor walk, run or hike with your watch\.$/);
+  assert.match(vo2, /VO2 max –– No VO2 max yet\. Apple estimates it from an outdoor walk, run or hike with your watch\. What VO2 max is /);
 });
 
 test('a VO2 max page with none in the last 30 days does not say there is none yet', async () => {
