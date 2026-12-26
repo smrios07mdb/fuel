@@ -11,8 +11,8 @@ Ten steps on your own iPhone and watch. A simulator could not check these. Stop 
 3. **Write a note on an exercise.** On Train, tap the three dots on the open exercise. Type under "Your note", then close.
    **You see:** "Your note." with your words under the exercise name.
 
-4. **Check Body on the watch.** Open mTOR on the watch with the iPhone near.
-   **You see:** Sleep, ATP and Load, like on the iPhone. Under them "Load", its number and "Aim" with two numbers. ATP can differ during the day; the card then says "This morning".
+4. **Check Body on the watch.** Open mTOR on the watch with the iPhone near. Then tap "What does Apple say?" at the end, open Sleep, and go back without saving.
+   **You see:** Sleep, ATP and Load, like on the iPhone. Under them "Load", its number and "Aim" with two numbers. ATP can differ during the day; the card then says "This morning". In the Sleep list: Raising, Lowering and Apple's words.
 
 5. **Add the widgets.** On the Home Screen, add mTOR's Body and Large widgets. On the Lock Screen, add ATP and Load.
    **You see:** the same numbers as Today, Tor in the middle and Load as a heart. A tap opens Today.

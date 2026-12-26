@@ -1,6 +1,6 @@
 # Screens against their approved pictures
 
-Checked on Dec 25, 2026, with made-up data. `docs/today-health.md` wins where files disagree, then `docs/look-culture.md`, `docs/look-culture-screens.md` and `docs/body.md`. "Matches" allows for other made-up numbers and names, and for the words the app has today (rule 1 of `look-culture-screens.md`).
+Checked on Dec 25 and 26, 2026, with made-up data. `docs/today-health.md` wins where files disagree, then `docs/look-culture.md`, `docs/look-culture-screens.md` and `docs/body.md`. "Matches" allows for other made-up numbers and names, and for the words the app has today (rule 1 of `look-culture-screens.md`).
 
 How each was looked at:
 
@@ -79,7 +79,8 @@ Black and Light were both drawn.
 | Don't save, Done | `look-culture/built/watch` | Matches |
 | No program yet | `look-culture/built/watch` | Matches |
 | Settings | `look-culture/built/watch/settings-*.png` | Matches |
-| What does Apple say?, Saved | `body/apple/watch.png` | Matches |
+| What does Apple say?, and a part's list of words | `body/apple-words.png` | Matches. The fade at the foot shades the lower edge of the Sleep row a little |
+| Apple's score: Saved | `body/apple/watch.png` | Matches |
 | Superset, the second ask on a long rest name | `look-culture/built/watch`, `watch/superset-*.png` | Not drawn in this check |
 
 ## Watch face
@@ -106,4 +107,4 @@ No task builds these yet, so none was added here.
 
 ## Replaced
 
-These pictures were drawn before a later approval, so they were not compared: `today-switch-*.png`, `look-sheet.png`'s lamps and switch, `look-culture/progress.png`, `look-culture/watch-today.png`, `body/body.png`, `body/iphone-widgets.png`, `body/watch-*.png`, `watch-design/` and `watch/` where `watch-flows/` or the biology look differ.
+These pictures were drawn before a later approval, so they were not compared: `today-switch-*.png`, `look-sheet.png`'s lamps and switch, `look-culture/progress.png`, `look-culture/watch-today.png`, `body/body.png`, `body/iphone-widgets.png`, `body/watch-*.png`, the first screen in `body/apple/watch.png`, `watch-design/` and `watch/` where `watch-flows/` or the biology look differ.
