@@ -1627,7 +1627,7 @@ async function keepCopy(rec){
    with the snapshots. Publishing the site fills BUILD in (.github/workflows/site.sh). It is empty in the iPhone app,
    which keeps its data in files, so no copy is made there. The app gives its own version in window.fuelApp. OPENED is the version that
    last opened on this phone: it is written only once the copy is safe, so a copy that failed is tried again */
-const BUILD={version:'158',published:'2026-12-26T01:51:20Z'};
+const BUILD={version:'159',published:'2026-12-26T02:05:31Z'};
 const OPENED='fuel.opened', SNAP_UPDATE=5;
 const isUpdate=x=>x.k.startsWith('update-');
 const updateWhy=()=>'before the update to version '+BUILD.version;
@@ -2479,11 +2479,13 @@ function addWaiting(){
   let texts;try{texts=watch.waiting()}catch(e){return}
   const r=addEntries(texts),shown=JSON.stringify(heldEntries);
   heldEntries=r.held;
-  if(r.changed||r.done.length&&save.ok===false)save();
+  const saving=r.changed||r.done.length&&save.ok===false;
+  if(saving)save();
   if(r.done.length&&save.ok!==false){
     try{watch.added(r.done)}catch(e){} // still in the inbox: the next open finds them in the data and says so again
     sendPack();
   }
+  if(saving&&save.ok!==false)askOpenScores(); // Load counts the watch's sets, and the app reads them from the saved file
   if(r.changed||JSON.stringify(heldEntries)!==shown)showAdded();
 }
 const typing=()=>{const a=document.activeElement;return !!a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)};
@@ -3422,6 +3424,9 @@ const askBodyTab=()=>ui.span?askBodyWeek():askBody(); // whichever of its screen
 function askProgress(){ // the ATP line's figures, or the ATP chart when that is open
   if(ui.pg==='score')return askBodyWeek();
   if(!ui.pg&&hasScores()&&!unopened)try{window.fuelHealth.bodyWeek('half')}catch(e){bodyWeekArrived(JSON.stringify({ok:false,span:'half'}))}
+}
+function askOpenScores(){ // what the open screen shows of the scores, after new readings or new watch entries
+  if(onHealthPage())askScores();if(ui.tab==='today')askBodyTab();if(ui.tab==='progress')askProgress();
 }
 function bodyArrived(reply){
   let r=null;try{r=JSON.parse(reply)}catch(e){}
@@ -5511,7 +5516,7 @@ window.fuelArrived=()=>{addWaiting();if(onHealthPage())showAdded()}; // the app 
 window.fuelHealthRead=healthArrived; // and this when a Health read is done
 window.fuelAppleShared=appleShared; // and this when the file with Apple's scores is shared
 window.fuelScores=scoresArrived; // the scores it was asked for
-window.fuelScoresChanged=()=>{if(onHealthPage())askScores();if(ui.tab==='today')askBodyTab();if(ui.tab==='progress')askProgress()}; // new body readings are on the phone
+window.fuelScoresChanged=askOpenScores; // new body readings are on the phone
 window.fuelOpen=t=>{if(!sheetOpen())A.tab({t})}; // a tap on a widget. A sheet stays open: it may hold typed text
 window.fuelBody=bodyArrived; // one day of Today
 window.fuelBodyWeek=bodyWeekArrived; // its week view
