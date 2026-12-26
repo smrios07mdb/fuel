@@ -3561,8 +3561,9 @@ function askOpenScores(){ // what the open screen shows of the scores, after new
 function bodyArrived(reply){
   let r=null;try{r=JSON.parse(reply)}catch(e){}
   if(!r||!isDay(r.k))return;
+  const was=bodyDays[r.k];
   bodyDays[r.k]=r.ok&&Array.isArray(r.numbers)&&Array.isArray(r.workouts)&&Array.isArray(r.parts)?r:{ok:false,k:r.k};
-  workoutRead(r.k);
+  workoutRead(r.k,was);
   if(ui.tab==='today'&&r.k===bodyKey())showAdded();
 }
 /* Tor, the ATP score, in a box of 56 as the round watch face part draws it (`tor` in docs/tor-everywhere/source/gen.py).
@@ -3926,7 +3927,7 @@ function vCard(k,from,b,fresh){
   const {id}=ui.card;
   if(isReading(id))return vReading(k,from,fresh);
   if(id==='load')return vLoad(k,from,fresh);
-  if(id==='workout')return vWorkout(k,from); // My day's rows are the day on Today's
+  if(id==='workout')return vWorkout(k); // My day's rows are the day on Today's
   return vSleep(k,from,fresh);
 }
 /* A health reading's page (docs/today-pages.md): what it is now, whether that is normal, how it has moved and what to
@@ -4271,7 +4272,7 @@ function dayTitle(k,b,data,now){
     return Math.abs(d)<.5?'About a usual day.':`${d>0?'More':'Less'} than a usual day.`;
   }
   let best=1;for(let i=2;i<line.length;i++)if(line[i].load-line[i-1].load>line[best].load-line[best-1].load)best=i;
-  return line.length>1&&line[best].load>line[best-1].load?`The biggest rise was ${hourSpan(line[best-1].at,line[best].at)}.`:'Nothing has moved it yet.';
+  return line.length>1&&line[best].load>line[best-1].load?`The biggest rise was ${hourSpan(line[best-1].at,line[best].at)}.`:now?'Nothing has moved it yet.':'Nothing moved it.';
 }
 /* gen.py's day curve: the day's Load up to now from 6 AM, or from midnight when something counted before that, the aim
    as a band across the day and a usual day as a thin line */
@@ -4302,19 +4303,22 @@ function loadDayChart(b,data,now){
    add up, and the note says so with the Loads the workouts have alone */
 function madeCard(k,b,data,now){
   const kicker=`What made ${one(b.load)}`,list=data.sessions,rest=data.rest;
-  if(!list)return rcard(kicker,'Nothing was hard enough to count yet.');
+  if(!list)return rcard(kicker,`Nothing was hard enough to count${now?' yet':''}.`);
   const top=list[0],named=w=>esc(sessionName(k,w)),who=w=>ours(w)&&trainedName(k,w)||w.name!=='Walking'?named(w):'Your walk';
+  // a lift with no length to trust: what it did is in the rest of the day
+  const loose=list.find(w=>w.minutes==null),untimed=loose?`${who(loose)} has no clear length, so its work is in the rest of the day.`:'';
   const title=!top?'All of it came from outside workouts.'
+    :rest>=top.share&&untimed?untimed
     :rest>=top.share?(rest>=90?'Nearly all of it came from outside your workouts.':rest>50?'Most of it came from outside your workouts.':'The rest of the day did more than any workout.')
     :`${who(top)} did ${top.share>=100?'all of the work':top.share>=90?'nearly all of the work':top.share>=65?'most of the work':top.share>=55?'more than half of the work':top.share>50?'just over half of the work':'the most work'}.`;
   let next=0;const grounds=['pink','violet-tint','pink-tint'];let mine=false;
   const parts=list.map(w=>{const lime=ours(w)&&!mine;mine=mine||lime;return {w,ground:lime?'lime':grounds[next++%grounds.length]}});
-  const pct=n=>n?n+'%':'under 1%';
-  const row=(ground,name,n)=>rsum(`<i class="sw ${ground}"></i>${name}`,pct(n));
+  const pct=(n,trace)=>!n&&trace?'under 1%':n+'%'; // nothing at all is 0%
+  const row=(ground,name,right)=>rsum(`<i class="sw ${ground}"></i>${name}`,right);
   const alone=list.filter(w=>w.load!=null).slice(0,2).map(w=>`${esc(inWords(k,w))} alone is ${one(w.load)}`);
-  const note=alone.length?`Shares of the day’s effort. Loads do not add up: ${alone.join(' and ')}. Each extra hard minute moves the number less.`:'Shares of the day’s effort.';
+  const note=(untimed&&title!==untimed?untimed+' ':'')+(alone.length?`Shares of the day’s effort. Loads do not add up: ${alone.join(' and ')}. Each extra hard minute moves the number less.`:'Shares of the day’s effort.');
   return rcard(kicker,title,`<div class="stage" aria-hidden="true">${parts.filter(x=>x.w.share).map(x=>`<i class="${x.ground}" style="width:${x.w.share}%"></i>`).join('')}</div>`
-    +`<div class="shares">${parts.map(x=>row(x.ground,`${named(x.w)}, ${plural(x.w.minutes,'minute')}`,x.w.share)).join('')}${row('','The rest of the day',rest)}</div>`
+    +`<div class="shares">${parts.map(x=>x.w.minutes==null?row(x.ground,named(x.w),NONE):row(x.ground,`${named(x.w)}, ${plural(x.w.minutes,'minute')}`,pct(x.w.share,x.w.trace))).join('')}${row('','The rest of the day',pct(rest,data.restTrace))}</div>`
     +rnote(note));
 }
 /* why the aim is what it is: the usual, one spread and what the ATP word does with them */
@@ -4388,11 +4392,17 @@ function vLoad(k,from,now){
 let bodyWorkouts={}; // the answers by day and workout
 /* when it began and its name in Health, or null for one with no time: there is nothing to ask of it */
 function workoutAsked(w){const i=w?w.indexOf('|'):-1,start=i>0?+w.slice(0,i):0;return start>0?{start,name:w.slice(i+1)}:null}
-/* a row opened before its workout was read is that workout's once it has come in */
-function workoutRead(k){
-  const c=ui.card,b=bodyDays[k];if(!c||c.id!=='workout'||c.w!=='done'||k!==bodyKey()||!b.ok)return;
-  const x=b.workouts.find(x=>ours(x)&&workoutName(k,x)===c.name);
-  if(x){c.w=workoutKey(b,x);askWorkout()}
+/* a page opened before its workout was read is that workout's once it has come in: from the row of a finished workout,
+   or from the one the app makes of the ticks, which Health's own then replaces. was: the day before this answer */
+const TICKED='Sets in mTOR'; // the name BodyScores.swift gives a workout known only from its ticks
+function workoutRead(k,was){
+  const c=ui.card,b=bodyDays[k];if(!c||c.id!=='workout'||k!==bodyKey())return;
+  const find=d=>d&&d.ok?d.workouts.find(x=>workoutKey(d,x)===c.w):null;
+  c.x=find(was)||c.x; // kept, as an answer in between can have failed
+  if(!b.ok||b.of||find(b)||c.w!=='done'&&!(c.x&&ours(c.x)))return;
+  const own=b.workouts.filter(ours),old=c.x;
+  const x=old&&old.start&&own.find(x=>x.start&&x.start<old.end&&old.start<x.end)||own.find(x=>workoutName(k,x)===c.name);
+  if(x){c.w=workoutKey(b,x);c.name=workoutName(k,x);c.x=x;askWorkout()}
 }
 function askWorkout(){
   if(!ui.card||ui.card.id!=='workout'||!hasToday()||!healthOn()||unopened||!window.fuelHealth.bodyWorkout)return;
@@ -4454,7 +4464,7 @@ function madeBy(d){
     if(!d.steady&&!d.hard)return 'Lifting made it. Every minute of heart rate was too easy to count.';
     if(d.load>d.heartLoad)return `Heart rate gave ${one(d.heartLoad)}. Lifting added the rest, because heart rate undercounts lifting.`;
   }
-  if(!d.steady&&!d.hard)return 'Every minute was easy, and easy minutes count nothing.';
+  if(!d.steady&&!d.hard)return `Every minute${d.covered<d.minutes?' with a heart rate':''} was easy, and easy minutes count nothing.`;
   if(!d.hard)return 'Steady minutes made all of it.'+free;
   if(!d.steady)return 'Hard minutes made all of it.'+free;
   return d.hardPoints>d.steadyPoints?`Hard minutes made most of it${d.hard<d.steady?', though there were fewer of them':''}.`:'Steady minutes made most of it.';
@@ -4470,7 +4480,7 @@ function workoutMadeCard(d){
   const bar=`<div class="wbar" aria-hidden="true">${parts.map(([c,n])=>`<i class="${c}" style="width:${r1(n/d.minutes*100)}%"></i>`).join('')}</div>`;
   const rows=wsum('easy',d.lifting?'Easy, no heart rate points':'Easy, counts nothing',minSaid(d.easy))
     +wsum('steady',!d.lifting&&!d.hard&&d.steady?'Steady, all of the Load':'Steady',minSaid(d.steady))
-    +wsum('hard',d.hard?'Hard, counts the most':'Hard',minSaid(d.hard))+(gap>0?wsum('gap','No heart rate',minSaid(gap)):'');
+    +wsum('hard',d.hard?'Hard, counts most per minute':'Hard',minSaid(d.hard))+(gap>0?wsum('gap','No heart rate',minSaid(gap)):'');
   const from=`Load came from heart rate, which covered ${gap>0?`${d.covered} of the`:'all'} ${plural(d.minutes,'minute')}${d.lifting?`, plus ${lifted}`:''}.`;
   return rcard(kicker,madeBy(d),bar+rows+rnote(from));
 }
@@ -4479,7 +4489,7 @@ function lastCard(d,said){
   const list=d.last,n=list.length,old=[...list].reverse().map(x=>x.load),far=Math.max(...old)-Math.min(...old);
   const rising=old.every((v,i)=>!i||v>old[i-1]),falling=old.every((v,i)=>!i||v<old[i-1]);
   const kicker=['Before this one','The one before','The last two','The last three'][n]||'The last ones';
-  const title=!n?`No earlier ${said} with a Load in the last ${d.lastDays} days.`:n===1?`Only one earlier ${said} so far.`
+  const title=!n?`No earlier ${said} with a Load in the last ${d.lastDays} days.`:n===1?`Only one earlier ${said} in the last ${d.lastDays} days.`
     :r1(far)<=1?'About the same each time.':n===2?`The later one was ${rising?'higher':'lower'}.`:rising?'Rising each time.':falling?'Falling each time.':'They differ from time to time.';
   return rcard(kicker,esc(title),list.map(x=>rsum(niceDate(x.k),one(x.load)+' Load')).join(''));
 }
@@ -4519,7 +4529,7 @@ function againstUsual(d,load,said,noun){
   const off=r1(+one(load)-d.usual);
   return off?`${one(Math.abs(off))} ${off>0?'above':'under'} your usual ${esc(said)}, ${one(d.usual)}.`:`The same as your usual ${esc(said)}, ${one(d.usual)}.`;
 }
-function vWorkout(k,from){
+function vWorkout(k){
   const {w,name}=ui.card,b=bodyDays[k],back=ui.card.from?pageName(ui.card.from.card):'Today';
   const head=title=>pageTop(title,k,'cardClose',back);
   charts={};chartW=chartWidth()-8; // the card has 16 of padding
@@ -4528,9 +4538,10 @@ function vWorkout(k,from){
   const x=b.workouts.find(x=>workoutKey(b,x)===w); // none for 'done': ticked in Train and not in the readings yet
   const trainRow=(to)=>to?`data-a="openWorkout" data-b="${esc(to.b)}" data-c="${to.c}" data-d="${to.d}"`:'';
   const lifted=rows=>rcard('What you can do','See what you lifted.',rows);
+  const unread=n=>[`Done, ${plural(n,'set')}. Not read yet.`,'Its time and Load show once mTOR reads it from Apple Health.'];
   if(!x&&w==='done'){
     const t=todayWorkout(k);
-    return head(name)+workoutTop('lift','limeg',null,t?[`Done, ${plural(t.ticked,'set')}. Not read yet.`,'Its time and Load show once mTOR reads it from Apple Health.']:['This workout has no ticked sets any more.'])
+    return head(name)+workoutTop('lift','limeg',null,t?unread(t.ticked):['This workout has no ticked sets any more.'])
       +(t?lifted(pageRow('Open the sets in Train',t.open)):'');
   }
   if(!x)return head(name)+newsLine(b.updating?rereadLine(b):'This workout is no longer in Apple Health.');
@@ -4543,6 +4554,9 @@ function vWorkout(k,from){
       +(sets?lifted(pageRow('Open the sets in Train',sets)):'');
   }
   const d=bodyWorkouts[k+'|'+w],whole=d&&d.ok&&!d.updating,kcal=mine?null:workoutKcal(k,b,x);
+  // known only from its ticks, with a Load from lifting time alone, until Apple Health is read after its end
+  if(x.name===TICKED&&!b.updating&&lastRead(bodyRead())<x.end&&(!d||whole&&!d.covered))
+    return head(title)+workoutTop(icon,ground,null,unread(x.sets||0))+(sets?lifted(pageRow('Open the sets in Train',sets)):'');
   const when=[span(x.start,x.end),mine&&x.sets&&plural(x.sets,'set'),plural(Math.round((x.end-x.start)/6e4),'minute'),kcal&&fmt(kcal)+' kcal'].filter(Boolean).join(', ');
   const load=x.load??null;
   const top=head(title)+workoutTop(icon,ground,load,[when,load==null?againstUsual(null,null,said,noun):whole?againstUsual(d,load,said,noun):'']);
@@ -4565,6 +4579,7 @@ function costTitle(data){
   const lost=data.parts.map(p=>p.of-p.points),most=Math.max(...lost);
   if(most<=0)return data.parts.length===2?'Full points in both.':'Full points in all three.';
   const worst=data.parts.filter((p,i)=>lost[i]===most);
+  if(worst.length===data.parts.length)return `${worst.length===2?'Both':'All three'} cost the same: ${plural(most,'point')} each.`;
   if(worst.length>1)return `${worst.map(p=>PARTS[p.id]).join(' and ')} cost the most: ${plural(most,'point')} each.`;
   const id=worst[0].id;
   if(id==='hours'){

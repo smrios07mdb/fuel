@@ -228,6 +228,25 @@ private func number(_ reply: BodyScreen.Reply, _ id: String) -> BodyScreen.Numbe
         #expect(made(-3).week!.marks.map(\.k) == (-9 ... -3).map(key))
     }
 
+    @Test func theWeekSaysThatATPDippedAfterHardDaysAsTheWeekViewDoes() {
+        var days = (-70...0).map(usualDay)
+        let end = days.count - 1
+        for back in [3, 2] {
+            days[end - back].heart = .init(minute: Array(600..<720), bpm: Array(repeating: 170, count: 120))
+        }
+        (days[end - 1].hrv, days[end - 1].resting) = (36, 64)
+        let screen = BodyScreen.reply(
+            days, TrainingLog(age: 40), day: today, readUntil: date(0, 12), now: date(0, 12), settings: settings,
+            calendar: calendar)
+        let week = BodyWeek.reply(
+            days, TrainingLog(age: 40), HabitLog(), span: .week, now: date(0, 12), settings: settings,
+            calendar: calendar)
+        #expect(screen.week?.title.hasPrefix("ATP dipped after two hard days") == true, "\(screen.week!.title)")
+        #expect(screen.week?.title == week.title)
+        #expect(screen.week?.marks.map(\.ready) == week.marks.map(\.ready))
+        #expect(screen.week?.marks.allSatisfy { $0.load == nil } == true)
+    }
+
     @Test func aDayWithNoATPSaysTheDaysBeforeAreBelow() {
         let today = made { $0.night = nil }.week!
         #expect(today.marks.last?.ready == nil)

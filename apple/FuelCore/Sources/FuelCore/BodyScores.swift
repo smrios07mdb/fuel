@@ -65,6 +65,12 @@ public enum BodyScores {
 
     /// What every Load is added up from, by the minute since 1970. `BodyLoad` draws a day from it and `BodyWorkout` one
     /// workout.
+    /// One record of lifting, by its times in milliseconds and whether it is mTOR's own.
+    struct Lift: Hashable {
+        var start, end: Double
+        var fuel: Bool
+    }
+
     struct Minutes {
         /// The points of each minute that earned any, from heart rate or an effort score.
         var worked: [Int: Double] = [:]
@@ -72,6 +78,8 @@ public enum BodyScores {
         /// resting to top.
         var beats: [Int: (bpm: Double, fraction: Double)] = [:]
         var lifting: Set<Int> = []
+        /// The minutes of each lifting record whose length can be trusted. Empty for one never ended.
+        var trusted: [Lift: Set<Int>] = [:]
         /// The resting and top heart rate each day was measured between, by its yyyy-MM-dd.
         var ranges: [String: (resting: Double, top: Double)] = [:]
     }
@@ -689,7 +697,11 @@ public enum BodyScores {
                 .map { $0.element.0..<$0.element.1 }
         }
         var lifting = others
-        for own in lifts where own.fuel == true { parts(own).forEach { lifting.formUnion($0) } }
+        for lift in lifts {
+            let trusted = lift.fuel == true ? parts(lift) : isTooLong(lift) ? [] : [minutes(lift)]
+            trusted.forEach { lifting.formUnion($0) }
+            found.trusted[Lift(start: lift.start, end: lift.end, fuel: lift.fuel == true)] = Set(trusted.joined())
+        }
         /// mTOR's own sessions that Health does not have, on the day each began.
         var unrecorded: [String: [BodyDays.Workout]] = [:]
         for (i, day) in records.enumerated() {
@@ -710,6 +722,7 @@ public enum BodyScores {
                 own.start = max(own.start, Double(from.lowerBound) * 60_000)
                 own.end = min(own.end, Double(to.upperBound + 1) * 60_000)
                 unrecorded[day.k, default: []].append(own)
+                found.trusted[Lift(start: own.start, end: own.end, fuel: true)] = Set(parts.joined())
             }
         }
 
@@ -771,8 +784,10 @@ public enum BodyScores {
     }
 
     /// mTOR's own, or strength training by any app in Health.
-    static func isLifting(_ workout: BodyDays.Workout) -> Bool {
-        workout.fuel == true || workout.name.localizedCaseInsensitiveContains("strength")
+    static func isLifting(_ workout: BodyDays.Workout) -> Bool { isLifting(workout.name, workout.fuel) }
+
+    static func isLifting(_ name: String, _ fuel: Bool?) -> Bool {
+        fuel == true || name.localizedCaseInsensitiveContains("strength")
     }
 
     /// The workout a set was done in: one under way when it was ticked, mTOR's own first. A set with no such workout

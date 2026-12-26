@@ -201,6 +201,18 @@ test('a day with only easy minutes has no shares to draw', async ({ context }) =
   await expect(hero(page).locator('.chip')).toHaveText('Under aim');
 });
 
+test('nothing is 0%, a trace is under 1%, and a lift with no length says so', async ({ context }) => {
+  const day = loadDay(TODAY);
+  const base = bodyLoad(TODAY, day), [push, walk] = base.sessions;
+  const phone = await open(context, { day, reply: { ...base, sessions: [{ ...push, share: 100 }, { ...walk, share: 0, trace: true }], rest: 0 } });
+  const { page } = phone, made = card(page, 'What made 12.6');
+  await expect(made.locator('.rsum b')).toHaveText(['100%', 'under 1%', '0%']);
+  await phone.answerLoad({ ...base, sessions: [{ ...walk, share: 20 }, { ...push, share: 0, minutes: undefined }], rest: 80 });
+  await expect(made.locator('h2')).toHaveText('Push day has no clear length, so its work is in the rest of the day.');
+  await expect(made.locator('.rsum b')).toHaveText(['20%', '––', '80%']);
+  await expect(made).not.toContainText('undefined');
+});
+
 test('under, over and on a day to rest', async ({ context }) => {
   const day = loadDay(TODAY, { load: 9 });
   const phone = await open(context, { day, reply: bodyLoad(TODAY, day, { reached: undefined }) });
@@ -263,6 +275,13 @@ test('a day before today: what it was, and nothing to do', async ({ context }) =
   await phone.answerLoad(threeDays(early));
   await expect(hero(page)).toContainText('The aim needs 7 full days of Load before it.');
   await expect(hero(page)).toContainText('That day had 3.');
+
+  // a day that is over with nothing in it never says yet
+  const nothing = loadDay(YESTERDAY, { ...noAim, load: 0, workouts: [] });
+  await phone.answer(nothing);
+  await phone.answerLoad(bodyLoad(YESTERDAY, nothing, { usual: undefined, usualLine: undefined, reached: undefined, sessions: undefined, rest: undefined, line: [{ at: 0, load: 0 }, { at: 1440, load: 0 }] }));
+  await expect(card(page, 'That day').locator('h2')).toHaveText('Nothing moved it.');
+  await expect(card(page, 'What made 0.0').locator('h2')).toHaveText('Nothing was hard enough to count.');
 });
 
 test('while it is worked out, when it cannot be, and after an update', async ({ context }) => {

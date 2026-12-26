@@ -204,7 +204,8 @@ public enum BodySleep {
     ) -> Need {
         let total = (seconds / 60).rounded()
         let start = (all.sleep.hoursNeeded * 60).rounded()
-        let short = min((need.fromShort / 60).rounded(), total - start)
+        // Rounding alone can leave a minute over, which is Load's only when Load added something. Under a second is noise.
+        let short = need.fromLoad < 1 ? total - start : min((need.fromShort / 60).rounded(), total - start)
         func tenth(_ load: Double) -> Double { (load * 10).rounded() / 10 }
         let limit = all.sleep.mostExtraHours * 60
         return Need(

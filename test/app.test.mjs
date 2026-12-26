@@ -5348,8 +5348,13 @@ test('the title of the points names the part that cost the most', async () => {
   const points = (hours, onTime, inBed) => [{ id: 'hours', points: hours, of: 60 }, { id: 'onTime', points: onTime, of: 20 }, { id: 'inBed', points: inBed, of: 20 }];
   assert.equal(await title(points(58, 14, 12)), 'Time awake in bed cost the most: 1:01.');
   assert.equal(await title(points(58, 8, 18)), 'On time cost the most: bed 30 minutes late.');
-  assert.equal(await title(points(58, 18, 18)), 'Hours and On time and Asleep in bed cost the most: 2 points each.');
+  assert.equal(await title(points(58, 18, 18)), 'All three cost the same: 2 points each.');
   assert.equal(await title(points(60, 20, 20)), 'Full points in all three.');
+});
+
+test('two parts that cost the same say so in one sentence', async () => {
+  const parts = [{ id: 'hours', points: 74, of: 75 }, { id: 'inBed', points: 24, of: 25 }];
+  assert.equal(cards((await openSleep(sleepDay, { parts })).app)[0][1], 'Both cost the same: 1 point each.');
 });
 
 test('no night: two dashes, why, the nights before and what to do', async () => {
@@ -7275,7 +7280,7 @@ test('the usual, the last three and the day\'s Load say what they can, and repea
   assert.match(await said({ usual: undefined, usualCount: 1 }), /A usual walk takes 3 earlier ones in 30 days\. 1 is in\./);
   assert.match(await said({ last: [] }), /Before this one No earlier walk with a Load in the last 90 days\./);
   const at = (...loads) => ({ last: loads.map((load, i) => ({ k: day.k, load })) });
-  assert.match(await said(at(3)), /The one before Only one earlier walk so far\./);
+  assert.match(await said(at(3)), /The one before Only one earlier walk in the last 90 days\./);
   assert.match(await said(at(6, 3)), /The last two The later one was higher\./);
   assert.match(await said(at(3, 6)), /The last two The later one was lower\./);
   assert.match(await said(at(6, 4, 2)), /Rising each time\./);
@@ -7337,6 +7342,52 @@ test('a workout done in mTOR and not read yet shows its sets, "Not read yet" and
   assert.deepEqual(phone.workouts.at(-1), [k, bodyDay(k).workouts[1].start, 'Strength training']);
   workoutBack(app, bodyWorkout(bodyDay(k), 'Strength training'));
   assert.match(words(app.screen()), /What made 11\.2/);
+});
+
+test('a workout known only from its ticks is not read yet until Apple Health is read after its end', async () => {
+  const two = await twoWorkouts(), { app, k, lift, phone } = two;
+  const walk = bodyDay(k).workouts[0], health = bodyDay(k).workouts[1];
+  const ticked = { name: 'Sets in mTOR', start: health.start, end: health.end, load: 4.1, sets: 18, fuel: true };
+  const day = bodyDay(k, { workouts: [walk, ticked] });
+  const bare = { beats: undefined, covered: 0, easy: 0, steady: 0, hard: 0, mean: undefined, top: undefined, heartLoad: undefined, lifting: 70 };
+  let at = ticked.end - 6e5;
+  phone.last = () => ({ at });
+  app.run('S.healthRead=null');
+  const notRead = `${two.date} ${lift} –– Load Done, 18 sets. Not read yet. Its time and Load show once mTOR reads it from Apple Health. What you can do See what you lifted. Open the sets in Train`;
+  assert.equal(await openWorkout(app, day, lift, null), notRead);
+  workoutBack(app, bodyWorkout(day, 'Sets in mTOR', bare));
+  assert.equal(words(app.screen()), notRead);
+  // some heart rate is in: it shows as it is
+  workoutBack(app, bodyWorkout(day, 'Sets in mTOR'));
+  assert.match(words(app.screen()), /4\.1 Load .*Heart rate/);
+  // read after its end, and Health had none
+  workoutBack(app, bodyWorkout(day, 'Sets in mTOR', bare));
+  at = ticked.end + 6e4;
+  app.run('render()');
+  assert.match(words(app.screen()), /4\.1 Load .*No heart rate for this workout\. The watch may have been off\./);
+
+  // Health's own replaces it while the page is open, also after an answer that failed
+  app.context.window.fuelBody(JSON.stringify({ ok: false, k }));
+  const real = { ...health, start: health.start - 3e5 };
+  app.context.window.fuelBody(JSON.stringify(bodyDay(k, { workouts: [walk, real] })));
+  assert.deepEqual(phone.workouts.at(-1), [k, real.start, 'Strength training']);
+  assert.match(words(app.screen()), /11\.2 Load .*Reading this workout…/);
+  workoutBack(app, bodyWorkout(bodyDay(k, { workouts: [walk, real] }), 'Strength training'));
+  assert.match(words(app.screen()), /What made 11\.2/);
+  // one with no shared minute is found by its program day; a walk that is gone moves nowhere
+  const later = { ...health, start: health.end + 6e5, end: health.end + 42e5 };
+  app.context.window.fuelBody(JSON.stringify(bodyDay(k, { workouts: [walk, later] })));
+  assert.deepEqual(phone.workouts.at(-1), [k, later.start, 'Strength training']);
+  await app.tap('cardClose');
+  await openWorkout(app, bodyDay(k), 'Walk', 'Walking');
+  app.context.window.fuelBody(JSON.stringify(bodyDay(k, { workouts: [health] })));
+  assert.match(words(app.screen()), /no longer in Apple Health/);
+});
+
+test('an easy walk with a gap says its minutes with a heart rate were easy', async () => {
+  const { app, k } = await openBody();
+  const said = await openWorkout(app, bodyDay(k), 'Walk', 'Walking', { minutes: 35, covered: 20, easy: 20, steady: 0, hard: 0 });
+  assert.match(said, /Every minute with a heart rate was easy, and easy minutes count nothing\./);
 });
 
 test('sets with no workout around them have no time and no Load', async () => {

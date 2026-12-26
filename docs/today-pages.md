@@ -218,7 +218,7 @@ Where the page differs from the pictures:
 - The line that adds up the points is left out, and so are sentences that only repeat the numbers above them. Hours says what it compares, and Asleep in bed says the time in bed.
 - Before 3 earlier nights, On time is not counted yet. Hours then carries 75 points and Asleep in bed 25.
 - A past day says "That night" and gives no bedtime.
-- With a night, the advice to wear the watch is under "What you can do" and not also in the first card.
+- With no night, the advice to wear the watch is under "What you can do" and not also in the first card.
 - With no night in 6 months, the page is its first card only.
 - The Sleep bar on ATP has an arrow, because it now opens something.
 - It is Light only, like the rest of the iPhone app.
@@ -280,6 +280,7 @@ Where the pages differ from the pictures:
 - A lift's heart rate card says what its minutes were, as a walk's does. "Up and down with each set" is not something the minutes show.
 - On a lift, easy minutes have "no heart rate points": lifting still adds its own.
 - With only two earlier ones, the title says whether the later one was higher or lower.
+- A workout known only from its ticks in Train says "Not read yet" until Apple Health is read after its end, with no Load, as that would be from lifting time alone. An open page moves to Health's own workout once it comes in.
 
 ## A day without a reading
 

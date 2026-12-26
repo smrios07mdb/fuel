@@ -275,13 +275,15 @@ public enum BodyScreen {
     private static func week(
         _ rows: [BodyScores.Row], over: Bool, _ settings: ScoreSettings, _ calendar: Calendar
     ) -> Week {
-        let marks = rows.map { BodyWeek.Mark(k: $0.k, ready: $0.ready, band: $0.band) }
+        // The title needs the Loads to say that ATP dipped after hard days. The page gets the marks without them.
+        var marks = rows.map { BodyWeek.Mark(k: $0.k, ready: $0.ready, load: $0.load, band: $0.band) }
         let before = marks.dropLast().filter { $0.ready != nil }.count
         var title = BodyWeek.title(marks, .week, settings, calendar, endsToday: !over)
         if marks.last?.ready == nil, before > 0 {
             let days = before == marks.count - 1 ? "six days before" : "days before"
             title = "No \(BodyScores.name) \(over ? "that day" : "today"). The \(days) are below."
         }
+        for i in marks.indices { marks[i].load = nil }
         return Week(marks: marks, title: title)
     }
 

@@ -192,6 +192,85 @@ private let mixed: Made = {
         #expect(sessions.map(\.share).reduce(0, +) + page.rest! == 100)
     }
 
+    /// Day 0 with these workouts and this heart rate. The ticks are hours of the day.
+    private func sessions(
+        _ workouts: [BodyDays.Workout], _ beats: [(Double, Int, Double)], ticks: [Double] = []
+    ) throws -> (list: [BodyLoad.Session], page: BodyLoad.Reply) {
+        var made = Made { n, day in if n == 0 { (day.workouts, day.heart) = (workouts, heart(beats)) } }
+        made.log.sets = ticks.map { TrainingLog.HardSet(day: key(0), at: ms(0, $0)) }
+        let page = made.page()
+        let list = try #require(page.sessions)
+        #expect(list.map(\.share).reduce(0, +) + page.rest! == 100)
+        return (list.sorted { $0.start < $1.start }, page)
+    }
+
+    @Test(arguments: [1, 6]) func aWalkThatRunsIntoLiftingStaysItself(_ shared: Int) throws {
+        let (list, page) = try sessions(
+            [
+                workout(0, from: 11.5, minutes: 30 + shared, "Walking"),
+                workout(0, from: 12, minutes: 70, "Strength training", fuel: true),
+            ], [(11.5, 30, 105), lifting])
+        #expect(list.map(\.name) == ["Walking", "Strength training"])
+        #expect(list.map(\.minutes) == [30 + shared, 70])
+        // The minutes they share are the walk's, and are counted once.
+        let both = points(lifting.2) + 1.5
+        let walk = 30 * points(105) + Double(shared) * both
+        #expect(list.map(\.share) + [page.rest!] == BodyLoad.percents([walk, Double(70 - shared) * both, 0]))
+        #expect(page.rest == 0 && page.restTrace == nil)
+    }
+
+    @Test func aLateTickAddsNoMinutesAndAWalkInTheWaitStaysItself() throws {
+        // The last set is ticked at 6 PM. The walk at 3 PM is in the wait before it.
+        let (list, page) = try sessions(
+            [
+                workout(0, from: 12, minutes: 360, "Strength training", fuel: true),
+                workout(0, from: 15, minutes: 35, "Walking"),
+            ], [(12, 60, 128), (15, 35, 105), evening], ticks: [12.5, 13, 18])
+        #expect(list.map(\.name) == ["Strength training", "Walking"])
+        #expect(list.map(\.minutes) == [60, 35] && list[0].sets == 3)
+        let parts = [60 * (points(128) + 1.5), 35 * points(105), 20 * points(112)]
+        #expect(list.map(\.share) + [page.rest!] == BodyLoad.percents(parts))
+    }
+
+    @Test(arguments: [true, nil]) func aLiftOverThreeHoursHasNoLengthAndItsWorkIsInTheRest(_ fuel: Bool?) throws {
+        let (list, page) = try sessions(
+            [workout(0, from: 12, minutes: 300, "Strength training", fuel: fuel), workout(0, from: 7.5, minutes: 35, "Walking")],
+            [walking, lifting])
+        #expect(list.map(\.minutes) == [35, nil] && list[1].share == 0 && list[1].trace == nil)
+        #expect([list[0].share, page.rest!] == BodyLoad.percents([35 * points(105), 70 * points(128)]))
+        #expect(page.reached?.during == nil)
+    }
+
+    @Test func anotherRecordGivesALiftThatWasNeverEndedItsLength() throws {
+        let (list, _) = try sessions(
+            [
+                workout(0, from: 12, minutes: 300, "Strength training", fuel: true),
+                workout(0, from: 12, minutes: 70, "Functional strength training"),
+            ], [lifting])
+        #expect(list.count == 1 && list[0].fuel == true && list[0].minutes == 70 && list[0].share == 100)
+    }
+
+    @Test func aLongWalkKeepsItsLength() throws {
+        let (list, _) = try sessions([workout(0, from: 9, minutes: 240, "Walking")], [(9, 240, 105)])
+        #expect(list.map(\.minutes) == [240] && list[0].share == 100)
+    }
+
+    @Test func twoLiftsThatOnlyTouchAreTwo() throws {
+        let (list, _) = try sessions(
+            [workout(0, from: 12, minutes: 41, "Strength training"), workout(0, from: 12 + 40.0 / 60, minutes: 40, "Strength training")],
+            [(12, 80, 128)])
+        #expect(list.map(\.minutes) == [41, 40])
+    }
+
+    @Test func aTraceIsNotNothing() throws {
+        // Two easy minutes against hours of hard ones, and a walk with no minute that counts.
+        let (list, page) = try sessions(
+            [workout(0, from: 9, minutes: 120, "Cycling"), workout(0, from: 14, minutes: 30, "Walking")],
+            [(9, 120, 160), (14, 30, 60), (17, 2, 90)])
+        #expect(list.map(\.share) == [100, 0] && list[1].trace == nil)
+        #expect(page.rest == 0 && page.restTrace == true)
+    }
+
     @Test func aWorkoutPastMidnightGivesTheNextDayItsMinutes() throws {
         let made = Made { n, day in
             if n == -1 {

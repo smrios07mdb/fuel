@@ -202,6 +202,23 @@ private actor Health: BodyStore.Source {
         #expect(page.week?.marks.last?.value == 24_480)
     }
 
+    @Test func loadGetsNoMinuteItDidNotAdd() {
+        var random = Mixed(state: 7)
+        for hard in [false, true] {
+            for _ in 0..<60 {
+                let nights = (0..<3).map { _ in Double.random(in: 4...8, using: &random) }
+                let made = Made(nights: 45, before: { n, record in
+                    if n >= -3 { record.night = night(n, asleep: nights[-n - 1]) }
+                    // The same each day, so yesterday's Load is the usual.
+                    if hard { record.heart = .init(minute: Array(720..<750), bpm: Array(repeating: 130, count: 30)) }
+                })
+                let need = made.page().need!
+                #expect(need.load == 0 && need.start + need.short == need.total, "\(nights)")
+                #expect((need.usualLoad != nil) == hard)
+            }
+        }
+    }
+
     @Test func aHardDayAndShortNightsReachTheLimit() {
         let made = Made(
             nights: 40,
