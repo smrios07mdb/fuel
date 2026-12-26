@@ -270,7 +270,7 @@ Once Apple Health is connected, Sergio never has to tap a button for it. "Read n
 
 ## What moved a reading
 
-`BodyMoved.swift` in FuelCore works out the card "What moved it" of a reading's page and of the Sleep page (`docs/today-pages.md`): its title, at most three rows and the note. The page will draw it and work out none of it. No screen asks for it yet. The numbers are in `scores.json`, under `moved`.
+`BodyMoved.swift` in FuelCore works out the card "What moved it" of a reading's page and of the Sleep page (`docs/today-pages.md`): its title, at most three rows and the note. The page asks with `bodyMoved(id, day)`, where the Sleep page is `sleep`, and is answered at `window.fuelBodyMoved`. It draws the card and works out none of it, but for two rows that are facts and not patterns: the bedtime on Sleep, and the kcal of another app's workout on Burn (`docs/today-pages.md`, "Task 9, as built"). The numbers are in `scores.json`, under `moved`.
 
 | Reading | What is looked at |
 | --- | --- |

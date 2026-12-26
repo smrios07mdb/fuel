@@ -123,17 +123,18 @@ export async function pasteLine(page) {
 }
 
 // The iPhone app, which has Today, on made-up data: the real apple/Phone/bridge.js, and the test as the phone. It
-// notes each day, week view, health reading, Load page, workout and Sleep page the page asks for. `answer` sends a day
-// back, `answerWeek` a week view, `answerReading` a reading, `answerLoad` a Load page, `answerWorkout` a workout and
+// notes each day, week view, health reading, what moved it, Load page, workout and Sleep page the page asks for. `answer` sends a day
+// back, `answerWeek` a week view, `answerReading` a reading, `answerMoved` what moved it, `answerLoad` a Load page, `answerWorkout` a workout and
 // `answerSleep` a Sleep page.
 // `health: false` for a phone that has not connected Apple Health.
 export async function bodyPhone(context, { health = true, at } = {}) {
-  const asked = [], spans = [], readings = [], loads = [], workouts = [], sleeps = [], files = new Map(); // the phone's files, so that a reload finds what was saved
+  const asked = [], spans = [], readings = [], moves = [], loads = [], workouts = [], sleeps = [], files = new Map(); // the phone's files, so that a reload finds what was saved
   context.on('dialog', dialog => {
     const { fuel, day, span, id, name, key, value } = JSON.parse(dialog.message());
     if (fuel === 'body') asked.push(day);
     if (fuel === 'bodyWeek') spans.push(span);
     if (fuel === 'bodyReading') readings.push(`${id} ${day}`);
+    if (fuel === 'bodyMoved') moves.push(`${id} ${day}`);
     if (fuel === 'bodyLoad') loads.push(day);
     if (fuel === 'bodyWorkout') workouts.push(`${name} ${day}`);
     if (fuel === 'bodySleep') sleeps.push(day);
@@ -148,10 +149,11 @@ export async function bodyPhone(context, { health = true, at } = {}) {
   const answer = day => page.evaluate(text => window.fuelBody(text), JSON.stringify(day));
   const answerWeek = reply => page.evaluate(text => window.fuelBodyWeek(text), JSON.stringify(reply));
   const answerReading = reply => page.evaluate(text => window.fuelBodyReading(text), JSON.stringify(reply));
+  const answerMoved = reply => page.evaluate(text => window.fuelBodyMoved(text), JSON.stringify(reply));
   const answerLoad = reply => page.evaluate(text => window.fuelBodyLoad(text), JSON.stringify(reply));
   const answerWorkout = reply => page.evaluate(text => window.fuelBodyWorkout(text), JSON.stringify(reply));
   const answerSleep = reply => page.evaluate(text => window.fuelBodySleep(text), JSON.stringify(reply));
-  return { page, asked, spans, readings, loads, workouts, sleeps, answer, answerWeek, answerReading, answerLoad, answerWorkout, answerSleep };
+  return { page, asked, spans, readings, moves, loads, workouts, sleeps, answer, answerWeek, answerReading, answerMoved, answerLoad, answerWorkout, answerSleep };
 }
 
 // Text under 16 that is not a unit or a chip, and buttons under 44.
