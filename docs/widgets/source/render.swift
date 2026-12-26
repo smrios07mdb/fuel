@@ -11,7 +11,7 @@ private func body(
     _ change: (inout WidgetRecord.Body) -> Void = { _ in }
 ) -> WidgetRecord.Body {
     var body = WidgetRecord.Body(day: "2030-06-20", loadTop: 21)
-    (body.sleep, body.ready, body.load, body.asleep) = (84, ready, load, 7.7 * 3600)
+    (body.sleep, body.ready, body.load, body.asleep, body.needed) = (84, ready, load, 7.7 * 3600, 8 * 3600)
     (body.band, body.from, body.to) = (band, band == nil ? nil : from, band == nil ? nil : to)
     (body.hrv, body.resting) = (.init(62, diff: 4, tone: "good"), .init(51, diff: -1, tone: "good"))
     (body.breathing, body.burn) = (.init(14.1, diff: 0), .init(2710, diff: 70))
@@ -22,7 +22,7 @@ private func body(
 private func food(_ kcal: Double = 1640, _ p: Double = 150) -> WidgetRecord.Food {
     .init(
         day: "2030-06-20", training: false, rest: .init(kcal: 2600, p: 190), train: .init(kcal: 2600, p: 190),
-        eaten: .init(kcal: kcal, p: p), workout: "Push day")
+        eaten: .init(kcal: kcal, p: p))
 }
 
 private func face(_ body: WidgetRecord.Body?, _ food: WidgetRecord.Food? = food(), days: Double = 0) -> WidgetFace {
@@ -61,7 +61,7 @@ private let wideFlexed = face(
     let rest = body(31, "Rest", 2.4, 0, 10.5)
     let restOver = body(31, "Rest", 12.2, 0, 10.5)
     // No sleep, no ATP and no Load.
-    let none = face(body(nil, nil, 0, 0, 0) { ($0.sleep, $0.load, $0.asleep) = (nil, nil, nil) })
+    let none = face(body(nil, nil, 0, 0, 0) { ($0.sleep, $0.load, $0.asleep, $0.needed) = (nil, nil, nil, nil) })
     save("large-load") {
         HStack(alignment: .top, spacing: 24) {
             l("In your aim", face(done), large.1); l("Over aim", face(over), large.1)

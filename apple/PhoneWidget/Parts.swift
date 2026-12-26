@@ -99,41 +99,6 @@ struct TorScore: View {
     }
 }
 
-/// The band as a tilted lab sticker.
-struct Sticker: View {
-    @Environment(\.oneColour) private var oneColour
-    let band: BodyFace.Band
-    /// On the small widget it is smaller, and two words take two lines.
-    var small = false
-
-    var body: some View {
-        let words = band.rawValue.uppercased().split(separator: " ").map(String.init)
-        let lines = small ? words : [words.joined(separator: " ")]
-        let shape = RoundedRectangle(cornerRadius: 9)
-        VStack(spacing: 0) {
-            ForEach(lines, id: \.self) { line in
-                Text(line).font(.custom("BricolageGrotesque96ptExtraBold-ExtraBold", fixedSize: small ? 14 : 15))
-                    .fixedSize()
-                    .frame(height: small ? 14 : 15)
-            }
-        }
-        .foregroundStyle(oneColour ? .white : Color.ink)
-        .padding(.horizontal, (small ? (lines.count > 1 ? 5 : 6) : 10) + 2)
-        .frame(height: lines.count > 1 ? 38 : 26)
-        .background {
-            if oneColour {
-                shape.strokeBorder(.white, lineWidth: 2)
-            } else {
-                shape.fill(Color.ink).offset(x: 2, y: 2)
-                shape.fill(band.colour)
-                shape.strokeBorder(Color.ink, lineWidth: 2)
-            }
-        }
-        .widgetAccentable()
-        .rotationEffect(.degrees(-7))
-    }
-}
-
 /// The lighter blob Tor sits in: the cell's nucleus.
 struct Nucleus: View {
     @Environment(\.oneColour) private var oneColour
@@ -162,6 +127,43 @@ struct IconTile: View {
                     shape.strokeBorder(Color.ink, lineWidth: 2)
                 }
             }
+    }
+}
+
+/// The bar under Sleep and under Load on the large widget, on the violet cell. Sleep's is filled with the part of the
+/// needed sleep that was slept. Load's runs the whole scale, with today's aim in lime and a mark at the Load so far.
+struct ScoreBar: View {
+    @Environment(\.oneColour) private var oneColour
+    /// From the left, from 0 to 1.
+    var fill: Double = 0
+    var aim: ClosedRange<Double>?
+    var mark: Double?
+
+    /// Inside the white line, which is 2 wide.
+    private static let inside: CGFloat = 72
+
+    var body: some View {
+        let width = Self.inside
+        ZStack(alignment: .leading) {
+            if let aim {
+                Rectangle().fill(oneColour ? .white.opacity(0.4) : .lime)
+                    .frame(width: width * (aim.upperBound - aim.lowerBound))
+                    .offset(x: width * aim.lowerBound)
+            }
+            Rectangle().fill(oneColour ? .white : .pink).frame(width: width * min(max(fill, 0), 1))
+        }
+        .frame(width: width, height: 4, alignment: .leading)
+        .clipShape(Capsule())
+        .padding(2)
+        .overlay(Capsule().strokeBorder(.white, lineWidth: 2))
+        .overlay(alignment: .leading) {
+            if let mark {
+                Capsule().fill(oneColour ? .white : .ink).frame(width: 4, height: 14)
+                    .offset(x: width * min(max(mark, 0), 1))
+            }
+        }
+        .padding(.top, 4)
+        .padding(.bottom, 2)
     }
 }
 

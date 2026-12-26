@@ -14,7 +14,7 @@ private func body(
     _ ready: Double? = 72, band: String? = "Go", load: Double? = 4.2, from: Double? = 11.5, to: Double? = 14.5
 ) -> WidgetRecord.Body {
     var body = WidgetRecord.Body(day: today, loadTop: 21)
-    (body.sleep, body.ready, body.load, body.asleep) = (84, ready, load, 7.7 * 3600)
+    (body.sleep, body.ready, body.load, body.asleep, body.needed) = (84, ready, load, 7.7 * 3600, 8 * 3600)
     (body.band, body.from, body.to) = (band, from, to)
     body.hrv = .init(62, diff: 4, tone: "good")
     body.resting = .init(51, diff: -1, tone: "good")
@@ -23,12 +23,10 @@ private func body(
     return body
 }
 
-private func food(kcal: Double = 1640, p: Double = 150, training: Bool = false, workout: String? = "Push day")
-    -> WidgetRecord.Food
-{
+private func food(kcal: Double = 1640, p: Double = 150, training: Bool = false) -> WidgetRecord.Food {
     .init(
         day: today, training: training, rest: .init(kcal: 2600, p: 190), train: .init(kcal: 2900, p: 200),
-        eaten: .init(kcal: kcal, p: p), workout: workout)
+        eaten: .init(kcal: kcal, p: p))
 }
 
 private func face(_ body: WidgetRecord.Body? = body(), _ food: WidgetRecord.Food? = food(), at date: Date = noon)
@@ -50,6 +48,7 @@ private func temporary() -> URL { .temporaryDirectory.appending(path: "widget-\(
         #expect(face.ready.text == "72" && face.ready.part == 0.72 && !face.ready.old)
         #expect(face.band == .go && face.mood == .awake)
         #expect(face.asleep == .init(text: "7:42", unit: "h") && face.sleep.text == "84")
+        #expect(face.needed == "8:00" && face.sleptPart == 7.7 / 8)
         #expect(face.hrv == .init(text: "62", unit: "ms") && face.burn == .init(text: "2,710", unit: "kcal"))
         #expect(face.load.text == "4.2" && face.load.part == 4.2 / 21)
         #expect(face.aim == "aim 11.5–14.5" && face.aimPart == (11.5 / 21)...(14.5 / 21))
@@ -57,7 +56,6 @@ private func temporary() -> URL { .temporaryDirectory.appending(path: "widget-\(
         #expect(face.restingChip == .init(way: .down, text: "1", tone: .good))
         #expect(face.breathingChip == .init(way: .same, text: "Same", tone: .plain))
         #expect(face.burnChip == .init(way: .up, text: "70", tone: .plain))
-        #expect(face.line == "Push day fits.")
         #expect(face.lockLine == "ATP 72, Go · Load 4.2")
         #expect(face.lockBox == ["ATP, Go", "Load 4.2", "aim 11.5–14.5"])
         #expect(face.readyWords == "ATP, 72 of 100, Go")
@@ -69,19 +67,17 @@ private func temporary() -> URL { .temporaryDirectory.appending(path: "widget-\(
         #expect(face(body(load: 11.5)).mood == .proud)
         // It shows 14.5.
         #expect(face(body(load: 14.54)).mood == .proud)
-        #expect(face(body(load: 12.6)).line == "Load is on aim.")
-        let over = face(body(load: 15))
-        #expect(over.mood == .awake && over.line == "Load is over aim.")
+        #expect(face(body(load: 15)).mood == .awake)
         #expect(face(body(load: nil)).mood == .awake)
     }
 
     @Test func eachBandHasItsWordsAndTor() {
         let ease = face(body(48, band: "Ease off", from: 10.5, to: 12.5))
-        #expect(ease.band == .easeOff && ease.mood == .awake && ease.line == "Keep it light.")
+        #expect(ease.band == .easeOff && ease.mood == .awake)
         #expect(ease.lockBox == ["ATP, Ease off", "Load 4.2", "aim 10.5–12.5"])
         // Rest wins: its aim starts at 0, so any light day is inside it.
         let rest = face(body(31, band: "Rest", load: 2.4, from: 0, to: 10.5))
-        #expect(rest.band == .rest && rest.mood == .asleep && rest.line == "Rest today.")
+        #expect(rest.band == .rest && rest.mood == .asleep)
         #expect(rest.aim == "aim 0–10.5" && rest.aimPart?.lowerBound == 0)
         #expect(face(body(from: nil, to: 10)).aim == "aim 0–10")
         #expect(face(body(from: nil, to: nil)).aim == nil)
@@ -96,7 +92,8 @@ private func temporary() -> URL { .temporaryDirectory.appending(path: "widget-\(
         let old = face(at: tomorrow)
         #expect(old.ready.text == "72" && old.ready.old)
         #expect(old.band == nil && old.mood == .asleep && old.aim == nil && old.aimPart == nil)
-        #expect(old.line == "Open mTOR" && old.lockLine == "Open mTOR" && old.lockBox == ["Open mTOR"])
+        #expect(old.lockLine == "Open mTOR" && old.lockBox == ["Open mTOR"])
+        #expect(old.needed == nil && old.sleptPart == nil)
         // Yesterday's readings would be read as today's.
         #expect(old.asleep == .unknown && old.hrv == .unknown && old.burn == .unknown && old.load == .unknown)
         #expect(old.hrvChip == nil && old.scoreWords == "Open mTOR. Old score" && old.readyWords == "Open mTOR")
@@ -104,14 +101,14 @@ private func temporary() -> URL { .temporaryDirectory.appending(path: "widget-\(
 
     @Test func noScoreKeepsTheReadingsThereAre() {
         let none = face(body(nil, band: nil, from: nil, to: nil))
-        #expect(none.ready == .unknown && none.band == nil && none.mood == .asleep && none.line == "Open mTOR")
+        #expect(none.ready == .unknown && none.band == nil && none.mood == .asleep)
         #expect(none.asleep.text == "7:42" && none.load.text == "4.2" && none.aim == nil)
 
         let nothing = WidgetFace(nil, at: noon, timeZone: zone)
         #expect(nothing.ready == .unknown && nothing.kcal == nil && nothing.beadsFilled == 0)
         #expect(nothing.noScore == "No score yet")
         let off = WidgetFace(WidgetRecord(scores: false, food: food()), at: noon, timeZone: zone)
-        #expect(off.noScore == "No scores yet" && off.line == "Open mTOR" && off.kcal?.text == "960")
+        #expect(off.noScore == "No scores yet" && off.band == nil && off.kcal?.text == "960")
         #expect(nothing.lockLine == "Open mTOR" && nothing.foodWords == "Food: Open mTOR")
     }
 
@@ -143,10 +140,18 @@ private func temporary() -> URL { .temporaryDirectory.appending(path: "widget-\(
         #expect(new.protein?.text == "190" && new.beadsFilled == 0)
     }
 
-    @Test func aLongWorkoutNameOrNoneLeavesTheLineShort() {
-        #expect(face(body(), food(workout: nil)).line == "Good to go.")
-        #expect(face(body(), food(workout: "Upper body with extra arms")).line == "Good to go.")
-        #expect(face(body(), nil).line == "Good to go.")
+    /// The bar is of the hours needed. Past them it is full, and with no need known there is none.
+    @Test func theSleepBarIsHoursSleptOfHoursNeeded() {
+        var long = body()
+        long.needed = 7 * 3600
+        #expect(face(long).needed == "7:00" && face(long).sleptPart == 1)
+        // A copy written by an app from before the bar.
+        long.needed = nil
+        let older = face(long)
+        #expect(older.needed == nil && older.sleptPart == nil && older.asleep.text == "7:42")
+        #expect(older.largeWords.contains("Sleep 7:42 hours. "))
+        #expect(face().largeWords.contains("Sleep 7:42 hours of 8:00. "))
+        #expect(face().bodyWords.contains("Sleep 7:42 hours. "))
     }
 
     @Test func aLinkIsOneOfTheTwo() {
@@ -164,56 +169,19 @@ private func temporary() -> URL { .temporaryDirectory.appending(path: "widget-\(
         record.take(pack: try JSONEncoder().encode(pack), scores: true)
         #expect(record.scores == true)
         #expect(record.food?.rest == .init(kcal: 2600, p: 190) && record.food?.eaten == .init(kcal: 266, p: 20))
-        #expect(record.food?.workout == "Kitchen day")
+        #expect(record.food?.training == false)
 
-        // Sets are done, so what is next is for another day.
+        // Sets are done.
         pack.training = true
-        #expect(WidgetRecord.Food(pack)?.workout == nil && WidgetRecord.Food(pack)?.training == true)
-        // Marked by hand as a training day: the workout is still to do.
-        pack.mark = true
-        #expect(WidgetRecord.Food(pack)?.workout == "Kitchen day")
+        #expect(WidgetRecord.Food(pack)?.training == true)
+        // Marked by hand, which wins over the sets.
         pack.mark = false
-        #expect(WidgetRecord.Food(pack)?.training == false && WidgetRecord.Food(pack)?.workout == nil)
+        #expect(WidgetRecord.Food(pack)?.training == false)
         pack.targets.rest = .init()
         #expect(WidgetRecord.Food(pack) == nil)
 
         record.take(pack: Data("{".utf8), scores: true)
         #expect(record.food?.eaten.kcal == 266)
-    }
-
-    /// The page's next workout is then the one for another day, also when he marked the day by hand.
-    @Test func aWorkoutFinishedTodayLeavesNoneToDo() throws {
-        var pack = try pack()
-        (pack.training, pack.mark) = (true, true)
-        var program = try #require(pack.program)
-        let count = program.days[0].exercises.count
-        #expect(count > 1)
-        /// The first `done` exercises have their sets, and the last is skipped or not.
-        func workout(done: Int, skipLast: Bool) -> String? {
-            for i in 0..<count {
-                program.days[0].exercises[i].skipped = skipLast && i == count - 1
-                for row in program.days[0].exercises[i].rows.indices {
-                    program.days[0].exercises[i].rows[row].done = i < done
-                }
-            }
-            pack.program = program
-            return WidgetRecord.Food(pack)?.workout
-        }
-        #expect(workout(done: 0, skipLast: false) == "Kitchen day")
-        #expect(workout(done: count - 1, skipLast: false) == "Kitchen day")
-
-        program.next = .init(cycle: program.days[1].cycle, day: program.days[1].day)
-        #expect(workout(done: 0, skipLast: false) == "Hallway day")
-        #expect(workout(done: count, skipLast: false) == nil)
-        #expect(workout(done: count - 1, skipLast: true) == nil)
-        // Saved on the watch with sets left: finished too.
-        program.days[0].saved = true
-        #expect(workout(done: 1, skipLast: false) == nil)
-        program.days[0].saved = nil
-
-        var done = food(training: true)
-        done.workout = WidgetRecord.Food(pack)?.workout
-        #expect(face(body(), done).line == "Good to go.")
     }
 
     /// The Load look is gone: nothing of it is written, and a file of an older app, which has it, still reads.
@@ -255,10 +223,10 @@ private func temporary() -> URL { .temporaryDirectory.appending(path: "widget-\(
         #expect(WidgetFace(nil, at: noon, timeZone: zone).loadCircleWords == "Open mTOR")
     }
 
-    /// The line and Tor read the Load as the heart does.
+    /// Tor reads the Load as the heart does.
     @Test func aLoadThatShowsAsTheTopOfTheAimIsOnAim() {
         let shown = face(body(load: 14.54))
-        #expect(shown.load.text == "14.5" && shown.line == "Load is on aim." && shown.mood == .proud)
+        #expect(shown.load.text == "14.5" && shown.mood == .proud)
         #expect(LoadDrawing(shown).over == nil)
     }
 
@@ -280,11 +248,14 @@ private func temporary() -> URL { .temporaryDirectory.appending(path: "widget-\(
     @Test func theBodyIsTheBodyScreensOwn() {
         var reply = BodyScreen.Reply(ok: true, k: today)
         (reply.ready, reply.band, reply.loadFrom, reply.loadTo) = (37, "Ease off", 6, 9.5)
+        (reply.asleep, reply.needed) = (25_200, 30_000)
         reply.numbers = [
             .init(id: "hrv", value: 44, usual: 50, diff: -6, tone: "look"), .init(id: "burn", value: nil),
         ]
         let body = WidgetRecord.Body(reply, loadTop: 21)
         #expect(body.day == today && body.band == "Ease off" && body.from == 6 && body.sleep == nil)
+        #expect(body.asleep == 25_200 && body.needed == 30_000)
+        #expect(face(body).needed == "8:20" && face(body).sleptPart == 0.84)
         #expect(body.hrv == .init(44, diff: -6, tone: "look") && body.burn == nil)
         #expect(face(body).hrvChip == .init(way: .down, text: "6", tone: .look))
         #expect(face(body).aim == "aim 6–9.5")

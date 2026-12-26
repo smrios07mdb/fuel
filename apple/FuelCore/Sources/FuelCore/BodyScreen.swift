@@ -88,7 +88,7 @@ public enum BodyScreen {
         public var trend: BodyScores.Trend?
         /// Readings far from usual, which Ready leaves out.
         public var warnings: [BodyScores.Warning]?
-        public var asleep, bed, wake: Double?
+        public var asleep, needed, bed, wake: Double?
         public var workouts: [BodyScores.Workout] = []
         public var numbers: [Number] = []
         public var parts: [Part] = []
@@ -210,7 +210,7 @@ public enum BodyScreen {
                 .contains { $0 != nil }
         (reply.sleep, reply.ready, reply.load) = (row.sleep, row.ready, row.load)
         (reply.band, reply.loadFrom, reply.loadTo) = (row.band, row.loadFrom, row.loadTo)
-        (reply.asleep, reply.bed, reply.wake) = (row.asleep, row.bed, row.wake)
+        (reply.asleep, reply.needed, reply.bed, reply.wake) = (row.asleep, row.needed, row.bed, row.wake)
         reply.workouts = row.workouts
         reply.usualNight = (100 / (1 + exp(-settings.ready.curveStart))).rounded()
         if row.learning == true {
