@@ -5080,8 +5080,8 @@ test('a reading\'s page says what it is now, whether that is normal, how it move
     resting: [/Lower usually means your body has recovered\./, /between 50 and 54 bpm\./, /Last 7 nights 53 bpm, 1 above usual Last 30 nights 52 bpm, same as the 30 before What you can do Nothing to fix\. A resting heart rate 5 bpm or more above your usual is a sign to go easier that day\. How ATP/],
     breathing: [/14\.1 breaths a minute Same as usual/, /Inside your normal range\./, /What you can do Nothing to do\. A jump of 1 breath a minute or more can come before you feel ill\. Take that day easy\./],
     onTime: [/as the mean of your last 7 nights\./, /last 7 nights your usual/, /last 30 single nights were between 74 and 88%\./, /Each dot is one night\. Last night 78%, 3 below usual/, /Be asleep by 10:50 PM tonight\. That gets you the 7:55 you need\. The same bedtime every night raises this number most\. Open Sleep$/],
-    steps: [/8,420 steps so far 680 below usual/, /A usual full day is 11,200 steps\. Half of your last 30 days ended between 9,300 and 12,600\./, /usual day, 11,200 today so far Last 6 full days 10,000 a day, 1,200 below usual Last 30 days 11,200 a day, 400 above the 30 before/, /A short walk gets you back to a usual day\. Steps are in none of the three scores\. A brisk walk can add to Load through heart rate\. Open Load$/],
-    burn: [/2,710 kcal so far 70 above usual/, /At rest 1,810 kcal Moving 900 kcal/, /A usual full day is 2,640 kcal\./, /Nothing to do here\. Your kcal target on Foods uses its own, corrected figure, so it can differ from this one\. Open Foods$/],
+    steps: [/8,420 steps so far 680 below usual/, /Against your usual 680 steps behind a usual day at 2:10 PM\. Half of your last 30 days ended between 9,300 and 12,600\. How it has moved/, /usual day, 11,200 today so far Last 6 full days 10,000 a day, 1,200 below usual Last 30 days 11,200 a day, 400 above the 30 before/, /A short walk gets you back to a usual day\. Steps are in none of the three scores\. A brisk walk can add to Load through heart rate\. Open Load$/],
+    burn: [/2,710 kcal so far 70 above usual/, /At rest 1,810 kcal Moving 900 kcal/, /Against your usual 70 kcal ahead of a usual day at 2:10 PM\. Half of your last 30 days ended between 2,480 and 2,820\. How it has moved/, /Nothing to do here\. Your kcal target on Foods uses its own, corrected figure, so it can differ from this one\. Open Foods$/],
     wrist: [/Close to your usual\. last night your usual never a notice/, /A notice on Today needs two things: more than 0\.5 °C from it, and far more than your nights usually differ\./, /Nothing to do\. More than 0\.5 °C above your usual can come before you feel ill\. Take that day easy\.$/],
     vo2max: [/Your usual is 45\.8\. The mean of the readings before this one\. It has no normal range\./, /Month 6 months your usual One mark a month, its mean\. It is not taken every day, so there is no week\. Readings in 6 months 14 Latest before this 45\.8 on/, /Nothing to do today\. Apple estimates it from an outdoor walk, run or hike with your watch\.$/],
     weight: [/179\.9 lb 0\.9 below usual Your weigh-in on this day\. Against your usual Your usual is 180\.8 lb\. The mean of your weigh-ins in the 30 days before\. Neither side is good or bad\. How it has moved Progress already draws your weight\. Weight chart What you can do Nothing to do\. Weigh at the same time each morning, so the days compare\.$/],
@@ -5138,11 +5138,14 @@ test('a reading\'s page with no number says why, and shows what there still is',
   await app.tap('cardClose');
   assert.match(await openReading(app, 'onTime', without(k, 'onTime', night)), /No sleep times for last night\. No sleep was recorded, so there are no times to compare\./);
   await app.tap('cardClose');
-  for (const [id, word] of [['steps', 'steps'], ['burn', 'burn']]) {
+  for (const [id, word, usually, used] of [
+    ['steps', 'steps', '9,100 steps', 'Steps are in none of the three scores\\. A brisk walk can add to Load through heart rate\\. Open Load'],
+    ['burn', 'burn', '2,640 kcal', 'Your kcal target on Foods uses its own, corrected figure, so it can differ from this one\\. Open Foods'],
+  ]) {
     const said = await openReading(app, id, without(k, id), { rest: undefined, moving: undefined });
     assert.match(said, new RegExp(`No ${word} yet today\\. Apple Health has none from your watch or iPhone\\.`), id);
-    assert.match(said, /Your usual A usual full day is/, id);
-    assert.match(said, /What you can do Wear your watch through the day\.$/, id);
+    assert.match(said, new RegExp(`Your usual A usual day has ${usually} by 2:10 PM\\.`), id);
+    assert.match(said, new RegExp(`What you can do Wear your watch through the day\\. ${used}$`), id);
     assert.doesNotMatch(said, /today so far|At rest/, id);
     await app.tap('cardClose');
   }
