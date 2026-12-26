@@ -4748,8 +4748,9 @@ test('the message after a workout says where Load is, then the food still to eat
   assert.equal(load({ load: 5.9 }), 'Load is under aim.');
   assert.equal(load({ load: 8.1 }), 'Load is over aim.');
   assert.equal(load({ load: 8 }), 'Load is on aim.');
-  // a Rest day's aim is "under", so reaching it is over
-  assert.equal(load({ load: 7, loadFrom: 0, loadTo: 7 }), 'Load is over aim.');
+  // an aim from nothing, as on a Rest day, holds its top as any other aim does
+  assert.equal(load({ load: 7, loadFrom: 0, loadTo: 7 }), 'Load is on aim.');
+  assert.equal(load({ load: 7.1, loadFrom: 0, loadTo: 7 }), 'Load is over aim.');
   // under 7 days of Load there is no aim
   assert.deepEqual(message(app, { workout: done, d: day({ loadFrom: undefined, loadTo: undefined }) }).lines, ['Push day is done.']);
 });
@@ -5205,7 +5206,7 @@ test('a tap on the ATP circle or its row opens what made it, today’s Load rang
   assert.match(load({ parts: daily(bodyDay(k).parts) }), /resting heart rate is Apple’s value for the day\. It can still change today\./);
   assert.match(load({ load: 2 }), /You are under the range so far\./);
   assert.match(load({ load: 15 }), /You are over the range, so take the rest of the day easy\./);
-  assert.match(load({ load: 9, band: 'Rest', loadFrom: 0, loadTo: 9 }), /Aim for Load under 9 .* You are over the range/);
+  assert.match(load({ load: 9.1, band: 'Rest', loadFrom: 0, loadTo: 9 }), /Aim for Load under 9 .* You are over the range/);
   // 12.6 of 21 is 60%, and the aim runs from 11.5 to 14.5.
   load({});
   assert.match(app.screen(), /class="sofar" style="width:60%"><\/i><i class="aim" style="left:54\.8%;width:14\.2%"/);
@@ -5891,6 +5892,22 @@ test('the heart fills to the Load, marks the aim in lime and turns red over it, 
   show({ load: 20.9, loadFrom: undefined, loadTo: undefined });
   assert.deepEqual(heartParts(app), { lit: heartAt(20.9), over: null, marks: null });
   assert.doesNotMatch(heartOn(app), /var\(--(coral|lime)\)/);
+});
+
+test('a Load at the top of an aim from nothing is inside it, in the heart, the message and on ATP opened', async () => {
+  const { app, show } = await heartDay(), aim = { band: 'Rest', loadFrom: 0, loadTo: 10.5 };
+  const said = load => message(app, { workout: done, d: day({ ...aim, load }) }).lines[1];
+  for (const [load, line, opened, red] of [
+    [10.5, 'Load is on aim.', /You are inside the range/, false],
+    [10.6, 'Load is over aim.', /You are over the range/, true],
+  ]) {
+    show({ ...aim, load });
+    assert.equal(heartParts(app).over !== null, red, `heart, Load ${load}`);
+    assert.equal(said(load), line);
+    await app.tap('readyOpen');
+    assert.match(words(app.screen()), opened, `ATP opened, Load ${load}`);
+    await app.tap('readyClose');
+  }
 });
 
 // What the line under Load shows, and what VoiceOver reads there.

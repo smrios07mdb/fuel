@@ -142,7 +142,7 @@ Load is counted from heart rate, so it is the organ that does the work. Like the
 
 - **Pink rises from the foot as Load grows.** The foot of the heart is 0 and the top of its body is 21. The two vessels stand above that and never fill. The heart is tilted 8 degrees, but the edge of the pink is level.
 - **What is over the aim is red**: the coral of Tor on Rest (#FF6B5E), from the top of the aim up to Load. Pink stays below it.
-- **Today's aim is two lime marks on the wall**, from its low end to its high end, with an ink line round them. An aim from nothing is one mark round the foot. Load and the aim are compared as they show, with one decimal. With no aim there are no marks and no red.
+- **Today's aim is two lime marks on the wall**, from its low end to its high end, with an ink line round them. An aim from nothing is one mark round the foot. Load and the aim are compared as they show, with one decimal. A Load equal to the top is inside the aim, also one from nothing: no red, and the message and ATP opened do not say over. With no aim there are no marks and no red.
 - The number is the exact Load with one decimal, white with an ink outline. On every ground what is not done, the crease and the line round the heart have the bean's colours. On black there is no line round it.
 - With no score: the unlit heart, two dashes, no marks.
 - An old score, which only the watch shows: the pink part is dim (#8C84B8), the number has the bean's old colours, and there are no marks and no red.

@@ -98,16 +98,18 @@ public struct BodyStore: Sendable {
     /// and `recent` is called once they are in. Older ones follow, newest first, so a month that cannot be read never
     /// keeps the scores waiting. Each month is saved by itself, so a read that was cut off goes on where it stopped.
     /// After an update that changed the records, those months are read into a folder of their own, and take the place
-    /// of the old ones once all are in. One run at a time: `ReadTurns` sees to it.
+    /// of the old ones once all are in. `found` is called once in such a read, when Health has something to read and
+    /// before the months are in. One run at a time: `ReadTurns` sees to it.
     public func update(
-        from source: some Source, now: Date = .now, calendar: Calendar, recent: @Sendable () async -> Void = {}
+        from source: some Source, now: Date = .now, calendar: Calendar, recent: @Sendable () async -> Void = {},
+        found: @Sendable () async -> Void = {}
     ) async throws {
         let next = next
         var state: Done
         if case .old(_, let right) = try kept() {
             // Begun by yet another version.
             if case .old = try next.kept() { try next.remove() }
-            guard let read = try await next.readRecent(from: source, now: now, calendar) else {
+            guard let read = try await next.readRecent(from: source, now: now, calendar, found: found) else {
                 return try next.save(Data(), to: next.nothingFile)
             }
             state = try take(read, keepingOlder: right, calendar)
@@ -136,7 +138,9 @@ public struct BodyStore: Sendable {
     }
 
     /// The months today's scores need, and what changed since the last read. Nil when Health has nothing.
-    private func readRecent(from source: some Source, now: Date, _ calendar: Calendar) async throws -> Done? {
+    private func readRecent(
+        from source: some Source, now: Date, _ calendar: Calendar, found announce: @Sendable () async -> Void = {}
+    ) async throws -> Done? {
         let done = try kept().done
         var found = Set(done?.found ?? [])
         var starts = done.map { [BodyDays.add(-7, to: min($0.until, now), calendar)] } ?? []
@@ -164,6 +168,7 @@ public struct BodyStore: Sendable {
             // Before the read, so one that is cut off starts here again and not at the last read.
             try write(state, to: doneFile)
         }
+        await announce()
         let end = BodyDays.add(1, to: today, calendar)
         while from < end {
             let days = from..<min(calendar.dateInterval(of: .month, for: from)?.end ?? end, end)

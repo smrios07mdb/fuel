@@ -52,6 +52,11 @@ private actor Health: BodyStore.Source {
     }
 }
 
+private actor Count {
+    var value = 0
+    func add() { value += 1 }
+}
+
 @Suite struct BodyUpdateTests {
     private let folder = FileManager.default.temporaryDirectory.appending(path: "update-\(UUID().uuidString)")
     private var body: URL { folder.appending(path: "Body") }
@@ -77,8 +82,11 @@ private actor Health: BodyStore.Source {
         try BodyScreen.reply(folder: folder, day: k, now: now, calendar: calendar)
     }
     private func steps() throws -> [Double?] { try store.days(from: day(-365), through: today).map(\.steps) }
-    private func update(_ health: Health, _ now: Date = noon, recent: @Sendable () async -> Void = {}) async throws {
-        try await store.update(from: health, now: now, calendar: calendar, recent: recent)
+    private func update(
+        _ health: Health, _ now: Date = noon, recent: @Sendable () async -> Void = {},
+        found: @Sendable () async -> Void = {}
+    ) async throws {
+        try await store.update(from: health, now: now, calendar: calendar, recent: recent, found: found)
     }
     private func clean() { try? FileManager.default.removeItem(at: folder) }
 
@@ -217,6 +225,32 @@ private actor Health: BodyStore.Source {
         try await update(health)
         #expect(try steps() == Array(repeating: 5100, count: 366))
         #expect(try screen().updating == nil && screen().nothing == nil)
+    }
+
+    /// After nothing was found, the page's line changes only when it asks again, so it is told at once.
+    @Test func aReadThatFindsSomethingAgainIsToldBeforeTheMonthsAreIn() async throws {
+        defer { clean() }
+        let health = try await before(5)
+        await health.refuse(true)
+        let told = Count()
+        try await update(health, found: { await told.add() })
+        #expect(await told.value == 0)
+        #expect(try screen().nothing == true)
+
+        await health.refuse(false)
+        try await update(health) {
+            #expect(await told.value == 1)
+        } found: {
+            await told.add()
+            // No month is in yet, and a page that asks now gets the line for a read under way.
+            #expect(await health.asked.isEmpty)
+            let shown = try! screen()
+            #expect(shown.updating == true && shown.nothing == nil)
+        }
+        #expect(await told.value == 1)
+        // An ordinary read has `recent` alone.
+        try await update(health, found: { await told.add() })
+        #expect(await told.value == 1)
     }
 
     private func reading(_ id: String, _ k: String = today, now: Date = noon) throws -> BodyReading.Reply {
