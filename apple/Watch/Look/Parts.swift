@@ -68,6 +68,9 @@ struct TopRow: View {
                 .font(Type.sans(14, .bold))
                 .foregroundStyle(look.text)
                 .lineLimit(1)
+                // "End workout?" is a few points wider than its room beside the heart rate. A workout's name is
+                // not squeezed: it shows whole further down.
+                .allowsTightening(cut == nil)
                 .background {
                     if let cut {
                         // Proposed the room the label got: the whole words fit in it, or they were cut.
