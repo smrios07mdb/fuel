@@ -86,15 +86,29 @@ extension WatchStore {
         return max(now.milliseconds, last + 1)
     }
 
-    /// The skip made here for this exercise that still stands.
+    /// The last skip made here for this exercise, unless it was undone here. It can be made again only once the one
+    /// before it was taken back, so no older one stands.
     func skip(_ key: Entry.Key) -> Entry? {
-        let undone = undone
-        return stored.map(\.entry).last { $0.kind == .skip && $0.key == key && undone[$0.id] == nil }
+        let last = stored.map(\.entry).last { $0.kind == .skip && $0.key == key }
+        return last.flatMap { undone[$0.id] == nil ? $0 : nil }
+    }
+
+    /// True when the exercise names a skip that was undone here: a kept copy of a workout can be that old.
+    func undidSkip(_ exercise: Pack.Exercise) -> Bool {
+        exercise.skipFrom.map { undone[$0] != nil } ?? false
     }
 
     /// The skip an `undo` from here takes back: one that waits, or the one the pack names. Any other is the
     /// phone's, also when it follows an older one made here (`docs/watch-sync.md`, "Who skipped an exercise").
-    func skipToUndo(_ key: Entry.Key) -> Entry? {
+    /// `kept` is the watch's copy of a workout the pack does not carry (any more). Then the one made here is taken
+    /// back, unless it is confirmed and that copy already showed the exercise skipped without naming it.
+    func skipToUndo(_ key: Entry.Key, kept: Pack.Workout?) -> Entry? {
+        if let kept {
+            guard let mine = skip(key) else { return nil }
+            let copy = key.slot.flatMap { kept.exercise($0) }
+            let another = copy.map { $0.skipped && $0.skipFrom != mine.id && !undidSkip($0) } ?? false
+            return another && stored.contains { $0.confirmed && $0.entry.id == mine.id } ? nil : mine
+        }
         let program = pack?.program
         let day = program?.block == key.block
             ? program?.days.first { $0.cycle == key.cycle && $0.day == key.day } : nil

@@ -285,7 +285,7 @@ Once Apple Health is connected, Sergio never has to tap a button for it. "Read n
 - **The day shown is in no pattern.** One far night would otherwise be a reason for itself.
 - A hard day has a Load of 13 or more, as in the week view. An easy one is 2 or more under the usual Load.
 - **Sleep has no row for a part of itself.** The hours asleep and the bedtime are in the score, and the Load of the day before is in the hours needed.
-- A day is on neither side when it is not known: no Load, food not marked complete, or a meal with no time.
+- A day is on neither side when it is not known: no Load, food not marked complete, or a meal with no time. For the last meal, so is a day filled in later, or with breakfast or lunch logged at 8 PM or later: it was written down in one go.
 
 **The two limits.** With three things to look at and only 30 days, chance alone makes gaps that look like reasons. So a pattern shows only when both hold:
 

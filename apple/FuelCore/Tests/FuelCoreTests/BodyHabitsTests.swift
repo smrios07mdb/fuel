@@ -163,6 +163,8 @@ private struct Made {
         #expect(late { $0.log.food[key(-30)]![0].at = nil } == nil)
         #expect(late { $0.log.food[key(-30)]![0].at = ms(-29, 9) } == nil)
         #expect(late { $0.log.food[key(-30)]!.append(.init(slot: "Breakfast", kcal: 1, protein: 1, at: ms(-30, 22))) } == nil)
+        // Breakfast at 8:30 PM is still before the habit's 9 PM.
+        #expect(late { $0.log.food[key(-30)]!.append(.init(slot: "Breakfast", kcal: 1, protein: 1, at: ms(-30, 20.5))) } == 5)
         // A snack after midnight still belongs to the evening.
         #expect(late { $0.log.food[key(-30)]![0].at = ms(-29, 0.5) } == 5)
         #expect(late { $0.log.food[key(-25)]![0].at = ms(-25, 21) } == 6)

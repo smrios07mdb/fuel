@@ -268,7 +268,8 @@ public enum BodyMoved {
                 guard j > 0, let food = log.food[rows[j - 1].k],
                     let day = HealthDays.start(of: rows[j - 1].k, calendar: calendar)
                 else { return nil }
-                return BodyHabits.lastMeal(food, day, settings.habits, calendar)
+                return BodyHabits.lastMeal(
+                    food, day, settings.habits, calendar, inOneGoFrom: moved.mealBeforeHour)
             }
             func early(_ minute: Double) -> Bool { minute < Double(moved.mealBeforeHour * 60) }
             guard let last = minute(end) else { return nil }

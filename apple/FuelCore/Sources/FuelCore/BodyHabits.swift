@@ -172,22 +172,23 @@ public enum BodyHabits {
     private static func lateMeal(
         _ food: [HabitLog.Food], _ day: Date, _ settings: ScoreSettings.Habits, _ calendar: Calendar
     ) -> Bool? {
-        lastMeal(food, day, settings, calendar).map { $0 >= Double(settings.mealAfterHour * 60) }
+        lastMeal(food, day, settings, calendar, inOneGoFrom: settings.mealAfterHour)
+            .map { $0 >= Double(settings.mealAfterHour * 60) }
     }
 
     /// When the last food of a day was logged, in minutes from its midnight. Not known when some food has no time or was
-    /// filled in on another day, or when breakfast or lunch was logged late in the evening: the day was then written
-    /// down in one go.
+    /// filled in on another day, or when breakfast or lunch was logged at `hour` or later: the day was then written
+    /// down in one go. The hour is the one the caller splits days at, so a logging time is never taken as a late meal.
     static func lastMeal(
-        _ food: [HabitLog.Food], _ day: Date, _ settings: ScoreSettings.Habits, _ calendar: Calendar
+        _ food: [HabitLog.Food], _ day: Date, _ settings: ScoreSettings.Habits, _ calendar: Calendar,
+        inOneGoFrom hour: Int
     ) -> Double? {
-        let late = Double(settings.mealAfterHour * 60)
         var last: Double?
         for one in food {
             guard let at = one.at else { return nil }
             let minute = BodyScores.clock(at, day, calendar)
             guard minute >= 0, minute < Double((24 + settings.dayEndsHour) * 60) else { return nil }
-            if minute >= late, ["Breakfast", "Lunch"].contains(one.slot) { return nil }
+            if minute >= Double(hour * 60), ["Breakfast", "Lunch"].contains(one.slot) { return nil }
             last = max(last ?? 0, minute)
         }
         return last
