@@ -1,0 +1,268 @@
+{
+ "01-today": [
+  [
+   "Before",
+   118
+  ],
+  [
+   "After",
+   86
+  ]
+ ],
+ "02-the-row": [
+  [
+   "Now",
+   22
+  ],
+  [
+   "A. Number first",
+   10
+  ],
+  [
+   "B. Tags",
+   10
+  ],
+  [
+   "C. Bars",
+   11
+  ]
+ ],
+ "03-today-states": [
+  [
+   "A rest day, ATP on Go, before",
+   21
+  ],
+  [
+   "After",
+   13
+  ],
+  [
+   "Low ATP: Ease off, before",
+   25
+  ],
+  [
+   "After",
+   13
+  ],
+  [
+   "Low ATP: Rest, before",
+   21
+  ],
+  [
+   "After",
+   13
+  ],
+  [
+   "After the workout, before",
+   26
+  ],
+  [
+   "After",
+   19
+  ],
+  [
+   "No reading, before",
+   20
+  ],
+  [
+   "After",
+   18
+  ]
+ ],
+ "04-atp": [
+  [
+   "Before",
+   167
+  ],
+  [
+   "After",
+   103
+  ]
+ ],
+ "05-sleep": [
+  [
+   "Before",
+   227
+  ],
+  [
+   "After",
+   158
+  ]
+ ],
+ "06-load": [
+  [
+   "Before",
+   258
+  ],
+  [
+   "After",
+   149
+  ]
+ ],
+ "07-reading": [
+  [
+   "Before",
+   215
+  ],
+  [
+   "After",
+   140
+  ]
+ ],
+ "07b-workout": [
+  [
+   "Before",
+   120
+  ],
+  [
+   "After",
+   99
+  ]
+ ],
+ "08-foods": [
+  [
+   "Before",
+   110
+  ],
+  [
+   "After",
+   99
+  ]
+ ],
+ "09-saved-foods": [
+  [
+   "Before",
+   364
+  ],
+  [
+   "After",
+   344
+  ]
+ ],
+ "10-train": [
+  [
+   "Before",
+   84
+  ],
+  [
+   "After",
+   76
+  ]
+ ],
+ "11-progress": [
+  [
+   "Before",
+   87
+  ],
+  [
+   "After",
+   69
+  ]
+ ],
+ "12-day-by-day": [
+  [
+   "Before",
+   165
+  ],
+  [
+   "After",
+   122
+  ]
+ ],
+ "13-weight": [
+  [
+   "Before",
+   233
+  ],
+  [
+   "After",
+   173
+  ]
+ ],
+ "14-settings": [
+  [
+   "Before",
+   95
+  ],
+  [
+   "After",
+   92
+  ]
+ ],
+ "15-apple-health": [
+  [
+   "Before",
+   135
+  ],
+  [
+   "After",
+   61
+  ]
+ ],
+ "16-backup": [
+  [
+   "Before",
+   110
+  ],
+  [
+   "After",
+   38
+  ]
+ ],
+ "17-widget-medium": [
+  [
+   "Go, before",
+   14
+  ],
+  [
+   "Go, after",
+   13
+  ],
+  [
+   "Ease off, before",
+   15
+  ],
+  [
+   "Ease off, after: the same",
+   15
+  ]
+ ],
+ "18-widget-large": [
+  [
+   "Go, before",
+   30
+  ],
+  [
+   "Go, after",
+   28
+  ],
+  [
+   "Ease off, before",
+   32
+  ],
+  [
+   "Ease off, after",
+   30
+  ]
+ ],
+ "19-widget-small": [
+  [
+   "Go, before",
+   6
+  ],
+  [
+   "Go, after",
+   5
+  ]
+ ],
+ "20-watch-body": [
+  [
+   "Before",
+   23
+  ],
+  [
+   "After",
+   17
+  ]
+ ]
+}
