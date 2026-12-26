@@ -65,6 +65,12 @@ A pack is made after each save that worked, and only from data that opened. A bu
 - Nothing in the pack says which of the two a number is, and the watch does not need to know: it sends back only what is turned on it. So there is no new field, an older watch app shows the changed numbers too, and the pack's version stays 1.
 - A pack from an older iPhone app carries the suggestions, read as before.
 
+### Who skipped an exercise
+- `skipFrom`, on a skipped exercise: the id of the `skip` entry that made the skip. The page keeps it (`docs/training-data.md`). A skip made on the iPhone has no field, also one made there after "Bring back" took the watch's own skip away.
+- The watch offers "Undo skip" for two skips only: its own that still waits, and its own that the pack names here. Its `undo` can take back no other, so for any other skip it shows the buttons of an exercise skipped on the iPhone (`docs/watch-flows.md`, "Under the sets").
+- A pack from an older iPhone app has no such field, so there "Undo skip" goes once the skip is confirmed. It also goes when the newest pack no longer holds the day, such as after every exercise in it was skipped: nothing then says whose skip stands.
+- An older watch app passes over the field and offers "Undo skip" as before. So the pack's version stays 1.
+
 ### Your note in the pack
 - `myNote`, on an exercise and on each swap choice: the note Sergio typed for that exercise on the iPhone. It belongs to the exercise, not to the slot, so a swap choice carries its own. An exercise with no note has no field. Never an empty one.
 - It is not `note`, which every exercise already carries: the program's words for that exercise on that day.
@@ -229,7 +235,7 @@ The sets are entries and nothing else is: `workout.json`, beside `entries.json`,
 - After the workout, or when it is opened again, a waiting set still gives its slot that exercise, as the phone will take it: also a set unticked since. Only an `undo` takes that back. It needs the pack to offer the exercise, and no set done there that was not taken back on the watch.
 - A set is written as an entry before the next set shows. A tick that cannot be written says so, and the screen stays on that set.
 - An entry about a set is always given a later `at` than the ones before it about the same set, also when the watch's clock was set back. The phone keeps the later one, so a change can never lose to what it changes.
-- Changing a done set sends the set again. Taking a tick back sends `unset`. Undoing a skip sends `undo`. A warm-up set ticked, changed or taken back sends `warmup`, and the watch shows what waits on top of the pack, as with sets.
+- Changing a done set sends the set again. Taking a tick back sends `unset`. Undoing a skip sends `undo`, and only the watch's own skip can be undone there ("Who skipped an exercise" above). A warm-up set ticked, changed or taken back sends `warmup`, and the watch shows what waits on top of the pack, as with sets.
 - Don't save sends `undo` for every `skip` entry made since Start, and for every `set` and `warmup` entry of one that was to do at Start. A set that was done at Start gets no `undo`: it stays as he last left it. No `workout` entry is sent, nothing is written to Health, and the live session is dropped.
 - The watch keeps those ids itself. It forgets a confirmed entry after 2 days, and a workout can stay open longer.
 - Don't save goes in steps. The watch notes it, saves every `undo` in one write of `entries.json`, and then the workout is over. A stop before that write leaves the note, and the next open finishes the job. So no set is left half taken back, and none comes back. When a write fails, nothing is deleted and the workout goes on.

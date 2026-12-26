@@ -94,6 +94,8 @@ public struct Pack: Codable, Equatable, Sendable {
         public var step: Double?
         public var superset: String
         public var skipped: Bool
+        /// The watch entry that skipped it. Nil when it was skipped on the phone, and from an older phone app.
+        public var skipFrom: String?
         public var cue, note, last, target: String
         public var lastSets: [Load]
         public var rows: [Row]

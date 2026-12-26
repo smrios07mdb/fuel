@@ -3394,6 +3394,8 @@ const meal = (id, day, time = '12:00', kcal = 400) => entryOf(id, day, time, 'me
 const KEY = { block: 'made-up-a', cycle: 0, day: 0, slot: 0, set: 0, exercise: 'wobble-press' };
 const setEntry = (id, day, time, key = {}, weight = 11.34, reps = 9) =>
   entryOf(id, day, time, 'set', { key: { ...KEY, ...key }, name: 'Wobble press', weight, reps });
+const skipEntry = (id, time, key = {}) =>
+  entryOf(id, '2030-01-01', time, 'skip', { key: { block: 'made-up-a', cycle: 0, day: 0, slot: 0, ...key } });
 const sets = app => app.json("S.training.blocks['made-up-a'].sets");
 const mealsOn = (app, day) => app.json(`entries('${day}')`);
 async function watchWithProgram(phone = phoneInbox(), storage = memoryStorage()) {
@@ -4010,7 +4012,7 @@ test('the pack holds the targets, today, the meals and the days left, as the pag
     S.log[today()]={entries:[{id:'e1',slot:'Lunch',foodId:'madeup1',name:'Test stew',g:200,kcal:266,p:20,c:26,f:8}]};
     S.weights={'2030-01-01':82.5};S.targets.trainOn=true;S.targets.trainKcal=2900;S.synced={a1:1893502800000};
     setNote('wobble-press','Elbows in. Seat at 4.')`);
-  arrive(app, phone, setEntry('n1', '2030-01-01', '18:00'));
+  arrive(app, phone, setEntry('n1', '2030-01-01', '18:00'), skipEntry('n2', '18:05', { cycle: 1, slot: 1 }));
   app.run('sendPack()');
   const pack = { ...phone.lastPack(), at: 1893506400000, day: '2030-01-01' };
   if (process.env.UPDATE_FIXTURES) writeFileSync(PACK_FIXTURE, JSON.stringify(pack, null, 1) + '\n');
@@ -4028,6 +4030,36 @@ test('the pack holds the targets, today, the meals and the days left, as the pag
   assert.deepEqual(press.rows.map(r => r.done), [true, false, false]);
   assert.deepEqual(pack.targets.train, { kcal: 2900, p: 190, c: 366, f: 75 });
   assert.ok(!('loadLook' in pack), 'the Load look is gone');
+  const skipped = pack.program.days[2].exercises[1];
+  assert.deepEqual([skipped.skipped, skipped.skipFrom], [true, 'n2']);
+  assert.ok(!('skipFrom' in press), 'an exercise that is not skipped has no field');
+});
+
+// docs/watch-sync.md, "Who skipped an exercise": the pack names the watch's skip, and an undo of an older one changes nothing.
+test('the pack names the watch entry behind a skip, and none once the iPhone brought it back and skipped it again', async () => {
+  const phone = phoneInbox(), app = await watchWithProgram(phone);
+  await app.tap('tab', { t: 'train' });
+  const skip = () => { app.run('sendPack()'); const x = phone.lastPack().program.days[0].exercises[0]; return [x.skipped, x.skipFrom]; };
+  assert.deepEqual(skip(), [false, undefined]);
+  arrive(app, phone, skipEntry('k1', '12:00'));
+  assert.deepEqual(skip(), [true, 'k1']);
+  await app.tap('trSheet', { s: '0' });
+  await app.tap('trBack', { s: '0' });
+  assert.deepEqual(skip(), [false, undefined]);
+  await app.tap('trSheet', { s: '0' });
+  await app.tap('trSkip', { s: '0' });
+  assert.deepEqual(skip(), [true, undefined]);
+  arrive(app, phone, entryOf('k2', '2030-01-01', '12:10', 'undo', { of: 'k1' }));
+  assert.deepEqual(skip(), [true, undefined], 'the iPhone\u2019s own skip stays');
+});
+
+test('Undo skip on the watch brings the exercise back on the iPhone, after a sync too', async () => {
+  const phone = phoneInbox(), app = await watchWithProgram(phone);
+  const skip = () => { app.run('sendPack()'); const x = phone.lastPack().program.days[0].exercises[0]; return [x.skipped, x.skipFrom]; };
+  arrive(app, phone, skipEntry('k1', '12:00'));
+  assert.deepEqual(skip(), [true, 'k1']);
+  arrive(app, phone, entryOf('k2', '2030-01-01', '12:10', 'undo', { of: 'k1' }));
+  assert.deepEqual(skip(), [false, undefined]);
 });
 
 // docs/watch-sync.md, "Swap choices in the pack": the watch offers what the swap sheet offers.
