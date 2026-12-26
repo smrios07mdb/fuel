@@ -1615,8 +1615,7 @@ function healthWritten(reply){
 function writeHTML(){ // on Settings, Apple Health, once connected
   const w=writeSet();if(!w)return '';
   return (!w.off&&refused.length?notice(`mTOR cannot write ${esc(andList(refused))}. Turn ${refused.length===1?'it':'them'} on in Settings, Health, Data Access.`,''):'')
-    +`<button class="switch" data-a="healthWrite" role="switch" aria-checked="${!w.off}"><span>Write to Apple Health</span><i aria-hidden="true"></i></button>`
-    +`<p class="note">mTOR writes food, weights you type and workouts you finish here. It starts with ${shortDate(w.from)}.</p>`;
+    +`<button class="switch" data-a="healthWrite" role="switch" aria-checked="${!w.off}"><span>Write to Apple Health</span><i aria-hidden="true"></i></button>`;
 }
 
 /* paste log: one food per line, slot | name | amount | kcal=N p=N c=N f=N (macros are for the amount eaten) */
@@ -5734,16 +5733,15 @@ const SP={
     </div>`}],
   backup:['Backup',()=>lead(backupText(),['Back up now','data-a="export"'],['Import backup','data-a="import"'])+`<div class="stack">
     ${cloud?'<div id="cloudsec">'+cloudSec()+'</div>':''}
-    <p class="note">This file holds your food, weight and training, including your programs. Keep it private.</p>
-    <p class="note">Original files from your old trackers are not in it.</p>
+    <p class="note">Keep this file private.</p>
     <div class="card stack"><div class="micro">Snapshots</div><div id="snapinfo">${snapKv()}</div><button class="btn full" data-a="snaps">Restore a snapshot</button></div>
-    <button class="btn full" data-a="sp" data-p="bring">Bring in old data</button>
-    <p class="note">${cloud?'Once a day mTOR copies this file to iCloud Drive. Find it in Files, in the mTOR folder. Back up now saves one where you choose.'
-      :'Your data lives only on this phone. Back up now opens the share sheet: choose Save to Files, then iCloud Drive.'}</p>
-    <p class="note">mTOR also keeps snapshots here for the last 7 days you used it, and before each erase, import or restore. ${window.fuelFiles?'Deleting':'Clearing Safari data or deleting'} the app removes them.</p>
     ${watchSec()}
     ${keptSec()}
     <div style="margin-top:12px">${sech('Erase')}<button class="btn full" data-a="reset">Erase all data</button></div>
+    ${foldRow('backups','How backups work',`<p>The file holds your food, weight and training, including your programs. Original files from your old trackers are not in it.</p>
+    <p>${cloud?'Once a day mTOR copies this file to iCloud Drive. Find it in Files, in the mTOR folder. Back up now saves one where you choose.'
+      :'Your data lives only on this phone. Back up now opens the share sheet: choose Save to Files, then iCloud Drive.'}</p>
+    <p>mTOR also keeps snapshots here for the last 7 days you used it, and before each erase, import or restore. ${window.fuelFiles?'Deleting':'Clearing Safari data or deleting'} the app removes them.</p>`)}
     <input type="file" id="imp" accept="application/json,.json" style="display:none">
     </div>`],
   training:['Training program',vTraining],
@@ -5753,12 +5751,12 @@ function healthPage(){
   const on=healthOn(),last=S.healthRead,when=last?snapWhen({t:last.at}):'',none=!!(last&&last.none);
   const say=on?healthLine():healthBusy?'Reading Apple Health…':'mTOR can read your weight, burn and workouts from Apple Health, and write what you log.';
   const read=[on?'Read now':'Connect Apple Health','data-a="healthRead"'+(healthBusy?' disabled':'')],enter=['Enter burn','data-a="healthManual"'];
-  const write=on?writeHTML():'';
+  const write=on?writeHTML():'',from=write&&writeSet().from;
   return (on?lead(say,null,read,enter):lead(say,read,enter))
-    +`<div class="stack">${on?healthNow():''}${write?`<div class="card stack">${write}</div>`:''}${none&&say===NO_HEALTH?`<p class="note">Last read ${when}.</p>`:''}<p class="note">mTOR reads weight, body fat, lean mass, burn and workouts. ${on?'They come in each time you open the app. Sleep, heart and step readings also come in while it is closed, when iOS allows it.':'It reads each time you open the app.'} A day’s burn comes in after the day ends.</p>
-    <p class="note">A number you type stays, unless Apple Health has one for that day. A weigh-in you delete stays deleted.</p>
-    ${on?'':'<p class="note">If iOS asks how far back to share, choose all. Older days need it.</p>'}
-    ${last&&last.first?`<details><summary>Before and after the first read</summary>${firstTable(last.first)}</details>`:''}</div>${on?appleHTML():''}${on&&window.fuelHealth.scores?scoresHTML():''}`;
+    +`<div class="stack">${on?healthNow():''}${write?`<div class="card stack">${write}</div>`:''}${none&&say===NO_HEALTH?`<p class="note">Last read ${when}.</p>`:''}${on?'':'<p class="note">If iOS asks how far back to share, choose all. Older days need it.</p>'}
+    ${last&&last.first?`<details><summary>Before and after the first read</summary>${firstTable(last.first)}</details>`:''}</div>${on?appleHTML():''}${on&&window.fuelHealth.scores?scoresHTML():''}
+    <div class="stack" style="margin-top:16px">${foldRow('reads','What mTOR reads and writes',`<p>mTOR reads weight, body fat, lean mass, burn and workouts. ${on?'They come in each time you open the app. Sleep, heart and step readings also come in while it is closed, when iOS allows it.':'It reads each time you open the app.'} A day’s burn comes in after the day ends.</p>${from?`<p>mTOR writes food, weights you type and workouts you finish here. It starts with ${shortDate(from)}.</p>`:''}
+    <p>A number you type stays, unless Apple Health has one for that day. A weigh-in you delete stays deleted.</p>`)}</div>`;
 }
 /* the newest of what Apple Health is read for, each with its day. Nothing shows for what the phone does not have */
 const agoDay=k=>k===today()?'today':k===addDays(today(),-1)?'yesterday':shortDate(k);
@@ -5804,11 +5802,12 @@ function vSettings(){
     :!set?'Not connected':!last?'Connected':last.none&&!bodyRead().at?'No Health data found':'Last read '+atWhen(lastRead(bodyRead()));
   const due=(ba===null||ba>=7)&&!cloudFresh(); // a fresh copy in iCloud Drive counts as a backup
   const things=thingsToCheck(); // the gear's count, as a list
+  const saidAbove=things.length?backupDue():due; // the top of the page has the backup's line
   const top=things.length?`<div class="sec">${sech('Things to check')}<div class="status">${things.map((t,i)=>notice(t.text,t.btns.map((b,j)=>btn(b,!i&&!j,1)).join(''))).join('')}</div></div>`
     :due?lead(backupText(),['Back up now','data-a="export"'])
     :!set?lead(app?'Apple Health is not connected yet.':'Apple Health is not set up yet.',['Set up Health','data-a="sp" data-p="health"'])
     :lead(targetLine(),['Edit targets','data-a="sp" data-p="targets"']);
-  const row=(id,sub,bad)=>`<button class="row" data-a="sp" data-p="${id}"><span class="ricon${id==='health'?' pink':''}" aria-hidden="true"><svg viewBox="0 0 24 24">${SP_ICONS[id]}</svg></span><span class="nm">${SP[id][0]}<small>${bad?`<span class="chip sun">${sub}</span>`:sub}</small></span>${CHEV}</button>`;
+  const row=(id,sub,bad)=>`<button class="row" data-a="sp" data-p="${id}"><span class="ricon${id==='health'?' pink':''}" aria-hidden="true"><svg viewBox="0 0 24 24">${SP_ICONS[id]}</svg></span><span class="nm">${SP[id][0]}${sub?`<small>${bad?`<span class="chip sun">${sub}</span>`:sub}</small>`:''}</span>${CHEV}</button>`;
   return `<div class="top"><div><button class="btn sm back" data-a="home">‹ ${hasToday()?'Today':'Foods'}</button><h1>Settings</h1></div></div>${top}
   <div class="sec">${sech('You')}<div class="card list inset">
     ${row('targets',gname+' · '+fmt(T.kcal)+' kcal a day'+(trainSays()?' · '+fmt(trainKcal())+' on training days':'')+' · '+r0(T.p)+' g protein'+(T.goalKg?' · goal '+r1(toDisp(T.goalKg))+' '+u:''))}
@@ -5821,7 +5820,7 @@ function vSettings(){
     ${row('training',Object.keys(blocks()).length?'Current block: '+esc(blocks()[S.training.current].program.name):'No training program yet')}
   </div></div>
   <div class="sec">${sech('Keep it safe')}<div class="card list inset">
-    ${row('backup',cloudNewer()?'Copied to iCloud Drive '+dayAgo(cloud.uploaded):ba===null?'Never backed up':ba?'Last backup '+shortDate(ymd(new Date(S.meta.lastBackup)))+', '+plural(ba,'day')+' ago':'Backed up today',due)}
+    ${row('backup',saidAbove?'':cloudNewer()?'Copied to iCloud Drive '+dayAgo(cloud.uploaded):ba===null?'Never backed up':ba?'Last backup '+shortDate(ymd(new Date(S.meta.lastBackup)))+', '+plural(ba,'day')+' ago':'Backed up today',due)}
     ${row('bring','Your Meso and mTOR files from before')}
   </div></div>
   <div id="buildsec">${buildSec()}</div><div class="setfoot">${MARK}</div>`;
@@ -6406,12 +6405,12 @@ const A={
   pgOpen(d){ui.pg=d.p;if(d.id)ui.lift=d.id;if(d.p==='week')ui.week=monday(today());ui.span=d.p==='score'?'month':null;window.scrollTo(0,0);render();if(ui.span)askBodyWeek()},
   pgBack(){ui.pg=ui.span=null;window.scrollTo(0,0);render();askProgress()},
   liftAll(d){(ui.all||(ui.all={}))[d.k]=true;render()},
-  sp(d){ui.sp=d.p||null;ui.lost=null;if(!ui.sp)ui.date=today(); /* Things to check acts on today */window.scrollTo(0,0);render();if(ui.sp==='bring')keptInfo();if(ui.sp==='health')askScores();if(ui.sp==='backup')checkCloud()},
+  sp(d){folds.clear();ui.sp=d.p||null;ui.lost=null;if(!ui.sp)ui.date=today(); /* Things to check acts on today */window.scrollTo(0,0);render();if(ui.sp==='bring')keptInfo();if(ui.sp==='health')askScores();if(ui.sp==='backup')checkCloud()},
   scoresAsk(){scores=null;render();askScores()},
   shareApple(){sharing=true;render();try{window.fuelHealth.shareApple()}catch(e){appleShared('false')}},
   bodyStep(d){const k=addDays(bodyKey(),+d.n);if(k>today())return;ui.bodyDay=k===today()?null:k;render();askBody()},
   bodyAsk(){delete bodyDays[bodyKey()];render();askBody()},
-  bodyHealth(){ui.tab='settings';ui.sp='health';window.scrollTo(0,0);render();askScores()},
+  bodyHealth(){folds.clear();ui.tab='settings';ui.sp='health';window.scrollTo(0,0);render();askScores()},
   cardOpen(d){ui.card={id:d.id,w:d.w,name:d.name};leaveToday();render();askReading();askWorkout()},
   // a page opened from a page goes back to it, to the same place
   cardLink(d){ui.card={id:d.id,from:{card:ui.card,ready:ui.ready,at:window.scrollY||0}};ui.ready=false;window.scrollTo(0,0);render();askReading()},

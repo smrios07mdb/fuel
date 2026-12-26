@@ -77,8 +77,12 @@ async function fullPhone(context) {
 
 test('a backup with two blocks gives an empty phone the same counts on every row, and the same programs', async ({ context, browser }) => {
   const page = await fullPhone(context);
-  await expect(page.locator('#app')).toContainText('This file holds your food, weight and training, including your programs. Keep it private.');
-  await expect(page.locator('#app')).toContainText('Original files from your old trackers are not in it.');
+  await expect(page.locator('#app')).toContainText('Keep this file private.');
+  await expect(page.locator('#app').getByRole('button', { name: 'Bring in old data' })).toHaveCount(0); // it has its own row in Settings
+  const how = page.locator('[data-fold=backups]'), holds = how.getByText('The file holds your food, weight and training, including your programs. Original files from your old trackers are not in it.');
+  await expect(holds).toBeHidden();
+  await how.locator('summary').click();
+  await expect(holds).toBeVisible();
   const file = await backUp(page);
   expect(file.name).toBe('mtor-backup-2030-01-15.json');
   expect(JSON.parse(file.text)).toMatchObject({ format: 'fuel-backup', version: 2 });

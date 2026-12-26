@@ -3223,17 +3223,24 @@ test('the backup reminder stops only while an uploaded copy is under 2 days old'
 test('an older uploaded copy is named in Things to check and in Settings, not called no backup', async () => {
   const app = openCloud();
   await logSomething(app);
-  const row = () => app.screen().match(/data-p="backup">.*?<small>(.*?)<\/small>/)[1];
+  const row = () => app.screen().match(/data-p="backup">([\s\S]*?)<\/button>/)[1].replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<[^>]+>/g, ' ').trim();
   const settings = async () => { await app.tap('tab', { t: 'settings' }); await app.tap('sp', { p: '' }); return row(); };
   app.arrives({ day: ago(app, 0), waiting: true });
   await app.tap('tab', { t: 'settings' });
   assert.match(app.screen(), /No backup yet\./);
-  assert.match(await settings(), /Never backed up/);
+  assert.equal(await settings(), 'Backup'); // the top of the page says No backup yet
+  app.run("S.meta.snooze = today(); heldEntries = [{ why: 'newer' }]; render()"); // that line put off, and another thing to check
+  assert.doesNotMatch(app.screen(), /No backup yet\./);
+  assert.match(await settings(), /Never backed up/); // so the row says it
+  app.run("S.meta.snooze = ''; heldEntries = []; render()");
 
   app.arrives({ day: ago(app, 0), uploaded: ago(app, 3), problem: 'full' });
   assert.match(app.screen(), /Newest copy in iCloud Drive: [^<]*3 days ago\./);
   assert.doesNotMatch(app.screen(), /No backup yet/);
+  assert.equal(await settings(), 'Backup');
+  app.run("S.meta.snooze = today(); heldEntries = [{ why: 'newer' }]; render()");
   assert.match(await settings(), /Copied to iCloud Drive [^<]*3 days ago/);
+  app.run("S.meta.snooze = ''; heldEntries = []; render()");
 
   // Back up now since that copy: its own date is the one to say
   app.run('S.meta.lastBackup = Date.now() - 864e5; render()');
