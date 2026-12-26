@@ -348,3 +348,57 @@ private func opened(_ store: WorkoutStore) throws -> WorkoutStore {
         #expect(store.session?.place == nil && store.session?.rest == nil)
     }
 }
+
+private func saveFixture(_ name: String) throws -> Data {
+    let url = try #require(Bundle.module.url(forResource: name, withExtension: "json", subdirectory: "Fixtures"))
+    return try Data(contentsOf: url)
+}
+
+/// An entry as JSON without its id, which is new each time.
+private func plain(_ data: Data) throws -> [NSDictionary] {
+    let all = try #require(JSONSerialization.jsonObject(with: data) as? [[String: Any]])
+    return all.map { $0.filter { $0.key != "id" } as NSDictionary }
+}
+
+/// docs/watch-sync.md, "When a workout is done", both ways. `saved-early.json` is what the watch sends for this
+/// Save and `pack-saved.json` what the page sends once it has added it: test/app.test.mjs adds the one and writes
+/// the other.
+@MainActor
+@Test func aSaveWithSetsLeftLeavesBothSidesOnTheSameNextWorkout() async throws {
+    try await withFolder { _, start in
+        let store = try opened(start())
+        for index in 0..<4 { try tick(store, at: Double(index) * 100) }  // 2 warm-ups, then 2 of the 5 sets
+        #expect(try await store.save(to: StandIn(), now: noon + 600, timeZone: utc))
+        let watch = store.watch
+        let sent = try JSONEncoder().encode(watch.waiting)
+        #expect(try plain(sent) == plain(saveFixture("saved-early")))
+        #expect(watch.nextWorkout?.day == 1)  // before the phone has it
+
+        var after = try JSONDecoder().decode(Pack.self, from: saveFixture("pack-saved"))
+        after.added = watch.waiting.map(\.id)
+        try watch.receive(.pack(JSONEncoder().encode(after)), now: noon + 700)
+        #expect(watch.waiting.isEmpty)
+        let program = try #require(after.program)
+        #expect(program.next.cycle == 0 && program.next.day == 1)
+        #expect(watch.nextWorkout?.cycle == 0 && watch.nextWorkout?.day == 1)
+
+        // The sets left are neither done nor skipped, and the day can still be opened.
+        let saved = try #require(store.days.first)
+        #expect(saved.saved == true)
+        #expect(saved.exercises.map { watch.done($0, in: saved).count } == [2, 0])
+        #expect(!saved.exercises.contains { watch.skipped($0, in: saved) })
+
+        // Taking a set of it back does not reopen it, and neither does running out of later days.
+        var unset = Entry(.unset, at: noon + 800, timeZone: utc, id: "later")
+        unset.key = Entry.Key(
+            block: "made-up-a", cycle: 0, day: 0, slot: 0, set: 0, exercise: "wobble-press")
+        try watch.log(unset)
+        #expect(watch.nextWorkout?.day == 1)
+        for (index, day) in store.days.dropFirst().enumerated() {
+            var entry = Entry(.workout, at: noon + 900, timeZone: utc, id: "rest\(index)")
+            entry.key = Entry.Key(block: "made-up-a", cycle: day.cycle, day: day.day)
+            try watch.log(entry)
+        }
+        #expect(watch.nextWorkout == nil)
+    }
+}
