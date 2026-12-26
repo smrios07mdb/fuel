@@ -174,6 +174,12 @@ private func number(_ reply: BodyScreen.Reply, _ id: String) -> BodyScreen.Numbe
         #expect(hard.bed == plain.bed - hard.fromLoad)
     }
 
+    /// What the large widget's Sleep bar is drawn from.
+    @Test func lastNightComesWithTheSleepItNeeded() {
+        let reply = made()
+        #expect((reply.asleep ?? 0) > 0 && (reply.needed ?? 0) > 0)
+    }
+
     @Test func underSevenNightsItSaysHowManyAreIn() {
         let reply = made(nights: 4)
         #expect(reply.learning == true && reply.ready == nil && reply.band == nil)

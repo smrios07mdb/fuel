@@ -25,8 +25,8 @@ public struct WidgetRecord: Codable, Equatable, Sendable {
         public var band: String?
         /// The Load to aim for.
         public var from, to: Double?
-        /// Seconds.
-        public var asleep: Double?
+        /// Seconds: how long he slept, and how long he needed to. A file of an older app has no `needed`.
+        public var asleep, needed: Double?
         public var hrv, resting, breathing, burn: Reading?
 
         public init(day: String, loadTop: Double) { (self.day, self.loadTop) = (day, loadTop) }
@@ -44,12 +44,10 @@ public struct WidgetRecord: Codable, Equatable, Sendable {
         public var day: String
         public var training: Bool
         public var rest, train, eaten: Amounts
-        /// The workout still to do, such as "Push day".
-        public var workout: String?
 
-        public init(day: String, training: Bool, rest: Amounts, train: Amounts, eaten: Amounts, workout: String? = nil) {
+        public init(day: String, training: Bool, rest: Amounts, train: Amounts, eaten: Amounts) {
             (self.day, self.training, self.rest, self.train) = (day, training, rest, train)
-            (self.eaten, self.workout) = (eaten, workout)
+            self.eaten = eaten
         }
     }
 
@@ -117,7 +115,8 @@ extension WidgetRecord.Body {
     init(_ reply: BodyScreen.Reply, loadTop: Double) {
         self.init(day: reply.k, loadTop: loadTop)
         (sleep, ready, load) = (reply.sleep, reply.ready, reply.load)
-        (band, from, to, asleep) = (reply.band, reply.loadFrom, reply.loadTo, reply.asleep)
+        (band, from, to) = (reply.band, reply.loadFrom, reply.loadTo)
+        (asleep, needed) = (reply.asleep, reply.needed)
         func reading(_ id: String) -> WidgetRecord.Reading? {
             guard let number = reply.numbers.first(where: { $0.id == id }), let value = number.value else { return nil }
             return WidgetRecord.Reading(value, diff: number.diff, tone: number.tone)
@@ -131,25 +130,9 @@ extension WidgetRecord.Food {
     /// Nil with no targets saved.
     init?(_ pack: Pack) {
         guard pack.targets.rest.kcal > 0 else { return nil }
-        // A day marked by hand is the mark. Else it is a training day because sets are done, and then the program's
-        // next workout is one for another day.
-        // On a marked day the sets say it: the page sends a day with nothing left to do only when it was trained today.
-        let done = pack.training && pack.mark != true || pack.program?.days.contains(where: \.finished) == true
-        let next = pack.program.flatMap { program in
-            program.days.first { $0.cycle == program.next.cycle && $0.day == program.next.day }?.name
-        }
+        // A day marked by hand is the mark. Else it is a training day because sets are done.
         self.init(
             day: pack.day, training: pack.mark ?? pack.training, rest: .init(pack.targets.rest),
-            train: .init(pack.targets.train), eaten: .init(pack.eaten),
-            workout: done || pack.mark == false ? nil : next)
-    }
-}
-
-extension Pack.Workout {
-    /// Saved on the watch, or something was done and every exercise has its sets or is skipped.
-    fileprivate var finished: Bool {
-        func done(_ exercise: Pack.Exercise) -> Int { exercise.rows.count(where: \.done) }
-        return saved == true
-            || exercises.contains { done($0) > 0 } && exercises.allSatisfy { $0.skipped || done($0) >= $0.sets }
+            train: .init(pack.targets.train), eaten: .init(pack.eaten))
     }
 }
