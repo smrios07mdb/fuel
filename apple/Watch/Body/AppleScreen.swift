@@ -2,9 +2,9 @@ import FuelCore
 import SwiftUI
 import WatchKit
 
-/// "What does Apple say?": the crown sets Apple's Readiness and Save keeps it. The three marks under it are optional,
-/// and so is Apple's sleep score, which only the first log of a day asks for (`docs/body.md`, "Apple's score beside
-/// ours"). All of its text is 14 or more.
+/// "What does Apple say?": the crown sets Apple's Readiness and Save keeps it. The three parts under it are optional,
+/// each with its own list of Apple's words, and so is Apple's sleep score, which only the first log of a day asks for
+/// (`docs/body.md`, "Apple's score beside ours"). All of its text is 14 or more.
 struct AppleScreen: View {
     @Environment(\.look) private var look
     let model: WatchModel
@@ -13,7 +13,11 @@ struct AppleScreen: View {
     /// Where the crown is. It starts in the middle and says nothing until it is turned.
     @State private var crown = 5.0
     @State private var turned = false
-    @State private var marks = AppleMarks()
+    @State private var answers = AppleAnswers()
+    /// The part whose list is open.
+    @State private var picking: ApplePart?
+    /// The one that was open last, to come back to its row.
+    @State private var picked: ApplePart?
     /// Apple's sleep score, by the same rule. A tap gives it the crown.
     @State private var sleepCrown = 80.0
     @State private var sleepTurned = false
@@ -30,6 +34,8 @@ struct AppleScreen: View {
         Group {
             if let saved {
                 AppleSaved(entry: saved, undo: { undo(saved, thenClose: true) }, close: close)
+            } else if let picking {
+                ApplePartList(part: picking, answers: $answers) { self.picking = nil }
             } else {
                 entry
             }
@@ -48,53 +54,39 @@ struct AppleScreen: View {
     }
 
     private var entry: some View {
-        VStack(spacing: 0) {
-            Button(action: close) {
-                HStack(spacing: 3) {
-                    Image(systemName: "chevron.left").font(.system(size: 14, weight: .bold))
-                    Text("Body").font(Type.sans(14, .bold))
+        // With more than the three parts above Save, the foot fades to say so. It fits them whole.
+        let fade: CGFloat = first || model.watch?.lastAppleScore != nil ? 14 : 0
+        return VStack(spacing: 0) {
+            AppleBack(name: "Body", action: close)
+                // The part that can be tapped reaches a little over the box, which takes no taps.
+                .padding(.bottom, -12)
+                .zIndex(1)
+            ScrollViewReader { reader in
+                ScrollView {
+                    VStack(spacing: 3) {
+                        box
+                        ForEach(ApplePart.allCases, id: \.self) { part in row(part) }
+                        if first { sleepField }
+                        if let last = model.watch?.lastAppleScore { undoTile(last) }
+                    }
+                    .padding(.horizontal, Screen.side)
+                    // What is under the fold goes out under Save.
+                    .padding(.bottom, fade)
                 }
-                .foregroundStyle(look.text)
-                .padding(.leading, 21).padding(.trailing, 30)
-                .padding(.top, 10)
-                .frame(height: 44, alignment: .top)
-                .contentShape(Rectangle())
+                .scrollBounceBehavior(.basedOnSize)
+                .fadedFoot(fade)
+                // Back from a list: at the row it was opened from.
+                .onAppear {
+                    if let picked { reader.scrollTo(picked, anchor: .center) }
+                }
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Back to Body")
-            .frame(maxWidth: .infinity, alignment: .leading)
-            // The part that can be tapped reaches a little over the box, which takes no taps.
-            .padding(.bottom, -12)
-            .zIndex(1)
-            // It scrolls only on the first log of a day, to the Undo of an earlier day's.
-            ScrollView {
-                VStack(spacing: 0) {
-                    box
-                    Button("Save", action: save)
-                        .buttonStyle(PillStyle(fill: turned ? .lime : nil))
-                        .handGestureShortcut(.primaryAction, isEnabled: turned)
-                        .disabled(!turned)
-                        .padding(.top, 6)
-                    HStack(spacing: 6) {
-                        mark("Activity", \.activity)
-                        mark("Vitals", \.vitals)
-                    }
-                    .padding(.top, 6)
-                    HStack(spacing: 6) {
-                        mark("Sleep", \.sleep)
-                        if first {
-                            sleepField
-                        } else if let last = model.watch?.lastAppleScore {
-                            undoTile(last)
-                        }
-                    }
-                    .padding(.top, 6)
-                    if first, let last = model.watch?.lastAppleScore { undoTile(last).padding(.top, 6) }
-                }
+            // Always in reach, so that a log without the parts is the crown and Save.
+            Button("Save", action: save)
+                .buttonStyle(PillStyle(fill: turned ? .lime : nil))
+                .handGestureShortcut(.primaryAction, isEnabled: turned)
+                .disabled(!turned)
                 .padding(.horizontal, Screen.side)
                 .padding(.bottom, Screen.foot(.black))
-            }
-            .scrollBounceBehavior(.basedOnSize)
         }
     }
 
@@ -102,18 +94,17 @@ struct AppleScreen: View {
         let shape = RoundedRectangle(cornerRadius: 14)
         // The box the crown is on is lime in Light and has a lime edge in Black.
         let mine = focused != .sleep, on = mine && look == .light
-        return VStack(spacing: 0) {
-            Text(turned ? "Apple says" : "Turn the crown").font(Type.sans(14, .medium))
+        return HStack(alignment: .firstTextBaseline, spacing: 5) {
+            Text(turned ? "Apple says" : "Turn crown").font(Type.sans(14, .medium))
                 .foregroundStyle(on ? Color.inkOnColour : look.muted)
-                .frame(height: 17)
-            HStack(alignment: .firstTextBaseline, spacing: 5) {
-                Text(turned ? "\(score)" : "–").display(40).foregroundStyle(on ? Color.ink : look.text)
-                Text("of 10").font(Type.sans(14, .medium)).foregroundStyle(on ? Color.inkOnColour : look.muted)
-            }
-            .frame(height: 38)
+            Spacer(minLength: 0)
+            Text(turned ? "\(score)" : "–").display(32).foregroundStyle(on ? Color.ink : look.text)
+            Text("of 10").font(Type.sans(14, .medium)).foregroundStyle(on ? Color.inkOnColour : look.muted)
         }
+        .lineLimit(1)
+        .padding(.leading, 12).padding(.trailing, 20)
         .frame(maxWidth: .infinity)
-        .frame(height: 61)
+        .frame(height: 46)
         .background(on ? .lime : look.card, in: shape)
         .overlay(shape.strokeBorder(edge(mine), lineWidth: width(mine)))
         .overlay(alignment: .trailing) {
@@ -141,20 +132,45 @@ struct AppleScreen: View {
     private func edge(_ mine: Bool) -> Color { mine && look == .black ? .lime : look.line }
     private func width(_ mine: Bool) -> CGFloat { look == .light ? 2 : mine ? 3 : 1 }
 
-    /// One of Apple's three marks. A tap goes through the three answers and back to none.
-    private func mark(_ name: String, _ which: WritableKeyPath<AppleMarks, AppleMarks.Mark?>) -> some View {
-        let mark = marks[keyPath: which]
-        let word = AppleMarks.Mark.word(mark)
+    /// One of the three parts: its word, with its heading as an arrow and a colour. A tap opens its list.
+    private func row(_ part: ApplePart) -> some View {
+        let mark = answers.mark(part), said = answers.said(part)
+        let set = mark != nil || answers.word(part) != nil
+        let fill: Color? = mark == .raising ? .lime : mark == .lowering ? .sun : nil
+        let shape = RoundedRectangle(cornerRadius: 14)
+        let heading: String? = mark == .raising ? "Raising" : mark == .lowering ? "Lowering" : nil
+        // A word and its heading are both read. Without a word the row says the heading itself.
+        let both: String = [said, heading].compactMap(\.self).joined(separator: ", ")
+        let spoken: String = answers.word(part) != nil ? both : set ? said : "Not set"
         return Button {
-            marks[keyPath: which] = AppleMarks.Mark.after(mark)
+            (picked, picking) = (part, part)
         } label: {
-            tile(name, word, set: mark != nil, fill: mark == .raising ? .lime : mark == .lowering ? .sun : nil)
+            HStack(spacing: 5) {
+                Text(part.name).font(Type.sans(14))
+                    .foregroundStyle(fill != nil ? .inkOnColour : look.muted)
+                Spacer(minLength: 0)
+                Text(said).font(Type.sans(14, set ? .bold : .regular))
+                    .foregroundStyle(fill != nil ? .ink : set ? look.text : look.muted)
+                if heading != nil {
+                    Image(systemName: mark == .raising ? "arrow.up" : "arrow.down")
+                        .font(.system(size: 14, weight: .bold)).foregroundStyle(Color.ink)
+                }
+            }
+            .lineLimit(1)
+            .padding(.horizontal, 12)
+            .frame(maxWidth: .infinity)
+            // Low enough that the three are on the screen with the number and Save.
+            .frame(height: 38)
+            .background(fill ?? look.card, in: shape)
+            .overlay(shape.strokeBorder(edge(false), lineWidth: width(false)))
+            .contentShape(shape)
         }
         .buttonStyle(.plain)
+        .id(part)
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
-        .accessibilityLabel("\(name), optional")
-        .accessibilityValue(mark == nil ? "Not set" : word)
+        .accessibilityLabel("\(part.name), optional")
+        .accessibilityValue(spoken)
     }
 
     /// Apple's sleep score, 0 to 100. Passing over it takes nothing. A tap while it has the crown takes the number away.
@@ -224,7 +240,7 @@ struct AppleScreen: View {
     private func save() {
         guard turned else { return }
         guard
-            let entry = model.saveApple(score, marks: marks, sleepScore: first && sleepTurned ? sleepScore : nil)
+            let entry = model.saveApple(score, answers: answers, sleepScore: first && sleepTurned ? sleepScore : nil)
         else { return failed = true }
         WKInterfaceDevice.current().play(.click)
         saved = entry
@@ -232,8 +248,115 @@ struct AppleScreen: View {
 
     private func undo(_ entry: Entry, thenClose: Bool) {
         // Left open when it could not be saved, so that Undo can be tapped again.
-        guard model.log(.appleUndo(entry.id)) else { return failed = true }
+        guard model.log(.appleUndo(of: entry)) else { return failed = true }
         if thenClose { close() }
+    }
+}
+
+/// The way back, at the top left.
+private struct AppleBack: View {
+    @Environment(\.look) private var look
+    let name: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 3) {
+                Image(systemName: "chevron.left").font(.system(size: 14, weight: .bold))
+                Text(name).font(Type.sans(14, .bold))
+            }
+            .foregroundStyle(look.text)
+            .padding(.leading, 21).padding(.trailing, 30)
+            .padding(.top, 10)
+            .frame(height: 44, alignment: .top)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Back to \(name == "Body" ? "Body" : "the score")")
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// One part's list: Raising and Lowering, one tap each, then Apple's words from best to worst, Other and Not shown.
+/// A word closes it, and so does Not shown. The crown scrolls it.
+private struct ApplePartList: View {
+    @Environment(\.look) private var look
+    let part: ApplePart
+    @Binding var answers: AppleAnswers
+    let close: () -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            AppleBack(name: part.name, action: close)
+                .padding(.bottom, -6)
+                .zIndex(1)
+            ScrollView {
+                VStack(spacing: 6) {
+                    HStack(spacing: 6) {
+                        heading("Raising", .raising, fill: .lime)
+                        heading("Lowering", .lowering, fill: .sun)
+                    }
+                    ForEach(part.words, id: \.id) { word in
+                        line(word.name, picked: answers.word(part) == word.id) {
+                            answers.pick(word.id, of: part)
+                            if answers.word(part) != nil { close() }
+                        }
+                    }
+                    line("Not shown", picked: answers.mark(part) == .notShown) {
+                        answers.notShown(part)
+                        if answers.mark(part) == .notShown { close() }
+                    }
+                }
+                .padding(.horizontal, Screen.side)
+                .padding(.top, 2)
+                .padding(.bottom, Screen.foot(look))
+            }
+        }
+    }
+
+    private func heading(_ name: String, _ mark: AppleMarks.Mark, fill: Color) -> some View {
+        let on = answers.mark(part) == mark
+        return Button {
+            answers.tap(mark, of: part)
+        } label: {
+            card(fill: on ? fill : nil, picked: false) {
+                Text(name).font(Type.sans(14, .bold)).foregroundStyle(on ? Color.ink : look.text)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    private func line(_ name: String, picked: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            card(fill: nil, picked: picked) {
+                HStack(spacing: 5) {
+                    Text(name).font(Type.sans(16, picked ? .bold : .medium)).foregroundStyle(look.text)
+                    Spacer(minLength: 0)
+                    if picked {
+                        Image(systemName: "checkmark").font(.system(size: 14, weight: .bold)).foregroundStyle(look.text)
+                    }
+                }
+                .padding(.horizontal, 12)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(picked ? .isSelected : [])
+    }
+
+    private func card(fill: Color?, picked: Bool, @ViewBuilder content: () -> some View) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 14)
+        return content()
+            .lineLimit(1)
+            .frame(maxWidth: .infinity)
+            .frame(height: 44)
+            .background(fill ?? look.card, in: shape)
+            // The picked word has a lime edge in Black and a heavier ink one in Light.
+            .overlay(
+                shape.strokeBorder(
+                    picked && look == .black ? .lime : look.line, lineWidth: picked ? 3 : look == .light ? 2 : 1)
+            )
+            .contentShape(shape)
     }
 }
 
