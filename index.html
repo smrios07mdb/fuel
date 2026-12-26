@@ -479,7 +479,6 @@ html:has(body.resting){scroll-padding-bottom:calc(env(safe-area-inset-bottom) + 
 .heroblock.readyhero{padding:16px}
 .heroblock .micro{color:var(--white)}
 .readyhero{display:flex;align-items:center;gap:18px}
-.whatis{margin-bottom:16px}
 .readyhero p{margin:8px 0 0;font-weight:500;line-height:1.35}
 /* the gear, with the count of things to check */
 .btn.gear{position:relative}
@@ -617,7 +616,15 @@ button.ccol:active{transform:translate(3px,3px)}
 .shares,.rrows{margin:12px 0 10px}
 .bcard{position:relative;margin-bottom:16px;padding:16px}
 /* the Sleep page: the bean and the night, the points, the stages */
-.pintro{margin:0 0 16px;line-height:1.4}
+/* a row that opens in place (`foldRow`) */
+.openrow{padding-top:0;padding-bottom:0}
+.openrow summary{display:flex;align-items:center;justify-content:space-between;gap:12px;list-style:none}
+.openrow summary::-webkit-details-marker{display:none}
+.openrow .chev{flex:none;width:16px;height:16px;transition:transform .15s}
+.openrow[open] .chev{transform:rotate(90deg)}
+.openrow[open]{padding-bottom:16px}
+.openrow p{margin:0 0 10px;line-height:1.4}
+.openrow p:last-child{margin-bottom:0}
 .bcard h2+.rsum,.bcard h2+.seg{margin-top:10px}
 .sleephero{display:flex;align-items:center;gap:16px;margin-bottom:16px}
 .sleephero>.bit{flex:none;width:112px;overflow:visible}
@@ -3983,14 +3990,20 @@ const bare=(id,v)=>['breathing','wrist','vo2max','weight'].includes(id)?one(v):c
 /* what each reading is. now: the day is today. n: its tile */
 const WHAT={
   hrv:()=>'The small changes in time between heartbeats, read while you sleep. Higher usually means your body has recovered.',
-  resting:(now,n)=>(n.daily?'Your sleep gave no steady heart rate, so this stands in for it.':'Your lowest steady heart rate while asleep.')+' Lower usually means your body has recovered.',
+  resting:(now,n)=>(n.daily?'Apple’s value for the day, because your sleep gave no steady heart rate.':'Your lowest steady heart rate while asleep.')+' Lower usually means your body has recovered.',
   breathing:()=>'How many breaths you take a minute while asleep. It hardly moves, so a change either way is worth a look.',
   onTime:(now,n)=>`How close your bedtime and wake time were to your usual, as the mean of ${n.nights<7?n.nights+' of your last 7':'your last 7'} nights. 100% is right on both.`,
   steps:now=>now?'Steps today, from your watch and iPhone. The usual is what you had reached by this time on your last 30 days.':'Steps that day, from your watch and iPhone.',
   burn:now=>`What your body ${now?'has used today':'used that day'}, at rest and moving, as Apple Health holds it. More is not better or worse.`,
   wrist:()=>'The temperature of your wrist while you slept. A change from your usual says more than the number.',
-  vo2max:()=>'Apple’s estimate of how much oxygen your body can use in hard exercise. Higher means fitter.',
-  weight:()=>'Your weigh-in on this day.'};
+  vo2max:()=>'Apple’s estimate of how much oxygen your body can use in hard exercise. Higher means fitter.'};
+const WHAT_ROW={hrv:'What heart rate variability is',resting:'What resting heart rate is',breathing:'What breathing rate is',onTime:'What sleep on time is',
+  steps:'Where your steps come from',burn:'What burn is',wrist:'What wrist temperature is',vo2max:'What VO2 max is'}; // a weigh-in needs no words
+function whatRow(id,n,data,now){
+  const normal=data&&data.low!=null&&data.high!=null&&(id==='wrist'?'A notice on Today needs two things: more than 0.5\u00a0°C from your usual, and far more than your nights usually differ.'
+    :['hrv','resting','breathing','onTime'].includes(id)&&`Your normal range is where half of your last 30 ${id==='onTime'?'single ':''}${n.daily?'days':'nights'} were.`);
+  return WHAT_ROW[id]?foldRow('what',WHAT_ROW[id],[WHAT[id](now,n),normal].filter(Boolean).map(t=>`<p>${t}</p>`).join('')):'';
+}
 const rangeEnds=id=>id==='onTime'?BARS.sleep:id==='wrist'?{half:1.5,step:1,end:v=>v+'\u00a0°C'}:BARS[id]; // how a bar's ends are set
 const SPAN_LEAST={hrv:20,resting:8,breathing:1.6,onTime:30,wrist:1.2,vo2max:3}; // a chart is never drawn flatter than this
 const kilo=v=>v<1000?commas(v):one(v/1000).replace('.0','')+'k';
@@ -3998,6 +4011,12 @@ const rcard=(kicker,title,body='')=>`<div class="card bcard"><div class="micro">
 const rnote=t=>t?`<p class="note">${t}</p>`:'';
 const rsum=(name,value)=>`<div class="rsum"><span>${name}</span><b>${value}</b></div>`;
 const pageRow=(label,act,icon='')=>`<button class="row" ${act}>${icon}<span class="nm">${label}</span>${CHEV}</button>`;
+/* what a page explains and what never changes: closed to one row until it is tapped. `folds` holds the open ones, so a
+   page that is drawn again under the reader keeps them open. Leaving Today for another page closes them all */
+const folds=new Set();
+const foldRow=(id,label,body)=>`<details class="card bcard openrow" data-fold="${id}"${folds.has(id)?' open':''}><summary>${label}${CHEV}</summary>${body}</details>`;
+document.addEventListener('toggle',e=>{const f=e.target;if(f.dataset&&f.dataset.fold)folds[f.open?'add':'delete'](f.dataset.fold)},true);
+const howRow=(name,...lines)=>foldRow('how',`How ${name} is worked out`,lines.filter(Boolean).map(t=>`<p>${t}</p>`).join(''));
 const newsLine=(text,act)=>`<div class="card bcard"><p class="ans">${text}</p>${act?`<button class="btn full" style="margin-top:12px" data-a="${act}">Try again</button>`:''}</div>`;
 /* steps and burn through the day against a usual day, by the clock. A line runs from 6 AM, or from midnight while the
    day is younger than 7 AM. clock: the running total up to the last read, and a usual day to midnight */
@@ -4070,8 +4089,7 @@ function normalCard(id,n,r,data,now){
   const when=id==='onTime'?(now?'last 7 nights':'7 nights'):daily?(now?'today':'that day'):now?'last night':'that night';
   const spec=rangeEnds(id),says=[value!=null&&`${said(value)}, ${when}`,`usual ${said(usual)}`,has&&`${band} ${said(data.low)} to ${said(data.high)}`].filter(Boolean).join(', ');
   const legend=`<div class="legend" aria-hidden="true">${value==null?'':`<span>${tri(false)} ${when}</span>`}<span>${tri(true)} your usual</span>${has?`<span><i></i>${band}</span>`:''}</div>`;
-  const note=[title!==yours&&yours,has&&(wrist?'A notice on Today needs two things: more than 0.5\u00a0°C from it, and far more than your nights usually differ.'
-    :`Half of your last 30 ${id==='onTime'?'single ':''}${daily?'days':'nights'} were between ${bare(id,data.low)} and ${said(data.high)}.`)].filter(Boolean).join(' ');
+  const note=[title!==yours&&`Usual ${said(usual)}.`,has&&!wrist&&`Normal ${bare(id,data.low)} to ${bare(id,data.high)}.`].filter(Boolean).join(' ');
   return rcard(kicker,title,legend+rangeBar(spec,{value,usual,low:data.low,high:data.high},says)+rnote(note));
 }
 /* how it has moved: the lines of a night's reading, bars for steps and burn. In up to 8 marks each value is written.
@@ -4157,7 +4175,7 @@ function trendCard(id,n,r,data,now){
 /* what moved it. id: a reading, or "sleep" for the score. own: a title, rows and what they are, which this page adds
    itself: Sleep's bedtime. They come before the app's rows, because they are facts and not patterns */
 const MOVED_ICON={load:['load'],hardDays:['load'],meal:['eat','aquat'],asleep:['sleep']};
-const movedRow=(icon,name,detail,right)=>`<div class="brow mrow">${icon}<div class="nm">${esc(name)}<small>${esc(detail)}</small></div>${right}</div>`;
+const movedRow=(icon,name,detail,right)=>`<div class="brow mrow">${icon}<div class="nm">${esc(name)}${detail?`<small>${esc(detail)}</small>`:''}</div>${right}</div>`;
 const movedChip=(tone,text,up)=>`<span class="chip${tone==='good'?' lime':tone==='look'?' sun':''}">${up==null?'':arrow(up)}${text}</span>`;
 function causeCard(id,k,b,own){
   const r=bodyMoves[readingKey(id,k)];
@@ -4170,11 +4188,14 @@ function causeCard(id,k,b,own){
   const note=r.note&&`${own.note} The last meal is ${esc(r.note.charAt(0).toLowerCase()+r.note.slice(1))}`;
   return rcard('What moved it',own.title,own.rows+rows+rnote(note));
 }
+/* a row says what happened, and its chip by how much such days differ. The app's text goes on with the days it was
+   counted from ("After days like it: 9 ms higher, 9 days against 21."), which the row leaves out */
+const factOnly=detail=>String(detail||'').replace(/ ?(After days like it|On nights (under|of) .*?|After a last meal (before|at) .*?): .*$/,'');
 function patternRow(id,k,x){
   if(x.id==='night')return movedRow(bicon(x.k===k?'ontime':'sleep'),x.name,x.detail,movedChip(x.tone,x.value==null?NONE:commas(x.value)+'%'));
   const same=x.sameAs?` The same days as “${x.sameAs}”, so either could be the reason.`:'',by=Math.abs(x.change);
   const unit={hrv:' ms',resting:' bpm'}[id]||'';
-  return movedRow(bicon(...MOVED_ICON[x.id]||['week']),x.name,x.detail+same,movedChip(x.tone,(id==='breathing'?one(by):commas(by))+unit,x.change>0));
+  return movedRow(bicon(...MOVED_ICON[x.id]||['week']),x.name,(factOnly(x.detail)+same).trim(),movedChip(x.tone,(id==='breathing'?one(by):commas(by))+unit,x.change>0));
 }
 const during=(k,w,x)=>{const day=parseD(k),at=h=>new Date(day.getFullYear(),day.getMonth(),day.getDate(),h).getTime();return !!w.start&&w.start<at(x.to)&&w.end>at(x.from)};
 /* a stretch of hours far from their usual. The app cannot name a program day, so this page puts its name in */
@@ -4212,7 +4233,7 @@ function doCard(id,r,data,b,now,k){
     const below=data.low!=null&&value<data.low,band=now&&b.ready!=null?b.band:null;
     const title=!now?(below?'It was a day to go easier.':'Nothing to fix.'):band==='Go'?(below?'A hard session still fits today.':'Nothing to fix. A hard session fits today.')
       :band==='Ease off'?'Go easier today.':band==='Rest'?'Rest today.':below?'Go easier today.':'Nothing to fix.';
-    return card(title,now?[b.loadTo!=null&&(b.loadFrom>0?`Aim for ${aimOf(b)}.`:`Keep ${aimOf(b)}.`),b.tonight&&`Be asleep by ${clockMin(b.tonight.bed)}${below?' tonight':' to keep it up'}.`]:[],atp);
+    return card(title,[],atp);
   }
   if(id==='resting')return card(d>=5?(now?'Go easier today.':'It was a day to go easier.'):'Nothing to fix.',['A resting heart rate 5 bpm or more above your usual is a sign to go easier that day.'],atp);
   if(id==='breathing')return card(d>=1?(now?'Take today easy.':'It was a day to take easy.'):'Nothing to do.',
@@ -4253,17 +4274,17 @@ function vReading(k,from,fresh){
   const rest=has&&data.rest!=null&&value!=null?`<div class="rsums">${rsum('At rest',commas(data.rest)+' kcal')}${rsum('Moving',commas(data.moving)+' kcal')}</div>`:'';
   const top=`<div class="card bcard rnow"><div class="pnum">${bicon(icon,'pinkt')}<p><b>${r.shown??NONE}</b>${value==null?'':` <span class="u">${unit}</span>`}</p></div>${
     chip&&`<p>${chip}</p>`}${n.daily?'<p>Apple’s value for the day</p>':''}${
-    value==null?noReading(id,b,fresh,none).map((t,i)=>`<p${i?'':' class="nm"'}><${i?'span':'b'}>${t}</${i?'span':'b'}></p>`).join(''):''}${
-    value==null&&(id==='vo2max'||id==='weight')?'':`<p class="micro">${WHAT[id](fresh,n)}</p>`}${rest}${
+    value==null?noReading(id,b,fresh,none).map((t,i)=>`<p${i?'':' class="nm"'}><${i?'span':'b'}>${t}</${i?'span':'b'}></p>`).join(''):''}${rest}${
     none&&id==='weight'?pageRow('Log weight',`data-a="weigh" data-k="${k}"`):''}</div>`;
-  if(none)return head+pageCols(top);
+  const what=whatRow(id,n,has&&data,fresh);
+  if(none)return head+pageCols(top,'',what);
   if(b.updating){ // the last scores: no advice from them, and a chart only when it ends in the tile's own number
     const line=newsLine(rereadLine(b))+(b.nothing||!isNum(b.at)?'':rnote(`These are your last scores, from ${atWhen(b.at)}.`));
     const shown=has&&(data.week||data.month);
-    return head+pageCols(top+line+(shown?normalCard(id,n,r,data,fresh):''),shown?trendCard(id,n,r,data,fresh):'');
+    return head+pageCols(top+line+(shown?normalCard(id,n,r,data,fresh):''),shown?trendCard(id,n,r,data,fresh):'',what);
   }
-  if(!has)return head+pageCols(top+(data?newsLine('These days could not be worked out. Unlock the phone, then tap Try again.','readingAsk'):newsLine('Working out these days…')));
-  return head+pageCols(top+normalCard(id,n,r,data,fresh),trendCard(id,n,r,data,fresh)+(r.usual==null?'':causeCard(id,k,b)),r.usual==null&&value!=null&&!grows?'':doCard(id,r,data,b,fresh,k));
+  if(!has)return head+pageCols(top+(data?newsLine('These days could not be worked out. Unlock the phone, then tap Try again.','readingAsk'):newsLine('Working out these days…')),'',what);
+  return head+pageCols(top+normalCard(id,n,r,data,fresh),trendCard(id,n,r,data,fresh)+(r.usual==null?'':causeCard(id,k,b)),(r.usual==null&&value!=null&&!grows?'':doCard(id,r,data,b,fresh,k))+what);
 }
 /* The page behind the Load heart (docs/today-pages.md): the heart and the aim, the day's Load by the hour, what made
    it, why the aim is what it is, how it has moved and what to do. The number and the aim are Today's own. The app works
@@ -4372,11 +4393,14 @@ function madeCard(k,b,data,now){
   const parts=list.map(w=>{const lime=ours(w)&&!mine;mine=mine||lime;return {w,ground:lime?'lime':grounds[next++%grounds.length]}});
   const pct=(n,trace)=>!n&&trace?'under 1%':n+'%'; // nothing at all is 0%
   const row=(ground,name,right)=>rsum(`<i class="sw ${ground}"></i>${name}`,right);
-  const alone=list.filter(w=>w.load!=null).slice(0,2).map(w=>`${esc(inWords(k,w))} alone is ${one(w.load)}`);
-  const note=(untimed&&title!==untimed?untimed+' ':'')+(alone.length?`Shares of the day’s effort. Loads do not add up: ${alone.join(' and ')}. Each extra hard minute moves the number less.`:'Shares of the day’s effort.');
   return rcard(kicker,title,`<div class="stage" aria-hidden="true">${parts.filter(x=>x.w.share).map(x=>`<i class="${x.ground}" style="width:${x.w.share}%"></i>`).join('')}</div>`
     +`<div class="shares">${parts.map(x=>x.w.minutes==null?row(x.ground,named(x.w),NONE):row(x.ground,`${named(x.w)}, ${plural(x.w.minutes,'minute')}`,pct(x.w.share,x.w.trace))).join('')}${row('','The rest of the day',pct(rest,data.restTrace))}</div>`
-    +rnote(note));
+    +rnote(title!==untimed&&untimed)); // the rest is under "How Load is worked out"
+}
+/* what the shares are, for "How Load is worked out" */
+function sharesSaid(k,list){
+  const alone=list.filter(w=>w.load!=null).slice(0,2).map(w=>`${esc(inWords(k,w))} alone is ${one(w.load)}`);
+  return `The percentages are shares of the day’s effort.${alone.length?` Loads do not add up: ${alone.join(' and ')}. Each extra hard minute moves the number less.`:''}`;
 }
 /* why the aim is what it is: the usual, one spread and what the ATP word does with them */
 function whyAimCard(b,data,now){
@@ -4387,8 +4411,8 @@ function whyAimCard(b,data,now){
   const held=!data.plain&&'On light days Rest still leaves room up to 5, and an aim is at least 2 wide.';
   const rows=rsum(now?'Your usual, last 30 days':'Your usual, the 30 days before',one(data.usual))+rsum('One spread: how much your days differ',one(data.spread))
     +rsum(data.plain?rule:`${b.band} aims at`,aimRange(b));
-  return rcard(`Why the aim ${now?'is':'was'} ${aimRange(b)}`,`${SCORE} said ${esc(b.band)} ${now?'this':'that'} morning.`,
-    `<div class="rrows">${rows}</div>`+rnote([data.floored&&'A spread counts as at least 2.',held,'The ends are rounded to halves.',others].filter(Boolean).join(' ')));
+  return foldRow('why',`Why the aim ${now?'is':'was'} ${aimRange(b)}`,`<h2>${SCORE} said ${esc(b.band)} ${now?'this':'that'} morning.</h2>
+    <div class="rrows">${rows}</div>`+rnote([data.floored&&'A spread counts as at least 2.',held,'The ends are rounded to halves.',others].filter(Boolean).join(' ')));
 }
 /* a week, a month or 6 months: bars, coral where a day went over its aim, and the usual as a line */
 function movedCard(data,now){
@@ -4416,8 +4440,7 @@ function loadDoCard(b,data){
   const load=+one(b.load),from=b.loadFrom||0,to=b.loadTo,over=load>to;
   const walk=data.walk!=null&&!over&&(data.walk<.1?'An easy 30 minute walk barely moves it from here.':`An easy 30 minute walk adds about ${one(data.walk)} from here.`);
   const extra=b.tonight&&b.tonight.fromLoad;
-  const sleep=extra>0?`Today’s Load adds ${plural(extra,'minute')} to tonight’s sleep need.`
-    :data.usual!=null&&data.sleepMinutes?`Each point above your usual, ${one(data.usual)}, adds ${data.sleepMinutes} minutes to tonight’s sleep need.`:'';
+  const sleep=extra>0&&`Today’s Load adds ${plural(extra,'minute')} to tonight’s sleep need.`;
   if(over)return card('You are over the aim. Take the rest of the day easy.',[sleep]);
   if(load<from)return card(b.band==='Go'?'A hard session still fits today.':'There is room for an easy session.',
     [[`${one(from-load)} more reaches the aim, and up to ${one(to-load)} fits.`,walk].filter(Boolean).join(' '),sleep]);
@@ -4431,16 +4454,17 @@ function vLoad(k,from,now){
   if(!b)return head+pageCols(newsLine(rereadLine(bodyRead())||'Reading this day…'));
   if(!b.ok)return head+pageCols(newsLine('This day could not be worked out. Unlock the phone, then tap Try again.','bodyAsk'));
   const has=data&&data.ok;
-  const top=`<p class="ans whatis">Load is how hard your heart worked ${now?'today':'that day'}, 0 to ${LOAD_TOP}. Hard minutes count far more than easy ones, and lifting adds to it.</p>`
-    +loadHero(b,has?data:null,now);
+  const top=loadHero(b,has?data:null,now),drawn=has&&b.load!=null&&data.line&&data.line.length>1;
+  const how=howRow('Load',`Load is how hard your heart worked ${now?'today':'that day'}, 0 to ${LOAD_TOP}. Hard minutes count far more than easy ones, and lifting adds to it.`,
+    drawn&&!b.updating&&data.sessions&&sharesSaid(k,data.sessions),drawn&&data.usual!=null&&data.sleepMinutes&&`Each point above your usual, ${one(data.usual)}, adds ${data.sleepMinutes} minutes to the sleep you need that night.`);
   if(b.updating){ // the last numbers: no advice from them
     const line=newsLine(rereadLine(b))+(b.nothing||!isNum(b.at)?'':rnote(`These are your last scores, from ${atWhen(b.at)}.`));
-    return head+pageCols(top+line,has?movedCard(data,now):'');
+    return head+pageCols(top+line,has?movedCard(data,now):'',how);
   }
-  if(!has)return head+pageCols(top+(data?newsLine('These days could not be worked out. Unlock the phone, then tap Try again.','loadAsk'):newsLine('Working out these days…')));
-  const drawn=b.load!=null&&data.line&&data.line.length>1; // with no line there are no shares either, and no "Why the aim"
+  if(!has)return head+pageCols(top+(data?newsLine('These days could not be worked out. Unlock the phone, then tap Try again.','loadAsk'):newsLine('Working out these days…')),'',how);
+  // drawn: with no line there are no shares either, and no "Why the aim"
   const day=drawn?rcard(now?'Today so far':'That day',dayTitle(k,b,data,now),loadDayChart(b,data,now))+madeCard(k,b,data,now):'';
-  return head+pageCols(top+day,(drawn?whyAimCard(b,data,now):'')+movedCard(data,now),now?loadDoCard(b,data):'');
+  return head+pageCols(top+day,(drawn?whyAimCard(b,data,now):'')+movedCard(data,now),(now?loadDoCard(b,data):'')+how);
 }
 /* The page behind a walk or a workout in My day (docs/today-pages.md, "A row of My day"): its Load against the usual
    of its name, the heart rate through it, what made the Load, the last three of the name and what to do. The row is
@@ -4538,7 +4562,7 @@ function workoutMadeCard(d){
   const rows=wsum('easy',d.lifting?'Easy, no heart rate points':'Easy, counts nothing',minSaid(d.easy))
     +wsum('steady',!d.lifting&&!d.hard&&d.steady?'Steady, all of the Load':'Steady',minSaid(d.steady))
     +wsum('hard',d.hard?'Hard, counts most per minute':'Hard',minSaid(d.hard))+(gap>0?wsum('gap','No heart rate',minSaid(gap)):'');
-  const from=`Load came from heart rate, which covered ${gap>0?`${d.covered} of the`:'all'} ${plural(d.minutes,'minute')}${d.lifting?`, plus ${lifted}`:''}.`;
+  const from=gap>0&&`Load came from heart rate, which covered ${d.covered} of the ${plural(d.minutes,'minute')}${d.lifting?`, plus ${lifted}`:''}.`;
   return rcard(kicker,madeBy(d),bar+rows+rnote(from));
 }
 /* the last of its name. said: the name as it goes in a sentence */
@@ -4550,29 +4574,20 @@ function lastCard(d,said){
     :r1(far)<=1?'About the same each time.':n===2?`The later one was ${rising?'higher':'lower'}.`:rising?'Rising each time.':falling?'Falling each time.':'They differ from time to time.';
   return rcard(kicker,esc(title),list.map(x=>rsum(niceDate(x.k),one(x.load)+' Load')).join(''));
 }
-/* the day's Load against its aim, unless it is the very number at the top */
-function dayLoadLine(b,now,shown){
-  if(b.load==null||one(b.load)===shown)return '';
-  const whose=now?'Today’s Load is':'That day’s Load was',load=+one(b.load);
-  if(b.loadTo==null)return `${whose} ${one(b.load)}.`;
-  const aim=b.loadFrom>0?`${b.loadFrom} to ${b.loadTo}`:`under ${b.loadTo}`,side=load<b.loadFrom?'under':load>b.loadTo?'over':'inside';
-  return `${whose} ${one(b.load)}, ${side} ${now?'your':'its'} aim of ${aim}.`;
-}
 /* what you can do. sets: the attributes that open its sets in Train, or '' */
-function workoutDo(k,b,x,d,{mine,noun,sets}){
+function workoutDo(k,x,d,{mine,noun,sets}){
   const now=k===today(),row=sets?pageRow('Open the sets in Train',sets):'';
-  const card=(title,line,note)=>rcard('What you can do',title,(line?`<p class="rline">${line}</p>`:'')+row+rnote(note));
-  const note=dayLoadLine(b,now,x.load==null?'':one(x.load));
+  const card=(title,line)=>rcard('What you can do',title,(line?`<p class="rline">${line}</p>`:'')+row);
   if(d.load==null)return card('Give it an effort score.',`Set one in Apple’s Fitness app. mTOR then gives the ${noun} a Load.`);
   if(mine){
     const short=now?foodShort(k):null;
-    if(!short)return card('See what you lifted.','',note);
-    if(short.protein>0)return card('Food is what is left.',`You have ${fmt(short.protein)} g of protein to go today.`,note);
-    if(short.kcal>0)return card('Food is what is left.',`You have ${fmt(short.kcal)} kcal to go today.`,note);
-    return card('Food is done for today.','',note);
+    if(!short)return card('See what you lifted.');
+    if(short.protein>0)return card('Food is what is left.',`You have ${fmt(short.protein)} g of protein to go today.`);
+    if(short.kcal>0)return card('Food is what is left.',`You have ${fmt(short.kcal)} kcal to go today.`);
+    return card('Food is done for today.');
   }
-  if(d.effort!=null)return card('Nothing to change.',`Wear your watch on the ${noun}, so heart rate can set its Load.`,note);
-  return card('Nothing to change.',noun==='walk'&&d.covered===d.minutes&&!d.hard?'A walk with no hard minutes fits every day, also on Rest.':'',note);
+  if(d.effort!=null)return card('Nothing to change.',`Wear your watch on the ${noun}, so heart rate can set its Load.`);
+  return card('Nothing to change.',noun==='walk'&&d.covered===d.minutes&&!d.hard?'A walk with no hard minutes fits every day, also on Rest.':'');
 }
 /* the top of the page: the Load, when it was and how it compares */
 function workoutTop(icon,ground,load,lines){
@@ -4621,7 +4636,7 @@ function vWorkout(k){
   if(d.updating)return head(title)+pageCols(top+newsLine(rereadLine(b)||'Updating your readings after the update. Keep mTOR open.'));
   if(!d.ok)return head(title)+pageCols(top+newsLine('This workout could not be worked out. Unlock the phone, then tap Try again.','workoutAsk'));
   const lifts=mine||/strength/i.test(x.name);
-  return head(title)+pageCols(top+heartCard(d,x,noun,lifts),d.load==null?'':workoutMadeCard(d)+lastCard(d,said),workoutDo(k,b,x,d,{mine,noun,sets}));
+  return head(title)+pageCols(top+heartCard(d,x,noun,lifts),d.load==null?'':workoutMadeCard(d)+lastCard(d,said),workoutDo(k,x,d,{mine,noun,sets}));
 }
 /* The Sleep page (docs/today-pages.md): what made the score as points that add up to it, the night, why that many
    hours were needed, how they have moved and what to do. The app works out the parts, the need and the titles from
@@ -4650,7 +4665,7 @@ function costTitle(data){
 function partsCard(data){
   const row=(name,right,bar,line)=>`<div class="spart"><div class="sphead"><b>${name}</b><span>${right}</span></div>${bar}${line?`<p>${line}</p>`:''}</div>`;
   const points=p=>`<b>${p.points}</b> of ${p.of} points`,bar=p=>`<div class="pts" aria-hidden="true"><i style="width:${r1(p.points/p.of*100)}%"></i></div>`;
-  const line={hours:'Hours asleep against the hours you needed.',inBed:`In bed for ${hm(data.inBed)}.`,
+  const line={inBed:`In bed for ${hm(data.inBed)}.`,
     onTime:data.usualBed!=null?`Bed ${clockOf(new Date(data.bed))} and up ${clockOf(new Date(data.wake))}. Usual: ${clockMin(data.usualBed)} and ${clockMin(data.usualWake)}.`:''};
   const rows=['hours','onTime','inBed'].map(id=>{
     const p=data.parts.find(p=>p.id===id);
@@ -4666,7 +4681,7 @@ function stagesCard(data,now){
   return rcard(now?'Last night':'That night',title,
     `<div class="stage night" aria-hidden="true">${shown.map(([id,,c])=>s[id]>0?`<i style="width:${r1(s[id]/all*100)}%;background:var(--${c})"></i>`:'').join('')}</div>`
     +shown.map(([id,name,c])=>`<div class="rsum"><span><i class="sw" style="background:var(--${c})"></i>${name}</span><b>${hm(s[id])} h</b></div>`).join('')
-    +rnote('Stages show when your watch recorded them. They are not in the score.'));
+    +rnote('Stages are not in the score.'));
 }
 function needCard(data,now){
   const n=data.need,{short,load}=n,before=now?'Yesterday’s Load':'The Load the day before';
@@ -4678,7 +4693,7 @@ function needCard(data,now){
   const against=yesterday==null?(now?'No Load yesterday':'No Load the day before')
     :`${before}, ${one(yesterday)}${usual==null?'':`, ${+one(yesterday)>+one(usual)?'over':+one(yesterday)<+one(usual)?'under':'at'} usual`}`;
   const added=m=>'+'+hmm(m);
-  return rcard(`Why you needed ${hmm(n.total)}`,title,
+  return foldRow('why',`Why you needed ${hmm(n.total)}`,`<h2>${title}</h2>`+
     rsum('Where it starts',hmm(n.start))+rsum(`Short nights, the last ${n.ofNights===3?'three':n.ofNights}`,added(short))+rsum(against,added(load))
     +rsum(now?'Needed last night':'Needed that night',hmm(n.total))+rnote(n.limit!=null&&`The extra stops at ${hmm(n.limit)}.`));
 }
@@ -4702,7 +4717,7 @@ function sleepDo(data,b,now){
       t&&`Be asleep by ${clockMin(t.bed)} for the ${need} you need.`]);
   }
   const late=data.parts&&data.parts.some(p=>p.id==='onTime'&&p.points<p.of);
-  if(t)return card(`Be asleep by ${clockMin(t.bed)} tonight.`,[`That gives you the ${need} you need before your usual ${clockMin(t.wake)} wake.`,late&&same]);
+  if(t)return card(`Be asleep by ${clockMin(t.bed)} tonight.`,[late&&same]);
   if(now)return card('Keep the same bedtime each night.',['It takes a few nights before this page can say when to be asleep.']);
   return late?card('A steady bedtime lifts On time.'):'';
 }
@@ -4725,8 +4740,7 @@ function sleepHero(data,b,now){
   else{
     const has=data&&data.ok&&data.need;
     const said=`${hm(b.asleep)} asleep.${has?` You needed ${hmm(data.need.total)}.`:''}`;
-    const against=!has?'':data.usual!=null?(data.diff?`${r0(Math.abs(data.diff))} ${data.diff>0?'above':'below'} your usual of ${r0(data.usual)}.`:`Same as your usual of ${r0(data.usual)}.`)
-      +(data.low!=null?` Normal for you is ${r0(data.low)} to ${r0(data.high)}.`:''):data.nightsNeeded!=null?`Learning your usual. ${data.nights} of ${data.nightsNeeded} earlier nights ${data.nights===1?'is':'are'} in.`:'';
+    const against=!has?'':data.usual!=null?data.diff?`${r0(Math.abs(data.diff))} ${data.diff>0?'above':'below'} your usual of ${r0(data.usual)}.`:`Same as your usual of ${r0(data.usual)}.`:data.nightsNeeded!=null?`Learning your usual. ${data.nights} of ${data.nightsNeeded} earlier nights ${data.nights===1?'is':'are'} in.`:'';
     lines=[said,against];
   }
   return `<div class="cell sleephero">${bit('sleep',beanShapes(score),score==null?'No Sleep score':`Sleep ${score} of 100`)}<div><b>${lines[0]}</b>${lines[1]?`<p>${lines[1]}</p>`:''}</div></div>`;
@@ -4736,18 +4750,20 @@ function vSleep(k,from,fresh){
   charts={};chartW=pageChartWidth();
   if(!b)return head+pageCols(newsLine(rereadLine(bodyRead())||'Reading this day…'));
   if(!b.ok)return head+pageCols(newsLine('This day could not be worked out. Unlock the phone, then tap Try again.','bodyAsk'));
-  const intro=`<p class="pintro">Sleep says how well ${fresh?'last':'that'} night covered what your body needed, 0 to 100.</p>`;
   // parts that are not of the number shown would not add up to it
-  const has=data&&data.ok&&(data.score??null)===(b.sleep??null),top=intro+sleepHero(has?data:null,b,fresh);
+  const has=data&&data.ok&&(data.score??null)===(b.sleep??null),top=sleepHero(has?data:null,b,fresh);
+  const how=howRow('Sleep',`Sleep says how well ${fresh?'last':'that'} night covered what your body needed, 0 to 100.`,
+    has&&data.parts&&'Hours counts the hours asleep against the hours you needed. On time is how close your bedtime and wake time were to your usual. Asleep in bed is how much of the time in bed you slept.',
+    has&&data.stages&&'Stages show when your watch recorded them.');
   const night=()=>data.parts?partsCard(data)+stagesCard(data,fresh):'',why=()=>(data.parts?needCard(data,fresh):'')+sleepTrend(data,fresh);
   if(b.updating){ // the last scores: no advice from them
     const line=newsLine(rereadLine(b))+(b.nothing||!isNum(b.at)?'':rnote(`These are your last scores, from ${atWhen(b.at)}.`));
-    return head+pageCols(top+line+(has?night():''),has?why():'');
+    return head+pageCols(top+line+(has?night():''),has?why():'',how);
   }
-  if(!has)return head+pageCols(top+(data&&!data.ok?newsLine('This night could not be worked out. Unlock the phone, then tap Try again.','readingAsk'):newsLine('Working out this night…')));
+  if(!has)return head+pageCols(top+(data&&!data.ok?newsLine('This night could not be worked out. Unlock the phone, then tap Try again.','readingAsk'):newsLine('Working out this night…')),'',how);
   // no night in 6 months: the page is its first card
-  if(data.score==null&&!data.week)return head+pageCols(top);
-  return head+pageCols(top+night(),why()+sleepMoved(k,data,b),sleepDo(data,b,fresh));
+  if(data.score==null&&!data.week)return head+pageCols(top,'',how);
+  return head+pageCols(top+night(),why()+sleepMoved(k,data,b),sleepDo(data,b,fresh)+how);
 }
 /* Ready, opened: what made it, the day's Load range and tonight's bedtime */
 const BARS={hrv:{name:'Heart rate variability',half:30,step:10,show:v=>r0(v)+' ms',end:v=>String(v)},
@@ -4791,7 +4807,6 @@ function liveState(b){
   return Date.now()-liveSeen(r)<LIVE_FRESH?'now':'old';
 }
 const LIVE_PARTS=[['activity','Activity','Today’s Load'],['vitals','Vitals','Readings by night and day'],['sleep','Sleep','Last night and the week']];
-const bandChip=band=>band?`<span class="chip ${BAND[band]||''}">${esc(cap(band.toLowerCase()))}</span>`:'';
 const markChip=mark=>`<span class="chip ${mark==='Raising'?'lime':mark==='Lowering'?'sun':''}">${mark==='Raising'||mark==='Lowering'?arrow(mark==='Raising'):''}${esc(mark||'Not known')}</span>`;
 /* why the live number is not the morning one. It is worked out by itself, so only the parts that push its way are named */
 function liveWhy(b){
@@ -4808,13 +4823,13 @@ function liveCard(b){
   const card=(label,title,body)=>`<div class="card bcard livecard"><div class="micro">${label}</div>${title?`<h2>${title}</h2>`:''}${body}</div>`;
   const say=lines=>lines.map(t=>`<p class="rline">${t}</p>`).join('');
   if(state==='noscore')return card('From your watch','No live number today.',say([`The watch starts from this morning’s ${SCORE}, and today has none.`]));
-  if(state==='none')return card('From your watch','No live number yet.',say(['It comes from your watch.','Open mTOR on the watch.']));
+  if(state==='none')return card('From your watch','No live number yet.',say(['Open mTOR on the watch.']));
   const value=r0(r.value),time=clockOf(new Date(r.at));
   if(state==='day')return card('From your watch','Nothing from today yet.',say([`The last one was ${value}, on ${niceDate(r.day)} at ${time}.`,'Open mTOR on the watch for today’s.']));
   if(state==='old')return card('From your watch, earlier today',`It was ${value},${r.band?` ${esc(cap(r.band.toLowerCase()))},`:''} at ${time}.`,
     say(['Your watch may show another number by now.','Open mTOR on the watch to see it.']));
   const marks=LIVE_PARTS.map(([id,name,of])=>`<div class="lmark"><span><b>${name}.</b> ${of}</span>${markChip(r[id])}</div>`).join('');
-  return card('Right now','',`<p class="lnum"><b>${value}</b>${bandChip(r.band)}</p><p class="lsub">Your watch had this at ${clockOf(new Date(liveSeen(r)))}. mTOR’s own estimate.</p>${marks}<p class="note">${
+  return card('Right now','',`<p class="lnum"><b>${value}</b>${r.band?`<span class="sr"> ${esc(cap(r.band.toLowerCase()))}</span>`:''}</p><p class="lsub">Your watch had this at ${clockOf(new Date(liveSeen(r)))}. mTOR’s own estimate.</p>${marks}<p class="note">${
     liveWhy(b)} ${b.loadTo!=null?'The morning number sets today’s aim and does not move.':'The morning number does not move.'}</p><p class="note">A change on your watch can show here an hour late, or later.</p>`);
 }
 /* a card ages while ATP is open: it is drawn again once it no longer says what is true */
@@ -4842,19 +4857,18 @@ function weekCard(b){
   return `<div class="card bcard weekcard"><div class="micro">${last===today()?'Last 7 days':`7 days to ${niceDate(last)}`}</div><h2>${esc(w.title)}</h2>${atpWeek(w.marks)}${
     window.fuelHealth.bodyWeek?pageRow('Week, month and 6 months','data-a="bodyWeekOpen"'):''}</div>`;
 }
-function loadCard(k,b,now){
-  const has=b.band&&b.loadTo!=null,load=b.load,w=b.workouts.find(ours);
+function loadCard(b,now){
+  const has=b.band&&b.loadTo!=null,load=b.load;
   const at=v=>r1(clamp(v/LOAD_TOP*100,0,100));
   const title=has?(now?'Aim for ':'The aim was ')+aimOf(b):load==null?'No Load yet':`Load ${one(load)}`;
-  const brought=w&&w.load!=null&&load!=null?`${esc(workoutName(k,w))} brought ${one(w.load)}. `:'';
   const where=load==null?(now?'No Load yet today.':'No Load for this day.'):!has?''
     :load<b.loadFrom?(now?'You are under the range so far.':'The day ended under the range.')
     :load>b.loadTo?(now?'You are over the range, so take the rest of the day easy.':'The day ended over the range.')
-    :now?'You are inside the range, so anything more is a choice.':'The day ended inside the range.';
+    :now?'You are inside the range.':'The day ended inside the range.';
   return `<div class="card bcard"><div class="micro">${now?'Today':'That day'}</div><h2>${title}</h2>
     <div class="loadbar" aria-hidden="true">${load==null?'':`<i class="sofar" style="width:${at(load)}%"></i>`}${has?`<i class="aim" style="left:${at(b.loadFrom)}%;width:${r1(at(b.loadTo)-at(b.loadFrom))}%"></i>`:''}</div>
     <div class="micro ends"><span>0</span><span>${load==null?'':one(load)+(now?' so far':'')}</span><span>${LOAD_TOP}</span></div>
-    ${brought||where?`<p class="note">${brought}${where}</p>`:''}</div>`;
+    ${where?`<p class="note">${where}</p>`:''}</div>`;
 }
 function vReady(k,b,now){
   chartW=pageChartWidth();
@@ -4864,14 +4878,16 @@ function vReady(k,b,now){
     :b.ready==null?noReady(b,now)
     :d==null?`No usual ${SCORE} yet.`:d?`${Math.abs(d)} ${d>0?'above':'below'} your usual of ${b.readyUsual}.`:`The same as your usual of ${b.readyUsual}.`;
   const trend=b.ready!=null&&TREND[b.trend];
-  const hero=`<div class="heroblock readyhero">${scoreTor(b,b.ready==null?'':`${SCORE} ${r0(b.ready)} percent`,2.5)}<div>${b.ready==null?'':`<div class="micro">${now?'This':'That'} morning</div>`}${b.band?bandChip(b.band):b.learning?'<b>Learning your usual</b>':''}<p>${said}</p>${trend?`<p>Heart rate variability over 7 nights: ${trend}.</p>`:''}</div></div>`;
+  const hero=`<div class="heroblock readyhero">${scoreTor(b,b.ready==null?'':`${SCORE} ${r0(b.ready)} percent`,2.5)}<div>${b.ready==null?'':`<div class="micro">${now?'This':'That'} morning</div>`}${b.band?`<span class="sr">${esc(cap(b.band.toLowerCase()))}</span>`:b.learning?'<b>Learning your usual</b>':''}<p>${said}</p>${trend?`<p>Heart rate variability over 7 nights: ${trend}.</p>`:''}</div></div>`;
   const usual=b.parts.some(p=>p.usual!=null),points=b.parts.some(p=>p.points!=null);
   // with no score, and not because it is still learning, there is nothing the readings made
   const why=b.parts.length&&(b.ready!=null||b.learning)?`<div class="card bcard whycard"><div class="micro">${b.ready==null?'What made it':`What made ${now?'this':'that'} morning’s ${r0(b.ready)}`}</div><div class="legend" aria-hidden="true"><span>${tri(false)} ${now?'last night':'that night'}</span>${usual?`<span>${tri(true)} your usual</span><span><i></i>normal range</span>`:''}</div>${
-    b.parts.map(p=>whyBar(p,now)).join('')}${points?`<p class="note">The chips are points against a usual night, which scores ${b.usualNight}. ${SCORE}’s usual leans to recent nights, so it can differ from the usual on Today.</p>`:''}${
+    b.parts.map(p=>whyBar(p,now)).join('')}${
     b.parts.some(p=>p.daily)?`<p class="note">Your sleep has no steady heart rate, so resting heart rate is Apple’s value for the day.${now?' It can still change today.':''}</p>`:''}</div>`:'';
-  const t=b.tonight,tonight=now&&t?`<div class="card bcard"><div class="micro">Tonight</div><h2>Asleep by ${clockMin(t.bed)}</h2><p class="note">For ${hmm(t.base)} of sleep before your usual ${clockMin(t.wake)}.${t.fromLoad>0?` Today’s Load adds ${plural(t.fromLoad,'minute')}.`:''}</p></div>`:'';
-  return head+pageCols(`<p class="ans whatis">${SCORE} is how recovered your body is today, 0 to 100, named after the fuel cells run on.</p>`+hero+warningsHTML(b,now)+(now?liveCard(b):''),weekCard(b)+why,loadCard(k,b,now)+tonight);
+  const t=b.tonight,tonight=now&&t?`<div class="card bcard"><div class="micro">Tonight</div><h2>Asleep by ${clockMin(t.bed)}</h2><p class="note">For ${hmm(t.base+t.fromLoad)} of sleep.</p></div>`:'';
+  const how=howRow(SCORE,`${SCORE} is how recovered your body is ${now?'today':'that day'}, 0 to 100, named after the fuel cells run on.`,
+    points&&why&&`The chips beside each reading are points against a usual night, which scores ${b.usualNight}.`,points&&why&&`${SCORE}’s usual leans to recent nights, so it can differ from the usual on Today.`);
+  return head+pageCols(hero+warningsHTML(b,now)+(now?liveCard(b):''),weekCard(b)+why,loadCard(b,now)+tonight+how);
 }
 /* The week view of Body: a week, a month or 6 months of Ready and Load, and what helps or hurts. The app works all of
    it out (BodyWeek.swift and BodyHabits.swift in apple/FuelCore) and names the habits; this page only draws it */
@@ -6160,7 +6176,7 @@ async function shareFile(name,text,type){
 const sheetOpen=()=>document.body.classList.contains('sheet');
 /* a page opened from Today starts at its top. Its way back returns to the same place on Today */
 let todayAt=0;
-function leaveToday(){todayAt=window.scrollY||0;window.scrollTo(0,0)}
+function leaveToday(){folds.clear();todayAt=window.scrollY||0;window.scrollTo(0,0)}
 function backToToday(){render();window.scrollTo(0,todayAt)}
 /* Add on a row of the log sheet: log it, close the sheet and offer Undo */
 function addNow(name,es){const msg=savedMsg(ui.date,name+' added');closeSheet();undoable(msg,()=>day(ui.date).entries.push(...es))}

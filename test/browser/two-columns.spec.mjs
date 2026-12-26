@@ -15,8 +15,10 @@ const atpDay = bodyDay(TODAY, { ...loadDay(TODAY), live: liveRecord(TODAY, time(
 
 // Every page: the day it opens from, what is tapped on Today, its answers, and the small words of the cards in each column.
 // A page's first card has none.
+const WHAT = { hrv: 'What heart rate variability is', resting: 'What resting heart rate is', breathing: 'What breathing rate is', onTime: 'What sleep on time is',
+  steps: 'Where your steps come from', burn: 'What burn is', wrist: 'What wrist temperature is', vo2max: 'What VO2 max is' }; // the closed row at the foot
 const reading = id => ({
-  left: ['Against your usual', 'What you can do'], right: ['How it has moved', ...(CAUSED.includes(id) ? ['What moved it'] : [])],
+  left: ['Against your usual', 'What you can do', ...(WHAT[id] ? [WHAT[id]] : [])], right: ['How it has moved', ...(CAUSED.includes(id) ? ['What moved it'] : [])],
   day: loadDay(TODAY), tap: `.mc[data-id="${id}"]`,
   answer: async p => {
     await p.answerReading(bodyReading(TODAY, id, loadDay(TODAY)));
@@ -26,12 +28,12 @@ const reading = id => ({
 const PAGES = {
   ...Object.fromEntries(READINGS.map(id => [id, reading(id)])),
   sleep: {
-    left: ['What made 84', 'Last night', 'What you can do'], right: ['Why you needed 8:00', 'How it has moved', 'What moved it'],
+    left: ['What made 84', 'Last night', 'What you can do', 'How Sleep is worked out'], right: ['Why you needed 8:00', 'How it has moved', 'What moved it'],
     day: sleepDay(TODAY), tap: '.cell .ccol >> nth=0',
     answer: async p => { await p.answerSleep(bodySleep(TODAY)); await p.answerMoved(bodyMoved(TODAY, 'sleep')); },
   },
   load: {
-    left: ['Today so far', 'What made 12.6', 'What you can do'], right: ['Why the aim is 11.5 to 14.5', 'How it has moved'],
+    left: ['Today so far', 'What made 12.6', 'What you can do', 'How Load is worked out'], right: ['Why the aim is 11.5 to 14.5', 'How it has moved'],
     day: loadDay(TODAY), tap: '.cell .ccol >> nth=2', answer: p => p.answerLoad(bodyLoad(TODAY)),
   },
   walk: {
@@ -43,7 +45,7 @@ const PAGES = {
     day: loadDay(TODAY), tap: '#myday .row:has-text("Push day")', answer: p => p.answerWorkout(bodyWorkout(loadDay(TODAY), 'Strength training')),
   },
   atp: {
-    left: ['Right now', 'Today', 'Tonight'], right: ['Last 7 days', 'What made this morning’s 72'],
+    left: ['Right now', 'Today', 'Tonight', 'How ATP is worked out'], right: ['Last 7 days', 'What made this morning’s 72'],
     day: atpDay, tap: '.cell .ccol >> nth=1', answer: async () => {},
   },
 };
@@ -76,8 +78,8 @@ async function open(context, name, size, { day = PAGES[name].day, answer = PAGES
 }
 
 // The cards of the page: the small words of each, or '' for one with none, and where it stands.
-const cards = page => page.locator('.pcols').evaluate(cols => [...cols.querySelectorAll('.bcard, .cell, .heroblock, .whatis, .pintro, .bodywarn')].map(el => {
-  const word = el.querySelector(':scope > .micro:first-child'), { x, y, width, bottom } = el.getBoundingClientRect();
+const cards = page => page.locator('.pcols').evaluate(cols => [...cols.querySelectorAll('.bcard, .cell, .heroblock, .bodywarn')].map(el => {
+  const word = el.querySelector(':scope > .micro:first-child, :scope > summary'), { x, y, width, bottom } = el.getBoundingClientRect();
   return { word: word ? word.textContent : '', x: Math.round(x), y, width, bottom };
 }));
 const words = list => list.map(c => c.word).filter(Boolean);
@@ -109,6 +111,9 @@ for (const [name, its] of Object.entries(PAGES)) {
       await expect(page.locator('.pright')).toBeVisible();
       await columns(page, its);
       await fits(page, name);
+      // the same with every closed row open
+      for (const row of await page.locator('.openrow summary').all()) await row.click();
+      await fits(page, `${name}, opened`);
       await page.screenshot({ path: test.info().outputPath(`${name}-${way}.png`), fullPage: true });
       for (const span of ['Month', '6 months']) {
         const button = page.locator('.seg').getByRole('button', { name: span, exact: true });

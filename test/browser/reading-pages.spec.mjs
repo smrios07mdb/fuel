@@ -279,7 +279,7 @@ test('with no reading on any day, the page is its first card', async ({ context 
   for (const [id, words] of [['wrist', 'Wear your watch to bed.'], ['vo2max', 'No VO2 max yet.'], ['weight', 'No weigh-in yet.'], ['steps', 'Wear your watch through the day.']]) {
     await open(phone, id, never, { ...NOTHING, count: undefined, before: undefined });
     await expect(first(page), id).toContainText(words);
-    await expect(page.locator('#app .bcard'), id).toHaveCount(1);
+    await expect(page.locator('#app .bcard:not(.openrow)'), id).toHaveCount(1);
     await shot(page, 'nothing-' + id);
     await back(page);
   }

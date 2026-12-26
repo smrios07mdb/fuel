@@ -55,6 +55,19 @@ Each new card has its arrow and opens a page that so far holds the day, its name
 
 ![A tile under a finger, and a page not yet built](today-pages/built/tap-and-back.png)
 
+## Shorter pages, as built on Dec 26
+
+Task 2 of `docs/declutter.md`. It wins over the pictures and lists further down, which show the pages with more words.
+
+![ATP, Sleep, Load, heart rate variability and a walk](declutter/built/pages.png)
+
+- **What explains is closed.** What a score or a reading means is one row at the foot of its page: "How ATP is worked out", "How Sleep is worked out", "How Load is worked out", "What heart rate variability is". A tap opens it in place, and it stays open until the page is left for Today. Weight has none.
+- **"Why you needed 8:00" and "Why the aim is 11.5 to 14.5"** are closed the same way, under their own names.
+- **No Go, Ease off or Rest sticker on ATP.** Tor's colour and eyes say it. VoiceOver still hears the word.
+- **Tonight, on ATP**, gives the whole need, with what Load added: "For 7:55 of sleep."
+- **What moved it** keeps the fact and the chip of each row. The days a pattern was counted from come with the app's answer and are not shown.
+- **Said once.** The Load aim and the bedtime are not repeated on heart rate variability, nor the day's Load on a workout. A workout says where its Load came from only when minutes are missing.
+
 ## One page for every health tile
 
 ![Heart rate variability, in Light and Dark](today-pages/03-reading.png)
@@ -236,7 +249,7 @@ The Sleep page. "What moved it" came with task 9. It opens from the Sleep drawin
 
 Where the page differs from the pictures:
 
-- The line that adds up the points is left out, and so are sentences that only repeat the numbers above them. Hours says what it compares, and Asleep in bed says the time in bed.
+- The line that adds up the points is left out, and so are sentences that only repeat the numbers above them. Asleep in bed says the time in bed.
 - Before 3 earlier nights, On time is not counted yet. Hours then carries 75 points and Asleep in bed 25.
 - A past day says "That night" and gives no bedtime.
 - With no night, the advice to wear the watch is under "What you can do" and not also in the first card.
@@ -252,7 +265,7 @@ Opens from the Load heart. From top to bottom:
 
 1. The heart, whether Load is under, on or over the aim, the aim and the usual full day.
 2. **Today so far.** Load through the day as a line, with the aim as a lime band and a usual day as a thin line.
-3. **What made 12.6.** Each workout's share of the day's effort, and the rest of the day. A note says why Loads do not add up. The shares and the walk estimate come from Load's own rule, so they are not the Loads divided by each other.
+3. **What made 12.6.** Each workout's share of the day's effort, and the rest of the day. "How Load is worked out" says why Loads do not add up. The shares and the walk estimate come from Load's own rule, so they are not the Loads divided by each other.
 4. **Why the aim is 11.5 to 14.5.** The ATP word, the usual Load and the spread.
 5. How it has moved, with days over their aim in coral and the words "over that day's aim". Then what you can do.
 

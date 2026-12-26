@@ -12,8 +12,8 @@ const title = page => page.getByRole('heading', { level: 1 });
 const hero = page => page.locator('.loadhero');
 const heart = page => hero(page).locator('svg');
 const headings = page => page.locator('#app .bcard h2').allTextContents();
-const kickers = page => page.locator('#app .bcard .micro:first-child').allTextContents();
-const card = (page, kicker) => page.locator('#app .bcard', { has: page.locator(`.micro:text-is("${kicker}")`) });
+const kickers = page => page.locator('#app .bcard .micro:first-child, #app .openrow:has(h2) summary').allTextContents();
+const card = (page, kicker) => page.locator('#app .bcard', { has: page.locator(`.micro:text-is("${kicker}"), summary:text-is("${kicker}")`) });
 const sideways = page => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 // The whole page on a screen as tall as it, so that the tab bar is at its foot.
 async function shot(page, name) {
@@ -55,10 +55,10 @@ async function fits(page) {
 }
 
 test('the Load page: the heart and the aim, the day, what made it, why the aim, how it moved and what to do', async ({ context }) => {
-  const { page } = await open(context);
+  const phone = await open(context);
+  const { page } = phone;
   await expect(title(page)).toHaveText('Load');
   await expect(page.locator('h1')).toHaveCount(1);
-  await expect(page.locator('.whatis')).toContainText('how hard your heart worked today, 0 to 21');
   await expect(heart(page)).toHaveAccessibleName('Load 12.6, aim 11.5 to 14.5');
   await expect(hero(page).locator('.chip')).toHaveText('On aim');
   await expect(hero(page)).toContainText('Aim 11.5 to 14.5');
@@ -81,9 +81,22 @@ test('the Load page: the heart and the aim, the day, what made it, why the aim, 
   const shares = (await made.locator('.rsum b').allTextContents()).map(t => parseInt(t, 10));
   expect(shares.reduce((a, b) => a + b, 0)).toBe(100);
   await expect(made.locator('.stage i')).toHaveCount(2);
-  await expect(made).toContainText('Loads do not add up: Push day alone is 9.8 and your walk alone is 3.4');
+  // what explains is closed to a row at the foot
+  const how = card(page, 'How Load is worked out');
+  await expect(how).toHaveJSProperty('open', false);
+  await how.locator('summary').click();
+  await expect(how.locator('p').first()).toBeVisible();
+  await expect(how).toContainText('how hard your heart worked today, 0 to 21');
+  await expect(how).toContainText('Each point above your usual, 11.6, adds 6 minutes to the sleep you need that night.');
+  await expect(how).toContainText('Loads do not add up: Push day alone is 9.8 and your walk alone is 3.4');
 
   const why = card(page, 'Why the aim is 11.5 to 14.5');
+  await expect(why.locator('h2')).toBeHidden();
+  await why.locator('summary').click();
+  await expect(why.locator('h2')).toBeVisible();
+  // new readings draw the page again, and an open row stays open. The next visit starts closed
+  await phone.answerLoad(bodyLoad(TODAY));
+  await expect(why.locator('h2')).toBeVisible();
   await expect(why.locator('.rsum')).toHaveText(['Your usual, last 30 days11.6', 'One spread: how much your days differ2.9',
     'Go aims from your usual to one spread above11.5 to 14.5']);
   await expect(why).toContainText('Ease off would aim under your usual. Rest keeps Load low.');
@@ -97,10 +110,13 @@ test('the Load page: the heart and the aim, the day, what made it, why the aim, 
 
   const todo = card(page, 'What you can do');
   await expect(todo).toContainText('Up to 1.9 more still fits. An easy 30 minute walk adds about 0.3 from here.');
-  await expect(todo).toContainText('Each point above your usual, 11.6, adds 6 minutes to tonight’s sleep need.');
+  await expect(todo).not.toContainText('Each point above');
   await expect(page.locator('#app .btn.pri')).toHaveCount(0); // no lime button
   await shot(page, 'load');
   await fits(page);
+  await page.locator('#app [data-back]').click();
+  await page.locator('.cell .ccol').nth(2).click();
+  await expect(why.locator('h2')).toBeHidden();
 });
 
 test('a month and 6 months, and a finger on the chart', async ({ context }) => {
@@ -260,7 +276,7 @@ test('a day before today: what it was, and nothing to do', async ({ context }) =
   await phone.answerLoad(bodyLoad(YESTERDAY, day));
   await expect(page.locator('.pagetop .micro')).toHaveText('Mon, Jan 14');
   await expect(hero(page)).toContainText('Your usual full day was 11.6.');
-  await expect(page.locator('.whatis')).toContainText('worked that day');
+  await expect(card(page, 'How Load is worked out')).toContainText('worked that day');
   expect(await kickers(page)).toEqual(['That day', 'What made 12.6', 'Why the aim was 11.5 to 14.5', 'How it has moved']);
   await expect(card(page, 'That day').locator('svg')).not.toContainText('now');
   await expect(card(page, 'Why the aim was 11.5 to 14.5').locator('h2')).toHaveText('ATP said Go that morning.');
@@ -288,9 +304,9 @@ test('while it is worked out, when it cannot be, and after an update', async ({ 
   const phone = await open(context, { reply: null });
   const { page } = phone;
   await expect(heart(page)).toHaveAccessibleName('Load 12.6, aim 11.5 to 14.5'); // Today's own numbers show at once
-  await expect(page.locator('#app .bcard')).toHaveText('Working out these days…');
+  await expect(page.locator('#app .bcard:not(.openrow)')).toHaveText('Working out these days…');
   await phone.answerLoad({ ok: false, k: TODAY });
-  await expect(page.locator('#app .bcard')).toContainText('These days could not be worked out.');
+  await expect(page.locator('#app .bcard:not(.openrow)')).toContainText('These days could not be worked out.');
   const asked = phone.loads.length;
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect.poll(() => phone.loads.length).toBe(asked + 1);

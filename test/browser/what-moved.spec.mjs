@@ -53,7 +53,7 @@ for (const [id, [title, rights]] of Object.entries(PAGES)) {
     await expect(card(page).locator('h2')).toHaveText(title);
     await expect(card(page).locator('.mrow > :last-child')).toHaveText(rights);
     await expect(card(page).locator('.mrow .bi svg')).toHaveCount(rights.length);
-    await expect(page.locator('.bcard').last().locator('.micro').first()).toHaveText('What you can do');
+    await expect(page.locator('.bcard:not(.openrow)').last().locator('.micro').first()).toHaveText('What you can do');
     expect(await small(page)).toEqual(id === 'sleep' ? await sleepDrawing(page) : []);
     for (const width of [360, 390]) {
       await page.setViewportSize({ width, height: 844 });

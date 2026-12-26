@@ -228,7 +228,7 @@ Once Apple Health is connected, Sergio never has to tap a button for it. "Read n
 `BodyScreen.swift` in FuelCore works out one day at a time and the page only draws it.
 
 - Resting heart rate is marked when it is Apple's value for the day, in Health today, on ATP opened and in the 30 day table.
-- The chips on ATP opened are points against a night where every reading is usual, which scores 68. Each reading gets its share of the way from there, so they add up to ATP less 68. They do not add up to the difference from Sergio's usual ATP, and the card says which it is.
+- The chips on ATP opened are points against a night where every reading is usual, which scores 68. Each reading gets its share of the way from there, so they add up to ATP less 68. They do not add up to the difference from Sergio's usual ATP, and "How ATP is worked out" says so.
 - On ATP opened, "your usual" is the weighted one ATP is judged by. So it can differ a little from the usual on Today, which is the plain mean of 30 days. The normal range is from the lower to the upper quarter of the 30 days before.
 - A warning shows on Today and on ATP opened. The trend shows on ATP opened, and Tor on Today says it to VoiceOver.
 - A usual needs 7 nights. VO2 max and weight are not taken daily, so 2 readings make their usual.
