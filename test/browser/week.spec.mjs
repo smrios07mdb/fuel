@@ -45,7 +45,8 @@ test('food, sets and weigh-ins show on their own days, and a day without one sho
   await expect(page.locator('.dayhead span')).toHaveText(['Day', 'Food', 'Sets', 'Weight']);
   await expect(page.locator('button.dayline')).toHaveCount(7);
   await expect(cells(page, '.of')).toHaveText(['2,400 of 2,600', '2,800 of 2,600, over', '2,000 of 2,600', '2,500 of 2,600',
-    '1,200 of 2,600 so far', '— of 2,600', '— of 2,600']);
+    '1,200 of 2,600 so far']); // a day to come has its empty bar alone
+  await expect(cells(page, '.meter.ahead')).toHaveCount(2);
   await expect(cells(page, '.n:nth-child(3)')).toHaveText(['7', '—', '5', '—', '—', '—', '—']);
   await expect(cells(page, '.n:nth-child(4)')).toHaveText(['182', '—', '183', '182.5', '—', '—', '—']);
   await expect(line(page, TUE)).toHaveAccessibleName('Tue, Jan 15, rest day, food 2,800 of 2,600 kcal, over, complete, no sets, no weigh-in');
@@ -92,7 +93,7 @@ test('the totals card gives average food and weight, the workouts and the sets',
   await totals(page).getByRole('button', { name: 'Previous week' }).click();
   await expect(totals(page).locator('.subtop .micro')).toHaveText('Past week');
   await expect(totals(page).locator('.fig')).toHaveText(['—', '183.2 lb', '—', '—']);
-  await expect(totals(page).locator('.under')).toHaveText(['no complete days', 'no weigh-ins the week before', 'plan unknown']);
+  await expect(totals(page).locator('.under')).toHaveText(['no weigh-ins the week before', 'plan unknown']);
 });
 
 test('the copied week summary includes the number of workouts and sets', async ({ context }) => {

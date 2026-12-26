@@ -83,6 +83,11 @@ export async function savedFoods(page) {
   await page.getByRole('button', { name: 'Saved foods', exact: true }).click();
 }
 export const plus = page => page.locator('nav .fab');
+// A row of the plus sheet, by its name.
+export async function fromPlus(page, name) {
+  await plus(page).click();
+  await page.locator('#sheet').getByRole('button', { name }).click();
+}
 // The log sheet from the plus: its first row is food for the next meal.
 export async function logFood(page) {
   await plus(page).click();
@@ -116,9 +121,10 @@ export const fill = (page, day) => page.evaluate(day => {
 // Logs one made-up lunch of 400 kcal by pasting it, from Foods.
 export async function pasteLine(page) {
   await page.evaluate(line => { window.testClipboard = line; }, LINE);
-  const paste = page.locator('#app').getByRole('button', { name: 'Paste a meal', exact: true });
-  if (!await paste.isVisible()) await tab(page, 'Foods');
-  await paste.click();
+  const paste = page.locator('#app').getByRole('button', { name: 'Paste a meal', exact: true }); // on a day before today
+  if (!await page.locator('#ffigs').isVisible()) await tab(page, 'Foods');
+  if (await paste.isVisible()) await paste.click();
+  else await fromPlus(page, 'Paste a meal');
   await page.getByRole('button', { name: 'Add 1 item · 400 kcal' }).click();
 }
 

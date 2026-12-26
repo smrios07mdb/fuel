@@ -122,9 +122,14 @@ function openApp(localStorage = memoryStorage(), indexedDB = undefined, fuelFile
   return app;
 }
 
+// The plus sheet has Paste a meal and Copy last day. On a day before today they are on Foods.
+async function fromPlus(app, action) {
+  if (!app.screen().includes(`data-a="${action}"`)) await app.run('A.navAdd()');
+  await app.tap(action);
+}
 async function logByPaste(app, lines) {
   app.clipboard = lines;
-  await app.tap('paste');
+  await fromPlus(app, 'paste');
   await app.tap('plOk');
 }
 
@@ -194,7 +199,7 @@ test('the app starts on an empty phone and every tab renders', async () => {
 test('pasted food is logged with the right totals and is still there after a reload', async () => {
   const app = openApp();
   app.clipboard = LINES;
-  await app.tap('paste');
+  await fromPlus(app, 'paste');
   assert.match(app.sheet(), /Add 2 items · 690 kcal/);
   await app.tap('plOk');
   assert.deepEqual(rounded(todayTotals(app)), LINES_TOTAL);
@@ -226,7 +231,7 @@ test('a backup file restores the log on a phone with no data', async () => {
   const old = openApp();
   await logByPaste(old, LINES);
   old.clipboard = '2020-01-02 active=612 resting=1890 weight=180 lb'; // Health lines import on the first tap
-  await old.tap('paste');
+  await fromPlus(old, 'paste');
   await backUp(old);
   assert.ok(old.shared, 'export hands a file to the share sheet');
 
@@ -727,7 +732,7 @@ async function usedPhone() {
   const app = openApp();
   await logByPaste(app, LINES);
   app.clipboard = '2020-01-02 active=612 resting=1890 weight=180 lb fat=20';
-  await app.tap('paste');
+  await fromPlus(app, 'paste');
   return app;
 }
 
@@ -919,6 +924,23 @@ test('a logged entry is marked generic or estimate only when its numbers come fr
   assert.match(rowFor(app, 'Egg, whole'), />generic</);
   assert.doesNotMatch(rowFor(app, 'Arugula'), />generic</);
   assert.match(rowFor(app, 'Chicken rice bbq'), />estimate</);
+});
+
+test('Saved foods marks the generic ones only when some are not, and one Add opens the three ways to add', async () => {
+  const app = openApp();
+  await app.tap('tab', { t: 'foods' });
+  await app.tap('foodsView', { v: 'saved' });
+  assert.match(app.screen(), /(\d+) of \1 ingredients use generic or estimated macros\./);
+  assert.doesNotMatch(app.screen(), /class="chip sun"/);
+  app.run("S.foods.push({...S.foods[0],id:'mine',name:'Made-up jam',src:'user'});render()");
+  assert.match(app.screen(), /class="chip sun">generic</);
+  for (const gen of [false, true]) {
+    app.run(`ui.gen=${gen};render()`);
+    assert.equal(app.screen().match(/data-a="addSaved">Add</g).length, 1);
+    assert.doesNotMatch(app.screen(), /data-a="(newFood|newRecipe|usdaLib)"/);
+  }
+  await app.tap('addSaved');
+  assert.deepEqual([...app.sheet().matchAll(/class="row" data-a="(\w+)"/g)].map(m => m[1]), ['newFood', 'newRecipe', 'usdaLib']);
 });
 
 test('a sheet ends with its full-width Save, below Delete and Paste from Health', async () => {
@@ -1694,13 +1716,13 @@ test('Foods has a switch: Today, what is left and the meals, and Saved foods, th
   let screen = await onFoods(app);
   assert.match(screen, /<button data-a="foodsView" data-v="today" class="on" aria-pressed="true">Today</);
   assert.match(screen, /<b>2,350<\/b> kcal left[\s\S]*250 of 2,600 kcal eaten/);
-  assert.match(screen, /<b>135<\/b> g protein left[\s\S]*25 of 160 g eaten\. One bead is 10 g\./);
+  assert.match(screen, /<b>135<\/b> g protein left[\s\S]*25 of 160 g eaten<\/p>/);
   const beads = screen.split('class="beads"')[1].split('</div>')[0];
   assert.equal(beads.match(/<i/g).length, 16);
   assert.equal(beads.match(/class="no"/g).length, 14);
-  const at = ['id="ffigs"', 'Today’s meals', 'Fits what is left', 'Paste a meal', 'Copy last day'].map(t => screen.indexOf(t));
+  const at = ['id="ffigs"', 'Today’s meals', 'Fits what is left', 'Usual days'].map(t => screen.indexOf(t));
   assert.ok(at.every((x, i) => x > (at[i - 1] ?? 0)), `in the picture's order: ${at}`);
-  assert.doesNotMatch(screen, /data-a="editFood"/);
+  assert.doesNotMatch(screen, /data-a="(editFood|paste|copyPrev)"/, 'the plus sheet has Paste a meal and Copy last day');
 
   await app.tap('foodsView', { v: 'saved' });
   screen = app.screen();
@@ -1799,14 +1821,14 @@ test('Carbs and fat opens to both, and the training day or rest day choice', asy
   assert.match(app.screen(), /kcal eaten\. Training day target/);
 });
 
-test('paste, copy last day, usual days and marking the day complete are on Foods', async () => {
+test('usual days and marking the day complete are on Foods, paste and copy last day behind the plus', async () => {
   const app = await foodPhone();
   await onFoods(app);
   app.clipboard = 'Lunch | Test stew | 100 g';
-  await app.tap('paste');
+  await fromPlus(app, 'paste');
   await app.tap('plOk');
   assert.equal(todayTotals(app).kcal, 350);
-  await app.tap('copyPrev');
+  await fromPlus(app, 'copyPrev');
   assert.equal(todayTotals(app).kcal, 650);
   await app.tap('undo');
   assert.equal(todayTotals(app).kcal, 350);
@@ -1824,6 +1846,8 @@ test('an earlier day is reached from Foods, and the tab comes back to today', as
   await onFoods(app);
   await app.tap('day', { n: '-1' });
   assert.match(app.screen(), /<h2>Meals<\/h2>/);
+  // the plus adds to today, so what goes on this day is here
+  assert.match(app.screen(), /data-a="paste"[\s\S]*data-a="copyPrev"[\s\S]*data-a="days"/);
   assert.match(app.screen(), /data-a="day" data-n="1"/);
   await onFoods(app);
   assert.match(app.screen(), /Today’s meals/);
@@ -1848,7 +1872,7 @@ test('the plus opens Add: search, then the next meal’s food, paste, copy last 
   assert.equal(todayTotals(app).kcal, 450);
 
   await app.tap('navAdd');
-  await app.tap('copyPrev');
+  await fromPlus(app, 'copyPrev');
   assert.equal(app.sheet(), '', 'the sheet closes, so Undo is in reach');
   assert.equal(todayTotals(app).kcal, 750);
   await app.tap('undo');
@@ -3738,7 +3762,7 @@ test('a set ticked on the phone after the watch unticked it stands when the olde
 test('a weight from Health stands against an older watch weight and against its Undo', async () => {
   const phone = phoneInbox(), app = watchApp(phone);
   const day = app.run('today()'), mine = () => app.run(`S.weights['${day}']`);
-  const paste = async kg => { app.clipboard = `${day} weight=${kg}`; await app.tap('paste'); };
+  const paste = async kg => { app.clipboard = `${day} weight=${kg}`; await fromPlus(app, 'paste'); };
   const weighed = (id, kg, at) => ({ ...entryOf(id, day, '00:00', 'weight', { kg }), at });
   await paste(180);
   const health = mine();
@@ -4436,7 +4460,7 @@ test('the app has no Paste from Health button, and a scale reading replaces a pa
   // Today's Paste, for food, still takes Shortcut lines.
   await app.tap('tab', { t: 'today' });
   app.clipboard = `${t} weight=170 lb`;
-  await app.tap('paste');
+  await fromPlus(app, 'paste');
   assert.equal(app.run(`S.weights['${t}']`), 77.111);
   await readHealthNow(app, days);
   assert.equal(app.run(`S.weights['${t}']`), 81.647);
@@ -6352,7 +6376,7 @@ test('a workout’s sets count on the day it began, so one begun on Sunday is la
   assert.equal(muscles(app).rows[0].when, 'Last trained Jan 13.');
 });
 
-test('the three chips: Short under volume.low, High over volume.high, On target from one to the other', () => {
+test('the three states: Short under volume.low, High over volume.high, On target from one to the other', () => {
   const at = n => {
     const app = progressPhone(p => { p.volume.low = 6; p.volume.high = 10; p.volume.muscles = ['Imaginary']; });
     did(app, n, '2030-01-14', { workout: 0 });
@@ -6380,14 +6404,14 @@ test('the card says how many muscles are short, shows three, and a row opens all
   did(app, 12, '2030-01-14', { workout: 0 });
   const screen = await onProgressPage(app);
   const card = shown(screen.match(/id="muscles">([\s\S]*?)id="trends"/)[1]);
-  assert.match(card, /2 muscles are short Sets this week\. The dashed box is your aim\./);
+  assert.match(card, /2 muscles are short Sets this week\. Imaginary/);
   assert.match(card, /Imaginary &ensp;12 sets, aim 6 to 10 High Pretend &ensp;6 sets, aim 6 to 10 On target Attic &ensp;0 sets, aim 6 to 10 Short All 4 muscles/);
   assert.doesNotMatch(card, /Cellar|Last trained/);
   await app.tap('pgOpen', { p: 'muscles' });
   const all = shown(app.screen());
   assert.match(all, /Sets per muscle This week, Mon to Sun/);
   assert.match(all, /High 2 over\. Last trained Mon\./);
-  assert.match(all, /Cellar &ensp;0 sets, aim 6 to 10 Short Short by 6\. Not trained yet\./);
+  assert.match(all, /Cellar &ensp;0 sets, aim 6 to 10 Short by 6\. Not trained yet\./);
   assert.match(all, /Aims come from your program\. A set counts once it is ticked\./);
 });
 

@@ -217,7 +217,8 @@ test('warm-up sets can be ticked, and their number changed within the range', as
   await expect(done).toHaveAttribute('aria-pressed', 'true');
   await expect(press.getByRole('button', { name: 'More warm-up sets, Wobble press' })).toBeDisabled();
   await press.getByRole('button', { name: 'Fewer warm-up sets, Wobble press' }).click();
-  await expect(warmRows(page, 'Wobble press')).toContainText(['55% of 100 lb']);
+  await expect(warmRows(page, 'Wobble press')).toHaveCount(1);
+  await expect(warmRows(page, 'Wobble press')).not.toContainText('%'); // the box holds the weight
   expect(await warmPlans(page, 'Wobble press')).toEqual([['55', '7']]);
   await expect(press.getByRole('button', { name: 'Fewer warm-up sets, Wobble press' })).toBeDisabled();
   await page.reload();
