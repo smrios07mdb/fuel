@@ -1,6 +1,6 @@
 # The page behind each card on Today
 
-This is the design. Tasks 1 to 4 and 8 of "Proposed build tasks" are built ("Task 1, as built", "Task 3, as built", "Task 4, as built" and "Task 8, as built" below). Sergio asked for it on Dec 24, 2026, with a screenshot of Today: "we will have to do several of these screens with fable to make them all clickable." Building starts after his yes, as the tasks at the end of this file.
+This is the design. Tasks 1 to 4, 8 and 12 of "Proposed build tasks" are built ("Task 1, as built", "Task 3, as built", "Task 4, as built", "Task 8, as built" and "Task 12, as built" below). Sergio asked for it on Dec 24, 2026, with a screenshot of Today: "we will have to do several of these screens with fable to make them all clickable." Building starts after his yes, as the tasks at the end of this file.
 
 Every number, meal and workout in the pictures is made up. The made-up day is Tuesday, Jan 15, at 2:10 PM: a walk in the morning, Push day done at 1:10 PM, an easy day before it.
 
@@ -157,7 +157,7 @@ Tor shows the morning number, as on Today, so Tor is on the screen once.
 
 | The newest record | The card |
 | --- | --- |
-| Under an hour old | "Right now", the number, its time, and that it can be late |
+| Under an hour old, or checked by the watch under an hour ago | "Right now", the number, its time, and that it can be late |
 | Older, from today | "From your watch, earlier today": "It was 60, Go, at 9:40 AM." Open mTOR on the watch |
 | From an earlier day | "Nothing from today yet.", then the last number with its day. Open mTOR on the watch |
 | None | "No live number yet." Open mTOR on the watch |
@@ -180,6 +180,16 @@ Where the page differs from the pictures:
 - Vitals says "Readings by night and day", as it uses more than heart readings, and some are from the night.
 - The line "Normal for you is 55 to 71" and the title over the four bars are not built. They are not among the three new things.
 - Dark is task 11.
+
+### Task 12, as built
+
+The watch now also says when it last checked its number (`docs/watch-sync.md`, "Why ATP is what it is"). The card looks the same. Only what counts as fresh changed:
+
+- **"Right now" goes by the newer of two times**: when the number last changed, and when the watch last found it unchanged. The card shows that time: "Your watch had this at 2:05 PM."
+- **The cut-off stays one hour**, in one place, `LIVE_FRESH` in `index.html`. Apple Health may wake the watch app only once an hour for each kind of reading. A shorter limit would call a number old that the watch itself still shows. A longer one would call it current after the watch may have seen a new reading.
+- Past the hour the card gives the time the number changed, as before: "It was 60, Go, at 9:40 AM."
+- A record from an older watch app has no check time and goes by its own time alone.
+- The check time rides on messages the watch sends anyway: a change of the number, and anything logged on the watch. On a quiet stretch neither happens, so the card can still say "earlier today" while the number on the watch is unchanged.
 
 ## Sleep
 
@@ -271,7 +281,7 @@ One page for a walk, a workout from another app and a workout done in mTOR:
 
 **Shown on ATP opened since task 8.** The live ATP records reach the iPhone, and the app gives the page the newest one. It can be hours old, so the card always says its time.
 
-**Needs a change to what the watch sends.** To say that a number is still current, the watch would have to send the time it last checked it, not only the time it changed. That is new work: task 12.
+**Changed in what the watch sends.** To say that a number is still current, the watch also sends the time it last checked it, not only the time it changed. That was task 12.
 
 **Needs new data, and is not in this design.** Alcohol, caffeine, illness and stress would need a daily note from Sergio. The first reading picture marks this with a dashed box. It is not built and not in the tasks.
 
@@ -307,5 +317,5 @@ He is asked about the pictures as a whole. Ask before building anything here tha
 - that a workout done in mTOR opens this page first, and Train from a row on it;
 - that hours of sleep opens the Sleep page and has no reading page of its own;
 - every sentence of advice under "What you can do";
-- that the live card says "Right now" only for a number under an hour old;
+- that the live card says "Right now" only for a number that changed, or that the watch checked, under an hour ago;
 - that the band for wrist temperature is where Today never shows a notice, not a normal range.
