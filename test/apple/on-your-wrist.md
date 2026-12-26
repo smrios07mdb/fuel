@@ -1,30 +1,33 @@
 # mTOR on your wrist
 
-Nine steps on your own iPhone and watch. Stop at the first step that shows something else, and report it.
+Ten steps on your own iPhone and watch. A simulator could not check these. Stop at the first step that shows something else, and report it.
 
-1. **Install.** Connect the iPhone to the Mac with a cable and unlock it. Keep the watch unlocked nearby. Run `bash apple/install.sh`.
-   **You see:** "Installed mTOR on the iPhone and the watch." Both now have the mTOR app.
+1. **Back up, then install.** In mTOR, open the gear, then Backup, then Back up now, and save the file. Connect the iPhone to the Mac, unlock both, and run `bash apple/install.sh`.
+   **You see:** "Installed mTOR on the iPhone and the watch." Your food, weight and training are still there.
 
-2. **Back up the mTOR you use today.** There, open Settings, then Backup. Tap Back up now and save the file to Files. Then tap Import backup, pick that file, write down the "On this phone" numbers, and tap Cancel.
-   **You see:** a table of counts, such as Food entries and Weigh-ins.
+2. **Read Today, then Foods.** Open mTOR on the iPhone.
+   **You see:** on Today, Sleep, Tor with your ATP, Load, one message and your readings. No meals and no kcal eaten. On Foods, kcal left, protein left and today's meals.
 
-3. **Import it into the new app.** In the iPhone app, tap the gear, then Backup, then Import backup. Pick the same file. From now on, log only in this app and on the watch.
-   **You see:** the "After" numbers match the ones you wrote down. Tap Replace my data, and "Backup restored" shows.
+3. **Write a note on an exercise.** On Train, tap the three dots on the open exercise. Type under "Your note", then close.
+   **You see:** "Your note." with your words under the exercise name.
 
-4. **Connect Health and the watch.** Open Settings, then Apple Health, then Connect Apple Health. Tap Select All, then Continue, choose All Recorded Data, and tap Allow. Then open mTOR on the watch with the iPhone near.
-   **You see:** on the watch, Body opens first. Swipe to Train for the next workout, then to Food for kcal left and your saved meals.
+4. **Check Body on the watch.** Open mTOR on the watch with the iPhone near.
+   **You see:** Sleep, ATP and Load, like on the iPhone. Under them "Load", its number and "Aim" with two numbers. ATP can differ during the day; the card then says "This morning".
 
-5. **Turn the iPhone off. Log a meal and a weight.** On the watch, swipe to Food and tap a saved meal. Then swipe to Weight, turn the crown, and tap Save.
-   **You see:** "Logged" with the meal's name and kcal. Under the weight, "Last", your number and "today".
+5. **Add the widgets.** On the Home Screen, add mTOR's Body and Large widgets. On the Lock Screen, add ATP and Load.
+   **You see:** the same numbers as Today, Tor in the middle and Load as a heart. A tap opens Today.
 
-6. **Still off, do a workout.** Swipe to Train and tap Start. If the watch asks about Health, tap Review and turn everything on. Tap Done after each set. To stop early, tap Skip rest or Start set if one shows. Then tap Workout, turn the crown to the foot of the list, and tap End workout once. Then tap Save workout.
-   **You see:** the Done screen with time and sets, marked "Not synced" and "Saved on the watch".
+6. **Add the watch face parts.** Add ATP, Load, heart rate variability and kcal left to a face.
+   **You see:** Tor with a number, a heart with a number, a reading in ms, and kcal left. None stays blank after a minute.
 
-7. **Turn the iPhone on and open mTOR.** Keep the watch near. Open mTOR on the watch too.
-   **You see:** on the iPhone, the meal once on Today, your new weight, and the sets ticked on Train. The watch's last page no longer says anything waits.
+7. **Turn the iPhone off. Log a meal and a weight.** On the watch, tap a saved meal on Food. On Weight, turn the crown and tap Save.
+   **You see:** "Logged" with the meal and its kcal. Under the weight, your number and "today".
 
-8. **Check Health, then open both again.** In the Health app, search for Dietary Energy, then Weight, then Workouts. A workout can take a few minutes to arrive. Then close mTOR on both and open it again.
-   **You see:** the meal's foods once each, the weight once, and one strength workout. After reopening, nothing has changed.
+8. **Still off, do a workout.** On Train, tap Start, and allow Health if asked. Tap Done after each set. After the last one, tap Save workout.
+   **You see:** your note under the exercise name. "End workout?" in full beside your heart rate. Then "Not synced" and "Saved on the watch".
 
-9. **End the old Shortcut.** For 3 mornings, open mTOR on the iPhone and read the "Health in" line on Today. Compare its weight with Weight in Health. Compare its burn with yesterday's Active Energy plus Resting Energy.
-   **You see:** the same numbers, within 1 kcal or 0.1 lb. After 3 matching mornings, delete the Shortcut in Shortcuts. If one morning differs, keep it.
+9. **Turn the iPhone on.** Open mTOR on both, near each other.
+   **You see:** the meal once on Foods and not on Today. The new weight, and the sets ticked on Train. The watch no longer says anything waits.
+
+10. **Check Health, then open both again.** In the Health app, look at Dietary Energy, Weight and Workouts. A workout can take a few minutes. Then close mTOR on both and open it again.
+    **You see:** each meal food once, the weight once and one strength workout. Nothing has changed after reopening.
