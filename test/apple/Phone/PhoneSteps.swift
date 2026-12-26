@@ -18,7 +18,7 @@ final class PhoneSteps: XCTestCase {
         super.record(issue)
     }
 
-    /// Imports the backup and the program with the page's own buttons, then connects Apple Health.
+    /// Imports the backup and the program with the page's own buttons, connects Apple Health and types a note.
     func testLoad() {
         app.launch()
         tap("Settings")
@@ -33,6 +33,44 @@ final class PhoneSteps: XCTestCase {
         pickFile(x: 201, until: app.staticTexts.matching(
             NSPredicate(format: "label CONTAINS 'training block on this phone'")).firstMatch)
         connectHealth()
+        typeNote()
+    }
+
+    /// The note on an exercise, typed behind the dots on Train. The watch must show it.
+    private func typeNote() {
+        tap("Train")
+        tap("More for Wobble press")
+        let field = app.textViews.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: patience), "no note field")
+        field.tap()
+        field.typeText("Elbows in.")
+        tap("Close")
+        sleep(3)
+    }
+
+    /// After the watch's meal: it is on Foods, and Today shows no food.
+    func testMealOnFoods() {
+        app.launch()
+        tap("Today")
+        XCTAssertTrue(holding("My day").waitForExistence(timeout: patience), "Today did not show")
+        XCTAssertFalse(holding("Teapot bowl").exists, "Today names the meal")
+        tap("Foods")
+        XCTAssertTrue(holding("Teapot bowl").waitForExistence(timeout: patience), "the meal is not on Foods")
+    }
+
+    /// With made-up scores and a day of made-up food: Today holds health only, and the food is on Foods.
+    func testTodayIsHealthOnly() {
+        app.launch()
+        XCTAssertTrue(holding("Health today").waitForExistence(timeout: patience), "Today shows no readings")
+        for food in ["kcal left", "protein left", "Made-up", "Teapot bowl", "Sofa lunch"] {
+            XCTAssertFalse(holding(food).exists, "Today shows food: \(food)")
+        }
+        tap("Foods")
+        XCTAssertTrue(holding("kcal left").waitForExistence(timeout: patience), "Foods shows no kcal left")
+    }
+
+    private func holding(_ words: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
     }
 
     /// The system's file picker runs in another process, which a test cannot see into: these taps are by place.
@@ -93,6 +131,10 @@ final class PhoneSteps: XCTestCase {
     private func tap(_ begins: String) {
         let found = button(begins)
         XCTAssertTrue(found.waitForExistence(timeout: patience), "no button \(begins)")
+        // A row under the tab bar cannot be tapped: it is brought up first. The tabs themselves are down there.
+        if !["Today", "Foods", "Train"].contains(begins) {
+            for _ in 0..<4 where found.frame.maxY > app.frame.maxY - 120 { app.swipeUp() }
+        }
         found.tap()
     }
 }

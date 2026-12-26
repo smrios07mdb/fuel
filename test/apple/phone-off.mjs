@@ -1,6 +1,10 @@
 // The steps of phone-off.sh. It drives the two apps with the UI tests in Phone/ and Watch/, and counts what is
 // in each app's files and each simulator's Health database. It ends with one line for each step.
 //
+// The simulators have no readings in Health, so there are no scores there. For the last two steps both apps are
+// installed anew and given made-up daily records (fuel-made-up), with Health marked as connected but never asked.
+// So the apps cannot read Health, and they keep the records. open.mjs does the same.
+//
 // Two things a simulator does differently from a real iPhone and watch:
 // - The Simulator has no transferUserInfo, which is how entries travel to the iPhone (Apple's documentation
 //   says so). That step is reported as not tested. So that the rest can still be checked, the command puts the
@@ -8,11 +12,12 @@
 // - The iPhone's simulator loses sight of the watch app after it restarts or gets another app installed.
 //   Installing the watch app again shows it, and keeps the watch's data.
 import { execFileSync, spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { madeUpYear, packFrom } from './made-up-year.mjs';
 
 const PHONE_APP = 'io.github.smrios07mdb.fuel';
 const WATCH_APP = `${PHONE_APP}.watchkitapp`;
@@ -38,8 +43,8 @@ const readJSON = (path) => JSON.parse(readFileSync(path, 'utf8'));
 const must = (ok, text) => { if (!ok) throw new Error(text); };
 
 /** Runs a command into a log file. On failure the error lines are shown. */
-function logged(name, command, args) {
-  const r = spawnSync(command, args, { encoding: 'utf8', maxBuffer: 1 << 28 });
+function logged(name, command, args, env = {}) {
+  const r = spawnSync(command, args, { encoding: 'utf8', maxBuffer: 1 << 28, env: { ...process.env, ...env } });
   const log = join(LOGS, `${name}.log`);
   writeFileSync(log, `${r.stdout ?? ''}${r.stderr ?? ''}`);
   if (r.status === 0) return;
@@ -100,10 +105,10 @@ const phoneData = () => readJSON(join(phoneFolder(), 'fuel.json'));
 const watchEntries = () => readJSON(join(watchFolder(), 'entries.json'));
 const watchPack = () => readJSON(join(watchFolder(), 'pack.json'));
 
-function uiTest(scheme, test, udid) {
+function uiTest(scheme, test, udid, { from = scheme, env = {} } = {}) {
   logged(test, 'xcodebuild', ['-project', TESTS, '-scheme', scheme, '-destination', `id=${udid}`,
-    '-derivedDataPath', join(WORK, 'dd'), 'test-without-building', `-only-testing:${scheme}/${scheme}/${test}`,
-    '-collect-test-diagnostics', 'never']);
+    '-derivedDataPath', join(WORK, 'dd'), 'test-without-building', `-only-testing:${scheme}/${from}/${test}`,
+    '-collect-test-diagnostics', 'never'], env);
 }
 
 async function prepare() {
@@ -116,6 +121,9 @@ async function prepare() {
   mkdirSync(join(WORK, 'tests'), { recursive: true });
   logged('xcodegen-tests', 'xcodegen', ['generate', '--quiet', '--spec', 'test/apple/project.yml',
     '--project', join(WORK, 'tests')]);
+
+  say('Making up the scores for the last steps');
+  shown = madeUpScores();
 
   say('Making a paired iPhone and watch simulator');
   deleteOwn();
@@ -142,6 +150,64 @@ async function prepare() {
   mkdirSync(files, { recursive: true });
   copyFileSync('test/apple/made-up-backup.json', join(files, 'made-up-backup.json'));
   copyFileSync('test/browser/made-up-program.json', join(files, 'made-up-program.json'));
+}
+
+// The made-up scores
+
+const DATA = join(WORK, 'made-up');
+
+/** A made-up phone and the daily records it would have read from Health. Gives back what both apps must show. */
+function madeUpScores() {
+  const core = ['--package-path', 'apple/FuelCore'];
+  logged('build-made-up', 'swift', ['build', ...core, '--product', 'fuel-made-up']);
+  const tool = join(run('swift', ['build', ...core, '--show-bin-path']).trim(), 'fuel-made-up');
+  rmSync(DATA, { recursive: true, force: true });
+  mkdirSync(join(DATA, 'phone'), { recursive: true });
+  const year = madeUpYear();
+  writeFileSync(join(DATA, 'phone/fuel.json'), JSON.stringify(year));
+  writeFileSync(join(DATA, 'pack.json'), packFrom('index.html', year));
+  run(tool, ['fill', DATA, '60']);
+  return JSON.parse(run(tool, ['scores', DATA]));
+}
+
+const env = (scores) => ({ TEST_RUNNER_SLEEP: scores.sleep, TEST_RUNNER_ATP: scores.atp, TEST_RUNNER_LOAD: scores.load });
+
+/** Marks Apple Health as connected, as the page does in its own storage in the web view (as in open.mjs). */
+function markHealthConnected() {
+  const root = join(container(phone, PHONE_APP, 'data'), 'Library/WebKit');
+  const web = readdirSync(root, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => join(f.parentPath, f.name));
+  const found = web.find((f) => f.endsWith('LocalStorage/localstorage.sqlite3'));
+  const origin = web.find((f) => basename(f) === 'origin');
+  must(found || origin, 'the page did not open');
+  const path = found ?? join(dirname(origin), 'LocalStorage/localstorage.sqlite3');
+  mkdirSync(dirname(path), { recursive: true });
+  const db = new DatabaseSync(path);
+  db.exec('CREATE TABLE IF NOT EXISTS ItemTable (key TEXT UNIQUE ON CONFLICT REPLACE, value BLOB NOT NULL ON CONFLICT FAIL)');
+  db.prepare('INSERT INTO ItemTable VALUES (?, ?)').run('fuel.health', Buffer.from('1', 'utf16le'));
+  db.close();
+}
+
+/** Both apps anew, the iPhone's with the made-up data. Removing them also takes back what they may do with Health. */
+async function installMadeUp() {
+  close(phone, PHONE_APP);
+  close(watch, WATCH_APP);
+  simctl('uninstall', watch, WATCH_APP);
+  simctl('uninstall', phone, PHONE_APP);
+  simctl('install', phone, APP);
+  installWatch();
+  launch(phone, PHONE_APP);
+  await sleep(8000);
+  close(phone, PHONE_APP);
+  markHealthConnected();
+  rmSync(phoneFolder(), { recursive: true, force: true });
+  cpSync(join(DATA, 'phone'), phoneFolder(), { recursive: true });
+}
+
+/** The copy the iPhone widgets read, in the app group. */
+function widgetCopy() {
+  const root = container(phone, PHONE_APP, GROUP);
+  const file = readdirSync(root, { recursive: true }).find((f) => basename(f) === 'widget.json');
+  return file && existsSync(join(root, file)) ? readJSON(join(root, file)) : null;
 }
 
 // What is in the data, and in Health
@@ -238,6 +304,8 @@ async function step(number, title, work) {
 }
 
 let entries;
+/** What Today and the watch's Body must show in the last steps. */
+let shown;
 /** The sets of the day the watch opens on. */
 let planned;
 
@@ -256,6 +324,7 @@ async function steps() {
     must(data.foods.length === 2 && data.meals.length === 1, 'the backup is not in the iPhone’s data');
     const next = pack.program.days.find((d) => d.cycle === pack.program.next.cycle && d.day === pack.program.next.day);
     planned = next.exercises.reduce((n, e) => n + e.sets, 0);
+    must(next.exercises.some((e) => e.myNote === 'Elbows in.'), 'the pack does not hold the exercise note');
     return { note: `${data.foods.length} foods, 1 saved meal, ${Object.keys(data.weights).length} weigh-in; the watch has them and ${next.name}, ${planned} sets` };
   });
 
@@ -333,6 +402,12 @@ async function steps() {
     return { note: 'iPhone Health: the meal’s 2 foods, 1 weight and 1 workout; watch Health: 1 workout' };
   });
 
+  await step('5c', 'the watch’s meal is on Foods, and Today shows no food', async () => {
+    close(phone, PHONE_APP);
+    uiTest('PhoneSteps', 'testMealOnFoods', phone);
+    close(phone, PHONE_APP);
+  });
+
   await step('6', 'both apps closed and opened again, and no count changed', async () => {
     const before = all(entries);
     close(phone, PHONE_APP);
@@ -346,6 +421,31 @@ async function steps() {
     const after = all(entries);
     const changed = Object.keys(before).flatMap((side) => differences(before[side], after[side]).map((d) => `${side} ${d}`));
     must(!changed.length, `after opening again: ${changed.join(', ')}`);
+  });
+
+  await step('7', 'with made-up scores, Today shows them and no food, and the widgets’ copy holds them', async () => {
+    await installMadeUp();
+    uiTest('PhoneSteps', 'testOpen', phone, { from: 'OpenPhone', env: env(shown.phone) });
+    uiTest('PhoneSteps', 'testTodayIsHealthOnly', phone);
+    installWatch();
+    close(phone, PHONE_APP);
+    launch(phone, PHONE_APP);
+    launch(watch, WATCH_APP);
+    await until('the pack with the scores on the watch', 600, () => {
+      const body = watchPack().body;
+      return body?.sleep && body?.ready && body?.load;
+    });
+    await until('the widgets’ copy of the scores', 120, () => widgetCopy()?.body?.ready);
+    return { note: `${shown.phone.atp}; the watch has the scores. The widgets themselves are not drawn on a simulator` };
+  });
+
+  await step('8', 'with the iPhone off, the watch’s Body shows the scores and the Load to aim for', async () => {
+    close(watch, WATCH_APP);
+    simctl('shutdown', phone);
+    uiTest('WatchSteps', 'testBodyWithPhoneOff', watch, { env: env(shown.watch) });
+    const body = watchPack().body;
+    must(body.ready.from != null && body.ready.to != null, 'the pack holds no Load to aim for');
+    return { note: 'Sleep, ATP, Load and the aim. The watch face parts are not added to a face on a simulator' };
   });
 }
 

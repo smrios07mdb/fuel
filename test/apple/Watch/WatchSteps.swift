@@ -32,10 +32,28 @@ final class WatchSteps: XCTestCase {
         logMeal()
         logWeight()
         startWorkout()
+        XCTAssertTrue(holding("Elbows in.").waitForExistence(timeout: patience), "the exercise note is not on the watch")
         // Two warm-ups and the first set.
         tapDone(times: 3)
         restart()
         finishWorkout()
+    }
+
+    /// With the iPhone off: Body shows the three scores it sent, and the Load to aim for.
+    func testBodyWithPhoneOff() throws {
+        let wanted = ProcessInfo.processInfo.environment
+        let scores = try ["SLEEP", "ATP", "LOAD"].map { try XCTUnwrap(wanted[$0]) }
+        app.launch()
+        allowHealth()
+        for score in scores {
+            let found = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", score)).firstMatch
+            XCTAssertTrue(found.waitForExistence(timeout: patience), "Body does not show \(score)")
+        }
+        XCTAssertTrue(holding("Aim ").waitForExistence(timeout: patience), "Body does not say the Load to aim for")
+    }
+
+    private func holding(_ words: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
     }
 
     private func logMeal() {
@@ -113,7 +131,7 @@ final class WatchSteps: XCTestCase {
     private func tapDone(times: Int) {
         var ticks = 0
         for _ in 0..<90 where ticks < times {
-            if app.buttons["Save"].exists { return }
+            if app.buttons["Save workout"].exists { return }
             if app.buttons["Skip rest"].exists {
                 app.buttons["Skip rest"].tap()
             } else if app.buttons["Start set"].exists {
@@ -145,8 +163,8 @@ final class WatchSteps: XCTestCase {
 
     private func finishWorkout() {
         tapDone(times: 30)
-        XCTAssertTrue(app.buttons["Save"].waitForExistence(timeout: patience), "no finish screen")
-        app.buttons["Save"].tap()
+        XCTAssertTrue(app.buttons["Save workout"].waitForExistence(timeout: patience), "no finish screen")
+        app.buttons["Save workout"].tap()
         XCTAssertTrue(app.staticTexts["Saved on the watch"].waitForExistence(timeout: patience), "the workout was not saved")
         app.buttons["Close"].tap()
         sleep(2)
