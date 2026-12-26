@@ -116,6 +116,9 @@ Where the pages differ from the pictures:
 - Sleep on time says when to be asleep, not when to be in bed: the app works out no time to be in bed by.
 - Steps and Burn say a usual full day in their second card, until task 4 draws the day.
 - With no usual yet, the card counts earlier nights, since today's is not part of a usual.
+- Steps says its usual is what was reached "by this time", not by a clock time.
+- A reading in its range says "Inside your normal range", not "Right on your usual".
+- Saving now refreshes an open page, so a weigh-in logged from the Weight page shows on it at once.
 
 ## ATP: this morning and right now
 
