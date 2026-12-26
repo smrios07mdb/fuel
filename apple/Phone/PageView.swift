@@ -46,13 +46,17 @@ struct PageView: UIViewRepresentable {
         return view
     }
 
-    /// Tells the page which build this is. Settings shows it, so an update can be seen to have arrived.
+    /// Tells the page which build this is, and for one from TestFlight the last day it works. Settings shows both.
     private static var version: String {
         let info = Bundle.main.infoDictionary
-        let app = [
+        var app = [
             "version": info?["CFBundleShortVersionString"] as? String ?? "",
             "build": info?["CFBundleVersion"] as? String ?? "",
         ]
+        if let life = BuildLife(built: info?["FuelBuiltAt"] as? String) {
+            app["until"] = life.until
+            app["warnFrom"] = life.warnFrom
+        }
         guard let data = try? JSONEncoder().encode(app) else { return "" }
         return "window.fuelApp=\(String(decoding: data, as: UTF8.self))"
     }

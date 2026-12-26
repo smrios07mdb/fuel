@@ -596,4 +596,23 @@ test('Settings shows the version and build of the app', async ({ context }) => {
   await expect(page.locator('#buildsec')).toContainText('Version 1.0');
   await expect(page.locator('#buildsec')).toContainText('Build 71');
   await expect(page.locator('#buildsec')).not.toContainText('Published');
+  await expect(page.locator('#buildsec')).not.toContainText(/works until|Stops opening/); // a build from the Mac
+});
+
+test('Settings shows how long a TestFlight build works, and warns in its last 14 days', async ({ context }) => {
+  await context.addInitScript(() => { window.fuelApp = { version: '1.0', build: '71', until: '2030-03-23', warnFrom: '2030-03-09' }; });
+  const page = await openApp(context);
+  const says = async day => {
+    await page.clock.setFixedTime(new Date(`${day}T12:00:00`));
+    await page.evaluate(() => render());
+    return page.locator('#buildsec').innerText();
+  };
+  await tab(page, 'Settings');
+  expect(await says('2030-03-08')).toContain('This build works until Mar 23');
+  await expect(page.locator('#buildsec .chip')).toHaveCount(0);
+  for (const day of ['2030-03-09', '2030-03-23']) {
+    expect(await says(day)).toContain('Stops opening after Mar 23');
+    await expect(page.locator('#buildsec .chip.sun')).toBeVisible();
+  }
+  await fits(page, 'build-ends');
 });
