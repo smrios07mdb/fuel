@@ -5349,7 +5349,7 @@ const A={
     rest=restLoad();render();offerSnapshot();addWaiting();sendPack();askHealth();writeHealth(true);askBody();
   },
   retry(){
-    if(save()){render();done('Saved')}
+    if(save()){render();done('Saved');askOpenScores()} // what did not save may be a watch workout, which Load counts
     else toast(bad&&!bad.k?'Still not saved. Tap Save the unreadable file first.':'Still not saved. Free up storage'+(window.fuelFiles?'':' or turn off Private Browsing')+', then try again.');
   },
   async saveBad(d){ // once the text is in a file it is safe: the notice ends and what is on screen is saved

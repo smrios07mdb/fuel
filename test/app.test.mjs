@@ -5285,6 +5285,26 @@ test('a workout from the watch brings new scores to the open screen, once it is 
   assert.deepEqual(after(meal('m1', '2030-01-01')), [0, [], []], 'no score is on Foods');
 });
 
+test('a watch workout saved only by Try again brings new scores then', async () => {
+  const watch = phoneInbox(), health = bodyPhone(), storage = bodyStorage();
+  const saved = [], lifted = () => JSON.parse(storage.getItem('fuel.v1')).training?.blocks['made-up-a'].times['0|0'] ? 'with the workout' : 'without it';
+  health.body = k => { health.asked.push(k); saved.push(lifted()); };
+  const app = openApp(storage, undefined, undefined, watch, health);
+  await loadProgram(app, PROGRAM_A);
+  await app.tap('tab', { t: 'today' });
+  health.asked.length = saved.length = 0;
+
+  const free = fillUp(storage);
+  arrive(app, watch, entryOf('w1', '2030-01-01', '12:00', 'workout', { key: { block: 'made-up-a', cycle: 0, day: 0 },
+    start: tapTime('2030-01-01', '11:00'), end: tapTime('2030-01-01', '12:00') }));
+  assert.match(app.bar(), /Not saved/);
+  await app.tap('retry');
+  assert.deepEqual(saved, [], 'no save has worked, so there is nothing new to read');
+  free();
+  await app.tap('retry');
+  assert.deepEqual(saved, ['with the workout']);
+});
+
 // BodyReads.swift needs HealthKit and UIKit, so no test here can run it. This reads what it does with a wake for new
 // steps or sleep. ReadTurnsTests.swift runs what happens to a read already under way.
 test('the iPhone app reads new steps and sleep also while it is in front', () => {
