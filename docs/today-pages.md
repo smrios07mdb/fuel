@@ -1,6 +1,6 @@
 # The page behind each card on Today
 
-This is the design. Tasks 1 to 8 and 12 of "Proposed build tasks" are built ("Task 1, as built", "Task 3, as built", "Task 4, as built", "Task 5, as built", "Task 6, as built", "Task 7, as built", "Task 8, as built" and "Task 12, as built" below). Sergio asked for it on Dec 24, 2026, with a screenshot of Today: "we will have to do several of these screens with fable to make them all clickable." Building starts after his yes, as the tasks at the end of this file.
+This is the design. Tasks 1 to 9 and 12 of "Proposed build tasks" are built ("Task 1, as built", "Task 3, as built", "Task 4, as built", "Task 5, as built", "Task 6, as built", "Task 7, as built", "Task 8, as built", "Task 9, as built" and "Task 12, as built" below). Sergio asked for it on Dec 24, 2026, with a screenshot of Today: "we will have to do several of these screens with fable to make them all clickable." Building starts after his yes, as the tasks at the end of this file.
 
 Every number, meal and workout in the pictures is made up. The made-up day is Tuesday, Jan 15, at 2:10 PM: a walk in the morning, Push day done at 1:10 PM, an easy day before it.
 
@@ -99,7 +99,7 @@ No page gives a diagnosis.
 
 ### Task 3, as built
 
-The reading page, without "What moved it" (task 9) and without the line through the day for Steps and Burn (task 4). On made-up data, drawn beside built:
+The reading page. "What moved it" came with task 9 and the line through the day for Steps and Burn with task 4. On made-up data, drawn beside built:
 
 ![Heart rate variability, resting heart rate and breathing rate](today-pages/built/readings-night.png)
 
@@ -140,6 +140,27 @@ Where it differs from the pictures:
 - Before 7 AM the line starts at midnight, not at 6 AM.
 - Where today's line reaches the words "usual day", they go under the chart.
 - Steps and Burn now say what their number is used for also with no reading and no usual.
+
+### Task 9, as built
+
+"What moved it" on the reading pages and on Sleep. FuelCore finds the rows, and `docs/body.md`, "What moved a reading", gives the rules and the two limits. On made-up data, drawn beside built:
+
+![Heart rate variability, resting heart rate and breathing rate](today-pages/built/what-moved-night.png)
+
+![Sleep on time, steps and burn](today-pages/built/what-moved-day.png)
+
+![Sleep](today-pages/built/what-moved-sleep.png)
+
+Where the cards differ from the pictures:
+
+- The gaps drawn are smaller than the limits let through, so the made-up ones here are larger. On most days the card will be one line: "Nothing stands out."
+- Rows come with the largest gap first.
+- Breathing rate speaks of the two days before, not of a day earlier in the week.
+- The titles of Steps and Burn name the hours. The rows name the workouts in them, with the program day's name for a workout done in mTOR.
+- A stretch of hours shows its total, not steps an hour.
+- On Burn, another app's workout has a row with its own kcal only when it was in hours the card already names, and only while there are fewer than three rows.
+- On Sleep, the bedtime has a row when it was 15 minutes or more from the usual one, late or early, and cost points. It then gives the card its title, because it is a fact and the meal is a pattern.
+- There is no card while a usual is still being learned, but for the bedtime on Sleep.
 
 ## ATP: this morning and right now
 
@@ -207,7 +228,7 @@ Bedtime is never a pattern for Sleep, because Sleep is worked out from it (`docs
 
 ### Task 5, as built
 
-The Sleep page, without "What moved it" (task 9). It opens from the Sleep drawing, the Sleep row, hours of sleep and the Sleep bar on ATP. On made-up data, drawn beside built:
+The Sleep page. "What moved it" came with task 9. It opens from the Sleep drawing, the Sleep row, hours of sleep and the Sleep bar on ATP. On made-up data, drawn beside built:
 
 ![The Sleep page, drawn and built](today-pages/built/sleep.png)
 

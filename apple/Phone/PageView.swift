@@ -192,6 +192,10 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
             guard let id = call.id, let day = call.day else { return #"{"ok":false}"# }
             readBodyReading(id, day: day)
             return #"{"ok":true}"#
+        case "bodyMoved":
+            guard let id = call.id, let day = call.day else { return #"{"ok":false}"# }
+            readBodyMoved(id, day: day)
+            return #"{"ok":true}"#
         case "bodyLoad":
             guard let day = call.day else { return #"{"ok":false}"# }
             readBodyLoad(day)
@@ -278,6 +282,18 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
                     ?? .failed(id, day)
             }.value
             await tell("fuelBodyReading", reply)
+        }
+    }
+
+    /// What moved one health reading of a day, or its Sleep.
+    private func readBodyMoved(_ id: String, day: String) {
+        Task {
+            let folder = folder
+            let reply = await Task.detached {
+                (try? BodyMoved.reply(folder: folder, id: id, day: day, calendar: HealthDays.calendar()))
+                    ?? .failed(id, day)
+            }.value
+            await tell("fuelBodyMoved", reply)
         }
     }
 
