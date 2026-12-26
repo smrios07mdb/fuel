@@ -97,8 +97,14 @@ function boot(udid) {
 
 const launch = (udid, app) => simctl('launch', udid, app);
 const close = (udid, app) => spawnSync('xcrun', ['simctl', 'terminate', udid, app]);
-/** After the iPhone app, always: installing the iPhone app can remove the watch app. */
-const installWatch = () => simctl('install', watch, join(APP, 'Watch/FuelWatch.app'));
+/**
+ * After the iPhone app, always: installing the iPhone app can remove the watch app. The iPhone's own request to
+ * remove it can still be under way, and then the install fails, so it is tried again.
+ */
+const installWatch = () => until('the watch app to install', 120, () => {
+  simctl('install', watch, join(APP, 'Watch/FuelWatch.app'));
+  return true;
+});
 const container = (udid, app, kind) => simctl('get_app_container', udid, app, kind);
 const phoneFolder = () => join(container(phone, PHONE_APP, 'data'), 'Library/Application Support/Fuel');
 const watchFolder = () => join(container(watch, WATCH_APP, GROUP), 'Fuel');
@@ -140,7 +146,7 @@ async function prepare() {
 
   say('Installing both apps and putting the made-up files on the iPhone');
   simctl('install', phone, APP);
-  installWatch();
+  await installWatch();
   // The Files app makes its local storage when it first opens.
   launch(phone, 'com.apple.DocumentsApp');
   await sleep(5000);
@@ -198,7 +204,7 @@ async function installMadeUp(unconnected) {
   simctl('uninstall', watch, WATCH_APP);
   simctl('uninstall', phone, PHONE_APP);
   simctl('install', phone, APP);
-  installWatch();
+  await installWatch();
   launch(phone, PHONE_APP);
   await sleep(8000);
   close(phone, PHONE_APP);
@@ -324,7 +330,7 @@ let planned;
 async function steps() {
   await step('1', 'the iPhone loads the backup and program, and the watch gets its pack', async () => {
     uiTest('PhoneSteps', 'testLoad', phone);
-    installWatch();
+    await installWatch();
     close(phone, PHONE_APP);
     launch(phone, PHONE_APP);
     launch(watch, WATCH_APP);
@@ -358,7 +364,7 @@ async function steps() {
 
   await step('4', 'the iPhone starts again and mTOR opens', async () => {
     boot(phone);
-    installWatch();
+    await installWatch();
     launch(phone, PHONE_APP);
     await until('mTOR’s data on the iPhone', 120, () => phoneData());
   });
@@ -439,7 +445,7 @@ async function steps() {
     await installMadeUp(() => uiTest('PhoneSteps', 'testMadeUpFoodOnFoods', phone));
     uiTest('PhoneSteps', 'testOpen', phone, { from: 'OpenPhone', env: env(shown.phone) });
     uiTest('PhoneSteps', 'testTodayIsHealthOnly', phone);
-    installWatch();
+    await installWatch();
     close(phone, PHONE_APP);
     launch(phone, PHONE_APP);
     launch(watch, WATCH_APP);
