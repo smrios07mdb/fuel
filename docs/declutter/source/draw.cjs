@@ -254,11 +254,11 @@ const counts = {};
     await p.page.context().close();
   }
   const DRAWN = 'Drawn from the Swift code and the pictures in the repo, not taken from an iPhone.';
-  await drawn('17-widget-medium', 'Medium widget', DRAWN + ' The GO sticker goes. A band that asks you to change something stays.', [
-    ['Go, before', 'medium', false], ['Go, after', 'medium', true], ['Ease off, before', 'mediumEase', false], ['Ease off, after: the same', 'mediumEase', true]]);
-  await drawn('18-widget-large', 'Large widget', DRAWN + ' The same card as on Today: names on top, a bar under Sleep and Load, no sentence. Go was said three times; Ease off and Rest keep their sticker.', [
+  await drawn('17-widget-medium', 'Medium widget', DRAWN + ' No sticker in any band. Tor’s colour and eyes say it.', [
+    ['Go, before', 'medium', false], ['Go, after', 'medium', true], ['Ease off, before', 'mediumEase', false], ['Ease off, after', 'mediumEase', true]]);
+  await drawn('18-widget-large', 'Large widget', DRAWN + ' The same card as on Today: names on top, a bar under Sleep and Load, no sentence. No sticker in any band.', [
     ['Go, before', 'large', false], ['Go, after', 'large', true], ['Ease off, before', 'largeEase', false], ['Ease off, after', 'largeEase', true]]);
-  await drawn('19-widget-small', 'Small widget', DRAWN, [['Go, before', 'small', false, 1.6], ['Go, after', 'small', true, 1.6]]);
+  await drawn('19-widget-small', 'Small widget', DRAWN + ' No sticker in any band.', [['Go, before', 'small', false, 1.6], ['Go, after', 'small', true, 1.6], ['Ease off, before', 'smallEase', false, 1.6], ['Ease off, after', 'smallEase', true, 1.6]]);
   await drawn('20-watch-body', 'Watch, Body', DRAWN + ' Light look, top of the page. Tor shows the live number, 58; the morning’s was 72.', [
     ['Before', 'watch', false, 1.7], ['After', 'watch', true, 1.7]]);
 

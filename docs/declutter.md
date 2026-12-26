@@ -22,7 +22,9 @@ No new boxes and no coloured accent boxes are added. Text stays at 16 or more, u
 
 After seeing the first drawings: "Build them all, but: put sleep, atp, load at the top and one version without them. No need for the kitchen days text and similar, make it clean. [...] I like bars for sleep and load. I don't want any text below the 3 icons related to go workout rest day, etc. Not needed."
 
-So the card is drawn in two versions, and one of them is still to be picked:
+Then, on the two versions drawn: "Names at the top. No ease off and no rest stickers."
+
+So the card has the names on top, and no widget carries a sticker. The pictures still show both versions of the card:
 
 - **Names on top.** "Sleep", "ATP" and "Load" stand above their drawings, each with its arrow.
 - **No names.** The drawings alone. One thing is lost with the names: the small arrow that shows each drawing opens a page. The drawings still open them.
@@ -69,13 +71,11 @@ Tor already says the band twice without a word: by colour (lime, yellow, coral) 
 | Where | Now | Proposed |
 | --- | --- | --- |
 | Today, under ATP | "Go", "Ease off" or "Rest" | Nothing |
-| Medium widget | Sticker in every band | No sticker on Go. "EASE OFF" and "REST" stay |
+| Medium widget | Sticker in every band | No sticker |
 | Small widget | Sticker in every band | The same |
-| Large widget | The word under ATP, a sentence and a sticker | No word, no sentence. Sticker only for Ease off and Rest |
-| Watch, Body | A lime block that starts with "Go" | No block on Go (see the watch below) |
+| Large widget | The word under ATP, a sentence and a sticker | No word, no sentence, no sticker |
+| Watch, Body | A coloured block that starts with "Go", "Ease off" or "Rest" | No block (see the watch below) |
 | Lock screen | "ATP 72, Go" | Unchanged. It has one colour, so the word is the only sign |
-
-The widgets keep the Ease off and Rest stickers, which Today no longer writes. That is on purpose: a widget is read from the Home Screen at a glance and small, where Tor's eyes are a few points wide. Say so if the stickers should go too.
 
 ![Medium widget](declutter/17-widget-medium.png)
 ![Small widget](declutter/19-widget-small.png)
@@ -207,9 +207,9 @@ Drawn here from `apple/PhoneWidget/Views.swift` and the pictures in `docs/widget
 
 | Widget | What happens | Picture |
 | --- | --- | --- |
-| Medium, both kinds | No sticker on Go | [17](declutter/17-widget-medium.png) |
-| Small, ATP | No sticker on Go | [19](declutter/19-widget-small.png) |
-| Large | The same card as Today: names on top (or none, once picked), a bar under Sleep and Load, no word under ATP, no sentence, no sticker on Go. The cell can then be lower, which the build settles on a real iPhone | [18](declutter/18-widget-large.png) |
+| Medium, both kinds | No sticker | [17](declutter/17-widget-medium.png) |
+| Small, ATP | No sticker | [19](declutter/19-widget-small.png) |
+| Large | The same card as Today: names on top, a bar under Sleep and Load, no word under ATP, no sentence, no sticker. The cell can then be lower, which the build settles on a real iPhone | [18](declutter/18-widget-large.png) |
 | Small, food left | No change | |
 | Lock screen | No change | |
 
@@ -224,7 +224,7 @@ Drawn from `apple/Watch/Body/BodyPage.swift` and `docs/tor-everywhere/built/watc
 | Part | Rule | What happens |
 | --- | --- | --- |
 | "Load 12.6." before the aim | Repeats the heart above it | "Aim 11.5 to 14.5" |
-| The lime block: "Go" | Repeats Tor | Removed on Go. On Ease off and Rest the block stays, as a warning |
+| The coloured block: "Go", "Ease off", "Rest" | Repeats Tor | Removed in every band, as the stickers are. This follows from "no ease off and no rest stickers"; it was not asked about the watch by name |
 | The lime block: "7-day HRV up" | Nothing to do | Removed. The phone's ATP page has it |
 | The lime block: "This morning 72" | Tor shows the live number, so this is the only place the morning's is | Stays, as one plain line |
 | HRV and Rest HR tiles | | Now in view without scrolling |
@@ -257,8 +257,8 @@ All of them wait until pull requests 158, 159 and 160 are merged, since they cha
 | 2 | The pages behind Today | The closed rows at the foot of ATP, Sleep, Load and the readings; the two cards that close; shorter lines; `docs/today-pages.md`; tests | 150 minutes |
 | 3 | Foods, Train and Progress | The lines and chips listed above; the one "Add" button on Saved foods; tests | 120 minutes |
 | 4 | Settings | The Backup chip, the two closed rows, the Backup button | 60 minutes |
-| 5 | Widgets | Sticker only for Ease off and Rest; the large widget's names, bars and no sentence; `docs/widgets.md` and its pictures. Swift, so its pictures need a Mac | 90 minutes |
-| 6 | Watch, Body | The aim line, the morning line, no block on Go; `BodyFace` in FuelCore and its tests. Swift | 90 minutes |
+| 5 | Widgets | No sticker; the large widget's names, bars and no sentence; `docs/widgets.md` and its pictures. Swift, so its pictures need a Mac | 90 minutes |
+| 6 | Watch, Body | The aim line, the morning line, no band block; `BodyFace` in FuelCore and its tests. Swift | 90 minutes |
 
 Tasks 5 and 6 share no file with 1 to 4.
 

@@ -25,8 +25,8 @@ window.Apple = (() => {
   const bean = (b, w) => box(w, bit('sleep', beanShapes(b.sleep)));
   const heart = (b, w) => box(w, bit('heart', heartShapes(b.load, [b.loadFrom, b.loadTo])));
   const aim = b => `${b.loadFrom}–${b.loadTo}`;
-  // The band as a sticker. After: only a band that asks for a change is written; Tor's colour and eyes say Go.
-  const sticker = (b, after, style = '') => after && b.band === 'Go' ? '' : `<span class="stk" style="background:${colour[b.band]};${style}">${b.band.toUpperCase()}</span>`;
+  // The band as a sticker. After: no sticker in any band; Tor's colour and eyes say it.
+  const sticker = (b, after, style = '') => after ? '' : `<span class="stk" style="background:${colour[b.band]};${style}">${b.band.toUpperCase()}</span>`;
   const stat = (icon, name, n, unit, right, under) => `<div class="st${right ? ' r' : ''}"><div class="l">${bicon(icon, 'pinkt')}<span>${name}</span></div>`
     + `<div class="v"><span class="d">${n}</span> <span class="u">${unit}</span></div>${under ? `<div class="a">${under}</div>` : ''}</div>`;
 
@@ -35,7 +35,7 @@ window.Apple = (() => {
     return `<div class="wg" style="width:364px;height:170px"><div class="mem"></div>
       <div style="position:absolute;inset:0;padding:17px 18px;display:grid;grid-template-columns:1fr 112px 1fr;gap:8px;align-items:center">
       ${col([stat('sleep', 'Sleep', '7:42', 'h'), stat('hrv', 'HRV', '62', 'ms')])}
-      <div style="position:relative;margin-top:${after && b.band === 'Go' ? 0 : -12}px">${tor(b, 106)}<div style="position:absolute;left:0;right:0;bottom:-15px;text-align:center">${sticker(b, after)}</div></div>
+      <div style="position:relative;margin-top:${after ? 0 : -12}px">${tor(b, 106)}<div style="position:absolute;left:0;right:0;bottom:-15px;text-align:center">${sticker(b, after)}</div></div>
       ${col([stat('load', 'Load', b.load, '', true, 'aim ' + aim(b)), stat('burn', 'Burn', '2,710', 'kcal', true)])}</div></div>`;
   }
   function small(b, after) {
@@ -79,7 +79,7 @@ window.Apple = (() => {
   function show(what, after) {
     document.querySelector('#stage')?.remove();
     const go = day(), ease = day({ ready: 48, band: 'Ease off', loadFrom: 10.5, loadTo: 12.5 });
-    const html = { medium: () => medium(go, after), mediumEase: () => medium(ease, after), small: () => small(go, after),
+    const html = { medium: () => medium(go, after), mediumEase: () => medium(ease, after), small: () => small(go, after), smallEase: () => small(ease, after),
       large: () => large(go, after, 'Kitchen day fits.'), largeEase: () => large(ease, after, 'Keep it light.'), watch: () => watch(after) }[what]();
     document.body.insertAdjacentHTML('beforeend', `<div id="stage"><style>${CSS}</style><div id="art" style="width:max-content">${html}</div></div>`);
   }

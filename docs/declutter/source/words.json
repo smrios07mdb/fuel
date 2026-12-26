@@ -259,8 +259,8 @@
    15
   ],
   [
-   "Ease off, after: the same",
-   15
+   "Ease off, after",
+   13
   ]
  ],
  "18-widget-large": [
@@ -278,7 +278,7 @@
   ],
   [
    "Ease off, after",
-   28
+   26
   ]
  ],
  "19-widget-small": [
@@ -288,6 +288,14 @@
   ],
   [
    "Go, after",
+   5
+  ],
+  [
+   "Ease off, before",
+   7
+  ],
+  [
+   "Ease off, after",
    5
   ]
  ],
