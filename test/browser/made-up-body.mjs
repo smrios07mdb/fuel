@@ -12,7 +12,7 @@ const part = (id, value, usual, low, high, points) => ({ id, value, usual, low, 
 export const bodyDay = (k, more = {}) => ({
   ok: true, k, readings: true,
   sleep: 84, ready: 72, load: 12.6, band: 'Go', loadFrom: 11.5, loadTo: 14.5, readyUsual: 63, readyDiff: 9, usualNight: 68, trend: 'level',
-  asleep: 462 * 60, bed: at(k, -1, 23, 5), wake: at(k, 0, 6, 47),
+  asleep: 462 * 60, needed: 480 * 60, bed: at(k, -1, 23, 5), wake: at(k, 0, 6, 47),
   workouts: [
     { name: 'Walking', load: 3.4, start: at(k, 0, 7, 30), end: at(k, 0, 8, 5) },
     { name: 'Strength training', load: 11.2, sets: 18, fuel: true, start: at(k, 0, 17, 10), end: at(k, 0, 18, 20) },

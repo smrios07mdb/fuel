@@ -12,7 +12,7 @@ The look follows `docs/today-health.md` and its reading rules. Where the two fil
 
 ![Today now, what each tap does, and Today with the arrows](today-pages/01-what-you-can-tap.png)
 
-This is what is on main on Dec 25, 2026, read from the page's own code.
+This is what was on main on Dec 25, 2026, read from the page's own code. Since Dec 26 the card has no message on a day with a score, and row 13 is gone from Today (`today-health.md`).
 
 | # | On Today | What a tap does today | Where it leads in this design |
 | --- | --- | --- | --- |
