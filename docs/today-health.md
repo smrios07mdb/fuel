@@ -171,7 +171,7 @@ One rule picks it. It never comes from a language model.
 What the words below mean:
 
 - **Today's workout** is the one with a set ticked today. Without one, it is the next unfinished day of the current block.
-- It is **done** when every set of every exercise that is not skipped is ticked. It is **planned** while it is not done and the day is not marked Rest day on Foods.
+- It is **done** when it was saved on the watch, or every set of every exercise that is not skipped is ticked. Sergio chose this on Dec 25, 2026. A saved workout stays done when its other sets are ticked later (`docs/watch-sync.md`, "When a workout is done"). It is **planned** while it is not done and the day is not marked Rest day on Foods.
 - A **rest day** is a day with no workout planned or done: marked Rest day, no program, or the program finished.
 - Protein is **short** while some of the day's target is left. kcal are short while under 90% of the day's target. On a day marked complete, neither is.
 
@@ -245,11 +245,12 @@ The plus sheet: search, then four rows. Food, Paste a meal, Copy last day, Weigh
 
 Sergio approved these on Dec 24, 2026 ("Yes, build from these"). The pictures are in `today-health/train/`, their source is `today-health/source/train_gaps.py`, and `today-health/train-notes.md` has the choices and every new word.
 
-- **The dots beside the day** ([picture](today-health/train/01-day-dots.png), [two blocks](today-health/train/02-day-dots-other-block.png)): Focus, Go to next set, Program guide. Then "Cycle and day": two arrows with the cycle's name, phase and "Loads stay", its note, and one row a day ("Open now" on the day on screen, a tick on a finished one). With 2 or more blocks a "Training block" row unfolds. "Reset order" shows only when the order was changed. "Not current" sits beside the block's name, and beside the set count on the page.
+- **The dots beside the day** ([picture](today-health/train/01-day-dots.png), [two blocks](today-health/train/02-day-dots-other-block.png)): Focus, Go to next set, Program guide. Then "Cycle and day": two arrows with the cycle's name, phase and "Loads stay", its note, and one row a day ("Open now" on the day on screen, a tick on a finished one, and "Done, 3 of 8 sets" on one saved with sets left). With 2 or more blocks a "Training block" row unfolds. "Reset order" shows only when the order was changed. "Not current" sits beside the block's name, and beside the set count on the page.
 - **Warm-ups** ([picture](today-health/train/03-warm-ups.png), [folded](today-health/train/04-warm-ups-folded.png)): the day's card above the open exercise folds to one line once every step that is not optional is ticked. An exercise's own warm-up sits between "Last time" and set 1, one line a set, with minus and plus when the program allows a range. Since Dec 25, 2026 each has a weight box and a reps box, which start at the suggestion. After a change, "Use 30 lb × 9 reps" sets it back ([picture](today-health/train/14-warm-up-boxes.png)).
 - **Extra lines on the open card** ([picture](today-health/train/05-extra-lines.png)), each only when it exists, in this order: the safety flag, the note, "Swapped in for" with "Use original", "Superset with", the technique, then "Last time".
 - **How to do it** ([picture](today-health/train/06-how-to-do-it.png)) unfolds in the sheet: The plan, Last time, Target with "Use target", Cue, For this day, How to progress, Load step. **Rest time** and **Move up or down** unfold the same way ([picture](today-health/train/07-rest-and-move.png)).
 - **Below Next** ([picture](today-health/train/08-done-and-skipped.png), [skipped, opened](today-health/train/09-skipped-open.png)): "Done" lists finished and skipped exercises, and a tap opens one again. "Logged before the plan changed" is last.
+- **Saved on the watch with sets left**: the day opens as any other, with its sets to do. The line under its name ends "Saved on your watch." When the save arrives, Train moves on from that day.
 - **Day done** ([picture](today-health/train/10-day-done.png)): a card with proud Tor, the sets and minutes, "Open the next day", the cycle's note, then everything under "Done".
 - **Correcting a set** ([picture](today-health/train/11-correct-a-set.png)): a tap on a done set opens it with "Save" and "Mark not done". While it is open the next set is a plain line, so no lime button shows. With no note the card shows nothing under the name ([picture](today-health/train/12-no-note.png), [sheet](today-health/train/13-no-note-sheet.png)).
 

@@ -42,7 +42,7 @@ The pack and the entry carry `format` and `version`, like backups do, inside the
 - `targets: {rest, train}`, each `{kcal, p, c, f}`, with `training` and `mark` for `day`. Both targets travel, so the watch is right after midnight with the phone off.
 - `eaten`: the totals of `day`.
 - `saved` and `recent` meals, each `{name, items}`, most logged in the last 30 days first; a tie keeps saved meals in the order they were made and recent foods newest first. The watch shows them in the order given. `weight`: the newest, `{day, kg}`. When the watch logged it, also `from` (that entry's id) and `before`, the weight that stands without it, for an Undo on the watch.
-- `program`: `next`, the day the page's Train tab would open on, and every day left in that cycle and the next, plus any day trained today, with warm-ups, rest times, last time, target, and what a tap on Done would log for each set. Loads are kg. An exercise may also carry its swap choices ("Swap choices in the pack" below).
+- `program`: `next`, the day the page's Train tab would open on, and every day left in that cycle and the next, plus any day trained today, a finished one too, with warm-ups, rest times, last time, target, and what a tap on Done would log for each set. Loads are kg. An exercise may also carry its swap choices ("Swap choices in the pack" below). A day saved on the watch carries `saved: true` ("When a workout is done" below).
 - An exercise, and each swap choice, may carry `myNote` ("Your note in the pack" below).
 - `added`: the ids of the entries now in the data. This is the confirmation (below). The app adds the ids of Apple's scores to the page's.
 - `dropBefore`: see "Phone restored from an older backup".
@@ -51,6 +51,17 @@ The pack and the entry carry `format` and `version`, like backups do, inside the
 
 
 A pack is made after each save that worked, and only from data that opened. A burst of saves, such as typing, makes one.
+
+### When a workout is done
+Sergio chose on Dec 25, 2026: saving a workout on the watch finishes it, also with sets left.
+
+- **One rule, on both sides.** A day of the program is done when it was saved on the watch, or when every set is ticked or skipped.
+- The sets left stay unticked, not skipped. The day can still be opened and its sets done. Doing or unticking them later does not make it unfinished again.
+- The iPhone keeps which days were saved in `saved` (`docs/training-data.md`). The `workout` entry says it, so an older watch app finishes a workout too: it sends nothing new.
+- A day saved on the watch carries `saved: true` in the pack, so the watch does not offer it as next once its own entry is confirmed and gone. Any other day has no field.
+- An older watch app passes over the field, and a new watch app with an older iPhone app gets none. So the pack's version stays 1.
+- On the watch, a saved day with sets left stays under "Other day" on the day it was trained. After that it is on the iPhone only.
+- Don't save sends no `workout` entry, so it finishes nothing. A day saved before stays done.
 
 ### Swap choices in the pack
 - `swaps`, on an exercise: what the watch may swap it to. These are the choices the page's swap sheet offers (`trChoices`), in its order, all of them, also those behind "Show all". Each is `{exercise, name, rest, step?, cue, last, target, lastSets, rows, warmups}`, worked out as the page would fill the slot right after that swap. `lastSets` is its last weight and reps, empty when it has none. So the watch can show and log it with the phone off.
@@ -226,7 +237,7 @@ The watch sends an entry with `transferUserInfo` when it is made. It sends it ag
 | Pack older than the entries the watch already holds | the watch keeps showing its own waiting numbers on top of the pack |
 
 ## What the watch may work out by itself
-Nothing about progression, and none of the scores. The live ATP is the one exception ("Live ATP on the watch" below). Targets come from the pack. It does add up what is left today and which sets are done: the pack's numbers plus its own waiting entries, each counted once. A waiting undo of an entry the phone already has is taken off the pack's numbers, sets, skips and weight. An entry the phone once confirmed and no longer lists, after an erase or a restore, counts as nothing on the pack's day. The next workout is the pack's `next`, passed over only when the watch's own entries finish it. For a day that depends on sets still waiting, the watch shows its own last numbers and "Target updates after sync" (already in the watch training task). If that proves annoying on the wrist, the fix is to let the phone app add entries in the background, not to copy the rules into Swift.
+Nothing about progression, and none of the scores. The live ATP is the one exception ("Live ATP on the watch" below). Targets come from the pack. It does add up what is left today and which sets are done: the pack's numbers plus its own waiting entries, each counted once. A waiting undo of an entry the phone already has is taken off the pack's numbers, sets, skips and weight. An entry the phone once confirmed and no longer lists, after an erase or a restore, counts as nothing on the pack's day. The next workout is the pack's `next`, passed over only when the watch's own entries finish it, or the pack marks it `saved` ("When a workout is done" above). For a day that depends on sets still waiting, the watch shows its own last numbers and "Target updates after sync" (already in the watch training task). If that proves annoying on the wrist, the fix is to let the phone app add entries in the background, not to copy the rules into Swift.
 
 ## A workout on the watch
 The sets are entries and nothing else is: `workout.json`, beside `entries.json`, holds only where he is (the workout, the warm-ups passed over with "Skip warm-up", the next set, the rest, the swaps, which sets were done at Start, the ids of the `set`, `skip` and `warmup` entries made since, when the end screen opened, and a save or a Don't save under way). Losing it loses no set.

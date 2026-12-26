@@ -60,6 +60,9 @@ public struct Pack: Codable, Equatable, Sendable {
         }
 
         public var cycle, day: Int
+        /// True when the day was saved on the watch: it is done, also with sets left. Nil otherwise, and from an
+        /// older phone app.
+        public var saved: Bool?
         public var name, cycleName: String
         public var minutes: Double?
         public var general: [Step]
