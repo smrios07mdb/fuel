@@ -433,9 +433,9 @@ Sergio, Dec 25, 2026: the watch face showed an ATP nobody could explain from the
 
 - Pink is a body reading, as in `docs/look.md`: the Sleep and Load drawings, Load bars, the normal range on a bar.
 - No score is a dial any more. Sleep is a mitochondrion, ATP is Tor, and Load is a heart. `docs/today-health.md` has the rules, and `docs/cell-looks/` the pictures. The heart is built on Today, the large iPhone widget, the Lock Screen circle and the watch. The mitochondrion is built on Today, the large widget and the watch's Body screen. Where a picture here has a Sleep or Load circle, the drawing replaces it.
-- The three sit in the violet cell on Today, with Tor in the middle. Under them, one message says what to do (`docs/today-health.md`, "The message").
+- The three sit in the violet cell on Today, with Tor in the middle. Each has its name above it, and under Sleep and Load is a bar. The card has words only where a score is missing (`docs/today-health.md`, "The message").
 - Today's aim for Load is marked in lime on the drawing, with "aim 11.5–14.5" under it. With under 7 days of Load there is neither.
-- Every reading shows today's value with its unit, and a chip with an arrow and words: "4 above usual", "3 below usual" or "Same as usual". The chip is lime when the change is good, sun when it is worth a look, card colour when it means nothing either way (burn, weight).
+- Every reading shows today's value with its unit, and a chip with an arrow and words: "4 above usual", "3 below usual" or "Same as usual". On Today's tiles the chip has the number alone, or "Same", and the heading says "against usual". The chip is lime when the change is good, sun when it is worth a look, card colour when it means nothing either way (burn, weight).
 - "Usual" is the mean of the 30 days before today. Steps and burn grow through the day. Until the day is over, their usual is the mean of what each of those days had reached by the same time of day. The chip uses that figure. A day that is over uses full days.
 
 ## The screens
@@ -446,7 +446,7 @@ Sergio, Dec 25, 2026: the watch face showed an ATP nobody could explain from the
 - Health today: heart rate variability, resting heart rate, breathing rate, sleep on time, steps, burn, as cells two across. Edit lets Sergio choose and order them. The others on offer: wrist temperature, VO2 max, weight, hours of sleep.
 - The day arrows move one day at a time.
 
-**ATP, opened** comes from a tap on Tor, or the "How ATP is worked out" row. Tor is at the top. Beside Tor it says the 7 night trend. Each of the four readings in ATP has a bar: a pink band for the normal range (the middle half of the last 30 days), a filled triangle above for last night, an open triangle below for usual, and a chip with the points it added or took. Then Today, with the Load range and what the day's mTOR workout brought, and Tonight, with the bedtime for the hours needed.
+**ATP, opened** comes from a tap on Tor. Tor is at the top. Beside Tor it says the 7 night trend. Each of the four readings in ATP has a bar: a pink band for the normal range (the middle half of the last 30 days), a filled triangle above for last night, an open triangle below for usual, and a chip with the points it added or took. Then Today, with the Load range and what the day's mTOR workout brought, and Tonight, with the bedtime for the hours needed.
 
 **The week** has Week, Month and 6 months. ATP is a row of marks in band colours joined by an ink line: a small Tor a day in Week, dots in Month and 6 months; Load is pink bars under it; days with an mTOR workout say LIFT. The card's title states the finding in one sentence.
 

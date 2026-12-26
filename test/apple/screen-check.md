@@ -15,7 +15,7 @@ How each was looked at:
 | Today, morning | `today-health/today.png`, `tor-everywhere/2-iphone-today.png` | Matches. The arrows come from `today-pages.md`, task 1 |
 | Today, after training and evening | `today-health/built/today-*.png` | Matches |
 | Today, Ease off, Rest, over the aim | `tor-everywhere/3-iphone-states.png` | Matches |
-| Today, not connected, no readings, learning, no ATP | `today-health.md`, "When a score is missing" | Matches. With no readings at all, the "How ATP is worked out" row is hidden |
+| Today, not connected, no readings, learning, no ATP | `today-health.md`, "When a score is missing" | Matches. |
 | Today, warning | `body.md` | Matches |
 | Sleep, Tor and Load drawings | `cell-looks/1-sleep.png` to `4-setting.png`, `6-heart.png` | Matches. There is no Load look setting, as decided |
 | Today page behind each card | `today-pages/01`, `02` | Task 1 is built: arrows, back button, a page with name and number |

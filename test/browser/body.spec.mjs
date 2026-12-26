@@ -45,9 +45,6 @@ test('Tor opens what made ATP, today’s Load range and tonight’s bedtime', as
   expect(below).toBeGreaterThan(bar.height);
   await button(page, 'Back to Today').click();
   await expect(page.locator('.cell')).toBeVisible();
-  await app(page).getByRole('button', { name: 'How ATP is worked out' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('ATP');
-  await expect(app(page).locator('.whatis')).toHaveText('ATP is how recovered your body is today, 0 to 100, named after the fuel cells run on.');
 });
 
 test('a resting heart rate that is Apple’s value for the day says so', async ({ context }) => {
@@ -82,7 +79,7 @@ test('a warning fits under the cell, and the 7 night trend is on Ready opened', 
 
 test('under 7 nights ATP says it is learning your usual', async ({ context }) => {
   const { page } = await openBody(context, learningDay);
-  await expect(page.locator('.ccol').nth(1)).toHaveText(/--\s*ATP\s*Learning/);
+  await expect(page.locator('.ccol').nth(1)).toHaveText(/ATP\s*--$/);
   await expect(page.locator('.cell .msg')).toHaveText('Learning your usual.');
   await page.getByRole('button', { name: 'ATP, learning your usual. Open ATP' }).click();
   await expect(page.locator('.readyhero')).toContainText('ATP needs 7 nights. 4 are in.');

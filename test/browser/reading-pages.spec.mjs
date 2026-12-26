@@ -22,7 +22,8 @@ const NOTHING = { clock: undefined, week: undefined, month: undefined, half: und
 const title = page => page.getByRole('heading', { level: 1 });
 const first = page => page.locator('.rnow');
 const number = async locator => (await locator.locator('p b').first().textContent()).trim();
-const chipOf = locator => locator.locator('.chip').evaluateAll(all => all.map(c => [c.className, c.textContent.trim(), c.querySelector('path')?.getAttribute('d') || '']));
+const chipOf = locator => locator.locator('.chip').evaluateAll(all => all.map(c => [c.className, (c.querySelector('.sr') || c).textContent.trim(), // a tile gives VoiceOver the page's words
+  c.querySelector('path')?.getAttribute('d') || '']));
 const headings = page => page.locator('#app .bcard h2').allTextContents();
 const sideways = page => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 // Words of a chart that run off it or lie on each other or on the dot. The dot of a whole day ends at midnight, so it

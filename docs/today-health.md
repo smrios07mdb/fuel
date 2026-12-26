@@ -60,12 +60,16 @@ These apply to every screen, old and new.
 
 From top to bottom:
 
-1. **The cell.** The violet card has a slightly uneven wall and a dotted membrane just inside it. In it: Sleep as a mitochondrion, Tor with the ATP score, Load as a heart, one message, one line under it, and at most one lime button.
+1. **The cell.** The violet card has a slightly uneven wall and a dotted membrane just inside it. In it: Sleep as a mitochondrion, Tor with the ATP score, Load as a heart, each with its name above it, a bar under Sleep and under Load, and at most one button. It has no sentence about the day.
 2. **My day.** One row for each thing the body did: sleep, walks, workouts. Today's planned workout, while not done, is a row with a dashed line above it and the chip "Not done yet".
-3. **Health today.** Six readings as small cells, two across: heart rate variability, resting heart rate, breathing rate, sleep on time, steps, burn. Each has its icon, its number with the unit, and a chip that says how far it is from the usual. "Edit" chooses which readings show.
-4. Two rows: "This week" and "How ATP is worked out".
+3. **Health today.** Six readings as small cells, two across: heart rate variability, resting heart rate, breathing rate, sleep on time, steps, burn. Each has its icon, its number with the unit, and a chip that says how far it is from the usual: the heading reads "Health today, against usual". "Edit" chooses which readings show.
+4. One row: "This week". ATP opens from Tor.
 
-No food eaten is on Today: no kcal eaten, no protein meters and no meal rows. Burn is in kcal, but it is what the body used. The message card is the one exception. After a workout its line can give the protein still to go, with a button to Foods. In the evening its line says food is done.
+The names on top, the bars and the card with no sentence are Sergio's choice of Dec 26, 2026 (`declutter.md`): "Names at the top", "I like bars for sleep and load" and "I don't want any text below the 3 icons related to go workout rest day, etc." Pictures made before show the names under the drawings and a message.
+
+![Today as built, on a Go day, on a day that says Rest, on a rest day in the program and with no readings](declutter/built/today.png)
+
+No food eaten is on Today: no kcal eaten, no protein meters and no meal rows. Burn is in kcal, but it is what the body used. After a workout the card's button opens Foods while protein or kcal are short.
 
 The gear carries a count when something needs a look (a day left open, Apple Health not connected, no backup yet). The list is in Settings. Today has no line for it.
 
@@ -76,9 +80,12 @@ The gear carries a count when something needs a look (a day left open, Apple Hea
 There are no circles any more: each score is a piece of a cell, and the next three parts have their rules. Where a rule here or in another file still says "circle" for Sleep or Load, it means the drawing.
 
 - Sleep fills to its score out of 100, and Load to its score out of 21. The older pictures draw Load out of 10.
-- The aim is the "Load to aim for" range in `docs/body.md`. The heart marks it in lime, and the words "aim 11.5–14.5" stand under it, with a short dash as in the widgets, because "aim 11.5 to 14.5" nearly reaches the edge of the card. An aim from nothing reads "aim 0–10.5", not "aim under 10.5". With under 7 days of Load there is no mark and no aim line. The dash comes with the heart.
+- The aim is the "Load to aim for" range in `docs/body.md`. The heart marks it in lime, and the words "aim 11.5–14.5" stand under its bar, with a short dash as in the widgets, because "aim 11.5 to 14.5" nearly reaches the edge of the card. An aim from nothing reads "aim 0–10.5", not "aim under 10.5". With under 7 days of Load there is no mark and no aim line. The dash comes with the heart.
 - All three drawings are 96 wide on Today, on one line, in a row 104 high.
-- The second line under each: hours slept, the ATP word (Go, Ease off, Rest), the aim.
+- The name stands above each drawing, with the small arrow that says it opens.
+- Under Sleep: a bar, the hours asleep against the hours needed, with "7:42 of 8:00" under it. While the app has not sent the hours needed there is no bar, only "7:42 h".
+- Under Load: a track from 0 to 21 with today's aim in lime and a mark at the Load so far, then the aim. With no aim there is nothing.
+- Under ATP: nothing. Tor's colour and eyes say Go, Ease off or Rest, and VoiceOver says the word.
 - VoiceOver says the same words as before, "to" in the aim included. Each drawing now opens a page, and VoiceOver adds "Open" with its name (`today-pages.md`).
 
 As built, on made-up data:
@@ -107,9 +114,9 @@ As built, on made-up data:
 - With no score: white, a dashed ink line, eyes shut with a small z, and two dashes.
 - On violet and on paper there is a 2 px ink line round Tor. On black there is none.
 - Tor is 96 wide on Today, as Sleep and Load are, and 124 on ATP opened. A tap opens ATP, as on the circle. VoiceOver says the same words as before.
-- The small Tor beside the message goes, so Tor is on the screen once. The evening has no sleeping Tor any more: the eyes follow the score all day.
+- The small Tor that stood beside the message is gone, so Tor is on the screen once. The evening has no sleeping Tor any more: the eyes follow the score all day.
 - **The week.** Each day of the Week view is a small Tor, 26 wide, in its colour, with the number above it. Month and 6 months keep their dots: a mark there is 10 to 12 px wide.
-- **The icon.** Tor with a small mouth and no number is the ATP icon, on Progress and on "How ATP is worked out". It replaces the mTOR switch.
+- **The icon.** Tor with a small mouth and no number is the ATP icon, on Progress. It replaces the mTOR switch.
 
 As built, on made-up data:
 
@@ -155,18 +162,16 @@ Load is counted from heart rate, so it is the organ that does the work. Like the
 
 ### The message
 
-One rule picks it. It never comes from a language model.
+**On a day with an ATP score the card says nothing about the day**, only what the drawings and the bars show. Sergio chose this on Dec 26, 2026, in place of the messages he approved on Dec 24 ("ATP is 72. Push day fits.", "Push day is done. Load is on aim.", "Asleep by 10:50 gets you 7:45."). Words come only where a score is missing: "When a score is missing" below. The bedtime is on ATP opened and on Sleep, and what Load is against its aim is on the Load page.
 
-| When | Message | Line under it | Button |
-| --- | --- | --- | --- |
-| A workout is planned and not done | "ATP is 72. Push day fits." (Go), or what the ATP word asks for | how far ATP is from the usual | Start workout |
-| Today's workout is done | "Push day is done. Load is on aim." (or under, or over it) | protein still to go, if any | Open Foods, only while protein or kcal are short |
-| Evening, nothing left to do | "Asleep by 10:50 gets you 7:45." | "Training and food are done for today." | none |
-| Rest day, before the evening | the ATP word and the aim | how far ATP is from the usual | none |
+There is at most one button, the first that fits:
 
-#### The exact rules
-
-**Evening starts at 7:00 PM**, by the phone's clock. Sergio chose the hour on Dec 24, 2026. The same day he asked for "ATP" in place of "Ready". Asked again that day, with the message lines below written out, he answered "Confirm both": the lines and the 7 PM start.
+| When | Button |
+| --- | --- |
+| A day before today | none |
+| A workout is planned and not done | Start workout, or Continue workout once a set is ticked. Lime, but plain on a day that says Rest |
+| Today's workout is done, and protein or kcal are short | Open Foods |
+| Any other time | none |
 
 What the words below mean:
 
@@ -174,18 +179,6 @@ What the words below mean:
 - It is **done** when it was saved on the watch, or every set of every exercise that is not skipped is ticked. Sergio chose this on Dec 25, 2026. A saved workout stays done when its other sets are ticked later (`docs/watch-sync.md`, "When a workout is done"). It is **planned** while it is not done and the day is not marked Rest day on Foods.
 - A **rest day** is a day with no workout planned or done: marked Rest day, no program, or the program finished.
 - Protein is **short** while some of the day's target is left. kcal are short while under 90% of the day's target. On a day marked complete, neither is.
-
-The first rule that fits is used:
-
-| # | When | Message | Line under it | Button |
-| --- | --- | --- | --- | --- |
-| 1 | A day before today | "Push day is done." if it was, else "ATP was 72." | how that day's ATP compared, and what it asked for, in the past tense | none |
-| 2 | 7 PM or later, no workout left to do, nothing short | "Asleep by 10:50 gets you 7:45." | "Training and food are done for today." | none |
-| 3 | Today's workout is done | "Push day is done." and "Load is on aim.", "Load is under aim." or "Load is over aim." | "You have 40 g of protein to go.", else "You have 300 kcal to go.", else "Food is done for today." | Open Foods, while protein or kcal are short |
-| 4 | A workout is planned | Go: "ATP is 72. Push day fits." Ease off: "ATP is 48. Go easier on Push day." Rest: "ATP is 30. Rest today." | "That is 9 above your usual.", "That is 6 below your usual." or "That is your usual." | Start workout, or Continue workout once a set is ticked |
-| 5 | Any other time, which is a rest day | Go: "Go. Aim for Load 11.5 to 14.5." Ease off: "Ease off. Aim for Load 8 to 11.5." Rest: "Rest. Keep Load under 7." | as in rule 4 | none |
-
-Where a number is missing, "When a score is missing" below says what shows. "Push day" is the workout's own name in the program. "7:45" is all the sleep tonight needs, with what today's Load adds.
 
 ### When a score is missing
 
@@ -199,16 +192,16 @@ Use the first row that fits.
 | --- | --- | --- | --- | --- |
 | Apple Health is not connected | "Connect Apple Health." | "Today reads your sleep and heart readings from it." | Connect Apple Health | two empty circles and the dashed Tor, no health cells. A planned workout still opens from My day |
 | The day could not be worked out | "Today could not be worked out." | "Unlock the phone, then try again." | Try again | all empty |
-| The readings are read again after an update of the app | above the cell: "Updating your readings after the update. Keep mTOR open." The cell speaks of the last scores | above the cell: "These are your last scores, from today at 7:10 AM." | none for the update | the last scores. With none to show there is only the first line. With no ATP among them the message is "No ATP yet." |
-| No readings yet today | "No readings yet today." | "Wear your watch to bed and through the day." | Start workout, if one is planned | all empty |
-| Fewer than 7 nights of readings | "Learning your usual." | "ATP needs 7 nights. 3 are in." | Start workout, if one is planned | ATP is empty, with "Learning" under it. The rest show what was read |
+| The readings are read again after an update of the app | above the cell: "Updating your readings after the update. Keep mTOR open." The cell shows the last scores | above the cell: "These are your last scores, from today at 7:10 AM." | none for the update | the last scores. With none to show there is only the first line. With no ATP among them the message is "No ATP yet." |
+| No readings yet today | "No readings yet." | "Wear your watch to bed and through the day." | Start workout, if one is planned | all empty |
+| Fewer than 7 nights of readings | "Learning your usual." | "ATP needs 7 nights. 3 are in." | Start workout, if one is planned | ATP is empty. The rest show what was read |
 | Last night is missing, or cannot give a ATP | "No ATP today." | why: no sleep recorded, or too few heart rate variability readings, or none | Start workout, if one is planned | ATP is empty, and Sleep too with no sleep recorded. The rest show what was read |
 
-Tor is the dashed one in all of them. In the last three states, once the workout is done or the evening comes, the message table above applies again. It leaves out what has no number. With no aim it says only "Push day is done." With no bedtime to give, the evening message is "Training and food are done for today.", with no line under it.
+Tor is the dashed one in all of them. The last three keep their words all day, also once the workout is done, when the button can be Open Foods. A past day with no score says "No ATP that day." and why.
 
 ### The cells
 
-A chip is lime when the reading is on the good side of the usual, sun when it is on the bad side, and white when it is the same or when neither side is good (Burn). An arrow up or down sits in the chip, and the words say "4 above usual", "3 below usual" or "Same as usual".
+A chip is lime when the reading is on the good side of the usual, sun when it is on the bad side, and white when it is the same or when neither side is good (Burn). An arrow up or down sits in the chip, beside the difference alone: "4", "3" or "Same". The heading says it is against the usual, and VoiceOver says "4 above usual". A reading's own page writes the words out.
 
 ## Foods
 
@@ -325,7 +318,7 @@ The note and the aim are built ([picture](today-health/built/watch.png); [sets w
 
 ![Website on a 32 inch monitor](today-health/website-monitor.png)
 
-- iPad upright: the cell lies flat (circles left, message right), then My day beside the health cells.
+- iPad upright: the cell lies flat (drawings left, button right, or the drawings alone in the middle), then My day beside the health cells.
 - iPad sideways: three columns.
 - The website has no sleep or heart readings, so it has no Today. It opens on Foods and has Foods, Train and Progress across the top.
 - On a large monitor the page is no wider than 1,240 points and is centred.

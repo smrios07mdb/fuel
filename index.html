@@ -491,12 +491,18 @@ html:has(body.resting){scroll-padding-bottom:calc(env(safe-area-inset-bottom) + 
 /* 6 px into the cell's padding on each side: room for the hands of a flexing Tor */
 .cdials{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0 -6px;text-align:center}
 .ccol{display:flex;flex-direction:column;align-items:center;min-width:0;white-space:nowrap;line-height:1.35}
-.ccol b{display:flex;align-items:center;gap:4px;margin-top:6px}
+.ccol b{display:flex;align-items:center;gap:4px;margin-bottom:2px}
+.ccol>span{width:100%}
+/* the bars under Sleep and Load: 8 clear of the next column, and the mark stands out of the track */
+.dbar{display:block;position:relative;width:min(92px,calc(100% - 8px));height:10px;margin:8px auto 5px;border:2px solid var(--white);border-radius:var(--r-pill)}
+.dbar i{position:absolute;top:0;bottom:0;border-radius:inherit}
+.dbar .got{left:0;background:var(--pink)}
+.dbar .goal{background:var(--lime);border-radius:0}
+.dbar .sofar{top:-6px;bottom:-6px;width:4px;margin-left:-2px;background:var(--white);outline:2px solid var(--ink);border-radius:2px}
 .sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} /* only VoiceOver reads it */
 /* 320 wide: an aim with decimals is longer than its column, so it takes a second line */
 @media (max-width:359px){.ccol>span{white-space:normal;text-wrap:balance}}
 .reads .cell .msg{position:relative;display:block;min-height:0;margin:18px 0 0;font-size:var(--f-sheet);line-height:1.15;text-wrap:balance}
-.msg span{display:block}
 .tor{flex:none;width:60px;height:56px}
 /* Sleep, Tor and Load: 96 wide, on one line, in a row 104 high. A narrow phone gives them less, so that they stay
    apart. Tor's arms reach out of its box. Tor is 124 wide on ATP opened */
@@ -920,6 +926,8 @@ body,#sheet.paper{background-image:radial-gradient(var(--graph-dot) 1.2px,transp
   .tgrid>.cell{display:grid;grid-template-columns:minmax(0,288px) minmax(0,1fr);align-items:center;column-gap:24px;padding:26px 24px}
   .cell>.cright{display:block;position:relative}
   .reads .cell .cright>.msg{margin-top:0}
+  .cright>.btn:first-child{margin-top:0}
+  .tgrid>.cell:not(:has(>.cright)){grid-template-columns:minmax(0,420px);justify-content:center}
 }
 @media (min-width:1040px){
   .reads.tgrid{grid-template-columns:minmax(0,380fr) minmax(0,300fr) minmax(0,357fr);grid-template-rows:repeat(4,auto) 1fr}
@@ -1011,9 +1019,8 @@ const plural=(n,w)=>n+' '+w+(n===1?'':'s');
 const andList=a=>a.length>1?a.slice(0,-1).join(', ')+' and '+a[a.length-1]:a[0]||'';
 const cap=t=>t.charAt(0).toUpperCase()+t.slice(1);
 /* Today (docs/today-health.md). The score's name is written here and nowhere else in the page; FuelCore has its own in
-   BodyScores.name, and a test keeps the two the same. From EVENING on, by the clock, Today can say when to sleep */
-const SCORE='ATP',EVENING=19; // the data, the app's replies and the code still say ready
-const isEvening=()=>new Date().getHours()>=EVENING;
+   BodyScores.name, and a test keeps the two the same */
+const SCORE='ATP'; // the data, the app's replies and the code still say ready
 
 /* ---------- state ---------- */
 function seed(){
@@ -1136,15 +1143,12 @@ function showBar(){ // stays until a save works, or the unreadable data is dealt
 }
 const done=(msg,undo)=>{if(save.ok!==false)toast(msg,undo)}; // "it worked" messages: never over a failed save
 const monday=k=>addDays(k,-((parseD(k).getDay()+6)%7));
-const ui={tab:'today',date:today(),now:today(),seg:'foods',fv:'today',meal:null,cf:false,q:'',range:90,week:monday(today()),gen:false,eve:isEvening()};
+const ui={tab:'today',date:today(),now:today(),seg:'foods',fv:'today',meal:null,cf:false,q:'',range:90,week:monday(today()),gen:false};
 /* midnight. ui.now is the day the app last saw: a screen that was on it moves to the new one, and a past day chosen by hand stays.
    A sheet open at that moment redraws its date (ui.redate), and what it then saves to the new day says so (ui.crossed). */
 function rollDay(){
-  const was=ui.now,now=today(),eve=isEvening();
-  if(now===was){ // Today's message changes at the hour evening starts
-    if(eve!==ui.eve){ui.eve=eve;if(ui.tab==='today'&&!document.body.classList.contains('sheet'))render()}
-    return}
-  ui.eve=eve;
+  const was=ui.now,now=today();
+  if(now===was)return;
   ui.now=now;if(ui.date===was)ui.date=now;
   queuePack(); // the pack's totals are for one day
   if(document.body.classList.contains('sheet')){ui.crossed=true;if(ui.redate)ui.redate(was)}
@@ -3641,14 +3645,6 @@ function warningsHTML(b,now,opens){ // readings far from usual, which Ready leav
   return list.length?`<div class="status bodywarn">${list.join('')}</div>`:'';
 }
 const needsNights=b=>`${SCORE} needs ${b.nightsNeeded} nights. ${b.nights} ${b.nights===1?'is':'are'} in.`;
-function bodySays(b,now){ // a day in two sentences: Ready against the usual, and what its band asks of the Load
-  if(b.learning)return `Learning your usual. ${needsNights(b)}`;
-  if(b.ready==null||!b.band)return noReady(b,now);
-  const d=b.readyDiff,is=now?'is':'was',vs=d==null?'':d?`${SCORE} ${is} ${Math.abs(d)} ${d>0?'above':'below'} your usual. `:`${SCORE} ${is} at your usual. `;
-  const aim=b.loadTo==null?'':aimOf(b); // no range until there are enough days of Load
-  return vs+(now?{'Go':`A hard session fits today${aim&&`: aim for ${aim}`}.`,'Ease off':`Go easier today${aim&&`: aim for ${aim}`}.`,'Rest':`Rest today${aim&&`: keep ${aim}`}.`}
-    :{'Go':`A hard session fit that day${aim&&`: the aim was ${aim}`}.`,'Ease off':`An easier day fit${aim&&`: the aim was ${aim}`}.`,'Rest':`It was a day to rest${aim&&`: the aim was ${aim}`}.`})[b.band];
-}
 /* Sleep and Load are drawings in a box of 56, as Tor is. Sleep is a mitochondrion, `bean` in
    docs/cell-looks/source/gen.py: an oval bent into a bean, with nine folds from the top and the foot in turn, short
    behind the number so that it reads */
@@ -3713,28 +3709,39 @@ function scoreTor(b,label,line){
   const none=b.ready==null,arms=flexes(b),eyes=none?'shut':arms?'happy':TOR_EYES[b.band]||'open';
   return `<svg class="tor atp" data-eyes="${eyes}" viewBox="0 0 56 56" ${label?`role="img" aria-label="${label}"`:'aria-hidden="true"'}>${torShapes(none?null:r0(b.ready),none?'white':BAND[b.band]||'lime',eyes,{arms,line})}</svg>`;
 }
-// The aim under Load, with a short dash. VoiceOver says it in words. None under 7 days of Load
+// The aim, in words. None under 7 days of Load
 const aimSaid=b=>b.loadTo==null?'':`aim ${b.loadFrom>0?b.loadFrom+' to':'under'} ${b.loadTo}`;
-function aimWords(b){
+/* what stands under a drawing: a bar and its words, which VoiceOver has from the button. Sleep is the hours asleep of
+   the hours needed. Load is a track from 0 to 21 with the aim in lime and a mark at the Load so far */
+const partOf=(v,top)=>(100*Math.max(0,Math.min(v,top))/top).toFixed(1)+'%';
+const dialBar=(parts,text)=>`<span aria-hidden="true"><span class="dbar">${parts}</span>${text}</span>`;
+function sleepBar(b){
+  if(b.asleep==null)return '';
+  const slept=hmm(Math.round(b.asleep/60));
+  return b.needed>0?dialBar(`<i class="got" style="width:${partOf(b.asleep,b.needed)}"></i>`,`${slept} of ${hmm(Math.round(b.needed/60))}`)
+    :`<span aria-hidden="true">${slept} h</span>`; // an answer from before the app sent the hours needed
+}
+function loadBar(b){
   if(b.loadTo==null)return '';
-  return `<span aria-hidden="true">aim ${b.loadFrom>0?b.loadFrom:0}–${b.loadTo}</span><span class="sr">${aimSaid(b)}</span>`;
+  const from=b.loadFrom||0,at=v=>partOf(v,LOAD_TOP);
+  return dialBar(`<i class="goal" style="left:${at(from)};width:${at(b.loadTo-from)}"></i>${b.load==null?'':`<i class="sofar" style="left:${at(b.load)}"></i>`}`,`aim ${from}–${b.loadTo}`);
 }
 function cellDials(b){
-  const col=(art,name,line,opens)=>`<div class="cdraw">${art}</div><b>${name}${opens?GO:''}</b><span>${line}</span>`,trend=b.ready!=null&&TREND[b.trend];
+  const col=(art,name,under,opens)=>`<b>${name}${opens?GO:''}</b><div class="cdraw">${art}</div>${under}`,trend=b.ready!=null&&TREND[b.trend];
   const open=b.ok&&b.readings; // with nothing worked out there is no ATP to open
-  const ready=col(scoreTor(b),SCORE,b.learning?'Learning':b.band?esc(b.band):'–',open);
+  const ready=col(scoreTor(b),SCORE,'',open); // Tor's colour and eyes say Go, Ease off or Rest
   // Sleep and Load open their pages, once Apple Health is connected. A label of their own, as ATP's: the iPhone reads a
   // button as one, and test/apple/Phone/OpenPhone.swift finds each score at the start of it
-  const door=(id,name,art,line,said)=>healthOn()?`<button class="ccol" data-a="cardOpen" data-id="${id}" aria-label="${said.filter(Boolean).join(', ')}. Open ${name}">${col(art,name,line,true)}</button>`
-    :`<div class="ccol">${col(art,name,line)}</div>`;
+  const door=(id,name,art,under,said)=>healthOn()?`<button class="ccol" data-a="cardOpen" data-id="${id}" aria-label="${said.filter(Boolean).join(', ')}. Open ${name}">${col(art,name,under,true)}</button>`
+    :`<div class="ccol">${col(art,name,under)}</div>`;
   const label=b.learning?`${SCORE}, learning your usual`:b.ready==null?`${SCORE}, no number`:`${SCORE} ${r0(b.ready)} percent, ${esc(b.band)}${trend?`, heart rate variability ${trend} over 7 nights`:''}`;
   const sleep=b.sleep==null?null:r0(b.sleep),load=b.load==null?null:+one(b.load); // the numbers as they show
   const aim=b.loadTo==null?null:[b.loadFrom||0,b.loadTo];
   // VoiceOver reads what it read before: Sleep's number as a percentage, which the drawing does not write
-  const slept=b.asleep==null?'–':hmm(Math.round(b.asleep/60))+' h',sleepSaid=sleep==null?NONE:sleep+'%',loadSaid=load==null?NONE:one(load);
-  return `<div class="cdials">${door('sleep','Sleep',bit('sleep',beanShapes(sleep),sleepSaid),slept,[sleepSaid,'Sleep',slept])}
+  const hours=v=>hmm(Math.round(v/60))+' h',slept=b.asleep==null?'':hours(b.asleep)+(b.needed>0?` of the ${hours(b.needed)} needed`:''),sleepSaid=sleep==null?NONE:sleep+'%',loadSaid=load==null?NONE:one(load);
+  return `<div class="cdials">${door('sleep','Sleep',bit('sleep',beanShapes(sleep),sleepSaid),sleepBar(b),[sleepSaid,'Sleep',slept])}
     ${open?`<button class="ccol" data-a="readyOpen" aria-label="${label}. Open ${SCORE}">${ready}</button>`:`<div class="ccol">${ready}</div>`}
-    ${door('load','Load',bit('heart',heartShapes(load,aim),loadSaid),aimWords(b),[loadSaid,'Load',aimSaid(b)])}</div>`;
+    ${door('load','Load',bit('heart',heartShapes(load,aim),loadSaid),loadBar(b),[loadSaid,'Load',aimSaid(b)])}</div>`;
 }
 /* Tor on a screen with no score: proud on Day done, asleep on an empty one, hurt on the page that did not open */
 function tor(mood){
@@ -3748,45 +3755,21 @@ function tor(mood){
     :`<path d="M21 31q3-4 6 0M35 31q3-4 6 0" fill="none" ${st}/><path d="M25 38q6 7 12 0z" ${solid('ink')}/><circle cx="42" cy="21" r="3" ${solid('white')}/>`;
   return `<svg class="tor" data-mood="${mood}" aria-hidden="true" viewBox="0 0 64 60">${arms}${body}${face}</svg>`;
 }
-/* The one message on Today: the first rule of the table in docs/today-health.md that fits. Plain code, never a model.
-   d: the day as the app worked it out. past: a day before today. evening: from EVENING on.
-   workout: {name, done, started} of the day, null on a rest day. short: {protein, kcal} still to eat, 0 when not short.
-   Returns the message's sentences, the line under it and the button: 'workout', 'foods', 'health', 'retry' or null */
-function todayMessage({d,past,evening,workout,short}){
-  const has=d.ready!=null&&!!d.band,done=!!workout&&workout.done,planned=!!workout&&!workout.done,hungry=short.protein>0||short.kcal>0;
-  const say=(lines,sub,button=null)=>({lines,sub,button});
-  const ready=has?r0(d.ready):null,diff=d.readyDiff;
-  const usually=diff==null?'':diff?`That is ${Math.abs(diff)} ${diff>0?'above':'below'} your usual.`:'That is your usual.';
-  const why=d.learning?needsNights(d):noReady(d,!past,true);
-  if(d.state==='unlinked')return say(['Connect Apple Health.'],'Today reads your sleep and heart readings from it.','health');
-  if(d.state==='failed')return say([`${past?'This day':'Today'} could not be worked out.`],'Unlock the phone, then try again.','retry');
-  // no score today: what is missing, until the workout is done or the evening comes
-  if(!past&&!has&&!done&&!d.learning&&d.updating)return say([`No ${SCORE} yet.`],'',planned?'workout':null); // last night may not be read yet
-  if(!past&&!has&&!done&&!evening){
-    const [line,under]=d.readings===false?['No readings yet today.','Wear your watch to bed and through the day.']
-      :d.learning?['Learning your usual.',needsNights(d)]:[`No ${SCORE} today.`,why];
-    return say([line],under,planned?'workout':null);
-  }
-  if(past)return say([done?`${workout.name} is done.`:has?`${SCORE} was ${ready}.`:d.learning?'Learning your usual.':`No ${SCORE} that day.`],
-    has?bodySays(d,false):why);
-  if(evening&&!planned&&!hungry){
-    const t=d.tonight,all='Training and food are done for today.';
-    return t?say([`Asleep by ${clockMin(t.bed).replace(/\s[AP]M$/,'')} gets you ${hmm(t.base+t.fromLoad)}.`],all):say([all],'');
-  }
-  if(done){
-    const load=d.load==null||d.loadTo==null?''
-      :d.load<d.loadFrom?'Load is under aim.':d.load>d.loadTo?'Load is over aim.':'Load is on aim.';
-    return say([`${workout.name} is done.`,load].filter(Boolean),
-      short.protein>0?`You have ${fmt(short.protein)} g of protein to go.`:short.kcal>0?`You have ${fmt(short.kcal)} kcal to go.`:'Food is done for today.',
-      hungry?'foods':null);
-  }
-  if(planned){
-    const lines=!has?[`${workout.name} is next.`]:[`${SCORE} is ${ready}.`,{'Go':`${workout.name} fits.`,'Ease off':`Go easier on ${workout.name}.`,'Rest':'Rest today.'}[d.band]];
-    return say(lines,has?usually:why,'workout');
-  }
-  if(!has)return say([d.learning?'Learning your usual.':`No ${SCORE} today.`],why);
-  const aim=d.loadTo==null?'':d.loadFrom>0?`Aim for ${aimOf(d)}.`:`Keep ${aimOf(d)}.`;
-  return say(aim?[d.band+'.',aim]:[`${SCORE} says ${d.band}.`],usually);
+/* What Today's card holds under the drawings (docs/today-health.md, "The message"). It says nothing about the day itself:
+   words come only where a score is missing, with why. Plain code, never a model.
+   d: the day as the app worked it out. past: a day before today. workout: {done, started} of the day, null on a rest
+   day. short: {protein, kcal} still to eat, 0 when not short.
+   Returns {line, sub, button}: the words, '' for none, and the button 'workout', 'foods', 'health', 'retry' or null */
+function todayMessage({d,past,workout,short}){
+  if(d.state==='unlinked')return {line:'Connect Apple Health.',sub:'Today reads your sleep and heart readings from it.',button:'health'};
+  if(d.state==='failed')return {line:`${past?'This day':'Today'} could not be worked out.`,sub:'Unlock the phone, then try again.',button:'retry'};
+  const button=past||!workout?null:!workout.done?'workout':short.protein>0||short.kcal>0?'foods':null;
+  if(d.ready!=null&&d.band)return {line:'',sub:'',button};
+  if(d.learning)return {line:'Learning your usual.',sub:needsNights(d),button};
+  if(past)return {line:`No ${SCORE} that day.`,sub:noReady(d,false,true),button};
+  if(d.updating)return {line:`No ${SCORE} yet.`,sub:'',button}; // last night may not be read yet
+  if(d.readings===false)return {line:'No readings yet.',sub:'Wear your watch to bed and through the day.',button};
+  return {line:`No ${SCORE} today.`,sub:noReady(d,true,true),button};
 }
 /* the day's workout as Today needs it, or null on a rest day: none, or marked Rest day on Foods and not done */
 function todayWorkout(k){
@@ -3805,13 +3788,14 @@ function foodShort(k){
   return {protein:Math.max(0,r0(T.p)-r0(t.p)),kcal:t.kcal<0.9*T.kcal?r0(T.kcal)-r0(t.kcal):0};
 }
 function cellCard(b,k,workout){
-  const now=k===today(),m=todayMessage({d:b,past:!now,evening:isEvening(),workout,short:foodShort(k)});
-  const button=m.button==='workout'?`<button class="btn pri full" ${workout.open}>${workout.started?'Continue workout':'Start workout'}</button>`
+  const m=todayMessage({d:b,past:k!==today(),workout,short:foodShort(k)});
+  // on a day that says Rest, starting is not what the card asks for
+  const button=m.button==='workout'?`<button class="btn${b.band==='Rest'?'':' pri'} full" ${workout.open}>${workout.started?'Continue workout':'Start workout'}</button>`
     :m.button==='foods'?'<button class="btn pri full" data-a="tab" data-t="foods">Open Foods</button>'
     :m.button==='health'?'<button class="btn pri full" data-a="bodyHealth">Connect Apple Health</button>'
     :m.button==='retry'?'<button class="btn pri full" data-a="bodyAsk">Try again</button>':'';
-  return `<div class="cell">${cellDials(b)}<div class="cright"><h2 class="msg">${m.lines.map(l=>`<span>${esc(l)}</span>`).join(' ')}</h2>${
-    m.sub?`<p class="csub">${esc(m.sub)}</p>`:''}${button}</div></div>`;
+  const under=(m.line&&`<h2 class="msg">${esc(m.line)}</h2>`)+(m.sub&&`<p class="csub">${esc(m.sub)}</p>`)+button;
+  return `<div class="cell">${cellDials(b)}${under&&`<div class="cright">${under}</div>`}</div>`;
 }
 /* the program day whose sets were ticked on day k, those of this workout first */
 function trainedDay(k,w){
@@ -3838,7 +3822,7 @@ function myDay(k,b,workout){ // sleep and each workout in time order, then today
   const val=(n,unit)=>`<span class="val"><b>${n}</b> <span class="u">${unit}</span></span>`;
   const planned=k===today()&&workout&&!workout.done;
   let lifted=false;
-  if(b&&b.asleep!=null)rows.push(door('sleep','pinkt','Sleep',b.bed!=null&&b.wake!=null?span(b.bed,b.wake):'',val(hmm(Math.round(b.asleep/60)),'h'),'Sleep','data-id="sleep"'));
+  if(b&&b.asleep!=null)rows.push(door('sleep','pinkt','Sleep',b.bed!=null&&b.wake!=null?span(b.bed,b.wake):'','','Sleep','data-id="sleep"'));
   for(const w of b?[...b.workouts].sort((x,y)=>(x.start||Infinity)-(y.start||Infinity)):[]){
     const mine=ours(w),name=workoutName(k,w),icon=workoutIcon(w);
     if(mine&&planned&&name===workout.name)continue; // the planned row stands for it until it is done
@@ -3873,21 +3857,22 @@ function reading(n,now){
   if(n.measured)cap+=' on '+shortDate(n.measured);
   return {name,icon,value,usual,diff,cap,amount,shown:value==null?null:show(value)};
 }
-function readingChip(n,{value,usual,diff,amount}){ // on its tile and on its page
-  const word=value==null||diff==null?'':diff===0?'Same as usual':`${amount(Math.abs(diff))} ${diff>0?'above':'below'} usual`;
+function readingChip(n,{value,usual,diff,amount},tile){ // on its page and, shorter, on its tile: the heading there says "against usual"
+  const far=diff&&amount(Math.abs(diff)),full=diff===0?'Same as usual':`${far} ${diff>0?'above':'below'} usual`;
+  const word=value==null||diff==null?'':tile?`<span aria-hidden="true">${diff===0?'Same':far}</span><span class="sr">${full}</span>`:full;
   const tone=n.tone==='good'?' lime':n.tone==='look'?' sun':'';
   return value==null?'':word?`<span class="chip${tone}">${diff?arrow(diff>0):''}${word}</span>`:usual==null?'<span class="chip">No usual yet</span>':'';
 }
 function healthCell(n,now){
   const r=reading(n,now),{name,icon,value,cap,shown}=r;
   const page=n.id==='asleep'?'Sleep':name; // hours of sleep has no page of its own
-  const chip=readingChip(n,r);
+  const chip=readingChip(n,r,true);
   return `<button class="mc" data-a="cardOpen" data-id="${n.id==='asleep'?'sleep':n.id}"><div class="t">${ficon(icon,'pinkt')}<span>${name}</span></div>${GO}<p><b>${shown??NONE}</b>${value==null?'':` <span class="u">${cap}</span>`}</p>${
     n.daily?'<p>Apple’s value for the day</p>':''}${chip&&`<p>${chip}</p>`}${opensWords(page)}</button>`;
 }
 function healthCells(b,now){
   const list=bodyRows().map(id=>b.numbers.find(n=>n.id===id)).filter(Boolean);
-  return `<div class="tcells"><div class="hhead"><h2>Health ${now?'today':'that day'}</h2><button class="textbtn" data-a="bodyEdit">Edit</button></div>${
+  return `<div class="tcells"><div class="hhead"><h2>Health ${now?'today':'that day'}, against usual</h2><button class="textbtn" data-a="bodyEdit">Edit</button></div>${
     list.length?`<div class="cells">${list.map(n=>healthCell(n,now)).join('')}</div>`:'<p class="note">No readings are chosen. Tap Edit to choose some.</p>'}</div>`;
 }
 function editNumbers(){ // chosen rows first, in their order, then the rest
@@ -3902,12 +3887,8 @@ function setBodyRows(list){
   render();const at=$('#sheet .shb'),top=at&&at.scrollTop;editNumbers();if(top)$('#sheet .shb').scrollTop=top;
 }
 const chevron=d=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d<0?'M15 5l-7 7 7 7':'M9 5l7 7-7 7'}"/></svg>`;
-/* the week view and Ready opened, one row each */
-function todayLinks(b){
-  const rows=(window.fuelHealth.bodyWeek?linkRow(bicon('week','vtint'),'This week','data-a="bodyWeekOpen"','Day by day'):'')
-    +(b&&b.ok&&b.readings?linkRow(bicon('ready','vtint'),`How ${SCORE} is worked out`,'data-a="readyOpen"'):'');
-  return rows?`<div class="card tlinks">${rows}</div>`:'';
-}
+/* the week view. ATP opened is behind Tor */
+const todayLinks=()=>window.fuelHealth.bodyWeek?`<div class="card tlinks">${linkRow(bicon('week','vtint'),'This week','data-a="bodyWeekOpen"')}</div>`:'';
 function vToday(){
   const k=bodyKey(),now=k===today(),b=bodyDays[k];
   if(ui.span&&healthOn())return vBodyWeek();
@@ -3918,17 +3899,17 @@ function vToday(){
   const nav=(n,label,sign)=>`<button class="btn round" data-a="bodyStep" data-n="${n}" aria-label="${label}">${sign}</button>`;
   const head=`<div class="top foodtop"><div><h1>${now?'Today':shortDate(k)}</h1><p>${now?niceDate(k):dayDiff(k,today())===1?'Yesterday':parseD(k).toLocaleDateString('en-US',{weekday:'long'})}</p></div><div class="datenav">${nav(-1,'Previous day',BACK)}${now?'':nav(1,'Next day',NEXT)}${gearBtn()}</div></div>${recoverNote()}`;
   const workout=todayWorkout(k),say=(text,more='')=>`<div class="card tsay"><p class="ans">${text}</p>${more}</div>`;
-  const rest=myDay(k,b&&b.ok?b:null,workout)+todayLinks(b);
+  const rest=myDay(k,b&&b.ok?b:null,workout)+todayLinks();
   let h;
   const empty=()=>({numbers:bodyRows().map(id=>({id}))}); // every cell with two dashes
   if(!healthOn())h=cellCard({state:'unlinked'},k,workout)+myDay(k,null,workout);
   else if(!b)h=say(rereadLine(bodyRead())||'Reading this day…')+rest;
-  else if(!b.ok)h=cellCard({state:'failed'},k,workout)+myDay(k,null,workout)+healthCells(empty(),now)+todayLinks(b);
+  else if(!b.ok)h=cellCard({state:'failed'},k,workout)+myDay(k,null,workout)+healthCells(empty(),now)+todayLinks();
   else if(b.updating&&!b.readings)h=say(rereadLine(b))+rest;
   else if(b.updating&&now)h=say(rereadLine(b),any&&isNum(b.at)?`<p class="note">These are your last scores, from ${atWhen(b.at)}.</p>`:'')
-    +(any?cellCard(b,from,todayWorkout(from)):'')+(fresh?warningsHTML(b,now,true):'')+myDay(k,fresh?b:null,workout)+healthCells(b,fresh)+todayLinks(b);
+    +(any?cellCard(b,from,todayWorkout(from)):'')+(fresh?warningsHTML(b,now,true):'')+myDay(k,fresh?b:null,workout)+healthCells(b,fresh)+todayLinks();
   else if(!b.readings&&!now)h=say('No readings for this day. Apple Health has nothing from the watch for it.')+rest;
-  else h=cellCard(b,k,workout)+(b.readings?warningsHTML(b,now,true):'')+myDay(k,b,workout)+healthCells(b,now)+todayLinks(b);
+  else h=cellCard(b,k,workout)+(b.readings?warningsHTML(b,now,true):'')+myDay(k,b,workout)+healthCells(b,now)+todayLinks();
   return head+`<div class="reads tgrid broad">${h}</div>`;
 }
 /* a page opened from Today (docs/today-pages.md): the way back, the day and the page's name */
