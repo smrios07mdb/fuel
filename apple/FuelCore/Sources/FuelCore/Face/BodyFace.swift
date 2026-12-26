@@ -59,14 +59,15 @@ public struct BodyFace: Equatable, Sendable {
     public let trend: String?
     /// Today's Load to aim for, on the scale of `load.part`. Nil with no range, or no Ready of today.
     public let loadAim: ClosedRange<Double>?
-    /// The words for `loadAim`. Nil with no Ready of today. A Go day with no range says so here, as the Body screen
-    /// draws no block for it.
+    /// The words for `loadAim`. Nil with no Ready of today. A day with Ready and no range says so here.
     public let aim: Aim?
     /// "This morning 72", on the Body screen while `ready` is a live number. Nil with none.
     public let morningSays: String?
     /// Today's readings that are far from usual, such as "Wrist temp up". Nil when none is.
     public let warning: String?
     public let block: Block
+    /// Today has a Ready, so `block` is the band's.
+    private let saysBand: Bool
 
     /// With `live`, today's Ready is the live one, as the face parts and the Body screen show it.
     public init(_ body: PackBody?, live: LiveReady? = nil, at date: Date, timeZone: TimeZone = .current) {
@@ -105,11 +106,12 @@ public struct BodyFace: Equatable, Sendable {
         aim =
             if loadAim != nil, let to = now?.to {
                 Aim(moved ? "Morning aim" : "Aim", Self.range(now?.from, to))
-            } else if band == .go {
+            } else if now != nil, body?.off != true {
                 Aim(Self.noRange, nil)
             } else {
                 nil
             }
+        saysBand = now != nil && body?.off != true
         trend = body?.off == true ? nil : now?.trend.map { "7-day HRV \($0)" }
         let far = body.flatMap { $0.off == true || $0.day < today ? nil : $0.warnings } ?? []
         warning = far.isEmpty ? nil : far.map(\.short).joined(separator: ", ")
@@ -135,9 +137,9 @@ public struct BodyFace: Equatable, Sendable {
             }
     }
 
-    /// The block as the Body screen draws it: a warning, or what is missing. Nil on a Go day, when Tor says the band
+    /// The block as the Body screen draws it: only what is missing. Nil on a day with a Ready, when Tor says the band
     /// alone, by its colour and its eyes.
-    public var screenBlock: Block? { band == .go ? nil : block }
+    public var screenBlock: Block? { saysBand ? nil : block }
 
     private static func why(_ why: String?) -> String {
         switch why.flatMap(BodyScores.Why.init) {

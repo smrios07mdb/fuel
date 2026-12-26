@@ -2,7 +2,7 @@ import FuelCore
 import SwiftUI
 
 /// Sleep, Tor as the ATP score and Load in one row under their names, the Load to aim for and the two readings
-/// (`docs/body.md`, "Watch"). The block shows only on a day that is not Go, or to say what is missing.
+/// (`docs/body.md`, "Watch"). The block shows only to say what is missing: Tor alone says the band.
 struct BodyPage: View {
     @Environment(\.look) private var look
     let model: WatchModel
@@ -27,11 +27,11 @@ struct BodyPage: View {
         }
     }
 
-    /// Tor and the block show the live ATP, as the face does. The Load aim is the morning's.
+    /// Tor shows the live ATP, as the face does. The Load aim is the morning's.
     private func screen(_ face: BodyFace, _ hrv: HRVFace, needsUpdate: Bool) -> some View {
         VStack(spacing: 0) {
             TopRow(label: "Body")
-            // On a Go day the readings are on screen at once. It scrolls to what comes after.
+            // With a Ready today the readings are on screen at once. It scrolls to what comes after.
             ScrollView {
                 VStack(spacing: 0) {
                     HStack(spacing: 0) {
@@ -63,17 +63,13 @@ struct BodyPage: View {
                             .padding(.horizontal, Screen.side)
                             .padding(.top, 4)
                     }
-                    let morning = needsUpdate ? nil : face.morningSays
+                    if !needsUpdate, let morning = face.morningSays {
+                        line(Text(morning).font(Type.sans(16, .bold)))
+                    }
                     if let words = needsUpdate ? BodyFace.Block(title: "Update mTOR", line: "Update mTOR on your watch.")
                         : face.screenBlock
                     {
-                        block(
-                            words, needsUpdate ? nil : face.band?.colour, morning: morning,
-                            // Already said over the block.
-                            saysAim: !needsUpdate && face.aim != nil)
-                            .padding(.top, 8)
-                    } else if let morning {
-                        line(Text(morning).font(Type.sans(16, .bold)))
+                        block(words).padding(.top, 8)
                     }
                     HStack(spacing: 6) {
                         tile("HRV", hrv.text, old: hrv.old, words: hrv.words)
@@ -139,31 +135,18 @@ struct BodyPage: View {
         .accessibilityHint("Saves Apple's Readiness score")
     }
 
-    /// In the band's colour, with its word, on an Ease off or Rest day. A plain card when there is no Ready today.
-    /// `saysAim` leaves out the line with the Load range.
-    private func block(_ words: BodyFace.Block, _ colour: Color?, morning: String?, saysAim: Bool) -> some View {
+    /// A plain card: what is missing, and what to do about it.
+    private func block(_ words: BodyFace.Block) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(words.title).display(17).foregroundStyle(colour == nil ? look.text : .ink)
-            if !saysAim {
-                Text(words.line).font(Type.sans(14, .medium))
-                    .foregroundStyle(colour == nil ? look.muted : .inkOnColour)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            if let morning {
-                Text(morning).font(Type.sans(14, .bold))
-                    .foregroundStyle(colour == nil ? look.text : .ink)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+            Text(words.title).display(17).foregroundStyle(look.text)
+            Text(words.line).font(Type.sans(14, .medium)).foregroundStyle(look.muted)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, look == .black ? 10 : 12)
         .padding(.vertical, 8)
-        .background(colour ?? look.card, in: RoundedRectangle(cornerRadius: 14))
-        .overlay {
-            if look == .light || colour == nil {
-                RoundedRectangle(cornerRadius: 14).strokeBorder(look.line, lineWidth: look.border)
-            }
-        }
+        .background(look.card, in: RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(look.line, lineWidth: look.border))
         .padding(.horizontal, Screen.side)
         .accessibilityElement(children: .combine)
     }

@@ -727,7 +727,7 @@ private func pottering(to hour: Double, bpm: Double = 66) -> [BodyDays.Beat] {
         #expect(face.readyWords == "ATP, \(number) of 100, Ease off")
     }
 
-    // The Body screen: what Tor, the block and the lines under the drawings say (`docs/body.md`, "Watch").
+    // The Body screen and the block: what Tor and the words say (`docs/body.md`, "Watch").
 
     private func face(_ body: PackBody?, _ now: LiveReady?, at hour: Double = 21) -> BodyFace {
         BodyFace(body, live: now, at: at(hour), timeZone: utc)
@@ -749,7 +749,7 @@ private func pottering(to hour: Double, bpm: Double = 66) -> [BodyDays.Beat] {
         #expect(face.ready.text == "60" && face.band == .go && face.block.title == "Go")
         #expect(face.morningSays == "This morning 72")
         #expect(face.aim == .init("Aim", "11.5 to 14.5") && face.block.line == "Aim for Load 11.5 to 14.5")
-        // On Go there is no block: Tor says the band.
+        // The Body screen has no block for a band: Tor says it.
         #expect(face.screenBlock == nil)
         #expect(Tor(face).state == .today(.go) && Tor(face).number == "60" && !Tor(face).flexed)
     }
@@ -761,7 +761,7 @@ private func pottering(to hour: Double, bpm: Double = 66) -> [BodyDays.Beat] {
         #expect(face.band == .rest && face.block.title == "Rest" && Tor(face).state == .today(.rest))
         #expect(face.morningSays == "This morning 72")
         #expect(face.aim == .init("Morning aim", "11.5 to 14.5") && face.block.line == "Morning aim 11.5 to 14.5")
-        #expect(face.screenBlock == face.block)
+        #expect(face.screenBlock == nil)
         var under = body
         under.ready?.from = nil
         #expect(self.face(under, now).aim == .init("Morning aim", "under 14.5"))

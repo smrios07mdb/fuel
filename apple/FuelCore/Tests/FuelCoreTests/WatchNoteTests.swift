@@ -145,13 +145,13 @@ private func withStore(_ pack: Pack, _ body: (WatchStore, WorkoutStore, URL) thr
             let face = face(without)
             #expect(face.loadAim == nil && face.aim == nil)
         }
-        // A Go day has no block to say that there is no range, so the line under the drawings does.
-        let go = face(body(from: nil, to: nil))
-        #expect(go.loadAim == nil && go.aim == .init("No Load range yet", nil) && go.screenBlock == nil)
-        var easy = body(from: nil, to: nil)
-        easy.ready?.band = "Ease off"
-        #expect(face(easy).aim == nil)
-        #expect(face(easy).screenBlock == .init(title: "Ease off", line: "No Load range yet"))
+        // With a Ready there is no block to say that there is no range, so the line under the drawings does.
+        for band in ["Go", "Ease off", "Rest", "A later word"] {
+            var open = body(from: nil, to: nil)
+            open.ready?.band = band
+            let face = face(open)
+            #expect(face.loadAim == nil && face.aim == .init("No Load range yet", nil) && face.screenBlock == nil)
+        }
     }
 
     @Test func yesterdaysAimAndLoadAreNotSaidAsTodays() {
