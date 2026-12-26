@@ -27,13 +27,13 @@ test('Tor opens what made ATP, today’s Load range and tonight’s bedtime', as
   const hero = page.locator('.readyhero').getByRole('img', { name: 'ATP 72 percent' });
   await expect(hero).toHaveAttribute('data-eyes', 'happy');
   expect((await hero.boundingBox()).width).toBeCloseTo(124, 0);
-  await expect(page.locator('.readyhero .chip')).toHaveText('Go');
+  await expect(page.locator('.readyhero .chip')).toHaveCount(0); // Tor says the band
   await page.screenshot({ path: test.info().outputPath('atp-opened.png') });
   await expect(page.locator('.readyhero')).toContainText('9 above your usual of 63.');
   await expect(page.locator('.why .whyhead')).toHaveText([/Heart rate variability\s*62 ms\s*\+7/, /Resting heart rate\s*51 bpm\s*\+2/, /Sleep\s*84%\s*\+1/, /Breathing rate\s*14\.1 a minute\s*0/]);
   await expect(app(page)).toContainText('Aim for Load 11.5 to 14.5');
   await expect(app(page)).toContainText('Asleep by 10:50 PM');
-  await expect(app(page)).toContainText('For 7:45 of sleep before your usual 6:45 AM. Today’s Load adds 10 minutes.');
+  await expect(app(page)).toContainText('For 7:55 of sleep.');
   // last night sits above its bar and usual below it, where the scale puts them
   const first = page.locator('.why').first();
   const bar = await first.locator('.rtrack').boundingBox();
