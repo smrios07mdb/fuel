@@ -68,7 +68,7 @@ The body scores are another exception. Swift works out Sleep, ATP and Load from 
 | Part | How it goes out | How to go back |
 | --- | --- | --- |
 | Web | merge to main, tests pass, `publish.yml` | GitHub Actions, "Way back", tag `before-version-N` |
-| Apps by TestFlight | merge that changes `apple/`, `index.html` or `fonts/`, `testflight.yml` | TestFlight, "Previous Builds" |
+| Apps by TestFlight | merge that changes `apple/`, `index.html` or `fonts/`, or a last build 45 days old (`testflight-fresh.yml`), `testflight.yml` | TestFlight, "Previous Builds" |
 | Apps from the Mac | `bash apple/install.sh` | check out an earlier commit, run it again |
 
 Back up first: older code may not read newer data. `README.md` has the steps.
@@ -87,7 +87,7 @@ Back up first: older code may not read newer data. `README.md` has the steps.
 | A widget has no score for today | "Open mTOR" |
 | Tests fail on main | nothing is published; the run on GitHub is red |
 | A finished app crashes in the TestFlight check | nothing is sent |
-| An app is too old | it stops opening: 90 days by TestFlight, a year from the Mac |
+| An app is too old | it stops opening: 90 days by TestFlight, a year from the Mac. For TestFlight, Settings shows the last day and warns 14 days before |
 
 ## Food data, as stored
 
