@@ -188,20 +188,26 @@ public enum BodyWeek {
             return "\(BodyScores.name) averaged \(Int(ready.rounded()))\(load). No \(each) stands out."
         }
 
-        private func word(_ count: Int) -> String {
-            let words = ["two", "three", "four", "five", "six", "seven"]
-            return count >= 2 && count < words.count + 2 ? words[count - 2] : String(count)
-        }
-
         /// Its weekday in a week, its date in anything longer.
         private func day(_ i: Int) -> String {
-            guard let date = HealthDays.start(of: marks[i].k, calendar: calendar) else { return marks[i].k }
-            let formatter = DateFormatter()
-            formatter.calendar = calendar
-            formatter.timeZone = calendar.timeZone
-            formatter.locale = Locale(identifier: "en_US_POSIX")
-            formatter.dateFormat = span == .week ? "EEEE" : "MMM d"
-            return formatter.string(from: date)
+            BodyWeek.date(marks[i].k, span == .week ? "EEEE" : "MMM d", calendar)
         }
+    }
+
+    /// A number as a word, up to seven.
+    static func word(_ count: Int) -> String {
+        let words = ["one", "two", "three", "four", "five", "six", "seven"]
+        return count >= 1 && count <= words.count ? words[count - 1] : String(count)
+    }
+
+    /// The day `k`, yyyy-MM-dd, written as `format` says.
+    static func date(_ k: String, _ format: String, _ calendar: Calendar) -> String {
+        guard let date = HealthDays.start(of: k, calendar: calendar) else { return k }
+        let formatter = DateFormatter()
+        formatter.calendar = calendar
+        formatter.timeZone = calendar.timeZone
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = format
+        return formatter.string(from: date)
     }
 }

@@ -219,6 +219,55 @@ private actor Health: BodyStore.Source {
         #expect(try screen().updating == nil && screen().nothing == nil)
     }
 
+    private func reading(_ id: String, _ k: String = today, now: Date = noon) throws -> BodyReading.Reply {
+        try BodyReading.reply(folder: folder, id: id, day: k, now: now, calendar: calendar)
+    }
+    private func tile(_ id: String, _ k: String = today, now: Date = noon) throws -> BodyScreen.Number? {
+        try screen(k, now: now).numbers.first { $0.id == id }
+    }
+
+    @Test func thePageBehindATileFollowsTheTileThroughAnUpdate() async throws {
+        defer { clean() }
+        let health = try await before(5)
+        for id in BodyReading.ids {
+            let reply = try reading(id)
+            try #expect(reply.ok && reply.updating == true && reply.of == nil && reply.now == tile(id), "\(id)")
+            #expect(reply.at == at(today, 9).timeIntervalSince1970 * 1000)
+        }
+        #expect(try reading("hrv").month?.marks.last?.k == today)
+
+        try await update(health)
+        let after = try reading("hrv")
+        try #expect(after.updating == nil && after.at == nil && after.now == tile("hrv"))
+    }
+
+    @Test func thePageShowsTheDayTheShownTilesAreFrom() async throws {
+        defer { clean() }
+        // The old records end before last night, so the tiles are yesterday's.
+        _ = try await before(5, read: at(day(-1), 9))
+        let reply = try reading("hrv")
+        #expect(try screen().of == day(-1))
+        #expect(reply.k == today && reply.of == day(-1) && reply.updating == true)
+        try #expect(reply.now?.value != nil && reply.now == tile("hrv"))
+        #expect(reply.week?.marks.last?.k == day(-1))
+    }
+
+    @Test func recordsThatCannotBeUsedLeaveTheShownTileAndSayAnUpdateIsUnderWay() async throws {
+        defer { clean() }
+        _ = try await before(4)
+        for id in BodyReading.ids {
+            let reply = try reading(id)
+            try #expect(reply.ok && reply.updating == true && reply.now == tile(id), "\(id)")
+            #expect(reply.week == nil && reply.month == nil && reply.half == nil && reply.low == nil)
+        }
+        #expect(try reading("hrv").now?.value != nil)
+        let later = try reading("hrv", day(1), now: at(day(1), 8))
+        try #expect(later.k == day(1) && later.of == today && later.now == tile("hrv", day(1), now: at(day(1), 8)))
+        // An earlier day has no tiles to show.
+        let past = try reading("hrv", day(-3))
+        #expect(past.ok && past.updating == true && past.now == nil && past.week == nil)
+    }
+
     /// Health started the app while the phone was locked, so it holds no last scores.
     @Test func anAppThatCouldNotReadItsLastWatchScoresReadsThemAgain() async throws {
         defer { clean() }
