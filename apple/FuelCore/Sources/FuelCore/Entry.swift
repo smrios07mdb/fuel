@@ -8,6 +8,8 @@ public struct Entry: Codable, Equatable, Sendable, Identifiable {
 
     /// The version of the kind `apple`. An iPhone app from before it keeps a newer entry until it is updated.
     static let appleVersion = 2
+    /// One with Apple's words. An iPhone app from before them keeps it too, rather than take it without them.
+    static let appleWordsVersion = 3
     /// The same for the kind `look`, a pick of the Load look. No watch app makes one any more, but one can still wait,
     /// and it must be read and sent with the entries beside it (`docs/watch-sync.md`, "The Load look").
     static let lookVersion = 2
@@ -73,9 +75,10 @@ public struct Entry: Codable, Equatable, Sendable, Identifiable {
     public var start: Int64?
     public var end: Int64?
     public var health: Bool?
-    /// Apple's Readiness, 0 to 10, with its marks and what mTOR's own number was then (`AppleScores`).
+    /// Apple's Readiness, 0 to 10, with its marks, its words and what mTOR's own number was then (`AppleScores`).
     public var score: Int?
     public var marks: AppleMarks?
+    public var words: AppleWords?
     public var sleepScore: Int?
     public var ours: AppleOurs?
     /// The word of a waiting `look` entry, sent on as it was saved.

@@ -28,7 +28,17 @@ private func score(_ id: String, _ score: Int = 7, ours value: Double? = 60, at 
 }
 
 private func back(_ id: String, _ of: String, at date: Date = noon + 60) -> Entry {
-    .appleUndo(of, at: date, timeZone: utc, id: id)
+    .appleUndo(of: score(of), at: date, timeZone: utc, id: id)
+}
+
+/// One with a heading and a word of each kind.
+private func worded(_ id: String, at date: Date = noon) -> Entry {
+    var answers = AppleAnswers()
+    answers.tap(.raising, of: .fitness)
+    answers.pick("steady", of: .fitness)
+    answers.pick("favorable", of: .vitals)
+    answers.tap(.lowering, of: .sleep)
+    return .apple(8, marks: answers.marks, words: answers.words, ours: nil, at: date, timeZone: utc, id: id)
 }
 
 private final class Queue: EntryTransport {
@@ -75,11 +85,15 @@ private func withPair(_ body: (Pair) throws -> Void) throws {
         var mine = ours(60)
         (mine.activity, mine.vitals, mine.sleep) = (-0.45, 0, 0.8)
         let at = Date(timeIntervalSince1970: 1_893_502_800)
+        let first = Entry.apple(
+            7, marks: .init(activity: .lowering, vitals: .notShown, sleep: .raising), sleepScore: 88, ours: mine, at: at,
+            timeZone: utc, id: "p1")
+        let third = Entry.apple(
+            8, marks: .init(activity: .raising, sleep: .notShown), words: .init(activity: "steady", vitals: "favorable"),
+            ours: nil, at: at + 86_400, timeZone: utc, id: "p3")
         let made = [
-            Entry.apple(
-                7, marks: .init(activity: .lowering, vitals: .notShown, sleep: .raising), sleepScore: 88, ours: mine, at: at,
-                timeZone: utc, id: "p1"),
-            back("p2", "p1", at: at + 60),
+            first, Entry.appleUndo(of: first, at: at + 60, timeZone: utc, id: "p2"),
+            third, Entry.appleUndo(of: third, at: at + 86_460, timeZone: utc, id: "p4"),
         ]
         let written = try made.map { try #require(JSONSerialization.jsonObject(with: $0.data()) as? NSDictionary) }
         #expect(written == expected)
@@ -96,11 +110,120 @@ private func withPair(_ body: (Pair) throws -> Void) throws {
         }
     }
 
-    @Test func theMarksGoRoundAndNoneIsLeftOut() {
-        let all: [AppleMarks.Mark?] = [nil, .raising, .lowering, .notShown]
-        #expect(all.map(AppleMarks.Mark.after) == [.raising, .lowering, .notShown, nil])
-        #expect(all.map(AppleMarks.Mark.word) == ["Add", "Raising", "Lowering", "Not shown"])
-        #expect(Entry.apple(5, ours: nil).marks == nil && Entry.apple(5, ours: nil).sleepScore == nil)
+    @Test func eachPartHasApplesWordsFromBestToWorstThenOther() {
+        #expect(ApplePart.allCases.map(\.name) == ["Fitness", "Vitals", "Sleep"])
+        #expect(ApplePart.fitness.words.map(\.name) == ["Reduced", "Steady", "Increased", "Other"])
+        #expect(ApplePart.vitals.words.map(\.name) == ["Favorable", "Typical", "Slightly Off", "Notably Off", "Other"])
+        #expect(ApplePart.sleep.words.map(\.name) == ["Very High", "High", "OK", "Low", "Very Low", "Other"])
+        #expect(ApplePart.sleep.words.map(\.id) == ["veryHigh", "high", "ok", "low", "veryLow", "other"])
+    }
+
+    @Test func aWordAndAHeadingAreApart() {
+        var answers = AppleAnswers()
+        #expect(answers.said(.fitness) == "Add")
+        answers.tap(.lowering, of: .fitness)
+        #expect(answers.said(.fitness) == "Lowering" && answers.word(.fitness) == nil)
+        // The same word under either heading, and neither is made from the other.
+        answers.pick("steady", of: .fitness)
+        #expect(answers.said(.fitness) == "Steady" && answers.mark(.fitness) == .lowering)
+        answers.tap(.raising, of: .fitness)
+        #expect(answers.said(.fitness) == "Steady" && answers.mark(.fitness) == .raising)
+        answers.pick("ok", of: .sleep)
+        #expect(answers.mark(.sleep) == nil && answers.said(.sleep) == "OK")
+        // Again takes each away.
+        answers.tap(.raising, of: .fitness)
+        answers.pick("steady", of: .fitness)
+        answers.pick("ok", of: .sleep)
+        #expect(answers == AppleAnswers())
+        // A part is its own.
+        answers.pick("typical", of: .vitals)
+        #expect(answers.words == .init(vitals: "typical") && answers.marks == .init())
+    }
+
+    @Test func notShownHasNoWordAndNoHeading() {
+        var answers = AppleAnswers()
+        answers.tap(.raising, of: .vitals)
+        answers.pick("favorable", of: .vitals)
+        answers.notShown(.vitals)
+        #expect(answers.said(.vitals) == "Not shown" && answers.word(.vitals) == nil && answers.mark(.vitals) == .notShown)
+        answers.pick("typical", of: .vitals)
+        #expect(answers.said(.vitals) == "Typical" && answers.mark(.vitals) == nil)
+        answers.notShown(.vitals)
+        answers.tap(.lowering, of: .vitals)
+        #expect(answers.said(.vitals) == "Lowering")
+        answers.notShown(.vitals)
+        answers.notShown(.vitals)
+        #expect(answers == AppleAnswers())
+    }
+
+    @Test func onlyAScoreWithWordsHasTheNewerVersion() {
+        let bare = Entry.apple(5, ours: nil)
+        #expect(bare.marks == nil && bare.words == nil && bare.sleepScore == nil && bare.version == 2)
+        #expect(Entry.apple(5, marks: .init(sleep: .raising), ours: nil).version == 2)
+        #expect(worded("r1").version == 3)
+        #expect(Entry.appleUndo(of: bare).version == 2 && Entry.appleUndo(of: worded("r1")).version == 3)
+    }
+
+    /// A score kept before the words, as it lies in the file.
+    @Test func anOlderScoreKeepsItsMarksAndHasNoWord() throws {
+        try withPair { pair in
+            let old = """
+                {"at":1893502800000,"day":"2030-01-01","format":"fuel-entry","id":"o2","kind":"apple",
+                "marks":{"activity":"raising","sleep":"notShown"},"score":6,"version":2}
+                """
+            try pair.inbox.receive(Data(old.utf8))
+            try pair.scores.take(from: pair.inbox, now: noon)
+            let kept = try #require(try pair.scores.scores().first)
+            #expect(kept.marks == .init(activity: .raising, sleep: .notShown) && kept.words == nil)
+            let file = try #require(try AppleShare.make(folder: pair.phoneFolder, now: noon, calendar: calendar))
+            #expect(file.scores == [kept])
+        }
+    }
+
+    @Test func theWordsAndTheMarksReachThePhoneAndTheFileOnce() throws {
+        try withPair { pair in
+            try pair.watch.log(worded("r1"))
+            let again = try WatchStore(folder: pair.watchFolder, now: noon + 5)
+            #expect(again.lastAppleScore == worded("r1"))
+            let arrived = pair.sent()
+            for data in arrived + arrived { try pair.inbox.receive(data) }
+            try pair.scores.take(from: pair.inbox, now: noon)
+            for data in arrived { try pair.inbox.receive(data) }
+            try pair.scores.take(from: pair.inbox, now: noon + 60)
+            #expect(try pair.scores.scores() == [worded("r1")])
+            let file = try #require(try AppleShare.make(folder: pair.phoneFolder, now: noon, calendar: calendar))
+            let json = try #require(JSONSerialization.jsonObject(with: file.data()) as? [String: Any])
+            let score = try #require((json["scores"] as? [[String: Any]])?.first)
+            #expect(score["words"] as? NSDictionary == ["activity": "steady", "vitals": "favorable"])
+            #expect(score["marks"] as? NSDictionary == ["activity": "raising", "sleep": "lowering"])
+            try pair.confirm()
+            #expect(pair.watch.waiting.isEmpty)
+        }
+    }
+
+    @Test func undoTakesBackAScoreWithWords() throws {
+        try withPair { pair in
+            try pair.watch.log(worded("r1"))
+            for data in pair.sent() { try pair.inbox.receive(data) }
+            try pair.scores.take(from: pair.inbox, now: noon)
+            try pair.confirm()
+            try pair.watch.log(.appleUndo(of: worded("r1"), at: noon + 60, timeZone: utc, id: "u1"))
+            #expect(pair.watch.lastAppleScore == nil)
+            for data in pair.sent() { try pair.inbox.receive(data) }
+            try pair.scores.take(from: pair.inbox, now: noon)
+            #expect(try pair.scores.scores().isEmpty)
+        }
+    }
+
+    /// The phone keeps a word added after it was built.
+    @Test func aWordThePhoneDoesNotKnowIsKeptAsItCame() throws {
+        try withPair { pair in
+            let entry = Entry.apple(
+                5, words: .init(activity: "madeUpWord"), ours: nil, at: noon, timeZone: utc, id: "n1")
+            try pair.inbox.receive(entry.data())
+            try pair.scores.take(from: pair.inbox, now: noon)
+            #expect(try pair.scores.scores().first?.words?.activity == "madeUpWord")
+        }
     }
 
     /// Else a fit reads answers he never gave.
@@ -257,7 +380,7 @@ private func withPair(_ body: (Pair) throws -> Void) throws {
             var undo = Entry(.undo, at: noon, timeZone: utc, id: "u9")
             undo.of = "w1"
             var newer = score("r9")
-            newer.version = 3
+            newer.version = 4
             let badSleep = Entry.apple(7, sleepScore: 101, ours: nil, at: noon, timeZone: utc, id: "r7")
             for entry in [weight, undo, newer, score("r1"), score("r8", 11), badSleep] { try pair.inbox.receive(entry.data()) }
             try pair.inbox.receive(Data("not an entry".utf8))
@@ -307,6 +430,35 @@ private func withPair(_ body: (Pair) throws -> Void) throws {
             #expect(try pair.scores.scores() == [score("r1")])
             try pair.confirm(now: noon + 90 * day)
             #expect(pair.watch.waiting.isEmpty)
+        }
+    }
+
+    /// The app before the words takes `apple` up to version 2, and leaves what is above it in the inbox.
+    @Test func aPhoneAppFromBeforeTheWordsHoldsTheScoreAndItsUndo() throws {
+        try withPair { pair in
+            try pair.watch.log(worded("r1"))
+            try pair.watch.log(.appleUndo(of: worded("r1"), at: noon + 60, timeZone: utc, id: "u1"))
+            try pair.watch.log(score("r2", at: noon + 120))
+            let queue = Queue()
+            WatchSender(store: pair.watch, transport: queue).flush(now: noon)
+            #expect(queue.messages.map { $0["version"] as? Int } == [3, 3, 2])
+            for data in pair.sent() { try pair.inbox.receive(data) }
+            // Updated: what waited is all there, and the undo still counts.
+            try pair.scores.take(from: pair.inbox, now: noon + 90 * day)
+            #expect(try pair.scores.scores().map(\.id) == ["r2"])
+            #expect(try pair.inbox.waiting().isEmpty)
+        }
+    }
+
+    /// A watch app from before the words sends marks only.
+    @Test func anOlderWatchAppsScoreIsTakenWithNoWord() throws {
+        try withPair { pair in
+            let old = Entry.apple(4, marks: .init(vitals: .lowering), ours: nil, at: noon, timeZone: utc, id: "o1")
+            #expect(old.version == 2)
+            try pair.inbox.receive(old.data())
+            try pair.scores.take(from: pair.inbox, now: noon)
+            #expect(try pair.scores.scores() == [old])
+            #expect(try pair.scores.scores().first?.words == nil)
         }
     }
 
