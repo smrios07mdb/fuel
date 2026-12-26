@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import * as atp from '../apple/why-atp.mjs';
-import { atpDays, bodyDay, bodyHalf, bodyMonth, bodyReading, bodySleep, bodyWeek, bodyWorkout, emptyDay, habits, learningDay, liveRecord, sleepDay } from './browser/made-up-body.mjs';
+import { atpDays, bodyDay, bodyHalf, bodyMonth, bodyMoved, bodyReading, bodySleep, bodyWeek, bodyWorkout, emptyDay, habits, learningDay, liveRecord, nothingMoved, sleepDay } from './browser/made-up-body.mjs';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const html = read('index.html');
@@ -4772,8 +4772,8 @@ test('the list to write holds the food, the typed weight and the finished workou
 
 // Today in the iPhone app. The app works the day out and the page draws it; the test is the app. Made up.
 const bodyPhone = () => {
-  const phone = { asked: [], spans: [], readings: [], loads: [], workouts: [], sleeps: [], read() {}, write() {}, scores() {}, body: k => phone.asked.push(k), bodyWeek: s => phone.spans.push(s),
-    bodyReading: (id, k) => phone.readings.push(id + ' ' + k), bodyLoad: k => phone.loads.push(k), bodyWorkout: (k, start, name) => phone.workouts.push([k, start, name]),
+  const phone = { asked: [], spans: [], readings: [], moves: [], loads: [], workouts: [], sleeps: [], read() {}, write() {}, scores() {}, body: k => phone.asked.push(k), bodyWeek: s => phone.spans.push(s),
+    bodyReading: (id, k) => phone.readings.push(id + ' ' + k), bodyMoved: (id, k) => phone.moves.push(id + ' ' + k), bodyLoad: k => phone.loads.push(k), bodyWorkout: (k, start, name) => phone.workouts.push([k, start, name]),
     bodySleep: k => phone.sleeps.push(k) };
   return phone;
 };
@@ -5401,6 +5401,129 @@ test('while the Sleep answer is on its way, after a failure and during an update
   const said = words(app.screen());
   assert.match(said, /Updating your readings after the update\. Keep mTOR open\. These are your last scores, from today at/);
   assert.doesNotMatch(said, /What you can do/);
+});
+
+// docs/today-pages.md, task 9: what moved it
+const MOVED = ['hrv', 'resting', 'breathing', 'onTime', 'steps', 'burn'];
+const moved = (app, reply) => { app.context.window.fuelBodyMoved(JSON.stringify(reply)); return movedCard(app); };
+// the card in words, or '' with none
+const movedCard = app => words((app.screen().match(/<div class="card bcard"><div class="micro">What moved it<\/div>[\s\S]*?(?=<div class="card bcard">|$)/) || [''])[0]);
+
+test('What moved it stands between how it moved and what to do, and is asked for only where there is one', async () => {
+  const { app, k, phone } = await openBody();
+  app.run('S.weights[today()]=81.6');
+  for (const id of READINGS) {
+    phone.moves.length = 0;
+    await openReading(app, id, bodyDay(k));
+    assert.deepEqual(phone.moves, MOVED.includes(id) ? [`${id} ${k}`] : [], id);
+    assert.equal(movedCard(app), '', id); // nothing until the answer is in
+    if (MOVED.includes(id)) {
+      moved(app, bodyMoved(k, id));
+      assert.deepEqual(cards(app).map(c => c[0]).slice(-3), ['How it has moved', 'What moved it', 'What you can do'], id);
+      assert.ok((app.screen().match(/class="brow mrow"/g) || []).length <= 3, id);
+    }
+    await app.tap('cardClose');
+  }
+});
+
+test('each row has what it was, what it usually does and how many days stand behind it', async () => {
+  const { app, k } = await openBody();
+  const page = async id => { await openReading(app, id, bodyDay(k)); const said = moved(app, bodyMoved(k, id)), html = app.screen(); await app.tap('cardClose'); return [said, html]; };
+  const [hrv, html] = await page('hrv');
+  assert.equal(hrv, 'What moved it An easy day yesterday is the likely reason. '
+    + 'Easy day yesterday Load 6.8, usual 11.6. After days like it: 9 ms higher, 9 days against 21. 9 ms '
+    + 'A short night 6:48 asleep. On nights under 7 hours: 8 ms lower, 8 nights against 22. 8 ms '
+    + 'Last meal at 7:40 PM After a last meal before 8 PM: 7 ms higher, 12 days against 14. 7 ms A pattern from the 30 days before, not proof.');
+  assert.match(html, /<span class="chip sun"><svg[^>]*><path d="M1 1l5 8 5-8z"\/><\/svg>8 ms/); // down, and not the good side
+  assert.match((await page('resting'))[1], /<span class="chip lime"><svg[^>]*><path d="M1 1l5 8 5-8z"\/><\/svg>3 bpm/); // down is the good side
+  assert.match((await page('breathing'))[0], /9 days against 17\. 0\.4 A pattern/);
+  assert.match((await page('onTime'))[0], /Friday and Saturday pulled it down\. To Friday, Jan 11 Bed 11:48 PM, up 7:28 AM\. 58% .* Last night Bed 11:20 PM, up 7:09 AM\. 78% Each night/);
+  assert.match((await page('steps'))[0], /9 AM to 12 PM 1,100 steps\. Your usual is 2,500\. 1,400 fewer 7 to 9 AM Your walk was in these hours\. Your usual is 3,900\. 4,950 steps Steps are kept/);
+});
+
+test('with nothing that stands out the card is one line, and with no title there is no card', async () => {
+  const { app, k } = await openBody();
+  await openReading(app, 'hrv', bodyDay(k));
+  assert.equal(moved(app, nothingMoved(k, 'hrv')), 'What moved it Nothing stands out.');
+  assert.equal(moved(app, { ok: true, id: 'hrv', k, rows: [] }), '');
+  assert.equal(moved(app, { ok: true, id: 'hrv', k, rows: [], updating: true }), '');
+  // two rows that part the days the same way say so
+  const twins = bodyMoved(k, 'hrv');
+  twins.rows[1].sameAs = 'Easy day yesterday';
+  assert.match(moved(app, twins), /8 nights against 22\. The same days as “Easy day yesterday”, so either could be the reason\. 8 ms/);
+  // an answer for another page changes nothing, and neither does one that cannot be read
+  moved(app, nothingMoved(k, 'hrv'));
+  assert.equal(moved(app, bodyMoved(k, 'resting')), 'What moved it Nothing stands out.');
+  app.context.window.fuelBodyMoved('not an answer');
+  assert.equal(movedCard(app), 'What moved it Nothing stands out.');
+});
+
+test('What moved it says when it could not be worked out, asks again, and stays away while there is no usual or no reading of today', async () => {
+  const { app, k, phone } = await openBody();
+  await openReading(app, 'hrv', bodyDay(k));
+  app.context.window.fuelBodyMoved(JSON.stringify({ ok: false, id: 'hrv', k }));
+  assert.match(words(app.screen()), /What moved it could not be worked out\. Unlock the phone, then tap Try again\. Try again What you can do/);
+  phone.moves.length = 0;
+  await app.tap('readingAsk');
+  assert.deepEqual(phone.moves, [`hrv ${k}`]);
+  assert.doesNotMatch(words(app.screen()), /could not be worked out/);
+  // new readings on the phone ask again
+  phone.moves.length = 0;
+  app.context.window.fuelScoresChanged(true);
+  assert.deepEqual(phone.moves, [`hrv ${k}`]);
+  app.context.window.fuelBodyReading(JSON.stringify(bodyReading(k, 'hrv')));
+  assert.notEqual(moved(app, bodyMoved(k, 'hrv')), '');
+  app.context.window.fuelBody(JSON.stringify(bodyDay(k, { updating: true, at: Date.now() })));
+  assert.equal(movedCard(app), '');
+  await app.tap('cardClose');
+  const learning = bodyDay(k, { numbers: bodyDay(k).numbers.map(({ id, value }) => ({ id, value })) });
+  await openReading(app, 'hrv', learning, { ...NOTHING_IN_IT, nights: 3, nightsNeeded: 7 });
+  assert.equal(moved(app, nothingMoved(k, 'hrv', 'Too few days to compare yet.')), '');
+});
+
+test('burn names the program day and adds the kcal of another app\'s workout in those hours', async () => {
+  const { app, k } = await openBody();
+  const time = (h, m) => app.run(`parseD('${k}').setHours(${h},${m})`);
+  const walk = { name: 'Walking', load: 3.4, start: time(7, 30), end: time(8, 5) };
+  const lift = { name: 'Strength training', load: 9.8, sets: 18, fuel: true, start: time(12, 10), end: time(13, 10) };
+  const day = bodyDay(k, { workouts: [walk, lift] });
+  app.run(`S.workouts['${k}']=[{name:'Walking',min:35,kcal:160},{name:'Strength training',min:60,kcal:420}]`);
+  await openReading(app, 'burn', day);
+  let said = moved(app, bodyMoved(k, 'burn'));
+  assert.match(said, /12 to 2 PM Your mTOR workout was in these hours\. Your usual is 390\. 570 kcal 7 to 9 AM Your walk was in these hours\. Your usual is 220\. 370 kcal/);
+  assert.match(said, /Walk, 7:30 to 8:05 AM Its own kcal from moving, as Apple Health has it\. 160 kcal Totals are/);
+  assert.doesNotMatch(said, /420/); // a workout done in mTOR has none of its own
+  // a program day has its own name
+  await addProgramTo(app);
+  app.run(`{const b=S.training.blocks['made-up-a'],id=Object.keys(b.program.exercises)[0];b.sets.push({block:'made-up-a',cycle:0,day:0,slot:0,set:0,exercise:id,name:'x',weight:20,reps:9,done:true,date:'${k}',at:${lift.start + 6e4}});render()}`);
+  assert.ok(movedCard(app).includes(`${firstDay(app)} was in these hours.`));
+  // never a fourth row, none for a workout outside the hours named, and none when nothing stands out
+  const rows = bodyMoved(k, 'burn').rows;
+  assert.doesNotMatch(moved(app, bodyMoved(k, 'burn', { rows: [...rows, { ...rows[1], name: '9 to 11 AM', from: 9, to: 11 }] })), /Its own kcal/);
+  assert.doesNotMatch(moved(app, bodyMoved(k, 'burn', { rows: [rows[0]] })), /Its own kcal/);
+  assert.equal(moved(app, nothingMoved(k, 'burn')), 'What moved it Nothing stands out.');
+});
+
+test('on Sleep the bedtime is a fact about the score, and only the meal is a pattern', async () => {
+  const { app, k, phone } = await openSleep();
+  assert.equal(phone.moves.at(-1), `sleep ${k}`);
+  assert.equal(moved(app, bodyMoved(k, 'sleep')), 'What moved it A late bedtime cost you points. '
+    + 'Bedtime 11:20 PM 30 minutes after your usual. It is part of the score, under On time. 30 min late '
+    + 'Last meal at 7:40 PM After a last meal before 8 PM: 6 points higher, 12 days against 14. 6 '
+    + 'The bedtime is part of the score. The last meal is a pattern from the 30 days before, not proof.');
+  assert.deepEqual(cards(app).map(c => c[0]).slice(-3), ['How it has moved', 'What moved it', 'What you can do']);
+  // with no pattern the bedtime still shows, and claims to be none
+  assert.match(moved(app, nothingMoved(k, 'sleep')), /A late bedtime cost you points\. Bedtime 11:20 PM .* 30 min late$/);
+  const sleep = more => app.context.window.fuelBodySleep(JSON.stringify(bodySleep(k, sleepDay(k), more)));
+  sleep({ bedOff: -75 });
+  assert.match(movedCard(app), /An early bedtime cost you points\. Bedtime 11:20 PM 1:15 before your usual\. .* 1:15 h early$/);
+  // near the usual, or full points: the app's own words
+  sleep({ bedOff: 14 });
+  assert.equal(movedCard(app), 'What moved it Nothing stands out.');
+  sleep({ parts: [{ id: 'hours', points: 44, of: 60 }, { id: 'onTime', points: 20, of: 20 }, { id: 'inBed', points: 20, of: 20 }] });
+  assert.equal(movedCard(app), 'What moved it Nothing stands out.');
+  sleep({ bedOff: undefined, usualBed: undefined, usual: undefined, nights: 2, nightsNeeded: 7 });
+  assert.equal(movedCard(app), '');
 });
 
 test('Sleep opens from hours of sleep and from its bar on ATP, and goes back there', async () => {
@@ -6059,7 +6182,7 @@ test('every Body icon is the drawing in docs/body/source/gen.py', () => {
   const gen = read('docs/body/source/gen.py');
   const icons = html.match(/const BODY_ICONS=\{[\s\S]*?\n\};/)[0];
   const paths = [...icons.matchAll(/ d="([^"]+)"/g)].map(m => m[1]);
-  assert.equal(icons.match(/^ \w+:/gm).length, 14);
+  assert.equal(icons.match(/^ \w+:/gm).length, 15);
   assert.ok(paths.length >= 20);
   const heart = gen.match(/^HEART='([^']+)'/m)[1];
   for (const d of paths) assert.ok(gen.includes(d) || d === heart, d);
