@@ -164,3 +164,42 @@ export const bodyReading = (k, id, day = bodyDay(k), more = {}) => {
     last7: against(LAST[id][0]), last30: against(LAST[id][1]), ...more,
   };
 };
+
+// The page behind the Load heart, as apple/FuelCore/Sources/FuelCore/BodyLoad.swift hands it to the page: the made-up
+// day of the picture docs/today-pages/07-load.png, at 2:10 PM.
+export const loadDay = (k, more = {}) => bodyDay(k, {
+  workouts: [
+    { name: 'Walking', load: 3.4, start: at(k, 0, 7, 30), end: at(k, 0, 8, 5) },
+    { name: 'Strength training', load: 9.8, sets: 18, fuel: true, start: at(k, 0, 11, 48), end: at(k, 0, 12, 58) },
+  ],
+  tonight: { bed: 22 * 60 + 50, wake: 6 * 60 + 45, base: 465, fromLoad: 0 },
+  ...more,
+});
+const DAY_LINE = [0, 0, 0, 0, 0, 0, 0, .2, 3, 3.6, 4.5, 5.6, 6.4, 12.2, 12.5];
+const USUAL_LINE = [0, 0, 0, 0, 0, 0, .2, 1.8, 3.4, 4.2, 4.8, 5.4, 6, 6.5, 7, 7.6, 8.4, 9.4, 10.4, 11, 11.3, 11.5, 11.6, 11.6, 11.6];
+const WEEK_LOADS = [[8.6], [14.8, true], [16.2, true], [4.6], [11.1], [6.8], [12.6]];
+export const bodyLoad = (k, day = loadDay(k), more = {}) => {
+  const walk = day.workouts.find(w => w.name === 'Walking'), lift = day.workouts.find(w => w.fuel);
+  const session = (w, minutes, share) => w && { name: w.name, start: w.start, end: w.end, ...(w.fuel && { fuel: true, sets: w.sets }), load: w.load, minutes, share };
+  const week = WEEK_LOADS.map(([value, over], i) => ({
+    k: addDays(k, i - 6), value: i === 6 ? day.load ?? null : value, ...(over && { over }), ...(i === 6 && { soFar: true }),
+  }));
+  const month = Array.from({ length: 30 }, (_, i) => week[i - 23] ?? { k: addDays(k, i - 29), value: 8 + (i * 7) % 9, ...(i % 11 === 3 && { over: true }) });
+  const half = Array.from({ length: 26 }, (_, i) => ({ k: addDays(k, (i - 25) * 7 - 6), to: addDays(k, (i - 25) * 7), value: 9 + Math.round(i / 6) + (i * 5) % 3 / 2 }));
+  const lastAt = 14 * 60 + 10;
+  return {
+    ok: true, k, load: day.load, band: day.band, loadFrom: day.loadFrom, loadTo: day.loadTo,
+    usual: 11.6, days: 30, need: 7, spread: 2.9, plain: true, sleepMinutes: 6, walk: .3,
+    ...(day.load != null && {
+      line: [...DAY_LINE.map((load, i) => ({ at: i * 60, load })), { at: lastAt, load: day.load }],
+      sessions: [session(lift, 70, 53), session(walk, 35, 8)].filter(Boolean), rest: 39,
+      ...(lift && { reached: { at: at(k, 0, 12, 58), during: session(lift, 70, 53) } }),
+    }),
+    usualLine: USUAL_LINE.map((load, i) => ({ at: i * 60, load })),
+    week: { marks: week, title: 'Over your aim on 2 of the last 7 days.' },
+    month: { marks: month, title: 'Over your aim on 5 of the last 30 days.' },
+    half: { marks: half, title: 'Up from about 9.6 to about 13.2 since Jul 17.' },
+    last7: { id: 'load', value: 10.2, usual: 11.6, diff: -1.4 }, last30: { id: 'load', value: 11.6, usual: 11, diff: .6 },
+    ...more,
+  };
+};

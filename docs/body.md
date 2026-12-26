@@ -335,6 +335,21 @@ With no limits, more than half of the pages would claim something. `BodyMovedTes
 | Back to your usual | A mark was outside the range and on the bad side of the usual, and the last one is on its good side. Not for breathing or wrist temperature, which are good near it | Week |
 | Furthest off | The highest or the lowest mark outside the range, whichever is further from the usual. The usual is a mean, so it can lie outside the range | All |
 
+## What the Load page is given
+
+`BodyLoad.swift` in FuelCore works out the page behind the Load heart (`docs/today-pages.md`). The page asks with `bodyLoad(day)` and is answered at `window.fuelBodyLoad`. The page draws it (`docs/today-pages.md`, "Task 6, as built"). The number, the ATP word and the aim on the page are Today's own.
+
+- **The day's line** is the Load up to each hour, from the same minutes and the same rule as the Load itself. Its last point is the day's Load. For a day that is not over it ends at the last read of Health, or at the last minute that counts if that is later.
+- **A usual day** is the mean, hour by hour, of the full days with a Load among the 30 before. It ends at the usual itself. Like the usual, it needs 7 of them.
+- **Shares** are of the day's effort points, never one Load divided by another. Records of one session that share a minute are one, named after mTOR's own and then the longest. A workout that runs past midnight gives the next day its minutes. The rest of the day is what is left, and the whole percents add up to 100. A day with no points has none.
+- **Reached and passed** are the first minute by whose end the Load got to the low end of the aim, and the first that took it over the top. Each says which session was under way.
+- **Why the aim.** One spread is the standard deviation of the days the usual is the mean of, and at least 2. The page is told when that floor holds it, and when the aim is not what the plain rule of the band gives: Rest leaves room up to 5 and an aim is at least 2 wide.
+- **The walk.** An easy 30 minute walk is 30 minutes at the middle points a minute of the walks of the last 30 days and today. It adds what the rule says those points add to the day's. Only for a day that is not over.
+- **Week, month and 6 months.** A day over that day's aim is marked. 6 months are 26 means of the full days of 7, each of 3 or more. The last 7 full days are set against the usual, and the last 30 against the 30 before.
+- **After an update** the page follows Today's numbers. The history comes only when it gives that same Load and aim.
+
+The title of a week or a month is the first that fits: no Load in it; no usual yet, so how many days are in; no Load on the day shown (week only); no aim on any of its days; then how many days were over their aim. 6 months say up or down when the first and last third of the weeks, each 3 or more, are 1 point or more apart, and else that it is level.
+
 ## Apple's score beside ours
 
 Apple's Readiness runs from 0 to 10, and apps cannot read it. So Sergio copies it from Apple's app now and then, in a few seconds on the watch, and the numbers of the live ATP are later fitted to it. He asked for this on Dec 24, 2026: no screenshots. mTOR never reminds him.
