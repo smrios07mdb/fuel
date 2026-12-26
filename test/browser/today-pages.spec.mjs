@@ -198,6 +198,7 @@ test('before Apple Health is connected, nothing on Today opens a page', async ({
 
 // The tiles and the drawings, as drawn: the arrow in the corner, beside the name, and no word broken in two.
 test('the arrows sit where they are drawn, and no tile breaks a word', async ({ context }) => {
+  test.setTimeout(90_000); // six screen sizes, each with every tile and a picture
   const { page } = await openToday(context);
   for (const [width, height] of [[360, 780], [375, 667], [390, 844], [430, 932], [744, 1133], [1133, 744]]) {
     await page.setViewportSize({ width, height });
