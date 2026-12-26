@@ -65,8 +65,12 @@ final class PhoneSteps: XCTestCase {
         for food in ["kcal left", "protein left", "Made-up", "Teapot bowl", "Sofa lunch"] {
             XCTAssertFalse(holding(food).exists, "Today shows food: \(food)")
         }
-        tap("Foods")
-        XCTAssertTrue(holding("kcal left").waitForExistence(timeout: patience), "Foods shows no kcal left")
+        // Right after a start, a tap can land while Today is drawn again as Health is read: then it goes again.
+        for _ in 0..<3 where !holding("kcal left").exists {
+            tap("Foods")
+            _ = holding("kcal left").waitForExistence(timeout: 30)
+        }
+        XCTAssertTrue(holding("kcal left").exists, "Foods shows no kcal left")
     }
 
     private func holding(_ words: String) -> XCUIElement {
