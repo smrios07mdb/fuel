@@ -119,5 +119,15 @@
       { "name": "arms", "words": ["arm", "forearm", "bicep", "tricep", "brachi"] },
       { "name": "core", "words": ["core", "ab", "oblique"] }
     ]
+  },
+  "moved": {
+    "leastDays": 8,
+    "leastChanges": 1,
+    "easyUnder": 2,
+    "hardDays": 2,
+    "mealBeforeHour": 20,
+    "shortNightHours": 7,
+    "hourEndShare": 0.1,
+    "mostRows": 3
   }
 }
