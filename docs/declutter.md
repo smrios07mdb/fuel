@@ -1,6 +1,6 @@
 # Taking the clutter off mTOR's screens
 
-A design pass, Dec 26, 2026. Nothing here is built. It proposes what to take off each screen, with a picture of every screen before and after. All numbers are made up.
+A design pass, Dec 26, 2026, now built in the app, the widgets and the watch (pull requests 162 to 167). It lists what to take off each screen, with a picture of every screen before and after. All numbers are made up.
 
 It was asked for on Dec 25, about Today: "This is unnecessary and cluttery. Let's do a UI UX pass for things like these once we have built all the screens for vitals." Three things were circled: the sentences on the purple card ("ATP is 84. Push #2 fits. That is 20 above your usual."), the "GO" chip under Tor on the medium widget, and the row of numbers under the three drawings.
 
@@ -247,7 +247,7 @@ The drawings match wherever a score is drawn. Two things differ, and both are wo
 - **The medium widget shows hours of sleep, not the Sleep score.** It is the only place where "Sleep" is not the score. It was approved that way on Dec 24, so it is left alone here.
 - **The band was written four different ways** (plain word on Today, sticker on widgets, lime block on the watch, word in a sentence on the lock screen). After this pass it is one rule: no word on Go, a sticker or block for Ease off and Rest, and the plain word only on the one-colour lock screen.
 
-## Build tasks, if this is approved
+## Build tasks (all built)
 
 All of them wait until pull requests 158, 159 and 160 are merged, since they change the same pages. Tasks 1 to 4 change `index.html`, so they run one after the other.
 
