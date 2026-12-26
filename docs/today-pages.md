@@ -1,6 +1,6 @@
 # The page behind each card on Today
 
-This is the design. Tasks 1 to 3 of "Proposed build tasks" are built ("Task 1, as built" and "Task 3, as built" below). Sergio asked for it on Dec 24, 2026, with a screenshot of Today: "we will have to do several of these screens with fable to make them all clickable." Building starts after his yes, as the tasks at the end of this file.
+This is the design. Tasks 1 to 3 and 6 of "Proposed build tasks" are built ("Task 1, as built", "Task 3, as built" and "Task 6, as built" below). Sergio asked for it on Dec 24, 2026, with a screenshot of Today: "we will have to do several of these screens with fable to make them all clickable." Building starts after his yes, as the tasks at the end of this file.
 
 Every number, meal and workout in the pictures is made up. The made-up day is Tuesday, Jan 15, at 2:10 PM: a walk in the morning, Push day done at 1:10 PM, an easy day before it.
 
@@ -171,6 +171,24 @@ Opens from the Load heart. From top to bottom:
 3. **What made 12.6.** Each workout's share of the day's effort, and the rest of the day. A note says why Loads do not add up. The shares and the walk estimate come from Load's own rule, so they are not the Loads divided by each other.
 4. **Why the aim is 11.5 to 14.5.** The ATP word, the usual Load and the spread.
 5. How it has moved, with days over their aim in coral and the words "over that day's aim". Then what you can do.
+
+### Task 6, as built
+
+The Load page. FuelCore works out the hours, the shares and the titles of the days (`docs/body.md`, "What the Load page is given"). On made-up data, drawn beside built:
+
+![The Load page](today-pages/built/load.png)
+
+![Load with no aim yet and with no Load](today-pages/built/load-empty.png)
+
+Where the page differs from the pictures:
+
+- With no aim, today's line and the shares still show, with no band and no "Why the aim", as the table under "A day without a reading" says. Picture 12 leaves them out.
+- The aim starts after 7 **full** days, so today is not counted, and the page says "Once 7 full days are in".
+- "Last 6 full days" stands where the picture has "Last 7 days". A day that is not over is in no mean, as on the Steps page.
+- "Why the aim" also says the ends are rounded to halves. On light days, where a floor holds the aim, it gives the aim without claiming the plain rule.
+- When today's Load already adds to tonight's sleep need, the page says by how many minutes.
+- With no Load there is no "Why the aim", as in the picture.
+- A day before today has no "What you can do".
 
 ## A row of My day
 

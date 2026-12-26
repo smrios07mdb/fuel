@@ -4740,8 +4740,8 @@ test('the list to write holds the food, the typed weight and the finished workou
 
 // Today in the iPhone app. The app works the day out and the page draws it; the test is the app. Made up.
 const bodyPhone = () => {
-  const phone = { asked: [], spans: [], readings: [], read() {}, write() {}, scores() {}, body: k => phone.asked.push(k), bodyWeek: s => phone.spans.push(s),
-    bodyReading: (id, k) => phone.readings.push(id + ' ' + k) };
+  const phone = { asked: [], spans: [], readings: [], loads: [], read() {}, write() {}, scores() {}, body: k => phone.asked.push(k), bodyWeek: s => phone.spans.push(s),
+    bodyReading: (id, k) => phone.readings.push(id + ' ' + k), bodyLoad: k => phone.loads.push(k) };
   return phone;
 };
 const bodyStorage = () => {
@@ -5007,13 +5007,15 @@ test('every card on Today opens a page with the day, its name and its number, an
   const { app, k } = await openBody();
   assert.deepEqual(doors(app), ['sleep', 'load', 'sleep', 'workout', 'workout', 'hrv', 'resting', 'breathing', 'onTime', 'steps', 'burn']);
   const day = app.run(`niceDate('${k}')`);
-  for (const [id, says] of [['sleep', 'Sleep 84 of 100'], ['load', 'Load 12.6 of 21'], ['hrv', 'Heart rate variability 62 ms'],
+  for (const [id, says] of [['sleep', 'Sleep 84 of 100'], ['load', 'Load Load is how hard your heart worked today, 0 to 21.'], ['hrv', 'Heart rate variability 62 ms'],
     ['resting', 'Resting heart rate 51 bpm'], ['breathing', 'Breathing rate 14.1 breaths a minute'], ['onTime', 'Sleep on time 78 %'],
     ['steps', 'Steps 8,420 steps so far'], ['burn', 'Burn 2,710 kcal so far'], ['wrist', 'Wrist temperature 34.6 °C'], ['vo2max', 'VO2 max 46.2 ml/kg/min'],
     ['weight', 'Weight 179.9 lb']]) {
     await app.tap('cardOpen', { id });
     assert.ok(shellOf(app).startsWith(`${day} ${says}`), `${id}: ${shellOf(app)}`);
     assert.match(app.screen(), /data-a="cardClose" data-back aria-label="Back to Today"/);
+    // the Load page has its number in the heart
+    if (id === 'load') assert.match(app.screen(), /aria-label="Load 12\.6, aim 11\.5 to 14\.5"/);
     await app.tap('cardClose');
     assert.match(app.screen(), /class="cell"/);
   }

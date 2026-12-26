@@ -259,7 +259,7 @@ public enum BodyScreen {
         switch id {
         case "weight": value
         // Divided by ten, so that 14.1 is 14.1 and not 14.100000000000001.
-        case "breathing", "wrist", "vo2max": (value / 0.1).rounded() / 10
+        case "breathing", "wrist", "vo2max", "load": (value / 0.1).rounded() / 10
         case "asleep": (value / 60).rounded() * 60
         default: value.rounded()
         }

@@ -572,6 +572,26 @@ button.ccol:active{transform:translate(3px,3px)}
 .rchart circle.dot{fill:var(--pink);stroke:var(--ink);stroke-width:2}
 .rchart rect.bar{fill:var(--pink);stroke:var(--ink);stroke-width:2}
 .rchart rect.sofar{stroke-dasharray:5 4}
+.rchart rect.over,.legend i.over{fill:var(--coral);background:var(--coral)}
+/* the Load page: the heart and the aim on the violet cell, the day by the hour, and each workout's share */
+.loadhero{display:flex;align-items:center;gap:18px;margin-bottom:16px}
+.loadhero>.bit{flex:none;width:112px;height:112px;overflow:visible}
+.loadhero>div{position:relative;min-width:0}
+.loadhero p{margin:8px 0 0;font-weight:500;line-height:1.35}
+.loadhero p b{font-weight:700}
+.loadhero p:first-child{margin-top:0}
+.daycurve rect.aim{fill:var(--lime);stroke:none;opacity:.55}
+.legend i.aimkey{background:var(--lime)}
+.daycurve path.area{fill:var(--pink-tint)}
+.daycurve polyline.usual{stroke:var(--muted);stroke-width:1.5}
+.stage{display:flex;height:22px;margin-top:12px;background:var(--card);border:var(--line);border-radius:10px;overflow:hidden}
+.stage i{display:block;flex:none;border-right:var(--line)}
+.stage i.lime,.sw.lime{background:var(--lime)}
+.stage i.pink,.sw.pink{background:var(--pink)}
+.stage i.violet-tint,.sw.violet-tint{background:var(--violet-tint)}
+.stage i.pink-tint,.sw.pink-tint{background:var(--pink-tint)}
+.sw{display:inline-block;width:18px;height:12px;margin-right:8px;border:var(--line);border-radius:4px}
+.shares,.rrows{margin:12px 0 10px}
 .bcard{position:relative;margin-bottom:16px;padding:16px}
 .brow{display:flex;align-items:center;gap:10px;min-height:var(--row);padding:8px 0;border-top:2px solid var(--violet-tint)}
 .micro+.brow{border-top:0}
@@ -3848,13 +3868,11 @@ const pageName=card=>isReading(card.id)?NUMS[card.id][0]:card.id==='load'?'Load'
 function vCard(k,from,b,fresh){
   const {id,w,name}=ui.card;
   if(isReading(id))return vReading(k,from,fresh);
+  if(id==='load')return vLoad(k,from,fresh);
   let title=name,day=from,icon='',value=null,unit='';
   if(id==='sleep'){
     title='Sleep';icon=ficon('sleep','pinkt');
     if(b&&b.sleep!=null){value=r0(b.sleep);unit='of 100'}
-  }else if(id==='load'){
-    title='Load';
-    if(b&&b.load!=null){value=one(b.load);unit='of '+LOAD_TOP}
   }else if(id==='workout'){
     day=k; // My day's rows are the day on Today's
     if(w==='done'){ // ticked in Train, and not in the readings yet
@@ -3874,7 +3892,8 @@ function vCard(k,from,b,fresh){
 let bodyReadings={}; // the answers by reading and day
 const isReading=id=>Object.hasOwn(NUMS,id)&&id!=='asleep'; // hours of sleep opens the Sleep page
 const readingKey=(id,k)=>id+'|'+k;
-function askReading(){
+function askReading(){ // the open reading's page, or the Load page's
+  askLoad();
   if(!ui.card||!isReading(ui.card.id)||!hasToday()||!healthOn()||unopened)return;
   const {id}=ui.card,k=bodyKey();
   try{window.fuelHealth.bodyReading(id,k)}catch(e){readingArrived(JSON.stringify({ok:false,id,k}))}
@@ -3887,7 +3906,7 @@ function readingArrived(reply){
 }
 /* a value in words with its unit */
 const SAID={hrv:v=>commas(v)+' ms',resting:v=>commas(v)+' bpm',breathing:v=>one(v)+' a minute',onTime:v=>commas(v)+'%',
-  steps:v=>commas(v)+' steps',burn:v=>commas(v)+' kcal',wrist:v=>one(v)+'\u00a0°C',vo2max:one,weight:v=>one(v)+' '+wUnit()};
+  steps:v=>commas(v)+' steps',burn:v=>commas(v)+' kcal',load:v=>'Load '+one(v),wrist:v=>one(v)+'\u00a0°C',vo2max:one,weight:v=>one(v)+' '+wUnit()};
 const bare=(id,v)=>['breathing','wrist','vo2max','weight'].includes(id)?one(v):commas(v); // without the unit
 /* what each reading is. now: the day is today. n: its tile */
 const WHAT={
@@ -3941,7 +3960,7 @@ function normalCard(id,n,r,data,now){
 /* how it has moved: the lines of a night's reading, bars for steps and burn. In up to 8 marks each value is written.
    In more, the lowest and the last of a line and the highest bar, and a finger on the chart shows any other */
 function readingChart(id,marks,{low,high,usual,now,label}){
-  const W=chartW,bars=id==='steps'||id==='burn',H=bars?176:160,n=marks.length,col=W/n,x=i=>i*col+col/2,last=n-1,T=bars?26:24,B=H-(bars?30:48);
+  const W=chartW,bars=id==='steps'||id==='burn'||id==='load',H=bars?176:160,n=marks.length,col=W/n,x=i=>i*col+col/2,last=n-1,T=bars?26:24,B=H-(bars?30:48);
   const vals=marks.map(m=>m.value??null),has=vals.map((v,i)=>i).filter(i=>vals[i]!=null),all=n<=8;
   let lo=0,hi=Math.max(1,usual||0,...has.map(i=>vals[i]))*1.1;
   if(!bars){
@@ -3950,7 +3969,7 @@ function readingChart(id,marks,{low,high,usual,now,label}){
     const least=SPAN_LEAST[id];if(hi-lo<least){const mid=(hi+lo)/2;lo=mid-least/2;hi=mid+least/2}
   }
   const y=v=>B-(v-lo)/(hi-lo)*(B-T),p=v=>v.toFixed(1);
-  const write=bars?kilo:v=>bare(id,v);
+  const write=id==='load'?one:bars?kilo:v=>bare(id,v);
   // a word that would run off a side starts or ends there
   const near=(at,half)=>at<half?'start':at>W-half?'end':'middle';
   const text=(i,h,t,cls='')=>{const a=near(x(i),String(t).length*4.5);return `<text x="${p(a==='start'?0:a==='end'?W:x(i))}" y="${p(h)}" text-anchor="${a}"${cls&&` class="${cls}"`}>${t}</text>`};
@@ -3961,7 +3980,7 @@ function readingChart(id,marks,{low,high,usual,now,label}){
   if(bars){
     const half=Math.min(15,col*.36);
     if(usual!=null)body+=`<path class="usual" d="M0 ${p(y(usual))}H${W}"/>`;
-    body+=has.map(i=>`<rect class="bar${marks[i].soFar?' sofar':''}" x="${p(x(i)-half)}" y="${p(y(vals[i]))}" width="${p(half*2)}" height="${p(B-y(vals[i]))}"/>`).join('')
+    body+=has.map(i=>`<rect class="bar${marks[i].over?' over':''}${marks[i].soFar?' sofar':''}" x="${p(x(i)-half)}" y="${p(y(vals[i]))}" width="${p(half*2)}" height="${p(B-y(vals[i]))}"/>`).join('')
       +`<path class="base" d="M0 ${B}H${W}"/>`+named.map(i=>text(i,y(vals[i])-7,write(vals[i]),'v o')).join('');
   }else{
     if(low!=null&&high!=null)body+=`<rect class="band" x="0" y="${p(y(high))}" width="${W}" height="${p(y(low)-y(high))}" rx="6"/>`;
@@ -3985,7 +4004,7 @@ function readingChart(id,marks,{low,high,usual,now,label}){
     return i&&parseD(m.k).getMonth()!==parseD(marks[i-1].k).getMonth()&&x(i)<W-48?text(i,H-6,month(m.k)):'';
   }).join('');
   const day=m=>months?month(m.k):m.to?dates(m.k,m.to):`${wd(m.k)}, ${shortDate(m.k)}`;
-  const said=m=>m.value==null?'no reading':SAID[id](m.value)+(m.soFar?' so far':'');
+  const said=m=>m.value==null?'no reading':SAID[id](m.value)+(m.soFar?' so far':'')+(m.over?', over that day’s aim':'');
   if(!all)charts.readingchart=marks.map((m,i)=>({x:x(i),y:y(vals[i]??lo),none:vals[i]==null,tip:`${day(m)}<br><span>${said(m)}</span>`}));
   return `<div class="chart rchart"${all?'':' id="readingchart"'}><svg role="img" aria-label="${esc(all?marks.map(m=>day(m)+': '+said(m)).join('. '):label)}" viewBox="0 0 ${W} ${H}">${
     body}${gaps}${axis}${all?'':`<line class="cross" y1="${T}" y2="${B}" style="display:none"/><circle class="mark crossdot" r="5" style="display:none"/>`}</svg>${all?'':'<div class="tip"></div>'}</div>`;
@@ -4086,6 +4105,180 @@ function vReading(k,from,fresh){
   }
   if(!has)return head+top+(data?newsLine('These days could not be worked out. Unlock the phone, then tap Try again.','readingAsk'):newsLine('Working out these days…'));
   return head+top+normalCard(id,n,r,data,fresh)+trendCard(id,n,r,data,fresh)+(r.usual==null&&value!=null?'':doCard(id,r,data,b,fresh,k));
+}
+/* The page behind the Load heart (docs/today-pages.md): the heart and the aim, the day's Load by the hour, what made
+   it, why the aim is what it is, how it has moved and what to do. The number and the aim are Today's own. The app works
+   out the hours, the shares and the titles of the days (BodyLoad.swift in apple/FuelCore), and this page draws them
+   and picks the words */
+let bodyLoads={}; // the answers by day
+function askLoad(){
+  if(!ui.card||ui.card.id!=='load'||!hasToday()||!healthOn()||unopened)return;
+  const k=bodyKey();
+  try{window.fuelHealth.bodyLoad(k)}catch(e){loadArrived(JSON.stringify({ok:false,k}))}
+}
+function loadArrived(reply){
+  let r=null;try{r=JSON.parse(reply)}catch(e){}
+  if(!r||!isDay(r.k))return;
+  bodyLoads[r.k]=r.ok?r:{ok:false,k:r.k};
+  if(ui.tab==='today'&&ui.card&&ui.card.id==='load'&&r.k===bodyKey())showAdded();
+}
+const aimRange=b=>b.loadFrom>0?`${b.loadFrom} to ${b.loadTo}`:`under ${b.loadTo}`;
+const sessionName=(k,w)=>workoutName(k,w); // a session of the app's answer: a workout's name, times and sets
+/* inside a sentence: the program day's own name, "your walk", or the workout in small letters */
+const inWords=(k,w)=>ours(w)&&trainedName(k,w)||(w.name==='Walking'?'your walk':w.name.toLowerCase());
+/* the heart and the aim */
+function loadHero(b,data,now){
+  const load=b.load==null?null:+one(b.load),aim=b.loadTo==null?null:[b.loadFrom||0,b.loadTo];
+  const label=load==null?'No Load':`Load ${one(load)}${aim?`, aim ${aimRange(b)}`:''}`;
+  const line=t=>`<p>${t}</p>`;
+  let h='';
+  if(load==null)h+=line(`<b>${now?'No Load yet today.':'No Load that day.'}</b>`);
+  if(aim){
+    if(load!=null)h=`<span class="chip ${load>b.loadTo?'coral':load<aim[0]?'':'lime'}">${load>b.loadTo?'Over aim':load<aim[0]?'Under aim':'On aim'}</span>`+h;
+    h+=line(load==null?`Aim ${aimRange(b)}.`:`<b>Aim ${aimRange(b)}</b>`);
+  }else{
+    h=`<span class="chip">${now?'No aim yet':'No aim'}</span>`+h;
+    // too few days, or else no ATP that morning. Until the days are in, the page does not guess which
+    const days=data&&data.days,need=data&&data.need;
+    if(need!=null&&days<need)h+=now?line(`The aim starts after ${need} full days of Load.`)+line(days?`${days} ${days===1?'is':'are'} in.`:'None is in yet.')
+      :line(`The aim needs ${need} full days of Load before it.`)+line(`That day had ${days||'none'}.`);
+    else if(b.ready==null)h+=line(now?`The aim comes from this morning’s ${SCORE}, and today has none.`:`The aim comes from that morning’s ${SCORE}, and that day had none.`);
+  }
+  if(data&&data.usual!=null&&load!=null)h+=line(`Your usual full day ${now?'is':'was'} ${one(data.usual)}.`);
+  return `<div class="cell loadhero">${bit('heart',heartShapes(load,aim),label)}<div>${h}</div></div>`;
+}
+/* a usual day at a time of the day, between the hours it is known at */
+function usualAt(line,at){
+  const i=line.findIndex(p=>p.at>=at);if(i<=0)return (line[i<0?line.length-1:0]||{}).load;
+  const a=line[i-1],z=line[i];return a.load+(z.load-a.load)*(at-a.at)/(z.at-a.at);
+}
+const hourSpan=(a,z)=>{const x=clockMin(a).replace(':00',''),y=clockMin(z%1440).replace(':00','');return (x.slice(-2)===y.slice(-2)?x.slice(0,-3):x)+' to '+y};
+/* what the day's chart found: when the aim was reached or passed, or how the day stands against a usual one */
+function dayTitle(k,b,data,now){
+  const reached=(words,m)=>`${words} at ${clockOf(new Date(m.at))}${m.during?`, during ${esc(inWords(k,m.during))}`:''}.`;
+  const load=+one(b.load),line=data.line,last=line[line.length-1];
+  if(b.loadTo!=null){
+    const aim=now?'your aim':'the aim';
+    if(data.passed&&load>b.loadTo)return reached(`You passed ${aim}`,data.passed);
+    if(!(b.loadFrom>0))return load>b.loadTo?`You passed ${aim}.`:now?'You are still inside your aim.':'You stayed inside the aim.';
+    if(data.reached&&load>=b.loadFrom)return reached(`You reached ${aim}`,data.reached);
+    if(!now&&load<b.loadFrom)return 'You ended short of the aim.';
+  }
+  if(data.usualLine){
+    const d=load-usualAt(data.usualLine,last.at);
+    if(now)return Math.abs(d)<.5?'Level with a usual day by this time.':`${d>0?'Ahead of':'Behind'} a usual day by this time.`;
+    return Math.abs(d)<.5?'About a usual day.':`${d>0?'More':'Less'} than a usual day.`;
+  }
+  let best=1;for(let i=2;i<line.length;i++)if(line[i].load-line[i-1].load>line[best].load-line[best-1].load)best=i;
+  return line.length>1&&line[best].load>line[best-1].load?`The biggest rise was ${hourSpan(line[best-1].at,line[best].at)}.`:'Nothing has moved it yet.';
+}
+/* gen.py's day curve: the day's Load up to now from 6 AM, or from midnight when something counted before that, the aim
+   as a band across the day and a usual day as a thin line */
+function dayChart(b,data,now){
+  const line=data.line,usual=data.usualLine||[],end=line[line.length-1],load=+one(b.load),aim=b.loadTo==null?null:[b.loadFrom||0,b.loadTo];
+  const first=end.at<=360||line.some(p=>p.at<=360&&p.load>0)?0:360;
+  const W=chartW,H=170,T=26,B=H-28,hi=Math.max(1,load,aim?aim[1]:0,...usual.map(p=>p.load))*1.08;
+  const x=at=>(at-first)/(1440-first)*W,y=v=>B-v/hi*(B-T),p=v=>v.toFixed(1);
+  const points=list=>list.filter(q=>q.at>=first).map(q=>p(x(q.at))+','+p(y(q.load))).join(' ');
+  const shown=line.filter(q=>q.at>=first),dot=[x(end.at),y(end.load)],left=dot[0]<90;
+  const said=one(load)+(now?' now':''),usually=data.usual==null?'':`usual day ${one(data.usual)}`;
+  // the usual's name goes under its line, or over it when the day's own number is in the way
+  let under=usual.length?y(data.usual)+20:0;
+  if(usual.length&&dot[0]>W-150&&Math.abs(under-(dot[1]-10))<20)under=y(data.usual)-8;
+  const ticks=(first?[360,720,1080,1440]:[0,360,720,1080,1440]).map(at=>`<text x="${p(x(at))}" y="${H-8}" text-anchor="${at===first?'start':at===1440?'end':'middle'}">${clockMin(at%1440).replace(':00','')}</text>`).join('');
+  const label=[`Load by the hour: ${said}`,aim&&`${now?'today’s':'that day’s'} aim ${aimRange(b)}`,usually&&`a usual day ends at ${one(data.usual)}`].filter(Boolean).join('. ');
+  const key=(cls,t)=>`<span><i class="${cls}"></i>${t}</span>`;
+  return `<div class="chart rchart daycurve"><svg role="img" aria-label="${label}" viewBox="0 0 ${W} ${H}">`
+    +(aim?`<rect class="aim" x="0" y="${p(y(aim[1]))}" width="${W}" height="${p(y(aim[0])-y(aim[1]))}" rx="4"/>`:'')
+    +(shown.length?`<path class="area" d="M${p(x(shown[0].at))} ${B}L${points(shown).split(' ').join('L')}L${p(dot[0])} ${B}Z"/>`:'')
+    +(usual.length?`<polyline class="usual" points="${points(usual)}"/>`:'')
+    +`<polyline points="${points(shown)}"/><path class="base" d="M0 ${B}H${W}"/><circle class="dot" cx="${p(dot[0])}" cy="${p(dot[1])}" r="6"/>`
+    +`<text class="b o" x="${p(dot[0]+(left?10:-10))}" y="${p(dot[1]-10)}" text-anchor="${left?'start':'end'}">${said}</text>`
+    +(usual.length?`<text class="o" x="${W}" y="${p(under)}" text-anchor="end">${usually}</text>`:'')+ticks+`</svg></div>`
+    +(aim||usual.length?`<div class="legend" aria-hidden="true">${aim?key('aimkey',now?'today’s aim':'that day’s aim'):''}${usual.length?key('uline','a usual day'):''}</div>`:'');
+}
+/* each workout's share of the day's effort, and the rest of the day's. A share is of the effort points: Loads do not
+   add up, and the note says so with the Loads the workouts have alone */
+function madeCard(k,b,data,now){
+  const kicker=`What made ${one(b.load)}`,list=data.sessions,rest=data.rest;
+  if(!list)return rcard(kicker,'Nothing was hard enough to count yet.');
+  const top=list[0],named=w=>esc(sessionName(k,w)),who=w=>ours(w)&&trainedName(k,w)||w.name!=='Walking'?named(w):'Your walk';
+  const title=!top?'All of it came from outside workouts.'
+    :rest>=top.share?(rest>=90?'Nearly all of it came from outside your workouts.':rest>50?'Most of it came from outside your workouts.':'The rest of the day did more than any workout.')
+    :`${who(top)} did ${top.share>=100?'all of the work':top.share>=90?'nearly all of the work':top.share>=65?'most of the work':top.share>=55?'more than half of the work':top.share>50?'just over half of the work':'the most work'}.`;
+  let next=0;const grounds=['pink','violet-tint','pink-tint'];let mine=false;
+  const parts=list.map(w=>{const lime=ours(w)&&!mine;mine=mine||lime;return {w,ground:lime?'lime':grounds[next++%grounds.length]}});
+  const pct=n=>n?n+'%':'under 1%';
+  const row=(ground,name,n)=>rsum(`<i class="sw ${ground}"></i>${name}`,pct(n));
+  const alone=list.filter(w=>w.load!=null).slice(0,2).map(w=>`${esc(inWords(k,w))} alone is ${one(w.load)}`);
+  const note=alone.length?`Shares of the day’s effort. Loads do not add up: ${alone.join(' and ')}, because each extra hard minute moves the number less.`:'Shares of the day’s effort.';
+  return rcard(kicker,title,`<div class="stage" aria-hidden="true">${parts.filter(x=>x.w.share).map(x=>`<i class="${x.ground}" style="width:${x.w.share}%"></i>`).join('')}</div>`
+    +`<div class="shares">${parts.map(x=>row(x.ground,`${named(x.w)}, ${plural(x.w.minutes,'minute')}`,x.w.share)).join('')}${row('','The rest of the day',rest)}</div>`
+    +rnote(note));
+}
+/* why the aim is what it is: the usual, one spread and what the ATP word does with them */
+function whyAimCard(b,data,now){
+  if(b.loadTo==null||!b.band||data.usual==null||data.spread==null)return '';
+  const rule={'Go':'Go aims from your usual to one spread above','Ease off':'Ease off aims from one spread under your usual up to it','Rest':'Rest aims under your usual less one spread'}[b.band];
+  if(!rule)return '';
+  const others={'Go':'Ease off would aim under your usual. Rest keeps Load low.','Ease off':'Go would aim above your usual. Rest keeps Load low.','Rest':'Go would aim above your usual, and Ease off just under it.'}[b.band];
+  const held=!data.plain&&'On light days Rest still leaves room up to 5, and an aim is at least 2 wide.';
+  const rows=rsum(now?'Your usual, last 30 days':'Your usual, the 30 days before',one(data.usual))+rsum('One spread: how much your days differ',one(data.spread))
+    +rsum(data.plain?rule:`${b.band} aims at`,aimRange(b));
+  return rcard(`Why the aim ${now?'is':'was'} ${aimRange(b)}`,`${SCORE} said ${esc(b.band)} ${now?'this':'that'} morning.`,
+    `<div class="rrows">${rows}</div>`+rnote([data.floored&&'A spread counts as at least 2.',held,'The ends are rounded to halves.',others].filter(Boolean).join(' ')));
+}
+/* a week, a month or 6 months: bars, coral where a day went over its aim, and the usual as a line */
+function movedCard(data,now){
+  const span=Object.hasOwn(SPANS,ui.card.span)?ui.card.span:'week',s=data[span];
+  if(!s)return '';
+  const usual=data.usual;
+  // with no usual yet and nothing older than the week, there is nothing more to choose
+  const older=[...(data.month?data.month.marks.slice(0,-7):[]),...(data.half?data.half.marks.slice(0,-1):[])].some(m=>m.value!=null);
+  const seg=usual==null&&!older?'':`<div class="seg" role="group" aria-label="How far back">${Object.entries(SPANS).map(([x,[l]])=>`<button data-a="readingSpan" data-s="${x}" class="${span===x?'on':''}" aria-pressed="${span===x}">${l}</button>`).join('')}</div>`;
+  const chart=readingChart('load',s.marks,{usual,now,label:`Load, ${span==='half'?'a mark a week for 26 weeks':'a mark a day for 30 days'}. ${s.title}`});
+  const keys=[s.marks.some(m=>m.over)&&'<span><i class="over"></i>over that day’s aim</span>',usual!=null&&`<span><i class="uline"></i>your usual, ${one(usual)}</span>`].filter(Boolean).join('');
+  const note=rnote(span==='week'?'':span==='month'?'One mark a day. Touch the chart for values.':'One mark for each 7 days, their mean. Touch the chart for values.');
+  const against=(m,than)=>m.diff==null?'':m.diff===0?`, same as ${than}`:`, ${one(Math.abs(m.diff))} ${m.diff>0?'above':'below'} ${than}`;
+  const soFar=!!data.week&&data.week.marks.some(m=>m.soFar);
+  const sums=[data.last7&&rsum(soFar?'Last 6 full days':'Last 7 days',`${one(data.last7.value)} a day${against(data.last7,'usual')}`),
+    data.last30&&rsum('Last 30 days',`${one(data.last30.value)} a day${against(data.last30,'the 30 before')}`)].filter(Boolean).join('');
+  return rcard('How it has moved',esc(s.title),seg+chart+(keys?`<div class="legend" aria-hidden="true">${keys}</div>`:'')+note+(sums?`<div style="margin-top:10px">${sums}</div>`:''));
+}
+/* what you can do, today only */
+function loadDoCard(b,data){
+  const card=(title,lines=[])=>rcard('What you can do',title,lines.filter(Boolean).map(t=>`<p class="rline">${t}</p>`).join(''));
+  if(b.load==null)return card('Wear your watch.',['Load needs heart rate, a workout’s effort score or lifting time.']);
+  if(b.loadTo==null)return card('Go by how you feel today.',[data.days<data.need?`Wear your watch each day. Once ${data.need} full days are in, this page has an aim and your usual.`
+    :`Wear your watch to bed, so ${SCORE} can set an aim.`]);
+  const load=+one(b.load),from=b.loadFrom||0,to=b.loadTo,over=load>to;
+  const walk=data.walk!=null&&!over&&(data.walk<.1?'An easy 30 minute walk barely moves it from here.':`An easy 30 minute walk adds about ${one(data.walk)} from here.`);
+  const extra=b.tonight&&b.tonight.fromLoad;
+  const sleep=extra>0?`Today’s Load adds ${plural(extra,'minute')} to tonight’s sleep need.`
+    :data.usual!=null&&data.sleepMinutes?`Each point above your usual, ${one(data.usual)}, adds ${data.sleepMinutes} minutes to tonight’s sleep need.`:'';
+  if(over)return card('You are over the aim. Take the rest of the day easy.',[sleep]);
+  if(load<from)return card(b.band==='Go'?'A hard session still fits today.':'There is room for an easy session.',
+    [[`${one(from-load)} more reaches the aim, and up to ${one(to-load)} fits.`,walk].filter(Boolean).join(' '),sleep]);
+  return card(b.band==='Rest'?'You are inside the aim. Keep the rest of the day easy.':'You are inside the aim. Anything more is a choice.',
+    [[`Up to ${one(to-load)} more still fits.`,walk].filter(Boolean).join(' '),sleep]);
+}
+function vLoad(k,from,now){
+  const b=bodyDays[k],data=bodyLoads[k];
+  const head=pageTop('Load',from,'cardClose',ui.card.from?pageName(ui.card.from.card):'Today');
+  charts={};chartW=chartWidth()-8; // the card has 16 of padding
+  if(!b)return head+newsLine(rereadLine(bodyRead())||'Reading this day…');
+  if(!b.ok)return head+newsLine('This day could not be worked out. Unlock the phone, then tap Try again.','bodyAsk');
+  const has=data&&data.ok;
+  const top=`<p class="ans whatis">Load is how hard your heart worked ${now?'today':'that day'}, 0 to ${LOAD_TOP}. Hard minutes count far more than easy ones, and lifting adds to it.</p>`
+    +loadHero(b,has?data:null,now);
+  if(b.updating){ // the last numbers: no advice from them
+    const line=newsLine(rereadLine(b))+(b.nothing||!isNum(b.at)?'':rnote(`These are your last scores, from ${atWhen(b.at)}.`));
+    return head+top+line+(has?movedCard(data,now):'');
+  }
+  if(!has)return head+top+(data?newsLine('These days could not be worked out. Unlock the phone, then tap Try again.','loadAsk'):newsLine('Working out these days…'));
+  const day=b.load==null||!data.line||data.line.length<2?'':rcard(now?'Today so far':'That day',dayTitle(k,b,data,now),dayChart(b,data,now))
+    +madeCard(k,b,data,now)+whyAimCard(b,data,now);
+  return head+top+day+movedCard(data,now)+(now?loadDoCard(b,data):'');
 }
 /* Ready, opened: what made it, the day's Load range and tonight's bedtime */
 const BARS={hrv:{name:'Heart rate variability',half:30,step:10,show:v=>r0(v)+' ms',end:v=>String(v)},
@@ -5661,11 +5854,12 @@ const A={
   bodyHealth(){ui.tab='settings';ui.sp='health';window.scrollTo(0,0);render();askScores()},
   cardOpen(d){ui.card={id:d.id,w:d.w,name:d.name};leaveToday();render();askReading()},
   // a page opened from a page goes back to it, to the same place
-  cardLink(d){ui.card={id:d.id,from:{card:ui.card,at:window.scrollY||0}};window.scrollTo(0,0);render()},
+  cardLink(d){ui.card={id:d.id,from:{card:ui.card,at:window.scrollY||0}};window.scrollTo(0,0);render();askReading()},
   cardReady(){ui.card.at=window.scrollY||0;ui.ready=true;window.scrollTo(0,0);render()},
   cardClose(){const f=ui.card&&ui.card.from;if(!f){ui.card=null;return backToToday()}ui.card=f.card;render();window.scrollTo(0,f.at);askReading()},
   readingSpan(d){if(!ui.card||!Object.hasOwn(SPANS,d.s))return;ui.card.span=d.s;render()},
   readingAsk(){delete bodyReadings[readingKey(ui.card.id,bodyKey())];render();askReading()},
+  loadAsk(){delete bodyLoads[bodyKey()];render();askReading()},
   readyOpen(){const b=bodyDays[bodyKey()];if(!b||!b.ok)return;ui.ready=true;leaveToday();render()},
   readyClose(){ui.ready=false;if(!ui.card)return backToToday();render();window.scrollTo(0,ui.card.at||0)},
   bodyEdit(){editNumbers()},
@@ -5875,13 +6069,14 @@ window.fuelOpen=t=>{if(!sheetOpen())A.tab({t})}; // a tap on a widget. A sheet s
 window.fuelBody=bodyArrived; // one day of Today
 window.fuelBodyWeek=bodyWeekArrived; // its week view
 window.fuelBodyReading=readingArrived; // one health reading's page
+window.fuelBodyLoad=loadArrived; // a day's Load page
 window.fuelHealthWritten=healthWritten; // and this after a write
 window.fuelCloudStatus=cloudArrived; // and this about the copy in iCloud Drive
 checkCloud();
 offerSnapshot();addWaiting();sendPack();askHealth();writeHealth(true);askBody();
 if('ResizeObserver' in window)new ResizeObserver(()=>document.documentElement.style.setProperty('--bar',$('#bar').offsetHeight+'px')).observe($('#bar'));
 if('ResizeObserver' in window)new ResizeObserver(()=>document.documentElement.style.setProperty('--rest',$('#rest').offsetHeight+8+'px')).observe($('#rest'));
-if(window.addEventListener)window.addEventListener('resize',()=>{if(ui.tab==='progress'&&!ui.span&&chartWidth()!==chartW||ui.span&&chartWidth()-4!==chartW||ui.tab==='today'&&ui.card&&isReading(ui.card.id)&&chartWidth()-8!==chartW)render()}); // the chart is drawn at its real width
+if(window.addEventListener)window.addEventListener('resize',()=>{if(ui.tab==='progress'&&!ui.span&&chartWidth()!==chartW||ui.span&&chartWidth()-4!==chartW||ui.tab==='today'&&ui.card&&(isReading(ui.card.id)||ui.card.id==='load')&&chartWidth()-8!==chartW)render()}); // the chart is drawn at its real width
 (navigator.storage&&navigator.storage.persist?navigator.storage.persist().catch(()=>{}):Promise.resolve()).then(()=>updateKept).then(snapInfo);
 function offerSnapshot(){ // after the data opens: an empty phone, or one whose data was damaged, is offered a snapshot
   if(unopened)return;
