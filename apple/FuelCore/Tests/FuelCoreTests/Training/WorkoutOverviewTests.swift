@@ -408,6 +408,24 @@ private func syncWithoutDay(_ training: WorkoutStore) throws {
     }
 }
 
+@Test func aSkipMadeAgainAfterAnUndoIsUndoneThoughTheKeptCopyNamesTheFirst() throws {
+    try withWorkout { training in
+        try press(training, .skip, 1)
+        try sync(training, skipped: true, from: training.watch.waiting.last?.id)
+        // The iPhone out of reach.
+        try press(training, .undoSkip, 1)
+        try press(training, .skip, 1)
+        let second = try #require(training.watch.waiting.last)
+        try press(training, .skip, 0)
+        try press(training, .skip, 2)
+        try syncWithoutDay(training)
+        #expect(try buttons(training, 1) == [.undoSkip])
+        try press(training, .undoSkip, 1)
+        #expect(training.watch.waiting.map(\.of) == [second.id])
+        #expect(!training.skipped(try find(training, 1)))
+    }
+}
+
 @Test func aSkipTheKeptCopyShowsAsThePhonesIsNotUndoneWithoutTheDay() throws {
     try withWorkout { training in
         try press(training, .skip, 1)

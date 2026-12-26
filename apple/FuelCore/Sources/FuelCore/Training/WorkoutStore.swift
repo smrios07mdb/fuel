@@ -161,8 +161,7 @@ public final class WorkoutStore {
         guard let session, let workout else { return exercise.skipped }
         if inPack(session) != nil { return watch.skipped(exercise, in: workout) }
         if watch.skip(slotKey(exercise.slot, session)) != nil { return true }
-        // The kept copy may name a skip that was undone here since.
-        return exercise.skipped && !(exercise.skipFrom.map { watch.undone[$0] != nil } ?? false)
+        return exercise.skipped && !watch.undidSkip(exercise)
     }
 
     /// Sets done of planned. A skipped exercise counts only what was done.

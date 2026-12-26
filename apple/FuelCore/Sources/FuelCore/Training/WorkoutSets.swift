@@ -93,6 +93,11 @@ extension WatchStore {
         return last.flatMap { undone[$0.id] == nil ? $0 : nil }
     }
 
+    /// True when the exercise names a skip that was undone here: a kept copy of a workout can be that old.
+    func undidSkip(_ exercise: Pack.Exercise) -> Bool {
+        exercise.skipFrom.map { undone[$0] != nil } ?? false
+    }
+
     /// The skip an `undo` from here takes back: one that waits, or the one the pack names. Any other is the
     /// phone's, also when it follows an older one made here (`docs/watch-sync.md`, "Who skipped an exercise").
     /// `kept` is the watch's copy of a workout the pack does not carry (any more). Then the one made here is taken
@@ -101,7 +106,7 @@ extension WatchStore {
         if let kept {
             guard let mine = skip(key) else { return nil }
             let copy = key.slot.flatMap { kept.exercise($0) }
-            let another = copy.map { $0.skipped && $0.skipFrom != mine.id } ?? false
+            let another = copy.map { $0.skipped && $0.skipFrom != mine.id && !undidSkip($0) } ?? false
             return another && stored.contains { $0.confirmed && $0.entry.id == mine.id } ? nil : mine
         }
         let program = pack?.program
