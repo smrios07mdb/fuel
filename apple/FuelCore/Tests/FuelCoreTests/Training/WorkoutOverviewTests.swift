@@ -368,6 +368,92 @@ private func sync(_ training: WorkoutStore, skipped: Bool, from: String? = nil) 
     }
 }
 
+/// The phone's next pack without the day, as after every exercise in it is done or skipped.
+private func syncWithoutDay(_ training: WorkoutStore) throws {
+    var pack = try #require(training.watch.pack)
+    let workout = try #require(training.workout)
+    pack.added += training.watch.waiting.map(\.id)
+    pack.program!.days.removeAll { $0.isSame(workout) }
+    try training.watch.receive(.pack(JSONEncoder().encode(pack)), now: noon)
+    training.packChanged()
+}
+
+@Test func afterEveryExerciseIsSkippedAndTheDayLeftThePackASkipCanStillBeUndone() throws {
+    try withWorkout { training in
+        for slot in 0...2 { try press(training, .skip, slot) }
+        let skip = try #require(training.watch.waiting.last)
+        try syncWithoutDay(training)
+        #expect(training.watch.waiting.isEmpty)
+        #expect(training.session?.place == nil)
+        #expect(try buttons(training, 2) == [.undoSkip])
+        try press(training, .undoSkip, 2)
+        #expect(training.watch.waiting.map(\.of) == [skip.id])
+        #expect(!training.skipped(try find(training, 2)))
+        #expect(place(training) == "2s0")
+    }
+}
+
+@Test func aSkipTheKeptCopyNamesIsUndoneAlsoWithoutTheDay() throws {
+    try withWorkout { training in
+        try press(training, .skip, 1)
+        let skip = try #require(training.watch.waiting.last)
+        try sync(training, skipped: true, from: skip.id)
+        try press(training, .skip, 0)
+        try press(training, .skip, 2)
+        try syncWithoutDay(training)
+        try press(training, .undoSkip, 1)
+        #expect(training.watch.waiting.map(\.of) == [skip.id])
+        #expect(!training.skipped(try find(training, 1)))
+        #expect(try buttons(training, 1) == [.skip])
+    }
+}
+
+@Test func aSkipMadeAgainAfterAnUndoIsUndoneThoughTheKeptCopyNamesTheFirst() throws {
+    try withWorkout { training in
+        try press(training, .skip, 1)
+        try sync(training, skipped: true, from: training.watch.waiting.last?.id)
+        // The iPhone out of reach.
+        try press(training, .undoSkip, 1)
+        try press(training, .skip, 1)
+        let second = try #require(training.watch.waiting.last)
+        try press(training, .skip, 0)
+        try press(training, .skip, 2)
+        try syncWithoutDay(training)
+        #expect(try buttons(training, 1) == [.undoSkip])
+        try press(training, .undoSkip, 1)
+        #expect(training.watch.waiting.map(\.of) == [second.id])
+        #expect(!training.skipped(try find(training, 1)))
+    }
+}
+
+@Test func aSkipTheKeptCopyShowsAsThePhonesIsNotUndoneWithoutTheDay() throws {
+    try withWorkout { training in
+        try press(training, .skip, 1)
+        try sync(training, skipped: true, from: training.watch.waiting.last?.id)
+        try sync(training, skipped: false)  // "Bring back" on the phone
+        try sync(training, skipped: true)  // skipped again there
+        try syncWithoutDay(training)
+        #expect(training.skipped(try find(training, 1)))
+        #expect(!training.canUndoSkip(1))
+        #expect(try buttons(training, 1) == [.goTo])
+    }
+}
+
+@Test func withoutTheDayOneUndoTakesBackAnExerciseSkippedTwiceHere() throws {
+    try withWorkout { training in
+        try press(training, .skip, 1)
+        try sync(training, skipped: true, from: training.watch.waiting.last?.id)
+        try sync(training, skipped: false)  // "Bring back" on the phone
+        try press(training, .skip, 1)
+        let second = try #require(training.watch.waiting.last)
+        try syncWithoutDay(training)
+        try press(training, .undoSkip, 1)
+        #expect(training.watch.waiting.map(\.of) == [second.id])
+        #expect(!training.skipped(try find(training, 1)))
+        #expect(!training.canUndoSkip(1))
+    }
+}
+
 // MARK: Fix or undo a set (flow 2)
 
 private let teapot = WorkoutStep(slot: 0, index: 0)
