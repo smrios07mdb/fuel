@@ -3618,7 +3618,7 @@ function todayMessage({d,past,evening,workout,short}){
   }
   if(done){
     const load=d.load==null||d.loadTo==null?''
-      :d.load<d.loadFrom?'Load is under aim.':d.load>d.loadTo||(!d.loadFrom&&d.load>=d.loadTo)?'Load is over aim.':'Load is on aim.';
+      :d.load<d.loadFrom?'Load is under aim.':d.load>d.loadTo?'Load is over aim.':'Load is on aim.';
     return say([`${workout.name} is done.`,load].filter(Boolean),
       short.protein>0?`You have ${fmt(short.protein)} g of protein to go.`:short.kcal>0?`You have ${fmt(short.kcal)} kcal to go.`:'Food is done for today.',
       hungry?'foods':null);
@@ -3786,7 +3786,7 @@ function loadCard(k,b,now){
   const brought=w&&w.load!=null&&load!=null?`${esc(workoutName(k,w))} brought ${one(w.load)}. `:'';
   const where=load==null?(now?'No Load yet today.':'No Load for this day.'):!has?''
     :load<b.loadFrom?(now?'You are under the range so far.':'The day ended under the range.')
-    :load>b.loadTo||(!b.loadFrom&&load>=b.loadTo)?(now?'You are over the range, so take the rest of the day easy.':'The day ended over the range.')
+    :load>b.loadTo?(now?'You are over the range, so take the rest of the day easy.':'The day ended over the range.')
     :now?'You are inside the range, so anything more is a choice.':'The day ended inside the range.';
   return `<div class="card bcard"><div class="micro">${now?'Today':'That day'}</div><h2>${title}</h2>
     <div class="loadbar" aria-hidden="true">${load==null?'':`<i class="sofar" style="width:${at(load)}%"></i>`}${has?`<i class="aim" style="left:${at(b.loadFrom)}%;width:${r1(at(b.loadTo)-at(b.loadFrom))}%"></i>`:''}</div>

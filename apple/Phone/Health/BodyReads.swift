@@ -8,7 +8,7 @@ import UIKit
 /// hour at most and when iOS sees fit. The rules are in `docs/body.md`, under "When it reads".
 @MainActor final class BodyReads {
     static let shared = BodyReads()
-    /// Posted when the body records have been read.
+    /// Posted when the body records have been read, and as a read after an update begins to find them.
     static let read = Notification.Name("fuel.bodyRead")
 
     private let folder = URL.applicationSupportDirectory.appending(path: "Fuel")
@@ -60,6 +60,9 @@ import UIKit
                     try await health.updateBody(in: folder) {
                         // Older years can take long, or fail. Today's scores do not wait for them.
                         PhoneLink.shared.refreshScores()
+                        await MainActor.run { NotificationCenter.default.post(name: Self.read, object: nil) }
+                    } found: {
+                        // The page's line says nothing was found until it asks for the day again.
                         await MainActor.run { NotificationCenter.default.post(name: Self.read, object: nil) }
                     }
                 }

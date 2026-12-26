@@ -185,10 +185,14 @@ final class HealthReader: Sendable {
 extension HealthReader: BodyStore.Source {
     /// Brings the records on the phone up to date. It shows no permission sheet: `read` has asked for these too.
     /// Throws such as when the phone is locked in the middle of it: the next one goes on from the last month saved.
-    /// `recent` is called once the months today's scores need are in, before the older ones.
-    func updateBody(in folder: URL, recent: @Sendable () async -> Void) async throws {
+    /// `recent` is called once the months today's scores need are in, before the older ones. `found` comes before
+    /// that, when a read after an update has something to read.
+    func updateBody(
+        in folder: URL, recent: @Sendable () async -> Void, found: @Sendable () async -> Void
+    ) async throws {
         guard HKHealthStore.isHealthDataAvailable() else { return }
-        try await BodyStore(folder: folder).update(from: self, calendar: HealthDays.calendar(), recent: recent)
+        try await BodyStore(folder: folder).update(
+            from: self, calendar: HealthDays.calendar(), recent: recent, found: found)
     }
 
     /// Calls `woken` once now and for new steps or sleep, also when the app has to be started for it. Steps come on
