@@ -195,9 +195,11 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
         case "bodyLoad":
             guard let day = call.day else { return #"{"ok":false}"# }
             readBodyLoad(day)
+            return #"{"ok":true}"#
         case "bodyWorkout":
             guard let day = call.day, let start = call.start, let name = call.name else { return #"{"ok":false}"# }
             readBodyWorkout(day, start: start, name: name)
+            return #"{"ok":true}"#
         case "bodySleep":
             guard let day = call.day else { return #"{"ok":false}"# }
             readBodySleep(day)
