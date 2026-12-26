@@ -289,7 +289,9 @@ const differences = (want, got) => Object.entries(want).filter(([key, value]) =>
 // The steps
 
 async function step(number, title, work) {
-  if (results.some((r) => r.state === 'failed')) {
+  // Steps 7 and 8 install the apps anew, so only a failure among themselves stops them.
+  const own = (n) => Number.parseInt(n, 10) >= 7;
+  if (results.some((r) => r.state === 'failed' && (!own(number) || own(r.number)))) {
     results.push({ number, title, state: 'failed', note: 'not run, because an earlier step failed' });
     return;
   }

@@ -95,7 +95,11 @@ final class PhoneSteps: XCTestCase {
             app.terminate()
             app.launch()
             tap("Settings")
-            tap("Apple Health")
+            // With things to check listed first, this row can start under the tab bar, where it cannot be tapped.
+            let row = button("Apple Health")
+            XCTAssertTrue(row.waitForExistence(timeout: patience), "no button Apple Health")
+            for _ in 0..<4 where row.frame.maxY > app.frame.maxY - 120 { app.swipeUp() }
+            row.tap()
             tap("Connect Apple Health")
             _ = all.waitForExistence(timeout: 60)
         }
@@ -131,10 +135,6 @@ final class PhoneSteps: XCTestCase {
     private func tap(_ begins: String) {
         let found = button(begins)
         XCTAssertTrue(found.waitForExistence(timeout: patience), "no button \(begins)")
-        // A row under the tab bar cannot be tapped: it is brought up first. The tabs themselves are down there.
-        if !["Today", "Foods", "Train"].contains(begins) {
-            for _ in 0..<4 where found.frame.maxY > app.frame.maxY - 120 { app.swipeUp() }
-        }
         found.tap()
     }
 }
