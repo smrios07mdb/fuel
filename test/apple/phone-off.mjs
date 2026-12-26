@@ -3,7 +3,8 @@
 //
 // The simulators have no readings in Health, so there are no scores there. For the last two steps both apps are
 // installed anew and given made-up daily records (fuel-made-up), with Health marked as connected but never asked.
-// So the apps cannot read Health, and they keep the records. open.mjs does the same.
+// So the apps cannot read Health, and they keep the records. open.mjs does the same. From then on the iPhone app
+// asks for Health and the system's sheet lies over the page, so what needs a tap is done before the mark.
 //
 // Two things a simulator does differently from a real iPhone and watch:
 // - The Simulator has no transferUserInfo, which is how entries travel to the iPhone (Apple's documentation
@@ -187,8 +188,11 @@ function markHealthConnected() {
   db.close();
 }
 
-/** Both apps anew, the iPhone's with the made-up data. Removing them also takes back what they may do with Health. */
-async function installMadeUp() {
+/**
+ * Both apps anew, the iPhone's with the made-up data. Removing them also takes back what they may do with Health.
+ * `unconnected` runs on that data before Health is marked as connected.
+ */
+async function installMadeUp(unconnected) {
   close(phone, PHONE_APP);
   close(watch, WATCH_APP);
   simctl('uninstall', watch, WATCH_APP);
@@ -198,9 +202,15 @@ async function installMadeUp() {
   launch(phone, PHONE_APP);
   await sleep(8000);
   close(phone, PHONE_APP);
+  const putData = () => {
+    rmSync(phoneFolder(), { recursive: true, force: true });
+    cpSync(join(DATA, 'phone'), phoneFolder(), { recursive: true });
+  };
+  putData();
+  unconnected();
+  close(phone, PHONE_APP);
   markHealthConnected();
-  rmSync(phoneFolder(), { recursive: true, force: true });
-  cpSync(join(DATA, 'phone'), phoneFolder(), { recursive: true });
+  putData();
 }
 
 /** The copy the iPhone widgets read, in the app group. */
@@ -426,7 +436,7 @@ async function steps() {
   });
 
   await step('7', 'with made-up scores, Today shows them and no food, and the widgets’ copy holds them', async () => {
-    await installMadeUp();
+    await installMadeUp(() => uiTest('PhoneSteps', 'testMadeUpFoodOnFoods', phone));
     uiTest('PhoneSteps', 'testOpen', phone, { from: 'OpenPhone', env: env(shown.phone) });
     uiTest('PhoneSteps', 'testTodayIsHealthOnly', phone);
     installWatch();

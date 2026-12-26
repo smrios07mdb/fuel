@@ -58,19 +58,21 @@ final class PhoneSteps: XCTestCase {
         XCTAssertTrue(holding("Teapot bowl").waitForExistence(timeout: patience), "the meal is not on Foods")
     }
 
-    /// With made-up scores and a day of made-up food: Today holds health only, and the food is on Foods.
+    /// With the made-up data and Health not connected yet: the food is on Foods.
+    func testMadeUpFoodOnFoods() {
+        app.launch()
+        tap("Foods")
+        XCTAssertTrue(holding("kcal left").waitForExistence(timeout: patience), "Foods shows no kcal left")
+    }
+
+    /// With made-up scores: Today holds health only. Nothing is tapped, because here the app asks for Health and
+    /// the system's sheet lies over the page. The page under it can still be read.
     func testTodayIsHealthOnly() {
         app.launch()
         XCTAssertTrue(holding("Health today").waitForExistence(timeout: patience), "Today shows no readings")
         for food in ["kcal left", "protein left", "Made-up", "Teapot bowl", "Sofa lunch"] {
             XCTAssertFalse(holding(food).exists, "Today shows food: \(food)")
         }
-        // Right after a start, a tap can land while Today is drawn again as Health is read: then it goes again.
-        for _ in 0..<3 where !holding("kcal left").exists {
-            tap("Foods")
-            _ = holding("kcal left").waitForExistence(timeout: 30)
-        }
-        XCTAssertTrue(holding("kcal left").exists, "Foods shows no kcal left")
     }
 
     private func holding(_ words: String) -> XCUIElement {
