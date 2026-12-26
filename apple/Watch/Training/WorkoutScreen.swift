@@ -65,12 +65,16 @@ struct WorkoutScreen: View {
     @ViewBuilder
     private func finish(_ training: WorkoutStore) -> some View {
         if panel == .dontSave && training.session?.saving == nil {
-            DontSaveScreen(sets: training.takeBackCount) { panel = .finish } delete: { discard() }
+            DontSaveScreen(sets: training.takeBackCount, warmups: training.takeBackWarmups) {
+                panel = .finish
+            } delete: {
+                discard()
+            }
         } else {
             FinishScreen(model: model, training: training) {
                 goBack()
             } dontSave: {
-                // With no set done there is nothing to lose, and nothing to ask.
+                // With no set done and no warm-up set done or changed there is nothing to lose, and nothing to ask.
                 if training.dontSaveAsks { panel = .dontSave } else { discard() }
             } saved: {
                 saved = $0

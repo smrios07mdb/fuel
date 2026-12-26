@@ -24,8 +24,16 @@ extension WorkoutStore {
         }
     }
 
-    /// Don't save asks whenever there is a workout to lose: a set done, also on the iPhone, or one to take back.
-    public var dontSaveAsks: Bool { takeBackCount > 0 || count.done > 0 }
+    /// The warm-up sets Don't save takes back: ticked or changed here since Start. Also one unticked since, as the
+    /// numbers dialled on it are still there.
+    public var takeBackWarmups: Int {
+        guard let session else { return 0 }
+        return Set(toTakeBack(session).map(\.key).filter { $0.warmup != nil }).count
+    }
+
+    /// Don't save asks whenever there is something to lose: a set done, also on the iPhone, or a set or warm-up set
+    /// to take back.
+    public var dontSaveAsks: Bool { takeBackCount > 0 || takeBackWarmups > 0 || count.done > 0 }
 
     /// Ends the workout with nothing kept: an `undo` for every skip made since Start, and for every `set` and
     /// `warmup` entry of one that was to do then. No workout entry, and nothing for Health. All the undos are saved in one write, so

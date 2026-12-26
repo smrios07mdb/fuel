@@ -268,9 +268,16 @@ test('the warm-up boxes fit a phone: 44 points to tap, 16 for text, nothing past
     const seen = await rows.evaluateAll(list => list.map(row => ({
       inputs: [...row.querySelectorAll('input')].map(x => ({ h: x.offsetHeight, size: parseFloat(getComputedStyle(x).fontSize), cut: x.scrollWidth > x.clientWidth })),
       back: [...row.querySelectorAll('.trlk')].filter(x => !x.hidden).map(x => x.getBoundingClientRect().height),
+      // how far the link's tap area reaches into a box or tick of any warm-up
+      over: Math.max(...[...row.querySelectorAll('.trlk')].filter(x => !x.hidden).flatMap(x => {
+        const a = x.getBoundingClientRect();
+        return [...row.parentElement.querySelectorAll('input, .wtick')].map(y => y.getBoundingClientRect())
+          .filter(b => b.left < a.right && b.right > a.left).map(b => Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+      })),
     })));
     for (const row of seen) {
       for (const x of row.inputs) { expect(x.h).toBeGreaterThanOrEqual(44); expect(x.size).toBeGreaterThanOrEqual(16); expect(x.cut).toBe(false); }
+      if (row.back.length) expect(row.over).toBeLessThanOrEqual(0);
       for (const h of row.back) expect(h).toBeGreaterThanOrEqual(44);
     }
     expect(seen.flatMap(row => row.back)).toHaveLength(1);

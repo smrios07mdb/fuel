@@ -187,6 +187,35 @@ private func withBench(_ body: (Bench) throws -> Void) throws {
     }
 }
 
+/// What he dialled on a warm-up is lost with Don't save, so the screen asks first.
+@Test func dontSaveAsksWhenOnlyWarmupsWereDone() throws {
+    try withBench { bench in
+        bench.training.start(now: noon)
+        #expect(!bench.training.dontSaveAsks && bench.training.takeBackWarmups == 0)
+        try bench.tick(warm(0), lb(60), 6, at: 1)
+        #expect(bench.training.dontSaveAsks && bench.training.takeBackWarmups == 1)
+        // The same one changed is still one. Unticked, it keeps its numbers.
+        try bench.change(warm(0), lb(65), at: 2)
+        try bench.training.untick(warm(0), now: noon + 3, timeZone: utc)
+        #expect(bench.rows[0] == "65 lb × 6")
+        #expect(bench.training.dontSaveAsks && bench.training.takeBackWarmups == 1)
+        try bench.tick(warm(1), at: 4)
+        #expect(bench.training.takeBackWarmups == 2 && bench.training.takeBackCount == 0)
+        try bench.training.discard(now: noon + 9, timeZone: utc)
+        #expect(bench.training.session == nil && bench.training.takeBackWarmups == 0)
+    }
+}
+
+@Test func dontSaveDoesNotAskForWarmupsItLeaves() throws {
+    try withBench { bench in
+        bench.pack.program?.days[0].exercises[0].warmups[0].done = true
+        try bench.give()
+        bench.training.start(now: noon)
+        bench.training.skipWarmup(0)
+        #expect(!bench.training.dontSaveAsks && bench.training.takeBackWarmups == 0)
+    }
+}
+
 @Test func aWorkoutFromAnOlderAppKeepsItsPlacePastItsWarmups() throws {
     try withBench { bench in
         bench.training.start(now: noon)

@@ -317,7 +317,7 @@ body.web nav>div{grid-template-columns:1fr 72px 1fr 1fr}
 .warm{margin-top:12px}
 .warmhead{display:flex;align-items:center;justify-content:flex-end;gap:10px;padding-bottom:4px}
 .warmhead .micro{margin-right:auto}
-.warm .wl{grid-column:2/-1;margin-top:-4px;line-height:1.3;font-size:var(--f-text);color:var(--muted)}
+.warm .wl{grid-column:2/-1;margin-top:4px;line-height:1.3;font-size:var(--f-text);color:var(--muted)}
 .warm .inp.plan::placeholder{color:var(--ink)}
 .wtick:not(.on){border-style:dashed}
 .wtick.on{background:var(--lime)}
@@ -380,6 +380,8 @@ body.web nav>div{grid-template-columns:1fr 72px 1fr 1fr}
 .trwu>.trhead>span{display:flex;gap:10px}
 .trwu>p{padding:4px 0 12px}
 .trwu .trline{padding:10px 0 12px}
+/* the tap area of "Use ... reps" reaches 12px past its text, and ends above the boxes */
+.trwu .trset{row-gap:12px}
 .trwu .trin{flex:1 0 100%}
 .trwu .trin input{height:48px;font-size:var(--f-title)}
 .trlk[hidden]{display:none}
