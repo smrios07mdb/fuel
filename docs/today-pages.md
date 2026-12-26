@@ -1,6 +1,6 @@
 # The page behind each card on Today
 
-This is the design. Tasks 1 to 3 of "Proposed build tasks" are built ("Task 1, as built" and "Task 3, as built" below). Sergio asked for it on Dec 24, 2026, with a screenshot of Today: "we will have to do several of these screens with fable to make them all clickable." Building starts after his yes, as the tasks at the end of this file.
+This is the design. Tasks 1 to 3 and 5 of "Proposed build tasks" are built ("Task 1, as built", "Task 3, as built" and "Task 5, as built" below). Sergio asked for it on Dec 24, 2026, with a screenshot of Today: "we will have to do several of these screens with fable to make them all clickable." Building starts after his yes, as the tasks at the end of this file.
 
 Every number, meal and workout in the pictures is made up. The made-up day is Tuesday, Jan 15, at 2:10 PM: a walk in the morning, Push day done at 1:10 PM, an easy day before it.
 
@@ -159,6 +159,24 @@ Opens from the Sleep drawing and from the Sleep row. From top to bottom:
 5. How it has moved, what moved it and what you can do, as on a reading page. What you can do is tonight's bedtime.
 
 Bedtime is never a pattern for Sleep, because Sleep is worked out from it (`docs/body.md`). It shows as a part of the score. A pattern still needs a gap of 4 points or more.
+
+### Task 5, as built
+
+The Sleep page, without "What moved it" (task 9). It opens from the Sleep drawing, the Sleep row, hours of sleep and the Sleep bar on ATP. On made-up data, drawn beside built:
+
+![The Sleep page, drawn and built](today-pages/built/sleep.png)
+
+![No night, drawn and built, and a night with no stages](today-pages/built/sleep-empty.png)
+
+Where the page differs from the pictures:
+
+- The line that adds up the points is left out, and so are sentences that only repeat the numbers above them. Hours says what it compares, and Asleep in bed says the time in bed.
+- Before 3 earlier nights, On time is not counted yet. Hours then carries 75 points and Asleep in bed 25.
+- A past day says "That night" and gives no bedtime.
+- With a night, the advice to wear the watch is under "What you can do" and not also in the first card.
+- With no night in 6 months, the page is its first card only.
+- The Sleep bar on ATP has an arrow, because it now opens something.
+- It is Light only, like the rest of the iPhone app.
 
 ## Load
 

@@ -197,49 +197,107 @@ public enum BodyScores {
         let settings = all.sleep
 
         let needed = needed(night: i, rows, records, all).seconds
-        func clock(_ ms: Double, _ day: Date) -> Double { BodyScores.clock(ms, day, calendar) }
-        let past = (max(0, i - all.usual.days)..<i).compactMap { j in records[j].night.map { ($0, dates[j]) } }
-            .suffix(settings.onTimeNights)
-        var onTime: Double?
-        if past.count >= settings.onTimeLeastNights, let bed = mean(past.map { clock($0.0.bed, $0.1) }),
-            let wake = mean(past.map { clock($0.0.wake, $0.1) })
-        {
-            func near(_ minutes: Double) -> Double { max(0, 1 - abs(minutes) / (settings.onTimeZeroAtHoursOff * 60)) }
-            onTime = (near(clock(night.bed, dates[i]) - bed) + near(clock(night.wake, dates[i]) - wake)) / 2
+        let onTime = usualTimes(i, records, dates, all, calendar).map {
+            onTimeShare(night, $0, day: dates[i], settings, calendar)
         }
 
-        let score = weighted([
-            (min(1, night.asleep / needed), settings.hoursAsleepWeight),
-            (onTime, settings.onTimeWeight),
-            (night.inBed > 0 ? min(1, night.asleep / night.inBed) : nil, settings.timeInBedWeight),
-        ])
-        rows[i].sleep = score.map { ($0.value * 100).rounded() }
+        rows[i].sleep = score(sleepParts(night, needed: needed, onTime: onTime, settings))
         (rows[i].asleep, rows[i].inBed, rows[i].needed) = (night.asleep, night.inBed, needed.rounded())
         (rows[i].bed, rows[i].wake) = (night.bed, night.wake)
         rows[i].onTime = onTime.map { ($0 * 100).rounded() }
     }
 
-    /// The sleep needed in the night that ends on day `i`, and how much of it the Load of the day before asks for,
-    /// both in seconds. `i` may be the day after the last one: that is tonight.
-    static func needed(
-        night i: Int, _ rows: [Row], _ records: [BodyDays.Day], _ all: ScoreSettings
-    ) -> (seconds: Double, fromLoad: Double) {
+    /// One of the three parts of Sleep. `value` is 0 to 1, and nil when it is not known: its weight then goes to the
+    /// other parts.
+    struct SleepPart {
+        var id: String
+        var value: Double?
+        var weight: Double
+    }
+
+    /// What Sleep is made of: hours asleep out of the hours needed, how close to the usual times, and time asleep out
+    /// of time in bed.
+    static func sleepParts(
+        _ night: BodyDays.Night, needed: Double, onTime: Double?, _ settings: ScoreSettings.Sleep
+    ) -> [SleepPart] {
+        [
+            SleepPart(id: "hours", value: min(1, night.asleep / needed), weight: settings.hoursAsleepWeight),
+            SleepPart(id: "onTime", value: onTime, weight: settings.onTimeWeight),
+            SleepPart(
+                id: "inBed", value: night.inBed > 0 ? min(1, night.asleep / night.inBed) : nil,
+                weight: settings.timeInBedWeight),
+        ]
+    }
+
+    /// Sleep, 0 to 100 and whole, from its parts.
+    static func score(_ parts: [SleepPart]) -> Double? {
+        weighted(parts.map { ($0.value, $0.weight) }).map { ($0.value * 100).rounded() }
+    }
+
+    /// How on time a night was, 0 to 1: the mean of bed time and wake time, each against the usual one.
+    static func onTimeShare(
+        _ night: BodyDays.Night, _ usual: (bed: Double, wake: Double), day: Date, _ settings: ScoreSettings.Sleep,
+        _ calendar: Calendar
+    ) -> Double {
+        func near(_ ms: Double, _ usually: Double) -> Double {
+            max(0, 1 - abs(clock(ms, day, calendar) - usually) / (settings.onTimeZeroAtHoursOff * 60))
+        }
+        return (near(night.bed, usual.bed) + near(night.wake, usual.wake)) / 2
+    }
+
+    /// The bed and wake times a night is on time by, the means of the nights before it, in minutes from midnight of the
+    /// wake day. Nil with too few of them.
+    static func usualTimes(
+        _ i: Int, _ records: [BodyDays.Day], _ dates: [Date], _ all: ScoreSettings, _ calendar: Calendar
+    ) -> (bed: Double, wake: Double)? {
+        let past = (max(0, i - all.usual.days)..<i).compactMap { j in records[j].night.map { ($0, dates[j]) } }
+            .suffix(all.sleep.onTimeNights)
+        guard past.count >= all.sleep.onTimeLeastNights,
+            let bed = mean(past.map { clock($0.0.bed, $0.1, calendar) }),
+            let wake = mean(past.map { clock($0.0.wake, $0.1, calendar) })
+        else { return nil }
+        return (bed, wake)
+    }
+
+    /// The sleep needed in one night and what it is made of. Lengths are seconds.
+    struct Need {
+        var seconds: Double
+        /// What the Load of the day before adds, and what short nights add. Where the limit is reached, short nights
+        /// count first.
+        var fromLoad, fromShort: Double
+        /// How many of the last nights fell short.
+        var shortNights: Int
+        /// The Load of the day before and the usual it is set against. Nil when not known.
+        var load, usualLoad: Double?
+    }
+
+    /// The sleep needed in the night that ends on day `i`. `i` may be the day after the last one: that is tonight.
+    static func needed(night i: Int, _ rows: [Row], _ records: [BodyDays.Day], _ all: ScoreSettings) -> Need {
         let settings = all.sleep
         var forLoad = 0.0
-        if i > 0, let load = rows[i - 1].load {
+        var usualLoad: Double?
+        let load = i > 0 ? rows[i - 1].load : nil
+        if let load {
             let before = rows[max(0, i - 1 - all.usual.days)..<(i - 1)].compactMap(\.load)
             if before.count >= all.usual.leastNights, let usual = mean(before) {
+                usualLoad = usual
                 forLoad = max(0, load - usual) * settings.extraHoursPerLoadPointAboveUsual
             }
         }
         // Short of the plain hours needed. Measured against the raised ones, one short night would feed on itself.
         var short = 0.0
+        var shortNights = 0
         for past in records[max(0, i - settings.shortfallNights)..<i] {
             guard let asleep = past.night?.asleep else { continue }
-            short += max(0, settings.hoursNeeded - asleep / 3600) * settings.shortfallShare
+            let under = max(0, settings.hoursNeeded - asleep / 3600)
+            short += under * settings.shortfallShare
+            if under > 0 { shortNights += 1 }
         }
         let extra = min(forLoad + short, settings.mostExtraHours)
-        return ((settings.hoursNeeded + extra) * 3600, (extra - min(short, settings.mostExtraHours)) * 3600)
+        let fromShort = min(short, settings.mostExtraHours)
+        return Need(
+            seconds: (settings.hoursNeeded + extra) * 3600, fromLoad: (extra - fromShort) * 3600,
+            fromShort: fromShort * 3600, shortNights: shortNights, load: load, usualLoad: usualLoad)
     }
 
     /// Minutes from midnight of the wake day by the clock on the wall. A bed time before midnight is below zero.

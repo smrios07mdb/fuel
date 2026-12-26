@@ -16,6 +16,10 @@ const back = page => page.getByRole('button', { name: 'Back to Today' });
 const todayTab = page => page.locator('nav button[data-t="today"]');
 const place = page => page.evaluate(() => Math.round(scrollY));
 const sideways = page => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+// The Sleep page says its score in the bean, the others say their number under the title.
+const shows = (page, name, number, what) => name === 'Sleep'
+  ? expect(page.locator('.sleephero svg'), what).toHaveAttribute('aria-label', 'Sleep ' + number)
+  : expect(page.locator('.pnum p'), what).toHaveText(number);
 const shot = (page, name, fullPage = true) => page.screenshot({ path: test.info().outputPath(name + '.png'), fullPage });
 
 async function openToday(context, { day = full, rows = ALL, health } = {}) {
@@ -87,7 +91,7 @@ test('every card on Today opens its page, and the way back returns to the same p
     places.push(at);
     await expect(title(page), what).toHaveText(name);
     await expect(page.locator('.pagetop .micro'), what).toHaveText(DATE);
-    await expect(page.locator('.pnum p'), what).toHaveText(number);
+    await shows(page, name, number, what);
     await expect(todayTab(page), what).toHaveClass('on');
     await expect(page.locator('nav'), what).toBeVisible();
     expect(await place(page), what).toBe(0);
@@ -173,7 +177,7 @@ test('a page opens for the day shown on Today', async ({ context }) => {
   await phone.answer(bodyDay('2030-01-14', { sleep: 61 }));
   await cell(page).locator('.ccol').nth(0).click();
   await expect(page.locator('.pagetop .micro')).toHaveText('Mon, Jan 14');
-  await expect(page.locator('.pnum p')).toHaveText('61 of 100');
+  await shows(page, 'Sleep', '61 of 100');
   await back(page).click();
   await expect(title(page)).toHaveText('Jan 14');
   // the Today tab goes to today's Today

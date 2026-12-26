@@ -188,6 +188,10 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
             guard let id = call.id, let day = call.day else { return #"{"ok":false}"# }
             readBodyReading(id, day: day)
             return #"{"ok":true}"#
+        case "bodySleep":
+            guard let day = call.day else { return #"{"ok":false}"# }
+            readBodySleep(day)
+            return #"{"ok":true}"#
         case "appleScores":
             guard let summary = try? link.apple.summary(), let reply = try? JSONEncoder().encode(AppleSaved(saved: summary))
             else { return #"{"ok":false}"# }
@@ -262,6 +266,17 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
                     ?? .failed(id, day)
             }.value
             await tell("fuelBodyReading", reply)
+        }
+    }
+
+    /// The Sleep page of a day.
+    private func readBodySleep(_ day: String) {
+        Task {
+            let folder = folder
+            let reply = await Task.detached {
+                (try? BodySleep.reply(folder: folder, day: day, calendar: HealthDays.calendar())) ?? .failed(day)
+            }.value
+            await tell("fuelBodySleep", reply)
         }
     }
 
