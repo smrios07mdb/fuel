@@ -215,7 +215,10 @@ public final class WatchStore {
         let slot = Entry.Key(block: block, cycle: workout.cycle, day: workout.day, slot: exercise.slot)
         let undone = undone
         if waiting.contains(where: { $0.kind == .skip && $0.key == slot && undone[$0.id] == nil }) { return true }
-        return exercise.skipped && !takenBack.contains { $0.kind == .skip && $0.key == slot }
+        return exercise.skipped
+            && !takenBack.contains {
+                $0.kind == .skip && $0.key == slot && (exercise.skipFrom == nil || exercise.skipFrom == $0.id)
+            }
     }
 
     /// The workout the pack names as next, passed over only when the entries here finish it. Which one is
