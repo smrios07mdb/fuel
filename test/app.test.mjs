@@ -4397,6 +4397,109 @@ test('workout energy does not change the day’s burn, and Energy lists the work
   assert.match(app.screen(), /Running &lt;b&gt;<small>\w{3} \d+ · 32 min<\/small><\/span><span class="k">310<small>kcal/);
 });
 
+// The daily burn (tdee). 28 made-up days: food marked complete, a steady weight and, on the days `watch` names, a burn of
+// 3,000 kcal. 2,700 eaten at a steady weight makes the correction 0.9. `hours` stores the hours the watch was worn.
+function burnApp({ watch, ate = 2700, eaten = 28, weigh = true, hours }) {
+  const app = openApp(memoryStorage(), memoryDb());
+  app.run(`for(let n=0;n<28;n++){const k=addDays(today(),-n);
+    if(n<${eaten})S.log[k]={complete:true,entries:[{id:'e'+n,slot:'Lunch',name:'Test stew',g:300,kcal:${ate},p:100,c:200,f:80}]};
+    if(${weigh})S.weights[k]=80;
+    if(${JSON.stringify(watch)}.includes(n))S.health[k]={active:1000,resting:2000${hours ? `,watchHours:${hours}` : ''}};}
+    save()`);
+  app.short = (n, h, kcal = 700) => app.run(`S.health[addDays(today(),-${n})]={active:${kcal},resting:0,watchHours:${h}}`);
+  app.burn = () => Math.round(app.run('tdee().best'));
+  app.energy = () => app.run('pEnergy()');
+  return app;
+}
+const range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+
+test('with 7 full days the daily burn is the 7-day average times the correction, as before', () => {
+  for (const hours of [undefined, 14, 10]) {
+    const app = burnApp({ watch: range(0, 27), hours });
+    app.run("for(let n=0;n<7;n++)S.health[addDays(today(),-n)].active=1500");
+    // 28 days average 3,125 kcal, and the last 7 are 3,500
+    assert.equal(app.burn(), Math.round(3500 * 2700 / 3125));
+    assert.match(app.energy(), /From your watch, 7 days, corrected\./);
+    assert.match(app.energy(), /Health burn, 7-day average/);
+    assert.doesNotMatch(app.energy(), /not counted/);
+  }
+});
+
+test('a day with the watch on for 3 hours changes neither the average nor the correction', () => {
+  const app = burnApp({ watch: range(1, 27), hours: 14 }), get = () => app.json('[tdee().health,tdee().factor,tdee().best]');
+  app.run('delete S.health[addDays(today(),-3)]');
+  const without = get();
+  app.short(3, 3);
+  assert.deepEqual(get(), without);
+  assert.equal(without[2], 2700);
+  assert.match(app.energy(), /From your watch, 5 days, corrected\./);
+  assert.match(app.energy(), /Watch worn 3 h, not counted/);
+  app.short(3, 0);
+  assert.match(app.energy(), /Watch not worn, not counted/);
+  // typed in by hand it counts, whatever the watch had
+  app.run("applyHealth([{k:addDays(today(),-3),active:1000,resting:2000}])");
+  assert.match(app.energy(), /From your watch, 6 days, corrected\./);
+  assert.doesNotMatch(app.energy(), /not counted/);
+});
+
+test('one counted day in the last 7 does not become the average', () => {
+  const app = burnApp({ watch: [2, ...range(7, 27)], hours: 14 });
+  app.run('S.health[addDays(today(),-2)].active=4000');
+  // 8 days of the last 14: seven of 3,000 and one of 6,000
+  assert.equal(app.run('tdee().health'), 3375);
+  assert.match(app.energy(), /From your watch, 8 days of the last 14, corrected\./);
+  assert.match(app.energy(), /Health burn, 14-day average/);
+});
+
+test('one or two weeks without the watch keep the target within 100 kcal', () => {
+  const target = app => { app.run("S.targets.goal='lose';S.targets.mode='g';syncGoal()"); return app.run('S.targets.kcal'); };
+  const full = target(burnApp({ watch: range(1, 27), hours: 14 }));
+  assert.equal(full, 2200);
+  for (const from of [8, 12, 15, 28]) {
+    const off = burnApp({ watch: range(from, 27), hours: 14 });
+    assert.ok(Math.abs(target(off) - full) <= 100, `the last watch day ${from} days ago`);
+    if (from >= 12) {
+      assert.match(off.energy(), /From your food and weight, 28 days\. The watch has too few days\./);
+      assert.match(off.run('targetNote()'), /Estimated burn is 2,700 kcal a day, from your food and weight\./);
+    }
+  }
+});
+
+test('food and weight need 10 complete days and a weight trend. Then come the few watch days, then the formula', () => {
+  const nine = burnApp({ watch: [1, 2], eaten: 9 });
+  assert.equal(nine.burn(), 3000);
+  assert.match(nine.energy(), /From your watch, only 2 days, not corrected\./);
+  assert.match(burnApp({ watch: [1, 2], eaten: 10 }).energy(), /From your food and weight, 10 days\./);
+  assert.match(burnApp({ watch: [1], weigh: false }).energy(), /From your watch, only 1 day, not corrected\./);
+  const none = burnApp({ watch: [], eaten: 9 });
+  none.short(1, 4);
+  assert.equal(none.run('tdee().best===formulaTdee()&&tdee().best>0'), true);
+  assert.match(none.energy(), /From your height, age and weight\. No watch days count yet\./);
+  assert.match(burnApp({ watch: range(1, 6), eaten: 9 }).energy(), /From your watch, 6 days, not corrected yet\./);
+});
+
+test('a day Health was read for and has no burn of is not asked for again', async () => {
+  const phone = healthPhone(), app = healthApp(phone), { t, y } = madeHealth(app);
+  const older = app.run('addDays(today(),-2)'), day = { k: older, active: 612, resting: 1890, watchHours: 14 };
+  const asks = () => /burn/.test(JSON.stringify(app.json('thingsToCheck()')));
+  const wd = app.run(`parseD('${y}').toLocaleDateString('en-US',{weekday:'short'})`);
+  await readHealthNow(app, [day]);
+  assert.equal(asks(), false);
+  assert.match(app.run('noWatchLine()'), new RegExp(`No watch data for ${wd}\\.`));
+  // the last read was yesterday, so yesterday's burn may still come. The next read finds nothing, and redraws for it
+  app.run(`S.healthRead.at=${tapTime(y, '21:00')};render()`);
+  assert.equal(asks(), true);
+  assert.equal(app.run('noWatchLine()'), '');
+  const drawn = app.run('var drawn=0;const was_=showAdded;showAdded=()=>{drawn++;was_()};drawn');
+  app.run('askHealth()');
+  await answer(app, [day]);
+  assert.equal(asks(), false);
+  assert.equal(app.run('drawn'), drawn + 1);
+  // a read that found nothing at all may lack permission, so the reminder stays
+  app.run('S.healthRead.none=true');
+  assert.equal(asks(), true);
+});
+
 test('a number typed by hand stays unless Health has one for that day', async () => {
   const phone = healthPhone(), app = healthApp(phone);
   const { t, y } = madeHealth(app), older = app.run('addDays(today(),-2)');
