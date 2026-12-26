@@ -271,6 +271,7 @@ Once Apple Health is connected, Sergio never has to tap a button for it. "Read n
 `BodyReading.swift` in FuelCore works out the page behind one health tile (`docs/today-pages.md`): the tile itself, the normal range, the marks of a week, a month and 6 months, and a title for each. The page asks with `bodyReading(id, day)` and is answered at `window.fuelBodyReading`. No page draws it yet.
 
 - **The number, usual and chip are the tile's**, from the same code, so the two cannot differ. A usual needs 7 nights, or 2 readings for VO2 max and weight. Until then the page is told how many earlier ones are in.
+- **After an update**, while the readings are read again, the page follows the tiles: it shows the tile Today shows, with the day it is from, and says an update is under way. The normal range, the marks and the lines under them come only when the old records give that very tile.
 - **The normal range** is the middle half of the values the usual is the mean of. For wrist temperature it is within 0.5 °C of the usual, where Today never shows a notice. VO2 max and weight have none.
 - **Marks.** A week and a month have one a day, and 6 months 26 means of 7 days, each of 3 days or more. VO2 max has no week, and its 6 months are 6 calendar months. Weight has no marks. A day with no reading is a gap, never zero. With nothing in 6 months there are no marks at all.
 - **Resting heart rate** shows either the values from sleep or Apple's for the day, whichever today's tile is set against, never both.
@@ -282,14 +283,15 @@ Once Apple Health is connected, Sergio never has to tap a button for it. "Read n
 | Finding | Rule | Spans |
 | --- | --- | --- |
 | Nothing to say | No reading in the span. VO2 max then says how far it went from the first mark to the last | All |
+| Too few for a mean | There are readings, and no 7 days with 3 of them | 6 months |
 | No usual yet | How many nights are in. With more than 7 marks, that too few of the last 30 days have a reading | All |
 | No reading today | The day shown has none, and how many of the six before do | Week |
-| Under your usual | Steps only: on how many days it was | All |
+| Under your usual | Steps only: on how many days it was. With a gap, of the days with a reading | All |
 | Up or down | The means of the first and the last third, each 3 marks or more, are half the normal range or more apart | Month, 6 months |
 | The highest | Burn only, which has no good side | All |
 | Level | No mark is outside the normal range | All |
-| Back to your usual | A mark was outside it on the bad side, and the last one is on the good side of the usual. Not for breathing or wrist temperature, which are good near it | Week |
-| Furthest off | The mark outside the range that is furthest from the usual | All |
+| Back to your usual | A mark was outside the range and on the bad side of the usual, and the last one is on its good side. Not for breathing or wrist temperature, which are good near it | Week |
+| Furthest off | The highest or the lowest mark outside the range, whichever is further from the usual. The usual is a mean, so it can lie outside the range | All |
 
 ## Apple's score beside ours
 

@@ -50,6 +50,13 @@ public enum BodyReading {
         /// VO2 max only: how many readings the 6 months hold, and the one before the tile's.
         public var count: Int?
         public var before: Earlier?
+        /// As in `BodyScreen.Reply`: true while the readings are read again after an update. `now` is then the tile
+        /// Today shows, from the last scores: from when, in milliseconds, and their day when it is not `k`, which the
+        /// marks end with. `nothing` is true when Health gave nothing to read again.
+        public var updating: Bool?
+        public var nothing: Bool?
+        public var at: Double?
+        public var of: String?
 
         public static func failed(_ id: String, _ day: String) -> Reply { Reply(ok: false, id: id, k: day) }
     }
@@ -61,6 +68,30 @@ public enum BodyReading {
     /// The reading `id` for the day `day`, yyyy-MM-dd, from the files in `folder`, the one `fuel.json` is in.
     public static func reply(folder: URL, id: String, day: String, now: Date = .now, calendar: Calendar) throws -> Reply {
         guard ids.contains(id), let date = HealthDays.start(of: day, calendar: calendar) else { return .failed(id, day) }
+        guard try BodyStore(folder: folder).progress(calendar: calendar)?.updating == true else {
+            return try worked(folder, id, date, now: now, calendar)
+        }
+        // While an update has the readings read again, Today's tiles may be of a day before, or kept from before the
+        // update. The page follows them.
+        let screen = try BodyScreen.reply(folder: folder, day: day, now: now, calendar: calendar)
+        let tile = screen.numbers.first { $0.id == id }
+        var reply = Reply(ok: true, id: id, k: day)
+        if let shown = HealthDays.start(of: screen.of ?? day, calendar: calendar) {
+            do {
+                let history = try worked(folder, id, shown, now: now, calendar)
+                // A chart that ends in another number than the tile's would say something else than Today.
+                if history.now == tile { (reply, reply.k) = (history, day) }
+            } catch is BodyStore.Outdated {}
+        }
+        reply.now = tile
+        (reply.updating, reply.nothing, reply.at, reply.of) = (true, screen.nothing, screen.at, screen.of)
+        return reply
+    }
+
+    /// The reading of `date` from the records.
+    private static func worked(
+        _ folder: URL, _ id: String, _ date: Date, now: Date, _ calendar: Calendar
+    ) throws -> Reply {
         let settings = try ScoreSettings.bundled()
         let store = BodyStore(folder: folder)
         let days = try store.days(
@@ -208,12 +239,14 @@ public enum BodyReading {
 
         let finding = Finding(
             id: id, usual: usual, low: reply.low, high: reply.high, over: over, calendar: calendar)
-        func span(_ kind: BodyWeek.Span, _ marks: [Mark]) -> Span {
-            Span(marks: marks, title: finding.title(kind, marks))
+        func span(_ kind: BodyWeek.Span, _ marks: [Mark], thin: Bool = false) -> Span {
+            Span(marks: marks, title: finding.title(kind, marks, thin: thin))
         }
         if id != "vo2max" { reply.week = span(.week, daily(7)) }
         reply.month = span(.month, daily(settings.week.monthDays))
-        reply.half = span(.half, half)
+        // A week with too few readings has no mean, so there can be readings and no mark.
+        let full = rows.count - halfDays..<rows.count - (daysSoFar ? 1 : 0)
+        reply.half = span(.half, half, thin: full.contains { values[$0] != nil })
         return reply
     }
 
@@ -235,7 +268,8 @@ public enum BodyReading {
             }
         }
 
-        func title(_ span: BodyWeek.Span, _ marks: [Mark]) -> String {
+        /// `thin` is true when the span has readings, which counts only when they are too few for any mark.
+        func title(_ span: BodyWeek.Span, _ marks: [Mark], thin: Bool = false) -> String {
             // A day that is not over says nothing yet.
             let known = marks.enumerated().compactMap { i, mark in
                 mark.soFar == true ? nil : mark.value.map { (at: i, value: $0) }
@@ -247,6 +281,7 @@ public enum BodyReading {
                 case .half: "these 6 months"
                 }
             guard let first = known.first, let latest = known.last else {
+                if thin { return "Too few \(id == "steps" || id == "burn" ? "days" : "nights") for a weekly mean yet." }
                 return id == "steps" || id == "burn" ? "No full day in \(these) yet." : "No reading in \(these)."
             }
 
@@ -279,10 +314,17 @@ public enum BodyReading {
                 let under = known.count { $0.value < usual }
                 let each = span == .half ? "week" : "day"
                 let of = "\(known.count) \(each)\(known.count == 1 ? "" : "s")"
+                let on = span == .half ? "in" : "on"
+                // With a gap, the ones that are counted are not the last ones.
+                if known.count < marks.count(where: { $0.soFar != true }) {
+                    return under == 0
+                        ? "No \(each) under your usual among the \(of) with a reading."
+                        : "Under your usual \(on) \(under) of \(of) with a reading."
+                }
                 let last = over ? "these" : "the last"
                 return under == 0
                     ? "No \(each) under your usual in \(last) \(of)."
-                    : "Under your usual \(span == .half ? "in" : "on") \(under) of \(last) \(of)."
+                    : "Under your usual \(on) \(under) of \(last) \(of)."
             }
 
             if span != .week, let moved = trend(marks, known.map { (at: $0.at, value: $0.value) }) { return moved }
@@ -310,8 +352,11 @@ public enum BodyReading {
                 return "Level \(time), between \(id == "onTime" ? amount(least) : number(least)) and \(amount(most))."
             }
 
+            // The usual is a mean and the range the middle half, so a few far nights can put the usual outside the range.
             if span == .week, let goodAbove {
-                let bad = outside.filter { goodAbove ? $0.value < low : $0.value > high }
+                let bad = outside.filter {
+                    goodAbove ? $0.value < min(low, usual) : $0.value > max(high, usual)
+                }
                 let worst = goodAbove ? bad.min { $0.value < $1.value } : bad.max { $0.value < $1.value }
                 if let worst, worst.at != latest.at, goodAbove ? latest.value >= usual : latest.value <= usual {
                     let after = "after a \(goodAbove ? "low" : "high") of"
@@ -324,7 +369,10 @@ public enum BodyReading {
                 }
             }
 
-            let far = outside.max { abs($0.value - usual) < abs($1.value - usual) }!
+            // The true highest or lowest, and of the two the one further from the usual.
+            let highest = outside.filter { $0.value > high }.max { $0.value < $1.value }
+            let lowest = outside.filter { $0.value < low }.min { $0.value < $1.value }
+            let far = [highest, lowest].compactMap { $0 }.max { abs($0.value - usual) < abs($1.value - usual) }!
             let which = far.value > high ? "Highest" : id == "onTime" ? "Furthest off" : "Lowest"
             return "\(which) \(when(span, marks, far.at)), at \(amount(far.value))."
         }

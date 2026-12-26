@@ -202,6 +202,16 @@ private let charted = BodyReading.ids.filter { $0 != "weight" }
         }
     }
 
+    @Test(arguments: charted.filter { $0 != "vo2max" }, [1, 2])
+    func sixMonthsWithTooFewForAWeeklyMeanSaysSo(_ id: String, _ readings: Int) {
+        let grows = id == "steps" || id == "burn"
+        // Today is not full yet for steps and burn, and sleep on time needs 3 nights before the first that counts.
+        let nights = grows ? readings : id == "onTime" ? readings + 2 : readings - 1
+        let half = Made(nights: nights).reading(id).half!
+        #expect(half.marks.allSatisfy { $0.value == nil })
+        #expect(half.title == "Too few \(grows ? "days" : "nights") for a weekly mean yet.")
+    }
+
     @Test func theLastDaysAreSetAgainstTheTimeBefore() {
         let made = Made { n, day in
             day.hrv = n > -7 ? 44 : n > -30 ? 52 : 50
@@ -340,6 +350,33 @@ private let charted = BodyReading.ids.filter { $0 != "weight" }
             title("hrv", [58, 56, 50, 46, 55, 61, nil], usual: 58, range: (53, 64))
                 == "No reading today. The six days before are below.")
         #expect(title("hrv", [nil, nil, nil, nil, 55, 61, 62], usual: nil) == "Three nights so far.")
+    }
+
+    @Test func aUsualOutsideTheNormalRangeIsNeverCalledWhatItIsNot() {
+        // Below the range: no night was under the usual, so there is nothing to be back from.
+        #expect(
+            title("onTime", [91, 80, 91, 91, 91, 91, 84], usual: 78, range: (90, 92))
+                == "Furthest off on Saturday, at 80%.")
+        // A night under both is something to be back from.
+        #expect(
+            title("hrv", [61, 50, 61, 61, 61, 61, 61], usual: 56, range: (60, 62))
+                == "Back above your usual after a low of 50 ms on Saturday.")
+        // Above the range: the highest is named, not the one furthest from the usual.
+        #expect(
+            title("resting", [51, 51, 53, 51, 55, 51, 51], usual: 56, range: (50, 52))
+                == "Highest on Tuesday, at 55 bpm.")
+        #expect(
+            title("hrv", [51, 47, 51, 49, 51, 51, 51], usual: 56, range: (50, 52))
+                == "Lowest on Saturday, at 47 ms.")
+    }
+
+    @Test func stepsWithAGapAreNotCalledTheLastDays() {
+        #expect(
+            title("steps", [11_600, nil, 11_800, 6200, nil, 10_400], usual: 11_200, range: (9300, 12_600))
+                == "Under your usual on 2 of 4 days with a reading.")
+        #expect(
+            title("steps", [11_600, nil, 12_300], usual: 11_200, range: (9300, 12_600))
+                == "No day under your usual among the 2 days with a reading.")
     }
 
     @Test func theOtherWaysATitleGoes() {
