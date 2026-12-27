@@ -2,9 +2,10 @@
 // Run: node --test test/site.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFile, execFileSync, spawn, spawnSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ALL, DRAWS, forPage, outputs, partsFor } from '../.github/workflows/apple-parts.mjs';
@@ -483,6 +484,7 @@ test('each file runs the parts it can break, and one that nobody thought of runs
   assert.equal(parts('fonts/a.woff2', 'README.md', 'test/app.test.mjs', '.github/workflows/test.yml'), 'carry');
   assert.equal(parts('test/apple/open.mjs'), 'phone watch');
   assert.equal(parts('test/one-page.mjs'), 'phone watch');
+  assert.equal(parts('.github/workflows/git-login.sh'), 'phone watch');
   assert.equal(parts('test/apple/Watch/OpenWatch.swift'), 'watch');
   assert.equal(parts('docs/body.md', 'test/apple/screen-check.md', 'apple/why-atp.mjs'), '');
   for (const file of ['apple/FuelCore/Sources/FuelCore/Pack.swift', 'apple/FuelCore/Sources/fuel-made-up/main.swift', 'apple/FuelCore/Package.swift', 'apple/MadeUp/A.swift',
@@ -662,4 +664,85 @@ test('a crash is shown with the lines of its own report', () => {
     'Termination: {"indicator":"Trace/BPT trap: 5"}', 'libswiftCore.dylib: Fatal error: made up', 'Thread 1 crashed, queue made-up:',
     ' 0  Fuel  static BodyScores.rows + 12 (BodyScores.swift:489)', ' 1  Fuel  0x1001',
   ]);
+});
+
+const LOGIN = fileURLToPath(new URL('../.github/workflows/git-login.sh', import.meta.url));
+const TOKEN = 'made-up-token';
+const basic = token => Buffer.from(`x-access-token:${token}`).toString('base64');
+
+// A repository that only a signed-in git can read, as a private one on GitHub: git's own server behind a password.
+async function locked(t) {
+  const r = made(t), seen = [];
+  const root = join(r.dir, '..');
+  const server = createServer((request, response) => {
+    seen.push(request.headers.authorization);
+    if (request.headers.authorization !== `basic ${basic(TOKEN)}`) return response.writeHead(401, { 'WWW-Authenticate': 'Basic' }).end();
+    const [path, query = ''] = request.url.split('?');
+    const cgi = spawn('git', ['http-backend'], { env: { ...env, GIT_PROJECT_ROOT: root, GIT_HTTP_EXPORT_ALL: '1', PATH_INFO: path, QUERY_STRING: query,
+      REQUEST_METHOD: request.method, CONTENT_TYPE: request.headers['content-type'] ?? '', HTTP_CONTENT_ENCODING: request.headers['content-encoding'] ?? '',
+      GIT_PROTOCOL: request.headers['git-protocol'] ?? '' } });
+    request.pipe(cgi.stdin);
+    const out = [];
+    cgi.stdout.on('data', part => out.push(part));
+    cgi.on('close', () => {
+      const all = Buffer.concat(out), end = all.indexOf('\r\n\r\n');
+      const headers = Object.fromEntries(all.subarray(0, end).toString().split('\r\n').map(line => line.split(': ')));
+      response.writeHead(parseInt(headers.Status ?? '200'), headers).end(all.subarray(end + 4));
+    });
+  });
+  await new Promise(done => server.listen(0, '127.0.0.1', done));
+  t.after(() => { server.closeAllConnections(); server.close(); });
+  const url = `http://127.0.0.1:${server.address().port}`;
+  const clone = join(r.dir, '..', 'clone');
+  execFileSync('git', ['init', '-q', clone], { env });
+  execFileSync('git', ['remote', 'add', 'origin', `${url}/remote.git`], { cwd: clone, env });
+  // Not spawnSync: the server answers from this same process.
+  const run = (more, ...args) => new Promise(done => {
+    const { GITHUB_ACTIONS, GH_TOKEN, ...rest } = env;
+    execFile('bash', [LOGIN, ...args], { cwd: clone, env: { ...rest, GITHUB_SERVER_URL: url, GIT_TERMINAL_PROMPT: '0', NO_PROXY: '127.0.0.1', ...more } },
+      (error, stdout, stderr) => done({ status: error ? error.code : 0, stdout, stderr }));
+  });
+  return { ...r, clone, run, seen };
+}
+
+test('on GitHub, what is read from origin is signed in with the workflow’s token, which is never printed', async t => {
+  const r = await locked(t);
+  const github = { GITHUB_ACTIONS: 'true', GH_TOKEN: TOKEN };
+  const list = ok(await r.run(github, 'ls-remote', 'origin', 'refs/heads/gh-pages'));
+  assert.equal(list.stdout, `${r.first}\trefs/heads/gh-pages\n`, 'only what git says, as the test of old data reads it');
+  const fetched = ok(await r.run(github, 'fetch', '--quiet', '--no-tags', '--depth=1', 'origin', r.first));
+  execFileSync('git', ['cat-file', '-e', `${r.first}:index.html`], { cwd: r.clone, env });
+  assert.ok(r.seen.length > 1);
+  for (const sent of r.seen) assert.equal(sent, `basic ${basic(TOKEN)}`, 'from the first request on');
+  assert.doesNotMatch(readFileSync(join(r.clone, '.git/config'), 'utf8'), /extraheader|basic/i, 'the login is not kept');
+  for (const said of [list, fetched]) for (const secret of [TOKEN, basic(TOKEN)]) assert.ok(!(said.stdout + said.stderr).includes(secret));
+});
+
+test('on GitHub, a missing or refused login fails and says why', async t => {
+  const r = await locked(t);
+  const none = await r.run({ GITHUB_ACTIONS: 'true' }, 'ls-remote', 'origin');
+  assert.equal(none.status, 1);
+  assert.match(none.stderr, /No GitHub login to read the repository with\. Give this step GH_TOKEN/);
+  assert.equal(r.seen.length, 0, 'nothing is asked without a login');
+  const refused = await r.run({ GITHUB_ACTIONS: 'true', GH_TOKEN: 'made-up-wrong' }, 'ls-remote', 'origin');
+  assert.equal(refused.status, 1);
+  assert.match(refused.stderr, /git ls-remote failed, signed in with the workflow's token.*contents: read/);
+  for (const secret of ['made-up-wrong', basic('made-up-wrong')]) assert.ok(!(refused.stdout + refused.stderr).includes(secret));
+});
+
+test('on your own Mac, git uses its own login', async t => {
+  const r = await locked(t);
+  const own = await r.run({ GH_TOKEN: TOKEN }, 'ls-remote', 'origin');
+  assert.notEqual(own.status, 0, 'this Mac has no login for the made-up server');
+  assert.deepEqual([...new Set(r.seen)], [undefined], 'and GH_TOKEN is left alone');
+});
+
+test('the two reads of origin with no kept login go through it, and are given the token', () => {
+  const apple = workflow('apple.yml'), browser = workflow('browser.yml');
+  assert.match(apple, /\n          GH_TOKEN: \$\{\{ github\.token \}\}\n        run: \|\n.*\n          bash \.github\/workflows\/git-login\.sh fetch /);
+  assert.match(apple, /^    paths: \[.*\.github\/workflows\/git-login\.sh.*\]$/m);
+  assert.match(browser, /- run: npx playwright test .*\n        env:\n          GH_TOKEN: \$\{\{ github\.token \}\}/);
+  assert.match(browser, /\npermissions:\n  contents: read\n\n/);
+  const old = readFileSync(new URL('browser/old-data.spec.mjs', import.meta.url), 'utf8');
+  for (const text of [apple, old]) assert.doesNotMatch(text, /\bgit (fetch|ls-remote|clone|pull)\b|\bgit\('(fetch|ls-remote|clone|pull)'/);
 });
