@@ -287,10 +287,10 @@ test('a swapped-out exercise stays with its own slot, so no other slot can take 
 });
 
 // Targets: which sets count as the last time, and what each rule asks for. Loads are in the program's unit.
-async function withLogs(sets, { program = JSON.parse(PROGRAM_A), swaps = {} } = {}) {
+async function withLogs(sets, { program = JSON.parse(PROGRAM_A), swaps = {}, holds = [] } = {}) {
   const app = openApp();
   delete program.history;
-  program.cycles = [0, 1, 2].map(() => ({ plan: 'usual' }));
+  program.cycles = [0, 1, 2, 3].map(c => ({ plan: 'usual', ...(holds.includes(c) && { hold: true }) }));
   await loadProgram(app, JSON.stringify(program));
   const records = sets.map(([cycle, day, slot, exercise, lb, reps, set = 0, done = true]) =>
     ({ block: 'made-up-a', cycle, day, slot, set, exercise, name: exercise, weight: Math.round(lb * 453.59237) / 1000, reps, done, date: null }));
@@ -303,6 +303,23 @@ const look = (app, c, d, s) => app.json(`(()=>{const b=S.training.blocks['made-u
 test('the programmed exercise looks back to the same day, past a cycle without it', async () => {
   const app = await withLogs([[0, 0, 0, 'wobble-press', 40, 9], [1, 1, 0, 'wobble-press', 99, 9]]);
   assert.deepEqual(look(app, 2, 0, 0), { last: [[40, 9]], kind: 'more', fill: [40] });
+});
+
+test('after a lighter rest cycle the target comes from the last normal cycle', async () => {
+  const app = await withLogs([[0, 0, 0, 'wobble-press', 90, 11], [1, 0, 0, 'wobble-press', 100, 11], [2, 0, 0, 'wobble-press', 60, 8]], { holds: [2] });
+  assert.deepEqual(look(app, 3, 0, 0), { last: [[100, 11]], kind: 'up', fill: [105] });
+});
+
+test('a rest cycle at the same weight does not take back the raise that was earned', async () => {
+  const app = await withLogs([[0, 0, 0, 'wobble-press', 100, 11], [1, 0, 0, 'wobble-press', 100, 5]], { holds: [1] });
+  assert.deepEqual(look(app, 2, 0, 0), { last: [[100, 11]], kind: 'up', fill: [105] });
+});
+
+test('a rest cycle with no normal log before it is still the last time', async () => {
+  const first = await withLogs([[0, 0, 0, 'wobble-press', 60, 11]], { holds: [0] });
+  assert.deepEqual(look(first, 1, 0, 0), { last: [[60, 11]], kind: 'up', fill: [65] });
+  const two = await withLogs([[0, 0, 0, 'wobble-press', 50, 9], [1, 0, 0, 'wobble-press', 60, 9]], { holds: [0, 1] });
+  assert.deepEqual(look(two, 2, 0, 0).last, [[60, 9]], 'the newer of two rest cycles');
 });
 
 test('a swapped exercise looks at other days too, this cycle first, and takes the lowest slot there', async () => {
