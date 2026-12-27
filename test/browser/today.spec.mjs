@@ -205,6 +205,12 @@ test('on a day that says Rest the button is not lime', async ({ context }) => {
 test('with no readings yet, Today stays and says to wear the watch', async ({ context }) => {
   const { page } = await openToday(context, { day: emptyDay });
   await expect(title(page)).toHaveText('Today');
+  // the app has saved nothing yet, so its first read is still to come
+  await expect(message(page)).toHaveText('Still reading Apple Health.');
+  await expect(cell(page).locator('.csub')).toHaveText('It is quicker while mTOR is open.');
+  expect(await sideways(page)).toBeLessThanOrEqual(0);
+  await shot(page, 'still-reading-today');
+  await page.evaluate(() => { window.fuelHealth.last = () => ({ at: Date.now() }); render(); });
   await expect(message(page)).toHaveText('No readings yet.');
   await expect(cell(page).locator('.csub')).toHaveText('Wear your watch to bed and through the day.');
   await expect(cell(page).locator('.bit text')).toHaveText(['--', '--']);

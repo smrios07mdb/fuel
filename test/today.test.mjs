@@ -513,6 +513,42 @@ test('with no readings yet, Today stays and says to wear the watch', async () =>
   assert.equal(app.run('ui.tab'), 'today');
 });
 
+test('until Apple Health is read, Today says it is still reading and not that there is nothing', async () => {
+  const { app, phone } = await openBody(emptyDay);
+  const screen = () => { app.run('render()'); return words(app.screen()); };
+  const still = /Sleep ATP Load Still reading Apple Health\. It is quicker while mTOR is open\./;
+  // nothing saved yet, and then older months in with today still to come
+  for (const last of [null, { reached: app.run('addDays(today(),-60)') }]) {
+    phone.last = () => last;
+    const seen = screen();
+    assert.match(seen, still);
+    assert.doesNotMatch(seen, /No readings|Wear your watch/);
+  }
+  phone.last = () => ({ at: Date.now() });
+  assert.match(screen(), /No readings yet\. Wear your watch to bed and through the day\./);
+  // a first read that found nothing has nothing more to come
+  phone.last = () => null;
+  app.run('S.healthRead={at:Date.now(),none:true}');
+  assert.match(screen(), /No readings yet\./);
+});
+
+test('a past day Apple Health has not been read back to yet says so', async () => {
+  const { app, phone } = await openBody();
+  const day = n => app.run(`addDays(today(),${n})`), nothing = /No readings for this day\. Apple Health has nothing from the watch for it\./;
+  const still = /No readings for this day yet\. mTOR is still reading Apple Health\./;
+  const step = async k => { await app.tap('bodyStep', { n: '-1' }); app.context.window.fuelBody(JSON.stringify(emptyDay(k))); return app.screen(); };
+  phone.last = () => ({ at: Date.now(), reached: day(-1) });
+  assert.match(await step(day(-1)), nothing, 'the oldest day it has reached is read');
+  assert.match(await step(day(-2)), still);
+  phone.last = () => ({ at: Date.now() });
+  app.run('render()');
+  assert.match(app.screen(), nothing, 'all is read');
+  // before the first read is done
+  phone.last = () => null;
+  app.run('render()');
+  assert.match(app.screen(), still);
+});
+
 test('after Try again opens the data, Today asks for the day', async () => {
   const kept = new Map(), phone = bodyPhone();
   let locked = true;
