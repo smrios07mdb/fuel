@@ -92,7 +92,8 @@ private actor Health: BodyStore.Source {
     func first(_ kind: BodyStore.Kind) -> Date? { kind == .sleep ? date(-60) : nil }
     func heart(day: Range<Date>) -> [BodyDays.Beat] { [] }
 
-    func readings(days: Range<Date>, nights: Range<Date>) -> BodyDays.Readings {
+    func readings(days: [Range<Date>], nights: Range<Date>) -> BodyDays.Readings {
+        guard let days = InParts.whole(days) else { return BodyDays.Readings() }
         var read = BodyDays.Readings()
         for n in -60...0 {
             let wake = date(n, 7)

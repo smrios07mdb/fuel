@@ -320,6 +320,11 @@ public struct LiveReady: Equatable, Sendable {
         func shown(_ value: Double) -> Double { (value * 10).rounded() / 10 }
         let known = Dictionary(days.map { ($0.k, $0) }) { first, _ in first }
         let records = rows.map { known[$0.k] ?? BodyDays.Day(k: $0.k) }
+        /// What the minutes of a day count from.
+        func midnight(_ day: BodyDays.Day, _ wake: Double) -> Date {
+            day.start.map { Date(timeIntervalSince1970: $0 / 1000) }
+                ?? calendar.startOfDay(for: Date(timeIntervalSince1970: wake / 1000))
+        }
         var live = PackBody.Live()
         live.wake = today.wake
 
@@ -328,7 +333,7 @@ public struct LiveReady: Equatable, Sendable {
         (live.resting, live.top) = (range.resting, range.top)
         if let wake = today.wake {
             // By the same rule as the Load it is taken out of.
-            let midnight = calendar.startOfDay(for: Date(timeIntervalSince1970: wake / 1000))
+            let midnight = midnight(records[records.count - 1], wake)
             let dates = records.indices.map { BodyDays.add($0 - records.count + 1, to: midnight, calendar) }
             var early = log
             early.sets.removeAll { ($0.at ?? 0) >= wake }
@@ -382,7 +387,7 @@ public struct LiveReady: Equatable, Sendable {
             guard let wake = records[i].night?.wake else { continue }
             // The next night can begin before midnight.
             let asleep = records[i + 1].night?.sleeping ?? []
-            let midnight = calendar.startOfDay(for: Date(timeIntervalSince1970: wake / 1000))
+            let midnight = midnight(records[i], wake)
             if let heart = heartAtRest(records[i], wake: wake, asleep: asleep, midnight: midnight, rules.atRest) {
                 hearts.append(heart)
             }

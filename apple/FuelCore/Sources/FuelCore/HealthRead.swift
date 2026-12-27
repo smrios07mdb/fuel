@@ -102,22 +102,23 @@ public struct HealthReads<Health: HealthRead.Health>: Sendable {
             try await health.ask()
             var readings = HealthDays.Readings()
             // Up to the end of today, or of the day asked for when the clock was set back since.
-            let days = start..<BodyDays.add(1, to: max(start, calendar.startOfDay(for: now)), calendar)
-            var missed = Set<Date>()
+            let end = BodyDays.add(1, to: max(start, calendar.startOfDay(for: now)), calendar)
+            let days = DayZones(calendar).days(in: start..<end).map(\.time)
+            var missed: [Range<Date>] = []
             let day = DateComponents(day: 1)
-            let active = try await totals(.active, in: days, every: day, skipped: { missed.insert($0) })
+            let active = try await totals(.active, in: days, every: day, skipped: { missed.append($0) })
             var resting: Totals = []
             // From Apple's own sources only: a scale app can write its own resting number.
             if let apple = try await appleResting() {
-                resting = try await totals(.basal, in: days, every: day, only: apple, skipped: { missed.insert($0) })
+                resting = try await totals(.basal, in: days, every: day, only: apple, skipped: { missed.append($0) })
             }
             // The start of each hour with active energy that a watch measured.
             readings.watchHours = try await totals(
-                .active, in: days, every: DateComponents(hour: 1), only: .watch, skipped: { missed.insert($0) }
+                .active, in: days, every: DateComponents(hour: 1), only: .watch, skipped: { missed.append($0) }
             ).filter { $0.value > 0 }.map(\.start)
             // One of the three alone would pass for the whole burn, or for a day without the watch.
-            readings.active = BodyDays.energy(active, missed: missed, calendar: calendar)
-            readings.resting = BodyDays.energy(resting, missed: missed, calendar: calendar)
+            readings.active = BodyDays.energy(active, missed: missed)
+            readings.resting = BodyDays.energy(resting, missed: missed)
             readings.weight = try await samples(.weight, from: start)
             readings.fat = try await samples(.fat, from: start)
             readings.lean = try await samples(.lean, from: start)
@@ -148,19 +149,19 @@ public struct HealthReads<Health: HealthRead.Health>: Sendable {
     /// Health's own totals or means, so the same minutes counted by iPhone and watch count once. A sample that
     /// started before the first midnight counts too: Health gives each day its part of it. The interval before the
     /// first one then holds only that sample's other part, so it is not taken. A stretch that Health fails on is read
-    /// in parts, and a day that still fails has none of these readings. `skipped` is told its start.
+    /// in parts, and a day that still fails has none of these readings. `skipped` is told its start and end.
     private func totals(
-        _ total: HealthRead.Total, in days: Range<Date>, every interval: DateComponents,
-        only: HealthRead.Only<Health.Origin>? = nil, skipped: (Date) -> Void = { _ in }
+        _ total: HealthRead.Total, in days: [Range<Date>], every interval: DateComponents,
+        only: HealthRead.Only<Health.Origin>? = nil, skipped: (Range<Date>) -> Void = { _ in }
     ) async throws -> Totals {
         try await InParts.read(
-            days, calendar: calendar, splits: { health.failure($0) == .stretch },
+            days, splits: { health.failure($0) == .stretch },
             skipped: { day, error in
                 health.log("A day of \(total.rawValue) was not read: \(error.localizedDescription)", failed: true)
                 skipped(day)
             }
-        ) { days in
-            try await health.totals(total, in: days, every: interval, only: only).filter { days.contains($0.start) }
+        ) { time in
+            try await health.totals(total, in: time, every: interval, only: only).filter { time.contains($0.start) }
         }
     }
 
@@ -225,40 +226,38 @@ extension HealthReads: BodyStore.Source {
         return others.isEmpty ? nil : try await health.oldest(.workouts, from: others)
     }
 
-    public func readings(days: Range<Date>, nights: Range<Date>) async throws -> BodyDays.Readings {
+    public func readings(days: [Range<Date>], nights: Range<Date>) async throws -> BodyDays.Readings {
         var read = BodyDays.Readings()
+        guard let time = InParts.whole(days) else { return read }
         read.sleep = try await health.sleep(in: nights)
         if health.has(.hrv) { read.hrv = try await unlessNotAsked { try await samples(.hrv, in: nights) } ?? [] }
         read.breathing = try await samples(.breathing, in: nights)
         read.wrist = try await samples(.wrist, in: nights)
         // Some watches sold in the United States have no readings of it.
         read.oxygen = try await unlessNotAsked { try await samples(.oxygen, in: nights) } ?? []
-        read.resting = try await samples(.resting, in: days)
-        read.vo2max = try await samples(.vo2max, in: days)
+        read.resting = try await samples(.resting, in: time)
+        read.vo2max = try await samples(.vo2max, in: time)
         // One mean a minute from Health itself: a workout keeps many heart rates in one sample.
-        var unmeant: [Date] = []
+        var unmeant: [Range<Date>] = []
         read.heart = try await totals(
             .heart, in: days, every: DateComponents(minute: 1), skipped: { unmeant.append($0) }
         ).map { BodyDays.Beat(at: $0.start, bpm: $0.value) }
-        for start in unmeant {
-            guard let day = calendar.dateInterval(of: .day, for: start) else { continue }
-            read.heart += try await heart(day: day.start..<day.end)
-        }
+        for day in unmeant { read.heart += try await heart(day: day) }
         // By the hour: a day that is not over is judged against what earlier days had by the same time.
         let hour = DateComponents(hour: 1)
         read.steps = Self.byStart(try await totals(.steps, in: days, every: hour))
         read.moves = Self.byStart(
             try await totals(
                 .steps, in: days, every: DateComponents(minute: BodyDays.stepMinutes),
-                skipped: { read.movesMissed.insert($0) }))
-        var missed = Set<Date>()
-        var energy = try await totals(.active, in: days, every: hour, skipped: { missed.insert($0) })
-        read.active = BodyDays.energy(energy, missed: missed, calendar: calendar)
+                skipped: { read.movesMissed.append($0) }))
+        var missed: [Range<Date>] = []
+        var energy = try await totals(.active, in: days, every: hour, skipped: { missed.append($0) })
+        read.active = BodyDays.energy(energy, missed: missed)
         if let apple = try await appleResting() {
-            energy += try await totals(.basal, in: days, every: hour, only: apple, skipped: { missed.insert($0) })
+            energy += try await totals(.basal, in: days, every: hour, only: apple, skipped: { missed.append($0) })
         }
-        read.energy = BodyDays.energy(energy, missed: missed, calendar: calendar)
-        read.workouts = try await trained(days)
+        read.energy = BodyDays.energy(energy, missed: missed)
+        read.workouts = try await trained(time)
         return read
     }
 

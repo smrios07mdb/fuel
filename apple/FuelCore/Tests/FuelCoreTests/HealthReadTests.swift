@@ -48,7 +48,8 @@ private func reads(_ health: MadeUpHealth) -> HealthReads<MadeUpHealth> { Health
 
 private func records(_ health: MadeUpHealth, _ from: String, _ to: String) async throws -> [BodyDays.Day] {
     let days = at(from)..<at(to)
-    let read = try await reads(health).readings(days: days, nights: BodyDays.nights(for: days, calendar: calendar))
+    let read = try await reads(health).readings(
+        days: DayZones(calendar).days(in: days).map(\.time), nights: BodyDays.nights(for: days, calendar: calendar))
     return BodyDays.days(read, in: days, calendar: calendar)
 }
 
@@ -363,7 +364,7 @@ private func records(_ health: MadeUpHealth, _ from: String, _ to: String) async
     }
 
     /// `version` 5 has the records read again after an update, which must not put mTOR's workouts in their place.
-    @Test(arguments: [6, 5]) func mTORsOwnWorkoutsDoNotPassForAccess(_ version: Int) async throws {
+    @Test(arguments: [7, 5]) func mTORsOwnWorkoutsDoNotPassForAccess(_ version: Int) async throws {
         defer { clean() }
         let health = made("2030-05-01", 51)
         health.held.sessions += [own("2030-05-02"), own("2030-06-19")]

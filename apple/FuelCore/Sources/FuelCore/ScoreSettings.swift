@@ -16,6 +16,8 @@ public struct ScoreSettings: Codable, Equatable, Sendable {
         public var shortfallShare, mostExtraHours: Double
         public var onTimeNights, onTimeLeastNights: Int
         public var onTimeZeroAtHoursOff: Double
+        /// A move to a time zone this many hours away or more leaves On time out, for so many nights for each hour.
+        public var moveLeastHours, moveNightsPerHour: Double
     }
 
     /// One number for each reading Ready is made of.

@@ -27,7 +27,8 @@ struct MadeUp: BodyStore.Source {
     func first(_ kind: BodyStore.Kind) async throws -> Date? { start }
     func heart(day: Range<Date>) async throws -> [BodyDays.Beat] { [] }
 
-    func readings(days: Range<Date>, nights: Range<Date>) async throws -> BodyDays.Readings {
+    func readings(days: [Range<Date>], nights: Range<Date>) async throws -> BodyDays.Readings {
+        guard let days = InParts.whole(days) else { return BodyDays.Readings() }
         var read = BodyDays.Readings()
         var day = calendar.startOfDay(for: nights.lowerBound)
         while day < nights.upperBound {

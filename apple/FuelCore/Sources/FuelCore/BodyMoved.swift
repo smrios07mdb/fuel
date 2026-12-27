@@ -311,7 +311,7 @@ public enum BodyMoved {
                 let last = over ? "That night" : "Last night"
                 var row = Row(
                     id: "night", name: j == end ? last : "To \(BodyWeek.date(night.k, "EEEE, MMM d", calendar))",
-                    detail: "Bed \(time(night.bed)), up \(time(night.wake)).")
+                    detail: "Bed \(time(night.bed, of: j)), up \(time(night.wake, of: j)).")
                 (row.k, row.value) = (night.k, night.onTime)
                 row.tone = far.contains(j) ? "look" : nil
                 return row
@@ -442,9 +442,11 @@ public enum BodyMoved {
 
         private func one(_ value: Double) -> String { String(format: "%.1f", value) }
 
-        private func time(_ ms: Double?) -> String {
-            guard let ms, let day = HealthDays.start(of: rows[end].k, calendar: calendar) else { return "not known" }
-            return BodyMoved.clock(BodyScores.clock(ms, day, calendar))
+        /// By the clock where the night of day `j` was slept.
+        private func time(_ ms: Double?, of j: Int) -> String {
+            guard let ms, let day = HealthDays.start(of: rows[j].k, calendar: calendar) else { return "not known" }
+            return BodyMoved.clock(
+                records[j].night.map { BodyScores.clock(ms, of: $0, day, calendar) } ?? BodyScores.clock(ms, day, calendar))
         }
     }
 

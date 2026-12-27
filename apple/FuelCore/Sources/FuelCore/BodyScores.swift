@@ -82,6 +82,9 @@ public enum BodyScores {
         var trusted: [Lift: Set<Int>] = [:]
         /// The resting and top heart rate each day was measured between, by its yyyy-MM-dd.
         var ranges: [String: (resting: Double, top: Double)] = [:]
+        /// When each day began, by its yyyy-MM-dd, and when the last one ends.
+        var starts: [String: Date] = [:]
+        var end = Date.distantFuture
     }
 
     /// Why a day has no Ready.
@@ -179,32 +182,48 @@ public enum BodyScores {
             let k = HealthDays.key(day, calendar)
             return known[k] ?? BodyDays.Day(k: k)
         }
+        let (starts, end) = bounds(records, dates)
+        let settling = settling(records, settings.sleep)
         var rows = records.map { Row(k: $0.k) }
         for (i, day) in records.enumerated() {
             let readings = day.hrvReadings ?? 0
             rows[i].hrv = readings >= settings.ready.hrvLeastReadings ? day.hrv : nil
             rows[i].hrvReadings = day.hrvReadings
             if day.heart != nil || day.hrvAwake != nil {
-                let (midnight, wake) = (dates[i].timeIntervalSince1970 * 1000, day.night?.wake ?? 0)
+                let (midnight, wake) = (starts[i].timeIntervalSince1970 * 1000, day.night?.wake ?? 0)
                 rows[i].hrvByDay = day.hrvAwake?.minute.count { midnight + Double($0) * 60_000 >= wake } ?? 0
             }
-            let asleep = sleepingHeart(i, records, dates, settings.ready)
+            let asleep = sleepingHeart(i, records, starts, settings.ready)
             (rows[i].resting, rows[i].restingOfDay) = (asleep ?? day.resting, day.resting)
             rows[i].restingDaily = asleep == nil && day.resting != nil ? true : nil
             (rows[i].breathing, rows[i].wrist, rows[i].oxygen) = (day.breathing, day.wrist, day.oxygen)
         }
-        let minutes = addLoad(to: &rows, records, dates, log, settings)
+        var minutes = addLoad(to: &rows, records, starts, end: end, log, settings)
+        minutes.starts = Dictionary(uniqueKeysWithValues: zip(records.map(\.k), starts))
+        minutes.end = end
         for i in rows.indices {
             guard let night = records[i].night else {
                 rows[i].why = .noSleep
                 continue
             }
-            addSleep(to: &rows, i, night, records, dates, settings, calendar)
+            addSleep(to: &rows, i, night, records, dates, settling, settings, calendar)
             rows[i].warnings = warnings(i, rows, settings)
             addReady(to: &rows, i, settings.ready, settings.usual, topLoad: settings.load.top)
         }
         for i in rows.indices { rows[i].trend = trend(i, rows, settings) }
         return (Array(rows.suffix(dates.count { $0 >= calendar.startOfDay(for: from) })), minutes)
+    }
+
+    /// When each day began, and when the last one ends. A record knows by which midnight it was filed. A day without one
+    /// begins at midnight here, and never before the day before it ends. The last one runs an hour more than a day, or
+    /// to its own end when that is later.
+    static func bounds(_ records: [BodyDays.Day], _ dates: [Date]) -> (starts: [Date], end: Date) {
+        func date(_ ms: Double?) -> Date? { ms.map { Date(timeIntervalSince1970: $0 / 1000) } }
+        let starts = records.indices.map { i in
+            date(records[i].start) ?? max(dates[i], i > 0 ? date(records[i - 1].end) ?? dates[i] : dates[i])
+        }
+        let last = starts.last?.addingTimeInterval(25 * 3600) ?? .distantFuture
+        return (starts, max(last, date(records.last?.end) ?? last))
     }
 
     /// Ready looks `usualDays` back at Sleep, Sleep at the Load of the day before, and that Load at a month of its
@@ -230,12 +249,12 @@ public enum BodyScores {
 
     private static func addSleep(
         to rows: inout [Row], _ i: Int, _ night: BodyDays.Night, _ records: [BodyDays.Day], _ dates: [Date],
-        _ all: ScoreSettings, _ calendar: Calendar
+        _ settling: [Int?], _ all: ScoreSettings, _ calendar: Calendar
     ) {
         let settings = all.sleep
 
         let needed = needed(night: i, rows, records, all).seconds
-        let onTime = usualTimes(i, records, dates, all, calendar).map {
+        let onTime = usualTimes(i, records, dates, settling, all, calendar).map {
             onTimeShare(night, $0, day: dates[i], settings, calendar)
         }
 
@@ -278,23 +297,44 @@ public enum BodyScores {
         _ calendar: Calendar
     ) -> Double {
         func near(_ ms: Double, _ usually: Double) -> Double {
-            max(0, 1 - abs(clock(ms, day, calendar) - usually) / (settings.onTimeZeroAtHoursOff * 60))
+            max(0, 1 - abs(clock(ms, of: night, day, calendar) - usually) / (settings.onTimeZeroAtHoursOff * 60))
         }
         return (near(night.bed, usual.bed) + near(night.wake, usual.wake)) / 2
     }
 
     /// The bed and wake times a night is on time by, the means of the nights before it, in minutes from midnight of the
-    /// wake day. Nil with too few of them.
+    /// wake day. Nil with too few of them, and in the first nights after a move, which are in no usual either.
     static func usualTimes(
-        _ i: Int, _ records: [BodyDays.Day], _ dates: [Date], _ all: ScoreSettings, _ calendar: Calendar
+        _ i: Int, _ records: [BodyDays.Day], _ dates: [Date], _ settling: [Int?], _ all: ScoreSettings,
+        _ calendar: Calendar
     ) -> (bed: Double, wake: Double)? {
-        let past = (max(0, i - all.usual.days)..<i).compactMap { j in records[j].night.map { ($0, dates[j]) } }
-            .suffix(all.sleep.onTimeNights)
-        guard past.count >= all.sleep.onTimeLeastNights,
-            let bed = mean(past.map { clock($0.0.bed, $0.1, calendar) }),
-            let wake = mean(past.map { clock($0.0.wake, $0.1, calendar) })
+        let past = (max(0, i - all.usual.days)..<i).filter { settling[$0] == nil }
+            .compactMap { j in records[j].night.map { ($0, dates[j]) } }.suffix(all.sleep.onTimeNights)
+        guard settling[i] == nil, past.count >= all.sleep.onTimeLeastNights,
+            let bed = mean(past.map { clock($0.0.bed, of: $0.0, $0.1, calendar) }),
+            let wake = mean(past.map { clock($0.0.wake, of: $0.0, $0.1, calendar) })
         else { return nil }
         return (bed, wake)
+    }
+
+    /// For each day, how many nights On time is left out for when he has just moved to another time zone, and nil
+    /// otherwise. The body takes about a day for each hour, so it is one night for each, the short way round the clock.
+    /// Both zones are asked at the same moment, so a change of the clock at home is no move.
+    static func settling(_ records: [BodyDays.Day], _ settings: ScoreSettings.Sleep) -> [Int?] {
+        var all = [Int?](repeating: nil, count: records.count)
+        var last: TimeZone?
+        for (i, day) in records.enumerated() {
+            guard let night = day.night, let here = night.zone.flatMap(TimeZone.init(identifier:)) else { continue }
+            defer { last = here }
+            guard let last, last != here else { continue }
+            let at = Date(timeIntervalSince1970: night.wake / 1000)
+            let apart = abs(Double(here.secondsFromGMT(for: at) - last.secondsFromGMT(for: at))) / 3600
+            let hours = min(apart, 24 - apart)
+            guard hours >= settings.moveLeastHours else { continue }
+            let nights = Int((hours * settings.moveNightsPerHour).rounded(.up))
+            for n in i..<min(i + nights, records.count) { all[n] = nights }
+        }
+        return all
     }
 
     /// The sleep needed in one night and what it is made of. Lengths are seconds.
@@ -336,6 +376,13 @@ public enum BodyScores {
         return Need(
             seconds: (settings.hoursNeeded + extra) * 3600, fromLoad: (extra - fromShort) * 3600,
             fromShort: fromShort * 3600, shortNights: shortNights, load: load, usualLoad: usualLoad)
+    }
+
+    /// `clock` where the night was slept. When that is not known, by the clock here, from midnight of `day`.
+    static func clock(_ ms: Double, of night: BodyDays.Night, _ day: Date, _ calendar: Calendar) -> Double {
+        guard let zone = night.zone.flatMap(TimeZone.init(identifier:)) else { return clock(ms, day, calendar) }
+        let there = zone == calendar.timeZone ? calendar : HealthDays.calendar(zone)
+        return clock(ms, there.startOfDay(for: Date(timeIntervalSince1970: night.wake / 1000)), there)
     }
 
     /// Minutes from midnight of the wake day by the clock on the wall. A bed time before midnight is below zero.
@@ -569,14 +616,16 @@ public enum BodyScores {
         days[days.count - 1].resting = resting
         (all.load.topHeartAtBirth, all.load.topHeartDropPerYear) = (top, 0)
         var rows = days.map { Row(k: $0.k) }
-        addLoad(to: &rows, days, dates, log, all)
+        let (starts, end) = bounds(days, dates)
+        addLoad(to: &rows, days, starts, end: end, log, all)
         return rows[rows.count - 1].load
     }
 
     /// Everything is kept as points for a minute since 1970, so two records of one workout count its minutes once.
     @discardableResult
     private static func addLoad(
-        to rows: inout [Row], _ records: [BodyDays.Day], _ dates: [Date], _ log: TrainingLog, _ all: ScoreSettings
+        to rows: inout [Row], _ records: [BodyDays.Day], _ dates: [Date], end: Date, _ log: TrainingLog,
+        _ all: ScoreSettings
     ) -> Minutes {
         let settings = all.load
         func minutes(_ workout: BodyDays.Workout) -> Range<Int> { Self.minutes(from: workout.start, to: workout.end) }
@@ -706,7 +755,7 @@ public enum BodyScores {
         var unrecorded: [String: [BodyDays.Workout]] = [:]
         for (i, day) in records.enumerated() {
             let start = dates[i].timeIntervalSince1970 * 1000
-            let next = i + 1 < dates.count ? dates[i + 1].timeIntervalSince1970 * 1000 : start + 25 * 3_600_000
+            let next = (i + 1 < dates.count ? dates[i + 1] : end).timeIntervalSince1970 * 1000
             for session in log.sessions where start <= session.start && session.start < next {
                 var own = BodyDays.Workout(start: session.start, end: session.end, name: "Sets in mTOR", fuel: true)
                 let parts = parts(own)
@@ -729,8 +778,7 @@ public enum BodyScores {
         // Each day's points, from the minutes that have any: most of a day has none. In order, so that the same minutes
         // always add up to the same number.
         let ends = dates.indices.map { i in
-            i + 1 < dates.count
-                ? minute(dates[i + 1].timeIntervalSince1970 * 1000) : minute(dates[i].timeIntervalSince1970 * 1000) + 1500
+            minute((i + 1 < dates.count ? dates[i + 1] : end).timeIntervalSince1970 * 1000)
         }
         let first = dates.first.map { minute($0.timeIntervalSince1970 * 1000) } ?? 0
         func eachDay(_ minutes: [Int], _ add: (Int, Int) -> Void) {
