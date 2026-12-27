@@ -134,7 +134,7 @@ private actor Count {
         #expect(days.allSatisfy { $0.steps == ($0.end! - $0.start!) / 360_000 })
     }
 
-    /// 100 days go further back than today's scores, and 30 do not.
+    /// 200 days go further back than today's scores, and 30 do not.
     @Test(arguments: [(30, 0), (200, 1)]) func theCallerIsToldEarlyOnlyWhileOlderDaysAreLeft(_ days: Int, _ told: Int)
         async throws
     {

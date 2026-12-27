@@ -225,7 +225,7 @@ Once Apple Health is connected, Sergio never has to tap a button for it. "Read n
 - One read at a time (`ReadTurns.swift`). Updates of the body readings asked for together are one. New steps or sleep that come while one is under way make it go round once more, so none are read past. The page's read stops one under way and goes first, because someone is looking at it, and the update then goes on from the last month that was saved.
 - The page alone decides how weight, burn and workouts are merged, and it does not run in the background. So they come in at the next open, with no tap. That rule is not copied into Swift.
 - Scores worked out in the background reach the watch at once only if iOS kept the app in memory. If not, they go with the next open.
-- A read refreshes the scores and the open screen once, at its end. While older days are still to be read, it also does so as soon as today's months are in.
+- A read refreshes the scores and the open screen once, at its end. While older days are still to be read, it also does so as soon as today's months are in. New readings can start another round of the same read. If that round is cut off, what the rounds before it saved is shown then.
 - The open screen asks for its scores again after each read, and after entries from the watch are added and saved, because Load counts their sets. That is Today, the ATP line or chart on Progress, and the 30 days on Settings, Apple Health.
 - Settings, Apple Health says when it last read, the page's or the background's, whichever is later. While older days are still being read, it says which month it has gone back to.
 

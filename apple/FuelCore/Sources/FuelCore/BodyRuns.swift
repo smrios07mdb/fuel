@@ -35,6 +35,8 @@ import Foundation
     private var following = false
     /// The phone was locked, so the read is owed.
     private var owed = false
+    /// A round has saved its records, and the scores and the page have not had them yet.
+    private var unshown = false
 
     public init(phone: any Phone) { self.phone = phone }
 
@@ -58,7 +60,11 @@ import Foundation
     /// `newReadings`: Health has just said so, and a read under way may be past them.
     public func update(newReadings: Bool = false, done: @escaping () -> Void = {}) {
         let time = Time(done: done)
-        time.start(phone) { [turns] in Task { await turns.stop() } }
+        time.start(phone) { [self, turns] in
+            // While iOS still gives the app time.
+            showSaved()
+            Task { await turns.stop() }
+        }
         Task {
             let phone = phone
             do {
@@ -71,21 +77,36 @@ import Foundation
                         // The page's line says nothing was found until it asks for the day again.
                         await phone.tellPage()
                     }
+                    // New readings can start another round, and that one can be cut off.
+                    await self.roundSaved()
                 }
-                owed = false
+                (owed, unshown) = (false, false)
                 phone.ended(nil)
                 phone.refreshScores()
             } catch is CancellationError {
                 // The page's read took its turn, or the time was up. The next one goes on from the last month saved.
+                showSaved()
                 return time.end()
             } catch {
                 // Such as a phone locked in the middle of it. Nothing that was kept is lost.
                 owed = true
                 phone.ended(error)
+                if unshown { phone.refreshScores() }
+                unshown = false
             }
             phone.tellPage()
             time.end()
         }
+    }
+
+    private func roundSaved() { unshown = true }
+
+    /// For a read that is cut off after a round that worked.
+    private func showSaved() {
+        guard unshown else { return }
+        unshown = false
+        phone.refreshScores()
+        phone.tellPage()
     }
 
     /// The phone was unlocked.

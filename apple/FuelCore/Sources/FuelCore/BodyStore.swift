@@ -103,8 +103,8 @@ public struct BodyStore: Sendable {
     /// a day, so a reading that reaches Health late still comes in, and 2 days after that. A kind that gives its first
     /// reading, such as one allowed later, is read from its start. The months today's scores need come first. Older ones
     /// follow, newest first, so a month that cannot be read never keeps the scores waiting: `recent` is called before
-    /// them, and not when there is nothing older to read, because the caller is then all but done. Each month is saved
-    /// by itself, so a read that was cut off goes on where it stopped.
+    /// them, and not when there is nothing older to read: the caller then refreshes at its end, also when a later round
+    /// is cut off (`BodyRuns`). Each month is saved by itself, so a read that was cut off goes on where it stopped.
     /// After an update that changed the records, those months are read into a folder of their own, and take the place
     /// of the old ones once all are in. `found` is called once in such a read, when Health has something to read and
     /// before the months are in. When Health gives nothing at all, such as with access taken away, nothing changes.

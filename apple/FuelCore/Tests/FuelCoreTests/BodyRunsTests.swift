@@ -19,6 +19,8 @@ import Testing
     private(set) var outOfTime: (@MainActor () -> Void)?
     var follows = 0
     var timeLeft = 0
+    /// Whether a waiting body read has older days to go, and so calls `recent`.
+    var olderLeft = true
     /// A body read with the records as the phone keeps them, in place of the waiting one.
     var records: (@Sendable (@Sendable () async -> Void, @Sendable () async -> Void) async throws -> Void)?
 
@@ -48,7 +50,7 @@ import Testing
         } onCancel: {
             Task { @MainActor in self.end(CancellationError()) }
         }
-        await recent()
+        if olderLeft { await recent() }
     }
 
     func end(_ error: (any Error)? = nil) {
@@ -128,6 +130,39 @@ import Testing
         runs.update { done += 1 }
         await phone.until { done == 2 }
         #expect(phone.lines == once)
+    }
+
+    /// New steps start a second round, so the first one's end is not the read's.
+    @Test(arguments: ["time up", "page", "locked"]) func aSecondRoundThatIsCutOffStillShowsTheFirst(_ cut: String)
+        async throws
+    {
+        phone.isConnected = true
+        phone.olderLeft = false
+        runs.start()
+        var done = 0
+        runs.update { done += 1 }
+        await phone.until { phone.isReading }
+        let woken = try #require(phone.woken)
+        woken { done += 1 }
+        await phone.settle()
+        phone.end()
+        await phone.until { phone.bodyReads == 2 && phone.isReading }
+        #expect(phone.lines == ["body", "body"])
+
+        switch cut {
+        case "time up":
+            let outOfTime = try #require(phone.outOfTime)
+            outOfTime()
+            // At once, while the time is still the app's.
+            #expect(phone.lines == ["body", "body", "scores", "tell"])
+        case "page": _ = await runs.page(since: "2030-01-01")
+        default: phone.end(MadeUpPhone.Locked())
+        }
+        await phone.until { done == 2 && phone.timeLeft == 0 && !phone.isReading }
+        await phone.settle()
+        #expect(phone.lines.filter { $0 == "scores" }.count == 1)
+        #expect(phone.lines.filter { $0 == "tell" }.count >= 1)
+        if cut != "locked" { #expect(phone.lines.filter { $0 != "page" } == ["body", "body", "scores", "tell"]) }
     }
 
     /// Health hears that the app is done, and the read is made up for at the unlock.
