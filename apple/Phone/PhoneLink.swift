@@ -27,6 +27,7 @@ final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
     /// They are worked out here, one at a time.
     private let scoring = DispatchQueue(label: "io.github.smrios07mdb.fuel.scores", qos: .utility)
     private var scoringWaits = false
+    private var widgetsWait = false
     /// Used on `scoring` only.
     private let widgets = WidgetCopy()
     /// What the last scores were worked out from, so that a save of food alone works out none. Used on `scoring` only.
@@ -55,7 +56,7 @@ final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
         }
         scoring.async {
             // Widgets whose scores were just turned on and not worked out get them at the next turn.
-            if !self.widgets.take(pack: json, scores: scores, from: Self.folder) { self.gate.forget() }
+            if !self.widgets.take(pack: json, scores: scores, inbox: self.inbox, from: Self.folder) { self.gate.forget() }
         }
         refreshScores()
     }
@@ -104,6 +105,24 @@ final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
                 log.error("the scores were not worked out: \(error.localizedDescription, privacy: .public)")
                 return false
             }
+        }
+    }
+
+    /// Has the widgets count what waits in the inbox. Entries that come while one turn waits are in that one.
+    private func countWaiting() {
+        lock.lock()
+        defer { lock.unlock() }
+        guard !widgetsWait else { return }
+        widgetsWait = true
+        scoring.async {
+            self.lock.lock()
+            self.widgetsWait = false
+            self.lock.unlock()
+            self.widgets.takeWaiting(self.inbox, from: Self.folder)
+        }
+        // The system woke the app for the entry only, and may stop it again before that turn is done.
+        ProcessInfo.processInfo.performExpiringActivity(withReason: "Watch entries in the widgets") { expired in
+            if !expired { self.scoring.sync {} }
         }
     }
 
@@ -172,6 +191,7 @@ final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
             return
         }
         takeApple()
+        countWaiting()
         DispatchQueue.main.async { NotificationCenter.default.post(name: Self.arrived, object: nil) }
     }
 

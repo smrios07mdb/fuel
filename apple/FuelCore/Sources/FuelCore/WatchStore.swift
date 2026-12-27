@@ -188,29 +188,20 @@ public final class WatchStore {
 
     // MARK: The workout
 
-    /// True when a set that waits here counts on `day`. The phone dates a set by its workout, not by the tick
-    /// (`tickSet` in `index.html`): the date of the last tick of that workout up to 4 hours before it, else the entry's
-    /// own `day`. A change to that rule is made in both.
+    /// True when a set that waits here counts on `day` (`SetTick`).
     private func trained(on day: String) -> Bool {
         let undone = undone
         let added = Set(pack?.added ?? [])
-        /// The ticks that stand, by set.
-        var ticks: [Entry.Key: (at: Int64, day: String, waits: Bool)] = [:]
         // Also the confirmed sets: a workout can begin before the iPhone is gone. One it no longer lists is not there.
-        for item in stored.sorted(by: { $0.entry.at < $1.entry.at }) {
+        let ticks = stored.sorted { $0.entry.at < $1.entry.at }.compactMap { item -> SetTick? in
             let entry = item.entry
             guard entry.kind == .set || entry.kind == .unset, let key = entry.key, undone[entry.id] == nil,
                 !item.confirmed || added.contains(entry.id)
-            else { continue }
-            ticks[key] = nil
-            guard entry.kind == .set else { continue }
-            let last = ticks.filter {
-                $0.key.block == key.block && $0.key.cycle == key.cycle && $0.key.day == key.day
-            }.values.max { $0.at < $1.at }
-            let joined = last.flatMap { entry.at - $0.at <= Self.sameWorkout ? $0.day : nil }
-            ticks[key] = (entry.at, joined ?? entry.day, !item.confirmed)
+            else { return nil }
+            return SetTick(
+                key: key, at: entry.at, day: entry.day, done: entry.kind == .set, waits: !item.confirmed)
         }
-        return ticks.values.contains { $0.waits && $0.day == day }
+        return SetTick.waitingDays(ticks).contains(day)
     }
 
     /// The sets ticked here that the pack does not hold, after unticks and undos.
