@@ -80,6 +80,7 @@ No sentence says Go, Ease off or Rest. Tor's colour says it, here as on Body.
 | Sleep | Fewer than 7 nights | The score and hours, "No usual yet", "4 of 7 nights are in.", the nights so far |
 | ATP | No score today | Tor asleep, "No ATP today", "Needs last night's readings.", the mornings before |
 | ATP | Fewer than 7 nights | Tor asleep, "Learning your usual", "4 of 7 nights are in." No week |
+| ATP | A score, but fewer than 7 earlier mornings with one | Tor with the number, "No usual yet", "4 of 7 mornings are in.", the mornings so far and the Load to aim for. No bar |
 | Load | No aim yet | The Load, "No aim yet", "4 of 7 days are in", the days so far |
 | Load | None today | "No Load today", "Needs heart rate from your watch.", the days before |
 
@@ -152,10 +153,11 @@ What the pack must carry for the watch pages, and where it comes from:
 | The usual full day of Load | The line under the bar | Yes |
 | Hours asleep and hours needed, tonight's bedtime | The Sleep page | Yes |
 | How many nights and days are in, of how many | The empty states | Yes |
+| How many of the 30 mornings before have an ATP score, of the 7 needed | ATP with a score and no usual yet | The scores, yes. The count, no |
 | Seven nights of heart rate variability and of resting heart rate | The week on the two tile pages | Yes, by day |
 | The usual and normal range of resting heart rate | The Rest HR page's words and bar | Yes. The pack has one resting value and no usual |
 
-**The normal range of ATP is new.** The iPhone works out a usual for ATP, and normal ranges only for the readings behind it. `docs/today-pages.md` says its line "Normal for you is 55 to 71" was not built. The range proposed here is the same sum the readings use: the middle half of the morning ATP of the 30 days before, from the lower to the upper quarter, once 7 mornings are in. It goes in FuelCore with tests, as part of task 1. Until 7 mornings are in, the ATP page shows no bar, as "Learning your usual" does.
+**The normal range of ATP is new.** The iPhone works out a usual for ATP, and normal ranges only for the readings behind it. `docs/today-pages.md` says its line "Normal for you is 55 to 71" was not built. The range proposed here is the same sum the readings use: the middle half of the morning ATP of the 30 days before, from the lower to the upper quarter, once 7 mornings are in. It goes in FuelCore with tests, as part of task 1. Until 7 earlier mornings have a score, the ATP page shows no bar. It still has today's number: see "When something is missing".
 
 **Needs new data, and is not in this design:** how sore a muscle is, and an injury. Both would need a note from Sergio. The first muscle picture marks this with a dashed box.
 
@@ -165,8 +167,8 @@ Each is one pull request. S is about half a day for a worker, M about a day.
 
 | # | Task | Size |
 | --- | --- | --- |
-| 1 | iPhone to watch: the pack carries everything in the table "What the pack must carry": seven days of each score with each day's ATP band and Load aim, the usuals and normal ranges, the hours, the bedtime, the counts, and seven nights of heart rate variability and resting heart rate with resting heart rate's usual and range. It adds the new sum, the normal range of ATP. `docs/watch-sync.md` first, then FuelCore with tests | M |
-| 2 | Watch: the arrows on Body and the Sleep, ATP and Load pages, in Light and Black, with the way back, VoiceOver and the six empty states. Needs task 1. Its pictures need a watch simulator | M |
+| 1 | iPhone to watch: the pack carries everything in the table "What the pack must carry": seven days of each score with each day's ATP band and Load aim, the usuals and normal ranges, the hours, the bedtime, the counts of nights, days and mornings with an ATP score, and seven nights of heart rate variability and resting heart rate with resting heart rate's usual and range. It adds the new sum, the normal range of ATP. `docs/watch-sync.md` first, then FuelCore with tests | M |
+| 2 | Watch: the arrows on Body and the Sleep, ATP and Load pages, in Light and Black, with the way back, VoiceOver and the seven empty states, one of them ATP with a score and no usual yet. Needs task 1. Its pictures need a watch simulator | M |
 | 3 | Watch: the HRV and Rest HR tiles open the same page. Needs tasks 1 and 2 | S |
 | 4 | Progress: each muscle row opens the muscle page, with its four cards, the states above, two columns from 700 wide, and tests | M |
 
