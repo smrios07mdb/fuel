@@ -2,7 +2,7 @@
 // Shared helpers are in helpers.mjs. Run: node --test test/foods.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { openApp, fromPlus, logByPaste, text, openMealOf, editEntry, todayTotals, rounded, LINES, LINES_TOTAL, fill, setClock, phoneInbox, watchApp, arrive, meal, tapTime } from './helpers.mjs';
+import { openApp, fromPlus, logByPaste, text, openMealOf, editEntry, todayTotals, rounded, LINES, LINES_TOTAL, fill, setClock, phoneInbox, watchApp, arrive, meal, tapTime, eatDays, moveTo } from './helpers.mjs';
 
 test('pasted food is logged with the right totals and is still there after a reload', async () => {
   const app = openApp();
@@ -843,4 +843,18 @@ test('Undo puts saved usual days back with the food and the log', () => {
   app.run('A.undo()');
   assert.deepEqual(saved(), before);
   assert.deepEqual(openApp(app.localStorage).json('[S.foods, S.log, S.days]'), before, 'saved');
+});
+
+test('Foods on a past day shows what was left against that day’s target', async () => {
+  const app = openApp();
+  moveTo(app, '2030-03-04');
+  eatDays(app, '2030-03-04', 1, 2000, 150);
+  moveTo(app, '2030-03-06');
+  app.run('S.targets.kcal = 2100; S.targets.p = 140; save()');
+  await app.tap('tab', { t: 'foods' });
+  app.run("ui.date = '2030-03-04'; render()");
+  assert.match(app.screen(), /2,000 of 2,600 kcal eaten/);
+  assert.match(app.screen(), /150 of 190 g eaten/);
+  app.run('ui.date = today(); render()');
+  assert.match(app.screen(), /0 of 2,100 kcal eaten/);
 });

@@ -36,10 +36,14 @@ function weekText(start){
   L.push('Calibration: '+td.fed+' complete days in the last '+WINDOW+' ('+LEARN_FED+' needed) · '+(td.calibrated?'correction × '+td.factor.toFixed(2):'correction pending'));
   L.push('','Days:');
   const by={};let tot=0;
+  const dayAim=k=>{ // said where it is not the plain target in the Goal line
+    const D=targetsOn(k),kind=T.trainOn||D.trainOn;
+    return kind||D.kcal!==T.kcal?' · target '+fmt(D.kcal)+' kcal'+(D.trainOn?isTraining(k)?', training day':', rest day':''):'';
+  };
   for(const k of s.days){
     const es=entries(k),t=sum(es),h=healthTotal(k),w=S.weights[k];
     for(const e of es){by[e.name]=(by[e.name]||0)+e.kcal;tot+=e.kcal}
-    L.push(parseD(k).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})+': '+(es.length?fmt(t.kcal)+' kcal · P '+r0(t.p)+' C '+r0(t.c)+' F '+r0(t.f):'nothing logged')+(T.trainOn?' · target '+fmt(targetsOn(k).kcal)+' kcal'+(isTraining(k)?', training day':', rest day'):'')+' · burn '+(h?fmt(h*f)+(shortDay(k)!==null?' (not counted)':''):'n/a')+(w!=null?' · '+r1(toDisp(w))+' '+u:'')+(bodyFat(k)!=null?' · '+r1(bodyFat(k))+'% fat':'')+(s.train.sets[k]?' · '+pl(s.train.sets[k],'set'):'')+' · '+(isComplete(k)?'complete':es.length?'open':'empty'));
+    L.push(parseD(k).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})+': '+(es.length?fmt(t.kcal)+' kcal · P '+r0(t.p)+' C '+r0(t.c)+' F '+r0(t.f):'nothing logged')+dayAim(k)+' · burn '+(h?fmt(h*f)+(shortDay(k)!==null?' (not counted)':''):'n/a')+(w!=null?' · '+r1(toDisp(w))+' '+u:'')+(bodyFat(k)!=null?' · '+r1(bodyFat(k))+'% fat':'')+(s.train.sets[k]?' · '+pl(s.train.sets[k],'set'):'')+' · '+(isComplete(k)?'complete':es.length?'open':'empty'));
   }
   const top=Object.keys(by).sort((x,y)=>by[y]-by[x]).slice(0,5);
   if(top.length)L.push('','Top foods by kcal: '+top.map(n=>n+' '+fmt(by[n])+' ('+r0(by[n]/tot*100)+'%)').join(', '));

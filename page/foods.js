@@ -272,7 +272,7 @@ function foodFigs(k){
   let more='';
   if(ui.cf){
     more=macro('Carbs',t.c,T.c)+macro('Fat',t.f,T.f);
-    if(T.trainOn){const on=isTraining(k),b=(v,l,is)=>`<button data-a="dayKind" data-v="${v}" class="${is?'on':''}" aria-pressed="${is}">${l}</button>`;
+    if(S.targets.trainOn||T.trainOn){const on=isTraining(k),b=(v,l,is)=>`<button data-a="dayKind" data-v="${v}" class="${is?'on':''}" aria-pressed="${is}">${l}</button>`;
       more+=`<div class="seg" role="group" aria-label="Kind of day">${b('train','Training day',on)}${b('rest','Rest day',!on)}</div>`}
   }
   return `<div class="card figs" id="ffigs"><span class="fig"><b>${fmt(Math.abs(left))}</b> kcal ${left<0?'over':'left'}</span>

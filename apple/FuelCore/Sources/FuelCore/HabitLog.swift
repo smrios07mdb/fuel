@@ -16,20 +16,30 @@ public struct HabitLog: Sendable {
 
     /// The food of the days marked complete. A day still open can lack a meal, so it says nothing.
     public var food: [String: [Food]]
+    /// The protein target of now.
     public var proteinTarget: Double?
+    /// The protein target from a day on, as mTOR kept it (`targetHistory`). Each holds until the next.
+    public var keptProtein: [String: Double]
     /// Sets by day, then by muscle group. A set counts once, for the main muscle of its exercise.
     public var sets: [String: [String: Int]]
 
     public init(
-        food: [String: [Food]] = [:], proteinTarget: Double? = nil, sets: [String: [String: Int]] = [:]
+        food: [String: [Food]] = [:], proteinTarget: Double? = nil, keptProtein: [String: Double] = [:],
+        sets: [String: [String: Int]] = [:]
     ) {
-        (self.food, self.proteinTarget, self.sets) = (food, proteinTarget, sets)
+        (self.food, self.proteinTarget, self.keptProtein, self.sets) = (food, proteinTarget, keptProtein, sets)
+    }
+
+    /// The protein target a day had: the last one kept by then. A day before the first goes by the target of now.
+    func proteinTarget(on day: String) -> Double? {
+        keptProtein.filter { $0.key <= day }.max { $0.key < $1.key }?.value ?? proteinTarget
     }
 
     /// Throws when it is not mTOR's data.
     public init(_ data: Data, groups: [ScoreSettings.Habits.Group]) throws {
         let file = try JSONDecoder().decode(File.self, from: data)
         proteinTarget = file.targets?.p
+        keptProtein = (file.targetHistory ?? [:]).compactMapValues(\.p)
         food = [:]
         for case let (day, record?) in file.log ?? [:] where record.complete == true {
             let entries = (record.entries ?? []).map {
@@ -80,6 +90,7 @@ public struct HabitLog: Sendable {
         }
         let log: [String: Day?]?
         let targets: Targets?
+        let targetHistory: [String: Targets]?
         let training: Training?
     }
 }

@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { read, flush, memoryStorage, memoryDb, openApp, fromPlus, logByPaste, text, replace, pickFile, importFile, editEntry, todayTotals, rounded, LINES, LINES_TOTAL, fillUp, DAMAGED, settle, putSnap, damagedWithSnapshot, usedPhone, PROGRAM_A, loadProgram, eraseAll, setClock, onTrain, shown, under, onExercise, block, phoneInbox, watchApp, arrive, tapTime, entryOf, meal, KEY, setEntry, watchWithProgram, slotHolds, swapped, healthApp, answer, readHealthNow, writePhone, connected, bodyPhone, made, warmEntry, typeWarm, LB, warmPack, burnApp, range } from './helpers.mjs';
+import { read, flush, memoryStorage, memoryDb, openApp, fromPlus, logByPaste, text, replace, pickFile, importFile, editEntry, todayTotals, rounded, LINES, LINES_TOTAL, fillUp, DAMAGED, settle, putSnap, damagedWithSnapshot, usedPhone, PROGRAM_A, loadProgram, eraseAll, setClock, onTrain, shown, under, onExercise, block, phoneInbox, watchApp, arrive, tapTime, entryOf, meal, KEY, setEntry, watchWithProgram, slotHolds, swapped, healthApp, answer, readHealthNow, writePhone, connected, bodyPhone, made, warmEntry, typeWarm, LB, warmPack, burnApp, range, eatDays, moveTo } from './helpers.mjs';
 
 const meals = app => app.json('S.meals.map(m => m.name)');
 
@@ -2881,4 +2881,84 @@ test('the age of a date is counted across January 1, not by the year it is in', 
   setClock(app, '2030-01-31T12:00:00'); // February has no 31st: 11 months before is its last day
   assert.equal(short('2029-02-28'), 'Feb 28');
   assert.equal(short('2029-02-27'), 'Feb 27, 2029');
+});
+
+// Each day's targets are kept (targetHistory), so a day that is over is judged by its own. 2030-03-04 is a Monday.
+const kcalOn = (app, day) => app.run(`targetsOn('${day}').kcal`);
+
+test('a day that is over keeps the target it had when the goal changes, and today follows the new one', () => {
+  const app = openApp();
+  moveTo(app, '2030-03-04');
+  app.run('S.weights[today()] = 80; S.targetHistory = {}'); // only what these days keep
+  eatDays(app, '2030-03-04', 3);
+  moveTo(app, '2030-03-07');
+  app.run("A.goal({ g: 'lose' })");
+  const now = app.run('S.targets.kcal');
+  assert.notEqual(now, 2600);
+  assert.deepEqual(['2030-03-04', '2030-03-06', '2030-03-07', '2030-03-09'].map(d => kcalOn(app, d)), [2600, 2600, now, now]);
+  // one entry for each change, not one for each day
+  assert.deepEqual(app.json('Object.keys(S.targetHistory).filter(d => d >= "2030-03-04")'), ['2030-03-04', '2030-03-07']);
+  app.run("A.goal({ g: 'custom' }); S.targets.kcal = 2600; S.targets.c = 290; save()"); // put back the same day: nothing to keep
+  assert.deepEqual(app.json('Object.keys(S.targetHistory).filter(d => d >= "2030-03-04")'), ['2030-03-04']);
+});
+
+test('more burn on the watch moves the target with no tap, and past days keep theirs', () => {
+  const app = openApp();
+  const burn = (day, kcal) => app.run(`for (let i = 1; i <= 7; i++) S.health[addDays('${day}', -i)] = { active: ${kcal} - 2000, resting: 2000 }`);
+  moveTo(app, '2030-03-04');
+  burn('2030-03-04', 2800);
+  app.run("setGoal('maintain'); render()");
+  assert.equal(app.run('S.targets.kcal'), 2800);
+  eatDays(app, '2030-03-04', 2, 2800);
+  moveTo(app, '2030-03-08'); // the app was not opened on the 6th and 7th
+  burn('2030-03-08', 3200);
+  app.run('render()');
+  assert.equal(app.run('S.targets.kcal'), 3200);
+  assert.deepEqual(['2030-03-04', '2030-03-05', '2030-03-06', '2030-03-07', '2030-03-08'].map(d => kcalOn(app, d)), [2800, 2800, 2800, 2800, 3200]);
+});
+
+test('data from before targets were kept loads unchanged, and its older days go by the target of now', () => {
+  const before = openApp();
+  moveTo(before, '2030-03-04');
+  eatDays(before, '2030-03-04', 2);
+  const old = before.json('S');
+  delete old.targetHistory;
+  const storage = memoryStorage();
+  storage.setItem('fuel.v1', JSON.stringify(old));
+  const app = openApp(storage);
+  const { targetHistory, ...rest } = app.json('S');
+  assert.deepEqual(targetHistory, {});
+  assert.deepEqual(rest, old);
+
+  moveTo(app, '2030-03-06');
+  app.run('S.targets.kcal = 2100; save()'); // the first change after the update: the days before it have nothing kept
+  assert.deepEqual(['2030-03-04', '2030-03-05'].map(d => kcalOn(app, d)), [2100, 2100]);
+  moveTo(app, '2030-03-07');
+  app.run('S.targets.kcal = 2500; save()');
+  assert.deepEqual(['2030-03-04', '2030-03-06', '2030-03-07'].map(d => kcalOn(app, d)), [2500, 2100, 2500]);
+});
+
+test('a past training day keeps its own calories and carbs, also when it is marked afterwards', () => {
+  const app = openApp();
+  moveTo(app, '2030-03-04');
+  app.run('S.targets.trainOn = true; S.targets.trainKcal = 2900; day(today()).train = true; save()');
+  eatDays(app, '2030-03-05', 1);
+  moveTo(app, '2030-03-07');
+  app.run('S.targets.trainOn = false; S.targets.kcal = 2000; S.targets.p = 150; save()');
+  const on = d => app.json(`(t => [t.kcal, t.p, t.c, t.f, t.trainOn])(targetsOn('${d}'))`);
+  assert.deepEqual(on('2030-03-04'), [2900, 190, 366, 75, true]);
+  assert.deepEqual(on('2030-03-05'), [2600, 190, 290, 75, true]);
+  app.run("day('2030-03-05').train = true");
+  assert.deepEqual(on('2030-03-05'), [2900, 190, 366, 75, true]);
+  assert.equal(on('2030-03-07')[0], 2000);
+});
+
+test('after a flight west, a change is not outlasted by what was kept on the later date', () => {
+  const app = openApp();
+  moveTo(app, '2030-03-05');
+  app.run('S.targets.kcal = 2700; save()');
+  moveTo(app, '2030-03-04'); // the clock is a date back
+  app.run('S.targets.kcal = 2200; save()');
+  moveTo(app, '2030-03-07');
+  assert.equal(kcalOn(app, '2030-03-06'), 2200);
 });

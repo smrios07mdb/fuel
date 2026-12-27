@@ -136,6 +136,7 @@ const okFood=x=>isObj(x)&&isId(x.id)&&isStr(x.name)&&okMacros(x)
   &&(x.serving==null||isObj(x.serving)&&isStr(x.serving.label)&&isNum(x.serving.g))
   &&opt(x.recipe,r=>isObj(r)&&list(r.items,okItem)&&opt(r.yield,isNum)&&opt(r.portions,isNum));
 const okEntry=e=>isObj(e)&&SLOTS.includes(e.slot)&&isId(e.foodId)&&isStr(e.name)&&isNum(e.g)&&okMacros(e)&&opt(e.group,isStr)&&opt(e.amt,isStr)&&opt(e.at,isNum);
+const okAim=x=>isObj(x)&&okMacros(x)&&opt(x.train,t=>isObj(t)&&isNum(t.kcal)&&isNum(t.c)); // a day's targets (targetHistory)
 const okDay=d=>isObj(d)&&list(d.entries,e=>okEntry(e)&&isId(e.id))&&opt(d.complete,x=>typeof x==='boolean')&&opt(d.skip,x=>list(x,isStr))&&opt(d.train,x=>typeof x==='boolean');
 function okData(j){
   const d=seed(); // targets, profile, settings and meta: each known field has the type a new phone gives it
@@ -147,6 +148,7 @@ function okData(j){
     &&opt(j.health,o=>dated(o,h=>isObj(h)&&opt(h.active,isNum)&&opt(h.resting,isNum)&&opt(h.watchHours,isNum)))
     &&opt(j.weightBy,o=>dated(o,x=>x==='deleted'||isNum(x)))
     &&opt(j.goalDays,o=>dated(o,isStr))
+    &&opt(j.targetHistory,o=>dated(o,okAim))
     &&opt(j.usedCorrection,c=>isObj(c)&&isDay(c.day)&&(c.factor===null||isNum(c.factor)))
     &&opt(j.weightTyped,o=>dated(o,x=>x===true))
     &&opt(j.body,o=>dated(o,b=>isObj(b)&&opt(b.fat,isNum)&&opt(b.lean,isNum)))
@@ -563,6 +565,7 @@ function foodOf(data){
   const d=seed().targets,out={targets:Object.fromEntries(Object.entries(data.targets).filter(([f])=>hasKey(d,f)||TRAIN_TARGETS.includes(f)))};
   for(const k of FOOD_PARTS)out[k]=data[k];
   out.usedCorrection=data.usedCorrection; // the backup's, or none. Not a part: it alone is no change to warn of
+  out.targetHistory=data.targetHistory; // the same: the backup's days go by what they had, or by none
   out.healthRead=undefined; // its burn may be Shortcut sums: the next read of Apple Health covers every day again
   return out;
 }

@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bodyHalf, bodyMonth } from './browser/made-up-body.mjs';
-import { read, openApp, aSet, withTwoBlocks, setClock, shown, freshBlockA, made, burnApp, range } from './helpers.mjs';
+import { read, openApp, aSet, withTwoBlocks, setClock, shown, freshBlockA, made, burnApp, range, eatDays, moveTo } from './helpers.mjs';
 
 test('an empty past week leads to a day in that week, not to today', async () => {
   const app = openApp();
@@ -469,7 +469,7 @@ test('with no list of muscles in the file, every muscle the exercises count for 
 test('a day is full from 90% of its target, and today counts once it is full', async () => {
   const app = openApp();
   setClock(app, '2030-01-16T12:00:00');
-  app.run(`ui.date=ui.now=today();S.targets.kcal=1000;S.targets.trainOn=false`);
+  app.run(`ui.date=ui.now=today();S.targets.kcal=1000;S.targets.trainOn=false;S.targetHistory={}`);
   const ate = (k, kcal) => app.run(`S.log['${k}']={entries:[{id:'e${k}',slot:'Lunch',name:'Stew',g:100,kcal:${kcal},p:1,c:1,f:1}]}`);
   ate('2030-01-14', 900);
   ate('2030-01-15', 890);
@@ -487,7 +487,7 @@ test('a day is full from 90% of its target, and today counts once it is full', a
 test('the last 28 days give weight, food and a lift a line each, with what changed', async () => {
   const app = progressPhone();
   assert.match(shown(await onProgressPage(app)), /Weight No weigh-ins yet Food No complete days in 28 days Lifts No sets yet/);
-  app.run(`S.targets.kcal=2000;S.targets.trainOn=false;
+  app.run(`S.targets.kcal=2000;S.targets.trainOn=false;S.targetHistory={};
     S.weights['2029-12-01']=90;S.weights['2030-01-01']=83;S.weights['2030-01-16']=82;
     for(const[k,kcal]of[['2030-01-08',1900],['2030-01-15',2100],['2030-01-16',5000]])S.log[k]={complete:k!=='2030-01-16',entries:[{id:'e'+k,slot:'Lunch',name:'Stew',g:1,kcal,p:1,c:1,f:1}]}`);
   liftedOn(app, '2030-01-07', 35);
@@ -687,4 +687,20 @@ test('an old week inside one month is written with both of its dates in full', (
   const card = k => app.run(`ui.week='${k}';weekTotals(weekStats(ui.week),false)`).match(/<div class="big">([^<]*)</)[1];
   assert.equal(card('2030-02-04'), 'Feb 4 – 10');
   assert.equal(card('2029-02-05'), 'Feb 5, 2029 – Feb 11, 2029');
+});
+
+test('a week eaten on target stays on target after the goal changes, on Progress and in the week summary', () => {
+  const app = openApp();
+  moveTo(app, '2030-03-04'); // a Monday
+  app.run('S.weights[today()] = 80');
+  eatDays(app, '2030-03-04', 7);
+  moveTo(app, '2030-03-11');
+  assert.equal(app.run('foodWeek().title'), 'Food was on target 7 of the last 7 days');
+  app.run("A.goal({ g: 'lose' })");
+  assert.notEqual(app.run('S.targets.kcal'), 2600);
+  assert.equal(app.run('foodWeek().title'), 'Food was on target 7 of the last 7 days');
+  assert.equal(app.run('foodLine().says'), 'A day, on target');
+  assert.equal(app.run("weekStats('2030-03-04').target"), 2600);
+  assert.match(app.run("dayLine('2030-03-04', 0)"), /of 2,600 kcal, complete/);
+  assert.match(app.run("weekText('2030-03-04')"), /Mon, Mar 4: 2,600 kcal[^\n]* · target 2,600 kcal · /);
 });
