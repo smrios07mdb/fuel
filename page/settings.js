@@ -710,13 +710,17 @@ function setGoal(g){
   if(g===(S.targets.goal||'custom'))return;
   changeGoal(()=>{delete S.goalReached;S.targets.goal=g});
 }
-/* notes the arrival, and switches the goal where that was chosen. By the 7-day average as shown, which takes 2
-   weigh-ins in the last 7 days. True when something changed */
+/* the 7-day average, as shown, is at or past the goal weight. It takes 2 weigh-ins in the last 7 days */
+function atOrPast(from){
+  const avg=avgW(today());
+  return avg!==null&&(r1(toDisp(avg))-r1(toDisp(S.targets.goalKg)))*(from==='lose'?1:-1)<=0;
+}
+/* notes the arrival, and switches the goal where that was chosen. True when something changed */
 function checkGoal(){
-  const T=S.targets,dir={lose:1,bulk:-1}[T.goal],avg=avgW(today());
+  const T=S.targets;
   let r=reachedGoal(),changed=false;
   changeGoal(()=>{
-    if(!r&&dir&&T.goalKg&&avg!==null&&(r1(toDisp(avg))-r1(toDisp(T.goalKg)))*dir<=0){r=S.goalReached={from:T.goal,kg:T.goalKg,day:today()};changed=true}
+    if(!r&&(T.goal==='lose'||T.goal==='bulk')&&T.goalKg&&atOrPast(T.goal)){r=S.goalReached={from:T.goal,kg:T.goalKg,day:today()};changed=true}
     if(r&&T.goal===r.from&&atGoal()==='switch'){T.goal='maintain';r.switched=true;changed=true}
   });
   return changed;
@@ -983,7 +987,10 @@ Object.assign(A,{
   snooze(){undoable('Backup reminder hidden today',()=>S.meta.snooze=today())},
   goal(d){setGoal(d.g);save();render()},
   goalHold(){undoable('Goal set to Maintain',()=>setGoal('maintain'))},
-  goalKeep(){undoable('Goal kept',()=>changeGoal(()=>{const r=S.goalReached;S.targets.goal=r.from;delete r.switched;r.keep=r.seen=true}))},
+  goalKeep(){undoable('Goal kept',()=>changeGoal(()=>{const r=S.goalReached;S.targets.goal=r.from;
+    if(atOrPast(r.from)){delete r.switched;r.keep=r.seen=true}
+    else delete S.goalReached; // not there now, as after a wrong weigh-in: the real arrival is still to be noted
+  }))},
   goalSeen(){S.goalReached.seen=true;save();render()},
   trainOn(){S.targets.trainOn=!S.targets.trainOn;save();render()},
   tmode(d){

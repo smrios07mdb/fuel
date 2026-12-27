@@ -65,7 +65,7 @@ A cut or a bulk ends at the goal weight. Only the page works it out (`checkGoal`
 - Reached: the 7-day average, as shown, is at or past the goal weight. The average takes 2 weigh-ins or more in the last 7 days.
 - It stays reached until the goal or the goal weight changes, so a small swing does not move the target.
 - The choice on Daily targets (`targets.atGoal`, with none the same as `ask`): `ask` holds the target at Maintain until answered. `switch` sets the goal to Maintain. `keep` goes on. Each shows a notice.
-- The answer "keep going" on a notice counts for that goal weight only.
+- The answer "keep going" on a notice counts for that goal weight only. If the average is no longer at or past it, as after a wrong weigh-in is corrected, the answer drops the arrival, so the real one is noted later.
 - While it holds, the target and the watch correction take the plan to be Maintain. A week's pace goes by the plan most of its days had, as after any change of goal (`goalOn` in `page/progress.js`).
 
 ## Where data lives

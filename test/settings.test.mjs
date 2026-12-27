@@ -1623,6 +1623,21 @@ test('Keep losing goes on with the cut for this goal weight, and can be undone',
   assert.deepEqual([kcal(app), app.run('S.targets.goal'), app.run('S.goalReached'), note(app)], [2700, 'maintain', undefined, '']);
 });
 
+test('Keep losing after a wrong weigh-in was corrected notes the real arrival later', async () => {
+  for (const choice of ['ask', 'switch']) {
+    const app = atWeight(80.5, 'lose', `S.targets.atGoal='${choice}'`);
+    const typed = kg => app.run(`S.weights[today()]=${kg};save();render()`);
+    typed(70.5); // meant 80.5
+    typed(80.5);
+    assert.equal(kcal(app), 2700, 'it stays reached until answered');
+    await app.tap('goalKeep');
+    assert.deepEqual([kcal(app), app.run('S.targets.goal'), app.run('S.goalReached'), note(app)], [2200, 'lose', undefined, ''], choice);
+    weigh(app, 79.5);
+    assert.equal(kcal(app), 2700, choice);
+    assert.match(note(app), /reached your 80 kg goal/);
+  }
+});
+
 test('Switch to Maintain changes the goal by itself, and Keep losing puts it back', async () => {
   const app = atWeight(79, 'lose', "S.targets.atGoal='switch'");
   assert.deepEqual([kcal(app), app.run('S.targets.goal'), app.run('S.goalDays[today()]')], [2700, 'maintain', 'lose']);
