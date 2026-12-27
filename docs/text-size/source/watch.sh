@@ -14,13 +14,13 @@ mkdir -p "$out"
 view=apple/Watch/Body/AppleScreen.swift
 once() { [ "$(grep -cF -- "$1" "$view")" = 1 ] || { echo "watch.sh: \"$1\" is not once in $view" >&2; exit 1; }; }
 once 'import WatchKit'
-once '.frame(height: 36)'
+once '.frame(height: 40)'
 once '@State private var crown = 5.0'
 once '@State private var turned = false'
 once '@State private var answers = AppleAnswers()'
 once 'WKInterfaceDevice.current().play(.click)'
 sed -e '/^import WatchKit$/d' \
-  -e 's/\.frame(height: 36)/.frame(height: rowHigh)/' \
+  -e 's/\.frame(height: 40)/.frame(height: rowHigh)/' \
   -e 's/@State private var crown = 5\.0/@State private var crown = 7.0/' \
   -e 's/@State private var turned = false/@State private var turned = true/' \
   -e 's/@State private var answers = AppleAnswers()/@State private var answers = madeUpAnswers()/' \

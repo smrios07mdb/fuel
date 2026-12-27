@@ -184,7 +184,7 @@ Every screen of the watch app follows the reading rules above. The sizes of titl
 
 ## Sizes and tap sizes
 
-Nothing you tap is under 44 points high, with one exception: the exercise list rows are 35 apart in the approved picture.
+Nothing you tap is under 44 points high, with two exceptions. The exercise list rows are 35 apart in the approved picture. The three rows of "What does Apple say?" are 40: at 44 the Sleep row is cut off (`docs/text-size`).
 
 | Part | Size |
 | --- | --- |
