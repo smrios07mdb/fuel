@@ -54,8 +54,8 @@ A **name** below is 1 to 64 letters, digits, `-`, `_` or `:`, starting with a le
 | `kind` | When the weight may go up ("Last time and targets") |
 | --- | --- |
 | `double` | add reps up to `repsHigh` on every set, then add `step` and start again at `repsLow` |
-| `every-set` | add `step` to every set, same reps |
-| `fixed-reps` | add `step` to the heaviest load and use it on every set, same reps |
+| `every-set` | add `step` to every set, at the planned reps |
+| `fixed-reps` | add `step` to the heaviest load and use it on every set, at the planned reps |
 | `reps` | add reps only. At the top, make the exercise harder some other way |
 
 A cycle with `hold` overrides every rule: loads do not go up.

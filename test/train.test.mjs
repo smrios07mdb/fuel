@@ -620,6 +620,8 @@ test('after a big step is earned a tick fills in the planned reps, so the next o
     const app = await withLogs(press(0, 20, planned + 2), { program: ruled(rule, { reps }) });
     const raised = wordsIn(app, 'made-up-a', 1, 0, 0);
     assert.deepEqual(pounds(raised.rows), [[25, planned], [25, planned], [25, planned]], rule + ' ' + reps);
+    // the line names the reps the program plans, not the 2 more he did, so it agrees with the boxes
+    assert.equal(raised.target, `Target: 25 lb × ${reps} reps. ` + (rule === 'stack' ? 'Every set made its reps, so add 5 lb.' : 'That is 5 lb more than your heaviest set last time.'));
     app.run("ui.tr={b:'made-up-a',c:1,d:0};for(const i of [0,1,2]){trFillSet(0,i);trToggle(0,i)}");
     const then = wordsIn(app, 'made-up-a', 2, 0, 0);
     assert.equal(then.kind, 'repeat', rule + ' ' + reps);
