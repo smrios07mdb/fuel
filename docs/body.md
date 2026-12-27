@@ -274,6 +274,8 @@ Once Apple Health is connected, Sergio never has to tap a button for it. "Read n
 - Each habit gets one line, for the outcome with the larger gap. Bedtime is held against ATP only, because Sleep is worked out from it.
 - Protein, kcal and the last meal count only on days marked complete. The protein target is today's: mTOR keeps no older ones. The kcal line is 2,200.
 - The last meal needs the time food was logged, which mTOR keeps as `at` on each entry from this version on. Older days are on neither side. So is a day filled in later, or with breakfast or lunch logged after 9 PM.
+- For the last meal only, a day runs to 4 AM. Food logged before then counts with the evening before, also when it is filed under the new day. Calories stay on the day it is filed under.
+- A dinner logged before noon, or a last food before noon, was not eaten then, such as after Copy last day at 8 AM. That day's last meal is not known.
 - A set counts once, for the main muscle of its exercise. Muscles are put together as legs, chest, back, shoulders, arms and core. When it was the same group each time, the line names it.
 - Two habits that fell on the same days, or on opposite ones, both show, and the lower one says which of the two it was and that either could be the reason.
 - With no line to show, it names the habit that needs the fewest more days, and how many on each side.
@@ -295,7 +297,7 @@ Once Apple Health is connected, Sergio never has to tap a button for it. "Read n
 - **The day shown is in no pattern.** One far night would otherwise be a reason for itself.
 - A hard day has a Load of 13 or more, as in the week view. An easy one is 2 or more under the usual Load.
 - **Sleep has no row for a part of itself.** The hours asleep and the bedtime are in the score, and the Load of the day before is in the hours needed.
-- A day is on neither side when it is not known: no Load, food not marked complete, or a meal with no time. For the last meal, so is a day filled in later, or with breakfast or lunch logged at 8 PM or later: it was written down in one go.
+- A day is on neither side when it is not known: no Load, food not marked complete, or a meal with no time. For the last meal, so is a day filled in later, with breakfast or lunch logged at 8 PM or later, or with dinner logged before noon: it was not written down as it was eaten. The 4 AM rule above holds here too.
 
 **The two limits.** With three things to look at and only 30 days, chance alone makes gaps that look like reasons. So a pattern shows only when both hold:
 

@@ -79,12 +79,18 @@ private func withWatch(_ body: (WatchStore, () throws -> WatchStore) throws -> V
     }
 }
 
-@Test func aSavedMealKeepsItsNameAndARecentFoodHasNone() {
+@Test func aSavedMealKeepsItsNameAndARecentFoodHasNone() throws {
     // 10:59, 11:00, 15:00, 17:00 and 22:00, the page's hours.
     let midnight = noon - 43_200
     let times: [TimeInterval] = [39_540, 39_600, 54_000, 61_200, 79_200]
     let slots = times.map { Entry.meal(shake, saved: true, at: midnight + $0, timeZone: utc).slot }
     #expect(slots == ["Breakfast", "Lunch", "Snacks", "Dinner", "Snacks"])
+    // Midnight, 12:20, 3:59 and 4:00: a snack of the night until 4, the hour the last meal's day ends.
+    let night: [TimeInterval] = [0, 1200, 14_340, 14_400]
+    #expect(
+        night.map { Entry.meal(shake, saved: true, at: midnight + $0, timeZone: utc).slot }
+            == ["Snacks", "Snacks", "Snacks", "Breakfast"])
+    #expect(try ScoreSettings.bundled().habits.dayEndsHour == Day.nightEndsHour)
 
     let saved = Entry.meal(shake, saved: true, at: noon, timeZone: utc)
     #expect(saved.group == "Made-up shake")

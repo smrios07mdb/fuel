@@ -16,6 +16,9 @@ public struct HabitLog: Sendable {
 
     /// The food of the days marked complete. A day still open can lack a meal, so it says nothing.
     public var food: [String: [Food]]
+    /// The food of every day, complete or not. Only the last meal looks here, for what was eaten after midnight
+    /// and filed under the new day (`BodyHabits.lastMeal`).
+    public var logged: [String: [Food]]
     /// The protein target of now.
     public var proteinTarget: Double?
     /// The protein target from a day on, as mTOR kept it (`targetHistory`). Each holds until the next.
@@ -24,10 +27,11 @@ public struct HabitLog: Sendable {
     public var sets: [String: [String: Int]]
 
     public init(
-        food: [String: [Food]] = [:], proteinTarget: Double? = nil, keptProtein: [String: Double] = [:],
-        sets: [String: [String: Int]] = [:]
+        food: [String: [Food]] = [:], logged: [String: [Food]] = [:], proteinTarget: Double? = nil,
+        keptProtein: [String: Double] = [:], sets: [String: [String: Int]] = [:]
     ) {
-        (self.food, self.proteinTarget, self.keptProtein, self.sets) = (food, proteinTarget, keptProtein, sets)
+        (self.food, self.logged, self.proteinTarget) = (food, logged, proteinTarget)
+        (self.keptProtein, self.sets) = (keptProtein, sets)
     }
 
     /// The protein target a day had: the last one kept by then. A day before the first goes by the target of now.
@@ -40,12 +44,14 @@ public struct HabitLog: Sendable {
         let file = try JSONDecoder().decode(File.self, from: data)
         proteinTarget = file.targets?.p
         keptProtein = (file.targetHistory ?? [:]).compactMapValues(\.p)
-        food = [:]
-        for case let (day, record?) in file.log ?? [:] where record.complete == true {
+        (food, logged) = ([:], [:])
+        for case let (day, record?) in file.log ?? [:] {
             let entries = (record.entries ?? []).map {
                 Food(slot: $0.slot ?? "", kcal: $0.kcal ?? 0, protein: $0.p ?? 0, at: $0.at)
             }
-            if !entries.isEmpty { food[day] = entries }
+            if entries.isEmpty { continue }
+            logged[day] = entries
+            if record.complete == true { food[day] = entries }
         }
         sets = [:]
         for block in (file.training?.blocks ?? [:]).values {

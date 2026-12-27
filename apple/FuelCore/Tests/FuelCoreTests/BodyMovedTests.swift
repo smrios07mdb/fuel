@@ -315,6 +315,22 @@ private func falsePatterns(keep: Double, habits: Double, months: Int = 250, _ se
         #expect(made.reply("hrv").rows.isEmpty)
     }
 
+    @Test func aSnackAfterMidnightIsTheLastMealOfTheEveningBefore() {
+        var made = Made()
+        for day in -31 ... -1 { made.eat(day, at: day % 3 == -1 ? 19 : 21) }
+        for day in -30...0 { made.set("hrv", day, (day - 1) % 3 == -1 ? 62 : 50) }
+        made.set("hrv", 0, 40)
+        // Dinner at 7 PM, then a snack at 12:20 AM, filed under today, which is still open.
+        made.eat(-1, at: 19)
+        made.log.logged[key(0)] = [.init(slot: "Snacks", kcal: 200, protein: 5, at: ms(0, 20.0 / 60))]
+        let reply = made.reply("hrv")
+        #expect(reply.title == "A late last meal is the likely reason.")
+        #expect(reply.rows.map(\.name) == ["Last meal at 12:20 AM"])
+        made.log.logged = [:]
+        made.log.food[key(-1)]!.append(.init(slot: "Snacks", kcal: 200, protein: 5, at: ms(-1, 23 + 40.0 / 60)))
+        #expect(made.reply("hrv").rows.map(\.name) == ["Last meal at 11:40 PM"])
+    }
+
     @Test func twoReasonsOnTheSameDaysSaySo() {
         var made = easyDays("hrv", after: 62, after: 50)
         for day in -31 ... -1 { made.eat(day, at: day % 3 == -1 ? 19 : 21) }
