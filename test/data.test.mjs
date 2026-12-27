@@ -2112,20 +2112,25 @@ test('a workout saved before that list, and not in Health, stays finished when i
   };
   const from = app => block(app, 'made-up-a').times['0|0']?.from;
   const set = setEntry('o1', SAVE_DAY, '12:00');
+  // the watch's times stay. Without their mark, only the list of saved days can say the day is finished
+  const unmark = app => app.run(`delete blocks()['made-up-a'].times['0|0'].from`);
 
   const { app: unticked } = await older(set);
   unticked.run('trToggle(0,0);save()');
-  assert.deepEqual([doneSets(unticked), from(unticked)], [[], undefined]);
+  assert.deepEqual([doneSets(unticked), from(unticked)], [[], 'o2']);
+  unmark(unticked);
   assert.deepEqual(nextDay(unticked), [0, 1], 'every set unticked');
 
   const { app: ticked } = await older();
   ticked.run('trToggle(0,0);save()');
-  assert.deepEqual([doneSets(ticked), from(ticked)], [['0.0'], undefined]);
+  assert.deepEqual([doneSets(ticked), from(ticked)], [['0.0'], 'o2']);
+  unmark(ticked);
   assert.deepEqual(nextDay(ticked), [0, 1], 'a first set ticked');
 
   const { app: swapped } = await older(set);
   swapped.run(`trReplace(0,'alt:mop-twirl')`);
-  assert.deepEqual([doneSets(swapped), from(swapped)], [[], undefined]);
+  assert.deepEqual([doneSets(swapped), from(swapped)], [[], 'o2']);
+  unmark(swapped);
   assert.deepEqual(nextDay(swapped), [0, 1], 'its only exercise with sets swapped away');
 
   const { app: undone, phone } = await older(set);
