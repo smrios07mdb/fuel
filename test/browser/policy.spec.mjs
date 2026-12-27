@@ -54,7 +54,9 @@ const blocked = {
   'a font from another address': ['font-src', () => { new FontFace('Made up', 'url(https://made-up.example.test/a.woff2)').load().catch(() => {}); }],
   'a frame': ['frame-src', () => { document.body.append(Object.assign(document.createElement('iframe'), { src: 'https://made-up.example.test/' })); }],
   // Not a PDF: this build of WebKit asks for a PDF object whatever the policy says. The Mac's own web view does not.
-  'an object': ['object-src', () => { document.body.append(Object.assign(document.createElement('object'), { data: 'https://made-up.example.test/a.html' })); }],
+  // Laid out at once (offsetHeight), which makes the refusal final. Otherwise WebKit asks for the object again, and refuses
+  // it again, when a style that <html> hands down changes. The app sets --bar and --rest there soon after it opens.
+  'an object': ['object-src', () => { document.body.append(Object.assign(document.createElement('object'), { data: 'https://made-up.example.test/a.html' })); document.body.offsetHeight; }],
   'another base address': ['base-uri', () => { document.head.append(Object.assign(document.createElement('base'), { href: 'https://made-up.example.test/' })); }],
   'a form sent to another address': ['form-action', () => { const f = Object.assign(document.createElement('form'), { action: 'https://made-up.example.test/' }); document.body.append(f); f.submit(); }],
 };
@@ -90,4 +92,13 @@ test('a refusal that reaches the console late is still taken as the expected one
   });
   // A message not waited for would have come by now, and fails the test.
   await page.waitForTimeout(700);
+});
+
+test('an object is refused once, also when the style of the page changes after it', async ({ context }) => {
+  const page = await setUpPhone(context);
+  await expectStopped(page, ...blocked['an object']);
+  await page.evaluate(() => { document.documentElement.style.setProperty('--made-up', '1px'); });
+  // A second refusal would have come by now, and fails the test as an error in the page.
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => window.stopped)).toEqual(['object-src']);
 });
