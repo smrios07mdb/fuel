@@ -116,3 +116,4 @@ More: [training data and the backup file](training-data.md) · [phone and watch]
 ## Health
 
 - `ATP/live.json` on the iPhone (why the live ATP is what it is, 7 days): Daedalus needs no check. It is on Sergio's phone, has no schedule and can be lost without harm. By hand, `node apple/why-atp.mjs` says how old the newest record is.
+- The Monday check for a fresh TestFlight build (`.github/workflows/testflight-fresh.yml`, schedule `41 14 * * 1`: Mondays at 14:41 UTC): Daedalus needs to check that the workflow is still enabled and that its last scheduled run succeeded within about 8 days. If it stops, the last build can reach 90 days and stop opening.
