@@ -7,13 +7,19 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, w
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
 import { ALL, DRAWS, forPage, outputs, partsFor } from '../.github/workflows/apple-parts.mjs';
 import { madeUpYear, packFrom } from './apple/made-up-year.mjs';
 import { crashLines, keep, keptOf, lost, run, withTool } from './apple/open-parts.mjs';
+import { serviceWorker } from './helpers.mjs';
 
 const SCRIPT = fileURLToPath(new URL('../.github/workflows/site.sh', import.meta.url));
 const workflow = name => readFileSync(new URL(`../.github/workflows/${name}`, import.meta.url), 'utf8');
 const LOCAL = "const CACHE = 'fuel-local';";
+const UNPRINTED = 'const PRINTS = {};';
+// The made-up sw.js as publishing left it, with the fingerprints taken out again: they have tests of their own.
+const unprinted = sw => sw.replace(/^const PRINTS = \{.*\};$/m, UNPRINTED);
+const sha = body => createHash('sha256').update(body).digest('hex');
 const EMPTY = "const BUILD={version:'',published:''};";
 // Nobody's own git settings, such as signing, reach these repositories.
 const env = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null',
@@ -32,7 +38,7 @@ function made(t, refuses) {
   git('remote', 'add', 'origin', remote);
   for (const folder of ['fonts', 'page']) mkdirSync(join(work, folder));
   mkdirSync(join(work, '.github/workflows'), { recursive: true });
-  for (const f of ['sw.js', 'manifest.webmanifest', '.nojekyll', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'fonts/a.woff2', 'page/a.js', 'README.md', '.github/workflows/test.yml']) writeFileSync(join(work, f), f === 'sw.js' ? `// made up\n${LOCAL}\n` : f);
+  for (const f of ['sw.js', 'manifest.webmanifest', '.nojekyll', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'fonts/a.woff2', 'page/a.js', 'README.md', '.github/workflows/test.yml']) writeFileSync(join(work, f), f === 'sw.js' ? `// made up\n${LOCAL}\n${UNPRINTED}\n` : f);
   const merge = page => {
     writeFileSync(join(work, 'index.html'), page);
     git('add', '-A');
@@ -202,17 +208,17 @@ test('the real page is stamped in one place, and nothing else in it changes', ()
 
 test('each published version has its own cache name, and main and the way back keep theirs', t => {
   const r = made(t);
-  const named = ref => `// made up\nconst CACHE = 'fuel-${r.git('rev-parse', '--short=12', ref)}';\n`;
+  const named = ref => `// made up\nconst CACHE = 'fuel-${r.git('rev-parse', '--short=12', ref)}';\n${UNPRINTED}\n`;
   const three = named('HEAD');
   ok(r.site('publish'));
-  assert.equal(r.worker('gh-pages'), three);
+  assert.equal(unprinted(r.worker('gh-pages')), three);
   r.merge(`<p>four</p>\n${EMPTY}\n`); // sw.js itself did not change
   ok(r.site('publish'));
-  assert.equal(r.worker('gh-pages'), named('HEAD'));
-  assert.notEqual(r.worker('gh-pages'), three);
-  assert.equal(r.worker('main'), `// made up\n${LOCAL}\n`);
+  assert.equal(unprinted(r.worker('gh-pages')), named('HEAD'));
+  assert.notEqual(unprinted(r.worker('gh-pages')), three);
+  assert.equal(r.worker('main'), `// made up\n${LOCAL}\n${UNPRINTED}\n`);
   ok(r.site('back', 'before-version-4'));
-  assert.equal(r.worker('gh-pages'), three);
+  assert.equal(unprinted(r.worker('gh-pages')), three);
 
   const q = made(t);
   writeFileSync(join(q.dir, 'sw.js'), "const CACHE = 'by-hand';\n");
@@ -229,6 +235,48 @@ test('the stamp on the real sw.js changes the cache name and nothing else', () =
   assert.equal(stamped, sw.replace("'fuel-local'", "'fuel-0123456789ab'"));
   assert.notEqual(stamped, sw);
   for (const bad of ['', 'main', "0123456789ab'"]) assert.notEqual(stamp(bad).status, 0, bad);
+});
+
+test('the published sw.js holds the fingerprint of each file as the site serves it, the stamped page too', t => {
+  const r = made(t);
+  ok(r.site('publish'));
+  const prints = ref => JSON.parse(r.worker(ref).match(/^const PRINTS = (\{.*\});$/m)[1].replaceAll("'", '"'));
+  const served = ref => Object.fromEntries(r.files(ref).filter(f => f !== 'sw.js' && f !== '.nojekyll')
+    .map(f => [f, sha(execFileSync('git', ['show', `${ref}:${f}`], { cwd: join(r.dir, '..', 'remote.git'), env }))]));
+  assert.deepEqual(prints('gh-pages'), served('gh-pages'));
+  assert.notEqual(prints('gh-pages')['index.html'], sha(readFileSync(join(r.dir, 'index.html'))), 'not the page as main has it');
+  const three = prints('gh-pages');
+  writeFileSync(join(r.dir, 'page/a.js'), 'changed');
+  r.merge(`<p>four</p>\n${EMPTY}\n`);
+  ok(r.site('publish'));
+  assert.deepEqual(prints('gh-pages'), served('gh-pages'));
+  assert.notEqual(prints('gh-pages')['page/a.js'], three['page/a.js']);
+  ok(r.site('back', 'before-version-4')); // an earlier version comes back with the fingerprints of its own files
+  assert.deepEqual(prints('gh-pages'), three);
+  assert.deepEqual(served('gh-pages'), three);
+
+  const q = made(t);
+  writeFileSync(join(q.dir, 'sw.js'), `${LOCAL}\n`);
+  q.merge(`<p>no place</p>\n${EMPTY}\n`);
+  assert.match(q.site('publish').stderr, /no single place for its fingerprints/);
+  assert.equal(q.at('gh-pages'), q.first);
+  assert.deepEqual(q.tags(), []);
+});
+
+test('the real app, published, is accepted whole by its own sw.js, and not with a page of another version', async t => {
+  const r = made(t);
+  const real = f => readFileSync(new URL('../' + f, import.meta.url));
+  const paths = [...real('sw.js').toString().match(/const SHELL = \[([\s\S]*?)\]/)[1].matchAll(/'([^']+)'/g)].map(m => m[1]).filter(f => f !== './');
+  for (const f of [...paths, 'sw.js']) writeFileSync(join(r.dir, f), real(f));
+  r.merge(real('index.html'));
+  ok(r.site('publish'));
+  const remote = join(r.dir, '..', 'remote.git');
+  const files = Object.fromEntries(paths.map(f => [f, execFileSync('git', ['show', `gh-pages:${f}`], { cwd: remote, env })]));
+  const phone = serviceWorker(r.worker('gh-pages'), { files });
+  await phone.update();
+  assert.equal(await phone.get('page/foods.js'), real('page/foods.js').toString());
+  // the page as main has it has no version in it: another file under the same name
+  await assert.rejects(serviceWorker(r.worker('gh-pages'), { files: { ...files, 'index.html': real('index.html') } }).update(), /is not the file of this version/);
 });
 
 test('the site is changed only after both tests pass on a push to main, or by hand', () => {

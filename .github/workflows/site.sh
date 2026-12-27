@@ -5,6 +5,7 @@
 #   site.sh live <address>                waits until the address serves what is on gh-pages
 #   site.sh stamp <version> <published>   fills the version and date into the page, from stdin to stdout
 #   site.sh stamp-cache <commit>          fills the commit into the cache name of sw.js, from stdin to stdout
+#   site.sh stamp-prints <tree>           fills the fingerprint of each file of the tree into sw.js, from stdin to stdout
 # What the site held is tagged before each change, and gh-pages only ever moves forward: nothing is force-pushed.
 set -euo pipefail
 
@@ -26,6 +27,20 @@ stamp_cache() {
   fill "const CACHE = 'fuel-local';" "const CACHE = 'fuel-$1';" 'sw.js has no single place for its cache name.'
 }
 
+# The SHA-256 of each file of tree $1, so that the service worker can refuse a file of another version. sw.js holds them.
+stamp_prints() {
+  local files type id path sum list=
+  files=$(git ls-tree -r "$1") || die 'The files to fingerprint could not be listed.'
+  while read -r _ type id path; do
+    case $path in sw.js | .nojekyll) continue ;; esac
+    [[ $type == blob && $path =~ ^[A-Za-z0-9._/-]+$ ]] || die "No fingerprint can be made for $path."
+    sum=$(git cat-file blob "$id" | shasum -a 256) || die "No fingerprint can be made for $path."
+    list+="'$path':'${sum%% *}',"
+  done <<<"$files"
+  [[ $list == *"'index.html':"* ]] || die 'There is no page to fingerprint.'
+  fill 'const PRINTS = {};' "const PRINTS = {${list%,}};" 'sw.js has no single place for its fingerprints.'
+}
+
 # Copies stdin to stdout with the one line $1 replaced by $2. Without exactly one such line it stops with $3.
 fill() {
   local file count
@@ -33,7 +48,7 @@ fill() {
   cat >"$file"
   count=$(grep -cxF "$1" "$file") || true
   [ "$count" = 1 ] || die "$3"
-  sed "s/^$1\$/$2/" "$file"
+  sed "s|^$1\$|$2|" "$file"
   rm "$file"
 }
 
@@ -84,13 +99,14 @@ put() {
 
 publish() {
   [ "$(git rev-parse --is-shallow-repository)" = false ] || die 'The version counts every merge, so it needs the full history.'
-  local version old on page worker
+  local version old on page files worker
   version=$(git rev-list --count --first-parent HEAD)
   old=$(get_site)
   on=$(git show "$old:index.html" | sed -n "s/^const BUILD={version:'\([0-9]*\)'.*/\1/p")
   if [ "${on:-0}" -ge "$version" ]; then echo "The site already has version $on. Version $version is not newer."; return; fi
   page=$(git show HEAD:index.html | stamp "$version" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" | git hash-object -w --stdin)
-  worker=$(git show HEAD:sw.js | stamp_cache "$(git rev-parse --short=12 HEAD)" | git hash-object -w --stdin)
+  files=$(tree HEAD "$page") # the files as the site will serve them
+  worker=$(git show HEAD:sw.js | stamp_cache "$(git rev-parse --short=12 HEAD)" | stamp_prints "$files" | git hash-object -w --stdin)
   keep "$old" "before-version-$version"
   put "$old" HEAD "$page" "$worker" "Publish version $version, main at $(git rev-parse --short HEAD)"
   echo "Version $version is on gh-pages."
@@ -128,5 +144,6 @@ case ${1:-} in
   live) live "${2:?Give the address.}" ;;
   stamp) stamp "${2:?}" "${3:?}" ;;
   stamp-cache) stamp_cache "${2:?}" ;;
-  *) die 'Use: site.sh publish, back <tag>, live <address>, stamp <version> <published> or stamp-cache <commit>.' ;;
+  stamp-prints) stamp_prints "${2:?}" ;;
+  *) die 'Use: site.sh publish, back <tag>, live <address>, stamp <version> <published>, stamp-cache <commit> or stamp-prints <tree>.' ;;
 esac
