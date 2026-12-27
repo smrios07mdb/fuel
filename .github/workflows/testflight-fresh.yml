@@ -1,8 +1,9 @@
-# A TestFlight build stops opening after 90 days, and a new one is only sent after a merge. So once a week this looks at
-# the last one, and starts testflight.yml on main when it is 45 days old. It reads no secret and builds nothing.
+# A TestFlight build stops opening after 90 days, and a new one is only sent when the apps have changed. So once a
+# week this looks at the last one, and starts testflight.yml on main when it is 45 days old. It reads no secret and
+# builds nothing.
 #
 # While this repository is public, GitHub turns off a workflow with a schedule after 60 days with no activity here. 45
-# days leaves two Mondays before that. It is a file of its own so that testflight.yml stays on for the next merge.
+# days leaves two Mondays before that. It is a file of its own so that testflight.yml stays on for the next build.
 # In a private repository GitHub has no such rule, and this goes on every 45 days or so.
 name: Fresh TestFlight build
 
