@@ -1407,3 +1407,106 @@ test('a restored workout that Apple Health does not have is still written', asyn
   await restore(JSON.stringify(other));
   assert.equal(written().length, 1);
 });
+
+// The safety copies, all made up.
+const copies = db => [...db.dbs.get('fuel').get('snaps').values()];
+const logOne = (app, id) => app.run(`day(today()).entries.push({id:'${id}',slot:'Lunch',foodId:'madeup1',name:'Test stew',g:1,kcal:100,p:0,c:0,f:0});save()`);
+const holds = (db, id) => copies(db).filter(x => x.data.includes(`"id":"${id}"`)).map(x => x.k);
+
+test('two imports, each with a first read of Apple Health after it, keep the copy of your own data', async () => {
+  const phone = writePhone(), db = memoryDb(), app = openApp(memoryStorage(), db, undefined, undefined, phone);
+  const other = openApp(); logOne(other, 'fromfile');
+  const file = JSON.stringify(other.json('S'));
+  const burn = [{ k: app.run('addDays(today(),-1)'), active: 600, resting: 1800 }];
+  const read = async () => {
+    app.run('A.healthRead()');
+    app.context.window.fuelHealthRead(JSON.stringify({ ok: true, days: burn, workouts: [] }));
+    await settle(); await settle();
+  };
+  app.run('(() => { let t = Date.now(); Date.now = () => t += 1000; })()'); // each copy has a time of its own
+  logOne(app, 'mine');
+  await app.run('snapshot()');
+  for (let i = 0; i < 2; i++) {
+    await pickFile(app, file); await settle();
+    await app.tap('repOk'); await settle();
+    await app.run('snapshot()'); // today's automatic copy now holds the file's data
+    await read();
+  }
+  assert.deepEqual(['before import', 'before Apple Health'].map(w => copies(db).filter(x => x.why === w).length), [2, 2]);
+  assert.equal(holds(db, 'mine').length, 1, 'the copy from before the first import');
+  assert.ok((await snapKeys(app)).includes(holds(db, 'mine')[0]), 'and it is on the list');
+});
+
+test('the newest three safety copies and the newest three from before Apple Health stay', async () => {
+  const db = memoryDb(), app = openApp(memoryStorage(), db);
+  for (let t = 1; t <= 5; t++) for (const [k, why] of [['pre-' + t, 'before import'], ['pre-1' + t, 'before Apple Health']])
+    await app.run(`snapPut(${JSON.stringify({ k, t, why, days: 0, data: '{}' })})`);
+  await app.run('prune()');
+  assert.deepEqual(copies(db).map(x => x.k).sort(), ['pre-13', 'pre-14', 'pre-15', 'pre-3', 'pre-4', 'pre-5']);
+});
+
+test('only the first snapshot of a day loads the copies, and each later one still holds the newest data', async () => {
+  const db = memoryDb(), storage = memoryStorage(), app = await reopen(storage, db);
+  for (let i = 1; i <= 8; i++) await putSnap(app, 'auto-2020-01-0' + i, i);
+  await app.run(`snapPut({ k: 'pre-9', t: 9, why: 'before erase', days: 0, data: '{}' })`);
+  logOne(app, 'one');
+  db.loads = 0;
+  await app.run('snapshot()');
+  assert.ok(db.loads > 0);
+  const key = 'auto-' + app.run('today()'), kept = [key, 'pre-9', ...[8, 7, 6, 5, 4, 3].map(i => 'auto-2020-01-0' + i)];
+  assert.deepEqual((await snapKeys(app)).sort(), kept.sort(), 'the day’s first one makes room');
+
+  db.loads = 0;
+  for (const id of ['two', 'three']) { logOne(app, id); await app.run('snapshot()'); }
+  assert.equal(db.loads, 0);
+  assert.deepEqual(holds(db, 'three'), [key]);
+  assert.ok(app.json('ui.snaps')[0].data.includes('"id":"three"'), 'the list has it too');
+  assert.deepEqual(app.json('ui.snaps.map(x => x.k)').sort(), kept);
+  assert.deepEqual(copies(db).map(x => x.k).sort(), kept, 'and none is lost');
+
+  const again = await reopen(storage, db); // on the same day
+  logOne(again, 'four');
+  db.loads = 0;
+  await again.run('snapshot()');
+  assert.equal(db.loads, 0);
+  assert.deepEqual(holds(db, 'four'), [key]);
+  assert.deepEqual(copies(db).map(x => x.k).sort(), kept);
+});
+
+test('erase and restore say what happens in Apple Health, and keep their safety copy', async () => {
+  const back = /Health’s own weight and burn come back while Health is connected\./, gone = /This also removes/;
+  const open = {
+    erase: app => app.run('A.reset()'),
+    restore: app => app.run(`restoreSnap({ t: 0, data: JSON.stringify(seed()) })`),
+    import: app => app.run(`openFile(JSON.stringify(seed()))`),
+  };
+  for (const [name, ask] of Object.entries(open)) {
+    const phone = writePhone(), storage = memoryStorage(), db = memoryDb(), app = openApp(storage, db, undefined, undefined, phone);
+    logOne(app, 'mine');
+    const sheet = async () => { ask(app); await settle(); const html = app.sheet(); await app.tap('close'); return html; };
+    assert.doesNotMatch(await sheet(), /Apple Health|Health is connected/, name + ', not connected');
+
+    storage.setItem('fuel.health', '1');
+    const on = await sheet();
+    assert.match(on, back, name);
+    assert.match(on, name === 'erase' ? /This also removes the food, weights and workouts this iPhone wrote to Apple Health\./
+      : /This also removes what this iPhone wrote to Apple Health, if it is not in this copy\./, name);
+
+    storage.setItem('fuel.health.write', JSON.stringify({ from: app.run('today()'), off: true }));
+    const off = await sheet();
+    assert.match(off, back, name);
+    assert.doesNotMatch(off, gone, name + ', with writing off nothing is removed there');
+    storage.setItem('fuel.health.write', JSON.stringify({ from: app.run('today()') }));
+
+    app.run('writeHealth(true)');
+    assert.deepEqual(phone.writes.at(-1).records.map(r => r.id), ['mine']);
+    ask(app); await settle();
+    await app.tap('repOk'); await settle();
+    app.run('writeHealth(true)');
+    assert.deepEqual(phone.writes.at(-1).records, [], name + ' takes them out, as the line says');
+    assert.equal(holds(db, 'mine').length, 1, name + ' keeps the safety copy');
+  }
+  const web = openApp(); web.localStorage.setItem('fuel.health', '1'); // the website has no Apple Health
+  web.run('A.reset()');
+  assert.doesNotMatch(web.sheet(), /Health is connected/);
+});

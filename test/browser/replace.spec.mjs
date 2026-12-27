@@ -111,7 +111,7 @@ test('cancel while the safety copy is being kept pushes no older copy out', asyn
     await expect(sheet(page)).toContainText(SAVED);
     await button(page, 'Erase all data').click();
     await expect.poll(() => page.evaluate(() => !!window.finishCopy)).toBe(true);
-    await page.evaluate(() => snapshot()); // the daily snapshot may run meanwhile, and it cleans up too
+    await page.evaluate(async () => { await snapshot(); await prune(); }); // the daily snapshot may run meanwhile, and a day's first one cleans up too
     await leave();
     await page.evaluate(() => window.finishCopy());
     await expect.poll(() => inStore(page)).toEqual(KEPT);
