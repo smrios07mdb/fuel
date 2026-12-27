@@ -58,6 +58,16 @@ Many days put right at once must not move the target at once. So the page keeps 
 - A factor of `null` means the watch was not corrected. Then it starts from no correction.
 - With nothing kept, as in data from before, the log's one is used as it is.
 
+## At the goal weight
+
+A cut or a bulk ends at the goal weight. Only the page works it out (`checkGoal` in `page/settings.js`): the watch gets the target in the pack.
+
+- Reached: the 7-day average, as shown, is at or past the goal weight. The average takes 2 weigh-ins or more in the last 7 days.
+- It stays reached until the goal or the goal weight changes, so a small swing does not move the target.
+- The choice on Daily targets (`targets.atGoal`, with none the same as `ask`): `ask` holds the target at Maintain until answered. `switch` sets the goal to Maintain. `keep` goes on. Each shows a notice.
+- The answer "keep going" on a notice counts for that goal weight only.
+- While it holds, the target and the watch correction take the plan to be Maintain. A week's pace goes by the plan most of its days had, as after any change of goal (`goalOn` in `page/progress.js`).
+
 ## Where data lives
 
 | Place | Holds | Backed up by |
@@ -119,19 +129,20 @@ days:    [{id, name, entries}]                        saved whole days
 log:     {date: {entries, complete, skip?, train?}}
 entry:   {id, slot, foodId, name, g, kcal, p, c, f, group, at, amt?, from?}
 weights: {date: kg}
-targets: {kcal, p, c, f, mode, pp, pc, pf, goal, goalKg, trainOn?, trainKcal?}
+targets: {kcal, p, c, f, mode, pp, pc, pf, goal, goalKg, trainOn?, trainKcal?, atGoal?}
 ```
 
 A logged entry has its own numbers, for the grams eaten. Editing a food changes past entries and saved usual days only if Sergio chooses that. `seed` in `page/data.js` is only what a fresh install starts with. Added later:
 
 - `training`: every program and logged set. [Training data](training-data.md) describes it, and the backup file.
-- `goalDays`: `{date: the goal before}`, the days the goal changed, for the watch correction. Data without it has had no change.
+- `goalDays`: `{date: the goal before}`, the days the goal changed, or the plan stopped at the goal weight, for the watch correction. Data without it has had no change.
+- `goalReached`: `{from, kg, day, seen?, keep?, switched?}`, the goal weight reached: the goal and weight it was reached with. Data without it has not reached one yet.
 - `targetHistory`: `{date: {kcal, p, c, f, train?: {kcal, c}}}`, the targets each day had. A day that is over is judged by them, on Progress, in Foods and in the protein habit. Today goes by `targets`. An entry is made only on a day the targets differ from the entry before, and holds until the next. A day before the first entry goes by `targets`.
 - `usedCorrection`: `{day, factor}`, the watch correction in use and the day it was last used. Data without it uses the log's one.
 - `healthRead`: when Apple Health was last read.
 - The watch bookkeeping: `synced`, `weighed`, `replacedAt` (when older data was brought back), `dropBefore`, `erasedAt` (when all was last erased), `late` (what the watch's older entries changed since the restore) and `inHealth` (workouts Apple Health has from the watch) ([phone and watch](watch-sync.md)).
 
-The backup file holds `training`, `goalDays`, `targetHistory`, `usedCorrection`, `synced` and `weighed` of these, not the others.
+The backup file holds `training`, `goalDays`, `goalReached`, `targetHistory`, `usedCorrection`, `synced` and `weighed` of these, not the others.
 
 More: [training data and the backup file](training-data.md) · [phone and watch](watch-sync.md) · [the look](look.md) · [scores and readings](body.md).
 

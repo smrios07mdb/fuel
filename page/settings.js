@@ -158,7 +158,8 @@ function okData(j){
     &&opt(j.dropBefore,isNum)&&opt(j.erasedAt,isNum)&&opt(j.inHealth,a=>list(a,w=>isObj(w)&&isNum(w.start)&&isNum(w.end)))
     &&['targets','profile','settings','meta'].every(k=>opt(j[k],o=>isObj(o)&&Object.entries(o).every(([f,v])=>
       !d[k].hasOwnProperty(f)||(choice[f]?choice[f].includes(v):typeof d[k][f]==='number'?isNum(v):typeof v===typeof d[k][f]))))
-    &&opt(j.targets,t=>opt(t.trainOn,x=>typeof x==='boolean')&&opt(t.trainKcal,isNum));
+    &&opt(j.targets,t=>opt(t.trainOn,x=>typeof x==='boolean')&&opt(t.trainKcal,isNum)&&opt(t.atGoal,x=>AT_GOAL.some(a=>a[0]===x)))
+    &&opt(j.goalReached,r=>isObj(r)&&['lose','bulk'].includes(r.from)&&isNum(r.kg)&&isDay(r.day)&&['seen','keep','switched'].every(f=>opt(r[f],x=>typeof x==='boolean')));
 }
 function readData(text){ // the data in a backup or snapshot, or null if any part of it is damaged
   try{const j=JSON.parse(text);if(okData(j)){delete j.format;delete j.version;delete j.app;normalize(j);return j}}catch(e){} // those three are about the file
@@ -355,10 +356,10 @@ const programFields=fieldsOf('format version block name mark unit exercises rule
   history:valuesOf(fieldsOf('label sets',{sets:eachOf(fieldsOf('load reps'))})),
   volume:fieldsOf('cycleDays target low high muscles')});
 function backupData(){
-  const d=seed(),out={format:BACKUP_FORMAT,version:BACKUP_VERSION,app:'mTOR',...only(S,[...Object.keys(d),'usedCorrection','synced','weighed'])};
+  const d=seed(),out={format:BACKUP_FORMAT,version:BACKUP_VERSION,app:'mTOR',...only(S,[...Object.keys(d),'usedCorrection','goalReached','synced','weighed'])};
   for(const k of ['meta','profile'])out[k]=only(S[k],Object.keys(d[k]));
   out.settings=only(S.settings,Object.keys(d.settings));
-  out.targets=only(S.targets,[...Object.keys(d.targets),...TRAIN_TARGETS]);
+  out.targets=only(S.targets,[...Object.keys(d.targets),...LATER_TARGETS]);
   // half-there records count as nothing on the phone, and Import would refuse the whole file for one
   out.log=Object.fromEntries(Object.entries(S.log).filter(([,x])=>x).map(([k,x])=>[k,x.entries?x:{...x,entries:[]}]));
   out.body=Object.fromEntries(Object.entries(S.body).filter(([,x])=>x));
@@ -559,23 +560,25 @@ function fillBlock(old,add){
 /* what an mTOR backup brings: food and weight, with its daily targets. The profile, the settings and the backup date
    stay this phone's own. Only fields mTOR knows are taken from the targets */
 const FOOD_PARTS=['foods','meals','days','log','weights','weightBy','weightTyped','health','body','goalDays'];
-/* the training day targets are not in seed(): a backup from before them has none, and this phone's then stay */
-const TRAIN_TARGETS=['trainOn','trainKcal'];
+/* the training day targets and the choice at the goal weight are not in seed(): a backup from before them has none,
+   and this phone's then stay */
+const LATER_TARGETS=['trainOn','trainKcal','atGoal'];
 function foodOf(data){
-  const d=seed().targets,out={targets:Object.fromEntries(Object.entries(data.targets).filter(([f])=>hasKey(d,f)||TRAIN_TARGETS.includes(f)))};
+  const d=seed().targets,out={targets:Object.fromEntries(Object.entries(data.targets).filter(([f])=>hasKey(d,f)||LATER_TARGETS.includes(f)))};
   for(const k of FOOD_PARTS)out[k]=data[k];
   out.usedCorrection=data.usedCorrection; // the backup's, or none. Not a part: it alone is no change to warn of
   out.targetHistory=data.targetHistory; // the same: the backup's days go by what they had, or by none
+  out.goalReached=data.goalReached; // it belongs to the backup's goal. With none, its weigh-ins say again
   out.healthRead=undefined; // its burn may be Shortcut sums: the next read of Apple Health covers every day again
   return out;
 }
 /* how the daily targets would change, in words. null when they stay */
 function targetChange(next){
-  const none={trainOn:false,trainKcal:0},T={...none,...S.targets},U={...none,...next.targets}; // missing is the same as off
+  const none={trainOn:false,trainKcal:0,atGoal:'ask'},T={...none,...S.targets},U={...none,...next.targets}; // missing is the same as these
   if(Object.keys({...T,...U}).every(k=>T[k]===U[k]))return null;
   const kcal=n=>fmt(n)+' kcal',g=n=>fmt(n)+' g',kg=n=>n?r1(toDisp(n))+' '+wUnit():'none';
-  const own=n=>n?kcal(n):'same as other days',onOff=x=>x?'on':'off';
-  const changed=[['Calories','kcal',kcal],['Protein','p',g],['Carbs','c',g],['Fat','f',g],['Goal weight','goalKg',kg],
+  const own=n=>n?kcal(n):'same as other days',onOff=x=>x?'on':'off',at=v=>AT_GOAL.find(x=>x[0]===v)[1];
+  const changed=[['Calories','kcal',kcal],['Protein','p',g],['Carbs','c',g],['Fat','f',g],['Goal weight','goalKg',kg],['When I reach it','atGoal',at],
     ['Different targets on training days','trainOn',onOff],['Training day calories','trainKcal',own]]
     .filter(([,k])=>T[k]!==U[k]).map(([word,k,say])=>` ${word}: ${say(T[k])} now, ${say(U[k])} after.`);
   return 'Your daily targets change to those in your mTOR backup.'+changed.join('');
@@ -687,12 +690,49 @@ function vBring(){
 
 /* ---------- goals and targets ---------- */
 const GOALS=[['lose','Lose',-500],['maintain','Maintain',0],['bulk','Bulk',500],['custom','Custom',null]];
-/* the days the goal changed, each with the goal before it. The watch correction waits after one (correction).
-   A goal put back on the day it changed counts as no change */
+/* the goal weight reached (docs/ARCHITECTURE.md, "At the goal weight"). S.goalReached is {from, kg, day}: the goal and the
+   goal weight it was reached with, and when. It holds until either changes, so a small swing does not move the target.
+   seen: its notice was put away. keep: go on anyway. switched: the goal went to Maintain by itself */
+const AT_GOAL=[['ask','Ask me and hold at Maintain'],['switch','Switch to Maintain'],['keep','Keep going and tell me']];
+const reachedGoal=()=>{const T=S.targets,r=S.goalReached;return r&&r.kg===T.goalKg&&(T.goal===r.from||r.switched&&T.goal==='maintain')?r:null};
+const atGoal=()=>{const r=reachedGoal();return r&&r.keep?'keep':S.targets.atGoal||'ask'};
+const holding=()=>{const r=reachedGoal();return !!r&&S.targets.goal===r.from&&atGoal()==='ask'};
+/* the goal the target follows: while it holds, that is Maintain */
+const planGoal=()=>holding()?'maintain':S.targets.goal||'custom';
+/* the days the plan changed, each with the plan before it. The watch correction waits after one (correction).
+   A plan put back on the day it changed counts as no change */
+function changeGoal(change){
+  const t=today(),was=planGoal();change();
+  const now=planGoal();if(now===was)return;
+  if(S.goalDays[t]===now)delete S.goalDays[t];else if(!S.goalDays[t])S.goalDays[t]=was;
+}
 function setGoal(g){
-  const T=S.targets,t=today(),was=T.goal||'custom';if(g===was)return;
-  if(S.goalDays[t]===g)delete S.goalDays[t];else if(!S.goalDays[t])S.goalDays[t]=was;
-  T.goal=g;
+  if(g===(S.targets.goal||'custom'))return;
+  changeGoal(()=>{delete S.goalReached;S.targets.goal=g});
+}
+/* notes the arrival, and switches the goal where that was chosen. By the 7-day average as shown, which takes 2
+   weigh-ins in the last 7 days. True when something changed */
+function checkGoal(){
+  const T=S.targets,dir={lose:1,bulk:-1}[T.goal],avg=avgW(today());
+  let r=reachedGoal(),changed=false;
+  changeGoal(()=>{
+    if(!r&&dir&&T.goalKg&&avg!==null&&(r1(toDisp(avg))-r1(toDisp(T.goalKg)))*dir<=0){r=S.goalReached={from:T.goal,kg:T.goalKg,day:today()};changed=true}
+    if(r&&T.goal===r.from&&atGoal()==='switch'){T.goal='maintain';r.switched=true;changed=true}
+  });
+  return changed;
+}
+/* the choice on Daily targets. It answers for a goal weight already reached too */
+function setAtGoal(v){
+  changeGoal(()=>{S.targets.atGoal=v;const r=reachedGoal();if(r){delete r.keep;delete r.seen}});
+}
+/* the short notice on Today, on the website's Foods, and on this week */
+function goalNotice(){
+  const r=reachedGoal();if(!r||r.seen)return '';
+  const goal=`your ${r1(toDisp(r.kg))} ${wUnit()} goal`,said=`Your 7-day average reached ${goal} on ${shortDate(r.day)}.`;
+  const on=r.from==='lose'?'losing':'gaining',keep=['Keep '+on,'data-a="goalKeep"'],hold=['Switch to Maintain','data-a="goalHold"'],ok=['OK','data-a="goalSeen"'];
+  const[text,...btns]=holding()?[said+' Your target holds at Maintain until you choose.',hold,keep]
+    :S.targets.goal==='maintain'?[said+' Your goal is now Maintain.',ok,keep]:[said+` You are still ${on}.`,hold,ok];
+  return `<div class="status goalnote">${notice(text,btns.map(b=>btn(b,0,1)).join(''))}</div>`;
 }
 function setKcal(k){ // keeps protein and fat grams, carbs absorb the change
   const T=S.targets;k=Math.round(k/10)*10;if(k===T.kcal)return false;
@@ -700,11 +740,12 @@ function setKcal(k){ // keeps protein and fat grams, carbs absorb the change
   T.c=Math.max(0,r0((k-T.p*4-T.f*9)/4));T.kcal=k;return true;
 }
 function syncGoal(){
-  const T=S.targets,g=GOALS.find(x=>x[0]===T.goal),td=tdee();
+  const reached=checkGoal();
+  const T=S.targets,g=GOALS.find(x=>x[0]===planGoal()),td=tdee();
   keepFactor(td); // with Custom too: Energy shows the correction. It is saved with the next change
-  if(!g||g[2]===null||!td.best)return;
-  const was=T.kcal;
-  if(setKcal(td.best+g[2])){if(T.trainKcal)T.trainKcal+=T.kcal-was;save()}
+  const was=T.kcal,moved=!!g&&g[2]!==null&&!!td.best&&setKcal(td.best+g[2]);
+  if(moved&&T.trainKcal)T.trainKcal+=T.kcal-was;
+  if(moved||reached)save();
 }
 function applyPct(){const T=S.targets;T.p=r0(T.kcal*T.pp/100/4);T.c=r0(T.kcal*T.pc/100/4);T.f=r0(T.kcal*T.pf/100/9)}
 function targetNote(){
@@ -736,6 +777,14 @@ function trainHTML(){
   return `<button class="switch" data-a="trainOn" role="switch" aria-checked="${on}"><span>Different targets on training days</span><i aria-hidden="true"></i></button>`
     +(on?`<div class="inline">${fld('Training day kcal','tdk','kcal',trainKcal())}${fld('Training day carbs g','tdc','c',trainCarbs())}</div>
     <p class="note" id="tdnote">${trainNote()}</p><p class="note">A day counts as a training day once you tick a set, or mark it on Foods.</p>`:'');
+}
+/* what happens at the goal weight. Only a cut and a bulk can reach it */
+function atGoalHTML(){
+  const T=S.targets,r=reachedGoal(),picks=T.goalKg&&(T.goal==='lose'||T.goal==='bulk');
+  const says=r?`Reached on ${shortDate(r.day)}. ${holding()?'Your target holds at Maintain. ':''}Set a new goal weight to start again.`
+    :picks?'It goes by your 7-day average, from 2 weigh-ins or more in 7 days.':'';
+  return (picks?`<label class="field"><span class="micro">When I reach it</span><select data-atgoal>${AT_GOAL.map(([v,l])=>`<option value="${v}" ${atGoal()===v?'selected':''}>${l}</option>`).join('')}</select></label>`:'')
+    +(says?`<p class="note">${says}</p>`:'');
 }
 /* first lines that depend on a field on the same screen: [text, button, second button] */
 const SP_LEAD={
@@ -776,8 +825,8 @@ const SP={
     </div></div>
     <div class="sec">${sech('Goal')}<div class="stack">
     <div class="seg">${GOALS.map(([k,l])=>`<button data-a="goal" data-g="${k}" class="${(T.goal||'custom')===k?'on':''}" aria-pressed="${(T.goal||'custom')===k}">${l}</button>`).join('')}</div>
-    <p class="note">${T.goal&&T.goal!=='custom'?(td.best?'Target = daily burn of '+fmt(td.best)+' kcal'+(T.goal==='lose'?' − 500 kcal':T.goal==='bulk'?' + 500 kcal':'')+'. It changes as your burn changes. Protein and fat stay; carbs make up the rest.'+(T.trainOn?' The training day target moves by the same amount.':''):'No burn estimate yet. Add a weight or '+(inApp()?'read Apple Health.':'paste Health data.')):'Your target is the kcal you type above.'}</p>
-    <div class="inline"><label class="field"><span class="micro">Goal weight (${u})</span><input id="gw" inputmode="decimal" value="${T.goalKg?r1(toDisp(T.goalKg)):''}" placeholder="e.g. ${u==='lb'?'175':'79.5'}"></label><button class="btn" data-a="saveGoalW">Save</button></div>
+    <p class="note">${T.goal&&T.goal!=='custom'?(td.best?'Target = daily burn of '+fmt(td.best)+' kcal'+(planGoal()==='lose'?' − 500 kcal':planGoal()==='bulk'?' + 500 kcal':'')+'. It changes as your burn changes. Protein and fat stay; carbs make up the rest.'+(T.trainOn?' The training day target moves by the same amount.':''):'No burn estimate yet. Add a weight or '+(inApp()?'read Apple Health.':'paste Health data.')):'Your target is the kcal you type above.'}</p>
+    <div class="inline"><label class="field"><span class="micro">Goal weight (${u})</span><input id="gw" inputmode="decimal" value="${T.goalKg?r1(toDisp(T.goalKg)):''}" placeholder="e.g. ${u==='lb'?'175':'79.5'}"></label><button class="btn" data-a="saveGoalW">Save</button></div>${atGoalHTML()}
     <p class="note">The projected goal date is on Progress, under Weight.</p>
     </div></div>`}],
   profile:['Profile',()=>{
@@ -883,7 +932,7 @@ function vSettings(){
     const[title,body]=SP[p];
     return `<div class="top"><div><button class="btn sm back" data-a="sp" data-p="">‹ Settings</button><h1>${title}</h1></div></div>`+body();
   }
-  const T=S.targets,P=S.profile,st=S.settings,ba=backupAge(),u=wUnit(),gname=(GOALS.find(x=>x[0]===T.goal)||[])[1]||'Custom';
+  const T=S.targets,P=S.profile,st=S.settings,ba=backupAge(),u=wUnit(),gname=holding()?'Holding at Maintain':(GOALS.find(x=>x[0]===T.goal)||[])[1]||'Custom';
   const hk=Object.keys(S.health).sort().pop();
   const app=inApp(),last=S.healthRead,set=app?healthOn():!!hk;
   const healthSays=!app?(hk?'Last burn imported: '+niceDate(hk):'Shortcut not set up yet')
@@ -933,6 +982,9 @@ async function openSnaps(){
 Object.assign(A,{
   snooze(){undoable('Backup reminder hidden today',()=>S.meta.snooze=today())},
   goal(d){setGoal(d.g);save();render()},
+  goalHold(){undoable('Goal set to Maintain',()=>setGoal('maintain'))},
+  goalKeep(){undoable('Goal kept',()=>changeGoal(()=>{const r=S.goalReached;S.targets.goal=r.from;delete r.switched;r.keep=r.seen=true}))},
+  goalSeen(){S.goalReached.seen=true;save();render()},
   trainOn(){S.targets.trainOn=!S.targets.trainOn;save();render()},
   tmode(d){
     const T=S.targets;if(T.mode===d.m)return;
@@ -941,9 +993,10 @@ Object.assign(A,{
   },
   saveGoalW(){
     const v=num($('#gw').value);
-    if(!v)return undoable('Goal weight cleared',()=>S.targets.goalKg=0);
+    if(!v)return undoable('Goal weight cleared',()=>changeGoal(()=>{delete S.goalReached;S.targets.goalKg=0}));
     const kg=fromDisp(v);if(kg<25||kg>320)return toast(weightRange());
-    undoable('Goal weight saved',()=>S.targets.goalKg=Math.round(kg*1000)/1000);
+    if(S.targets.goalKg&&r1(toDisp(S.targets.goalKg))===v)return toast('Goal weight saved'); // saved as shown: no change
+    undoable('Goal weight saved',()=>changeGoal(()=>{delete S.goalReached;S.targets.goalKg=Math.round(kg*1000)/1000}));
   },
   snaps(){openSnaps()},
   snapRestore(d){const rec=(ui.snaps||[]).find(x=>x.k===d.k);if(rec)restoreSnap(rec)},

@@ -1553,3 +1553,159 @@ test('the targets past days had survive a backup, and a backup without them leav
   app.context.older = JSON.stringify(plain);
   assert.deepEqual(app.json('bringNext(readData(older), []).targetHistory'), {});
 });
+
+// ---------- at the goal weight ----------
+// A made-up person who burns 2,700 kcal by the watch, on Lose or Bulk with a goal of 80 kg, at `kg` for the last week.
+function atWeight(kg, goal = 'lose', setUp = '', weighed = [0, 2]) {
+  const app = openApp();
+  app.run(`for(let i=1;i<=7;i++)S.health[addDays(today(),-i)]={active:700,resting:2000};
+    S.settings.unit='kg';S.targets.goal='${goal}';S.targets.goalKg=80;
+    for(const i of ${JSON.stringify(weighed)})S.weights[addDays(today(),-i)]=${kg};
+    ${setUp};save();render()`);
+  return app;
+}
+const kcal = app => app.run('S.targets.kcal');
+const note = app => (app.run('goalNotice()') ? words(app.run('goalNotice()')) : '');
+const weigh = (app, kg) => app.run(`S.weights[today()]=${kg};S.weights[addDays(today(),-2)]=${kg};save();render()`);
+
+test('a cut and a bulk hold at Maintain at the goal weight and past it, not near it', () => {
+  for (const [goal, near, past, cut] of [['lose', 80.1, 78.5, 2200], ['bulk', 79.9, 81.5, 3200]]) {
+    const before = atWeight(near, goal);
+    assert.deepEqual([kcal(before), note(before), before.run('planGoal()')], [cut, '', goal], goal + ' near');
+    for (const kg of [80, past]) {
+      const app = atWeight(kg, goal);
+      assert.deepEqual([kcal(app), app.run('S.targets.goal'), app.run('planGoal()')], [2700, goal, 'maintain'], goal + ' at ' + kg);
+      assert.match(note(app), /^Your 7-day average reached your 80 kg goal on .* holds at Maintain until you choose\. Switch to Maintain Keep /);
+      assert.equal(app.run('S.goalDays[today()]'), goal, 'the watch correction waits, as after a change of goal');
+      assert.equal(app.run('makePack().targets.rest.kcal'), 2700, 'the watch is sent the same number');
+      assert.equal(openApp(app.localStorage).run('S.targets.kcal'), 2700);
+    }
+  }
+});
+
+test('the goal weight is judged as the average is shown, and needs 2 weigh-ins in the last 7 days', () => {
+  assert.equal(kcal(atWeight(80.04)), 2700, 'shown as 80.0');
+  assert.equal(kcal(atWeight(79, 'lose', '', [8, 10])), 2200, 'nothing this week');
+  assert.equal(kcal(atWeight(79, 'lose', '', [0, 9])), 2200, 'one this week');
+  for (const goal of ['maintain', 'custom']) assert.equal(atWeight(79, goal).run('S.goalReached'), undefined, goal);
+});
+
+test('a reached goal weight stays reached until the goal or the goal weight changes', async () => {
+  const app = atWeight(79.5);
+  weigh(app, 81);
+  assert.equal(kcal(app), 2700, 'a swing back changes nothing');
+  app.run("ui.tab='settings';ui.sp='targets';render()");
+  assert.match(words(app.screen()), /When I reach it Ask me and hold at Maintain .*Reached on .*Your target holds at Maintain\./);
+
+  app.run("S.goalReached.day='2030-01-05'");
+  app.run("$('#gw').value='80'");
+  await app.tap('saveGoalW');
+  assert.equal(app.run('S.goalReached.day'), '2030-01-05', 'the same goal weight again is no change');
+  app.run("$('#gw').value='78'");
+  await app.tap('saveGoalW');
+  assert.deepEqual([kcal(app), app.run('S.goalReached'), app.run('planGoal()')], [2200, undefined, 'lose']);
+
+  const other = atWeight(79.5);
+  weigh(other, 81);
+  assert.equal(kcal(other), 2700);
+  other.run("A.goal({g:'maintain'});A.goal({g:'lose'})");
+  assert.equal(kcal(other), 2200, 'a new choice of goal starts again');
+});
+
+test('Keep losing goes on with the cut for this goal weight, and can be undone', async () => {
+  const app = atWeight(79);
+  await app.tap('goalKeep');
+  assert.deepEqual([kcal(app), note(app), app.run('atGoal()'), app.run('S.targets.atGoal')], [2200, '', 'keep', undefined]);
+  assert.deepEqual(app.json('S.goalDays'), {}, 'back on the same day is no change');
+  await app.tap('undo');
+  assert.equal(kcal(app), 2700);
+  await app.tap('goalHold');
+  assert.deepEqual([kcal(app), app.run('S.targets.goal'), app.run('S.goalReached'), note(app)], [2700, 'maintain', undefined, '']);
+});
+
+test('Switch to Maintain changes the goal by itself, and Keep losing puts it back', async () => {
+  const app = atWeight(79, 'lose', "S.targets.atGoal='switch'");
+  assert.deepEqual([kcal(app), app.run('S.targets.goal'), app.run('S.goalDays[today()]')], [2700, 'maintain', 'lose']);
+  assert.match(note(app), /Your goal is now Maintain\. OK Keep losing$/);
+  await app.tap('goalKeep');
+  weigh(app, 78);
+  assert.deepEqual([kcal(app), app.run('S.targets.goal'), note(app)], [2200, 'lose', '']);
+});
+
+test('Keep going and tell me leaves the target and says so until OK', async () => {
+  const app = atWeight(81, 'bulk', "S.targets.atGoal='keep'");
+  assert.deepEqual([kcal(app), app.run('planGoal()')], [3200, 'bulk']);
+  assert.match(note(app), /You are still gaining\. Switch to Maintain OK$/);
+  await app.tap('goalSeen');
+  assert.deepEqual([kcal(app), note(app), openApp(app.localStorage).run('goalNotice()')], [3200, '', '']);
+});
+
+test('the choice answers for a goal weight already reached, and training days move by the same amount', () => {
+  const app = atWeight(81, 'lose', 'S.targets.trainOn=true;S.targets.trainKcal=2500');
+  app.run('syncGoal()');
+  const train = app.run('trainKcal()') - kcal(app);
+  weigh(app, 79);
+  assert.deepEqual([kcal(app), app.run('trainKcal()') - kcal(app)], [2700, train]);
+  assert.equal(app.run('makePack().targets.train.kcal'), 2700 + train);
+  const choose = value => app.fire('change', { dataset: { atgoal: '' }, value });
+  choose('keep');
+  assert.deepEqual([kcal(app), app.run('trainKcal()') - kcal(app)], [2200, train]);
+  choose('ask');
+  assert.deepEqual([kcal(app), app.run('planGoal()')], [2700, 'maintain']);
+  choose('switch');
+  assert.deepEqual([kcal(app), app.run('S.targets.goal')], [2700, 'maintain']);
+});
+
+test('an older backup keeps its numbers until the goal weight is reached', async () => {
+  const old = atWeight(81);
+  old.run('delete S.targets.atGoal;delete S.goalReached;save()');
+  const app = openApp();
+  await importFile(app, old.run('JSON.stringify(backupData())'));
+  assert.deepEqual([kcal(app), app.run('atGoal()'), note(app)], [2200, 'ask', '']);
+  weigh(app, 80);
+  assert.equal(kcal(app), 2700);
+});
+
+test('a backup carries the reached goal weight and the choice, and a damaged one is refused', async () => {
+  const old = atWeight(79, 'lose', "S.targets.atGoal='switch'");
+  const text = old.run('JSON.stringify(backupData())');
+  const app = openApp();
+  await importFile(app, text);
+  assert.deepEqual(app.json('S.goalReached'), old.json('S.goalReached'));
+  assert.equal(app.run('S.targets.atGoal'), 'switch');
+  // one from before has neither: the phone's choice stays, and nothing of its arrival is kept for the backup's goal
+  const older = openApp().run('JSON.stringify(backupData())');
+  app.context.older = older;
+  assert.deepEqual(app.json('(n=>[n.targets.atGoal,n.goalReached??null])(bringNext(readData(older),[]))'), ['switch', null]);
+  assert.match(app.run("targetChange({targets:{...S.targets,atGoal:'ask'}})"), /When I reach it: Switch to Maintain now, Ask me and hold at Maintain after\./);
+  for (const bad of ["S.targets.atGoal='later'", "S.goalReached={from:'custom',kg:80,day:today()}", 'S.goalReached={}'])
+    assert.equal(app.run(`(()=>{const j=JSON.parse(JSON.stringify(S));${bad.replaceAll('S.', 'j.')};return readData(JSON.stringify(j))})()`), null, bad);
+});
+
+test('the website says the goal weight is reached on Foods, on this week and on the weight page', () => {
+  const app = openApp();
+  setClock(app, '2030-02-11T12:00:00'); // a Monday: the day it is reached is the whole week so far
+  app.run(`for(let i=1;i<=7;i++)S.health[addDays(today(),-i)]={active:700,resting:2000};S.settings.unit='kg';
+    S.targets.goal='lose';S.targets.goalKg=80;S.weights[today()]=S.weights[addDays(today(),-2)]=79;ui.date=ui.now=today();save();render()`);
+  const on = js => { app.run(js + ';render()'); return words(app.screen()); };
+  assert.match(on("ui.tab='foods';ui.fv='today';ui.date=today()"), /reached your 80 kg goal/);
+  assert.doesNotMatch(on('ui.date=addDays(today(),-1)'), /reached your 80 kg goal/);
+  const week = on("ui.tab='progress';ui.pg='week';ui.week=monday(today())");
+  assert.match(week, /reached your 80 kg goal/);
+  assert.match(week, /Plan · Maintain/);
+  assert.doesNotMatch(on('ui.week=addDays(ui.week,-7)'), /reached your 80 kg goal/);
+  assert.match(on("ui.pg='weight'"), /Holding|Reached/);
+  assert.match(app.run('weekText(monday(today()))'), /Goal: Maintain, holding at Maintain since Feb 11 .*\n(.*\n)*Goal weight: 80 kg, reached on /);
+  assert.match(app.run("weekText('2030-02-04')"), /\nGoal: Lose · /, 'the week before keeps its own goal');
+  assert.match(on("ui.tab='settings';ui.sp=null"), /Holding at Maintain · 2,700 kcal a day/);
+});
+
+test('the week the goal weight is reached goes by the goal most of its days had, and says when it began to hold', () => {
+  const app = openApp();
+  setClock(app, '2030-02-14T12:00:00'); // a Thursday: Monday to Wednesday were the cut
+  app.run(`S.targets.goal='lose';S.targets.goalKg=80;S.weights[today()]=S.weights[addDays(today(),-2)]=79;save();render()`);
+  assert.equal(app.run("weekStats('2030-02-11').goal"), 'lose');
+  assert.match(app.run("weekText('2030-02-11')"), /\nGoal: Lose, holding at Maintain since Feb 14 · /);
+  setClock(app, '2030-02-20T12:00:00');
+  assert.equal(app.run("weekStats('2030-02-18').goal"), 'maintain');
+});

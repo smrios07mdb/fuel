@@ -351,7 +351,7 @@ function vToday(){
   if(ui.card&&healthOn())return vCard(k,from,b&&b.ok?b:null,fresh);
   const nav=(n,label,sign)=>`<button class="btn round" data-a="bodyStep" data-n="${n}" aria-label="${label}">${sign}</button>`;
   // the large title has no room for a year beside the buttons, so the line under it says it
-  const head=`<div class="top foodtop"><div><h1>${now?'Today':monthDay(k)}</h1><p>${now?niceDate(k):dayDiff(k,today())===1?'Yesterday':parseD(k).toLocaleDateString('en-US',{weekday:'long'})+(oldDay(k)?', '+k.slice(0,4):'')}</p></div><div class="datenav">${nav(-1,'Previous day',BACK)}${now?'':nav(1,'Next day',NEXT)}${gearBtn()}</div></div>${recoverNote()}`;
+  const head=`<div class="top foodtop"><div><h1>${now?'Today':monthDay(k)}</h1><p>${now?niceDate(k):dayDiff(k,today())===1?'Yesterday':parseD(k).toLocaleDateString('en-US',{weekday:'long'})+(oldDay(k)?', '+k.slice(0,4):'')}</p></div><div class="datenav">${nav(-1,'Previous day',BACK)}${now?'':nav(1,'Next day',NEXT)}${gearBtn()}</div></div>${recoverNote()}${now?goalNotice():''}`;
   const workout=todayWorkout(k),say=(text,more='')=>`<div class="card tsay"><p class="ans">${text}</p>${more}</div>`;
   const rest=myDay(k,b&&b.ok?b:null,workout)+todayLinks();
   let h;

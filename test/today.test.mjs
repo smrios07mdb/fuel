@@ -1565,3 +1565,14 @@ test('Today says the year of a day more than 11 months old under its title, not 
   assert.deepEqual(title('2030-02-04'), ['Feb 4', 'Monday']);
   assert.deepEqual(title('2029-02-04'), ['Feb 4', 'Sunday, 2029']);
 });
+
+test('Today says the goal weight is reached, on today only, until it is answered', async () => {
+  const { app } = await openBody();
+  app.run("S.settings.unit='kg';S.targets.goal='lose';S.targets.goalKg=80;S.weights[today()]=79;S.weights[addDays(today(),-2)]=79;save();render()");
+  assert.match(words(app.screen()), /Your 7-day average reached your 80 kg goal on .*Switch to Maintain Keep losing/);
+  await app.tap('bodyStep', { n: '-1' });
+  assert.doesNotMatch(words(app.screen()), /reached your 80 kg goal/);
+  await app.tap('bodyStep', { n: '1' });
+  await app.tap('goalKeep');
+  assert.doesNotMatch(words(app.screen()), /reached your 80 kg goal/);
+});
