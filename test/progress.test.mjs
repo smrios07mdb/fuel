@@ -14,6 +14,33 @@ test('an empty past week leads to a day in that week, not to today', async () =>
   assert.doesNotMatch(app.screen(), /data-a="logNow"/);
 });
 
+test('Progress left open over Sunday night moves to the new week, and a past week chosen by hand stays', async () => {
+  const app = openApp();
+  setClock(app, '2030-01-20T23:59:00'); // a Sunday
+  app.run("ui.now=ui.date=today();ui.week=monday(today())");
+  await app.tap('tab', { t: 'progress' });
+  await app.tap('pgOpen', { p: 'week' });
+  assert.match(app.screen(), /This week<\/div><div class="big">Jan 14 – 20</);
+  setClock(app, '2030-01-21T00:01:00');
+  app.run('rollDay()');
+  assert.match(app.screen(), /This week<\/div><div class="big">Jan 21 – 27</);
+
+  await app.tap('week', { n: '-1' });
+  setClock(app, '2030-01-28T00:01:00');
+  app.run('rollDay()');
+  assert.match(app.screen(), /Past week<\/div><div class="big">Jan 14 – 20</);
+});
+
+test('Progress itself is drawn again when the day changes, but not while its exercise list is in use', async () => {
+  const app = openApp();
+  await app.tap('tab', { t: 'progress' });
+  app.run("draws=0;{const real=vProgress;vProgress=()=>{draws++;return real()}}");
+  const pass = day => { setClock(app, day + 'T00:01:00'); app.run('rollDay()'); return app.run('draws'); };
+  assert.equal(pass('2031-01-15'), 1);
+  app.context.document.activeElement = { tagName: 'SELECT' };
+  assert.equal(pass('2031-01-16'), 1);
+});
+
 // Training on Progress. Loads are stored in kg; 100 lb is what the screen shows.
 const onProgress = async app => { await app.tap('tab', { t: 'progress' }); await app.tap('pgOpen', { p: 'lift' }); return app.screen(); };
 const lift = (block, over) => ({ ...aSet(block, 'wobble-press', 'Wobble press'), weight: 45.359, reps: 6, ...over });
