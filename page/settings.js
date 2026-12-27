@@ -254,12 +254,13 @@ const COUNTS=[
 /* rep: the replace waiting for a tap. copy: 'taking', 'saved', 'failed', or 'none' on a phone with nothing of its own */
 let rep=null;
 /* what an erase or restore does to Apple Health. The next write takes out what is no longer here (HealthWrite.swift), except
-   workouts the watch wrote. The next read brings Health's own numbers in. Nothing to say without a connection */
+   workouts the watch wrote. The next read brings Health's own numbers in:
+   after an erase it knows of no earlier read or burn, so it goes back HEALTH_FIRST days (askHealth). Nothing to say without a connection */
 function healthAfter(o){
   if(!inApp()||!healthOn()||!(o.erase||o.older))return '';
   const w=writeSet(),gone=!w||w.off?'':o.erase?'This also removes the food, weights and workouts this iPhone wrote to Apple Health. '
     :'This also removes what this iPhone wrote to Apple Health, if it is not in this copy. ';
-  return `<p class="note">${gone}Health’s own weight and burn come back while Health is connected.</p>`;
+  return `<p class="note">${gone}Health’s own weight and burn${o.erase?' of the last '+HEALTH_FIRST+' days':''} come back while Health is connected.</p>`;
 }
 function askReplace(o){
   if(unopened)return; // Import, Restore and Erase all come through here: data that did not open is never replaced

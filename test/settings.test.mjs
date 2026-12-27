@@ -1474,7 +1474,7 @@ test('only the first snapshot of a day loads the copies, and each later one stil
 });
 
 test('erase and restore say what happens in Apple Health, and keep their safety copy', async () => {
-  const back = /Health’s own weight and burn come back while Health is connected\./, gone = /This also removes/;
+  const back = /Health’s own weight and burn(?: of the last (\d+) days)? come back while Health is connected\./, gone = /This also removes/;
   const open = {
     erase: app => app.run('A.reset()'),
     restore: app => app.run(`restoreSnap({ t: 0, data: JSON.stringify(seed()) })`),
@@ -1482,6 +1482,7 @@ test('erase and restore say what happens in Apple Health, and keep their safety 
   };
   for (const [name, ask] of Object.entries(open)) {
     const phone = writePhone(), storage = memoryStorage(), db = memoryDb(), app = openApp(storage, db, undefined, undefined, phone);
+    app.run(`S.health[addDays(today(),-90)]={active:600,resting:1800};S.healthRead={at:Date.now(),first:{week:[],kept:0}}`); // a long history
     logOne(app, 'mine');
     const sheet = async () => { ask(app); await settle(); const html = app.sheet(); await app.tap('close'); return html; };
     assert.doesNotMatch(await sheet(), /Apple Health|Health is connected/, name + ', not connected');
@@ -1505,6 +1506,11 @@ test('erase and restore say what happens in Apple Health, and keep their safety 
     app.run('writeHealth(true)');
     assert.deepEqual(phone.writes.at(-1).records, [], name + ' takes them out, as the line says');
     assert.equal(holds(db, 'mine').length, 1, name + ' keeps the safety copy');
+    const days = on.match(back)[1];
+    assert.equal(!!days, name === 'erase', name + ' names the days only when all is erased');
+    if (!days) continue;
+    app.run('askHealth()');
+    assert.deepEqual(phone.asked, [app.run(`addDays(today(),-${days})`)], 'the next read goes back as far as the line says');
   }
   const web = openApp(); web.localStorage.setItem('fuel.health', '1'); // the website has no Apple Health
   web.run('A.reset()');
