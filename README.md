@@ -107,7 +107,12 @@ Do this once, on the Mac, signed in as the owner of the developer account:
 
 To see that an update arrived, open Settings in the iPhone app. The version and build are at the bottom. The build is the number of the workflow run, such as 12. If that run was run again, it is 12.2. Build 0 was installed from the Mac.
 
-A TestFlight build works for 90 days. With no merge in that time, run the workflow by hand as in step 9. The certificate and the profiles last a year. After that, do steps 6 and 7 again and replace those six secrets.
+A TestFlight build works for 90 days. Settings in the iPhone app shows the last day, as a warning in the last 14 days. A new build comes by itself:
+
+- Every Monday the [Fresh TestFlight build workflow](https://github.com/smrios07mdb/fuel/actions/workflows/testflight-fresh.yml) looks at the last build. Once that is 45 days old, it starts the TestFlight workflow on main, which tests and sends as after a merge. If that fails, the next Monday tries again.
+- While this repository is public, GitHub turns that Monday check off after 60 days with no activity here. By then one new build has gone out. After a longer quiet stretch, open the workflow, tap **Enable workflow**, then do step 9. A private repository does not have this limit.
+
+The certificate and the profiles last a year. After that, do steps 6 and 7 again and replace those six secrets.
 
 If you did these steps before the iPhone widgets came, do this once more, or nothing is sent:
 

@@ -57,7 +57,7 @@ jobs:
         run: >
           xcodebuild -quiet -project apple/Fuel.xcodeproj -scheme Fuel -configuration Release
           -destination 'generic/platform=iOS' -archivePath apple/build/ci/Fuel.xcarchive
-          -derivedDataPath apple/build/ci CURRENT_PROJECT_VERSION=71 CODE_SIGNING_ALLOWED=NO archive
+          -derivedDataPath apple/build/ci CURRENT_PROJECT_VERSION=71 BUILT_AT=2030-01-15T12:00:00Z CODE_SIGNING_ALLOWED=NO archive
       - name: Check that every part of the archive has its bundle id and the same version and build
         run: |
           phone=apple/build/ci/Fuel.xcarchive/Products/Applications/Fuel.app
@@ -73,6 +73,7 @@ jobs:
             [ "$(value "$part" CFBundleVersion)" = 71 ]
             [ "$(value "$part" CFBundleShortVersionString)" = "$(value "$phone" CFBundleShortVersionString)" ]
           done
+          [ "$(value "$phone" FuelBuiltAt)" = 2030-01-15T12:00:00Z ]
           [ "$(value "$phone" ITSAppUsesNonExemptEncryption)" = false ]
           test -f "$watch/PrivacyInfo.xcprivacy"
 

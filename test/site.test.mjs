@@ -259,8 +259,38 @@ test('the apps go to TestFlight only from main of this repository, after the tes
   assert.doesNotMatch(head + parts.join(''), /secrets[.:[]/);
 
   for (const line of upload.split('\n').filter(l => l.includes('${{'))) assert.match(line, /^          (\w+): \$\{\{ secrets\.\1 \}\}$/, 'a secret is only ever the value of a variable');
+  assert.match(upload, /BUILT_AT="\$\(date -u /, 'Settings shows how long the build works');
   assert.doesNotMatch(upload, /set -x|printenv|runs-on: .*self-hosted/);
   for (const [, used] of text.matchAll(/uses: (\S+)/g)) assert.match(used, /^\.\/|@[0-9a-f]{40}$/, 'pinned to one commit');
+});
+
+test('a weekly look starts a new TestFlight build once the last one is 45 days old', t => {
+  const text = workflow('testflight-fresh.yml');
+  assert.match(text, /\non:\n  schedule:\n    - cron: '\d+ \d+ \* \* 1'[^\n]*\n  workflow_dispatch:/);
+  assert.match(text, /^    if: github\.repository == 'smrios07mdb\/fuel' && github\.ref == 'refs\/heads\/main'$/m);
+  assert.doesNotMatch(text, /secrets[.:[]|uses:|pull_request|contents: write/);
+
+  // The step for real, with a made-up `gh` that says when the last build was sent and notes what is started.
+  const dir = mkdtempSync(join(tmpdir(), 'site-test-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const step = text.split('        run: |\n')[1].replace(/^ {10}/gm, '');
+  writeFileSync(join(dir, 'gh'), '#!/bin/bash\n[[ $GH_FAILS != "$2" ]] || exit 1\nif [[ $2 == -X ]]; then echo "$*" >> "$STARTED"; else printf %s "$SENT"; fi\n');
+  chmodSync(join(dir, 'gh'), 0o755);
+  const look = (days, fails = 'no') => {
+    const started = join(dir, 'started');
+    writeFileSync(started, '');
+    const sent = days === null ? '' : String(Math.floor(Date.now() / 1000) - days * 86400 - 60);
+    const { status } = spawnSync('bash', ['-e', '-c', step], { encoding: 'utf8', env: { ...env, PATH: `${dir}:${env.PATH}`,
+      GITHUB_REPOSITORY: 'made/up', GITHUB_STEP_SUMMARY: join(dir, 'summary'), SENT: sent, STARTED: started, GH_FAILS: fails } });
+    return [status, readFileSync(started, 'utf8').trim()];
+  };
+  const start = 'api -X POST repos/made/up/actions/workflows/testflight.yml/dispatches -f ref=main';
+  assert.deepEqual(look(44), [0, '']);
+  assert.deepEqual(look(45), [0, start]);
+  assert.deepEqual(look(80), [0, start]);
+  assert.deepEqual(look(null), [0, ''], 'nothing was ever sent');
+  assert.notEqual(look(80, '-X')[0], 0, 'a start that fails is red');
+  assert.notEqual(look(80, 'repos/made/up/actions/workflows/testflight.yml/runs?branch=main&status=success&per_page=1')[0], 0);
 });
 
 test('nothing goes to TestFlight before both finished apps have been opened, with one Xcode for all of it', () => {

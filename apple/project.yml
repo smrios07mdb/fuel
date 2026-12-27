@@ -17,6 +17,8 @@ settings:
     MARKETING_VERSION: "1.0"
     # TestFlight builds get the number of their workflow run. 0 is a build from this Mac.
     CURRENT_PROJECT_VERSION: "0"
+    # The moment a TestFlight build is made, set by testflight.yml. Empty in a build from this Mac.
+    BUILT_AT: ""
     CODE_SIGN_STYLE: Automatic
     # Xcode fills in the standard keys and adds them to the files in Config/.
     GENERATE_INFOPLIST_FILE: YES
