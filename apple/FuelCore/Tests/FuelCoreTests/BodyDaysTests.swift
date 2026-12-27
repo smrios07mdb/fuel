@@ -624,4 +624,36 @@ private actor Fake: BodyStore.Source {
         try await store.update(from: health, now: at(tue, 12), calendar: calendar)
         #expect(try files() == before)
     }
+
+    /// With access taken away Health does not fail: it gives nothing. What is kept stays, and once access is back no
+    /// day since is left out.
+    @Test func accessTakenAwayKeepsTheRecordsAndLeavesNoGapWhenItIsBack() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let health = Fake(made())
+        try await store.update(from: health, now: at(tue, 12), calendar: calendar)
+        let before = try files()
+        await health.set { $0 = .init() }
+        for day in ["2030-01-16", "2030-02-20"] {
+            try await store.update(from: health, now: at(day, 12), calendar: calendar)
+            #expect(try files() == before)
+        }
+        let back = made()
+        await health.set {
+            $0 = back
+            $0.steps[at("2030-01-25")] = 7000
+        }
+        try await store.update(from: health, now: at("2030-02-20", 13), calendar: calendar)
+        #expect(try store.days(from: "2030-01-25", through: "2030-01-25").map(\.steps) == [7000])
+    }
+
+    @Test func oneReadingTakenAwayAndGivenBackIsReadFromItsStart() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let health = Fake(made())
+        try await store.update(from: health, now: at(tue, 12), calendar: calendar)
+        await health.set { $0.steps = [:] }
+        try await store.update(from: health, now: at("2030-02-20", 12), calendar: calendar)
+        await health.set { $0.steps = [at("2029-11-20"): 5000, at("2030-01-25"): 7000] }
+        try await store.update(from: health, now: at("2030-02-20", 13), calendar: calendar)
+        #expect(try store.days(from: "2030-01-25", through: "2030-01-25").map(\.steps) == [7000])
+    }
 }
