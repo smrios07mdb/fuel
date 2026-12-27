@@ -48,7 +48,7 @@ private func folder(_ change: (Int, inout BodyDays.Day) -> Void) throws -> URL {
         try JSONEncoder().encode(days).write(to: body.appending(path: "\(month).json"))
     }
     // All read, up to the day after day 0.
-    let read = #"{"version":7,"until":\#(date(1, 12).timeIntervalSinceReferenceDate),"found":[]}"#
+    let read = #"{"version":8,"until":\#(date(1, 12).timeIntervalSinceReferenceDate),"found":[]}"#
     try Data(read.utf8).write(to: body.appending(path: "read.json"))
     return folder
 }

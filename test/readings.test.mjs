@@ -337,6 +337,18 @@ test('two parts that cost the same say so in one sentence', async () => {
   assert.equal(cards((await openSleep(sleepDay, { parts })).app)[0][1], 'Both cost the same: 1 point each.');
 });
 
+test('after midnight and before the night is in, the Sleep and reading pages do not say the watch was not worn', async () => {
+  const soon = { sleep: undefined, asleep: undefined, bed: undefined, wake: undefined, ready: undefined, band: undefined, why: 'nightAhead' };
+  const { app, said } = await openSleep(k => sleepDay(k, soon));
+  assert.match(said, /Sleep Your night’s sleep is not in yet\. How it has moved/);
+  assert.match(said, /What you can do Be asleep by 10:45 PM tonight\. That gets you the 8:00 you need\./);
+  assert.doesNotMatch(said, /Wear your watch|No sleep was recorded/);
+  await app.tap('cardClose');
+  const hrv = await openReading(app, 'hrv', without(app.run('today()'), 'hrv', soon));
+  assert.match(hrv, /–– No heart rate variability yet\. Your night’s sleep is not in yet\./);
+  assert.doesNotMatch(hrv, /Wear your watch|No sleep was recorded/);
+});
+
 test('no night: two dashes, why, the nights before and what to do', async () => {
   const none = k => sleepDay(k, { sleep: undefined, asleep: undefined, bed: undefined, wake: undefined, ready: undefined, band: undefined });
   const { app, said } = await openSleep(none);

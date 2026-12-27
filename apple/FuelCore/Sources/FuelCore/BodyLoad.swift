@@ -356,7 +356,24 @@ public enum BodyLoad {
         var minutes: Set<Int>
         /// From its start to its end.
         var recorded: Range<Int>
+        /// Its place in the list it is from.
+        var place: Int
         var isLifting: Bool { BodyScores.isLifting(workout.name, workout.fuel) }
+
+        /// Nil with no time, or none of it `within`.
+        init?(
+            _ workout: BodyScores.Workout, place: Int = 0, within: Range<Int>? = nil, _ found: BodyScores.Minutes
+        ) {
+            guard let from = workout.start, let to = workout.end else { return nil }
+            var range = BodyScores.minutes(from: from, to: to)
+            if let within { range = range.clamped(to: within) }
+            guard !range.isEmpty else { return nil }
+            (self.workout, self.place, minutes, recorded) = (workout, place, Set(range), range)
+            if isLifting {
+                let lift = BodyScores.Lift(start: from, end: to, fuel: workout.fuel == true)
+                minutes.formIntersection(found.trusted[lift] ?? [])
+            }
+        }
 
         /// Two records of one session: both lifting or of one name, and sharing half or more of the shorter one. One
         /// with no length to trust goes by its start and end.
@@ -367,26 +384,11 @@ public enum BodyLoad {
         }
     }
 
-    /// The day's workouts, two records of one session as one, with each one's part of the day's effort. A workout of the
-    /// day before that runs past midnight has the minutes after it.
-    private static func sessions(_ i: Int, _ rows: [BodyScores.Row], _ effort: Effort, _ calendar: Calendar) -> Sessions {
-        let day = effort.range(i)
-        func record(_ workout: BodyScores.Workout, dayBefore: Bool) -> Record? {
-            guard let from = workout.start, let to = workout.end else { return nil }
-            let range = BodyScores.minutes(from: from, to: to).clamped(to: day)
-            guard !range.isEmpty else { return nil }
-            var record = Record(workout: workout, minutes: Set(range), recorded: range)
-            if record.isLifting {
-                let lift = BodyScores.Lift(start: from, end: to, fuel: workout.fuel == true)
-                record.minutes.formIntersection(effort.minutes.trusted[lift] ?? [])
-            }
-            // Only a late tick, or an end that never came, is past midnight.
-            return dayBefore && record.minutes.isEmpty ? nil : record
+    /// The records of each session.
+    private static func groups(_ records: [Record]) -> [[Record]] {
+        let records = records.sorted {
+            ($0.recorded.lowerBound, $0.recorded.upperBound) < ($1.recorded.lowerBound, $1.recorded.upperBound)
         }
-        let records =
-            ((i > 0 ? rows[i - 1].workouts : []).compactMap { record($0, dayBefore: true) }
-            + rows[i].workouts.compactMap { record($0, dayBefore: false) })
-            .sorted { ($0.recorded.lowerBound, $0.recorded.upperBound) < ($1.recorded.lowerBound, $1.recorded.upperBound) }
         var groups: [[Record]] = []
         for record in records where !record.minutes.isEmpty {
             // It can be what shows that two before it are one.
@@ -402,6 +404,49 @@ public enum BodyLoad {
                 groups.append([record])
             }
         }
+        return groups
+    }
+
+    /// The record a session is named after, mTOR's own and then the longest, with the hard sets of all of them.
+    private static func named(_ group: [Record]) -> (workout: BodyScores.Workout, place: Int) {
+        let record = group.max { a, b in
+            func rank(_ w: BodyScores.Workout) -> (Int, Double) {
+                (w.fuel == true ? 1 : 0, (w.end ?? 0) - (w.start ?? 0))
+            }
+            return rank(a.workout) < rank(b.workout)
+        }!
+        var workout = record.workout
+        let sets = group.compactMap(\.workout.sets).reduce(0, +)
+        workout.sets = sets > 0 ? sets : nil
+        return (workout, record.place)
+    }
+
+    /// The workouts of a day for My day, by the rule of the sessions here, so that two records of one workout are one
+    /// row. The one it is named after has the sets of all of them, and the others are marked `again`, for the page to
+    /// leave out. All stay: the page matches kcal to them by their order.
+    static func joined(_ workouts: [BodyScores.Workout], _ found: BodyScores.Minutes) -> [BodyScores.Workout] {
+        let records = workouts.enumerated().compactMap { Record($1, place: $0, found) }
+        var all = workouts
+        for group in groups(records) where group.count > 1 {
+            let named = named(group)
+            for record in group where record.place != named.place { all[record.place].again = true }
+            all[named.place] = named.workout
+        }
+        return all
+    }
+
+    /// The day's workouts, two records of one session as one, with each one's part of the day's effort. A workout of the
+    /// day before that runs past midnight has the minutes after it.
+    private static func sessions(_ i: Int, _ rows: [BodyScores.Row], _ effort: Effort, _ calendar: Calendar) -> Sessions {
+        let day = effort.range(i)
+        func record(_ workout: BodyScores.Workout, dayBefore: Bool) -> Record? {
+            let record = Record(workout, within: day, effort.minutes)
+            // Only a late tick, or an end that never came, is past midnight.
+            return dayBefore && record?.minutes.isEmpty == true ? nil : record
+        }
+        let groups = groups(
+            (i > 0 ? rows[i - 1].workouts : []).compactMap { record($0, dayBefore: true) }
+                + rows[i].workouts.compactMap { record($0, dayBefore: false) })
 
         // A minute in two sessions goes to the shorter one, which might have nothing left otherwise.
         let covered = groups.map { $0.reduce(into: Set<Int>()) { $0.formUnion($1.minutes) } }
@@ -421,16 +466,10 @@ public enum BodyLoad {
         result.rest = shares[groups.count]
         result.restTrace = rest > 0 && result.rest == 0 ? true : nil
         for (n, group) in groups.enumerated() {
-            let named = group.map(\.workout).max { a, b in
-                func rank(_ w: BodyScores.Workout) -> (Int, Double) {
-                    (w.fuel == true ? 1 : 0, (w.end ?? 0) - (w.start ?? 0))
-                }
-                return rank(a) < rank(b)
-            }!
-            let sets = group.compactMap(\.workout.sets).reduce(0, +)
+            let named = named(group).workout
             let session = Session(
                 name: named.name, start: named.start!, end: named.end!, fuel: named.fuel,
-                sets: sets > 0 ? sets : nil, load: named.load, minutes: covered[n].isEmpty ? nil : covered[n].count,
+                sets: named.sets, load: named.load, minutes: covered[n].isEmpty ? nil : covered[n].count,
                 share: shares[n], trace: points[n] > 0 && shares[n] == 0 ? true : nil)
             result.parts.append(session)
             result.minutes.append((own[n], session))

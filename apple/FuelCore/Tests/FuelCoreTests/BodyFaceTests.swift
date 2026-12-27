@@ -201,6 +201,7 @@ private func plain(_ text: String?) -> String? { text?.replacingOccurrences(of: 
             return BodyFace(body, at: noon, timeZone: utc).block.line
         }
         #expect(line("noSleep") == "No sleep was recorded.")
+        #expect(line("nightAhead") == "It needs your night’s sleep.")
         #expect(line("noHRV") == "No variability readings.")
         #expect(line("fewHRV") == "Too few variability readings.")
         #expect(line(nil) == "Needs last night’s readings.")

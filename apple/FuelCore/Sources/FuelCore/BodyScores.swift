@@ -21,6 +21,8 @@ public enum BodyScores {
         public var start, end: Double?
         /// True when it is one of mTOR's own.
         public var fuel: Bool?
+        /// True for another record of a workout that has its row in My day already (`BodyLoad.joined`).
+        public var again: Bool?
     }
 
     /// One day. Nil is not known, never zero. Sleep and Ready are whole percents, Load has one decimal, times are
@@ -91,6 +93,8 @@ public enum BodyScores {
     public enum Why: String, Codable, Equatable, Sendable {
         /// No night's sleep.
         case noSleep
+        /// No night's sleep yet, on a day that began too recently for one (`nightAhead`).
+        case nightAhead
         /// Sleep, and no reading of heart rate variability in it.
         case noHRV
         /// Some readings, and fewer than it takes.
@@ -358,6 +362,30 @@ public enum BodyScores {
             for n in i..<min(i + nights, records.count) { all[n] = nights }
         }
         return all
+    }
+
+    /// The mean wake time of the last nights of `records`, in minutes from midnight of the wake day, leaving out the
+    /// first nights after a move, as for On time. Nil with too few of them. `dates` are the records' midnights.
+    static func usualWake(
+        _ records: [BodyDays.Day], _ dates: [Date], _ settings: ScoreSettings.Sleep, _ calendar: Calendar
+    ) -> Double? {
+        let settling = settling(records, settings)
+        let nights = records.enumerated().filter { settling[$0.offset] == nil }.compactMap { i, record in
+            record.night.map { clock($0.wake, of: $0, dates[i], calendar) }
+        }.suffix(settings.onTimeNights)
+        return nights.count < settings.onTimeLeastNights ? nil : mean(Array(nights))
+    }
+
+    /// True after midnight while the night that ends today is still to come: the last of `records`, which is today, has
+    /// none, and it is not yet `lateWakeHours` past his usual wake time. Never with no night before, when nothing says
+    /// that he wears the watch to bed.
+    static func nightAhead(
+        _ records: [BodyDays.Day], _ dates: [Date], now: Date, _ settings: ScoreSettings.Sleep, _ calendar: Calendar
+    ) -> Bool {
+        guard let today = dates.last, records.last?.night == nil, records.contains(where: { $0.night != nil })
+        else { return false }
+        let wake = usualWake(records, dates, settings, calendar) ?? settings.usualWakeIfUnknownHour * 60
+        return clock(now.timeIntervalSince1970 * 1000, today, calendar) < wake + settings.lateWakeHours * 60
     }
 
     /// The sleep needed in one night and what it is made of. Lengths are seconds.

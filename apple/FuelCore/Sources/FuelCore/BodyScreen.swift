@@ -36,7 +36,8 @@ public enum BodyScreen {
     /// Minutes. `bed` and `wake` are after midnight by the clock.
     public struct Tonight: Codable, Equatable, Sendable {
         public var bed, wake: Double
-        /// The sleep needed without today's Load, and what that Load adds to it.
+        /// The sleep needed without the Load of the day the night follows, and what that Load adds to it. The day is
+        /// this one, or after midnight and before the night is in (`why` is `nightAhead`) the one before.
         public var base, fromLoad: Double
     }
 
@@ -192,7 +193,7 @@ public enum BodyScreen {
         let day = calendar.startOfDay(for: date)
         let window = settings.usual.days
         let dates = (-window...0).map { calendar.startOfDay(for: BodyDays.add($0, to: day, calendar)) }
-        let rows = BodyScores.rows(
+        let (rows, minutes) = BodyScores.counted(
             days, log, from: dates[0], through: day, settings: settings, calendar: calendar)
         let known = Dictionary(days.map { ($0.k, $0) }) { first, _ in first }
         let records = dates.map {
@@ -211,7 +212,7 @@ public enum BodyScreen {
         (reply.sleep, reply.ready, reply.load) = (row.sleep, row.ready, row.load)
         (reply.band, reply.loadFrom, reply.loadTo) = (row.band, row.loadFrom, row.loadTo)
         (reply.asleep, reply.needed, reply.bed, reply.wake) = (row.asleep, row.needed, row.bed, row.wake)
-        reply.workouts = row.workouts
+        reply.workouts = BodyLoad.joined(row.workouts, minutes)
         reply.usualNight = (100 / (1 + exp(-settings.ready.curveStart))).rounded()
         if row.learning == true {
             reply.learning = true
@@ -221,6 +222,8 @@ public enum BodyScreen {
         if let why = row.why {
             (reply.why, reply.hrvReadings, reply.hrvNeeded) = (why, row.hrvReadings, settings.ready.hrvLeastReadings)
         }
+        let nightAhead = !over && BodyScores.nightAhead(records, dates, now: now, settings.sleep, calendar)
+        if nightAhead { reply.why = .nightAhead }
         (reply.trend, reply.warnings) = (row.trend, row.warnings)
         reply.week = week(Array(rows[(window - 6)...window]), over: over, settings, calendar)
 
@@ -254,21 +257,14 @@ public enum BodyScreen {
         bar("sleep", row.sleep, past(\.sleep))
         bar("breathing", row.breathing, past(\.breathing))
 
-        if !over {
-            // As for On time, without the first nights after a move.
-            let settling = BodyScores.settling(records, settings.sleep)
-            let nights = records.enumerated().filter { settling[$0.offset] == nil }.compactMap { i, record in
-                record.night.map { BodyScores.clock($0.wake, of: $0, dates[i], calendar) }
-            }.suffix(settings.sleep.onTimeNights)
-            if nights.count >= settings.sleep.onTimeLeastNights, let wake = BodyScores.mean(Array(nights)) {
-                let needed = BodyScores.needed(night: rows.count, rows, records, settings)
-                // Rounded as the two parts the page names, so that they add up to the bedtime.
-                let base = ((needed.seconds - needed.fromLoad) / 60).rounded()
-                let forLoad = (needed.fromLoad / 60).rounded()
-                let bed = (wake.rounded() - base - forLoad).truncatingRemainder(dividingBy: 1440)
-                reply.tonight = Tonight(
-                    bed: bed < 0 ? bed + 1440 : bed, wake: wake.rounded(), base: base, fromLoad: forLoad)
-            }
+        if !over, let wake = BodyScores.usualWake(records, dates, settings.sleep, calendar) {
+            // Tonight is the night after this day, or after midnight the one that still ends it.
+            let needed = BodyScores.needed(night: nightAhead ? window : rows.count, rows, records, settings)
+            // Rounded as the two parts the page names, so that they add up to the bedtime.
+            let base = ((needed.seconds - needed.fromLoad) / 60).rounded()
+            let forLoad = (needed.fromLoad / 60).rounded()
+            let bed = (wake.rounded() - base - forLoad).truncatingRemainder(dividingBy: 1440)
+            reply.tonight = Tonight(bed: bed < 0 ? bed + 1440 : bed, wake: wake.rounded(), base: base, fromLoad: forLoad)
         }
         return reply
     }

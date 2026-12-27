@@ -144,6 +144,7 @@ public struct BodyFace: Equatable, Sendable {
     private static func why(_ why: String?) -> String {
         switch why.flatMap(BodyScores.Why.init) {
         case .noSleep: "No sleep was recorded."
+        case .nightAhead: "It needs your night’s sleep."
         case .noHRV: "No variability readings."
         case .fewHRV: "Too few variability readings."
         case nil: "Needs last night’s readings."

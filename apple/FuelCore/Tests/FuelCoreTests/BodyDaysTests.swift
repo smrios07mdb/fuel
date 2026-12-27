@@ -83,6 +83,29 @@ private let hour = 3600.0
         #expect(night?.wake == ms(at(tue, 7)))
     }
 
+    @Test func theLongerRecordCountsWhenTheWatchHasUnderHalfOfIt() {
+        // The watch stops at 1:30, and the app runs on to 7:00.
+        let dead = sleep(at(mon, 23), at(tue, 1, 30), .core)
+        let night = days(sleep: [dead, sleep(at(mon, 23), at(tue, 7), .unstaged, app)]).first?.night
+        #expect(night?.asleep == 8 * hour)
+        #expect(night?.wake == ms(at(tue, 7)))
+        #expect(night?.core == nil)
+        // Half of it or more is enough for the watch.
+        let half = days(sleep: [sleep(at(mon, 23), at(tue, 3), .core), sleep(at(mon, 23), at(tue, 7), .unstaged, app)])
+        #expect(half.first?.night?.asleep == 4 * hour)
+        #expect(half.first?.night?.core == 4 * hour)
+    }
+
+    /// The watch's half is of the whole night, not of one stretch of it.
+    @Test func theWatchsHalfIsCountedOverTheWholeNight() {
+        let app = [sleep(at(mon, 23), at(tue, 2), .unstaged, app), sleep(at(tue, 3, 30), at(tue, 7), .unstaged, app)]
+        let dead = days(sleep: [sleep(at(mon, 23), at(tue, 1, 30), .core)] + app)
+        #expect(dead.first?.night?.asleep == 6.5 * hour)
+        // Worn again after an hour and a half awake, it has most of the night.
+        let worn = days(sleep: [sleep(at(mon, 23), at(tue, 1, 30), .core), sleep(at(tue, 3, 30), at(tue, 7), .core)] + app)
+        #expect(worn.first?.night?.asleep == 6 * hour)
+    }
+
     @Test func samplesOfOneSourceThatOverlapCountOnce() {
         #expect(days(sleep: watchNight() + watchNight()) == days(sleep: watchNight()))
     }
@@ -549,7 +572,7 @@ private actor Fake: BodyStore.Source {
     private func before() throws {
         try FileManager.default.createDirectory(at: body, withIntermediateDirectories: true)
         let until = at(tue, 12).timeIntervalSinceReferenceDate
-        try Data(#"{"found":["sleep","steps","heart"],"until":\#(until),"version":7}"#.utf8).write(
+        try Data(#"{"found":["sleep","steps","heart"],"until":\#(until),"version":8}"#.utf8).write(
             to: body.appending(path: "read.json"))
         try Data(#"[{"k":"2029-12-30","naps":[],"workouts":[],"steps":3000}]"#.utf8).write(
             to: body.appending(path: "2029-12.json"))

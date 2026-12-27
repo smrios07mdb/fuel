@@ -165,6 +165,20 @@ public struct PackBody: Codable, Equatable, Sendable {
                 rows, try BodyStore(folder: folder).days(from: first.k, through: body.day),
                 log ?? TrainingLog(),
                 settings: settings, calendar: calendar)
+        } else if body.why == BodyScores.Why.noSleep.rawValue {
+            // The night may only be still to come: the watch then says no sleep was missed.
+            let dates = (-settings.usual.days...0).map { BodyDays.add($0, to: today, calendar) }
+            let known = Dictionary(
+                try BodyStore(folder: folder).days(from: HealthDays.key(dates[0], calendar), through: body.day)
+                    .map { ($0.k, $0) }
+            ) { first, _ in first }
+            let records = dates.map { date in
+                let k = HealthDays.key(date, calendar)
+                return known[k] ?? BodyDays.Day(k: k)
+            }
+            if BodyScores.nightAhead(records, dates, now: now, settings.sleep, calendar) {
+                body.why = BodyScores.Why.nightAhead.rawValue
+            }
         }
         return body
     }
