@@ -53,7 +53,7 @@ The body scores are another exception. Swift works out Sleep, ATP and Load from 
 | Watch: `entries.json` | entries made on the watch | the phone, once it confirms them |
 
 - `fuel.previous.json` is the last readable data before the latest change. No screen reads it.
-- Snapshots: the last 7 days used, 3 from before an erase, import or restore, and on the web 5 from before an update.
+- Snapshots: the last 7 days used, 3 from before an erase, import or restore, 3 from before a first read of Apple Health, and on the web 5 from before an update.
 - The iCloud copy is made at the first save of a day. It keeps 14, plus one a month for 6 months.
 - Apple scores typed on the watch are in the phone's `Apple` folder and nowhere else.
 
