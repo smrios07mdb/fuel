@@ -18,7 +18,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { DAYS, madeUpYear, packFrom } from './made-up-year.mjs';
-import { crashLines, failures, judged, keep, keptOf, lost, retriedOnce, run as limited, withTool } from './open-parts.mjs';
+import { awaited, crashLines, failures, judged, keep, keptOf, lost, noVerdict, retriedOnce, run as limited, withTool } from './open-parts.mjs';
 
 const PHONE_APP = 'io.github.smrios07mdb.fuel';
 const GROUP = `group.${PHONE_APP}`;
@@ -234,7 +234,7 @@ async function open(version, scores) {
         `-only-testing:${kind.steps}/${kind.test}/testOpen`, '-collect-test-diagnostics', 'never'],
       { TEST_RUNNER_SLEEP: scores.sleep, TEST_RUNNER_ATP: scores.atp, TEST_RUNNER_LOAD: scores.load }, () => newReports(since).length > 0);
     } catch (error) {
-      explain(result, from);
+      await explain(result, from, noVerdict(error.log ?? ''));
       throw error;
     }
   };
@@ -245,13 +245,16 @@ async function open(version, scores) {
   close();
 }
 
-/** Prints why a test failed: Xcode's own words, and the crash report of the test's program. Never fails itself. */
-function explain(result, since) {
+/** Prints why a test failed: Xcode's own words, and the crash report of the test's program. That one is waited for when
+ *  the program `ended` early, as nothing is left of GitHub's Mac later. Never fails itself. */
+async function explain(result, since, ended) {
   try {
     for (const why of failures(run('xcrun', 'xcresulttool', 'get', 'test-results', 'summary', '--path', result))) console.log(why);
   } catch (error) { console.log(`Xcode kept no reason. ${error.message.split('\n')[0]}`); }
   try {
-    for (const report of newReports(since, `${kind.steps}-Runner`)) console.log(crashLines(basename(report), readFileSync(report, 'utf8')).join('\n'));
+    const reports = await awaited(() => newReports(since, `${kind.steps}-Runner`), ended ? 60 : 0);
+    if (ended && !reports.length) console.log("The test's own program left no crash report within a minute.");
+    for (const report of reports) console.log(crashLines(basename(report), readFileSync(report, 'utf8')).join('\n'));
   } catch (error) { console.log(`The crash report of the test's program cannot be read. ${error.message}`); }
 }
 
@@ -261,12 +264,7 @@ const newReports = (since, of = kind.process) => (existsSync(REPORTS) ? readdirS
   .filter((f) => f.endsWith('.ips') && new RegExp(`^${of}[-_]\\d`).test(f)).map((f) => join(REPORTS, f))
   .filter((f) => statSync(f).mtimeMs >= since);
 
-/** The system takes a while to write one. */
-async function crashes(since, seconds) {
-  for (let i = 0; i < seconds && !newReports(since).length; i++) await sleep(1000);
-  if (newReports(since).length) await sleep(2000); // it may still be writing
-  return newReports(since);
-}
+const crashes = (since, seconds) => awaited(() => newReports(since), seconds);
 
 // Nothing lost
 

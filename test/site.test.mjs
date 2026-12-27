@@ -12,7 +12,7 @@ import { createHash } from 'node:crypto';
 import { ALL, DRAWS, forPage, outputs, partsFor } from '../.github/workflows/apple-parts.mjs';
 import { APP, due } from '../.github/workflows/testflight-due.mjs';
 import { madeUpYear, packFrom } from './apple/made-up-year.mjs';
-import { crashLines, failures, judged, keep, keptOf, lost, retriedOnce, run, withTool } from './apple/open-parts.mjs';
+import { awaited, crashLines, failures, judged, keep, keptOf, lost, retriedOnce, run, withTool } from './apple/open-parts.mjs';
 import { serviceWorker } from './helpers.mjs';
 
 const SCRIPT = fileURLToPath(new URL('../.github/workflows/site.sh', import.meta.url));
@@ -749,6 +749,20 @@ test('an app is opened once more only when the test ended without judging it', a
   const script = readFileSync(new URL('./apple/open.mjs', import.meta.url), 'utf8');
   assert.match(script, /await judged\(attempt, /);
   assert.match(script, /throw Object\.assign\(error, \{ log: text \}\);/);
+});
+
+test('a crash report that comes late is waited for, also the one of the test program', async () => {
+  const looked = async (comes, seconds) => {
+    let waited = 0;
+    const found = await awaited(() => (waited >= comes ? ['made-up.ips'] : []), seconds, async ms => { waited += ms / 1000; });
+    return [found.length, waited];
+  };
+  assert.deepEqual(await looked(20, 60), [1, 22], 'and two seconds for the rest of it');
+  assert.deepEqual(await looked(Infinity, 60), [0, 60]);
+  assert.deepEqual(await looked(20, 0), [0, 0]);
+  const script = readFileSync(new URL('./apple/open.mjs', import.meta.url), 'utf8');
+  assert.match(script, /await explain\(result, from, noVerdict\(error\.log \?\? ''\)\);/);
+  assert.match(script, /await awaited\(\(\) => newReports\(since, `\$\{kind\.steps\}-Runner`\), ended \? 60 : 0\)/);
 });
 
 test('the reason a test failed comes from the result Xcode keeps', () => {
