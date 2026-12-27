@@ -31,6 +31,15 @@ test('the app starts on an empty phone and every tab renders', async () => {
   }
 });
 
+test('VoiceOver is told a passing message: the box sits in a status that is always there', async () => {
+  // the box itself is hidden between messages, and a status that appears together with its words is not read
+  assert.match(html, /<div role="status"><div id="toast"><\/div><\/div>/);
+  const app = openApp(); // nothing behind an open sheet is read, so the sheet says the message too
+  await app.tap('navAdd');
+  app.run("toast('Made-up message')");
+  assert.equal(app.run("$('#shsaid').textContent"), 'Made-up message');
+});
+
 test('undo closes a sheet that still holds the old data', async () => {
   const app = openApp();
   await logByPaste(app, LINES);

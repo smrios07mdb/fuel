@@ -738,13 +738,13 @@ const SP={
   targets:['Daily targets',()=>{
     const T=S.targets,td=tdee(),u=wUnit(),fld=setFld;
     return lead(...SP_LEAD.targets())+`<div class="sec"><div class="stack">
-    <div class="seg"><button data-a="tmode" data-m="g" class="${T.mode!=='pct'?'on':''}">Grams</button><button data-a="tmode" data-m="pct" class="${T.mode==='pct'?'on':''}">Percent of calories</button></div>
+    <div class="seg"><button data-a="tmode" data-m="g" class="${T.mode!=='pct'?'on':''}" aria-pressed="${T.mode!=='pct'}">Grams</button><button data-a="tmode" data-m="pct" class="${T.mode==='pct'?'on':''}" aria-pressed="${T.mode==='pct'}">Percent of calories</button></div>
     <div class="grid4">${fld('Kcal','targets.kcal',T.kcal)}${T.mode==='pct'?fld('Protein %','targets.pp',T.pp)+fld('Carbs %','targets.pc',T.pc)+fld('Fat %','targets.pf',T.pf):fld('Protein g','targets.p',T.p)+fld('Carbs g','targets.c',T.c)+fld('Fat g','targets.f',T.f)}</div>
     <p class="note" id="macronote">${targetNote()}</p>
     <div class="card stack">${trainHTML()}</div>
     </div></div>
     <div class="sec">${sech('Goal')}<div class="stack">
-    <div class="seg">${GOALS.map(([k,l])=>`<button data-a="goal" data-g="${k}" class="${(T.goal||'custom')===k?'on':''}">${l}</button>`).join('')}</div>
+    <div class="seg">${GOALS.map(([k,l])=>`<button data-a="goal" data-g="${k}" class="${(T.goal||'custom')===k?'on':''}" aria-pressed="${(T.goal||'custom')===k}">${l}</button>`).join('')}</div>
     <p class="note">${T.goal&&T.goal!=='custom'?(td.best?'Target = daily burn of '+fmt(td.best)+' kcal'+(T.goal==='lose'?' − 500 kcal':T.goal==='bulk'?' + 500 kcal':'')+'. It changes as your burn changes. Protein and fat stay; carbs make up the rest.'+(T.trainOn?' The training day target moves by the same amount.':''):'No burn estimate yet. Add a weight or '+(inApp()?'read Apple Health.':'paste Health data.')):'Your target is the kcal you type above.'}</p>
     <div class="inline"><label class="field"><span class="micro">Goal weight (${u})</span><input id="gw" inputmode="decimal" value="${T.goalKg?r1(toDisp(T.goalKg)):''}" placeholder="e.g. ${u==='lb'?'175':'79.5'}"></label><button class="btn" data-a="saveGoalW">Save</button></div>
     <p class="note">The projected goal date is on Progress, under Weight.</p>

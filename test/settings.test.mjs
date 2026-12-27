@@ -57,6 +57,18 @@ test('a settings screen keeps its first line up to date as fields are saved', as
   assert.doesNotMatch(text(app, '#leadb'), /Add your key/);
 });
 
+test('VoiceOver is told whether targets are in grams or percent, and which goal is picked', async () => {
+  const app = openApp();
+  const picked = () => [...app.screen().matchAll(/data-a="(tmode|goal)" data-.="([a-z]+)"[^>]*aria-pressed="true"/g)].map(m => m.slice(1).join(' '));
+  await app.tap('tab', { t: 'settings' });
+  await app.tap('sp', { p: 'targets' });
+  const first = app.run("S.targets.goal||'custom'");
+  assert.deepEqual(picked(), ['tmode g', 'goal ' + first]);
+  await app.tap('tmode', { m: 'pct' });
+  await app.tap('goal', { g: 'lose' });
+  assert.deepEqual(picked(), ['tmode pct', 'goal lose']);
+});
+
 test('a backup imported over saved meals and targets can be undone', async () => {
   const app = openApp();
   app.run(`S.meals.push({ id: 'm1', name: 'Test bowl', items: [{ foodId: S.foods[0].id, g: 50 }] }); S.targets.kcal = 2000; save()`);

@@ -105,7 +105,7 @@ export function openApp(localStorage = memoryStorage(), indexedDB = undefined, f
   app.run = code => vm.runInContext(code, context);
   app.json = code => JSON.parse(app.run(`JSON.stringify(${code})`));
   app.screen = () => find('#app').innerHTML;
-  app.sheet = () => find('#sheet').innerHTML;
+  app.sheet = () => find('#shin').innerHTML; // what sheet() draws. The sheet's own status is beside it
   app.bar = () => find('#bar').innerHTML;
   app.fire = (type, target) => listeners[type].forEach(fn => fn({ target }));
   app.tap = async (action, data = {}) => {
