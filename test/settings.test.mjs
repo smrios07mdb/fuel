@@ -1222,6 +1222,20 @@ test('an older uploaded copy is named in Things to check and in Settings, not ca
   assert.match(row(), /Last backup .*1 day ago/);
 });
 
+test('a backup is counted by date: last night\u2019s was yesterday, not today', async () => {
+  const app = openApp();
+  await logSomething(app);
+  await app.tap('tab', { t: 'settings' });
+  const at = (made, now) => { setClock(app, now); app.run(`S.meta.lastBackup=new Date('${made}').getTime();render()`); return app.json('[backupAge(),backupDue()]'); };
+  assert.deepEqual(at('2030-01-14T23:00:00', '2030-01-15T08:00:00'), [1, false]);
+  assert.match(app.screen(), /Last backup Jan 14, 1 day ago/);
+  assert.match(app.run('fileText()'), /1 day ago\./);
+  assert.deepEqual(at('2030-01-15T00:10:00', '2030-01-15T23:50:00'), [0, false]);
+  assert.match(app.screen(), /Backed up today/);
+  assert.deepEqual(at('2030-01-08T23:00:00', '2030-01-15T08:00:00'), [7, true], 'the reminder comes on the seventh day');
+  assert.equal(at('2030-03-09T12:00:00', '2030-03-11T00:30:00')[0], 2, 'also over a clock change');
+});
+
 test('a warning about the copy waits for a waiting Undo to end', async () => {
   for (const warning of ['fewer logged days', 'did not match this phone']) {
     const app = openCloud(), later = [];

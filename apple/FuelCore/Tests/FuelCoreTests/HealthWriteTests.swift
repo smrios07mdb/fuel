@@ -200,6 +200,39 @@ private func run(
     #expect(await health.records.isEmpty)
 }
 
+/// After a save the page sends only the last days. Nothing goes for being missing from that list.
+@Test func aPartListDeletesOnlyWhatItNames() async throws {
+    let (folder, health) = (folder(), FakeHealth())
+    let old = meal("old", day: "2030-01-02")
+    let (kept, deleted) = (meal("kept", day: "2030-03-01"), meal("deleted", day: "2030-03-01"))
+    // Its day was March 1 when it was saved. In another time zone the page leaves it out as older.
+    var moved = HealthWrite.Record(id: "moved", kind: .workout, day: "2030-03-01", at: 1_898_553_600_000)
+    (moved.start, moved.end) = (1_898_553_600_000, 1_898_557_200_000)
+    _ = await run([old, kept, deleted, moved], in: folder, health)
+
+    func part(_ records: [HealthWrite.Record], gone: [String]) async -> HealthWrite.Reply {
+        await HealthWrite.run(.init(since: "2030-03-01", records: records, gone: gone), folder: folder, health: health)
+    }
+    #expect(await part([meal("kept", kcal: 300, day: "2030-03-01")], gone: []).ok)
+    #expect(await Set(health.records.keys) == ["old", "kept", "deleted", "moved"])
+    #expect(await health.records["kept"]?.record.kcal == 300)
+    #expect(await part([meal("kept", kcal: 300, day: "2030-03-01")], gone: ["deleted", "never-written"]).ok)
+    #expect(await Set(health.records.keys) == ["old", "kept", "moved"])
+
+    // The whole list, as the page sends it on open, still takes out what is not in it.
+    _ = await run([meal("kept", kcal: 300, day: "2030-03-01"), moved], in: folder, health)
+    #expect(await Set(health.records.keys) == ["kept", "moved"])
+}
+
+/// The page's own words for both lists.
+@Test func aListSaysWhetherItIsAPart() throws {
+    func read(_ text: String) throws -> HealthWrite.Request {
+        try JSONDecoder().decode(HealthWrite.Request.self, from: Data(text.utf8))
+    }
+    #expect(try read(#"{"since":"2030-01-01","records":[]}"#).gone == nil)
+    #expect(try read(#"{"since":"2030-01-01","records":[],"gone":[]}"#).gone == [])
+}
+
 /// The app can stop between saving a record and noting it. It is on the list by then, so a delete still finds it.
 @Test func aRecordListedAndNotFinishedIsRemovedWhenDeleted() async throws {
     let (folder, health) = (folder(), FakeHealth())

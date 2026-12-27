@@ -30,9 +30,25 @@ const trKey=(...a)=>a.join('|');
 const trDay=(b,c,d)=>b.program.plans[b.program.cycles[c].plan][d];
 const trDays=b=>b.program.cycles.flatMap((x,c)=>b.program.plans[x.plan].map((_,d)=>({c,d})));
 const exIn=(b,k,slot)=>hasKey(b.swaps,k)&&hasKey(b.program.exercises,b.swaps[k])?b.swaps[k]:slot.exercise; // the exercise a slot holds: the swap, else the programmed one
+/* The pack asks for the sets of an exercise, and of a day, hundreds of times. While it is made (withSortedSets) each
+   block's sets are sorted once by both, in the order they are in, and these give that list. At any other time they
+   give every set, so a caller still checks the exercise or the day itself. Nothing may change a set meanwhile */
+let sortedSets=null;
+function withSortedSets(work){sortedSets=new Map();try{return work()}finally{sortedSets=null}}
+function setLists(sets){
+  let lists=sortedSets.get(sets);
+  if(!lists){
+    sortedSets.set(sets,lists={exercise:new Map(),day:new Map()});
+    const add=(map,k,x)=>{const l=map.get(k);if(l)l.push(x);else map.set(k,[x])};
+    for(const x of sets){add(lists.exercise,x.exercise,x);add(lists.day,trKey(x.cycle,x.day),x)}
+  }
+  return lists;
+}
+const setsOf=(b,id)=>sortedSets?setLists(b.sets).exercise.get(id)||[]:b.sets;
+const setsOn=(b,c,d)=>sortedSets?setLists(b.sets).day.get(trKey(c,d))||[]:b.sets;
 function trSlot(b,c,d,s,as){ // a slot as it is done: its exercise, or as if it held `as`, its logged sets by number, and whether it is skipped
   const slot=trDay(b,c,d).slots[s],k=trKey(c,d,s),ex=b.program.exercises,id=as||exIn(b,k,slot),logs=[];
-  for(const x of b.sets)if(x.cycle===c&&x.day===d&&x.slot===s&&x.exercise===id&&x.set<99)logs[x.set]=x;
+  for(const x of setsOf(b,id))if(x.cycle===c&&x.day===d&&x.slot===s&&x.exercise===id&&x.set<99)logs[x.set]=x;
   const need=Math.max(1,slot.sets-(b.cutFor[k]===id&&b.cuts[k]||0)); // the planned sets that remain. A cut counts only for the exercise it was made for
   return {s,slot,id,ex:ex[id],logs,need,rows:Math.max(need,logs.length),done:logs.filter(x=>x&&x.done).length,skip:!!b.skips[k]};
 }
@@ -59,7 +75,7 @@ function trFinished(b){
   return ticked.length>0&&Date.now()-last>SAME_WORKOUT;
 }
 function trStart(b){ // the workout in progress, or the first unfinished day after the furthest one trained
-  const days=trDays(b),last=days.reduce((n,x,i)=>b.sets.some(y=>y.done&&y.cycle===x.c&&y.day===x.d)?i:n,0);
+  const days=trDays(b),last=days.reduce((n,x,i)=>setsOn(b,x.c,x.d).some(y=>y.done&&y.cycle===x.c&&y.day===x.d)?i:n,0);
   return days.slice(last).find(x=>trOpen(b,x))||days.find(x=>trOpen(b,x))||days[days.length-1];
 }
 function trAfter(b,v){ // the next unfinished day after the one on screen, or an earlier one left behind
@@ -182,7 +198,7 @@ const logged=x=>x.done||x.weight!=null&&x.reps!=null; // a weight alone, never t
    log falls back to the program's history. short: reps fell short in it and in the session before it */
 function trLast(b,c,d,q){
   const unit=b.program.unit,swapped=q.id!==q.slot.exercise,found={};
-  for(const x of b.sets){
+  for(const x of setsOf(b,q.id)){
     if(x.exercise!==q.id||x.set>=99||!logged(x)||!(swapped?x.cycle<c||x.cycle===c&&x.day!==d:x.cycle<c&&x.day===d))continue;
     const k=trKey(x.cycle,x.day,x.slot);(found[k]||(found[k]=[])).push(x);
   }
@@ -218,8 +234,8 @@ const trShort=({b,slot,logs,need})=>logs.some(x=>x.set<need&&x.reps!=null&&x.rep
 /* true when the exercise has no log in the two weeks up to this workout, in any block. A log with no date does not count */
 function trAway(b,c,d,id){
   const here=(o,x)=>o.program.block===b.program.block&&x.cycle===c&&x.day===d;
-  const on=b.sets.filter(x=>x.done&&x.date&&here(b,x)).map(x=>x.date).sort()[0]||today(),from=addDays(on,-AWAY_DAYS);
-  return !Object.values(blocks()).some(o=>o.sets.some(x=>{
+  const on=setsOn(b,c,d).filter(x=>x.done&&x.date&&here(b,x)).map(x=>x.date).sort()[0]||today(),from=addDays(on,-AWAY_DAYS);
+  return !Object.values(blocks()).some(o=>setsOf(o,id).some(x=>{
     if(x.exercise!==id||x.set>=99||!logged(x)||here(o,x))return false;
     const t=(o.times||{})[trKey(x.cycle,x.day)],date=x.date||(t&&t.start?ymd(new Date(t.start)):null);
     return !!date&&date>=from&&date<=on;
@@ -267,7 +283,7 @@ function trTarget(b,c,q,last,away){
 const trFill=(t,i)=>t.fill?t.fill[i]??t.fill[t.fill.length-1]:null;
 function trLook(b,q,v=ui.tr){
   const last=trLast(b,v.c,v.d,q),t=trTarget(b,v.c,q,last,!!last&&trAway(b,v.c,v.d,q.id));
-  if(!last)t.elsewhere=b.sets.some(x=>x.exercise===q.id&&logged(x)&&(x.cycle<v.c||x.cycle===v.c&&x.day!==v.d));
+  if(!last)t.elsewhere=setsOf(b,q.id).some(x=>x.exercise===q.id&&logged(x)&&(x.cycle<v.c||x.cycle===v.c&&x.day!==v.d));
   return {last,t};
 }
 /* the reps a tick puts in set i: what the target names, else the set's own from the program, else last time's.

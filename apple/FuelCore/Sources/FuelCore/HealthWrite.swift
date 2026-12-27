@@ -48,13 +48,16 @@ public enum HealthWrite {
         }
     }
 
-    /// Every record from the day `since` on. One that was written and is not in here was deleted.
+    /// The records from the day `since` on. Without `gone` the list is whole: one that was written and is not in
+    /// here was deleted. With `gone` it holds only the last days, and only the ids in `gone` were deleted. A record
+    /// that is missing for another reason, such as a day that moved with the time zone, then stays in Health.
     public struct Request: Codable, Equatable, Sendable {
         public var since: String
         public var records: [Record]
+        public var gone: [String]?
 
-        public init(since: String, records: [Record]) {
-            (self.since, self.records) = (since, records)
+        public init(since: String, records: [Record], gone: [String]? = nil) {
+            (self.since, self.records, self.gone) = (since, records, gone)
         }
     }
 
@@ -131,7 +134,10 @@ public enum HealthWrite {
             saves.append((record, parts, content))
         }
         // A record from before `since` is left alone: the page no longer says anything about those days.
-        let deletes = written.filter { $0.value.day >= request.since && !wanted.contains($0.key) }
+        let gone = request.gone.map(Set.init)
+        let deletes = written.filter { id, old in
+            !wanted.contains(id) && (gone?.contains(id) ?? (old.day >= request.since))
+        }
         guard !saves.isEmpty || !deletes.isEmpty else { return reply(true) }
 
         // Listed before it is saved: a record deleted in mTOR after the app was stopped here is still removed.
