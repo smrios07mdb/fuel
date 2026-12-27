@@ -2,15 +2,17 @@
 // Run: node --test test/site.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFile, execFileSync, spawn, spawnSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { ALL, DRAWS, forPage, outputs, partsFor } from '../.github/workflows/apple-parts.mjs';
+import { APP, due } from '../.github/workflows/testflight-due.mjs';
 import { madeUpYear, packFrom } from './apple/made-up-year.mjs';
-import { crashLines, keep, keptOf, lost, run, withTool } from './apple/open-parts.mjs';
+import { crashLines, keep, keptOf, lost, retriedOnce, run, withTool } from './apple/open-parts.mjs';
 import { serviceWorker } from './helpers.mjs';
 
 const SCRIPT = fileURLToPath(new URL('../.github/workflows/site.sh', import.meta.url));
@@ -297,8 +299,7 @@ test('the apps go to TestFlight only from main of this repository, after the tes
   const [head, jobs] = text.split('\njobs:\n');
   assert.match(text, /^# This repository is public\./);
   const on = head.slice(head.indexOf('\non:\n'), head.indexOf('\npermissions:\n'));
-  assert.deepEqual(on.match(/^  \w+(?=:)/gm), ['  push', '  workflow_dispatch']);
-  assert.match(on, /branches: \[main\]\n    paths: \[apple\/\*\*, index\.html, page\/\*\*, fonts\/\*\*\]\n/);
+  assert.deepEqual(on.match(/^  \w+(?=:)/gm), ['  workflow_dispatch'], 'each run is a build, and one by hand starts at once');
 
   const parts = jobs.split(/^(?=  \w+:$)/m).filter(part => part.trim());
   assert.deepEqual(parts.map(part => part.trim().split(':')[0]), ['test', 'browser', 'apple', 'upload']);
@@ -311,6 +312,111 @@ test('the apps go to TestFlight only from main of this repository, after the tes
   assert.match(upload, /BUILT_AT="\$\(date -u /, 'Settings shows how long the build works');
   assert.doesNotMatch(upload, /set -x|printenv|runs-on: .*self-hosted/);
   for (const [, used] of text.matchAll(/uses: (\S+)/g)) assert.match(used, /^\.\/|@[0-9a-f]{40}$/, 'pinned to one commit');
+});
+
+// A run of testflight.yml, as GitHub lists it.
+const sentRun = (hours, head_sha, conclusion = 'success') => ({ id: `${head_sha}${hours}`, head_sha, conclusion,
+  status: conclusion ? 'completed' : 'in_progress', run_started_at: new Date(Date.now() - hours * 3600e3).toISOString() });
+
+test('a build is due when the apps changed and the last one started 3 hours ago', () => {
+  // The letter is the version of the apps: 'b' and 'b-text' differ in text only. A run in `line` was replaced before its turn.
+  const line = new Set(), queued = run => (line.add(run), run);
+  const look = (runs, main) => { const { start, waits = false } = due(runs, Date.now(), (from, to = main) => from[0] !== to[0], run => !line.has(run)); return start ? 'start' : waits ? 'wait' : 'nothing'; };
+  assert.equal(look([sentRun(1, 'a')], 'b'), 'wait', 'a merge after 1 hour');
+  assert.equal(look([sentRun(2.99, 'a')], 'b'), 'wait');
+  assert.equal(look([sentRun(3, 'a')], 'b'), 'start');
+  assert.equal(look([sentRun(4, 'a')], 'b'), 'start', 'a merge after 4 hours');
+  assert.equal(look([sentRun(50, 'a')], 'a'), 'nothing', 'nothing new');
+  assert.equal(look([], 'a'), 'start', 'the first build');
+  // By hand after 1 hour: that build took the merge, and the next one waits for 3 hours after it.
+  assert.equal(look([sentRun(0.5, 'b', null), sentRun(1.5, 'a')], 'b'), 'nothing');
+  assert.equal(look([sentRun(0.5, 'b', null), sentRun(3.5, 'a')], 'c'), 'wait');
+  // One that was run again started again.
+  assert.equal(look([sentRun(5, 'b'), sentRun(1, 'a')], 'c'), 'wait');
+  // A failed build is tried once more, and so is one that was cancelled or hung until its time limit.
+  assert.equal(look([sentRun(1, 'b', 'cancelled'), sentRun(9, 'a')], 'b'), 'wait');
+  assert.equal(look([sentRun(4, 'b', 'cancelled'), sentRun(9, 'a')], 'b'), 'start');
+  assert.equal(look([sentRun(1, 'b', 'failure'), sentRun(9, 'a')], 'b'), 'wait');
+  assert.equal(look([sentRun(4, 'b', 'failure'), sentRun(9, 'a')], 'b'), 'start');
+  assert.equal(look([sentRun(4, 'b', 'failure'), sentRun(8, 'b', 'failure')], 'b'), 'nothing');
+  assert.equal(look([sentRun(4, 'b', 'failure'), sentRun(8, 'b', 'failure')], 'c'), 'start');
+  assert.equal(look([sentRun(4, 'b-text', 'failure'), sentRun(8, 'b', 'failure')], 'b-text'), 'nothing', 'the same apps, with a merge of text between them');
+  assert.equal(look([sentRun(4, 'c', 'failure'), sentRun(8, 'b', 'failure')], 'c'), 'start', 'a fix gets its own second try');
+  assert.equal(look([sentRun(4, 'b', 'cancelled'), sentRun(8, 'b', 'cancelled'), sentRun(12, 'a')], 'b'), 'nothing', 'one that always hangs');
+  assert.equal(look([sentRun(4, 'b', 'cancelled'), sentRun(8, 'b', 'cancelled'), sentRun(12, 'b', 'cancelled')], 'b'), 'nothing');
+  assert.equal(look([sentRun(4, 'b', 'cancelled'), sentRun(8, 'b', 'failure')], 'b'), 'nothing');
+  assert.equal(look([sentRun(4, 'b', 'cancelled'), sentRun(8, 'b', 'cancelled')], 'c'), 'start');
+  // By hand or on Monday, a build of apps that were already sent: nothing is left to send, so it is not tried again.
+  assert.equal(look([sentRun(4, 'b', 'cancelled'), sentRun(8, 'b')], 'b'), 'nothing', 'cancelled after the same apps passed');
+  assert.equal(look([sentRun(4, 'b', 'failure'), sentRun(8, 'b')], 'b'), 'nothing', 'failed after the same apps passed');
+  assert.equal(look([sentRun(4, 'b-text', 'failure'), sentRun(8, 'b')], 'b-text'), 'nothing');
+  assert.equal(look([sentRun(4, 'b', 'failure'), sentRun(8, 'b')], 'c'), 'start', 'a merge since then still goes');
+  // One that was replaced while it waited in line took nothing and is no try.
+  assert.equal(look([queued(sentRun(4, 'b', 'cancelled')), sentRun(9, 'a')], 'b'), 'start');
+  assert.equal(look([queued(sentRun(4, 'b', 'cancelled')), queued(sentRun(5, 'b', 'cancelled')), sentRun(9, 'a')], 'b'), 'start');
+  assert.equal(look([sentRun(4, 'b', 'failure'), queued(sentRun(5, 'b', 'cancelled')), sentRun(9, 'a')], 'b'), 'start');
+});
+
+test('two merges inside the 3 hours go out in one build, also when no other merge comes', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'site-test-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const repo = join(dir, 'repo'), runs = join(dir, 'runs'), calls = join(dir, 'calls');
+  const git = (...args) => execFileSync('git', args, { cwd: repo, env, encoding: 'utf8' }).trim();
+  const merge = file => { writeFileSync(join(repo, file), String(Math.random())); git('add', '-A'); git('commit', '-qm', file); return git('rev-parse', 'HEAD'); };
+  mkdirSync(join(repo, 'page'), { recursive: true });
+  git('init', '-q', '-b', 'main');
+  git('remote', 'add', 'origin', repo);
+  // The script for real, with a made-up `gh`: it lists the runs, notes what is asked, and lists a run once it is started.
+  writeFileSync(join(dir, 'gh'), `#!/bin/bash
+[[ $GH_FAILS != "$3" ]] || exit 1
+if [[ $2 == */jobs ]]; then printf '{"total_count":%s}' "$JOBS"; elif [[ $2 == -X ]]; then echo "$*" >> "$CALLS"; else cat "$RUNS"; fi
+if [[ $3 == POST ]]; then printf %s "$AFTER" > "$RUNS"; fi
+`);
+  chmodSync(join(dir, 'gh'), 0o755);
+  const look = (list, fails = 'no', jobs = 5) => {
+    const head = git('rev-parse', 'HEAD');
+    writeFileSync(runs, JSON.stringify({ workflow_runs: list }));
+    writeFileSync(calls, '');
+    const { status, stderr } = spawnSync(process.execPath, [fileURLToPath(new URL('../.github/workflows/testflight-due.mjs', import.meta.url))], { cwd: repo, encoding: 'utf8',
+      env: { ...env, PATH: `${dir}:${env.PATH}`, GITHUB_REPOSITORY: 'made/up', GITHUB_STEP_SUMMARY: join(dir, 'summary'), RUNS: runs, CALLS: calls, JOBS: String(jobs),
+        AFTER: JSON.stringify({ workflow_runs: [sentRun(0, head, null), ...list] }), GH_FAILS: fails } });
+    if (fails === 'no') assert.equal(status, 0, stderr);
+    return fails === 'no' ? readFileSync(calls, 'utf8').trim() : status;
+  };
+  const start = 'api -X POST repos/made/up/actions/workflows/testflight.yml/dispatches -f ref=main';
+  const wait = 'api -X PUT repos/made/up/actions/workflows/testflight-later.yml/enable';
+
+  const sent = merge('index.html');
+  assert.equal(look([sentRun(9, sent)]), '', 'nothing new');
+  merge('README.md');
+  assert.equal(look([sentRun(9, sent)]), '', 'nothing new in the apps');
+  merge('page/foods.js');
+  assert.equal(look([sentRun(1, sent)]), wait);
+  const second = merge('page/today.js');
+  assert.equal(look([sentRun(2, sent)]), wait, 'the half-hourly look is on for what waits');
+  assert.equal(look([sentRun(3.1, sent)]), start, 'the half-hourly look, with no merge since');
+  assert.equal(look([sentRun(0.5, second, null), sentRun(3.6, sent)]), '', 'that build took both');
+  assert.equal(look([sentRun(4, second), sentRun(7, sent)]), '');
+  merge('page/foods.js');
+  assert.equal(look([sentRun(4, second)]), start, 'a merge after 4 hours goes at once');
+  const third = git('rev-parse', 'HEAD'), hung = [sentRun(4, third, 'cancelled'), sentRun(8, third, 'cancelled'), sentRun(12, second)];
+  assert.equal(look(hung), '', 'a build that hangs is not started for ever');
+  assert.equal(look(hung, 'no', 0), start, 'both were replaced while they waited in line');
+  assert.equal(look([sentRun(4, third, 'failure'), sentRun(8, second, 'failure')]), start, 'other apps than the ones that failed before');
+  assert.notEqual(look([sentRun(4, second)], 'POST'), 0, 'a start that fails is red');
+  assert.notEqual(look([sentRun(1, second)], 'PUT'), 0);
+});
+
+test('the look for a due build runs after each merge and every half hour, on main only and with no secret', () => {
+  const text = workflow('testflight-due.yml'), later = workflow('testflight-later.yml');
+  assert.match(text, /\non:\n  push:\n    branches: \[main\]\n  workflow_call:\n\n/);
+  assert.match(text, /^    if: github\.repository == 'smrios07mdb\/fuel' && github\.ref == 'refs\/heads\/main'$/m);
+  assert.match(text, /^      group: testflight-due\n      cancel-in-progress: false$/m);
+  assert.match(text, /^          ref: main\b/m);
+  assert.match(text, /^        run: node \.github\/workflows\/testflight-due\.mjs$/m);
+  assert.match(later, /\non:\n  schedule:\n    - cron: '13,43 \* \* \* \*'\n\n/);
+  assert.match(later, /^      actions: write[^\n]*\n    uses: \.\/\.github\/workflows\/testflight-due\.yml$/m);
+  for (const one of [text, later]) assert.doesNotMatch(one, /secrets[.:[]|pull_request|contents: write/);
 });
 
 test('a weekly look starts a new TestFlight build once the last one is 45 days old', t => {
@@ -431,6 +537,7 @@ test('each file runs the parts it can break, and one that nobody thought of runs
   assert.equal(parts('fonts/a.woff2', 'README.md', 'test/app.test.mjs', '.github/workflows/test.yml'), 'carry');
   assert.equal(parts('test/apple/open.mjs'), 'phone watch');
   assert.equal(parts('test/one-page.mjs'), 'phone watch');
+  assert.equal(parts('.github/workflows/git-login.sh'), 'phone watch');
   assert.equal(parts('test/apple/Watch/OpenWatch.swift'), 'watch');
   assert.equal(parts('docs/body.md', 'test/apple/screen-check.md', 'apple/why-atp.mjs'), '');
   for (const file of ['apple/FuelCore/Sources/FuelCore/Pack.swift', 'apple/FuelCore/Sources/fuel-made-up/main.swift', 'apple/FuelCore/Package.swift', 'apple/MadeUp/A.swift',
@@ -533,9 +640,8 @@ test('page code that can reach saved data keeps the iPhone build, and only what 
 
 test('the app checks start for everything the apps are made of', () => {
   const paths = workflow('apple.yml').match(/^    paths: \[(.+)\]$/m)[1].split(', ');
-  const sent = workflow('testflight.yml').match(/^    paths: \[(.+)\]$/m)[1].split(', ');
-  assert.ok(sent.includes('page/**') && sent.includes('index.html'));
-  for (const path of sent) assert.ok(paths.includes(path), path);
+  assert.deepEqual(APP, ['apple', 'index.html', 'page', 'fonts']);
+  for (const path of APP) assert.ok(paths.includes(path.includes('.') ? path : `${path}/**`), path);
   // What a path starts for must have a part to run. One made-up file in each.
   for (const path of paths) assert.notDeepEqual(partsFor([path.replace('**', 'made/up.x')], () => [new Map(), new Map()]), [], path);
 });
@@ -598,6 +704,23 @@ test('a command that hangs is ended, and one that fails says so at once', () => 
   assert.throws(() => run(process.execPath, ['-e', 'process.exit(3)'], 10_000, 2), { status: 3 });
 });
 
+test('a setup command that fails is retried once, and a second failure is thrown', () => {
+  const tried = (failures) => {
+    const steps = [];
+    const command = () => {
+      steps.push('run');
+      if (steps.filter(s => s === 'run').length <= failures) throw new Error(`failure ${steps.length}`);
+      return 'done';
+    };
+    let result;
+    try { result = retriedOnce(command, error => steps.push(error.message)); } catch (error) { result = `threw ${error.message}`; }
+    return [result, ...steps];
+  };
+  assert.deepEqual(tried(0), ['done', 'run']);
+  assert.deepEqual(tried(1), ['done', 'run', 'failure 1', 'run']);
+  assert.deepEqual(tried(2), ['threw failure 3', 'run', 'failure 1', 'run']);
+});
+
 test('a crash is shown with the lines of its own report', () => {
   const report = {
     procName: 'Fuel', osVersion: { train: 'iOS 27.0' }, exception: { type: 'EXC_BREAKPOINT', signal: 'SIGTRAP' },
@@ -611,4 +734,85 @@ test('a crash is shown with the lines of its own report', () => {
     'Termination: {"indicator":"Trace/BPT trap: 5"}', 'libswiftCore.dylib: Fatal error: made up', 'Thread 1 crashed, queue made-up:',
     ' 0  Fuel  static BodyScores.rows + 12 (BodyScores.swift:489)', ' 1  Fuel  0x1001',
   ]);
+});
+
+const LOGIN = fileURLToPath(new URL('../.github/workflows/git-login.sh', import.meta.url));
+const TOKEN = 'made-up-token';
+const basic = token => Buffer.from(`x-access-token:${token}`).toString('base64');
+
+// A repository that only a signed-in git can read, as a private one on GitHub: git's own server behind a password.
+async function locked(t) {
+  const r = made(t), seen = [];
+  const root = join(r.dir, '..');
+  const server = createServer((request, response) => {
+    seen.push(request.headers.authorization);
+    if (request.headers.authorization !== `basic ${basic(TOKEN)}`) return response.writeHead(401, { 'WWW-Authenticate': 'Basic' }).end();
+    const [path, query = ''] = request.url.split('?');
+    const cgi = spawn('git', ['http-backend'], { env: { ...env, GIT_PROJECT_ROOT: root, GIT_HTTP_EXPORT_ALL: '1', PATH_INFO: path, QUERY_STRING: query,
+      REQUEST_METHOD: request.method, CONTENT_TYPE: request.headers['content-type'] ?? '', HTTP_CONTENT_ENCODING: request.headers['content-encoding'] ?? '',
+      GIT_PROTOCOL: request.headers['git-protocol'] ?? '' } });
+    request.pipe(cgi.stdin);
+    const out = [];
+    cgi.stdout.on('data', part => out.push(part));
+    cgi.on('close', () => {
+      const all = Buffer.concat(out), end = all.indexOf('\r\n\r\n');
+      const headers = Object.fromEntries(all.subarray(0, end).toString().split('\r\n').map(line => line.split(': ')));
+      response.writeHead(parseInt(headers.Status ?? '200'), headers).end(all.subarray(end + 4));
+    });
+  });
+  await new Promise(done => server.listen(0, '127.0.0.1', done));
+  t.after(() => { server.closeAllConnections(); server.close(); });
+  const url = `http://127.0.0.1:${server.address().port}`;
+  const clone = join(r.dir, '..', 'clone');
+  execFileSync('git', ['init', '-q', clone], { env });
+  execFileSync('git', ['remote', 'add', 'origin', `${url}/remote.git`], { cwd: clone, env });
+  // Not spawnSync: the server answers from this same process.
+  const run = (more, ...args) => new Promise(done => {
+    const { GITHUB_ACTIONS, GH_TOKEN, ...rest } = env;
+    execFile('bash', [LOGIN, ...args], { cwd: clone, env: { ...rest, GITHUB_SERVER_URL: url, GIT_TERMINAL_PROMPT: '0', NO_PROXY: '127.0.0.1', ...more } },
+      (error, stdout, stderr) => done({ status: error ? error.code : 0, stdout, stderr }));
+  });
+  return { ...r, clone, run, seen };
+}
+
+test('on GitHub, what is read from origin is signed in with the workflow’s token, which is never printed', async t => {
+  const r = await locked(t);
+  const github = { GITHUB_ACTIONS: 'true', GH_TOKEN: TOKEN };
+  const list = ok(await r.run(github, 'ls-remote', 'origin', 'refs/heads/gh-pages'));
+  assert.equal(list.stdout, `${r.first}\trefs/heads/gh-pages\n`, 'only what git says, as the test of old data reads it');
+  const fetched = ok(await r.run(github, 'fetch', '--quiet', '--no-tags', '--depth=1', 'origin', r.first));
+  execFileSync('git', ['cat-file', '-e', `${r.first}:index.html`], { cwd: r.clone, env });
+  assert.ok(r.seen.length > 1);
+  for (const sent of r.seen) assert.equal(sent, `basic ${basic(TOKEN)}`, 'from the first request on');
+  assert.doesNotMatch(readFileSync(join(r.clone, '.git/config'), 'utf8'), /extraheader|basic/i, 'the login is not kept');
+  for (const said of [list, fetched]) for (const secret of [TOKEN, basic(TOKEN)]) assert.ok(!(said.stdout + said.stderr).includes(secret));
+});
+
+test('on GitHub, a missing or refused login fails and says why', async t => {
+  const r = await locked(t);
+  const none = await r.run({ GITHUB_ACTIONS: 'true' }, 'ls-remote', 'origin');
+  assert.equal(none.status, 1);
+  assert.match(none.stderr, /No GitHub login to read the repository with\. Give this step GH_TOKEN/);
+  assert.equal(r.seen.length, 0, 'nothing is asked without a login');
+  const refused = await r.run({ GITHUB_ACTIONS: 'true', GH_TOKEN: 'made-up-wrong' }, 'ls-remote', 'origin');
+  assert.equal(refused.status, 1);
+  assert.match(refused.stderr, /git ls-remote failed, signed in with the workflow's token.*contents: read/);
+  for (const secret of ['made-up-wrong', basic('made-up-wrong')]) assert.ok(!(refused.stdout + refused.stderr).includes(secret));
+});
+
+test('on your own Mac, git uses its own login', async t => {
+  const r = await locked(t);
+  const own = await r.run({ GH_TOKEN: TOKEN }, 'ls-remote', 'origin');
+  assert.notEqual(own.status, 0, 'this Mac has no login for the made-up server');
+  assert.deepEqual([...new Set(r.seen)], [undefined], 'and GH_TOKEN is left alone');
+});
+
+test('the two reads of origin with no kept login go through it, and are given the token', () => {
+  const apple = workflow('apple.yml'), browser = workflow('browser.yml');
+  assert.match(apple, /\n          GH_TOKEN: \$\{\{ github\.token \}\}\n        run: \|\n.*\n          bash \.github\/workflows\/git-login\.sh fetch /);
+  assert.match(apple, /^    paths: \[.*\.github\/workflows\/git-login\.sh.*\]$/m);
+  assert.match(browser, /- run: npx playwright test .*\n        env:\n          GH_TOKEN: \$\{\{ github\.token \}\}/);
+  assert.match(browser, /\npermissions:\n  contents: read\n\n/);
+  const old = readFileSync(new URL('browser/old-data.spec.mjs', import.meta.url), 'utf8');
+  for (const text of [apple, old]) assert.doesNotMatch(text, /\bgit (fetch|ls-remote|clone|pull)\b|\bgit\('(fetch|ls-remote|clone|pull)'/);
 });

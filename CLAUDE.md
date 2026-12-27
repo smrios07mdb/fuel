@@ -50,7 +50,7 @@ Read `docs/ARCHITECTURE.md` first: the parts, where data lives, publishing and f
 ## iPhone and Watch apps (`apple/`)
 
 - Install on the iPhone and watch: `bash apple/install.sh`. The team id is in `~/.config/fuel/signing.xcconfig`; never commit it.
-- A push to main that changes the apps also sends them to TestFlight (`.github/workflows/testflight.yml`). Its first comment holds the rules for secrets.
+- Changes to the apps on main go to TestFlight (`.github/workflows/testflight.yml`) at most every 3 hours, in one build for all merged since the last. `testflight-due.mjs` has the rule. A run by hand starts at once. The first comment of `testflight.yml` holds the rules for secrets.
 - Before that upload, `apple.yml` opens both Release apps on a made-up year of data, over the last version sent (`test/apple/open.mjs`). The Xcode version is only in `.github/actions/xcode/action.yml`.
 - On a pull request, `apple.yml` runs only the parts its changes can break. `.github/workflows/apple-parts.mjs` has the list with the reasons: add a line there for a new kind of file. Before TestFlight and nightly, everything runs.
 - Why the live ATP is high or low: `node apple/why-atp.mjs` reads it from the paired iPhone, also a locked one. It prints real health data: never put that in a log, a pull request or the repo.

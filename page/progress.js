@@ -412,9 +412,11 @@ function liftRows(l){ // per cycle, oldest first. A long list shows its latest r
 }
 function trLengths(b){ // the minutes of each workout with a ticked set, in program order
   const done=new Set(ticked(b).map(x=>trKey(x.cycle,x.day)));
+  // the date the week view gives the workout. The start time's date moves with the phone's zone, so only if no set has one
+  const began=new Map(trRuns().filter(w=>w.b===b).map(w=>[trKey(w.c,w.sets[0].x.day),w.date]));
   return Object.entries(b.times).filter(([k,t])=>done.has(k)&&t.end>t.start).map(([k,t])=>{
     const[c,d]=k.split('|').map(Number),cy=b.program.cycles[c],day=cy&&b.program.plans[cy.plan][d];
-    return {c,d,min:r0((t.end-t.start)/6e4),date:ymd(new Date(t.start)),name:day?day.name:'Day '+(d+1)};
+    return {c,d,min:r0((t.end-t.start)/6e4),date:began.get(k)||ymd(new Date(t.start)),name:day?day.name:'Day '+(d+1)};
   }).sort((x,y)=>x.c-y.c||x.d-y.d);
 }
 function lengthCard(b){

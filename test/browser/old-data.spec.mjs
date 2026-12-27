@@ -9,15 +9,17 @@ import { test, expect, setUpPhone, tab, savedFoods } from './phone.mjs';
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const APP = 'http://localhost/';
 const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 1e8, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+// What comes from origin is read signed in: GitHub's test machine keeps no login of its own.
+const origin = (...args) => execFileSync('bash', ['.github/workflows/git-login.sh', ...args], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const has = commit => { try { git('cat-file', '-e', `${commit}:index.html`); return true; } catch { return false; } };
 function pageAt(commit) { // GitHub's test machine starts with the newest commit alone, so an older one is fetched
-  if (!has(commit)) git('fetch', '--quiet', '--no-tags', ...(git('rev-parse', '--is-shallow-repository') === 'true' ? ['--depth=1'] : []), 'origin', commit);
+  if (!has(commit)) origin('fetch', '--quiet', '--no-tags', ...(git('rev-parse', '--is-shallow-repository') === 'true' ? ['--depth=1'] : []), 'origin', commit);
   return onePage(git('show', `${commit}:index.html`) + '\n', file => git('show', `${commit}:${file}`) + '\n');
 }
 const OLD = {
   'the site of Oct 29, 2026': () => pageAt('f593d5e1295930e6c9dac69d380f72f185097dde'),
   'the site of Dec 22, 2026': () => pageAt('daf199c1b02dca6eb17e5a7cda44637989fd7720'),
-  'the site as it is now': () => pageAt(git('ls-remote', 'origin', 'refs/heads/gh-pages').split('\t')[0]),
+  'the site as it is now': () => pageAt(origin('ls-remote', 'origin', 'refs/heads/gh-pages').split('\t')[0]),
 };
 const THIS = onePageAt(ROOT + 'index.html');
 const stamped = version => execFileSync('bash', ['.github/workflows/site.sh', 'stamp', version, '2030-01-15T15:12:00Z'], { cwd: ROOT, input: THIS, encoding: 'utf8' });

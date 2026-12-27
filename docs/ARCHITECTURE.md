@@ -68,7 +68,7 @@ The body scores are another exception. Swift works out Sleep, ATP and Load from 
 | Part | How it goes out | How to go back |
 | --- | --- | --- |
 | Web | merge to main, tests pass, `publish.yml` | GitHub Actions, "Way back", tag `before-version-N` |
-| Apps by TestFlight | merge that changes `apple/`, `index.html`, `page/` or `fonts/`, or a last build 45 days old (`testflight-fresh.yml`), `testflight.yml` | TestFlight, "Previous Builds" |
+| Apps by TestFlight | `testflight.yml`, started when `apple/`, `index.html`, `page/` or `fonts/` changed on main and the last build started 3 hours ago or more (`testflight-due.yml`), when the last build is 45 days old (`testflight-fresh.yml`), or by hand | TestFlight, "Previous Builds" |
 | Apps from the Mac | `bash apple/install.sh` | check out an earlier commit, run it again |
 
 Back up first: older code may not read newer data. `README.md` has the steps.
@@ -87,7 +87,7 @@ Back up first: older code may not read newer data. `README.md` has the steps.
 | A widget has no score for today | "Open mTOR" |
 | Tests fail on main | nothing is published; the run on GitHub is red |
 | The web server hands out a file of another version during an update | nothing: the old version stays, and the next visit tries again. `sw.js` holds the fingerprint of each file |
-| A finished app crashes in the TestFlight check | nothing is sent |
+| A finished app crashes in the TestFlight check | nothing is sent. The same goes for a build that hangs or is cancelled. If its changes were not sent yet, it is tried once more after 3 hours, then waits for the next merge that changes the apps |
 | An app is too old | it stops opening: 90 days by TestFlight, a year from the Mac. For TestFlight, Settings shows the last day and warns 14 days before |
 
 ## Food data, as stored
@@ -118,3 +118,5 @@ More: [training data and the backup file](training-data.md) · [phone and watch]
 
 - `ATP/live.json` on the iPhone (why the live ATP is what it is, 7 days): Daedalus needs no check. It is on Sergio's phone, has no schedule and can be lost without harm. By hand, `node apple/why-atp.mjs` says how old the newest record is.
 - The Monday check for a fresh TestFlight build (`.github/workflows/testflight-fresh.yml`, schedule `41 14 * * 1`: Mondays at 14:41 UTC): Daedalus needs to check that the workflow is still enabled and that its last scheduled run succeeded within about 8 days. If it stops, the last build can reach 90 days and stop opening.
+- The half-hourly look for merged changes that wait for TestFlight (`.github/workflows/testflight-later.yml`, schedule `13,43 * * * *`): Daedalus needs to check that the workflow is still enabled and that its last scheduled run succeeded within about 6 hours. If it stops, a change merged within 3 hours of a build waits for the next merge.
+- The builds themselves (`.github/workflows/testflight.yml`, no schedule): Daedalus needs to check that the last finished run passed. The look starts them, not Sergio, so GitHub may send Sergio no email when one fails.
