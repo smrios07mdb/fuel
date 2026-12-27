@@ -783,3 +783,64 @@ test('recipes that use each other still save, and a recipe with a deleted food k
   assert.deepEqual(all().slice(1), [199, 199], 'what a deleted food does to other recipes is not decided here');
   assert.ok(per100(app, dish) > per100(app, sauce));
 });
+
+/* ---------- a corrected food in saved usual days ---------- */
+// 100 g of oats as the library has them (379 kcal), oats pasted with their own 500 kcal, and a food that is not corrected,
+// saved as a usual day. The log is then emptied but for one of the oats, so the usual day holds more than the log does
+function usualOats() {
+  const app = openApp(), { id } = oats(app);
+  app.run(`S.foods.push({ id: 'milk', name: 'Test milk', kcal: 100, p: 5, c: 5, f: 4, src: 'manual' });
+    const own = { ...mkEntry(food('${id}'), 100, 'Dinner'), kcal: 500 };
+    day(today()).entries.push(mkEntry(food('${id}'), 100, 'Breakfast'), own, mkEntry(food('milk'), 200, 'Lunch'));
+    openDays()`);
+  fill(app, { '#dn': 'Made-up day' });
+  app.run('A.daySave(); closeSheet(); day(today()).entries.length = 1; save()');
+  const usual = () => app.json('S.days[0].entries');
+  const rows = () => usual().map(e => [e.name, e.kcal]);
+  const edit = (name, kcal, past) => {
+    app.run(`openFood(food('${id}'), null)`);
+    const f = app.json(`food('${id}')`);
+    fill(app, { '#fn': name, '#fper': '100', '#fk': String(kcal), '#fp': String(f.p), '#fc': String(f.c), '#ff': String(f.f),
+      '#fsl': '', '#fsg': '', '#fpast': past });
+    app.run('A.foodOk()');
+  };
+  return { app, id, name: oats(app).name, usual, rows, edit };
+}
+
+test('a food corrected for past entries too is corrected in saved usual days', () => {
+  const { app, name, usual, rows, edit } = usualOats();
+  edit(name, 300, '1');
+  assert.deepEqual(rows(), [[name, 300], [name, 300], ['Test milk', 200]]);
+  assert.match(text(app, '#toast'), /updated 1 past entry</, 'usual days are not counted as past entries');
+  assert.deepEqual(openApp(app.localStorage).json('S.days[0].entries'), usual(), 'saved');
+
+  app.run('day(today()).entries = []; openDays()');
+  app.run('A.dayLog({ id: S.days[0].id })');
+  assert.deepEqual(app.json('entries(today()).map(e => e.kcal)'), [300, 300, 200], 'and the day adds the new numbers');
+});
+
+test('a renamed food is renamed in saved usual days, with their numbers as saved', () => {
+  const { name, usual, rows, edit } = usualOats();
+  const before = usual();
+  edit('Test porridge oats', 379, '1');
+  assert.deepEqual(rows(), [['Test porridge oats', 379], ['Test porridge oats', 500], ['Test milk', 200]]);
+  assert.deepEqual(usual().map(e => ({ ...e, name: '' })), before.map(e => ({ ...e, name: '' })), 'nothing but the name');
+});
+
+test('a food corrected for future entries only leaves saved usual days alone', () => {
+  const { usual, edit } = usualOats();
+  const before = usual();
+  edit('Test porridge oats', 300, '0');
+  assert.deepEqual(usual(), before);
+});
+
+test('Undo puts saved usual days back with the food and the log', () => {
+  const { app, usual, edit } = usualOats();
+  const saved = () => app.json('[S.foods, S.log, S.days]');
+  const before = saved(), rows = usual();
+  edit('Test porridge oats', 300, '1');
+  assert.notDeepEqual(usual(), rows);
+  app.run('A.undo()');
+  assert.deepEqual(saved(), before);
+  assert.deepEqual(openApp(app.localStorage).json('[S.foods, S.log, S.days]'), before, 'saved');
+});
