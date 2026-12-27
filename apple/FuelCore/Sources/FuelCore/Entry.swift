@@ -128,11 +128,16 @@ public enum Day {
         return calendar.startOfDay(for: tomorrow)
     }
 
+    /// Food before this hour is a snack of the night: `NIGHT_ENDS` in `page/data.js`, and `dayEndsHour` in
+    /// `scores.json`, up to which the last meal counts it with the evening before.
+    static let nightEndsHour = 4
+
     /// The meal a food logged now belongs to: the same hours as `slotNow` in `page/foods.js`.
     public static func meal(_ date: Date, timeZone: TimeZone = .current) -> String {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
         switch calendar.component(.hour, from: date) {
+        case ..<nightEndsHour: return "Snacks"
         case ..<11: return "Breakfast"
         case ..<15: return "Lunch"
         case ..<17: return "Snacks"

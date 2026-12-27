@@ -42,6 +42,7 @@ private struct Made {
     @Test func theCutOffsAreTheOnesAskedFor() {
         #expect(settings.days == 30 && settings.leastDays == 5 && settings.leastGap == 4)
         #expect(settings.mealAfterHour == 21 && settings.asleepBeforeHour == 23)
+        #expect(settings.dayEndsHour == 4 && settings.morningEndsHour == 12)
         #expect(settings.muscleSets == 20 && settings.steps == 8000)
     }
 
@@ -194,6 +195,79 @@ private struct Made {
         #expect(late { $0.log.food[key(-25)]![0].at = ms(-25, 21) } == 6)
     }
 
+    @Test func foodBeforeFourCountsWithTheEveningBefore() {
+        func food(_ slot: String, _ day: Int, _ hour: Double) -> HabitLog.Food {
+            .init(slot: slot, kcal: 500, protein: 30, at: ms(day, hour))
+        }
+        /// The last meal of yesterday, with dinner at 7 PM and what `change` does to the log.
+        func last(_ change: (inout HabitLog) -> Void = { _ in }) -> Double? {
+            var log = HabitLog()
+            log.food[key(-1)] = [food("Dinner", -1, 19)]
+            change(&log)
+            return BodyHabits.lastMeal(log, date(-1), settings, calendar, inOneGoFrom: 21)
+        }
+        /// A snack filed under the new day, which is still open.
+        func snack(_ hour: Double) -> Double? {
+            last { $0.logged[key(0)] = [food("Snacks", 0, hour)] }
+        }
+        let dinner = 19.0 * 60
+        #expect(last() == dinner)
+        #expect(last { $0.food[key(-1)]!.append(food("Snacks", -1, 23 + 40.0 / 60)) } == 23 * 60.0 + 40)
+        #expect(snack(20.0 / 60) == 24 * 60.0 + 20)
+        #expect(snack(3 + 59.0 / 60) == 27 * 60.0 + 59)
+        #expect(snack(4) == dinner)
+        // The same on the day it is filed under: before 4 it is the evening before's, from 4 it is that day's.
+        #expect(last { $0.food[key(-1)]!.append(food("Snacks", -1, 3 + 59.0 / 60)) } == dinner)
+        #expect(last { $0.food[key(-1)] = [food("Snacks", -1, 20.0 / 60)] } == nil)
+        // A food with no time under the new day cannot be placed, so it says nothing about yesterday.
+        #expect(last { $0.logged[key(0)] = [.init(slot: "Snacks", kcal: 1, protein: 1)] } == dinner)
+        // Breakfast written down after midnight is a meal written in one go.
+        #expect(last { $0.logged[key(0)] = [food("Breakfast", 0, 0.5)] } == nil)
+    }
+
+    @Test func aDinnerLoggedInTheMorningHasNoTime() {
+        /// The last meal of yesterday, with these slots logged at `hour` of the day `filled`.
+        func last(_ slots: [String], filled: Int = -1, at hour: Double = 8) -> Double? {
+            var log = HabitLog()
+            log.food[key(-1)] = slots.map { .init(slot: $0, kcal: 500, protein: 30, at: ms(filled, hour)) }
+            return BodyHabits.lastMeal(log, date(-1), settings, calendar, inOneGoFrom: 21)
+        }
+        // Copy last day at 8 AM, into today or into yesterday.
+        #expect(last(["Breakfast", "Lunch", "Dinner"]) == nil)
+        #expect(last(["Breakfast", "Lunch", "Dinner"], filled: 0) == nil)
+        // Without a dinner in the copy, 8 AM is still no last meal.
+        #expect(last(["Breakfast", "Snacks"]) == nil)
+        #expect(last(["Dinner"], at: 11 + 59.0 / 60) == nil)
+        #expect(last(["Dinner"], at: 12) == 12 * 60.0)
+        // Also when something was eaten later that day.
+        var log = HabitLog()
+        log.food[key(-1)] = [
+            .init(slot: "Dinner", kcal: 700, protein: 40, at: ms(-1, 8)),
+            .init(slot: "Snacks", kcal: 200, protein: 5, at: ms(-1, 15)),
+        ]
+        #expect(BodyHabits.lastMeal(log, date(-1), settings, calendar, inOneGoFrom: 21) == nil)
+        // Copy last day at 12:30 AM: the dinner is in advance, so a snack at 3 PM is not the last meal.
+        log.food[key(-1)]![0].at = ms(-1, 0.5)
+        #expect(BodyHabits.lastMeal(log, date(-1), settings, calendar, inOneGoFrom: 21) == nil)
+        // A snack from that night is only left to the evening before.
+        log.food[key(-1)]![0].slot = "Snacks"
+        #expect(BodyHabits.lastMeal(log, date(-1), settings, calendar, inOneGoFrom: 21) == 15 * 60.0)
+    }
+
+    @Test func lateSnacksAfterMidnightStillHurt() {
+        var made = Made()
+        for day in days {
+            let late = day % 3 == 0
+            made.eat(day, at: 19)
+            // Filed under the next day, as mTOR does.
+            if late { made.log.logged[key(day + 1)] = [.init(slot: "Snacks", kcal: 200, protein: 5, at: ms(day + 1, 20.0 / 60))] }
+            made.after(day, ready: late ? 56 : 60, sleep: late ? 70 : 76)
+        }
+        #expect(made.reply.hurts == [
+            .init(id: "lateMeal", name: "Last meal after 9 PM", outcome: "sleep", points: -6, with: 10, without: 20)
+        ])
+    }
+
     @Test func asleepBeforeElevenIsTheNightThatFollowsAndIsHeldAgainstReadyOnly() {
         var made = Made()
         for day in days {
@@ -253,6 +327,8 @@ private struct Made {
             .init(slot: "Dinner", kcal: 700, protein: 50, at: 1_906_500_000_000), .init(slot: "Lunch", kcal: 300, protein: 20),
         ]])
         #expect(log.sets == ["2030-06-01": ["legs": 2, "shoulders": 1, "imaginary": 1]])
+        // The day still open says nothing of its own, but what was eaten after midnight is filed there.
+        #expect(log.logged.keys.sorted() == ["2030-06-01", "2030-06-02"])
         #expect(throws: (any Error).self) { try HabitLog(Data("not data".utf8), groups: []) }
     }
 }

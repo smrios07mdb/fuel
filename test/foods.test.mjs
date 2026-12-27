@@ -269,6 +269,41 @@ test('in the evening, Fits what is left and the plus add to that time’s meal, 
   assert.match(app.sheet(), /Food for snacks/);
 });
 
+test('food from midnight to 4 AM is a snack of the new day, and Apple Health gets its real time', async () => {
+  const app = await foodPhone();
+  setClock(app, '2030-01-16T00:20:00');
+  app.run('ui.date = ui.now = today(); render()');
+  await app.tap('navAdd');
+  assert.match(app.sheet(), /Food for snacks/);
+  app.fire('input', { id: 'aq', dataset: {}, value: 'beef' });
+  await app.tap('quickMeal', { id: 'beef' });
+  // also a second one, with Snacks already eaten: not dinner
+  await app.tap('navAdd');
+  assert.match(app.sheet(), /Food for snacks/);
+  assert.deepEqual(app.json('entries(today()).map(e => e.slot)'), ['Snacks']);
+  assert.equal(app.json('dayKcal(today())'), 200, 'the calories stay on the new day');
+
+  const sent = () => app.json('healthRecords(today()).filter(r => r.kind === "food" && r.day === today()).map(r => [r.slot, r.at])');
+  const at = time => new Date(time).getTime();
+  assert.deepEqual(sent(), [['Snacks', at('2030-01-16T00:20:00')]]);
+
+  setClock(app, '2030-01-16T07:30:00');
+  app.run('render()');
+  const screen = await onFoods(app);
+  assert.match(filled(screen)[0], /data-slot="Breakfast"/, 'breakfast is still to eat');
+
+  const slotAt = time => { setClock(app, `2030-01-16T${time}:00`); return app.run('slotNow()'); };
+  assert.deepEqual(['00:00', '03:59', '04:00', '23:00'].map(slotAt), ['Snacks', 'Snacks', 'Breakfast', 'Snacks']);
+
+  // Another snack, or one logged after midnight to the day before, keeps the usual 3 PM.
+  setClock(app, '2030-01-16T16:00:00');
+  app.run(`day(today()).entries = [mkEntry(food('stew'), 100, 'Snacks')];
+    day(addDays(today(), -1)).entries.push({ ...mkEntry(food('stew'), 100, 'Snacks'), at: new Date('2030-01-16T00:20:00').getTime() })`);
+  assert.deepEqual(sent(), [['Snacks', at('2030-01-16T15:00:00')]]);
+  assert.deepEqual(app.json('healthRecords(addDays(today(), -1)).filter(r => r.slot === "Snacks" && r.day !== today()).map(r => r.at)'),
+    [at('2030-01-15T15:00:00')]);
+});
+
 test('an eaten meal opens on Foods: edit, delete with Undo, and add more', async () => {
   const app = await foodPhone();
   await onFoods(app);

@@ -246,8 +246,10 @@ public struct ScoreSettings: Codable, Equatable, Sendable {
         public var leastGap: Double
         public var kcalUnder, steps: Double
         public var mealAfterHour, asleepBeforeHour: Int
-        /// Food logged up to this hour of the next morning is still the day's.
+        /// For the last meal, food logged before this hour of the next morning is still the day's.
         public var dayEndsHour: Int
+        /// Dinner, or a last food, logged before this hour was not eaten then.
+        public var morningEndsHour: Int
         public var muscleSets: Int
         public var muscleGroups: [Group]
     }

@@ -4,7 +4,7 @@
 /* ---------- pasted lines ---------- */
 /* paste log: one food per line, slot | name | amount | kcal=N p=N c=N f=N (macros are for the amount eaten) */
 const SLOT_ALIAS={b:'Breakfast',breakfast:'Breakfast',l:'Lunch',lunch:'Lunch',d:'Dinner',dinner:'Dinner',s:'Snacks',snack:'Snacks',snacks:'Snacks'};
-const slotNow=()=>{const h=new Date().getHours();return h<11?'Breakfast':h<15?'Lunch':h<17?'Snacks':h<22?'Dinner':'Snacks'};
+const slotNow=()=>{const h=new Date().getHours();return h<NIGHT_ENDS?'Snacks':h<11?'Breakfast':h<15?'Lunch':h<17?'Snacks':h<22?'Dinner':'Snacks'};
 const BY_TIME=['Breakfast','Lunch','Snacks','Dinner']; // the order of the day, as Foods lists the meals
 const isEst=f=>f.src==='seed'||f.src==='est';
 const toks=s=>String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9%]+/g,' ').trim().split(' ').filter(Boolean).map(w=>w.length>3&&w.endsWith('s')?w.slice(0,-1):w);

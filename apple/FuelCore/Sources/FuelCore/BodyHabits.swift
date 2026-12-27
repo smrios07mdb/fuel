@@ -149,7 +149,7 @@ public enum BodyHabits {
                 food(i).map { $0.reduce(0) { $0 + $1.kcal }.rounded() < settings.kcalUnder }
             },
             Habit(id: "lateMeal", name: "Last meal after \(hour(settings.mealAfterHour))") { i in
-                food(i).flatMap { lateMeal($0, dates[i], settings, calendar) }
+                lateMeal(log, dates[i], settings, calendar)
             },
             Habit(
                 id: "sets",
@@ -171,28 +171,45 @@ public enum BodyHabits {
 
     /// Whether the last food was logged after the hour.
     private static func lateMeal(
-        _ food: [HabitLog.Food], _ day: Date, _ settings: ScoreSettings.Habits, _ calendar: Calendar
+        _ log: HabitLog, _ day: Date, _ settings: ScoreSettings.Habits, _ calendar: Calendar
     ) -> Bool? {
-        lastMeal(food, day, settings, calendar, inOneGoFrom: settings.mealAfterHour)
+        lastMeal(log, day, settings, calendar, inOneGoFrom: settings.mealAfterHour)
             .map { $0 >= Double(settings.mealAfterHour * 60) }
     }
 
-    /// When the last food of a day was logged, in minutes from its midnight. Not known when some food has no time or was
-    /// filled in on another day, or when breakfast or lunch was logged at `hour` or later: the day was then written
-    /// down in one go. The hour is the one the caller splits days at, so a logging time is never taken as a late meal.
+    /// When the last food of a day was logged, in minutes from its midnight. For this alone a day runs to
+    /// `dayEndsHour` the next morning: food logged before it counts with the evening before, also when mTOR files
+    /// it under the new day. Calories and protein stay on the day it is filed under.
+    ///
+    /// Not known when the day is not marked complete, when some food has no time or was filled in on another day,
+    /// when breakfast or lunch was logged at `hour` or later, or when dinner or the last food was logged before
+    /// `morningEndsHour`: the food was then not logged as it was eaten. `hour` is the one the caller splits days at,
+    /// so a logging time is never taken as a late meal.
     static func lastMeal(
-        _ food: [HabitLog.Food], _ day: Date, _ settings: ScoreSettings.Habits, _ calendar: Calendar,
+        _ log: HabitLog, _ day: Date, _ settings: ScoreSettings.Habits, _ calendar: Calendar,
         inOneGoFrom hour: Int
     ) -> Double? {
+        guard let food = log.food[HealthDays.key(day, calendar)] else { return nil }
+        let begins = Double(settings.dayEndsHour * 60)
+        let ends = Double(24 * 60) + begins
+        let next = HealthDays.key(BodyDays.add(1, to: day, calendar), calendar)
+        // What was eaten after this day's midnight and filed under the next day, which may still be open.
+        let afterMidnight = (log.logged[next] ?? []).filter { one in
+            one.at.map { (Double(24 * 60)..<ends).contains(BodyScores.clock($0, day, calendar)) } ?? false
+        }
         var last: Double?
-        for one in food {
+        for one in food + afterMidnight {
             guard let at = one.at else { return nil }
             let minute = BodyScores.clock(at, day, calendar)
-            guard minute >= 0, minute < Double((24 + settings.dayEndsHour) * 60) else { return nil }
+            guard minute >= 0, minute < ends else { return nil }
+            // A dinner filed under this day and logged before noon was not eaten then, also just after midnight.
+            if one.slot == "Dinner", minute < Double(settings.morningEndsHour * 60) { return nil }
+            // Else what was logged before this day began is the evening before's.
+            if minute < begins { continue }
             if minute >= Double(hour * 60), ["Breakfast", "Lunch"].contains(one.slot) { return nil }
             last = max(last ?? 0, minute)
         }
-        return last
+        return last.flatMap { $0 < Double(settings.morningEndsHour * 60) ? nil : $0 }
     }
 
     /// 2,200
