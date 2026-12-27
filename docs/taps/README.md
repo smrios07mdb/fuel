@@ -1,6 +1,6 @@
 # What opens when you tap a score on the watch, or a muscle
 
-A design, Dec 27, 2026. Nothing here is built. Building starts after Sergio's yes, as the tasks at the end.
+A design, Dec 27, 2026. Nothing here is built yet. Sergio saw the pictures on Dec 27 and chose "Build all 5 tasks", so the five tasks at the end are to be queued.
 
 Sergio asked for it on Dec 24, about mTOR's screens: "make them all clickable". The pages behind Today are drawn and built (`docs/today-pages.md`). This file does the same for the two places that still opened nothing on Dec 25, and uses those pages' layout and words. It follows `docs/declutter.md`: names on top, no Ease off or Rest sticker, few words.
 
@@ -15,7 +15,7 @@ Checked on main on Dec 27 (commit `91490de`), in the code and on a made-up phone
 | # | Where | What a tap does now | In this design |
 | --- | --- | --- | --- |
 | 1 | Watch, Body: the Sleep, ATP and Load drawings | Nothing | Each opens a short page |
-| 2 | Watch, Body: the HRV and Rest HR tiles | Nothing. They are drawn as the button under them is | Each opens the same short page. Its own build task, only if wanted |
+| 2 | Watch, Body: the HRV and Rest HR tiles | Nothing. They are drawn as the button under them is | Each opens the same short page. Its own build task |
 | 3 | Progress, Sets per muscle: the three muscle rows | Nothing. Only "All 8 muscles" opens | Each opens that muscle's page |
 | 4 | Progress, Sets per muscle, all muscles: every row | Nothing | The same page |
 | 5 | Progress, Day by day: the seven day rows | Nothing. Only the lime "Open Thu, Jan 17" works | A day so far opens that day in Foods. No new page |
@@ -147,7 +147,7 @@ Each is one pull request. S is about half a day for a worker, M about a day.
 | --- | --- | --- |
 | 1 | iPhone to watch: the pack carries the week, the usual and the normal range of each score, the hours, the bedtime and the count of nights. `docs/watch-sync.md` first, then FuelCore with tests | M |
 | 2 | Watch: the arrows on Body and the Sleep, ATP and Load pages, in Light and Black, with the way back, VoiceOver and the six empty states. Needs task 1. Its pictures need a watch simulator | M |
-| 3 | Watch: the HRV and Rest HR tiles open the same page. Needs tasks 1 and 2. Only if Sergio wants it | S |
+| 3 | Watch: the HRV and Rest HR tiles open the same page. Needs tasks 1 and 2 | S |
 | 4 | Progress: each muscle row opens the muscle page, with its four cards, the states above, two columns from 700 wide, and tests | M |
 | 5 | Progress, Day by day: a day so far opens that day in Foods | S |
 
@@ -155,7 +155,8 @@ Tasks 4 and 5 share `page/progress.js`, so they run one after the other. Tasks 1
 
 ## Choices Claude made that Sergio has not been asked about
 
-- That the two watch tiles open a page at all. They were not in the request.
+He was asked about the pictures as a whole, and said to build all five tasks. Ask before building anything here that turns out to matter:
+
 - That the last line of a watch page needs about one line of scrolling. Smaller bars would fit it without.
 - That the ATP page sets this morning's number against the normal range, while Tor shows the live one.
 - Every line of advice: "Asleep by 10:50 PM.", "Aim for Load 11.5 to 14.5.", "1.9 more still fits.", "Nothing to change.", "No more this week."
