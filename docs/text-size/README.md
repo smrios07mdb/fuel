@@ -1,6 +1,6 @@
 # mTOR with your iPhone's text size, and easier watch rows
 
-Drawings only, for Sergio to choose from. Nothing here is built, and no page, style or Swift file changed.
+Drawings only, for Sergio to choose from. Point 1 was built afterwards: see "The iPhone's text size" in `docs/look.md`. Point 2 is not built here.
 
 The report on what is hard to read or tap left two points that change the look:
 

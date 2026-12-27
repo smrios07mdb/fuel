@@ -17,11 +17,19 @@
   --tap:44px;--edge:16px;
   --display:"Bricolage Grotesque",system-ui,sans-serif;
   --sans:"DM Sans",system-ui,sans-serif;
-  /* the six type sizes, and the heights of fields and rows */
-  --f-label:12px;--f-note:14px;--f-text:16px;--f-title:20px;--f-sheet:28px;--f-big:40px;
+  /* the six type sizes, and the heights of fields and rows. --grow is the iPhone's text size, 1 to 1.2 (page/app.js,
+     "text size"). A line height given in px grows by it too */
+  --grow:1;
+  --f-label:calc(12px * var(--grow));--f-note:calc(14px * var(--grow));--f-text:calc(16px * var(--grow));
+  --f-title:calc(20px * var(--grow));--f-sheet:calc(28px * var(--grow));--f-big:calc(40px * var(--grow));
   --field:48px;--row:56px;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+/* never seen, being empty: the iPhone's text size is read from it (page/app.js, "text size"). Its body style is 17px
+   when the phone is at its usual size. Not visibility:hidden: WebKit may then draw no new frame when it changes, and
+   the change waits */
+#textsize{position:fixed;top:0;left:0;pointer-events:none;font-size:17px;width:1em;height:1em}
+@supports (font:-apple-system-body){#textsize{font:-apple-system-body}}
 html,body{margin:0;background:var(--page);color:var(--ink);font-family:var(--sans);font-size:var(--f-text);-webkit-text-size-adjust:100%}
 body{min-height:100vh;min-height:100dvh;overscroll-behavior-y:none;font-synthesis:none}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
@@ -50,7 +58,7 @@ h1{font-size:var(--f-big);line-height:1.05;margin:0}
 .btn:active:not(:disabled){transform:translate(3px,3px);box-shadow:none}
 .btns{display:flex;gap:10px;flex-wrap:wrap}
 .btns .btn{flex:1 1 auto;padding:0 8px}
-.chip{display:inline-block;font-family:var(--sans);font-size:var(--f-note);font-weight:700;letter-spacing:0;line-height:16px;padding:1px 8px;border:var(--line);border-radius:var(--r-pill);background:var(--card);color:var(--ink);white-space:nowrap;vertical-align:middle}
+.chip{display:inline-block;font-family:var(--sans);font-size:var(--f-note);font-weight:700;letter-spacing:0;line-height:calc(16px * var(--grow));padding:1px 8px;border:var(--line);border-radius:var(--r-pill);background:var(--card);color:var(--ink);white-space:nowrap;vertical-align:middle}
 .chip.lime{background:var(--lime)}
 .chip.sun{background:var(--sun)}
 .chip.coral{background:var(--coral)}
@@ -223,7 +231,7 @@ svg.chev,.foodtop .btn svg{fill:none;stroke:currentColor;stroke-width:3;stroke-l
 .kv .k{color:var(--muted)}
 .kv .v{font-weight:500;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
 details{margin-bottom:16px;padding:0 14px;background:var(--card);border:var(--line);border-radius:var(--r-card);box-shadow:var(--shadow-card)}
-details summary{min-height:var(--tap);padding:12px 0;line-height:20px;font-weight:700;cursor:pointer}
+details summary{min-height:var(--tap);padding:12px 0;line-height:calc(20px * var(--grow));font-weight:700;cursor:pointer}
 details ol{padding-left:22px;margin:0 0 14px;line-height:1.5}
 details code{font-family:var(--sans);font-weight:700;background:var(--page);padding:1px 4px;overflow-wrap:anywhere}
 /* what a replace would change, before and after */
@@ -241,7 +249,7 @@ details code{font-family:var(--sans);font-weight:700;background:var(--page);padd
 /* charts, on a card: an ink baseline over a faint grid; pink dots are daily body readings, the ink line is the trend */
 .chartcard{position:relative;padding:16px 12px 12px}
 /* the lab sticker that names a chart card */
-.sticker{position:absolute;left:16px;top:-14px;padding:2px 9px;background:var(--sun);border:var(--line);border-radius:4px;font-size:var(--f-note);font-weight:700;line-height:18px;transform:rotate(-3deg)}
+.sticker{position:absolute;left:16px;top:-14px;padding:2px 9px;background:var(--sun);border:var(--line);border-radius:4px;font-size:var(--f-note);font-weight:700;line-height:calc(18px * var(--grow));transform:rotate(-3deg)}
 .chart{position:relative;touch-action:pan-y}
 .chart svg{display:block;width:100%;height:auto}
 .chart text{font-family:var(--sans);font-size:var(--f-note);fill:var(--muted)}

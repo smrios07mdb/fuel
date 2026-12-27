@@ -117,7 +117,7 @@ const pageChartWidth=()=>{const w=window.innerWidth||390;return w<700?chartWidth
 function chart(){
   const m=ui.metric||'weight',M=METRICS[m],pts=weightSeries(m),unit=M[2]();
   if(pts.length<2)return `<div class="card ahead chartcard">${fig(1)}${chartTitle(M[0])}<div class="empty">${tor('asleep')}${m==='weight'?'Log weight on two or more days to see the trend.':'Needs two or more days with body fat from your scale.'+(inApp()?' It comes from Apple Health.':' Add fat= to the Health Shortcut (Settings → Apple Health).')}</div></div>`;
-  const W=chartW,H=200,L=44,R=58,T=12,B=30;
+  const W=chartW,H=200,L=44*chartGrow(),R=58*chartGrow(),T=12,B=30;
   const x0=pts[0].k,span=Math.max(1,dayDiff(x0,pts[pts.length-1].k));
   const vs=pts.flatMap(p=>[p.v,p.avg]);let lo=Math.min(...vs),hi=Math.max(...vs);const pad=Math.max(m==='fat'?0.3:0.5,(hi-lo)*0.15);lo-=pad;hi+=pad;
   const X=k=>L+(W-L-R)*dayDiff(x0,k)/span,Y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo));
@@ -357,6 +357,27 @@ document.addEventListener('visibilitychange',()=>{noWake=false;restPaint()});
 setInterval(restPaint,250);
 setInterval(healthTick,3000);
 
+/* ---------- text size ---------- */
+// The iPhone's text size. #textsize is drawn in the phone's body style: 17 px at the usual setting, more or less with
+// it. The six sizes of page/style.css grow with it, up to 1.2 times, and never get smaller. A chart places its words
+// by `grow`. Only an iPhone: the wider screens are not drawn for larger text
+let grow=1;
+function readTextSize(){
+  const px=parseFloat(getComputedStyle($('#textsize')).fontSize);
+  const next=Math.round(clamp(px/17||1,1,1.2)*100)/100;
+  if(next===grow)return false;
+  grow=next;document.documentElement.style.setProperty('--grow',grow);document.documentElement.classList.toggle('grown',grow>1);
+  return true;
+}
+// a chart on a narrow phone keeps its words at their size (page/style-last.css)
+const chartGrow=()=>window.innerWidth<360?1:grow;
+// Marks a day are `col` wide each: a date under every 7th, or every 14th where two larger ones would touch
+const dayStep=col=>grow>1&&col*7<74?14:7;
+if(/iPhone/.test(navigator.userAgent)){
+  readTextSize();
+  // the setting can change while the app is open. Only a chart is drawn again: the rest follows by itself
+  if('ResizeObserver' in window)new ResizeObserver(()=>{if(readTextSize()&&$('#app .chart'))render()}).observe($('#textsize'));
+}
 const textBefore=textBeforeUpdate();
 if(window.fuelCloud)try{cloud={uploaded:window.fuelCloud.last()}}catch(e){cloud={}} // before the first draw: Today's reminder looks at it
 load();const updateKept=keepBeforeUpdate(textBefore);rest=restLoad();render();

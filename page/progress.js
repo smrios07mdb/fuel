@@ -83,7 +83,7 @@ function foodWeek(){
 function foodChart(){
   const {ds,logged,title}=foodWeek();
   if(!logged)return `<div class="card ahead chartcard">${fig(2)}${chartTitle(title)}<div class="empty">${tor('asleep')}A day’s food shows here from the day after you log it.</div></div>`;
-  const W=chartW,H=200,L=44,R=4,T=12,B=30,max=Math.max(...ds.flatMap(d=>[d.v,d.aim]),1)*1.08,slot=(W-L-R)/ds.length,bw=slot*0.64;
+  const W=chartW,H=200,L=44*chartGrow(),R=4,T=12,B=30,max=Math.max(...ds.flatMap(d=>[d.v,d.aim]),1)*1.08,slot=(W-L-R)/ds.length,bw=slot*0.64;
   const Y=v=>T+(H-T-B)*(1-v/max),step=max>5000?2000:max>2000?1000:500,ticks=[];for(let t=step;t<max;t+=step)ticks.push(t);
   const bar=(i,from,to,cls)=>`<rect class="${cls}" rx="4" x="${L+slot*i+(slot-bw)/2}" y="${Y(to)}" width="${bw}" height="${Y(from)-Y(to)}"/>`;
   const wd=k=>parseD(k).toLocaleDateString('en-US',{weekday:'short'});
@@ -369,7 +369,7 @@ function liftNow(){ // the exercise on screen: the one chosen, else the first wi
 function liftChart(l){ // one dot per cycle, a line per block, and a rule between blocks
   const none=text=>`<div class="card ahead chartcard">${fig(3)}${chartTitle(esc(l.name))}<div class="empty">${tor('asleep')}${text}</div></div>`;
   if(!l.last)return none(`No ticked set of ${esc(l.name)} with reps yet.`);
-  const W=chartW,H=200,L=40,R=58,T=12,B=30;
+  const W=chartW,H=200,L=40*chartGrow(),R=58*chartGrow(),T=12,B=30;
   let total=0; // each block takes a place for every cycle of its program, one block after the other
   const spans=l.s.blocks.map(x=>({...x,pts:x.cycles.filter(c=>c.value!=null)})).filter(x=>x.pts.length).map(x=>{
     const n=Math.max(x.b.program.cycles.length,x.cycles[x.cycles.length-1].c+1),off=total;total+=n;return {...x,off,n}});
@@ -383,7 +383,7 @@ function liftChart(l){ // one dot per cycle, a line per block, and a rule betwee
     const from=X(x.off),to=X(x.off+x.n-1),split=i?(X(x.off-1)+from)/2:0;
     return (i?`<line class="split" x1="${split}" x2="${split}" y1="${T}" y2="${H-B}"/>`:'')
       +`<polyline class="trend" points="${pts.map(p=>p.x+','+p.y).join(' ')}"/>${pts.map(p=>`<circle class="mark" cx="${p.x}" cy="${p.y}" r="4"/>`).join('')}`
-      +`<text x="${from}" y="${H-8}"${total>1?'':' text-anchor="middle"'}>C1</text>`+(to-from<44?'':`<text x="${to}" y="${H-8}" text-anchor="end">C${x.n}</text>`);
+      +`<text x="${from}" y="${H-8}"${total>1?'':' text-anchor="middle"'}>C1</text>`+(to-from<44*chartGrow()?'':`<text x="${to}" y="${H-8}" text-anchor="end">C${x.n}</text>`);
   }).join('');
   charts.liftchart=points;
   const end=points[points.length-1];

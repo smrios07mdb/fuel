@@ -81,6 +81,18 @@ Six sizes, in px: 12, 14, 16, 20, 28, 40.
 
 Fields stay at 16 so the phone does not zoom. Numbers that line up use tabular figures.
 
+### The iPhone's text size
+
+On an iPhone the six sizes follow the phone's own text size, up to 1.2 times and never smaller than above (`page/app.js`, "text size"; the factor is `--grow`). At the phone's usual setting nothing differs. Larger text also changes this:
+
+- A Health card's name breaks between words only. A word too long to sit beside the icon goes under it.
+- A choice, a long value or a full button may take a second line.
+- The rest timer's four buttons stay at 16. So do the numbers inside the drawings and the wordmark.
+- Under 390 wide, the words under the two bars on Today take a second line.
+- Under 360 wide (320): a number or button goes under its name, the rest timer's buttons make two rows, small grids take fewer columns, the units of a weight and of reps go under their fields, and chart words and the days of the week keep their size.
+
+A line height given in px is multiplied by `--grow`. A chart places its words by `chartGrow()`. `test/browser/text-size.spec.mjs` walks every screen at 1.2, at 390, 375 and 320 wide.
+
 ## Shape
 
 - Borders: 2px solid ink.
