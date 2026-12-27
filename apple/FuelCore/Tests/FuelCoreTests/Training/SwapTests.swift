@@ -520,7 +520,7 @@ private func reopenedAfterASwap(_ bench: Bench) throws {
     }
 }
 
-/// The fixture that `test/app.test.mjs` adds to the page, to show the phone puts the set under the new exercise.
+/// The fixture that `test/data.test.mjs` adds to the page, to show the phone puts the set under the new exercise.
 /// `UPDATE_FIXTURES=1 swift test` writes it again.
 @Test func aSetLoggedAfterASwapGoesToThePhoneAsTheFixtureHasIt() throws {
     var pack = try JSONDecoder().decode(Pack.self, from: fixtureData("pack"))
