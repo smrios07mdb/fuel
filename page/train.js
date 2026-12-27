@@ -669,7 +669,7 @@ function vTrain(){
   const others=list.filter(q=>q!==open),next=others.filter(q=>!q.skip&&trRow(q)!==undefined);
   const done=others.filter(q=>!next.includes(q)).map(trDoneLine),g=trGeneralNow(b);
   const gCard=g&&(g.held??(!g.done&&!over));
-  const start=over?null:trNextBlock(b,v); // a day done with no done card: all skipped, or saved on the watch
+  const start=!todo.length||saved?trNextBlock(b,v):null; // no done card here: all skipped, or saved on the watch
   if(g&&over&&!gCard)done.unshift(trGeneralRow(g));
   const main=(over?trDoneCard(b,v,list)+(cy.note?`<div class="card trx"><b>Cycle ${v.c+1} of ${p.cycles.length}${cy.name?', '+esc(cy.name):''}</b><p>${esc(cy.note)}</p></div>`:''):'')
     +(start?trStartHTML(start,!todo.length):'')

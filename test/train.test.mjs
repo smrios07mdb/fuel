@@ -737,3 +737,15 @@ test('after the tap the watch gets the new block’s days, and Today its workout
   setClock(app, '2030-01-16T08:00:00');
   assert.deepEqual(app.json('dayWorkout(today())'), { b: 'made-up-b', c: 0, d: 0 });
 });
+
+test('a set added to a finished last day takes the next block button away until it is ticked', async () => {
+  const app = await withBlocks([PROGRAM_A, PROGRAM_B]);
+  await lastDay(app);
+  const s = app.screen().match(/data-a="trOpenEx" data-s="(\d+)"/)[1];
+  await onExercise(app, +s, 'trAdd');
+  assert.match(app.screen(), /Done, start rest/, 'the added set is to do');
+  assert.equal(offers(app), null);
+  const [, i] = app.screen().match(/data-a="trTick" data-s="\d+" data-i="(\d+)" aria-label="Done, start rest/);
+  await app.tap('trTick', { s, i });
+  assert.equal(offers(app), 'made-up-b');
+});
