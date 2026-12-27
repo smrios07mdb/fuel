@@ -15,6 +15,29 @@ function findByName(list,name,fuzzy){ // exact first; then a single item whose w
   if(fuzzy==='near')return null; // lines with their own macros: never match a shorter generic name inside a branded one
   const b=list.filter(x=>{const n=toks(x.name);return n.every(w=>t.includes(w))});return b.length===1?b[0]:null;
 }
+/* the amount in a pasted line: a number, a fraction (1/2, ½) or both (1 1/2), then its unit and any words after it */
+const FRACTIONS={'¼':'1/4','½':'1/2','¾':'3/4','⅓':'1/3','⅔':'2/3','⅕':'1/5','⅖':'2/5','⅗':'3/5','⅘':'4/5','⅙':'1/6','⅚':'5/6','⅛':'1/8','⅜':'3/8','⅝':'5/8','⅞':'7/8'};
+function readAmount(amt){
+  const s=plainNum(amt).replace(/[¼-¾⅐-⅞]/g,c=>' '+(FRACTIONS[c]||c)+' ').replace(/⁄/g,'/').replace(/\s+/g,' ').trim();
+  const m=s.match(/^(?:(\d+) )?(\d+) ?\/ ?(\d+)/),n=m||s.match(/^\d+(?:[.,]\d+)?/);if(!n)return null;
+  return {v:m?num(m[1]||0)+num(m[2])/num(m[3]):num(n[0]),frac:!!m,u:s.slice(n[0].length).trim().toLowerCase()};
+}
+const WEIGHT='g|gr|grams?|ml|oz|ounces?|kg|kilograms?|lbs?|pounds?';
+/* the grams in one of the unit that u starts with, or 0. A second weight after it (1 lb 2 oz) is not read, so it is no weight */
+function weightOf(u){
+  const m=u.match(new RegExp('^('+WEIGHT+')(?![a-z])(.*)$'));
+  if(!m||new RegExp('^[\\s.,+&/-]*(?:(?:and|plus)\\s+)?\\d[\\d.,/ ]*(?:'+WEIGHT+')(?![a-z])').test(m[2]))return 0;
+  return m[1][0]==='o'?OZ:m[1][0]==='k'?1000:m[1][0]==='l'||m[1][0]==='p'?1000*KG_PER_LB:1;
+}
+/* whether the unit counts the food's own serving: "2 eggs" and "2 large eggs" for a "large egg". x and serving always do */
+const unitWords=t=>String(t).toLowerCase().replace(/^1\s+|\s*[,(].*$/g,'').replace(/^(?:(?:a|an|of|x|×|small|medium|large|big|level|heaped|full)\s+)*/,'').split(/[^a-z0-9%]+/).filter(Boolean);
+const sameWord=(a,b)=>a===b||[[a,b],[b,a]].some(([x,y])=>x===y+'s'||x===y+'es'||x===y.replace(/y$/,'ies'));
+function isServing(u,serving){
+  const times=/^[x×](?![a-z0-9])/.test(u),said=unitWords(times?u.slice(1):u),own=serving?unitWords(serving.label):[];
+  if(times&&!said.length)return true; // 2x
+  return /^(servings?|portions?)$/.test(said[0]||'')&&!/\d/.test(said[1]||'')||own.length>0&&own.every((w,i)=>said[i]&&sameWord(said[i],w));
+}
+const counts=g=>r1(g)>0; // an amount that rounds to 0 g is no amount
 function parseLog(text,base,day=today()){ // base: the day for lines with none. day: what "yesterday" counts from. "today" is always the current day
   const out=[],N='(\\d+(?:[.,]\\d+)?)';let k=base;
   const mac=(s,keys)=>{const m=s.match(new RegExp('(?:^|[\\s,;])(?:'+keys+')\\s*[=:]\\s*'+N,'i'));return m?num(m[1]):null};
@@ -32,13 +55,16 @@ function parseLog(text,base,day=today()){ // base: the day for lines with none. 
     let tail=' '+parts.filter(x=>/[=:]/.test(x)).join(' ');
     const asm=tail.match(/(?:^|\s)(?:as|amount|ate)\s*[=:]\s*(.+)$/i);if(asm)tail=tail.slice(0,asm.index); // as=8 oz chicken, 1 cup rice
     let said=[...parts.filter(x=>!/[=:]/.test(x)),asm?asm[1]:''].map(x=>x.trim()).filter(Boolean).join(', ');
-    const am=plainNum(amt).match(new RegExp('^'+N+'\\s*(.*)$'));let g=0,cnt=0;
-    if(am){const v=num(am[1]),u=am[2].toLowerCase();
-      if(!u||/^(g|gr|grams?|ml)$/.test(u))g=v;else if(/^(oz|ounces?)$/.test(u))g=v*OZ;else if(/^(kg|kilograms?)$/.test(u))g=v*1000;else if(/^(lbs?|pounds?)$/.test(u))g=v*1000*KG_PER_LB;else cnt=v;
-      if(!said&&u&&!/^(g|gr|grams?)$/.test(u)&&!/^x$/.test(u))said=amt}
+    const am=readAmount(amt),bad=!!am&&!(am.v>0&&am.v<Infinity);let g=0,cnt=0,unit='';
+    if(am){const {v,frac,u}=am,w=weightOf(u);
+      if(w)g=v*w;else if(u){cnt=v;unit=u}else if(frac)cnt=v;else g=v; // a number alone is grams, a fraction alone is a count
+      if(!said&&(u?!/^(g|gr|grams?|x)$/.test(u):frac))said=amt}
+    if(bad){g=0;cnt=0}
     it.amt=said.slice(0,300);
     const meal=findByName(S.meals.filter(m=>mealItems(m).length),name,false);
-    if(meal&&!g){it.kind='meal';it.ref=meal;it.scale=cnt||1;const t=mealSum(meal);it.g=0;for(const x of ['kcal','p','c','f'])it[x]=t[x]*it.scale;continue}
+    if(meal&&!g){const scale=am?cnt:1;
+      if(bad||(unit&&!/^([x×]|servings?|portions?|meals?)(?![a-z])(?!\s*\d)/.test(unit))||!mealItems(meal).some(i=>counts(i.g*scale))){it.msg='Cannot read “'+amt.slice(0,40)+'” for a saved meal. Write 1x for all of it, or 0.5x for half.';continue}
+      it.kind='meal';it.ref=meal;it.scale=scale;const t=mealSum(meal);it.g=0;for(const x of ['kcal','p','c','f'])it[x]=t[x]*it.scale;continue}
     const nums=plainNum(tail);
     let kc=mac(nums,'kcal|cal|cals|calories');const pr=mac(nums,'p|pro|protein'),cb=mac(nums,'c|carb|carbs'),ft=mac(nums,'f|fat|fats');
     const given=!(kc===null&&pr===null&&cb===null&&ft===null),P=pr||0,C=cb||0,F=ft||0;if(given&&kc===null)kc=4*P+4*C+9*F;
@@ -46,10 +72,17 @@ function parseLog(text,base,day=today()){ // base: the day for lines with none. 
     const fitG=gg=>given&&!fits(gg)?Math.ceil(Math.max(gg||0,kc/9,(P+C+F)*1.02,1)):gg; // stated macros are the truth: raise the grams to fit them, never drop them
     const f=findByName(S.foods,name,given?'near':true);
     if(f){
-      if(!g&&cnt){if(f.serving)g=cnt*f.serving.g;else{it.msg='Add grams, like 100 g. No serving size is saved.';continue}}
+      const none='Add grams, like 100 g. No serving size is saved.';
+      if(unit&&!isServing(unit,f.serving)){
+        if(!given){it.msg=f.serving?'Cannot read “'+amt.slice(0,40)+'”. Write grams, like 100 g, or 1 serving ('+f.serving.label+').':none;continue}
+        cnt=0; // the line has its own calories, and the unit only said how much it weighed
+      }
+      if(!g&&cnt){if(f.serving)g=cnt*f.serving.g;else{it.msg=none;continue}}
+      const range='Add an amount from 1 to 5000 g.';
+      if(bad&&!given){it.msg=range;continue}
       if(!g)g=lastGrams(f.id)||(f.serving?f.serving.g:0);
       if(given)g=fitG(g);
-      if(g<=0||g>5000){it.msg='Add an amount from 1 to 5000 g.';continue}
+      if(!counts(g)||g>5000){it.msg=range;continue}
       Object.assign(it,mkEntry(f,g),{kind:'food',ref:f,name:f.name,slot:it.slot});
       if(given)Object.assign(it,{kcal:kc,p:P,c:C,f:F,own:true}); // pasted macros win for this entry; the library is untouched
       continue;
@@ -57,7 +90,7 @@ function parseLog(text,base,day=today()){ // base: the day for lines with none. 
     if(!given){it.msg='Not saved yet. Add kcal= p= c= f= to the line.';continue}
     if(!g&&kc>0)g=Math.round(Math.max(kc/1.5,(P+C+F)*1.02)); // no grams given: assume a typical cooked-meal density
     g=fitG(g);
-    if(g<=0||g>5000){it.msg='Add grams from 1 to 5000.';continue}
+    if(!counts(g)||g>5000){it.msg='Add grams from 1 to 5000.';continue}
     Object.assign(it,{kind:'new',g,kcal:kc,p:P,c:C,f:F,name:name.charAt(0).toUpperCase()+name.slice(1)});
   }
   return out;
@@ -65,7 +98,7 @@ function parseLog(text,base,day=today()){ // base: the day for lines with none. 
 function commitLog(items){ // returns {n: entries added, nf: new ingredients}
   let n=0,nf=0,meals=0;const now=Date.now();
   for(const it of items){
-    if(it.kind==='meal'){const at=now-1000*meals++,es=mealItems(it.ref).filter(i=>i.g>0).map(i=>({...mkEntry(food(i.foodId),r1(i.g*it.scale),it.slot,it.ref.name),at}));day(it.k).entries.push(...es);n+=es.length} // a time for each line: two of one meal are two rows
+    if(it.kind==='meal'){const at=now-1000*meals++,es=mealItems(it.ref).map(i=>({...mkEntry(food(i.foodId),r1(i.g*it.scale),it.slot,it.ref.name),at})).filter(e=>e.g>0);day(it.k).entries.push(...es);n+=es.length} // a time for each line: two of one meal are two rows
     else if(it.kind==='food'){const e=mkEntry(it.ref,r1(it.g),it.slot);if(it.amt)e.amt=it.amt;if(it.own)Object.assign(e,{kcal:it.kcal,p:it.p,c:it.c,f:it.f});day(it.k).entries.push(e);n++}
     else if(it.kind==='new'){
       let f=findByName(S.foods,it.name,false);
@@ -136,10 +169,20 @@ function recipeCalc(m){ // m: {items:[{foodId,g}],yield}
   const its=m.items.filter(i=>food(i.foodId)),t=sum(its.map(i=>mkEntry(food(i.foodId),i.g))),raw=its.reduce((a,i)=>a+i.g,0),y=m.yield>0?m.yield:raw,sc=y?100/y:0;
   return {t,raw,y,per:{kcal:t.kcal*sc,p:t.p*sc,c:t.c*sc,f:t.f*sc}};
 }
-function recalcRecipes(){ // an ingredient changed: refresh recipes built from it (past entries keep what they were logged with)
-  for(const f of S.foods){
-    const r=f.recipe;if(!r||!r.items.length||!r.items.every(i=>food(i.foodId)))continue;
-    const c=recipeCalc(r);if(!c.y)continue;f.kcal=r1(c.per.kcal);f.p=r1(c.per.p);f.c=r1(c.per.c);f.f=r1(c.per.f);
+/* food id changed: refresh the recipes built on it, and those built on them. Past entries keep what they were logged with.
+   A recipe with a deleted food keeps its numbers */
+function recalcRecipes(id){
+  const built=[],ids=[id];
+  for(const x of ids)for(const f of S.foods){
+    const r=f.recipe;if(!r||ids.includes(f.id)||!r.items.some(i=>i.foodId===x)||!r.items.every(i=>food(i.foodId)))continue;
+    ids.push(f.id);built.push(f);
+  }
+  // a pass for each is enough in any order. Recipes that use each other stop there
+  for(let pass=0,more=true;more&&pass<built.length;pass++){more=false;
+    for(const f of built){
+      const c=recipeCalc(f.recipe);if(!c.y)continue;
+      for(const x of ['kcal','p','c','f'])if(f[x]!==r1(c.per[x])){f[x]=r1(c.per[x]);more=true}
+    }
   }
 }
 
@@ -409,29 +452,39 @@ function openDays(){
 }
 async function usdaSearch(){
   const p=ctx.pick,q=p.q.trim();if(!q)return;
+  const n=p.search=(p.search||0)+1; // only the newest search is shown, however late an older one answers
   p.msg='Searching…';p.usda=[];$('#plist').innerHTML=pickerList();
   const types=['Foundation','SR Legacy'].concat(S.settings.branded?['Branded']:[]);
   const url='https://api.nal.usda.gov/fdc/v1/foods/search?api_key='+encodeURIComponent(S.settings.usdaKey.trim()||'DEMO_KEY')+'&pageSize=30&query='+encodeURIComponent(q)+'&dataType='+encodeURIComponent(types.join(','));
+  const stop=new AbortController(),limit=setTimeout(()=>stop.abort(),15000);
+  let found=[],msg='Could not reach USDA. Check your connection.'; // whatever each browser calls a failed connection
   try{
-    const r=await fetch(url);
-    if(r.status===429)throw new Error('Rate limit reached. Add your own key in Settings.');
-    if(r.status===403)throw new Error('USDA rejected the API key. Check it in Settings.');
-    if(!r.ok)throw new Error('USDA search failed ('+r.status+'). Try again in a minute.');
-    const j=await r.json();p.usda=(j.foods||[]).map(parseUsda).filter(f=>f.kcal>0||f.p+f.c+f.f>0);
-    p.msg=p.usda.length?'':'No results. Try a shorter name.';
-  }catch(e){p.msg=e.message&&!/fetch/i.test(e.message)?e.message:'Could not reach USDA. Check your connection.'}
+    const r=await fetch(url,{signal:stop.signal});
+    if(r.status===429)msg='Rate limit reached. Add your own key in Settings.';
+    else if(r.status===403)msg='USDA rejected the API key. Check it in Settings.';
+    else if(!r.ok)msg='USDA search failed ('+r.status+'). Try again in a minute.';
+    else{const j=await r.json();found=(j.foods||[]).map(parseUsda).filter(f=>f&&(f.kcal>0||f.p+f.c+f.f>0));msg=found.length?'':'No results. Try a shorter name.'}
+  }catch(e){}
+  clearTimeout(limit);
+  if(p.search!==n)return;
+  p.usda=found;p.msg=msg;
   if(ctx.pick===p&&$('#plist'))$('#plist').innerHTML=pickerList();
 }
-function parseUsda(f){
+function parseUsda(f){ // null: a food whose calories cannot be worked out
   const n={};for(const x of f.foodNutrients||[])if(x.nutrientId!=null&&n[x.nutrientId]==null)n[x.nutrientId]=x.value;
-  const p=n[1003]||0,c=n[1005]||0,fat=n[1004]||0;
-  const kcal=n[1008]??n[2047]??n[2048]??(4*p+4*c+9*fat);
+  const p=n[1003],c=n[1005],fat=n[1004]??n[1085]; // the newer oils carry their fat as 1085
+  let kcal=n[1008]??n[2047]??n[2048];
+  if(kcal==null){
+    // a missing number is not a zero. An oil sends its fat alone, and at 90 g in 100 little else can fit
+    if((p==null||c==null||fat==null)&&!(fat>=90))return null;
+    kcal=4*(p||0)+4*(c||0)+9*fat;
+  }
   const title=s=>s.charAt(0)+s.slice(1).toLowerCase();
   let name=f.description||'Food';if(name===name.toUpperCase())name=title(name);
   if(f.brandName||f.brandOwner)name+=' ('+(f.brandName||f.brandOwner)+')';
   const u=String(f.servingSizeUnit||'').toLowerCase();
   const serving=f.servingSize&&(u==='g'||u==='grm')?{label:'serving',g:f.servingSize}:null;
-  return {name,kcal:r1(kcal),p:r1(p),c:r1(c),f:r1(fat),serving,src:'usda',fdcId:f.fdcId};
+  return {name,kcal:r1(kcal),p:r1(p||0),c:r1(c||0),f:r1(fat||0),serving,src:'usda',fdcId:f.fdcId};
 }
 function saveUsda(u){
   let f=S.foods.find(x=>x.fdcId&&x.fdcId===u.fdcId);
@@ -594,7 +647,7 @@ Object.assign(A,{
   gen(){ui.gen=!ui.gen;ui.q='';render()},
   genAll(){ui.tab='foods';ui.fv='saved';ui.seg='foods';ui.gen=true;ui.q='';window.scrollTo(0,0);render()},
   quickFood(d){const f=food(d.id);addNow(f.name,[quickEntry(f,ctx.pick.slot)])},
-  quickMeal(d){const m=S.meals.find(x=>x.id===d.id),es=mealItems(m).filter(i=>i.g>0).map(i=>mkEntry(food(i.foodId),i.g,ctx.pick.slot,m.name));if(es.length)addNow(m.name,es)},
+  quickMeal(d){const m=S.meals.find(x=>x.id===d.id),es=mealItems(m).filter(i=>counts(i.g)).map(i=>mkEntry(food(i.foodId),i.g,ctx.pick.slot,m.name));if(es.length)addNow(m.name,es)},
   copySlot(d){const es=entries(d.k).filter(e=>e.slot===d.slot);if(!es.length)return;const msg=savedMsg(ui.date,d.slot+' copied from '+shortDate(d.k));if(sheetOpen())closeSheet();undoable(msg,()=>day(ui.date).entries.push(...cloneAll(es)))},
   days(){openDays()},
   daySave(){const es=entries(ctx.daysFrom);if(!es.length)return;const name=$('#dn').value.trim()||'Usual day '+(S.days.length+1);S.days.push({id:uid(),name,entries:es.map(e=>({slot:e.slot,foodId:e.foodId,name:e.name,g:e.g,kcal:e.kcal,p:e.p,c:e.c,f:e.f,group:e.group||'',...(e.amt?{amt:e.amt}:{}),...(e.at?{at:e.at}:{})}))});save();openDays();done('Saved '+name)},
@@ -611,16 +664,18 @@ Object.assign(A,{
   pickMeal(d){openMealLog(S.meals.find(m=>m.id===d.id))},
   aunit(d){const a=ctx.amt;a.unit=d.u;a.val=d.u==='srv'?1:d.u==='oz'?4:100;$('#amt').value=a.val;document.querySelectorAll('#aunits button').forEach(b=>{const on=b.dataset.u===a.unit;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});$('#alab').innerHTML=amtLabel();$('#aout').innerHTML=amtOut()},
   amtOk(){
-    const g=amtGrams();if(g<=0)return toast('Enter an amount above 0.');const p=ctx.pick,f=ctx.amt.food;
+    const g=amtGrams();if(!counts(g))return toast('Enter at least 0.1 g.');const p=ctx.pick,f=ctx.amt.food;
     if(p.mode==='meal'){ctx.meal.items.push({foodId:f.id,g:r1(g)});drawMeal();return}
     const a=ctx.amt,e=fromLast(f,r1(g),p.slot),v=num(a.val);
     if(a.unit==='oz')e.amt=r1(v)+' oz';else if(a.unit==='srv')e.amt=r1(v)+' '+f.serving.label+(v===1||/s$/.test(f.serving.label)?'':'s');
     const msg=savedMsg(ui.date,'Added to '+p.slot);closeSheet();undoable(msg,()=>day(ui.date).entries.push(e));
   },
   mlScale(d){ctx.ml.items.forEach(i=>i.g=r1(i.base*+d.n));drawMealLog()},
-  mlOk(){const l=ctx.ml,es=l.items.filter(i=>i.g>0).map(i=>mkEntry(food(i.foodId),i.g,ctx.pick.slot,l.meal.name));if(!es.length)return toast('Enter grams above 0 for one food.');const msg=savedMsg(ui.date,l.meal.name+' added');closeSheet();undoable(msg,()=>day(ui.date).entries.push(...es))},
+  mlOk(){const l=ctx.ml,es=l.items.filter(i=>counts(i.g)).map(i=>mkEntry(food(i.foodId),i.g,ctx.pick.slot,l.meal.name));if(!es.length)return toast('Enter grams above 0 for one food.');const msg=savedMsg(ui.date,l.meal.name+' added');closeSheet();undoable(msg,()=>day(ui.date).entries.push(...es))},
   editEntry(d){openEntry(d.id)},
-  entryOk(){const e=ctx.entry,g=num($('#eg').value);if(g<=0)return toast('Enter grams above 0.');const back=keep(),k=g/e.g;delete e.from;e.kcal*=k;e.p*=k;e.c*=k;e.f*=k;e.g=g;e.slot=$('#es').value;const a=$('#ea').value.trim().slice(0,300);if(a)e.amt=a;else delete e.amt;save();closeSheet();render();done('Entry saved',back)},
+  entryOk(){const e=ctx.entry,g=num($('#eg').value);if(!counts(g))return toast('Enter at least 0.1 g.');
+    const own=e.g>0?null:food(e.foodId);if(!(e.g>0)&&!own)return toast('This food was deleted. Delete this row and log it again.'); // a row of 0 g has nothing to scale
+    const back=keep();delete e.from;for(const x of ['kcal','p','c','f'])e[x]=own?own[x]*g/100:e[x]*(g/e.g);e.g=g;e.slot=$('#es').value;const a=$('#ea').value.trim().slice(0,300);if(a)e.amt=a;else delete e.amt;save();closeSheet();render();done('Entry saved',back)},
   entryDel(){const d=day(ctx.entryDay),old=d.entries,e=ctx.entry;d.entries=old.filter(x=>x.id!==e.id);save();closeSheet();render();done(e.name+' deleted',()=>{d.entries=old;save();render()})},
   complete(){const d=day(ui.date);if(!d.complete&&!d.entries.length)return toast('Log a food first, then mark the day complete.');d.complete=!d.complete;save();render();done(d.complete?'Day complete. It now counts toward calibration':'Day reopened')},
   copyPrev(){
@@ -654,9 +709,9 @@ Object.assign(A,{
     let f=ctx.food.id&&food(ctx.food.id);
     const newNums=f&&['kcal','p','c','f'].some(x=>Math.round(f[x]*1000/100)/10!==v[x]); // against what the sheet showed, rounded as sc rounds it
     if(!v.kcal&&(v.p||v.c||v.f))v.kcal=r0(4*v.p+4*v.c+9*v.f);
-    const sl=$('#fsl').value.trim(),sg=num($('#fsg').value);v.serving=sl&&sg>0?{label:sl,g:sg}:null;
+    const sl=$('#fsl').value.trim(),sg=num($('#fsg').value);v.serving=sl&&counts(sg)?{label:sl,g:sg}:null;
     const back=f?keep():null;let fixed=0;
-    if(f){const renamed=f.name!==name,past=$('#fpast').value==='1';Object.assign(f,newNums?v:{name,serving:v.serving});if(isEst(f))f.src='label';if((renamed||newNums)&&past)fixed=relog(f,!newNums);if(newNums)recalcRecipes()}
+    if(f){const renamed=f.name!==name,past=$('#fpast').value==='1';Object.assign(f,newNums?v:{name,serving:v.serving});if(isEst(f))f.src='label';if((renamed||newNums)&&past)fixed=relog(f,!newNums);if(newNums)recalcRecipes(f.id)}
     else{f=Object.assign({id:uid(),src:'manual'},v);S.foods.push(f)}
     save();if(ctx.food.ret==='pick')openAmount(f);else{closeSheet();render();if(back)done('Ingredient saved'+(fixed?' · updated '+fixed+' past entr'+(fixed>1?'ies':'y'):''),back)}
   },
@@ -665,17 +720,20 @@ Object.assign(A,{
   newRecipe(){ctx.pick=null;openRecipe(null)},
   recipeOk(){
     syncMeal();const m=ctx.meal;m.name=m.name.trim();if(!m.name)return toast('Type a recipe name, then tap Save recipe.');
-    m.items=m.items.filter(i=>i.g>0);if(!m.items.length)return toast('Add an ingredient with grams, then save.');
+    m.items=m.items.filter(i=>counts(i.g));if(!m.items.length)return toast('Add an ingredient with grams, then save.');
     const r=recipeCalc(m);if(r.per.kcal>900||r.per.p+r.per.c+r.per.f>102)return toast('Cooked weight is too low. Weigh the batch again and enter grams.');
     const v={name:m.name,kcal:r1(r.per.kcal),p:r1(r.per.p),c:r1(r.per.c),f:r1(r.per.f),serving:m.portions>0?{label:'portion',g:r1(r.y/m.portions)}:null,src:'recipe',
       recipe:{items:m.items.map(i=>({foodId:i.foodId,g:i.g})),yield:m.yield>0?m.yield:0,portions:m.portions>0?m.portions:0}};
-    const back=keep(),f=m.id&&food(m.id);if(f)Object.assign(f,v);else S.foods.push(Object.assign({id:uid()},v));
+    const back=keep(),f=m.id&&food(m.id);
+    // one that lost a deleted food in this save keeps that to itself: what a delete does to other recipes is not decided
+    const lost=f&&f.recipe&&!f.recipe.items.every(i=>food(i.foodId));
+    if(f){Object.assign(f,v);if(!lost)recalcRecipes(f.id)}else S.foods.push(Object.assign({id:uid()},v));
     save();ctx.meal=null;closeSheet();ui.seg='foods';render();done('Recipe saved · '+fmt(v.kcal)+' kcal per 100 g',back);
   },
   recipeDel(){const id=ctx.meal.id,n=ctx.meal.name;ctx.meal=null;closeSheet();undoable(n+' deleted',()=>S.foods=S.foods.filter(f=>f.id!==id))},
   fitAdd(d){
     const slot=d.slot||slotNow();
-    if(d.m){const m=S.meals.find(x=>x.id===d.m),es=mealItems(m).filter(i=>i.g>0).map(i=>mkEntry(food(i.foodId),r1(i.g*+d.s),slot,m.name));return undoable(m.name+' added to '+slot,()=>day(ui.date).entries.push(...es))}
+    if(d.m){const m=S.meals.find(x=>x.id===d.m),es=mealItems(m).map(i=>mkEntry(food(i.foodId),r1(i.g*+d.s),slot,m.name)).filter(e=>e.g>0);return undoable(m.name+' added to '+slot,()=>day(ui.date).entries.push(...es))}
     const f=food(d.f);undoable(f.name+' added to '+slot,()=>day(ui.date).entries.push(fromLast(f,+d.g,slot)));
   },
   fitOpen(d){
@@ -687,7 +745,7 @@ Object.assign(A,{
   mealRm(d){syncMeal();const m=ctx.meal,[gone]=m.items.splice(+d.i,1);drawMeal();toast(food(gone.foodId).name+' removed',()=>{syncMeal();m.items.splice(+d.i,0,gone);drawMeal()})},
   mealOk(){
     syncMeal();const m=ctx.meal;m.name=m.name.trim();if(!m.name)return toast('Type a meal name, then tap Save meal.');
-    m.items=m.items.filter(i=>i.g>0);if(!m.items.length)return toast('Add an ingredient with grams, then save.');
+    m.items=m.items.filter(i=>counts(i.g));if(!m.items.length)return toast('Add an ingredient with grams, then save.');
     const back=keep();if(m.id)Object.assign(S.meals.find(x=>x.id===m.id),m);else S.meals.push({...m,id:uid()});
     save();ctx.meal=null;closeSheet();ui.seg='meals';render();done('Meal saved',back);
   },
