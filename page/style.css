@@ -25,9 +25,10 @@
   --field:48px;--row:56px;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-/* never seen: the iPhone's text size is read from it (page/app.js, "text size"). Its body style is 17px when the
-   phone is at its usual size */
-#textsize{position:fixed;top:0;left:0;visibility:hidden;pointer-events:none;font-size:17px;width:1em;height:1em}
+/* never seen, being empty: the iPhone's text size is read from it (page/app.js, "text size"). Its body style is 17px
+   when the phone is at its usual size. Not visibility:hidden: WebKit may then draw no new frame when it changes, and
+   the change waits */
+#textsize{position:fixed;top:0;left:0;pointer-events:none;font-size:17px;width:1em;height:1em}
 @supports (font:-apple-system-body){#textsize{font:-apple-system-body}}
 html,body{margin:0;background:var(--page);color:var(--ink);font-family:var(--sans);font-size:var(--f-text);-webkit-text-size-adjust:100%}
 body{min-height:100vh;min-height:100dvh;overscroll-behavior-y:none;font-synthesis:none}
