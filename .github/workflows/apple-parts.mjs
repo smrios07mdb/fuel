@@ -57,7 +57,7 @@ const RULES = [
 // Apple Health, undo and the watch.
 const DATA_FILE = 'page/data.js';
 // And these parts of the others. Each starts with its name in a comment.
-const DATA = ['snapshots', 'file checks', 'programs', 'replace', 'the backup file', 'the daily copy in iCloud Drive', 'old data'];
+const DATA = ['train', 'warm-ups', 'snapshots', 'file checks', 'programs', 'replace', 'the backup file', 'the daily copy in iCloud Drive', 'old data'];
 // And each line anywhere that calls the iPhone app, or reads or writes what is stored.
 const TOUCHES = /window\.fuel|localStorage|\bstore\(\)|\bDATA_VERSION\b|\bLS\b/;
 const sections = (page) => new Map([...page.values()].flatMap((text) => text.split(/^\/\* -{10} /m).slice(1)
