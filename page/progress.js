@@ -1,0 +1,532 @@
+'use strict';
+/* Progress: the week, the charts, weight, food, energy, sets per muscle and training progress. */
+
+/* ---------- goal weight, week summary ---------- */
+/* goal weight: projected date from the 28-day weight trend and from the plan */
+const longDate=k=>parseD(k).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+function goalInfo(){
+  const T=S.targets,td=tdee(),lw=latestWeight(),avg=avgW(today()),cur=avg!==null?avg:(lw?lw.kg:null),g=GOALS.find(x=>x[0]===T.goal);
+  const o={goal:T.goalKg||0,cur,isAvg:avg!==null,rate:td.kgPerDay,plan:g&&g[2]!==null?g[2]/KCAL_PER_KG:null,pct:null};
+  if(cur&&o.rate!==null)o.pct=-o.rate*7/cur*100;
+  const eta=r=>{
+    if(!o.goal||cur===null||r===null)return null;const rem=o.goal-cur;
+    if(Math.abs(rem)<0.25)return {done:true};
+    if(Math.abs(r)<0.004||Math.sign(r)!==Math.sign(rem))return {away:true};
+    const days=Math.ceil(rem/r);return days>730?{far:true}:{days,date:addDays(today(),days)};
+  };
+  o.trendEta=eta(o.rate);o.planEta=eta(o.plan);return o;
+}
+const etaText=e=>!e?'—':e.done?'At goal':e.away?'Not heading there':e.far?'Over 2 years':longDate(e.date)+' · '+(e.days<14?plural(e.days,'day'):plural(Math.round(e.days/7),'week'));
+
+/* week summary as plain text, for pasting into Claude */
+function weekText(start){
+  const s=weekStats(start),T=S.targets,td=s.td,u=wUnit(),dp=u==='lb'?1:2,f=td.calibrated?td.factor:1;
+  const pace=kg=>kg===null?'n/a':signed(toDisp(kg),dp)+' '+u+'/wk',pl=(n,w)=>n+' '+w+(n===1?'':'s');
+  const gname=(GOALS.find(x=>x[0]===T.goal)||[])[1]||'Custom',a=avgW(s.end),b=avgW(addDays(start,-1)),gi=goalInfo(),L=[];
+  L.push('mTOR week summary: '+longDate(start)+' to '+longDate(s.all[6])+' ('+s.days.length+' of 7 days elapsed)');
+  L.push('Goal: '+gname+' · target '+fmt(T.kcal)+' kcal, P '+r0(T.p)+' / C '+r0(T.c)+' / F '+r0(T.f)+' g'+(T.trainOn?' · training days '+fmt(trainKcal())+' kcal, C '+r0(trainCarbs())+' g':'')+' · estimated TDEE '+(td.best?fmt(td.best)+' ('+td.source+')':'n/a'));
+  L.push('Intake: '+(s.intake!==null?'avg '+fmt(s.intake)+' kcal on '+pl(s.comp.length,'complete day')+', '+signedK(s.intake-s.target)+' vs target · protein avg '+r0(s.protein)+' g':'no complete days'));
+  if(s.intakeAll!==null)L.push('All logged days incl. open: avg '+fmt(s.intakeAll)+' kcal over '+pl(s.logged.length,'day'));
+  L.push('Burn: '+(s.burn!==null?'avg '+fmt(s.burn)+' kcal/day over '+pl(s.burnDays,'day')+', Apple Health'+(td.calibrated?' × '+td.factor.toFixed(2)+' correction':', uncalibrated'):'no data'));
+  L.push('Weight: '+(a!==null?'7-day avg '+r1(toDisp(a))+' '+u+(b!==null?', '+r1(toDisp(b))+' '+u+' at the end of the prior week':''):'not enough weigh-ins for an average')+' · '+pl(s.weighIns,'weigh-in')+' this week');
+  if(Object.keys(blocks()).length)L.push('Training: '+pl(s.train.workouts,'workout')+(s.train.planned?' of '+s.train.planned+' planned':'')+' · '+pl(s.train.total,'set'));
+  L.push('Pace: plan '+pace(s.planKg)+' · implied by intake − burn '+pace(s.expKg)+(s.expKg!==null?' ('+s.bothN+' d)':'')+' · scale '+pace(s.actKg));
+  if(s.bf!==null){const cs=compSplit(WINDOW);L.push('Body composition (scale): body fat 7-day avg '+r1(s.bf)+'%'+(s.bfPrev!==null?' ('+signed(s.bf-s.bfPrev,1)+' pts vs prior week)':'')+(s.fk!==null?' · fat mass '+r1(toDisp(s.fk))+' '+u:'')+(s.lk!==null?' · lean '+r1(toDisp(s.lk))+' '+u:'')+(cs.fat!==null?' · last '+WINDOW+' d trend: fat '+signed(toDisp(cs.fat),dp)+' '+u+', lean '+(cs.lean!==null?signed(toDisp(cs.lean),dp)+' '+u:'n/a'):''))}
+  if(gi.goal&&gi.cur!==null)L.push('Goal weight: '+r1(toDisp(gi.goal))+' '+u+', '+signed(toDisp(gi.goal-gi.cur),1)+' '+u+' to go · at 28-day trend ('+pace(gi.rate===null?null:gi.rate*7)+'): '+etaText(gi.trendEta)+' · at plan pace: '+etaText(gi.planEta));
+  L.push('Calibration: '+td.complete+' complete days with burn in the last '+WINDOW+' ('+MIN_COMPLETE+' needed) · '+(td.calibrated?'correction × '+td.factor.toFixed(2):'correction pending'));
+  L.push('','Days:');
+  const by={};let tot=0;
+  for(const k of s.days){
+    const es=entries(k),t=sum(es),h=healthTotal(k),w=S.weights[k];
+    for(const e of es){by[e.name]=(by[e.name]||0)+e.kcal;tot+=e.kcal}
+    L.push(parseD(k).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})+': '+(es.length?fmt(t.kcal)+' kcal · P '+r0(t.p)+' C '+r0(t.c)+' F '+r0(t.f):'nothing logged')+(T.trainOn?' · target '+fmt(targetsOn(k).kcal)+' kcal'+(isTraining(k)?', training day':', rest day'):'')+' · burn '+(h?fmt(h*f):'n/a')+(w!=null?' · '+r1(toDisp(w))+' '+u:'')+(bodyFat(k)!=null?' · '+r1(bodyFat(k))+'% fat':'')+(s.train.sets[k]?' · '+pl(s.train.sets[k],'set'):'')+' · '+(isComplete(k)?'complete':es.length?'open':'empty'));
+  }
+  const top=Object.keys(by).sort((x,y)=>by[y]-by[x]).slice(0,5);
+  if(top.length)L.push('','Top foods by kcal: '+top.map(n=>n+' '+fmt(by[n])+' ('+r0(by[n]/tot*100)+'%)').join(', '));
+  return L.join('\n');
+}
+
+/* ---------- weight and food ---------- */
+const METRICS={ // [label, value per day in display units, unit label, decimals]
+  weight:['Weight',k=>S.weights[k]!=null?toDisp(S.weights[k]):null,()=>wUnit(),1],
+  fat:['Body fat',bodyFat,()=>'%',1],
+  lean:['Lean',k=>{const v=leanKg(k);return v!=null?toDisp(v):null},()=>wUnit(),1],
+  fatkg:['Fat mass',k=>{const v=fatKg(k);return v!=null?toDisp(v):null},()=>wUnit(),1]};
+function weightSeries(m){
+  const M=METRICS[m||'weight'],ks=[...new Set(Object.keys(S.weights).concat(Object.keys(S.body)))].sort();const from=ui.range?addDays(today(),-ui.range+1):'0';
+  const all=ks.map(k=>({k,v:M[1](k)})).filter(p=>p.v!=null);
+  for(const p of all){const w=all.filter(o=>o.k<=p.k&&o.k>addDays(p.k,-7));p.avg=mean(w.map(o=>o.v))}
+  return all.filter(p=>p.k>=from);
+}
+/* food: the 7 days before today, which is still being eaten. On target is within 10% of that day's kcal */
+const FOOD_DAYS=7,FOOD_MIN=3,ON_TARGET=0.1;
+function foodWeek(){
+  const ds=[];for(let i=FOOD_DAYS;i>=1;i--){const k=addDays(today(),-i);ds.push({k,v:r0(dayKcal(k)),aim:r0(targetsOn(k).kcal),logged:entries(k).length>0,done:isComplete(k)})}
+  const logged=ds.filter(d=>d.logged),hit=logged.filter(d=>Math.abs(d.v-d.aim)<=d.aim*ON_TARGET).length;
+  const title=logged.length<FOOD_MIN?'Food':`Food was on target ${hit} of ${logged.length<FOOD_DAYS?logged.length+' logged days':'the last '+FOOD_DAYS+' days'}`;
+  return {ds,logged:logged.length,title};
+}
+function foodChart(){
+  const {ds,logged,title}=foodWeek();
+  if(!logged)return `<div class="card ahead chartcard">${fig(2)}${chartTitle(title)}<div class="empty">${tor('asleep')}A day’s food shows here from the day after you log it.</div></div>`;
+  const W=chartW,H=200,L=44,R=4,T=12,B=30,max=Math.max(...ds.flatMap(d=>[d.v,d.aim]),1)*1.08,slot=(W-L-R)/ds.length,bw=slot*0.64;
+  const Y=v=>T+(H-T-B)*(1-v/max),step=max>5000?2000:max>2000?1000:500,ticks=[];for(let t=step;t<max;t+=step)ticks.push(t);
+  const bar=(i,from,to,cls)=>`<rect class="${cls}" rx="4" x="${L+slot*i+(slot-bw)/2}" y="${Y(to)}" width="${bw}" height="${Y(from)-Y(to)}"/>`;
+  const wd=k=>parseD(k).toLocaleDateString('en-US',{weekday:'short'});
+  charts.foodchart=ds.map((d,i)=>({x:L+slot*(i+0.5),y:Y(d.v),tip:`${wd(d.k)}, ${shortDate(d.k)} · ${d.logged?fmt(d.v)+' kcal':'nothing logged'}<br><span>target ${fmt(d.aim)}${d.logged&&!d.done?' · open':''}</span>`}));
+  return `<div class="card chartcard">${fig(2)}${chartTitle(title)}<div class="chart" id="foodchart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${title}">
+  ${chartGrid(L,W-R,T,H-B)}${ticks.map(t=>`<text x="${L-4}" y="${Y(t)+4}" text-anchor="end">${fmt(t)}</text>`).join('')}
+  ${ds.map((d,i)=>(d.v?bar(i,0,Math.min(d.v,d.aim),d.done?'done':'open'):'')+(d.v>d.aim?bar(i,d.aim,d.v,'past'):'')).join('')}
+  <line class="base" x1="${L}" x2="${W-R}" y1="${H-B}" y2="${H-B}"/>
+  ${ds.map((d,i)=>`<line class="target" x1="${L+slot*i}" x2="${L+slot*(i+1)}" y1="${Y(d.aim)}" y2="${Y(d.aim)}"/><text x="${L+slot*(i+0.5)}" y="${H-8}" text-anchor="middle">${wd(d.k)}</text>`).join('')}
+  <line class="cross" y1="${T}" y2="${H-B}" style="display:none"/>
+  <circle class="mark crossdot" r="5" style="display:none"/>
+  </svg><div class="tip"></div></div>
+  <p class="note under">Bars: kcal a day, lime complete, yellow open, coral over. Dashed line: target; on target is within 10%.</p></div>`;
+}
+
+/* ---------- progress ---------- */
+/* One page (docs/today-health.md, "Progress"): this week, sets per muscle, then a line each for the last 28 days.
+   ui.pg is the screen opened from it: the muscles, or one of the full charts. null: the page itself */
+const FULL_DAY=0.9; // a day's food is full from this part of its target, the line Today draws for "kcal are short"
+const weekday=k=>parseD(k).toLocaleDateString('en-US',{weekday:'short'});
+const lastDays=n=>Array.from({length:n},(_,i)=>addDays(today(),i-n+1)); // the n days that end today, oldest first
+function weekDishes(){
+  const t=today(),days=Array.from({length:7},(_,i)=>{
+    const k=addDays(monday(t),i),aim=r0(targetsOn(k).kcal),v=k>t?0:r0(dayKcal(k));
+    return {k,aim,v,ahead:k>t,full:aim>0&&v>=aim*FULL_DAY};
+  });
+  const counted=days.filter(d=>d.k<t||d.k===t&&d.full),full=counted.filter(d=>d.full).length;
+  const title=counted.length?`${full} full ${full===1?'day':'days'} out of ${counted.length}`:'No full day yet';
+  const said=days.map(d=>`${weekday(d.k)} ${d.ahead?'to come':`${fmt(d.v)} of ${fmt(d.aim)} kcal`}`).join(', ');
+  const dish=d=>{const part=d.full?100:d.aim?r0(clamp(d.v/d.aim*100,0,100)):0;
+    return `<span><span class="dish${d.ahead?' no':''}">${part?`<i style="height:${part}%"></i>`:''}</span>${weekday(d.k)}</span>`};
+  return `<div class="pweek"><h2>This week</h2><button class="card pad weekcard" data-a="pgOpen" data-p="week" aria-label="${title}. ${said}. Open the week day by day">
+    <span class="hd"><b class="ctitle">${title}</b>${CHEV}</span>
+    <span class="dishes">${days.map(dish).join('')}</span></button></div>`;
+}
+/* the muscles a ticked set counts for, and by how much: the exercise's volume, else 1 for each of its muscles. A swapped
+   exercise without volume counts as the programmed one. A set brought over with no place in the program has no slot */
+function muscleShares(b,x,unfit){
+  const ex=b.program.exercises,of=id=>hasKey(ex,id)?ex[id]:null,done=of(x.exercise);
+  const cy=!unfit&&b.program.cycles[x.cycle],day=cy&&b.program.plans[cy.plan][x.day],slot=day&&day.slots[x.slot];
+  const from=done&&done.volume?done:slot&&of(slot.exercise)||done;
+  return !from?[]:from.volume?Object.entries(from.volume):[...new Set(from.muscles||[])].map(m=>[m,1]);
+}
+/* this week's ticked sets for each muscle against the current block's aim. null: the program does not say enough */
+function muscleSets(){
+  const cur=blocks()[S.training&&S.training.current],v=cur&&cur.program.volume;
+  if(!v||!v.low)return null;
+  const all=Object.values(cur.program.exercises).flatMap(e=>e.volume?Object.keys(e.volume):e.muscles||[]);
+  const names=[...new Set(v.muscles&&v.muscles.length?v.muscles:all)];
+  if(!all.length||!names.length)return null;
+  const from=monday(today()),to=addDays(from,6),sets=new Map(),last=new Map();
+  for(const w of trRuns()){
+    if(w.date>to)continue;
+    for(const{x,unfit}of w.sets)for(const[m,n]of muscleShares(w.b,x,unfit)){
+      if(w.date>=from)sets.set(m,(sets.get(m)||0)+n);
+      if(!last.has(m)||w.date>last.get(m))last.set(m,w.date);
+    }
+  }
+  const low=v.low,high=v.high>=low?v.high:null; // the file's target is a goal inside the aim, not its top
+  const rows=names.map(name=>{
+    const n=r2(sets.get(name)||0),d=last.get(name),state=n<low?'Short':high&&n>high?'High':'On target';
+    return {name,n,state,off:state==='Short'?`Short by ${r2(low-n)}. `:state==='High'?`${r2(n-high)} over. `:'',
+      when:d?`Last trained ${d>=from?weekday(d):shortDate(d)}.`:'Not trained yet.'};
+  });
+  return {rows,low,high,max:Math.max(20,(high||low)*1.25,...rows.map(m=>m.n)),short:rows.filter(m=>m.state==='Short').length};
+}
+const MUSCLE_TONE={Short:'sun','On target':'lime',High:'coral'};
+function muscleRow(m,q,full){
+  const at=v=>r1(clamp(v/q.max*100,0,100)),tone=MUSCLE_TONE[m.state];
+  return `<div class="mus"><div class="mhead"><p><b>${esc(m.name)}</b>&ensp;${m.n} ${m.n===1?'set':'sets'}, aim ${q.high?`${q.low} to ${q.high}`:`${q.low} or more`}</p>${m.state==='Short'?full?'':'<span class="sr">Short</span>':`<span class="chip ${tone}">${m.state}</span>`}</div>
+    <div class="mbar" aria-hidden="true"><b style="left:${at(q.low)}%;width:${r1(at(q.high||q.max)-at(q.low))}%"></b>${m.n?`<i class="${tone}" style="width:calc(${at(m.n)}% + 2px)"></i>`:''}</div>${full?`<p class="mu">${m.off}${m.when}</p>`:''}</div>`;
+}
+function muscleCard(){
+  const q=muscleSets();if(!q)return '';
+  const n=q.rows.length,title=q.short?`${q.short} ${q.short===1?'muscle is':'muscles are'} short`:'No muscle is short';
+  return `<div id="muscles"><h2>Sets per muscle</h2><div class="card pad muscard"><h3 class="ctitle">${title}</h3><p class="mu">Sets this week.</p>${
+    q.rows.slice(0,3).map(m=>muscleRow(m,q)).join('')}<button class="row" data-a="pgOpen" data-p="muscles"><span class="nm">${n>1?`All ${n} muscles`:'All muscles'}</span>${CHEV}</button></div></div>`;
+}
+/* the lines of the last 28 days: each its name with the figure, what changed, and the points of its small line */
+function weightLine(){
+  const all=Object.keys(S.weights).sort(),days=lastDays(28),u=wUnit();
+  const pts=all.filter(k=>k>=days[0]&&k<=today()).map(k=>mean(all.filter(o=>o<=k&&o>addDays(k,-7)).map(o=>toDisp(S.weights[o]))));
+  if(!pts.length)return {name:'Weight',says:all.length?'No weigh-ins in 28 days':'No weigh-ins yet'};
+  const now=r1(pts[pts.length-1]),d=r1(now-r1(pts[0]));
+  return {name:`Weight ${now} ${u}`,says:pts.length<2?'1 weigh-in in 28 days':d?`${d<0?'Down':'Up'} ${Math.abs(d)} ${u}`:'Level',pts};
+}
+function foodLine(){ // complete days only, one point for each 7 of the 28
+  const days=lastDays(28),weeks=[0,7,14,21].map(i=>days.slice(i,i+7).filter(isComplete)).filter(w=>w.length),done=weeks.flat();
+  if(!done.length)return {name:'Food',says:'No complete days in 28 days'};
+  const ate=mean(done.map(dayKcal)),aim=mean(done.map(k=>targetsOn(k).kcal));
+  const how=Math.abs(ate-aim)<=aim*ON_TARGET?'on':ate>aim?'over':'under';
+  return {name:`Food ${fmt(ate)} kcal`,says:`A day, ${how} target`,pts:weeks.map(w=>mean(w.map(dayKcal)))};
+}
+/* ATP comes from the 6-month view, a mean for each 7 days: the last four against the four before. null: no readings here */
+const hasScores=()=>hasToday()&&healthOn()&&!!window.fuelHealth.bodyWeek;
+function scoreLine(){
+  if(!hasScores())return null;
+  const r=bodyWeeks.half;
+  if(!r)return {name:SCORE,says:'Reading…'};
+  if(!r.ok){const got=bodyRead();return {name:SCORE,says:got.nothing?'No Health data found':got.updating?'Updating your readings':'Could not be worked out'}}
+  const of=list=>list.map(m=>m.ready).filter(v=>v!=null),pts=of(r.marks.slice(-4)),was=of(r.marks.slice(-8,-4));
+  if(!pts.length)return {name:SCORE,says:`No ${SCORE} in 28 days`};
+  const now=r0(mean(pts)),d=was.length?now-r0(mean(was)):null;
+  return {name:`${SCORE} ${now}%`,says:d===null?'No month before to compare':d?`${Math.abs(d)} ${d>0?'above':'below'} last month`:'Same as last month',pts};
+}
+function liftLine(){ // the lift on the training chart, else the first with a set in the 28 days: its heaviest load by workout
+  const from=lastDays(28)[0],runs=trRuns().filter(w=>w.date>=from&&w.date<=today()).sort((a,z)=>a.date.localeCompare(z.date));
+  const of=id=>runs.map(w=>w.sets.filter(s=>!s.unfit&&s.x.exercise===id&&s.x.reps>0).map(s=>s.x)).filter(l=>l.length);
+  const names=liftNames(),id=[ui.lift,...names.keys()].find(x=>names.has(x)&&of(x).length);
+  if(!id)return {name:'Lifts',says:Object.values(blocks()).some(b=>ticked(b).length)?'No sets in 28 days':'No sets yet'};
+  const workouts=of(id),reps=!workouts.flat().some(x=>x.weight>0),amount=v=>reps?plural(v,'rep'):`${r2(v)} ${wUnit()}`;
+  const pts=workouts.map(l=>Math.max(...l.map(x=>reps?x.reps:x.weight>0?r2(toDisp(x.weight)):0))).filter(v=>v>0);
+  const now=pts[pts.length-1],d=r2(now-pts[0]);
+  return {id,name:`${esc(names.get(id))} ${amount(now)}`,says:pts.length<2?'1 workout in 28 days':d?`${d<0?'Down':'Up'} ${amount(Math.abs(d))}`:'Level',pts};
+}
+function spark(pts,tone){
+  if(!pts||pts.length<2)return '<span class="spark"></span>';
+  const lo=Math.min(...pts),hi=Math.max(...pts);
+  const xy=pts.map((v,i)=>[r1(3+i*66/(pts.length-1)),r1(hi===lo?15:26-(v-lo)/(hi-lo)*22)]),[x,y]=xy[xy.length-1];
+  return `<svg class="spark" aria-hidden="true" viewBox="0 0 76 30"><polyline points="${xy.join(' ')}"/><circle class="${tone}" cx="${x}" cy="${y}" r="4"/></svg>`;
+}
+function trendRows(){
+  const row=(page,icon,bg,tone,l)=>l?`<button class="row" data-a="pgOpen" data-p="${page}"${l.id?` data-id="${esc(l.id)}"`:''}>${bicon(icon,bg,1)}<span class="nm">${l.name}<small>${l.says}</small></span>${spark(l.pts,tone)}${CHEV}</button>`:'';
+  return `<div id="trends"><h2>Last 28 days</h2><div class="card">${row('weight','weight','pinkt','pink',weightLine())}${row('food','eat','aquat','aqua',foodLine())}${
+    row('score','ready','vtint','lime',scoreLine())}${row('lift','lift','limeg','lime',liftLine())}</div></div>`;
+}
+const progressHead=(title,sub)=>`<div class="readytop pghead"><button class="btn round" data-a="pgBack" aria-label="Back to Progress">${chevron(-1)}</button><div><h1>${title}</h1>${sub?`<p>${sub}</p>`:''}</div></div>`;
+const FULL_PAGES={week:['Day by day',()=>weekLead()+pWeek()],weight:['Weight',()=>trendLead()+pTrend()+pBody()],
+  food:['Food',()=>pFood()+pEnergy()],lift:['Training',()=>pTraining()]};
+function vProgress(){
+  charts={};chartW=chartWidth();
+  if(ui.pg==='score')return vBodyWeek();
+  const q=ui.pg==='muscles'&&muscleSets();
+  if(q)return progressHead('Sets per muscle','This week, Mon to Sun')+`<div class="reads prog broad"><div class="card mlist">${q.rows.map(m=>muscleRow(m,q,true)).join('')}</div><p class="mu">Aims come from your program. A set counts once it is ticked.</p></div>`;
+  const full=FULL_PAGES[ui.pg];
+  if(full)return progressHead(full[0])+full[1]();
+  return `<div class="top foodtop"><div><h1>Progress</h1><p>Week of ${shortDate(monday(today()))}</p></div></div><div class="reads prog pmain broad">${weekDishes()}${muscleCard()}${trendRows()}</div>`;
+}
+const pFood=()=>`<div class="sec">${foodChart()}</div>`;
+function trendLead(){
+  const r=tdee().kgPerDay,weighed=S.weights[today()]!=null;
+  return lead(r===null?'No weight trend yet. It needs 5 weigh-ins over 10 days.':'', // the card under it says the trend
+    weighed?null:['Log weight','data-a="weigh"'],healthBtn());
+}
+/* the next step for a week: close the first open day, log, or share the summary */
+function weekNext(s){
+  const open=s.logged.find(k=>k<today()&&!isComplete(k));
+  if(open)return ['Open '+niceDate(open),`data-a="goDay" data-k="${open}"`];
+  if(s.logged.length)return ['Copy week summary','data-a="copyWeek"'];
+  return s.all[0]<monday(today())?['Open '+niceDate(s.all[0]),`data-a="goDay" data-k="${s.all[0]}"`]:['Log food','data-a="logNow"'];
+}
+function weekLead(){
+  const s=weekStats(ui.week),range=shortDate(ui.week)+' to '+shortDate(s.all[6]);
+  const diff=s.intake!==null?r0(s.intake-s.target):0;
+  return lead(s.intake!==null?`From ${range} you ate ${fmt(s.intake)} kcal a day, ${fmt(Math.abs(diff))} kcal ${diff>0?'over':'under'} target.`:`No complete days from ${range}.`,weekNext(s));
+}
+function pTrend(){
+  const lw=latestWeight(),td=tdee(),pts=weightSeries('weight'),hb=hasBody(),u=wUnit();if(!hb)ui.metric='weight';
+  const cur=pts.length?pts[pts.length-1]:null,perWk=td.kgPerDay!==null?toDisp(td.kgPerDay*7):null;
+  const all=Object.keys(S.weights).sort().reverse(),recent=all.slice(0,ui.wAll?90:3);
+  let h=`<div class="sec"><div class="stack">
+  <div class="card body"><div class="herorow"><div><div class="micro">7-day average${lw?' · last '+shortDate(lw.k):''}</div><div class="hero">${cur?r1(cur.avg):'—'}<small>${u}</small></div></div>
+  <div style="text-align:right"><div class="micro">Trend, 28 days</div><div class="big">${perWk!==null?(perWk>0?'+':'')+r1(perWk)+' '+u+'/wk':'<span class="fnt">needs 5 weigh-ins</span>'}</div></div></div></div>
+  ${S.weights[today()]!=null?'<div class="btns"><button class="btn" data-a="weigh">Edit today’s weigh-in</button></div>':''}
+  <div class="ranges">${[[30,'30 days'],[90,'90 days'],[0,'All']].map(([n,l])=>`<button data-a="range" data-n="${n}" class="${ui.range===n?'on':''}">${l}</button>`).join('')}</div>
+  ${hb?`<div class="seg">${Object.keys(METRICS).map(m=>`<button data-a="metric" data-m="${m}" class="${(ui.metric||'weight')===m?'on':''}">${METRICS[m][0]}</button>`).join('')}</div>`:''}
+  ${chart()}
+  </div></div>`;
+  if(recent.length)h+=`<div class="sec">${sech('Weigh-ins',all.length+' logged')}<div class="stack">
+  <div class="card list">${recent.map(k=>`<button class="row" data-a="weigh" data-k="${k}"><span class="nm">${niceDate(k)}${bodyFat(k)!=null?'<small>'+r1(bodyFat(k))+'% body fat</small>':''}</span><span class="k">${r1(toDisp(S.weights[k]))} ${u}</span><span class="chev" aria-hidden="true">›</span></button>`).join('')}</div>
+  ${all.length>3?`<button class="btn full" data-a="wAll">${ui.wAll?'Show fewer':'Show all '+all.length+' weigh-ins'}</button>`:''}</div></div>`;
+  return h+goalSec();
+}
+function goalSec(){
+  const g=goalInfo(),u=wUnit(),gname=(GOALS.find(x=>x[0]===S.targets.goal)||[])[1]||'Custom';
+  let h=`<div class="sec" id="goal">${sech('Goal',gname+(g.goal?' · '+r1(toDisp(g.goal))+' '+u:''))}<div class="stack">`;
+  if(g.goal&&g.cur!==null)h+=`<div class="card">${kv('To go',signed(toDisp(g.goal-g.cur),1)+' '+u)}${[['trend',g.trendEta],['plan pace',g.planEta]].map(([by,eta])=>eta?kv('Goal date at '+by,etaText(eta)):'').join('')}</div>`;
+  else h+=`<p class="note">${g.goal?'Log a weight to see the projection.':'Set a goal weight to see a projected date.'}</p>`;
+  if(g.pct!==null&&g.pct>1)h+=`<p class="note warn">Trend is ${g.pct.toFixed(1)}% of bodyweight per week, above the 1% guideline. The first weeks include water. If it holds for 2 to 3 weeks, raise the target.</p>`;
+  else if(g.goal&&g.rate===null)h+=`<p class="note">The trend needs 5 weigh-ins across 10 days in the last 28.</p>`;
+  return h+`<button class="btn full" data-a="editGoal">${g.goal?'Edit goal and targets':'Set a goal'}</button></div></div>`;
+}
+function pBody(){
+  if(!hasBody())return `<div class="sec">${sech('Body')}<div class="card ahead"><div class="empty">${inApp()?'Body fat and lean mass come from Apple Health.':'Add <b>fat=</b> and <b>lean=</b> to the Health Shortcut (Settings, Apple Health).'} Or type body fat when you log a weight.</div></div></div>`;
+  const lw=latestWeight(),lk=Object.keys(S.body).filter(k=>bodyFat(k)!=null||S.body[k].lean!=null).sort().pop(),af=avgOf(bodyFat,today()),afk=avgOf(fatKg,today()),al=avgOf(leanKg,today());
+  const pf=avgOf(bodyFat,addDays(today(),-28)),cs=compSplit(WINDOW),u=wUnit(),dp=u==='lb'?1:2,B=lw?bmi(lw.kg):null;
+  const tot=cs.fat!==null&&cs.lean!==null?cs.fat+cs.lean:null;
+  return `<div class="sec">${sech('Body')}<div class="stack">
+  <div class="card body"><div class="herorow"><div><div class="micro">7-day average${lk?' · last '+shortDate(lk):''}</div><div class="hero">${af!==null?r1(af):'—'}<small>%</small></div></div>
+  <div style="text-align:right"><div class="micro">vs 4 weeks ago</div><div class="big">${af!==null&&pf!==null?signed(af-pf,1)+' points':'<span class="fnt">needs 4 weeks</span>'}</div></div></div></div>
+  <div class="card">
+    ${kv('Fat mass, 7-day average',afk!==null?r1(toDisp(afk))+' '+u:'needs weight same day')}
+    ${kv('Lean mass, 7-day average',al!==null?r1(toDisp(al))+' '+u:'—')}
+    ${kv('BMI',B?B.toFixed(1)+' kg/m²':'needs height')}
+    ${kv('Last '+WINDOW+' days, fat trend',cs.fat!==null?signed(toDisp(cs.fat),dp)+' '+u:'—')}
+    ${kv('Last '+WINDOW+' days, lean trend',cs.lean!==null?signed(toDisp(cs.lean),dp)+' '+u:'—')}
+    ${tot!==null&&tot<0?kv('Share of loss that is fat',r0(clamp(cs.fat/tot*100,0,100))+'%'):''}
+  </div>
+  <p class="note">${cs.fat===null?'Trends need 5 readings with weight across 10 days in the last '+WINDOW+'. ':''}Scale body fat moves with water. Weigh at the same time each morning and read the 4-week trend.</p>
+  </div></div>`;
+}
+/* which way the daily burn was worked out, and from how many days */
+function burnFrom(td){
+  const n=plural(td.healthDays,'day');
+  return {watch:`From your watch, ${n}${td.over>7?` of the last ${td.over}`:''}, ${td.calibrated?'corrected':'not corrected yet'}.`,
+    food:`From your food and weight, ${plural(td.fed,'day')}. The watch has too few days.`,
+    few:`From your watch, only ${n}, not corrected.`,
+    formula:'From your height, age and weight. No watch days count yet.','':''}[td.way];
+}
+function pEnergy(){
+  const td=tdee(),need=Math.max(0,MIN_COMPLETE-td.complete),food=td.way==='food',right=td.way==='watch'&&td.calibrated;
+  const short=[0,1,2,3,4,5,6].map(n=>addDays(today(),-n)).filter(k=>healthTotal(k)>0&&shortDay(k)!==null);
+  return `<div class="sec" id="energy">${sech('Energy burned')}<div class="stack">
+  <div class="card body"><div class="herorow"><div><div class="micro">Daily burn, estimate · ${shortDate(today())}</div><div class="hero">${td.best?fmt(td.best):'—'}<small>kcal</small></div></div>${right?'<span class="chip lime">Calibrated</span>':food?'':'<span class="chip sun">Not calibrated yet</span>'}</div></div>
+  ${td.way?`<p class="note" id="burnfrom">${burnFrom(td)}</p>`:''}
+  <div class="card">
+    ${kv('Health burn, '+td.over+'-day average',td.health?fmt(td.health)+' kcal · '+plural(td.healthDays,'day'):'no data')}
+    ${short.map(k=>kv(shortDate(k),`${shortDay(k)?'Watch worn '+fmt(shortDay(k))+' h':'Watch not worn'}, not counted`)).join('')}
+    ${kv('Watch correction',td.calibrated?'× '+td.factor.toFixed(2):'pending')}
+    ${kv('Complete days with burn, last '+WINDOW+' days',plural(td.complete,'day')+', '+MIN_COMPLETE+' needed')}
+    ${kv('Weigh-ins, last '+WINDOW+' days',plural(td.weighIns,'weigh-in')+', 5 needed')}
+    ${td.weighIns>=5&&td.wSpan<10?kv('Days from first to last weigh-in',plural(td.wSpan,'day')+', 10 needed'):''}
+    ${kv('Average intake on complete days',food?fmt(td.ate)+' kcal':td.complete?fmt(td.intake)+' kcal':'—')}
+    ${kv('Formula estimate',td.formula?fmt(td.formula)+' kcal':'needs weight')}
+  </div>
+  <p class="note">${food?`This is what you ate on complete days, set against your weight trend. The watch is used again once ${MIN_BURN_DAYS} of the last 14 days count.`:right?'The watch correction compares your food and weight trend with what the watch reported. It assumes partial days look like complete ones.':`${td.health?'Showing the raw Health number. To correct it':'To use your own numbers'}, add ${need?plural(need,'more complete day')+' with Health data':'enough complete days'}${td.kgPerDay===null?' and 5 weigh-ins across 10 days':''}.`}</p>
+  <div class="btns"><button class="btn" data-a="healthManual">Enter burn</button></div>
+  ${workoutList()}
+  </div></div>`;
+}
+/* workouts from Apple Health, newest first. Their energy is part of the day's burn, so it is only shown, never added */
+function workoutList(){
+  const all=Object.keys(S.workouts).sort().reverse().flatMap(k=>[...S.workouts[k]].reverse().map(w=>({...w,k})));
+  if(!all.length)return '';
+  const more=moreRows('health-workouts',all.length,'workouts');
+  return `<div style="margin-top:12px">${sech('Workouts','from Apple Health')}<div class="stack"><p class="note">Their energy is already in the day’s burn. It is never added again.</p>
+  <div class="card list">${all.slice(0,more?LIFT_ROWS:all.length).map(w=>`<div class="row"><span class="nm">${esc(w.name)}<small>${shortDate(w.k)} · ${fmt(w.min)} min</small></span>${w.kcal!=null?`<span class="k">${fmt(w.kcal)}<small>kcal</small></span>`:''}</div>`).join('')}${more}</div></div></div>`;
+}
+
+/* ---------- training progress ---------- */
+/* Only ticked sets count. A lift is found by exercise id, never by slot, so a swapped set counts for what was done */
+const LIFT_EMPTY='Log a set to see your progress here.';
+const ticked=b=>b.sets.filter(x=>x.done);
+const firstDate=list=>list.map(x=>x.date).filter(Boolean).sort()[0]||null;
+function trHistory(){ // the blocks, oldest first, by the first day a set was ticked. Undated: the current one late, an untrained one last
+  const key=b=>{const l=ticked(b);return firstDate(l)||(!l.length?'9999':b.program.block===S.training.current?'9998':'')};
+  return Object.values(blocks()).sort((a,z)=>key(a).localeCompare(key(z)));
+}
+function liftNames(){ // every exercise in a program or with a ticked set, by id: the current block's first, in program order
+  const out=new Map(),list=Object.values(blocks()).sort((a,z)=>(z.program.block===S.training.current)-(a.program.block===S.training.current));
+  const add=(b,id,was)=>{if(!out.has(id))out.set(id,hasKey(b.program.exercises,id)?b.program.exercises[id].name:was)};
+  for(const b of list)for(const cy of b.program.cycles)for(const d of b.program.plans[cy.plan])for(const x of d.slots)add(b,x.exercise);
+  for(const b of list)for(const x of ticked(b))add(b,x.exercise,x.name);
+  return out;
+}
+const e1rm=(weight,reps)=>weight*(1+reps/30); // estimated one-rep max
+/* one exercise, per block and cycle: the best set and the total lifted, loads in kg. reps: no set of it has a weight,
+   so its best reps stand in for the estimate. value is null for a cycle with no weight on a weighted exercise */
+function liftStats(id){
+  const of=trHistory().map(b=>({b,sets:ticked(b).filter(x=>x.exercise===id&&x.reps>0)})).filter(x=>x.sets.length);
+  const reps=!of.some(x=>x.sets.some(y=>y.weight>0)),score=x=>reps?x.reps:x.weight>0?e1rm(x.weight,x.reps):0;
+  return {reps,blocks:of.map(({b,sets})=>({b,cycles:[...new Set(sets.map(x=>x.cycle))].sort((x,y)=>x-y).map(c=>{
+    const l=sets.filter(x=>x.cycle===c),best=l.reduce((a,x)=>score(x)>score(a)||score(x)===score(a)&&x.reps>a.reps?x:a);
+    return {c,date:best.date||firstDate(l),weight:best.weight,reps:best.reps,value:score(best)||null,total:l.reduce((n,x)=>n+(x.weight||0)*x.reps,0)};
+  })}))};
+}
+function liftNow(){ // the exercise on screen: the one chosen, else the first with a set. null until a set is ticked
+  if(!Object.values(blocks()).some(b=>ticked(b).length))return null;
+  const names=liftNames(),id=names.has(ui.lift)?ui.lift:[...names.keys()].find(x=>liftStats(x).blocks.length)||names.keys().next().value;
+  const s=liftStats(id),pts=s.blocks.flatMap(x=>x.cycles).filter(x=>x.value!=null);
+  const shown=x=>s.reps?x.value:r0(toDisp(x.value)),amount=v=>s.reps?plural(v,'rep'):v+' '+wUnit();
+  const first=pts[0],last=pts[pts.length-1],d=last?shown(last)-shown(first):0;
+  return {id,names,name:names.get(id),s,pts,shown,amount,last,
+    what:s.reps?'Best set':'Estimated one-rep max',word:d===0?'level':(d>0?'up ':'down ')+amount(Math.abs(d))};
+}
+function liftChart(l){ // one dot per cycle, a line per block, and a rule between blocks
+  const none=text=>`<div class="card ahead chartcard">${fig(3)}${chartTitle(esc(l.name))}<div class="empty">${tor('asleep')}${text}</div></div>`;
+  if(!l.last)return none(`No ticked set of ${esc(l.name)} with reps yet.`);
+  const W=chartW,H=200,L=40,R=58,T=12,B=30;
+  let total=0; // each block takes a place for every cycle of its program, one block after the other
+  const spans=l.s.blocks.map(x=>({...x,pts:x.cycles.filter(c=>c.value!=null)})).filter(x=>x.pts.length).map(x=>{
+    const n=Math.max(x.b.program.cycles.length,x.cycles[x.cycles.length-1].c+1),off=total;total+=n;return {...x,off,n}});
+  const vs=l.pts.map(l.shown);let lo=Math.min(...vs),hi=Math.max(...vs);const pad=Math.max((4-(hi-lo))/2,(hi-lo)*0.15);lo=Math.max(0,lo-pad);hi+=pad;
+  const X=i=>total>1?L+(W-L-R)*i/(total-1):(L+W-R)/2,Y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo));
+  const set=c=>c.weight>0?`${r2(toDisp(c.weight))} ${wUnit()} × ${c.reps}`:plural(c.reps,'rep');
+  const points=[];
+  const lines=spans.map((x,i)=>{
+    const pts=x.pts.map(c=>({x:X(x.off+c.c),y:Y(l.shown(c)),tip:`Cycle ${c.c+1}${c.date?' · '+shortDate(c.date):''}: ${set(c)}${l.s.reps?'':`<br><span>Estimate ${l.amount(l.shown(c))}</span>`}`}));
+    points.push(...pts);
+    const from=X(x.off),to=X(x.off+x.n-1),split=i?(X(x.off-1)+from)/2:0;
+    return (i?`<line class="split" x1="${split}" x2="${split}" y1="${T}" y2="${H-B}"/>`:'')
+      +`<polyline class="trend" points="${pts.map(p=>p.x+','+p.y).join(' ')}"/>${pts.map(p=>`<circle class="mark" cx="${p.x}" cy="${p.y}" r="4"/>`).join('')}`
+      +`<text x="${from}" y="${H-8}"${total>1?'':' text-anchor="middle"'}>C1</text>`+(to-from<44?'':`<text x="${to}" y="${H-8}" text-anchor="end">C${x.n}</text>`);
+  }).join('');
+  charts.liftchart=points;
+  const end=points[points.length-1];
+  const title=esc(l.name)+(l.pts.length<2?'':` is ${l.word} ${l.word==='level'?'over':'in'} ${l.pts.length} cycles`);
+  return `<div class="card chartcard">${fig(3)}${chartTitle(title)}<div class="chart" id="liftchart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${title}">
+  ${chartGrid(L,W-R,T,H-B)}${[lo+(hi-lo)*0.1,(lo+hi)/2,hi-(hi-lo)*0.1].map(t=>`<text x="${L-6}" y="${Y(t)+4}" text-anchor="end">${r0(t)}</text>`).join('')}
+  <line class="base" x1="${L}" x2="${W-R}" y1="${H-B}" y2="${H-B}"/>${lines}
+  <text class="val" x="${end.x+9}" y="${end.y+4}">${l.shown(l.last)}</text>
+  <line class="cross" y1="${T}" y2="${H-B}" style="display:none"/>
+  <circle class="mark crossdot" r="5" style="display:none"/>
+  </svg><div class="tip"></div></div>
+  <p class="note under">Dots: each cycle’s best set, ${l.s.reps?'in reps':'as estimated one-rep max in '+wUnit()}.${spans.length>1?' The upright line parts the blocks: '+spans.map(x=>esc(x.b.program.name)).join(', then ')+'.':''} Touch the chart for values.</p></div>`;
+}
+const blockHead=b=>`<div class="bhead"><span class="micro">Block</span><b>${esc(b.program.name)}</b></div>`;
+const LIFT_ROWS=8;
+const moreRows=(key,n,what)=>n>10&&!(ui.all||{})[key]?`<button class="row rm" data-a="liftAll" data-k="${esc(key)}">Show all ${n} ${what}</button>`:'';
+function liftRows(l){ // per cycle, oldest first. A long list shows its latest rows until asked for all
+  const all=l.s.blocks.flatMap(x=>x.cycles.map(c=>({...c,b:x.b}))),more=moreRows('cycles',all.length,'cycles');
+  let was=null;
+  return `<div class="card list lifts">${more}`+all.slice(more?-LIFT_ROWS:0).map(x=>{
+    const head=x.b===was?'':blockHead(was=x.b),set=x.weight>0?`${r2(toDisp(x.weight))} ${wUnit()} × ${x.reps}`:plural(x.reps,'rep');
+    const value=x.value==null?'':l.s.reps?`${x.value}<small>${x.value===1?'rep':'reps'}</small>`:`${l.amount(l.shown(x))}<small>estimate</small>`;
+    return head+`<div class="row"><span class="nm">Cycle ${x.c+1}${x.date?' · '+shortDate(x.date):''}<small>Best set ${set}${l.s.reps?'':`<br>Total lifted ${fmt(toDisp(x.total))} ${wUnit()}`}</small></span><span class="k">${value}</span></div>`;
+  }).join('')+'</div>';
+}
+function trLengths(b){ // the minutes of each workout with a ticked set, in program order
+  const done=new Set(ticked(b).map(x=>trKey(x.cycle,x.day)));
+  return Object.entries(b.times).filter(([k,t])=>done.has(k)&&t.end>t.start).map(([k,t])=>{
+    const[c,d]=k.split('|').map(Number),cy=b.program.cycles[c],day=cy&&b.program.plans[cy.plan][d];
+    return {c,d,min:r0((t.end-t.start)/6e4),date:ymd(new Date(t.start)),name:day?day.name:'Day '+(d+1)};
+  }).sort((x,y)=>x.c-y.c||x.d-y.d);
+}
+function lengthCard(b){
+  const all=trLengths(b),limit=b.program.minuteCap,key='times:'+b.program.block,more=moreRows(key,all.length,'workouts');
+  const over=all.filter(x=>x.min>limit).length;
+  const line=all.length?`${plural(all.length,'workout')}, ${plural(r0(mean(all.map(x=>x.min))),'minute')} on average.`+(limit?` ${over||'None'} over the ${limit} minute limit.`:'')
+    :'No workout with a length yet.';
+  return `<div class="card list">${blockHead(b)}<p class="note bsum">${line}</p>${more}`+all.slice(more?-LIFT_ROWS:0).map(x=>
+    `<div class="row"><span class="nm">Cycle ${x.c+1} · ${esc(x.name)}<small>${shortDate(x.date)}${x.min>limit?' <span class="chip coral">over limit</span>':''}</small></span><span class="k">${x.min}<small>min</small></span></div>`).join('')+'</div>';
+}
+const trTotal=p=>p.cycles.reduce((n,c)=>n+p.plans[c.plan].reduce((m,d)=>m+d.slots.reduce((k,s)=>k+s.sets,0),0),0); // the program's sets
+function pTraining(){
+  const l=liftNow();
+  if(!l)return `<div class="sec" id="training"><div class="card ahead"><div class="empty">${tor('asleep')}<p>${LIFT_EMPTY}</p><button class="btn" data-a="tab" data-t="train">Go to Train</button></div></div></div>`;
+  const list=trHistory();
+  return `<div id="training"><label class="field" style="margin-bottom:22px"><span class="micro">Exercise</span><select id="liftpick">${[...l.names].map(([id,n])=>`<option value="${esc(id)}"${id===l.id?' selected':''}>${esc(n)}</option>`).join('')}</select></label>`
+    +`<div class="sec">${l.s.reps?sech('Best reps'):sech(l.what,wUnit())}${liftChart(l)}</div>`
+    +(l.s.blocks.length?`<div class="sec">${sech('Best set','by cycle')}${liftRows(l)}</div>`:'')
+    +`<div class="sec">${sech('Workout length')}<div class="stack">${list.map(lengthCard).join('')}</div></div>`
+    +`<div class="sec">${sech('Sets done','to '+shortDate(today()))}<div class="card">${list.map(b=>{const n=ticked(b).length,of=trTotal(b.program);
+      return `<div class="done-of"><span class="micro">Block</span>${kv(esc(b.program.name),fmt(Math.min(n,of))+' of '+fmt(of)+' sets'+(n>of?', '+fmt(n-of)+' extra':''))}<div class="meter"><i class="done" style="width:${clamp(n/of*100,0,100)}%"></i></div></div>`}).join('')}</div></div>`
+    +`<details><summary>How the numbers work</summary><p class="note">Estimated one-rep max is weight × (1 + reps ÷ 30), from the best set of each cycle.</p><p class="note">Total lifted is weight × reps, added up. Only ticked sets count, and warm-up sets do not.</p></details></div>`;
+}
+const signed=(n,dp)=>{const v=+n.toFixed(dp);return (v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(dp)};
+const signedK=n=>(r0(n)>0?'+':r0(n)<0?'−':'')+fmt(Math.abs(n));
+function avgW(k){const v=[];for(let i=0;i<7;i++){const w=S.weights[addDays(k,-i)];if(w!=null)v.push(w)}return v.length>=2?mean(v):null}
+/* every workout with a ticked set, by the day it began: a workout is one day of a program, and all its ticked sets
+   count on the earliest date among them. A set without a date is in none. unfit: brought over with no place in the program */
+function trRuns(){
+  const runs=[];
+  for(const b of Object.values(blocks())){
+    const by=new Map();
+    for(const[list,unfit]of[[b.sets,false],[b.unfit||[],true]])for(const x of list){
+      if(!x.done||!x.date)continue;
+      const key=trKey(x.cycle,x.day),w=by.get(key)||{b,c:x.cycle,date:x.date,sets:[]};
+      w.sets.push({x,unfit});if(x.date<w.date)w.date=x.date;
+      by.set(key,w);
+    }
+    runs.push(...by.values());
+  }
+  return runs;
+}
+/* the workouts begun in the week from `start` and their ticked sets, by the day each began.
+   planned is the days in the plan of the week's last workout: with none yet this week, of the workout up next */
+function weekTraining(start){
+  const end=addDays(start,6),runs=trRuns(),sets={};
+  const began=runs.filter(w=>w.date>=start&&w.date<=end);
+  for(const w of began)sets[w.date]=(sets[w.date]||0)+w.sets.length;
+  const days=(b,c)=>b.program.cycles[c]?b.program.plans[b.program.cycles[c].plan].length:null;
+  const cur=blocks()[S.training&&S.training.current],last=runs.filter(w=>w.date<=end&&days(w.b,w.c)).sort((a,z)=>a.date.localeCompare(z.date)||a.c-z.c).pop();
+  const next=!began.length&&start===monday(today());
+  return {sets,workouts:began.length,total:began.reduce((n,w)=>n+w.sets.length,0),
+    planned:next?(cur&&!trOver(cur)?days(cur,trStart(cur).c):null):last?days(last.b,last.c):null};
+}
+function weekStats(start){
+  const td=tdee(),f=td.calibrated?td.factor:1,all=[];for(let i=0;i<7;i++)all.push(addDays(start,i));
+  const days=all.filter(k=>k<=today()),end=days[days.length-1];
+  const logged=days.filter(k=>entries(k).length),comp=days.filter(isComplete),both=comp.filter(k=>healthTotal(k)>0),hd=days.filter(k=>healthTotal(k)>0);
+  const a=avgW(end),b=avgW(addDays(start,-1)),g=GOALS.find(x=>x[0]===S.targets.goal);
+  const aims=comp.map(k=>targetsOn(k).kcal); // what the complete days aimed at, to set beside what was eaten
+  const weighed=ks=>ks.map(k=>S.weights[k]).filter(w=>w!=null),mine=weighed(days),prior=weighed(all.map(k=>addDays(k,-7)));
+  const trend=weightTrend(end).kgPerDay;
+  return {train:weekTraining(start),trendKg:trend===null?null:trend*7,wAvg:mine.length?mean(mine):null,wPrior:prior.length?mean(prior):null,all,days,end,logged,comp,td,bothN:both.length,burnDays:hd.length,
+    target:aims.length?mean(aims):S.targets.kcal,
+    intake:comp.length?mean(comp.map(dayKcal)):null,
+    intakeAll:logged.length?mean(logged.map(dayKcal)):null,
+    protein:comp.length?mean(comp.map(k=>sum(entries(k)).p)):null,
+    burn:hd.length?mean(hd.map(healthTotal))*f:null,
+    expKg:both.length?mean(both.map(k=>dayKcal(k)-healthTotal(k)*f))*7/KCAL_PER_KG:null,
+    planKg:g&&g[2]!==null?g[2]*7/KCAL_PER_KG:null,
+    actKg:a!==null&&b!==null?(a-b)/days.length*7:null,
+    weighIns:days.filter(k=>S.weights[k]!=null).length,
+    bf:avgOf(bodyFat,end),bfPrev:avgOf(bodyFat,addDays(start,-1)),fk:avgOf(fatKg,end),lk:avgOf(leanKg,end)};
+}
+/* a row of the week: the day, the food against its target, then the sets and the weight. A day ahead is dashed */
+function dayLine(k,sets){
+  const t=today(),fut=k>t,now=k===t,v=fut?0:dayKcal(k),aim=targetsOn(k).kcal,over=r0(v)>r0(aim),done=!fut&&isComplete(k),w=fut?null:S.weights[k];
+  // a complete day is lime, today's food so far aqua, a past day still open sun, and what is over the target coral
+  const seg=(n,cls)=>`<i class="${cls}" style="width:${clamp(n/Math.max(v,aim,1)*100,0,100)}%"></i>`;
+  const bar=v?seg(over?aim:v,done?'done':now?'':'open')+(over?seg(v-aim,'past'):''):'';
+  const kind=now?'Today':isTraining(k)?'Training':'Rest',says=(now&&!done?' so far':'')+(over?', over':'');
+  const weight=w!=null?r1(toDisp(w)):null;
+  const label=[niceDate(k),now?'today':kind.toLowerCase()+' day',`food ${v?fmt(v):'none'} of ${fmt(aim)} kcal${says}`,done?'complete':fut||now?'':'open',
+    sets?plural(sets,'set'):'no sets',weight===null?'no weigh-in':'weight '+weight+' '+wUnit()].filter(Boolean).join(', ');
+  return `<button class="row dayline" data-a="goDay" data-k="${k}" aria-label="${label}" ${fut?'disabled':''}><span class="wd">${parseD(k).toLocaleDateString('en-US',{weekday:'short'})}<small>${kind}</small></span><span class="food"><span class="meter${fut?' ahead':''}">${bar}</span>${fut?'':`<span class="of">${v?fmt(v):'—'} of ${fmt(aim)}${says}</span>`}</span><span class="n">${sets||'—'}</span><span class="n">${weight===null?'—':weight}</span></button>`;
+}
+function weekTotals(s,cur){
+  const u=wUnit(),last=s.all[6],sameMonth=parseD(ui.week).getMonth()===parseD(last).getMonth(),tr=s.train;
+  const fig=(label,v,under)=>`<div><div class="micro">${label}</div><div class="fig">${v}</div>${under?`<div class="under">${under}</div>`:''}</div>`;
+  const diff=s.wAvg!==null&&s.wPrior!==null?r1(toDisp(s.wAvg)-toDisp(s.wPrior)):null,before=cur?'last week':'the week before';
+  const change=s.wAvg===null?'no weigh-ins':diff===null?'no weigh-ins '+before:diff===0?'same as '+before:`${Math.abs(diff)} ${u} ${diff<0?'under':'over'} ${before}`;
+  return `<div class="card totals"><div class="subtop"><div><div class="micro">${cur?'This week':'Past week'}</div><div class="big">${shortDate(ui.week)} – ${sameMonth?parseD(last).getDate():shortDate(last)}</div></div>
+  <div class="datenav"><button class="btn round" data-a="week" data-n="-1" aria-label="Previous week">‹</button>${cur?'':'<button class="btn round" data-a="week" data-n="1" aria-label="Next week">›</button>'}</div></div>
+  <div class="pair">${fig('Average food',s.intake!==null?fmt(s.intake)+' kcal':'—',s.comp.length?plural(s.comp.length,'complete day'):'')}${fig('Average weight',s.wAvg!==null?r1(toDisp(s.wAvg))+' '+u:'—',change)}</div>
+  <div class="pair">${fig('Workouts',tr.workouts||'—',tr.planned?'of '+tr.planned+' planned':Object.keys(blocks()).length?'plan unknown':'no program yet')}${fig('Sets',tr.total||'—')}</div></div>`;
+}
+const ON_PACE_LB=0.5; // a week, either side of the plan, that still counts as on pace
+/* the Pace card's answer: the 28-day weight trend against the goal's planned change, both in kg a week */
+function paceSays(plan,trend,cur){
+  if(plan===null)return 'A custom target has no planned pace.';
+  if(trend===null)return 'Too soon to judge your pace. It needs 5 weigh-ins over 10 days.';
+  const tenths=kg=>Math.round(kg/KG_PER_LB*10),you=cur?'You are':'You were'; // judged on the pounds as shown
+  if(Math.abs(tenths(trend)-tenths(plan))<=ON_PACE_LB*10)return you+' on pace.';
+  if(!plan)return `${you} ${trend<0?'losing':'gaining'} weight.`;
+  const way=plan<0?'losing':'gaining';
+  if(trend*plan<=0)return `${you} not ${way}.`;
+  return `${you} ${way} ${Math.abs(trend)>Math.abs(plan)?'faster':'slower'} than planned.`;
+}
+function pWeek(){
+  const s=weekStats(ui.week),T=S.targets,cur=ui.week===monday(today());
+  const dp=wUnit()==='lb'?1:2,pace=kg=>signed(toDisp(kg),dp)+' '+wUnit()+'/wk';
+  const gname=(GOALS.find(x=>x[0]===T.goal)||[])[1]||'Custom',row=(name,kg,more='')=>kg===null?'':kv(name,pace(kg)+more); // no row without a value
+  let h=`<div class="sec"><div class="stack">
+  ${weekTotals(s,cur)}
+  <div class="card list"><div class="dayline dayhead" aria-hidden="true"><span>Day</span><span>Food</span><span>Sets</span><span>Weight</span></div>${s.all.map(k=>dayLine(k,s.train.sets[k])).join('')}</div></div></div>`;
+  h+=`<div class="sec">${sech('Pace',s.weighIns+' weigh-in'+(s.weighIns===1?'':'s'))}<div class="stack">
+  <div class="card pacecard">
+    <p class="ans"><b>${paceSays(s.planKg,s.trendKg,cur)}</b></p>
+    ${row('Plan · '+gname,s.planKg)}${row('Scale, 28-day trend',s.trendKg)}${row('From intake − burn',s.expKg,' · '+plural(s.bothN,'day'))}${row('Scale, 7-day average',s.actKg)}
+    ${s.bf!==null?kv('Body fat, 7-day average',r1(s.bf)+'%'+(s.bfPrev!==null?' · '+signed(s.bf-s.bfPrev,1)+' points':'')):''}
+  </div>
+  <p class="note">${s.actKg===null?'Scale pace needs 2 or more weigh-ins in this week and in the week before.':'Judge pace across 2 to 3 weeks, not one.'}${s.planKg===null?'':` On pace means the 28-day trend is within ${r2(toDisp(ON_PACE_LB*KG_PER_LB))} ${wUnit()} a week of plan.`}</p>
+  ${weekNext(s)[1]==='data-a="copyWeek"'?'':'<button class="btn full" data-a="copyWeek">Copy week summary</button>'}
+  </div></div>`;
+  return h;
+}
+
+/* ---------- actions ---------- */
+Object.assign(A,{
+  week(d){const k=addDays(ui.week,7*+d.n);if(k>monday(today()))return;ui.week=k;render()},
+  range(d){ui.range=+d.n;render()},
+  metric(d){ui.metric=d.m;render()},
+  copyWeek(){copyText(weekText(ui.week),'Week summary copied','Week summary')},
+  pgOpen(d){ui.pg=d.p;if(d.id)ui.lift=d.id;if(d.p==='week')ui.week=monday(today());ui.span=d.p==='score'?'month':null;window.scrollTo(0,0);render();if(ui.span)askBodyWeek()},
+  pgBack(){ui.pg=ui.span=null;window.scrollTo(0,0);render();askProgress()},
+  liftAll(d){(ui.all||(ui.all={}))[d.k]=true;render()},
+});

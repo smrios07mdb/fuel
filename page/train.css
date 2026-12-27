@@ -1,0 +1,175 @@
+/* Train, focus mode and the rest timer. */
+/* Train: the day picker, exercise cards and set rows. A gear on Today opens Settings */
+.gear svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.ex{margin-bottom:16px;overflow-wrap:anywhere;scroll-margin-top:calc(env(safe-area-inset-top) + 8px)}
+.ex h2{font-size:var(--f-title);line-height:1.2;margin:0}
+.exhead{display:flex;align-items:center;gap:10px}
+.exhead h2{flex:1;min-width:0}
+.ex .note{margin:4px 0}
+.ex .chip{white-space:normal}
+.sethead,.set{display:grid;grid-template-columns:44px minmax(0,1fr) minmax(0,1fr) var(--tap);align-items:center;gap:10px}
+.sethead{margin-top:10px;padding-bottom:4px}
+.set{padding:8px 0;border-top:2px solid var(--violet-tint)}
+.set .tick:not(.on){border-style:dashed}
+.set .tick.on{background:var(--lime)}
+.ex .btns{margin-top:8px}
+.tg{margin:8px 0;font-weight:500;line-height:1.4}
+.step{margin:8px 0}
+.warm{margin-top:12px}
+.warmhead{display:flex;align-items:center;justify-content:flex-end;gap:10px;padding-bottom:4px}
+.warmhead .micro{margin-right:auto}
+.warm .wl{grid-column:2/-1;margin-top:4px;line-height:1.3;font-size:var(--f-text);color:var(--muted)}
+.warm .inp.plan::placeholder{color:var(--ink)}
+.wtick:not(.on){border-style:dashed}
+.wtick.on{background:var(--lime)}
+.general{margin-bottom:16px;overflow-wrap:anywhere}
+.general h2{font-size:var(--f-title);line-height:1.2;margin:0}
+.general .note{margin:4px 0}
+.fold{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:var(--tap);text-align:left}
+.fold .chev{flex:none;width:12px}
+.fold[aria-expanded=true] .chev{transform:rotate(90deg)}
+.guide{margin:0;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.resttime{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:12px}
+.resttime .micro{margin-right:auto}
+.resttime b{min-width:52px;text-align:center;font-variant-numeric:tabular-nums}
+.resttime .btn.sm{flex:1 0 100%}
+
+/* the Train screen and its two sheets (docs/today-health.md): one exercise open, the others a line each. It follows
+   the reading rules in docs/look.md, so nothing here is in the mono face and only units and chips are under 16 */
+.trn,.trs{line-height:1.35;overflow-wrap:anywhere}
+.trn{display:flex;flex-direction:column;gap:16px}
+.trs{display:flex;flex-direction:column;gap:14px}
+.trn p,.trs p{margin:0}
+.trn .mu,.trs .mu{color:var(--muted)}
+/* a shown number with its unit */
+.trn .u,.trs .amt .u{font-size:var(--f-note);font-weight:500}
+.trn h2,.trs h3,.trh{display:block;margin:0;font-family:var(--display);font-weight:800;letter-spacing:-.02em;font-size:var(--f-title);line-height:1.2}
+.trtop{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.trtop>div{min-width:0}
+.trn .round svg,.mynote svg,.trrow svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.trn .round svg.dots{fill:currentColor;stroke:none}
+/* one muscle fibre a set: striped when done, dashed when not */
+.fib{display:flex;gap:5px}
+.fib.many{gap:2px}
+.fib i{flex:1;min-width:0;height:16px;border:var(--line);border-radius:6px;background:repeating-linear-gradient(105deg,var(--lime) 0 5px,var(--ink) 5px 6.5px)}
+.fib i.no{background:var(--card);border-style:dashed}
+.trn .trx{margin:0;padding:16px}
+.trx>*+*{margin-top:8px}
+.mynote{display:flex;align-items:flex-start;gap:8px;width:100%;min-height:var(--tap);padding:10px 0;text-align:left;white-space:pre-line}
+.mynote svg{width:18px;height:18px;margin-top:2px}
+.trline,.trnow{border-top:2px solid var(--violet-tint)}
+.trline{display:flex;align-items:center;gap:10px;min-height:64px}
+.trline.todo{border-top:var(--dash)}
+.trset{display:flex;flex:1;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px;min-width:0;min-height:var(--tap);text-align:left}
+.amt b,.trrow .rt b{font-family:var(--display);font-weight:800;letter-spacing:-.02em;font-size:var(--f-title);font-variant-numeric:tabular-nums}
+.amt .t{margin:0 6px;font-weight:700}
+.trn .tick{box-shadow:none}
+.trn .tick.on{background:var(--lime)}
+.trn .tick:not(.on){border-style:dashed}
+.trx>.trline+.trline,.trx>.trline+.trnow,.trx>.trnow+.trline,.trx>.trnow+.trnow{margin-top:0}
+.trnow{padding:14px 0 16px}
+.trnow>*+*{margin-top:10px}
+.trhead{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.trin{display:flex;align-items:center;gap:8px}
+.trin .x{font-weight:700}
+.trin input{flex:1;width:0;min-width:0;height:56px;padding:0 4px;text-align:center;background:var(--card);border:var(--line);border-radius:var(--r-field);font-family:var(--display);font-weight:800;letter-spacing:-.02em;font-size:var(--f-sheet);font-variant-numeric:tabular-nums;-webkit-appearance:none;appearance:none}
+/* a number a tick would log reads like a typed one */
+.trin input.plan::placeholder{color:var(--ink)}
+.trn .btn.trgo{min-height:52px;margin-top:14px}
+.trwu{border-top:2px solid var(--violet-tint)}
+.trwu>.trhead{min-height:var(--tap);padding:4px 0}
+.trwu>.trhead>span{display:flex;gap:10px}
+.trwu>p{padding:4px 0 12px}
+.trwu .trline{padding:10px 0 12px}
+/* the tap area of "Use ... reps" reaches 12px past its text, and ends above the boxes */
+.trwu .trset{row-gap:12px}
+.trwu .trin{flex:1 0 100%}
+.trwu .trin input{height:48px;font-size:var(--f-title)}
+.trlk[hidden]{display:none}
+.trset>span:first-child>.mu{display:block}
+.trn .general .fold{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:var(--tap);padding:0 0 6px;text-align:left;font:inherit}
+.trn .general .fold .mu{display:block;font-family:var(--sans);font-weight:400;letter-spacing:0;font-size:var(--f-text)}
+.trn .general .fold svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transform:rotate(90deg)}
+.trn .card.trlist.general{margin:0}
+.trmark{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;flex:none;border:var(--line);border-radius:50%;background:var(--lime);font-weight:700}
+.trlk{display:inline-block;margin:-12px 0;padding:12px 0;font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.trpair{display:flex;gap:10px}
+.trpair .btn{flex:1;min-width:0;padding:0 10px}
+.trdhead{display:flex;align-items:flex-start;gap:12px}
+.trdhead>div{flex:1;min-width:0}
+.trn .trdone h2{font-size:var(--f-sheet)}
+.trdone .tor{width:64px;height:60px;flex:none}
+.trdone .btn.full{margin-top:16px}
+.trn .trdone .mid{text-align:center;margin-top:10px}
+.trn .chip,.trs .chip{font-family:var(--sans);font-size:var(--f-note);font-weight:700;white-space:normal}
+.trn .card.trlist,.trs .card.trlist{margin-top:8px;padding:6px 16px}
+.trs .card.trlist{margin:0}
+.trrow{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:10px 0;border-top:2px solid var(--violet-tint);text-align:left}
+.trlist>.trrow:first-child{border-top:0}
+.trrow .nm{flex:1;min-width:0}
+.trrow .nm b,.trrow .nm span{display:block}
+.trrow .rt{flex:none;white-space:nowrap}
+.trrow .rt .u{font-size:var(--f-note)}
+.trrow[aria-expanded=true]>svg{transform:rotate(90deg)}
+div.trrow{justify-content:space-between;flex-wrap:wrap}
+.trn .trlist .trmark+svg,.trrow .chip+svg{margin-left:0}
+.chip.vt{background:var(--violet-tint)}
+.radio{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;flex:none;border:var(--line);border-radius:50%;background:var(--card)}
+.radio.on::after{content:"";width:12px;height:12px;border-radius:50%;background:var(--ink)}
+.trcyc{display:flex;align-items:center;gap:12px}
+.trcyc>div{flex:1;min-width:0;text-align:center}
+.trcyc svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.trcyc .flip svg{transform:rotate(180deg)}
+.trpanel{padding:4px 0 14px}
+.trpanel>*+*,.trs .trpanel>p{margin-top:10px}
+.trrest{display:flex;align-items:center;gap:12px}
+.trbig,.trs .trstep input{height:56px;border:var(--line);border-radius:var(--r-field);background:var(--card);font-family:var(--display);font-weight:800;letter-spacing:-.02em;font-size:var(--f-sheet);font-variant-numeric:tabular-nums}
+.trbig{display:flex;flex:1;align-items:center;justify-content:center;gap:6px}
+.trbig .u{font-family:var(--sans);font-size:var(--f-note);letter-spacing:0}
+.trsays{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+.trkv{padding:12px 0;border-top:2px solid var(--violet-tint)}
+.trkv:first-child{border-top:0;padding-top:0}
+.trkv>b{display:block;margin-bottom:2px}
+.trkv .btn{margin-top:10px}
+.trs .trstep{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:6px}
+.trs .trstep input{width:96px;padding:0 4px;text-align:center}
+.trs .u{font-size:var(--f-note);font-weight:500}
+.trs textarea{display:block;width:100%;margin:8px 0;padding:12px 14px;line-height:1.4;background:var(--card);border:var(--line);border-radius:var(--r-field);font-size:var(--f-text);resize:none;field-sizing:content;min-height:var(--field)}
+
+/* focus mode: one exercise fills the screen. The tabs give way to Previous and Next, and its controls are a row high */
+body.focusing>nav,body.unopened>nav{display:none}
+.focus{--tap:var(--row);--field:var(--row);touch-action:pan-y;overflow-wrap:anywhere}
+.focus .inp{font-size:var(--f-title)}
+.focus .note{font-size:var(--f-text)}
+.focus .ex h1{flex:1;min-width:0;font-size:var(--f-sheet);line-height:1.15}
+.fhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.fdots{display:flex;gap:4px;margin-bottom:16px}
+.fdots i{flex:1;height:8px;border:var(--line);border-radius:var(--r-pill);background:var(--card)}
+.fdots i.done{background:var(--lime)}
+.fdots i.on{background:var(--ink)}
+/* workout done is a lime cell: a thick ink wall with white beads on it (docs/look.md) */
+.fdone{position:relative;margin:6px 6px 24px;padding:20px 18px;background:var(--lime);border:10px solid var(--ink);border-radius:44px 52px 48px 56px/50px 42px 56px 46px;box-shadow:6px 7px 0 var(--ink)}
+.fdone::before{content:'';position:absolute;inset:-7px;border:4px dotted var(--white);border-radius:44px 52px 48px 56px/50px 42px 56px 46px;pointer-events:none}
+.fdone>div{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.fdone h2{font-size:var(--f-sheet);line-height:1.15;margin:0 0 4px}
+.bigtick{display:flex;flex:none;align-items:center;justify-content:center;width:64px;height:64px;border:var(--line);border-radius:50%;background:var(--white);box-shadow:var(--shadow-btn)}
+.bigtick svg{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}
+.fsets{margin:0 0 6px;color:var(--muted)}
+.fsets+.fib{margin-bottom:16px}
+.fnav{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--card);border-top:var(--line);padding:3px var(--edge) calc(env(safe-area-inset-bottom) + 3px)}
+.fnav>div{max-width:488px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+
+/* the rest timer: a bar above the tabs. The page, a focused field and Undo make room for it */
+#rest{position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 74px);z-index:5;max-width:504px;margin:0 auto;display:none;flex-direction:column;gap:8px;padding:10px;background:var(--card);border:var(--line);border-radius:var(--r-card);box-shadow:var(--shadow-card)}
+#rest.over{background:var(--lime)}
+body.resting #rest{display:flex}
+.rtop{display:flex;align-items:center;gap:12px}
+.rtime{font-family:var(--display);font-size:var(--f-sheet);font-weight:800;letter-spacing:-.02em;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums}
+.rinfo{flex:1;min-width:0;line-height:1.3}
+.rinfo b{display:block}
+.rinfo span{display:block;overflow-wrap:anywhere}
+.rbtns{display:flex;gap:6px}
+.rbtns .btn{flex:1 1 auto;padding:0 6px}
+body.resting #app{padding-bottom:calc(env(safe-area-inset-bottom) + 104px + var(--rest,0px))}
+body.resting #toast{bottom:calc(env(safe-area-inset-bottom) + 74px + var(--rest,0px))}
+html:has(body.resting){scroll-padding-bottom:calc(env(safe-area-inset-bottom) + 74px + var(--rest,0px))}

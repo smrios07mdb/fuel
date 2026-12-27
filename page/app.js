@@ -1,0 +1,317 @@
+'use strict';
+/* What every screen shares (`render`, buttons, notices, charts, sheets, Undo), then the taps and the start. Loaded last:
+   nothing before it may need more than the files above it while it loads. */
+
+/* ---------- views ---------- */
+const vUnopened=()=>`<div class="unopen">${MARK}${tor('hurt')}<div class="top"><h1>mTOR did not open</h1></div>`+(newer // trying again cannot help newer data
+  ?'<div class="lead"><p>This data is from a newer mTOR. Update the app, then open it again.</p></div>'
+  :lead('Your saved data could not be opened. It is kept, and nothing was changed.',['Try again','data-a="reopen"'])
+    +'<p class="note">If it still does not open, close mTOR and open it again.</p>')+'</div>';
+function render(){
+  if(unopened){$('#app').innerHTML=vUnopened();return}
+  syncGoal();
+  if(ui.tab==='today'&&!hasToday())ui.tab='foods';
+  document.body.classList.toggle('web',!hasToday());
+  const at=ui.tab==='settings'?(hasToday()?'today':'foods'):ui.tab; // Settings is reached from the gear there
+  document.querySelectorAll('nav button[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===at));
+  $('#app').innerHTML=({today:vToday,foods:vFoods,train:vTrain,progress:vProgress,settings:vSettings})[ui.tab]();
+  $('#navgear').innerHTML=hasToday()?'':gearBtn(); // on a wide website the gear is in the top bar
+  document.body.classList.toggle('focusing',ui.tab==='train'&&!!ui.focus);
+  if(ui.tab==='progress'||ui.tab==='today'&&(ui.span||ui.card))bindChart();
+  restPaint();
+}
+const btn=(b,pri,sm)=>`<button class="btn${pri?' pri':''}${sm?' sm':''}" ${b[1]}>${b[0]}</button>`;
+/* every screen opens with one answer and one filled button for the next step. No main: nothing needs doing */
+const leadBtns=(main,...alts)=>(main?btn(main,1):'')+alts.filter(Boolean).map(b=>btn(b)).join('');
+const lead=(text,main,...alts)=>`<div class="lead">${text?`<p id="leadp">${text}</p>`:''}<div class="btns" id="leadb">${leadBtns(main,...alts)}</div></div>`;
+const sech=(t,r)=>`<div class="sech"><h2 class="t">${t}</h2>${r?`<span class="r">${r}</span>`:''}</div>`;
+const notice=(text,btns)=>`<div class="alert"><span class="at">${text}</span>${btns}</div>`;
+/* what a day should have: Health paste (burn, weight, body fat) and the three meals */
+const CUT={Breakfast:11,Lunch:15,Dinner:21}; // hour after which an empty slot counts as missing today
+function checks(k){
+  const isT=k===today(),bk=isT?addDays(k,-1):k,hr=new Date().getHours(),u=wUnit(),d=S.log[k]||{},skip=d.skip||[],out=[];
+  const hb=healthTotal(bk),w=S.weights[k],bf=bodyFat(k),wd=parseD(bk).toLocaleDateString('en-US',{weekday:'short'});
+  out.push({kind:'h',id:'burn',name:isT?wd+' burn':'burn',ok:hb>0,val:hb>0?fmt(hb)+' kcal burned '+shortDate(bk):'',due:Object.keys(S.health).length>0&&!noWatch(bk)});
+  out.push({kind:'h',id:'weight',name:'weight',ok:w!=null,val:w!=null?r1(toDisp(w))+' '+u+' on '+shortDate(k):'',due:Object.keys(S.weights).length>0});
+  if(hasBody())out.push({kind:'h',id:'fat',name:'body fat',ok:bf!=null,val:bf!=null?r1(bf)+'% body fat':'',due:true});
+  for(const s of Object.keys(CUT))out.push({kind:'m',id:s,name:s.toLowerCase(),slot:s,ok:entries(k).some(e=>e.slot===s)||skip.includes(s)||!!d.complete,due:!isT||hr>=CUT[s]});
+  return out;
+}
+/* a finished day that Apple Health was read for since, and has no burn of: asking for it again would not help */
+const noWatch=k=>{const at=healthOn()&&S.healthRead&&!S.healthRead.none&&S.healthRead.at;return !!at&&healthTotal(k)===0&&ymd(new Date(at))>k};
+const missing=k=>checks(k).filter(c=>!c.ok&&c.due);
+const recoverText=()=>hasData()?'A snapshot from '+snapWhen(ui.recover)+' still exists. Restoring it replaces what is on this phone now.':'No data here yet. A snapshot from '+snapWhen(ui.recover)+' exists.';
+const RECOVER_BTNS=[['Restore it','data-a="recover"'],['Dismiss','data-a="recoverNo"']];
+/* a snapshot to bring back also shows on the screen the app opens on: that screen may have nothing else on it */
+const recoverNote=()=>ui.recover?`<div class="status">${notice(recoverText(),RECOVER_BTNS.map(b=>btn(b,0,1)).join(''))}</div>`:'';
+/* what needs a look today, most pressing first, each as its words and buttons */
+function thingsToCheck(){
+  const k=today(),y=addDays(k,-1),yd=S.log[y]||{},out=[],unlinked=inApp()&&!healthOn();
+  const add=(text,...btns)=>out.push({text,btns});
+  if(ui.recover)add(recoverText(),...RECOVER_BTNS);
+  if(heldEntries.some(x=>x.why==='newer'))add('Update mTOR on your iPhone. Your watch sent entries this version cannot read. They are kept.');
+  if(unlinked)add('Apple Health is not connected yet.',['Set up Health','data-a="sp" data-p="health"']);
+  const mh=unlinked?[]:missing(k).filter(c=>c.kind==='h'); // a meal not eaten has its Add button on Foods
+  if(mh.length){
+    const read=healthBtn(undefined,'Paste');
+    let main=[read[2]||read[0],read[1]],alt=['Enter',`data-a="${mh.some(c=>c.id!=='burn')?'weigh':'healthManual'}" data-k="${k}"`];
+    if(inApp())[main,alt]=[alt,main]; // connected, mTOR reads by itself, so Read now is the spare one
+    add('Missing from Health: '+andList(mh.map(c=>c.id==='burn'?c.name+' ('+shortDate(y)+')':c.name))+'.',main,alt);
+  }
+  const open=entries(y).length&&!yd.complete,none=!entries(y).length&&!(yd.skip||[]).length&&Object.keys(S.log).some(x=>x<y&&entries(x).length);
+  if(open||none)add(open?shortDate(y)+' is not marked complete.':'Nothing is logged for '+shortDate(y)+'.',['Open',`data-a="goDay" data-k="${y}"`]);
+  if(backupDue())add(backupNotice(),['Back up','data-a="export"'],['Later','data-a="snooze"']);
+  return out;
+}
+function backupNotice(){
+  if(!backupDue())return '';
+  const a=backupAge();
+  return cloudNewer()?'Newest copy in iCloud Drive: '+dayAgo(cloud.uploaded)+'.':a===null?'No backup yet.':'Last backup '+shortDate(ymd(new Date(S.meta.lastBackup)))+', '+plural(a,'day')+' ago.';
+}
+function gearBtn(){
+  const n=thingsToCheck().length;
+  return `<button class="btn round gear" data-a="tab" data-t="settings" aria-label="Settings${n?`, ${plural(n,'thing')} to check`:''}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>${n?`<span class="badge" aria-hidden="true">${n}</span>`:''}</button>`;
+}
+const kv=(k,v)=>`<div class="kv"><span class="k">${k}</span><span class="v">${v}</span></div>`;
+const ficon=(k,bg)=>bicon(k,bg,1);
+/* gen.py's chevron, on the rows and the day arrows of Foods */
+const CHEV='<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
+const BACK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
+const GO='<svg class="go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>'; // the small one, on a tile and beside a name
+const opensWords=(page,stop='.')=>`<i class="sr">${stop} Open ${esc(page)}</i>`; // VoiceOver says what was there before, then this. stop: '' after a sentence
+const NEXT=CHEV.replace(' class="chev"','');
+/* The pieces of the biology look (docs/look.md). The wordmark: its O is the app icon's cell */
+const MARK='<span class="mark" role="img" aria-label="mTOR"><span aria-hidden="true">mT</span><svg aria-hidden="true" viewBox="0 0 32 32"><circle cx="16" cy="16" r="13" style="fill:var(--lime);stroke:var(--ink)" stroke-width="3.500"/><circle cx="16" cy="16" r="13" fill="none" style="stroke:var(--page)" stroke-width="1.800" stroke-linecap="round" stroke-dasharray="0.1 5.800"/><circle cx="18.500" cy="14.500" r="5" style="fill:var(--violet);stroke:var(--ink)" stroke-width="2.500"/></svg><span aria-hidden="true">R</span></span>';
+/* the lab sticker that names a chart card */
+const fig=n=>`<span class="sticker">Fig. ${n}</span>`;
+/* a faint line every 16 behind a chart */
+const chartGrid=(x1,x2,top,base)=>{let h='';for(let y=base-16;y>top-4;y-=16)h+=`<line class="grid" x1="${x1}" x2="${x2}" y1="${y}" y2="${y}"/>`;return h};
+/* a row that does or opens one thing */
+const linkRow=(icon,name,act,sub)=>`<button class="row" ${act}>${icon}<span class="nm">${name}${sub?`<small>${sub}</small>`:''}</span>${CHEV}</button>`;
+
+/* ---------- charts ---------- */
+/* the charts on screen, by id: each one's points, as x, y and what a touch says */
+let charts={},chartW=330;
+/* a chart card's title states the finding, worked out from its data. With too little to say it is the plain name */
+const chartTitle=t=>`<h3 class="ctitle">${t}</h3>`;
+/* the weight chart and its kin: the change in the 7-day average from the first reading on screen to the last.
+   It needs what the trend needs: 5 readings over 10 days */
+function trendTitle(m,pts){
+  const name=METRICS[m][0],first=pts[0],last=pts[pts.length-1],span=pts.length?dayDiff(first.k,last.k):0;
+  if(pts.length<5||span<10)return name;
+  const d=r1(r1(last.avg)-r1(first.avg)),time=span<14?plural(span,'day'):plural(Math.round(span/7),'week');
+  const amount=m==='fat'?plural(Math.abs(d),'point'):Math.abs(d)+' '+wUnit();
+  return (m==='lean'?'Lean mass':name)+(d===0?' is level over '+time:` is ${d<0?'down':'up'} ${amount} in ${time}`);
+}
+const chartWidth=()=>Math.min(520,window.innerWidth||390)-60; // the screen less the page edges and the card's padding and border
+/* the same on a page opened from Today: its cards have 16 of padding, and from 700 wide it has two columns (.pcols) */
+const pageChartWidth=()=>{const w=window.innerWidth||390;return w<700?chartWidth()-8:(Math.min(1040,w-56)-20)/2-36};
+function chart(){
+  const m=ui.metric||'weight',M=METRICS[m],pts=weightSeries(m),unit=M[2]();
+  if(pts.length<2)return `<div class="card ahead chartcard">${fig(1)}${chartTitle(M[0])}<div class="empty">${tor('asleep')}${m==='weight'?'Log weight on two or more days to see the trend.':'Needs two or more days with body fat from your scale.'+(inApp()?' It comes from Apple Health.':' Add fat= to the Health Shortcut (Settings → Apple Health).')}</div></div>`;
+  const W=chartW,H=200,L=44,R=58,T=12,B=30;
+  const x0=pts[0].k,span=Math.max(1,dayDiff(x0,pts[pts.length-1].k));
+  const vs=pts.flatMap(p=>[p.v,p.avg]);let lo=Math.min(...vs),hi=Math.max(...vs);const pad=Math.max(m==='fat'?0.3:0.5,(hi-lo)*0.15);lo-=pad;hi+=pad;
+  const X=k=>L+(W-L-R)*dayDiff(x0,k)/span,Y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo));
+  charts.chart=pts.map(p=>({x:X(p.k),y:Y(p.avg),tip:`${shortDate(p.k)} · ${r1(p.v)}${unit==='%'?'%':' '+unit}<br><span>7-day avg ${r1(p.avg)}</span>`}));
+  const ticks=[lo+(hi-lo)*0.1,(lo+hi)/2,hi-(hi-lo)*0.1];
+  const last=pts[pts.length-1],title=trendTitle(m,pts);
+  return `<div class="card chartcard">${fig(1)}${chartTitle(title)}<div class="chart" id="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${title}">
+  ${chartGrid(L,W-R,T,H-B)}${ticks.map(t=>`<text x="${L-6}" y="${Y(t)+4}" text-anchor="end">${r0(t)}</text>`).join('')}
+  <line class="base" x1="${L}" x2="${W-R}" y1="${H-B}" y2="${H-B}"/>
+  ${pts.map(p=>`<circle class="read" cx="${X(p.k)}" cy="${Y(p.v)}" r="3"/>`).join('')}
+  <polyline class="trend" points="${pts.map(p=>X(p.k)+','+Y(p.avg)).join(' ')}"/>
+  <circle class="mark" cx="${X(last.k)}" cy="${Y(last.avg)}" r="5"/>
+  <text class="val" x="${X(last.k)+9}" y="${Y(last.avg)+4}">${r1(last.avg)}</text>
+  <text x="${L}" y="${H-8}">${shortDate(x0)}</text>
+  <text x="${W-R}" y="${H-8}" text-anchor="end">${shortDate(last.k)}</text>
+  <line class="cross" y1="${T}" y2="${H-B}" style="display:none"/>
+  <circle class="mark crossdot" r="5" style="display:none"/>
+  </svg><div class="tip"></div></div>
+  <p class="note under">Dots: each day. Line: 7-day average.</p></div>`;
+}
+function bindChart(){
+  for(const[id,pts]of Object.entries(charts)){
+    const el=$('#'+id);if(!el)continue;
+    const svg=el.querySelector('svg'),tip=el.querySelector('.tip'),cr=el.querySelector('.cross'),dot=el.querySelector('.crossdot');
+    const move=ev=>{const b=svg.getBoundingClientRect(),x=(ev.clientX-b.left)/b.width*chartW;let best=pts[0];for(const p of pts)if(Math.abs(p.x-x)<Math.abs(best.x-x))best=p;
+      cr.setAttribute('x1',best.x);cr.setAttribute('x2',best.x);cr.style.display='';dot.setAttribute('cx',best.x);dot.setAttribute('cy',best.y);dot.style.display=best.none?'none':'';
+      tip.innerHTML=best.tip;tip.style.display='block';
+      const px=best.x/chartW*b.width;tip.style.left=clamp(px-tip.offsetWidth/2,0,b.width-tip.offsetWidth)+'px'};
+    const hide=()=>{tip.style.display='none';cr.style.display='none';dot.style.display='none'};
+    el.addEventListener('pointermove',move);el.addEventListener('pointerdown',move);el.addEventListener('pointerleave',hide);
+  }
+}
+
+/* ---------- sheets ---------- */
+let ctx={};
+function sheet(title,body,micro,plain){ // plain: a sheet of Today or Train, or the plus sheet, with no graph paper
+  dropReplace();ui.redate=null;$('#sheet').classList.toggle('paper',!plain);
+  $('#sheet').innerHTML=`<div class="shh"><div><div class="micro" id="shmicro">${micro||''}</div><h2 class="ttl" id="shttl">${esc(title)}</h2></div><button class="btn round" data-a="close" aria-label="Close">✕</button></div><div class="shb">${body}</div>`;
+  document.body.classList.add('sheet');
+}
+function closeSheet(){dropReplace();if(deferred){deferred=false;setTimeout(addWaiting)}ui.redate=null;ui.crossed=false;document.body.classList.remove('sheet');$('#sheet').innerHTML=''}
+function toast(m,undo){const t=$('#toast');t.innerHTML='<span>'+esc(m)+'</span>'+(undo?'<button data-a="undo">Undo</button>':'');toast.undo=undo||null;t.classList.toggle('act',!!undo);t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>{t.classList.remove('on');toast.undo=null},undo?6000:Math.max(2200,m.length*70))}
+async function copyText(text,msg,title){
+  try{await navigator.clipboard.writeText(text);toast(msg)}
+  catch(e){sheet(title,`<div class="stack"><label class="field"><span class="micro">Select all, then copy</span><textarea id="cp" readonly style="height:300px">${esc(text)}</textarea></label><button class="btn pri full" data-a="close">Done</button></div>`,'Copy');const a=$('#cp');a.focus();a.select()}
+}
+let armed=null,armT=0; // armT: the timer of the newest arming, so an older one cannot disarm it
+const weightRange=()=>`Enter a weight from ${Math.ceil(toDisp(25))} to ${Math.floor(toDisp(320))} ${wUnit()}.`;
+function twoTap(el,key,label){clearTimeout(armT);if(armed===key){armed=null;return true}armed=key;el.dataset.orig=el.textContent;el.dataset.armed='1';el.textContent=label;armT=setTimeout(()=>{if(armed===key){armed=null;if(el.isConnected){delete el.dataset.armed;el.textContent=el.dataset.orig}}},3000);return false}
+
+/* share sheet on the phone, a download elsewhere. 'shared' once a share really finished, 'download' when a download
+   was only started (it can still be cancelled), false if the sheet was dismissed */
+async function shareFile(name,text,type){
+  const blob=new Blob([text],{type});
+  try{const file=new File([blob],name,{type});if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file]});return 'shared'}}catch(e){if(e&&e.name==='AbortError')return false}
+  if(window.fuelFiles){toast('The share sheet did not open. Try again.');return false} // the app's web view has no download
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();return 'download';
+}
+
+/* ---------- actions ---------- */
+const sheetOpen=()=>document.body.classList.contains('sheet');
+/* a page opened from Today starts at its top. Its way back returns to the same place on Today */
+let todayAt=0;
+function leaveToday(){folds.clear();todayAt=window.scrollY||0;window.scrollTo(0,0)}
+function backToToday(){render();window.scrollTo(0,todayAt)}
+Object.assign(A,{
+  tab(d){if(d.t==='today'||d.t==='foods'||d.t==='settings')ui.date=today();if(d.t==='foods'){ui.fv='today';ui.meal=null;ui.cf=false}if(d.t==='train')ui.tr=ui.focus=ui.ex=ui.set=null;if(d.t==='today'){ui.bodyDay=null;ui.ready=false;ui.card=null}ui.tab=d.t;ui.q='';ui.sp=ui.pg=ui.span=null;window.scrollTo(0,0);render();if(d.t==='today')askBody();if(d.t==='progress')askProgress()},
+  close(){closeSheet();render()},
+  go(d){ui.tab=d.t;ui.pg=d.v;ui.sp=ui.span=null;ui.metric=d.m||'weight';window.scrollTo(0,0);render();if(d.at)$('#'+d.at).scrollIntoView()},
+  focus(d){$('#'+d.id).focus()},
+  home(){ui.tab=hasToday()?'today':'foods';ui.sp=ui.span=null;window.scrollTo(0,0);render();if(ui.tab==='today')askBody()},
+  undo(){const f=toast.undo;toast.undo=null;clearTimeout(toast.t);$('#toast').classList.remove('on');if(f)f()},
+});
+document.addEventListener('touchstart',()=>{},{passive:true}); // iOS shows a press (:active) only with this
+document.addEventListener('click',ev=>{const el=ev.target.closest('[data-a]');if(!el||el.disabled)return;if(rest)unlockAudio();rollDay();const fn=A[el.dataset.a];if(fn)fn(el.dataset,el)}); // a tap just after midnight saves to the new day
+document.addEventListener('input',ev=>{
+  const t=ev.target;
+  if(t.id==='ukey'){S.settings.usdaKey=t.value.trim();save();refreshLead()}
+  else if(t.id==='fq'){ui.q=t.value;$('#flist').innerHTML=foodsList()}
+  else if(t.id==='aq')addSearch(t.value);
+  else if(t.id==='pq'){ctx.pick.q=t.value;if(ctx.pick.tab!=='usda'){const l=pickerList();$('#plist').innerHTML=l;$('#pfoot').innerHTML=pickerFoot(l)}}
+  else if(t.id==='pl'){textDay(ctx.paste,t.value,ev);$('#plout').innerHTML=pasteOut()}
+  else if(t.id==='hp')textDay(ctx.burn,t.value,ev);
+  else if(t.dataset.tw){ // a load or a rep count: kept as typed, without redrawing the field
+    const x=trSet(+t.dataset.s,+t.dataset.i),n=/\d/.test(t.value)?num(t.value):null;
+    x[t.dataset.tw]=n===null||t.dataset.tw==='reps'?n:Math.round(fromDisp(n)*1000)/1000;byHand(x);
+    if(x.done)x.typed=Date.now(); // a correction: an older tick from the watch does not put the numbers back
+    save();
+    if(t.dataset.tw==='weight')trRefresh();
+  }
+  else if(t.dataset.ww){ // the same for a warm-up set. Blank follows the suggestion again
+    const x=warmHere(t.dataset),n=/\d/.test(t.value)?num(t.value):null;
+    warmPut(x,t.dataset.ww,n===null||t.dataset.ww==='reps'?n:Math.round(fromDisp(n)*1000)/1000,Date.now());
+    save();
+    const back=$(`#wb-${t.dataset.s}-${t.dataset.i}`);if(back)back.hidden=!warmOwn(x);
+  }
+  else if(t.dataset.note!==undefined){setNote(t.dataset.note,t.value);save();render()} // the sheet stays as it is typed in
+  else if(t.dataset.step){ // the load step belongs to the exercise, in kg like every load. Blank goes back to the program's
+    const v=ui.tr,b=blocks()[v.b],{id}=trSlot(b,v.c,v.d,+t.dataset.step),n=num(t.value);
+    if(n>0)b.steps[id]=Math.round(fromDisp(n)*1000)/1000;else delete b.steps[id];
+    save();trRefresh();
+  }
+  else if(t.id==='amt'){ctx.amt.val=t.value;$('#aout').innerHTML=amtOut()}
+  else if(t.dataset.ml!=null){const i=ctx.ml.items[+t.dataset.ml];i.g=num(t.value);paintItem(t,i);$('#mlout').innerHTML=mlOut()}
+  else if(t.dataset.mi!=null||t.id==='ry'||t.id==='rp'){syncMeal();if(t.dataset.mi!=null)paintItem(t,ctx.meal.items[+t.dataset.mi]);$('#mout').innerHTML=mealOut()} // totals update in place: a redraw here would swallow the tap on Save
+  else if(['fk','fp','fc','ff'].includes(t.id))$('#fcheck').textContent=macroCheck(...['fk','fp','fc','ff'].map(id=>$('#'+id).value));
+  else if(t.id==='wv')$('#wdish').innerHTML=petri(t.value);
+  else if(t.id==='wd')$('#wlast').innerHTML=lastWeighed(t.value||today());
+});
+document.addEventListener('keydown',ev=>{if(ev.key==='Enter'&&ev.target.id==='pq'&&ctx.pick&&ctx.pick.tab==='usda'){ev.preventDefault();usdaSearch()}});
+document.addEventListener('keydown',ev=>{ // focus mode with a keyboard. In a field the arrows move the cursor
+  if(!ui.focus||ui.tab!=='train'||document.body.classList.contains('sheet'))return;
+  if(ev.key==='Escape')A.focusOff();
+  else if(!/^(INPUT|SELECT|TEXTAREA)$/.test(ev.target.tagName)&&(ev.key==='ArrowLeft'||ev.key==='ArrowRight'))focusStep(ev.key==='ArrowRight'?1:-1);
+});
+/* a swipe across focus mode changes the exercise: left for the next, right for the one before. One that starts on a
+   field, a button or the notes does not, nor one on the rest bar, a sheet or a notice */
+const SWIPE_MIN=60,SWIPE_DRIFT=55;
+let swipe=null;
+document.addEventListener('touchstart',ev=>{
+  const t=ev.touches.length===1&&ev.touches[0];
+  swipe=t&&ui.focus&&ui.tab==='train'&&!ev.target.closest('input,select,textarea,button,label,.fnotes,#rest,#sheet,#scrim,#toast,#bar')?{x:t.clientX,y:t.clientY}:null;
+},{passive:true});
+document.addEventListener('touchend',ev=>{
+  if(!swipe)return;
+  const t=ev.changedTouches[0],dx=t.clientX-swipe.x,dy=t.clientY-swipe.y;swipe=null;
+  if(ui.focus&&Math.abs(dx)>SWIPE_MIN&&Math.abs(dy)<SWIPE_DRIFT)focusStep(dx<0?1:-1);
+},{passive:true});
+document.addEventListener('touchcancel',()=>{swipe=null});
+/* a swipe from the left edge goes back from a page opened from Today, as its back button does */
+const EDGE=24;
+let edge=null;
+document.addEventListener('touchstart',ev=>{
+  const t=ev.touches.length===1&&ev.touches[0];
+  edge=t&&t.clientX<=EDGE&&ui.tab==='today'&&!sheetOpen()?{x:t.clientX,y:t.clientY}:null;
+},{passive:true});
+document.addEventListener('touchend',ev=>{
+  if(!edge)return;
+  const t=ev.changedTouches[0],dx=t.clientX-edge.x,dy=t.clientY-edge.y;edge=null;
+  const back=$('#app [data-back]');
+  if(back&&dx>SWIPE_MIN&&Math.abs(dy)<SWIPE_DRIFT)back.click();
+},{passive:true});
+document.addEventListener('touchcancel',()=>{edge=null});
+document.addEventListener('change',ev=>{
+  const t=ev.target;
+  if(t.id==='imp'&&t.files[0]){const file=t.files[0],rd=new FileReader();rd.onload=()=>openFile(rd.result,file);
+    rd.readAsText(file);t.value='';return}
+  if(t.id==='progfile'&&t.files[0]){const rd=new FileReader();rd.onload=()=>{
+    const p=readProgram(rd.result);if(!p)return toast(BAD_PROGRAM);
+    ui.lost=null;addProgram(p);
+  };rd.readAsText(t.files[0]);t.value='';return}
+  if(t.id==='oldfiles'&&t.files.length){const files=[...t.files];t.value='';bringIn(files);return}
+  if(t.id==='liftpick'){ui.lift=t.value;render();return}
+  if(t.dataset.mi!=null)return;
+  if(t.dataset.train)return setTrain(t.dataset.train,t.value);
+  if(!t.dataset.set)return;
+  const[a,b]=t.dataset.set.split('.');
+  S[a][b]=t.dataset.bool?t.value==='1':t.dataset.str?t.value.trim():num(t.value);save();
+  if(a==='targets'&&b==='kcal'&&S.targets.goal!=='custom'){S.targets.goal='custom';save();render();return}
+  if(a==='targets'){if(S.targets.mode==='pct'){applyPct();save()}const n=$('#macronote');if(n)n.textContent=targetNote();paintTrain()}
+  refreshLead();
+});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(snapT);snapshot().catch(()=>{});sendPack();writeHealth();dailyCopy()}else addWaiting()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){rollDay();askHealth();checkCloud();if(ui.tab==='today'&&ui.ready)askBody();liveTick()}});
+setInterval(()=>{if(cloud&&cloud.waiting&&!document.hidden)checkCloud()},5000); // until iCloud says it is uploaded
+if(window.addEventListener)for(const type of ['pageshow','focus'])window.addEventListener(type,rollDay);
+setInterval(rollDay,1000); // while the app is open
+setInterval(liveTick,30000);
+document.addEventListener('visibilitychange',()=>{noWake=false;restPaint()});
+setInterval(restPaint,250);
+setInterval(healthTick,3000);
+
+const textBefore=textBeforeUpdate();
+if(window.fuelCloud)try{cloud={uploaded:window.fuelCloud.last()}}catch(e){cloud={}} // before the first draw: Today's reminder looks at it
+load();const updateKept=keepBeforeUpdate(textBefore);rest=restLoad();render();
+window.fuelArrived=()=>{addWaiting();if(onHealthPage())showAdded()}; // the app calls it while the page is open. Apple's scores show there
+window.fuelHealthRead=healthArrived; // and this when a Health read is done
+window.fuelAppleShared=appleShared; // and this when the file with Apple's scores is shared
+window.fuelScores=scoresArrived; // the scores it was asked for
+window.fuelScoresChanged=askOpenScores; // new body readings are on the phone
+window.fuelOpen=t=>{if(!sheetOpen())A.tab({t})}; // a tap on a widget. A sheet stays open: it may hold typed text
+window.fuelBody=bodyArrived; // one day of Today
+window.fuelBodyWeek=bodyWeekArrived; // its week view
+window.fuelBodyReading=readingArrived; // one health reading's page
+window.fuelBodyMoved=movedArrived; // what moved it, on that page and on Sleep
+window.fuelBodyLoad=loadArrived; // a day's Load page
+window.fuelBodyWorkout=workoutArrived; // one walk's or workout's
+window.fuelBodySleep=sleepArrived; // the Sleep page
+window.fuelHealthWritten=healthWritten; // and this after a write
+window.fuelCloudStatus=cloudArrived; // and this about the copy in iCloud Drive
+checkCloud();
+offerSnapshot();addWaiting();sendPack();askHealth();writeHealth(true);askBody();
+if('ResizeObserver' in window)new ResizeObserver(()=>document.documentElement.style.setProperty('--bar',$('#bar').offsetHeight+'px')).observe($('#bar'));
+if('ResizeObserver' in window)new ResizeObserver(()=>document.documentElement.style.setProperty('--rest',$('#rest').offsetHeight+8+'px')).observe($('#rest'));
+if(window.addEventListener)window.addEventListener('resize',()=>{if(ui.tab==='progress'&&!ui.span&&chartWidth()!==chartW||ui.span&&chartWidth()-4!==chartW||ui.tab==='today'&&!ui.span&&(ui.ready||ui.card&&(isReading(ui.card.id)||['sleep','load','workout'].includes(ui.card.id)))&&pageChartWidth()!==chartW)render()}); // the chart is drawn at its real width
+(navigator.storage&&navigator.storage.persist?navigator.storage.persist().catch(()=>{}):Promise.resolve()).then(()=>updateKept).then(snapInfo);
+function offerSnapshot(){ // after the data opens: an empty phone, or one whose data was damaged, is offered a snapshot
+  if(unopened)return;
+  let offered='';try{offered=store().getItem(BAD_OFFER)||''}catch(e){}
+  if(!fresh&&!offered||typeof indexedDB==='undefined')return; // with no IndexedDB there are no snapshots
+  looking=true;
+  snapList().then(sn=>{const rec=offered?sn.find(x=>x.k===offered):!hasData()&&sn[0];if(rec){ui.recover=rec;if((ui.tab==='today'||ui.tab==='foods')&&!document.body.classList.contains('sheet'))showAdded()}})
+    .catch(()=>{}).then(()=>{looking=false;addWaiting()});
+}
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
