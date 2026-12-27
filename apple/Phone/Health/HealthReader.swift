@@ -95,10 +95,12 @@ final class HealthReader: HealthRead.Health {
 
     func has(_ kind: BodyStore.Kind) -> Bool { Self.type(kind) != nil }
 
-    func oldest(_ kind: BodyStore.Kind) async throws -> Date? {
+    func oldest(_ kind: BodyStore.Kind, from origins: [HKSource]?) async throws -> Date? {
         guard let type = Self.type(kind) else { return nil }
         return try await HKSampleQueryDescriptor(
-            predicates: [.sample(type: type)], sortDescriptors: [SortDescriptor(\.startDate)], limit: 1
+            predicates: [
+                .sample(type: type, predicate: origins.map { HKQuery.predicateForObjects(from: Set($0)) })
+            ], sortDescriptors: [SortDescriptor(\.startDate)], limit: 1
         ).result(for: store).first?.startDate
     }
 
@@ -111,9 +113,15 @@ final class HealthReader: HealthRead.Health {
         }
     }
 
-    func origins(of total: HealthRead.Total) async throws -> [(id: String, origin: HKSource)] {
-        try await HKSourceQueryDescriptor(predicate: .quantitySample(type: Self.type(total))).result(for: store)
-            .map { ($0.bundleIdentifier, $0) }
+    func origins(of written: HealthRead.Written) async throws -> [(id: String, origin: HKSource)] {
+        let sources =
+            switch written {
+            case .basal:
+                try await HKSourceQueryDescriptor(predicate: .quantitySample(type: HKQuantityType(.basalEnergyBurned)))
+                    .result(for: store)
+            case .workouts: try await HKSourceQueryDescriptor(predicate: .workout()).result(for: store)
+            }
+        return sources.map { ($0.bundleIdentifier, $0) }
     }
 
     func totals(

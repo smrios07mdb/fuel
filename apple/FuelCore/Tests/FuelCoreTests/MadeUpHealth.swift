@@ -3,7 +3,8 @@ import Foundation
 @testable import FuelCore
 
 /// A made-up Apple Health. It answers as Health does: totals share a sample out over the intervals it touches, access
-/// taken away gives nothing and no error, and a locked phone or a stretch it cannot add up is an error.
+/// taken away gives no error and nothing but mTOR's own workouts, and a locked phone or a stretch it cannot add up is an
+/// error.
 final class MadeUpHealth: HealthRead.Health, @unchecked Sendable {
     struct Broken: Error { var failure: HealthRead.Failure? }
 
@@ -27,6 +28,7 @@ final class MadeUpHealth: HealthRead.Health, @unchecked Sendable {
     }
 
     static let watch = "com.apple.health.WATCH"
+    static let mTOR = "io.github.smrios07mdb.fuel"
     static let iPhone = "com.apple.health.PHONE"
 
     let calendar: Calendar
@@ -57,6 +59,8 @@ final class MadeUpHealth: HealthRead.Health, @unchecked Sendable {
         get { lock.withLock { _held } }
         set { lock.withLock { _held = newValue } }
     }
+    /// An app without access still gets the workouts it wrote itself.
+    private var sessions: [Session] { held.sessions.filter { !refused || HealthDays.isFuel($0.workout.source) } }
     var asked: Int { lock.withLock { calls } }
 
     func forget() {
@@ -79,10 +83,13 @@ final class MadeUpHealth: HealthRead.Health, @unchecked Sendable {
     func has(_ kind: BodyStore.Kind) -> Bool { !missing.contains(kind) }
     func log(_ line: String, failed: Bool) {}
 
-    func oldest(_ kind: BodyStore.Kind) async throws -> Date? {
+    func oldest(_ kind: BodyStore.Kind, from origins: [String]?) async throws -> Date? {
         try question()
         if notAsked.contains(kind) { throw Broken(failure: .notAsked) }
         if kind == .estimatedEffort, let estimateFails { throw Broken(failure: estimateFails) }
+        if kind == .workouts {
+            return sessions.map(\.workout).filter { origins?.contains($0.source) ?? true }.map(\.start).min()
+        }
         if refused { return nil }
         let held = held
         func first(_ samples: [Sample]?) -> Date? { samples?.map(\.start).min() }
@@ -97,15 +104,16 @@ final class MadeUpHealth: HealthRead.Health, @unchecked Sendable {
         case .heart: first(held.totals[.heart])
         case .steps: first(held.totals[.steps])
         case .energy: first(held.totals[.active])
-        case .workouts: held.sessions.map(\.workout.start).min()
+        case .workouts: nil
         case .effort: held.sessions.filter { !$0.rated.isEmpty }.map(\.workout.start).min()
         case .estimatedEffort: held.sessions.filter { !$0.estimated.isEmpty }.map(\.workout.start).min()
         }
     }
 
-    func origins(of total: HealthRead.Total) async throws -> [(id: String, origin: String)] {
+    func origins(of written: HealthRead.Written) async throws -> [(id: String, origin: String)] {
         try question()
-        return refused ? [] : Set((held.totals[total] ?? []).map(\.source)).sorted().map { ($0, $0) }
+        let basal = refused ? [] : (held.totals[.basal] ?? []).map(\.source)
+        return Set(written == .basal ? basal : sessions.map(\.workout.source)).sorted().map { ($0, $0) }
     }
 
     func totals(
@@ -189,13 +197,14 @@ final class MadeUpHealth: HealthRead.Health, @unchecked Sendable {
 
     func workouts(from start: Date, to end: Date?) async throws -> [(session: Session, workout: HealthRead.Workout)] {
         try question()
-        return refused ? [] : held.sessions.map { ($0, $0.workout) }
+        return sessions.map { ($0, $0.workout) }
             .filter { $0.1.start >= start && $0.1.start < end ?? .distantFuture }
     }
 
     func efforts(of session: Session, estimated: Bool) async throws -> [Double] {
         try question()
         if estimated, let estimateFails { throw Broken(failure: estimateFails) }
+        if refused { return [] }
         return estimated ? session.estimated : session.rated
     }
 }

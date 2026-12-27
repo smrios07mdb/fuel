@@ -354,6 +354,36 @@ private func records(_ health: MadeUpHealth, _ from: String, _ to: String) async
         #expect(try kept().count == 80)
     }
 
+    /// A workout saved by mTOR itself, which Health gives back also without access.
+    private func own(_ day: String) -> MadeUpHealth.Session {
+        .init(
+            workout: .init(
+                start: at(day, 19), end: at(day, 20), name: "Strength training", seconds: 3600, kcal: nil,
+                source: MadeUpHealth.mTOR))
+    }
+
+    /// `version` 5 has the records read again after an update, which must not put mTOR's workouts in their place.
+    @Test(arguments: [6, 5]) func mTORsOwnWorkoutsDoNotPassForAccess(_ version: Int) async throws {
+        defer { clean() }
+        let health = made("2030-05-01", 51)
+        health.held.sessions += [own("2030-05-02"), own("2030-06-19")]
+        try await update(health)
+        let before = try kept()
+        #expect(before.count == 51 && before[49].workouts.count == 2)
+        let file = folder.appending(path: "Body/read.json")
+        var state = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+        state["version"] = version
+        try JSONSerialization.data(withJSONObject: state).write(to: file)
+        health.refused = true
+        #expect(try await reads(health).first(.workouts) == nil)
+        try await update(health, now.addingTimeInterval(3600))
+        #expect(try kept() == before)
+        #expect(try store.progress(calendar: calendar)?.nothing == (version == 5 ? true : nil))
+        health.refused = false
+        try await update(health, now.addingTimeInterval(7200))
+        #expect(try kept() == before)
+    }
+
     @Test func noReadingsAtAllLeaveNothingBehind() async throws {
         defer { clean() }
         try await update(MadeUpHealth(calendar))

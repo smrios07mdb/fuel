@@ -17,10 +17,10 @@ public enum HealthRead {
         func failure(_ error: any Error) -> Failure?
         /// False for a kind this iOS does not have.
         func has(_ kind: BodyStore.Kind) -> Bool
-        /// When the oldest sample starts.
-        func oldest(_ kind: BodyStore.Kind) async throws -> Date?
+        /// When the oldest sample starts. `from` nil: whoever wrote it.
+        func oldest(_ kind: BodyStore.Kind, from origins: [Origin]?) async throws -> Date?
         /// Everyone who wrote this, by bundle id.
-        func origins(of total: Total) async throws -> [(id: String, origin: Origin)]
+        func origins(of written: Written) async throws -> [(id: String, origin: Origin)]
         /// Health's own totals, or means for heart rate, one for each interval counted from its start. Of all samples
         /// that touch the time, so it can give an interval outside it too.
         func totals(_ total: Total, in time: Range<Date>, every interval: DateComponents, only: Only<Origin>?)
@@ -47,6 +47,9 @@ public enum HealthRead {
         case stretch
         case other
     }
+
+    /// What it matters for who wrote it.
+    public enum Written: Sendable { case basal, workouts }
 
     /// kcal, beats a minute, and a count of steps.
     public enum Total: String, Sendable { case active, basal, heart, steps }
@@ -208,10 +211,18 @@ extension HealthReads: BodyStore.Source {
     public func first(_ kind: BodyStore.Kind) async throws -> Date? {
         guard health.has(kind) else { return nil }
         return switch kind {
-        case .hrv, .oxygen: try await unlessNotAsked { try await health.oldest(kind) }
-        case .estimatedEffort: try await unlessRefused { try await health.oldest(kind) }
-        default: try await health.oldest(kind)
+        case .hrv, .oxygen: try await unlessNotAsked { try await health.oldest(kind, from: nil) }
+        case .estimatedEffort: try await unlessRefused { try await health.oldest(kind, from: nil) }
+        case .workouts: try await oldestWorkout()
+        default: try await health.oldest(kind, from: nil)
         }
+    }
+
+    /// Without mTOR's own: Health gives an app what it wrote itself also with all access taken away, and that must not
+    /// pass for readings.
+    private func oldestWorkout() async throws -> Date? {
+        let others = try await health.origins(of: .workouts).filter { !HealthDays.isFuel($0.id) }.map(\.origin)
+        return others.isEmpty ? nil : try await health.oldest(.workouts, from: others)
     }
 
     public func readings(days: Range<Date>, nights: Range<Date>) async throws -> BodyDays.Readings {
