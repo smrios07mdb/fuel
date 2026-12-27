@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { ALL, DRAWS, forPage, outputs, partsFor } from '../.github/workflows/apple-parts.mjs';
 import { APP, due } from '../.github/workflows/testflight-due.mjs';
 import { madeUpYear, packFrom } from './apple/made-up-year.mjs';
-import { crashLines, keep, keptOf, lost, run, withTool } from './apple/open-parts.mjs';
+import { crashLines, keep, keptOf, lost, retriedOnce, run, withTool } from './apple/open-parts.mjs';
 
 const SCRIPT = fileURLToPath(new URL('../.github/workflows/site.sh', import.meta.url));
 const workflow = name => readFileSync(new URL(`../.github/workflows/${name}`, import.meta.url), 'utf8');
@@ -654,6 +654,23 @@ test('a command that hangs is ended, and one that fails says so at once', () => 
   assert.equal(run(process.execPath, ['-e', 'console.log(5)'], 10_000), '5');
   assert.throws(() => run('sleep', ['20'], 100, 2), /sleep 20 took over/);
   assert.throws(() => run(process.execPath, ['-e', 'process.exit(3)'], 10_000, 2), { status: 3 });
+});
+
+test('a setup command that fails is retried once, and a second failure is thrown', () => {
+  const tried = (failures) => {
+    const steps = [];
+    const command = () => {
+      steps.push('run');
+      if (steps.filter(s => s === 'run').length <= failures) throw new Error(`failure ${steps.length}`);
+      return 'done';
+    };
+    let result;
+    try { result = retriedOnce(command, error => steps.push(error.message)); } catch (error) { result = `threw ${error.message}`; }
+    return [result, ...steps];
+  };
+  assert.deepEqual(tried(0), ['done', 'run']);
+  assert.deepEqual(tried(1), ['done', 'run', 'failure 1', 'run']);
+  assert.deepEqual(tried(2), ['threw failure 3', 'run', 'failure 1', 'run']);
 });
 
 test('a crash is shown with the lines of its own report', () => {

@@ -25,6 +25,37 @@ private final class TestTime {
     }
 }
 
+/// Sleeps that stay asleep: each one ends when its task is cancelled, or when the test wakes them all.
+@MainActor
+private final class Held {
+    /// Gives one value for each sleep that began.
+    let asleep = AsyncStream.makeStream(of: Void.self)
+    private var sleepers: [AsyncStream<Void>.Continuation] = []
+
+    func sleep() async {
+        let (over, wake) = AsyncStream.makeStream(of: Void.self)
+        sleepers.append(wake)
+        asleep.continuation.yield()
+        for await _ in over {}
+    }
+
+    func wakeAll() {
+        for sleeper in sleepers { sleeper.finish() }
+    }
+}
+
+/// A queue of its own for a task and its child tasks. A turn on Swift's shared pool can come after all the other tests,
+/// which has taken over a minute on GitHub's small Mac.
+private final class OwnQueue: TaskExecutor {
+    static let shared = OwnQueue()
+    private let queue = DispatchQueue(label: "rest-wait-tests")
+
+    func enqueue(_ job: consuming ExecutorJob) {
+        let job = UnownedJob(job)
+        queue.async { job.runSynchronously(on: self.asUnownedTaskExecutor()) }
+    }
+}
+
 /// The question stays open until the tap, so a wait that needs its answer first never ends.
 @Test(.timeLimit(.minutes(1))) @MainActor
 func theTapDoesNotWaitForTheNotificationQuestion() async {
@@ -63,22 +94,43 @@ func aTapMuchTooLateIsNotGiven(late: TimeInterval, taps: Int) async {
     #expect(seen.taps == taps)
 }
 
-@Test(.timeLimit(.minutes(1))) @MainActor
-func aChangedRestStopsTheNotificationAndTheTap() async {
+/// Not `async`, so it takes one turn on Swift's shared pool and no more. A later turn can come after all the other
+/// tests, past the limit. The rest itself runs on the test's own queue and the main actor.
+@Test(.timeLimit(.minutes(1)))
+func aChangedRestStopsTheNotificationAndTheTap() {
+    let done = DispatchSemaphore(value: 0)
+    Task(executorPreference: OwnQueue.shared) {
+        await changeARest()
+        done.signal()
+    }
+    #expect(done.wait(timeout: .now() + 60) == .success)
+}
+
+@MainActor
+private func changeARest() async {
     let seen = Seen()
-    let (scheduling, started) = AsyncStream.makeStream(of: Void.self)
-    let wait = Task {
-        await Rest.wait(until: .now + 600) {
-            started.finish()
-            try? await Task.sleep(for: .seconds(600))
+    let time = TestTime()
+    let held = Held()
+    let end = time.now + 600
+    let rest: @MainActor @Sendable () async -> Void = {
+        await Rest.wait(until: end, timing: time.timing { await held.sleep() }) {
+            await held.sleep()
             seen.cancelled = Task.isCancelled
         } tap: {
             seen.taps += 1
         }
     }
-    for await _ in scheduling {}
+    let wait = Task(executorPreference: OwnQueue.shared) { await rest() }
+    // Both the rest and the notification are asleep.
+    var asleep = 0
+    for await _ in held.asleep.stream {
+        asleep += 1
+        if asleep == 2 { break }
+    }
 
     wait.cancel()
+    // What the cancel did not stop ends now, at the rest's end, so it fails the checks below and does not hang.
+    held.wakeAll()
     await wait.value
 
     #expect(seen.cancelled)
