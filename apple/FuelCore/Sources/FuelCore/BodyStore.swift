@@ -344,6 +344,19 @@ public struct BodyStore: Sendable {
             .filter { $0.k >= from && $0.k <= through }.sorted { $0.k < $1.k }
     }
 
+    /// The same, for the scores and the pages: a night Health gave no time zone for has the one he was in when he woke,
+    /// by the kept day zones. So its times, its usual and On time go by one clock, also after a flight. The files stay
+    /// as they are.
+    func days(from: String, through: String, calendar: Calendar, now: Date) throws -> [BodyDays.Day] {
+        let zones = try zones(calendar, now: now)
+        return try days(from: from, through: through).map { day in
+            guard let night = day.night, night.zone == nil else { return day }
+            var day = day
+            day.night?.zone = zones.zone(at: night.wake)
+            return day
+        }
+    }
+
     /// The months there is a file for, yyyy-MM.
     private func months() throws -> [String] {
         guard FileManager.default.fileExists(atPath: folder.path) else { return [] }

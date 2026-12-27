@@ -90,6 +90,8 @@ public enum BodyScreen {
         /// Readings far from usual, which Ready leaves out.
         public var warnings: [BodyScores.Warning]?
         public var asleep, needed, bed, wake: Double?
+        /// The time zone the night was slept in, to write `bed` and `wake` by. Nil when not known.
+        public var zone: String?
         public var workouts: [BodyScores.Workout] = []
         public var numbers: [Number] = []
         public var parts: [Part] = []
@@ -171,10 +173,11 @@ public enum BodyScreen {
         let store = BodyStore(folder: folder)
         let days = try store.days(
             from: HealthDays.key(BodyScores.first(for: from, settings, calendar), calendar),
-            through: BodyScores.lastRecord(for: date, calendar))
+            through: BodyScores.lastRecord(for: date, calendar), calendar: calendar, now: now)
         let log = try Files.read(folder.appending(path: FileStore.dataFile)).map(TrainingLog.init) ?? TrainingLog()
         return try reply(
-            days, log, day: date, readUntil: store.readUntil(), now: now, settings: settings, calendar: calendar)
+            days, log, day: date, readUntil: store.readUntil(), now: now, settings: settings, calendar: calendar,
+            zones: store.zones(calendar, now: now))
     }
 
     fileprivate static func file(_ folder: URL) -> URL { folder.appending(path: "Body").appending(path: "today.json") }
@@ -189,6 +192,15 @@ public enum BodyScreen {
     public static func reply(
         _ days: [BodyDays.Day], _ log: TrainingLog, day date: Date, readUntil: Date?, now: Date,
         settings: ScoreSettings, calendar: Calendar
+    ) -> Reply {
+        reply(
+            days, log, day: date, readUntil: readUntil, now: now, settings: settings, calendar: calendar,
+            zones: DayZones(calendar))
+    }
+
+    static func reply(
+        _ days: [BodyDays.Day], _ log: TrainingLog, day date: Date, readUntil: Date?, now: Date,
+        settings: ScoreSettings, calendar: Calendar, zones: DayZones
     ) -> Reply {
         let day = calendar.startOfDay(for: date)
         let window = settings.usual.days
@@ -212,7 +224,9 @@ public enum BodyScreen {
         (reply.sleep, reply.ready, reply.load) = (row.sleep, row.ready, row.load)
         (reply.band, reply.loadFrom, reply.loadTo) = (row.band, row.loadFrom, row.loadTo)
         (reply.asleep, reply.needed, reply.bed, reply.wake) = (row.asleep, row.needed, row.bed, row.wake)
+        reply.zone = row.zone
         reply.workouts = BodyLoad.joined(row.workouts, minutes)
+        for i in reply.workouts.indices { reply.workouts[i].zone = reply.workouts[i].start.map(zones.zone(at:)) }
         reply.usualNight = (100 / (1 + exp(-settings.ready.curveStart))).rounded()
         if row.learning == true {
             reply.learning = true

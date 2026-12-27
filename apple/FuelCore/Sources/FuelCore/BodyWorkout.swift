@@ -56,7 +56,7 @@ public enum BodyWorkout {
     /// The workout of the day `day`, yyyy-MM-dd, that began at `start` and has the name `name`, from the files in
     /// `folder`, the one `fuel.json` is in.
     public static func reply(
-        folder: URL, day: String, start: Double, name: String, calendar: Calendar
+        folder: URL, day: String, start: Double, name: String, now: Date = .now, calendar: Calendar
     ) throws -> Reply {
         guard let date = HealthDays.start(of: day, calendar: calendar) else { return .failed(day, start, name) }
         let store = BodyStore(folder: folder)
@@ -69,7 +69,7 @@ public enum BodyWorkout {
         let from = BodyDays.add(-settings.workoutPage.lastDays, to: date, calendar)
         let days = try store.days(
             from: HealthDays.key(BodyScores.first(for: from, settings, calendar), calendar),
-            through: BodyScores.lastRecord(for: date, calendar))
+            through: BodyScores.lastRecord(for: date, calendar), calendar: calendar, now: now)
         let log = try Files.read(folder.appending(path: FileStore.dataFile)).map(TrainingLog.init) ?? TrainingLog()
         return reply(days, log, day: date, start: start, name: name, settings: settings, calendar: calendar)
     }

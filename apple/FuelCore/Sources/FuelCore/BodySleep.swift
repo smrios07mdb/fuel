@@ -41,6 +41,8 @@ public enum BodySleep {
         public var asleep, inBed: Double?
         /// Milliseconds since 1970.
         public var bed, wake: Double?
+        /// The time zone the night was slept in, to write both by. Nil when not known.
+        public var zone: String?
         /// The times the night is on time by, in minutes after midnight by the clock, and how far the night was from
         /// them: above zero is later.
         public var usualBed, usualWake, bedOff, wakeOff: Double?
@@ -76,6 +78,7 @@ public enum BodySleep {
         let screen = try BodyScreen.reply(folder: folder, day: day, now: now, calendar: calendar)
         var reply = Reply(ok: true, k: day)
         (reply.score, reply.asleep, reply.bed, reply.wake) = (screen.sleep, screen.asleep, screen.bed, screen.wake)
+        reply.zone = screen.zone
         if let shown = HealthDays.start(of: screen.of ?? day, calendar: calendar) {
             do {
                 let history = try worked(folder, shown, now: now, calendar)
@@ -95,7 +98,7 @@ public enum BodySleep {
         let first = BodyReading.first(date, settings, calendar)
         let days = try store.days(
             from: HealthDays.key(BodyScores.first(for: first, settings, calendar), calendar),
-            through: HealthDays.key(date, calendar))
+            through: HealthDays.key(date, calendar), calendar: calendar, now: now)
         let log = try Files.read(folder.appending(path: FileStore.dataFile)).map(TrainingLog.init) ?? TrainingLog()
         return reply(days, log, day: date, now: now, settings: settings, calendar: calendar)
     }
@@ -132,7 +135,7 @@ public enum BodySleep {
                 (reply.nights, reply.nightsNeeded) = (past.count, settings.usual.leastNights)
             }
             (reply.asleep, reply.inBed) = (night.asleep, night.inBed)
-            (reply.bed, reply.wake) = (night.bed, night.wake)
+            (reply.bed, reply.wake, reply.zone) = (night.bed, night.wake, night.zone)
             if let times {
                 func clock(_ minutes: Double) -> Double {
                     let at = minutes.rounded().truncatingRemainder(dividingBy: 1440)

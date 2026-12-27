@@ -24,6 +24,8 @@ public enum BodyMoved {
         public var k: String?
         /// Hours of the clock, from 0 up to 24.
         public var from, to: Int?
+        /// When those hours began and ended, in milliseconds: the hours are by the clock the day was kept in.
+        public var begins, ends: Double?
 
         init(id: String, name: String, detail: String) { (self.id, self.name, self.detail) = (id, name, detail) }
     }
@@ -64,12 +66,13 @@ public enum BodyMoved {
         let settings = try ScoreSettings.bundled()
         let days = try store.days(
             from: HealthDays.key(BodyScores.first(for: first(date, settings, calendar), settings, calendar), calendar),
-            through: HealthDays.key(date, calendar))
+            through: HealthDays.key(date, calendar), calendar: calendar, now: now)
         let data = try Files.read(folder.appending(path: FileStore.dataFile))
         return try reply(
             days, data.map(TrainingLog.init) ?? TrainingLog(),
             data.map { try HabitLog($0, groups: settings.habits.muscleGroups) } ?? HabitLog(), id: id, day: date,
-            readUntil: store.readUntil(), now: now, settings: settings, calendar: calendar)
+            readUntil: store.readUntil(), now: now, settings: settings, calendar: calendar,
+            zones: store.zones(calendar, now: now))
     }
 
     /// The oldest day looked at: what led to the first of the 30 nights before.
@@ -77,10 +80,11 @@ public enum BodyMoved {
         BodyDays.add(-(settings.usual.days + max(1, settings.moved.hardDays)), to: day, calendar)
     }
 
-    /// `days` should go back to `BodyScores.first(for:)` of `first(_:)`.
+    /// `days` should go back to `BodyScores.first(for:)` of `first(_:)`. With no `zones` he was always where `calendar`
+    /// is.
     static func reply(
         _ days: [BodyDays.Day], _ log: TrainingLog, _ habitLog: HabitLog, id: String, day date: Date, readUntil: Date?,
-        now: Date, settings: ScoreSettings, calendar: Calendar
+        now: Date, settings: ScoreSettings, calendar: Calendar, zones: DayZones? = nil
     ) -> Reply {
         let day = calendar.startOfDay(for: date)
         let rows = BodyScores.rows(
@@ -91,17 +95,17 @@ public enum BodyMoved {
         return reply(
             rows, records, habitLog, id: id, over: over,
             asOf: BodyScreen.asOf(day, readUntil: readUntil, now: now, calendar), settings: settings,
-            calendar: calendar)
+            calendar: calendar, zones: zones)
     }
 
     /// `rows` and `records` are the same days, oldest first, and end with the day shown.
     static func reply(
         _ rows: [BodyScores.Row], _ records: [BodyDays.Day], _ log: HabitLog, id: String, over: Bool,
-        asOf: DateComponents, settings: ScoreSettings, calendar: Calendar
+        asOf: DateComponents, settings: ScoreSettings, calendar: Calendar, zones: DayZones? = nil
     ) -> Reply {
         let day = Shown(
             rows: rows, records: records, log: log, id: id, over: over, asOf: asOf, settings: settings,
-            calendar: calendar)
+            calendar: calendar, zones: zones ?? DayZones(calendar))
         var reply = Reply(ok: true, id: id, k: day.rows[day.end].k)
         let card: Card? =
             switch id {
@@ -144,6 +148,7 @@ public enum BodyMoved {
         var asOf: DateComponents
         var settings: ScoreSettings
         var calendar: Calendar
+        var zones: DayZones
 
         var end: Int { rows.count - 1 }
         /// The 30 days before the one shown. That one is in no pattern: a far night would then be a reason for itself.
@@ -265,9 +270,9 @@ public enum BodyMoved {
 
         private func meal() -> Cause? {
             func minute(_ j: Int) -> Double? {
-                guard j > 0, let day = HealthDays.start(of: rows[j - 1].k, calendar: calendar) else { return nil }
+                guard j > 0 else { return nil }
                 return BodyHabits.lastMeal(
-                    log, day, settings.habits, calendar, inOneGoFrom: moved.mealBeforeHour)
+                    log, rows[j - 1].k, settings.habits, zones, inOneGoFrom: moved.mealBeforeHour)
             }
             func early(_ minute: Double) -> Bool { minute < Double(moved.mealBeforeHour * 60) }
             guard let last = minute(end) else { return nil }
@@ -355,7 +360,8 @@ public enum BodyMoved {
                 guard let off = chip.diff, off != 0, let usually = chip.usual else { continue }
                 let during = rows[end].workouts.filter { workout in
                     guard let start = workout.start, let end = workout.end else { return false }
-                    return hour(start) < Double(run.upperBound) && hour(end) > Double(run.lowerBound)
+                    // What began past the 24th hour of a longer day is in its last hour, as its burn is.
+                    return min(hour(start), 23.99) < Double(run.upperBound) && hour(end) > Double(run.lowerBound)
                 }
                 var names: [String] = []
                 for workout in during {
@@ -371,6 +377,7 @@ public enum BodyMoved {
                     detail: "\(what)Your usual is \(BodyMoved.grouped(usually)).")
                 (row.value, row.change, row.tone) = (chip.value, off, chip.tone)
                 (row.from, row.to) = (run.lowerBound, run.upperBound)
+                (row.begins, row.ends) = (time(ofHour: run.lowerBound), time(ofHour: run.upperBound))
                 found.append((row, value - usually))
             }
             guard !found.isEmpty else { return Card(title: nothing) }
@@ -404,9 +411,24 @@ public enum BodyMoved {
             return runs
         }
 
-        /// The hour of the day shown, by the clock: 7.5 is 7:30 AM.
+        /// The hour of the day shown, by the clock its hours were kept by: 7.5 is 7:30 AM.
         private func hour(_ ms: Double) -> Double {
-            HealthDays.start(of: rows[end].k, calendar: calendar).map { BodyScores.clock(ms, $0, calendar) / 60 } ?? 0
+            let kept = zones.calendar(of: rows[end].k)
+            return HealthDays.start(of: rows[end].k, calendar: kept).map { BodyScores.clock(ms, $0, kept) / 60 } ?? 0
+        }
+
+        /// When an hour of that clock began, in milliseconds. 24 is the end of the day.
+        private func time(ofHour hour: Int) -> Double? {
+            let k = rows[end].k
+            let kept = zones.calendar(of: k)
+            let at = hour == 24
+                ? zones.start(of: zones.next(k))
+                : HealthDays.start(of: k, calendar: kept).flatMap {
+                    var parts = kept.dateComponents([.year, .month, .day], from: $0)
+                    parts.hour = hour
+                    return kept.date(from: parts)
+                }
+            return at.map { $0.timeIntervalSince1970 * 1000 }
         }
 
         // MARK: What they share

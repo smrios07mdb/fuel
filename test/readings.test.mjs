@@ -1023,3 +1023,43 @@ test('a month of readings more than 11 months old has the year on its last day o
   assert.deepEqual(ticks('2030-02-28'), ['Jan 31', 'Feb 7', 'Feb 14', 'Feb 21', 'Feb 28']);
   assert.deepEqual(ticks('2029-02-28'), ['Jan 31', 'Feb 7', 'Feb 28, 2029']);
 });
+
+test('a past day keeps its times, its workout\'s name and its calories, wherever the phone is now', async () => {
+  const was = process.env.TZ, zone = 'America/Bogota', time = (h, m) => Date.parse(`2026-05-05T${h}:${m}:00-05:00`);
+  const looked = async (place, more = {}) => {
+    process.env.TZ = place;
+    const { app, k } = await openBody();
+    const here = { zone, ...more };
+    const walk = { name: 'Walking', load: 3.4, start: time('07', '30'), end: time('08', '05'), ...here };
+    const lift = { name: 'Strength training', load: 9.8, sets: 18, fuel: true, start: time('12', '10'), end: time('13', '10'), ...here };
+    const night = { bed: time('07', '09') - 28140000, wake: time('07', '09'), ...here };
+    const day = bodyDay(k, { ...night, workouts: [walk, lift] });
+    await addProgramTo(app);
+    app.run(`S.workouts['${k}']=[{name:'Walking',min:35,kcal:160},{name:'Strength training',min:60,kcal:420}];
+      {const b=S.training.blocks['made-up-a'],id=Object.keys(b.program.exercises)[0];b.sets.push({block:'made-up-a',cycle:0,day:0,slot:0,set:0,exercise:id,name:'x',weight:20,reps:9,done:true,date:'${k}',at:${lift.start + 6e4}})}`);
+    app.context.window.fuelBody(JSON.stringify(day));
+    const mine = words(app.screen().match(/id="myday">[\s\S]*?<\/div>/)[0]);
+    await app.tap('cardOpen', { id: 'sleep' });
+    app.context.window.fuelBodySleep(JSON.stringify(bodySleep(k, sleepDay(k), night)));
+    const sleep = words(app.screen()).match(/Bed \d.*?\. Usual: .*?\./)[0];
+    app.run('ui.card=null;render()');
+    await openReading(app, 'burn', day);
+    const [noon, morning] = bodyMoved(k, 'burn').rows;
+    const burn = moved(app, bodyMoved(k, 'burn', { rows: [{ ...noon, begins: time('12', '00'), ends: time('14', '00') }, { ...morning, begins: time('07', '00'), ends: time('09', '00') }] }));
+    return { mine, sleep, burn, name: firstDay(app) };
+  };
+  try {
+    const home = await looked(zone);
+    assert.match(home.mine, /11:20 PM to 7:09 AM/);
+    assert.match(home.mine, /7:30 to 8:05 AM/);
+    assert.equal(home.sleep, 'Bed 11:20 PM and up 7:09 AM. Usual: 10:50 PM and 6:45 AM.');
+    assert.ok(home.burn.includes(`${home.name} was in these hours.`), home.burn);
+    assert.match(home.burn, /Walk, 7:30 to 8:05 AM Its own kcal from moving, as Apple Health has it\. 160 kcal/);
+    for (const place of ['Europe/Madrid', 'America/Los_Angeles']) assert.deepEqual(await looked(place), home, place);
+    // with no zone, or one the browser does not know, the times are by the clock here, as before
+    assert.deepEqual(await looked(zone, { zone: undefined }), home);
+    assert.deepEqual(await looked(zone, { zone: 'GMT-0500' }), home);
+  } finally {
+    if (was === undefined) delete process.env.TZ; else process.env.TZ = was;
+  }
+});

@@ -32,6 +32,13 @@ const written=(k,as)=>parseD(k).toLocaleDateString('en-US',oldDay(k)?{...as,year
 const niceDate=k=>written(k,{weekday:'short',month:'short',day:'numeric'});
 const shortDate=k=>written(k,{month:'short',day:'numeric'});
 /* without the year, for where it has no room: a chart's ticks between its ends, and the large title on Today */
+/* a time as the clock showed it where he was. zone: its time zone, as the app gives it. Without one, or with a name the
+   browser does not know, it is by the clock here */
+function clockIn(d,zone){
+  const as={hour:'numeric',minute:'2-digit'};
+  if(zone)try{return d.toLocaleTimeString('en-US',{...as,timeZone:zone})}catch(e){}
+  return d.toLocaleTimeString('en-US',as);
+}
 const monthDay=k=>parseD(k).toLocaleDateString('en-US',{month:'short',day:'numeric'});
 const plural=(n,w)=>n+' '+w+(n===1?'':'s');
 const andList=a=>a.length>1?a.slice(0,-1).join(', ')+' and '+a[a.length-1]:a[0]||'';
@@ -622,13 +629,13 @@ function scoresHTML(){
   if(!scores.days.some(has))return box('<p class="note">No sleep or heart readings yet. The first read can take a few minutes.</p>');
   const n1=x=>(+x).toFixed(1),pct=x=>x==null?'—':r0(x)+'%',load=x=>x==null?'—':n1(x);
   const hm=s=>{const m=Math.round(s/60);return Math.floor(m/60)+':'+String(m%60).padStart(2,'0')};
-  const at=ms=>new Date(ms).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+  const at=(ms,zone)=>clockIn(new Date(ms),zone);
   const body=d=>[d.hrv!=null?`Heart rate variability ${r0(d.hrv)} ms${d.hrvReadings?` from ${d.hrvReadings} readings`:''}`:d.hrvReadings&&`Heart rate variability has too few readings: ${d.hrvReadings}`,
     d.hrvByDay!=null&&`${plural(d.hrvByDay,'variability reading')} by day`,
     d.resting!=null&&`Resting ${r0(d.resting)} bpm${d.restingDaily?', Apple’s value for the day':''}`,
     d.breathing!=null&&`Breathing ${n1(d.breathing)} a minute`,d.wrist!=null&&`Wrist ${n1(d.wrist)} °C`];
   const bed=d=>d.asleep==null?[]:[d.needed!=null?`Asleep ${hm(d.asleep)} of ${hm(d.needed)} needed`:`Asleep ${hm(d.asleep)}`,
-    d.bed!=null&&`In bed ${at(d.bed)} to ${at(d.wake)}`,d.onTime!=null&&`On time ${r0(d.onTime)}%`];
+    d.bed!=null&&`In bed ${at(d.bed,d.zone)} to ${at(d.wake,d.zone)}`,d.onTime!=null&&`On time ${r0(d.onTime)}%`];
   const did=d=>(d.workouts||[]).map(w=>`${esc(w.name)}${w.load==null?', no Load':`, Load ${n1(w.load)}`}${w.effort!=null?`, effort ${r0(w.effort)}`:''}${w.sets?`, ${plural(w.sets,'hard set')}`:''}`);
   const line=parts=>{const t=parts.filter(Boolean).join(' · ');return t?`<p>${t}</p>`:''};
   const day=(name,d,ready)=>{const more=line(bed(d))+line(body(d))+line(did(d));
