@@ -332,6 +332,7 @@ document.addEventListener('change',ev=>{
   if(t.id==='liftpick'){ui.lift=t.value;render();return}
   if(t.dataset.mi!=null)return;
   if(t.dataset.train)return setTrain(t.dataset.train,t.value);
+  if(t.dataset.atgoal!==undefined){setAtGoal(t.value);save();render();return}
   if(!t.dataset.set)return;
   const[a,b]=t.dataset.set.split('.');
   const limit=LIMITS[t.dataset.set];
