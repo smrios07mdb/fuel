@@ -56,7 +56,7 @@ private func records(_ health: MadeUpHealth, _ from: String, _ to: String) async
     private func page(_ health: MadeUpHealth, since: String = "2030-01-10", now: Date = at("2030-01-15", 12)) async
         -> HealthDays.Reply
     {
-        await reads(health).page(since: since, now: { now })
+        await reads(health).page(since: since, now: now)
     }
 
     @Test func eachDayHasItsBurnItsWeightAndItsWorkout() async {
@@ -106,6 +106,20 @@ private func records(_ health: MadeUpHealth, _ from: String, _ to: String) async
         #expect(await page(health) == whole)
     }
 
+    /// Health cannot add this day up, by the day or by the hour. The rest comes in, and the day has no burn: a part
+    /// would pass for all of it.
+    @Test(arguments: [(HealthRead.Total.active, 86400.0), (.active, 3600), (.basal, 86400)])
+    func aDayThatAlwaysFailsLeavesTheOthersAsTheyWere(_ total: HealthRead.Total, _ interval: Double) async {
+        let health = made("2030-01-08", 7)
+        let whole = await page(health)
+        health.bad = [total: ([at("2030-01-12")], interval)]
+        let reply = await page(health)
+        #expect(reply.ok && reply.workouts == whole.workouts)
+        #expect(reply.days.filter { $0.k != "2030-01-12" } == whole.days.filter { $0.k != "2030-01-12" })
+        let day = reply.days.first { $0.k == "2030-01-12" }
+        #expect(day?.kg == 80 && day?.active == nil && day?.resting == nil && day?.watchHours == nil)
+    }
+
     @Test func withNoAccessOrNothingInHealthItWorksAndIsEmpty() async {
         let health = made("2030-01-08", 7)
         health.refused = true
@@ -116,9 +130,11 @@ private func records(_ health: MadeUpHealth, _ from: String, _ to: String) async
     @Test func aDayThatIsNoneOrAnIPadWithoutHealthIsNotAsked() async {
         let health = made("2030-01-08", 7)
         #expect(await page(health, since: "soon") == .failed)
+        // The clock was set back since the last read.
+        #expect(await page(health, since: "2031-01-01").ok)
         health.isAvailable = false
         #expect(await page(health) == .failed)
-        #expect(health.asks == 0)
+        #expect(health.asks == 1)
     }
 
     /// March 10, 2030 has 23 hours in New York and November 3 has 25.
@@ -155,10 +171,10 @@ private func records(_ health: MadeUpHealth, _ from: String, _ to: String) async
         health.mostDays = most
         #expect(try await records(health, "2030-03-01", "2030-04-01") == whole)
         let good = health.totalsAsked.filter { $0.total == .heart }.filter {
-            calendar.dateComponents([.day], from: $0.from, to: $0.to!).day! <= most
+            calendar.dateComponents([.day], from: $0.time.lowerBound, to: $0.time.upperBound).day! <= most
         }
-        #expect(good.first?.from == at("2030-03-01") && good.last?.to == at("2030-04-01"))
-        #expect(zip(good, good.dropFirst()).allSatisfy { $0.to == $1.from })
+        #expect(good.first?.time.lowerBound == at("2030-03-01") && good.last?.time.upperBound == at("2030-04-01"))
+        #expect(zip(good, good.dropFirst()).allSatisfy { $0.time.upperBound == $1.time.lowerBound })
     }
 
     @Test func aDayThatAlwaysFailsLeavesTheOthersAsTheyWere() async throws {
@@ -274,7 +290,7 @@ private func records(_ health: MadeUpHealth, _ from: String, _ to: String) async
         try await update(health)
         let asked = health.totalsAsked.filter { $0.total == .heart }
         #expect(
-            asked.map { [$0.from, $0.to!] } == [
+            asked.map { [$0.time.lowerBound, $0.time.upperBound] } == [
                 ["2030-03-01", "2030-04-01"], ["2030-04-01", "2030-05-01"], ["2030-05-01", "2030-06-01"],
                 ["2030-06-01", "2030-06-21"], ["2030-02-01", "2030-03-01"], ["2030-01-04", "2030-02-01"],
             ].map { $0.map { at($0) } })
@@ -367,7 +383,7 @@ private func records(_ health: MadeUpHealth, _ from: String, _ to: String) async
         let health = made("2030-01-05", 167), turns = ReadTurns()
         let body = Task { try await turns.body { try await update(health) } }
         while health.asked < 40 { await Task.yield() }
-        let reply = await turns.page { await reads(health).page(since: "2030-06-01", now: { now }) }
+        let reply = await turns.page { await reads(health).page(since: "2030-06-01", now: now) }
         #expect(reply.ok && reply.days.count == 20)
         _ = await body.result
         async let again: Void = turns.body { try await update(health) }

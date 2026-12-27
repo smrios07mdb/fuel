@@ -48,7 +48,7 @@ final class MadeUpHealth: HealthRead.Health, @unchecked Sendable {
     var notAsked: Set<BodyStore.Kind> = []
     var estimateFails: HealthRead.Failure?
     private(set) var asks = 0
-    private(set) var totalsAsked: [(total: HealthRead.Total, from: Date, to: Date?, interval: Double)] = []
+    private(set) var totalsAsked: [(total: HealthRead.Total, time: Range<Date>, interval: Double)] = []
     private(set) var nights: [Range<Date>] = []
 
     init(_ calendar: Calendar) { self.calendar = calendar }
@@ -109,18 +109,18 @@ final class MadeUpHealth: HealthRead.Health, @unchecked Sendable {
     }
 
     func totals(
-        _ total: HealthRead.Total, from start: Date, to end: Date?, every interval: DateComponents,
+        _ total: HealthRead.Total, in time: Range<Date>, every interval: DateComponents,
         only: HealthRead.Only<String>?
     ) async throws -> [(start: Date, value: Double)] {
         try question()
         let byDay = interval.day != nil
         let length: Double = byDay ? 86400 : interval.hour != nil ? 3600 : Double(interval.minute ?? 1) * 60
-        lock.withLock { totalsAsked.append((total, start, end, length)) }
-        let time = start..<(end ?? .distantFuture)
+        lock.withLock { totalsAsked.append((total, time, length)) }
+        let start = time.lowerBound
         if let bad = bad[total], length <= bad.interval, bad.days.contains(where: time.contains) {
             throw Broken(failure: .stretch)
         }
-        if let end, calendar.dateComponents([.day], from: start, to: end).day ?? 0 > mostDays {
+        if calendar.dateComponents([.day], from: start, to: time.upperBound).day ?? 0 > mostDays {
             throw Broken(failure: .stretch)
         }
         if refused { return [] }

@@ -117,7 +117,7 @@ final class HealthReader: HealthRead.Health {
     }
 
     func totals(
-        _ total: HealthRead.Total, from start: Date, to end: Date?, every interval: DateComponents,
+        _ total: HealthRead.Total, in time: Range<Date>, every interval: DateComponents,
         only: HealthRead.Only<HKSource>?
     ) async throws -> [(start: Date, value: Double)] {
         let whose: NSPredicate? =
@@ -127,7 +127,7 @@ final class HealthReader: HealthRead.Health {
                 HKQuery.predicateForObjects(withDeviceProperty: HKDevicePropertyKeyModel, allowedValues: ["Watch"])
             case .origins(let sources): HKQuery.predicateForObjects(from: Set(sources))
             }
-        let time = HKQuery.predicateForSamples(withStart: start, end: end)
+        let touching = HKQuery.predicateForSamples(withStart: time.lowerBound, end: time.upperBound)
         let unit: HKUnit =
             switch total {
             case .active, .basal: .kilocalorie()
@@ -137,8 +137,8 @@ final class HealthReader: HealthRead.Health {
         let query = HKStatisticsCollectionQueryDescriptor(
             predicate: .quantitySample(
                 type: Self.type(total),
-                predicate: NSCompoundPredicate(andPredicateWithSubpredicates: [time] + (whose.map { [$0] } ?? []))),
-            options: total == .heart ? .discreteAverage : .cumulativeSum, anchorDate: start,
+                predicate: NSCompoundPredicate(andPredicateWithSubpredicates: [touching] + (whose.map { [$0] } ?? []))),
+            options: total == .heart ? .discreteAverage : .cumulativeSum, anchorDate: time.lowerBound,
             intervalComponents: interval)
         return try await query.result(for: store).statistics().compactMap { one in
             (one.sumQuantity() ?? one.averageQuantity()).map { (one.startDate, $0.doubleValue(for: unit)) }

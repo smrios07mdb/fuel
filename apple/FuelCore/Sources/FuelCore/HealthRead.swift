@@ -21,9 +21,9 @@ public enum HealthRead {
         func oldest(_ kind: BodyStore.Kind) async throws -> Date?
         /// Everyone who wrote this, by bundle id.
         func origins(of total: Total) async throws -> [(id: String, origin: Origin)]
-        /// Health's own totals, or means for heart rate, one for each interval counted from `start`. Of all samples
-        /// that touch the time, so it can give an interval outside it too. `end` nil: up to the last one.
-        func totals(_ total: Total, from start: Date, to end: Date?, every interval: DateComponents, only: Only<Origin>?)
+        /// Health's own totals, or means for heart rate, one for each interval counted from its start. Of all samples
+        /// that touch the time, so it can give an interval outside it too.
+        func totals(_ total: Total, in time: Range<Date>, every interval: DateComponents, only: Only<Origin>?)
             async throws -> [(start: Date, value: Double)]
         /// The samples that touch the time, oldest first. `starting`: only those that start in it.
         func samples(_ measure: Measure, from start: Date, to end: Date?, starting: Bool) async throws -> [BodyDays.Sample]
@@ -92,40 +92,41 @@ public struct HealthReads<Health: HealthRead.Health>: Sendable {
 
     /// Everything from the start of `since`, a day the page named. The first call asks for permission; later
     /// ones show nothing. Health does not say that reading was refused: it just gives nothing back.
-    public func page(since: String, now: @Sendable () -> Date = { .now }) async -> HealthDays.Reply {
+    public func page(since: String, now: Date = .now) async -> HealthDays.Reply {
         guard health.isAvailable, let start = HealthDays.start(of: since, calendar: calendar) else { return .failed }
         do {
             // One sheet asks for reading and writing. It shows only for what has not been answered yet.
             try await health.ask()
             var readings = HealthDays.Readings()
-            readings.active = try await byDay(.active, from: start)
+            // Up to the end of today, or of the day asked for when the clock was set back since.
+            let days = start..<BodyDays.add(1, to: max(start, calendar.startOfDay(for: now)), calendar)
+            var missed = Set<Date>()
+            let day = DateComponents(day: 1)
+            let active = try await totals(.active, in: days, every: day, skipped: { missed.insert($0) })
+            var resting: Totals = []
             // From Apple's own sources only: a scale app can write its own resting number.
             if let apple = try await appleResting() {
-                readings.resting = try await byDay(.basal, from: start, only: apple)
+                resting = try await totals(.basal, in: days, every: day, only: apple, skipped: { missed.insert($0) })
             }
             // The start of each hour with active energy that a watch measured.
             readings.watchHours = try await totals(
-                .active, from: start, to: nil, every: DateComponents(hour: 1), only: .watch
+                .active, in: days, every: DateComponents(hour: 1), only: .watch, skipped: { missed.insert($0) }
             ).filter { $0.value > 0 }.map(\.start)
+            // One of the three alone would pass for the whole burn, or for a day without the watch.
+            readings.active = BodyDays.energy(active, missed: missed, calendar: calendar)
+            readings.resting = BodyDays.energy(resting, missed: missed, calendar: calendar)
             readings.weight = try await samples(.weight, from: start)
             readings.fat = try await samples(.fat, from: start)
             readings.lean = try await samples(.lean, from: start)
             readings.workouts = try await health.workouts(from: start, to: nil).map(\.workout).map {
                 HealthDays.Workout(start: $0.start, name: $0.name, seconds: $0.seconds, kcal: $0.kcal, source: $0.source)
             }
-            return HealthDays.reply(readings, now: now(), calendar: calendar)
+            return HealthDays.reply(readings, now: now, calendar: calendar)
         } catch {
             // Such as a phone locked in the middle of a read. The next open reads again.
             health.log("Health was not read: \(error.localizedDescription)", failed: true)
             return .failed
         }
-    }
-
-    private func byDay(
-        _ total: HealthRead.Total, from start: Date, only: HealthRead.Only<Health.Origin>? = nil
-    ) async throws -> [Date: Double] {
-        let days = try await totals(total, from: start, to: nil, every: DateComponents(day: 1), only: only)
-        return Dictionary(days.map { (calendar.startOfDay(for: $0.start), $0.value) }) { first, _ in first }
     }
 
     private func samples(_ measure: HealthRead.Measure, from start: Date) async throws -> [HealthDays.Sample] {
@@ -143,17 +144,8 @@ public struct HealthReads<Health: HealthRead.Health>: Sendable {
 
     /// Health's own totals or means, so the same minutes counted by iPhone and watch count once. A sample that
     /// started before the first midnight counts too: Health gives each day its part of it. The interval before the
-    /// first one then holds only that sample's other part, so it is not taken.
-    private func totals(
-        _ total: HealthRead.Total, from start: Date, to end: Date?, every interval: DateComponents,
-        only: HealthRead.Only<Health.Origin>?
-    ) async throws -> Totals {
-        try await health.totals(total, from: start, to: end, every: interval, only: only)
-            .filter { $0.start >= start && $0.start < end ?? .distantFuture }
-    }
-
-    /// The same for whole days. A stretch that Health fails on is read in parts, and a day that still fails has none
-    /// of these readings. `skipped` is told its start.
+    /// first one then holds only that sample's other part, so it is not taken. A stretch that Health fails on is read
+    /// in parts, and a day that still fails has none of these readings. `skipped` is told its start.
     private func totals(
         _ total: HealthRead.Total, in days: Range<Date>, every interval: DateComponents,
         only: HealthRead.Only<Health.Origin>? = nil, skipped: (Date) -> Void = { _ in }
@@ -164,8 +156,8 @@ public struct HealthReads<Health: HealthRead.Health>: Sendable {
                 health.log("A day of \(total.rawValue) was not read: \(error.localizedDescription)", failed: true)
                 skipped(day)
             }
-        ) {
-            try await totals(total, from: $0.lowerBound, to: $0.upperBound, every: interval, only: only)
+        ) { days in
+            try await health.totals(total, in: days, every: interval, only: only).filter { days.contains($0.start) }
         }
     }
 
