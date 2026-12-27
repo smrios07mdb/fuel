@@ -144,7 +144,7 @@ public enum BodyScores {
     ) throws -> [Row] {
         let start = first(for: from, settings, calendar)
         let days = try BodyStore(folder: folder).days(
-            from: HealthDays.key(start, calendar), through: HealthDays.key(through, calendar))
+            from: HealthDays.key(start, calendar), through: lastRecord(for: through, calendar))
         let log = try Files.read(folder.appending(path: FileStore.dataFile)).map(TrainingLog.init) ?? TrainingLog()
         return rows(days, log, from: from, through: through, settings: settings, calendar: calendar)
     }
@@ -158,7 +158,13 @@ public enum BodyScores {
         return first..<max(first, Int((end / 60_000).rounded()))
     }
 
-    /// `days` should go back to `first(for:)`: earlier days are what the first ones are judged by.
+    /// The last record to read for the rows up to `day`: the next one, for the heart rate after midnight.
+    static func lastRecord(for day: Date, _ calendar: Calendar) -> String {
+        HealthDays.key(BodyDays.add(1, to: day, calendar), calendar)
+    }
+
+    /// `days` should go back to `first(for:)`: earlier days are what the first ones are judged by. They should also
+    /// have the day after `through`, when it is there.
     public static func rows(
         _ days: [BodyDays.Day], _ log: TrainingLog, from: Date, through: Date, settings: ScoreSettings,
         calendar: Calendar
@@ -178,11 +184,24 @@ public enum BodyScores {
             date = calendar.startOfDay(for: BodyDays.add(1, to: date, calendar))
         }
         let known = Dictionary(days.map { ($0.k, $0) }) { first, _ in first }
-        let records = dates.map { day in
+        var records = dates.map { day in
             let k = HealthDays.key(day, calendar)
             return known[k] ?? BodyDays.Day(k: k)
         }
-        let (starts, end) = bounds(records, dates)
+        // A workout that runs past midnight is measured to its end, by the heart rate of the next day. Nothing else of
+        // that day counts, and its row is dropped, so that a day's Load is the same however far the rows go.
+        let wanted = records.count
+        if let last = dates.last {
+            let date = calendar.startOfDay(for: BodyDays.add(1, to: last, calendar))
+            let k = HealthDays.key(date, calendar)
+            var next = BodyDays.Day(k: k)
+            if let record = known[k] {
+                (next.start, next.end, next.heart, next.resting) = (record.start, record.end, record.heart, record.resting)
+            }
+            dates.append(date)
+            records.append(next)
+        }
+        var (starts, end) = bounds(records, dates)
         let settling = settling(records, settings.sleep)
         var rows = records.map { Row(k: $0.k) }
         for (i, day) in records.enumerated() {
@@ -200,6 +219,10 @@ public enum BodyScores {
         }
         var minutes = addLoad(to: &rows, records, starts, end: end, log, settings)
         minutes.starts = Dictionary(uniqueKeysWithValues: zip(records.map(\.k), starts))
+        if rows.count > wanted {
+            end = starts[wanted]
+            rows.removeLast()
+        }
         minutes.end = end
         for i in rows.indices {
             guard let night = records[i].night else {
@@ -211,7 +234,7 @@ public enum BodyScores {
             addReady(to: &rows, i, settings.ready, settings.usual, topLoad: settings.load.top)
         }
         for i in rows.indices { rows[i].trend = trend(i, rows, settings) }
-        return (Array(rows.suffix(dates.count { $0 >= calendar.startOfDay(for: from) })), minutes)
+        return (Array(rows.suffix(dates.prefix(wanted).count { $0 >= calendar.startOfDay(for: from) })), minutes)
     }
 
     /// When each day began, and when the last one ends. A record knows by which midnight it was filed. A day without one
@@ -566,8 +589,8 @@ public enum BodyScores {
             guard let value = rows[i][keyPath: reading],
                 let usual = spread(past.compactMap { $0[keyPath: reading] }, all.usual.leastNights)
             else { return nil }
-            // As both are shown, so that the difference adds up.
-            let diff = ((value - usual.mean) * 10).rounded() / 10
+            // The very difference of the tile: both numbers as they are shown, then one from the other.
+            guard let diff = BodyScreen.number(name, value, usual.mean, all).diff else { return nil }
             return abs(diff) > least && abs(diff) > settings.spreads * usual.spread ? Warning(id: name, diff: diff) : nil
         }
         return found.isEmpty ? nil : found

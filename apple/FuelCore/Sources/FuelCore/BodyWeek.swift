@@ -87,7 +87,9 @@ public enum BodyWeek {
                 values.count < settings.week.weekLeastDays ? nil : BodyScores.mean(values)
             }
             let ready = mean(week.compactMap(\.ready))?.rounded()
-            let load = mean(week.compactMap(\.load)).map { ($0 * 10).rounded() / 10 }
+            // The last row is today, which is not over: its Load is in no mean, as on the Load page.
+            let full = week.endIndex == rows.endIndex ? week.dropLast() : week
+            let load = mean(full.compactMap(\.load)).map { ($0 * 10).rounded() / 10 }
             let band = ready.flatMap { ready in settings.ready.bands.first { ready >= Double($0.from) }?.word }
             return Mark(k: week.first!.k, to: week.last!.k, ready: ready, load: load, band: band)
         }
@@ -188,7 +190,12 @@ public enum BodyWeek {
                 return "No \(BodyScores.name) yet for \(span == .half ? "these weeks" : "these days")."
             }
             if known.count < 4 { return "\(BodyScores.name) has a number on \(known.count) \(each)\(known.count == 1 ? "" : "s") so far." }
-            let load = BodyScores.mean(marks.compactMap(\.load)).map { String(format: " and Load %.1f", $0) } ?? ""
+            // Today's Load is not all there yet, so it is in no mean, as on the Load page. In 6 months each mark is a
+            // mean already.
+            let full = endsToday && span != .half ? marks.dropLast() : marks[...]
+            let load =
+                BodyScores.mean(full.compactMap(\.load))
+                .map { String(format: " and Load %.1f", BodyScreen.shown($0, "load")) } ?? ""
             return "\(BodyScores.name) averaged \(Int(ready.rounded()))\(load). No \(each) stands out."
         }
 

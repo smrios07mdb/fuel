@@ -166,7 +166,7 @@ Settings, Apple Health on the iPhone says for each day how many readings of hear
 **Beside ATP, and not in it**
 
 - **The 7 night trend**, in words: up, level or down. It is the mean heart rate variability of the last 7 nights against the plain mean of the nights before them, back to 60 days. Within half a spread is level. It needs 4 of the 7 nights and 7 before them.
-- **A warning** when last night's wrist temperature or breathing rate is far from the mean of the 30 days before, either way. Far means more than 2.5 spreads, and more than 0.5 degrees C or 1 breath a minute. It names the reading and how far off it was. It gives no diagnosis.
+- **A warning** when last night's wrist temperature or breathing rate is far from the mean of the 30 days before, either way. Far means more than 2.5 spreads, and more than 0.5 degrees C or 1 breath a minute. It names the reading and how far off it was, with the tile's own difference: both numbers as they are shown, one taken from the other. It gives no diagnosis.
 
 **Load**
 
@@ -184,6 +184,7 @@ The aim is a number close to Whoop's strain, on the same 0 to 21. Sergio chose t
 - The day's points become `4.9 × ln(1 + points / 13)`, held to 21. By themselves, an easy half hour walk is about 3.4, an hour of lifting with no heart rate about 10, and a hard hour about 12. It takes about 930 points to reach 21.
 - Every day is worked out from its readings each time, none is kept. So a change of the rule changes past days too, and usual Load is always on the same scale as today's.
 - Readings up to 10 minutes apart are joined by a straight line, because outside a workout the watch looks every few minutes.
+- A day's Load has the minutes from its midnight to the next. A workout that runs past midnight is measured to its end, with the next day's heart rate, so its day has one Load on every page. Its own Load has all of its minutes.
 - A day with no heart rate, effort or lifting time has no Load. It is not zero.
 - Nor has a workout with no heart rate, no effort score and no lifting time of its own.
 
@@ -253,6 +254,7 @@ Once Apple Health is connected, Sergio never has to tap a button for it. "Read n
 - In a week every value is written. In the longer two only the lowest and the last ATP and the highest Load are, and a finger on the chart shows any other.
 - LIFT is written out in a week. In a month a small ink square stands for it. In 6 months it is left out.
 - A day with no ATP breaks the line. A mean of 7 days needs 3 of them.
+- Today's Load is not all there, so it is in no mean of Load, here or in the title, as on the Load page. Today keeps its own mark in a week and a month.
 
 **The title** is the first of these that fits:
 
