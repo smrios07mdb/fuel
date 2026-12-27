@@ -551,6 +551,7 @@ test('a changed warm-up survives a restart, a backup and an import, and one left
   const kept = [[42.5, '9', true], [80, '3', false]]; // 65% of 120, to the nearest 5
   assert.deepEqual(warmPack(app), kept);
 
+  app.fire('focusout', {}); // leaving the field saves what was typed
   const again = watchApp(phoneInbox(), app.localStorage);
   assert.deepEqual(warmPack(again), kept);
   assert.match(await onTrain(again), /data-ww="weight"[^>]*Wobble press warm-up set 1" placeholder="40" value="42.5"/);

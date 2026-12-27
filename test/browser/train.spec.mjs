@@ -101,6 +101,18 @@ test('a ticked set is still there with its weight, reps and date after a reload'
   expect(sets[0]).toMatchObject({ weight: 10.206, reps: 9, done: true, date: '2030-01-15', at: new Date('2030-01-15T12:00:00').getTime() });
 });
 
+test('typed numbers are saved when the field is left, and by a reload that comes at once', async ({ context }) => {
+  const page = await onTrain(context, { at: '2030-01-15T12:00:00' });
+  const first = await weight(page, 'Wobble press', 1);
+  await page.clock.pauseAt(new Date('2030-01-15T12:01:00')); // from here no timer saves
+  await first.fill('22,5');
+  expect((await saved(page)).sets).toEqual([]);
+  await (await reps(page, 'Wobble press', 1)).fill('9'); // the weight field is left
+  expect((await saved(page)).sets[0]).toMatchObject({ weight: 10.206, reps: null });
+  await page.reload();
+  expect((await saved(page)).sets[0]).toMatchObject({ weight: 10.206, reps: 9 });
+});
+
 test('a set in slot 1 of one block never shows in slot 1 of the other block', async ({ context }) => {
   const page = await onTrain(context, { programs: [FIRST, SECOND] });
   await (await weight(page, 'Wobble press', 1)).fill('40');
