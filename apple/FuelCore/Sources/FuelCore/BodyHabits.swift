@@ -202,9 +202,10 @@ public enum BodyHabits {
             guard let at = one.at else { return nil }
             let minute = BodyScores.clock(at, day, calendar)
             guard minute >= 0, minute < ends else { return nil }
-            // Eaten before this day began: it is the evening before's.
-            if minute < begins { continue }
+            // A dinner filed under this day and logged before noon was not eaten then, also just after midnight.
             if one.slot == "Dinner", minute < Double(settings.morningEndsHour * 60) { return nil }
+            // Else what was logged before this day began is the evening before's.
+            if minute < begins { continue }
             if minute >= Double(hour * 60), ["Breakfast", "Lunch"].contains(one.slot) { return nil }
             last = max(last ?? 0, minute)
         }

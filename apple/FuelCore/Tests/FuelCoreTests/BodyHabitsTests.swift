@@ -246,6 +246,12 @@ private struct Made {
             .init(slot: "Snacks", kcal: 200, protein: 5, at: ms(-1, 15)),
         ]
         #expect(BodyHabits.lastMeal(log, date(-1), settings, calendar, inOneGoFrom: 21) == nil)
+        // Copy last day at 12:30 AM: the dinner is in advance, so a snack at 3 PM is not the last meal.
+        log.food[key(-1)]![0].at = ms(-1, 0.5)
+        #expect(BodyHabits.lastMeal(log, date(-1), settings, calendar, inOneGoFrom: 21) == nil)
+        // A snack from that night is only left to the evening before.
+        log.food[key(-1)]![0].slot = "Snacks"
+        #expect(BodyHabits.lastMeal(log, date(-1), settings, calendar, inOneGoFrom: 21) == 15 * 60.0)
     }
 
     @Test func lateSnacksAfterMidnightStillHurt() {
