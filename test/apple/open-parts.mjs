@@ -2,6 +2,7 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { setTimeout as sleep } from 'node:timers/promises';
 
 /** Runs a command and gives back what it printed. One that hangs is ended after `limit` milliseconds, and run again
  *  while `tries` are left: simctl can hang on a slow Mac. */
@@ -25,6 +26,32 @@ export function retriedOnce(command, before) {
     return command();
   }
 }
+
+/** Whether Xcode's log of a failed test says nothing about the app. A check that fails, and an app that closes, leave a
+ *  line with "error:". There is none when the test's own program, the runner, ended before the test did. */
+export const noVerdict = (log) => log.includes('** TEST EXECUTE FAILED **') && !/error:/.test(log);
+
+/** Runs `attempt`, given 1. Only when it fails with no verdict (`error.log`) and `crashed` finds no crash of the app, it
+ *  runs once more, given 2, after `warn`. Every other failure, and any second one, is thrown. */
+export async function judged(attempt, crashed, warn) {
+  try {
+    return await attempt(1);
+  } catch (error) {
+    if (!noVerdict(error.log ?? '') || await crashed()) throw error;
+    warn(error);
+  }
+  return attempt(2);
+}
+
+/** What `find` finds, asked each second for at most so many `seconds`: the system takes a while to write a crash report. */
+export async function awaited(find, seconds, pause = sleep) {
+  for (let i = 0; i < seconds && !find().length; i++) await pause(1000);
+  if (find().length) await pause(2000); // it may still be writing
+  return find();
+}
+
+/** Why the tests failed, from what `xcresulttool get test-results summary` prints. The log does not always say. */
+export const failures = (summary) => (JSON.parse(summary).testFailures ?? []).map((f) => `${f.testIdentifierString}: ${f.failureText}`);
 
 /** An older Package.swift with the tool that makes the data, for a version from before that tool. */
 export function withTool(manifest) {
