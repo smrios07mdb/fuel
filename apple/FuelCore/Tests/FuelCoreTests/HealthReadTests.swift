@@ -365,6 +365,35 @@ private func records(_ health: MadeUpHealth, _ from: String, _ to: String) async
         #expect(!FileManager.default.fileExists(atPath: folder.path))
     }
 
+    /// docs/body.md, "Where the readings are kept": only a lost `read.json` is noticed.
+    @Test func aLostMonthIsNotNoticedAndALostStateHasAllReadAgain() async throws {
+        defer { clean() }
+        let health = made("2030-04-10", 72)
+        try await update(health)
+        let whole = try kept()
+        try FileManager.default.removeItem(at: folder.appending(path: "Body/2030-04.json"))
+        try await update(health)
+        #expect(try kept() == whole.filter { $0.k >= "2030-05-01" })
+        try FileManager.default.removeItem(at: folder.appending(path: "Body/read.json"))
+        try await update(health)
+        #expect(try kept() == whole)
+    }
+
+    /// The months today's scores need are read oldest first, so one that fails stops those after it too.
+    @Test func aRecentMonthThatCannotBeReadStopsTheRead() async throws {
+        defer { clean() }
+        let health = made("2030-03-05", 108)
+        try await update(health)
+        let questions = health.asked
+        clean()
+        health.forget()
+        health.locksAfter = questions / 2
+        await #expect(throws: MadeUpHealth.Broken.self) { try await update(health) }
+        let last = try #require(try kept().last)
+        #expect(last.k < "2030-06-01")
+        #expect(try store.progress(calendar: calendar)?.at == nil)
+    }
+
     @Test func anUpdateThatChangesTheRecordsReadsThemAgainAlsoAfterALock() async throws {
         defer { clean() }
         let health = made("2030-02-10", 131)
