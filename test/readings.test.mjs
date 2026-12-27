@@ -421,7 +421,8 @@ test('each row has what it was, what it usually does and how many days stand beh
     + 'Last meal at 7:40 PM 7 ms A pattern from the 30 days before, not proof.');
   assert.match(html, /<span class="chip sun"><svg[^>]*><path d="M1 1l5 8 5-8z"\/><\/svg>8 ms/); // down, and not the good side
   assert.match((await page('resting'))[1], /<span class="chip lime"><svg[^>]*><path d="M1 1l5 8 5-8z"\/><\/svg>3 bpm/); // down is the good side
-  assert.match((await page('breathing'))[0], /9 days against 17\. 0\.4 A pattern/);
+  assert.equal((await page('breathing'))[0], 'What moved it Hard days on Sunday and Monday are the likely reason. '
+    + 'Hard days on Sunday and Monday Load 14.8 and 16.2. 0.4 A pattern from the 30 days before, not proof.');
   assert.match((await page('onTime'))[0], /Friday and Saturday pulled it down\. To Friday, Jan 11 Bed 11:48 PM, up 7:28 AM\. 58% .* Last night Bed 11:20 PM, up 7:09 AM\. 78% Each night/);
   assert.match((await page('steps'))[0], /9 AM to 12 PM 1,100 steps\. Your usual is 2,500\. 1,400 fewer 7 to 9 AM Your walk was in these hours\. Your usual is 3,900\. 4,950 steps Steps are kept/);
 });
