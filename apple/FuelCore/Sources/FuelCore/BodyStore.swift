@@ -147,12 +147,20 @@ public struct BodyStore: Sendable {
         }
     }
 
+    /// The midnights the days are filed by. The page's read of weight, burn and workouts takes them too, so those stay
+    /// on their day after a flight. Throws while the phone is locked.
+    func zones(_ calendar: Calendar, now: Date) throws -> DayZones { zones(try kept().done, calendar, now) }
+
+    private func zones(_ done: Done?, _ calendar: Calendar, _ now: Date) -> DayZones {
+        DayZones(calendar, kept: done?.zones, until: done.map { min($0.until, now) }, now: now)
+    }
+
     /// The months today's scores need, and what changed since the last read. Nil when Health has nothing.
     private func readRecent(
         from source: some Source, now: Date, _ calendar: Calendar, found announce: @Sendable () async -> Void = {}
     ) async throws -> Done? {
         let done = try kept().done
-        let zones = DayZones(calendar, kept: done?.zones, until: done.map { min($0.until, now) }, now: now)
+        let zones = zones(done, calendar, now)
         var found = Set(done?.found ?? [])
         let today = zones.key(now)
         // By the last read that got to today: one that was cut off before it does not count as the day's first.
