@@ -29,6 +29,8 @@ final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
     private var scoringWaits = false
     /// Used on `scoring` only.
     private let widgets = WidgetCopy()
+    /// What the last scores were worked out from, so that a save of food alone works out none. Used on `scoring` only.
+    private var gate = ScoreGate()
 
     func start() {
         guard WCSession.isSupported() else { return }
@@ -51,7 +53,10 @@ final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
             // The next pack says it again.
             log.error("the ATP records were not updated: \(error.localizedDescription, privacy: .public)")
         }
-        scoring.async { self.widgets.take(pack: json, scores: scores, from: Self.folder) }
+        scoring.async {
+            // Widgets whose scores were just turned on and not worked out get them at the next turn.
+            if !self.widgets.take(pack: json, scores: scores, from: Self.folder) { self.gate.forget() }
+        }
         refreshScores()
     }
 
@@ -66,7 +71,8 @@ final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
     }
 
     /// Works out the scores from the files on the phone, and sends the pack again when they are new. Call after each
-    /// change to those files. Calls that come while one waits are that one.
+    /// change to those files. Calls that come while one waits are that one. With nothing changed that the scores
+    /// come from, the last ones stand (`ScoreInputs`).
     func refreshScores() {
         lock.lock()
         defer { lock.unlock() }
@@ -78,20 +84,26 @@ final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
     private func score() {
         lock.lock()
         scoringWaits = false
-        let last = body
+        let (last, connected) = (body, scores)
         lock.unlock()
-        widgets.takeScores(from: Self.folder)
-        do {
-            let new = try PackBody.next(after: last, folder: Self.folder, calendar: HealthDays.calendar())
-            guard new != last else { return }
-            lock.lock()
-            body = new
-            lock.unlock()
-            push()
-            try new.keep(in: Self.folder)
-        } catch {
-            // Such as a phone that was locked meanwhile. The last ones stay, each with its day.
-            log.error("the scores were not worked out: \(error.localizedDescription, privacy: .public)")
+        // Before the work, so that a change that comes during it counts at the next turn.
+        let inputs = try? ScoreInputs(folder: Self.folder, connected: connected, calendar: HealthDays.calendar())
+        gate.run(inputs) {
+            let widgetsDone = widgets.takeScores(from: Self.folder)
+            do {
+                let new = try PackBody.next(after: last, folder: Self.folder, calendar: HealthDays.calendar())
+                guard new != last else { return widgetsDone }
+                lock.lock()
+                body = new
+                lock.unlock()
+                push()
+                try new.keep(in: Self.folder)
+                return widgetsDone
+            } catch {
+                // Such as a phone that was locked meanwhile. The last ones stay, each with its day.
+                log.error("the scores were not worked out: \(error.localizedDescription, privacy: .public)")
+                return false
+            }
         }
     }
 

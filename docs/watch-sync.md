@@ -107,6 +107,8 @@ Load has one drawing, the heart (`docs/today-health.md`, "Load is a heart"), so 
 ### Body in the pack
 The scores are worked out in Swift from the readings on the phone, so the app adds `body` to the page's pack before it sends it. `PackBody.swift` makes it. A field that is not known is left out, never zero.
 
+The scores of the watch and the widgets are worked out again only when something they come from has changed: training, weights, age, the Health readings, the day or whether Apple Health is connected (`ScoreInputs`). Else the last ones go out again. So a save of food alone works out none. After the app starts they are worked out once.
+
 - `day`: the phone's date when it was worked out.
 - `sleep` and `load`: each `{day, value}`. `ready`: `{day, value, band, from, to, trend}`, with the band's word, the Load to aim for, and `trend`, "up", "level" or "down": heart rate variability over the 7 nights up to that day. Each is the newest one of the last 7 days with the day it belongs to, because on some days one is there and another is not.
 - `loadTop`: the top of the scale that `load`, `from` and `to` are on, 21. Left out means 10: the pack is from a phone app before Dec 24, 2026, whose Load ran from 0 to 10. The watch fills its Load drawing and the round face part to `value / loadTop`, and marks the aim on that part at `ready.from / loadTop` to `ready.to / loadTop`, so it never needs to know which rule the phone uses.

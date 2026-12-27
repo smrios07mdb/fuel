@@ -15,39 +15,52 @@ final class WidgetCopy {
 
     /// The page saved: food, and whether scores may be shown. When they may be from now on they are worked out here: the
     /// job of `PhoneLink` that does it may have run just before this one, and seen them off.
-    func take(pack: Data, scores: Bool, from data: URL) {
-        change { record in
-            if record.take(pack: pack, scores: scores) { score(&record, from: data) }
+    /// False when the scores or the file were not made.
+    func take(pack: Data, scores: Bool, from data: URL) -> Bool {
+        var worked = true
+        let written = change { record in
+            if record.take(pack: pack, scores: scores) { worked = score(&record, from: data) }
         }
+        return worked && written
     }
 
-    /// The readings or the workouts may have changed.
-    func takeScores(from data: URL) {
-        change { score(&$0, from: data) }
+    /// The readings or the workouts may have changed. False when the scores or the file were not made.
+    func takeScores(from data: URL) -> Bool {
+        var worked = true
+        let written = change { worked = score(&$0, from: data) }
+        return worked && written
     }
 
-    private func score(_ record: inout WidgetRecord, from data: URL) {
+    private func score(_ record: inout WidgetRecord, from data: URL) -> Bool {
         do {
             try record.takeBody(folder: data, calendar: HealthDays.calendar())
+            return true
         } catch {
             // Such as a phone that was locked meanwhile. The last ones stay, with their day.
             log.error("the widgets' scores were not worked out: \(error.localizedDescription, privacy: .public)")
+            return false
         }
     }
 
-    private func change(_ edit: (inout WidgetRecord) -> Void) {
-        guard let folder = Self.folder else { return log.error("the widgets' folder is not there") }
+    /// False when the file does not hold what `edit` made.
+    private func change(_ edit: (inout WidgetRecord) -> Void) -> Bool {
+        guard let folder = Self.folder else {
+            log.error("the widgets' folder is not there")
+            return false
+        }
         kept = kept ?? WidgetRecord.kept(in: folder)
         var new = kept ?? WidgetRecord()
         edit(&new)
-        guard new != kept else { return }
+        guard new != kept else { return true }
         do {
             try new.keep(in: folder)
             kept = new
             WidgetCenter.shared.reloadAllTimelines()
+            return true
         } catch {
             // The next change tries again.
             log.error("the widgets' copy was not written: \(error.localizedDescription, privacy: .public)")
+            return false
         }
     }
 }
