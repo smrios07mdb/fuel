@@ -2,7 +2,7 @@
 // Shared helpers are in helpers.mjs. Run: node --test test/train.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { openApp, replace, importFile, PROGRAM_A, loadProgram, training, withTwoBlocks, eraseAll, setClock, onTrain, shown, under, onExercise, freshBlockA, phoneInbox, watchApp, arrive, watchWithProgram, slotHolds, swapped, warmEntry, typeWarm, LB, warmPack, tapTime, entryOf, setEntry } from './helpers.mjs';
+import { openApp, replace, importFile, PROGRAM_A, PROGRAM_B, loadProgram, training, withTwoBlocks, eraseAll, setClock, onTrain, shown, under, onExercise, freshBlockA, phoneInbox, watchApp, arrive, watchWithProgram, slotHolds, swapped, warmEntry, typeWarm, LB, warmPack, tapTime, entryOf, setEntry } from './helpers.mjs';
 
 test('the app ships with no training program', () => {
   const app = openApp();
@@ -612,4 +612,128 @@ test('data and backups from before warm-ups could be changed keep their ticks, a
 
   old.training.blocks['made-up-a'].warmSets = [{ cycle: 0, day: 0, slot: 0, set: 0, exercise: 'wobble-press', weight: 'heavy', reps: null, done: true }];
   assert.equal(app.run(`readData(${JSON.stringify(JSON.stringify(old))})`), null);
+});
+
+// The last day of a block, and the next one. C is block B under another name.
+const PROGRAM_C = JSON.stringify({ ...JSON.parse(PROGRAM_B), block: 'made-up-c', name: 'Made-up block C' });
+// every set of a block ticked long ago, but for the last `left` ones of its last day
+const finish = (app, id, left = 0) => app.run(`{const b=S.training.blocks['${id}'];
+  trDays(b).forEach(({c,d})=>trDay(b,c,d).slots.forEach((x,s)=>{for(let i=0;i<x.sets;i++)
+    b.sets.push({block:'${id}',cycle:c,day:d,slot:s,set:i,exercise:x.exercise,name:x.exercise,weight:20,reps:9,done:true,date:'2020-01-02',at:1})}));
+  b.sets.splice(b.sets.length-${left},${left});save()}`);
+async function withBlocks(programs, app = openApp()) {
+  for (const p of programs) await loadProgram(app, p);
+  return app;
+}
+const offers = app => (app.screen().match(/data-a="trStartBlock" data-id="([^"]*)"/) || [])[1] || null;
+const filled = app => [...app.screen().matchAll(/class="btn pri[^"]*"[^>]*>([^<]*)</g)].map(m => m[1]);
+// Train on the last day of the current block, with its one set left just ticked
+async function lastDay(app, id = 'made-up-a') {
+  finish(app, id, 1);
+  await onTrain(app);
+  const [, s, i] = app.screen().match(/data-a="trTick" data-s="(\d+)" data-i="(\d+)" aria-label="Done, start rest/);
+  await app.tap('trTick', { s, i });
+}
+
+test('the done card of a block’s last day names the next block, and one tap starts it', async () => {
+  const app = await withBlocks([PROGRAM_A, PROGRAM_B]);
+  await lastDay(app);
+  assert.match(shown(app.screen()), /Hallway day is done\..*Start Made-up block B It starts with Day 1, Garden day\./);
+  assert.deepEqual(filled(app), ['Start Made-up block B']);
+  assert.equal(training(app).current, 'made-up-a', 'nothing changes without the tap');
+  await app.tap('trStartBlock', { id: 'made-up-b' });
+  assert.equal(training(app).current, 'made-up-b');
+  assert.match(app.screen(), /<h1>Garden day<\/h1>/);
+  assert.equal(under(app.screen()), '0 of 2 sets done');
+  await app.tap('undo');
+  assert.equal(training(app).current, 'made-up-a');
+  assert.match(shown(app.screen()), /Hallway day is done\..*Start Made-up block B/);
+});
+
+test('with two other blocks it is the next one in the order loaded, past one that is finished', async () => {
+  const app = await withBlocks([PROGRAM_A, PROGRAM_C, PROGRAM_B]);
+  await lastDay(app);
+  assert.equal(offers(app), 'made-up-c');
+  finish(app, 'made-up-c');
+  app.run('render()');
+  assert.equal(offers(app), 'made-up-b');
+  app.run("S.training.current='made-up-b';ui.tr=null");
+  await lastDay(app, 'made-up-b');
+  assert.equal(offers(app), null, 'A and C are finished');
+});
+
+test('after the block loaded last comes the first one', async () => {
+  const app = await withBlocks([PROGRAM_A, PROGRAM_B]);
+  app.run("S.training.current='made-up-b'");
+  await lastDay(app, 'made-up-b');
+  assert.equal(offers(app), 'made-up-a');
+});
+
+test('with no other block to start, the done card is as it was', async () => {
+  const alone = await withBlocks([PROGRAM_A]);
+  await lastDay(alone);
+  assert.match(shown(alone.screen()), /Hallway day is done\./);
+  assert.equal(offers(alone), null);
+  assert.deepEqual(filled(alone), []);
+  const two = await withBlocks([PROGRAM_A, PROGRAM_B]);
+  finish(two, 'made-up-b');
+  await lastDay(two);
+  assert.equal(offers(two), null, 'the other one is finished too');
+  two.run("ui.tr={b:'made-up-b',c:1,d:2};render()");
+  assert.match(shown(two.screen()), /Porch day is done\./);
+  assert.equal(offers(two), null, 'a finished block that is not current');
+});
+
+test('a done day that is not the last offers no block', async () => {
+  const app = await withBlocks([PROGRAM_A, PROGRAM_B]);
+  await onTrain(app);
+  for (const [s, n] of [[0, 3], [1, 2]]) for (let i = 0; i < n; i++) await app.tap('trTick', { s: String(s), i: String(i) });
+  assert.match(shown(app.screen()), /Kitchen day is done\./);
+  assert.equal(offers(app), null);
+});
+
+test('a set missed early on keeps the way back, under the next block', async () => {
+  const app = await withBlocks([PROGRAM_A, PROGRAM_B]);
+  finish(app, 'made-up-a', 1);
+  app.run(`S.training.blocks['made-up-a'].sets.shift()`);
+  await onTrain(app);
+  await app.tap('trTick', { s: '0', i: '0' });
+  assert.deepEqual(filled(app), ['Start Made-up block B']);
+  assert.match(shown(app.screen()), /Open the next day Next is Day 1, Kitchen day, in cycle 1\./);
+  await app.tap('trNext');
+  assert.match(app.screen(), /<h1>Kitchen day<\/h1>/);
+});
+
+test('a last day skipped, or saved on the watch with sets left, offers the next block without a done card', async () => {
+  const skipped = await withBlocks([PROGRAM_A, PROGRAM_B]);
+  finish(skipped, 'made-up-a', 1);
+  await onTrain(skipped);
+  await onExercise(skipped, 0, 'trSkip');
+  assert.match(shown(skipped.screen()), /Every exercise on this day is skipped\./);
+  assert.deepEqual(filled(skipped), ['Start Made-up block B']);
+  const saved = await withBlocks([PROGRAM_A, PROGRAM_B]);
+  finish(saved, 'made-up-a', 1);
+  await onTrain(saved);
+  assert.equal(offers(saved), null, 'still to do');
+  saved.run(`{const {c,d}=ui.tr;S.training.blocks['made-up-a'].saved={[trKey(c,d)]:'w1'};render()}`);
+  assert.equal(offers(saved), 'made-up-b');
+  assert.deepEqual(filled(saved), ['Done, start rest'], 'the set to do keeps the one filled button');
+});
+
+test('after the tap the watch gets the new block’s days, and Today its workout', async () => {
+  const phone = phoneInbox(), app = await withBlocks([PROGRAM_A, PROGRAM_B], watchApp(phone));
+  setClock(app, '2030-01-15T18:00:00');
+  await lastDay(app);
+  app.run('sendPack()');
+  assert.equal(phone.lastPack().program.block, 'made-up-a');
+  await app.tap('trStartBlock', { id: 'made-up-b' });
+  app.run('sendPack()');
+  const program = phone.lastPack().program;
+  assert.equal(program.block, 'made-up-b');
+  assert.deepEqual(program.next, { cycle: 0, day: 0 });
+  assert.deepEqual(program.days.map(d => [d.cycle, d.name]),
+    [[0, 'Garden day'], [0, 'Shed day'], [0, 'Porch day'], [1, 'Garden day'], [1, 'Shed day'], [1, 'Porch day']]);
+  assert.equal(app.json('dayWorkout(today()).b'), 'made-up-a', 'today keeps what was trained today');
+  setClock(app, '2030-01-16T08:00:00');
+  assert.deepEqual(app.json('dayWorkout(today())'), { b: 'made-up-b', c: 0, d: 0 });
 });
