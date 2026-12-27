@@ -205,16 +205,26 @@ function tor(mood){
     :`<path d="M21 31q3-4 6 0M35 31q3-4 6 0" fill="none" ${st}/><path d="M25 38q6 7 12 0z" ${solid('ink')}/><circle cx="42" cy="21" r="3" ${solid('white')}/>`;
   return `<svg class="tor" data-mood="${mood}" aria-hidden="true" viewBox="0 0 64 60">${arms}${body}${face}</svg>`;
 }
+/* true while a day with no readings may only be one the app has not read yet: until a read has got to today, and for a day
+   older than an unfinished read has gone back to. fuelHealth.last (bodyRead, page/data.js) is null until the app's read
+   has saved something, and for ever with nothing to save, such as weights alone. So null counts only before the page has
+   a read of its own */
+function stillReading(k){
+  const got=bodyRead();
+  if(isDay(got.reached)&&k<got.reached)return true;
+  try{return !got.at&&(!!window.fuelHealth.last()||!S.healthRead)}catch(e){return false}
+}
 /* What Today's card holds under the drawings (docs/today-health.md, "The message"). It says nothing about the day itself:
    words come only where a score is missing, with why. Plain code, never a model.
    d: the day as the app worked it out. past: a day before today. workout: {done, started} of the day, null on a rest
-   day. short: {protein, kcal} still to eat, 0 when not short.
+   day. short: {protein, kcal} still to eat, 0 when not short. reading: stillReading of the day.
    Returns {line, sub, button}: the words, '' for none, and the button 'workout', 'foods', 'health', 'retry' or null */
-function todayMessage({d,past,workout,short}){
+function todayMessage({d,past,workout,short,reading}){
   if(d.state==='unlinked')return {line:'Connect Apple Health.',sub:'Today reads your sleep and heart readings from it.',button:'health'};
   if(d.state==='failed')return {line:`${past?'This day':'Today'} could not be worked out.`,sub:'Unlock the phone, then try again.',button:'retry'};
   const button=past||!workout?null:!workout.done?'workout':short.protein>0||short.kcal>0?'foods':null;
   if(d.ready!=null&&d.band)return {line:'',sub:'',button};
+  if(d.readings===false&&reading)return {line:'Still reading Apple Health.',sub:'It is quicker while mTOR is open.',button};
   if(d.learning)return {line:'Learning your usual.',sub:needsNights(d),button};
   if(past)return {line:`No ${SCORE} that day.`,sub:noReady(d,false,true),button};
   if(d.updating)return {line:`No ${SCORE} yet.`,sub:'',button}; // last night may not be read yet
@@ -238,7 +248,7 @@ function foodShort(k){
   return {protein:Math.max(0,r0(T.p)-r0(t.p)),kcal:t.kcal<0.9*T.kcal?r0(T.kcal)-r0(t.kcal):0};
 }
 function cellCard(b,k,workout){
-  const m=todayMessage({d:b,past:k!==today(),workout,short:foodShort(k)});
+  const m=todayMessage({d:b,past:k!==today(),workout,short:foodShort(k),reading:b.readings===false&&stillReading(k)});
   // on a day that says Rest, starting is not what the card asks for
   const button=m.button==='workout'?`<button class="btn${b.band==='Rest'?'':' pri'} full" ${workout.open}>${workout.started?'Continue workout':'Start workout'}</button>`
     :m.button==='foods'?'<button class="btn pri full" data-a="tab" data-t="foods">Open Foods</button>'
@@ -362,7 +372,7 @@ function vToday(){
   else if(b.updating&&!b.readings)h=say(rereadLine(b))+rest;
   else if(b.updating&&now)h=say(rereadLine(b),any&&isNum(b.at)?`<p class="note">These are your last scores, from ${atWhen(b.at)}.</p>`:'')
     +(any?cellCard(b,from,todayWorkout(from)):'')+(fresh?warningsHTML(b,now,true):'')+myDay(k,fresh?b:null,workout)+healthCells(b,fresh)+todayLinks();
-  else if(!b.readings&&!now)h=say('No readings for this day. Apple Health has nothing from the watch for it.')+rest;
+  else if(!b.readings&&!now)h=say(stillReading(k)?'No readings for this day yet. mTOR is still reading Apple Health.':'No readings for this day. Apple Health has nothing from the watch for it.')+rest;
   else h=cellCard(b,k,workout)+(b.readings?warningsHTML(b,now,true):'')+myDay(k,b,workout)+healthCells(b,now)+todayLinks();
   return head+`<div class="reads tgrid broad">${h}</div>`;
 }

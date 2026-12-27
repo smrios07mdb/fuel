@@ -250,7 +250,7 @@ function trendCard(id,n,r,data,now){
   const against=(m,than)=>m.diff==null?'':m.diff===0?`, same as ${than}`:`, ${bare(id,Math.abs(m.diff))} ${m.diff>0?'above':'below'} ${than}`;
   const noun=grows||n.daily?'days':'nights',soFar=grows&&!!data.week&&data.week.marks.some(m=>m.soFar);
   const lines=learning?[]:id==='vo2max'?[data.count!=null&&rsum('Readings in 6 months',data.count),data.before&&rsum(data.now.value==null?'Latest':'Latest before this',`${one(data.before.value)} on ${shortDate(data.before.k)}`)]
-    :[data.last7&&rsum(id==='onTime'?'Last night':soFar?'Last 6 full days':`Last 7 ${noun}`,amount(data.last7.value)+against(data.last7,'usual')),
+    :[data.last7&&rsum(id==='onTime'?(now?'Last night':'That night'):soFar?'Last 6 full days':`Last 7 ${noun}`,amount(data.last7.value)+against(data.last7,'usual')),
       data.last30&&rsum(`Last 30 ${noun}`,amount(data.last30.value)+against(data.last30,'the 30 before'))];
   const sums=lines.filter(Boolean).join('');
   return rcard('How it has moved',esc(s.title),seg+chart+legend+notes+(sums?`<div style="margin-top:10px">${sums}</div>`:''));
@@ -310,7 +310,8 @@ function doCard(id,r,data,b,now,k){
     ['Steps are in none of the three scores. A brisk walk can add to Load through heart rate.'],pageRow('Open Load','data-a="cardLink" data-id="load"'));
   if(id==='burn')return card(value==null&&now?'Wear your watch through the day.':'Nothing to do here.',
     ['Your kcal target on Foods uses its own, corrected figure, so it can differ from this one.'],pageRow('Open Foods','data-a="tab" data-t="foods"'));
-  if(value==null&&id!=='vo2max')return now?card('Wear your watch tonight.',['Charge it before bed, so it lasts the night.',id==='hrv'&&b.ready==null&&`Today has no ${SCORE} either. ${SCORE} needs this reading.`]):'';
+  // too few readings is not a watch left off, and the first card says how many there were
+  if(value==null&&id!=='vo2max')return now&&!(id==='hrv'&&b.why==='fewHRV')?card('Wear your watch tonight.',['Charge it before bed, so it lasts the night.',id==='hrv'&&b.ready==null&&`Today has no ${SCORE} either. ${SCORE} needs this reading.`]):'';
   const atp=b.ok&&b.readings?pageRow(`How ${SCORE} uses this reading`,'data-a="cardReady"'):'';
   if(id==='hrv'){
     const below=data.low!=null&&value<data.low,band=now&&b.ready!=null?b.band:null;
@@ -336,6 +337,7 @@ function noReading(id,b,now,none){
   const when=now?'last night':'that night',steps=id==='steps'||id==='burn';
   if(id==='vo2max')return [none?'No VO2 max yet.':`No VO2 max in the ${now?'last 30 days':'30 days up to this one'}.`,'Apple estimates it from an outdoor walk, run or hike with your watch.'];
   if(id==='weight')return none?['No weigh-in yet.','Log one to see it here.']:[`No weigh-in ${now?'today':'that day'}.`];
+  if(id==='hrv'&&b.why==='fewHRV')return [noReady(b,now,true)];
   const lines=steps?[`No ${id==='burn'?'burn':'steps'} ${now?'yet today':'that day'}.`,'Apple Health has none from your watch or iPhone.']
     :[id==='onTime'?`No sleep times for ${when}.`:`No ${NUMS[id][0].toLowerCase()} ${when}.`,
       b.asleep!=null?`Apple Health has none for ${when}.`:id==='onTime'?'No sleep was recorded, so there are no times to compare.':'No sleep was recorded, and this is read while you sleep.'];
