@@ -151,9 +151,13 @@ public struct WidgetFace: Equatable, Sendable {
         let food = record?.food
         let now = food.flatMap { $0.day == today ? $0 : nil }
 
-        // A new day the app has not saved anything for is a rest day with nothing eaten.
-        let target = food.map { now?.training == true ? $0.train : $0.rest }
-        let eaten = now?.eaten ?? WidgetRecord.Amounts(kcal: 0, p: 0)
+        // A new day the app has not saved anything for is a rest day with nothing eaten, but for what came from the watch.
+        let waiting = record?.waiting?[today]
+        let training = now?.mark ?? (now?.training == true || waiting?.training == true)
+        let target = food.map { training ? $0.train : $0.rest }
+        let eaten = WidgetRecord.Amounts(
+            kcal: (now?.eaten.kcal ?? 0) + (waiting?.eaten.kcal ?? 0),
+            p: (now?.eaten.p ?? 0) + (waiting?.eaten.p ?? 0))
         kcal = target.map { Amount(target: $0.kcal, eaten: eaten.kcal) }
         protein = target.map { Amount(target: $0.p, eaten: eaten.p) }
     }
