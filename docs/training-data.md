@@ -114,7 +114,7 @@ The last time for an exercise is its newest logged sets in an earlier cycle of t
 - The programmed exercise looks at the same day only.
 - A swapped exercise looks at every day, also the other days of the current cycle.
 - Within a cycle the same day comes first, then days in order. On the same day the same slot comes first.
-- With no such log and no `history` for it, the last time is its newest session in the other blocks, up to the day of this workout. A `hold` cycle counts there too only when no other has a log. Such sets raise the weight only when they also make the reps this block plans. A session with no date does not count.
+- With no such log and no `history` for it, the last time is its newest session in the other blocks, up to the day of this workout. A `hold` cycle counts there too only when no other has a log. Such sets raise the weight only when they also make the reps this block plans. A session with no date does not count. When the other block's program no longer has the slot, its sets are judged by this block's slot.
 
 The target comes from those sets and the slot's rule. Every rule reads the reps, and the first of these that fits decides:
 
@@ -129,11 +129,11 @@ A set is short when it has fewer reps than the slot's `setReps` for it, else `re
 
 Ticking a set fills its empty fields. The load comes from the target, else from last time. The reps are the first of these that gives a number:
 
-- What the target names: `repsLow` after a raise or a harder start, the planned reps at the same weight or lighter, 2 more than them where a big step asks for it, the slot's own reps for `fixed-reps`, one more than the best set for `reps`, `repsHigh` when no load was logged.
+- What the target names: `repsLow` after a raise or a harder start, the planned reps at the same weight or lighter, 2 more than them where a big step asks for it, one more than the best set for `reps`, `repsHigh` when no load was logged.
 - The set's `setReps`.
 - Last time.
 
-A `hold` cycle fills in its own reps: the set's `setReps`, else the slot's `reps`. Where that is a range, last time's reps are kept within it.
+A `hold` cycle, and a raise with `every-set` or `fixed-reps`, fill in the plan's own reps: the set's `setReps`, else the slot's `reps`. Where that is a range, last time's reps are kept within it.
 
 With a load to lift, a tick never puts in fewer reps than the set is short of (above), so a number the app filled in is never a miss. A `reps` target with a load does not ask for fewer than `repsLow` either.
 

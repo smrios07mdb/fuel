@@ -592,6 +592,41 @@ test('sets of the block before must also make the reps the new block plans, and 
   assert.equal(wordsIn(missed, 'made-up-c', 0, 0, 0).kind, 'lighter');
 });
 
+test('a first set typed but never ticked does not take the date from the last block’s session', async () => {
+  const phone = phoneInbox(), app = await nextBlock([...press(0, 90), ...press(1, 100)], { phone });
+  app.run("Object.assign(blocks()['made-up-a'].sets.find(x=>x.cycle===1&&x.set===0),{done:false,date:null})");
+  assert.match(wordsIn(app, 'made-up-c', 0, 0, 0).last, /^Last time, Made-up block A, cycle 2 \(.+\): 100 lb × 11, 11, 11$/);
+  app.run("S.training.current='made-up-c';save();sendPack()");
+  assert.match(phone.lastPack().program.days[0].exercises[0].last, /cycle 2/);
+  assert.match(await onTrain(app), /Last time: 100 lb/);
+});
+
+test('sets whose slot is gone from the last block’s program are judged by the new block’s slot', async () => {
+  for (const [kind, reps, expected] of [['every-set', 5, 'every-set'], ['every-set', 4, 'lighter'], ['fixed-reps', 5, 'fixed-reps']]) {
+    const phone = phoneInbox();
+    const app = await nextBlock([...press(0, 200, reps), ...press(1, 200, reps)].map(x => [x[0], 0, 5, ...x.slice(3)]), {
+      phone,
+      change: p => { p.rules.novel = { kind, text: 'A rule the last block does not have.' }; Object.assign(p.plans.usual[0].slots[0], { rule: 'novel', reps: '5', repsLow: undefined, repsHigh: undefined }); },
+    });
+    app.run("S.training.current='made-up-c';save();sendPack()");
+    assert.equal(wordsIn(app, 'made-up-c', 0, 0, 0).kind, expected);
+    assert.match(phone.lastPack().program.days[0].exercises[0].last, /200 lb/);
+    assert.match(await onTrain(app), /Last time: 200 lb/);
+  }
+});
+
+test('after a big step is earned a tick fills in the planned reps, so the next one is earned again', async () => {
+  for (const [rule, reps, planned] of [['stack', '5', 5], ['flat', '5', 5], ['stack', '5-8', 8], ['flat', '5-8', 8]]) {
+    const app = await withLogs(press(0, 20, planned + 2), { program: ruled(rule, { reps }) });
+    const raised = wordsIn(app, 'made-up-a', 1, 0, 0);
+    assert.deepEqual(pounds(raised.rows), [[25, planned], [25, planned], [25, planned]], rule + ' ' + reps);
+    app.run("ui.tr={b:'made-up-a',c:1,d:0};for(const i of [0,1,2]){trFillSet(0,i);trToggle(0,i)}");
+    const then = wordsIn(app, 'made-up-a', 2, 0, 0);
+    assert.equal(then.kind, 'repeat', rule + ' ' + reps);
+    assert.deepEqual(pounds(then.rows)[0], [25, planned + 2]);
+  }
+});
+
 test('a lighter week fills in its own reps when the program lists them only as the slot’s reps', async () => {
   const filled = async (reps, last, extra = {}) => {
     const program = JSON.parse(PROGRAM_A), app = await withLogs(press(0, 60, last), { program, holds: [1] });
