@@ -364,7 +364,7 @@ private func records(_ health: MadeUpHealth, _ from: String, _ to: String) async
     }
 
     /// `version` 5 has the records read again after an update, which must not put mTOR's workouts in their place.
-    @Test(arguments: [7, 5]) func mTORsOwnWorkoutsDoNotPassForAccess(_ version: Int) async throws {
+    @Test(arguments: [8, 5]) func mTORsOwnWorkoutsDoNotPassForAccess(_ version: Int) async throws {
         defer { clean() }
         let health = made("2030-05-01", 51)
         health.held.sessions += [own("2030-05-02"), own("2030-06-19")]

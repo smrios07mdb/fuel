@@ -253,6 +253,7 @@ Where the page differs from the pictures:
 - Before 3 earlier nights, On time is not counted yet. Hours then carries 75 points and Asleep in bed 25.
 - A past day says "That night" and gives no bedtime.
 - With no night, the advice to wear the watch is under "What you can do" and not also in the first card.
+- After midnight, until the night is in, no page says the watch was not worn: "Your night's sleep is not in yet." The bedtime is for that night (`docs/body.md`).
 - With no night in 6 months, the page is its first card only.
 - The Sleep bar on ATP has an arrow, because it now opens something.
 - It is Light only, like the rest of the iPhone app.

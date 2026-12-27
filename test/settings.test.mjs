@@ -399,6 +399,59 @@ test('a second program adds a block, and the same block again changes only its p
   assert.deepEqual(setNames(openApp(app.localStorage)), [['Wobble press'], ['Stair hop']]);
 });
 
+// Block A with every set ticked long ago, but for the very first one. `left` sets of its last day are not ticked either
+async function trainedA(left = 0, lastSets = 1) {
+  const app = openApp(), program = JSON.parse(PROGRAM_A);
+  program.plans.easy[1].slots[0].sets = lastSets;
+  await loadProgram(app, JSON.stringify(program));
+  app.run(`{const b=S.training.blocks['made-up-a'];
+    trDays(b).forEach(({c,d})=>trDay(b,c,d).slots.forEach((x,s)=>{for(let i=0;i<x.sets;i++)
+      b.sets.push({block:'made-up-a',cycle:c,day:d,slot:s,set:i,exercise:x.exercise,name:x.exercise,weight:20,reps:9,done:true,date:'2020-01-02',at:1})}));
+    b.sets.shift();b.sets.splice(b.sets.length-${left},${left});save()}`);
+  return app;
+}
+
+test('a block whose last day is trained is finished when the next one is loaded, though an old set was never ticked', async () => {
+  for (const [left, lastSets] of [[0, 1], [1, 2]]) { // the last day done, then with a set of it left long ago
+    const app = await trainedA(left, lastSets);
+    await loadProgram(app, PROGRAM_B);
+    assert.equal(training(app).current, 'made-up-b');
+    await loadProgram(app, PROGRAM_A);
+    assert.equal(training(app).current, 'made-up-b', 'the finished block, loaded again, does not take over');
+  }
+});
+
+test('a block whose last day is not trained stays current when the next one is loaded', async () => {
+  const app = await trainedA(1);
+  await loadProgram(app, PROGRAM_B);
+  assert.equal(training(app).current, 'made-up-a');
+});
+
+test('a last day still being trained keeps its block current, until 4 hours after the last tick', async () => {
+  const app = await trainedA(2, 2);
+  setClock(app, '2030-01-15T18:00:00');
+  app.run("ui.tab='train';ui.tr={b:'made-up-a',c:2,d:1};render()");
+  await app.tap('trTick', { s: '0', i: '0' });
+  await loadProgram(app, PROGRAM_B);
+  assert.equal(training(app).current, 'made-up-a');
+  setClock(app, '2030-01-15T22:30:00');
+  await loadProgram(app, PROGRAM_B);
+  assert.equal(training(app).current, 'made-up-b');
+});
+
+test('a last day taken up again more than 4 hours later keeps its block current', async () => {
+  const app = await trainedA(3, 3);
+  const tick = async (time, i) => {
+    setClock(app, `2030-01-15T${time}:00`);
+    app.run("ui.tab='train';ui.tr={b:'made-up-a',c:2,d:1};render()");
+    await app.tap('trTick', { s: '0', i });
+  };
+  await tick('08:00', '0');
+  await tick('18:00', '1'); // the workout's times keep the morning's end, and one set is left
+  await loadProgram(app, PROGRAM_B);
+  assert.equal(training(app).current, 'made-up-a');
+});
+
 test('a file that is not a whole training program changes nothing', async () => {
   const app = await withTwoBlocks();
   const saved = app.localStorage.getItem('fuel.v1');

@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { scriptsOf } from './one-page.mjs';
-import { read, html, openApp, logByPaste, editEntry, todayTotals, rounded, LINES, LINES_TOTAL, fill, usedPhone, lookColours, screensPage, pictureWords, bodyStorage, made, text } from './helpers.mjs';
+import { read, html, openApp, logByPaste, editEntry, todayTotals, rounded, LINES, LINES_TOTAL, fill, usedPhone, lookColours, screensPage, pictureWords, bodyStorage, made, text, memoryStorage, loadProgram, onTrain, typeWarm, LB, PROGRAM_A } from './helpers.mjs';
 
 test('the app starts on an empty phone and every tab renders', async () => {
   const app = openApp();
@@ -459,4 +459,98 @@ test('a number at the edge of its range, or with a thousands comma, is saved', a
     typeIn(app, set, value);
     assert.equal(app.run(`S.${set}`), want, set);
   }
+});
+
+// Typing in a set. A save writes the whole data file, so it waits for half a second without a key. All made up.
+async function typing() {
+  const storage = memoryStorage(), app = openApp(storage);
+  await loadProgram(app, PROGRAM_A);
+  await onTrain(app);
+  const due = new Map();
+  let now = 0, last = 0;
+  app.context.setTimeout = (fn, ms = 0) => { due.set(++last, { fn, at: now + ms }); return last; };
+  app.context.clearTimeout = id => { due.delete(id); };
+  const wait = ms => { now += ms; for (const [id, t] of [...due]) if (t.at <= now && due.delete(id)) t.fn(); };
+  let saves = 0;
+  const real = storage.setItem;
+  storage.setItem = (k, v) => { if (k === 'fuel.v1') saves++; real(k, v); };
+  const type = (i, field, value) => app.fire('input', { id: '', value, dataset: { tw: field, s: '0', i: String(i) } });
+  const stored = () => JSON.parse(storage.getItem('fuel.v1')).training.blocks['made-up-a'];
+  const sets = () => stored().sets.map(x => [x.set, x.weight, x.reps]);
+  return { app, storage, wait, type, stored, sets, saves: () => saves };
+}
+
+test('ten quick keys in a set give one save, half a second after the last', async () => {
+  const { wait, type, sets, saves } = await typing();
+  for (const value of ['1', '12', '12.', '12.5', '12.', '12', '1', '10', '100', '105']) { type(0, 'weight', value); wait(100); }
+  wait(399);
+  assert.equal(saves(), 0, 'nothing is written while the keys come');
+  wait(1);
+  assert.equal(saves(), 1);
+  assert.deepEqual(sets(), [[0, LB(105), null]]);
+  wait(5000);
+  assert.equal(saves(), 1);
+});
+
+test('a warm-up set waits the same way', async () => {
+  const { app, wait, stored, saves } = await typing();
+  for (const value of ['4', '45']) typeWarm(app, 0, 'weight', value);
+  assert.equal(saves(), 0);
+  wait(500);
+  assert.equal(saves(), 1);
+  assert.equal(stored().warmSets[0].weight, LB(45));
+});
+
+test('a tick saves what was typed at once', async () => {
+  const { app, wait, type, stored, saves } = await typing();
+  type(0, 'weight', '95');
+  type(0, 'reps', '8');
+  await app.tap('trTick', { s: '0', i: '0' });
+  assert.equal(saves(), 1);
+  const [x] = stored().sets;
+  assert.deepEqual([x.weight, x.reps, x.done], [LB(95), 8, true]);
+  wait(5000);
+  assert.equal(saves(), 1, 'nothing is left waiting');
+});
+
+test('leaving the field saves at once', async () => {
+  const { app, wait, type, sets, saves } = await typing();
+  type(0, 'weight', '95');
+  app.fire('focusout', {});
+  assert.equal(saves(), 1);
+  assert.deepEqual(sets(), [[0, LB(95), null]]);
+  app.fire('focusout', {});
+  wait(5000);
+  assert.equal(saves(), 1, 'leaving a field with nothing typed writes nothing');
+});
+
+test('leaving the app saves at once', async () => {
+  const { app, type, sets, saves } = await typing();
+  type(0, 'weight', '95');
+  type(0, 'reps', '8');
+  app.run('document.hidden = true');
+  app.fire('visibilitychange', {});
+  assert.equal(saves(), 1);
+  assert.deepEqual(sets(), [[0, LB(95), 8]]);
+});
+
+test('two sets typed one after the other both arrive', async () => {
+  const { storage, wait, type, sets, saves } = await typing();
+  type(0, 'weight', '95');
+  type(0, 'reps', '8');
+  wait(200);
+  type(1, 'weight', '100');
+  type(1, 'reps', '6');
+  wait(500);
+  assert.equal(saves(), 1);
+  assert.deepEqual(sets(), [[0, LB(95), 8], [1, LB(100), 6]]);
+  assert.deepEqual(openApp(storage).json("S.training.blocks['made-up-a'].sets.map(x => x.reps)"), [8, 6], 'and are there on the next open');
+});
+
+test('the first key takes away an older Undo, which would wipe what is typed', async () => {
+  const { app, type } = await typing();
+  await app.tap('trTick', { s: '0', i: '0' });
+  app.run("toast('Made-up change', () => {})");
+  type(1, 'weight', '95');
+  assert.equal(app.run('toast.undo'), null);
 });

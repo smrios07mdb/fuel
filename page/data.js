@@ -135,8 +135,14 @@ function normalize(S){ // fill in what older or imported data does not have
   // sets brought in before they were marked. mTOR's own tick records its time, so only a tracker's set is ticked or dated without one
   for(const b of Object.values(blocks(S)))for(const x of b.sets)if(x.at===undefined&&(x.done||x.date))x.brought=true;
 }
+const dropUndo=()=>{if(toast.undo){toast.undo=null;$('#toast').classList.remove('on')}}; // a newer change: an older undo would wipe it
+/* A save writes the whole data file, and on the iPhone the page waits for it. A number typed in a set is in S at once and
+   is saved half a second after the last key. A tick, like any save, takes it along. Leaving the field or the app saves it at once */
+let typedT=0,typedDue=false;
+function saveSoon(){dropUndo();typedDue=true;clearTimeout(typedT);typedT=setTimeout(saveTyped,500)}
+function saveTyped(){if(typedDue)save()}
 function save(){
-  if(toast.undo){toast.undo=null;$('#toast').classList.remove('on')} // a newer change: an older undo would wipe it
+  dropUndo();clearTimeout(typedT);typedDue=false;
   try{
     if(unopened)throw new Error('not opened'); // what is on screen is not the data
     if(bad&&!bad.k&&!(bad.k=keepAside(bad.text)))throw new Error('no copy yet'); // never write over the only copy

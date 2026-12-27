@@ -28,11 +28,11 @@ public struct BodyStore: Sendable {
     private struct Done: Codable {
         /// Raise it when the records or their rules change: everything is then read again. The records from before go
         /// on being shown meanwhile. A new `Kind` alone needs no new version: it is read from its first reading.
-        static let version = 7
+        static let version = 8
         /// The oldest version whose records still give the right scores. Raise it to `version` too when they would not:
         /// then the last scores worked out are shown instead. Version 5 only lacks readings that the live ATP can do
         /// without. Version 6 only lacks the time zone of each night and the midnights of each day: without them a night
-        /// is read by the clock here, as it was.
+        /// is read by the clock here, as it was. Version 7 only differs on a night the watch has under half of.
         static let scoredFrom = 5
         var version = Done.version
         /// Up to when everything is read, but for the days in `older`.

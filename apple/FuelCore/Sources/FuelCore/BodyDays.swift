@@ -331,7 +331,8 @@ public enum BodyDays {
     }
 
     /// iPhone, watch and sleep apps can all record the same night. One of them counts for each block: one with
-    /// stages before one without, then Apple's own, then the longest sleep. So no minute counts twice.
+    /// stages before one without, then Apple's own, then the longest sleep. So no minute counts twice. In a night the
+    /// watch has under half of the sleep an app recorded, such as when it died, that app's record counts instead.
     private static func blocks(_ sleep: [Sleep]) -> [Block] {
         var groups: [[Sleep]] = []
         var end = Date.distantPast
@@ -343,16 +344,43 @@ public enum BodyDays {
             }
             end = max(end, sample.end)
         }
-        return groups.compactMap { group in
-            Dictionary(grouping: group, by: \.source).compactMap { source, samples in
-                block(samples).map { (source, $0) }
-            }.max { a, b in
-                func rank(_ one: (String, Block)) -> (Int, Int, Double, String) {
-                    (one.1.isStaged ? 1 : 0, HealthDays.isApple(one.0) ? 1 : 0, one.1.asleep, one.0)
-                }
-                return rank(a) < rank(b)
-            }?.1
+        /// What each source has of each block, gathered by the night, as `nights` joins them.
+        var nights: [[[String: Block]]] = []
+        var wake = Date.distantPast
+        for group in groups {
+            let records = Dictionary(grouping: group, by: \.source).compactMapValues(block)
+            guard let asleepAt = records.values.map(\.asleepAt).min(), let last = records.values.map(\.wake).max()
+            else { continue }
+            if asleepAt.timeIntervalSince(wake) <= 3 * 3600, !nights.isEmpty {
+                nights[nights.count - 1].append(records)
+            } else {
+                nights.append([records])
+            }
+            wake = last
         }
+        func rank(_ one: (key: String, value: Block)) -> (Int, Int, Double, String) {
+            (one.value.isStaged ? 1 : 0, HealthDays.isApple(one.key) ? 1 : 0, one.value.asleep, one.key)
+        }
+        return nights.flatMap { night in
+            let longer = longer(night)
+            return night.compactMap { records in
+                longer.flatMap { records[$0] } ?? records.max { rank($0) < rank($1) }?.value
+            }
+        }
+    }
+
+    /// The app that counts in a night in place of the watch: the one with the most sleep, when the watch has some and
+    /// under half as much. Nil when the watch has half or more, or none, so that the rule of `blocks` stands.
+    private static func longer(_ night: [[String: Block]]) -> String? {
+        var watch = 0.0
+        var apps: [String: Double] = [:]
+        for records in night {
+            watch += records.filter { HealthDays.isApple($0.key) }.map(\.value.asleep).max() ?? 0
+            for (source, record) in records where !HealthDays.isApple(source) { apps[source, default: 0] += record.asleep }
+        }
+        guard watch > 0, let most = apps.max(by: { ($0.value, $0.key) < ($1.value, $1.key) }), 2 * watch < most.value
+        else { return nil }
+        return most.key
     }
 
     /// Nil when there is no sleep in it.

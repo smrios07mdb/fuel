@@ -18,6 +18,8 @@
     "onTimeNights": 14,
     "onTimeLeastNights": 3,
     "onTimeZeroAtHoursOff": 2,
+    "usualWakeIfUnknownHour": 7,
+    "lateWakeHours": 2,
     "moveLeastHours": 2,
     "moveNightsPerHour": 1
   },
