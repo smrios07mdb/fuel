@@ -1880,9 +1880,9 @@ test('workout energy does not change the day’s burn, and Energy lists the work
 
 test('with 7 full days the daily burn is the 7-day average times the correction, as before', () => {
   for (const hours of [undefined, 14, 10]) {
-    const app = burnApp({ watch: range(0, 27), hours });
-    app.run("for(let n=0;n<7;n++)S.health[addDays(today(),-n)].active=1500");
-    // 28 days average 3,125 kcal, and the last 7 are 3,500
+    const app = burnApp({ watch: range(0, 27), hours, before: 28 });
+    app.run("for(let n=0;n<8;n++)S.health[addDays(today(),-n)].active=1500");
+    // the 28 finished days average 3,125 kcal, and the last 7 days are 3,500
     assert.equal(app.burn(), Math.round(3500 * 2700 / 3125));
     assert.match(app.energy(), /From your watch, 7 days, corrected\./);
     assert.match(app.energy(), /Health burn, 7-day average/);
@@ -1891,7 +1891,7 @@ test('with 7 full days the daily burn is the 7-day average times the correction,
 });
 
 test('a day with the watch on for 3 hours changes neither the average nor the correction', () => {
-  const app = burnApp({ watch: range(1, 27), hours: 14 }), get = () => app.json('[tdee().health,tdee().factor,tdee().best]');
+  const app = burnApp({ watch: range(1, 27), hours: 14, before: 28 }), get = () => app.json('[tdee().health,tdee().factor,tdee().best]');
   app.run('delete S.health[addDays(today(),-3)]');
   const without = get();
   app.short(3, 3);
@@ -1918,16 +1918,107 @@ test('one counted day in the last 7 does not become the average', () => {
 
 test('one or two weeks without the watch keep the target within 100 kcal', () => {
   const target = app => { app.run("S.targets.goal='lose';S.targets.mode='g';syncGoal()"); return app.run('S.targets.kcal'); };
-  const full = target(burnApp({ watch: range(1, 27), hours: 14 }));
+  const full = target(burnApp({ watch: range(1, 27), hours: 14, before: 28 }));
   assert.equal(full, 2200);
   for (const from of [8, 12, 15, 28]) {
-    const off = burnApp({ watch: range(from, 27), hours: 14 });
+    const off = burnApp({ watch: range(from, 27), hours: 14, before: 28 });
     assert.ok(Math.abs(target(off) - full) <= 100, `the last watch day ${from} days ago`);
     if (from >= 12) {
       assert.match(off.energy(), /From your food and weight, 28 days\. The watch has too few days\./);
       assert.match(off.run('targetNote()'), /Estimated burn is 2,700 kcal a day, from your food and weight\./);
     }
   }
+});
+
+// ---------- the watch correction over months ----------
+// A made-up person who burns 2,700 while the watch says 3,000, lived one morning at a time. Each day they eat the target,
+// and Lose, Maintain or Bulk says what that is. `trip` days have no food log and no scale, and 900 kcal too much.
+// `part` is the share of the food that is logged. A new goal moves 1.5 kg of water within two weeks.
+function lived(days, { goal = () => 'maintain', trip = () => false, part = () => 1, weighs = () => true } = {}) {
+  const app = openApp(), out = [];
+  app.run("S.weights['2029-12-31']=90;S.targets.p=150;S.targets.f=60");
+  let kg = 90, water = 0, side = 0;
+  for (let d = 0; d < days; d++) {
+    const at = new Date(2030, 0, 1 + d), k = [at.getFullYear(), at.getMonth() + 1, at.getDate()].map(n => String(n).padStart(2, '0')).join('-');
+    setClock(app, k + 'T07:00:00');
+    if (d && goal(d) !== goal(d - 1)) side = { lose: -1, maintain: 0, bulk: 1 }[goal(d)];
+    if (d) app.run(`A.goal({g:'${goal(d)}'})`);
+    else app.run(`S.targets.goal='${goal(0)}'`);
+    water += (side * 1.5 - water) * 0.25;
+    if (!trip(d) && weighs(d)) app.run(`S.weights['${k}']=${kg + water + Math.sin(d * 2.4) * 0.3}`);
+    app.run('syncGoal()');
+    const [burn, factor, target] = app.json('[tdee().best,tdee().factor,S.targets.kcal]');
+    out.push({ burn, factor, target, kg });
+    if (!trip(d)) app.run(`S.log['${k}']={complete:true,entries:[{id:'e${d}',slot:'Lunch',name:'Test stew',g:300,kcal:${target * part(d)},p:100,c:200,f:80}]}`);
+    app.run(`S.health['${k}']={active:1000,resting:2000}`);
+    kg += (target + (trip(d) ? 900 : 0) - 2700) / 7700;
+  }
+  return { app, out };
+}
+const weekMoves = out => out.slice(7).map((x, i) => Math.abs(x.burn - out[i].burn));
+const steady = out => assert.ok(Math.max(...weekMoves(out)) <= 151, `moved ${Math.round(Math.max(...weekMoves(out)))} kcal in a week`);
+const near = (out, kcal) => out.forEach((x, i) => assert.ok(Math.abs(x.burn - 2700) <= kcal, `day ${i}: ${Math.round(x.burn)}`));
+
+test('two weeks away with no scale and no food log keep the burn and the target', () => {
+  const { out } = lived(140, { trip: d => d >= 70 && d < 84 });
+  steady(out);
+  near(out.slice(70), 100);
+  // until 22 of the last 28 days are complete again, the correction is the one from before
+  assert.equal(new Set(out.slice(78, 92).map(x => x.factor)).size, 1);
+});
+
+test('a week of half logged food marked complete moves the target by 150 kcal a week at most', () => {
+  const { out } = lived(130, { part: d => (d >= 70 && d < 77 ? 0.5 : 1) });
+  steady(out);
+  near(out.slice(120), 100);
+});
+
+for (const goal of ['bulk', 'lose']) {
+  test(`the water of a new ${goal === 'bulk' ? 'bulk' : 'cut'} is not read as fat`, () => {
+    const { out } = lived(140, { goal: d => (d < 70 ? 'maintain' : goal) });
+    steady(out);
+    near(out.slice(70), 110);
+    assert.equal(new Set(out.slice(70, 91).map(x => x.factor)).size, 1, 'for 3 weeks the last good correction stays');
+    assert.notEqual(out[95].factor, out[90].factor, 'then it learns again');
+    // with no correction from before there is none for those 3 weeks
+    const fresh = lived(40, { goal: d => (d < 12 ? 'maintain' : goal) }).out;
+    assert.ok(fresh.slice(0, 33).every(x => x.factor === null));
+    assert.ok(fresh[33].factor < 1);
+    steady(fresh);
+  });
+}
+
+test('a year logged well keeps its pace', () => {
+  const { out } = lived(365, { goal: () => 'lose' }), pace = (out[364].kg - out[40].kg) / 324 * 7;
+  near(out.slice(40), 60);
+  assert.ok(Math.abs(pace + 500 * 7 / 7700) < 0.01, `${pace} kg a week`);
+});
+
+test('a correction is learned from 22 complete days and 12 weigh-ins, not from fewer', () => {
+  const learned = (eaten, weighed) => {
+    const app = burnApp({ watch: range(0, 27), eaten: eaten + 1 }); // today is not finished, so it teaches nothing yet
+    app.run(`{S.weights={};for(let i=0;i<${weighed};i++)S.weights[addDays(today(),-1-2*i)]=80}`);
+    return app.run('tdee().calibrated');
+  };
+  assert.deepEqual([learned(22, 12), learned(21, 12), learned(22, 11)], [true, false, false]);
+});
+
+test('the day a goal changes is kept, goes with the backup, and data without it opens', () => {
+  const app = openApp();
+  setClock(app, '2030-03-01T09:00:00');
+  app.run("A.goal({g:'lose'});A.goal({g:'bulk'});A.goal({g:'bulk'})");
+  assert.deepEqual(app.json('S.goalDays'), { '2030-03-01': 'custom' });
+  app.run("A.goal({g:'custom'})");
+  assert.deepEqual(app.json('S.goalDays'), {}, 'put back on the same day is no change');
+  app.run("A.goal({g:'lose'})");
+  assert.deepEqual(app.json('readData(madeBackup()).goalDays'), { '2030-03-01': 'custom' });
+  assert.deepEqual(app.json('foodOf(readData(madeBackup())).goalDays'), { '2030-03-01': 'custom' });
+  assert.deepEqual(app.json('(()=>{const j=backupData();delete j.goalDays;return readData(JSON.stringify(j)).goalDays})()'), {});
+  assert.equal(app.run('(()=>{const j=backupData();j.goalDays={soon:1};return readData(JSON.stringify(j))})()'), null);
+  // calories typed over a goal end it, which is a change too
+  setClock(app, '2030-04-01T09:00:00');
+  app.fire('change', { value: '2400', dataset: { set: 'targets.kcal' } });
+  assert.deepEqual(app.json('[S.targets.goal,S.goalDays]'), ['custom', { '2030-03-01': 'custom', '2030-04-01': 'lose' }]);
 });
 
 test('food and weight need 10 complete days and a weight trend. Then come the few watch days, then the formula', () => {

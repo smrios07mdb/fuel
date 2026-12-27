@@ -67,7 +67,7 @@ function seed(){
     {id:uid(),name:'Chicken and rice',items:[{foodId:id('Chicken'),g:227},{foodId:id('Brown rice'),g:225}]},
     {id:uid(),name:'Beef and pasta',items:[{foodId:id('Ground beef'),g:227},{foodId:id('Pasta'),g:225}]}
   ];
-  return {v:DATA_VERSION,foods,meals,days:[],meta:{lastBackup:0,snooze:''},log:{},weights:{},weightBy:{},weightTyped:{},health:{},body:{},workouts:{},
+  return {v:DATA_VERSION,foods,meals,days:[],meta:{lastBackup:0,snooze:''},log:{},weights:{},weightBy:{},weightTyped:{},health:{},body:{},workouts:{},goalDays:{},
     targets:{kcal:2600,p:190,c:290,f:75,mode:'g',pp:30,pc:45,pf:25,goal:'custom',goalKg:0},
     profile:{sex:'m',age:35,heightCm:178,activity:1.55},
     settings:{unit:'lb',usdaKey:'',branded:false}};
@@ -129,7 +129,7 @@ function load(){
 function normalize(S){ // fill in what older or imported data does not have
   const d=seed();
   for(const k of ['targets','profile','settings','meta'])S[k]=Object.assign({},d[k],S[k]||{});
-  for(const k of ['log','weights','weightBy','weightTyped','health','body','workouts'])S[k]=S[k]||{};
+  for(const k of ['log','weights','weightBy','weightTyped','health','body','workouts','goalDays'])S[k]=S[k]||{};
   S.meals=S.meals||[];S.days=S.days||[];
   delete S.settings.loadLook; // the pick of the Load look, which is gone: known or not, it stops nothing
   if(S.training)for(const[id,b]of Object.entries(S.training.blocks||(S.training.blocks={})))S.training.blocks[id]={...newLogs(),...b};
@@ -240,20 +240,47 @@ function slope(pts){ // least squares, returns y per x
   const n=pts.length;if(n<2)return 0;const mx=mean(pts.map(p=>p[0])),my=mean(pts.map(p=>p[1]));
   let a=0,b=0;for(const[x,y]of pts){a+=(x-mx)*(y-my);b+=(x-mx)*(x-mx)}return b?a/b:0;
 }
-const MIN_COMPLETE=10, WINDOW=28;
+const MIN_COMPLETE=10, WINDOW=28, MIN_POINTS=5, MIN_SPAN=10;
 /* the weight trend over the 28 days to `end`, in kg a day. null until 5 weigh-ins are spread over 10 days */
 function weightTrend(end){
   const pts=[];for(let i=0;i<WINDOW;i++){const w=S.weights[addDays(end,i+1-WINDOW)];if(w!=null)pts.push([i,w])}
+  return trendOf(pts);
+}
+function trendOf(pts){
   const span=pts.length?pts[pts.length-1][0]-pts[0][0]:0;
-  return {kgPerDay:pts.length>=5&&span>=10?slope(pts):null,weighIns:pts.length,span};
+  return {kgPerDay:pts.length>=MIN_POINTS&&span>=MIN_SPAN?slope(pts):null,weighIns:pts.length,span};
 }
 /* the hours Apple Health has from the watch, on a day it was worn too little to count for the daily burn. null on a day
    that counts: one with enough hours, and one with none stored, such as a day typed or pasted here */
 const MIN_WATCH_HOURS=10, MIN_BURN_DAYS=4;
 const shortDay=k=>{const h=S.health[k];return h&&isNum(h.watchHours)&&h.watchHours<MIN_WATCH_HOURS?h.watchHours:null};
 const countsBurn=k=>healthTotal(k)>0&&shortDay(k)===null; // a day that counts for the daily burn
+/* the watch correction (docs/ARCHITECTURE.md, "The watch correction"): what the watch says is multiplied by it. null until
+   there is a first one. It is worked out from the log each time, day by day from the first complete day, and is not stored.
+   Only finished days count, so a day is judged once and the target stays put while today is logged.
+   A day with too little food or weight logged, or in the first weeks of a goal, teaches nothing: the correction stays */
+const LEARN_FED=22, LEARN_WEIGHED=12, GOAL_HOLD=21, GOAL_SKIP=7, MAX_WEEK_MOVE=150;
+const lastGoalDay=k=>Object.keys(S.goalDays).filter(g=>g<=k).sort().pop();
+function correction(){
+  const end=addDays(today(),-1),first=Object.keys(S.log).filter(k=>k<=end&&isComplete(k)).sort()[0];if(!first)return null;
+  const days=[];for(let k=addDays(first,1-WINDOW);k<=end;k=addDays(k,1)){const fed=isComplete(k);days.push({fed,w:S.weights[k],goal:k in S.goalDays,ate:fed&&countsBurn(k)?dayKcal(k):null,burn:healthTotal(k)})}
+  let factor=null,goal=-Infinity,fed=0,weighed=0;
+  days.forEach((d,i)=>{
+    const old=days[i-WINDOW];
+    fed+=d.fed-(old?old.fed:0);weighed+=(d.w!=null)-(old?old.w!=null:0);
+    if(d.goal)goal=i;
+    if(fed<LEARN_FED||weighed<LEARN_WEIGHED||i-goal<GOAL_HOLD-1)return;
+    const pts=[],both=[];
+    for(let j=Math.max(i+1-WINDOW,goal+GOAL_SKIP);j<=i;j++){const x=days[j];if(x.w!=null)pts.push([j,x.w]);if(x.ate!==null)both.push(x)}
+    const {kgPerDay}=trendOf(pts);if(both.length<MIN_COMPLETE||kgPerDay===null)return;
+    const burn=mean(both.map(x=>x.burn)),found=clamp((mean(both.map(x=>x.ate))-kgPerDay*KCAL_PER_KG)/burn,0.7,1.3);
+    const was=factor===null?1:factor,step=MAX_WEEK_MOVE/7/burn;
+    factor=clamp(found,was-step,was+step);
+  });
+  return factor;
+}
 /* the daily burn. way: how it was worked out, the first of these that can be.
-   watch: Health's average of the last 7 days, or of 14 with too few in 7, corrected once food and weight allow it
+   watch: Health's average of the last 7 days, or of 14 with too few in 7, corrected once food and weight have allowed it (correction)
    food: what was eaten less the weight trend, if that is 0.7 to 1.3 of the formula. The trend takes water for fat.
    few: the 1 to 3 watch days there are. formula: height, age and weight */
 function tdee(){
@@ -264,11 +291,7 @@ function tdee(){
   const complete=fed.filter(countsBurn);
   const {kgPerDay,weighIns,span}=weightTrend(end),eaten=ks=>mean(ks.map(k=>sum(entries(k)).kcal));
   const intake=eaten(complete);
-  const healthC=mean(complete.map(healthTotal));
-  let factor=null,calibrated=false;
-  if(complete.length>=MIN_COMPLETE&&kgPerDay!==null&&healthC>0){
-    factor=clamp((intake-kgPerDay*KCAL_PER_KG)/healthC,0.7,1.3);calibrated=true;
-  }
+  const factor=correction(),calibrated=factor!==null;
   const byFood=fed.length>=MIN_COMPLETE&&kgPerDay!==null?eaten(fed)-kgPerDay*KCAL_PER_KG:0;
   const formula=formulaTdee();
   const foodFits=byFood>0&&byFood>=formula*0.7&&byFood<=formula*1.3; // never with no formula to hold it against

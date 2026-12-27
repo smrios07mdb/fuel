@@ -6,13 +6,14 @@ import { bodyDay } from './made-up-body.mjs';
 const TODAY = '2030-01-15';
 const VIEW = { width: 390, height: 844 };
 const shot = (page, name) => page.screenshot({ path: test.info().outputPath(name + '.png'), fullPage: true });
-// 28 days of food and a steady weight, with a burn and the hours the watch was worn on the days `hours` answers for
+// 56 days of food and a steady weight, the first 28 with a full burn, so the correction is learned. Then a burn and the hours the watch was worn on the days `hours` answers for
 const fill = (page, hours) => page.evaluate(hours => {
-  for (let n = 0; n < 28; n++) {
+  for (let n = 0; n < 56; n++) {
     const k = addDays(today(), -n);
     S.log[k] = { complete: true, entries: [{ id: 'e' + n, slot: 'Lunch', name: 'Test stew', g: 300, kcal: 2700, p: 100, c: 200, f: 80 }] };
     S.weights[k] = 80;
-    if (hours[n] != null) S.health[k] = { active: hours[n] < 10 ? 150 : 1000, resting: 2000, watchHours: hours[n] };
+    if (n >= 28) S.health[k] = { active: 1000, resting: 2000 };
+    else if (hours[n] != null) S.health[k] = { active: hours[n] < 10 ? 150 : 1000, resting: 2000, watchHours: hours[n] };
   }
   save();
   render();

@@ -40,6 +40,18 @@ One name is worked out in both too. A workout done in mTOR is called by its prog
 
 The body scores are another exception. Swift works out Sleep, ATP and Load from Apple Health (`docs/body.md`), and the watch moves ATP through the day.
 
+## The watch correction
+
+The daily burn is what the watch says, times a correction learned from food and weight (`correction` in `page/data.js`). With the goal Lose, Maintain or Bulk, the calorie target follows it. Only the page works it out: the watch gets the target in the pack.
+
+- What one day teaches: the food eaten less the weight trend, over the watch's burn, from the 28 days up to it. It stays between 0.7 and 1.3.
+- A day teaches only when 22 of those 28 days are complete, with 12 weigh-ins or more. The burn has to be there on 10 of the complete days, and the weigh-ins have to span 10 days. Otherwise the last correction stays. Before the first one there is none.
+- For 3 weeks after a change of goal nothing is learned, because water comes and goes. After that only the days from a week after the change are used.
+- It moves by at most 150 kcal a week, the first one too, which starts from no correction. The watch's own average can still move the target by more.
+- Only finished days count, so logging today does not move it.
+
+It is not stored. The page works it out again from the log, day by day from the first complete day, so a day put right later is right in it too. Only `goalDays` is stored.
+
 ## Where data lives
 
 | Place | Holds | Backed up by |
@@ -106,10 +118,11 @@ targets: {kcal, p, c, f, mode, pp, pc, pf, goal, goalKg, trainOn?, trainKcal?}
 A logged entry has its own numbers, for the grams eaten. Editing a food changes past entries only if Sergio chooses that. `seed` in `page/data.js` is only what a fresh install starts with. Added later:
 
 - `training`: every program and logged set. [Training data](training-data.md) describes it, and the backup file.
+- `goalDays`: `{date: the goal before}`, the days the goal changed, for the watch correction. Data without it has had no change.
 - `healthRead`: when Apple Health was last read.
 - The watch bookkeeping: `synced`, `weighed`, `replacedAt` (when older data was brought back), `dropBefore`, `erasedAt` (when all was last erased), `late` (what the watch's older entries changed since the restore) and `inHealth` (workouts Apple Health has from the watch) ([phone and watch](watch-sync.md)).
 
-The backup file holds `training`, `synced` and `weighed` of these, not the others.
+The backup file holds `training`, `goalDays`, `synced` and `weighed` of these, not the others.
 
 More: [training data and the backup file](training-data.md) · [phone and watch](watch-sync.md) · [the look](look.md) · [scores and readings](body.md).
 
