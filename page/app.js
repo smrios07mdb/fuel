@@ -2,11 +2,8 @@
 /* What every screen shares (`render`, buttons, notices, charts, sheets, Undo), then the taps and the start. Loaded last:
    nothing before it may need more than the files above it while it loads. */
 
-/* ---------- views ---------- */
-const vUnopened=()=>`<div class="unopen">${MARK}${tor('hurt')}<div class="top"><h1>mTOR did not open</h1></div>`+(newer // trying again cannot help newer data
-  ?'<div class="lead"><p>This data is from a newer mTOR. Update the app, then open it again.</p></div>'
-  :lead('Your saved data could not be opened. It is kept, and nothing was changed.',['Try again','data-a="reopen"'])
-    +'<p class="note">If it still does not open, close mTOR and open it again.</p>')+'</div>';
+/* ---------- redraw ---------- */
+/* draws the screen again. First the targets follow the goal, which saves them */
 function render(){
   if(unopened){$('#app').innerHTML=vUnopened();return}
   const was=document.activeElement,wasInSheet=inSheet(was);
@@ -22,6 +19,12 @@ function render(){
   restPaint();
   refocus(was,wasInSheet);
 }
+
+/* ---------- views ---------- */
+const vUnopened=()=>`<div class="unopen">${MARK}${tor('hurt')}<div class="top"><h1>mTOR did not open</h1></div>`+(newer // trying again cannot help newer data
+  ?'<div class="lead"><p>This data is from a newer mTOR. Update the app, then open it again.</p></div>'
+  :lead('Your saved data could not be opened. It is kept, and nothing was changed.',['Try again','data-a="reopen"'])
+    +'<p class="note">If it still does not open, close mTOR and open it again.</p>')+'</div>';
 const btn=(b,pri,sm)=>`<button class="btn${pri?' pri':''}${sm?' sm':''}" ${b[1]}>${b[0]}</button>`;
 /* every screen opens with one answer and one filled button for the next step. No main: nothing needs doing */
 const leadBtns=(main,...alts)=>(main?btn(main,1):'')+alts.filter(Boolean).map(b=>btn(b)).join('');
