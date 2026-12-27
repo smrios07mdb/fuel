@@ -95,27 +95,41 @@ public struct HealthReads<Health: HealthRead.Health>: Sendable {
 
     /// Everything from the start of `since`, a day the page named. The first call asks for permission; later
     /// ones show nothing. Health does not say that reading was refused: it just gives nothing back.
-    public func page(since: String, now: Date = .now) async -> HealthDays.Reply {
-        guard health.isAvailable, let start = HealthDays.start(of: since, calendar: calendar) else { return .failed }
+    /// Each day starts at the midnight the body records in `folder` keep for it (`DayZones`), not at the midnight
+    /// where the phone is now: after a flight, a day that was read stays as it was.
+    public func page(since: String, in folder: URL, now: Date = .now) async -> HealthDays.Reply {
+        guard health.isAvailable, HealthDays.start(of: since, calendar: calendar) != nil else { return .failed }
         do {
+            let zones = try BodyStore(folder: folder).zones(calendar, now: now)
+            let start = zones.start(of: since)
             // One sheet asks for reading and writing. It shows only for what has not been answered yet.
             try await health.ask()
             var readings = HealthDays.Readings()
             // Up to the end of today, or of the day asked for when the clock was set back since.
-            let end = BodyDays.add(1, to: max(start, calendar.startOfDay(for: now)), calendar)
-            let days = DayZones(calendar).days(in: start..<end).map(\.time)
+            let end = zones.start(of: zones.next(max(since, zones.key(now))))
+            let stretches = stretches(zones.days(in: start..<end).map(\.time))
             var missed: [Range<Date>] = []
-            let day = DateComponents(day: 1)
-            let active = try await totals(.active, in: days, every: day, skipped: { missed.append($0) })
+            /// One total for each day, or for each hour.
+            func read(_ total: HealthRead.Total, hourly: Bool = false, only: HealthRead.Only<Health.Origin>? = nil)
+                async throws -> Totals
+            {
+                var all: Totals = []
+                for stretch in stretches {
+                    all += try await totals(
+                        total, in: stretch.days, every: hourly ? DateComponents(hour: 1) : stretch.day, only: only,
+                        skipped: { missed.append($0) })
+                }
+                return all
+            }
+            let active = try await read(.active)
             var resting: Totals = []
             // From Apple's own sources only: a scale app can write its own resting number.
             if let apple = try await appleResting() {
-                resting = try await totals(.basal, in: days, every: day, only: apple, skipped: { missed.append($0) })
+                resting = try await read(.basal, only: apple)
             }
             // The start of each hour with active energy that a watch measured.
-            readings.watchHours = try await totals(
-                .active, in: days, every: DateComponents(hour: 1), only: .watch, skipped: { missed.append($0) }
-            ).filter { $0.value > 0 }.map(\.start)
+            readings.watchHours = try await read(.active, hourly: true, only: .watch).filter { $0.value > 0 }
+                .map(\.start)
             // One of the three alone would pass for the whole burn, or for a day without the watch.
             readings.active = BodyDays.energy(active, missed: missed)
             readings.resting = BodyDays.energy(resting, missed: missed)
@@ -125,12 +139,32 @@ public struct HealthReads<Health: HealthRead.Health>: Sendable {
             readings.workouts = try await health.workouts(from: start, to: nil).map(\.workout).map {
                 HealthDays.Workout(start: $0.start, name: $0.name, seconds: $0.seconds, kcal: $0.kcal, source: $0.source)
             }
-            return HealthDays.reply(readings, now: now, calendar: calendar)
+            return HealthDays.reply(readings, now: now, zones: zones)
         } catch {
             // Such as a phone locked in the middle of a read. The next open reads again.
             health.log("Health was not read: \(error.localizedDescription)", failed: true)
             return .failed
         }
+    }
+
+    /// Health counts its intervals from the first midnight it is given, a day at a time by the phone's clock. So days
+    /// that start at other midnights, such as those before a flight and the day of it, are asked for apart from the
+    /// rest, each stretch with the length of its days. With no flight it is all one stretch.
+    private func stretches(_ days: [Range<Date>]) -> [(days: [Range<Date>], day: DateComponents)] {
+        var stretches: [(days: [Range<Date>], day: DateComponents)] = []
+        for time in days {
+            let here = calendar.dateInterval(of: .day, for: time.lowerBound)
+            let day =
+                here?.start == time.lowerBound && here?.end == time.upperBound
+                ? DateComponents(day: 1)
+                : DateComponents(minute: Int(time.upperBound.timeIntervalSince(time.lowerBound) / 60))
+            if stretches.last?.day == day {
+                stretches[stretches.count - 1].days.append(time)
+            } else {
+                stretches.append(([time], day))
+            }
+        }
+        return stretches
     }
 
     private func samples(_ measure: HealthRead.Measure, from start: Date) async throws -> [HealthDays.Sample] {

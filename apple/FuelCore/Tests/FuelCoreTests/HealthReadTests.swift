@@ -46,6 +46,9 @@ private func made(_ from: String, _ count: Int) -> MadeUpHealth {
 
 private func reads(_ health: MadeUpHealth) -> HealthReads<MadeUpHealth> { HealthReads(health, calendar: calendar) }
 
+/// A folder with no body records yet.
+private func noRecords() -> URL { FileManager.default.temporaryDirectory.appending(path: "page-\(UUID().uuidString)") }
+
 private func records(_ health: MadeUpHealth, _ from: String, _ to: String) async throws -> [BodyDays.Day] {
     let days = at(from)..<at(to)
     let read = try await reads(health).readings(
@@ -53,11 +56,152 @@ private func records(_ health: MadeUpHealth, _ from: String, _ to: String) async
     return BodyDays.days(read, in: days, calendar: calendar)
 }
 
+/// The page's read after a flight, with the midnights the body records keep. Every number here is made up.
+@Suite struct PageReadAfterAFlightTests {
+    /// The first day read, and the days: seven at home, the day of the flight and two away.
+    private static let since = "2030-12-22"
+    private static let days = (22...31).map { "2030-12-\($0)" }
+
+    /// A weigh-in, a dance class and some active energy on one day, at this time on the clock of this zone.
+    private func add(_ n: Int, at hour: Double, _ zone: Calendar, to held: inout MadeUpHealth.Held) {
+        let start = HealthDays.start(of: Self.days[n], calendar: zone)!.addingTimeInterval(hour * 3600)
+        held.samples[.weight, default: []].append(one(start, 70 + Double(n), minutes: 0, "com.example.scale"))
+        held.totals[.active, default: []].append(one(start, 100 + Double(n), minutes: 30))
+        held.totals[.basal, default: []].append(one(start, 50, minutes: 30))
+        held.sessions.append(
+            .init(
+                workout: .init(
+                    start: start, end: start.addingTimeInterval(3600), name: "Dance", seconds: 3600, kcal: 200,
+                    source: "com.example.dance")))
+    }
+
+    /// What opening mTOR does there and then: the page's read, and after it the body records.
+    private func open(_ held: MadeUpHealth.Held, _ zone: Calendar, _ now: Date, _ folder: URL) async throws
+        -> HealthDays.Reply
+    {
+        let health = MadeUpHealth(zone)
+        health.held = held
+        let reads = HealthReads(health, calendar: zone)
+        let reply = await reads.page(since: Self.since, in: folder, now: now)
+        try await reads.updateBody(in: folder, now: now, recent: {}, found: {})
+        // Once the move is in the records, the same read again.
+        #expect(await reads.page(since: Self.since, in: folder, now: now) == reply)
+        return reply
+    }
+
+    /// Each day has its own weigh-in and its own one class, and its own burn once it is over.
+    private func expect(_ reply: HealthDays.Reply, days: Int, finished: Int, _ comment: Comment) {
+        let kg = Dictionary(reply.days.compactMap { day in day.kg.map { (day.k, $0) } }) { first, _ in first }
+        let active = Dictionary(reply.days.compactMap { day in day.active.map { (day.k, $0) } }) { first, _ in first }
+        func each(_ count: Int, _ base: Double) -> [String: Double] {
+            Dictionary(uniqueKeysWithValues: (0..<count).map { (Self.days[$0], base + Double($0)) })
+        }
+        #expect(kg == each(days, 70), comment)
+        #expect(active == each(finished, 100), comment)
+        #expect(reply.workouts.map(\.day) == Array(Self.days.prefix(days)), comment)
+    }
+
+    /// East, his readings are in the evening, which is the next day in Madrid. West, they are just after midnight,
+    /// which is the day before in Los Angeles. Away it is the other way round, for the return.
+    @Test(arguments: [("Europe/Madrid", 21.0, 1.0 / 3), ("America/Los_Angeles", 1.0 / 3, 21.5)])
+    func eachReadingStaysOnItsDay(_ zone: String, _ atHome: Double, _ there: Double) async throws {
+        let away = HealthDays.calendar(TimeZone(identifier: zone)!)
+        let folder = noRecords()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var held = MadeUpHealth.Held()
+        for n in 0..<7 { add(n, at: atHome, calendar, to: &held) }
+        let before = try await open(held, calendar, at("2030-12-28", 23), folder)
+        expect(before, days: 7, finished: 6, "at home")
+        // The day of the flight, then a day after it.
+        add(7, at: 12, calendar, to: &held)
+        add(8, at: there, away, to: &held)
+        func clock(_ day: String, _ hour: Double) -> Date {
+            HealthDays.start(of: day, calendar: away)!.addingTimeInterval(hour * 3600)
+        }
+        expect(try await open(held, away, clock("2030-12-30", 23), folder), days: 9, finished: 8, "landed")
+        add(9, at: there, away, to: &held)
+        expect(try await open(held, away, clock("2030-12-31", 23), folder), days: 10, finished: 9, "away")
+        // Home again.
+        let home = try await open(held, calendar, at("2031-01-02", 12), folder)
+        expect(home, days: 10, finished: 10, "home again")
+        #expect(home.days.prefix(6) == before.days.prefix(6))
+    }
+
+    /// From Madrid, mTOR is first opened at 8 PM in New York on the 28th, when Madrid has the 29th. The evening's
+    /// reading is on the 28th all the same, and the next morning's on the 29th.
+    @Test func aLateLandingWestKeepsTheEveningOnItsDate() async throws {
+        let madrid = HealthDays.calendar(TimeZone(identifier: "Europe/Madrid")!)
+        let folder = noRecords()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var held = MadeUpHealth.Held()
+        for n in 0..<6 { add(n, at: 9, madrid, to: &held) }
+        _ = try await open(held, madrid, at("2030-12-28", 8), folder)
+        add(6, at: 19, calendar, to: &held)
+        expect(try await open(held, calendar, at("2030-12-28", 20), folder), days: 7, finished: 6, "that evening")
+        add(7, at: 7, calendar, to: &held)
+        expect(try await open(held, calendar, at("2030-12-29", 9), folder), days: 8, finished: 7, "next morning")
+    }
+
+    /// The records are read again after an update of the app, or when a month of them does not open. The trip's days
+    /// keep their midnights through it.
+    @Test(arguments: [true, false]) func readingTheRecordsAgainKeepsTheDaysOfATrip(_ updated: Bool) async throws {
+        let madrid = HealthDays.calendar(TimeZone(identifier: "Europe/Madrid")!)
+        let folder = noRecords()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var held = MadeUpHealth.Held()
+        for n in 0..<7 { add(n, at: 21, calendar, to: &held) }
+        _ = try await open(held, calendar, at("2030-12-28", 23), folder)
+        add(8, at: 1.0 / 3, madrid, to: &held)
+        _ = try await open(held, madrid, at("2030-12-30", 23), folder)
+        let before = try await open(held, calendar, at("2031-01-02", 12), folder)
+
+        let health = MadeUpHealth(calendar)
+        health.held = held
+        let reads = HealthReads(health, calendar: calendar)
+        func update() async throws {
+            try await reads.updateBody(in: folder, now: at("2031-01-02", 13), recent: {}, found: {})
+        }
+        if updated {
+            let file = folder.appending(path: "Body/read.json")
+            var state = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+            state["version"] = 5
+            try JSONSerialization.data(withJSONObject: state).write(to: file)
+        } else {
+            try Data("not json".utf8).write(to: folder.appending(path: "Body/2030-12.json"))
+            await #expect(throws: DecodingError.self) { try await update() }
+        }
+        let store = BodyStore(folder: folder)
+        #expect(try store.updating())
+        #expect(await reads.page(since: Self.since, in: folder, now: at("2031-01-02", 13)) == before)
+        try await update()
+        #expect(try !store.updating())
+        #expect(await reads.page(since: Self.since, in: folder, now: at("2031-01-02", 13)) == before)
+        #expect(try store.days(from: Self.since, through: "2030-12-31").map(\.k) == before.workouts.map(\.day))
+    }
+
+    /// Also over the night the clocks go forward.
+    @Test func withNoFlightItAsksAndReadsAsBefore() async throws {
+        let folder = noRecords()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let health = made("2030-03-07", 6)
+        func page(_ folder: URL) async -> HealthDays.Reply {
+            health.forget()
+            return await reads(health).page(since: "2030-03-08", in: folder, now: at("2030-03-13", 12))
+        }
+        let fresh = await page(noRecords())
+        try await reads(health).updateBody(in: folder, now: at("2030-03-12", 22), recent: {}, found: {})
+        #expect(await page(folder) == fresh)
+        // Active energy and resting energy by the day, and the watch's hours.
+        #expect(health.totalsAsked.map(\.interval) == [86400, 86400, 3600])
+        #expect(Set(health.totalsAsked.map(\.time)) == [at("2030-03-08")..<at("2030-03-14")])
+    }
+}
+
 @Suite struct PageReadTests {
     private func page(_ health: MadeUpHealth, since: String = "2030-01-10", now: Date = at("2030-01-15", 12)) async
         -> HealthDays.Reply
     {
-        await reads(health).page(since: since, now: now)
+        await reads(health).page(since: since, in: noRecords(), now: now)
     }
 
     @Test func eachDayHasItsBurnItsWeightAndItsWorkout() async {
@@ -453,7 +597,7 @@ private func records(_ health: MadeUpHealth, _ from: String, _ to: String) async
         let health = made("2030-01-05", 167), turns = ReadTurns()
         let body = Task { try await turns.body { try await update(health) } }
         while health.asked < 40 { await Task.yield() }
-        let reply = await turns.page { await reads(health).page(since: "2030-06-01", now: now) }
+        let reply = await turns.page { await reads(health).page(since: "2030-06-01", in: noRecords(), now: now) }
         #expect(reply.ok && reply.days.count == 20)
         _ = await body.result
         async let again: Void = turns.body { try await update(health) }
