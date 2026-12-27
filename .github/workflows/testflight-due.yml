@@ -1,0 +1,41 @@
+# Starts testflight.yml when a build is due: the apps on main differ from the last build, and that one started 3 hours
+# ago or more. testflight-due.mjs has the rule. It looks after every merge, and testflight-later.yml calls it every half
+# hour for what was merged inside the 3 hours. It reads no secret and builds nothing.
+#
+# This is not a job in testflight.yml, because apple.yml and testflight-fresh.yml take the last run there that passed as
+# the last build sent. The schedule is not here, because GitHub can turn off a workflow that has one.
+name: TestFlight build due
+
+on:
+  push:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  look:
+    if: github.repository == 'smrios07mdb/fuel' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write # starts testflight.yml
+    concurrency:
+      # One look at a time, or two merges in the same minute could start two builds. Of the looks that wait, only the
+      # newest is kept. That one is enough, as each looks at all of main.
+      group: testflight-due
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          ref: main # as it is now, not as it was at the merge that started this
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+      - name: Start a build if one is due
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .github/workflows/testflight-due.mjs

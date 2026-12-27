@@ -2,15 +2,13 @@
 # secret, and reads secrets only in the upload job, after the tests. It uses GitHub's own Macs only, and
 # every action here is pinned to one commit. Keep it that way.
 #
-# Every merge that changes the apps goes to TestFlight. README.md has the one-time steps and the way back.
+# Merged changes to the apps go to TestFlight at most every 3 hours: testflight-due.yml starts this when a build is due.
+# Every run here is a build, and starts at once. README.md has the one-time steps and the way back.
 name: TestFlight
 
 on:
-  push:
-    branches: [main]
-    paths: [apple/**, index.html, page/**, fonts/**]
-  # By hand, from main only: the first build after the secrets are added. Also started by testflight-fresh.yml when
-  # the last build gets old. The schedule is there and not here, because GitHub can turn off a workflow that has one.
+  # From main only: by testflight-due.yml, by testflight-fresh.yml when the last build gets old, or by hand for one now.
+  # The schedules are there and not here, because GitHub can turn off a workflow that has one.
   workflow_dispatch:
 
 permissions:

@@ -82,7 +82,7 @@ export function openApp(localStorage = memoryStorage(), indexedDB = undefined, f
     return elements.get(sel);
   };
   const context = vm.createContext({
-    localStorage, Blob, File, TextDecoder, URL: { createObjectURL: () => 'blob:made-up' },
+    localStorage, Blob, File, TextDecoder, AbortController, URL: { createObjectURL: () => 'blob:made-up' },
     ...(indexedDB && { indexedDB, IDBKeyRange: { bound: () => null } }),
     document: {
       hidden: false, body: element(), querySelector: find, querySelectorAll: () => [], createElement: element,

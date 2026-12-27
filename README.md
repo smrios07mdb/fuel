@@ -58,7 +58,15 @@ Apps installed this way last a year. Run the command again before then to renew 
 
 ### Updates by TestFlight
 
-With a paid Apple Developer Program account, every merge that changes the apps goes to TestFlight once the tests pass. The iPhone and the watch then update by themselves, and the Mac is not needed. Until the steps below are done, the [TestFlight workflow](https://github.com/smrios07mdb/fuel/actions/workflows/testflight.yml) runs the tests, sends nothing and says so.
+With a paid Apple Developer Program account, merged changes to the apps go to TestFlight once the tests pass, at most every 3 hours. The iPhone and the watch then update by themselves, and the Mac is not needed. Until the steps below are done, the [TestFlight workflow](https://github.com/smrios07mdb/fuel/actions/workflows/testflight.yml) runs the tests, sends nothing and says so.
+
+When a build is sent:
+
+- **After a merge** that changes the apps, if the last build started 3 hours ago or more.
+- **Later**, for a merge inside those 3 hours. GitHub looks every half hour, and one build takes everything merged since the last one. If nothing in the apps changed, it starts nothing.
+- **Now**, by hand: open the TestFlight workflow, tap **Run workflow** and keep `main`.
+
+A build that fails is tried once more after 3 hours. If the same apps fail twice, they wait for the next merge that changes the apps, or a run by hand. A build that you cancel, or that hangs until GitHub stops it, counts as failed. So one you cancel comes back once after 3 hours: cancel that one too to stop it.
 
 Before anything is sent, GitHub opens both finished apps in simulators. Each opens on over a year of made-up data that the last version sent has saved and used. It must run for 30 seconds, show the right Sleep, ATP and Load, and still hold all that was saved. If one crashes, nothing is sent, and the crash report is in the log of the run. To run it on a Mac: `node test/apple/open.mjs phone`, or `watch`.
 
@@ -109,7 +117,7 @@ To see that an update arrived, open Settings in the iPhone app. The version and 
 
 A TestFlight build works for 90 days. Settings in the iPhone app shows the last day, as a warning in the last 14 days. A new build comes by itself:
 
-- Every Monday the [Fresh TestFlight build workflow](https://github.com/smrios07mdb/fuel/actions/workflows/testflight-fresh.yml) looks at the last build. Once that is 45 days old, it starts the TestFlight workflow on main, which tests and sends as after a merge. If that fails, the next Monday tries again.
+- Every Monday the [Fresh TestFlight build workflow](https://github.com/smrios07mdb/fuel/actions/workflows/testflight-fresh.yml) looks at the last build. Once that is 45 days old, it starts the TestFlight workflow on main, which tests and sends as always. If that fails, the next Monday tries again.
 - While this repository is public, GitHub turns that Monday check off after 60 days with no activity here. By then one new build has gone out. After a longer quiet stretch, open the workflow, tap **Enable workflow**, then do step 9. A private repository does not have this limit.
 
 The certificate and the profiles last a year. After that, do steps 6 and 7 again and replace those six secrets.

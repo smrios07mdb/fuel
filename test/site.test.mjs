@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ALL, DRAWS, forPage, outputs, partsFor } from '../.github/workflows/apple-parts.mjs';
+import { APP, due } from '../.github/workflows/testflight-due.mjs';
 import { madeUpYear, packFrom } from './apple/made-up-year.mjs';
 import { crashLines, keep, keptOf, lost, run, withTool } from './apple/open-parts.mjs';
 
@@ -249,8 +250,7 @@ test('the apps go to TestFlight only from main of this repository, after the tes
   const [head, jobs] = text.split('\njobs:\n');
   assert.match(text, /^# This repository is public\./);
   const on = head.slice(head.indexOf('\non:\n'), head.indexOf('\npermissions:\n'));
-  assert.deepEqual(on.match(/^  \w+(?=:)/gm), ['  push', '  workflow_dispatch']);
-  assert.match(on, /branches: \[main\]\n    paths: \[apple\/\*\*, index\.html, page\/\*\*, fonts\/\*\*\]\n/);
+  assert.deepEqual(on.match(/^  \w+(?=:)/gm), ['  workflow_dispatch'], 'each run is a build, and one by hand starts at once');
 
   const parts = jobs.split(/^(?=  \w+:$)/m).filter(part => part.trim());
   assert.deepEqual(parts.map(part => part.trim().split(':')[0]), ['test', 'browser', 'apple', 'upload']);
@@ -263,6 +263,106 @@ test('the apps go to TestFlight only from main of this repository, after the tes
   assert.match(upload, /BUILT_AT="\$\(date -u /, 'Settings shows how long the build works');
   assert.doesNotMatch(upload, /set -x|printenv|runs-on: .*self-hosted/);
   for (const [, used] of text.matchAll(/uses: (\S+)/g)) assert.match(used, /^\.\/|@[0-9a-f]{40}$/, 'pinned to one commit');
+});
+
+// A run of testflight.yml, as GitHub lists it.
+const sentRun = (hours, head_sha, conclusion = 'success') => ({ id: `${head_sha}${hours}`, head_sha, conclusion,
+  status: conclusion ? 'completed' : 'in_progress', run_started_at: new Date(Date.now() - hours * 3600e3).toISOString() });
+
+test('a build is due when the apps changed and the last one started 3 hours ago', () => {
+  // The letter is the version of the apps: 'b' and 'b-text' differ in text only. A run in `line` was replaced before its turn.
+  const line = new Set(), queued = run => (line.add(run), run);
+  const look = (runs, main) => { const { start, waits = false } = due(runs, Date.now(), (from, to = main) => from[0] !== to[0], run => !line.has(run)); return start ? 'start' : waits ? 'wait' : 'nothing'; };
+  assert.equal(look([sentRun(1, 'a')], 'b'), 'wait', 'a merge after 1 hour');
+  assert.equal(look([sentRun(2.99, 'a')], 'b'), 'wait');
+  assert.equal(look([sentRun(3, 'a')], 'b'), 'start');
+  assert.equal(look([sentRun(4, 'a')], 'b'), 'start', 'a merge after 4 hours');
+  assert.equal(look([sentRun(50, 'a')], 'a'), 'nothing', 'nothing new');
+  assert.equal(look([], 'a'), 'start', 'the first build');
+  // By hand after 1 hour: that build took the merge, and the next one waits for 3 hours after it.
+  assert.equal(look([sentRun(0.5, 'b', null), sentRun(1.5, 'a')], 'b'), 'nothing');
+  assert.equal(look([sentRun(0.5, 'b', null), sentRun(3.5, 'a')], 'c'), 'wait');
+  // One that was run again started again.
+  assert.equal(look([sentRun(5, 'b'), sentRun(1, 'a')], 'c'), 'wait');
+  // A failed build is tried once more, and so is one that was cancelled or hung until its time limit.
+  assert.equal(look([sentRun(1, 'b', 'cancelled'), sentRun(9, 'a')], 'b'), 'wait');
+  assert.equal(look([sentRun(4, 'b', 'cancelled'), sentRun(9, 'a')], 'b'), 'start');
+  assert.equal(look([sentRun(1, 'b', 'failure'), sentRun(9, 'a')], 'b'), 'wait');
+  assert.equal(look([sentRun(4, 'b', 'failure'), sentRun(9, 'a')], 'b'), 'start');
+  assert.equal(look([sentRun(4, 'b', 'failure'), sentRun(8, 'b', 'failure')], 'b'), 'nothing');
+  assert.equal(look([sentRun(4, 'b', 'failure'), sentRun(8, 'b', 'failure')], 'c'), 'start');
+  assert.equal(look([sentRun(4, 'b-text', 'failure'), sentRun(8, 'b', 'failure')], 'b-text'), 'nothing', 'the same apps, with a merge of text between them');
+  assert.equal(look([sentRun(4, 'c', 'failure'), sentRun(8, 'b', 'failure')], 'c'), 'start', 'a fix gets its own second try');
+  assert.equal(look([sentRun(4, 'b', 'cancelled'), sentRun(8, 'b', 'cancelled'), sentRun(12, 'a')], 'b'), 'nothing', 'one that always hangs');
+  assert.equal(look([sentRun(4, 'b', 'cancelled'), sentRun(8, 'b', 'cancelled'), sentRun(12, 'b', 'cancelled')], 'b'), 'nothing');
+  assert.equal(look([sentRun(4, 'b', 'cancelled'), sentRun(8, 'b', 'failure')], 'b'), 'nothing');
+  assert.equal(look([sentRun(4, 'b', 'cancelled'), sentRun(8, 'b', 'cancelled')], 'c'), 'start');
+  // One that was replaced while it waited in line took nothing and is no try.
+  assert.equal(look([queued(sentRun(4, 'b', 'cancelled')), sentRun(9, 'a')], 'b'), 'start');
+  assert.equal(look([queued(sentRun(4, 'b', 'cancelled')), queued(sentRun(5, 'b', 'cancelled')), sentRun(9, 'a')], 'b'), 'start');
+  assert.equal(look([sentRun(4, 'b', 'failure'), queued(sentRun(5, 'b', 'cancelled')), sentRun(9, 'a')], 'b'), 'start');
+});
+
+test('two merges inside the 3 hours go out in one build, also when no other merge comes', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'site-test-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const repo = join(dir, 'repo'), runs = join(dir, 'runs'), calls = join(dir, 'calls');
+  const git = (...args) => execFileSync('git', args, { cwd: repo, env, encoding: 'utf8' }).trim();
+  const merge = file => { writeFileSync(join(repo, file), String(Math.random())); git('add', '-A'); git('commit', '-qm', file); return git('rev-parse', 'HEAD'); };
+  mkdirSync(join(repo, 'page'), { recursive: true });
+  git('init', '-q', '-b', 'main');
+  git('remote', 'add', 'origin', repo);
+  // The script for real, with a made-up `gh`: it lists the runs, notes what is asked, and lists a run once it is started.
+  writeFileSync(join(dir, 'gh'), `#!/bin/bash
+[[ $GH_FAILS != "$3" ]] || exit 1
+if [[ $2 == */jobs ]]; then printf '{"total_count":%s}' "$JOBS"; elif [[ $2 == -X ]]; then echo "$*" >> "$CALLS"; else cat "$RUNS"; fi
+if [[ $3 == POST ]]; then printf %s "$AFTER" > "$RUNS"; fi
+`);
+  chmodSync(join(dir, 'gh'), 0o755);
+  const look = (list, fails = 'no', jobs = 5) => {
+    const head = git('rev-parse', 'HEAD');
+    writeFileSync(runs, JSON.stringify({ workflow_runs: list }));
+    writeFileSync(calls, '');
+    const { status, stderr } = spawnSync(process.execPath, [fileURLToPath(new URL('../.github/workflows/testflight-due.mjs', import.meta.url))], { cwd: repo, encoding: 'utf8',
+      env: { ...env, PATH: `${dir}:${env.PATH}`, GITHUB_REPOSITORY: 'made/up', GITHUB_STEP_SUMMARY: join(dir, 'summary'), RUNS: runs, CALLS: calls, JOBS: String(jobs),
+        AFTER: JSON.stringify({ workflow_runs: [sentRun(0, head, null), ...list] }), GH_FAILS: fails } });
+    if (fails === 'no') assert.equal(status, 0, stderr);
+    return fails === 'no' ? readFileSync(calls, 'utf8').trim() : status;
+  };
+  const start = 'api -X POST repos/made/up/actions/workflows/testflight.yml/dispatches -f ref=main';
+  const wait = 'api -X PUT repos/made/up/actions/workflows/testflight-later.yml/enable';
+
+  const sent = merge('index.html');
+  assert.equal(look([sentRun(9, sent)]), '', 'nothing new');
+  merge('README.md');
+  assert.equal(look([sentRun(9, sent)]), '', 'nothing new in the apps');
+  merge('page/foods.js');
+  assert.equal(look([sentRun(1, sent)]), wait);
+  const second = merge('page/today.js');
+  assert.equal(look([sentRun(2, sent)]), wait, 'the half-hourly look is on for what waits');
+  assert.equal(look([sentRun(3.1, sent)]), start, 'the half-hourly look, with no merge since');
+  assert.equal(look([sentRun(0.5, second, null), sentRun(3.6, sent)]), '', 'that build took both');
+  assert.equal(look([sentRun(4, second), sentRun(7, sent)]), '');
+  merge('page/foods.js');
+  assert.equal(look([sentRun(4, second)]), start, 'a merge after 4 hours goes at once');
+  const third = git('rev-parse', 'HEAD'), hung = [sentRun(4, third, 'cancelled'), sentRun(8, third, 'cancelled'), sentRun(12, second)];
+  assert.equal(look(hung), '', 'a build that hangs is not started for ever');
+  assert.equal(look(hung, 'no', 0), start, 'both were replaced while they waited in line');
+  assert.equal(look([sentRun(4, third, 'failure'), sentRun(8, second, 'failure')]), start, 'other apps than the ones that failed before');
+  assert.notEqual(look([sentRun(4, second)], 'POST'), 0, 'a start that fails is red');
+  assert.notEqual(look([sentRun(1, second)], 'PUT'), 0);
+});
+
+test('the look for a due build runs after each merge and every half hour, on main only and with no secret', () => {
+  const text = workflow('testflight-due.yml'), later = workflow('testflight-later.yml');
+  assert.match(text, /\non:\n  push:\n    branches: \[main\]\n  workflow_call:\n\n/);
+  assert.match(text, /^    if: github\.repository == 'smrios07mdb\/fuel' && github\.ref == 'refs\/heads\/main'$/m);
+  assert.match(text, /^      group: testflight-due\n      cancel-in-progress: false$/m);
+  assert.match(text, /^          ref: main\b/m);
+  assert.match(text, /^        run: node \.github\/workflows\/testflight-due\.mjs$/m);
+  assert.match(later, /\non:\n  schedule:\n    - cron: '13,43 \* \* \* \*'\n\n/);
+  assert.match(later, /^      actions: write[^\n]*\n    uses: \.\/\.github\/workflows\/testflight-due\.yml$/m);
+  for (const one of [text, later]) assert.doesNotMatch(one, /secrets[.:[]|pull_request|contents: write/);
 });
 
 test('a weekly look starts a new TestFlight build once the last one is 45 days old', t => {
@@ -485,9 +585,8 @@ test('page code that can reach saved data keeps the iPhone build, and only what 
 
 test('the app checks start for everything the apps are made of', () => {
   const paths = workflow('apple.yml').match(/^    paths: \[(.+)\]$/m)[1].split(', ');
-  const sent = workflow('testflight.yml').match(/^    paths: \[(.+)\]$/m)[1].split(', ');
-  assert.ok(sent.includes('page/**') && sent.includes('index.html'));
-  for (const path of sent) assert.ok(paths.includes(path), path);
+  assert.deepEqual(APP, ['apple', 'index.html', 'page', 'fonts']);
+  for (const path of APP) assert.ok(paths.includes(path.includes('.') ? path : `${path}/**`), path);
   // What a path starts for must have a part to run. One made-up file in each.
   for (const path of paths) assert.notDeepEqual(partsFor([path.replace('**', 'made/up.x')], () => [new Map(), new Map()]), [], path);
 });
