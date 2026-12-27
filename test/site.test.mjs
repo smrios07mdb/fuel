@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ALL, forPage, outputs, partsFor } from '../.github/workflows/apple-parts.mjs';
 import { madeUpYear, packFrom } from './apple/made-up-year.mjs';
-import { crashLines, lost, run, withTool } from './apple/open-parts.mjs';
+import { crashLines, keep, keptOf, lost, run, withTool } from './apple/open-parts.mjs';
 
 const SCRIPT = fileURLToPath(new URL('../.github/workflows/site.sh', import.meta.url));
 const workflow = name => readFileSync(new URL(`../.github/workflows/${name}`, import.meta.url), 'utf8');
@@ -305,7 +305,9 @@ test('nothing goes to TestFlight before both finished apps have been opened, wit
   assert.doesNotMatch(apple, /continue-on-error|secrets[.:[]|exportArchive/);
   // The only things that can leave a part out are the answers of apple-parts.mjs, which the next test runs for real. One
   // that is missing runs its part: "is not false" holds for nothing at all.
-  const ifs = [...apple.matchAll(/^ +if: (.+)$/gm)].map(m => m[1]), known = outputs(ALL);
+  const keeping = "      - name: Keep this version for the runs after it\n        if: github.event_name != 'pull_request'\n        uses: actions/cache/save@";
+  assert.ok(apple.indexOf(keeping) > apple.indexOf('run: node test/apple/open.mjs'), 'only what has passed is kept');
+  const ifs = [...apple.replace(keeping, '').matchAll(/^ +if: (.+)$/gm)].map(m => m[1]), known = outputs(ALL);
   assert.ok(ifs.length > 5);
   for (const one of ifs) assert.ok(one in { "needs.changed.outputs.open != '[]'": 1 } || known[one.match(/^needs\.changed\.outputs\.(\w+) != 'false'$/)?.[1]] === true, one);
   for (const name of Object.keys(known)) {
@@ -447,6 +449,26 @@ test('the version before makes its own data, also one from before the tool for i
   assert.notEqual(older, now);
   assert.equal(withTool(older), now);
   assert.throws(() => withTool('let package = 1'));
+});
+
+test('the version before is taken from what its own run kept, and from nothing else', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'site-test-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const put = (file, text) => { mkdirSync(join(dir, file, '..'), { recursive: true }); writeFileSync(join(dir, file), text); };
+  const kept = join(dir, 'kept'), made = commit => {
+    put('out/Fuel.app/Fuel', commit);
+    put('bin/fuel-made-up', commit);
+    put('bin/FuelCore_FuelCore.bundle/scores.json', commit);
+    keep(kept, commit, join(dir, 'out/Fuel.app'), join(dir, 'bin/fuel-made-up'));
+  };
+  assert.equal(keptOf(undefined, 'one', 'Fuel'), null);
+  assert.equal(keptOf(kept, 'one', 'Fuel'), null);
+  made('one');
+  made('two');
+  assert.equal(keptOf(kept, 'one', 'Fuel'), null, 'another version');
+  assert.equal(keptOf(kept, 'two', 'FuelWatch'), null, 'the other app');
+  const { app, tool } = keptOf(kept, 'two', 'Fuel');
+  for (const file of [join(app, 'Fuel'), tool, join(tool, '../FuelCore_FuelCore.bundle/scores.json')]) assert.equal(readFileSync(file, 'utf8'), 'two');
 });
 
 test('a command that hangs is ended, and one that fails says so at once', () => {

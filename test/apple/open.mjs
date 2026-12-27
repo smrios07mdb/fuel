@@ -18,7 +18,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { DAYS, madeUpYear, packFrom } from './made-up-year.mjs';
-import { crashLines, lost, run as limited, withTool } from './open-parts.mjs';
+import { crashLines, keep, keptOf, lost, run as limited, withTool } from './open-parts.mjs';
 
 const PHONE_APP = 'io.github.smrios07mdb.fuel';
 const GROUP = `group.${PHONE_APP}`;
@@ -44,6 +44,8 @@ const WORK = resolve('apple/build/open', name);
 const OLD = join(WORK, 'before');
 const DATA = join(WORK, 'data');
 const DEVICE = `mTOR open ${name}`;
+/** A folder that apple.yml hands from the run of one version to the runs after it. Not used on a Mac by hand. */
+const KEPT = process.env.KEPT && resolve(process.env.KEPT);
 const REPORTS = join(homedir(), 'Library/Logs/DiagnosticReports');
 let device;
 
@@ -258,9 +260,11 @@ async function check() {
   // One after another, and the simulator last: GitHub's Mac is small, and all at once took it 39 minutes.
   const timed = async (what, work) => { const from = Date.now(), made = await work; say(`${what}: ${Math.round((Date.now() - from) / 1000)} seconds`); return made; };
   const tool = await timed('The tool of this version', madeUp(process.cwd(), 'now'));
-  const oldTool = await timed('The tool of the one before', madeUp(OLD, 'before'));
+  const had = keptOf(KEPT, commit, kind.scheme);
+  if (had) say('The one before was built and kept by its own run');
+  const oldTool = had?.tool ?? await timed('The tool of the one before', madeUp(OLD, 'before'));
   const app = await timed('This version', build(process.cwd(), 'now'));
-  const oldApp = await timed('The one before', build(OLD, 'before'));
+  const oldApp = had?.app ?? await timed('The one before', build(OLD, 'before'));
   await timed('The steps', buildSteps());
   say('Starting the simulator');
   const os = await start();
@@ -327,6 +331,7 @@ async function check() {
     must(contents('Apple/scores.json').some((kept) => kept.id === 'madefromnowapple'), 'the app did not keep a new Apple score');
   }
   say(`Nothing was lost: ${saved.size} files hold all they held before`);
+  if (KEPT) keep(KEPT, run('git', 'rev-parse', 'HEAD'), app, tool);
   if (!updated) console.log('::warning::The update was not checked: the version before could not make its own data or be opened on it.');
 }
 

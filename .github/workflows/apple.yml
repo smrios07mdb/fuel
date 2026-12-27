@@ -145,7 +145,20 @@ jobs:
           last=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/testflight.yml/runs?branch=main&status=success&per_page=1" --jq '.workflow_runs[0].head_sha')
           git fetch --quiet --depth=1 origin "$last"
           echo "BEFORE=$last" >> "$GITHUB_ENV"
+      # Its own run on main built it already, with the same Xcode. Building it again took 2 to 4 minutes of each opening.
+      # A pull request can read what main kept and never write it. Nothing kept, or of another commit: it is built here.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apple/build/kept
+          key: opening-${{ matrix.app }}-${{ hashFiles('.github/actions/xcode/action.yml', 'test/apple/open*') }}-${{ env.BEFORE }}
       - name: Open the ${{ matrix.app }} app
         env:
           APP: ${{ matrix.app }}
+          KEPT: apple/build/kept
         run: node test/apple/open.mjs "$APP" "$BEFORE"
+      - name: Keep this version for the runs after it
+        if: github.event_name != 'pull_request'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apple/build/kept
+          key: opening-${{ matrix.app }}-${{ hashFiles('.github/actions/xcode/action.yml', 'test/apple/open*') }}-${{ github.sha }}
