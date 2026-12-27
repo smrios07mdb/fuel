@@ -1159,6 +1159,8 @@ function rollDay(){
   const was=ui.now,now=today();
   if(now===was)return;
   ui.now=now;if(ui.date===was)ui.date=now;
+  // a workout's page is looked up in the day Today shows, so it closes when that day moves on
+  if(ui.card&&ui.card.id==='workout'&&!ui.bodyDay){ui.card=null;if(ui.tab==='today')window.scrollTo(0,0)}
   queuePack(); // the pack's totals are for one day
   if(document.body.classList.contains('sheet')){ui.crossed=true;if(ui.redate)ui.redate(was)}
   if(ui.tab==='today'||ui.tab==='foods'&&ui.fv==='today')render(); // other screens redraw when opened: a redraw now could drop half-typed text

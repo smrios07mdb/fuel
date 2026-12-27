@@ -7702,6 +7702,35 @@ test('a workout\'s page says when it is still reading, updating or could not be 
   assert.match(words(app.screen()), /Walk This workout is no longer in Apple Health\./);
 });
 
+// Moves the clock to the morning after day `k`, and opens the app again as the phone does.
+function nextMorning(app, k) {
+  setClock(app, app.run(`addDays('${k}',1)`) + 'T07:00:00');
+  app.fire('visibilitychange');
+  return app.run('today()');
+}
+
+test('a workout\'s page left open over midnight closes to Today, and never says the workout is gone', async () => {
+  for (const read of [true, false]) {
+    const { app, k, day, lift } = await twoWorkouts(read ? undefined : onlyWalk('2030-01-01'));
+    if (read) await openWorkout(app, day, 'Walk', 'Walking');
+    else await app.tap('cardOpen', { id: 'workout', w: 'done', name: lift });
+    const next = nextMorning(app, k);
+    for (const answered of [false, true]) {
+      if (answered) app.context.window.fuelBody(JSON.stringify(emptyDay(next)));
+      assert.match(app.screen(), /<h1>Today<\/h1>/, `read ${read}, answered ${answered}`);
+      assert.doesNotMatch(words(app.screen()), /no longer in Apple Health|no ticked sets/);
+    }
+  }
+});
+
+test('a workout\'s page of a day chosen by hand stays open over midnight', async () => {
+  const { app, k } = await openBody();
+  await app.tap('bodyStep', { n: '-1' });
+  const before = app.run('bodyKey()'), said = await openWorkout(app, bodyDay(before), 'Walk', 'Walking');
+  nextMorning(app, k);
+  assert.equal(words(app.screen()), said);
+});
+
 test('the back button of a workout\'s page returns to the row it was opened from', async () => {
   const two = await twoWorkouts(), { app, k, day } = two;
   app.run(`window.scrollY=640;window.scrollTo=(x,y)=>{window.went=y}`);
