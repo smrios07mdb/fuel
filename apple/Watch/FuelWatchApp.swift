@@ -47,6 +47,10 @@ struct HomeView: View {
     /// A workout is always black with the wrist down.
     private var look: Look { inWorkout && wristDown ? .black : picked }
 
+    /// True while Meal logged or the screen for Apple's score lies over the pages. VoiceOver must not reach them then:
+    /// a double tap on a meal underneath would log it.
+    private var covered: Bool { logged != nil || asking }
+
     var body: some View {
         ZStack {
             TabView(selection: $page) {
@@ -64,8 +68,10 @@ struct HomeView: View {
                 full { SettingsScreen(model: model) }.tag(WatchPage.settings)
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
+            .accessibilityHidden(true, isEnabled: covered)
             .ignoresSafeArea()
             PageDots(count: WatchPage.allCases.count, current: page.rawValue).ignoresSafeArea()
+                .accessibilityHidden(true, isEnabled: covered)
             if let logged {
                 LoggedScreen(model: model, logged: logged) { self.logged = nil }
                     .ignoresSafeArea()

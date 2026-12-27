@@ -278,6 +278,11 @@ test('with VoiceOver on, Meal logged and Saved on the watch stay until a double 
     assert.match(screen.split(name)[1].split('\n            Text(')[0],
       /\.accessibilityAddTraits\(\.isButton\)\s*\.accessibilityHint\("Closes"\)\s*\.accessibilityAction \{ close\(\) \}/, file);
   }
+  // While one of them is open, VoiceOver cannot reach the page under it, where a double tap could log another meal.
+  const app = read('apple/Watch/FuelWatchApp.swift');
+  assert.match(app, /private var covered: Bool \{ logged != nil \|\| asking \}/);
+  assert.match(app, /\.tabViewStyle\([^\n]*\)\s*\.accessibilityHidden\(true, isEnabled: covered\)/);
+  assert.match(app, /PageDots\([^\n]*\n\s*\.accessibilityHidden\(true, isEnabled: covered\)/);
 });
 
 test('back from a list of Apple\'s words the watch shows the number and the rows, not scrolled away', () => {
