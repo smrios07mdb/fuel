@@ -2,7 +2,7 @@
 // Shared helpers are in helpers.mjs. Run: node --test test/train.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { openApp, replace, importFile, PROGRAM_A, loadProgram, training, withTwoBlocks, eraseAll, setClock, onTrain, shown, under, onExercise, freshBlockA, phoneInbox, watchApp, arrive, watchWithProgram, slotHolds, swapped, warmEntry, typeWarm, LB, warmPack } from './helpers.mjs';
+import { openApp, replace, importFile, PROGRAM_A, loadProgram, training, withTwoBlocks, eraseAll, setClock, onTrain, shown, under, onExercise, freshBlockA, phoneInbox, watchApp, arrive, watchWithProgram, slotHolds, swapped, warmEntry, typeWarm, LB, warmPack, tapTime, entryOf, setEntry } from './helpers.mjs';
 
 test('the app ships with no training program', () => {
   const app = openApp();
@@ -100,6 +100,65 @@ test('a day resumed days later dates the new sets that day, and keeps the workou
   await app.tap('trTick', { s: '0', i: '0' });
   assert.equal(block().sets[0].date, '2030-01-30');
   assert.deepEqual(block().times['0|0'], monday);
+});
+
+// A workout of two sets the watch saved, 18:00 to 18:30, with its day open on Train. health: the watch wrote it to Health.
+async function watchSaved(health) {
+  const phone = phoneInbox(), app = await watchWithProgram(phone);
+  const at = time => tapTime('2030-01-14', time), times = { start: at('18:00'), end: at('18:30') };
+  setClock(app, '2030-01-14T18:30:00');
+  arrive(app, phone, setEntry('s1', '2030-01-14', '18:05'), setEntry('s2', '2030-01-14', '18:10', { set: 1 }),
+    entryOf('w1', '2030-01-14', '18:30', 'workout', { key: { block: 'made-up-a', cycle: 0, day: 0 }, ...times, ...(health ? { health } : {}) }));
+  await onTrain(app);
+  await app.tap('trDaySheet');
+  await app.tap('trPick', { d: '0' });
+  return {
+    app, times,
+    now: () => { const t = training(app).blocks['made-up-a'].times['0|0']; return t && { start: t.start, end: t.end }; },
+    toHealth: () => app.json("doneWorkouts('2030-01-01').map(w => ({ start: w.start, end: w.end }))"), // what the phone writes itself
+  };
+}
+
+test('a set ticked or ticked again later leaves the times of a workout the watch saved', async () => {
+  // health false: Health refused the watch, so the phone writes this workout, with the watch’s times
+  for (const health of [true, false]) {
+    const { app, times, now, toHealth } = await watchSaved(health);
+    const tick = i => app.tap('trTick', { s: '0', i });
+    setClock(app, '2030-01-14T19:00:00');
+    await tick('2'); // a forgotten set, soon after
+    assert.deepEqual(now(), times, 'not made longer');
+    await tick('2');
+    setClock(app, '2030-01-15T09:00:00');
+    await tick('2'); // and the next day
+    assert.deepEqual(now(), times);
+    assert.deepEqual(toHealth(), health ? [] : [times]);
+  }
+});
+
+test('the only ticked set ticked again later does not replace a watch workout’s times, so Health gets no second one', async () => {
+  for (const health of [true, false]) {
+    const { app, times, now, toHealth } = await watchSaved(health);
+    const tick = i => app.tap('trTick', { s: '0', i });
+    setClock(app, '2030-01-15T09:00:00');
+    await tick('0'); await tick('1'); // every set unticked
+    assert.deepEqual(now(), times);
+    await tick('0');
+    assert.deepEqual(now(), times);
+    assert.deepEqual(toHealth(), health ? [] : [times]);
+  }
+});
+
+test('a swap after the watch saved the workout keeps its times, so Health gets no second workout', async () => {
+  for (const health of [true, false]) {
+    const { app, times, now, toHealth } = await watchSaved(health);
+    setClock(app, '2030-01-14T19:00:00');
+    await onExercise(app, '0', 'trSwap'); // it holds the only ticked sets
+    await app.tap('trSwapTo', { id: 'alt:mop-twirl' });
+    assert.deepEqual(now(), times);
+    await app.tap('trTick', { s: '0', i: '0' });
+    assert.deepEqual(now(), times);
+    assert.deepEqual(toHealth(), health ? [] : [times]);
+  }
 });
 
 test('in a superset the next set is the partner’s, the one with fewer done', async () => {

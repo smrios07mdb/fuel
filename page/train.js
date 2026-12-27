@@ -77,25 +77,30 @@ function setNote(id,text){
   if(!Object.keys(n).length)delete T.notes;
 }
 /* a workout is one day of the program. A set ticked soon after its last tick joins it and takes its date, also past
-   midnight. Later than that, the set is dated the day it is ticked, and the workout's start and end stay as they were */
+   midnight. Later than that, the set is dated the day it is ticked, and the workout's start and end stay as they were.
+   In a workout the watch saved, a tick on the phone or a swap never changes or deletes them: new ones would be a second
+   workout in Health */
 const SAME_WORKOUT=4*36e5;
 const byHand=x=>{delete x.from;delete x.early;delete x.wasFrom}; // changed on the phone: the watch's Undo and its older sets leave it
+const watchSaved=t=>!!(t&&(t.from||t.health)); // from: the watch's Save. health: it wrote the workout to Health too
 const otherTicks=(b,x)=>b.sets.filter(y=>y!==x&&y.done&&y.cycle===x.cycle&&y.day===x.day); // the rest of its workout
+const dropTimes=(b,k)=>{if(!watchSaved(b.times[k]))delete b.times[k]}; // for a day with no tick left
 /* off says when a set was unticked, so an older tick from the watch does not put it back */
 function untickSet(b,x,at){
   const k=trKey(x.cycle,x.day);
   x.done=false;x.date=null;delete x.at;byHand(x);x.off=at;
-  if(!otherTicks(b,x).length&&!(b.times[k]&&b.times[k].health))delete b.times[k]; // a workout the watch wrote to Health keeps its times
+  if(!otherTicks(b,x).length)dropTimes(b,k);
 }
 /* at is when the set was done and date the local day then. A tick on the phone is now; one from the watch can be late */
 function tickSet(b,x,at,date){
   const k=trKey(x.cycle,x.day),others=otherTicks(b,x),t=b.times[k],before=others.filter(y=>!(y.at>at));
   const last=before.reduce((a,y)=>y.at>((a&&a.at)||0)?y:a,null)||before[before.length-1];
   const recent=!!last&&at-(last.at||(t&&t.end)||0)<=SAME_WORKOUT;
-  const written=t&&t.health&&at>=t.start-SAME_WORKOUT&&at<=t.end+SAME_WORKOUT; // the watch's finished workout, arrived first
-  if(!others.length&&!written)b.times[k]={start:at,end:at};
-  else if(t&&at<t.start&&t.start-at<=SAME_WORKOUT)t.start=at;
-  else if(recent&&t&&at>t.end&&at-t.end<=SAME_WORKOUT)t.end=at;
+  if(!watchSaved(t)){
+    if(!others.length)b.times[k]={start:at,end:at};
+    else if(t&&at<t.start&&t.start-at<=SAME_WORKOUT)t.start=at;
+    else if(recent&&t&&at>t.end&&at-t.end<=SAME_WORKOUT)t.end=at;
+  }
   Object.assign(x,{done:true,at,date:(recent&&last.date)||date});
   delete x.off;byHand(x);
   let prev=x; // a set added late: the ones ticked within 4 hours after it belong to its workout, and take its date
@@ -137,7 +142,7 @@ function trReplace(s,id){
     b.sets=b.sets.filter(x=>!(x.cycle===v.c&&x.day===v.d&&x.slot===s&&x.exercise===q.id));
     b.warmSets=b.warmSets.filter(x=>!(x.cycle===v.c&&x.day===v.d&&x.slot===s&&x.exercise===q.id));
     delete b.cuts[k];delete b.cutFor[k];delete b.warmTicks[k];delete b.warmCounts[k];
-    if(!b.sets.some(x=>x.done&&x.cycle===v.c&&x.day===v.d))delete b.times[trKey(v.c,v.d)]; // as when the last tick goes
+    if(!b.sets.some(x=>x.done&&x.cycle===v.c&&x.day===v.d))dropTimes(b,trKey(v.c,v.d)); // as when the last tick goes
     slotTo(b,k,q.slot,id);
     if(b.swapFrom)delete b.swapFrom[k]; // his own swap: nothing the watch takes back changes it
   });
