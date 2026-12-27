@@ -63,9 +63,9 @@ function parseLog(text,base,day=today()){ // base: the day for lines with none. 
   return out;
 }
 function commitLog(items){ // returns {n: entries added, nf: new ingredients}
-  let n=0,nf=0;
+  let n=0,nf=0,meals=0;const now=Date.now();
   for(const it of items){
-    if(it.kind==='meal'){const es=mealItems(it.ref).filter(i=>i.g>0).map(i=>mkEntry(food(i.foodId),r1(i.g*it.scale),it.slot,it.ref.name));day(it.k).entries.push(...es);n+=es.length}
+    if(it.kind==='meal'){const at=now-1000*meals++,es=mealItems(it.ref).filter(i=>i.g>0).map(i=>({...mkEntry(food(i.foodId),r1(i.g*it.scale),it.slot,it.ref.name),at}));day(it.k).entries.push(...es);n+=es.length} // a time for each line: two of one meal are two rows
     else if(it.kind==='food'){const e=mkEntry(it.ref,r1(it.g),it.slot);if(it.amt)e.amt=it.amt;if(it.own)Object.assign(e,{kcal:it.kcal,p:it.p,c:it.c,f:it.f});day(it.k).entries.push(e);n++}
     else if(it.kind==='new'){
       let f=findByName(S.foods,it.name,false);
@@ -152,15 +152,28 @@ const estChip=f=>f&&isEst(f)?` <span class="chip sun">${f.src==='seed'?'generic'
 const fromFood=(e,f)=>['kcal','p','c','f'].every(x=>Math.abs(e[x]-f[x]*e.g/100)<=0.5+e.g/2000);
 const entryChip=(e,f=food(e.foodId))=>f&&fromFood(e,f)?estChip(f):'';
 const entryRow=(e,sub)=>`<button class="row${sub?' sub':''}" data-a="editEntry" data-id="${esc(e.id)}"><span class="nm">${esc(e.name)}${entryChip(e)}${e.amt?`<small class="amt">${esc(e.amt)}</small>`:''}<small>${r0(e.g)} g · ${pcf(e)}</small></span><span class="k">${fmt(e.kcal)}<small>kcal</small></span></button>`;
+/* The foods logged together as a saved meal, so a meal logged twice is two. Those of one watch entry carry its id in `from`.
+   All carry `at`, the time, which the phone reads for each food, a few ms apart. Older days without it go together by name. */
+const LOG_GAP=100; // ms
+const sameLogging=(a,b)=>a.slot===b.slot&&a.group===b.group&&(a.at&&b.at?(!a.from||!b.from||a.from===b.from)&&Math.abs(a.at-b.at)<LOG_GAP:!a.at&&!b.at);
+function loggings(es){ // in the order of es. A food of no saved meal is one by itself
+  const all=[];
+  for(const e of es){const l=e.group&&all.find(l=>l.some(x=>sameLogging(x,e)));if(l)l.push(e);else all.push([e])}
+  return all;
+}
+/* copies, logged now. A meal that is in es twice gets two times, a second apart, so that it stays two in the copy */
+function cloneAll(es){
+  const now=Date.now(),all=loggings(es);
+  return es.map(e=>{const c=cloneEntry(e);if(e.group)c.at=now-1000*all.filter(l=>l[0].slot===e.slot&&l[0].group===e.group).findIndex(l=>l.includes(e));return c});
+}
 function slotRows(k,s,es){ // a saved meal logged as a group shows as one row that expands to its ingredients
-  const seen={};let h='';
-  for(const e of es){
-    const g=e.group?es.filter(x=>x.group===e.group):[];
+  let h='';
+  for(const g of loggings(es)){
+    const e=g[0];
     if(g.length<2){h+=entryRow(e);continue}
-    if(seen[e.group])continue;seen[e.group]=1;
-    const t=sum(g),key=k+'|'+s+'|'+e.group,open=ui.open===key;
+    const t=sum(g),key=k+'|'+s+'|'+e.group+'|'+(e.at||''),open=ui.open===key;
     h+=`<button class="row grp" data-a="grp" data-key="${esc(key)}" aria-expanded="${open}"><span class="nm">${esc(e.group)}<small>${g.length} items · ${pcf(t)}</small></span><span class="k">${fmt(t.kcal)}<small>kcal</small></span><span class="chev" aria-hidden="true">›</span></button>`;
-    if(open)h+=g.map(x=>entryRow(x,1)).join('')+`<button class="row sub rm" data-a="grpDel" data-slot="${s}" data-g="${esc(e.group)}">Remove ${esc(e.group)}</button>`;
+    if(open)h+=g.map(x=>entryRow(x,1)).join('')+`<button class="row sub rm" data-a="grpDel" data-id="${esc(e.id)}">Remove ${esc(e.group)}</button>`;
   }
   return h;
 }
@@ -582,10 +595,10 @@ Object.assign(A,{
   genAll(){ui.tab='foods';ui.fv='saved';ui.seg='foods';ui.gen=true;ui.q='';window.scrollTo(0,0);render()},
   quickFood(d){const f=food(d.id);addNow(f.name,[quickEntry(f,ctx.pick.slot)])},
   quickMeal(d){const m=S.meals.find(x=>x.id===d.id),es=mealItems(m).filter(i=>i.g>0).map(i=>mkEntry(food(i.foodId),i.g,ctx.pick.slot,m.name));if(es.length)addNow(m.name,es)},
-  copySlot(d){const es=entries(d.k).filter(e=>e.slot===d.slot);if(!es.length)return;const msg=savedMsg(ui.date,d.slot+' copied from '+shortDate(d.k));if(sheetOpen())closeSheet();undoable(msg,()=>day(ui.date).entries.push(...es.map(e=>cloneEntry(e))))},
+  copySlot(d){const es=entries(d.k).filter(e=>e.slot===d.slot);if(!es.length)return;const msg=savedMsg(ui.date,d.slot+' copied from '+shortDate(d.k));if(sheetOpen())closeSheet();undoable(msg,()=>day(ui.date).entries.push(...cloneAll(es)))},
   days(){openDays()},
-  daySave(){const es=entries(ctx.daysFrom);if(!es.length)return;const name=$('#dn').value.trim()||'Usual day '+(S.days.length+1);S.days.push({id:uid(),name,entries:es.map(e=>({slot:e.slot,foodId:e.foodId,name:e.name,g:e.g,kcal:e.kcal,p:e.p,c:e.c,f:e.f,group:e.group||'',...(e.amt?{amt:e.amt}:{})}))});save();openDays();done('Saved '+name)},
-  dayLog(d){const t=S.days.find(x=>x.id===d.id);if(!t)return;const msg=savedMsg(ui.date,t.name+' added');closeSheet();undoable(msg,()=>day(ui.date).entries.push(...t.entries.map(e=>cloneEntry(e))))},
+  daySave(){const es=entries(ctx.daysFrom);if(!es.length)return;const name=$('#dn').value.trim()||'Usual day '+(S.days.length+1);S.days.push({id:uid(),name,entries:es.map(e=>({slot:e.slot,foodId:e.foodId,name:e.name,g:e.g,kcal:e.kcal,p:e.p,c:e.c,f:e.f,group:e.group||'',...(e.amt?{amt:e.amt}:{}),...(e.at?{at:e.at}:{})}))});save();openDays();done('Saved '+name)},
+  dayLog(d){const t=S.days.find(x=>x.id===d.id);if(!t)return;const msg=savedMsg(ui.date,t.name+' added');closeSheet();undoable(msg,()=>day(ui.date).entries.push(...cloneAll(t.entries)))},
   dayDel(d){const back=keep(),t=S.days.find(x=>x.id===d.id);S.days=S.days.filter(x=>x.id!==d.id);save();openDays();done(t.name+' deleted',()=>{back();openDays()})},
   add(d){openPicker('log',d.slot)},
   ptab(d){ctx.pick.tab=d.t;drawPicker()},
@@ -612,7 +625,7 @@ Object.assign(A,{
   complete(){const d=day(ui.date);if(!d.complete&&!d.entries.length)return toast('Log a food first, then mark the day complete.');d.complete=!d.complete;save();render();done(d.complete?'Day complete. It now counts toward calibration':'Day reopened')},
   copyPrev(){
     const ks=Object.keys(S.log).filter(k=>k<ui.date&&entries(k).length).sort();if(!ks.length)return toast('No earlier day to copy. Log a food first.');
-    const src=ks[ks.length-1],msg=savedMsg(ui.date,'Copied '+niceDate(src));if(sheetOpen())closeSheet();undoable(msg,()=>day(ui.date).entries.push(...entries(src).map(e=>cloneEntry(e))));
+    const src=ks[ks.length-1],msg=savedMsg(ui.date,'Copied '+niceDate(src));if(sheetOpen())closeSheet();undoable(msg,()=>day(ui.date).entries.push(...cloneAll(entries(src))));
   },
   saveW(d){
     const v=num($('#'+d.src).value),k=d.date?$('#'+d.date).value:ui.date;
@@ -706,7 +719,7 @@ Object.assign(A,{
   mealOpen(d){ui.meal=ui.meal===d.slot?null:d.slot;render()},
   pslot(d){ctx.pick.slot=d.s;drawPicker()},
   grp(d){ui.open=ui.open===d.key?null:d.key;render()},
-  grpDel(d){const dd=day(ui.date),old=dd.entries;dd.entries=old.filter(e=>!(e.slot===d.slot&&e.group===d.g));save();render();done(d.g+' removed',()=>{dd.entries=old;save();render()})},
+  grpDel(d){const dd=day(ui.date),old=dd.entries,gone=loggings(old).find(l=>l.some(e=>e.id===d.id));dd.entries=old.filter(e=>!gone.includes(e));save();render();done(gone[0].group+' removed',()=>{dd.entries=old;save();render()})},
   weigh(d){openWeigh(d.k)},
   wAll(){ui.wAll=!ui.wAll;render()},
 });
