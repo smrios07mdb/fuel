@@ -235,7 +235,8 @@ test('each watch face part opens its own page, whatever its place', () => {
 // these read its sizes.
 const appleScreen = read('apple/Watch/Body/AppleScreen.swift');
 
-test('on the watch the Sleep row sits whole above the fade at the foot of the list', () => {
+// Rows 40 high, as Sergio chose on Dec 27, 2026: the lower edge of the Sleep row is in the fade, its words are not.
+test('on the watch the rows are 40 high and the words of the Sleep row sit above the fade at the foot of the list', () => {
   const of = (text, re) => Number(text.match(re)[1]);
   const screen = of(read('docs/watch-look.md'), /The screen is 211 by (\d+) points/);
   const [, black, light] = read('apple/Watch/Look/Parts.swift')
@@ -249,9 +250,12 @@ test('on the watch the Sleep row sits whole above the fade at the foot of the li
   const gap = of(appleScreen, /VStack\(spacing: (\d+)\) \{\s*box\n/);
   const fade = of(appleScreen, /let fade: CGFloat = (\d+)\n/); // one number: the sleep score or Undo is always below
   assert.ok(fade > 0);
+  assert.ok(row >= 40);
+  // The words are 14, in the middle of their row.
+  const words = box + 2 * (gap + row) + gap + row / 2 + 14 / 2;
   for (const foot of [black, light]) {
     const list = screen - Number(foot) - save - (back - over);
-    assert.ok(box + 3 * (gap + row) <= list - fade, `foot ${foot}: the Sleep row ends above the fade`);
+    assert.ok(words <= list - fade, `foot ${foot}: the words of the Sleep row end above the fade`);
   }
 });
 

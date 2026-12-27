@@ -9,7 +9,7 @@ import AppKit
 import FuelCore
 import SwiftUI
 
-/// The height of the three rows in the copy of the view: 36 in the app.
+/// The height of the three rows in the copy of the view: 40 in the app, and 36 when these were drawn.
 nonisolated(unsafe) var rowHigh: CGFloat = 36
 
 /// A log of 7 with two words: Fitness and Vitals are set and raising, Sleep is not.

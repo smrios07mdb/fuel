@@ -154,8 +154,8 @@ struct AppleScreen: View {
             .lineLimit(1)
             .padding(.horizontal, 12)
             .frame(maxWidth: .infinity)
-            // Low enough that the three are on the screen with the number and Save, with the fade under them.
-            .frame(height: 36)
+            // 40, not the 44 of a tap target: on the largest watch the three can still be read with the number and Save.
+            .frame(height: 40)
             .background(fill ?? look.card, in: shape)
             .overlay(shape.strokeBorder(edge(false), lineWidth: width(false)))
             .contentShape(shape)
