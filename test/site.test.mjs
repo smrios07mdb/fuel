@@ -270,7 +270,9 @@ const sentRun = (hours, head_sha, conclusion = 'success') => ({ id: `${head_sha}
   status: conclusion ? 'completed' : 'in_progress', run_started_at: new Date(Date.now() - hours * 3600e3).toISOString() });
 
 test('a build is due when the apps changed and the last one started 3 hours ago', () => {
-  const look = (runs, main) => { const { start, waits = false } = due(runs, Date.now(), commit => commit !== main); return start ? 'start' : waits ? 'wait' : 'nothing'; };
+  // The letter is the version of the apps: 'b' and 'b-text' differ in text only. A run in `line` was replaced before its turn.
+  const line = new Set(), queued = run => (line.add(run), run);
+  const look = (runs, main) => { const { start, waits = false } = due(runs, Date.now(), (from, to = main) => from[0] !== to[0], run => !line.has(run)); return start ? 'start' : waits ? 'wait' : 'nothing'; };
   assert.equal(look([sentRun(1, 'a')], 'b'), 'wait', 'a merge after 1 hour');
   assert.equal(look([sentRun(2.99, 'a')], 'b'), 'wait');
   assert.equal(look([sentRun(3, 'a')], 'b'), 'start');
@@ -282,14 +284,23 @@ test('a build is due when the apps changed and the last one started 3 hours ago'
   assert.equal(look([sentRun(0.5, 'b', null), sentRun(3.5, 'a')], 'c'), 'wait');
   // One that was run again started again.
   assert.equal(look([sentRun(5, 'b'), sentRun(1, 'a')], 'c'), 'wait');
-  // A cancelled build took nothing, and a failed one is tried once more.
+  // A failed build is tried once more, and so is one that was cancelled or hung until its time limit.
   assert.equal(look([sentRun(1, 'b', 'cancelled'), sentRun(9, 'a')], 'b'), 'wait');
   assert.equal(look([sentRun(4, 'b', 'cancelled'), sentRun(9, 'a')], 'b'), 'start');
   assert.equal(look([sentRun(1, 'b', 'failure'), sentRun(9, 'a')], 'b'), 'wait');
   assert.equal(look([sentRun(4, 'b', 'failure'), sentRun(9, 'a')], 'b'), 'start');
   assert.equal(look([sentRun(4, 'b', 'failure'), sentRun(8, 'b', 'failure')], 'b'), 'nothing');
   assert.equal(look([sentRun(4, 'b', 'failure'), sentRun(8, 'b', 'failure')], 'c'), 'start');
-  assert.equal(look([sentRun(4, 'c', 'failure'), sentRun(8, 'b', 'failure')], 'c'), 'nothing', 'two in a row, with a merge of text between them');
+  assert.equal(look([sentRun(4, 'b-text', 'failure'), sentRun(8, 'b', 'failure')], 'b-text'), 'nothing', 'the same apps, with a merge of text between them');
+  assert.equal(look([sentRun(4, 'c', 'failure'), sentRun(8, 'b', 'failure')], 'c'), 'start', 'a fix gets its own second try');
+  assert.equal(look([sentRun(4, 'b', 'cancelled'), sentRun(8, 'b', 'cancelled'), sentRun(12, 'a')], 'b'), 'nothing', 'one that always hangs');
+  assert.equal(look([sentRun(4, 'b', 'cancelled'), sentRun(8, 'b', 'cancelled'), sentRun(12, 'b', 'cancelled')], 'b'), 'nothing');
+  assert.equal(look([sentRun(4, 'b', 'cancelled'), sentRun(8, 'b', 'failure')], 'b'), 'nothing');
+  assert.equal(look([sentRun(4, 'b', 'cancelled'), sentRun(8, 'b', 'cancelled')], 'c'), 'start');
+  // One that was replaced while it waited in line took nothing and is no try.
+  assert.equal(look([queued(sentRun(4, 'b', 'cancelled')), sentRun(9, 'a')], 'b'), 'start');
+  assert.equal(look([queued(sentRun(4, 'b', 'cancelled')), queued(sentRun(5, 'b', 'cancelled')), sentRun(9, 'a')], 'b'), 'start');
+  assert.equal(look([sentRun(4, 'b', 'failure'), queued(sentRun(5, 'b', 'cancelled')), sentRun(9, 'a')], 'b'), 'start');
 });
 
 test('two merges inside the 3 hours go out in one build, also when no other merge comes', t => {
@@ -304,16 +315,16 @@ test('two merges inside the 3 hours go out in one build, also when no other merg
   // The script for real, with a made-up `gh`: it lists the runs, notes what is asked, and lists a run once it is started.
   writeFileSync(join(dir, 'gh'), `#!/bin/bash
 [[ $GH_FAILS != "$3" ]] || exit 1
-if [[ $2 == -X ]]; then echo "$*" >> "$CALLS"; else cat "$RUNS"; fi
+if [[ $2 == */jobs ]]; then printf '{"total_count":%s}' "$JOBS"; elif [[ $2 == -X ]]; then echo "$*" >> "$CALLS"; else cat "$RUNS"; fi
 if [[ $3 == POST ]]; then printf %s "$AFTER" > "$RUNS"; fi
 `);
   chmodSync(join(dir, 'gh'), 0o755);
-  const look = (list, fails = 'no') => {
+  const look = (list, fails = 'no', jobs = 5) => {
     const head = git('rev-parse', 'HEAD');
     writeFileSync(runs, JSON.stringify({ workflow_runs: list }));
     writeFileSync(calls, '');
     const { status, stderr } = spawnSync(process.execPath, [fileURLToPath(new URL('../.github/workflows/testflight-due.mjs', import.meta.url))], { cwd: repo, encoding: 'utf8',
-      env: { ...env, PATH: `${dir}:${env.PATH}`, GITHUB_REPOSITORY: 'made/up', GITHUB_STEP_SUMMARY: join(dir, 'summary'), RUNS: runs, CALLS: calls,
+      env: { ...env, PATH: `${dir}:${env.PATH}`, GITHUB_REPOSITORY: 'made/up', GITHUB_STEP_SUMMARY: join(dir, 'summary'), RUNS: runs, CALLS: calls, JOBS: String(jobs),
         AFTER: JSON.stringify({ workflow_runs: [sentRun(0, head, null), ...list] }), GH_FAILS: fails } });
     if (fails === 'no') assert.equal(status, 0, stderr);
     return fails === 'no' ? readFileSync(calls, 'utf8').trim() : status;
@@ -334,6 +345,10 @@ if [[ $3 == POST ]]; then printf %s "$AFTER" > "$RUNS"; fi
   assert.equal(look([sentRun(4, second), sentRun(7, sent)]), '');
   merge('page/foods.js');
   assert.equal(look([sentRun(4, second)]), start, 'a merge after 4 hours goes at once');
+  const third = git('rev-parse', 'HEAD'), hung = [sentRun(4, third, 'cancelled'), sentRun(8, third, 'cancelled'), sentRun(12, second)];
+  assert.equal(look(hung), '', 'a build that hangs is not started for ever');
+  assert.equal(look(hung, 'no', 0), start, 'both were replaced while they waited in line');
+  assert.equal(look([sentRun(4, third, 'failure'), sentRun(8, second, 'failure')]), start, 'other apps than the ones that failed before');
   assert.notEqual(look([sentRun(4, second)], 'POST'), 0, 'a start that fails is red');
   assert.notEqual(look([sentRun(1, second)], 'PUT'), 0);
 });
