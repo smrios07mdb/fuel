@@ -189,15 +189,18 @@ function scoreLine(){
   const now=r0(mean(pts)),d=was.length?now-r0(mean(was)):null;
   return {name:`${SCORE} ${now}%`,says:d===null?'No month before to compare':d?`${Math.abs(d)} ${d>0?'above':'below'} last month`:'Same as last month',pts};
 }
-function liftLine(){ // the lift on the training chart, else the first with a set in the 28 days: its heaviest load by workout
+/* the lift on the training chart, else the first with a set in the 28 days: its heaviest load by workout, over the
+   workouts of the latest one's program day, so a heavy day is not set against a light one */
+function liftLine(){
   const from=lastDays(28)[0],runs=trRuns().filter(w=>w.date>=from&&w.date<=today()).sort((a,z)=>a.date.localeCompare(z.date));
-  const of=id=>runs.map(w=>w.sets.filter(s=>!s.unfit&&s.x.exercise===id&&s.x.reps>0).map(s=>s.x)).filter(l=>l.length);
+  const of=id=>runs.map(w=>({b:w.b,l:w.sets.filter(s=>!s.unfit&&s.x.exercise===id&&s.x.reps>0).map(s=>s.x)})).filter(w=>w.l.length);
   const names=liftNames(),id=[ui.lift,...names.keys()].find(x=>names.has(x)&&of(x).length);
   if(!id)return {name:'Lifts',says:Object.values(blocks()).some(b=>ticked(b).length)?'No sets in 28 days':'No sets yet'};
-  const workouts=of(id),reps=!workouts.flat().some(x=>x.weight>0),amount=v=>reps?plural(v,'rep'):`${r2(v)} ${wUnit()}`;
-  const pts=workouts.map(l=>Math.max(...l.map(x=>reps?x.reps:x.weight>0?r2(toDisp(x.weight)):0))).filter(v=>v>0);
+  const workouts=of(id),reps=!workouts.some(w=>w.l.some(x=>x.weight>0)),amount=v=>reps?plural(v,'rep'):`${r2(v)} ${wUnit()}`;
+  const tops=workouts.map(({b,l})=>({b,day:l[0].day,v:Math.max(...l.map(x=>reps?x.reps:x.weight>0?r2(toDisp(x.weight)):0))})).filter(w=>w.v>0);
+  const last=tops[tops.length-1],pts=tops.filter(w=>w.b===last.b&&w.day===last.day).map(w=>w.v);
   const now=pts[pts.length-1],d=r2(now-pts[0]);
-  return {id,name:`${esc(names.get(id))} ${amount(now)}`,says:pts.length<2?'1 workout in 28 days':d?`${d<0?'Down':'Up'} ${amount(Math.abs(d))}`:'Level',pts};
+  return {id,name:`${esc(names.get(id))} ${amount(now)}`,says:pts.length<2?tops.length>1?'No same workout to compare':'1 workout in 28 days':d?`${d<0?'Down':'Up'} ${amount(Math.abs(d))}`:'Level',pts};
 }
 function spark(pts,tone){
   if(!pts||pts.length<2)return '<span class="spark"></span>';
@@ -436,6 +439,8 @@ function pTraining(){
 const signed=(n,dp)=>{const v=+n.toFixed(dp);return (v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(dp)};
 const signedK=n=>(r0(n)>0?'+':r0(n)<0?'−':'')+fmt(Math.abs(n));
 function avgW(k){const v=[];for(let i=0;i<7;i++){const w=S.weights[addDays(k,-i)];if(w!=null)v.push(w)}return v.length>=2?mean(v):null}
+/* how many days before k the weigh-ins of its 7 days were taken, on average */
+const avgAge=k=>mean([0,1,2,3,4,5,6].filter(i=>S.weights[addDays(k,-i)]!=null));
 /* every workout with a ticked set, by the day it began: a workout is one day of a program, and all its ticked sets
    count on the earliest date among them. A set without a date is in none. unfit: brought over with no place in the program */
 function trRuns(){
@@ -453,12 +458,17 @@ function trRuns(){
   return runs;
 }
 /* the workouts begun in the week from `start` and their ticked sets, by the day each began.
-   planned is the days in the plan of the week's last workout: with none yet this week, of the workout up next */
+   planned is the days in the plan of the week's last workout: with none yet this week, of the workout up next. With
+   volume.cycleDays, a cycle is not a week, and planned is one week's share of those days */
 function weekTraining(start){
   const end=addDays(start,6),runs=trRuns(),sets={};
   const began=runs.filter(w=>w.date>=start&&w.date<=end);
   for(const w of began)sets[w.date]=(sets[w.date]||0)+w.sets.length;
-  const days=(b,c)=>b.program.cycles[c]?b.program.plans[b.program.cycles[c].plan].length:null;
+  const days=(b,c)=>{
+    if(!b.program.cycles[c])return null;
+    const n=b.program.plans[b.program.cycles[c].plan].length,len=b.program.volume&&b.program.volume.cycleDays;
+    return len?Math.max(1,Math.round(n*7/len)):n;
+  };
   const cur=blocks()[S.training&&S.training.current],last=runs.filter(w=>w.date<=end&&days(w.b,w.c)).sort((a,z)=>a.date.localeCompare(z.date)||a.c-z.c).pop();
   const next=!began.length&&start===monday(today());
   return {sets,workouts:began.length,total:began.reduce((n,w)=>n+w.sets.length,0),
@@ -480,7 +490,7 @@ function weekStats(start){
     burn:hd.length?mean(hd.map(healthTotal))*f:null,
     expKg:both.length?mean(both.map(k=>dayKcal(k)-healthTotal(k)*f))*7/KCAL_PER_KG:null,
     planKg:g&&g[2]!==null?g[2]*7/KCAL_PER_KG:null,
-    actKg:a!==null&&b!==null?(a-b)/days.length*7:null,
+    actKg:a!==null&&b!==null&&mine.length>=2?(a-b)/(days.length+avgAge(addDays(start,-1))-avgAge(end))*7:null, // per the days between the two averages
     weighIns:days.filter(k=>S.weights[k]!=null).length,
     bf:avgOf(bodyFat,end),bfPrev:avgOf(bodyFat,addDays(start,-1)),fk:avgOf(fatKg,end),lk:avgOf(leanKg,end)};
 }

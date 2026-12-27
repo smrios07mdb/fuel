@@ -287,7 +287,7 @@ One `low` and one `high` hold for every muscle. The picture's different aims for
 - **Weight** is the 7-day average at the last weigh-in, and its change since the first weigh-in of the 28 days.
 - **Food** is the mean of the complete days of the 28, against the mean of their targets. On target is within 10%, as on the food chart. The line has one point for each 7 days.
 - **ATP** is the mean of the last four 7-day means of the 6-month view, against the four before. It needs Apple Health, so the website has no ATP row.
-- **A lift** is the exercise the training chart is on, or else the first one with a ticked set in the 28 days. It shows the heaviest load of the latest workout, and its change since the first workout of the 28 days.
+- **A lift** is the exercise the training chart is on, or else the first one with a ticked set in the 28 days. It shows the heaviest load of the latest workout, and its change since the first workout of the same program day (same block and day number) in the 28 days.
 
 Each row opens the full chart that was on Progress before: weight with body fat, weigh-ins and the goal; food with the energy burned; ATP with Load; training.
 
