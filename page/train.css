@@ -170,7 +170,8 @@ body.resting #rest{display:flex}
 .rinfo b{display:block}
 .rinfo span{display:block;overflow-wrap:anywhere}
 .rbtns{display:flex;gap:6px}
-.rbtns .btn{flex:1 1 auto;padding:0 6px}
+/* 16 at every text size of the phone: the four fit on one line only at that size */
+.rbtns .btn{flex:1 1 auto;padding:0 6px;font-size:16px}
 body.resting #app{padding-bottom:calc(env(safe-area-inset-bottom) + 104px + var(--rest,0px))}
 body.resting #toast{bottom:calc(env(safe-area-inset-bottom) + 74px + var(--rest,0px))}
 html:has(body.resting){scroll-padding-bottom:calc(env(safe-area-inset-bottom) + 74px + var(--rest,0px))}

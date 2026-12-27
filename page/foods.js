@@ -472,7 +472,7 @@ function drawMealLog(){
 function mlOut(){const t=sum(ctx.ml.items.map(i=>mkEntry(food(i.foodId),i.g)));return `<p class="ans" style="margin-bottom:12px">Adds ${fmt(t.kcal)} kcal to ${ctx.pick.slot} on ${shortDate(ui.date)}.</p>`+macroKv(r0(t.p),r0(t.c),r0(t.f))}
 const itemRow=(i,attr,rm)=>{
   const f=food(i.foodId),e=mkEntry(f,i.g),name=esc(f.name);
-  return `<div class="ing">${molecule(e)}<span class="nm">${name}<small><span class="ik">${fmt(e.kcal)}</span> kcal</small></span><input class="inp" inputmode="decimal" ${attr} value="${r1(i.g)}" aria-label="${name} (g)"><span class="u" aria-hidden="true">g</span>${rm!=null?`<button class="btn round" data-a="mealRm" data-i="${rm}" aria-label="Remove ${name}">✕</button>`:''}</div>`;
+  return `<div class="ing">${molecule(e)}<span class="nm">${name}<small><span class="ik">${fmt(e.kcal)}</span> kcal</small></span><span class="iq"><input class="inp" inputmode="decimal" ${attr} value="${r1(i.g)}" aria-label="${name} (g)"><span class="u" aria-hidden="true">g</span>${rm!=null?`<button class="btn round" data-a="mealRm" data-i="${rm}" aria-label="Remove ${name}">✕</button>`:''}</span></div>`;
 };
 /* a typed amount changes its row's kcal and molecule in place: a redraw would swallow the tap on Save */
 function paintItem(input,i){
