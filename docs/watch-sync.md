@@ -144,9 +144,14 @@ The app sends the pack again each time the scores changed: after a read of Apple
 The iPhone widgets are a part of their own and cannot open the phone app's folder. The app group is on the iPhone too, for this copy only. A group on the iPhone and the same group on the watch are two separate folders: nothing crosses between them.
 
 - `fuel.json`, the waiting entries, the readings and their backups stay where they are. Nothing in them moves.
-- `Fuel/widget.json` in the group is a small copy of what the widgets show, and nothing else: today's scores and readings with their day, the two daily targets and what was eaten, with its day. `WidgetRecord.swift` in FuelCore makes and reads it.
+- `Fuel/widget.json` in the group is a small copy of what the widgets show, and nothing else: today's scores and readings with their day, the two daily targets, what was eaten, with its day, and what waits from the watch. `WidgetRecord.swift` in FuelCore makes and reads it.
 - Only the phone app writes it, whole, and a widget only reads it. Losing it loses nothing: the next save or read of Apple Health makes it again.
 - The food half comes from the page's pack, the scores from the readings, worked out as the Body screen does. The app writes the file only when something in it changed, and then asks the system to redraw the widgets.
+- **What waits from the watch counts at once**, also while the page is closed. When an entry arrives, the app adds up what waits in the inbox, by the entry's own day, and writes it to `waiting`, beside the page's numbers and never into them (`WidgetWaiting.swift`). The widget shows the page's numbers for today plus what waits for today.
+  - A meal adds its kcal and protein, once, however often it was sent. A waiting set makes its day a training day, dated by the 4 hour rule below. A day marked by hand stays as marked.
+  - An entry in the page's `synced`, one from before `dropBefore`, and one the page would not add count as nothing. A waiting undo drops its entry, and takes a meal the page already has off again.
+  - Each pack from the page replaces its numbers and has `waiting` worked out again in the same write. If the inbox or `fuel.json` cannot be read then, nothing waits until the next entry or save: a meal may be missing for a while, but is never counted twice.
+  - A meal logged after midnight counts for the new day, before the page has been opened on it. One for yesterday does not change today.
 - While the readings are read again after an update, the last scores stay, with their day, here and in the pack.
 - While Apple Health is not connected the scores are taken out of the file at once. After a restart in the background the app does not know yet whether it is, so the file keeps the last answer in `scores`.
 - It can be read while the phone is locked, once it has been unlocked since it was started, because the lock screen shows it. The readings themselves stay closed. It is left out of the phone's backup.

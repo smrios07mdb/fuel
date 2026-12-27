@@ -313,7 +313,7 @@ function doCard(id,r,data,b,now,k){
   if(id==='burn')return card(value==null&&now?'Wear your watch through the day.':'Nothing to do here.',
     ['Your kcal target on Foods uses its own, corrected figure, so it can differ from this one.'],pageRow('Open Foods','data-a="tab" data-t="foods"'));
   // too few readings is not a watch left off, and the first card says how many there were
-  if(value==null&&id!=='vo2max')return now&&!(id==='hrv'&&b.why==='fewHRV')?card('Wear your watch tonight.',['Charge it before bed, so it lasts the night.',id==='hrv'&&b.ready==null&&`Today has no ${SCORE} either. ${SCORE} needs this reading.`]):'';
+  if(value==null&&id!=='vo2max')return now&&b.why!=='nightAhead'&&!(id==='hrv'&&b.why==='fewHRV')?card('Wear your watch tonight.',['Charge it before bed, so it lasts the night.',id==='hrv'&&b.ready==null&&`Today has no ${SCORE} either. ${SCORE} needs this reading.`]):'';
   const atp=b.ok&&b.readings?pageRow(`How ${SCORE} uses this reading`,'data-a="cardReady"'):'';
   if(id==='hrv'){
     const below=data.low!=null&&value<data.low,band=now&&b.ready!=null?b.band:null;
@@ -341,6 +341,7 @@ function noReading(id,b,now,none){
   if(id==='weight')return none?['No weigh-in yet.','Log one to see it here.']:[`No weigh-in ${now?'today':'that day'}.`];
   if(id==='hrv'&&b.why==='fewHRV')return [noReady(b,now,true)];
   const lines=steps?[`No ${id==='burn'?'burn':'steps'} ${now?'yet today':'that day'}.`,'Apple Health has none from your watch or iPhone.']
+    :b.why==='nightAhead'?[id==='onTime'?'No sleep times yet.':`No ${NUMS[id][0].toLowerCase()} yet.`,'Your night’s sleep is not in yet.']
     :[id==='onTime'?`No sleep times for ${when}.`:`No ${NUMS[id][0].toLowerCase()} ${when}.`,
       b.asleep!=null?`Apple Health has none for ${when}.`:id==='onTime'?'No sleep was recorded, so there are no times to compare.':'No sleep was recorded, and this is read while you sleep.'];
   if(none&&now)lines.push(steps?'Wear your watch through the day.':'Wear your watch to bed.');
@@ -409,6 +410,7 @@ function loadHero(b,data,now){
     const days=data&&data.days,need=data&&data.need;
     if(need!=null&&days<need)h+=now?line(`The aim starts after ${need} full days of Load.`)+line(days?`${days} ${days===1?'is':'are'} in.`:'None is in yet.')
       :line(`The aim needs ${need} full days of Load before it.`)+line(`That day had ${days||'none'}.`);
+    else if(b.why==='nightAhead')h+=line('The aim comes once your night’s sleep is in.');
     else if(b.ready==null)h+=line(now?`The aim comes from this morning’s ${SCORE}, and today has none.`:`The aim comes from that morning’s ${SCORE}, and that day had none.`);
   }
   if(data&&data.usual!=null&&load!=null)h+=line(`Your usual full day ${now?'is':'was'} ${one(data.usual)}.`);
@@ -521,12 +523,14 @@ function movedCard(data,now){
 /* what you can do, today only */
 function loadDoCard(b,data){
   const card=(title,lines=[])=>rcard('What you can do',title,lines.filter(Boolean).map(t=>`<p class="rline">${t}</p>`).join(''));
+  // after midnight and before the night is in there is no aim yet, and nothing was left off
+  if(b.why==='nightAhead'&&!(data.days<data.need))return card('Go by how you feel today.',['This page has an aim once your night’s sleep is in.']);
   if(b.load==null)return card('Wear your watch.',['Load needs heart rate, a workout’s effort score or lifting time.']);
   if(b.loadTo==null)return card('Go by how you feel today.',[data.days<data.need?`Wear your watch each day. Once ${data.need} full days are in, this page has an aim and your usual.`
     :`Wear your watch to bed, so ${SCORE} can set an aim.`]);
   const load=+one(b.load),from=b.loadFrom||0,to=b.loadTo,over=load>to;
   const walk=data.walk!=null&&!over&&(data.walk<.1?'An easy 30 minute walk barely moves it from here.':`An easy 30 minute walk adds about ${one(data.walk)} from here.`);
-  const extra=b.tonight&&b.tonight.fromLoad;
+  const extra=b.why!=='nightAhead'&&b.tonight&&b.tonight.fromLoad; // after midnight it is yesterday’s Load
   const sleep=extra>0&&`Today’s Load adds ${plural(extra,'minute')} to tonight’s sleep need.`;
   if(over)return card('You are over the aim. Take the rest of the day easy.',[sleep]);
   if(load<from)return card(b.band==='Go'?'A hard session still fits today.':'There is room for an easy session.',
@@ -568,7 +572,7 @@ function workoutRead(k,was){
   const find=d=>d&&d.ok?d.workouts.find(x=>workoutKey(d,x)===c.w):null;
   c.x=find(was)||c.x; // kept, as an answer in between can have failed
   if(!b.ok||b.of||find(b)||c.w!=='done'&&!(c.x&&ours(c.x)))return;
-  const own=b.workouts.filter(ours),old=c.x;
+  const own=b.workouts.filter(x=>ours(x)&&!x.again),old=c.x;
   const x=old&&old.start&&own.find(x=>x.start&&x.start<old.end&&old.start<x.end)||own.find(x=>workoutName(k,x)===c.name);
   if(x){c.w=workoutKey(b,x);c.name=workoutName(k,x);c.x=x;askWorkout()}
 }
@@ -800,6 +804,8 @@ function sleepDo(data,b,now){
   const t=now&&b.tonight,need=t&&hmm(t.base+t.fromLoad),same='The same bedtime every night also lifts On time.';
   if(data.score==null){
     if(!now)return '';
+    if(b.why==='nightAhead')return t?card(`Be asleep by ${clockMin(t.bed)} tonight.`,[`That gets you the ${need} you need.`])
+      :card('Keep the same bedtime each night.',['It takes a few nights before this page can say when to be asleep.']);
     return card('Wear your watch tonight.',['Charge it before bed, so it lasts the night.',b.ready==null&&`Today has no Sleep score and no ${SCORE}. Both need the night.`,
       t&&`Be asleep by ${clockMin(t.bed)} for the ${need} you need.`]);
   }
@@ -823,7 +829,8 @@ function sleepMoved(k,data,b){
 function sleepHero(data,b,now){
   const score=b.sleep==null?null:r0(b.sleep),night=now?'last night':'that night';
   let lines;
-  if(score==null)lines=[`No sleep was recorded ${night}.`,data&&data.ok&&!data.week&&now?'Wear your watch to bed.':''];
+  if(score==null)lines=b.why==='nightAhead'?['Your night’s sleep is not in yet.','']
+    :[`No sleep was recorded ${night}.`,data&&data.ok&&!data.week&&now?'Wear your watch to bed.':''];
   else{
     const has=data&&data.ok&&data.need;
     const said=`${hm(b.asleep)} asleep.${has?` You needed ${hmm(data.need.total)}.`:''}`;

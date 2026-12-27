@@ -1026,7 +1026,7 @@ test('a random mix of taps and late watch entries keeps the lifted and the typed
     for (let step = 0; step < 40; step++) {
       const at = start + step * 60000, slot = rand(2), set = rand(2), k = slot + '.' + set, what = rand(10);
       const send = (kind, key, rest = {}) => waits.push({ ...entryOf(`m${step}`, '2020-03-02', '18:00', kind, { key: { block: 'made-up-a', cycle: 0, day: 0, slot, ...key }, ...rest }), at });
-      if (rand(8) === 0) app = watchApp(phone, storage);
+      if (rand(8) === 0) { app.fire('focusout', {}); app = watchApp(phone, storage); } // leaving saves what was typed
       setClock(app, new Date(at).toISOString());
       await onTrain(app);
       app.run(`ui.tr={b:'made-up-a',c:0,d:0}`);

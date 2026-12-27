@@ -1527,6 +1527,26 @@ if [[ -s '${root}/fails' ]]; then cat '${root}/fails' >&2; exit 1; fi
   assert.match(atp.reason('Operation not permitted'), /Unlock it once after a restart/);
 });
 
+test('after midnight and before the night is in, Today and ATP do not say the watch was not worn', async () => {
+  const app = openApp(), ahead = day({ ready: undefined, band: undefined, readyDiff: undefined, why: 'nightAhead' });
+  const soon = { line: 'No ATP yet.', sub: 'It comes once your night’s sleep is in.', button: null };
+  assert.deepEqual(message(app, { d: ahead }), soon);
+  assert.deepEqual(message(app, { d: { ...ahead, readings: false } }), soon);
+  const open = await openBody(k => bodyDay(k, { ready: undefined, band: undefined, why: 'nightAhead' }));
+  await open.app.tap('readyOpen');
+  const atp = words(open.app.screen());
+  assert.match(atp, /No ATP today: your night’s sleep is not in yet\./);
+  assert.match(atp, /Tonight Asleep by/);
+  assert.doesNotMatch(atp, /Wear your watch|No sleep was recorded/);
+});
+
+test('one workout recorded by two apps is one row in My day', async () => {
+  const walk = bodyDay('2030-01-15').workouts[0]; // the second record of it is marked by the app
+  const two = k => bodyDay(k, { workouts: [...bodyDay(k).workouts, { ...walk, start: walk.start + 6e4, again: true }] });
+  const { app } = await openBody(two);
+  assert.equal(words(app.screen()).split('My day')[1].match(/Walk \d/g).length, 1);
+});
+
 test('a month of ATP more than 11 months old has the year on its last day only, with no tick beside it', () => {
   const app = openApp();
   setClock(app, '2030-03-10T12:00:00');

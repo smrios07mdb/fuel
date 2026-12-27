@@ -13,15 +13,31 @@ final class WidgetCopy {
     /// What the file holds. Nil until it was read, or when it could not be.
     private var kept: WidgetRecord?
 
-    /// The page saved: food, and whether scores may be shown. When they may be from now on they are worked out here: the
-    /// job of `PhoneLink` that does it may have run just before this one, and seen them off.
+    /// The page saved: food, which may hold entries that waited in `inbox`, and whether scores may be shown. When they may
+    /// be from now on they are worked out here: the job of `PhoneLink` that does it may have run just before this one, and
+    /// seen them off.
     /// False when the scores or the file were not made.
-    func take(pack: Data, scores: Bool, from data: URL) -> Bool {
+    func take(pack: Data, scores: Bool, inbox: Inbox, from data: URL) -> Bool {
         var worked = true
         let written = change { record in
             if record.take(pack: pack, scores: scores) { worked = score(&record, from: data) }
+            wait(&record, inbox, from: data)
         }
         return worked && written
+    }
+
+    /// An entry came from the watch. The page may be closed, so the widgets count it from the inbox until the page has it.
+    func takeWaiting(_ inbox: Inbox, from data: URL) {
+        _ = change { wait(&$0, inbox, from: data) }
+    }
+
+    private func wait(_ record: inout WidgetRecord, _ inbox: Inbox, from data: URL) {
+        do {
+            try record.takeWaiting(from: inbox, folder: data)
+        } catch {
+            // The next entry or save counts them.
+            log.error("the watch's entries were not counted: \(error.localizedDescription, privacy: .public)")
+        }
     }
 
     /// The readings or the workouts may have changed. False when the scores or the file were not made.

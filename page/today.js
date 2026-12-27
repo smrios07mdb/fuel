@@ -81,7 +81,8 @@ const LOAD_TOP=21; // the end of the scale, "top" in scores.json
 const aimOf=b=>b.loadFrom>0?`Load ${b.loadFrom} to ${b.loadTo}`:`Load under ${b.loadTo}`;
 function noReady(b,now,bare){ // why a day has no number. bare: the reason alone, under words that already say so
   const night=now?'last night':'that night',wear=now?' Wear your watch to bed.':'';
-  const why=b.why==='noSleep'?`no sleep was recorded ${night}.`+wear
+  const why=b.why==='nightAhead'?'your night’s sleep is not in yet.' // after midnight, before it: nothing was missed
+    :b.why==='noSleep'?`no sleep was recorded ${night}.`+wear
     :b.why==='fewHRV'?`${night} has ${plural(b.hrvReadings,'heart rate variability reading')}, and it takes ${b.hrvNeeded}.`
     :`${night} has no heart rate variability readings.`+wear;
   return bare?cap(why):(now?`No ${SCORE} today: `:`No ${SCORE} for this day: `)+why;
@@ -228,6 +229,7 @@ function todayMessage({d,past,workout,short,reading}){
   if(d.learning)return {line:'Learning your usual.',sub:needsNights(d),button};
   if(past)return {line:`No ${SCORE} that day.`,sub:noReady(d,false,true),button};
   if(d.updating)return {line:`No ${SCORE} yet.`,sub:'',button}; // last night may not be read yet
+  if(d.why==='nightAhead')return {line:`No ${SCORE} yet.`,sub:'It comes once your night’s sleep is in.',button};
   if(d.readings===false)return {line:'No readings yet.',sub:'Wear your watch to bed and through the day.',button};
   return {line:`No ${SCORE} today.`,sub:noReady(d,true,true),button};
 }
@@ -283,7 +285,8 @@ function myDay(k,b,workout){ // sleep and each workout in time order, then today
   const planned=k===today()&&workout&&!workout.done;
   let lifted=false;
   if(b&&b.asleep!=null)rows.push(door('sleep','pinkt','Sleep',b.bed!=null&&b.wake!=null?span(b.bed,b.wake):'','','Sleep','data-id="sleep"'));
-  for(const w of b?[...b.workouts].sort((x,y)=>(x.start||Infinity)-(y.start||Infinity)):[]){
+  // again: another app's record of a workout that has its row (BodyLoad.swift)
+  for(const w of b?b.workouts.filter(w=>!w.again).sort((x,y)=>(x.start||Infinity)-(y.start||Infinity)):[]){
     const mine=ours(w),name=workoutName(k,w),icon=workoutIcon(w);
     if(mine&&planned&&name===workout.name)continue; // the planned row stands for it until it is done
     lifted=lifted||mine;

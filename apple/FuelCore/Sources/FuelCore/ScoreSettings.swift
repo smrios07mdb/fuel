@@ -16,6 +16,9 @@ public struct ScoreSettings: Codable, Equatable, Sendable {
         public var shortfallShare, mostExtraHours: Double
         public var onTimeNights, onTimeLeastNights: Int
         public var onTimeZeroAtHoursOff: Double
+        /// After midnight the night that ends today is still to come until this long after his usual wake time, which
+        /// is taken as this hour while there is none.
+        public var usualWakeIfUnknownHour, lateWakeHours: Double
         /// A move to a time zone this many hours away or more leaves On time out, for so many nights for each hour.
         public var moveLeastHours, moveNightsPerHour: Double
     }

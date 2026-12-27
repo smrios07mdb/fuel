@@ -39,15 +39,19 @@ public struct WidgetRecord: Codable, Equatable, Sendable {
         init(_ all: Pack.Macros) { self.init(kcal: all.kcal, p: all.p) }
     }
 
-    /// `training` and `eaten` are about `day` only.
+    /// What the page last said. `training`, `mark` and `eaten` are about `day` only.
     public struct Food: Codable, Equatable, Sendable {
         public var day: String
         public var training: Bool
+        /// Set when the day was marked by hand: then no set changes it. A file of an older app has none.
+        public var mark: Bool?
         public var rest, train, eaten: Amounts
 
-        public init(day: String, training: Bool, rest: Amounts, train: Amounts, eaten: Amounts) {
-            (self.day, self.training, self.rest, self.train) = (day, training, rest, train)
-            self.eaten = eaten
+        public init(
+            day: String, training: Bool, mark: Bool? = nil, rest: Amounts, train: Amounts, eaten: Amounts
+        ) {
+            (self.day, self.training, self.mark) = (day, training, mark)
+            (self.rest, self.train, self.eaten) = (rest, train, eaten)
         }
     }
 
@@ -55,6 +59,9 @@ public struct WidgetRecord: Codable, Equatable, Sendable {
     public var scores: Bool?
     public var body: Body?
     public var food: Food?
+    /// What came from the watch since, by day. It is kept apart from `food`, so that a meal the page takes in is never
+    /// counted twice. Nil with none.
+    public var waiting: [String: Waiting]?
 
     public init(scores: Bool? = nil, body: Body? = nil, food: Food? = nil) {
         (self.scores, self.body, self.food) = (scores, body, food)
@@ -63,14 +70,17 @@ public struct WidgetRecord: Codable, Equatable, Sendable {
     // MARK: Made by the app
 
     /// Takes the food from the page's pack, and the page's word on whether scores may be shown. True when they may be now
-    /// and might not before: then nothing worked them out yet, so call `takeBody` next.
+    /// and might not before: then nothing worked them out yet, so call `takeBody` next. The pack may hold what waited, so
+    /// that is gone until `takeWaiting`, which comes next too.
     @discardableResult
     public mutating func take(pack json: Data, scores: Bool) -> Bool {
         let turnedOn = scores && self.scores != true
         self.scores = scores
         if !scores { body = nil }
         // A pack that does not read leaves the last food, which has its day.
-        if let pack = try? JSONDecoder().decode(Pack.self, from: json) { food = Food(pack) }
+        if let pack = try? JSONDecoder().decode(Pack.self, from: json) {
+            (food, waiting) = (Food(pack), nil)
+        }
         return turnedOn
     }
 
@@ -132,7 +142,7 @@ extension WidgetRecord.Food {
         guard pack.targets.rest.kcal > 0 else { return nil }
         // A day marked by hand is the mark. Else it is a training day because sets are done.
         self.init(
-            day: pack.day, training: pack.mark ?? pack.training, rest: .init(pack.targets.rest),
+            day: pack.day, training: pack.mark ?? pack.training, mark: pack.mark, rest: .init(pack.targets.rest),
             train: .init(pack.targets.train), eaten: .init(pack.eaten))
     }
 }
