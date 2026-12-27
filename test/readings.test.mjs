@@ -489,6 +489,17 @@ test('burn names the program day and adds the kcal of another app\'s workout in 
   assert.equal(moved(app, nothingMoved(k, 'burn')), 'What moved it Nothing stands out.');
 });
 
+test('burn names the program day for sets ticked in a workout another app recorded', async () => {
+  const { app, k } = await openBody();
+  const time = (h, m) => app.run(`parseD('${k}').setHours(${h},${m})`);
+  const lift = { name: 'Strength training', load: 9.8, sets: 18, start: time(12, 10), end: time(13, 10) };
+  await addProgramTo(app);
+  app.run(`{const b=S.training.blocks['made-up-a'],id=Object.keys(b.program.exercises)[0];b.sets.push({block:'made-up-a',cycle:0,day:0,slot:0,set:0,exercise:id,name:'x',weight:20,reps:9,done:true,date:'${k}',at:${lift.start + 6e4}})}`);
+  await openReading(app, 'burn', bodyDay(k, { workouts: [lift] }));
+  moved(app, bodyMoved(k, 'burn'));
+  assert.ok(movedCard(app).includes(`${firstDay(app)} was in these hours.`));
+});
+
 test('on Sleep the bedtime is a fact about the score, and only the meal is a pattern', async () => {
   const { app, k, phone } = await openSleep();
   assert.equal(phone.moves.at(-1), `sleep ${k}`);
