@@ -67,7 +67,7 @@ function seed(){
     {id:uid(),name:'Chicken and rice',items:[{foodId:id('Chicken'),g:227},{foodId:id('Brown rice'),g:225}]},
     {id:uid(),name:'Beef and pasta',items:[{foodId:id('Ground beef'),g:227},{foodId:id('Pasta'),g:225}]}
   ];
-  return {v:DATA_VERSION,foods,meals,days:[],meta:{lastBackup:0,snooze:''},log:{},weights:{},weightBy:{},weightTyped:{},health:{},body:{},workouts:{},goalDays:{},
+  return {v:DATA_VERSION,foods,meals,days:[],meta:{lastBackup:0,snooze:''},log:{},weights:{},weightBy:{},weightTyped:{},health:{},body:{},workouts:{},goalDays:{},targetHistory:{},
     targets:{kcal:2600,p:190,c:290,f:75,mode:'g',pp:30,pc:45,pf:25,goal:'custom',goalKg:0},
     profile:{sex:'m',age:35,heightCm:178,activity:1.55},
     settings:{unit:'lb',usdaKey:'',branded:false}};
@@ -129,7 +129,7 @@ function load(){
 function normalize(S){ // fill in what older or imported data does not have
   const d=seed();
   for(const k of ['targets','profile','settings','meta'])S[k]=Object.assign({},d[k],S[k]||{});
-  for(const k of ['log','weights','weightBy','weightTyped','health','body','workouts','goalDays'])S[k]=S[k]||{};
+  for(const k of ['log','weights','weightBy','weightTyped','health','body','workouts','goalDays','targetHistory'])S[k]=S[k]||{};
   S.meals=S.meals||[];S.days=S.days||[];
   delete S.settings.loadLook; // the pick of the Load look, which is gone: known or not, it stops nothing
   if(S.training)for(const[id,b]of Object.entries(S.training.blocks||(S.training.blocks={})))S.training.blocks[id]={...newLogs(),...b};
@@ -151,6 +151,7 @@ function save(){
   try{
     if(unopened)throw new Error('not opened'); // what is on screen is not the data
     if(bad&&!bad.k&&!(bad.k=keepAside(bad.text)))throw new Error('no copy yet'); // never write over the only copy
+    keepTargets();
     store().setItem(LS,JSON.stringify(S));save.ok=true;
   }catch(e){save.ok=false}
   showBar();
@@ -203,7 +204,25 @@ const tickedOn=k=>Object.values(blocks()).some(b=>b.sets.concat(b.unfit||[]).som
 const isTraining=k=>{const m=S.log[k]&&S.log[k].train;return m===undefined?tickedOn(k):m};
 const trainKcal=()=>S.targets.trainKcal||S.targets.kcal;
 const trainCarbs=()=>{const T=S.targets,k=trainKcal();return k===T.kcal?T.c:Math.max(0,r0((k-T.p*4-T.f*9)/4))};
-const targetsOn=k=>{const T=S.targets;return T.trainOn&&isTraining(k)?{...T,kcal:trainKcal(),c:trainCarbs()}:T}; // the targets of day k
+/* the targets each day had (S.targetHistory), so a day that is over is judged by its own. An entry is made only when a
+   day's targets differ from those of the entry before it, and holds until the next one. save() keeps today's: every
+   change of targets goes through it, so they were the same on the days between. `train` is there while training days
+   have their own. A day before the first entry has none, and goes by the targets of now */
+const entryDay=k=>{let at='';for(const d in S.targetHistory)if(d<=k&&d>at)at=d;return at}; // the entry that holds on day k
+function keepTargets(){
+  const T=S.targets,k=today(),H=S.targetHistory,now={kcal:T.kcal,p:T.p,c:T.c,f:T.f};
+  if(T.trainOn)now.train={kcal:trainKcal(),c:trainCarbs()};
+  delete H[k];delete H[addDays(k,1)]; // tomorrow's is there after a flight west, and would outlast a change made now
+  if(JSON.stringify(H[entryDay(k)])!==JSON.stringify(now))H[k]=now;
+}
+/* the targets of day k: a past day's as kept, else those of now. Training or rest is read from the day as it is now, so
+   a set or a mark that arrives later still counts */
+function targetsOn(k){
+  const T=S.targets,kept=k<today()?S.targetHistory[entryDay(k)]:null;
+  if(!kept)return T.trainOn&&isTraining(k)?{...T,kcal:trainKcal(),c:trainCarbs()}:T;
+  const{train,...rest}=kept;
+  return {...T,...rest,trainOn:!!train,...(train&&isTraining(k)?train:{})};
+}
 const trainSays=()=>S.targets.trainOn&&trainKcal()!==S.targets.kcal; // whether a line about the daily target names both
 /* week so far for the week holding k: complete days, open past days, today in progress */
 const isComplete=k=>!!(S.log[k]&&S.log[k].complete&&entries(k).length);
