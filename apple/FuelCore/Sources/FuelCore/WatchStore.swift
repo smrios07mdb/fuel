@@ -9,6 +9,8 @@ public final class WatchStore {
 
     /// A confirmed entry stays this long, so today's numbers can still take it back after an Undo.
     static let keepConfirmed: Int64 = 2 * 86_400_000
+    /// Ticks of one workout this close belong together: `SAME_WORKOUT` in `index.html`.
+    static let sameWorkout: Int64 = 4 * 3_600_000
 
     struct Stored: Codable {
         var entry: Entry
@@ -136,7 +138,7 @@ public final class WatchStore {
     public func targets(on day: String) -> Pack.Macros? {
         guard let pack else { return nil }
         let today = pack.day == day
-        let training = (today ? pack.mark : nil) ?? ((today && pack.training) || !setsDone(on: day).isEmpty)
+        let training = (today ? pack.mark : nil) ?? ((today && pack.training) || trained(on: day))
         return training ? pack.targets.train : pack.targets.rest
     }
 
@@ -181,18 +183,43 @@ public final class WatchStore {
 
     // MARK: The workout
 
+    /// True when a set that waits here counts on `day`. The phone dates a set by its workout, not by the tick
+    /// (`tickSet` in `index.html`): the date of the last tick of that workout up to 4 hours before it, else the entry's
+    /// own `day`. A change to that rule is made in both.
+    private func trained(on day: String) -> Bool {
+        let undone = undone
+        let added = Set(pack?.added ?? [])
+        /// The ticks that stand, by set.
+        var ticks: [Entry.Key: (at: Int64, day: String, waits: Bool)] = [:]
+        // Also the confirmed sets: a workout can begin before the iPhone is gone. One it no longer lists is not there.
+        for item in stored.sorted(by: { $0.entry.at < $1.entry.at }) {
+            let entry = item.entry
+            guard entry.kind == .set || entry.kind == .unset, let key = entry.key, undone[entry.id] == nil,
+                !item.confirmed || added.contains(entry.id)
+            else { continue }
+            ticks[key] = nil
+            guard entry.kind == .set else { continue }
+            let last = ticks.filter {
+                $0.key.block == key.block && $0.key.cycle == key.cycle && $0.key.day == key.day
+            }.values.max { $0.at < $1.at }
+            let joined = last.flatMap { entry.at - $0.at <= Self.sameWorkout ? $0.day : nil }
+            ticks[key] = (entry.at, joined ?? entry.day, !item.confirmed)
+        }
+        return ticks.values.contains { $0.waits && $0.day == day }
+    }
+
     /// The sets ticked here that the pack does not hold, after unticks and undos.
-    func setsDone(on day: String? = nil) -> [Entry.Key: Bool] {
+    func setsDone() -> [Entry.Key: Bool] {
         let undone = undone
         var sets: [Entry.Key: Bool] = [:]
         for entry in takenBack where entry.kind == .set {
             if let key = entry.key { sets[key] = false }
         }
         for entry in waiting where entry.kind == .set || entry.kind == .unset {
-            guard let key = entry.key, undone[entry.id] == nil, day == nil || entry.day == day else { continue }
+            guard let key = entry.key, undone[entry.id] == nil else { continue }
             sets[key] = entry.kind == .set
         }
-        return day == nil ? sets : sets.filter(\.value)
+        return sets
     }
 
     /// The sets done in one exercise of a pack's workout, counting the ones ticked here.
