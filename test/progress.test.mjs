@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bodyHalf, bodyMonth } from './browser/made-up-body.mjs';
-import { read, openApp, aSet, withTwoBlocks, setClock, shown, freshBlockA, made } from './helpers.mjs';
+import { read, openApp, aSet, withTwoBlocks, setClock, shown, freshBlockA, made, burnApp, range } from './helpers.mjs';
 
 test('an empty past week leads to a day in that week, not to today', async () => {
   const app = openApp();
@@ -348,4 +348,13 @@ test('the ATP line is the last four weeks of the 6-month view against the four b
   await app.tap('pgBack');
   assert.match(app.screen(), /<h1>Progress<\/h1>/);
   assert.equal(app.run('ui.span'), null);
+});
+
+test('the week’s average burn and pace leave out a short watch day, as the daily burn does', () => {
+  const app = burnApp({ watch: range(0, 27), hours: 14 }), start = app.run('monday(addDays(today(),-7))');
+  app.run(`S.health[addDays('${start}',2)]={active:700,resting:0,watchHours:3};ui.week='${start}'`);
+  // the other six days: 3,000 × 0.9 burned and 2,700 eaten, so no change is implied
+  assert.deepEqual(app.json(`(s=>[s.burn,s.burnDays,Math.round(s.expKg*1000),s.bothN])(weekStats('${start}'))`), [2700, 6, 0, 6]);
+  assert.match(app.run(`weekText('${start}')`), /\nBurn: avg 2,700 kcal\/day over 6 days, /);
+  assert.match(app.run('pWeek()'), /From intake − burn.{0,80}· 6 days/);
 });

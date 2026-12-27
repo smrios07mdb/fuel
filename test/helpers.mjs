@@ -349,3 +349,19 @@ export const typeWarm = (app, i, field, value) => app.fire('input', { id: '', va
 export const LB = n => Math.round(n * 0.45359237 * 1000) / 1000;
 // the warm-ups of the first exercise as the watch gets them, in lb
 export const warmPack = (app, day = 0) => app.json(`makePack().program.days[${day}].exercises[0].warmups.map(w=>[w.weight==null?null:r2(w.weight/KG_PER_LB),w.reps,w.done])`);
+
+// The daily burn (tdee). 28 made-up days: food marked complete, a steady weight and, on the days `watch` names, a burn of
+// 3,000 kcal. 2,700 eaten at a steady weight makes the correction 0.9. `hours` stores the hours the watch was worn.
+export function burnApp({ watch, ate = 2700, eaten = 28, weigh = true, hours }) {
+  const app = openApp(memoryStorage(), memoryDb());
+  app.run(`for(let n=0;n<28;n++){const k=addDays(today(),-n);
+    if(n<${eaten})S.log[k]={complete:true,entries:[{id:'e'+n,slot:'Lunch',name:'Test stew',g:300,kcal:${ate},p:100,c:200,f:80}]};
+    if(${weigh})S.weights[k]=80;
+    if(${JSON.stringify(watch)}.includes(n))S.health[k]={active:1000,resting:2000${hours ? `,watchHours:${hours}` : ''}};}
+    save()`);
+  app.short = (n, h, kcal = 700) => app.run(`S.health[addDays(today(),-${n})]={active:${kcal},resting:0,watchHours:${h}}`);
+  app.burn = () => Math.round(app.run('tdee().best'));
+  app.energy = () => app.run('pEnergy()');
+  return app;
+}
+export const range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);

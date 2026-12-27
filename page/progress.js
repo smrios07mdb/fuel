@@ -450,7 +450,7 @@ function weekTraining(start){
 function weekStats(start){
   const td=tdee(),f=td.calibrated?td.factor:1,all=[];for(let i=0;i<7;i++)all.push(addDays(start,i));
   const days=all.filter(k=>k<=today()),end=days[days.length-1];
-  const logged=days.filter(k=>entries(k).length),comp=days.filter(isComplete),both=comp.filter(k=>healthTotal(k)>0),hd=days.filter(k=>healthTotal(k)>0);
+  const logged=days.filter(k=>entries(k).length),comp=days.filter(isComplete),both=comp.filter(countsBurn),hd=days.filter(countsBurn);
   const a=avgW(end),b=avgW(addDays(start,-1)),g=GOALS.find(x=>x[0]===S.targets.goal);
   const aims=comp.map(k=>targetsOn(k).kcal); // what the complete days aimed at, to set beside what was eaten
   const weighed=ks=>ks.map(k=>S.weights[k]).filter(w=>w!=null),mine=weighed(days),prior=weighed(all.map(k=>addDays(k,-7)));
