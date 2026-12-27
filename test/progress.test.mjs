@@ -576,3 +576,45 @@ test('with cycleDays the planned workouts are one week’s share of the cycle', 
     assert.match(app.run(`weekText('2030-01-07')`), new RegExp(`\\nTraining: 1 workout of ${planned} planned `));
   }
 });
+
+// Workout length, after a flight. The sets hold the date; the start and end are moments, which each zone dates its own way.
+const inZone = async (zone, body) => {
+  const was = process.env.TZ;
+  try {
+    process.env.TZ = zone;
+    return await body();
+  } finally {
+    if (was === undefined) delete process.env.TZ; else process.env.TZ = was;
+  }
+};
+// One ticked set and the times of its workout: 40 made-up minutes from `start`, written with the offset of where it was done.
+const workoutOf = (app, date, start, { day = 0 } = {}) => {
+  liftedOn(app, date, 100, { day });
+  const from = Date.parse(start);
+  app.run(`S.training.blocks['made-up-a'].times['0|${day}'] = { start: ${from}, end: ${from + 40 * 6e4} }; save()`);
+};
+const lengthDates = app => app.json(`trLengths(S.training.blocks['made-up-a']).map(x=>x.date)`);
+
+test('after a flight east or west, Workout length keeps the date the workout was done on', async () => {
+  const app = await inZone('America/Bogota', () => {
+    const app = progressPhone();
+    workoutOf(app, '2030-12-31', '2030-12-31T20:00:00-05:00'); // 8 PM, January 1 in Madrid
+    workoutOf(app, '2031-01-01', '2031-01-01T00:30:00-05:00', { day: 1 }); // 12:30 AM, December 31 in Los Angeles
+    return app;
+  });
+  for (const zone of ['America/Bogota', 'Europe/Madrid', 'America/Los_Angeles']) await inZone(zone, async () => {
+    assert.deepEqual(lengthDates(app), ['2030-12-31', '2031-01-01'], zone);
+    assert.match(shown(await onProgress(app)), /Kitchen day Dec 31 40 min .*Hallway day Jan 1 40 min/, zone);
+  });
+});
+
+test('Workout length dates a workout by its earliest ticked set, and by its start when no set has a date', async () => {
+  await inZone('America/Bogota', () => {
+    const app = progressPhone();
+    // begun before midnight, one set more after it
+    workoutOf(app, '2030-01-09', '2030-01-08T23:40:00-05:00');
+    liftedOn(app, '2030-01-08', 100);
+    workoutOf(app, null, '2030-01-10T18:00:00-05:00', { day: 1 });
+    assert.deepEqual(lengthDates(app), ['2030-01-08', '2030-01-10']);
+  });
+});
