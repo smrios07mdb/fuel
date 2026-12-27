@@ -42,7 +42,8 @@ function aimsOn(k){
 function weekText(start){
   const s=weekStats(start),td=s.td,u=wUnit(),dp=u==='lb'?1:2,f=td.calibrated?td.factor:1;
   const pace=kg=>kg===null?'n/a':signed(toDisp(kg),dp)+' '+u+'/wk',pl=(n,w)=>n+' '+w+(n===1?'':'s');
-  const a=avgW(s.end),b=avgW(addDays(start,-1)),gi=goalInfo(),L=[];
+  // this week's average is the one "to go" is measured from, a past week's the one at its end
+  const a=s.end===today()?lastAvg():avgW(s.end),b=avgW(addDays(start,-1)),gi=goalInfo(),L=[];
   const held=holding()&&s.end>=gi.reached.day?', holding at Maintain since '+shortDate(gi.reached.day):''; // not for a week before it
   const W=aimKnown(s.last)?aimsOn(s.last):null; // the week's own targets
   L.push('mTOR week summary: '+longDate(start)+' to '+longDate(s.all[6])+' ('+s.days.length+' of 7 days elapsed)');
@@ -477,8 +478,9 @@ function pTraining(){
 const signed=(n,dp)=>{const v=+n.toFixed(dp);return (v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(dp)};
 const signedK=n=>(r0(n)>0?'+':r0(n)<0?'−':'')+fmt(Math.abs(n));
 function avgW(k){const v=[];for(let i=0;i<7;i++){const w=S.weights[addDays(k,-i)];if(w!=null)v.push(w)}return v.length>=2?mean(v):null}
-/* the average the Weight page shows: of the 7 days up to the last weigh-in, not up to today. null with no weigh-in */
-function lastAvg(){const lw=latestWeight();return lw?avgOf(k=>S.weights[k],lw.k):null}
+/* the average the Weight page shows: of the 7 days up to the last weigh-in, not up to today. null with no weigh-in.
+   A stored date that no calendar has, such as Nov 40, finds nothing in those days: that weigh-in alone then */
+function lastAvg(){const lw=latestWeight();return lw?avgOf(k=>S.weights[k],lw.k)??lw.kg:null}
 /* how many days before k the weigh-ins of its 7 days were taken, on average */
 const avgAge=k=>mean([0,1,2,3,4,5,6].filter(i=>S.weights[addDays(k,-i)]!=null));
 /* every workout with a ticked set, by the day it began: a workout is one day of a program, and all its ticked sets

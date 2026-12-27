@@ -234,8 +234,12 @@ test('"To go" and the goal date use the average shown, also days after the last 
     assert.match(screen, /7-day average · last Jan 10 180\.9 lb/, day);
     assert.match(screen, /To go −8\.9 lb/, day);
     assert.equal(app.run('goalInfo().planEta.days'), Math.ceil(app.run('(S.targets.goalKg - lastAvg()) / goalInfo().plan')), day);
-    assert.ok(app.run(`weekText(monday(today())).includes(', −8.9 lb to go ')`), day);
+    const week = app.run('weekText(monday(today()))');
+    assert.match(week, /Weight: 7-day avg 180\.9 lb/, day);
+    assert.match(week, /Goal weight: 172 lb, −8\.9 lb to go /, day);
   }
+  // a past week keeps the average at its own end
+  assert.match(app.run('weekText(addDays(monday(today()), -7))'), /Weight: 7-day avg 179\.7 lb/);
 });
 
 // A stored date is only checked for its shape, so one no calendar has can be there. 7 days before it rolls past it.
@@ -257,6 +261,7 @@ test('an impossible date as the last weigh-in still draws the Weight page, with 
     const app = weighedOn(keys), bad = keys.at(-1);
     await drawsWithARowFor(app, bad);
     sameAsSearching(app);
+    assert.equal(app.run('goalInfo().cur'), app.run(`S.weights['${bad}']`), 'to go is from that weigh-in');
   }
 });
 
