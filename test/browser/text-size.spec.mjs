@@ -37,6 +37,15 @@ const clashes = (page, root) => page.evaluate(root => {
   // A font's own box is taller than the letters and than a tight title's line. One em in its middle is what shows
   const em = (r, size) => { const cut = Math.max(0, r.height - size) / 2; return { left: r.left, right: r.right, width: r.width, top: r.top + cut, bottom: r.bottom - cut }; };
   const all = [box, ...box.querySelectorAll('*')];
+  // no text and no field is smaller than at the usual setting, also one that keeps its size. The page as it is there
+  // is made for one reading of the sizes, and put back before anything else runs
+  const sized = all.filter(el => seen(el) && (el.matches('input,textarea,select') || [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())));
+  const sizes = () => sized.map(el => parseFloat(getComputedStyle(el).fontSize));
+  const now = sizes(), html = document.documentElement, was = [html.className, html.style.cssText];
+  html.classList.remove('grown');
+  html.style.setProperty('--grow', 1);
+  sizes().forEach((usual, i) => { if (now[i] < usual - 0.05) out.push(`${name(sized[i])} is ${now[i]}px, under its usual ${usual}px`); });
+  [html.className, html.style.cssText] = was;
   for (const el of all) {
     if (!seen(el) || el.closest('.sr,option,.tip')) continue;
     const s = getComputedStyle(el), r = el.getBoundingClientRect(), svg = el instanceof SVGElement;
@@ -52,7 +61,7 @@ const clashes = (page, root) => page.evaluate(root => {
     }
     if (!words.length) continue;
     // every text grows. What does not: the rest timer's buttons, a number inside a drawing, and the wordmark's letters
-    if (!el.closest('svg.tor,svg.bit,.rbtns,.mark') && !(innerWidth < 360 && el.closest('.chart svg,.trin,.set,.dishes'))) {
+    if (!el.closest('svg.tor,svg.bit,.rbtns,.mark') && !(innerWidth < 360 && el.closest('.chart svg,.set,.dishes'))) {
       const size = parseFloat(s.fontSize);
       if (![12, 14, 16, 20, 28, 40].some(six => Math.abs(size - six * grow) < 0.05)) out.push(`${name(el)} did not grow: ${size}px`);
     }
@@ -373,7 +382,7 @@ for (const [width, height] of [[390, 844], [375, 812], [320, 693]]) {
       await look(page, 'Train, the program guide');
       await shut(page);
       await openSet(page, 'Wobble press', 2);
-      await page.getByLabel('Weight in lb, Wobble press set 2', { exact: true }).fill('142.5');
+      await page.getByLabel('Weight in lb, Wobble press set 2', { exact: true }).fill('101.25');
       await page.getByLabel('Reps, Wobble press set 2', { exact: true }).fill('12');
       await tickSet(page, 'Wobble press', 2);
       await expect(page.locator('#rest')).toBeVisible();

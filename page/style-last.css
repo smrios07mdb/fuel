@@ -295,10 +295,14 @@ body,#sheet.paper{background-image:radial-gradient(var(--graph-dot) 1.2px,transp
   .grown .rbtns{display:grid;grid-template-columns:1fr 1fr}
   .grown .grid4{grid-template-columns:repeat(2,minmax(0,1fr))}
   .grown .grid2{grid-template-columns:minmax(0,1fr)}
-  /* fields that hold a weight keep their size, so that all of the number shows */
-  .grown .trin .u{font-size:14px}
-  .grown .trin input{font-size:24px}
-  .grown .trwu .trin input{font-size:16px}
+  /* a weight's and reps' units go under their fields, which leaves the fields room for their numbers */
+  .grown .trin{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);row-gap:2px;justify-items:center}
+  .grown .trin input{width:100%}
+  .grown .trin>:nth-child(1){grid-area:1/1}
+  .grown .trin>:nth-child(2){grid-area:2/1}
+  .grown .trin>:nth-child(3){grid-area:1/2}
+  .grown .trin>:nth-child(4){grid-area:1/3}
+  .grown .trin>:nth-child(5){grid-area:2/3}
   .grown .row>.main>.mol{width:28px;height:28px}
   .grown .sethead,.grown .set{gap:6px}
   .grown .focus .inp{font-size:20px;padding:0 6px}
