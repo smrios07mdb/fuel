@@ -193,11 +193,12 @@ Use the first row that fits.
 | Apple Health is not connected | "Connect Apple Health." | "Today reads your sleep and heart readings from it." | Connect Apple Health | two empty circles and the dashed Tor, no health cells. A planned workout still opens from My day |
 | The day could not be worked out | "Today could not be worked out." | "Unlock the phone, then try again." | Try again | all empty |
 | The readings are read again after an update of the app | above the cell: "Updating your readings after the update. Keep mTOR open." The cell shows the last scores | above the cell: "These are your last scores, from today at 7:10 AM." | none for the update | the last scores. With none to show there is only the first line. With no ATP among them the message is "No ATP yet." |
+| Today has no readings, and the app has not read it from Apple Health yet | "Still reading Apple Health." | "It is quicker while mTOR is open." | Start workout, if one is planned | all empty |
 | No readings yet today | "No readings yet." | "Wear your watch to bed and through the day." | Start workout, if one is planned | all empty |
 | Fewer than 7 nights of readings | "Learning your usual." | "ATP needs 7 nights. 3 are in." | Start workout, if one is planned | ATP is empty. The rest show what was read |
 | Last night is missing, or cannot give a ATP | "No ATP today." | why: no sleep recorded, or too few heart rate variability readings, or none | Start workout, if one is planned | ATP is empty, and Sleep too with no sleep recorded. The rest show what was read |
 
-Tor is the dashed one in all of them. The last three keep their words all day, also once the workout is done, when the button can be Open Foods. A past day with no score says "No ATP that day." and why.
+Tor is the dashed one in all of them. The last three keep their words all day, also once the workout is done, when the button can be Open Foods. A past day with no score says "No ATP that day." and why. A past day with no readings that the app has not read yet says "No readings for this day yet. mTOR is still reading Apple Health."
 
 ### The cells
 

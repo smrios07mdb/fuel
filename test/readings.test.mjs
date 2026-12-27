@@ -951,3 +951,26 @@ test('a planned workout not done yet still opens Train', async () => {
   app.context.window.fuelBody(JSON.stringify(bodyDay(k, onlyWalk(k))));
   assert.match(app.screen(), /data-a="openWorkout"[^>]*>[\s\S]*?Not done yet/);
 });
+
+test('with too few heart rate variability readings, its page says how many there are and how many it takes', async () => {
+  const { app, k } = await openBody();
+  const few = { ready: undefined, band: undefined, why: 'fewHRV', hrvReadings: 12, hrvNeeded: 20 };
+  const said = await openReading(app, 'hrv', without(k, 'hrv', few));
+  assert.match(said, /–– Last night has 12 heart rate variability readings, and it takes 20\. Your usual/);
+  assert.doesNotMatch(said, /Apple Health has none|No heart rate variability|Wear your watch/);
+  await app.tap('cardClose');
+  // the reason is about heart rate variability alone: another reading with no number says what it did
+  assert.match(await openReading(app, 'resting', without(k, 'resting', few)), /No resting heart rate last night\. Apple Health has none for last night\..*What you can do Wear your watch tonight\./);
+  await app.tap('cardClose');
+  await app.tap('bodyStep', { n: -1 });
+  const past = await openReading(app, 'hrv', without(app.run('addDays(today(),-1)'), 'hrv', few));
+  assert.match(past, /–– That night has 12 heart rate variability readings, and it takes 20\./);
+});
+
+test('a past day\'s Sleep on time page calls its night that night', async () => {
+  const { app } = await openBody();
+  await app.tap('bodyStep', { n: -1 });
+  const said = await openReading(app, 'onTime', bodyDay(app.run('addDays(today(),-1)')));
+  assert.match(said, /Each dot is one night\. That night 78%, 3 below usual/);
+  assert.doesNotMatch(said, /Last night/);
+});
