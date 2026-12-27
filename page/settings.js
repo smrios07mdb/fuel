@@ -146,6 +146,8 @@ function okData(j){
     &&opt(j.weights,o=>dated(o,w=>isNum(w)&&w>0))
     &&opt(j.health,o=>dated(o,h=>isObj(h)&&opt(h.active,isNum)&&opt(h.resting,isNum)&&opt(h.watchHours,isNum)))
     &&opt(j.weightBy,o=>dated(o,x=>x==='deleted'||isNum(x)))
+    &&opt(j.goalDays,o=>dated(o,isStr))
+    &&opt(j.usedCorrection,c=>isObj(c)&&isDay(c.day)&&(c.factor===null||isNum(c.factor)))
     &&opt(j.weightTyped,o=>dated(o,x=>x===true))
     &&opt(j.body,o=>dated(o,b=>isObj(b)&&opt(b.fat,isNum)&&opt(b.lean,isNum)))
     &&opt(j.workouts,o=>dated(o,a=>list(a,w=>isObj(w)&&isStr(w.name)&&isNum(w.min)&&opt(w.kcal,isNum))))&&opt(j.healthRead,h=>isObj(h)&&isNum(h.at)&&opt(h.first,f=>isObj(f)&&isNum(f.kept)&&list(f.week,r=>isObj(r)&&isDay(r.k)&&isNum(r.before)&&isNum(r.after))))
@@ -351,7 +353,7 @@ const programFields=fieldsOf('format version block name mark unit exercises rule
   history:valuesOf(fieldsOf('label sets',{sets:eachOf(fieldsOf('load reps'))})),
   volume:fieldsOf('cycleDays target low high muscles')});
 function backupData(){
-  const d=seed(),out={format:BACKUP_FORMAT,version:BACKUP_VERSION,app:'mTOR',...only(S,[...Object.keys(d),'synced','weighed'])};
+  const d=seed(),out={format:BACKUP_FORMAT,version:BACKUP_VERSION,app:'mTOR',...only(S,[...Object.keys(d),'usedCorrection','synced','weighed'])};
   for(const k of ['meta','profile'])out[k]=only(S[k],Object.keys(d[k]));
   out.settings=only(S.settings,Object.keys(d.settings));
   out.targets=only(S.targets,[...Object.keys(d.targets),...TRAIN_TARGETS]);
@@ -554,12 +556,13 @@ function fillBlock(old,add){
 }
 /* what an mTOR backup brings: food and weight, with its daily targets. The profile, the settings and the backup date
    stay this phone's own. Only fields mTOR knows are taken from the targets */
-const FOOD_PARTS=['foods','meals','days','log','weights','weightBy','weightTyped','health','body'];
+const FOOD_PARTS=['foods','meals','days','log','weights','weightBy','weightTyped','health','body','goalDays'];
 /* the training day targets are not in seed(): a backup from before them has none, and this phone's then stay */
 const TRAIN_TARGETS=['trainOn','trainKcal'];
 function foodOf(data){
   const d=seed().targets,out={targets:Object.fromEntries(Object.entries(data.targets).filter(([f])=>hasKey(d,f)||TRAIN_TARGETS.includes(f)))};
   for(const k of FOOD_PARTS)out[k]=data[k];
+  out.usedCorrection=data.usedCorrection; // the backup's, or none. Not a part: it alone is no change to warn of
   out.healthRead=undefined; // its burn may be Shortcut sums: the next read of Apple Health covers every day again
   return out;
 }
@@ -681,14 +684,22 @@ function vBring(){
 
 /* ---------- goals and targets ---------- */
 const GOALS=[['lose','Lose',-500],['maintain','Maintain',0],['bulk','Bulk',500],['custom','Custom',null]];
+/* the days the goal changed, each with the goal before it. The watch correction waits after one (correction).
+   A goal put back on the day it changed counts as no change */
+function setGoal(g){
+  const T=S.targets,t=today(),was=T.goal||'custom';if(g===was)return;
+  if(S.goalDays[t]===g)delete S.goalDays[t];else if(!S.goalDays[t])S.goalDays[t]=was;
+  T.goal=g;
+}
 function setKcal(k){ // keeps protein and fat grams, carbs absorb the change
   const T=S.targets;k=Math.round(k/10)*10;if(k===T.kcal)return false;
   if(T.mode==='pct'){T.kcal=k;applyPct();return true}
   T.c=Math.max(0,r0((k-T.p*4-T.f*9)/4));T.kcal=k;return true;
 }
 function syncGoal(){
-  const T=S.targets,g=GOALS.find(x=>x[0]===T.goal);if(!g||g[2]===null)return;
-  const td=tdee();if(!td.best)return;
+  const T=S.targets,g=GOALS.find(x=>x[0]===T.goal),td=tdee();
+  keepFactor(td); // with Custom too: Energy shows the correction. It is saved with the next change
+  if(!g||g[2]===null||!td.best)return;
   const was=T.kcal;
   if(setKcal(td.best+g[2])){if(T.trainKcal)T.trainKcal+=T.kcal-was;save()}
 }
@@ -918,7 +929,7 @@ async function openSnaps(){
 /* ---------- actions ---------- */
 Object.assign(A,{
   snooze(){undoable('Backup reminder hidden today',()=>S.meta.snooze=today())},
-  goal(d){const T=S.targets;T.goal=d.g;save();render()},
+  goal(d){setGoal(d.g);save();render()},
   trainOn(){S.targets.trainOn=!S.targets.trainOn;save();render()},
   tmode(d){
     const T=S.targets;if(T.mode===d.m)return;

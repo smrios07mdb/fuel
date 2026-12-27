@@ -337,7 +337,7 @@ document.addEventListener('change',ev=>{
     if(!/\d/.test(t.value)||n<low||n>high){t.value=S[a][b];return toast(`Enter ${name} from ${fmt(low)} to ${fmt(high)}${unit}.`)}
   }
   S[a][b]=t.dataset.bool?t.value==='1':t.dataset.str?t.value.trim():num(t.value);save();
-  if(a==='targets'&&b==='kcal'&&S.targets.goal!=='custom'){S.targets.goal='custom';if(S.targets.mode==='pct')applyPct();save();render();return}
+  if(a==='targets'&&b==='kcal'&&S.targets.goal!=='custom'){setGoal('custom');if(S.targets.mode==='pct')applyPct();save();render();return}
   if(a==='targets'){const T=S.targets;
     if(T.mode==='pct'){applyPct();save()}
     else if((b==='p'||b==='f')&&T.goal!=='custom'){ // with a goal, carbs make up the rest
