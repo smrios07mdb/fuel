@@ -26,6 +26,25 @@ export function retriedOnce(command, before) {
   }
 }
 
+/** Whether Xcode's log of a failed test says nothing about the app. A check that fails, and an app that closes, leave a
+ *  line with "error:". There is none when the test's own program, the runner, ended before the test did. */
+export const noVerdict = (log) => log.includes('** TEST EXECUTE FAILED **') && !/error:/.test(log);
+
+/** Runs `attempt`, given 1. Only when it fails with no verdict (`error.log`) and `crashed` finds no crash of the app, it
+ *  runs once more, given 2, after `warn`. Every other failure, and any second one, is thrown. */
+export async function judged(attempt, crashed, warn) {
+  try {
+    return await attempt(1);
+  } catch (error) {
+    if (!noVerdict(error.log ?? '') || await crashed()) throw error;
+    warn(error);
+  }
+  return attempt(2);
+}
+
+/** Why the tests failed, from what `xcresulttool get test-results summary` prints. The log does not always say. */
+export const failures = (summary) => (JSON.parse(summary).testFailures ?? []).map((f) => `${f.testIdentifierString}: ${f.failureText}`);
+
 /** An older Package.swift with the tool that makes the data, for a version from before that tool. */
 export function withTool(manifest) {
   if (manifest.includes('"fuel-made-up"')) return manifest;

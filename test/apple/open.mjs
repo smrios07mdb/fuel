@@ -18,7 +18,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { DAYS, madeUpYear, packFrom } from './made-up-year.mjs';
-import { crashLines, keep, keptOf, lost, retriedOnce, run as limited, withTool } from './open-parts.mjs';
+import { crashLines, failures, judged, keep, keptOf, lost, retriedOnce, run as limited, withTool } from './open-parts.mjs';
 
 const PHONE_APP = 'io.github.smrios07mdb.fuel';
 const GROUP = `group.${PHONE_APP}`;
@@ -77,8 +77,9 @@ async function logged(log, command, args, env = {}, stop = () => false) {
     child.on('error', failed).on('close', (status, signal) => { clearInterval(look); done(signal ? why : status); });
   });
   if (code === 0) return;
-  const lines = readFileSync(path, 'utf8').trimEnd().split('\n'), errors = lines.filter((line) => /error:/.test(line));
-  throw new Error(`${log} ${Number.isInteger(code) ? 'failed' : code}, see ${path}\n${(errors.length ? errors.slice(0, 8) : lines.slice(-8)).join('\n')}`);
+  const text = readFileSync(path, 'utf8'), lines = text.trimEnd().split('\n'), errors = lines.filter((line) => /error:/.test(line));
+  const error = new Error(`${log} ${Number.isInteger(code) ? 'failed' : code}, see ${path}\n${(errors.length ? errors.slice(0, 8) : lines.slice(-8)).join('\n')}`);
+  throw Object.assign(error, { log: text });
 }
 
 // Building
@@ -221,20 +222,43 @@ function wait(id) {
 }
 
 /** Opens the installed version with the UI test, which waits for these scores and half a minute. A crash ends it: the
- *  test itself can then take very long to give up. */
+ *  test itself can then take very long to give up. On GitHub's Mac the test's own program once ended before the test did,
+ *  which says nothing about the app. Only then the app is opened once more, for the whole test. */
 async function open(version, scores) {
   const since = Date.now();
-  await logged(`open-${version}`, 'xcodebuild', ['-project', join(WORK, 'steps/PhoneOff.xcodeproj'), '-scheme', kind.steps,
-    '-destination', `id=${device}`, '-derivedDataPath', join(WORK, 'build-steps'), 'test-without-building',
-    `-only-testing:${kind.steps}/${kind.test}/testOpen`, '-collect-test-diagnostics', 'never'],
-  { TEST_RUNNER_SLEEP: scores.sleep, TEST_RUNNER_ATP: scores.atp, TEST_RUNNER_LOAD: scores.load }, () => newReports(since).length > 0);
+  const attempt = async (number) => {
+    const from = Date.now(), log = number === 1 ? `open-${version}` : `open-${version}-again`, result = join(WORK, `${log}.xcresult`);
+    try {
+      await logged(log, 'xcodebuild', ['-project', join(WORK, 'steps/PhoneOff.xcodeproj'), '-scheme', kind.steps,
+        '-destination', `id=${device}`, '-derivedDataPath', join(WORK, 'build-steps'), '-resultBundlePath', result, 'test-without-building',
+        `-only-testing:${kind.steps}/${kind.test}/testOpen`, '-collect-test-diagnostics', 'never'],
+      { TEST_RUNNER_SLEEP: scores.sleep, TEST_RUNNER_ATP: scores.atp, TEST_RUNNER_LOAD: scores.load }, () => newReports(since).length > 0);
+    } catch (error) {
+      explain(result, from);
+      throw error;
+    }
+  };
+  await judged(attempt, async () => (await crashes(since, 60)).length > 0, (error) => {
+    console.log(`::warning::The test's own program ended before the test did, so the ${name} app is opened once more. ${error.message.split('\n')[0]}`);
+    close();
+  });
   close();
+}
+
+/** Prints why a test failed: Xcode's own words, and the crash report of the test's program. Never fails itself. */
+function explain(result, since) {
+  try {
+    for (const why of failures(run('xcrun', 'xcresulttool', 'get', 'test-results', 'summary', '--path', result))) console.log(why);
+  } catch (error) { console.log(`Xcode kept no reason. ${error.message.split('\n')[0]}`); }
+  try {
+    for (const report of newReports(since, `${kind.steps}-Runner`)) console.log(crashLines(basename(report), readFileSync(report, 'utf8')).join('\n'));
+  } catch (error) { console.log(`The crash report of the test's program cannot be read. ${error.message}`); }
 }
 
 // Crash reports
 
-const newReports = (since) => (existsSync(REPORTS) ? readdirSync(REPORTS) : [])
-  .filter((f) => f.endsWith('.ips') && new RegExp(`^${kind.process}[-_]\\d`).test(f)).map((f) => join(REPORTS, f))
+const newReports = (since, of = kind.process) => (existsSync(REPORTS) ? readdirSync(REPORTS) : [])
+  .filter((f) => f.endsWith('.ips') && new RegExp(`^${of}[-_]\\d`).test(f)).map((f) => join(REPORTS, f))
   .filter((f) => statSync(f).mtimeMs >= since);
 
 /** The system takes a while to write one. */

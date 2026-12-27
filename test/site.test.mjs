@@ -12,7 +12,7 @@ import { createHash } from 'node:crypto';
 import { ALL, DRAWS, forPage, outputs, partsFor } from '../.github/workflows/apple-parts.mjs';
 import { APP, due } from '../.github/workflows/testflight-due.mjs';
 import { madeUpYear, packFrom } from './apple/made-up-year.mjs';
-import { crashLines, keep, keptOf, lost, retriedOnce, run, withTool } from './apple/open-parts.mjs';
+import { crashLines, failures, judged, keep, keptOf, lost, retriedOnce, run, withTool } from './apple/open-parts.mjs';
 import { serviceWorker } from './helpers.mjs';
 
 const SCRIPT = fileURLToPath(new URL('../.github/workflows/site.sh', import.meta.url));
@@ -719,6 +719,42 @@ test('a setup command that fails is retried once, and a second failure is thrown
   assert.deepEqual(tried(0), ['done', 'run']);
   assert.deepEqual(tried(1), ['done', 'run', 'failure 1', 'run']);
   assert.deepEqual(tried(2), ['threw failure 3', 'run', 'failure 1', 'run']);
+});
+
+test('an app is opened once more only when the test ended without judging it', async () => {
+  // The last lines of both logs, as Xcode writes them.
+  const end = '\nFailing tests:\n\tOpenWatch.testOpen()\n\n** TEST EXECUTE FAILED **\n\nTesting started\n';
+  const ended = `Test Case '-[WatchSteps.OpenWatch testOpen]' started.\n${end}`;
+  const wrong = `/made/up/OpenWatch.swift:23: error: -[WatchSteps.OpenWatch testOpen] : XCTAssertTrue failed - Body does not show 60\n${end}`;
+  const tried = async (logs, crash = false) => {
+    const steps = [];
+    const attempt = async number => {
+      steps.push(number);
+      const log = logs[number - 1];
+      if (log !== null) throw Object.assign(new Error(`failure ${number}`), { log });
+    };
+    try { await judged(attempt, async () => crash, error => steps.push(error.message)); } catch (error) { steps.push(`threw ${error.message}`); }
+    return steps;
+  };
+  assert.deepEqual(await tried([null]), [1]);
+  assert.deepEqual(await tried([ended, null]), [1, 'failure 1', 2], 'the test never finished');
+  assert.deepEqual(await tried([ended, ended]), [1, 'failure 1', 2, 'threw failure 2'], 'a second failure counts');
+  assert.deepEqual(await tried([ended, wrong]), [1, 'failure 1', 2, 'threw failure 2']);
+  assert.deepEqual(await tried([wrong, null]), [1, 'threw failure 1'], 'a check that failed is never tried again');
+  assert.deepEqual(await tried([ended, null], true), [1, 'threw failure 1'], 'nor an app that crashed');
+  assert.deepEqual(await tried(['Test Case started.\n', null]), [1, 'threw failure 1'], 'nor a test that hung or was stopped');
+  assert.deepEqual(await tried([undefined, null]), [1, 'threw failure 1']);
+
+  // The opening itself goes through it.
+  const script = readFileSync(new URL('./apple/open.mjs', import.meta.url), 'utf8');
+  assert.match(script, /await judged\(attempt, /);
+  assert.match(script, /throw Object\.assign\(error, \{ log: text \}\);/);
+});
+
+test('the reason a test failed comes from the result Xcode keeps', () => {
+  const summary = { result: 'Failed', testFailures: [{ failureText: 'Test crashed with signal kill.', testIdentifierString: 'OpenWatch/testOpen()' }] };
+  assert.deepEqual(failures(JSON.stringify(summary)), ['OpenWatch/testOpen(): Test crashed with signal kill.']);
+  assert.deepEqual(failures('{}'), []);
 });
 
 test('a crash is shown with the lines of its own report', () => {

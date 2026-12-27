@@ -68,7 +68,7 @@ When a build is sent:
 
 A build that fails is tried once more after 3 hours, if its changes were not sent yet. If the same apps fail twice, they wait for the next merge that changes the apps, or a run by hand. A build that you cancel, or that hangs until GitHub stops it, counts as failed. So a cancelled build comes back only if its changes were not sent yet. It then comes back once, after 3 hours: cancel that one too to stop it.
 
-Before anything is sent, GitHub opens both finished apps in simulators. Each opens on over a year of made-up data that the last version sent has saved and used. It must run for 30 seconds, show the right Sleep, ATP and Load, and still hold all that was saved. If one crashes, nothing is sent, and the crash report is in the log of the run. To run it on a Mac: `node test/apple/open.mjs phone`, or `watch`.
+Before anything is sent, GitHub opens both finished apps in simulators. Each opens on over a year of made-up data that the last version sent has saved and used. It must run for 30 seconds, show the right Sleep, ATP and Load, and still hold all that was saved. If one crashes, nothing is sent, and the crash report is in the log of the run. If the test's own program ends before it has judged the app, the app is opened once more, with a warning in the log. To run it on a Mac: `node test/apple/open.mjs phone`, or `watch`.
 
 A pass does not cover:
 
