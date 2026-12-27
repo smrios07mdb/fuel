@@ -1,0 +1,556 @@
+// Tests of page/train.js: training.
+// Shared helpers are in helpers.mjs. Run: node --test test/train.test.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { openApp, replace, importFile, PROGRAM_A, loadProgram, training, withTwoBlocks, eraseAll, setClock, onTrain, shown, under, onExercise, freshBlockA, phoneInbox, watchApp, arrive, watchWithProgram, slotHolds, swapped, warmEntry, typeWarm, LB, warmPack } from './helpers.mjs';
+
+test('the app ships with no training program', () => {
+  const app = openApp();
+  assert.equal(training(app), null);
+});
+
+const upNext = screen => {
+  const m = screen.match(/<h2>([^<]*)<\/h2><button class="btn round" data-a="trSheet"[\s\S]*?<b>Set (\d+), now<\/b>/);
+  return m && `${m[1]}, set ${m[2]} of ${screen.match(/data-a="trTick"/g).length}`;
+};
+
+async function focusOn(app) {
+  await app.tap('trDaySheet');
+  await app.tap('focusOn');
+}
+const loads = (app, block) => training(app).blocks[block].sets.map(x => [x.cycle, x.day, x.slot, x.set, x.done, x.date]);
+
+test('sets ticked before and after midnight keep the day the workout began', async () => {
+  const app = await withTwoBlocks();
+  app.run(`S.training.blocks['made-up-a'].sets = []; S.training.blocks['made-up-b'].sets = []; save()`);
+  setClock(app, '2030-01-15T23:58:00');
+  await onTrain(app);
+  await app.tap('trTick', { s: '0', i: '0' });
+  setClock(app, '2030-01-16T00:05:00');
+  await app.tap('trTick', { s: '0', i: '1' });
+  assert.deepEqual(loads(app, 'made-up-a'), [[0, 0, 0, 0, true, '2030-01-15'], [0, 0, 0, 1, true, '2030-01-15']]);
+  const { sets, times } = training(app).blocks['made-up-a'];
+  assert.deepEqual(times['0|0'], { start: sets[0].at, end: sets[1].at });
+  assert.equal(sets[1].at - sets[0].at, 7 * 60 * 1000, 'each set keeps the moment it was ticked');
+
+  // with every tick taken back, the next one starts the workout again
+  await app.tap('trTick', { s: '0', i: '0' });
+  await app.tap('trTick', { s: '0', i: '1' });
+  assert.deepEqual(training(app).blocks['made-up-a'].times, {});
+  await app.tap('trTick', { s: '0', i: '0' });
+  assert.equal(training(app).blocks['made-up-a'].sets[0].date, '2030-01-16');
+});
+
+test('Train opens on the next unfinished day, after the furthest one trained', async () => {
+  const app = await withTwoBlocks();
+  app.run(`S.training.blocks['made-up-a'].sets = []; save()`);
+  const heading = async () => (await onTrain(app)).match(/<h1>(.*?)<\/h1>/)[1];
+  assert.equal(await heading(), 'Kitchen day');
+  app.run(`const b = S.training.blocks['made-up-a'];
+    b.sets = [0, 1].map(i => ({ block: 'made-up-a', cycle: 0, day: 1, slot: 0, set: i, exercise: 'sofa-lift', name: 'Sofa lift', weight: null, reps: 9, done: true, date: '2030-01-15' }))`);
+  const cycleShown = async () => { await onTrain(app); await app.tap('trDaySheet'); return app.sheet(); };
+  assert.match(await cycleShown(), /Cycle 2 of 3/, 'the day before it was left out, and does not pull the screen back');
+  assert.equal(await heading(), 'Kitchen day');
+  app.run(`b.program.cycles.forEach((c, i) => b.program.plans[c.plan].forEach((d, j) => d.slots.forEach((x, s) => { b.skips[i + '|' + j + '|' + s] = true; })))`);
+  assert.match(await cycleShown(), /Cycle 3 of 3/, 'with everything done or skipped, the last day shows');
+});
+
+const lead = screen => screen.match(/<p id="leadp">(.*?)<\/p>/)[1];
+
+test('sets logged for an exercise the program no longer has in that slot stay under their own name', async () => {
+  const app = await withTwoBlocks();
+  freshBlockA(app);
+  await onTrain(app);
+  app.fire('input', { id: '', value: '95', dataset: { tw: 'weight', s: '0', i: '0' } });
+  await app.tap('trTick', { s: '0', i: '0' });
+  const before = training(app).blocks['made-up-a'].sets[0];
+
+  const changed = JSON.parse(PROGRAM_A);
+  changed.plans.usual[0].slots.shift(); // the teapot row moves up into the wobble press's slot
+  await loadProgram(app, JSON.stringify(changed));
+  const screen = await onTrain(app);
+  assert.deepEqual([upNext(screen), under(screen)], ['Teapot row, set 1 of 2', '0 of 2 sets done']);
+  assert.doesNotMatch(screen, /aria-pressed="true" aria-label="Teapot row/);
+  assert.match(shown(screen), /Logged before the plan changed .*These sets keep their old name\. Wobble press 95 lb/);
+
+  await app.tap('trTick', { s: '0', i: '0' });
+  const { sets } = training(app).blocks['made-up-a'];
+  assert.deepEqual(sets[0], before, 'the older record is left as it was');
+  assert.deepEqual([sets[1].exercise, sets[1].name, sets[1].done], ['teapot-row', 'Teapot row', true]);
+});
+
+test('a day resumed days later dates the new sets that day, and keeps the workout’s times', async () => {
+  const app = await withTwoBlocks();
+  freshBlockA(app);
+  const block = () => training(app).blocks['made-up-a'];
+  setClock(app, '2030-01-14T18:00:00');
+  await onTrain(app);
+  await app.tap('trTick', { s: '0', i: '0' });
+  const monday = block().times['0|0'];
+
+  setClock(app, '2030-01-17T18:00:00');
+  await app.tap('trTick', { s: '0', i: '1' });
+  setClock(app, '2030-01-17T18:05:00');
+  await app.tap('trTick', { s: '0', i: '2' });
+  assert.deepEqual(block().sets.map(x => x.date), ['2030-01-14', '2030-01-17', '2030-01-17']);
+  assert.deepEqual(block().times['0|0'], monday);
+
+  setClock(app, '2030-01-30T09:00:00'); // a tick corrected long afterwards
+  await app.tap('trTick', { s: '0', i: '0' });
+  await app.tap('trTick', { s: '0', i: '0' });
+  assert.equal(block().sets[0].date, '2030-01-30');
+  assert.deepEqual(block().times['0|0'], monday);
+});
+
+test('in a superset the next set is the partner’s, the one with fewer done', async () => {
+  const paired = JSON.parse(PROGRAM_A);
+  paired.plans.usual[0].slots[0].superset = 'pair'; // the teapot row already carries it
+  const app = openApp();
+  await loadProgram(app, JSON.stringify(paired));
+  assert.equal(upNext(await onTrain(app)), 'Wobble press, set 1 of 3');
+  for (const [s, i, next] of [['0', '0', 'Teapot row, set 1 of 2'], ['1', '0', 'Wobble press, set 2 of 3'],
+    ['0', '1', 'Teapot row, set 2 of 2'], ['1', '1', 'Wobble press, set 3 of 3']]) {
+    await app.tap('trTick', { s, i });
+    assert.equal(upNext(app.screen()), next, `after slot ${s} set ${i}`);
+  }
+});
+
+test('planned sets can be removed down to one, and the day is done against what remains', async () => {
+  const app = await withTwoBlocks();
+  freshBlockA(app);
+  const block = () => training(app).blocks['made-up-a'];
+  await onTrain(app);
+  await app.tap('trTick', { s: '0', i: '0' });
+  await app.tap('trTick', { s: '0', i: '1' });
+  await onExercise(app, '0', 'trRemove');
+  await onExercise(app, '1', 'trSkip');
+  assert.match(shown(app.screen()), /Kitchen day is done\. 2 sets logged/);
+  await onExercise(app, '0', 'trRemove'); // a ticked planned set goes too, and Undo brings it back
+  assert.deepEqual([block().cuts, block().sets.length], [{ '0|0|0': 2 }, 1]);
+  await app.tap('undo');
+  assert.deepEqual([block().cuts, block().sets.length], [{ '0|0|0': 1 }, 2]);
+  await onExercise(app, '0', 'trAdd');
+  assert.deepEqual(block().cuts, {});
+  assert.equal(upNext(app.screen()), 'Wobble press, set 3 of 3');
+});
+
+test('a removed set stays with its exercise, so one that a changed program moves into the slot shows all its sets', async () => {
+  const app = await withTwoBlocks();
+  freshBlockA(app);
+  const block = () => training(app).blocks['made-up-a'];
+  await onTrain(app);
+  await onExercise(app, '0', 'trRemove');
+  await onExercise(app, '0', 'trRemove'); // one of the wobble press's three planned sets is left
+
+  const changed = JSON.parse(PROGRAM_A);
+  changed.plans.usual[0].slots.shift(); // the two-set teapot row moves up into its slot
+  await loadProgram(app, JSON.stringify(changed));
+  assert.equal(upNext(await onTrain(app)), 'Teapot row, set 1 of 2');
+  await app.tap('trTick', { s: '0', i: '0' });
+  assert.equal(upNext(app.screen()), 'Teapot row, set 2 of 2');
+  await onExercise(app, '0', 'trAdd'); // an added set is a third one, and the old cut is not spent on it
+  assert.deepEqual([block().cuts, block().cutFor], [{ '0|0|0': 2 }, { '0|0|0': 'wobble-press' }]);
+
+  await loadProgram(app, PROGRAM_A);
+  assert.equal(upNext(await onTrain(app)), 'Wobble press, set 1 of 1', 'the cut is still the wobble press’s');
+});
+
+test('a set removed before cuts named their exercise is tied to the one in its slot when the app opens', async () => {
+  const app = await withTwoBlocks();
+  freshBlockA(app);
+  app.run(`const b = S.training.blocks['made-up-a']; b.cuts = { '0|0|0': 2, '7|0|0': 1 }; delete b.cutFor; save()`);
+  const again = openApp(app.localStorage);
+  const b = training(again).blocks['made-up-a'];
+  assert.deepEqual([b.cuts, b.cutFor], [{ '0|0|0': 2 }, { '0|0|0': 'wobble-press' }], 'a cut for no slot goes');
+  assert.equal(upNext(await onTrain(again)), 'Wobble press, set 1 of 1');
+});
+
+test('a swap takes the slot’s sets with it, counts warm-ups as typed for the old exercise, and Undo returns all of it', async () => {
+  const app = await withTwoBlocks();
+  freshBlockA(app);
+  app.run(`Object.assign(S.training.blocks['made-up-a'], { cuts: { '0|0|0': 1 }, cutFor: { '0|0|0': 'wobble-press' }, warmTicks: { '0|0|0': [true] }, warmCounts: { '0|0|0': 2 } }); save()`);
+  const block = () => training(app).blocks['made-up-a'];
+  await onTrain(app);
+  await app.tap('trTick', { s: '0', i: '0' });
+  await app.tap('trTick', { s: '1', i: '0' });
+  const before = block();
+  await onExercise(app, '0', 'trSwap');
+  await app.tap('trSwapTo', { id: 'alt:mop-twirl' });
+  const b = block();
+  assert.deepEqual([b.swaps, b.cuts, b.cutFor, b.warmTicks, b.warmCounts], [{ '0|0|0': 'alt:mop-twirl' }, {}, {}, {}, {}]);
+  assert.deepEqual(b.sets.map(x => x.name), ['Teapot row'], 'the other slot keeps its set');
+  assert.deepEqual(b.times, before.times, 'a set is still ticked, so the workout keeps its times');
+  await app.tap('undo');
+  assert.deepEqual(block(), before);
+
+  await app.tap('trTick', { s: '1', i: '0' }); // now the swapped slot holds the only tick
+  const only = block();
+  await onExercise(app, '0', 'trSwap');
+  await app.tap('trSwapTo', { id: 'alt:mop-twirl' });
+  assert.deepEqual(block().times, {}, 'no set is ticked, so the day has no workout time');
+  await app.tap('undo');
+  assert.deepEqual(block(), only);
+});
+
+test('a superset moves as one, even when its slots are apart in the program', async () => {
+  const p = JSON.parse(PROGRAM_A);
+  const [press, row] = p.plans.usual[0].slots;
+  p.plans.usual[0].slots = [row, { ...press, superset: undefined }, { ...row, exercise: 'sofa-lift' }]; // row and sofa lift share "pair"
+  const app = openApp();
+  await loadProgram(app, JSON.stringify(p));
+  const block = () => training(app).blocks['made-up-a'];
+  const shown = () => app.json('trSlots(blocks()[ui.tr.b], ui.tr.c, ui.tr.d).map(q => q.s)');
+  await onTrain(app);
+  assert.deepEqual(shown(), [0, 2, 1]);
+  await onExercise(app, '0', 'trMove', { n: '1' });
+  assert.deepEqual([block().order, shown()], [{ '0|0': [1, 0, 2] }, [1, 0, 2]]);
+  await onExercise(app, '2', 'trMove', { n: '-1' }); // either of the pair names it
+  assert.deepEqual([block().order, shown()], [{}, [0, 2, 1]]);
+  await app.tap('undo');
+  assert.deepEqual(shown(), [1, 0, 2]);
+});
+
+test('a swapped-out exercise stays with its own slot, so no other slot can take it', async () => {
+  const p = JSON.parse(PROGRAM_A);
+  p.exercises['pan-flip'] = { name: 'Pan flip', muscles: ['Imaginary'] };
+  p.exercises['shelf-reach'] = { name: 'Shelf reach', muscles: ['Imaginary'] };
+  p.plans.usual[0].slots[1] = { exercise: 'pan-flip', sets: 2, reps: '13', rule: 'steady' };
+  const app = openApp();
+  await loadProgram(app, JSON.stringify(p));
+  const offered = () => [...app.sheet().matchAll(/data-a="trSwapTo" data-id="([^"]+)"/g)].map(m => m[1]);
+  await onTrain(app);
+  await onExercise(app, '0', 'trSwap');
+  await app.tap('trSwapTo', { id: 'alt:mop-twirl' });
+  await onExercise(app, '1', 'trSwap');
+  assert.deepEqual(offered(), ['shelf-reach'], 'not Wobble press, which Use original can bring back to slot 1');
+  await onExercise(app, '0', 'trOriginal');
+  assert.deepEqual(training(app).blocks['made-up-a'].swaps, {});
+});
+
+// Targets: which sets count as the last time, and what each rule asks for. Loads are in the program's unit.
+async function withLogs(sets, { program = JSON.parse(PROGRAM_A), swaps = {} } = {}) {
+  const app = openApp();
+  delete program.history;
+  program.cycles = [0, 1, 2].map(() => ({ plan: 'usual' }));
+  await loadProgram(app, JSON.stringify(program));
+  const records = sets.map(([cycle, day, slot, exercise, lb, reps, set = 0, done = true]) =>
+    ({ block: 'made-up-a', cycle, day, slot, set, exercise, name: exercise, weight: Math.round(lb * 453.59237) / 1000, reps, done, date: null }));
+  app.run(`Object.assign(S.training.blocks['made-up-a'], ${JSON.stringify({ sets: records, swaps })})`);
+  return app;
+}
+const look = (app, c, d, s) => app.json(`(()=>{const b=S.training.blocks['made-up-a'];ui.tr={b:'made-up-a',c:${c},d:${d}};
+  const{last,t}=trLook(b,trSlot(b,${c},${d},${s}));return{last:last&&last.sets.map(x=>[x.load,x.reps]),kind:t.kind,fill:t.fill}})()`);
+
+test('the programmed exercise looks back to the same day, past a cycle without it', async () => {
+  const app = await withLogs([[0, 0, 0, 'wobble-press', 40, 9], [1, 1, 0, 'wobble-press', 99, 9]]);
+  assert.deepEqual(look(app, 2, 0, 0), { last: [[40, 9]], kind: 'more', fill: [40] });
+});
+
+test('a swapped exercise looks at other days too, this cycle first, and takes the lowest slot there', async () => {
+  const swaps = { '2|0|1': 'sofa-lift' };
+  const app = await withLogs([[1, 0, 1, 'sofa-lift', 10, 9], [2, 1, 0, 'sofa-lift', 20, 9]], { swaps });
+  assert.deepEqual(look(app, 2, 0, 1).last, [[20, 9]]);
+  const program = JSON.parse(PROGRAM_A);
+  program.plans.usual[1].slots.push({ ...program.plans.usual[1].slots[0] });
+  const two = await withLogs([[1, 1, 1, 'sofa-lift', 77, 9], [1, 1, 0, 'sofa-lift', 33, 9]], { program, swaps });
+  assert.deepEqual(look(two, 2, 0, 1).last, [[33, 9]], 'not slot 1 just because the slot on screen is slot 1');
+});
+
+test('a set left blank between two logged ones keeps its place, and a target past the last set repeats it', async () => {
+  const app = await withLogs([[0, 0, 0, 'wobble-press', 40, 11, 0], [0, 0, 0, 'wobble-press', 50, 11, 2]]);
+  assert.deepEqual(look(app, 1, 0, 0), { last: [[40, 11], [null, null], [50, 11]], kind: 'up', fill: [45, 55, 55] });
+  assert.equal(app.run("trFill({fill:[45,55]},4)"), 55);
+});
+
+test('a rule with no load step asks for reps, and at the top for something harder', async () => {
+  const below = await withLogs([[0, 0, 1, 'teapot-row', 30, 9]]);
+  assert.equal(look(below, 1, 0, 1).kind, 'reps');
+  const program = JSON.parse(PROGRAM_A);
+  Object.assign(program.plans.usual[0].slots[1], { repsLow: 10, repsHigh: 13 });
+  const top = await withLogs([[0, 0, 1, 'teapot-row', 30, 13]], { program });
+  assert.deepEqual(look(top, 1, 0, 1), { last: [[30, 13]], kind: 'harder' });
+});
+
+test('a ticked set with blank reps has not reached the top, so the weight stays', async () => {
+  const app = await withLogs([[0, 0, 0, 'wobble-press', 40, 11, 0], [0, 0, 0, 'wobble-press', 40, null, 1]]);
+  assert.deepEqual(look(app, 1, 0, 0), { last: [[40, 11], [40, null]], kind: 'more', fill: [40, 40] });
+});
+
+test('a set that was filled but never ticked is not part of the last time', async () => {
+  const app = await withLogs([[0, 0, 0, 'wobble-press', 40, 11, 0], [0, 0, 0, 'wobble-press', 65, null, 1, false], [0, 0, 0, 'wobble-press', 40, 11, 2]]);
+  assert.deepEqual(look(app, 1, 0, 0), { last: [[40, 11], [null, null], [40, 11]], kind: 'up', fill: [45, 45, 45] });
+});
+
+test('a tick takes the reps the target names, and last time’s only when it names none', async () => {
+  const ticked = async (rule, sets, extra = {}) => {
+    const program = JSON.parse(PROGRAM_A);
+    program.rules.flat = { kind: 'fixed-reps', text: 'Add to the heaviest.' };
+    Object.assign(program.plans.usual[0].slots[0], { rule }, extra);
+    const app = await withLogs(sets, { program });
+    app.run("ui.tr={b:'made-up-a',c:1,d:0};trFillSet(0,0)");
+    return app.json("S.training.blocks['made-up-a'].sets.find(x=>x.cycle===1).reps");
+  };
+  const press = reps => [[0, 0, 0, 'wobble-press', 40, reps]];
+  assert.equal(await ticked('climb', press(11)), 7, 'the low end of the range after a raise');
+  assert.equal(await ticked('flat', press(6), { reps: '8' }), 8, 'the slot’s fixed reps');
+  assert.equal(await ticked('steady', press(9)), 10, 'one more than the best set');
+  assert.equal(await ticked('climb', press(9)), 9, 'more reps names no number, so last time’s');
+});
+
+test('with a log on another day only, the first-time text says it is this day that has none', async () => {
+  const app = await withLogs([[0, 1, 0, 'wobble-press', 40, 9]]);
+  app.run("delete S.training.blocks['made-up-a'].program.history");
+  const text = (c, d) => app.run(`(()=>{const b=S.training.blocks['made-up-a'];ui.tr={b:'made-up-a',c:${c},d:${d}};const q=trSlot(b,${c},${d},0);return targetText(b,q,trLook(b,q).t)})()`);
+  assert.equal(text(1, 0), 'No log for this day yet. Pick a weight you can lift for the lowest reps.');
+  assert.equal(text(0, 0), 'No log for this day yet. Pick a weight you can lift for the lowest reps.', 'done on the other day this cycle');
+  assert.equal(text(0, 1), 'No history yet. Pick a weight you can lift for the lowest reps.', 'an exercise with no log at all');
+});
+
+test('a rest time is his own, else the exercise’s, else the slot’s, else 90 seconds', async () => {
+  const app = await withTwoBlocks();
+  const of = (own, exercise, slot) => app.run(`restOf({ rest: ${JSON.stringify(own)} }, { id: 'x', ex: ${JSON.stringify({ rest: exercise })}, slot: ${JSON.stringify({ rest: slot })} })`);
+  assert.equal(of({ x: 45 }, 105, 75), 45);
+  assert.equal(of({ y: 45 }, 105, 75), 105);
+  assert.equal(of({}, undefined, 75), 75);
+  assert.equal(of({}, undefined, undefined), 90);
+});
+
+test('the running rest is not part of the data, and goes when its set is no longer there', async () => {
+  const app = await withTwoBlocks();
+  app.run(`S.training.blocks['made-up-a'].sets = []; save()`);
+  await onTrain(app);
+  await app.tap('trTick', { s: '0', i: '0' });
+  const running = () => JSON.parse(app.localStorage.getItem('fuel.v1.rest'));
+  assert.equal(running().ex, 'wobble-press');
+  assert.ok(Math.abs(running().end - Date.now() - 105000) < 5000);
+  assert.doesNotMatch(app.localStorage.getItem('fuel.v1'), /"rang"/, 'a backup never carries a running timer');
+  assert.equal(openApp(app.localStorage).run('rest.end'), running().end, 'still there after a reload');
+  await eraseAll(app);
+  await replace(app);
+  assert.equal(running(), null);
+});
+
+const focused = app => app.screen().match(/<h1>(.*?)<\/h1>/)[1];
+
+test('focus mode opens on the next unfinished exercise in the order set, and steps one at a time', async () => {
+  const app = await withTwoBlocks();
+  freshBlockA(app);
+  await onTrain(app);
+  await focusOn(app);
+  assert.equal(focused(app), 'Wobble press');
+  await app.tap('focusStep', { n: '1' });
+  assert.equal(focused(app), 'Teapot row');
+  await app.tap('focusStep', { n: '1' });
+  assert.equal(focused(app), 'Teapot row', 'none past the last');
+  await app.tap('focusStep', { n: '-1' });
+  assert.equal(focused(app), 'Wobble press');
+  await app.tap('focusOff');
+
+  await onExercise(app, '1', 'trMove', { n: '-1' });
+  await focusOn(app);
+  assert.equal(focused(app), 'Teapot row');
+});
+
+test('the last set of the day shows Workout done with the sets and the minutes', async () => {
+  const app = await withTwoBlocks();
+  freshBlockA(app);
+  setClock(app, '2030-01-15T12:00:00');
+  await onTrain(app);
+  await focusOn(app);
+  for (const i of ['0', '1', '2']) await app.tap('trTick', { s: '0', i });
+  assert.equal(focused(app), 'Teapot row', 'a finished exercise moves on by itself');
+  await app.tap('trTick', { s: '1', i: '0' });
+  assert.doesNotMatch(app.screen(), /Workout done/);
+  setClock(app, '2030-01-15T12:42:00');
+  await app.tap('trTick', { s: '1', i: '1' });
+  assert.match(app.screen(), /Workout done<\/h2><p class="ans">5 sets · 42 minutes</);
+});
+
+test('the sets of an exercise skipped partway still count when the day is done', async () => {
+  const app = await withTwoBlocks();
+  freshBlockA(app);
+  await onTrain(app);
+  await focusOn(app);
+  for (const i of ['0', '1']) await app.tap('trTick', { s: '0', i });
+  await app.tap('trSkip', { s: '0' });
+  assert.doesNotMatch(app.screen(), /Workout done/);
+  await app.tap('focusStep', { n: '1' }); // the skipped card stays until Next
+  for (const i of ['0', '1']) await app.tap('trTick', { s: '1', i });
+  assert.match(app.screen(), /Workout done<\/h2><p class="ans">4 sets · /);
+  await app.tap('focusOff');
+  assert.match(shown(app.screen()), /Kitchen day is done\. 4 sets logged/);
+});
+
+test('the day done line’s Started date includes an exercise skipped partway', async () => {
+  const app = await withTwoBlocks();
+  freshBlockA(app);
+  setClock(app, '2030-01-14T18:00:00');
+  await onTrain(app);
+  for (const i of ['0', '1']) await app.tap('trTick', { s: '0', i });
+  await onExercise(app, '0', 'trSkip');
+  setClock(app, '2030-01-17T18:00:00');
+  for (const i of ['0', '1']) await app.tap('trTick', { s: '1', i });
+  assert.match(shown(app.screen()), /4 sets logged\. Started Mon, Jan 14\./);
+});
+
+// Train: the exercise that is open, and the names in the "Next" list.
+const openCard = screen => screen.match(/<h2>([^<]*)<\/h2><button class="btn round" data-a="trSheet"/)[1];
+const nextRows = screen => [...(screen.match(/>Next<\/h2>([\s\S]*?)<\/div>/)?.[1] || '').matchAll(/<b>([^<]*)<\/b>/g)].map(m => m[1]);
+const typeNote = async (app, s, exercise, value) => {
+  await onTrain(app);
+  await app.tap('trSheet', { s });
+  app.fire('input', { id: 'mynote', value, dataset: { note: exercise } });
+};
+const freshTrain = async () => {
+  const app = await withTwoBlocks();
+  freshBlockA(app);
+  return app;
+};
+
+test('one exercise is open on Train, and a tap on a line opens another one without logging anything', async () => {
+  const app = await freshTrain();
+  const first = await onTrain(app);
+  assert.deepEqual([openCard(first), nextRows(first)], ['Wobble press', ['Teapot row']]);
+  assert.equal(first.match(/data-a="trSheet"/g).length, 1, 'one exercise has its three dots and its sets');
+  const before = training(app);
+
+  await app.tap('trOpenEx', { s: '1' });
+  const then = app.screen();
+  assert.deepEqual([openCard(then), nextRows(then)], ['Teapot row', ['Wobble press']]);
+  assert.equal(upNext(then), 'Teapot row, set 1 of 2');
+  assert.deepEqual(training(app), before);
+
+  await app.tap('trTick', { s: '1', i: '0' });
+  assert.deepEqual(training(app).blocks['made-up-a'].sets.map(x => [x.exercise, x.set, x.done]), [['teapot-row', 0, true]]);
+});
+
+test('a note typed for an exercise is saved, shows under its name and survives a reload', async () => {
+  const app = await freshTrain();
+  assert.doesNotMatch(await onTrain(app), /Your note/);
+  await typeNote(app, '0', 'wobble-press', 'Elbows in. <Seat> at 4.');
+  assert.deepEqual(training(app).notes, { 'wobble-press': 'Elbows in. <Seat> at 4.' });
+  assert.match(app.screen(), /<b>Your note\.<\/b> Elbows in\. &lt;Seat&gt; at 4\./);
+
+  const reloaded = openApp(app.localStorage);
+  assert.match(await onTrain(reloaded), /<b>Your note\.<\/b> Elbows in\./);
+
+  await typeNote(reloaded, '0', 'wobble-press', '   ');
+  assert.deepEqual(training(reloaded).notes || {}, {}, 'an emptied note is not kept');
+  assert.doesNotMatch(reloaded.screen(), /Your note\./);
+});
+
+test('a note stays with its exercise from workout to workout, and through the same program loaded again', async () => {
+  const app = await freshTrain();
+  await typeNote(app, '0', 'wobble-press', 'Seat at 4.');
+  app.run('closeSheet()');
+  await app.tap('trDaySheet');
+  await app.tap('trCycle', { n: '1' });
+  app.run('closeSheet()');
+  assert.match(app.screen(), /<b>Your note\.<\/b> Seat at 4\./, 'the next cycle’s workout has it');
+  await loadProgram(app, PROGRAM_A);
+  assert.match(await onTrain(app), /<b>Your note\.<\/b> Seat at 4\./);
+});
+
+test('a note is in the backup and comes back from it on another phone', async () => {
+  const app = await freshTrain();
+  await typeNote(app, '0', 'wobble-press', 'Seat at 4.');
+  const backup = app.json('backupData()');
+  assert.deepEqual(backup.notes || backup.training.notes, { 'wobble-press': 'Seat at 4.' });
+
+  const other = openApp();
+  await importFile(other, JSON.stringify(backup));
+  assert.deepEqual(training(other).notes, { 'wobble-press': 'Seat at 4.' });
+  assert.match(await onTrain(other), /<b>Your note\.<\/b> Seat at 4\./);
+
+  const bad = JSON.parse(JSON.stringify(backup));
+  bad.training.notes = { 'wobble-press': 4 };
+  assert.equal(app.run(`readData(${JSON.stringify(JSON.stringify(bad))})`), null);
+});
+
+test('data and backups saved before there were notes still load', async () => {
+  const app = await freshTrain();
+  const old = app.json('backupData()');
+  assert.equal(old.training.notes, undefined);
+  const other = openApp();
+  await importFile(other, JSON.stringify(old));
+  const screen = await onTrain(other);
+  assert.equal(openCard(screen), 'Wobble press');
+  assert.doesNotMatch(screen, /Your note\./);
+  assert.doesNotMatch(await onTrain(openApp(app.localStorage)), /Your note\./);
+});
+
+const typeSet = (app, i, field, value) => app.fire('input', { id: '', value, dataset: { tw: field, s: '0', i: String(i) } });
+
+test('a changed warm-up survives a restart, a backup and an import, and one left alone follows the working weight', async () => {
+  const app = await watchWithProgram();
+  await onTrain(app);
+  typeSet(app, 0, 'weight', '100');
+  assert.deepEqual(warmPack(app), [[35, '9', false], [65, '3', false]]);
+  typeWarm(app, 0, 'weight', '42,5');
+  await app.tap('trWarmTick', { s: '0', i: '0' });
+  typeSet(app, 0, 'weight', '120');
+  const kept = [[42.5, '9', true], [80, '3', false]]; // 65% of 120, to the nearest 5
+  assert.deepEqual(warmPack(app), kept);
+
+  const again = watchApp(phoneInbox(), app.localStorage);
+  assert.deepEqual(warmPack(again), kept);
+  assert.match(await onTrain(again), /data-ww="weight"[^>]*Wobble press warm-up set 1" placeholder="40" value="42.5"/);
+
+  const other = watchApp(phoneInbox());
+  await importFile(other, app.run('madeBackup()'));
+  assert.deepEqual(warmPack(other), kept);
+
+  await again.tap('trWarmPlan', { s: '0', i: '0' });
+  assert.deepEqual(warmPack(again), [[40, '9', true], [80, '3', false]], 'back to the suggestion, and still ticked');
+  await again.tap('undo');
+  assert.deepEqual(warmPack(again), kept);
+  typeWarm(again, 0, 'weight', ''); // an emptied box does the same
+  assert.deepEqual(warmPack(again)[0], [40, '9', true]);
+});
+
+test('warm-ups change no count, target, last time, date or later workout', async () => {
+  const phone = phoneInbox(), app = await watchWithProgram(phone);
+  await onTrain(app);
+  const count = () => app.json(`(b=>({sets:b.sets,times:b.times,start:trStart(b),done:trTicked(trSlots(b,0,0)),trained:tickedOn(today()),
+    days:makePack().program.days.map(d=>d.exercises.map(x=>[x.target,x.last,x.lastSets,x.rows]))}))(blocks()['made-up-a'])`);
+  const before = count(), later = warmPack(app, 2);
+  for (const i of [0, 1]) { typeWarm(app, i, 'weight', '300'); typeWarm(app, i, 'reps', '30'); await app.tap('trWarmTick', { s: '0', i: String(i) }); }
+  arrive(app, phone, warmEntry('p1', app.run('today()'), '12:00', { weight: LB(310) }));
+  assert.deepEqual(count(), before);
+  assert.deepEqual(warmPack(app, 2), later, 'the same exercise in the next cycle starts from the program');
+});
+
+test('a warm-up belongs to its exercise: a swap on the watch shows its own, and one on the phone drops the old', async () => {
+  const phone = phoneInbox(), app = await watchWithProgram(phone);
+  await onTrain(app);
+  typeWarm(app, 0, 'weight', '45');
+  arrive(app, phone, warmEntry('q1', '2020-03-02', '18:00', { weight: LB(20) }, 0, 'alt:mop-twirl'));
+  assert.equal(slotHolds(app), 'wobble-press', 'a warm-up swaps nothing');
+  assert.equal(warmPack(app)[0][0], 45);
+  const offered = app.json('makePack().program.days[0].exercises[0].swaps').find(x => x.exercise === 'alt:mop-twirl');
+  assert.deepEqual([offered.warmups[0].weight, offered.warmups[0].done], [LB(20), true], 'the watch, which swapped, still shows its tick');
+  arrive(app, phone, swapped('q2'));
+  assert.equal(slotHolds(app), 'alt:mop-twirl');
+  assert.deepEqual(warmPack(app)[0].filter((_, i) => i !== 1), [20, true]);
+  await onTrain(app);
+  await app.tap('trOriginal', { s: '0' });
+  assert.equal(warmPack(app)[0][0], 45);
+  assert.deepEqual(app.json("S.training.blocks['made-up-a'].warmSets").map(x => x.exercise), ['wobble-press']);
+});
+
+test('data and backups from before warm-ups could be changed keep their ticks, and a damaged record is refused', async () => {
+  const app = await watchWithProgram();
+  app.run("blocks()['made-up-a'].warmTicks['0|0|0']=[true];save()");
+  const old = JSON.parse(app.run('madeBackup()'));
+  delete old.training.blocks['made-up-a'].warmSets;
+  const other = watchApp(phoneInbox());
+  await importFile(other, JSON.stringify(old));
+  assert.deepEqual(warmPack(other).map(w => w[2]), [true, false]);
+  await onTrain(other);
+  await other.tap('trWarmTick', { s: '0', i: '0' });
+  typeWarm(other, 1, 'reps', '4');
+  assert.deepEqual(warmPack(other).map(w => w.slice(1)), [['9', false], ['4', false]]);
+
+  old.training.blocks['made-up-a'].warmSets = [{ cycle: 0, day: 0, slot: 0, set: 0, exercise: 'wobble-press', weight: 'heavy', reps: null, done: true }];
+  assert.equal(app.run(`readData(${JSON.stringify(JSON.stringify(old))})`), null);
+});

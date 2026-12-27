@@ -1,0 +1,351 @@
+// Tests of page/progress.js: Progress.
+// Shared helpers are in helpers.mjs. Run: node --test test/progress.test.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { bodyHalf, bodyMonth } from './browser/made-up-body.mjs';
+import { read, openApp, aSet, withTwoBlocks, setClock, shown, freshBlockA, made } from './helpers.mjs';
+
+test('an empty past week leads to a day in that week, not to today', async () => {
+  const app = openApp();
+  await app.tap('tab', { t: 'progress' });
+  await app.tap('pgOpen', { p: 'week' });
+  app.run('ui.week = addDays(monday(today()), -28); render()');
+  assert.match(app.screen(), new RegExp(`data-a="goDay" data-k="${app.run('ui.week')}"`));
+  assert.doesNotMatch(app.screen(), /data-a="logNow"/);
+});
+
+// Training on Progress. Loads are stored in kg; 100 lb is what the screen shows.
+const onProgress = async app => { await app.tap('tab', { t: 'progress' }); await app.tap('pgOpen', { p: 'lift' }); return app.screen(); };
+const lift = (block, over) => ({ ...aSet(block, 'wobble-press', 'Wobble press'), weight: 45.359, reps: 6, ...over });
+const addSets = (app, block, sets) => app.run(`S.training.blocks['${block}'].sets.push(...${JSON.stringify(sets)}); save()`);
+const nothingLogged = async () => { const app = await withTwoBlocks(); freshBlockA(app); return app; };
+
+test('Progress, Training shows the empty text until a set is ticked', async () => {
+  const bare = openApp();
+  assert.match(await onProgress(bare), />Log a set to see your progress here\.</);
+  const app = await nothingLogged();
+  addSets(app, 'made-up-a', [lift('made-up-a', { done: false, date: null })]);
+  const screen = await onProgress(app);
+  assert.match(screen, />Log a set to see your progress here\.</);
+  assert.doesNotMatch(screen, /id="liftpick"|id="liftchart"/);
+});
+
+test('a best set of 100 lb for 6 reps is an estimated one-rep max of 120 lb, from ticked sets only', async () => {
+  const app = await nothingLogged();
+  addSets(app, 'made-up-a', [lift('made-up-a'), lift('made-up-a', { set: 1, weight: 90, done: false })]);
+  const screen = await onProgress(app);
+  assert.match(screen, /120 lb<small>estimate<\/small>/);
+  assert.match(screen, /Best set 100 lb × 6<br>Total lifted 600 lb/);
+  assert.match(screen, />1 of 16 sets</, 'the unticked set is not counted');
+});
+
+test('a lift is found by its id in every block and slot, oldest block first', async () => {
+  const app = await nothingLogged();
+  // the second block has it in another slot and, going by the dates, came first
+  addSets(app, 'made-up-b', [lift('made-up-b', { slot: 1, date: '2029-11-02' })]);
+  addSets(app, 'made-up-a', [lift('made-up-a', { reps: 9, date: '2030-01-10' })]);
+  const found = app.json(`liftStats('wobble-press').blocks.map(x => [x.b.program.block, x.cycles.map(c => c.reps)])`);
+  assert.deepEqual(found, [['made-up-b', [6]], ['made-up-a', [9]]]);
+  const screen = await onProgress(app);
+  assert.equal((screen.match(/class="split"/g) || []).length, 1, 'one line between the two blocks');
+});
+
+test('a best set is dated by the day it was lifted, not the first day of its cycle', async () => {
+  const app = await nothingLogged();
+  const hop = (day, date, weight) => ({ ...aSet('made-up-b', 'stair-hop', 'Stair hop'), day, date, weight, reps: 6 });
+  // two days of one cycle, the later one heavier
+  addSets(app, 'made-up-b', [hop(0, '2030-01-10', 45.359), hop(2, '2030-01-14', 49.895)]);
+  const screen = await onProgress(app);
+  assert.match(screen, /132 lb<small>estimate<\/small>/);
+  assert.match(screen, /Cycle 1 · Jan 14</);
+  assert.match(app.run('charts.liftchart[0].tip'), /^Cycle 1 · Jan 14: 110 lb × 6/);
+});
+
+test('sets added past the program total are counted apart', async () => {
+  const app = await nothingLogged();
+  addSets(app, 'made-up-a', Array.from({ length: 18 }, (_, set) => lift('made-up-a', { set })));
+  assert.match(await onProgress(app), />16 of 16 sets, 2 extra</);
+});
+
+test('a swapped set counts for the exercise done, not the one in the program', async () => {
+  const app = await nothingLogged();
+  addSets(app, 'made-up-a', [lift('made-up-a', { exercise: 'alt:mop-twirl', name: 'Mop twirl' })]); // in the press's slot
+  assert.deepEqual(app.json(`liftStats('wobble-press').blocks`), []);
+  assert.equal(app.json(`liftStats('alt:mop-twirl').blocks[0].cycles.length`), 1);
+  assert.match(await onProgress(app), /value="alt:mop-twirl" selected/);
+});
+
+// The chart titles, the log sheet's Add rows and the Week or Charts choice. All made up.
+const weighDays = (app, days, lbAt) => app.run(`S.weights = {}; for (let i = ${days - 1}; i >= 0; i--) S.weights[addDays(today(), -i)] = fromDisp((${lbAt})(${days - 1} - i)); save()`);
+const weightTitle = app => app.run(`trendTitle('weight', weightSeries('weight'))`);
+
+test('six weeks of weigh-ins title the weight chart down, up or level, and too few leave the plain name', () => {
+  const app = openApp();
+  assert.equal(weightTitle(app), 'Weight');
+  weighDays(app, 42, 'n => 190 - n * 0.055');
+  assert.equal(weightTitle(app), 'Weight is down 2.1 lb in 6 weeks');
+  weighDays(app, 42, 'n => 180 + n * 0.055');
+  assert.equal(weightTitle(app), 'Weight is up 2.1 lb in 6 weeks');
+  weighDays(app, 42, '() => 180');
+  assert.equal(weightTitle(app), 'Weight is level over 6 weeks');
+  weighDays(app, 9, 'n => 190 - n'); // under 10 days
+  assert.equal(weightTitle(app), 'Weight');
+});
+
+// eaten in kcal on each of the days before today, the nearest day last. A null day has nothing logged
+const eat = (app, kcals) => app.run(`S.log = {}; S.targets.kcal = 2000; ${JSON.stringify(kcals)}.forEach((kcal, i, all) => {
+  if (kcal !== null) S.log[addDays(today(), i - all.length)] = { entries: [mkEntry({ id: 't', name: 'Test stew', kcal, p: 1, c: 1, f: 1 }, 100, 'Lunch')], complete: true };
+}); save()`);
+
+test('the food chart counts the days within 10% of target, and says when not every day was logged', () => {
+  const app = openApp();
+  eat(app, [2000, 1800, 2200, 2201, 1799, 2000, 2050]);
+  assert.equal(app.run('foodWeek().title'), 'Food was on target 5 of the last 7 days');
+  eat(app, [2000, null, 2000, 3000, null, 2000, 2000]);
+  assert.equal(app.run('foodWeek().title'), 'Food was on target 4 of 5 logged days');
+  eat(app, [null, null, null, null, null, 2000, 2000]); // too little to say
+  assert.equal(app.run('foodWeek().title'), 'Food');
+});
+
+test('a lift with two cycles titles its chart, and one cycle leaves the plain name', async () => {
+  const app = await nothingLogged();
+  addSets(app, 'made-up-a', [lift('made-up-a', { date: '2030-01-02' })]);
+  assert.match(await onProgress(app), /<h3 class="ctitle">Wobble press<\/h3>/);
+  addSets(app, 'made-up-a', [lift('made-up-a', { cycle: 1, weight: 49.895, date: '2030-01-09' })]);
+  app.run('render()');
+  assert.match(app.screen(), /<h3 class="ctitle">Wobble press is up 12 lb in 2 cycles<\/h3>/);
+});
+
+test('Log food on Progress opens the log sheet for the meal of the hour', async () => {
+  const app = openApp();
+  setClock(app, '2030-01-15T12:00:00');
+  app.run('ui.date = ui.now = today(); ui.week = monday(today())');
+  await app.tap('tab', { t: 'progress' });
+  await app.tap('pgOpen', { p: 'week' });
+  await app.tap('logNow');
+  assert.match(app.sheet(), />Log a meal</);
+  assert.equal(app.run('ctx.pick.slot'), 'Lunch');
+  assert.equal(app.run('ui.date'), '2030-01-15');
+});
+
+test('Progress is one page, also after a full chart and a reload, and adds nothing to the saved log', async () => {
+  const app = openApp();
+  await app.tap('tab', { t: 'progress' });
+  assert.doesNotMatch(app.screen(), />Charts<|data-a="pv"/);
+  const before = app.localStorage.getItem('fuel.v1');
+  await app.tap('pgOpen', { p: 'weight' });
+  await app.tap('tab', { t: 'progress' });
+  assert.match(app.screen(), /<h2>This week<\/h2>/);
+  assert.equal(app.localStorage.getItem('fuel.v1'), before);
+  const reloaded = openApp(app.localStorage);
+  await reloaded.tap('tab', { t: 'progress' });
+  assert.match(reloaded.screen(), /<h2>Last 28 days<\/h2>/);
+});
+
+// The week view. A workout is one day of the program, and its ticked sets count on the day it began.
+const weekOf = (app, start) => app.json(`weekTraining('${start}')`);
+
+test('the week counts ticked sets on the day each workout began, and a set without a date is in no week', async () => {
+  const app = await nothingLogged();
+  addSets(app, 'made-up-a', [
+    // begun on a Sunday, one set more on the Monday: all three belong to the week before
+    lift('made-up-a', { date: '2018-12-30' }), lift('made-up-a', { set: 1, date: '2018-12-30' }), lift('made-up-a', { set: 2, date: '2018-12-31' }),
+    // begun on the Monday, finished two days later
+    lift('made-up-a', { day: 1, date: '2019-01-02' }), lift('made-up-a', { day: 1, set: 1, date: '2018-12-31' }), lift('made-up-a', { day: 1, set: 2, date: '2018-12-31' }),
+    lift('made-up-a', { cycle: 1, set: 0, done: false, date: '2019-01-01' }), // not ticked
+    lift('made-up-a', { cycle: 1, set: 1, date: null }), // ticked, no date
+  ]);
+  // a ticked set the program has no place for was still lifted
+  app.run(`S.training.blocks['made-up-a'].unfit = [{ cycle: 2, day: 0, slot: 9, set: 0, exercise: 'x', weight: 20, reps: 5, done: true, date: '2019-01-03' }]`);
+
+  assert.deepEqual(weekOf(app, '2018-12-31'), { sets: { '2018-12-31': 3, '2019-01-03': 1 }, workouts: 2, total: 4, planned: 2 });
+  assert.deepEqual(weekOf(app, '2018-12-24'), { sets: { '2018-12-30': 3 }, workouts: 1, total: 3, planned: 2 });
+  assert.deepEqual(weekOf(app, '2019-01-07'), { sets: {}, workouts: 0, total: 0, planned: 2 });
+  assert.equal(weekOf(app, '2018-12-17').planned, null, 'nothing was trained by then');
+
+  const copied = app.run(`weekText('2018-12-31')`);
+  assert.match(copied, /\nTraining: 2 workouts of 2 planned · 4 sets\n/);
+  assert.match(copied, /\nMon, Dec 31: nothing logged · burn n\/a · 3 sets · empty\n/);
+  assert.match(copied, /\nTue, Jan 1: nothing logged · burn n\/a · empty\n/);
+});
+
+test('with no training program the week has no workouts to count, and the summary leaves them out', async () => {
+  const app = openApp();
+  await app.tap('tab', { t: 'progress' });
+  await app.tap('pgOpen', { p: 'week' });
+  assert.match(app.screen(), /Workouts<\/div><div class="fig">—<\/div><div class="under">no program yet</);
+  assert.match(app.screen(), /Sets<\/div><div class="fig">—</);
+  assert.doesNotMatch(app.run('weekText(ui.week)'), /Training:| sets?\b/);
+});
+
+test('the Pace card answers from the 28-day trend: within half a pound a week of plan is on pace', () => {
+  const app = openApp();
+  const says = (plan, trend, cur = true) => app.run(`paceSays(${plan === null ? null : `${plan}*KG_PER_LB`}, ${trend === null ? null : `${trend}*KG_PER_LB`}, ${cur})`);
+  for (const [plan, trend, line] of [
+    [-1, -1, 'You are on pace.'], [-1, -1.5, 'You are on pace.'], [-1, -0.5, 'You are on pace.'],
+    [-1, -1.6, 'You are losing faster than planned.'], [-1, -0.4, 'You are losing slower than planned.'],
+    [-1, 0, 'You are not losing.'], [-1, 0.8, 'You are not losing.'],
+    [1, 2, 'You are gaining faster than planned.'], [1, 0.3, 'You are gaining slower than planned.'], [1, -0.2, 'You are not gaining.'],
+    [0, 0.5, 'You are on pace.'], [0, 0.6, 'You are gaining weight.'], [0, -0.6, 'You are losing weight.'],
+    [null, -1, 'A custom target has no planned pace.'], [-1, null, 'Too soon to judge your pace. It needs 5 weigh-ins over 10 days.'],
+  ]) assert.equal(says(plan, trend), line, `plan ${plan}, trend ${trend}`);
+  assert.equal(says(-1, -1, false), 'You were on pace.');
+});
+
+/* ---------- Progress: this week, sets per muscle and the last 28 days (docs/today-health.md). All made up ---------- */
+// The made-up program on Wednesday, Jan 16, 2030. `change` edits the program before it is loaded.
+function progressPhone(change = () => {}, app = openApp()) {
+  const program = JSON.parse(read('test/browser/made-up-program.json'));
+  change(program);
+  setClock(app, '2030-01-16T12:00:00');
+  app.run(`ui.date=ui.now=today();ui.week=monday(today());addProgram(readProgram(${JSON.stringify(JSON.stringify(program))}));render()`);
+  return app;
+}
+// n ticked sets of an exercise on one date. Each call is its own workout unless `workout` names the same one.
+const did = (app, n, date, { exercise = 'wobble-press', slot = 0, workout = date, weight = 20, done = true } = {}) =>
+  app.run(`for(let i=0;i<${n};i++)S.training.blocks['made-up-a'].sets.push({block:'made-up-a',cycle:0,day:'${workout}',slot:${slot},
+    set:i,exercise:'${exercise}',name:'${exercise}',weight:${weight},reps:9,done:${done},date:'${date}'})`);
+const onProgressPage = async app => { await app.tap('tab', { t: 'progress' }); return app.screen(); };
+const muscles = app => app.json('muscleSets()');
+const chips = app => Object.fromEntries(muscles(app).rows.map(m => [m.name, [m.n, m.state]]));
+// A set in the program's own first slot, on a day the block really has: cycle 0, day 0.
+const tickedOn = (app, n, date, more = {}) => did(app, n, date, { workout: 0, ...more });
+
+test('a muscle counts this week’s ticked sets by the exercise’s shares, else 1 for each of its muscles', () => {
+  const app = progressPhone(p => {
+    p.exercises['sofa-lift'].muscles = ['Pretend', 'Sofa'];
+    p.volume.muscles = ['Imaginary', 'Pretend', 'Sofa'];
+  });
+  did(app, 4, '2030-01-14', { workout: 0 });                                   // Monday: 4 and 2
+  did(app, 3, '2030-01-15', { workout: 1, exercise: 'sofa-lift', slot: 9 });    // Tuesday: muscles only, 1 each
+  did(app, 5, '2030-01-15', { workout: 1, done: false });                       // not ticked
+  did(app, 7, '2030-01-11', { workout: 2 });                                    // last week
+  assert.deepEqual(chips(app), { Imaginary: [4, 'Short'], Pretend: [5, 'Short'], Sofa: [3, 'Short'] });
+});
+
+test('a swapped exercise with no shares of its own counts as the programmed one', () => {
+  const app = progressPhone();
+  did(app, 2, '2030-01-14', { workout: 0, exercise: 'alt:mop-twirl' }); // in the wobble press’s slot
+  assert.deepEqual(chips(app), { Imaginary: [2, 'Short'], Pretend: [1, 'Short'] });
+});
+
+test('a workout’s sets count on the day it began, so one begun on Sunday is last week’s', () => {
+  const app = progressPhone();
+  did(app, 3, '2030-01-13', { workout: 0 });
+  did(app, 3, '2030-01-14', { workout: 0 });
+  assert.deepEqual(chips(app), { Imaginary: [0, 'Short'], Pretend: [0, 'Short'] });
+  assert.equal(muscles(app).rows[0].when, 'Last trained Jan 13.');
+});
+
+test('the three states: Short under volume.low, High over volume.high, On target from one to the other', () => {
+  const at = n => {
+    const app = progressPhone(p => { p.volume.low = 6; p.volume.high = 10; p.volume.muscles = ['Imaginary']; });
+    did(app, n, '2030-01-14', { workout: 0 });
+    const m = muscles(app).rows[0];
+    return [m.state, m.off.trim()];
+  };
+  assert.deepEqual(at(4), ['Short', 'Short by 2.']);
+  assert.deepEqual(at(6), ['On target', '']);
+  assert.deepEqual(at(10), ['On target', '']); // under the file’s target of 12 and still not High: the top is high
+  assert.deepEqual(at(13), ['High', '3 over.']);
+});
+
+test('without volume.high the aim is “or more” and no muscle is High, and one below low is left out', async () => {
+  for (const high of [undefined, 2]) {
+    const app = progressPhone(p => { p.volume.high = high; });
+    did(app, 30, '2030-01-14', { workout: 0 });
+    const screen = await onProgressPage(app);
+    assert.match(shown(screen), /Imaginary &ensp;30 sets, aim 6 or more On target/);
+    assert.doesNotMatch(screen, />High</);
+  }
+});
+
+test('the card says how many muscles are short, shows three, and a row opens all of them', async () => {
+  const app = progressPhone(p => { p.volume.high = 10; p.volume.muscles = ['Imaginary', 'Pretend', 'Attic', 'Cellar']; });
+  did(app, 12, '2030-01-14', { workout: 0 });
+  const screen = await onProgressPage(app);
+  const card = shown(screen.match(/id="muscles">([\s\S]*?)id="trends"/)[1]);
+  assert.match(card, /2 muscles are short Sets this week\. Imaginary/);
+  assert.match(card, /Imaginary &ensp;12 sets, aim 6 to 10 High Pretend &ensp;6 sets, aim 6 to 10 On target Attic &ensp;0 sets, aim 6 to 10 Short All 4 muscles/);
+  assert.doesNotMatch(card, /Cellar|Last trained/);
+  await app.tap('pgOpen', { p: 'muscles' });
+  const all = shown(app.screen());
+  assert.match(all, /Sets per muscle This week, Mon to Sun/);
+  assert.match(all, /High 2 over\. Last trained Mon\./);
+  assert.match(all, /Cellar &ensp;0 sets, aim 6 to 10 Short by 6\. Not trained yet\./);
+  assert.match(all, /Aims come from your program\. A set counts once it is ticked\./);
+});
+
+test('a program without the fields shows no card', async () => {
+  const bare = {
+    'no volume': p => { delete p.volume; },
+    'no low': p => { delete p.volume.low; },
+    'no muscles on any exercise': p => { for (const e of Object.values(p.exercises)) { delete e.muscles; delete e.volume; } },
+  };
+  for (const [name, change] of Object.entries(bare)) {
+    const screen = await onProgressPage(progressPhone(change));
+    assert.doesNotMatch(screen, /Sets per muscle/, name);
+    assert.match(screen, /Last 28 days/, name);
+  }
+  assert.doesNotMatch(await onProgressPage(openApp()), /Sets per muscle/, 'no program');
+});
+
+test('with no list of muscles in the file, every muscle the exercises count for is listed', () => {
+  const app = progressPhone(p => { delete p.volume.muscles; });
+  assert.deepEqual(muscles(app).rows.map(m => m.name), ['Imaginary', 'Pretend']);
+});
+
+test('a day is full from 90% of its target, and today counts once it is full', async () => {
+  const app = openApp();
+  setClock(app, '2030-01-16T12:00:00');
+  app.run(`ui.date=ui.now=today();S.targets.kcal=1000;S.targets.trainOn=false`);
+  const ate = (k, kcal) => app.run(`S.log['${k}']={entries:[{id:'e${k}',slot:'Lunch',name:'Stew',g:100,kcal:${kcal},p:1,c:1,f:1}]}`);
+  ate('2030-01-14', 900);
+  ate('2030-01-15', 890);
+  ate('2030-01-16', 500);
+  let screen = await onProgressPage(app);
+  assert.match(screen, />1 full day out of 2</);
+  assert.equal(screen.match(/class="dish no"/g).length, 4, 'the days to come are dashed');
+  assert.match(screen, /height:100%[\s\S]*height:89%[\s\S]*height:50%/);
+  ate('2030-01-16', 950);
+  assert.match(await onProgressPage(app), />2 full days out of 3</);
+  setClock(app, '2030-01-21T12:00:00');
+  assert.match(await onProgressPage(app), />No full day yet</);
+});
+
+test('the last 28 days give weight, food and a lift a line each, with what changed', async () => {
+  const app = progressPhone();
+  assert.match(shown(await onProgressPage(app)), /Weight No weigh-ins yet Food No complete days in 28 days Lifts No sets yet/);
+  app.run(`S.targets.kcal=2000;S.targets.trainOn=false;
+    S.weights['2029-12-01']=90;S.weights['2030-01-01']=83;S.weights['2030-01-16']=82;
+    for(const[k,kcal]of[['2030-01-08',1900],['2030-01-15',2100],['2030-01-16',5000]])S.log[k]={complete:k!=='2030-01-16',entries:[{id:'e'+k,slot:'Lunch',name:'Stew',g:1,kcal,p:1,c:1,f:1}]}`);
+  tickedOn(app, 1, '2030-01-07', { weight: 35 / 2.20462262 });
+  did(app, 1, '2030-01-14', { workout: 1, weight: 45 / 2.20462262 });
+  const screen = shown(await onProgressPage(app));
+  assert.match(screen, /Weight 180\.8 lb Down 2\.2 lb/);
+  assert.match(screen, /Food 2,000 kcal A day, on target/);
+  assert.match(screen, /Wobble press 45 lb Up 10 lb/);
+  assert.doesNotMatch(screen, /ATP/, 'the website has no readings');
+  await app.tap('pgOpen', { p: 'lift', id: 'wobble-press' });
+  assert.match(app.screen(), /<h1>Training<\/h1>[\s\S]*id="liftpick"/);
+});
+
+test('the ATP line is the last four weeks of the 6-month view against the four before, and opens its chart', async () => {
+  const { app, phone } = made();
+  const k = app.run('today()');
+  phone.spans.length = 0;
+  await app.tap('tab', { t: 'progress' });
+  assert.deepEqual(phone.spans, ['half']);
+  assert.match(shown(app.screen()), /ATP Reading…/);
+  const reply = bodyHalf(k);
+  reply.marks.forEach((m, i) => { m.ready = i < 22 ? 60 : 68; });
+  app.context.window.fuelBodyWeek(JSON.stringify(reply));
+  assert.match(shown(app.screen()), /ATP 68% 8 above last month/);
+  await app.tap('pgOpen', { p: 'score' });
+  assert.deepEqual(phone.spans, ['half', 'month']);
+  app.context.window.fuelBodyWeek(JSON.stringify(bodyMonth(k)));
+  assert.match(app.screen(), /aria-label="Back to Progress"[\s\S]*<h1>Last 30 days<\/h1>/);
+  await app.tap('pgBack');
+  assert.match(app.screen(), /<h1>Progress<\/h1>/);
+  assert.equal(app.run('ui.span'), null);
+});
