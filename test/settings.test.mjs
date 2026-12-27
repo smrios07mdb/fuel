@@ -1323,6 +1323,24 @@ test('a copy that could not be written is sent again on leaving', async () => {
   assert.equal(phone.sent.length, 2);
 });
 
+test('a copy that was not written, with iCloud off, out of reach or not listed yet, is sent again on leaving', async () => {
+  for (const [problem, said] of [['off', /iCloud Drive is off/], ['unreachable', /cannot be reached/],
+    ['unlisted', /has not listed your copies yet\. mTOR tries again when you next leave the app\./]]) {
+    const phone = cloudPhone(), app = openCloud(phone);
+    await logSomething(app);
+    app.arrives({});
+    leave(app);
+    assert.equal(phone.sent.length, 1, problem);
+    app.arrives({ problem }); // the answer to that copy
+    assert.match(leadOf(app), said);
+    app.arrives({}); // a later look is fine
+    leave(app);
+    assert.equal(phone.sent.length, 2, problem);
+    leave(app);
+    assert.equal(phone.sent.length, 2, `${problem}: and then no more`);
+  }
+});
+
 test('with iCloud off leaving sends nothing, and a copy left as it was is said on Backup', async () => {
   const phone = cloudPhone(), app = openCloud(phone);
   app.arrives({ problem: 'off' });

@@ -401,6 +401,7 @@ const CLOUD_PROBLEMS={
   off:'iCloud Drive is off for mTOR. Turn it on in Settings, under your name, then iCloud.',
   full:'Your iCloud storage is full. Free up space in iCloud.',
   unreachable:'iCloud cannot be reached. Try again when the phone is online.',
+  unlisted:'iCloud has not listed your copies yet. mTOR tries again when you next leave the app.',
   write:'The file could not be written. mTOR tries again when you next leave the app.',
   upload:'iCloud did not take the upload. Check iCloud Drive in Settings.'};
 const FEWER='The newest copy has fewer logged days than the one before. All older copies were kept.';
@@ -412,6 +413,8 @@ function cloudWarn(m){if(toast.undo)setTimeout(()=>cloudWarn(m),1000);else toast
 const dayAgo=k=>{const n=dayDiff(k,today());return shortDate(k)+', '+(n>0?plural(n,'day')+' ago':'today')};
 /* after a save. A moment later, so that a burst of saves makes one copy and the screen is drawn first */
 function queueCopy(){if(!window.fuelCloud)return;cloudWanted=cloudStale=true;clearTimeout(cloudT);cloudT=setTimeout(dailyCopy,1000)}
+// the answers after which the copy may not have been written. Sending again is harmless: an unchanged one is not rewritten
+const NOT_WRITTEN=['off','unreachable','unlisted','write'];
 /* leaving: mTOR goes to the background or closes. It does not wait for the first answer about the folder */
 function dailyCopy(leaving){
   if(!window.fuelCloud||!(leaving?cloudStale:cloudWanted&&cloud&&cloud.checked))return;
@@ -434,7 +437,7 @@ function cloudArrived(json){
   let next;try{next=JSON.parse(json)}catch(e){return}
   const was=backupNotice();
   cloud={...next,checked:true};
-  if(cloud.problem==='write')cloudStale=true; // not written: sent again on leaving
+  if(NOT_WRITTEN.includes(cloud.problem))cloudStale=true; // sent again on leaving
   if(cloud.fewer&&fewerSaid!==cloud.day){fewerSaid=cloud.day;cloudWarn(FEWER)}
   paintCloud();
   if(was!==backupNotice()&&['today','foods','settings'].includes(ui.tab)&&!document.body.classList.contains('sheet'))showAdded();

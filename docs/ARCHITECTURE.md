@@ -82,7 +82,7 @@ A cut or a bulk ends at the goal weight. Only the page works it out (`checkGoal`
 
 - `fuel.previous.json` is the last readable data before the latest change. No screen reads it.
 - Snapshots: the last 7 days used, 3 from before an erase, import or restore, 3 from before a first read of Apple Health, and on the web 5 from before an update.
-- The iCloud copy is made at the first save of a day, and that day's file is brought up to date when mTOR goes to the background. It is never replaced by one with less (`CloudCopies.swift`). It keeps 14, plus one a month for 6 months.
+- The iCloud copy is made at the first save of a day, and that day's file is brought up to date when mTOR goes to the background. A day's file is made only once iCloud has listed the copies it has, and is not replaced by data that lost much of it (`CloudCopies.swift`). It keeps 14, plus one a month for 6 months.
 - Apple scores typed on the watch are in the phone's `Apple` folder and nowhere else.
 
 ## Outside

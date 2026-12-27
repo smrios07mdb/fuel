@@ -9,7 +9,7 @@ struct CloudDrive: Sendable {
 
     init(folder: URL) {
         memory = folder.appending(path: "cloud.json")
-        backup = CloudBackup(memory: memory, folder: Self.folder, upload: Self.upload)
+        backup = CloudBackup(memory: memory, folder: Self.folder, upload: Self.upload, listed: Self.listed)
     }
 
     func lastUploaded() -> String? { CloudBackup.lastUploaded(memory: memory) }
@@ -48,6 +48,50 @@ struct CloudDrive: Sendable {
         else { return nil }
         // Only what is in Documents shows in Files.
         return container.appending(path: "Documents", directoryHint: .isDirectory)
+    }
+
+    /// The copies iCloud knows of, also those the folder does not show yet: on a new or restored iPhone the list
+    /// takes a while to arrive. Nil when it has not arrived in time.
+    @Sendable private static func listed() async -> Set<String>? {
+        await Listing().names(within: .seconds(10))
+    }
+
+    /// One search of mTOR's folder in iCloud. It answers once, when its first gathering ends or the time is up.
+    @MainActor
+    private final class Listing {
+        private let query = NSMetadataQuery()
+        private var waiting: CheckedContinuation<Set<String>?, Never>?
+        private var observer: (any NSObjectProtocol)?
+
+        func names(within limit: Duration) async -> Set<String>? {
+            query.searchScopes = [NSMetadataQueryUbiquitousDocumentsScope]
+            query.predicate = NSPredicate(format: "%K LIKE %@", NSMetadataItemFSNameKey, "fuel-backup-*.json")
+            return await withCheckedContinuation { continuation in
+                waiting = continuation
+                observer = NotificationCenter.default.addObserver(
+                    forName: .NSMetadataQueryDidFinishGathering, object: query, queue: .main
+                ) { _ in
+                    MainActor.assumeIsolated { self.finish(gathered: true) }
+                }
+                guard query.start() else { return finish(gathered: false) }
+                Task {
+                    try? await Task.sleep(for: limit)
+                    finish(gathered: false)
+                }
+            }
+        }
+
+        private func finish(gathered: Bool) {
+            guard let waiting else { return }
+            self.waiting = nil
+            query.disableUpdates()
+            let names = query.results.compactMap {
+                ($0 as? NSMetadataItem)?.value(forAttribute: NSMetadataItemFSNameKey) as? String
+            }
+            query.stop()
+            if let observer { NotificationCenter.default.removeObserver(observer) }
+            waiting.resume(returning: gathered ? Set(names) : nil)
+        }
     }
 
     @Sendable private static func upload(_ file: URL) -> CloudUpload {

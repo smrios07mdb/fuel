@@ -170,7 +170,8 @@ The iPhone app also makes this file by itself, at the first save of each day. It
 
 - It keeps the newest 14 copies, and one from each of the last 6 months with a copy. Other files in the folder are left alone.
 - When a new copy has fewer logged days than the one before, nothing is removed and Backup says so.
-- A day's copy is never written over by one with fewer logged days. An empty or new install does not replace one that holds more, and Backup says so.
+- An empty or new install does not replace a day's copy that holds more, and Backup says so. Nor does your own app after it lost much, such as after Erase all data.
+- mTOR makes a day's file only once iCloud has said which copies it has. Until then it tries again later.
 - Backup shows the newest copy that finished uploading. The backup reminder stops while that copy is under 2 days old.
 
 The web app makes no such copy.

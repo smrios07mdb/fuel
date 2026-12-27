@@ -7,11 +7,18 @@ public struct CloudCopies: Sendable {
     public static let containerID = "iCloud.io.github.smrios07mdb.fuel"
     static let daysKept = 14
     static let monthsKept = 6
+    /// The most this install's own copy of today may lose and still be written over with fewer logged days: such as
+    /// a food or weigh-in on a wrong date, deleted since. An erase loses far more, the saved foods among it.
+    static let fewDays = 2
+    static let fewItems = 10
 
     private let folder: URL
+    private let known: Set<String>
 
-    public init(folder: URL) {
+    /// `known`: names of files iCloud says it has, which the folder may not show yet.
+    public init(folder: URL, known: Set<String> = []) {
         self.folder = folder
+        self.known = known
     }
 
     public static func name(day: String) -> String { "fuel-backup-\(day).json" }
@@ -116,11 +123,11 @@ public struct CloudCopies: Sendable {
 
     /// The copies in the folder, newest first.
     public func copies() throws -> [Copy] {
-        let names: [String]
+        var names: [String] = []
         do {
             names = try FileManager.default.contentsOfDirectory(atPath: folder.path(percentEncoded: false))
         } catch CocoaError.fileReadNoSuchFile {
-            return []
+            // No folder yet. iCloud may still know of copies.
         }
         var found: [String: Copy] = [:]
         for listed in names {
@@ -137,6 +144,11 @@ public struct CloudCopies: Sendable {
             }
             found[day] = Copy(day: day, onPhone: !away, url: url)
         }
+        for name in known {
+            guard let day = Self.day(of: name), found[day] == nil else { continue }
+            let url = folder.appending(path: name, directoryHint: .notDirectory)
+            found[day] = Copy(day: day, onPhone: false, url: url)
+        }
         return found.values.sorted { $0.day > $1.day }
     }
 
@@ -145,8 +157,8 @@ public struct CloudCopies: Sendable {
         case already
         /// The backup has no logged day, so there is nothing to keep.
         case empty
-        /// The day's copy was left as it was: it has more logged days, or another phone or install made it and it
-        /// holds things this backup lacks.
+        /// The day's copy was left as it was: another phone or install made it and it holds things this backup lacks,
+        /// or this install made it and much of what it holds is gone.
         case kept
         /// `fewer`: the copy has fewer logged days than the one before, so nothing was removed.
         case written(fewer: Bool)
@@ -159,7 +171,9 @@ public struct CloudCopies: Sendable {
     /// kept whatever its date: with iCloud full the newer ones are only on the phone, and go with it.
     ///
     /// `mine` has the marks of the copies this install wrote or matched. The day's copy with one of them is this
-    /// data from earlier, so what was deleted since may go from it. `remember` is told the mark before a write.
+    /// data from earlier, so what was deleted since may go from it, but not much of it at once (`fewDays`,
+    /// `fewItems`). Any other copy is written over only by a backup that holds all of it. `remember` is told the
+    /// mark before a write.
     public func add(
         _ text: String, day: String, uploaded: String? = nil, mine: Set<String> = [],
         remember: (String) -> Void = { _ in }
@@ -181,10 +195,8 @@ public struct CloudCopies: Sendable {
                 return .already
             }
             // A damaged one is no copy to keep.
-            if let held = Holds(old) {
-                guard new.days.count >= held.days.count,
-                    mine.contains(Self.mark(there)) || new.items.isSuperset(of: held.items)
-                else { return .kept }
+            if let held = Holds(old), !Self.mayWriteOver(held, with: new, own: mine.contains(Self.mark(there))) {
+                return .kept
             }
         } else if let older, older.day == before.first?.day, let there = try? Self.read(older.url),
             let old = Self.parse(there), Self.same(old, file)
@@ -212,6 +224,13 @@ public struct CloudCopies: Sendable {
             }
         }
         return .written(fewer: false)
+    }
+
+    private static func mayWriteOver(_ held: Holds, with new: Holds, own: Bool) -> Bool {
+        let fewer = new.days.count < held.days.count
+        guard own else { return !fewer && new.items.isSuperset(of: held.items) }
+        return !fewer
+            || held.days.subtracting(new.days).count <= fewDays && held.items.subtracting(new.items).count <= fewItems
     }
 
     // iCloud Drive changes files on its own, so they are read and written in turn with it.

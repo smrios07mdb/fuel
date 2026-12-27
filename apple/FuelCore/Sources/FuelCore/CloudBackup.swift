@@ -7,6 +7,8 @@ public enum CloudProblem: String, Codable, Sendable {
     /// The iCloud storage is full.
     case full
     case unreachable
+    /// iCloud has not yet said which copies it has, as on a new or restored iPhone. Nothing is written until it has.
+    case unlisted
     /// The file could not be written on the phone.
     case write
     /// iCloud did not take the file, for a reason it does not name here.
@@ -41,6 +43,8 @@ public actor CloudBackup {
         var uploaded: String?
         var fewer: String?
         var failed = false
+        /// The last copy was not written, for want of iCloud's list.
+        var unlisted: Bool?
         /// The day whose copy was left as it was.
         var kept: String?
         /// The marks of the newest copies this install wrote or matched (`CloudCopies.mark`).
@@ -49,15 +53,21 @@ public actor CloudBackup {
 
     private let folder: @Sendable () -> URL?
     private let upload: @Sendable (URL) -> CloudUpload
+    private let listed: @Sendable () async -> Set<String>?
     private let file: URL
+    /// Counts the calls to `copy`: one that waited for iCloud gives way to a later one.
+    private var turn = 0
 
-    /// `folder` is nil while iCloud is off. `memory` is a small file on the phone.
+    /// `folder` is nil while iCloud is off. `listed` is the names of the copies iCloud says it has, also those the
+    /// folder does not show yet, and nil when it cannot say in time. `memory` is a small file on the phone.
     public init(
-        memory: URL, folder: @escaping @Sendable () -> URL?, upload: @escaping @Sendable (URL) -> CloudUpload
+        memory: URL, folder: @escaping @Sendable () -> URL?, upload: @escaping @Sendable (URL) -> CloudUpload,
+        listed: @escaping @Sendable () async -> Set<String>?
     ) {
         file = memory
         self.folder = folder
         self.upload = upload
+        self.listed = listed
     }
 
     /// The newest uploaded copy as last seen, so that Today need not wait for iCloud.
@@ -70,12 +80,27 @@ public actor CloudBackup {
     }
 
     /// The day's copy, made or brought up to date from the page's backup file.
-    public func copy(_ text: String, day: String) -> CloudStatus {
+    /// A day the folder shows no copy of may still have one in iCloud, so iCloud is asked first.
+    public func copy(_ text: String, day: String) async -> CloudStatus {
+        turn += 1
+        let mine = turn
         let folder = folder()
         if let folder {
+            var known: Set<String>? = []
+            if let shown = try? CloudCopies(folder: folder).copies(), !shown.contains(where: { $0.day == day }) {
+                known = await listed()
+                // A later call came while this one waited: its data is newer.
+                if mine != turn { return status(in: folder) }
+            }
             var memory = Self.read(file)
+            memory.unlisted = known == nil
+            guard let known else {
+                memory.failed = false
+                keep(memory)
+                return status(in: folder)
+            }
             do {
-                let copies = CloudCopies(folder: folder)
+                let copies = CloudCopies(folder: folder, known: known)
                 let uploaded = try copies.copies().first { state($0) == .done }?.day
                 // Kept before the write too: an app stopped in the middle still knows its own copy.
                 let added = try copies.add(text, day: day, uploaded: uploaded, mine: Set(memory.wrote ?? [])) {
@@ -124,6 +149,7 @@ public actor CloudBackup {
             // An earlier version of today's copy is in iCloud while the newer one is on its way.
             if memory.uploaded == newest.day { status.uploaded = newest.day }
         }
+        if memory.unlisted == true { status.problem = .unlisted }
         if memory.failed { status.problem = .write }
         memory.uploaded = status.uploaded
         keep(memory)
