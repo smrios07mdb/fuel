@@ -23,6 +23,42 @@ const liftedOn = (app, date, lb, { block = 'made-up-a', cycle = 0, day = 0 } = {
   addSets(app, block, [lift(block, { cycle, day, date, weight: lb / 2.20462262 })]);
 const nothingLogged = async () => { const app = await withTwoBlocks(); freshBlockA(app); return app; };
 
+// VoiceOver reads a chart's label and nothing else of it, so the label carries the numbers a finger would read.
+const chartLabel = (app, id) => app.screen().match(new RegExp(`id="${id}"><svg [^>]*aria-label="([^"]*)"`))[1];
+
+test('the weight chart says its first, last, lowest and highest day, and which range is picked', async () => {
+  const app = openApp();
+  setClock(app, '2030-01-15T12:00:00');
+  app.run(`S.weights={};[[10,181],[8,183],[5,178],[1,180]].forEach(([ago,lb])=>S.weights[addDays(today(),-ago)]=fromDisp(lb));save()`);
+  await app.tap('tab', { t: 'progress' });
+  await app.tap('pgOpen', { p: 'weight' });
+  assert.match(chartLabel(app, 'chart'), /^Weight\. By day\. First 181 lb on Jan 5, last 180 lb on Jan 14, lowest 178 lb on Jan 10, highest 183 lb on Jan 7\. Latest 7-day average [\d.]+ lb\.$/);
+  const ranges = () => [...app.screen().matchAll(/data-a="range"[^>]*aria-pressed="(true|false)"/g)].map(m => m[1]);
+  assert.deepEqual(ranges(), ['false', 'true', 'false'], '90 days to start with');
+  await app.tap('range', { n: '0' });
+  assert.deepEqual(ranges(), ['false', 'false', 'true']);
+});
+
+test('the food chart says its first, last, lowest and highest logged day against the target', async () => {
+  const app = openApp();
+  setClock(app, '2030-01-15T12:00:00');
+  app.run(`[[6,1800,true],[4,2900,true],[2,1500,false],[1,2000,true]].forEach(([ago,kcal,complete])=>{
+    S.log[addDays(today(),-ago)]={entries:[{id:'e'+ago,slot:'Lunch',name:'Made-up stew',g:300,kcal,p:30,c:40,f:12}],complete}});save()`);
+  await app.tap('tab', { t: 'progress' });
+  await app.tap('pgOpen', { p: 'food' });
+  assert.match(chartLabel(app, 'foodchart'), /\. By logged day\. First 1,800 of [\d,]+ kcal on Wed, Jan 9, last 2,000 of [\d,]+ kcal on Mon, Jan 14, lowest 1,500 of [\d,]+ kcal on Sun, Jan 13, not complete, highest 2,900 of [\d,]+ kcal on Fri, Jan 11\.$/);
+});
+
+test('the lift chart says its first, last, lowest and highest cycle', async () => {
+  const app = await nothingLogged();
+  addSets(app, 'made-up-a', [lift('made-up-a', { date: '2030-01-10' })]);
+  await onProgress(app);
+  assert.match(chartLabel(app, 'liftchart'), /Estimated one-rep max by cycle\. Only 120 lb in cycle 1, Jan 10\.$/);
+  addSets(app, 'made-up-b', [lift('made-up-b', { slot: 1, date: '2029-11-02', reps: 3 })]);
+  app.run('render()');
+  assert.match(chartLabel(app, 'liftchart'), /First 110 lb in cycle 1, Nov 2, last 120 lb in cycle 1, Jan 10, lowest 110 lb in cycle 1, Nov 2, highest 120 lb in cycle 1, Jan 10\.$/);
+});
+
 test('Progress, Training shows the empty text until a set is ticked', async () => {
   const bare = openApp();
   assert.match(await onProgress(bare), />Log a set to see your progress here\.</);

@@ -18,6 +18,18 @@ test('pasted food is logged with the right totals and is still there after a rel
   assert.match(reloaded.screen(), /Chicken rice bbq/);
 });
 
+test('VoiceOver is told which half of saved foods, which food source and which unit is picked', async () => {
+  const app = openApp();
+  const picked = html => [...html.matchAll(/<button data-a="(seg|ptab|aunit)" data-.="([a-z]+)"[^>]*aria-pressed="(true|false)"/g)].map(m => m.slice(1).join(' '));
+  await app.tap('tab', { t: 'foods' });
+  await app.tap('foodsView', { v: 'saved' });
+  assert.deepEqual(picked(app.screen()), ['seg foods true', 'seg meals false']);
+  app.run("openPicker('log','Lunch','foods')");
+  assert.deepEqual(picked(app.sheet()), ['ptab recent false', 'ptab foods true', 'ptab meals false', 'ptab usda false']);
+  await app.tap('pickFood', { id: app.run('S.foods[0].id') });
+  assert.deepEqual(picked(app.sheet()).filter(x => x.startsWith('aunit')).slice(0, 2), ['aunit g true', 'aunit oz false']);
+});
+
 test('a comma before three digits separates thousands, any other is a decimal comma', () => {
   const app = openApp();
   for (const [typed, value] of [['1,250', 1250], ['1,250.5', 1250.5], ['12,500', 12500], ['1,250,000', 1250000], ['80,5', 80.5], ['0,125', 0.125],

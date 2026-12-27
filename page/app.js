@@ -9,16 +9,18 @@ const vUnopened=()=>`<div class="unopen">${MARK}${tor('hurt')}<div class="top"><
     +'<p class="note">If it still does not open, close mTOR and open it again.</p>')+'</div>';
 function render(){
   if(unopened){$('#app').innerHTML=vUnopened();return}
+  const was=document.activeElement;
   syncGoal();
   if(ui.tab==='today'&&!hasToday())ui.tab='foods';
   document.body.classList.toggle('web',!hasToday());
   const at=ui.tab==='settings'?(hasToday()?'today':'foods'):ui.tab; // Settings is reached from the gear there
-  document.querySelectorAll('nav button[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===at));
+  document.querySelectorAll('nav button[data-t]').forEach(b=>{const on=b.dataset.t===at;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});
   $('#app').innerHTML=({today:vToday,foods:vFoods,train:vTrain,progress:vProgress,settings:vSettings})[ui.tab]();
   $('#navgear').innerHTML=hasToday()?'':gearBtn(); // on a wide website the gear is in the top bar
   document.body.classList.toggle('focusing',ui.tab==='train'&&!!ui.focus);
   if(ui.tab==='progress'||ui.tab==='today'&&(ui.span||ui.card))bindChart();
   restPaint();
+  refocus(was);
 }
 const btn=(b,pri,sm)=>`<button class="btn${pri?' pri':''}${sm?' sm':''}" ${b[1]}>${b[0]}</button>`;
 /* every screen opens with one answer and one filled button for the next step. No main: nothing needs doing */
@@ -94,6 +96,12 @@ const linkRow=(icon,name,act,sub)=>`<button class="row" ${act}>${icon}<span clas
 let charts={},chartW=330;
 /* a chart card's title states the finding, worked out from its data. With too little to say it is the plain name */
 const chartTitle=t=>`<h3 class="ctitle">${t}</h3>`;
+/* what VoiceOver hears of a chart after its title: numbers a finger reads off it. value: a point's number. say: the point in words */
+function chartSaid(pts,value,say){
+  if(pts.length===1)return `Only ${say(pts[0])}.`;
+  const by=[...pts].sort((a,b)=>value(a)-value(b));
+  return `First ${say(pts[0])}, last ${say(pts[pts.length-1])}, lowest ${say(by[0])}, highest ${say(by[by.length-1])}.`;
+}
 /* the weight chart and its kin: the change in the 7-day average from the first reading on screen to the last.
    It needs what the trend needs: 5 readings over 10 days */
 function trendTitle(m,pts){
@@ -115,8 +123,9 @@ function chart(){
   const X=k=>L+(W-L-R)*dayDiff(x0,k)/span,Y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo));
   charts.chart=pts.map(p=>({x:X(p.k),y:Y(p.avg),tip:`${shortDate(p.k)} · ${r1(p.v)}${unit==='%'?'%':' '+unit}<br><span>7-day avg ${r1(p.avg)}</span>`}));
   const ticks=[lo+(hi-lo)*0.1,(lo+hi)/2,hi-(hi-lo)*0.1];
-  const last=pts[pts.length-1],title=trendTitle(m,pts);
-  return `<div class="card chartcard">${fig(1)}${chartTitle(title)}<div class="chart" id="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${title}">
+  const last=pts[pts.length-1],title=trendTitle(m,pts),amt=v=>r1(v)+(unit==='%'?'%':' '+unit);
+  const said=`By day. ${chartSaid(pts,p=>p.v,p=>`${amt(p.v)} on ${shortDate(p.k)}`)} Latest 7-day average ${amt(last.avg)}.`;
+  return `<div class="card chartcard">${fig(1)}${chartTitle(title)}<div class="chart" id="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${title}. ${said}">
   ${chartGrid(L,W-R,T,H-B)}${ticks.map(t=>`<text x="${L-6}" y="${Y(t)+4}" text-anchor="end">${r0(t)}</text>`).join('')}
   <line class="base" x1="${L}" x2="${W-R}" y1="${H-B}" y2="${H-B}"/>
   ${pts.map(p=>`<circle class="read" cx="${X(p.k)}" cy="${Y(p.v)}" r="3"/>`).join('')}
@@ -143,15 +152,51 @@ function bindChart(){
   }
 }
 
+/* ---------- the place ---------- */
+/* VoiceOver and a keyboard stay where they were: a redraw replaces buttons, so the new copy of one is focused again, and a
+   sheet starts at its title. The focus outline shows only when the last input was a keyboard */
+let keys=false,lastTap=null,opener=null,sheetTitle=''; // opener: the button that the open sheet came from
+function focusOn(el){
+  if(!keys){el.dataset.quiet='1';el.addEventListener('blur',()=>delete el.dataset.quiet,{once:true})}
+  el.focus({preventScroll:true});
+}
+const buttonMark=b=>b.tagName+'|'+b.id+'|'+JSON.stringify({...b.dataset,armed:undefined,orig:undefined,quiet:undefined});
+const buttonSays=b=>b.getAttribute('aria-label')||b.textContent;
+/* the new copy of a button or list that a redraw replaced. Of two alike, the one that reads the same */
+function twin(old){
+  if(!/^(BUTTON|SELECT)$/.test(old.tagName)||!(old.id||old.dataset.a))return null;
+  const all=[...document.querySelectorAll(old.tagName)].filter(b=>buttonMark(b)===buttonMark(old));
+  return all.find(b=>buttonSays(b)===buttonSays(old))||all[0]||null;
+}
+function refocus(old){ // only after a redraw dropped the focus, so it is never taken from a field that has it
+  if(!old||old.isConnected!==false||document.activeElement&&document.activeElement!==document.body)return;
+  const now=twin(old)||old.tagName==='BUTTON'&&sheetOpen()&&$('#shttl');
+  if(now)focusOn(now);
+}
+function backTo(old){ // after a sheet closed
+  const now=old.isConnected===false?twin(old):old.isConnected&&old;
+  if(now)focusOn(now);
+}
+document.addEventListener('keydown',ev=>{ // typing in a field is not moving with a keyboard
+  keys=ev.key==='Tab'||!/^(INPUT|SELECT|TEXTAREA)$/.test(ev.target.tagName);
+  if(keys)delete document.activeElement?.dataset?.quiet;
+},true);
+document.addEventListener('pointerdown',()=>{keys=false},true);
+
 /* ---------- sheets ---------- */
 let ctx={};
 function sheet(title,body,micro,plain){ // plain: a sheet of Today or Train, or the plus sheet, with no graph paper
+  const redraw=sheetOpen()&&title===sheetTitle,was=document.activeElement;
+  if(!sheetOpen())opener=was&&was.tagName==='BUTTON'?was:lastTap;
+  sheetTitle=title;
   dropReplace();ui.redate=null;$('#sheet').classList.toggle('paper',!plain);
-  $('#sheet').innerHTML=`<div class="shh"><div><div class="micro" id="shmicro">${micro||''}</div><h2 class="ttl" id="shttl">${esc(title)}</h2></div><button class="btn round" data-a="close" aria-label="Close">✕</button></div><div class="shb">${body}</div>`;
+  $('#sheet').innerHTML=`<div class="shh"><div><div class="micro" id="shmicro">${micro||''}</div><h2 class="ttl" id="shttl">${esc(title)}</h2></div><button class="btn round" data-a="close" aria-label="Close">✕</button><div class="sr" role="status" id="shsaid"></div></div><div class="shb">${body}</div>`;
   document.body.classList.add('sheet');
+  const h=$('#shttl');h.tabIndex=-1; // so it can take the focus
+  if(redraw)refocus(was);else focusOn(h);
 }
-function closeSheet(){dropReplace();if(deferred){deferred=false;setTimeout(addWaiting)}ui.redate=null;ui.crossed=false;document.body.classList.remove('sheet');$('#sheet').innerHTML=''}
-function toast(m,undo){const t=$('#toast');t.innerHTML='<span>'+esc(m)+'</span>'+(undo?'<button data-a="undo">Undo</button>':'');toast.undo=undo||null;t.classList.toggle('act',!!undo);t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>{t.classList.remove('on');toast.undo=null},undo?6000:Math.max(2200,m.length*70))}
+function closeSheet(){dropReplace();if(deferred){deferred=false;setTimeout(addWaiting)}ui.redate=null;ui.crossed=false;document.body.classList.remove('sheet');$('#sheet').innerHTML='';const back=opener;opener=null;if(back)backTo(back)}
+function toast(m,undo){const t=$('#toast');t.innerHTML='<span>'+esc(m)+'</span>'+(undo?'<button data-a="undo">Undo</button>':'');toast.undo=undo||null;t.classList.toggle('act',!!undo);t.classList.add('on');if(sheetOpen())$('#shsaid').textContent=m;clearTimeout(toast.t);toast.t=setTimeout(()=>{t.classList.remove('on');toast.undo=null},undo?6000:Math.max(2200,m.length*70))}
 async function copyText(text,msg,title){
   try{await navigator.clipboard.writeText(text);toast(msg)}
   catch(e){sheet(title,`<div class="stack"><label class="field"><span class="micro">Select all, then copy</span><textarea id="cp" readonly style="height:300px">${esc(text)}</textarea></label><button class="btn pri full" data-a="close">Done</button></div>`,'Copy');const a=$('#cp');a.focus();a.select()}
@@ -184,7 +229,10 @@ Object.assign(A,{
   undo(){const f=toast.undo;toast.undo=null;clearTimeout(toast.t);$('#toast').classList.remove('on');if(f)f()},
 });
 document.addEventListener('touchstart',()=>{},{passive:true}); // iOS shows a press (:active) only with this
-document.addEventListener('click',ev=>{const el=ev.target.closest('[data-a]');if(!el||el.disabled)return;if(rest)unlockAudio();rollDay();const fn=A[el.dataset.a];if(fn)fn(el.dataset,el)}); // a tap just after midnight saves to the new day
+document.addEventListener('click',ev=>{const el=ev.target.closest('[data-a]');if(!el||el.disabled)return;if(rest)unlockAudio();rollDay();const fn=A[el.dataset.a]; // a tap just after midnight saves to the new day
+  if(!fn)return;
+  lastTap=el;const done=fn(el.dataset,el);refocus(el);if(done&&done.then)done.then(()=>refocus(el));
+});
 document.addEventListener('input',ev=>{
   const t=ev.target;
   if(t.id==='ukey'){S.settings.usdaKey=t.value.trim();save();refreshLead()}
