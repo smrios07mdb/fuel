@@ -57,6 +57,14 @@ function trAfter(b,v){ // the next unfinished day after the one on screen, or an
   const days=trDays(b),i=days.findIndex(x=>x.c===v.c&&x.d===v.d);
   return days.slice(i+1).concat(days.slice(0,i)).find(x=>trOpen(b,x));
 }
+/* the way on from a done day, when it is the current block's last or none is left: the next block in the order they
+   were loaded, then round to the first. One whose last day is done is passed over. null where there is none to start */
+function trNextBlock(b,v){
+  const T=S.training,end=trDays(b).pop();
+  if(v.b!==T.current||!trDone(b,v.c,v.d)||!(v.c===end.c&&v.d===end.d||trOver(b)))return null;
+  const ids=Object.keys(T.blocks),i=ids.indexOf(v.b);
+  return ids.slice(i+1).concat(ids.slice(0,i)).find(id=>trOpen(T.blocks[id],trDays(T.blocks[id]).pop()))||null;
+}
 function trNow(){ // the day on screen, picked again if the program no longer has it. null with no program
   let v=ui.tr;const all=blocks(),has=v&&hasKey(all,v.b),b=has&&all[v.b];
   if(b&&b.program.cycles[v.c]&&trDay(b,v.c,v.d))return v;
@@ -636,12 +644,17 @@ function trDoneLine(q){
   return `<button class="trrow" data-a="trOpenEx" data-s="${q.s}"><span class="nm"><b>${esc(q.ex.name)}</b><span class="mu">${esc(sub)}</span></span>${q.skip?'<span class="chip">Skipped</span>':DONE}${NEXT}</button>`;
 }
 const trListHTML=(title,rows)=>rows.length?`<div><h2>${title}</h2><div class="card trlist">${rows.join('')}</div></div>`:'';
-/* every set of a finished day is in: what was done, and the way to the next day */
+/* filled where the screen has no other filled button */
+const trStartHTML=(id,filled)=>`<button class="btn${filled?' pri':''} full" data-a="trStartBlock" data-id="${esc(id)}">Start ${esc(blocks()[id].program.name)}</button>`;
+const trDaySays=(b,x,c)=>`Day ${x.d+1}, ${esc(trDay(b,x.c,x.d).name)}${x.c===c?'':', in cycle '+(x.c+1)}`; // c: the cycle that needs no saying
+/* every set of a finished day is in: what was done, and the way to the next day or block */
 function trDoneCard(b,v,list){
   const day=trDay(b,v.c,v.d),t=b.times[trKey(v.c,v.d)],min=t?Math.round((t.end-t.start)/6e4):0,after=trAfter(b,v);
+  const id=trNextBlock(b,v),to=id&&blocks()[id];
   const first=list.flatMap(q=>q.logs.filter(x=>x&&x.done&&x.date).map(x=>x.date)).sort()[0];
   return `<div class="card trx trdone" role="status"><div class="trdhead"><div><h2>${esc(day.name)} is done.</h2><p class="mu">${plural(trTicked(list),'set')} logged${min?` in ${min} min`:''}.${first?' Started '+niceDate(first)+'.':''}</p></div>${tor('proud')}</div>`
-    +(after?`<button class="btn pri full" data-a="trNext">Open the next day</button><p class="mu mid">Next is Day ${after.d+1}, ${esc(trDay(b,after.c,after.d).name)}${after.c===v.c?'':', in cycle '+(after.c+1)}.</p>`:'')+'</div>';
+    +(to?trStartHTML(id,true)+`<p class="mu mid">It starts with ${trDaySays(to,trStart(to),0)}.</p>`:'')
+    +(after?`<button class="btn${to?'':' pri'} full" data-a="trNext">Open the next day</button><p class="mu mid">Next is ${trDaySays(b,after,v.c)}.</p>`:'')+'</div>';
 }
 function vTrain(){
   const v=trNow();
@@ -660,9 +673,11 @@ function vTrain(){
   const others=list.filter(q=>q!==open),next=others.filter(q=>!q.skip&&trRow(q)!==undefined);
   const done=others.filter(q=>!next.includes(q)).map(trDoneLine),g=trGeneralNow(b);
   const gCard=g&&(g.held??(!g.done&&!over));
+  const start=!todo.length||saved?trNextBlock(b,v):null; // no done card here: all skipped, or saved on the watch
   if(g&&over&&!gCard)done.unshift(trGeneralRow(g));
   const main=(over?trDoneCard(b,v,list)+(cy.note?`<div class="card trx"><b>Cycle ${v.c+1} of ${p.cycles.length}${cy.name?', '+esc(cy.name):''}</b><p>${esc(cy.note)}</p></div>`:''):'')
-    +(!todo.length&&trAfter(b,v)?'<button class="btn pri full" data-a="trNext">Open the next day</button>':'')
+    +(start?trStartHTML(start,!todo.length):'')
+    +(!todo.length&&trAfter(b,v)?`<button class="btn${start?'':' pri'} full" data-a="trNext">Open the next day</button>`:'')
     +(!g?'':gCard?trGeneralCard(g):over?'':`<div class="card trlist general">${trGeneralRow(g)}</div>`)
     +(open?trCard(b,list,open):'');
   const side=trListHTML('Next',next.map(q=>trLine(b,list,q)))
@@ -748,6 +763,9 @@ Object.assign(A,{
   trCycle(d){const v=ui.tr,p=blocks()[v.b].program,c=v.c+ +d.n;if(!p.cycles[c])return;ui.tr={b:v.b,c,d:p.plans[p.cycles[c].plan][v.d]?v.d:0};ui.ex=ui.set=null;render();trRedraw()},
   trPick(d){ui.tr={...ui.tr,d:+d.d};ui.ex=ui.set=null;closeSheet();window.scrollTo(0,0);render()},
   trNext(){const v=ui.tr,x=trAfter(blocks()[v.b],v);if(!x)return;ui.tr={b:v.b,...x};ui.ex=ui.set=null;window.scrollTo(0,0);render()},
+  trStartBlock(d){const all=blocks();if(!hasKey(all,d.id))return;const held=ui.tr,back=keep(); // Undo goes back to the day on screen too
+    S.training.current=d.id;ui.tr={b:d.id,...trStart(all[d.id])};ui.ex=ui.set=null;save();window.scrollTo(0,0);render();
+    done('Current block: '+all[d.id].program.name,()=>{ui.tr=held;back()})},
   trGo(d){closeSheet();ui.ex=ui.set=null;render();const el=['#w-','#r-'].map(x=>$(x+d.s+'-'+d.i));const to=el.find(x=>!x.value)||el[0];to.scrollIntoView({block:'center'});to.focus({preventScroll:true})},
   trDaySheet(){ctx.blocks=false;trDaySheet()},
   trBlocks(){ctx.blocks=!ctx.blocks;trRedraw()},
