@@ -702,5 +702,96 @@ test('a week eaten on target stays on target after the goal changes, on Progress
   assert.equal(app.run('foodLine().says'), 'A day, on target');
   assert.equal(app.run("weekStats('2030-03-04').target"), 2600);
   assert.match(app.run("dayLine('2030-03-04', 0)"), /of 2,600 kcal, complete/);
-  assert.match(app.run("weekText('2030-03-04')"), /Mon, Mar 4: 2,600 kcal[^\n]* · target 2,600 kcal · /);
+  const copied = app.run("weekText('2030-03-04')");
+  assert.match(copied, /\nGoal: Custom · target 2,600 kcal, /); // the week's own, so its days do not repeat it
+  assert.doesNotMatch(copied.match(/\nMon, Mar 4: .*/)[0], / target /);
+});
+
+/* ---------- a past week keeps the goal it had ---------- */
+// Four weeks on Lose from Monday, Feb 4, 2030, losing 1 lb a week. The app is open on the last Sunday, Mar 3
+function fourWeeksOnLose() {
+  const app = openApp();
+  moveTo(app, '2030-02-04');
+  app.run("S.settings.unit='lb';S.targets.goal='lose';save()");
+  for (let i = 0; i < 28; i++) {
+    eatDays(app, app.run(`addDays('2030-02-04', ${i})`), 1);
+    app.run(`S.weights[today()]=(180-${i}/7)*KG_PER_LB;save()`);
+  }
+  return app;
+}
+const weekCard = (app, monday) => shown(app.run(`ui.week='${monday}';pWeek()`));
+const goalLine = (app, monday) => app.run(`weekText('${monday}')`).match(/\nGoal: (.*)/)[1];
+
+for (const [goal, name] of [['maintain', 'Maintain'], ['bulk', 'Bulk']]) {
+  test(`after a tap on ${name}, the weeks lived on Lose are still judged by Lose`, () => {
+    const app = fourWeeksOnLose();
+    const judged = () => ['2030-02-18', '2030-02-25'].map(k => weekCard(app, k).match(/You (are|were)[^.]*\.( Plan · \w+ \S+)/)[0]);
+    const before = judged();
+    assert.deepEqual(before, ['You were on pace. Plan · Lose −1.0', 'You are on pace. Plan · Lose −1.0']);
+    app.run(`A.goal({g:'${goal}'})`);
+    assert.equal(app.run('S.targets.goal'), goal);
+    assert.deepEqual(judged(), before);
+  });
+
+  test(`the summary of an old week names its own goal and target after a tap on ${name}`, () => {
+    const app = fourWeeksOnLose();
+    app.run(`A.goal({g:'${goal}'})`);
+    assert.notEqual(app.run('S.targets.kcal'), 2600);
+    const copied = app.run("weekText('2030-02-18')");
+    assert.match(goalLine(app, '2030-02-18'), /^Lose · target 2,600 kcal, P 190 \/ C 290 \/ F 75 g · /);
+    assert.match(copied, /\nIntake: avg 2,600 kcal on 7 complete days, 0 vs target · /);
+    assert.match(copied, /\nPace: plan −1\.0 lb\/wk · /);
+    assert.doesNotMatch(copied.split('\nDays:\n')[1], / target /);
+  });
+}
+
+test('a week with a goal change is judged by the goal it had for most of its days', () => {
+  for (const [day, goal] of [['2030-02-14', 'maintain'], ['2030-02-15', 'lose']]) { // a Thursday and a Friday
+    const app = openApp();
+    moveTo(app, '2030-02-11');
+    app.run("S.targets.goal='lose';save()");
+    eatDays(app, '2030-02-11', 7);
+    moveTo(app, day);
+    app.run("A.goal({g:'maintain'})");
+    moveTo(app, '2030-02-20');
+    assert.equal(app.run("weekStats('2030-02-11').goal"), goal, `changed on ${day}`);
+    assert.equal(app.run("weekStats('2030-02-18').goal"), 'maintain');
+    assert.equal(app.run("weekStats('2030-02-04').goal"), 'lose');
+  }
+});
+
+test('the summary of a week with a goal change has the target of its goal, and each other day says its own', () => {
+  const app = openApp();
+  moveTo(app, '2030-02-11');
+  app.run("S.targets.goal='lose';S.weights[today()]=80;save()");
+  eatDays(app, '2030-02-11', 4);
+  moveTo(app, '2030-02-15');
+  app.run("A.goal({g:'maintain'})");
+  const kcal = app.run('fmt(S.targets.kcal)');
+  assert.notEqual(kcal, '2,600');
+  moveTo(app, '2030-02-20');
+  const copied = app.run("weekText('2030-02-11')");
+  assert.match(copied, /\nGoal: Lose · target 2,600 kcal, /);
+  assert.doesNotMatch(copied.match(/\nThu, Feb 14: .*/)[0], / target /);
+  assert.match(copied.match(/\nFri, Feb 15: .*/)[0], new RegExp(` · target ${kcal} kcal · `));
+});
+
+test('in a week still under way, the newer goal counts once it has had as many days', () => {
+  const app = openApp();
+  moveTo(app, '2030-02-11');
+  app.run("S.targets.goal='lose';save()");
+  moveTo(app, '2030-02-13'); // Wednesday: Monday and Tuesday were on Lose
+  app.run("A.goal({g:'maintain'})");
+  assert.equal(app.run("weekStats('2030-02-11').goal"), 'lose');
+  moveTo(app, '2030-02-14');
+  assert.equal(app.run("weekStats('2030-02-11').goal"), 'maintain');
+});
+
+test('the summary of a week from before targets were kept says so, and not the target of a newer goal', () => {
+  const app = fourWeeksOnLose();
+  app.run("S.targetHistory={};A.goal({g:'maintain'})");
+  const copied = app.run("weekText('2030-02-18')");
+  assert.match(goalLine(app, '2030-02-18'), /^Lose · target not kept · /);
+  assert.doesNotMatch(copied, /vs target/);
+  assert.doesNotMatch(copied.split('\nDays:\n')[1], / target /);
 });

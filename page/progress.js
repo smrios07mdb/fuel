@@ -18,14 +18,33 @@ function goalInfo(){
 }
 const etaText=e=>!e?'—':e.done?'At goal':e.away?'Not heading there':e.far?'Over 2 years':longDate(e.date)+' · '+(e.days<14?plural(e.days,'day'):plural(Math.round(e.days/7),'week'));
 
+/* a past week keeps the goal it had. goalDays holds, for each day the goal changed, the goal before it (setGoal) */
+const goalOn=k=>{const next=k<today()?Object.keys(S.goalDays).filter(d=>d>k).sort()[0]:undefined;return (next?S.goalDays[next]:S.targets.goal)||'custom'};
+function goalOfDays(days){ // the one most of the days had, the newer one when two had as many
+  const n={};let most;
+  for(const k of days){const g=goalOn(k);n[g]=(n[g]||0)+1;if(!most||n[g]>=n[most])most=g}
+  return most;
+}
+const goalName=g=>(GOALS.find(x=>x[0]===g)||[])[1]||'Custom';
+/* false for a day whose targets were not kept (targetsOn gives those of now) and whose goal was another one: what it
+   aimed at is not known */
+const aimKnown=k=>k>=today()||!!entryDay(k)||goalOn(k)===goalOn(today());
+/* a day's targets before training or rest, shaped as in S.targetHistory */
+function aimsOn(k){
+  const T=S.targets,kept=k<today()?S.targetHistory[entryDay(k)]:null;
+  return kept||{kcal:T.kcal,p:T.p,c:T.c,f:T.f,train:T.trainOn?{kcal:trainKcal(),c:trainCarbs()}:null};
+}
+
 /* week summary as plain text, for pasting into Claude */
 function weekText(start){
-  const s=weekStats(start),T=S.targets,td=s.td,u=wUnit(),dp=u==='lb'?1:2,f=td.calibrated?td.factor:1;
+  const s=weekStats(start),td=s.td,u=wUnit(),dp=u==='lb'?1:2,f=td.calibrated?td.factor:1;
   const pace=kg=>kg===null?'n/a':signed(toDisp(kg),dp)+' '+u+'/wk',pl=(n,w)=>n+' '+w+(n===1?'':'s');
-  const gname=(GOALS.find(x=>x[0]===T.goal)||[])[1]||'Custom',a=avgW(s.end),b=avgW(addDays(start,-1)),gi=goalInfo(),L=[];
+  const a=avgW(s.end),b=avgW(addDays(start,-1)),gi=goalInfo(),L=[];
+  const last=s.days.filter(k=>goalOn(k)===s.goal).pop(),W=aimKnown(last)?aimsOn(last):null; // the week's own targets
   L.push('mTOR week summary: '+longDate(start)+' to '+longDate(s.all[6])+' ('+s.days.length+' of 7 days elapsed)');
-  L.push('Goal: '+gname+' · target '+fmt(T.kcal)+' kcal, P '+r0(T.p)+' / C '+r0(T.c)+' / F '+r0(T.f)+' g'+(T.trainOn?' · training days '+fmt(trainKcal())+' kcal, C '+r0(trainCarbs())+' g':'')+' · estimated TDEE '+(td.best?fmt(td.best)+' ('+td.source+')':'n/a'));
-  L.push('Intake: '+(s.intake!==null?'avg '+fmt(s.intake)+' kcal on '+pl(s.comp.length,'complete day')+', '+signedK(s.intake-s.target)+' vs target · protein avg '+r0(s.protein)+' g':'no complete days'));
+  const aimText=W?'target '+fmt(W.kcal)+' kcal, P '+r0(W.p)+' / C '+r0(W.c)+' / F '+r0(W.f)+' g'+(W.train?' · training days '+fmt(W.train.kcal)+' kcal, C '+r0(W.train.c)+' g':''):'target not kept';
+  L.push('Goal: '+goalName(s.goal)+' · '+aimText+' · estimated TDEE '+(td.best?fmt(td.best)+' ('+td.source+')':'n/a'));
+  L.push('Intake: '+(s.intake!==null?'avg '+fmt(s.intake)+' kcal on '+pl(s.comp.length,'complete day')+(s.comp.every(aimKnown)?', '+signedK(s.intake-s.target)+' vs target':'')+' · protein avg '+r0(s.protein)+' g':'no complete days'));
   if(s.intakeAll!==null)L.push('All logged days incl. open: avg '+fmt(s.intakeAll)+' kcal over '+pl(s.logged.length,'day'));
   L.push('Burn: '+(s.burn!==null?'avg '+fmt(s.burn)+' kcal/day over '+pl(s.burnDays,'day')+', Apple Health'+(td.calibrated?' × '+td.factor.toFixed(2)+' correction':', uncalibrated'):'no data'));
   L.push('Weight: '+(a!==null?'7-day avg '+r1(toDisp(a))+' '+u+(b!==null?', '+r1(toDisp(b))+' '+u+' at the end of the prior week':''):'not enough weigh-ins for an average')+' · '+pl(s.weighIns,'weigh-in')+' this week');
@@ -37,8 +56,9 @@ function weekText(start){
   L.push('','Days:');
   const by={};let tot=0;
   const dayAim=k=>{ // said where it is not the plain target in the Goal line
-    const D=targetsOn(k),kind=T.trainOn||D.trainOn;
-    return kind||D.kcal!==T.kcal?' · target '+fmt(D.kcal)+' kcal'+(D.trainOn?isTraining(k)?', training day':', rest day':''):'';
+    if(!aimKnown(k))return '';
+    const D=targetsOn(k),kind=(W&&W.train)||D.trainOn;
+    return kind||!W||D.kcal!==W.kcal?' · target '+fmt(D.kcal)+' kcal'+(D.trainOn?isTraining(k)?', training day':', rest day':''):'';
   };
   for(const k of s.days){
     const es=entries(k),t=sum(es),h=healthTotal(k),w=S.weights[k];
@@ -489,11 +509,11 @@ function weekStats(start){
   const td=tdee(),f=td.calibrated?td.factor:1,all=[];for(let i=0;i<7;i++)all.push(addDays(start,i));
   const days=all.filter(k=>k<=today()),end=days[days.length-1];
   const logged=days.filter(k=>entries(k).length),comp=days.filter(isComplete),both=comp.filter(countsBurn),hd=days.filter(countsBurn);
-  const a=avgW(end),b=avgW(addDays(start,-1)),g=GOALS.find(x=>x[0]===S.targets.goal);
+  const a=avgW(end),b=avgW(addDays(start,-1)),goal=goalOfDays(days),g=GOALS.find(x=>x[0]===goal);
   const aims=comp.map(k=>targetsOn(k).kcal); // what the complete days aimed at, to set beside what was eaten
   const weighed=ks=>ks.map(k=>S.weights[k]).filter(w=>w!=null),mine=weighed(days),prior=weighed(all.map(k=>addDays(k,-7)));
   const trend=weightTrend(end).kgPerDay;
-  return {train:weekTraining(start),trendKg:trend===null?null:trend*7,wAvg:mine.length?mean(mine):null,wPrior:prior.length?mean(prior):null,all,days,end,logged,comp,td,bothN:both.length,burnDays:hd.length,
+  return {goal,train:weekTraining(start),trendKg:trend===null?null:trend*7,wAvg:mine.length?mean(mine):null,wPrior:prior.length?mean(prior):null,all,days,end,logged,comp,td,bothN:both.length,burnDays:hd.length,
     target:aims.length?mean(aims):S.targets.kcal,
     intake:comp.length?mean(comp.map(dayKcal)):null,
     intakeAll:logged.length?mean(logged.map(dayKcal)):null,
@@ -540,16 +560,16 @@ function paceSays(plan,trend,cur){
   return `${you} ${way} ${Math.abs(trend)>Math.abs(plan)?'faster':'slower'} than planned.`;
 }
 function pWeek(){
-  const s=weekStats(ui.week),T=S.targets,cur=ui.week===monday(today());
+  const s=weekStats(ui.week),cur=ui.week===monday(today());
   const dp=wUnit()==='lb'?1:2,pace=kg=>signed(toDisp(kg),dp)+' '+wUnit()+'/wk';
-  const gname=(GOALS.find(x=>x[0]===T.goal)||[])[1]||'Custom',row=(name,kg,more='')=>kg===null?'':kv(name,pace(kg)+more); // no row without a value
+  const row=(name,kg,more='')=>kg===null?'':kv(name,pace(kg)+more); // no row without a value
   let h=`<div class="sec"><div class="stack">
   ${weekTotals(s,cur)}
   <div class="card list"><div class="dayline dayhead" aria-hidden="true"><span>Day</span><span>Food</span><span>Sets</span><span>Weight</span></div>${s.all.map(k=>dayLine(k,s.train.sets[k])).join('')}</div></div></div>`;
   h+=`<div class="sec">${sech('Pace',s.weighIns+' weigh-in'+(s.weighIns===1?'':'s'))}<div class="stack">
   <div class="card pacecard">
     <p class="ans"><b>${paceSays(s.planKg,s.trendKg,cur)}</b></p>
-    ${row('Plan · '+gname,s.planKg)}${row('Scale, 28-day trend',s.trendKg)}${row('From intake − burn',s.expKg,' · '+plural(s.bothN,'day'))}${row('Scale, 7-day average',s.actKg)}
+    ${row('Plan · '+goalName(s.goal),s.planKg)}${row('Scale, 28-day trend',s.trendKg)}${row('From intake − burn',s.expKg,' · '+plural(s.bothN,'day'))}${row('Scale, 7-day average',s.actKg)}
     ${s.bf!==null?kv('Body fat, 7-day average',r1(s.bf)+'%'+(s.bfPrev!==null?' · '+signed(s.bf-s.bfPrev,1)+' points':'')):''}
   </div>
   <p class="note">${s.actKg===null?'Scale pace needs 2 or more weigh-ins in this week and in the week before.':'Judge pace across 2 to 3 weeks, not one.'}${s.planKg===null?'':` On pace means the 28-day trend is within ${r2(toDisp(ON_PACE_LB*KG_PER_LB))} ${wUnit()} a week of plan.`}</p>
