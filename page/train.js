@@ -52,8 +52,11 @@ const trOver=b=>!trDays(b).some(x=>trOpen(b,x)); // no day left to do
 /* for loading the next block: the last day is done, or was trained. A set missed earlier does not keep the block going.
    A last day partly ticked in the last 4 hours is still being trained */
 function trFinished(b){
-  const x=trDays(b).pop(),t=b.times[trKey(x.c,x.d)];
-  return !trOpen(b,x)||b.sets.some(y=>y.done&&y.cycle===x.c&&y.day===x.d)&&!(t&&Date.now()-t.end<=SAME_WORKOUT);
+  const x=trDays(b).pop();
+  if(!trOpen(b,x))return true;
+  const ticked=b.sets.filter(y=>y.done&&y.cycle===x.c&&y.day===x.d),t=b.times[trKey(x.c,x.d)];
+  const last=Math.max(0,...ticked.map(y=>y.at||0))||t&&t.end||0; // the times cover the first sitting only
+  return ticked.length>0&&Date.now()-last>SAME_WORKOUT;
 }
 function trStart(b){ // the workout in progress, or the first unfinished day after the furthest one trained
   const days=trDays(b),last=days.reduce((n,x,i)=>b.sets.some(y=>y.done&&y.cycle===x.c&&y.day===x.d)?i:n,0);

@@ -427,6 +427,19 @@ test('a last day still being trained keeps its block current, until 4 hours afte
   assert.equal(training(app).current, 'made-up-b');
 });
 
+test('a last day taken up again more than 4 hours later keeps its block current', async () => {
+  const app = await trainedA(3, 3);
+  const tick = async (time, i) => {
+    setClock(app, `2030-01-15T${time}:00`);
+    app.run("ui.tab='train';ui.tr={b:'made-up-a',c:2,d:1};render()");
+    await app.tap('trTick', { s: '0', i });
+  };
+  await tick('08:00', '0');
+  await tick('18:00', '1'); // the workout's times keep the morning's end, and one set is left
+  await loadProgram(app, PROGRAM_B);
+  assert.equal(training(app).current, 'made-up-a');
+});
+
 test('a file that is not a whole training program changes nothing', async () => {
   const app = await withTwoBlocks();
   const saved = app.localStorage.getItem('fuel.v1');
