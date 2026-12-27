@@ -698,6 +698,13 @@ function swapBack(b,k){
   if(!planned||exIn(b,k,planned)!==from.to||slotHas(b,k,from.to))return;
   slotTo(b,k,planned,from.was);delete b.swapFrom[k];
 }
+/* an older set from the watch: the tick here stands, but a number nobody typed (filled) is blank or a guess, so the watch's takes
+   its place. Of several the latest counts, in whatever order they come. was: the guess, for an Undo on the watch */
+function watchNumbers(x,e){
+  for(const[f,m]of Object.entries(x.filled||{}))if(e[f]!=null&&!(e.at<=m.at)){
+    x.filled[f]={at:e.at,from:e.id,was:m.from?m.was:x[f]};x[f]=e[f];
+  }
+}
 function addSetEntry(e){ // a set or an unset. The later of the two sides wins
   const {block,cycle,day:d,slot,set,exercise}=e.key,b=blocks()[block],k=trKey(cycle,d,slot);
   const planned=slotAt(b.program,k),fits=!!planned&&hasKey(b.program.exercises,exercise);
@@ -705,6 +712,7 @@ function addSetEntry(e){ // a set or an unset. The later of the two sides wins
   let x=list.find(y=>y.cycle===cycle&&y.day===d&&y.slot===slot&&y.set===set&&y.exercise===exercise);
   if(x&&e.at<=Math.max(x.at||0,x.off||0,x.typed||0)){
     // its unset arrived first: the numbers are still the ones typed for this set
+    if(e.kind==='set')watchNumbers(x,e);
     if(x.early&&e.kind==='set'){x.weight=e.weight??null;x.reps=e.reps??null;x.wasFrom=e.id;delete x.early}
     return;
   }
@@ -715,10 +723,10 @@ function addSetEntry(e){ // a set or an unset. The later of the two sides wins
     const was=x.from||x.wasFrom; // kept: the watch's Don't save undoes that entry, and then the numbers go too
     if(fits)untickSet(b,x,e.at);else{x.done=false;x.date=null;delete x.at;x.off=e.at}
     if(was)x.wasFrom=was;
-    if(early)x.early=true; // no set yet: its numbers are still to come
+    if(early){x.early=true;if(fits&&!x.filled)x.filled={weight:{},reps:{}}} // no set yet: its numbers are still to come
     return;
   }
-  x.weight=e.weight??null;x.reps=e.reps??null;
+  x.weight=e.weight??null;x.reps=e.reps??null;delete x.filled;
   if(fits){
     tickSet(b,x,e.at,e.day);
     // the slot takes the exercise that was lifted, such as after a swap on this phone, unless a later set was ticked here
@@ -748,7 +756,9 @@ const ADD={
   look(){}, // the Load look is gone: nothing changes, and the id is recorded, so that it is confirmed and never waits
   skip(e){
     const b=blocks()[e.key.block],k=trKey(e.key.cycle,e.key.day,e.key.slot);
-    if(slotAt(b.program,k)&&!b.skips[k]){b.skips[k]=true;(b.skipFrom||(b.skipFrom={}))[k]=e.id}
+    if(!slotAt(b.program,k)||b.skips[k])return;
+    if(trSlot(b,e.key.cycle,e.key.day,e.key.slot).logs.some(x=>x&&x.done&&x.at>e.at))return; // he did it after all
+    b.skips[k]=true;(b.skipFrom||(b.skipFrom={}))[k]=e.id;
   },
   workout(e){
     const{cycle:c,day:d}=e.key,b=blocks()[e.key.block],k=trKey(c,d),t=b.times[k];
@@ -773,6 +783,7 @@ function takeBack(of,at){ // an Undo on the watch of an entry already added. Wha
   for(const b of Object.values(blocks())){
     const gone=b.sets.filter(x=>x.from===of||x.wasFrom===of);
     for(const x of gone){untickSet(b,x,at);x.weight=x.reps=null}
+    for(const x of b.sets)for(const[f,m]of Object.entries(x.filled||{}))if(m.from===of){x[f]=m.was;x.filled[f]={}}
     for(const x of gone)swapBack(b,trKey(x.cycle,x.day,x.slot));
     for(const x of b.warmSets)for(const f of Object.keys(x.from||{}))if(x.from[f]===of)warmPut(x,f,f==='done'?false:null,at);
     if(b.unfit){b.unfit=b.unfit.filter(x=>x.from!==of&&x.wasFrom!==of);if(!b.unfit.length)delete b.unfit}

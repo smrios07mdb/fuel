@@ -195,7 +195,7 @@ document.addEventListener('input',ev=>{
   else if(t.id==='hp')textDay(ctx.burn,t.value,ev);
   else if(t.dataset.tw){ // a load or a rep count: kept as typed, without redrawing the field
     const x=trSet(+t.dataset.s,+t.dataset.i),n=/\d/.test(t.value)?num(t.value):null;
-    x[t.dataset.tw]=n===null||t.dataset.tw==='reps'?n:Math.round(fromDisp(n)*1000)/1000;byHand(x);
+    x[t.dataset.tw]=n===null||t.dataset.tw==='reps'?n:Math.round(fromDisp(n)*1000)/1000;byHand(x);typedOver(x,t.dataset.tw);
     if(x.done)x.typed=Date.now(); // a correction: an older tick from the watch does not put the numbers back
     save();
     if(t.dataset.tw==='weight')trRefresh();
