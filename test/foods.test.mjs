@@ -2,7 +2,7 @@
 // Shared helpers are in helpers.mjs. Run: node --test test/foods.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { openApp, fromPlus, logByPaste, text, openMealOf, editEntry, todayTotals, rounded, LINES, LINES_TOTAL, fill, setClock } from './helpers.mjs';
+import { openApp, fromPlus, logByPaste, text, openMealOf, editEntry, todayTotals, rounded, LINES, LINES_TOTAL, fill, setClock, phoneInbox, watchApp, arrive, meal, tapTime } from './helpers.mjs';
 
 test('pasted food is logged with the right totals and is still there after a reload', async () => {
   const app = openApp();
@@ -361,4 +361,128 @@ test('an empty meal offers to repeat the last one, from Foods and from the plus'
   assert.equal(todayTotals(app).kcal, 550);
   await app.tap('undo');
   assert.equal(todayTotals(app).kcal, 250);
+});
+
+// A made-up saved meal of two foods, 500 kcal, on a phone with a watch, at noon
+function oatsPhone() {
+  const phone = phoneInbox(), app = watchApp(phone);
+  setClock(app, '2030-01-15T12:00:00');
+  app.run(`ui.date = ui.now = today();
+    S.foods.push({ id: 'oats', name: 'Test oats', kcal: 400, p: 10, c: 60, f: 8, src: 'manual' },
+      { id: 'milk', name: 'Test milk', kcal: 100, p: 5, c: 5, f: 4, src: 'manual' });
+    S.meals.push({ id: 'bowl', name: 'Made-up oats', items: [{ foodId: 'oats', g: 100 }, { foodId: 'milk', g: 100 }] }); save(); render()`);
+  return { app, phone };
+}
+async function logOats(app) {
+  app.run(`openPicker('log', 'Lunch')`);
+  await app.tap('ptab', { t: 'meals' });
+  await app.tap('quickMeal', { id: 'bowl' });
+}
+const watchOats = (app, phone) => arrive(app, phone, { ...meal('w1', '2030-01-15', '11:00'), group: 'Made-up oats',
+  items: [{ foodId: 'oats', name: 'Test oats', g: 100, kcal: 400, p: 10, c: 60, f: 8 }, { foodId: 'milk', name: 'Test milk', g: 100, kcal: 100, p: 5, c: 5, f: 4 }] });
+// the rows of a saved meal in the open Lunch, as [items, kcal]
+const mealGroups = app => [...app.screen().matchAll(/data-a="grp" data-key="([^"]*)"[^>]*><span class="nm">[^<]*<small>(\d+) items[\s\S]*?<span class="k">([\d,]+)/g)]
+  .map(([, key, items, kcal]) => ({ key, row: [Number(items), kcal] }));
+const groupRows = app => mealGroups(app).map(g => g.row);
+const openLunch = async app => { await app.tap('tab', { t: 'foods' }); if (!app.screen().includes('data-a="addMeal" data-slot="Lunch"')) await app.tap('mealOpen', { slot: 'Lunch' }); };
+// opens the nth row of a saved meal and taps its Remove
+async function removeGroup(app, n) {
+  await app.tap('grp', { key: mealGroups(app)[n].key });
+  const [button] = app.screen().match(/<button[^>]*data-a="grpDel"[^>]*>/);
+  await app.tap('grpDel', Object.fromEntries([...button.matchAll(/data-(\w+)="([^"]*)"/g)].map(m => [m[1], m[2]])));
+}
+const logged = (app, day = 'today()') => app.json(`entries(${day})`);
+const TWICE = [[2, '500'], [2, '500']];
+
+test('a saved meal logged on the iPhone and then on the watch is two rows, and Remove takes only the one tapped', async () => {
+  const { app, phone } = oatsPhone();
+  await logOats(app);
+  watchOats(app, phone);
+  await openLunch(app);
+  assert.deepEqual(groupRows(app), TWICE);
+
+  const both = logged(app), fromPhone = both.filter(e => !e.from), fromWatch = both.filter(e => e.from === 'w1');
+  await removeGroup(app, 0);
+  assert.deepEqual(logged(app), fromWatch);
+  await app.tap('undo');
+  assert.deepEqual(logged(app), both, 'Undo puts back exactly what was removed');
+
+  await app.tap('grp', { key: mealGroups(app)[0].key }); // closes the row that is still open
+  await removeGroup(app, 1);
+  assert.deepEqual(logged(app), fromPhone);
+  await app.tap('undo');
+  assert.deepEqual(logged(app), both);
+});
+
+test('the same saved meal logged twice on the iPhone is two rows, and each opens and is removed by itself', async () => {
+  const { app } = oatsPhone();
+  await logOats(app);
+  setClock(app, '2030-01-15T12:00:01');
+  await logOats(app);
+  await openLunch(app);
+  assert.deepEqual(groupRows(app), TWICE);
+
+  const both = logged(app);
+  await app.tap('grp', { key: mealGroups(app)[1].key });
+  assert.equal(app.screen().match(/data-a="editEntry"/g).length, 2, 'only the foods of the row tapped');
+  await app.tap('grp', { key: mealGroups(app)[1].key });
+  await removeGroup(app, 1);
+  assert.deepEqual(logged(app), both.slice(0, 2));
+  assert.equal(app.screen().match(/data-a="editEntry"/g), null, 'the row left does not open by itself');
+  await app.tap('undo');
+  assert.deepEqual(logged(app), both);
+});
+
+test('an older day without times keeps one row by name, and a later logging on it is a row of its own', async () => {
+  const { app } = oatsPhone();
+  app.run(`for (const n of [1, 2]) day(addDays(today(), -1)).entries.push(...S.meals.at(-1).items.map(i => { const e = mkEntry(food(i.foodId), i.g, 'Lunch', 'Made-up oats'); delete e.at; return e; })); save()`);
+  await app.tap('tab', { t: 'foods' });
+  await app.tap('day', { n: '-1' });
+  await app.tap('mealOpen', { slot: 'Lunch' });
+  assert.deepEqual(groupRows(app), [[4, '1,000']]);
+
+  const older = logged(app, 'ui.date');
+  await logOats(app);
+  assert.deepEqual(groupRows(app), [[4, '1,000'], [2, '500']]);
+  const all = logged(app, 'ui.date');
+  await removeGroup(app, 0);
+  assert.deepEqual(logged(app, 'ui.date'), all.slice(4));
+  await app.tap('undo');
+  assert.deepEqual(logged(app, 'ui.date'), all);
+  await app.tap('grp', { key: mealGroups(app)[0].key });
+  await removeGroup(app, 1);
+  assert.deepEqual(logged(app, 'ui.date'), older);
+});
+
+test('foods of one logging stay in one row: stamped a few milliseconds apart, or edited after the watch sent them', async () => {
+  const { app, phone } = oatsPhone();
+  await logOats(app);
+  app.run('entries(today())[1].at += 7; save()'); // each food reads the clock for itself
+  watchOats(app, phone);
+  await openLunch(app);
+  assert.deepEqual(groupRows(app), TWICE);
+
+  await app.tap('grp', { key: mealGroups(app)[1].key });
+  const id = logged(app).find(e => e.from === 'w1').id;
+  await editEntry(app, id);
+  fill(app, { '#eg': '200', '#es': 'Lunch', '#ea': '' });
+  await app.tap('entryOk'); // drops the watch's mark from this food
+  assert.deepEqual(groupRows(app), [[2, '500'], [2, '900']]);
+  assert.equal(app.screen().match(/data-a="editEntry"/g).length, 2, 'the row stays open');
+});
+
+test('copying a day keeps two loggings of a saved meal as two rows', async () => {
+  const { app } = oatsPhone();
+  await logOats(app);
+  setClock(app, '2030-01-15T18:00:00');
+  await logOats(app);
+  setClock(app, '2030-01-16T12:00:00');
+  app.run('ui.date = ui.now = today(); render()');
+  await fromPlus(app, 'copyPrev');
+  await openLunch(app);
+  assert.deepEqual(groupRows(app), TWICE);
+
+  app.run('day(today()).entries = []; save(); render()');
+  app.run(`ctx.pick = { slot: 'Lunch' }; A.copySlot({ slot: 'Lunch', k: addDays(today(), -1) })`);
+  assert.deepEqual(groupRows(app), TWICE);
 });
