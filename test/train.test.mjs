@@ -422,12 +422,16 @@ test('after a miss the next session repeats the weight, and says what earns the 
   assert.equal(app.json("blocks()['made-up-a'].sets.find(x=>x.cycle===1).reps"), 5, 'a tick takes the planned reps, not the missed ones');
 });
 
-test('after two misses in a row the next session goes about 10% lighter, in whole load steps', async () => {
+test('after two misses in a row the next session goes up to 10% lighter, in whole load steps', async () => {
   for (const [rule, reps] of [['stack', [5, 5, 4]], ['flat', [5, 3, 2]], ['climb', 6]]) {
     const two = [...press(0, 200, reps), ...press(1, 200, reps)];
     assert.deepEqual(await target(two, rule, {}, 2), ['lighter', [180, 180, 180]], rule);
   }
-  assert.deepEqual(await target([...press(0, 45, 6), ...press(1, 45, 6)], 'climb', {}, 2), ['lighter', [40, 40, 40]]);
+  // the drop rounds down to whole 5 lb steps: at most 10%, and one step where one is more than that
+  for (const [from, to] of [[45, 40], [55, 50], [60, 55], [65, 60], [75, 70], [95, 90], [105, 95]]) {
+    const two = [...press(0, from, 6), ...press(1, from, 6)];
+    assert.deepEqual(await target(two, 'climb', {}, 2), ['lighter', [to, to, to]], from + ' lb');
+  }
   assert.deepEqual(await target([...press(0, 5, 6), ...press(1, 5, 6)], 'climb', {}, 2), ['more', [5, 5, 5]], 'no step down to nothing, so it does not say lighter');
   assert.deepEqual(await target([...press(0, 200, 6), ...press(1, 200, 8), ...press(2, 200, 6)], 'climb', {}, 3), ['more', [200, 200, 200]], 'not in a row');
   assert.deepEqual(await target([...press(0, 200, [5, 5]), ...press(1, 200, [5, 5])], 'stack', {}, 2), ['repeat', [200, 200]], 'a set not logged is no miss');
@@ -476,6 +480,34 @@ test('a new exercise asks for a weight at the lowest reps', async () => {
   const app = await withLogs([]);
   assert.equal(app.run("(b=>{ui.tr={b:'made-up-a',c:0,d:0};const q=trSlot(b,0,0,0);return targetText(b,q,trLook(b,q).t)})(blocks()['made-up-a'])"),
     'No history yet. Pick a weight you can lift for the lowest reps.');
+});
+
+// what a tick would put in, on the phone's screen and in the watch's rows, for the workout after `sets`
+async function ticked(sets, opts) {
+  const phone = phoneInbox(), app = await withLogs(sets, { ...opts, phone });
+  saveUpTo(app, 1);
+  const rows = phone.lastPack().program.days.find(x => x.cycle === 1 && x.day === 0).exercises[0].rows.map(x => x.reps);
+  const screen = await onTrain(app);
+  // set 1 is the one to do, with its boxes; the other two are lines of text
+  const onScreen = [screen.match(/id="r-0-0"[^>]*placeholder="(\d+)"/), ...screen.matchAll(/>Set [23]<\/b><span class="amt">.*?<b>(\d+)<\/b> <span class="u">reps/g)].map(m => +m[1]);
+  assert.deepEqual(onScreen, rows, 'the screen and the watch show the same reps');
+  app.run('for(const i of [0,1,2])trFillSet(0,i)');
+  assert.deepEqual(app.json("[0,1,2].map(i=>S.training.blocks['made-up-a'].sets.find(x=>x.cycle===1&&x.set===i).reps)"), rows, 'and a tick takes them');
+  return { app, rows };
+}
+
+test('after a short session a tick takes no fewer reps than planned, so it cannot be a second miss', async () => {
+  const { app, rows } = await ticked(press(0, 100, [6, 5, 4]), { program: ruled('climb') });
+  assert.deepEqual(rows, [7, 7, 7]);
+  assert.deepEqual(look(app, 2, 0, 0), { last: [[100, 7], [100, 7], [100, 7]], kind: 'more', fill: [100, 100, 100] });
+  // reps at or over the low end of the range stay as last time had them
+  assert.deepEqual((await ticked(press(0, 100, [9, 7, 6]), { program: ruled('climb') })).rows, [9, 7, 7]);
+  // the same for a rule that only adds reps, when there is a weight on it
+  const program = ruled('climb');
+  program.rules.climb = { kind: 'reps', text: 'Add reps.' };
+  const only = await ticked(press(0, 100, 4), { program });
+  assert.deepEqual(only.rows, [7, 7, 7]);
+  assert.equal(only.app.run("(b=>trLook(b,trSlot(b,1,0,0)).t.aim)(blocks()['made-up-a'])"), 7, 'and the words ask for the same');
 });
 
 // the workouts before a cycle count as done, so the pack starts at that cycle

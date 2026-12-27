@@ -117,7 +117,7 @@ The last time for an exercise is its newest logged sets in an earlier cycle of t
 
 The target comes from those sets and the slot's rule. Every rule reads the reps, and the first of these that fits decides:
 
-1. **Lighter.** Reps fell short in the last session and in the one before it: every load is about 10% lower, in whole steps of the load step. Without a load step it is in steps of the warm-up `roundTo`, else 5 lb or 2.5 kg. A load the steps would take to nothing stays. This also goes in a `hold` cycle.
+1. **Lighter.** Reps fell short in the last session and in the one before it: every load goes down by as many whole load steps as fit in 10% of it, and by at least one. So the drop is at most 10%, or one step where a step is more than that. Without a load step it is in steps of the warm-up `roundTo`, else 5 lb or 2.5 kg. A load the steps would take to nothing stays. This also goes in a `hold` cycle.
 2. **Hold.** A `hold` cycle keeps the loads.
 3. **Same weight.** A planned set is not logged, has blank reps or is short of its reps. For `double` and `reps` a set must reach `repsHigh`, of the last session's slot and of this one. For the others it must make the reps the last session's slot planned. A logged set added to the plan that is short also counts here. `fixed-reps` also needs every planned set done at the heaviest load.
 4. **Same weight after a break.** The exercise has no dated log in the 14 days up to this workout, in any block.
@@ -130,6 +130,8 @@ Ticking a set fills its empty fields. The load comes from the target, else from 
 - What the target names: `repsLow` after a raise or a harder start, the planned reps at the same weight or lighter, the slot's own reps for `fixed-reps`, one more than the best set for `reps`, `repsHigh` when no load was logged.
 - The set's `setReps`.
 - Last time.
+
+With a load to lift, a tick never puts in fewer reps than the set is short of (above), so a number the app filled in is never a miss. A `hold` cycle is the exception. A `reps` target with a load does not ask for fewer than `repsLow` either.
 
 Warm-up loads are a percent of the heaviest load typed today, else of the target, else of last time. That is the suggestion. The weight and reps of each warm-up set can be changed for that workout, on the iPhone or the watch. A changed one stays as typed, and one left alone keeps following the suggestion. Warm-up sets are in no count, target or last time.
 

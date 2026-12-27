@@ -225,8 +225,8 @@ function trAway(b,c,d,id){
     return !!date&&date>=from&&date<=on;
   }));
 }
-/* about 10% off, in whole steps down from what was lifted. A load the steps would take to nothing stays */
-const trLighter=(n,step)=>{const v=r2(n-Math.ceil(r2(n*LIGHTER/step))*step);return v>0?v:n};
+/* the most whole steps down that fit in 10% of what was lifted, and at least one. A load that would go to nothing stays */
+const trLighter=(n,step)=>{const v=r2(n-Math.max(1,Math.floor(r2(n*LIGHTER/step)))*step);return v>0?v:n};
 const trStep=(b,q)=>hasKey(b.steps,q.id)?inUnit(b.program.unit,b.steps[q.id]):q.slot.step??null; // in the program's unit
 /* what to lift in cycle c: kind says why, fill holds the loads set by set, when there is one to put in. away: trAway */
 function trTarget(b,c,q,last,away){
@@ -254,8 +254,9 @@ function trTarget(b,c,q,last,away){
   if(top&&away)return {kind:'away',fill,max};
   if(rule==='reps'||step===null){
     if(top)return {kind:'harder',lo,hi};
-    const most=reps.length?Math.max(...reps):lo;
-    return {kind:'reps',aim:most==null?null:Math.min(hi??most+1,most+1),best:reps.length?most:null,fill,max};
+    const most=reps.length?Math.max(...reps):lo,next=most==null?null:Math.min(hi??most+1,most+1);
+    const aim=next===null||max===null||lo==null?next:Math.max(lo,next); // with a weight on, never under the range
+    return {kind:'reps',aim,best:reps.length?most:null,fill,max};
   }
   if(max===null)return {kind:'more',hi};
   if(top)return {kind:'up',step,lo,hi,fill:loads.map(n=>r2((n??max)+step))};
@@ -269,11 +270,13 @@ function trLook(b,q,v=ui.tr){
   if(!last)t.elsewhere=b.sets.some(x=>x.exercise===q.id&&logged(x)&&(x.cycle<v.c||x.cycle===v.c&&x.day!==v.d));
   return {last,t};
 }
-/* the reps a tick puts in set i: what the target names, else the set's own from the program, else last time's */
+/* the reps a tick puts in set i: what the target names, else the set's own from the program, else last time's.
+   With a weight to lift, never fewer than planned: reps the app filled in must not count as a miss */
 function trReps(b,q,t,was,i){
   const set=(q.slot.setReps||[])[i],one=text=>/^\s*\d+\+?\s*$/.test(text||'')?parseInt(text,10):null;
   const named=t.kind==='up'||t.kind==='harder'?t.lo:t.kind==='fixed-reps'?one(set??q.slot.reps):t.kind==='reps'?t.aim:t.kind==='more'&&!t.fill?t.hi:t.kind==='repeat'||t.kind==='lighter'?trFloor(b,q.slot,i):null;
-  return named??one(set)??was.reps??null;
+  const reps=named??one(set)??was.reps??null,floor=t.fill&&t.kind!=='hold'?trFloor(b,q.slot,i):null;
+  return reps===null||floor===null?reps:Math.max(reps,floor);
 }
 /* what a tick puts in the empty fields of set i */
 function trPlanSet(b,q,{last,t},i){ // the weight and reps a tick would leave in set i
