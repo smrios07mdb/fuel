@@ -23,6 +23,8 @@ public enum BodyScores {
         public var fuel: Bool?
         /// True for another record of a workout that has its row in My day already (`BodyLoad.joined`).
         public var again: Bool?
+        /// The time zone he was in when it began, for the page to write its times by. Only `BodyScreen` gives it.
+        public var zone: String?
     }
 
     /// One day. Nil is not known, never zero. Sleep and Ready are whole percents, Load has one decimal, times are
@@ -40,6 +42,8 @@ public enum BodyScores {
         public var band: String?
         public var loadFrom, loadTo: Double?
         public var asleep, needed, inBed, bed, wake: Double?
+        /// The time zone the night was slept in, to write `bed` and `wake` by. Nil when Health does not give it.
+        public var zone: String?
         /// 0 to 100.
         public var onTime: Double?
         /// Heart rate variability (RMSSD, ms) is nil when the night has too few readings of it.
@@ -287,7 +291,7 @@ public enum BodyScores {
 
         rows[i].sleep = score(sleepParts(night, needed: needed, onTime: onTime, settings))
         (rows[i].asleep, rows[i].inBed, rows[i].needed) = (night.asleep, night.inBed, needed.rounded())
-        (rows[i].bed, rows[i].wake) = (night.bed, night.wake)
+        (rows[i].bed, rows[i].wake, rows[i].zone) = (night.bed, night.wake, night.zone)
         rows[i].onTime = onTime.map { ($0 * 100).rounded() }
     }
 

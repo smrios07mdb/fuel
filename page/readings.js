@@ -282,7 +282,9 @@ function patternRow(id,k,x){
   const unit={hrv:' ms',resting:' bpm'}[id]||'';
   return movedRow(bicon(...MOVED_ICON[x.id]||['week']),x.name,(factOnly(x.detail)+same).trim(),movedChip(x.tone,(id==='breathing'?one(by):commas(by))+unit,x.change>0));
 }
-const during=(k,w,x)=>{const day=parseD(k),at=h=>new Date(day.getFullYear(),day.getMonth(),day.getDate(),h).getTime();return !!w.start&&w.start<at(x.to)&&w.end>at(x.from)};
+/* the app says when the hours began and ended, by the clock that day was kept in. An older app does not: they are then by the clock here */
+const during=(k,w,x)=>{const day=parseD(k),at=h=>new Date(day.getFullYear(),day.getMonth(),day.getDate(),h).getTime();
+  return !!w.start&&w.start<(x.ends??at(x.to))&&w.end>(x.begins??at(x.from))};
 /* a stretch of hours far from their usual. The app cannot name a program day, so this page puts its name in */
 function hoursRow(id,k,b,x){
   const inside=b.workouts.filter(w=>during(k,w,x)),mine=[...new Set(inside.filter(ours).map(w=>trainedName(k,w)))],first=inside.find(ours)||inside[0];
@@ -299,7 +301,7 @@ function hoursRow(id,k,b,x){
 function workoutBurn(k,b,rows){
   return b.workouts.filter(w=>!ours(w)&&rows.some(x=>during(k,w,x))).map(w=>({w,kcal:workoutKcal(k,b,w)})).filter(x=>x.kcal)
     .sort((x,y)=>y.kcal-x.kcal).slice(0,Math.max(0,3-rows.length))
-    .map(({w,kcal})=>movedRow(bicon(workoutIcon(w)),`${workoutName(k,w)}, ${span(w.start,w.end)}`,'Its own kcal from moving, as Apple Health has it.',
+    .map(({w,kcal})=>movedRow(bicon(workoutIcon(w)),`${workoutName(k,w)}, ${span(w.start,w.end,w.zone)}`,'Its own kcal from moving, as Apple Health has it.',
       `<span class="val"><b>${commas(kcal)}</b> <span class="u">kcal</span></span>`)).join('');
 }
 /* what you can do. b: the day on Today, whose ATP and Load aim the advice keeps to, so that the two agree */
@@ -424,7 +426,7 @@ function usualAt(line,at){
 const hourSpan=(a,z)=>{const x=clockMin(a).replace(':00',''),y=clockMin(z%1440).replace(':00','');return (x.slice(-2)===y.slice(-2)?x.slice(0,-3):x)+' to '+y};
 /* what the day's chart found: when the aim was reached or passed, or how the day stands against a usual one */
 function dayTitle(k,b,data,now){
-  const reached=(words,m)=>`${words} at ${clockOf(new Date(m.at))}${m.during?`, during ${esc(inWords(k,m.during))}`:''}.`;
+  const reached=(words,m)=>`${words} at ${clockOf(new Date(m.at),m.zone)}${m.during?`, during ${esc(inWords(k,m.during))}`:''}.`;
   const load=+one(b.load),line=data.line,last=line[line.length-1];
   if(b.loadTo!=null){
     const aim=now?'your aim':'the aim';
@@ -606,8 +608,8 @@ function heartChart(d,x){
   const band=(cls,from,to)=>`<rect class="${cls}" x="0" y="${p(y(to))}" width="${W}" height="${p(y(from)-y(to))}"/>`;
   const line=runs.map(run=>run.length>1?`<polyline points="${run.map(i=>p(px(i))+','+p(y(beats[i]))).join(' ')}"/>`
     :`<circle cx="${p(px(run[0]))}" cy="${p(y(beats[run[0]]))}" r="2.500"/>`).join('');
-  const[from,to]=[clockOf(new Date(x.start)),clockOf(new Date(x.end))];
-  const says=`Heart rate from ${span(x.start,x.end)}. Mean ${r0(d.mean)} bpm, top ${r0(d.top)}. ${minutesSaid(d)}.`;
+  const[from,to]=[clockOf(new Date(x.start),x.zone),clockOf(new Date(x.end),x.zone)];
+  const says=`Heart rate from ${span(x.start,x.end,x.zone)}. Mean ${r0(d.mean)} bpm, top ${r0(d.top)}. ${minutesSaid(d)}.`;
   return `<div class="chart rchart hrchart"><svg role="img" aria-label="${says}" viewBox="0 0 ${W} ${H}">${
     band('steady',d.steadyFrom,d.hardFrom)+band('hard',d.hardFrom,hi)}${line}<path class="base" d="M0 ${B}H${W}"/><text x="0" y="${H-6}">${
     from.slice(-2)===to.slice(-2)?from.slice(0,-3):from}</text><text x="${W}" y="${H-6}" text-anchor="end">${to}</text></svg></div>
@@ -720,7 +722,7 @@ function vWorkout(k){
   // known only from its ticks, with a Load from lifting time alone, until Apple Health is read after its end
   if(x.name===TICKED&&!b.updating&&lastRead(bodyRead())<x.end&&(!d||whole&&!d.covered))
     return head(title)+pageCols(workoutTop(icon,ground,null,unread(x.sets||0))+(sets?lifted(pageRow('Open the sets in Train',sets)):''));
-  const when=[span(x.start,x.end),mine&&x.sets&&plural(x.sets,'set'),plural(Math.round((x.end-x.start)/6e4),'minute'),kcal&&fmt(kcal)+' kcal'].filter(Boolean).join(', ');
+  const when=[span(x.start,x.end,x.zone),mine&&x.sets&&plural(x.sets,'set'),plural(Math.round((x.end-x.start)/6e4),'minute'),kcal&&fmt(kcal)+' kcal'].filter(Boolean).join(', ');
   const load=x.load??null;
   const top=workoutTop(icon,ground,load,[when,load==null?againstUsual(null,null,said,noun):whole?againstUsual(d,load,said,noun):'']);
   if(!d)return head(title)+pageCols(top+newsLine(rereadLine(bodyRead())||'Reading this workout…'));
@@ -757,7 +759,7 @@ function partsCard(data){
   const row=(name,right,bar,line)=>`<div class="spart"><div class="sphead"><b>${name}</b><span>${right}</span></div>${bar}${line?`<p>${line}</p>`:''}</div>`;
   const points=p=>`<b>${p.points}</b> of ${p.of} points`,bar=p=>`<div class="pts" aria-hidden="true"><i style="width:${r1(p.points/p.of*100)}%"></i></div>`;
   const line={inBed:`In bed for ${hm(data.inBed)}.`,
-    onTime:data.usualBed!=null?`Bed ${clockOf(new Date(data.bed))} and up ${clockOf(new Date(data.wake))}. Usual: ${clockMin(data.usualBed)} and ${clockMin(data.usualWake)}.`:''};
+    onTime:data.usualBed!=null?`Bed ${clockOf(new Date(data.bed),data.zone)} and up ${clockOf(new Date(data.wake),data.zone)}. Usual: ${clockMin(data.usualBed)} and ${clockMin(data.usualWake)}.`:''};
   const rows=['hours','onTime','inBed'].map(id=>{
     const p=data.parts.find(p=>p.id===id);
     if(p)return row(PARTS[id],points(p),bar(p),line[id]);
@@ -768,7 +770,7 @@ function partsCard(data){
 function stagesCard(data,now){
   const s=data.stages;if(!s)return '';
   const shown=STAGES.filter(([id])=>id==='other'?s.other>0:true),all=shown.reduce((a,[id])=>a+s[id],0);
-  const awake=Math.round(s.awake/60),title=`${span(data.bed,data.wake)}, ${awake?`awake for ${awake<60?plural(awake,'minute'):hmm(awake)} of it`:'with no time awake'}.`;
+  const awake=Math.round(s.awake/60),title=`${span(data.bed,data.wake,data.zone)}, ${awake?`awake for ${awake<60?plural(awake,'minute'):hmm(awake)} of it`:'with no time awake'}.`;
   return rcard(now?'Last night':'That night',title,
     `<div class="stage night" aria-hidden="true">${shown.map(([id,,c])=>s[id]>0?`<i style="width:${r1(s[id]/all*100)}%;background:var(--${c})"></i>`:'').join('')}</div>`
     +shown.map(([id,name,c])=>`<div class="rsum"><span><i class="sw" style="background:var(--${c})"></i>${name}</span><b>${hm(s[id])} h</b></div>`).join('')
@@ -822,7 +824,7 @@ function sleepMoved(k,data,b){
   if(!cost||off==null||Math.abs(off)<BED_OFF)return data.usual==null?'':causeCard('sleep',k,b);
   const late=off>0,by=Math.abs(off);
   return causeCard('sleep',k,b,{title:`${late?'A late':'An early'} bedtime cost you points.`,note:'The bedtime is part of the score.',
-    rows:movedRow(bicon('sleep'),`Bedtime ${clockOf(new Date(data.bed))}`,`${cap(stretch(by))} ${late?'after':'before'} your usual. It is part of the score, under On time.`,
+    rows:movedRow(bicon('sleep'),`Bedtime ${clockOf(new Date(data.bed),data.zone)}`,`${cap(stretch(by))} ${late?'after':'before'} your usual. It is part of the score, under On time.`,
       movedChip('look',`${by<60?by+' min':hmm(by)+' h'} ${late?'late':'early'}`))});
 }
 /* the bean and what the night came to */

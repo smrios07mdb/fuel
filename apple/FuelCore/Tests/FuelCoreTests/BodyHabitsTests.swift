@@ -204,7 +204,7 @@ private struct Made {
             var log = HabitLog()
             log.food[key(-1)] = [food("Dinner", -1, 19)]
             change(&log)
-            return BodyHabits.lastMeal(log, date(-1), settings, calendar, inOneGoFrom: 21)
+            return BodyHabits.lastMeal(log, key(-1), settings, DayZones(calendar), inOneGoFrom: 21)
         }
         /// A snack filed under the new day, which is still open.
         func snack(_ hour: Double) -> Double? {
@@ -230,7 +230,7 @@ private struct Made {
         func last(_ slots: [String], filled: Int = -1, at hour: Double = 8) -> Double? {
             var log = HabitLog()
             log.food[key(-1)] = slots.map { .init(slot: $0, kcal: 500, protein: 30, at: ms(filled, hour)) }
-            return BodyHabits.lastMeal(log, date(-1), settings, calendar, inOneGoFrom: 21)
+            return BodyHabits.lastMeal(log, key(-1), settings, DayZones(calendar), inOneGoFrom: 21)
         }
         // Copy last day at 8 AM, into today or into yesterday.
         #expect(last(["Breakfast", "Lunch", "Dinner"]) == nil)
@@ -245,13 +245,13 @@ private struct Made {
             .init(slot: "Dinner", kcal: 700, protein: 40, at: ms(-1, 8)),
             .init(slot: "Snacks", kcal: 200, protein: 5, at: ms(-1, 15)),
         ]
-        #expect(BodyHabits.lastMeal(log, date(-1), settings, calendar, inOneGoFrom: 21) == nil)
+        #expect(BodyHabits.lastMeal(log, key(-1), settings, DayZones(calendar), inOneGoFrom: 21) == nil)
         // Copy last day at 12:30 AM: the dinner is in advance, so a snack at 3 PM is not the last meal.
         log.food[key(-1)]![0].at = ms(-1, 0.5)
-        #expect(BodyHabits.lastMeal(log, date(-1), settings, calendar, inOneGoFrom: 21) == nil)
+        #expect(BodyHabits.lastMeal(log, key(-1), settings, DayZones(calendar), inOneGoFrom: 21) == nil)
         // A snack from that night is only left to the evening before.
         log.food[key(-1)]![0].slot = "Snacks"
-        #expect(BodyHabits.lastMeal(log, date(-1), settings, calendar, inOneGoFrom: 21) == 15 * 60.0)
+        #expect(BodyHabits.lastMeal(log, key(-1), settings, DayZones(calendar), inOneGoFrom: 21) == 15 * 60.0)
     }
 
     @Test func lateSnacksAfterMidnightStillHurt() {

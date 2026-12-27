@@ -12,6 +12,9 @@ struct DayZones: Sendable {
         var from: String
         /// Its name, such as America/New_York.
         var zone: String
+        /// When the move was first seen: the phone was in this zone by then. Nil for the first zone, and for a move
+        /// found before this was kept.
+        var at: Date?
     }
 
     /// Oldest first.
@@ -46,13 +49,26 @@ struct DayZones: Sendable {
             calendars.removeLast()
         }
         guard changes.last?.zone != zone else { return }
-        changes.append(Change(from: changes.isEmpty ? "" : from, zone: zone))
+        changes.append(changes.isEmpty ? Change(from: "", zone: zone) : Change(from: from, zone: zone, at: now))
         calendars.append(calendar)
     }
 
     func calendar(of k: String) -> Calendar {
         calendars[changes.lastIndex { $0.from <= k } ?? 0]
     }
+
+    /// The clock where he was at a time. On the day of a move that is the old zone until the move was seen and the new
+    /// one after, though the whole day is filed by the old one. On any other day it is the zone of the day.
+    func calendar(at date: Date) -> Calendar {
+        for i in changes.indices.dropFirst().reversed() {
+            let begins = HealthDays.start(of: changes[i].from, calendar: calendars[i]) ?? .distantPast
+            if date >= min(changes[i].at ?? begins, begins) { return calendars[i] }
+        }
+        return calendars[0]
+    }
+
+    /// The name of that zone, for the page to write a time in milliseconds by.
+    func zone(at ms: Double) -> String { calendar(at: Date(timeIntervalSince1970: ms / 1000)).timeZone.identifier }
 
     func start(of k: String) -> Date {
         let calendar = calendar(of: k)

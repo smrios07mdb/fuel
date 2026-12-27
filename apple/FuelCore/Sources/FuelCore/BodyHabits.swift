@@ -62,15 +62,16 @@ public enum BodyHabits {
     }
 
     /// `rows` and `records` are the same days, oldest first, and `dates` their starts. The last one is the day the
-    /// newest night belongs to, so the habits are looked for on the `habits.days` days before it.
+    /// newest night belongs to, so the habits are looked for on the `habits.days` days before it. With no `zones` he was
+    /// always where `calendar` is.
     static func reply(
         _ rows: [BodyScores.Row], _ records: [BodyDays.Day], _ dates: [Date], _ log: HabitLog,
-        _ settings: ScoreSettings.Habits, _ calendar: Calendar
+        _ settings: ScoreSettings.Habits, _ calendar: Calendar, zones: DayZones? = nil
     ) -> Reply {
         var reply = Reply(days: settings.days, leastDays: settings.leastDays, leastGap: settings.leastGap)
         let days = max(0, rows.count - 1 - settings.days)..<max(0, rows.count - 1)
         var lines: [(line: Line, with: Set<Int>, without: Set<Int>)] = []
-        for habit in habits(days, rows, records, dates, log, settings, calendar) {
+        for habit in habits(days, rows, records, dates, log, settings, calendar, zones ?? DayZones(calendar)) {
             let all = habit.outcomes.map { compare(habit, $0, days, rows) }
             let enough = all.filter { $0.missing(settings.leastDays) == (0, 0) }
             guard !enough.isEmpty else {
@@ -130,7 +131,7 @@ public enum BodyHabits {
 
     private static func habits(
         _ days: Range<Int>, _ rows: [BodyScores.Row], _ records: [BodyDays.Day], _ dates: [Date], _ log: HabitLog,
-        _ settings: ScoreSettings.Habits, _ calendar: Calendar
+        _ settings: ScoreSettings.Habits, _ calendar: Calendar, _ zones: DayZones
     ) -> [Habit] {
         func food(_ i: Int) -> [HabitLog.Food]? { log.food[rows[i].k] }
         func bigGroups(_ i: Int) -> Set<String> {
@@ -149,7 +150,7 @@ public enum BodyHabits {
                 food(i).map { $0.reduce(0) { $0 + $1.kcal }.rounded() < settings.kcalUnder }
             },
             Habit(id: "lateMeal", name: "Last meal after \(hour(settings.mealAfterHour))") { i in
-                lateMeal(log, dates[i], settings, calendar)
+                lateMeal(log, rows[i].k, settings, zones)
             },
             Habit(
                 id: "sets",
@@ -171,13 +172,13 @@ public enum BodyHabits {
 
     /// Whether the last food was logged after the hour.
     private static func lateMeal(
-        _ log: HabitLog, _ day: Date, _ settings: ScoreSettings.Habits, _ calendar: Calendar
+        _ log: HabitLog, _ k: String, _ settings: ScoreSettings.Habits, _ zones: DayZones
     ) -> Bool? {
-        lastMeal(log, day, settings, calendar, inOneGoFrom: settings.mealAfterHour)
+        lastMeal(log, k, settings, zones, inOneGoFrom: settings.mealAfterHour)
             .map { $0 >= Double(settings.mealAfterHour * 60) }
     }
 
-    /// When the last food of a day was logged, in minutes from its midnight. For this alone a day runs to
+    /// When the last food of a day was logged, in minutes from its midnight, by the clock where he was. For this alone a day runs to
     /// `dayEndsHour` the next morning: food logged before it counts with the evening before, also when mTOR files
     /// it under the new day. Calories and protein stay on the day it is filed under.
     ///
@@ -186,22 +187,22 @@ public enum BodyHabits {
     /// `morningEndsHour`: the food was then not logged as it was eaten. `hour` is the one the caller splits days at,
     /// so a logging time is never taken as a late meal.
     static func lastMeal(
-        _ log: HabitLog, _ day: Date, _ settings: ScoreSettings.Habits, _ calendar: Calendar,
-        inOneGoFrom hour: Int
+        _ log: HabitLog, _ k: String, _ settings: ScoreSettings.Habits, _ zones: DayZones, inOneGoFrom hour: Int
     ) -> Double? {
-        guard let food = log.food[HealthDays.key(day, calendar)] else { return nil }
+        guard let food = log.food[k] else { return nil }
+        func clock(_ ms: Double) -> Double? {
+            let there = zones.calendar(at: Date(timeIntervalSince1970: ms / 1000))
+            return HealthDays.start(of: k, calendar: there).map { BodyScores.clock(ms, $0, there) }
+        }
         let begins = Double(settings.dayEndsHour * 60)
         let ends = Double(24 * 60) + begins
-        let next = HealthDays.key(BodyDays.add(1, to: day, calendar), calendar)
         // What was eaten after this day's midnight and filed under the next day, which may still be open.
-        let afterMidnight = (log.logged[next] ?? []).filter { one in
-            one.at.map { (Double(24 * 60)..<ends).contains(BodyScores.clock($0, day, calendar)) } ?? false
+        let afterMidnight = (log.logged[zones.next(k)] ?? []).filter { one in
+            one.at.flatMap(clock).map { (Double(24 * 60)..<ends).contains($0) } ?? false
         }
         var last: Double?
         for one in food + afterMidnight {
-            guard let at = one.at else { return nil }
-            let minute = BodyScores.clock(at, day, calendar)
-            guard minute >= 0, minute < ends else { return nil }
+            guard let minute = one.at.flatMap(clock), minute >= 0, minute < ends else { return nil }
             // A dinner filed under this day and logged before noon was not eaten then, also just after midnight.
             if one.slot == "Dinner", minute < Double(settings.morningEndsHour * 60) { return nil }
             // Else what was logged before this day began is the evening before's.

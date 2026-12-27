@@ -32,6 +32,8 @@ public enum BodyLoad {
     /// When the day's Load first got to a mark: the end of that minute, in milliseconds, and the session under way.
     public struct Reached: Codable, Equatable, Sendable {
         public var at: Double
+        /// The time zone he was in then, for the page to write it by.
+        public var zone: String?
         public var during: Session?
     }
 
@@ -124,7 +126,8 @@ public enum BodyLoad {
             through: BodyScores.lastRecord(for: date, calendar))
         let log = try Files.read(folder.appending(path: FileStore.dataFile)).map(TrainingLog.init) ?? TrainingLog()
         return try reply(
-            days, log, day: date, readUntil: store.readUntil(), now: now, settings: settings, calendar: calendar)
+            days, log, day: date, readUntil: store.readUntil(), now: now, settings: settings, calendar: calendar,
+            zones: store.zones(calendar, now: now))
     }
 
     /// The first day a Load is needed for: the first one of the 6 months, which also covers the 30 days before the
@@ -135,11 +138,12 @@ public enum BodyLoad {
     }
 
     /// `days` should go back to `BodyScores.first(for:)` of `first(_:)`. `readUntil` is up to when Health has been
-    /// read.
+    /// read. With no `zones` he was always where `calendar` is.
     static func reply(
         _ days: [BodyDays.Day], _ log: TrainingLog, day date: Date, readUntil: Date?, now: Date,
-        settings: ScoreSettings, calendar: Calendar
+        settings: ScoreSettings, calendar: Calendar, zones: DayZones? = nil
     ) -> Reply {
+        let zones = zones ?? DayZones(calendar)
         let day = calendar.startOfDay(for: date)
         let start = first(day, settings, calendar)
         let (rows, minutes) = BodyScores.counted(
@@ -189,7 +193,7 @@ public enum BodyLoad {
                 func crossed(_ done: (Double) -> Bool) -> Reached? {
                     effort.firstMinute(dayEffort, done).map { minute in
                         Reached(
-                            at: Double((minute + 1) * 60_000),
+                            at: Double((minute + 1) * 60_000), zone: zones.zone(at: Double(minute * 60_000)),
                             during: sessions.minutes.first { $0.own.contains(minute) }?.session)
                     }
                 }
