@@ -9,6 +9,8 @@ The report on what is hard to read or tap left two points that change the look:
 
 All numbers in the pictures are made up.
 
+**Since then:** Sergio chose 40 for point 2 on Dec 27, 2026, and it is built. See [the watch rows at 40](#built-the-watch-rows-at-40). Point 1 is not built.
+
 ## The two questions
 
 | Point | Question | Advice |
@@ -132,3 +134,15 @@ A 40 mm watch, 162 by 197 points. mTOR is not laid out for it, and the picture s
 - The pictures are from Chromium at 390 points wide. The iPhone app uses WebKit, where a line may break one word sooner or later.
 - The watch pictures are the app's own view on a Mac, not on a watch. They show the list before a swipe. How it scrolls, and the system's own parts, need the watch simulator before a build is merged.
 - The report this follows was not at hand here. The 1.2 times and the 36 and 44 come from the task's brief.
+
+## Built: the watch rows at 40
+
+The app's own screen in the watchOS 27.2 simulator, with made-up data, at 36 and at 40. Only the three rows changed.
+
+![Apple Watch Ultra 4, rows 36 and 40 high](built/watch-largest.png)
+
+- **Your watch:** all three rows can be read as the screen opens. The lower edge of the Sleep row fades out above Save.
+
+![Apple Watch SE 3, 40 mm, rows 36 and 40 high](built/watch-smallest.png)
+
+- **The smallest watch:** as the screen opens, only Fitness can be read. After a short swipe, all three rows can. Some words are cut short, as at 36. mTOR is not laid out for this size.
