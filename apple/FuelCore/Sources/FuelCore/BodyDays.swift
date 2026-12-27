@@ -66,6 +66,8 @@ public enum BodyDays {
         public var energy: [Date: Double] = [:]
         /// Steps again, one total for each `stepMinutes`, keyed by its start: whether he moved around a reading.
         public var moves: [Date: Double] = [:]
+        /// The start of each day `moves` could not be read for. No steps there does not mean he was still.
+        public var movesMissed: Set<Date> = []
         /// The active part of `energy`.
         public var active: [Date: Double] = [:]
         public var workouts: [Trained] = []
@@ -139,7 +141,8 @@ public enum BodyDays {
         /// The day's steps and burn by the clock, 24 totals: what a day had reached by some time of day.
         public var stepsByHour, burnByHour: [Double]?
         public var heart: Heart?
-        /// The day's readings of heart rate variability that were not in any sleep. `hrv` is the night's.
+        /// The day's readings of heart rate variability that were not in any sleep. `hrv` is the night's. Nil too when
+        /// the steps around them could not be read.
         public var hrvAwake: Awake?
         /// The mean of the night's blood oxygen, percent.
         public var oxygen: Double?
@@ -195,6 +198,7 @@ public enum BodyDays {
         let awake = read.hrv.filter { HealthDays.isApple($0.source) }
             .map { (at: $0.start.addingTimeInterval($0.end.timeIntervalSince($0.start) / 2), ms: $0.value) }
             .filter { one in !sleeping.contains { $0.contains(one.at) } }
+            .filter { !read.movesMissed.contains(calendar.startOfDay(for: $0.at)) }
             .sorted { ($0.at, $0.ms) < ($1.at, $1.ms) }
         for (day, samples) in Dictionary(grouping: awake, by: { calendar.startOfDay(for: $0.at) }) {
             put(day) {

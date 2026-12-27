@@ -237,7 +237,9 @@ extension HealthReads: BodyStore.Source {
         let hour = DateComponents(hour: 1)
         read.steps = Self.byStart(try await totals(.steps, in: days, every: hour))
         read.moves = Self.byStart(
-            try await totals(.steps, in: days, every: DateComponents(minute: BodyDays.stepMinutes)))
+            try await totals(
+                .steps, in: days, every: DateComponents(minute: BodyDays.stepMinutes),
+                skipped: { read.movesMissed.insert($0) }))
         var missed = Set<Date>()
         var energy = try await totals(.active, in: days, every: hour, skipped: { missed.insert($0) })
         read.active = BodyDays.energy(energy, missed: missed, calendar: calendar)

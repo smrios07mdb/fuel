@@ -191,6 +191,16 @@ private func records(_ health: MadeUpHealth, _ from: String, _ to: String) async
         }
     }
 
+    /// With no steps known, nobody can say he was still, and a reading taken on a walk would lower his ATP.
+    @Test func variabilityByDayIsLeftOutWhenTheStepsAroundItFail() async throws {
+        let health = made("2030-01-01", 31)
+        let whole = try await records(health, "2030-01-01", "2030-02-01")
+        health.bad = [.steps: ([at("2030-01-10")], 300)]
+        let days = try await records(health, "2030-01-01", "2030-02-01")
+        #expect(days.filter { $0.k != "2030-01-10" } == whole.filter { $0.k != "2030-01-10" })
+        #expect(days[9].hrvAwake == nil && days[9].hrv == 60 && days[9].steps == whole[9].steps)
+    }
+
     @Test func aDayWithNoMeansHasItsHeartRateFromTheReadingsThemselves() async throws {
         let health = made("2030-01-01", 31)
         let whole = try await records(health, "2030-01-01", "2030-02-01")
