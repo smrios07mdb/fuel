@@ -179,6 +179,7 @@ private let hour = 3600.0
         read.steps = [at(mon): 4000]
         read.sleep = [sleep(at(sun, 23), at(mon, 7), .inBed, phone)]
         var expected = BodyDays.Day(k: mon)
+        (expected.start, expected.end) = (at(mon).timeIntervalSince1970 * 1000, at(tue).timeIntervalSince1970 * 1000)
         expected.steps = 4000
         expected.stepsByHour = [4000] + Array(repeating: 0, count: 23)
         #expect(days(read) == [expected])
@@ -191,19 +192,19 @@ private let hour = 3600.0
     /// Active and resting energy are two reads, and Apple Health can fail on a day for one of them only.
     @Test(arguments: [true, false]) func aDayThatOneEnergyReadFailsOnHasNoBurn(activeFails: Bool) async throws {
         struct Broken: Error {}
-        var missed = Set<Date>()
+        var missed: [Range<Date>] = []
         var totals: [(start: Date, value: Double)] = []
         for (value, fails) in [(30.0, activeFails), (70.0, !activeFails)] {
             totals += try await InParts.read(
-                at(sun)..<at(wed), calendar: calendar, splits: { $0 is Broken },
-                skipped: { day, _ in missed.insert(day) }
+                [at(sun)..<at(mon), at(mon)..<at(tue), at(tue)..<at(wed)], splits: { $0 is Broken },
+                skipped: { day, _ in missed.append(day) }
             ) { part in
                 if fails && part.contains(at(mon)) { throw Broken() }
                 return [sun, mon, tue].map { (start: at($0, 9), value: value) }.filter { part.contains($0.start) }
             }
         }
         var read = BodyDays.Readings()
-        read.energy = BodyDays.energy(totals, missed: missed, calendar: calendar)
+        read.energy = BodyDays.energy(totals, missed: missed)
         let got = days(read)
         #expect(got.map(\.k) == [sun, tue])
         #expect(got.map(\.burn) == [100, 100])
@@ -279,7 +280,8 @@ private actor Fake: BodyStore.Source {
         }
     }
 
-    func readings(days: Range<Date>, nights: Range<Date>) throws -> BodyDays.Readings {
+    func readings(days: [Range<Date>], nights: Range<Date>) throws -> BodyDays.Readings {
+        guard let days = InParts.whole(days) else { return BodyDays.Readings() }
         if asked.count >= failAfter || broken.map(days.contains) == true { throw CocoaError(.fileReadUnknown) }
         asked.append(days)
         var part = BodyDays.Readings()
@@ -547,7 +549,7 @@ private actor Fake: BodyStore.Source {
     private func before() throws {
         try FileManager.default.createDirectory(at: body, withIntermediateDirectories: true)
         let until = at(tue, 12).timeIntervalSinceReferenceDate
-        try Data(#"{"found":["sleep","steps","heart"],"until":\#(until),"version":6}"#.utf8).write(
+        try Data(#"{"found":["sleep","steps","heart"],"until":\#(until),"version":7}"#.utf8).write(
             to: body.appending(path: "read.json"))
         try Data(#"[{"k":"2029-12-30","naps":[],"workouts":[],"steps":3000}]"#.utf8).write(
             to: body.appending(path: "2029-12.json"))
@@ -677,8 +679,8 @@ private actor Fake: BodyStore.Source {
         try await store.update(from: health, now: at("2030-06-20", 13), calendar: there)
         let days = try store.days(from: "2029-10-02", through: "2030-02-28")
         #expect(days.count == 150 && Set(days.map(\.k)).count == 150)
-        // The day the clocks go back has 25 hours in Madrid.
-        #expect(days.filter { $0.steps != 2400 }.map(\.k) == (zone == "Europe/Madrid" ? ["2029-10-28"] : []))
+        // These days keep the midnights of where he was, and the clocks went back there on November 4.
+        #expect(days.filter { $0.steps != 2400 }.map(\.k) == ["2029-11-04"] && days.map(\.steps).contains(2500))
         #expect(try store.days(from: "2030-03-01", through: "2030-03-01").count == 1)
     }
 }

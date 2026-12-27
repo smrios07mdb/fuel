@@ -121,7 +121,8 @@ public enum BodySleep {
         let usual = BodyScreen.usual(past, settings.usual.leastNights)?.rounded()
         if let night = records[end].night, let score = row.sleep, let needed = row.needed {
             let dates = rows.map { HealthDays.start(of: $0.k, calendar: calendar) ?? day }
-            let times = BodyScores.usualTimes(end, records, dates, settings, calendar)
+            let settling = BodyScores.settling(records, settings.sleep)
+            let times = BodyScores.usualTimes(end, records, dates, settling, settings, calendar)
             let tile = BodyScreen.number("sleep", score, usual, settings)
             (reply.score, reply.usual, reply.diff) = (tile.value, tile.usual, tile.diff)
             if usual != nil {
@@ -138,10 +139,10 @@ public enum BodySleep {
                     return at < 0 ? at + 1440 : at
                 }
                 (reply.usualBed, reply.usualWake) = (clock(times.bed), clock(times.wake))
-                reply.bedOff = (BodyScores.clock(night.bed, day, calendar) - times.bed).rounded()
-                reply.wakeOff = (BodyScores.clock(night.wake, day, calendar) - times.wake).rounded()
+                reply.bedOff = (BodyScores.clock(night.bed, of: night, day, calendar) - times.bed).rounded()
+                reply.wakeOff = (BodyScores.clock(night.wake, of: night, day, calendar) - times.wake).rounded()
             } else {
-                reply.onTimeNeeded = settings.sleep.onTimeLeastNights
+                reply.onTimeNeeded = settling[end] ?? settings.sleep.onTimeLeastNights
             }
             let onTime = times.map {
                 BodyScores.onTimeShare(night, $0, day: day, settings.sleep, calendar)

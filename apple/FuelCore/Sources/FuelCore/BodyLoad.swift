@@ -145,7 +145,8 @@ public enum BodyLoad {
         let (rows, minutes) = BodyScores.counted(
             days, log, from: start, through: day, settings: settings, calendar: calendar)
         let end = rows.count - 1
-        let dates = rows.indices.map { calendar.startOfDay(for: BodyDays.add($0 - end, to: day, calendar)) }
+        // By the midnights the Loads were added up by.
+        let dates = rows.map { minutes.starts[$0.k] ?? day }
         let row = rows[end]
         let over = day < calendar.startOfDay(for: now)
         let effort = Effort(minutes: minutes, dates: dates, settings: settings.load)
@@ -172,7 +173,7 @@ public enum BodyLoad {
                 let read = readUntil.map { min($0, now) } ?? now
                 let asOf = calendar.isDate(read, inSameDayAs: day) ? read : now
                 let last = dayEffort.last.map { $0.at - effort.start(end) + 1 } ?? 0
-                upTo = min(1440, max(Int(asOf.timeIntervalSince(day) / 60), last, 0))
+                upTo = min(1440, max(Int(asOf.timeIntervalSince(dates[end]) / 60), last, 0))
             }
             let hours = stride(from: 0, to: upTo, by: 60).map { $0 }
             reply.line = effort.line(end, at: hours)
@@ -264,9 +265,9 @@ public enum BodyLoad {
 
         func start(_ i: Int) -> Int { BodyScores.minute(dates[i].timeIntervalSince1970 * 1000) }
 
-        /// As the Load counts it: up to the next day, or 25 hours for the last one.
+        /// As the Load counts it.
         func range(_ i: Int) -> Range<Int> {
-            start(i)..<(i + 1 < dates.count ? start(i + 1) : start(i) + 1500)
+            start(i)..<(i + 1 < dates.count ? start(i + 1) : BodyScores.minute(minutes.end.timeIntervalSince1970 * 1000))
         }
 
         private func slice(_ sorted: [Int], _ range: Range<Int>) -> ArraySlice<Int> {

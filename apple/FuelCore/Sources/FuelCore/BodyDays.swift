@@ -11,9 +11,11 @@ public enum BodyDays {
         public var start, end: Date
         public var stage: Stage
         public var source: String
+        /// The name of the time zone it was slept in, when Health has it.
+        public var zone: String?
 
-        public init(start: Date, end: Date, stage: Stage, source: String) {
-            (self.start, self.end, self.stage, self.source) = (start, end, stage, source)
+        public init(start: Date, end: Date, stage: Stage, source: String, zone: String? = nil) {
+            (self.start, self.end, self.stage, self.source, self.zone) = (start, end, stage, source, zone)
         }
     }
 
@@ -66,8 +68,8 @@ public enum BodyDays {
         public var energy: [Date: Double] = [:]
         /// Steps again, one total for each `stepMinutes`, keyed by its start: whether he moved around a reading.
         public var moves: [Date: Double] = [:]
-        /// The start of each day `moves` could not be read for. No steps there does not mean he was still.
-        public var movesMissed: Set<Date> = []
+        /// Each day `moves` could not be read for, from its start to its end. No steps there does not mean he was still.
+        public var movesMissed: [Range<Date>] = []
         /// The active part of `energy`.
         public var active: [Date: Double] = [:]
         public var workouts: [Trained] = []
@@ -75,12 +77,12 @@ public enum BodyDays {
         public init() {}
     }
 
-    /// Active and resting energy by the hour, added up. `missed` holds the start of each day that either of the two
-    /// could not be read for. Such a day gets none: the other one alone would pass for its whole burn.
+    /// Active and resting energy by the hour, added up. `missed` holds each day, from its start to its end, that
+    /// either of the two could not be read for. Such a day gets none: the other one alone would pass for its whole burn.
     public static func energy(
-        _ totals: [(start: Date, value: Double)], missed: Set<Date>, calendar: Calendar
+        _ totals: [(start: Date, value: Double)], missed: [Range<Date>]
     ) -> [Date: Double] {
-        let whole = totals.filter { !missed.contains(calendar.startOfDay(for: $0.start)) }
+        let whole = totals.filter { total in !missed.contains { $0.contains(total.start) } }
         return Dictionary(whole.map { ($0.start, $0.value) }, uniquingKeysWith: +)
     }
 
@@ -92,6 +94,8 @@ public enum BodyDays {
         public var awake, core, deep, rem: Double?
         /// When he was asleep between `bed` and `wake`, oldest first.
         public var sleeping: [Stretch]?
+        /// The name of the time zone he woke up in. Nil when Health does not say.
+        public var zone: String?
     }
 
     public struct Stretch: Codable, Equatable, Sendable {
@@ -131,6 +135,9 @@ public enum BodyDays {
 
     public struct Day: Codable, Equatable, Sendable {
         public var k: String
+        /// When the day began and ended, milliseconds since 1970, by the midnights it was filed by. What counts in minutes
+        /// counts from `start`. Nil in records from before these were kept.
+        public var start, end: Double?
         public var night: Night?
         public var naps: [Nap] = []
         /// `hrv` is the mean of the night's RMSSD readings. `resting` is Apple's value for the whole day, which it
@@ -157,21 +164,55 @@ public enum BodyDays {
     /// The days from `days.lowerBound` up to `days.upperBound`, both the start of a day. A day with nothing is left out.
     /// The sleep readings must cover `nights(for:)`, or a night at either end is cut short.
     public static func days(_ read: Readings, in range: Range<Date>, calendar: Calendar) -> [Day] {
+        days(read, in: range, zones: DayZones(calendar))
+    }
+
+    static func days(_ read: Readings, in range: Range<Date>, zones: DayZones) -> [Day] {
+        let spans = zones.days(in: range)
         var days: [String: Day] = [:]
-        func put(_ date: Date, _ set: (inout Day) -> Void) {
-            guard range.contains(date) else { return }
-            let k = HealthDays.key(date, calendar)
-            set(&days[k, default: Day(k: k)])
+        func put(_ n: Int, _ set: (inout Day) -> Void) {
+            let span = spans[n]
+            var day = days[span.k] ?? Day(k: span.k)
+            (day.start, day.end) = (ms(span.time.lowerBound), ms(span.time.upperBound))
+            set(&day)
+            days[span.k] = day
+        }
+        /// The place in `spans` of the day a time is in. Nil outside `range`.
+        func day(_ date: Date) -> Int? {
+            guard range.contains(date) else { return nil }
+            var (low, high) = (0, spans.count)
+            while low < high {
+                let middle = (low + high) / 2
+                if spans[middle].time.upperBound <= date { low = middle + 1 } else { high = middle }
+            }
+            return low < spans.count ? low : nil
+        }
+        /// Sleep is of the day he woke up on by the clock where he slept, wherever the phone is by now.
+        func wakeDay(_ block: Block) -> Int? {
+            guard let zone = block.calendar else { return day(block.wake) }
+            let k = HealthDays.key(block.wake, zone)
+            return spans.firstIndex { $0.k == k }
+        }
+        /// What there is of each day.
+        func byDay<Value>(_ values: [Value], _ at: (Value) -> Date) -> [Int: [Value]] {
+            var all: [Int: [Value]] = [:]
+            for value in values { if let n = day(at(value)) { all[n, default: []].append(value) } }
+            return all
         }
 
         let blocks = blocks(read.sleep)
-        for nap in blocks where isNap(nap, calendar) {
-            put(nap.wake) {
+        func isNap(_ block: Block) -> Bool { Self.isNap(block, block.calendar ?? zones.calendar(of: zones.key(block.asleepAt))) }
+        for nap in blocks where isNap(nap) {
+            guard let n = wakeDay(nap) else { continue }
+            put(n) {
                 $0.naps.append(Nap(start: ms(nap.asleepAt), end: ms(nap.wake), asleep: nap.asleep.rounded()))
             }
         }
-        for (_, parts) in nights(blocks.filter { !isNap($0, calendar) }, calendar) {
-            put(parts[0].wake) {
+        let nights = nights(blocks.filter { !isNap($0) }).compactMap { night in wakeDay(night).map { ($0, night) } }
+        for (n, all) in Dictionary(grouping: nights, by: \.0) {
+            // The longest first.
+            let parts = all.map(\.1).sorted { $0.asleep > $1.asleep }
+            put(n) {
                 $0.night = night(parts, inBed: read.sleep.filter { $0.stage == .inBed })
                 let asleep = parts.flatMap(\.sleeping)
                 func inSleep(_ samples: [Sample]) -> [Double] {
@@ -198,10 +239,11 @@ public enum BodyDays {
         let awake = read.hrv.filter { HealthDays.isApple($0.source) }
             .map { (at: $0.start.addingTimeInterval($0.end.timeIntervalSince($0.start) / 2), ms: $0.value) }
             .filter { one in !sleeping.contains { $0.contains(one.at) } }
-            .filter { !read.movesMissed.contains(calendar.startOfDay(for: $0.at)) }
+            .filter { one in !read.movesMissed.contains { $0.contains(one.at) } }
             .sorted { ($0.at, $0.ms) < ($1.at, $1.ms) }
-        for (day, samples) in Dictionary(grouping: awake, by: { calendar.startOfDay(for: $0.at) }) {
-            put(day) {
+        for (n, samples) in byDay(awake, \.at) {
+            let day = spans[n].time.lowerBound
+            put(n) {
                 let length = Double(stepMinutes * 60)
                 $0.hrvAwake = Awake(
                     minute: samples.map { Int($0.at.timeIntervalSince(day) / 60) }, ms: samples.map { round($0.ms) },
@@ -215,34 +257,40 @@ public enum BodyDays {
         // The watch corrects both through the day, so the last one stands.
         for sample in read.resting.sorted(by: { ($0.end, $0.start) < ($1.end, $1.start) })
         where HealthDays.isApple(sample.source) {
-            put(sample.start) { $0.resting = round(sample.value) }
+            if let n = day(sample.start) { put(n) { $0.resting = round(sample.value) } }
         }
         for sample in read.vo2max.sorted(by: { ($0.end, $0.start) < ($1.end, $1.start) })
         where HealthDays.isApple(sample.source) {
-            put(sample.start) { $0.vo2max = round(sample.value) }
+            if let n = day(sample.start) { put(n) { $0.vo2max = round(sample.value) } }
         }
-        /// Each day's total and its 24 hours.
-        func byDay(_ totals: [Date: Double]) -> [Date: (total: Double, hours: [Double])] {
-            Dictionary(grouping: totals, by: { calendar.startOfDay(for: $0.key) }).mapValues { parts in
+        /// Each day's total and its 24 hours. The hours past the 24th of a longer day are in the last one.
+        func hourly(_ totals: [Date: Double]) -> [Int: (total: Double, hours: [Double])] {
+            Dictionary(uniqueKeysWithValues: byDay(Array(totals), \.key).map { n, parts in
+                let calendar = zones.calendar(of: spans[n].k)
                 var hours = [Double](repeating: 0, count: 24)
-                for part in parts { hours[calendar.component(.hour, from: part.key)] += part.value }
-                return (parts.reduce(0) { $0 + $1.value }.rounded(), hours.map { $0.rounded() })
-            }
+                for part in parts {
+                    let isLate = HealthDays.key(part.key, calendar) > spans[n].k
+                    hours[isLate ? 23 : calendar.component(.hour, from: part.key)] += part.value
+                }
+                return (n, (parts.reduce(0) { $0 + $1.value }.rounded(), hours.map { $0.rounded() }))
+            })
         }
-        for (day, steps) in byDay(read.steps) { put(day) { ($0.steps, $0.stepsByHour) = steps } }
-        for (day, active) in byDay(read.active) { put(day) { ($0.active, $0.activeByHour) = active } }
-        for (day, burn) in byDay(read.energy) { put(day) { ($0.burn, $0.burnByHour) = burn } }
+        for (n, steps) in hourly(read.steps) { put(n) { ($0.steps, $0.stepsByHour) = steps } }
+        for (n, active) in hourly(read.active) { put(n) { ($0.active, $0.activeByHour) = active } }
+        for (n, burn) in hourly(read.energy) { put(n) { ($0.burn, $0.burnByHour) = burn } }
 
-        for (day, beats) in Dictionary(grouping: read.heart, by: { calendar.startOfDay(for: $0.at) }) {
+        for (n, beats) in byDay(read.heart, \.at) {
+            let day = spans[n].time.lowerBound
             let minutes = Dictionary(grouping: beats) { Int($0.at.timeIntervalSince(day) / 60) }
             let sorted = minutes.sorted { $0.key < $1.key }
-            put(day) {
+            put(n) {
                 $0.heart = Heart(minute: sorted.map(\.key), bpm: sorted.map { average($0.value.map(\.bpm), 10) ?? 0 })
             }
         }
 
         for workout in read.workouts.sorted(by: { ($0.start, $0.end) < ($1.start, $1.end) }) {
-            put(workout.start) {
+            guard let n = day(workout.start) else { continue }
+            put(n) {
                 $0.workouts.append(
                     Workout(
                         start: ms(workout.start), end: ms(workout.end), name: workout.name,
@@ -273,6 +321,10 @@ public enum BodyDays {
         var recorded: [Range<Date>]
         var seconds: [Stage: Double]
         var asleep: Double
+        /// Where he woke up.
+        var zone: String?
+        /// The clock there. Nil when it is not known.
+        var calendar: Calendar? { zone.flatMap(TimeZone.init(identifier:)).map(HealthDays.calendar) }
         var asleepAt: Date { sleeping[0].lowerBound }
         var wake: Date { sleeping[sleeping.count - 1].upperBound }
         var isStaged: Bool { [Stage.core, .deep, .rem].contains { seconds[$0] != nil } }
@@ -319,7 +371,8 @@ public enum BodyDays {
         guard !sleeping.isEmpty else { return nil }
         return Block(
             start: edges[0], sleeping: union(sleeping), recorded: union(samples.map { $0.start..<$0.end }),
-            seconds: seconds, asleep: seconds.filter { $0.key != .awake }.values.reduce(0, +))
+            seconds: seconds, asleep: seconds.filter { $0.key != .awake }.values.reduce(0, +),
+            zone: samples.filter { $0.zone.flatMap(TimeZone.init(identifier:)) != nil }.max { $0.end < $1.end }?.zone)
     }
 
     /// Under 2 hours of sleep, all of it between 9 in the morning and 10 at night.
@@ -331,9 +384,9 @@ public enum BodyDays {
         return block.asleepAt >= morning && block.wake <= evening
     }
 
-    /// The blocks of each day's sleep, the longest night first. Blocks up to 3 hours apart are one broken night, and
-    /// belong to the day of the last wake-up. A long sleep in the afternoon is no nap, so it adds to its day.
-    private static func nights(_ blocks: [Block], _ calendar: Calendar) -> [String: [Block]] {
+    /// Blocks up to 3 hours apart are one broken night, and belong to the day of the last wake-up. A long sleep in the
+    /// afternoon is no nap, so it adds to its day.
+    private static func nights(_ blocks: [Block]) -> [Block] {
         var nights: [Block] = []
         for block in blocks {
             guard let last = nights.last, block.asleepAt.timeIntervalSince(last.wake) <= 3 * 3600 else {
@@ -342,10 +395,10 @@ public enum BodyDays {
             }
             nights[nights.count - 1] = Block(
                 start: last.start, sleeping: last.sleeping + block.sleeping, recorded: last.recorded + block.recorded,
-                seconds: last.seconds.merging(block.seconds, uniquingKeysWith: +), asleep: last.asleep + block.asleep)
+                seconds: last.seconds.merging(block.seconds, uniquingKeysWith: +), asleep: last.asleep + block.asleep,
+                zone: block.zone ?? last.zone)
         }
-        return Dictionary(grouping: nights) { HealthDays.key($0.wake, calendar) }
-            .mapValues { $0.sorted { $0.asleep > $1.asleep } }
+        return nights
     }
 
     /// Bed and wake time are those of the longest one. The iPhone may say only when he was in bed: that sets the
@@ -366,7 +419,8 @@ public enum BodyDays {
                 .reduce(0) { $0 + $1.upperBound.timeIntervalSince($1.lowerBound) }.rounded(),
             asleep: parts.map(\.asleep).reduce(0, +).rounded(),
             awake: total(.awake), core: total(.core), deep: total(.deep), rem: total(.rem),
-            sleeping: main.sleeping.map { Stretch(start: ms($0.lowerBound), end: ms($0.upperBound)) })
+            sleeping: main.sleeping.map { Stretch(start: ms($0.lowerBound), end: ms($0.upperBound)) },
+            zone: main.zone)
     }
 
     private static func union(_ ranges: [Range<Date>]) -> [Range<Date>] {

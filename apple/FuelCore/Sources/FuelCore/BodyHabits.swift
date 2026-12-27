@@ -161,8 +161,9 @@ public enum BodyHabits {
             // Sleep is worked out from the bedtime itself, so it is held against Ready only.
             Habit(id: "bedtime", name: "Asleep before \(hour(settings.asleepBeforeHour))", outcomes: [.ready]) { i in
                 records[i + 1].night.map {
-                    let asleep = BodyScores.clock($0.sleeping?.first?.start ?? $0.bed, dates[i], calendar)
-                    return asleep < Double(settings.asleepBeforeHour * 60)
+                    // From midnight of the day he woke up on.
+                    let asleep = BodyScores.clock($0.sleeping?.first?.start ?? $0.bed, of: $0, dates[i + 1], calendar)
+                    return asleep < Double((settings.asleepBeforeHour - 24) * 60)
                 }
             },
         ]

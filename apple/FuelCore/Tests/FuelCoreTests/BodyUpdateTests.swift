@@ -32,7 +32,8 @@ private actor Health: BodyStore.Source {
     func first(_ kind: BodyStore.Kind) -> Date? { !refused && [.sleep, .hrv, .steps].contains(kind) ? first : nil }
     func heart(day: Range<Date>) -> [BodyDays.Beat] { [] }
 
-    func readings(days: Range<Date>, nights: Range<Date>) throws -> BodyDays.Readings {
+    func readings(days: [Range<Date>], nights: Range<Date>) throws -> BodyDays.Readings {
+        guard let days = InParts.whole(days) else { return BodyDays.Readings() }
         if asked.count >= lockedAfter { throw CocoaError(.fileReadNoPermission) }
         asked.append(days)
         var read = BodyDays.Readings()
@@ -117,7 +118,7 @@ private actor Count {
         #expect(await health.forget().map(\.lowerBound) == [at("2030-06-13")])
     }
 
-    @Test(arguments: [4, 5]) func aPhoneLockedInTheMiddleKeepsTheOldRecordsAndGoesOnThere(_ version: Int) async throws {
+    @Test(arguments: [4, 5, 6]) func aPhoneLockedInTheMiddleKeepsTheOldRecordsAndGoesOnThere(_ version: Int) async throws {
         defer { clean() }
         let health = try await before(version)
         func files() throws -> [String: Data] {

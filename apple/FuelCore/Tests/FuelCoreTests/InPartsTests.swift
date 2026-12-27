@@ -22,7 +22,8 @@ import Testing
     ) async throws -> (days: [Date], skipped: [Date], asked: Int) {
         var (skipped, asked) = ([Date](), 0)
         let got = try await InParts.read(
-            days, calendar: calendar, splits: { $0 is Broken }, skipped: { day, _ in skipped.append(day) }
+            DayZones(calendar).days(in: days).map(\.time), splits: { $0 is Broken },
+            skipped: { day, _ in skipped.append(day.lowerBound) }
         ) { part in
             asked += 1
             var (all, next) = ([Date](), part.lowerBound)

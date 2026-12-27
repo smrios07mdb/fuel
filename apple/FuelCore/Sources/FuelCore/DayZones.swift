@@ -1,0 +1,95 @@
+import Foundation
+
+/// Which time zone's midnight each day starts at. A day that was read keeps the start it was filed by, so after a move
+/// the days before it stay as they were. The day of the move runs from midnight in the old zone to midnight in the new
+/// one: 21 hours after a move of 3 hours east, 27 after one west. So each minute is in one day, and in one only.
+struct DayZones: Sendable {
+    struct Change: Codable, Equatable, Sendable {
+        /// The first day of this zone, yyyy-MM-dd.
+        var from: String
+        /// Its name, such as America/New_York.
+        var zone: String
+    }
+
+    /// Oldest first.
+    private(set) var changes: [Change]
+    private var calendars: [Calendar]
+
+    /// Every day by the one calendar.
+    init(_ calendar: Calendar) {
+        (changes, calendars) = ([Change(from: "", zone: calendar.timeZone.identifier)], [calendar])
+    }
+
+    /// `kept` is what was in force up to `until`, the last read, and he moved some time between that and `now`. The day it
+    /// is now still began in the old zone, and the next one is the first by the calendar. When the last read is longer
+    /// ago, that is taken to have been the day after it.
+    init(_ calendar: Calendar, kept: [Change]?, until: Date?, now: Date) {
+        self.init(calendar)
+        let known = (kept ?? []).compactMap { change in
+            TimeZone(identifier: change.zone).map { (change, HealthDays.calendar($0)) }
+        }
+        guard let until, !known.isEmpty else { return }
+        (changes, calendars) = (known.map(\.0), known.map(\.1))
+        let zone = calendar.timeZone.identifier
+        guard changes[changes.count - 1].zone != zone else { return }
+        let from = min(next(next(key(until))), next(key(now)))
+        // Back before a day began in the zone he was in.
+        while let last = changes.last, last.from >= from {
+            changes.removeLast()
+            calendars.removeLast()
+        }
+        guard changes.last?.zone != zone else { return }
+        changes.append(Change(from: changes.isEmpty ? "" : from, zone: zone))
+        calendars.append(calendar)
+    }
+
+    func calendar(of k: String) -> Calendar {
+        calendars[changes.lastIndex { $0.from <= k } ?? 0]
+    }
+
+    func start(of k: String) -> Date {
+        let calendar = calendar(of: k)
+        return HealthDays.start(of: k, calendar: calendar).map { calendar.startOfDay(for: $0) } ?? .distantPast
+    }
+
+    /// The day a time is in.
+    func key(_ date: Date) -> String {
+        var k = HealthDays.key(date, calendars[calendars.count - 1])
+        while date < start(of: k) { k = Self.add(-1, to: k) }
+        while date >= start(of: next(k)) { k = next(k) }
+        return k
+    }
+
+    func next(_ k: String) -> String { Self.add(1, to: k) }
+
+    /// The days of a stretch, each from its own midnight to the next. A day that a move leaves no time in is left out.
+    func days(in range: Range<Date>) -> [(k: String, time: Range<Date>)] {
+        var days: [(k: String, time: Range<Date>)] = []
+        var k = key(range.lowerBound)
+        while start(of: k) < range.upperBound {
+            let from = max(start(of: k), days.last?.time.upperBound ?? .distantPast)
+            let to = start(of: next(k))
+            if from < to { days.append((k, from..<to)) }
+            k = next(k)
+        }
+        return days
+    }
+
+    /// The start of the day a time is in, and of the first day of its month.
+    func startOfDay(_ date: Date) -> Date { start(of: key(date)) }
+    func startOfMonth(_ date: Date) -> Date { start(of: key(date).prefix(7) + "-01") }
+
+    /// The start of the first day of the month after.
+    func nextMonth(_ date: Date) -> Date {
+        // 31 days after the 1st is always in the next month.
+        start(of: Self.add(31, to: key(date).prefix(7) + "-01").prefix(7) + "-01")
+    }
+
+    /// Days on the calendar, which no time zone changes.
+    static func add(_ days: Int, to k: String) -> String {
+        guard let date = HealthDays.start(of: k, calendar: plain) else { return k }
+        return HealthDays.key(BodyDays.add(days, to: date, plain), plain)
+    }
+
+    private static let plain = HealthDays.calendar(TimeZone(secondsFromGMT: 0)!)
+}

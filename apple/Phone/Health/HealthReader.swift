@@ -208,7 +208,8 @@ final class HealthReader: HealthRead.Health {
             default: return nil
             }
             return BodyDays.Sleep(
-                start: $0.startDate, end: $0.endDate, stage: stage, source: $0.sourceRevision.source.bundleIdentifier)
+                start: $0.startDate, end: $0.endDate, stage: stage, source: $0.sourceRevision.source.bundleIdentifier,
+                zone: $0.metadata?[HKMetadataKeyTimeZone] as? String)
         }
     }
 

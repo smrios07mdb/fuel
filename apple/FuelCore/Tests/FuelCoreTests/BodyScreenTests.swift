@@ -272,7 +272,7 @@ private func number(_ reply: BodyScreen.Reply, _ id: String) -> BodyScreen.Numbe
             try JSONEncoder().encode(days).write(to: folder.appending(path: "Body/\(month).json"))
         }
         // Read in full by this version, so that today's answer is kept.
-        try Data(#"{"version":6,"until":0,"found":[]}"#.utf8).write(to: folder.appending(path: "Body/read.json"))
+        try Data(#"{"version":7,"until":0,"found":[]}"#.utf8).write(to: folder.appending(path: "Body/read.json"))
         func read(_ day: Int) throws -> BodyScreen.Reply {
             try BodyScreen.reply(folder: folder, day: key(day), now: date(0, 12), calendar: calendar)
         }

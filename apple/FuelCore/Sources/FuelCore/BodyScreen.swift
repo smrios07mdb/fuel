@@ -255,8 +255,10 @@ public enum BodyScreen {
         bar("breathing", row.breathing, past(\.breathing))
 
         if !over {
-            let nights = records.enumerated().compactMap { i, record in
-                record.night.map { BodyScores.clock($0.wake, dates[i], calendar) }
+            // As for On time, without the first nights after a move.
+            let settling = BodyScores.settling(records, settings.sleep)
+            let nights = records.enumerated().filter { settling[$0.offset] == nil }.compactMap { i, record in
+                record.night.map { BodyScores.clock($0.wake, of: $0, dates[i], calendar) }
             }.suffix(settings.sleep.onTimeNights)
             if nights.count >= settings.sleep.onTimeLeastNights, let wake = BodyScores.mean(Array(nights)) {
                 let needed = BodyScores.needed(night: rows.count, rows, records, settings)

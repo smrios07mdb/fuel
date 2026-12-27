@@ -75,6 +75,8 @@ Sergio chose on Dec 23, 2026 that a usual night says Go and that Rest shows on a
 
 - Hours needed rise by 6 minutes for each point the day before was above the usual Load, and by a quarter of what each of the last three nights fell short of 7:45. The rise stops at 1:30.
 - On time is the mean of bedtime and wake time. It needs 3 nights before; until then its weight goes to the other two parts.
+- Each night is read by the clock where he slept, when Health gives its time zone, and by the clock of the phone when not. So the usual is a time on the clock, and it goes with him.
+- After a move of 2 hours or more, On time is left out for one night for each hour, and those nights are in no usual: the body takes about a day for each hour, and he can't be on time before that. A change of the clock at home is no move. The numbers are `moveLeastHours` and `moveNightsPerHour`.
 
 **ATP**
 
@@ -191,6 +193,7 @@ They are read after each Apple Health read of the page and by itself (see "When 
 
 - They stay out of `fuel.json`. They are a copy of what Apple Health holds, and a heart rate for each minute would make every save and backup of the log far larger. The folder is also left out of the phone's backup. When `read.json`, which says how far the reading got, is lost, everything is read again from Health. A lost month alone is not noticed: only its days of the last week come back.
 - The first read takes the last three to four months first, which is what today's scores need, and shows them. Then it goes back to the oldest reading, a month at a time, newest first. An older month that cannot be read stops only the ones before it. One of the first three to four stops the read, and the next read goes on there. Later reads start 7 days before the last read.
+- A day keeps the midnights it was filed by (`DayZones.swift`), and its minutes count from its own `start`. The day of a move runs from midnight in the old zone to midnight in the new one, so it has 21 or 27 hours after a move of 3, and no minute is in two days or in none.
 - For some stretches Apple Health fails on totals by the hour or minute. Such a month is read in halves, down to single days. A day that still fails has none of that reading, and the rest goes on. Active and resting energy go together: when one fails, the day has no burn. When the steps by 5 minutes fail, the day has no heart rate variability by day, since nobody can say he was still. The page's burn is read the same way, and a day where active energy, resting energy or the watch's hours fail has no burn there. Heart rate is the exception (next line).
 - A day Apple Health gives no minute means of heart rate for is worked out from the day's own readings, with a sample query an hour at a time (`RawHeart.swift`). A workout's series counts heart rate by heart rate. Each device or app counts once in a minute: the mean of its readings there, then the mean of those. Apple weighs its own means by time and does not say how, so such a day can differ a little from what Apple would have said. If any hour of the raw read fails, the day has no heart rate at all, never a part of it. A locked phone saves nothing and reads again later.
 - Days that were left without a heart rate before this way of reading are tried once more, newest first, a day at a time. A read that is cut off goes on from the last day tried. Nothing else is read again.
@@ -236,7 +239,7 @@ Once Apple Health is connected, Sergio never has to tap a button for it. "Read n
 - A usual needs 7 nights. VO2 max and weight are not taken daily, so 2 readings make their usual.
 - A difference of nothing as shown is "same". So is breathing within 0.15 a minute.
 - Steps, burn and active calories are kept by the hour. The same time of day is the time of the last read of Apple Health. Burn is what Health holds, active and resting, not the calibrated figure on Progress. Active calories by the hour are for the shared file of Apple's scores: they say how many there were when a score was saved.
-- Tonight's bedtime is the mean wake time of the last 14 nights less the hours needed.
+- Tonight's bedtime is the mean wake time of the last 14 nights less the hours needed. The first nights after a move are left out, as for On time.
 - Weight uses the petri dish on a scale line from `docs/today-health.md`.
 
 ## What the week view is given
@@ -319,7 +322,7 @@ With no limits, more than half of the pages would claim something. `BodyMovedTes
 - **The normal range** is the middle half of the values the usual is the mean of. For wrist temperature it is within 0.5 °C of the usual, where Today never shows a notice. VO2 max and weight have none.
 - **Marks.** A week and a month have one a day, and 6 months 26 means of 7 days, each of 3 days or more. VO2 max has no week, and its 6 months are 6 calendar months. Weight has no marks. A day with no reading is a gap, never zero. With nothing in 6 months there are no marks at all.
 - **Resting heart rate** shows either the values from sleep or Apple's for the day, whichever today's tile is set against, never both.
-- **Steps and burn by the clock.** The page also gets the day's running total from midnight: one point at the end of each full hour, and last the tile's number at the time of the last read of Apple Health. A past day runs to midnight. A usual day is the mean of what the days before had by each hour, and ends at the usual full day, so at the time of the last read it gives the tile's usual. A day counts only with its total and all 24 hours, and with fewer than 7 there is no usual line. Only hourly totals are kept, so nothing finer is shown. The hours are those of the clock where the phone was when they were read: after a change of time zone, days older than a week keep theirs.
+- **Steps and burn by the clock.** The page also gets the day's running total from midnight: one point at the end of each full hour, and last the tile's number at the time of the last read of Apple Health. A past day runs to midnight. A usual day is the mean of what the days before had by each hour, and ends at the usual full day, so at the time of the last read it gives the tile's usual. A day counts only with its total and all 24 hours, and with fewer than 7 there is no usual line. Only hourly totals are kept, so nothing finer is shown. The hours are those of the clock where he was that day. On the day of a move they are those of the old zone, and the hours past the 24th are in the last one.
 - **Steps and burn.** The chart, the normal range and the lines under it are of full days. Today is marked "so far" and is in no mean and no title. The tile's usual stays the one by the same time of day.
 - **The last 7 days** are set against the usual. For sleep on time, whose number is already those 7, it is last night. **The last 30 days** are set against the 30 before.
 
