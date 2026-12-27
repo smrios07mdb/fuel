@@ -49,6 +49,12 @@ const trDone=(b,c,d,list=trSlots(b,c,d))=>trSaved(b,c,d)||list.every(x=>x.skip||
 const trTicked=list=>list.reduce((n,x)=>n+x.done,0); // every set ticked, also in an exercise skipped partway
 const trOpen=(b,x)=>!trDone(b,x.c,x.d);
 const trOver=b=>!trDays(b).some(x=>trOpen(b,x)); // no day left to do
+/* for loading the next block: the last day is done, or was trained. A set missed earlier does not keep the block going.
+   A last day partly ticked in the last 4 hours is still being trained */
+function trFinished(b){
+  const x=trDays(b).pop(),t=b.times[trKey(x.c,x.d)];
+  return !trOpen(b,x)||b.sets.some(y=>y.done&&y.cycle===x.c&&y.day===x.d)&&!(t&&Date.now()-t.end<=SAME_WORKOUT);
+}
 function trStart(b){ // the workout in progress, or the first unfinished day after the furthest one trained
   const days=trDays(b),last=days.reduce((n,x,i)=>b.sets.some(y=>y.done&&y.cycle===x.c&&y.day===x.d)?i:n,0);
   return days.slice(last).find(x=>trOpen(b,x))||days.find(x=>trOpen(b,x))||days[days.length-1];
@@ -155,7 +161,8 @@ const inUnit=(unit,kg)=>r2(unit==='lb'?kg/KG_PER_LB:kg);
 const toKg=(unit,v)=>Math.round((unit==='lb'?v*KG_PER_LB:v)*1000)/1000;
 const shownLoad=(unit,v)=>unit===wUnit()?v:r2(toDisp(toKg(unit,v))); // a load in the program's unit, as the screen shows it
 const logged=x=>x.done||x.weight!=null&&x.reps!=null; // a weight alone, never ticked, was not lifted
-/* the last time for the exercise now in a slot: the newest earlier cycle with a log of it. The programmed exercise
+/* the last time for the exercise now in a slot: the newest earlier cycle with a log of it. A cycle that holds the loads
+   counts only when no other has one, so a lighter rest cycle does not lower the next target. The programmed exercise
    looks at the same day. A swapped one looks at every day, also the other days of this cycle. A block with no such
    log falls back to the program's history */
 function trLast(b,c,d,q){
@@ -165,7 +172,8 @@ function trLast(b,c,d,q){
     const k=trKey(x.cycle,x.day,x.slot);(found[k]||(found[k]=[])).push(x);
   }
   const near=(x,y)=>y.cycle-x.cycle||(x.day!==d)-(y.day!==d)||x.day-y.day||(x.day===d&&x.slot!==q.s)-(y.day===d&&y.slot!==q.s)||x.slot-y.slot;
-  const best=Object.values(found).sort((a,z)=>near(a[0],z[0]))[0];
+  const all=Object.values(found),normal=all.filter(a=>!b.program.cycles[a[0].cycle].hold);
+  const best=(normal.length?normal:all).sort((a,z)=>near(a[0],z[0]))[0];
   if(!best){
     const h=b.program.history&&hasKey(b.program.history,q.id)?b.program.history[q.id]:null;
     return h&&{label:h.label,sets:h.sets.map(x=>({load:x.load??null,reps:x.reps??null,logged:true}))};

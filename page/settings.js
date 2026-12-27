@@ -218,13 +218,13 @@ function okTraining(t){
     &&(Object.keys(t.blocks).length?isStr(t.current)&&hasKey(t.blocks,t.current):t.current===null); // blocks mean one is current
 }
 /* a new block is added; the same block again gets the new program. Its logs are never touched. The loaded block becomes
-   current when there is none, or when the current one is finished and this one has a day left */
+   current when there is none, or when the current one is finished and this one is not (trFinished) */
 function addProgram(p){
   const old=hasKey(blocks(),p.block);
   undoable((old?'Program updated: ':'Block added: ')+p.name,()=>{
     const T=S.training||(S.training={current:null,blocks:{}});
     if(old)T.blocks[p.block].program=p;else T.blocks[p.block]={program:p,...newLogs()};
-    if(!T.current||trOver(T.blocks[T.current])&&!trOver(T.blocks[p.block]))T.current=p.block;
+    if(!T.current||trFinished(T.blocks[T.current])&&!trFinished(T.blocks[p.block]))T.current=p.block;
   });
   addWaiting(); // entries that waited for this program
 }

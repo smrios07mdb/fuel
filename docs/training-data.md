@@ -111,7 +111,7 @@ Sets done before the block, so its first cycle has something to work from. Each 
 
 ### Last time and targets
 
-The last time for an exercise is its newest logged sets in an earlier cycle of the same block, found by exercise id. A set is logged when it is ticked, or has both a weight and reps.
+The last time for an exercise is its newest logged sets in an earlier cycle of the same block, found by exercise id. A cycle with `hold` is passed over when an earlier cycle without it has a log, so a lighter rest cycle does not lower the next target. When none has a log, a `hold` cycle counts. A set is logged when it is ticked, or has both a weight and reps.
 
 - The programmed exercise looks at the same day only.
 - A swapped exercise looks at every day, also the other days of the current cycle.
@@ -306,6 +306,7 @@ The backup reminder on Today counts food, weigh-ins and training blocks.
 ## What happens to training
 
 - **A second program** adds a block. The first one loaded is the current block. Use this block changes that.
+- **Loading the next block** makes it current once the current one is finished: its last day is done, or has a ticked set. A set never ticked on an earlier day does not matter. A last day that is not done, and was ticked in the last 4 hours, is still being trained.
 - **The same block again** replaces its `program` only. Logs are never removed, even for slots or exercises the new program no longer has.
 - **Backups and snapshots** include training. Restoring one that has `training` replaces training with it. Restoring one that has none, such as a backup made before mTOR had training, leaves training as it is.
 - **Erase all data** removes training. **Undo** brings it back, and also undoes loading a program or changing the current block.
