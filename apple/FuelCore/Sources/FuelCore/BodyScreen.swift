@@ -170,7 +170,7 @@ public enum BodyScreen {
         let store = BodyStore(folder: folder)
         let days = try store.days(
             from: HealthDays.key(BodyScores.first(for: from, settings, calendar), calendar),
-            through: HealthDays.key(date, calendar))
+            through: BodyScores.lastRecord(for: date, calendar))
         let log = try Files.read(folder.appending(path: FileStore.dataFile)).map(TrainingLog.init) ?? TrainingLog()
         return try reply(
             days, log, day: date, readUntil: store.readUntil(), now: now, settings: settings, calendar: calendar)
