@@ -2003,6 +2003,69 @@ test('a correction is learned from 22 complete days and 12 weigh-ins, not from f
   assert.deepEqual([learned(22, 12), learned(21, 12), learned(22, 11)], [true, false, false]);
 });
 
+// A made-up person at a steady 90 kg who eats 2,400 while the watch says 3,000, and opens mTOR each morning on Maintain.
+// The log asks for a correction of 0.8, which is 600 kcal under the watch.
+function opener({ done = () => true, weighs = () => true } = {}) {
+  const storage = memoryStorage(), app = openApp(storage), at = d => app.run(`addDays('2030-01-01',${d})`);
+  app.run("S.targets.goal='maintain';S.targets.p=150;S.targets.f=60");
+  const morning = d => {
+    setClock(app, at(d) + 'T07:00:00');
+    app.run('syncGoal()');
+    return app.json('[tdee().best,S.targets.kcal]');
+  };
+  const live = (d, complete = done(d), weighed = weighs(d)) => {
+    const k = at(d), seen = morning(d);
+    if (weighed) app.run(`S.weights['${k}']=90`);
+    app.run(`S.log['${k}']={complete:${complete},entries:[{id:'e${d}',foodId:'stew',slot:'Lunch',name:'Test stew',g:300,kcal:2400,p:100,c:200,f:80}]};S.health['${k}']={active:1000,resting:2000};save()`);
+    return seen;
+  };
+  return { app, storage, at, morning, live };
+}
+const inLog = app => Math.round(app.run('3000*correction()'));
+
+for (const [what, days, how, putRight] of [
+  ['many past days marked complete at once', 40, { done: () => false }, () => 'for(const x of Object.values(S.log))x.complete=true'],
+  ['one old day that lifts the count to 22', 60, { done: d => d % 4 !== 3 }, at => `S.log['${at(31)}'].complete=true`],
+  ['weigh-ins filled in later', 40, { weighs: () => false }, () => 'for(const k of Object.keys(S.log))S.weights[k]=90'],
+]) {
+  test(`${what} moves the target by 150 kcal a week at most`, () => {
+    const { app, at, morning, live } = opener(how);
+    for (let d = 0; d < days; d++) live(d);
+    const before = morning(days);
+    assert.deepEqual(before, [3000, 3000], 'no correction yet');
+    app.run(`${putRight(at)};save();syncGoal()`);
+    assert.ok(inLog(app) < 2650, `the log alone would move the target to ${inLog(app)}`);
+    assert.deepEqual(app.json('[tdee().best,S.targets.kcal]'), before, 'not on the same day');
+    const burns = [before[0]];
+    for (let d = days; d < days + 40; d++) burns.push(live(d, true, true)[0]);
+    steady(burns.map(burn => ({ burn })));
+    assert.ok(Math.abs(burns.at(-1) - 2400) <= 10, `and it gets there: ${Math.round(burns.at(-1))}`);
+  });
+}
+
+test('the correction in use is kept, goes with the backup, and data without it opens', () => {
+  const { app, storage, at, morning, live } = opener();
+  for (let d = 0; d < 26; d++) live(d);
+  const [burn] = live(26);
+  assert.equal(Math.round(burn), 2893); // on its way down from 3,000: five days have taught, 21 kcal each
+  assert.deepEqual(app.json('S.usedCorrection.day'), at(26));
+  const again = openApp(storage);
+  setClock(again, at(26) + 'T20:00:00');
+  assert.equal(again.run('tdee().best'), burn, 'the same after a reload');
+  assert.deepEqual(app.json('readData(madeBackup()).usedCorrection'), app.json('S.usedCorrection'));
+  assert.deepEqual(app.json('foodOf(readData(madeBackup())).usedCorrection'), app.json('S.usedCorrection'));
+  const older = '(()=>{const j=backupData();delete j.usedCorrection;return readData(JSON.stringify(j))})()';
+  assert.equal(app.run(`foodOf(${older}).usedCorrection`), undefined);
+  assert.equal(app.run("(()=>{const j=backupData();j.usedCorrection={day:'soon',factor:1};return readData(JSON.stringify(j))})()"), null);
+  // after a long break it moves 150 kcal at once, and no more
+  app.run(`S.usedCorrection={day:'${at(26)}',factor:1}`);
+  for (let d = 27; d < 60; d++) app.run(`S.log['${at(d)}']={complete:true,entries:[{id:'e${d}',foodId:'stew',slot:'Lunch',name:'Test stew',g:300,kcal:2400,p:100,c:200,f:80}]};S.weights['${at(d)}']=90;S.health['${at(d)}']={active:1000,resting:2000}`);
+  assert.equal(Math.round(morning(60)[0]), 2850);
+  // with none kept, as in data from before, the log's one is used as it is
+  app.run('delete S.usedCorrection');
+  assert.equal(Math.round(app.run('tdee().best')), inLog(app));
+});
+
 test('the day a goal changes is kept, goes with the backup, and data without it opens', () => {
   const app = openApp();
   setClock(app, '2030-03-01T09:00:00');

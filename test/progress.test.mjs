@@ -512,7 +512,21 @@ test('Energy says why a rejected food and weight burn is not used', () => {
   assert.match(app.energy(), /Add your height and age in Settings, under Profile\./);
   assert.doesNotMatch(app.energy(), /too fast to be real/);
   // with too few complete days there is nothing to leave out, and the old advice stays
-  assert.match(burnApp({ watch: [1], eaten: 9 }).energy(), /add 13 more complete days with Health data\./);
+  assert.match(burnApp({ watch: [1], eaten: 9 }).energy(), /To use your own numbers, add 1 more complete day\./);
+});
+
+test('with no watch to correct, Energy counts to 10 complete days and 5 weigh-ins', () => {
+  const energy = burnApp({ watch: [], eaten: 9 }).energy();
+  assert.match(energy, /To use your own numbers, add 1 more complete day\./);
+  assert.match(energy, /Complete days, last 28 days<\/span><span[^>]*>9 days, 10 needed</);
+  assert.match(energy, /Weigh-ins, last 28 days<\/span><span[^>]*>28 weigh-ins, 5 needed</);
+  assert.match(burnApp({ watch: [], eaten: 10 }).energy(), /From your food and weight, 10 days\./); // one more was enough
+  assert.match(burnApp({ watch: [], eaten: 9, weigh: false }).energy(), /add 1 more complete day and 5 weigh-ins across 10 days\./);
+  // with a watch to correct it asks for what a correction needs
+  const worn = burnApp({ watch: range(0, 13), eaten: 9 }).energy();
+  assert.match(worn, /To correct it, add 13 more complete days with Health data\./);
+  assert.match(worn, />9 days, 22 needed</);
+  assert.match(worn, />28 weigh-ins, 12 needed</);
 });
 
 test('the week’s average burn and pace leave out a short watch day, as the daily burn does', () => {

@@ -256,7 +256,7 @@ const MIN_WATCH_HOURS=10, MIN_BURN_DAYS=4;
 const shortDay=k=>{const h=S.health[k];return h&&isNum(h.watchHours)&&h.watchHours<MIN_WATCH_HOURS?h.watchHours:null};
 const countsBurn=k=>healthTotal(k)>0&&shortDay(k)===null; // a day that counts for the daily burn
 /* the watch correction (docs/ARCHITECTURE.md, "The watch correction"): what the watch says is multiplied by it. null until
-   there is a first one. It is worked out from the log each time, day by day from the first complete day, and is not stored.
+   there is a first one. This is the one the log gives, worked out each time, day by day from the first complete day.
    Only finished days count, so a day is judged once and the target stays put while today is logged.
    A day with too little food or weight logged, or in the first weeks of a goal, teaches nothing: the correction stays */
 const LEARN_FED=22, LEARN_WEIGHED=12, GOAL_HOLD=21, GOAL_SKIP=7, MAX_WEEK_MOVE=150;
@@ -279,6 +279,17 @@ function correction(){
   });
   return factor;
 }
+/* the correction in use. Past days put right change the log's one at once, so it is followed from the one in use before
+   (S.usedCorrection), by MAX_WEEK_MOVE a week of the watch's `burn`, and by that at most after a break. A kept factor of
+   null is the watch not corrected. With nothing kept, as in older data, the log's one is used as it is */
+function usedFactor(found,burn){
+  const was=S.usedCorrection;if(!was)return found;
+  if(found===null||!burn)return was.factor;
+  const from=was.factor??1,step=MAX_WEEK_MOVE/7*clamp(dayDiff(was.day,today()),0,7)/burn;
+  return clamp(found,from-step,from+step);
+}
+/* what the target now follows, for usedFactor. With no watch days nothing is in use, so what was kept stays */
+const keepFactor=td=>{if(td.health)S.usedCorrection={day:today(),factor:td.factor}};
 /* the daily burn. way: how it was worked out, the first of these that can be.
    watch: Health's average of the last 7 days, or of 14 with too few in 7, corrected once food and weight have allowed it (correction)
    food: what was eaten less the weight trend, if that is 0.7 to 1.3 of the formula. The trend takes water for fat.
@@ -291,7 +302,7 @@ function tdee(){
   const complete=fed.filter(countsBurn);
   const {kgPerDay,weighIns,span}=weightTrend(end),eaten=ks=>mean(ks.map(k=>sum(entries(k)).kcal));
   const intake=eaten(complete);
-  const factor=correction(),calibrated=factor!==null;
+  const factor=usedFactor(correction(),health),calibrated=factor!==null;
   const byFood=fed.length>=MIN_COMPLETE&&kgPerDay!==null?eaten(fed)-kgPerDay*KCAL_PER_KG:0;
   const formula=formulaTdee();
   const foodFits=byFood>0&&byFood>=formula*0.7&&byFood<=formula*1.3; // never with no formula to hold it against
