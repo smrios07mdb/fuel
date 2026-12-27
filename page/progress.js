@@ -52,11 +52,25 @@ const METRICS={ // [label, value per day in display units, unit label, decimals]
   fat:['Body fat',bodyFat,()=>'%',1],
   lean:['Lean',k=>{const v=leanKg(k);return v!=null?toDisp(v):null},()=>wUnit(),1],
   fatkg:['Fat mass',k=>{const v=fatKg(k);return v!=null?toDisp(v):null},()=>wUnit(),1]};
+/* the readings on screen, each with the mean of the 7 days ending on it. A full page's card and its chart ask for
+   the same ones, so vProgress keeps them in seriesDrawn until that draw is done */
+let seriesDrawn=null;
 function weightSeries(m){
-  const M=METRICS[m||'weight'],ks=[...new Set(Object.keys(S.weights).concat(Object.keys(S.body)))].sort();const from=ui.range?addDays(today(),-ui.range+1):'0';
+  m=m||'weight';
+  if(seriesDrawn&&seriesDrawn[m])return seriesDrawn[m];
+  const M=METRICS[m],ks=[...new Set(Object.keys(S.weights).concat(Object.keys(S.body)))].sort();const from=ui.range?addDays(today(),-ui.range+1):'0';
   const all=ks.map(k=>({k,v:M[1](k)})).filter(p=>p.v!=null);
-  for(const p of all){const w=all.filter(o=>o.k<=p.k&&o.k>addDays(p.k,-7));p.avg=mean(w.map(o=>o.v))}
-  return all.filter(p=>p.k>=from);
+  let start=0; // one window along the sorted days: the first reading of the 7 days that end on this one
+  all.forEach((p,i)=>{
+    const before=addDays(p.k,-7);
+    // A stored date that no calendar has, such as Nov 40, rolls forward and would carry the window past good days: it
+    // searches on its own and leaves the window where it is
+    if(ymd(parseD(p.k))!==p.k){p.avg=mean(all.filter(o=>o.k<=p.k&&o.k>before).map(o=>o.v));return}
+    while(start<i&&all[start].k<=before)start++;
+    p.avg=mean(all.slice(start,i+1).map(o=>o.v))});
+  const pts=all.filter(p=>p.k>=from);
+  if(seriesDrawn)seriesDrawn[m]=pts;
+  return pts;
 }
 /* food: the 7 days before today, which is still being eaten. On target is within 10% of that day's kcal */
 const FOOD_DAYS=7,FOOD_MIN=3,ON_TARGET=0.1;
@@ -205,7 +219,7 @@ function vProgress(){
   const q=ui.pg==='muscles'&&muscleSets();
   if(q)return progressHead('Sets per muscle','This week, Mon to Sun')+`<div class="reads prog broad"><div class="card mlist">${q.rows.map(m=>muscleRow(m,q,true)).join('')}</div><p class="mu">Aims come from your program. A set counts once it is ticked.</p></div>`;
   const full=FULL_PAGES[ui.pg];
-  if(full)return progressHead(full[0])+full[1]();
+  if(full){seriesDrawn={};try{return progressHead(full[0])+full[1]()}finally{seriesDrawn=null}}
   return `<div class="top foodtop"><div><h1>Progress</h1><p>Week of ${shortDate(monday(today()))}</p></div></div><div class="reads prog pmain broad">${weekDishes()}${muscleCard()}${trendRows()}</div>`;
 }
 const pFood=()=>`<div class="sec">${foodChart()}</div>`;

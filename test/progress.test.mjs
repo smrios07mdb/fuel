@@ -92,6 +92,111 @@ test('six weeks of weigh-ins title the weight chart down, up or level, and too f
   assert.equal(weightTitle(app), 'Weight');
 });
 
+// The 7-day average as it was before one window moved along the days: each reading searched all of them. The reference.
+const bySearching = `m => {
+  m = m || 'weight';
+  const M = METRICS[m], ks = [...new Set(Object.keys(S.weights).concat(Object.keys(S.body)))].sort(), from = ui.range ? addDays(today(), -ui.range + 1) : '0';
+  const all = ks.map(k => ({ k, v: M[1](k) })).filter(p => p.v != null);
+  for (const p of all) { const w = all.filter(o => o.k <= p.k && o.k > addDays(p.k, -7)); p.avg = mean(w.map(o => o.v)); }
+  return all.filter(p => p.k >= from);
+}`;
+// every reading, its 7-day average and the chart drawn from them, for each choice the page has, equal to the last digit
+const sameAsSearching = app => {
+  for (const unit of ['lb', 'kg']) for (const range of [30, 90, 0]) for (const m of ['weight', 'fat', 'lean', 'fatkg']) {
+    app.run(`S.settings.unit = '${unit}'; ui.range = ${range}; ui.metric = '${m}'; chartW = 330`);
+    const at = `${m}, ${range || 'all'} days, ${unit}`;
+    assert.deepEqual(app.json(`weightSeries('${m}')`), app.json(`(${bySearching})('${m}')`), at);
+    const chart = app.run('chart()');
+    app.run(`globalThis.moving = weightSeries; weightSeries = ${bySearching}`);
+    assert.equal(chart, app.run('chart()'), at);
+    app.run('weightSeries = moving');
+  }
+};
+
+test('the 7-day average and its chart are unchanged over weigh-ins with gaps', () => {
+  const app = openApp();
+  // made up: single days and runs of days missing, a hole of over three weeks, two readings exactly 7 days apart,
+  // and body fat or lean mass on some days, one of them with no weigh-in
+  app.run(`S.weights = {}; S.body = {}; for (let i = 200; i >= 0; i--) {
+    if (i % 11 === 3 || i % 5 === 4 || (i > 60 && i < 85) || (i > 120 && i < 127)) continue;
+    const k = addDays(today(), -i); S.weights[k] = 80 + ((i * 37) % 29) / 10;
+    if (i % 3 === 0) S.body[k] = { fat: 18 + ((i * 13) % 17) / 10 };
+    if (i % 9 === 0) S.body[k] = { lean: 60 + (i % 7) / 3 };
+  }
+  S.body[addDays(today(), -62)] = { fat: 20 }`);
+  assert.ok(app.run(`S.weights[addDays(today(), -127)] > 0 && S.weights[addDays(today(), -120)] > 0 && S.weights[addDays(today(), -123)] === undefined`));
+  sameAsSearching(app);
+});
+
+test('a second weigh-in on a day replaces the first in the 7-day average', async () => {
+  const app = openApp();
+  const weighIn = async lb => {
+    await app.run('A.weigh({})');
+    app.run(`document.querySelector('#wd').value = today(); document.querySelector('#wv').value = '${lb}'; document.querySelector('#wf').value = ''`);
+    await app.tap('saveW', { src: 'wv', date: 'wd', fat: 'wf' });
+  };
+  app.run(`S.weights[addDays(today(), -1)] = fromDisp(180)`);
+  await weighIn(190);
+  await weighIn(182);
+  const pts = app.json(`weightSeries('weight')`);
+  assert.deepEqual(pts.map(p => [Math.round(p.v * 10) / 10, Math.round(p.avg * 10) / 10]), [[180, 180], [182, 181]]);
+  sameAsSearching(app);
+});
+
+test('the 7-day average of one weigh-in is that weigh-in, and of none is an empty list', () => {
+  const app = openApp();
+  assert.deepEqual(app.json(`weightSeries('weight')`), []);
+  sameAsSearching(app);
+  app.run(`S.weights[addDays(today(), -3)] = 80`);
+  const [only, ...rest] = app.json(`weightSeries('weight')`);
+  assert.equal(only.avg, only.v);
+  assert.deepEqual(rest, []);
+  sameAsSearching(app);
+});
+
+// A stored date is only checked for its shape, so one no calendar has can be there. 7 days before it rolls past it.
+const november = Array.from({ length: 30 }, (_, i) => `2026-11-${String(i + 1).padStart(2, '0')}`);
+const weighedOn = keys => {
+  const app = openApp();
+  setClock(app, '2026-12-20T12:00:00');
+  app.run(`S.weights = {}; ${JSON.stringify(keys)}.forEach((k, i) => { S.weights[k] = 80 + i / 10; })`);
+  return app;
+};
+const drawsWithARowFor = async (app, k) => {
+  await app.tap('tab', { t: 'progress' });
+  await app.tap('pgOpen', { p: 'weight' });
+  assert.ok(app.screen().includes(`data-a="weigh" data-k="${k}"`), `no row to correct ${k}`);
+};
+
+test('an impossible date as the last weigh-in still draws the Weight page, with its row to correct it', async () => {
+  for (const keys of [[...november, '2026-11-40'], ['0026-12-01']]) {
+    const app = weighedOn(keys), bad = keys.at(-1);
+    await drawsWithARowFor(app, bad);
+    sameAsSearching(app);
+  }
+});
+
+test('an impossible date in the middle leaves the averages of the days after it unchanged', async () => {
+  const december = Array.from({ length: 10 }, (_, i) => `2026-12-${String(i + 1).padStart(2, '0')}`);
+  const app = weighedOn([...november, '2026-11-35', '2026-11-40', ...december]);
+  sameAsSearching(app);
+  await drawsWithARowFor(app, '2026-12-10');
+});
+
+test('the Weight page works the average out once per draw, and afresh on the next one', async () => {
+  const app = openApp();
+  weighDays(app, 20, 'n => 190 - n * 0.1');
+  app.run(`globalThis.reads = 0; const read = METRICS.weight[1]; METRICS.weight[1] = k => (reads++, read(k))`);
+  await app.tap('tab', { t: 'progress' });
+  app.run('reads = 0');
+  await app.tap('pgOpen', { p: 'weight' });
+  assert.match(app.screen(), /id="chart"/);
+  assert.equal(app.run('reads'), 20); // the card and the chart, from one pass
+  app.run(`reads = 0; S.weights[today()] = fromDisp(150); render()`);
+  assert.equal(app.run('reads'), 20);
+  assert.match(shown(app.screen()), /7-day average · last \w+ \d+ 183 lb/); // six days near 188 and today's 150
+});
+
 // eaten in kcal on each of the days before today, the nearest day last. A null day has nothing logged
 const eat = (app, kcals) => app.run(`S.log = {}; S.targets.kcal = 2000; ${JSON.stringify(kcals)}.forEach((kcal, i, all) => {
   if (kcal !== null) S.log[addDays(today(), i - all.length)] = { entries: [mkEntry({ id: 't', name: 'Test stew', kcal, p: 1, c: 1, f: 1 }, 100, 'Lunch')], complete: true };
