@@ -233,6 +233,7 @@ A set:
 | `from` | the watch entry that last logged the set (`docs/watch-sync.md`). Gone once the phone changes it |
 | `wasFrom` | the watch entry that logged the set before the watch unticked it, so an Undo of that entry can still clear the numbers. Gone once the watch logs the set again or the phone changes it |
 | `typed` | when a weight or reps was last typed on the ticked set, so an older tick from the watch does not put the numbers back |
+| `filled` | which numbers nobody typed, `{weight, reps}`: blank, or put in by the app, so an older set from the watch replaces them (`docs/watch-sync.md`). A field is `{}`, or has `at` once the number is the watch's: when it was logged, so only a later watch set replaces it. If that set was older than the tick here, `from` is its entry, and `was` and `wasAt` are the number before and its `at`, for an Undo. Gone once it is typed over. Not there on a set from before the mark |
 | `early` | `true` while an untick from the watch is here and its set has not arrived. Gone once the set arrives or the phone ticks, fills or types into it |
 
 Weights are always kg in storage. `unit` in a program only says how to read the file's loads: steps, rounding and history.

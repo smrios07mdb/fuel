@@ -65,7 +65,7 @@ function trNow(){ // the day on screen, picked again if the program no longer ha
 }
 function trSet(s,i){ // the record of set i in slot s of the day on screen, made when first needed
   const v=ui.tr,b=blocks()[v.b],q=trSlot(b,v.c,v.d,s);let x=q.logs[i];
-  if(!x){b.sets.push(x={block:v.b,cycle:v.c,day:v.d,slot:s,set:i,exercise:q.id,name:q.ex.name,weight:null,reps:null,done:false,date:null})}
+  if(!x){b.sets.push(x={block:v.b,cycle:v.c,day:v.d,slot:s,set:i,exercise:q.id,name:q.ex.name,weight:null,reps:null,done:false,date:null,filled:{weight:{},reps:{}}})}
   return x;
 }
 /* Sergio's own note on an exercise. It stays with the exercise from workout to workout, also in a new block that
@@ -82,6 +82,10 @@ function setNote(id,text){
    workout in Health */
 const SAME_WORKOUT=4*36e5;
 const byHand=x=>{delete x.from;delete x.early;delete x.wasFrom}; // changed on the phone: the watch's Undo and its older sets leave it
+/* filled: the numbers nobody typed here: blank, put in by the app, or the watch's. A set the watch logged replaces them, also one older than the tick
+   (docs/watch-sync.md). A number loses the mark once it is typed over */
+const fillIn=(x,f,n)=>{x[f]=n;(x.filled||(x.filled={}))[f]={}};
+const typedOver=(x,f)=>{if(!x.filled)return;delete x.filled[f];if(!Object.keys(x.filled).length)delete x.filled};
 const watchSaved=t=>!!(t&&(t.from||t.health)); // from: the watch's Save. health: it wrote the workout to Health too
 const otherTicks=(b,x)=>b.sets.filter(y=>y!==x&&y.done&&y.cycle===x.cycle&&y.day===x.day); // the rest of its workout
 const dropTimes=(b,k)=>{if(!watchSaved(b.times[k]))delete b.times[k]}; // for a day with no tick left
@@ -214,8 +218,8 @@ function trPlanSet(b,q,{last,t},i){ // the weight and reps a tick would leave in
   return {weight:x.weight??(load==null?null:toKg(b.program.unit,load)),reps:x.reps??trReps(q,t,was,i)};
 }
 function trFillSet(s,i){
-  const v=ui.tr,b=blocks()[v.b],q=trSlot(b,v.c,v.d,s),plan=trPlanSet(b,q,trLook(b,q),i);
-  Object.assign(trSet(s,i),plan);
+  const v=ui.tr,b=blocks()[v.b],q=trSlot(b,v.c,v.d,s),plan=trPlanSet(b,q,trLook(b,q),i),x=trSet(s,i);
+  for(const f of ['weight','reps'])if(x[f]==null)fillIn(x,f,plan[f]);
 }
 function lastText(b,last){
   if(!last)return '';
@@ -777,7 +781,7 @@ Object.assign(A,{
   focusOff(){const {s}=ui.focus;ui.focus=null;trPin(s);render();const card=$('#ex-'+s);if(card)card.scrollIntoView({block:'start'})},
   focusStep(d){focusStep(+d.n)},
   trUse(d){const v=ui.tr,b=blocks()[v.b],s=+d.s,q=trSlot(b,v.c,v.d,s),{t}=trLook(b,q);
-    closeSheet();undoable('Target filled in',()=>{for(let i=0;i<q.rows;i++){const load=trFill(t,i);if(load==null)continue;const x=trSet(s,i);if(x.weight==null){x.weight=toKg(b.program.unit,load);byHand(x)}}})},
+    closeSheet();undoable('Target filled in',()=>{for(let i=0;i<q.rows;i++){const load=trFill(t,i);if(load==null)continue;const x=trSet(s,i);if(x.weight==null){fillIn(x,'weight',toKg(b.program.unit,load));byHand(x)}}})},
   trWarmTick(d){const x=warmHere(d);warmPut(x,'done',!x.done,Date.now());if(x.done)restStart(+d.s,+d.i,true);save();render()},
   trWarmPlan(d){undoable('Using the suggestion',()=>{const x=warmHere(d);for(const f of ['weight','reps'])if(x[f]!=null)warmPut(x,f,null,Date.now())})},
   trRest(d){const v=ui.tr,b=blocks()[v.b],q=trSlot(b,v.c,v.d,+d.s),n=clamp(restOf(b,q)+ +d.n,REST_MIN,REST_MAX);
@@ -801,7 +805,7 @@ Object.assign(A,{
     a[i]=!a[i];save();render()},
   trAdd(d){const v=ui.tr,b=blocks()[v.b],q=trSlot(b,v.c,v.d,+d.s),k=trKey(v.c,v.d,q.s),last=q.logs[q.rows-1];
     if(b.cutFor[k]===q.id){if(b.cuts[k]>1)b.cuts[k]--;else{delete b.cuts[k];delete b.cutFor[k]}} // a planned set that was removed comes back first
-    const x=trSet(q.s,q.rows);x.weight=last?last.weight:null;byHand(x);closeSheet();trPin(q.s);save();render()},
+    const x=trSet(q.s,q.rows);fillIn(x,'weight',last?last.weight:null);byHand(x);closeSheet();trPin(q.s);save();render()},
   trRemove(d){const v=ui.tr,s=+d.s,q=trSlot(blocks()[v.b],v.c,v.d,s);if(q.rows<=1)return;
     closeSheet();trPin(s);undoable('Set removed',()=>{const b=blocks()[v.b],k=trKey(v.c,v.d,s);
       b.sets=b.sets.filter(x=>!(x.cycle===v.c&&x.day===v.d&&x.slot===s&&x.exercise===q.id&&x.set>=q.rows-1));
