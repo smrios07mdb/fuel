@@ -317,9 +317,11 @@ function addSlot(){
 }
 function kcalByFood(days){const from=addDays(today(),-days+1),m={};for(const k of Object.keys(S.log))if(k>=from)for(const e of entries(k))m[e.foodId]=(m[e.foodId]||0)+e.kcal;return m}
 function genericFoods(){const m=kcalByFood(30);return S.foods.filter(isEst).sort((a,b)=>(m[b.id]||0)-(m[a.id]||0)||a.name.localeCompare(b.name))}
-function relog(f,nameOnly){ // push a corrected ingredient into past entries (usual days recompute when logged). nameOnly: their numbers stay as logged
-  let n=0;const fix=e=>{if(e.foodId!==f.id)return;e.name=f.name;n++;if(nameOnly)return;e.kcal=f.kcal*e.g/100;e.p=f.p*e.g/100;e.c=f.c*e.g/100;e.f=f.f*e.g/100;delete e.from};
-  for(const k of Object.keys(S.log))entries(k).forEach(fix);
+function relog(f,nameOnly){ // push a corrected ingredient into past entries and usual days, which hold their own copies. nameOnly: their numbers stay. Gives the number of past entries
+  const fix=e=>{if(e.foodId!==f.id)return 0;e.name=f.name;if(!nameOnly){e.kcal=f.kcal*e.g/100;e.p=f.p*e.g/100;e.c=f.c*e.g/100;e.f=f.f*e.g/100;delete e.from}return 1};
+  let n=0;
+  for(const k of Object.keys(S.log))for(const e of entries(k))n+=fix(e);
+  for(const d of S.days)d.entries.forEach(fix);
   return n;
 }
 /* backup */

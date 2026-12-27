@@ -783,3 +783,88 @@ test('recipes that use each other still save, and a recipe with a deleted food k
   assert.deepEqual(all().slice(1), [199, 199], 'what a deleted food does to other recipes is not decided here');
   assert.ok(per100(app, dish) > per100(app, sauce));
 });
+
+/* ---------- a corrected food in saved usual days ---------- */
+// today has 80 g oats and 50 g of egg, also saved as a usual day. Both hold their own copy of the numbers
+async function usualPhone() {
+  const app = openApp(), id = oats(app).id;
+  app.run(`day(today()).entries.push(mkEntry(food('${id}'), 80, 'Breakfast'),
+    mkEntry(S.foods.find(f => f.name === 'Egg, whole'), 50, 'Breakfast')); save(); render()`);
+  await app.tap('tab', { t: 'foods' });
+  await app.tap('days');
+  fill(app, { '#dn': 'Made-up day' });
+  await app.tap('daySave');
+  app.run('closeSheet()');
+  const rows = list => app.json(`${list}.map(e => [e.name, e.g, Math.round(e.kcal * 10) / 10, Math.round(e.p * 10) / 10])`);
+  const usual = () => rows('S.days.at(-1).entries'), logged = () => rows('entries(today())');
+  const correct = (to, past = '1') => {
+    const f = app.json(`food('${id}')`);
+    app.run(`openFood(food('${id}'), null)`);
+    fill(app, { '#fn': to.name ?? f.name, '#fper': '100', '#fk': String(to.kcal ?? f.kcal), '#fp': String(to.p ?? f.p), '#fc': String(f.c),
+      '#ff': String(f.f), '#fsl': f.serving ? f.serving.label : '', '#fsg': f.serving ? String(f.serving.g) : '', '#fpast': past });
+    app.run('A.foodOk()');
+  };
+  const addUsual = async () => { // on an empty day
+    app.run('day(today()).entries = []; save(); render()');
+    await app.tap('days');
+    await app.tap('dayLog', { id: app.run('S.days.at(-1).id') });
+    return logged();
+  };
+  const toast = () => text(app, '#toast');
+  return { app, name: oats(app).name, usual, logged, correct, addUsual, toast };
+}
+
+test('a corrected food reaches saved usual days, and Undo puts everything back', async () => {
+  const { app, name, usual, logged, correct, addUsual, toast } = await usualPhone();
+  const before = usual();
+  assert.deepEqual(before.map(r => r.slice(0, 3)), [[name, 80, 303.2], ['Egg, whole', 50, 71.5]]);
+
+  correct({ kcal: 300, p: 11 });
+  const after = [[name, 80, 240, 8.8], before[1]];
+  assert.deepEqual(usual(), after);
+  assert.deepEqual(logged(), after);
+  assert.match(toast(), /updated 1 past entry</, 'the row in the usual day is not a past entry');
+  assert.deepEqual(openApp(app.localStorage).json('S.days.at(-1).entries.map(e => Math.round(e.kcal * 10) / 10)'), [240, 71.5]);
+
+  app.run('A.undo()');
+  assert.deepEqual(usual(), before);
+  assert.deepEqual(logged(), before);
+  assert.equal(oats(app).kcal, 379);
+  assert.deepEqual(openApp(app.localStorage).json('S.days.at(-1).entries.map(e => Math.round(e.kcal * 10) / 10)'), [303.2, 71.5]);
+
+  correct({ kcal: 300, p: 11 });
+  assert.deepEqual(await addUsual(), after, 'adding the usual day logs the corrected numbers');
+});
+
+test('a food in a usual day alone is corrected there too', async () => {
+  const { app, name, usual, correct, toast } = await usualPhone();
+  app.run('S.log = {}; save(); render()');
+  const before = usual();
+  correct({ kcal: 300 });
+  assert.deepEqual(usual()[0].slice(0, 3), [name, 80, 240]);
+  assert.match(toast(), />Ingredient saved</);
+  app.run('A.undo()');
+  assert.deepEqual(usual(), before);
+});
+
+test('a renamed food is renamed in saved usual days, which keep their numbers', async () => {
+  const { app, usual, correct, addUsual } = await usualPhone();
+  app.run('S.days.at(-1).entries[0].kcal = 311; save()'); // numbers of its own, as pasted ones are
+  const before = usual();
+  correct({ name: 'Made-up rolled oats' });
+  const after = [['Made-up rolled oats', ...before[0].slice(1)], before[1]];
+  assert.deepEqual(usual(), after);
+  app.run('A.undo()');
+  assert.deepEqual(usual(), before);
+  correct({ name: 'Made-up rolled oats' });
+  assert.deepEqual(await addUsual(), after);
+});
+
+test('Future entries only leaves saved usual days as they are', async () => {
+  const { app, usual, correct, addUsual } = await usualPhone();
+  const before = usual();
+  correct({ name: 'Made-up rolled oats', kcal: 300 }, '0');
+  assert.equal(app.run(`S.foods.find(f => f.name === 'Made-up rolled oats').kcal`), 300);
+  assert.deepEqual(usual(), before);
+  assert.deepEqual(await addUsual(), before);
+});

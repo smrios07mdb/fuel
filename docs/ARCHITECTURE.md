@@ -103,7 +103,7 @@ weights: {date: kg}
 targets: {kcal, p, c, f, mode, pp, pc, pf, goal, goalKg, trainOn?, trainKcal?}
 ```
 
-A logged entry has its own numbers, for the grams eaten. Editing a food changes past entries only if Sergio chooses that. `seed` in `page/data.js` is only what a fresh install starts with. Added later:
+A logged entry has its own numbers, for the grams eaten, and so does each food in a saved usual day. Editing a food changes past entries and usual days only if Sergio chooses that. `seed` in `page/data.js` is only what a fresh install starts with. Added later:
 
 - `training`: every program and logged set. [Training data](training-data.md) describes it, and the backup file.
 - `healthRead`: when Apple Health was last read.
