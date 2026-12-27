@@ -17,9 +17,9 @@ private struct Steps: BodyStore.Source {
 
     func first(_ kind: BodyStore.Kind) -> Date? { kind == .steps ? at("2030-06-01", 0) : nil }
     func heart(day: Range<Date>) -> [BodyDays.Beat] { [] }
-    func readings(days: Range<Date>, nights: Range<Date>) -> BodyDays.Readings {
+    func readings(days: [Range<Date>], nights: Range<Date>) -> BodyDays.Readings {
         var read = BodyDays.Readings()
-        if days.contains(at("2030-06-19", 0)) { read.steps[at("2030-06-19", 10)] = count }
+        if days.contains(where: { $0.contains(at("2030-06-19", 0)) }) { read.steps[at("2030-06-19", 10)] = count }
         return read
     }
 }
