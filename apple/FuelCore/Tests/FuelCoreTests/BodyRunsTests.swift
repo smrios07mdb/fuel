@@ -1,0 +1,205 @@
+import Foundation
+import Testing
+
+@testable import FuelCore
+
+/// A made-up iPhone. A body read waits until the test lets it go, and each step is noted.
+@MainActor private final class MadeUpPhone: BodyRuns.Phone {
+    struct Locked: Error {}
+
+    var isUnlocked = true
+    var isConnected = false
+    var pageWorks = true
+    var lines: [String] = []
+    var bodyReads = 0
+    /// Lets a waiting body read go on, with an error or without.
+    private var waiting: CheckedContinuation<Void, any Error>?
+    private(set) var woken: (@MainActor @Sendable (@escaping () -> Void) -> Void)?
+    private(set) var queryFailed: (@MainActor @Sendable () -> Void)?
+    private(set) var outOfTime: (@MainActor () -> Void)?
+    var follows = 0
+    var timeLeft = 0
+
+    func connect() { isConnected = true }
+
+    func follow(
+        _ woken: @escaping @MainActor @Sendable (@escaping () -> Void) -> Void,
+        failed: @escaping @MainActor @Sendable () -> Void
+    ) {
+        follows += 1
+        (self.woken, queryFailed) = (woken, failed)
+    }
+
+    func readPage(since: String) async -> HealthDays.Reply {
+        lines.append("page")
+        return pageWorks ? .init(ok: true, days: [], workouts: []) : .failed
+    }
+
+    func readBody(recent: @escaping @Sendable () async -> Void, found: @escaping @Sendable () async -> Void)
+        async throws
+    {
+        bodyReads += 1
+        lines.append("body")
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { waiting = $0 }
+        } onCancel: {
+            Task { @MainActor in self.end(CancellationError()) }
+        }
+        await recent()
+    }
+
+    func end(_ error: (any Error)? = nil) {
+        if let error { waiting?.resume(throwing: error) } else { waiting?.resume() }
+        waiting = nil
+    }
+
+    func takeTime(outOfTime: @escaping @MainActor () -> Void) -> @MainActor () -> Void {
+        timeLeft += 1
+        self.outOfTime = outOfTime
+        return { self.timeLeft -= 1 }
+    }
+
+    func refreshScores() { lines.append("scores") }
+    func tellPage() { lines.append("tell") }
+    func ended(_ error: (any Error)?) { lines.append(error == nil ? "ended" : "failed") }
+
+    /// Waits until this holds. A test that never gets there fails.
+    func until(_ holds: () -> Bool, _ line: SourceLocation = #_sourceLocation) async {
+        for _ in 0..<2000 where !holds() { try? await Task.sleep(for: .milliseconds(1)) }
+        #expect(holds(), sourceLocation: line)
+    }
+    var isReading: Bool { waiting != nil }
+    /// Gives what must not happen the time to happen.
+    func settle() async { try? await Task.sleep(for: .milliseconds(30)) }
+}
+
+@MainActor @Suite struct BodyRunsTests {
+    private let phone = MadeUpPhone()
+    private let runs: BodyRuns
+
+    init() { runs = BodyRuns(phone: phone) }
+
+    @Test func nothingIsFollowedBeforeAReadOfThePageHasWorked() async {
+        runs.start()
+        #expect(phone.follows == 0)
+        phone.pageWorks = false
+        #expect(await runs.page(since: "2030-01-01") == .failed)
+        #expect(phone.follows == 0 && !phone.isConnected)
+        phone.pageWorks = true
+        #expect(await runs.page(since: "2030-01-01").ok)
+        #expect(phone.follows == 1 && phone.isConnected)
+        // Once is enough.
+        _ = await runs.page(since: "2030-01-01")
+        runs.start()
+        #expect(phone.follows == 1)
+    }
+
+    @Test func aReadTellsThePageOnceTodaysMonthsAreInAndAtTheEnd() async {
+        var done = 0
+        runs.update { done += 1 }
+        await phone.until { phone.isReading }
+        #expect(done == 0 && phone.timeLeft == 1)
+        phone.end()
+        await phone.until { done == 1 }
+        #expect(phone.lines == ["body", "scores", "tell", "ended", "scores", "tell"])
+        #expect(phone.timeLeft == 0)
+    }
+
+    /// Health hears that the app is done, and the read is made up for at the unlock.
+    @Test func newStepsWhileLockedAreReadAtTheUnlock() async throws {
+        phone.isConnected = true
+        runs.start()
+        phone.isUnlocked = false
+        var done = 0
+        let woken = try #require(phone.woken)
+        woken { done += 1 }
+        #expect(done == 1 && phone.lines.isEmpty)
+
+        phone.isUnlocked = true
+        runs.unlocked()
+        await phone.until { phone.isReading }
+        phone.end()
+        await phone.until { phone.lines.last == "tell" && phone.timeLeft == 0 }
+        // Nothing is owed any more.
+        runs.unlocked()
+        await phone.settle()
+        #expect(phone.bodyReads == 1)
+    }
+
+    @Test func aReadThatFailedIsOwedAndOneThatWasNotAskedForIsNot() async {
+        phone.isConnected = true
+        runs.unlocked()
+        await phone.settle()
+        #expect(phone.bodyReads == 0)
+
+        var done = 0
+        runs.update { done += 1 }
+        await phone.until { phone.isReading }
+        phone.end(MadeUpPhone.Locked())
+        await phone.until { done == 1 }
+        // No scores from a read that failed, and the page is told all the same.
+        #expect(phone.lines == ["body", "failed", "tell"])
+        runs.unlocked()
+        await phone.until { phone.bodyReads == 2 && phone.isReading }
+        phone.end()
+        await phone.until { phone.timeLeft == 0 }
+    }
+
+    @Test func aQueryThatHealthEndedIsStartedAgainAtTheUnlock() async throws {
+        phone.isConnected = true
+        runs.start()
+        let failed = try #require(phone.queryFailed)
+        failed()
+        runs.unlocked()
+        #expect(phone.follows == 2)
+        await phone.until { phone.isReading }
+        phone.end()
+        await phone.until { phone.timeLeft == 0 }
+    }
+
+    @Test func whenTheTimeIsUpItIsGivenBackOnceAndTheReadStops() async throws {
+        var done = 0
+        runs.update { done += 1 }
+        await phone.until { phone.isReading }
+        let outOfTime = try #require(phone.outOfTime)
+        outOfTime()
+        #expect(done == 1 && phone.timeLeft == 0)
+        await phone.until { !phone.isReading }
+        await phone.settle()
+        #expect(done == 1 && phone.timeLeft == 0)
+        #expect(phone.lines == ["body"])
+    }
+
+    @Test func twoAskedForTogetherAreOneReadAndNewStepsMeanwhileMakeItGoRoundAgain() async throws {
+        phone.isConnected = true
+        runs.start()
+        var done = 0
+        runs.update { done += 1 }
+        await phone.until { phone.isReading }
+        runs.update { done += 1 }
+        let woken = try #require(phone.woken)
+        woken { done += 1 }
+        await phone.settle()
+        #expect(phone.bodyReads == 1)
+        phone.end()
+        await phone.until { phone.bodyReads == 2 && phone.isReading }
+        #expect(done == 0)
+        phone.end()
+        await phone.until { done == 3 }
+        #expect(phone.bodyReads == 2 && phone.timeLeft == 0)
+    }
+
+    @Test func thePagesReadStopsTheOtherAndGoesNext() async {
+        var done = 0
+        runs.update { done += 1 }
+        await phone.until { phone.isReading }
+        #expect(await runs.page(since: "2030-01-01").ok)
+        await phone.until { done == 1 }
+        #expect(phone.lines == ["body", "page"])
+        // As the page does after its read.
+        runs.update()
+        await phone.until { phone.bodyReads == 2 && phone.isReading }
+        phone.end()
+        await phone.until { phone.timeLeft == 0 }
+    }
+}

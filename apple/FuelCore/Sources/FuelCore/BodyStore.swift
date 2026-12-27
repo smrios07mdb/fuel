@@ -99,7 +99,8 @@ public struct BodyStore: Sendable {
     /// keeps the scores waiting. Each month is saved by itself, so a read that was cut off goes on where it stopped.
     /// After an update that changed the records, those months are read into a folder of their own, and take the place
     /// of the old ones once all are in. `found` is called once in such a read, when Health has something to read and
-    /// before the months are in. One run at a time: `ReadTurns` sees to it.
+    /// before the months are in. When Health gives nothing at all, such as with access taken away, nothing changes.
+    /// One run at a time: `ReadTurns` sees to it.
     public func update(
         from source: some Source, now: Date = .now, calendar: Calendar, recent: @Sendable () async -> Void = {},
         found: @Sendable () async -> Void = {}
@@ -141,15 +142,23 @@ public struct BodyStore: Sendable {
     private func readRecent(
         from source: some Source, now: Date, _ calendar: Calendar, found announce: @Sendable () async -> Void = {}
     ) async throws -> Done? {
-        let done = try kept().done
+        var done = try kept().done
+        if let older = done?.older { done?.older = whole(older, calendar) }
         var found = Set(done?.found ?? [])
         var starts = done.map { [BodyDays.add(-7, to: min($0.until, now), calendar)] } ?? []
-        for kind in Kind.allCases where !found.contains(kind) {
-            guard let first = try await source.first(kind) else { continue }
-            starts.append(first)
-            found.insert(kind)
+        var gives = false
+        for kind in Kind.allCases {
+            if let first = try await source.first(kind) {
+                gives = true
+                if found.insert(kind).inserted { starts.append(first) }
+            } else if kind != .estimatedEffort {
+                // Such as access taken away. Once it is back, the kind is read from its start, or the days between
+                // would stay without it. A refusal of Apple's estimate looks the same and can come and go.
+                found.remove(kind)
+            }
         }
-        guard let earliest = starts.min() else { return nil }
+        // Nothing at all: what is kept stays as it is, and the next read that finds something starts from there.
+        guard gives, let earliest = starts.min() else { return nil }
         let kinds = Kind.allCases.filter(found.contains)
         let today = calendar.startOfDay(for: now)
         let needed = month(of: BodyDays.add(-Self.recentDays, to: today, calendar), calendar)
@@ -179,6 +188,14 @@ public struct BodyStore: Sendable {
             from = days.upperBound
         }
         return state
+    }
+
+    /// The same days where the phone is now. After a flight the times kept are no longer midnight, and a day read in
+    /// part would be there twice, or cut short.
+    private func whole(_ older: Older, _ calendar: Calendar) -> Older {
+        let to = calendar.startOfDay(for: older.to)
+        return Older(
+            from: calendar.startOfDay(for: older.from), to: to == older.to ? to : BodyDays.add(1, to: to, calendar))
     }
 
     /// Puts the months read again in place of the old ones. Older months stay until they are read again too, if the

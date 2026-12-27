@@ -1,0 +1,465 @@
+import Foundation
+import Testing
+
+@testable import FuelCore
+
+// Whole reads of a made-up Apple Health, from the question to the record. Every number here is made up.
+private let calendar = HealthDays.calendar(TimeZone(identifier: "America/New_York")!)
+private let (watch, iPhone) = (MadeUpHealth.watch, MadeUpHealth.iPhone)
+
+private func at(_ day: String, _ hour: Int = 0, _ minute: Int = 0) -> Date {
+    HealthDays.start(of: day, calendar: calendar)!.addingTimeInterval(Double(hour * 3600 + minute * 60))
+}
+
+private func add(_ count: Int, _ day: String) -> Date { BodyDays.add(count, to: at(day), calendar) }
+
+private func one(_ start: Date, _ value: Double, minutes: Double = 1, _ source: String = watch) -> MadeUpHealth.Sample {
+    .init(start: start, end: start.addingTimeInterval(minutes * 60), value: value, source: source)
+}
+
+/// Each of these days has steps, energy, heart rate, a night and a workout, on the watch.
+private func made(_ from: String, _ count: Int) -> MadeUpHealth {
+    let health = MadeUpHealth(calendar)
+    var held = MadeUpHealth.Held()
+    for i in 0..<count {
+        let day = add(i, from)
+        func at(_ hour: Double) -> Date { day.addingTimeInterval(hour * 3600) }
+        held.totals[.steps, default: []] += [one(at(10), 3000 + Double(i)), one(at(15), 1000)]
+        held.totals[.active, default: []].append(one(at(10), 400, minutes: 60))
+        held.totals[.basal, default: []].append(one(at(10), 100, minutes: 60))
+        held.totals[.heart, default: []] += [one(at(3), 50 + Double(i % 5)), one(at(10), 90)]
+        held.samples[.hrv, default: []] += [one(at(2), 60), one(at(12), 40)]
+        held.samples[.resting, default: []].append(one(at(8), 55))
+        held.samples[.oxygen, default: []].append(one(at(2), 0.97))
+        held.samples[.weight, default: []].append(one(at(7), 80, minutes: 0, "com.example.scale"))
+        held.samples[.fat, default: []].append(one(at(7), 0.18, minutes: 0, "com.example.scale"))
+        held.sleep.append(.init(start: at(-1), end: at(6), stage: .core, source: watch))
+        held.sessions.append(
+            .init(
+                workout: .init(
+                    start: at(17), end: at(18), name: "Running", seconds: 3600, kcal: 300, source: watch),
+                rated: [4, 6]))
+    }
+    health.held = held
+    return health
+}
+
+private func reads(_ health: MadeUpHealth) -> HealthReads<MadeUpHealth> { HealthReads(health, calendar: calendar) }
+
+private func records(_ health: MadeUpHealth, _ from: String, _ to: String) async throws -> [BodyDays.Day] {
+    let days = at(from)..<at(to)
+    let read = try await reads(health).readings(days: days, nights: BodyDays.nights(for: days, calendar: calendar))
+    return BodyDays.days(read, in: days, calendar: calendar)
+}
+
+@Suite struct PageReadTests {
+    private func page(_ health: MadeUpHealth, since: String = "2030-01-10", now: Date = at("2030-01-15", 12)) async
+        -> HealthDays.Reply
+    {
+        await reads(health).page(since: since, now: now)
+    }
+
+    @Test func eachDayHasItsBurnItsWeightAndItsWorkout() async {
+        let health = made("2030-01-08", 7)
+        let reply = await page(health)
+        #expect(reply.ok && health.asks == 1)
+        #expect(reply.days.map(\.k) == (10...14).map { "2030-01-\($0)" })
+        for day in reply.days {
+            #expect(day.active == 400 && day.resting == 100 && day.watchHours == 1)
+            // 0.18 in Health is 18 percent here.
+            #expect(day.kg == 80 && day.fat == 18)
+        }
+        #expect(reply.workouts.count == 5 && reply.workouts.allSatisfy { $0.min == 60 && $0.kcal == 300 })
+    }
+
+    @Test func restingEnergyIsApplesAndWatchHoursAreTheWatchs() async {
+        let health = made("2030-01-14", 1)
+        health.held.totals[.basal]!.append(one(at("2030-01-14", 11), 900, "com.example.scale"))
+        health.held.totals[.active]!.append(one(at("2030-01-14", 20), 50, iPhone))
+        let day = await page(health).days.first
+        #expect(day?.resting == 100 && day?.active == 400 && day?.watchHours == 1)
+        // Another app alone gives no resting energy at all.
+        health.held.totals[.basal] = [one(at("2030-01-14", 11), 900, "com.example.scale")]
+        #expect(await page(health).days.first?.resting == nil)
+    }
+
+    /// Energy across the first midnight counts for each day by its part, and the day before is not given.
+    @Test func whatStartedBeforeTheFirstMidnightCountsByItsPart() async {
+        let health = MadeUpHealth(calendar)
+        health.held.totals[.active] = [one(at("2030-01-09", 23), 100, minutes: 120)]
+        let reply = await page(health)
+        #expect(reply.days.map(\.k) == ["2030-01-10"] && reply.days.first?.active == 50)
+        #expect(reply.days.first?.watchHours == 1)
+    }
+
+    @Test func aPhoneThatLocksAtAnyPointGivesNoPartOfTheRead() async {
+        let health = made("2030-01-08", 7)
+        let whole = await page(health), questions = health.asked
+        #expect(questions > 5)
+        for count in 0..<questions {
+            health.forget()
+            health.locksAfter = count
+            #expect(await page(health) == .failed)
+        }
+        health.forget()
+        health.locksAfter = questions
+        #expect(await page(health) == whole)
+    }
+
+    /// Health cannot add this day up, by the day or by the hour. The rest comes in, and the day has no burn: a part
+    /// would pass for all of it.
+    @Test(arguments: [(HealthRead.Total.active, 86400.0), (.active, 3600), (.basal, 86400)])
+    func aDayThatAlwaysFailsLeavesTheOthersAsTheyWere(_ total: HealthRead.Total, _ interval: Double) async {
+        let health = made("2030-01-08", 7)
+        let whole = await page(health)
+        health.bad = [total: ([at("2030-01-12")], interval)]
+        let reply = await page(health)
+        #expect(reply.ok && reply.workouts == whole.workouts)
+        #expect(reply.days.filter { $0.k != "2030-01-12" } == whole.days.filter { $0.k != "2030-01-12" })
+        let day = reply.days.first { $0.k == "2030-01-12" }
+        #expect(day?.kg == 80 && day?.active == nil && day?.resting == nil && day?.watchHours == nil)
+    }
+
+    @Test func withNoAccessOrNothingInHealthItWorksAndIsEmpty() async {
+        let health = made("2030-01-08", 7)
+        health.refused = true
+        #expect(await page(health) == .init(ok: true, days: [], workouts: []))
+        #expect(await page(MadeUpHealth(calendar)) == .init(ok: true, days: [], workouts: []))
+    }
+
+    @Test func aDayThatIsNoneOrAnIPadWithoutHealthIsNotAsked() async {
+        let health = made("2030-01-08", 7)
+        #expect(await page(health, since: "soon") == .failed)
+        // The clock was set back since the last read.
+        #expect(await page(health, since: "2031-01-01").ok)
+        health.isAvailable = false
+        #expect(await page(health) == .failed)
+        #expect(health.asks == 1)
+    }
+
+    /// March 10, 2030 has 23 hours in New York and November 3 has 25.
+    @Test(arguments: [("2030-03-10", 23.0), ("2030-11-03", 25.0)])
+    func theDayTheClocksChangeHasAllItsHours(_ day: String, _ hours: Double) async {
+        let health = MadeUpHealth(calendar)
+        health.held.totals[.active] = (0..<Int(hours) + 24).map { one(at(day, $0, 5), 10) }
+        let reply = await page(health, since: day, now: add(5, day))
+        #expect(reply.days.map(\.active) == [hours * 10, 240])
+        #expect(reply.days.map(\.watchHours) == [hours, 24])
+    }
+}
+
+@Suite struct BodyReadTests {
+    @Test func aDayHasAllThatWasMeasured() async throws {
+        let day = try #require(try await records(made("2030-01-10", 1), "2030-01-10", "2030-01-11").first)
+        #expect(day.steps == 4000 && day.active == 400 && day.burn == 500)
+        #expect(day.stepsByHour?[10] == 3000 && day.stepsByHour?[15] == 1000)
+        #expect(day.heart?.minute == [180, 600] && day.heart?.bpm == [50, 90])
+        #expect(day.hrv == 60 && day.oxygen == 97 && day.resting == 55)
+        #expect(day.hrvAwake?.ms == [40])
+        #expect(day.night?.asleep == 25_200.0)
+        // The rating he changed last.
+        #expect(day.workouts.map(\.effort) == [6])
+    }
+
+    /// The parts of a month that fails give the same records as the month at once, with no day twice.
+    @Test(arguments: [1, 4, 15]) func aMonthReadInPartsIsTheSame(_ most: Int) async throws {
+        // March has the night the clocks go forward.
+        let health = made("2030-02-27", 40)
+        let whole = try await records(health, "2030-03-01", "2030-04-01")
+        #expect(whole.count == 31)
+        health.forget()
+        health.mostDays = most
+        #expect(try await records(health, "2030-03-01", "2030-04-01") == whole)
+        let good = health.totalsAsked.filter { $0.total == .heart }.filter {
+            calendar.dateComponents([.day], from: $0.time.lowerBound, to: $0.time.upperBound).day! <= most
+        }
+        #expect(good.first?.time.lowerBound == at("2030-03-01") && good.last?.time.upperBound == at("2030-04-01"))
+        #expect(zip(good, good.dropFirst()).allSatisfy { $0.time.upperBound == $1.time.lowerBound })
+    }
+
+    @Test func aDayThatAlwaysFailsLeavesTheOthersAsTheyWere() async throws {
+        let health = made("2030-01-01", 31)
+        let whole = try await records(health, "2030-01-01", "2030-02-01")
+        for total in [HealthRead.Total.active, .basal] {
+            health.bad = [total: ([at("2030-01-10")], 3600)]
+            let days = try await records(health, "2030-01-01", "2030-02-01")
+            #expect(days.filter { $0.k != "2030-01-10" } == whole.filter { $0.k != "2030-01-10" })
+            let day = try #require(days.first { $0.k == "2030-01-10" })
+            // One of the two alone would pass for the whole burn.
+            #expect(day.burn == nil && day.active == (total == .active ? nil : 400))
+            #expect(day.steps == whole[9].steps && day.heart == whole[9].heart)
+        }
+    }
+
+    /// With no steps known, nobody can say he was still, and a reading taken on a walk would lower his ATP.
+    @Test func variabilityByDayIsLeftOutWhenTheStepsAroundItFail() async throws {
+        let health = made("2030-01-01", 31)
+        let whole = try await records(health, "2030-01-01", "2030-02-01")
+        health.bad = [.steps: ([at("2030-01-10")], 300)]
+        let days = try await records(health, "2030-01-01", "2030-02-01")
+        #expect(days.filter { $0.k != "2030-01-10" } == whole.filter { $0.k != "2030-01-10" })
+        #expect(days[9].hrvAwake == nil && days[9].hrv == 60 && days[9].steps == whole[9].steps)
+    }
+
+    @Test func aDayWithNoMeansHasItsHeartRateFromTheReadingsThemselves() async throws {
+        let health = made("2030-01-01", 31)
+        let whole = try await records(health, "2030-01-01", "2030-02-01")
+        health.bad = [.heart: ([at("2030-01-10")], 60)]
+        #expect(try await records(health, "2030-01-01", "2030-02-01") == whole)
+        health.rawHeartFails = true
+        let days = try await records(health, "2030-01-01", "2030-02-01")
+        #expect(days.filter { $0.heart == nil }.map(\.k) == ["2030-01-10"])
+    }
+
+    @Test func theSameNightFromWatchAndIPhoneCountsOnce() async throws {
+        let health = made("2030-01-10", 1)
+        let alone = try await records(health, "2030-01-10", "2030-01-11")
+        health.held.sleep.append(
+            .init(start: at("2030-01-09", 22), end: at("2030-01-10", 7), stage: .unstaged, source: iPhone))
+        health.held.totals[.steps]!.append(one(at("2030-01-10", 10), 2900, iPhone))
+        let both = try await records(health, "2030-01-10", "2030-01-11")
+        #expect(both.first?.night?.asleep == 25_200.0 && both.first?.steps == 4000)
+        #expect(both == alone)
+    }
+
+    /// The night before the first day is that day's, so its sleep is asked for too.
+    @Test func sleepIsReadFromTheDayBeforeToTheDayAfter() async throws {
+        let health = made("2030-01-10", 3)
+        #expect(try await records(health, "2030-01-10", "2030-01-13").allSatisfy { $0.night != nil })
+        #expect(health.nights == [at("2030-01-09")..<at("2030-01-14")])
+    }
+
+    @Test(arguments: [("2030-03-10", 23), ("2030-11-03", 25)])
+    func theDayTheClocksChangeIsWhole(_ day: String, _ hours: Int) async throws {
+        let health = MadeUpHealth(calendar)
+        health.held.totals[.steps] = (-24..<hours + 24).map { one(at(day, $0, 5), 10) }
+        health.held.totals[.heart] = (0..<hours).map { one(at(day, $0, 5), 60) }
+        let end = HealthDays.key(add(1, day), calendar)
+        for bad in [[:], [HealthRead.Total.heart: ([at(day)], 60.0)]] {
+            health.bad = bad
+            let days = try await records(health, day, end)
+            #expect(days.map(\.steps) == [Double(hours) * 10])
+            #expect(days.first?.heart?.minute == (0..<hours).map { $0 * 60 + 5 })
+        }
+    }
+
+    @Test func hisRatingComesBeforeApplesEstimateWhichHealthMayRefuse() async throws {
+        let health = made("2030-01-10", 1)
+        health.held.sessions[0].estimated = [3]
+        func effort() async throws -> BodyDays.Workout? {
+            try await records(health, "2030-01-10", "2030-01-11").first?.workouts.first
+        }
+        health.estimateFails = .other
+        #expect(try await effort()?.effort == 6)
+        health.held.sessions[0].rated = []
+        #expect(try await effort()?.effort == nil)
+        #expect(try await reads(health).first(.estimatedEffort) == nil)
+        health.estimateFails = nil
+        #expect(try await effort()?.effort == 3)
+        #expect(try await effort()?.estimated == true)
+        // A locked phone is no refusal: nothing may be saved without the score.
+        health.estimateFails = .locked
+        await #expect(throws: MadeUpHealth.Broken.self) { try await effort() }
+        await #expect(throws: MadeUpHealth.Broken.self) { try await reads(health).first(.estimatedEffort) }
+    }
+
+    @Test func aKindHeWasNotAskedForOrThisIOSLacksLeavesTheRest() async throws {
+        let health = made("2030-01-10", 1)
+        health.notAsked = [.hrv, .oxygen]
+        #expect(try await reads(health).first(.hrv) == nil)
+        #expect(try await reads(health).first(.oxygen) == nil)
+        let day = try await records(health, "2030-01-10", "2030-01-11").first
+        #expect(day?.hrv == nil && day?.oxygen == nil && day?.steps == 4000)
+
+        health.notAsked = []
+        health.missing = [.hrv]
+        #expect(try await reads(health).first(.hrv) == nil)
+        #expect(try await records(health, "2030-01-10", "2030-01-11").first?.hrv == nil)
+
+        health.notAsked = [.steps]
+        await #expect(throws: MadeUpHealth.Broken.self) { try await reads(health).first(.steps) }
+    }
+}
+
+/// From Apple Health to the files on the phone.
+@Suite struct BodyReadAndKeepTests {
+    private let folder = FileManager.default.temporaryDirectory.appending(path: "reads-\(UUID().uuidString)")
+    private var store: BodyStore { BodyStore(folder: folder) }
+    private func clean() { try? FileManager.default.removeItem(at: folder) }
+    private let now = at("2030-06-20", 12)
+
+    private func update(_ health: MadeUpHealth, _ now: Date? = nil) async throws {
+        try await reads(health).updateBody(in: folder, now: now ?? self.now, recent: {}, found: {})
+    }
+    private func kept() throws -> [BodyDays.Day] { try store.days(from: "2000-01-01", through: "2100-01-01") }
+
+    @Test func theFirstReadTakesTheMonthsTodayNeedsAndThenGoesBackMonthByMonth() async throws {
+        defer { clean() }
+        // From January 5 to June 20.
+        let health = made("2030-01-05", 167)
+        try await update(health)
+        let asked = health.totalsAsked.filter { $0.total == .heart }
+        #expect(
+            asked.map { [$0.time.lowerBound, $0.time.upperBound] } == [
+                ["2030-03-01", "2030-04-01"], ["2030-04-01", "2030-05-01"], ["2030-05-01", "2030-06-01"],
+                ["2030-06-01", "2030-06-21"], ["2030-02-01", "2030-03-01"], ["2030-01-04", "2030-02-01"],
+            ].map { $0.map { at($0) } })
+        let days = try kept()
+        #expect(days.count == 167 && days.map(\.steps) == (0..<167).map { 4000 + Double($0) })
+        #expect(days.allSatisfy { $0.night != nil && $0.burn == 500 && $0.hrv == 60 && $0.workouts.count == 1 })
+    }
+
+    /// Whatever question the phone locks at, no part of a month is kept, and the next read ends with the same records.
+    /// Each case takes every third question, so they run beside each other.
+    @Test(arguments: 0..<3) func aPhoneThatLocksAtAnyPointLosesAndDoublesNothing(_ first: Int) async throws {
+        defer { clean() }
+        let health = made("2030-02-10", 131)
+        try await update(health)
+        let (whole, questions) = (try kept(), health.asked)
+        #expect(whole.count == 131)
+        for count in stride(from: first, to: questions, by: 3) {
+            clean()
+            health.forget()
+            health.locksAfter = count
+            await #expect(throws: MadeUpHealth.Broken.self) { try await update(health) }
+            #expect(try kept().allSatisfy(whole.contains))
+            health.locksAfter = .max
+            try await update(health, now.addingTimeInterval(60))
+            #expect(try kept() == whole)
+        }
+    }
+
+    @Test func aDayThatAlwaysFailsDoesNotStopTheRead() async throws {
+        defer { clean() }
+        let health = made("2030-05-01", 51)
+        health.bad = [.heart: ([at("2030-06-10")], 60), .active: ([at("2030-06-10")], 3600)]
+        health.rawHeartFails = true
+        try await update(health)
+        let days = try kept()
+        #expect(days.count == 51)
+        #expect(days.filter { $0.heart == nil || $0.burn == nil }.map(\.k) == ["2030-06-10"])
+        #expect(try store.progress(calendar: calendar)?.at == now.timeIntervalSince1970 * 1000)
+    }
+
+    @Test func accessTakenAwayAndGivenBackLeavesNoGap() async throws {
+        defer { clean() }
+        let health = made("2030-05-01", 80)
+        try await update(health)
+        let before = try kept()
+        health.refused = true
+        try await update(health, at("2030-07-15", 12))
+        #expect(try kept() == before)
+        health.refused = false
+        try await update(health, at("2030-07-20", 12))
+        #expect(try kept().count == 80)
+    }
+
+    /// A workout saved by mTOR itself, which Health gives back also without access.
+    private func own(_ day: String) -> MadeUpHealth.Session {
+        .init(
+            workout: .init(
+                start: at(day, 19), end: at(day, 20), name: "Strength training", seconds: 3600, kcal: nil,
+                source: MadeUpHealth.mTOR))
+    }
+
+    /// `version` 5 has the records read again after an update, which must not put mTOR's workouts in their place.
+    @Test(arguments: [6, 5]) func mTORsOwnWorkoutsDoNotPassForAccess(_ version: Int) async throws {
+        defer { clean() }
+        let health = made("2030-05-01", 51)
+        health.held.sessions += [own("2030-05-02"), own("2030-06-19")]
+        try await update(health)
+        let before = try kept()
+        #expect(before.count == 51 && before[49].workouts.count == 2)
+        let file = folder.appending(path: "Body/read.json")
+        var state = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+        state["version"] = version
+        try JSONSerialization.data(withJSONObject: state).write(to: file)
+        health.refused = true
+        #expect(try await reads(health).first(.workouts) == nil)
+        try await update(health, now.addingTimeInterval(3600))
+        #expect(try kept() == before)
+        #expect(try store.progress(calendar: calendar)?.nothing == (version == 5 ? true : nil))
+        health.refused = false
+        try await update(health, now.addingTimeInterval(7200))
+        #expect(try kept() == before)
+    }
+
+    @Test func noReadingsAtAllLeaveNothingBehind() async throws {
+        defer { clean() }
+        try await update(MadeUpHealth(calendar))
+        let none = made("2030-05-01", 5)
+        none.isAvailable = false
+        try await update(none)
+        #expect(none.asked == 0)
+        #expect(try kept().isEmpty && store.progress(calendar: calendar) == nil)
+        #expect(!FileManager.default.fileExists(atPath: folder.path))
+    }
+
+    /// docs/body.md, "Where the readings are kept": only a lost `read.json` is noticed.
+    @Test func aLostMonthIsNotNoticedAndALostStateHasAllReadAgain() async throws {
+        defer { clean() }
+        let health = made("2030-04-10", 72)
+        try await update(health)
+        let whole = try kept()
+        try FileManager.default.removeItem(at: folder.appending(path: "Body/2030-04.json"))
+        try await update(health)
+        #expect(try kept() == whole.filter { $0.k >= "2030-05-01" })
+        try FileManager.default.removeItem(at: folder.appending(path: "Body/read.json"))
+        try await update(health)
+        #expect(try kept() == whole)
+    }
+
+    /// The months today's scores need are read oldest first, so one that fails stops those after it too.
+    @Test func aRecentMonthThatCannotBeReadStopsTheRead() async throws {
+        defer { clean() }
+        let health = made("2030-03-05", 108)
+        try await update(health)
+        let questions = health.asked
+        clean()
+        health.forget()
+        health.locksAfter = questions / 2
+        await #expect(throws: MadeUpHealth.Broken.self) { try await update(health) }
+        let last = try #require(try kept().last)
+        #expect(last.k < "2030-06-01")
+        #expect(try store.progress(calendar: calendar)?.at == nil)
+    }
+
+    @Test func anUpdateThatChangesTheRecordsReadsThemAgainAlsoAfterALock() async throws {
+        defer { clean() }
+        let health = made("2030-02-10", 131)
+        try await update(health)
+        let old = try kept()
+        let file = folder.appending(path: "Body/read.json")
+        var state = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+        state["version"] = 5
+        try JSONSerialization.data(withJSONObject: state).write(to: file)
+        health.held.totals[.steps] = health.held.totals[.steps]!.map { one($0.start, $0.value * 2) }
+
+        health.forget()
+        // In the third month.
+        health.locksAfter = 50
+        await #expect(throws: MadeUpHealth.Broken.self) { try await update(health) }
+        #expect(try kept() == old && store.updating())
+        health.locksAfter = .max
+        try await update(health, now.addingTimeInterval(60))
+        #expect(try kept().map(\.steps) == old.map { $0.steps! * 2 })
+        #expect(try !store.updating())
+    }
+
+    /// The page's read stops the other one, which then goes on from the last month saved.
+    @Test func twoReadsAtOnceEndWithEachDayOnce() async throws {
+        defer { clean() }
+        let health = made("2030-01-05", 167), turns = ReadTurns()
+        let body = Task { try await turns.body { try await update(health) } }
+        while health.asked < 40 { await Task.yield() }
+        let reply = await turns.page { await reads(health).page(since: "2030-06-01", now: now) }
+        #expect(reply.ok && reply.days.count == 20)
+        _ = await body.result
+        async let again: Void = turns.body { try await update(health) }
+        async let more: Void = turns.body(newReadings: true) { try await update(health) }
+        _ = try await (again, more)
+        let days = try kept()
+        #expect(days.count == 167 && Set(days.map(\.k)).count == 167)
+        #expect(days.map(\.steps) == (0..<167).map { 4000 + Double($0) })
+    }
+}

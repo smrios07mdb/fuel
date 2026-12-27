@@ -624,4 +624,61 @@ private actor Fake: BodyStore.Source {
         try await store.update(from: health, now: at(tue, 12), calendar: calendar)
         #expect(try files() == before)
     }
+
+    /// With access taken away Health does not fail: it gives nothing. What is kept stays, and once access is back no
+    /// day since is left out.
+    @Test func accessTakenAwayKeepsTheRecordsAndLeavesNoGapWhenItIsBack() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let health = Fake(made())
+        try await store.update(from: health, now: at(tue, 12), calendar: calendar)
+        let before = try files()
+        await health.set { $0 = .init() }
+        for day in ["2030-01-16", "2030-02-20"] {
+            try await store.update(from: health, now: at(day, 12), calendar: calendar)
+            #expect(try files() == before)
+        }
+        let back = made()
+        await health.set {
+            $0 = back
+            $0.steps[at("2030-01-25")] = 7000
+        }
+        try await store.update(from: health, now: at("2030-02-20", 13), calendar: calendar)
+        #expect(try store.days(from: "2030-01-25", through: "2030-01-25").map(\.steps) == [7000])
+    }
+
+    @Test func oneReadingTakenAwayAndGivenBackIsReadFromItsStart() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let health = Fake(made())
+        try await store.update(from: health, now: at(tue, 12), calendar: calendar)
+        await health.set { $0.steps = [:] }
+        try await store.update(from: health, now: at("2030-02-20", 12), calendar: calendar)
+        await health.set { $0.steps = [at("2029-11-20"): 5000, at("2030-01-25"): 7000] }
+        try await store.update(from: health, now: at("2030-02-20", 13), calendar: calendar)
+        #expect(try store.days(from: "2030-01-25", through: "2030-01-25").map(\.steps) == [7000])
+    }
+
+    /// The first read stops with older months to go, and goes on where midnight is at another time.
+    @Test(arguments: ["Europe/Madrid", "Pacific/Honolulu"])
+    func aFlightWhileOlderMonthsAreLeftGivesEachDayOnceAndWhole(_ zone: String) async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var read = BodyDays.Readings()
+        var hour = at("2029-10-01")
+        while hour < at("2030-06-20", 12) {
+            read.steps[hour] = 100
+            hour += 3600
+        }
+        let health = Fake(read)
+        await health.fail(after: 4)
+        await #expect(throws: CocoaError.self) {
+            try await store.update(from: health, now: at("2030-06-20", 12), calendar: calendar)
+        }
+        await health.fail(after: .max)
+        let there = HealthDays.calendar(TimeZone(identifier: zone)!)
+        try await store.update(from: health, now: at("2030-06-20", 13), calendar: there)
+        let days = try store.days(from: "2029-10-02", through: "2030-02-28")
+        #expect(days.count == 150 && Set(days.map(\.k)).count == 150)
+        // The day the clocks go back has 25 hours in Madrid.
+        #expect(days.filter { $0.steps != 2400 }.map(\.k) == (zone == "Europe/Madrid" ? ["2029-10-28"] : []))
+        #expect(try store.days(from: "2030-03-01", through: "2030-03-01").count == 1)
+    }
 }
