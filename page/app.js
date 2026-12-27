@@ -253,6 +253,10 @@ document.addEventListener('touchend',ev=>{
   if(back&&dx>SWIPE_MIN&&Math.abs(dy)<SWIPE_DRIFT)back.click();
 },{passive:true});
 document.addEventListener('touchcancel',()=>{edge=null});
+/* the profile and target numbers that are typed: the lowest and highest each takes, and how the notice names it */
+const LIMITS={'profile.age':[10,100,'an age',' years'],'profile.heightCm':[100,250,'a height',' cm'],
+  'targets.kcal':[800,10000,'calories',' kcal'],'targets.p':[0,500,'protein',' g'],'targets.c':[0,1500,'carbs',' g'],'targets.f':[0,500,'fat',' g'],
+  'targets.pp':[0,100,'a protein share','%'],'targets.pc':[0,100,'a carbs share','%'],'targets.pf':[0,100,'a fat share','%']};
 document.addEventListener('change',ev=>{
   const t=ev.target;
   if(t.id==='imp'&&t.files[0]){const file=t.files[0],rd=new FileReader();rd.onload=()=>openFile(rd.result,file);
@@ -267,9 +271,18 @@ document.addEventListener('change',ev=>{
   if(t.dataset.train)return setTrain(t.dataset.train,t.value);
   if(!t.dataset.set)return;
   const[a,b]=t.dataset.set.split('.');
+  const limit=LIMITS[t.dataset.set];
+  if(limit){ // an empty field or a slip is not saved: the old number comes back
+    const[low,high,name,unit]=limit,n=num(t.value);
+    if(!/\d/.test(t.value)||n<low||n>high){t.value=S[a][b];return toast(`Enter ${name} from ${fmt(low)} to ${fmt(high)}${unit}.`)}
+  }
   S[a][b]=t.dataset.bool?t.value==='1':t.dataset.str?t.value.trim():num(t.value);save();
-  if(a==='targets'&&b==='kcal'&&S.targets.goal!=='custom'){S.targets.goal='custom';save();render();return}
-  if(a==='targets'){if(S.targets.mode==='pct'){applyPct();save()}const n=$('#macronote');if(n)n.textContent=targetNote();paintTrain()}
+  if(a==='targets'&&b==='kcal'&&S.targets.goal!=='custom'){S.targets.goal='custom';if(S.targets.mode==='pct')applyPct();save();render();return}
+  if(a==='targets'){const T=S.targets;
+    if(T.mode==='pct'){applyPct();save()}
+    else if((b==='p'||b==='f')&&T.goal!=='custom'){ // with a goal, carbs make up the rest
+      T.c=Math.max(0,r0((T.kcal-T.p*4-T.f*9)/4));save();const c=$('[data-set="targets.c"]');if(c)c.value=T.c}
+    const n=$('#macronote');if(n)n.textContent=targetNote();paintTrain()}
   refreshLead();
 });
 document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(snapT);snapshot().catch(()=>{});sendPack();writeHealth();dailyCopy()}else addWaiting()});
