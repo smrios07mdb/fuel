@@ -19,6 +19,8 @@ import Testing
     private(set) var outOfTime: (@MainActor () -> Void)?
     var follows = 0
     var timeLeft = 0
+    /// A body read with the records as the phone keeps them, in place of the waiting one.
+    var records: (@Sendable (@Sendable () async -> Void, @Sendable () async -> Void) async throws -> Void)?
 
     func connect() { isConnected = true }
 
@@ -40,6 +42,7 @@ import Testing
     {
         bodyReads += 1
         lines.append("body")
+        if let records { return try await records(recent, found) }
         try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { waiting = $0 }
         } onCancel: {
@@ -103,6 +106,28 @@ import Testing
         await phone.until { done == 1 }
         #expect(phone.lines == ["body", "scores", "tell", "ended", "scores", "tell"])
         #expect(phone.timeLeft == 0)
+    }
+
+    /// 30 days are all in the months today's scores need. 200 are not.
+    @Test(arguments: [30, 200]) func aReadRefreshesOnceAndAlsoEarlyWhileOlderDaysAreLeft(days: Int) async {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "runs-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let health = MadeUpSteps(since: days)
+        let calendar = HealthDays.calendar(TimeZone(identifier: "America/New_York")!)
+        let noon = HealthDays.start(of: "2030-06-20", calendar: calendar)!.addingTimeInterval(12 * 3600)
+        phone.records = { recent, found in
+            try await BodyStore(folder: folder).update(
+                from: health, now: noon, calendar: calendar, recent: recent, found: found)
+        }
+        var done = 0
+        runs.update { done += 1 }
+        await phone.until { done == 1 }
+        let once = ["body", "ended", "scores", "tell"]
+        #expect(phone.lines == (days == 30 ? once : ["body", "scores", "tell", "ended", "scores", "tell"]))
+        phone.lines = []
+        runs.update { done += 1 }
+        await phone.until { done == 2 }
+        #expect(phone.lines == once)
     }
 
     /// Health hears that the app is done, and the read is made up for at the unlock.

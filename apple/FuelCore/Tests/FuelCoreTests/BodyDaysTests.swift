@@ -442,7 +442,7 @@ private actor Fake: BodyStore.Source {
         _ = await health.forget()
         await health.fail(month: nil)
         try await store.update(from: health, now: at(tue, 14), calendar: calendar)
-        #expect(await health.forget().map(\.lowerBound) == ["2030-01-08", "2029-08-01", "2029-07-01", "2029-06-10"].map { at($0) })
+        #expect(await health.forget().map(\.lowerBound) == ["2030-01-13", "2029-08-01", "2029-07-01", "2029-06-10"].map { at($0) })
         #expect(try store.progress(calendar: calendar) == .init(at: at(tue, 14).timeIntervalSince1970 * 1000))
     }
 

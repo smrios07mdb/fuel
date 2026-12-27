@@ -17,6 +17,7 @@ import Foundation
             _ woken: @escaping @MainActor @Sendable (@escaping () -> Void) -> Void,
             failed: @escaping @MainActor @Sendable () -> Void)
         func readPage(since: String) async -> HealthDays.Reply
+        /// `recent` comes only when older days are still to be read after today's months (`BodyStore.update`).
         func readBody(recent: @escaping @Sendable () async -> Void, found: @escaping @Sendable () async -> Void)
             async throws
         /// Asks iOS for time to finish in the background. Gives back what ends it.
