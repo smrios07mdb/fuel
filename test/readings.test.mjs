@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { bodyDay, bodyMoved, bodyReading, bodySleep, bodyWorkout, emptyDay, nothingMoved, sleepDay } from './browser/made-up-body.mjs';
+import { bodyDay, bodyLoad, bodyMoved, bodyReading, bodySleep, bodyWorkout, emptyDay, nothingMoved, sleepDay } from './browser/made-up-body.mjs';
 import { read, setClock, pictureWords, bodyStorage, openBody, words, addProgramTo, firstDay, trainedOn } from './helpers.mjs';
 
 // docs/today-pages.md, task 1: every card on Today opens a page, which so far holds its name and its number
@@ -347,6 +347,20 @@ test('after midnight and before the night is in, the Sleep and reading pages do 
   const hrv = await openReading(app, 'hrv', without(app.run('today()'), 'hrv', soon));
   assert.match(hrv, /–– No heart rate variability yet\. Your night’s sleep is not in yet\./);
   assert.doesNotMatch(hrv, /Wear your watch|No sleep was recorded/);
+});
+
+test('after midnight and before the night is in, the Load page says the aim comes with the night', async () => {
+  const ahead = { ready: undefined, band: undefined, loadFrom: undefined, loadTo: undefined, why: 'nightAhead' };
+  for (const load of [0.4, undefined]) {
+    const day = k => bodyDay(k, { ...ahead, load });
+    const { app, k } = await openBody(day);
+    await app.tap('cardOpen', { id: 'load' });
+    app.context.window.fuelBodyLoad(JSON.stringify(bodyLoad(k, day(k))));
+    const said = words(app.screen());
+    assert.match(said, /No aim yet (No Load yet today\. )?The aim comes once your night’s sleep is in\./);
+    assert.match(said, /What you can do Go by how you feel today\. This page has an aim once your night’s sleep is in\./);
+    assert.doesNotMatch(said, /Wear your watch|today has none/);
+  }
 });
 
 test('no night: two dashes, why, the nights before and what to do', async () => {

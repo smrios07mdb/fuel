@@ -408,6 +408,7 @@ function loadHero(b,data,now){
     const days=data&&data.days,need=data&&data.need;
     if(need!=null&&days<need)h+=now?line(`The aim starts after ${need} full days of Load.`)+line(days?`${days} ${days===1?'is':'are'} in.`:'None is in yet.')
       :line(`The aim needs ${need} full days of Load before it.`)+line(`That day had ${days||'none'}.`);
+    else if(b.why==='nightAhead')h+=line('The aim comes once your night’s sleep is in.');
     else if(b.ready==null)h+=line(now?`The aim comes from this morning’s ${SCORE}, and today has none.`:`The aim comes from that morning’s ${SCORE}, and that day had none.`);
   }
   if(data&&data.usual!=null&&load!=null)h+=line(`Your usual full day ${now?'is':'was'} ${one(data.usual)}.`);
@@ -520,6 +521,8 @@ function movedCard(data,now){
 /* what you can do, today only */
 function loadDoCard(b,data){
   const card=(title,lines=[])=>rcard('What you can do',title,lines.filter(Boolean).map(t=>`<p class="rline">${t}</p>`).join(''));
+  // after midnight and before the night is in there is no aim yet, and nothing was left off
+  if(b.why==='nightAhead'&&!(data.days<data.need))return card('Go by how you feel today.',['This page has an aim once your night’s sleep is in.']);
   if(b.load==null)return card('Wear your watch.',['Load needs heart rate, a workout’s effort score or lifting time.']);
   if(b.loadTo==null)return card('Go by how you feel today.',[data.days<data.need?`Wear your watch each day. Once ${data.need} full days are in, this page has an aim and your usual.`
     :`Wear your watch to bed, so ${SCORE} can set an aim.`]);
