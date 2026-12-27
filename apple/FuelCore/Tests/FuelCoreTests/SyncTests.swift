@@ -4,7 +4,7 @@ import Testing
 @testable import FuelCore
 
 // The rules of docs/watch-sync.md on both ends, with a stand-in for the transport. The page's own rules for
-// adding an entry are tested in test/app.test.mjs, which reads the same two files in Fixtures. All data is made up.
+// adding an entry are tested in test/data.test.mjs, which reads the same two files in Fixtures. All data is made up.
 
 private let utc = TimeZone(identifier: "UTC")!
 /// Noon on 2030-01-01, the day the fixtures are about.

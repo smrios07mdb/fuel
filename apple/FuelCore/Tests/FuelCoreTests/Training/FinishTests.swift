@@ -361,7 +361,7 @@ private func plain(_ data: Data) throws -> [NSDictionary] {
 }
 
 /// docs/watch-sync.md, "When a workout is done", both ways. `saved-early.json` is what the watch sends for this
-/// Save and `pack-saved.json` what the page sends once it has added it: test/app.test.mjs adds the one and writes
+/// Save and `pack-saved.json` what the page sends once it has added it: test/data.test.mjs adds the one and writes
 /// the other.
 @MainActor
 @Test func aSaveWithSetsLeftLeavesBothSidesOnTheSameNextWorkout() async throws {

@@ -521,6 +521,15 @@ test('the names that never change are the same in the code as in docs/watch-sync
   check('Program format', 'page/settings.js', /p\.format==='([^']*)'/g, [program]);
 });
 
+test('every test file a Swift file under apple/ names is there', () => {
+  const named = readdirSync(new URL('../apple/', import.meta.url), { recursive: true })
+    .filter(path => path.endsWith('.swift') && !/(^|\/)\.build\//.test(path))
+    .flatMap(path => [...read('apple/' + path).matchAll(/\btest\/[\w./-]+\.mjs\b/g)].map(m => [`apple/${path}`, m[0]]));
+  assert.ok(named.length > 0, 'no Swift file names a test file');
+  const there = readdirSync(new URL('./', import.meta.url), { recursive: true }).map(file => 'test/' + file);
+  assert.deepEqual(named.filter(([, file]) => !there.includes(file)), []);
+});
+
 const ENTRIES = JSON.parse(read('apple/FuelCore/Tests/FuelCoreTests/Fixtures/entries.json'));
 
 const skipEntry = (id, time, key = {}) =>
