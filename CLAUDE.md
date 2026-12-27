@@ -42,7 +42,8 @@ Read `docs/ARCHITECTURE.md` first: the parts, where data lives, publishing and f
 
 ## Commands
 
-- Test: `node --test test/app.test.mjs test/site.test.mjs` (Node 24, as in CI; nothing to install). CI runs it on pull requests, unless only text no test reads changed, on every push to main, and nightly.
+- Test: `node --test test/*.test.mjs` (Node 24, as in CI; nothing to install). CI runs it on pull requests, unless only text no test reads changed, on every push to main, and nightly.
+- Add a test to the file of its page script (`test/foods.test.mjs` for `page/foods.js`; `app.js` and the start are `start-up`). What two files share is in `test/helpers.mjs`.
 - A push to main runs this test and the browser test. If both pass, it publishes the site (`.github/workflows/publish.yml`).
 - Browser test: `cd test/browser && npm ci && npx playwright install webkit && npm test`. Opens the app in WebKit on made-up data; CI runs it on pull requests, unless only text it does not read changed, on every push to main, and nightly. The app itself has no build step.
 

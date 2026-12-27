@@ -5,7 +5,7 @@ How the iPhone app and the watch app trade data. The sync is built to these rule
 Function names below are from the page in December 2026. The page's part is under "the watch" in `page/data.js`. The shared Swift part is in `apple/FuelCore/Sources/FuelCore`: `Entry`, `Pack`, `Wire`, `Inbox`, `WatchStore`, `Sync`, and `Training/` for the workout. The file store is `FileStore.swift`.
 
 ## Names that never change
-Changing any of these strands data that is already on the phone or watch. This is the only list of them, and `test/app.test.mjs` checks the code against it.
+Changing any of these strands data that is already on the phone or watch. This is the only list of them, and `test/data.test.mjs` checks the code against it.
 
 | Name | Value | Why it is frozen |
 | --- | --- | --- |
@@ -36,7 +36,7 @@ The name on screen is mTOR. These keep the old name on purpose.
 The pack and the entry carry `format` and `version`, like backups do, inside the JSON and beside it in the message, so a side can tell a newer message without opening it. An entry travels as `{format, version, entry: <JSON bytes>, id}`, a pack as `{format, version, pack: <zlib bytes>}`. The pack is compressed because two cycles of workouts are mostly repeated text, and the system limits the size of an application context. A side that sees a higher version keeps the message, changes nothing, and shows "Update mTOR on your iPhone" or "on your watch". The watch app can be a version behind the phone after an install, so this will happen.
 
 ## Pack
-`makePack` in `page/data.js` makes it and `Pack.swift` reads it. `test/app.test.mjs` writes one from made-up data to `apple/FuelCore/Tests/FuelCoreTests/Fixtures/pack.json`, and the Swift tests read that file, so the two cannot drift apart.
+`makePack` in `page/data.js` makes it and `Pack.swift` reads it. `test/data.test.mjs` writes one from made-up data to `apple/FuelCore/Tests/FuelCoreTests/Fixtures/pack.json`, and the Swift tests read that file, so the two cannot drift apart.
 
 - `at`, `day` (the phone's date), `unit`.
 - `targets: {rest, train}`, each `{kcal, p, c, f}`, with `training` and `mark` for `day`. Both targets travel, so the watch is right after midnight with the phone off.
@@ -311,6 +311,6 @@ The live ATP is worked out on the watch only, and the Mac often cannot reach the
 **On the Mac**, `node apple/why-atp.mjs` copies the file, prints it in plain words with its age, and deletes its copy. It writes nothing to the phone. When it cannot read, it says why.
 
 ## Tests without simulators
-The page's rules are tested in `test/app.test.mjs`, the two ends in `FuelCoreTests/SyncTests.swift`. `Fixtures/entries.json` is read by both: the Swift tests check the watch writes exactly that, and the Node tests add it.
+The page's rules are tested in `test/data.test.mjs`, the two ends in `FuelCoreTests/SyncTests.swift`. `Fixtures/entries.json` is read by both: the Swift tests check the watch writes exactly that, and the Node tests add it.
 
 `transferUserInfo` has a history of not delivering between simulators. So the rules above live in `FuelCore` behind a small "transport" that tests replace: deliver twice, out of order, drop the confirmation, restart either side. The simulator check at the end of the goal then only has to prove the wiring.

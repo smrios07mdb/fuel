@@ -1,0 +1,953 @@
+// Tests of page/readings.js: the pages opened from Today.
+// Shared helpers are in helpers.mjs. Run: node --test test/readings.test.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { bodyDay, bodyMoved, bodyReading, bodySleep, bodyWorkout, emptyDay, nothingMoved, sleepDay } from './browser/made-up-body.mjs';
+import { read, setClock, pictureWords, bodyStorage, openBody, words, addProgramTo, firstDay, trainedOn } from './helpers.mjs';
+
+// docs/today-pages.md, task 1: every card on Today opens a page, which so far holds its name and its number
+const shellOf = app => words(app.screen());
+const doors = app => [...app.screen().matchAll(/data-a="cardOpen" data-id="(\w+)"/g)].map(m => m[1]);
+
+test('every card on Today opens a page with the day, its name and its number, and the way back', async () => {
+  const { app, k } = await openBody();
+  assert.deepEqual(doors(app), ['sleep', 'load', 'sleep', 'workout', 'workout', 'hrv', 'resting', 'breathing', 'onTime', 'steps', 'burn']);
+  const day = app.run(`niceDate('${k}')`);
+  for (const [id, says] of [['sleep', 'Sleep 7:42 asleep.'], ['load', 'Load On aim Aim 11.5 to 14.5'], ['hrv', 'Heart rate variability 62 ms'],
+    ['resting', 'Resting heart rate 51 bpm'], ['breathing', 'Breathing rate 14.1 breaths a minute'], ['onTime', 'Sleep on time 78 %'],
+    ['steps', 'Steps 8,420 steps so far'], ['burn', 'Burn 2,710 kcal so far'], ['wrist', 'Wrist temperature 34.6 °C'], ['vo2max', 'VO2 max 46.2 ml/kg/min'],
+    ['weight', 'Weight 179.9 lb']]) {
+    await app.tap('cardOpen', { id });
+    assert.ok(shellOf(app).startsWith(`${day} ${says}`), `${id}: ${shellOf(app)}`);
+    assert.match(app.screen(), /data-a="cardClose" data-back aria-label="Back to Today"/);
+    // the Load page has its number in the heart
+    if (id === 'load') assert.match(app.screen(), /aria-label="Load 12\.6, aim 11\.5 to 14\.5"/);
+    await app.tap('cardClose');
+    assert.match(app.screen(), /class="cell"/);
+  }
+  const walk = app.screen().match(/data-id="workout" data-w="([^"]+)" data-name="Walk"/)[1];
+  await app.tap('cardOpen', { id: 'workout', w: walk, name: 'Walk' });
+  assert.equal(shellOf(app), `${day} Walk 3.4 Load 7:30 to 8:05 AM, 35 minutes Reading this workout…`);
+  // the Today tab leaves the page too
+  await app.tap('tab', { t: 'today' });
+  assert.match(app.screen(), /class="cell"/);
+});
+
+test('a card with two dashes still opens, and before Apple Health is connected nothing does', async () => {
+  const { app } = await openBody(emptyDay);
+  assert.deepEqual(doors(app), ['sleep', 'load', 'hrv', 'resting', 'breathing', 'onTime', 'steps', 'burn']);
+  await app.tap('cardOpen', { id: 'hrv' });
+  assert.match(shellOf(app), /Heart rate variability –– No heart rate variability last night\./);
+  app.run(`localStorage.removeItem(HEALTH_ON);render()`);
+  assert.deepEqual(doors(app), []);
+  assert.doesNotMatch(app.screen(), /class="go"|class="mc"/);
+});
+
+// docs/today-pages.md, task 3: a page for each health reading
+// Opens a reading's page on the day shown, and answers it as the app would. `more` changes the answer.
+const openReading = async (app, id, day, more) => {
+  app.context.window.fuelBody(JSON.stringify(day));
+  await app.tap('cardOpen', { id });
+  app.context.window.fuelBodyReading(JSON.stringify(bodyReading(day.k, id, day, more)));
+  return words(app.screen());
+};
+const READINGS = ['hrv', 'resting', 'breathing', 'onTime', 'steps', 'burn', 'wrist', 'vo2max', 'weight'];
+const chipOf = html => (html.match(/<span class="chip[^"]*">(?:<svg[\s\S]*?<\/svg>)?[^<]*<\/span>/) || [''])[0];
+const withNumber = (k, id, number, more) => bodyDay(k, { ...more, numbers: bodyDay(k).numbers.map(n => n.id === id ? number(n) : n) });
+const without = (k, id, more) => withNumber(k, id, ({ usual }) => ({ id, ...(usual != null && { usual }) }), more);
+// what a chart or a card was never to be given
+const NOTHING_IN_IT = { week: undefined, month: undefined, half: undefined, low: undefined, high: undefined, full: undefined, rest: undefined, moving: undefined, last7: undefined, last30: undefined };
+
+test('a reading\'s page shows the number and the chip of its tile', async () => {
+  const { app, k, phone } = await openBody();
+  app.run('S.weights[today()]=81.6');
+  const day = bodyDay(k);
+  app.context.window.fuelBody(JSON.stringify(day));
+  for (const id of READINGS) {
+    const tile = app.run(`healthCell(bodyDays['${k}'].numbers.find(n=>n.id==='${id}'),true)`);
+    await openReading(app, id, day);
+    const top = app.screen().split('class="card bcard rnow"')[1].split('<div class="card')[0];
+    assert.equal(top.match(/<b>([^<]*)<\/b>/)[1], tile.match(/<p><b>([^<]*)<\/b>/)[1], id);
+    // the tile shows the number alone, and gives VoiceOver the page's words
+    assert.equal(chipOf(top), chipOf(tile.replace(/<span aria-hidden="true">[^<]*<\/span><span class="sr">([^<]*)<\/span>/, '$1')), id);
+    assert.ok(chipOf(top), id);
+    assert.equal(phone.readings.at(-1), `${id} ${k}`);
+    await app.tap('cardClose');
+  }
+});
+
+test('a reading\'s page says what it is now, whether that is normal, how it moved and what to do', async () => {
+  const { app, k } = await openBody();
+  app.run('S.weights[today()]=81.6');
+  const page = async id => { const said = await openReading(app, id, bodyDay(k)); await app.tap('cardClose'); return said; };
+  assert.equal(await page('hrv'), app.run(`niceDate('${k}')`) + ' Heart rate variability 62 ms 4 above usual '
+    + 'Against your usual Inside your normal range. last night your usual normal range 30 90 Usual 58 ms. Normal 53 to 64. '
+    + 'How it has moved Back above your usual after a low of 46 ms on Saturday. Week Month 6 months normal range your usual Last 7 nights 55 ms, 3 below usual Last 30 nights 58 ms, 1 above the 30 before '
+    + 'What you can do Nothing to fix. A hard session fits today. How ATP uses this reading '
+    + 'What heart rate variability is The small changes in time between heartbeats, read while you sleep. Higher usually means your body has recovered. Your normal range is where half of your last 30 nights were.');
+  const says = {
+    resting: [/Lower usually means your body has recovered\./, /Usual 52 bpm\. Normal 50 to 54\./, /Last 7 nights 53 bpm, 1 above usual Last 30 nights 52 bpm, same as the 30 before What you can do Nothing to fix\. A resting heart rate 5 bpm or more above your usual is a sign to go easier that day\. How ATP/],
+    breathing: [/14\.1 breaths a minute Same as usual/, /Inside your normal range\./, /What you can do Nothing to do\. A jump of 1 breath a minute or more can come before you feel ill\. Take that day easy\./],
+    onTime: [/as the mean of your last 7 nights\./, /last 7 nights your usual/, /Usual 81%\. Normal 74 to 88\./, /half of your last 30 single nights were\.$/, /Each dot is one night\. Last night 78%, 3 below usual/, /Be asleep by 10:50 PM tonight\. That gets you the 7:55 you need\. The same bedtime every night raises this number most\. Open Sleep What sleep on time is /],
+    steps: [/8,420 steps so far 680 below usual/, /Against your usual 680 steps behind a usual day at 2:10 PM\. Half of your last 30 days ended between 9,300 and 12,600\. How it has moved/, /usual day, 11,200 today so far Last 6 full days 10,000 a day, 1,200 below usual Last 30 days 11,200 a day, 400 above the 30 before/, /A short walk gets you back to a usual day\. Steps are in none of the three scores\. A brisk walk can add to Load through heart rate\. Open Load Where your steps come from Steps today/],
+    burn: [/2,710 kcal so far 70 above usual/, /At rest 1,810 kcal Moving 900 kcal/, /Against your usual 70 kcal ahead of a usual day at 2:10 PM\. Half of your last 30 days ended between 2,480 and 2,820\. How it has moved/, /Nothing to do here\. Your kcal target on Foods uses its own, corrected figure, so it can differ from this one\. Open Foods What burn is /],
+    wrist: [/Close to your usual\. last night your usual never a notice/, /A notice on Today needs two things: more than 0\.5 °C from your usual, and far more than your nights usually differ\./, /Nothing to do\. More than 0\.5 °C above your usual can come before you feel ill\. Take that day easy\. What wrist temperature is /],
+    vo2max: [/Your usual is 45\.8\. The mean of the readings before this one\. It has no normal range\./, /Month 6 months your usual One mark a month, its mean\. It is not taken every day, so there is no week\. Readings in 6 months 14 Latest before this 45\.8 on/, /Nothing to do today\. Apple estimates it from an outdoor walk, run or hike with your watch\. What VO2 max is /],
+    weight: [/179\.9 lb 0\.9 below usual Against your usual Your usual is 180\.8 lb\. The mean of your weigh-ins in the 30 days before\. Neither side is good or bad\. How it has moved Progress already draws your weight\. Weight chart What you can do Nothing to do\. Weigh at the same time each morning, so the days compare\.$/],
+  };
+  for (const [id, wanted] of Object.entries(says)) {
+    const said = await page(id);
+    for (const words of wanted) assert.match(said, words, id);
+    assert.doesNotMatch(said, /What moved it|undefined|NaN|null/, id);
+  }
+  // VO2 max, weight and wrist temperature have no week and no ATP row, and hours of sleep has the Sleep page
+  assert.doesNotMatch(await page('vo2max'), / Week /);
+  assert.doesNotMatch(await page('wrist'), /uses this reading/);
+  await app.tap('cardOpen', { id: 'sleep' });
+  assert.match(shellOf(app), / Sleep 7:42 asleep\. .*How Sleep is worked out Sleep says how well last night covered what your body needed, 0 to 100\.$/);
+});
+
+test('what to do keeps to the day\'s ATP, and a past day is given no advice for today', async () => {
+  const { app, k } = await openBody();
+  const low = id => ({ hrv: 45, resting: 58, breathing: 15.2, wrist: 35.3 })[id];
+  const off = (id, more) => withNumber(k, id, n => ({ ...n, value: low(id), diff: Math.round((low(id) - n.usual) * 10) / 10, tone: 'look' }), more);
+  for (const [id, more, title] of [
+    ['hrv', {}, 'A hard session still fits today.'], ['hrv', { band: 'Ease off' }, 'Go easier today.'], ['hrv', { band: 'Rest' }, 'Rest today.'],
+    ['hrv', { band: undefined, ready: undefined }, 'Go easier today.'], ['resting', {}, 'Go easier today.'], ['breathing', {}, 'Take today easy.'], ['wrist', {}, 'Take today easy.'],
+  ]) {
+    assert.match(await openReading(app, id, off(id, more)), new RegExp(`What you can do ${title.replace('.', '\\.')}`), `${id} ${more.band}`);
+    await app.tap('cardClose');
+  }
+  assert.match(await openReading(app, 'resting', bodyDay(k)), /last night your usual/);
+  await app.tap('cardClose');
+  await app.tap('bodyStep', { n: -1 });
+  const before = app.run('addDays(today(),-1)');
+  const past = await openReading(app, 'hrv', bodyDay(before));
+  assert.match(past, /that night your usual/);
+  assert.match(past, /What you can do Nothing to fix\. How ATP uses this reading What heart/);
+  await app.tap('cardClose');
+  const steps = await openReading(app, 'steps', bodyDay(before));
+  assert.match(steps, /8,420 steps 680 below usual .* Where your steps come from Steps that day, from your watch and iPhone\.$/);
+  assert.match(steps, /Last 7 days|Last 6 full days/);
+  assert.match(steps, /What you can do Nothing to do\./);
+});
+
+test('a reading\'s page with no number says why, and shows what there still is', async () => {
+  const { app, k } = await openBody();
+  const night = { asleep: undefined, ready: undefined };
+  const hrv = await openReading(app, 'hrv', without(k, 'hrv', night));
+  assert.match(hrv, /–– No heart rate variability last night\. No sleep was recorded, and this is read while you sleep\./);
+  assert.match(hrv, /Your usual Your usual is 58 ms\. your usual normal range 30 90 Normal 53 to 64\./);
+  assert.match(hrv, /No reading today\. The six days before are below\./);
+  assert.match(hrv, /What you can do Wear your watch tonight\. Charge it before bed, so it lasts the night\. Today has no ATP either\. ATP needs this reading\. What heart rate variability is /);
+  assert.doesNotMatch(hrv, /No usual yet|last night your usual/);
+  await app.tap('cardClose');
+  // a night with sleep and no reading is not blamed on the sleep
+  assert.match(await openReading(app, 'resting', without(k, 'resting')), /No resting heart rate last night\. Apple Health has none for last night\./);
+  await app.tap('cardClose');
+  assert.match(await openReading(app, 'onTime', without(k, 'onTime', night)), /No sleep times for last night\. No sleep was recorded, so there are no times to compare\./);
+  await app.tap('cardClose');
+  for (const [id, word, usually, used] of [
+    ['steps', 'steps', '9,100 steps', 'Steps are in none of the three scores\\. A brisk walk can add to Load through heart rate\\. Open Load'],
+    ['burn', 'burn', '2,640 kcal', 'Your kcal target on Foods uses its own, corrected figure, so it can differ from this one\\. Open Foods'],
+  ]) {
+    const said = await openReading(app, id, without(k, id), { rest: undefined, moving: undefined });
+    assert.match(said, new RegExp(`No ${word} yet today\\. Apple Health has none from your watch or iPhone\\.`), id);
+    assert.match(said, new RegExp(`Your usual A usual day has ${usually} by 2:10 PM\\.`), id);
+    assert.match(said, new RegExp(`What you can do Wear your watch through the day\\. ${used} W`), id);
+    assert.doesNotMatch(said, /today so far|At rest/, id);
+    await app.tap('cardClose');
+  }
+  // no weigh-in this day: log one. With none ever, the page is its first card
+  app.run("S.weights[addDays(today(),-3)]=81.6");
+  const weight = await openReading(app, 'weight', without(k, 'weight'));
+  assert.match(weight, /No weigh-in today\. .*What you can do Log your weight\. Weigh at the same time each morning, so the days compare\. Log weight$/);
+  assert.match(app.screen(), new RegExp(`data-a="weigh" data-k="${k}"`));
+  await app.tap('cardClose');
+  app.run('S.weights={}');
+  const never = bodyDay(k, { numbers: bodyDay(k).numbers.map(({ id }) => ({ id })) });
+  assert.match(await openReading(app, 'weight', never), /Weight –– No weigh-in yet\. Log one to see it here\. Log weight$/);
+  assert.equal((app.screen().match(/class="card (?!bcard openrow)/g) || []).length, 1);
+  assert.match(app.screen(), new RegExp(`data-a="weigh" data-k="${k}"`));
+  await app.tap('cardClose');
+  // nothing on any day: the first card alone, with what to do
+  const nothing = await openReading(app, 'wrist', never, NOTHING_IN_IT);
+  assert.match(nothing, /No wrist temperature last night\. .* Wear your watch to bed\. What wrist temperature is The temperature of your wrist while you slept\. A change from your usual says more than the number\.$/);
+  assert.equal((app.screen().match(/class="card (?!bcard openrow)/g) || []).length, 1);
+  await app.tap('cardClose');
+  const vo2 = await openReading(app, 'vo2max', never, { ...NOTHING_IN_IT, count: undefined, before: undefined });
+  assert.match(vo2, /VO2 max –– No VO2 max yet\. Apple estimates it from an outdoor walk, run or hike with your watch\. What VO2 max is /);
+});
+
+test('a VO2 max page with none in the last 30 days does not say there is none yet', async () => {
+  const { app, k } = await openBody();
+  const empty = without(k, 'vo2max');
+  empty.numbers = empty.numbers.map(n => n.id === 'vo2max' ? { id: n.id } : n);
+  const marks = [45, 46, null].map(value => ({ k, value }));
+  const said = await openReading(app, 'vo2max', empty, { ...NOTHING_IN_IT, nights: 0, nightsNeeded: 2, count: 2, before: { k, value: 46 },
+    month: { marks: [{ k, value: null }], title: 'No reading in these 30 days.' }, half: { marks, title: 'Up 1 since August.' } });
+  assert.match(said, /–– No VO2 max in the last 30 days\. /);
+  assert.match(said, /Learning your usual\. 0 of 2 earlier readings from the last 30 days are in\./);
+  assert.match(said, /Up 1 since August\. .*Readings in 6 months 2 Latest 46\.0 on/);
+  assert.doesNotMatch(said, /No VO2 max yet|before this/);
+});
+
+test('a resting heart rate from Apple\'s value for the day is not called one from sleep', async () => {
+  const { app, k } = await openBody();
+  const said = await openReading(app, 'resting', withNumber(k, 'resting', n => ({ ...n, daily: true })));
+  assert.match(said, /51 bpm 1 below usual Apple’s value for the day Against .* What resting heart rate is Apple’s value for the day, because your sleep gave no steady heart rate\. Lower usually means your body has recovered\./);
+  assert.doesNotMatch(said, /while asleep/);
+});
+
+test('far behind on steps, a walk is not said to close the gap', async () => {
+  const { app, k } = await openBody();
+  const said = await openReading(app, 'steps', withNumber(k, 'steps', n => ({ ...n, value: n.usual - 6000, diff: -6000 })));
+  assert.match(said, /What you can do A walk would add to your day\./);
+  assert.doesNotMatch(said, /gets you back/);
+});
+
+test('with too few nights for a usual, the page says how many are in', async () => {
+  const { app, k } = await openBody();
+  const learning = bodyDay(k, { numbers: bodyDay(k).numbers.map(({ id, value }) => ({ id, value })) });
+  const few = { ...NOTHING_IN_IT, nights: 3, nightsNeeded: 7, week: { marks: [55, 61, 62].map((value, i) => ({ k, value })), title: 'Three nights so far.' }, month: { marks: [], title: '' }, half: { marks: [], title: '' } };
+  const said = await openReading(app, 'hrv', learning, few);
+  assert.match(said, /62 ms No usual yet /);
+  assert.match(said, /Learning your usual\. 3 of 7 earlier nights are in\. Once 7 are in, this page says whether a reading is normal for you\. How it has moved Three nights so far\. What heart rate variability is The small changes in time between heartbeats, read while you sleep\. Higher usually means your body has recovered\.$/);
+  assert.doesNotMatch(app.screen(), /class="seg"|class="rbar"/);
+  await app.tap('cardClose');
+  assert.match(await openReading(app, 'steps', learning, few), /Learning your usual\. 3 of 7 earlier days are in\./);
+  await app.tap('cardClose');
+  assert.match(await openReading(app, 'vo2max', learning, { ...few, nights: 1, nightsNeeded: 2 }), /Learning your usual\. 1 of 2 earlier readings from the last 30 days is in\. How it has moved/);
+});
+
+test('Week, Month and 6 months change the chart and its title', async () => {
+  const { app, k } = await openBody();
+  await openReading(app, 'hrv', bodyDay(k));
+  await app.tap('readingSpan', { s: 'month' });
+  assert.match(words(app.screen()), /Level all month, inside your normal range\..*One mark a day\. Touch the chart for values\./);
+  await app.tap('readingSpan', { s: 'half' });
+  assert.match(words(app.screen()), /Level over 6 months\..*One mark for each 7 days, their mean\. Touch the chart for values\./);
+  await app.tap('readingSpan', { s: 'nonsense' });
+  assert.match(words(app.screen()), /Level over 6 months\./);
+});
+
+test('a page opened from a reading\'s page goes back to it, and a tap on the tab leaves them all', async () => {
+  const { app, k } = await openBody();
+  for (const [id, act, data, title] of [['onTime', 'cardLink', { id: 'sleep' }, 'Sleep'], ['steps', 'cardLink', { id: 'load' }, 'Load'], ['hrv', 'cardReady', {}, 'ATP']]) {
+    await openReading(app, id, bodyDay(k));
+    const name = app.screen().match(/<h1>([^<]*)<\/h1>/)[1];
+    await app.tap(act, data);
+    assert.equal(app.screen().match(/<h1>([^<]*)<\/h1>/)[1], title);
+    assert.match(app.screen(), new RegExp(`aria-label="Back to ${name}"`), id);
+    await app.tap(act === 'cardReady' ? 'readyClose' : 'cardClose');
+    assert.equal(app.screen().match(/<h1>([^<]*)<\/h1>/)[1], name);
+    await app.tap('cardClose');
+    assert.match(app.screen(), /class="cell"/);
+  }
+  await openReading(app, 'onTime', bodyDay(k));
+  await app.tap('cardLink', { id: 'sleep' });
+  await app.tap('tab', { t: 'today' });
+  assert.match(app.screen(), /class="cell"/);
+});
+
+test('while the answer is on its way, after a failure and during an update, the page says so and keeps the tile\'s number', async () => {
+  const { app, k, phone } = await openBody();
+  await app.tap('cardOpen', { id: 'hrv' });
+  assert.match(words(app.screen()), /62 ms 4 above usual Working out these days… What heart rate variability is /);
+  app.context.window.fuelBodyReading(JSON.stringify({ ok: false, id: 'hrv', k }));
+  assert.match(words(app.screen()), /These days could not be worked out\. Unlock the phone, then tap Try again\. Try again What heart rate variability is /);
+  phone.readings.length = 0;
+  await app.tap('readingAsk');
+  assert.deepEqual(phone.readings, [`hrv ${k}`]);
+  assert.match(words(app.screen()), /Working out these days… What heart rate variability is /);
+  // new readings on the phone ask for the page again, as for Today
+  phone.readings.length = 0;
+  app.context.window.fuelScoresChanged(true);
+  assert.deepEqual(phone.readings, [`hrv ${k}`]);
+  // an answer for another reading or another day changes nothing
+  app.context.window.fuelBodyReading(JSON.stringify(bodyReading(k, 'resting')));
+  app.context.window.fuelBodyReading('not an answer');
+  assert.match(words(app.screen()), /Working out these days… What heart rate variability is /);
+  app.context.window.fuelBody(JSON.stringify(bodyDay(k, { updating: true, at: Date.now() })));
+  app.context.window.fuelBodyReading(JSON.stringify({ ok: true, id: 'hrv', k, now: bodyDay(k).numbers[0], updating: true }));
+  assert.match(words(app.screen()), /62 ms 4 above usual .*Updating your readings after the update\. Keep mTOR open\. These are your last scores, from today at [^.]+\. What heart rate variability is /);
+});
+
+// docs/today-pages.md, task 5: the Sleep page
+// Opens the Sleep page on the day shown, and answers it as the app would. `more` changes the answer.
+const openSleep = async (day = sleepDay, more) => {
+  const { app, k, phone } = await openBody(day);
+  await app.tap('cardOpen', { id: 'sleep' });
+  assert.equal(phone.sleeps.at(-1), k);
+  app.context.window.fuelBodySleep(JSON.stringify(bodySleep(k, day(k), more)));
+  return { app, k, phone, said: words(app.screen()) };
+};
+// a closed row counts too, by the name on it and the heading behind it
+const cards = app => [...app.screen().matchAll(/<(?:div|details) class="card bcard(?: openrow)?"[^>]*><(?:div class="micro"|summary)>([^<]*)<(?:\/div>|svg[^>]*>(?:(?!<\/summary>).)*<\/summary>)<h2>([^<]*)<\/h2>/g)].map(m => [m[1], m[2]]);
+
+test('the Sleep page of a full night: the parts that add up, the night, the need, the nights and the bedtime', async () => {
+  const { app, said } = await openSleep();
+  assert.match(said, / Sleep 6:48 asleep\. You needed 8:00\. 3 above your usual of 81\. What made 84 /);
+  assert.deepEqual(cards(app), [
+    ['What made 84', 'Hours cost the most: 1:12 short.'], ['Last night', '11:20 PM to 7:09 AM, awake for 1:01 of it.'],
+    ['Why you needed 8:00', '3 short nights added 15 minutes.'.replace('3', 'Three')],
+    ['How it has moved', 'Under 7:45 asleep on each of the last 7 nights.'], ['What you can do', 'Be asleep by 10:45 PM tonight.'],
+  ]);
+  assert.match(said, /Hours 51 of 60 points On time 16 of 20 points Bed 11:20 PM and up 7:09 AM\. Usual: 10:50 PM and 6:45 AM\. Asleep in bed 17 of 20 points In bed for 7:49\./);
+  assert.match(said, /Deep 1:02 h Core 3:50 h REM 1:56 h Awake 1:01 h Stages are not in the score\. Why you needed 8:00 /);
+  assert.match(said, /Where it starts 7:45 Short nights, the last three \+0:15 Yesterday’s Load, 6\.8, under usual \+0:00 Needed last night 8:00/);
+  assert.match(said, /7:45, where your need starts Sleep, last 7 nights 80, 1 below usual Sleep, last 30 nights 81, 2 above the 30 before/);
+  assert.match(said, /tonight\. The same bedtime every night also lifts On time\. How Sleep is worked out Sleep says how well last night covered what your body needed, 0 to 100\. Hours counts the hours asleep/);
+  assert.doesNotMatch(app.screen(), /btn pri/); // no lime button
+});
+
+test('the points of the Sleep page are the Sleep of Today, or they are not shown', async () => {
+  const { app, k } = await openSleep();
+  app.context.window.fuelBody(JSON.stringify(sleepDay(k, { sleep: 79 })));
+  assert.match(words(app.screen()), /Working out this night… How Sleep is worked out Sleep says how well last night covered what your body needed, 0 to 100\.$/);
+  app.context.window.fuelBodySleep(JSON.stringify(bodySleep(k, sleepDay(k, { sleep: 79 }), { parts: [{ id: 'hours', points: 47, of: 60 }, { id: 'onTime', points: 15, of: 20 }, { id: 'inBed', points: 17, of: 20 }] })));
+  assert.deepEqual(cards(app)[0], ['What made 79', 'Hours cost the most: 1:12 short.']);
+});
+
+test('a night without stages has no card for them, and before 3 nights On time is not counted', async () => {
+  const { app, said } = await openSleep(sleepDay, { stages: undefined });
+  assert.doesNotMatch(said, /Stages|REM|Last night [0-9]/);
+  assert.equal(cards(app)[1][0], 'Why you needed 8:00');
+  const early = await openSleep(sleepDay, { parts: [{ id: 'hours', points: 63, of: 75 }, { id: 'inBed', points: 21, of: 25 }], onTimeNeeded: 3, usualBed: undefined, usual: undefined, low: undefined, high: undefined, nights: 2, nightsNeeded: 7 });
+  assert.match(early.said, /Learning your usual\. 2 of 7 earlier nights are in\./);
+  assert.match(early.said, /Hours 63 of 75 points On time Not counted yet It needs 3 nights before this one\. The other two parts carry its points\. Asleep in bed 21 of 25 points/);
+});
+
+test('the title of the points names the part that cost the most', async () => {
+  const title = async parts => cards((await openSleep(sleepDay, { parts })).app)[0][1];
+  const points = (hours, onTime, inBed) => [{ id: 'hours', points: hours, of: 60 }, { id: 'onTime', points: onTime, of: 20 }, { id: 'inBed', points: inBed, of: 20 }];
+  assert.equal(await title(points(58, 14, 12)), 'Time awake in bed cost the most: 1:01.');
+  assert.equal(await title(points(58, 8, 18)), 'On time cost the most: bed 30 minutes late.');
+  assert.equal(await title(points(58, 18, 18)), 'All three cost the same: 2 points each.');
+  assert.equal(await title(points(60, 20, 20)), 'Full points in all three.');
+});
+
+test('two parts that cost the same say so in one sentence', async () => {
+  const parts = [{ id: 'hours', points: 74, of: 75 }, { id: 'inBed', points: 24, of: 25 }];
+  assert.equal(cards((await openSleep(sleepDay, { parts })).app)[0][1], 'Both cost the same: 1 point each.');
+});
+
+test('no night: two dashes, why, the nights before and what to do', async () => {
+  const none = k => sleepDay(k, { sleep: undefined, asleep: undefined, bed: undefined, wake: undefined, ready: undefined, band: undefined });
+  const { app, said } = await openSleep(none);
+  assert.match(app.screen(), />--<\/text>/);
+  assert.match(said, /Sleep No sleep was recorded last night\. How it has moved/);
+  assert.deepEqual(cards(app), [['How it has moved', 'No night to add. The six nights before are below.'], ['What you can do', 'Wear your watch tonight.']]);
+  assert.match(said, /Charge it before bed, so it lasts the night\. Today has no Sleep score and no ATP\. Both need the night\. Be asleep by 10:45 PM for the 8:00 you need\. How Sleep is worked out /);
+  // with no night on any day the page is its first card
+  const never = await openSleep(none, { week: undefined, month: undefined, half: undefined, last7: undefined, last30: undefined });
+  assert.deepEqual(cards(never.app), []);
+  assert.match(never.said, /No sleep was recorded last night\. Wear your watch to bed\. How Sleep is worked out Sleep says how well last night covered what your body needed, 0 to 100\.$/);
+});
+
+test('a day that is over speaks of that night and gives no bedtime', async () => {
+  const { app, k, phone } = await openBody(sleepDay);
+  await app.tap('bodyStep', { n: -1 });
+  const before = app.run('bodyKey()');
+  app.context.window.fuelBody(JSON.stringify(sleepDay(before, { tonight: undefined })));
+  await app.tap('cardOpen', { id: 'sleep' });
+  assert.equal(phone.sleeps.at(-1), before);
+  app.context.window.fuelBodySleep(JSON.stringify(bodySleep(before, sleepDay(before))));
+  const said = words(app.screen());
+  assert.match(said, /how well that night covered/);
+  assert.deepEqual(cards(app).map(c => c[0]), ['What made 84', 'That night', 'Why you needed 8:00', 'How it has moved', 'What you can do']);
+  assert.match(said, /The Load the day before, 6\.8, under usual \+0:00 Needed that night 8:00/);
+  assert.match(said, /A steady bedtime lifts On time\. How Sleep is worked out /);
+  assert.doesNotMatch(said, /tonight/);
+});
+
+test('while the Sleep answer is on its way, after a failure and during an update, the page says so', async () => {
+  const { app, k, phone } = await openBody(sleepDay);
+  await app.tap('cardOpen', { id: 'sleep' });
+  assert.match(words(app.screen()), /6:48 asleep\. Working out this night… How Sleep is worked out Sleep says how well last night covered what your body needed, 0 to 100\.$/);
+  app.context.window.fuelBodySleep(JSON.stringify({ ok: false, k }));
+  assert.match(words(app.screen()), /This night could not be worked out\. Unlock the phone, then tap Try again\. Try again How Sleep is worked out /);
+  phone.sleeps.length = 0;
+  await app.tap('readingAsk');
+  assert.deepEqual(phone.sleeps, [k]);
+  // new readings on the phone ask for the page again, as for Today
+  phone.sleeps.length = 0;
+  app.context.window.fuelScoresChanged(true);
+  assert.deepEqual(phone.sleeps, [k]);
+  app.context.window.fuelBodySleep('not an answer');
+  assert.match(words(app.screen()), /Working out this night… How Sleep is worked out Sleep says how well last night covered what your body needed, 0 to 100\.$/);
+  app.context.window.fuelBody(JSON.stringify(sleepDay(k, { updating: true, at: Date.now() })));
+  app.context.window.fuelBodySleep(JSON.stringify(bodySleep(k, sleepDay(k), { updating: true })));
+  const said = words(app.screen());
+  assert.match(said, /Updating your readings after the update\. Keep mTOR open\. These are your last scores, from today at/);
+  assert.doesNotMatch(said, /What you can do/);
+});
+
+// docs/today-pages.md, task 9: what moved it
+const MOVED = ['hrv', 'resting', 'breathing', 'onTime', 'steps', 'burn'];
+const moved = (app, reply) => { app.context.window.fuelBodyMoved(JSON.stringify(reply)); return movedCard(app); };
+// the card in words, or '' with none
+const movedCard = app => words((app.screen().match(/<div class="card bcard"><div class="micro">What moved it<\/div>[\s\S]*?(?=<div class="card bcard">|$)/) || [''])[0]);
+
+test('What moved it stands between how it moved and what to do, and is asked for only where there is one', async () => {
+  const { app, k, phone } = await openBody();
+  app.run('S.weights[today()]=81.6');
+  for (const id of READINGS) {
+    phone.moves.length = 0;
+    await openReading(app, id, bodyDay(k));
+    assert.deepEqual(phone.moves, MOVED.includes(id) ? [`${id} ${k}`] : [], id);
+    assert.equal(movedCard(app), '', id); // nothing until the answer is in
+    if (MOVED.includes(id)) {
+      moved(app, bodyMoved(k, id));
+      assert.deepEqual(cards(app).map(c => c[0]).slice(-3), ['How it has moved', 'What moved it', 'What you can do'], id);
+      assert.ok((app.screen().match(/class="brow mrow"/g) || []).length <= 3, id);
+    }
+    await app.tap('cardClose');
+  }
+});
+
+test('each row has what it was, what it usually does and how many days stand behind it', async () => {
+  const { app, k } = await openBody();
+  const page = async id => { await openReading(app, id, bodyDay(k)); const said = moved(app, bodyMoved(k, id)), html = app.screen(); await app.tap('cardClose'); return [said, html]; };
+  const [hrv, html] = await page('hrv');
+  assert.equal(hrv, 'What moved it An easy day yesterday is the likely reason. '
+    + 'Easy day yesterday Load 6.8, usual 11.6. 9 ms '
+    + 'A short night 6:48 asleep. 8 ms '
+    + 'Last meal at 7:40 PM 7 ms A pattern from the 30 days before, not proof.');
+  assert.match(html, /<span class="chip sun"><svg[^>]*><path d="M1 1l5 8 5-8z"\/><\/svg>8 ms/); // down, and not the good side
+  assert.match((await page('resting'))[1], /<span class="chip lime"><svg[^>]*><path d="M1 1l5 8 5-8z"\/><\/svg>3 bpm/); // down is the good side
+  assert.match((await page('breathing'))[0], /9 days against 17\. 0\.4 A pattern/);
+  assert.match((await page('onTime'))[0], /Friday and Saturday pulled it down\. To Friday, Jan 11 Bed 11:48 PM, up 7:28 AM\. 58% .* Last night Bed 11:20 PM, up 7:09 AM\. 78% Each night/);
+  assert.match((await page('steps'))[0], /9 AM to 12 PM 1,100 steps\. Your usual is 2,500\. 1,400 fewer 7 to 9 AM Your walk was in these hours\. Your usual is 3,900\. 4,950 steps Steps are kept/);
+});
+
+test('with nothing that stands out the card is one line, and with no title there is no card', async () => {
+  const { app, k } = await openBody();
+  await openReading(app, 'hrv', bodyDay(k));
+  assert.equal(moved(app, nothingMoved(k, 'hrv')), 'What moved it Nothing stands out.');
+  assert.equal(moved(app, { ok: true, id: 'hrv', k, rows: [] }), '');
+  assert.equal(moved(app, { ok: true, id: 'hrv', k, rows: [], updating: true }), '');
+  // two rows that part the days the same way say so
+  const twins = bodyMoved(k, 'hrv');
+  twins.rows[1].sameAs = 'Easy day yesterday';
+  assert.match(moved(app, twins), /6:48 asleep\. The same days as “Easy day yesterday”, so either could be the reason\. 8 ms/);
+  // an answer for another page changes nothing, and neither does one that cannot be read
+  moved(app, nothingMoved(k, 'hrv'));
+  assert.equal(moved(app, bodyMoved(k, 'resting')), 'What moved it Nothing stands out.');
+  app.context.window.fuelBodyMoved('not an answer');
+  assert.equal(movedCard(app), 'What moved it Nothing stands out.');
+});
+
+test('What moved it says when it could not be worked out, asks again, and stays away while there is no usual or no reading of today', async () => {
+  const { app, k, phone } = await openBody();
+  await openReading(app, 'hrv', bodyDay(k));
+  app.context.window.fuelBodyMoved(JSON.stringify({ ok: false, id: 'hrv', k }));
+  assert.match(words(app.screen()), /What moved it could not be worked out\. Unlock the phone, then tap Try again\. Try again What you can do/);
+  phone.moves.length = 0;
+  await app.tap('readingAsk');
+  assert.deepEqual(phone.moves, [`hrv ${k}`]);
+  assert.doesNotMatch(words(app.screen()), /could not be worked out/);
+  // new readings on the phone ask again
+  phone.moves.length = 0;
+  app.context.window.fuelScoresChanged(true);
+  assert.deepEqual(phone.moves, [`hrv ${k}`]);
+  app.context.window.fuelBodyReading(JSON.stringify(bodyReading(k, 'hrv')));
+  assert.notEqual(moved(app, bodyMoved(k, 'hrv')), '');
+  app.context.window.fuelBody(JSON.stringify(bodyDay(k, { updating: true, at: Date.now() })));
+  assert.equal(movedCard(app), '');
+  await app.tap('cardClose');
+  const learning = bodyDay(k, { numbers: bodyDay(k).numbers.map(({ id, value }) => ({ id, value })) });
+  await openReading(app, 'hrv', learning, { ...NOTHING_IN_IT, nights: 3, nightsNeeded: 7 });
+  assert.equal(moved(app, nothingMoved(k, 'hrv', 'Too few days to compare yet.')), '');
+});
+
+test('burn names the program day and adds the kcal of another app\'s workout in those hours', async () => {
+  const { app, k } = await openBody();
+  const time = (h, m) => app.run(`parseD('${k}').setHours(${h},${m})`);
+  const walk = { name: 'Walking', load: 3.4, start: time(7, 30), end: time(8, 5) };
+  const lift = { name: 'Strength training', load: 9.8, sets: 18, fuel: true, start: time(12, 10), end: time(13, 10) };
+  const day = bodyDay(k, { workouts: [walk, lift] });
+  app.run(`S.workouts['${k}']=[{name:'Walking',min:35,kcal:160},{name:'Strength training',min:60,kcal:420}]`);
+  await openReading(app, 'burn', day);
+  let said = moved(app, bodyMoved(k, 'burn'));
+  assert.match(said, /12 to 2 PM Your mTOR workout was in these hours\. Your usual is 390\. 570 kcal 7 to 9 AM Your walk was in these hours\. Your usual is 220\. 370 kcal/);
+  assert.match(said, /Walk, 7:30 to 8:05 AM Its own kcal from moving, as Apple Health has it\. 160 kcal Totals are/);
+  assert.doesNotMatch(said, /420/); // a workout done in mTOR has none of its own
+  // a program day has its own name
+  await addProgramTo(app);
+  app.run(`{const b=S.training.blocks['made-up-a'],id=Object.keys(b.program.exercises)[0];b.sets.push({block:'made-up-a',cycle:0,day:0,slot:0,set:0,exercise:id,name:'x',weight:20,reps:9,done:true,date:'${k}',at:${lift.start + 6e4}});render()}`);
+  assert.ok(movedCard(app).includes(`${firstDay(app)} was in these hours.`));
+  // never a fourth row, none for a workout outside the hours named, and none when nothing stands out
+  const rows = bodyMoved(k, 'burn').rows;
+  assert.doesNotMatch(moved(app, bodyMoved(k, 'burn', { rows: [...rows, { ...rows[1], name: '9 to 11 AM', from: 9, to: 11 }] })), /Its own kcal/);
+  assert.doesNotMatch(moved(app, bodyMoved(k, 'burn', { rows: [rows[0]] })), /Its own kcal/);
+  assert.equal(moved(app, nothingMoved(k, 'burn')), 'What moved it Nothing stands out.');
+});
+
+test('on Sleep the bedtime is a fact about the score, and only the meal is a pattern', async () => {
+  const { app, k, phone } = await openSleep();
+  assert.equal(phone.moves.at(-1), `sleep ${k}`);
+  assert.equal(moved(app, bodyMoved(k, 'sleep')), 'What moved it A late bedtime cost you points. '
+    + 'Bedtime 11:20 PM 30 minutes after your usual. It is part of the score, under On time. 30 min late '
+    + 'Last meal at 7:40 PM 6 '
+    + 'The bedtime is part of the score. The last meal is a pattern from the 30 days before, not proof.');
+  assert.deepEqual(cards(app).map(c => c[0]).slice(-3), ['How it has moved', 'What moved it', 'What you can do']);
+  // with no pattern the bedtime still shows, and claims to be none
+  assert.match(moved(app, nothingMoved(k, 'sleep')), /A late bedtime cost you points\. Bedtime 11:20 PM .* 30 min late$/);
+  const sleep = more => app.context.window.fuelBodySleep(JSON.stringify(bodySleep(k, sleepDay(k), more)));
+  sleep({ bedOff: -75 });
+  assert.match(movedCard(app), /An early bedtime cost you points\. Bedtime 11:20 PM 1:15 before your usual\. .* 1:15 h early$/);
+  // near the usual, or full points: the app's own words
+  sleep({ bedOff: 14 });
+  assert.equal(movedCard(app), 'What moved it Nothing stands out.');
+  sleep({ parts: [{ id: 'hours', points: 44, of: 60 }, { id: 'onTime', points: 20, of: 20 }, { id: 'inBed', points: 20, of: 20 }] });
+  assert.equal(movedCard(app), 'What moved it Nothing stands out.');
+  sleep({ bedOff: undefined, usualBed: undefined, usual: undefined, nights: 2, nightsNeeded: 7 });
+  assert.equal(movedCard(app), '');
+});
+
+test('Sleep opens from hours of sleep and from its bar on ATP, and goes back there', async () => {
+  const storage = bodyStorage();
+  storage.setItem('fuel.body.rows', '["asleep"]');
+  const { app, k, phone } = await openBody(sleepDay, storage);
+  await app.tap('cardOpen', { id: 'sleep' });
+  await app.tap('cardClose');
+  await app.tap('readyOpen');
+  assert.match(app.screen(), /<button class="why" data-a="cardLink" data-id="sleep">[\s\S]*?Open Sleep</);
+  phone.sleeps.length = 0;
+  await app.tap('cardLink', { id: 'sleep' });
+  assert.deepEqual(phone.sleeps, [k]);
+  assert.match(app.screen(), /<h1>Sleep<\/h1>/);
+  assert.match(app.screen(), /data-a="cardClose" data-back aria-label="Back to ATP"/);
+  await app.tap('cardClose');
+  assert.match(app.screen(), /<h1>ATP<\/h1>/);
+  assert.match(app.screen(), /data-a="readyClose" data-back aria-label="Back to Today"/);
+  await app.tap('readyClose');
+  assert.match(app.screen(), /class="cell"/);
+});
+
+// docs/today-pages: the design of the page behind each card on Today. The script that draws it holds made-up figures and
+// words, and they have to follow the app's own rules.
+const todayDoc = read('docs/today-pages.md');
+const scoreRules = () => JSON.parse(read('apple/FuelCore/Sources/FuelCore/scores.json'));
+let todayBoards;
+function drawTodayPages() {
+  if (todayBoards) return todayBoards;
+  const dir = mkdtempSync(join(tmpdir(), 'today-pages-'));
+  try {
+    const script = fileURLToPath(new URL('../docs/today-pages/source/gen.py', import.meta.url));
+    const root = fileURLToPath(new URL('..', import.meta.url)), out = join(dir, 'out');
+    // the drawings it reuses write pictures of their own into temporary folders, which go with this one
+    execFileSync('python3', ['-I', '-B', script, root, out], { env: { ...process.env, TMPDIR: dir } });
+    todayBoards = Object.fromEntries(readdirSync(out).map(f => [f.replace('.html', ''), readFileSync(join(out, f), 'utf8').split('<body>')[1]]));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  return todayBoards;
+}
+// one phone of a board, from its caption to the next, and its words
+function todayDrawn(board, title) {
+  const part = drawTodayPages()[board].split('<p class="cap"><b>').find(p => p.startsWith(`${title}</b>`));
+  assert.ok(part, `${board} has a phone "${title}"`);
+  return part;
+}
+const todayPhone = (board, title) => pictureWords(todayDrawn(board, title))
+  .replaceAll('&rsquo;', '’').replaceAll('&deg;', '°').replaceAll('&ndash;', '–').replace(/\s+/g, ' ');
+
+test('the Sleep on time page is drawn around the mean of 7 nights, as its tile is', () => {
+  const nights = [...todayDrawn('04-six-readings', 'Sleep on time').matchAll(/class="b">(\d+)<\/text>/g)].map(m => +m[1]);
+  assert.equal(nights.length, 7);
+  const mean = Math.round(nights.reduce((a, b) => a + b) / 7), page = todayPhone('04-six-readings', 'Sleep on time');
+  assert.match(page, new RegExp(`Sleep on time ${mean} % `));
+  assert.match(todayPhone('01-what-you-can-tap', 'Today, with the arrows'), new RegExp(`Sleep on time ${mean} % `));
+  assert.match(page, /as the mean of your last 7 nights\./);
+  assert.match(page, /last 7 nights your usual/);
+  assert.doesNotMatch(page, /last night your usual|Last 7 nights \d+%/);
+  assert.match(page, /Last night Bed 11:20 PM, up 7:09 AM\. One of the seven\./);
+  assert.match(todayDoc, /\*\*Sleep on time is a mean of 7 nights\*\*/);
+});
+
+test('the Wrist temperature page says a notice needs more than its 0.5 °C', () => {
+  // the app also needs the night to be far outside how much the nights differ (BodyScores.swift, warnings)
+  const { wristDegrees, spreads } = scoreRules().warning;
+  const page = todayPhone('11-three-more', 'Wrist temperature');
+  assert.ok(page.includes(`A notice on Today needs two things: more than ${wristDegrees} °C from it, and far more than your nights usually differ.`), page);
+  assert.doesNotMatch(page, /from it shows a notice|no notice/);
+  assert.match(page, /never a notice/);
+  assert.ok(todayDoc.includes(`within ${wristDegrees} °C of your usual, where Today never shows a notice.`));
+  assert.ok(todayDoc.includes(`more than ${spreads} spreads from your usual`));
+});
+
+test('the Steps and Burn pages use no figure the phone does not keep', () => {
+  // steps and burn are kept by the hour, and a workout done in mTOR has no kcal
+  const steps = todayPhone('04-six-readings', 'Steps'), burn = todayPhone('04-six-readings', 'Burn');
+  assert.doesNotMatch(steps, /steps a minute|3,900 steps/);
+  assert.match(steps, /7 to 9 AM .* 4,450 steps/);
+  assert.doesNotMatch(burn, /380 kcal|12:00 to 1:10 PM/);
+  assert.match(burn, /12 to 2 PM .* 570 kcal/);
+  assert.match(burn, /A workout done in mTOR has no kcal of its own\./);
+  assert.match(todayDoc, /\*\*Not kept:\*\* the steps of one walk, and the kcal of a workout done in mTOR\./);
+});
+
+test('the live ATP card says how late it can be, and does not call an old number "Right now"', () => {
+  assert.match(todayPhone('05-atp', 'ATP'), /Right now 50 .* an hour late, or later\./);
+  const old = todayPhone('05-atp', 'When it is not fresh');
+  assert.doesNotMatch(old, /Right now|watch face/);
+  assert.match(old, /earlier today It was 60, Go, at 9:40 AM\./);
+  assert.match(old, /Nothing from today yet\. The last one was 60, on Mon, Jan 14/);
+  assert.match(old, /No live number yet\. It comes from your watch\. Open mTOR on the watch\./);
+  assert.match(todayDoc, /up to an hour late, or later/);
+  assert.doesNotMatch(todayDoc, /up to an hour old/);
+});
+
+test('the walk page says its easy minutes count nothing, and not that every minute was steady', () => {
+  const walk = todayPhone('08-workout', 'A walk');
+  assert.doesNotMatch(walk, /Every minute|Steady all the way/);
+  assert.match(walk, /Mostly steady: .* Most minutes were steady\. .* the easy ones count nothing\./);
+  assert.match(walk, /Easy, counts nothing 6 min/);
+});
+
+test('the Steps page does not say that steps add to Load', () => {
+  const steps = todayPhone('04-six-readings', 'Steps');
+  assert.doesNotMatch(steps, /They add to Load/);
+  assert.match(steps, /Steps are in none of the three scores\. A brisk walk can add to Load through heart rate\./);
+});
+
+test('the Load page’s shares and walk estimate follow the rule in scores.json', () => {
+  const { curveScale, curvePoints } = scoreRules().load;
+  const points = load => (Math.exp(load / curveScale) - 1) * curvePoints;
+  const load = p => Math.round(curveScale * Math.log(1 + p / curvePoints) * 10) / 10;
+  const share = v => Math.round(points(v) / points(12.6) * 100), push = share(9.8), walk = share(3.4);
+  const page = todayPhone('07-load', 'Load');
+  assert.match(page, new RegExp(`Push day, 70 minutes ${push}% Walk, 35 minutes ${walk}% The rest of the day ${100 - push - walk}%`));
+  assert.ok(push > 50 && push < 60);
+  assert.match(page, /Push day did just over half of the work\./);
+  const adds = (load(points(12.6) + points(3.4) * 30 / 35) - 12.6).toFixed(1); // 30 more minutes of the 35 minute walk
+  assert.ok(page.includes(`An easy 30 minute walk adds about ${adds} from here.`), adds);
+});
+
+test('the ATP page keeps the 7 night trend, today’s Load card and tonight’s bedtime, in the built order', () => {
+  const page = todayPhone('05-atp', 'ATP');
+  assert.match(page, /Heart rate variability over 7 nights: down\./);
+  assert.match(page, /Today Aim for Load 11\.5 to 14\.5 0 12\.6 so far 21 Push day brought 9\.8\./);
+  assert.match(page, /Tonight Asleep by 10:45 PM .* Today’s Load adds 6 minutes\./);
+  const at = ['This morning', 'Right now', 'Last 7 days', 'What made', 'Today Aim', 'Tonight'].map(words => page.indexOf(words));
+  assert.ok(at.every((place, i) => place > (at[i - 1] ?? -1)), String(at));
+});
+
+test('the ATP, Load and workout pages are drawn for a day without their number', () => {
+  const atpPage = todayPhone('12-no-score', 'ATP, no score');
+  assert.match(atpPage, /No ATP today: no sleep was recorded last night\. .* No live number today\./);
+  assert.doesNotMatch(atpPage, /What made|Aim for Load/);
+  const noAim = todayPhone('12-no-score', 'Load, no aim yet');
+  assert.match(noAim, /No aim yet The aim starts after 7 days of Load\./);
+  assert.doesNotMatch(noAim, /Aim 11\.5/);
+  assert.match(todayPhone('12-no-score', 'Load, no Load'), /No Load yet today\./);
+  assert.match(todayPhone('12-no-score', 'No heart rate'), /No heart rate for this walk\. .* Its effort score did\./);
+  assert.match(todayPhone('12-no-score', 'No Load'), /That is not zero\./);
+  assert.match(todayPhone('12-no-score', 'Not read yet'), /Done, 9 sets\. Not read yet\./);
+  // the aim comes from ATP, so a day with none has no aim on Today either
+  assert.doesNotMatch(todayPhone('09-no-reading', 'Today'), /aim/);
+});
+
+test('wrist temperature, VO2 max and weight have pages and words of their own', () => {
+  for (const title of ['Wrist temperature', 'VO2 max', 'Weight']) {
+    const page = todayPhone('11-three-more', title).split('Tue, Jan 15')[1]; // the screen, without its caption
+    assert.match(page, /Against your usual .* How it has moved .* What you can do/, title);
+    assert.doesNotMatch(page, /What moved it/, title);
+    assert.match(todayDoc, new RegExp(`\n\\| ${title} \\|`), title);
+  }
+  assert.match(todayPhone('11-three-more', 'VO2 max'), /It has no normal range\./);
+  assert.match(todayPhone('11-three-more', 'Weight'), /Weight chart On Progress/);
+  assert.doesNotMatch(todayDoc, /not drawn|still to write/);
+});
+
+test('the Sleep page holds no bedtime pattern against Sleep, and keeps the cut-off for a pattern', () => {
+  const why = todayPhone('06-sleep', 'Sleep').split('What moved it')[1].split('What you can do')[0];
+  assert.doesNotMatch(why, /Asleep before/);
+  assert.match(why, /It is part of the score, under On time\./);
+  const gaps = [...why.matchAll(/Sleep (\d+) (?:higher|lower)/g)].map(m => +m[1]);
+  assert.ok(gaps.length && gaps.every(gap => gap >= scoreRules().habits.leastGap), String(gaps));
+});
+
+// docs/today-pages.md, task 7: a page for each walk and workout in My day
+const rowOf = (app, name) => app.screen().match(new RegExp(`data-id="workout" data-w="([^"]+)" data-name="${name}"`))?.[1];
+const workoutBack = (app, reply) => app.context.window.fuelBodyWorkout(JSON.stringify(reply));
+// Opens the page of the row `name`, and answers it as the app would when `health` is its name in Health.
+async function openWorkout(app, day, name, health = name, more = {}) {
+  app.context.window.fuelBody(JSON.stringify(day));
+  await app.tap('cardOpen', { id: 'workout', w: rowOf(app, name), name });
+  if (health) workoutBack(app, bodyWorkout(day, health, more));
+  return words(app.screen());
+}
+// The made-up walk and lifting of the pictures, with the lifting done as the program's first day.
+async function twoWorkouts(more) {
+  const { app, k, phone } = await openBody();
+  addProgramTo(app);
+  trainedOn(app, k);
+  const day = bodyDay(k, more);
+  app.context.window.fuelBody(JSON.stringify(day));
+  return { app, k, phone, day, lift: firstDay(app), date: app.run(`niceDate('${k}')`) };
+}
+const onlyWalk = (k, walk = {}) => ({ workouts: [{ ...bodyDay(k).workouts[0], ...walk }] });
+
+test('a walk opens a page with its Load, its usual, its heart rate, what made it, the last three and what to do', async () => {
+  const { app, k, phone } = await openBody(), date = app.run(`niceDate('${k}')`), day = bodyDay(k);
+  const said = await openWorkout(app, day, 'Walk', 'Walking');
+  assert.deepEqual(phone.workouts.at(-1), [k, day.workouts[0].start, 'Walking'], 'the app is asked by the name in Health');
+  assert.ok(said.startsWith(`${date} Walk 3.4 Load 7:30 to 8:05 AM, 35 minutes 0.3 above your usual walk, 3.1. Heart rate Mostly steady: mean 100 bpm, top 111.`), said);
+  assert.match(said, /What made 3\.4 Steady minutes made all of it\. Easy ones count nothing\. Easy, counts nothing 6 min Steady, all of the Load 29 min Hard 0 min The last three /);
+  assert.match(said, /The last three About the same each time\. \w{3}, \w{3} \d+ 3\.1 Load \w{3}, \w{3} \d+ 2\.9 Load \w{3}, \w{3} \d+ 3\.3 Load/);
+  assert.match(said, /What you can do Nothing to change\. A walk with no hard minutes fits every day, also on Rest\.$/);
+  assert.match(app.screen(), /<svg role="img" aria-label="Heart rate from 7:30 to 8:05 AM\. Mean 100 bpm, top 111\. 6 minutes easy, 29 steady, 0 hard\."/);
+  assert.match(app.screen(), /<rect class="steady"[\s\S]*<rect class="hard"[\s\S]*<polyline/);
+  assert.doesNotMatch(said, /kcal|Train|undefined|NaN|null/);
+});
+
+test('a workout from another app shows its kcal, and one done in mTOR shows none and has a row to its sets', async () => {
+  const run = { name: 'Running', load: 9.2, start: bodyDay('2026-01-15').workouts[0].start };
+  const { app, k } = await openBody(), mine = bodyDay(k).workouts[0];
+  app.run(`(S.workouts['${k}']=[{name:'Running',min:35,kcal:310}])`);
+  const day = bodyDay(k, { workouts: [{ name: run.name, load: run.load, start: mine.start, end: mine.end }] });
+  const said = await openWorkout(app, day, 'Running');
+  assert.match(said, /Running 9\.2 Load 7:30 to 8:05 AM, 35 minutes, 310 kcal/);
+  assert.doesNotMatch(said, /Open the sets in Train/);
+
+  const two = await twoWorkouts();
+  two.app.run(`(S.workouts['${two.k}']=[{name:'Strength training',min:70,kcal:420}])`);
+  two.app.run(`S.log['${two.k}']={entries:[]}`);
+  const lifted = await openWorkout(two.app, two.day, two.lift, 'Strength training');
+  assert.ok(lifted.startsWith(`${two.date} ${two.lift} 11.2 Load 5:10 to 6:20 PM, 18 sets, 70 minutes 0.3 above your usual ${two.lift}, 10.9.`), lifted);
+  assert.match(lifted, /What made 11\.2 Heart rate gave 9\.6\. Lifting added the rest, because heart rate undercounts lifting\./);
+  assert.doesNotMatch(lifted, /Load came from/, 'every minute has a heart rate');
+  assert.match(lifted, /What you can do Food is what is left\. You have \d+ g of protein to go today\. Open the sets in Train/);
+  assert.doesNotMatch(lifted, /kcal/);
+  await two.app.tap('openWorkout', two.app.json(`(t=>({b:t.b,c:t.c,d:t.d}))(trainedDay('${two.k}',bodyDays['${two.k}'].workouts[1]))`));
+  assert.equal(two.app.run('ui.tab'), 'train');
+});
+
+test('the words match the minutes', async () => {
+  const { app, k } = await openBody(), day = bodyDay(k);
+  const said = async more => { const page = await openWorkout(app, day, 'Walk', 'Walking', more); await app.tap('cardClose'); return page; };
+  const minutes = (easy, steady, hard, more) => ({ easy, steady, hard, minutes: easy + steady + hard, covered: easy + steady + hard, ...more });
+  assert.match(await said(minutes(30, 5, 0)), /Mostly easy: mean.*Steady minutes made all of it\. Easy ones count nothing\./);
+  assert.match(await said(minutes(0, 35, 0)), /Mostly steady: mean.*Steady minutes made all of it\. Easy, counts nothing 0 min/);
+  assert.match(await said(minutes(0, 0, 35, { steadyPoints: 0, hardPoints: 60 })), /Mostly hard: mean.*Hard minutes made all of it\./);
+  assert.match(await said(minutes(0, 20, 15, { steadyPoints: 9, hardPoints: 25 })), /Mostly steady.*Hard minutes made most of it, though there were fewer of them\./);
+  assert.match(await said(minutes(13, 12, 10, { steadyPoints: 20, hardPoints: 14 })), /Part easy, part steady: mean.*Steady minutes made most of it\./);
+  const easy = await said(minutes(35, 0, 0));
+  assert.match(easy, /Mostly easy.*Every minute was easy, and easy minutes count nothing\./);
+  assert.doesNotMatch(easy, /all of the Load|fits every day.*hard minutes made/);
+  const hard = await said(minutes(5, 25, 5, { steadyPoints: 12, hardPoints: 8 }));
+  assert.doesNotMatch(hard, /A walk with no hard minutes/);
+  const part = await said({ ...minutes(4, 20, 0), minutes: 35, covered: 24 });
+  assert.match(part, /Easy, counts nothing 4 min Steady, all of the Load 20 min Hard 0 min No heart rate 11 min Load came from heart rate, which covered 24 of the 35 minutes\./);
+  assert.doesNotMatch(part, /A walk with no hard minutes/, 'not all of it was seen');
+});
+
+test('the usual, the last three and the day\'s Load say what they can, and repeat nothing above them', async () => {
+  const { app, k } = await openBody(), day = bodyDay(k);
+  const said = async (more, d = day) => { const page = await openWorkout(app, d, 'Walk', 'Walking', more); await app.tap('cardClose'); return page; };
+  assert.match(await said({ usual: 3.4 }), /The same as your usual walk, 3\.4\./);
+  assert.match(await said({ usual: 4 }), /0\.6 under your usual walk, 4\.0\./);
+  assert.match(await said({ usual: undefined, usualCount: 1 }), /A usual walk takes 3 earlier ones in 30 days\. 1 is in\./);
+  assert.match(await said({ last: [] }), /Before this one No earlier walk with a Load in the last 90 days\./);
+  const at = (...loads) => ({ last: loads.map((load, i) => ({ k: day.k, load })) });
+  assert.match(await said(at(3)), /The one before Only one earlier walk in the last 90 days\./);
+  assert.match(await said(at(6, 3)), /The last two The later one was higher\./);
+  assert.match(await said(at(3, 6)), /The last two The later one was lower\./);
+  assert.match(await said(at(6, 4, 2)), /Rising each time\./);
+  assert.match(await said(at(2, 4, 6)), /Falling each time\./);
+  assert.match(await said(at(3, 6, 2)), /They differ from time to time\./);
+  const alone = bodyDay(k, { ...onlyWalk(k), load: 3.4 });
+  assert.doesNotMatch(await said({}, alone), /Today’s Load is/, 'the day’s Load is the number at the top');
+});
+
+test('a workout with no heart rate takes its Load from the effort score and says so, with no line', async () => {
+  const { app, k } = await openBody(), day = bodyDay(k, onlyWalk(k));
+  const bare = { covered: 0, beats: undefined, mean: undefined, top: undefined, easy: 0, steady: 0, hard: 0, heartLoad: undefined, effort: 4, estimated: false };
+  const said = await openWorkout(app, day, 'Walk', 'Walking', bare);
+  assert.match(said, /Heart rate No heart rate for this walk\. The watch may have been off\. What made 3\.4 Its effort score did\. 4 of 10, for all 35 minutes\./);
+  assert.match(said, /Nothing to change\. Wear your watch on the walk, so heart rate can set its Load\./);
+  assert.doesNotMatch(app.screen(), /hrchart|class="wbar"/);
+  await app.tap('cardClose');
+  assert.match(await openWorkout(app, day, 'Walk', 'Walking', { ...bare, estimated: true }), /Apple’s estimate, 4 of 10/);
+  await app.tap('cardClose');
+  const thin = await openWorkout(app, day, 'Walk', 'Walking', { effort: 4, covered: 9, beats: [90], easy: 0, steady: 9, hard: 0 });
+  assert.match(thin, /Too little heart rate to draw\. It covers 9 of the 35 minutes\. The watch may have been off\./);
+  assert.doesNotMatch(app.screen(), /hrchart/);
+});
+
+test('with no heart rate and no effort score there is no Load, which is not zero', async () => {
+  const { app, k } = await openBody(), day = bodyDay(k, onlyWalk(k, { load: undefined }));
+  const bare = { load: undefined, covered: 0, beats: undefined, mean: undefined, top: undefined, easy: 0, steady: 0, hard: 0, heartLoad: undefined };
+  const said = await openWorkout(app, day, 'Walk', 'Walking', bare);
+  assert.match(said, /Walk –– Load 7:30 to 8:05 AM, 35 minutes No Load for this walk\. That is not zero\. Heart rate No heart rate and no effort score\. So there is nothing to work its Load out from\. What you can do Give it an effort score\. Set one in Apple’s Fitness app\. mTOR then gives the walk a Load\.$/);
+  assert.doesNotMatch(said, /What made|The last|\b0 Load/);
+});
+
+test('a lift with no heart rate still has its lifting, and one with no length says why it has no Load', async () => {
+  const two = await twoWorkouts();
+  const bare = { covered: 0, beats: undefined, mean: undefined, top: undefined, easy: 0, steady: 0, hard: 0, heartLoad: undefined };
+  const said = await openWorkout(two.app, two.day, two.lift, 'Strength training', bare);
+  assert.match(said, /Heart rate No heart rate for this workout\..*What made 11\.2 Lifting made it: there is no heart rate to add\. Load came from lifting time alone, 1\.5 points a minute\./);
+  await two.app.tap('cardClose');
+  const long = bodyDay(two.k, { workouts: bodyDay(two.k).workouts.map(({ load, ...w }) => w) });
+  assert.match(await openWorkout(two.app, long, two.lift, 'Strength training', { ...bare, load: undefined }),
+    /Its length cannot be trusted either, so there is nothing to work its Load out from\./);
+});
+
+test('a workout done in mTOR and not read yet shows its sets, "Not read yet" and the row to Train', async () => {
+  const { app, k, phone } = await openBody();
+  addProgramTo(app);
+  trainedOn(app, k);
+  app.run(`{const b=S.training.blocks['made-up-a'];for(const q of b.sets)q.date='${k}'}`);
+  const day = bodyDay(k, { ...onlyWalk(k), load: 3.4 });
+  app.context.window.fuelBody(JSON.stringify(day));
+  const lift = firstDay(app), asked = phone.workouts.length;
+  await app.tap('cardOpen', { id: 'workout', w: 'done', name: lift });
+  const sets = app.run(`todayWorkout('${k}').ticked`);
+  assert.equal(words(app.screen()), `${app.run(`niceDate('${k}')`)} ${lift} –– Load Done, ${sets} sets. Not read yet. Its time and Load show once mTOR reads it from Apple Health. What you can do See what you lifted. Open the sets in Train`);
+  assert.equal(phone.workouts.length, asked, 'there is nothing to ask of it');
+  // it has come in since
+  app.context.window.fuelBody(JSON.stringify(bodyDay(k)));
+  assert.match(words(app.screen()), /11\.2 Load 5:10 to 6:20 PM.*Reading this workout…/);
+  assert.deepEqual(phone.workouts.at(-1), [k, bodyDay(k).workouts[1].start, 'Strength training']);
+  workoutBack(app, bodyWorkout(bodyDay(k), 'Strength training'));
+  assert.match(words(app.screen()), /What made 11\.2/);
+});
+
+test('a workout known only from its ticks is not read yet until Apple Health is read after its end', async () => {
+  const two = await twoWorkouts(), { app, k, lift, phone } = two;
+  const walk = bodyDay(k).workouts[0], health = bodyDay(k).workouts[1];
+  const ticked = { name: 'Sets in mTOR', start: health.start, end: health.end, load: 4.1, sets: 18, fuel: true };
+  const day = bodyDay(k, { workouts: [walk, ticked] });
+  const bare = { beats: undefined, covered: 0, easy: 0, steady: 0, hard: 0, mean: undefined, top: undefined, heartLoad: undefined, lifting: 70 };
+  let at = ticked.end - 6e5;
+  phone.last = () => ({ at });
+  app.run('S.healthRead=null');
+  const notRead = `${two.date} ${lift} –– Load Done, 18 sets. Not read yet. Its time and Load show once mTOR reads it from Apple Health. What you can do See what you lifted. Open the sets in Train`;
+  assert.equal(await openWorkout(app, day, lift, null), notRead);
+  workoutBack(app, bodyWorkout(day, 'Sets in mTOR', bare));
+  assert.equal(words(app.screen()), notRead);
+  // some heart rate is in: it shows as it is
+  workoutBack(app, bodyWorkout(day, 'Sets in mTOR'));
+  assert.match(words(app.screen()), /4\.1 Load .*Heart rate/);
+  // read after its end, and Health had none
+  workoutBack(app, bodyWorkout(day, 'Sets in mTOR', bare));
+  at = ticked.end + 6e4;
+  app.run('render()');
+  assert.match(words(app.screen()), /4\.1 Load .*No heart rate for this workout\. The watch may have been off\./);
+
+  // Health's own replaces it while the page is open, also after an answer that failed
+  app.context.window.fuelBody(JSON.stringify({ ok: false, k }));
+  const real = { ...health, start: health.start - 3e5 };
+  app.context.window.fuelBody(JSON.stringify(bodyDay(k, { workouts: [walk, real] })));
+  assert.deepEqual(phone.workouts.at(-1), [k, real.start, 'Strength training']);
+  assert.match(words(app.screen()), /11\.2 Load .*Reading this workout…/);
+  workoutBack(app, bodyWorkout(bodyDay(k, { workouts: [walk, real] }), 'Strength training'));
+  assert.match(words(app.screen()), /What made 11\.2/);
+  // one with no shared minute is found by its program day; a walk that is gone moves nowhere
+  const later = { ...health, start: health.end + 6e5, end: health.end + 42e5 };
+  app.context.window.fuelBody(JSON.stringify(bodyDay(k, { workouts: [walk, later] })));
+  assert.deepEqual(phone.workouts.at(-1), [k, later.start, 'Strength training']);
+  await app.tap('cardClose');
+  await openWorkout(app, bodyDay(k), 'Walk', 'Walking');
+  app.context.window.fuelBody(JSON.stringify(bodyDay(k, { workouts: [health] })));
+  assert.match(words(app.screen()), /no longer in Apple Health/);
+});
+
+test('an easy walk with a gap says its minutes with a heart rate were easy', async () => {
+  const { app, k } = await openBody();
+  const said = await openWorkout(app, bodyDay(k), 'Walk', 'Walking', { minutes: 35, covered: 20, easy: 20, steady: 0, hard: 0 });
+  assert.match(said, /Every minute with a heart rate was easy, and easy minutes count nothing\./);
+});
+
+test('sets with no workout around them have no time and no Load', async () => {
+  const two = await twoWorkouts();
+  const day = bodyDay(two.k, { workouts: [{ name: 'Strength training', sets: 18, fuel: true }] });
+  two.app.context.window.fuelBody(JSON.stringify(day));
+  const asked = two.phone.workouts.length;
+  await two.app.tap('cardOpen', { id: 'workout', w: '#0', name: two.lift });
+  assert.equal(words(two.app.screen()), `${two.date} ${two.lift} –– Load 18 sets No workout was recorded around them, so there is no time and no Load. What you can do See what you lifted. Open the sets in Train`);
+  assert.equal(two.phone.workouts.length, asked);
+});
+
+test('a workout\'s page says when it is still reading, updating or could not be worked out', async () => {
+  const { app, k, phone } = await openBody(), day = bodyDay(k), start = day.workouts[0].start;
+  assert.match(await openWorkout(app, day, 'Walk', null), /3\.4 Load 7:30 to 8:05 AM, 35 minutes Reading this workout…$/);
+  workoutBack(app, { ok: true, k, start, name: 'Walking', updating: true });
+  assert.match(words(app.screen()), /Updating your readings after the update\. Keep mTOR open\.$/);
+  workoutBack(app, { ok: false, k, start, name: 'Walking' });
+  assert.match(words(app.screen()), /This workout could not be worked out\. Unlock the phone, then tap Try again\./);
+  const asked = phone.workouts.length;
+  await app.tap('workoutAsk');
+  assert.equal(phone.workouts.length, asked + 1);
+  assert.match(words(app.screen()), /Reading this workout…/);
+  // an answer for another workout draws nothing here
+  workoutBack(app, bodyWorkout(day, 'Strength training'));
+  assert.match(words(app.screen()), /Reading this workout…/);
+  // nor one that is not an answer
+  workoutBack(app, { ok: true, k: 'no day' });
+  app.context.window.fuelBodyWorkout('{');
+  assert.match(words(app.screen()), /Reading this workout…/);
+  // the workout was deleted in Health
+  app.context.window.fuelBody(JSON.stringify(bodyDay(k, { workouts: [] })));
+  assert.match(words(app.screen()), /Walk This workout is no longer in Apple Health\./);
+});
+
+// Moves the clock to the morning after day `k`, and opens the app again as the phone does.
+function nextMorning(app, k) {
+  setClock(app, app.run(`addDays('${k}',1)`) + 'T07:00:00');
+  app.fire('visibilitychange');
+  return app.run('today()');
+}
+
+test('a workout\'s page left open over midnight closes to Today, and never says the workout is gone', async () => {
+  for (const read of [true, false]) {
+    const { app, k, day, lift } = await twoWorkouts(read ? undefined : onlyWalk('2030-01-01'));
+    if (read) await openWorkout(app, day, 'Walk', 'Walking');
+    else await app.tap('cardOpen', { id: 'workout', w: 'done', name: lift });
+    const next = nextMorning(app, k);
+    for (const answered of [false, true]) {
+      if (answered) app.context.window.fuelBody(JSON.stringify(emptyDay(next)));
+      assert.match(app.screen(), /<h1>Today<\/h1>/, `read ${read}, answered ${answered}`);
+      assert.doesNotMatch(words(app.screen()), /no longer in Apple Health|no ticked sets/);
+    }
+  }
+});
+
+test('a workout\'s page of a day chosen by hand stays open over midnight', async () => {
+  const { app, k } = await openBody();
+  await app.tap('bodyStep', { n: '-1' });
+  const before = app.run('bodyKey()'), said = await openWorkout(app, bodyDay(before), 'Walk', 'Walking');
+  nextMorning(app, k);
+  assert.equal(words(app.screen()), said);
+});
+
+test('the back button of a workout\'s page returns to the row it was opened from', async () => {
+  const two = await twoWorkouts(), { app, k, day } = two;
+  app.run(`window.scrollY=640;window.scrollTo=(x,y)=>{window.went=y}`);
+  for (const [name, health] of [['Walk', 'Walking'], [two.lift, 'Strength training']]) {
+    const before = app.screen();
+    app.run(`window.went=undefined`);
+    await openWorkout(app, day, name, health);
+    assert.match(app.screen(), /data-a="cardClose" data-back aria-label="Back to Today"/);
+    await app.tap('cardClose');
+    assert.equal(app.run('window.went'), 640, name);
+    assert.equal(app.run('bodyKey()'), k);
+    assert.equal(rowOf(app, name), before.match(new RegExp(`data-w="([^"]+)" data-name="${name}"`))[1]);
+  }
+});
+
+test('a planned workout not done yet still opens Train', async () => {
+  const { app, k } = await openBody();
+  addProgramTo(app);
+  app.context.window.fuelBody(JSON.stringify(bodyDay(k, onlyWalk(k))));
+  assert.match(app.screen(), /data-a="openWorkout"[^>]*>[\s\S]*?Not done yet/);
+});

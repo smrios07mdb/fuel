@@ -1,0 +1,351 @@
+// What the page's tests share (test/*.test.mjs). It runs the real scripts of the page (index.html and page/) in Node, with a
+// stand-in for the parts of the browser it touches. No dependencies. Run all the tests: node --test test/*.test.mjs
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+import { onePage, scriptsOf } from './one-page.mjs';
+import { bodyDay } from './browser/made-up-body.mjs';
+
+export const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
+export const html = onePage(read('index.html'), read); // the page with its styles and scripts in it
+const scripts = scriptsOf(read('index.html'), read).map(({ file, code }) => new vm.Script(code, { filename: file }));
+const markup = html.replace(/<script>[\s\S]*?<\/script>/g, '');
+export const flush = () => new Promise(done => setImmediate(done));
+
+export function memoryStorage() {
+  const m = new Map();
+  return {
+    getItem: k => (m.has(k) ? m.get(k) : null),
+    setItem: (k, v) => m.set(k, String(v)),
+    removeItem: k => m.delete(k),
+  };
+}
+
+// Enough of IndexedDB for the safety copy and the kept originals. Tests that leave it out run a phone without one.
+export function memoryDb() {
+  const dbs = new Map();
+  return {
+    dbs,
+    open(name) {
+      const rq = {};
+      queueMicrotask(() => {
+        const fresh = !dbs.has(name), stores = dbs.get(name) || new Map();
+        dbs.set(name, stores);
+        rq.result = {
+          createObjectStore: store => stores.set(store, new Map()),
+          close() {},
+          transaction(store) {
+            const all = stores.get(store), tx = {};
+            tx.objectStore = () => ({
+              getAll: () => ({ result: [...all.values()] }),
+              put: v => { all.set(v.k, v); },
+              delete: k => { all.delete(k); },
+            });
+            setImmediate(() => tx.oncomplete());
+            return tx;
+          },
+        };
+        if (fresh) rq.onupgradeneeded();
+        rq.onsuccess();
+      });
+      return rq;
+    },
+  };
+}
+
+// Opens the app. Passing the same storage again is a reload on the same phone. Give fuelFiles for the iPhone app,
+// where the data is in files on the phone, fuelWatch, where the watch's entries wait, and fuelHealth, which reads Apple Health,
+// and fuelCloud, which keeps the daily copy in iCloud Drive.
+export function openApp(localStorage = memoryStorage(), indexedDB = undefined, fuelFiles = undefined, fuelWatch = undefined, fuelHealth = undefined, fuelCloud = undefined) {
+  const listeners = {}, elements = new Map(), app = { localStorage, clipboard: '', shared: null, reading: null };
+  const element = () => {
+    const classes = new Set();
+    return {
+      innerHTML: '', textContent: '', value: '', style: {}, dataset: {},
+      classList: {
+        add: c => classes.add(c), remove: c => classes.delete(c), contains: c => classes.has(c),
+        toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)),
+      },
+      setAttribute() {}, addEventListener() {}, focus() {}, select() {}, click() {}, scrollIntoView() {},
+      querySelector: () => element(), // a chart looks up its own drawing
+      appendChild() {}, remove() {}, // a download adds its link to the page and takes it off again
+    };
+  };
+  // An #id is found only if the page or something the app rendered declares it, as in a browser.
+  const shows = text => [markup, ...[...elements.values()].map(e => e.innerHTML)].some(s => s.includes(text));
+  const find = sel => {
+    const id = sel.startsWith('#') && sel.slice(1);
+    if (id && !shows(`id="${id}"`)) return null;
+    if (!elements.has(sel)) elements.set(sel, element());
+    return elements.get(sel);
+  };
+  const context = vm.createContext({
+    localStorage, Blob, File, TextDecoder, URL: { createObjectURL: () => 'blob:made-up' },
+    ...(indexedDB && { indexedDB, IDBKeyRange: { bound: () => null } }),
+    document: {
+      hidden: false, body: element(), querySelector: find, querySelectorAll: () => [], createElement: element,
+      addEventListener: (type, fn) => (listeners[type] ||= []).push(fn),
+    },
+    window: { scrollTo() {}, ...(fuelFiles && { fuelFiles }), ...(fuelWatch && { fuelWatch }), ...(fuelHealth && { fuelHealth }), ...(fuelCloud && { fuelCloud }) },
+    location: { protocol: 'file:' },
+    navigator: {
+      clipboard: { readText: async () => app.clipboard },
+      canShare: () => true,
+      share: async ({ files }) => { app.shared = files[0]; },
+    },
+    FileReader: class {
+      readAsText(file) { app.reading = file.text().then(text => { this.result = text; return this.onload(); }); }
+    },
+    setTimeout: () => 0, clearTimeout() {}, // toasts and delayed snapshots are not under test
+    setInterval: () => 0, // the midnight check is tested in the browser
+  });
+  for (const script of scripts) script.runInContext(context); // one by one, as in a browser
+
+  app.context = context;
+  app.run = code => vm.runInContext(code, context);
+  app.json = code => JSON.parse(app.run(`JSON.stringify(${code})`));
+  app.screen = () => find('#app').innerHTML;
+  app.sheet = () => find('#sheet').innerHTML;
+  app.bar = () => find('#bar').innerHTML;
+  app.fire = (type, target) => listeners[type].forEach(fn => fn({ target }));
+  app.tap = async (action, data = {}) => {
+    assert.ok(shows(`data-a="${action}"`), `no "${action}" button on screen`);
+    const el = { dataset: { a: action, ...data } };
+    app.fire('click', { closest: () => el });
+    await flush();
+  };
+  return app;
+}
+
+// The plus sheet has Paste a meal and Copy last day. On a day before today they are on Foods.
+export async function fromPlus(app, action) {
+  if (!app.screen().includes(`data-a="${action}"`)) await app.run('A.navAdd()');
+  await app.tap(action);
+}
+export async function logByPaste(app, lines) {
+  app.clipboard = lines;
+  await fromPlus(app, 'paste');
+  await app.tap('plOk');
+}
+
+export const text = (app, sel) => app.run(`document.querySelector('${sel}').innerHTML`);
+export const replaceOff = app => /data-a="repOk" disabled/.test(text(app, '#repfoot'));
+
+// Taps the button that replaces the data. There is no IndexedDB here, so a phone with data of its own backs up first.
+export async function replace(app) {
+  if (replaceOff(app)) await app.tap('export');
+  await app.tap('repOk');
+}
+// Picks a file on Import. Nothing is replaced until the sheet's button is tapped.
+export async function pickFile(app, contents) {
+  app.fire('change', { id: 'imp', files: [new File([contents], 'fuel-backup.json')], dataset: {} });
+  await app.reading;
+  await flush();
+}
+export async function importFile(app, contents) {
+  await pickFile(app, contents);
+  await replace(app);
+}
+
+// An entry is on Foods, inside its meal.
+export const openMealOf = (app, id) => app.run(`ui.tab='foods';ui.fv='today';ui.meal=entries(ui.date).find(e=>e.id===${JSON.stringify(id)}).slot;render()`);
+export async function editEntry(app, id) {
+  openMealOf(app, id);
+  await app.tap('editEntry', { id });
+}
+
+export const todayTotals = app => app.json('sum(entries(today()))');
+export const rounded = t => Object.fromEntries(Object.entries(t).map(([k, v]) => [k, Math.round(v * 10) / 10]));
+
+export const LINES = [
+  'Breakfast | Egg, whole | 100 g | 2 eggs', // saved ingredient: macros come from the library
+  'Dinner | Chicken rice bbq | 400 g | kcal=547 p=73 c=28 f=13.5', // new food with its own macros
+].join('\n');
+export const LINES_TOTAL = { kcal: 690, p: 85.6, c: 28.7, f: 23 };
+
+export const fill = (app, values) => { for (const [sel, v] of Object.entries(values)) app.run(`document.querySelector('${sel}').value = ${JSON.stringify(v)}`); };
+
+export const fillUp = storage => { // every write fails until the returned function is called
+  const real = storage.setItem;
+  storage.setItem = () => { throw new Error('full'); };
+  return () => { storage.setItem = real; };
+};
+
+export const DAMAGED = '{"v":1,"foods":[{"name":"Made up';
+
+export const settle = async () => { for (let i = 0; i < 8; i++) await flush(); };
+
+export const putSnap = (app, k, t, data = '{}') => app.run(`snapPut(${JSON.stringify({ k, t, why: '', days: 1, data })})`);
+
+// A damaged phone that has a snapshot of one logged lunch from before the damage.
+export async function damagedWithSnapshot() {
+  const db = memoryDb(), storage = memoryStorage(), before = openApp();
+  await logByPaste(before, LINES);
+  storage.setItem('fuel.v1', DAMAGED);
+  const app = openApp(storage, db);
+  await putSnap(app, 'auto-2020-01-01', 1, JSON.stringify(before.json('S')));
+  return { app, db, storage };
+}
+
+export async function usedPhone() {
+  const app = openApp();
+  await logByPaste(app, LINES);
+  app.clipboard = '2020-01-02 active=612 resting=1890 weight=180 lb fat=20';
+  await fromPlus(app, 'paste');
+  return app;
+}
+
+// Training: two made-up programs. Slot 1 of day 1 holds a different exercise in each.
+export const PROGRAM_A = read('test/browser/made-up-program.json'), PROGRAM_B = read('test/browser/made-up-program-2.json');
+
+export async function loadProgram(app, contents) {
+  app.fire('change', { id: 'progfile', files: [new File([contents], 'program.json')], dataset: {} });
+  await app.reading;
+  await flush();
+}
+export const training = app => app.json('S.training || null');
+export const aSet = (block, exercise, name) => ({ block, cycle: 0, day: 0, slot: 0, set: 0, exercise, name, weight: 20, reps: 9, done: true, date: '2020-01-02', at: 1 });
+export const logSets = app => app.run(`S.training.blocks['made-up-a'].sets.push(${JSON.stringify(aSet('made-up-a', 'wobble-press', 'Wobble press'))});
+  S.training.blocks['made-up-b'].sets.push(${JSON.stringify(aSet('made-up-b', 'stair-hop', 'Stair hop'))}); save()`);
+
+export async function withTwoBlocks() {
+  const app = openApp();
+  await loadProgram(app, PROGRAM_A);
+  await loadProgram(app, PROGRAM_B);
+  logSets(app);
+  return app;
+}
+export async function eraseAll(app) {
+  await app.tap('tab', { t: 'settings' });
+  await app.tap('sp', { p: 'backup' });
+  await app.tap('reset');
+  await flush();
+}
+
+// The clock of one opened app, set by the test. `at` is local time.
+export function setClock(app, at) {
+  app.run(`(() => { const Real = globalThis.RealDate || (globalThis.RealDate = Date), now = new Real('${at}').getTime();
+    globalThis.Date = class extends Real { constructor(...a) { if (a.length) super(...a); else super(now); } static now() { return now; } }; })()`);
+}
+export const onTrain = async app => { await app.tap('tab', { t: 'train' }); return app.screen(); };
+// Train: the line under the day's name, and the set to do now in the open exercise.
+export const shown = html => html.replace(/<svg[\s\S]*?<\/svg>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(); // the words on screen
+export const under = screen => screen.match(/id="trsub">(.*?)<\/p>/)[1];
+
+// Behind the three dots: of an exercise, and of the day.
+export async function onExercise(app, s, action, data = {}) {
+  if (!app.screen().includes(`data-a="trSheet" data-s="${s}"`)) await app.tap('trOpenEx', { s });
+  await app.tap('trSheet', { s });
+  if (action === 'trMove') await app.tap('trPanel', { p: 'move' });
+  await app.tap(action, { s, ...data });
+}
+
+export const freshBlockA = app => app.run(`S.training.blocks['made-up-a'].sets = []; S.training.blocks['made-up-b'].sets = []; save()`);
+export const block = (app, id) => app.json(`S.training.blocks['${id}']`);
+
+export const lookColours = () => Object.fromEntries(
+  [...read('docs/look.md').matchAll(/^\| ([a-z ]+) \| (#[0-9A-F]{6}) \|/gm)].map(m => [m[1], m[2]]));
+
+// docs/look-culture-screens.md: the rest of the screens, and the script that drew their pictures.
+export const screensPage = read('docs/look-culture-screens.md');
+export const pictureWords = page => page.replace(/<(style|svg)[\s\S]*?<\/\1>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+
+/* ---------- the watch (docs/watch-sync.md) ---------- */
+// The iPhone app gives the page window.fuelWatch: the inbox of entries from the watch, and where the pack goes.
+// This stand-in keeps an entry until the page says its id is in. All entries here are made up.
+export function phoneInbox() {
+  const phone = {
+    inbox: [], packs: [], told: [], stopped: false,
+    deliver(...entries) { this.inbox.push(...entries.map(e => typeof e === 'string' ? e : JSON.stringify(e))); },
+    waiting() { return [...this.inbox]; },
+    added(ids) {
+      if (this.stopped) return; // the app was stopped before it could drop them or tell the watch
+      this.told.push(...ids);
+      this.inbox = this.inbox.filter(text => !ids.includes(JSON.parse(text).id));
+    },
+    pack(text) { if (!this.stopped) this.packs.push(JSON.parse(text)); },
+    lastPack() { return this.packs.at(-1); },
+  };
+  return phone;
+}
+
+export const watchApp = (phone, storage = memoryStorage()) => openApp(storage, undefined, undefined, phone);
+export const arrive = (app, phone, ...entries) => { phone.deliver(...entries); app.run('window.fuelArrived()'); };
+export const tapTime = (day, time) => new Date(day + 'T' + time).getTime();
+export const entryOf = (id, day, time, kind, rest) => ({ format: 'fuel-entry', version: 1, id, at: tapTime(day, time), day, kind, ...rest });
+export const meal = (id, day, time = '12:00', kcal = 400) => entryOf(id, day, time, 'meal',
+  { slot: 'Lunch', items: [{ foodId: 'madeup1', name: 'Test stew', g: 300, kcal, p: 30, c: 40, f: 12 }] });
+export const KEY = { block: 'made-up-a', cycle: 0, day: 0, slot: 0, set: 0, exercise: 'wobble-press' };
+export const setEntry = (id, day, time, key = {}, weight = 11.34, reps = 9) =>
+  entryOf(id, day, time, 'set', { key: { ...KEY, ...key }, name: 'Wobble press', weight, reps });
+
+export async function watchWithProgram(phone = phoneInbox(), storage = memoryStorage()) {
+  const app = watchApp(phone, storage);
+  await loadProgram(app, PROGRAM_A);
+  return app;
+}
+
+export const slotHolds = app => app.run("exIn(blocks()['made-up-a'],'0|0|0',slotAt(blocks()['made-up-a'].program,'0|0|0'))");
+export const swapped = (id, set = 0, time = '18:00') => setEntry(id, '2020-03-02', time, { exercise: 'alt:mop-twirl', set });
+export const healthApp = (phone, storage = memoryStorage(), db = memoryDb(), watch = undefined) => openApp(storage, db, undefined, watch, phone);
+export async function answer(app, days = [], workouts = [], ok = true) {
+  const done = app.context.window.fuelHealthRead(JSON.stringify({ ok, days, workouts }));
+  for (let i = 0; i < 8; i++) await flush(); // the safety copy before a first read takes a few turns
+  await done;
+}
+export async function readHealthNow(app, days, workouts) {
+  app.run('A.healthRead()');
+  await answer(app, days, workouts);
+}
+
+// Writing to Apple Health. The phone notes what the page says Health should hold. apple/FuelCore compares that with
+// what it wrote, so each record is written once: its tests run a list this page makes, the last test here. Made up.
+export const writePhone = () => {
+  const phone = { asked: [], writes: [], read: since => phone.asked.push(since), write: what => phone.writes.push(JSON.parse(JSON.stringify(what))) };
+  return phone;
+};
+export async function connected(phone = writePhone(), storage = memoryStorage(), watch = undefined) {
+  const app = healthApp(phone, storage, memoryDb(), watch);
+  await readHealthNow(app, [], []);
+  return app;
+}
+
+// Today in the iPhone app. The app works the day out and the page draws it; the test is the app. Made up.
+export const bodyPhone = () => {
+  const phone = { asked: [], spans: [], readings: [], moves: [], loads: [], workouts: [], sleeps: [], read() {}, write() {}, scores() {}, body: k => phone.asked.push(k), bodyWeek: s => phone.spans.push(s),
+    bodyReading: (id, k) => phone.readings.push(id + ' ' + k), bodyMoved: (id, k) => phone.moves.push(id + ' ' + k), bodyLoad: k => phone.loads.push(k), bodyWorkout: (k, start, name) => phone.workouts.push([k, start, name]),
+    bodySleep: k => phone.sleeps.push(k) };
+  return phone;
+};
+export const bodyStorage = () => {
+  const storage = memoryStorage();
+  storage.setItem('fuel.health', '1');
+  return storage;
+};
+// The app's clock at `hour`, so that the evening does not depend on when the test runs.
+export const atHour = (app, hour) => { app.run(`Date.prototype.getHours=function(){return ${hour}}`); return app; };
+export const made = (storage = bodyStorage(), phone = bodyPhone(), watch = undefined) => ({ phone, app: openApp(storage, undefined, undefined, watch, phone) });
+export async function openBody(day = bodyDay, storage = bodyStorage(), hour = 12) {
+  const { app, phone } = made(storage);
+  atHour(app, hour);
+  phone.asked.length = 0; // the ask made as the app opened
+  await app.tap('tab', { t: 'today' });
+  const k = app.run('today()');
+  app.context.window.fuelBody(JSON.stringify(day(k)));
+  return { app, phone, k };
+}
+export const words = html => html.replace(/<svg[\s\S]*?<\/svg>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+const PROGRAM = read('test/browser/made-up-program.json');
+export const addProgramTo = app => app.run(`addProgram(readProgram(${JSON.stringify(PROGRAM)}));render()`);
+export const firstDay = app => app.run("trDay(S.training.blocks['made-up-a'],0,0).name");
+// Ticks every set of the program's first day on day k.
+export const trainedOn = (app, k) => app.run(`{const b=S.training.blocks['made-up-a'];
+  for(const q of trSlots(b,0,0))for(let i=0;i<q.need;i++)b.sets.push({block:'made-up-a',cycle:0,day:0,slot:q.s,set:i,exercise:q.id,name:q.ex.name,weight:20,reps:9,done:true,date:'${k}'});render()}`);
+
+// ---------- warm-up sets with their own weight and reps ----------
+export const warmEntry = (id, day, time, rest = {}, warmup = 0, exercise = 'wobble-press') => ({ ...entryOf(id, day, time, 'warmup',
+  { key: { block: 'made-up-a', cycle: 0, day: 0, slot: 0, exercise, warmup }, done: true, ...rest }), version: 2 });
+export const typeWarm = (app, i, field, value) => app.fire('input', { id: '', value, dataset: { ww: field, s: '0', i: String(i) } });
+export const LB = n => Math.round(n * 0.45359237 * 1000) / 1000;
+// the warm-ups of the first exercise as the watch gets them, in lb
+export const warmPack = (app, day = 0) => app.json(`makePack().program.days[${day}].exercises[0].warmups.map(w=>[w.weight==null?null:r2(w.weight/KG_PER_LB),w.reps,w.done])`);
