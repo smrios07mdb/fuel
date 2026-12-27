@@ -2611,3 +2611,28 @@ test('saves replayed in random orders lose no set, double none and leave the day
     assert.deepEqual(phone.inbox, [], `seed ${seed}`);
   }
 });
+
+test('a date more than 11 months before today is written with its year, a newer one without', () => {
+  const app = openApp();
+  setClock(app, '2030-11-20T12:00:00');
+  const short = k => app.run(`shortDate('${k}')`), long = k => app.run(`niceDate('${k}')`);
+  assert.equal(short('2030-01-20'), 'Jan 20', '10 months old');
+  assert.equal(long('2030-01-20'), 'Sun, Jan 20');
+  assert.equal(short('2029-11-20'), 'Nov 20, 2029', '12 months old');
+  assert.equal(long('2029-11-20'), 'Tue, Nov 20, 2029');
+  assert.equal(short('2029-12-20'), 'Dec 20', 'exactly 11 months old, in the year before');
+  assert.equal(short('2029-12-19'), 'Dec 19, 2029', 'a day more than 11 months');
+});
+
+test('the age of a date is counted across January 1, not by the year it is in', () => {
+  const app = openApp();
+  setClock(app, '2030-01-15T12:00:00');
+  const short = k => app.run(`shortDate('${k}')`);
+  assert.equal(short('2029-12-31'), 'Dec 31', 'last year, two weeks old');
+  assert.equal(short('2029-03-15'), 'Mar 15', '10 months old, last year');
+  assert.equal(short('2029-01-15'), 'Jan 15, 2029', '12 months old');
+  assert.equal(short('2030-01-01'), 'Jan 1');
+  setClock(app, '2030-01-31T12:00:00'); // February has no 31st: 11 months before is its last day
+  assert.equal(short('2029-02-28'), 'Feb 28');
+  assert.equal(short('2029-02-27'), 'Feb 27, 2029');
+});

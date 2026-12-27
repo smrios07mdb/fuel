@@ -3,8 +3,9 @@
    programs, old data, replace and erase. */
 
 /* ---------- snapshots ---------- */
-/* snapshots: rolling copies in IndexedDB, one per day plus one before each erase, import or restore */
-const SNAP_AUTO=7,SNAP_PRE=3;
+/* snapshots: rolling copies in IndexedDB, one per day plus one before each erase, import or restore. The one before a first
+   read of Apple Health, which also follows an import, is counted apart, so it never pushes out a copy of your own data */
+const SNAP_AUTO=7,SNAP_PRE=3,SNAP_HEALTH=3,HEALTH_COPY='before Apple Health';
 const hasData=()=>Object.keys(S.log).some(k=>entries(k).length)||Object.keys(S.weights).length>0||Object.keys(S.health).length>0||Object.keys(S.body).length>0||Object.keys(S.workouts).length>0||Object.keys(blocks()).length>0;
 function idb(mode,fn,name='fuel',store='snaps'){
   return new Promise((res,rej)=>{
@@ -23,18 +24,23 @@ const autoBefore=(sn,day)=>sn.find(x=>x.k.startsWith('auto-')&&x.k.slice(5)<=day
 let held=''; // a safety copy kept but not yet certain: no clean-up counts it, so it pushes nothing out
 async function prune(){
   const unread=bad,all=(await snapList()).filter(x=>x.k!==held),drop=unread?all.filter(x=>x.k.startsWith('new-')).slice(SNAP_AUTO)
-    :all.filter(x=>x.why&&!isUpdate(x)).slice(SNAP_PRE).concat(all.filter(x=>!x.why).slice(SNAP_AUTO),all.filter(isUpdate).slice(SNAP_UPDATE));
+    :all.filter(x=>x.why&&!isUpdate(x)&&x.why!==HEALTH_COPY).slice(SNAP_PRE).concat(all.filter(x=>x.why===HEALTH_COPY).slice(SNAP_HEALTH),all.filter(x=>!x.why).slice(SNAP_AUTO),all.filter(isUpdate).slice(SNAP_UPDATE));
   // the newest automatic snapshot from before unreadable data is the way back to the old log: no clean-up takes it
   const back=[badSince,badDay].filter(Boolean).map(d=>autoBefore(all,d)),out=drop.filter(x=>!back.includes(x));
   if(out.length)await idb('readwrite',st=>{out.forEach(x=>st.delete(x.k))});
 }
-async function snapshot(){ // the automatic one, once a day
+/* the automatic one: one a day, written again after each save. The clean-up and the list load every copy in full, so
+   they run only when the day's first one is made. After that the list only gets the new text of today's */
+async function snapshot(){
   if(unopened||!hasData())return;
   // unreadable data makes the older snapshots the way back: while its notice is open, and for the rest of that day,
   // automatic ones go under their own name, and only those are cleaned up while the notice is open
-  await snapPut(snapRec((bad||badDay===today()?'new-':'auto-')+today(),''));
-  await prune();
-  snapInfo();
+  const rec=snapRec((bad||badDay===today()?'new-':'auto-')+today(),'');
+  const had=await idb('readwrite',st=>{const key=st.getKey(rec.k);st.put(rec);return key});
+  if(had===undefined)await prune();
+  if(had===undefined||!ui.snaps)return snapInfo();
+  ui.snaps=[rec,...ui.snaps.filter(x=>x.k!==rec.k)];
+  drawSnaps();
 }
 /* the safety copy before an erase, import or restore. It waits under 'try-', where it is not listed and pushes
    no older copy out, until the replace is confirmed. A copy left by closing the app goes with the next one. */
@@ -86,10 +92,11 @@ function buildSec(){
   </div></div>`;
 }
 const dropCopy=rec=>idb('readwrite',st=>st.delete(rec.k)).catch(()=>{});
+const drawSnaps=()=>{const el=$('#snapinfo');if(el)el.innerHTML=snapKv()};
 async function snapInfo(){
   try{ui.snaps=await snapList()}catch(e){ui.snaps=null}
   try{ui.persisted=navigator.storage&&navigator.storage.persisted?await navigator.storage.persisted():null}catch(e){ui.persisted=null}
-  const el=$('#snapinfo');if(el)el.innerHTML=snapKv();
+  drawSnaps();
   const app=$('#buildsec');if(app)app.innerHTML=buildSec(); // Settings can be open before the safety copy is done
 }
 const snapWhen=x=>shortDate(ymd(new Date(x.t)))+', '+new Date(x.t).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
@@ -246,11 +253,20 @@ const COUNTS=[
 ];
 /* rep: the replace waiting for a tap. copy: 'taking', 'saved', 'failed', or 'none' on a phone with nothing of its own */
 let rep=null;
+/* what an erase or restore does to Apple Health. The next write takes out what is no longer here (HealthWrite.swift), except
+   workouts the watch wrote. The next read brings Health's own numbers in:
+   after an erase it knows of no earlier read or burn, so it goes back HEALTH_FIRST days (askHealth). Nothing to say without a connection */
+function healthAfter(o){
+  if(!inApp()||!healthOn()||!(o.erase||o.older))return '';
+  const w=writeSet(),gone=!w||w.off?'':o.erase?'This also removes the food, weights and workouts this iPhone wrote to Apple Health. '
+    :'This also removes what this iPhone wrote to Apple Health, if it is not in this copy. ';
+  return `<p class="note">${gone}Health’s own weight and burn${o.erase?' of the last '+HEALTH_FIRST+' days':''} come back while Health is connected.</p>`;
+}
 function askReplace(o){
   if(unopened)return; // Import, Restore and Erase all come through here: data that did not open is never replaced
   if(!o.erase&&S.training&&!o.next.training)o.next.training=S.training; // a backup from before training leaves it in place
   const table=()=>countsTable(['On this phone','After'],COUNTS.filter(([,n,rare])=>!rare||n(S)||n(o.next)).map(([l,n])=>[l,n(S),n(o.next)]));
-  sheet(o.title,`<div class="stack">${o.body||table()+(o.note?`<p class="note">${o.note}</p>`:'')}<div class="stack" id="repfoot"></div></div>`,o.micro);
+  sheet(o.title,`<div class="stack">${o.body||table()+(o.note?`<p class="note">${o.note}</p>`:'')+healthAfter(o)}<div class="stack" id="repfoot"></div></div>`,o.micro);
   const r=rep={...o,copy:hasOwn()?'taking':'none',rec:null,backed:false,busy:false};
   drawReplace();
   if(r.copy==='taking')takeCopy(r.why).then(rec=>{

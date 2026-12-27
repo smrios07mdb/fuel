@@ -618,3 +618,32 @@ test('Workout length dates a workout by its earliest ticked set, and by its star
     assert.deepEqual(lengthDates(app), ['2030-01-08', '2030-01-10']);
   });
 });
+
+test('the same day in two years reads apart in the weigh-ins and at the ends of the weight chart', async () => {
+  const app = openApp();
+  setClock(app, '2030-03-10T12:00:00');
+  app.run(`S.weights={'2029-03-02':80,'2030-03-02':78};ui.range=0;save()`);
+  await app.tap('tab', { t: 'progress' });
+  await app.tap('pgOpen', { p: 'weight' });
+  const rows = [...app.screen().matchAll(/data-a="weigh" data-k="[^"]*"><span class="nm">([^<]*)/g)].map(m => m[1]);
+  assert.deepEqual(rows, ['Sat, Mar 2', 'Fri, Mar 2, 2029']);
+  // the longer first label starts at the card's edge, so that two of them still fit 320 wide
+  assert.match(app.screen(), /<text x="0" [^>]*>Mar 2, 2029<\/text>\s*<text [^>]*>Mar 2<\/text>/);
+});
+
+test('a lift row from more than 11 months ago is written with its year', async () => {
+  const app = await nothingLogged();
+  setClock(app, '2030-03-10T12:00:00');
+  addSets(app, 'made-up-a', [lift('made-up-a', { date: '2029-03-02' }), lift('made-up-a', { cycle: 1, date: '2030-03-02' })]);
+  const screen = await onProgress(app);
+  assert.match(screen, />Cycle 1 · Mar 2, 2029<small>/);
+  assert.match(screen, />Cycle 2 · Mar 2<small>/);
+});
+
+test('an old week inside one month is written with both of its dates in full', () => {
+  const app = openApp();
+  setClock(app, '2030-03-10T12:00:00');
+  const card = k => app.run(`ui.week='${k}';weekTotals(weekStats(ui.week),false)`).match(/<div class="big">([^<]*)</)[1];
+  assert.equal(card('2030-02-04'), 'Feb 4 – 10');
+  assert.equal(card('2029-02-05'), 'Feb 5, 2029 – Feb 11, 2029');
+});

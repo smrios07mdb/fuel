@@ -53,11 +53,11 @@ let notes = """
         print(got == wanted ? "ok      \(name)" : "FAILED  \(name): got \(got), wanted \(wanted)")
     }
 
-    for _ in 0..<100 where try await run("return String(!!document.querySelector('#sum'))") != "true" {
+    for _ in 0..<100 where try await run("return String(document.querySelector('#app h1')?.textContent==='Today')") != "true" {
         try await Task.sleep(for: .milliseconds(100))
     }
     expect("the page is at its address", try await run("return location.href"), "fuel://app/")
-    expect("the page's script drew Today", try await run("return String(!!document.querySelector('#sum'))"), "true")
+    expect("the page's script drew Today", try await run("return String(document.querySelector('#app h1')?.textContent==='Today')"), "true")
     expect("the page read its file through the bridge", String(phone.calls.contains("get")), "true")
     expect("the page's styles apply", try await run("return getComputedStyle(document.body).margin"), "0px")
     expect(
@@ -67,7 +67,7 @@ let notes = """
             const faces=[...document.fonts];
             await Promise.allSettled(faces.map(f=>f.load()));
             return faces.length+' '+[...new Set(faces.map(f=>f.status))];
-            """), "6 loaded")
+            """), "4 loaded")
     // As PageView.swift sends an answer to the page.
     expect("an answer from the app reaches the page", try await run("return typeof window.fuelScores"), "function")
     // The cut stops the request itself. The policy must not.
@@ -75,7 +75,7 @@ let notes = """
         openPicker('lib',null,'usda');ctx.pick.q='salmon';
         await usdaSearch();return ctx.pick.msg;
         """
-    expect("a food search is sent", try await run(search), "Load failed")
+    expect("a food search is sent", try await run(search), "Could not reach USDA. Check your connection.")
     let seen = "await new Promise(r=>setTimeout(r,500));return stopped.splice(0).concat(failed.splice(0)).join(', ')"
     expect("the policy stopped nothing, and there is no error", try await run(seen), "")
 

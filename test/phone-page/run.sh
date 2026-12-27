@@ -9,5 +9,5 @@ dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
 # PageFiles looks for the page beside the program, as it does in the app.
 cp -R index.html page fonts apple/Phone/bridge.js "$dir/"
-xcrun swiftc -swift-version 6 -o "$dir/page" test/phone-page/main.swift apple/Phone/PageFiles.swift
-"$dir/page"
+xcrun swiftc -swift-version 6 -o "$dir/check" test/phone-page/main.swift apple/Phone/PageFiles.swift
+"$dir/check"

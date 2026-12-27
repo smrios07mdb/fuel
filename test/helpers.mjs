@@ -24,8 +24,8 @@ export function memoryStorage() {
 // Enough of IndexedDB for the safety copy and the kept originals. Tests that leave it out run a phone without one.
 export function memoryDb() {
   const dbs = new Map();
-  return {
-    dbs,
+  const db = {
+    dbs, loads: 0, // loads: how often every copy was read in full
     open(name) {
       const rq = {};
       queueMicrotask(() => {
@@ -37,7 +37,8 @@ export function memoryDb() {
           transaction(store) {
             const all = stores.get(store), tx = {};
             tx.objectStore = () => ({
-              getAll: () => ({ result: [...all.values()] }),
+              getAll: () => { db.loads++; return { result: [...all.values()] }; },
+              getKey: k => ({ result: all.has(k) ? k : undefined }),
               put: v => { all.set(v.k, v); },
               delete: k => { all.delete(k); },
             });
@@ -51,6 +52,7 @@ export function memoryDb() {
       return rq;
     },
   };
+  return db;
 }
 
 // Opens the app. Passing the same storage again is a reload on the same phone. Give fuelFiles for the iPhone app,
@@ -80,7 +82,7 @@ export function openApp(localStorage = memoryStorage(), indexedDB = undefined, f
     return elements.get(sel);
   };
   const context = vm.createContext({
-    localStorage, Blob, File, TextDecoder, URL: { createObjectURL: () => 'blob:made-up' },
+    localStorage, Blob, File, TextDecoder, AbortController, URL: { createObjectURL: () => 'blob:made-up' },
     ...(indexedDB && { indexedDB, IDBKeyRange: { bound: () => null } }),
     document: {
       hidden: false, body: element(), querySelector: find, querySelectorAll: () => [], createElement: element,

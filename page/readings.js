@@ -217,9 +217,11 @@ function readingChart(id,marks,{low,high,usual,now,label}){
     if(months)return text(i,H-6,month(m.k),cls);
     if(all)return text(i,H-6,wd(m.k)[0]+' '+parseD(m.k).getDate(),cls);
     if(i===last)return text(i,H-6,m.to&&now?'Now':shortDate(m.k),cls);
-    if(!m.to)return (last-i)%7?'':text(i,H-6,shortDate(m.k));
+    // an end label with a year is longer, and takes the place of the ticks and the month name it would cover
+    const long=oldDay(marks[last].k);
+    if(!m.to)return (last-i)%7||long&&x(i)>W-130?'':text(i,H-6,monthDay(m.k));
     // the first week that starts in a month carries its name, away from the last label and the left edge
-    return i&&parseD(m.k).getMonth()!==parseD(marks[i-1].k).getMonth()&&x(i)<W-48?text(i,H-6,month(m.k)):'';
+    return i&&parseD(m.k).getMonth()!==parseD(marks[i-1].k).getMonth()&&x(i)<W-(long?130:48)?text(i,H-6,month(m.k)):'';
   }).join('');
   const day=m=>months?month(m.k):m.to?dates(m.k,m.to):`${wd(m.k)}, ${shortDate(m.k)}`;
   const said=m=>m.value==null?'no reading':SAID[id](m.value)+(m.soFar?' so far':'')+(m.over?', over that day’s aim':'');
