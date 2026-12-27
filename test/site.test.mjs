@@ -480,7 +480,7 @@ test('nothing goes to TestFlight before both finished apps have been opened, wit
 
 const PARTS = fileURLToPath(new URL('../.github/workflows/apple-parts.mjs', import.meta.url));
 test('before TestFlight and at night every part of the app checks runs, and a pull request runs what it changed', t => {
-  const data = ['snapshots', 'file checks', 'programs', 'replace', 'the backup file', 'the daily copy in iCloud Drive', 'old data'].map(name => `/* ---------- ${name} ---------- */\nmade up\n`).join('');
+  const data = ['train', 'warm-ups', 'snapshots', 'file checks', 'programs', 'replace', 'the backup file', 'the daily copy in iCloud Drive', 'old data'].map(name => `/* ---------- ${name} ---------- */\nmade up\n`).join('');
   const dir = mkdtempSync(join(tmpdir(), 'site-test-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const git = (...args) => execFileSync('git', args, { cwd: dir, env, stdio: 'pipe' });
@@ -558,13 +558,14 @@ test('a page change opens the iPhone app when it touches the saved data, the syn
   for (const name of ['helpers', 'state', 'domain', 'undo', 'the watch']) assert.deepEqual(forPage(page, add(name)), ['phone'], name);
   // What the saved data is made of, each changed in its own place.
   for (const text of ['const DATA_VERSION=1', "const LS='fuel.v1'", 'function applyHealth(', 'function newHealth(', 'function setWorkouts(', 'function healthArrived(', 'function healthRecords(',
-    'const newLogs=()=>({', "const REST_KEY=LS+'", 'localStorage.setItem(REST_KEY', 'localStorage.setItem(BODY_ROWS', 'localStorage.setItem(HEALTH_WRITE']) {
+    'const newLogs=()=>({', "const REST_KEY=LS+'", 'localStorage.setItem(REST_KEY', 'localStorage.setItem(BODY_ROWS', 'localStorage.setItem(HEALTH_WRITE',
+    'b.sets.push(x={block:', 'const exIn=(b,k,slot)=>']) {
     assert.ok(all.includes(text), text);
     assert.deepEqual(forPage(page, change(one => one.replace(text, `/* made up */${text}`))), ['phone'], text);
   }
   const noData = new Map([...page].filter(([file]) => file !== 'page/data.js'));
   assert.deepEqual(forPage(noData, noData), ['phone'], 'the data has another file');
-  for (const name of ['snapshots', 'file checks', 'programs', 'replace', 'the backup file', 'the daily copy in iCloud Drive', 'old data']) {
+  for (const name of ['train', 'warm-ups', 'snapshots', 'file checks', 'programs', 'replace', 'the backup file', 'the daily copy in iCloud Drive', 'old data']) {
     assert.deepEqual(forPage(page, add(name)), ['phone'], name);
     const renamed = change(text => text.replace(at(name), at('today')));
     assert.deepEqual(forPage(renamed, renamed), ['phone'], `${name} has another name`);
@@ -578,7 +579,7 @@ test('a page change opens the iPhone app when it touches the saved data, the syn
 });
 
 test('a change to what the page only draws takes no Mac, and beside anything that takes one it is looked at as before', () => {
-  const data = ['snapshots', 'file checks', 'programs', 'replace', 'the backup file', 'the daily copy in iCloud Drive', 'old data'].map(name => `/* ---------- ${name} ---------- */\nmade up\n`).join('');
+  const data = ['train', 'warm-ups', 'snapshots', 'file checks', 'programs', 'replace', 'the backup file', 'the daily copy in iCloud Drive', 'old data'].map(name => `/* ---------- ${name} ---------- */\nmade up\n`).join('');
   const before = new Map([['index.html', 'one'], ['page/data.js', data], ['page/today.js', '/* ---------- today ---------- */\none\n']]);
   const quiet = () => [before, new Map([...before, ['page/today.js', '/* ---------- today ---------- */\ntwo\n']])];
   const saved = () => [before, new Map([...before, ['page/data.js', data.replace('made up', 'changed')]])];
@@ -614,9 +615,10 @@ test('page code that can reach saved data keeps the iPhone build, and only what 
 
   // None of these calls save, and the watch's entries go through them.
   for (const text of ['function tickSet(b,x,at,date){', 'function untickSet(b,x,at){', 'function trSet(s,i){', 'function warmPut(x,field,value,at,from){']) {
-    assert.equal(after('page/train.js', text), 'carry', text);
+    assert.equal(after('page/train.js', text), 'carry phone', text);
   }
-  for (const name of ['train', 'targets', 'warm-ups', 'actions']) assert.equal(after('page/train.js', part(name)), 'carry', name);
+  for (const name of ['train', 'warm-ups']) assert.equal(after('page/train.js', part(name)), 'carry phone', name);
+  for (const name of ['targets', 'actions']) assert.equal(after('page/train.js', part(name)), 'carry', name);
   for (const name of ['pasted lines', 'the rows of a day', 'actions']) assert.equal(after('page/foods.js', part(name)), 'carry', name);
   for (const name of ['goals and targets', 'actions']) assert.equal(after('page/settings.js', part(name)), 'carry', name);
   assert.equal(after('page/app.js', part('actions')), 'carry', 'where a weight is typed');
