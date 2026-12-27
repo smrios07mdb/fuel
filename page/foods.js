@@ -272,7 +272,7 @@ function savedFoods(){
     :isF?lead(plural(S.foods.length,'ingredient')+' saved.',['Add','data-a="addSaved"'])
     :lead(plural(S.meals.length,'meal')+' saved.',['Add meal','data-a="newMeal"']);
   return `${top}
-  <div class="stack"><div class="seg"><button data-a="seg" data-s="foods" class="${ui.seg==='foods'?'on':''}">Ingredients · ${S.foods.length}</button><button data-a="seg" data-s="meals" class="${ui.seg==='meals'?'on':''}">Meals · ${S.meals.length}</button></div>
+  <div class="stack"><div class="seg"><button data-a="seg" data-s="foods" class="${ui.seg==='foods'?'on':''}" aria-pressed="${ui.seg==='foods'}">Ingredients · ${S.foods.length}</button><button data-a="seg" data-s="meals" class="${ui.seg==='meals'?'on':''}" aria-pressed="${ui.seg==='meals'}">Meals · ${S.meals.length}</button></div>
   <label class="field"><span class="micro">Search ${isF?'ingredients':'meals'}</span><input class="inp txt" id="fq" value="${esc(ui.q)}"${isF?' placeholder="Try: rice"':''} autocomplete="off"></label>
   <div class="card list inset" id="flist">${foodsList()}</div><p class="note">The molecule shows the mix: protein top left, carbs right, fat below.</p></div>`;
 }
@@ -339,7 +339,7 @@ function drawPicker(){
   const searches=p.tab==='usda'?'Search USDA, e.g. salmon':!log?'Search':p.tab===p.first||p.tab==='recent'?'Search foods and meals':p.tab==='foods'?'Search foods':'Search meals';
   const intro=log?`<p class="leftline" id="pans">${line()}</p>`:`<p class="ans" id="pans">${p.mode==='meal'?`Tap a food to add it to this ${what}.`:'Search USDA, then tap a food to save it.'}</p>`;
   const slots=log?`<div class="seg" role="group" aria-label="Meal">${SLOTS.map(s=>`<button data-a="pslot" data-s="${s}" class="${p.slot===s?'on':''}" aria-pressed="${p.slot===s}">${s}</button>`).join('')}</div>`:'';
-  const sources=tabs.length?`<div class="seg">${tabs.map(([t,l])=>`<button data-a="ptab" data-t="${t}" class="${p.tab===t?'on':''}">${l}</button>`).join('')}</div>`:'';
+  const sources=tabs.length?`<div class="seg">${tabs.map(([t,l])=>`<button data-a="ptab" data-t="${t}" class="${p.tab===t?'on':''}" aria-pressed="${p.tab===t}">${l}</button>`).join('')}</div>`:'';
   const search=`<div class="inline"><label class="field"><span class="micro">${searches}</span><input class="inp txt" id="pq" value="${esc(p.q)}" autocomplete="off" enterkeyhint="search"></label>${p.tab==='usda'?'<button class="btn pri" data-a="usdaGo">Search</button>':''}</div>`;
   const rows=`<div class="card list" id="plist">${list}</div>`;
   sheet(log?'Log a meal':p.mode==='meal'?'Add ingredient':'USDA search',
@@ -452,7 +452,7 @@ function openAmount(f,g){
   ui.redate=()=>{$('#aout').innerHTML=amtOut()};
   setTimeout(()=>{const i=$('#amt');if(i){i.focus();i.select()}},50);
 }
-function unitBtns(){const a=ctx.amt;return [['g','Grams'],['oz','Ounces']].concat(a.food.serving?[['srv',a.food.serving.label]]:[]).map(([u,l])=>`<button data-a="aunit" data-u="${u}" class="${a.unit===u?'on':''}">${esc(l)}</button>`).join('')}
+function unitBtns(){const a=ctx.amt;return [['g','Grams'],['oz','Ounces']].concat(a.food.serving?[['srv',a.food.serving.label]]:[]).map(([u,l])=>`<button data-a="aunit" data-u="${u}" class="${a.unit===u?'on':''}" aria-pressed="${a.unit===u}">${esc(l)}</button>`).join('')}
 function amtGrams(){const a=ctx.amt,v=num(a.val);return a.unit==='g'?v:a.unit==='oz'?v*OZ:v*a.food.serving.g}
 function amtLabel(){const a=ctx.amt;return 'Amount ('+(a.unit==='g'?'g':a.unit==='oz'?'oz':esc(a.food.serving.label))+')'}
 const macroKv=(p,c,f)=>`<div class="card">${kv('Protein · Carbs · Fat',p+' g · '+c+' g · '+f+' g')}</div>`;
@@ -609,7 +609,7 @@ Object.assign(A,{
   pickFood(d){openAmount(food(d.id))},
   pickUsda(d){const f=saveUsda(ctx.pick.usda[+d.i]);if(ctx.pick.mode==='lib'){done('Saved to ingredients');closeSheet();render()}else openAmount(f)},
   pickMeal(d){openMealLog(S.meals.find(m=>m.id===d.id))},
-  aunit(d){const a=ctx.amt;a.unit=d.u;a.val=d.u==='srv'?1:d.u==='oz'?4:100;$('#amt').value=a.val;$('#aunits').innerHTML=unitBtns();$('#alab').innerHTML=amtLabel();$('#aout').innerHTML=amtOut()},
+  aunit(d){const a=ctx.amt;a.unit=d.u;a.val=d.u==='srv'?1:d.u==='oz'?4:100;$('#amt').value=a.val;document.querySelectorAll('#aunits button').forEach(b=>{const on=b.dataset.u===a.unit;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});$('#alab').innerHTML=amtLabel();$('#aout').innerHTML=amtOut()},
   amtOk(){
     const g=amtGrams();if(g<=0)return toast('Enter an amount above 0.');const p=ctx.pick,f=ctx.amt.food;
     if(p.mode==='meal'){ctx.meal.items.push({foodId:f.id,g:r1(g)});drawMeal();return}

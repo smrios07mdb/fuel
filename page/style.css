@@ -29,6 +29,7 @@ input,select,textarea{font:inherit;color:var(--ink)}
 b,strong{font-weight:700}
 ::placeholder{color:var(--muted);opacity:1}
 :focus-visible{outline:var(--line);outline-offset:2px}
+[data-quiet]:focus-visible,#shttl:focus{outline:0} /* moved there by the app after a touch (page/app.js, "the place") */
 #app{max-width:520px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 14px) var(--edge) calc(env(safe-area-inset-bottom) + 104px)}
 /* titles and big numbers */
 h1,h2,.hero,.big,.row .k{font-family:var(--display);font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}

@@ -88,7 +88,8 @@ function foodChart(){
   const bar=(i,from,to,cls)=>`<rect class="${cls}" rx="4" x="${L+slot*i+(slot-bw)/2}" y="${Y(to)}" width="${bw}" height="${Y(from)-Y(to)}"/>`;
   const wd=k=>parseD(k).toLocaleDateString('en-US',{weekday:'short'});
   charts.foodchart=ds.map((d,i)=>({x:L+slot*(i+0.5),y:Y(d.v),tip:`${wd(d.k)}, ${shortDate(d.k)} · ${d.logged?fmt(d.v)+' kcal':'nothing logged'}<br><span>target ${fmt(d.aim)}${d.logged&&!d.done?' · open':''}</span>`}));
-  return `<div class="card chartcard">${fig(2)}${chartTitle(title)}<div class="chart" id="foodchart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${title}">
+  const said='By logged day. '+chartSaid(ds.filter(d=>d.logged),d=>d.v,d=>`${fmt(d.v)} of ${fmt(d.aim)} kcal on ${wd(d.k)}, ${shortDate(d.k)}${d.done?'':', not complete'}`);
+  return `<div class="card chartcard">${fig(2)}${chartTitle(title)}<div class="chart" id="foodchart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${title}. ${said}">
   ${chartGrid(L,W-R,T,H-B)}${ticks.map(t=>`<text x="${L-4}" y="${Y(t)+4}" text-anchor="end">${fmt(t)}</text>`).join('')}
   ${ds.map((d,i)=>(d.v?bar(i,0,Math.min(d.v,d.aim),d.done?'done':'open'):'')+(d.v>d.aim?bar(i,d.aim,d.v,'past'):'')).join('')}
   <line class="base" x1="${L}" x2="${W-R}" y1="${H-B}" y2="${H-B}"/>
@@ -251,8 +252,8 @@ function pTrend(){
   <div class="card body"><div class="herorow"><div><div class="micro">7-day average${lw?' · last '+shortDate(lw.k):''}</div><div class="hero">${cur?r1(cur.avg):'—'}<small>${u}</small></div></div>
   <div style="text-align:right"><div class="micro">Trend, 28 days</div><div class="big">${perWk!==null?(perWk>0?'+':'')+r1(perWk)+' '+u+'/wk':'<span class="fnt">needs 5 weigh-ins</span>'}</div></div></div></div>
   ${S.weights[today()]!=null?'<div class="btns"><button class="btn" data-a="weigh">Edit today’s weigh-in</button></div>':''}
-  <div class="ranges">${[[30,'30 days'],[90,'90 days'],[0,'All']].map(([n,l])=>`<button data-a="range" data-n="${n}" class="${ui.range===n?'on':''}">${l}</button>`).join('')}</div>
-  ${hb?`<div class="seg">${Object.keys(METRICS).map(m=>`<button data-a="metric" data-m="${m}" class="${(ui.metric||'weight')===m?'on':''}">${METRICS[m][0]}</button>`).join('')}</div>`:''}
+  <div class="ranges">${[[30,'30 days'],[90,'90 days'],[0,'All']].map(([n,l])=>`<button data-a="range" data-n="${n}" class="${ui.range===n?'on':''}" aria-pressed="${ui.range===n}">${l}</button>`).join('')}</div>
+  ${hb?`<div class="seg">${Object.keys(METRICS).map(m=>`<button data-a="metric" data-m="${m}" class="${(ui.metric||'weight')===m?'on':''}" aria-pressed="${(ui.metric||'weight')===m}">${METRICS[m][0]}</button>`).join('')}</div>`:''}
   ${chart()}
   </div></div>`;
   if(recent.length)h+=`<div class="sec">${sech('Weigh-ins',all.length+' logged')}<div class="stack">
@@ -377,7 +378,7 @@ function liftChart(l){ // one dot per cycle, a line per block, and a rule betwee
   const set=c=>c.weight>0?`${r2(toDisp(c.weight))} ${wUnit()} × ${c.reps}`:plural(c.reps,'rep');
   const points=[];
   const lines=spans.map((x,i)=>{
-    const pts=x.pts.map(c=>({x:X(x.off+c.c),y:Y(l.shown(c)),tip:`Cycle ${c.c+1}${c.date?' · '+shortDate(c.date):''}: ${set(c)}${l.s.reps?'':`<br><span>Estimate ${l.amount(l.shown(c))}</span>`}`}));
+    const pts=x.pts.map(c=>({x:X(x.off+c.c),y:Y(l.shown(c)),v:l.shown(c),c:c.c,date:c.date,tip:`Cycle ${c.c+1}${c.date?' · '+shortDate(c.date):''}: ${set(c)}${l.s.reps?'':`<br><span>Estimate ${l.amount(l.shown(c))}</span>`}`}));
     points.push(...pts);
     const from=X(x.off),to=X(x.off+x.n-1),split=i?(X(x.off-1)+from)/2:0;
     return (i?`<line class="split" x1="${split}" x2="${split}" y1="${T}" y2="${H-B}"/>`:'')
@@ -386,8 +387,9 @@ function liftChart(l){ // one dot per cycle, a line per block, and a rule betwee
   }).join('');
   charts.liftchart=points;
   const end=points[points.length-1];
+  const said=`${l.what} by cycle. ${chartSaid(points,p=>p.v,p=>`${l.amount(p.v)} in cycle ${p.c+1}${p.date?', '+shortDate(p.date):''}`)}`;
   const title=esc(l.name)+(l.pts.length<2?'':` is ${l.word} ${l.word==='level'?'over':'in'} ${l.pts.length} cycles`);
-  return `<div class="card chartcard">${fig(3)}${chartTitle(title)}<div class="chart" id="liftchart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${title}">
+  return `<div class="card chartcard">${fig(3)}${chartTitle(title)}<div class="chart" id="liftchart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${title}. ${said}">
   ${chartGrid(L,W-R,T,H-B)}${[lo+(hi-lo)*0.1,(lo+hi)/2,hi-(hi-lo)*0.1].map(t=>`<text x="${L-6}" y="${Y(t)+4}" text-anchor="end">${r0(t)}</text>`).join('')}
   <line class="base" x1="${L}" x2="${W-R}" y1="${H-B}" y2="${H-B}"/>${lines}
   <text class="val" x="${end.x+9}" y="${end.y+4}">${l.shown(l.last)}</text>
