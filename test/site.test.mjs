@@ -623,11 +623,24 @@ test('page code that can reach saved data keeps the iPhone build, and only what 
   assert.equal(after('page/app.js', part('sheets')), 'carry');
   assert.equal(after('index.html', "'use strict';"), 'carry', 'the script in index.html');
 
+  // What Today shows and in what order is stored on the phone, and a redraw first saves the targets the goal gives.
+  for (const text of ['function bodyRows(){', 'function setBodyRows(list){', 'bodyRow(d){', 'bodyMove(d){']) assert.equal(after('page/today.js', text), 'carry', text);
+  assert.equal(after('page/today.js', part('the chosen readings')), 'carry');
+  for (const text of ['function render(){', 'syncGoal();']) assert.equal(after('page/app.js', text), 'carry', text);
+  const app = page.get('page/app.js'), unsynced = app.replace('  syncGoal();\n', '');
+  assert.notEqual(unsynced, app);
+  assert.deepEqual(partsFor(['page/app.js'], () => [page, new Map([...page, ['page/app.js', unsynced]])]), ['carry'], 'the redraw without its syncGoal');
+
+  // What no part in DRAWS may hold: a save, a write to the saved state or to storage, or a call that does one of these.
+  const writes = /\b(save|undoable|setBodyRows|syncGoal)\(|\b(S\.[\w.]+|S\[[^\]]*\])\s*[-+]?=[^=]|delete S\.|(\blocalStorage|\bstore\(\))(\.(setItem|removeItem|clear)\(|(\.\w+|\[[^\]]*\])\s*=[^=])|delete localStorage\b/;
+  for (const line of ['save();', "undoable('made up',()=>{})", 'S.meta.made=1', 'localStorage.setItem(K,v)', 'localStorage.removeItem(K)', "localStorage['made']=1",
+    'store().setItem(K,v)', 'setBodyRows([])', 'syncGoal();']) assert.match(line, writes);
+  for (const line of ['localStorage.getItem(K)', "if(S.meta.made==='1')"]) assert.doesNotMatch(line, writes);
   for (const [file, names] of Object.entries(DRAWS)) {
     for (const name of names) {
       assert.equal(after(file, part(name)), '', name);
       const own = page.get(file).split(part(name))[1].split('\n/* ---------- ')[0];
-      assert.doesNotMatch(own, /\b(save|undoable)\(|\b(S\.[\w.]+|S\[[^\]]*\])\s*[-+]?=[^=]|delete S\./, `${name} writes saved data: take it out of DRAWS`);
+      assert.doesNotMatch(own, writes, `${name} writes saved data: take it out of DRAWS`);
     }
   }
   assert.equal(after('page/style.css', ':root{'), '');
