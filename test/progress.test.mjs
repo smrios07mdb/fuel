@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bodyHalf, bodyMonth } from './browser/made-up-body.mjs';
-import { read, openApp, aSet, withTwoBlocks, setClock, shown, freshBlockA, made, burnApp, range, eatDays, moveTo } from './helpers.mjs';
+import { read, openApp, aSet, withTwoBlocks, setClock, shown, freshBlockA, made, burnApp, range, eatDays, moveTo, words } from './helpers.mjs';
 
 test('an empty past week leads to a day in that week, not to today', async () => {
   const app = openApp();
@@ -349,18 +349,82 @@ test('with no training program the week has no workouts to count, and the summar
   assert.doesNotMatch(app.run('weekText(ui.week)'), /Training:| sets?\b/);
 });
 
-test('the Pace card answers from the 28-day trend: within half a pound a week of plan is on pace', () => {
+test('the Pace card answers from the 28-day trend: within 0.2 lb a week of plan is on pace', () => {
   const app = openApp();
   const says = (plan, trend, cur = true) => app.run(`paceSays(${plan === null ? null : `${plan}*KG_PER_LB`}, ${trend === null ? null : `${trend}*KG_PER_LB`}, ${cur})`);
   for (const [plan, trend, line] of [
-    [-1, -1, 'You are on pace.'], [-1, -1.5, 'You are on pace.'], [-1, -0.5, 'You are on pace.'],
-    [-1, -1.6, 'You are losing faster than planned.'], [-1, -0.4, 'You are losing slower than planned.'],
+    [-1, -1, 'You are on pace.'], [-1, -1.2, 'You are on pace.'], [-1, -0.8, 'You are on pace.'],
+    [-1, -1.3, 'You are losing faster than planned.'], [-1, -0.7, 'You are losing slower than planned.'],
     [-1, 0, 'You are not losing.'], [-1, 0.8, 'You are not losing.'],
     [1, 2, 'You are gaining faster than planned.'], [1, 0.3, 'You are gaining slower than planned.'], [1, -0.2, 'You are not gaining.'],
-    [0, 0.5, 'You are on pace.'], [0, 0.6, 'You are gaining weight.'], [0, -0.6, 'You are losing weight.'],
+    // a bulk at 0.25% of body weight a week is about 0.45 lb: no gain at all is never on pace, nor under a smaller plan
+    [0.45, 0, 'You are not gaining.'], [0.45, 0.3, 'You are on pace.'], [0.45, 0.8, 'You are gaining faster than planned.'],
+    [0.15, 0, 'You are not gaining.'], [-0.15, 0, 'You are not losing.'],
+    [0, 0.2, 'You are on pace.'], [0, 0.3, 'You are gaining weight.'], [0, -0.3, 'You are losing weight.'],
     [null, -1, 'A custom target has no planned pace.'], [-1, null, 'Too soon to judge your pace. It needs 5 weigh-ins over 10 days.'],
   ]) assert.equal(says(plan, trend), line, `plan ${plan}, trend ${trend}`);
   assert.equal(says(-1, -1, false), 'You were on pace.');
+});
+
+// A made-up person of `lb` pounds who burns 2,700 kcal by the watch, gaining `perWk` lb a week over the last 28 days.
+function weighing(lb, perWk, goal, setUp = '') {
+  const app = openApp();
+  setClock(app, '2030-02-15T12:00:00'); // a Friday
+  app.run(`for(let i=0;i<28;i++)S.weights[addDays(today(),-i)]=(${lb}-${perWk}*i/7)*KG_PER_LB;
+    for(let i=1;i<=14;i++)S.health[addDays(today(),-i)]={active:700,resting:2000};
+    S.targets.goal='${goal}';ui.date=ui.now=today();ui.week=monday(today());${setUp};save();render()`);
+  return app;
+}
+const weekPage = app => words(app.run("ui.tab='progress';ui.pg='week';render();document.querySelector('#app').innerHTML"));
+
+test('the goal date, the Pace card and the copied week summary plan by the same pace', () => {
+  for (const [lb, goal, pct, plan, goalLb] of [[130, 'lose', 0.6, '−0.8', 120], [240, 'lose', 0.6, '−1.4', 220],
+    [130, 'bulk', 0.25, '+0.3', 140], [240, 'bulk', 0.25, '+0.6', 250]]) {
+    const app = weighing(lb, 0, goal, `S.targets.${goal}Pct=${pct};S.targets.goalKg=${goalLb}*KG_PER_LB`);
+    const said = `${goal} at ${lb}`, avg = app.run('paceWeight(today())');
+    assert.ok(Math.abs(avg / 0.45359237 - lb) < 0.01, said);
+    const want = (goal === 'lose' ? -1 : 1) * pct / 100 * avg; // kg a week
+    assert.ok(Math.abs(app.run('weekStats(ui.week).planKg') - want) < 1e-9, said);
+    assert.ok(Math.abs(app.run('goalInfo().plan') * 7 - want) < 1e-9, said);
+    assert.equal(app.run('goalInfo().planEta.days'), Math.ceil((goalLb * 0.45359237 - avg) / (want / 7)), said);
+    assert.equal(app.run('S.targets.kcal'), Math.round((2700 + want * 1100) / 10) * 10, said);
+    assert.equal(app.run('makePack().targets.rest.kcal'), app.run('S.targets.kcal'), 'the watch is sent the same number');
+    assert.match(app.run('weekText(ui.week)'), new RegExp(`\nPace: plan ${plan.replace('+', '\\+')} lb/wk `), said);
+    assert.match(weekPage(app), new RegExp(`Plan · ${goal === 'lose' ? 'Lose' : 'Bulk'} ${plan.replace('+', '\\+')} lb/wk`), said);
+  }
+});
+
+test('a bulk that gains nothing is not on pace, and one that gains too fast says so', () => {
+  const flat = weighing(160, 0, 'bulk', 'S.targets.bulkPct=0.25');
+  assert.match(weekPage(flat), /You are not gaining\..*within 0\.2 lb a week of plan\./);
+  assert.doesNotMatch(weekPage(flat), /guideline/);
+
+  const fast = weighing(150, 1.2, 'bulk', 'S.targets.bulkPct=0.25');
+  const warned = /Trend is \+0\.8% of body weight a week, above the 0\.5% guideline for a bulk/;
+  assert.match(weekPage(fast), warned);
+  assert.match(words(fast.run('goalSec()')), warned);
+  fast.run('ui.week=addDays(ui.week,-7)');
+  assert.doesNotMatch(weekPage(fast), /guideline/, 'a past week gives no advice for now');
+  // 0.4% is inside the guideline, and on a cut or Maintain a gain is not a fast bulk
+  assert.doesNotMatch(words(weighing(160, 0.64, 'bulk').run('goalSec()')), /guideline/);
+  for (const goal of ['maintain', 'lose']) assert.doesNotMatch(words(weighing(150, 1.2, goal).run('goalSec()')), /for a bulk/, goal);
+});
+
+test('a past week keeps the pace it had, and one from before a pace was set had 500 kcal', () => {
+  const app = weighing(180, 0, 'lose');
+  app.run('S.targetHistory={}'); // the clock goes back to before the weigh-ins end: nothing is kept yet
+  // the week of Feb 4 was at 500 kcal, the week of Feb 11 starts at 1% and today is at 0.6%
+  setClock(app, '2030-02-05T12:00:00');
+  app.run('save();render()');
+  setClock(app, '2030-02-11T12:00:00');
+  app.run('S.targets.losePct=1;save();render()');
+  setClock(app, '2030-02-18T12:00:00');
+  app.run('S.targets.losePct=0.6;for(let i=0;i<4;i++)S.weights[addDays(today(),-i)]=180*KG_PER_LB;save();render()');
+  const plan = week => app.run(`weekStats('${week}').planKg`) / 0.45359237;
+  assert.ok(Math.abs(plan('2030-02-04') + 500 * 7 / 7700 / 0.45359237) < 1e-9, `${plan('2030-02-04')}`);
+  assert.ok(Math.abs(plan('2030-02-11') + 1.8) < 0.01, `${plan('2030-02-11')}`);
+  assert.ok(Math.abs(plan('2030-02-18') + 1.08) < 0.01, `${plan('2030-02-18')}`);
+  assert.match(app.run("weekText('2030-02-11')"), /\nPace: plan −1\.8 lb\/wk /);
 });
 
 /* ---------- Progress: this week, sets per muscle and the last 28 days (docs/today-health.md). All made up ---------- */

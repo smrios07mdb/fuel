@@ -5,8 +5,8 @@
 /* goal weight: projected date from the 28-day weight trend and from the plan */
 const longDate=k=>parseD(k).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
 function goalInfo(){
-  const T=S.targets,td=tdee(),lw=latestWeight(),avg=avgW(today()),cur=avg!==null?avg:(lw?lw.kg:null),g=GOALS.find(x=>x[0]===planGoal());
-  const o={goal:T.goalKg||0,cur,isAvg:avg!==null,rate:td.kgPerDay,plan:g&&g[2]!==null?g[2]/KCAL_PER_KG:null,pct:null,reached:reachedGoal()};
+  const T=S.targets,td=tdee(),lw=latestWeight(),avg=avgW(today()),cur=avg!==null?avg:(lw?lw.kg:null),step=planNow();
+  const o={goal:T.goalKg||0,cur,isAvg:avg!==null,rate:td.kgPerDay,plan:step===null?null:step/KCAL_PER_KG,pct:null,reached:reachedGoal()};
   if(cur&&o.rate!==null)o.pct=-o.rate*7/cur*100;
   const eta=r=>{
     if(o.reached)return {done:true};
@@ -30,6 +30,8 @@ const goalName=g=>(GOALS.find(x=>x[0]===g)||[])[1]||'Custom';
 /* false for a day whose targets were not kept (targetsOn gives those of now) and whose goal was another one: what it
    aimed at is not known */
 const aimKnown=k=>k>=today()||!!entryDay(k)||goalOn(k)===goalOn(today());
+/* the pace day k had. A past day with none kept was at 500 kcal */
+const pctOn=(k,goal)=>k<today()?(S.targetHistory[entryDay(k)]||{}).pct:S.targets[goal+'Pct'];
 /* a day's targets before training or rest, shaped as in S.targetHistory */
 function aimsOn(k){
   const T=S.targets,kept=k<today()?S.targetHistory[entryDay(k)]:null;
@@ -42,7 +44,7 @@ function weekText(start){
   const pace=kg=>kg===null?'n/a':signed(toDisp(kg),dp)+' '+u+'/wk',pl=(n,w)=>n+' '+w+(n===1?'':'s');
   const a=avgW(s.end),b=avgW(addDays(start,-1)),gi=goalInfo(),L=[];
   const held=holding()&&s.end>=gi.reached.day?', holding at Maintain since '+shortDate(gi.reached.day):''; // not for a week before it
-  const last=s.days.filter(k=>goalOn(k)===s.goal).pop(),W=aimKnown(last)?aimsOn(last):null; // the week's own targets
+  const W=aimKnown(s.last)?aimsOn(s.last):null; // the week's own targets
   L.push('mTOR week summary: '+longDate(start)+' to '+longDate(s.all[6])+' ('+s.days.length+' of 7 days elapsed)');
   const aimText=W?'target '+fmt(W.kcal)+' kcal, P '+r0(W.p)+' / C '+r0(W.c)+' / F '+r0(W.f)+' g'+(W.train?' · training days '+fmt(W.train.kcal)+' kcal, C '+r0(W.train.c)+' g':''):'target not kept';
   L.push('Goal: '+goalName(s.goal)+held+' · '+aimText+' · estimated TDEE '+(td.best?fmt(td.best)+' ('+td.source+')':'n/a'));
@@ -296,6 +298,7 @@ function goalSec(){
   else h+=`<p class="note">${g.goal?'Log a weight to see the projection.':'Set a goal weight to see a projected date.'}</p>`;
   if(g.pct!==null&&g.pct>1)h+=`<p class="note warn">Trend is ${g.pct.toFixed(1)}% of bodyweight per week, above the 1% guideline. The first weeks include water. If it holds for 2 to 3 weeks, raise the target.</p>`;
   else if(g.goal&&g.rate===null)h+=`<p class="note">The trend needs 5 weigh-ins across 10 days in the last 28.</p>`;
+  if(g.pct!==null)h+=fastGainNote(planGoal(),-g.pct);
   return h+`<button class="btn full" data-a="editGoal">${g.goal?'Edit goal and targets':'Set a goal'}</button></div></div>`;
 }
 function pBody(){
@@ -513,18 +516,19 @@ function weekStats(start){
   const td=tdee(),f=td.calibrated?td.factor:1,all=[];for(let i=0;i<7;i++)all.push(addDays(start,i));
   const days=all.filter(k=>k<=today()),end=days[days.length-1];
   const logged=days.filter(k=>entries(k).length),comp=days.filter(isComplete),both=comp.filter(countsBurn),hd=days.filter(countsBurn);
-  const a=avgW(end),b=avgW(addDays(start,-1)),goal=goalOfDays(days),g=GOALS.find(x=>x[0]===goal);
+  const a=avgW(end),b=avgW(addDays(start,-1)),goal=goalOfDays(days);
+  const last=days.filter(k=>goalOn(k)===goal).pop(),step=planKcal(goal,pctOn(last,goal),paceWeight(end));
   const aims=comp.map(k=>targetsOn(k).kcal); // what the complete days aimed at, to set beside what was eaten
   const weighed=ks=>ks.map(k=>S.weights[k]).filter(w=>w!=null),mine=weighed(days),prior=weighed(all.map(k=>addDays(k,-7)));
   const trend=weightTrend(end).kgPerDay;
-  return {goal,train:weekTraining(start),trendKg:trend===null?null:trend*7,wAvg:mine.length?mean(mine):null,wPrior:prior.length?mean(prior):null,all,days,end,logged,comp,td,bothN:both.length,burnDays:hd.length,
+  return {goal,last,train:weekTraining(start),trendKg:trend===null?null:trend*7,wAvg:mine.length?mean(mine):null,wPrior:prior.length?mean(prior):null,all,days,end,logged,comp,td,bothN:both.length,burnDays:hd.length,
     target:aims.length?mean(aims):S.targets.kcal,
     intake:comp.length?mean(comp.map(dayKcal)):null,
     intakeAll:logged.length?mean(logged.map(dayKcal)):null,
     protein:comp.length?mean(comp.map(k=>sum(entries(k)).p)):null,
     burn:hd.length?mean(hd.map(healthTotal))*f:null,
     expKg:both.length?mean(both.map(k=>dayKcal(k)-healthTotal(k)*f))*7/KCAL_PER_KG:null,
-    planKg:g&&g[2]!==null?g[2]*7/KCAL_PER_KG:null,
+    planKg:step===null?null:step*7/KCAL_PER_KG,
     actKg:a!==null&&b!==null&&mine.length>=2?(a-b)/(days.length+avgAge(addDays(start,-1))-avgAge(end))*7:null, // per the days between the two averages
     weighIns:days.filter(k=>S.weights[k]!=null).length,
     bf:avgOf(bodyFat,end),bfPrev:avgOf(bodyFat,addDays(start,-1)),fk:avgOf(fatKg,end),lk:avgOf(leanKg,end)};
@@ -551,16 +555,19 @@ function weekTotals(s,cur){
   <div class="pair">${fig('Average food',s.intake!==null?fmt(s.intake)+' kcal':'—',s.comp.length?plural(s.comp.length,'complete day'):'')}${fig('Average weight',s.wAvg!==null?r1(toDisp(s.wAvg))+' '+u:'—',change)}</div>
   <div class="pair">${fig('Workouts',tr.workouts||'—',tr.planned?'of '+tr.planned+' planned':Object.keys(blocks()).length?'plan unknown':'no program yet')}${fig('Sets',tr.total||'—')}</div></div>`;
 }
-const ON_PACE_LB=0.5; // a week, either side of the plan, that still counts as on pace
+const ON_PACE_LB=0.2; // a week, either side of the plan, that still counts as on pace
+const FAST_GAIN=0.5; // percent of body weight a week. A bulk that gains faster adds mostly fat
+/* the warning for a bulk that gains too fast, by the 28-day trend: pct is percent of body weight a week */
+const fastGainNote=(goal,pct)=>goal==='bulk'&&r2(pct)>FAST_GAIN?`<p class="note warn">Trend is +${r2(pct)}% of body weight a week, above the ${FAST_GAIN}% guideline for a bulk, so more of it is fat. The first weeks include water. If it holds for 2 to 3 weeks, lower your pace.</p>`:'';
 /* the Pace card's answer: the 28-day weight trend against the goal's planned change, both in kg a week */
 function paceSays(plan,trend,cur){
   if(plan===null)return 'A custom target has no planned pace.';
   if(trend===null)return 'Too soon to judge your pace. It needs 5 weigh-ins over 10 days.';
   const tenths=kg=>Math.round(kg/KG_PER_LB*10),you=cur?'You are':'You were'; // judged on the pounds as shown
+  const way=plan<0?'losing':'gaining';
+  if(plan&&tenths(trend)*plan<=0)return `${you} not ${way}.`; // first: no move is never on pace, however small the plan
   if(Math.abs(tenths(trend)-tenths(plan))<=ON_PACE_LB*10)return you+' on pace.';
   if(!plan)return `${you} ${trend<0?'losing':'gaining'} weight.`;
-  const way=plan<0?'losing':'gaining';
-  if(trend*plan<=0)return `${you} not ${way}.`;
   return `${you} ${way} ${Math.abs(trend)>Math.abs(plan)?'faster':'slower'} than planned.`;
 }
 function pWeek(){
@@ -576,6 +583,7 @@ function pWeek(){
     ${row('Plan · '+goalName(s.goal),s.planKg)}${row('Scale, 28-day trend',s.trendKg)}${row('From intake − burn',s.expKg,' · '+plural(s.bothN,'day'))}${row('Scale, 7-day average',s.actKg)}
     ${s.bf!==null?kv('Body fat, 7-day average',r1(s.bf)+'%'+(s.bfPrev!==null?' · '+signed(s.bf-s.bfPrev,1)+' points':'')):''}
   </div>
+  ${cur&&s.trendKg!==null?fastGainNote(s.goal,s.trendKg/paceWeight(s.end)*100):''}
   <p class="note">${s.actKg===null?'Scale pace needs 2 or more weigh-ins in this week and in the week before.':'Judge pace across 2 to 3 weeks, not one.'}${s.planKg===null?'':` On pace means the 28-day trend is within ${r2(toDisp(ON_PACE_LB*KG_PER_LB))} ${wUnit()} a week of plan.`}</p>
   ${weekNext(s)[1]==='data-a="copyWeek"'?'':'<button class="btn full" data-a="copyWeek">Copy week summary</button>'}
   </div></div>`;

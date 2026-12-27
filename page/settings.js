@@ -136,7 +136,7 @@ const okFood=x=>isObj(x)&&isId(x.id)&&isStr(x.name)&&okMacros(x)
   &&(x.serving==null||isObj(x.serving)&&isStr(x.serving.label)&&isNum(x.serving.g))
   &&opt(x.recipe,r=>isObj(r)&&list(r.items,okItem)&&opt(r.yield,isNum)&&opt(r.portions,isNum));
 const okEntry=e=>isObj(e)&&SLOTS.includes(e.slot)&&isId(e.foodId)&&isStr(e.name)&&isNum(e.g)&&okMacros(e)&&opt(e.group,isStr)&&opt(e.amt,isStr)&&opt(e.at,isNum);
-const okAim=x=>isObj(x)&&okMacros(x)&&opt(x.train,t=>isObj(t)&&isNum(t.kcal)&&isNum(t.c)); // a day's targets (targetHistory)
+const okAim=x=>isObj(x)&&okMacros(x)&&opt(x.train,t=>isObj(t)&&isNum(t.kcal)&&isNum(t.c))&&opt(x.pct,okPace); // a day's targets (targetHistory)
 const okDay=d=>isObj(d)&&list(d.entries,e=>okEntry(e)&&isId(e.id))&&opt(d.complete,x=>typeof x==='boolean')&&opt(d.skip,x=>list(x,isStr))&&opt(d.train,x=>typeof x==='boolean');
 function okData(j){
   const d=seed(); // targets, profile, settings and meta: each known field has the type a new phone gives it
@@ -158,7 +158,7 @@ function okData(j){
     &&opt(j.dropBefore,isNum)&&opt(j.erasedAt,isNum)&&opt(j.inHealth,a=>list(a,w=>isObj(w)&&isNum(w.start)&&isNum(w.end)))
     &&['targets','profile','settings','meta'].every(k=>opt(j[k],o=>isObj(o)&&Object.entries(o).every(([f,v])=>
       !d[k].hasOwnProperty(f)||(choice[f]?choice[f].includes(v):typeof d[k][f]==='number'?isNum(v):typeof v===typeof d[k][f]))))
-    &&opt(j.targets,t=>opt(t.trainOn,x=>typeof x==='boolean')&&opt(t.trainKcal,isNum)&&opt(t.atGoal,x=>AT_GOAL.some(a=>a[0]===x)))
+    &&opt(j.targets,t=>opt(t.trainOn,x=>typeof x==='boolean')&&opt(t.trainKcal,isNum)&&opt(t.atGoal,x=>AT_GOAL.some(a=>a[0]===x))&&Object.keys(PACE).every(g=>opt(t[g+'Pct'],okPace)))
     &&opt(j.goalReached,r=>isObj(r)&&['lose','bulk'].includes(r.from)&&isNum(r.kg)&&isDay(r.day)&&['seen','keep','switched'].every(f=>opt(r[f],x=>typeof x==='boolean')));
 }
 function readData(text){ // the data in a backup or snapshot, or null if any part of it is damaged
@@ -561,8 +561,8 @@ function fillBlock(old,add){
    stay this phone's own. Only fields mTOR knows are taken from the targets */
 const FOOD_PARTS=['foods','meals','days','log','weights','weightBy','weightTyped','health','body','goalDays'];
 /* the training day targets and the choice at the goal weight are not in seed(): a backup from before them has none,
-   and this phone's then stay */
-const LATER_TARGETS=['trainOn','trainKcal','atGoal'];
+   and this phone's then stay. The paces are not in it either, but go with the backup's goal (bringNext) */
+const LATER_TARGETS=['trainOn','trainKcal','atGoal','losePct','bulkPct'];
 function foodOf(data){
   const d=seed().targets,out={targets:Object.fromEntries(Object.entries(data.targets).filter(([f])=>hasKey(d,f)||LATER_TARGETS.includes(f)))};
   for(const k of FOOD_PARTS)out[k]=data[k];
@@ -574,11 +574,11 @@ function foodOf(data){
 }
 /* how the daily targets would change, in words. null when they stay */
 function targetChange(next){
-  const none={trainOn:false,trainKcal:0,atGoal:'ask'},T={...none,...S.targets},U={...none,...next.targets}; // missing is the same as these
+  const none={trainOn:false,trainKcal:0,atGoal:'ask',losePct:0,bulkPct:0},T={...none,...S.targets},U={...none,...next.targets}; // missing is the same as these
   if(Object.keys({...T,...U}).every(k=>T[k]===U[k]))return null;
   const kcal=n=>fmt(n)+' kcal',g=n=>fmt(n)+' g',kg=n=>n?r1(toDisp(n))+' '+wUnit():'none';
-  const own=n=>n?kcal(n):'same as other days',onOff=x=>x?'on':'off',at=v=>AT_GOAL.find(x=>x[0]===v)[1];
-  const changed=[['Calories','kcal',kcal],['Protein','p',g],['Carbs','c',g],['Fat','f',g],['Goal weight','goalKg',kg],['When I reach it','atGoal',at],
+  const own=n=>n?kcal(n):'same as other days',pace=n=>n?n+'% of body weight a week':'500 kcal a day',onOff=x=>x?'on':'off',at=v=>AT_GOAL.find(x=>x[0]===v)[1];
+  const changed=[['Calories','kcal',kcal],['Protein','p',g],['Carbs','c',g],['Fat','f',g],['Goal weight','goalKg',kg],['When I reach it','atGoal',at],['Lose pace','losePct',pace],['Bulk pace','bulkPct',pace],
     ['Different targets on training days','trainOn',onOff],['Training day calories','trainKcal',own]]
     .filter(([,k])=>T[k]!==U[k]).map(([word,k,say])=>` ${word}: ${say(T[k])} now, ${say(U[k])} after.`);
   return 'Your daily targets change to those in your mTOR backup.'+changed.join('');
@@ -586,7 +586,10 @@ function targetChange(next){
 /* the data as it would be with the files brought in. Nothing on the phone changes here */
 function bringNext(fuel,groups){
   const next=JSON.parse(JSON.stringify(S));
-  if(fuel){const got=foodOf(fuel);Object.assign(next,got,{targets:{...next.targets,...got.targets}});normalize(next)}
+  if(fuel){
+    const got=foodOf(fuel),{losePct,bulkPct,...own}=next.targets; // with no pace in the backup, its goal is at 500 kcal
+    Object.assign(next,got,{targets:{...own,...got.targets}});normalize(next);
+  }
   for(const{id,raw}of groups){const b=next.training.blocks[id];next.training.blocks[id]=fillBlock(b,fromMeso(b.program,raw))}
   return next;
 }
@@ -738,6 +741,40 @@ function goalNotice(){
     :S.targets.goal==='maintain'?[said+' Your goal is now Maintain.',ok,keep]:[said+` You are still ${on}.`,hold,ok];
   return `<div class="status goalnote">${notice(text,btns.map(b=>btn(b,0,1)).join(''))}</div>`;
 }
+/* the pace of Lose and Bulk, in percent of body weight a week (docs/ARCHITECTURE.md, "Pace"). targets.losePct and
+   targets.bulkPct hold what was saved. With none, the 500 kcal of GOALS. PACE is what is suggested */
+const PACE={lose:0.6,bulk:0.25},PACE_LOW=0.1,PACE_HIGH=1;
+const okPace=x=>isNum(x)&&x>=PACE_LOW&&x<=PACE_HIGH;
+/* the weight a pace is a share of on day k: the 7-day average, or with too few weigh-ins that week, that of the last
+   week that had one. So the target stays put when the weigh-ins stop */
+function paceWeight(k){
+  const avg=avgW(k);if(avg!==null)return avg;
+  const last=Object.keys(S.weights).filter(d=>d<=k).sort().pop();
+  return last?avgW(last)??S.weights[last]:null;
+}
+/* what a goal plans a day, in kcal over the burn (under it when below 0). null where it has no planned pace */
+function planKcal(goal,pct,kg){
+  const g=GOALS.find(x=>x[0]===goal);if(!g||g[2]===null)return null;
+  return pct&&kg?Math.sign(g[2])*pct/100*kg*KCAL_PER_KG/7:g[2];
+}
+const planNow=()=>{const g=planGoal();return planKcal(g,S.targets[g+'Pct'],paceWeight(today()))};
+const stepWords=step=>fmt(Math.round(Math.abs(step)/10)*10)+' kcal';
+/* the pace field, under Lose and Bulk: what it comes to in calories, and the suggested one */
+function paceHTML(){
+  const T=S.targets,g=T.goal,best=PACE[g];if(!best)return '';
+  const set=T[g+'Pct'],kg=paceWeight(today()),side=g==='lose'?'under':'over',u=wUnit();
+  const weight=kg===null?'':r1(toDisp(kg))+' '+u,at=p=>stepWords(planKcal(g,p,kg));
+  let says;
+  if(kg===null)says=`Log a weight to use a pace. Until then your target is 500 kcal ${side} your burn.`;
+  else{
+    const from=avgW(today())!==null?`${weight} is your 7-day average.`:`${weight} is from your last weigh-ins, up to ${shortDate(Object.keys(S.weights).filter(d=>d<=today()).sort().pop())}.`;
+    says=(set?`${set}% of ${weight} is ${at(set)} a day ${side} your burn. `:`Now 500 kcal a day ${side} your burn, which is ${r2(500*7/KCAL_PER_KG/kg*100)}% of ${weight} a week. `)+from
+      +(set===best?'':` Suggested: ${best}%, or ${at(best)} a day.`);
+  }
+  if(holding())says+=' Your target holds at Maintain, so the pace waits.';
+  return `<div class="inline"><label class="field"><span class="micro">Pace, % of body weight a week</span><input id="pace" inputmode="decimal" value="${set||''}" placeholder="e.g. ${best}"></label><button class="btn" data-a="savePace" aria-label="Save pace">Save</button></div>
+    <p class="note" id="pacenote">${says}</p>`+(set===best?'':`<button class="btn full" data-a="usePace">Use ${best}% a week</button>`);
+}
 function setKcal(k){ // keeps protein and fat grams, carbs absorb the change
   const T=S.targets;k=Math.round(k/10)*10;if(k===T.kcal)return false;
   if(T.mode==='pct'){T.kcal=k;applyPct();return true}
@@ -745,9 +782,9 @@ function setKcal(k){ // keeps protein and fat grams, carbs absorb the change
 }
 function syncGoal(){
   const reached=checkGoal();
-  const T=S.targets,g=GOALS.find(x=>x[0]===planGoal()),td=tdee();
+  const T=S.targets,step=planNow(),td=tdee();
   keepFactor(td); // with Custom too: Energy shows the correction. It is saved with the next change
-  const was=T.kcal,moved=!!g&&g[2]!==null&&!!td.best&&setKcal(td.best+g[2]);
+  const was=T.kcal,moved=step!==null&&!!td.best&&setKcal(td.best+step);
   if(moved&&T.trainKcal)T.trainKcal+=T.kcal-was;
   if(moved||reached)save();
 }
@@ -828,8 +865,8 @@ const SP={
     <div class="card stack">${trainHTML()}</div>
     </div></div>
     <div class="sec">${sech('Goal')}<div class="stack">
-    <div class="seg">${GOALS.map(([k,l])=>`<button data-a="goal" data-g="${k}" class="${(T.goal||'custom')===k?'on':''}" aria-pressed="${(T.goal||'custom')===k}">${l}</button>`).join('')}</div>
-    <p class="note">${T.goal&&T.goal!=='custom'?(td.best?'Target = daily burn of '+fmt(td.best)+' kcal'+(planGoal()==='lose'?' − 500 kcal':planGoal()==='bulk'?' + 500 kcal':'')+'. It changes as your burn changes. Protein and fat stay; carbs make up the rest.'+(T.trainOn?' The training day target moves by the same amount.':''):'No burn estimate yet. Add a weight or '+(inApp()?'read Apple Health.':'paste Health data.')):'Your target is the kcal you type above.'}</p>
+    <div class="seg">${GOALS.map(([k,l])=>`<button data-a="goal" data-g="${k}" class="${(T.goal||'custom')===k?'on':''}" aria-pressed="${(T.goal||'custom')===k}">${l}</button>`).join('')}</div>${paceHTML()}
+    <p class="note">${T.goal&&T.goal!=='custom'?(td.best?'Target = daily burn of '+fmt(td.best)+' kcal'+(planNow()?(planNow()<0?' − ':' + ')+stepWords(planNow()):'')+'. It changes as your burn'+(T[planGoal()+'Pct']?' and weight change.':' changes.')+' Protein and fat stay; carbs make up the rest.'+(T.trainOn?' The training day target moves by the same amount.':''):'No burn estimate yet. Add a weight or '+(inApp()?'read Apple Health.':'paste Health data.')):'Your target is the kcal you type above.'}</p>
     <div class="inline"><label class="field"><span class="micro">Goal weight (${u})</span><input id="gw" inputmode="decimal" value="${T.goalKg?r1(toDisp(T.goalKg)):''}" placeholder="e.g. ${u==='lb'?'175':'79.5'}"></label><button class="btn" data-a="saveGoalW">Save</button></div>${atGoalHTML()}
     <p class="note">The projected goal date is on Progress, under Weight.</p>
     </div></div>`}],
@@ -986,6 +1023,14 @@ async function openSnaps(){
 Object.assign(A,{
   snooze(){undoable('Backup reminder hidden today',()=>S.meta.snooze=today())},
   goal(d){setGoal(d.g);save();render()},
+  savePace(){
+    const key=S.targets.goal+'Pct',typed=$('#pace').value.trim(),v=Math.round(num(typed)*100)/100;
+    if(!typed&&S.targets[key])return undoable('Pace cleared',()=>delete S.targets[key]);
+    if(!okPace(v))return toast(`Enter a pace from ${PACE_LOW} to ${PACE_HIGH}% a week.`);
+    if(S.targets[key]===v)return toast('Pace saved');
+    undoable('Pace saved',()=>S.targets[key]=v);
+  },
+  usePace(){const g=S.targets.goal;undoable('Pace saved',()=>S.targets[g+'Pct']=PACE[g])},
   goalHold(){undoable('Goal set to Maintain',()=>setGoal('maintain'))},
   goalKeep(){undoable('Goal kept',()=>changeGoal(()=>{const r=S.goalReached;S.targets.goal=r.from;
     if(atOrPast(r.from)){delete r.switched;r.keep=r.seen=true}

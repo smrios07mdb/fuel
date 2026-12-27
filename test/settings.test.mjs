@@ -1724,3 +1724,88 @@ test('the week the goal weight is reached goes by the goal most of its days had,
   setClock(app, '2030-02-20T12:00:00');
   assert.equal(app.run("weekStats('2030-02-18').goal"), 'maintain');
 });
+
+// ---------- pace ----------
+// atWeight makes a person who burns 2,700 kcal, at `kg` for the last week.
+const paceScreen = app => words(app.run("ui.tab='settings';ui.sp='targets';render();document.querySelector('#app').innerHTML"));
+
+test('Lose and Bulk suggest a pace and show its calories, and keep 500 kcal until it is saved', async () => {
+  for (const [kg, goal, pct, use, target] of [
+    [60, 'lose', 0.6, 400, 2300], [110, 'lose', 0.6, 730, 1970], [60, 'bulk', 0.25, 170, 2870], [110, 'bulk', 0.25, 300, 3000],
+  ]) {
+    const app = atWeight(kg, goal, 'S.targets.goalKg=0'), said = `${goal} at ${kg} kg`;
+    assert.equal(kcal(app), goal === 'lose' ? 2200 : 3200, said);
+    assert.match(paceScreen(app), new RegExp(`Now 500 kcal a day ${goal === 'lose' ? 'under' : 'over'} your burn.* Suggested: ${pct}%, or ${use} kcal a day\\.`), said);
+    await app.tap('usePace');
+    assert.deepEqual([kcal(app), app.run(`S.targets.${goal}Pct`), app.run('makePack().targets.rest.kcal')], [target, pct, target], said);
+    assert.match(paceScreen(app), new RegExp(`${pct}% of ${kg} kg is ${use} kcal a day ${goal === 'lose' ? 'under' : 'over'} your burn\\. ${kg} kg is your 7-day average\\. .*Target = daily burn of 2,700 kcal [−+] ${use} kcal\\. It changes as your burn and weight change\\.`), said);
+    assert.doesNotMatch(app.screen(), /data-a="usePace"/, said);
+    assert.equal(openApp(app.localStorage).run('S.targets.kcal'), target, said);
+  }
+});
+
+test('a typed pace is saved, undone and cleared, and a slip is not saved', async () => {
+  const app = atWeight(90, 'lose', 'S.targets.goalKg=0;S.targets.trainOn=true;S.targets.trainKcal=2500;syncGoal()');
+  const extra = () => app.run('trainKcal()') - kcal(app), before = extra();
+  const type = async value => { paceScreen(app); app.run(`$('#pace').value='${value}'`); await app.tap('savePace'); };
+  await type('0,8'); // a comma, as some keyboards give
+  assert.deepEqual([kcal(app), app.run('S.targets.losePct'), extra()], [1910, 0.8, before], 'training days move by the same amount');
+  await app.tap('undo');
+  assert.deepEqual([kcal(app), app.run('S.targets.losePct')], [2200, undefined]);
+  await type('0.8');
+  for (const slip of ['fast', '0', '5', '-0.5']) {
+    await type(slip);
+    assert.equal(app.run('S.targets.losePct'), 0.8, slip);
+  }
+  await type('');
+  assert.deepEqual([kcal(app), app.run('S.targets.losePct')], [2200, undefined]);
+  // Lose and Bulk each keep their own, and Maintain and Custom have none
+  await type('0.8');
+  app.run("A.goal({g:'bulk'})");
+  assert.deepEqual([kcal(app), app.run('S.targets.bulkPct')], [3200, undefined]);
+  for (const goal of ['maintain', 'custom']) { app.run(`A.goal({g:'${goal}'})`); assert.doesNotMatch(paceScreen(app), /Pace, %/, goal); }
+  app.run("A.goal({g:'lose'})");
+  assert.equal(kcal(app), 1910);
+});
+
+test('the pace holds at the goal weight as 500 kcal did, near it and at it', () => {
+  for (const [goal, near, at, set, moving] of [['lose', 80.5, 80, 'S.targets.losePct=0.6', 2170], ['bulk', 79.5, 80, 'S.targets.bulkPct=0.25', 2920]]) {
+    assert.equal(kcal(atWeight(near, goal, set)), moving, goal + ' near');
+    const app = atWeight(at, goal, set);
+    assert.deepEqual([kcal(app), app.run('planGoal()'), app.run('goalInfo().plan')], [2700, 'maintain', 0], goal);
+    assert.match(paceScreen(app), /Your target holds at Maintain, so the pace waits\./);
+    assert.equal(app.run('S.targetHistory[today()].pct'), undefined);
+    app.run('A.goalKeep()');
+    assert.notEqual(kcal(app), 2700, goal + ' keeps going at the pace');
+    assert.equal(app.run('S.targetHistory[today()].pct'), goal === 'lose' ? 0.6 : 0.25);
+  }
+});
+
+test('with no weigh-in this week the pace goes by the last ones, and with none at all it is 500 kcal', () => {
+  const app = atWeight(90, 'lose', 'S.targets.goalKg=0;S.targets.losePct=0.6', [20, 22]);
+  assert.equal(kcal(app), 2110);
+  assert.match(paceScreen(app), /0\.6% of 90 kg is 590 kcal a day under your burn\. 90 kg is from your last weigh-ins, up to /);
+  const none = atWeight(90, 'lose', 'S.targets.goalKg=0;S.targets.losePct=0.6', []);
+  assert.equal(kcal(none), 2200);
+  assert.match(paceScreen(none), /Log a weight to use a pace\. Until then your target is 500 kcal under your burn\./);
+});
+
+test('an older backup keeps 500 kcal, a backup carries the pace, and a damaged one is refused', async () => {
+  const old = atWeight(90, 'lose', 'S.targets.goalKg=0');
+  const older = old.run('JSON.stringify(backupData())');
+  assert.doesNotMatch(older, /Pct/);
+  // brought onto a phone with a pace of its own: the backup's goal comes without one
+  const app = atWeight(90, 'bulk', 'S.targets.goalKg=0;S.targets.bulkPct=0.25;S.targets.losePct=1');
+  app.context.older = older;
+  assert.match(app.run('targetChange(bringNext(readData(older),[]))'), /Lose pace: 1% of body weight a week now, 500 kcal a day after\./);
+  await importFile(app, older);
+  assert.deepEqual([kcal(app), app.run('S.targets.losePct'), app.run('S.targets.bulkPct')], [2200, undefined, undefined]);
+
+  old.run('S.targets.losePct=0.6;save();render()');
+  const fresh = openApp();
+  await importFile(fresh, old.run('JSON.stringify(backupData())'));
+  assert.deepEqual([fresh.run('S.targets.losePct'), kcal(fresh)], [0.6, kcal(old)]);
+  assert.deepEqual(fresh.json('S.targetHistory'), old.json('S.targetHistory'));
+  for (const bad of ["j.targets.losePct=5", "j.targets.bulkPct='0.25'", "j.targets.losePct=0", "j.targetHistory[today()].pct='1'"])
+    assert.equal(fresh.run(`(()=>{const j=JSON.parse(JSON.stringify(S));${bad};return readData(JSON.stringify(j))})()`), null, bad);
+});

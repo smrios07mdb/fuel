@@ -211,7 +211,8 @@ const trainCarbs=()=>{const T=S.targets,k=trainKcal();return k===T.kcal?T.c:Math
    have their own. A day before the first entry has none, and goes by the targets of now */
 const entryDay=k=>{let at='';for(const d in S.targetHistory)if(d<=k&&d>at)at=d;return at}; // the entry that holds on day k
 function keepTargets(){
-  const T=S.targets,k=today(),H=S.targetHistory,now={kcal:T.kcal,p:T.p,c:T.c,f:T.f};
+  const T=S.targets,k=today(),H=S.targetHistory,now={kcal:T.kcal,p:T.p,c:T.c,f:T.f},pct=T[planGoal()+'Pct'];
+  if(pct)now.pct=pct; // the pace, for the plan of a past week
   if(T.trainOn)now.train={kcal:trainKcal(),c:trainCarbs()};
   delete H[k];delete H[addDays(k,1)]; // tomorrow's is there after a flight west, and would outlast a change made now
   if(JSON.stringify(H[entryDay(k)])!==JSON.stringify(now))H[k]=now;
