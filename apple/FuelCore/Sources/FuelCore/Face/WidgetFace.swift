@@ -59,7 +59,7 @@ public struct WidgetFace: Equatable, Sendable {
         public let eaten: Double
 
         init(target: Double, eaten: Double) {
-            let left = Remaining(target - eaten)
+            let left = Remaining(target: target, eaten: eaten)
             (text, over, met) = (left.amount.formatted(.number.locale(english)), left.over, left.over || left.amount == 0)
             self.eaten = over ? 1 : Remaining.eaten(left: target - eaten, target: target)
         }

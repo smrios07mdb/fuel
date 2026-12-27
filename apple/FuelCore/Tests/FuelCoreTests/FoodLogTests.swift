@@ -113,12 +113,12 @@ private func withWatch(_ body: (WatchStore, () throws -> WatchStore) throws -> V
 }
 
 @Test func overTheTargetShowsTheAmountOver() {
-    #expect(Remaining(640) == Remaining(640.4))
-    #expect(Remaining(640).word == "left")
-    #expect(Remaining(-120).amount == 120)
-    #expect(Remaining(-120).word == "over")
+    #expect(Remaining(target: 2600, eaten: 1960) == Remaining(target: 2600, eaten: 1959.6))
+    #expect(Remaining(target: 2600, eaten: 1960).word == "left")
+    #expect(Remaining(target: 2600, eaten: 2720).amount == 120)
+    #expect(Remaining(target: 2600, eaten: 2720).word == "over")
     // Less than half over is nothing left, not "0 over".
-    #expect(Remaining(-0.4).word == "left")
+    #expect(Remaining(target: 2600, eaten: 2600.4).word == "left")
     #expect(Remaining.eaten(left: 650, target: 2600) == 0.75)
     #expect(Remaining.eaten(left: -100, target: 2600) == 1)
     #expect(Remaining.eaten(left: 0, target: 0) == 0)
@@ -130,4 +130,32 @@ private func withWatch(_ body: (WatchStore, () throws -> WatchStore) throws -> V
     #expect(Day.since("2026-12-22", today: wednesday) == "yesterday")
     #expect(Day.since("2026-12-21", today: wednesday) == "on Monday")
     #expect(Day.since("2026-12-16", today: wednesday) == "on Dec 16")
+}
+
+/// A made-up day as the page worked it out (`test/foods.test.mjs` writes the file). `left` is below zero when over.
+private struct PageDay: Decodable {
+    struct Amounts: Decodable { let kcal, p: Double }
+    struct Left: Decodable { let kcal, p: Int }
+    let target, eaten: Amounts
+    let left: Left
+}
+
+@Test func whatIsLeftIsThePagesNumberOnManyMadeUpDays() throws {
+    let url = try #require(
+        Bundle.module.url(forResource: "food-left", withExtension: "json", subdirectory: "Fixtures"))
+    let days = try JSONDecoder().decode([PageDay].self, from: Data(contentsOf: url))
+    #expect(days.count == 400)
+    for day in days {
+        for (target, eaten, page) in [
+            (day.target.kcal, day.eaten.kcal, day.left.kcal), (day.target.p, day.eaten.p, day.left.p),
+        ] {
+            let watch = Remaining(target: target, eaten: eaten)
+            #expect(watch.amount == abs(page) && watch.over == (page < 0), "\(target) less \(eaten)")
+            let face = FaceNumbers.Amount(target: target, eaten: eaten)
+            #expect(face.text == abs(page).formatted() && face.over == (page < 0), "\(target) less \(eaten)")
+            let widget = WidgetFace.Amount(target: target, eaten: eaten)
+            #expect(widget.over == (page < 0) && widget.met == (page <= 0), "\(target) less \(eaten)")
+            #expect(widget.text == abs(page).formatted(.number.locale(Locale(identifier: "en_US"))))
+        }
+    }
 }

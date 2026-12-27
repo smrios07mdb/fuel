@@ -47,18 +47,16 @@ struct LoggedScreen: View {
                 .font(Type.sans(14)).foregroundStyle(look.muted)
                 .lineLimit(1).frame(height: 19)
             let day = Day.name(.now)
-            if let left = model.watch?.left(on: day) {
-                let remaining = Remaining(left.kcal)
+            if let watch = model.watch, let left = watch.left(on: day), let target = watch.targets(on: day) {
+                let remaining = Remaining(target: target.kcal, eaten: watch.eaten(on: day).kcal)
                 Text("\(remaining.amount.formatted()) kcal \(remaining.word) today")
                     .font(Type.sans(16, .bold)).foregroundStyle(look.text)
                     .lineLimit(1).frame(height: 21)
-                if let target = model.watch?.targets(on: day) {
-                    let beads = WatchPieces.beads(left: left.p, target: target.p)
-                    if beads.count > 0 {
-                        ProteinChain(count: beads.count, filled: beads.filled)
-                            .padding(.horizontal, Screen.side)
-                            .padding(.top, 7)
-                    }
+                let beads = WatchPieces.beads(left: left.p, target: target.p)
+                if beads.count > 0 {
+                    ProteinChain(count: beads.count, filled: beads.filled)
+                        .padding(.horizontal, Screen.side)
+                        .padding(.top, 7)
                 }
             }
             Spacer(minLength: 0)
