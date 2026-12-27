@@ -3,7 +3,7 @@ import Foundation
 /// What Today and the scores take from mTOR's own data, `fuel.json`: the ticked working sets, when each
 /// workout began and ended, the weights (kg by day) and the age in the profile.
 /// Warm-up sets are kept apart in that file and are not here.
-public struct TrainingLog: Sendable {
+public struct TrainingLog: Equatable, Sendable {
     public struct HardSet: Equatable, Sendable {
         public var day: String
         /// When it was ticked, in milliseconds since 1970. Nil for sets brought in from an older tracker.
@@ -130,4 +130,59 @@ public struct TrainingLog: Sendable {
         let profile: Profile?
         let weights: [String: Double]?
     }
+}
+
+/// What the scores of the watch and the widgets are worked out from: mTOR's training, weights and age, the files of
+/// the Health readings, the day and whether Apple Health is connected. Food is not one of them.
+public struct ScoreInputs: Equatable, Sendable {
+    private var connected: Bool
+    private var day, timeZone: String
+    private var log: TrainingLog
+    private var readings: [Reading]
+
+    /// Its date and size change when it is written again.
+    private struct Reading: Equatable, Sendable {
+        var name: String
+        var written: Date?
+        var size: Int?
+    }
+
+    /// From the files in `folder`, the one `fuel.json` is in. Throws when they cannot be read.
+    public init(folder: URL, connected: Bool, now: Date = .now, calendar: Calendar) throws {
+        self.connected = connected
+        (day, timeZone) = (HealthDays.key(now, calendar), calendar.timeZone.identifier)
+        log = try Files.read(folder.appending(path: FileStore.dataFile)).map(TrainingLog.init) ?? TrainingLog()
+        readings = []
+        let body = folder.appending(path: "Body")
+        guard FileManager.default.fileExists(atPath: body.path) else { return }
+        let keys: Set<URLResourceKey> = [.contentModificationDateKey, .fileSizeKey]
+        // The months and how far the reading got, as `BodyStore` names them. The other files there hold scores that
+        // were worked out, so they change because of the work itself.
+        readings = try FileManager.default.contentsOfDirectory(at: body, includingPropertiesForKeys: Array(keys))
+            .filter { $0.lastPathComponent.wholeMatch(of: /read\.json|\d{4}-\d{2}\.json/) != nil }
+            .map { file in
+                let values = try file.resourceValues(forKeys: keys)
+                return Reading(
+                    name: file.lastPathComponent, written: values.contentModificationDate, size: values.fileSize)
+            }
+            .sorted { $0.name < $1.name }
+    }
+}
+
+/// Lets the score work run only when what it starts from has changed. It is kept in memory, so the first time after
+/// the app starts always runs.
+public struct ScoreGate: Sendable {
+    private var done: ScoreInputs?
+
+    public init() {}
+
+    /// Runs `work` unless `inputs` are those it last went well with. `work` says whether it went well. Nil inputs,
+    /// such as on a locked phone, always run it.
+    public mutating func run(_ inputs: ScoreInputs?, _ work: () -> Bool) {
+        if let inputs, inputs == done { return }
+        done = work() ? inputs : nil
+    }
+
+    /// The next `run` works, whatever it is given.
+    public mutating func forget() { done = nil }
 }
