@@ -36,6 +36,7 @@ const find = () => {
   const { page, answer } = await phone(browser);
   const B = await import(require('path').resolve(__dirname, '../../../test/browser/made-up-body.mjs'));
   await answer(B.bodyDay(TODAY));
+  const week = reply => page.evaluate(text => window.fuelBodyWeek(text), JSON.stringify(reply));
   const progress = name => async () => { await nav(page, 'Progress'); await page.locator(`#app [data-a="pgOpen"][data-p="${name}"]`).first().click(); };
   const screens = [
     ['Foods', () => nav(page, 'Foods')],
@@ -47,6 +48,12 @@ const find = () => {
     ['Progress, Weight', progress('weight')],
     ['Progress, Food', progress('food')],
     ['Progress, Training', progress('lift')],
+    ['Progress, ATP', async () => {
+      await nav(page, 'Progress');
+      await week(B.bodyHalf(TODAY));
+      await page.locator('#app [data-a="pgOpen"][data-p="score"]').first().click();
+      for (const span of [B.bodyWeek, B.bodyMonth, B.bodyHalf]) await week(span(TODAY));
+    }],
   ];
   let n = 0;
   for (const [name, go] of screens) {

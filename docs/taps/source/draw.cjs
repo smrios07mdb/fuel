@@ -21,16 +21,16 @@ const only = process.argv[2] || '';
 const want = name => name.startsWith(only);
 
 // Every text under `floor` px and every contrast under 4.5, inside `sel`. Chips and units may be 14, as in the app.
+// The tab bar is read for contrast only: its names are 12 on a phone, as built.
 const check = ([sel, floor]) => {
   const lum = c => { const v = c.match(/[\d.]+/g).slice(0, 3).map(n => { n /= 255; return n <= .03928 ? n / 12.92 : ((n + .055) / 1.055) ** 2.4; }); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
   const ground = el => { for (; el; el = el.parentElement) { const s = getComputedStyle(el), b = s.backgroundColor; if (b && !/rgba\(0, 0, 0, 0\)|transparent/.test(b)) return b; } return 'rgb(255,255,255)'; };
-  const small = new Set(), faint = new Set(), root = document.querySelector(sel);
-  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  for (let n; (n = walk.nextNode());) {
+  const small = new Set(), faint = new Set();
+  for (const root of document.querySelectorAll(sel)) for (let walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), n; (n = walk.nextNode());) {
     const text = n.textContent.trim(), el = n.parentElement;
-    if (!text || el.closest('style,script,nav') || !el.getClientRects().length) continue;
+    if (!text || el.closest('style,script') || !el.getClientRects().length) continue;
     const s = getComputedStyle(el), size = parseFloat(s.fontSize);
-    if (size < floor) small.add(size + ' "' + text.slice(0, 24) + '"');
+    if (size < floor && !el.closest('nav')) small.add(size + ' "' + text.slice(0, 24) + '"');
     const a = lum(s.color), b = lum(ground(el)), ratio = (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
     if (ratio < 4.5) faint.add(ratio.toFixed(1) + ' "' + text.slice(0, 24) + '"');
   }
@@ -88,7 +88,7 @@ const check = ([sel, floor]) => {
     const { page } = await watchPhone();
     await page.evaluate(([what, look, how]) => Taps.show(Taps.watch(what, look, how)), [what, look, how]);
     await page.evaluate(() => document.fonts.ready);
-    if (how !== 'all' && !what.startsWith('body')) await report(page, `${what} ${look}`, '#art', 14);
+    await report(page, `${what} ${look}${how ? ' ' + how : ''}`, '#art', 14);
     const size = await page.locator('#art').boundingBox();
     return { caption, png: await page.locator('#art').screenshot({ omitBackground: false }), width: Math.round(size.width), bare: true };
   }
@@ -98,10 +98,8 @@ const check = ([sel, floor]) => {
     const p = await phone(browser, { init: [TAPS] });
     await progress(p.page);
     const card = await snap(p.page, { clip: '#muscles .card' });
-    await progress(p.page, 'week');
-    const week = await snap(p.page, { clip: '#app .card.list' });
-    await board('01-what-opens-nothing', 'What looks tappable and opens nothing', 'On main, Dec 27. Watch, Body: the three drawings and the two tiles, marked with a dashed line. Progress: the muscle rows. Day by day: the day rows.', [
-      await watch('Watch, Body', 'bodyNow', 'light', 'hits'), { caption: 'Progress, Sets per muscle', png: card, width: 358 }, { caption: 'Progress, Day by day', png: week, width: 358 }], 3, 300);
+    await board('01-what-opens-nothing', 'What looks tappable and opens nothing', 'On main, Dec 27. Watch, Body: the three drawings and the two tiles, marked with a dashed line. Progress: the muscle rows.', [
+      await watch('Watch, Body', 'bodyNow', 'light', 'hits'), { caption: 'Progress, Sets per muscle', png: card, width: 358 }], 2, 330);
     await p.context.close();
   }
   if (want('02-watch-body')) {
@@ -138,7 +136,7 @@ const check = ([sel, floor]) => {
     await progress(p.page, 'muscles');
     items.push({ caption: 'All muscles, now', png: await snap(p.page), width: 390 });
     await p.page.evaluate(() => Taps.rows());
-    await report(p.page, 'all muscles', '#app', 16);
+    await report(p.page, 'all muscles', '#app, nav', 16);
     items.push({ caption: 'All muscles, each row opens its muscle', png: await snap(p.page), width: 390 });
     await board('07-muscle-rows', 'Sets per muscle: the rows', 'The app on a made-up phone, and the same screen with the arrow that means “opens a page”. The whole row is the button.', items, 2);
     await p.context.close();
@@ -148,7 +146,7 @@ const check = ([sel, floor]) => {
     await progress(p.page, 'muscles');
     if (dark) await p.page.evaluate(() => Taps.dark());
     await p.page.evaluate(([which, more]) => Taps.muscle(which, more), [which, more || {}]);
-    await report(p.page, `${which} ${size.width}${dark ? ' dark' : ''}`, '#app', 16);
+    await report(p.page, `${which} ${size.width}${dark ? ' dark' : ''}`, '#app, nav', 16);
     const png = await snap(p.page, { keep });
     await p.context.close();
     return png;
@@ -178,15 +176,6 @@ const check = ([sel, floor]) => {
       { caption: 'Small laptop, 1280 by 800', png: await muscle({ width: 1280, height: 800, scale: 1 }, 'short', { health: false, keep: true }), width: 640 },
       { caption: '32 inch monitor, 2560 by 1440', png: await muscle({ width: 2560, height: 1440, scale: 1 }, 'short', { health: false, keep: true }), width: 1280 },
       { caption: 'Small laptop, Dark', png: await muscle({ width: 1280, height: 800, scale: 1 }, 'short', { health: false, keep: true, dark: true }), width: 640 }], 1, 1280);
-  }
-  if (want('12-day-by-day')) {
-    const p = await phone(browser, { init: [TAPS] });
-    await progress(p.page, 'week');
-    const items = [{ caption: 'Now', png: await snap(p.page, { clip: '#app .card.list' }), width: 358 }];
-    await p.page.evaluate(() => Taps.days());
-    items.push({ caption: 'Each day so far opens that day in Foods', png: await snap(p.page, { clip: '#app .card.list' }), width: 358 });
-    await board('12-day-by-day', 'Day by day: the day rows', 'The app on a made-up phone, and the same card with an arrow on each day so far. No new page: the row opens the day in Foods, as the lime button above it does for one day.', items);
-    await p.context.close();
   }
   await browser.close();
 })();

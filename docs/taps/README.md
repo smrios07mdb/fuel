@@ -1,6 +1,6 @@
 # What opens when you tap a score on the watch, or a muscle
 
-A design, Dec 27, 2026. Nothing here is built yet. Sergio saw the pictures on Dec 27 and chose "Build all 5 tasks", so the five tasks at the end are to be queued.
+A design, Dec 27, 2026. Nothing here is built yet. Sergio saw the pictures on Dec 27 and chose "Build all 5 tasks". One of the five was built already (see "Day by day" below), so four remain, and those are to be queued.
 
 Sergio asked for it on Dec 24, about mTOR's screens: "make them all clickable". The pages behind Today are drawn and built (`docs/today-pages.md`). This file does the same for the two places that still opened nothing on Dec 25, and uses those pages' layout and words. It follows `docs/declutter.md`: names on top, no Ease off or Rest sticker, few words.
 
@@ -10,7 +10,7 @@ Every number, exercise and workout in the pictures is made up. The made-up day i
 
 Checked on main on Dec 27 (commit `91490de`), in the code and on a made-up phone.
 
-![The watch's Body screen, Sets per muscle and Day by day, as they are now](01-what-opens-nothing.png)
+![The watch's Body screen and Sets per muscle, as they are now](01-what-opens-nothing.png)
 
 | # | Where | What a tap does now | In this design |
 | --- | --- | --- | --- |
@@ -18,7 +18,6 @@ Checked on main on Dec 27 (commit `91490de`), in the code and on a made-up phone
 | 2 | Watch, Body: the HRV and Rest HR tiles | Nothing. They are drawn as the button under them is | Each opens the same short page. Its own build task |
 | 3 | Progress, Sets per muscle: the three muscle rows | Nothing. Only "All 8 muscles" opens | Each opens that muscle's page |
 | 4 | Progress, Sets per muscle, all muscles: every row | Nothing | The same page |
-| 5 | Progress, Day by day: the seven day rows | Nothing. Only the lime "Open Thu, Jan 17" works | A day so far opens that day in Foods. No new page |
 
 Looked at and left as they are, because they are facts with no arrow, or have a button that works:
 
@@ -29,11 +28,13 @@ Looked at and left as they are, because they are facts with no arrow, or have a 
 | Train | "Last time" under an exercise, and the fibre blocks at the top | A line of text and a drawing of progress |
 | Train | The rows of "Logged before the plan changed" | A list of old sets with no arrow. There is nothing more to show |
 | Progress | The cards on Weight, Food and Training, and the rows of "Best set" | Figures and charts. The charts answer a touch with their values |
+| Progress, ATP | The chart, and the rows of "What helps" and "What hurts" | The chart answers a touch with its values. A row is a pattern with its days and its chip, and has no arrow. Nothing more is kept behind it |
+| Progress, Day by day | The seven day rows | They work: a day so far is a button that opens that day in Foods, and a day to come is switched off. See "Day by day" below |
 | Watch, Food | The cell ring | A drawing. The meal rows under it are the taps |
 | Watch, Today's workout | The exercise rows and "+ 3 more" | The crown scrolls them, and "Start" is the one action |
 | Watch, Done | The four tiles | `docs/watch-look.md` says "not tapped" |
 
-Everything else on Foods, Train, Progress and the watch is a button and works. `source/audit.cjs` lists the boxes on the page that are no button, and a person reads the list.
+Everything else on Foods, Train, Progress and the watch is a button and works. `source/audit.cjs` lists the boxes on the page that are no button, and a person reads the list. It opens Foods, Saved foods, Train, Progress and the six pages behind Progress, the ATP page on made-up readings.
 
 ## Watch: one short page per score
 
@@ -41,6 +42,7 @@ Everything else on Foods, Train, Progress and the watch is a button and works. `
 
 - **The arrow means it opens a page**, as on Today. Each name gets it, and each tile.
 - The whole column is the button: the name and its drawing, 60 by 79 points. A tile is about 90 by 48. Nothing else on Body moves.
+- "What does Apple say?" under the tiles is built and works. It stays as it is.
 - VoiceOver says the score as now and adds "Open" with the page's name.
 
 ![Sleep, ATP and Load in Light: as each opens, and the whole page](03-watch-pages-light.png)
@@ -57,7 +59,7 @@ Each page gives four answers in the same order:
 | Page | Under the words | The bar | The week | What to do |
 | --- | --- | --- | --- | --- |
 | Sleep | Hours asleep of hours needed | Normal range of the score | Seven nights. The dashed box is the normal range | When to be asleep |
-| ATP | This morning's number. Tor shows the live one, as on Body | Normal range of the morning score | Seven mornings in Tor's three colours | The Load to aim for |
+| ATP | This morning's number. Tor shows the live one, as on Body | Normal range of the morning score. **A new sum**, see below | Seven mornings in Tor's three colours | The Load to aim for |
 | Load | The aim | 0 to 21 with the aim in lime, as on Today | Seven days. Coral is a day over its aim | How much more fits, or reaches the aim |
 
 No sentence says Go, Ease off or Rest. Tor's colour says it, here as on Body.
@@ -66,7 +68,7 @@ No sentence says Go, Ease off or Rest. Tor's colour says it, here as on Body.
 
 - **The way back** is a tap on the top left corner, or a swipe from the left edge. The corner's tap area is 60 by 44 points.
 - **The HRV and Rest HR tiles** open the same page with the number in place of a drawing. Rest HR reads the same way with its own numbers.
-- Words are 14 or more. The words that answer and the last line are 16. The check in `source/draw.cjs` found nothing under 14 and no contrast under 4.5 to 1.
+- Words are 14 or more. The words that answer and the last line are 16. The check in `source/draw.cjs` reads every watch picture, opening views and whole pages. It found nothing under 14 and no contrast under 4.5 to 1.
 
 ### When something is missing
 
@@ -74,7 +76,7 @@ No sentence says Go, Ease off or Rest. Tor's colour says it, here as on Body.
 
 | Page | What is missing | What it shows |
 | --- | --- | --- |
-| Sleep | No night read | "No sleep read", the normal range, the nights before with a gap, "Wear your watch to bed." |
+| Sleep | No night read | "No sleep read", the nights before with a gap, "Wear your watch to bed." No range and no bar: the iPhone gives none for a day without a night |
 | Sleep | Fewer than 7 nights | The score and hours, "No usual yet", "4 of 7 nights are in.", the nights so far |
 | ATP | No score today | Tor asleep, "No ATP today", "Needs last night's readings.", the mornings before |
 | ATP | Fewer than 7 nights | Tor asleep, "Learning your usual", "4 of 7 nights are in." No week |
@@ -118,15 +120,15 @@ The page opens from a row and goes back to the same place. Four cards, in the or
 - **iPad mini 6**, upright (744 by 1133) and sideways (1133 by 744): two columns. Now and "What to add" on the left, the weeks and the exercises on the right.
 - **Website**, from 1280 by 800 to 2560 by 1440: the same two columns, no wider than 1,040 and centred. The website has Progress, so it has this page.
 - **Apple Watch**: nothing. The watch has no Progress.
-- Text is 16 or more, but the "On target" chip, which is 14 as everywhere in the app. Rows and buttons are 44 or more.
+- Text is 16 or more, but the "On target" chip, which is 14 as everywhere in the app. Rows and buttons are 44 or more. The check also reads the tab bar for contrast, in Light and Dark.
 
 **Dark** is drawn for every size. The iPhone app and the website are Light only today. Dark for the whole app is its own build (`docs/today-pages.md`, task 11), and this page does not wait for it. The watch pages are built in Light and Black, as the watch app has both.
 
-## Day by day: the day rows
+## Day by day: the day rows already work
 
-![The day rows now and with arrows](12-day-by-day.png)
+The first round of this design listed the seven day rows as dead and drew an arrow on them. That was wrong. Each row is a button already: a day so far opens that day in Foods, and a day to come is switched off. A browser test covers it ("tapping a day still opens that day").
 
-A day so far gets the arrow and opens in Foods, as the lime button does for one day. Days to come stay as they are. The build keeps "931 of 2,600 so far" on one line, which the drawing does not.
+So there is nothing to build, and the picture and the task are gone. The rows have no arrow, unlike the other things that open a page. Adding one would be a change of look, not a fix, and Sergio has not been asked about it.
 
 ## What mTOR already has, and what is new
 
@@ -134,8 +136,26 @@ A day so far gets the arrow and opens in Foods, as the lime button does for one 
 
 | For | Already there | New |
 | --- | --- | --- |
-| Watch pages | Today's three scores, the aim, the live ATP, this morning's ATP, the usual heart rate variability and its range, resting heart rate | The iPhone has the rest and does not send it yet: seven days of each score, each score's usual and normal range, hours asleep and needed, tonight's bedtime, and how many nights are in. The pack grows (`docs/watch-sync.md`, "Body in the pack"). The watch works nothing out |
+| Watch pages | On the watch: today's three scores, the aim, the live ATP, this morning's ATP and its band, the usual heart rate variability and its range, one resting heart rate | See the list under this table. The pack grows (`docs/watch-sync.md`, "Body in the pack"). The watch works nothing out |
 | Muscle page | The ticked sets with their dates, each exercise's muscles and shares, the aim of the current program, the next workout | New sums in the page: sets by week for one muscle, sets by exercise, and what the next workout adds. Earlier weeks are held against the current program's aim |
+
+What the pack must carry for the watch pages, and where it comes from:
+
+| The pack gets | For | On the iPhone today |
+| --- | --- | --- |
+| Seven days of Sleep, ATP and Load | The week on each page | Yes, by day |
+| Each of those days' ATP band | The three colours of the ATP week | Yes, by day |
+| Each of those days' Load aim | The coral bars of the Load week | Yes, by day |
+| The usual and normal range of Sleep | "Normal for you" and the bar | Yes, for a day with a night. None without one, so that page has no bar |
+| The usual of ATP | The open mark on the bar | Yes |
+| **The normal range of ATP** | "Above your normal" and the bar | **No. A new sum** |
+| The usual full day of Load | The line under the bar | Yes |
+| Hours asleep and hours needed, tonight's bedtime | The Sleep page | Yes |
+| How many nights and days are in, of how many | The empty states | Yes |
+| Seven nights of heart rate variability and of resting heart rate | The week on the two tile pages | Yes, by day |
+| The usual and normal range of resting heart rate | The Rest HR page's words and bar | Yes. The pack has one resting value and no usual |
+
+**The normal range of ATP is new.** The iPhone works out a usual for ATP, and normal ranges only for the readings behind it. `docs/today-pages.md` says its line "Normal for you is 55 to 71" was not built. The range proposed here is the same sum the readings use: the middle half of the morning ATP of the 30 days before, from the lower to the upper quarter, once 7 mornings are in. It goes in FuelCore with tests, as part of task 1. Until 7 mornings are in, the ATP page shows no bar, as "Learning your usual" does.
 
 **Needs new data, and is not in this design:** how sore a muscle is, and an injury. Both would need a note from Sergio. The first muscle picture marks this with a dashed box.
 
@@ -145,28 +165,29 @@ Each is one pull request. S is about half a day for a worker, M about a day.
 
 | # | Task | Size |
 | --- | --- | --- |
-| 1 | iPhone to watch: the pack carries the week, the usual and the normal range of each score, the hours, the bedtime and the count of nights. `docs/watch-sync.md` first, then FuelCore with tests | M |
+| 1 | iPhone to watch: the pack carries everything in the table "What the pack must carry": seven days of each score with each day's ATP band and Load aim, the usuals and normal ranges, the hours, the bedtime, the counts, and seven nights of heart rate variability and resting heart rate with resting heart rate's usual and range. It adds the new sum, the normal range of ATP. `docs/watch-sync.md` first, then FuelCore with tests | M |
 | 2 | Watch: the arrows on Body and the Sleep, ATP and Load pages, in Light and Black, with the way back, VoiceOver and the six empty states. Needs task 1. Its pictures need a watch simulator | M |
 | 3 | Watch: the HRV and Rest HR tiles open the same page. Needs tasks 1 and 2 | S |
 | 4 | Progress: each muscle row opens the muscle page, with its four cards, the states above, two columns from 700 wide, and tests | M |
-| 5 | Progress, Day by day: a day so far opens that day in Foods | S |
 
-Tasks 4 and 5 share `page/progress.js`, so they run one after the other. Tasks 1 to 3 share no file with them.
+Tasks 1 to 3 share no file with task 4. A fifth task, day rows that open Foods, was dropped: it is built.
 
 ## Choices Claude made that Sergio has not been asked about
 
-He was asked about the pictures as a whole, and said to build all five tasks. Ask before building anything here that turns out to matter:
+He was asked about the pictures as a whole, and said to build all the tasks. Ask before building anything here that turns out to matter:
 
 - That the last line of a watch page needs about one line of scrolling. Smaller bars would fit it without.
 - That the ATP page sets this morning's number against the normal range, while Tor shows the live one.
 - Every line of advice: "Asleep by 10:50 PM.", "Aim for Load 11.5 to 14.5.", "1.9 more still fits.", "Nothing to change.", "No more this week."
 - That the muscle page has no card of its own for "last trained". It is one line in the first card.
 - That earlier weeks are held against today's aim, also weeks from an earlier program.
-- That an exercise row opens its chart in Training, and that a day row opens Foods.
+- That an exercise row opens its chart in Training.
+- How the normal range of ATP is worked out: the middle half of the 30 mornings before.
+- That the day rows of Day by day keep their look, with no arrow.
 
 ## How the pictures were made
 
-`source/draw.cjs` opens the app from this repo on a made-up phone (`source/phone.cjs`) and takes each "now" picture from it. The proposed screens are drawn in that open page by `source/taps.js`, with the app's own styles, fonts and drawings. `source/small.py` then brings the files to 256 colours.
+`source/draw.cjs` opens the app from this repo on a made-up phone (`source/phone.cjs`) and takes each "now" picture from it. The proposed screens are drawn in that open page by `source/taps.js`, with the app's own styles, fonts and drawings. `source/small.py` then brings the files to 256 colours, with the Pillow version in `source/requirements.txt`. Playwright 1.66.1 drew them.
 
 Two limits:
 

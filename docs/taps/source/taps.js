@@ -88,8 +88,8 @@ window.Taps = (() => {
     hrv: ['HRV', { big: '62', unit: 'ms', say: 'Normal for you', bar: { from: 53, to: 64, now: 62, usual: 58, low: 40, top: 76 }, barSays: 'Normal 53 to 64',
       weekName: 'Last 7 nights', week: [57, 61, 49, 52, 60, 63, 62], weekHow: { top: 76, band: [53, 64] }, does: 'Nothing to change.' }],
     // ---- empty states ----
-    sleepNone: ['Sleep', { art: art.sleep(day({ sleep: null })), say: 'No sleep read', under: 'last night', barSays: 'Normal 76 to 88',  bar: { from: 76, to: 88, usual: 82, low: 40 },
-      weekName: 'Last 7 nights', week: [78, 82, 61, 74, 88, 80, null], weekHow: { top: 100, band: [76, 88] }, does: 'Wear your watch to bed.' }],
+    sleepNone: ['Sleep', { art: art.sleep(day({ sleep: null })), say: 'No sleep read', under: 'last night',
+      weekName: 'Last 7 nights', week: [78, 82, 61, 74, 88, 80, null], weekHow: { top: 100 }, does: 'Wear your watch to bed.' }],
     sleepFew: ['Sleep', { art: art.sleep(go()), say: 'No usual yet', under: '7:42 of 8:00', barSays: '4 of 7 nights are in.',
       weekName: 'Last 7 nights', week: [null, null, null, 74, 88, 80, 84], weekHow: { top: 100 }, does: 'Asleep by 10:50 PM.' }],
     atpNone: ['ATP', { art: art.atp(day({ ready: null })), say: 'No ATP today', barSays: 'Needs last night’s readings.',
@@ -100,7 +100,8 @@ window.Taps = (() => {
     loadNone: ['Load', { art: art.load(day({ load: null, loadFrom: null, loadTo: null })), say: 'No Load today', barSays: 'Needs heart rate from your watch.',
       weekName: 'Last 7 days', week: [9.4, 15.8, 6.8, 11.2, 13.1, 16.4, null], weekHow: { top: 21 }, does: 'Wear your watch all day.' }],
   });
-  // Body, as built since Dec 26 (`arrows: false`) and with the arrows that say what opens.
+  // Body, as built since Dec 26 (`arrows: false`) and with the arrows that say what opens. The button under the tiles
+  // is built and works: its top is on screen as Body opens.
   function body(look, arrows, hits) {
     const L = LOOK[look], b = go();
     const one = (kind, name) => `<div style="text-align:center;color:${L.muted};position:relative"><div class="tw-wnm" style="display:flex;justify-content:center;align-items:center;gap:2px;height:17px">${name}${arrows ? GO : ''}</div>`
@@ -108,7 +109,8 @@ window.Taps = (() => {
     const tile = (name, n) => `<div class="tw-wtile" style="background:${L.card};box-shadow:inset 0 0 0 ${L.edge}px ${L.line}"><div style="font-weight:700;color:${L.muted};display:flex;justify-content:space-between;align-items:center">${name}${arrows ? GO : ''}</div><div class="d" style="font-size:17px">${n}</div>${hits ? '<i class="tw-hit" style="inset:-3px"></i>' : ''}</div>`;
     return frame(look, 'Body', () => `<div style="display:flex;justify-content:space-between;padding-top:7px">${one('sleep', 'Sleep')}${one('atp', 'ATP')}${one('load', 'Load')}</div>
       <div style="margin-top:6px;font-size:16px">Aim <b>11.5 to 14.5</b></div><div style="margin-top:6px;font-size:16px"><b>This morning 72</b></div>
-      <div style="display:flex;gap:6px;margin-top:8px">${tile('HRV', '62')}${tile('Rest HR', '51')}</div>`, { back: false });
+      <div style="display:flex;gap:6px;margin-top:8px">${tile('HRV', '62')}${tile('Rest HR', '51')}</div>
+      <div class="tw-wnm" style="display:flex;justify-content:space-between;align-items:center;height:44px;margin-top:8px;padding:0 10px;border-radius:12px;font-weight:700;background:${L.card};box-shadow:inset 0 0 0 ${L.edge}px ${L.line}"><span style="white-space:nowrap">What does Apple say?</span>${GO}</div>`, { back: false });
   }
   // `how`: 'top' is the screen as it opens, 'all' the whole page as the crown scrolls it, 'back' marks where a tap goes back.
   function watch(what, look, how = 'top') {
@@ -139,11 +141,10 @@ window.Taps = (() => {
   .tapsrow>b{font-family:var(--display);font-size:var(--f-title)}
   button.mus{display:block;width:100%;text-align:left}
   .mhead .end{display:flex;align-items:center;gap:6px;flex:none}
-  .dayline.tapsgo{position:relative;padding-right:24px}.dayline.tapsgo>.chev{position:absolute;right:3px;top:50%;margin-top:-10px;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
   .tapsnew{margin:10px 0 0;padding:10px 12px;border:var(--dash);border-radius:var(--r-field);color:var(--muted)}`;
   const DARK = `
   :root{--page:#14102B;--card:#221A47;--white:#221A47;--muted:#C3BCE0;--violet-tint:#4B4180;--press:#2B2547;--line:2px solid #8C84B8;--dash:2px dashed #8C84B8;--shadow-card:none;--shadow-btn:none;--graph-dot:#2B2547}
-  html,body{color:#fff}.chip,.btn.pri,nav .fab{color:#14102B}nav{background:#14102B}nav button.on .ni{background:#fff;color:#14102B}nav button.on{background:none;color:#fff}.btn.round{background:#221A47;color:#fff}
+  html,body{color:#fff}.chip,.btn.pri,nav .fab,.badge{color:#14102B}nav{background:#14102B}nav button.on .ni{background:#fff;color:#14102B}nav button.on{background:none;color:#fff}body.web nav>div>button[data-t].on{background:#fff;color:#14102B}.btn.round{background:#221A47;color:#fff}
   .mbar i,.tapsweeks u{border-color:#14102B}`;
   const MUSCLE = {
     short: { name: 'Chest', n: 6, state: 'Short', off: 'Short by 4.', when: 'Last trained Mon.',
@@ -191,16 +192,6 @@ window.Taps = (() => {
       chip?.remove();
     }
   }
-  // Day by day: each day that has passed opens that day in Foods.
-  function days() {
-    document.querySelector('#app').insertAdjacentHTML('afterbegin', `<style>${PCSS}</style>`);
-    for (const el of document.querySelectorAll('#app .dayline:not(.dayhead)')) {
-      if (/Sat|Sun/.test(el.innerText)) continue;
-      el.classList.add('tapsgo');
-      el.insertAdjacentHTML('beforeend', CHEV);
-    }
-    document.querySelector('#app .dayhead')?.classList.add('tapsgo');
-  }
   const dark = () => document.head.insertAdjacentHTML('beforeend', `<style>${DARK}</style>`);
-  return { watch, show, muscle, rows, days, dark };
+  return { watch, show, muscle, rows, dark };
 })();
