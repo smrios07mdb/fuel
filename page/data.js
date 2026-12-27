@@ -7,6 +7,7 @@
    is not enough: only seed() writes it, so a new phone. Loaded and restored data keeps its own v, which save() writes
    back. Set v on that data before its first save, or a rolled back page takes it as its own and writes over it */
 const DATA_VERSION=1;
+const NIGHT_ENDS=4; // food logged before this hour is a snack of the night, as on the watch (`Day.meal`)
 const LS='fuel.v1', SLOTS=['Breakfast','Lunch','Dinner','Snacks'], KG_PER_LB=0.45359237, OZ=28.3495, KCAL_PER_KG=7700;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -360,14 +361,14 @@ function usualName(slot){
 /* the next meal to eat on day k: the first one not eaten or skipped from now on, else the first such one. null with none */
 function nextMeal(k){
   const skip=(S.log[k]||{}).skip||[],open=BY_TIME.filter(s=>!skip.includes(s)&&!entries(k).some(e=>e.slot===s));
-  const from=k===today()?BY_TIME.indexOf(slotNow()):0;
+  const from=k===today()&&new Date().getHours()>=NIGHT_ENDS?BY_TIME.indexOf(slotNow()):0; // at night the day's meals are all ahead
   return open.find(s=>BY_TIME.indexOf(s)>=from)||open[0]||null;
 }
 /* the meal that Fits what is left and the plus sheet add to today: the next one, never one whose time has passed.
-   After 22:00 that is Snacks, as on Today */
+   After 22:00 and before 4 that is Snacks */
 function addSlot(){
-  const now=slotNow(),next=nextMeal(today());
-  return next&&new Date().getHours()<22&&BY_TIME.indexOf(next)>=BY_TIME.indexOf(now)?next:now;
+  const now=slotNow(),next=nextMeal(today()),h=new Date().getHours();
+  return next&&h>=NIGHT_ENDS&&h<22&&BY_TIME.indexOf(next)>=BY_TIME.indexOf(now)?next:now;
 }
 function kcalByFood(days){const from=addDays(today(),-days+1),m={};for(const k of Object.keys(S.log))if(k>=from)for(const e of entries(k))m[e.foodId]=(m[e.foodId]||0)+e.kcal;return m}
 function genericFoods(){const m=kcalByFood(30);return S.foods.filter(isEst).sort((a,b)=>(m[b.id]||0)-(m[a.id]||0)||a.name.localeCompare(b.name))}
@@ -649,6 +650,8 @@ function scoresHTML(){
     <p class="note">Load runs from 0 to ${LOAD_TOP}, as Whoop’s strain does. It climbs fast on an easy day and slowly on a hard one.</p></details>`);
 }
 const SLOT_HOUR={Breakfast:8,Lunch:12,Snacks:15,Dinner:19}; // food is logged to a meal, not a time
+/* a snack from the night goes to Health at the time it was logged: 3 PM would be hours after it was eaten */
+const eatenAt=(k,e)=>{if(e.slot==='Snacks'&&e.at){const d=new Date(e.at);if(ymd(d)===k&&d.getHours()<NIGHT_ENDS)return e.at}return atHour(k,SLOT_HOUR[e.slot])};
 function writeSet(){ // {from, off}. null until Health is connected
   let w=null;try{w=JSON.parse(localStorage.getItem(HEALTH_WRITE))}catch(e){}
   if(isObj(w)&&isDay(w.from))return w;
@@ -675,7 +678,7 @@ function doneWorkouts(from){
 function healthRecords(from){
   const out=[],grams=n=>Math.max(0,n); // Health takes no number below zero
   for(const k of Object.keys(S.log))if(k>=from)for(const e of entries(k))
-    out.push({id:e.id,kind:'food',day:k,slot:e.slot,at:atHour(k,SLOT_HOUR[e.slot]),name:e.name,kcal:grams(e.kcal),p:grams(e.p),c:grams(e.c),f:grams(e.f)});
+    out.push({id:e.id,kind:'food',day:k,slot:e.slot,at:eatenAt(k,e),name:e.name,kcal:grams(e.kcal),p:grams(e.p),c:grams(e.c),f:grams(e.f)});
   for(const k of Object.keys(S.weightTyped))if(k>=from&&S.weights[k]!=null){
     const at=((S.weighed||{})[k]||{}).at; // when it was weighed, unless it was typed for another day
     out.push({id:'weight.'+k,kind:'weight',day:k,at:at&&ymd(new Date(at))===k?at:atHour(k,12),kg:S.weights[k]});
