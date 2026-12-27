@@ -144,7 +144,7 @@ test('the other rules: add to every set, add to the heaviest, and reps only', as
   await log(page, 'Band wave', [[20, 12], [20, 11]]);
   await next(page);
   await goDay(page, 'Cellar day');
-  await says(page, 'Stack lift', '130, 110 lb, same reps. Every set made its reps, so add 10 lb.');
+  await says(page, 'Stack lift', '130, 110 lb × 9, 7 reps. Every set made its reps, so add 10 lb.');
   await says(page, 'Flat press', '65 lb × 8 reps. That is 5 lb more than your heaviest set last time.');
   await says(page, 'Band wave', '13+ reps a set at 20 lb. Your best set last time had 12.');
   await tickSet(page, 'Stack lift', 2);

@@ -370,7 +370,7 @@ function targetText(b,q,t){
     case 'first':return (t.elsewhere?'No log for this day yet.':'No history yet.')+' Pick a weight you can lift for the lowest reps.';
     case 'blank':return 'No weight logged last time. Pick a weight you can lift for the lowest reps.';
     case 'hold':return 'Target: '+(at?at+', ':'')+'same as last time. This cycle holds your loads.';
-    case 'every-set':return `Target: ${at}, same reps. Every set made its reps, so add ${amount(t.step)}.`;
+    case 'every-set':return `Target: ${at} × ${plan} reps. Every set made its reps, so add ${amount(t.step)}.`;
     case 'repeat':return `Target: ${at} × ${plan} reps, the same weight as last time.`+(t.step?` Add ${amount(t.step)} once every set makes its reps${t.at==null?'':' at '+amount(t.at)}.`:'');
     case 'lighter':return `Target: ${at} × ${plan} reps. Reps fell short two times in a row, so this is lighter.`;
     case 'away':return 'Target: '+(at?at+', ':'')+'same as last time. No log of this exercise in the last two weeks, so the weight stays.';
