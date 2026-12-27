@@ -86,6 +86,7 @@ Back up first: older code may not read newer data. `README.md` has the steps.
 | The watch app is older than the phone's | "Update mTOR on your watch" |
 | A widget has no score for today | "Open mTOR" |
 | Tests fail on main | nothing is published; the run on GitHub is red |
+| The web server hands out a file of another version during an update | nothing: the old version stays, and the next visit tries again. `sw.js` holds the fingerprint of each file |
 | A finished app crashes in the TestFlight check | nothing is sent. The same goes for a build that hangs or is cancelled. If its changes were not sent yet, it is tried once more after 3 hours, then waits for the next merge that changes the apps |
 | An app is too old | it stops opening: 90 days by TestFlight, a year from the Mac. For TestFlight, Settings shows the last day and warns 14 days before |
 

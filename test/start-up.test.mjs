@@ -4,12 +4,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { scriptsOf } from './one-page.mjs';
-import { read, html, openApp, logByPaste, editEntry, todayTotals, rounded, LINES, LINES_TOTAL, fill, usedPhone, lookColours, screensPage, pictureWords, bodyStorage, made, text, memoryStorage, loadProgram, onTrain, typeWarm, LB, PROGRAM_A } from './helpers.mjs';
+import { read, html, openApp, logByPaste, editEntry, todayTotals, rounded, LINES, LINES_TOTAL, fill, usedPhone, lookColours, screensPage, pictureWords, bodyStorage, made, text, memoryStorage, loadProgram, onTrain, typeWarm, LB, PROGRAM_A, serviceWorker } from './helpers.mjs';
 
 test('the app starts on an empty phone and every tab renders', async () => {
   const app = openApp();
@@ -126,22 +127,90 @@ test('every file the service worker caches for offline use exists', () => {
 
 test('a kept version is fetched whole and never renewed one file at a time', async () => {
   const on = {}, kept = [], sent = [], served = 'kept';
-  const cache = { addAll: async list => { kept.push(...list); }, match: async req => (req.url.endsWith('/kept.js') ? served : undefined), put: async req => { kept.push(req); } };
+  const cache = { match: async req => (req.url.endsWith('/kept.js') ? served : undefined), put: async req => { kept.push(req); } };
   vm.runInNewContext(read('sw.js'), {
     self: { addEventListener: (type, fn) => { on[type] = fn; }, skipWaiting() {}, clients: { claim() {} } },
     caches: { open: async () => cache, keys: async () => [] }, URL, location: { origin: 'https://made-up.example.test' },
     Request: class { constructor(url, options) { Object.assign(this, { url, ...options }); } },
-    fetch: async req => { sent.push(req.url); return { ok: true, clone() {} }; },
+    fetch: async req => { sent.push(req); return { ok: true, clone() {} }; },
   });
   let done;
   on.install({ waitUntil: p => { done = p; } });
   await done;
-  assert.ok(kept.length > 20 && kept.every(r => r.cache === 'reload'), 'the browser\u2019s own cache may hold a file of the version before');
+  assert.ok(sent.length > 20 && sent.every(r => r.cache === 'reload'), 'the browser\u2019s own cache may hold a file of the version before');
+  assert.equal(kept.length, sent.length);
+  sent.length = 0;
   const ask = async name => { let answer; on.fetch({ request: { method: 'GET', url: 'https://made-up.example.test/page/' + name }, respondWith: p => { answer = p; } }); return answer; };
   assert.equal(await ask('kept.js'), served);
   assert.deepEqual(sent, []);
   await ask('new.js');
-  assert.deepEqual(sent, ['https://made-up.example.test/page/new.js']);
+  assert.deepEqual(sent.map(r => r.url), ['https://made-up.example.test/page/new.js']);
+});
+
+// A published version with made-up files: the real sw.js, its cache name and fingerprints filled as publishing does.
+function release(n) {
+  const sw = read('sw.js');
+  const paths = [...sw.match(/const SHELL = \[([\s\S]*?)\]/)[1].matchAll(/'([^']+)'/g)].map(m => m[1]).filter(f => f !== './');
+  const files = Object.fromEntries(paths.map(f => [f, `version ${n} of ${f}`]));
+  const prints = Object.fromEntries(Object.entries(files).map(([f, body]) => [f, createHash('sha256').update(body).digest('hex')]));
+  return { files, source: sw.replace("'fuel-local'", `'fuel-${n}'`).replace('const PRINTS = {};', `const PRINTS = ${JSON.stringify(prints)};`) };
+}
+// A phone that has version 1 whole.
+async function phoneWithOne() {
+  const one = release(1), server = { files: one.files }, old = serviceWorker(one.source, server);
+  await old.update();
+  return { one, server, old };
+}
+// Every file of the version, and the address of the app itself, comes from what is kept, with no network.
+async function servesWhole(worker, server, version) {
+  server.offline = true;
+  for (const [path, body] of Object.entries(version.files)) assert.equal(await worker.get(path), body);
+  assert.equal(await worker.get(''), version.files['index.html']);
+  server.offline = false;
+}
+
+test('an update with one old file in the mix is refused, and the old version stays whole', async () => {
+  for (const stale of ['page/foods.js', 'index.html', 'fonts/dm-sans-latin-400.woff2']) {
+    const { one, server, old } = await phoneWithOne(), two = release(2);
+    server.files = { ...two.files, [stale]: one.files[stale] };
+    // The page is asked for under two names, the app's own address and index.html, and either can be refused first.
+    const refused = stale === 'index.html' ? '(\\./|index\\.html)' : stale.replaceAll('.', '\\.');
+    await assert.rejects(serviceWorker(two.source, server, old.stores).update(), { message: new RegExp(`^${refused} is not the file of this version$`) });
+    assert.deepEqual([...old.stores.keys()], ['fuel-1'], 'nothing of the new version is kept');
+    await servesWhole(old, server, one);
+  }
+});
+
+test('an update with one file that fails is refused', async () => {
+  const { one, server, old } = await phoneWithOne(), two = release(2);
+  server.files = { ...two.files };
+  delete server.files['page/foods.js'];
+  await assert.rejects(serviceWorker(two.source, server, old.stores).update()); // the server answers 404
+  server.offline = true;
+  await assert.rejects(serviceWorker(two.source, server, old.stores).update()); // no answer at all
+  assert.deepEqual([...old.stores.keys()], ['fuel-1']);
+  await servesWhole(old, server, one);
+});
+
+test('a whole update is kept, past the browser\u2019s own cache, and takes the place of the old version', async () => {
+  const { server, old } = await phoneWithOne(), two = release(2);
+  server.files = two.files;
+  const next = serviceWorker(two.source, server, old.stores);
+  await next.update();
+  assert.ok(next.asked.length > 20 && next.asked.every(r => r.cache === 'reload'));
+  assert.deepEqual([...next.stores.keys()], ['fuel-2']);
+  await servesWhole(next, server, two);
+});
+
+test('the visit after a refused update tries again and gets the whole new version', async () => {
+  const { one, server, old } = await phoneWithOne(), two = release(2);
+  server.files = { ...two.files, 'page/foods.js': one.files['page/foods.js'] };
+  await assert.rejects(serviceWorker(two.source, server, old.stores).update());
+  server.files = two.files; // the server has caught up
+  const next = serviceWorker(two.source, server, old.stores);
+  await next.update();
+  assert.deepEqual([...next.stores.keys()], ['fuel-2']);
+  await servesWhole(next, server, two);
 });
 
 test('index.html loads every file in page/ once, data.js first and app.js last, and none is very long', () => {

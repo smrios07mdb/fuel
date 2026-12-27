@@ -36,7 +36,7 @@ Read `docs/ARCHITECTURE.md` first: the parts, where data lives, publishing and f
 ## Rules for a change
 
 - A new food or training rule goes in the page, never in Swift. The watch is sent the answer in the pack (`makePack`). The body scores are an exception: they are in `apple/FuelCore` (`docs/body.md`). So are three rules the watch applies itself: which daily target applies, the order of sets in a superset, and when a rest starts. A change to one of those must be made in the page and in FuelCore (`docs/ARCHITECTURE.md`).
-- Do not number or rename the cache in `sw.js`. `.github/workflows/site.sh` puts the commit in `'fuel-local'` at publish, and publishing stops if that line differs.
+- Do not number or rename the cache in `sw.js`. `.github/workflows/site.sh` puts the commit in `'fuel-local'` and the fingerprint of each file in `PRINTS` at publish, and publishing stops if either line differs.
 - A new file the page needs goes in `SHELL` in `sw.js`. A script or style goes in `page/` and is loaded by `index.html`; the site and the iPhone app take that folder and `fonts/` whole. A file anywhere else also goes in `FILES` in `site.sh`, `apple/project.yml` and `apple/Phone/PageFiles.swift`.
 - The repo is public. Every example, test and picture uses made-up data, never a real program, log or health reading.
 
