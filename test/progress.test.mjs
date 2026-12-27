@@ -18,6 +18,9 @@ test('an empty past week leads to a day in that week, not to today', async () =>
 const onProgress = async app => { await app.tap('tab', { t: 'progress' }); await app.tap('pgOpen', { p: 'lift' }); return app.screen(); };
 const lift = (block, over) => ({ ...aSet(block, 'wobble-press', 'Wobble press'), weight: 45.359, reps: 6, ...over });
 const addSets = (app, block, sets) => app.run(`S.training.blocks['${block}'].sets.push(...${JSON.stringify(sets)}); save()`);
+// One ticked set of the wobble press in a given cycle and day of a block, so a lift done on two program days can be told apart.
+const liftedOn = (app, date, lb, { block = 'made-up-a', cycle = 0, day = 0 } = {}) =>
+  addSets(app, block, [lift(block, { cycle, day, date, weight: lb / 2.20462262 })]);
 const nothingLogged = async () => { const app = await withTwoBlocks(); freshBlockA(app); return app; };
 
 test('Progress, Training shows the empty text until a set is ticked', async () => {
@@ -424,8 +427,8 @@ test('the last 28 days give weight, food and a lift a line each, with what chang
   app.run(`S.targets.kcal=2000;S.targets.trainOn=false;
     S.weights['2029-12-01']=90;S.weights['2030-01-01']=83;S.weights['2030-01-16']=82;
     for(const[k,kcal]of[['2030-01-08',1900],['2030-01-15',2100],['2030-01-16',5000]])S.log[k]={complete:k!=='2030-01-16',entries:[{id:'e'+k,slot:'Lunch',name:'Stew',g:1,kcal,p:1,c:1,f:1}]}`);
-  tickedOn(app, 1, '2030-01-07', { weight: 35 / 2.20462262 });
-  did(app, 1, '2030-01-14', { workout: 1, weight: 45 / 2.20462262 });
+  liftedOn(app, '2030-01-07', 35);
+  liftedOn(app, '2030-01-14', 45, { cycle: 1 }); // the same program day, a cycle later
   const screen = shown(await onProgressPage(app));
   assert.match(screen, /Weight 180\.8 lb Down 2\.2 lb/);
   assert.match(screen, /Food 2,000 kcal A day, on target/);
@@ -486,4 +489,54 @@ test('the week’s average burn and pace leave out a short watch day, as the dai
   assert.equal(copied.match(/· burn [\d,]+ \(not counted\) ·/g).length, 1);
   assert.match(copied, /· burn 630 \(not counted\) ·/);
   assert.match(app.run('pWeek()'), /From intake − burn.{0,80}· 6 days/);
+});
+
+test('the lift line compares the latest workout only with workouts of the same program day', async () => {
+  const app = progressPhone();
+  // day 1 is heavy and day 2 light, and both go up
+  liftedOn(app, '2030-01-01', 200);
+  liftedOn(app, '2030-01-03', 120, { day: 1 });
+  liftedOn(app, '2030-01-08', 210, { cycle: 1 });
+  liftedOn(app, '2030-01-10', 130, { cycle: 1, day: 1 });
+  assert.deepEqual(app.json('(l=>[l.says,l.pts])(liftLine())'), ['Up 10 lb', [120, 130]]);
+  assert.match(shown(await onProgressPage(app)), /Wobble press 130 lb Up 10 lb/);
+});
+
+test('with one workout of the latest program day, the lift line compares it with nothing', () => {
+  const app = progressPhone();
+  liftedOn(app, '2030-01-08', 200);
+  liftedOn(app, '2030-01-10', 120, { day: 1 });
+  assert.equal(app.run('liftLine().says'), 'No same workout to compare');
+  // the first day of another block is another program day
+  app.run(`addProgram(readProgram(${JSON.stringify(read('test/browser/made-up-program.json').replace('"made-up-a"', '"made-up-c"'))}))`);
+  liftedOn(app, '2030-01-14', 150, { block: 'made-up-c' });
+  assert.equal(app.run('liftLine().says'), 'No same workout to compare');
+});
+
+test('the 7-day scale pace counts the days between the two sets of weigh-ins, and waits for 2 this week', () => {
+  const app = openApp();
+  // Mondays and Sundays, on an even made-up loss of 0.1 kg a day
+  const weighed = day => {
+    setClock(app, `2030-01-${day}T12:00:00`);
+    for (const k of ['2030-01-07', '2030-01-13', '2030-01-14', '2030-01-15']) if (k <= `2030-01-${day}`) app.run(`S.weights['${k}']=80-0.1*dayDiff('2030-01-07','${k}')`);
+    const kg = app.run(`weekStats('2030-01-14').actKg`);
+    return [kg === null ? null : Math.round(kg * 1000) / 1000, app.run(`weekText('2030-01-14')`).match(/ · scale (.*)/)[1]];
+  };
+  assert.deepEqual(weighed(14), [null, 'n/a'], 'one weigh-in this week');
+  assert.deepEqual(weighed(15), [-0.7, '−1.5 lb/wk']);
+});
+
+test('with cycleDays the planned workouts are one week’s share of the cycle', () => {
+  const sixDays = cycleDays => progressPhone(p => {
+    p.plans.usual = [1, 2, 3, 4, 5, 6].map(n => ({ name: `Made-up day ${n}`, slots: p.plans.usual[1].slots }));
+    p.volume.cycleDays = cycleDays;
+  });
+  // 6 workouts in 8.5 days is 4.9 a week; in 7 days, or with no cycleDays, the count stands
+  for (const [cycleDays, planned] of [[8.5, 5], [7, 6], [undefined, 6]]) {
+    const app = sixDays(cycleDays);
+    assert.equal(weekOf(app, '2030-01-14').planned, planned, `up next, cycleDays ${cycleDays}`);
+    liftedOn(app, '2030-01-08', 100);
+    assert.equal(weekOf(app, '2030-01-07').planned, planned, `trained, cycleDays ${cycleDays}`);
+    assert.match(app.run(`weekText('2030-01-07')`), new RegExp(`\\nTraining: 1 workout of ${planned} planned `));
+  }
 });
