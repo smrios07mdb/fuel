@@ -217,6 +217,33 @@ private let moves = [
         #expect(away.nextMonth(at(key(20), 0, home)) == at("2030-02-01", 0, "America/Los_Angeles"))
     }
 
+    @Test func aLateLandingWestStartsThereWithTheNextDateThere() {
+        let (madrid, ny) = (calendar("Europe/Madrid"), calendar(home))
+        // 8 PM in New York on the 9th is the 10th in Madrid.
+        let away = DayZones(
+            ny, kept: DayZones(madrid).changes, until: at(key(9), 14, "Europe/Madrid"), now: at(key(9), 20, home))
+        #expect(away.changes.map(\.from) == ["", key(10)])
+        #expect(away.key(at(key(9), 19, home)) == key(9) && away.key(at(key(10), 7, home)) == key(10))
+    }
+
+    /// Read at any hour in one zone, and in the other from 1 to 30 hours later, also across the date line.
+    @Test(arguments: [
+        ("Europe/Madrid", home), (home, "Europe/Madrid"), ("Asia/Tokyo", "Pacific/Honolulu"),
+        ("Pacific/Honolulu", "Asia/Tokyo"), ("Pacific/Kiritimati", "Pacific/Midway"),
+    ])
+    func noDayEndsBeforeItStartsAndTheDayOfTheLastReadKeepsItsStart(_ from: String, _ to: String) {
+        let before = DayZones(calendar(from))
+        for hour in 0..<24 {
+            for later in 1...30 {
+                let until = at(key(9), Double(hour), from)
+                let now = until.addingTimeInterval(Double(later) * 3600)
+                let zones = DayZones(calendar(to), kept: before.changes, until: until, now: now)
+                #expect((6...14).allSatisfy { zones.start(of: key($0)) <= zones.start(of: key($0 + 1)) })
+                #expect(zones.start(of: before.key(until)) == before.start(of: before.key(until)))
+            }
+        }
+    }
+
     /// A flight on the 10th, and Health fails on one day: the one before, the long or short one of the move, or a later one.
     /// Its heart rate then comes from its own readings.
     @Test(arguments: moves, [9, 10, 11, 12]) func aDayThatFailsIsLeftOutWholeAndItsNeighboursKeepAll(

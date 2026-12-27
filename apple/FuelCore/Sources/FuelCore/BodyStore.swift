@@ -49,6 +49,8 @@ public struct BodyStore: Sendable {
         var stale: String?
         /// Which time zone's midnights the days are filed by.
         var zones: [DayZones.Change]?
+        /// A month file did not open, so everything is read again, as after an update that changed the records.
+        var lost: Bool?
 
         /// Older months, or older days to try for a heart rate, are still to be read.
         var olderLeft: Bool { older != nil || heartRetry.map { $0.from < $0.to } == true }
@@ -115,10 +117,11 @@ public struct BodyStore: Sendable {
     ) async throws {
         let next = next
         var state: Done
-        if case .old(_, let right) = try kept() {
+        if case .old(let old, let right) = try kept() {
             // Begun by yet another version.
             if case .old = try next.kept() { try next.remove() }
-            guard let read = try await next.readRecent(from: source, now: now, calendar, found: found) else {
+            guard let read = try await next.readRecent(from: source, now: now, calendar, before: old, found: found)
+            else {
                 return try next.save(Data(), to: next.nothingFile)
             }
             state = try take(read, keepingOlder: right, DayZones(calendar, kept: read.zones, until: read.until, now: now))
@@ -155,12 +158,18 @@ public struct BodyStore: Sendable {
         DayZones(calendar, kept: done?.zones, until: done.map { min($0.until, now) }, now: now)
     }
 
-    /// The months today's scores need, and what changed since the last read. Nil when Health has nothing.
+    /// The months today's scores need, and what changed since the last read. Nil when Health has nothing. `before` is
+    /// the state of the records this read is to replace: they can be read again, but which midnights their days were
+    /// filed by can only be kept.
     private func readRecent(
-        from source: some Source, now: Date, _ calendar: Calendar, found announce: @Sendable () async -> Void = {}
+        from source: some Source, now: Date, _ calendar: Calendar, before: Done? = nil,
+        found announce: @Sendable () async -> Void = {}
     ) async throws -> Done? {
         let done = try kept().done
-        let zones = zones(done, calendar, now)
+        var last = done ?? before
+        // A read that was cut off has got less far than he was last known to be in a zone.
+        if let before, let until = last?.until { last?.until = max(until, before.until) }
+        let zones = zones(last, calendar, now)
         var found = Set(done?.found ?? [])
         let today = zones.key(now)
         // By the last read that got to today: one that was cut off before it does not count as the day's first.
@@ -363,12 +372,17 @@ public struct BodyStore: Sendable {
     }
 
     /// What is kept for a month, yyyy-MM, before it is written over. A file that cannot be opened has the next read
-    /// go through everything again.
+    /// go through everything again, by the same midnights.
     private func records(of name: String) throws -> [BodyDays.Day] {
         do {
             return try month(file(name))
         } catch let error as DecodingError {
-            try FileManager.default.removeItem(at: doneFile)
+            if var done = try kept().done {
+                done.lost = true
+                try write(done, to: doneFile)
+            } else {
+                try FileManager.default.removeItem(at: doneFile)
+            }
             throw error
         }
     }
@@ -383,7 +397,7 @@ public struct BodyStore: Sendable {
             return try months().isEmpty ? .none : .old(nil, right: true)
         }
         guard let done = try? JSONDecoder().decode(Done.self, from: data) else { return .old(nil, right: false) }
-        if done.version == Done.version { return .current(done) }
+        if done.version == Done.version { return done.lost == true ? .old(done, right: true) : .current(done) }
         return .old(done, right: (Done.scoredFrom..<Done.version).contains(done.version))
     }
 

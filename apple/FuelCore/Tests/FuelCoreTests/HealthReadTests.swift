@@ -58,7 +58,7 @@ private func records(_ health: MadeUpHealth, _ from: String, _ to: String) async
 
 /// The page's read after a flight, with the midnights the body records keep. Every number here is made up.
 @Suite struct PageReadAfterAFlightTests {
-    /// The first day read, and the days: eight at home, the day of the flight and two away.
+    /// The first day read, and the days: seven at home, the day of the flight and two away.
     private static let since = "2030-12-22"
     private static let days = (22...31).map { "2030-12-\($0)" }
 
@@ -125,6 +125,58 @@ private func records(_ health: MadeUpHealth, _ from: String, _ to: String) async
         let home = try await open(held, calendar, at("2031-01-02", 12), folder)
         expect(home, days: 10, finished: 10, "home again")
         #expect(home.days.prefix(6) == before.days.prefix(6))
+    }
+
+    /// From Madrid, mTOR is first opened at 8 PM in New York on the 28th, when Madrid has the 29th. The evening's
+    /// reading is on the 28th all the same, and the next morning's on the 29th.
+    @Test func aLateLandingWestKeepsTheEveningOnItsDate() async throws {
+        let madrid = HealthDays.calendar(TimeZone(identifier: "Europe/Madrid")!)
+        let folder = noRecords()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var held = MadeUpHealth.Held()
+        for n in 0..<6 { add(n, at: 9, madrid, to: &held) }
+        _ = try await open(held, madrid, at("2030-12-28", 8), folder)
+        add(6, at: 19, calendar, to: &held)
+        expect(try await open(held, calendar, at("2030-12-28", 20), folder), days: 7, finished: 6, "that evening")
+        add(7, at: 7, calendar, to: &held)
+        expect(try await open(held, calendar, at("2030-12-29", 9), folder), days: 8, finished: 7, "next morning")
+    }
+
+    /// The records are read again after an update of the app, or when a month of them does not open. The trip's days
+    /// keep their midnights through it.
+    @Test(arguments: [true, false]) func readingTheRecordsAgainKeepsTheDaysOfATrip(_ updated: Bool) async throws {
+        let madrid = HealthDays.calendar(TimeZone(identifier: "Europe/Madrid")!)
+        let folder = noRecords()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var held = MadeUpHealth.Held()
+        for n in 0..<7 { add(n, at: 21, calendar, to: &held) }
+        _ = try await open(held, calendar, at("2030-12-28", 23), folder)
+        add(8, at: 1.0 / 3, madrid, to: &held)
+        _ = try await open(held, madrid, at("2030-12-30", 23), folder)
+        let before = try await open(held, calendar, at("2031-01-02", 12), folder)
+
+        let health = MadeUpHealth(calendar)
+        health.held = held
+        let reads = HealthReads(health, calendar: calendar)
+        func update() async throws {
+            try await reads.updateBody(in: folder, now: at("2031-01-02", 13), recent: {}, found: {})
+        }
+        if updated {
+            let file = folder.appending(path: "Body/read.json")
+            var state = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+            state["version"] = 5
+            try JSONSerialization.data(withJSONObject: state).write(to: file)
+        } else {
+            try Data("not json".utf8).write(to: folder.appending(path: "Body/2030-12.json"))
+            await #expect(throws: DecodingError.self) { try await update() }
+        }
+        let store = BodyStore(folder: folder)
+        #expect(try store.updating())
+        #expect(await reads.page(since: Self.since, in: folder, now: at("2031-01-02", 13)) == before)
+        try await update()
+        #expect(try !store.updating())
+        #expect(await reads.page(since: Self.since, in: folder, now: at("2031-01-02", 13)) == before)
+        #expect(try store.days(from: Self.since, through: "2030-12-31").map(\.k) == before.workouts.map(\.day))
     }
 
     /// Also over the night the clocks go forward.
