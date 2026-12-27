@@ -326,7 +326,7 @@ test('nothing goes to TestFlight before both finished apps have been opened, wit
 
 const PARTS = fileURLToPath(new URL('../.github/workflows/apple-parts.mjs', import.meta.url));
 test('before TestFlight and at night every part of the app checks runs, and a pull request runs what it changed', t => {
-  const data = ['state', 'the watch', 'file checks', 'replace', 'the backup file', 'the daily copy in iCloud Drive', 'old data'].map(name => `/* ---------- ${name} ---------- */\nmade up\n`).join('');
+  const data = ['snapshots', 'file checks', 'programs', 'replace', 'the backup file', 'the daily copy in iCloud Drive', 'old data'].map(name => `/* ---------- ${name} ---------- */\nmade up\n`).join('');
   const dir = mkdtempSync(join(tmpdir(), 'site-test-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const git = (...args) => execFileSync('git', args, { cwd: dir, env, stdio: 'pipe' });
@@ -376,6 +376,7 @@ test('each file runs the parts it can break, and one that nobody thought of runs
   assert.equal(parts('apple/Widget/TorPart.swift'), 'carry archive watch');
   assert.equal(parts('apple/PhoneWidget/Made.swift'), 'carry archive');
   assert.equal(parts('apple/project.yml'), 'carry archive phone watch');
+  for (const file of ['Watch.entitlements', 'Widget.entitlements', 'Watch-Info.plist']) assert.equal(parts(`apple/Config/${file}`), 'tests carry archive phone watch', file);
   assert.equal(parts('apple/FuelCore/Tests/FuelCoreTests/SyncTests.swift', 'apple/install.sh'), 'tests install');
   assert.equal(parts('fonts/a.woff2', 'README.md', 'test/app.test.mjs', '.github/workflows/test.yml'), 'carry');
   assert.equal(parts('test/apple/open.mjs'), 'phone watch');
@@ -395,9 +396,18 @@ test('a page change opens the iPhone app when it touches the saved data, the syn
   // One more line at the start of a part.
   const add = (name, line = 'let madeUp=1;') => change(text => text.replace(at(name), `${at(name)}\n${line}`));
   assert.deepEqual(forPage(page, page), []);
-  for (const name of ['helpers', 'views', 'today', 'the Train screen', 'Settings']) assert.deepEqual(forPage(page, add(name)), [], name);
+  for (const name of ['views', 'today', 'the Train screen', 'Settings', 'progress']) assert.deepEqual(forPage(page, add(name)), [], name);
   assert.deepEqual(forPage(page, new Map([...page, ['page/style.css', 'made up']])), []);
-  for (const name of ['state', 'the watch', 'file checks', 'replace', 'the backup file', 'the daily copy in iCloud Drive', 'old data']) {
+  for (const name of ['helpers', 'state', 'domain', 'undo', 'the watch']) assert.deepEqual(forPage(page, add(name)), ['phone'], name);
+  // What the saved data is made of, each changed in its own place.
+  for (const text of ['const DATA_VERSION=1', "const LS='fuel.v1'", 'function applyHealth(', 'function newHealth(', 'function setWorkouts(', 'function healthArrived(', 'function healthRecords(',
+    'const newLogs=()=>({', "const REST_KEY=LS+'", 'localStorage.setItem(REST_KEY', 'localStorage.setItem(BODY_ROWS', 'localStorage.setItem(HEALTH_WRITE']) {
+    assert.ok(all.includes(text), text);
+    assert.deepEqual(forPage(page, change(one => one.replace(text, `/* made up */${text}`))), ['phone'], text);
+  }
+  const noData = new Map([...page].filter(([file]) => file !== 'page/data.js'));
+  assert.deepEqual(forPage(noData, noData), ['phone'], 'the data has another file');
+  for (const name of ['snapshots', 'file checks', 'programs', 'replace', 'the backup file', 'the daily copy in iCloud Drive', 'old data']) {
     assert.deepEqual(forPage(page, add(name)), ['phone'], name);
     const renamed = change(text => text.replace(at(name), at('today')));
     assert.deepEqual(forPage(renamed, renamed), ['phone'], `${name} has another name`);

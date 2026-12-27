@@ -35,8 +35,10 @@ const RULES = [
   [/^apple\/PhoneWidget\//, APP],
   // The iPhone app only carries the finished watch app. Its widgets take some of these files, but no opening looks at those.
   [/^apple\/(Watch|Widget)\//, [...APP, 'watch']],
-  // Names, permissions and what goes in which app. FuelCore has none of it.
-  [/^apple\/(Config\/|project\.yml$)/, [...APP, 'phone', 'watch']],
+  // Permissions and Info.plist keys. FuelCore's tests read them too: the shared group and the watch's background modes.
+  [/^apple\/Config\//, ['tests', ...APP, 'phone', 'watch']],
+  // What goes in which app. FuelCore's tests do not read it.
+  [/^apple\/project\.yml$/, [...APP, 'phone', 'watch']],
   [/^test\/apple\/Phone\//, ['phone']],
   [/^test\/apple\/Watch\//, ['watch']],
   // The rest of the openings.
@@ -47,19 +49,24 @@ const RULES = [
 
 // A page is a map from each of its files, index.html and those in page/, to its text.
 const PAGE = /^(index\.html$|page\/)/;
-// The parts of the page's scripts that hold the saved data and the sync. Each starts with its name in a comment.
-const DATA = ['state', 'the watch', 'file checks', 'replace', 'the backup file', 'the daily copy in iCloud Drive', 'old data'];
+// Where the page keeps, sends or takes data. All of this file: the version and name of the saved data, loading and saving,
+// Apple Health, undo and the watch.
+const DATA_FILE = 'page/data.js';
+// And these parts of the others. Each starts with its name in a comment.
+const DATA = ['snapshots', 'file checks', 'programs', 'replace', 'the backup file', 'the daily copy in iCloud Drive', 'old data'];
+// And each line anywhere that calls the iPhone app, or reads or writes what is stored.
+const TOUCHES = /window\.fuel|localStorage|\bstore\(\)|\bDATA_VERSION\b|\bLS\b/;
 const sections = (page) => new Map([...page.values()].flatMap((text) => text.split(/^\/\* -{10} /m).slice(1)
   .map((s) => [s.slice(0, s.indexOf(' ---------- */')), s])));
 const lines = (page, has) => [...page.values()].flatMap((text) => text.split('\n').filter((line) => has.test(line))).join('\n');
-/** Where the page and the iPhone app meet: the calls between them, and the files the app hands to the page. */
-const meets = (page) => [lines(page, /window\.fuel/), [...page.keys()].join(), lines(new Map([['', page.get('index.html') ?? '']]), /\b(src|href)=/)].join('\n\n');
+/** The rest that can break the page in the iPhone app: those lines, and the files that the app hands to the page. */
+const meets = (page) => [page.get(DATA_FILE), lines(page, TOUCHES), [...page.keys()].join(), lines(new Map([['', page.get('index.html') ?? '']]), /\b(src|href)=/)].join('\n\n');
 
 /** A new page can break the iPhone app on old data only where it keeps, sends or takes data, or loads its files. The
  *  watch opening never sees the new page: its pack is made by the page of the version before. */
 export function forPage(before, now) {
   const [a, b] = [sections(before), sections(now)];
-  const same = DATA.every((name) => a.has(name) && a.get(name) === b.get(name)) && meets(before) === meets(now);
+  const same = before.has(DATA_FILE) && DATA.every((name) => a.has(name) && a.get(name) === b.get(name)) && meets(before) === meets(now);
   return same ? [] : ['phone'];
 }
 
