@@ -348,16 +348,17 @@ test('before TestFlight and at night every part of the app checks runs, and a pu
   put('apple/Watch/A.swift', 'a');
   commit();
   assert.notEqual(answer('pull_request')[0], 0, 'when the change cannot be read, the check is red and nothing is left out');
-  const carry = { ...whole, tests: 'false', install: 'false', archive: 'false', open: '[]' };
+  const nothing = { tests: 'false', install: 'false', carry: 'false', archive: 'false', build: 'false', open: '[]' };
   for (const [file, text] of [['index.html', '<p>two</p>\n'], ['page/today.js', 'two']]) {
     put(file, text);
     commit();
-    assert.deepEqual(answer('pull_request'), [0, carry], file);
+    assert.deepEqual(answer('pull_request'), [0, nothing], file);
   }
+  const opened = { ...nothing, carry: 'true', build: 'true', open: '["phone"]' };
   for (const [file, text] of [['page/data.js', data.replace('made up', 'changed')], ['page/new.js', 'new']]) {
     put(file, text);
     commit();
-    assert.deepEqual(answer('pull_request'), [0, { ...carry, open: '["phone"]' }], file);
+    assert.deepEqual(answer('pull_request'), [0, opened], file);
   }
   for (const event of ['push', 'schedule', 'workflow_dispatch', undefined]) assert.deepEqual(answer(event), [0, whole], event);
   git('mv', 'apple/Watch/A.swift', 'made-up.swift'); // a file that leaves counts too
@@ -365,7 +366,7 @@ test('before TestFlight and at night every part of the app checks runs, and a pu
   assert.deepEqual(answer('pull_request'), [0, { ...whole, tests: 'false', install: 'false', open: '["watch"]' }]);
   put('README.md', 'text');
   commit();
-  assert.deepEqual(answer('pull_request')[1], { tests: 'false', install: 'false', carry: 'false', archive: 'false', build: 'false', open: '[]' });
+  assert.deepEqual(answer('pull_request')[1], nothing);
 });
 
 test('each file runs the parts it can break, and one that nobody thought of runs them all', () => {
@@ -418,6 +419,31 @@ test('a page change opens the iPhone app when it touches the saved data, the syn
   assert.deepEqual(forPage(page, new Map()), ['phone']);
   const settings = 'page/settings.js', at2 = () => [page, add('old data')];
   assert.deepEqual(partsFor([settings], at2), ['carry', 'phone']);
+});
+
+test('a change to the page alone takes no Mac, and beside anything that takes one the page is looked at as before', () => {
+  const data = ['snapshots', 'file checks', 'programs', 'replace', 'the backup file', 'the daily copy in iCloud Drive', 'old data'].map(name => `/* ---------- ${name} ---------- */\nmade up\n`).join('');
+  const before = new Map([['index.html', 'one'], ['page/data.js', data], ['page/today.js', 'one']]);
+  const quiet = () => [before, new Map([...before, ['page/today.js', 'two']])];
+  const saved = () => [before, new Map([...before, ['page/data.js', data.replace('made up', 'changed')]])];
+  const parts = (files, page = quiet) => partsFor(files, page).join(' ');
+
+  // The page alone, also with text, tests and other files that no Mac reads.
+  assert.equal(parts(['index.html', 'page/today.js', 'page/style.css']), '');
+  assert.equal(parts(['page/today.js', 'docs/look.md', 'test/today.test.mjs', 'sw.js', '.github/workflows/test.yml']), '');
+  // The page where it keeps or sends data.
+  assert.equal(parts(['page/data.js'], saved), 'carry phone');
+  // An app alone.
+  assert.equal(parts(['apple/Watch/FuelWatchApp.swift']), 'carry archive watch');
+  // Mixed.
+  assert.equal(parts(['page/today.js', 'apple/Watch/FuelWatchApp.swift']), 'carry archive watch');
+  assert.equal(parts(['page/today.js', 'apple/FuelCore/Tests/FuelCoreTests/SyncTests.swift']), 'tests carry');
+  assert.equal(parts(['page/today.js', 'apple/install.sh']), 'install carry');
+  assert.equal(parts(['page/today.js', 'test/apple/Watch/OpenWatch.swift']), 'carry watch');
+  assert.equal(parts(['page/today.js', 'fonts/a.woff2']), 'carry');
+  // A file that no rule knows.
+  assert.equal(parts(['apple/MadeUp/A.swift']), ALL.join(' '));
+  assert.equal(parts(['page/today.js', 'apple/MadeUp/A.swift']), ALL.join(' '));
 });
 
 test('the app checks start for everything the apps are made of', () => {

@@ -17,6 +17,9 @@ import { pathToFileURL } from 'node:url';
 export const ALL = ['tests', 'install', 'carry', 'archive', 'phone', 'watch'];
 const APP = ['carry', 'archive'];
 
+// A page is a map from each of its files, index.html and those in page/, to its text.
+const PAGE = /^(index\.html$|page\/)/;
+
 // The first line that fits a file counts.
 const RULES = [
   // Text, and tools that no part here runs.
@@ -27,8 +30,9 @@ const RULES = [
   [/^apple\/install(_test)?\.sh$/, ['install']],
   // Never in an app. `fuel-made-up` is not here: both openings run it.
   [/^apple\/FuelCore\/(Tests|Sources\/fuel-compare)\//, ['tests']],
-  // Copied into the apps as they are. `forPage` adds the opening when a page change needs it.
-  [/^(index\.html$|(page|fonts)\/)/, ['carry']],
+  // The page and its fonts are copied into the apps as they are. `partsFor` says what a change to the page needs.
+  [PAGE, []],
+  [/^fonts\//, ['carry']],
   // The iPhone app and its widgets are not in the watch app. The archive is for all Swift: only it builds for real devices.
   [/^apple\/Phone\//, [...APP, 'phone']],
   // The widgets run on their own, and no opening looks at them.
@@ -47,8 +51,6 @@ const RULES = [
   [/^(?!apple\/|\.github\/(workflows\/apple|actions\/))/, []],
 ];
 
-// A page is a map from each of its files, index.html and those in page/, to its text.
-const PAGE = /^(index\.html$|page\/)/;
 // Where the page keeps, sends or takes data. All of this file: the version and name of the saved data, loading and saving,
 // Apple Health, undo and the watch.
 const DATA_FILE = 'page/data.js';
@@ -73,7 +75,12 @@ export function forPage(before, now) {
 /** The parts for these changed files. `page` gives the page before and now, each as such a map. */
 export function partsFor(files, page) {
   const needed = new Set(files.flatMap((file) => RULES.find(([fits]) => fits.test(file))?.[1] ?? ALL));
-  if (files.some((file) => PAGE.test(file))) for (const part of forPage(...page())) needed.add(part);
+  if (files.some((file) => PAGE.test(file))) {
+    for (const part of forPage(...page())) needed.add(part);
+    // A change to the page alone takes no Mac: nothing but `carry` would look at it, and before TestFlight and at night
+    // that runs. Where a Mac is taken anyway, for the data or another file, the app's copy of the page is looked at too.
+    if (needed.size) needed.add('carry');
+  }
   return ALL.filter((part) => needed.has(part));
 }
 
