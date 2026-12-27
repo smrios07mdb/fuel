@@ -23,6 +23,11 @@ concurrency:
 
 jobs:
   browser:
+    # In two halves at the same time: setting up takes under a minute, the tests 5 to 9.
+    strategy:
+      fail-fast: false
+      matrix:
+        half: [1, 2]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -37,4 +42,4 @@ jobs:
           node-version: 24
       - run: npm ci
       - run: npx playwright install --with-deps webkit
-      - run: npx playwright test
+      - run: npx playwright test --shard=${{ matrix.half }}/${{ strategy.job-total }}

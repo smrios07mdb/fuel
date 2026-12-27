@@ -2,7 +2,7 @@ name: Apple apps
 
 on:
   pull_request:
-    paths: [apple/**, index.html, page/**, fonts/**, test/apple/**, .github/workflows/apple.yml, .github/actions/xcode/**]
+    paths: [apple/**, index.html, page/**, fonts/**, test/apple/**, test/one-page.mjs, .github/workflows/apple.yml, .github/workflows/apple-parts.mjs, .github/actions/xcode/**]
   workflow_call:
 
 permissions:
@@ -16,7 +16,29 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # A pull request runs only what it can break: apple-parts.mjs has the list with the reasons. A part that is left out
+  # counts as passed. Called by testflight.yml or nightly.yml, everything runs.
+  changed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tests: ${{ steps.parts.outputs.tests }}
+      install: ${{ steps.parts.outputs.install }}
+      carry: ${{ steps.parts.outputs.carry }}
+      archive: ${{ steps.parts.outputs.archive }}
+      build: ${{ steps.parts.outputs.build }}
+      open: ${{ steps.parts.outputs.open }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 2 # the pull request merged into main, and main
+      - id: parts
+        run: node .github/workflows/apple-parts.mjs
+
   build:
+    needs: changed
+    if: needs.changed.outputs.build != 'false'
     # GitHub's own Mac, never a self-hosted one: the repository is public. Its Xcode is picked in .github/actions/xcode.
     runs-on: xcode-27
     timeout-minutes: 30
@@ -26,22 +48,28 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/xcode
       - run: swift test --package-path apple/FuelCore
+        if: needs.changed.outputs.tests != 'false'
       # Again as the app is built, optimized: only there did Xcode 26 get the Load wrong.
       - run: swift test -c release -Xswiftc -enable-testing --package-path apple/FuelCore
+        if: needs.changed.outputs.tests != 'false'
       - run: bash apple/install_test.sh
+        if: needs.changed.outputs.install != 'false'
       - run: xcodegen generate --spec apple/project.yml
-      # Unsigned, so no Apple account is needed.
+      # Unsigned, so no Apple account is needed. For Apple's own chips only, as in open.mjs: no Intel Mac runs these.
       - name: Build the iPhone app
+        if: needs.changed.outputs.carry != 'false'
         run: >
           xcodebuild -quiet -project apple/Fuel.xcodeproj -scheme Fuel
           -destination 'generic/platform=iOS Simulator'
-          -derivedDataPath apple/build/ci CODE_SIGNING_ALLOWED=NO build
+          -derivedDataPath apple/build/ci ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO build
       - name: Build the watch app
+        if: needs.changed.outputs.archive != 'false'
         run: >
           xcodebuild -quiet -project apple/Fuel.xcodeproj -scheme FuelWatch
           -destination 'generic/platform=watchOS Simulator'
-          -derivedDataPath apple/build/ci CODE_SIGNING_ALLOWED=NO build
+          -derivedDataPath apple/build/ci ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO build
       - name: Check that the iPhone app carries the page, its fonts and the bridge to its file
+        if: needs.changed.outputs.carry != 'false'
         run: |
           app=apple/build/ci/Build/Products/Debug-iphonesimulator/Fuel.app
           cmp index.html "$app/index.html"
@@ -50,16 +78,20 @@ jobs:
           cmp apple/Phone/bridge.js "$app/bridge.js"
           cmp apple/FuelCore/Sources/FuelCore/scores.json "$app/FuelCore_FuelCore.bundle/scores.json"
       - name: Check that the iPhone app carries the watch app and watch face part
+        if: needs.changed.outputs.carry != 'false'
         run: test -d apple/build/ci/Build/Products/Debug-iphonesimulator/Fuel.app/Watch/FuelWatch.app/PlugIns/FuelWidget.appex
       - name: Check that the iPhone app carries its widgets and their fonts
+        if: needs.changed.outputs.carry != 'false'
         run: diff -r fonts apple/build/ci/Build/Products/Debug-iphonesimulator/Fuel.app/PlugIns/FuelPhoneWidget.appex/fonts
       # The same archive as testflight.yml makes, but unsigned.
       - name: Archive both apps
+        if: needs.changed.outputs.archive != 'false'
         run: >
           xcodebuild -quiet -project apple/Fuel.xcodeproj -scheme Fuel -configuration Release
           -destination 'generic/platform=iOS' -archivePath apple/build/ci/Fuel.xcarchive
           -derivedDataPath apple/build/ci CURRENT_PROJECT_VERSION=71 BUILT_AT=2030-01-15T12:00:00Z CODE_SIGNING_ALLOWED=NO archive
       - name: Check that every part of the archive has its bundle id and the same version and build
+        if: needs.changed.outputs.archive != 'false'
         run: |
           phone=apple/build/ci/Fuel.xcarchive/Products/Applications/Fuel.app
           watch=$phone/Watch/FuelWatch.app
@@ -81,10 +113,12 @@ jobs:
   # Opens the finished apps on a year of made-up data, over the version that went to TestFlight last. testflight.yml
   # uploads nothing until both have passed: it needs this whole workflow. README.md says what this does not cover.
   open:
+    needs: changed
+    if: needs.changed.outputs.open != '[]'
     strategy:
       fail-fast: false
       matrix:
-        app: [phone, watch]
+        app: ${{ fromJSON(needs.changed.outputs.open || '["phone", "watch"]') }}
     runs-on: xcode-27
     timeout-minutes: 60
     steps:
@@ -111,7 +145,20 @@ jobs:
           last=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/testflight.yml/runs?branch=main&status=success&per_page=1" --jq '.workflow_runs[0].head_sha')
           git fetch --quiet --depth=1 origin "$last"
           echo "BEFORE=$last" >> "$GITHUB_ENV"
+      # Its own run on main built it already, with the same Xcode. Building it again took 2 to 4 minutes of each opening.
+      # A pull request can read what main kept and never write it. Nothing kept, or of another commit: it is built here.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apple/build/kept
+          key: opening-${{ matrix.app }}-${{ hashFiles('.github/actions/xcode/action.yml', 'test/apple/open*') }}-${{ env.BEFORE }}
       - name: Open the ${{ matrix.app }} app
         env:
           APP: ${{ matrix.app }}
+          KEPT: apple/build/kept
         run: node test/apple/open.mjs "$APP" "$BEFORE"
+      - name: Keep this version for the runs after it
+        if: github.event_name != 'pull_request'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apple/build/kept
+          key: opening-${{ matrix.app }}-${{ hashFiles('.github/actions/xcode/action.yml', 'test/apple/open*') }}-${{ github.sha }}

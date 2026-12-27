@@ -1,4 +1,6 @@
 // The parts of open.mjs that need no simulator. test/site.test.mjs tests them.
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 
 /** Runs a command and gives back what it printed. One that hangs is ended after `limit` milliseconds, and run again
@@ -53,4 +55,21 @@ export function lost(before, after, at = '') {
   if (before === null || typeof before !== 'object') return Object.is(before, after) ? [] : [at || 'value'];
   if (after === null || typeof after !== 'object' || Array.isArray(after)) return [at || 'value'];
   return Object.keys(before).flatMap((k) => (Object.hasOwn(after, k) ? lost(before[k], after[k], `${at}/${k}`) : [`${at}/${k}`]));
+}
+
+/** Keeps the built app and tool of `commit` in `folder`, in place of what was there. The tool reads its scores.json from
+ *  the bundle beside it, so that goes along. */
+export function keep(folder, commit, app, tool) {
+  rmSync(folder, { recursive: true, force: true });
+  mkdirSync(folder, { recursive: true });
+  const beside = readdirSync(dirname(tool)).filter((name) => name.endsWith('.bundle')).map((name) => join(dirname(tool), name));
+  for (const path of [app, tool, ...beside]) cpSync(path, join(folder, basename(path)), { recursive: true, verbatimSymlinks: true });
+  writeFileSync(join(folder, 'commit'), commit); // last, so half a copy is never used
+}
+
+/** The app of `scheme` and the tool kept there, or null when they are not of `commit`. */
+export function keptOf(folder, commit, scheme) {
+  const [app, tool] = [`${scheme}.app`, 'fuel-made-up'].map((name) => join(folder || '', name));
+  const right = folder && existsSync(join(folder, 'commit')) && readFileSync(join(folder, 'commit'), 'utf8') === commit;
+  return right && existsSync(app) && existsSync(tool) ? { app, tool } : null;
 }

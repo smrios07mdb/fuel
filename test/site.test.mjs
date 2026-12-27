@@ -3,12 +3,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ALL, forPage, outputs, partsFor } from '../.github/workflows/apple-parts.mjs';
 import { madeUpYear, packFrom } from './apple/made-up-year.mjs';
-import { crashLines, lost, run, withTool } from './apple/open-parts.mjs';
+import { crashLines, keep, keptOf, lost, run, withTool } from './apple/open-parts.mjs';
 
 const SCRIPT = fileURLToPath(new URL('../.github/workflows/site.sh', import.meta.url));
 const workflow = name => readFileSync(new URL(`../.github/workflows/${name}`, import.meta.url), 'utf8');
@@ -299,16 +300,133 @@ test('nothing goes to TestFlight before both finished apps have been opened, wit
   // `upload` needs `apple` (the test above), and a workflow passes only when each of its jobs does.
   assert.match(testflight, /^  apple:\n    if: [^\n]+\n    permissions:\n      contents: read\n      actions: read[^\n]*\n    uses: \.\/\.github\/workflows\/apple\.yml$/m);
   const open = apple.slice(apple.indexOf('\n  open:\n'));
-  assert.match(open, /^        app: \[phone, watch\]$/m);
+  assert.match(open, /^        app: \$\{\{ fromJSON\(needs\.changed\.outputs\.open \|\| '\["phone", "watch"\]'\) \}\}$/m);
   assert.match(open, /run: node test\/apple\/open\.mjs "\$APP" "\$BEFORE"$/m);
-  assert.doesNotMatch(apple, /continue-on-error|secrets[.:[]|exportArchive|\n    if:/);
+  assert.doesNotMatch(apple, /continue-on-error|secrets[.:[]|exportArchive/);
+  // The only things that can leave a part out are the answers of apple-parts.mjs, which the next test runs for real. One
+  // that is missing runs its part: "is not false" holds for nothing at all.
+  const keeping = "      - name: Keep this version for the runs after it\n        if: github.event_name != 'pull_request'\n        uses: actions/cache/save@";
+  assert.ok(apple.indexOf(keeping) > apple.indexOf('run: node test/apple/open.mjs'), 'only what has passed is kept');
+  const ifs = [...apple.replace(keeping, '').matchAll(/^ +if: (.+)$/gm)].map(m => m[1]), known = outputs(ALL);
+  assert.ok(ifs.length > 5);
+  for (const one of ifs) assert.ok(one in { "needs.changed.outputs.open != '[]'": 1 } || known[one.match(/^needs\.changed\.outputs\.(\w+) != 'false'$/)?.[1]] === true, one);
+  for (const name of Object.keys(known)) {
+    assert.ok(apple.includes(`      ${name}: \${{ steps.parts.outputs.${name} }}\n`), name);
+    assert.ok(ifs.some(one => one.startsWith(`needs.changed.outputs.${name} `)), name);
+  }
 
   const macs = [...(apple + testflight).matchAll(/^    runs-on: (.+)$/gm)].map(m => m[1]);
+  assert.equal(macs.shift(), 'ubuntu-latest', 'only to work out the parts');
   assert.equal(macs.length, 3);
   assert.equal(new Set(macs).size, 1, 'the same kind of Mac tests, opens and uploads');
   assert.equal((apple + testflight).match(/- uses: \.\/\.github\/actions\/xcode$/gm).length, 3);
   assert.doesNotMatch(apple + testflight, /xcode-select|DEVELOPER_DIR|Xcode_|brew install/, 'the version is in one place');
   assert.match(action, /^        XCODE: '\d+\.\d+'$/m);
+});
+
+const PARTS = fileURLToPath(new URL('../.github/workflows/apple-parts.mjs', import.meta.url));
+test('before TestFlight and at night every part of the app checks runs, and a pull request runs what it changed', t => {
+  const data = ['snapshots', 'file checks', 'programs', 'replace', 'the backup file', 'the daily copy in iCloud Drive', 'old data'].map(name => `/* ---------- ${name} ---------- */\nmade up\n`).join('');
+  const dir = mkdtempSync(join(tmpdir(), 'site-test-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const git = (...args) => execFileSync('git', args, { cwd: dir, env, stdio: 'pipe' });
+  const put = (file, text) => { mkdirSync(join(dir, file, '..'), { recursive: true }); writeFileSync(join(dir, file), text); };
+  const commit = () => { git('add', '-A'); git('commit', '-q', '-m', 'made up'); };
+  const answer = event => {
+    const out = join(dir, '..', `${dir.split('/').pop()}-out`);
+    writeFileSync(out, '');
+    t.after(() => rmSync(out, { force: true }));
+    const { GITHUB_EVENT_NAME, GITHUB_STEP_SUMMARY, ...rest } = env;
+    const run = spawnSync(process.execPath, [PARTS], { cwd: dir, encoding: 'utf8', env: { ...rest, GITHUB_OUTPUT: out, ...(event && { GITHUB_EVENT_NAME: event }) } });
+    return [run.status, Object.fromEntries(readFileSync(out, 'utf8').trim().split('\n').map(line => line.split('=')))];
+  };
+  const whole = { tests: 'true', install: 'true', carry: 'true', archive: 'true', build: 'true', open: '["phone","watch"]' };
+  git('init', '-q', '-b', 'main');
+  put('index.html', '<p>one</p>\n');
+  put('page/data.js', data);
+  put('page/today.js', 'one');
+  put('apple/Watch/A.swift', 'a');
+  commit();
+  assert.notEqual(answer('pull_request')[0], 0, 'when the change cannot be read, the check is red and nothing is left out');
+  const carry = { ...whole, tests: 'false', install: 'false', archive: 'false', open: '[]' };
+  for (const [file, text] of [['index.html', '<p>two</p>\n'], ['page/today.js', 'two']]) {
+    put(file, text);
+    commit();
+    assert.deepEqual(answer('pull_request'), [0, carry], file);
+  }
+  for (const [file, text] of [['page/data.js', data.replace('made up', 'changed')], ['page/new.js', 'new']]) {
+    put(file, text);
+    commit();
+    assert.deepEqual(answer('pull_request'), [0, { ...carry, open: '["phone"]' }], file);
+  }
+  for (const event of ['push', 'schedule', 'workflow_dispatch', undefined]) assert.deepEqual(answer(event), [0, whole], event);
+  git('mv', 'apple/Watch/A.swift', 'made-up.swift'); // a file that leaves counts too
+  commit();
+  assert.deepEqual(answer('pull_request'), [0, { ...whole, tests: 'false', install: 'false', open: '["watch"]' }]);
+  put('README.md', 'text');
+  commit();
+  assert.deepEqual(answer('pull_request')[1], { tests: 'false', install: 'false', carry: 'false', archive: 'false', build: 'false', open: '[]' });
+});
+
+test('each file runs the parts it can break, and one that nobody thought of runs them all', () => {
+  const parts = (...files) => partsFor(files, () => { throw new Error('the page did not change'); }).join(' ');
+  const all = ALL.join(' ');
+  assert.equal(parts('apple/Phone/PageView.swift'), 'carry archive phone');
+  assert.equal(parts('apple/Watch/FuelWatchApp.swift'), 'carry archive watch');
+  assert.equal(parts('apple/Widget/TorPart.swift'), 'carry archive watch');
+  assert.equal(parts('apple/PhoneWidget/Made.swift'), 'carry archive');
+  assert.equal(parts('apple/project.yml'), 'carry archive phone watch');
+  for (const file of ['Watch.entitlements', 'Widget.entitlements', 'Watch-Info.plist']) assert.equal(parts(`apple/Config/${file}`), 'tests carry archive phone watch', file);
+  assert.equal(parts('apple/FuelCore/Tests/FuelCoreTests/SyncTests.swift', 'apple/install.sh'), 'tests install');
+  assert.equal(parts('fonts/a.woff2', 'README.md', 'test/app.test.mjs', '.github/workflows/test.yml'), 'carry');
+  assert.equal(parts('test/apple/open.mjs'), 'phone watch');
+  assert.equal(parts('test/one-page.mjs'), 'phone watch');
+  assert.equal(parts('test/apple/Watch/OpenWatch.swift'), 'watch');
+  assert.equal(parts('docs/body.md', 'test/apple/screen-check.md', 'apple/why-atp.mjs'), '');
+  for (const file of ['apple/FuelCore/Sources/FuelCore/Pack.swift', 'apple/FuelCore/Sources/fuel-made-up/main.swift', 'apple/FuelCore/Package.swift', 'apple/MadeUp/A.swift',
+    '.github/workflows/apple.yml', '.github/workflows/apple-parts.mjs', '.github/actions/xcode/action.yml']) assert.equal(parts(file), all, file);
+});
+
+test('a page change opens the iPhone app when it touches the saved data, the sync or the files it loads', () => {
+  const files = ['index.html', ...readdirSync(new URL('../page/', import.meta.url)).sort().map(name => `page/${name}`)];
+  const page = new Map(files.map(file => [file, readFileSync(new URL(`../${file}`, import.meta.url), 'utf8')]));
+  const all = [...page.values()].join('\n');
+  const change = how => new Map([...page].map(([file, text]) => [file, how(text)]));
+  const at = name => { const line = `/* ---------- ${name} ---------- */`; assert.ok(all.includes(line), name); return line; };
+  // One more line at the start of a part.
+  const add = (name, line = 'let madeUp=1;') => change(text => text.replace(at(name), `${at(name)}\n${line}`));
+  assert.deepEqual(forPage(page, page), []);
+  for (const name of ['views', 'today', 'the Train screen', 'Settings', 'progress']) assert.deepEqual(forPage(page, add(name)), [], name);
+  assert.deepEqual(forPage(page, new Map([...page, ['page/style.css', 'made up']])), []);
+  for (const name of ['helpers', 'state', 'domain', 'undo', 'the watch']) assert.deepEqual(forPage(page, add(name)), ['phone'], name);
+  // What the saved data is made of, each changed in its own place.
+  for (const text of ['const DATA_VERSION=1', "const LS='fuel.v1'", 'function applyHealth(', 'function newHealth(', 'function setWorkouts(', 'function healthArrived(', 'function healthRecords(',
+    'const newLogs=()=>({', "const REST_KEY=LS+'", 'localStorage.setItem(REST_KEY', 'localStorage.setItem(BODY_ROWS', 'localStorage.setItem(HEALTH_WRITE']) {
+    assert.ok(all.includes(text), text);
+    assert.deepEqual(forPage(page, change(one => one.replace(text, `/* made up */${text}`))), ['phone'], text);
+  }
+  const noData = new Map([...page].filter(([file]) => file !== 'page/data.js'));
+  assert.deepEqual(forPage(noData, noData), ['phone'], 'the data has another file');
+  for (const name of ['snapshots', 'file checks', 'programs', 'replace', 'the backup file', 'the daily copy in iCloud Drive', 'old data']) {
+    assert.deepEqual(forPage(page, add(name)), ['phone'], name);
+    const renamed = change(text => text.replace(at(name), at('today')));
+    assert.deepEqual(forPage(renamed, renamed), ['phone'], `${name} has another name`);
+  }
+  assert.deepEqual(forPage(page, add('today', 'window.fuelHealth.madeUp()')), ['phone']);
+  assert.deepEqual(forPage(page, new Map([...page, ['page/z.js', '']])), ['phone'], 'a new file');
+  assert.deepEqual(forPage(page, change(text => text.replace('<script src="page/foods.js"></script>', ''))), ['phone'], 'a file that is not loaded');
+  assert.deepEqual(forPage(page, new Map()), ['phone']);
+  const settings = 'page/settings.js', at2 = () => [page, add('old data')];
+  assert.deepEqual(partsFor([settings], at2), ['carry', 'phone']);
+});
+
+test('the app checks start for everything the apps are made of', () => {
+  const paths = workflow('apple.yml').match(/^    paths: \[(.+)\]$/m)[1].split(', ');
+  const sent = workflow('testflight.yml').match(/^    paths: \[(.+)\]$/m)[1].split(', ');
+  assert.ok(sent.includes('page/**') && sent.includes('index.html'));
+  for (const path of sent) assert.ok(paths.includes(path), path);
+  // What a path starts for must have a part to run. One made-up file in each.
+  for (const path of paths) assert.notDeepEqual(partsFor([path.replace('**', 'made/up.x')], () => [new Map(), new Map()]), [], path);
 });
 
 test('the made-up phone is a year in size, and the page makes a watch pack from it', () => {
@@ -341,6 +459,26 @@ test('the version before makes its own data, also one from before the tool for i
   assert.notEqual(older, now);
   assert.equal(withTool(older), now);
   assert.throws(() => withTool('let package = 1'));
+});
+
+test('the version before is taken from what its own run kept, and from nothing else', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'site-test-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const put = (file, text) => { mkdirSync(join(dir, file, '..'), { recursive: true }); writeFileSync(join(dir, file), text); };
+  const kept = join(dir, 'kept'), made = commit => {
+    put('out/Fuel.app/Fuel', commit);
+    put('bin/fuel-made-up', commit);
+    put('bin/FuelCore_FuelCore.bundle/scores.json', commit);
+    keep(kept, commit, join(dir, 'out/Fuel.app'), join(dir, 'bin/fuel-made-up'));
+  };
+  assert.equal(keptOf(undefined, 'one', 'Fuel'), null);
+  assert.equal(keptOf(kept, 'one', 'Fuel'), null);
+  made('one');
+  made('two');
+  assert.equal(keptOf(kept, 'one', 'Fuel'), null, 'another version');
+  assert.equal(keptOf(kept, 'two', 'FuelWatch'), null, 'the other app');
+  const { app, tool } = keptOf(kept, 'two', 'Fuel');
+  for (const file of [join(app, 'Fuel'), tool, join(tool, '../FuelCore_FuelCore.bundle/scores.json')]) assert.equal(readFileSync(file, 'utf8'), 'two');
 });
 
 test('a command that hangs is ended, and one that fails says so at once', () => {
