@@ -815,24 +815,23 @@ function putPiece([part,id,n,k],v){
     const planned=slotAt(b.program,k),held=planned&&exIn(b,k,planned);
     if(planned&&held!==((v&&v.swaps)||planned.exercise)&&slotHas(b,k,held))return false;
   }
-  if(n==='times'&&!v){ // a set ticked since keeps its workout's times, from its own ticks
-    const at=b.sets.filter(x=>x.done&&x.at&&trKey(x.cycle,x.day)===k).map(x=>x.at);
-    if(at.length)v={times:{start:Math.min(...at),end:Math.max(...at)}};
-  }
   return inMaps(b,LATE_MAPS[n],k);
+}
+/* a workout with a set ticked since still needs times: the ones Apple Health has, else from its own ticks. As in tickSet,
+   new times for a workout the watch wrote would be a second one in Health, so the mark stays with the workout */
+function keepTimes(id,k,t){
+  const b=blocks()[id],at=b.sets.filter(x=>x.done&&x.at&&trKey(x.cycle,x.day)===k).map(x=>x.at),wrote=!!(t&&t.health);
+  if(!b.times[k]&&at.length)b.times[k]=wrote?{start:t.start,end:t.end}:{start:Math.min(...at),end:Math.max(...at)};
+  if(b.times[k]&&wrote)b.times[k].health=true;
 }
 /* the last change first, and what depends on the sets after them. What was changed since, here or by a newer entry, stays */
 function dropLate(){
-  const now=latePieces(),had=healthTimes(S),order=['times','swap'],rank=c=>order.indexOf(JSON.parse(c[0])[2]);
+  const now=latePieces(),first=new Map(now),had=healthTimes(S),order=['times','swap'],rank=c=>order.indexOf(JSON.parse(c[0])[2]);
   for(const[k,was,then]of[...(S.late||[])].reverse().sort((a,b)=>rank(a)-rank(b))){
     const where=JSON.parse(k),old=was===null?null:JSON.parse(was);
-    if((now.get(k)??null)===then){
-      if(!putPiece(where,old))continue;
-      if(was===null)now.delete(k);else now.set(k,was);
-    }else if(where[2]==='times'&&then){ // a newer set widened them: they stay, but the finish that was dropped is not in them
-      const t=((blocks()[where[1]]||{}).times||{})[where[3]],by=JSON.parse(then).times.from,before=old&&old.times.from;
-      if(t&&by&&t.from===by&&by!==before){if(before)t.from=before;else delete t.from}
-    }
+    if((now.get(k)??null)!==then||!putPiece(where,old))continue;
+    if(was===null)now.delete(k);else now.set(k,was);
+    if(where[2]==='times')keepTimes(where[1],where[3],JSON.parse(first.get(k)||'{}').times);
   }
   delete S.late;
   keepInHealth(had); // the watch's workouts are still in Apple Health

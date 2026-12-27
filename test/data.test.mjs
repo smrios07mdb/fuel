@@ -1040,15 +1040,17 @@ test('an exercise skipped again on the phone stays skipped when the watch’s sk
   assert.equal(block(app, 'made-up-a').skips['0|0|0'], true);
 });
 
-test('a finish that a newer set widened is dropped, and the times stay', async () => {
-  const { watch, app, t } = await dropPhone(setEntry('s1', '2030-01-01', '18:00'));
+test('a finish that came back is dropped, and with a newer set the workout keeps the times Health has', async () => {
+  const { phone, watch, app, t } = await dropPhone(setEntry('s1', '2030-01-01', '18:00'));
   const at = app.run('S.replacedAt');
   arrive(app, watch, { ...entryOf('f1', t, '18:00', 'workout', { key: { block: 'made-up-a', cycle: 0, day: 0 }, start: at - 36e5, end: at - 1000, health: true }), at: at - 1000 });
   arrive(app, watch, { ...setEntry('s2', t, '18:00', { set: 1 }), at: at + 1 });
   assert.equal(app.run("trSaved(blocks()['made-up-a'],0,0)"), true);
   app.run('dropWatch()');
   assert.equal(app.run("trSaved(blocks()['made-up-a'],0,0)"), false);
-  assert.deepEqual(block(app, 'made-up-a').times['0|0'], { start: at - 36e5, end: at + 1, health: true });
+  assert.deepEqual(block(app, 'made-up-a').times['0|0'], { start: at - 36e5, end: at - 1000, health: true });
+  app.run("for(const s of [0,1,2,3,4,5,6,7])blocks()['made-up-a'].skips['0|0|'+s]=true"); // done, so the phone would write it now
+  assert.deepEqual(heldOf(app, phone, 'workout'), []);
 });
 
 test('what was erased does not come back, not after a restore that follows either', async () => {
