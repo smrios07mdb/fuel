@@ -111,17 +111,22 @@ public enum HealthDays {
     /// What mTOR wrote itself is left out of those and of the workouts. It is not taken out of the energy
     /// totals: energy the watch measured during an mTOR workout was still burned.
     public static func reply(_ read: Readings, now: Date, calendar: Calendar) -> Reply {
+        reply(read, now: now, zones: DayZones(calendar))
+    }
+
+    /// Each day by the midnights it is filed by, which after a flight are not those where the phone is.
+    static func reply(_ read: Readings, now: Date, zones: DayZones) -> Reply {
         var days: [String: Day] = [:]
         func put(_ date: Date, _ set: (inout Day) -> Void) {
-            let k = key(date, calendar)
+            let k = zones.key(date)
             set(&days[k, default: Day(k: k)])
         }
-        let today = calendar.startOfDay(for: now)
+        let today = zones.startOfDay(now)
         for (date, kcal) in read.active where date < today { put(date) { $0.active = kcal } }
         for (date, kcal) in read.resting where date < today { put(date) { $0.resting = kcal } }
         // Only days with burn are here so far.
         var hours: [String: Int] = [:]
-        for hour in read.watchHours { hours[key(hour, calendar), default: 0] += 1 }
+        for hour in read.watchHours { hours[zones.key(hour), default: 0] += 1 }
         for k in days.keys { days[k]?.watchHours = Double(hours[k] ?? 0) }
         /// The reading the same app made with this weigh-in.
         func beside(_ weighIn: Sample, _ samples: [Sample]) -> Double? {
@@ -143,7 +148,7 @@ public enum HealthDays {
             ok: true,
             days: days.values.sorted { $0.k < $1.k },
             workouts: workouts.map {
-                Done(day: key($0.start, calendar), name: $0.name, min: $0.seconds / 60, kcal: $0.kcal)
+                Done(day: zones.key($0.start), name: $0.name, min: $0.seconds / 60, kcal: $0.kcal)
             })
     }
 }

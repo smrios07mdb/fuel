@@ -57,7 +57,7 @@ import UIKit
     }
 
     func readPage(since: String) async -> HealthDays.Reply {
-        await HealthReads(health, calendar: HealthDays.calendar()).page(since: since)
+        await HealthReads(health, calendar: HealthDays.calendar()).page(since: since, in: folder)
     }
 
     func readBody(

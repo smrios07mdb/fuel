@@ -3,6 +3,8 @@ import Foundation
 /// Which time zone's midnight each day starts at. A day that was read keeps the start it was filed by, so after a move
 /// the days before it stay as they were. The day of the move runs from midnight in the old zone to midnight in the new
 /// one: 21 hours after a move of 3 hours east, 27 after one west. So each minute is in one day, and in one only.
+/// After a move west that lands when the old zone is already a date ahead, the new zone starts with the next date where
+/// he is, so his evening keeps its date.
 struct DayZones: Sendable {
     struct Change: Codable, Equatable, Sendable {
         /// The first day of this zone, yyyy-MM-dd.
@@ -22,7 +24,8 @@ struct DayZones: Sendable {
 
     /// `kept` is what was in force up to `until`, the last read, and he moved some time between that and `now`. The day it
     /// is now still began in the old zone, and the next one is the first by the calendar. When the last read is longer
-    /// ago, that is taken to have been the day after it.
+    /// ago, that is taken to have been the day after it. "The day it is now" is the earlier of the dates the two clocks
+    /// show, but never one before the day of the last read, which was read already.
     init(_ calendar: Calendar, kept: [Change]?, until: Date?, now: Date) {
         self.init(calendar)
         let known = (kept ?? []).compactMap { change in
@@ -32,7 +35,8 @@ struct DayZones: Sendable {
         (changes, calendars) = (known.map(\.0), known.map(\.1))
         let zone = calendar.timeZone.identifier
         guard changes[changes.count - 1].zone != zone else { return }
-        let from = min(next(next(key(until))), next(key(now)))
+        let here = HealthDays.key(now, calendar)
+        let from = max(next(key(until)), min(next(next(key(until))), next(key(now)), next(here)))
         // Back before a day began in the zone he was in.
         while let last = changes.last, last.from >= from {
             changes.removeLast()
