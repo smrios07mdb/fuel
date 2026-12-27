@@ -72,14 +72,33 @@ export function forPage(before, now) {
   return same ? [] : ['phone'];
 }
 
+// The parts of the page that only draw, by file. Name one here only when nothing in it decides what is saved.
+export const DRAWS = {
+  'page/app.js': ['views', 'charts'],
+  'page/today.js': ['today', 'ATP opened', 'the week view', 'actions'],
+  'page/readings.js': ['pages opened from Today', 'actions'],
+  'page/progress.js': ['goal weight, week summary', 'weight and food', 'progress', 'training progress', 'actions'],
+};
+/** The page's code that can decide what is saved or how a watch entry is merged, also where it never calls save, such
+ *  as ticking a set. That is all of it but the parts in DRAWS, the style sheets and the markup, so a new part or file
+ *  counts too. */
+function records(page) {
+  return [...page].filter(([file]) => !file.endsWith('.css')).flatMap(([file, text]) => {
+    if (file === 'index.html') return text.match(/<script>[\s\S]*?<\/script>/g) ?? [];
+    const draws = (DRAWS[file] ?? []).map((name) => `/* ---------- ${name} ---------- */`);
+    return [file, ...text.split(/^(?=\/\* -{10} )/m).filter((part) => !draws.some((start) => part.startsWith(start)))];
+  }).join('\n');
+}
+
 /** The parts for these changed files. `page` gives the page before and now, each as such a map. */
 export function partsFor(files, page) {
   const needed = new Set(files.flatMap((file) => RULES.find(([fits]) => fits.test(file))?.[1] ?? ALL));
   if (files.some((file) => PAGE.test(file))) {
-    for (const part of forPage(...page())) needed.add(part);
-    // A change to the page alone takes no Mac: nothing but `carry` would look at it, and before TestFlight and at night
-    // that runs. Where a Mac is taken anyway, for the data or another file, the app's copy of the page is looked at too.
-    if (needed.size) needed.add('carry');
+    const [before, now] = page();
+    for (const part of forPage(before, now)) needed.add(part);
+    // A change to what the page only draws takes no Mac of its own: nothing but `carry` would look at it, and before
+    // TestFlight and at night that runs. It does run for code that can reach saved data, and where a Mac is taken anyway.
+    if (needed.size || records(before) !== records(now)) needed.add('carry');
   }
   return ALL.filter((part) => needed.has(part));
 }
