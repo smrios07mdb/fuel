@@ -17,6 +17,9 @@ import { pathToFileURL } from 'node:url';
 export const ALL = ['tests', 'install', 'carry', 'archive', 'phone', 'watch'];
 const APP = ['carry', 'archive'];
 
+// A page is a map from each of its files, index.html and those in page/, to its text.
+const PAGE = /^(index\.html$|page\/)/;
+
 // The first line that fits a file counts.
 const RULES = [
   // Text, and tools that no part here runs.
@@ -27,8 +30,9 @@ const RULES = [
   [/^apple\/install(_test)?\.sh$/, ['install']],
   // Never in an app. `fuel-made-up` is not here: both openings run it.
   [/^apple\/FuelCore\/(Tests|Sources\/fuel-compare)\//, ['tests']],
-  // Copied into the apps as they are. `forPage` adds the opening when a page change needs it.
-  [/^(index\.html$|(page|fonts)\/)/, ['carry']],
+  // The page and its fonts are copied into the apps as they are. `partsFor` says what a change to the page needs.
+  [PAGE, []],
+  [/^fonts\//, ['carry']],
   // The iPhone app and its widgets are not in the watch app. The archive is for all Swift: only it builds for real devices.
   [/^apple\/Phone\//, [...APP, 'phone']],
   // The widgets run on their own, and no opening looks at them.
@@ -47,8 +51,6 @@ const RULES = [
   [/^(?!apple\/|\.github\/(workflows\/apple|actions\/))/, []],
 ];
 
-// A page is a map from each of its files, index.html and those in page/, to its text.
-const PAGE = /^(index\.html$|page\/)/;
 // Where the page keeps, sends or takes data. All of this file: the version and name of the saved data, loading and saving,
 // Apple Health, undo and the watch.
 const DATA_FILE = 'page/data.js';
@@ -70,10 +72,34 @@ export function forPage(before, now) {
   return same ? [] : ['phone'];
 }
 
+// The parts of the page that only draw, by file. Name one here only when nothing in it decides what is saved.
+export const DRAWS = {
+  'page/app.js': ['views', 'charts'],
+  'page/today.js': ['today', 'ATP opened', 'the week view', 'actions'],
+  'page/readings.js': ['pages opened from Today', 'actions'],
+  'page/progress.js': ['goal weight, week summary', 'weight and food', 'progress', 'training progress', 'actions'],
+};
+/** The page's code that can decide what is saved or how a watch entry is merged, also where it never calls save, such
+ *  as ticking a set. That is all of it but the parts in DRAWS, the style sheets and the markup, so a new part or file
+ *  counts too. */
+function records(page) {
+  return [...page].filter(([file]) => !file.endsWith('.css')).flatMap(([file, text]) => {
+    if (file === 'index.html') return text.match(/<script>[\s\S]*?<\/script>/g) ?? [];
+    const draws = (DRAWS[file] ?? []).map((name) => `/* ---------- ${name} ---------- */`);
+    return [file, ...text.split(/^(?=\/\* -{10} )/m).filter((part) => !draws.some((start) => part.startsWith(start)))];
+  }).join('\n');
+}
+
 /** The parts for these changed files. `page` gives the page before and now, each as such a map. */
 export function partsFor(files, page) {
   const needed = new Set(files.flatMap((file) => RULES.find(([fits]) => fits.test(file))?.[1] ?? ALL));
-  if (files.some((file) => PAGE.test(file))) for (const part of forPage(...page())) needed.add(part);
+  if (files.some((file) => PAGE.test(file))) {
+    const [before, now] = page();
+    for (const part of forPage(before, now)) needed.add(part);
+    // A change to what the page only draws takes no Mac of its own: nothing but `carry` would look at it, and before
+    // TestFlight and at night that runs. It does run for code that can reach saved data, and where a Mac is taken anyway.
+    if (needed.size || records(before) !== records(now)) needed.add('carry');
+  }
   return ALL.filter((part) => needed.has(part));
 }
 

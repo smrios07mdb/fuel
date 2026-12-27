@@ -7,7 +7,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, w
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ALL, forPage, outputs, partsFor } from '../.github/workflows/apple-parts.mjs';
+import { ALL, DRAWS, forPage, outputs, partsFor } from '../.github/workflows/apple-parts.mjs';
 import { madeUpYear, packFrom } from './apple/made-up-year.mjs';
 import { crashLines, keep, keptOf, lost, run, withTool } from './apple/open-parts.mjs';
 
@@ -344,20 +344,22 @@ test('before TestFlight and at night every part of the app checks runs, and a pu
   git('init', '-q', '-b', 'main');
   put('index.html', '<p>one</p>\n');
   put('page/data.js', data);
-  put('page/today.js', 'one');
+  const draws = text => `/* ---------- today ---------- */\n${text}\n`;
+  put('page/today.js', draws('one'));
   put('apple/Watch/A.swift', 'a');
   commit();
   assert.notEqual(answer('pull_request')[0], 0, 'when the change cannot be read, the check is red and nothing is left out');
-  const carry = { ...whole, tests: 'false', install: 'false', archive: 'false', open: '[]' };
-  for (const [file, text] of [['index.html', '<p>two</p>\n'], ['page/today.js', 'two']]) {
+  const nothing = { tests: 'false', install: 'false', carry: 'false', archive: 'false', build: 'false', open: '[]' };
+  for (const [file, text] of [['index.html', '<p>two</p>\n'], ['page/today.js', draws('two')]]) {
     put(file, text);
     commit();
-    assert.deepEqual(answer('pull_request'), [0, carry], file);
+    assert.deepEqual(answer('pull_request'), [0, nothing], file);
   }
+  const opened = { ...nothing, carry: 'true', build: 'true', open: '["phone"]' };
   for (const [file, text] of [['page/data.js', data.replace('made up', 'changed')], ['page/new.js', 'new']]) {
     put(file, text);
     commit();
-    assert.deepEqual(answer('pull_request'), [0, { ...carry, open: '["phone"]' }], file);
+    assert.deepEqual(answer('pull_request'), [0, opened], file);
   }
   for (const event of ['push', 'schedule', 'workflow_dispatch', undefined]) assert.deepEqual(answer(event), [0, whole], event);
   git('mv', 'apple/Watch/A.swift', 'made-up.swift'); // a file that leaves counts too
@@ -365,7 +367,7 @@ test('before TestFlight and at night every part of the app checks runs, and a pu
   assert.deepEqual(answer('pull_request'), [0, { ...whole, tests: 'false', install: 'false', open: '["watch"]' }]);
   put('README.md', 'text');
   commit();
-  assert.deepEqual(answer('pull_request')[1], { tests: 'false', install: 'false', carry: 'false', archive: 'false', build: 'false', open: '[]' });
+  assert.deepEqual(answer('pull_request')[1], nothing);
 });
 
 test('each file runs the parts it can break, and one that nobody thought of runs them all', () => {
@@ -418,6 +420,67 @@ test('a page change opens the iPhone app when it touches the saved data, the syn
   assert.deepEqual(forPage(page, new Map()), ['phone']);
   const settings = 'page/settings.js', at2 = () => [page, add('old data')];
   assert.deepEqual(partsFor([settings], at2), ['carry', 'phone']);
+});
+
+test('a change to what the page only draws takes no Mac, and beside anything that takes one it is looked at as before', () => {
+  const data = ['snapshots', 'file checks', 'programs', 'replace', 'the backup file', 'the daily copy in iCloud Drive', 'old data'].map(name => `/* ---------- ${name} ---------- */\nmade up\n`).join('');
+  const before = new Map([['index.html', 'one'], ['page/data.js', data], ['page/today.js', '/* ---------- today ---------- */\none\n']]);
+  const quiet = () => [before, new Map([...before, ['page/today.js', '/* ---------- today ---------- */\ntwo\n']])];
+  const saved = () => [before, new Map([...before, ['page/data.js', data.replace('made up', 'changed')]])];
+  const parts = (files, page = quiet) => partsFor(files, page).join(' ');
+
+  // The page alone, also with text, tests and other files that no Mac reads.
+  assert.equal(parts(['index.html', 'page/today.js', 'page/style.css']), '');
+  assert.equal(parts(['page/today.js', 'docs/look.md', 'test/today.test.mjs', 'sw.js', '.github/workflows/test.yml']), '');
+  // The page where it keeps or sends data.
+  assert.equal(parts(['page/data.js'], saved), 'carry phone');
+  // An app alone.
+  assert.equal(parts(['apple/Watch/FuelWatchApp.swift']), 'carry archive watch');
+  // Mixed.
+  assert.equal(parts(['page/today.js', 'apple/Watch/FuelWatchApp.swift']), 'carry archive watch');
+  assert.equal(parts(['page/today.js', 'apple/FuelCore/Tests/FuelCoreTests/SyncTests.swift']), 'tests carry');
+  assert.equal(parts(['page/today.js', 'apple/install.sh']), 'install carry');
+  assert.equal(parts(['page/today.js', 'test/apple/Watch/OpenWatch.swift']), 'carry watch');
+  assert.equal(parts(['page/today.js', 'fonts/a.woff2']), 'carry');
+  // A file that no rule knows.
+  assert.equal(parts(['apple/MadeUp/A.swift']), ALL.join(' '));
+  assert.equal(parts(['page/today.js', 'apple/MadeUp/A.swift']), ALL.join(' '));
+});
+
+test('page code that can reach saved data keeps the iPhone build, and only what draws does without', () => {
+  const files = ['index.html', ...readdirSync(new URL('../page/', import.meta.url)).sort().map(name => `page/${name}`)];
+  const page = new Map(files.map(file => [file, readFileSync(new URL(`../${file}`, import.meta.url), 'utf8')]));
+  // One more line right after `text`, which is in `file`.
+  const after = (file, text) => {
+    assert.ok(page.get(file).includes(text), `${file}: ${text}`);
+    return partsFor([file], () => [page, new Map([...page, [file, page.get(file).replace(text, `${text}\n/* made up */let madeUp=1;`)]])]).join(' ');
+  };
+  const part = name => `/* ---------- ${name} ---------- */`;
+
+  // None of these calls save, and the watch's entries go through them.
+  for (const text of ['function tickSet(b,x,at,date){', 'function untickSet(b,x,at){', 'function trSet(s,i){', 'function warmPut(x,field,value,at,from){']) {
+    assert.equal(after('page/train.js', text), 'carry', text);
+  }
+  for (const name of ['train', 'targets', 'warm-ups', 'actions']) assert.equal(after('page/train.js', part(name)), 'carry', name);
+  for (const name of ['pasted lines', 'the rows of a day', 'actions']) assert.equal(after('page/foods.js', part(name)), 'carry', name);
+  for (const name of ['goals and targets', 'actions']) assert.equal(after('page/settings.js', part(name)), 'carry', name);
+  assert.equal(after('page/app.js', part('actions')), 'carry', 'where a weight is typed');
+  assert.equal(after('page/app.js', part('sheets')), 'carry');
+  assert.equal(after('index.html', "'use strict';"), 'carry', 'the script in index.html');
+
+  for (const [file, names] of Object.entries(DRAWS)) {
+    for (const name of names) {
+      assert.equal(after(file, part(name)), '', name);
+      const own = page.get(file).split(part(name))[1].split('\n/* ---------- ')[0];
+      assert.doesNotMatch(own, /\b(save|undoable)\(|\b(S\.[\w.]+|S\[[^\]]*\])\s*[-+]?=[^=]|delete S\./, `${name} writes saved data: take it out of DRAWS`);
+    }
+  }
+  assert.equal(after('page/style.css', ':root{'), '');
+  const unloaded = new Map([...page, ['index.html', page.get('index.html').replace('<link rel="stylesheet" href="page/today.css">', '')]]);
+  assert.deepEqual(partsFor(['index.html'], () => [page, unloaded]), ['carry', 'phone'], 'the files it loads');
+  // A part that is new counts until it is named.
+  const added = new Map([...page, ['page/progress.js', `${page.get('page/progress.js')}\n${part('made up')}\nlet madeUp=1;\n`]]);
+  assert.deepEqual(partsFor(['page/progress.js'], () => [page, added]), ['carry']);
 });
 
 test('the app checks start for everything the apps are made of', () => {
