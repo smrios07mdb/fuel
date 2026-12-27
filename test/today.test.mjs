@@ -517,8 +517,9 @@ test('until Apple Health is read, Today says it is still reading and not that th
   const { app, phone } = await openBody(emptyDay);
   const screen = () => { app.run('render()'); return words(app.screen()); };
   const still = /Sleep ATP Load Still reading Apple Health\. It is quicker while mTOR is open\./;
-  // nothing saved yet, and then older months in with today still to come
-  for (const last of [null, { reached: app.run('addDays(today(),-60)') }]) {
+  // nothing read by either side yet. Then, with the page's own read in, the app's under way, and then with older months to come
+  for (const [read, last] of [[null, null], [{ at: Date.now() }, {}], [{ at: Date.now() }, { reached: app.run('addDays(today(),-60)') }]]) {
+    app.run(`S.healthRead=${JSON.stringify(read)}`);
     phone.last = () => last;
     const seen = screen();
     assert.match(seen, still);
@@ -526,10 +527,17 @@ test('until Apple Health is read, Today says it is still reading and not that th
   }
   phone.last = () => ({ at: Date.now() });
   assert.match(screen(), /No readings yet\. Wear your watch to bed and through the day\./);
-  // a first read that found nothing has nothing more to come
+});
+
+// such as weights from a scale app and no other access: the page's read finds them, and the app saves nothing, ever
+test('with a read that found only weights and an app that reports no progress, Today does not say it is still reading', async () => {
+  const { app, phone } = await openBody(emptyDay);
   phone.last = () => null;
-  app.run('S.healthRead={at:Date.now(),none:true}');
-  assert.match(screen(), /No readings yet\./);
+  app.run('S.weights[today()]=81.6;S.healthRead={at:Date.now()};render()');
+  assert.match(words(app.screen()), /No readings yet\. Wear your watch to bed and through the day\./);
+  await app.tap('bodyStep', { n: '-1' });
+  app.context.window.fuelBody(JSON.stringify(emptyDay(app.run('addDays(today(),-1)'))));
+  assert.match(app.screen(), /No readings for this day\. Apple Health has nothing from the watch for it\./);
 });
 
 test('a past day Apple Health has not been read back to yet says so', async () => {

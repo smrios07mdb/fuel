@@ -205,12 +205,14 @@ function tor(mood){
     :`<path d="M21 31q3-4 6 0M35 31q3-4 6 0" fill="none" ${st}/><path d="M25 38q6 7 12 0z" ${solid('ink')}/><circle cx="42" cy="21" r="3" ${solid('white')}/>`;
   return `<svg class="tor" data-mood="${mood}" aria-hidden="true" viewBox="0 0 64 60">${arms}${body}${face}</svg>`;
 }
-/* true while a day with no readings may only be one the app has not read yet: until a read has got to today, unless it
-   found nothing, and for a day older than an unfinished read has gone back to. fuelHealth.last: bodyRead, page/data.js */
+/* true while a day with no readings may only be one the app has not read yet: until a read has got to today, and for a day
+   older than an unfinished read has gone back to. fuelHealth.last (bodyRead, page/data.js) is null until the app's read
+   has saved something, and for ever with nothing to save, such as weights alone. So null counts only before the page has
+   a read of its own */
 function stillReading(k){
   const got=bodyRead();
   if(isDay(got.reached)&&k<got.reached)return true;
-  return !!window.fuelHealth.last&&!got.at&&!(S.healthRead&&S.healthRead.none);
+  try{return !got.at&&(!!window.fuelHealth.last()||!S.healthRead)}catch(e){return false}
 }
 /* What Today's card holds under the drawings (docs/today-health.md, "The message"). It says nothing about the day itself:
    words come only where a score is missing, with why. Plain code, never a model.
