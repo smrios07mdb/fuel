@@ -122,7 +122,7 @@ weights: {date: kg}
 targets: {kcal, p, c, f, mode, pp, pc, pf, goal, goalKg, trainOn?, trainKcal?}
 ```
 
-A logged entry has its own numbers, for the grams eaten. Editing a food changes past entries only if Sergio chooses that. `seed` in `page/data.js` is only what a fresh install starts with. Added later:
+A logged entry has its own numbers, for the grams eaten. Editing a food changes past entries and saved usual days only if Sergio chooses that. `seed` in `page/data.js` is only what a fresh install starts with. Added later:
 
 - `training`: every program and logged set. [Training data](training-data.md) describes it, and the backup file.
 - `goalDays`: `{date: the goal before}`, the days the goal changed, for the watch correction. Data without it has had no change.
