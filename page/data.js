@@ -240,15 +240,17 @@ function weightTrend(end){
    that counts: one with enough hours, and one with none stored, such as a day typed or pasted here */
 const MIN_WATCH_HOURS=10, MIN_BURN_DAYS=4;
 const shortDay=k=>{const h=S.health[k];return h&&isNum(h.watchHours)&&h.watchHours<MIN_WATCH_HOURS?h.watchHours:null};
+const countsBurn=k=>healthTotal(k)>0&&shortDay(k)===null; // a day that counts for the daily burn
 /* the daily burn. way: how it was worked out, the first of these that can be.
    watch: Health's average of the last 7 days, or of 14 with too few in 7, corrected once food and weight allow it
-   food: what was eaten less the weight trend. few: the 1 to 3 watch days there are. formula: height, age and weight */
+   food: what was eaten less the weight trend, if that is 0.7 to 1.3 of the formula. The trend takes water for fat.
+   few: the 1 to 3 watch days there are. formula: height, age and weight */
 function tdee(){
   const end=today(),days=[];for(let i=WINDOW-1;i>=0;i--)days.push(addDays(end,-i));
-  const counts=k=>healthTotal(k)>0&&shortDay(k)===null,fed=days.filter(isComplete);
-  const last7=days.slice(-7).filter(counts),over=last7.length<MIN_BURN_DAYS?14:7,used=over===7?last7:days.slice(-over).filter(counts);
+  const fed=days.filter(isComplete);
+  const last7=days.slice(-7).filter(countsBurn),over=last7.length<MIN_BURN_DAYS?14:7,used=over===7?last7:days.slice(-over).filter(countsBurn);
   const health=mean(used.map(healthTotal)),health7=mean(last7.map(healthTotal));
-  const complete=fed.filter(counts);
+  const complete=fed.filter(countsBurn);
   const {kgPerDay,weighIns,span}=weightTrend(end),eaten=ks=>mean(ks.map(k=>sum(entries(k)).kcal));
   const intake=eaten(complete);
   const healthC=mean(complete.map(healthTotal));
@@ -258,10 +260,12 @@ function tdee(){
   }
   const byFood=fed.length>=MIN_COMPLETE&&kgPerDay!==null?eaten(fed)-kgPerDay*KCAL_PER_KG:0;
   const formula=formulaTdee();
-  const way=used.length>=MIN_BURN_DAYS?'watch':byFood>0?'food':used.length?'few':formula?'formula':'';
+  const foodFits=byFood>0&&byFood>=formula*0.7&&byFood<=formula*1.3; // never with no formula to hold it against
+  const way=used.length>=MIN_BURN_DAYS?'watch':foodFits?'food':used.length?'few':formula?'formula':'';
+  const leftOut=way!=='watch'&&!foodFits&&fed.length>=MIN_COMPLETE&&kgPerDay!==null; // the days are there, and the result is not used
   const best={watch:health*(calibrated?factor:1),food:byFood,few:health,formula,'':0}[way];
   const source={watch:calibrated?'Calibrated':'Apple Health, uncalibrated',food:'Food and weight',few:'Apple Health, uncalibrated',formula:'Formula estimate','':''}[way];
-  return {way,health,healthDays:used.length,over,health7,fed:fed.length,ate:eaten(fed),complete:complete.length,weighIns,wSpan:span,kgPerDay,intake,factor,calibrated,formula,best,source};
+  return {way,leftOut,health,healthDays:used.length,over,health7,fed:fed.length,ate:eaten(fed),complete:complete.length,weighIns,wSpan:span,kgPerDay,intake,factor,calibrated,formula,best,source};
 }
 function usage(slot){ // foods logged before: most frequent in this slot over 30 days first, then most recent
   const from=addDays(today(),-30),cnt={},last={};

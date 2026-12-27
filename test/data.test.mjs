@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { read, flush, memoryStorage, memoryDb, openApp, fromPlus, logByPaste, text, replace, pickFile, importFile, editEntry, todayTotals, rounded, LINES, LINES_TOTAL, fillUp, DAMAGED, settle, putSnap, damagedWithSnapshot, usedPhone, PROGRAM_A, loadProgram, setClock, onTrain, shown, under, onExercise, block, phoneInbox, watchApp, arrive, tapTime, entryOf, meal, KEY, setEntry, watchWithProgram, slotHolds, swapped, healthApp, answer, readHealthNow, writePhone, connected, bodyPhone, made, warmEntry, typeWarm, LB, warmPack } from './helpers.mjs';
+import { read, flush, memoryStorage, memoryDb, openApp, fromPlus, logByPaste, text, replace, pickFile, importFile, editEntry, todayTotals, rounded, LINES, LINES_TOTAL, fillUp, DAMAGED, settle, putSnap, damagedWithSnapshot, usedPhone, PROGRAM_A, loadProgram, setClock, onTrain, shown, under, onExercise, block, phoneInbox, watchApp, arrive, tapTime, entryOf, meal, KEY, setEntry, watchWithProgram, slotHolds, swapped, healthApp, answer, readHealthNow, writePhone, connected, bodyPhone, made, warmEntry, typeWarm, LB, warmPack, burnApp, range } from './helpers.mjs';
 
 const meals = app => app.json('S.meals.map(m => m.name)');
 
@@ -1450,22 +1450,6 @@ test('workout energy does not change the day’s burn, and Energy lists the work
   assert.match(app.screen(), /Running &lt;b&gt;<small>\w{3} \d+ · 32 min<\/small><\/span><span class="k">310<small>kcal/);
 });
 
-// The daily burn (tdee). 28 made-up days: food marked complete, a steady weight and, on the days `watch` names, a burn of
-// 3,000 kcal. 2,700 eaten at a steady weight makes the correction 0.9. `hours` stores the hours the watch was worn.
-function burnApp({ watch, ate = 2700, eaten = 28, weigh = true, hours }) {
-  const app = openApp(memoryStorage(), memoryDb());
-  app.run(`for(let n=0;n<28;n++){const k=addDays(today(),-n);
-    if(n<${eaten})S.log[k]={complete:true,entries:[{id:'e'+n,slot:'Lunch',name:'Test stew',g:300,kcal:${ate},p:100,c:200,f:80}]};
-    if(${weigh})S.weights[k]=80;
-    if(${JSON.stringify(watch)}.includes(n))S.health[k]={active:1000,resting:2000${hours ? `,watchHours:${hours}` : ''}};}
-    save()`);
-  app.short = (n, h, kcal = 700) => app.run(`S.health[addDays(today(),-${n})]={active:${kcal},resting:0,watchHours:${h}}`);
-  app.burn = () => Math.round(app.run('tdee().best'));
-  app.energy = () => app.run('pEnergy()');
-  return app;
-}
-const range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
-
 test('with 7 full days the daily burn is the 7-day average times the correction, as before', () => {
   for (const hours of [undefined, 14, 10]) {
     const app = burnApp({ watch: range(0, 27), hours });
@@ -1529,6 +1513,33 @@ test('food and weight need 10 complete days and a weight trend. Then come the fe
   assert.equal(none.run('tdee().best===formulaTdee()&&tdee().best>0'), true);
   assert.match(none.energy(), /From your height, age and weight\. No watch days count yet\./);
   assert.match(burnApp({ watch: range(1, 6), eaten: 9 }).energy(), /From your watch, 6 days, not corrected yet\./);
+});
+
+test('a steep swing on the scale does not become the burn or the target', () => {
+  // five weigh-ins over 10 days, each older one perDay away. 2,000 eaten then reads as a burn of 4,310, or of 460
+  const swing = (perDay, ate = 2000) => {
+    const app = burnApp({ watch: [], ate, weigh: false });
+    app.run(`for(const n of [0,2,5,7,10])S.weights[addDays(today(),-n)]=80-n*${perDay};S.targets.goal='lose';S.targets.mode='g'`);
+    return app;
+  };
+  for (const perDay of [-0.3, 0.2]) {
+    const app = swing(perDay), formula = app.run('formulaTdee()');
+    assert.equal(app.burn(), Math.round(formula), `${perDay} kg a day`);
+    assert.match(app.energy(), /From your height, age and weight\./);
+    app.run('syncGoal()');
+    assert.equal(app.run('S.targets.kcal'), Math.round((formula - 500) / 10) * 10);
+    app.run('S.health[addDays(today(),-1)]={active:1000,resting:2000}'); // 1 to 3 watch days come before the formula
+    assert.equal(app.burn(), 3000);
+  }
+  // a slower change is still worked out from food and weight
+  assert.equal(swing(-0.05, 2700).burn(), 3085);
+  assert.equal(swing(0.05, 2700).burn(), 2315);
+  // with no formula there is nothing to hold it against, so it is not used and the target stays
+  const app = swing(0);
+  app.run('S.profile.heightCm=0');
+  const was = app.run('S.targets.kcal');
+  app.run('syncGoal()');
+  assert.deepEqual(app.json('[tdee().way,tdee().best,S.targets.kcal]'), ['', 0, was]);
 });
 
 test('a day Health was read for and has no burn of is not asked for again', async () => {
