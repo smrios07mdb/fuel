@@ -350,11 +350,35 @@ test('the ATP line is the last four weeks of the 6-month view against the four b
   assert.equal(app.run('ui.span'), null);
 });
 
+test('Energy says why a rejected food and weight burn is not used', () => {
+  // no watch for two weeks, older complete days with a burn, and a steep swing
+  const swung = watch => {
+    const app = burnApp({ watch, ate: 2000, weigh: false, hours: 14 });
+    app.run('for(const n of [0,2,5,7,10])S.weights[addDays(today(),-n)]=80+n*0.3');
+    return app;
+  };
+  for (const [watch, from] of [[range(14, 27), 'height, age and weight'], [[1, 2, ...range(14, 27)], 'watch days']]) {
+    const app = swung(watch), energy = app.energy();
+    assert.match(energy, new RegExp(`The weight change looks too fast to be real, or some food is missing\\. So the burn comes from your ${from} for now\\.`));
+    assert.doesNotMatch(energy, /complete days with Health data|enough complete days/);
+    assert.match(energy, /Watch correction<\/span><span[^>]*>not used</);
+  }
+  const app = swung([]);
+  app.run('S.profile.age=0');
+  assert.match(app.energy(), /Add your height and age in Settings, under Profile\./);
+  assert.doesNotMatch(app.energy(), /too fast to be real/);
+  // with too few complete days there is nothing to leave out, and the old advice stays
+  assert.match(burnApp({ watch: [1], eaten: 9 }).energy(), /add 9 more complete days with Health data\./);
+});
+
 test('the week’s average burn and pace leave out a short watch day, as the daily burn does', () => {
   const app = burnApp({ watch: range(0, 27), hours: 14 }), start = app.run('monday(addDays(today(),-7))');
   app.run(`S.health[addDays('${start}',2)]={active:700,resting:0,watchHours:3};ui.week='${start}'`);
   // the other six days: 3,000 × 0.9 burned and 2,700 eaten, so no change is implied
   assert.deepEqual(app.json(`(s=>[s.burn,s.burnDays,Math.round(s.expKg*1000),s.bothN])(weekStats('${start}'))`), [2700, 6, 0, 6]);
-  assert.match(app.run(`weekText('${start}')`), /\nBurn: avg 2,700 kcal\/day over 6 days, /);
+  const copied = app.run(`weekText('${start}')`);
+  assert.match(copied, /\nBurn: avg 2,700 kcal\/day over 6 days, /);
+  assert.equal(copied.match(/· burn [\d,]+ \(not counted\) ·/g).length, 1);
+  assert.match(copied, /· burn 630 \(not counted\) ·/);
   assert.match(app.run('pWeek()'), /From intake − burn.{0,80}· 6 days/);
 });

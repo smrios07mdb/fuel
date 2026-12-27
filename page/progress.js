@@ -39,7 +39,7 @@ function weekText(start){
   for(const k of s.days){
     const es=entries(k),t=sum(es),h=healthTotal(k),w=S.weights[k];
     for(const e of es){by[e.name]=(by[e.name]||0)+e.kcal;tot+=e.kcal}
-    L.push(parseD(k).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})+': '+(es.length?fmt(t.kcal)+' kcal · P '+r0(t.p)+' C '+r0(t.c)+' F '+r0(t.f):'nothing logged')+(T.trainOn?' · target '+fmt(targetsOn(k).kcal)+' kcal'+(isTraining(k)?', training day':', rest day'):'')+' · burn '+(h?fmt(h*f):'n/a')+(w!=null?' · '+r1(toDisp(w))+' '+u:'')+(bodyFat(k)!=null?' · '+r1(bodyFat(k))+'% fat':'')+(s.train.sets[k]?' · '+pl(s.train.sets[k],'set'):'')+' · '+(isComplete(k)?'complete':es.length?'open':'empty'));
+    L.push(parseD(k).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})+': '+(es.length?fmt(t.kcal)+' kcal · P '+r0(t.p)+' C '+r0(t.c)+' F '+r0(t.f):'nothing logged')+(T.trainOn?' · target '+fmt(targetsOn(k).kcal)+' kcal'+(isTraining(k)?', training day':', rest day'):'')+' · burn '+(h?fmt(h*f)+(shortDay(k)!==null?' (not counted)':''):'n/a')+(w!=null?' · '+r1(toDisp(w))+' '+u:'')+(bodyFat(k)!=null?' · '+r1(bodyFat(k))+'% fat':'')+(s.train.sets[k]?' · '+pl(s.train.sets[k],'set'):'')+' · '+(isComplete(k)?'complete':es.length?'open':'empty'));
   }
   const top=Object.keys(by).sort((x,y)=>by[y]-by[x]).slice(0,5);
   if(top.length)L.push('','Top foods by kcal: '+top.map(n=>n+' '+fmt(by[n])+' ('+r0(by[n]/tot*100)+'%)').join(', '));
@@ -279,6 +279,9 @@ function burnFrom(td){
     few:`From your watch, only ${n}, not corrected.`,
     formula:'From your height, age and weight. No watch days count yet.','':''}[td.way];
 }
+/* why food and weight are not used although their days are there */
+const leftOutSays=td=>td.formula?`The weight change looks too fast to be real, or some food is missing. So the burn comes from your ${td.way==='few'?'watch days':'height, age and weight'} for now.`
+  :'Add your height and age in Settings, under Profile. Without them your food and weight cannot be checked, so they are not used.';
 function pEnergy(){
   const td=tdee(),need=Math.max(0,MIN_COMPLETE-td.complete),food=td.way==='food',right=td.way==='watch'&&td.calibrated;
   const short=[0,1,2,3,4,5,6].map(n=>addDays(today(),-n)).filter(k=>healthTotal(k)>0&&shortDay(k)!==null);
@@ -288,14 +291,14 @@ function pEnergy(){
   <div class="card">
     ${kv('Health burn, '+td.over+'-day average',td.health?fmt(td.health)+' kcal · '+plural(td.healthDays,'day'):'no data')}
     ${short.map(k=>kv(shortDate(k),`${shortDay(k)?'Watch worn '+fmt(shortDay(k))+' h':'Watch not worn'}, not counted`)).join('')}
-    ${kv('Watch correction',td.calibrated?'× '+td.factor.toFixed(2):'pending')}
+    ${kv('Watch correction',td.leftOut&&td.calibrated?'not used':td.calibrated?'× '+td.factor.toFixed(2):'pending')}
     ${kv('Complete days with burn, last '+WINDOW+' days',plural(td.complete,'day')+', '+MIN_COMPLETE+' needed')}
     ${kv('Weigh-ins, last '+WINDOW+' days',plural(td.weighIns,'weigh-in')+', 5 needed')}
     ${td.weighIns>=5&&td.wSpan<10?kv('Days from first to last weigh-in',plural(td.wSpan,'day')+', 10 needed'):''}
     ${kv('Average intake on complete days',food?fmt(td.ate)+' kcal':td.complete?fmt(td.intake)+' kcal':'—')}
     ${kv('Formula estimate',td.formula?fmt(td.formula)+' kcal':'needs weight')}
   </div>
-  <p class="note">${food?`This is what you ate on complete days, set against your weight trend. The watch is used again once ${MIN_BURN_DAYS} of the last 14 days count.`:right?'The watch correction compares your food and weight trend with what the watch reported. It assumes partial days look like complete ones.':`${td.health?'Showing the raw Health number. To correct it':'To use your own numbers'}, add ${need?plural(need,'more complete day')+' with Health data':'enough complete days'}${td.kgPerDay===null?' and 5 weigh-ins across 10 days':''}.`}</p>
+  <p class="note">${td.leftOut?leftOutSays(td):food?`This is what you ate on complete days, set against your weight trend. The watch is used again once ${MIN_BURN_DAYS} of the last 14 days count.`:right?'The watch correction compares your food and weight trend with what the watch reported. It assumes partial days look like complete ones.':`${td.health?'Showing the raw Health number. To correct it':'To use your own numbers'}, add ${need?plural(need,'more complete day')+' with Health data':'enough complete days'}${td.kgPerDay===null?' and 5 weigh-ins across 10 days':''}.`}</p>
   <div class="btns"><button class="btn" data-a="healthManual">Enter burn</button></div>
   ${workoutList()}
   </div></div>`;

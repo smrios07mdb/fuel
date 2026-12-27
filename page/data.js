@@ -262,9 +262,10 @@ function tdee(){
   const formula=formulaTdee();
   const foodFits=byFood>0&&byFood>=formula*0.7&&byFood<=formula*1.3; // never with no formula to hold it against
   const way=used.length>=MIN_BURN_DAYS?'watch':foodFits?'food':used.length?'few':formula?'formula':'';
+  const leftOut=way!=='watch'&&!foodFits&&fed.length>=MIN_COMPLETE&&kgPerDay!==null; // the days are there, and the result is not used
   const best={watch:health*(calibrated?factor:1),food:byFood,few:health,formula,'':0}[way];
   const source={watch:calibrated?'Calibrated':'Apple Health, uncalibrated',food:'Food and weight',few:'Apple Health, uncalibrated',formula:'Formula estimate','':''}[way];
-  return {way,health,healthDays:used.length,over,health7,fed:fed.length,ate:eaten(fed),complete:complete.length,weighIns,wSpan:span,kgPerDay,intake,factor,calibrated,formula,best,source};
+  return {way,leftOut,health,healthDays:used.length,over,health7,fed:fed.length,ate:eaten(fed),complete:complete.length,weighIns,wSpan:span,kgPerDay,intake,factor,calibrated,formula,best,source};
 }
 function usage(slot){ // foods logged before: most frequent in this slot over 30 days first, then most recent
   const from=addDays(today(),-30),cnt={},last={};
