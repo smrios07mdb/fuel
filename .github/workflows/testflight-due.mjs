@@ -25,12 +25,16 @@ export function due(runs, now, changed, ran) {
     if (tried.length === 2) break;
   }
   const [last, before] = tried;
-  // A build that failed is tried once more, as the cause may be GitHub or Apple. After two of the same apps it waits for
-  // a merge or a run by hand: each try takes an hour of Mac time.
+  // A build that failed is tried once more, as the cause may be GitHub or Apple. Not when the try before it had the same
+  // apps: if that one passed, they are on TestFlight already, and if it failed, they wait for a merge or a run by hand.
+  // Each try takes an hour of Mac time.
   const bad = (run) => run?.status === 'completed' && run.conclusion !== 'success';
-  const failed = bad(last), again = failed && !(bad(before) && !changed(before.head_sha, last.head_sha));
+  const failed = bad(last), again = failed && !(before?.status === 'completed' && !changed(before.head_sha, last.head_sha));
   if (last && !again && !changed(last.head_sha)) {
-    return { start: false, why: failed ? 'The last two builds failed or were cancelled, and the apps have not changed since.' : 'The apps have not changed since the last build.' };
+    const why = !failed ? 'The apps have not changed since the last build.'
+      : bad(before) ? 'The last two builds failed or were cancelled, and the apps have not changed since.'
+      : 'The last build failed or was cancelled. Its apps were already sent, so it is not tried again.';
+    return { start: false, why };
   }
   // Running a run again gives it a new start, so the newest start need not be in the first line.
   const hours = (now - Math.max(0, ...runs.map((run) => Date.parse(run.run_started_at)))) / 3600e3;

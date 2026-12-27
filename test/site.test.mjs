@@ -298,6 +298,11 @@ test('a build is due when the apps changed and the last one started 3 hours ago'
   assert.equal(look([sentRun(4, 'b', 'cancelled'), sentRun(8, 'b', 'cancelled'), sentRun(12, 'b', 'cancelled')], 'b'), 'nothing');
   assert.equal(look([sentRun(4, 'b', 'cancelled'), sentRun(8, 'b', 'failure')], 'b'), 'nothing');
   assert.equal(look([sentRun(4, 'b', 'cancelled'), sentRun(8, 'b', 'cancelled')], 'c'), 'start');
+  // By hand or on Monday, a build of apps that were already sent: nothing is left to send, so it is not tried again.
+  assert.equal(look([sentRun(4, 'b', 'cancelled'), sentRun(8, 'b')], 'b'), 'nothing', 'cancelled after the same apps passed');
+  assert.equal(look([sentRun(4, 'b', 'failure'), sentRun(8, 'b')], 'b'), 'nothing', 'failed after the same apps passed');
+  assert.equal(look([sentRun(4, 'b-text', 'failure'), sentRun(8, 'b')], 'b-text'), 'nothing');
+  assert.equal(look([sentRun(4, 'b', 'failure'), sentRun(8, 'b')], 'c'), 'start', 'a merge since then still goes');
   // One that was replaced while it waited in line took nothing and is no try.
   assert.equal(look([queued(sentRun(4, 'b', 'cancelled')), sentRun(9, 'a')], 'b'), 'start');
   assert.equal(look([queued(sentRun(4, 'b', 'cancelled')), queued(sentRun(5, 'b', 'cancelled')), sentRun(9, 'a')], 'b'), 'start');
