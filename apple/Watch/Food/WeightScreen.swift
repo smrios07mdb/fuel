@@ -96,7 +96,13 @@ struct WeightScreen: View {
             if !shown { turned = nil }
             crown = shown
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Weight")
+        .accessibilityValue("\(BodyWeight.text(tenths: tenths)) \(unit)")
+        // A swipe up or down with VoiceOver: one step of the crown, within the crown's ends.
+        .accessibilityAdjustableAction { direction in
+            turned = Double(min(max(tenths + (direction == .increment ? 1 : -1), 200), 9990))
+        }
     }
 
     private func save(tenths: Int, unit: String) {

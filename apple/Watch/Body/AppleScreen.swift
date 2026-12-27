@@ -7,6 +7,7 @@ import WatchKit
 /// (`docs/body.md`, "Apple's score beside ours"). All of its text is 14 or more.
 struct AppleScreen: View {
     @Environment(\.look) private var look
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     let model: WatchModel
     let close: () -> Void
 
@@ -44,8 +45,8 @@ struct AppleScreen: View {
         // So that what is saved beside it is mTOR's number of now.
         .task { await model.readReady() }
         // It does not go back while it says the Undo was not saved. The time starts over once that is closed.
-        .task(id: failed ? "" : saved?.id ?? "") {
-            guard saved != nil, !failed else { return }
+        .task(id: failed || voiceOver ? "" : saved?.id ?? "") {
+            guard saved != nil, !failed, !voiceOver else { return }
             try? await Task.sleep(for: .seconds(4))
             if !Task.isCancelled { close() }
         }
@@ -353,7 +354,7 @@ private struct ApplePartList: View {
     }
 }
 
-/// What was saved, with Undo. It goes back to Body by itself, or on a tap outside Undo.
+/// What was saved, with Undo. It goes back to Body by itself, or on a tap outside Undo. With VoiceOver on it stays.
 struct AppleSaved: View {
     @Environment(\.look) private var look
     let entry: Entry
@@ -375,6 +376,10 @@ struct AppleSaved: View {
             Text("Saved: \(entry.score ?? 0) of 10").display(23).foregroundStyle(look.text)
                 .frame(height: 28)
                 .padding(.top, 6)
+                // VoiceOver's way out that keeps the score.
+                .accessibilityAddTraits(.isButton)
+                .accessibilityHint("Closes")
+                .accessibilityAction { close() }
             Text(ours).font(Type.sans(14)).foregroundStyle(look.muted)
                 .frame(height: 19)
             Spacer(minLength: 0)

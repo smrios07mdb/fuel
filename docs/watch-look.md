@@ -235,8 +235,8 @@ Exact text. Numbers and names are examples.
 
 ## How the new screens behave
 
-- Food: one tap on a meal logs it and shows Meal logged. Meal logged goes back to Food by itself after a few seconds, or on a tap outside Undo. Undo takes the entry off and goes back to Food.
-- Log weight: the crown changes the number by 0.1. Save is the lime button. Double Tap does Save. The Action button does not: watchOS hands it to an app only to start a workout or a dive, and during one.
+- Food: one tap on a meal logs it and shows Meal logged. Meal logged goes back to Food by itself after a few seconds, or on a tap outside Undo. Undo takes the entry off and goes back to Food. With VoiceOver on it does not go back by itself: a double tap on the meal's name closes it.
+- Log weight: the crown changes the number by 0.1, and so does a swipe up or down with VoiceOver. Save is the lime button. Double Tap does Save. The Action button does not: watchOS hands it to an app only to start a workout or a dive, and during one.
 - Settings: the chosen half of the switch is white with ink text in Black, ink with white text in Light. The look changes at once. The sun chip and its two lines show only while entries wait; with none waiting, they are not drawn.
 - The live ATP, on Settings, under the vibration switch: title "ATP now 50", then a row each for Activity, Vitals and Sleep with its mark and number ("Raising +0.4", "Neutral -0.2", "Lowering -0.4", or "No readings"), then "−1 to +1, and 0 is your usual. mTOR’s own estimate." It shows only while there is a live number (`docs/body.md`, "ATP through the day"). The pictures do not have it.
 - Workout vibration, on Settings: how the end of a rest feels while a workout session runs. A tap on a pattern plays it at once and keeps it on the watch; a tap on the chosen one plays it again. The first choice is one long and three short. No pattern may feel like two quick taps, which are the Daedalus app's. Without a session the system's notification taps, and its vibration cannot be changed. The pictures of Settings are from before this switch.
