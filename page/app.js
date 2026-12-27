@@ -257,13 +257,13 @@ document.addEventListener('input',ev=>{
     const x=trSet(+t.dataset.s,+t.dataset.i),n=/\d/.test(t.value)?num(t.value):null;
     x[t.dataset.tw]=n===null||t.dataset.tw==='reps'?n:Math.round(fromDisp(n)*1000)/1000;byHand(x);typedOver(x,t.dataset.tw);
     if(x.done)x.typed=Date.now(); // a correction: an older tick from the watch does not put the numbers back
-    save();
+    saveSoon();
     if(t.dataset.tw==='weight')trRefresh();
   }
   else if(t.dataset.ww){ // the same for a warm-up set. Blank follows the suggestion again
     const x=warmHere(t.dataset),n=/\d/.test(t.value)?num(t.value):null;
     warmPut(x,t.dataset.ww,n===null||t.dataset.ww==='reps'?n:Math.round(fromDisp(n)*1000)/1000,Date.now());
-    save();
+    saveSoon();
     const back=$(`#wb-${t.dataset.s}-${t.dataset.i}`);if(back)back.hidden=!warmOwn(x);
   }
   else if(t.dataset.note!==undefined){setNote(t.dataset.note,t.value);save();render()} // the sheet stays as it is typed in
@@ -345,7 +345,9 @@ document.addEventListener('change',ev=>{
     const n=$('#macronote');if(n)n.textContent=targetNote();paintTrain()}
   refreshLead();
 });
-document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(snapT);snapshot().catch(()=>{});sendPack();writeHealth();dailyCopy()}else addWaiting()});
+/* what was typed and waits to be saved (saveSoon): on leaving the field, and on leaving the app, before what is made from the saved data */
+document.addEventListener('focusout',saveTyped);
+document.addEventListener('visibilitychange',()=>{if(document.hidden){saveTyped();clearTimeout(snapT);snapshot().catch(()=>{});sendPack();writeHealth();dailyCopy()}else addWaiting()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){rollDay();askHealth();checkCloud();if(ui.tab==='today'&&ui.ready)askBody();liveTick()}});
 setInterval(()=>{if(cloud&&cloud.waiting&&!document.hidden)checkCloud()},5000); // until iCloud says it is uploaded
 if(window.addEventListener)for(const type of ['pageshow','focus'])window.addEventListener(type,rollDay);
