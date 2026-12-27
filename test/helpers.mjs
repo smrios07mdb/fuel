@@ -370,3 +370,43 @@ export function burnApp({ watch, ate = 2700, eaten = 28, weigh = true, hours, be
   return app;
 }
 export const range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+
+// The service worker of the web version on a made-up server, for the tests of an update.
+// `server.files` maps a path on the site to its contents, a path it lacks answers 404, and `server.offline` cuts the
+// network. `stores` is what the browser keeps: every version on the same phone shares it.
+const SITE = 'https://made-up.example.test/app/';
+export function serviceWorker(source, server, stores = new Map()) {
+  const on = {}, asked = [];
+  const fetched = async req => {
+    asked.push(req);
+    if (server.offline) throw new TypeError('no network');
+    const body = server.files[req.url.slice(SITE.length).split('?')[0] || 'index.html'];
+    return new Response(body ?? 'not found', { status: body === undefined ? 404 : 200 });
+  };
+  const open = async name => {
+    const kept = stores.get(name) || stores.set(name, new Map()).get(name);
+    const put = async (req, res) => { kept.set(req.url, await res.arrayBuffer()); };
+    return {
+      put,
+      match: async req => { const hit = kept.get(req.url.split('?')[0]); return hit && new Response(hit); },
+      addAll: async list => { // all of them or none, as a browser does it
+        const all = await Promise.all(list.map(async req => [req, await fetched(req)]));
+        if (!all.every(([, res]) => res.ok)) throw new TypeError('a request failed');
+        await Promise.all(all.map(([req, res]) => put(req, res)));
+      },
+    };
+  };
+  vm.runInNewContext(source, {
+    self: { addEventListener: (type, fn) => { on[type] = fn; }, skipWaiting() {}, clients: { claim() {} } },
+    caches: { open, keys: async () => [...stores.keys()], delete: async name => stores.delete(name) },
+    Request: class { constructor(url, options) { Object.assign(this, { method: 'GET', ...options, url: new URL(url, SITE).href }); } },
+    fetch: fetched, crypto, URL, location: { origin: new URL(SITE).origin },
+  });
+  const run = (type, event = {}) => { let done; on[type]({ ...event, waitUntil: p => { done = p; }, respondWith: p => { done = p; } }); return done; };
+  return {
+    stores, asked,
+    // What the browser does with a new sw.js: install it and, only when that worked, let it take over.
+    update: async () => { await run('install'); await run('activate'); },
+    get: async path => (await run('fetch', { request: { method: 'GET', url: SITE + path } })).text(),
+  };
+}

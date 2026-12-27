@@ -176,12 +176,13 @@ function rollDay(){
   const was=ui.now,now=today();
   if(now===was)return;
   ui.now=now;if(ui.date===was)ui.date=now;
+  if(ui.week===monday(was))ui.week=monday(now);
   // a workout's page is looked up in the day Today shows, so it closes when that day moves on
   if(ui.card&&ui.card.id==='workout'&&!ui.bodyDay){ui.card=null;if(ui.tab==='today')window.scrollTo(0,0)}
   queuePack(); // the pack's totals are for one day
   if(document.body.classList.contains('sheet')){ui.crossed=true;if(ui.redate)ui.redate(was)}
   if(ui.tab==='today'||ui.tab==='foods'&&ui.fv==='today')render(); // other screens redraw when opened: a redraw now could drop half-typed text
-  if(ui.tab==='today')askBodyTab();if(ui.tab==='progress')askProgress();
+  if(ui.tab==='today')askBodyTab();if(ui.tab==='progress'){showAdded();askProgress()}
 }
 const savedMsg=(k,msg)=>ui.crossed&&k===today()?'Saved to '+niceDate(k):msg;
 
@@ -358,7 +359,7 @@ function relog(f,nameOnly){ // push a corrected ingredient into past entries (us
 }
 /* backup */
 const DAY_MS=864e5;
-const backupAge=()=>S.meta.lastBackup?Math.floor((Date.now()-S.meta.lastBackup)/DAY_MS):null;
+const backupAge=()=>S.meta.lastBackup?dayDiff(ymd(new Date(S.meta.lastBackup)),today()):null; // by date: last night's was yesterday
 function backupDue(){const a=backupAge(),has=Object.keys(S.log).some(k=>entries(k).length)||Object.keys(S.weights).length>0||Object.keys(blocks()).length>0;return has&&(a===null||a>=7)&&!cloudFresh()&&S.meta.snooze!==today()}
 function lastGrams(fid){const ks=Object.keys(S.log).sort().reverse();for(const k of ks){const es=entries(k);for(let i=es.length-1;i>=0;i--)if(es[i].foodId===fid)return es[i].g}return 0}
 function readHealth(text,day=today()){ // lines: yyyy-MM-dd active=N resting=N weight=N (any subset), or two bare numbers for yesterday. day: when the text arrived
@@ -658,7 +659,12 @@ function healthRecords(from){
   }
   return out.concat(doneWorkouts(from));
 }
-let writeT=0,wrote='',refused=[];
+/* Every record since the first day goes on open, after a read, and when all the data changed (writeAll): that brings in
+   edits and deletes of any age. After another save only the last WRITE_DAYS go. The app deletes nothing for being
+   missing from that short list: `gone` names what was deleted. A record that only left those days, such as a workout in
+   another time zone, is not gone. */
+const WRITE_DAYS=30;
+let writeT=0,wrote='',refused=[],writeAll=true,sentIds=new Map(); // sentIds: the last list's ids, each with its day
 function queueWrite(){if(!window.fuelHealth)return;clearTimeout(writeT);writeT=setTimeout(writeHealth,1000)} // a burst of saves makes one write
 /* again: on open and after a read, also with nothing new, so that what failed is tried again and what Health
    refuses is known. A failure here never touches the save in mTOR */
@@ -667,15 +673,24 @@ function writeHealth(again){
   if(!inApp()||unopened||bad||save.ok===false||healthBusy)return; // only what the file holds, and after a read has been taken in
   try{
     const w=writeSet();if(!w||w.off)return;
-    const what={since:w.from,records:healthRecords(w.from)},text=JSON.stringify(what);
-    if(again!==true&&text===wrote)return;
-    window.fuelHealth.write(what);wrote=text;
+    const near=addDays(today(),-WRITE_DAYS),since=near>w.from?near:w.from,records=healthRecords(since),text=JSON.stringify({since,records});
+    const all=again===true||writeAll||since===w.from;
+    if(again!==true&&!writeAll&&text===wrote)return;
+    const what=all?{since:w.from,records:since===w.from?records:healthRecords(w.from)}:{since,records,gone:goneSince(since,records,w.from)};
+    window.fuelHealth.write(what);wrote=text;writeAll=false;
+    sentIds=new Map(what.records.map(r=>[r.id,r.day]));
   }catch(e){} // the next open tries again
+}
+function goneSince(since,records,from){ // the ids sent before for these days that no day has now
+  const now=new Set(records.map(r=>r.id)),left=[...sentIds].filter(([id,k])=>k>=since&&!now.has(id)).map(([id])=>id);
+  if(!left.length)return left;
+  const all=new Set(healthRecords(from).map(r=>r.id));
+  return left.filter(id=>!all.has(id));
 }
 function healthWritten(reply){
   let r=null;try{r=JSON.parse(reply)}catch(e){}
   if(!r||!Array.isArray(r.refused))return;
-  if(!r.ok)wrote='';
+  if(!r.ok){wrote='';writeAll=true} // which part failed is not known, so the next one holds everything
   const next=r.refused.filter(isStr);
   if(next.join()===refused.join())return;
   refused=next;
@@ -689,7 +704,7 @@ function writeHTML(){ // on Settings, Apple Health, once connected
 
 /* ---------- undo ---------- */
 /* undo: a copy of everything, taken before a change */
-function keep(){const was=JSON.stringify(S);return()=>{S=JSON.parse(was);normalize(S);save();
+function keep(){const was=JSON.stringify(S);return()=>{S=JSON.parse(was);normalize(S);writeAll=true;save();
   if(document.body.classList.contains('sheet')){if($('#plist'))drawPicker();else closeSheet()} // an open editor still holds the old data
   render()}}
 function undoable(msg,change){const back=keep();change();save();render();done(msg,back)}
@@ -1018,7 +1033,7 @@ function packProgram(){ // every day left in this cycle and the next
   if(!b)return null;
   const next=trStart(b),k=today();
   // a day trained today goes too when finished, so that a set taken back on the watch can show it again
-  const trained=x=>b.sets.some(y=>y.done&&y.date===k&&y.cycle===x.c&&y.day===x.d);
+  const trained=x=>setsOn(b,x.c,x.d).some(y=>y.done&&y.date===k&&y.cycle===x.c&&y.day===x.d);
   return {block:id,name:b.program.name,next:{cycle:next.c,day:next.d},
     days:trDays(b).filter(x=>(x.c===next.c||x.c===next.c+1)&&trOpen(b,x)||trained(x)).map(x=>packDay(b,{b:id,...x}))};
 }
@@ -1040,7 +1055,8 @@ function mostLogged(){ // sorts by how often each was logged in the last 30 days
   }
   return (list,id)=>list.sort((a,b)=>(n.get(id(b))||0)-(n.get(id(a))||0)); // a tie keeps the order it came in
 }
-function makePack(){
+const makePack=()=>withSortedSets(packNow);
+function packNow(){
   const k=today(),most=mostLogged(),T=S.targets,aim=(kcal,c)=>({kcal,p:T.p,c,f:T.f}),mark=(S.log[k]||{}).train;
   const meals=S.meals.map(m=>({name:m.name,items:mealItems(m).filter(i=>i.g>0).map(i=>packItem(mkEntry(food(i.foodId),i.g)))})).filter(m=>m.items.length);
   return {format:PACK_FORMAT,version:SYNC_VERSION,at:Date.now(),day:k,unit:wUnit(),

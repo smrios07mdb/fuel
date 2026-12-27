@@ -118,13 +118,13 @@ function dayChart(id,clock,full,now){
   body+=`<path class="base" d="M0 ${B}H${W}"/>`;
   // Both lines only rise, so the words above a line's end are clear of it. Where today's line or its number would cross
   // the usual day's words at the right end, those go under the chart instead
-  const name=`usual day, ${commas(full??(end?end.value:0))}`,wide=name.length*8+4;
+  const name=`usual day, ${commas(full??(end?end.value:0))}`,wide=(name.length*8+4)*chartGrow();
   const at=m=>{const i=today.findIndex(a=>a.at>=m);if(i<1)return today[0].value;
     const a=today[i-1],b=today[i];return a.value+(b.value-a.value)*(m-a.at)/(b.at-a.at||1)};
   const under=!!(end&&last&&x(last.at)>W-wide&&y(last.value)-30<y(end.value)-4&&y(at(from+(W-wide)/W*(1440-from)))>y(end.value)-24);
   if(end&&!under)body+=text(W,y(end.value)-8,'end','m o',name);
   if(last){
-    const said=commas(last.value)+(now?' now':''),right=x(last.at)<said.length*9+10;
+    const said=commas(last.value)+(now?' now':''),right=x(last.at)<(said.length*9+10)*chartGrow();
     body+=`<circle class="dot" cx="${p(x(last.at))}" cy="${p(y(last.value))}" r="6"/>`
       +text(x(last.at)+(right?10:-10),Math.max(16,y(last.value)-8),right?'start':'end','b o',said);
   }
@@ -178,7 +178,7 @@ function normalCard(id,n,r,data,now){
 /* how it has moved: the lines of a night's reading, bars for steps and burn. In up to 8 marks each value is written.
    In more, the lowest and the last of a line and the highest bar, and a finger on the chart shows any other */
 function readingChart(id,marks,{low,high,usual,now,label}){
-  const W=chartW,bars=id==='steps'||id==='burn'||id==='load'||id==='asleep',H=bars?176:160,n=marks.length,col=W/n,x=i=>i*col+col/2,last=n-1,T=bars?26:24,B=H-(bars?30:48);
+  const W=chartW,bars=id==='steps'||id==='burn'||id==='load'||id==='asleep',tall=Math.round((chartGrow()-1)*40),H=(bars?176:160)+tall,n=marks.length,col=W/n,x=i=>i*col+col/2,last=n-1,T=bars?26:24,B=H-tall-(bars?30:48);
   const vals=marks.map(m=>m.value??null),has=vals.map((v,i)=>i).filter(i=>vals[i]!=null),all=n<=8;
   let lo=0,hi=Math.max(1,usual||0,...has.map(i=>vals[i]))*1.1;
   if(!bars){
@@ -190,9 +190,9 @@ function readingChart(id,marks,{low,high,usual,now,label}){
   const write=id==='load'?one:id==='asleep'?v=>hmm(Math.round(v/60)):bars?kilo:v=>bare(id,v);
   // a word that would run off a side starts or ends there
   const near=(at,half)=>at<half?'start':at>W-half?'end':'middle';
-  const text=(i,h,t,cls='')=>{const a=near(x(i),String(t).length*4.5);return `<text x="${p(a==='start'?0:a==='end'?W:x(i))}" y="${p(h)}" text-anchor="${a}"${cls&&` class="${cls}"`}>${t}</text>`};
+  const text=(i,h,t,cls='')=>{const a=near(x(i),String(t).length*4.5*chartGrow());return `<text x="${p(a==='start'?0:a==='end'?W:x(i))}" y="${p(h)}" text-anchor="${a}"${cls&&` class="${cls}"`}>${t}</text>`};
   const extreme=better=>has.reduce((a,i)=>a<0||better(vals[i],vals[a])?i:a,-1),lowest=extreme((a,b)=>a<b),end=has.length?has[has.length-1]:-1;
-  const named=all?has:!has.length?[]:bars?[extreme((a,b)=>a>b)]:[lowest,...(Math.abs(end-lowest)*col>30?[end]:[])];
+  const named=all?has:!has.length?[]:bars?[extreme((a,b)=>a>b)]:[lowest,...(Math.abs(end-lowest)*col>30*chartGrow()?[end]:[])];
   const gaps=all?marks.map((_,i)=>i).filter(i=>vals[i]==null).map(i=>text(i,bars?B-8:(T+B)/2,NONE)).join(''):'';
   let body='';
   if(bars){
@@ -219,9 +219,9 @@ function readingChart(id,marks,{low,high,usual,now,label}){
     if(i===last)return text(i,H-6,m.to&&now?'Now':shortDate(m.k),cls);
     // an end label with a year is longer, and takes the place of the ticks and the month name it would cover
     const long=oldDay(marks[last].k);
-    if(!m.to)return (last-i)%7||long&&x(i)>W-130?'':text(i,H-6,monthDay(m.k));
+    if(!m.to)return (last-i)%dayStep(col)||long&&x(i)>W-130*chartGrow()?'':text(i,H-6,monthDay(m.k));
     // the first week that starts in a month carries its name, away from the last label and the left edge
-    return i&&parseD(m.k).getMonth()!==parseD(marks[i-1].k).getMonth()&&x(i)<W-(long?130:48)?text(i,H-6,month(m.k)):'';
+    return i&&parseD(m.k).getMonth()!==parseD(marks[i-1].k).getMonth()&&x(i)<W-(long?130:48)*chartGrow()?text(i,H-6,month(m.k)):'';
   }).join('');
   const day=m=>months?month(m.k):m.to?dates(m.k,m.to):`${wd(m.k)}, ${shortDate(m.k)}`;
   const said=m=>m.value==null?'no reading':SAID[id](m.value)+(m.soFar?' so far':'')+(m.over?', over that day’s aim':'');

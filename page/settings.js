@@ -320,7 +320,7 @@ async function doReplace(){
   }
   rep=null;
   const back=r.erase||hasOwn()?keep():null;
-  const was=S;S=r.next;if(window.fuelWatch)carryOver(was,r);
+  const was=S;S=r.next;writeAll=true;if(window.fuelWatch)carryOver(was,r);
   if(save()){closeBad();dropOffer();if(r.erase&&window.fuelWatch)try{window.fuelWatch.erased()}catch(e){}}if(r.after)r.after();closeSheet();render();done(r.msg(),back);
   addWaiting();
 }

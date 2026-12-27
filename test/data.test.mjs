@@ -1556,6 +1556,27 @@ test('the pack holds the targets, today, the meals and the days left, as the pag
   assert.ok(!('skipFrom' in press), 'an exercise that is not skipped has no field');
 });
 
+test('the pack reads the sets once, sorted by exercise, and is the same as when it searches them all', async () => {
+  const app = await watchWithProgram();
+  setClock(app, '2030-03-01T12:00:00');
+  app.run(`{const b=blocks()['made-up-a'];
+    for(const x of trDays(b).slice(0,-2))trDay(b,x.c,x.d).slots.forEach((s,i)=>{for(let n=0;n<s.sets;n++)
+      b.sets.push({block:'made-up-a',cycle:x.c,day:x.d,slot:i,set:n,exercise:i%3===2?'alt:mop-twirl':s.exercise,name:'Made up',weight:20+x.c+n,reps:8+n,done:n%4!==3,date:addDays('2030-02-01',x.c*3+x.d),at:1896000000000+x.c*1e6+n})});
+    b.sets.reverse()}`); // not in the order of the program
+  assert.ok(app.run("blocks()['made-up-a'].sets.length") > 5);
+  assert.equal(app.run('JSON.stringify(makePack())'), app.run('JSON.stringify(packNow())'));
+  assert.equal(app.run('sortedSets'), null, 'the lists are only for making the pack');
+
+  // sets of an exercise and a day the pack does not ask for: more of them must not mean more reading of each
+  app.run(`{const b=blocks()['made-up-a'];reads=0;
+    for(let i=0;i<50;i++)b.sets.push(Object.defineProperty({cycle:0,day:9,slot:9,set:0,done:true,weight:1,reps:1,date:'2030-02-01',at:1},'exercise',{enumerable:true,get(){reads++;return 'sofa-lift-2'}}))}`);
+  app.run('packNow()');
+  const before = app.run('reads');
+  app.run('reads=0;makePack()');
+  assert.equal(app.run('reads'), 50, 'once each, to sort them');
+  assert.ok(before >= 200, `the search read them ${before} times`);
+});
+
 // docs/watch-sync.md, "Who skipped an exercise": the pack names the watch's skip, and an undo of an older one changes nothing.
 test('the pack names the watch entry behind a skip, and none once the iPhone brought it back and skipped it again', async () => {
   const phone = phoneInbox(), app = await watchWithProgram(phone);
@@ -2361,6 +2382,72 @@ test('the phone writes food and weight that came from the watch, and its Undo re
   assert.deepEqual(held(app, phone), []);
 });
 
+// Health was connected 100 days ago, with one meal on each of these days back from today.
+async function longConnected(phone = writePhone(), storage = memoryStorage()) {
+  storage.setItem('fuel.health.write', JSON.stringify({ from: '2029-12-01' }));
+  const app = healthApp(phone, storage);
+  setClock(app, '2030-03-11T12:00:00');
+  app.run(`for(const n of [0,1,30,31,90])day(addDays(today(),-n)).entries.push({id:'old'+n,slot:'Lunch',foodId:'madeup1',name:'Test stew',g:100,kcal:100,p:1,c:1,f:1});save()`);
+  await readHealthNow(app, [], []);
+  return app;
+}
+const ids = what => what.records.map(r => r.id).sort();
+
+test('a save sends Health the last 30 days, marked as part of the list, and an open sends every day', async () => {
+  const phone = writePhone(), storage = memoryStorage(), app = await longConnected(phone, storage);
+  const whole = phone.writes.at(-1);
+  assert.deepEqual(ids(whole), ['old0', 'old1', 'old30', 'old31', 'old90']);
+  assert.equal(whole.since, '2029-12-01');
+  assert.ok(!('gone' in whole), 'the whole list has no gone');
+  const sent = phone.writes.length;
+  app.run('writeHealth()');
+  assert.equal(phone.writes.length, sent, 'nothing new, nothing sent');
+
+  // an old edit and an old delete, with one from today: the save sends today's, the next open the others
+  app.run(`entries(addDays(today(),-90))[0].kcal=150;day(addDays(today(),-31)).entries=[];day(addDays(today(),-1)).entries=[];
+    entries(today())[0].kcal=120;save();writeHealth()`);
+  const part = phone.writes.at(-1);
+  assert.equal(part.since, '2030-02-09');
+  assert.deepEqual(part.records.map(r => [r.id, r.kcal]).sort(), [['old0', 120], ['old30', 100]]);
+  assert.deepEqual(part.gone, ['old1'], 'only what was deleted in those days, never an older record');
+  await reopened(phone, storage);
+  const opened = phone.writes.at(-1);
+  assert.ok(!('gone' in opened));
+  assert.deepEqual(opened.records.filter(r => r.id === 'old90').map(r => r.kcal), [150]);
+  assert.ok(!ids(opened).includes('old31'));
+});
+
+test('a workout that another time zone moves out of the last 30 days is not named as deleted', async () => {
+  const phone = writePhone(), app = await longConnected(phone);
+  await loadProgram(app, PROGRAM_A);
+  app.run(`{const b=blocks()['made-up-a'],at=parseD('2030-02-09').getTime()+36e5;b.times['0|0']={start:at,end:at+36e5};
+    b.sets.push({block:'made-up-a',cycle:0,day:0,slot:0,set:0,exercise:'wobble-press',name:'Wobble press',weight:20,reps:9,done:true,date:'2030-02-09',at});save();writeHealth()}`);
+  assert.ok(ids(phone.writes.at(-1)).includes('workout.made-up-a.0.0'));
+  // two hours earlier is the day before, as after a flight west
+  app.run(`blocks()['made-up-a'].times['0|0'].start-=72e5;save();writeHealth()`);
+  assert.ok(!ids(phone.writes.at(-1)).includes('workout.made-up-a.0.0'));
+  assert.deepEqual(phone.writes.at(-1).gone, []);
+});
+
+test('after a failed write, a replace or an Undo, Health is sent every day again', async () => {
+  const phone = writePhone(), app = await longConnected(phone);
+  const next = change => { app.run(`${change};writeHealth()`); return 'gone' in phone.writes.at(-1) ? 'part' : 'whole'; };
+  const edit = 'entries(today())[0].kcal++;save()';
+  assert.equal(next(edit), 'part');
+  app.context.window.fuelHealthWritten(JSON.stringify({ ok: false, refused: [] }));
+  assert.equal(next(''), 'whole');
+  app.context.window.fuelHealthWritten(JSON.stringify({ ok: true, refused: [] }));
+  assert.equal(next(edit), 'part');
+  app.run('back=keep()');
+  assert.equal(next(edit), 'part');
+  assert.equal(next('back()'), 'whole');
+  await eraseAll(app);
+  await app.tap('repOk');
+  await settle();
+  assert.equal(next(''), 'whole');
+  assert.deepEqual(phone.writes.at(-1).records, [], 'an erase takes every day out at once');
+});
+
 // Every set of the day on screen is ticked, or its exercise skipped.
 const trainAll = (app, but = 0) => app.run(`ui.tr={b:'made-up-a',c:0,d:0};
   {const todo=[];for(const q of trSlots(blocks()['made-up-a'],0,0))for(let i=0;i<q.need;i++)todo.push([q.s,i]);
@@ -2495,7 +2582,8 @@ test('the list to write holds the food, the typed weight and the finished workou
     {const b=blocks()['made-up-a'];b.times['0|0']={start:1577988000000,end:1577991600000};
      b.sets.push({block:'made-up-a',cycle:0,day:0,slot:0,set:0,exercise:'wobble-press',name:'Wobble press',weight:20,reps:9,done:true,date:'2020-01-02',at:1577991600000})}
     save()`);
-  const records = held(app, phone);
+  app.run('writeHealth(true)'); // the whole list, as on open
+  const { records } = phone.writes.at(-1);
   // the meal and the weigh-in have no time of their own, so theirs is named for the phone's time zone
   for (const r of records) if (r.kind !== 'workout') r.at += Date.parse(r.day + 'T00:00Z') - tapTime(r.day, '00:00');
   const request = { since: '2020-01-01', records };

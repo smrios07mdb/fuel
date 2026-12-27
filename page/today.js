@@ -530,16 +530,16 @@ const dates=(a,b)=>parseD(a).getMonth()===parseD(b).getMonth()&&!oldDay(a)?short
 function weekChart(r){
   const W=chartW,ms=r.marks,n=ms.length,wide=r.span==='week',col=W/n,x=i=>i*col+col/2,last=n-1;
   // READY and LOAD each have a line of their own, above the value of a 100 or a 21 and under that of a Ready of 0
-  const RT=wide?44:38,RH=84,LT=RT+RH+58,LH=96,B=LT+LH,H=B+(wide?44:28),half=wide?12:col*.34,edge=wide?2:1.5;
+  const RT=wide?44:38,RH=84,LT=RT+RH+58,LH=96,B=LT+LH,H=B+(wide?44:28)*chartGrow(),half=wide?12:col*.34,edge=wide?2:1.5;
   const y=v=>RT+RH-v/100*RH,top=v=>B-v/LOAD_TOP*LH,p=v=>v.toFixed(1);
   const text=(at,h,t,cls='',anchor='middle')=>`<text x="${p(at)}" y="${p(h)}" text-anchor="${anchor}"${cls&&` class="${cls}"`}>${t}</text>`;
-  const near=at=>at<22?'start':at>W-22?'end':'middle',put=(i,h,t,cls)=>near(x(i))==='middle'?text(x(i),h,t,cls):near(x(i))==='start'?text(0,h,t,cls,'start'):text(W,h,t,cls,'end');
+  const near=at=>at<22*chartGrow()?'start':at>W-22*chartGrow()?'end':'middle',put=(i,h,t,cls)=>near(x(i))==='middle'?text(x(i),h,t,cls):near(x(i))==='start'?text(0,h,t,cls,'start'):text(W,h,t,cls,'end');
   const has=k=>ms.map((_,i)=>i).filter(i=>ms[i][k]!=null),ready=has('ready'),load=has('load');
   let named=ready,topped=load,low=-1;
   if(!wide){
     low=ready.reduce((a,i)=>a<0||ms[i].ready<ms[a].ready?i:a,-1); // written under its dot, clear of the line
     const end=ready[ready.length-1];
-    named=ready.length?[low,...(Math.abs(end-low)*col>26?[end]:[])]:[];
+    named=ready.length?[low,...(Math.abs(end-low)*col>26*chartGrow()?[end]:[])]:[];
     topped=load.length?[load.reduce((a,i)=>ms[i].load>ms[a].load?i:a,load[0])]:[];
   }
   // a day with no Ready breaks the line: nothing is known there
@@ -550,20 +550,20 @@ function weekChart(r){
   const dots=ready.map(i=>wide?`<g class="tor atp" data-band="${BAND[ms[i].band]||''}" transform="translate(${p(x(i)-13)} ${p(y(ms[i].ready)-13)}) scale(${(26/56).toFixed(4)})">${torShapes('',BAND[ms[i].band]||'lime',TOR_EYES[ms[i].band]||'open',{line:1.8})}</g>`
     :`<circle class="dot ${BAND[ms[i].band]||''}" cx="${p(x(i))}" cy="${p(y(ms[i].ready))}" r="4" stroke-width="${edge}"/>`).join('');
   const wd=k=>parseD(k).toLocaleDateString('en-US',{weekday:'short'}),axis=ms.map((m,i)=>{
-    if(wide)return text(x(i),B+18,wd(m.k)[0]+' '+parseD(m.k).getDate(),i===last?'b':'')+(m.lift?text(x(i),B+36,'Lift'):'');
+    if(wide)return text(x(i),B+18*chartGrow(),wd(m.k)[0]+' '+parseD(m.k).getDate(),i===last?'b':'')+(m.lift?text(x(i),B+38*chartGrow()-2,'Lift'):'');
     const lift=m.lift?`<rect class="lifted" x="${p(x(i)-2.5)}" y="${B+4}" width="5" height="5" style="stroke:none"/>`:'';
-    if(i===last)return lift+put(i,B+25,r.span==='half'?'Now':shortDate(m.k),'b');
+    if(i===last)return lift+put(i,B+25*chartGrow(),r.span==='half'?'Now':shortDate(m.k),'b');
     // an end label with a year is longer, and takes the place of the tick beside it
     const long=r.span!=='half'&&oldDay(ms[last].k);
-    if(r.span==='month')return lift+((last-i)%7===0&&!(long&&last-i===7)?put(i,B+25,monthDay(m.k)):'');
+    if(r.span==='month')return lift+((last-i)%dayStep(col)===0&&!(long&&last-i===7)?put(i,B+25*chartGrow(),monthDay(m.k)):'');
     // the first week that starts in a month carries its name, away from the last label and the left edge
-    return i&&parseD(m.k).getMonth()!==parseD(ms[i-1].k).getMonth()&&x(i)<W-44?text(x(i),B+25,parseD(m.k).toLocaleDateString('en-US',{month:'short'})):'';
+    return i&&parseD(m.k).getMonth()!==parseD(ms[i-1].k).getMonth()&&x(i)<W-44*chartGrow()?text(x(i),B+25*chartGrow(),parseD(m.k).toLocaleDateString('en-US',{month:'short'})):'';
   }).join('');
   const day=m=>m.to?dates(m.k,m.to):`${wd(m.k)}, ${shortDate(m.k)}`;
   const said=m=>[m.ready==null?`no ${SCORE}`:`${SCORE} ${r0(m.ready)}, ${esc(String(m.band||'').toLowerCase())}`,m.load==null?'no Load':'Load '+one(m.load),m.lift&&'lift'].filter(Boolean).join(' · ');
   if(!wide)charts.weekchart=ms.map((m,i)=>({x:x(i),y:y(m.ready==null?0:m.ready),none:m.ready==null,tip:`${day(m)}<br><span>${said(m)}</span>`}));
   const label=wide?ms.map(m=>day(m)+': '+said(m)).join('. '):`${SCORE} as dots and Load as bars, ${r.span==='half'?'a mark a week for 26 weeks':'a mark a day for 30 days'}. ${r.title}`;
-  return `<div class="chart wkchart"${wide?'':' id="weekchart"'}><svg role="img" aria-label="${esc(label)}" viewBox="0 0 ${W} ${H}">${text(0,8,SCORE,'','start')}${text(0,LT-24,'Load','','start')}
+  return `<div class="chart wkchart"${wide?'':' id="weekchart"'}><svg role="img" aria-label="${esc(label)}" viewBox="0 0 ${W} ${H}">${text(0,grow>1?14:8,SCORE,'','start')}${text(0,LT-24,'Load','','start')}
     ${bars}${topped.map(i=>put(i,top(ms[i].load)-5,one(ms[i].load),'v')).join('')}<line class="base" x1="0" x2="${W}" y1="${B}" y2="${B}"/>${line}${dots}${
     named.map(i=>wide?text(x(i),y(ms[i].ready)-17,r0(ms[i].ready),'n'):put(i,y(ms[i].ready)+(i===low?17:-9),r0(ms[i].ready),'b')).join('')}${axis}
     ${wide?'':`<line class="cross" y1="${RT}" y2="${B}" style="display:none"/><circle class="mark crossdot" r="5" style="display:none"/>`}</svg>${wide?'':'<div class="tip"></div>'}</div>`;
