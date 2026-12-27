@@ -1285,7 +1285,7 @@ test('the gear counts what needs a look, and Settings lists it', async () => {
 });
 
 // A workout the watch wrote to Apple Health, and a backup made after its first set. All made up.
-async function halfWayBackup() {
+async function halfWayBackup(reached = true) {
   const phone = writePhone(), watch = phoneInbox(), storage = memoryStorage(), app = await connected(phone, storage, watch);
   storage.setItem('fuel.health.write', JSON.stringify({ from: '2030-01-01' }));
   await loadProgram(app, PROGRAM_A);
@@ -1294,12 +1294,13 @@ async function halfWayBackup() {
   arrive(app, watch, setEntry('s1', '2030-01-01', '18:00'));
   const half = app.run('madeBackup()');
   setClock(app, '2030-01-01T18:31:00');
-  arrive(app, watch, setEntry('s2', '2030-01-01', '18:20', { set: 1 }), entryOf('k1', '2030-01-01', '18:30', 'workout',
-    { key: { block: 'made-up-a', cycle: 0, day: 0 }, start: tapTime('2030-01-01', '17:55'), end: tapTime('2030-01-01', '18:30'), health: true }));
+  const rest = [setEntry('s2', '2030-01-01', '18:20', { set: 1 }), entryOf('k1', '2030-01-01', '18:30', 'workout',
+    { key: { block: 'made-up-a', cycle: 0, day: 0 }, start: tapTime('2030-01-01', '17:55'), end: tapTime('2030-01-01', '18:30'), health: true })];
+  if (reached) arrive(app, watch, ...rest);
   const turns = async () => { for (let i = 0; i < 12; i++) await flush(); }; // the safety copy takes a few
   const restore = async file => { app.run(`openFile(${JSON.stringify(file)})`); await turns(); await app.tap('repOk'); await turns(); };
   const written = () => { app.run('writeHealth(true)'); return phone.writes.at(-1).records.filter(r => r.kind === 'workout'); };
-  return { app, empty, half, restore, written };
+  return { app, watch, rest, empty, half, restore, written };
 }
 
 test('a restore keeps the mark that Apple Health has a workout, so it is not written twice', async () => {
@@ -1315,6 +1316,21 @@ test('the mark is kept through a first restore that lacks the workout', async ()
   await restore(half);
   setClock(app, '2030-01-02T09:00:00');
   assert.deepEqual(written(), []);
+});
+
+test('a workout whose finish first arrives after the restore is not written again once it is dropped', async () => {
+  for (const when of ['before the tap', 'after the tap']) {
+    const { app, watch, rest, half, restore, written } = await halfWayBackup(false);
+    await restore(half);
+    if (when === 'before the tap') arrive(app, watch, ...rest);
+    app.run('dropWatch()');
+    if (when === 'after the tap') arrive(app, watch, ...rest);
+    assert.equal(block(app, 'made-up-a').sets.length, 1, 'only the set of the backup');
+    setClock(app, '2030-01-02T09:00:00');
+    assert.deepEqual(written(), [], when);
+    await restore(half);
+    assert.deepEqual(written(), [], when + ', and the backup restored once more');
+  }
 });
 
 test('a restored workout that Apple Health does not have is still written', async () => {

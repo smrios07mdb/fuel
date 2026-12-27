@@ -984,6 +984,73 @@ test('what was changed on the phone after an entry came back stays when the watc
   assert.equal(mealsOn(app, '2030-01-01').length, 1);
 });
 
+// Today, with Apple Health connected: a backup, then the watch's entries, the restore, and the entries again.
+async function dropPhone(...entries) {
+  const phone = writePhone(), watch = phoneInbox(), app = await connected(phone, memoryStorage(), watch);
+  await loadProgram(app, PROGRAM_A);
+  const file = app.run('madeBackup()'), t = app.run('today()'), at = (n, e) => ({ ...e, at: app.run('Date.now()') - n * 60000, day: t });
+  const list = entries.map((e, i) => at(30 - i, e));
+  arrive(app, watch, ...list);
+  const turns = async () => { for (let i = 0; i < 12; i++) await flush(); }; // the safety copy takes a few
+  app.run(`openFile(${JSON.stringify(file)})`); await turns(); await app.tap('repOk'); await turns();
+  arrive(app, watch, ...list);
+  assert.equal(app.json('S.late').length > 0, true);
+  return { phone, watch, app, t };
+}
+const slotA = app => app.run("trSlot(blocks()['made-up-a'],0,0,0).id");
+
+test('a weight typed on the phone after the watch’s came back is still written to Health when the watch’s are dropped', async () => {
+  const { phone, app, t } = await dropPhone(entryOf('w1', '2030-01-01', '07:00', 'weight', { kg: 81 }));
+  typeWeight(app, 176);
+  const typed = app.json('[S.weights,S.weightBy,S.weightTyped,S.weighed]');
+  app.run('dropWatch()');
+  assert.deepEqual(app.json('[S.weights,S.weightBy,S.weightTyped,S.weighed]'), typed);
+  assert.deepEqual(kgHeld(app, phone), [[t, app.json('S.weights')[t]]]);
+});
+
+test('a newer weight from the watch is still written to Health when the older ones are dropped, and with none the day is empty', async () => {
+  for (const newer of [true, false]) {
+    const { phone, watch, app, t } = await dropPhone(entryOf('w1', '2030-01-01', '07:00', 'weight', { kg: 81 }));
+    if (newer) arrive(app, watch, { ...entryOf('w2', t, '07:00', 'weight', { kg: 79 }), at: app.run('S.replacedAt') + 1 });
+    app.run('dropWatch()');
+    assert.deepEqual(kgHeld(app, phone), newer ? [[t, 79]] : []);
+    if (!newer) assert.deepEqual(app.json('[S.weights,S.weightTyped,S.weighed]'), [{}, {}, {}]);
+  }
+});
+
+test('a swap that came back stays while a later set of that exercise is in the slot, from the phone or the watch', async () => {
+  const back = swapped('s1');
+  for (const later of ['phone', 'watch', 'none']) {
+    const { watch, app, t } = await dropPhone(back);
+    assert.equal(slotA(app), 'alt:mop-twirl');
+    if (later === 'phone') app.run("ui.tr={b:'made-up-a',c:0,d:0};trToggle(0,1);save()");
+    if (later === 'watch') arrive(app, watch, { ...swapped('s2', 1), at: app.run('S.replacedAt') + 1, day: t });
+    app.run('dropWatch()');
+    assert.equal(slotA(app), later === 'none' ? 'wobble-press' : 'alt:mop-twirl', later);
+    assert.deepEqual(sets(app).filter(x => x.done).map(x => [x.set, x.exercise]), later === 'none' ? [] : [[1, 'alt:mop-twirl']], later);
+    const b = block(app, 'made-up-a');
+    assert.equal(!!b.times['0|0'], later !== 'none', 'a set that stays keeps the times of its workout');
+  }
+});
+
+test('an exercise skipped again on the phone stays skipped when the watch’s skip is dropped', async () => {
+  const { app } = await dropPhone(skipEntry('k1', '18:10'));
+  app.run("ui.tr={b:'made-up-a',c:0,d:0};A.trBack({s:0});A.trSkip({s:0})");
+  app.run('dropWatch()');
+  assert.equal(block(app, 'made-up-a').skips['0|0|0'], true);
+});
+
+test('a finish that a newer set widened is dropped, and the times stay', async () => {
+  const { watch, app, t } = await dropPhone(setEntry('s1', '2030-01-01', '18:00'));
+  const at = app.run('S.replacedAt');
+  arrive(app, watch, { ...entryOf('f1', t, '18:00', 'workout', { key: { block: 'made-up-a', cycle: 0, day: 0 }, start: at - 36e5, end: at - 1000, health: true }), at: at - 1000 });
+  arrive(app, watch, { ...setEntry('s2', t, '18:00', { set: 1 }), at: at + 1 });
+  assert.equal(app.run("trSaved(blocks()['made-up-a'],0,0)"), true);
+  app.run('dropWatch()');
+  assert.equal(app.run("trSaved(blocks()['made-up-a'],0,0)"), false);
+  assert.deepEqual(block(app, 'made-up-a').times['0|0'], { start: at - 36e5, end: at + 1, health: true });
+});
+
 test('what was erased does not come back, not after a restore that follows either', async () => {
   const { phone, app, file } = await evening();
   await eraseAll(app);

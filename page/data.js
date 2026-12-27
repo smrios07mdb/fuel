@@ -781,16 +781,20 @@ function takeBack(of,at){ // an Undo on the watch of an entry already added. Wha
     for(const[k,id]of Object.entries(b.saved||{}))if(id===of)delete b.saved[k];
   }
 }
-/* Everything a watch entry can change, piece by piece, as text: a map from where it is to what it holds. After older
-   data came back, S.late notes what the entries from before then changed, so that the button on Backup can take that out */
-const LATE_DAYS=['weights','weightBy','weightTyped','weighed'], LATE_KEYS=['times','saved','skips','skipFrom','swaps','swapFrom'], LATE_LISTS=['sets','unfit','warmSets'];
+/* Everything a watch entry can change, piece by piece, as text: a map from where it is to what it holds. What belongs
+   together is one piece, such as a day's weight with who set it. After older data came back, S.late notes what the
+   entries from before then changed, so that the button on Backup can take that out */
+const LATE_WEIGHT=['weights','weightBy','weightTyped','weighed'], LATE_LISTS=['sets','unfit','warmSets'];
+const LATE_MAPS={times:['times'],saved:['saved'],skip:['skips','skipFrom'],swap:['swaps','swapFrom']};
 const lateKey=x=>[x.cycle,x.day,x.slot,x.set,x.exercise].join('|');
 function latePieces(){
-  const all=new Map(),add=(v,...where)=>{const k=JSON.stringify(where);if(v!==undefined&&!all.has(k))all.set(k,JSON.stringify(v))};
+  const all=new Map(),add=(v,...where)=>{const k=JSON.stringify(where);if(!all.has(k))all.set(k,JSON.stringify(v))};
+  const maps=(o,names,...where)=>{for(const k of new Set(names.flatMap(n=>Object.keys(o[n]||{}))))
+    add(Object.fromEntries(names.filter(n=>hasKey(o[n]||{},k)).map(n=>[n,o[n][k]])),...where,k)};
   for(const k of Object.keys(S.log))for(const e of entries(k))add(e,'log',k,e.id);
-  for(const n of LATE_DAYS)for(const[k,v]of Object.entries(S[n]||{}))add(v,n,k);
+  maps(S,LATE_WEIGHT,'weight');
   for(const[id,b]of Object.entries(blocks())){
-    for(const n of LATE_KEYS)for(const[k,v]of Object.entries(b[n]||{}))add(v,'block',id,n,k);
+    for(const[part,names]of Object.entries(LATE_MAPS))maps(b,names,'block',id,part);
     for(const n of LATE_LISTS)for(const x of b[n]||[])add(x,'block',id,n,lateKey(x));
   }
   return all;
@@ -799,23 +803,49 @@ function noteLate(was){
   const now=latePieces();
   for(const k of new Set([...was.keys(),...now.keys()]))if(was.get(k)!==now.get(k))(S.late||(S.late=[])).push([k,was.get(k)??null,now.get(k)??null]);
 }
-function putPiece(where,v){ // v undefined takes it out
-  const[part,id,n,k]=where,inList=(list,same)=>{const i=list.findIndex(same);if(i<0){if(v!==undefined)list.push(v)}else list.splice(i,1,...(v===undefined?[]:[v]))};
-  const inMap=(o,key)=>{if(v===undefined)delete o[key];else o[key]=v};
+/* v null takes the piece out. False when it has to stay */
+function putPiece([part,id,n,k],v){
+  const inList=(list,same)=>{const i=list.findIndex(same);if(i<0){if(v)list.push(v)}else list.splice(i,1,...(v?[v]:[]));return true};
+  const inMaps=(o,names,key)=>{for(const m of names)if(v&&hasKey(v,m))(o[m]||(o[m]={}))[key]=v[m];else if(o[m])delete o[m][key];return true};
   if(part==='log')return inList(day(id).entries,e=>e.id===n);
-  if(part!=='block')return inMap(S[part]||(S[part]={}),id);
-  const b=blocks()[id];if(!b)return;
-  if(LATE_LISTS.includes(n)){inList(b[n]||(b[n]=[]),x=>lateKey(x)===k);if(n==='unfit'&&!b.unfit.length)delete b.unfit}
-  else inMap(b[n]||(b[n]={}),k);
+  if(part==='weight')return inMaps(S,LATE_WEIGHT,id);
+  const b=blocks()[id];if(!b)return false;
+  if(LATE_LISTS.includes(n)){inList(b[n]||(b[n]=[]),x=>lateKey(x)===k);if(n==='unfit'&&!b.unfit.length)delete b.unfit;return true}
+  if(n==='swap'){ // as swapBack: a set of the exercise in the slot, done or typed since, keeps it there
+    const planned=slotAt(b.program,k),held=planned&&exIn(b,k,planned);
+    if(planned&&held!==((v&&v.swaps)||planned.exercise)&&slotHas(b,k,held))return false;
+  }
+  if(n==='times'&&!v){ // a set ticked since keeps its workout's times, from its own ticks
+    const at=b.sets.filter(x=>x.done&&x.at&&trKey(x.cycle,x.day)===k).map(x=>x.at);
+    if(at.length)v={times:{start:Math.min(...at),end:Math.max(...at)}};
+  }
+  return inMaps(b,LATE_MAPS[n],k);
 }
-function dropLate(){ // the last change first. What was changed since, here or by a newer entry, stays
-  const now=latePieces();
-  for(const[k,was,then]of[...(S.late||[])].reverse()){
-    if((now.get(k)??null)!==then)continue;
-    putPiece(JSON.parse(k),was===null?undefined:JSON.parse(was));
-    if(was===null)now.delete(k);else now.set(k,was);
+/* the last change first, and what depends on the sets after them. What was changed since, here or by a newer entry, stays */
+function dropLate(){
+  const now=latePieces(),had=healthTimes(S),order=['times','swap'],rank=c=>order.indexOf(JSON.parse(c[0])[2]);
+  for(const[k,was,then]of[...(S.late||[])].reverse().sort((a,b)=>rank(a)-rank(b))){
+    const where=JSON.parse(k),old=was===null?null:JSON.parse(was);
+    if((now.get(k)??null)===then){
+      if(!putPiece(where,old))continue;
+      if(was===null)now.delete(k);else now.set(k,was);
+    }else if(where[2]==='times'&&then){ // a newer set widened them: they stay, but the finish that was dropped is not in them
+      const t=((blocks()[where[1]]||{}).times||{})[where[3]],by=JSON.parse(then).times.from,before=old&&old.times.from;
+      if(t&&by&&t.from===by&&by!==before){if(before)t.from=before;else delete t.from}
+    }
   }
   delete S.late;
+  keepInHealth(had); // the watch's workouts are still in Apple Health
+}
+/* the workouts Apple Health has from the watch, as {start, end}. S.inHealth keeps the ones whose times may be gone, and
+   any workout here that overlaps one is not written again */
+const allTimes=s=>Object.values(blocks(s)).flatMap(b=>Object.values((b&&b.times)||{}));
+const healthTimes=s=>[...(s.inHealth||[]),...allTimes(s).filter(t=>t.health)];
+function keepInHealth(list){
+  const has=new Map([...(S.inHealth||[]),...list].map(({start,end})=>[start+'|'+end,{start,end}]));
+  if(!has.size)return;
+  S.inHealth=[...has.values()];
+  for(const t of allTimes(S))if(S.inHealth.some(w=>w.start<=t.end&&w.end>=t.start))t.health=true;
 }
 const BLOCK_KINDS=['set','unset','skip','workout','warmup']; // the kinds that name a training block
 /* every waiting entry, oldest tap first. done: the ids now in the data, added here, added before, or taken back on the
@@ -837,7 +867,7 @@ function addEntries(texts){
       if(!(e.at<(S.dropBefore||0))){ // dropped on this phone: told as in, so the watch stops sending it
         if(BLOCK_KINDS.includes(e.kind)&&!hasKey(blocks(),e.key.block)){held.push({e,why:'block'});return}
         ADD[e.kind](e);
-      }
+      }else if(e.kind==='workout'&&e.health&&e.at>=(S.erasedAt||0))keepInHealth([e]); // dropped here, but Apple Health has it
       mark(e.id);
     }
     done.push(e.id);

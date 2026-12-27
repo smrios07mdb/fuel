@@ -280,12 +280,7 @@ function carryOver(was,r){
     const gone=new Set([...Object.values(was.log).flatMap(d=>(d&&d.entries)||[]),...Object.values(was.weighed||{})].map(x=>x.from));
     S.synced={...Object.fromEntries(Object.entries(was.synced||{}).filter(([id])=>!gone.has(id))),...S.synced};
   }
-  // Apple Health has these workouts from the watch. The list is kept too: the next restore may hold one this data lacks
-  const times=s=>Object.values(blocks(s)).flatMap(b=>Object.values((b&&b.times)||{}));
-  const has=new Map([...(was.inHealth||[]),...(S.inHealth||[]),...times(was).filter(t=>t.health)].map(({start,end})=>[start+'|'+end,{start,end}]));
-  if(!has.size)return;
-  S.inHealth=[...has.values()];
-  for(const t of times(S))if(S.inHealth.some(w=>w.start<=t.end&&w.end>=t.start))t.health=true;
+  keepInHealth(healthTimes(was)); // the list goes along too: the next restore may hold one this data lacks
 }
 async function doReplace(){
   const r=rep;if(!r||r.busy||!canReplace(r))return;
