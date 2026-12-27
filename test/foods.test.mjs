@@ -486,3 +486,42 @@ test('copying a day keeps two loggings of a saved meal as two rows', async () =>
   app.run(`ctx.pick = { slot: 'Lunch' }; A.copySlot({ slot: 'Lunch', k: addDays(today(), -1) })`);
   assert.deepEqual(groupRows(app), TWICE);
 });
+
+test('a usual day saved with the same meal twice comes back as two rows', async () => {
+  const { app, phone } = oatsPhone();
+  await logOats(app);
+  watchOats(app, phone);
+  await app.tap('tab', { t: 'foods' });
+  await app.tap('days');
+  fill(app, { '#dn': 'Made-up day' });
+  await app.tap('daySave');
+  const id = app.run('S.days.at(-1).id');
+  const addDay = async () => {
+    app.run('closeSheet(); day(today()).entries = []; save(); render()');
+    await app.tap('days');
+    await app.tap('dayLog', { id });
+    await openLunch(app);
+  };
+
+  setClock(app, '2030-01-16T12:00:00');
+  app.run('ui.date = ui.now = today(); render()');
+  await addDay();
+  assert.deepEqual(groupRows(app), TWICE);
+  const both = logged(app);
+  await removeGroup(app, 0);
+  assert.deepEqual(logged(app), both.slice(2));
+
+  app.run('for (const e of S.days.at(-1).entries) delete e.at; save()'); // a day saved by an older app
+  await addDay();
+  assert.deepEqual(groupRows(app), [[4, '1,000']]);
+});
+
+test('two pasted lines of the same saved meal are two rows', async () => {
+  const { app } = oatsPhone();
+  await logByPaste(app, 'lunch | Made-up oats\nlunch | Made-up oats');
+  await openLunch(app);
+  assert.deepEqual(groupRows(app), TWICE);
+  const both = logged(app);
+  await removeGroup(app, 1);
+  assert.deepEqual(logged(app), both.slice(0, 2));
+});
