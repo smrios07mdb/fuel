@@ -126,11 +126,12 @@ A logged entry has its own numbers, for the grams eaten. Editing a food changes 
 
 - `training`: every program and logged set. [Training data](training-data.md) describes it, and the backup file.
 - `goalDays`: `{date: the goal before}`, the days the goal changed, for the watch correction. Data without it has had no change.
+- `targetHistory`: `{date: {kcal, p, c, f, train?: {kcal, c}}}`, the targets each day had. A day that is over is judged by them, on Progress, in Foods and in the protein habit. Today goes by `targets`. An entry is made only on a day the targets differ from the entry before, and holds until the next. A day before the first entry goes by `targets`.
 - `usedCorrection`: `{day, factor}`, the watch correction in use and the day it was last used. Data without it uses the log's one.
 - `healthRead`: when Apple Health was last read.
 - The watch bookkeeping: `synced`, `weighed`, `replacedAt` (when older data was brought back), `dropBefore`, `erasedAt` (when all was last erased), `late` (what the watch's older entries changed since the restore) and `inHealth` (workouts Apple Health has from the watch) ([phone and watch](watch-sync.md)).
 
-The backup file holds `training`, `goalDays`, `usedCorrection`, `synced` and `weighed` of these, not the others.
+The backup file holds `training`, `goalDays`, `targetHistory`, `usedCorrection`, `synced` and `weighed` of these, not the others.
 
 More: [training data and the backup file](training-data.md) · [phone and watch](watch-sync.md) · [the look](look.md) · [scores and readings](body.md).
 

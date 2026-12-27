@@ -282,7 +282,7 @@ A set goes to `unfit` when the program has no such cycle, day or slot, or does n
 ### What bringing in changes
 
 - A tracker backup fills only the training of its block. A set already on the phone stays; a blank one is filled. Sets match by cycle, day, slot, set and exercise, so the same file twice adds nothing. A set with the `brought` mark matches by cycle, day, slot and set alone, so it is not added again after it is edited or ticked, or after the program names another exercise for its slot. A blank one is filled. It takes the backup's exercise when the backup names a swap, or has undone the swap the set came in under. A program change alone leaves its exercise. A swap the program does not know puts the filled set in `unfit`.
-- An mTOR backup replaces food, weight and the daily targets. The phone keeps its own profile, settings, backup date and training.
+- An mTOR backup replaces food, weight and the daily targets, those of past days too. The phone keeps its own profile, settings, backup date and training.
 - Two backups of one block read as one. Where both have a workout or an exercise, the newer one's stands.
 - An exact copy of each file is kept in IndexedDB (`fuel-files`), apart from the data and the snapshots. Erase all data leaves it.
 
@@ -296,7 +296,7 @@ Back up now makes `mtor-backup-<date>.json`. The iPhone app's daily copy in iClo
 | `version` | `2`. A file from before versions has no `format` or `version` and counts as older |
 | `app` | `"mTOR"`. Import does not read it. A backup made when the app was called Fuel has no `app`, may be named `fuel-backup-<date>.json`, and opens the same |
 
-It holds food (`foods`, `meals`, `days`, `log`), `weights`, `weightTyped` (the days whose weight was typed in mTOR, so only those go to Apple Health), `health`, `body`, `targets`, `goalDays` (the days the goal changed), `usedCorrection` (the watch correction in use), `profile`, `settings` (the USDA key among them), `meta` and `training`, as stored above. It also holds `synced` and `weighed`, the watch entries already added and when each weight was taken (`docs/watch-sync.md`). So an empty phone gets every block with its program, sets, `unfit` sets, workout times, cuts, skips, swaps, order, rest times, load steps and warm-ups.
+It holds food (`foods`, `meals`, `days`, `log`), `weights`, `weightTyped` (the days whose weight was typed in mTOR, so only those go to Apple Health), `health`, `body`, `targets`, `goalDays` (the days the goal changed), `targetHistory` (the targets each past day had), `usedCorrection` (the watch correction in use), `profile`, `settings` (the USDA key among them), `meta` and `training`, as stored above. It also holds `synced` and `weighed`, the watch entries already added and when each weight was taken (`docs/watch-sync.md`). So an empty phone gets every block with its program, sets, `unfit` sets, workout times, cuts, skips, swaps, order, rest times, load steps and warm-ups.
 
 - At the top of the data and in `profile`, `settings`, `meta`, `targets` and each block, only the fields mTOR writes go in. So a sync address added there by something else is left out.
 - Each `program` goes in with the fields under Program file only, at every level. A field of the file's own, such as a sync address, is left out, however it is named or nested. A new program field has to be added to `programFields` too.

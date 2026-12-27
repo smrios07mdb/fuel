@@ -59,6 +59,30 @@ private struct Made {
         #expect(reply.hurts.isEmpty)
     }
 
+    @Test func aPastDayIsHeldAgainstTheProteinTargetItHad() {
+        var made = Made()
+        // 150 g until day -15, then 100 g. The target of now is higher than both.
+        made.log.proteinTarget = 200
+        made.log.keptProtein = [key(-30): 150, key(-15): 100]
+        for day in days {
+            let hit = day % 2 == 0
+            made.eat(day, protein: day < -15 ? (hit ? 150 : 149) : (hit ? 100 : 99))
+            made.after(day, ready: hit ? 69 : 60)
+        }
+        #expect(made.reply.helps == [
+            .init(id: "protein", name: "Protein target hit", outcome: "ready", points: 9, with: 15, without: 15)
+        ])
+    }
+
+    @Test func aDayBeforeTheFirstKeptTargetGoesByTheTargetOfNow() {
+        let log = HabitLog(proteinTarget: 200, keptProtein: ["2030-06-03": 150, "2030-06-10": 100])
+        #expect(log.proteinTarget(on: "2030-06-02") == 200)
+        #expect(log.proteinTarget(on: "2030-06-03") == 150)
+        #expect(log.proteinTarget(on: "2030-06-09") == 150)
+        #expect(log.proteinTarget(on: "2030-06-12") == 100)
+        #expect(HabitLog().proteinTarget(on: "2030-06-12") == nil)
+    }
+
     @Test func aClearHurterIsHeldAgainstTheOutcomeItMovesMost() {
         var made = Made()
         for day in days {
@@ -209,7 +233,8 @@ private struct Made {
 
     @Test func theLogGivesCompleteDaysTheTargetAndSetsByMuscleGroup() throws {
         let file = #"""
-            {"targets":{"p":150,"kcal":2600},"log":{
+            {"targets":{"p":150,"kcal":2600},
+             "targetHistory":{"2030-05-01":{"kcal":2400,"p":130,"c":200,"f":70,"train":{"kcal":2700,"c":275}}},"log":{
               "2030-06-01":{"complete":true,"entries":[{"slot":"Dinner","kcal":700,"p":50,"at":1906500000000},{"slot":"Lunch","kcal":300,"p":20}]},
               "2030-06-02":{"complete":false,"entries":[{"slot":"Lunch","kcal":300,"p":20}]},
               "2030-06-03":{"complete":true,"entries":[]},"2030-06-04":null},
@@ -223,6 +248,7 @@ private struct Made {
             """#
         let log = try HabitLog(Data(file.utf8), groups: settings.muscleGroups)
         #expect(log.proteinTarget == 150)
+        #expect(log.keptProtein == ["2030-05-01": 130])
         #expect(log.food == ["2030-06-01": [
             .init(slot: "Dinner", kcal: 700, protein: 50, at: 1_906_500_000_000), .init(slot: "Lunch", kcal: 300, protein: 20),
         ]])

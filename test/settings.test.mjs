@@ -2,7 +2,7 @@
 // Shared helpers are in helpers.mjs. Run: node --test test/settings.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { flush, memoryStorage, memoryDb, openApp, fromPlus, logByPaste, text, replaceOff, replace, pickFile, importFile, todayTotals, rounded, LINES, LINES_TOTAL, fillUp, DAMAGED, settle, putSnap, damagedWithSnapshot, usedPhone, PROGRAM_A, PROGRAM_B, loadProgram, training, logSets, withTwoBlocks, eraseAll, setClock, block, phoneInbox, watchApp, arrive, tapTime, entryOf, setEntry, writePhone, connected, openBody, words } from './helpers.mjs';
+import { flush, memoryStorage, memoryDb, openApp, fromPlus, logByPaste, text, replaceOff, replace, pickFile, importFile, todayTotals, rounded, LINES, LINES_TOTAL, fillUp, DAMAGED, settle, putSnap, damagedWithSnapshot, usedPhone, PROGRAM_A, PROGRAM_B, loadProgram, training, logSets, withTwoBlocks, eraseAll, setClock, block, phoneInbox, watchApp, arrive, tapTime, entryOf, setEntry, writePhone, connected, openBody, words, eatDays, moveTo } from './helpers.mjs';
 
 // Back up now, on Settings, Backup, and back to Foods.
 async function backUp(app) {
@@ -1529,4 +1529,27 @@ test('erase and restore say what happens in Apple Health, and keep their safety 
   const web = openApp(); web.localStorage.setItem('fuel.health', '1'); // the website has no Apple Health
   web.run('A.reset()');
   assert.doesNotMatch(web.sheet(), /Health is connected/);
+});
+
+test('the targets past days had survive a backup, and a backup without them leaves none', async () => {
+  const old = openApp();
+  moveTo(old, '2030-03-04');
+  eatDays(old, '2030-03-04', 2);
+  moveTo(old, '2030-03-06');
+  old.run('S.targets.kcal = 2100; save()');
+  await backUp(old);
+  const app = openApp();
+  moveTo(app, '2030-03-06');
+  await importFile(app, await old.shared.text());
+  assert.deepEqual(app.json('S.targetHistory'), old.json('S.targetHistory'));
+  assert.equal(app.run("targetsOn('2030-03-04').kcal"), 2600);
+
+  for (const bad of ['{ "2030-03-04": { kcal: "2600", p: 1, c: 1, f: 1 } }', '{ soon: { kcal: 1, p: 1, c: 1, f: 1 } }', '{ "2030-03-04": { kcal: 1, p: 1, c: 1, f: 1, train: {} } }'])
+    assert.equal(app.run(`readData(JSON.stringify({ ...S, targetHistory: ${bad} }))`), null, bad);
+
+  // a backup from before targets were kept: its days go by the target of now, as they did
+  const plain = old.json('S');
+  delete plain.targetHistory;
+  app.context.older = JSON.stringify(plain);
+  assert.deepEqual(app.json('bringNext(readData(older), []).targetHistory'), {});
 });

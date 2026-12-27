@@ -141,7 +141,7 @@ public enum BodyHabits {
         let shared = big.dropFirst().reduce(big.first ?? []) { $0.intersection($1) }
         return [
             Habit(id: "protein", name: "Protein target hit") { i in
-                guard let target = log.proteinTarget, target > 0, let food = food(i) else { return nil }
+                guard let target = log.proteinTarget(on: rows[i].k), target > 0, let food = food(i) else { return nil }
                 // As whole grams, the way Today says it is met.
                 return food.reduce(0) { $0 + $1.protein }.rounded() >= target.rounded()
             },

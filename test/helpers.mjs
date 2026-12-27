@@ -410,3 +410,13 @@ export function serviceWorker(source, server, stores = new Map()) {
     get: async path => (await run('fetch', { request: { method: 'GET', url: SITE + path } })).text(),
   };
 }
+
+// Days eaten one by one, each with the clock on it: `n` complete days from `first`, at `kcal` and `p` grams of protein.
+export function eatDays(app, first, n, kcal = 2600, p = 190) {
+  for (let i = 0; i < n; i++) {
+    setClock(app, `${app.run(`addDays('${first}', ${i})`)}T12:00:00`);
+    app.run(`ui.now = ui.date = today(); S.log[today()] = { complete: true, entries: [{ id: 'd' + today().replaceAll('-', ''), slot: 'Lunch', foodId: 'x', name: 'Test stew', g: 300, kcal: ${kcal}, p: ${p}, c: 200, f: 80 }] }; save()`);
+  }
+}
+// The clock moves to `day` with the app open, and nothing is tapped.
+export const moveTo = (app, day) => { setClock(app, `${day}T12:00:00`); app.run('ui.now = ui.date = today()'); };
