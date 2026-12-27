@@ -72,7 +72,7 @@ Lose and Bulk each take a pace in percent of body weight a week (`targets.losePc
 
 A cut or a bulk ends at the goal weight. Only the page works it out (`checkGoal` in `page/settings.js`): the watch gets the target in the pack.
 
-- Reached: the 7-day average, as shown, is at or past the goal weight. The average takes 2 weigh-ins or more in the last 7 days.
+- Reached: the 7-day average on the Weight page, as shown, is at or past the goal weight. It is the average of the 7 days up to the last weigh-in, which "To go" and the goal date use too. It also takes 2 weigh-ins or more in the last 7 days, so old ones alone stop nothing.
 - It stays reached until the goal or the goal weight changes, so a small swing does not move the target.
 - The choice on Daily targets (`targets.atGoal`, with none the same as `ask`): `ask` holds the target at Maintain until answered. `switch` sets the goal to Maintain. `keep` goes on. Each shows a notice.
 - The answer "keep going" on a notice counts for that goal weight only. If the average is no longer at or past it, as after a wrong weigh-in is corrected, the answer drops the arrival, so the real one is noted later.

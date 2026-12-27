@@ -5,8 +5,8 @@
 /* goal weight: projected date from the 28-day weight trend and from the plan */
 const longDate=k=>parseD(k).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
 function goalInfo(){
-  const T=S.targets,td=tdee(),lw=latestWeight(),avg=avgW(today()),cur=avg!==null?avg:(lw?lw.kg:null),step=planNow();
-  const o={goal:T.goalKg||0,cur,isAvg:avg!==null,rate:td.kgPerDay,plan:step===null?null:step/KCAL_PER_KG,pct:null,reached:reachedGoal()};
+  const T=S.targets,td=tdee(),cur=lastAvg(),step=planNow();
+  const o={goal:T.goalKg||0,cur,rate:td.kgPerDay,plan:step===null?null:step/KCAL_PER_KG,pct:null,reached:reachedGoal()};
   if(cur&&o.rate!==null)o.pct=-o.rate*7/cur*100;
   const eta=r=>{
     if(o.reached)return {done:true};
@@ -477,6 +477,8 @@ function pTraining(){
 const signed=(n,dp)=>{const v=+n.toFixed(dp);return (v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(dp)};
 const signedK=n=>(r0(n)>0?'+':r0(n)<0?'−':'')+fmt(Math.abs(n));
 function avgW(k){const v=[];for(let i=0;i<7;i++){const w=S.weights[addDays(k,-i)];if(w!=null)v.push(w)}return v.length>=2?mean(v):null}
+/* the average the Weight page shows: of the 7 days up to the last weigh-in, not up to today. null with no weigh-in */
+function lastAvg(){const lw=latestWeight();return lw?avgOf(k=>S.weights[k],lw.k):null}
 /* how many days before k the weigh-ins of its 7 days were taken, on average */
 const avgAge=k=>mean([0,1,2,3,4,5,6].filter(i=>S.weights[addDays(k,-i)]!=null));
 /* every workout with a ticked set, by the day it began: a workout is one day of a program, and all its ticked sets

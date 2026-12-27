@@ -220,6 +220,24 @@ test('the 7-day average of one weigh-in is that weigh-in, and of none is an empt
   sameAsSearching(app);
 });
 
+test('"To go" and the goal date use the average shown, also days after the last weigh-in', async () => {
+  const app = openApp();
+  setClock(app, '2030-01-10T12:00:00');
+  app.run(`S.settings.unit='lb'; S.targets.goal='lose'; S.targets.goalKg=fromDisp(172);
+    [183, 182.5, 182, 181, 180.5, 179.5, 177.8].forEach((lb, i) => S.weights[addDays('2030-01-04', i)] = fromDisp(lb))`);
+  await app.tap('tab', { t: 'progress' });
+  await app.tap('pgOpen', { p: 'weight' });
+  for (const day of ['10', '12', '16']) { // the day of the last weigh-in, then 2 and 6 days without one
+    setClock(app, `2030-01-${day}T12:00:00`);
+    app.run('render()');
+    const screen = shown(app.screen());
+    assert.match(screen, /7-day average · last Jan 10 180\.9 lb/, day);
+    assert.match(screen, /To go −8\.9 lb/, day);
+    assert.equal(app.run('goalInfo().planEta.days'), Math.ceil(app.run('(S.targets.goalKg - lastAvg()) / goalInfo().plan')), day);
+    assert.ok(app.run(`weekText(monday(today())).includes(', −8.9 lb to go ')`), day);
+  }
+});
+
 // A stored date is only checked for its shape, so one no calendar has can be there. 7 days before it rolls past it.
 const november = Array.from({ length: 30 }, (_, i) => `2026-11-${String(i + 1).padStart(2, '0')}`);
 const weighedOn = keys => {

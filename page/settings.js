@@ -713,9 +713,10 @@ function setGoal(g){
   if(g===(S.targets.goal||'custom'))return;
   changeGoal(()=>{delete S.goalReached;S.targets.goal=g});
 }
-/* the 7-day average, as shown, is at or past the goal weight. It takes 2 weigh-ins in the last 7 days */
+/* the average on the Weight page, as shown, is at or past the goal weight. It also takes 2 weigh-ins in the last 7 days,
+   so old ones alone stop nothing */
 function atOrPast(from){
-  const avg=avgW(today());
+  const avg=avgW(today())===null?null:lastAvg();
   return avg!==null&&(r1(toDisp(avg))-r1(toDisp(S.targets.goalKg)))*(from==='lose'?1:-1)<=0;
 }
 /* notes the arrival, and switches the goal where that was chosen. True when something changed */
