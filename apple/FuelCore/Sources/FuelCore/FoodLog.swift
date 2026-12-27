@@ -67,8 +67,10 @@ public struct Remaining: Equatable, Sendable {
     public let amount: Int
     public let over: Bool
 
-    public init(_ left: Double) {
-        let whole = Int(left.rounded())
+    /// The target and the amount eaten are each rounded before one is taken from the other, as the page does
+    /// (`foodFigs`), so that every screen shows the same number.
+    public init(target: Double, eaten: Double) {
+        let whole = Int(target.rounded()) - Int(eaten.rounded())
         (amount, over) = (abs(whole), whole < 0)
     }
 

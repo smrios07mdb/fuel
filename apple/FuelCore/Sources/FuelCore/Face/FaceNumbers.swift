@@ -1,7 +1,7 @@
 import Foundation
 
 /// What the watch face part shows at one time. The numbers come from the data stored on the watch and from the
-/// Food tab's own sum (`WatchStore.left`), so the two never differ.
+/// Food tab's own sum (`WatchStore.eaten`, `Remaining`), so the two never differ.
 public struct FaceNumbers: Equatable, Sendable {
     /// The part's kind. It never changes (`docs/watch-sync.md`).
     public static let kind = "FuelFace"
@@ -29,11 +29,11 @@ public struct FaceNumbers: Equatable, Sendable {
             (self.text, self.over, self.eaten) = (text, over, eaten)
         }
 
-        init(left: Double, target: Double) {
-            let remaining = Remaining(left)
+        init(target: Double, eaten: Double) {
+            let remaining = Remaining(target: target, eaten: eaten)
             self.init(
                 text: remaining.amount.formatted(), over: remaining.over,
-                eaten: Remaining.eaten(left: left, target: target))
+                eaten: Remaining.eaten(left: target - eaten, target: target))
         }
     }
 
@@ -46,9 +46,10 @@ public struct FaceNumbers: Equatable, Sendable {
     public init(_ watch: WatchStore?, at date: Date, timeZone: TimeZone = .current) {
         let day = Day.name(date, timeZone: timeZone)
         self.date = date
-        if let watch, let left = watch.left(on: day), let target = watch.targets(on: day) {
-            kcal = Amount(left: left.kcal, target: target.kcal)
-            protein = Amount(left: left.p, target: target.p)
+        if let watch, let target = watch.targets(on: day) {
+            let eaten = watch.eaten(on: day)
+            kcal = Amount(target: target.kcal, eaten: eaten.kcal)
+            protein = Amount(target: target.p, eaten: eaten.p)
             hasData = true
         } else {
             (kcal, protein, hasData) = (.unknown, .unknown, false)

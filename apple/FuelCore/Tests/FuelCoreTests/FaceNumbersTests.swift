@@ -44,7 +44,8 @@ private func face(_ folder: URL, at date: Date = noon) -> FaceNumbers {
 
 /// The Food tab's number, written as its violet block writes it.
 private func foodTab(_ watch: WatchStore) throws -> String {
-    Remaining(try #require(watch.left(on: today)).kcal).amount.formatted()
+    let target = try #require(watch.targets(on: today))
+    return Remaining(target: target.kcal, eaten: watch.eaten(on: today).kcal).amount.formatted()
 }
 
 @Test func theFaceShowsTheFoodTabsNumberBeforeAndAfterAMeal() throws {
@@ -140,4 +141,23 @@ private func foodTab(_ watch: WatchStore) throws -> String {
         #expect(face(folder).kcal.text == "640")
         #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted() == ["entries.json", "pack.json"])
     }
+}
+
+/// The page rounds 3.5 g to 4 and then takes it from 190. Taking first gave 186.5, shown as 187.
+@Test func aHalfGramGivesThePagesNumber() throws {
+    try withFolder { folder in
+        _ = try store(folder, pack(protein: 3.5))
+        #expect(face(folder).protein.text == "186")
+    }
+    #expect(WidgetFace.Amount(target: 190, eaten: 3.5).text == "186")
+}
+
+@Test func halfAGramShortOfTheTargetReadsAsMet() throws {
+    try withFolder { folder in
+        _ = try store(folder, pack(protein: 189.5))
+        #expect(face(folder).protein.text == "0")
+        #expect(face(folder).protein.word == "left")
+    }
+    let widget = WidgetFace.Amount(target: 190, eaten: 189.5)
+    #expect(widget.met && !widget.over && widget.text == "0")
 }
