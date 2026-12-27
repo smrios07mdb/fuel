@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { scriptsOf } from './one-page.mjs';
-import { read, html, openApp, logByPaste, editEntry, todayTotals, rounded, LINES, LINES_TOTAL, fill, usedPhone, lookColours, screensPage, pictureWords, bodyStorage, made } from './helpers.mjs';
+import { read, html, openApp, logByPaste, editEntry, todayTotals, rounded, LINES, LINES_TOTAL, fill, usedPhone, lookColours, screensPage, pictureWords, bodyStorage, made, text } from './helpers.mjs';
 
 test('the app starts on an empty phone and every tab renders', async () => {
   const app = openApp();
@@ -369,4 +369,85 @@ test('the website has no Today: it opens on Foods, with the gear there', async (
   await app.tap('tab', { t: 'settings' });
   await app.tap('sp', { p: 'health' });
   assert.doesNotMatch(app.screen(), /Show Body/);
+});
+
+async function openTargets(targets) {
+  const app = openApp();
+  app.run(`Object.assign(S.targets, ${JSON.stringify(targets)}); save()`);
+  await app.tap('tab', { t: 'settings' });
+  await app.tap('sp', { p: 'targets' });
+  return app;
+}
+const typeIn = (app, set, value) => {
+  const field = { dataset: { set }, value };
+  app.fire('change', field);
+  return field;
+};
+const grams = t => [t.p, t.c, t.f];
+const saved = app => JSON.parse(app.localStorage.getItem('fuel.v1'));
+const sent = app => app.json('makePack().targets.rest'); // what the watch and the widgets are sent
+
+test('a typed Kcal in percent mode works the grams out again, whatever the goal', async () => {
+  for (const goal of ['lose', 'maintain', 'bulk', 'custom']) {
+    const app = await openTargets({ mode: 'pct', kcal: 2700, pp: 30, pc: 45, pf: 25, p: 203, c: 304, f: 75, goal });
+    typeIn(app, 'targets.kcal', '1500');
+    assert.deepEqual(grams(app.json('S.targets')), [113, 169, 42], goal);
+    assert.deepEqual(grams(saved(app).targets), [113, 169, 42], `${goal}, saved`);
+    assert.deepEqual(grams(sent(app)), [113, 169, 42], `${goal}, sent`);
+    assert.equal(app.run('S.targets.goal'), 'custom');
+  }
+});
+
+test('with a goal set, carbs make up the rest after a typed protein or fat', async () => {
+  const app = await openTargets({ mode: 'g', kcal: 2700, p: 190, c: 316, f: 75, goal: 'lose' });
+  typeIn(app, 'targets.p', '240');
+  assert.deepEqual(grams(app.json('S.targets')), [240, 266, 75]);
+  assert.deepEqual(grams(saved(app).targets), [240, 266, 75]);
+  assert.deepEqual(grams(sent(app)), [240, 266, 75]);
+  assert.equal(app.run(`document.querySelector('[data-set="targets.c"]').value`), 266, 'the Carbs field shows it');
+  assert.match(app.run(`document.querySelector('#macronote').textContent`), /add up to 2,699 kcal/);
+  typeIn(app, 'targets.f', '60');
+  assert.deepEqual(grams(app.json('S.targets')), [240, 300, 60]);
+  assert.equal(app.run('S.targets.goal'), 'lose');
+});
+
+test('with goal Custom a typed protein or Kcal in grams leaves the other grams alone', async () => {
+  const app = await openTargets({ mode: 'g', kcal: 2700, p: 190, c: 316, f: 75, goal: 'custom' });
+  typeIn(app, 'targets.p', '240');
+  typeIn(app, 'targets.kcal', '1500');
+  assert.deepEqual(grams(app.json('S.targets')), [240, 316, 75]);
+});
+
+test('an empty or out of range profile or target number is refused, and the old one comes back', async () => {
+  const app = await openTargets({ kcal: 2200, goal: 'lose' });
+  const cases = [
+    ['profile.heightCm', ['70', '5.10', '', '300'], 'Enter a height from 100 to 250 cm.'],
+    ['profile.age', ['', '0', '350'], 'Enter an age from 10 to 100 years.'],
+    ['targets.kcal', ['', '-200', '0', '22000', 'abc'], 'Enter calories from 800 to 10,000 kcal.'],
+    ['targets.p', ['', '-5', '900'], 'Enter protein from 0 to 500 g.'],
+    ['targets.c', ['', '-5', '2000'], 'Enter carbs from 0 to 1,500 g.'],
+    ['targets.f', ['', '-5', '600'], 'Enter fat from 0 to 500 g.'],
+    ['targets.pp', ['', '-5', '130'], 'Enter a protein share from 0 to 100%.'],
+    ['targets.pc', ['', '130'], 'Enter a carbs share from 0 to 100%.'],
+    ['targets.pf', ['', '130'], 'Enter a fat share from 0 to 100%.'],
+  ];
+  const before = app.json('[S.targets, S.profile]');
+  for (const [set, typed, says] of cases) {
+    const [part, key] = set.split('.');
+    for (const value of typed) {
+      app.run(`document.querySelector('#toast').innerHTML = ''`);
+      const field = typeIn(app, set, value);
+      assert.equal(field.value, app.run(`S.${part}.${key}`), `${set} "${value}" is put back`);
+      assert.ok(text(app, '#toast').includes(says), `${set} "${value}": ${text(app, '#toast')}`);
+      assert.deepEqual(app.json('[S.targets, S.profile]'), before, `${set} "${value}"`);
+    }
+  }
+});
+
+test('a number at the edge of its range, or with a thousands comma, is saved', async () => {
+  const app = await openTargets({});
+  for (const [set, value, want] of [['targets.kcal', '1,500', 1500], ['targets.c', '0', 0], ['profile.heightCm', '100', 100], ['profile.age', '100', 100]]) {
+    typeIn(app, set, value);
+    assert.equal(app.run(`S.${set}`), want, set);
+  }
 });
