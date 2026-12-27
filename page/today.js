@@ -7,7 +7,6 @@
    phone (apple/FuelCore/Sources/FuelCore/BodyScreen.swift) and this page only draws it: no score, usual or range is
    worked out here. Which readings show is a choice about this screen, so it stays out of the data. Only the iPhone app
    has readings, so the website has no Today */
-const BODY_ROWS='fuel.body.rows';
 const hasToday=()=>!!(window.fuelHealth&&window.fuelHealth.body);
 let bodyDays={}; // the answers by day, shown while a newer one is on its way
 const bodyKey=()=>ui.bodyDay||today(); // ui.bodyDay is null on today, so that midnight moves it on
@@ -297,15 +296,6 @@ function myDay(k,b,workout){ // sleep and each workout in time order, then today
   if(planned)rows.push(row('lift','whiteg',workout.name,workout.started?`${workout.did} of ${plural(workout.sets,'set')} done`:`Planned, ${plural(workout.sets,'set')}`,'<span class="chip">Not done yet</span>',' todo',workout.open));
   return rows.length?`<div class="tday"><h2>My day</h2><div class="card" id="myday">${rows.join('')}</div></div>`:'';
 }
-/* the readings a cell can show: name, icon, unit */
-const NUMS={hrv:['Heart rate variability','hrv','ms'],resting:['Resting heart rate','rhr','bpm'],breathing:['Breathing rate','breath','a minute'],
-  steps:['Steps','steps','steps'],onTime:['Sleep on time','ontime','%'],burn:['Burn','burn','kcal'],wrist:['Wrist temperature','temp','°C'],
-  vo2max:['VO2 max','vo2','ml/kg/min'],weight:['Weight','weight',''],asleep:['Hours of sleep','sleep','h']};
-const NUMS_FIRST=['hrv','resting','breathing','onTime','steps','burn'];
-function bodyRows(){
-  try{const list=JSON.parse(localStorage.getItem(BODY_ROWS));if(Array.isArray(list))return [...new Set(list)].filter(id=>Object.hasOwn(NUMS,id))}catch(e){}
-  return [...NUMS_FIRST];
-}
 const arrow=up=>`<svg aria-hidden="true" viewBox="0 0 12 10"><path d="${up?'M1 9L6 1l5 8z':'M1 1l5 8 5-8z'}"/></svg>`;
 /* a reading as its tile and its page write it. value is null with no reading */
 function reading(n,now){
@@ -348,10 +338,6 @@ function editNumbers(){ // chosen rows first, in their order, then the rest
     return `<div class="numedit"><button class="btn round tick${chosen?' on':''}" data-a="bodyRow" data-id="${id}" aria-pressed="${chosen}" aria-label="Show ${name}">✓</button><span class="nm">${name}</span>${move(-1,'↑','up')}${move(1,'↓','down')}</div>`};
   sheet('Health today',`<p class="note" style="margin-bottom:8px">Ticked readings show on Today, in this order.</p>${on.map(row).join('')}${Object.keys(NUMS).filter(id=>!on.includes(id)).map(id=>row(id,-1)).join('')}
     <button class="btn pri full" style="margin-top:16px" data-a="close">Done</button>`,'Today',true);
-}
-function setBodyRows(list){
-  try{localStorage.setItem(BODY_ROWS,JSON.stringify(list))}catch(e){return toast('That could not be saved. Try again.')}
-  render();const at=$('#sheet .shb'),top=at&&at.scrollTop;editNumbers();if(top)$('#sheet .shb').scrollTop=top;
 }
 const chevron=d=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d<0?'M15 5l-7 7 7 7':'M9 5l7 7-7 7'}"/></svg>`;
 /* the week view. ATP opened is behind Tor */
@@ -612,6 +598,22 @@ Object.assign(A,{
   bodyWeekClose(){ui.span=null;if(ui.ready){render();window.scrollTo(0,ui.spanAt||0)}else backToToday();askBody()},
   bodySpan(d){if(!Object.hasOwn(SPANS,d.s))return;ui.span=d.s;render();askBodyWeek()},
   bodyWeekAsk(){delete bodyWeeks[ui.span];render();askBodyWeek()},
+/* ---------- the chosen readings ---------- */
+/* which readings Today can show and shows, and in what order. The choice is stored on the phone */
   bodyRow(d){const on=bodyRows();setBodyRows(on.includes(d.id)?on.filter(x=>x!==d.id):[...on,d.id])},
   bodyMove(d){const on=bodyRows(),i=on.indexOf(d.id),j=i+ +d.n;if(i<0||j<0||j>=on.length)return;[on[i],on[j]]=[on[j],on[i]];setBodyRows(on)},
 });
+const BODY_ROWS='fuel.body.rows';
+/* the readings a cell can show: name, icon, unit */
+const NUMS={hrv:['Heart rate variability','hrv','ms'],resting:['Resting heart rate','rhr','bpm'],breathing:['Breathing rate','breath','a minute'],
+  steps:['Steps','steps','steps'],onTime:['Sleep on time','ontime','%'],burn:['Burn','burn','kcal'],wrist:['Wrist temperature','temp','°C'],
+  vo2max:['VO2 max','vo2','ml/kg/min'],weight:['Weight','weight',''],asleep:['Hours of sleep','sleep','h']};
+const NUMS_FIRST=['hrv','resting','breathing','onTime','steps','burn'];
+function bodyRows(){
+  try{const list=JSON.parse(localStorage.getItem(BODY_ROWS));if(Array.isArray(list))return [...new Set(list)].filter(id=>Object.hasOwn(NUMS,id))}catch(e){}
+  return [...NUMS_FIRST];
+}
+function setBodyRows(list){
+  try{localStorage.setItem(BODY_ROWS,JSON.stringify(list))}catch(e){return toast('That could not be saved. Try again.')}
+  render();const at=$('#sheet .shb'),top=at&&at.scrollTop;editNumbers();if(top)$('#sheet .shb').scrollTop=top;
+}
