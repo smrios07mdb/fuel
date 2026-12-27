@@ -25,8 +25,13 @@ const r0=n=>Math.round(n), r1=n=>Math.round(n*10)/10;
 const fmt=n=>r0(n).toLocaleString('en-US');
 const mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const niceDate=k=>parseD(k).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
-const shortDate=k=>parseD(k).toLocaleDateString('en-US',{month:'short',day:'numeric'});
+/* a date more than 11 months before today is written with its year: without it, two years' same day read alike */
+const oldDay=k=>{const t=parseD(today()),y=t.getFullYear(),m=t.getMonth()-11,end=new Date(y,m+1,0).getDate();return k<ymd(new Date(y,m,Math.min(t.getDate(),end)))};
+const written=(k,as)=>parseD(k).toLocaleDateString('en-US',oldDay(k)?{...as,year:'numeric'}:as);
+const niceDate=k=>written(k,{weekday:'short',month:'short',day:'numeric'});
+const shortDate=k=>written(k,{month:'short',day:'numeric'});
+/* without the year, for where it has no room: a chart's ticks between its ends, and the large title on Today */
+const monthDay=k=>parseD(k).toLocaleDateString('en-US',{month:'short',day:'numeric'});
 const plural=(n,w)=>n+' '+w+(n===1?'':'s');
 const andList=a=>a.length>1?a.slice(0,-1).join(', ')+' and '+a[a.length-1]:a[0]||'';
 const cap=t=>t.charAt(0).toUpperCase()+t.slice(1);
