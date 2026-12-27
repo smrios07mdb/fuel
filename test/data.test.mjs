@@ -1292,6 +1292,24 @@ test('a finish that came back is dropped, and with a newer set the workout keeps
   assert.deepEqual(heldOf(app, phone, 'workout'), []);
 });
 
+test('a dropped finish that Health lacks leaves older times that cover a set ticked on the phone since', async () => {
+  const finish = entryOf('f1', '2030-01-01', '18:20', 'workout', { key: { block: 'made-up-a', cycle: 0, day: 0 }, start: tapTime('2030-01-01', '17:55'), end: tapTime('2030-01-01', '18:20') });
+  for (const [ticked, end] of [['18:30', '18:30'], ['23:00', '18:00']]) { // the second is another sitting
+    const phone = phoneInbox(), app = await watchWithProgram(phone);
+    setClock(app, '2030-01-01T18:01:00');
+    arrive(app, phone, setEntry('s1', '2030-01-01', '18:00'));
+    const file = app.run('madeBackup()');
+    setClock(app, '2030-01-01T18:25:00');
+    arrive(app, phone, finish);
+    await restore(app, file);
+    sendAgain(app, phone, [finish]);
+    setClock(app, `2030-01-01T${ticked}:00`);
+    app.run("ui.tr={b:'made-up-a',c:0,d:0};trToggle(0,1);save()");
+    app.run('dropWatch()');
+    assert.deepEqual(block(app, 'made-up-a').times['0|0'], { start: tapTime('2030-01-01', '18:00'), end: tapTime('2030-01-01', end) }, ticked);
+  }
+});
+
 test('what was erased does not come back, not after a restore that follows either', async () => {
   const { phone, app, file } = await evening();
   await eraseAll(app);

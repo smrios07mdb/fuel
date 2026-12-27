@@ -917,11 +917,16 @@ function putPiece([part,id,n,k],v){
   return inMaps(b,LATE_MAPS[n],k);
 }
 /* a workout with a set ticked since still needs times: the ones Apple Health has, else from its own ticks. As in tickSet,
-   new times for a workout the watch wrote would be a second one in Health, so the mark stays with the workout */
+   new times for a workout the watch wrote would be a second one in Health, so the mark stays with the workout. Older times
+   put back for one Health lacks take in the later ticks of the sitting, which did not move them while the finish stood */
 function keepTimes(id,k,t){
-  const b=blocks()[id],at=b.sets.filter(x=>x.done&&x.at&&trKey(x.cycle,x.day)===k).map(x=>x.at),wrote=!!(t&&t.health);
-  if(!b.times[k]&&at.length)b.times[k]=wrote?{start:t.start,end:t.end}:{start:Math.min(...at),end:Math.max(...at)};
-  if(b.times[k]&&wrote)b.times[k].health=true;
+  const b=blocks()[id],at=b.sets.filter(x=>x.done&&x.at&&trKey(x.cycle,x.day)===k).map(x=>x.at).sort((p,q)=>p-q),wrote=!!(t&&t.health);
+  if(!b.times[k]&&at.length)b.times[k]=wrote?{start:t.start,end:t.end}:{start:at[0],end:at[at.length-1]};
+  const now=b.times[k];
+  if(now&&wrote)now.health=true;
+  if(!now||now.health)return;
+  for(const a of at)if(a>now.end&&a-now.end<=SAME_WORKOUT)now.end=a;
+  for(const a of at.reverse())if(a<now.start&&now.start-a<=SAME_WORKOUT)now.start=a;
 }
 /* the last change first, and what depends on the sets after them. What was changed since, here or by a newer entry, stays */
 function dropLate(){
