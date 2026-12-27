@@ -417,6 +417,21 @@ private func falsePatterns(keep: Double, habits: Double, months: Int = 250, _ se
         #expect(reply.rows.map(\.value) == [570] && reply.rows.map(\.tone) == [nil])
     }
 
+    @Test func aWorkoutWithSetsIsMTORsWhoeverRecordedIt() {
+        var made = Made()
+        for day in -30 ... -1 { made.hours(day, usualHours(day).map { 60 + $0 / 5 }) }
+        var hours = usualHours(-1).map { 60 + $0 / 5 }
+        (hours[12], hours[13]) = (285, 285)
+        made.hours(0, hours)
+        made.change(0) {
+            $0.workouts = [
+                .init(name: "Traditional Strength Training", sets: 18, start: ms(0, 12.2), end: ms(0, 13.2))
+            ]
+        }
+        #expect(
+            made.reply("burn").rows.map(\.detail) == ["Your mTOR workout was in these hours. Your usual is 320."])
+    }
+
     @Test func anOrdinaryDayOfStepsHasNoRow() {
         var made = Made()
         for day in -30...0 { made.hours(day, usualHours(day)) }

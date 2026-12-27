@@ -361,7 +361,8 @@ public enum BodyMoved {
                 }
                 var names: [String] = []
                 for workout in during {
-                    let name = workout.fuel == true ? "Your mTOR workout" : workout.name
+                    // With sets ticked in mTOR it is done there, whoever recorded it: the page puts the program day in.
+                    let name = workout.fuel == true || workout.sets != nil ? "Your mTOR workout" : workout.name
                     if !names.contains(name) { names.append(name) }
                 }
                 let what =
