@@ -199,7 +199,7 @@ public struct HealthReads<Health: HealthRead.Health>: Sendable {
 extension HealthReads: BodyStore.Source {
     /// Brings the records on the phone up to date. It shows no permission sheet: `page` has asked for these too.
     /// Throws such as when the phone is locked in the middle of it: the next one goes on from the last month saved.
-    /// `recent` is called once the months today's scores need are in, before the older ones. `found` comes before
+    /// `recent` is called when older days are left, once the months today's scores need are in. `found` comes before
     /// that, when a read after an update has something to read.
     public func updateBody(
         in folder: URL, now: Date = .now, recent: @Sendable () async -> Void, found: @Sendable () async -> Void

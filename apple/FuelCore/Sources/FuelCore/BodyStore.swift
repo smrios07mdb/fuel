@@ -49,6 +49,9 @@ public struct BodyStore: Sendable {
         var stale: String?
         /// Which time zone's midnights the days are filed by.
         var zones: [DayZones.Change]?
+
+        /// Older months, or older days to try for a heart rate, are still to be read.
+        var olderLeft: Bool { older != nil || heartRetry.map { $0.from < $0.to } == true }
     }
 
     /// The records are of an earlier version, and no score can be worked out from them.
@@ -96,10 +99,12 @@ public struct BodyStore: Sendable {
 
     private init(records: URL) { folder = records }
 
-    /// Reads as far back as the data goes the first time, later from 7 days before the last read. A kind that gives
-    /// its first reading, such as one allowed later, is read from its start. The months today's scores need come first,
-    /// and `recent` is called once they are in. Older ones follow, newest first, so a month that cannot be read never
-    /// keeps the scores waiting. Each month is saved by itself, so a read that was cut off goes on where it stopped.
+    /// Reads as far back as the data goes the first time, later from before the last read: 7 days on the first read of
+    /// a day, so a reading that reaches Health late still comes in, and 2 days after that. A kind that gives its first
+    /// reading, such as one allowed later, is read from its start. The months today's scores need come first. Older ones
+    /// follow, newest first, so a month that cannot be read never keeps the scores waiting: `recent` is called before
+    /// them, and not when there is nothing older to read: the caller then refreshes at its end, also when a later round
+    /// is cut off (`BodyRuns`). Each month is saved by itself, so a read that was cut off goes on where it stopped.
     /// After an update that changed the records, those months are read into a folder of their own, and take the place
     /// of the old ones once all are in. `found` is called once in such a read, when Health has something to read and
     /// before the months are in. When Health gives nothing at all, such as with access taken away, nothing changes.
@@ -123,10 +128,10 @@ public struct BodyStore: Sendable {
         }
         // Also what an app stopped in the middle of the swap left.
         try next.remove()
-        await recent()
+        if state.olderLeft { await recent() }
         let zones = DayZones(calendar, kept: state.zones, until: state.until, now: now)
         // Before the older months: the days to try again are mostly recent ones.
-        if try await retryHeart(&state, from: source, zones) { await recent() }
+        if try await retryHeart(&state, from: source, zones), state.older != nil { await recent() }
         while let left = state.older {
             let start = max(left.from, zones.startOfMonth(left.to.addingTimeInterval(-1)))
             let stale = state.stale.map { name(start, zones) < $0 } ?? false
@@ -149,7 +154,10 @@ public struct BodyStore: Sendable {
         let done = try kept().done
         let zones = DayZones(calendar, kept: done?.zones, until: done.map { min($0.until, now) }, now: now)
         var found = Set(done?.found ?? [])
-        var starts = done.map { [zones.start(of: DayZones.add(-7, to: zones.key(min($0.until, now))))] } ?? []
+        let today = zones.key(now)
+        // By the last read that got to today: one that was cut off before it does not count as the day's first.
+        let back = done?.last.map { zones.key($0) == today } == true ? 2 : 7
+        var starts = done.map { [zones.start(of: DayZones.add(-back, to: zones.key(min($0.until, now))))] } ?? []
         var gives = false
         for kind in Kind.allCases {
             if let first = try await source.first(kind) {
@@ -164,7 +172,6 @@ public struct BodyStore: Sendable {
         // Nothing at all: what is kept stays as it is, and the next read that finds something starts from there.
         guard gives, let earliest = starts.min() else { return nil }
         let kinds = Kind.allCases.filter(found.contains)
-        let today = zones.key(now)
         let needed = zones.startOfMonth(zones.start(of: DayZones.add(-Self.recentDays, to: today)))
         var from = zones.startOfDay(min(earliest, now))
         var older = done?.older
@@ -173,7 +180,7 @@ public struct BodyStore: Sendable {
             from = needed
         }
         var retry = done?.heartRetry
-        if retry == nil { retry = try await daysToRetry(done, from: source, now: now, zones) }
+        if retry == nil { retry = try await daysToRetry(done, from: source, back: back, now: now, zones) }
         var state = Done(until: from, found: kinds, last: done?.last, older: older, heartRetry: retry, stale: done?.stale,
             zones: zones.changes)
         if kinds != done?.found || older?.from != done?.older?.from || older?.to != done?.older?.to
@@ -212,12 +219,12 @@ public struct BodyStore: Sendable {
 
     /// From the first heart rate up to where this read starts. None before the first read, or in days still to be
     /// read: those are read the new way anyway.
-    private func daysToRetry(_ done: Done?, from source: some Source, now: Date, _ zones: DayZones)
+    private func daysToRetry(_ done: Done?, from source: some Source, back: Int, now: Date, _ zones: DayZones)
         async throws -> Older
     {
         let today = zones.startOfDay(now)
         guard let done, let first = try await source.first(.heart) else { return Older(from: today, to: today) }
-        let to = zones.start(of: DayZones.add(-7, to: zones.key(min(done.until, now))))
+        let to = zones.start(of: DayZones.add(-back, to: zones.key(min(done.until, now))))
         let from = max(zones.startOfDay(first), done.older?.to ?? .distantPast)
         return Older(from: min(from, to), to: to)
     }

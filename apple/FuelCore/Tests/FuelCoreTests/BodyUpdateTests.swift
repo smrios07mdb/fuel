@@ -115,7 +115,7 @@ private actor Count {
         // The next read is an ordinary one.
         _ = await health.forget()
         try await update(health)
-        #expect(await health.forget().map(\.lowerBound) == [at("2030-06-13")])
+        #expect(await health.forget().map(\.lowerBound) == [at("2030-06-18")])
     }
 
     @Test(arguments: [4, 5, 6]) func aPhoneLockedInTheMiddleKeepsTheOldRecordsAndGoesOnThere(_ version: Int) async throws {
@@ -154,7 +154,7 @@ private actor Count {
         _ = await health.forget()
         await health.lock(after: .max)
         try await update(health)
-        #expect(await health.forget().prefix(2).map(\.lowerBound) == ["2030-06-13", "2029-12-01"].map { at($0) })
+        #expect(await health.forget().prefix(2).map(\.lowerBound) == ["2030-06-18", "2029-12-01"].map { at($0) })
         #expect(try steps() == Array(repeating: 5100, count: 366))
     }
 
