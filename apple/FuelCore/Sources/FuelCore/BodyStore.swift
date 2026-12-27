@@ -142,7 +142,8 @@ public struct BodyStore: Sendable {
     private func readRecent(
         from source: some Source, now: Date, _ calendar: Calendar, found announce: @Sendable () async -> Void = {}
     ) async throws -> Done? {
-        let done = try kept().done
+        var done = try kept().done
+        if let older = done?.older { done?.older = whole(older, calendar) }
         var found = Set(done?.found ?? [])
         var starts = done.map { [BodyDays.add(-7, to: min($0.until, now), calendar)] } ?? []
         var gives = false
@@ -187,6 +188,14 @@ public struct BodyStore: Sendable {
             from = days.upperBound
         }
         return state
+    }
+
+    /// The same days where the phone is now. After a flight the times kept are no longer midnight, and a day read in
+    /// part would be there twice, or cut short.
+    private func whole(_ older: Older, _ calendar: Calendar) -> Older {
+        let to = calendar.startOfDay(for: older.to)
+        return Older(
+            from: calendar.startOfDay(for: older.from), to: to == older.to ? to : BodyDays.add(1, to: to, calendar))
     }
 
     /// Puts the months read again in place of the old ones. Older months stay until they are read again too, if the

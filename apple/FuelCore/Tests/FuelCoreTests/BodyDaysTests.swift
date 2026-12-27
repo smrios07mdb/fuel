@@ -656,4 +656,29 @@ private actor Fake: BodyStore.Source {
         try await store.update(from: health, now: at("2030-02-20", 13), calendar: calendar)
         #expect(try store.days(from: "2030-01-25", through: "2030-01-25").map(\.steps) == [7000])
     }
+
+    /// The first read stops with older months to go, and goes on where midnight is at another time.
+    @Test(arguments: ["Europe/Madrid", "Pacific/Honolulu"])
+    func aFlightWhileOlderMonthsAreLeftGivesEachDayOnceAndWhole(_ zone: String) async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var read = BodyDays.Readings()
+        var hour = at("2029-10-01")
+        while hour < at("2030-06-20", 12) {
+            read.steps[hour] = 100
+            hour += 3600
+        }
+        let health = Fake(read)
+        await health.fail(after: 4)
+        await #expect(throws: CocoaError.self) {
+            try await store.update(from: health, now: at("2030-06-20", 12), calendar: calendar)
+        }
+        await health.fail(after: .max)
+        let there = HealthDays.calendar(TimeZone(identifier: zone)!)
+        try await store.update(from: health, now: at("2030-06-20", 13), calendar: there)
+        let days = try store.days(from: "2029-10-02", through: "2030-02-28")
+        #expect(days.count == 150 && Set(days.map(\.k)).count == 150)
+        // The day the clocks go back has 25 hours in Madrid.
+        #expect(days.filter { $0.steps != 2400 }.map(\.k) == (zone == "Europe/Madrid" ? ["2029-10-28"] : []))
+        #expect(try store.days(from: "2030-03-01", through: "2030-03-01").count == 1)
+    }
 }
