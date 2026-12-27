@@ -2,7 +2,7 @@
 // Shared helpers are in helpers.mjs. Run: node --test test/settings.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { flush, memoryStorage, memoryDb, openApp, fromPlus, logByPaste, text, replaceOff, replace, pickFile, importFile, todayTotals, rounded, LINES, LINES_TOTAL, fillUp, DAMAGED, settle, putSnap, damagedWithSnapshot, usedPhone, PROGRAM_A, PROGRAM_B, loadProgram, training, logSets, withTwoBlocks, eraseAll, block, phoneInbox, watchApp, writePhone, connected, openBody, words } from './helpers.mjs';
+import { flush, memoryStorage, memoryDb, openApp, fromPlus, logByPaste, text, replaceOff, replace, pickFile, importFile, todayTotals, rounded, LINES, LINES_TOTAL, fillUp, DAMAGED, settle, putSnap, damagedWithSnapshot, usedPhone, PROGRAM_A, PROGRAM_B, loadProgram, training, logSets, withTwoBlocks, eraseAll, setClock, block, phoneInbox, watchApp, arrive, tapTime, entryOf, setEntry, writePhone, connected, openBody, words } from './helpers.mjs';
 
 // Back up now, on Settings, Backup, and back to Foods.
 async function backUp(app) {
@@ -1282,4 +1282,63 @@ test('the gear counts what needs a look, and Settings lists it', async () => {
   await app.tap('goDay', { k: y });
   assert.equal(app.run('ui.tab'), 'foods');
   assert.equal(app.run('ui.date'), y);
+});
+
+// A workout the watch wrote to Apple Health, and a backup made after its first set. All made up.
+async function halfWayBackup(reached = true) {
+  const phone = writePhone(), watch = phoneInbox(), storage = memoryStorage(), app = await connected(phone, storage, watch);
+  storage.setItem('fuel.health.write', JSON.stringify({ from: '2030-01-01' }));
+  await loadProgram(app, PROGRAM_A);
+  const empty = app.run('madeBackup()');
+  setClock(app, '2030-01-01T18:01:00');
+  arrive(app, watch, setEntry('s1', '2030-01-01', '18:00'));
+  const half = app.run('madeBackup()');
+  setClock(app, '2030-01-01T18:31:00');
+  const rest = [setEntry('s2', '2030-01-01', '18:20', { set: 1 }), entryOf('k1', '2030-01-01', '18:30', 'workout',
+    { key: { block: 'made-up-a', cycle: 0, day: 0 }, start: tapTime('2030-01-01', '17:55'), end: tapTime('2030-01-01', '18:30'), health: true })];
+  if (reached) arrive(app, watch, ...rest);
+  const turns = async () => { for (let i = 0; i < 12; i++) await flush(); }; // the safety copy takes a few
+  const restore = async file => { app.run(`openFile(${JSON.stringify(file)})`); await turns(); await app.tap('repOk'); await turns(); };
+  const written = () => { app.run('writeHealth(true)'); return phone.writes.at(-1).records.filter(r => r.kind === 'workout'); };
+  return { app, watch, rest, empty, half, restore, written };
+}
+
+test('a restore keeps the mark that Apple Health has a workout, so it is not written twice', async () => {
+  const { app, half, restore, written } = await halfWayBackup();
+  await restore(half);
+  setClock(app, '2030-01-02T09:00:00');
+  assert.deepEqual(written(), []);
+});
+
+test('the mark is kept through a first restore that lacks the workout', async () => {
+  const { app, empty, half, restore, written } = await halfWayBackup();
+  await restore(empty);
+  await restore(half);
+  setClock(app, '2030-01-02T09:00:00');
+  assert.deepEqual(written(), []);
+});
+
+test('a workout whose finish first arrives after the restore is not written again once it is dropped', async () => {
+  for (const when of ['before the tap', 'after the tap']) {
+    const { app, watch, rest, half, restore, written } = await halfWayBackup(false);
+    await restore(half);
+    if (when === 'before the tap') arrive(app, watch, ...rest);
+    app.run('dropWatch()');
+    if (when === 'after the tap') arrive(app, watch, ...rest);
+    assert.equal(block(app, 'made-up-a').sets.length, 1, 'only the set of the backup');
+    setClock(app, '2030-01-02T09:00:00');
+    assert.deepEqual(written(), [], when);
+    await restore(half);
+    assert.deepEqual(written(), [], when + ', and the backup restored once more');
+  }
+});
+
+test('a restored workout that Apple Health does not have is still written', async () => {
+  const { app, half, restore, written } = await halfWayBackup();
+  const other = JSON.parse(half), b = other.training.blocks['made-up-a'], day = 864e5;
+  b.sets.forEach(x => { x.at += day; x.date = '2030-01-02'; });
+  b.times['0|0'].start += day; b.times['0|0'].end += day;
+  setClock(app, '2030-01-03T09:00:00');
+  await restore(JSON.stringify(other));
+  assert.equal(written().length, 1);
 });

@@ -28,6 +28,9 @@ public final class WatchSender {
     public func flush(now: Date = .now, check: ReadyCheck? = nil) {
         guard transport.ready else { return }
         let queued = transport.queued
+        // Once the phone has one, its hour is over: after a restore it goes again at once.
+        let waiting = Set(store.waiting.map(\.id))
+        sent = sent.filter { waiting.contains($0.key) }
         for entry in store.waiting where !queued.contains(entry.id) {
             if let last = sent[entry.id], now.timeIntervalSince(last) < Self.again { continue }
             guard let data = try? entry.data() else { continue }

@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { read, flush, memoryStorage, memoryDb, openApp, fromPlus, logByPaste, text, replace, pickFile, importFile, editEntry, todayTotals, rounded, LINES, LINES_TOTAL, fillUp, DAMAGED, settle, putSnap, damagedWithSnapshot, usedPhone, PROGRAM_A, loadProgram, setClock, onTrain, shown, under, onExercise, block, phoneInbox, watchApp, arrive, tapTime, entryOf, meal, KEY, setEntry, watchWithProgram, slotHolds, swapped, healthApp, answer, readHealthNow, writePhone, connected, bodyPhone, made, warmEntry, typeWarm, LB, warmPack, burnApp, range } from './helpers.mjs';
+import { read, flush, memoryStorage, memoryDb, openApp, fromPlus, logByPaste, text, replace, pickFile, importFile, editEntry, todayTotals, rounded, LINES, LINES_TOTAL, fillUp, DAMAGED, settle, putSnap, damagedWithSnapshot, usedPhone, PROGRAM_A, loadProgram, eraseAll, setClock, onTrain, shown, under, onExercise, block, phoneInbox, watchApp, arrive, tapTime, entryOf, meal, KEY, setEntry, watchWithProgram, slotHolds, swapped, healthApp, answer, readHealthNow, writePhone, connected, bodyPhone, made, warmEntry, typeWarm, LB, warmPack, burnApp, range } from './helpers.mjs';
 
 const meals = app => app.json('S.meals.map(m => m.name)');
 
@@ -895,6 +895,199 @@ test('an entry sent again after a backup is restored on another phone is not add
   assert.equal(mealsOn(other, '2030-01-01').length, 1);
   assert.deepEqual(other.json('S.weighed'), app.json('S.weighed'));
   assert.deepEqual(next.told.sort(), ['p1', 'p2']);
+});
+
+/* ---------- after a restore (docs/watch-sync.md, "After a restore") ---------- */
+// The watch still holds these, and the phone had them all. It sends again what the pack asks for, as WatchStore does.
+const sendAgain = (app, phone, entries) => {
+  app.run('sendPack()');
+  const { added, sendAgainFrom: from, dropBefore } = phone.lastPack();
+  const again = entries.filter(e => from !== undefined && e.at >= Math.max(from, dropBefore) && !added.includes(e.id));
+  for (const e of again) arrive(app, phone, e);
+  arrive(app, phone, ...again); // twice, as the system may
+  return again.map(e => e.id);
+};
+const restore = async (app, file) => { app.run(`openFile(${JSON.stringify(file)})`); await flush(); await replace(app); };
+const blockA = app => app.json("(({program,...logs})=>logs)(blocks()['made-up-a'])");
+// Set 1 and breakfast, a backup, then the rest of the evening.
+const BEFORE = [meal('m1', '2030-01-01', '08:00', 300), setEntry('s1', '2030-01-01', '18:00')];
+const AFTER = [
+  meal('m2', '2030-01-01', '12:00'), entryOf('w1', '2030-01-01', '12:05', 'weight', { kg: 81 }),
+  setEntry('s1b', '2030-01-01', '18:02', {}, 12, 8), setEntry('s2', '2030-01-01', '18:05', { set: 1 }), skipEntry('k1', '18:10', { slot: 1 }),
+  entryOf('f1', '2030-01-01', '18:30', 'workout', { key: { block: 'made-up-a', cycle: 0, day: 0 }, start: tapTime('2030-01-01', '17:55'), end: tapTime('2030-01-01', '18:30'), health: true }),
+];
+async function evening() {
+  const phone = phoneInbox(), app = await watchWithProgram(phone);
+  setClock(app, '2030-01-01T18:01:00');
+  arrive(app, phone, ...BEFORE);
+  const file = app.run('madeBackup()'), then = { block: blockA(app), meals: mealsOn(app, '2030-01-01') };
+  setClock(app, '2030-01-01T19:00:00');
+  arrive(app, phone, ...AFTER);
+  return { phone, app, file, then };
+}
+
+test('after a restore the watch’s entries come back once each, and nothing is doubled', async () => {
+  const { phone, app, file } = await evening();
+  const evening1 = { block: blockA(app), kcal: app.run("sum(entries('2030-01-01')).kcal"), weights: app.json('S.weights') };
+  assert.equal(phone.lastPack().sendAgainFrom, undefined, 'no restore, nothing to send again');
+  await restore(app, file);
+  assert.equal(mealsOn(app, '2030-01-01').length, 1);
+  assert.deepEqual(sendAgain(app, phone, [...BEFORE, ...AFTER]), AFTER.map(e => e.id));
+  assert.deepEqual(blockA(app), evening1.block);
+  assert.equal(app.run("sum(entries('2030-01-01')).kcal"), evening1.kcal);
+  assert.deepEqual(app.json('S.weights'), evening1.weights);
+  assert.deepEqual(sendAgain(app, phone, [...BEFORE, ...AFTER]), [], 'all confirmed');
+});
+
+test('an undo the backup lacks takes its meal out again, and an entry undone before the restore stays out', async () => {
+  const { phone, app, file } = await evening();
+  const undos = [entryOf('u1', '2030-01-01', '18:40', 'undo', { of: 'm1' }), entryOf('u2', '2030-01-01', '18:41', 'undo', { of: 'm2' })];
+  arrive(app, phone, ...undos);
+  await restore(app, file);
+  assert.equal(mealsOn(app, '2030-01-01').length, 1);
+  sendAgain(app, phone, [...BEFORE, ...AFTER, ...undos]);
+  assert.deepEqual(mealsOn(app, '2030-01-01'), []);
+});
+
+test('Drop those watch entries takes out what came back too, and leaves the backup and what was done since', async () => {
+  const { phone, app, file, then } = await evening();
+  await restore(app, file);
+  sendAgain(app, phone, [...BEFORE, ...AFTER]);
+  const since = meal('m3', '2030-01-01', '19:30', 150);
+  setClock(app, '2030-01-01T19:31:00');
+  arrive(app, phone, since);
+  app.run('dropWatch()');
+  // but for the mark that Apple Health has the workout, which the restore kept
+  then.block.times['0|0'].health = true;
+  assert.deepEqual(blockA(app), { ...then.block, saved: {}, skipFrom: {} }, 'set 1 has the numbers of the backup again');
+  assert.deepEqual(mealsOn(app, '2030-01-01').map(e => e.kcal), [300, 150]);
+  assert.deepEqual(app.json('S.weights'), {});
+  assert.equal(phone.lastPack().sendAgainFrom, undefined);
+  arrive(app, phone, ...AFTER);
+  assert.deepEqual(mealsOn(app, '2030-01-01').map(e => e.kcal), [300, 150], 'a late copy changes nothing');
+
+  // an older restore after that: what was dropped stays gone, and what was done since comes back
+  setClock(app, '2030-01-01T20:00:00');
+  await restore(app, file);
+  assert.deepEqual(sendAgain(app, phone, [...BEFORE, ...AFTER, since]), ['m3']);
+  assert.deepEqual(mealsOn(app, '2030-01-01').map(e => e.kcal), [300, 150]);
+});
+
+test('what was changed on the phone after an entry came back stays when the watch’s are dropped', async () => {
+  const { phone, app, file } = await evening();
+  await restore(app, file);
+  sendAgain(app, phone, [...BEFORE, ...AFTER]);
+  app.run(`{const x=blocks()['made-up-a'].sets.find(y=>y.set===1);x.weight=50;x.typed=Date.now();S.weights['2030-01-01']=79;save()}`);
+  app.run('dropWatch()');
+  assert.equal(sets(app).find(x => x.set === 1).weight, 50);
+  assert.equal(app.json('S.weights')['2030-01-01'], 79);
+  assert.equal(mealsOn(app, '2030-01-01').length, 1);
+});
+
+// Today, with Apple Health connected: a backup, then the watch's entries, the restore, and the entries again.
+async function dropPhone(...entries) {
+  const phone = writePhone(), watch = phoneInbox(), app = await connected(phone, memoryStorage(), watch);
+  await loadProgram(app, PROGRAM_A);
+  const file = app.run('madeBackup()'), t = app.run('today()'), at = (n, e) => ({ ...e, at: app.run('Date.now()') - n * 60000, day: t });
+  const list = entries.map((e, i) => at(30 - i, e));
+  arrive(app, watch, ...list);
+  const turns = async () => { for (let i = 0; i < 12; i++) await flush(); }; // the safety copy takes a few
+  app.run(`openFile(${JSON.stringify(file)})`); await turns(); await app.tap('repOk'); await turns();
+  arrive(app, watch, ...list);
+  assert.equal(app.json('S.late').length > 0, true);
+  return { phone, watch, app, t };
+}
+const slotA = app => app.run("trSlot(blocks()['made-up-a'],0,0,0).id");
+
+test('a weight typed on the phone after the watch’s came back is still written to Health when the watch’s are dropped', async () => {
+  const { phone, app, t } = await dropPhone(entryOf('w1', '2030-01-01', '07:00', 'weight', { kg: 81 }));
+  typeWeight(app, 176);
+  const typed = app.json('[S.weights,S.weightBy,S.weightTyped,S.weighed]');
+  app.run('dropWatch()');
+  assert.deepEqual(app.json('[S.weights,S.weightBy,S.weightTyped,S.weighed]'), typed);
+  assert.deepEqual(kgHeld(app, phone), [[t, app.json('S.weights')[t]]]);
+});
+
+test('a newer weight from the watch is still written to Health when the older ones are dropped, and with none the day is empty', async () => {
+  for (const newer of [true, false]) {
+    const { phone, watch, app, t } = await dropPhone(entryOf('w1', '2030-01-01', '07:00', 'weight', { kg: 81 }));
+    if (newer) arrive(app, watch, { ...entryOf('w2', t, '07:00', 'weight', { kg: 79 }), at: app.run('S.replacedAt') + 1 });
+    app.run('dropWatch()');
+    assert.deepEqual(kgHeld(app, phone), newer ? [[t, 79]] : []);
+    if (!newer) assert.deepEqual(app.json('[S.weights,S.weightTyped,S.weighed]'), [{}, {}, {}]);
+  }
+});
+
+test('a swap that came back stays while a later set of that exercise is in the slot, from the phone or the watch', async () => {
+  const back = swapped('s1');
+  for (const later of ['phone', 'watch', 'none']) {
+    const { watch, app, t } = await dropPhone(back);
+    assert.equal(slotA(app), 'alt:mop-twirl');
+    if (later === 'phone') app.run("ui.tr={b:'made-up-a',c:0,d:0};trToggle(0,1);save()");
+    if (later === 'watch') arrive(app, watch, { ...swapped('s2', 1), at: app.run('S.replacedAt') + 1, day: t });
+    app.run('dropWatch()');
+    assert.equal(slotA(app), later === 'none' ? 'wobble-press' : 'alt:mop-twirl', later);
+    assert.deepEqual(sets(app).filter(x => x.done).map(x => [x.set, x.exercise]), later === 'none' ? [] : [[1, 'alt:mop-twirl']], later);
+    const b = block(app, 'made-up-a');
+    assert.equal(!!b.times['0|0'], later !== 'none', 'a set that stays keeps the times of its workout');
+  }
+});
+
+test('an exercise skipped again on the phone stays skipped when the watch’s skip is dropped', async () => {
+  const { app } = await dropPhone(skipEntry('k1', '18:10'));
+  app.run("ui.tr={b:'made-up-a',c:0,d:0};A.trBack({s:0});A.trSkip({s:0})");
+  app.run('dropWatch()');
+  assert.equal(block(app, 'made-up-a').skips['0|0|0'], true);
+});
+
+test('a finish that came back is dropped, and with a newer set the workout keeps the times Health has', async () => {
+  const { phone, watch, app, t } = await dropPhone(setEntry('s1', '2030-01-01', '18:00'));
+  const at = app.run('S.replacedAt');
+  arrive(app, watch, { ...entryOf('f1', t, '18:00', 'workout', { key: { block: 'made-up-a', cycle: 0, day: 0 }, start: at - 36e5, end: at - 1000, health: true }), at: at - 1000 });
+  arrive(app, watch, { ...setEntry('s2', t, '18:00', { set: 1 }), at: at + 1 });
+  assert.equal(app.run("trSaved(blocks()['made-up-a'],0,0)"), true);
+  app.run('dropWatch()');
+  assert.equal(app.run("trSaved(blocks()['made-up-a'],0,0)"), false);
+  assert.deepEqual(block(app, 'made-up-a').times['0|0'], { start: at - 36e5, end: at - 1000, health: true });
+  app.run("for(const s of [0,1,2,3,4,5,6,7])blocks()['made-up-a'].skips['0|0|'+s]=true"); // done, so the phone would write it now
+  assert.deepEqual(heldOf(app, phone, 'workout'), []);
+});
+
+test('what was erased does not come back, not after a restore that follows either', async () => {
+  const { phone, app, file } = await evening();
+  await eraseAll(app);
+  await replace(app);
+  assert.deepEqual(sendAgain(app, phone, [...BEFORE, ...AFTER]), []);
+  const since = meal('m4', '2030-01-01', '19:10', 100);
+  setClock(app, '2030-01-01T19:20:00');
+  arrive(app, phone, since);
+  await restore(app, file);
+  assert.deepEqual(sendAgain(app, phone, [...BEFORE, ...AFTER, since]), ['m4'], 'only what was done after the erase');
+  assert.deepEqual(mealsOn(app, '2030-01-01').map(e => e.kcal), [300, 100]);
+});
+
+test('entries on their way again when all is erased stay out', async () => {
+  const { phone, app, file } = await evening();
+  await restore(app, file);
+  setClock(app, '2030-01-01T19:05:00');
+  await eraseAll(app);
+  await replace(app);
+  arrive(app, phone, ...AFTER);
+  assert.deepEqual(app.json('[S.log,S.weights]'), [{}, {}]);
+  assert.deepEqual(phone.inbox, []);
+});
+
+test('a backup from before the watch and training brings the food back, and leaves the phone’s training alone', async () => {
+  const { phone, app, file } = await evening();
+  const { synced, weighed, training, ...older } = JSON.parse(file);
+  older.log = {};
+  app.run(`{const b=blocks()['made-up-a'];delete b.skips['0|0|1'];delete b.skipFrom['0|0|1'];save()}`); // brought back on the phone
+  const block = blockA(app);
+  await restore(app, JSON.stringify(older));
+  assert.deepEqual(sendAgain(app, phone, [...BEFORE, ...AFTER]), ['m1', 'm2', 'w1']);
+  assert.deepEqual(blockA(app), block);
+  assert.deepEqual(mealsOn(app, '2030-01-01').map(e => e.kcal), [300, 400]);
+  assert.deepEqual(app.json('S.weights'), { '2030-01-01': 81 });
 });
 
 test('a watch set for another exercise swaps the slot, unless the phone ticked a later set there', async () => {
