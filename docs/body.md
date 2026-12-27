@@ -206,7 +206,7 @@ They are read after each Apple Health read of the page and by itself (see "When 
 - Until the swap, Today says "Updating your readings after the update. Keep mTOR open." and from when its scores are. There is nothing to tap. Scores of an earlier day are worded as that day's, with no advice for today. The watch and the widgets keep their last scores, with their day.
 - When Health gives nothing to read again but mTOR's own workouts, such as with access taken away, no read is under way. The old scores stay with their time, and the line is "No Health data found. Check Settings, Health, Data Access."
 - **With access taken away**, Health gives no error, and nothing but the workouts mTOR wrote itself. Those do not count as readings here. When it gives nothing else, the records stay as they are, and the next read that finds something starts a week before the last one that did. When one kind gives nothing any more, the last week loses it, and once it is back everything is read again from its first reading.
-- Days are those of the time zone the phone is in. After a flight, older days still to be read start and end at the new midnight, so none is read in part.
+- After a flight, older days still to be read keep the midnights of the zone they were filed by, not the new one, so none is read in part or twice.
 - A new kind of reading alone needs no new version. It is read from its first reading on, month by month, and the records in use stay in place. Those months are read whole: a night's blood oxygen, say, needs that night's sleep, so one kind cannot be added to a record by itself.
 - A workout keeps the effort Sergio gave it, else Apple's estimate, marked as one, else none. Whether apps can read the estimate is not confirmed on his phone.
 

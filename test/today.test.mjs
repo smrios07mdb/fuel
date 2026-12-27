@@ -205,6 +205,12 @@ test('docs/body.md judges a day that is still counting against the usual by the 
   assert.match(usual, /Until the day is over, .* by the same time of day/);
 });
 
+test('docs/body.md keeps the midnights of older days still to be read after a flight', () => {
+  const kept = bodySection('Where the readings are kept');
+  assert.doesNotMatch(kept, /new midnight/);
+  assert.match(kept, /After a flight, older days still to be read keep the midnights of the zone they were filed by/);
+});
+
 test('docs/body.md lists where the design leaves the phone and watch looks, and wins there', () => {
   const intro = bodyPage.split('\n## ')[0];
   assert.doesNotMatch(intro, /Nothing here changes/);
