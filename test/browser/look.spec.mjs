@@ -337,7 +337,7 @@ test.describe('offline', () => {
 
   test('the first open with no connection has the right fonts', async ({ page }) => {
     const root = new URL('../../', import.meta.url);
-    const types = { html: 'text/html', js: 'text/javascript', woff2: 'font/woff2', png: 'image/png' };
+    const types = { html: 'text/html', js: 'text/javascript', css: 'text/css', woff2: 'font/woff2', png: 'image/png' };
     const server = createServer((req, res) => {
       const path = new URL(req.url, 'http://localhost').pathname.slice(1) || 'index.html';
       if (path === 'blank') return res.writeHead(200, { 'content-type': 'text/html' }).end('<!doctype html>');

@@ -66,7 +66,7 @@ public struct TrainingLog: Sendable {
     }
 
     /// The program day whose sets were ticked on `day`: those ticked between `from` and `to` first, then the last
-    /// ticked. `trainedName` in `index.html` picks the same one, so a change is made in both.
+    /// ticked. `trainedName` in `page/today.js` picks the same one, so a change is made in both.
     func dayName(on day: String, from: Double?, to: Double?) -> String? {
         var best: (name: String, inside: Bool, at: Double)?
         for set in sets where set.day == day {

@@ -128,7 +128,7 @@ public enum Day {
         return calendar.startOfDay(for: tomorrow)
     }
 
-    /// The meal a food logged now belongs to: the same hours as `slotNow` in `index.html`.
+    /// The meal a food logged now belongs to: the same hours as `slotNow` in `page/foods.js`.
     public static func meal(_ date: Date, timeZone: TimeZone = .current) -> String {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone

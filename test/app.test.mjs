@@ -1,4 +1,4 @@
-// Runs the real script from index.html in Node, with a stand-in for the parts of the browser it touches.
+// Runs the real scripts of the page (index.html and page/) in Node, with a stand-in for the parts of the browser it touches.
 // No dependencies. Run: node --test test/app.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,12 +8,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
+import { onePage, scriptsOf } from './one-page.mjs';
 import * as atp from '../apple/why-atp.mjs';
 import { atpDays, bodyDay, bodyHalf, bodyMonth, bodyMoved, bodyReading, bodySleep, bodyWeek, bodyWorkout, emptyDay, habits, learningDay, liveRecord, nothingMoved, sleepDay } from './browser/made-up-body.mjs';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
-const html = read('index.html');
-const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+const html = onePage(read('index.html'), read); // the page with its styles and scripts in it
+const scripts = scriptsOf(read('index.html'), read).map(({ file, code }) => new vm.Script(code, { filename: file }));
 const markup = html.replace(/<script>[\s\S]*?<\/script>/g, '');
 const flush = () => new Promise(done => setImmediate(done));
 
@@ -104,7 +105,7 @@ function openApp(localStorage = memoryStorage(), indexedDB = undefined, fuelFile
     setTimeout: () => 0, clearTimeout() {}, // toasts and delayed snapshots are not under test
     setInterval: () => 0, // the midnight check is tested in the browser
   });
-  vm.runInContext(scripts[0][1], context, { filename: 'index.html <script>' });
+  for (const script of scripts) script.runInContext(context); // one by one, as in a browser
 
   app.context = context;
   app.run = code => vm.runInContext(code, context);
@@ -176,7 +177,6 @@ const LINES = [
 const LINES_TOTAL = { kcal: 690, p: 85.6, c: 28.7, f: 23 };
 
 test('the app starts on an empty phone and every tab renders', async () => {
-  assert.equal(scripts.length, 1, 'index.html should have one inline <script>');
   const app = openApp();
   assert.match(app.screen(), /kcal left/);
   await app.tap('tab', { t: 'foods' });
@@ -881,8 +881,8 @@ test('a backup from an older version, and one that names deleted foods, can stil
 });
 
 test('nothing of the old look is left, and no font comes from another site', () => {
-  for (const file of ['index.html', 'manifest.webmanifest', 'sw.js']) {
-    assert.doesNotMatch(read(file), /D6F25F|0B0C0A|10120A|214,\s*242,\s*95|Instrument|JetBrains|googleapis|gstatic/i, file);
+  for (const [file, text] of [['the page', html], ...['manifest.webmanifest', 'sw.js'].map(f => [f, read(f)])]) {
+    assert.doesNotMatch(text, /D6F25F|0B0C0A|10120A|214,\s*242,\s*95|Instrument|JetBrains|googleapis|gstatic/i, file);
   }
 });
 
@@ -979,9 +979,53 @@ test('every file the service worker caches for offline use exists', () => {
   assert.ok(shell, 'sw.js should declare SHELL');
   const files = [...shell[1].matchAll(/'([^']+)'/g)].map(m => m[1]).filter(f => f !== './');
   assert.ok(files.includes('index.html'));
+  for (const f of readdirSync(new URL('../page/', import.meta.url))) assert.ok(files.includes('page/' + f), `page/${f} is not in sw.js`);
   // one missing file makes the whole service worker install fail
   for (const f of files) assert.ok(existsSync(new URL('../' + f, import.meta.url)), `${f} is missing`);
   JSON.parse(read('manifest.webmanifest'));
+});
+
+test('a kept version is fetched whole and never renewed one file at a time', async () => {
+  const on = {}, kept = [], sent = [], served = 'kept';
+  const cache = { addAll: async list => { kept.push(...list); }, match: async req => (req.url.endsWith('/kept.js') ? served : undefined), put: async req => { kept.push(req); } };
+  vm.runInNewContext(read('sw.js'), {
+    self: { addEventListener: (type, fn) => { on[type] = fn; }, skipWaiting() {}, clients: { claim() {} } },
+    caches: { open: async () => cache, keys: async () => [] }, URL, location: { origin: 'https://made-up.example.test' },
+    Request: class { constructor(url, options) { Object.assign(this, { url, ...options }); } },
+    fetch: async req => { sent.push(req.url); return { ok: true, clone() {} }; },
+  });
+  let done;
+  on.install({ waitUntil: p => { done = p; } });
+  await done;
+  assert.ok(kept.length > 20 && kept.every(r => r.cache === 'reload'), 'the browser\u2019s own cache may hold a file of the version before');
+  const ask = async name => { let answer; on.fetch({ request: { method: 'GET', url: 'https://made-up.example.test/page/' + name }, respondWith: p => { answer = p; } }); return answer; };
+  assert.equal(await ask('kept.js'), served);
+  assert.deepEqual(sent, []);
+  await ask('new.js');
+  assert.deepEqual(sent, ['https://made-up.example.test/page/new.js']);
+});
+
+test('index.html loads every file in page/ once, data.js first and app.js last, and none is very long', () => {
+  const page = read('index.html');
+  const loaded = [...page.matchAll(/(?:href|src)="page\/([\w-]+\.(?:css|js))"/g)].map(m => m[1]);
+  assert.deepEqual([...loaded].sort(), readdirSync(new URL('../page/', import.meta.url)).sort());
+  assert.deepEqual([loaded.find(f => f.endsWith('.js')), loaded.at(-1)], ['data.js', 'app.js']);
+  for (const f of loaded) {
+    assert.ok(read('page/' + f).split('\n').length <= 1500, `page/${f} is over 1,500 lines`);
+    if (f.endsWith('.js')) assert.match(read('page/' + f), /^'use strict';\n/, `page/${f}`);
+  }
+  // Only the version is written in the page itself, where publishing fills it in.
+  assert.deepEqual([...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1].replace(/\/\*[\s\S]*?\*\//g, '').trim().split(/\n+/)),
+    [["'use strict';", "const BUILD={version:'',published:''};"]]);
+});
+
+test('no tap is defined in two files', () => {
+  const names = scriptsOf(read('index.html'), read).flatMap(({ code }) => {
+    const taps = code.split('\nObject.assign(A,{\n')[1];
+    return taps ? [...taps.split('\n});')[0].matchAll(/^  (?:async )?(\w+)\(.*\{/gm)].map(m => m[1]) : [];
+  });
+  assert.equal(names.length, openApp().run('Object.keys(A).length'));
+  assert.equal(new Set(names).size, names.length);
 });
 
 // Training: two made-up programs. Slot 1 of day 1 holds a different exercise in each.
@@ -2711,7 +2755,7 @@ test('the HRV face parts compare with usual only for a reading taken asleep, and
 
 test('docs/ARCHITECTURE.md names every stored key that a fresh install does not start with', () => {
   const fresh = openApp().run('Object.keys(seed())');
-  const later = new Set([...read('index.html').matchAll(/\bS\.([a-zA-Z]\w*)/g)].map(m => m[1]).filter(k => !fresh.includes(k)));
+  const later = new Set([...html.matchAll(/\bS\.([a-zA-Z]\w*)/g)].map(m => m[1]).filter(k => !fresh.includes(k)));
   assert.ok(later.has('training'));
   const said = read('docs/ARCHITECTURE.md').split('## Food data, as stored')[1].split('\n## ')[0];
   for (const key of later) assert.ok(said.includes('`' + key + '`'), key);
@@ -2993,7 +3037,7 @@ test('no text shown to the user names the score "Ready"', () => {
   const shown = [
     ...files.filter(f => f.endsWith('.swift')).flatMap(f => strings(f).map(text => [f, text])),
     ...[...files.filter(f => /\.(plist|strings|xcstrings)$/.test(f)), 'apple/project.yml'].map(f => [f, read(f)]),
-    ['index.html', html.replace(/\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->|(?<=^|[\s;{}),])\/\/.*$/gm, '')],
+    ['the page', html.replace(/\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->|(?<=^|[\s;{}),])\/\/.*$/gm, '')],
   ];
   assert.ok(shown.some(([file, text]) => file.endsWith('BodyScores.swift') && text === '"ATP"'), 'the strings are read');
   assert.deepEqual(shown.filter(([, text]) => bare.test(text))
@@ -3377,8 +3421,8 @@ test('the names that never change are the same in the code as in docs/watch-sync
   check('Live ATP records in the Mac script', 'apple/why-atp.mjs', /'Library\/Application Support\/Fuel\/([^']*)'/g, records);
 
   const [backup, program] = frozen('File formats');
-  check('Backup format', 'index.html', /BACKUP_FORMAT='([^']*)'/g, [backup]);
-  check('Program format', 'index.html', /p\.format==='([^']*)'/g, [program]);
+  check('Backup format', 'page/settings.js', /BACKUP_FORMAT='([^']*)'/g, [backup]);
+  check('Program format', 'page/settings.js', /p\.format==='([^']*)'/g, [program]);
 });
 
 /* ---------- the watch (docs/watch-sync.md) ---------- */

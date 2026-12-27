@@ -1,0 +1,950 @@
+'use strict';
+/* The saved data and what is worked out from it: constants, dates and numbers, load and save, day totals, targets, burn,
+   Apple Health, and what goes to and comes from the watch. Loaded first: every other file uses it. */
+
+/* ---------- helpers ---------- */
+/* the newest v of saved data this page knows. A change that an older page must not write over raises it. Raising it
+   is not enough: only seed() writes it, so a new phone. Loaded and restored data keeps its own v, which save() writes
+   back. Set v on that data before its first save, or a rolled back page takes it as its own and writes over it */
+const DATA_VERSION=1;
+const LS='fuel.v1', SLOTS=['Breakfast','Lunch','Dinner','Snacks'], KG_PER_LB=0.45359237, OZ=28.3495, KCAL_PER_KG=7700;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);
+const z2=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+z2(d.getMonth()+1)+'-'+z2(d.getDate());
+const parseD=k=>{const[a,b,c]=k.split('-').map(Number);return new Date(a,b-1,c)};
+const addDays=(k,n)=>{const d=parseD(k);d.setDate(d.getDate()+n);return ymd(d)};
+const dayDiff=(a,b)=>Math.round((parseD(b)-parseD(a))/864e5);
+const today=()=>ymd(new Date());
+/* one rule for every typed or pasted number: a comma before exactly three digits separates thousands (1,250),
+   unless the number starts with 0 (0,125). Any other single comma is a decimal comma (80,5). */
+const plainNum=s=>String(s??'').replace(/\d+(?:[.,]\d+)*/g,t=>t[0]==='0'?t:t.replace(/^\d+(?:,\d{3}(?!\d))+/,m=>m.replace(/,/g,'')));
+const num=v=>{const n=parseFloat(plainNum(v).replace(',','.'));return isFinite(n)?n:0};
+const r0=n=>Math.round(n), r1=n=>Math.round(n*10)/10;
+const fmt=n=>r0(n).toLocaleString('en-US');
+const mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const niceDate=k=>parseD(k).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
+const shortDate=k=>parseD(k).toLocaleDateString('en-US',{month:'short',day:'numeric'});
+const plural=(n,w)=>n+' '+w+(n===1?'':'s');
+const andList=a=>a.length>1?a.slice(0,-1).join(', ')+' and '+a[a.length-1]:a[0]||'';
+const cap=t=>t.charAt(0).toUpperCase()+t.slice(1);
+/* Today (docs/today-health.md). The score's name is written here and nowhere else in the page; FuelCore has its own in
+   BodyScores.name, and a test keeps the two the same */
+const SCORE='ATP'; // the data, the app's replies and the code still say ready
+const A={}; // what each tap does, by its data-a. Each file adds its own under "actions"
+
+/* ---------- state ---------- */
+function seed(){
+  const f=(name,kcal,p,c,f_,serving)=>({id:uid(),name,kcal,p,c,f:f_,serving:serving||null,src:'seed'});
+  const foods=[
+    f('Oats, rolled, dry',379,13.2,67.7,6.5),
+    f('Raspberries',52,1.2,11.9,0.7),
+    f('Mixed berries, frozen',50,0.8,12,0.4),
+    f('Chia seeds',486,16.5,42.1,30.7),
+    f('Almond milk, unsweetened',15,0.6,0.6,1.2),
+    f('Yogurt, plain, whole milk',61,3.5,4.7,3.3),
+    f('Protein powder, whey',400,80,8,6,{label:'scoop',g:30}),
+    f('Egg, whole',143,12.6,0.7,9.5,{label:'large egg',g:50}),
+    f('Bacon, cooked',468,34,1.7,35,{label:'strip',g:8}),
+    f('Chicken breast, cooked',165,31,0,3.6),
+    f('Ground beef 90/10, cooked',217,26.1,0,11.8),
+    f('Ground turkey 93/7, cooked',213,27.1,0,11.6),
+    f('Pasta, cooked',158,5.8,30.9,0.9),
+    f('Brown rice, cooked',123,2.7,25.6,1),
+    f('Arugula',25,2.6,3.7,0.7)
+  ];
+  const id=n=>foods.find(x=>x.name.startsWith(n)).id;
+  const meals=[
+    {id:uid(),name:'Oats bowl',items:[['Oats',50],['Raspberries',100],['Mixed berries',50],['Chia',20],['Almond milk',70],['Yogurt',60],['Protein powder',30]].map(([n,g])=>({foodId:id(n),g}))},
+    {id:uid(),name:'Eggs and bacon',items:[{foodId:id('Egg'),g:150},{foodId:id('Bacon'),g:16}]},
+    {id:uid(),name:'Chicken and rice',items:[{foodId:id('Chicken'),g:227},{foodId:id('Brown rice'),g:225}]},
+    {id:uid(),name:'Beef and pasta',items:[{foodId:id('Ground beef'),g:227},{foodId:id('Pasta'),g:225}]}
+  ];
+  return {v:DATA_VERSION,foods,meals,days:[],meta:{lastBackup:0,snooze:''},log:{},weights:{},weightBy:{},weightTyped:{},health:{},body:{},workouts:{},
+    targets:{kcal:2600,p:190,c:290,f:75,mode:'g',pp:30,pc:45,pf:25,goal:'custom',goalKg:0},
+    profile:{sex:'m',age:35,heightCm:178,activity:1.55},
+    settings:{unit:'lb',usdaKey:'',branded:false}};
+}
+let S,fresh=false,snapT=0;
+/* The iPhone app keeps the data in files on the phone, which the watch can be sent: there window.fuelFiles is set
+   (apple/Phone/bridge.js), with the same three calls as browser storage. A browser has none and uses its own storage.
+   The data and the notes about an unreadable copy of it go through here; small screen choices stay in localStorage */
+const store=()=>window.fuelFiles||localStorage;
+/* saved data that cannot be read is copied to its own name and never written over.
+   bad = {text, k: the name it is kept under, or null if storage refused the copy}, while the bar offers it */
+const BAD=LS+'.unreadable', BAD_OPEN=BAD+'.open', BAD_DAY=BAD+'.day', BAD_SINCE=BAD+'.since', BAD_OFFER=BAD+'.offer';
+let bad=null,badDay='',badSince='',barHtml=''; // the last and the first day unreadable data was found
+function markBadDays(){try{store().setItem(BAD_DAY,badDay);store().setItem(BAD_SINCE,badSince)}catch(e){}}
+function keepAside(text){
+  try{
+    let k=BAD,old;
+    for(let i=1;(old=store().getItem(k))!==null&&old!==text;i++)k=BAD+'.'+i; // an earlier kept copy stays too
+    if(old===null)store().setItem(k,text);
+    store().setItem(BAD_OPEN,k);
+    return k;
+  }catch(e){return null}
+}
+function closeBad(){bad=null;try{store().removeItem(BAD_OPEN)}catch(e){}showBar()} // the kept copy itself stays
+function readKept(out){ // every kept copy, oldest first. Throws at one that cannot be read
+  for(let k=BAD;store().getItem(k)!==null;k=BAD+'.'+out.length)out.push(k);return out;
+}
+function keptKeys(){const out=[];try{readKept(out)}catch(e){}return out} // as many as can be read
+/* in the app the data file can be there and fail to open. That is not an empty phone: nothing is shown or saved
+   until it opens. A browser with no storage still starts empty, and says that nothing is saved.
+   Data from a newer mTOR, such as after a roll back, is left alone the same way, here and in a browser */
+let unopened=false,newer=false;
+function load(){
+  let raw=null,open=null,j=null;
+  unopened=false;
+  try{raw=store().getItem(LS)}catch(e){unopened=!!window.fuelFiles}
+  try{j=JSON.parse(raw)}catch(e){}
+  newer=!!j&&j.v>DATA_VERSION;
+  if(newer)unopened=true;
+  document.body.classList.toggle('unopened',unopened);
+  if(unopened){S=seed();normalize(S);showBar();return} // S only so that the timers have something to look at
+  try{open=store().getItem(BAD_OPEN)}catch(e){}
+  if(j&&Array.isArray(j.foods))S=j;
+  else{
+    S=seed();
+    if(raw===null)fresh=true;
+    else{ // nothing is saved over it until there is a change
+      bad={text:raw,k:keepAside(raw)};
+      try{badSince=store().getItem(BAD_SINCE)||store().getItem(BAD_DAY)||''}catch(e){}
+      badDay=today();badSince=badSince||badDay;markBadDays();
+    }
+  }
+  try{badDay=badDay||store().getItem(BAD_DAY)||'';badSince=badSince||store().getItem(BAD_SINCE)||badDay}catch(e){}
+  try{if(!bad&&open){const text=store().getItem(open);if(text!==null)bad={text,k:open}}}catch(e){} // still unanswered from an earlier open. A copy that cannot be read is asked about next time
+  normalize(S);
+  if(fresh)save();
+  showBar();
+}
+function normalize(S){ // fill in what older or imported data does not have
+  const d=seed();
+  for(const k of ['targets','profile','settings','meta'])S[k]=Object.assign({},d[k],S[k]||{});
+  for(const k of ['log','weights','weightBy','weightTyped','health','body','workouts'])S[k]=S[k]||{};
+  S.meals=S.meals||[];S.days=S.days||[];
+  delete S.settings.loadLook; // the pick of the Load look, which is gone: known or not, it stops nothing
+  if(S.training)for(const[id,b]of Object.entries(S.training.blocks||(S.training.blocks={})))S.training.blocks[id]={...newLogs(),...b};
+  // a cut saved before cuts named their exercise is for the one in the slot now. With no such slot there is no telling, so it goes
+  for(const b of Object.values(blocks(S)))for(const k in b.cuts)if(!b.cutFor[k]){const slot=slotAt(b.program,k);if(slot)b.cutFor[k]=exIn(b,k,slot);else delete b.cuts[k]}
+  // a workout saved before `saved` was kept says so only in its times, which go when its sets change. An id that is not one stays out: a backup with it would not open
+  for(const b of Object.values(blocks(S)))for(const[k,t]of Object.entries(b.times))if(isId(t.from)&&!(b.saved||{})[k])(b.saved||(b.saved={}))[k]=t.from;
+  // sets brought in before they were marked. mTOR's own tick records its time, so only a tracker's set is ticked or dated without one
+  for(const b of Object.values(blocks(S)))for(const x of b.sets)if(x.at===undefined&&(x.done||x.date))x.brought=true;
+}
+function save(){
+  if(toast.undo){toast.undo=null;$('#toast').classList.remove('on')} // a newer change: an older undo would wipe it
+  try{
+    if(unopened)throw new Error('not opened'); // what is on screen is not the data
+    if(bad&&!bad.k&&!(bad.k=keepAside(bad.text)))throw new Error('no copy yet'); // never write over the only copy
+    store().setItem(LS,JSON.stringify(S));save.ok=true;
+  }catch(e){save.ok=false}
+  showBar();
+  queuePack();queueWrite();queueCopy();
+  if(ui.tab==='today'&&ui.card)askBody(); // a weigh-in logged from a page changes what it shows
+  clearTimeout(snapT);snapT=setTimeout(()=>snapshot().catch(()=>{}),1500);
+  return save.ok;
+}
+function showBar(){ // stays until a save works, or the unreadable data is dealt with
+  const part=(text,a,b)=>`<div><p>${text}</p><div class="btns">${btn(a,0,1)}${btn(b,0,1)}</div></div>`;
+  const h=(save.ok===false?part('Not saved. Your last change is only on this screen.',['Try again','data-a="retry"'],['Back up now','data-a="export"']):'')
+    +(!bad?'':bad.ask&&!bad.k?part('Do you have the file? mTOR could not keep a copy, so replacing the data cannot be undone.',['Yes, replace the data','data-a="badOk"'],['Save the unreadable file','data-a="saveBad"'])
+      :part('Your saved data could not be read. It has been kept.',['Restore a snapshot','data-a="snaps"'],['Save the unreadable file','data-a="saveBad"']));
+  if(h===barHtml)return; // unchanged buttons stay put, so a tap on one still lands
+  barHtml=h;$('#bar').innerHTML=h;document.body.classList.toggle('barred',!!h);
+}
+const done=(msg,undo)=>{if(save.ok!==false)toast(msg,undo)}; // "it worked" messages: never over a failed save
+const monday=k=>addDays(k,-((parseD(k).getDay()+6)%7));
+const ui={tab:'today',date:today(),now:today(),seg:'foods',fv:'today',meal:null,cf:false,q:'',range:90,week:monday(today()),gen:false};
+/* midnight. ui.now is the day the app last saw: a screen that was on it moves to the new one, and a past day chosen by hand stays.
+   A sheet open at that moment redraws its date (ui.redate), and what it then saves to the new day says so (ui.crossed). */
+function rollDay(){
+  const was=ui.now,now=today();
+  if(now===was)return;
+  ui.now=now;if(ui.date===was)ui.date=now;
+  // a workout's page is looked up in the day Today shows, so it closes when that day moves on
+  if(ui.card&&ui.card.id==='workout'&&!ui.bodyDay){ui.card=null;if(ui.tab==='today')window.scrollTo(0,0)}
+  queuePack(); // the pack's totals are for one day
+  if(document.body.classList.contains('sheet')){ui.crossed=true;if(ui.redate)ui.redate(was)}
+  if(ui.tab==='today'||ui.tab==='foods'&&ui.fv==='today')render(); // other screens redraw when opened: a redraw now could drop half-typed text
+  if(ui.tab==='today')askBodyTab();if(ui.tab==='progress')askProgress();
+}
+const savedMsg=(k,msg)=>ui.crossed&&k===today()?'Saved to '+niceDate(k):msg;
+
+/* ---------- domain ---------- */
+const food=id=>S.foods.find(f=>f.id===id);
+const day=k=>S.log[k]||(S.log[k]={entries:[],complete:false});
+const entries=k=>(S.log[k]&&S.log[k].entries)||[];
+const sum=es=>es.reduce((t,x)=>({kcal:t.kcal+x.kcal,p:t.p+x.p,c:t.c+x.c,f:t.f+x.f}),{kcal:0,p:0,c:0,f:0});
+const mkEntry=(f,g,slot,group)=>({id:uid(),slot,foodId:f.id,name:f.name,g,kcal:f.kcal*g/100,p:f.p*g/100,c:f.c*g/100,f:f.f*g/100,group:group||'',at:Date.now()}); // at: when it was logged, for the Body tab's last meal
+const cloneEntry=(e,slot)=>{const c={id:uid(),slot:slot||e.slot,foodId:e.foodId,name:e.name,g:e.g,kcal:e.kcal,p:e.p,c:e.c,f:e.f,group:e.group||'',at:Date.now()};if(e.amt)c.amt=e.amt;return c};
+const lastEntry=fid=>{const ks=Object.keys(S.log).sort().reverse();for(const k of ks){const es=entries(k);for(let i=es.length-1;i>=0;i--)if(es[i].foodId===fid)return es[i]}return null};
+const fromLast=(f,g,slot)=>{const l=f.src==='est'?lastEntry(f.id):null,e=mkEntry(f,g,slot);if(l&&l.g>0){const k=g/l.g;Object.assign(e,{kcal:l.kcal*k,p:l.p*k,c:l.c*k,f:l.f*k});if(l.amt&&Math.abs(g-l.g)<0.5)e.amt=l.amt}return e};
+const dayKcal=k=>sum(entries(k)).kcal;
+/* training days, when their own targets are on. Sergio's mark on a day wins. Without one, a ticked set makes it a
+   training day. Only calories and carbs differ: protein and fat stay, and carbs make up the rest, as in setKcal.
+   trainKcal is 0 until one is typed: a training day then has the same target as any other */
+const tickedOn=k=>Object.values(blocks()).some(b=>b.sets.concat(b.unfit||[]).some(x=>x.done&&x.date===k));
+const isTraining=k=>{const m=S.log[k]&&S.log[k].train;return m===undefined?tickedOn(k):m};
+const trainKcal=()=>S.targets.trainKcal||S.targets.kcal;
+const trainCarbs=()=>{const T=S.targets,k=trainKcal();return k===T.kcal?T.c:Math.max(0,r0((k-T.p*4-T.f*9)/4))};
+const targetsOn=k=>{const T=S.targets;return T.trainOn&&isTraining(k)?{...T,kcal:trainKcal(),c:trainCarbs()}:T}; // the targets of day k
+const trainSays=()=>S.targets.trainOn&&trainKcal()!==S.targets.kcal; // whether a line about the daily target names both
+/* week so far for the week holding k: complete days, open past days, today in progress */
+const isComplete=k=>!!(S.log[k]&&S.log[k].complete&&entries(k).length);
+const mealItems=m=>m.items.filter(i=>food(i.foodId));
+const mealSum=m=>sum(mealItems(m).map(i=>mkEntry(food(i.foodId),i.g)));
+/* what Apple Health may not replace on a day: 'deleted' here, or the time of a weight from the watch, if that is later
+   than Health's weigh-in. A day with no mark takes Health's */
+const weighedBy=(k,mark)=>{const by=S.weightBy||(S.weightBy={});if(mark)by[k]=mark;else delete by[k]};
+/* weightTyped marks the days whose weight was typed in mTOR, here or on the watch. Only those are written to
+   Apple Health: a weight from Health or pasted from the Shortcut is there already */
+const typedWeight=(k,typed)=>{const all=S.weightTyped||(S.weightTyped={});if(typed)all[k]=true;else delete all[k]};
+const healthTotal=k=>{const h=S.health[k];return h?(h.active||0)+(h.resting||0):0};
+const wUnit=()=>S.settings.unit==='lb'?'lb':'kg'; // written into HTML, so never the stored text
+const toDisp=kg=>wUnit()==='lb'?kg/KG_PER_LB:kg;
+const fromDisp=v=>wUnit()==='lb'?v*KG_PER_LB:v;
+function latestWeight(){const ks=Object.keys(S.weights).sort();return ks.length?{k:ks[ks.length-1],kg:S.weights[ks[ks.length-1]]}:null}
+/* body composition (RENPHO → Apple Health): fat % and lean mass per day; fat mass and lean fall back to weight that day */
+const bodyFat=k=>{const b=S.body[k];return b&&b.fat!=null?b.fat:null};
+const fatKg=k=>{const f=bodyFat(k),w=S.weights[k];return f!=null&&w!=null?w*f/100:null};
+const leanKg=k=>{const b=S.body[k];if(b&&b.lean!=null)return b.lean;const fk=fatKg(k);return fk!=null?S.weights[k]-fk:null};
+const bmi=kg=>S.profile.heightCm?kg/Math.pow(S.profile.heightCm/100,2):null;
+const hasBody=()=>Object.keys(S.body).some(k=>bodyFat(k)!=null||(S.body[k]||{}).lean!=null);
+function avgOf(fn,k,n){const v=[];for(let i=0;i<(n||7);i++){const x=fn(addDays(k,-i));if(x!=null)v.push(x)}return v.length?mean(v):null}
+function compSplit(days){ // fat and lean change over the window from least-squares slopes; needs 5 readings across 10 days
+  const end=today(),ks=[];for(let i=days-1;i>=0;i--)ks.push(addDays(end,-i));
+  const fp=ks.map((k,i)=>{const v=fatKg(k);return v!=null?[i,v]:null}).filter(Boolean),lp=ks.map((k,i)=>{const v=leanKg(k);return v!=null?[i,v]:null}).filter(Boolean);
+  const ok=a=>a.length>=5&&a[a.length-1][0]-a[0][0]>=10;
+  return {n:fp.length,fat:ok(fp)?slope(fp)*days:null,lean:ok(lp)?slope(lp)*days:null};
+}
+function formulaTdee(){
+  const w=latestWeight(),p=S.profile;if(!w||!p.heightCm||!p.age)return 0;
+  return (10*w.kg+6.25*p.heightCm-5*p.age+(p.sex==='f'?-161:5))*p.activity;
+}
+function slope(pts){ // least squares, returns y per x
+  const n=pts.length;if(n<2)return 0;const mx=mean(pts.map(p=>p[0])),my=mean(pts.map(p=>p[1]));
+  let a=0,b=0;for(const[x,y]of pts){a+=(x-mx)*(y-my);b+=(x-mx)*(x-mx)}return b?a/b:0;
+}
+const MIN_COMPLETE=10, WINDOW=28;
+/* the weight trend over the 28 days to `end`, in kg a day. null until 5 weigh-ins are spread over 10 days */
+function weightTrend(end){
+  const pts=[];for(let i=0;i<WINDOW;i++){const w=S.weights[addDays(end,i+1-WINDOW)];if(w!=null)pts.push([i,w])}
+  const span=pts.length?pts[pts.length-1][0]-pts[0][0]:0;
+  return {kgPerDay:pts.length>=5&&span>=10?slope(pts):null,weighIns:pts.length,span};
+}
+/* the hours Apple Health has from the watch, on a day it was worn too little to count for the daily burn. null on a day
+   that counts: one with enough hours, and one with none stored, such as a day typed or pasted here */
+const MIN_WATCH_HOURS=10, MIN_BURN_DAYS=4;
+const shortDay=k=>{const h=S.health[k];return h&&isNum(h.watchHours)&&h.watchHours<MIN_WATCH_HOURS?h.watchHours:null};
+/* the daily burn. way: how it was worked out, the first of these that can be.
+   watch: Health's average of the last 7 days, or of 14 with too few in 7, corrected once food and weight allow it
+   food: what was eaten less the weight trend. few: the 1 to 3 watch days there are. formula: height, age and weight */
+function tdee(){
+  const end=today(),days=[];for(let i=WINDOW-1;i>=0;i--)days.push(addDays(end,-i));
+  const counts=k=>healthTotal(k)>0&&shortDay(k)===null,fed=days.filter(isComplete);
+  const last7=days.slice(-7).filter(counts),over=last7.length<MIN_BURN_DAYS?14:7,used=over===7?last7:days.slice(-over).filter(counts);
+  const health=mean(used.map(healthTotal)),health7=mean(last7.map(healthTotal));
+  const complete=fed.filter(counts);
+  const {kgPerDay,weighIns,span}=weightTrend(end),eaten=ks=>mean(ks.map(k=>sum(entries(k)).kcal));
+  const intake=eaten(complete);
+  const healthC=mean(complete.map(healthTotal));
+  let factor=null,calibrated=false;
+  if(complete.length>=MIN_COMPLETE&&kgPerDay!==null&&healthC>0){
+    factor=clamp((intake-kgPerDay*KCAL_PER_KG)/healthC,0.7,1.3);calibrated=true;
+  }
+  const byFood=fed.length>=MIN_COMPLETE&&kgPerDay!==null?eaten(fed)-kgPerDay*KCAL_PER_KG:0;
+  const formula=formulaTdee();
+  const way=used.length>=MIN_BURN_DAYS?'watch':byFood>0?'food':used.length?'few':formula?'formula':'';
+  const best={watch:health*(calibrated?factor:1),food:byFood,few:health,formula,'':0}[way];
+  const source={watch:calibrated?'Calibrated':'Apple Health, uncalibrated',food:'Food and weight',few:'Apple Health, uncalibrated',formula:'Formula estimate','':''}[way];
+  return {way,health,healthDays:used.length,over,health7,fed:fed.length,ate:eaten(fed),complete:complete.length,weighIns,wSpan:span,kgPerDay,intake,factor,calibrated,formula,best,source};
+}
+function usage(slot){ // foods logged before: most frequent in this slot over 30 days first, then most recent
+  const from=addDays(today(),-30),cnt={},last={};
+  for(const k of Object.keys(S.log).sort())for(const e of entries(k)){if(!food(e.foodId))continue;last[e.foodId]=k;if(k>=from&&(!slot||e.slot===slot))cnt[e.foodId]=(cnt[e.foodId]||0)+1}
+  return Object.keys(last).map(food).sort((a,b)=>(cnt[b.id]||0)-(cnt[a.id]||0)||last[b.id].localeCompare(last[a.id])).slice(0,30);
+}
+function usualMeals(slot){ // saved meals logged in this slot in the last 30 days, most frequent first
+  const from=addDays(today(),-30),cnt={};
+  for(const k of Object.keys(S.log))if(k>=from){const seen=new Set(entries(k).filter(e=>e.slot===slot&&e.group).map(e=>e.group));for(const g of seen)cnt[g]=(cnt[g]||0)+1}
+  return S.meals.filter(m=>cnt[m.name]&&mealItems(m).length).sort((a,b)=>cnt[b.name]-cnt[a.name]).slice(0,3);
+}
+function lastSlot(slot,before){ // most recent earlier day with something logged in this slot
+  const ks=Object.keys(S.log).filter(k=>k<before).sort();
+  for(let i=ks.length-1;i>=0;i--){const es=entries(ks[i]).filter(e=>e.slot===slot);if(es.length)return {k:ks[i],kcal:sum(es).kcal,label:slotLabel(es)}}
+  return null;
+}
+/* a meal in a few words: saved meals by name, other foods by theirs */
+const slotLabel=es=>{const n=[...new Set(es.map(e=>e.group||e.name))];return n.slice(0,2).join(', ')+(n.length>2?' +'+(n.length-2):'')};
+/* what a meal usually is: the saved meal or food logged there on the most days of the last 30, and on 2 at least */
+function usualName(slot){
+  const from=addDays(today(),-30),cnt=new Map();
+  for(const k of Object.keys(S.log).filter(k=>k>=from).sort().reverse()) // newest first: a tie goes to the latest
+    for(const n of new Set(entries(k).filter(e=>e.slot===slot).map(e=>e.group||e.name)))cnt.set(n,(cnt.get(n)||0)+1);
+  const top=[...cnt].sort((a,b)=>b[1]-a[1])[0];
+  return top&&top[1]>1?top[0]:'';
+}
+/* the next meal to eat on day k: the first one not eaten or skipped from now on, else the first such one. null with none */
+function nextMeal(k){
+  const skip=(S.log[k]||{}).skip||[],open=BY_TIME.filter(s=>!skip.includes(s)&&!entries(k).some(e=>e.slot===s));
+  const from=k===today()?BY_TIME.indexOf(slotNow()):0;
+  return open.find(s=>BY_TIME.indexOf(s)>=from)||open[0]||null;
+}
+/* the meal that Fits what is left and the plus sheet add to today: the next one, never one whose time has passed.
+   After 22:00 that is Snacks, as on Today */
+function addSlot(){
+  const now=slotNow(),next=nextMeal(today());
+  return next&&new Date().getHours()<22&&BY_TIME.indexOf(next)>=BY_TIME.indexOf(now)?next:now;
+}
+function kcalByFood(days){const from=addDays(today(),-days+1),m={};for(const k of Object.keys(S.log))if(k>=from)for(const e of entries(k))m[e.foodId]=(m[e.foodId]||0)+e.kcal;return m}
+function genericFoods(){const m=kcalByFood(30);return S.foods.filter(isEst).sort((a,b)=>(m[b.id]||0)-(m[a.id]||0)||a.name.localeCompare(b.name))}
+function relog(f,nameOnly){ // push a corrected ingredient into past entries (usual days recompute when logged). nameOnly: their numbers stay as logged
+  let n=0;const fix=e=>{if(e.foodId!==f.id)return;e.name=f.name;n++;if(nameOnly)return;e.kcal=f.kcal*e.g/100;e.p=f.p*e.g/100;e.c=f.c*e.g/100;e.f=f.f*e.g/100;delete e.from};
+  for(const k of Object.keys(S.log))entries(k).forEach(fix);
+  return n;
+}
+/* backup */
+const DAY_MS=864e5;
+const backupAge=()=>S.meta.lastBackup?Math.floor((Date.now()-S.meta.lastBackup)/DAY_MS):null;
+function backupDue(){const a=backupAge(),has=Object.keys(S.log).some(k=>entries(k).length)||Object.keys(S.weights).length>0||Object.keys(blocks()).length>0;return has&&(a===null||a>=7)&&!cloudFresh()&&S.meta.snooze!==today()}
+function lastGrams(fid){const ks=Object.keys(S.log).sort().reverse();for(const k of ks){const es=entries(k);for(let i=es.length-1;i>=0;i--)if(es[i].foodId===fid)return es[i].g}return 0}
+function readHealth(text,day=today()){ // lines: yyyy-MM-dd active=N resting=N weight=N (any subset), or two bare numbers for yesterday. day: when the text arrived
+  const out=[],NUM='(\\d+(?:[.,]\\d+)?)';
+  for(const line of String(text).split(/\r?\n/)){
+    if(!line.trim()||line.includes('|'))continue;
+    const dm=line.match(/\d{4}-\d{2}-\d{2}/),k=dm?dm[0]:addDays(day,-1);
+    if(k>today())continue;
+    let rest=plainNum(line.replace(/\d{4}-\d{2}-\d{2}/,' '));const o={k}; // the date goes first: a comma after it is not a thousands comma
+    const wm=rest.match(new RegExp('weight\\s*[=:]?\\s*'+NUM+'\\s*(kg|kilograms?|lbs?|pounds?)?','i'));
+    const hasW=/weight/i.test(rest);
+    if(wm){
+      const v=num(wm[1]),u=(wm[2]||'').toLowerCase(),kg=u?(u[0]==='k'?v:v*KG_PER_LB):fromDisp(v);
+      if(kg>=25&&kg<=320)o.kg=Math.round(kg*1000)/1000;
+      rest=rest.replace(wm[0],' ');
+    }
+    rest=rest.replace(/weight\s*[=:]?/i,' ');
+    const fm=rest.match(new RegExp('(?:body\\s*)?fat(?:\\s*%|\\s*percentage)?\\s*[=:]?\\s*'+NUM+'\\s*%?','i'));
+    if(fm){let v=num(fm[1]);if(v>0&&v<1)v*=100;if(v>=2&&v<=70)o.fat=Math.round(v*10)/10;rest=rest.replace(fm[0],' ')}
+    const lm=rest.match(new RegExp('lean(?:\\s*(?:body\\s*)?mass)?\\s*[=:]?\\s*'+NUM+'\\s*(kg|kilograms?|lbs?|pounds?)?','i'));
+    if(lm){const v=num(lm[1]),u=(lm[2]||'').toLowerCase(),kg=u?(u[0]==='k'?v:v*KG_PER_LB):fromDisp(v);if(kg>=20&&kg<=200)o.lean=Math.round(kg*1000)/1000;rest=rest.replace(lm[0],' ')}
+    const hasB=/fat|lean/i.test(rest)||fm||lm;rest=rest.replace(/(?:body\s*)?fat\s*%?\s*[=:]?|lean(?:\s*(?:body\s*)?mass)?\s*[=:]?/gi,' ');
+    const a=rest.match(new RegExp('active\\s*[=:]?\\s*'+NUM,'i')),r=rest.match(new RegExp('resting\\s*[=:]?\\s*'+NUM,'i'));
+    let active=0,resting=0,only='';
+    if(a||r){active=a?num(a[1]):0;resting=r?num(r[1]):0;if(!a)only='resting';else if(!r)only='active'}
+    else if(!hasW&&!hasB&&!/active|resting/i.test(rest)&&!/\d,\d+,\d/.test(rest)){ // bare form: exactly two numbers and nothing else, so stray clipboard text is never read as burn. 1,250,1,890 could split two ways: refused
+      const m=rest.match(new RegExp('^[\\s,;:]*'+NUM+'[\\s,;/]+'+NUM+'[\\s,;]*$'));
+      if(m&&num(m[1])+num(m[2])>=500){active=num(m[1]);resting=num(m[2])}
+    }
+    if(active+resting>0&&active+resting<=20000){if(only!=='resting')o.active=r0(active);if(only!=='active')o.resting=r0(resting)}
+    if(o.kg!=null||o.active!=null||o.resting!=null||o.fat!=null||o.lean!=null)out.push(o);
+  }
+  return out;
+}
+/* a weight row with `at`, the time it was measured, is from an Apple Health read. One without was pasted here.
+   later: the caller saves. q counts days where only something not on screen changed, such as the hours the watch was worn */
+function applyHealth(rows,later){ // returns {n: burn days, w: weigh-ins, b: body readings, q}
+  let n=0,w=0,b=0,q=0;
+  for(const o of rows){
+    if(o.kg!=null){S.weights[o.k]=o.kg;markWeighed(o.k,o.at);weighedBy(o.k);typedWeight(o.k);w++}
+    else if(o.theirs){typedWeight(o.k);q++}
+    const burn=o.active!=null||o.resting!=null;
+    if(burn||o.watchHours!=null){
+      const h={...(S.health[o.k]||{active:0,resting:0})};if(!later)delete h.watchHours; // typed in by hand, so the day counts
+      S.health[o.k]={...h,active:o.active!=null?o.active:h.active||0,resting:o.resting!=null?o.resting:h.resting||0,...(o.watchHours!=null?{watchHours:o.watchHours}:{})};
+      if(burn)n++;else q++;
+    }
+    if(o.fat!=null||o.lean!=null){const x=S.body[o.k]={...(S.body[o.k]||{})};if(o.fat!=null)x.fat=o.fat;if(o.lean!=null)x.lean=o.lean;b++}
+  }
+  if(!later&&(n||w||b))save();return {n,w,b,q};
+}
+const parseHealth=(text,day)=>applyHealth(readHealth(text,day));
+const healthMsg=r=>'Imported '+[r.n?r.n+' day'+(r.n>1?'s':'')+' of burn':'',r.w?r.w+' weigh-in'+(r.w>1?'s':''):'',r.b?r.b+' body reading'+(r.b>1?'s':''):''].filter(Boolean).join(', ').replace(/, ([^,]*)$/,' and $1');
+
+/* Apple Health in the iPhone app (apple/Phone/Health): window.fuelHealth.read(since) asks for everything from the start
+   of that day, and the app answers later with fuelHealthRead. A browser has no fuelHealth and keeps the Shortcut.
+   'connected' is about this phone, so it stays out of the data. The time of the last read is in the data, with what the
+   first read changed. Data without them, such as a restored backup file, gets a first read again: a safety copy, then
+   every day since its first burn and at least the last 30, so the Shortcut's sums and Health's totals are never mixed */
+const HEALTH_ON='fuel.health',HEALTH_FIRST=30,HEALTH_BACK=7;
+const NO_HEALTH='No Health data found. Check Settings, Health, Data Access.',HEALTH_FAILED='Apple Health could not be read. Try again.';
+const NO_COPY='No safety copy could be made, so nothing was changed. Back up, then tap Read now.';
+const firstBurn=()=>Object.keys(S.health).filter(k=>healthTotal(k)>0).sort()[0];
+const inApp=()=>!!window.fuelHealth;
+const healthOn=()=>{try{return localStorage.getItem(HEALTH_ON)==='1'}catch(e){return false}};
+let healthBusy=null; // the read under way: {since, asked}. asked: a tap, which is owed an answer
+function askHealth(asked){
+  if(!inApp()||unopened||bad||!(asked||healthOn()))return;
+  if(healthBusy){healthBusy.asked=healthBusy.asked||!!asked;return}
+  const last=S.healthRead;
+  // the first read, and the one after a read that found nothing, such as before permission was given in Settings
+  const whole=!last||!last.first||last.none;
+  const month=addDays(today(),-HEALTH_FIRST),burn=firstBurn();
+  const since=whole?(burn&&burn<month?burn:month):addDays(ymd(new Date(last.at)),-HEALTH_BACK);
+  healthBusy={since,asked:!!asked};
+  try{window.fuelHealth.read(since)}catch(e){healthBusy=null;if(asked)toast(HEALTH_FAILED)}
+}
+/* what Health has that differs from what is here, rounded and bounded as a pasted line is. Burn is for finished days only.
+   A weight, with its body fat and lean mass, replaces one typed or pasted here. Not one deleted here, and not a
+   later one from the watch */
+function newHealth(days){
+  const t=today(),out=[],r3=n=>Math.round(n*1000)/1000;
+  for(const d of days){
+    if(!isDay(d.k)||d.k>t)continue;
+    const o={k:d.k},h=S.health[d.k]||{},b=S.body[d.k]||{},mark=(S.weightBy||{})[d.k];
+    const a=isNum(d.active)?r0(d.active):null,rest=isNum(d.resting)?r0(d.resting):null,burn=(a||0)+(rest||0);
+    if(d.k<t&&burn>0&&burn<=20000){
+      if(a!==null&&a!==h.active)o.active=a;if(rest!==null&&rest!==h.resting)o.resting=rest;
+      if(isNum(d.watchHours)&&d.watchHours!==h.watchHours)o.watchHours=d.watchHours;
+    }
+    if(isNum(d.at)&&d.kg>=25&&d.kg<=320&&mark!=='deleted'&&!(mark>d.at)){
+      if(r3(d.kg)!==S.weights[d.k]){o.kg=r3(d.kg);o.at=d.at}
+      else if((S.weightTyped||{})[d.k])o.theirs=true; // typed here and in Health too: it is not written a second time
+      const fat=Math.round(d.fat*10)/10;if(fat>=2&&fat<=70&&fat!==b.fat)o.fat=fat;
+      if(d.lean>=20&&d.lean<=200&&r3(d.lean)!==b.lean)o.lean=r3(d.lean);
+    }
+    if(Object.keys(o).length>1)out.push(o);
+  }
+  return out;
+}
+/* Health can change or delete a past day, so the days that were read are replaced. true when something differs */
+function setWorkouts(list,since){
+  const next={},text=o=>JSON.stringify(Object.keys(o).sort().map(k=>[k,o[k]]));
+  for(const[k,v]of Object.entries(S.workouts))if(k<since)next[k]=v;
+  for(const x of list)if(isDay(x.day)&&x.day>=since&&x.day<=today())
+    (next[x.day]||(next[x.day]=[])).push({name:String(x.name),min:r0(x.min),...(isNum(x.kcal)?{kcal:r0(x.kcal)}:{})});
+  if(text(next)===text(S.workouts))return false;
+  S.workouts=next;return true;
+}
+async function healthArrived(reply){
+  const was=healthBusy;if(!was||was.arrived)return;
+  was.arrived=true;
+  let r=null;try{r=JSON.parse(reply)}catch(e){}
+  const ok=r&&r.ok&&Array.isArray(r.days)&&Array.isArray(r.workouts);
+  const burnDays=ok?new Set(r.days.filter(d=>isNum(d.active)||isNum(d.resting)).map(d=>d.k)):new Set();
+  const first=!(S.healthRead&&S.healthRead.first)&&burnDays.size>0;
+  let copy=false,noCopy=false;
+  // a safety copy before the first read changes anything. Without one, only a backup made today will do
+  if(first&&hasData()&&!unopened&&!bad&&!rep){
+    try{await snapPut(snapRec('pre-'+Date.now(),'before Apple Health'));copy=true;prune().then(snapInfo,()=>{})}
+    catch(e){noCopy=!(Date.now()-S.meta.lastBackup<DAY_MS)}
+  }
+  healthBusy=null; // only now: nothing else may start a read while the copy is being made
+  if(unopened||bad||rep)return; // the data did not open or is about to be replaced: the next read brings it again
+  // a redraw only when there is something new on the screen: a return to the app should not move it
+  const redraw=changed=>{if(changed||was.asked||ui.tab==='settings')showAdded()};
+  if(!ok){if(was.asked)toast(HEALTH_FAILED);writeHealth(true);return redraw()}
+  try{localStorage.setItem(HEALTH_ON,'1')}catch(e){}
+  writeSet(); // writing starts with the day of connecting
+  if(noCopy){toast(NO_COPY);writeHealth(true);return redraw()}
+  const found=r.days.length+r.workouts.length,back=keep(),y=addDays(today(),-1),knew=noWatch(y);
+  const week=[7,6,5,4,3,2,1].map(n=>addDays(today(),-n)),before=week.map(healthTotal);
+  // nothing at all leaves what is here: permission may have been taken back
+  const workouts=found?setWorkouts(r.workouts,was.since):false;
+  const got=applyHealth(newHealth(r.days),true),values=got.n||got.w||got.b,changed=values||got.q||workouts;
+  let report=S.healthRead&&S.healthRead.first;
+  if(first)report={week:week.map((k,i)=>({k,before:before[i],after:healthTotal(k)})),copy,
+    kept:Object.keys(S.health).filter(k=>k>=was.since&&k<today()&&healthTotal(k)>0&&!burnDays.has(k)).length};
+  S.healthRead={at:Date.now(),...(found?{}:{none:true}),...(report?{first:report}:{})};
+  // the time alone is not worth a save: it would take the place of the previous file, and end a waiting Undo
+  if(changed||first)save();
+  if(first&&!document.body.classList.contains('sheet')&&!typing())showFirst(report);
+  else if(first&&was.asked)toast('Apple Health read. Settings, Apple Health shows the last 7 days.');
+  else if(was.asked){
+    if(values)done(healthMsg(got),back);
+    else if(workouts)done('Workouts updated',back);
+    else toast(found?'Nothing new in Apple Health':NO_HEALTH);
+  }
+  writeHealth(true); // after the read, so that a weight Health has is not written back first
+  redraw(changed||first||noWatch(y)!==knew);
+}
+/* what the first read did to the last 7 days, shown once as a sheet and kept on Settings, Apple Health */
+const firstSays=f=>{const n=f.week.filter(x=>x.before!==x.after).length;return n?`Apple Health changed the burn of ${n} of the last 7 days.`:'The burn of the last 7 days is the same as before.'};
+function firstTable(f){
+  const cell=n=>`<td>${n?fmt(n):'—'}</td>`;
+  return `<table class="counts"><thead><tr><td></td><th scope="col">Before, kcal</th><th scope="col">After, kcal</th></tr></thead><tbody>${f.week.map(x=>`<tr><th scope="row">${shortDate(x.k)}</th>${cell(x.before)}${cell(x.after)}</tr>`).join('')}</tbody></table>`
+    +(f.kept?`<p class="note">${plural(f.kept,'day')} had no total in Apple Health and ${f.kept===1?'keeps its':'keep their'} old number.</p>`:'')
+    +(f.copy?'<p class="note">The data from before is saved. It is on Backup, under Restore a snapshot.</p>':'');
+}
+function showFirst(f){sheet('Burn, before and after',`<div class="stack"><p class="ans">${firstSays(f)}</p>${firstTable(f)}<button class="btn pri full" data-a="close">Done</button></div>`,'Apple Health')}
+/* The app also reads the body readings by itself while mTOR is closed (apple/Phone/Health/BodyReads.swift), so the last
+   read is the later one of the page's and the app's. fuelHealth.last gives {at, reached, updating, nothing}: reached is the day that a
+   read of older days has gone back to, and updating is true while an update of the app has the readings read again. With nothing too, Health gave none, and no read is under way. On a locked phone it gives nothing, and what the page knows stands */
+function bodyRead(){try{return (window.fuelHealth.last&&window.fuelHealth.last())||{}}catch(e){return {}}}
+const UPDATING='Updating your readings after the update. Keep mTOR open.';
+const rereadLine=got=>got.nothing?NO_HEALTH:got.updating?UPDATING:''; // got: that, or a day of Today
+const lastRead=got=>Math.max(S.healthRead?S.healthRead.at:0,isNum(got.at)?got.at:0);
+function atWhen(at){
+  const k=ymd(new Date(at)),t=today();
+  return (k===t?'today':k===addDays(t,-1)?'yesterday':shortDate(k))+' at '+new Date(at).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+}
+function healthLine(){ // on Settings, Apple Health, once connected
+  const got=bodyRead(),at=lastRead(got);
+  if(healthBusy&&healthBusy.asked)return 'Reading Apple Health…';
+  if(got.updating)return rereadLine(got);
+  if(isDay(got.reached))return `mTOR is still reading older days, newest first. It has gone back to ${parseD(got.reached).toLocaleDateString('en-US',{month:'long',year:'numeric'})}. It goes on by itself, and is quicker while mTOR is open.`;
+  if(healthBusy&&!at)return 'Reading Apple Health…';
+  if(S.healthRead&&S.healthRead.none&&!got.at)return NO_HEALTH;
+  return at?`Last read ${atWhen(at)}. mTOR reads by itself every day.`:'Apple Health is connected, and not read yet.';
+}
+function healthTick(){ // the line follows a read that goes on while the page is open
+  if(document.hidden||!inApp()||!onHealthPage()||!healthOn())return;
+  const p=$('#leadp'),line=healthLine();if(p&&p.textContent!==line)p.textContent=line;
+}
+/* the Paste from Health button, which in the app reads Health itself */
+const healthBtn=(web='Paste from Health',short)=>inApp()?['Read now','data-a="healthRead"']:[web,'data-a="paste"',short];
+
+/* What mTOR writes to Apple Health (apple/Phone/Health). The page names every record Health should hold from the day
+   it was connected, and the app compares that with what it wrote: each is written once, an edit replaces it, and a
+   delete removes it, also one from an Undo. The app answers later with fuelHealthWritten. The switch and the first
+   day are about this phone, so they stay out of the data and no restore changes them */
+const HEALTH_WRITE='fuel.health.write';
+/* Sleep, Ready and Load for the last 30 days, as the app works them out (apple/FuelCore, docs/body.md). They are here
+   to tune the rules by, are only on the screen, and are never in the data */
+let scores=null; // {ok, days, usual}, newest day first
+function askScores(){
+  if(!inApp()||!healthOn()||!window.fuelHealth.scores)return;
+  try{window.fuelHealth.scores()}catch(e){scores={ok:false};if(onHealthPage())showAdded()}
+}
+const onHealthPage=()=>ui.tab==='settings'&&ui.sp==='health';
+function scoresArrived(reply){
+  let r=null;try{r=JSON.parse(reply)}catch(e){}
+  scores=r&&r.ok&&Array.isArray(r.days)?r:{ok:false};
+  if(onHealthPage())showAdded();
+}
+/* Apple's scores, typed on the watch (docs/body.md, "Apple's score beside ours"). The app keeps them and makes the file */
+let sharing=false;
+function appleHTML(){
+  if(!window.fuelHealth.apple)return '';
+  let a=null;try{a=window.fuelHealth.apple()}catch(e){}
+  const box=x=>`<div style="margin-top:24px" id="apple">${sech('Apple’s score','from your watch')}<div class="stack">${x}</div></div>`;
+  if(!a)return box('<p class="note">Your saved scores could not be read. Close mTOR and open it again.</p>');
+  if(!a.count)return box('<p class="note">None saved yet. On your watch, open Body and tap “What does Apple say?” at the foot.</p>');
+  const days=a.first===a.last?`on ${shortDate(a.first)}`:`from ${shortDate(a.first)} to ${shortDate(a.last)}`;
+  const reached=a.days<a.goal?`${a.days} of ${a.goal}`:`${a.days}, goal of ${a.goal} reached`;
+  const off=a.off==null?`None has a live ${SCORE} to compare with yet.`
+    :`${SCORE} is ${a.off.toFixed(1)} ${a.off===1?'point':'points'} from Apple’s on average, out of 10${a.compared<a.count?`, over the ${a.compared} with a live ${SCORE}`:''}.`;
+  return box(`<div class="card" id="applesays"><p style="margin:0"><b>${plural(a.count,'score')} saved</b>, ${days}. ${off}</p><p style="margin:8px 0 0">Days with a score: <b>${reached}</b></p><p style="margin:8px 0 0">Scores with two or more marks lowering: <b>${a.twoLowering}</b></p></div>
+    <button class="btn full" data-a="shareApple"${sharing?' disabled':''}>${sharing?'Making the file…':'Share scores and readings'}</button>
+    <p class="note">About ${a.goal} days of scores should settle how ${SCORE} should follow Apple’s. Scores with two marks lowering tell the most.</p>
+    <p class="note">The file is for that fit. It holds your sleep, heart, step and workout readings of those days and the 49 days before each, with your lifting times and age. It leaves this phone only when you share it.</p>`);
+}
+function appleShared(reply){ // the share sheet is open, or the file could not be made
+  sharing=false;
+  if(reply!=='true')toast('The file could not be made. Unlock the phone and try again.');
+  if(onHealthPage())showAdded();
+}
+const SCORE_ROWS=10;
+function scoresHTML(){
+  const head=sech(`Sleep, ${SCORE} and Load`,'last 30 days'),box=x=>`<div style="margin-top:24px" id="scores">${head}<div class="stack">${x}</div></div>`;
+  if(!scores)return box('<p class="note">Working out the scores…</p>');
+  const again=scores.ok?'':rereadLine(bodyRead());if(again)return box(`<p class="note">${again}</p>`);
+  if(!scores.ok)return box('<p class="note">The scores could not be worked out. Unlock the phone, then tap Try again.</p><button class="btn full" data-a="scoresAsk">Try again</button>');
+  const has=d=>d.sleep!=null||d.ready!=null||d.load!=null||d.learning||d.hrv!=null||d.resting!=null;
+  if(!scores.days.some(has))return box('<p class="note">No sleep or heart readings yet. The first read can take a few minutes.</p>');
+  const n1=x=>(+x).toFixed(1),pct=x=>x==null?'—':r0(x)+'%',load=x=>x==null?'—':n1(x);
+  const hm=s=>{const m=Math.round(s/60);return Math.floor(m/60)+':'+String(m%60).padStart(2,'0')};
+  const at=ms=>new Date(ms).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+  const body=d=>[d.hrv!=null?`Heart rate variability ${r0(d.hrv)} ms${d.hrvReadings?` from ${d.hrvReadings} readings`:''}`:d.hrvReadings&&`Heart rate variability has too few readings: ${d.hrvReadings}`,
+    d.hrvByDay!=null&&`${plural(d.hrvByDay,'variability reading')} by day`,
+    d.resting!=null&&`Resting ${r0(d.resting)} bpm${d.restingDaily?', Apple’s value for the day':''}`,
+    d.breathing!=null&&`Breathing ${n1(d.breathing)} a minute`,d.wrist!=null&&`Wrist ${n1(d.wrist)} °C`];
+  const bed=d=>d.asleep==null?[]:[d.needed!=null?`Asleep ${hm(d.asleep)} of ${hm(d.needed)} needed`:`Asleep ${hm(d.asleep)}`,
+    d.bed!=null&&`In bed ${at(d.bed)} to ${at(d.wake)}`,d.onTime!=null&&`On time ${r0(d.onTime)}%`];
+  const did=d=>(d.workouts||[]).map(w=>`${esc(w.name)}${w.load==null?', no Load':`, Load ${n1(w.load)}`}${w.effort!=null?`, effort ${r0(w.effort)}`:''}${w.sets?`, ${plural(w.sets,'hard set')}`:''}`);
+  const line=parts=>{const t=parts.filter(Boolean).join(' · ');return t?`<p>${t}</p>`:''};
+  const day=(name,d,ready)=>{const more=line(bed(d))+line(body(d))+line(did(d));
+    return `<tbody><tr><th scope="row">${name}</th><td>${pct(d.sleep)}</td><td>${ready}</td><td>${load(d.load)}</td></tr>${more?`<tr class="more"><td colspan="4">${more}</td></tr>`:''}</tbody>`};
+  const u=scores.usual||{},all=scores.days,open=(ui.all||{}).scores,list=open?all:all.slice(0,SCORE_ROWS);
+  const ready=d=>d.learning?'Learning your usual':pct(d.ready)+(d.band?`<small>${esc(d.band)}</small>`:'');
+  return box(`<p class="note">These are a first try, so do not train by them yet. Note the days that look wrong: the rules get tuned from those.</p>
+    <div class="card scorecard"><table class="counts scores"><thead><tr><th scope="col">Day</th><th scope="col">Sleep</th><th scope="col">${SCORE}</th><th scope="col">Load, 0 to ${LOAD_TOP}</th></tr></thead>
+    ${day('Usual',u,pct(u.ready))}${list.map(d=>day(d.k===today()?'Today so far':shortDate(d.k),d,ready(d))).join('')}</table></div>
+    ${all.length>SCORE_ROWS&&!open?`<button class="btn full" data-a="liftAll" data-k="scores">Show all ${all.length} days</button>`:''}
+    <details><summary>How the scores work</summary>
+    <p class="note">Usual is the mean of the 30 days before today. A dash means there was no reading.</p>
+    <p class="note">Sleep is hours asleep out of hours needed, how close bed and wake times are to usual, and time asleep out of time in bed.</p>
+    <p class="note">${SCORE} sets last night against about your last 21 nights, and recent ones count more. Heart rate variability counts most, then resting heart rate, Sleep and breathing.</p>
+    <p class="note">A night with too few heart rate variability readings has no ${SCORE}. An unusual wrist temperature or breathing rate shows as a warning, and does not change ${SCORE}.</p>
+    <p class="note">Variability readings by day are the ones since you woke. They count only in the ${SCORE} your watch works out through the day, and it needs 3 in 6 hours.</p>
+    <p class="note">Resting heart rate is the lowest steady one in your sleep. Without one, Apple’s value for the day stands in and says so.</p>
+    <p class="note">The Load to aim for comes from your usual Load and how much your days differ.</p>
+    <p class="note">Load adds up your heart rate through the day. An effort score counts only for a workout with no heart rate for most of it. Each minute of lifting adds to it, because heart rate undercounts lifting.</p>
+    <p class="note">Load runs from 0 to ${LOAD_TOP}, as Whoop’s strain does. It climbs fast on an easy day and slowly on a hard one.</p></details>`);
+}
+const SLOT_HOUR={Breakfast:8,Lunch:12,Snacks:15,Dinner:19}; // food is logged to a meal, not a time
+function writeSet(){ // {from, off}. null until Health is connected
+  let w=null;try{w=JSON.parse(localStorage.getItem(HEALTH_WRITE))}catch(e){}
+  if(isObj(w)&&isDay(w.from))return w;
+  if(!healthOn())return null;
+  w={from:today()};try{localStorage.setItem(HEALTH_WRITE,JSON.stringify(w))}catch(e){return null}
+  return w;
+}
+const atHour=(k,h)=>parseD(k).setHours(h,0,0,0);
+/* a workout on the phone is finished when it is done (trDone), or 4 hours after its last tick. One the watch
+   wrote to Health is left to the watch. No calories: mTOR does not know them */
+function doneWorkouts(from){
+  const out=[];
+  for(const[id,b]of Object.entries(blocks()))for(const[key,t]of Object.entries(b.times)){
+    const k=ymd(new Date(t.start));
+    if(t.health||k<from)continue;
+    const[c,d]=key.split('|').map(Number);
+    if(!b.sets.some(x=>x.done&&x.at&&x.cycle===c&&x.day===d))continue; // brought in from an old tracker, not ticked here
+    const cycle=b.program.cycles[c],plan=cycle&&b.program.plans[cycle.plan][d];
+    if(Date.now()-t.end<=SAME_WORKOUT&&!(plan&&trDone(b,c,d)))continue;
+    out.push({id:'workout.'+id+'.'+c+'.'+d,kind:'workout',day:k,at:t.start,name:plan?plan.name:'Workout',start:t.start,end:t.end});
+  }
+  return out;
+}
+function healthRecords(from){
+  const out=[],grams=n=>Math.max(0,n); // Health takes no number below zero
+  for(const k of Object.keys(S.log))if(k>=from)for(const e of entries(k))
+    out.push({id:e.id,kind:'food',day:k,slot:e.slot,at:atHour(k,SLOT_HOUR[e.slot]),name:e.name,kcal:grams(e.kcal),p:grams(e.p),c:grams(e.c),f:grams(e.f)});
+  for(const k of Object.keys(S.weightTyped))if(k>=from&&S.weights[k]!=null){
+    const at=((S.weighed||{})[k]||{}).at; // when it was weighed, unless it was typed for another day
+    out.push({id:'weight.'+k,kind:'weight',day:k,at:at&&ymd(new Date(at))===k?at:atHour(k,12),kg:S.weights[k]});
+  }
+  return out.concat(doneWorkouts(from));
+}
+let writeT=0,wrote='',refused=[];
+function queueWrite(){if(!window.fuelHealth)return;clearTimeout(writeT);writeT=setTimeout(writeHealth,1000)} // a burst of saves makes one write
+/* again: on open and after a read, also with nothing new, so that what failed is tried again and what Health
+   refuses is known. A failure here never touches the save in mTOR */
+function writeHealth(again){
+  clearTimeout(writeT);
+  if(!inApp()||unopened||bad||save.ok===false||healthBusy)return; // only what the file holds, and after a read has been taken in
+  try{
+    const w=writeSet();if(!w||w.off)return;
+    const what={since:w.from,records:healthRecords(w.from)},text=JSON.stringify(what);
+    if(again!==true&&text===wrote)return;
+    window.fuelHealth.write(what);wrote=text;
+  }catch(e){} // the next open tries again
+}
+function healthWritten(reply){
+  let r=null;try{r=JSON.parse(reply)}catch(e){}
+  if(!r||!Array.isArray(r.refused))return;
+  if(!r.ok)wrote='';
+  const next=r.refused.filter(isStr);
+  if(next.join()===refused.join())return;
+  refused=next;
+  if(ui.tab==='settings')showAdded();
+}
+function writeHTML(){ // on Settings, Apple Health, once connected
+  const w=writeSet();if(!w)return '';
+  return (!w.off&&refused.length?notice(`mTOR cannot write ${esc(andList(refused))}. Turn ${refused.length===1?'it':'them'} on in Settings, Health, Data Access.`,''):'')
+    +`<button class="switch" data-a="healthWrite" role="switch" aria-checked="${!w.off}"><span>Write to Apple Health</span><i aria-hidden="true"></i></button>`;
+}
+
+/* ---------- undo ---------- */
+/* undo: a copy of everything, taken before a change */
+function keep(){const was=JSON.stringify(S);return()=>{S=JSON.parse(was);normalize(S);save();
+  if(document.body.classList.contains('sheet')){if($('#plist'))drawPicker();else closeSheet()} // an open editor still holds the old data
+  render()}}
+function undoable(msg,change){const back=keep();change();save();render();done(msg,back)}
+
+/* ---------- the watch ---------- */
+/* docs/watch-sync.md is the contract. The watch sends entries, the iPhone app keeps them in an inbox file, and they are
+   added here. The pack the watch works from is made here too, so the training rules exist once. window.fuelWatch is set
+   by apple/Phone/bridge.js. A browser has none */
+const ENTRY_FORMAT='fuel-entry', PACK_FORMAT='fuel-pack', SYNC_VERSION=1;
+const ENTRY_VERSIONS={look:2,warmup:2}; // kinds with a newer version than 1, so that an older app keeps them until it is updated
+const SYNC_KEEP=60*DAY_MS; // an added id is kept this long: the watch stops sending at the first pack that has it
+const isDay=x=>isStr(x)&&/^\d{4}-\d{2}-\d{2}$/.test(x);
+const okSlotKey=k=>isObj(k)&&isKey(k.block)&&[k.cycle,k.day,k.slot].every(isIndex);
+const okSetKey=k=>okSlotKey(k)&&isIndex(k.set)&&isKey(k.exercise);
+const okAmount=x=>x==null||isAmount(x);
+const ENTRY_KINDS={
+  meal:e=>SLOTS.includes(e.slot)&&opt(e.group,isStr)&&some(e.items,i=>isObj(i)&&isId(i.foodId)&&isStr(i.name)&&isNum(i.g)&&okMacros(i)&&opt(i.amt,isStr)),
+  weight:e=>isPos(e.kg),
+  set:e=>okSetKey(e.key)&&okAmount(e.weight)&&okAmount(e.reps),
+  unset:e=>okSetKey(e.key),
+  skip:e=>okSlotKey(e.key),
+  undo:e=>isId(e.of),
+  workout:e=>isObj(e.key)&&isKey(e.key.block)&&[e.key.cycle,e.key.day].every(isIndex)&&isNum(e.start)&&isNum(e.end)&&opt(e.health,isBool),
+  warmup:e=>okSlotKey(e.key)&&isKey(e.key.exercise)&&isIndex(e.key.warmup)&&e.key.warmup<99&&isBool(e.done)&&okAmount(e.weight)&&okAmount(e.reps),
+  look:()=>true, // an older watch's pick of the Load look. Nothing in it is read
+};
+/* an inbox text as an entry. why, when it cannot be added by this version: 'newer' or 'bad' */
+function readEntry(text){
+  let e=null;try{e=JSON.parse(text)}catch(x){}
+  const version=isObj(e)&&hasKey(ENTRY_VERSIONS,e.kind)?ENTRY_VERSIONS[e.kind]:SYNC_VERSION;
+  if(isObj(e)&&e.format===ENTRY_FORMAT&&e.version>version)return {e,why:'newer'};
+  const ok=isObj(e)&&e.format===ENTRY_FORMAT&&e.version===version&&isId(e.id)&&isNum(e.at)&&isDay(e.day)
+    &&hasKey(ENTRY_KINDS,e.kind)&&ENTRY_KINDS[e.kind](e);
+  return {e:ok?e:null,why:ok?'':'bad'};
+}
+function markWeighed(k,at){if(window.fuelWatch)(S.weighed||(S.weighed={}))[k]={at:at||Date.now()}}
+const slotHas=(b,k,exercise)=>b.sets.some(x=>x.exercise===exercise&&trKey(x.cycle,x.day,x.slot)===k&&(x.done||x.weight!=null||x.reps!=null));
+function slotTo(b,k,planned,exercise){if(exercise===planned.exercise)delete b.swaps[k];else b.swaps[k]=exercise}
+/* the watch's set swaps the slot. swapFrom keeps what the phone held before, for takeBack. After one watch swap on
+   another, with nothing left of the first, that is still the one before both */
+function followSwap(b,k,planned,exercise){
+  const all=b.swapFrom||(b.swapFrom={}),now=exIn(b,k,planned),from=all[k];
+  const was=from&&from.to===now&&!slotHas(b,k,now)?from.was:now;
+  if(was===exercise)delete all[k];else all[k]={was,to:exercise};
+  slotTo(b,k,planned,exercise);
+}
+/* nothing is left of an exercise the watch swapped in: the slot gets back what it held. A swap on this phone forgets
+   swapFrom, so it stays */
+function swapBack(b,k){
+  const from=(b.swapFrom||{})[k],planned=from&&slotAt(b.program,k);
+  if(!planned||exIn(b,k,planned)!==from.to||slotHas(b,k,from.to))return;
+  slotTo(b,k,planned,from.was);delete b.swapFrom[k];
+}
+function addSetEntry(e){ // a set or an unset. The later of the two sides wins
+  const {block,cycle,day:d,slot,set,exercise}=e.key,b=blocks()[block],k=trKey(cycle,d,slot);
+  const planned=slotAt(b.program,k),fits=!!planned&&hasKey(b.program.exercises,exercise);
+  const list=fits?b.sets:b.unfit||(b.unfit=[]); // a slot the program no longer has: kept, as Bring in old data does
+  let x=list.find(y=>y.cycle===cycle&&y.day===d&&y.slot===slot&&y.set===set&&y.exercise===exercise);
+  if(x&&e.at<=Math.max(x.at||0,x.off||0,x.typed||0)){
+    // its unset arrived first: the numbers are still the ones typed for this set
+    if(x.early&&e.kind==='set'){x.weight=e.weight??null;x.reps=e.reps??null;x.wasFrom=e.id;delete x.early}
+    return;
+  }
+  const early=!x||x.early;
+  if(x)delete x.early;
+  if(!x)list.push(x={...(fits?{block,name:b.program.exercises[exercise].name}:{}),cycle,day:d,slot,set,exercise,weight:null,reps:null,done:false,date:null});
+  if(e.kind==='unset'){
+    const was=x.from||x.wasFrom; // kept: the watch's Don't save undoes that entry, and then the numbers go too
+    if(fits)untickSet(b,x,e.at);else{x.done=false;x.date=null;delete x.at;x.off=e.at}
+    if(was)x.wasFrom=was;
+    if(early)x.early=true; // no set yet: its numbers are still to come
+    return;
+  }
+  x.weight=e.weight??null;x.reps=e.reps??null;
+  if(fits){
+    tickSet(b,x,e.at,e.day);
+    // the slot takes the exercise that was lifted, such as after a swap on this phone, unless a later set was ticked here
+    const now=exIn(b,k,planned);
+    if(now!==exercise&&!b.sets.some(y=>y.done&&y.exercise===now&&y.cycle===cycle&&y.day===d&&y.slot===slot&&y.at>e.at)){
+      followSwap(b,k,planned,exercise);
+    }
+  }else{x.done=true;x.at=e.at;x.date=e.day;delete x.off;delete x.wasFrom}
+  x.from=e.id;
+}
+const ADD={
+  meal(e){day(e.day).entries.push(...e.items.map(i=>({id:uid(),slot:e.slot,foodId:i.foodId,name:i.name,g:i.g,kcal:i.kcal,p:i.p,c:i.c,f:i.f,group:e.group||'',...(i.amt?{amt:i.amt}:{}),at:e.at,from:e.id})))},
+  weight(e){
+    const all=S.weighed||(S.weighed={}),last=all[e.day],was=S.weights[e.day],wasBy=(S.weightBy||{})[e.day];
+    if(last&&last.at>=e.at)return; // a weight typed later stands
+    const wasTyped=(S.weightTyped||{})[e.day];
+    S.weights[e.day]=Math.round(e.kg*1000)/1000;
+    weighedBy(e.day,e.at);typedWeight(e.day,true);
+    all[e.day]={at:e.at,from:e.id,...(was===undefined?{}:{was}),...(wasBy?{wasBy}:{}),...(wasTyped?{wasTyped}:{})};
+  },
+  set:addSetEntry,
+  unset:addSetEntry,
+  warmup({id,at,key:k,...e}){ // the later of the two sides wins, for the tick and for each number it brings
+    const b=blocks()[k.block],w=trWarmSet(b,k.cycle,k.day,k.slot,k.exercise,k.warmup);
+    for(const f of Object.keys(WARM_AT))if(e[f]!=null&&!(at<=w[WARM_AT[f]]))warmPut(w,f,e[f],at,id);
+  },
+  look(){}, // the Load look is gone: nothing changes, and the id is recorded, so that it is confirmed and never waits
+  skip(e){
+    const b=blocks()[e.key.block],k=trKey(e.key.cycle,e.key.day,e.key.slot);
+    if(slotAt(b.program,k)&&!b.skips[k]){b.skips[k]=true;(b.skipFrom||(b.skipFrom={}))[k]=e.id}
+  },
+  workout(e){
+    const{cycle:c,day:d}=e.key,b=blocks()[e.key.block],k=trKey(c,d),t=b.times[k];
+    (b.saved||(b.saved={}))[k]=e.id;
+    // Train moves on from the day he saved with sets left, but not under a sheet or a field he is typing in
+    const v=ui.tr;
+    if(v&&v.b===e.key.block&&v.c===c&&v.d===d&&!sheetOpen()&&!typing()&&trSlots(b,c,d).some(q=>!q.skip&&q.done<q.need))ui.tr=ui.focus=ui.ex=ui.set=null;
+    if(!t)b.times[k]={start:e.start,end:e.end};
+    else if(e.start<=t.end+SAME_WORKOUT&&e.end>=t.start-SAME_WORKOUT){t.start=Math.min(t.start,e.start);t.end=Math.max(t.end,e.end)}
+    else return; // another time the same program day was done: its own times stay
+    b.times[k].from=e.id;
+    if(e.health)b.times[k].health=true; // the watch wrote it to Health, so the phone does not
+  },
+};
+function takeBack(of,at){ // an Undo on the watch of an entry already added. What was changed here since stays
+  for(const d of Object.values(S.log))if(d.entries)d.entries=d.entries.filter(x=>x.from!==of);
+  for(const[k,w]of Object.entries(S.weighed||{}))if(w.from===of){
+    if(w.was===undefined)delete S.weights[k];else S.weights[k]=w.was;
+    weighedBy(k,w.wasBy);typedWeight(k,w.wasTyped);
+    S.weighed[k]={at};
+  }
+  for(const b of Object.values(blocks())){
+    const gone=b.sets.filter(x=>x.from===of||x.wasFrom===of);
+    for(const x of gone){untickSet(b,x,at);x.weight=x.reps=null}
+    for(const x of gone)swapBack(b,trKey(x.cycle,x.day,x.slot));
+    for(const x of b.warmSets)for(const f of Object.keys(x.from||{}))if(x.from[f]===of)warmPut(x,f,f==='done'?false:null,at);
+    if(b.unfit){b.unfit=b.unfit.filter(x=>x.from!==of&&x.wasFrom!==of);if(!b.unfit.length)delete b.unfit}
+    for(const[k,id]of Object.entries(b.skipFrom||{}))if(id===of){delete b.skips[k];delete b.skipFrom[k]}
+    for(const t of Object.values(b.times))if(t.from===of){delete t.from;delete t.health}
+    for(const[k,id]of Object.entries(b.saved||{}))if(id===of)delete b.saved[k];
+  }
+}
+const BLOCK_KINDS=['set','unset','skip','workout','warmup']; // the kinds that name a training block
+/* every waiting entry, oldest tap first. done: the ids now in the data, added here, added before, or taken back on the
+   watch. held: the others, which stay in the inbox, each with why. Nothing is saved here */
+function addEntries(texts){
+  const got=texts.map(readEntry),held=got.filter(x=>x.why),done=[];
+  const list=got.filter(x=>!x.why).map(x=>x.e).sort((a,b)=>a.at-b.at);
+  const has=id=>hasKey(S.synced||{},id);
+  let changed=false;
+  const mark=id=>{if(!has(id)){(S.synced||(S.synced={}))[id]=Date.now();changed=true}};
+  // undo first: an entry not added yet is dropped with its undo, also one that has not arrived
+  for(const u of list.filter(e=>e.kind==='undo')){
+    if(u.at<(S.dropBefore||0)){mark(u.id);done.push(u.id);continue}
+    if(!has(u.id)){if(has(u.of))takeBack(u.of,u.at);mark(u.of);mark(u.id)}
+    done.push(u.id,u.of);
+  }
+  for(const e of list.filter(e=>e.kind!=='undo')){
+    if(!has(e.id)){
+      if(!(e.at<(S.dropBefore||0))){ // dropped on this phone: told as in, so the watch stops sending it
+        if(BLOCK_KINDS.includes(e.kind)&&!hasKey(blocks(),e.key.block)){held.push({e,why:'block'});continue}
+        ADD[e.kind](e);
+      }
+      mark(e.id);
+    }
+    done.push(e.id);
+  }
+  if(changed){
+    const old=Date.now()-SYNC_KEEP,now=new Set(done);
+    for(const[id,at]of Object.entries(S.synced))if(at<old&&!now.has(id))delete S.synced[id];
+  }
+  return {done:[...new Set(done)],held,changed};
+}
+let heldEntries=[],deferred=false,looking=false; // looking: for a snapshot to offer
+/* the app calls this when an entry arrives, and it runs on each open. The data is saved once, and only then are the ids
+   said to be in: the app drops them from its inbox and the watch is told */
+function addWaiting(){
+  const watch=window.fuelWatch;
+  // not into data that did not open, nor while a restore is on offer: it would take them out again. They stay in the inbox
+  if(!watch||unopened||bad||looking||ui.recover)return;
+  if(rep){deferred=true;return} // the data is about to be replaced by what was worked out before
+  let texts;try{texts=watch.waiting()}catch(e){return}
+  const r=addEntries(texts),shown=JSON.stringify(heldEntries);
+  heldEntries=r.held;
+  const saving=r.changed||r.done.length&&save.ok===false;
+  if(saving)save();
+  if(r.done.length&&save.ok!==false){
+    try{watch.added(r.done)}catch(e){} // still in the inbox: the next open finds them in the data and says so again
+    sendPack();
+  }
+  if(saving&&save.ok!==false)askOpenScores(); // Load counts the watch's sets, and the app reads them from the saved file
+  if(r.changed||JSON.stringify(heldEntries)!==shown)showAdded();
+}
+const typing=()=>{const a=document.activeElement;return !!a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)};
+function showAdded(){ // a redraw waits while something is being typed
+  if(typing())return void setTimeout(showAdded,1000);
+  render();
+}
+/* the pack: everything the watch needs to work alone. Loads and weights are kg, and unit says which to show */
+const packItem=e=>({foodId:e.foodId,name:e.name,g:e.g,kcal:e.kcal,p:e.p,c:e.c,f:e.f,...(e.amt?{amt:e.amt}:{})});
+function recentFoods(){ // the last foods logged on their own, newest first
+  const out=new Map();
+  for(const k of Object.keys(S.log).sort().reverse()){
+    for(const e of [...entries(k)].reverse())if(!e.group&&!out.has(e.foodId))out.set(e.foodId,e);
+    if(out.size>=8)break;
+  }
+  return [...out.values()].slice(0,8);
+}
+const packNote=id=>noteOf(id)?{myNote:noteOf(id)}:{}; // his own note. No field with none
+function packExercise(b,v,q){
+  const look=trLook(b,q,v),warm=trWarm(b,q,look,v),unit=b.program.unit,kg=n=>n==null?null:toKg(unit,n);
+  return {slot:q.s,exercise:q.id,name:q.ex.name,sets:q.need,reps:q.slot.reps,rest:restOf(b,q),step:kg(trStep(b,q)),
+    superset:q.slot.superset||'',skipped:q.skip,cue:q.ex.cue||'',note:q.slot.note||'',...packNote(q.id),
+    last:lastText(b,look.last),target:targetText(b,q,look.t),
+    lastSets:look.last?look.last.sets.map(x=>({weight:kg(x.load),reps:x.reps??null})):[],
+    rows:[...Array(q.rows).keys()].map(i=>({...trPlanSet(b,q,look,i),done:!!(q.logs[i]&&q.logs[i].done)})),
+    warmups:warm?warm.sets.map((x,i)=>({percent:x.percent,reps:x.own.reps==null?x.reps:String(r2(x.own.reps)),weight:x.own.weight??kg(x.load),done:warm.ticks[i]})):[]};
+}
+/* what the watch may swap a slot to: the swap sheet's choices, in its order, and first the programmed exercise when the
+   slot holds another. Each as the slot would be right after that swap, which drops its cuts and the
+   ticks from before warmSets. What warmSets has is each exercise's own, so a choice shows its own */
+function packSwaps(b,v,q){
+  const after={...b,cuts:{},warmTicks:{},warmCounts:{}},original=q.slot.exercise;
+  const choice=id=>{
+    const {exercise,name,rest,step,cue,last,target,lastSets,rows,warmups}=packExercise(after,v,trSlot(after,v.c,v.d,q.s,id));
+    return {exercise,name,rest,step,cue,last,target,lastSets,rows,warmups,...packNote(exercise)};
+  };
+  return [...(q.id!==original?[{...choice(original),original:true}]:[]),...trChoices(b,q.s,v).map(choice)];
+}
+function packSlot(b,v,q){ // the exercise in a slot, with its swaps, and the watch entry behind its skip
+  const swaps=packSwaps(b,v,q),k=trKey(v.c,v.d,q.s),from=(b.swapFrom||{})[k],by=(b.skipFrom||{})[k];
+  return {...packExercise(b,v,q),...(q.id!==q.slot.exercise?{swapped:true}:{}),...(from&&from.to===q.id?{before:from.was}:{}),...(q.skip&&by?{skipFrom:by}:{}),...(swaps.length?{swaps}:{})};
+}
+function packDay(b,v){
+  const plan=trDay(b,v.c,v.d),k=trKey(v.c,v.d),w=b.program.warmup||{},ticks=b.generalTicks[k]||[];
+  return {cycle:v.c,day:v.d,...(trSaved(b,v.c,v.d)?{saved:true}:{}),name:plan.name,cycleName:b.program.cycles[v.c].name||'',minutes:plan.minutes??null,
+    general:(w.general||[]).map((g,i)=>({text:g.text,amount:g.amount||'',optional:!!g.optional,done:!!ticks[i]})),
+    warmupRest:{between:(w.rest||{}).between??null,last:(w.rest||{}).last??null},
+    exercises:trSlots(b,v.c,v.d).map(q=>packSlot(b,v,q))};
+}
+function packProgram(){ // every day left in this cycle and the next
+  const id=S.training&&S.training.current,b=id&&blocks()[id];
+  if(!b)return null;
+  const next=trStart(b),k=today();
+  // a day trained today goes too when finished, so that a set taken back on the watch can show it again
+  const trained=x=>b.sets.some(y=>y.done&&y.date===k&&y.cycle===x.c&&y.day===x.d);
+  return {block:id,name:b.program.name,next:{cycle:next.c,day:next.d},
+    days:trDays(b).filter(x=>(x.c===next.c||x.c===next.c+1)&&trOpen(b,x)||trained(x)).map(x=>packDay(b,{b:id,...x}))};
+}
+function packWeight(){ // the newest. When the watch logged it, also what stands without it, for an Undo there
+  const w=latestWeight();
+  if(!w)return null;
+  const {from,was}=(S.weighed||{})[w.k]||{};
+  if(!from)return {day:w.k,kg:w.kg};
+  const earlier=Object.keys(S.weights).filter(k=>k<w.k).sort().pop();
+  const before=was!==undefined?{day:w.k,kg:was}:earlier?{day:earlier,kg:S.weights[earlier]}:null;
+  return {day:w.k,kg:w.kg,from,...(before?{before}:{})};
+}
+function mostLogged(){ // sorts by how often each was logged in the last 30 days: saved meals by name, foods on their own by id
+  const from=addDays(today(),-30),n=new Map(),seen=new Set();
+  for(const k of Object.keys(S.log))if(k>=from)for(const e of entries(k)){
+    const id=e.group?'meal '+e.group:'food '+e.foodId;
+    if(e.group){const once=k+' '+e.slot+' '+id;if(seen.has(once))continue;seen.add(once)} // a meal is one use, not one per food
+    n.set(id,(n.get(id)||0)+1);
+  }
+  return (list,id)=>list.sort((a,b)=>(n.get(id(b))||0)-(n.get(id(a))||0)); // a tie keeps the order it came in
+}
+function makePack(){
+  const k=today(),most=mostLogged(),T=S.targets,aim=(kcal,c)=>({kcal,p:T.p,c,f:T.f}),mark=(S.log[k]||{}).train;
+  const meals=S.meals.map(m=>({name:m.name,items:mealItems(m).filter(i=>i.g>0).map(i=>packItem(mkEntry(food(i.foodId),i.g)))})).filter(m=>m.items.length);
+  return {format:PACK_FORMAT,version:SYNC_VERSION,at:Date.now(),day:k,unit:wUnit(),
+    targets:{rest:aim(T.kcal,T.c),train:T.trainOn?aim(trainKcal(),trainCarbs()):aim(T.kcal,T.c)},
+    training:isTraining(k),...(mark===undefined?{}:{mark}),
+    eaten:sum(entries(k)),
+    saved:most(meals,m=>'meal '+m.name),recent:most(recentFoods(),e=>'food '+e.foodId).map(e=>({name:e.name,items:[packItem(e)]})),
+    weight:packWeight(),
+    program:packProgram(),
+    added:Object.keys(S.synced||{}),dropBefore:S.dropBefore||0};
+}
+/* each save is followed by one pack. A burst of saves, such as typing, makes one */
+let packT=0;
+function queuePack(){if(!window.fuelWatch)return;clearTimeout(packT);packT=setTimeout(sendPack,300)}
+function sendPack(){
+  clearTimeout(packT);
+  if(!window.fuelWatch||unopened||bad||save.ok===false)return; // only what the file holds
+  try{window.fuelWatch.pack(JSON.stringify(makePack()),healthOn())}catch(e){} // the data is saved either way. The next save tries again
+}
+/* on Backup: entries this phone cannot add yet, and after older data was brought back, dropping the watch's */
+const HELD_WHY={block:'For a training program this phone does not have. Load that program file to add what waits.',
+  newer:'Update mTOR on your iPhone to add what your newer watch app sent.',bad:'Could not be read. Kept as received.'};
+const ENTRY_WORDS={meal:'Meal',weight:'Weight',set:'Set',unset:'Set unchecked',skip:'Skipped exercise',undo:'Undo',workout:'Finished workout',look:'Load look',warmup:'Warm-up set'};
+function heldRow({e}){
+  const set=e&&e.kind==='set',what=set?[isStr(e.name)?e.name:'',e.weight==null?'':r2(toDisp(e.weight))+' '+wUnit(),e.reps==null?'':plural(e.reps,'rep')]:[];
+  return `<div class="row"><span class="nm">${esc(e&&hasKey(ENTRY_WORDS,e.kind)?ENTRY_WORDS[e.kind]:'Entry')}<small>${esc([e&&isDay(e.day)?shortDate(e.day):'No date',...what].filter(Boolean).join(' · '))}</small></span></div>`;
+}
+function watchSec(){
+  if(!window.fuelWatch)return '';
+  const replaced=S.replacedAt; // offered until used: the watch keeps what it could not send, however old
+  if(!heldEntries.length&&!replaced)return '';
+  const groups=Object.keys(HELD_WHY).map(why=>{
+    const list=heldEntries.filter(x=>x.why===why);if(!list.length)return '';
+    const key='held:'+why,more=moreRows(key,list.length,'entries');
+    return `<p class="note">${list.length} ${list.length===1?'entry':'entries'} not added. ${HELD_WHY[why]}</p><div class="card list">${more}${list.slice(more?-LIFT_ROWS:0).map(heldRow).join('')}</div>`
+      +(why==='block'?'<button class="btn full" data-a="loadProgram">Load program file</button><input type="file" id="progfile" accept="application/json,.json" style="display:none">':'');
+  }).join('');
+  return `<div style="margin-top:12px">${sech('From your watch')}<div class="stack">${groups}`
+    +(replaced?`<p class="note">You brought back older data on ${shortDate(ymd(new Date(S.replacedAt)))}. Your watch may still send entries from before then, and they are added.</p><button class="btn full" data-a="dropWatch">Drop those watch entries</button>`:'')
+    +'</div></div>';
+}
+function dropWatch(){ // the pack tells the watch to drop what was made before then; what is in the inbox is dropped here
+  if(!S.replacedAt)return;
+  S.dropBefore=S.replacedAt;delete S.replacedAt;save();addWaiting();sendPack();render();done('Waiting watch entries dropped');
+}

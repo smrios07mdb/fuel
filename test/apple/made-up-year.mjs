@@ -1,7 +1,8 @@
 // A made-up phone of a realistic size for open.mjs: over a year of food, weight and workouts. Nothing in it is a real
 // reading. It is plain data and uses no name inside index.html, so it also opens in the version before this one.
-import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
+import { onePageAt } from '../one-page.mjs';
 
 export const DAYS = 400;
 const LB = 0.45359237;
@@ -74,7 +75,7 @@ export function madeUpYear(now = new Date()) {
 
 /** The pack for the watch, as the page in `html` makes it when it opens on `data`. */
 export function packFrom(html, data) {
-  const page = readFileSync(html, 'utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
+  const page = onePageAt(html instanceof URL ? fileURLToPath(html) : html).match(/<script>([\s\S]*?)<\/script>/)[1];
   // Stands in for everything of the browser that has no part in this: any call or field of it gives itself back.
   const nothing = new Proxy(function () {}, {
     get: (_, name) => (name === Symbol.toPrimitive ? () => '' : name === Symbol.iterator ? function* () {} : name === 'then' ? undefined : nothing),

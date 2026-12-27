@@ -9,7 +9,7 @@
 set -euo pipefail
 
 # Only what the app needs, never the rest of the repository.
-FILES=(index.html manifest.webmanifest sw.js .nojekyll icon-180.png icon-192.png icon-512.png fonts)
+FILES=(index.html manifest.webmanifest sw.js .nojekyll icon-180.png icon-192.png icon-512.png page fonts)
 SITE=refs/remotes/origin/gh-pages
 export GIT_AUTHOR_NAME='github-actions[bot]' GIT_AUTHOR_EMAIL='41898282+github-actions[bot]@users.noreply.github.com'
 export GIT_COMMITTER_NAME=$GIT_AUTHOR_NAME GIT_COMMITTER_EMAIL=$GIT_AUTHOR_EMAIL

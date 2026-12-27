@@ -159,7 +159,7 @@ public struct BodyFace: Equatable, Sendable {
 
     private static let noRange = "No Load range yet"
 
-    /// The phone's words (`aimOf` in `index.html`).
+    /// The phone's words (`aimOf` in `page/today.js`).
     private static func aim(_ from: Double?, _ to: Double?, _ words: String) -> String {
         guard let to else { return noRange }
         return "\(words) \(range(from, to))"

@@ -2,7 +2,7 @@ name: Apple apps
 
 on:
   pull_request:
-    paths: [apple/**, index.html, fonts/**, test/apple/**, .github/workflows/apple.yml, .github/actions/xcode/**]
+    paths: [apple/**, index.html, page/**, fonts/**, test/apple/**, .github/workflows/apple.yml, .github/actions/xcode/**]
   workflow_call:
 
 permissions:
@@ -45,6 +45,7 @@ jobs:
         run: |
           app=apple/build/ci/Build/Products/Debug-iphonesimulator/Fuel.app
           cmp index.html "$app/index.html"
+          diff -r page "$app/page"
           diff -r fonts "$app/fonts"
           cmp apple/Phone/bridge.js "$app/bridge.js"
           cmp apple/FuelCore/Sources/FuelCore/scores.json "$app/FuelCore_FuelCore.bundle/scores.json"

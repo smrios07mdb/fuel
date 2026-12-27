@@ -29,9 +29,9 @@ function made(t, refuses) {
   execFileSync('git', ['init', '-q', '--bare', remote], { env });
   execFileSync('git', ['init', '-q', '-b', 'main', work], { env });
   git('remote', 'add', 'origin', remote);
-  mkdirSync(join(work, 'fonts'));
+  for (const folder of ['fonts', 'page']) mkdirSync(join(work, folder));
   mkdirSync(join(work, '.github/workflows'), { recursive: true });
-  for (const f of ['sw.js', 'manifest.webmanifest', '.nojekyll', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'fonts/a.woff2', 'README.md', '.github/workflows/test.yml']) writeFileSync(join(work, f), f === 'sw.js' ? `// made up\n${LOCAL}\n` : f);
+  for (const f of ['sw.js', 'manifest.webmanifest', '.nojekyll', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'fonts/a.woff2', 'page/a.js', 'README.md', '.github/workflows/test.yml']) writeFileSync(join(work, f), f === 'sw.js' ? `// made up\n${LOCAL}\n` : f);
   const merge = page => {
     writeFileSync(join(work, 'index.html'), page);
     git('add', '-A');
@@ -85,7 +85,7 @@ test('publishing tags the replaced commit and puts the stamped page and the app 
   assert.deepEqual(r.tags(), ['before-version-3']);
   assert.equal(r.at('before-version-3'), r.first);
   assert.match(r.page('gh-pages'), /^<p>three<\/p>\nconst BUILD=\{version:'3',published:'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ'\};\n$/);
-  assert.deepEqual(r.files('gh-pages'), ['.nojekyll', 'fonts/a.woff2', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'index.html', 'manifest.webmanifest', 'sw.js']);
+  assert.deepEqual(r.files('gh-pages'), ['.nojekyll', 'fonts/a.woff2', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'index.html', 'manifest.webmanifest', 'page/a.js', 'sw.js']);
   assert.equal(r.at('gh-pages^'), r.first, 'the branch moves forward, so its history stays');
 
   const published = r.at('gh-pages');
@@ -249,7 +249,7 @@ test('the apps go to TestFlight only from main of this repository, after the tes
   assert.match(text, /^# This repository is public\./);
   const on = head.slice(head.indexOf('\non:\n'), head.indexOf('\npermissions:\n'));
   assert.deepEqual(on.match(/^  \w+(?=:)/gm), ['  push', '  workflow_dispatch']);
-  assert.match(on, /branches: \[main\]\n    paths: \[apple\/\*\*, index\.html, fonts\/\*\*\]\n/);
+  assert.match(on, /branches: \[main\]\n    paths: \[apple\/\*\*, index\.html, page\/\*\*, fonts\/\*\*\]\n/);
 
   const parts = jobs.split(/^(?=  \w+:$)/m).filter(part => part.trim());
   assert.deepEqual(parts.map(part => part.trim().split(':')[0]), ['test', 'browser', 'apple', 'upload']);

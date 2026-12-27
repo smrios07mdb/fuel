@@ -1,0 +1,601 @@
+'use strict';
+/* Today: the drawings, the message, My day and the readings, ATP opened and the week view. */
+
+/* ---------- today ---------- */
+/* Today (docs/today-health.md) is the body's only: three circles, one message, My day and the readings, with Ready
+   opened and the week view one tap away (docs/body.md). The app works out one day at a time from the readings on the
+   phone (apple/FuelCore/Sources/FuelCore/BodyScreen.swift) and this page only draws it: no score, usual or range is
+   worked out here. Which readings show is a choice about this screen, so it stays out of the data. Only the iPhone app
+   has readings, so the website has no Today */
+const BODY_ROWS='fuel.body.rows';
+const hasToday=()=>!!(window.fuelHealth&&window.fuelHealth.body);
+let bodyDays={}; // the answers by day, shown while a newer one is on its way
+const bodyKey=()=>ui.bodyDay||today(); // ui.bodyDay is null on today, so that midnight moves it on
+function askBody(){
+  if(!hasToday()||!healthOn()||unopened)return;
+  const k=bodyKey();
+  try{window.fuelHealth.body(k)}catch(e){bodyArrived(JSON.stringify({ok:false,k}))}
+  askReading();askWorkout(); // and what the open page draws of it
+}
+const askBodyTab=()=>ui.span?askBodyWeek():askBody(); // whichever of its screens is open
+function askProgress(){ // the ATP line's figures, or the ATP chart when that is open
+  if(ui.pg==='score')return askBodyWeek();
+  if(!ui.pg&&hasScores()&&!unopened)try{window.fuelHealth.bodyWeek('half')}catch(e){bodyWeekArrived(JSON.stringify({ok:false,span:'half'}))}
+}
+function askOpenScores(){ // what the open screen shows of the scores, after new readings or new watch entries
+  if(onHealthPage())askScores();if(ui.tab==='today')askBodyTab();if(ui.tab==='progress')askProgress();
+}
+function bodyArrived(reply){
+  let r=null;try{r=JSON.parse(reply)}catch(e){}
+  if(!r||!isDay(r.k))return;
+  const was=bodyDays[r.k];
+  bodyDays[r.k]=r.ok&&Array.isArray(r.numbers)&&Array.isArray(r.workouts)&&Array.isArray(r.parts)?r:{ok:false,k:r.k};
+  workoutRead(r.k,was);
+  if(ui.tab==='today'&&r.k===bodyKey())showAdded();
+}
+/* Tor, the ATP score, in a box of 56 as the round watch face part draws it (`tor` in docs/tor-everywhere/source/gen.py).
+   n: the number inside, '' for none, null for no score. fill: the band's colour. The line round it is 2 px at any size */
+const TOR_BODY='M'+Array.from({length:72},(_,i)=>{const t=2*Math.PI*i/72,r=26.2+1.1*Math.sin(3*t+.6)+.6*Math.sin(5*t+1.2);return (28+r*Math.cos(t)).toFixed(2)+' '+(28+r*Math.sin(t)).toFixed(2)}).join('L')+'Z';
+function torShapes(n,fill,eyes,{arms,mouth,line=2}={}){
+  const paint=name=>`fill:var(--${name})`,edge=name=>`style="${paint(name)};stroke:var(--ink)" stroke-width="${line}" stroke-linecap="round" vector-effect="non-scaling-stroke"`,ink=`style="${paint('ink')}"`;
+  const curve=(d,w)=>`<path d="${d}" style="fill:none;stroke:var(--ink)" stroke-width="${w}" stroke-linecap="round"/>`;
+  const flex=arms?`<path class="arms" d="M5.500 36c-8 0-11-8-7.500-15M50.500 36c8 0 11-8 7.500-15" style="fill:none;stroke:var(--ink)" stroke-width="${line}" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`+[-2.5,58.5].map(x=>`<circle cx="${x}" cy="19" r="4.200" ${edge(fill)}/>`).join(''):'';
+  const eye=x=>eyes==='open'?`<circle cx="${x}" cy="14.500" r="2.500" ${ink}/><circle cx="${x+.9}" cy="13.600" r=".800" style="${paint('white')}"/>`
+    :eyes==='half'?`<path d="M${x-2.6} 14.500a2.600 2.600 0 0 0 5.200 0z" ${ink}/>`
+    :eyes==='happy'?curve(`M${x-2.6} 15.500q2.600-3.400 5.200 0`,1.6):curve(`M${x-2.6} 14.100q2.600 2.800 5.200 0`,1.5);
+  const z=n===null?curve('M40.500 8.500h3.500l-3.500 4h3.500',1.2):'',said=n===null?'--':String(n); // the z is a drawing, not a word
+  return `${flex}<path class="blob" d="${TOR_BODY}" ${edge(fill)}${n===null?' stroke-dasharray="4 4"':''}/>${eye(21.5)}${eye(34.5)}${z}${
+    mouth?curve('M22.500 26q5.500 5.500 11 0',1.8):''}${said&&`<text x="28" y="40" text-anchor="middle" font-size="${said.length>2?17.6:22}" style="${paint('ink')};font-family:var(--display);font-weight:800">${said}</text>`}`;
+}
+/* the drawings of docs/body/source/gen.py, in the colours' names */
+const BODY_ICONS={
+ sleep:'<path d="M16 7c5 0 9 3.500 9.500 8.500S23 26 16.500 26 6.500 22.500 6.500 16 11 7 16 7z" style="fill:var(--violet-tint)" class="k"/><path d="M11.500 16.500q1.500 1.500 3 0M17.500 16.500q1.500 1.500 3 0M15 20.500q1 .800 2 0" fill="none" class="k"/><path d="M23 3h4l-4 4h4" fill="none" style="stroke:var(--ink)" stroke-width="1.600" stroke-linecap="round" stroke-linejoin="round"/>',
+ walk:'<path d="M16 12v4M16 16l-5 8M16 16l5 8" fill="none" class="k"/><circle cx="16" cy="7.500" r="5" style="fill:var(--pink)" class="k"/><ellipse cx="10" cy="25" rx="3.500" ry="2" style="fill:var(--lime)" class="k"/><ellipse cx="22" cy="25" rx="3.500" ry="2" style="fill:var(--lime)" class="k"/><path d="M3 29.500h26" fill="none" style="stroke:var(--ink)" stroke-width="2" stroke-linecap="round" stroke-dasharray="0.100 4.300"/>',
+ lift:'<path d="M11 17h10" fill="none" style="stroke:var(--ink)" stroke-width="3" stroke-linecap="round"/><circle cx="7.500" cy="17" r="5" style="fill:var(--white)" class="k"/><circle cx="24.500" cy="17" r="5" style="fill:var(--white)" class="k"/><path d="M12.500 8.500l-1.500-3M16 7.500V4M19.500 8.500l1.500-3" fill="none" class="k"/>',
+ load:'<rect x="4" y="8" width="24" height="16" rx="5" style="fill:var(--pink)" class="k"/><path d="M11.500 8.500l-2.500 15M17.500 8.500l-2.500 15M23.500 8.500l-2.500 15" fill="none" class="k"/>',
+ eat:'<path d="M11 11l11 4.500M11 11l2.500 12" fill="none" class="k"/><circle cx="11" cy="11" r="6" style="fill:var(--lime)" class="k"/><circle cx="22.500" cy="15.500" r="5" style="fill:var(--aqua)" class="k"/><circle cx="13.500" cy="24" r="4" style="fill:var(--sun)" class="k"/>',
+ cardio:'<rect x="3" y="9" width="26" height="14" rx="7" style="fill:var(--pink)" class="k"/><path d="M8 16c1.500-4 2.500 4 4 0s2.500 4 4 0 2.500 4 4 0 2.500 4 4 0" fill="none" class="k"/>',
+ hrv:'<path d="M16 27C6 20 4 14.500 4 11.500a6 6 0 0 1 12-2 6 6 0 0 1 12 2c0 3-2 8.500-12 15.500z" style="fill:var(--pink)" class="k"/><path d="M7.500 15h4l2-4 3 8 2-4h6" fill="none" class="k"/>',
+ rhr:'<path d="M16 27C6 20 4 14.500 4 11.500a6 6 0 0 1 12-2 6 6 0 0 1 12 2c0 3-2 8.500-12 15.500z" style="fill:var(--pink)" class="k"/><path d="M9.500 13.500q1.500 1.500 3 0M19.500 13.500q1.500 1.500 3 0M15 18q1 .800 2 0" fill="none" class="k"/>',
+ breath:'<path d="M13 13.500h6M13 18.500h6" fill="none" class="k"/><circle cx="9" cy="16" r="6" style="fill:var(--violet-tint)" class="k"/><circle cx="23" cy="16" r="6" style="fill:var(--violet-tint)" class="k"/>',
+ steps:'<ellipse cx="11" cy="21" rx="3.500" ry="6" transform="rotate(-14 11 21)" style="fill:var(--lime)" class="k"/><ellipse cx="21" cy="11" rx="3.500" ry="6" transform="rotate(14 21 11)" style="fill:var(--lime)" class="k"/>',
+ ontime:'<circle cx="16" cy="16" r="12" style="fill:var(--white)" class="k"/><circle cx="16" cy="16" r="8.500" style="fill:var(--violet-tint)" class="k"/><path d="M16 16v-5M16 16l3.500 2.500" fill="none" class="k"/>',
+ burn:'<path d="M18.500 3L8 18h6.500L12 29l12-16h-7z" style="fill:var(--sun)" class="k"/>',
+ temp:'<path d="M13 4h6v14.500a5.500 5.500 0 1 1-6 0z" style="fill:var(--white)" class="k"/><path d="M16 12v9" fill="none" class="k"/><circle cx="16" cy="23" r="2.500" style="fill:var(--pink)" class="k"/><path d="M11.500 4h9" fill="none" class="k"/>',
+ ready:`<g transform="translate(1 1) scale(.536)">${torShapes('','lime','open',{mouth:true})}</g>`, // Tor with a mouth and no number
+ vo2:'<path d="M16 3v8M16 11l-6 6M16 11l6 6M12 15l1.500 7M20 15l-1.500 7" fill="none" class="k"/><circle cx="8" cy="19.500" r="4" style="fill:var(--violet-tint)" class="k"/><circle cx="24" cy="19.500" r="4" style="fill:var(--violet-tint)" class="k"/><circle cx="13.500" cy="25" r="3.200" style="fill:var(--violet-tint)" class="k"/><circle cx="18.500" cy="25" r="3.200" style="fill:var(--violet-tint)" class="k"/>',
+};
+const bicon=(k,bg='pinkt',small)=>`<span class="bi ${bg}${small?' sm':''}" aria-hidden="true"><svg viewBox="0 0 32 32">${FOOD_ICONS[k]||BODY_ICONS[k]}</svg></span>`;
+const BAND={'Go':'lime','Ease off':'sun','Rest':'coral'};
+const one=n=>(+n).toFixed(1);
+const commas=(n,places=0)=>(+n).toLocaleString('en-US',{minimumFractionDigits:places,maximumFractionDigits:places});
+const hmm=min=>Math.floor(min/60)+':'+z2(min%60);
+const clockOf=d=>d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}).replace(/\s/g,' ');
+const clockMin=min=>clockOf(new Date(2000,0,1,0,min));
+function span(from,to){ // 7:30 to 8:05 AM, 11:05 PM to 6:47 AM
+  const a=clockOf(new Date(from)),b=clockOf(new Date(to));
+  return (a.slice(-2)===b.slice(-2)?a.slice(0,-3):a)+' to '+b;
+}
+const pct=v=>v==null?'–':r0(v)+'<span>%</span>';
+const LOAD_TOP=21; // the end of the scale, "top" in scores.json
+const aimOf=b=>b.loadFrom>0?`Load ${b.loadFrom} to ${b.loadTo}`:`Load under ${b.loadTo}`;
+function noReady(b,now,bare){ // why a day has no number. bare: the reason alone, under words that already say so
+  const night=now?'last night':'that night',wear=now?' Wear your watch to bed.':'';
+  const why=b.why==='noSleep'?`no sleep was recorded ${night}.`+wear
+    :b.why==='fewHRV'?`${night} has ${plural(b.hrvReadings,'heart rate variability reading')}, and it takes ${b.hrvNeeded}.`
+    :`${night} has no heart rate variability readings.`+wear;
+  return bare?cap(why):(now?`No ${SCORE} today: `:`No ${SCORE} for this day: `)+why;
+}
+const TREND={up:'up',level:'level',down:'down'}; // heart rate variability over the last week
+function warningsHTML(b,now,opens){ // readings far from usual, which Ready leaves out. It names them and says no more. opens: each leads to its reading's page
+  const night=now?'Last night':'That night';
+  const list=(b.warnings||[]).map(w=>{const d=Math.abs(w.diff),where=w.diff>0?'above':'below';
+    const id=w.id==='wrist'?'wrist':'breathing',said=id==='wrist'?`${night} your wrist temperature was ${one(d)}\u00a0°C ${where} your usual.`:`${night} your breathing rate was ${one(d)} a minute ${where} your usual.`;
+    return opens?`<button class="alert" data-a="cardOpen" data-id="${id}"><span class="at">${said}</span>${CHEV}${opensWords(NUMS[id][0],'')}</button>`:notice(said,'')});
+  return list.length?`<div class="status bodywarn">${list.join('')}</div>`:'';
+}
+const needsNights=b=>`${SCORE} needs ${b.nightsNeeded} nights. ${b.nights} ${b.nights===1?'is':'are'} in.`;
+/* Sleep and Load are drawings in a box of 56, as Tor is. Sleep is a mitochondrion, `bean` in
+   docs/cell-looks/source/gen.py: an oval bent into a bean, with nine folds from the top and the foot in turn, short
+   behind the number so that it reads */
+const BEAN=(()=>{
+  const A=26.5,B=17.5,N=2.7,WALL=3.1,lift=x=>4.6*((x/A)**2-.4),at=n=>n.toFixed(2);
+  const outline=inset=>'M'+Array.from({length:96},(_,i)=>{
+    const t=2*Math.PI*i/96,c=Math.cos(t),s=Math.sin(t);
+    const x=Math.sign(c)*(A-inset)*Math.abs(c)**(2/N),y=Math.sign(s)*(B-inset)*Math.abs(s)**(2/N);
+    return at(28+x)+' '+at(28+y+lift(x));
+  }).join('L')+'Z';
+  const folds=Array.from({length:9},(_,i)=>{
+    const x=5*i-20,w=(B-WALL)*Math.max(0,1-Math.abs(x/(A-WALL))**N)**(1/N),long=2*w*(Math.abs(x)>12?.64:.2),y=28+lift(x);
+    return `M${at(28+x)} ${at(i%2?y+w+1:y-w-1)}V${at(i%2?y+w-long:y-w+long)}`;
+  }).join('');
+  return {left:28-A,wide:2*A,outer:outline(0),inner:outline(WALL),folds};
+})();
+let clips=0; // each drawing names its own clip paths
+const bit=(kind,shapes,label)=>`<svg class="bit ${kind}" viewBox="0 0 56 56" ${label?`role="img" aria-label="${label}"`:'aria-hidden="true"'}>${shapes}</svg>`;
+// the number in a drawing, with an ink line round it, as it lies on the drawing
+const bitNumber=(said,x,y,size=19)=>`<text x="${x}" y="${y}" text-anchor="middle" font-size="${size}" stroke-width="4.600" stroke-linejoin="round" paint-order="stroke" style="fill:var(--white);stroke:var(--ink);font-family:var(--display);font-weight:800;letter-spacing:-.02em">${said}</text>`;
+/* v: 0 to 100, or null for no score. The pink part is the score: from the left end to v parts of the bean's width */
+function beanShapes(v){
+  const k='bit'+ ++clips,part=`<rect x="${BEAN.left}" y="0" width="${(BEAN.wide*Math.min(v||0,100)/100).toFixed(2)}" height="56"`;
+  const folds=(colour,width,more='')=>`<path d="${BEAN.folds}" fill="none" style="stroke:var(--${colour})" stroke-width="${width}" stroke-linecap="round"${more}/>`;
+  return `<defs><clipPath id="${k}o"><path d="${BEAN.outer}"/></clipPath><clipPath id="${k}i"><path d="${BEAN.inner}"/></clipPath><clipPath id="${k}p">${part}/></clipPath></defs><g transform="rotate(-10 28 28)">`
+    +`<g clip-path="url(#${k}o)"><rect width="56" height="56" style="fill:var(--violet-deep)"/>${part} class="lit" style="fill:var(--pink)"/></g>`
+    +`<path d="${BEAN.inner}" style="fill:var(--ink);stroke:var(--ink)" fill-opacity=".2" stroke-width="1.100"/>`
+    +`<g clip-path="url(#${k}i)">${folds('ink',5.4)}${folds('violet-deep',3.2)}<g clip-path="url(#${k}p)">${folds('pink',3.2)}${folds('white',3.2,' stroke-opacity=".55"')}</g></g>`
+    +`<path class="edge" d="${BEAN.outer}" fill="none" style="stroke:var(--ink)" stroke-width="1.500" stroke-linejoin="round"/></g>${bitNumber(v==null?'--':v,28,34.8)}`;
+}
+/* Load is a heart, `heart` in docs/cell-looks/source/heart.py, on its violet ground. Pink rises from the foot, 0, to
+   the top of the body, 21: the two vessels never fill. What is over the aim is coral, and two lime marks on the wall
+   are the aim. The heart is tilted, but the edges of the pink, the coral and the marks are level */
+const HEART_BODY='M27 53C12 45 2.500 33 4.500 22C6 13.500 14 9.500 21 12.500C24 13.500 26 15 28 17.500C31 12.500 38 10.500 44 12.500C52 15.500 53.500 25.500 49.500 33.500C45.500 42.500 36 50 27 53Z';
+const HEART_VESSELS=['M17.500 14.500L15.500 4.500Q15.200 2 17.700 1.700L22 1.200Q24.500 1 24.800 3.500L26 16Z',
+  'M30 16.500L32.500 5Q33 2.600 35.400 3.100L39 3.900Q41.400 4.500 40.800 6.900L38.500 14.500Z'];
+const HEART_CREASE='M36 14.500C40 15 44.500 18 45.500 23';
+/* load: the number as it shows, or null. aim: [from, to] or null. With no score there are no marks and no red */
+function heartShapes(load,aim){
+  const k='bit'+ ++clips,at=n=>n.toFixed(2),yOf=v=>53-42*Math.min(v,LOAD_TOP)/LOAD_TOP,tilt='transform="rotate(8 28 28)"';
+  const marks=load==null?null:aim;
+  const level=(y,high,more='')=>`<rect${more} x="-10" y="${at(y)}" width="76" height="${at(high)}"`;
+  const fill=(cls,colour,y,high)=>level(y,high,cls&&` class="${cls}"`)+` style="fill:var(--${colour})"/>`;
+  const line=(d,colour,width,more='')=>`<path d="${d}" ${tilt} fill="none" style="stroke:var(--${colour})" stroke-width="${width}" stroke-linejoin="round"${more}/>`;
+  let h=[...HEART_VESSELS,HEART_BODY].map((d,i)=>`<defs><clipPath id="${k}-${i}"><path d="${d}" ${tilt}/></clipPath></defs><g clip-path="url(#${k}-${i})">`
+    +fill('','violet-deep',-10,76)+(load?fill('lit','pink',yOf(load),80):'')
+    +(load&&marks&&load>marks[1]?fill('over','coral',yOf(load),yOf(marks[1])-yOf(load)):'')
+    +'</g>'+line(d,'ink',1.5,' class="edge"')).join('')+line(HEART_CREASE,'ink',1.3,' stroke-linecap="round"');
+  if(marks){
+    const[from,to]=marks;
+    h+=`<defs><clipPath id="${k}-aim">${level(yOf(to),yOf(from)-yOf(to))}/></clipPath></defs><g clip-path="url(#${k}-aim)">`
+      +line(HEART_BODY,'ink',5.6)+line(HEART_BODY,'lime',3,' class="aim"')+'</g>';
+  }
+  const said=load==null?'--':one(load);
+  return h+bitNumber(said,27.5,36,said.length>3?18:19);
+}
+const NONE='––'; // two dashes: no number
+/* Tor for a day. The eyes say what the colour says, and it flexes once that day's Load is inside its aim, never on Rest */
+const TOR_EYES={'Go':'open','Ease off':'half','Rest':'shut'};
+const flexes=b=>b.ready!=null&&b.band!=='Rest'&&b.load!=null&&b.loadTo!=null&&+one(b.load)>=b.loadFrom&&+one(b.load)<=b.loadTo; // the Load as it shows
+function scoreTor(b,label,line){
+  const none=b.ready==null,arms=flexes(b),eyes=none?'shut':arms?'happy':TOR_EYES[b.band]||'open';
+  return `<svg class="tor atp" data-eyes="${eyes}" viewBox="0 0 56 56" ${label?`role="img" aria-label="${label}"`:'aria-hidden="true"'}>${torShapes(none?null:r0(b.ready),none?'white':BAND[b.band]||'lime',eyes,{arms,line})}</svg>`;
+}
+// The aim, in words. None under 7 days of Load
+const aimSaid=b=>b.loadTo==null?'':`aim ${b.loadFrom>0?b.loadFrom+' to':'under'} ${b.loadTo}`;
+/* what stands under a drawing: a bar and its words, which VoiceOver has from the button. Sleep is the hours asleep of
+   the hours needed. Load is a track from 0 to 21 with the aim in lime and a mark at the Load so far */
+const partOf=(v,top)=>(100*Math.max(0,Math.min(v,top))/top).toFixed(1)+'%';
+const dialBar=(parts,text)=>`<span aria-hidden="true"><span class="dbar">${parts}</span>${text}</span>`;
+function sleepBar(b){
+  if(b.asleep==null)return '';
+  const slept=hmm(Math.round(b.asleep/60));
+  return b.needed>0?dialBar(`<i class="got" style="width:${partOf(b.asleep,b.needed)}"></i>`,`${slept} of ${hmm(Math.round(b.needed/60))}`)
+    :`<span aria-hidden="true">${slept} h</span>`; // an answer from before the app sent the hours needed
+}
+function loadBar(b){
+  if(b.loadTo==null)return '';
+  const from=b.loadFrom||0,at=v=>partOf(v,LOAD_TOP);
+  return dialBar(`<i class="goal" style="left:${at(from)};width:${at(b.loadTo-from)}"></i>${b.load==null?'':`<i class="sofar" style="left:${at(b.load)}"></i>`}`,`aim ${from}–${b.loadTo}`);
+}
+function cellDials(b){
+  const col=(art,name,under,opens)=>`<b>${name}${opens?GO:''}</b><div class="cdraw">${art}</div>${under}`,trend=b.ready!=null&&TREND[b.trend];
+  const open=b.ok&&b.readings; // with nothing worked out there is no ATP to open
+  const ready=col(scoreTor(b),SCORE,'',open); // Tor's colour and eyes say Go, Ease off or Rest
+  // Sleep and Load open their pages, once Apple Health is connected. A label of their own, as ATP's: the iPhone reads a
+  // button as one, and test/apple/Phone/OpenPhone.swift finds each score at the start of it
+  const door=(id,name,art,under,said)=>healthOn()?`<button class="ccol" data-a="cardOpen" data-id="${id}" aria-label="${said.filter(Boolean).join(', ')}. Open ${name}">${col(art,name,under,true)}</button>`
+    :`<div class="ccol">${col(art,name,under)}</div>`;
+  const label=b.learning?`${SCORE}, learning your usual`:b.ready==null?`${SCORE}, no number`:`${SCORE} ${r0(b.ready)} percent, ${esc(b.band)}${trend?`, heart rate variability ${trend} over 7 nights`:''}`;
+  const sleep=b.sleep==null?null:r0(b.sleep),load=b.load==null?null:+one(b.load); // the numbers as they show
+  const aim=b.loadTo==null?null:[b.loadFrom||0,b.loadTo];
+  // VoiceOver reads what it read before: Sleep's number as a percentage, which the drawing does not write
+  const hours=v=>hmm(Math.round(v/60))+' h',slept=b.asleep==null?'':hours(b.asleep)+(b.needed>0?` of the ${hours(b.needed)} needed`:''),sleepSaid=sleep==null?NONE:sleep+'%',loadSaid=load==null?NONE:one(load);
+  return `<div class="cdials">${door('sleep','Sleep',bit('sleep',beanShapes(sleep),sleepSaid),sleepBar(b),[sleepSaid,'Sleep',slept])}
+    ${open?`<button class="ccol" data-a="readyOpen" aria-label="${label}. Open ${SCORE}">${ready}</button>`:`<div class="ccol">${ready}</div>`}
+    ${door('load','Load',bit('heart',heartShapes(load,aim),loadSaid),loadBar(b),[loadSaid,'Load',aimSaid(b)])}</div>`;
+}
+/* Tor on a screen with no score: proud on Day done, asleep on an empty one, hurt on the page that did not open */
+function tor(mood){
+  const st='style="stroke:var(--ink)" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round"';
+  const solid=fill=>`style="fill:var(--${fill});stroke:var(--ink)" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round"`;
+  const arms=mood==='proud'?`<path d="M11 36c-7 1-9-6-5-11M53 36c7 1 9-6 5-11" fill="none" ${st}/><circle cx="6" cy="23" r="3.500" ${solid('lime')}/><circle cx="58" cy="23" r="3.500" ${solid('lime')}/>`:'';
+  const body=`<path d="M32 9c12 0 21 8 22 20s-6 24-21 24S10 45 10 31 20 9 32 9z" ${solid(mood==='asleep'?'violet-tint':mood==='hurt'?'coral-tint':'lime')}/>`;
+  // hurt is not a mood: crossed eyes and a plaster say something is wrong
+  const face=mood==='hurt'?`<path d="M20 27l6 5M26 27l-6 5M38 27l6 5M44 27l-6 5M26 44c3-3 9-3 12 0" fill="none" ${st}/><rect x="40" y="9" width="16" height="8" rx="3" transform="rotate(28 48 13)" ${solid('white')}/>`
+    :mood==='asleep'?`<path d="M21 31q3 3 6 0M35 31q3 3 6 0M29 39q2 1.500 4 0" fill="none" ${st}/><path d="M47 4h7l-7 7h7" fill="none" ${st}/>`
+    :`<path d="M21 31q3-4 6 0M35 31q3-4 6 0" fill="none" ${st}/><path d="M25 38q6 7 12 0z" ${solid('ink')}/><circle cx="42" cy="21" r="3" ${solid('white')}/>`;
+  return `<svg class="tor" data-mood="${mood}" aria-hidden="true" viewBox="0 0 64 60">${arms}${body}${face}</svg>`;
+}
+/* What Today's card holds under the drawings (docs/today-health.md, "The message"). It says nothing about the day itself:
+   words come only where a score is missing, with why. Plain code, never a model.
+   d: the day as the app worked it out. past: a day before today. workout: {done, started} of the day, null on a rest
+   day. short: {protein, kcal} still to eat, 0 when not short.
+   Returns {line, sub, button}: the words, '' for none, and the button 'workout', 'foods', 'health', 'retry' or null */
+function todayMessage({d,past,workout,short}){
+  if(d.state==='unlinked')return {line:'Connect Apple Health.',sub:'Today reads your sleep and heart readings from it.',button:'health'};
+  if(d.state==='failed')return {line:`${past?'This day':'Today'} could not be worked out.`,sub:'Unlock the phone, then try again.',button:'retry'};
+  const button=past||!workout?null:!workout.done?'workout':short.protein>0||short.kcal>0?'foods':null;
+  if(d.ready!=null&&d.band)return {line:'',sub:'',button};
+  if(d.learning)return {line:'Learning your usual.',sub:needsNights(d),button};
+  if(past)return {line:`No ${SCORE} that day.`,sub:noReady(d,false,true),button};
+  if(d.updating)return {line:`No ${SCORE} yet.`,sub:'',button}; // last night may not be read yet
+  if(d.readings===false)return {line:'No readings yet.',sub:'Wear your watch to bed and through the day.',button};
+  return {line:`No ${SCORE} today.`,sub:noReady(d,true,true),button};
+}
+/* the day's workout as Today needs it, or null on a rest day: none, or marked Rest day on Foods and not done */
+function todayWorkout(k){
+  const v=dayWorkout(k);if(!v)return null;
+  const b=blocks()[v.b],list=trSlots(b,v.c,v.d),todo=list.filter(q=>!q.skip),done=trDone(b,v.c,v.d,list),ticked=trTicked(list);
+  if(!done&&(S.log[k]||{}).train===false)return null;
+  return {name:trDay(b,v.c,v.d).name,done,started:ticked>0,ticked,
+    sets:todo.reduce((n,q)=>n+q.need,0),did:todo.reduce((n,q)=>n+Math.min(q.done,q.need),0),
+    open:`data-a="openWorkout" data-b="${esc(v.b)}" data-c="${v.c}" data-d="${v.d}"`};
+}
+/* what is still to eat on day k. Protein is short until the target is met, kcal while under 90% of it, neither on a
+   day marked complete */
+function foodShort(k){
+  if((S.log[k]||{}).complete)return {protein:0,kcal:0};
+  const t=sum(entries(k)),T=targetsOn(k);
+  return {protein:Math.max(0,r0(T.p)-r0(t.p)),kcal:t.kcal<0.9*T.kcal?r0(T.kcal)-r0(t.kcal):0};
+}
+function cellCard(b,k,workout){
+  const m=todayMessage({d:b,past:k!==today(),workout,short:foodShort(k)});
+  // on a day that says Rest, starting is not what the card asks for
+  const button=m.button==='workout'?`<button class="btn${b.band==='Rest'?'':' pri'} full" ${workout.open}>${workout.started?'Continue workout':'Start workout'}</button>`
+    :m.button==='foods'?'<button class="btn pri full" data-a="tab" data-t="foods">Open Foods</button>'
+    :m.button==='health'?'<button class="btn pri full" data-a="bodyHealth">Connect Apple Health</button>'
+    :m.button==='retry'?'<button class="btn pri full" data-a="bodyAsk">Try again</button>':'';
+  const under=(m.line&&`<h2 class="msg">${esc(m.line)}</h2>`)+(m.sub&&`<p class="csub">${esc(m.sub)}</p>`)+button;
+  return `<div class="cell">${cellDials(b)}${under&&`<div class="cright">${under}</div>`}</div>`;
+}
+/* the program day whose sets were ticked on day k, those of this workout first */
+function trainedDay(k,w){
+  let hit=null;
+  for(const[id,b]of Object.entries(blocks()))for(const x of b.sets){
+    if(!x.done||x.date!==k||!b.program.cycles[x.cycle])continue;
+    const day=trDay(b,x.cycle,x.day);if(!day)continue;
+    const inside=!!(x.at&&w.start&&x.at>=w.start&&x.at<=w.end),at=x.at||0;
+    if(!hit||inside>hit.inside||(inside===hit.inside&&at>=hit.at))hit={name:day.name,b:id,c:x.cycle,d:x.day,inside,at};
+  }
+  return hit;
+}
+const trainedName=(k,w)=>(trainedDay(k,w)||{}).name; // BodyWorkout.swift picks the same one, so a change is made in both
+const ours=w=>!!(w.fuel||w.sets); // done in mTOR
+const workoutName=(k,w)=>(ours(w)&&trainedName(k,w))||(w.name==='Walking'?'Walk':w.name);
+const workoutIcon=w=>ours(w)||/strength|core/i.test(w.name)?'lift':/walk|hik/i.test(w.name)?'walk':'cardio';
+const workoutKey=(b,w)=>w.start?w.start+'|'+w.name:'#'+b.workouts.indexOf(w); // which workout a page is about
+function myDay(k,b,workout){ // sleep and each workout in time order, then today's planned one while it is not done
+  const rows=[],row=(icon,ground,name,sub,right,cls='',open='',end='')=>{const tag=open?'button':'div';
+    return `<${tag} class="row${cls}"${open&&' '+open}>${bicon(icon,ground)}<span class="nm">${esc(name)}${sub?`<small>${sub}</small>`:''}</span>${right}${end}</${tag}>`};
+  // a row that opens its page, once Apple Health is connected: the arrow at its right end
+  const door=(icon,ground,name,sub,right,page,attrs)=>healthOn()
+    ?row(icon,ground,name,sub,right,'',`data-a="cardOpen" ${attrs}`,CHEV+opensWords(page)):row(icon,ground,name,sub,right);
+  const val=(n,unit)=>`<span class="val"><b>${n}</b> <span class="u">${unit}</span></span>`;
+  const planned=k===today()&&workout&&!workout.done;
+  let lifted=false;
+  if(b&&b.asleep!=null)rows.push(door('sleep','pinkt','Sleep',b.bed!=null&&b.wake!=null?span(b.bed,b.wake):'','','Sleep','data-id="sleep"'));
+  for(const w of b?[...b.workouts].sort((x,y)=>(x.start||Infinity)-(y.start||Infinity)):[]){
+    const mine=ours(w),name=workoutName(k,w),icon=workoutIcon(w);
+    if(mine&&planned&&name===workout.name)continue; // the planned row stands for it until it is done
+    lifted=lifted||mine;
+    const timed=w.start&&w.end,sub=mine&&w.sets?[plural(w.sets,'set'),timed&&plural(Math.round((w.end-w.start)/6e4),'minute')].filter(Boolean).join(', '):timed?span(w.start,w.end):'';
+    rows.push(door(icon,mine?'limeg':'pinkt',name,sub,val(w.load==null?'–':one(w.load),'Load'),name,`data-id="workout" data-w="${esc(workoutKey(b,w))}" data-name="${esc(name)}"`));
+  }
+  if(workout&&workout.done&&!lifted)rows.push(door('lift','limeg',workout.name,plural(workout.ticked,'set'),'',workout.name,`data-id="workout" data-w="done" data-name="${esc(workout.name)}"`)); // not in the readings yet
+  if(planned)rows.push(row('lift','whiteg',workout.name,workout.started?`${workout.did} of ${plural(workout.sets,'set')} done`:`Planned, ${plural(workout.sets,'set')}`,'<span class="chip">Not done yet</span>',' todo',workout.open));
+  return rows.length?`<div class="tday"><h2>My day</h2><div class="card" id="myday">${rows.join('')}</div></div>`:'';
+}
+/* the readings a cell can show: name, icon, unit */
+const NUMS={hrv:['Heart rate variability','hrv','ms'],resting:['Resting heart rate','rhr','bpm'],breathing:['Breathing rate','breath','a minute'],
+  steps:['Steps','steps','steps'],onTime:['Sleep on time','ontime','%'],burn:['Burn','burn','kcal'],wrist:['Wrist temperature','temp','°C'],
+  vo2max:['VO2 max','vo2','ml/kg/min'],weight:['Weight','weight',''],asleep:['Hours of sleep','sleep','h']};
+const NUMS_FIRST=['hrv','resting','breathing','onTime','steps','burn'];
+function bodyRows(){
+  try{const list=JSON.parse(localStorage.getItem(BODY_ROWS));if(Array.isArray(list))return [...new Set(list)].filter(id=>Object.hasOwn(NUMS,id))}catch(e){}
+  return [...NUMS_FIRST];
+}
+const arrow=up=>`<svg aria-hidden="true" viewBox="0 0 12 10"><path d="${up?'M1 9L6 1l5 8z':'M1 1l5 8 5-8z'}"/></svg>`;
+/* a reading as its tile and its page write it. value is null with no reading */
+function reading(n,now){
+  const [name,icon,unit]=NUMS[n.id];
+  let value=n.value,usual=n.usual,diff=n.diff,cap=unit,show=v=>commas(v),amount=show;
+  if(n.id==='weight'){
+    const disp=v=>v==null?null:r1(toDisp(v));
+    value=disp(value);usual=disp(usual);diff=value==null||usual==null?null:r1(value-usual);cap=wUnit();show=amount=one;
+  }else if(['breathing','wrist','vo2max'].includes(n.id))show=amount=one;
+  else if(n.id==='asleep'){show=v=>hmm(Math.round(v/60));amount=v=>v<3600?Math.round(v/60)+' min':hmm(Math.round(v/60))+' h'}
+  else if(n.id==='steps'&&now)cap='so far';
+  if(n.measured)cap+=' on '+shortDate(n.measured);
+  return {name,icon,value,usual,diff,cap,amount,shown:value==null?null:show(value)};
+}
+function readingChip(n,{value,usual,diff,amount},tile){ // on its page and, shorter, on its tile: the heading there says "against usual"
+  const far=diff&&amount(Math.abs(diff)),full=diff===0?'Same as usual':`${far} ${diff>0?'above':'below'} usual`;
+  const word=value==null||diff==null?'':tile?`<span aria-hidden="true">${diff===0?'Same':far}</span><span class="sr">${full}</span>`:full;
+  const tone=n.tone==='good'?' lime':n.tone==='look'?' sun':'';
+  return value==null?'':word?`<span class="chip${tone}">${diff?arrow(diff>0):''}${word}</span>`:usual==null?'<span class="chip">No usual yet</span>':'';
+}
+function healthCell(n,now){
+  const r=reading(n,now),{name,icon,value,cap,shown}=r;
+  const page=n.id==='asleep'?'Sleep':name; // hours of sleep has no page of its own
+  const chip=readingChip(n,r,true);
+  return `<button class="mc" data-a="cardOpen" data-id="${n.id==='asleep'?'sleep':n.id}"><div class="t">${ficon(icon,'pinkt')}<span>${name}</span></div>${GO}<p><b>${shown??NONE}</b>${value==null?'':` <span class="u">${cap}</span>`}</p>${
+    n.daily?'<p>Apple’s value for the day</p>':''}${chip&&`<p>${chip}</p>`}${opensWords(page)}</button>`;
+}
+function noWatchLine(){ // in place of a reminder, once a day's burn was looked for and is not there
+  const y=addDays(today(),-1);
+  return noWatch(y)&&Object.keys(S.health).length?`<p class="note" style="margin-top:16px">No watch data for ${parseD(y).toLocaleDateString('en-US',{weekday:'short'})}.</p>`:'';
+}
+function healthCells(b,now){
+  const list=bodyRows().map(id=>b.numbers.find(n=>n.id===id)).filter(Boolean);
+  return `<div class="tcells"><div class="hhead"><h2>Health ${now?'today':'that day'}, against usual</h2><button class="textbtn" data-a="bodyEdit">Edit</button></div>${
+    list.length?`<div class="cells">${list.map(n=>healthCell(n,now)).join('')}</div>`:'<p class="note">No readings are chosen. Tap Edit to choose some.</p>'}${now?noWatchLine():''}</div>`;
+}
+function editNumbers(){ // chosen rows first, in their order, then the rest
+  const on=bodyRows(),row=(id,i)=>{const name=NUMS[id][0],chosen=i>=0;
+    const move=(n,sign,word)=>`<button class="btn round" data-a="bodyMove" data-id="${id}" data-n="${n}" aria-label="Move ${name} ${word}"${!chosen||!on[i+n]?' disabled':''}>${sign}</button>`;
+    return `<div class="numedit"><button class="btn round tick${chosen?' on':''}" data-a="bodyRow" data-id="${id}" aria-pressed="${chosen}" aria-label="Show ${name}">✓</button><span class="nm">${name}</span>${move(-1,'↑','up')}${move(1,'↓','down')}</div>`};
+  sheet('Health today',`<p class="note" style="margin-bottom:8px">Ticked readings show on Today, in this order.</p>${on.map(row).join('')}${Object.keys(NUMS).filter(id=>!on.includes(id)).map(id=>row(id,-1)).join('')}
+    <button class="btn pri full" style="margin-top:16px" data-a="close">Done</button>`,'Today',true);
+}
+function setBodyRows(list){
+  try{localStorage.setItem(BODY_ROWS,JSON.stringify(list))}catch(e){return toast('That could not be saved. Try again.')}
+  render();const at=$('#sheet .shb'),top=at&&at.scrollTop;editNumbers();if(top)$('#sheet .shb').scrollTop=top;
+}
+const chevron=d=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d<0?'M15 5l-7 7 7 7':'M9 5l7 7-7 7'}"/></svg>`;
+/* the week view. ATP opened is behind Tor */
+const todayLinks=()=>window.fuelHealth.bodyWeek?`<div class="card tlinks">${linkRow(bicon('week','vtint'),'This week','data-a="bodyWeekOpen"')}</div>`:'';
+function vToday(){
+  const k=bodyKey(),now=k===today(),b=bodyDays[k];
+  if(ui.span&&healthOn())return vBodyWeek();
+  // while an update has the readings read again these are the last scores, maybe those of a day before
+  const from=b&&b.of||k,fresh=now&&from===k,any=b&&(b.ready!=null||b.sleep!=null||b.load!=null);
+  if(ui.ready&&b&&b.ok&&b.readings)return vReady(from,b,fresh); // also from a reading's page, which it goes back to
+  if(ui.card&&healthOn())return vCard(k,from,b&&b.ok?b:null,fresh);
+  const nav=(n,label,sign)=>`<button class="btn round" data-a="bodyStep" data-n="${n}" aria-label="${label}">${sign}</button>`;
+  const head=`<div class="top foodtop"><div><h1>${now?'Today':shortDate(k)}</h1><p>${now?niceDate(k):dayDiff(k,today())===1?'Yesterday':parseD(k).toLocaleDateString('en-US',{weekday:'long'})}</p></div><div class="datenav">${nav(-1,'Previous day',BACK)}${now?'':nav(1,'Next day',NEXT)}${gearBtn()}</div></div>${recoverNote()}`;
+  const workout=todayWorkout(k),say=(text,more='')=>`<div class="card tsay"><p class="ans">${text}</p>${more}</div>`;
+  const rest=myDay(k,b&&b.ok?b:null,workout)+todayLinks();
+  let h;
+  const empty=()=>({numbers:bodyRows().map(id=>({id}))}); // every cell with two dashes
+  if(!healthOn())h=cellCard({state:'unlinked'},k,workout)+myDay(k,null,workout);
+  else if(!b)h=say(rereadLine(bodyRead())||'Reading this day…')+rest;
+  else if(!b.ok)h=cellCard({state:'failed'},k,workout)+myDay(k,null,workout)+healthCells(empty(),now)+todayLinks();
+  else if(b.updating&&!b.readings)h=say(rereadLine(b))+rest;
+  else if(b.updating&&now)h=say(rereadLine(b),any&&isNum(b.at)?`<p class="note">These are your last scores, from ${atWhen(b.at)}.</p>`:'')
+    +(any?cellCard(b,from,todayWorkout(from)):'')+(fresh?warningsHTML(b,now,true):'')+myDay(k,fresh?b:null,workout)+healthCells(b,fresh)+todayLinks();
+  else if(!b.readings&&!now)h=say('No readings for this day. Apple Health has nothing from the watch for it.')+rest;
+  else h=cellCard(b,k,workout)+(b.readings?warningsHTML(b,now,true):'')+myDay(k,b,workout)+healthCells(b,now)+todayLinks();
+  return head+`<div class="reads tgrid broad">${h}</div>`;
+}
+
+/* ---------- ATP opened ---------- */
+/* Ready, opened: what made it, the day's Load range and tonight's bedtime */
+const BARS={hrv:{name:'Heart rate variability',half:30,step:10,show:v=>r0(v)+' ms',end:v=>String(v)},
+  resting:{name:'Resting heart rate',half:15,step:10,flip:true,show:v=>r0(v)+' bpm',end:v=>String(v)},
+  sleep:{name:'Sleep',min:40,max:100,step:10,show:v=>r0(v)+'%',end:v=>v+'%'},
+  breathing:{name:'Breathing rate',half:3,step:1,show:v=>one(v)+' a minute',end:v=>String(v)}};
+const tri=up=>`<svg class="tri ${up?'open':'full'}" viewBox="0 0 12 8" aria-hidden="true"><path d="${up?'M1 7L6 1L11 7Z':'M1 1L6 7L11 1Z'}"/></svg>`;
+/* a bar from one end to the other: the normal range in pink, a full mark above for now and an open one below for the
+   usual. d: how its ends are set. p: {value, usual, low, high}, any of them missing */
+function rangeBar(d,p,says){
+  const seen=[p.value,p.usual,p.low,p.high].filter(v=>v!=null),mid=p.usual??p.value,round=v=>Math.round(v/d.step)*d.step;
+  // the ends: around the usual, or fixed, and always wide enough for everything drawn
+  // a bar around the usual counts something that is never below zero
+  const lo=Math.min(d.half?Math.max(0,round(mid-d.half)):d.min,Math.floor(Math.min(...seen)/d.step)*d.step);
+  const hi=Math.max(d.half?round(mid+d.half):d.max,Math.ceil(Math.max(...seen)/d.step)*d.step);
+  const at=v=>{const x=clamp((v-lo)/(hi-lo),0,1);return r1((d.flip?1-x:x)*100)};
+  const band=p.low!=null&&p.high!=null?[at(p.low),at(p.high)].sort((a,b)=>a-b):null;
+  return `<div class="rbar" role="img" aria-label="${says}"><div class="rtrack">${band?`<i style="left:${band[0]}%;width:${r1(band[1]-band[0])}%"></i>`:''}</div>${p.value==null?'':`<div class="mk" style="left:calc(${at(p.value)}% - 6px)">${tri(false)}</div>`}${p.usual==null?'':`<div class="mk below" style="left:calc(${at(p.usual)}% - 6px)">${tri(true)}</div>`}</div>
+    <div class="micro ends"><span>${d.end(d.flip?hi:lo)}</span><span>${d.end(d.flip?lo:hi)}</span></div>`;
+}
+function whyBar(p,now){
+  const d=BARS[p.id];if(!d)return '';
+  const points=p.points==null?'':`<span class="chip ${p.points>0?'lime':p.points<0?'sun':''}">${p.points>0?'+':''}${r0(p.points)||0}</span>`;
+  const says=`${d.show(p.value)} ${now?'last night':'that night'}`+(p.usual==null?'':`, usual ${d.show(p.usual)}`)+(p.low!=null&&p.high!=null?`, normal range ${d.show(p.low)} to ${d.show(p.high)}`:'');
+  // the whole bar is the button to the reading's page, or to Sleep
+  return `<button class="why" data-a="cardLink" data-id="${p.id}"><div class="whyhead"><span>${d.name}</span><span><b>${d.show(p.value)}</b>${points}${CHEV}</span></div>
+    ${rangeBar(d,p,says)}${opensWords(pageName({id:p.id}))}</button>`;
+}
+/* The watch's live ATP on ATP opened (docs/today-pages.md, "ATP: this morning and right now"). The watch makes a record
+   only when its number changes, and sends it only while its app is awake, so it can be hours old. r.checked: when the watch
+   last found the number unchanged, which a watch app from before Dec 26, 2026 never says. r: the newest record, from b.live.
+   LIVE_FRESH is the one cut-off for "Right now": Health may wake the watch app only once an hour for each kind of reading,
+   so within an hour the watch itself may not have seen anything newer */
+const LIVE_FRESH=36e5;
+const liveSeen=r=>isNum(r.checked)&&r.checked>r.at?r.checked:r.at; // when the watch last had this number
+function liveState(b){
+  const r=b.live;
+  if(b.ready==null)return 'noscore'; // the watch starts from the morning number
+  if(!r||!isNum(r.at)||!isNum(r.value)||!isDay(r.day))return 'none';
+  if(r.day!==today())return 'day';
+  return Date.now()-liveSeen(r)<LIVE_FRESH?'now':'old';
+}
+const LIVE_PARTS=[['activity','Activity','Today’s Load'],['vitals','Vitals','Readings by night and day'],['sleep','Sleep','Last night and the week']];
+const markChip=mark=>`<span class="chip ${mark==='Raising'?'lime':mark==='Lowering'?'sun':''}">${mark==='Raising'||mark==='Lowering'?arrow(mark==='Raising'):''}${esc(mark||'Not known')}</span>`;
+/* why the live number is not the morning one. It is worked out by itself, so only the parts that push its way are named */
+function liveWhy(b){
+  const r=b.live,morning=r0(b.ready),value=r0(r.value),up=value>morning;
+  if(Math.round(morning/10)*10===value)return `To the nearest ten it is the same as this morning’s ${morning}.`;
+  const names=LIVE_PARTS.filter(([id])=>r[id]===(up?'Raising':'Lowering')).map(p=>p[1]);
+  const all=names.length>1?names.slice(0,-1).join(', ')+' and '+names.at(-1):names[0];
+  return names.length?`It is ${up?'above':'below'} this morning’s ${morning}, and ${all} ${names.length>1?'are':'is'} ${up?'raising':'lowering'} it.`
+    :`It is worked out by itself from these three parts, not from this morning’s ${morning}.`;
+}
+let liveShown=''; // the card's state as last drawn
+function liveCard(b){
+  const state=liveShown=liveState(b),r=b.live;
+  const card=(label,title,body)=>`<div class="card bcard livecard"><div class="micro">${label}</div>${title?`<h2>${title}</h2>`:''}${body}</div>`;
+  const say=lines=>lines.map(t=>`<p class="rline">${t}</p>`).join('');
+  if(state==='noscore')return card('From your watch','No live number today.',say([`The watch starts from this morning’s ${SCORE}, and today has none.`]));
+  if(state==='none')return card('From your watch','No live number yet.',say(['Open mTOR on the watch.']));
+  const value=r0(r.value),time=clockOf(new Date(r.at));
+  if(state==='day')return card('From your watch','Nothing from today yet.',say([`The last one was ${value}, on ${niceDate(r.day)} at ${time}.`,'Open mTOR on the watch for today’s.']));
+  if(state==='old')return card('From your watch, earlier today',`It was ${value},${r.band?` ${esc(cap(r.band.toLowerCase()))},`:''} at ${time}.`,
+    say(['Your watch may show another number by now.','Open mTOR on the watch to see it.']));
+  const marks=LIVE_PARTS.map(([id,name,of])=>`<div class="lmark"><span><b>${name}.</b> ${of}</span>${markChip(r[id])}</div>`).join('');
+  return card('Right now','',`<p class="lnum"><b>${value}</b>${r.band?`<span class="sr"> ${esc(cap(r.band.toLowerCase()))}</span>`:''}</p><p class="lsub">Your watch had this at ${clockOf(new Date(liveSeen(r)))}. mTOR’s own estimate.</p>${marks}<p class="note">${
+    liveWhy(b)} ${b.loadTo!=null?'The morning number sets today’s aim and does not move.':'The morning number does not move.'}</p><p class="note">A change on your watch can show here an hour late, or later.</p>`);
+}
+/* a card ages while ATP is open: it is drawn again once it no longer says what is true */
+function liveTick(){
+  const b=ui.tab==='today'&&ui.ready&&!ui.span&&bodyDays[bodyKey()];
+  if(b&&b.ok&&liveShown&&!sheetOpen()&&liveState(b)!==liveShown)showAdded();
+}
+/* the last 7 days on ATP opened, a Tor a day (`weektors` in docs/today-pages/source/gen.py). The app words the title */
+function atpWeek(marks){
+  const W=chartW,H=132,col=W/marks.length,x=i=>i*col+col/2,p=v=>v.toFixed(1),known=marks.filter(m=>m.ready!=null).map(m=>m.ready);
+  const lo=Math.min(25,...known),hi=Math.max(85,...known),y=v=>H-44-(v-lo)/(hi-lo)*(H-84);
+  const wd=k=>parseD(k).toLocaleDateString('en-US',{weekday:'short'}),text=(at,h,t,cls='')=>`<text x="${p(at)}" y="${p(h)}" text-anchor="middle"${cls&&` class="${cls}"`}>${t}</text>`;
+  // a day with no ATP breaks the line: nothing is known there
+  const runs=marks.reduce((all,m,i)=>{if(m.ready==null)all.push([]);else all[all.length-1].push(i);return all},[[]]);
+  const line=runs.filter(run=>run.length>1).map(run=>`<polyline points="${run.map(i=>p(x(i))+','+p(y(marks[i].ready))).join(' ')}"/>`).join('');
+  const days=marks.map((m,i)=>(m.ready==null?text(x(i),66,NONE)
+      :`<g class="tor atp" data-band="${BAND[m.band]||''}" transform="translate(${p(x(i)-13)} ${p(y(m.ready)-13)}) scale(${(26/56).toFixed(4)})">${torShapes('',BAND[m.band]||'lime',TOR_EYES[m.band]||'open',{line:1.8})}</g>`
+        +text(x(i),y(m.ready)-18,r0(m.ready),'n'))+text(x(i),H-6,wd(m.k)[0]+' '+parseD(m.k).getDate(),i===marks.length-1?'b':'')).join('');
+  const said=marks.map(m=>`${wd(m.k)}, ${shortDate(m.k)}: ${m.ready==null?`no ${SCORE}`:`${SCORE} ${r0(m.ready)}, ${esc(String(m.band||'').toLowerCase())}`}`).join('. ');
+  return `<div class="chart atpweek"><svg role="img" aria-label="${said}" viewBox="0 0 ${W} ${H}">${line}${days}</svg></div>`;
+}
+function weekCard(b){
+  const w=b.week;if(!w||!Array.isArray(w.marks)||!w.marks.length)return '';
+  const last=w.marks.at(-1).k;
+  return `<div class="card bcard weekcard"><div class="micro">${last===today()?'Last 7 days':`7 days to ${niceDate(last)}`}</div><h2>${esc(w.title)}</h2>${atpWeek(w.marks)}${
+    window.fuelHealth.bodyWeek?pageRow('Week, month and 6 months','data-a="bodyWeekOpen"'):''}</div>`;
+}
+function loadCard(b,now){
+  const has=b.band&&b.loadTo!=null,load=b.load;
+  const at=v=>r1(clamp(v/LOAD_TOP*100,0,100));
+  const title=has?(now?'Aim for ':'The aim was ')+aimOf(b):load==null?'No Load yet':`Load ${one(load)}`;
+  const where=load==null?(now?'No Load yet today.':'No Load for this day.'):!has?''
+    :load<b.loadFrom?(now?'You are under the range so far.':'The day ended under the range.')
+    :load>b.loadTo?(now?'You are over the range, so take the rest of the day easy.':'The day ended over the range.')
+    :now?'You are inside the range.':'The day ended inside the range.';
+  return `<div class="card bcard"><div class="micro">${now?'Today':'That day'}</div><h2>${title}</h2>
+    <div class="loadbar" aria-hidden="true">${load==null?'':`<i class="sofar" style="width:${at(load)}%"></i>`}${has?`<i class="aim" style="left:${at(b.loadFrom)}%;width:${r1(at(b.loadTo)-at(b.loadFrom))}%"></i>`:''}</div>
+    <div class="micro ends"><span>0</span><span>${load==null?'':one(load)+(now?' so far':'')}</span><span>${LOAD_TOP}</span></div>
+    ${where?`<p class="note">${where}</p>`:''}</div>`;
+}
+function vReady(k,b,now){
+  chartW=pageChartWidth();
+  liveShown='';
+  const d=b.readyDiff,head=`<div class="readytop"><button class="btn round" data-a="readyClose" data-back aria-label="Back to ${ui.card?pageName(ui.card):'Today'}">${chevron(-1)}</button><div><div class="micro">${niceDate(k)}</div><h1>${SCORE}</h1></div></div>`;
+  const said=b.learning?needsNights(b)
+    :b.ready==null?noReady(b,now)
+    :d==null?`No usual ${SCORE} yet.`:d?`${Math.abs(d)} ${d>0?'above':'below'} your usual of ${b.readyUsual}.`:`The same as your usual of ${b.readyUsual}.`;
+  const trend=b.ready!=null&&TREND[b.trend];
+  const hero=`<div class="heroblock readyhero">${scoreTor(b,b.ready==null?'':`${SCORE} ${r0(b.ready)} percent`,2.5)}<div>${b.ready==null?'':`<div class="micro">${now?'This':'That'} morning</div>`}${b.band?`<span class="sr">${esc(cap(b.band.toLowerCase()))}</span>`:b.learning?'<b>Learning your usual</b>':''}<p>${said}</p>${trend?`<p>Heart rate variability over 7 nights: ${trend}.</p>`:''}</div></div>`;
+  const usual=b.parts.some(p=>p.usual!=null),points=b.parts.some(p=>p.points!=null);
+  // with no score, and not because it is still learning, there is nothing the readings made
+  const why=b.parts.length&&(b.ready!=null||b.learning)?`<div class="card bcard whycard"><div class="micro">${b.ready==null?'What made it':`What made ${now?'this':'that'} morning’s ${r0(b.ready)}`}</div><div class="legend" aria-hidden="true"><span>${tri(false)} ${now?'last night':'that night'}</span>${usual?`<span>${tri(true)} your usual</span><span><i></i>normal range</span>`:''}</div>${
+    b.parts.map(p=>whyBar(p,now)).join('')}${
+    b.parts.some(p=>p.daily)?`<p class="note">Your sleep has no steady heart rate, so resting heart rate is Apple’s value for the day.${now?' It can still change today.':''}</p>`:''}</div>`:'';
+  const t=b.tonight,tonight=now&&t?`<div class="card bcard"><div class="micro">Tonight</div><h2>Asleep by ${clockMin(t.bed)}</h2><p class="note">For ${hmm(t.base+t.fromLoad)} of sleep.</p></div>`:'';
+  const how=howRow(SCORE,`${SCORE} is how recovered your body is ${now?'today':'that day'}, 0 to 100, named after the fuel cells run on.`,
+    points&&why&&`The chips beside each reading are points against a usual night, which scores ${b.usualNight}.`,points&&why&&`${SCORE}’s usual leans to recent nights, so it can differ from the usual on Today.`);
+  return head+pageCols(hero+warningsHTML(b,now)+(now?liveCard(b):''),weekCard(b)+why,loadCard(b,now)+tonight+how);
+}
+
+/* ---------- the week view ---------- */
+/* The week view of Body: a week, a month or 6 months of Ready and Load, and what helps or hurts. The app works all of
+   it out (BodyWeek.swift and BodyHabits.swift in apple/FuelCore) and names the habits; this page only draws it */
+const SPANS={week:['Week','This week'],month:['Month','Last 30 days'],half:['6 months','Last 6 months']};
+let bodyWeeks={}; // the answers by span
+function askBodyWeek(){
+  if(!hasToday()||!healthOn()||unopened||!ui.span)return;
+  const span=ui.span;
+  try{window.fuelHealth.bodyWeek(span)}catch(e){bodyWeekArrived(JSON.stringify({ok:false,span}))}
+}
+function bodyWeekArrived(reply){
+  let r=null;try{r=JSON.parse(reply)}catch(e){}
+  if(!r||!Object.hasOwn(SPANS,r.span))return;
+  bodyWeeks[r.span]=r.ok&&Array.isArray(r.marks)&&r.marks.length&&r.habits?r:{ok:false,span:r.span};
+  if((ui.tab==='today'||ui.pg==='score')&&ui.span===r.span||ui.tab==='progress'&&!ui.pg&&r.span==='half')showAdded();
+}
+const dates=(a,b)=>parseD(a).getMonth()===parseD(b).getMonth()?shortDate(a)+' to '+parseD(b).getDate():shortDate(a)+' to '+shortDate(b);
+/* gen.py's chart. In a week each mark has its value, and LIFT is written out. Thirty days, or 26 weeks, leave 10 to 12
+   px a mark: too narrow for that, so only the lowest and the last Ready and the highest Load are written, a small
+   square marks a lifting day, and a finger on the chart shows any other */
+function weekChart(r){
+  const W=chartW,ms=r.marks,n=ms.length,wide=r.span==='week',col=W/n,x=i=>i*col+col/2,last=n-1;
+  // READY and LOAD each have a line of their own, above the value of a 100 or a 21 and under that of a Ready of 0
+  const RT=wide?44:38,RH=84,LT=RT+RH+58,LH=96,B=LT+LH,H=B+(wide?44:28),half=wide?12:col*.34,edge=wide?2:1.5;
+  const y=v=>RT+RH-v/100*RH,top=v=>B-v/LOAD_TOP*LH,p=v=>v.toFixed(1);
+  const text=(at,h,t,cls='',anchor='middle')=>`<text x="${p(at)}" y="${p(h)}" text-anchor="${anchor}"${cls&&` class="${cls}"`}>${t}</text>`;
+  const near=at=>at<22?'start':at>W-22?'end':'middle',put=(i,h,t,cls)=>near(x(i))==='middle'?text(x(i),h,t,cls):near(x(i))==='start'?text(0,h,t,cls,'start'):text(W,h,t,cls,'end');
+  const has=k=>ms.map((_,i)=>i).filter(i=>ms[i][k]!=null),ready=has('ready'),load=has('load');
+  let named=ready,topped=load,low=-1;
+  if(!wide){
+    low=ready.reduce((a,i)=>a<0||ms[i].ready<ms[a].ready?i:a,-1); // written under its dot, clear of the line
+    const end=ready[ready.length-1];
+    named=ready.length?[low,...(Math.abs(end-low)*col>26?[end]:[])]:[];
+    topped=load.length?[load.reduce((a,i)=>ms[i].load>ms[a].load?i:a,load[0])]:[];
+  }
+  // a day with no Ready breaks the line: nothing is known there
+  const runs=ready.reduce((all,i)=>{const run=all[all.length-1];if(run&&run[run.length-1]===i-1)run.push(i);else all.push([i]);return all},[]);
+  const line=runs.filter(run=>run.length>1).map(run=>`<polyline class="trend" points="${run.map(i=>p(x(i))+','+p(y(ms[i].ready))).join(' ')}"/>`).join('');
+  const bars=load.map(i=>`<rect x="${p(x(i)-half)}" y="${p(top(ms[i].load))}" width="${p(half*2)}" height="${p(ms[i].load/LOAD_TOP*LH)}" style="stroke-width:${edge}"/>`).join('');
+  // a week has room for a Tor, 26 wide, on each day. A month or 6 months has 10 to 12 px a mark: dots
+  const dots=ready.map(i=>wide?`<g class="tor atp" data-band="${BAND[ms[i].band]||''}" transform="translate(${p(x(i)-13)} ${p(y(ms[i].ready)-13)}) scale(${(26/56).toFixed(4)})">${torShapes('',BAND[ms[i].band]||'lime',TOR_EYES[ms[i].band]||'open',{line:1.8})}</g>`
+    :`<circle class="dot ${BAND[ms[i].band]||''}" cx="${p(x(i))}" cy="${p(y(ms[i].ready))}" r="4" stroke-width="${edge}"/>`).join('');
+  const wd=k=>parseD(k).toLocaleDateString('en-US',{weekday:'short'}),axis=ms.map((m,i)=>{
+    if(wide)return text(x(i),B+18,wd(m.k)[0]+' '+parseD(m.k).getDate(),i===last?'b':'')+(m.lift?text(x(i),B+36,'Lift'):'');
+    const lift=m.lift?`<rect class="lifted" x="${p(x(i)-2.5)}" y="${B+4}" width="5" height="5" style="stroke:none"/>`:'';
+    if(i===last)return lift+put(i,B+25,r.span==='half'?'Now':shortDate(m.k),'b');
+    if(r.span==='month')return lift+((last-i)%7===0?put(i,B+25,shortDate(m.k)):'');
+    // the first week that starts in a month carries its name, away from the last label and the left edge
+    return i&&parseD(m.k).getMonth()!==parseD(ms[i-1].k).getMonth()&&x(i)<W-44?text(x(i),B+25,parseD(m.k).toLocaleDateString('en-US',{month:'short'})):'';
+  }).join('');
+  const day=m=>m.to?dates(m.k,m.to):`${wd(m.k)}, ${shortDate(m.k)}`;
+  const said=m=>[m.ready==null?`no ${SCORE}`:`${SCORE} ${r0(m.ready)}, ${esc(String(m.band||'').toLowerCase())}`,m.load==null?'no Load':'Load '+one(m.load),m.lift&&'lift'].filter(Boolean).join(' · ');
+  if(!wide)charts.weekchart=ms.map((m,i)=>({x:x(i),y:y(m.ready==null?0:m.ready),none:m.ready==null,tip:`${day(m)}<br><span>${said(m)}</span>`}));
+  const label=wide?ms.map(m=>day(m)+': '+said(m)).join('. '):`${SCORE} as dots and Load as bars, ${r.span==='half'?'a mark a week for 26 weeks':'a mark a day for 30 days'}. ${r.title}`;
+  return `<div class="chart wkchart"${wide?'':' id="weekchart"'}><svg role="img" aria-label="${esc(label)}" viewBox="0 0 ${W} ${H}">${text(0,8,SCORE,'','start')}${text(0,LT-24,'Load','','start')}
+    ${bars}${topped.map(i=>put(i,top(ms[i].load)-5,one(ms[i].load),'v')).join('')}<line class="base" x1="0" x2="${W}" y1="${B}" y2="${B}"/>${line}${dots}${
+    named.map(i=>wide?text(x(i),y(ms[i].ready)-17,r0(ms[i].ready),'n'):put(i,y(ms[i].ready)+(i===low?17:-9),r0(ms[i].ready),'b')).join('')}${axis}
+    ${wide?'':`<line class="cross" y1="${RT}" y2="${B}" style="display:none"/><circle class="mark crossdot" r="5" style="display:none"/>`}</svg>${wide?'':'<div class="tip"></div>'}</div>`;
+}
+function habitCards(h){
+  const outcome={ready:`${SCORE} next morning`,sleep:'Sleep that night'};
+  const row=l=>`<div class="brow"><div class="nm">${esc(l.name)}<small>${outcome[l.outcome]}, ${plural(l.with,'day')} against ${l.without}${l.sameAs?`. ${l.opposite?'Exactly the days without':'The same days as'} “${esc(l.sameAs)}”, so either could be the reason`:''}</small></div><span class="chip ${l.points>0?'lime':'sun'}">${l.points>0?'+':'-'}${Math.abs(l.points)}</span></div>`;
+  const note=`<p class="note">From your last ${h.days} days of meals, workouts, steps and nights in mTOR and Apple Health. A line shows only with ${h.leastDays} days or more on each side and a gap of ${h.leastGap} points or more. It is a pattern, not proof. Meals count on days you mark complete.</p>`;
+  const card=(name,rows,more='')=>`<div class="card bcard"><div class="micro">${name}</div>${rows}${more}</div>`;
+  if(!h.helps.length&&!h.hurts.length){
+    const s=h.next,needs=s&&[s.with&&s.with+' with it',s.without&&s.without+' without it'].filter(Boolean).join(' and ');
+    const short=s?`${h.compared?'The next habit to compare':'The closest'} is “${esc(s.name)}”. It needs at least ${plural(s.with+s.without,'more day')}: ${needs}.`:'';
+    return card('What helps, what hurts',`<h2>${h.compared?`No habit moved ${SCORE} or Sleep by ${h.leastGap} points`:'Too few days to compare yet'}</h2>${short?`<p class="ans" style="margin-top:8px">${short}</p>`:''}`,note);
+  }
+  const none=t=>`<p class="ans" style="margin:8px 0">${t}</p>`;
+  return card('What helps',h.helps.map(row).join('')||none('Nothing stands out yet.'))+card('What hurts',h.hurts.map(row).join('')||none('Nothing stands out yet.'),note);
+}
+function vBodyWeek(){
+  const span=ui.span,r=bodyWeeks[span],back={week:6,month:29,half:181}[span],t=today();
+  charts={};chartW=chartWidth()-4; // this card has 16 of padding, not 14
+  const from=r&&r.ok?r.marks[0].k:addDays(t,-back),to=r&&r.ok?r.marks.at(-1).to||r.marks.at(-1).k:t;
+  const home=ui.tab==='progress'?['pgBack','Progress']:['bodyWeekClose',ui.ready?SCORE:'Today'];
+  const head=`<div class="readytop"><button class="btn round" data-a="${home[0]}"${ui.tab==='today'?' data-back':''} aria-label="Back to ${home[1]}">${chevron(-1)}</button><div><div class="micro">${dates(from,to)}</div><h1>${SPANS[span][1]}</h1></div></div>
+  <div class="seg views" role="group" aria-label="How far back">${Object.entries(SPANS).map(([k,[l]])=>`<button data-a="bodySpan" data-s="${k}" class="${span===k?'on':''}" aria-pressed="${span===k}">${l}</button>`).join('')}</div>`;
+  const say=(text,more='')=>`<div class="card bcard ahead"><p class="ans">${text}</p>${more}</div>`;
+  if(!r)return head+say('Working out these days…');
+  const again=r.ok?'':rereadLine(bodyRead());if(again)return head+say(again);
+  if(!r.ok)return head+say('These days could not be worked out. Unlock the phone, then tap Try again.','<button class="btn full" style="margin-top:12px" data-a="bodyWeekAsk">Try again</button>');
+  const key=(cls,t)=>`<span><i class="${cls}"></i>${t}</span>`;
+  const any=r.marks.some(m=>m.ready!=null||m.load!=null),lift=span==='month'&&r.marks.some(m=>m.lift);
+  return head+`<div class="card bcard">${fig(4)}<div class="micro">Load and ${SCORE}</div><h2>${esc(r.title)}</h2>${any?weekChart(r)
+    +`<div class="legend">${key('sq','Load')}${key('round lime','go')}${key('round sun','ease off')}${key('round coral','rest')}${lift?key('lifted','lift'):''}</div>`
+    +(span==='week'?'':`<p class="note">${span==='month'?'One mark a day.':'One mark for each 7 days, their mean.'} Touch the chart for values.</p>`):''}</div>`+habitCards(r.habits);
+}
+
+/* ---------- actions ---------- */
+Object.assign(A,{
+  bodyStep(d){const k=addDays(bodyKey(),+d.n);if(k>today())return;ui.bodyDay=k===today()?null:k;render();askBody()},
+  bodyAsk(){delete bodyDays[bodyKey()];render();askBody()},
+  bodyHealth(){folds.clear();ui.tab='settings';ui.sp='health';window.scrollTo(0,0);render();askScores()},
+  readyOpen(){const b=bodyDays[bodyKey()];if(!b||!b.ok)return;ui.ready=true;leaveToday();render()},
+  readyClose(){ui.ready=false;if(!ui.card)return backToToday();render();window.scrollTo(0,ui.card.at||0)},
+  bodyEdit(){editNumbers()},
+  // the week view opens from Today and from ATP opened, and goes back to where it was opened
+  bodyWeekOpen(){if(ui.ready){ui.spanAt=window.scrollY||0;window.scrollTo(0,0)}else leaveToday();ui.span='week';render();askBodyWeek()},
+  bodyWeekClose(){ui.span=null;if(ui.ready){render();window.scrollTo(0,ui.spanAt||0)}else backToToday();askBody()},
+  bodySpan(d){if(!Object.hasOwn(SPANS,d.s))return;ui.span=d.s;render();askBodyWeek()},
+  bodyWeekAsk(){delete bodyWeeks[ui.span];render();askBodyWeek()},
+  bodyRow(d){const on=bodyRows();setBodyRows(on.includes(d.id)?on.filter(x=>x!==d.id):[...on,d.id])},
+  bodyMove(d){const on=bodyRows(),i=on.indexOf(d.id),j=i+ +d.n;if(i<0||j<0||j>=on.length)return;[on[i],on[j]]=[on[j],on[i]];setBodyRows(on)},
+});
