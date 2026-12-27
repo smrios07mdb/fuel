@@ -36,7 +36,7 @@ public enum BodyWeek {
         let from = BodyScores.first(for: first(span, now, settings, calendar), settings, calendar)
         let store = BodyStore(folder: folder)
         let days = try store.days(
-            from: HealthDays.key(from, calendar), through: HealthDays.key(now, calendar))
+            from: HealthDays.key(from, calendar), through: HealthDays.key(now, calendar), calendar: calendar, now: now)
         let data = try Files.read(folder.appending(path: FileStore.dataFile))
         return try reply(
             days, data.map(TrainingLog.init) ?? TrainingLog(),

@@ -28,13 +28,13 @@ private func written(_ ms: Double?, _ zone: String?) -> String? {
 private func late(_ day: Int) -> Bool { day % 3 == 0 }
 
 /// 10:50 PM to 6:45 AM, a walk at 7:30 AM and lifting in mTOR at 12:10 PM.
-private func record(_ day: Int) -> BodyDays.Day {
+private func record(_ day: Int, knowsZone: Bool) -> BodyDays.Day {
     var record = BodyDays.Day(k: key(day))
     (record.start, record.end) = (ms(day, 0), ms(day + 1, 0))
     let after = late(day - 1), move = Double(abs(day) % 2)
     record.night = .init(
         bed: ms(day, -70 / 60), wake: ms(day, 6.75), inBed: 7.9 * 3600, asleep: (after ? 5.5 : 7.6) * 3600)
-    record.night?.zone = home
+    record.night?.zone = knowsZone ? home : nil
     (record.hrv, record.hrvReadings) = ((after ? 38 : 52) + move, 80)
     (record.resting, record.breathing) = (55 + move, 14)
     record.heart = .init(minute: Array(450..<485), bpm: Array(repeating: 130, count: 35))
@@ -50,11 +50,13 @@ private func record(_ day: Int) -> BodyDays.Day {
 }
 
 /// The phone's folder: 40 days, last read at noon on day 0 where he was.
-private func folder(zones: String = #","zones":[{"from":"","zone":"America/Bogota"}]"#) throws -> URL {
+private func folder(
+    zones: String = #","zones":[{"from":"","zone":"America/Bogota"}]"#, knowsZone: Bool = true
+) throws -> URL {
     let folder = FileManager.default.temporaryDirectory.appending(path: "away-\(UUID().uuidString)")
     let body = folder.appending(path: "Body")
     try FileManager.default.createDirectory(at: body, withIntermediateDirectories: true)
-    for (month, days) in Dictionary(grouping: (-60...0).map(record), by: { String($0.k.prefix(7)) }) {
+    for (month, days) in Dictionary(grouping: (-60...0).map { record($0, knowsZone: knowsZone) }, by: { String($0.k.prefix(7)) }) {
         try JSONEncoder().encode(days).write(to: body.appending(path: "\(month).json"))
     }
     let until = at(0, 12).timeIntervalSinceReferenceDate
@@ -73,8 +75,11 @@ private func folder(zones: String = #","zones":[{"from":"","zone":"America/Bogot
 private let now = at(0, 13)
 
 @Suite struct PastDaysAwayTests {
-    @Test func aPastNightAndItsWorkoutsAreWrittenByTheClockWhereHeWas() throws {
-        let folder = try folder()
+    /// Also a night a sleep app wrote with no time zone.
+    @Test(arguments: [true, false]) func aPastNightAndItsWorkoutsAreWrittenByTheClockWhereHeWas(
+        knowsZone: Bool
+    ) throws {
+        let folder = try folder(knowsZone: knowsZone)
         defer { try? FileManager.default.removeItem(at: folder) }
         let days = try places.map {
             try BodyScreen.reply(folder: folder, day: key(-3), now: now, calendar: calendar($0))

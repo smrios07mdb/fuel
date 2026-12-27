@@ -90,7 +90,7 @@ public enum BodyScreen {
         /// Readings far from usual, which Ready leaves out.
         public var warnings: [BodyScores.Warning]?
         public var asleep, needed, bed, wake: Double?
-        /// The time zone the night was slept in, to write `bed` and `wake` by. Nil when Health does not give it.
+        /// The time zone the night was slept in, to write `bed` and `wake` by. Nil when not known.
         public var zone: String?
         public var workouts: [BodyScores.Workout] = []
         public var numbers: [Number] = []
@@ -173,7 +173,7 @@ public enum BodyScreen {
         let store = BodyStore(folder: folder)
         let days = try store.days(
             from: HealthDays.key(BodyScores.first(for: from, settings, calendar), calendar),
-            through: BodyScores.lastRecord(for: date, calendar))
+            through: BodyScores.lastRecord(for: date, calendar), calendar: calendar, now: now)
         let log = try Files.read(folder.appending(path: FileStore.dataFile)).map(TrainingLog.init) ?? TrainingLog()
         return try reply(
             days, log, day: date, readUntil: store.readUntil(), now: now, settings: settings, calendar: calendar,

@@ -41,7 +41,7 @@ public enum BodySleep {
         public var asleep, inBed: Double?
         /// Milliseconds since 1970.
         public var bed, wake: Double?
-        /// The time zone the night was slept in, to write both by. Nil when Health does not give it.
+        /// The time zone the night was slept in, to write both by. Nil when not known.
         public var zone: String?
         /// The times the night is on time by, in minutes after midnight by the clock, and how far the night was from
         /// them: above zero is later.
@@ -98,7 +98,7 @@ public enum BodySleep {
         let first = BodyReading.first(date, settings, calendar)
         let days = try store.days(
             from: HealthDays.key(BodyScores.first(for: first, settings, calendar), calendar),
-            through: HealthDays.key(date, calendar))
+            through: HealthDays.key(date, calendar), calendar: calendar, now: now)
         let log = try Files.read(folder.appending(path: FileStore.dataFile)).map(TrainingLog.init) ?? TrainingLog()
         return reply(days, log, day: date, now: now, settings: settings, calendar: calendar)
     }

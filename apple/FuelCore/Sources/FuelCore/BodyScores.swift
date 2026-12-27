@@ -42,7 +42,7 @@ public enum BodyScores {
         public var band: String?
         public var loadFrom, loadTo: Double?
         public var asleep, needed, inBed, bed, wake: Double?
-        /// The time zone the night was slept in, to write `bed` and `wake` by. Nil when Health does not give it.
+        /// The time zone the night was slept in, to write `bed` and `wake` by. Nil when not known.
         public var zone: String?
         /// 0 to 100.
         public var onTime: Double?
@@ -142,17 +142,18 @@ public enum BodyScores {
         // One window more, so the first day shown and the usual under the table both have their days before.
         let all = try rows(
             folder: folder, from: BodyDays.add(-max(count - 1, settings.usual.days), to: today, calendar),
-            through: today, settings: settings, calendar: calendar)
+            through: today, settings: settings, now: now, calendar: calendar)
         return Reply(ok: true, days: all.suffix(count).reversed(), usual: usual(before: all.count - 1, in: all, settings))
     }
 
     /// A row for every day from one to another, both included, from the files in `folder`.
     public static func rows(
-        folder: URL, from: Date, through: Date, settings: ScoreSettings, calendar: Calendar
+        folder: URL, from: Date, through: Date, settings: ScoreSettings, now: Date = .now, calendar: Calendar
     ) throws -> [Row] {
         let start = first(for: from, settings, calendar)
         let days = try BodyStore(folder: folder).days(
-            from: HealthDays.key(start, calendar), through: lastRecord(for: through, calendar))
+            from: HealthDays.key(start, calendar), through: lastRecord(for: through, calendar), calendar: calendar,
+            now: now)
         let log = try Files.read(folder.appending(path: FileStore.dataFile)).map(TrainingLog.init) ?? TrainingLog()
         return rows(days, log, from: from, through: through, settings: settings, calendar: calendar)
     }

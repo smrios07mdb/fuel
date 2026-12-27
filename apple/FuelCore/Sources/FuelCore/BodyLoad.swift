@@ -123,7 +123,7 @@ public enum BodyLoad {
         let store = BodyStore(folder: folder)
         let days = try store.days(
             from: HealthDays.key(BodyScores.first(for: first(date, settings, calendar), settings, calendar), calendar),
-            through: BodyScores.lastRecord(for: date, calendar))
+            through: BodyScores.lastRecord(for: date, calendar), calendar: calendar, now: now)
         let log = try Files.read(folder.appending(path: FileStore.dataFile)).map(TrainingLog.init) ?? TrainingLog()
         return try reply(
             days, log, day: date, readUntil: store.readUntil(), now: now, settings: settings, calendar: calendar,

@@ -178,9 +178,9 @@ public enum BodyHabits {
             .map { $0 >= Double(settings.mealAfterHour * 60) }
     }
 
-    /// When the last food of a day was logged, in minutes from its midnight, by the clock where he was. For this alone a day runs to
-    /// `dayEndsHour` the next morning: food logged before it counts with the evening before, also when mTOR files
-    /// it under the new day. Calories and protein stay on the day it is filed under.
+    /// When the last food of a day was logged, in minutes from its midnight, by the clock where he was. For this alone
+    /// a day runs to `dayEndsHour` the next morning: food logged before it counts with the evening before, also when
+    /// mTOR files it under the new day. Calories and protein stay on the day it is filed under.
     ///
     /// Not known when the day is not marked complete, when some food has no time or was filled in on another day,
     /// when breakfast or lunch was logged at `hour` or later, or when dinner or the last food was logged before
