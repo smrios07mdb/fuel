@@ -255,6 +255,36 @@ test('on the watch the Sleep row sits whole above the fade at the foot of the li
   }
 });
 
+// VoiceOver on the watch. No test here can run Swift, so these read what the screens tell it.
+test('VoiceOver can change the weight on the watch with a swipe, as far as the crown can', () => {
+  const screen = read('apple/Watch/Food/WeightScreen.swift');
+  assert.match(screen, /\.accessibilityElement\(children: \.ignore\)\s*\.accessibilityLabel\("Weight"\)/);
+  assert.match(screen, /\.accessibilityValue\("\\\(BodyWeight\.text\(tenths: tenths\)\) \\\(unit\)"\)/);
+  const [, from, through] = screen.match(/from: (\d+), through: (\d+), by: 1,/);
+  assert.ok(screen.includes(`turned = Double(min(max(tenths + (direction == .increment ? 1 : -1), ${from}), ${through}))`));
+});
+
+test('with VoiceOver on, Meal logged and Saved on the watch stay until a double tap closes them', () => {
+  for (const [file, id, name] of [
+    ['apple/Watch/Food/LoggedScreen.swift', 'logged.id', 'Text(logged.name)'],
+    ['apple/Watch/Body/AppleScreen.swift', 'saved?.id ?? ""', 'Text("Saved: '],
+  ]) {
+    const screen = read(file);
+    assert.match(screen, /@Environment\(\\\.accessibilityVoiceOverEnabled\) private var voiceOver\n/, file);
+    // VoiceOver is part of the task's id, so the wait starts again when it is turned off.
+    assert.ok(screen.includes(`.task(id: failed || voiceOver ? "" : ${id}) {`), file);
+    assert.match(screen.split('.task(id: failed')[1], /^[^\n]*\n[^\n]*!?voiceOver\b[^\n]*return/, file);
+    // The way out that keeps what was logged: the name is a button.
+    assert.match(screen.split(name)[1].split('\n            Text(')[0],
+      /\.accessibilityAddTraits\(\.isButton\)\s*\.accessibilityHint\("Closes"\)\s*\.accessibilityAction \{ close\(\) \}/, file);
+  }
+  // While one of them is open, VoiceOver cannot reach the page under it, where a double tap could log another meal.
+  const app = read('apple/Watch/FuelWatchApp.swift');
+  assert.match(app, /private var covered: Bool \{ logged != nil \|\| asking \}/);
+  assert.match(app, /\.tabViewStyle\([^\n]*\)\s*\.accessibilityHidden\(true, isEnabled: covered\)/);
+  assert.match(app, /PageDots\([^\n]*\n\s*\.accessibilityHidden\(true, isEnabled: covered\)/);
+});
+
 test('back from a list of Apple\'s words the watch shows the number and the rows, not scrolled away', () => {
   assert.doesNotMatch(appleScreen, /scrollTo|ScrollViewReader|scrollPosition|defaultScrollAnchor/);
 });

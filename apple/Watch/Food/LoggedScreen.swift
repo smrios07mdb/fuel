@@ -9,9 +9,11 @@ struct Logged: Equatable {
     let total: Pack.Macros
 }
 
-/// What was logged, with Undo. It goes back to Food by itself, or on a tap outside Undo.
+/// What was logged, with Undo. It goes back to Food by itself, or on a tap outside Undo. With VoiceOver on it stays:
+/// reading it takes longer than the wait.
 struct LoggedScreen: View {
     @Environment(\.look) private var look
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     let model: WatchModel
     let logged: Logged
     let close: () -> Void
@@ -37,6 +39,10 @@ struct LoggedScreen: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, Screen.side)
                 .padding(.top, 6)
+                // VoiceOver's way out that keeps the meal.
+                .accessibilityAddTraits(.isButton)
+                .accessibilityHint("Closes")
+                .accessibilityAction { close() }
             Text("\(Int(logged.total.kcal.rounded()).formatted()) kcal, \(Int(logged.total.p.rounded())) g protein")
                 .font(Type.sans(14)).foregroundStyle(look.muted)
                 .lineLimit(1).frame(height: 19)
@@ -67,8 +73,8 @@ struct LoggedScreen: View {
         .onTapGesture(perform: close)
         .alert("Not saved. Try again.", isPresented: $failed) {}
         // It does not go back while it says the Undo was not saved. The time starts over once that is closed.
-        .task(id: failed ? "" : logged.id) {
-            if failed { return }
+        .task(id: failed || voiceOver ? "" : logged.id) {
+            if failed || voiceOver { return }
             try? await Task.sleep(for: .seconds(4))
             if !Task.isCancelled { close() }
         }
