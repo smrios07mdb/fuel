@@ -12,7 +12,7 @@ public struct BuildLife: Equatable, Sendable {
 
     /// `built` is `FuelBuiltAt` in Info.plist, such as "2030-01-15T12:00:00Z". It is empty in a build from the Mac, which
     /// lasts by another rule: nil then, and for text that is not a moment.
-    public init?(built: String?, calendar: Calendar = .current) {
+    public init?(built: String?, calendar: Calendar = HealthDays.calendar()) {
         guard let built, let made = try? Date(built, strategy: .iso8601),
             let end = calendar.date(byAdding: .day, value: Self.days, to: made),
             let warning = calendar.date(byAdding: .day, value: -Self.warned, to: end)

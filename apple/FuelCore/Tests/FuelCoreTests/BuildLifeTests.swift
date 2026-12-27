@@ -26,6 +26,13 @@ func theDayIsThePhonesOwn(zone: String, until: String) throws {
     #expect(try BuildLife(built: "2026-12-23T02:00:00Z", calendar: calendar(zone))?.until == until)
 }
 
+/// The page compares Gregorian dates, so a phone set to another calendar must not change the year.
+@Test func theDefaultCalendarGivesAGregorianYear() throws {
+    let life = try #require(BuildLife(built: "2026-06-15T12:00:00Z"))
+    #expect(life.until == "2026-09-13")
+    #expect(life.warnFrom == "2026-08-30")
+}
+
 /// A build from the Mac has no stamp, and an app built without the setting would hold its name.
 @Test(arguments: [nil, "", "$(BUILT_AT)", "71", "2026-12-23"])
 func noStampNoEnd(built: String?) {
