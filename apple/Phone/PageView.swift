@@ -129,6 +129,8 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
             self, selector: #selector(entryArrived), name: PhoneLink.arrived, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(bodyRead), name: BodyReads.read, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(bodyRead), name: PhoneLink.noted, object: nil)
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(leaving), name: UIApplication.didEnterBackgroundNotification, object: nil)
     }
 
     /// Goes to the tab a tapped widget is about, at once or when the page has opened.
@@ -152,6 +154,13 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
 
     @objc private func entryArrived() {
         view?.evaluateJavaScript("window.fuelArrived && window.fuelArrived()")
+    }
+
+    /// The page sends the day's copy for iCloud Drive as mTOR leaves the screen. The app is held until the page has
+    /// had its turn: iOS may else stop it first.
+    @objc private func leaving() {
+        let hold = CloudDrive.Hold()
+        view?.evaluateJavaScript("window.fuelClosing && window.fuelClosing()") { _, _ in hold.end() }
     }
 
     private func answer(_ call: Call) -> String? {

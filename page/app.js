@@ -351,7 +351,7 @@ document.addEventListener('change',ev=>{
 });
 /* what was typed and waits to be saved (saveSoon): on leaving the field, and on leaving the app, before what is made from the saved data */
 document.addEventListener('focusout',saveTyped);
-document.addEventListener('visibilitychange',()=>{if(document.hidden){saveTyped();clearTimeout(snapT);snapshot().catch(()=>{});sendPack();writeHealth();dailyCopy()}else addWaiting()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){saveTyped();clearTimeout(snapT);snapshot().catch(()=>{});sendPack();writeHealth();dailyCopy(true)}else addWaiting()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){rollDay();askHealth();checkCloud();if(ui.tab==='today'&&ui.ready)askBody();liveTick()}});
 setInterval(()=>{if(cloud&&cloud.waiting&&!document.hidden)checkCloud()},5000); // until iCloud says it is uploaded
 if(window.addEventListener)for(const type of ['pageshow','focus'])window.addEventListener(type,rollDay);
@@ -400,6 +400,7 @@ window.fuelBodyWorkout=workoutArrived; // one walk's or workout's
 window.fuelBodySleep=sleepArrived; // the Sleep page
 window.fuelHealthWritten=healthWritten; // and this after a write
 window.fuelCloudStatus=cloudArrived; // and this about the copy in iCloud Drive
+window.fuelClosing=leaveCopy; // and this as it leaves the screen
 checkCloud();
 offerSnapshot();addWaiting();sendPack();askHealth();writeHealth(true);askBody();
 if('ResizeObserver' in window)new ResizeObserver(()=>document.documentElement.style.setProperty('--bar',$('#bar').offsetHeight+'px')).observe($('#bar'));

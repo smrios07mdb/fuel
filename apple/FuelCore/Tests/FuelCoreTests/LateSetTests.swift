@@ -104,8 +104,9 @@ private final class Watch {
     var pack = try madePack()
     pack.added = [early.id]
     try watch.give(pack)
-    // Erased, or older data brought back: the phone would date the next set by itself.
+    // Erased since: it is not listed, and not asked for again. The phone would date the next set by itself.
     pack.added = []
+    pack.sendAgainFrom = early.at + 1
     try watch.give(pack)
     try watch.tick(1, 24.5)
 

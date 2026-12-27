@@ -2,7 +2,7 @@
 // Shared helpers are in helpers.mjs. Run: node --test test/settings.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { flush, memoryStorage, memoryDb, openApp, fromPlus, logByPaste, text, replaceOff, replace, pickFile, importFile, todayTotals, rounded, LINES, LINES_TOTAL, fillUp, DAMAGED, settle, putSnap, damagedWithSnapshot, usedPhone, PROGRAM_A, PROGRAM_B, loadProgram, training, logSets, withTwoBlocks, eraseAll, setClock, block, phoneInbox, watchApp, arrive, tapTime, entryOf, setEntry, writePhone, connected, openBody, words, eatDays, moveTo } from './helpers.mjs';
+import { flush, memoryStorage, memoryDb, openApp, fromPlus, logByPaste, text, replaceOff, replace, pickFile, importFile, todayTotals, rounded, LINES, LINES_TOTAL, fillUp, DAMAGED, settle, putSnap, damagedWithSnapshot, usedPhone, PROGRAM_A, PROGRAM_B, loadProgram, training, logSets, withTwoBlocks, eraseAll, setClock, block, phoneInbox, watchApp, arrive, tapTime, entryOf, setEntry, writePhone, connected, openBody, words, eatDays, moveTo, meal } from './helpers.mjs';
 
 // Back up now, on Settings, Backup, and back to Foods.
 async function backUp(app) {
@@ -1258,6 +1258,81 @@ test('the copy last seen uploaded keeps the reminder off as the app opens', asyn
   await app.tap('tab', { t: 'today' });
   assert.ok(!reminded(app));
   assert.equal(phone.checks, 1, 'and it looks again');
+});
+
+// mTOR goes to the background, or is closed: iOS tells the page it is hidden, and the app calls fuelClosing too
+function leave(app) {
+  app.context.document.hidden = true;
+  app.fire('visibilitychange');
+  app.run('window.fuelClosing()');
+  app.context.document.hidden = false;
+}
+
+test('a meal and a workout logged after the day’s first copy are in the one sent on leaving', async () => {
+  const phone = cloudPhone(), watch = phoneInbox();
+  const app = openApp(memoryStorage(), undefined, undefined, watch, undefined, phone.cloud);
+  app.arrives = status => app.run(`window.fuelCloudStatus(${JSON.stringify(JSON.stringify(status))})`);
+  await loadProgram(app, PROGRAM_A);
+  await logSomething(app);
+  app.arrives({});
+  assert.equal(phone.sent.length, 1);
+  const day = app.run('today()');
+  app.arrives({ day });
+
+  arrive(app, watch, meal('c1', day, '19:00', 650), setEntry('c2', day, '18:00'),
+    entryOf('c3', day, '18:30', 'workout', { key: { block: 'made-up-a', cycle: 0, day: 0 }, start: tapTime(day, '17:55'), end: tapTime(day, '18:30') }));
+  app.run('dailyCopy()'); // the timer after that save: the day has its copy
+  assert.equal(phone.sent.length, 1, 'not at each save');
+  leave(app);
+  assert.equal(phone.sent.length, 2, 'once, though both the page and the app say it left');
+  const sent = JSON.parse(phone.sent[1].text);
+  assert.equal(phone.sent[1].day, day);
+  assert.ok(sent.log[day].entries.some(e => e.kcal === 650), 'the meal');
+  assert.equal(sent.training.blocks['made-up-a'].sets.filter(x => x.done).length, 1, 'the set');
+  assert.ok(sent.training.blocks['made-up-a'].times['0|0'], 'the workout');
+  assert.equal(app.run('S.meta.lastBackup'), 0);
+
+  leave(app);
+  assert.equal(phone.sent.length, 2, 'nothing changed since');
+  app.run('S.targets.p = 210; save()');
+  leave(app);
+  assert.equal(phone.sent.length, 3);
+});
+
+test('leaving sends the copy also before the first answer about the folder, and after it was cut short last time', async () => {
+  const storage = memoryStorage(), first = openCloud(cloudPhone(), storage);
+  await logSomething(first);
+  const phone = cloudPhone(), app = openCloud(phone, storage); // opened again, with nothing new to save
+  leave(app);
+  assert.equal(phone.sent.length, 1);
+  assert.equal(JSON.parse(phone.sent[0].text).log[app.run('today()')].entries.length, 1);
+});
+
+test('a copy that could not be written is sent again on leaving', async () => {
+  const phone = cloudPhone(), app = openCloud(phone);
+  await logSomething(app);
+  app.arrives({});
+  leave(app);
+  assert.equal(phone.sent.length, 1, 'sent already');
+  app.arrives({ day: ago(app, 0), problem: 'write' });
+  assert.match(leadOf(app), /could not be written\. mTOR tries again when you next leave the app\./);
+  leave(app);
+  assert.equal(phone.sent.length, 2);
+  app.arrives({ day: ago(app, 0), uploaded: ago(app, 0) });
+  leave(app);
+  assert.equal(phone.sent.length, 2);
+});
+
+test('with iCloud off leaving sends nothing, and a copy left as it was is said on Backup', async () => {
+  const phone = cloudPhone(), app = openCloud(phone);
+  app.arrives({ problem: 'off' });
+  await logSomething(app);
+  leave(app);
+  assert.equal(phone.sent.length, 0);
+
+  await backupScreen(app);
+  app.arrives({ day: ago(app, 0), uploaded: ago(app, 0), kept: true });
+  assert.match(text(app, '#cloudsec'), /has entries this iPhone lacks, so mTOR left it as it was\./);
 });
 
 test('the Backup screen says where the copy stands, and the app saves with iCloud off', async () => {

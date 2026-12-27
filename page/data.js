@@ -826,7 +826,8 @@ function addSetEntry(e){ // a set or an unset. The later of the two sides wins
   x.from=e.id;
 }
 const ADD={
-  meal(e){day(e.day).entries.push(...e.items.map(i=>({id:uid(),slot:e.slot,foodId:i.foodId,name:i.name,g:i.g,kcal:i.kcal,p:i.p,c:i.c,f:i.f,group:e.group||'',...(i.amt?{amt:i.amt}:{}),at:e.at,from:e.id})))},
+  /* the ids come from the entry's, so a meal sent again to a restored phone is the same records in Apple Health */
+  meal(e){day(e.day).entries.push(...e.items.map((i,n)=>({id:e.id+'i'+n,slot:e.slot,foodId:i.foodId,name:i.name,g:i.g,kcal:i.kcal,p:i.p,c:i.c,f:i.f,group:e.group||'',...(i.amt?{amt:i.amt}:{}),at:e.at,from:e.id})))},
   weight(e){
     const all=S.weighed||(S.weighed={}),last=all[e.day],was=S.weights[e.day],wasBy=(S.weightBy||{})[e.day];
     if(last&&last.at>=e.at)return; // a weight typed later stands
@@ -1098,8 +1099,9 @@ function packNow(){
     weight:packWeight(),
     program:packProgram(),
     added:Object.keys(S.synced||{}),dropBefore:S.dropBefore||0,
-    // older data was brought back: the watch sends again what it still holds and `added` lacks, but nothing dropped or erased on purpose
-    ...(S.replacedAt?{sendAgainFrom:Math.max(S.dropBefore||0,S.erasedAt||0)}:{})};
+    // the watch sends again what it still holds and `added` lacks, but nothing dropped or erased on purpose. In every pack:
+    // the data may be older than the watch's, such as after the iPhone was restored from its backup, which the page cannot see
+    sendAgainFrom:Math.max(S.dropBefore||0,S.erasedAt||0)};
 }
 /* each save is followed by one pack. A burst of saves, such as typing, makes one */
 let packT=0;

@@ -60,7 +60,8 @@
     shareApple(){sync('appleShare')},
   };
   /* the daily copy of the backup file in iCloud Drive (apple/Phone/CloudDrive.swift). check and copy only start: the
-     app answers by calling window.fuelCloudStatus with {day, uploaded, waiting, problem, fewer} */
+     app answers by calling window.fuelCloudStatus with {day, uploaded, waiting, problem, fewer, kept}. As mTOR leaves
+     the screen, the app calls window.fuelClosing, and the page sends the copy if it may have changed */
   window.fuelCloud={
     // the day of the newest uploaded copy, as last seen. null before the first one
     last:()=>sync('cloudLast').uploaded||null,

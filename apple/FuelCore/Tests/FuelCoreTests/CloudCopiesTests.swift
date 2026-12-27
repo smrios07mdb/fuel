@@ -16,12 +16,37 @@ private struct Drive {
     func names() throws -> [String] {
         try FileManager.default.contentsOfDirectory(atPath: folder.path(percentEncoded: false)).sorted()
     }
+
+    func text(_ day: String) throws -> String {
+        try String(contentsOf: folder.appending(path: CloudCopies.name(day: day)), encoding: .utf8)
+    }
+
+    /// Nothing can be added to the folder or renamed in it, as when a write fails.
+    func lock(_ locked: Bool) throws {
+        try FileManager.default.setAttributes(
+            [.posixPermissions: locked ? 0o500 : 0o700], ofItemAtPath: folder.path(percentEncoded: false))
+    }
 }
 
-/// A backup file with food on the first `days` days of 2029.
-private func backup(days: Int) -> String {
+/// A backup file with food on the first `days` days of 2029. `note` makes the data differ.
+private func backup(days: Int, note: String = "") -> String {
     let log = (0..<days).map { #""2029-01-\#(String(format: "%02d", $0 + 1))":{"entries":[{}]}"# }
-    return #"{"format":"fuel-backup","version":2,"log":{\#(log.joined(separator: ","))},"weights":{}}"#
+    return #"{"format":"fuel-backup","version":2,"log":{\#(log.joined(separator: ","))},"weights":{},"note":"\#(note)"}"#
+}
+
+private let today = "2030-01-01"
+
+/// A backup as the page writes it: the ids of the foods logged today, how many sets are done today, and when the
+/// file was made.
+private func logged(_ foods: [String], sets: Int = 0, made: Int = 1, weighed: Bool = false) -> String {
+    let done = (0..<sets).map { #"{"cycle":0,"day":0,"slot":0,"set":\#($0),"done":true,"date":"\#(today)"}"# }
+    let entries = foods.map { #"{"id":"\#($0)","kcal":400}"# }
+    let weights = weighed ? #""\#(today)":80"# : ""
+    return #"""
+        {"format":"fuel-backup","version":2,"meta":{"lastBackup":\#(made)},"weights":{\#(weights)},
+         "log":{"\#(today)":{"entries":[\#(entries.joined(separator: ","))]}},
+         "training":{"blocks":{"a":{"sets":[\#(done.joined(separator: ","))]}}}}
+        """#
 }
 
 private func day(_ offset: Int, from start: String = "2030-01-01") -> String {
@@ -30,15 +55,90 @@ private func day(_ offset: Int, from start: String = "2030-01-01") -> String {
     return first.addingTimeInterval(Double(offset) * 86_400).formatted(format)
 }
 
-@Test func oneCopyADayAndASecondSaveAddsNone() throws {
+@Test func oneCopyADayWhichHoldsWhatWasLoggedSince() throws {
     let drive = Drive()
-    #expect(try drive.copies.add(backup(days: 1), day: "2030-01-01") == .written(fewer: false))
-    #expect(try drive.copies.add(backup(days: 2), day: "2030-01-01") == .already)
+    var mine: Set<String> = []
+    func add(_ text: String, day: String = today) throws -> CloudCopies.Added {
+        try drive.copies.add(text, day: day, mine: mine) { mine.insert($0) }
+    }
+    #expect(try add(logged(["breakfast"])) == .written(fewer: false))
+    let full = logged(["breakfast", "lunch"], sets: 3, made: 2, weighed: true)
+    #expect(try add(full) == .written(fewer: false))
     #expect(try drive.names() == ["fuel-backup-2030-01-01.json"])
-    let kept = try String(contentsOf: drive.folder.appending(path: "fuel-backup-2030-01-01.json"), encoding: .utf8)
-    #expect(kept == backup(days: 1), "a copy is never written over, and holds the page's text as it is")
-    #expect(try drive.copies.add(backup(days: 2), day: "2030-01-02") == .written(fewer: false))
-    #expect(try drive.names().count == 2)
+    #expect(try drive.text(today) == full, "the page's text as it is")
+
+    // Only the time it was made differs: nothing to write, today or on a new day.
+    #expect(try add(logged(["breakfast", "lunch"], sets: 3, made: 3, weighed: true)) == .already)
+    #expect(try add(logged(["breakfast", "lunch"], sets: 3, made: 4, weighed: true), day: "2030-01-02") == .already)
+    #expect(try drive.text(today) == full)
+    #expect(try drive.names().count == 1)
+
+    // A food deleted on this phone goes from its own copy.
+    #expect(try add(logged(["lunch"], sets: 3, made: 5, weighed: true)) == .written(fewer: false))
+    #expect(try !drive.text(today).contains("breakfast"))
+}
+
+@Test func anEmptyOrNewlyInstalledAppNeverReplacesAFullerCopy() throws {
+    let drive = Drive()
+    let full = logged(["breakfast", "lunch"], sets: 3, weighed: true)
+    _ = try drive.copies.add(full, day: today)
+    var mine: Set<String> = []
+    func add(_ text: String) throws -> CloudCopies.Added {
+        try drive.copies.add(text, day: today, mine: mine) { mine.insert($0) }
+    }
+    // A new install: empty, then with something of its own, then with more foods than the copy has.
+    #expect(try add(#"{"log":{},"weights":{}}"#) == .empty)
+    #expect(try add(logged(["new"])) == .kept)
+    #expect(try add(logged(["new", "newer", "newest"], sets: 5, weighed: true)) == .kept)
+    // All the foods, and one set or the weigh-in short.
+    #expect(try add(logged(["breakfast", "lunch"], sets: 2, weighed: true)) == .kept)
+    #expect(try add(logged(["breakfast", "lunch"], sets: 3)) == .kept)
+    #expect(try drive.text(today) == full)
+
+    // With all the copy holds, such as after Import backup, it is written, and is this install's from then on.
+    #expect(try add(logged(["breakfast", "lunch", "dinner"], sets: 3, weighed: true)) == .written(fewer: false))
+    #expect(try add(logged(["lunch", "dinner"], sets: 3, weighed: true)) == .written(fewer: false))
+}
+
+@Test func aCopyWithMoreLoggedDaysIsNotWrittenOverAlsoByItsOwnPhone() throws {
+    let drive = Drive()
+    var mine: Set<String> = []
+    for text in [backup(days: 3), backup(days: 2)] {
+        _ = try drive.copies.add(text, day: today, mine: mine) { mine.insert($0) }
+    }
+    #expect(try drive.text(today) == backup(days: 3))
+}
+
+@Test func aRefreshThatFailsLeavesTheLastGoodCopy() throws {
+    let drive = Drive()
+    let good = logged(["breakfast"])
+    _ = try drive.copies.add(good, day: today)
+    // A file cut short on its way here is no backup.
+    let more = logged(["breakfast", "lunch"])
+    #expect(throws: CloudCopies.NotABackup.self) { try drive.copies.add(String(more.dropLast(20)), day: today) }
+    try drive.lock(true)
+    #expect(throws: (any Error).self) { try drive.copies.add(more, day: today) }
+    try drive.lock(false)
+    #expect(try drive.text(today) == good)
+    #expect(try drive.names() == [CloudCopies.name(day: today)])
+}
+
+@Test func bringingTodayUpToDateLeavesTheEarlierDaysAsTheyAre() throws {
+    let drive = Drive()
+    // More than are kept: only the first copy of a day removes old ones.
+    let days = (0..<20).map { day($0, from: "2029-12-01") }
+    for one in days { try drive.put(CloudCopies.name(day: one), backup(days: 1, note: one)) }
+    try drive.put(CloudCopies.name(day: today), logged(["breakfast"]))
+    #expect(try drive.copies.add(logged(["breakfast", "lunch"]), day: today) == .written(fewer: false))
+    #expect(try drive.copies.copies().count == 21)
+    for one in days { #expect(try drive.text(one) == backup(days: 1, note: one)) }
+}
+
+@Test func aDamagedCopyOfTodayIsWrittenAgain() throws {
+    let drive = Drive()
+    try drive.put(CloudCopies.name(day: today), "damaged")
+    #expect(try drive.copies.add(logged(["breakfast"]), day: today) == .written(fewer: false))
+    #expect(try drive.text(today) == logged(["breakfast"]))
 }
 
 @Test func fourteenDaysAndSixMonthsAreKeptAndOtherFilesStay() throws {
@@ -50,7 +150,7 @@ private func day(_ offset: Int, from start: String = "2030-01-01") -> String {
     for name in others { try drive.put(name, "made up") }
     // A copy a day through 9 months.
     let days = (0..<273).map { day($0) }
-    for one in days { _ = try drive.copies.add(backup(days: 3), day: one) }
+    for one in days { _ = try drive.copies.add(backup(days: 3, note: one), day: one) }
 
     let newest = days.suffix(14)
     // The last day of each of April to September. September's is among the newest 14.
@@ -73,7 +173,7 @@ private func day(_ offset: Int, from start: String = "2030-01-01") -> String {
     #expect(try drive.copies.add(backup(days: 4), day: "2030-02-01") == .written(fewer: true))
     #expect(try drive.copies.copies().count == 21)
     // As many as the copy before: the old ones go again.
-    #expect(try drive.copies.add(backup(days: 4), day: "2030-02-02") == .written(fewer: false))
+    #expect(try drive.copies.add(backup(days: 4, note: "more"), day: "2030-02-02") == .written(fewer: false))
     #expect(try drive.copies.copies().count == 14, "each month's newest is among the 14")
 }
 
@@ -109,7 +209,9 @@ private func day(_ offset: Int, from start: String = "2030-01-01") -> String {
     let found = try drive.copies.copies()
     #expect(found.map(\.day) == ["2030-01-01"])
     #expect(found.map(\.onPhone) == [false])
-    #expect(try drive.copies.add(backup(days: 1), day: "2030-01-01") == .already)
+    // It cannot be read here, so it may be the fuller one: it is left alone.
+    #expect(throws: (any Error).self) { try drive.copies.add(backup(days: 1), day: "2030-01-01") }
+    #expect(try drive.names() == [".fuel-backup-2030-01-01.json.icloud"])
 }
 
 /// What the stand-in iCloud says about uploads, and whether it is on.
@@ -154,7 +256,7 @@ private final class Sky: @unchecked Sendable {
     sky.upload = .failed(.full)
     for one in days.prefix(3) { sky.uploads[CloudCopies.name(day: one)] = .done }
 
-    let status = await sky.backup(memory: memory).copy(backup(days: 1), day: day(20))
+    let status = await sky.backup(memory: memory).copy(backup(days: 1, note: "new"), day: day(20))
     #expect(status.uploaded == "2030-01-03")
     let kept = Set((days + [day(20)]).suffix(14)).union(["2030-01-03"])
     #expect(try Set(drive.copies.copies().map(\.day)) == kept)
@@ -189,5 +291,56 @@ private final class Sky: @unchecked Sendable {
     _ = await cloud.copy(backup(days: 3), day: "2030-01-01")
     #expect(await cloud.copy(backup(days: 2), day: "2030-01-02").fewer)
     #expect(await sky.backup(memory: memory).status().fewer, "also after the app is opened again")
-    #expect(await cloud.copy(backup(days: 2), day: "2030-01-03").fewer == false)
+    #expect(await cloud.copy(backup(days: 2, note: "new"), day: "2030-01-03").fewer == false)
+}
+
+@Test func todaysCopyIsBroughtUpToDateAfterTheAppIsOpenedAgain() async throws {
+    let drive = Drive(), sky = Sky(), memory = Drive().folder.appending(path: "cloud.json")
+    sky.folder = drive.folder
+    _ = await sky.backup(memory: memory).copy(logged(["breakfast", "lunch"]), day: today)
+    // Its own copy, so a food deleted since goes from it.
+    let status = await sky.backup(memory: memory).copy(logged(["lunch"]), day: today)
+    #expect(status == CloudStatus(day: today, uploaded: today))
+    #expect(try drive.text(today) == logged(["lunch"]))
+}
+
+// Such as an iPhone restored from a backup made at breakfast: the old phone's copy of the day has more.
+@Test func aCopyFromAnotherPhoneIsKeptAndSaid() async throws {
+    let drive = Drive(), sky = Sky(), memory = Drive().folder.appending(path: "cloud.json")
+    sky.folder = drive.folder
+    let cloud = sky.backup(memory: memory)
+    _ = await cloud.copy(logged(["breakfast"]), day: today)
+    let other = logged(["breakfast", "lunch", "dinner"], sets: 2)
+    try drive.put(CloudCopies.name(day: today), other)
+
+    var status = await cloud.copy(logged(["breakfast", "snack"]), day: today)
+    #expect(status == CloudStatus(day: today, uploaded: today, kept: true))
+    #expect(try drive.text(today) == other)
+    #expect(await sky.backup(memory: memory).status().kept, "also after the app is opened again")
+    status = await cloud.copy(logged(["breakfast", "lunch", "dinner", "snack"], sets: 2), day: today)
+    #expect(status.kept == false)
+}
+
+@Test func aFailedRefreshIsSaidAndTheCopyStays() async throws {
+    let drive = Drive(), sky = Sky(), memory = Drive().folder.appending(path: "cloud.json")
+    sky.folder = drive.folder
+    let cloud = sky.backup(memory: memory)
+    _ = await cloud.copy(logged(["breakfast"]), day: today)
+    try drive.lock(true)
+    let status = await cloud.copy(logged(["breakfast", "lunch"]), day: today)
+    try drive.lock(false)
+    #expect(status.problem == .write)
+    #expect(try drive.text(today) == logged(["breakfast"]))
+    #expect(await cloud.copy(logged(["breakfast", "lunch"]), day: today).problem == nil)
+    #expect(try drive.text(today) == logged(["breakfast", "lunch"]))
+}
+
+@Test func whileANewerVersionUploadsTheDayStillCountsAsUploaded() async {
+    let drive = Drive(), sky = Sky(), memory = Drive().folder.appending(path: "cloud.json")
+    sky.folder = drive.folder
+    let cloud = sky.backup(memory: memory)
+    _ = await cloud.copy(logged(["breakfast"]), day: today)
+    sky.upload = .waiting
+    let status = await cloud.copy(logged(["breakfast", "lunch"]), day: today)
+    #expect(status == CloudStatus(day: today, uploaded: today, waiting: true))
 }

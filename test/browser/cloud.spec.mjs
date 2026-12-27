@@ -42,6 +42,10 @@ test('the first save of the day sends the backup, and it opens with Import backu
   await pasteLine(page);
   await page.waitForTimeout(1500); // longer than the app waits after a save
   expect(phone.sent).toHaveLength(2);
+  // leaving the app sends the day's copy again, with what was logged since
+  await page.evaluate(() => window.fuelClosing());
+  expect(phone.sent).toHaveLength(3);
+  expect(JSON.parse(phone.sent[2].text).log[TODAY].entries).toHaveLength(2);
   // the reminder stays until the upload is done
   await tab(page, 'Settings');
   await expect(page.locator('#app').getByText('No backup yet.')).toBeVisible();

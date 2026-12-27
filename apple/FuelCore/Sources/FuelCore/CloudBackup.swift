@@ -31,6 +31,8 @@ public struct CloudStatus: Codable, Equatable, Sendable {
     public var problem: CloudProblem?
     /// The newest copy has fewer logged days than the one before, so no older one was removed.
     public var fewer = false
+    /// The newest copy was not written over: it holds things the phone's data lacks.
+    public var kept = false
 }
 
 /// The copies and what is remembered about them, one call at a time and off the main thread.
@@ -39,6 +41,10 @@ public actor CloudBackup {
         var uploaded: String?
         var fewer: String?
         var failed = false
+        /// The day whose copy was left as it was.
+        var kept: String?
+        /// The marks of the newest copies this install wrote or matched (`CloudCopies.mark`).
+        var wrote: [String]?
     }
 
     private let folder: @Sendable () -> URL?
@@ -63,7 +69,7 @@ public actor CloudBackup {
         status(in: folder())
     }
 
-    /// The day's copy, made from the page's backup file.
+    /// The day's copy, made or brought up to date from the page's backup file.
     public func copy(_ text: String, day: String) -> CloudStatus {
         let folder = folder()
         if let folder {
@@ -71,8 +77,19 @@ public actor CloudBackup {
             do {
                 let copies = CloudCopies(folder: folder)
                 let uploaded = try copies.copies().first { state($0) == .done }?.day
-                if case .written(let fewer) = try copies.add(text, day: day, uploaded: uploaded) {
+                // Kept before the write too: an app stopped in the middle still knows its own copy.
+                let added = try copies.add(text, day: day, uploaded: uploaded, mine: Set(memory.wrote ?? [])) {
+                    mark in
+                    memory.wrote = Array(((memory.wrote ?? []).filter { $0 != mark } + [mark]).suffix(4))
+                    keep(memory)
+                }
+                switch added {
+                case .written(let fewer):
                     memory.fewer = fewer ? day : nil
+                    memory.kept = nil
+                case .already: memory.kept = nil
+                case .kept: memory.kept = day
+                case .empty: break
                 }
                 memory.failed = false
             } catch {
@@ -103,6 +120,9 @@ public actor CloudBackup {
             case .failed(let problem): status.problem = problem
             }
             status.fewer = memory.fewer == newest.day
+            status.kept = memory.kept == newest.day
+            // An earlier version of today's copy is in iCloud while the newer one is on its way.
+            if memory.uploaded == newest.day { status.uploaded = newest.day }
         }
         if memory.failed { status.problem = .write }
         memory.uploaded = status.uploaded

@@ -1168,7 +1168,7 @@ async function evening() {
 test('after a restore the watch’s entries come back once each, and nothing is doubled', async () => {
   const { phone, app, file } = await evening();
   const evening1 = { block: blockA(app), kcal: app.run("sum(entries('2030-01-01')).kcal"), weights: app.json('S.weights') };
-  assert.equal(phone.lastPack().sendAgainFrom, undefined, 'no restore, nothing to send again');
+  assert.deepEqual(sendAgain(app, phone, [...BEFORE, ...AFTER]), [], 'every entry the watch holds is listed');
   await restore(app, file);
   assert.equal(mealsOn(app, '2030-01-01').length, 1);
   assert.deepEqual(sendAgain(app, phone, [...BEFORE, ...AFTER]), AFTER.map(e => e.id));
@@ -1176,6 +1176,39 @@ test('after a restore the watch’s entries come back once each, and nothing is 
   assert.equal(app.run("sum(entries('2030-01-01')).kcal"), evening1.kcal);
   assert.deepEqual(app.json('S.weights'), evening1.weights);
   assert.deepEqual(sendAgain(app, phone, [...BEFORE, ...AFTER]), [], 'all confirmed');
+});
+
+// The iPhone's own backup brings back the saved data as it was. Nothing is tapped, so the page cannot tell.
+test('after the iPhone is restored from its own backup the watch sends again what it holds, each once', async () => {
+  const phone = phoneInbox(), storage = memoryStorage(), app = await watchWithProgram(phone, storage);
+  setClock(app, '2030-01-01T18:01:00');
+  arrive(app, phone, ...BEFORE);
+  const backedUp = storage.getItem('fuel.v1');
+  setClock(app, '2030-01-01T19:00:00');
+  arrive(app, phone, ...AFTER);
+
+  const restored = memoryStorage(), next = phoneInbox();
+  restored.setItem('fuel.v1', backedUp);
+  const other = watchApp(next, restored);
+  setClock(other, '2030-01-01T20:00:00');
+  assert.equal(mealsOn(other, '2030-01-01').length, 1);
+  assert.deepEqual(sendAgain(other, next, [...BEFORE, ...AFTER]), AFTER.map(e => e.id));
+  assert.equal(mealsOn(other, '2030-01-01').length, 2);
+  assert.deepEqual(blockA(other), blockA(app));
+  assert.deepEqual(other.json('S.weights'), app.json('S.weights'));
+  // the same ids as on the old iPhone, so Apple Health replaces the meal and does not take it a second time
+  const ids = a => a.json("entries('2030-01-01').map(e => e.id)");
+  assert.deepEqual(ids(other), ids(app));
+  assert.deepEqual(sendAgain(other, next, [...BEFORE, ...AFTER]), [], 'all confirmed');
+  assert.equal(other.run('S.replacedAt'), undefined, 'and nothing says older data was brought back');
+});
+
+test('after Erase all data the watch sends nothing again', async () => {
+  const { phone, app } = await evening();
+  await eraseAll(app);
+  await replace(app);
+  assert.deepEqual(sendAgain(app, phone, [...BEFORE, ...AFTER]), []);
+  assert.deepEqual(app.json('S.log'), {});
 });
 
 test('an undo the backup lacks takes its meal out again, and an entry undone before the restore stays out', async () => {
@@ -1201,7 +1234,7 @@ test('Drop those watch entries takes out what came back too, and leaves the back
   assert.deepEqual(blockA(app), { ...then.block, saved: {}, skipFrom: {} }, 'set 1 has the numbers of the backup again');
   assert.deepEqual(mealsOn(app, '2030-01-01').map(e => e.kcal), [300, 150]);
   assert.deepEqual(app.json('S.weights'), {});
-  assert.equal(phone.lastPack().sendAgainFrom, undefined);
+  assert.equal(phone.lastPack().sendAgainFrom, app.run('S.dropBefore'), 'nothing that was dropped');
   arrive(app, phone, ...AFTER);
   assert.deepEqual(mealsOn(app, '2030-01-01').map(e => e.kcal), [300, 150], 'a late copy changes nothing');
 

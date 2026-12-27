@@ -390,44 +390,51 @@ function openFile(text,file){
 }
 
 /* ---------- the daily copy in iCloud Drive ---------- */
-/* The iPhone app sets window.fuelCloud (apple/Phone/bridge.js): the first save of a day sends it the backup file, which
-   the app keeps in its folder in iCloud Drive (apple/FuelCore CloudCopies.swift). A browser has none, and nothing here
-   runs there. cloud: what the app last said, {day, uploaded, waiting, problem, fewer}, and checked once it has
-   looked in the folder. Only an uploaded copy counts */
+/* The iPhone app sets window.fuelCloud (apple/Phone/bridge.js): the first save of a day sends it the backup file, and so
+   does leaving mTOR with something new. The app keeps one file a day in its folder in iCloud Drive (apple/FuelCore
+   CloudCopies.swift), and decides there whether to write over it. A browser has none, and nothing here runs there.
+   cloud: what the app last said, {day, uploaded, waiting, problem, fewer, kept}, and checked once it has looked in the
+   folder. Only an uploaded copy counts */
 let cloud=null,cloudT=0,cloudWanted=false,cloudBad='',fewerSaid='';
+let cloudStale=true; // the file may hold more than the last one sent. So also as the app opens: the last time it may have been cut short
 const CLOUD_PROBLEMS={
   off:'iCloud Drive is off for mTOR. Turn it on in Settings, under your name, then iCloud.',
   full:'Your iCloud storage is full. Free up space in iCloud.',
   unreachable:'iCloud cannot be reached. Try again when the phone is online.',
-  write:'The file could not be written. mTOR tries again at your next save.',
+  write:'The file could not be written. mTOR tries again when you next leave the app.',
   upload:'iCloud did not take the upload. Check iCloud Drive in Settings.'};
 const FEWER='The newest copy has fewer logged days than the one before. All older copies were kept.';
+const KEPT='The newest copy in iCloud Drive has entries this iPhone lacks, so mTOR left it as it was. Import backup can bring them back.';
 const cloudFresh=()=>!!(cloud&&cloud.uploaded)&&dayDiff(cloud.uploaded,today())<2;
 // an uploaded copy newer than the last Back up now: the one to name where a backup's date is said
 const cloudNewer=()=>!!(cloud&&cloud.uploaded)&&(!S.meta.lastBackup||cloud.uploaded>ymd(new Date(S.meta.lastBackup)));
 function cloudWarn(m){if(toast.undo)setTimeout(()=>cloudWarn(m),1000);else toast(m)} // it can wait: never over an Undo
 const dayAgo=k=>{const n=dayDiff(k,today());return shortDate(k)+', '+(n>0?plural(n,'day')+' ago':'today')};
 /* after a save. A moment later, so that a burst of saves makes one copy and the screen is drawn first */
-function queueCopy(){if(!window.fuelCloud)return;cloudWanted=true;clearTimeout(cloudT);cloudT=setTimeout(dailyCopy,1000)}
-function dailyCopy(){
-  if(!window.fuelCloud||!cloudWanted||!cloud||!cloud.checked||unopened||bad||save.ok===false)return; // only what the file holds
+function queueCopy(){if(!window.fuelCloud)return;cloudWanted=cloudStale=true;clearTimeout(cloudT);cloudT=setTimeout(dailyCopy,1000)}
+/* leaving: mTOR goes to the background or closes. It does not wait for the first answer about the folder */
+function dailyCopy(leaving){
+  if(!window.fuelCloud||!(leaving?cloudStale:cloudWanted&&cloud&&cloud.checked))return;
+  if(unopened||bad||save.ok===false)return; // only what the file holds
   const day=today();
-  if(cloud.day===day){cloudWanted=false;return}
+  if(!leaving&&cloud.day===day){cloudWanted=false;return} // the day has its copy: leaving brings it up to date
   if(cloud.problem==='off')return;
-  cloudWanted=false;
+  cloudWanted=cloudStale=false;
   const prev=S.meta.lastBackup;
   S.meta.lastBackup=Date.now(); // in the copy, as in Back up now. The phone's own date stays: no file was shared
   const text=madeBackup();
   S.meta.lastBackup=prev;
   if(text===null){if(cloudBad!==day){cloudBad=day;cloudWarn(NOT_MADE);paintCloud()}return}
   cloudBad='';
-  try{window.fuelCloud.copy(day,text)}catch(e){} // the data is saved either way. The next save tries again
+  try{window.fuelCloud.copy(day,text)}catch(e){cloudStale=true} // the data is saved either way. Leaving again tries again
 }
+function leaveCopy(){saveTyped();dailyCopy(true)} // the app calls it too: iOS may stop mTOR before the page hears it is hidden
 function checkCloud(){if(window.fuelCloud)try{window.fuelCloud.check()}catch(e){}}
 function cloudArrived(json){
   let next;try{next=JSON.parse(json)}catch(e){return}
   const was=backupNotice();
   cloud={...next,checked:true};
+  if(cloud.problem==='write')cloudStale=true; // not written: sent again on leaving
   if(cloud.fewer&&fewerSaid!==cloud.day){fewerSaid=cloud.day;cloudWarn(FEWER)}
   paintCloud();
   if(was!==backupNotice()&&['today','foods','settings'].includes(ui.tab)&&!document.body.classList.contains('sheet'))showAdded();
@@ -446,6 +453,7 @@ function cloudSec(){
   const not=cloud.checked&&(cloudBad===today()||cloud.problem||cloud.waiting);
   return (not?'<p class="note">'+(cloud.uploaded?'Newest copy in iCloud Drive: '+dayAgo(cloud.uploaded)+'.':'No copy in iCloud Drive yet.')+'</p>':'')
     +(cloud.fewer?'<p class="note" role="status">'+FEWER+'</p>':'')
+    +(cloud.kept?'<p class="note" role="status">'+KEPT+'</p>':'')
     +'<p class="note">'+(backupAge()===null?'Back up now has not been used yet.':fileText())+'</p>';
 }
 function paintCloud(){ // only these two lines: a redraw could lose a file being chosen
@@ -880,7 +888,7 @@ const SP={
     ${keptSec()}
     <div style="margin-top:12px">${sech('Erase')}<button class="btn full" data-a="reset">Erase all data</button></div>
     ${foldRow('backups','How backups work',`<p>The file holds your food, weight and training, including your programs. Original files from your old trackers are not in it.</p>
-    <p>${cloud?'Once a day mTOR copies this file to iCloud Drive. Find it in Files, in the mTOR folder. Back up now saves one where you choose.'
+    <p>${cloud?'mTOR keeps a copy of this file for each day in iCloud Drive, and updates it when you leave the app. Find it in Files, in the mTOR folder. Back up now saves one where you choose.'
       :'Your data lives only on this phone. Back up now opens the share sheet: choose Save to Files, then iCloud Drive.'}</p>
     <p>mTOR also keeps snapshots here for the last 7 days you used it, and before each erase, import or restore. ${window.fuelFiles?'Deleting':'Clearing Safari data or deleting'} the app removes them.</p>`)}
     <input type="file" id="imp" accept="application/json,.json" style="display:none">

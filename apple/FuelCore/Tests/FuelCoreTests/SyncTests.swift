@@ -477,6 +477,7 @@ private func finish(_ watch: WatchStore, _ workout: Pack.Workout) throws {
     try withFolders { watchFolder, _ in
         let watch = try WatchStore(folder: watchFolder, now: noon)
         var pack = try madePack()
+        pack.sendAgainFrom = nil  // as from an older phone app, which asks for nothing
         try give(watch, pack)
         try watch.log(meal("m1"))
         try watch.log(meal("m2", kcal: 100))
@@ -570,6 +571,7 @@ private func finish(_ watch: WatchStore, _ workout: Pack.Workout) throws {
     try withFolders { watchFolder, _ in
         let watch = try WatchStore(folder: watchFolder, now: noon)
         var pack = try madePack()
+        pack.sendAgainFrom = nil  // as from an older phone app, which asks for nothing
         try give(watch, pack)
         try watch.log(meal("m1"))
         var weight = Entry(.weight, at: noon, timeZone: utc, id: "w1")
@@ -649,6 +651,7 @@ private func give(_ watch: WatchStore, _ pack: Pack, sendAgainFrom: Int64, now: 
     try withFolders { watchFolder, _ in
         let watch = try WatchStore(folder: watchFolder, now: noon)
         var pack = try madePack()
+        pack.sendAgainFrom = nil  // as from an older phone app, which asks for nothing
         try watch.log([meal("early", at: noon - 3600), meal("late")])
         pack.added = ["early", "late"]
         try give(watch, pack)

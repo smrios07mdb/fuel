@@ -16,19 +16,23 @@ struct CloudDrive: Sendable {
 
     func status() async -> CloudStatus { await backup.status() }
 
-    /// Finished also when mTOR is closed right after the save.
+    /// Finished also when mTOR is closed right after the page sent it.
     @MainActor
     func copy(_ text: String, day: String) async -> CloudStatus {
-        // iOS ends an app that holds on past its time, so the hold is let go then, done or not.
         let hold = Hold()
-        hold.task = UIApplication.shared.beginBackgroundTask { hold.end() }
         defer { hold.end() }
         return await backup.copy(text, day: day)
     }
 
+    /// Time from iOS to finish something with mTOR off the screen. iOS ends an app that holds on past its time, so
+    /// the hold is let go then, done or not.
     @MainActor
-    private final class Hold {
-        var task = UIBackgroundTaskIdentifier.invalid
+    final class Hold {
+        private var task = UIBackgroundTaskIdentifier.invalid
+
+        init() {
+            task = UIApplication.shared.beginBackgroundTask { self.end() }
+        }
 
         func end() {
             guard task != .invalid else { return }
