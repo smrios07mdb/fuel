@@ -139,12 +139,12 @@ test('an easy week shows the same weight as last time', async ({ context }) => {
 test('the other rules: add to every set, add to the heaviest, and reps only', async ({ context }) => {
   const page = await onTrain(context);
   await goDay(page, 'Cellar day');
-  await log(page, 'Stack lift', [[100, 5], [80, 4]]);
-  await log(page, 'Flat press', [[60, 8], [50, 8]]);
+  await log(page, 'Stack lift', [[100, 9], [80, 7]]);
+  await log(page, 'Flat press', [[60, 8], [60, 8]]);
   await log(page, 'Band wave', [[20, 12], [20, 11]]);
   await next(page);
   await goDay(page, 'Cellar day');
-  await says(page, 'Stack lift', '110, 90 lb, same reps. This exercise adds 10 lb every time.');
+  await says(page, 'Stack lift', '110, 90 lb, same reps. Every set made its reps, so add 10 lb.');
   await says(page, 'Flat press', '65 lb × 8 reps. That is 5 lb more than your heaviest set last time.');
   await says(page, 'Band wave', '13+ reps a set at 20 lb. Your best set last time had 12.');
   await tickSet(page, 'Stack lift', 2);
@@ -154,6 +154,19 @@ test('the other rules: add to every set, add to the heaviest, and reps only', as
   await log(page, 'Band wave', [[20, 15], [20, 15]]);
   await next(page); // the easy week
   await says(page, 'Stack lift', '90 lb, same as last time. This cycle holds your loads.');
+});
+
+test('missed reps keep the weight, and missed twice in a row lower it', async ({ context }) => {
+  const page = await onTrain(context);
+  await log(page, 'Wobble press', [[100, 6], [100, 5], [100, 4]]);
+  await next(page);
+  await openEx(page, 'Wobble press');
+  await says(page, 'Wobble press', '100 lb, more reps than last time. Add 5 lb once every set reaches 11.');
+  await log(page, 'Wobble press', [[100, 6], [100, 6], [100, 5]]);
+  await next(page); // the lighter week, third in the block
+  await openEx(page, 'Wobble press');
+  await says(page, 'Wobble press', '90 lb × 7 reps. Reps fell short two times in a row, so this is lighter.');
+  await expect(await weight(page, 'Wobble press', 1)).toHaveAttribute('placeholder', '90');
 });
 
 test('the load step can be changed for an exercise, and blank goes back to the program', async ({ context }) => {

@@ -51,16 +51,14 @@ A **name** below is 1 to 64 letters, digits, `-`, `_` or `:`, starting with a le
 
 `kind` * and `text` * (the rule in words). The kinds:
 
-| `kind` | When the last logged sets call for more |
+| `kind` | When the weight may go up ("Last time and targets") |
 | --- | --- |
 | `double` | add reps up to `repsHigh` on every set, then add `step` and start again at `repsLow` |
 | `every-set` | add `step` to every set, same reps |
 | `fixed-reps` | add `step` to the heaviest load and use it on every set, same reps |
 | `reps` | add reps only. At the top, make the exercise harder some other way |
 
-`every-set` and `fixed-reps` add `step` each time. `double` and `reps` look at the reps: at the top means every logged set reached `repsHigh`.
-
-A cycle with `hold` overrides every rule: loads stay.
+A cycle with `hold` overrides every rule: loads do not go up.
 
 A slot without `step` has no load to add, so give it a `reps` rule.
 
@@ -117,13 +115,23 @@ The last time for an exercise is its newest logged sets in an earlier cycle of t
 - A swapped exercise looks at every day, also the other days of the current cycle.
 - Within a cycle the same day comes first, then days in order. On the same day the same slot comes first.
 
-The target comes from those sets and the slot's rule. A ticked set with blank reps has not reached `repsHigh`.
+The target comes from those sets and the slot's rule. Every rule reads the reps, and the first of these that fits decides:
+
+1. **Lighter.** Reps fell short in the last session and in the one before it: every load goes down by as many whole load steps as fit in 10% of it, and by at least one. So the drop is at most 10%, or one step where a step is more than that. Without a load step it is in steps of the warm-up `roundTo`, else 5 lb or 2.5 kg. A load the steps would take to nothing stays. This also goes in a `hold` cycle.
+2. **Hold.** A `hold` cycle keeps the loads.
+3. **Same weight.** A planned set is not logged, has blank reps or is short of its reps. For `double` and `reps` a set must reach `repsHigh`, of the last session's slot and of this one. For the others it must make the reps the last session's slot planned. A logged set added to the plan that is short also counts here. `fixed-reps` also needs every planned set done at the heaviest load.
+4. **Same weight after a break.** The exercise has no dated log in the 14 days up to this workout, in any block.
+5. **Up**, or for reps only, make it harder.
+
+A set is short when it has fewer reps than the slot's `setReps` for it, else `repsLow`, else the first number in `reps`. Only planned sets make a session short, and a set not logged or with blank reps does not. A `hold` cycle is never short. The planned sets are the slot's `sets` less the ones removed with Remove set.
 
 Ticking a set fills its empty fields. The load comes from the target, else from last time. The reps are the first of these that gives a number:
 
-- What the target names: `repsLow` after a raise or a harder start, the slot's own reps for `fixed-reps`, one more than the best set for `reps`, `repsHigh` when no load was logged.
+- What the target names: `repsLow` after a raise or a harder start, the planned reps at the same weight or lighter, the slot's own reps for `fixed-reps`, one more than the best set for `reps`, `repsHigh` when no load was logged.
 - The set's `setReps`.
 - Last time.
+
+With a load to lift, a tick never puts in fewer reps than the set is short of (above), so a number the app filled in is never a miss. A `hold` cycle is the exception. A `reps` target with a load does not ask for fewer than `repsLow` either.
 
 Warm-up loads are a percent of the heaviest load typed today, else of the target, else of last time. That is the suggestion. The weight and reps of each warm-up set can be changed for that workout, on the iPhone or the watch. A changed one stays as typed, and one left alone keeps following the suggestion. Warm-up sets are in no count, target or last time.
 
