@@ -226,12 +226,21 @@ private let moves = [
         #expect(away.key(at(key(9), 19, home)) == key(9) && away.key(at(key(10), 7, home)) == key(10))
     }
 
+    /// The last read is at 12:30 AM in Madrid on the 10th, 6:30 PM on the 9th in New York. He lands there that evening.
+    @Test func aDayBegunWhereHeLeftBeginsAgainWhereHeLands() {
+        let (madrid, ny) = (calendar("Europe/Madrid"), calendar(home))
+        let away = DayZones(
+            ny, kept: DayZones(madrid).changes, until: at(key(9), 0.5, "Europe/Madrid"), now: at(key(8), 20, home))
+        #expect(away.changes.map(\.from) == ["", key(9)])
+        #expect(away.key(at(key(8), 19.75, home)) == key(8) && away.key(at(key(9), 7, home)) == key(9))
+    }
+
     /// Read at any hour in one zone, and in the other from 1 to 30 hours later, also across the date line.
     @Test(arguments: [
         ("Europe/Madrid", home), (home, "Europe/Madrid"), ("Asia/Tokyo", "Pacific/Honolulu"),
         ("Pacific/Honolulu", "Asia/Tokyo"), ("Pacific/Kiritimati", "Pacific/Midway"),
     ])
-    func noDayEndsBeforeItStartsAndTheDayOfTheLastReadKeepsItsStart(_ from: String, _ to: String) {
+    func noDayEndsBeforeItStartsAndNoneIsAheadOfTheDateHere(_ from: String, _ to: String) {
         let before = DayZones(calendar(from))
         for hour in 0..<24 {
             for later in 1...30 {
@@ -239,7 +248,14 @@ private let moves = [
                 let now = until.addingTimeInterval(Double(later) * 3600)
                 let zones = DayZones(calendar(to), kept: before.changes, until: until, now: now)
                 #expect((6...14).allSatisfy { zones.start(of: key($0)) <= zones.start(of: key($0 + 1)) })
-                #expect(zones.start(of: before.key(until)) == before.start(of: before.key(until)))
+                let (last, here) = (before.key(until), HealthDays.key(now, calendar(to)))
+                #expect(zones.key(now) <= here)
+                // The day of the last read keeps its start, unless that day is still to come where he is now.
+                let next = DayZones.add(1, to: here)
+                #expect(
+                    last > here
+                        ? zones.start(of: next) == at(next, 0, to)
+                        : zones.start(of: last) == before.start(of: last))
             }
         }
     }

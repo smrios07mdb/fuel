@@ -216,6 +216,8 @@ public struct BodyStore: Sendable {
             try write(state, to: doneFile)
             from = days.upperBound
         }
+        // A move west can take back a day that an earlier read had begun. Its minutes are in the days up to today now.
+        try removeDays(after: today)
         return state
     }
 
@@ -369,6 +371,14 @@ public struct BodyStore: Sendable {
         let old = try records(of: name)
         let new = (old.filter { $0.k < from || $0.k >= to } + days).sorted { $0.k < $1.k }
         if new != old { try write(new, to: file(name)) }
+    }
+
+    private func removeDays(after day: String) throws {
+        for month in try months() where month >= day.prefix(7) {
+            let old = try records(of: month)
+            let new = old.filter { $0.k <= day }
+            if new != old { try write(new, to: file(month)) }
+        }
     }
 
     /// What is kept for a month, yyyy-MM, before it is written over. A file that cannot be opened has the next read

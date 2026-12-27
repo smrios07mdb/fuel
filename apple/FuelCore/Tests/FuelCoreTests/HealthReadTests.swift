@@ -62,6 +62,9 @@ private func records(_ health: MadeUpHealth, _ from: String, _ to: String) async
     private static let since = "2030-12-22"
     private static let days = (22...31).map { "2030-12-\($0)" }
 
+    /// On the clock in New York, on a day the clocks stay as they are.
+    private func time(_ day: String, _ hour: Double) -> Date { at(day).addingTimeInterval(hour * 3600) }
+
     /// A weigh-in, a dance class and some active energy on one day, at this time on the clock of this zone.
     private func add(_ n: Int, at hour: Double, _ zone: Calendar, to held: inout MadeUpHealth.Held) {
         let start = HealthDays.start(of: Self.days[n], calendar: zone)!.addingTimeInterval(hour * 3600)
@@ -128,18 +131,55 @@ private func records(_ health: MadeUpHealth, _ from: String, _ to: String) async
     }
 
     /// From Madrid, mTOR is first opened at 8 PM in New York on the 28th, when Madrid has the 29th. The evening's
-    /// reading is on the 28th all the same, and the next morning's on the 29th.
-    @Test func aLateLandingWestKeepsTheEveningOnItsDate() async throws {
+    /// reading is on the 28th all the same, and the next morning's on the 29th. The last read in Madrid was at 2 PM on
+    /// the 28th there, or at 12:30 AM on the 29th, which is 6:30 PM in New York.
+    @Test(arguments: [8, 18.5]) func aLateLandingWestKeepsTheEveningOnItsDate(_ lastRead: Double) async throws {
         let madrid = HealthDays.calendar(TimeZone(identifier: "Europe/Madrid")!)
         let folder = noRecords()
         defer { try? FileManager.default.removeItem(at: folder) }
         var held = MadeUpHealth.Held()
         for n in 0..<6 { add(n, at: 9, madrid, to: &held) }
-        _ = try await open(held, madrid, at("2030-12-28", 8), folder)
-        add(6, at: 19, calendar, to: &held)
+        _ = try await open(held, madrid, time("2030-12-28", lastRead), folder)
+        add(6, at: 19.75, calendar, to: &held)
         expect(try await open(held, calendar, at("2030-12-28", 20), folder), days: 7, finished: 6, "that evening")
         add(7, at: 7, calendar, to: &held)
         expect(try await open(held, calendar, at("2030-12-29", 9), folder), days: 8, finished: 7, "next morning")
+    }
+
+    /// The read at 12:30 AM in Madrid began a day with a class at 12:15, which is 6:15 PM in New York. After landing,
+    /// that day is still to come, and the class is once in the records, on the day before. Also over the new year, when
+    /// the two days are in two files.
+    @Test(arguments: [("2030-12-28", "2030-12-29"), ("2030-12-31", "2031-01-01")])
+    func aDayTakenBackLeavesNoRecord(_ evening: String, _ begun: String) async throws {
+        let madrid = HealthDays.calendar(TimeZone(identifier: "Europe/Madrid")!)
+        let folder = noRecords()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var held = MadeUpHealth.Held()
+        func dance(_ day: String, _ hour: Double) {
+            let start = time(day, hour)
+            held.sessions.append(
+                .init(
+                    workout: .init(
+                        start: start, end: start.addingTimeInterval(600), name: "Dance", seconds: 600, kcal: 50,
+                        source: "com.example.dance")))
+        }
+        /// The day of each class in the records, and each day that has a record.
+        func records() throws -> (classes: [String], days: [String]) {
+            let days = try BodyStore(folder: folder).days(from: Self.since, through: "2031-01-02")
+            return (days.flatMap { day in day.workouts.map { _ in day.k } }, days.map(\.k))
+        }
+        dance(evening, 3)
+        dance(evening, 18.25)
+        _ = try await open(held, madrid, time(evening, 18.5), folder)
+        #expect(try records().classes == [evening, begun])
+
+        _ = try await open(held, calendar, at(evening, 20), folder)
+        #expect(try records().classes == [evening, evening])
+        #expect(try records().days.last == evening)
+
+        dance(begun, 7)
+        _ = try await open(held, calendar, at(begun, 9), folder)
+        #expect(try records().classes == [evening, evening, begun])
     }
 
     /// The records are read again after an update of the app, or when a month of them does not open. The trip's days
