@@ -439,7 +439,7 @@ async function healthArrived(reply){
   let copy=false,noCopy=false;
   // a safety copy before the first read changes anything. Without one, only a backup made today will do
   if(first&&hasData()&&!unopened&&!bad&&!rep){
-    try{await snapPut(snapRec('pre-'+Date.now(),'before Apple Health'));copy=true;prune().then(snapInfo,()=>{})}
+    try{await snapPut(snapRec('pre-'+Date.now(),HEALTH_COPY));copy=true;prune().then(snapInfo,()=>{})}
     catch(e){noCopy=!(Date.now()-S.meta.lastBackup<DAY_MS)}
   }
   healthBusy=null; // only now: nothing else may start a read while the copy is being made
