@@ -107,7 +107,7 @@ A logged entry has its own numbers, for the grams eaten. Editing a food changes 
 
 - `training`: every program and logged set. [Training data](training-data.md) describes it, and the backup file.
 - `healthRead`: when Apple Health was last read.
-- The watch bookkeeping: `synced`, `weighed`, `replacedAt` (when older data was brought back) and `dropBefore` ([phone and watch](watch-sync.md)).
+- The watch bookkeeping: `synced`, `weighed`, `replacedAt` (when older data was brought back), `dropBefore`, `erasedAt` (when all was last erased), `late` (what the watch's older entries changed since the restore) and `inHealth` (workouts Apple Health has from the watch) ([phone and watch](watch-sync.md)).
 
 The backup file holds `training`, `synced` and `weighed` of these, not the others.
 

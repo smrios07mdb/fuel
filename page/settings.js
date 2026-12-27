@@ -144,6 +144,7 @@ function okData(j){
     &&opt(j.workouts,o=>dated(o,a=>list(a,w=>isObj(w)&&isStr(w.name)&&isNum(w.min)&&opt(w.kcal,isNum))))&&opt(j.healthRead,h=>isObj(h)&&isNum(h.at)&&opt(h.first,f=>isObj(f)&&isNum(f.kept)&&list(f.week,r=>isObj(r)&&isDay(r.k)&&isNum(r.before)&&isNum(r.after))))
     &&opt(j.training,okTraining)
     &&opt(j.synced,o=>keyed(o,isNum,isId))&&opt(j.weighed,o=>dated(o,w=>isObj(w)&&isNum(w.at)&&opt(w.was,isNum)&&opt(w.from,isId)))
+    &&opt(j.dropBefore,isNum)&&opt(j.erasedAt,isNum)&&opt(j.inHealth,a=>list(a,w=>isObj(w)&&isNum(w.start)&&isNum(w.end)))
     &&['targets','profile','settings','meta'].every(k=>opt(j[k],o=>isObj(o)&&Object.entries(o).every(([f,v])=>
       !d[k].hasOwnProperty(f)||(choice[f]?choice[f].includes(v):typeof d[k][f]==='number'?isNum(v):typeof v===typeof d[k][f]))))
     &&opt(j.targets,t=>opt(t.trainOn,x=>typeof x==='boolean')&&opt(t.trainKcal,isNum));
@@ -266,6 +267,26 @@ function drawReplace(){
 function dropReplace(){ // the sheet is closing or changing: nothing is replaced, and its safety copy goes
   const r=rep;rep=null;if(r&&r.rec&&!r.busy)dropCopy(r.rec);
 }
+/* what the new data must still know from the old, for the watch and Apple Health (docs/watch-sync.md, "After a restore").
+   was may never have been checked, so nothing in it is taken for granted */
+function carryOver(was,r){
+  const now=Date.now(),later=(k,...more)=>{const at=Math.max(was[k]||0,S[k]||0,...more);if(at)S[k]=at};
+  // dropped or erased on purpose: gone for good. After an erase, so is what the watch was sending again
+  later('dropBefore',r.erase&&was.replacedAt||0);
+  later('erasedAt',r.erase?now:0);
+  if(!r.older)return;
+  S.replacedAt=now;delete S.late;
+  if(S.training&&S.training===was.training){ // it stayed as it is, so its entries are in. Only food and weights went
+    const gone=new Set([...Object.values(was.log).flatMap(d=>(d&&d.entries)||[]),...Object.values(was.weighed||{})].map(x=>x.from));
+    S.synced={...Object.fromEntries(Object.entries(was.synced||{}).filter(([id])=>!gone.has(id))),...S.synced};
+  }
+  // Apple Health has these workouts from the watch. The list is kept too: the next restore may hold one this data lacks
+  const times=s=>Object.values(blocks(s)).flatMap(b=>Object.values((b&&b.times)||{}));
+  const has=new Map([...(was.inHealth||[]),...(S.inHealth||[]),...times(was).filter(t=>t.health)].map(({start,end})=>[start+'|'+end,{start,end}]));
+  if(!has.size)return;
+  S.inHealth=[...has.values()];
+  for(const t of times(S))if(S.inHealth.some(w=>w.start<=t.end&&w.end>=t.start))t.health=true;
+}
 async function doReplace(){
   const r=rep;if(!r||r.busy||!canReplace(r))return;
   r.busy=true;
@@ -285,7 +306,7 @@ async function doReplace(){
   }
   rep=null;
   const back=r.erase||hasOwn()?keep():null;
-  S=r.next;if(window.fuelWatch&&r.older)S.replacedAt=Date.now();
+  const was=S;S=r.next;if(window.fuelWatch)carryOver(was,r);
   if(save()){closeBad();dropOffer();if(r.erase&&window.fuelWatch)try{window.fuelWatch.erased()}catch(e){}}if(r.after)r.after();closeSheet();render();done(r.msg(),back);
   addWaiting();
 }

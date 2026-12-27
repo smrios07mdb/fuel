@@ -85,10 +85,15 @@ public final class WatchStore {
         let time = now.milliseconds
         var next = stored
         for index in next.indices where added.contains(next[index].entry.id) { next[index].confirmed = true }
-        // One the phone never confirmed stays however old it is: only the person can have it dropped, on the phone.
-        next.removeAll { item in
-            item.confirmed ? item.entry.at < time - Self.keepConfirmed : item.entry.at < drop
+        next.removeAll { $0.confirmed && $0.entry.at < time - Self.keepConfirmed }
+        // The phone had these and lost them with a restore, so they wait again. Without the field it was an erase.
+        if let from = pack?.sendAgainFrom {
+            for index in next.indices where next[index].entry.at >= from && !added.contains(next[index].entry.id) {
+                next[index].confirmed = false
+            }
         }
+        // One the phone does not have stays however old it is: only the person can have it dropped, on the phone.
+        next.removeAll { !$0.confirmed && $0.entry.at < drop }
         if next.count != stored.count || zip(next, stored).contains(where: { $0.confirmed != $1.confirmed }) {
             try save(next)
         }
@@ -118,10 +123,10 @@ public final class WatchStore {
         let undone = undone
         let takingBack = Set(waiting.compactMap(\.of))
         for item in stored where item.entry.kind == .meal && item.entry.day == day {
-            // Once in the phone's data and no longer listed: erased, or older data brought back. It never waits again.
+            // Once in the phone's data and no longer listed: erased, or lost in a restore on an older phone app.
             if current != nil && item.confirmed && !added.contains(item.entry.id) { continue }
             let inTotal = current != nil && added.contains(item.entry.id)
-            // In the total, only a waiting undo comes off. A confirmed one is counted there, or a restore lost it.
+            // In the total, only a waiting undo comes off. A confirmed one is counted there.
             let sign: Double =
                 inTotal ? (takingBack.contains(item.entry.id) ? -1 : 0) : (undone[item.entry.id] == nil ? 1 : 0)
             for food in item.entry.items ?? [] {

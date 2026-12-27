@@ -781,6 +781,42 @@ function takeBack(of,at){ // an Undo on the watch of an entry already added. Wha
     for(const[k,id]of Object.entries(b.saved||{}))if(id===of)delete b.saved[k];
   }
 }
+/* Everything a watch entry can change, piece by piece, as text: a map from where it is to what it holds. After older
+   data came back, S.late notes what the entries from before then changed, so that the button on Backup can take that out */
+const LATE_DAYS=['weights','weightBy','weightTyped','weighed'], LATE_KEYS=['times','saved','skips','skipFrom','swaps','swapFrom'], LATE_LISTS=['sets','unfit','warmSets'];
+const lateKey=x=>[x.cycle,x.day,x.slot,x.set,x.exercise].join('|');
+function latePieces(){
+  const all=new Map(),add=(v,...where)=>{const k=JSON.stringify(where);if(v!==undefined&&!all.has(k))all.set(k,JSON.stringify(v))};
+  for(const k of Object.keys(S.log))for(const e of entries(k))add(e,'log',k,e.id);
+  for(const n of LATE_DAYS)for(const[k,v]of Object.entries(S[n]||{}))add(v,n,k);
+  for(const[id,b]of Object.entries(blocks())){
+    for(const n of LATE_KEYS)for(const[k,v]of Object.entries(b[n]||{}))add(v,'block',id,n,k);
+    for(const n of LATE_LISTS)for(const x of b[n]||[])add(x,'block',id,n,lateKey(x));
+  }
+  return all;
+}
+function noteLate(was){
+  const now=latePieces();
+  for(const k of new Set([...was.keys(),...now.keys()]))if(was.get(k)!==now.get(k))(S.late||(S.late=[])).push([k,was.get(k)??null,now.get(k)??null]);
+}
+function putPiece(where,v){ // v undefined takes it out
+  const[part,id,n,k]=where,inList=(list,same)=>{const i=list.findIndex(same);if(i<0){if(v!==undefined)list.push(v)}else list.splice(i,1,...(v===undefined?[]:[v]))};
+  const inMap=(o,key)=>{if(v===undefined)delete o[key];else o[key]=v};
+  if(part==='log')return inList(day(id).entries,e=>e.id===n);
+  if(part!=='block')return inMap(S[part]||(S[part]={}),id);
+  const b=blocks()[id];if(!b)return;
+  if(LATE_LISTS.includes(n)){inList(b[n]||(b[n]=[]),x=>lateKey(x)===k);if(n==='unfit'&&!b.unfit.length)delete b.unfit}
+  else inMap(b[n]||(b[n]={}),k);
+}
+function dropLate(){ // the last change first. What was changed since, here or by a newer entry, stays
+  const now=latePieces();
+  for(const[k,was,then]of[...(S.late||[])].reverse()){
+    if((now.get(k)??null)!==then)continue;
+    putPiece(JSON.parse(k),was===null?undefined:JSON.parse(was));
+    if(was===null)now.delete(k);else now.set(k,was);
+  }
+  delete S.late;
+}
 const BLOCK_KINDS=['set','unset','skip','workout','warmup']; // the kinds that name a training block
 /* every waiting entry, oldest tap first. done: the ids now in the data, added here, added before, or taken back on the
    watch. held: the others, which stay in the inbox, each with why. Nothing is saved here */
@@ -791,21 +827,28 @@ function addEntries(texts){
   let changed=false;
   const mark=id=>{if(!has(id)){(S.synced||(S.synced={}))[id]=Date.now();changed=true}};
   // undo first: an entry not added yet is dropped with its undo, also one that has not arrived
-  for(const u of list.filter(e=>e.kind==='undo')){
-    if(u.at<(S.dropBefore||0)){mark(u.id);done.push(u.id);continue}
+  const undoes=u=>{
+    if(u.at<(S.dropBefore||0)){mark(u.id);done.push(u.id);return}
     if(!has(u.id)){if(has(u.of))takeBack(u.of,u.at);mark(u.of);mark(u.id)}
     done.push(u.id,u.of);
-  }
-  for(const e of list.filter(e=>e.kind!=='undo')){
+  };
+  const adds=e=>{
     if(!has(e.id)){
       if(!(e.at<(S.dropBefore||0))){ // dropped on this phone: told as in, so the watch stops sending it
-        if(BLOCK_KINDS.includes(e.kind)&&!hasKey(blocks(),e.key.block)){held.push({e,why:'block'});continue}
+        if(BLOCK_KINDS.includes(e.kind)&&!hasKey(blocks(),e.key.block)){held.push({e,why:'block'});return}
         ADD[e.kind](e);
       }
       mark(e.id);
     }
     done.push(e.id);
-  }
+  };
+  // the ones from before older data came back go on their own, so that what they change is noted. They are the oldest anyway
+  const late=e=>e.at<(S.replacedAt||0),undos=list.filter(e=>e.kind==='undo'),others=list.filter(e=>e.kind!=='undo');
+  undos.filter(e=>!late(e)).forEach(undoes);
+  const was=list.some(e=>late(e)&&!has(e.id))?latePieces():null;
+  undos.filter(late).forEach(undoes);others.filter(late).forEach(adds);
+  if(was)noteLate(was);
+  others.filter(e=>!late(e)).forEach(adds);
   if(changed){
     const old=Date.now()-SYNC_KEEP,now=new Set(done);
     for(const[id,at]of Object.entries(S.synced))if(at<old&&!now.has(id))delete S.synced[id];
@@ -916,7 +959,9 @@ function makePack(){
     saved:most(meals,m=>'meal '+m.name),recent:most(recentFoods(),e=>'food '+e.foodId).map(e=>({name:e.name,items:[packItem(e)]})),
     weight:packWeight(),
     program:packProgram(),
-    added:Object.keys(S.synced||{}),dropBefore:S.dropBefore||0};
+    added:Object.keys(S.synced||{}),dropBefore:S.dropBefore||0,
+    // older data was brought back: the watch sends again what it still holds and `added` lacks, but nothing dropped or erased on purpose
+    ...(S.replacedAt?{sendAgainFrom:Math.max(S.dropBefore||0,S.erasedAt||0)}:{})};
 }
 /* each save is followed by one pack. A burst of saves, such as typing, makes one */
 let packT=0;
@@ -945,10 +990,10 @@ function watchSec(){
       +(why==='block'?'<button class="btn full" data-a="loadProgram">Load program file</button><input type="file" id="progfile" accept="application/json,.json" style="display:none">':'');
   }).join('');
   return `<div style="margin-top:12px">${sech('From your watch')}<div class="stack">${groups}`
-    +(replaced?`<p class="note">You brought back older data on ${shortDate(ymd(new Date(S.replacedAt)))}. Your watch may still send entries from before then, and they are added.</p><button class="btn full" data-a="dropWatch">Drop those watch entries</button>`:'')
+    +(replaced?`<p class="note">You brought back older data on ${shortDate(ymd(new Date(S.replacedAt)))}. What your watch logged before then is added again, if the watch still has it. Dropping those entries takes them out again.</p><button class="btn full" data-a="dropWatch">Drop those watch entries</button>`:'')
     +'</div></div>';
 }
-function dropWatch(){ // the pack tells the watch to drop what was made before then; what is in the inbox is dropped here
+function dropWatch(){ // the pack tells the watch to drop what was made before then. What is in the inbox is dropped here, and what was added since is taken out
   if(!S.replacedAt)return;
-  S.dropBefore=S.replacedAt;delete S.replacedAt;save();addWaiting();sendPack();render();done('Waiting watch entries dropped');
+  dropLate();S.dropBefore=S.replacedAt;delete S.replacedAt;save();addWaiting();sendPack();render();done('Watch entries dropped');
 }

@@ -598,3 +598,90 @@ private func finish(_ watch: WatchStore, _ workout: Pack.Workout) throws {
         #expect(watch.lastWeight == held)
     }
 }
+
+// MARK: After a restore on the phone
+
+/// A pack as the page writes it after a restore: the field by its name, as an older app would not have it.
+private func give(_ watch: WatchStore, _ pack: Pack, sendAgainFrom: Int64, now: Date = noon) throws {
+    var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(pack)) as? [String: Any])
+    json["sendAgainFrom"] = sendAgainFrom
+    try watch.receive(.pack(JSONSerialization.data(withJSONObject: json)), now: now)
+}
+
+@Test func afterARestoreTheWatchSendsAgainWhatThePhoneLost() throws {
+    try withFolders { watchFolder, _ in
+        let watch = try WatchStore(folder: watchFolder, now: noon)
+        let transport = StandIn()
+        let sender = WatchSender(store: watch, transport: transport)
+        var pack = try madePack()
+        try give(watch, pack)
+        try watch.log([meal("m1"), meal("m2", kcal: 100), set("s1", 1)])
+        sender.flush(now: noon)
+        _ = transport.take()
+        pack.eaten.kcal = 1000
+        pack.added = ["m1", "m2", "s1"]
+        try give(watch, pack)
+        sender.flush(now: noon + 10)
+        #expect(watch.waiting.isEmpty && transport.messages.isEmpty)
+
+        // The backup was made after the first meal.
+        pack.eaten.kcal = 900
+        pack.added = ["m1"]
+        try give(watch, pack, sendAgainFrom: 0)
+        #expect(watch.waiting.map(\.id) == ["m2", "s1"])
+        #expect(watch.eaten(on: today).kcal == 1000)
+        #expect(watch.setsDone().count == 1)
+        // Started again on the same pack, it still knows. And it does not wait an hour.
+        #expect(try WatchStore(folder: watchFolder, now: noon).waiting.map(\.id) == ["m2", "s1"])
+        sender.flush(now: noon + 20)
+        #expect(transport.take().count == 2)
+
+        // In again: confirmed as ever, with the pack still saying that a restore happened.
+        pack.eaten.kcal = 1000
+        pack.added = ["m1", "m2", "s1"]
+        try give(watch, pack, sendAgainFrom: 0)
+        #expect(watch.waiting.isEmpty)
+        #expect(watch.eaten(on: today).kcal == 1000)
+    }
+}
+
+@Test func whatWasErasedOrDroppedIsNotSentAgain() throws {
+    try withFolders { watchFolder, _ in
+        let watch = try WatchStore(folder: watchFolder, now: noon)
+        var pack = try madePack()
+        try watch.log([meal("early", at: noon - 3600), meal("late")])
+        pack.added = ["early", "late"]
+        try give(watch, pack)
+
+        // Erased, or from an older phone app: nothing says there was a restore.
+        pack.added = []
+        try give(watch, pack)
+        #expect(watch.waiting.isEmpty)
+
+        // A restore after the erase: only what was done since the erase.
+        try give(watch, pack, sendAgainFrom: noon.milliseconds - 1000)
+        #expect(watch.waiting.map(\.id) == ["late"])
+
+        // The button on the phone drops the ones that wait again, too.
+        pack.dropBefore = noon.milliseconds + 1
+        try give(watch, pack)
+        #expect(watch.waiting.isEmpty)
+        try give(watch, pack, sendAgainFrom: 0)
+        #expect(watch.waiting.isEmpty)
+    }
+}
+
+@Test func anEntryConfirmedMoreThanTwoDaysAgoIsNotSentAgainAndOneThatWaitsAgainStays() throws {
+    try withFolders { watchFolder, _ in
+        let watch = try WatchStore(folder: watchFolder, now: noon)
+        var pack = try madePack()
+        try watch.log([meal("old", at: noon - 86_400), meal("new")])
+        pack.added = ["old", "new"]
+        try give(watch, pack)
+        pack.added = []
+        try give(watch, pack, sendAgainFrom: 0, now: noon + 1.5 * 86_400)
+        #expect(watch.waiting.map(\.id) == ["new"])
+        try give(watch, pack, sendAgainFrom: 0, now: noon + 9 * 86_400)
+        #expect(watch.waiting.map(\.id) == ["new"])
+    }
+}
