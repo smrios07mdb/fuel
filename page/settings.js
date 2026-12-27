@@ -202,7 +202,7 @@ function readProgram(text){
 function okTraining(t){
   const at=n=>k=>new RegExp('^\\d+'+'\\|\\d+'.repeat(n-1)+'$').test(k),day=at(2),slot=at(3);
   const orNull=ok=>x=>x===null||ok(x);
-  const filled=o=>isObj(o)&&Object.entries(o).every(([f,m])=>['weight','reps'].includes(f)&&isObj(m)&&opt(m.at,isNum)&&opt(m.from,isId)&&opt(m.was,orNull(isNum)));
+  const filled=o=>isObj(o)&&Object.entries(o).every(([f,m])=>['weight','reps'].includes(f)&&isObj(m)&&opt(m.at,isNum)&&opt(m.wasAt,isNum)&&opt(m.from,isId)&&opt(m.was,orNull(isNum)));
   const set=x=>isObj(x)&&isKey(x.block)&&isIndex(x.cycle)&&isIndex(x.day)&&isIndex(x.slot)&&isIndex(x.set)&&isKey(x.exercise)&&isStr(x.name)
     &&orNull(isNum)(x.weight)&&orNull(isNum)(x.reps)&&isBool(x.done)&&orNull(isDate)(x.date)&&opt(x.at,isNum)&&opt(x.off,isNum)&&opt(x.typed,isNum)&&opt(x.filled,filled);
   const isDate=d=>isStr(d)&&/^\d{4}-\d{2}-\d{2}$/.test(d);

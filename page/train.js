@@ -82,7 +82,7 @@ function setNote(id,text){
    workout in Health */
 const SAME_WORKOUT=4*36e5;
 const byHand=x=>{delete x.from;delete x.early;delete x.wasFrom}; // changed on the phone: the watch's Undo and its older sets leave it
-/* filled: the numbers nobody typed, blank or put in by the app. A set the watch logged replaces them, also an older one
+/* filled: the numbers nobody typed here: blank, put in by the app, or the watch's. A set the watch logged replaces them, also one older than the tick
    (docs/watch-sync.md). A number loses the mark once it is typed over */
 const fillIn=(x,f,n)=>{x[f]=n;(x.filled||(x.filled={}))[f]={}};
 const typedOver=(x,f)=>{if(!x.filled)return;delete x.filled[f];if(!Object.keys(x.filled).length)delete x.filled};

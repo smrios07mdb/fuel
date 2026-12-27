@@ -940,6 +940,46 @@ test('an Undo on the watch puts the filled in numbers back, and leaves the phone
   assert.deepEqual([sets(app)[0].done, ...numbers(app)], [true, typed, 9]);
 });
 
+const unsetAt = (id, time) => entryOf(id, '2020-03-02', time, 'unset', { key: KEY });
+const undoAt = (id, of) => entryOf(id, '2020-03-02', '18:30', 'undo', { of });
+
+test('a delayed correction from the watch counts after a tick on the phone kept its first numbers', async () => {
+  const phone = phoneInbox(), app = await watchWithProgram(phone);
+  arrive(app, phone, setEntry('n1', '2020-03-02', '18:00', {}, 33, 11));
+  arrive(app, phone, unsetAt('n2', '18:03'));
+  await tickHere(app);
+  assert.deepEqual(numbers(app), [33, 11]);
+  arrive(app, phone, setEntry('n3', '2020-03-02', '18:04', {}, 35, 8));
+  assert.deepEqual([sets(app)[0].done, ...numbers(app)], [true, 35, 8]);
+  arrive(app, phone, setEntry('n0', '2020-03-02', '17:58', {}, 30, 5));
+  assert.deepEqual(numbers(app), [35, 8], 'an earlier one does not');
+  arrive(app, phone, undoAt('n4', 'n3'));
+  assert.deepEqual([sets(app)[0].done, ...numbers(app)], [true, 33, 11], 'an Undo puts back the numbers before');
+  arrive(app, phone, setEntry('n5', '2020-03-02', '17:59', {}, 31, 6));
+  assert.deepEqual(numbers(app), [33, 11], 'which are still the later ones');
+  assert.ok(app.run('!!readData(madeBackup())'));
+});
+
+test('an Undo on the watch never blanks a set ticked on the phone since, in either order of arrival', async () => {
+  for (const setFirst of [true, false]) {
+    const phone = phoneInbox(), app = await watchWithProgram(phone);
+    const both = [setEntry('n1', '2020-03-02', '18:00', {}, 33, 11), unsetAt('n2', '18:03')];
+    for (const e of setFirst ? both : both.reverse()) arrive(app, phone, e);
+    await tickHere(app);
+    arrive(app, phone, undoAt('n3', 'n1'));
+    assert.deepEqual([sets(app)[0].done, ...numbers(app)], [true, 33, 11]);
+  }
+  // one number typed before the set came, so the other one was blank until then
+  const phone = phoneInbox(), app = await watchWithProgram(phone);
+  arrive(app, phone, unsetAt('n2', '18:03'));
+  await onTrain(app);
+  typeHere(app, 'reps', '6');
+  arrive(app, phone, setEntry('n1', '2020-03-02', '18:00', {}, 33, 11));
+  await tickHere(app);
+  arrive(app, phone, undoAt('n3', 'n1'));
+  assert.deepEqual([sets(app)[0].done, ...numbers(app)], [true, 33, 6]);
+});
+
 test('a set ticked before the mark existed keeps its numbers, as before', async () => {
   const phone = phoneInbox(), storage = memoryStorage(), app = await watchWithProgram(phone, storage);
   await tickHere(app);
@@ -1005,9 +1045,9 @@ test('a random mix of taps and late watch entries keeps the lifted and the typed
       const all = sets(app), where = `seed ${seed}, step ${step}`;
       assert.equal(new Set(all.map(x => [x.slot, x.set, x.exercise].join())).size, all.length, where + ': no set twice');
       for (const x of all) {
-        const key = x.slot + '.' + x.set, t = typed[key], watch = cameIn[key] || [];
-        if (watch.length) assert.ok(watch.some(e => e.weight === x.weight), `${where}: the weight of ${key} is one the watch logged, not ${x.weight}`);
-        if (watch.length && !t) assert.ok(watch.some(e => e.reps === x.reps), `${where}: the reps of ${key} are ones the watch logged, not ${x.reps}`);
+        const key = x.slot + '.' + x.set, t = typed[key], watch = cameIn[key] || [], last = watch.reduce((a, e) => (a && a.at > e.at ? a : e), null);
+        if (last) assert.equal(x.weight, last.weight, `${where}: the weight of ${key} is the latest the watch logged`);
+        if (last && !t) assert.equal(x.reps, last.reps, `${where}: the reps of ${key} are the latest the watch logged`);
         if (t && !t.open && !watch.some(e => e.at > t.at)) assert.equal(x.reps, t.reps, `${where}: the typed reps of ${key}`);
       }
     }
