@@ -273,7 +273,7 @@ function causeCard(id,k,b,own){
 }
 /* a row says what happened, and its chip by how much such days differ. The app's text goes on with the days it was
    counted from ("After days like it: 9 ms higher, 9 days against 21."), which the row leaves out */
-const factOnly=detail=>String(detail||'').replace(/ ?(After days like it|On nights (under|of) .*?|After a last meal (before|at) .*?): .*$/,'');
+const factOnly=detail=>String(detail||'').replace(/ ?(After days like it|After a hard day in the .*?|On nights (under|of) .*?|After a last meal (before|at) .*?): .*$/,'');
 function patternRow(id,k,x){
   if(x.id==='night')return movedRow(bicon(x.k===k?'ontime':'sleep'),x.name,x.detail,movedChip(x.tone,x.value==null?NONE:commas(x.value)+'%'));
   const same=x.sameAs?` The same days as “${x.sameAs}”, so either could be the reason.`:'',by=Math.abs(x.change);
