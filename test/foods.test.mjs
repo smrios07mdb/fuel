@@ -537,3 +537,249 @@ test('two pasted lines of the same saved meal are two rows', async () => {
   await removeGroup(app, 1);
   assert.deepEqual(logged(app), both.slice(0, 2));
 });
+
+/* ---------- USDA search ---------- */
+// made-up answers in the shape of a USDA search. 1003 protein, 1004 fat, 1005 carbs, 1008 and 2047 kcal, 1085 the other fat number
+const usdaFood = (description, nutrients) => ({ fdcId: description, description, foodNutrients: Object.entries(nutrients).map(([id, value]) => ({ nutrientId: +id, value })) });
+const usdaAnswer = foods => ({ ok: true, status: 200, json: async () => ({ foods }) });
+function usdaPhone(fetch) {
+  const app = openApp();
+  app.context.fetch = fetch;
+  app.run("openPicker('log','Lunch','usda')");
+  app.search = q => app.run(`ctx.pick.q=${JSON.stringify(q)};usdaSearch()`);
+  app.list = () => text(app, '#plist');
+  return app;
+}
+
+test('a USDA oil reads its fat from the other number, and a food with no calories and a number missing is left out', async () => {
+  const app = usdaPhone(async () => usdaAnswer([
+    usdaFood('Made-up oil', { 1085: 93.7 }),
+    usdaFood('Made-up dry beans', { 1003: 24.4, 1004: 1.5 }),
+    usdaFood('Made-up berries', { 1003: 1.5 }),
+    usdaFood('Made-up lean fat', { 1004: 80 }),
+    usdaFood('Made-up mix', { 1003: 10, 1005: 20, 1085: 5 }),
+    usdaFood('Made-up fish', { 1003: 29, 2047: 206, 1085: 10 }),
+    usdaFood('Made-up paste', { 1003: 5, 1004: 2, 1005: 8, 1085: 50 }),
+  ]));
+  await app.search('made up');
+  assert.deepEqual(app.json('ctx.pick.usda.map(f => [f.name, f.kcal, f.p, f.c, f.f])'), [
+    ['Made-up oil', 843.3, 0, 0, 93.7],
+    ['Made-up mix', 165, 10, 20, 5],
+    ['Made-up fish', 206, 29, 0, 10],
+    ['Made-up paste', 70, 5, 8, 2],
+  ]);
+});
+
+test('a USDA search with no connection says so, whatever the browser calls the fault', async () => {
+  for (const fetch of [
+    async () => { throw new TypeError('Load failed'); }, // Safari and the iPhone app
+    async () => { throw new TypeError('Failed to fetch'); },
+    async () => ({ ok: true, status: 200, json: async () => { throw new SyntaxError('Unexpected EOF'); } }), // a cut-off answer
+  ]) {
+    const app = usdaPhone(fetch);
+    await app.search('rice');
+    assert.match(app.list(), /Could not reach USDA\. Check your connection\./);
+  }
+  const limited = usdaPhone(async () => ({ ok: false, status: 429 }));
+  await limited.search('rice');
+  assert.match(limited.list(), /Rate limit reached/);
+});
+
+test('a USDA search with no answer stops after 15 seconds', async () => {
+  const app = usdaPhone((url, o) => new Promise((done, fail) => o?.signal?.addEventListener('abort', () => fail(o.signal.reason))));
+  const timers = [];
+  app.context.setTimeout = (fn, ms) => timers.push({ fn, ms });
+  const search = app.search('rice');
+  assert.match(app.list(), /Searching…/);
+  const limit = timers.find(t => t.ms === 15000);
+  assert.ok(limit, 'a 15 second limit');
+  limit.fn();
+  await search;
+  assert.match(app.list(), /Could not reach USDA\. Check your connection\./);
+});
+
+test('a late answer to an older USDA search does not replace the newer one', async () => {
+  const answers = [];
+  const app = usdaPhone(() => new Promise((done, fail) => answers.push({ done, fail })));
+  const salmon = app.search('salmon'), rice = app.search('rice');
+  answers[1].done(usdaAnswer([usdaFood('Made-up rice', { 1008: 123 })]));
+  await rice;
+  answers[0].done(usdaAnswer([usdaFood('Made-up salmon', { 1008: 208 })]));
+  await salmon;
+  assert.match(app.list(), /Made-up rice/);
+  assert.doesNotMatch(app.list(), /salmon/);
+
+  const eggs = app.search('eggs'), oats = app.search('oats');
+  answers[2].fail(new TypeError('Load failed'));
+  await eggs;
+  assert.match(app.list(), /Searching…/, 'an older failure says nothing about the newer search');
+  answers[3].done(usdaAnswer([usdaFood('Made-up oats', { 1008: 379 })]));
+  await oats;
+  assert.match(app.list(), /Made-up oats/);
+});
+
+/* ---------- pasted amounts ---------- */
+// the seed foods: Protein powder has a 30 g scoop, Egg a 50 g large egg, Oats bowl is a saved meal
+const readLine = (app, line) => app.json(`parseLog(${JSON.stringify(line)}, today()).map(i => ({ kind: i.kind, g: r1(i.g || 0), kcal: r0(i.kcal || 0), scale: i.scale, msg: i.msg }))[0]`);
+
+test('a pasted amount can be a fraction', () => {
+  const app = openApp();
+  for (const [amount, g] of [['1/2 scoop', 15], ['½ scoop', 15], ['1 1/2 scoops', 45], ['1½ scoops', 45], ['1 ½ scoops', 45], ['3/4 scoop', 22.5], ['1/2', 15], ['1/2 a scoop', 15]]) {
+    assert.equal(readLine(app, `lunch | Protein powder, whey | ${amount}`).g, g, amount);
+  }
+  for (const amount of ['1/2x', '½x', '0.5x', '1/2 serving']) assert.equal(readLine(app, `lunch | Oats bowl | ${amount}`).scale, 0.5, amount);
+  assert.equal(readLine(app, 'lunch | Oats bowl | 1 1/2x').scale, 1.5);
+});
+
+test('pasted grams and ounces can have words after them', () => {
+  const app = openApp();
+  for (const [amount, g] of [['100 g', 100], ['100g', 100], ['100 g raw', 100], ['100 grams, boiled', 100], ['100 g.', 100], ['100 g, 2 eggs', 100], ['8 oz cooked', 226.8], ['1 oz (28 g)', 28.3], ['1/2 lb raw', 226.8]]) {
+    const line = readLine(app, `lunch | Egg, whole | ${amount}`);
+    assert.deepEqual([line.kind, line.g], ['food', g], amount);
+  }
+  assert.equal(readLine(app, 'lunch | Egg, whole | 100 g raw').kcal, 143);
+});
+
+test('a pasted unit that is not the food’s serving skips the line and says what to write', async () => {
+  const app = openApp();
+  for (const [name, amount, g] of [['Protein powder, whey', '2 scoops', 60], ['Protein powder, whey', '1 serving', 30], ['Egg, whole', '2 eggs', 100], ['Egg, whole', '2 large eggs', 100],
+    ['Egg, whole', '2x', 100], ['Egg, whole', '2x, boiled', 100], ['Egg, whole', '2 x eggs', 100], ['Egg, whole', '2 eggs, boiled', 100], ['Bacon, cooked', '3 strips', 24]]) {
+    assert.equal(readLine(app, `lunch | ${name} | ${amount}`).g, g, `${name} ${amount}`);
+  }
+  for (const [name, amount] of [['Protein powder, whey', '1 cup'], ['Protein powder, whey', '1-2 scoops'], ['Protein powder, whey', '1 and a half scoops'], ['Egg, whole', '1 cup'],
+    ['Egg, whole', '2 x 50 g'], ['Egg, whole', '2 x cups'], ['Egg, whole', '1 lb 2 oz'], ['Oats bowl', '1 cup'], ['Oats bowl', '2 x 50 g']]) {
+    const line = readLine(app, `lunch | ${name} | ${amount}`);
+    assert.equal(line.kind, 'err', `${name} ${amount}`);
+    assert.match(line.msg, /Write /, `${name} ${amount}`);
+  }
+  assert.match(readLine(app, 'lunch | Protein powder, whey | 1 cup').msg, /grams, like 100 g, or 1 serving \(scoop\)/);
+  assert.match(readLine(app, 'lunch | Arugula | 1 cup').msg, /Add grams, like 100 g/);
+  await logByPaste(app, 'lunch | Protein powder, whey | 1 cup');
+  assert.equal(app.run('entries(today()).length'), 0);
+
+  // a line with its own calories keeps them: the unit only said how much it weighed
+  const own = readLine(app, 'lunch | Egg, whole | 1 cup | kcal=200 p=20 c=2 f=12');
+  assert.deepEqual([own.kind, own.g, own.kcal], ['food', 50, 200]);
+  assert.deepEqual([readLine(app, 'lunch | Made-up curry | 1 bowl | kcal=600 p=30 c=60 f=26').kind], ['new']);
+});
+
+test('a size word is the serving when the food calls its serving that', () => {
+  const app = openApp();
+  app.run("S.foods.push({ id: 'banana', name: 'Made-up banana', kcal: 89, p: 1.1, c: 23, f: 0.3, serving: { label: 'medium', g: 118 } })");
+  for (const [name, amount, g] of [['Made-up banana', '1 medium banana', 118], ['Made-up banana', '2 medium', 236], ['Made-up banana', '2x medium', 236],
+    ['Egg, whole', '2 large', 100], ['Egg, whole', '2 large, boiled', 100], ['Egg, whole', '2 x large eggs', 100]]) {
+    const line = readLine(app, `lunch | ${name} | ${amount}`);
+    assert.deepEqual([line.kind, line.g], ['food', g], `${name} ${amount}`);
+  }
+  for (const [name, amount] of [['Made-up banana', '1 large banana'], ['Made-up banana', '1 large'], ['Egg, whole', '2 medium']]) {
+    assert.equal(readLine(app, `lunch | ${name} | ${amount}`).kind, 'err', `${name} ${amount}`);
+  }
+});
+
+test('a food with no serving size logs a counted line that has its own calories', async () => {
+  const app = openApp();
+  app.run("S.foods.push({ id: 'stew', name: 'Made-up stew', kcal: 120, p: 8, c: 10, f: 5, serving: null })");
+  const macros = 'kcal=600 p=30 c=60 f=26';
+  const read = amount => readLine(app, `lunch | Made-up stew | ${amount} | ${macros}`);
+  // no amount logged yet: the smallest weight that holds the macros
+  for (const amount of ['1 bowl', '1 serving', '2x', '1/2']) assert.deepEqual([read(amount).kind, read(amount).g, read(amount).kcal], ['food', 119, 600], amount);
+  await logByPaste(app, 'lunch | Made-up stew | 250 g');
+  for (const amount of ['1 serving', '2x']) assert.equal(read(amount).g, 250, amount);
+  assert.match(readLine(app, 'lunch | Made-up stew | 1 serving').msg, /Add grams, like 100 g/); // no calories on the line
+});
+
+test('a saved meal with a unit it cannot read is skipped, also with calories on the line', () => {
+  const line = readLine(openApp(), 'lunch | Oats bowl | 1 bowl | kcal=600 p=30 c=60 f=26');
+  assert.equal(line.kind, 'err');
+  assert.match(line.msg, /Write 1x for all of it/);
+});
+
+/* ---------- amounts that round to nothing ---------- */
+const oats = app => app.json(`S.foods.find(f => f.name.startsWith('Oats'))`);
+const logged0 = app => app.json('entries(today()).map(e => e.g)');
+
+test('an amount that rounds to 0 g is refused wherever it is typed or pasted', async () => {
+  const app = openApp(), id = oats(app).id;
+  app.run("openPicker('log','Lunch','foods')");
+  await app.tap('pickFood', { id });
+  app.fire('input', { id: 'amt', value: '0.04', dataset: {} });
+  await app.tap('amtOk');
+  assert.deepEqual(logged0(app), []);
+
+  for (const line of ['lunch | Oats, rolled, dry | 0.04 g', 'lunch | Oats, rolled, dry | 0 g', 'lunch | Oats bowl | 0x', 'lunch | Oats bowl | 0.0001x',
+    'lunch | Made-up tea | 0.04 g | kcal=0.1 p=0 c=0 f=0']) assert.equal(readLine(app, line).kind, 'err', line);
+
+  // a saved meal with a pinch of something: the pinch is left out of a quarter, not logged as 0 g
+  app.run(`S.meals.push({ id: 'pinch', name: 'Made-up porridge', items: [{ foodId: '${id}', g: 40 }, { foodId: S.foods[1].id, g: 0.1 }] })`);
+  await logByPaste(app, 'lunch | Made-up porridge | 0.25x');
+  assert.deepEqual(logged0(app), [10]);
+  app.run("day(today()).entries = []; ctx.pick = { slot: 'Lunch' }; A.fitAdd({ m: 'pinch', s: '0.25', slot: 'Lunch' })");
+  assert.deepEqual(logged0(app), [10]);
+});
+
+test('editing a logged row of 0 g takes the food’s own numbers, and the data still opens as a backup', async () => {
+  const app = openApp(), f = oats(app);
+  app.run(`day(today()).entries.push(mkEntry(food('${f.id}'), 0, 'Lunch')); save(); render()`); // a row an older version saved
+  const id = app.run('entries(today())[0].id');
+  await editEntry(app, id);
+  fill(app, { '#eg': '5', '#es': 'Lunch', '#ea': '' });
+  await app.tap('entryOk');
+  const [e] = app.json('entries(today())');
+  assert.deepEqual([e.g, e.kcal, e.p], [5, f.kcal * 5 / 100, f.p * 5 / 100]);
+  assert.ok(app.run('okData(JSON.parse(JSON.stringify(S)))'));
+
+  await editEntry(app, id);
+  fill(app, { '#eg': '0.04' });
+  await app.tap('entryOk');
+  assert.deepEqual(logged0(app), [5]);
+});
+
+/* ---------- recipes inside recipes ---------- */
+// saves a recipe as its editor does
+function saveRecipe(app, { id, name, items, cooked }) {
+  app.run(id ? `openRecipe(food('${id}'))` : 'openRecipe(null)');
+  if (items) app.run(`ctx.meal.items = ${JSON.stringify(items)}`);
+  fill(app, { '#mn': name, '#ry': String(cooked), '#rp': '' });
+  app.run('A.recipeOk()');
+  return app.run(`S.foods.find(f => f.name === ${JSON.stringify(name)}).id`);
+}
+const per100 = (app, id) => app.run(`food('${id}').kcal`);
+// 100 g oats cooked to 200 g, a dish of only that sauce, and a plate of only that dish
+function saucePhone() {
+  const app = openApp(), base = oats(app).id;
+  const sauce = saveRecipe(app, { name: 'Made-up sauce', items: [{ foodId: base, g: 100 }], cooked: 200 });
+  const dish = saveRecipe(app, { name: 'Made-up dish', items: [{ foodId: sauce, g: 100 }], cooked: 100 });
+  const plate = saveRecipe(app, { name: 'Made-up plate', items: [{ foodId: dish, g: 100 }], cooked: 100 });
+  const all = () => [sauce, dish, plate].map(id => per100(app, id));
+  assert.deepEqual(all(), [189.5, 189.5, 189.5]);
+  return { app, base, sauce, dish, plate, all };
+}
+
+test('saving a recipe updates the recipes built on it, and Undo takes all of it back', async () => {
+  const { app, sauce, all } = saucePhone();
+  saveRecipe(app, { id: sauce, name: 'Made-up sauce', cooked: 400 });
+  assert.deepEqual(all(), [94.8, 94.8, 94.8]);
+  assert.deepEqual(openApp(app.localStorage).json(`S.foods.filter(f => f.recipe).map(f => f.kcal)`), [94.8, 94.8, 94.8]);
+  app.run('A.undo()');
+  assert.deepEqual(all(), [189.5, 189.5, 189.5]);
+});
+
+test('a corrected food reaches a recipe inside a recipe, whichever was saved first', async () => {
+  const { app, base, all } = saucePhone();
+  app.run('S.foods.reverse(); save()'); // the plate comes before the dish, and the dish before the sauce
+  app.run(`openFood(food('${base}'), null)`);
+  fill(app, { '#fn': 'Oats', '#fper': '100', '#fk': '300', '#fp': '10', '#fc': '60', '#ff': '2', '#fsl': '', '#fsg': '', '#fpast': '1' });
+  app.run('A.foodOk()');
+  assert.deepEqual(all(), [150, 150, 150]);
+});
+
+test('recipes that use each other still save, and a recipe with a deleted food keeps its numbers and those built on it', () => {
+  const { app, base, sauce, dish, plate, all } = saucePhone();
+  saveRecipe(app, { id: sauce, name: 'Made-up sauce', items: [{ foodId: base, g: 100 }, { foodId: plate, g: 10 }], cooked: 200 });
+  assert.equal(per100(app, sauce), 199, 'as it was saved');
+
+  app.run(`S.foods = S.foods.filter(f => f.id !== '${base}'); save()`);
+  saveRecipe(app, { id: sauce, name: 'Made-up sauce', cooked: 200 }); // the editor no longer lists the deleted food
+  assert.deepEqual(all().slice(1), [199, 199], 'what a deleted food does to other recipes is not decided here');
+  assert.ok(per100(app, dish) > per100(app, sauce));
+});
