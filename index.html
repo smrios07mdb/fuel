@@ -1124,6 +1124,8 @@ function normalize(S){ // fill in what older or imported data does not have
   if(S.training)for(const[id,b]of Object.entries(S.training.blocks||(S.training.blocks={})))S.training.blocks[id]={...newLogs(),...b};
   // a cut saved before cuts named their exercise is for the one in the slot now. With no such slot there is no telling, so it goes
   for(const b of Object.values(blocks(S)))for(const k in b.cuts)if(!b.cutFor[k]){const slot=slotAt(b.program,k);if(slot)b.cutFor[k]=exIn(b,k,slot);else delete b.cuts[k]}
+  // a workout saved before `saved` was kept says so only in its times, which go when its sets change. An id that is not one stays out: a backup with it would not open
+  for(const b of Object.values(blocks(S)))for(const[k,t]of Object.entries(b.times))if(isId(t.from)&&!(b.saved||{})[k])(b.saved||(b.saved={}))[k]=t.from;
   // sets brought in before they were marked. mTOR's own tick records its time, so only a tracker's set is ticked or dated without one
   for(const b of Object.values(blocks(S)))for(const x of b.sets)if(x.at===undefined&&(x.done||x.date))x.brought=true;
 }
@@ -1226,22 +1228,32 @@ function weightTrend(end){
   const span=pts.length?pts[pts.length-1][0]-pts[0][0]:0;
   return {kgPerDay:pts.length>=5&&span>=10?slope(pts):null,weighIns:pts.length,span};
 }
+/* the hours Apple Health has from the watch, on a day it was worn too little to count for the daily burn. null on a day
+   that counts: one with enough hours, and one with none stored, such as a day typed or pasted here */
+const MIN_WATCH_HOURS=10, MIN_BURN_DAYS=4;
+const shortDay=k=>{const h=S.health[k];return h&&isNum(h.watchHours)&&h.watchHours<MIN_WATCH_HOURS?h.watchHours:null};
+/* the daily burn. way: how it was worked out, the first of these that can be.
+   watch: Health's average of the last 7 days, or of 14 with too few in 7, corrected once food and weight allow it
+   food: what was eaten less the weight trend. few: the 1 to 3 watch days there are. formula: height, age and weight */
 function tdee(){
   const end=today(),days=[];for(let i=WINDOW-1;i>=0;i--)days.push(addDays(end,-i));
-  const last7=days.slice(-7).map(healthTotal).filter(v=>v>0);
-  const health7=mean(last7);
-  const complete=days.filter(k=>S.log[k]&&S.log[k].complete&&entries(k).length&&healthTotal(k)>0);
-  const {kgPerDay,weighIns,span}=weightTrend(end);
-  const intake=mean(complete.map(k=>sum(entries(k)).kcal));
+  const counts=k=>healthTotal(k)>0&&shortDay(k)===null,fed=days.filter(isComplete);
+  const last7=days.slice(-7).filter(counts),over=last7.length<MIN_BURN_DAYS?14:7,used=over===7?last7:days.slice(-over).filter(counts);
+  const health=mean(used.map(healthTotal)),health7=mean(last7.map(healthTotal));
+  const complete=fed.filter(counts);
+  const {kgPerDay,weighIns,span}=weightTrend(end),eaten=ks=>mean(ks.map(k=>sum(entries(k)).kcal));
+  const intake=eaten(complete);
   const healthC=mean(complete.map(healthTotal));
   let factor=null,calibrated=false;
   if(complete.length>=MIN_COMPLETE&&kgPerDay!==null&&healthC>0){
     factor=clamp((intake-kgPerDay*KCAL_PER_KG)/healthC,0.7,1.3);calibrated=true;
   }
+  const byFood=fed.length>=MIN_COMPLETE&&kgPerDay!==null?eaten(fed)-kgPerDay*KCAL_PER_KG:0;
   const formula=formulaTdee();
-  const best=calibrated&&health7?health7*factor:(health7||formula);
-  const source=calibrated&&health7?'Calibrated':(health7?'Apple Health, uncalibrated':(formula?'Formula estimate':''));
-  return {health7,healthDays:last7.length,complete:complete.length,weighIns,wSpan:span,kgPerDay,intake,factor,calibrated,formula,best,source};
+  const way=used.length>=MIN_BURN_DAYS?'watch':byFood>0?'food':used.length?'few':formula?'formula':'';
+  const best={watch:health*(calibrated?factor:1),food:byFood,few:health,formula,'':0}[way];
+  const source={watch:calibrated?'Calibrated':'Apple Health, uncalibrated',food:'Food and weight',few:'Apple Health, uncalibrated',formula:'Formula estimate','':''}[way];
+  return {way,health,healthDays:used.length,over,health7,fed:fed.length,ate:eaten(fed),complete:complete.length,weighIns,wSpan:span,kgPerDay,intake,factor,calibrated,formula,best,source};
 }
 function usage(slot){ // foods logged before: most frequent in this slot over 30 days first, then most recent
   const from=addDays(today(),-30),cnt={},last={};
@@ -1333,7 +1345,7 @@ function applyHealth(rows,later){ // returns {n: burn days, w: weigh-ins, b: bod
     else if(o.theirs){typedWeight(o.k);q++}
     const burn=o.active!=null||o.resting!=null;
     if(burn||o.watchHours!=null){
-      const h=S.health[o.k]||{active:0,resting:0};
+      const h={...(S.health[o.k]||{active:0,resting:0})};if(!later)delete h.watchHours; // typed in by hand, so the day counts
       S.health[o.k]={...h,active:o.active!=null?o.active:h.active||0,resting:o.resting!=null?o.resting:h.resting||0,...(o.watchHours!=null?{watchHours:o.watchHours}:{})};
       if(burn)n++;else q++;
     }
@@ -1420,7 +1432,7 @@ async function healthArrived(reply){
   try{localStorage.setItem(HEALTH_ON,'1')}catch(e){}
   writeSet(); // writing starts with the day of connecting
   if(noCopy){toast(NO_COPY);writeHealth(true);return redraw()}
-  const found=r.days.length+r.workouts.length,back=keep();
+  const found=r.days.length+r.workouts.length,back=keep(),y=addDays(today(),-1),knew=noWatch(y);
   const week=[7,6,5,4,3,2,1].map(n=>addDays(today(),-n)),before=week.map(healthTotal);
   // nothing at all leaves what is here: permission may have been taken back
   const workouts=found?setWorkouts(r.workouts,was.since):false;
@@ -1439,7 +1451,7 @@ async function healthArrived(reply){
     else toast(found?'Nothing new in Apple Health':NO_HEALTH);
   }
   writeHealth(true); // after the read, so that a weight Health has is not written back first
-  redraw(changed||first);
+  redraw(changed||first||noWatch(y)!==knew);
 }
 /* what the first read did to the last 7 days, shown once as a sheet and kept on Settings, Apple Health */
 const firstSays=f=>{const n=f.week.filter(x=>x.before!==x.after).length;return n?`Apple Health changed the burn of ${n} of the last 7 days.`:'The burn of the last 7 days is the same as before.'};
@@ -1770,7 +1782,7 @@ async function keepCopy(rec){
    with the snapshots. Publishing the site fills BUILD in (.github/workflows/site.sh). It is empty in the iPhone app,
    which keeps its data in files, so no copy is made there. The app gives its own version in window.fuelApp. OPENED is the version that
    last opened on this phone: it is written only once the copy is safe, so a copy that failed is tried again */
-const BUILD={version:'176',published:'2026-12-27T00:07:22Z'};
+const BUILD={version:'177',published:'2026-12-27T00:19:14Z'};
 const OPENED='fuel.opened', SNAP_UPDATE=5;
 const isUpdate=x=>x.k.startsWith('update-');
 const updateWhy=()=>'before the update to version '+BUILD.version;
@@ -1791,9 +1803,10 @@ async function keepBeforeUpdate(text){ // called right after load(), while S sti
   }catch(e){noUpdateCopy=true}
 }
 function buildSec(){
-  const app=window.fuelApp; // apple/Phone/PageView.swift. Build 0 was put on the phone from the Mac
+  const app=window.fuelApp; // apple/Phone/PageView.swift. Build 0 was put on the phone from the Mac, and has no until
+  const ends=app&&app.until&&today()>=app.warnFrom; // the last 14 days of a TestFlight build
   if(app)return `<div class="sec">${sech('This app')}<div class="card list">
-    <div class="row"><span class="nm">Version ${esc(app.version)}<small>Build ${esc(app.build)}${app.build==='0'?', installed from the Mac':''}</small></span></div>
+    <div class="row"><span class="nm">Version ${esc(app.version)}<small>Build ${esc(app.build)}${app.build==='0'?', installed from the Mac':''}${app.until?ends?`<br><span class="chip sun">Stops opening after ${shortDate(app.until)}</span><br>Update mTOR in TestFlight. If no update is there, run the TestFlight workflow on GitHub.`:`<br>This build works until ${shortDate(app.until)}`:''}</small></span></div>
   </div></div>`;
   if(!BUILD.version)return '';
   const when=new Date(BUILD.published).toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
@@ -2786,12 +2799,14 @@ const CUT={Breakfast:11,Lunch:15,Dinner:21}; // hour after which an empty slot c
 function checks(k){
   const isT=k===today(),bk=isT?addDays(k,-1):k,hr=new Date().getHours(),u=wUnit(),d=S.log[k]||{},skip=d.skip||[],out=[];
   const hb=healthTotal(bk),w=S.weights[k],bf=bodyFat(k),wd=parseD(bk).toLocaleDateString('en-US',{weekday:'short'});
-  out.push({kind:'h',id:'burn',name:isT?wd+' burn':'burn',ok:hb>0,val:hb>0?fmt(hb)+' kcal burned '+shortDate(bk):'',due:Object.keys(S.health).length>0});
+  out.push({kind:'h',id:'burn',name:isT?wd+' burn':'burn',ok:hb>0,val:hb>0?fmt(hb)+' kcal burned '+shortDate(bk):'',due:Object.keys(S.health).length>0&&!noWatch(bk)});
   out.push({kind:'h',id:'weight',name:'weight',ok:w!=null,val:w!=null?r1(toDisp(w))+' '+u+' on '+shortDate(k):'',due:Object.keys(S.weights).length>0});
   if(hasBody())out.push({kind:'h',id:'fat',name:'body fat',ok:bf!=null,val:bf!=null?r1(bf)+'% body fat':'',due:true});
   for(const s of Object.keys(CUT))out.push({kind:'m',id:s,name:s.toLowerCase(),slot:s,ok:entries(k).some(e=>e.slot===s)||skip.includes(s)||!!d.complete,due:!isT||hr>=CUT[s]});
   return out;
 }
+/* a finished day that Apple Health was read for since, and has no burn of: asking for it again would not help */
+const noWatch=k=>{const at=healthOn()&&S.healthRead&&!S.healthRead.none&&S.healthRead.at;return !!at&&healthTotal(k)===0&&ymd(new Date(at))>k};
 const missing=k=>checks(k).filter(c=>!c.ok&&c.due);
 const recoverText=()=>hasData()?'A snapshot from '+snapWhen(ui.recover)+' still exists. Restoring it replaces what is on this phone now.':'No data here yet. A snapshot from '+snapWhen(ui.recover)+' exists.';
 const RECOVER_BTNS=[['Restore it','data-a="recover"'],['Dismiss','data-a="recoverNo"']];
@@ -3246,21 +3261,31 @@ function pBody(){
   <p class="note">${cs.fat===null?'Trends need 5 readings with weight across 10 days in the last '+WINDOW+'. ':''}Scale body fat moves with water. Weigh at the same time each morning and read the 4-week trend.</p>
   </div></div>`;
 }
+/* which way the daily burn was worked out, and from how many days */
+function burnFrom(td){
+  const n=plural(td.healthDays,'day');
+  return {watch:`From your watch, ${n}${td.over>7?` of the last ${td.over}`:''}, ${td.calibrated?'corrected':'not corrected yet'}.`,
+    food:`From your food and weight, ${plural(td.fed,'day')}. The watch has too few days.`,
+    few:`From your watch, only ${n}, not corrected.`,
+    formula:'From your height, age and weight. No watch days count yet.','':''}[td.way];
+}
 function pEnergy(){
-  const td=tdee(),need=Math.max(0,MIN_COMPLETE-td.complete);
+  const td=tdee(),need=Math.max(0,MIN_COMPLETE-td.complete),food=td.way==='food',right=td.way==='watch'&&td.calibrated;
+  const short=[0,1,2,3,4,5,6].map(n=>addDays(today(),-n)).filter(k=>healthTotal(k)>0&&shortDay(k)!==null);
   return `<div class="sec" id="energy">${sech('Energy burned')}<div class="stack">
-  <div class="card body"><div class="herorow"><div><div class="micro">Daily burn, estimate · ${shortDate(today())}</div><div class="hero">${td.best?fmt(td.best):'—'}<small>kcal</small></div></div>${td.calibrated?'<span class="chip lime">Calibrated</span>':'<span class="chip sun">Not calibrated yet</span>'}</div></div>
-  ${td.source&&!td.calibrated?`<p class="note">${td.source}</p>`:''}
+  <div class="card body"><div class="herorow"><div><div class="micro">Daily burn, estimate · ${shortDate(today())}</div><div class="hero">${td.best?fmt(td.best):'—'}<small>kcal</small></div></div>${right?'<span class="chip lime">Calibrated</span>':food?'':'<span class="chip sun">Not calibrated yet</span>'}</div></div>
+  ${td.way?`<p class="note" id="burnfrom">${burnFrom(td)}</p>`:''}
   <div class="card">
-    ${kv('Health burn, 7-day average',td.health7?fmt(td.health7)+' kcal · '+plural(td.healthDays,'day'):'no data')}
+    ${kv('Health burn, '+td.over+'-day average',td.health?fmt(td.health)+' kcal · '+plural(td.healthDays,'day'):'no data')}
+    ${short.map(k=>kv(shortDate(k),`${shortDay(k)?'Watch worn '+fmt(shortDay(k))+' h':'Watch not worn'}, not counted`)).join('')}
     ${kv('Watch correction',td.calibrated?'× '+td.factor.toFixed(2):'pending')}
     ${kv('Complete days with burn, last '+WINDOW+' days',plural(td.complete,'day')+', '+MIN_COMPLETE+' needed')}
     ${kv('Weigh-ins, last '+WINDOW+' days',plural(td.weighIns,'weigh-in')+', 5 needed')}
     ${td.weighIns>=5&&td.wSpan<10?kv('Days from first to last weigh-in',plural(td.wSpan,'day')+', 10 needed'):''}
-    ${kv('Average intake on complete days',td.complete?fmt(td.intake)+' kcal':'—')}
+    ${kv('Average intake on complete days',food?fmt(td.ate)+' kcal':td.complete?fmt(td.intake)+' kcal':'—')}
     ${kv('Formula estimate',td.formula?fmt(td.formula)+' kcal':'needs weight')}
   </div>
-  <p class="note">${td.calibrated?'The watch correction compares your food and weight trend with what the watch reported. It assumes partial days look like complete ones.':`Showing the raw Health number. To correct it, add ${need?plural(need,'more complete day')+' with Health data':'enough complete days'}${td.kgPerDay===null?' and 5 weigh-ins across 10 days':''}.`}</p>
+  <p class="note">${food?`This is what you ate on complete days, set against your weight trend. The watch is used again once ${MIN_BURN_DAYS} of the last 14 days count.`:right?'The watch correction compares your food and weight trend with what the watch reported. It assumes partial days look like complete ones.':`${td.health?'Showing the raw Health number. To correct it':'To use your own numbers'}, add ${need?plural(need,'more complete day')+' with Health data':'enough complete days'}${td.kgPerDay===null?' and 5 weigh-ins across 10 days':''}.`}</p>
   <div class="btns"><button class="btn" data-a="healthManual">Enter burn</button></div>
   ${workoutList()}
   </div></div>`;
@@ -3497,7 +3522,7 @@ function syncGoal(){
 }
 function applyPct(){const T=S.targets;T.p=r0(T.kcal*T.pp/100/4);T.c=r0(T.kcal*T.pc/100/4);T.f=r0(T.kcal*T.pf/100/9)}
 function targetNote(){
-  const T=S.targets,td=tdee(),tail=td.best?' Estimated burn is '+fmt(td.best)+' kcal a day.':'';
+  const T=S.targets,td=tdee(),tail=td.best?' Estimated burn is '+fmt(td.best)+' kcal a day, from your '+{watch:'watch',few:'watch',food:'food and weight',formula:'height, age and weight'}[td.way]+'.':'';
   const beads=r0(T.p)>0?`${fmt(T.p)} g protein is ${plural(Math.ceil(r0(T.p)/10),'bead')} on the chain. `:'';
   if(T.mode==='pct'){const sm=r1(T.pp+T.pc+T.pf);return beads+'Targets: protein '+T.p+' g, carbs '+T.c+' g, fat '+T.f+' g.'+(sm!==100?' Split adds up to '+sm+'%, not 100%.':'')+tail}
   const k=T.p*4+T.c*4+T.f*9;return beads+'Macros add up to '+fmt(k)+' kcal a day: '+(k?r0(T.p*400/k)+'% protein, '+r0(T.c*400/k)+'% carbs, '+r0(T.f*900/k)+'% fat.':'')+tail;
@@ -3871,10 +3896,14 @@ function healthCell(n,now){
   return `<button class="mc" data-a="cardOpen" data-id="${n.id==='asleep'?'sleep':n.id}"><div class="t">${ficon(icon,'pinkt')}<span>${name}</span></div>${GO}<p><b>${shown??NONE}</b>${value==null?'':` <span class="u">${cap}</span>`}</p>${
     n.daily?'<p>Apple’s value for the day</p>':''}${chip&&`<p>${chip}</p>`}${opensWords(page)}</button>`;
 }
+function noWatchLine(){ // in place of a reminder, once a day's burn was looked for and is not there
+  const y=addDays(today(),-1);
+  return noWatch(y)&&Object.keys(S.health).length?`<p class="note" style="margin-top:16px">No watch data for ${parseD(y).toLocaleDateString('en-US',{weekday:'short'})}.</p>`:'';
+}
 function healthCells(b,now){
   const list=bodyRows().map(id=>b.numbers.find(n=>n.id===id)).filter(Boolean);
   return `<div class="tcells"><div class="hhead"><h2>Health ${now?'today':'that day'}, against usual</h2><button class="textbtn" data-a="bodyEdit">Edit</button></div>${
-    list.length?`<div class="cells">${list.map(n=>healthCell(n,now)).join('')}</div>`:'<p class="note">No readings are chosen. Tap Edit to choose some.</p>'}</div>`;
+    list.length?`<div class="cells">${list.map(n=>healthCell(n,now)).join('')}</div>`:'<p class="note">No readings are chosen. Tap Edit to choose some.</p>'}${now?noWatchLine():''}</div>`;
 }
 function editNumbers(){ // chosen rows first, in their order, then the rest
   const on=bodyRows(),row=(id,i)=>{const name=NUMS[id][0],chosen=i>=0;
@@ -6343,7 +6372,7 @@ const A={
     const hp=$('#hp'),pasted=hp?hp.value.trim():'';
     const back=keep();
     if(pasted){const r=parseHealth(pasted,ctx.burn.day);if(!r.n&&!r.w)return toast('Could not read that. Use: 2030-01-15 active=612 resting=1890')}
-    else{const k=$('#hd').value,a=num($('#ha').value),r=num($('#hr').value);if(!k||a+r<=0)return toast('Pick a date and enter active or resting kcal.');S.health[k]={...S.health[k],active:r0(a),resting:r0(r)};save()}
+    else{const k=$('#hd').value,a=num($('#ha').value),r=num($('#hr').value);if(!k||a+r<=0)return toast('Pick a date and enter active or resting kcal.');applyHealth([{k,active:r0(a),resting:r0(r)}])}
     closeSheet();render();done('Saved',back);
   },
   async export(){
