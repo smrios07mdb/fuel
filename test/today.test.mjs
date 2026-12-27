@@ -1546,3 +1546,22 @@ test('one workout recorded by two apps is one row in My day', async () => {
   const { app } = await openBody(two);
   assert.equal(words(app.screen()).split('My day')[1].match(/Walk \d/g).length, 1);
 });
+
+test('a month of ATP more than 11 months old has the year on its last day only, with no tick beside it', () => {
+  const app = openApp();
+  setClock(app, '2030-03-10T12:00:00');
+  const ticks = last => {
+    const chart = app.run(`chartW=260;weekChart({span:'month',marks:Array.from({length:30},(_,i)=>({k:addDays('${last}',i-29),ready:60,band:'ok',load:8}))})`);
+    return [...chart.matchAll(/<text [^>]*>((?:Jan|Feb)[^<]*)<\/text>/g)].map(m => m[1]);
+  };
+  assert.deepEqual(ticks('2030-02-28'), ['Jan 31', 'Feb 7', 'Feb 14', 'Feb 21', 'Feb 28']);
+  assert.deepEqual(ticks('2029-02-28'), ['Jan 31', 'Feb 7', 'Feb 14', 'Feb 28, 2029']);
+});
+
+test('Today says the year of a day more than 11 months old under its title, not in it', () => {
+  const app = openApp();
+  setClock(app, '2030-03-10T12:00:00');
+  const title = k => app.run(`window.fuelHealth={};ui.bodyDay='${k}';vToday()`).match(/<h1>(.*?)<\/h1><p>(.*?)<\/p>/).slice(1);
+  assert.deepEqual(title('2030-02-04'), ['Feb 4', 'Monday']);
+  assert.deepEqual(title('2029-02-04'), ['Feb 4', 'Sunday, 2029']);
+});
