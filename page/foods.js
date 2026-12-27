@@ -29,13 +29,19 @@ function weightOf(u){
   if(!m||new RegExp('^[\\s.,+&/-]*(?:(?:and|plus)\\s+)?\\d[\\d.,/ ]*(?:'+WEIGHT+')(?![a-z])').test(m[2]))return 0;
   return m[1][0]==='o'?OZ:m[1][0]==='k'?1000:m[1][0]==='l'||m[1][0]==='p'?1000*KG_PER_LB:1;
 }
-/* whether the unit counts the food's own serving: "2 eggs" and "2 large eggs" for a "large egg". x and serving always do */
-const unitWords=t=>String(t).toLowerCase().replace(/^1\s+|\s*[,(].*$/g,'').replace(/^(?:(?:a|an|of|x|×|small|medium|large|big|level|heaped|full)\s+)*/,'').split(/[^a-z0-9%]+/).filter(Boolean);
+/* whether the unit counts the food's own serving: "2 eggs", "2 large eggs" and "2 large" for a "large egg". x and serving always do */
+const unitWords=t=>String(t).trim().toLowerCase().replace(/^1\s+|\s*[,(].*$/g,'').replace(/^(?:(?:a|an|of|x|×)\s+)*/,'').split(/[^a-z0-9%]+/).filter(Boolean);
+const SIZE_WORD=/^(small|medium|large|big|level|heaped|full)$/;
+const unsized=w=>{let i=0;while(i<w.length-1&&SIZE_WORD.test(w[i]))i++;return w.slice(i)}; // a size word alone stays: it may be the serving
 const sameWord=(a,b)=>a===b||[[a,b],[b,a]].some(([x,y])=>x===y+'s'||x===y+'es'||x===y.replace(/y$/,'ies'));
+const startsWith=(said,own)=>own.length>0&&own.every((w,i)=>said[i]&&sameWord(said[i],w));
 function isServing(u,serving){
   const times=/^[x×](?![a-z0-9])/.test(u),said=unitWords(times?u.slice(1):u),own=serving?unitWords(serving.label):[];
   if(times&&!said.length)return true; // 2x
-  return /^(servings?|portions?)$/.test(said[0]||'')&&!/\d/.test(said[1]||'')||own.length>0&&own.every((w,i)=>said[i]&&sameWord(said[i],w));
+  if(startsWith(said,own))return true; // as the label says it, size words and all
+  if(said.length===1&&SIZE_WORD.test(said[0]))return own[0]===said[0]; // "2 large" for a "large egg", not "2 medium"
+  const s=unsized(said);
+  return /^(servings?|portions?)$/.test(s[0]||'')&&!/\d/.test(s[1]||'')||startsWith(s,unsized(own));
 }
 const counts=g=>r1(g)>0; // an amount that rounds to 0 g is no amount
 function parseLog(text,base,day=today()){ // base: the day for lines with none. day: what "yesterday" counts from. "today" is always the current day
@@ -77,6 +83,7 @@ function parseLog(text,base,day=today()){ // base: the day for lines with none. 
         if(!given){it.msg=f.serving?'Cannot read “'+amt.slice(0,40)+'”. Write grams, like 100 g, or 1 serving ('+f.serving.label+').':none;continue}
         cnt=0; // the line has its own calories, and the unit only said how much it weighed
       }
+      if(given&&!f.serving)cnt=0; // the same for a count of servings when no serving size is saved
       if(!g&&cnt){if(f.serving)g=cnt*f.serving.g;else{it.msg=none;continue}}
       const range='Add an amount from 1 to 5000 g.';
       if(bad&&!given){it.msg=range;continue}

@@ -663,6 +663,37 @@ test('a pasted unit that is not the food’s serving skips the line and says wha
   assert.deepEqual([readLine(app, 'lunch | Made-up curry | 1 bowl | kcal=600 p=30 c=60 f=26').kind], ['new']);
 });
 
+test('a size word is the serving when the food calls its serving that', () => {
+  const app = openApp();
+  app.run("S.foods.push({ id: 'banana', name: 'Made-up banana', kcal: 89, p: 1.1, c: 23, f: 0.3, serving: { label: 'medium', g: 118 } })");
+  for (const [name, amount, g] of [['Made-up banana', '1 medium banana', 118], ['Made-up banana', '2 medium', 236], ['Made-up banana', '2x medium', 236],
+    ['Egg, whole', '2 large', 100], ['Egg, whole', '2 large, boiled', 100], ['Egg, whole', '2 x large eggs', 100]]) {
+    const line = readLine(app, `lunch | ${name} | ${amount}`);
+    assert.deepEqual([line.kind, line.g], ['food', g], `${name} ${amount}`);
+  }
+  for (const [name, amount] of [['Made-up banana', '1 large banana'], ['Made-up banana', '1 large'], ['Egg, whole', '2 medium']]) {
+    assert.equal(readLine(app, `lunch | ${name} | ${amount}`).kind, 'err', `${name} ${amount}`);
+  }
+});
+
+test('a food with no serving size logs a counted line that has its own calories', async () => {
+  const app = openApp();
+  app.run("S.foods.push({ id: 'stew', name: 'Made-up stew', kcal: 120, p: 8, c: 10, f: 5, serving: null })");
+  const macros = 'kcal=600 p=30 c=60 f=26';
+  const read = amount => readLine(app, `lunch | Made-up stew | ${amount} | ${macros}`);
+  // no amount logged yet: the smallest weight that holds the macros
+  for (const amount of ['1 bowl', '1 serving', '2x', '1/2']) assert.deepEqual([read(amount).kind, read(amount).g, read(amount).kcal], ['food', 119, 600], amount);
+  await logByPaste(app, 'lunch | Made-up stew | 250 g');
+  for (const amount of ['1 serving', '2x']) assert.equal(read(amount).g, 250, amount);
+  assert.match(readLine(app, 'lunch | Made-up stew | 1 serving').msg, /Add grams, like 100 g/); // no calories on the line
+});
+
+test('a saved meal with a unit it cannot read is skipped, also with calories on the line', () => {
+  const line = readLine(openApp(), 'lunch | Oats bowl | 1 bowl | kcal=600 p=30 c=60 f=26');
+  assert.equal(line.kind, 'err');
+  assert.match(line.msg, /Write 1x for all of it/);
+});
+
 /* ---------- amounts that round to nothing ---------- */
 const oats = app => app.json(`S.foods.find(f => f.name.startsWith('Oats'))`);
 const logged0 = app => app.json('entries(today()).map(e => e.g)');
