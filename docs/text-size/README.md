@@ -36,7 +36,7 @@ The marks on the right picture: coral is a break, sun is a text that takes more 
 ![Today, now and at 1.2 times](01-today.png)
 
 - **Better:** every word is larger: second lines go from 16 to 19.2, units and chips from 14 to 16.8, tab names from 12 to 14.4.
-- **Worse:** "Breathing rate" breaks inside the word, as "Breathin" and "g rate". The Strength training row takes four lines where it took two. "Health today, against usual" takes two lines. The Health cards start under the first screen: their heading moves from 735 to 858 points down. The screen is 13% longer, 1,618 points against 1,433. The two lines under the bars, "7:42 of 8:00" and "aim 11.5–14.5", come to 14 points from the edge of the cell, where they had 24. That is close to its dotted membrane.
+- **Worse:** "Breathing rate" breaks inside the word, as "Breathin" and "g rate". The Strength training row takes four lines where it took two. The second line of Kitchen day, "Planned, 5 sets", takes two lines where it took one. "Health today, against usual" takes two lines. The name "Heart rate variability" takes three lines where it took two, so its card is taller. The Health cards start under the first screen: their heading moves from 735 to 858 points down. The screen is 13% longer, 1,618 points against 1,433. The two lines under the bars, "7:42 of 8:00" and "aim 11.5–14.5", come to 14 points from the edge of the cell, where they had 24. That is close to its dotted membrane.
 - **Keeps its size:** 84, 72 and 12.6, the numbers inside the three drawings. They grow with their drawing, not with the text.
 - **Advice:** let it grow. Fix the word break first: a card's name should break between words only.
 
@@ -91,7 +91,7 @@ It changes one rule of `docs/look.md`: the six sizes become six sizes times the 
 
 ## Point 2: the watch rows at 44
 
-The watch app only runs on a watch or in a simulator, so these are drawings. They are laid out from the sizes in the app's code, not taken from a watch. Light is above and Black below. The state is a log with two words set, on the first log of a day.
+Each screen is drawn on a Mac by the app's own view, with no simulator and no watch. The row height and the state it starts in are set in a temporary copy of the view. No Swift file of the app changed. Light is above and Black below. The state is a log with two words set, on the first log of a day.
 
 Three heights are drawn: 36 as now, 44, and 40 in between. I added 40 because 44 does not fit on your watch.
 
@@ -114,20 +114,21 @@ Three rows of 44 need 187 points with the score box. The room above Save's fade 
 
 A 40 mm watch, 162 by 197 points. mTOR is not laid out for it, and the picture shows why.
 
-- **Now, 36:** only Fitness shows whole. The words of Vitals are cut, and Sleep is under Save. The words in the score box and in the rows are cut with dots, since each row is one line. Which word the watch cuts is my guess.
+- **Now, 36:** only Fitness shows whole. The words of Vitals are cut, and Sleep is under Save. The rows are too narrow for their words: the view cuts both, to "Fitne…" and "Stea…", and "Apple says" to "Appl…".
 - **After, 44. Better:** the one row that shows is easier to tap. **Worse:** the words of Vitals are hidden, so nothing says there are more rows but the fade.
-- **Between, 40:** as now, with 13 of Vitals' 40 points showing.
+- **Between, 40:** 13 of Vitals' 40 points show, and its words are hidden, as at 44.
 - **Advice:** this size needs its own layout whatever the row height. Do not choose the height by this picture. Choose by your watch.
 
 ## How the pictures were made
 
 - `source/draw.cjs` draws all six: `node docs/text-size/source/draw.cjs`, with Playwright 1.66.1 and its Chromium. `source/small.py` then brings them to 256 colours.
 - **iPhone:** the script opens the app's own page on the made-up phone of `test/browser`. For the right picture it sets the page's six size tokens to 1.2 times, on the open page only. It then compares every text of the two and draws the marks. The checks are those of the browser tests, plus a word that breaks in the middle and a button whose words take two lines.
-- **Watch:** drawn in a page from the sizes of the watch screen's Swift code, the way `docs/body/apple-words.png` was. The time at the top right is drawn in place of the system's.
+- **Watch:** `source/watch.sh` compiles the watch screen's own Swift file for the Mac and draws it, as `docs/widgets/source/render.sh` does for the widgets. `draw.cjs` runs it and lays the screens out. The script copies the view to a temporary folder and changes the copy only: the row height, and the state it starts in, a log of 7 with two words. `source/watch.swift` stands in for what a Mac does not have: the crown, the scrolling of the list, which is drawn at rest at its top, and the stored data, which is empty. The time at the top right is drawn in place of the system's.
+- **Checked:** the words under each watch screen come from the sizes in the code. I measured the pictures against them: Save's top is at 203 and 143 points, the rows are where the sizes put them, and the last row's words are whole, cut or hidden as the words say.
 
 ## What is not known
 
 - Only these four screens were drawn at 1.2 times. The sheets, Progress, focus mode and the pages opened from Today were not.
 - The pictures are from Chromium at 390 points wide. The iPhone app uses WebKit, where a line may break one word sooner or later.
-- No picture is from a watch. Before a build of the row height is merged, it needs pictures from the watch simulator.
+- The watch pictures are the app's own view on a Mac, not on a watch. They show the list before a swipe. How it scrolls, and the system's own parts, need the watch simulator before a build is merged.
 - The report this follows was not at hand here. The 1.2 times and the 36 and 44 come from the task's brief.

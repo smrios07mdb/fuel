@@ -4,28 +4,30 @@
 //   node docs/text-size/source/draw.cjs 03     only the pictures whose name starts with 03
 //   python3 docs/text-size/source/small.py     then, to bring the files to fewer colours and a smaller size
 //
-// Needs Playwright with Chromium (1.66.1 drew these). Nothing else to install.
+// Needs Playwright with Chromium (1.66.1 drew these), and for the watch pictures a Mac with Xcode's Swift.
 //
 // The iPhone pictures are the app itself: this opens the repo's index.html on the made-up phone of phone.cjs, once
 // as it is and once with the six size tokens times 1.2, and takes both pictures. It then compares every text of the
 // two and draws a mark on the second where a text takes more lines, breaks, or keeps its size.
-// The watch only runs on a watch or in a simulator, so its screen is drawn here, from the sizes in
-// apple/Watch/Body/AppleScreen.swift and apple/Watch/Look, as docs/body/source/apple-words.cjs does.
+// The watch pictures are the app's own view too: watch.sh compiles apple/Watch/Body/AppleScreen.swift for the Mac and
+// draws it with no simulator, at each row height and on both sizes. This lays those pictures out side by side.
 // It prints what it found for each picture.
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
+const { execFileSync } = require('child_process');
 const { ROOT, SCREENS, phone, measure, mark } = require('./phone.cjs');
 
 const OUT = path.resolve(__dirname, '..') + '/';
 const only = process.argv[2] || '';
 const TIMES = 1.2, FIRST = 844;
-const INK = '#14102B', ON = '#2B2547', LIME = '#C6F432', SUN = '#FFC736', CORAL = '#FF6B5E', CARD = '#FFFFFF', MUTED = '#4A4563';
+const INK = '#14102B', SUN = '#FFC736', CORAL = '#FF6B5E', CARD = '#FFFFFF', MUTED = '#4A4563';
 
 const font = (name, file, weight) =>
   `@font-face{font-family:'${name}';font-weight:${weight};src:url(data:font/woff2;base64,${fs.readFileSync(ROOT + 'fonts/' + file).toString('base64')})}`;
 const FONTS = [400, 500, 700].map(w => font('DM Sans', `dm-sans-latin-${w}.woff2`, w)).join('')
-  + font('Bricolage', 'bricolage-grotesque-latin-800.woff2', 800) + font('DM Mono', 'dm-mono-latin-500.woff2', 500);
+  + font('Bricolage', 'bricolage-grotesque-latin-800.woff2', 800);
 // The sheet a picture is laid out on: a title that says the finding, the pictures side by side, then the notes.
 const SHEET = `<style>${FONTS}
   body{margin:0;background:${CARD};color:${INK};font:400 16px/1.4 'DM Sans'}
@@ -112,57 +114,26 @@ async function drawPhone(browser, [file, screen, title]) {
   await after.context.close();
 }
 
-// ---------- the watch: "What does Apple say?", drawn from the Swift ----------
+// ---------- the watch: "What does Apple say?", drawn by the app's own view ----------
 
-const LOOKS = {
-  light: { name: 'Light', ground: '#FBF7FF', card: '#fff', text: INK, muted: MUTED, line: INK, shadow: INK },
-  black: { name: 'Black', ground: '#000', card: '#221A47', text: '#fff', muted: '#C3BCE0', line: '#4B4180', shadow: 'transparent' },
-};
 // The sizes in points. The app is laid out for the largest only (docs/watch-look.md, "Screen size").
 const WATCHES = [
-  ['05-watch-largest.png', 'the largest watch', 'Apple Watch Ultra, 49 mm: 211 by 257 points. The only size mTOR is laid out for', 211, 257, 52],
-  ['06-watch-smallest.png', 'the smallest watch', 'Apple Watch, 40 mm: 162 by 197 points. mTOR is not laid out for it', 162, 197, 34],
+  ['05-watch-largest.png', 'largest', 'the largest watch', 'Apple Watch Ultra, 49 mm: 211 by 257 points. The only size mTOR is laid out for', 211, 257, 52],
+  ['06-watch-smallest.png', 'smallest', 'the smallest watch', 'Apple Watch, 40 mm: 162 by 197 points. mTOR is not laid out for it', 162, 197, 34],
 ];
 const ROWS = [[36, 'Now: 36 high'], [44, 'After: 44 high'], [40, 'Between: 40 high']];
-// Words that are cut with dots where the row is too narrow. Each row is one line on the watch, so it cuts there too;
-// which of a row's words it cuts is a guess.
-const GIVE = 'flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis';
-const PARTS = [['Fitness', 'Steady', true], ['Vitals', 'Favorable', true], ['Sleep', 'Add', false]];
+const PARTS = ['Fitness', 'Vitals', 'Sleep'];
 
-// One screen after a log with two words, on the first log of a day. Returns the picture and what shows of each row.
-function watch(k, W, H, corner, high) {
-  const light = k === LOOKS.light, wide = W - 26;
-  const at = (x, y, w, h, style, inner) =>
-    `<div style="position:absolute;left:${x}px;top:${y}px;width:${w}px;height:${h}px;box-sizing:border-box;${style}">${inner || ''}</div>`;
-  const t = (words, size, weight, colour, more = '') => `<span style="font:${weight} ${size}px 'DM Sans';color:${colour};white-space:nowrap;${more}">${words}</span>`;
-  const card = (fill, edge, width, radius) => `background:${fill};border:${width}px solid ${edge};border-radius:${radius}px;`;
-  const flex = 'display:flex;align-items:center;';
-  // AppleBack is 44 high and the list starts 12 under its foot. Save is 44 high, 10 from the foot of the screen.
-  const top = 32, save = H - 10 - 44, clear = save - 6;
-  const back = at(21, 10, 80, 20, flex + 'gap:3px', t('‹', 17, 700, k.text) + t('Body', 14, 700, k.text));
-  const clock = at(W - 61, 13, 40, 14, `text-align:right;font:500 10px/14px 'DM Mono';color:${k.text}`, '9:41');
-  // The score box: 46 high, 12 before its words and 20 after. Its first words give way where the box is too narrow.
-  const lit = light ? LIME : k.card, edge = light ? 2 : 3;
-  const box = at(13, top, wide, 46, card(lit, light ? INK : LIME, edge, 14) + `box-shadow:2px 2px 0 ${k.shadow}`,
-    at(12 - edge, 0, wide - 32, 42, 'display:flex;align-items:baseline;gap:5px;padding-top:2px',
-      t('Apple says', 14, 500, light ? ON : k.muted, GIVE) + '<span style="flex:1"></span>'
-      + `<span style="font:800 32px/40px 'Bricolage';color:${light ? INK : k.text};letter-spacing:-0.02em">7</span>` + t('of 10', 14, 500, light ? ON : k.muted))
-    + at(wide - (light ? 10 : 12), light ? 10 : 9, 6, 22, `background:${light ? INK : LIME};border-radius:2px`));
-  const shows = [];
-  const rows = PARTS.map(([part, said, set], i) => {
-    const y = top + 46 + 3 + i * (high + 3), fill = set ? LIME : null;
-    // What is above the fade, and whether the 14 point words in the middle of the row are.
-    shows.push({ part, whole: y + high <= clear, seen: Math.max(0, Math.min(high, clear - y)), words: y + high / 2 + 7 <= clear ? 'whole' : y + high / 2 - 7 >= save ? 'hidden' : 'cut' });
-    return at(13, y, wide, high, card(fill || k.card, k.line, light ? 2 : 1, 14) + flex + 'padding:0 11px;gap:5px',
-      t(part, 14, 400, fill ? ON : k.muted) + '<span style="flex:1"></span>' + t(said, 14, set ? 700 : 400, fill ? INK : k.muted, GIVE) + (set ? t('↑', 15, 700, INK) : ''));
-  }).join('');
-  // The first log of a day asks for Apple's sleep score under the three rows.
-  const score = at(13, top + 46 + 3 + 3 * (high + 3), wide, 46, card(k.card, k.line, light ? 2 : 1, 18) + 'display:flex;flex-direction:column;align-items:center;justify-content:center',
-    t('Sleep score', 14, 400, k.muted) + t('Add', 14, 400, k.muted));
-  const list = at(0, top, W, save - top, 'overflow:hidden;-webkit-mask-image:linear-gradient(#000 calc(100% - 6px),transparent)', at(0, -top, W, H + 200, '', box + rows + score));
-  const pill = at(13, save, wide, 44, card(LIME, light ? INK : LIME, light ? 2 : 0, 22) + flex + `justify-content:center;box-shadow:2px 2px 0 ${k.shadow}`, t('Save', 15, 700, INK));
-  const screen = `<div style="position:relative;width:${W}px;height:${H}px;overflow:hidden;border-radius:${corner}px;background:${k.ground};outline:6px solid #3a3a3e;margin:6px">${list}${back}${pill}${clock}</div>`;
-  return { screen, shows };
+// What shows of each row, from the sizes in apple/Watch/Body/AppleScreen.swift: the list starts 32 down, the score
+// box is 46 high, the rows are 3 apart, Save is 44 high and 10 from the foot, and the last 6 points above it fade.
+// A row's words are 13 points high, from 5 above its middle. The pictures agree: measured in them, Save's top is at
+// 203 and 143, and the words of the last row that shows are whole, cut or hidden as this says.
+function shown(H, high) {
+  const save = H - 10 - 44, clear = save - 6;
+  return PARTS.map((part, i) => {
+    const y = 32 + 46 + 3 + i * (high + 3), words = [y + high / 2 - 5, y + high / 2 + 8];
+    return { part, whole: y + high <= clear, seen: Math.max(0, Math.min(high, clear - y)), words: words[1] <= clear ? 'whole' : words[0] >= clear ? 'hidden' : 'cut' };
+  });
 }
 
 // What a row count means, in the words under each screen.
@@ -170,19 +141,18 @@ function said(shows, high) {
   const whole = shows.filter(s => s.whole).map(s => s.part), rest = shows.filter(s => !s.whole);
   const lines = [whole.length === 3 ? 'All three rows show whole.' : whole.length ? `${whole.join(' and ')} ${whole.length > 1 ? 'show' : 'shows'} whole.` : 'No row shows whole.'];
   for (const s of rest) {
-    lines.push(s.seen ? `${s.part}: ${s.seen} of ${high} points show, its words ${s.words === 'whole' ? 'can be read' : s.words === 'cut' ? 'are cut' : 'are hidden'}.` : `${s.part} is under Save: scroll to it.`);
+    lines.push(s.seen ? `${s.part}: ${s.seen} of ${high} points show, its words ${s.words === 'whole' ? 'can be read' : s.words === 'cut' ? 'are cut' : 'are hidden'}.` : `${s.part} is under Save: swipe to it.`);
   }
   return lines.join(' ');
 }
 
-async function drawWatch(browser, [file, which, about, W, H, corner]) {
-  const cols = ROWS.map(([high, label]) => {
-    const made = Object.values(LOOKS).map(k => watch(k, W, H, corner, high));
-    return { label, high, shows: made[0].shows, html: made.map((m, i) => `<div style="margin-bottom:${i ? 0 : 14}px">${m.screen}</div>`).join('') };
-  });
+// `from`: the folder watch.sh drew the screens into.
+async function drawWatch(browser, from, [file, size, which, about, W, H, corner]) {
+  const screen = (look, high) => `<img width="${W}" height="${H}" style="display:block;margin:6px;border-radius:${corner}px;outline:6px solid #3a3a3e" src="data:image/png;base64,${fs.readFileSync(`${from}/${size}-${look}-${high}.png`).toString('base64')}">`;
+  const cols = ROWS.map(([high, label]) => ({ label, high, shows: shown(H, high), html: `<div style="margin-bottom:14px">${screen('light', high)}</div>${screen('black', high)}` }));
   const [now, after, between] = cols.map(c => c.shows.filter(s => s.whole).length);
   const finding = `On ${which}, rows 44 high show ${after} of the 3 rows whole. Today's 36 show ${now}, and 40 would show ${between}`;
-  await sheet(browser, file, `<h1 style="max-width:${W * 3 + 100}px">${esc(finding)}</h1><p style="max-width:${W * 3 + 100}px">${esc(about)}. Drawn from the app's sizes, not taken from a watch. Light above, Black below. Made-up words.</p>
+  await sheet(browser, file, `<h1 style="max-width:${W * 3 + 100}px">${esc(finding)}</h1><p style="max-width:${W * 3 + 100}px">${esc(about)}. Drawn on a Mac by the app's own view, not on a watch. Light above, Black below. Made-up words.</p>
     <div class="cols" style="gap:28px">${cols.map(c => `<figure style="width:${W + 12}px"><figcaption>${c.label}</figcaption>${c.html}<p style="margin:12px 0 0;color:${INK}">${esc(said(c.shows, c.high))}</p></figure>`).join('')}</div>`);
   console.log(`${file}: ${finding}.`);
   for (const c of cols) console.log(`  ${c.high}: ${said(c.shows, c.high)}`);
@@ -191,6 +161,13 @@ async function drawWatch(browser, [file, which, about, W, H, corner]) {
 (async () => {
   const browser = await chromium.launch();
   for (const picture of PHONE) if (picture[0].startsWith(only)) await drawPhone(browser, picture);
-  for (const picture of WATCHES) if (picture[0].startsWith(only)) await drawWatch(browser, picture);
+  const watches = WATCHES.filter(picture => picture[0].startsWith(only));
+  if (watches.length) {
+    // The app's own view draws the screens first, on this Mac.
+    const from = fs.mkdtempSync(path.join(os.tmpdir(), 'mtor-text-size-'));
+    execFileSync('bash', [__dirname + '/watch.sh', from], { stdio: ['ignore', 'ignore', 'inherit'] });
+    for (const picture of watches) await drawWatch(browser, from, picture);
+    fs.rmSync(from, { recursive: true });
+  }
   await browser.close();
 })();
