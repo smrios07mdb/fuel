@@ -256,11 +256,12 @@ async function check() {
 
   say(`Building this version and the one before it, ${commit.slice(0, 7)}, with ${run('xcodebuild', '-version').replace('\n', ', ')}`);
   // One after another, and the simulator last: GitHub's Mac is small, and all at once took it 39 minutes.
-  const tool = await madeUp(process.cwd(), 'now');
-  const oldTool = await madeUp(OLD, 'before');
-  const app = await build(process.cwd(), 'now');
-  const oldApp = await build(OLD, 'before');
-  await buildSteps();
+  const timed = async (what, work) => { const from = Date.now(), made = await work; say(`${what}: ${Math.round((Date.now() - from) / 1000)} seconds`); return made; };
+  const tool = await timed('The tool of this version', madeUp(process.cwd(), 'now'));
+  const oldTool = await timed('The tool of the one before', madeUp(OLD, 'before'));
+  const app = await timed('This version', build(process.cwd(), 'now'));
+  const oldApp = await timed('The one before', build(OLD, 'before'));
+  await timed('The steps', buildSteps());
   say('Starting the simulator');
   const os = await start();
 
