@@ -1,6 +1,8 @@
 // What VoiceOver needs of the page: the picked tab is said, and the focus stays on the button that was used, or starts a
 // sheet at its title. Only a real browser moves the focus. All made up.
+import { readFileSync } from 'node:fs';
 import { test, expect, setUpPhone, tab, plus, fill, progressScreen } from './phone.mjs';
+import { more, sheetOf, fromDay } from './train-page.mjs';
 
 async function phone(context) {
   const page = await setUpPhone(context);
@@ -74,6 +76,53 @@ test('a message is said inside an open sheet too, as nothing behind the sheet is
   await plus(page).click();
   await page.evaluate(() => toast('Made-up message'));
   await expect(page.locator('#sheet').getByRole('status')).toHaveText('Made-up message');
+});
+
+// Train on the made-up program, with the two exercises of its first day apart: Wobble press, then Teapot row.
+async function onTrain(context) {
+  const page = await setUpPhone(context);
+  const program = JSON.parse(readFileSync(new URL('made-up-program.json', import.meta.url), 'utf8'));
+  delete program.plans.usual[0].slots[1].superset;
+  await page.evaluate(file => {
+    addProgram(readProgram(file));
+    setNote('wobble-press', 'Made-up note');
+    save();
+  }, JSON.stringify(program));
+  await tab(page, 'Train');
+  return page;
+}
+
+test('a move in an exercise’s sheet is said there, and one that reaches the top starts the sheet at its title', async ({ context }) => {
+  const page = await onTrain(context);
+  const said = await page.locator('#shsaid').elementHandle(); // the status is there before a sheet, and is never rebuilt
+  await more(page, 'Teapot row', 'Move up or down');
+  const up = sheetOf(page).getByRole('button', { name: 'Move up', exact: true });
+  await up.click();
+  await expect(up).toBeDisabled();
+  await expect(sheetOf(page).getByRole('status')).toHaveText('Order changed');
+  expect(await said.evaluate(el => [el.isConnected, el.textContent])).toEqual([true, 'Order changed']);
+  await expect(page.locator('#shttl')).toBeFocused();
+});
+
+test('rest time changed in the sheet in focus mode keeps the focus in the sheet', async ({ context }) => {
+  const page = await onTrain(context);
+  await fromDay(page, /^Focus/);
+  await page.getByRole('button', { name: /^Your note/ }).click(); // the card behind has the same rest buttons
+  await sheetOf(page).getByRole('button', { name: /^Rest time/ }).click();
+  const longer = sheetOf(page).getByRole('button', { name: 'Longer rest time, Wobble press' });
+  await longer.click();
+  await expect(longer).toBeFocused();
+  await sheetOf(page).getByRole('button', { name: 'Use program time' }).click();
+  await expect(sheetOf(page).getByRole('status')).toHaveText('Using program rest time');
+  await expect(page.locator('#shttl')).toBeFocused();
+});
+
+test('on a screen, a button that stops working hands the focus to the one beside it', async ({ context }) => {
+  const page = await onTrain(context);
+  await fromDay(page, /^Focus/);
+  await page.getByRole('button', { name: 'Next', exact: true }).click(); // to the last exercise
+  await expect(page.getByRole('button', { name: 'Next', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Previous', exact: true })).toBeFocused();
 });
 
 test('a keyboard keeps its outline on the button it used', async ({ context }) => {

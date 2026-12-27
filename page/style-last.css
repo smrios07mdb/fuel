@@ -4,6 +4,7 @@
 #sheet{position:fixed;left:0;right:0;bottom:0;z-index:11;max-width:520px;margin:0 auto;display:none;flex-direction:column;background:var(--page);border:var(--line);border-bottom:0;border-radius:var(--r-card) var(--r-card) 0 0;max-height:92vh;max-height:92dvh}
 body.sheet #scrim{display:block}
 body.sheet #sheet{display:flex}
+#shin{display:contents} /* what sheet() rebuilds. The status beside it stays, so words put there are not thrown away */
 .shh{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:16px 16px 10px;flex:none}
 .shh .ttl{font-size:var(--f-sheet);line-height:1.1;margin:4px 0 0;overflow-wrap:anywhere}
 .shb{padding:6px 16px calc(env(safe-area-inset-bottom) + 18px);overflow-y:auto;-webkit-overflow-scrolling:touch}

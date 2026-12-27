@@ -9,7 +9,7 @@ const vUnopened=()=>`<div class="unopen">${MARK}${tor('hurt')}<div class="top"><
     +'<p class="note">If it still does not open, close mTOR and open it again.</p>')+'</div>';
 function render(){
   if(unopened){$('#app').innerHTML=vUnopened();return}
-  const was=document.activeElement;
+  const was=document.activeElement,wasInSheet=inSheet(was);
   syncGoal();
   if(ui.tab==='today'&&!hasToday())ui.tab='foods';
   document.body.classList.toggle('web',!hasToday());
@@ -20,7 +20,7 @@ function render(){
   document.body.classList.toggle('focusing',ui.tab==='train'&&!!ui.focus);
   if(ui.tab==='progress'||ui.tab==='today'&&(ui.span||ui.card))bindChart();
   restPaint();
-  refocus(was);
+  refocus(was,wasInSheet);
 }
 const btn=(b,pri,sm)=>`<button class="btn${pri?' pri':''}${sm?' sm':''}" ${b[1]}>${b[0]}</button>`;
 /* every screen opens with one answer and one filled button for the next step. No main: nothing needs doing */
@@ -162,21 +162,33 @@ function focusOn(el){
 }
 const buttonMark=b=>b.tagName+'|'+b.id+'|'+JSON.stringify({...b.dataset,armed:undefined,orig:undefined,quiet:undefined});
 const buttonSays=b=>b.getAttribute('aria-label')||b.textContent;
-/* the new copy of a button or list that a redraw replaced. Of two alike, the one that reads the same */
-function twin(old){
+/* the new copy of a button or list that a redraw replaced, looked for in root. Of two alike, the one that reads the same */
+function twin(old,root){
   if(!/^(BUTTON|SELECT)$/.test(old.tagName)||!(old.id||old.dataset.a))return null;
-  const all=[...document.querySelectorAll(old.tagName)].filter(b=>buttonMark(b)===buttonMark(old));
+  const all=[...root.querySelectorAll(old.tagName)].filter(b=>buttonMark(b)===buttonMark(old));
   return all.find(b=>buttonSays(b)===buttonSays(old))||all[0]||null;
 }
-function refocus(old){ // only after a redraw dropped the focus, so it is never taken from a field that has it
+const inSheet=el=>!!el?.closest?.('#sheet'); // asked before a redraw takes the button out
+/* where the focus goes when a redraw took old away. A button from a sheet stays in it: the screen behind can hold its like.
+   A disabled copy cannot take the focus: a sheet then starts at its title, and a screen takes the nearest button that
+   works, such as the other arrow */
+function placeFor(old,sheet){
+  const copy=twin(old,sheet?$('#sheet'):document);
+  if(copy&&!copy.disabled)return copy;
+  if(sheet)return old.tagName==='BUTTON'&&$('#shttl');
+  for(let n=copy&&copy.parentElement;n;n=n.parentElement){const b=n.querySelector('button:not(:disabled)');if(b)return b}
+}
+function refocus(old,fromSheet){ // only after a redraw dropped the focus, so it is never taken from a field that has it
   if(!old||old.isConnected!==false||document.activeElement&&document.activeElement!==document.body)return;
-  const now=twin(old)||old.tagName==='BUTTON'&&sheetOpen()&&$('#shttl');
+  const now=placeFor(old,fromSheet&&sheetOpen());
   if(now)focusOn(now);
 }
 function backTo(old){ // after a sheet closed
-  const now=old.isConnected===false?twin(old):old.isConnected&&old;
+  const now=old.isConnected===false?placeFor(old,false):old.isConnected&&old;
   if(now)focusOn(now);
 }
+/* the open sheet's own status: VoiceOver reads nothing behind a sheet, so a message is said from inside it too */
+const sheetSays=m=>{const s=$('#shsaid');if(s)s.textContent=m};
 document.addEventListener('keydown',ev=>{ // typing in a field is not moving with a keyboard
   keys=ev.key==='Tab'||!/^(INPUT|SELECT|TEXTAREA)$/.test(ev.target.tagName);
   if(keys)delete document.activeElement?.dataset?.quiet;
@@ -186,17 +198,17 @@ document.addEventListener('pointerdown',()=>{keys=false},true);
 /* ---------- sheets ---------- */
 let ctx={};
 function sheet(title,body,micro,plain){ // plain: a sheet of Today or Train, or the plus sheet, with no graph paper
-  const redraw=sheetOpen()&&title===sheetTitle,was=document.activeElement;
+  const redraw=sheetOpen()&&title===sheetTitle,was=document.activeElement,wasInSheet=inSheet(was);
   if(!sheetOpen())opener=was&&was.tagName==='BUTTON'?was:lastTap;
   sheetTitle=title;
   dropReplace();ui.redate=null;$('#sheet').classList.toggle('paper',!plain);
-  $('#sheet').innerHTML=`<div class="shh"><div><div class="micro" id="shmicro">${micro||''}</div><h2 class="ttl" id="shttl">${esc(title)}</h2></div><button class="btn round" data-a="close" aria-label="Close">✕</button><div class="sr" role="status" id="shsaid"></div></div><div class="shb">${body}</div>`;
+  $('#shin').innerHTML=`<div class="shh"><div><div class="micro" id="shmicro">${micro||''}</div><h2 class="ttl" id="shttl">${esc(title)}</h2></div><button class="btn round" data-a="close" aria-label="Close">✕</button></div><div class="shb">${body}</div>`;
   document.body.classList.add('sheet');
   const h=$('#shttl');h.tabIndex=-1; // so it can take the focus
-  if(redraw)refocus(was);else focusOn(h);
+  if(redraw)refocus(was,wasInSheet);else focusOn(h);
 }
-function closeSheet(){dropReplace();if(deferred){deferred=false;setTimeout(addWaiting)}ui.redate=null;ui.crossed=false;document.body.classList.remove('sheet');$('#sheet').innerHTML='';const back=opener;opener=null;if(back)backTo(back)}
-function toast(m,undo){const t=$('#toast');t.innerHTML='<span>'+esc(m)+'</span>'+(undo?'<button data-a="undo">Undo</button>':'');toast.undo=undo||null;t.classList.toggle('act',!!undo);t.classList.add('on');if(sheetOpen())$('#shsaid').textContent=m;clearTimeout(toast.t);toast.t=setTimeout(()=>{t.classList.remove('on');toast.undo=null},undo?6000:Math.max(2200,m.length*70))}
+function closeSheet(){dropReplace();if(deferred){deferred=false;setTimeout(addWaiting)}ui.redate=null;ui.crossed=false;document.body.classList.remove('sheet');$('#shin').innerHTML='';sheetSays('');const back=opener;opener=null;if(back)backTo(back)}
+function toast(m,undo){const t=$('#toast');t.innerHTML='<span>'+esc(m)+'</span>'+(undo?'<button data-a="undo">Undo</button>':'');toast.undo=undo||null;t.classList.toggle('act',!!undo);t.classList.add('on');if(sheetOpen())sheetSays(m);clearTimeout(toast.t);toast.t=setTimeout(()=>{t.classList.remove('on');toast.undo=null;sheetSays('')},undo?6000:Math.max(2200,m.length*70))}
 async function copyText(text,msg,title){
   try{await navigator.clipboard.writeText(text);toast(msg)}
   catch(e){sheet(title,`<div class="stack"><label class="field"><span class="micro">Select all, then copy</span><textarea id="cp" readonly style="height:300px">${esc(text)}</textarea></label><button class="btn pri full" data-a="close">Done</button></div>`,'Copy');const a=$('#cp');a.focus();a.select()}
@@ -226,12 +238,12 @@ Object.assign(A,{
   go(d){ui.tab=d.t;ui.pg=d.v;ui.sp=ui.span=null;ui.metric=d.m||'weight';window.scrollTo(0,0);render();if(d.at)$('#'+d.at).scrollIntoView()},
   focus(d){$('#'+d.id).focus()},
   home(){ui.tab=hasToday()?'today':'foods';ui.sp=ui.span=null;window.scrollTo(0,0);render();if(ui.tab==='today')askBody()},
-  undo(){const f=toast.undo;toast.undo=null;clearTimeout(toast.t);$('#toast').classList.remove('on');if(f)f()},
+  undo(){const f=toast.undo;toast.undo=null;clearTimeout(toast.t);$('#toast').classList.remove('on');sheetSays('');if(f)f()},
 });
 document.addEventListener('touchstart',()=>{},{passive:true}); // iOS shows a press (:active) only with this
-document.addEventListener('click',ev=>{const el=ev.target.closest('[data-a]');if(!el||el.disabled)return;if(rest)unlockAudio();rollDay();const fn=A[el.dataset.a]; // a tap just after midnight saves to the new day
+document.addEventListener('click',ev=>{const el=ev.target.closest('[data-a]');if(!el||el.disabled)return;const fromSheet=inSheet(el);if(rest)unlockAudio();rollDay();const fn=A[el.dataset.a]; // a tap just after midnight saves to the new day
   if(!fn)return;
-  lastTap=el;const done=fn(el.dataset,el);refocus(el);if(done&&done.then)done.then(()=>refocus(el));
+  lastTap=el;const done=fn(el.dataset,el);refocus(el,fromSheet);if(done&&done.then)done.then(()=>refocus(el,fromSheet));
 });
 document.addEventListener('input',ev=>{
   const t=ev.target;
