@@ -37,8 +37,8 @@ export async function cycle(page, which) {
 export const goDay = (page, name) => fromDay(page, new RegExp('^' + literal(name)));
 
 // What ticks set n: its own round check, or the button under the fields of the set to do now. Focus mode has
-// the checks only.
-export const tick = (page, name, n) => page.getByRole('button', { name: new RegExp(`^(Done, start rest, ${literal(name)} set ${n}|${literal(name)} set ${n} done)$`) });
+// the checks only. The button says no rest where a superset partner comes next.
+export const tick = (page, name, n) => page.getByRole('button', { name: new RegExp(`^(Done(, start rest)?, ${literal(name)} set ${n}|${literal(name)} set ${n} done)$`) });
 export const ticked = (page, name, n) => page.getByRole('button', { name: `${name} set ${n} done`, exact: true, pressed: true });
 export async function tickSet(page, name, n) {
   await openEx(page, name);

@@ -77,7 +77,7 @@ A plan is a list of days, at least 1. A day has `name` * and `slots` * (at least
 | `repsLow`, `repsHigh` | whole numbers | the range, for the rules. `repsLow` is not above `repsHigh`. Both are required when the rule is `double` and the plan is used by a cycle without `hold` |
 | `setReps` | list of text | reps set by set, when they differ |
 | `effort` | text | target effort |
-| `rest` | seconds | rest after a set |
+| `rest` | seconds | rest after a set. None before the set of a superset partner that has fewer sets done and no warm-up set left |
 | `step` | number above 0, in `unit` | load added when the rule calls for it |
 | `warmups` | `{"min","usual","max"}`, whole numbers from 1 | how many warm-up sets: the allowed range and the usual count |
 | `superset` | text | two slots of a day with the same text alternate |
@@ -101,7 +101,7 @@ All parts are optional.
 
 ### History
 
-Sets done before the block, so its first cycle has something to work from. Each key is a name in `exercises`. A value is `{"label", "sets" *}`: `label` says where the sets are from, and `sets` is at least one `{"load", "reps"}`. Loads are in `unit`. Either number is `null` or left out when it was blank. History is used for an exercise while this block has no last time for it (below).
+Sets done before the block, so its first cycle has something to work from. Each key is a name in `exercises`. A value is `{"label", "sets" *}`: `label` says where the sets are from, and `sets` is at least one `{"load", "reps"}`. Loads are in `unit`. Either number is `null` or left out when it was blank. History is used for an exercise while this block has no last time for it (below), before the sets of another block.
 
 ```
 "history": { "wobble-press": { "label": "Attic block, cycle 4", "sets": [{ "load": 25, "reps": 9 }, { "load": null, "reps": 8 }] } }
@@ -114,6 +114,7 @@ The last time for an exercise is its newest logged sets in an earlier cycle of t
 - The programmed exercise looks at the same day only.
 - A swapped exercise looks at every day, also the other days of the current cycle.
 - Within a cycle the same day comes first, then days in order. On the same day the same slot comes first.
+- With no such log and no `history` for it, the last time is its newest session in the other blocks, up to the day of this workout. A `hold` cycle counts there too only when no other has a log. Such sets raise the weight only when they also make the reps this block plans. A session with no date does not count.
 
 The target comes from those sets and the slot's rule. Every rule reads the reps, and the first of these that fits decides:
 
@@ -121,17 +122,20 @@ The target comes from those sets and the slot's rule. Every rule reads the reps,
 2. **Hold.** A `hold` cycle keeps the loads.
 3. **Same weight.** A planned set is not logged, has blank reps or is short of its reps. For `double` and `reps` a set must reach `repsHigh`, of the last session's slot and of this one. For the others it must make the reps the last session's slot planned. A logged set added to the plan that is short also counts here. `fixed-reps` also needs every planned set done at the heaviest load.
 4. **Same weight after a break.** The exercise has no dated log in the 14 days up to this workout, in any block.
-5. **Up**, or for reps only, make it harder.
+5. **Two more reps first.** The load step is over 10% of the lightest planned set's load: it is added once every planned set has 2 reps more than the plan's top. The top is `repsHigh` for `double`, else the highest number the set plans. His own load step follows the same rule. A load of 0 has no percent, so it is left out.
+6. **Up**, or for reps only, make it harder.
 
 A set is short when it has fewer reps than the slot's `setReps` for it, else `repsLow`, else the first number in `reps`. Only planned sets make a session short, and a set not logged or with blank reps does not. A `hold` cycle is never short. The planned sets are the slot's `sets` less the ones removed with Remove set.
 
 Ticking a set fills its empty fields. The load comes from the target, else from last time. The reps are the first of these that gives a number:
 
-- What the target names: `repsLow` after a raise or a harder start, the planned reps at the same weight or lighter, the slot's own reps for `fixed-reps`, one more than the best set for `reps`, `repsHigh` when no load was logged.
+- What the target names: `repsLow` after a raise or a harder start, the planned reps at the same weight or lighter, 2 more than them where a big step asks for it, the slot's own reps for `fixed-reps`, one more than the best set for `reps`, `repsHigh` when no load was logged.
 - The set's `setReps`.
 - Last time.
 
-With a load to lift, a tick never puts in fewer reps than the set is short of (above), so a number the app filled in is never a miss. A `hold` cycle is the exception. A `reps` target with a load does not ask for fewer than `repsLow` either.
+A `hold` cycle fills in its own reps: the set's `setReps`, else the slot's `reps`. Where that is a range, last time's reps are kept within it.
+
+With a load to lift, a tick never puts in fewer reps than the set is short of (above), so a number the app filled in is never a miss. A `reps` target with a load does not ask for fewer than `repsLow` either.
 
 Warm-up loads are a percent of the heaviest load typed today, else of the target, else of last time. That is the suggestion. The weight and reps of each warm-up set can be changed for that workout, on the iPhone or the watch. A changed one stays as typed, and one left alone keeps following the suggestion. Warm-up sets are in no count, target or last time.
 

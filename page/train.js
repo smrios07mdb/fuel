@@ -188,14 +188,17 @@ function trReplace(s,id){
 /* ---------- targets ---------- */
 /* Loads are worked out in the program's unit, the one its steps, rounding and history are written in */
 const r2=n=>Math.round(n*100)/100;
-const inUnit=(unit,kg)=>r2(unit==='lb'?kg/KG_PER_LB:kg);
+/* pounds to 0.01, kilograms to the 0.001 they are stored with: 0.01 kg is enough to show 135 lb as 135.01 */
+const inStep=(unit,n)=>unit==='lb'?r2(n):Math.round(n*1000)/1000;
+const inUnit=(unit,kg)=>inStep(unit,unit==='lb'?kg/KG_PER_LB:kg);
 const toKg=(unit,v)=>Math.round((unit==='lb'?v*KG_PER_LB:v)*1000)/1000;
-const shownLoad=(unit,v)=>unit===wUnit()?v:r2(toDisp(toKg(unit,v))); // a load in the program's unit, as the screen shows it
+const shownLoad=(unit,v)=>r2(unit===wUnit()?v:toDisp(toKg(unit,v))); // a load in the program's unit, as the screen shows it
 const logged=x=>x.done||x.weight!=null&&x.reps!=null; // a weight alone, never ticked, was not lifted
 /* the last time for the exercise now in a slot: the newest earlier cycle with a log of it. A cycle that holds the loads
    counts only when no other has one, so a lighter rest cycle does not lower the next target. The programmed exercise
    looks at the same day. A swapped one looks at every day, also the other days of this cycle. A block with no such
-   log falls back to the program's history. short: reps fell short in it and in the session before it */
+   log falls back to the program's history, then to the block before (trLastBlock). short: reps fell short in it and in
+   the session before it */
 function trLast(b,c,d,q){
   const unit=b.program.unit,swapped=q.id!==q.slot.exercise,found={};
   for(const x of setsOf(b,q.id)){
@@ -207,23 +210,53 @@ function trLast(b,c,d,q){
   const sorted=(normal.length?normal:all).sort((a,z)=>near(a[0],z[0])),best=sorted[0];
   if(!best){
     const h=b.program.history&&hasKey(b.program.history,q.id)?b.program.history[q.id]:null;
-    return h&&{label:h.label,sets:h.sets.map(x=>({load:x.load??null,reps:x.reps??null,logged:true}))};
+    return h?{label:h.label,sets:h.sets.map(x=>({load:x.load??null,reps:x.reps??null,logged:true}))}:trLastBlock(b,c,d,q);
   }
-  const sets=[...Array(Math.max(...best.map(x=>x.set))+1)].map((_,i)=>{const x=best.find(y=>y.set===i);
-    return x?{load:x.weight==null?null:inUnit(unit,x.weight),reps:x.reps??null,logged:true}:{load:null,reps:null}});
+  const sets=trLastSets(unit,best);
   const before=sorted.find(a=>a[0].cycle!==best[0].cycle||a[0].day!==best[0].day); // the session before, not the other slot of the same one
   const short=!!before&&!!normal.length&&[best,before].every(a=>trShort(trSession(b,q,a))); // a rest cycle is never a miss
   const{slot,need}=trSession(b,q,best);
   return {cycle:best[0].cycle,date:best.map(x=>x.date).filter(Boolean).sort()[0],sets,slot,need,short};
 }
+const trLastSets=(unit,logs)=>[...Array(Math.max(...logs.map(x=>x.set))+1)].map((_,i)=>{const x=logs.find(y=>y.set===i);
+  return x?{load:x.weight==null?null:inUnit(unit,x.weight),reps:x.reps??null,logged:true}:{load:null,reps:null}});
+/* the day a set was done, null when nothing says so, and the day of a workout: of its first set, else today */
+const trDate=(o,x)=>{const t=(o.times||{})[trKey(x.cycle,x.day)];return x.date||(t&&t.start?ymd(new Date(t.start)):null)};
+const trWorkoutDate=(b,c,d)=>setsOn(b,c,d).filter(x=>x.done&&x.date&&x.cycle===c&&x.day===d).map(x=>x.date).sort()[0]||today();
+/* the newest session of the exercise in the other blocks, up to the day of this workout, so an old block on screen does
+   not show a later one. As in trLast, a cycle that holds the loads counts only when no other has a log. from: its block */
+function trLastBlock(b,c,d,q){
+  const on=trWorkoutDate(b,c,d),all=[];
+  for(const o of Object.values(blocks())){
+    if(o.program.block===b.program.block)continue;
+    const found={};
+    for(const x of setsOf(o,q.id))if(x.exercise===q.id&&x.set<99&&logged(x)){const k=trKey(x.cycle,x.day,x.slot);(found[k]||(found[k]=[])).push(x)}
+    for(const logs of Object.values(found)){
+      const date=logs.map(x=>trDate(o,x)).filter(Boolean).sort()[0];
+      if(date&&date<=on)all.push({o,logs,date,...logs[0],hold:!!(o.program.cycles[logs[0].cycle]||{}).hold});
+    }
+  }
+  const normal=all.filter(x=>!x.hold),sorted=normal.length?normal:all;
+  const best=sorted.sort((x,y)=>x.date<y.date?1:x.date>y.date?-1:y.cycle-x.cycle||y.day-x.day||x.slot-y.slot)[0];
+  if(!best)return null;
+  const{o,logs,date,cycle,day}=best,before=normal.find(x=>x.o===o&&x.day===day&&x.cycle<cycle),{slot,need}=trSession(o,q,logs);
+  const short=!!before&&[logs,before.logs].every(a=>trShort(trSession(o,q,a)));
+  return {label:`${o.program.name}, cycle ${cycle+1} (${niceDate(date)})`,sets:trLastSets(b.program.unit,logs),slot,need,short,from:o};
+}
 /* when the weight goes up, stays or goes down (docs/training-data.md, "Last time and targets") */
-const AWAY_DAYS=14,LIGHTER=.1;
+const AWAY_DAYS=14,LIGHTER=.1,BIG_STEP=.1,MORE_REPS=2;
 const firstNum=text=>{const n=/\d+/.exec(text||'');return n?+n[0]:null};
 /* the fewest reps a slot plans for set i, null when it names no number. A rule with a range reads its low end */
 function trFloor(b,slot,i){
   const range=['double','reps'].includes(b.program.rules[slot.rule].kind),set=firstNum((slot.setReps||[])[i]);
   return set??(range?slot.repsLow??firstNum(slot.reps):firstNum(slot.reps)??slot.repsLow??null);
 }
+/* the reps a text plans, as [low, high], null when it names no number: "8-10", "8 to 10", "8 each side" */
+const REPS=/(\d+)(?:\s*(?:[-–]|to)\s*(\d+))?/;
+const trSpan=text=>{const m=REPS.exec(text||'');return m&&[+m[1],+(m[2]??m[1])].sort((x,y)=>x-y)};
+const trSetText=(slot,i)=>(slot.setReps||[])[i]??slot.reps;
+/* the reps past the plan that earn a big step in set i, null when the plan names no number */
+const trPast=(slot,i)=>{const n=trSpan(trSetText(slot,i));return n&&n[1]+MORE_REPS};
 /* one logged session of the exercise: the slot it was done in, and the planned sets that remained there */
 function trSession(b,q,logs){
   const{cycle,day,slot:s}=logs[0],k=trKey(cycle,day,s),was=b.program.cycles[cycle]&&trDay(b,cycle,day),slot=was&&was.slots[s]||q.slot;
@@ -233,51 +266,56 @@ function trSession(b,q,logs){
 const trShort=({b,slot,logs,need})=>logs.some(x=>x.set<need&&x.reps!=null&&x.reps<trFloor(b,slot,x.set));
 /* true when the exercise has no log in the two weeks up to this workout, in any block. A log with no date does not count */
 function trAway(b,c,d,id){
-  const here=(o,x)=>o.program.block===b.program.block&&x.cycle===c&&x.day===d;
-  const on=setsOn(b,c,d).filter(x=>x.done&&x.date&&here(b,x)).map(x=>x.date).sort()[0]||today(),from=addDays(on,-AWAY_DAYS);
+  const here=(o,x)=>o.program.block===b.program.block&&x.cycle===c&&x.day===d,on=trWorkoutDate(b,c,d),from=addDays(on,-AWAY_DAYS);
   return !Object.values(blocks()).some(o=>setsOf(o,id).some(x=>{
     if(x.exercise!==id||x.set>=99||!logged(x)||here(o,x))return false;
-    const t=(o.times||{})[trKey(x.cycle,x.day)],date=x.date||(t&&t.start?ymd(new Date(t.start)):null);
+    const date=trDate(o,x);
     return !!date&&date>=from&&date<=on;
   }));
 }
 /* the most whole steps down that fit in 10% of what was lifted, and at least one. A load that would go to nothing stays */
-const trLighter=(n,step)=>{const v=r2(n-Math.max(1,Math.floor(r2(n*LIGHTER/step)))*step);return v>0?v:n};
+const trLighter=(unit,n,step)=>{const v=inStep(unit,n-Math.max(1,Math.floor(r2(n*LIGHTER/step)))*step);return v>0?v:n};
 const trStep=(b,q)=>hasKey(b.steps,q.id)?inUnit(b.program.unit,b.steps[q.id]):q.slot.step??null; // in the program's unit
 /* what to lift in cycle c: kind says why, fill holds the loads set by set, when there is one to put in. away: trAway */
 function trTarget(b,c,q,last,away){
   if(!last)return {kind:'first'};
-  const rule=b.program.rules[q.slot.rule].kind,step=trStep(b,q),lo=q.slot.repsLow,hi=q.slot.repsHigh;
+  const unit=b.program.unit,rule=b.program.rules[q.slot.rule].kind,step=trStep(b,q),lo=q.slot.repsLow;
   const loads=last.sets.map(x=>x.load),reps=last.sets.map(x=>x.reps).filter(n=>n!=null),known=loads.filter(n=>n!=null);
-  const max=known.length?Math.max(...known):null,fill=max===null?null:loads,plus=n=>n===null?null:r2(n+(step||0));
+  const max=known.length?Math.max(...known):null,fill=max===null?null:loads,plus=n=>n===null?null:inStep(unit,n+(step||0));
   const then=last.slot||q.slot,planned=[...Array(last.need??q.need).keys()]; // the program's history has neither
   /* every planned set logged with its reps, and no other logged set short of them */
   const made=floor=>planned.every(i=>last.sets[i]&&last.sets[i].logged)&&last.sets.every((x,i)=>!x.logged||x.reps!=null&&x.reps>=(floor(i)??1));
-  const down=step||(b.program.warmup||{}).roundTo||(b.program.unit==='lb'?5:2.5);
-  const low=last.short&&max!==null?loads.map(n=>trLighter(n??max,down)):null;
+  /* a step over 10% of the lightest load is earned with 2 more reps than the plan's top. A load of 0 has no percent */
+  const light=Math.min(...planned.map(i=>loads[i]).filter(n=>n>0)),big=rule!=='reps'&&!!step&&light<Infinity&&r2(step)>r2(light*BIG_STEP);
+  const top=q.slot.repsHigh,hi=big&&top!=null?top+MORE_REPS:top;
+  const down=step||(b.program.warmup||{}).roundTo||(unit==='lb'?5:2.5);
+  const low=last.short&&max!==null?loads.map(n=>trLighter(unit,n??max,down)):null;
   const lighter=low&&low.some((n,i)=>n<(loads[i]??max))?{kind:'lighter',fill:low,max}:null; // nothing to take off: not said to be lighter
   if(b.program.cycles[c].hold)return lighter||{kind:'hold',fill,max};
   if(rule==='every-set'||rule==='fixed-reps'){
     if(max===null)return {kind:'blank'};
     if(lighter)return lighter;
+    // sets of another block must make the reps of this one too
+    const floor=i=>last.from?Math.max(trFloor(last.from,then,i)??1,trFloor(b,q.slot,i)??1):trFloor(b,then,i);
     // the heaviest load goes on every set only when every planned set was done with it
-    if(!made(i=>trFloor(b,then,i))||rule==='fixed-reps'&&planned.some(i=>loads[i]!==max))return {kind:'repeat',step,fill,max,...(rule==='fixed-reps'&&{at:max})};
+    if(!made(floor)||rule==='fixed-reps'&&planned.some(i=>loads[i]!==max))return {kind:'repeat',step:big?0:step,fill,max,...(rule==='fixed-reps'&&{at:max})};
     if(away)return {kind:'away',fill,max};
+    if(big&&!made(i=>trPast(q.slot,i)))return {kind:'repeat',step,fill,max,past:true};
     return {kind:rule,step:step||0,fill:loads.map(rule==='every-set'?plus:()=>plus(max))};
   }
   if(lighter)return lighter;
-  const top=hi!=null&&made(()=>Math.max(then.repsHigh??0,hi)); // the top of the range, then and now
-  if(top&&away)return {kind:'away',fill,max};
+  const full=top!=null&&made(()=>Math.max(then.repsHigh??0,top)); // the top of the range, then and now
+  if(full&&away)return {kind:'away',fill,max};
   if(rule==='reps'||step===null){
-    if(top)return {kind:'harder',lo,hi};
+    if(full)return {kind:'harder',lo,hi};
     const most=reps.length?Math.max(...reps):lo,next=most==null?null:Math.min(hi??most+1,most+1);
     const aim=next===null||max===null||lo==null?next:Math.max(lo,next); // with a weight on, never under the range
     return {kind:'reps',aim,best:reps.length?most:null,fill,max};
   }
   if(max===null)return {kind:'more',hi};
-  if(top)return {kind:'up',step,lo,hi,fill:loads.map(n=>r2((n??max)+step))};
+  if(full&&made(()=>hi))return {kind:'up',step,lo,hi,fill:loads.map(n=>plus(n??max))};
   const unlogged=hi!=null&&last.sets.every(x=>!x.logged||x.reps>=hi); // the sets done reached the top, but not all were done
-  return {kind:'more',step,hi,fill,unlogged};
+  return {kind:'more',step,hi,fill,unlogged,past:big};
 }
 /* the load a target puts in set i: a set past the last logged one takes the last one's */
 const trFill=(t,i)=>t.fill?t.fill[i]??t.fill[t.fill.length-1]:null;
@@ -289,9 +327,14 @@ function trLook(b,q,v=ui.tr){
 /* the reps a tick puts in set i: what the target names, else the set's own from the program, else last time's.
    With a weight to lift, never fewer than planned: reps the app filled in must not count as a miss */
 function trReps(b,q,t,was,i){
+  if(t.kind==='hold'){ // the lighter week's own reps. In a range, last time's as far as they fit in it
+    const own=trSpan(trSetText(q.slot,i));
+    if(own)return own[0]===own[1]?own[0]:was.reps==null?null:clamp(was.reps,...own);
+  }
   const set=(q.slot.setReps||[])[i],one=text=>/^\s*\d+\+?\s*$/.test(text||'')?parseInt(text,10):null;
-  const named=t.kind==='up'||t.kind==='harder'?t.lo:t.kind==='fixed-reps'?one(set??q.slot.reps):t.kind==='reps'?t.aim:t.kind==='more'&&!t.fill?t.hi:t.kind==='repeat'||t.kind==='lighter'?trFloor(b,q.slot,i):null;
-  const reps=named??one(set)??was.reps??null,floor=t.fill&&t.kind!=='hold'?trFloor(b,q.slot,i):null;
+  const named=t.kind==='up'||t.kind==='harder'?t.lo:t.kind==='fixed-reps'?one(set??q.slot.reps):t.kind==='reps'?t.aim:t.kind==='more'&&!t.fill?t.hi:t.kind==='repeat'&&t.past?trPast(q.slot,i):t.kind==='repeat'||t.kind==='lighter'?trFloor(b,q.slot,i):null;
+  // past the plan's top a tick does not go back to it
+  const reps=named??(t.past&&was.reps!=null?Math.max(one(set)??0,was.reps):one(set))??was.reps??null,floor=t.fill&&t.kind!=='hold'?trFloor(b,q.slot,i):null;
   return reps===null||floor===null?reps:Math.max(reps,floor);
 }
 /* what a tick puts in the empty fields of set i */
@@ -318,7 +361,8 @@ function targetText(b,q,t){
   const unit=b.program.unit,amount=n=>shownLoad(unit,n)+' '+wUnit();
   const loads=t.fill?[...Array(q.need).keys()].map(i=>trFill(t,i)).filter(n=>n!=null).map(n=>shownLoad(unit,n)):[];
   const at=loads.length?(new Set(loads).size>1?loads.join(', '):loads[0])+' '+wUnit():'';
-  const plan=(q.slot.setReps||[]).join(', ')||q.slot.reps;
+  const words=t.past?(text,i)=>text.replace(REPS,()=>trPast(q.slot,i)):text=>text;
+  const plan=(q.slot.setReps||[]).map(words).join(', ')||words(q.slot.reps,q.slot.sets);
   switch(t.kind){
     case 'first':return (t.elsewhere?'No log for this day yet.':'No history yet.')+' Pick a weight you can lift for the lowest reps.';
     case 'blank':return 'No weight logged last time. Pick a weight you can lift for the lowest reps.';
@@ -372,7 +416,7 @@ function trWarm(b,q,{last,t},v=ui.tr){
   const {n,steps,ticks}=found;
   const max=a=>{const found=a.filter(x=>x!=null);return found.length?Math.max(...found):null};
   const base=max(q.logs.map(x=>x&&x.weight!=null?inUnit(b.program.unit,x.weight):null))??max(t.fill||[])??max(last?last.sets.map(x=>x.load):[]);
-  const load=percent=>{if(base===null)return null;const v=base*(percent/100),to=w.roundTo;return r2(to?Math.max(to,Math.round(v/to)*to):v)};
+  const load=percent=>{if(base===null)return null;const v=base*(percent/100),to=w.roundTo;return inStep(b.program.unit,to?Math.max(to,Math.round(v/to)*to):v)};
   return {n,min:r.min,max:r.max,base,ticks,sets:steps.map((x,i)=>({percent:x.percent,reps:x.reps,load:load(x.percent),own:warmFind(b,v.c,v.d,q.s,q.id,i)||{}}))};
 }
 /* the weight and reps boxes of warm-up set i. The suggestion stands in an empty one, so clearing it goes back to that */
@@ -466,6 +510,15 @@ function restAt(){ // the block and slot of the rest, null when there is none le
   const q=trSlot(b,r.c,r.d,r.s),ticked=r.warm?warmDone(b,r.c,r.d,r.s,r.ex,r.i):q.logs[r.i]&&q.logs[r.i].done;
   return q.id===r.ex&&ticked?{b,q}:null;
 }
+/* true when the superset partner follows set i of slot s with no rest between, as on the watch (restSeconds in Rest.swift):
+   it has fewer sets done, counting this one, no warm-up set to do, and no other of the superset is further behind */
+function trNoRest(b,c,d,s,i){
+  const unit=trUnits(b,c,d).find(u=>u.includes(s)),at=unit.indexOf(s),q=trSlot(b,c,d,s),mine=q.done+(q.logs[i]&&q.logs[i].done?0:1);
+  const others=unit.slice(at+1).concat(unit.slice(0,at)).map(n=>trSlot(b,c,d,n)).filter(x=>!x.skip&&trRow(x)!==undefined);
+  const warm=x=>{const w=!x.done&&trWarmSteps(b,c,d,x);return !!w&&w.steps.some((_,n)=>!w.ticks[n])};
+  const next=others.find(x=>x.done<mine);
+  return !!next&&!others.some(x=>warm(x)||x.done<next.done);
+}
 /* the rest after ticking set i of slot s on the day on screen. A warm-up set rests only as the program says */
 function restStart(s,i,warm){
   const v=ui.tr,b=blocks()[v.b],q=trSlot(b,v.c,v.d,s);let sec=restOf(b,q);
@@ -473,7 +526,7 @@ function restStart(s,i,warm){
     const w=trWarmSteps(b,v.c,v.d,q),times=(b.program.warmup||{}).rest||{};
     sec=w&&w.steps.some((_,n)=>!w.ticks[n])?times.between:times.last;
     if(!sec)return;
-  }
+  }else if(trNoRest(b,v.c,v.d,s,i)){rest=null;restKeep();return} // the partner's set comes now, so an older rest is over too
   rest={b:v.b,c:v.c,d:v.d,s,i,warm:!!warm,ex:q.id,end:Date.now()+sec*1000,rang:false};restKeep();
   noWake=false;unlockAudio();
 }
@@ -680,7 +733,10 @@ function trSetsHTML(b,q,look){
     return trAmt(x.weight!=null?r2(toDisp(x.weight)):done(i)?null:trPlanLoad(b,look,i),done(i)?x.reps:x.reps??trPlanReps(b,q,look,i));
   };
   return [...Array(rows).keys()].map(i=>{
-    if(i===now)return `<div class="trnow"><b>Set ${i+1}, now</b>${fields(i)}<button class="btn pri full trgo" data-a="trTick" ${at(i)} aria-label="Done, start rest, ${name} set ${i+1}">Done, start rest</button></div>`;
+    if(i===now){
+      const says=trNoRest(b,ui.tr.c,ui.tr.d,s,i)?'Done':'Done, start rest';
+      return `<div class="trnow"><b>Set ${i+1}, now</b>${fields(i)}<button class="btn pri full trgo" data-a="trTick" ${at(i)} aria-label="${says}, ${name} set ${i+1}">${says}</button></div>`;
+    }
     if(fix&&i===tapped)return `<div class="trnow"><div class="trhead"><b>Set ${i+1}, done</b>${DONE}</div>${fields(i)}<div class="trpair"><button class="btn" data-a="trSetClose" aria-label="Save, ${name} set ${i+1}">Save</button><button class="btn" data-a="trTick" ${at(i)} aria-label="Mark not done, ${name} set ${i+1}">Mark not done</button></div></div>`;
     return `<div class="trline${done(i)?'':' todo'}"><button class="trset" data-a="trSetOpen" ${at(i)}><b>Set ${i+1}${fix&&i===turn?', next':''}</b><span class="amt">${amount(i)}</span></button>${tick(i)}</div>`;
   }).join('');

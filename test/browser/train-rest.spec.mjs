@@ -206,16 +206,19 @@ test('the two of a superset take turns, and each tick points to the partner and 
   await openEx(page, 'Kettle curl');
   await expect(card(page, 'Kettle curl')).toContainText('Superset with Broom kickback. They take turns.');
 
-  await tickSet(page, 'Kettle curl', 1);
-  await expect(time(page)).toHaveText('0:50');
-  await expect(next(page)).toHaveText('Next: Broom kickback, set 1');
+  await tickSet(page, 'Wobble press', 1);
+  await expect(time(page)).toHaveText('1:45');
+  await openEx(page, 'Kettle curl');
+  await page.getByRole('button', { name: 'Done, Kettle curl set 1', exact: true }).click();
+  await expect(bar(page)).toBeHidden(); // no rest before the partner, also not an older one
   await topOf(page, 'Broom kickback').toBeLessThan(20);
   await tick(page, 'Broom kickback', 1).click();
   await expect(time(page)).toHaveText('1:30');
   await expect(next(page)).toHaveText('Next: Kettle curl, set 2');
   await topOf(page, 'Kettle curl').toBeLessThan(20);
   await tick(page, 'Kettle curl', 2).click();
-  await expect(next(page)).toHaveText('Next: Broom kickback, set 2');
+  await expect(bar(page)).toBeHidden();
+  await expect(card(page, 'Broom kickback')).toBeVisible();
   // both done: the next unfinished exercise
   await tick(page, 'Broom kickback', 2).click();
   await expect(next(page)).toHaveText('Next: Teapot row, set 1');
@@ -225,10 +228,11 @@ test('the two of a superset take turns, and each tick points to the partner and 
 test('Go to next opens Train at the next set from another tab', async ({ context }) => {
   const page = await onTrain(context);
   await tickSet(page, 'Kettle curl', 1);
+  await tickSet(page, 'Broom kickback', 1);
   await tab(page, 'Foods');
   await press(page, 'Go to next');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Kitchen day');
-  await expect(page.getByLabel('Weight in lb, Broom kickback set 1', { exact: true })).toBeInViewport();
+  await expect(page.getByLabel('Weight in lb, Kettle curl set 2', { exact: true })).toBeInViewport();
 });
 
 test('Undo of a set also stops the timer it started, and unticking does too', async ({ context }) => {

@@ -34,7 +34,7 @@ The web page and the iPhone app do not sync. A backup file moves data between th
 
 Food and training rules are in the page. The watch is sent answers: totals, targets, saved meals and each set to do. That is the **pack** (`makePack`). The watch sends **entries** back, and the page adds them (`addEntries`). On its own the watch adds what still waits to the pack's numbers. It never works out progression.
 
-Three rules are exceptions. The watch applies them itself, in `apple/FuelCore`: which daily target applies (training or rest day), the order of sets in a superset, and when a rest starts. A change to one of them must be made in the page and in FuelCore. On rests the two differ today: the watch starts none before a superset partner or after the last set of a workout, and the page does.
+Three rules are exceptions. The watch applies them itself, in `apple/FuelCore`: which daily target applies (training or rest day), the order of sets in a superset, and when a rest starts. A change to one of them must be made in the page and in FuelCore. Neither starts one before a superset partner. After the last set of a workout they differ today: the watch starts none, and the page does.
 
 One name is worked out in both too. A workout done in mTOR is called by its program day, in the page (`trainedDay`) and in `TrainingLog.dayName`, by which a workout's page compares it.
 
