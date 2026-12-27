@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { bodyDay, bodyMoved, bodyReading, bodySleep, bodyWorkout, emptyDay, nothingMoved, sleepDay } from './browser/made-up-body.mjs';
-import { read, setClock, pictureWords, bodyStorage, openBody, words, addProgramTo, firstDay, trainedOn } from './helpers.mjs';
+import { read, openApp, setClock, pictureWords, bodyStorage, openBody, words, addProgramTo, firstDay, trainedOn } from './helpers.mjs';
 
 // docs/today-pages.md, task 1: every card on Today opens a page, which so far holds its name and its number
 const shellOf = app => words(app.screen());
@@ -985,4 +985,15 @@ test('a past day\'s Sleep on time page calls its night that night', async () => 
   const said = await openReading(app, 'onTime', bodyDay(app.run('addDays(today(),-1)')));
   assert.match(said, /Each dot is one night\. That night 78%, 3 below usual/);
   assert.doesNotMatch(said, /Last night/);
+});
+
+test('a month of readings more than 11 months old has the year on its last day only, with no tick under it', () => {
+  const app = openApp();
+  setClock(app, '2030-03-10T12:00:00');
+  const ticks = last => {
+    const chart = app.run(`chartW=260;readingChart('hrv',Array.from({length:30},(_,i)=>({k:addDays('${last}',i-29),value:60})),{label:''})`);
+    return [...chart.matchAll(/<text [^>]*>((?:Jan|Feb)[^<]*)<\/text>/g)].map(m => m[1]);
+  };
+  assert.deepEqual(ticks('2030-02-28'), ['Jan 31', 'Feb 7', 'Feb 14', 'Feb 21', 'Feb 28']);
+  assert.deepEqual(ticks('2029-02-28'), ['Jan 31', 'Feb 7', 'Feb 28, 2029']);
 });

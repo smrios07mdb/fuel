@@ -361,7 +361,8 @@ function vToday(){
   if(ui.ready&&b&&b.ok&&b.readings)return vReady(from,b,fresh); // also from a reading's page, which it goes back to
   if(ui.card&&healthOn())return vCard(k,from,b&&b.ok?b:null,fresh);
   const nav=(n,label,sign)=>`<button class="btn round" data-a="bodyStep" data-n="${n}" aria-label="${label}">${sign}</button>`;
-  const head=`<div class="top foodtop"><div><h1>${now?'Today':shortDate(k)}</h1><p>${now?niceDate(k):dayDiff(k,today())===1?'Yesterday':parseD(k).toLocaleDateString('en-US',{weekday:'long'})}</p></div><div class="datenav">${nav(-1,'Previous day',BACK)}${now?'':nav(1,'Next day',NEXT)}${gearBtn()}</div></div>${recoverNote()}`;
+  // the large title has no room for a year beside the buttons, so the line under it says it
+  const head=`<div class="top foodtop"><div><h1>${now?'Today':monthDay(k)}</h1><p>${now?niceDate(k):dayDiff(k,today())===1?'Yesterday':parseD(k).toLocaleDateString('en-US',{weekday:'long'})+(oldDay(k)?', '+k.slice(0,4):'')}</p></div><div class="datenav">${nav(-1,'Previous day',BACK)}${now?'':nav(1,'Next day',NEXT)}${gearBtn()}</div></div>${recoverNote()}`;
   const workout=todayWorkout(k),say=(text,more='')=>`<div class="card tsay"><p class="ans">${text}</p>${more}</div>`;
   const rest=myDay(k,b&&b.ok?b:null,workout)+todayLinks();
   let h;
@@ -519,7 +520,7 @@ function bodyWeekArrived(reply){
   bodyWeeks[r.span]=r.ok&&Array.isArray(r.marks)&&r.marks.length&&r.habits?r:{ok:false,span:r.span};
   if((ui.tab==='today'||ui.pg==='score')&&ui.span===r.span||ui.tab==='progress'&&!ui.pg&&r.span==='half')showAdded();
 }
-const dates=(a,b)=>parseD(a).getMonth()===parseD(b).getMonth()?shortDate(a)+' to '+parseD(b).getDate():shortDate(a)+' to '+shortDate(b);
+const dates=(a,b)=>parseD(a).getMonth()===parseD(b).getMonth()&&!oldDay(a)?shortDate(a)+' to '+parseD(b).getDate():shortDate(a)+' to '+shortDate(b);
 /* gen.py's chart. In a week each mark has its value, and LIFT is written out. Thirty days, or 26 weeks, leave 10 to 12
    px a mark: too narrow for that, so only the lowest and the last Ready and the highest Load are written, a small
    square marks a lifting day, and a finger on the chart shows any other */
@@ -549,7 +550,9 @@ function weekChart(r){
     if(wide)return text(x(i),B+18,wd(m.k)[0]+' '+parseD(m.k).getDate(),i===last?'b':'')+(m.lift?text(x(i),B+36,'Lift'):'');
     const lift=m.lift?`<rect class="lifted" x="${p(x(i)-2.5)}" y="${B+4}" width="5" height="5" style="stroke:none"/>`:'';
     if(i===last)return lift+put(i,B+25,r.span==='half'?'Now':shortDate(m.k),'b');
-    if(r.span==='month')return lift+((last-i)%7===0?put(i,B+25,shortDate(m.k)):'');
+    // an end label with a year is longer, and takes the place of the tick beside it
+    const long=r.span!=='half'&&oldDay(ms[last].k);
+    if(r.span==='month')return lift+((last-i)%7===0&&!(long&&last-i===7)?put(i,B+25,monthDay(m.k)):'');
     // the first week that starts in a month carries its name, away from the last label and the left edge
     return i&&parseD(m.k).getMonth()!==parseD(ms[i-1].k).getMonth()&&x(i)<W-44?text(x(i),B+25,parseD(m.k).toLocaleDateString('en-US',{month:'short'})):'';
   }).join('');

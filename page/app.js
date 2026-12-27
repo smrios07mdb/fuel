@@ -132,7 +132,7 @@ function chart(){
   <polyline class="trend" points="${pts.map(p=>X(p.k)+','+Y(p.avg)).join(' ')}"/>
   <circle class="mark" cx="${X(last.k)}" cy="${Y(last.avg)}" r="5"/>
   <text class="val" x="${X(last.k)+9}" y="${Y(last.avg)+4}">${r1(last.avg)}</text>
-  <text x="${L}" y="${H-8}">${shortDate(x0)}</text>
+  <text x="${oldDay(x0)?0:L}" y="${H-8}">${shortDate(x0)}</text>
   <text x="${W-R}" y="${H-8}" text-anchor="end">${shortDate(last.k)}</text>
   <line class="cross" y1="${T}" y2="${H-B}" style="display:none"/>
   <circle class="mark crossdot" r="5" style="display:none"/>

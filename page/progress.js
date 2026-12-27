@@ -509,7 +509,7 @@ function dayLine(k,sets){
   return `<button class="row dayline" data-a="goDay" data-k="${k}" aria-label="${label}" ${fut?'disabled':''}><span class="wd">${parseD(k).toLocaleDateString('en-US',{weekday:'short'})}<small>${kind}</small></span><span class="food"><span class="meter${fut?' ahead':''}">${bar}</span>${fut?'':`<span class="of">${v?fmt(v):'—'} of ${fmt(aim)}${says}</span>`}</span><span class="n">${sets||'—'}</span><span class="n">${weight===null?'—':weight}</span></button>`;
 }
 function weekTotals(s,cur){
-  const u=wUnit(),last=s.all[6],sameMonth=parseD(ui.week).getMonth()===parseD(last).getMonth(),tr=s.train;
+  const u=wUnit(),last=s.all[6],sameMonth=parseD(ui.week).getMonth()===parseD(last).getMonth()&&!oldDay(ui.week),tr=s.train;
   const fig=(label,v,under)=>`<div><div class="micro">${label}</div><div class="fig">${v}</div>${under?`<div class="under">${under}</div>`:''}</div>`;
   const diff=s.wAvg!==null&&s.wPrior!==null?r1(toDisp(s.wAvg)-toDisp(s.wPrior)):null,before=cur?'last week':'the week before';
   const change=s.wAvg===null?'no weigh-ins':diff===null?'no weigh-ins '+before:diff===0?'same as '+before:`${Math.abs(diff)} ${u} ${diff<0?'under':'over'} ${before}`;
