@@ -369,7 +369,7 @@ test('a tick takes the reps the target names, and last time’s only when it nam
     app.run("ui.tr={b:'made-up-a',c:1,d:0};trFillSet(0,0)");
     return app.json("S.training.blocks['made-up-a'].sets.find(x=>x.cycle===1).reps");
   };
-  const press = reps => [0, 1, 2].map(set => [0, 0, 0, 'wobble-press', 40, reps, set]);
+  const press = reps => [0, 1, 2].map(set => [0, 0, 0, 'wobble-press', 60, reps, set]);
   assert.equal(await ticked('climb', press(11)), 7, 'the low end of the range after a raise');
   assert.equal(await ticked('flat', press(6), { reps: '8' }), 8, 'the slot’s fixed reps');
   assert.equal(await ticked('steady', press(9)), 10, 'one more than the best set');
@@ -393,7 +393,7 @@ const target = async (sets, rule = 'climb', opts = {}, cycle = 1) => {
 test('the weight goes up only when every planned set made its reps', async () => {
   assert.deepEqual(await target(press(0, 200, 5), 'stack'), ['every-set', [205, 205, 205]]);
   assert.deepEqual(await target(press(0, 200, 5), 'flat'), ['fixed-reps', [205, 205, 205]]);
-  assert.deepEqual(await target(press(0, 40, 11)), ['up', [45, 45, 45]]);
+  assert.deepEqual(await target(press(0, 60, 11)), ['up', [65, 65, 65]]);
   for (const rule of ['stack', 'flat']) {
     assert.deepEqual(await target(press(0, 200, [5, 3, 2]), rule), ['repeat', [200, 200, 200]], rule + ': short sets');
     assert.deepEqual(await target(press(0, 200, [5, 5]), rule), ['repeat', [200, 200]], rule + ': a set not logged');
@@ -515,7 +515,7 @@ const saveUpTo = (app, cycle) => app.run(`for(let c=0;c<${cycle};c++)for(const d
 
 test('the watch gets the target the phone shows, also for a swap choice after a removed set', async () => {
   const cases = {
-    up: press(0, 40), more: press(0, 40, 9), lighter: [...press(0, 40, 6), ...press(1, 40, 6)], away: press(0, 40),
+    up: press(0, 60), more: press(0, 40, 9), lighter: [...press(0, 40, 6), ...press(1, 40, 6)], away: press(0, 60),
   };
   for (const [kind, sets] of Object.entries(cases)) {
     const phone = phoneInbox(), app = await withLogs(sets, { phone, ago: kind === 'away' ? { 0: 30 } : {} });
@@ -529,7 +529,7 @@ test('the watch gets the target the phone shows, also for a swap choice after a 
     assert.deepEqual(mine.rows.map(({ weight, reps }) => ({ weight, reps })), here.rows, kind);
   }
   // the swap choice was done with one set removed: the watch must not count that set as missed
-  const phone = phoneInbox(), mop = [0, 1].map(set => [0, 0, 0, 'alt:mop-twirl', 30, 11, set]);
+  const phone = phoneInbox(), mop = [0, 1].map(set => [0, 0, 0, 'alt:mop-twirl', 60, 11, set]);
   const app = await withLogs(mop, { phone, swaps: { '0|0|0': 'alt:mop-twirl' } });
   app.run("Object.assign(blocks()['made-up-a'],{cuts:{'0|0|0':1},cutFor:{'0|0|0':'alt:mop-twirl'}})");
   saveUpTo(app, 1);
@@ -544,6 +544,200 @@ test('with a log on another day only, the first-time text says it is this day th
   assert.equal(text(1, 0), 'No log for this day yet. Pick a weight you can lift for the lowest reps.');
   assert.equal(text(0, 0), 'No log for this day yet. Pick a weight you can lift for the lowest reps.', 'done on the other day this cycle');
   assert.equal(text(0, 1), 'No history yet. Pick a weight you can lift for the lowest reps.', 'an exercise with no log at all');
+});
+
+// A new block after made-up-a, its sets `ago` days old: the same program under a new name, as `change` leaves it.
+async function nextBlock(sets, { ago = { 0: 9, 1: 5, 2: 2 }, change, phone, ...opts } = {}) {
+  const app = await withLogs(sets, { ago, phone, ...opts });
+  const program = { ...JSON.parse(PROGRAM_A), block: 'made-up-c', name: 'Made-up block C' };
+  delete program.history;
+  if (change) change(program);
+  await loadProgram(app, JSON.stringify(program));
+  return app;
+}
+const wordsIn = (app, id, c, d, s) => app.json(`(()=>{const v={b:'${id}',c:${c},d:${d}},b=blocks()[v.b],q=trSlot(b,v.c,v.d,${s}),k=trLook(b,q,v);
+  return{last:lastText(b,k.last),target:targetText(b,q,k.t),kind:k.t.kind,rows:[...Array(q.rows).keys()].map(i=>trPlanSet(b,q,k,i))}})()`);
+const pounds = rows => rows.map(x => [x.weight === null ? null : Math.round(x.weight / 0.45359237 * 100) / 100, x.reps]);
+
+test('a new block takes the last time and the first target from the newest normal sets of the block before', async () => {
+  const sets = [...press(0, 90), ...press(1, 100), ...press(2, 60, 8)];
+  const app = await nextBlock(sets, { holds: [2] });
+  const before = app.json("blocks()['made-up-a'].sets");
+  const now = wordsIn(app, 'made-up-c', 0, 0, 0);
+  assert.match(now.last, /^Last time, Made-up block A, cycle 2 \(.+\): 100 lb × 11, 11, 11$/);
+  assert.equal(now.target, 'Target: 105 lb × 7 reps. Every set reached 11, so add 5 lb.');
+  assert.deepEqual(pounds(now.rows), [[105, 7], [105, 7], [105, 7]]);
+  assert.deepEqual(wordsIn(app, 'made-up-c', 0, 0, 1), { last: '', target: 'No history yet. Pick a weight you can lift for the lowest reps.', kind: 'first', rows: [{ weight: null, reps: null }, { weight: null, reps: null }] }, 'a lift never done');
+  assert.equal(wordsIn(app, 'made-up-a', 0, 0, 0).last, '', 'the first cycle of the old block has nothing before it');
+  assert.deepEqual(app.json("blocks()['made-up-a'].sets"), before, 'the saved workouts stay as they are');
+  // once the new block has a set of its own, that is the last time
+  app.run("blocks()['made-up-c'].sets.push({...blocks()['made-up-a'].sets[0],block:'made-up-c',weight:49.895,reps:9,date:today()})");
+  assert.match(wordsIn(app, 'made-up-c', 1, 0, 0).last, /^Last time, cycle 1 .*: 110 lb × 9$/);
+  assert.equal(app.run("blocks()['made-up-a'].sets.length"), before.length);
+});
+
+test('an old block on screen does not take its last time from a later one', async () => {
+  const app = await nextBlock([...press(0, 90)], { ago: { 0: 30 } });
+  app.run("blocks()['made-up-c'].sets.push({...blocks()['made-up-a'].sets[0],block:'made-up-c',date:addDays(today(),-1)});blocks()['made-up-a'].sets.length=1");
+  assert.equal(wordsIn(app, 'made-up-a', 0, 0, 0).last, '');
+});
+
+test('sets of the block before must also make the reps the new block plans, and two misses there still count', async () => {
+  const change = p => { p.rules.climb = { kind: 'every-set', text: 'Add to every set.' }; Object.assign(p.plans.usual[0].slots[0], { reps: '12', repsLow: undefined, repsHigh: undefined }); };
+  const fives = await nextBlock(press(0, 200, 5), { program: ruled('stack'), change });
+  assert.deepEqual(wordsIn(fives, 'made-up-c', 0, 0, 0).kind, 'repeat', '5 reps do not earn more weight for 12');
+  const same = await nextBlock(press(0, 200, 12), { program: ruled('stack'), change });
+  assert.equal(wordsIn(same, 'made-up-c', 0, 0, 0).kind, 'every-set');
+  const missed = await nextBlock([...press(0, 200, 6), ...press(1, 200, 6)]);
+  assert.equal(wordsIn(missed, 'made-up-c', 0, 0, 0).kind, 'lighter');
+});
+
+test('a first set typed but never ticked does not take the date from the last block’s session', async () => {
+  const phone = phoneInbox(), app = await nextBlock([...press(0, 90), ...press(1, 100)], { phone });
+  app.run("Object.assign(blocks()['made-up-a'].sets.find(x=>x.cycle===1&&x.set===0),{done:false,date:null})");
+  assert.match(wordsIn(app, 'made-up-c', 0, 0, 0).last, /^Last time, Made-up block A, cycle 2 \(.+\): 100 lb × 11, 11, 11$/);
+  app.run("S.training.current='made-up-c';save();sendPack()");
+  assert.match(phone.lastPack().program.days[0].exercises[0].last, /cycle 2/);
+  assert.match(await onTrain(app), /Last time: 100 lb/);
+});
+
+test('sets whose slot is gone from the last block’s program are judged by the new block’s slot', async () => {
+  for (const [kind, reps, expected] of [['every-set', 5, 'every-set'], ['every-set', 4, 'lighter'], ['fixed-reps', 5, 'fixed-reps']]) {
+    const phone = phoneInbox();
+    const app = await nextBlock([...press(0, 200, reps), ...press(1, 200, reps)].map(x => [x[0], 0, 5, ...x.slice(3)]), {
+      phone,
+      change: p => { p.rules.novel = { kind, text: 'A rule the last block does not have.' }; Object.assign(p.plans.usual[0].slots[0], { rule: 'novel', reps: '5', repsLow: undefined, repsHigh: undefined }); },
+    });
+    app.run("S.training.current='made-up-c';save();sendPack()");
+    assert.equal(wordsIn(app, 'made-up-c', 0, 0, 0).kind, expected);
+    assert.match(phone.lastPack().program.days[0].exercises[0].last, /200 lb/);
+    assert.match(await onTrain(app), /Last time: 200 lb/);
+  }
+});
+
+test('after a big step is earned a tick fills in the planned reps, so the next one is earned again', async () => {
+  for (const [rule, reps, planned] of [['stack', '5', 5], ['flat', '5', 5], ['stack', '5-8', 8], ['flat', '5-8', 8]]) {
+    const app = await withLogs(press(0, 20, planned + 2), { program: ruled(rule, { reps }) });
+    const raised = wordsIn(app, 'made-up-a', 1, 0, 0);
+    assert.deepEqual(pounds(raised.rows), [[25, planned], [25, planned], [25, planned]], rule + ' ' + reps);
+    app.run("ui.tr={b:'made-up-a',c:1,d:0};for(const i of [0,1,2]){trFillSet(0,i);trToggle(0,i)}");
+    const then = wordsIn(app, 'made-up-a', 2, 0, 0);
+    assert.equal(then.kind, 'repeat', rule + ' ' + reps);
+    assert.deepEqual(pounds(then.rows)[0], [25, planned + 2]);
+  }
+});
+
+test('a lighter week fills in its own reps when the program lists them only as the slot’s reps', async () => {
+  const filled = async (reps, last, extra = {}) => {
+    const program = JSON.parse(PROGRAM_A), app = await withLogs(press(0, 60, last), { program, holds: [1] });
+    app.run(`Object.assign(blocks()['made-up-a'].program.plans.usual[0].slots[0],${JSON.stringify({ reps, ...extra })})`);
+    return wordsIn(app, 'made-up-a', 1, 0, 0).rows.map(x => x.reps);
+  };
+  assert.deepEqual(await filled('7', 11), [7, 7, 7]);
+  assert.deepEqual(await filled('5-8', [11, 7, 4]), [8, 7, 5], 'last time’s as far as they fit in its range');
+  assert.deepEqual(await filled('5', 11, { setReps: ['6', '5', '4'] }), [6, 5, 4]);
+  assert.deepEqual(await filled('to taste', 11), [11, 11, 11], 'no number to go by');
+});
+
+test('a step over 10% of the load is earned with 2 more reps first', async () => {
+  const words = async (lb, reps, rule = 'climb', opts = {}) => {
+    const { own, ...rest } = opts, app = await withLogs(press(0, lb, reps), { program: ruled(rule), ...rest });
+    if (own) app.run(`blocks()['made-up-a'].steps['wobble-press']=${own}*KG_PER_LB`);
+    const { target, rows } = wordsIn(app, 'made-up-a', 1, 0, 0);
+    return [target, pounds(rows)[0]];
+  };
+  assert.deepEqual(await words(20, 11), ['Target: 20 lb, more reps than last time. Add 5 lb once every set reaches 13.', [20, 11]]);
+  assert.deepEqual(await words(20, 13), ['Target: 25 lb × 7 reps. Every set reached 13, so add 5 lb.', [25, 7]]);
+  assert.deepEqual(await words(50, 11), ['Target: 55 lb × 7 reps. Every set reached 11, so add 5 lb.', [55, 7]], 'exactly 10% is no big step');
+  // the step he set himself, both ways
+  assert.match((await words(60, 11, 'climb', { own: 10 }))[0], /^Target: 60 lb, .* Add 10 lb once every set reaches 13\.$/);
+  assert.match((await words(30, 11, 'climb', { own: 2.5 }))[0], /^Target: 32\.5 lb × 7 reps/);
+  // a rule that only adds reps never adds the step
+  const reps = ruled('climb');
+  reps.rules.climb = { kind: 'reps', text: 'Add reps.' };
+  assert.equal((await words(20, 11, 'climb', { program: reps }))[0], 'Target: make it harder, then start again at 7 reps. Every set reached 11.');
+  // the rules without a range: 2 more than the reps they plan, in the words they have
+  for (const rule of ['stack', 'flat']) {
+    const [asks, row] = await words(20, 5, rule);
+    assert.match(asks, /^Target: 20 lb × 7 reps, the same weight as last time\. Add 5 lb once every set makes its reps/, rule);
+    assert.deepEqual(row, [20, 7]);
+    assert.match((await words(20, 7, rule))[0], /^Target: 25 lb/, rule);
+    assert.equal((await words(20, 4, rule))[0], 'Target: 20 lb × 5 reps, the same weight as last time.', rule + ': a miss first repeats the plan');
+  }
+});
+
+test('in a superset no rest starts before the partner’s set, as on the watch', async () => {
+  const paired = JSON.parse(PROGRAM_A);
+  Object.assign(paired.plans.usual[0].slots[0], { superset: 'pair' }); // the teapot row already carries it
+  const app = openApp();
+  await loadProgram(app, JSON.stringify(paired));
+  await onTrain(app);
+  const rests = () => app.json('rest&&rest.ex'), says = () => app.screen().match(/trgo"[^>]*>(.*?)</)[1];
+  assert.equal(says(), 'Done');
+  for (const [s, i, after, button] of [['0', '0', null, 'Done, start rest'], ['1', '0', 'teapot-row', 'Done'], ['0', '1', null, 'Done, start rest'], ['1', '1', 'teapot-row', 'Done, start rest']]) {
+    await app.tap('trTick', { s, i });
+    assert.equal(rests(), after, `after slot ${s} set ${i}`);
+    assert.equal(says(), button);
+  }
+  await app.tap('trTick', { s: '0', i: '2' });
+  assert.equal(rests(), 'wobble-press', 'the partner has no set left');
+});
+
+test('a partner that is skipped, ahead or still to warm up does not take the rest away', async () => {
+  const paired = JSON.parse(PROGRAM_A), [press0, row] = paired.plans.usual[0].slots;
+  press0.superset = 'pair';
+  const after = async (before, s = '1') => {
+    const app = openApp();
+    await loadProgram(app, JSON.stringify(paired));
+    await onTrain(app);
+    app.run(`{const b=blocks()['made-up-a'];${before}}`);
+    await app.tap('trTick', { s, i: '0' });
+    return app.json('rest&&rest.ex');
+  };
+  assert.equal(row.superset, 'pair');
+  assert.equal(await after(''), 'teapot-row', 'Wobble press still has its warm-up');
+  assert.equal(await after("b.warmTicks['0|0|0']=[true,true]"), null);
+  assert.equal(await after("b.warmTicks['0|0|0']=[true,true];b.skips['0|0|0']=true"), 'teapot-row');
+  assert.equal(await after('trToggle(1,0)', '0'), 'wobble-press', 'the partner has as many done');
+});
+
+test('a program in kilograms shown in pounds reads the pounds that were typed, for every load', async () => {
+  const program = ruled('climb');
+  Object.assign(program, { unit: 'kg' });
+  program.plans.usual[0].slots[0].step = 2.5;
+  const loads = Array.from({ length: 120 }, (_, i) => 5 * (i + 1));
+  const app = await withLogs(press(0, 135), { program });
+  const stored = app.json("blocks()['made-up-a'].sets.map(x=>x.weight)");
+  assert.equal(app.run('wUnit()'), 'lb');
+  assert.deepEqual(app.json(`${JSON.stringify(loads)}.filter(lb=>shownLoad('kg',inUnit('kg',toKg('lb',lb)))!==lb)`), []);
+  assert.match(wordsIn(app, 'made-up-a', 1, 0, 0).last, /: 135 lb × 11, 11, 11$/);
+  // his own 5 lb step gives a whole target, and the watch is sent the same load
+  app.run("blocks()['made-up-a'].steps['wobble-press']=toKg('lb',5)");
+  assert.match(wordsIn(app, 'made-up-a', 1, 0, 0).target, /^Target: 140 lb × 7 reps\. Every set reached 11, so add 5 lb\.$/);
+  app.run("S.settings.unit='kg'");
+  assert.match(wordsIn(app, 'made-up-a', 1, 0, 0).last, /: 61\.2[34] kg × /, 'in kilograms, to two places');
+  assert.deepEqual(app.json("blocks()['made-up-a'].sets.map(x=>x.weight)"), stored, 'the stored load stays');
+});
+
+test('the watch shows the same next target as the phone after a new block, a big step, a lighter week and in kilograms', async () => {
+  const kilos = p => { p.unit = 'kg'; p.plans.usual[0].slots[0].step = 2.5; };
+  const week = p => { Object.assign(p.cycles[0], { hold: true }); p.plans.usual[0].slots[0].reps = '7'; };
+  for (const [sets, change, target, reps] of [
+    [press(0, 100), undefined, /^Target: 105 lb × 7 reps/, 7],
+    [press(0, 20), undefined, /^Target: 20 lb, .* reaches 13\.$/, 11],
+    [press(0, 100), week, /^Target: 100 lb, same as last time/, 7],
+    [press(0, 135), kilos, /^Target: 140\.51 lb × 7 reps/, 7],
+  ]) {
+    const phone = phoneInbox(), app = await nextBlock(sets, { phone, change });
+    app.run("S.training.current='made-up-c';save();sendPack()");
+    const mine = phone.lastPack().program.days.find(x => x.cycle === 0 && x.day === 0).exercises[0];
+    const here = wordsIn(app, 'made-up-c', 0, 0, 0);
+    assert.match(mine.target, target);
+    assert.equal(mine.target, here.target);
+    assert.equal(mine.last, here.last);
+    assert.deepEqual(mine.rows.map(({ weight, reps }) => ({ weight, reps })), here.rows);
+    assert.equal(mine.rows[0].reps, reps);
+  }
 });
 
 test('a rest time is his own, else the exercise’s, else the slot’s, else 90 seconds', async () => {

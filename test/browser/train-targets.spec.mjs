@@ -79,46 +79,46 @@ test('with no history it says so, and typing a first weight fills in the warm-up
 
 test('all sets at the top of the range: the next cycle shows the weight plus the load step', async ({ context }) => {
   const page = await onTrain(context);
-  await log(page, 'Wobble press', [[40, 11], [40, 11], [40, 12]]);
+  await log(page, 'Wobble press', [[60, 11], [60, 11], [60, 12]]);
   await next(page);
   await openEx(page, 'Wobble press');
-  await expect(card(page, 'Wobble press')).toContainText('Last time: 40 lb, 11, 11 and 12 reps');
-  await expect(await weight(page, 'Wobble press', 1)).toHaveAttribute('placeholder', '45'); // the target's
-  await expect.poll(() => warmPlans(page, 'Wobble press')).toEqual([['15', '9'], ['30', '3']]); // from the target, 45 lb
+  await expect(card(page, 'Wobble press')).toContainText('Last time: 60 lb, 11, 11 and 12 reps');
+  await expect(await weight(page, 'Wobble press', 1)).toHaveAttribute('placeholder', '65'); // the target's
+  await expect.poll(() => warmPlans(page, 'Wobble press')).toEqual([['25', '9'], ['40', '3']]); // from the target, 65 lb
 
   await target(page, 'Wobble press', async (t, sheet) => {
-    await expect(sheet).toContainText('Cycle 1, Tue, Jan 15: 40 lb × 11, 11 and 12 reps');
-    await expect(t).toContainText('45 lb × 7 reps. Every set reached 11, so add 5 lb.');
+    await expect(sheet).toContainText('Cycle 1, Tue, Jan 15: 60 lb × 11, 11 and 12 reps');
+    await expect(t).toContainText('65 lb × 7 reps. Every set reached 11, so add 5 lb.');
     await t.getByRole('button', { name: 'Use target' }).click();
   });
-  expect(await values(page, 'Wobble press', 3)).toEqual(['45', '45', '45']);
+  expect(await values(page, 'Wobble press', 3)).toEqual(['65', '65', '65']);
   expect(await values(page, 'Wobble press', 3, reps)).toEqual(['', '', '']);
   await target(page, 'Wobble press', t => expect(t.getByRole('button', { name: 'Use target' })).toBeDisabled());
   await page.reload();
   await tab(page, 'Train');
   await next(page); // the cycle on screen is not kept
-  expect(await values(page, 'Wobble press', 3)).toEqual(['45', '45', '45']);
+  expect(await values(page, 'Wobble press', 3)).toEqual(['65', '65', '65']);
 });
 
 test('after a raise, ticking an empty set logs the target’s weight and reps', async ({ context }) => {
   const page = await onTrain(context);
-  await log(page, 'Wobble press', [[40, 11], [40, 11], [40, 11]]);
+  await log(page, 'Wobble press', [[60, 11], [60, 11], [60, 11]]);
   await next(page);
   await expect(await reps(page, 'Wobble press', 1)).toHaveAttribute('placeholder', '7');
   await tickSet(page, 'Wobble press', 1);
-  await expect(await weight(page, 'Wobble press', 1)).toHaveValue('45');
+  await expect(await weight(page, 'Wobble press', 1)).toHaveValue('65');
   await expect(await reps(page, 'Wobble press', 1)).toHaveValue('7');
 });
 
 test('one set below the top: same weight, more reps, and ticking an empty set fills it in', async ({ context }) => {
   const page = await onTrain(context);
-  await log(page, 'Wobble press', [[40, 11], [40, 10], [40, 11]]);
+  await log(page, 'Wobble press', [[60, 11], [60, 10], [60, 11]]);
   await next(page);
-  await says(page, 'Wobble press', '40 lb, more reps than last time. Add 5 lb once every set reaches 11.');
+  await says(page, 'Wobble press', '60 lb, more reps than last time. Add 5 lb once every set reaches 11.');
   await (await weight(page, 'Wobble press', 2)).fill('35');
   await tickSet(page, 'Wobble press', 1);
   await tickSet(page, 'Wobble press', 2);
-  await expect(await weight(page, 'Wobble press', 1)).toHaveValue('40');
+  await expect(await weight(page, 'Wobble press', 1)).toHaveValue('60');
   await expect(await reps(page, 'Wobble press', 1)).toHaveValue('11'); // as last time
   await expect(await weight(page, 'Wobble press', 2)).toHaveValue('35'); // what was typed stays
   await expect(await reps(page, 'Wobble press', 2)).toHaveValue('10');
@@ -126,34 +126,34 @@ test('one set below the top: same weight, more reps, and ticking an empty set fi
 
 test('an easy week shows the same weight as last time', async ({ context }) => {
   const page = await onTrain(context);
-  await log(page, 'Wobble press', [[40, 11], [40, 11], [40, 11]]);
+  await log(page, 'Wobble press', [[60, 11], [60, 11], [60, 11]]);
   await next(page);
   await next(page);
   await target(page, 'Wobble press', async (t, sheet) => {
-    await expect(t).toContainText('40 lb, same as last time. This cycle holds your loads.');
+    await expect(t).toContainText('60 lb, same as last time. This cycle holds your loads.');
     await t.getByRole('button', { name: 'Use target' }).click();
   });
-  await expect(await weight(page, 'Wobble press', 1)).toHaveValue('40');
+  await expect(await weight(page, 'Wobble press', 1)).toHaveValue('60');
 });
 
 test('the other rules: add to every set, add to the heaviest, and reps only', async ({ context }) => {
   const page = await onTrain(context);
   await goDay(page, 'Cellar day');
-  await log(page, 'Stack lift', [[100, 9], [80, 7]]);
+  await log(page, 'Stack lift', [[120, 9], [100, 7]]);
   await log(page, 'Flat press', [[60, 8], [60, 8]]);
   await log(page, 'Band wave', [[20, 12], [20, 11]]);
   await next(page);
   await goDay(page, 'Cellar day');
-  await says(page, 'Stack lift', '110, 90 lb, same reps. Every set made its reps, so add 10 lb.');
+  await says(page, 'Stack lift', '130, 110 lb, same reps. Every set made its reps, so add 10 lb.');
   await says(page, 'Flat press', '65 lb × 8 reps. That is 5 lb more than your heaviest set last time.');
   await says(page, 'Band wave', '13+ reps a set at 20 lb. Your best set last time had 12.');
   await tickSet(page, 'Stack lift', 2);
-  await expect(await weight(page, 'Stack lift', 2)).toHaveValue('90');
+  await expect(await weight(page, 'Stack lift', 2)).toHaveValue('110');
   await expect(await reps(page, 'Stack lift', 2)).toHaveValue('7'); // the set's own reps
 
   await log(page, 'Band wave', [[20, 15], [20, 15]]);
   await next(page); // the easy week
-  await says(page, 'Stack lift', '90 lb, same as last time. This cycle holds your loads.');
+  await says(page, 'Stack lift', '110 lb, same as last time. This cycle holds your loads.');
 });
 
 test('missed reps keep the weight, and missed twice in a row lower it', async ({ context }) => {
@@ -171,25 +171,25 @@ test('missed reps keep the weight, and missed twice in a row lower it', async ({
 
 test('the load step can be changed for an exercise, and blank goes back to the program', async ({ context }) => {
   const page = await onTrain(context);
-  await log(page, 'Wobble press', [[40, 11], [40, 11], [40, 11]]);
+  await log(page, 'Wobble press', [[60, 11], [60, 11], [60, 11]]);
   await next(page);
   await target(page, 'Wobble press', async (t, sheet) => {
     const step = sheet.getByLabel('Load step (lb)');
     await expect(step).toHaveValue('5');
     await step.fill('2.5');
-    await expect(t).toContainText('42.5 lb × 7 reps. Every set reached 11, so add 2.5 lb.');
+    await expect(t).toContainText('62.5 lb × 7 reps. Every set reached 11, so add 2.5 lb.');
   });
   await page.reload();
   await tab(page, 'Train');
   await next(page);
   await target(page, 'Wobble press', async (t, sheet) => {
-    await expect(t).toContainText('42.5 lb');
+    await expect(t).toContainText('62.5 lb');
     await sheet.getByLabel('Load step (lb)').fill('');
-    await expect(t).toContainText('45 lb');
+    await expect(t).toContainText('65 lb');
   });
 });
 
-test('a swapped exercise uses its own history, not that of the slot or the other block', async ({ context }) => {
+test('a swapped exercise uses its own history, from the other block too, not that of the slot', async ({ context }) => {
   const other = program();
   Object.assign(other, { block: 'made-up-c', name: 'Made-up block C' });
   const page = await onTrain(context, program(), other);
@@ -205,7 +205,8 @@ test('a swapped exercise uses its own history, not that of the slot or the other
   await log(page, 'Wobble press', [[90, 11]]); // the slot's own exercise
   await next(page);
   await swap();
-  await says(page, 'Pan flip', FIRST_TIME);
+  await expect(card(page, 'Pan flip')).toContainText('Last time: 200 lb, 11 reps');
+  await target(page, 'Pan flip', (t, sheet) => expect(sheet).toContainText('Made-up block C, cycle 1 (Tue, Jan 15): 200 lb × 11 reps'));
   await log(page, 'Pan flip', [[30, 9]]);
   await expect(card(page, 'Wobble press').or(exLine(page, 'Wobble press'))).toHaveCount(0);
   await cycle(page, 'Previous');
@@ -217,7 +218,7 @@ test('history from before the block is the last time until the block has its own
   await expect(card(page, 'Wobble press')).toContainText('Last time: 25 lb × 9');
   await target(page, 'Wobble press', async (t, sheet) => {
     await expect(sheet).toContainText('Attic block, cycle 4: 25 lb × 9');
-    await expect(t).toContainText('25 lb, more reps than last time. Add 5 lb once every set reaches 11.');
+    await expect(t).toContainText('25 lb, more reps than last time. Add 5 lb once every set reaches 13.');
   });
 });
 
