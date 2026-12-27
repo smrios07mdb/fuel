@@ -18,7 +18,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { DAYS, madeUpYear, packFrom } from './made-up-year.mjs';
-import { crashLines, keep, keptOf, lost, run as limited, withTool } from './open-parts.mjs';
+import { crashLines, keep, keptOf, lost, retriedOnce, run as limited, withTool } from './open-parts.mjs';
 
 const PHONE_APP = 'io.github.smrios07mdb.fuel';
 const GROUP = `group.${PHONE_APP}`;
@@ -137,7 +137,12 @@ async function quiet({ runtimeRoot }) {
     spawn('xcrun', ['simctl', 'spawn', device, 'launchctl', 'disable', `system/${label}`], { stdio: 'ignore', timeout: time(4), killSignal: 'SIGKILL' })
       .on('error', done).on('close', done);
   })));
-  const off = simctl('spawn', device, 'launchctl', 'print-disabled', 'system');
+  // This one stopped a TestFlight run: the simulator had gone down by then. So the one retry starts it again first.
+  const off = retriedOnce(() => limited('xcrun', ['simctl', 'spawn', device, 'launchctl', 'print-disabled', 'system'], time(4)), (error) => {
+    console.log(`::warning::A simulator setup command failed and is retried once, after the simulator is started again. ${error.message.trim().split('\n').join(' ')}`);
+    spawnSync('xcrun', ['simctl', 'shutdown', device], { timeout: 60_000, killSignal: 'SIGKILL' });
+    simctl('boot', device);
+  });
   simctl('shutdown', device);
   say(`Switched off ${labels.filter((label) => off.includes(`"${label}" => disabled`)).length} of ${labels.length} services that mTOR does not use`);
 }

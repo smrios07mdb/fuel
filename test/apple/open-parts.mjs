@@ -15,6 +15,17 @@ export function run(command, args, limit, tries = 1) {
   }
 }
 
+/** For a setup command only, never for a check. When it fails, `before` is told why, says so in the log and gets ready,
+ *  and the command is run once more. A second failure is thrown. */
+export function retriedOnce(command, before) {
+  try {
+    return command();
+  } catch (error) {
+    before(error);
+    return command();
+  }
+}
+
 /** An older Package.swift with the tool that makes the data, for a version from before that tool. */
 export function withTool(manifest) {
   if (manifest.includes('"fuel-made-up"')) return manifest;
