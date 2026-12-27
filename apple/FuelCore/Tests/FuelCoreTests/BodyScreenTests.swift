@@ -174,6 +174,57 @@ private func number(_ reply: BodyScreen.Reply, _ id: String) -> BodyScreen.Numbe
         #expect(hard.bed == plain.bed - hard.fromLoad)
     }
 
+    @Test func afterMidnightTheBedtimeIsForTheNightThatEndsToday() {
+        var days = (-70...0).map(usualDay)
+        // A hard hour that day asks for more sleep the night after it.
+        days[days.count - 1].workouts = [.init(start: ms(0, 9), end: ms(0, 10), name: "Running", effort: 9)]
+        func reply(_ day: Int, at hour: Double) -> BodyScreen.Reply {
+            BodyScreen.reply(
+                days, TrainingLog(age: 40), day: date(day), readUntil: date(day, hour), now: date(day, hour),
+                settings: settings, calendar: calendar)
+        }
+        let before = reply(0, at: 23.9)
+        #expect((before.tonight?.fromLoad ?? 0) > 0)
+        // 18 minutes after midnight, and up to 2 hours after his usual wake time, the night is still to come.
+        for hour in [0.3, 8.9] {
+            let night = reply(1, at: hour)
+            #expect(night.tonight == before.tonight)
+            #expect(night.why?.rawValue == "nightAhead")
+        }
+        // Later with no night, it was not recorded, and the bedtime is for the night after.
+        let missed = reply(1, at: 9.1)
+        #expect(missed.why == .noSleep && missed.tonight?.fromLoad == 0)
+    }
+
+    @Test func theWatchIsNotToldAfterMidnightThatNoSleepWasRecorded() throws {
+        let folder = URL.temporaryDirectory.appending(path: "ahead-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: folder.appending(path: "Body"), withIntermediateDirectories: true)
+        for (month, days) in Dictionary(grouping: (-70 ... -1).map(usualDay), by: { $0.k.prefix(7) }) {
+            try JSONEncoder().encode(days).write(to: folder.appending(path: "Body/\(month).json"))
+        }
+        func why(_ hour: Double) throws -> String? {
+            try PackBody.make(folder: folder, now: date(0, hour), calendar: calendar).why
+        }
+        #expect(try why(0.3) == "nightAhead")
+        #expect(try why(12) == "noSleep")
+    }
+
+    @Test func oneWorkoutRecordedByTwoAppsIsOneRow() {
+        let reply = made {
+            $0.workouts = [
+                .init(start: ms(0, 7), end: ms(0, 7.5), name: "Walking"),
+                .init(start: ms(0, 7.1), end: ms(0, 7.5), name: "Walking"),
+                .init(start: ms(0, 9), end: ms(0, 10), name: "Strength training", fuel: true),
+                .init(start: ms(0, 9), end: ms(0, 10.1), name: "Functional strength training"),
+            ]
+        }
+        // Both records stay, and the second of each is marked for My day to leave out.
+        // The row is mTOR's own, and else the longest.
+        #expect(reply.workouts.map(\.again) == [nil, true, nil, true])
+        #expect(reply.workouts.filter { $0.again != true }.map(\.name) == ["Walking", "Strength training"])
+    }
+
     /// What the large widget's Sleep bar is drawn from.
     @Test func lastNightComesWithTheSleepItNeeded() {
         let reply = made()
@@ -272,7 +323,7 @@ private func number(_ reply: BodyScreen.Reply, _ id: String) -> BodyScreen.Numbe
             try JSONEncoder().encode(days).write(to: folder.appending(path: "Body/\(month).json"))
         }
         // Read in full by this version, so that today's answer is kept.
-        try Data(#"{"version":7,"until":0,"found":[]}"#.utf8).write(to: folder.appending(path: "Body/read.json"))
+        try Data(#"{"version":8,"until":0,"found":[]}"#.utf8).write(to: folder.appending(path: "Body/read.json"))
         func read(_ day: Int) throws -> BodyScreen.Reply {
             try BodyScreen.reply(folder: folder, day: key(day), now: date(0, 12), calendar: calendar)
         }

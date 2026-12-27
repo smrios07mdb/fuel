@@ -78,7 +78,7 @@ import Testing
         #expect {
             try Compare.run([csv.path, folder.path], calendar: calendar)
         } throws: { "\($0)".contains("older mTOR") }
-        try Data(#"{"version":7,"until":0,"found":[]}"#.utf8).write(to: done)
+        try Data(#"{"version":8,"until":0,"found":[]}"#.utf8).write(to: done)
         #expect(try Compare.run([csv.path, folder.path], calendar: calendar).contains("average gap 2.0 over 1 day."))
 
         try FileManager.default.createDirectory(at: folder.appending(path: ".git"), withIntermediateDirectories: true)
