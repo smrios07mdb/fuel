@@ -2,7 +2,7 @@ import FuelCore
 import SwiftUI
 import WebKit
 
-/// The mTOR page, the same `index.html` as the web app, with its data kept in files on the phone.
+/// The mTOR page, the same `index.html` and `page/` as the web app, with its data kept in files on the phone.
 struct PageView: UIViewRepresentable {
     /// One tap on a widget. A second tap on the same widget is another one.
     struct Tap: Equatable {

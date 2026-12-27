@@ -1,6 +1,6 @@
 import Foundation
 
-/// Everything the watch needs to work alone, as the page worked it out (`makePack` in `index.html`).
+/// Everything the watch needs to work alone, as the page worked it out (`makePack` in `page/data.js`).
 /// Loads and weights are kg, and `unit` says which to show. The texts are ready to show.
 public struct Pack: Codable, Equatable, Sendable {
     public struct Macros: Codable, Equatable, Sendable {

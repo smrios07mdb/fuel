@@ -1,0 +1,285 @@
+/* The look every screen shares: tokens, buttons, cards, rows, fields, charts and tabs, and Foods. */
+@font-face{font-family:"Bricolage Grotesque";font-weight:800;font-display:swap;src:url(../fonts/bricolage-grotesque-latin-800.woff2) format("woff2")}
+@font-face{font-family:"DM Sans";font-weight:400;font-display:swap;src:url(../fonts/dm-sans-latin-400.woff2) format("woff2")}
+@font-face{font-family:"DM Sans";font-weight:500;font-display:swap;src:url(../fonts/dm-sans-latin-500.woff2) format("woff2")}
+@font-face{font-family:"DM Sans";font-weight:700;font-display:swap;src:url(../fonts/dm-sans-latin-700.woff2) format("woff2")}
+/* Riptide (docs/look.md). Every colour, size and shadow is a token here: screens use the tokens, never their own values.
+   Light only. One colour, one meaning: violet hero, lime go or done, sun look again, coral over or failed,
+   aqua eaten, pink body. Coral, sun, lime, aqua and pink are fills, never text colours. */
+:root{
+  color-scheme:light;
+  --page:#FBF7FF;--card:#FFFFFF;--white:#FFFFFF;--ink:#14102B;--ink-on:#2B2547;--muted:#4A4563;
+  --violet:#5B2EFF;--coral:#FF6B5E;--lime:#C6F432;--aqua:#3DDBCB;--sun:#FFC736;--pink:#FF9BDD;
+  --violet-tint:#E4DAFF;--press:#F1EAFF;--violet-deep:#4520D6;--coral-tint:#FFE3DF;--aqua-tint:#D8F8F4;--sun-tint:#FFF3CF;--pink-tint:#FFE4F5;--locked:#F1ECFF;--graph-dot:#E1D6F8;
+  --line:2px solid var(--ink);--dash:2px dashed var(--ink);
+  --r-card:20px;--r-field:14px;--r-pill:999px;
+  --shadow-card:5px 5px 0 var(--ink);--shadow-btn:3px 3px 0 var(--ink);
+  --tap:44px;--edge:16px;
+  --display:"Bricolage Grotesque",system-ui,sans-serif;
+  --sans:"DM Sans",system-ui,sans-serif;
+  /* the six type sizes, and the heights of fields and rows */
+  --f-label:12px;--f-note:14px;--f-text:16px;--f-title:20px;--f-sheet:28px;--f-big:40px;
+  --field:48px;--row:56px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--page);color:var(--ink);font-family:var(--sans);font-size:var(--f-text);-webkit-text-size-adjust:100%}
+body{min-height:100vh;min-height:100dvh;overscroll-behavior-y:none;font-synthesis:none}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+input,select,textarea{font:inherit;color:var(--ink)}
+b,strong{font-weight:700}
+::placeholder{color:var(--muted);opacity:1}
+:focus-visible{outline:var(--line);outline-offset:2px}
+#app{max-width:520px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 14px) var(--edge) calc(env(safe-area-inset-bottom) + 104px)}
+/* titles and big numbers */
+h1,h2,.hero,.big,.row .k{font-family:var(--display);font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+h1{font-size:var(--f-big);line-height:1.05;margin:0}
+.micro{font-size:var(--f-text);font-weight:500;color:var(--muted)}
+.num{font-variant-numeric:tabular-nums}
+.fnt{font-family:var(--sans);font-weight:400;letter-spacing:0;font-size:var(--f-text);color:var(--muted)}
+
+/* buttons and chips. Every control with the button shadow has .btn */
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:var(--tap);min-width:var(--tap);padding:0 16px;border:var(--line);border-radius:var(--r-pill);background:var(--card);color:var(--ink);font-weight:700;text-align:center;line-height:1.15}
+.btn.pri{background:var(--lime)}
+.btn.sun,.btn[data-armed]{background:var(--sun)}
+.btn.full{width:100%;min-height:var(--field)}
+.btn.sm{padding:0 12px;font-size:var(--f-text);flex:none}
+.btn.round{width:var(--tap);height:var(--tap);padding:0;flex:none;font-size:var(--f-title);line-height:1}
+.btn:disabled{background:var(--locked);border:var(--dash);color:var(--muted);cursor:default}
+.btn:not(:disabled){box-shadow:var(--shadow-btn)}
+.btn:active:not(:disabled){transform:translate(3px,3px);box-shadow:none}
+.btns{display:flex;gap:10px;flex-wrap:wrap}
+.btns .btn{flex:1 1 auto;padding:0 8px}
+.chip{display:inline-block;font-family:var(--sans);font-size:var(--f-note);font-weight:700;letter-spacing:0;line-height:16px;padding:1px 8px;border:var(--line);border-radius:var(--r-pill);background:var(--card);color:var(--ink);white-space:nowrap;vertical-align:middle}
+.chip.lime{background:var(--lime)}
+.chip.sun{background:var(--sun)}
+.chip.coral{background:var(--coral)}
+.chip.pink{background:var(--pink)}
+
+/* screen head */
+.top{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:10px;row-gap:8px;margin-bottom:16px}
+.top>div:only-child{grid-column:1/-1}
+.top>h1{grid-column:1/-1}
+.datenav{display:flex;align-items:center;gap:10px;flex:none}
+.back{margin-bottom:12px}
+.sec{margin-bottom:28px}
+.sech{display:flex;align-items:baseline;gap:10px;margin-bottom:12px}
+.sech .t{font-size:var(--f-title);line-height:1.2;margin:0}
+.sech .r{margin-left:auto;font-size:var(--f-text);color:var(--muted);text-align:right}
+.subtop{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:16px}
+.subtop .big{font-size:var(--f-title);line-height:1.2;margin-top:2px}
+.lead{margin-bottom:16px}
+.lead p{margin:0 0 12px;font-size:var(--f-title);font-weight:700;line-height:1.25}
+.ans{margin:0;line-height:1.4}
+
+/* cards. .ahead is a card for something not there yet; .body holds one figure on its tint */
+.card{background:var(--card);border:var(--line);border-radius:var(--r-card);box-shadow:var(--shadow-card);padding:14px}
+.card.list{padding:0;overflow:hidden}
+.card.ahead{border-style:dashed;box-shadow:none}
+.card.body{background:var(--pink-tint)}
+.empty{padding:18px 14px;line-height:1.4;color:var(--muted);text-align:center}
+.empty p{margin:0 0 12px}
+.herorow{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px}
+.herorow>:last-child{flex:none}
+.hero{font-size:var(--f-big);line-height:1}
+.hero small{font-family:var(--sans);font-size:var(--f-text);font-weight:500;letter-spacing:0;margin-left:6px}
+.herorow .big{font-size:var(--f-title);margin-top:6px}
+
+/* the hero block: one per screen at most, the number the screen is about */
+.heroblock{background:var(--violet);color:var(--white);border:var(--line);border-radius:var(--r-card);box-shadow:var(--shadow-card);padding:12px 16px;margin-bottom:16px}
+/* meters: ink border, aqua for food eaten, coral for over */
+.meter{display:flex;height:14px;border:var(--line);border-radius:var(--r-pill);background:var(--card);overflow:hidden}
+.meter i{display:block;flex:none;height:100%;background:var(--aqua)}
+.meter i.over{background:var(--coral)}
+.meter i.done{background:var(--lime)}
+.meter i.open{background:var(--sun)}
+.meter i.past{background:var(--coral);border-left:var(--dash)} /* the part over target, after the dashed target line */
+.meter.ahead{border:var(--dash)}
+
+/* notices */
+.status{display:flex;flex-direction:column;gap:16px;margin-bottom:16px}
+.alert{display:flex;align-items:center;gap:10px;border:var(--line);border-radius:var(--r-card);box-shadow:var(--shadow-card)}
+.alert{padding:10px 12px 10px 14px;background:var(--sun-tint)}
+.alert{flex-wrap:wrap}
+.alert .at{flex:1 1 120px;min-width:0;line-height:1.3}
+.note{font-size:var(--f-text);line-height:1.45;color:var(--muted);margin:0}
+.note:empty{display:none}
+.note.warn,.note.bad{color:var(--ink);background:var(--sun-tint);border:var(--line);border-radius:var(--r-field);padding:10px 12px}
+.note.bad{background:var(--coral-tint)}
+.note.under{margin-top:12px}
+
+/* Foods, Today and the plus sheet, under .reads, follow the reading rules in docs/look.md */
+.foodtop p{margin:0;color:var(--muted)}
+.seg.fview{margin-bottom:16px}
+.seg.fview button{font-size:var(--f-text);font-weight:700}
+.reads{display:flex;flex-direction:column;gap:16px;line-height:1.35}
+.reads h2{display:flex;align-items:center;min-height:var(--tap);margin:0;font-size:var(--f-title);line-height:1.2}
+.reads .card{padding:6px 16px}
+.reads .card.figs{padding:16px}
+.reads .row{gap:12px;min-height:64px;padding:10px 0;border-top:2px solid var(--violet-tint)}
+.reads .card>.row:first-child{border-top:0}
+.reads .row .nm{font-weight:700}
+.reads .row .nm small{font-size:var(--f-text);margin-top:2px}
+.reads .row .k small,.reads .u{font-family:var(--sans);font-size:var(--f-note);font-weight:500;letter-spacing:0}
+.reads .row svg.chev{width:18px;height:18px}
+svg.chev,.foodtop .btn svg{fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.foodtop .btn svg{width:18px;height:18px}
+.reads .row[aria-expanded=true] .chev{transform:rotate(90deg)}
+.reads .row.split{padding:0;gap:12px}
+.reads .row.split .main{min-height:64px;padding:10px 0}
+.reads .row.rm{justify-content:center;min-height:var(--tap);font-size:var(--f-text)}
+.reads .row.sub{padding-left:16px}
+.reads .chip,.foodtop .chip{font-family:var(--sans);font-size:var(--f-note);font-weight:700}
+.reads .seg button,.reads .note,.reads .btn.sm{font-size:var(--f-text)}
+.reads .q{margin-right:0}
+.mealin{padding-left:52px}
+.fig{display:block;font-family:var(--sans);font-weight:700}
+.fig b{font-family:var(--display);font-weight:800;font-size:var(--f-big);line-height:1.05;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.figs p{margin:0;color:var(--muted)}
+.figs hr{margin:14px 0 12px;border:0;border-top:2px solid var(--violet-tint)}
+.figs>.row{min-height:var(--tap);margin-top:12px;padding:6px 0 0}
+/* the striped bar: what was eaten, and coral once it is over */
+.mito{height:20px;margin:10px 0 6px;border:var(--line);border-radius:var(--r-pill);background:var(--card);overflow:hidden}
+.mito i{display:block;height:100%;border-right:var(--line);background:repeating-linear-gradient(115deg,var(--aqua) 0 7px,var(--ink) 7px 8.5px)}
+.mito i.over{background:repeating-linear-gradient(115deg,var(--coral) 0 7px,var(--ink) 7px 8.5px)}
+/* the chain of beads: one bead is 10 g of protein */
+.beads{position:relative;display:flex;justify-content:space-between;align-items:center;margin:12px 0 8px}
+.beads::before{content:'';position:absolute;left:4px;right:4px;top:50%;margin-top:-1px;border-top:var(--line)}
+.beads i{position:relative;flex:0 1 15px;min-width:0;aspect-ratio:1;border:var(--line);border-radius:50%;background:var(--lime)}
+.beads i.no{background:var(--card);border-style:dashed}
+.macro{padding:10px 0 0}
+.macro .two{display:flex;justify-content:space-between;gap:12px;margin-bottom:6px;color:var(--ink)}
+.macro .meter{margin-bottom:6px}
+.figs .seg{margin-top:12px}
+.find{display:flex;align-items:center;gap:10px;height:var(--field);padding:0 14px;background:var(--card);border:var(--line);border-radius:var(--r-field)}
+.find:focus-within{outline:var(--line);outline-offset:2px}
+.find svg{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.find input{flex:1;min-width:0;height:var(--tap);padding:0;border:0;outline:0;background:none}
+
+/* rows */
+.row{display:flex;align-items:center;gap:10px;width:100%;min-height:var(--row);padding:10px 14px;border-top:2px solid var(--violet-tint);text-align:left}
+.card.list>.row:first-child{border-top:0}
+.row .nm{flex:1;min-width:0;font-weight:700;line-height:1.25;overflow-wrap:anywhere}
+.row .nm small{display:block;font-size:var(--f-text);font-weight:400;color:var(--muted);margin-top:3px;line-height:1.3}
+.row .nm .chip{margin-left:6px}
+.row .nm small.amt{color:var(--ink)}
+.row .nm small .chip{margin:0 4px 2px 0;color:var(--ink)}
+.row .k{flex:none;font-size:var(--f-title);line-height:1.1;text-align:right}
+.row .k small{display:block;font-family:var(--sans);font-weight:500;letter-spacing:0;font-size:var(--f-note);color:var(--muted);margin-top:3px}
+.row .k.act{font-family:var(--sans);font-weight:700;letter-spacing:0;font-size:var(--f-text)}
+.row .chev{flex:none;width:12px;text-align:center;font-size:var(--f-title);line-height:1}
+.row.grp[aria-expanded=true] .chev{transform:rotate(90deg)}
+.row.sub{padding-left:30px}
+.row.rm{justify-content:center;min-height:var(--tap);font-size:var(--f-text);font-weight:700}
+.row.err{background:var(--coral-tint)}
+.row.ghost .nm,.row.ghost .k{color:var(--muted)}
+.row.ghost .nm small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.addpill{flex:none;border:var(--dash);border-radius:var(--r-pill);padding:4px 12px;font-size:var(--f-text);font-weight:700;color:var(--muted)}
+.row:disabled{background:var(--locked);color:var(--muted);cursor:default}
+.row.split{padding:0;gap:0}
+.row.split .main{display:flex;align-items:center;gap:10px;flex:1;min-width:0;min-height:var(--row);padding:10px 8px 10px 14px;text-align:left}
+.q{margin-right:12px;white-space:nowrap}
+/* the log sheet: what is left today on the eaten tint, and the label over its list */
+.leftline{margin:0;line-height:1.4;padding:10px 12px;background:var(--aqua-tint);border:var(--line);border-radius:var(--r-field)}
+.listlab{margin-bottom:8px}
+
+/* the week view: two pairs of totals, then a row a day under Day, Food, Sets and Weight */
+.totals .subtop{margin-bottom:12px}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.pair+.pair{margin-top:12px;padding-top:12px;border-top:2px solid var(--violet-tint)}
+.pair .fig{font-family:var(--display);font-weight:800;font-size:var(--f-title);line-height:1.2;letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin-top:4px}
+.pair .under{font-size:var(--f-text);line-height:1.35;color:var(--muted);margin-top:2px}
+.dayline{display:grid;grid-template-columns:68px minmax(0,1fr) 36px 56px;align-items:center;gap:8px;padding:8px 10px}
+.dayline>:nth-child(n+3){text-align:right}
+.dayhead{color:var(--muted)}
+.wd{font-weight:700}
+.wd small{display:block;font-size:var(--f-text);font-weight:400;color:var(--muted)}
+.dayline .meter{height:12px}
+.dayline .of{display:block;font-size:var(--f-text);line-height:1.3;font-variant-numeric:tabular-nums;margin-top:4px}
+.dayline .n{font-weight:500;font-variant-numeric:tabular-nums}
+
+/* fields, forms and sheets' parts */
+.field{display:flex;flex-direction:column;gap:6px;flex:1;min-width:0}
+.field input,.field select,.field textarea,.inp{width:100%;height:var(--field);background:var(--card);border:var(--line);border-radius:var(--r-field);padding:0 12px;font-size:var(--f-text);font-variant-numeric:tabular-nums;-webkit-appearance:none;appearance:none}
+.field textarea{height:150px;padding:10px 12px;line-height:1.45;resize:none}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.grid2,.grid4{align-items:end}
+.stack{display:flex;flex-direction:column;gap:16px}
+.inline{display:flex;gap:10px;align-items:flex-end}
+.inline .btn{min-height:var(--field)}
+.seg{display:flex;gap:2px;padding:2px;background:var(--card);border:var(--line);border-radius:var(--r-pill)}
+.seg button{flex:1;min-height:var(--tap);padding:0 2px;border-radius:var(--r-pill);font-size:var(--f-text);font-weight:700}
+.seg button.on{background:var(--ink);color:var(--white)}
+.seg.views{margin-bottom:22px}
+.switch{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:var(--tap);text-align:left;font-weight:500}
+.switch i{position:relative;flex:none;width:60px;height:32px;border:var(--line);border-radius:var(--r-pill);background:var(--violet-tint)}
+.switch i::after{content:'';box-sizing:border-box;position:absolute;top:3px;left:3px;width:22px;height:22px;border:var(--line);border-radius:50%;background:var(--white)}
+.switch[aria-checked=true] i{background:var(--lime)}
+.switch[aria-checked=true] i::after{left:31px}
+.kv{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:11px 0;border-top:2px solid var(--violet-tint)}
+.kv:first-child{border-top:0;padding-top:0}
+.kv:last-child{padding-bottom:0}
+.kv .k{color:var(--muted)}
+.kv .v{font-weight:500;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+details{margin-bottom:16px;padding:0 14px;background:var(--card);border:var(--line);border-radius:var(--r-card);box-shadow:var(--shadow-card)}
+details summary{min-height:var(--tap);padding:12px 0;line-height:20px;font-weight:700;cursor:pointer}
+details ol{padding-left:22px;margin:0 0 14px;line-height:1.5}
+details code{font-family:var(--sans);font-weight:700;background:var(--page);padding:1px 4px;overflow-wrap:anywhere}
+/* what a replace would change, before and after */
+.counts{width:100%;border-collapse:collapse}
+.counts th,.counts td{padding:9px 0 9px 8px;border-top:2px solid var(--violet-tint);text-align:right}
+.counts thead th,.counts thead td{border-top:0;padding-top:0;font-weight:500;color:var(--muted)}
+.counts tbody th{padding-left:0;text-align:left;font-weight:400;color:var(--muted)}
+.counts tbody td{font-weight:500;font-variant-numeric:tabular-nums}
+.scorecard{padding:12px 14px}
+.scores thead th:first-child{text-align:left;padding-left:0}
+.scores small{display:block;font-size:var(--f-note);font-weight:400;color:var(--muted)}
+.scores .more td{border-top:0;padding:0 0 10px;text-align:left;font-weight:400;color:var(--muted);line-height:1.45}
+.scores .more p{margin:0}
+
+/* charts, on a card: an ink baseline over a faint grid; pink dots are daily body readings, the ink line is the trend */
+.chartcard{position:relative;padding:16px 12px 12px}
+/* the lab sticker that names a chart card */
+.sticker{position:absolute;left:16px;top:-14px;padding:2px 9px;background:var(--sun);border:var(--line);border-radius:4px;font-size:var(--f-note);font-weight:700;line-height:18px;transform:rotate(-3deg)}
+.chart{position:relative;touch-action:pan-y}
+.chart svg{display:block;width:100%;height:auto}
+.chart text{font-family:var(--sans);font-size:var(--f-note);fill:var(--muted)}
+.chart .grid{stroke:var(--violet-tint);stroke-width:1}
+.chart text.val{fill:var(--ink);font-weight:500}
+.chart .base{stroke:var(--ink);stroke-width:2}
+.chart .read{fill:var(--pink);stroke:var(--ink);stroke-width:1.5}
+.chart .trend{fill:none;stroke:var(--ink);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.chart .mark{fill:var(--ink);stroke:var(--card);stroke-width:2}
+.chart .cross{stroke:var(--ink);stroke-width:1}
+.chart .split{stroke:var(--ink);stroke-width:2}
+.ctitle{font-family:var(--display);font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;font-size:var(--f-title);line-height:1.2;margin:0 0 8px;overflow-wrap:anywhere}
+.chart rect{stroke:var(--ink);stroke-width:2}
+.chart rect.done{fill:var(--lime)}
+.chart rect.open{fill:var(--sun)}
+.chart rect.past{fill:var(--coral)}
+.chart .target{stroke:var(--ink);stroke-width:2;stroke-dasharray:5 4}
+.pacecard>.ans{margin-bottom:12px}
+/* training progress: each block's rows under its name, a line between blocks */
+.bhead{display:flex;align-items:baseline;gap:8px;padding:12px 14px 8px;line-height:1.3;overflow-wrap:anywhere}
+.card.list>.bhead:not(:first-child){border-top:2px solid var(--violet-tint)}
+.bhead+.row{border-top:2px solid var(--violet-tint)}
+.bsum{padding:0 14px 10px}
+.done-of+.done-of{margin-top:14px;padding-top:12px;border-top:2px solid var(--violet-tint)}
+.done-of .kv{border-top:0;padding:2px 0 8px}
+.tip{position:absolute;top:0;display:none;background:var(--card);border:var(--line);border-radius:var(--r-field);padding:6px 10px;white-space:nowrap;pointer-events:none}
+.tip span{color:var(--muted)}
+
+/* tabs: a cell, a flask, two atoms on a bond and a DNA twist around the plus, which has a dotted ring */
+nav{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--card);border-top:var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav>div{max-width:520px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr 72px 1fr 1fr;align-items:center;padding:0 6px}
+nav button[data-t]{position:relative;height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:var(--f-label);font-weight:500}
+nav button.on{font-weight:700}
+nav .ni{width:48px;height:30px;border-radius:var(--r-pill);display:flex;align-items:center;justify-content:center}
+nav button.on .ni{background:var(--ink);color:var(--white)}
+nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+nav .fab{position:relative;justify-self:center;width:58px;height:58px;padding:0;margin-top:-18px;background:var(--lime)}
+nav .fab::before{content:'';position:absolute;inset:4px;border:2px dotted var(--ink);border-radius:50%}
+nav .fab svg{width:24px;height:24px;stroke-width:3}
+/* the website has no body readings, so no Today */
+body.web nav button[data-t=today]{display:none}
+body.web nav>div{grid-template-columns:1fr 72px 1fr 1fr}

@@ -220,7 +220,7 @@ Where the page differs from the pictures:
 The watch now also says when it last checked its number (`docs/watch-sync.md`, "Why ATP is what it is"). The card looks the same. Only what counts as fresh changed:
 
 - **"Right now" goes by the newer of two times**: when the number last changed, and when the watch last found it unchanged. The card shows that time: "Your watch had this at 2:05 PM."
-- **The cut-off stays one hour**, in one place, `LIVE_FRESH` in `index.html`. Apple Health may wake the watch app only once an hour for each kind of reading. A shorter limit would call a number old that the watch itself still shows. A longer one would call it current after the watch may have seen a new reading.
+- **The cut-off stays one hour**, in one place, `LIVE_FRESH` in `page/today.js`. Apple Health may wake the watch app only once an hour for each kind of reading. A shorter limit would call a number old that the watch itself still shows. A longer one would call it current after the watch may have seen a new reading.
 - Past the hour the card gives the time the number changed, as before: "It was 60, Go, at 9:40 AM."
 - A record from an older watch app has no check time and goes by its own time alone.
 - The check time rides on messages the watch sends anyway: a change of the number, and anything logged on the watch. On a quiet stretch neither happens, so the card can still say "earlier today" while the number on the watch is unchanged.

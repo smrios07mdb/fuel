@@ -130,7 +130,7 @@ public enum BodyWorkout {
         reply.lifting = lifts ? scored.count(where: found.lifting.contains) : 0
         reply.liftingPoints = settings.load.pointsPerLiftingMinute
 
-        /// What the page calls a workout, as `workoutName` in `index.html` does.
+        /// What the page calls a workout, as `workoutName` in `page/today.js` does.
         func called(_ one: BodyScores.Workout, on k: String) -> String {
             if one.fuel == true || one.sets != nil, let program = log.dayName(on: k, from: one.start, to: one.end) {
                 return program

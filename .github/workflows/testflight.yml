@@ -8,7 +8,7 @@ name: TestFlight
 on:
   push:
     branches: [main]
-    paths: [apple/**, index.html, fonts/**]
+    paths: [apple/**, index.html, page/**, fonts/**]
   # By hand, from main only: the first build after the secrets are added. Also started by testflight-fresh.yml when
   # the last build gets old. The schedule is there and not here, because GitHub can turn off a workflow that has one.
   workflow_dispatch:

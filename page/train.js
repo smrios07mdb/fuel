@@ -1,0 +1,817 @@
+'use strict';
+/* Train: the training rules (targets, warm-ups, rest), the screen and its sheets. */
+
+/* ---------- a swapped exercise ---------- */
+function swappedFor(b,x){ // the exercise a set not in the program was swapped to, by name where a program knows it
+  if(!x.exercise)return '';
+  const p=[b,...Object.values(blocks())].map(y=>y.program).find(p=>hasKey(p.exercises,x.exercise));
+  return '<br>Swapped for '+(p?esc(p.exercises[x.exercise].name):'an exercise your programs do not name');
+}
+
+/* ---------- the workout of a day ---------- */
+/* the workout of day k: the one with a set ticked that day. Without one, today's is the next unfinished day of the
+   current block. A past day has none, and so has today once every day of that block is done */
+function dayWorkout(k){
+  const all=blocks();let hit=null;
+  for(const[id,b]of Object.entries(all))for(const x of b.sets)
+    if(x.done&&x.date===k&&b.program.cycles[x.cycle]&&trDay(b,x.cycle,x.day)&&(!hit||(x.at||0)>=hit.at))hit={b:id,c:x.cycle,d:x.day,at:x.at||0};
+  if(hit)return hit;
+  const id=k===today()&&S.training&&S.training.current;
+  return id&&!trOver(all[id])?{b:id,...trStart(all[id])}:null;
+}
+/* one muscle fibre a set of the exercises not skipped, true where it is ticked */
+const fibres=list=>list.filter(q=>!q.skip).flatMap(q=>[...Array(q.rows).keys()].map(i=>!!(q.logs[i]&&q.logs[i].done)));
+const fibHTML=f=>f.length?`<div class="fib${f.length>20?' many':''}" aria-hidden="true">${f.map(x=>`<i${x?'':' class="no"'}></i>`).join('')}</div>`:'';
+
+/* ---------- train ---------- */
+/* ui.tr is the day on screen: {b: block, c: cycle, d: day}. It is picked when the tab is opened and then stays,
+   so ticking the last set or passing midnight does not move the screen */
+const trKey=(...a)=>a.join('|');
+const trDay=(b,c,d)=>b.program.plans[b.program.cycles[c].plan][d];
+const trDays=b=>b.program.cycles.flatMap((x,c)=>b.program.plans[x.plan].map((_,d)=>({c,d})));
+const exIn=(b,k,slot)=>hasKey(b.swaps,k)&&hasKey(b.program.exercises,b.swaps[k])?b.swaps[k]:slot.exercise; // the exercise a slot holds: the swap, else the programmed one
+function trSlot(b,c,d,s,as){ // a slot as it is done: its exercise, or as if it held `as`, its logged sets by number, and whether it is skipped
+  const slot=trDay(b,c,d).slots[s],k=trKey(c,d,s),ex=b.program.exercises,id=as||exIn(b,k,slot),logs=[];
+  for(const x of b.sets)if(x.cycle===c&&x.day===d&&x.slot===s&&x.exercise===id&&x.set<99)logs[x.set]=x;
+  const need=Math.max(1,slot.sets-(b.cutFor[k]===id&&b.cuts[k]||0)); // the planned sets that remain. A cut counts only for the exercise it was made for
+  return {s,slot,id,ex:ex[id],logs,need,rows:Math.max(need,logs.length),done:logs.filter(x=>x&&x.done).length,skip:!!b.skips[k]};
+}
+function trUnits(b,c,d,o=b.order[trKey(c,d)]||[]){ // slot numbers that move together, a superset as one, in the order done
+  const slots=trDay(b,c,d).slots,units=[],at=s=>{const i=o.indexOf(s);return i<0?slots.length+s:i};
+  slots.forEach((x,s)=>{const u=x.superset&&units.find(u=>slots[u[0]].superset===x.superset);if(u)u.push(s);else units.push([s])});
+  return units.sort((x,y)=>at(x[0])-at(y[0]));
+}
+const trSlots=(b,c,d)=>trUnits(b,c,d).flat().map(s=>trSlot(b,c,d,s)); // in the order they are done
+/* one rule for done, the watch's too (docs/watch-sync.md): the day was saved on the watch, or every set is ticked or
+   skipped. A workout's times say so for a save from before `saved` */
+const trSaved=(b,c,d)=>{const k=trKey(c,d);return !!((b.saved||{})[k]||(b.times[k]||{}).from)};
+const trDone=(b,c,d,list=trSlots(b,c,d))=>trSaved(b,c,d)||list.every(x=>x.skip||x.done>=x.need);
+const trTicked=list=>list.reduce((n,x)=>n+x.done,0); // every set ticked, also in an exercise skipped partway
+const trOpen=(b,x)=>!trDone(b,x.c,x.d);
+const trOver=b=>!trDays(b).some(x=>trOpen(b,x)); // no day left to do
+function trStart(b){ // the workout in progress, or the first unfinished day after the furthest one trained
+  const days=trDays(b),last=days.reduce((n,x,i)=>b.sets.some(y=>y.done&&y.cycle===x.c&&y.day===x.d)?i:n,0);
+  return days.slice(last).find(x=>trOpen(b,x))||days.find(x=>trOpen(b,x))||days[days.length-1];
+}
+function trAfter(b,v){ // the next unfinished day after the one on screen, or an earlier one left behind
+  const days=trDays(b),i=days.findIndex(x=>x.c===v.c&&x.d===v.d);
+  return days.slice(i+1).concat(days.slice(0,i)).find(x=>trOpen(b,x));
+}
+function trNow(){ // the day on screen, picked again if the program no longer has it. null with no program
+  let v=ui.tr;const all=blocks(),has=v&&hasKey(all,v.b),b=has&&all[v.b];
+  if(b&&b.program.cycles[v.c]&&trDay(b,v.c,v.d))return v;
+  const id=has?v.b:S.training&&S.training.current;
+  return ui.tr=id?{b:id,...trStart(all[id])}:null;
+}
+function trSet(s,i){ // the record of set i in slot s of the day on screen, made when first needed
+  const v=ui.tr,b=blocks()[v.b],q=trSlot(b,v.c,v.d,s);let x=q.logs[i];
+  if(!x){b.sets.push(x={block:v.b,cycle:v.c,day:v.d,slot:s,set:i,exercise:q.id,name:q.ex.name,weight:null,reps:null,done:false,date:null})}
+  return x;
+}
+/* Sergio's own note on an exercise. It stays with the exercise from workout to workout, also in a new block that
+   uses the same name for it. Data from before notes has none */
+const noteOf=id=>{const n=S.training&&S.training.notes;return n&&hasKey(n,id)?n[id]:''};
+function setNote(id,text){
+  const T=S.training,n=T.notes||(T.notes={});
+  if(text.trim())n[id]=text.trim();else delete n[id];
+  if(!Object.keys(n).length)delete T.notes;
+}
+/* a workout is one day of the program. A set ticked soon after its last tick joins it and takes its date, also past
+   midnight. Later than that, the set is dated the day it is ticked, and the workout's start and end stay as they were */
+const SAME_WORKOUT=4*36e5;
+const byHand=x=>{delete x.from;delete x.early;delete x.wasFrom}; // changed on the phone: the watch's Undo and its older sets leave it
+const otherTicks=(b,x)=>b.sets.filter(y=>y!==x&&y.done&&y.cycle===x.cycle&&y.day===x.day); // the rest of its workout
+/* off says when a set was unticked, so an older tick from the watch does not put it back */
+function untickSet(b,x,at){
+  const k=trKey(x.cycle,x.day);
+  x.done=false;x.date=null;delete x.at;byHand(x);x.off=at;
+  if(!otherTicks(b,x).length&&!(b.times[k]&&b.times[k].health))delete b.times[k]; // a workout the watch wrote to Health keeps its times
+}
+/* at is when the set was done and date the local day then. A tick on the phone is now; one from the watch can be late */
+function tickSet(b,x,at,date){
+  const k=trKey(x.cycle,x.day),others=otherTicks(b,x),t=b.times[k],before=others.filter(y=>!(y.at>at));
+  const last=before.reduce((a,y)=>y.at>((a&&a.at)||0)?y:a,null)||before[before.length-1];
+  const recent=!!last&&at-(last.at||(t&&t.end)||0)<=SAME_WORKOUT;
+  const written=t&&t.health&&at>=t.start-SAME_WORKOUT&&at<=t.end+SAME_WORKOUT; // the watch's finished workout, arrived first
+  if(!others.length&&!written)b.times[k]={start:at,end:at};
+  else if(t&&at<t.start&&t.start-at<=SAME_WORKOUT)t.start=at;
+  else if(recent&&t&&at>t.end&&at-t.end<=SAME_WORKOUT)t.end=at;
+  Object.assign(x,{done:true,at,date:(recent&&last.date)||date});
+  delete x.off;byHand(x);
+  let prev=x; // a set added late: the ones ticked within 4 hours after it belong to its workout, and take its date
+  for(const y of others.filter(y=>y.at>at).sort((p,q)=>p.at-q.at)){if(y.at-prev.at>SAME_WORKOUT)break;y.date=x.date;prev=y}
+}
+function trToggle(s,i){
+  const v=ui.tr,b=blocks()[v.b],x=trSet(s,i),now=Date.now();
+  if(x.done)return untickSet(b,x,now);
+  tickSet(b,x,now,ymd(new Date(now)));
+}
+/* a swap or a new order is for the workout on screen only */
+function trChoices(b,s,v=ui.tr){ // what slot s can be swapped for: same main muscle as the programmed exercise, or the next one with any. Ranked first
+  // another slot's programmed exercise stays out while swapped away: Use original can bring it back there at any time
+  const ex=b.program.exercises,orig=trDay(b,v.c,v.d).slots[s].exercise,used=trSlots(b,v.c,v.d).flatMap(q=>[q.id,q.slot.exercise]);
+  const names=new Set([orig,...used].map(id=>ex[id].name));
+  for(const m of ex[orig].muscles||[]){
+    const found=Object.keys(ex).filter(id=>{const x=ex[id];
+      if(id===orig||used.includes(id)||x.swap===false||!(x.muscles||[]).includes(m)||names.has(x.name))return false;
+      names.add(x.name);return true});
+    if(found.length)return found.sort((x,y)=>(ex[y].rank||0)-(ex[x].rank||0));
+  }
+  return [];
+}
+const trTyped=q=>q.logs.some(x=>x&&(x.done||x.weight!=null||x.reps!=null));
+function trSwapSheet(){
+  const v=ui.tr,b=blocks()[v.b],{s,all}=ctx.swap,q=trSlot(b,v.c,v.d,s),ids=trChoices(b,s),cut=!all&&ids.length>10;
+  const icon=document.querySelector('nav button[data-t=train] svg').outerHTML;
+  const row=(id,i)=>{const x=b.program.exercises[id],info=[x.rankNote,x.inProgram?'In the program':''].filter(Boolean).join(' · ');
+    return `<button class="row" data-a="trSwapTo" data-id="${esc(id)}"><span class="ricon${!i&&x.rank?' lime':''}" aria-hidden="true">${icon}</span><span class="nm">${esc(x.name)}${info?`<small>${esc(info)}</small>`:''}</span></button>`};
+  sheet('Swap exercise',`<div class="stack"><p class="ans">Choose what to do instead of <b>${esc(q.ex.name)}</b>, this workout only.</p>
+  ${trTyped(q)?'<p class="note warn dot">The sets typed here are removed. Undo brings them back.</p>':''}
+  <div class="card list inset">${(cut?ids.slice(0,8):ids).map(row).join('')}${cut?`<div class="morebtn"><button class="btn sm" data-a="trSwapAll">Show all ${ids.length}</button></div>`:''}</div></div>`,esc(trDay(b,v.c,v.d).name));
+}
+/* what was typed in the slot goes with a swap: it was typed for the other exercise. Undo brings it back */
+function trReplace(s,id){
+  const v=ui.tr,b=blocks()[v.b],q=trSlot(b,v.c,v.d,s),k=trKey(v.c,v.d,s);
+  if(id===q.id||!hasKey(b.program.exercises,id))return;
+  undoable('Exercise swapped',()=>{
+    b.sets=b.sets.filter(x=>!(x.cycle===v.c&&x.day===v.d&&x.slot===s&&x.exercise===q.id));
+    b.warmSets=b.warmSets.filter(x=>!(x.cycle===v.c&&x.day===v.d&&x.slot===s&&x.exercise===q.id));
+    delete b.cuts[k];delete b.cutFor[k];delete b.warmTicks[k];delete b.warmCounts[k];
+    if(!b.sets.some(x=>x.done&&x.cycle===v.c&&x.day===v.d))delete b.times[trKey(v.c,v.d)]; // as when the last tick goes
+    slotTo(b,k,q.slot,id);
+    if(b.swapFrom)delete b.swapFrom[k]; // his own swap: nothing the watch takes back changes it
+  });
+}
+
+/* ---------- targets ---------- */
+/* Loads are worked out in the program's unit, the one its steps, rounding and history are written in */
+const r2=n=>Math.round(n*100)/100;
+const inUnit=(unit,kg)=>r2(unit==='lb'?kg/KG_PER_LB:kg);
+const toKg=(unit,v)=>Math.round((unit==='lb'?v*KG_PER_LB:v)*1000)/1000;
+const shownLoad=(unit,v)=>unit===wUnit()?v:r2(toDisp(toKg(unit,v))); // a load in the program's unit, as the screen shows it
+const logged=x=>x.done||x.weight!=null&&x.reps!=null; // a weight alone, never ticked, was not lifted
+/* the last time for the exercise now in a slot: the newest earlier cycle with a log of it. The programmed exercise
+   looks at the same day. A swapped one looks at every day, also the other days of this cycle. A block with no such
+   log falls back to the program's history */
+function trLast(b,c,d,q){
+  const unit=b.program.unit,swapped=q.id!==q.slot.exercise,found={};
+  for(const x of b.sets){
+    if(x.exercise!==q.id||x.set>=99||!logged(x)||!(swapped?x.cycle<c||x.cycle===c&&x.day!==d:x.cycle<c&&x.day===d))continue;
+    const k=trKey(x.cycle,x.day,x.slot);(found[k]||(found[k]=[])).push(x);
+  }
+  const near=(x,y)=>y.cycle-x.cycle||(x.day!==d)-(y.day!==d)||x.day-y.day||(x.day===d&&x.slot!==q.s)-(y.day===d&&y.slot!==q.s)||x.slot-y.slot;
+  const best=Object.values(found).sort((a,z)=>near(a[0],z[0]))[0];
+  if(!best){
+    const h=b.program.history&&hasKey(b.program.history,q.id)?b.program.history[q.id]:null;
+    return h&&{label:h.label,sets:h.sets.map(x=>({load:x.load??null,reps:x.reps??null,logged:true}))};
+  }
+  const sets=[...Array(Math.max(...best.map(x=>x.set))+1)].map((_,i)=>{const x=best.find(y=>y.set===i);
+    return x?{load:x.weight==null?null:inUnit(unit,x.weight),reps:x.reps??null,logged:true}:{load:null,reps:null}});
+  return {cycle:best[0].cycle,date:best.map(x=>x.date).filter(Boolean).sort()[0],sets};
+}
+const trStep=(b,q)=>hasKey(b.steps,q.id)?inUnit(b.program.unit,b.steps[q.id]):q.slot.step??null; // in the program's unit
+/* what to lift in cycle c: kind says why, fill holds the loads set by set, when there is one to put in */
+function trTarget(b,c,q,last){
+  if(!last)return {kind:'first'};
+  const rule=b.program.rules[q.slot.rule].kind,step=trStep(b,q),lo=q.slot.repsLow,hi=q.slot.repsHigh;
+  const loads=last.sets.map(x=>x.load),reps=last.sets.map(x=>x.reps).filter(n=>n!=null),known=loads.filter(n=>n!=null);
+  const max=known.length?Math.max(...known):null,fill=max===null?null:loads,plus=n=>n===null?null:r2(n+(step||0));
+  if(b.program.cycles[c].hold)return {kind:'hold',fill,max};
+  if(rule==='every-set'||rule==='fixed-reps'){
+    if(max===null)return {kind:'blank'};
+    return {kind:rule,step:step||0,fill:loads.map(rule==='every-set'?plus:()=>plus(max))};
+  }
+  const top=reps.length>0&&hi!=null&&last.sets.every(x=>!x.logged||x.reps>=hi); // blank reps have not reached it
+  if(rule==='reps'||step===null){
+    if(top)return {kind:'harder',lo,hi};
+    const most=reps.length?Math.max(...reps):lo;
+    return {kind:'reps',aim:most==null?null:Math.min(hi??most+1,most+1),best:reps.length?most:null,fill,max};
+  }
+  if(max===null)return {kind:'more',hi};
+  return top?{kind:'up',step,lo,hi,fill:loads.map(n=>r2((n??max)+step))}:{kind:'more',step,hi,fill};
+}
+/* the load a target puts in set i: a set past the last logged one takes the last one's */
+const trFill=(t,i)=>t.fill?t.fill[i]??t.fill[t.fill.length-1]:null;
+function trLook(b,q,v=ui.tr){
+  const last=trLast(b,v.c,v.d,q),t=trTarget(b,v.c,q,last);
+  if(!last)t.elsewhere=b.sets.some(x=>x.exercise===q.id&&logged(x)&&(x.cycle<v.c||x.cycle===v.c&&x.day!==v.d));
+  return {last,t};
+}
+/* the reps a tick puts in set i: what the target names, else the set's own from the program, else last time's */
+function trReps(q,t,was,i){
+  const set=(q.slot.setReps||[])[i],one=text=>/^\s*\d+\+?\s*$/.test(text||'')?parseInt(text,10):null;
+  const named=t.kind==='up'||t.kind==='harder'?t.lo:t.kind==='fixed-reps'?one(set??q.slot.reps):t.kind==='reps'?t.aim:t.kind==='more'&&!t.fill?t.hi:null;
+  return named??one(set)??was.reps??null;
+}
+/* what a tick puts in the empty fields of set i */
+function trPlanSet(b,q,{last,t},i){ // the weight and reps a tick would leave in set i
+  const was=(last&&last.sets[i])||{},x=q.logs[i]||{},load=trFill(t,i)??was.load;
+  return {weight:x.weight??(load==null?null:toKg(b.program.unit,load)),reps:x.reps??trReps(q,t,was,i)};
+}
+function trFillSet(s,i){
+  const v=ui.tr,b=blocks()[v.b],q=trSlot(b,v.c,v.d,s),plan=trPlanSet(b,q,trLook(b,q),i);
+  Object.assign(trSet(s,i),plan);
+}
+function lastText(b,last){
+  if(!last)return '';
+  const unit=b.program.unit,sets=last.sets.filter(x=>x.logged),n=x=>x.reps??'?';
+  const load=x=>x.load==null?'no weight':shownLoad(unit,x.load)+' '+wUnit();
+  const what=sets.every(x=>x.load==null&&x.reps==null)?'sets ticked, nothing typed'
+    :sets.every(x=>x.load==null)?sets.map(n).join(', ')+' reps'
+    :sets.every(x=>x.load===sets[0].load)?load(sets[0])+' × '+sets.map(n).join(', ')
+    :sets.map(x=>load(x)+' × '+n(x)).join(', ');
+  const from=last.cycle!=null?'cycle '+(last.cycle+1)+(last.date?' ('+niceDate(last.date)+')':''):last.label;
+  return 'Last time'+(from?', '+from:'')+': '+what;
+}
+function targetText(b,q,t){
+  const unit=b.program.unit,amount=n=>shownLoad(unit,n)+' '+wUnit();
+  const loads=t.fill?[...Array(q.need).keys()].map(i=>trFill(t,i)).filter(n=>n!=null).map(n=>shownLoad(unit,n)):[];
+  const at=loads.length?(new Set(loads).size>1?loads.join(', '):loads[0])+' '+wUnit():'';
+  switch(t.kind){
+    case 'first':return (t.elsewhere?'No log for this day yet.':'No history yet.')+' Pick a weight you can lift for the lowest reps.';
+    case 'blank':return 'No weight logged last time. Pick a weight you can lift for the lowest reps.';
+    case 'hold':return 'Target: '+(at?at+', ':'')+'same as last time. This cycle holds your loads.';
+    case 'every-set':return `Target: ${at}, same reps. This exercise adds ${amount(t.step)} every time.`;
+    case 'fixed-reps':return `Target: ${at} × ${q.slot.reps} reps. That is ${amount(t.step)} more than your heaviest set last time.`;
+    case 'harder':return 'Target: make it harder'+(t.lo?`, then start again at ${t.lo} reps`:'')+`. Every set reached ${t.hi}.`;
+    case 'reps':return 'Target: '+(t.aim?t.aim+'+ reps a set':'more reps')+(t.max===null?'':' at '+amount(t.max))+'.'+(t.best===null?'':` Your best set last time had ${t.best}.`);
+    case 'up':return `Target: ${at} × ${t.lo} reps. Every set reached ${t.hi}, so add ${amount(t.step)}.`;
+    default:return !at?`Target: ${t.hi} reps on every set.`:`Target: ${at}, more reps than last time. Add ${amount(t.step)} once every set reaches ${t.hi}.`;
+  }
+}
+function targetHTML(b,q,t){
+  const empty=[...Array(q.rows).keys()].some(i=>!(q.logs[i]&&q.logs[i].weight!=null));
+  const can=t.fill&&t.fill.some(n=>n!=null);
+  return `<p class="tg">${esc(targetText(b,q,t))}</p>`+(can?`<button class="btn sm" data-a="trUse" data-s="${q.s}"${empty?'':' disabled'}>Use target</button>`:'');
+}
+
+/* ---------- warm-ups ---------- */
+/* the warm-up sets of a slot, from the program. Their loads come from what is typed today, else the target, else
+   the last time. null when the program gives the slot none */
+/* A warm-up set ticked or changed has a record in warmSets, under its exercise. A blank number follows the suggestion.
+   The tick, the weight and the reps each keep when they were last changed, and in from the watch entry that did it, so
+   the later of phone and watch wins for each. They are no working sets: nothing that counts sets reads them */
+const WARM_AT={done:'at',weight:'weightAt',reps:'repsAt'};
+const warmFind=(b,c,d,s,id,i)=>b.warmSets.find(x=>x.cycle===c&&x.day===d&&x.slot===s&&x.exercise===id&&x.set===i);
+function warmDone(b,c,d,s,id,i){const x=warmFind(b,c,d,s,id,i);return x?x.done:!!(b.warmTicks[trKey(c,d,s)]||[])[i]}
+function trWarmSet(b,c,d,s,id,i){ // the record, made when first needed
+  let x=warmFind(b,c,d,s,id,i);
+  if(!x)b.warmSets.push(x={cycle:c,day:d,slot:s,set:i,exercise:id,weight:null,reps:null,done:warmDone(b,c,d,s,id,i)});
+  return x;
+}
+function warmPut(x,field,value,at,from){ // from: the watch entry. None when changed on the phone
+  const by={...x.from};if(from)by[field]=from;else delete by[field];
+  x[field]=value;x[WARM_AT[field]]=at;
+  if(Object.keys(by).length)x.from=by;else delete x.from;
+}
+function warmHere(d){const v=ui.tr,b=blocks()[v.b];return trWarmSet(b,v.c,v.d,+d.s,trSlot(b,v.c,v.d,+d.s).id,+d.i)} // on the day on screen
+function trWarmSteps(b,c,d,q){ // how many warm-up sets the slot has, and their steps
+  const w=b.program.warmup||{},r=q.slot.warmups,k=trKey(c,d,q.s);
+  if(!r||!w.ramp)return null;
+  const n=clamp(hasKey(b.warmCounts,k)?b.warmCounts[k]:r.usual,r.min,r.max),steps=w.ramp[n]||[];
+  return steps.length||r.min<r.max?{n,steps,ticks:steps.map((_,i)=>warmDone(b,c,d,q.s,q.id,i))}:null;
+}
+function trWarm(b,q,{last,t},v=ui.tr){
+  const w=b.program.warmup||{},r=q.slot.warmups,found=trWarmSteps(b,v.c,v.d,q);
+  if(!found)return null;
+  const {n,steps,ticks}=found;
+  const max=a=>{const found=a.filter(x=>x!=null);return found.length?Math.max(...found):null};
+  const base=max(q.logs.map(x=>x&&x.weight!=null?inUnit(b.program.unit,x.weight):null))??max(t.fill||[])??max(last?last.sets.map(x=>x.load):[]);
+  const load=percent=>{if(base===null)return null;const v=base*(percent/100),to=w.roundTo;return r2(to?Math.max(to,Math.round(v/to)*to):v)};
+  return {n,min:r.min,max:r.max,base,ticks,sets:steps.map((x,i)=>({percent:x.percent,reps:x.reps,load:load(x.percent),own:warmFind(b,v.c,v.d,q.s,q.id,i)||{}}))};
+}
+/* the weight and reps boxes of warm-up set i. The suggestion stands in an empty one, so clearing it goes back to that */
+function warmFields(b,q,x,i,cls=''){
+  const u=wUnit(),name=esc(q.ex.name),at=`data-s="${q.s}" data-i="${i}" autocomplete="off"`,load=x.load===null?'':shownLoad(b.program.unit,x.load);
+  return [`<input class="${cls} plan" id="ww-${q.s}-${i}" data-ww="weight" ${at} inputmode="decimal" aria-label="Weight in ${u}, ${name} warm-up set ${i+1}" placeholder="${load}" value="${x.own.weight==null?'':r2(toDisp(x.own.weight))}">`,
+    `<input class="${cls} plan" id="wr-${q.s}-${i}" data-ww="reps" ${at} inputmode="numeric" aria-label="Reps, ${name} warm-up set ${i+1}" placeholder="${esc(x.reps)}" value="${x.own.reps==null?'':r2(x.own.reps)}">`];
+}
+const warmOwn=x=>x.weight!=null||x.reps!=null;
+/* what the boxes of a warm-up set cannot say: how heavy it is while there is no weight to work it out from, and reps
+   that are more than a number */
+const warmSays=(w,x)=>[w.base===null?x.percent+'% of your working weight':'',/^\d+(\s*[-–]\s*\d+)?$/.test(x.reps)?'':esc(x.reps)+' reps'].filter(Boolean).join(', ');
+/* shown once a number was changed */
+const warmBack=(b,q,x,i)=>`<button class="trlk" id="wb-${q.s}-${i}" data-a="trWarmPlan" data-s="${q.s}" data-i="${i}" aria-label="Use the suggestion, ${esc(q.ex.name)} warm-up set ${i+1}"${warmOwn(x.own)?'':' hidden'}>Use ${x.load===null?'':shownLoad(b.program.unit,x.load)+' '+wUnit()+' × '}${esc(x.reps)} reps</button>`;
+const wtick=(on,attrs,label)=>`<button class="btn round wtick${on?' on':''}" ${attrs} aria-pressed="${!!on}" aria-label="${label}">✓</button>`;
+function warmHTML(b,q,look){
+  const w=trWarm(b,q,look);if(!w)return '';
+  const name=esc(q.ex.name);
+  const arrow=(d,label,sign,can)=>`<button class="btn round" data-a="trWarmN" data-s="${q.s}" data-n="${d}" aria-label="${label}, ${name}"${can?'':' disabled'}>${sign}</button>`;
+  return `<div class="warm"><div class="warmhead"><span class="micro">Warm-up · ${plural(w.n,'set')}</span>${w.max>w.min?arrow(-1,'Fewer warm-up sets','−',w.n>w.min)+arrow(1,'More warm-up sets','+',w.n<w.max):''}</div>`
+    +(w.sets.length?`<div class="sethead" aria-hidden="true"><span></span><span class="micro">Weight (${wUnit()})</span><span class="micro">Reps</span><span></span></div>`:'')
+    +w.sets.map((x,i)=>`<div class="set"><span class="micro">W${i+1}</span>${warmFields(b,q,x,i,'inp').join('')}${wtick(w.ticks[i],`data-a="trWarmTick" data-s="${q.s}" data-i="${i}"`,`${name} warm-up set ${i+1} done`)}<span class="wl">${warmSays(w,x)} ${warmBack(b,q,x,i)}</span></div>`).join('')
+    +(w.base===null&&w.sets.length?'<p class="note">Type a weight for set 1 to see the warm-up weights.</p>':'')+'</div>';
+}
+/* a mark that is not pressed: done */
+const DONE='<span class="trmark" role="img" aria-label="Done">✓</span>';
+/* a 44 point circle that is pressed: dashed, or lime with a tick */
+const trCircle=(on,attrs,label)=>`<button class="btn round tick${on?' on':''}" ${attrs} aria-pressed="${!!on}" aria-label="${label}">${on?'✓':''}</button>`;
+/* the general warm-up, once a workout. It folds to one line when every step that is not optional is ticked.
+   On a finished day it is a row of the Done list until tapped open */
+function trGeneralNow(b){
+  const v=ui.tr,list=(b.program.warmup||{}).general||[];
+  if(!list.length)return null;
+  const ticks=b.generalTicks[trKey(v.c,v.d)]||[],did=list.filter((_,i)=>ticks[i]).length,done=list.every((g,i)=>g.optional||ticks[i]);
+  return {list,ticks,done,held:(ui.warm||{})[trKey(v.b,v.c,v.d)],line:`${did} of ${list.length} done`+(done&&did<list.length?', the rest is optional':'')};
+}
+const trGeneralRow=g=>`<button class="trrow fold" data-a="trGeneral" aria-expanded="false"><span class="nm"><b>General warm-up</b><span class="mu">${g.line}</span></span>${g.done?DONE:''}${NEXT}</button>`;
+function trGeneralCard(g){
+  return `<div class="card general trx"><h2><button class="fold" data-a="trGeneral" aria-expanded="true"><span>General warm-up<span class="mu">${g.line}</span></span>${NEXT}</button></h2>`
+    +g.list.map((x,i)=>{const info=[x.amount,x.optional?'Optional':''].filter(Boolean).join(' · ');
+      return `<div class="trline"><span class="trset"><span><b>${esc(x.text)}</b>${info?`<span class="mu">${esc(info)}</span>`:''}</span></span>${trCircle(g.ticks[i],`data-a="trGeneralTick" data-i="${i}"`,esc(x.text)+' done')}</div>`}).join('')+'</div>';
+}
+/* a typed weight or load step changes targets and warm-up loads: redraw only those, so the keyboard stays */
+function trRefresh(){
+  const v=ui.tr,b=blocks()[v.b];
+  for(const q of trSlots(b,v.c,v.d)){
+    if(q.skip)continue;
+    const look=trLook(b,q),tg=$('#tg-'+q.s),tgs=$('#tgs-'+q.s),wu=$('#wu-'+q.s); // tg- on the focus card, tgs- in the sheet
+    if(tg)tg.innerHTML=targetHTML(b,q,look.t);
+    if(tgs)tgs.innerHTML=trTargetHTML(b,q,look.t);
+    if(wu)wu.innerHTML=ui.focus?warmHTML(b,q,look):trWarmSets(b,q,look);
+  }
+}
+const restText=n=>n<60?n+' sec':Math.floor(n/60)+(n%60?':'+z2(n%60):'')+' min';
+const clock=n=>Math.floor(n/60)+':'+z2(n%60);
+
+/* ---------- rest ---------- */
+/* A rest time is in seconds: his own for the exercise (kept in the block), else the program's, else 90 */
+const REST_MIN=15,REST_MAX=600,REST_STEP=15,REST_USUAL=90;
+const restPlan=q=>q.ex.rest??q.slot.rest??REST_USUAL;
+const restOf=(b,q)=>hasKey(b.rest,q.id)?b.rest[q.id]:restPlan(q);
+const trRow=q=>[...Array(q.rows).keys()].find(i=>!(q.logs[i]&&q.logs[i].done)); // the first set not ticked
+/* the exercise whose turn it is: the first with a set not ticked, an added one too, as in trFollow. A superset takes
+   turns, so there the one furthest behind */
+function trNextUp(list){
+  const due=list.filter(x=>!x.skip&&trRow(x)!==undefined),pair=due[0]&&due[0].slot.superset;
+  return pair?due.filter(x=>x.slot.superset===pair).sort((x,y)=>x.done-y.done)[0]:due[0];
+}
+/* where to go after a set in slot s: the superset partner, else s until it is done, else the next unfinished one */
+function trFollow(b,c,d,s){
+  const list=trSlots(b,c,d),open=x=>x&&!x.skip&&trRow(x)!==undefined,i=list.findIndex(x=>x.s===s);
+  const unit=trUnits(b,c,d).find(u=>u.includes(s)),at=unit.indexOf(s);
+  const partner=unit.slice(at+1).concat(unit.slice(0,at)).map(n=>list.find(x=>x.s===n)).find(open);
+  return partner||list.slice(i).concat(list.slice(0,i)).find(open)||null;
+}
+/* The running rest is kept apart from the data, so a backup or a restore never carries one. It is worked out from
+   the clock time it ends, so it is right after a lock or a reload. It belongs to the set whose tick started it:
+   once that set is not ticked, by Undo or otherwise, the rest is over and gone */
+const REST_KEY=LS+'.rest';
+let rest=null; // {b, c, d, s: slot, i: set, warm, ex, end: ms, rang}
+function restLoad(){
+  try{const r=JSON.parse(localStorage.getItem(REST_KEY));if(isObj(r)&&isKey(r.b)&&isKey(r.ex)&&[r.c,r.d,r.s,r.i].every(isIndex)&&isNum(r.end))return r}catch(e){}
+  return null;
+}
+function restKeep(){try{if(rest)localStorage.setItem(REST_KEY,JSON.stringify(rest));else localStorage.removeItem(REST_KEY)}catch(e){}}
+function restAt(){ // the block and slot of the rest, null when there is none left to show
+  const r=rest,all=blocks();
+  if(!r||!hasKey(all,r.b)||Date.now()-r.end>SAME_WORKOUT)return null;
+  const b=all[r.b],day=b.program.cycles[r.c]&&trDay(b,r.c,r.d);
+  if(!day||!day.slots[r.s])return null;
+  const q=trSlot(b,r.c,r.d,r.s),ticked=r.warm?warmDone(b,r.c,r.d,r.s,r.ex,r.i):q.logs[r.i]&&q.logs[r.i].done;
+  return q.id===r.ex&&ticked?{b,q}:null;
+}
+/* the rest after ticking set i of slot s on the day on screen. A warm-up set rests only as the program says */
+function restStart(s,i,warm){
+  const v=ui.tr,b=blocks()[v.b],q=trSlot(b,v.c,v.d,s);let sec=restOf(b,q);
+  if(warm){
+    const w=trWarmSteps(b,v.c,v.d,q),times=(b.program.warmup||{}).rest||{};
+    sec=w&&w.steps.some((_,n)=>!w.ticks[n])?times.between:times.last;
+    if(!sec)return;
+  }
+  rest={b:v.b,c:v.c,d:v.d,s,i,warm:!!warm,ex:q.id,end:Date.now()+sec*1000,rang:false};restKeep();
+  noWake=false;unlockAudio();
+}
+/* a tick or an untick that starts or stops a rest: its Undo puts the earlier one back. It ends at a clock time, so it is still right */
+function undoableRest(msg,change,open){
+  const held=rest&&{...rest},at=ui.focus&&ui.focus.s,back=keep();change();save();render();
+  const moved=JSON.stringify(rest)!==JSON.stringify(held); // a rest this did not touch stays as it is by then
+  const undo=moved?()=>{rest=held;restKeep();back()}:back;
+  // focus mode goes back to the exercise of that set, and the Train screen opens the card that was open
+  done(msg,ui.focus?()=>{if(ui.focus)ui.focus.s=at;undo()}:open===undefined?undo:()=>{if(ui.tr)trPin(open);undo()});
+}
+function restNext({b,q}){ // what comes after this rest: the slot, and the line that names it
+  if(rest.warm&&!q.skip&&trRow(q)!==undefined){
+    const w=trWarmSteps(b,rest.c,rest.d,q),n=w?w.steps.findIndex((_,i)=>!w.ticks[i]):-1;
+    return {s:q.s,warm:n>=0,line:`Next: ${q.ex.name}, ${n>=0?'warm-up W'+(n+1):'set '+(trRow(q)+1)}`};
+  }
+  const x=trFollow(b,rest.c,rest.d,rest.s);
+  return x?{s:x.s,i:trRow(x),line:`Next: ${x.ex.name}, set ${trRow(x)+1}`}:{line:'Every exercise on this day is done.'};
+}
+const put=(sel,text)=>{const el=$(sel);if(el.textContent!==text)el.textContent=text};
+function restPaint(){
+  if(unopened)return; // the program is not loaded, so a running rest is not over
+  const at=restAt();
+  if(!at&&rest){rest=null;restKeep()}
+  document.body.classList.toggle('resting',!!at);
+  restWake();
+  if(!at)return;
+  const left=Math.ceil((rest.end-Date.now())/1000),over=left<=0;
+  if(over&&!rest.rang&&!document.hidden){rest.rang=true;restKeep();if(left>-30)restSound()} // not for one long gone
+  const next=restNext(at);
+  $('#rest').classList.toggle('over',over);
+  put('#rtime',over?clock(-left)+' ago':clock(left));
+  put('#rlabel',over?'Rest over':'Rest');
+  put('#rnext',next.line);
+  $('#rless').disabled=over;$('#rgo').disabled=next.s===undefined;
+}
+/* a short sound at the end. A phone lets a page make one only after a tap has opened the audio */
+let audio=null;
+function unlockAudio(){
+  try{
+    const Audio=window.AudioContext||window.webkitAudioContext;
+    if(!audio&&Audio)audio=new Audio();
+    if(audio&&audio.state!=='running')Promise.resolve(audio.resume()).catch(()=>{});
+  }catch(e){}
+}
+function restSound(){
+  try{
+    if(audio)[[660,0],[990,.2]].forEach(([hz,at])=>{
+      const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+at;
+      o.frequency.value=hz;g.gain.setValueAtTime(.3,t);g.gain.exponentialRampToValueAtTime(.001,t+.18);
+      o.connect(g);g.connect(audio.destination);o.start(t);o.stop(t+.2);
+    });
+    if(navigator.vibrate)navigator.vibrate([150,100,150]);
+  }catch(e){}
+}
+/* the screen stays on while a rest runs, where the phone allows it. It lets go when the app is hidden */
+let wake=null,waking=false,noWake=false;
+function restWake(){
+  const want=!!rest&&Date.now()<rest.end&&!document.hidden;
+  if(want&&!wake&&!waking&&!noWake&&navigator.wakeLock){
+    waking=true;
+    navigator.wakeLock.request('screen').then(w=>{
+      waking=false;wake=w;w.addEventListener('release',()=>{if(wake===w)wake=null});restWake();
+    },()=>{waking=false;noWake=true});
+  }else if(!want&&wake){const w=wake;wake=null;Promise.resolve(w.release()).catch(()=>{})}
+}
+function restTimeHTML(b,q){
+  const n=restOf(b,q),name=esc(q.ex.name);
+  const step=(d,label,sign,can)=>`<button class="btn round" data-a="trRest" data-s="${q.s}" data-n="${d}" aria-label="${label}, ${name}"${can?'':' disabled'}>${sign}</button>`;
+  return `<div class="resttime"><span class="micro">Rest time</span>${step(-REST_STEP,'Shorter rest time','−',n>REST_MIN)}<b>${clock(n)}</b>${step(REST_STEP,'Longer rest time','+',n<REST_MAX)}${hasKey(b.rest,q.id)?`<button class="btn sm" data-a="trRestPlan" data-s="${q.s}">Use program time</button>`:''}</div>`;
+}
+/* a note on the card it belongs to. A tap opens it where it is typed */
+function noteHTML(q){
+  const n=noteOf(q.id);
+  return n?`<button class="mynote" data-a="trSheet" data-s="${q.s}" data-note="1">${PEN}<span><b>Your note.</b> ${esc(n)}</span></button>`:'';
+}
+/* the card of focus mode: the name is the title, and the notes are always open. partners: the superset partners' names */
+function exCard(b,q,partners){
+  const {s,slot,ex,logs,rows}=q,v=ui.tr,name=esc(ex.name),u=wUnit(),swapped=q.id!==slot.exercise;
+  const head=`<div class="exhead"><h1>${name}</h1></div>`
+    +(swapped?`<p class="note">Swapped in for ${esc(b.program.exercises[slot.exercise].name)}, this workout only.</p>`:'')
+    +(partners?`<p class="note">Superset with ${esc(partners)}.</p>`:'');
+  if(q.skip)return `<div class="ex" id="ex-${s}">${head}<p class="note">Skipped.</p><div class="btns"><button class="btn sm" data-a="trBack" data-s="${s}">Bring back</button></div></div>`;
+  const look=trLook(b,q),past=lastText(b,look.last),unit=b.program.unit;
+  const set=i=>{
+    const x=logs[i]||{},at=`data-s="${s}" data-i="${i}"`,val=n=>n==null?'':r2(n),was=(look.last&&look.last.sets[i])||{};
+    return `<div class="set${x.done?' done':''}"><span class="micro">Set ${i+1}</span>
+    <input class="inp" id="w-${s}-${i}" data-tw="weight" ${at} inputmode="decimal" autocomplete="off" aria-label="Weight in ${u}, ${name} set ${i+1}" placeholder="${was.load==null?'':shownLoad(unit,was.load)}" value="${x.weight==null?'':val(toDisp(x.weight))}">
+    <input class="inp" id="r-${s}-${i}" data-tw="reps" ${at} inputmode="numeric" autocomplete="off" aria-label="Reps, ${name} set ${i+1}" placeholder="${esc(trReps(q,look.t,was,i)??((slot.setReps||[])[i]||slot.reps))}" value="${val(x.reps)}">
+    <button class="btn round tick${x.done?' on':''}" data-a="trTick" ${at} aria-pressed="${!!x.done}" aria-label="${name} set ${i+1} done">✓</button></div>`;
+  };
+  return `<div class="ex" id="ex-${s}">${head}${noteHTML(q)}
+  <p class="note">${planText(q,trPause(b,q))}</p>
+  ${slot.flag?`<p class="note"><span class="chip sun">${esc(slot.flag)}</span></p>`:''}${slot.technique?`<p class="note">${esc(slot.technique)}</p>`:''}
+  ${past?`<p class="note">${esc(past)}</p>`:''}<div id="tg-${s}">${targetHTML(b,q,look.t)}</div><div id="wu-${s}">${warmHTML(b,q,look)}</div>
+  <div class="sethead" aria-hidden="true"><span></span><span class="micro">Weight (${u})</span><span class="micro">Reps</span><span></span></div>
+  ${[...Array(rows).keys()].map(set).join('')}
+  ${restTimeHTML(b,q)}
+  <div class="btns"><button class="btn sm" data-a="trAdd" data-s="${s}">Add set</button>${rows>1?`<button class="btn sm" data-a="trRemove" data-s="${s}">Remove set</button>`:''}<button class="btn sm" data-a="trSkip" data-s="${s}">Skip exercise</button>${trChoices(b,s).length?`<button class="btn sm" data-a="trSwap" data-s="${s}">Swap exercise</button>`:''}${swapped?`<button class="btn sm" data-a="trOriginal" data-s="${s}">Use original</button>`:''}</div><div class="fnotes">${cueHTML(b,q)}</div></div>`;
+}
+function trPause(b,q){const own=b.rest[q.id]||q.ex.rest;return own?restText(own):q.slot.restText||(q.slot.rest?restText(q.slot.rest):'')}
+const planText=(q,pause)=>[plural(q.need,'set'),esc(q.slot.reps)+' reps',q.slot.effort?'effort '+esc(q.slot.effort):'',pause?'rest '+esc(pause):''].filter(Boolean).join(' · ');
+/* what the program says about the exercise, and the load step */
+function cueHTML(b,q){
+  const {s,slot,ex}=q,unit=b.program.unit;
+  const notes=[ex.cue,slot.note,'How to progress: '+b.program.rules[slot.rule].text].filter(Boolean).map(t=>`<p class="note">${esc(t)}</p>`).join('');
+  if(!slot.step)return notes;
+  const usual=r2(toDisp(toKg(unit,slot.step))),own=hasKey(b.steps,q.id)?r2(toDisp(b.steps[q.id])):usual;
+  return notes+`<label class="field step"><span class="micro">Load step (${wUnit()})</span><input data-step="${s}" inputmode="decimal" autocomplete="off" placeholder="${usual}" value="${own}"></label>`;
+}
+/* focus mode: the day on screen, one exercise at a time, in the order it is done. ui.focus.s is its slot */
+function vFocus(){
+  const v=ui.tr,b=blocks()[v.b],list=trSlots(b,v.c,v.d);
+  const at=Math.max(0,list.findIndex(x=>x.s===ui.focus.s)),q=list[at];ui.focus.s=q.s;
+  const todo=list.filter(x=>!x.skip),over=todo.length>0&&!trNextUp(list),sets=trTicked(list),t=b.times[trKey(v.c,v.d)];
+  const partners=trUnits(b,v.c,v.d).find(u=>u.includes(q.s)).filter(s=>s!==q.s).map(s=>list.find(x=>x.s===s).ex.name);
+  const step=(n,label,pri,can)=>`<button class="btn${pri?' pri':''}" data-a="focusStep" data-n="${n}"${can?'':' disabled'}>${label}</button>`;
+  return `<div class="focus"><div class="fhead"><div class="micro">Cycle ${v.c+1} · ${esc(trDay(b,v.c,v.d).name)} · ${at+1} of ${list.length}</div><button class="btn sm${over?' pri':''}" data-a="focusOff">Close</button></div>`
+    // a finished workout has its fibres across the top, every one striped, where the dots for the exercises were
+    +(over?`<p class="fsets">${fibres(list).filter(Boolean).length} of ${fibres(list).length} sets done.</p>${fibHTML(fibres(list))}<div class="fdone" role="status"><div><div><h2>Workout done</h2><p class="ans">${plural(sets,'set')}${t?' · '+plural(Math.round((t.end-t.start)/6e4),'minute'):''}</p></div><span class="bigtick" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></div></div>`
+      :`<div class="fdots" aria-hidden="true">${list.map(x=>`<i class="${x.s===q.s?'on':x.skip||trRow(x)===undefined?'done':''}"></i>`).join('')}</div>`)
+    +exCard(b,q,partners.join(' and '))
+    +`<div class="fnav"><div>${step(-1,'Previous',false,at>0)}${step(1,'Next',!over,at<list.length-1)}</div></div></div>`;
+}
+function focusTo(s){ui.focus.s=s;render();window.scrollTo(0,0)}
+function focusStep(n){ // to the exercise before or after, none past either end
+  const v=ui.tr,list=trSlots(blocks()[v.b],v.c,v.d),to=list[list.findIndex(x=>x.s===ui.focus.s)+n];
+  if(to)focusTo(to.s);
+}
+
+/* ---------- the Train screen ---------- */
+/* One exercise is open: the one tapped (ui.ex), else the one whose turn it is. The others are a line each. In the
+   open one, the set to do now has the two fields and the button: the first not ticked, or the one tapped (ui.set).
+   While a done set is open to be corrected, the set to do now folds to a line, so no lime button shows.
+   Drawn in docs/today-health/ */
+const DOTS='<svg class="dots" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg>';
+const PEN='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19z"/></svg>';
+const trHere=()=>trKey(ui.tr.b,ui.tr.c,ui.tr.d);
+const trPin=s=>{ui.ex={k:trHere(),s};ui.set=null};
+/* null on a finished day with nothing tapped */
+const trOpenOne=list=>ui.ex&&ui.ex.k===trHere()&&list.find(q=>q.s===ui.ex.s)||trNextUp(list)||null;
+const trPartners=(b,list,s)=>trUnits(b,ui.tr.c,ui.tr.d).find(u=>u.includes(s)).filter(n=>n!==s).map(n=>list.find(x=>x.s===n).ex.name);
+/* the load a tick would put in set i, as shown */
+function trPlanLoad(b,look,i){
+  const was=(look.last&&look.last.sets[i])||{},load=trFill(look.t,i)??was.load;
+  return load==null?null:shownLoad(b.program.unit,load);
+}
+const trPlanReps=(q,look,i)=>trReps(q,look.t,(look.last&&look.last.sets[i])||{},i)??((q.slot.setReps||[])[i]||q.slot.reps);
+/* sets in words: "45 lb × 7, 7 and 6 reps". load gives each set's as shown, or null for none */
+function trSetWords(sets,load){
+  const reps=x=>x.reps??'?',first=load(sets[0]);
+  if(sets.every(x=>load(x)===null))return andList(sets.map(reps))+' reps';
+  if(sets.every(x=>load(x)===first))return first+' × '+andList(sets.map(reps))+' reps';
+  return andList(sets.map(x=>(load(x)===null?'':load(x)+' × ')+reps(x)));
+}
+const trBare=sets=>sets.every(x=>x.load==null&&x.reps==null);
+const trLastLoad=b=>x=>x.load==null?null:shownLoad(b.program.unit,x.load)+' '+wUnit();
+function trLastShort(b,last){
+  const sets=last.sets.filter(x=>x.logged);
+  return 'Last time: '+(trBare(sets)?'sets ticked, nothing typed':sets.every(x=>x.load===sets[0].load)&&sets[0].load!=null
+    ?trLastLoad(b)(sets[0])+', '+andList(sets.map(x=>x.reps??'?'))+' reps':trSetWords(sets,trLastLoad(b)));
+}
+/* the same, with where it comes from, for How to do it */
+function trLastFull(b,last){
+  const sets=last.sets.filter(x=>x.logged),what=trBare(sets)?'sets ticked, nothing typed':trSetWords(sets,trLastLoad(b));
+  const from=last.cycle!=null?'Cycle '+(last.cycle+1)+(last.date?', '+niceDate(last.date):''):last.label;
+  return (from?from+': ':'')+what;
+}
+/* the plan in words: "3 sets of 7 to 11 reps, effort 8 of 10, rest 1:45 min" */
+function trPlanWords(b,q){
+  const span=t=>String(t).replace(/(\d)\s*[-–]\s*(\d)/g,'$1 to $2'),e=q.slot.effort,pause=trPause(b,q);
+  return [plural(q.need,'set')+' of '+span(q.slot.reps)+' reps',e?'effort '+(/^\d+(\s*[-–]\s*\d+)?$/.test(e)?span(e)+' of 10':e):'',pause?'rest '+pause:''].filter(Boolean).join(', ');
+}
+function trTargetHTML(b,q,t){
+  const text=targetText(b,q,t).replace(/^Target: /,''),empty=[...Array(q.rows).keys()].some(i=>!(q.logs[i]&&q.logs[i].weight!=null));
+  return `<p>${esc(text[0].toUpperCase()+text.slice(1))}</p>`+(t.fill&&t.fill.some(n=>n!=null)?`<button class="btn" data-a="trUse" data-s="${q.s}"${empty?'':' disabled'}>Use target</button>`:'');
+}
+/* a weight or reps as a set line shows it */
+const trAmt=(load,reps)=>[load===null?'':`<b>${load}</b> <span class="u">${wUnit()}</span>`,reps==null?'':`<b>${esc(reps)}</b> <span class="u">reps</span>`].filter(Boolean).join('<span class="t">×</span>');
+/* the exercise's own warm-up: each set with its two boxes, before set 1 */
+function trWarmSets(b,q,look){
+  const w=trWarm(b,q,look);if(!w)return '';
+  const name=esc(q.ex.name);
+  const arrow=(d,label,sign,can)=>`<button class="btn round" data-a="trWarmN" data-s="${q.s}" data-n="${d}" aria-label="${label}, ${name}"${can?'':' disabled'}>${sign}</button>`;
+  return `<div class="trwu"><div class="trhead"><b>Warm-up, ${plural(w.n,'set')}</b>${w.max>w.min?`<span>${arrow(-1,'Fewer warm-up sets','−',w.n>w.min)}${arrow(1,'More warm-up sets','+',w.n<w.max)}</span>`:''}</div>`
+    +w.sets.map((x,i)=>{const [load,reps]=warmFields(b,q,x,i);
+      return `<div class="trline"><div class="trset"><span><b>Warm-up ${i+1}</b>${warmSays(w,x)?`<span class="mu">${warmSays(w,x)}</span>`:''}</span>${warmBack(b,q,x,i)}<div class="trin">${load}<span class="u">${wUnit()}</span><span class="x" aria-hidden="true">×</span>${reps}<span class="u">reps</span></div></div>${trCircle(w.ticks[i],`data-a="trWarmTick" data-s="${q.s}" data-i="${i}"`,`${name} warm-up set ${i+1} done`)}</div>`}).join('')
+    +(w.base===null&&w.sets.length?'<p class="mu">Type a weight for set 1 to see the warm-up weights.</p>':'')+'</div>';
+}
+function trSetsHTML(b,q,look){
+  const {s,slot,ex,logs,rows}=q,name=esc(ex.name),u=wUnit();
+  const tapped=ui.set&&ui.set.k===trHere()&&ui.set.s===s&&ui.set.i<rows?ui.set.i:null;
+  const done=i=>!!(logs[i]&&logs[i].done),fix=tapped!==null&&done(tapped),turn=trRow(q),now=fix?undefined:tapped??turn;
+  const at=i=>`data-s="${s}" data-i="${i}"`;
+  const tick=i=>trCircle(done(i),`data-a="trTick" ${at(i)}`,`${name} set ${i+1} done`);
+  const fields=i=>{
+    const x=logs[i]||{},was=(look.last&&look.last.sets[i])||{},load=done(i)?null:trPlanLoad(b,look,i),reps=done(i)?null:trReps(q,look.t,was,i);
+    return `<div class="trin"><input class="${load===null?'':'plan'}" id="w-${s}-${i}" data-tw="weight" ${at(i)} inputmode="decimal" autocomplete="off" aria-label="Weight in ${u}, ${name} set ${i+1}" placeholder="${load??''}" value="${x.weight==null?'':r2(toDisp(x.weight))}">
+    <span class="u">${u}</span><span class="x" aria-hidden="true">×</span>
+    <input class="${reps===null?'':'plan'}" id="r-${s}-${i}" data-tw="reps" ${at(i)} inputmode="numeric" autocomplete="off" aria-label="Reps, ${name} set ${i+1}" placeholder="${esc(done(i)?'':reps??((slot.setReps||[])[i]||slot.reps))}" value="${x.reps==null?'':r2(x.reps)}"><span class="u">reps</span></div>`;
+  };
+  const amount=i=>{
+    const x=logs[i]||{};
+    return trAmt(x.weight!=null?r2(toDisp(x.weight)):done(i)?null:trPlanLoad(b,look,i),done(i)?x.reps:x.reps??trPlanReps(q,look,i));
+  };
+  return [...Array(rows).keys()].map(i=>{
+    if(i===now)return `<div class="trnow"><b>Set ${i+1}, now</b>${fields(i)}<button class="btn pri full trgo" data-a="trTick" ${at(i)} aria-label="Done, start rest, ${name} set ${i+1}">Done, start rest</button></div>`;
+    if(fix&&i===tapped)return `<div class="trnow"><div class="trhead"><b>Set ${i+1}, done</b>${DONE}</div>${fields(i)}<div class="trpair"><button class="btn" data-a="trSetClose" aria-label="Save, ${name} set ${i+1}">Save</button><button class="btn" data-a="trTick" ${at(i)} aria-label="Mark not done, ${name} set ${i+1}">Mark not done</button></div></div>`;
+    return `<div class="trline${done(i)?'':' todo'}"><button class="trset" data-a="trSetOpen" ${at(i)}><b>Set ${i+1}${fix&&i===turn?', next':''}</b><span class="amt">${amount(i)}</span></button>${tick(i)}</div>`;
+  }).join('');
+}
+/* a technique's name, in bold, when its text starts with one */
+function trTechnique(t){
+  const m=t.match(/^([^.:]{1,40}[.:])(\s[\s\S]*)?$/);
+  return m?`<b>${esc(m[1])}</b>${esc(m[2]||'')}`:esc(t);
+}
+function trCard(b,list,q){
+  const {s,slot,ex}=q,name=esc(ex.name),partners=trPartners(b,list,s);
+  const head=`<div class="exhead"><h2>${name}</h2><button class="btn round" data-a="trSheet" data-s="${s}" aria-label="More for ${name}">${DOTS}</button></div>`;
+  if(q.skip)return `<div class="card ex trx" id="ex-${s}">${head}<p>${q.done?`Skipped today, after ${plural(q.done,'set')}.`:'Skipped today. Its sets do not count.'}</p><button class="btn full" data-a="trBack" data-s="${s}">Bring back</button></div>`;
+  const look=trLook(b,q);
+  return `<div class="card ex trx" id="ex-${s}">${head}
+  ${slot.flag?`<p><span class="chip sun">${esc(slot.flag)}</span></p>`:''}${noteHTML(q)}
+  ${q.id!==slot.exercise?`<p><b>Swapped in</b> for ${esc(b.program.exercises[slot.exercise].name)}, this workout only. <button class="trlk" data-a="trOriginal" data-s="${s}">Use original</button></p>`:''}
+  ${partners.length?`<p><b>Superset</b> with ${esc(andList(partners))}. They take turns.</p>`:''}${slot.technique?`<p>${trTechnique(slot.technique)}</p>`:''}
+  <p class="mu">${esc(look.last?trLastShort(b,look.last):'Last time: none yet')}</p>
+  <div id="wu-${s}">${trWarmSets(b,q,look)}</div>
+  ${trSetsHTML(b,q,look)}</div>`;
+}
+/* an exercise still to come, as one line */
+function trLine(b,list,q){
+  const partners=trPartners(b,list,q.s);let sub;
+  if(partners.length)sub='Superset with '+andList(partners);
+  else if(q.done)sub=q.done+' of '+plural(q.rows,'set')+' done';
+  else{
+    const look=trLook(b,q),load=trPlanLoad(b,look,0);
+    sub=plural(q.need,'set')+' of '+(q.slot.setReps?q.slot.reps:trPlanReps(q,look,0))+(load===null?'':', '+load+' '+wUnit());
+  }
+  return `<button class="trrow" data-a="trOpenEx" data-s="${q.s}"><span class="nm"><b>${esc(q.ex.name)}</b><span class="mu">${esc(sub)}</span></span>${NEXT}</button>`;
+}
+/* a finished or skipped exercise, as one line of the Done list. A tap opens it again */
+function trDoneLine(q){
+  const sets=q.logs.filter(x=>x&&x.done),load=x=>x.weight==null?null:r2(toDisp(x.weight))+' '+wUnit();
+  const sub=q.skip?(q.done?plural(q.done,'set')+' done':'Not done today')
+    :sets.every(x=>x.weight==null&&x.reps==null)?plural(sets.length,'set')+' done':plural(sets.length,'set')+': '+trSetWords(sets,load);
+  return `<button class="trrow" data-a="trOpenEx" data-s="${q.s}"><span class="nm"><b>${esc(q.ex.name)}</b><span class="mu">${esc(sub)}</span></span>${q.skip?'<span class="chip">Skipped</span>':DONE}${NEXT}</button>`;
+}
+const trListHTML=(title,rows)=>rows.length?`<div><h2>${title}</h2><div class="card trlist">${rows.join('')}</div></div>`:'';
+/* every set of a finished day is in: what was done, and the way to the next day */
+function trDoneCard(b,v,list){
+  const day=trDay(b,v.c,v.d),t=b.times[trKey(v.c,v.d)],min=t?Math.round((t.end-t.start)/6e4):0,after=trAfter(b,v);
+  const first=list.flatMap(q=>q.logs.filter(x=>x&&x.done&&x.date).map(x=>x.date)).sort()[0];
+  return `<div class="card trx trdone" role="status"><div class="trdhead"><div><h2>${esc(day.name)} is done.</h2><p class="mu">${plural(trTicked(list),'set')} logged${min?` in ${min} min`:''}.${first?' Started '+niceDate(first)+'.':''}</p></div>${tor('proud')}</div>`
+    +(after?`<button class="btn pri full" data-a="trNext">Open the next day</button><p class="mu mid">Next is Day ${after.d+1}, ${esc(trDay(b,after.c,after.d).name)}${after.c===v.c?'':', in cycle '+(after.c+1)}.</p>`:'')+'</div>';
+}
+function vTrain(){
+  const v=trNow();
+  if(!v)ui.focus=null;
+  else if(ui.focus)return vFocus();
+  if(!v)return `<div class="top"><div><h1>Train</h1></div></div><div class="card none"><div class="petri sleeps" aria-hidden="true"><div>${tor('asleep')}</div></div><div><h2 id="leadp">No training program yet.</h2><p>The dish is empty. Load a program file and your days grow here.</p></div><button class="btn pri" data-a="loadProgram">Load program file</button></div><p class="note under">A program file is a .json file that holds one training block.</p><input type="file" id="progfile" accept="application/json,.json" style="display:none">`;
+  const b=blocks()[v.b],p=b.program,cy=p.cycles[v.c],day=trDay(b,v.c,v.d),list=trSlots(b,v.c,v.d);
+  const todo=list.filter(x=>!x.skip),nx=trNextUp(list),open=trOpenOne(list),over=todo.length>0&&!nx;
+  const fib=fibres(list),saved=!over&&trSaved(b,v.c,v.d);
+  const first=list.flatMap(q=>q.logs.filter(x=>x&&x.done&&x.date).map(x=>x.date)).sort()[0];
+  // ticked sets no card shows: the program has changed since, and they stay under the names they were logged with
+  const was=b.sets.filter(x=>x.done&&x.cycle===v.c&&x.day===v.d&&!list.some(q=>q.s===x.slot&&q.id===x.exercise));
+  const old=x=>`<div class="trrow"><span class="nm"><b>${esc(x.name)}</b></span><span class="amt">${trAmt(x.weight==null?null:r2(toDisp(x.weight)),x.reps)||'Done'}</span></div>`;
+  const sub=!todo.length?'Every exercise on this day is skipped.'
+    :fib.filter(Boolean).length+' of '+fib.length+' sets done'+(!over&&first&&first!==today()?'. Started '+niceDate(first)+'.':saved?'.':'')+(saved?' Saved on your watch.':'');
+  const others=list.filter(q=>q!==open),next=others.filter(q=>!q.skip&&trRow(q)!==undefined);
+  const done=others.filter(q=>!next.includes(q)).map(trDoneLine),g=trGeneralNow(b);
+  const gCard=g&&(g.held??(!g.done&&!over));
+  if(g&&over&&!gCard)done.unshift(trGeneralRow(g));
+  const main=(over?trDoneCard(b,v,list)+(cy.note?`<div class="card trx"><b>Cycle ${v.c+1} of ${p.cycles.length}${cy.name?', '+esc(cy.name):''}</b><p>${esc(cy.note)}</p></div>`:''):'')
+    +(!todo.length&&trAfter(b,v)?'<button class="btn pri full" data-a="trNext">Open the next day</button>':'')
+    +(!g?'':gCard?trGeneralCard(g):over?'':`<div class="card trlist general">${trGeneralRow(g)}</div>`)
+    +(open?trCard(b,list,open):'');
+  const side=trListHTML('Next',next.map(q=>trLine(b,list,q)))
+    +trListHTML('Done',done)
+    +(was.length?`<div><h2>Logged before the plan changed</h2><p class="mu">The program changed. These sets keep their old name.</p><div class="card trlist">${was.map(old).join('')}</div></div>`:'');
+  return `<div class="trn broad"><div class="trtop"><div><h1>${esc(day.name)}</h1><p class="mu" id="trsub">${sub}</p>${v.b===S.training.current?'':'<p><span class="chip">Not current</span></p>'}</div><button class="btn round" data-a="trDaySheet" aria-label="Day, focus and program guide">${DOTS}</button></div>`
+    +fibHTML(fib)
+    +(main?`<div class="trmain">${main}</div>`:'')+(side?`<div class="trside">${side}</div>`:'')+'</div>';
+}
+/* the dots at the top: focus mode, the program guide, and which day is on screen */
+function trDaySheet(){
+  const v=ui.tr,b=blocks()[v.b],p=b.program,cy=p.cycles[v.c],day=trDay(b,v.c,v.d),list=trSlots(b,v.c,v.d),ids=Object.keys(blocks());
+  const nx=trNextUp(list);
+  const row=(label,attrs,sub,right=NEXT)=>`<button class="trrow" ${attrs}><span class="nm"><b>${label}</b>${sub?`<span class="mu">${sub}</span>`:''}</span>${right}</button>`;
+  const dayRow=(x,d)=>{
+    const l=trSlots(b,v.c,d),todo=l.filter(q=>!q.skip),all=todo.reduce((n,q)=>n+q.rows,0),did=todo.reduce((n,q)=>n+q.done,0),full=todo.length>0&&!trNextUp(l),saved=trSaved(b,v.c,d),on=d===v.d;
+    const line='Day '+(d+1)+' · '+(!todo.length?'Skipped':full?'Done':saved?'Done, '+did+' of '+all+' sets':did?did+' of '+all+' sets done':plural(all,'set'));
+    return row(esc(x.name),`data-a="trPick" data-d="${d}" aria-pressed="${on}"`,line,on?'<span class="chip vt">Open now</span>':full||saved?DONE:NEXT);
+  };
+  const arrow=(n,label,flip)=>`<button class="btn round${flip?' flip':''}" data-a="trCycle" data-n="${n}" aria-label="${label}"${p.cycles[v.c+n]?'':' disabled'}>${NEXT}</button>`;
+  const radio=id=>{const x=blocks()[id],on=id===v.b,now=id===S.training.current,last=!now&&trOver(x)&&x.sets.filter(y=>y.done&&y.date).map(y=>y.date).sort().pop();
+    return `<button class="trrow" data-a="trBlock" data-id="${esc(id)}" role="radio" aria-checked="${on}"><span class="radio${on?' on':''}" aria-hidden="true"></span><span class="nm"><b>${esc(x.program.name)}</b>${now||last?`<span class="mu">${now?'Current':'Finished '+shortDate(last)}</span>`:''}</span></button>`};
+  sheet(day.name,`<div class="trs" id="trday"><p class="mu">${esc(p.name)}${v.b===S.training.current?'':' <span class="chip">Not current</span>'}</p><div class="card trlist">`
+    +row('Focus','data-a="focusOn"','One exercise fills the screen')
+    +(nx?row('Go to next set',`data-a="trGo" data-s="${nx.s}" data-i="${trRow(nx)}"`,`${esc(nx.ex.name)}, set ${trRow(nx)+1} of ${nx.rows}`):'')
+    +(p.guide?row('Program guide','data-a="trGuide"'):'')+'</div>'
+    +`<h3>Cycle and day</h3><div class="trcyc">${arrow(-1,'Previous cycle',true)}<div><b>Cycle ${v.c+1} of ${p.cycles.length}</b><p class="mu">${esc([cy.name,cy.phase,cy.hold?'Loads stay':''].filter(Boolean).join(' · '))}</p></div>${arrow(1,'Next cycle')}</div>`
+    +(cy.note?`<p class="mu">${esc(cy.note)}</p>`:'')
+    +`<div class="card trlist">${p.plans[cy.plan].map(dayRow).join('')}</div>`
+    +(ids.length>1?`<div class="card trlist">${row('Training block',`data-a="trBlocks" aria-expanded="${!!ctx.blocks}"`,'',`<span class="mu">${esc(p.name)}</span>${NEXT}`)}${ctx.blocks?`<div role="radiogroup" aria-label="Training block">${ids.map(radio).join('')}</div>`:''}</div>`:'')
+    +(b.order[trKey(v.c,v.d)]?`<div class="card trlist">${row('Reset order','data-a="trOrderReset"','Back to the program’s order')}</div>`:'')
+    +'</div>','',true);
+}
+/* the dots on an exercise: its note, then what is rarely pressed. panel: 'rest', 'move' or 'how', opened in place */
+function trExSheet(s,panel){
+  const v=ui.tr,b=blocks()[v.b],q=trSlot(b,v.c,v.d,s),swapped=q.id!==q.slot.exercise;
+  const units=trUnits(b,v.c,v.d),i=units.findIndex(x=>x.includes(s));
+  ctx.tr={s,panel};
+  const row=(label,attrs,right='')=>`<button class="trrow" ${attrs} data-s="${s}"><span class="nm"><b>${label}</b></span>${right}${NEXT}</button>`;
+  const fold=(p,label,body,right='')=>row(label,`data-a="trPanel" data-p="${p}" aria-expanded="${panel===p}"`,panel===p?'':right)+(panel===p?`<div class="trpanel">${body()}</div>`:'');
+  const rest=()=>{const n=restOf(b,q),name=esc(q.ex.name);
+    const step=(d,label,sign,can)=>`<button class="btn round" data-a="trRest" data-s="${s}" data-n="${d}" aria-label="${label}, ${name}"${can?'':' disabled'}>${sign}</button>`;
+    return `<div class="trrest">${step(-REST_STEP,'Shorter rest time','−',n>REST_MIN)}<div class="trbig"><b>${clock(n)}</b> <span class="u">min</span></div>${step(REST_STEP,'Longer rest time','+',n<REST_MAX)}</div>`
+      +(hasKey(b.rest,q.id)?`<div class="trsays"><span class="mu">The program says ${restText(restPlan(q))}.</span><button class="btn" data-a="trRestPlan" data-s="${s}">Use program time</button></div>`:'')};
+  const arrow=(n,label,sign,can)=>`<button class="btn" data-a="trMove" data-s="${s}" data-n="${n}"${can?'':' disabled'}><span aria-hidden="true">${sign}&nbsp;</span>${label}</button>`;
+  const nth=n=>n+(n%100>10&&n%100<14?'th':['th','st','nd','rd'][n%10]||'th');
+  const move=()=>`<div class="trpair">${arrow(-1,'Move up','↑',i>0)}${arrow(1,'Move down','↓',i<units.length-1)}</div><p class="mu">It is ${nth(i+1)} of ${units.length} today.</p>`;
+  const how=()=>{
+    const look=trLook(b,q),part=(k,x)=>`<div class="trkv"><b>${k}</b><div>${x}</div></div>`,unit=b.program.unit,step=q.slot.step;
+    const usual=step?r2(toDisp(toKg(unit,step))):null,own=step&&hasKey(b.steps,q.id)?r2(toDisp(b.steps[q.id])):usual;
+    return part('The plan',esc(trPlanWords(b,q)))
+      +(look.last?part('Last time',esc(trLastFull(b,look.last))):'')
+      +part('Target',`<div id="tgs-${s}">${trTargetHTML(b,q,look.t)}</div>`)
+      +(q.ex.cue?part('Cue',esc(q.ex.cue)):'')
+      +(q.slot.note?part('For this day',esc(q.slot.note)):'')
+      +part('How to progress',esc(b.program.rules[q.slot.rule].text))
+      +(step?part('Load step',`<label class="trstep"><input data-step="${s}" inputmode="decimal" autocomplete="off" aria-label="Load step (${wUnit()})" placeholder="${usual}" value="${own}"> <span class="u">${wUnit()}</span> <span class="mu">added each time</span></label>`):'');
+  };
+  sheet(q.ex.name,`<div class="trs" id="trex">
+  <div><label class="trh" for="mynote">Your note</label><textarea id="mynote" data-note="${esc(q.id)}" rows="1" maxlength="200" placeholder="Seat height, grip, a cue">${esc(noteOf(q.id))}</textarea><p class="mu">Stays with this exercise.${window.fuelWatch?' Shows on your watch.':''}</p></div>
+  <div class="card trlist">`
+    +(trChoices(b,s).length?row('Swap for another exercise','data-a="trSwap"'):'')
+    +(swapped?row('Use original','data-a="trOriginal"'):'')
+    +(q.skip?row('Bring back','data-a="trBack"')
+      :row('Skip it today','data-a="trSkip"')+row('Add a set','data-a="trAdd"')+(q.rows>1?row('Remove a set','data-a="trRemove"'):'')
+        +fold('rest','Rest time',rest,`<span class="rt"><b>${clock(restOf(b,q))}</b> <span class="u">min</span></span>`))
+    +(units.length>1?fold('move','Move up or down',move):'')
+    +fold('how','How to do it',how)
+    +'</div></div>','',true);
+}
+/* a change made in one of the two sheets: draw it again, where it was scrolled to */
+function trRedraw(){
+  if(!sheetOpen())return;
+  const day=$('#trday'),ex=$('#trex');if(!day&&!ex)return;
+  const box=$('.shb'),top=box?box.scrollTop:0;
+  if(day)trDaySheet();else trExSheet(ctx.tr.s,ctx.tr.panel);
+  if($('.shb'))$('.shb').scrollTop=top;
+}
+
+/* ---------- actions ---------- */
+Object.assign(A,{
+  openWorkout(d){ui.tab='train';ui.sp=ui.focus=ui.ex=ui.set=null;ui.tr={b:d.b,c:+d.c,d:+d.d};window.scrollTo(0,0);render()},
+  trCycle(d){const v=ui.tr,p=blocks()[v.b].program,c=v.c+ +d.n;if(!p.cycles[c])return;ui.tr={b:v.b,c,d:p.plans[p.cycles[c].plan][v.d]?v.d:0};ui.ex=ui.set=null;render();trRedraw()},
+  trPick(d){ui.tr={...ui.tr,d:+d.d};ui.ex=ui.set=null;closeSheet();window.scrollTo(0,0);render()},
+  trNext(){const v=ui.tr,x=trAfter(blocks()[v.b],v);if(!x)return;ui.tr={b:v.b,...x};ui.ex=ui.set=null;window.scrollTo(0,0);render()},
+  trGo(d){closeSheet();ui.ex=ui.set=null;render();const el=['#w-','#r-'].map(x=>$(x+d.s+'-'+d.i));const to=el.find(x=>!x.value)||el[0];to.scrollIntoView({block:'center'});to.focus({preventScroll:true})},
+  trDaySheet(){ctx.blocks=false;trDaySheet()},
+  trBlocks(){ctx.blocks=!ctx.blocks;trRedraw()},
+  trBlock(d){if(!hasKey(blocks(),d.id))return;ui.tr={b:d.id,...trStart(blocks()[d.id])};ui.ex=ui.set=null;render();trRedraw()},
+  trSetClose(){ui.set=null;render()},
+  trSheet(d){trExSheet(+d.s);if(d.note)$('#mynote').focus()},
+  trPanel(d){trExSheet(ctx.tr.s,ctx.tr.panel===d.p?null:d.p)},
+  trOpenEx(d){trPin(+d.s);render();const card=$('#ex-'+d.s);if(card)card.scrollIntoView({block:'start'})},
+  trSetOpen(d){trPin(+d.s);ui.set={k:trHere(),s:+d.s,i:+d.i};render()},
+  trGuide(){const p=blocks()[ui.tr.b].program;sheet('Program guide',`<div class="stack"><p class="guide">${esc(p.guide)}</p><button class="btn pri full" data-a="close">Done</button></div>`,esc(p.name),true)},
+  trTick(d){const s=+d.s,i=+d.i,x=trSlot(blocks()[ui.tr.b],ui.tr.c,ui.tr.d,s).logs[i],on=!(x&&x.done);
+    const change=()=>{if(on)trFillSet(s,i);trToggle(s,i);if(on)restStart(s,i)};
+    if(ui.focus){
+      undoableRest(on?'Set logged':'Set unchecked',change);
+      const next=on&&trFollow(blocks()[ui.tr.b],ui.tr.c,ui.tr.d,s);
+      if(next&&next.s!==s)focusTo(next.s);else if(on&&!next)window.scrollTo(0,0); // nothing left: up to Workout done
+      return;
+    }
+    // the card that opens next is set before the screen is drawn: the partner or the next exercise, else this one stays
+    const b=blocks()[ui.tr.b],was=trOpenOne(trSlots(b,ui.tr.c,ui.tr.d));
+    let next=null;
+    undoableRest(on?'Set logged':'Set unchecked',()=>{change();
+      if(!on){trPin(s);ui.set={k:trHere(),s,i};return}
+      next=trFollow(b,ui.tr.c,ui.tr.d,s);const turn=trNextUp(trSlots(b,ui.tr.c,ui.tr.d));
+      if(next&&(!turn||turn.s!==next.s))trPin(next.s);else ui.ex=ui.set=null;
+    },was?was.s:s);
+    if(!on||next&&was&&next.s===was.s)return;
+    const card=next&&$('#ex-'+next.s);
+    if(card)card.scrollIntoView({block:'start'});else window.scrollTo(0,0)},
+  focusOn(){closeSheet();const v=ui.tr,list=trSlots(blocks()[v.b],v.c,v.d);ui.focus={s:(trNextUp(list)||list[0]).s};render();window.scrollTo(0,0)},
+  focusOff(){const {s}=ui.focus;ui.focus=null;trPin(s);render();const card=$('#ex-'+s);if(card)card.scrollIntoView({block:'start'})},
+  focusStep(d){focusStep(+d.n)},
+  trUse(d){const v=ui.tr,b=blocks()[v.b],s=+d.s,q=trSlot(b,v.c,v.d,s),{t}=trLook(b,q);
+    closeSheet();undoable('Target filled in',()=>{for(let i=0;i<q.rows;i++){const load=trFill(t,i);if(load==null)continue;const x=trSet(s,i);if(x.weight==null){x.weight=toKg(b.program.unit,load);byHand(x)}}})},
+  trWarmTick(d){const x=warmHere(d);warmPut(x,'done',!x.done,Date.now());if(x.done)restStart(+d.s,+d.i,true);save();render()},
+  trWarmPlan(d){undoable('Using the suggestion',()=>{const x=warmHere(d);for(const f of ['weight','reps'])if(x[f]!=null)warmPut(x,f,null,Date.now())})},
+  trRest(d){const v=ui.tr,b=blocks()[v.b],q=trSlot(b,v.c,v.d,+d.s),n=clamp(restOf(b,q)+ +d.n,REST_MIN,REST_MAX);
+    if(n===restPlan(q))delete b.rest[q.id];else b.rest[q.id]=n;
+    save();render();trRedraw()},
+  trRestPlan(d){const v=ui.tr,{id}=trSlot(blocks()[v.b],v.c,v.d,+d.s);undoable('Using program rest time',()=>delete blocks()[v.b].rest[id]);trRedraw()},
+  restAdd(d){if(!restAt())return;const now=Date.now(),ms=+d.n*1000;
+    if(rest.end>now)rest.end=Math.max(now,rest.end+ms);else if(ms>0)rest.end=now+ms;else return;
+    rest.rang=rest.end<=now;noWake=false;restKeep();restPaint()},
+  restSkip(){rest=null;restKeep();restPaint()},
+  restGo(){const at=restAt();if(!at)return;const next=restNext(at);if(next.s===undefined)return;
+    closeSheet();ui.tab='train';ui.sp=null;ui.tr={b:rest.b,c:rest.c,d:rest.d};if(ui.focus)ui.focus.s=next.s;
+    if(next.s!==undefined)trPin(next.s);render();
+    const to=next.warm?$('#wu-'+next.s):next.i===undefined?$('#ex-'+next.s):$('#w-'+next.s+'-'+next.i);
+    if(to)to.scrollIntoView({block:'center'})},
+  trWarmN(d){const v=ui.tr,b=blocks()[v.b],q=trSlot(b,v.c,v.d,+d.s),w=trWarm(b,q,trLook(b,q));
+    b.warmCounts[trKey(v.c,v.d,q.s)]=clamp(w.n+ +d.n,w.min,w.max);save();render()},
+  trGeneral(d,el){const v=ui.tr,k=trKey(v.b,v.c,v.d);ui.warm={...ui.warm,[k]:el.getAttribute('aria-expanded')!=='true'};render()},
+  trGeneralTick(d){const v=ui.tr,b=blocks()[v.b],k=trKey(v.c,v.d),a=b.generalTicks[k]||(b.generalTicks[k]=[]),i=+d.i;
+    while(a.length<i)a.push(false);
+    a[i]=!a[i];save();render()},
+  trAdd(d){const v=ui.tr,b=blocks()[v.b],q=trSlot(b,v.c,v.d,+d.s),k=trKey(v.c,v.d,q.s),last=q.logs[q.rows-1];
+    if(b.cutFor[k]===q.id){if(b.cuts[k]>1)b.cuts[k]--;else{delete b.cuts[k];delete b.cutFor[k]}} // a planned set that was removed comes back first
+    const x=trSet(q.s,q.rows);x.weight=last?last.weight:null;byHand(x);closeSheet();trPin(q.s);save();render()},
+  trRemove(d){const v=ui.tr,s=+d.s,q=trSlot(blocks()[v.b],v.c,v.d,s);if(q.rows<=1)return;
+    closeSheet();trPin(s);undoable('Set removed',()=>{const b=blocks()[v.b],k=trKey(v.c,v.d,s);
+      b.sets=b.sets.filter(x=>!(x.cycle===v.c&&x.day===v.d&&x.slot===s&&x.exercise===q.id&&x.set>=q.rows-1));
+      if(q.rows<=q.need){b.cuts[k]=q.slot.sets-q.rows+1;b.cutFor[k]=q.id}})},
+  trSwap(d){ctx.swap={s:+d.s};trSwapSheet()},
+  trSwapAll(){ctx.swap.all=true;trSwapSheet()},
+  trSwapTo(d){closeSheet();trPin(ctx.swap.s);trReplace(ctx.swap.s,d.id)},
+  trOriginal(d){const v=ui.tr;closeSheet();trPin(+d.s);trReplace(+d.s,trDay(blocks()[v.b],v.c,v.d).slots[+d.s].exercise)},
+  trMove(d){const v=ui.tr,b=blocks()[v.b],k=trKey(v.c,v.d),units=trUnits(b,v.c,v.d),i=units.findIndex(x=>x.includes(+d.s)),j=i+ +d.n;
+    if(i<0||!units[j])return;
+    [units[i],units[j]]=[units[j],units[i]];
+    const next=units.flat(),usual=trUnits(b,v.c,v.d,[]).flat();
+    trPin(+d.s);undoable('Order changed',()=>{if(next.join()===usual.join())delete b.order[k];else b.order[k]=next});
+    trRedraw()},
+  trOrderReset(){const v=ui.tr;closeSheet();undoable('Order changed',()=>delete blocks()[v.b].order[trKey(v.c,v.d)])},
+  trSkip(d){const v=ui.tr;closeSheet();ui.ex=ui.set=null;undoable('Exercise skipped',()=>{const b=blocks()[v.b],k=trKey(v.c,v.d,d.s);b.skips[k]=true;if(b.skipFrom)delete b.skipFrom[k]})},
+  trBack(d){const v=ui.tr,b=blocks()[v.b],k=trKey(v.c,v.d,d.s);delete b.skips[k];if(b.skipFrom)delete b.skipFrom[k];closeSheet();trPin(+d.s);save();render()},
+});

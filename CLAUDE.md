@@ -10,37 +10,41 @@ Read `docs/ARCHITECTURE.md` first: the parts, where data lives, publishing and f
 
 - Training data and the backup file: `docs/training-data.md`. Phone and watch: `docs/watch-sync.md`. The look: `docs/look.md`.
 
-## `index.html`
+## The page: `index.html` and `page/`
 
-It is very large. Search it; do not read it whole. CSS comes first, its colour and size tokens at the top (`docs/look.md`). Each part of the script starts with `/* ---------- name ---------- */`:
+`index.html` holds the policy, the tab bar and the version, and loads the files of `page/`. They are plain scripts and styles that share one set of names, with no build step. Search them; do not read them whole. Each part of a script starts with `/* ---------- name ---------- */`.
 
-| Name | Holds |
+| File, in the order they load | Holds |
 | --- | --- |
-| helpers | constants, dates, numbers |
-| state | `seed` (what a fresh install starts with; `docs/ARCHITECTURE.md` names what is added later), `load`, `save`, unreadable data, midnight |
-| domain | day totals, targets, burn, Apple Health, pasted lines, snapshots, file checks, programs, replace and undo |
-| the backup file, the daily copy in iCloud Drive | what their names say |
-| old data | old backups; also what fits today, recipes, goal weight, week summary |
-| the watch | adding the watch's entries, making the pack |
-| views | `render`, Foods |
-| progress, training progress, today | those screens |
-| train, targets, warm-ups, rest | the training rules |
-| the Train screen | Train, and also Settings (`vSettings`) |
-| sheets | editors and pickers, `usdaSearch` |
-| actions | what each tap does (`A`) |
+| `page/style.css` | colour and size tokens (`docs/look.md`), the parts all screens share, Foods |
+| `page/train.css` | Train, focus mode, the rest timer |
+| `page/today.css` | Today, the pages opened from it, ATP opened, the week view |
+| `page/style-last.css` | sheets, messages, Progress, the biology look, wide screens. Its rules go over the ones before |
+| `page/data.js` | constants, dates, `seed`, `load`, `save`, day totals, targets, burn, Apple Health, the watch's entries and the pack |
+| `page/foods.js` | Foods, the plus sheet, food editors and pickers, `usdaSearch`, pasted lines, recipes, weight |
+| `page/train.js` | training targets, warm-ups, rest, the Train screen and its sheets |
+| `page/today.js` | Today, its drawings, ATP opened, the week view |
+| `page/readings.js` | the pages opened from Today: a health reading, Load, a workout, Sleep |
+| `page/progress.js` | Progress, its charts, the week, goal weight, training progress |
+| `page/settings.js` | Settings, goals and targets, snapshots, the backup file, the iCloud copy, programs, old data, replace |
+| `page/app.js` | `render`, and the buttons, notices, charts and sheets all screens share; then the start |
+
+- What a tap does (`A`) is in the file of its screen, under "actions". A name is used in one file only.
+- A script may use names from any file once the app runs. While it loads, only from the files before it.
+- Keep a file under 1,500 lines. A test checks it.
 
 ## Rules for a change
 
 - A new food or training rule goes in the page, never in Swift. The watch is sent the answer in the pack (`makePack`). The body scores are an exception: they are in `apple/FuelCore` (`docs/body.md`). So are three rules the watch applies itself: which daily target applies, the order of sets in a superset, and when a rest starts. A change to one of those must be made in the page and in FuelCore (`docs/ARCHITECTURE.md`).
 - Do not number or rename the cache in `sw.js`. `.github/workflows/site.sh` puts the commit in `'fuel-local'` at publish, and publishing stops if that line differs.
-- A new file the page needs goes in `SHELL` in `sw.js`, and in `FILES` in `site.sh` unless it is in `fonts/`. For the iPhone app, add it in `apple/project.yml` and `apple/Phone/PageFiles.swift` too.
+- A new file the page needs goes in `SHELL` in `sw.js`. A script or style goes in `page/` and is loaded by `index.html`; the site and the iPhone app take that folder and `fonts/` whole. A file anywhere else also goes in `FILES` in `site.sh`, `apple/project.yml` and `apple/Phone/PageFiles.swift`.
 - The repo is public. Every example, test and picture uses made-up data, never a real program, log or health reading.
 
 ## Commands
 
 - Test: `node --test test/app.test.mjs test/site.test.mjs` (Node 24, as in CI; nothing to install). CI runs it on pull requests, unless only text no test reads changed, on every push to main, and nightly.
 - A push to main runs this test and the browser test. If both pass, it publishes the site (`.github/workflows/publish.yml`).
-- Browser test: `cd test/browser && npm ci && npx playwright install webkit && npm test`. Opens the app in WebKit on made-up data; CI runs it on pull requests, unless only text it does not read changed, on every push to main, and nightly. The app itself stays one `index.html` with no build step.
+- Browser test: `cd test/browser && npm ci && npx playwright install webkit && npm test`. Opens the app in WebKit on made-up data; CI runs it on pull requests, unless only text it does not read changed, on every push to main, and nightly. The app itself has no build step.
 
 ## iPhone and Watch apps (`apple/`)
 

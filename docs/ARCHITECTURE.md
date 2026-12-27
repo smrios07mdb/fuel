@@ -4,8 +4,8 @@ mTOR is Sergio's app for food, weight, training and recovery. It has no account 
 
 It runs three ways:
 
-- **Web page:** `index.html`, served by GitHub Pages. No build step.
-- **iPhone app:** the same `index.html` in a web view. Swift adds files, Apple Health, iCloud Drive, widgets and the watch link. Today (Sleep, ATP and Load) is only here.
+- **Web page:** `index.html` with the scripts and styles of `page/`, served by GitHub Pages. No build step.
+- **iPhone app:** the same page in a web view. Swift adds files, Apple Health, iCloud Drive, widgets and the watch link. Today (Sleep, ATP and Load) is only here.
 - **Watch app:** Swift. It logs food, weight and sets, also with the phone away. It shows the scores and has watch face parts.
 
 The web page and the iPhone app do not sync. A backup file moves data between them. Shared Swift is in `apple/FuelCore`.
@@ -16,7 +16,7 @@ The web page and the iPhone app do not sync. A backup file moves data between th
    USDA food search
           ^  search words out, foods back
           |
-   index.html: screens, food and training rules
+   the page: screens, food and training rules
      in Safari: from GitHub Pages, data in browser storage
      in the iPhone app: reaches Swift through apple/Phone/bridge.js
           |
@@ -68,7 +68,7 @@ The body scores are another exception. Swift works out Sleep, ATP and Load from 
 | Part | How it goes out | How to go back |
 | --- | --- | --- |
 | Web | merge to main, tests pass, `publish.yml` | GitHub Actions, "Way back", tag `before-version-N` |
-| Apps by TestFlight | merge that changes `apple/`, `index.html` or `fonts/`, or a last build 45 days old (`testflight-fresh.yml`), `testflight.yml` | TestFlight, "Previous Builds" |
+| Apps by TestFlight | merge that changes `apple/`, `index.html`, `page/` or `fonts/`, or a last build 45 days old (`testflight-fresh.yml`), `testflight.yml` | TestFlight, "Previous Builds" |
 | Apps from the Mac | `bash apple/install.sh` | check out an earlier commit, run it again |
 
 Back up first: older code may not read newer data. `README.md` has the steps.
@@ -103,7 +103,7 @@ weights: {date: kg}
 targets: {kcal, p, c, f, mode, pp, pc, pf, goal, goalKg, trainOn?, trainKcal?}
 ```
 
-A logged entry has its own numbers, for the grams eaten. Editing a food changes past entries only if Sergio chooses that. `seed` in `index.html` is only what a fresh install starts with. Added later:
+A logged entry has its own numbers, for the grams eaten. Editing a food changes past entries only if Sergio chooses that. `seed` in `page/data.js` is only what a fresh install starts with. Added later:
 
 - `training`: every program and logged set. [Training data](training-data.md) describes it, and the backup file.
 - `healthRead`: when Apple Health was last read.

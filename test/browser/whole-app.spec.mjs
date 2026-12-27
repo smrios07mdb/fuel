@@ -245,7 +245,7 @@ test('the whole move: every day and set comes in, is added to, and reaches an em
 /* ---------- with no network ---------- */
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.woff2': 'font/woff2', '.txt': 'text/plain' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.woff2': 'font/woff2', '.txt': 'text/plain' };
 
 // The app keeps itself for offline use only over https, so it is served that way, with a certificate made for this run.
 async function serve() {

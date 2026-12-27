@@ -3,6 +3,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { onePage, onePageAt } from '../one-page.mjs';
 import { test, expect, setUpPhone, tab, savedFoods } from './phone.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
@@ -11,14 +12,14 @@ const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8'
 const has = commit => { try { git('cat-file', '-e', `${commit}:index.html`); return true; } catch { return false; } };
 function pageAt(commit) { // GitHub's test machine starts with the newest commit alone, so an older one is fetched
   if (!has(commit)) git('fetch', '--quiet', '--no-tags', ...(git('rev-parse', '--is-shallow-repository') === 'true' ? ['--depth=1'] : []), 'origin', commit);
-  return git('show', `${commit}:index.html`) + '\n';
+  return onePage(git('show', `${commit}:index.html`) + '\n', file => git('show', `${commit}:${file}`) + '\n');
 }
 const OLD = {
   'the site of Oct 29, 2026': () => pageAt('f593d5e1295930e6c9dac69d380f72f185097dde'),
   'the site of Dec 22, 2026': () => pageAt('daf199c1b02dca6eb17e5a7cda44637989fd7720'),
   'the site as it is now': () => pageAt(git('ls-remote', 'origin', 'refs/heads/gh-pages').split('\t')[0]),
 };
-const THIS = readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
+const THIS = onePageAt(ROOT + 'index.html');
 const stamped = version => execFileSync('bash', ['.github/workflows/site.sh', 'stamp', version, '2030-01-15T15:12:00Z'], { cwd: ROOT, input: THIS, encoding: 'utf8' });
 const PROGRAM = readFileSync(new URL('made-up-program.json', import.meta.url), 'utf8');
 

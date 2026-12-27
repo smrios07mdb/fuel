@@ -1,0 +1,247 @@
+/* Today, the pages opened from it, ATP opened and the week view. */
+/* Today (docs/today-health.md) and, one tap from it, Ready opened and the week view (docs/body.md) */
+.readytop svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.readytop{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.heroblock.readyhero{padding:16px}
+.heroblock .micro{color:var(--white)}
+.readyhero{display:flex;align-items:center;gap:18px}
+.readyhero p{margin:8px 0 0;font-weight:500;line-height:1.35}
+/* the gear, with the count of things to check */
+.btn.gear{position:relative}
+.gear svg,.foodtop .btn.gear svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.badge{position:absolute;top:-8px;right:-8px;min-width:22px;height:22px;padding:0 4px;display:flex;align-items:center;justify-content:center;background:var(--sun);border:var(--line);border-radius:var(--r-pill);font-size:var(--f-note);font-weight:700;line-height:1}
+/* the cell: a violet card with an uneven wall and a dotted membrane just inside it */
+.cell{position:relative;background:var(--violet);color:var(--white);border:var(--line);border-radius:34px 28px 36px 30px/30px 36px 28px 34px;box-shadow:var(--shadow-card);padding:22px 20px}
+.cell::before{content:'';position:absolute;inset:6px;border:2.5px dotted var(--white);border-radius:28px 23px 30px 25px/25px 30px 23px 28px;opacity:.6;pointer-events:none}
+/* 6 px into the cell's padding on each side: room for the hands of a flexing Tor */
+.cdials{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0 -6px;text-align:center}
+.ccol{display:flex;flex-direction:column;align-items:center;min-width:0;white-space:nowrap;line-height:1.35}
+.ccol b{display:flex;align-items:center;gap:4px;margin-bottom:2px}
+.ccol>span{width:100%}
+/* the bars under Sleep and Load: 8 clear of the next column, and the mark stands out of the track */
+.dbar{display:block;position:relative;width:min(92px,calc(100% - 8px));height:10px;margin:8px auto 5px;border:2px solid var(--white);border-radius:var(--r-pill)}
+.dbar i{position:absolute;top:0;bottom:0;border-radius:inherit}
+.dbar .got{left:0;background:var(--pink)}
+.dbar .goal{background:var(--lime);border-radius:0}
+.dbar .sofar{top:-6px;bottom:-6px;width:4px;margin-left:-2px;background:var(--white);outline:2px solid var(--ink);border-radius:2px}
+.sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} /* only VoiceOver reads it */
+/* 320 wide: an aim with decimals is longer than its column, so it takes a second line */
+@media (max-width:359px){.ccol>span{white-space:normal;text-wrap:balance}}
+.reads .cell .msg{position:relative;display:block;min-height:0;margin:18px 0 0;font-size:var(--f-sheet);line-height:1.15;text-wrap:balance}
+.tor{flex:none;width:60px;height:56px}
+/* Sleep, Tor and Load: 96 wide, on one line, in a row 104 high. A narrow phone gives them less, so that they stay
+   apart. Tor's arms reach out of its box. Tor is 124 wide on ATP opened */
+.cdraw{display:flex;align-items:center;justify-content:center;width:100%;height:104px}
+.cdraw>svg{width:min(96px,calc(100% - 12px));height:auto;overflow:visible}
+.bit{display:block;aspect-ratio:1}
+.tor.atp{height:auto;overflow:visible}
+.readyhero>.tor.atp{width:124px}
+.csub{position:relative;margin:8px 0 0}
+.cell .btn{margin-top:16px}
+.cell .btn.full{min-height:52px}
+.reads .card>.row.todo:not(:first-child){border-top:var(--dash)}
+.val{flex:none;text-align:right;white-space:nowrap}
+.val b{font-family:var(--display);font-weight:800;letter-spacing:-.02em;font-size:var(--f-title);font-variant-numeric:tabular-nums}
+.hhead{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.textbtn{min-height:var(--tap);min-width:var(--tap);font-weight:700;text-align:right;text-decoration:underline;text-underline-offset:3px}
+.cells{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.mc{display:flex;flex-direction:column;gap:8px;min-width:0;padding:12px;background:var(--card);border:var(--line);border-radius:var(--r-card);box-shadow:var(--shadow-btn)}
+.mc .t{display:flex;align-items:center;gap:8px;min-height:var(--tap);font-weight:700;line-height:1.2;overflow-wrap:anywhere}
+.mc p{margin:0}
+.mc p b{font-family:var(--display);font-weight:800;letter-spacing:-.02em;font-size:var(--f-sheet);line-height:1.05;font-variant-numeric:tabular-nums}
+.reads .mc .chip,.rnow .chip,.livecard .chip{display:inline-flex;align-items:center;gap:4px;min-height:26px;padding:0 6px;white-space:normal;line-height:1.2} /* 680 below usual fits one line at 390 */
+.mc .chip svg,.rnow .chip svg,.livecard .chip svg{flex:none;width:12px;height:10px;fill:var(--ink);stroke:var(--ink);stroke-width:1.5;stroke-linejoin:round}
+/* a small arrow: this opens a page (docs/today-pages.md). The whole tile, row, column or notice is the button */
+svg.go{flex:none;width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}
+.mc{position:relative;text-align:left}
+.mc .go{position:absolute;top:14px;right:10px}
+/* the name keeps clear of the arrow on its first line only, so a long second word still has the whole width */
+.mc .t>span:last-child::before{content:'';float:right;width:12px;height:1em}
+/* under 390 wide that first word needs more: the tile's sides and its icon's gap close up */
+@media (max-width:389px){.mc{padding-left:10px;padding-right:10px}.mc .t{gap:6px}.mc .t>span:last-child::before{width:10px}.mc .go{right:6px}}
+button.alert{width:100%;text-align:left}
+.tgrid .alert svg.chev{flex:none;width:18px;height:18px;margin-left:auto} /* at the right end, also where the words stop short of it */
+/* under a finger it sinks into its shadow. A row is a part of its card, so only its ground changes */
+.mc:active,button.alert:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--ink)}
+.mc:active{background:var(--press)}
+.tgrid button.row:active{background:var(--press);box-shadow:-10px 0 0 var(--press),10px 0 0 var(--press)}
+button.ccol:active{transform:translate(3px,3px)}
+/* the head of a page opened from Today, and its number */
+.pagetop h1{font-size:var(--f-sheet);line-height:1.08;overflow-wrap:anywhere}
+.pagetop>div{min-width:0}
+.pnum{display:flex;align-items:center;gap:12px}
+.pnum p{margin:0;min-width:0}
+.pnum b{font-family:var(--display);font-weight:800;letter-spacing:-.02em;font-size:var(--f-big);line-height:1.05;font-variant-numeric:tabular-nums}
+.pnum .u{font-size:var(--f-note);font-weight:500}
+/* a health reading's page: the number, the usual, how it moved, what to do */
+.rnow p{margin:8px 0 0;line-height:1.4}
+.rnow .pnum p{margin:0}
+.rnow .rsum+.rsum,.rnow .rsum:first-of-type{margin-top:0}
+.rnow .rsums{margin-top:12px}
+.rline{margin:8px 0 0;line-height:1.4}
+.rsum{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:2px solid var(--violet-tint);line-height:1.35}
+.rsum b{text-align:right}
+.wbar~.rsum b{white-space:nowrap}
+.rsum:last-child{padding-bottom:0}
+.bcard h2+.rsum{margin-top:10px}
+.bcard .seg{margin-top:10px}
+.bcard .legend{margin-top:8px}
+.bcard .legend+.rbar{margin-top:6px}
+.bcard .row{margin-top:12px;padding:8px 0 0;min-height:52px}
+.bcard .row svg.chev{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.legend i.uline{width:18px;height:2px;border:0;background:var(--muted)}
+.legend i.band{background:var(--pink-tint)}
+.legend i.dashed{border-style:dashed}
+.legend i.steady{background:var(--pink-tint)}
+/* a workout's page: minutes by effort as one bar and its rows, and heart rate with steady and hard as bands */
+.wbar{display:flex;height:22px;margin:10px 0;border:var(--line);border-radius:var(--r-pill);background:var(--card);overflow:hidden}
+.wbar i{display:block;border-right:var(--line)}
+.wbar i:last-child{border-right:0}
+.sw.easy,.wbar .easy{background:var(--card)}
+.sw.steady,.wbar .steady{background:var(--pink-tint)}
+.sw.hard,.wbar .hard{background:var(--pink)}
+.sw.gap,.wbar .gap{background:var(--locked);border-style:dashed}
+.hrchart rect.steady{fill:var(--pink-tint);stroke:none}
+.hrchart rect.hard{fill:var(--pink);stroke:none}
+.hrchart circle{fill:var(--ink)}
+/* its chart: a line for a reading of a night, bars for steps and burn */
+.rchart{margin-top:12px}
+.rchart svg{overflow:visible}
+.rchart text{font-size:var(--f-text)}
+.rchart text.b{fill:var(--ink);font-weight:700}
+.rchart text.v{fill:var(--ink)}
+.rchart text.o{paint-order:stroke;stroke:var(--card);stroke-width:5px;stroke-linejoin:round}
+.rchart .band{fill:var(--pink-tint);stroke:none}
+.rchart .usual{stroke:var(--muted);stroke-width:1.5}
+.rchart polyline{fill:none;stroke:var(--ink);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+.rchart circle.dot{fill:var(--pink);stroke:var(--ink);stroke-width:2}
+.rchart rect.bar{fill:var(--pink);stroke:var(--ink);stroke-width:2}
+.rchart rect.sofar{stroke-dasharray:5 4}
+.rchart .area{fill:var(--pink-tint);stroke:none}
+.rchart polyline.usual{stroke:var(--muted);stroke-width:1.5}
+.rchart text.m{fill:var(--muted)}
+.rchart rect.over,.legend i.over{fill:var(--coral);background:var(--coral)}
+/* the Load page: the heart and the aim on the violet cell, the day by the hour, and each workout's share */
+.loadhero{display:flex;align-items:center;gap:18px;margin-bottom:16px}
+.loadhero>.bit{flex:none;width:112px;height:112px;overflow:visible}
+.loadhero>div{position:relative;min-width:0}
+.loadhero p{margin:8px 0 0;font-weight:500;line-height:1.35}
+.loadhero p b{font-weight:700}
+.loadhero p:first-child{margin-top:0}
+.daycurve rect.aim{fill:var(--lime);stroke:none;opacity:.55}
+.legend i.aimkey{background:var(--lime)}
+.daycurve path.area{fill:var(--pink-tint)}
+.daycurve polyline.usual{stroke:var(--muted);stroke-width:1.5}
+.stage{display:flex;height:22px;margin-top:12px;background:var(--card);border:var(--line);border-radius:10px;overflow:hidden}
+.stage i{display:block;flex:none;border-right:var(--line)}
+.stage i.lime,.sw.lime{background:var(--lime)}
+.stage i.pink,.sw.pink{background:var(--pink)}
+.stage i.violet-tint,.sw.violet-tint{background:var(--violet-tint)}
+.stage i.pink-tint,.sw.pink-tint{background:var(--pink-tint)}
+.sw{display:inline-block;width:18px;height:12px;margin-right:8px;border:var(--line);border-radius:4px}
+.shares,.rrows{margin:12px 0 10px}
+.bcard{position:relative;margin-bottom:16px;padding:16px}
+/* the Sleep page: the bean and the night, the points, the stages */
+/* a row that opens in place (`foldRow`) */
+.openrow{padding-top:0;padding-bottom:0}
+.openrow summary{display:flex;align-items:center;justify-content:space-between;gap:12px;list-style:none}
+.openrow summary::-webkit-details-marker{display:none}
+.openrow .chev{flex:none;width:16px;height:16px;transition:transform .15s}
+.openrow[open] .chev{transform:rotate(90deg)}
+.openrow[open]{padding-bottom:16px}
+.openrow p{margin:0 0 10px;line-height:1.4}
+.openrow p:last-child{margin-bottom:0}
+.bcard h2+.rsum,.bcard h2+.seg{margin-top:10px}
+.sleephero{display:flex;align-items:center;gap:16px;margin-bottom:16px}
+.sleephero>.bit{flex:none;width:112px;overflow:visible}
+.sleephero>div{position:relative;min-width:0;line-height:1.4}
+.sleephero p{margin:6px 0 0}
+.spart{padding:12px 0 0;border-top:2px solid var(--violet-tint);line-height:1.35}
+.bcard h2+.spart{border-top:0;margin-top:10px}
+.sphead{display:flex;justify-content:space-between;gap:8px}
+.spart p{margin:4px 0 0;color:var(--muted);line-height:1.4}
+.spart+.spart{margin-top:12px}
+.pts{height:16px;margin-top:6px;border:var(--line);border-radius:8px;background:var(--card);overflow:hidden}
+.pts i{display:block;height:100%;background:var(--pink);border-right:var(--line)}
+.stage.night{height:26px;margin:10px 0}
+.stage.night i{flex:0 1 auto}
+.stage.night i:last-child{border-right:0}
+.brow{display:flex;align-items:center;gap:10px;min-height:var(--row);padding:8px 0;border-top:2px solid var(--violet-tint)}
+.micro+.brow{border-top:0}
+.mrow{padding:12px 0}
+.bcard h2+.mrow{border-top:0;margin-top:4px}
+.mrow .chip{flex:none;display:inline-flex;align-items:center;gap:4px;min-height:26px;padding:0 8px}
+.mrow .chip svg{flex:none;width:12px;height:10px;fill:var(--ink);stroke:var(--ink);stroke-width:1.5;stroke-linejoin:round}
+.brow .nm{flex:1;min-width:0;font-weight:700;line-height:1.2;overflow-wrap:anywhere}
+.brow .nm small{display:block;font-size:var(--f-text);font-weight:400;color:var(--muted);margin-top:2px;line-height:1.35}
+.bi{flex:none;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border:var(--line);border-radius:var(--r-field)}
+.bi svg{width:32px;height:32px}
+.bi.sm{width:40px;height:40px;border-radius:13px}
+.bi.sm svg{width:29px;height:29px}
+.bi .k{stroke:var(--ink);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pinkt{background:var(--pink-tint)}
+.aquat{background:var(--aqua-tint)}
+.vtint{background:var(--violet-tint)}
+.limeg{background:var(--lime)}
+.whiteg{background:var(--white)}
+.numedit{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:2px solid var(--violet-tint)}
+.note+.numedit{border-top:0}
+.numedit .nm{flex:1;min-width:0;font-weight:700}
+.numedit .tick:not(.on){border-style:dashed}
+.numedit .tick.on{background:var(--lime)}
+.legend{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-top:6px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:4px}
+.legend i{width:14px;height:10px;border:var(--line);background:var(--pink)}
+.tri{display:block;width:12px;height:8px;stroke:var(--ink);stroke-width:1.5;stroke-linejoin:round}
+.tri.full{fill:var(--ink)}
+.tri.open{fill:var(--card)}
+.why{display:block;width:100%;padding:12px 0;border-top:2px solid var(--violet-tint);text-align:left}
+.why svg.chev{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+button.why:active{background:var(--press);box-shadow:-10px 0 0 var(--press),10px 0 0 var(--press)}
+.legend+.why{border-top:0}
+.whyhead{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:500}
+.whyhead>span:last-child{display:flex;align-items:center;gap:8px;flex:none}
+.whyhead b{font-family:var(--display);font-weight:800;letter-spacing:-.02em;font-size:var(--f-title)}
+.rbar{position:relative;height:38px;margin-top:4px}
+.rbar .rtrack{position:absolute;left:0;right:0;top:11px;height:14px;border:var(--line);border-radius:var(--r-pill);background:var(--card);overflow:hidden}
+.rbar .rtrack i{position:absolute;top:0;bottom:0;background:var(--pink)}
+.rbar .mk{position:absolute;top:0}
+.rbar .mk.below{top:28px}
+.ends{display:flex;justify-content:space-between;gap:8px}
+.bcard h2{margin:6px 0 0;font-size:var(--f-title);line-height:1.2}
+.bcard .note{margin-top:8px}
+.loadbar{position:relative;height:18px;margin-top:10px;border:var(--line);border-radius:var(--r-pill);background:var(--card);overflow:hidden}
+.loadbar i{position:absolute;top:0;bottom:0;left:0}
+.loadbar .sofar{background:var(--pink);border-right:var(--line)}
+.loadbar .aim{border-left:var(--dash);border-right:var(--dash)}
+
+/* the week view: Ready as dots over Load as bars, then what helps and what hurts */
+.wkchart{margin-top:12px}
+.wkchart svg{overflow:visible}
+.wkchart text{fill:var(--muted)}
+.wkchart text.v{fill:var(--ink)}
+.wkchart text.b{fill:var(--ink);font-weight:500}
+.wkchart text.n{fill:var(--ink);font-family:var(--display);font-weight:800;font-size:var(--f-text)}
+.wkchart rect{fill:var(--pink)}
+.wkchart .lifted{fill:var(--ink)}
+.wkchart .dot{stroke:var(--ink);fill:var(--card)}
+.wkchart .dot.lime,.legend .lime{fill:var(--lime);background:var(--lime)}
+.wkchart .dot.sun,.legend .sun{fill:var(--sun);background:var(--sun)}
+.wkchart .dot.coral,.legend .coral{fill:var(--coral);background:var(--coral)}
+.legend i.sq{width:12px;height:12px}
+.legend i.round{width:12px;height:12px;border-radius:var(--r-pill)}
+.legend i.lifted{width:7px;height:7px;background:var(--ink)}
+.wkchart+.legend{margin-top:8px}
+
+/* ATP opened: the watch's live number with its parts, then the last 7 days with a Tor a day */
+.lnum{display:flex;align-items:center;gap:12px;margin:4px 0 0}
+.lnum b{font-family:var(--display);font-weight:800;letter-spacing:-.02em;font-size:var(--f-big);line-height:1.05;font-variant-numeric:tabular-nums}
+.lsub{margin:4px 0 8px;line-height:1.35;color:var(--muted)}
+.lmark{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:48px;padding:8px 0;border-top:2px solid var(--violet-tint);line-height:1.35}
+.lmark .chip{flex:none}
+.atpweek{margin-top:8px}
+.atpweek svg{overflow:visible}
+.chart.atpweek text{font-size:var(--f-text);fill:var(--muted)}
+.chart.atpweek text.n{fill:var(--ink);font-weight:700}
+.chart.atpweek text.b{fill:var(--ink);font-weight:700}
+.atpweek polyline{fill:none;stroke:var(--ink);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}

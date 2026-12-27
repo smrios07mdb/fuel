@@ -2,7 +2,7 @@
 
 How the iPhone app and the watch app trade data. The sync is built to these rules. When a rule changes, change this file first.
 
-Function names below are from `index.html` in December 2026. The page's part is under "the watch" there. The shared Swift part is in `apple/FuelCore/Sources/FuelCore`: `Entry`, `Pack`, `Wire`, `Inbox`, `WatchStore`, `Sync`, and `Training/` for the workout. The file store is `FileStore.swift`.
+Function names below are from the page in December 2026. The page's part is under "the watch" in `page/data.js`. The shared Swift part is in `apple/FuelCore/Sources/FuelCore`: `Entry`, `Pack`, `Wire`, `Inbox`, `WatchStore`, `Sync`, and `Training/` for the workout. The file store is `FileStore.swift`.
 
 ## Names that never change
 Changing any of these strands data that is already on the phone or watch. This is the only list of them, and `test/app.test.mjs` checks the code against it.
@@ -36,7 +36,7 @@ The name on screen is mTOR. These keep the old name on purpose.
 The pack and the entry carry `format` and `version`, like backups do, inside the JSON and beside it in the message, so a side can tell a newer message without opening it. An entry travels as `{format, version, entry: <JSON bytes>, id}`, a pack as `{format, version, pack: <zlib bytes>}`. The pack is compressed because two cycles of workouts are mostly repeated text, and the system limits the size of an application context. A side that sees a higher version keeps the message, changes nothing, and shows "Update mTOR on your iPhone" or "on your watch". The watch app can be a version behind the phone after an install, so this will happen.
 
 ## Pack
-`makePack` in `index.html` makes it and `Pack.swift` reads it. `test/app.test.mjs` writes one from made-up data to `apple/FuelCore/Tests/FuelCoreTests/Fixtures/pack.json`, and the Swift tests read that file, so the two cannot drift apart.
+`makePack` in `page/data.js` makes it and `Pack.swift` reads it. `test/app.test.mjs` writes one from made-up data to `apple/FuelCore/Tests/FuelCoreTests/Fixtures/pack.json`, and the Swift tests read that file, so the two cannot drift apart.
 
 - `at`, `day` (the phone's date), `unit`.
 - `targets: {rest, train}`, each `{kcal, p, c, f}`, with `training` and `mark` for `day`. Both targets travel, so the watch is right after midnight with the phone off.
