@@ -955,7 +955,8 @@ function packExercise(b,v,q){
    slot holds another. Each as the slot would be right after that swap, which drops its cuts and the
    ticks from before warmSets. What warmSets has is each exercise's own, so a choice shows its own */
 function packSwaps(b,v,q){
-  const after={...b,cuts:{},warmTicks:{},warmCounts:{}},original=q.slot.exercise;
+  const{[trKey(v.c,v.d,q.s)]:_,...cuts}=b.cuts; // only this slot's. The targets read the earlier ones
+  const after={...b,cuts,warmTicks:{},warmCounts:{}},original=q.slot.exercise;
   const choice=id=>{
     const {exercise,name,rest,step,cue,last,target,lastSets,rows,warmups}=packExercise(after,v,trSlot(after,v.c,v.d,q.s,id));
     return {exercise,name,rest,step,cue,last,target,lastSets,rows,warmups,...packNote(exercise)};
