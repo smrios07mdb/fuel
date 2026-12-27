@@ -154,6 +154,35 @@ test('the 7-day average of one weigh-in is that weigh-in, and of none is an empt
   sameAsSearching(app);
 });
 
+// A stored date is only checked for its shape, so one no calendar has can be there. 7 days before it rolls past it.
+const november = Array.from({ length: 30 }, (_, i) => `2026-11-${String(i + 1).padStart(2, '0')}`);
+const weighedOn = keys => {
+  const app = openApp();
+  setClock(app, '2026-12-20T12:00:00');
+  app.run(`S.weights = {}; ${JSON.stringify(keys)}.forEach((k, i) => { S.weights[k] = 80 + i / 10; })`);
+  return app;
+};
+const drawsWithARowFor = async (app, k) => {
+  await app.tap('tab', { t: 'progress' });
+  await app.tap('pgOpen', { p: 'weight' });
+  assert.ok(app.screen().includes(`data-a="weigh" data-k="${k}"`), `no row to correct ${k}`);
+};
+
+test('an impossible date as the last weigh-in still draws the Weight page, with its row to correct it', async () => {
+  for (const keys of [[...november, '2026-11-40'], ['0026-12-01']]) {
+    const app = weighedOn(keys), bad = keys.at(-1);
+    await drawsWithARowFor(app, bad);
+    sameAsSearching(app);
+  }
+});
+
+test('an impossible date in the middle leaves the averages of the days after it unchanged', async () => {
+  const december = Array.from({ length: 10 }, (_, i) => `2026-12-${String(i + 1).padStart(2, '0')}`);
+  const app = weighedOn([...november, '2026-11-35', '2026-11-40', ...december]);
+  sameAsSearching(app);
+  await drawsWithARowFor(app, '2026-12-10');
+});
+
 test('the Weight page works the average out once per draw, and afresh on the next one', async () => {
   const app = openApp();
   weighDays(app, 20, 'n => 190 - n * 0.1');

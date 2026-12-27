@@ -61,7 +61,13 @@ function weightSeries(m){
   const M=METRICS[m],ks=[...new Set(Object.keys(S.weights).concat(Object.keys(S.body)))].sort();const from=ui.range?addDays(today(),-ui.range+1):'0';
   const all=ks.map(k=>({k,v:M[1](k)})).filter(p=>p.v!=null);
   let start=0; // one window along the sorted days: the first reading of the 7 days that end on this one
-  all.forEach((p,i)=>{const before=addDays(p.k,-7);while(all[start].k<=before)start++;p.avg=mean(all.slice(start,i+1).map(o=>o.v))});
+  all.forEach((p,i)=>{
+    const before=addDays(p.k,-7);
+    // A stored date that no calendar has, such as Nov 40, rolls forward and would carry the window past good days: it
+    // searches on its own and leaves the window where it is
+    if(ymd(parseD(p.k))!==p.k){p.avg=mean(all.filter(o=>o.k<=p.k&&o.k>before).map(o=>o.v));return}
+    while(start<i&&all[start].k<=before)start++;
+    p.avg=mean(all.slice(start,i+1).map(o=>o.v))});
   const pts=all.filter(p=>p.k>=from);
   if(seriesDrawn)seriesDrawn[m]=pts;
   return pts;
