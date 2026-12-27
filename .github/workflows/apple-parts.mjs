@@ -45,6 +45,8 @@ const RULES = [
   [/^apple\/project\.yml$/, [...APP, 'phone', 'watch']],
   [/^test\/apple\/Phone\//, ['phone']],
   [/^test\/apple\/Watch\//, ['watch']],
+  // The openings get the version before with it.
+  [/^\.github\/workflows\/git-login\.sh$/, ['phone', 'watch']],
   // The rest of the openings.
   [/^test\/(apple\/|one-page\.mjs$)/, ['phone', 'watch']],
   // Nothing here reads anything else in the repo.

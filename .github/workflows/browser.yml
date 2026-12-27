@@ -43,3 +43,5 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps webkit
       - run: npx playwright test --shard=${{ matrix.half }}/${{ strategy.job-total }}
+        env:
+          GH_TOKEN: ${{ github.token }} # old-data.spec.mjs reads older pages from the repository
