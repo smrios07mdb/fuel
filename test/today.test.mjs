@@ -876,12 +876,12 @@ test('a watch workout saved only by Try again brings new scores then', async () 
   assert.deepEqual(saved, ['with the workout']);
 });
 
-// BodyReads.swift needs HealthKit and UIKit, so no test here can run it. This reads what it does with a wake for new
-// steps or sleep. ReadTurnsTests.swift runs what happens to a read already under way.
+// This reads what BodyRuns.swift does with a wake for new steps or sleep. BodyRunsTests.swift runs it, also on a locked
+// phone, and ReadTurnsTests.swift runs what happens to a read already under way.
 test('the iPhone app reads new steps and sleep also while it is in front', () => {
-  const woken = read('apple/Phone/Health/BodyReads.swift').match(/private func woken\([\s\S]*?\n    \}\n/)[0];
+  const woken = read('apple/FuelCore/Sources/FuelCore/BodyRuns.swift').match(/private func woken\([\s\S]*?\n    \}\n/)[0];
   assert.doesNotMatch(woken, /applicationState/, 'in front or behind, it reads');
-  assert.match(woken, /guard UIApplication\.shared\.isProtectedDataAvailable else \{[^}]*owed = true/, 'a locked phone owes the read');
+  assert.match(woken, /guard phone\.isUnlocked else \{[^}]*owed = true/, 'a locked phone owes the read');
   assert.match(woken, /update\(newReadings: true, done: done\)/);
 });
 
