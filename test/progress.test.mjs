@@ -677,6 +677,48 @@ test('with one workout of the latest program day, the lift line compares it with
   assert.equal(app.run('liftLine().says'), 'No same workout to compare');
 });
 
+// The made-up program's third cycle holds the loads: its lighter week. One lift, one workout a cycle, on the same day.
+const byCycle = (lbs, change) => {
+  const app = progressPhone(change);
+  lbs.forEach((lb, cycle) => liftedOn(app, `2030-01-${String(2 + cycle * 4).padStart(2, '0')}`, lb, { cycle }));
+  return app;
+};
+const liftLineOf = app => app.json('(l=>[l.says,l.pts])(liftLine())');
+const liftTitle = async app => { await app.tap('pgOpen', { p: 'lift', id: 'wobble-press' }); return chartLabel(app, 'liftchart').split('. ')[0]; };
+
+test('a planned lighter week is not counted as a loss of strength', async () => {
+  const app = byCycle([100, 105, 60]);
+  assert.deepEqual(liftLineOf(app), ['Up 5 lb', [100, 105]]);
+  assert.match(shown(await onProgressPage(app)), /Wobble press 105 lb Up 5 lb/);
+  assert.equal(await liftTitle(app), 'Wobble press is up 6 lb in 2 cycles');
+  assert.equal(app.run('charts.liftchart.length'), 3, 'the lighter week keeps its dot');
+});
+
+test('a real loss still shows, with or without a lighter week after it', async () => {
+  for (const lbs of [[105, 95], [105, 95, 60]]) {
+    const app = byCycle(lbs);
+    assert.deepEqual(liftLineOf(app), ['Down 10 lb', [105, 95]]);
+    assert.match(shown(await onProgressPage(app)), /Wobble press 95 lb Down 10 lb/);
+    assert.equal(await liftTitle(app), 'Wobble press is down 12 lb in 2 cycles');
+  }
+});
+
+test('with one workout outside the lighter week, the lift compares it with nothing', async () => {
+  const app = progressPhone();
+  liftedOn(app, '2030-01-08', 100);
+  liftedOn(app, '2030-01-14', 60, { cycle: 2 });
+  assert.equal(app.run('liftLine().says'), 'No same workout to compare');
+  await onProgressPage(app);
+  assert.equal(await liftTitle(app), 'Wobble press');
+});
+
+test('cycles that hold the loads are compared when there are no others', async () => {
+  const app = byCycle([100, 95], p => { p.cycles[0].hold = p.cycles[1].hold = true; });
+  assert.deepEqual(liftLineOf(app), ['Down 5 lb', [100, 95]]);
+  await onProgressPage(app);
+  assert.equal(await liftTitle(app), 'Wobble press is down 6 lb in 2 cycles');
+});
+
 test('the 7-day scale pace counts the days between the two sets of weigh-ins, and waits for 2 this week', () => {
   const app = openApp();
   // Mondays and Sundays, on an even made-up loss of 0.1 kg a day
