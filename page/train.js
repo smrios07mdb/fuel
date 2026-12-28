@@ -28,6 +28,8 @@ const fibHTML=f=>f.length?`<div class="fib${f.length>20?' many':''}" aria-hidden
    so ticking the last set or passing midnight does not move the screen */
 const trKey=(...a)=>a.join('|');
 const trDay=(b,c,d)=>b.program.plans[b.program.cycles[c].plan][d];
+/* a cycle that holds the loads, for one of its days. A day kept from an earlier program keeps its own mark (keptHold) */
+const trHolds=(b,c,d)=>{const x=b.program.cycles[c];return !!(x&&(b.program.plans[x.plan][d]?.keptHold??x.hold))};
 const trDays=b=>b.program.cycles.flatMap((x,c)=>b.program.plans[x.plan].map((_,d)=>({c,d})));
 const exIn=(b,k,slot)=>hasKey(b.swaps,k)&&hasKey(b.program.exercises,b.swaps[k])?b.swaps[k]:slot.exercise; // the exercise a slot holds: the swap, else the programmed one
 /* The pack asks for the sets of an exercise, and of a day, hundreds of times. While it is made (withSortedSets) each
@@ -65,14 +67,15 @@ const trDone=(b,c,d,list=trSlots(b,c,d))=>trSaved(b,c,d)||list.every(x=>x.skip||
 const trTicked=list=>list.reduce((n,x)=>n+x.done,0); // every set ticked, also in an exercise skipped partway
 const trOpen=(b,x)=>!trDone(b,x.c,x.d);
 const trOver=b=>!trDays(b).some(x=>trOpen(b,x)); // no day left to do
+/* when a day was last ticked, 0 when nothing says. The times cover the first sitting only */
+const trLastTick=(b,c,d,ticked)=>Math.max(0,...ticked.map(y=>y.at||0))||(b.times[trKey(c,d)]||{}).end||0;
 /* for loading the next block: the last day is done, or was trained. A set missed earlier does not keep the block going.
    A last day partly ticked in the last 4 hours is still being trained */
 function trFinished(b){
   const x=trDays(b).pop();
   if(!trOpen(b,x))return true;
-  const ticked=b.sets.filter(y=>y.done&&y.cycle===x.c&&y.day===x.d),t=b.times[trKey(x.c,x.d)];
-  const last=Math.max(0,...ticked.map(y=>y.at||0))||t&&t.end||0; // the times cover the first sitting only
-  return ticked.length>0&&Date.now()-last>SAME_WORKOUT;
+  const ticked=b.sets.filter(y=>y.done&&y.cycle===x.c&&y.day===x.d);
+  return ticked.length>0&&Date.now()-trLastTick(b,x.c,x.d,ticked)>SAME_WORKOUT;
 }
 function trStart(b){ // the workout in progress, or the first unfinished day after the furthest one trained
   const days=trDays(b),last=days.reduce((n,x,i)=>setsOn(b,x.c,x.d).some(y=>y.done&&y.cycle===x.c&&y.day===x.d)?i:n,0);
@@ -206,7 +209,7 @@ function trLast(b,c,d,q){
     const k=trKey(x.cycle,x.day,x.slot);(found[k]||(found[k]=[])).push(x);
   }
   const near=(x,y)=>y.cycle-x.cycle||(x.day!==d)-(y.day!==d)||x.day-y.day||(x.day===d&&x.slot!==q.s)-(y.day===d&&y.slot!==q.s)||x.slot-y.slot;
-  const all=Object.values(found),normal=all.filter(a=>!b.program.cycles[a[0].cycle].hold);
+  const all=Object.values(found),normal=all.filter(a=>!trHolds(b,a[0].cycle,a[0].day));
   const sorted=(normal.length?normal:all).sort((a,z)=>near(a[0],z[0])),best=sorted[0];
   if(!best){
     const h=b.program.history&&hasKey(b.program.history,q.id)?b.program.history[q.id]:null;
@@ -234,7 +237,7 @@ function trLastBlock(b,c,d,q){
     for(const x of setsOf(o,q.id))if(x.exercise===q.id&&x.set<99&&logged(x)){const k=trKey(x.cycle,x.day,x.slot);(found[k]||(found[k]=[])).push(x)}
     for(const logs of Object.values(found)){
       const date=logs.map(x=>trDate(o,x)).filter(Boolean).sort()[0];
-      if(date&&date<=on){const{cycle,day,slot}=logs[0];all.push({o,logs,date,cycle,day,slot,hold:!!(o.program.cycles[cycle]||{}).hold})}
+      if(date&&date<=on){const{cycle,day,slot}=logs[0];all.push({o,logs,date,cycle,day,slot,hold:trHolds(o,cycle,day)})}
     }
   }
   const normal=all.filter(x=>!x.hold),sorted=normal.length?normal:all;
@@ -259,9 +262,11 @@ const trSetText=(slot,i)=>(slot.setReps||[])[i]??slot.reps;
 /* the reps past the plan that earn a big step in set i, null when the plan names no number */
 const trPast=(slot,i)=>{const n=trSpan(trSetText(slot,i));return n&&n[1]+MORE_REPS};
 /* one logged session of the exercise in block b: the slot it was done in, and the planned sets that remained there. A
-   program loaded again may no longer have that slot: then q's own, with the rules of q's block (home) */
+   program loaded again may have put another exercise in that place: then the day's slot that has this one. With no such
+   slot, or none at that place any more: q's own, with the rules of q's block (home) */
 function trSession(b,q,logs,home=b){
-  const{cycle,day,slot:s}=logs[0],k=trKey(cycle,day,s),was=b.program.cycles[cycle]&&trDay(b,cycle,day),own=was&&was.slots[s],slot=own||q.slot;
+  const{cycle,day,slot:s}=logs[0],k=trKey(cycle,day,s),was=b.program.cycles[cycle]&&trDay(b,cycle,day),slots=was?was.slots:[];
+  const at=slots[s],own=at&&(exIn(b,k,at)===q.id?at:slots.find(x=>x.exercise===q.id)),slot=own||q.slot;
   return {b:own?b:home,slot,logs,need:Math.max(1,slot.sets-(b.cutFor[k]===q.id&&b.cuts[k]||0))};
 }
 /* a planned set done with fewer reps than planned. A set not logged, or with blank reps, is no miss */
@@ -279,7 +284,7 @@ function trAway(b,c,d,id){
 const trLighter=(unit,n,step)=>{const v=inStep(unit,n-Math.max(1,Math.floor(r2(n*LIGHTER/step)))*step);return v>0?v:n};
 const trStep=(b,q)=>hasKey(b.steps,q.id)?inUnit(b.program.unit,b.steps[q.id]):q.slot.step??null; // in the program's unit
 /* what to lift in cycle c: kind says why, fill holds the loads set by set, when there is one to put in. away: trAway */
-function trTarget(b,c,q,last,away){
+function trTarget(b,c,d,q,last,away){
   if(!last)return {kind:'first'};
   const unit=b.program.unit,rule=b.program.rules[q.slot.rule].kind,step=trStep(b,q),lo=q.slot.repsLow;
   const loads=last.sets.map(x=>x.load),reps=last.sets.map(x=>x.reps).filter(n=>n!=null),known=loads.filter(n=>n!=null);
@@ -293,7 +298,7 @@ function trTarget(b,c,q,last,away){
   const down=step||(b.program.warmup||{}).roundTo||(unit==='lb'?5:2.5);
   const low=last.short&&max!==null?loads.map(n=>trLighter(unit,n??max,down)):null;
   const lighter=low&&low.some((n,i)=>n<(loads[i]??max))?{kind:'lighter',fill:low,max}:null; // nothing to take off: not said to be lighter
-  if(b.program.cycles[c].hold)return lighter||{kind:'hold',fill,max};
+  if(trHolds(b,c,d))return lighter||{kind:'hold',fill,max};
   if(rule==='every-set'||rule==='fixed-reps'){
     if(max===null)return {kind:'blank'};
     if(lighter)return lighter;
@@ -322,7 +327,7 @@ function trTarget(b,c,q,last,away){
 /* the load a target puts in set i: a set past the last logged one takes the last one's */
 const trFill=(t,i)=>t.fill?t.fill[i]??t.fill[t.fill.length-1]:null;
 function trLook(b,q,v=ui.tr){
-  const last=trLast(b,v.c,v.d,q),t=trTarget(b,v.c,q,last,!!last&&trAway(b,v.c,v.d,q.id));
+  const last=trLast(b,v.c,v.d,q),t=trTarget(b,v.c,v.d,q,last,!!last&&trAway(b,v.c,v.d,q.id));
   if(!last)t.elsewhere=setsOf(b,q.id).some(x=>x.exercise===q.id&&logged(x)&&(x.cycle<v.c||x.cycle===v.c&&x.day!==v.d));
   return {last,t};
 }
@@ -841,7 +846,7 @@ function trDaySheet(){
     +row('Focus','data-a="focusOn"','One exercise fills the screen')
     +(nx?row('Go to next set',`data-a="trGo" data-s="${nx.s}" data-i="${trRow(nx)}"`,`${esc(nx.ex.name)}, set ${trRow(nx)+1} of ${nx.rows}`):'')
     +(p.guide?row('Program guide','data-a="trGuide"'):'')+'</div>'
-    +`<h3>Cycle and day</h3><div class="trcyc">${arrow(-1,'Previous cycle',true)}<div><b>Cycle ${v.c+1} of ${p.cycles.length}</b><p class="mu">${esc([cy.name,cy.phase,cy.hold?'Loads stay':''].filter(Boolean).join(' · '))}</p></div>${arrow(1,'Next cycle')}</div>`
+    +`<h3>Cycle and day</h3><div class="trcyc">${arrow(-1,'Previous cycle',true)}<div><b>Cycle ${v.c+1} of ${p.cycles.length}</b><p class="mu">${esc([cy.name,cy.phase,trHolds(b,v.c,v.d)?'Loads stay':''].filter(Boolean).join(' · '))}</p></div>${arrow(1,'Next cycle')}</div>`
     +(cy.note?`<p class="mu">${esc(cy.note)}</p>`:'')
     +`<div class="card trlist">${p.plans[cy.plan].map(dayRow).join('')}</div>`
     +(ids.length>1?`<div class="card trlist">${row('Training block',`data-a="trBlocks" aria-expanded="${!!ctx.blocks}"`,'',`<span class="mu">${esc(p.name)}</span>${NEXT}`)}${ctx.blocks?`<div role="radiogroup" aria-label="Training block">${ids.map(radio).join('')}</div>`:''}</div>`:'')
