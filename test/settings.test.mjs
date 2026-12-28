@@ -2287,6 +2287,11 @@ const use = async (app, block) => {
   await app.tap('useBlock', { id: block });
 };
 const days = app => app.run('S.targets.trainDays');
+// the open app reaches the Monday after the day it shows. The made-up burn goes on, so the goal stays
+const nextMonday = app => {
+  setClock(app, `${app.run('addDays(monday(today()),7)')}T12:00:00`);
+  app.run('for(let i=1;i<=7;i++)S.health[addDays(today(),-i)]={active:700,resting:2000};rollDay();render()');
+};
 // a person whose extra food comes from the rest days, on a block of n days
 async function onBlock(n, from = 'rest') {
   const app = trainingPerson('lose');
@@ -2301,14 +2306,18 @@ test('the training days follow the current program, so the week keeps its averag
   load(app, daysProgram(3));
   assert.equal(days(app), 5, 'the block in use is not done yet');
   await use(app, 'made-up-3');
+  assert.deepEqual([days(app), ...pack(app)], [5, 1986, 2286], 'this week keeps its targets');
+  assert.match(targetsScreen(app), /Your current program has 3 training days a week\. Your targets change to it on Monday, [A-Z][a-z]{2} \d+\./);
+  nextMonday(app);
   assert.deepEqual([days(app), ...pack(app), weekAverage(app, 3)], [3, 2071, 2371, 2200]);
   assert.equal(app.run('targetsOn(today()).kcal'), 2071);
   const shown = targetsScreen(app);
   assert.match(shown, /Your current program has 3 training days a week\. .*With 3 training days a week, your week averages 2,200 kcal\./);
+  assert.doesNotMatch(shown, /change to it on Monday/);
   assert.match(app.screen(), /id="tdn"[^>]*value="3"/);
-  await app.tap('undo');
-  assert.deepEqual([days(app), ...pack(app)], [5, 1986, 2286]);
-  load(app, daysProgram(4, 'made-up-5')); // the same block again, with a new program file
+  load(app, daysProgram(4, 'made-up-3')); // the same block again, with a new program file
+  assert.equal(days(app), 3);
+  nextMonday(app);
   assert.deepEqual([days(app), weekAverage(app, 4)], [4, 2200]);
 });
 
@@ -2317,6 +2326,8 @@ test('on top, the plan counts the days of the new program', async () => {
   assert.equal(planKg(app), -286);
   load(app, daysProgram(3));
   await use(app, 'made-up-3');
+  assert.deepEqual([days(app), planKg(app)], [5, -286]);
+  nextMonday(app);
   assert.deepEqual([days(app), planKg(app)], [3, -371]);
 });
 
@@ -2333,6 +2344,7 @@ test('a typed number of training days stays, until the field is cleared', async 
   assert.equal(app.run('S.targets.trainDaysOwn'), undefined);
   type(app, { train: 'days' }, '3'); // the program's own number: it goes on following
   await use(app, 'made-up-5');
+  nextMonday(app);
   assert.equal(days(app), 5);
 });
 
@@ -2348,9 +2360,12 @@ test('program days that do not fit leave the field empty, not on the old number'
   const app = await onBlock(3);
   load(app, daysProgram(7));
   await use(app, 'made-up-7'); // no rest day to take it from
+  nextMonday(app);
   assert.deepEqual([days(app), ...pack(app)], [undefined, 2200, 2500]);
   assert.match(targetsScreen(app), /Your current program has 7 training days a week\. .*Enter your training days a week\./);
   await use(app, 'made-up-3');
+  assert.equal(days(app), undefined, 'not before Monday');
+  nextMonday(app);
   assert.equal(days(app), 3);
 
   const low = trainingPerson('custom', 'S.targets.kcal=1500;S.targets.trainKcal=2500');
@@ -2359,6 +2374,7 @@ test('program days that do not fit leave the field empty, not on the old number'
   assert.equal(days(low), 3);
   load(low, daysProgram(6));
   await use(low, 'made-up-6'); // rest days would get under 800 kcal
+  nextMonday(low);
   assert.deepEqual([days(low), ...pack(low)], [undefined, 1500, 2500]);
 });
 
@@ -2382,6 +2398,7 @@ test('training calories typed into an empty days field stay the training day num
   await choose(app, 'rest');
   load(app, daysProgram(6));
   await use(app, 'made-up-6');
+  nextMonday(app);
   assert.deepEqual([days(app), ...pack(app)], [undefined, 1500, 2500]);
   type(app, { train: 'kcal' }, '1900'); // with 6 days, the rest day would get under 800 kcal
   assert.deepEqual([days(app), ...pack(app)], [undefined, 1500, 2500]);
@@ -2408,3 +2425,180 @@ test('the check before old data is brought in names the training days that will 
   assert.equal(own, 3);
   assert.match(ownWarning, /Training days a week: 5 now, 3 after\./);
 });
+
+// ---------- a new number of training days waits for Monday ----------
+// a made-up block of one week for each number, with that many training days
+function weeksProgram(counts, block = `made-up-${counts.join('-')}`) {
+  const p = daysProgram(1, block), day = p.plans.usual[0];
+  p.plans = Object.fromEntries(counts.map((n, i) => [`week${i}`, Array.from({ length: n }, (_, d) => ({ ...day, name: `Day ${d + 1}` }))]));
+  p.cycles = counts.map((_, i) => ({ plan: `week${i}` }));
+  return p;
+}
+// the open app at 6 PM on a day. The made-up burn goes on, so the goal stays at 2,200 kcal
+function on(app, day) {
+  setClock(app, `${day}T18:00:00`);
+  app.run('for(let i=1;i<=7;i++)S.health[addDays(today(),-i)]={active:700,resting:2000};rollDay();render()');
+}
+// ticks every set of one day of a program, today
+const trainDay = (app, block, c, d) => app.run(`{const b=S.training.blocks['${block}'];
+  for(const q of trSlots(b,${c},${d}))for(let i=0;i<q.need;i++)b.sets.push({block:'${block}',cycle:${c},day:${d},slot:q.s,set:i,exercise:q.id,name:q.ex.name,weight:20,reps:9,done:true,date:today(),at:Date.now()});
+  save();render()}`);
+// a person on Monday, January 7, 2030, whose extra food comes from the rest days
+async function onMonday(program) {
+  const app = trainingPerson('lose');
+  on(app, '2030-01-07');
+  load(app, program);
+  await choose(app, 'rest');
+  return app;
+}
+// the calorie targets of this week, Monday to Sunday, on average
+const weekAims = app => Math.round(app.run('mean([0,1,2,3,4,5,6].map(i=>targetsOn(addDays(monday(today()),i)).kcal))'));
+// today's target where it is read: Foods, Day by day, the copied week summary and the watch's pack
+function seen(app) {
+  const aim = app.run('targetsOn(today()).kcal'), shownAs = aim.toLocaleString('en-US');
+  app.run("ui.tab='foods';ui.fv='today';ui.date=today();ui.meal=null;render()");
+  assert.ok(words(app.screen()).includes(shownAs), `Foods: ${shownAs}`);
+  app.run("ui.tab='progress';ui.pg='week';ui.week=monday(today());render()");
+  assert.ok(app.screen().includes(`of ${shownAs} kcal`), `Day by day: ${shownAs}`);
+  const [, rest, train] = app.run('weekText(monday(today()))').match(/target ([\d,]+) kcal.*training days ([\d,]+) kcal/);
+  assert.deepEqual([rest, train], pack(app).map(n => n.toLocaleString('en-US')), 'the summary and the watch agree');
+  assert.ok([rest, train].includes(shownAs), `summary: ${shownAs}`);
+  app.run('ui.pg=null');
+  return aim;
+}
+
+test('finishing the week’s last workout keeps its targets, from 3 days to 2 and from 2 to 4', async () => {
+  for (const [from, to, before, after] of [[3, 2, [2071, 2371], [2114, 2414]], [2, 4, [2114, 2414], [2029, 2329]]]) {
+    const block = `made-up-${from}-${to}`, app = await onMonday(weeksProgram([from, to]));
+    assert.deepEqual([days(app), ...pack(app)], [from, ...before]);
+    const trained = ['2030-01-07', '2030-01-09', '2030-01-11'].slice(0, from);
+    trained.forEach((day, d) => {
+      on(app, day);
+      trainDay(app, block, 0, d);
+      assert.deepEqual([days(app), ...pack(app), seen(app)], [from, ...before, before[1]], day);
+    });
+    assert.equal(app.run(`trStart(S.training.blocks['${block}']).c`), 1, 'the next workout is in the next cycle');
+    on(app, '2030-01-12');
+    assert.deepEqual([days(app), ...pack(app), seen(app)], [from, ...before, before[0]], 'a rest day after the last one');
+    assert.deepEqual([days(openApp(app.localStorage)), app.run('S.targets.trainPlan.days')], [from, from], 'saved');
+    on(app, '2030-01-13');
+    assert.equal(weekAims(app), 2200, `${from} to ${to}: the week averages the goal`);
+    // Sunday to Monday with the app left open on Train, where nothing is drawn again
+    app.run("ui.tab='train';render()");
+    setClock(app, '2030-01-14T00:01:00');
+    app.run('rollDay()');
+    assert.deepEqual([days(app), ...pack(app)], [to, ...after], 'the new week');
+    assert.equal(app.run("targetsOn('2030-01-11').kcal"), from === 3 ? before[1] : before[0], 'a day that is over keeps its target');
+  }
+});
+
+test('a new block loaded in the middle of a week waits for Monday', async () => {
+  const app = await onMonday(weeksProgram([3], 'made-up-old'));
+  ['2030-01-07', '2030-01-08', '2030-01-09'].forEach((day, d) => { on(app, day); trainDay(app, 'made-up-old', 0, d); });
+  on(app, '2030-01-10');
+  load(app, weeksProgram([2], 'made-up-new'));
+  assert.equal(app.run('S.training.current'), 'made-up-new');
+  assert.deepEqual([days(app), ...pack(app), seen(app)], [3, 2071, 2371, 2071]);
+  assert.match(targetsScreen(app), /Your current program has 2 training days a week\. Your targets change to it on Monday, Jan 14\./);
+  on(app, '2030-01-13');
+  assert.equal(weekAims(app), 2200);
+  on(app, '2030-01-14');
+  assert.deepEqual([days(app), ...pack(app), seen(app)], [2, 2114, 2414, 2114]);
+});
+
+test('a choice made by hand under Daily targets counts at once', async () => {
+  const finished = async () => {
+    const app = await onMonday(weeksProgram([3, 2]));
+    ['2030-01-07', '2030-01-09', '2030-01-11'].forEach((day, d) => { on(app, day); trainDay(app, 'made-up-3-2', 0, d); });
+    return app;
+  };
+  const typed = await finished();
+  type(typed, { train: 'days' }, '4');
+  assert.deepEqual([days(typed), ...pack(typed)], [4, 2029, 2329]);
+  type(typed, { train: 'days' }, '2'); // the number of the program's next week
+  assert.deepEqual([days(typed), ...pack(typed), typed.run('S.targets.trainDaysOwn')], [2, 2114, 2414, undefined]);
+  type(typed, { train: 'days' }, '4');
+  type(typed, { train: 'days' }, ''); // back to the program's
+  assert.deepEqual([days(typed), ...pack(typed)], [2, 2114, 2414]);
+
+  const moved = await finished(); // another choice does not bring next week's days along
+  await choose(moved, 'top');
+  assert.deepEqual([days(moved), ...pack(moved)], [3, 2200, 2500]);
+  await choose(moved, 'rest');
+  assert.deepEqual([days(moved), ...pack(moved)], [3, 2071, 2371]);
+});
+
+test('a week with no number kept yet goes by the cycle it began with', async () => {
+  const app = await onMonday(weeksProgram([3, 2]));
+  ['2030-01-07', '2030-01-09', '2030-01-11'].forEach((day, d) => { on(app, day); trainDay(app, 'made-up-3-2', 0, d); });
+  app.run('S.targets.trainDays=2;delete S.targets.trainPlan;save()'); // as saved before the number was held
+  assert.deepEqual([days(app), ...pack(app)], [3, 2071, 2371]);
+  const bad = "(()=>{const j=JSON.parse(JSON.stringify(S));j.targets.trainPlan={week:'soon',days:3};return readData(JSON.stringify(j))})()";
+  assert.equal(app.run(bad), null);
+});
+
+// ---------- program days that do not fit the food plan ----------
+const leftOut = app => app.json("thingsToCheck().filter(t=>/program has/.test(t.text)).map(t=>[t.text,...t.btns.map(b=>b.join(' '))])");
+const TOO_MANY = 'Your program has 7 training days a week, but your food plan takes at most 6. Set your training days.';
+
+test('a 7-day program with no cycle length is named under Things to check until the number is set', async () => {
+  const app = await onBlock(3);
+  assert.deepEqual(leftOut(app), []);
+  load(app, daysProgram(7));
+  await use(app, 'made-up-7');
+  assert.deepEqual(leftOut(app), [], 'this week still has its number');
+  nextMonday(app);
+  assert.equal(days(app), undefined);
+  assert.deepEqual(leftOut(app), [[TOO_MANY, 'Daily targets data-a="sp" data-p="targets"']]);
+  assert.match(words(await settingsPage(app)), /Things to check Your program has 7 training days a week, but your food plan takes at most 6\. Set your training days\. Daily targets/);
+  type(app, { train: 'days' }, '5');
+  assert.deepEqual(leftOut(app), []);
+  type(app, { train: 'days' }, '');
+  assert.equal(leftOut(app).length, 1);
+  await choose(app, 'top'); // 7 fit on top
+  assert.deepEqual([days(app), leftOut(app)], [7, []]);
+  await choose(app, 'rest');
+  assert.equal(leftOut(app).length, 1);
+  await app.tap('trainOn'); // switched off, the number counts for nothing
+  assert.deepEqual(leftOut(app), []);
+});
+
+test('the line says why the days do not fit, and whose they are after a change mid-week', async () => {
+  const app = trainingPerson('custom', 'S.targets.kcal=1500;S.targets.trainKcal=2500');
+  load(app, daysProgram(3));
+  await choose(app, 'rest');
+  load(app, daysProgram(6));
+  await use(app, 'made-up-6');
+  nextMonday(app);
+  assert.deepEqual([days(app), leftOut(app)[0][0]], [undefined, 'Your program has 6 training days a week, which would put rest days under 800 kcal. Set your training days.']);
+
+  const changed = await onBlock(3);
+  load(changed, daysProgram(7));
+  await use(changed, 'made-up-7');
+  nextMonday(changed);
+  await use(changed, 'made-up-3');
+  assert.deepEqual([days(changed), leftOut(changed)[0][0]], [undefined, TOO_MANY.replace('Your program', 'This week’s program')]);
+});
+
+test('a program loaded mid-week that will not fit is not promised for Monday', async () => {
+  const many = await onBlock(3);
+  load(many, daysProgram(7));
+  await use(many, 'made-up-7');
+  assert.equal(days(many), 3, 'this week keeps its number');
+  let shown = targetsScreen(many);
+  assert.match(shown, /Your current program has 7 training days a week, but your food plan takes at most 6\. Set your training days\./);
+  assert.doesNotMatch(shown, /on Monday/);
+
+  const low = trainingPerson('custom', 'S.targets.kcal=1500;S.targets.trainKcal=2500');
+  load(low, daysProgram(3));
+  await choose(low, 'rest');
+  load(low, daysProgram(6));
+  await use(low, 'made-up-6');
+  assert.equal(days(low), 3);
+  shown = targetsScreen(low);
+  assert.match(shown, /Your current program has 6 training days a week, which would put rest days under 800 kcal\. Set your training days\./);
+  assert.doesNotMatch(shown, /on Monday/);
+  type(low, { train: 'days' }, '4'); // a number of one's own stays, so nothing more is asked
+  assert.match(targetsScreen(low), /Your current program has 6 training days a week\. Training day kcal/);
+});
+
