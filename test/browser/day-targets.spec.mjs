@@ -111,22 +111,23 @@ test('the two fields are one number: changing one updates the other', async ({ c
   await carbsField(page).blur();
   await expect(kcalField(page)).toHaveValue('2995');
 
-  await page.getByLabel('Kcal', { exact: true }).fill('2400'); // only the daily kcal: the training day keeps its carbs
+  await page.getByLabel('Kcal', { exact: true }).fill('2400'); // carbs fill the rest, and the training day keeps its gap
   await page.getByLabel('Kcal', { exact: true }).blur();
-  await expect(kcalField(page)).toHaveValue('2995');
-  await expect(carbsField(page)).toHaveValue('390');
+  await expect(page.getByLabel('Carbs g', { exact: true })).toHaveValue('241');
+  await expect(kcalField(page)).toHaveValue('2795');
+  await expect(carbsField(page)).toHaveValue('340');
 
   await page.getByLabel('Protein g', { exact: true }).fill('210'); // 80 kcal more protein leaves 20 g less carbs
   await page.getByLabel('Protein g', { exact: true }).blur();
-  await expect(kcalField(page)).toHaveValue('2995');
-  await expect(carbsField(page)).toHaveValue('370');
+  await expect(kcalField(page)).toHaveValue('2795');
+  await expect(carbsField(page)).toHaveValue('320');
 
   await kcalField(page).fill('');
   await kcalField(page).blur();
   await expect(kcalField(page)).toHaveValue('2400');
-  await expect(carbsField(page)).toHaveValue('290');
+  await expect(carbsField(page)).toHaveValue('241');
   const { targets } = await stored(page);
-  expect([targets.kcal, targets.p, targets.c, targets.f]).toEqual([2400, 210, 290, 75]);
+  expect([targets.kcal, targets.p, targets.c, targets.f]).toEqual([2400, 210, 241, 75]);
 });
 
 test('marking Training day changes calories left by 300, and carbs, not protein or fat', async ({ context }) => {
@@ -215,4 +216,29 @@ test('a goal that moves the daily target moves the training day target by the sa
   expect(bulk - lose).toBe(1000);
   expect([loseGap, bulkGap]).toEqual([2900 - 2600, 2900 - 2600]);
   await expect(kcalField(page)).toHaveValue(String(bulk + 300));
+});
+
+test('rest days can pay for training days, filled in from the program', async ({ context }) => {
+  const page = await setUpPhone(context);
+  await loadProgram(page);
+  await settings(page);
+  await toggle(page).click();
+  await kcalField(page).fill('2900');
+  await kcalField(page).blur();
+  const rest = page.getByRole('button', { name: 'Rest days', exact: true });
+  await expect(rest).toHaveAttribute('aria-pressed', 'false');
+  await rest.click();
+  await hideToast(page);
+  await expect(rest).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByLabel('Training days a week')).toHaveValue('2'); // two days in a cycle of 8.5
+  await expect(page.locator('#leadp')).toContainText('2,514 kcal on rest days and 2,814 on training days');
+  await page.getByLabel('Training days a week').fill('4');
+  await page.getByLabel('Training days a week').blur();
+  await expect(kcalField(page)).toHaveValue('2729');
+  await expect(page.locator('#tdnote')).toContainText('Rest days get 2,429 kcal');
+  await expect(page.locator('#leadp')).toContainText('2,429 kcal on rest days and 2,729 on training days');
+  for (const name of ['Rest days', 'On top']) expect((await page.getByRole('button', { name, exact: true }).boundingBox()).height).toBeGreaterThanOrEqual(44);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(await page.evaluate(() => innerWidth));
+  await foods(page);
+  await expect(of(page)).toContainText('of 2,429 kcal eaten. Rest day target');
 });

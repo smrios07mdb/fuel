@@ -207,20 +207,36 @@ const fromLast=(f,g,slot)=>{const l=f.src==='est'?lastEntry(f.id):null,e=mkEntry
 const dayKcal=k=>sum(entries(k)).kcal;
 /* training days, when their own targets are on. Sergio's mark on a day wins. Without one, a ticked set makes it a
    training day. Only calories and carbs differ: protein and fat stay, and carbs make up the rest, as in setKcal.
-   trainKcal is 0 until one is typed: a training day then has the same target as any other */
+   targets.kcal is the goal's calories. targets.trainKcal less that is the extra a training day gets over another day; it
+   is 0 until one is typed. targets.trainFrom says where the extra comes from (docs/ARCHITECTURE.md, "Training days"):
+   'top' adds it to the goal's calories, 'rest' takes it from the rest days, so a week averages the goal's calories.
+   With none, as in older data, it is on top and the plan does not count it. targets.trainDays is the training days a week */
 const tickedOn=k=>Object.values(blocks()).some(b=>b.sets.concat(b.unfit||[]).some(x=>x.done&&x.date===k));
 const isTraining=k=>{const m=S.log[k]&&S.log[k].train;return m===undefined?tickedOn(k):m};
 const trainKcal=()=>S.targets.trainKcal||S.targets.kcal;
-const trainCarbs=()=>{const T=S.targets,k=trainKcal();return k===T.kcal?T.c:Math.max(0,r0((k-T.p*4-T.f*9)/4))};
+const trainExtra=()=>trainKcal()-S.targets.kcal;
+const maxTrainDays=from=>from==='rest'?6:7; // with 7 there is no rest day to take it from
+/* the training days a week the extra is shared over. 0 until both it and where the extra comes from are chosen */
+const daysShared=()=>{const T=S.targets,n=T.trainDays;return T.trainOn&&T.trainFrom&&n>=1&&n<=maxTrainDays(T.trainFrom)?n:0};
+const weekExtra=()=>trainExtra()*daysShared()/7; // kcal a day, averaged over the week
+/* the calories and carbs of a training day, or of another day */
+function aimFor(train){
+  const T=S.targets,less=T.trainFrom==='rest'?weekExtra():0,high=less?Math.max(0,r0(trainKcal()-less)):trainKcal();
+  const kcal=train&&T.trainOn?high:less?Math.max(0,r0(high-trainExtra())):T.kcal;
+  return {kcal,c:kcal===T.kcal?T.c:Math.max(0,r0((kcal-T.p*4-T.f*9)/4))};
+}
+const planOver=()=>S.targets.trainFrom==='top'?weekExtra():0; // what the plan counts on top of the goal
+const restPays=()=>S.targets.trainFrom==='rest'&&!!weekExtra(); // rest days get less than the goal's calories
 /* the targets each day had (S.targetHistory), so a day that is over is judged by its own. An entry is made only when a
    day's targets differ from those of the entry before it, and holds until the next one. save() keeps today's: every
    change of targets goes through it, so they were the same on the days between. `train` is there while training days
    have their own. A day before the first entry has none, and goes by the targets of now */
 const entryDay=k=>{let at='';for(const d in S.targetHistory)if(d<=k&&d>at)at=d;return at}; // the entry that holds on day k
 function keepTargets(){
-  const T=S.targets,k=today(),H=S.targetHistory,now={kcal:T.kcal,p:T.p,c:T.c,f:T.f},pct=T[planGoal()+'Pct'];
+  const T=S.targets,k=today(),H=S.targetHistory,rest=aimFor(false),now={kcal:rest.kcal,p:T.p,c:rest.c,f:T.f},pct=T[planGoal()+'Pct'],over=r0(planOver());
   if(pct)now.pct=pct; // the pace, for the plan of a past week
-  if(T.trainOn)now.train={kcal:trainKcal(),c:trainCarbs()};
+  if(over)now.over=over; // and what that plan counted on top
+  if(T.trainOn)now.train=aimFor(true);
   delete H[k];delete H[addDays(k,1)]; // tomorrow's is there after a flight west, and would outlast a change made now
   if(JSON.stringify(H[entryDay(k)])!==JSON.stringify(now))H[k]=now;
 }
@@ -228,11 +244,11 @@ function keepTargets(){
    a set or a mark that arrives later still counts */
 function targetsOn(k){
   const T=S.targets,kept=k<today()?S.targetHistory[entryDay(k)]:null;
-  if(!kept)return T.trainOn&&isTraining(k)?{...T,kcal:trainKcal(),c:trainCarbs()}:T;
+  if(!kept)return T.trainOn?{...T,...aimFor(isTraining(k))}:T;
   const{train,...rest}=kept;
   return {...T,...rest,trainOn:!!train,...(train&&isTraining(k)?train:{})};
 }
-const trainSays=()=>S.targets.trainOn&&trainKcal()!==S.targets.kcal; // whether a line about the daily target names both
+const trainSays=()=>S.targets.trainOn&&!!trainExtra(); // whether a line about the daily target names both
 /* week so far for the week holding k: complete days, open past days, today in progress */
 const isComplete=k=>!!(S.log[k]&&S.log[k].complete&&entries(k).length);
 const mealItems=m=>m.items.filter(i=>food(i.foodId));
@@ -1097,10 +1113,10 @@ function mostLogged(){ // sorts by how often each was logged in the last 30 days
 }
 const makePack=()=>withSortedSets(packNow);
 function packNow(){
-  const k=today(),most=mostLogged(),T=S.targets,aim=(kcal,c)=>({kcal,p:T.p,c,f:T.f}),mark=(S.log[k]||{}).train;
+  const k=today(),most=mostLogged(),T=S.targets,aim=({kcal,c})=>({kcal,p:T.p,c,f:T.f}),mark=(S.log[k]||{}).train;
   const meals=S.meals.map(m=>({name:m.name,items:mealItems(m).filter(i=>i.g>0).map(i=>packItem(mkEntry(food(i.foodId),i.g)))})).filter(m=>m.items.length);
   return {format:PACK_FORMAT,version:SYNC_VERSION,at:Date.now(),day:k,unit:wUnit(),
-    targets:{rest:aim(T.kcal,T.c),train:T.trainOn?aim(trainKcal(),trainCarbs()):aim(T.kcal,T.c)},
+    targets:{rest:aim(aimFor(false)),train:aim(aimFor(true))},
     training:isTraining(k),...(mark===undefined?{}:{mark}),
     eaten:sum(entries(k)),
     saved:most(meals,m=>'meal '+m.name),recent:most(recentFoods(),e=>'food '+e.foodId).map(e=>({name:e.name,items:[packItem(e)]})),

@@ -489,11 +489,24 @@ test('with a goal set, carbs make up the rest after a typed protein or fat', asy
   assert.equal(app.run('S.targets.goal'), 'lose');
 });
 
-test('with goal Custom a typed protein or Kcal in grams leaves the other grams alone', async () => {
+test('with goal Custom a typed protein leaves the other grams alone, and typed Kcal makes carbs fill the rest', async () => {
   const app = await openTargets({ mode: 'g', kcal: 2700, p: 190, c: 316, f: 75, goal: 'custom' });
   typeIn(app, 'targets.p', '240');
-  typeIn(app, 'targets.kcal', '1500');
   assert.deepEqual(grams(app.json('S.targets')), [240, 316, 75]);
+  typeIn(app, 'targets.kcal', '2600');
+  assert.deepEqual(grams(app.json('S.targets')), [240, 241, 75]);
+  assert.deepEqual(grams(saved(app).targets), [240, 241, 75]);
+  assert.deepEqual(grams(sent(app)), [240, 241, 75]);
+  assert.equal(app.run(`document.querySelector('[data-set="targets.c"]').value`), 241, 'the Carbs field shows it');
+  typeIn(app, 'targets.kcal', '1500'); // less than protein and fat alone: no carbs are left
+  assert.deepEqual(grams(app.json('S.targets')), [240, 0, 75]);
+});
+
+test('with a goal set, a typed Kcal turns it to Custom and carbs fill the rest', async () => {
+  const app = await openTargets({ mode: 'g', kcal: 2700, p: 190, c: 316, f: 75, goal: 'lose' });
+  typeIn(app, 'targets.kcal', '2400');
+  assert.deepEqual([app.run('S.targets.goal'), ...grams(app.json('S.targets'))], ['custom', 190, 241, 75]);
+  assert.deepEqual(grams(sent(app)), [190, 241, 75]);
 });
 
 test('an empty or out of range profile or target number is refused, and the old one comes back', async () => {

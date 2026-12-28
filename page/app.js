@@ -340,12 +340,18 @@ document.addEventListener('change',ev=>{
     const[low,high,name,unit]=limit,n=num(t.value);
     if(!/\d/.test(t.value)||n<low||n>high){t.value=S[a][b];return toast(`Enter ${name} from ${fmt(low)} to ${fmt(high)}${unit}.`)}
   }
-  S[a][b]=t.dataset.bool?t.value==='1':t.dataset.str?t.value.trim():num(t.value);save();
-  if(a==='targets'&&b==='kcal'&&S.targets.goal!=='custom'){setGoal('custom');if(S.targets.mode==='pct')applyPct();save();render();return}
-  if(a==='targets'){const T=S.targets;
+  const was=S[a][b];
+  S[a][b]=t.dataset.bool?t.value==='1':t.dataset.str?t.value.trim():num(t.value);
+  const T=S.targets,typedKcal=a==='targets'&&b==='kcal';
+  if(typedKcal&&T.trainKcal)T.trainKcal=Math.max(0,T.trainKcal+T.kcal-was); // training days keep their gap
+  // typed calories: carbs make up the rest. The same for protein or fat typed with a goal
+  const fill=a==='targets'&&T.mode!=='pct'&&(typedKcal||(b==='p'||b==='f')&&T.goal!=='custom');
+  if(fill)T.c=Math.max(0,r0((T.kcal-T.p*4-T.f*9)/4));
+  save();
+  if(typedKcal&&T.goal!=='custom'){setGoal('custom');if(T.mode==='pct')applyPct();save();render();return}
+  if(a==='targets'){
     if(T.mode==='pct'){applyPct();save()}
-    else if((b==='p'||b==='f')&&T.goal!=='custom'){ // with a goal, carbs make up the rest
-      T.c=Math.max(0,r0((T.kcal-T.p*4-T.f*9)/4));save();const c=$('[data-set="targets.c"]');if(c)c.value=T.c}
+    else if(fill){const c=$('[data-set="targets.c"]');if(c)c.value=T.c}
     const n=$('#macronote');if(n)n.textContent=targetNote();paintTrain()}
   refreshLead();
 });

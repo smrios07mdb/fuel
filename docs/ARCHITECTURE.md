@@ -68,6 +68,23 @@ Lose and Bulk each take a pace in percent of body weight a week (`targets.losePc
 - On pace: the 28-day trend is within 0.2 lb a week of plan, and it moved the planned way. A bulk gaining over 0.5% of body weight a week gets a warning.
 - A change of pace is not a change of goal, so the watch correction goes on.
 
+## Training days
+
+With "Different targets on training days" on, a training day has its own calories and carbs. `targets.kcal` is the goal's calories, and `targets.trainKcal` less that is the extra a training day gets over another day. Both move together when the goal moves them or Kcal is typed.
+
+`targets.trainFrom` says where the extra comes from, and `targets.trainDays` the training days a week (1 to 7, 1 to 6 for `rest`). The days are filled in from the current program's cycle when the choice is made.
+
+| `trainFrom` | Rest day | Training day | The plan |
+| --- | --- | --- | --- |
+| none, as in older data | `kcal` | `kcal` + extra | leaves the extra out |
+| `top` | `kcal` | `kcal` + extra | counts extra × days / 7 a day |
+| `rest` | `kcal` − extra × days / 7 | rest day + extra | the goal's own: a week averages `kcal` |
+
+- Only the page works it out (`aimFor` in `page/data.js`): the watch gets the rest and training targets in the pack.
+- A backup carries the choice with its targets. One with none, such as an older one, leaves none on the phone.
+- With `rest` or `top` and no days yet, the targets are those of `top` and the plan leaves the extra out.
+- The goal date, the Pace card and the week summary add what the plan counts. A past week goes by the `over` kept in `targetHistory`.
+
 ## At the goal weight
 
 A cut or a bulk ends at the goal weight. Only the page works it out (`checkGoal` in `page/settings.js`): the watch gets the target in the pack.
@@ -139,7 +156,7 @@ days:    [{id, name, entries}]                        saved whole days
 log:     {date: {entries, complete, skip?, train?}}
 entry:   {id, slot, foodId, name, g, kcal, p, c, f, group, at, amt?, from?}
 weights: {date: kg}
-targets: {kcal, p, c, f, mode, pp, pc, pf, goal, goalKg, trainOn?, trainKcal?, atGoal?, losePct?, bulkPct?}
+targets: {kcal, p, c, f, mode, pp, pc, pf, goal, goalKg, trainOn?, trainKcal?, trainFrom?, trainDays?, atGoal?, losePct?, bulkPct?}
 ```
 
 A logged entry has its own numbers, for the grams eaten. Editing a food changes past entries and saved usual days only if Sergio chooses that. `seed` in `page/data.js` is only what a fresh install starts with. Added later:
@@ -147,7 +164,7 @@ A logged entry has its own numbers, for the grams eaten. Editing a food changes 
 - `training`: every program and logged set. [Training data](training-data.md) describes it, and the backup file.
 - `goalDays`: `{date: the goal before}`, the days the goal changed, or the plan stopped at the goal weight, for the watch correction. Data without it has had no change.
 - `goalReached`: `{from, kg, day, seen?, keep?, switched?}`, the goal weight reached: the goal and weight it was reached with. Data without it has not reached one yet.
-- `targetHistory`: `{date: {kcal, p, c, f, train?: {kcal, c}, pct?}}`, the targets each day had. A day that is over is judged by them, on Progress, in Foods and in the protein habit. Today goes by `targets`. An entry is made only on a day the targets differ from the entry before, and holds until the next. A day before the first entry goes by `targets`.
+- `targetHistory`: `{date: {kcal, p, c, f, train?: {kcal, c}, pct?, over?}}`, the targets each day had (`kcal` is what a rest day got, `over` the calories a day the plan counted on top). A day that is over is judged by them, on Progress, in Foods and in the protein habit. Today goes by `targets`. An entry is made only on a day the targets differ from the entry before, and holds until the next. A day before the first entry goes by `targets`.
 - `usedCorrection`: `{day, factor}`, the watch correction in use and the day it was last used. Data without it uses the log's one.
 - `healthRead`: when Apple Health was last read.
 - The watch bookkeeping: `synced`, `weighed`, `replacedAt` (when older data was brought back), `dropBefore`, `erasedAt` (when all was last erased), `late` (what the watch's older entries changed since the restore) and `inHealth` (workouts Apple Health has from the watch) ([phone and watch](watch-sync.md)).
