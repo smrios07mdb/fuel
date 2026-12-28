@@ -54,7 +54,7 @@ test('food, sets and weigh-ins show on their own days, and a day without one sho
 
 test('training days read Training under the weekday, other days Rest, and today Today', async ({ context }) => {
   const page = await week(context);
-  await expect(cells(page, '.wd small')).toHaveText(['Training', 'Rest', 'Training', 'Rest', 'Today', 'Rest', 'Rest']);
+  await expect(cells(page, '.wd small')).toHaveText(['Training', 'Rest', 'Training', 'Rest', 'Today']); // a day to come says nothing
   // a mark made by hand wins over the sets, and the day's own target follows it
   await page.evaluate(([mon, tue]) => {
     Object.assign(S.targets, { trainOn: true, trainKcal: 2900 });
@@ -63,8 +63,13 @@ test('training days read Training under the weekday, other days Rest, and today 
     save();
     render();
   }, [MON, TUE]);
-  await expect(cells(page, '.wd small')).toHaveText(['Rest', 'Training', 'Training', 'Rest', 'Today', 'Rest', 'Rest']);
+  await expect(cells(page, '.wd small')).toHaveText(['Rest', 'Training', 'Training', 'Rest', 'Today']);
   await expect(line(page, TUE).locator('.of')).toHaveText('2,800 of 2,900');
+  // a day to come says so only once it was marked
+  await expect(line(page, SAT)).toHaveAccessibleName('Sat, Jan 19, food none of 2,600 kcal, no sets, no weigh-in');
+  await page.evaluate(sat => { S.log[sat] = { entries: [], complete: false, train: true }; save(); render(); }, SAT);
+  await expect(line(page, SAT).locator('.wd small')).toHaveText('Training');
+  await expect(line(page, SUN).locator('.wd small')).toHaveCount(0);
 });
 
 test('each meter is filled in the colour of its day, and a day ahead is empty and dashed', async ({ context }) => {

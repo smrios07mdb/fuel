@@ -272,12 +272,12 @@ test('Today shows the three drawings with their names, one button, My day and si
   app.run(`S.log['${k}']={entries:[{id:'m',slot:'Lunch',name:'Test stew',g:300,kcal:640,p:50,c:40,f:12}]};render()`);
   const name = firstDay(app), seen = words(app.screen());
   assert.match(seen, /^Today [A-Z][a-z]{2}, [A-Z][a-z]{2} \d+/);
-  assert.deepEqual(drawings(app), [['84%', '84'], ['12.6', '12.6']], 'what VoiceOver says, and what is drawn');
+  assert.deepEqual(drawings(app), [['84', '84'], ['12.6', '12.6']], 'what VoiceOver says, and what is drawn');
   // a button is read as one, and the check that opens the iPhone app looks for each score at its start
   assert.deepEqual([...app.screen().matchAll(/data-id="(?:sleep|load)" aria-label="([^"]+)"/g)].map(m => m[1]),
-    ['84%, Sleep, 7:42 h of the 8:00 h needed. Open Sleep', '12.6, Load, aim 11.5 to 14.5. Open Load']);
+    ['84, Sleep, 7:42 h of the 8:00 h needed. Open Sleep', '12.6, Load, aim 11.5 to 14.5. Open Load']);
   const steps = read('test/apple/Phone/OpenPhone.swift');
-  assert.ok(steps.includes('sleep + "%, Sleep"') && steps.includes('load + ", Load"'));
+  assert.ok(steps.includes('sleep + ", Sleep"') && steps.includes('load + ", Load"'));
   assert.match(seen, /\d Sleep 7:42 of 8:00 ATP Load aim 11\.5–14\.5 Start workout My day/);
   assert.match(seen, new RegExp(`My day Sleep 11:05 PM to 6:47 AM \\. Open Sleep Walk 7:30 to 8:05 AM 3\\.4 Load \\. Open Walk Strength training 18 sets, 70 minutes 11\\.2 Load \\. Open Strength training ${name} Planned, \\d+ sets Not done yet Health today, against usual Edit`));
   assert.match(seen, /This week$/);
@@ -401,7 +401,7 @@ test('each reading is a cell with its unit and a chip that says how far it is fr
     'Breathing rate 14.1 a minute Same Same as usual . Open Breathing rate',
     'Sleep on time 78 % 3 3 below usual . Open Sleep on time',
     'Steps 8,420 so far 680 680 below usual . Open Steps',
-    'Burn 2,710 kcal 70 70 above usual . Open Burn',
+    'Burn 2,710 kcal so far 70 70 above usual . Open Burn',
   ]);
   assert.deepEqual(cells.map(c => c.match(/<span class="chip ?(\w*)">/)[1]), ['lime', 'lime', '', 'sun', 'sun', '']);
   // an arrow says which way, except when it is the same
@@ -445,6 +445,16 @@ test('the day arrows move one day at a time, and a day with no readings says so'
   assert.equal(app.run('ui.bodyDay'), null);
 });
 
+test('only today’s Burn tile says so far: a day that is over has its whole burn', async () => {
+  const { app } = await openBody();
+  const burn = () => words(app.screen().match(/<button class="mc" data-a="cardOpen" data-id="burn">[\s\S]*?<\/button>/)[0]);
+  assert.match(burn(), /2,710 kcal so far/);
+  await app.tap('bodyStep', { n: '-1' });
+  app.context.window.fuelBody(JSON.stringify(bodyDay(app.run('addDays(today(),-1)'))));
+  assert.match(burn(), /2,710 kcal/);
+  assert.doesNotMatch(burn(), /so far/);
+});
+
 test('while an update has the readings read again, Today says so over the last scores and their time', async () => {
   const { app, phone, k } = await openBody();
   const at = new Date(); at.setHours(7, 10, 0, 0);
@@ -459,7 +469,7 @@ test('while an update has the readings read again, Today says so over the last s
   send(bodyDay(k, { updating: true, at: +at }));
   let seen = words(app.screen());
   assert.ok(seen.includes(says + ' These are your last scores, from today at 7:10 AM. Sleep'), seen);
-  assert.deepEqual(drawings(app)[0], ['84%', '84']);
+  assert.deepEqual(drawings(app)[0], ['84', '84']);
   assert.equal(torOn(app).says, '72');
   assert.match(seen, /Health today, against usual Edit/);
 
@@ -494,7 +504,7 @@ test('while an update has the readings read again, Today says so over the last s
   send(bodyDay(k, { updating: true, nothing: true, at: +at }));
   seen = words(app.screen());
   assert.ok(seen.includes(none + ' These are your last scores, from today at 7:10 AM. Sleep'), seen);
-  assert.deepEqual(drawings(app)[0], ['84%', '84']);
+  assert.deepEqual(drawings(app)[0], ['84', '84']);
   assert.doesNotMatch(seen, /Keep mTOR open/);
   assert.equal(app.run('healthLine()'), none);
   phone.last = () => ({ at: +at, updating: true });
@@ -609,7 +619,7 @@ test('a tap on the ATP circle or its row opens what made it, today’s Load rang
   assert.match(seen, /ATP This morning Go 9 above your usual of 63\./);
   assert.match(seen, /last night your usual normal range/);
   assert.match(seen, /What made this morning’s 72 last night/);
-  assert.match(seen, /Heart rate variability 62 ms \+7 30 90 \. Open Heart rate variability Resting heart rate 51 bpm \+2 70 40 \. Open Resting heart rate Sleep 84% \+1 40% 100% \. Open Sleep Breathing rate 14\.1 a minute 0 11 17 \. Open Breathing rate/);
+  assert.match(seen, /Heart rate variability 62 ms \+7 30 90 \. Open Heart rate variability Resting heart rate 51 bpm \+2 70 40 \. Open Resting heart rate Sleep 84 \+1 40 100 \. Open Sleep Breathing rate 14\.1 a minute 0 11 17 \. Open Breathing rate/);
   assert.match(seen, /How ATP is worked out ATP is how recovered your body is today, 0 to 100, named after the fuel cells run on\. The chips beside each reading are points against a usual night, which scores 68\. ATP’s usual leans to recent nights, so it can differ from the usual on Today\./);
   assert.doesNotMatch(seen, /Apple’s value for the day/);
   assert.match(seen, /Today Aim for Load 11\.5 to 14\.5 0 12\.6 so far 21 You are inside the range\. Tonight /);
@@ -1314,12 +1324,12 @@ test('under Load is a bar from 0 to 21 with the aim and the Load so far, and not
 test('under Sleep is a bar of the hours needed, full once they are reached', async () => {
   const { app, show } = await heartDay(), hours = 3600;
   show({ asleep: 6 * hours, needed: 8 * hours });
-  assert.deepEqual(underDrawing(app, 'sleep'), { said: '84%, Sleep, 6:00 h of the 8:00 h needed. Open Sleep', bar: ['got width:75.0%'], text: '6:00 of 8:00' });
+  assert.deepEqual(underDrawing(app, 'sleep'), { said: '84, Sleep, 6:00 h of the 8:00 h needed. Open Sleep', bar: ['got width:75.0%'], text: '6:00 of 8:00' });
   show({ asleep: 9 * hours, needed: 8 * hours });
   assert.deepEqual(underDrawing(app, 'sleep').bar, ['got width:100.0%']);
   // the app has not said how much was needed: the hours, and no bar to fill
   show({ asleep: 6 * hours, needed: undefined });
-  assert.deepEqual(underDrawing(app, 'sleep'), { said: '84%, Sleep, 6:00 h. Open Sleep', bar: [], text: '6:00 h' });
+  assert.deepEqual(underDrawing(app, 'sleep'), { said: '84, Sleep, 6:00 h. Open Sleep', bar: [], text: '6:00 h' });
   show({ asleep: undefined });
   assert.deepEqual(underDrawing(app, 'sleep').text, '');
 });
@@ -1342,7 +1352,7 @@ test('each number shows on Today, and Sleep with no % sign', async () => {
   }
   for (const sleep of [48, 84, 100, undefined]) {
     show({ sleep });
-    assert.deepEqual(drawings(app)[0], sleep === undefined ? ['––', '--'] : [sleep + '%', String(sleep)]);
+    assert.deepEqual(drawings(app)[0], sleep === undefined ? ['––', '--'] : [String(sleep), String(sleep)]);
     assert.doesNotMatch(app.screen().match(/<svg class="bit sleep"[\s\S]*?<\/svg>/)[0], /%<\/text>/);
   }
 });

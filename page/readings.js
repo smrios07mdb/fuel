@@ -87,7 +87,7 @@ function whatRow(id,n,data,now){
     :['hrv','resting','breathing','onTime'].includes(id)&&`Your normal range is where half of your last 30 ${id==='onTime'?'single ':''}${n.daily?'days':'nights'} were.`);
   return WHAT_ROW[id]?foldRow('what',WHAT_ROW[id],[WHAT[id](now,n),normal].filter(Boolean).map(t=>`<p>${t}</p>`).join('')):'';
 }
-const rangeEnds=id=>id==='onTime'?BARS.sleep:id==='wrist'?{half:1.5,step:1,end:v=>v+'\u00a0°C'}:BARS[id]; // how a bar's ends are set
+const rangeEnds=id=>id==='onTime'?{...BARS.sleep,end:v=>v+'%'}:id==='wrist'?{half:1.5,step:1,end:v=>v+'\u00a0°C'}:BARS[id]; // how a bar's ends are set
 const SPAN_LEAST={hrv:20,resting:8,breathing:1.6,onTime:30,wrist:1.2,vo2max:3}; // a chart is never drawn flatter than this
 const kilo=v=>v<1000?commas(v):one(v/1000).replace('.0','')+'k';
 const rcard=(kicker,title,body='')=>`<div class="card bcard"><div class="micro">${kicker}</div>${title?`<h2>${title}</h2>`:''}${body}</div>`;

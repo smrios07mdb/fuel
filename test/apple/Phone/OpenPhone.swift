@@ -18,15 +18,17 @@ final class OpenPhone: XCTestCase {
             app.descendants(matching: .any).matching(NSPredicate(format: "label \(format) %@", argumentArray: [value])).firstMatch
         }
         // Sleep and Load are a text of their own, or since they open a page, the start of their button's label.
-        func score(_ alone: [String], _ button: String) -> XCUIElement {
-            app.descendants(matching: .any)
-                .matching(NSPredicate(format: "label IN %@ OR label BEGINSWITH %@", argumentArray: [alone, button]))
+        func score(_ alone: [String], _ buttons: [String]) -> XCUIElement {
+            let starts = buttons.map { NSPredicate(format: "label BEGINSWITH %@", $0) }
+            let either = [NSPredicate(format: "label IN %@", argumentArray: [alone])] + starts
+            return app.descendants(matching: .any)
+                .matching(NSCompoundPredicate(orPredicateWithSubpredicates: either))
                 .firstMatch
         }
         let scores = [
             labelled("BEGINSWITH", atp),
-            score([sleep, sleep + "%"], sleep + "%, Sleep"),
-            score([load], load + ", Load"),
+            score([sleep, sleep + "%"], [sleep + ", Sleep", sleep + "%, Sleep"]),
+            score([load], [load + ", Load"]),
         ]
         // Long: a simulator that just started on GitHub's small Mac can take minutes to draw the page.
         for (score, name) in zip(scores, [atp, "Sleep \(sleep)", "Load \(load)"]) {

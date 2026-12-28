@@ -453,6 +453,13 @@ test('each row has what it was, what it usually does and how many days stand beh
   assert.match((await page('steps'))[0], /9 AM to 12 PM 1,100 steps\. Your usual is 2,500\. 1,400 fewer 7 to 9 AM Your walk was in these hours\. Your usual is 3,900\. 4,950 steps Steps are kept/);
 });
 
+test('the ends of the On time bar stay percentages, while the Sleep bar it is set like has plain numbers', async () => {
+  const { app, k } = await openBody();
+  await openReading(app, 'onTime', bodyDay(k));
+  assert.match(app.screen(), /<div class="micro ends"><span>40%<\/span><span>100%<\/span><\/div>/);
+  assert.equal(app.run('BARS.sleep.end(40)+" "+BARS.sleep.show(84)'), '40 84');
+});
+
 test('with nothing that stands out the card is one line, and with no title there is no card', async () => {
   const { app, k } = await openBody();
   await openReading(app, 'hrv', bodyDay(k));
