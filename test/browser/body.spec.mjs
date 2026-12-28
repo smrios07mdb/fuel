@@ -30,7 +30,7 @@ test('Tor opens what made ATP, today’s Load range and tonight’s bedtime', as
   await expect(page.locator('.readyhero .chip')).toHaveCount(0); // Tor says the band
   await page.screenshot({ path: test.info().outputPath('atp-opened.png') });
   await expect(page.locator('.readyhero')).toContainText('9 above your usual of 63.');
-  await expect(page.locator('.why .whyhead')).toHaveText([/Heart rate variability\s*62 ms\s*\+7/, /Resting heart rate\s*51 bpm\s*\+2/, /Sleep\s*84%\s*\+1/, /Breathing rate\s*14\.1 a minute\s*0/]);
+  await expect(page.locator('.why .whyhead')).toHaveText([/Heart rate variability\s*62 ms\s*\+7/, /Resting heart rate\s*51 bpm\s*\+2/, /Sleep\s*84\s*\+1/, /Breathing rate\s*14\.1 a minute\s*0/]);
   await expect(app(page)).toContainText('Aim for Load 11.5 to 14.5');
   await expect(app(page)).toContainText('Asleep by 10:50 PM');
   await expect(app(page)).toContainText('For 7:55 of sleep.');

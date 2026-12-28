@@ -400,6 +400,28 @@ function weighing(lb, perWk, goal, setUp = '') {
 }
 const weekPage = app => words(app.run("ui.tab='progress';ui.pg='week';render();document.querySelector('#app').innerHTML"));
 
+test('with no day marked complete, Day by day says so for that week', () => {
+  const app = openApp();
+  setClock(app, '2030-01-16T12:00:00'); // a Wednesday
+  app.run("ui.date=ui.now=today();ui.week=monday(today())");
+  app.run("S.log['2030-01-14']={entries:[{id:'e',slot:'Lunch',name:'Stew',g:100,kcal:2600,p:1,c:1,f:1}]}");
+  assert.match(weekPage(app), /No day marked complete from Jan 14 to Jan 20\./);
+});
+
+test('a day to come is called Training or Rest only once it was marked, on screen and for VoiceOver', () => {
+  const app = openApp();
+  setClock(app, '2030-01-16T12:00:00'); // a Wednesday
+  app.run("ui.date=ui.now=today();ui.week=monday(today())");
+  app.run("day('2030-01-18').train=true;day('2030-01-19').train=false");
+  weekPage(app);
+  const rows = [...app.screen().matchAll(/<button class="row dayline"[^>]*aria-label="([^"]+)"[^>]*><span class="wd">([^<]*)(?:<small>([^<]*)<\/small>)?<\/span>/g)];
+  assert.deepEqual(rows.map(r => r[3] ?? ''), ['Rest', 'Rest', 'Today', '', 'Training', 'Rest', '']);
+  const said = rows.map(r => r[1].split(', ').slice(2, 3)[0]);
+  assert.match(said[0], /^rest day$/); // a past day keeps it
+  assert.deepEqual(said.slice(2, 6), ['today', 'food none of 2,600 kcal', 'training day', 'rest day']);
+  assert.match(said[6], /^food none of/);
+});
+
 test('the goal date, the Pace card and the copied week summary plan by the same pace', () => {
   for (const [lb, goal, pct, plan, goalLb] of [[130, 'lose', 0.6, '−0.8', 120], [240, 'lose', 0.6, '−1.4', 220],
     [130, 'bulk', 0.25, '+0.3', 140], [240, 'bulk', 0.25, '+0.6', 250]]) {
@@ -562,13 +584,15 @@ test('a day is full from 90% of its target, and today counts once it is full', a
   ate('2030-01-15', 890);
   ate('2030-01-16', 500);
   let screen = await onProgressPage(app);
-  assert.match(screen, />1 full day out of 2</);
+  assert.match(screen, />Enough food on 1 of 2 days</);
   assert.equal(screen.match(/class="dish no"/g).length, 4, 'the days to come are dashed');
   assert.match(screen, /height:100%[\s\S]*height:89%[\s\S]*height:50%/);
   ate('2030-01-16', 950);
-  assert.match(await onProgressPage(app), />2 full days out of 3</);
+  assert.match(await onProgressPage(app), />Enough food on 2 of 3 days</);
   setClock(app, '2030-01-21T12:00:00');
-  assert.match(await onProgressPage(app), />No full day yet</);
+  assert.match(await onProgressPage(app), />No day with enough food yet</);
+  ate('2030-01-21', 900);
+  assert.match(await onProgressPage(app), />Enough food on 1 of 1 day</);
 });
 
 test('the last 28 days give weight, food and a lift a line each, with what changed', async () => {
@@ -598,7 +622,7 @@ test('the ATP line is the last four weeks of the 6-month view against the four b
   const reply = bodyHalf(k);
   reply.marks.forEach((m, i) => { m.ready = i < 22 ? 60 : 68; });
   app.context.window.fuelBodyWeek(JSON.stringify(reply));
-  assert.match(shown(app.screen()), /ATP 68% 8 above last month/);
+  assert.match(shown(app.screen()), /ATP 68 8 above last month/);
   await app.tap('pgOpen', { p: 'score' });
   assert.deepEqual(phone.spans, ['half', 'month']);
   app.context.window.fuelBodyWeek(JSON.stringify(bodyMonth(k)));

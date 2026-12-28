@@ -152,7 +152,7 @@ function weekDishes(){
     return {k,aim,v,ahead:k>t,full:aim>0&&v>=aim*FULL_DAY};
   });
   const counted=days.filter(d=>d.k<t||d.k===t&&d.full),full=counted.filter(d=>d.full).length;
-  const title=counted.length?`${full} full ${full===1?'day':'days'} out of ${counted.length}`:'No full day yet';
+  const title=counted.length?`Enough food on ${full} of ${plural(counted.length,'day')}`:'No day with enough food yet';
   const said=days.map(d=>`${weekday(d.k)} ${d.ahead?'to come':`${fmt(d.v)} of ${fmt(d.aim)} kcal`}`).join(', ');
   const dish=d=>{const part=d.full?100:d.aim?r0(clamp(d.v/d.aim*100,0,100)):0;
     return `<span><span class="dish${d.ahead?' no':''}">${part?`<i style="height:${part}%"></i>`:''}</span>${weekday(d.k)}</span>`};
@@ -228,7 +228,7 @@ function scoreLine(){
   const of=list=>list.map(m=>m.ready).filter(v=>v!=null),pts=of(r.marks.slice(-4)),was=of(r.marks.slice(-8,-4));
   if(!pts.length)return {name:SCORE,says:`No ${SCORE} in 28 days`};
   const now=r0(mean(pts)),d=was.length?now-r0(mean(was)):null;
-  return {name:`${SCORE} ${now}%`,says:d===null?'No month before to compare':d?`${Math.abs(d)} ${d>0?'above':'below'} last month`:'Same as last month',pts};
+  return {name:`${SCORE} ${now}`,says:d===null?'No month before to compare':d?`${Math.abs(d)} ${d>0?'above':'below'} last month`:'Same as last month',pts};
 }
 /* what a change in a lift is counted from: a cycle that holds the loads, such as a planned lighter week, is left out
    when another is there to compare, as trLast does for targets. So a lighter week is never a loss */
@@ -286,7 +286,7 @@ function weekNext(s){
 function weekLead(){
   const s=weekStats(ui.week),range=shortDate(ui.week)+' to '+shortDate(s.all[6]);
   const diff=s.intake!==null?r0(s.intake-s.target):0;
-  return lead(s.intake!==null?`From ${range} you ate ${fmt(s.intake)} kcal a day, ${fmt(Math.abs(diff))} kcal ${diff>0?'over':'under'} target.`:`No complete days from ${range}.`,weekNext(s));
+  return lead(s.intake!==null?`From ${range} you ate ${fmt(s.intake)} kcal a day, ${fmt(Math.abs(diff))} kcal ${diff>0?'over':'under'} target.`:`No day marked complete from ${range}.`,weekNext(s));
 }
 function pTrend(){
   const lw=latestWeight(),td=tdee(),pts=weightSeries('weight'),hb=hasBody(),u=wUnit();if(!hb)ui.metric='weight';
@@ -558,17 +558,18 @@ function weekStats(start){
     weighIns:days.filter(k=>S.weights[k]!=null).length,
     bf:avgOf(bodyFat,end),bfPrev:avgOf(bodyFat,addDays(start,-1)),fk:avgOf(fatKg,end),lk:avgOf(leanKg,end)};
 }
-/* a row of the week: the day, the food against its target, then the sets and the weight. A day ahead is dashed */
+/* a row of the week: the day, the food against its target, then the sets and the weight. A day ahead is dashed, and is
+   called Training or Rest only once it was marked: a ticked set, which else makes the difference, is not there yet */
 function dayLine(k,sets){
   const t=today(),fut=k>t,now=k===t,v=fut?0:dayKcal(k),aim=targetsOn(k).kcal,over=r0(v)>r0(aim),done=!fut&&isComplete(k),w=fut?null:S.weights[k];
   // a complete day is lime, today's food so far aqua, a past day still open sun, and what is over the target coral
   const seg=(n,cls)=>`<i class="${cls}" style="width:${clamp(n/Math.max(v,aim,1)*100,0,100)}%"></i>`;
   const bar=v?seg(over?aim:v,done?'done':now?'':'open')+(over?seg(v-aim,'past'):''):'';
-  const kind=now?'Today':isTraining(k)?'Training':'Rest',says=(now&&!done?' so far':'')+(over?', over':'');
+  const unsaid=fut&&(S.log[k]||{}).train===undefined,kind=now?'Today':unsaid?'':isTraining(k)?'Training':'Rest',says=(now&&!done?' so far':'')+(over?', over':'');
   const weight=w!=null?r1(toDisp(w)):null;
-  const label=[niceDate(k),now?'today':kind.toLowerCase()+' day',`food ${v?fmt(v):'none'} of ${fmt(aim)} kcal${says}`,done?'complete':fut||now?'':'open',
+  const label=[niceDate(k),now?'today':kind&&kind.toLowerCase()+' day',`food ${v?fmt(v):'none'} of ${fmt(aim)} kcal${says}`,done?'complete':fut||now?'':'open',
     sets?plural(sets,'set'):'no sets',weight===null?'no weigh-in':'weight '+weight+' '+wUnit()].filter(Boolean).join(', ');
-  return `<button class="row dayline" data-a="goDay" data-k="${k}" aria-label="${label}" ${fut?'disabled':''}><span class="wd">${parseD(k).toLocaleDateString('en-US',{weekday:'short'})}<small>${kind}</small></span><span class="food"><span class="meter${fut?' ahead':''}">${bar}</span>${fut?'':`<span class="of">${v?fmt(v):'—'} of ${fmt(aim)}${says}</span>`}</span><span class="n">${sets||'—'}</span><span class="n">${weight===null?'—':weight}</span></button>`;
+  return `<button class="row dayline" data-a="goDay" data-k="${k}" aria-label="${label}" ${fut?'disabled':''}><span class="wd">${parseD(k).toLocaleDateString('en-US',{weekday:'short'})}${kind&&`<small>${kind}</small>`}</span><span class="food"><span class="meter${fut?' ahead':''}">${bar}</span>${fut?'':`<span class="of">${v?fmt(v):'—'} of ${fmt(aim)}${says}</span>`}</span><span class="n">${sets||'—'}</span><span class="n">${weight===null?'—':weight}</span></button>`;
 }
 function weekTotals(s,cur){
   const u=wUnit(),last=s.all[6],sameMonth=parseD(ui.week).getMonth()===parseD(last).getMonth()&&!oldDay(ui.week),tr=s.train;

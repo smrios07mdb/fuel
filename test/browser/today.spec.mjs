@@ -93,7 +93,7 @@ test('in the morning the cell has the names, the drawings and the bars, and one 
   await expect(cell(page)).toHaveCSS('background-color', VIOLET);
   await expect(cell(page).locator('.ccol')).toHaveText([/^\s*Sleep\s*84\s*7:42 of 8:00$/, /^\s*ATP\s*72$/, /^\s*Load\s*1\.2\s*aim 6–8$/]);
   await expect(cell(page).getByRole('img')).toHaveCount(2); // Sleep and Load, by name: Tor sits in the button to ATP
-  await expect(cell(page).getByRole('img', { name: '84%' })).toBeVisible();
+  await expect(cell(page).getByRole('img', { name: '84', exact: true })).toBeVisible();
   await expect(cell(page).getByRole('img', { name: '1.2' })).toBeVisible();
   await expect(cell(page).locator('.msg, .csub')).toHaveCount(0); // no sentence about the day
   // each name stands over its drawing, and the bars under Sleep and Load are on one line
