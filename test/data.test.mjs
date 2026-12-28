@@ -3013,3 +3013,88 @@ test('after a flight west, a change is not outlasted by what was kept on the lat
   moveTo(app, '2030-03-07');
   assert.equal(kcalOn(app, '2030-03-06'), 2200);
 });
+
+// Two windows of the website: two apps on one storage. Nothing tells one of the other's save here, unless a test does.
+const log = (app, name) => app.run(`undoable('',()=>day(today()).entries.push(mkEntry({...S.foods[0],name:'${name}'},100,'Lunch')))`);
+const logged = app => app.json('entries(today()).map(e=>e.name)');
+
+test('two windows: a save takes in what the other saved, and an Undo takes back only its own', () => {
+  const storage = memoryStorage(), a = openApp(storage), b = openApp(storage);
+  log(a, 'one');
+  log(b, 'two');
+  assert.deepEqual(logged(b), ['one', 'two']);
+  b.run('A.undo()');
+  assert.deepEqual(logged(openApp(storage)), ['one']);
+  // the other window's change comes while the Undo is offered
+  log(b, 'three');
+  log(a, 'four');
+  b.run('otherSaved()');
+  b.run('A.undo()');
+  assert.deepEqual(logged(openApp(storage)).sort(), ['four', 'one']);
+});
+
+test('two windows: a save that another one wrote over at the same moment is put back', () => {
+  const storage = memoryStorage(), a = openApp(storage), b = openApp(storage), before = storage.getItem('fuel.v1');
+  log(a, 'one');
+  storage.setItem('fuel.v1', before); // the other window did not see it yet
+  log(b, 'two');
+  a.run('otherSaved()');
+  assert.deepEqual(logged(openApp(storage)), ['two', 'one']);
+  const text = storage.getItem('fuel.v1');
+  b.run('otherSaved()');
+  assert.deepEqual(logged(b), ['two', 'one']);
+  assert.equal(storage.getItem('fuel.v1'), text, 'with both in it, no window saves again');
+  // so is one that a page from before this wrote over, which knows of no counts
+  const { saves, ...old } = JSON.parse(before);
+  storage.setItem('fuel.v1', JSON.stringify(old));
+  a.run('otherSaved()');
+  assert.ok(logged(openApp(storage)).includes('one'));
+});
+
+test('two windows: what each side changed is kept, down to the field', () => {
+  const app = openApp(), merge = (was, mine, theirs) => app.json(`merge(${[was, mine, theirs].map(x => JSON.stringify(x)).join()})`);
+  const row = (id, more) => ({ id, ...more });
+  assert.deepEqual(merge({ a: 1, b: 1, c: 1 }, { a: 2, b: 1, c: 2 }, { a: 1, b: 3, c: 3 }), { a: 2, b: 3, c: 2 }, 'the same field in both: the one that saves last');
+  assert.deepEqual(merge({ a: 1, b: 1 }, { b: 1 }, { a: 1 }), {}, 'deleted in one each');
+  assert.deepEqual(merge([row('x', { g: 1 })], [], [row('x', { g: 2 })]), [row('x', { g: 2 })], 'deleted here, edited there');
+  assert.deepEqual(merge([row('x', { g: 1 })], [row('x', { g: 2 })], []), [row('x', { g: 2 })], 'edited here, deleted there');
+  assert.deepEqual(merge([row('x'), row('y')], [row('y')], [row('x')]), []);
+  const day = (...ids) => ({ entries: ids.map(id => row(id)), complete: false });
+  assert.deepEqual(merge({ d: day('x') }, {}, { d: day('x', 'y') }), { d: day('y') }, 'the only food of a day undone here, one added there');
+  assert.deepEqual(merge({ d: day('x') }, { d: day('x', 'y') }, {}), { d: day('y') }, 'and the other way round');
+  const set = more => ({ cycle: 0, day: 0, slot: 0, set: 0, exercise: 'wobble-press', weight: null, reps: null, done: false, ...more });
+  assert.deepEqual(merge([], [set({ weight: 20 })], [set({ reps: 8, done: true })]), [set({ weight: 20, reps: 8, done: true })], 'one set, half typed in each');
+  assert.deepEqual(merge([false, false], [true, false], [false, true]), [true, true], 'ticks');
+  assert.deepEqual(merge([0, 1], [0, 1], [1, 0]), [1, 0], 'an order');
+  assert.deepEqual(merge([{ foodId: 'a', g: 1 }], [{ foodId: 'a', g: 1 }, { foodId: 'b', g: 1 }], [{ foodId: 'a', g: 2 }]), [{ foodId: 'a', g: 2 }, { foodId: 'b', g: 1 }], 'what is in a meal');
+});
+
+test('two windows: a window open on damaged data takes in what the other repaired, and an erase stays erased', () => {
+  const storage = memoryStorage(), good = openApp(storage);
+  log(good, 'one');
+  const text = storage.getItem('fuel.v1');
+  storage.setItem('fuel.v1', DAMAGED);
+  const app = openApp(storage);
+  assert.match(app.bar(), /could not be read/);
+  storage.setItem('fuel.v1', text);
+  storage.removeItem('fuel.v1.unreadable.open');
+  app.run('otherSaved()');
+  assert.deepEqual(logged(app), ['one']);
+  assert.equal(app.json('S.foods.length'), good.json('S.foods.length'), 'the foods of an empty phone are not added');
+  assert.equal(app.bar(), '');
+  good.run('S=seed();save()');
+  app.run('otherSaved()');
+  app.run('save()');
+  assert.deepEqual(logged(openApp(storage)), []);
+});
+
+test('the iPhone app saves the data as it is, with no counts, and never looks for another window', () => {
+  const files = memoryStorage(), app = openApp(memoryStorage(), undefined, files);
+  log(app, 'one');
+  assert.equal(files.getItem('fuel.v1'), app.run('JSON.stringify(S)'));
+  const other = JSON.stringify({ ...app.json('S'), log: {} });
+  files.setItem('fuel.v1', other);
+  app.run('otherSaved()');
+  assert.deepEqual(logged(app), ['one']);
+  assert.equal(files.getItem('fuel.v1'), other);
+});

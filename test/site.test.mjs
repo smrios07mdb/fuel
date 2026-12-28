@@ -628,8 +628,8 @@ test('page code that can reach saved data keeps the iPhone build, and only what 
   // What Today shows and in what order is stored on the phone, and a redraw first saves the targets the goal gives.
   for (const text of ['function bodyRows(){', 'function setBodyRows(list){', 'bodyRow(d){', 'bodyMove(d){']) assert.equal(after('page/today.js', text), 'carry', text);
   assert.equal(after('page/today.js', part('the chosen readings')), 'carry');
-  for (const text of ['function render(){', 'syncGoal();']) assert.equal(after('page/app.js', text), 'carry', text);
-  const app = page.get('page/app.js'), unsynced = app.replace('  syncGoal();\n', '');
+  for (const text of ['function render(other){', 'syncGoal();']) assert.equal(after('page/app.js', text), 'carry', text);
+  const app = page.get('page/app.js'), unsynced = app.replace('  if(other!==true)syncGoal();\n', '');
   assert.notEqual(unsynced, app);
   assert.deepEqual(partsFor(['page/app.js'], () => [page, new Map([...page, ['page/app.js', unsynced]])]), ['carry'], 'the redraw without its syncGoal');
 

@@ -3,21 +3,49 @@
    nothing before it may need more than the files above it while it loads. */
 
 /* ---------- redraw ---------- */
-/* draws the screen again. First the targets follow the goal, which saves them */
-function render(){
-  if(unopened){$('#app').innerHTML=vUnopened();return}
-  const was=document.activeElement,wasInSheet=inSheet(was);
-  syncGoal();
+/* draws the screen again. First the targets follow the goal, which saves them. other: for a change another window saved.
+   That window has the targets right, and a field being typed in here stays as it is, until it is left */
+let drawLate=false;
+function render(other){
+  const was=document.activeElement,wasInSheet=inSheet(was),field=other===true&&typingIn(was);
+  drawLate=!!field;
+  // typed and not saved yet, as its own Save button does that: it goes along to the new screen
+  const typed=other===true?[...$('#app').querySelectorAll('input[id],textarea[id]')].filter(el=>!Object.keys(el.dataset).length&&el.value!==el.defaultValue).map(el=>[el.id,el.value]):[];
+  if(unopened){if(!field)$('#app').innerHTML=vUnopened();return}
+  if(other!==true)syncGoal();
   if(ui.tab==='today'&&!hasToday())ui.tab='foods';
   document.body.classList.toggle('web',!hasToday());
   const at=ui.tab==='settings'?(hasToday()?'today':'foods'):ui.tab; // Settings is reached from the gear there
   document.querySelectorAll('nav button[data-t]').forEach(b=>{const on=b.dataset.t===at;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});
-  $('#app').innerHTML=({today:vToday,foods:vFoods,train:vTrain,progress:vProgress,settings:vSettings})[ui.tab]();
+  const html=({today:vToday,foods:vFoods,train:vTrain,progress:vProgress,settings:vSettings})[ui.tab]();
+  if(!field)$('#app').innerHTML=html;
+  else if(!drawAround(was,html))return;
+  for(const[id,text]of typed){const el=$('#'+id);if(el&&el.value!==text)el.value=text}
   $('#navgear').innerHTML=hasToday()?'':gearBtn(); // on a wide website the gear is in the top bar
   document.body.classList.toggle('focusing',ui.tab==='train'&&!!ui.focus);
   if(ui.tab==='progress'||ui.tab==='today'&&(ui.span||ui.card))bindChart();
   restPaint();
   refocus(was,wasInSheet);
+}
+const typingIn=el=>!!el&&/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)&&$('#app').contains(el);
+/* draws html in place of the screen, but for one field and what it is in. False when the new screen has no such field:
+   then nothing is drawn */
+function drawAround(field,html){
+  const app=$('#app'),next=document.createElement('div');next.innerHTML=html;
+  const mark=buttonMark(field),twin=[...next.querySelectorAll(field.tagName)].find(x=>buttonMark(x)===mark);if(!twin)return false;
+  const upTo=(n,top)=>{const out=[];for(;n!==top;n=n.parentElement)out.push(n);return out};
+  const olds=upTo(field,app),news=upTo(twin,next);
+  if(olds.length!==news.length||olds.some((n,i)=>n.tagName!==news[i].tagName))return false;
+  if(field.tagName!=='SELECT'&&field.value===field.defaultValue&&field.value!==twin.value)field.value=field.defaultValue=twin.value; // nothing typed yet
+  olds.forEach((old,i)=>{
+    const now=news[i],all=[...now.parentNode.childNodes],at=all.indexOf(now);
+    for(const n of [...old.parentNode.childNodes])if(n!==old)n.remove();
+    old.before(...all.slice(0,at));old.after(...all.slice(at+1));
+    if(!i)return;
+    for(const a of [...old.attributes])if(!now.hasAttribute(a.name))old.removeAttribute(a.name);
+    for(const a of now.attributes)old.setAttribute(a.name,a.value);
+  });
+  return true;
 }
 
 /* ---------- views ---------- */
@@ -210,7 +238,7 @@ function sheet(title,body,micro,plain){ // plain: a sheet of Today or Train, or 
   const h=$('#shttl');h.tabIndex=-1; // so it can take the focus
   if(redraw)refocus(was,wasInSheet);else focusOn(h);
 }
-function closeSheet(){dropReplace();if(deferred){deferred=false;setTimeout(addWaiting)}ui.redate=null;ui.crossed=false;document.body.classList.remove('sheet');$('#shin').innerHTML='';sheetSays('');const back=opener;opener=null;if(back)backTo(back)}
+function closeSheet(){dropReplace();if(late)setTimeout(otherSaved);if(deferred){deferred=false;setTimeout(addWaiting)}ui.redate=null;ui.crossed=false;document.body.classList.remove('sheet');$('#shin').innerHTML='';sheetSays('');const back=opener;opener=null;if(back)backTo(back)}
 function toast(m,undo){const t=$('#toast');t.innerHTML='<span>'+esc(m)+'</span>'+(undo?'<button data-a="undo">Undo</button>':'');toast.undo=undo||null;t.classList.toggle('act',!!undo);t.classList.add('on');if(sheetOpen())sheetSays(m);clearTimeout(toast.t);toast.t=setTimeout(()=>{t.classList.remove('on');toast.undo=null;sheetSays('')},undo?6000:Math.max(2200,m.length*70))}
 async function copyText(text,msg,title){
   try{await navigator.clipboard.writeText(text);toast(msg)}
@@ -241,10 +269,10 @@ Object.assign(A,{
   go(d){ui.tab=d.t;ui.pg=d.v;ui.sp=ui.span=null;ui.metric=d.m||'weight';window.scrollTo(0,0);render();if(d.at)$('#'+d.at).scrollIntoView()},
   focus(d){$('#'+d.id).focus()},
   home(){ui.tab=hasToday()?'today':'foods';ui.sp=ui.span=null;window.scrollTo(0,0);render();if(ui.tab==='today')askBody()},
-  undo(){const f=toast.undo;toast.undo=null;clearTimeout(toast.t);$('#toast').classList.remove('on');sheetSays('');if(f)f()},
+  undo(){const f=toast.undo;toast.undo=null;clearTimeout(toast.t);$('#toast').classList.remove('on');sheetSays('');redone=taken;taken=[];try{if(f)f()}finally{redone=[]}},
 });
 document.addEventListener('touchstart',()=>{},{passive:true}); // iOS shows a press (:active) only with this
-document.addEventListener('click',ev=>{const el=ev.target.closest('[data-a]');if(!el||el.disabled)return;const fromSheet=inSheet(el);if(rest)unlockAudio();rollDay();const fn=A[el.dataset.a]; // a tap just after midnight saves to the new day
+document.addEventListener('click',ev=>{const el=ev.target.closest('[data-a]');if(!el||el.disabled)return;if(!toast.undo)taken=[];const fromSheet=inSheet(el);if(rest)unlockAudio();rollDay();const fn=A[el.dataset.a]; // a tap just after midnight saves to the new day
   if(!fn)return;
   lastTap=el;const done=fn(el.dataset,el);refocus(el,fromSheet);if(done&&done.then)done.then(()=>refocus(el,fromSheet));
 });
@@ -359,10 +387,20 @@ document.addEventListener('change',ev=>{
 });
 /* what was typed and waits to be saved (saveSoon): on leaving the field, and on leaving the app, before what is made from the saved data */
 document.addEventListener('focusout',saveTyped);
-document.addEventListener('visibilitychange',()=>{if(document.hidden){saveTyped();clearTimeout(snapT);snapshot().catch(()=>{});sendPack();writeHealth();dailyCopy(true)}else addWaiting()});
+document.addEventListener('focusout',()=>{if(drawLate)setTimeout(()=>{if(drawLate)drawOther()},300)}); // after the tap that left the field
+document.addEventListener('visibilitychange',()=>{if(document.hidden){saveTyped();clearTimeout(snapT);if(!late)snapshot().catch(()=>{});sendPack();writeHealth();dailyCopy(true)}else addWaiting()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){rollDay();askHealth();checkCloud();if(ui.tab==='today'&&ui.ready)askBody();liveTick()}});
 setInterval(()=>{if(cloud&&cloud.waiting&&!document.hidden)checkCloud()},5000); // until iCloud says it is uploaded
 if(window.addEventListener)for(const type of ['pageshow','focus'])window.addEventListener(type,rollDay);
+/* a press that is still down needs the button it began on. What waited comes in after the tap it makes */
+document.addEventListener('pointerdown',()=>{pressing=true},true);
+const released=()=>{if(!pressing)return;pressing=false;if(late||drawWaits)setTimeout(()=>{if(late)otherSaved();if(drawWaits)drawOther()},100)};
+for(const type of ['pointerup','pointercancel'])document.addEventListener(type,released,true);
+if(window.addEventListener){ // another window saved. One that slept meanwhile looks when it is shown again
+  window.addEventListener('storage',ev=>{if(ev.key===LS)otherSaved()});
+  for(const type of ['pageshow','focus'])window.addEventListener(type,otherSaved);
+  window.addEventListener('blur',released); // let go outside the window
+}
 setInterval(rollDay,1000); // while the app is open
 setInterval(liveTick,30000);
 document.addEventListener('visibilitychange',()=>{noWake=false;restPaint()});
