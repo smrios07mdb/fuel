@@ -2292,6 +2292,9 @@ const nextMonday = app => {
   setClock(app, `${app.run('addDays(monday(today()),7)')}T12:00:00`);
   app.run('for(let i=1;i<=7;i++)S.health[addDays(today(),-i)]={active:700,resting:2000};rollDay();render()');
 };
+// the first set of the week, ticked in the block in use: from then on the week keeps its number of training days
+const firstSet = app => app.run(`{const id=S.training.current,b=S.training.blocks[id],v=trStart(b),q=trSlots(b,v.c,v.d)[0];
+  b.sets.push({block:id,cycle:v.c,day:v.d,slot:q.s,set:0,exercise:q.id,name:q.ex.name,weight:20,reps:9,done:true,date:today(),at:Date.now()});save();render()}`);
 // a person whose extra food comes from the rest days, on a block of n days
 async function onBlock(n, from = 'rest') {
   const app = trainingPerson('lose');
@@ -2305,6 +2308,7 @@ test('the training days follow the current program, so the week keeps its averag
   assert.deepEqual([days(app), ...pack(app), weekAverage(app, 5)], [5, 1986, 2286, 2200]);
   load(app, daysProgram(3));
   assert.equal(days(app), 5, 'the block in use is not done yet');
+  firstSet(app);
   await use(app, 'made-up-3');
   assert.deepEqual([days(app), ...pack(app)], [5, 1986, 2286], 'this week keeps its targets');
   assert.match(targetsScreen(app), /Your current program has 3 training days a week\. Your targets change to it on Monday, [A-Z][a-z]{2} \d+\./);
@@ -2315,6 +2319,7 @@ test('the training days follow the current program, so the week keeps its averag
   assert.match(shown, /Your current program has 3 training days a week\. .*With 3 training days a week, your week averages 2,200 kcal\./);
   assert.doesNotMatch(shown, /change to it on Monday/);
   assert.match(app.screen(), /id="tdn"[^>]*value="3"/);
+  firstSet(app);
   load(app, daysProgram(4, 'made-up-3')); // the same block again, with a new program file
   assert.equal(days(app), 3);
   nextMonday(app);
@@ -2325,6 +2330,7 @@ test('on top, the plan counts the days of the new program', async () => {
   const app = await onBlock(5, 'top');
   assert.equal(planKg(app), -286);
   load(app, daysProgram(3));
+  firstSet(app);
   await use(app, 'made-up-3');
   assert.deepEqual([days(app), planKg(app)], [5, -286]);
   nextMonday(app);
@@ -2363,6 +2369,7 @@ test('program days that do not fit leave the field empty, not on the old number'
   nextMonday(app);
   assert.deepEqual([days(app), ...pack(app)], [undefined, 2200, 2500]);
   assert.match(targetsScreen(app), /Your current program has 7 training days a week\. .*Enter your training days a week\./);
+  firstSet(app);
   await use(app, 'made-up-3');
   assert.equal(days(app), undefined, 'not before Monday');
   nextMonday(app);
@@ -2613,16 +2620,46 @@ test('a workout that runs past midnight on Sunday puts the week’s training day
   assert.deepEqual([days(app), ...pack(app), seen(app)], [2, 2114, 2414, 2114]);
 });
 
-test('another block or program loaded on Monday before any workout still waits for the next Monday', async () => {
+test('a block loaded on Monday before any workout sets the week’s training days at once', async () => {
+  // the 3-day block ends on Friday. A 5-day one is loaded on Monday, and all its days are done that week
+  const app = await onMonday(weeksProgram([3], 'made-up-old'));
+  ['2030-01-07', '2030-01-09', '2030-01-11'].forEach((day, d) => { on(app, day); trainDay(app, 'made-up-old', 0, d); });
+  on(app, '2030-01-14');
+  assert.deepEqual([days(app), ...pack(app)], [3, 2071, 2371]);
+  load(app, weeksProgram([5], 'made-up-new'));
+  assert.equal(app.run('S.training.current'), 'made-up-new');
+  assert.deepEqual([days(app), ...pack(app), seen(app)], [5, 1986, 2286, 1986]);
+  ['2030-01-14', '2030-01-15', '2030-01-16', '2030-01-17', '2030-01-18'].forEach((day, d) => {
+    on(app, day);
+    trainDay(app, 'made-up-new', 0, d);
+    assert.deepEqual([days(app), ...pack(app), seen(app)], [5, 1986, 2286, 2286], day);
+  });
+  on(app, '2030-01-20');
+  assert.equal(weekAims(app), 2200);
+});
+
+test('until a set of the week is ticked, a new program file or another block counts at once', async () => {
+  const app = await onMonday(weeksProgram([3], 'made-up-old'));
+  on(app, '2030-01-16'); // a Wednesday with nothing trained
+  load(app, weeksProgram([2], 'made-up-old'));
+  assert.deepEqual([days(app), ...pack(app), seen(app)], [2, 2114, 2414, 2114]);
+  load(app, weeksProgram([4], 'made-up-new'));
+  await use(app, 'made-up-new');
+  assert.deepEqual([days(app), ...pack(app), seen(app)], [4, 2029, 2329, 2029]);
+  await use(app, 'made-up-old');
+  assert.deepEqual([days(app), ...pack(app), seen(app)], [2, 2114, 2414, 2114]);
+});
+
+test('a block or program file loaded after the first set of the week waits for the next Monday', async () => {
   for (const block of ['made-up-new', 'made-up-old']) { // a new block, and a new program file for the one in use
     const app = await onMonday(weeksProgram([3], 'made-up-old'));
-    ['2030-01-07', '2030-01-08', '2030-01-09'].forEach((day, d) => { on(app, day); trainDay(app, 'made-up-old', 0, d); });
-    on(app, '2030-01-14');
+    firstSet(app);
     load(app, weeksProgram([2, 2], block));
+    if (block === 'made-up-new') await use(app, block);
     assert.equal(app.run('S.training.current'), block);
-    assert.deepEqual([days(app), ...pack(app), seen(app)], [3, 2071, 2371, 2071], block);
-    on(app, '2030-01-21');
-    assert.equal(days(app), 2, block);
+    assert.deepEqual([days(app), ...pack(app), seen(app)], [3, 2071, 2371, 2371], block);
+    on(app, '2030-01-14');
+    assert.deepEqual([days(app), ...pack(app)], [2, 2114, 2414], block);
   }
 });
 
@@ -2634,6 +2671,7 @@ test('a 7-day program with no cycle length is named under Things to check until 
   const app = await onBlock(3);
   assert.deepEqual(leftOut(app), []);
   load(app, daysProgram(7));
+  firstSet(app);
   await use(app, 'made-up-7');
   assert.deepEqual(leftOut(app), [], 'this week still has its number');
   nextMonday(app);
@@ -2665,6 +2703,7 @@ test('the line says why the days do not fit, and whose they are after a change m
   load(changed, daysProgram(7));
   await use(changed, 'made-up-7');
   nextMonday(changed);
+  firstSet(changed);
   await use(changed, 'made-up-3');
   assert.deepEqual([days(changed), leftOut(changed)[0][0]], [undefined, TOO_MANY.replace('Your program', 'This week’s program')]);
 });
@@ -2672,6 +2711,7 @@ test('the line says why the days do not fit, and whose they are after a change m
 test('a program loaded mid-week that will not fit is not promised for Monday', async () => {
   const many = await onBlock(3);
   load(many, daysProgram(7));
+  firstSet(many);
   await use(many, 'made-up-7');
   assert.equal(days(many), 3, 'this week keeps its number');
   let shown = targetsScreen(many);
@@ -2682,6 +2722,7 @@ test('a program loaded mid-week that will not fit is not promised for Monday', a
   load(low, daysProgram(3));
   await choose(low, 'rest');
   load(low, daysProgram(6));
+  firstSet(low);
   await use(low, 'made-up-6');
   assert.equal(days(low), 3);
   shown = targetsScreen(low);
