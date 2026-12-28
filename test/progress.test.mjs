@@ -404,7 +404,7 @@ test('the goal date, the Pace card and the copied week summary plan by the same 
   for (const [lb, goal, pct, plan, goalLb] of [[130, 'lose', 0.6, '−0.8', 120], [240, 'lose', 0.6, '−1.4', 220],
     [130, 'bulk', 0.25, '+0.3', 140], [240, 'bulk', 0.25, '+0.6', 250]]) {
     const app = weighing(lb, 0, goal, `S.targets.${goal}Pct=${pct};S.targets.goalKg=${goalLb}*KG_PER_LB`);
-    const said = `${goal} at ${lb}`, avg = app.run('paceWeight(today())');
+    const said = `${goal} at ${lb}`, avg = app.run('lastAvg()');
     assert.ok(Math.abs(avg / 0.45359237 - lb) < 0.01, said);
     const want = (goal === 'lose' ? -1 : 1) * pct / 100 * avg; // kg a week
     assert.ok(Math.abs(app.run('weekStats(ui.week).planKg') - want) < 1e-9, said);

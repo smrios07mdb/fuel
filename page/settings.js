@@ -746,29 +746,22 @@ function goalNotice(){
    targets.bulkPct hold what was saved. With none, the 500 kcal of GOALS. PACE is what is suggested */
 const PACE={lose:0.6,bulk:0.25},PACE_LOW=0.1,PACE_HIGH=1;
 const okPace=x=>isNum(x)&&x>=PACE_LOW&&x<=PACE_HIGH;
-/* the weight a pace is a share of on day k: the 7-day average, or with too few weigh-ins that week, that of the last
-   week that had one. So the target stays put when the weigh-ins stop */
-function paceWeight(k){
-  const avg=avgW(k);if(avg!==null)return avg;
-  const last=Object.keys(S.weights).filter(d=>d<=k).sort().pop();
-  return last?avgW(last)??S.weights[last]:null;
-}
 /* what a goal plans a day, in kcal over the burn (under it when below 0). null where it has no planned pace */
 function planKcal(goal,pct,kg){
   const g=GOALS.find(x=>x[0]===goal);if(!g||g[2]===null)return null;
   return pct&&kg?Math.sign(g[2])*pct/100*kg*KCAL_PER_KG/7:g[2];
 }
-const planNow=()=>{const g=planGoal();return planKcal(g,S.targets[g+'Pct'],paceWeight(today()))};
+const planNow=()=>{const g=planGoal();return planKcal(g,S.targets[g+'Pct'],lastAvg())};
 const stepWords=step=>fmt(Math.round(Math.abs(step)/10)*10)+' kcal';
 /* the pace field, under Lose and Bulk: what it comes to in calories, and the suggested one */
 function paceHTML(){
   const T=S.targets,g=T.goal,best=PACE[g];if(!best)return '';
-  const set=T[g+'Pct'],kg=paceWeight(today()),side=g==='lose'?'under':'over',u=wUnit();
+  const set=T[g+'Pct'],kg=lastAvg(),side=g==='lose'?'under':'over',u=wUnit();
   const weight=kg===null?'':r1(toDisp(kg))+' '+u,at=p=>stepWords(planKcal(g,p,kg));
   let says;
   if(kg===null)says=`Log a weight to use a pace. Until then your target is 500 kcal ${side} your burn.`;
   else{
-    const from=avgW(today())!==null?`${weight} is your 7-day average.`:`${weight} is from your last weigh-ins, up to ${shortDate(Object.keys(S.weights).filter(d=>d<=today()).sort().pop())}.`;
+    const from=avgW(today())!==null?`${weight} is your 7-day average.`:`${weight} is from your last weigh-ins, up to ${shortDate(latestWeight().k)}.`;
     says=(set?`${set}% of ${weight} is ${at(set)} a day ${side} your burn. `:`Now 500 kcal a day ${side} your burn, which is ${r2(500*7/KCAL_PER_KG/kg*100)}% of ${weight} a week. `)+from
       +(set===best?'':` Suggested: ${best}%, or ${at(best)} a day.`);
   }
