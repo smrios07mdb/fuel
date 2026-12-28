@@ -359,8 +359,8 @@ test('the week counts ticked sets on the day each workout began, and a set witho
 
   const copied = app.run(`weekText('2018-12-31')`);
   assert.match(copied, /\nTraining: 2 workouts of 2 planned · 4 sets\n/);
-  assert.match(copied, /\nMon, Dec 31: nothing logged · burn n\/a · 3 sets · empty\n/);
-  assert.match(copied, /\nTue, Jan 1: nothing logged · burn n\/a · empty\n/);
+  assert.match(copied, /\nMon, Dec 31: nothing logged · daily burn n\/a · 3 sets · empty\n/);
+  assert.match(copied, /\nTue, Jan 1: nothing logged · daily burn n\/a · empty\n/);
 });
 
 test('with no training program the week has no workouts to count, and the summary leaves them out', async () => {
@@ -693,15 +693,30 @@ test('the week’s average burn and pace leave out a short watch day, as the dai
   const app = burnApp({ watch: range(0, 27), hours: 14, before: 28 }), start = app.run('monday(addDays(today(),-7))');
   app.run(`S.health[addDays('${start}',2)]={active:700,resting:0,watchHours:3};ui.week='${start}'`);
   // the other six days: 3,000 × 0.9 burned and 2,700 eaten, so no change is implied
-  assert.deepEqual(app.json(`(s=>[s.burn,s.burnDays,Math.round(s.expKg*1000),s.bothN])(weekStats('${start}'))`), [2700, 6, 0, 6]);
+  assert.deepEqual(app.json(`(s=>[s.burn,s.burnDays,Math.round(s.expKg*1000),s.bothN])(weekStats('${start}'))`), [3000, 6, 0, 6]);
   const copied = app.run(`weekText('${start}')`);
-  assert.match(copied, /\nBurn from your watch: avg 2,700 kcal\/day over 6 days, corrected × 0\.90\n/);
+  assert.match(copied, /\nBurn from your watch: avg 3,000 kcal\/day over 6 days · daily burn avg 2,700 kcal\/day, corrected × 0\.90\n/);
   assert.match(copied, /· daily burn 2,700 \(from your watch, corrected\)\n/);
   assert.match(copied, /\nWatch correction: corrected × 0\.90 · 28 complete days in the last 28 \(22 needed to correct the watch\)\n/);
   assert.match(app.energy(), /class="chip lime">Corrected</);
-  assert.equal(copied.match(/· burn [\d,]+ \(not counted\) ·/g).length, 1);
-  assert.match(copied, /· burn 630 \(not counted\) ·/);
+  assert.equal(copied.match(/· daily burn [\d,]+ \(not counted\) ·/g).length, 1);
+  assert.match(copied, /· daily burn 630 \(not counted\) ·/);
   assert.match(app.run('pWeek()'), /From intake − burn.{0,80}· 6 days/);
+});
+
+test('the Food page and the week summary give the same burn from the watch, and call the corrected one daily burn', () => {
+  // the watch says 3,000 a day, and 2,700 eaten at a steady weight makes the daily burn 2,700
+  const app = burnApp({ watch: range(0, 27), before: 28 }), start = app.run('monday(addDays(today(),-7))');
+  app.run(`ui.week='${start}'`);
+  const food = app.energy(), copied = app.run(`weekText('${start}')`);
+  const onFood = food.match(/Burn from your watch, 7-day average<\/span><span[^>]*>([\d,]+) kcal/)[1];
+  const inSummary = copied.match(/\nBurn from your watch: avg ([\d,]+) kcal/)[1];
+  assert.deepEqual([onFood, inSummary], ['3,000', '3,000']);
+  assert.match(food, /Daily burn, estimate[^<]*<\/div><div class="hero">2,700</);
+  assert.match(copied, /· daily burn 2,700 \(from your watch, corrected\)\n/);
+  assert.match(copied, /\nBurn from your watch: .* · daily burn avg 2,700 kcal\/day, corrected × 0\.90\n/);
+  assert.equal(copied.match(/· daily burn 2,700 · /g).length, 7, 'each day line');
+  assert.doesNotMatch(copied, /[·−] burn /, 'no number is called just burn');
 });
 
 test('the lift line compares the latest workout only with workouts of the same program day', async () => {
@@ -759,6 +774,40 @@ test('with one workout outside the lighter week, the lift compares it with nothi
   assert.equal(app.run('liftLine().says'), 'No same workout to compare');
   await onProgressPage(app);
   assert.equal(await liftTitle(app), 'Wobble press');
+});
+
+/* The same block loaded again, with the lighter week on the cycle `marked`. Days finished before keep how they were
+   done (keptHold), whatever their cycle says now */
+const loadedAgain = (app, marked) => {
+  const program = JSON.parse(read('test/browser/made-up-program.json'));
+  program.cycles = program.cycles.map((_, i) => ({ plan: 'usual', ...(i === marked && { hold: true }) }));
+  app.run(`addProgram(readProgram(${JSON.stringify(JSON.stringify(program))}))`);
+};
+
+test('a finished week stays a normal one after its cycle is loaded again as the lighter week', async () => {
+  const app = byCycle([100, 110]);
+  loadedAgain(app, 1);
+  assert.deepEqual(app.json(`[0,1].map(c=>trHolds(blocks()['made-up-a'],c,0))`), [false, false]);
+  assert.deepEqual(liftLineOf(app), ['Up 10 lb', [100, 110]]);
+  assert.match(shown(await onProgressPage(app)), /Wobble press 110 lb Up 10 lb/);
+  assert.equal(await liftTitle(app), 'Wobble press is up 12 lb in 2 cycles');
+});
+
+test('a finished lighter week stays one after the file is loaded without its mark', async () => {
+  const app = byCycle([100, 105, 60]);
+  loadedAgain(app);
+  assert.equal(app.run(`trHolds(blocks()['made-up-a'],2,0)`), true);
+  assert.deepEqual(liftLineOf(app), ['Up 5 lb', [100, 105]]);
+  assert.match(shown(await onProgressPage(app)), /Wobble press 105 lb Up 5 lb/);
+  assert.equal(await liftTitle(app), 'Wobble press is up 6 lb in 2 cycles');
+});
+
+test('a cycle with one day done normally and one held is compared by both on the lift chart', async () => {
+  const app = byCycle([100, 110]);
+  loadedAgain(app, 1); // day 1 of cycle 2 was finished before; day 2 is done as part of the lighter week
+  liftedOn(app, '2030-01-12', 70, { cycle: 1, day: 1 });
+  await onProgressPage(app);
+  assert.equal(await liftTitle(app), 'Wobble press is up 12 lb in 2 cycles');
 });
 
 test('cycles that hold the loads are compared when there are no others', async () => {
