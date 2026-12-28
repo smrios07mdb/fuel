@@ -2,7 +2,7 @@
 // Shared helpers are in helpers.mjs. Run: node --test test/settings.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { flush, memoryStorage, memoryDb, openApp, fromPlus, logByPaste, text, replaceOff, replace, pickFile, importFile, todayTotals, rounded, LINES, LINES_TOTAL, fillUp, DAMAGED, settle, putSnap, damagedWithSnapshot, usedPhone, PROGRAM_A, PROGRAM_B, loadProgram, training, logSets, withTwoBlocks, eraseAll, setClock, block, phoneInbox, watchApp, arrive, tapTime, entryOf, setEntry, writePhone, connected, openBody, words, eatDays, moveTo, meal } from './helpers.mjs';
+import { flush, memoryStorage, memoryDb, openApp, fromPlus, logByPaste, text, replaceOff, replace, pickFile, importFile, todayTotals, rounded, LINES, LINES_TOTAL, fillUp, DAMAGED, settle, putSnap, damagedWithSnapshot, usedPhone, PROGRAM_A, PROGRAM_B, loadProgram, training, logSets, withTwoBlocks, eraseAll, setClock, block, phoneInbox, watchApp, arrive, tapTime, entryOf, setEntry, writePhone, connected, openBody, words, eatDays, moveTo, meal, addProgramTo } from './helpers.mjs';
 
 // Back up now, on Settings, Backup, and back to Foods.
 async function backUp(app) {
@@ -1952,3 +1952,198 @@ test('an older backup keeps 500 kcal, a backup carries the pace, and a damaged o
   for (const bad of ["j.targets.losePct=5", "j.targets.bulkPct='0.25'", "j.targets.losePct=0", "j.targetHistory[today()].pct='1'"])
     assert.equal(fresh.run(`(()=>{const j=JSON.parse(JSON.stringify(S));${bad};return readData(JSON.stringify(j))})()`), null, bad);
 });
+
+// ---------- where training day food comes from ----------
+// atWeight's person burns 2,700 kcal. Here a training day gets 300 kcal more than the goal's calories.
+const WITH_TRAINING = 'S.targets.goalKg=0;S.targets.trainOn=true;S.targets.trainKcal=S.targets.kcal+300';
+function trainingPerson(goal = 'lose', setUp = '') {
+  const app = atWeight(90, goal, 'syncGoal()');
+  app.run(`${WITH_TRAINING};${setUp};save();render()`);
+  return app;
+}
+const targetsScreen = app => { app.run("ui.tab='settings';ui.sp='targets';render()"); return words(app.screen()); };
+const type = (app, data, value) => { targetsScreen(app); app.fire('change', { dataset: data, value }); };
+const choose = async (app, from) => { targetsScreen(app); await app.tap('trainFrom', { v: from }); };
+const pack = app => app.json('[makePack().targets.rest.kcal,makePack().targets.train.kcal]');
+const weekAverage = (app, days) => { const [rest, train] = pack(app); return Math.round((train * days + rest * (7 - days)) / 7); };
+const planKg = app => Math.round(app.run('goalInfo().plan') * 7700); // kcal a day
+
+test('with no choice made, training day food stays on top and the plan leaves it out, as in older data', () => {
+  const app = trainingPerson();
+  assert.deepEqual([...pack(app), planKg(app)], [2200, 2500, -500]);
+  const shown = targetsScreen(app);
+  assert.match(shown, /Extra food comes from Rest days On top Training day kcal/);
+  assert.match(shown, /Choose where it comes from\. Until then it is on top, and your goal date leaves it out\./);
+  assert.doesNotMatch(app.screen(), /data-a="trainFrom" data-v="\w+" class="on"/);
+  assert.equal(app.run("'over' in S.targetHistory[today()]"), false);
+});
+
+test('rest days pay for training days, so the week averages the goal calories on every goal', async () => {
+  for (const [goal, average] of [['lose', 2200], ['maintain', 2700], ['bulk', 3200], ['custom', 2600]]) {
+    const app = trainingPerson(goal, goal === 'custom' ? 'S.targets.kcal=2600;S.targets.trainKcal=2900' : '');
+    addProgramTo(app); // two days in a cycle of 8.5: two a week
+    await choose(app, 'rest');
+    assert.equal(app.run('S.targets.trainDays'), 2, goal);
+    assert.deepEqual(pack(app), [average - 86, average + 214], goal);
+    assert.equal(weekAverage(app, 2), average, goal);
+    assert.equal(app.run('S.targets.kcal'), average, 'the Kcal field keeps the goal calories');
+    assert.equal(app.run('targetsOn(today()).kcal'), average - 86, goal);
+    assert.equal(app.run('goalInfo().plan===null?null:Math.round(goalInfo().plan*7700)'), { lose: -500, maintain: 0, bulk: 500, custom: null }[goal], goal);
+    assert.match(targetsScreen(app), new RegExp(`Your target is ${(average - 86).toLocaleString('en-US')} kcal on rest days and ${(average + 214).toLocaleString('en-US')} on training days`), goal);
+    assert.match(targetsScreen(app), /Calories and carbs here are your weekly averages\. .*Your current program has 2 training days a week\. /, goal);
+    assert.deepEqual(pack(openApp(app.localStorage)), pack(app), goal);
+  }
+});
+
+test('with no program the days are asked for, and nothing moves until they are typed', async () => {
+  const app = trainingPerson();
+  await choose(app, 'rest');
+  assert.equal(app.run('S.targets.trainDays'), undefined);
+  assert.deepEqual(pack(app), [2200, 2500]);
+  assert.match(targetsScreen(app), /Enter your training days a week\. Until then rest days do not change\./);
+  type(app, { train: 'days' }, '4');
+  assert.deepEqual(pack(app), [2029, 2329]);
+  assert.match(targetsScreen(app), /A training day gets 300 kcal more than a rest day\. .*Rest days get 2,029 kcal\. With 4 training days a week, your week averages 2,200 kcal\./);
+  for (const slip of ['0', '7', 'often']) {
+    type(app, { train: 'days' }, slip);
+    assert.equal(app.run('S.targets.trainDays'), 4, slip);
+  }
+  type(app, { train: 'days' }, '');
+  assert.deepEqual(pack(app), [2200, 2500]);
+});
+
+test('with rest days paying, the training day field is what a training day gets', async () => {
+  const app = trainingPerson('lose', 'S.targets.trainDays=4');
+  await choose(app, 'rest');
+  type(app, { train: 'kcal' }, '2400');
+  assert.deepEqual([...pack(app), weekAverage(app, 4)], [1933, 2400, 2200]);
+  type(app, { train: 'c' }, '300');
+  assert.equal(app.run('aimFor(true).c'), 300);
+  assert.equal(weekAverage(app, 4), 2200);
+  type(app, { train: 'kcal' }, '');
+  assert.deepEqual(pack(app), [2200, 2200]);
+  // so much on training days that the rest days would not be a meal is refused
+  type(app, { train: 'kcal' }, '4000');
+  assert.deepEqual(pack(app), [2200, 2200]);
+  type(app, { train: 'kcal' }, '2500');
+  app.run('S.targets.trainDays=6;S.targets.trainKcal=S.targets.kcal+2000;delete S.targets.trainFrom;save()');
+  await choose(app, 'rest');
+  assert.equal(app.run('S.targets.trainFrom'), undefined);
+});
+
+test('on top, the plan pace and the goal date count the extra food', async () => {
+  const app = trainingPerson('lose', 'S.targets.goalKg=80;S.targets.trainDays=4');
+  const before = app.run('goalInfo().planEta.days');
+  await choose(app, 'top');
+  assert.deepEqual(pack(app), [2200, 2500], 'the targets stay');
+  assert.equal(planKg(app), -329);
+  assert.equal(Math.round(app.run('weekStats(monday(today())).planKg') * 7700 / 7), -329);
+  assert.ok(app.run('goalInfo().planEta.days') > before * 1.4, 'a later goal date');
+  assert.match(targetsScreen(app), /With 4 training days a week, that is 171 kcal more a day on average\. Your plan is now 330 kcal a day under your burn\./);
+  await app.tap('trainFrom', { v: 'rest' });
+  assert.equal(planKg(app), -500);
+  await app.tap('undo');
+  assert.equal(app.run('S.targets.trainFrom'), 'top');
+  type(app, { train: 'kcal' }, '3200');
+  assert.match(targetsScreen(app), /That cancels your cut\./);
+  assert.equal(app.run('goalInfo().planEta.away'), true);
+});
+
+test('a past week keeps what its plan counted on top, and a past day keeps its targets', async () => {
+  const app = openApp();
+  setClock(app, '2030-02-06T12:00:00');
+  app.run(`for(let i=1;i<=7;i++)S.health[addDays(today(),-i)]={active:700,resting:2000};S.targets.goal='lose';S.targets.trainDays=4;save();render();
+    S.targets.trainOn=true;S.targets.trainKcal=2500;S.targets.trainFrom='top';save();render()`);
+  setClock(app, '2030-02-12T12:00:00');
+  app.run("S.targets.trainFrom='rest';save();render()");
+  assert.equal(Math.round(app.run("weekStats('2030-02-04').planKg") * 7700 / 7), -329);
+  assert.equal(Math.round(app.run("weekStats('2030-02-11').planKg") * 7700 / 7), -500);
+  assert.equal(app.run("targetsOn('2030-02-08').kcal"), 2200);
+  assert.equal(app.run('targetsOn(today()).kcal'), 2029);
+});
+
+test('a typed Kcal keeps the training day gap, also back from Custom to a goal', () => {
+  const app = trainingPerson();
+  type(app, { set: 'targets.kcal' }, '2000');
+  assert.deepEqual([app.run('S.targets.goal'), ...pack(app)], ['custom', 2000, 2300]);
+  type(app, { set: 'targets.kcal' }, '1900');
+  assert.deepEqual(pack(app), [1900, 2200]);
+  app.run("A.goal({g:'lose'})");
+  assert.deepEqual(pack(app), [2200, 2500]);
+  app.run("A.goal({g:'custom'});A.goal({g:'bulk'})");
+  assert.deepEqual(pack(app), [3200, 3500]);
+  // one that was never typed stays the same as other days
+  const none = atWeight(90, 'lose', 'S.targets.goalKg=0;S.targets.trainOn=true');
+  type(none, { set: 'targets.kcal' }, '2000');
+  assert.deepEqual([none.run('S.targets.trainKcal'), ...pack(none)], [undefined, 2000, 2000]);
+});
+
+test('with rest days paying, the pace and the hold at the goal weight move the weekly average', async () => {
+  const app = trainingPerson('lose', 'S.targets.trainDays=4;S.targets.goalKg=80');
+  await choose(app, 'rest');
+  await app.tap('usePace');
+  assert.deepEqual([app.run('S.targets.kcal'), ...pack(app)], [2110, 1939, 2239]);
+  weigh(app, 80);
+  assert.deepEqual([app.run('planGoal()'), app.run('S.targets.kcal'), ...pack(app)], ['maintain', 2700, 2529, 2829]);
+});
+
+test('an older backup keeps its own targets with no choice made, a newer one carries it, a damaged one is refused', async () => {
+  const older = trainingPerson().run('JSON.stringify(backupData())');
+  assert.doesNotMatch(older, /trainFrom|trainDays|"over"/);
+  const app = trainingPerson('lose', 'S.targets.trainDays=4');
+  await choose(app, 'rest');
+  app.context.older = older;
+  assert.match(app.run('targetChange(bringNext(readData(older),[]))'), /Extra food comes from: Rest days now, not chosen after\. Training days a week: 4 now, not set after\./);
+  await importFile(app, older);
+  assert.deepEqual([...pack(app), app.run('S.targets.trainFrom')], [2200, 2500, undefined]);
+
+  const newer = trainingPerson('lose', 'S.targets.trainDays=4');
+  await choose(newer, 'top');
+  const fresh = openApp();
+  await importFile(fresh, newer.run('JSON.stringify(backupData())'));
+  assert.deepEqual(fresh.json('[S.targets.trainFrom,S.targets.trainDays]'), ['top', 4]);
+  assert.deepEqual(fresh.json('S.targetHistory'), newer.json('S.targetHistory'));
+  for (const bad of ["j.targets.trainFrom='both'", 'j.targets.trainDays=0', "j.targets.trainDays='4'", "j.targetHistory[today()].over='1'"])
+    assert.equal(fresh.run(`(()=>{const j=JSON.parse(JSON.stringify(S));${bad};return readData(JSON.stringify(j))})()`), null, bad);
+});
+
+test('a Kcal that would leave rest days under 800 is refused, also one lowered while the switch was off', async () => {
+  const app = trainingPerson('custom', 'S.targets.kcal=2200;S.targets.trainKcal=2500;S.targets.trainDays=4');
+  await choose(app, 'rest');
+  const before = pack(app);
+  type(app, { set: 'targets.kcal' }, '900'); // rest days would get 729
+  assert.deepEqual([app.run('S.targets.kcal'), ...pack(app)], [2200, ...before]);
+  assert.match(text(app, '#toast'), /under 800 kcal\. Enter more calories/);
+  type(app, { set: 'targets.kcal' }, '1000');
+  assert.deepEqual(pack(app), [829, 1129]);
+
+  await app.tap('trainOn');
+  type(app, { set: 'targets.kcal' }, '900'); // with the switch off there are no rest days to leave too little
+  await app.tap('trainOn');
+  assert.deepEqual([app.run('S.targets.trainOn'), app.run('S.targets.trainFrom'), ...pack(app)], [true, undefined, 900, 1200]);
+  assert.match(text(app, '#toast'), /no choice is set/);
+  await app.tap('undo');
+  assert.deepEqual([app.run('S.targets.trainOn'), app.run('S.targets.trainFrom')], [false, 'rest']);
+});
+
+test('7 saved days do not fit rest days: the program fills them in, or the field is left empty', async () => {
+  for (const [program, days] of [[true, 2], [false, undefined]]) {
+    const app = trainingPerson('lose', 'S.targets.trainDays=7');
+    if (program) addProgramTo(app);
+    await choose(app, 'top');
+    assert.equal(app.run('S.targets.trainDays'), 7);
+    await choose(app, 'rest');
+    assert.equal(app.run('S.targets.trainDays'), days, program ? 'from the program' : 'empty');
+    if (!program) assert.match(targetsScreen(app), /Enter your training days a week\./);
+  }
+});
+
+test('a training day number too low to work out keeps the old one and says so', async () => {
+  const app = trainingPerson('lose', 'S.targets.trainDays=6');
+  await choose(app, 'rest');
+  const before = pack(app);
+  type(app, { train: 'kcal' }, '1800');
+  assert.deepEqual(pack(app), before);
+  assert.match(text(app, '#toast'), /Enter more calories\./);
+});
+
