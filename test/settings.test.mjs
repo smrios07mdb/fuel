@@ -2579,3 +2579,26 @@ test('the line says why the days do not fit, and whose they are after a change m
   await use(changed, 'made-up-3');
   assert.deepEqual([days(changed), leftOut(changed)[0][0]], [undefined, TOO_MANY.replace('Your program', 'This week’s program')]);
 });
+
+test('a program loaded mid-week that will not fit is not promised for Monday', async () => {
+  const many = await onBlock(3);
+  load(many, daysProgram(7));
+  await use(many, 'made-up-7');
+  assert.equal(days(many), 3, 'this week keeps its number');
+  let shown = targetsScreen(many);
+  assert.match(shown, /Your current program has 7 training days a week, but your food plan takes at most 6\. Set your training days\./);
+  assert.doesNotMatch(shown, /on Monday/);
+
+  const low = trainingPerson('custom', 'S.targets.kcal=1500;S.targets.trainKcal=2500');
+  load(low, daysProgram(3));
+  await choose(low, 'rest');
+  load(low, daysProgram(6));
+  await use(low, 'made-up-6');
+  assert.equal(days(low), 3);
+  shown = targetsScreen(low);
+  assert.match(shown, /Your current program has 6 training days a week, which would put rest days under 800 kcal\. Set your training days\./);
+  assert.doesNotMatch(shown, /on Monday/);
+  type(low, { train: 'days' }, '4'); // a number of one's own stays, so nothing more is asked
+  assert.match(targetsScreen(low), /Your current program has 6 training days a week\. Training day kcal/);
+});
+

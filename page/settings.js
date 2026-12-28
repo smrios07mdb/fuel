@@ -880,6 +880,12 @@ function weekPlanDays(data=S){
   return daysAWeek(b,first?first.cycle:trStart(b).c);
 }
 const holdDays=(T,days)=>T.trainPlan={week:monday(today()),days};
+/* why n training days a week do not fit the choice, as the words that follow them in a line. '' when they fit */
+function daysMisfit(n,T=S.targets){
+  const max=maxTrainDays(T.trainFrom);
+  if(n>max)return `, but your food plan takes at most ${max}`;
+  return T.trainOn&&restTooLow(T.trainFrom,n,trainExtra(T),T.kcal)?', which would put rest days under 800 kcal':'';
+}
 /* targets.trainDays follows the current program from Monday to Monday, unless a number of one's own was typed
    (targets.trainDaysOwn). One that does not fit the choice, or would leave rest days under the lowest target, leaves it
    empty: an old number would share the extra over days the program no longer has. True when the number changed.
@@ -890,7 +896,7 @@ function followProgramDays(data=S){
   const n=weekPlanDays(data);
   if(!T.trainPlan||T.trainPlan.week!==monday(today()))holdDays(T,n);
   if(T.trainDaysOwn||n===null||n===T.trainDays)return false;
-  const fits=n<=maxTrainDays(T.trainFrom)&&!(T.trainOn&&restTooLow(T.trainFrom,n,trainExtra(T),T.kcal)),days=fits?n:undefined;
+  const days=daysMisfit(n,T)?undefined:n;
   if(days===T.trainDays)return false;
   if(days)T.trainDays=days;else delete T.trainDays;
   return true;
@@ -899,12 +905,9 @@ function followProgramDays(data=S){
 const restTooLow=(from,n,extra,kcal=S.targets.kcal)=>from==='rest'&&n>=1&&n<=maxTrainDays(from)&&extra>0&&kcal-extra*n/7<LIMITS['targets.kcal'][0];
 /* why the field is empty, for Things to check, when it is that the program's days do not fit. Else '' */
 function daysLeftOut(){
-  const T=S.targets,n=T.trainOn&&T.trainFrom&&!T.trainDays?weekPlanDays():null;
-  if(n===null)return '';
+  const T=S.targets,n=T.trainOn&&T.trainFrom&&!T.trainDays?weekPlanDays():null,why=n===null?'':daysMisfit(n);
   // after a change of program in the middle of a week, the week's number is not the program's
-  const max=maxTrainDays(T.trainFrom),has=`${n===programDays()?'Your':'This week’s'} program has ${plural(n,'training day')} a week`;
-  return n>max?`${has}, but your food plan takes at most ${max}. Set your training days.`
-    :restTooLow(T.trainFrom,n,trainExtra())?`${has}, which would put rest days under 800 kcal. Set your training days.`:'';
+  return why&&`${n===programDays()?'Your':'This week’s'} program has ${plural(n,'training day')} a week${why}. Set your training days.`;
 }
 const REST_LOW='That leaves rest days under 800 kcal. Lower the training day calories first.';
 const REST_LOW_KCAL='That leaves rest days under 800 kcal. Enter more calories, or lower training day calories first.';
@@ -963,9 +966,11 @@ function trainHTML(){
   const head=`<button class="switch" data-a="trainOn" role="switch" aria-checked="${on}"><span>Different targets on training days</span><i aria-hidden="true"></i></button>`;
   if(!on)return head;
   const aim=aimFor(true),plan=programDays(),from=T.trainFrom;
-  const later=!T.trainDaysOwn&&plan!==weekPlanDays()?` Your targets change to it on Monday, ${shortDate(addDays(monday(today()),7))}.`:'';
+  // the program's days, when they are not this week's: they are taken on Monday, unless they do not fit
+  const next=from&&plan&&!T.trainDaysOwn&&plan!==weekPlanDays(),why=next?daysMisfit(plan):'';
+  const later=!next?'.':why?`${why}. Set your training days.`:`. Your targets change to it on Monday, ${shortDate(addDays(monday(today()),7))}.`;
   return head+`<div class="field"><span class="micro" id="tfrom">Extra food comes from</span><div class="seg" role="group" aria-labelledby="tfrom">${TRAIN_FROM.map(([v,l])=>`<button data-a="trainFrom" data-v="${v}" class="${from===v?'on':''}" aria-pressed="${from===v}">${l}</button>`).join('')}</div></div>`
-    +(from?`<div class="inline">${fld('Training days a week','tdn','days',T.trainDays||'')}</div>`+(plan?`<p class="note">Your current program has ${plural(plan,'training day')} a week.${later}</p>`:''):'')
+    +(from?`<div class="inline">${fld('Training days a week','tdn','days',T.trainDays||'')}</div>`+(plan?`<p class="note">Your current program has ${plural(plan,'training day')} a week${later}</p>`:''):'')
     +`<div class="inline">${fld('Training day kcal','tdk','kcal',aim.kcal)}${fld('Training day carbs g','tdc','c',aim.c)}</div>
     <p class="note" id="tdnote">${trainNote()}</p><p class="note">A day counts as a training day once you tick a set, or mark it on Foods.</p>`;
 }
