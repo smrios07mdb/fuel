@@ -35,15 +35,20 @@ struct FinishScreen: View {
                 .foregroundStyle(look.text)
                 .frame(maxWidth: .infinity, minHeight: 24, alignment: .leading)
                 .padding(.top, 4).padding(.horizontal, 16)
-                HStack(spacing: 6) {
-                    NumberTile(number: "\(summary.minutes) min", label: "Time", fill: look.card)
-                    NumberTile(number: "\(summary.done) of \(summary.planned)", label: "Sets", fill: look.card)
+                // On the smallest watch a failed save's words need the room of the two numbers to show whole.
+                if failed {
+                    ViewThatFits(in: .vertical) {
+                        VStack(spacing: 0) {
+                            tiles(summary)
+                            words(summary)
+                        }
+                        words(summary)
+                    }
+                    .layoutPriority(1)
+                } else {
+                    tiles(summary)
+                    words(summary)
                 }
-                .padding(.horizontal, Screen.side).padding(.top, 3)
-                Text(note(summary) ?? heartLine).font(Type.sans(16)).foregroundStyle(look.muted)
-                    .lineLimit(2).fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 16).padding(.top, 4)
                 Spacer(minLength: 0)
                 buttons(summary)
                     .padding(.horizontal, Screen.side)
@@ -57,6 +62,21 @@ struct FinishScreen: View {
         }
     }
 
+    private func tiles(_ summary: WorkoutSummary) -> some View {
+        HStack(spacing: 6) {
+            NumberTile(number: "\(summary.minutes) min", label: "Time", fill: look.card)
+            NumberTile(number: "\(summary.done) of \(summary.planned)", label: "Sets", fill: look.card)
+        }
+        .padding(.horizontal, Screen.side).padding(.top, 3)
+    }
+
+    private func words(_ summary: WorkoutSummary) -> some View {
+        Text(note(summary) ?? heartLine).font(Type.sans(16)).foregroundStyle(look.muted)
+            .lineLimit(failed ? 3 : 2).fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16).padding(.top, 4)
+    }
+
     private var heartLine: String {
         let rate = model.live.averageHeart.map(String.init) ?? "--"
         let burned = model.live.kcal.map(String.init) ?? "--"
@@ -65,7 +85,7 @@ struct FinishScreen: View {
 
     /// What takes the place of the heart line when there is something to say.
     private func note(_ summary: WorkoutSummary) -> String? {
-        if failed { return "Not saved yet. Your sets are safe." }
+        if failed { return "Apple Health did not save it. Your sets are safe." }
         return summary.done == 0 ? "No sets logged, so nothing to save." : nil
     }
 
@@ -73,9 +93,11 @@ struct FinishScreen: View {
     private func buttons(_ summary: WorkoutSummary) -> some View {
         if failed {
             HStack(spacing: 6) {
-                Button("Skip Health") { Task { await save(summary, skipHealth: true) } }.buttonStyle(PillStyle())
+                Button("Save without") { Task { await save(summary, skipHealth: true) } }.buttonStyle(PillStyle())
                 Button("Try again") { Task { await save(summary) } }.buttonStyle(PillStyle(fill: .lime))
             }
+            // On a narrow watch each takes two lines.
+            .multilineTextAlignment(.center)
         } else {
             VStack(spacing: 6) {
                 if summary.done > 0 || training.session?.saving != nil {

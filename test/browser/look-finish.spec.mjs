@@ -113,13 +113,13 @@ test('with nothing logged yet, the sheet still searches saved meals as well as f
   await expect(toast(page).locator('span')).toHaveText('Oats bowl added');
 });
 
-test('“See your burn” in Settings opens the food chart at the burn estimate', async ({ context }) => {
+test('“See your daily burn” in Settings opens the food chart at the burn estimate', async ({ context }) => {
   const page = await phone(context);
   await page.evaluate(() => { S.weights[today()] = 82; save(); render(); });
   await progressScreen(page, 'week'); // another screen of Progress was open last: the button still finds its own
   await tab(page, 'Settings');
   await page.getByRole('button', { name: /^Profile/ }).click();
-  await page.getByRole('button', { name: 'See your burn' }).click();
+  await page.getByRole('button', { name: 'See your daily burn' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Food');
   await expect(page.locator('#energy').getByText('Daily burn, estimate')).toBeInViewport();
   await expect(page.locator('#energy .hero')).toBeInViewport();

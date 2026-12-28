@@ -261,6 +261,6 @@ test('Apple Health lists the newest weight, burn and body fat, each with its day
   await fill(page, TODAY);
   await page.evaluate(() => { A.tab({ t: 'settings' }); A.sp({ p: 'health' }); });
   const now = page.locator('.healthnow .kv');
-  await expect(now.locator('.k')).toHaveText(['Weight', 'Burn', 'Body fat']);
+  await expect(now.locator('.k')).toHaveText(['Weight', 'Burn from your watch', 'Body fat']);
   await expect(now.locator('.v')).toHaveText([/^[\d.]+ lb, today$/, /^[\d,]+ kcal, yesterday$/, /^[\d.]+%, today$/]);
 });

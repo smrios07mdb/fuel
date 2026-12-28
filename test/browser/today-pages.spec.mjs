@@ -61,7 +61,7 @@ const CARDS = [
   reading('breathing', 'Breathing rate', '14.1 breaths a minute'),
   reading('onTime', 'Sleep on time', '78 %'),
   reading('steps', 'Steps', '8,420 steps so far'),
-  reading('burn', 'Burn', '2,710 kcal so far'),
+  reading('burn', 'Burn from your watch', '2,710 kcal so far'),
   reading('wrist', 'Wrist temperature', '34.6 °C'),
   reading('vo2max', 'VO2 max', '46.2 ml/kg/min'),
   reading('weight', 'Weight', '179.9 lb'),

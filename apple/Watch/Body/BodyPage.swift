@@ -74,7 +74,7 @@ struct BodyPage: View {
                     HStack(spacing: 6) {
                         tile("HRV", hrv.text, old: hrv.old, words: hrv.words)
                         tile(
-                            face.restingDaily ? "Rest, day" : "Rest HR", face.resting.text, old: face.resting.old,
+                            "Rest HR", face.resting.text, old: face.resting.old,
                             words: restingWords(face))
                     }
                     .padding(.horizontal, Screen.side)

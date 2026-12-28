@@ -268,9 +268,9 @@ body,#sheet.paper{background-image:radial-gradient(var(--graph-dot) 1.2px,transp
 /* a full button's words may take a second line */
 .grown .btn.full{padding-top:6px;padding-bottom:6px}
 .grown .trpair .btn{min-width:max-content}
-/* a long value goes under its name */
-.grown .kv{flex-wrap:wrap}
-.grown .kv .v{margin-left:auto;white-space:normal}
+/* a long value goes under its name. On Daily burn at any text size: the days needed say why */
+.grown .kv,#energy .kv{flex-wrap:wrap}
+.grown .kv .v,#energy .kv .v{margin-left:auto;white-space:normal}
 /* "Set 2" stays on one line */
 .grown .sethead,.grown .set{grid-template-columns:calc(44px * var(--grow)) minmax(0,1fr) minmax(0,1fr) var(--tap)}
 /* an ingredient's name keeps whole words: its field and button go under it where there is no room beside it */

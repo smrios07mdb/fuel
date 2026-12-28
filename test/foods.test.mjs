@@ -9,6 +9,7 @@ test('pasted food is logged with the right totals and is still there after a rel
   const app = openApp();
   app.clipboard = LINES;
   await fromPlus(app, 'paste');
+  assert.match(app.sheet(), />One food on each line, as in the example</);
   assert.match(app.sheet(), /Add 2 items · 690 kcal/);
   await app.tap('plOk');
   assert.deepEqual(rounded(todayTotals(app)), LINES_TOTAL);
@@ -352,8 +353,11 @@ test('usual days and marking the day complete are on Foods, paste and copy last 
   await app.tap('days');
   assert.match(app.sheet(), />Usual days</);
   await app.tap('close');
+  assert.match(app.screen(), />Mark day complete<small>When you have logged all you ate<\/small>/);
   await app.tap('complete');
   assert.equal(app.run('S.log[today()].complete'), true);
+  assert.match(text(app, '#toast'), /Day complete\. It now counts in your averages and daily burn\./);
+  assert.doesNotMatch(app.screen(), /When you have logged all you ate/);
   assert.match(app.screen(), /Day is complete\. Tap to reopen/);
   assert.equal(filled(app.screen()).length, 0, 'a complete day asks for nothing');
 });

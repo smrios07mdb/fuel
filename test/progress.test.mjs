@@ -659,7 +659,7 @@ test('Energy says why a rejected food and weight burn is not used', () => {
   };
   for (const [watch, from] of [[range(14, 27), 'height, age and weight'], [[1, 2, ...range(14, 27)], 'watch days']]) {
     const app = swung(watch), energy = app.energy();
-    assert.match(energy, new RegExp(`The weight change looks too fast to be real, or some food is missing\\. So the burn comes from your ${from} for now\\.`));
+    assert.match(energy, new RegExp(`The weight change looks too fast to be real, or some food is missing\\. So your daily burn comes from your ${from} for now\\.`));
     assert.doesNotMatch(energy, /complete days with Health data|enough complete days/);
     assert.match(energy, /Watch correction<\/span><span[^>]*>not used</);
   }
@@ -674,15 +674,19 @@ test('Energy says why a rejected food and weight burn is not used', () => {
 test('with no watch to correct, Energy counts to 10 complete days and 5 weigh-ins', () => {
   const energy = burnApp({ watch: [], eaten: 9 }).energy();
   assert.match(energy, /To use your own numbers, add 1 more complete day\./);
-  assert.match(energy, /Complete days, last 28 days<\/span><span[^>]*>9 days, 10 needed</);
+  assert.match(energy, /Complete days, last 28 days<\/span><span[^>]*>9 days, 10 needed to work it out from food</);
   assert.match(energy, /Weigh-ins, last 28 days<\/span><span[^>]*>28 weigh-ins, 5 needed</);
+  assert.match(energy, />Daily burn<\/h2>/);
+  assert.match(energy, /class="chip sun">Not corrected yet</);
+  assert.match(energy, /Watch correction<\/span><span[^>]*>not started</);
   assert.match(burnApp({ watch: [], eaten: 10 }).energy(), /From your food and weight, 10 days\./); // one more was enough
   assert.match(burnApp({ watch: [], eaten: 9, weigh: false }).energy(), /add 1 more complete day and 5 weigh-ins across 10 days\./);
   // with a watch to correct it asks for what a correction needs
   const worn = burnApp({ watch: range(0, 13), eaten: 9 }).energy();
   assert.match(worn, /To correct it, add 13 more complete days with Health data\./);
-  assert.match(worn, />9 days, 22 needed</);
+  assert.match(worn, />9 days, 22 needed to correct the watch</);
   assert.match(worn, />28 weigh-ins, 12 needed</);
+  assert.match(worn, /The burn from your watch is not corrected yet\. To correct it, add /);
 });
 
 test('the week’s average burn and pace leave out a short watch day, as the daily burn does', () => {
@@ -691,7 +695,10 @@ test('the week’s average burn and pace leave out a short watch day, as the dai
   // the other six days: 3,000 × 0.9 burned and 2,700 eaten, so no change is implied
   assert.deepEqual(app.json(`(s=>[s.burn,s.burnDays,Math.round(s.expKg*1000),s.bothN])(weekStats('${start}'))`), [2700, 6, 0, 6]);
   const copied = app.run(`weekText('${start}')`);
-  assert.match(copied, /\nBurn: avg 2,700 kcal\/day over 6 days, /);
+  assert.match(copied, /\nBurn from your watch: avg 2,700 kcal\/day over 6 days, corrected × 0\.90\n/);
+  assert.match(copied, /· daily burn 2,700 \(from your watch, corrected\)\n/);
+  assert.match(copied, /\nWatch correction: corrected × 0\.90 · 28 complete days in the last 28 \(22 needed to correct the watch\)\n/);
+  assert.match(app.energy(), /class="chip lime">Corrected</);
   assert.equal(copied.match(/· burn [\d,]+ \(not counted\) ·/g).length, 1);
   assert.match(copied, /· burn 630 \(not counted\) ·/);
   assert.match(app.run('pWeek()'), /From intake − burn.{0,80}· 6 days/);

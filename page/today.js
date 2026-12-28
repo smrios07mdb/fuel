@@ -606,7 +606,7 @@ Object.assign(A,{
 const BODY_ROWS='fuel.body.rows';
 /* the readings a cell can show: name, icon, unit */
 const NUMS={hrv:['Heart rate variability','hrv','ms'],resting:['Resting heart rate','rhr','bpm'],breathing:['Breathing rate','breath','a minute'],
-  steps:['Steps','steps','steps'],onTime:['Sleep on time','ontime','%'],burn:['Burn','burn','kcal'],wrist:['Wrist temperature','temp','°C'],
+  steps:['Steps','steps','steps'],onTime:['Sleep on time','ontime','%'],burn:['Burn from your watch','burn','kcal'],wrist:['Wrist temperature','temp','°C'],
   vo2max:['VO2 max','vo2','ml/kg/min'],weight:['Weight','weight',''],asleep:['Hours of sleep','sleep','h']};
 const NUMS_FIRST=['hrv','resting','breathing','onTime','steps','burn'];
 function bodyRows(){

@@ -826,10 +826,10 @@ function paceHTML(){
   const set=T[g+'Pct'],kg=lastAvg(),side=g==='lose'?'under':'over',u=wUnit();
   const weight=kg===null?'':r1(toDisp(kg))+' '+u,at=p=>stepWords(planKcal(g,p,kg));
   let says;
-  if(kg===null)says=`Log a weight to use a pace. Until then your target is 500 kcal ${side} your burn.`;
+  if(kg===null)says=`Log a weight to use a pace. Until then your target is 500 kcal ${side} your daily burn.`;
   else{
     const from=avgW(today())!==null?`${weight} is your 7-day average.`:`${weight} is from your last weigh-ins, up to ${shortDate(latestWeight().k)}.`;
-    says=(set?`${set}% of ${weight} is ${at(set)} a day ${side} your burn. `:`Now 500 kcal a day ${side} your burn, which is ${r2(500*7/KCAL_PER_KG/kg*100)}% of ${weight} a week. `)+from
+    says=(set?`${set}% of ${weight} is ${at(set)} a day ${side} your daily burn. `:`Now 500 kcal a day ${side} your daily burn, which is ${r2(500*7/KCAL_PER_KG/kg*100)}% of ${weight} a week. `)+from
       +(set===best?'':` Suggested: ${best}%, or ${at(best)} a day.`);
   }
   if(holding())says+=' Your target holds at Maintain, so the pace waits.';
@@ -851,7 +851,7 @@ function syncGoal(){
 }
 function applyPct(){const T=S.targets;T.p=r0(T.kcal*T.pp/100/4);T.c=r0(T.kcal*T.pc/100/4);T.f=r0(T.kcal*T.pf/100/9)}
 function targetNote(){
-  const T=S.targets,td=tdee(),tail=td.best?' Estimated burn is '+fmt(td.best)+' kcal a day, from your '+{watch:'watch',few:'watch',food:'food and weight',formula:'height, age and weight'}[td.way]+'.':'';
+  const T=S.targets,td=tdee(),tail=td.best?' Estimated daily burn is '+fmt(td.best)+' kcal a day, from your '+{watch:'watch',few:'watch',food:'food and weight',formula:'height, age and weight'}[td.way]+'.':'';
   const beads=(restPays()?'Calories and carbs here are your weekly averages. ':'')+(r0(T.p)>0?`${fmt(T.p)} g protein is ${plural(Math.ceil(r0(T.p)/10),'bead')} on the chain. `:'');
   if(T.mode==='pct'){const sm=r1(T.pp+T.pc+T.pf);return beads+'Targets: protein '+T.p+' g, carbs '+T.c+' g, fat '+T.f+' g.'+(sm!==100?' Split adds up to '+sm+'%, not 100%.':'')+tail}
   const k=T.p*4+T.c*4+T.f*9;return beads+'Macros add up to '+fmt(k)+' kcal a day: '+(k?r0(T.p*400/k)+'% protein, '+r0(T.c*400/k)+'% carbs, '+r0(T.f*900/k)+'% fat.':'')+tail;
@@ -898,7 +898,7 @@ function trainNote(){
   says+=' With '+week+', that is '+fmt(Math.abs(r0(weekExtra())))+' kcal '+(more>0?'more':'less')+' a day on average.';
   const step=planNow();if(step===null||!tdee().best)return says;
   const plan=step+weekExtra(),g=planGoal();
-  says+=' Your plan is now '+(r0(plan/10)?stepWords(plan)+' a day '+(plan<0?'under':'over')+' your burn.':'to eat what you burn.');
+  says+=' Your plan is now '+(r0(plan/10)?stepWords(plan)+' a day '+(plan<0?'under':'over')+' your daily burn.':'to eat what you burn.');
   if(g==='lose'&&plan>=0)says+=' That cancels your cut.';
   if(g==='bulk'&&plan<=0)says+=' That cancels your bulk.';
   return says;
@@ -954,8 +954,8 @@ function atGoalHTML(){
 const SP_LEAD={
   targets:()=>[(startingTargets()?STARTING+' ':'')+targetLine(),
     S.targets.goalKg?['See goal date','data-a="go" data-t="progress" data-v="weight" data-at="goal"']:['Set goal weight','data-a="focus" data-id="gw"']],
-  profile:()=>{const f=formulaTdee(),first=startingProfile()?STARTING+' ':'';return f?[first+`These details estimate a burn of ${fmt(f)} kcal a day (${shortDate(today())}).`,['See your burn','data-a="go" data-t="progress" data-v="food" data-at="energy"']]
-    :[first+'Add a weight to get a burn estimate from these details.',['Log weight','data-a="weigh"']]},
+  profile:()=>{const f=formulaTdee(),first=startingProfile()?STARTING+' ':'';return f?[first+`These details estimate a daily burn of ${fmt(f)} kcal a day (${shortDate(today())}).`,['See your daily burn','data-a="go" data-t="progress" data-v="food" data-at="energy"']]
+    :[first+'Add a weight to get a daily burn estimate from these details.',['Log weight','data-a="weigh"']]},
   usda:()=>S.settings.usdaKey?['Search uses your own USDA key.',['Search USDA','data-a="usdaLib"']]
     :['Search uses a shared demo key with a low hourly limit.',['Add your key','data-a="focus" data-id="ukey"'],['Search USDA','data-a="usdaLib"']]
 };
@@ -989,7 +989,7 @@ const SP={
     </div></div>
     <div class="sec">${sech('Goal')}<div class="stack">
     <div class="seg">${GOALS.map(([k,l])=>`<button data-a="goal" data-g="${k}" class="${(T.goal||'custom')===k?'on':''}" aria-pressed="${(T.goal||'custom')===k}">${l}</button>`).join('')}</div>${paceHTML()}
-    <p class="note">${T.goal&&T.goal!=='custom'?(td.best?(restPays()?'Weekly average':'Target')+' = daily burn of '+fmt(td.best)+' kcal'+(planNow()?(planNow()<0?' − ':' + ')+stepWords(planNow()):'')+'. It changes as your burn'+(T[planGoal()+'Pct']?' and weight change.':' changes.')+' Protein and fat stay; carbs make up the rest.'+(T.trainOn?restPays()?' Rest and training days move by the same amount.':' The training day target moves by the same amount.':''):'No burn estimate yet. Add a weight or '+(inApp()?'read Apple Health.':'paste Health data.')):'Your target is the kcal you type above.'}</p>
+    <p class="note">${T.goal&&T.goal!=='custom'?(td.best?(restPays()?'Weekly average':'Target')+' = daily burn of '+fmt(td.best)+' kcal'+(planNow()?(planNow()<0?' − ':' + ')+stepWords(planNow()):'')+'. It changes as your daily burn'+(T[planGoal()+'Pct']?' and weight change.':' changes.')+' Protein and fat stay; carbs make up the rest.'+(T.trainOn?restPays()?' Rest and training days move by the same amount.':' The training day target moves by the same amount.':''):'No daily burn estimate yet. Add a weight or '+(inApp()?'read Apple Health.':'paste Health data.')):'Your target is the kcal you type above.'}</p>
     <div class="inline"><label class="field"><span class="micro">Goal weight (${u})</span><input id="gw" inputmode="decimal" value="${T.goalKg?r1(toDisp(T.goalKg)):''}" placeholder="e.g. ${u==='lb'?'175':'79.5'}"></label><button class="btn" data-a="saveGoalW">Save</button></div>${atGoalHTML()}
     <p class="note">The projected goal date is on Progress, under Weight.</p>
     </div></div>`}],
@@ -1051,7 +1051,7 @@ const SP={
 function healthPage(){
   const on=healthOn(),last=S.healthRead,when=last?snapWhen({t:last.at}):'',none=!!(last&&last.none);
   const say=on?healthLine():healthBusy?'Reading Apple Health…':'mTOR can read your weight, burn and workouts from Apple Health, and write what you log.';
-  const read=[on?'Read now':'Connect Apple Health','data-a="healthRead"'+(healthBusy?' disabled':'')],enter=['Enter burn','data-a="healthManual"'];
+  const read=[on?'Read Apple Health':'Connect Apple Health','data-a="healthRead"'+(healthBusy?' disabled':'')],enter=['Enter burn','data-a="healthManual"'];
   const write=on?writeHTML():'',from=write&&writeSet().from;
   return (on?lead(say,null,read,enter):lead(say,read,enter))
     +`<div class="stack">${on?healthNow():''}${write?`<div class="card stack">${write}</div>`:''}${none&&say===NO_HEALTH?`<p class="note">Last read ${when}.</p>`:''}${on?'':'<p class="note">If iOS asks how far back to share, choose all. Older days need it.</p>'}
@@ -1064,7 +1064,7 @@ const agoDay=k=>k===today()?'today':k===addDays(today(),-1)?'yesterday':shortDat
 function healthNow(){
   const newest=(o,has)=>Object.keys(o).filter(has).sort().pop(),rows=[],w=latestWeight();
   if(w)rows.push(['Weight',`${r1(toDisp(w.kg))} ${wUnit()}, ${agoDay(w.k)}`]);
-  const burn=newest(S.health,k=>k<=today()&&healthTotal(k)>0);if(burn)rows.push(['Burn',`${fmt(healthTotal(burn))} kcal, ${agoDay(burn)}`]);
+  const burn=newest(S.health,k=>k<=today()&&healthTotal(k)>0);if(burn)rows.push(['Burn from your watch',`${fmt(healthTotal(burn))} kcal, ${agoDay(burn)}`]);
   const fat=newest(S.body,k=>bodyFat(k)!=null);if(fat)rows.push(['Body fat',`${r1(bodyFat(fat))}%, ${agoDay(fat)}`]);
   const lifted=newest(S.workouts,k=>S.workouts[k].length);if(lifted)rows.push(['Workouts',`${S.workouts[lifted].length} read, ${agoDay(lifted)}`]);
   return rows.length?`<div class="card body healthnow">${rows.map(([k,v])=>kv(k,v)).join('')}</div>`:'';
@@ -1131,7 +1131,7 @@ function vSettings(){
 function openHealthManual(k0){
   ctx.burn={text:'',day:today()};
   const k=k0||addDays(today(),-1),h=S.health[k]||{};
-  sheet('Energy burned',`<div class="stack"><p class="ans">Enter the kcal your watch shows for the day.</p><label class="field"><span class="micro">Date</span><input type="date" id="hd" value="${k}" max="${today()}"></label>
+  sheet('Burn from your watch',`<div class="stack"><p class="ans">Enter the kcal your watch shows for the day.</p><label class="field"><span class="micro">Date</span><input type="date" id="hd" value="${k}" max="${today()}"></label>
   <div class="grid2"><label class="field"><span class="micro">Active kcal</span><input id="ha" inputmode="decimal" value="${h.active||''}"></label><label class="field"><span class="micro">Resting kcal</span><input id="hr" inputmode="decimal" value="${h.resting||''}"></label></div>
   ${inApp()?'<p class="note">For the last week, Apple Health’s numbers replace these at the next read.</p>':'<label class="field"><span class="micro">Or paste Shortcut output</span><input class="txt" id="hp" placeholder="2026-10-11 active=612 resting=1890"></label>'}
   <button class="btn pri full" data-a="healthOk">Save</button></div>`,'Apple Health');
