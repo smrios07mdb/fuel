@@ -64,7 +64,7 @@ A slot without `step` has no load to add, so give it a `reps` rule.
 
 ### Plan and day
 
-A plan is a list of days, at least 1. A day has `name` * and `slots` * (at least 1). Optional: `minutes` (estimate), `tag` (a label such as `"K"`) and `short` (a shorter name).
+A plan is a list of days, at least 1. A day has `name` * and `slots` * (at least 1). Optional: `minutes` (estimate), `tag` (a label such as `"K"`) and `short` (a shorter name). mTOR adds `keptHold` (`true` or `false`) to a day kept from an earlier program ("The same block again"): it stands in place of the cycle's `hold` for that day.
 
 ### Slot
 
@@ -115,6 +115,8 @@ The last time for an exercise is its newest logged sets in an earlier cycle of t
 - A swapped exercise looks at every day, also the other days of the current cycle.
 - Within a cycle the same day comes first, then days in order. On the same day the same slot comes first.
 - With no such log and no `history` for it, the last time is its newest session in the other blocks, up to the day of this workout. A `hold` cycle counts there too only when no other has a log. Such sets raise the weight only when they also make the reps this block plans. A session with no date does not count. When the other block's program no longer has the slot, its sets are judged by this block's slot.
+
+A set is judged by the plan it was done under: the reps and set count of its day, kept when the program is loaded again ("The same block again", under "What happens to training"). Where that day now has another exercise in the set's place, the day's slot with the same exercise judges it.
 
 The target comes from those sets and the slot's rule. Every rule reads the reps, and the first of these that fits decides:
 
@@ -167,7 +169,7 @@ training: {
   notes:   {}            exercise id -> his own note on it. Not there before the first note
   blocks: {
     <block id>: {
-      program:      the program file as loaded
+      program:      the program file as loaded, plus the days kept from before ("The same block again")
       cycle:        0    the cycle an older tracker had on screen. Train picks its own day
       sets:         []   logged sets
       unfit:        []   sets brought from an older tracker that the program has no place for. Not there when there are none
@@ -320,6 +322,12 @@ The backup reminder on Today counts food, weigh-ins and training blocks.
 
 - **A second program** adds a block. The first one loaded is the current block. Use this block changes that.
 - **Loading the next block** makes it current once the current one is finished: its last day is done, or has a ticked set. A set never ticked on an earlier day does not matter. A last day that is not done, and was ticked in the last 4 hours, is still being trained.
-- **The same block again** replaces its `program` only. Logs are never removed, even for slots or exercises the new program no longer has.
+- **The same block again** replaces its `program`. Logs are never removed or changed, even for slots or exercises the new program no longer has.
+  - A day that is done keeps its old plan. So does a day with a ticked set and sets left, unless it was ticked in the last 4 hours. So a finished day stays finished, and its sets are judged as they were done.
+  - A day not started takes the new plan, and so does the one in progress.
+  - A kept day goes into the new program as a plan named `kept:<cycle>`. It brings the exercises and rules the new file lacks: such an exercise gets `swap: false`, and a rule of the same name and another `kind` gets a new name.
+  - A started day is matched to the new program's day of the same name. With none, it takes the day at its place if that name is new, as after a rename. Days not started fill the other places in the new order. So no day is offered twice or left out.
+  - A cycle takes the new file's `hold`. A kept day done under the other setting says so in `keptHold`. So a finished day of a cycle now marked lighter still counts as a normal one.
+  - A day already changed by a program loaded before mTOR kept old days is not brought back.
 - **Backups and snapshots** include training. Restoring one that has `training` replaces training with it. Restoring one that has none, such as a backup made before mTOR had training, leaves training as it is.
 - **Erase all data** removes training. **Undo** brings it back, and also undoes loading a program or changing the current block.

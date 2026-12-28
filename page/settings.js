@@ -198,10 +198,10 @@ function okProgram(p){
     &&(p.mark==null||isText(p.mark)||isNum(p.mark))&&(p.unit==='lb'||p.unit==='kg')
     &&keyed(p.exercises,exercise)
     &&keyed(p.rules,r=>isObj(r)&&RULE_KINDS.includes(r.kind)&&isText(r.text))
-    &&keyed(p.plans,days=>some(days,d=>isObj(d)&&isText(d.name)&&opt(d.tag,isStr)&&opt(d.short,isStr)&&opt(d.minutes,isPos)&&some(d.slots,slot)))
+    &&keyed(p.plans,days=>some(days,d=>isObj(d)&&isText(d.name)&&opt(d.tag,isStr)&&opt(d.short,isStr)&&opt(d.minutes,isPos)&&opt(d.keptHold,isBool)&&some(d.slots,slot)))
     &&some(p.cycles,c=>isObj(c)&&isStr(c.plan)&&hasKey(p.plans,c.plan)&&opt(c.name,isStr)&&opt(c.note,isStr)&&opt(c.phase,isStr)&&opt(c.hold,isBool))
     // a double rule works from the rep range, so it needs both ends wherever loads can go up
-    &&p.cycles.every(c=>c.hold||p.plans[c.plan].every(d=>d.slots.every(s=>p.rules[s.rule].kind!=='double'||s.repsLow&&s.repsHigh)))
+    &&p.cycles.every(c=>p.plans[c.plan].every(d=>(d.keptHold??c.hold)||d.slots.every(s=>p.rules[s.rule].kind!=='double'||s.repsLow&&s.repsHigh)))
     &&opt(p.warmup,w=>isObj(w)&&opt(w.general,a=>list(a,g=>isObj(g)&&isText(g.text)&&opt(g.amount,isStr)&&opt(g.optional,isBool)))&&opt(w.ramp,ramp)
       &&opt(w.roundTo,isPos)&&opt(w.rest,r=>isObj(r)&&opt(r.between,isPos)&&opt(r.last,isPos)))
     &&opt(p.history,h=>keyed(h,past,known))&&opt(p.volume,volume)
@@ -230,13 +230,62 @@ function okTraining(t){
     &&opt(t.notes,o=>keyed(o,isStr))
     &&(Object.keys(t.blocks).length?isStr(t.current)&&hasKey(t.blocks,t.current):t.current===null); // blocks mean one is current
 }
+/* the same block loaded again: a day of b he finished, or started and left, stays as he did it. So its sets are still
+   judged by the plan they were done under, and it stays done (docs/training-data.md). A day not started, and the one he
+   is in the middle of, take the new program p. The kept days go in as plans of their own, with what they name */
+function keepDays(b,p){
+  const out=JSON.parse(JSON.stringify(p)),old=b.program;
+  const other=(name,n)=>name.slice(0,60)+':'+n; // a name is 64 characters at most
+  const carry=id=>{if(id&&!hasKey(out.exercises,id)&&hasKey(old.exercises,id))out.exercises[id]={...old.exercises[id],swap:false}};
+  const rule=name=>{ // the name, in the new program, of a rule of the old kind
+    const kind=old.rules[name].kind;let as=name;
+    for(let n=2;hasKey(out.rules,as)&&out.rules[as].kind!==kind;n++)as=other(name,n);
+    if(!hasKey(out.rules,as))out.rules[as]={...old.rules[name]};
+    return as;
+  };
+  out.cycles.forEach((cycle,c)=>{
+    const was=old.cycles[c];if(!was)return;
+    const days=old.plans[was.plan],now=p.plans[cycle.plan];
+    const ticked=days.map((_,d)=>b.sets.filter(x=>x.done&&x.cycle===c&&x.day===d));
+    const keep=days.map((_,d)=>trDone(b,c,d)||ticked[d].length>0&&Date.now()-trLastTick(b,c,d,ticked[d])>SAME_WORKOUT);
+    const started=days.map((_,d)=>keep[d]||ticked[d].length>0);
+    if(!started.includes(true))return;
+    /* a started day is the new program's day of the same name, else the renamed one at its place: never one with the name
+       of another old day, which is still to do. So no day is offered twice or left out. The other places take the days
+       left, in the new order */
+    const mine=[],used=new Set(),claim=(d,i)=>{if(started[d]&&mine[d]===undefined&&now[i]&&!used.has(i)){mine[d]=i;used.add(i)}};
+    days.forEach((x,d)=>{if(now[d]&&now[d].name===x.name)claim(d,d)});
+    days.forEach((x,d)=>now.forEach((y,i)=>{if(y.name===x.name)claim(d,i)}));
+    days.forEach((_,d)=>{if(now[d]&&!days.some(x=>x.name===now[d].name))claim(d,d)});
+    const asDone=d=>{
+      const day=JSON.parse(JSON.stringify(days[d])),held=!!(days[d].keptHold??was.hold);
+      if(held===!!cycle.hold)delete day.keptHold;else day.keptHold=held;
+      day.slots.forEach((x,s)=>{carry(x.exercise);carry(b.swaps[trKey(c,d,s)]);x.rule=rule(x.rule);
+        if(x.step&&old.unit!==p.unit)x.step=inUnit(p.unit,toKg(old.unit,x.step))});
+      return day;
+    };
+    const left=now.filter((_,i)=>!used.has(i)),mixed=[],last=started.lastIndexOf(true);
+    for(let d=0;d<=last||left.length;d++){
+      // a day is known by its place, so with too few days left, an old one holds a place before a started day
+      if(keep[d])mixed.push(asDone(d));
+      else if(mine[d]!==undefined)mixed.push(now[mine[d]]);
+      else mixed.push(left.shift()||asDone(d));
+    }
+    if(JSON.stringify(mixed)!==JSON.stringify(now)){
+      let name='kept:'+(c+1);
+      for(let n=2;hasKey(out.plans,name);n++)name=other('kept:'+(c+1),n);
+      out.plans[name]=mixed;cycle.plan=name;
+    }
+  });
+  return out;
+}
 /* a new block is added; the same block again gets the new program. Its logs are never touched. The loaded block becomes
    current when there is none, or when the current one is finished and this one is not (trFinished) */
 function addProgram(p){
   const old=hasKey(blocks(),p.block);
   undoable((old?'Program updated: ':'Block added: ')+p.name,()=>{
     const T=S.training||(S.training={current:null,blocks:{}});
-    if(old)T.blocks[p.block].program=p;else T.blocks[p.block]={program:p,...newLogs()};
+    if(old)T.blocks[p.block].program=keepDays(T.blocks[p.block],p);else T.blocks[p.block]={program:p,...newLogs()};
     if(!T.current||trFinished(T.blocks[T.current])&&!trFinished(T.blocks[p.block]))T.current=p.block;
   });
   addWaiting(); // entries that waited for this program
@@ -347,7 +396,7 @@ const eachOf=f=>a=>a.map(f), valuesOf=f=>o=>Object.fromEntries(Object.entries(o)
 const programFields=fieldsOf('format version block name mark unit exercises rules plans cycles warmup minuteCap history volume guide',{
   exercises:valuesOf(fieldsOf('name muscles equipment rank rankNote standsFor inProgram swap rest volume cue')),
   rules:valuesOf(fieldsOf('kind text')),
-  plans:valuesOf(eachOf(fieldsOf('name tag short minutes slots',{slots:eachOf(fieldsOf(
+  plans:valuesOf(eachOf(fieldsOf('name tag short minutes slots keptHold',{slots:eachOf(fieldsOf(
     'exercise sets reps rule repsLow repsHigh setReps effort rest step warmups superset technique note restText flag minutes',
     {warmups:fieldsOf('min usual max')}))}))),
   cycles:eachOf(fieldsOf('plan name note phase hold')),
