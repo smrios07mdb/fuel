@@ -1826,6 +1826,31 @@ test('the week the goal weight is reached goes by the goal most of its days had,
   assert.equal(app.run("weekStats('2030-02-18').goal"), 'maintain');
 });
 
+test('a hold that begins after the arrival says the day it began, not the day the goal weight was reached', async () => {
+  const choose = (app, value) => app.fire('change', { dataset: { atgoal: '' }, value });
+  for (const way of ['Keep going and tell me', 'Keep losing on the notice']) {
+    const app = openApp();
+    setClock(app, '2030-02-01T12:00:00');
+    app.run(`S.targets.goal='lose';S.targets.goalKg=80;S.targets.atGoal='${way === 'Keep going and tell me' ? 'keep' : 'ask'}';
+      S.weights[today()]=S.weights[addDays(today(),-2)]=79;ui.date=ui.now=today();save();render()`);
+    if (way === 'Keep losing on the notice') await app.tap('goalKeep');
+    setClock(app, '2030-02-14T12:00:00');
+    choose(app, 'ask');
+    assert.match(app.run("weekText('2030-02-04')"), /\nGoal: Lose · /, way + ': nothing was held that week');
+    assert.match(app.run("weekText('2030-02-11')"), /\nGoal: Lose, holding at Maintain since Feb 14 · /, way);
+  }
+});
+
+test('a goal picked and reached on the same day holds from that day, not from an older change to Maintain', () => {
+  const app = openApp();
+  setClock(app, '2030-01-07T12:00:00');
+  app.run("S.targets.goal='lose';setGoal('maintain');S.targets.goalKg=80;save()");
+  setClock(app, '2030-02-14T12:00:00');
+  app.run("S.weights[today()]=S.weights[addDays(today(),-2)]=79;setGoal('lose');save();render()");
+  assert.match(app.run("weekText('2030-02-11')"), /holding at Maintain since Feb 14 · /);
+  assert.doesNotMatch(app.run("weekText('2030-02-04')"), /holding at Maintain/);
+});
+
 // ---------- pace ----------
 // atWeight makes a person who burns 2,700 kcal, at `kg` for the last week.
 const paceScreen = app => words(app.run("ui.tab='settings';ui.sp='targets';render();document.querySelector('#app').innerHTML"));
