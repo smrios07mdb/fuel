@@ -677,6 +677,105 @@ test('sets whose slot is gone from the last block’s program are judged by the 
   }
 });
 
+// A heavy day with Wobble press at 4-6 reps and a light day with Mop twirl at 12-15, where Wobble press is swapped in.
+const heavyAndLight = (rule = 'climb', reps = [12, 15], first = [4, 6]) => {
+  const program = JSON.parse(PROGRAM_A), slot = (exercise, [lo, hi]) => ({ exercise, sets: 3, reps: `${lo}-${hi}`, repsLow: lo, repsHigh: hi, rule, step: 5 });
+  program.rules.stack = { kind: 'every-set', text: 'Add to every set.' };
+  program.plans.usual = [{ name: 'Heavy day', slots: [slot('wobble-press', first)] },
+    { name: 'Light day', slots: [{ ...slot('alt:mop-twirl', reps), warmups: { min: 1, usual: 1, max: 1 } }] }];
+  return program;
+};
+const heavy = (cycle, lb = 185, reps = 5) => onDay(cycle, 0, lb, reps);
+/* the light day of a cycle with Wobble press swapped in: what the page shows, what a tick saves, and what the watch is
+   sent, both as a swap still to make and as one made */
+async function swapIn(sets, { cycle = 0, program = heavyAndLight(), history, ...opts } = {}) {
+  const phone = phoneInbox(), app = await withLogs(sets, { program, phone, ...opts });
+  if (history) app.run(`blocks()['made-up-a'].program.history={'wobble-press':${JSON.stringify(history)}}`);
+  saveUpTo(app, cycle);
+  const sent = () => phone.lastPack().program.days.find(x => x.cycle === cycle && x.day === 1).exercises[0];
+  const choice = sent().swaps.find(x => x.exercise === 'wobble-press');
+  app.run(`blocks()['made-up-a'].swaps['${cycle}|1|0']='wobble-press';ui.tr={b:'made-up-a',c:${cycle},d:1};save();sendPack()`);
+  const page = { ...wordsIn(app, 'made-up-a', cycle, 1, 0), warm: app.json(`(()=>{const b=blocks()['made-up-a'],q=trSlot(b,${cycle},1,0);return trWarm(b,q,trLook(b,q)).base})()`) };
+  const watch = x => ({ last: x.last, target: x.target, rows: pounds(x.rows.map(({ weight, reps }) => ({ weight, reps }))), warm: x.warmups[0].weight });
+  assert.deepEqual(watch(choice), watch(sent()), 'the swap choice is what the slot holds after the swap');
+  return { app, page: { ...page, rows: pounds(page.rows) }, watch: watch(sent()) };
+}
+const PICK = 'Pick a weight you can lift for the lowest reps.';
+
+test('a swap takes its weight from a log in a similar rep range, also when a newer log is in another', async () => {
+  // Wobble press done at 10-14 on the light day of cycle 1, then heavy in cycle 2
+  const light = p => { p.plans.first = JSON.parse(JSON.stringify(p.plans.usual)); p.plans.first[1].slots[0] = { ...p.plans.usual[0].slots[0], reps: '10-14', repsLow: 10, repsHigh: 14 }; return p; };
+  const program = light(heavyAndLight()), app = await withLogs([...onDay(0, 1, 100, 11), ...heavy(1)], { program, swaps: { '0|1|0': 'wobble-press' } });
+  app.run("blocks()['made-up-a'].program.cycles[0].plan='first'");
+  assert.deepEqual(wordsIn(app, 'made-up-a', 2, 0, 0).rows.length, 3); // the heavy day itself still goes by its own log
+  assert.deepEqual(pounds(wordsIn(app, 'made-up-a', 2, 0, 0).rows)[0], [185, 5]);
+  app.run("blocks()['made-up-a'].swaps['2|1|0']='wobble-press'");
+  const now = wordsIn(app, 'made-up-a', 2, 1, 0);
+  assert.match(now.last, /^Last time, cycle 1 .*: 100 lb × 11, 11, 11$/);
+  assert.equal(now.target, 'Target: 100 lb, more reps than last time. Add 5 lb once every set reaches 15.');
+  assert.deepEqual(pounds(now.rows), [[100, 12], [100, 12], [100, 12]]);
+});
+
+test('a swap with a log in a similar rep range offers it on the page and on the watch', async () => {
+  const { page, watch } = await swapIn(heavy(0, 100, 11), { program: heavyAndLight('climb', [12, 15], [10, 14]) });
+  assert.match(page.last, /^Last time, cycle 1 .*: 100 lb × 11, 11, 11$/);
+  assert.deepEqual([page.kind, page.rows, page.warm], ['more', [[100, 12], [100, 12], [100, 12]], 100]);
+  assert.deepEqual([watch.target, watch.last, watch.rows], [page.target, page.last, page.rows]);
+  assert.ok(Math.abs(watch.warm / 0.45359237 - 55) < .01, '55% of 100, to the nearest 5 lb');
+
+  const history = { label: 'Attic block', sets: [{ load: 90, reps: 12 }, { load: 90, reps: 13 }, { load: 90, reps: 12 }] };
+  const older = await swapIn(heavy(0), { history });
+  assert.deepEqual(older.page.rows, [[90, 12], [90, 13], [90, 12]], 'the program’s own history, when its reps are similar');
+  assert.match(older.watch.last, /^Last time, Attic block: 90 lb/);
+  assert.deepEqual([older.watch.rows, older.watch.target], [older.page.rows, older.page.target]);
+});
+
+test('a swap with a log only in a very different rep range offers no weight, on the page and on the watch', async () => {
+  const { app, page, watch } = await swapIn(heavy(0));
+  assert.match(page.last, /^Last time, cycle 1 .*: 185 lb × 5, 5, 5$/, 'what was done is still said');
+  assert.deepEqual([page.kind, page.target], ['other', 'No log in a similar rep range. ' + PICK]);
+  assert.deepEqual(page.rows, [[null, null], [null, null], [null, null]]);
+  assert.equal(page.warm, null);
+  assert.deepEqual([watch.target, watch.last, watch.rows, watch.warm], [page.target, page.last, page.rows, null]);
+  // the same in a lighter week, and for a session in a slot that was set back to its own exercise: the reps logged count
+  assert.equal((await swapIn(heavy(0), { cycle: 1, holds: [1] })).page.kind, 'other');
+  const undone = await swapIn(onDay(0, 1, 185, 5), { cycle: 1 });
+  assert.deepEqual([undone.page.kind, undone.watch.rows[0]], ['other', [null, null]]);
+  // the boxes show no 185, and Done as offered saves none of it
+  const screen = await onTrain(app);
+  assert.doesNotMatch(screen, /placeholder="185"/);
+  assert.doesNotMatch(screen, /data-a="trUse"/);
+  app.run("ui.tr={b:'made-up-a',c:0,d:1}");
+  await app.tap('trTick', { s: '0', i: '0' });
+  assert.deepEqual(app.json("blocks()['made-up-a'].sets.filter(x=>x.day===1).map(x=>[x.done,x.weight,x.reps])"), [[true, null, null]]);
+});
+
+test('a swap with no log at all asks for a weight, on the page and on the watch', async () => {
+  const { page, watch } = await swapIn([]);
+  assert.deepEqual([page.kind, page.last, page.target], ['first', '', 'No history yet. ' + PICK]);
+  assert.deepEqual([page.rows, page.warm], [[[null, null], [null, null], [null, null]], null]);
+  assert.deepEqual(watch, { last: '', target: page.target, rows: page.rows, warm: null });
+});
+
+test('a swap looks past this block’s other rep range to the block before', async () => {
+  const app = await nextBlock(onDay(0, 1, 100, 13), { program: heavyAndLight(), change: p => Object.assign(p, heavyAndLight(), { block: 'made-up-c', name: 'Made-up block C', history: undefined }), ago: { 0: 9 } });
+  app.run(`const b=blocks()['made-up-a'];b.program.plans.usual[1].slots[0].exercise='wobble-press';
+    blocks()['made-up-c'].sets.push(...b.sets.map(x=>({...x,block:'made-up-c',day:0,weight:83.91459,reps:5,date:today()})));
+    blocks()['made-up-c'].swaps['0|1|0']='wobble-press'`);
+  const now = wordsIn(app, 'made-up-c', 0, 1, 0);
+  assert.match(now.last, /^Last time, Made-up block A, cycle 1 .*: 100 lb × 13/);
+  assert.deepEqual(pounds(now.rows)[0], [100, 13]);
+});
+
+test('a swap raises the weight only when its sets made the reps of the slot it is swapped into', async () => {
+  // the heavy slot plans 6, close to 8: its sets count, but 6 reps do not earn more weight for 8
+  const six = heavyAndLight('stack', [8, 8], [6, 6]);
+  const short = (await swapIn(onDay(0, 0, 100, 6), { program: six, cycle: 1 })).page;
+  assert.deepEqual([short.kind, short.rows[0]], ['repeat', [100, 8]]);
+  const made = (await swapIn(onDay(0, 0, 100, 8), { program: six, cycle: 1 })).page;
+  assert.deepEqual([made.kind, made.rows[0]], ['every-set', [105, 8]]);
+});
+
 test('after a big step is earned a tick fills in the planned reps, so the next one is earned again', async () => {
   for (const [rule, reps, planned] of [['stack', '5', 5], ['flat', '5', 5], ['stack', '5-8', 8], ['flat', '5-8', 8]]) {
     const app = await withLogs(press(0, 20, planned + 2), { program: ruled(rule, { reps }) });
