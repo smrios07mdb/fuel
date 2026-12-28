@@ -6,7 +6,7 @@
 const longDate=k=>parseD(k).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
 function goalInfo(){
   const T=S.targets,td=tdee(),cur=lastAvg(),step=planNow();
-  const o={goal:T.goalKg||0,cur,rate:td.kgPerDay,plan:step===null?null:step/KCAL_PER_KG,pct:null,reached:reachedGoal()};
+  const o={goal:T.goalKg||0,cur,rate:td.kgPerDay,plan:step===null?null:(step+planOver())/KCAL_PER_KG,pct:null,reached:reachedGoal()};
   if(cur&&o.rate!==null)o.pct=-o.rate*7/cur*100;
   const eta=r=>{
     if(o.reached)return {done:true};
@@ -32,10 +32,14 @@ const goalName=g=>(GOALS.find(x=>x[0]===g)||[])[1]||'Custom';
 const aimKnown=k=>k>=today()||!!entryDay(k)||goalOn(k)===goalOn(today());
 /* the pace day k had. A past day with none kept was at 500 kcal */
 const pctOn=(k,goal)=>k<today()?(S.targetHistory[entryDay(k)]||{}).pct:S.targets[goal+'Pct'];
+/* what the plan of day k counted on top of the goal. A past day with none kept counted nothing */
+const overOn=k=>k<today()?(S.targetHistory[entryDay(k)]||{}).over||0:planOver();
 /* a day's targets before training or rest, shaped as in S.targetHistory */
 function aimsOn(k){
   const T=S.targets,kept=k<today()?S.targetHistory[entryDay(k)]:null;
-  return kept||{kcal:T.kcal,p:T.p,c:T.c,f:T.f,train:T.trainOn?{kcal:trainKcal(),c:trainCarbs()}:null};
+  if(kept)return kept;
+  const rest=aimFor(false);
+  return {kcal:rest.kcal,p:T.p,c:rest.c,f:T.f,train:T.trainOn?aimFor(true):null};
 }
 
 /* week summary as plain text, for pasting into Claude */
@@ -510,6 +514,12 @@ function trRuns(){
   }
   return runs;
 }
+/* the training days a week of block b's cycle c. null where the program has no such cycle */
+function daysAWeek(b,c){
+  if(!b.program.cycles[c])return null;
+  const n=b.program.plans[b.program.cycles[c].plan].length,len=b.program.volume&&b.program.volume.cycleDays;
+  return len?Math.max(1,Math.round(n*7/len)):n;
+}
 /* the workouts begun in the week from `start` and their ticked sets, by the day each began.
    planned is the days in the plan of the week's last workout: with none yet this week, of the workout up next. With
    volume.cycleDays, a cycle is not a week, and planned is one week's share of those days */
@@ -517,15 +527,10 @@ function weekTraining(start){
   const end=addDays(start,6),runs=trRuns(),sets={};
   const began=runs.filter(w=>w.date>=start&&w.date<=end);
   for(const w of began)sets[w.date]=(sets[w.date]||0)+w.sets.length;
-  const days=(b,c)=>{
-    if(!b.program.cycles[c])return null;
-    const n=b.program.plans[b.program.cycles[c].plan].length,len=b.program.volume&&b.program.volume.cycleDays;
-    return len?Math.max(1,Math.round(n*7/len)):n;
-  };
-  const cur=blocks()[S.training&&S.training.current],last=runs.filter(w=>w.date<=end&&days(w.b,w.c)).sort((a,z)=>a.date.localeCompare(z.date)||a.c-z.c).pop();
+  const cur=blocks()[S.training&&S.training.current],last=runs.filter(w=>w.date<=end&&daysAWeek(w.b,w.c)).sort((a,z)=>a.date.localeCompare(z.date)||a.c-z.c).pop();
   const next=!began.length&&start===monday(today());
   return {sets,workouts:began.length,total:began.reduce((n,w)=>n+w.sets.length,0),
-    planned:next?(cur&&!trOver(cur)?days(cur,trStart(cur).c):null):last?days(last.b,last.c):null};
+    planned:next?(cur&&!trOver(cur)?daysAWeek(cur,trStart(cur).c):null):last?daysAWeek(last.b,last.c):null};
 }
 function weekStats(start){
   const td=tdee(),f=td.calibrated?td.factor:1,all=[];for(let i=0;i<7;i++)all.push(addDays(start,i));
@@ -537,13 +542,13 @@ function weekStats(start){
   const weighed=ks=>ks.map(k=>S.weights[k]).filter(w=>w!=null),mine=weighed(days),prior=weighed(all.map(k=>addDays(k,-7)));
   const trend=weightTrend(end).kgPerDay;
   return {goal,last,train:weekTraining(start),trendKg:trend===null?null:trend*7,wAvg:mine.length?mean(mine):null,wPrior:prior.length?mean(prior):null,all,days,end,logged,comp,td,bothN:both.length,burnDays:hd.length,
-    target:aims.length?mean(aims):S.targets.kcal,
+    target:aims.length?mean(aims):aimFor(false).kcal,
     intake:comp.length?mean(comp.map(dayKcal)):null,
     intakeAll:logged.length?mean(logged.map(dayKcal)):null,
     protein:comp.length?mean(comp.map(k=>sum(entries(k)).p)):null,
     burn:hd.length?mean(hd.map(healthTotal))*f:null,
     expKg:both.length?mean(both.map(k=>dayKcal(k)-healthTotal(k)*f))*7/KCAL_PER_KG:null,
-    planKg:step===null?null:step*7/KCAL_PER_KG,
+    planKg:step===null?null:(step+overOn(last))*7/KCAL_PER_KG,
     actKg:a!==null&&b!==null&&mine.length>=2?(a-b)/(days.length+avgAge(addDays(start,-1))-avgAge(end))*7:null, // per the days between the two averages
     weighIns:days.filter(k=>S.weights[k]!=null).length,
     bf:avgOf(bodyFat,end),bfPrev:avgOf(bodyFat,addDays(start,-1)),fk:avgOf(fatKg,end),lk:avgOf(leanKg,end)};
@@ -575,13 +580,15 @@ const FAST_GAIN=0.5; // percent of body weight a week. A bulk that gains faster 
 /* the warning for a bulk that gains too fast, by the 28-day trend: pct is percent of body weight a week */
 const fastGainNote=(goal,pct)=>goal==='bulk'&&r2(pct)>FAST_GAIN?`<p class="note warn">Trend is +${r2(pct)}% of body weight a week, above the ${FAST_GAIN}% guideline for a bulk, so more of it is fat. The first weeks include water. If it holds for 2 to 3 weeks, lower your pace.</p>`:'';
 /* the Pace card's answer: the 28-day weight trend against the goal's planned change, both in kg a week */
-function paceSays(plan,trend,cur){
+function paceSays(plan,trend,cur,goal){
   if(plan===null)return 'A custom target has no planned pace.';
   if(trend===null)return 'Too soon to judge your pace. It needs 5 weigh-ins over 10 days.';
   const tenths=kg=>Math.round(kg/KG_PER_LB*10),you=cur?'You are':'You were'; // judged on the pounds as shown
   const way=plan<0?'losing':'gaining';
-  if(plan&&tenths(trend)*plan<=0)return `${you} not ${way}.`; // first: no move is never on pace, however small the plan
-  if(Math.abs(tenths(trend)-tenths(plan))<=ON_PACE_LB*10)return you+' on pace.';
+  const near=Math.abs(tenths(trend)-tenths(plan))<=ON_PACE_LB*10;
+  // first: no move is never on pace, however small the plan. Maintain plans one only by food on top, and near is near
+  if(plan&&tenths(trend)*plan<=0&&!(near&&goal==='maintain'))return `${you} not ${way}.`;
+  if(near)return you+' on pace.';
   if(!plan)return `${you} ${trend<0?'losing':'gaining'} weight.`;
   return `${you} ${way} ${Math.abs(trend)>Math.abs(plan)?'faster':'slower'} than planned.`;
 }
@@ -594,7 +601,7 @@ function pWeek(){
   <div class="card list"><div class="dayline dayhead" aria-hidden="true"><span>Day</span><span>Food</span><span>Sets</span><span>Weight</span></div>${s.all.map(k=>dayLine(k,s.train.sets[k])).join('')}</div></div></div>`;
   h+=`<div class="sec">${sech('Pace',s.weighIns+' weigh-in'+(s.weighIns===1?'':'s'))}<div class="stack">
   <div class="card pacecard">
-    <p class="ans"><b>${paceSays(s.planKg,s.trendKg,cur)}</b></p>
+    <p class="ans"><b>${paceSays(s.planKg,s.trendKg,cur,s.goal)}</b></p>
     ${row('Plan · '+goalName(s.goal),s.planKg)}${row('Scale, 28-day trend',s.trendKg)}${row('From intake − burn',s.expKg,' · '+plural(s.bothN,'day'))}${row('Scale, 7-day average',s.actKg)}
     ${s.bf!==null?kv('Body fat, 7-day average',r1(s.bf)+'%'+(s.bfPrev!==null?' · '+signed(s.bf-s.bfPrev,1)+' points':'')):''}
   </div>

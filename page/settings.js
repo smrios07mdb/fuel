@@ -136,7 +136,7 @@ const okFood=x=>isObj(x)&&isId(x.id)&&isStr(x.name)&&okMacros(x)
   &&(x.serving==null||isObj(x.serving)&&isStr(x.serving.label)&&isNum(x.serving.g))
   &&opt(x.recipe,r=>isObj(r)&&list(r.items,okItem)&&opt(r.yield,isNum)&&opt(r.portions,isNum));
 const okEntry=e=>isObj(e)&&SLOTS.includes(e.slot)&&isId(e.foodId)&&isStr(e.name)&&isNum(e.g)&&okMacros(e)&&opt(e.group,isStr)&&opt(e.amt,isStr)&&opt(e.at,isNum);
-const okAim=x=>isObj(x)&&okMacros(x)&&opt(x.train,t=>isObj(t)&&isNum(t.kcal)&&isNum(t.c))&&opt(x.pct,okPace); // a day's targets (targetHistory)
+const okAim=x=>isObj(x)&&okMacros(x)&&opt(x.train,t=>isObj(t)&&isNum(t.kcal)&&isNum(t.c))&&opt(x.pct,okPace)&&opt(x.over,isNum); // a day's targets (targetHistory)
 const okDay=d=>isObj(d)&&list(d.entries,e=>okEntry(e)&&isId(e.id))&&opt(d.complete,x=>typeof x==='boolean')&&opt(d.skip,x=>list(x,isStr))&&opt(d.train,x=>typeof x==='boolean');
 function okData(j){
   const d=seed(); // targets, profile, settings and meta: each known field has the type a new phone gives it
@@ -158,7 +158,7 @@ function okData(j){
     &&opt(j.dropBefore,isNum)&&opt(j.erasedAt,isNum)&&opt(j.inHealth,a=>list(a,w=>isObj(w)&&isNum(w.start)&&isNum(w.end)))
     &&['targets','profile','settings','meta'].every(k=>opt(j[k],o=>isObj(o)&&Object.entries(o).every(([f,v])=>
       !d[k].hasOwnProperty(f)||(choice[f]?choice[f].includes(v):typeof d[k][f]==='number'?isNum(v):typeof v===typeof d[k][f]))))
-    &&opt(j.targets,t=>opt(t.trainOn,x=>typeof x==='boolean')&&opt(t.trainKcal,isNum)&&opt(t.atGoal,x=>AT_GOAL.some(a=>a[0]===x))&&Object.keys(PACE).every(g=>opt(t[g+'Pct'],okPace)))
+    &&opt(j.targets,t=>opt(t.trainOn,x=>typeof x==='boolean')&&opt(t.trainKcal,isNum)&&opt(t.trainFrom,x=>TRAIN_FROM.some(a=>a[0]===x))&&opt(t.trainDays,x=>isNum(x)&&x>=1&&x<=7)&&opt(t.atGoal,x=>AT_GOAL.some(a=>a[0]===x))&&Object.keys(PACE).every(g=>opt(t[g+'Pct'],okPace)))
     &&opt(j.goalReached,r=>isObj(r)&&['lose','bulk'].includes(r.from)&&isNum(r.kg)&&isDay(r.day)&&['seen','keep','switched'].every(f=>opt(r[f],x=>typeof x==='boolean')));
 }
 function readData(text){ // the data in a backup or snapshot, or null if any part of it is damaged
@@ -572,8 +572,9 @@ function fillBlock(old,add){
    stay this phone's own. Only fields mTOR knows are taken from the targets */
 const FOOD_PARTS=['foods','meals','days','log','weights','weightBy','weightTyped','health','body','goalDays'];
 /* the training day targets and the choice at the goal weight are not in seed(): a backup from before them has none,
-   and this phone's then stay. The paces are not in it either, but go with the backup's goal (bringNext) */
-const LATER_TARGETS=['trainOn','trainKcal','atGoal','losePct','bulkPct'];
+   and this phone's then stay. The paces, and where the training day food comes from, are not in it either, but go with
+   the backup's goal and targets (bringNext) */
+const LATER_TARGETS=['trainOn','trainKcal','trainFrom','trainDays','atGoal','losePct','bulkPct'];
 function foodOf(data){
   const d=seed().targets,out={targets:Object.fromEntries(Object.entries(data.targets).filter(([f])=>hasKey(d,f)||LATER_TARGETS.includes(f)))};
   for(const k of FOOD_PARTS)out[k]=data[k];
@@ -585,12 +586,13 @@ function foodOf(data){
 }
 /* how the daily targets would change, in words. null when they stay */
 function targetChange(next){
-  const none={trainOn:false,trainKcal:0,atGoal:'ask',losePct:0,bulkPct:0},T={...none,...S.targets},U={...none,...next.targets}; // missing is the same as these
+  const none={trainOn:false,trainKcal:0,trainFrom:'',trainDays:0,atGoal:'ask',losePct:0,bulkPct:0},T={...none,...S.targets},U={...none,...next.targets}; // missing is the same as these
   if(Object.keys({...T,...U}).every(k=>T[k]===U[k]))return null;
   const kcal=n=>fmt(n)+' kcal',g=n=>fmt(n)+' g',kg=n=>n?r1(toDisp(n))+' '+wUnit():'none';
+  const from=v=>v?TRAIN_FROM.find(x=>x[0]===v)[1]:'not chosen',days=n=>n?String(n):'not set';
   const own=n=>n?kcal(n):'same as other days',pace=n=>n?n+'% of body weight a week':'500 kcal a day',onOff=x=>x?'on':'off',at=v=>AT_GOAL.find(x=>x[0]===v)[1];
   const changed=[['Calories','kcal',kcal],['Protein','p',g],['Carbs','c',g],['Fat','f',g],['Goal weight','goalKg',kg],['When I reach it','atGoal',at],['Lose pace','losePct',pace],['Bulk pace','bulkPct',pace],
-    ['Different targets on training days','trainOn',onOff],['Training day calories','trainKcal',own]]
+    ['Different targets on training days','trainOn',onOff],['Training day calories','trainKcal',own],['Extra food comes from','trainFrom',from],['Training days a week','trainDays',days]]
     .filter(([,k])=>T[k]!==U[k]).map(([word,k,say])=>` ${word}: ${say(T[k])} now, ${say(U[k])} after.`);
   return 'Your daily targets change to those in your mTOR backup.'+changed.join('');
 }
@@ -598,7 +600,8 @@ function targetChange(next){
 function bringNext(fuel,groups){
   const next=JSON.parse(JSON.stringify(S));
   if(fuel){
-    const got=foodOf(fuel),{losePct,bulkPct,...own}=next.targets; // with no pace in the backup, its goal is at 500 kcal
+    // with no pace in the backup, its goal is at 500 kcal. With no choice of where training day food comes from, none is made
+    const got=foodOf(fuel),{losePct,bulkPct,trainFrom,trainDays,...own}=next.targets;
     Object.assign(next,got,{targets:{...own,...got.targets}});normalize(next);
   }
   for(const{id,raw}of groups){const b=next.training.blocks[id];next.training.blocks[id]=fillBlock(b,fromMeso(b.program,raw))}
@@ -796,7 +799,7 @@ function syncGoal(){
 function applyPct(){const T=S.targets;T.p=r0(T.kcal*T.pp/100/4);T.c=r0(T.kcal*T.pc/100/4);T.f=r0(T.kcal*T.pf/100/9)}
 function targetNote(){
   const T=S.targets,td=tdee(),tail=td.best?' Estimated burn is '+fmt(td.best)+' kcal a day, from your '+{watch:'watch',few:'watch',food:'food and weight',formula:'height, age and weight'}[td.way]+'.':'';
-  const beads=r0(T.p)>0?`${fmt(T.p)} g protein is ${plural(Math.ceil(r0(T.p)/10),'bead')} on the chain. `:'';
+  const beads=(restPays()?'Calories and carbs here are your weekly averages. ':'')+(r0(T.p)>0?`${fmt(T.p)} g protein is ${plural(Math.ceil(r0(T.p)/10),'bead')} on the chain. `:'');
   if(T.mode==='pct'){const sm=r1(T.pp+T.pc+T.pf);return beads+'Targets: protein '+T.p+' g, carbs '+T.c+' g, fat '+T.f+' g.'+(sm!==100?' Split adds up to '+sm+'%, not 100%.':'')+tail}
   const k=T.p*4+T.c*4+T.f*9;return beads+'Macros add up to '+fmt(k)+' kcal a day: '+(k?r0(T.p*400/k)+'% protein, '+r0(T.c*400/k)+'% carbs, '+r0(T.f*900/k)+'% fat.':'')+tail;
 }
@@ -805,24 +808,71 @@ function snapKv(){
   // that row is about a browser's storage. In the app the data is in a file, which iOS does not clean up
   return (window.fuelFiles?'':kv('Safe from iOS clean-up',p===true?'Yes':p===false?'Not granted':'Unknown'))+kv('Snapshots here',sn===null?'Unavailable':sn&&sn.length?sn.length+', latest '+snapWhen(sn[0]):sn?'None yet':'…');
 }
-const targetLine=()=>`Your target is ${fmt(S.targets.kcal)} kcal a day${trainSays()?' and '+fmt(trainKcal())+' on training days':''}, as of ${shortDate(today())}.`;
+const targetLine=()=>{const rest=fmt(aimFor(false).kcal),train=fmt(aimFor(true).kcal);
+  const says=!trainSays()?rest+' kcal a day':restPays()?rest+' kcal on rest days and '+train+' on training days':rest+' kcal a day and '+train+' on training days';
+  return `Your target is ${says}, as of ${shortDate(today())}.`};
+/* where the extra food of a training day comes from */
+const TRAIN_FROM=[['rest','Rest days'],['top','On top']];
+/* the training days a week of the current program, from the cycle it is at. null with no program */
+const programDays=()=>{const b=blocks()[S.training&&S.training.current];return b?daysAWeek(b,trStart(b).c):null};
+/* the calories a rest day would get, when rest days pay: it may not go under the lowest target that can be typed */
+const restTooLow=(from,n,extra,kcal=S.targets.kcal)=>from==='rest'&&n>=1&&n<=maxTrainDays(from)&&extra>0&&kcal-extra*n/7<LIMITS['targets.kcal'][0];
+const REST_LOW='That leaves rest days under 800 kcal. Lower the training day calories first.';
+const REST_LOW_KCAL='That leaves rest days under 800 kcal. Enter more calories, or lower training day calories first.';
+const REST_LOW_ON='Rest days would get under 800 kcal, so no choice is set. Lower training day calories, then tap Rest days.';
+/* what the choices come to */
+function trainNote(){
+  const T=S.targets,more=r0(trainExtra()),n=daysShared(),pays=T.trainFrom==='rest'&&!!n;
+  let says=more?'A training day gets '+fmt(Math.abs(more))+' kcal '+(more>0?'more':'less')+' than '+(pays?'a rest day':'other days')+'.'
+    :'Training days match other days until you change one of these.';
+  says+=' Protein and fat stay the same, so carbs make up the rest.';
+  if(!more)return says;
+  if(!T.trainFrom)return says+' Choose where it comes from. Until then it is on top, and your goal date leaves it out.';
+  if(!n)return says+' Enter your training days a week. Until then '+(T.trainFrom==='rest'?'rest days do not change.':'your goal date leaves it out.');
+  const week=plural(n,'training day')+' a week';
+  if(pays)return says+' Rest days get '+fmt(aimFor(false).kcal)+' kcal. With '+week+', your week averages '+fmt(T.kcal)+' kcal.';
+  says+=' With '+week+', that is '+fmt(Math.abs(r0(weekExtra())))+' kcal '+(more>0?'more':'less')+' a day on average.';
+  const step=planNow();if(step===null||!tdee().best)return says;
+  const plan=step+weekExtra(),g=planGoal();
+  says+=' Your plan is now '+(r0(plan/10)?stepWords(plan)+' a day '+(plan<0?'under':'over')+' your burn.':'to eat what you burn.');
+  if(g==='lose'&&plan>=0)says+=' That cancels your cut.';
+  if(g==='bulk'&&plan<=0)says+=' That cancels your bulk.';
+  return says;
+}
 /* the two training day fields are one number seen two ways */
-const trainNote=()=>{const more=r0(trainKcal()-S.targets.kcal);
-  return (more?'A training day gets '+fmt(Math.abs(more))+' kcal '+(more>0?'more':'less')+' than other days.':'Training days match other days until you change one of these.')
-    +' Protein and fat stay the same, so carbs make up the rest.'};
 function paintTrain(){
   if(!$('#tdk'))return;
-  $('#tdk').value=trainKcal();$('#tdc').value=trainCarbs();$('#tdnote').textContent=trainNote();
+  const aim=aimFor(true);
+  $('#tdk').value=aim.kcal;$('#tdc').value=aim.c;$('#tdnote').textContent=trainNote();
 }
 function setTrain(field,typed){ // blank goes back to the same as other days
-  const T=S.targets,v=num(typed),kcal=!typed.trim()?0:field==='c'?T.p*4+T.f*9+v*4:v;
-  T.trainKcal=Math.max(0,r0(kcal));save();paintTrain();refreshLead();
+  const T=S.targets,v=num(typed),blank=!typed.trim();
+  if(field==='days'){
+    const max=maxTrainDays(T.trainFrom),bad=!blank&&!(v>=1&&v<=max),low=!blank&&!bad&&restTooLow(T.trainFrom,v,trainExtra());
+    if(bad||low){$('#tdn').value=T.trainDays||'';return toast(low?REST_LOW:`Enter training days a week from 1 to ${max}.`)}
+    if(blank)delete T.trainDays;else T.trainDays=v;
+  }else{
+    let kcal=blank?0:field==='c'?T.p*4+T.f*9+v*4:v;
+    const n=daysShared();
+    if(kcal&&T.trainFrom==='rest'&&n){ // the number typed is what a training day gets. The extra over a rest day follows from it
+      const extra=r0((kcal-T.kcal)*7/(7-n));
+      if(restTooLow('rest',n,extra)){paintTrain();return toast('That leaves rest days under 800 kcal. Enter fewer calories.')}
+      kcal=T.kcal+extra;
+      if(kcal<=0){paintTrain();return toast('That is too low for a training day. Enter more calories.')} // 0 would read as same as other days
+    }
+    T.trainKcal=Math.max(0,r0(kcal));
+  }
+  save();paintTrain();const note=$('#macronote');if(note)note.textContent=targetNote();refreshLead();
 }
 function trainHTML(){
-  const on=!!S.targets.trainOn,fld=(label,id,f,val)=>`<label class="field"><span class="micro">${label}</span><input id="${id}" data-train="${f}" inputmode="decimal" value="${esc(val)}"></label>`;
-  return `<button class="switch" data-a="trainOn" role="switch" aria-checked="${on}"><span>Different targets on training days</span><i aria-hidden="true"></i></button>`
-    +(on?`<div class="inline">${fld('Training day kcal','tdk','kcal',trainKcal())}${fld('Training day carbs g','tdc','c',trainCarbs())}</div>
-    <p class="note" id="tdnote">${trainNote()}</p><p class="note">A day counts as a training day once you tick a set, or mark it on Foods.</p>`:'');
+  const T=S.targets,on=!!T.trainOn,fld=(label,id,f,val)=>`<label class="field"><span class="micro">${label}</span><input id="${id}" data-train="${f}" inputmode="decimal" value="${esc(val)}"></label>`;
+  const head=`<button class="switch" data-a="trainOn" role="switch" aria-checked="${on}"><span>Different targets on training days</span><i aria-hidden="true"></i></button>`;
+  if(!on)return head;
+  const aim=aimFor(true),plan=programDays(),from=T.trainFrom;
+  return head+`<div class="field"><span class="micro" id="tfrom">Extra food comes from</span><div class="seg" role="group" aria-labelledby="tfrom">${TRAIN_FROM.map(([v,l])=>`<button data-a="trainFrom" data-v="${v}" class="${from===v?'on':''}" aria-pressed="${from===v}">${l}</button>`).join('')}</div></div>`
+    +(from?`<div class="inline">${fld('Training days a week','tdn','days',T.trainDays||'')}</div>`+(plan?`<p class="note">Your current program has ${plural(plan,'training day')} a week.</p>`:''):'')
+    +`<div class="inline">${fld('Training day kcal','tdk','kcal',aim.kcal)}${fld('Training day carbs g','tdc','c',aim.c)}</div>
+    <p class="note" id="tdnote">${trainNote()}</p><p class="note">A day counts as a training day once you tick a set, or mark it on Foods.</p>`;
 }
 /* what happens at the goal weight. Only a cut and a bulk can reach it */
 function atGoalHTML(){
@@ -871,7 +921,7 @@ const SP={
     </div></div>
     <div class="sec">${sech('Goal')}<div class="stack">
     <div class="seg">${GOALS.map(([k,l])=>`<button data-a="goal" data-g="${k}" class="${(T.goal||'custom')===k?'on':''}" aria-pressed="${(T.goal||'custom')===k}">${l}</button>`).join('')}</div>${paceHTML()}
-    <p class="note">${T.goal&&T.goal!=='custom'?(td.best?'Target = daily burn of '+fmt(td.best)+' kcal'+(planNow()?(planNow()<0?' − ':' + ')+stepWords(planNow()):'')+'. It changes as your burn'+(T[planGoal()+'Pct']?' and weight change.':' changes.')+' Protein and fat stay; carbs make up the rest.'+(T.trainOn?' The training day target moves by the same amount.':''):'No burn estimate yet. Add a weight or '+(inApp()?'read Apple Health.':'paste Health data.')):'Your target is the kcal you type above.'}</p>
+    <p class="note">${T.goal&&T.goal!=='custom'?(td.best?(restPays()?'Weekly average':'Target')+' = daily burn of '+fmt(td.best)+' kcal'+(planNow()?(planNow()<0?' − ':' + ')+stepWords(planNow()):'')+'. It changes as your burn'+(T[planGoal()+'Pct']?' and weight change.':' changes.')+' Protein and fat stay; carbs make up the rest.'+(T.trainOn?restPays()?' Rest and training days move by the same amount.':' The training day target moves by the same amount.':''):'No burn estimate yet. Add a weight or '+(inApp()?'read Apple Health.':'paste Health data.')):'Your target is the kcal you type above.'}</p>
     <div class="inline"><label class="field"><span class="micro">Goal weight (${u})</span><input id="gw" inputmode="decimal" value="${T.goalKg?r1(toDisp(T.goalKg)):''}" placeholder="e.g. ${u==='lb'?'175':'79.5'}"></label><button class="btn" data-a="saveGoalW">Save</button></div>${atGoalHTML()}
     <p class="note">The projected goal date is on Progress, under Weight.</p>
     </div></div>`}],
@@ -993,7 +1043,7 @@ function vSettings(){
   const row=(id,sub,bad)=>`<button class="row" data-a="sp" data-p="${id}"><span class="ricon${id==='health'?' pink':''}" aria-hidden="true"><svg viewBox="0 0 24 24">${SP_ICONS[id]}</svg></span><span class="nm">${SP[id][0]}${sub?`<small>${bad?`<span class="chip sun">${sub}</span>`:sub}</small>`:''}</span>${CHEV}</button>`;
   return `<div class="top"><div><button class="btn sm back" data-a="home">‹ ${hasToday()?'Today':'Foods'}</button><h1>Settings</h1></div></div>${top}
   <div class="sec">${sech('You')}<div class="card list inset">
-    ${row('targets',gname+' · '+fmt(T.kcal)+' kcal a day'+(trainSays()?' · '+fmt(trainKcal())+' on training days':'')+' · '+r0(T.p)+' g protein'+(T.goalKg?' · goal '+r1(toDisp(T.goalKg))+' '+u:''))}
+    ${row('targets',gname+' · '+fmt(aimFor(false).kcal)+' kcal '+(restPays()?'on rest days':'a day')+(trainSays()?' · '+fmt(aimFor(true).kcal)+' on training days':'')+' · '+r0(T.p)+' g protein'+(T.goalKg?' · goal '+r1(toDisp(T.goalKg))+' '+u:''))}
     ${row('profile',(P.sex==='f'?'Female':'Male')+' · '+P.age+' years · '+P.heightCm+' cm · weight in '+u)}
   </div></div>
   <div class="sec">${sech('Data in')}<div class="card list inset">
@@ -1042,7 +1092,19 @@ Object.assign(A,{
     else delete S.goalReached; // not there now, as after a wrong weigh-in: the real arrival is still to be noted
   }))},
   goalSeen(){S.goalReached.seen=true;save();render()},
-  trainOn(){S.targets.trainOn=!S.targets.trainOn;save();render()},
+  trainOn(){
+    const T=S.targets;
+    // Kcal may have been lowered while it was off: rest days do not pay into too little until that is chosen again
+    if(!T.trainOn&&restTooLow(T.trainFrom,T.trainDays,trainExtra()))return undoable(REST_LOW_ON,()=>{S.targets.trainOn=true;delete S.targets.trainFrom});
+    T.trainOn=!T.trainOn;save();render();
+  },
+  trainFrom(d){
+    const T=S.targets;if(T.trainFrom===d.v)return;
+    // the saved days, else the program's. With neither fitting this choice, the field is left empty
+    const days=[T.trainDays,programDays()].find(n=>n>=1&&n<=maxTrainDays(d.v));
+    if(restTooLow(d.v,days,trainExtra()))return toast(REST_LOW);
+    undoable('Saved',()=>{S.targets.trainFrom=d.v;if(days)S.targets.trainDays=days;else delete S.targets.trainDays});
+  },
   tmode(d){
     const T=S.targets;if(T.mode===d.m)return;
     if(d.m==='pct'){const k=T.p*4+T.c*4+T.f*9;if(k){T.pp=r0(T.p*400/k);T.pc=r0(T.c*400/k);T.pf=100-T.pp-T.pc}applyPct()}
