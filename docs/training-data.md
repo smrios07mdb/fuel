@@ -112,9 +112,9 @@ Sets done before the block, so its first cycle has something to work from. Each 
 The last time for an exercise is its newest logged sets in an earlier cycle of the same block, found by exercise id. A cycle with `hold` is passed over when an earlier cycle without it has a log, so a lighter rest cycle does not lower the next target. When none has a log, a `hold` cycle counts. A set is logged when it is ticked, or has both a weight and reps.
 
 - The programmed exercise looks at the same day only.
-- A swapped exercise looks at every day, also the other days of the current cycle.
+- A swapped exercise looks at every day, also the other days of the current cycle. It takes a weight and reps only from a session of a similar rep range (below): one of this block, else the `history` when the reps it holds are similar, else one of the other blocks. A session with a weight comes first. Such sets raise the weight only when they also make the reps of the slot the exercise was swapped into. With no similar session, last time is still shown, but no weight or reps are taken from it. The target then asks for a weight you can lift for the lowest reps.
 - Within a cycle the same day comes first, then days in order. On the same day the same slot comes first.
-- With no such log and no `history` for it, the last time comes from the other blocks, up to the day of this workout: the newest session with a weight in a similar rep range. Two ranges are similar when their middles are at most 2 reps apart: 10-12 and 8-10 are, 10-12 and 4-6 are not. A session's range is the plan of its day, or the reps logged where that program no longer has the slot. With no similar session, it is the newest one, whatever its range. A `hold` cycle counts there only when no other has a log, or when no other with a similar range does. Such sets raise the weight only when they also make the reps this block plans. A session with no date does not count. When the other block's program no longer has the slot, its sets are judged by this block's slot.
+- With no such log and no `history` for it, the programmed exercise's last time comes from the other blocks, up to the day of this workout: the newest session with a weight in a similar rep range. Two ranges are similar when their middles are at most 2 reps apart: 10-12 and 8-10 are, 10-12 and 4-6 are not. A session's range is the plan of its day, or the reps logged where that program or that day's slot no longer has the exercise. With no similar session, it is the newest one, whatever its range. A `hold` cycle counts there only when no other has a log, or when no other with a similar range does. Such sets raise the weight only when they also make the reps this block plans. A session with no date does not count. When the other block's program no longer has the slot, its sets are judged by this block's slot.
 
 A set is judged by the plan it was done under: the reps and set count of its day, kept when the program is loaded again ("The same block again", under "What happens to training"). Where that day now has another exercise in the set's place, the day's slot with the same exercise judges it.
 
@@ -129,7 +129,7 @@ The target comes from those sets and the slot's rule. Every rule reads the reps,
 
 A set is short when it has fewer reps than the slot's `setReps` for it, else `repsLow`, else the first number in `reps`. Only planned sets make a session short, and a set not logged or with blank reps does not. A `hold` cycle is never short. The planned sets are the slot's `sets` less the ones removed with Remove set.
 
-Ticking a set fills its empty fields. The load comes from the target, else from last time. The reps are the first of these that gives a number:
+Ticking a set fills its empty fields. The load comes from the target, else from last time (never from a swapped exercise's other rep range). The reps are the first of these that gives a number:
 
 - What the target names: `repsLow` after a raise or a harder start, the planned reps at the same weight or lighter, 2 more than them where a big step asks for it, one more than the best set for `reps`, `repsHigh` when no load was logged.
 - The set's `setReps`.
@@ -139,7 +139,7 @@ A `hold` cycle, and a raise with `every-set` or `fixed-reps`, fill in the plan's
 
 With a load to lift, a tick never puts in fewer reps than the set is short of (above), so a number the app filled in is never a miss. A `reps` target with a load does not ask for fewer than `repsLow` either.
 
-Warm-up loads are a percent of the heaviest load typed today, else of the target, else of last time. That is the suggestion. The weight and reps of each warm-up set can be changed for that workout, on the iPhone or the watch. A changed one stays as typed, and one left alone keeps following the suggestion. Warm-up sets are in no count, target or last time.
+Warm-up loads are a percent of the heaviest load typed today, else of the target, else of last time (again never of a swapped exercise's other rep range). That is the suggestion. The weight and reps of each warm-up set can be changed for that workout, on the iPhone or the watch. A changed one stays as typed, and one left alone keeps following the suggestion. Warm-up sets are in no count, target or last time.
 
 ### Weekly volume
 
