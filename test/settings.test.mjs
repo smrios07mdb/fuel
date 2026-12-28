@@ -2315,3 +2315,36 @@ test('a backup carries a typed number of training days, and one without the mark
   assert.equal(fresh.run("(()=>{const j=JSON.parse(JSON.stringify(S));j.targets.trainDaysOwn=1;return readData(JSON.stringify(j))})()"), null);
   assert.equal(fresh.run('targetChange({targets:{...S.targets,trainDaysOwn:false}})'), null, 'the mark alone is no change to warn of');
 });
+
+test('training calories typed into an empty days field stay the training day number once the days fill in', async () => {
+  const app = trainingPerson('custom', 'S.targets.kcal=1500;S.targets.trainKcal=2500');
+  load(app, daysProgram(3));
+  await choose(app, 'rest');
+  load(app, daysProgram(6));
+  await use(app, 'made-up-6');
+  assert.deepEqual([days(app), ...pack(app)], [undefined, 1500, 2500]);
+  type(app, { train: 'kcal' }, '1900'); // with 6 days, the rest day would get under 800 kcal
+  assert.deepEqual([days(app), ...pack(app)], [undefined, 1500, 2500]);
+  assert.match(text(app, '#toast'), /under 800 kcal\. Enter fewer calories/);
+  type(app, { train: 'kcal' }, '1600');
+  assert.deepEqual([days(app), ...pack(app)], [6, 900, 1600]);
+  assert.equal(app.run("$('#tdk').value"), 1600);
+  assert.equal(app.run('targetsOn(today()).kcal'), 900);
+  assert.equal(weekAverage(app, 6), 1500);
+});
+
+test('the check before old data is brought in names the training days that will be used', async () => {
+  const app = await onBlock(5);
+  const backup = change => {
+    app.context.older = app.run(`(()=>{const j=JSON.parse(JSON.stringify(backupData()));j.targets.trainDays=3;${change};return JSON.stringify(j)})()`);
+    return app.json('(n=>[n.targets.trainDays,targetChange(n)])(bringNext(readData(older),[]))');
+  };
+  assert.deepEqual(backup(''), [5, null], 'the days follow this phone’s program, so nothing changes');
+  const [followed, warning] = backup('j.targets.kcal=2400;j.targets.trainKcal=2700');
+  assert.equal(followed, 5);
+  assert.match(warning, /Calories: /);
+  assert.doesNotMatch(warning, /Training days a week/);
+  const [own, ownWarning] = backup('j.targets.trainDaysOwn=true');
+  assert.equal(own, 3);
+  assert.match(ownWarning, /Training days a week: 5 now, 3 after\./);
+});

@@ -654,6 +654,7 @@ function bringNext(fuel,groups){
     Object.assign(next,got,{targets:{...own,...got.targets}});normalize(next);
   }
   for(const{id,raw}of groups){const b=next.training.blocks[id];next.training.blocks[id]=fillBlock(b,fromMeso(b.program,raw))}
+  followProgramDays(next); // as the save will: the check then names the days that will be used
   return next;
 }
 /* the rows of the check. A file's are counted from the file itself, not from what was made of it */
@@ -758,7 +759,8 @@ function vBring(){
 const GOALS=[['lose','Lose',-500],['maintain','Maintain',0],['bulk','Bulk',500],['custom','Custom',null]];
 /* the goal weight reached (docs/ARCHITECTURE.md, "At the goal weight"). S.goalReached is {from, kg, day}: the goal and the
    goal weight it was reached with, and when. It holds until either changes, so a small swing does not move the target.
-   seen: its notice was put away. keep: go on anyway. switched: the goal went to Maintain by itself */
+   seen: its notice was put away. keep: go on anyway. switched: the goal went to Maintain at the goal weight, by
+   itself or with the button on the notice */
 const AT_GOAL=[['ask','Ask me and hold at Maintain'],['switch','Switch to Maintain'],['keep','Keep going and tell me']];
 const reachedGoal=()=>{const T=S.targets,r=S.goalReached;return r&&r.kg===T.goalKg&&(T.goal===r.from||r.switched&&T.goal==='maintain')?r:null};
 const atGoal=()=>{const r=reachedGoal();return r&&r.keep?'keep':S.targets.atGoal||'ask'};
@@ -864,14 +866,14 @@ const targetLine=()=>{const rest=fmt(aimFor(false).kcal),train=fmt(aimFor(true).
 /* where the extra food of a training day comes from */
 const TRAIN_FROM=[['rest','Rest days'],['top','On top']];
 /* the training days a week of the current program, from the cycle it is at. null with no program */
-const programDays=()=>{const b=blocks()[S.training&&S.training.current];return b?daysAWeek(b,trStart(b).c):null};
+const programDays=(data=S)=>{const b=blocks(data)[data.training&&data.training.current];return b?daysAWeek(b,trStart(b).c):null};
 /* targets.trainDays follows the current program, unless a number of one's own was typed (targets.trainDaysOwn). One
    that does not fit the choice, or would leave rest days under the lowest target, leaves it empty: an old number would
-   share the extra over days the program no longer has. True when the number changed */
-function followProgramDays(){
-  const T=S.targets,n=T.trainFrom&&!T.trainDaysOwn?programDays():null;
+   share the extra over days the program no longer has. True when the number changed. data: S, or what is about to be */
+function followProgramDays(data=S){
+  const T=data.targets,n=T.trainFrom&&!T.trainDaysOwn?programDays(data):null;
   if(n===null||n===T.trainDays)return false;
-  const fits=n<=maxTrainDays(T.trainFrom)&&!(T.trainOn&&restTooLow(T.trainFrom,n,trainExtra())),days=fits?n:undefined;
+  const fits=n<=maxTrainDays(T.trainFrom)&&!(T.trainOn&&restTooLow(T.trainFrom,n,trainExtra(T),T.kcal)),days=fits?n:undefined;
   if(days===T.trainDays)return false;
   if(days)T.trainDays=days;else delete T.trainDays;
   return true;
@@ -916,7 +918,9 @@ function setTrain(field,typed){ // blank goes back to the same as other days
     else{T.trainDays=v;if(v===programDays())delete T.trainDaysOwn;else T.trainDaysOwn=true}
   }else{
     let kcal=blank?0:field==='c'?T.p*4+T.f*9+v*4:v;
-    const n=daysShared();
+    // the days the extra is shared over. With Rest days and none yet, the program's: the save below fills them in
+    const plan=T.trainFrom==='rest'&&!T.trainDaysOwn?programDays():null;
+    const n=daysShared()||(plan<=maxTrainDays('rest')?plan:0);
     if(kcal&&T.trainFrom==='rest'&&n){ // the number typed is what a training day gets. The extra over a rest day follows from it
       const extra=r0((kcal-T.kcal)*7/(7-n));
       if(restTooLow('rest',n,extra)){paintTrain();return toast('That leaves rest days under 800 kcal. Enter fewer calories.')}

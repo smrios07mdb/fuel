@@ -331,8 +331,8 @@ const dayKcal=k=>sum(entries(k)).kcal;
    With none, as in older data, it is on top and the plan does not count it. targets.trainDays is the training days a week */
 const tickedOn=k=>Object.values(blocks()).some(b=>b.sets.concat(b.unfit||[]).some(x=>x.done&&x.date===k));
 const isTraining=k=>{const m=S.log[k]&&S.log[k].train;return m===undefined?tickedOn(k):m};
-const trainKcal=()=>S.targets.trainKcal||S.targets.kcal;
-const trainExtra=()=>trainKcal()-S.targets.kcal;
+const trainKcal=(T=S.targets)=>T.trainKcal||T.kcal;
+const trainExtra=(T=S.targets)=>trainKcal(T)-T.kcal;
 const maxTrainDays=from=>from==='rest'?6:7; // with 7 there is no rest day to take it from
 /* the training days a week the extra is shared over. 0 until both it and where the extra comes from are chosen */
 const daysShared=()=>{const T=S.targets,n=T.trainDays;return T.trainOn&&T.trainFrom&&n>=1&&n<=maxTrainDays(T.trainFrom)?n:0};
