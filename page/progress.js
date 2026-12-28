@@ -61,10 +61,10 @@ function weekText(start){
   L.push('Goal: '+goalName(s.goal)+held+' · '+aimText+' · daily burn '+(td.best?fmt(td.best)+' ('+td.source+')':'n/a'));
   L.push('Intake: '+(s.intake!==null?'avg '+fmt(s.intake)+' kcal on '+pl(s.comp.length,'complete day')+(s.comp.every(aimKnown)?', '+signedK(s.intake-s.target)+' vs target':'')+' · protein avg '+r0(s.protein)+' g':'no complete days'));
   if(s.intakeAll!==null)L.push('All logged days incl. open: avg '+fmt(s.intakeAll)+' kcal over '+pl(s.logged.length,'day'));
-  L.push('Burn from your watch: '+(s.burn!==null?'avg '+fmt(s.burn)+' kcal/day over '+pl(s.burnDays,'day')+(td.calibrated?', corrected × '+td.factor.toFixed(2):', not corrected yet'):'no data'));
+  L.push('Burn from your watch: '+(s.burn!==null?'avg '+fmt(s.burn)+' kcal/day over '+pl(s.burnDays,'day')+(td.calibrated?' · daily burn avg '+fmt(s.burn*f)+' kcal/day, corrected × '+td.factor.toFixed(2):', not corrected yet'):'no data'));
   L.push('Weight: '+(a!==null?'7-day avg '+r1(toDisp(a))+' '+u+(b!==null?', '+r1(toDisp(b))+' '+u+' at the end of the prior week':''):'not enough weigh-ins for an average')+' · '+pl(s.weighIns,'weigh-in')+' this week');
   if(Object.keys(blocks()).length)L.push('Training: '+pl(s.train.workouts,'workout')+(s.train.planned?' of '+s.train.planned+' planned':'')+' · '+pl(s.train.total,'set'));
-  L.push('Pace: plan '+pace(s.planKg)+' · implied by intake − burn '+pace(s.expKg)+(s.expKg!==null?' ('+s.bothN+' d)':'')+' · scale '+pace(s.actKg));
+  L.push('Pace: plan '+pace(s.planKg)+' · implied by intake − daily burn '+pace(s.expKg)+(s.expKg!==null?' ('+s.bothN+' d)':'')+' · scale '+pace(s.actKg));
   if(s.bf!==null){const cs=compSplit(WINDOW);L.push('Body composition (scale): body fat 7-day avg '+r1(s.bf)+'%'+(s.bfPrev!==null?' ('+signed(s.bf-s.bfPrev,1)+' pts vs prior week)':'')+(s.fk!==null?' · fat mass '+r1(toDisp(s.fk))+' '+u:'')+(s.lk!==null?' · lean '+r1(toDisp(s.lk))+' '+u:'')+(cs.fat!==null?' · last '+WINDOW+' d trend: fat '+signed(toDisp(cs.fat),dp)+' '+u+', lean '+(cs.lean!==null?signed(toDisp(cs.lean),dp)+' '+u:'n/a'):''))}
   if(gi.reached)L.push('Goal weight: '+r1(toDisp(gi.goal))+' '+u+', reached on '+longDate(gi.reached.day));
   else if(gi.goal&&gi.cur!==null)L.push('Goal weight: '+r1(toDisp(gi.goal))+' '+u+', '+signed(toDisp(gi.goal-gi.cur),1)+' '+u+' to go · at 28-day trend ('+pace(gi.rate===null?null:gi.rate*7)+'): '+etaText(gi.trendEta)+' · at plan pace: '+etaText(gi.planEta));
@@ -79,7 +79,7 @@ function weekText(start){
   for(const k of s.days){
     const es=entries(k),t=sum(es),h=healthTotal(k),w=S.weights[k];
     for(const e of es){by[e.name]=(by[e.name]||0)+e.kcal;tot+=e.kcal}
-    L.push(parseD(k).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})+': '+(es.length?fmt(t.kcal)+' kcal · P '+r0(t.p)+' C '+r0(t.c)+' F '+r0(t.f):'nothing logged')+dayAim(k)+' · burn '+(h?fmt(h*f)+(shortDay(k)!==null?' (not counted)':''):'n/a')+(w!=null?' · '+r1(toDisp(w))+' '+u:'')+(bodyFat(k)!=null?' · '+r1(bodyFat(k))+'% fat':'')+(s.train.sets[k]?' · '+pl(s.train.sets[k],'set'):'')+' · '+(isComplete(k)?'complete':es.length?'open':'empty'));
+    L.push(parseD(k).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})+': '+(es.length?fmt(t.kcal)+' kcal · P '+r0(t.p)+' C '+r0(t.c)+' F '+r0(t.f):'nothing logged')+dayAim(k)+' · daily burn '+(h?fmt(h*f)+(shortDay(k)!==null?' (not counted)':''):'n/a')+(w!=null?' · '+r1(toDisp(w))+' '+u:'')+(bodyFat(k)!=null?' · '+r1(bodyFat(k))+'% fat':'')+(s.train.sets[k]?' · '+pl(s.train.sets[k],'set'):'')+' · '+(isComplete(k)?'complete':es.length?'open':'empty'));
   }
   const top=Object.keys(by).sort((x,y)=>by[y]-by[x]).slice(0,5);
   if(top.length)L.push('','Top foods by kcal: '+top.map(n=>n+' '+fmt(by[n])+' ('+r0(by[n]/tot*100)+'%)').join(', '));
@@ -232,9 +232,8 @@ function scoreLine(){
   const now=r0(mean(pts)),d=was.length?now-r0(mean(was)):null;
   return {name:`${SCORE} ${now}`,says:d===null?'No month before to compare':d?`${Math.abs(d)} ${d>0?'above':'below'} last month`:'Same as last month',pts};
 }
-/* what a change in a lift is counted from: a cycle that holds the loads, such as a planned lighter week, is left out
-   when another is there to compare, as trLast does for targets. So a lighter week is never a loss */
-const holds=(b,c)=>!!(b.program.cycles[c]||{}).hold;
+/* what a change in a lift is counted from: a workout that holds the loads (trHolds), such as one of a planned lighter
+   week, is left out when another is there to compare, as trLast does for targets. So a lighter week is never a loss */
 const compared=list=>{const normal=list.filter(x=>!x.hold);return normal.length?normal:list};
 /* the lift on the training chart, else the first with a set in the 28 days: its heaviest load by workout, over the
    workouts of the latest one's program day, so a heavy day is not set against a light one */
@@ -244,7 +243,7 @@ function liftLine(){
   const names=liftNames(),id=[ui.lift,...names.keys()].find(x=>names.has(x)&&of(x).length);
   if(!id)return {name:'Lifts',says:Object.values(blocks()).some(b=>ticked(b).length)?'No sets in 28 days':'No sets yet'};
   const workouts=of(id),reps=!workouts.some(w=>w.l.some(x=>x.weight>0)),amount=v=>reps?plural(v,'rep'):`${r2(v)} ${wUnit()}`;
-  const tops=workouts.map(({b,c,l})=>({b,day:l[0].day,hold:holds(b,c),v:Math.max(...l.map(x=>reps?x.reps:x.weight>0?r2(toDisp(x.weight)):0))})).filter(w=>w.v>0);
+  const tops=workouts.map(({b,c,l})=>({b,day:l[0].day,hold:trHolds(b,c,l[0].day),v:Math.max(...l.map(x=>reps?x.reps:x.weight>0?r2(toDisp(x.weight)):0))})).filter(w=>w.v>0);
   const last=tops[tops.length-1],pts=compared(tops.filter(w=>w.b===last.b&&w.day===last.day)).map(w=>w.v);
   const now=pts[pts.length-1],d=r2(now-pts[0]);
   return {id,name:`${esc(names.get(id))} ${amount(now)}`,says:pts.length<2?tops.length>1?'No same workout to compare':'1 workout in 28 days':d?`${d<0?'Down':'Up'} ${amount(Math.abs(d))}`:'Level',pts};
@@ -405,7 +404,7 @@ function liftStats(id){
   const reps=!of.some(x=>x.sets.some(y=>y.weight>0)),score=x=>reps?x.reps:x.weight>0?e1rm(x.weight,x.reps):0;
   return {reps,blocks:of.map(({b,sets})=>({b,cycles:[...new Set(sets.map(x=>x.cycle))].sort((x,y)=>x-y).map(c=>{
     const l=sets.filter(x=>x.cycle===c),best=l.reduce((a,x)=>score(x)>score(a)||score(x)===score(a)&&x.reps>a.reps?x:a);
-    return {c,hold:holds(b,c),date:best.date||firstDate(l),weight:best.weight,reps:best.reps,value:score(best)||null,total:l.reduce((n,x)=>n+(x.weight||0)*x.reps,0)};
+    return {c,hold:l.every(x=>trHolds(b,c,x.day)),date:best.date||firstDate(l),weight:best.weight,reps:best.reps,value:score(best)||null,total:l.reduce((n,x)=>n+(x.weight||0)*x.reps,0)};
   })}))};
 }
 function liftNow(){ // the exercise on screen: the one chosen, else the first with a set. null until a set is ticked
@@ -553,7 +552,7 @@ function weekStats(start){
     intake:comp.length?mean(comp.map(dayKcal)):null,
     intakeAll:logged.length?mean(logged.map(dayKcal)):null,
     protein:comp.length?mean(comp.map(k=>sum(entries(k)).p)):null,
-    burn:hd.length?mean(hd.map(healthTotal))*f:null,
+    burn:hd.length?mean(hd.map(healthTotal)):null, // what the watch said, with no correction
     expKg:both.length?mean(both.map(k=>dayKcal(k)-healthTotal(k)*f))*7/KCAL_PER_KG:null,
     planKg:step===null?null:(step+overOn(last))*7/KCAL_PER_KG,
     actKg:a!==null&&b!==null&&mine.length>=2?(a-b)/(days.length+avgAge(addDays(start,-1))-avgAge(end))*7:null, // per the days between the two averages
