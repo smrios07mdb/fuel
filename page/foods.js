@@ -655,7 +655,9 @@ Object.assign(A,{
   genAll(){ui.tab='foods';ui.fv='saved';ui.seg='foods';ui.gen=true;ui.q='';window.scrollTo(0,0);render()},
   quickFood(d){const f=food(d.id);addNow(f.name,[quickEntry(f,ctx.pick.slot)])},
   quickMeal(d){const m=S.meals.find(x=>x.id===d.id),es=mealItems(m).filter(i=>counts(i.g)).map(i=>mkEntry(food(i.foodId),i.g,ctx.pick.slot,m.name));if(es.length)addNow(m.name,es)},
-  copySlot(d){const es=entries(d.k).filter(e=>e.slot===d.slot);if(!es.length)return;const msg=savedMsg(ui.date,d.slot+' copied from '+shortDate(d.k));if(sheetOpen())closeSheet();undoable(msg,()=>day(ui.date).entries.push(...cloneAll(es)))},
+  copySlot(d){const es=entries(d.k).filter(e=>e.slot===d.slot);if(!es.length)return;const msg=savedMsg(ui.date,d.slot+' copied from '+shortDate(d.k));if(sheetOpen())closeSheet();
+    const copies=cloneAll(es);for(const c of copies)if(nightSnack(ui.date,{...c,copied:false}))delete c.copied; // a snack repeated in the night is one being eaten now
+    undoable(msg,()=>day(ui.date).entries.push(...copies))},
   days(){openDays()},
   daySave(){const es=entries(ctx.daysFrom);if(!es.length)return;const name=$('#dn').value.trim()||'Usual day '+(S.days.length+1);S.days.push({id:uid(),name,entries:es.map(e=>({slot:e.slot,foodId:e.foodId,name:e.name,g:e.g,kcal:e.kcal,p:e.p,c:e.c,f:e.f,group:e.group||'',...(e.amt?{amt:e.amt}:{}),...(e.at?{at:e.at}:{})}))});save();openDays();done('Saved '+name)},
   dayLog(d){const t=S.days.find(x=>x.id===d.id);if(!t)return;const msg=savedMsg(ui.date,t.name+' added');closeSheet();undoable(msg,()=>day(ui.date).entries.push(...cloneAll(t.entries)))},

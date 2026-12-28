@@ -200,26 +200,47 @@ const logged=x=>x.done||x.weight!=null&&x.reps!=null; // a weight alone, never t
 /* the last time for the exercise now in a slot: the newest earlier cycle with a log of it. A cycle that holds the loads
    counts only when no other has one, so a lighter rest cycle does not lower the next target. The programmed exercise
    looks at the same day. A swapped one looks at every day, also the other days of this cycle. A block with no such
-   log falls back to the program's history, then to the block before (trLastBlock). short: reps fell short in it and in
-   the session before it */
+   log falls back to the program's history, then to the block before (trLastBlock) */
 function trLast(b,c,d,q){
-  const unit=b.program.unit,swapped=q.id!==q.slot.exercise,found={};
+  const swapped=q.id!==q.slot.exercise,found={};
   for(const x of setsOf(b,q.id)){
     if(x.exercise!==q.id||x.set>=99||!logged(x)||!(swapped?x.cycle<c||x.cycle===c&&x.day!==d:x.cycle<c&&x.day===d))continue;
     const k=trKey(x.cycle,x.day,x.slot);(found[k]||(found[k]=[])).push(x);
   }
+  const all=Object.values(found);
+  return swapped?trLastSwapped(b,c,d,q,all):trLastHere(b,c,d,q,all)||trProgramLast(b,q)||trLastBlock(b,c,d,q);
+}
+/* the session of this block to start from, of those given, each as its logged sets. short: reps fell short in it and in
+   the session before it */
+function trLastHere(b,c,d,q,all){
   const near=(x,y)=>y.cycle-x.cycle||(x.day!==d)-(y.day!==d)||x.day-y.day||(x.day===d&&x.slot!==q.s)-(y.day===d&&y.slot!==q.s)||x.slot-y.slot;
-  const all=Object.values(found),normal=all.filter(a=>!trHolds(b,a[0].cycle,a[0].day));
+  const normal=all.filter(a=>!trHolds(b,a[0].cycle,a[0].day));
   const sorted=(normal.length?normal:all).sort((a,z)=>near(a[0],z[0])),best=sorted[0];
-  if(!best){
-    const h=b.program.history&&hasKey(b.program.history,q.id)?b.program.history[q.id]:null;
-    return h?{label:h.label,sets:h.sets.map(x=>({load:x.load??null,reps:x.reps??null,logged:true}))}:trLastBlock(b,c,d,q);
-  }
-  const sets=trLastSets(unit,best);
+  if(!best)return null;
+  const sets=trLastSets(b.program.unit,best);
   const before=sorted.find(a=>a[0].cycle!==best[0].cycle||a[0].day!==best[0].day); // the session before, not the other slot of the same one
   const short=!!before&&!!normal.length&&[best,before].every(a=>trShort(trSession(b,q,a))); // a rest cycle is never a miss
   const{slot,need}=trSession(b,q,best);
   return {cycle:best[0].cycle,date:best.map(x=>x.date).filter(Boolean).sort()[0],sets,slot,need,short};
+}
+function trProgramLast(b,q){ // the program's own last time for the exercise, null when it has none
+  const h=b.program.history&&hasKey(b.program.history,q.id)?b.program.history[q.id]:null;
+  return h&&{label:h.label,sets:h.sets.map(x=>({load:x.load??null,reps:x.reps??null,logged:true}))};
+}
+/* a tick lifts reps to the plan's lowest, so a swapped exercise takes numbers only from a similar rep range: of this
+   block, else the program's history, else the blocks before. One with a weight counts first. from: its sets must also
+   make the reps of the slot it was swapped into. With none, the last time is only shown (other: true) */
+function trLastSwapped(b,c,d,q,all){
+  const range=trRange(q.slot),same=all.filter(a=>trSimilar(range,trDoneRange(b,q,a)));
+  const weighed=same.filter(a=>a.some(x=>x.weight!=null));
+  const here=trLastHere(b,c,d,q,weighed.length?weighed:same),mine=here&&{...here,from:b};
+  if(weighed.length)return mine;
+  const history=trProgramLast(b,q);
+  const near=[mine,history&&trSimilar(range,trSpread(history.sets))?history:null,trLastBlock(b,c,d,q,true)];
+  const best=near.find(x=>x&&x.sets.some(y=>y.load!=null))||near.find(Boolean);
+  if(best)return best;
+  const any=trLastHere(b,c,d,q,all)||history||trLastBlock(b,c,d,q);
+  return any&&{...any,other:true};
 }
 const trLastSets=(unit,logs)=>[...Array(Math.max(...logs.map(x=>x.set))+1)].map((_,i)=>{const x=logs.find(y=>y.set===i);
   return x?{load:x.weight==null?null:inUnit(unit,x.weight),reps:x.reps??null,logged:true}:{load:null,reps:null}});
@@ -232,20 +253,21 @@ function trRange(slot){
   const n=set.length?set:[slot.repsLow,slot.repsHigh,...trSpan(slot.reps)||[]].filter(x=>x!=null);
   return n.length?[Math.min(...n),Math.max(...n)]:null;
 }
-/* the reps a session of another block was done for: its day's plan. Where that program no longer has the slot, the reps logged */
-function trDoneRange(o,q,logs,home){
-  const{b,slot}=trSession(o,q,logs,home);
-  if(b===o)return trRange(slot);
-  const n=logs.map(x=>x.reps).filter(x=>x!=null);
-  return n.length?[Math.min(...n),Math.max(...n)]:null;
+/* the reps logged in some sets, as [low, high], null when none has any */
+const trSpread=sets=>{const n=sets.map(x=>x.reps).filter(x=>x!=null);return n.length?[Math.min(...n),Math.max(...n)]:null};
+/* the reps a logged session was done for: its day's plan. Where that program no longer has the slot, the reps logged */
+function trDoneRange(o,q,logs){
+  const{b,slot}=trSession(o,q,logs,null);
+  return b?trRange(slot):trSpread(logs);
 }
 /* one weight serves two rep ranges when their middles are no further apart than this */
 const SIMILAR_REPS=2;
 const trSimilar=(x,y)=>!!x&&!!y&&Math.abs(x[0]+x[1]-y[0]-y[1])<=2*SIMILAR_REPS;
 /* the session of the exercise in the other blocks to start from, up to the day of this workout, so an old block on screen
    does not show a later one: the newest with a weight in a similar rep range, else the newest. As in trLast, a cycle
-   that holds the loads comes after every other, here within each of the two. from: the block whose rules go with slot */
-function trLastBlock(b,c,d,q){
+   that holds the loads comes after every other, here within each of the two. from: the block whose rules go with slot.
+   similarOnly: of a similar rep range, else null */
+function trLastBlock(b,c,d,q,similarOnly){
   const on=trWorkoutDate(b,c,d),all=[];
   for(const o of Object.values(blocks())){
     if(o.program.block===b.program.block)continue;
@@ -257,12 +279,12 @@ function trLastBlock(b,c,d,q){
     }
   }
   all.sort((x,y)=>x.date<y.date?1:x.date>y.date?-1:y.cycle-x.cycle||y.day-x.day||x.slot-y.slot);
-  const normal=all.filter(x=>!x.hold),range=trRange(q.slot),fits=x=>trSimilar(range,trDoneRange(x.o,q,x.logs,b));
+  const normal=all.filter(x=>!x.hold),range=trRange(q.slot),fits=x=>trSimilar(range,trDoneRange(x.o,q,x.logs));
   const lifted=x=>x.logs.some(y=>y.weight!=null)&&fits(x),similar=normal.find(lifted)||all.find(lifted);
-  const best=similar||normal[0]||all[0];
+  const best=similar||(similarOnly?normal.find(fits)||all.find(fits):normal[0]||all[0]);
   if(!best)return null;
   const{o,logs,date,cycle,day}=best,{b:from,slot,need}=trSession(o,q,logs,b);
-  const before=!best.hold&&normal.find(x=>x.o===o&&x.day===day&&x.cycle<cycle&&(!similar||fits(x))); // two misses count in one rep range
+  const before=!best.hold&&normal.find(x=>x.o===o&&x.day===day&&x.cycle<cycle&&(!(similar||similarOnly)||fits(x))); // two misses count in one rep range
   const short=!!before&&[logs,before.logs].every(a=>trShort(trSession(o,q,a,b)));
   return {label:`${o.program.name}, cycle ${cycle+1} (${niceDate(date)})`,sets:trLastSets(b.program.unit,logs),slot,need,short,from};
 }
@@ -305,6 +327,7 @@ const trStep=(b,q)=>hasKey(b.steps,q.id)?inUnit(b.program.unit,b.steps[q.id]):q.
 /* what to lift in cycle c: kind says why, fill holds the loads set by set, when there is one to put in. away: trAway */
 function trTarget(b,c,d,q,last,away){
   if(!last)return {kind:'first'};
+  if(last.other)return {kind:'other'};
   const unit=b.program.unit,rule=b.program.rules[q.slot.rule].kind,step=trStep(b,q),lo=q.slot.repsLow;
   const loads=last.sets.map(x=>x.load),reps=last.sets.map(x=>x.reps).filter(n=>n!=null),known=loads.filter(n=>n!=null);
   const max=known.length?Math.max(...known):null,fill=max===null?null:loads,plus=n=>n===null?null:inStep(unit,n+(step||0));
@@ -343,6 +366,8 @@ function trTarget(b,c,d,q,last,away){
   const unlogged=hi!=null&&last.sets.every(x=>!x.logged||x.reps>=hi); // the sets done reached the top, but not all were done
   return {kind:'more',step,hi,fill,unlogged,past:big};
 }
+/* last time's set i, to take numbers from: empty when it was for another rep range */
+const trWas=({last,t},i)=>t.kind!=='other'&&last&&last.sets[i]||{};
 /* the load a target puts in set i: a set past the last logged one takes the last one's */
 const trFill=(t,i)=>t.fill?t.fill[i]??t.fill[t.fill.length-1]:null;
 function trLook(b,q,v=ui.tr){
@@ -365,9 +390,9 @@ function trReps(b,q,t,was,i){
   return reps===null||floor===null?reps:Math.max(reps,floor);
 }
 /* what a tick puts in the empty fields of set i */
-function trPlanSet(b,q,{last,t},i){ // the weight and reps a tick would leave in set i
-  const was=(last&&last.sets[i])||{},x=q.logs[i]||{},load=trFill(t,i)??was.load;
-  return {weight:x.weight??(load==null?null:toKg(b.program.unit,load)),reps:x.reps??trReps(b,q,t,was,i)};
+function trPlanSet(b,q,look,i){ // the weight and reps a tick would leave in set i
+  const was=trWas(look,i),x=q.logs[i]||{},load=trFill(look.t,i)??was.load;
+  return {weight:x.weight??(load==null?null:toKg(b.program.unit,load)),reps:x.reps??trReps(b,q,look.t,was,i)};
 }
 function trFillSet(s,i){
   const v=ui.tr,b=blocks()[v.b],q=trSlot(b,v.c,v.d,s),plan=trPlanSet(b,q,trLook(b,q),i),x=trSet(s,i);
@@ -393,6 +418,7 @@ function targetText(b,q,t){
   switch(t.kind){
     case 'first':return (t.elsewhere?'No log for this day yet.':'No history yet.')+' Pick a weight you can lift for the lowest reps.';
     case 'blank':return 'No weight logged last time. Pick a weight you can lift for the lowest reps.';
+    case 'other':return 'No log in a similar rep range. Pick a weight you can lift for the lowest reps.';
     case 'hold':return 'Target: '+(at?at+', ':'')+'same as last time. This cycle holds your loads.';
     case 'every-set':return `Target: ${at} × ${plan} reps. Every set made its reps, so add ${amount(t.step)}.`;
     case 'repeat':return `Target: ${at} × ${plan} reps, the same weight as last time.`+(t.step?` Add ${amount(t.step)} once every set makes its reps${t.at==null?'':' at '+amount(t.at)}.`:'');
@@ -442,7 +468,7 @@ function trWarm(b,q,{last,t},v=ui.tr){
   if(!found)return null;
   const {n,steps,ticks}=found;
   const max=a=>{const found=a.filter(x=>x!=null);return found.length?Math.max(...found):null};
-  const base=max(q.logs.map(x=>x&&x.weight!=null?inUnit(b.program.unit,x.weight):null))??max(t.fill||[])??max(last?last.sets.map(x=>x.load):[]);
+  const base=max(q.logs.map(x=>x&&x.weight!=null?inUnit(b.program.unit,x.weight):null))??max(t.fill||[])??max(last&&t.kind!=='other'?last.sets.map(x=>x.load):[]);
   const load=percent=>{if(base===null)return null;const v=base*(percent/100),to=w.roundTo;return inStep(b.program.unit,to?Math.max(to,Math.round(v/to)*to):v)};
   return {n,min:r.min,max:r.max,base,ticks,sets:steps.map((x,i)=>({percent:x.percent,reps:x.reps,load:load(x.percent),own:warmFind(b,v.c,v.d,q.s,q.id,i)||{}}))};
 }
@@ -639,7 +665,7 @@ function exCard(b,q,partners){
   if(q.skip)return `<div class="ex" id="ex-${s}">${head}<p class="note">Skipped.</p><div class="btns"><button class="btn sm" data-a="trBack" data-s="${s}">Bring back</button></div></div>`;
   const look=trLook(b,q),past=lastText(b,look.last),unit=b.program.unit;
   const set=i=>{
-    const x=logs[i]||{},at=`data-s="${s}" data-i="${i}"`,val=n=>n==null?'':r2(n),was=(look.last&&look.last.sets[i])||{};
+    const x=logs[i]||{},at=`data-s="${s}" data-i="${i}"`,val=n=>n==null?'':r2(n),was=trWas(look,i);
     return `<div class="set${x.done?' done':''}"><span class="micro">Set ${i+1}</span>
     <input class="inp" id="w-${s}-${i}" data-tw="weight" ${at} inputmode="decimal" autocomplete="off" aria-label="Weight in ${u}, ${name} set ${i+1}" placeholder="${was.load==null?'':shownLoad(unit,was.load)}" value="${x.weight==null?'':val(toDisp(x.weight))}">
     <input class="inp" id="r-${s}-${i}" data-tw="reps" ${at} inputmode="numeric" autocomplete="off" aria-label="Reps, ${name} set ${i+1}" placeholder="${esc(trReps(b,q,look.t,was,i)??((slot.setReps||[])[i]||slot.reps))}" value="${val(x.reps)}">
@@ -698,10 +724,10 @@ const trOpenOne=list=>ui.ex&&ui.ex.k===trHere()&&list.find(q=>q.s===ui.ex.s)||tr
 const trPartners=(b,list,s)=>trUnits(b,ui.tr.c,ui.tr.d).find(u=>u.includes(s)).filter(n=>n!==s).map(n=>list.find(x=>x.s===n).ex.name);
 /* the load a tick would put in set i, as shown */
 function trPlanLoad(b,look,i){
-  const was=(look.last&&look.last.sets[i])||{},load=trFill(look.t,i)??was.load;
+  const load=trFill(look.t,i)??trWas(look,i).load;
   return load==null?null:shownLoad(b.program.unit,load);
 }
-const trPlanReps=(b,q,look,i)=>trReps(b,q,look.t,(look.last&&look.last.sets[i])||{},i)??((q.slot.setReps||[])[i]||q.slot.reps);
+const trPlanReps=(b,q,look,i)=>trReps(b,q,look.t,trWas(look,i),i)??((q.slot.setReps||[])[i]||q.slot.reps);
 /* sets in words: "45 lb × 7, 7 and 6 reps". load gives each set's as shown, or null for none */
 function trSetWords(sets,load){
   const reps=x=>x.reps??'?',first=load(sets[0]);
@@ -750,7 +776,7 @@ function trSetsHTML(b,q,look){
   const at=i=>`data-s="${s}" data-i="${i}"`;
   const tick=i=>trCircle(done(i),`data-a="trTick" ${at(i)}`,`${name} set ${i+1} done`);
   const fields=i=>{
-    const x=logs[i]||{},was=(look.last&&look.last.sets[i])||{},load=done(i)?null:trPlanLoad(b,look,i),reps=done(i)?null:trReps(b,q,look.t,was,i);
+    const x=logs[i]||{},load=done(i)?null:trPlanLoad(b,look,i),reps=done(i)?null:trReps(b,q,look.t,trWas(look,i),i);
     return `<div class="trin"><input class="${load===null?'':'plan'}" id="w-${s}-${i}" data-tw="weight" ${at(i)} inputmode="decimal" autocomplete="off" aria-label="Weight in ${u}, ${name} set ${i+1}" placeholder="${load??''}" value="${x.weight==null?'':r2(toDisp(x.weight))}">
     <span class="u">${u}</span><span class="x" aria-hidden="true">×</span>
     <input class="${reps===null?'':'plan'}" id="r-${s}-${i}" data-tw="reps" ${at(i)} inputmode="numeric" autocomplete="off" aria-label="Reps, ${name} set ${i+1}" placeholder="${esc(done(i)?'':reps??((slot.setReps||[])[i]||slot.reps))}" value="${x.reps==null?'':r2(x.reps)}"><span class="u">reps</span></div>`;

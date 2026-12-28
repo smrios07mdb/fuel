@@ -135,7 +135,7 @@ const okItem=i=>isObj(i)&&isId(i.foodId)&&isNum(i.g);
 const okFood=x=>isObj(x)&&isId(x.id)&&isStr(x.name)&&okMacros(x)
   &&(x.serving==null||isObj(x.serving)&&isStr(x.serving.label)&&isNum(x.serving.g))
   &&opt(x.recipe,r=>isObj(r)&&list(r.items,okItem)&&opt(r.yield,isNum)&&opt(r.portions,isNum));
-const okEntry=e=>isObj(e)&&SLOTS.includes(e.slot)&&isId(e.foodId)&&isStr(e.name)&&isNum(e.g)&&okMacros(e)&&opt(e.group,isStr)&&opt(e.amt,isStr)&&opt(e.at,isNum);
+const okEntry=e=>isObj(e)&&SLOTS.includes(e.slot)&&isId(e.foodId)&&isStr(e.name)&&isNum(e.g)&&okMacros(e)&&opt(e.group,isStr)&&opt(e.amt,isStr)&&opt(e.at,isNum)&&opt(e.copied,isBool);
 const okAim=x=>isObj(x)&&okMacros(x)&&opt(x.train,t=>isObj(t)&&isNum(t.kcal)&&isNum(t.c))&&opt(x.pct,okPace)&&opt(x.over,isNum); // a day's targets (targetHistory)
 const okDay=d=>isObj(d)&&list(d.entries,e=>okEntry(e)&&isId(e.id))&&opt(d.complete,x=>typeof x==='boolean')&&opt(d.skip,x=>list(x,isStr))&&opt(d.train,x=>typeof x==='boolean');
 function okData(j){
@@ -851,7 +851,7 @@ function syncGoal(){
 }
 function applyPct(){const T=S.targets;T.p=r0(T.kcal*T.pp/100/4);T.c=r0(T.kcal*T.pc/100/4);T.f=r0(T.kcal*T.pf/100/9)}
 function targetNote(){
-  const T=S.targets,td=tdee(),tail=td.best?' Estimated daily burn is '+fmt(td.best)+' kcal a day, from your '+{watch:'watch',few:'watch',food:'food and weight',formula:'height, age and weight'}[td.way]+'.':'';
+  const T=S.targets,td=tdee(),tail=td.best?' Estimated daily burn is '+fmt(td.best)+' kcal, from your '+{watch:'watch',few:'watch',food:'food and weight',formula:'height, age and weight'}[td.way]+'.':'';
   const beads=(restPays()?'Calories and carbs here are your weekly averages. ':'')+(r0(T.p)>0?`${fmt(T.p)} g protein is ${plural(Math.ceil(r0(T.p)/10),'bead')} on the chain. `:'');
   if(T.mode==='pct'){const sm=r1(T.pp+T.pc+T.pf);return beads+'Targets: protein '+T.p+' g, carbs '+T.c+' g, fat '+T.f+' g.'+(sm!==100?' Split adds up to '+sm+'%, not 100%.':'')+tail}
   const k=T.p*4+T.c*4+T.f*9;return beads+'Macros add up to '+fmt(k)+' kcal a day: '+(k?r0(T.p*400/k)+'% protein, '+r0(T.c*400/k)+'% carbs, '+r0(T.f*900/k)+'% fat.':'')+tail;
@@ -986,7 +986,7 @@ function atGoalHTML(){
 const SP_LEAD={
   targets:()=>[(startingTargets()?STARTING+' ':'')+targetLine(),
     S.targets.goalKg?['See goal date','data-a="go" data-t="progress" data-v="weight" data-at="goal"']:['Set goal weight','data-a="focus" data-id="gw"']],
-  profile:()=>{const f=formulaTdee(),first=startingProfile()?STARTING+' ':'';return f?[first+`These details estimate a daily burn of ${fmt(f)} kcal a day (${shortDate(today())}).`,['See your daily burn','data-a="go" data-t="progress" data-v="food" data-at="energy"']]
+  profile:()=>{const f=formulaTdee(),first=startingProfile()?STARTING+' ':'';return f?[first+`These details estimate a daily burn of ${fmt(f)} kcal (${shortDate(today())}).`,['See your daily burn','data-a="go" data-t="progress" data-v="food" data-at="energy"']]
     :[first+'Add a weight to get a daily burn estimate from these details.',['Log weight','data-a="weigh"']]},
   usda:()=>S.settings.usdaKey?['Search uses your own USDA key.',['Search USDA','data-a="usdaLib"']]
     :['Search uses a shared demo key with a low hourly limit.',['Add your key','data-a="focus" data-id="ukey"'],['Search USDA','data-a="usdaLib"']]
