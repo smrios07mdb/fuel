@@ -44,7 +44,13 @@ function weekText(start){
   const pace=kg=>kg===null?'n/a':signed(toDisp(kg),dp)+' '+u+'/wk',pl=(n,w)=>n+' '+w+(n===1?'':'s');
   // this week's average is the one "to go" is measured from, a past week's the one at its end
   const a=s.end===today()?lastAvg():avgW(s.end),b=avgW(addDays(start,-1)),gi=goalInfo(),L=[];
-  const held=holding()&&s.end>=gi.reached.day?', holding at Maintain since '+shortDate(gi.reached.day):''; // not for a week before it
+  // the hold began when the plan last changed to Maintain: after the arrival with Keep going first. A goal picked and
+  // reached on one day has no such change kept, so never before the arrival
+  let held='';
+  if(holding()){
+    const changed=lastGoalDay(today()),since=changed>gi.reached.day?changed:gi.reached.day;
+    if(s.end>=since)held=', holding at Maintain since '+shortDate(since); // not for a week before it
+  }
   const W=aimKnown(s.last)?aimsOn(s.last):null; // the week's own targets
   L.push('mTOR week summary: '+longDate(start)+' to '+longDate(s.all[6])+' ('+s.days.length+' of 7 days elapsed)');
   const aimText=W?'target '+fmt(W.kcal)+' kcal, P '+r0(W.p)+' / C '+r0(W.c)+' / F '+r0(W.f)+' g'+(W.train?' · training days '+fmt(W.train.kcal)+' kcal, C '+r0(W.train.c)+' g':''):'target not kept';
