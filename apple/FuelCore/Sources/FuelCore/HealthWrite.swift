@@ -42,6 +42,8 @@ public enum HealthWrite {
         /// `slot` is the meal a food belongs to, such as Lunch.
         public var name, slot: String?
         public var kcal, p, c, f, kg, start, end: Double?
+        /// A food copied from another day, so not yet eaten: it is first saved once its time has come.
+        public var waits: Bool?
 
         public init(id: String, kind: Kind, day: String, at: Double) {
             (self.id, self.kind, self.day, self.at) = (id, kind, day, at)
@@ -125,6 +127,8 @@ public enum HealthWrite {
             let content = content(of: record, parts: parts)
             let old = written[record.id]
             guard old?.content != content else { continue }
+            // Still listed, so one already saved is not removed when its time is ahead again, such as after travel.
+            if old == nil, record.waits == true, record.at > Double(now.milliseconds) { continue }
             var record = record
             if record.kind == .food {
                 // A meal keeps the time it was first saved with until its day or meal changes, also after travel.

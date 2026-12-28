@@ -68,7 +68,7 @@ function weekText(start){
   if(s.bf!==null){const cs=compSplit(WINDOW);L.push('Body composition (scale): body fat 7-day avg '+r1(s.bf)+'%'+(s.bfPrev!==null?' ('+signed(s.bf-s.bfPrev,1)+' pts vs prior week)':'')+(s.fk!==null?' · fat mass '+r1(toDisp(s.fk))+' '+u:'')+(s.lk!==null?' · lean '+r1(toDisp(s.lk))+' '+u:'')+(cs.fat!==null?' · last '+WINDOW+' d trend: fat '+signed(toDisp(cs.fat),dp)+' '+u+', lean '+(cs.lean!==null?signed(toDisp(cs.lean),dp)+' '+u:'n/a'):''))}
   if(gi.reached)L.push('Goal weight: '+r1(toDisp(gi.goal))+' '+u+', reached on '+longDate(gi.reached.day));
   else if(gi.goal&&gi.cur!==null)L.push('Goal weight: '+r1(toDisp(gi.goal))+' '+u+', '+signed(toDisp(gi.goal-gi.cur),1)+' '+u+' to go · at 28-day trend ('+pace(gi.rate===null?null:gi.rate*7)+'): '+etaText(gi.trendEta)+' · at plan pace: '+etaText(gi.planEta));
-  L.push('Watch correction: '+(td.calibrated?'corrected × '+td.factor.toFixed(2):'not corrected yet')+' · '+td.fed+' complete days in the last '+WINDOW+' ('+LEARN_FED+' needed to correct the watch)');
+  L.push('Watch correction: '+(!td.calibrated?'not corrected yet':td.way==='watch'?'corrected × '+td.factor.toFixed(2):'not used for now')+' · '+td.fed+' complete days in the last '+WINDOW+' ('+LEARN_FED+' needed to correct the watch)');
   L.push('','Days:');
   const by={};let tot=0;
   const dayAim=k=>{ // said where it is not the plain target in the Goal line
@@ -341,7 +341,7 @@ function burnFrom(td){
   const n=plural(td.healthDays,'day');
   return {watch:`From your watch, ${n}${td.over>7?` of the last ${td.over}`:''}, ${td.calibrated?'corrected':'not corrected yet'}.`,
     food:`From your food and weight, ${plural(td.fed,'day')}. The watch has too few days.`,
-    few:`From your watch, only ${n}, not corrected yet.`,
+    few:td.calibrated?`From your watch, only ${n}. The correction is not used for now.`:`From your watch, only ${n}, not corrected yet.`,
     formula:'From your height, age and weight. No watch days count yet.','':''}[td.way];
 }
 /* why food and weight are not used although their days are there */
@@ -354,12 +354,12 @@ function pEnergy(){
   const need=Math.max(0,days-td.fed,watched?MIN_COMPLETE-td.complete:0,watched&&goal?GOAL_HOLD-dayDiff(goal,today()):0);
   const short=[0,1,2,3,4,5,6].map(n=>addDays(today(),-n)).filter(k=>healthTotal(k)>0&&shortDay(k)!==null);
   return `<div class="sec" id="energy">${sech('Daily burn')}<div class="stack">
-  <div class="card body"><div class="herorow"><div><div class="micro">Daily burn, estimate · ${shortDate(today())}</div><div class="hero">${td.best?fmt(td.best):'—'}<small>kcal</small></div></div>${right?'<span class="chip lime">Corrected</span>':food?'':'<span class="chip sun">Not corrected yet</span>'}</div></div>
+  <div class="card body"><div class="herorow"><div><div class="micro">Daily burn, estimate · ${shortDate(today())}</div><div class="hero">${td.best?fmt(td.best):'—'}<small>kcal</small></div></div>${right?'<span class="chip lime">Corrected</span>':food?'':`<span class="chip sun">${td.calibrated?'Correction not used':'Not corrected yet'}</span>`}</div></div>
   ${td.way?`<p class="note" id="burnfrom">${burnFrom(td)}</p>`:''}
   <div class="card">
     ${kv('Burn from your watch, '+td.over+'-day average',td.health?fmt(td.health)+' kcal · '+plural(td.healthDays,'day'):'no data')}
     ${short.map(k=>kv(shortDate(k),`${shortDay(k)?'Watch worn '+fmt(shortDay(k))+' h':'Watch not worn'}, not counted`)).join('')}
-    ${kv('Watch correction',td.leftOut&&td.calibrated?'not used':td.calibrated?'× '+td.factor.toFixed(2):'not started')}
+    ${kv('Watch correction',!td.calibrated?'not started':watched?'× '+td.factor.toFixed(2):'not used for now')}
     ${kv('Complete days, last '+WINDOW+' days',plural(td.fed,'day')+', '+days+' needed '+(watched?'to correct the watch':'to work it out from food'))}
     ${kv('Weigh-ins, last '+WINDOW+' days',plural(td.weighIns,'weigh-in')+', '+weighs+' needed')}
     ${td.weighIns>=5&&td.wSpan<10?kv('Days from first to last weigh-in',plural(td.wSpan,'day')+', 10 needed'):''}

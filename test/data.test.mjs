@@ -1901,7 +1901,7 @@ test('the first read takes a snapshot, covers every day since the first burn and
   assert.deepEqual(app.json(`S.health['${day(1)}']`), { active: 612, resting: 1890 });
   assert.deepEqual(app.json('S.healthRead.first.week.slice(-3).map(x=>[x.before,x.after])'), [[0, 0], [3000, 3000], [3000, 2502]]);
   assert.equal(app.run('S.healthRead.first.kept'), 1, '2 days ago had no total in Health');
-  assert.match(app.sheet(), /Apple Health changed the burn of 1 of the last 7 days\./);
+  assert.match(app.sheet(), /Apple Health changed the burn from your watch on 1 of the last 7 days\./);
   assert.match(app.sheet(), /<td>3,000<\/td><td>2,502<\/td>/);
   assert.match(app.sheet(), /1 day had no total in Apple Health and keeps its old number\./);
   assert.match(app.sheet(), /It is on Backup, under Restore a snapshot\./);
@@ -2008,7 +2008,7 @@ test('one or two weeks without the watch keep the target within 100 kcal', () =>
     assert.ok(Math.abs(target(off) - full) <= 100, `the last watch day ${from} days ago`);
     if (from >= 12) {
       assert.match(off.energy(), /From your food and weight, 28 days\. The watch has too few days\./);
-      assert.match(off.run('targetNote()'), /Estimated daily burn is 2,700 kcal a day, from your food and weight\./);
+      assert.match(off.run('targetNote()'), /Estimated daily burn is 2,700 kcal, from your food and weight\./);
     }
   }
 });
@@ -3146,6 +3146,55 @@ test('only a snack logged before 4 AM on its own day is one of the night', () =>
   assert.equal(night('Snacks', '2030-01-16T00:20:00', '2030-01-15'), false, 'logged to the day before');
   assert.equal(night('Snacks', null), false, 'no time');
   for (const slot of ['Breakfast', 'Lunch', 'Dinner']) assert.equal(night(slot, '2030-01-16T00:20:00'), false, slot);
+});
+
+// Lunch and a snack on the day before, then a copy at `time`, 12:30 AM unless said: the whole day, or one meal repeated. The stew is made up.
+const afterACopy = async (meal, time = '00:30') => {
+  const app = openApp();
+  logStew(app, '12:30', 'Lunch');
+  logStew(app, '15:40', 'Snacks');
+  app.run(`S.log['2030-01-15'] = S.log['2030-01-16']; delete S.log['2030-01-16']; save()`);
+  setClock(app, `2030-01-16T${time}:00`);
+  app.run('ui.date = ui.now = today()');
+  await app.tap('tab', { t: 'foods' });
+  if (meal) {
+    await app.tap('addMeal', { slot: meal });
+    await app.tap('copySlot', { k: '2030-01-15', slot: meal });
+  } else {
+    await app.tap('navAdd');
+    await app.tap('copyPrev');
+  }
+  return app;
+};
+const sentFor = app => app.json(`healthRecords('2030-01-16').map(r => [r.slot, new Date(r.at).getHours(), r.waits === true])`);
+
+test('a day copied after midnight leaves Dinner next in the afternoon', async () => {
+  const app = await afterACopy();
+  // for Apple Health each goes by its meal, and waits for that time: none goes as eaten at 12:30 AM
+  assert.deepEqual(sentFor(app), [['Lunch', 12, true], ['Snacks', 15, true]]);
+  assert.deepEqual(await offeredAt(app, '15:30'), { plus: 'dinner', filled: ['Dinner'], next: 'Dinner' });
+  assert.equal(app.run('!!readData(JSON.stringify(backupData()))'), true, 'a backup with a copy can be read');
+  // a snack really eaten that night is still one of the night
+  logStew(app, '00:40', 'Snacks');
+  assert.equal(app.run('nightSnack(today(), entries(today()).at(-1))'), true);
+});
+
+test('one snack repeated after midnight is still a snack of the night', async () => {
+  const app = await afterACopy('Snacks');
+  assert.equal(app.run('nightSnack(today(), entries(today())[0])'), true);
+  assert.deepEqual(sentFor(app), [['Snacks', 0, false]]);
+});
+
+test('a snack repeated in the day is a copy, which waits for the afternoon', async () => {
+  for (const time of ['04:00', '10:00']) {
+    const app = await afterACopy('Snacks', time);
+    assert.deepEqual(sentFor(app), [['Snacks', 15, true]], time);
+  }
+});
+
+test('one other meal repeated is a copy, which waits for its time', async () => {
+  const app = await afterACopy('Lunch');
+  assert.deepEqual(sentFor(app), [['Lunch', 12, true]]);
 });
 
 // The watch has no page to draw here, so its words are read from the files that hold them.
