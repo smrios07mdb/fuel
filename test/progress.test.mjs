@@ -680,7 +680,7 @@ test('with one workout of the latest program day, the lift line compares it with
 // The made-up program's third cycle holds the loads: its lighter week. One lift, one workout a cycle, on the same day.
 const byCycle = (lbs, change) => {
   const app = progressPhone(change);
-  lbs.forEach((lb, cycle) => liftedOn(app, `2030-01-0${2 + cycle * 4}`, lb, { cycle }));
+  lbs.forEach((lb, cycle) => liftedOn(app, `2030-01-${String(2 + cycle * 4).padStart(2, '0')}`, lb, { cycle }));
   return app;
 };
 const liftLineOf = app => app.json('(l=>[l.says,l.pts])(liftLine())');
