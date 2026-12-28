@@ -576,6 +576,68 @@ test('a new block takes the last time and the first target from the newest norma
   assert.equal(app.run("blocks()['made-up-a'].sets.length"), before.length);
 });
 
+// Wobble press on two days, heavy (4-6 reps) and light (10-12), or the ranges given: [day, lb, reps] a day of the old block
+const twoDays = ([lo, hi] = [4, 6], [low, high] = [10, 12]) => program => {
+  const slot = (a, z) => ({ exercise: 'wobble-press', sets: 3, reps: `${a}-${z}`, repsLow: a, repsHigh: z, rule: 'climb', step: 5 });
+  program.plans.usual = [{ name: 'Heavy day', slots: [slot(lo, hi)] }, { name: 'Light day', slots: [slot(low, high)] }];
+  return program;
+};
+const onDay = (cycle, day, lb, reps) => press(cycle, lb, reps).map(x => [cycle, day, ...x.slice(2)]);
+async function nextTwoDays(sets, { next = twoDays(), ...opts } = {}) {
+  const app = await nextBlock(sets, { program: twoDays()(JSON.parse(PROGRAM_A)), change: next, ...opts });
+  return { app, first: day => wordsIn(app, 'made-up-c', 0, day, 0) };
+}
+
+test('a new block starts each rep range from its own last weight, whichever day was last', async () => {
+  for (const ago of [{ 0: 2, 1: 5 }, { 0: 5, 1: 2 }]) { // cycle 0 is the heavy day, cycle 1 the light one: heavy last, then light last
+    const phone = phoneInbox(), { app, first } = await nextTwoDays([...onDay(0, 0, 160, 6), ...onDay(1, 1, 110, 12)], { ago, phone });
+    assert.deepEqual(pounds(first(0).rows)[0], [165, 4]);
+    assert.deepEqual(pounds(first(1).rows)[0], [115, 10]);
+    assert.match(first(1).last, /^Last time, Made-up block A, cycle 2 \(.+\): 110 lb × 12, 12, 12$/);
+    app.run("S.training.current='made-up-c';save();sendPack()"); // the watch is sent the same
+    const sent = phone.lastPack().program.days.filter(x => x.cycle === 0).map(x => x.exercises[0]);
+    assert.deepEqual(sent.map(x => [x.last, x.target]), [0, 1].map(day => [first(day).last, first(day).target]));
+    assert.deepEqual(sent.map(x => x.rows.map(({ weight, reps }) => ({ weight, reps }))), [first(0).rows, first(1).rows]);
+  }
+});
+
+test('a close rep range serves as the same one, and with none close the newest session is the last time', async () => {
+  const sets = [...onDay(0, 0, 160, 6), ...onDay(0, 1, 110, 12)];
+  const close = await nextTwoDays(sets, { next: twoDays([6, 8], [8, 10]) }); // middles 2 away from 4-6 and 10-12
+  assert.match(close.first(0).last, /160 lb/);
+  assert.match(close.first(1).last, /110 lb/);
+  const far = await nextTwoDays(sets, { next: twoDays([15, 20], [20, 25]), ago: { 0: 3 } });
+  assert.match(far.first(0).last, /110 lb/, 'the later day of the two, as before');
+  assert.match(far.first(1).last, /110 lb/);
+});
+
+test('a similar rep range is found in a lighter week, in a session the program no longer plans, and not without a weight', async () => {
+  // only the lighter week has the light day
+  const light = await nextTwoDays([...onDay(0, 0, 160, 6), ...onDay(2, 1, 60, 11)], { holds: [2] });
+  assert.match(light.first(1).last, /cycle 3 .*60 lb/);
+  assert.equal(light.first(1).kind, 'more', 'a lighter week is no miss');
+  // a slot gone from the old block's program: the reps logged tell its range
+  const gone = await nextTwoDays([...onDay(0, 0, 160, 5), ...onDay(0, 1, 110, 11).map(x => [0, 1, 4, ...x.slice(3)])], { ago: { 0: 3 } });
+  gone.app.run("blocks()['made-up-a'].program.plans.usual[1].slots[0].exercise='sofa-lift'");
+  assert.match(gone.first(0).last, /160 lb/);
+  assert.match(gone.first(1).last, /110 lb/);
+  // ticked with nothing typed: the older light day that has a weight
+  const ticked = await nextTwoDays([...onDay(0, 1, 100, 12), ...onDay(1, 1, 0, null)], { ago: { 0: 9, 1: 2 } });
+  ticked.app.run("for(const x of blocks()['made-up-a'].sets)if(x.cycle===1)x.weight=null");
+  assert.match(ticked.first(1).last, /cycle 1 .*100 lb/);
+});
+
+test('two misses lower the load only when both were in the rep range', async () => {
+  const sets = [...onDay(0, 1, 160, 3), ...onDay(1, 1, 110, 8)];
+  const twice = await nextTwoDays(sets);
+  assert.equal(twice.first(1).kind, 'lighter');
+  // the old block's first cycle had the light day at 4-6: that miss was in another range
+  const once = await nextTwoDays(sets);
+  once.app.run(`const p=blocks()['made-up-a'].program;p.plans.first=JSON.parse(JSON.stringify(p.plans.usual));
+    Object.assign(p.plans.first[1].slots[0],{reps:'4-6',repsLow:4,repsHigh:6});p.cycles[0].plan='first'`);
+  assert.equal(once.first(1).kind, 'more', 'the same weight again');
+});
+
 test('an old block on screen does not take its last time from a later one', async () => {
   const app = await nextBlock([...press(0, 90)], { ago: { 0: 30 } });
   app.run("blocks()['made-up-c'].sets.push({...blocks()['made-up-a'].sets[0],block:'made-up-c',date:addDays(today(),-1)});blocks()['made-up-a'].sets.length=1");
