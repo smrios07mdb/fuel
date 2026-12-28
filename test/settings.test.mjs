@@ -683,7 +683,8 @@ test('three old backups match on every row, and the same files again change no c
 
   await chooseOld(app, files);
   await bringInOld(app);
-  const brought = app.localStorage.getItem('fuel.v1'), inFiles = () => column(app, 0);
+  const kept = () => { const { saves, ...data } = JSON.parse(app.localStorage.getItem('fuel.v1')); return data; }; // saves: a count of the saves
+  const brought = kept(), inFiles = () => column(app, 0);
   assert.deepEqual(keptNames(db), ['made-up-1.json', 'made-up-2.json', 'made-up-3.json']);
   assert.equal(app.json('S.targets.kcal'), 2150);
 
@@ -691,7 +692,7 @@ test('three old backups match on every row, and the same files again change no c
   assert.deepEqual(column(app, 1), inFiles());
   assert.deepEqual(column(app, 2), inFiles());
   await bringInOld(app);
-  assert.equal(app.localStorage.getItem('fuel.v1'), brought);
+  assert.deepEqual(kept(), brought);
   assert.equal(keptNames(db).length, 3);
 });
 

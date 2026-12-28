@@ -112,15 +112,16 @@ function load(){
   let raw=null,open=null,j=null;
   unopened=false;
   try{raw=store().getItem(LS)}catch(e){unopened=!!window.fuelFiles}
+  readText=raw;unseen=[];stamps={};
   try{j=JSON.parse(raw)}catch(e){}
   newer=!!j&&j.v>DATA_VERSION;
   if(newer)unopened=true;
   document.body.classList.toggle('unopened',unopened);
   if(unopened){S=seed();normalize(S);showBar();return} // S only so that the timers have something to look at
   try{open=store().getItem(BAD_OPEN)}catch(e){}
-  if(j&&Array.isArray(j.foods))S=j;
+  if(j&&Array.isArray(j.foods)){S=j;common=raw;takeStamps(S)}
   else{
-    S=seed();
+    S=seed();common=JSON.stringify(S);
     if(raw===null)fresh=true;
     else{ // nothing is saved over it until there is a change
       bad={text:raw,k:keepAside(raw)};
@@ -148,7 +149,7 @@ function normalize(S){ // fill in what older or imported data does not have
   // sets brought in before they were marked. mTOR's own tick records its time, so only a tracker's set is ticked or dated without one
   for(const b of Object.values(blocks(S)))for(const x of b.sets)if(x.at===undefined&&(x.done||x.date))x.brought=true;
 }
-const dropUndo=()=>{if(toast.undo){toast.undo=null;$('#toast').classList.remove('on')}}; // a newer change: an older undo would wipe it
+const dropUndo=()=>{if(toast.undo){toast.undo=null;taken=[];$('#toast').classList.remove('on')}}; // a newer change: an older undo would wipe it
 /* A save writes the whole data file, and on the iPhone the page waits for it. A number typed in a set is in S at once and
    is saved half a second after the last key. A tick, like any save, takes it along. Leaving the field or the app saves it at once */
 let typedT=0,typedDue=false;
@@ -159,14 +160,118 @@ function save(){
   try{
     if(unopened)throw new Error('not opened'); // what is on screen is not the data
     if(bad&&!bad.k&&!(bad.k=keepAside(bad.text)))throw new Error('no copy yet'); // never write over the only copy
+    for(const[was,now]of redone)merge(readable(was),S,readable(now)); // an undo takes back only what was done here
+    if(takeOther(true))setTimeout(drawOther);
+    if(unopened)throw new Error('newer data');
     keepTargets();
-    store().setItem(LS,JSON.stringify(S));save.ok=true;
+    write();save.ok=true;
   }catch(e){save.ok=false}
   showBar();
   queuePack();queueWrite();queueCopy();
   if(ui.tab==='today'&&ui.card)askBody(); // a weigh-in logged from a page changes what it shows
   clearTimeout(snapT);snapT=setTimeout(()=>snapshot().catch(()=>{}),1500);
   return save.ok;
+}
+
+/* ---------- two windows ---------- */
+/* The website can be open in more than one window. Each has its own S, and all share one saved text (docs/ARCHITECTURE.md,
+   "Two windows"). Before a save, and when another window saved, what is stored is taken into S first: what changed there
+   since both last had the same, and here too. The iPhone app has one page and does none of this.
+   readText: the stored text as this window last read or wrote it. common: the text both had, which tells whose change is whose.
+   stamps: how many saves of each window the stored text holds. It is saved with the data as `saves`, and never kept in S.
+   unseen: this window's saves that no other window's text was seen to hold: {n, before: the common text at that save}.
+   Two saves at the same moment, or one by a page from before this, can leave one out. It is then put back from there.
+   taken: what was taken in while an Undo may still come, as [before, after], so that the Undo leaves it. redone: those, during an Undo */
+const shared=()=>!window.fuelFiles, WINDOW_ID=uid(), MAX_WINDOWS=50, MAX_UNSEEN=4;
+let readText=null,common=null,stamps={},saves=0,unseen=[],taken=[],redone=[],late=false; // late: another window's save waits for the open sheet
+function takeStamps(j){stamps=isObj(j.saves)?j.saves:{};delete j.saves}
+function readable(text){const j=JSON.parse(text);delete j.saves;normalize(j);return j}
+function write(){
+  if(!shared())return store().setItem(LS,JSON.stringify(S));
+  const n=saves+1,{[WINDOW_ID]:_,...others}=stamps,next={...Object.fromEntries(Object.entries(others).slice(1-MAX_WINDOWS)),[WINDOW_ID]:n};
+  const text=JSON.stringify({...S,saves:next});
+  store().setItem(LS,text);
+  saves=n;stamps=next;unseen.push({n,before:common});readText=common=text;
+  if(unseen.length>MAX_UNSEEN)unseen.splice(0,2,{n:unseen[1].n,before:unseen[0].before}); // each holds a whole text
+}
+/* takes in what another window saved. True when there was something. saving: a save follows. Without one, a change made
+   here that the other window's text left out is saved again */
+function takeOther(saving){
+  if(!shared())return false;
+  const raw=store().getItem(LS);
+  if(raw===null||raw===readText)return false;
+  let j=null;try{j=JSON.parse(raw)}catch(e){}
+  if(j&&j.v>DATA_VERSION){newer=unopened=true;document.body.classList.add('unopened');return true} // a newer page is open too: this one writes no more
+  if(!j||!Array.isArray(j.foods)){ // damaged: kept, and what is here is saved over it
+    if(saving&&!keepAside(raw))throw new Error('no copy yet');
+    return false;
+  }
+  takeStamps(j);normalize(j);
+  const lost=unseen.find(w=>!(stamps[WINDOW_ID]>=w.n)),was=lost?lost.before:common;
+  merge(readable(was),S,j);
+  if(saving||toast.undo)taken.push([was,raw]);
+  readText=common=raw;unseen=[];
+  if(bad&&bad.k&&store().getItem(BAD_OPEN)===null){bad=null;showBar()} // dealt with in the other window
+  if(lost&&!saving&&!same(S,readable(raw)))save();
+  return true;
+}
+/* another window saved, or this one is looked at again. A sheet was opened on the data as it was, so it is left alone:
+   its own save takes the rest in, and so does closing it */
+function otherSaved(){
+  if(!shared()||unopened)return;
+  if(sheetOpen()){late=true;return}
+  late=false;
+  try{if(takeOther())drawOther()}catch(e){} // storage that cannot be read shows at the next save
+}
+function drawOther(){if(!sheetOpen())render(true)}
+/* puts into `mine` what changed from `was` to `theirs`. Rows and fields are changed in place, as the screen and an open
+   editor hold on to them. Changed in both: a field keeps this window's. A row deleted in one and changed in the other stays */
+const WHOLE=new Set(['program','serving','usedCorrection','goalReached']); // no mix of two makes sense
+function same(a,b){
+  if(a===b)return true;
+  if(!a||!b||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b))return false;
+  if(Array.isArray(a))return a.length===b.length&&a.every((x,i)=>same(x,b[i]));
+  for(const k in a)if(!same(a[k],b[k]))return false;
+  for(const k in b)if(a[k]===undefined&&b[k]!==undefined)return false;
+  return true;
+}
+const rowName=x=>!isObj(x)?null:x.id?'id '+x.id:x.set!==undefined?['set',x.cycle,x.day,x.slot,x.set,x.exercise].join('|'):x.foodId?'food '+(x.slot||'')+'|'+x.foodId:null;
+function rowsOf(a){ // a list by the names of its rows, two alike counted apart. null for a list of something else
+  const out=new Map(),n={};
+  for(const x of a){const k=rowName(x);if(k===null)return null;n[k]=(n[k]||0)+1;out.set(k+' '+n[k],x)}
+  return out;
+}
+function merge(was,mine,theirs,name){
+  if(same(mine,theirs)||same(was,theirs))return mine;
+  if(!WHOLE.has(name)&&isObj(mine)&&isObj(theirs)){
+    const old=isObj(was)?was:{};
+    for(const k of new Set([...Object.keys(mine),...Object.keys(theirs)])){
+      const v=mergeOne(old[k],mine[k],theirs[k],k);
+      if(v===undefined)delete mine[k];else mine[k]=v;
+    }
+    return mine;
+  }
+  if(Array.isArray(mine)&&Array.isArray(theirs)){
+    const old=Array.isArray(was)?was:[],o=rowsOf(old),m=rowsOf(mine),t=rowsOf(theirs);
+    if(o&&m&&t){
+      const out=[];
+      for(const k of new Set([...t.keys(),...m.keys()])){const v=mergeOne(o.get(k),m.get(k),t.get(k));if(v!==undefined)out.push(v)}
+      mine.length=0;for(const x of out)mine.push(x);
+      return mine;
+    }
+    if([...old,...mine,...theirs].every(x=>typeof x==='boolean')){ // ticks, by number
+      for(let i=0;i<theirs.length;i++)if(i>=mine.length||mine[i]===!!old[i])mine[i]=theirs[i];
+      return mine;
+    }
+  }
+  // changed here too. In a row made in both, such as a set, what is still blank here is no change
+  return same(was,mine)||was===undefined&&(mine===null||mine===false)?theirs:mine;
+}
+/* one row or field, which each side may lack */
+function mergeOne(was,mine,theirs,name){
+  if(mine===undefined)return same(was,theirs)?undefined:theirs;
+  if(theirs===undefined)return was!==undefined&&same(was,mine)?undefined:mine;
+  return merge(was,mine,theirs,name);
 }
 function showBar(){ // stays until a save works, or the unreadable data is dealt with
   const part=(text,a,b)=>`<div><p>${text}</p><div class="btns">${btn(a,0,1)}${btn(b,0,1)}</div></div>`;
