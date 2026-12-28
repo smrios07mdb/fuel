@@ -1127,3 +1127,149 @@ test('a set added to a finished last day takes the next block button away until 
   await app.tap('trTick', { s, i });
   assert.equal(offers(app), 'made-up-b');
 });
+
+// The same block loaded again, mid-block. Made-up block A with a press of 8 to 10 reps over a twirl of 15 to 20.
+function twoLifts(change) {
+  const program = JSON.parse(PROGRAM_A);
+  delete program.history;
+  program.cycles = [0, 1, 2, 3].map(() => ({ plan: 'usual' }));
+  program.plans.usual[0].slots = [
+    { exercise: 'wobble-press', sets: 3, reps: '8-10', repsLow: 8, repsHigh: 10, rule: 'climb', step: 5 },
+    { exercise: 'alt:mop-twirl', sets: 3, reps: '15-20', repsLow: 15, repsHigh: 20, rule: 'climb', step: 5 },
+  ];
+  change?.(program.plans.usual[0].slots, program);
+  return JSON.stringify(program);
+}
+const moved = slots => slots.reverse();
+const wider = slots => Object.assign(slots[0], { reps: '12-15', repsLow: 12, repsHigh: 15 });
+const fourSets = slots => { slots[0].sets = 4; };
+
+// Day A (cycle `c`, day 0) with every set ticked, `days` ago: the press at `lb` for `reps`, the twirl for 20.
+function didDayA(app, c, days, { lb = 100, reps = 10 } = {}) {
+  const sets = [0, 1].flatMap(slot => [0, 1, 2].map(set => ({ block: 'made-up-a', cycle: c, day: 0, slot, set,
+    exercise: slot ? 'alt:mop-twirl' : 'wobble-press', name: slot ? 'Mop twirl' : 'Wobble press',
+    weight: Math.round((slot ? 20 : lb) * 453.59237) / 1000, reps: slot ? 20 : reps, done: true,
+    date: app.run(`addDays(today(), -${days})`), at: app.run(`Date.now() - ${days} * 864e5`) })));
+  app.run(`S.training.blocks['made-up-a'].sets.push(...${JSON.stringify(sets)}); save()`);
+}
+async function onTwoLifts(phone) {
+  const app = phone ? watchApp(phone) : openApp();
+  await loadProgram(app, twoLifts());
+  return app;
+}
+const sortedById = sets => [...sets].sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
+// the press's target in cycle 3, wherever the program now has it, on the phone and in the watch's pack
+function pressTarget(app, phone) {
+  const s = app.run("trDay(blocks()['made-up-a'],2,0).slots.findIndex(x=>x.exercise==='wobble-press')");
+  const here = wordsIn(app, 'made-up-a', 2, 0, s);
+  app.run('sendPack()');
+  const day = phone.lastPack().program.days.find(x => x.cycle === 2 && x.day === 0);
+  const there = day.exercises.find(x => x.exercise === 'wobble-press');
+  assert.equal(there.target, here.target, 'the watch shows the phone’s target');
+  assert.deepEqual(there.rows.map(({ weight, reps }) => ({ weight, reps })), here.rows);
+  return here;
+}
+
+for (const [name, change, reps, target] of [
+  ['moved below a 15 to 20 rep lift', moved, 10, /^Target: 105 lb × 8 reps\. Every set reached 10, so add 5 lb\.$/],
+  ['given a range of 12 to 15', wider, 10, /^Target: 100 lb, more reps than last time\. Add 5 lb once every set reaches 15\.$/],
+  ['given a fourth set', fourSets, 10, /^Target: 105 lb × 8 reps\. Every set reached 10, so add 5 lb\.$/],
+  ['moved, after two misses', moved, 6, /^Target: 90 lb × 8-10 reps\. Reps fell short two times in a row, so this is lighter\.$/],
+]) {
+  test(`a lift ${name} mid-block keeps what its sets earned under the old plan`, async () => {
+    const phone = phoneInbox(), app = await onTwoLifts(phone);
+    didDayA(app, 0, 9, { reps });
+    didDayA(app, 1, 5, { reps });
+    const logged = app.json("blocks()['made-up-a'].sets");
+    await loadProgram(app, twoLifts(change));
+    assert.match(pressTarget(app, phone).target, target);
+    assert.deepEqual(app.json("blocks()['made-up-a'].sets"), logged, 'no logged set changes');
+  });
+}
+
+for (const [name, change] of [['its order changed', moved], ['one more set', fourSets]]) {
+  test(`a finished day stays finished when the program comes back with ${name}`, async () => {
+    const phone = phoneInbox(), app = await onTwoLifts(phone);
+    didDayA(app, 0, 0);
+    const logged = app.json("blocks()['made-up-a'].sets");
+    await loadProgram(app, twoLifts(change));
+    assert.deepEqual(app.json("trStart(blocks()['made-up-a'])"), { c: 0, d: 1 }, 'Day B is next');
+    assert.equal(app.run("trDone(blocks()['made-up-a'],0,0)"), true);
+    const today = app.json('todayWorkout(today())');
+    assert.deepEqual([today.done, today.did, today.sets], [true, 6, 6]);
+    app.run('sendPack()');
+    const { next, days } = phone.lastPack().program;
+    assert.deepEqual(next, { cycle: 0, day: 1 });
+    const dayA = days.find(x => x.cycle === 0 && x.day === 0);
+    assert.ok(dayA.exercises.every(x => x.rows.length === 3 && x.rows.every(r => r.done)), 'the watch sees every set done');
+    // the next Day A follows the new program
+    const press = days.find(x => x.cycle === 1 && x.day === 0).exercises.find(x => x.exercise === 'wobble-press');
+    assert.equal(press.sets, change === fourSets ? 4 : 3);
+    assert.deepEqual(app.json("blocks()['made-up-a'].sets"), logged);
+  });
+}
+
+test('a new order of the days does not offer the finished one again', async () => {
+  const two = slots => [{ name: 'Kitchen day', slots: [slots[0]] }, { name: 'Hallway day', slots: [slots[1]] }];
+  const app = openApp(), split = turned => twoLifts((slots, p) => { p.plans.usual = turned ? two(slots).reverse() : two(slots); });
+  await loadProgram(app, split(false));
+  didDayA(app, 0, 0);
+  app.run(`S.training.blocks['made-up-a'].sets = S.training.blocks['made-up-a'].sets.filter(x => x.slot === 0); save()`);
+  await loadProgram(app, split(true));
+  const days = c => app.json(`trDays(blocks()['made-up-a']).filter(x=>x.c===${c}).map(x=>trDay(blocks()['made-up-a'],x.c,x.d).name)`);
+  assert.deepEqual([days(0), days(1)], [['Kitchen day', 'Hallway day'], ['Hallway day', 'Kitchen day']]);
+  assert.deepEqual(app.json("trStart(blocks()['made-up-a'])"), { c: 0, d: 1 });
+});
+
+test('a kept day keeps what the new program dropped, the backup takes it, and loading again adds nothing', async () => {
+  const phone = phoneInbox(), app = await onTwoLifts(phone);
+  didDayA(app, 0, 9);
+  const without = twoLifts((slots, p) => {
+    slots.splice(0, 2, { exercise: 'sofa-lift', sets: 2, reps: '9', rule: 'climb' });
+    delete p.exercises['wobble-press'];
+    delete p.plans.easy;
+    p.rules.climb = { kind: 'reps', text: 'Add reps only.' };
+    delete p.warmup;
+  });
+  await loadProgram(app, without);
+  const program = () => app.json("blocks()['made-up-a'].program");
+  const first = program();
+  assert.equal(app.run("trDone(blocks()['made-up-a'],0,0)"), true);
+  assert.deepEqual(app.json("trSlots(blocks()['made-up-a'],0,0).map(q=>[q.ex.name,q.done,blocks()['made-up-a'].program.rules[q.slot.rule].kind])"),
+    [['Wobble press', 3, 'double'], ['Mop twirl', 3, 'double']]);
+  assert.equal(first.exercises['wobble-press'].swap, false, 'it is not offered as a swap');
+  assert.deepEqual(app.json("trSlots(blocks()['made-up-a'],1,0).map(q=>q.ex.name)"), ['Sofa lift']);
+  assert.equal(app.run('!!readProgram(JSON.stringify(blocks()["made-up-a"].program))'), true);
+  assert.equal(app.run('!!madeBackup()'), true);
+  await loadProgram(app, without);
+  assert.deepEqual(program(), first);
+});
+
+test('the day he is in the middle of takes the new program, and one left behind keeps its own', async () => {
+  for (const [days, sets] of [[0, 4], [2, 3]]) {
+    const app = await onTwoLifts();
+    didDayA(app, 0, days);
+    app.run(`S.training.blocks['made-up-a'].sets.pop(); save()`);
+    await loadProgram(app, twoLifts(fourSets));
+    assert.equal(app.run("trSlot(blocks()['made-up-a'],0,0,0).need"), sets, days + ' days ago');
+    assert.equal(app.run("trDone(blocks()['made-up-a'],0,0)"), false);
+  }
+});
+
+test('a lighter cycle already done stays lighter, so its sets set no target', async () => {
+  const light = (slots, p) => { p.cycles[1].hold = true; };
+  const app = openApp();
+  await loadProgram(app, twoLifts(light));
+  didDayA(app, 0, 9);
+  didDayA(app, 1, 5, { lb: 60 });
+  await loadProgram(app, twoLifts());
+  assert.equal(app.run("blocks()['made-up-a'].program.cycles[1].hold"), true);
+  assert.match(wordsIn(app, 'made-up-a', 2, 0, 0).target, /^Target: 105 lb/);
+});
+
+test('a kept day’s load step follows the program to another unit', async () => {
+  const app = await onTwoLifts();
+  didDayA(app, 0, 9);
+  await loadProgram(app, twoLifts((slots, p) => { p.unit = 'kg'; }));
+  assert.equal(app.run("trDay(blocks()['made-up-a'],0,0).slots[0].step"), 2.268);
+});

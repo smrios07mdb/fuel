@@ -65,14 +65,15 @@ const trDone=(b,c,d,list=trSlots(b,c,d))=>trSaved(b,c,d)||list.every(x=>x.skip||
 const trTicked=list=>list.reduce((n,x)=>n+x.done,0); // every set ticked, also in an exercise skipped partway
 const trOpen=(b,x)=>!trDone(b,x.c,x.d);
 const trOver=b=>!trDays(b).some(x=>trOpen(b,x)); // no day left to do
+/* when a day was last ticked, 0 when nothing says. The times cover the first sitting only */
+const trLastTick=(b,c,d,ticked)=>Math.max(0,...ticked.map(y=>y.at||0))||(b.times[trKey(c,d)]||{}).end||0;
 /* for loading the next block: the last day is done, or was trained. A set missed earlier does not keep the block going.
    A last day partly ticked in the last 4 hours is still being trained */
 function trFinished(b){
   const x=trDays(b).pop();
   if(!trOpen(b,x))return true;
-  const ticked=b.sets.filter(y=>y.done&&y.cycle===x.c&&y.day===x.d),t=b.times[trKey(x.c,x.d)];
-  const last=Math.max(0,...ticked.map(y=>y.at||0))||t&&t.end||0; // the times cover the first sitting only
-  return ticked.length>0&&Date.now()-last>SAME_WORKOUT;
+  const ticked=b.sets.filter(y=>y.done&&y.cycle===x.c&&y.day===x.d);
+  return ticked.length>0&&Date.now()-trLastTick(b,x.c,x.d,ticked)>SAME_WORKOUT;
 }
 function trStart(b){ // the workout in progress, or the first unfinished day after the furthest one trained
   const days=trDays(b),last=days.reduce((n,x,i)=>setsOn(b,x.c,x.d).some(y=>y.done&&y.cycle===x.c&&y.day===x.d)?i:n,0);
@@ -259,9 +260,11 @@ const trSetText=(slot,i)=>(slot.setReps||[])[i]??slot.reps;
 /* the reps past the plan that earn a big step in set i, null when the plan names no number */
 const trPast=(slot,i)=>{const n=trSpan(trSetText(slot,i));return n&&n[1]+MORE_REPS};
 /* one logged session of the exercise in block b: the slot it was done in, and the planned sets that remained there. A
-   program loaded again may no longer have that slot: then q's own, with the rules of q's block (home) */
+   program loaded again may have put another exercise in that place: then the day's slot that has this one. With no such
+   slot, or none at that place any more: q's own, with the rules of q's block (home) */
 function trSession(b,q,logs,home=b){
-  const{cycle,day,slot:s}=logs[0],k=trKey(cycle,day,s),was=b.program.cycles[cycle]&&trDay(b,cycle,day),own=was&&was.slots[s],slot=own||q.slot;
+  const{cycle,day,slot:s}=logs[0],k=trKey(cycle,day,s),was=b.program.cycles[cycle]&&trDay(b,cycle,day),slots=was?was.slots:[];
+  const at=slots[s],own=at&&(exIn(b,k,at)===q.id?at:slots.find(x=>x.exercise===q.id)),slot=own||q.slot;
   return {b:own?b:home,slot,logs,need:Math.max(1,slot.sets-(b.cutFor[k]===q.id&&b.cuts[k]||0))};
 }
 /* a planned set done with fewer reps than planned. A set not logged, or with blank reps, is no miss */

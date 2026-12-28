@@ -230,13 +230,63 @@ function okTraining(t){
     &&opt(t.notes,o=>keyed(o,isStr))
     &&(Object.keys(t.blocks).length?isStr(t.current)&&hasKey(t.blocks,t.current):t.current===null); // blocks mean one is current
 }
+/* the same block loaded again: a day of b he finished, or started and left, stays as he did it. So its sets are still
+   judged by the plan they were done under, and it stays done (docs/training-data.md). A day not started, and the one he
+   is in the middle of, take the new program p. The kept days go in as plans of their own, with what they name */
+function keepDays(b,p){
+  const out=JSON.parse(JSON.stringify(p)),old=b.program;
+  const other=(name,n)=>name.slice(0,60)+':'+n; // a name is 64 characters at most
+  const carry=id=>{if(id&&!hasKey(out.exercises,id)&&hasKey(old.exercises,id))out.exercises[id]={...old.exercises[id],swap:false}};
+  const rule=name=>{ // the name, in the new program, of a rule of the old kind
+    const kind=old.rules[name].kind;let as=name;
+    for(let n=2;hasKey(out.rules,as)&&out.rules[as].kind!==kind;n++)as=other(name,n);
+    if(!hasKey(out.rules,as))out.rules[as]={...old.rules[name]};
+    return as;
+  };
+  out.cycles.forEach((cycle,c)=>{
+    const was=old.cycles[c];if(!was)return;
+    const days=old.plans[was.plan],now=p.plans[cycle.plan];
+    const ticked=days.map((_,d)=>b.sets.filter(x=>x.done&&x.cycle===c&&x.day===d));
+    const keep=days.map((_,d)=>trDone(b,c,d)||ticked[d].length>0&&Date.now()-trLastTick(b,c,d,ticked[d])>SAME_WORKOUT);
+    const started=days.map((_,d)=>keep[d]||ticked[d].length>0);
+    if(!started.includes(true))return;
+    /* a started day is the new program's day of the same name, else the one at its place. So a new order of the days
+       does not offer a day twice and leave another out. The other places take the days left, in the new order */
+    const mine=[],used=new Set(),claim=(d,i)=>{if(started[d]&&mine[d]===undefined&&now[i]&&!used.has(i)){mine[d]=i;used.add(i)}};
+    days.forEach((x,d)=>{if(now[d]&&now[d].name===x.name)claim(d,d)});
+    days.forEach((x,d)=>now.forEach((y,i)=>{if(y.name===x.name)claim(d,i)}));
+    days.forEach((_,d)=>claim(d,d));
+    const asDone=d=>{
+      const day=JSON.parse(JSON.stringify(days[d]));
+      day.slots.forEach((x,s)=>{carry(x.exercise);carry(b.swaps[trKey(c,d,s)]);x.rule=rule(x.rule);
+        if(x.step&&old.unit!==p.unit)x.step=inUnit(p.unit,toKg(old.unit,x.step))});
+      return day;
+    };
+    const left=now.filter((_,i)=>!used.has(i)),mixed=[],last=started.lastIndexOf(true);
+    let kept=0;
+    for(let d=0;d<=last||left.length;d++){
+      // a day is known by its place, so with too few days left, an old one holds a place before a started day
+      if(keep[d]){mixed.push(asDone(d));kept++}
+      else if(mine[d]!==undefined)mixed.push(now[mine[d]]);
+      else mixed.push(left.shift()||asDone(d));
+    }
+    if(JSON.stringify(mixed)!==JSON.stringify(now)){
+      let name='kept:'+(c+1);
+      for(let n=2;hasKey(out.plans,name);n++)name=other('kept:'+(c+1),n);
+      out.plans[name]=mixed;cycle.plan=name;
+    }
+    // a lighter cycle stays one. One with days left to do may become lighter
+    if(was.hold||kept<mixed.length&&cycle.hold)cycle.hold=true;else delete cycle.hold;
+  });
+  return out;
+}
 /* a new block is added; the same block again gets the new program. Its logs are never touched. The loaded block becomes
    current when there is none, or when the current one is finished and this one is not (trFinished) */
 function addProgram(p){
   const old=hasKey(blocks(),p.block);
   undoable((old?'Program updated: ':'Block added: ')+p.name,()=>{
     const T=S.training||(S.training={current:null,blocks:{}});
-    if(old)T.blocks[p.block].program=p;else T.blocks[p.block]={program:p,...newLogs()};
+    if(old)T.blocks[p.block].program=keepDays(T.blocks[p.block],p);else T.blocks[p.block]={program:p,...newLogs()};
     if(!T.current||trFinished(T.blocks[T.current])&&!trFinished(T.blocks[p.block]))T.current=p.block;
   });
   addWaiting(); // entries that waited for this program
