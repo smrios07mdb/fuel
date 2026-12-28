@@ -413,3 +413,27 @@ private final class Sky: @unchecked Sendable {
     #expect(await cloud.copy(logged(["breakfast", "lunch"]), day: today).problem == nil)
     #expect(try drive.text(today) == logged(["breakfast", "lunch"]))
 }
+
+// Such as a copy from a save and one from leaving mTOR moments later, both waiting for iCloud's list.
+@Test func anOlderCopyThatIsAnsweredLastDoesNotReplaceTheNewerOne() async throws {
+    let drive = Drive(), memory = Drive().folder.appending(path: "cloud.json")
+    // A list that holds each answer until it is given here.
+    let (asked, ask) = AsyncStream.makeStream(of: CheckedContinuation<Set<String>?, Never>.self)
+    var questions = asked.makeAsyncIterator()
+    let cloud = CloudBackup(
+        memory: memory, folder: { drive.folder }, upload: { _ in .done },
+        listed: { await withCheckedContinuation { _ = ask.yield($0) } })
+
+    async let first = cloud.copy(logged(["breakfast"]), day: today)
+    let older = await questions.next()
+    async let second = cloud.copy(logged(["breakfast", "lunch"]), day: today)
+    let newer = await questions.next()
+
+    newer?.resume(returning: [])
+    let status = await second
+    older?.resume(returning: [])
+    _ = await first
+
+    #expect(status.problem == nil)
+    #expect(try drive.text(today) == logged(["breakfast", "lunch"]))
+}
