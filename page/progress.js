@@ -230,16 +230,20 @@ function scoreLine(){
   const now=r0(mean(pts)),d=was.length?now-r0(mean(was)):null;
   return {name:`${SCORE} ${now}%`,says:d===null?'No month before to compare':d?`${Math.abs(d)} ${d>0?'above':'below'} last month`:'Same as last month',pts};
 }
+/* what a change in a lift is counted from: a cycle that holds the loads, such as a planned lighter week, is left out
+   when another is there to compare, as trLast does for targets. So a lighter week is never a loss */
+const holds=(b,c)=>!!(b.program.cycles[c]||{}).hold;
+const compared=list=>{const normal=list.filter(x=>!x.hold);return normal.length?normal:list};
 /* the lift on the training chart, else the first with a set in the 28 days: its heaviest load by workout, over the
    workouts of the latest one's program day, so a heavy day is not set against a light one */
 function liftLine(){
   const from=lastDays(28)[0],runs=trRuns().filter(w=>w.date>=from&&w.date<=today()).sort((a,z)=>a.date.localeCompare(z.date));
-  const of=id=>runs.map(w=>({b:w.b,l:w.sets.filter(s=>!s.unfit&&s.x.exercise===id&&s.x.reps>0).map(s=>s.x)})).filter(w=>w.l.length);
+  const of=id=>runs.map(w=>({b:w.b,c:w.c,l:w.sets.filter(s=>!s.unfit&&s.x.exercise===id&&s.x.reps>0).map(s=>s.x)})).filter(w=>w.l.length);
   const names=liftNames(),id=[ui.lift,...names.keys()].find(x=>names.has(x)&&of(x).length);
   if(!id)return {name:'Lifts',says:Object.values(blocks()).some(b=>ticked(b).length)?'No sets in 28 days':'No sets yet'};
   const workouts=of(id),reps=!workouts.some(w=>w.l.some(x=>x.weight>0)),amount=v=>reps?plural(v,'rep'):`${r2(v)} ${wUnit()}`;
-  const tops=workouts.map(({b,l})=>({b,day:l[0].day,v:Math.max(...l.map(x=>reps?x.reps:x.weight>0?r2(toDisp(x.weight)):0))})).filter(w=>w.v>0);
-  const last=tops[tops.length-1],pts=tops.filter(w=>w.b===last.b&&w.day===last.day).map(w=>w.v);
+  const tops=workouts.map(({b,c,l})=>({b,day:l[0].day,hold:holds(b,c),v:Math.max(...l.map(x=>reps?x.reps:x.weight>0?r2(toDisp(x.weight)):0))})).filter(w=>w.v>0);
+  const last=tops[tops.length-1],pts=compared(tops.filter(w=>w.b===last.b&&w.day===last.day)).map(w=>w.v);
   const now=pts[pts.length-1],d=r2(now-pts[0]);
   return {id,name:`${esc(names.get(id))} ${amount(now)}`,says:pts.length<2?tops.length>1?'No same workout to compare':'1 workout in 28 days':d?`${d<0?'Down':'Up'} ${amount(Math.abs(d))}`:'Level',pts};
 }
@@ -399,7 +403,7 @@ function liftStats(id){
   const reps=!of.some(x=>x.sets.some(y=>y.weight>0)),score=x=>reps?x.reps:x.weight>0?e1rm(x.weight,x.reps):0;
   return {reps,blocks:of.map(({b,sets})=>({b,cycles:[...new Set(sets.map(x=>x.cycle))].sort((x,y)=>x-y).map(c=>{
     const l=sets.filter(x=>x.cycle===c),best=l.reduce((a,x)=>score(x)>score(a)||score(x)===score(a)&&x.reps>a.reps?x:a);
-    return {c,date:best.date||firstDate(l),weight:best.weight,reps:best.reps,value:score(best)||null,total:l.reduce((n,x)=>n+(x.weight||0)*x.reps,0)};
+    return {c,hold:holds(b,c),date:best.date||firstDate(l),weight:best.weight,reps:best.reps,value:score(best)||null,total:l.reduce((n,x)=>n+(x.weight||0)*x.reps,0)};
   })}))};
 }
 function liftNow(){ // the exercise on screen: the one chosen, else the first with a set. null until a set is ticked
@@ -407,8 +411,9 @@ function liftNow(){ // the exercise on screen: the one chosen, else the first wi
   const names=liftNames(),id=names.has(ui.lift)?ui.lift:[...names.keys()].find(x=>liftStats(x).blocks.length)||names.keys().next().value;
   const s=liftStats(id),pts=s.blocks.flatMap(x=>x.cycles).filter(x=>x.value!=null);
   const shown=x=>s.reps?x.value:r0(toDisp(x.value)),amount=v=>s.reps?plural(v,'rep'):v+' '+wUnit();
-  const first=pts[0],last=pts[pts.length-1],d=last?shown(last)-shown(first):0;
-  return {id,names,name:names.get(id),s,pts,shown,amount,last,
+  const last=pts[pts.length-1],two=compared(pts),from=two[0],to=two[two.length-1],d=to?shown(to)-shown(from):0;
+  const span=to?pts.indexOf(to)-pts.indexOf(from)+1:0; // the cycles the title's change runs over
+  return {id,names,name:names.get(id),s,pts,shown,amount,last,span,
     what:s.reps?'Best set':'Estimated one-rep max',word:d===0?'level':(d>0?'up ':'down ')+amount(Math.abs(d))};
 }
 function liftChart(l){ // one dot per cycle, a line per block, and a rule between blocks
@@ -433,7 +438,7 @@ function liftChart(l){ // one dot per cycle, a line per block, and a rule betwee
   charts.liftchart=points;
   const end=points[points.length-1];
   const said=`${l.what} by cycle. ${chartSaid(points,p=>p.v,p=>`${l.amount(p.v)} in cycle ${p.c+1}${p.date?', '+shortDate(p.date):''}`)}`;
-  const title=esc(l.name)+(l.pts.length<2?'':` is ${l.word} ${l.word==='level'?'over':'in'} ${l.pts.length} cycles`);
+  const title=esc(l.name)+(l.span<2?'':` is ${l.word} ${l.word==='level'?'over':'in'} ${l.span} cycles`);
   return `<div class="card chartcard">${fig(3)}${chartTitle(title)}<div class="chart" id="liftchart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${title}. ${said}">
   ${chartGrid(L,W-R,T,H-B)}${[lo+(hi-lo)*0.1,(lo+hi)/2,hi-(hi-lo)*0.1].map(t=>`<text x="${L-6}" y="${Y(t)+4}" text-anchor="end">${r0(t)}</text>`).join('')}
   <line class="base" x1="${L}" x2="${W-R}" y1="${H-B}" y2="${H-B}"/>${lines}
