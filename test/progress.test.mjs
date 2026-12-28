@@ -220,6 +220,28 @@ test('the 7-day average of one weigh-in is that weigh-in, and of none is an empt
   sameAsSearching(app);
 });
 
+test('"To go" and the goal date use the average shown, also days after the last weigh-in', async () => {
+  const app = openApp();
+  setClock(app, '2030-01-10T12:00:00');
+  app.run(`S.settings.unit='lb'; S.targets.goal='lose'; S.targets.goalKg=fromDisp(172);
+    [183, 182.5, 182, 181, 180.5, 179.5, 177.8].forEach((lb, i) => S.weights[addDays('2030-01-04', i)] = fromDisp(lb))`);
+  await app.tap('tab', { t: 'progress' });
+  await app.tap('pgOpen', { p: 'weight' });
+  for (const day of ['10', '12', '16']) { // the day of the last weigh-in, then 2 and 6 days without one
+    setClock(app, `2030-01-${day}T12:00:00`);
+    app.run('render()');
+    const screen = shown(app.screen());
+    assert.match(screen, /7-day average · last Jan 10 180\.9 lb/, day);
+    assert.match(screen, /To go −8\.9 lb/, day);
+    assert.equal(app.run('goalInfo().planEta.days'), Math.ceil(app.run('(S.targets.goalKg - lastAvg()) / goalInfo().plan')), day);
+    const week = app.run('weekText(monday(today()))');
+    assert.match(week, /Weight: 7-day avg 180\.9 lb/, day);
+    assert.match(week, /Goal weight: 172 lb, −8\.9 lb to go /, day);
+  }
+  // a past week keeps the average at its own end
+  assert.match(app.run('weekText(addDays(monday(today()), -7))'), /Weight: 7-day avg 179\.7 lb/);
+});
+
 // A stored date is only checked for its shape, so one no calendar has can be there. 7 days before it rolls past it.
 const november = Array.from({ length: 30 }, (_, i) => `2026-11-${String(i + 1).padStart(2, '0')}`);
 const weighedOn = keys => {
@@ -239,6 +261,7 @@ test('an impossible date as the last weigh-in still draws the Weight page, with 
     const app = weighedOn(keys), bad = keys.at(-1);
     await drawsWithARowFor(app, bad);
     sameAsSearching(app);
+    assert.equal(app.run('goalInfo().cur'), app.run(`S.weights['${bad}']`), 'to go is from that weigh-in');
   }
 });
 
@@ -381,7 +404,7 @@ test('the goal date, the Pace card and the copied week summary plan by the same 
   for (const [lb, goal, pct, plan, goalLb] of [[130, 'lose', 0.6, '−0.8', 120], [240, 'lose', 0.6, '−1.4', 220],
     [130, 'bulk', 0.25, '+0.3', 140], [240, 'bulk', 0.25, '+0.6', 250]]) {
     const app = weighing(lb, 0, goal, `S.targets.${goal}Pct=${pct};S.targets.goalKg=${goalLb}*KG_PER_LB`);
-    const said = `${goal} at ${lb}`, avg = app.run('paceWeight(today())');
+    const said = `${goal} at ${lb}`, avg = app.run('lastAvg()');
     assert.ok(Math.abs(avg / 0.45359237 - lb) < 0.01, said);
     const want = (goal === 'lose' ? -1 : 1) * pct / 100 * avg; // kg a week
     assert.ok(Math.abs(app.run('weekStats(ui.week).planKg') - want) < 1e-9, said);

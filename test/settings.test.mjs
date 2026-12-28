@@ -1680,7 +1680,15 @@ test('the goal weight is judged as the average is shown, and needs 2 weigh-ins i
   assert.equal(kcal(atWeight(80.04)), 2700, 'shown as 80.0');
   assert.equal(kcal(atWeight(79, 'lose', '', [8, 10])), 2200, 'nothing this week');
   assert.equal(kcal(atWeight(79, 'lose', '', [0, 9])), 2200, 'one this week');
+  assert.equal(kcal(atWeight(79, 'lose', '', [6])), 2200, 'one old weigh-in alone');
   for (const goal of ['maintain', 'custom']) assert.equal(atWeight(79, goal).run('S.goalReached'), undefined, goal);
+});
+
+test('the goal weight is judged by the average up to the last weigh-in, as the Weight page shows it', () => {
+  // weighed for 7 days, the last 3 days ago: up to today, only the newest 4 of them count
+  const weighed = kgs => atWeight(0, 'lose', `S.weights={};${JSON.stringify(kgs)}.forEach((kg,i)=>S.weights[addDays(today(),i-9)]=kg)`, []);
+  assert.equal(kcal(weighed([82, 82, 81, 80, 79, 79, 80])), 2200, 'shown as 80.4, though up to today it is 79.5');
+  assert.equal(kcal(weighed([78, 78, 79, 80, 81, 81, 80])), 2700, 'shown as 79.6, though up to today it is 80.5');
 });
 
 test('a reached goal weight stays reached until the goal or the goal weight changes', async () => {
@@ -1881,6 +1889,23 @@ test('with no weigh-in this week the pace goes by the last ones, and with none a
   const none = atWeight(90, 'lose', 'S.targets.goalKg=0;S.targets.losePct=0.6', []);
   assert.equal(kcal(none), 2200);
   assert.match(paceScreen(none), /Log a weight to use a pace\. Until then your target is 500 kcal under your burn\./);
+});
+
+test('the pace goes by the average on the Weight page, also days after the last weigh-in', () => {
+  const app = openApp();
+  setClock(app, '2030-01-10T12:00:00');
+  app.run(`for(let i=1;i<=14;i++)S.health[addDays(today(),-i)]={active:700,resting:2000};
+    S.settings.unit='kg';S.targets.goal='lose';S.targets.losePct=1;
+    [96,95,94,93,92,91,90].forEach((kg,i)=>S.weights[addDays('2030-01-04',i)]=kg);save();render()`);
+  for (const [day, from] of [['10', 'your 7-day average'], ['12', 'your 7-day average'], ['16', 'from your last weigh-ins, up to Jan 10']]) {
+    setClock(app, `2030-01-${day}T12:00:00`);
+    app.run('syncGoal()');
+    assert.equal(kcal(app), 1680, day); // 1% of 93 kg a week is 1,023 kcal a day under 2,700
+    assert.ok(paceScreen(app).includes(`1% of 93 kg is 1,020 kcal a day under your burn. 93 kg is ${from}`), day);
+  }
+  assert.ok(Math.abs(app.run('weekStats(addDays(monday(today()),-7)).planKg') + 0.93) < 1e-9, 'a past week, by the weigh-ins up to its end');
+  app.run('S.weights={[addDays(today(),1)]:90}'); // dated tomorrow, as after a flight
+  assert.match(paceScreen(app), /90 kg is from your last weigh-ins, up to Jan 17\./);
 });
 
 test('an older backup keeps 500 kcal, a backup carries the pace, and a damaged one is refused', async () => {

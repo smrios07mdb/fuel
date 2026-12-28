@@ -63,7 +63,7 @@ Many days put right at once must not move the target at once. So the page keeps 
 Lose and Bulk each take a pace in percent of body weight a week (`targets.losePct`, `targets.bulkPct`, 0.1 to 1). The page suggests 0.6 and 0.25 and sets neither by itself. With none, the target is 500 kcal under or over the burn, as in data from before.
 
 - The target is the burn plus `pct / 100 × weight × 7700 / 7` kcal, rounded to 10 (`planKcal` in `page/settings.js`). The watch gets it in the pack.
-- The weight is the 7-day average. With fewer than 2 weigh-ins in the last 7 days it is that of the last week that had one (`paceWeight`), and with no weigh-in at all the pace waits and the target takes 500 kcal.
+- The weight is the 7-day average on the Weight page: of the 7 days up to the last weigh-in (`lastAvg`), which "To go" uses too. So the target stays put when the weigh-ins stop. A past week goes by the weigh-ins up to its end. With no weigh-in at all the pace waits and the target takes 500 kcal.
 - The goal date, the Pace card and the week summary plan by the same number. A past week goes by the pace kept in `targetHistory`, or by 500 kcal where none was kept.
 - On pace: the 28-day trend is within 0.2 lb a week of plan, and it moved the planned way. A bulk gaining over 0.5% of body weight a week gets a warning.
 - A change of pace is not a change of goal, so the watch correction goes on.
@@ -72,7 +72,7 @@ Lose and Bulk each take a pace in percent of body weight a week (`targets.losePc
 
 A cut or a bulk ends at the goal weight. Only the page works it out (`checkGoal` in `page/settings.js`): the watch gets the target in the pack.
 
-- Reached: the 7-day average, as shown, is at or past the goal weight. The average takes 2 weigh-ins or more in the last 7 days.
+- Reached: the 7-day average on the Weight page, as shown, is at or past the goal weight. It is the average of the 7 days up to the last weigh-in, which "To go" and the goal date use too. It also takes 2 weigh-ins or more in the last 7 days, so old ones alone stop nothing.
 - It stays reached until the goal or the goal weight changes, so a small swing does not move the target.
 - The choice on Daily targets (`targets.atGoal`, with none the same as `ask`): `ask` holds the target at Maintain until answered. `switch` sets the goal to Maintain. `keep` goes on. Each shows a notice.
 - The answer "keep going" on a notice counts for that goal weight only. If the average is no longer at or past it, as after a wrong weigh-in is corrected, the answer drops the arrival, so the real one is noted later.

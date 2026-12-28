@@ -5,8 +5,8 @@
 /* goal weight: projected date from the 28-day weight trend and from the plan */
 const longDate=k=>parseD(k).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
 function goalInfo(){
-  const T=S.targets,td=tdee(),lw=latestWeight(),avg=avgW(today()),cur=avg!==null?avg:(lw?lw.kg:null),step=planNow();
-  const o={goal:T.goalKg||0,cur,isAvg:avg!==null,rate:td.kgPerDay,plan:step===null?null:step/KCAL_PER_KG,pct:null,reached:reachedGoal()};
+  const T=S.targets,td=tdee(),cur=lastAvg(),step=planNow();
+  const o={goal:T.goalKg||0,cur,rate:td.kgPerDay,plan:step===null?null:step/KCAL_PER_KG,pct:null,reached:reachedGoal()};
   if(cur&&o.rate!==null)o.pct=-o.rate*7/cur*100;
   const eta=r=>{
     if(o.reached)return {done:true};
@@ -42,7 +42,8 @@ function aimsOn(k){
 function weekText(start){
   const s=weekStats(start),td=s.td,u=wUnit(),dp=u==='lb'?1:2,f=td.calibrated?td.factor:1;
   const pace=kg=>kg===null?'n/a':signed(toDisp(kg),dp)+' '+u+'/wk',pl=(n,w)=>n+' '+w+(n===1?'':'s');
-  const a=avgW(s.end),b=avgW(addDays(start,-1)),gi=goalInfo(),L=[];
+  // this week's average is the one "to go" is measured from, a past week's the one at its end
+  const a=s.end===today()?lastAvg():avgW(s.end),b=avgW(addDays(start,-1)),gi=goalInfo(),L=[];
   const held=holding()&&s.end>=gi.reached.day?', holding at Maintain since '+shortDate(gi.reached.day):''; // not for a week before it
   const W=aimKnown(s.last)?aimsOn(s.last):null; // the week's own targets
   L.push('mTOR week summary: '+longDate(start)+' to '+longDate(s.all[6])+' ('+s.days.length+' of 7 days elapsed)');
@@ -477,6 +478,14 @@ function pTraining(){
 const signed=(n,dp)=>{const v=+n.toFixed(dp);return (v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(dp)};
 const signedK=n=>(r0(n)>0?'+':r0(n)<0?'−':'')+fmt(Math.abs(n));
 function avgW(k){const v=[];for(let i=0;i<7;i++){const w=S.weights[addDays(k,-i)];if(w!=null)v.push(w)}return v.length>=2?mean(v):null}
+/* the average the Weight page shows: of the 7 days up to the last weigh-in, not up to today. "To go", the goal date and
+   the pace go by it, so they stay put when the weigh-ins stop. With a day `by` that is over, it is up to the last
+   weigh-in on or before that day. null with none.
+   A stored date that no calendar has, such as Nov 40, finds nothing in those days: that weigh-in alone then */
+function lastAvg(by){
+  const k=Object.keys(S.weights).filter(d=>!(by<today())||d<=by).sort().pop();
+  return k?avgOf(d=>S.weights[d],k)??S.weights[k]:null;
+}
 /* how many days before k the weigh-ins of its 7 days were taken, on average */
 const avgAge=k=>mean([0,1,2,3,4,5,6].filter(i=>S.weights[addDays(k,-i)]!=null));
 /* every workout with a ticked set, by the day it began: a workout is one day of a program, and all its ticked sets
@@ -517,7 +526,7 @@ function weekStats(start){
   const days=all.filter(k=>k<=today()),end=days[days.length-1];
   const logged=days.filter(k=>entries(k).length),comp=days.filter(isComplete),both=comp.filter(countsBurn),hd=days.filter(countsBurn);
   const a=avgW(end),b=avgW(addDays(start,-1)),goal=goalOfDays(days);
-  const last=days.filter(k=>goalOn(k)===goal).pop(),step=planKcal(goal,pctOn(last,goal),paceWeight(end));
+  const last=days.filter(k=>goalOn(k)===goal).pop(),step=planKcal(goal,pctOn(last,goal),lastAvg(end));
   const aims=comp.map(k=>targetsOn(k).kcal); // what the complete days aimed at, to set beside what was eaten
   const weighed=ks=>ks.map(k=>S.weights[k]).filter(w=>w!=null),mine=weighed(days),prior=weighed(all.map(k=>addDays(k,-7)));
   const trend=weightTrend(end).kgPerDay;
@@ -583,7 +592,7 @@ function pWeek(){
     ${row('Plan · '+goalName(s.goal),s.planKg)}${row('Scale, 28-day trend',s.trendKg)}${row('From intake − burn',s.expKg,' · '+plural(s.bothN,'day'))}${row('Scale, 7-day average',s.actKg)}
     ${s.bf!==null?kv('Body fat, 7-day average',r1(s.bf)+'%'+(s.bfPrev!==null?' · '+signed(s.bf-s.bfPrev,1)+' points':'')):''}
   </div>
-  ${cur&&s.trendKg!==null?fastGainNote(s.goal,s.trendKg/paceWeight(s.end)*100):''}
+  ${cur&&s.trendKg!==null?fastGainNote(s.goal,s.trendKg/lastAvg(s.end)*100):''}
   <p class="note">${s.actKg===null?'Scale pace needs 2 or more weigh-ins in this week and in the week before.':'Judge pace across 2 to 3 weeks, not one.'}${s.planKg===null?'':` On pace means the 28-day trend is within ${r2(toDisp(ON_PACE_LB*KG_PER_LB))} ${wUnit()} a week of plan.`}</p>
   ${weekNext(s)[1]==='data-a="copyWeek"'?'':'<button class="btn full" data-a="copyWeek">Copy week summary</button>'}
   </div></div>`;
