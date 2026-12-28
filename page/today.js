@@ -187,8 +187,7 @@ function cellDials(b){
   const label=b.learning?`${SCORE}, learning your usual`:b.ready==null?`${SCORE}, no number`:`${SCORE} ${r0(b.ready)} percent, ${esc(b.band)}${trend?`, heart rate variability ${trend} over 7 nights`:''}`;
   const sleep=b.sleep==null?null:r0(b.sleep),load=b.load==null?null:+one(b.load); // the numbers as they show
   const aim=b.loadTo==null?null:[b.loadFrom||0,b.loadTo];
-  // VoiceOver reads what it read before: Sleep's number as a percentage, which the drawing does not write
-  const hours=v=>hmm(Math.round(v/60))+' h',slept=b.asleep==null?'':hours(b.asleep)+(b.needed>0?` of the ${hours(b.needed)} needed`:''),sleepSaid=sleep==null?NONE:sleep+'%',loadSaid=load==null?NONE:one(load);
+  const hours=v=>hmm(Math.round(v/60))+' h',slept=b.asleep==null?'':hours(b.asleep)+(b.needed>0?` of the ${hours(b.needed)} needed`:''),sleepSaid=sleep==null?NONE:String(sleep),loadSaid=load==null?NONE:one(load);
   return `<div class="cdials">${door('sleep','Sleep',bit('sleep',beanShapes(sleep),sleepSaid),sleepBar(b),[sleepSaid,'Sleep',slept])}
     ${open?`<button class="ccol" data-a="readyOpen" aria-label="${label}. Open ${SCORE}">${ready}</button>`:`<div class="ccol">${ready}</div>`}
     ${door('load','Load',bit('heart',heartShapes(load,aim),loadSaid),loadBar(b),[loadSaid,'Load',aimSaid(b)])}</div>`;
@@ -307,6 +306,7 @@ function reading(n,now){
   }else if(['breathing','wrist','vo2max'].includes(n.id))show=amount=one;
   else if(n.id==='asleep'){show=v=>hmm(Math.round(v/60));amount=v=>v<3600?Math.round(v/60)+' min':hmm(Math.round(v/60))+' h'}
   else if(n.id==='steps'&&now)cap='so far';
+  else if(n.id==='burn'&&now)cap+=' so\u00a0far'; // a narrow tile breaks before both words, never between them
   if(n.measured)cap+=' on '+shortDate(n.measured);
   return {name,icon,value,usual,diff,cap,amount,shown:value==null?null:show(value)};
 }
@@ -371,7 +371,7 @@ function vToday(){
 /* Ready, opened: what made it, the day's Load range and tonight's bedtime */
 const BARS={hrv:{name:'Heart rate variability',half:30,step:10,show:v=>r0(v)+' ms',end:v=>String(v)},
   resting:{name:'Resting heart rate',half:15,step:10,flip:true,show:v=>r0(v)+' bpm',end:v=>String(v)},
-  sleep:{name:'Sleep',min:40,max:100,step:10,show:v=>r0(v)+'%',end:v=>v+'%'},
+  sleep:{name:'Sleep',min:40,max:100,step:10,show:v=>String(r0(v)),end:v=>String(v)},
   breathing:{name:'Breathing rate',half:3,step:1,show:v=>one(v)+' a minute',end:v=>String(v)}};
 const tri=up=>`<svg class="tri ${up?'open':'full'}" viewBox="0 0 12 8" aria-hidden="true"><path d="${up?'M1 7L6 1L11 7Z':'M1 1L6 7L11 1Z'}"/></svg>`;
 /* a bar from one end to the other: the normal range in pink, a full mark above for now and an open one below for the
