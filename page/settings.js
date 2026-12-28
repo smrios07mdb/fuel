@@ -158,7 +158,7 @@ function okData(j){
     &&opt(j.dropBefore,isNum)&&opt(j.erasedAt,isNum)&&opt(j.inHealth,a=>list(a,w=>isObj(w)&&isNum(w.start)&&isNum(w.end)))
     &&['targets','profile','settings','meta'].every(k=>opt(j[k],o=>isObj(o)&&Object.entries(o).every(([f,v])=>
       !d[k].hasOwnProperty(f)||(choice[f]?choice[f].includes(v):typeof d[k][f]==='number'?isNum(v):typeof v===typeof d[k][f]))))
-    &&opt(j.targets,t=>opt(t.trainOn,x=>typeof x==='boolean')&&opt(t.trainKcal,isNum)&&opt(t.trainFrom,x=>TRAIN_FROM.some(a=>a[0]===x))&&opt(t.trainDays,x=>isNum(x)&&x>=1&&x<=7)&&opt(t.trainDaysOwn,x=>typeof x==='boolean')&&opt(t.atGoal,x=>AT_GOAL.some(a=>a[0]===x))&&Object.keys(PACE).every(g=>opt(t[g+'Pct'],okPace)))
+    &&opt(j.targets,t=>opt(t.trainOn,x=>typeof x==='boolean')&&opt(t.trainKcal,isNum)&&opt(t.trainFrom,x=>TRAIN_FROM.some(a=>a[0]===x))&&opt(t.trainDays,x=>isNum(x)&&x>=1&&x<=7)&&opt(t.trainDaysOwn,x=>typeof x==='boolean')&&opt(t.trainPlan,x=>isObj(x)&&isDay(x.week)&&(x.days===null||isNum(x.days)))&&opt(t.atGoal,x=>AT_GOAL.some(a=>a[0]===x))&&Object.keys(PACE).every(g=>opt(t[g+'Pct'],okPace)))
     &&opt(j.goalReached,r=>isObj(r)&&['lose','bulk'].includes(r.from)&&isNum(r.kg)&&isDay(r.day)&&['seen','keep','switched'].every(f=>opt(r[f],x=>typeof x==='boolean')));
 }
 function readData(text){ // the data in a backup or snapshot, or null if any part of it is damaged
@@ -624,7 +624,7 @@ const FOOD_PARTS=['foods','meals','days','log','weights','weightBy','weightTyped
 /* the training day targets and the choice at the goal weight are not in seed(): a backup from before them has none,
    and this phone's then stay. The paces, and where the training day food comes from, are not in it either, but go with
    the backup's goal and targets (bringNext) */
-const LATER_TARGETS=['trainOn','trainKcal','trainFrom','trainDays','trainDaysOwn','atGoal','losePct','bulkPct'];
+const LATER_TARGETS=['trainOn','trainKcal','trainFrom','trainDays','trainDaysOwn','trainPlan','atGoal','losePct','bulkPct'];
 function foodOf(data){
   const d=seed().targets,out={targets:Object.fromEntries(Object.entries(data.targets).filter(([f])=>hasKey(d,f)||LATER_TARGETS.includes(f)))};
   for(const k of FOOD_PARTS)out[k]=data[k];
@@ -637,7 +637,7 @@ function foodOf(data){
 /* how the daily targets would change, in words. null when they stay */
 function targetChange(next){
   const none={trainOn:false,trainKcal:0,trainFrom:'',trainDays:0,atGoal:'ask',losePct:0,bulkPct:0},T={...none,...S.targets},U={...none,...next.targets}; // missing is the same as these
-  if(Object.keys({...T,...U}).every(k=>k==='trainDaysOwn'||T[k]===U[k]))return null; // the mark alone changes no target
+  if(Object.keys({...T,...U}).every(k=>k==='trainDaysOwn'||k==='trainPlan'||T[k]===U[k]))return null; // the mark and the week's number alone change no target
   const kcal=n=>fmt(n)+' kcal',g=n=>fmt(n)+' g',kg=n=>n?r1(toDisp(n))+' '+wUnit():'none';
   const from=v=>v?TRAIN_FROM.find(x=>x[0]===v)[1]:'not chosen',days=n=>n?String(n):'not set';
   const own=n=>n?kcal(n):'same as other days',pace=n=>n?n+'% of body weight a week':'500 kcal a day',onOff=x=>x?'on':'off',at=v=>AT_GOAL.find(x=>x[0]===v)[1];
@@ -651,7 +651,7 @@ function bringNext(fuel,groups){
   const next=JSON.parse(JSON.stringify(S));
   if(fuel){
     // with no pace in the backup, its goal is at 500 kcal. With no choice of where training day food comes from, none is made
-    const got=foodOf(fuel),{losePct,bulkPct,trainFrom,trainDays,trainDaysOwn,...own}=next.targets;
+    const got=foodOf(fuel),{losePct,bulkPct,trainFrom,trainDays,trainDaysOwn,trainPlan,...own}=next.targets;
     Object.assign(next,got,{targets:{...own,...got.targets}});normalize(next);
   }
   for(const{id,raw}of groups){const b=next.training.blocks[id];next.training.blocks[id]=fillBlock(b,fromMeso(b.program,raw))}
@@ -868,12 +868,28 @@ const targetLine=()=>{const rest=fmt(aimFor(false).kcal),train=fmt(aimFor(true).
 const TRAIN_FROM=[['rest','Rest days'],['top','On top']];
 /* the training days a week of the current program, from the cycle it is at. null with no program */
 const programDays=(data=S)=>{const b=blocks(data)[data.training&&data.training.current];return b?daysAWeek(b,trStart(b).c):null};
-/* targets.trainDays follows the current program, unless a number of one's own was typed (targets.trainDaysOwn). One
-   that does not fit the choice, or would leave rest days under the lowest target, leaves it empty: an old number would
-   share the extra over days the program no longer has. True when the number changed. data: S, or what is about to be */
+/* the program's days for this week, held until Monday, so the week still averages the goal: finishing its last workout
+   or changing the program leaves them. targets.trainPlan keeps the number with its week's Monday. A week with none kept
+   takes the cycle it began with: of its first ticked set in the current program, else of the day up next */
+function weekPlanDays(data=S){
+  const week=monday(today()),held=data.targets.trainPlan;
+  if(held&&held.week===week)return held.days;
+  const b=blocks(data)[data.training&&data.training.current];
+  if(!b)return null;
+  const first=b.sets.filter(x=>x.done&&x.date>=week).sort((a,z)=>a.date.localeCompare(z.date)||a.cycle-z.cycle)[0];
+  return daysAWeek(b,first?first.cycle:trStart(b).c);
+}
+const holdDays=(T,days)=>T.trainPlan={week:monday(today()),days};
+/* targets.trainDays follows the current program from Monday to Monday, unless a number of one's own was typed
+   (targets.trainDaysOwn). One that does not fit the choice, or would leave rest days under the lowest target, leaves it
+   empty: an old number would share the extra over days the program no longer has. True when the number changed.
+   data: S, or what is about to be */
 function followProgramDays(data=S){
-  const T=data.targets,n=T.trainFrom&&!T.trainDaysOwn?programDays(data):null;
-  if(n===null||n===T.trainDays)return false;
+  const T=data.targets;
+  if(!T.trainFrom)return false;
+  const n=weekPlanDays(data);
+  if(!T.trainPlan||T.trainPlan.week!==monday(today()))holdDays(T,n);
+  if(T.trainDaysOwn||n===null||n===T.trainDays)return false;
   const fits=n<=maxTrainDays(T.trainFrom)&&!(T.trainOn&&restTooLow(T.trainFrom,n,trainExtra(T),T.kcal)),days=fits?n:undefined;
   if(days===T.trainDays)return false;
   if(days)T.trainDays=days;else delete T.trainDays;
@@ -881,6 +897,15 @@ function followProgramDays(data=S){
 }
 /* the calories a rest day would get, when rest days pay: it may not go under the lowest target that can be typed */
 const restTooLow=(from,n,extra,kcal=S.targets.kcal)=>from==='rest'&&n>=1&&n<=maxTrainDays(from)&&extra>0&&kcal-extra*n/7<LIMITS['targets.kcal'][0];
+/* why the field is empty, for Things to check, when it is that the program's days do not fit. Else '' */
+function daysLeftOut(){
+  const T=S.targets,n=T.trainOn&&T.trainFrom&&!T.trainDays?weekPlanDays():null;
+  if(n===null)return '';
+  // after a change of program in the middle of a week, the week's number is not the program's
+  const max=maxTrainDays(T.trainFrom),has=`${n===programDays()?'Your':'This week’s'} program has ${plural(n,'training day')} a week`;
+  return n>max?`${has}, but your food plan takes at most ${max}. Set your training days.`
+    :restTooLow(T.trainFrom,n,trainExtra())?`${has}, which would put rest days under 800 kcal. Set your training days.`:'';
+}
 const REST_LOW='That leaves rest days under 800 kcal. Lower the training day calories first.';
 const REST_LOW_KCAL='That leaves rest days under 800 kcal. Enter more calories, or lower training day calories first.';
 const REST_LOW_ON='Rest days would get under 800 kcal, so no choice is set. Lower training day calories, then tap Rest days.';
@@ -915,12 +940,13 @@ function setTrain(field,typed){ // blank goes back to the same as other days
   if(field==='days'){
     const max=maxTrainDays(T.trainFrom),bad=!blank&&!(v>=1&&v<=max),low=!blank&&!bad&&restTooLow(T.trainFrom,v,trainExtra());
     if(bad||low){$('#tdn').value=T.trainDays||'';return toast(low?REST_LOW:`Enter training days a week from 1 to ${max}.`)}
-    if(blank){delete T.trainDays;delete T.trainDaysOwn} // back to the program's
-    else{T.trainDays=v;if(v===programDays())delete T.trainDaysOwn;else T.trainDaysOwn=true}
+    // the program's number, typed or by clearing the field, counts at once, also before Monday
+    if(blank){delete T.trainDays;delete T.trainDaysOwn;holdDays(T,programDays())}
+    else{T.trainDays=v;if(v===programDays()){delete T.trainDaysOwn;holdDays(T,v)}else T.trainDaysOwn=true}
   }else{
     let kcal=blank?0:field==='c'?T.p*4+T.f*9+v*4:v;
     // the days the extra is shared over. With Rest days and none yet, the program's: the save below fills them in
-    const plan=T.trainFrom==='rest'&&!T.trainDaysOwn?programDays():null;
+    const plan=T.trainFrom==='rest'&&!T.trainDaysOwn?weekPlanDays():null;
     const n=daysShared()||(plan<=maxTrainDays('rest')?plan:0);
     if(kcal&&T.trainFrom==='rest'&&n){ // the number typed is what a training day gets. The extra over a rest day follows from it
       const extra=r0((kcal-T.kcal)*7/(7-n));
@@ -937,8 +963,9 @@ function trainHTML(){
   const head=`<button class="switch" data-a="trainOn" role="switch" aria-checked="${on}"><span>Different targets on training days</span><i aria-hidden="true"></i></button>`;
   if(!on)return head;
   const aim=aimFor(true),plan=programDays(),from=T.trainFrom;
+  const later=!T.trainDaysOwn&&plan!==weekPlanDays()?` Your targets change to it on Monday, ${shortDate(addDays(monday(today()),7))}.`:'';
   return head+`<div class="field"><span class="micro" id="tfrom">Extra food comes from</span><div class="seg" role="group" aria-labelledby="tfrom">${TRAIN_FROM.map(([v,l])=>`<button data-a="trainFrom" data-v="${v}" class="${from===v?'on':''}" aria-pressed="${from===v}">${l}</button>`).join('')}</div></div>`
-    +(from?`<div class="inline">${fld('Training days a week','tdn','days',T.trainDays||'')}</div>`+(plan?`<p class="note">Your current program has ${plural(plan,'training day')} a week.</p>`:''):'')
+    +(from?`<div class="inline">${fld('Training days a week','tdn','days',T.trainDays||'')}</div>`+(plan?`<p class="note">Your current program has ${plural(plan,'training day')} a week.${later}</p>`:''):'')
     +`<div class="inline">${fld('Training day kcal','tdk','kcal',aim.kcal)}${fld('Training day carbs g','tdc','c',aim.c)}</div>
     <p class="note" id="tdnote">${trainNote()}</p><p class="note">A day counts as a training day once you tick a set, or mark it on Foods.</p>`;
 }
@@ -1169,10 +1196,10 @@ Object.assign(A,{
   },
   trainFrom(d){
     const T=S.targets;if(T.trainFrom===d.v)return;
-    // the program's days, or the typed number first. With neither fitting this choice, the field is left empty
-    const plan=programDays(),days=(T.trainDaysOwn?[T.trainDays,plan]:[plan,T.trainDays]).find(n=>n>=1&&n<=maxTrainDays(d.v));
+    // the program's days for this week, or the typed number first. With neither fitting this choice, the field is left empty
+    const plan=weekPlanDays(),typed=T.trainDays,days=(T.trainDaysOwn?[typed,plan]:[plan,typed]).find(n=>n>=1&&n<=maxTrainDays(d.v));
     if(restTooLow(d.v,days,trainExtra()))return toast(REST_LOW);
-    undoable('Saved',()=>{const now=S.targets;now.trainFrom=d.v;if(days)now.trainDays=days;else delete now.trainDays;if(!days||days===plan)delete now.trainDaysOwn});
+    undoable('Saved',()=>{const now=S.targets;now.trainFrom=d.v;if(days)now.trainDays=days;else delete now.trainDays;if(!days||days!==typed||days===programDays())delete now.trainDaysOwn});
   },
   tmode(d){
     const T=S.targets;if(T.mode===d.m)return;

@@ -72,7 +72,9 @@ Lose and Bulk each take a pace in percent of body weight a week (`targets.losePc
 
 With "Different targets on training days" on, a training day has its own calories and carbs. `targets.kcal` is the goal's calories, and `targets.trainKcal` less that is the extra a training day gets over another day. Both move together when the goal moves them or Kcal is typed.
 
-`targets.trainFrom` says where the extra comes from, and `targets.trainDays` the training days a week (1 to 7, 1 to 6 for `rest`). The days follow the current program's cycle: a new block, a new program file or another current block changes them (`followProgramDays` in `page/settings.js`). A typed number that differs from the program's stays (`targets.trainDaysOwn`); clearing the field goes back to the program's. A program number that does not fit the choice, or would leave rest days under 800 kcal, leaves the field empty.
+`targets.trainFrom` says where the extra comes from, and `targets.trainDays` the training days a week (1 to 7, 1 to 6 for `rest`). The days follow the current program's cycle from Monday to Monday (`followProgramDays` in `page/settings.js`). `targets.trainPlan` keeps the program's number for the week with that Monday, so finishing the week's last workout, a new block, a new program file or another current block changes the targets on the next Monday, and the week still averages the goal. A week with none kept takes the cycle it began with: of its first ticked set in the current program, else of the workout up next. A choice made by hand under Daily targets counts at once. A typed number that differs from the program's stays (`targets.trainDaysOwn`); clearing the field goes back to the program's. A program number that does not fit the choice, or would leave rest days under 800 kcal, leaves the field empty, and Things to check says so (`daysLeftOut`).
+
+Only the page starts a new week. Until mTOR is opened in it, the watch has the targets of the week before.
 
 | `trainFrom` | Rest day | Training day | The plan |
 | --- | --- | --- | --- |
@@ -168,7 +170,7 @@ days:    [{id, name, entries}]                        saved whole days
 log:     {date: {entries, complete, skip?, train?}}
 entry:   {id, slot, foodId, name, g, kcal, p, c, f, group, at, amt?, from?}
 weights: {date: kg}
-targets: {kcal, p, c, f, mode, pp, pc, pf, goal, goalKg, trainOn?, trainKcal?, trainFrom?, trainDays?, trainDaysOwn?, atGoal?, losePct?, bulkPct?}
+targets: {kcal, p, c, f, mode, pp, pc, pf, goal, goalKg, trainOn?, trainKcal?, trainFrom?, trainDays?, trainDaysOwn?, trainPlan?, atGoal?, losePct?, bulkPct?}
 ```
 
 A logged entry has its own numbers, for the grams eaten. Editing a food changes past entries and saved usual days only if Sergio chooses that. `seed` in `page/data.js` is only what a fresh install starts with. Its targets and profile are starting numbers, and the page says "Starting numbers. Set your own." on Daily targets, on Profile and under Things to check. It stops once a target differs, now or in `targetHistory`, and Profile also once a profile field differs (`startingTargets`). No mark is stored. Added later:

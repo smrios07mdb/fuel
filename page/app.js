@@ -85,6 +85,8 @@ function thingsToCheck(){
   if(heldEntries.some(x=>x.why==='newer'))add('Update mTOR on your iPhone. Your watch sent entries this version cannot read. They are kept.');
   if(unlinked)add('Apple Health is not connected yet.',['Set up Health','data-a="sp" data-p="health"']);
   if(startingTargets())add(STARTING,['Daily targets','data-a="sp" data-p="targets"'],...startingProfile()?[['Profile','data-a="sp" data-p="profile"']]:[]);
+  const days=daysLeftOut();
+  if(days)add(days,['Daily targets','data-a="sp" data-p="targets"']);
   const mh=unlinked?[]:missing(k).filter(c=>c.kind==='h'); // a meal not eaten has its Add button on Foods
   if(mh.length){
     const read=healthBtn(undefined,'Paste');

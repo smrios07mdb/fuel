@@ -247,7 +247,7 @@ function drawOther(){if(pressing)drawWaits=true;else if(!sheetOpen()){drawWaits=
 let drawWaits=false;
 /* puts into `mine` what changed from `was` to `theirs`. Rows and fields are changed in place, as the screen and an open
    editor hold on to them. Changed in both: a field keeps this window's. A row deleted in one and changed in the other stays */
-const WHOLE=new Set(['program','serving','usedCorrection','goalReached']); // no mix of two makes sense
+const WHOLE=new Set(['program','serving','usedCorrection','goalReached','trainPlan']); // no mix of two makes sense
 function same(a,b){
   if(a===b)return true;
   if(!a||!b||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b))return false;
@@ -316,6 +316,7 @@ function rollDay(){
   if(ui.week===monday(was))ui.week=monday(now);
   // a workout's page is looked up in the day Today shows, so it closes when that day moves on
   if(ui.card&&ui.card.id==='workout'&&!ui.bodyDay){ui.card=null;if(ui.tab==='today')window.scrollTo(0,0)}
+  if(followProgramDays())save(); // a new week can have a new number of training days
   queuePack(); // the pack's totals are for one day
   if(document.body.classList.contains('sheet')){ui.crossed=true;if(ui.redate)ui.redate(was)}
   if(ui.tab==='today'||ui.tab==='foods'&&ui.fv==='today')render(); // other screens redraw when opened: a redraw now could drop half-typed text
