@@ -45,8 +45,12 @@ public struct AppleShare: Encodable {
         }
         return AppleShare(
             made: now.milliseconds, timeZone: calendar.timeZone.identifier, scores: scores,
-            days: try BodyStore(folder: folder).days(from: from, through: through).filter { wanted.contains($0.k) },
-            daily: try BodyScores.rows(folder: folder, from: start, through: end, settings: rules, calendar: calendar)
+            days: try BodyStore(folder: folder).days(
+                from: from, through: through, calendar: calendar, now: now
+            ).filter { wanted.contains($0.k) },
+            daily: try BodyScores.rows(
+                folder: folder, from: start, through: end, settings: rules, now: now, calendar: calendar
+            )
                 .filter { wanted.contains($0.k) },
             lifting: log.sessions.filter { on($0.start) }.map { Lifting(start: $0.start, end: $0.end) },
             sets: log.sets.compactMap(\.at).filter(on).sorted(), age: log.age, rules: rules)

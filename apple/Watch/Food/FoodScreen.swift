@@ -33,8 +33,8 @@ struct FoodScreen: View {
                     // Plain values, not the store: it is the same object after a tap, so a view given it would
                     // not be drawn again.
                     let day = Day.name(.now)
-                    if let left = watch.left(on: day), let target = watch.targets(on: day) {
-                        LeftRing(left: left, target: target)
+                    if let target = watch.targets(on: day) {
+                        LeftRing(eaten: watch.eaten(on: day), target: target)
                     }
                     section("Saved", pack.saved, saved: true)
                     section("Recent", pack.recent, saved: false)
@@ -73,11 +73,12 @@ struct FoodScreen: View {
 /// The cell ring: kcal left, or over, with the protein left under it. The ring fills aqua as kcal are eaten.
 private struct LeftRing: View {
     @Environment(\.look) private var look
-    let left, target: Pack.Macros
+    let eaten, target: Pack.Macros
 
     var body: some View {
-        let kcal = Remaining(left.kcal), protein = Remaining(left.p)
-        CellRing(part: Remaining.eaten(left: left.kcal, target: target.kcal)) {
+        let kcal = Remaining(target: target.kcal, eaten: eaten.kcal)
+        let protein = Remaining(target: target.p, eaten: eaten.p)
+        CellRing(part: Remaining.eaten(left: target.kcal - eaten.kcal, target: target.kcal)) {
             number(kcal, "kcal", size: 27, colour: look.text)
             // Protein's number is lime on black. Lime cannot be read on white.
             number(protein, "g protein", size: 20, colour: look == .black ? .lime : .ink)

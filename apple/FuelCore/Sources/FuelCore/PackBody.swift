@@ -155,21 +155,23 @@ public struct PackBody: Codable, Equatable, Sendable {
         let back = max(settings.usual.days, settings.live.usual.days)
         let rows = try BodyScores.rows(
             folder: folder, from: BodyDays.add(-back, to: today, calendar), through: today,
-            settings: settings, calendar: calendar)
+            settings: settings, now: now, calendar: calendar)
         guard var body = make(Array(rows.suffix(settings.usual.days + 1)), settings: settings), let first = rows.first else {
             return PackBody(day: HealthDays.key(today, calendar))
         }
         if rows.last?.ready != nil {
             let log = try Files.read(folder.appending(path: FileStore.dataFile)).map(TrainingLog.init)
             body.live = LiveReady.usuals(
-                rows, try BodyStore(folder: folder).days(from: first.k, through: body.day),
+                rows, try BodyStore(folder: folder).days(
+                    from: first.k, through: body.day, calendar: calendar, now: now),
                 log ?? TrainingLog(),
                 settings: settings, calendar: calendar)
         } else if body.why == BodyScores.Why.noSleep.rawValue {
             // The night may only be still to come: the watch then says no sleep was missed.
             let dates = (-settings.usual.days...0).map { BodyDays.add($0, to: today, calendar) }
             let known = Dictionary(
-                try BodyStore(folder: folder).days(from: HealthDays.key(dates[0], calendar), through: body.day)
+                try BodyStore(folder: folder).days(
+                    from: HealthDays.key(dates[0], calendar), through: body.day, calendar: calendar, now: now)
                     .map { ($0.k, $0) }
             ) { first, _ in first }
             let records = dates.map { date in

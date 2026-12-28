@@ -93,7 +93,7 @@ private func trip(
         try await store.update(from: traveller, now: now, calendar: calendar(here))
         last = try BodyScores.rows(
             folder: folder, from: at(key(0), 0, here), through: at(key(day), 0, here), settings: settings,
-            calendar: calendar(here))
+            now: now, calendar: calendar(here))
         shown.append(last[last.count - 1])
     }
     return Trip(shown: shown, last: last, days: try store.days(from: key(0), through: key(zones.count - 1)))
@@ -130,11 +130,14 @@ private let moves = [
         #expect(rows.allSatisfy { $0.sleep! >= 98 && $0.ready != nil })
     }
 
-    @Test(arguments: moves) func aNightWithNoZoneIsReadByTheClockHere(_ zone: String, _ hours: Int) async throws {
-        let rows = try await trip(zone, back: 0, knowsZone: false).shown
-        #expect(rows[4].onTime == 100)
-        #expect(rows[5...9].allSatisfy { $0.onTime == 0 && $0.sleep == 80 })
-        #expect(rows[19].onTime! >= 90)
+    @Test(arguments: moves) func aNightWithNoZoneIsReadByTheZoneItsDayWasKeptIn(
+        _ zone: String, _ hours: Int
+    ) async throws {
+        let (without, with) = (try await trip(zone, knowsZone: false), try await Trips.shared.to(zone))
+        // As if Health had given it: On time rests after each move, and no score falls.
+        #expect(without.shown == with.shown && without.last == with.last)
+        // What is saved still has none.
+        #expect(without.days.allSatisfy { $0.night?.zone == nil })
     }
 
     @Test(arguments: moves) func nothingCountsTwiceOrIsLostAroundAMove(_ zone: String, _ hours: Int) async throws {

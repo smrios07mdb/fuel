@@ -34,13 +34,14 @@ public enum BodyWeek {
         guard let span = Span(rawValue: span) else { return .failed(span) }
         let settings = try ScoreSettings.bundled()
         let from = BodyScores.first(for: first(span, now, settings, calendar), settings, calendar)
-        let days = try BodyStore(folder: folder).days(
-            from: HealthDays.key(from, calendar), through: HealthDays.key(now, calendar))
+        let store = BodyStore(folder: folder)
+        let days = try store.days(
+            from: HealthDays.key(from, calendar), through: HealthDays.key(now, calendar), calendar: calendar, now: now)
         let data = try Files.read(folder.appending(path: FileStore.dataFile))
-        return reply(
-            days, try data.map(TrainingLog.init) ?? TrainingLog(),
-            try data.map { try HabitLog($0, groups: settings.habits.muscleGroups) } ?? HabitLog(), span: span,
-            now: now, settings: settings, calendar: calendar)
+        return try reply(
+            days, data.map(TrainingLog.init) ?? TrainingLog(),
+            data.map { try HabitLog($0, groups: settings.habits.muscleGroups) } ?? HabitLog(), span: span,
+            now: now, settings: settings, calendar: calendar, zones: store.zones(calendar, now: now))
     }
 
     /// The first day a score is needed for: the first one drawn, or the first one looked at for the habits.
@@ -57,10 +58,11 @@ public enum BodyWeek {
         }
     }
 
-    /// `days` should go back to `BodyScores.first(for:)` of the first day needed.
+    /// `days` should go back to `BodyScores.first(for:)` of the first day needed. With no `zones` he was always where
+    /// `calendar` is.
     static func reply(
         _ days: [BodyDays.Day], _ log: TrainingLog, _ habitLog: HabitLog, span: Span, now: Date,
-        settings: ScoreSettings, calendar: Calendar
+        settings: ScoreSettings, calendar: Calendar, zones: DayZones? = nil
     ) -> Reply {
         let rows = BodyScores.rows(
             days, log, from: first(span, now, settings, calendar), through: calendar.startOfDay(for: now),
@@ -72,7 +74,7 @@ public enum BodyWeek {
         let marks = span == .half ? weeks(drawn, settings) : drawn.map(mark)
         return Reply(
             ok: true, span: span.rawValue, marks: marks, title: title(marks, span, settings, calendar),
-            habits: BodyHabits.reply(rows, records, dates, habitLog, settings.habits, calendar))
+            habits: BodyHabits.reply(rows, records, dates, habitLog, settings.habits, calendar, zones: zones))
     }
 
     private static func mark(_ row: BodyScores.Row) -> Mark {

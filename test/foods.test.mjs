@@ -2,6 +2,7 @@
 // Shared helpers are in helpers.mjs. Run: node --test test/foods.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { openApp, fromPlus, logByPaste, text, openMealOf, editEntry, todayTotals, rounded, LINES, LINES_TOTAL, fill, setClock, phoneInbox, watchApp, arrive, meal, tapTime, eatDays, moveTo } from './helpers.mjs';
 
 test('pasted food is logged with the right totals and is still there after a reload', async () => {
@@ -892,4 +893,34 @@ test('Foods on a past day shows what was left against that day’s target', asyn
   assert.match(app.screen(), /150 of 190 g eaten/);
   app.run('ui.date = today(); render()');
   assert.match(app.screen(), /0 of 2,100 kcal eaten/);
+});
+
+// The watch and the widgets work out what is left themselves: apple/FuelCore reads this same file and must give each number.
+const LEFT_FIXTURE = new URL('../apple/FuelCore/Tests/FuelCoreTests/Fixtures/food-left.json', import.meta.url);
+test('what is left of kcal and protein on many made-up days, for the watch and the widgets to match', () => {
+  const app = openApp();
+  let seed = 1;
+  const rand = n => (seed = (seed * 48271) % 2147483647) % n;
+  const days = Array.from({ length: 400 }, (_, i) => {
+    // Targets and foods in halves and tenths, and every other day eaten to within a gram and a kcal of the target,
+    // where the order of rounding shows.
+    const target = { kcal: 1600 + rand(3600) / 2, p: 120 + rand(200) / 2 };
+    const near = i % 2 ? { kcal: target.kcal + (rand(21) - 10) / 10, p: target.p + (rand(21) - 10) / 10 } : null;
+    const shares = Array.from({ length: 1 + rand(5) }, () => ({ g: 20 + rand(400), kcal: 40 + rand(3000) / 10, p: rand(300) / 10 }));
+    const entries = near ? [near] : shares.map(f => ({ kcal: f.kcal * f.g / 100, p: f.p * f.g / 100 }));
+    app.run(`Object.assign(S.targets, { kcal: ${target.kcal}, p: ${target.p}, trainOn: false });
+      S.log[today()] = { entries: ${JSON.stringify(entries.map(e => ({ ...e, c: 0, f: 0, slot: 'Lunch' })))} }`);
+    const figs = app.run('foodFigs(today())');
+    const [kcal, p] = ['kcal', 'g protein'].map(unit => {
+      const [, amount, word] = figs.match(new RegExp(`<b>([\\d,]+)</b> ${unit} (left|over)<`));
+      return Number(amount.replaceAll(',', '')) * (word === 'over' ? -1 : 1);
+    });
+    assert.equal(/Protein target met/.test(app.run('leftLine(today())')), p <= 0);
+    const { kcal: ek, p: ep } = todayTotals(app);
+    return { target, eaten: { kcal: ek, p: ep }, left: { kcal, p } };
+  });
+  if (process.env.UPDATE_FIXTURES) writeFileSync(LEFT_FIXTURE, '[\n' + days.map(d => JSON.stringify(d)).join(',\n') + '\n]\n');
+  assert.deepEqual(days, JSON.parse(readFileSync(LEFT_FIXTURE, 'utf8')), 'run with UPDATE_FIXTURES=1 if the page changed what it shows on purpose');
+  const apart = days.filter(d => ['kcal', 'p'].some(k => Math.round(d.target[k] - d.eaten[k]) !== d.left[k]));
+  assert.ok(apart.length > 50, `the days tell the two orders of rounding apart: ${apart.length}`);
 });

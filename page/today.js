@@ -69,10 +69,10 @@ const BAND={'Go':'lime','Ease off':'sun','Rest':'coral'};
 const one=n=>(+n).toFixed(1);
 const commas=(n,places=0)=>(+n).toLocaleString('en-US',{minimumFractionDigits:places,maximumFractionDigits:places});
 const hmm=min=>Math.floor(min/60)+':'+z2(min%60);
-const clockOf=d=>d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}).replace(/\s/g,' ');
+const clockOf=(d,zone)=>clockIn(d,zone).replace(/\s/g,' ');
 const clockMin=min=>clockOf(new Date(2000,0,1,0,min));
-function span(from,to){ // 7:30 to 8:05 AM, 11:05 PM to 6:47 AM
-  const a=clockOf(new Date(from)),b=clockOf(new Date(to));
+function span(from,to,zone){ // 7:30 to 8:05 AM, 11:05 PM to 6:47 AM
+  const a=clockOf(new Date(from),zone),b=clockOf(new Date(to),zone);
   return (a.slice(-2)===b.slice(-2)?a.slice(0,-3):a)+' to '+b;
 }
 const pct=v=>v==null?'–':r0(v)+'<span>%</span>';
@@ -283,13 +283,13 @@ function myDay(k,b,workout){ // sleep and each workout in time order, then today
   const val=(n,unit)=>`<span class="val"><b>${n}</b> <span class="u">${unit}</span></span>`;
   const planned=k===today()&&workout&&!workout.done;
   let lifted=false;
-  if(b&&b.asleep!=null)rows.push(door('sleep','pinkt','Sleep',b.bed!=null&&b.wake!=null?span(b.bed,b.wake):'','','Sleep','data-id="sleep"'));
+  if(b&&b.asleep!=null)rows.push(door('sleep','pinkt','Sleep',b.bed!=null&&b.wake!=null?span(b.bed,b.wake,b.zone):'','','Sleep','data-id="sleep"'));
   // again: another app's record of a workout that has its row (BodyLoad.swift)
   for(const w of b?b.workouts.filter(w=>!w.again).sort((x,y)=>(x.start||Infinity)-(y.start||Infinity)):[]){
     const mine=ours(w),name=workoutName(k,w),icon=workoutIcon(w);
     if(mine&&planned&&name===workout.name)continue; // the planned row stands for it until it is done
     lifted=lifted||mine;
-    const timed=w.start&&w.end,sub=mine&&w.sets?[plural(w.sets,'set'),timed&&plural(Math.round((w.end-w.start)/6e4),'minute')].filter(Boolean).join(', '):timed?span(w.start,w.end):'';
+    const timed=w.start&&w.end,sub=mine&&w.sets?[plural(w.sets,'set'),timed&&plural(Math.round((w.end-w.start)/6e4),'minute')].filter(Boolean).join(', '):timed?span(w.start,w.end,w.zone):'';
     rows.push(door(icon,mine?'limeg':'pinkt',name,sub,val(w.load==null?'–':one(w.load),'Load'),name,`data-id="workout" data-w="${esc(workoutKey(b,w))}" data-name="${esc(name)}"`));
   }
   if(workout&&workout.done&&!lifted)rows.push(door('lift','limeg',workout.name,plural(workout.ticked,'set'),'',workout.name,`data-id="workout" data-w="done" data-name="${esc(workout.name)}"`)); // not in the readings yet
