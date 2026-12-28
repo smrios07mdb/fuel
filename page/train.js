@@ -226,9 +226,25 @@ const trLastSets=(unit,logs)=>[...Array(Math.max(...logs.map(x=>x.set))+1)].map(
 /* the day a set was done, null when nothing says so, and the day of a workout: of its first set, else today */
 const trDate=(o,x)=>{const t=(o.times||{})[trKey(x.cycle,x.day)];return x.date||(t&&t.start?ymd(new Date(t.start)):null)};
 const trWorkoutDate=(b,c,d)=>setsOn(b,c,d).filter(x=>x.done&&x.date&&x.cycle===c&&x.day===d).map(x=>x.date).sort()[0]||today();
-/* the newest session of the exercise in the other blocks, up to the day of this workout, so an old block on screen does
-   not show a later one. As in trLast, a cycle that holds the loads counts only when no other has a log. from: the block
-   whose rules go with slot */
+/* the reps a slot plans, as [low, high], null when it names no number */
+function trRange(slot){
+  const set=(slot.setReps||[]).flatMap(x=>trSpan(x)||[]);
+  const n=set.length?set:[slot.repsLow,slot.repsHigh,...trSpan(slot.reps)||[]].filter(x=>x!=null);
+  return n.length?[Math.min(...n),Math.max(...n)]:null;
+}
+/* the reps a session of another block was done for: its day's plan. Where that program no longer has the slot, the reps logged */
+function trDoneRange(o,q,logs,home){
+  const{b,slot}=trSession(o,q,logs,home);
+  if(b===o)return trRange(slot);
+  const n=logs.map(x=>x.reps).filter(x=>x!=null);
+  return n.length?[Math.min(...n),Math.max(...n)]:null;
+}
+/* one weight serves two rep ranges when their middles are no further apart than this */
+const SIMILAR_REPS=2;
+const trSimilar=(x,y)=>!!x&&!!y&&Math.abs(x[0]+x[1]-y[0]-y[1])<=2*SIMILAR_REPS;
+/* the session of the exercise in the other blocks to start from, up to the day of this workout, so an old block on screen
+   does not show a later one: the newest with a weight in a similar rep range, else the newest. As in trLast, a cycle
+   that holds the loads comes after every other, here within each of the two. from: the block whose rules go with slot */
 function trLastBlock(b,c,d,q){
   const on=trWorkoutDate(b,c,d),all=[];
   for(const o of Object.values(blocks())){
@@ -240,10 +256,13 @@ function trLastBlock(b,c,d,q){
       if(date&&date<=on){const{cycle,day,slot}=logs[0];all.push({o,logs,date,cycle,day,slot,hold:trHolds(o,cycle,day)})}
     }
   }
-  const normal=all.filter(x=>!x.hold),sorted=normal.length?normal:all;
-  const best=sorted.sort((x,y)=>x.date<y.date?1:x.date>y.date?-1:y.cycle-x.cycle||y.day-x.day||x.slot-y.slot)[0];
+  all.sort((x,y)=>x.date<y.date?1:x.date>y.date?-1:y.cycle-x.cycle||y.day-x.day||x.slot-y.slot);
+  const normal=all.filter(x=>!x.hold),range=trRange(q.slot),fits=x=>trSimilar(range,trDoneRange(x.o,q,x.logs,b));
+  const lifted=x=>x.logs.some(y=>y.weight!=null)&&fits(x),similar=normal.find(lifted)||all.find(lifted);
+  const best=similar||normal[0]||all[0];
   if(!best)return null;
-  const{o,logs,date,cycle,day}=best,before=normal.find(x=>x.o===o&&x.day===day&&x.cycle<cycle),{b:from,slot,need}=trSession(o,q,logs,b);
+  const{o,logs,date,cycle,day}=best,{b:from,slot,need}=trSession(o,q,logs,b);
+  const before=!best.hold&&normal.find(x=>x.o===o&&x.day===day&&x.cycle<cycle&&(!similar||fits(x))); // two misses count in one rep range
   const short=!!before&&[logs,before.logs].every(a=>trShort(trSession(o,q,a,b)));
   return {label:`${o.program.name}, cycle ${cycle+1} (${niceDate(date)})`,sets:trLastSets(b.program.unit,logs),slot,need,short,from};
 }
