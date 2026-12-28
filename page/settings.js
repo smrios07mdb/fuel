@@ -198,10 +198,10 @@ function okProgram(p){
     &&(p.mark==null||isText(p.mark)||isNum(p.mark))&&(p.unit==='lb'||p.unit==='kg')
     &&keyed(p.exercises,exercise)
     &&keyed(p.rules,r=>isObj(r)&&RULE_KINDS.includes(r.kind)&&isText(r.text))
-    &&keyed(p.plans,days=>some(days,d=>isObj(d)&&isText(d.name)&&opt(d.tag,isStr)&&opt(d.short,isStr)&&opt(d.minutes,isPos)&&some(d.slots,slot)))
+    &&keyed(p.plans,days=>some(days,d=>isObj(d)&&isText(d.name)&&opt(d.tag,isStr)&&opt(d.short,isStr)&&opt(d.minutes,isPos)&&opt(d.keptHold,isBool)&&some(d.slots,slot)))
     &&some(p.cycles,c=>isObj(c)&&isStr(c.plan)&&hasKey(p.plans,c.plan)&&opt(c.name,isStr)&&opt(c.note,isStr)&&opt(c.phase,isStr)&&opt(c.hold,isBool))
     // a double rule works from the rep range, so it needs both ends wherever loads can go up
-    &&p.cycles.every(c=>c.hold||p.plans[c.plan].every(d=>d.slots.every(s=>p.rules[s.rule].kind!=='double'||s.repsLow&&s.repsHigh)))
+    &&p.cycles.every(c=>p.plans[c.plan].every(d=>(d.keptHold??c.hold)||d.slots.every(s=>p.rules[s.rule].kind!=='double'||s.repsLow&&s.repsHigh)))
     &&opt(p.warmup,w=>isObj(w)&&opt(w.general,a=>list(a,g=>isObj(g)&&isText(g.text)&&opt(g.amount,isStr)&&opt(g.optional,isBool)))&&opt(w.ramp,ramp)
       &&opt(w.roundTo,isPos)&&opt(w.rest,r=>isObj(r)&&opt(r.between,isPos)&&opt(r.last,isPos)))
     &&opt(p.history,h=>keyed(h,past,known))&&opt(p.volume,volume)
@@ -250,23 +250,24 @@ function keepDays(b,p){
     const keep=days.map((_,d)=>trDone(b,c,d)||ticked[d].length>0&&Date.now()-trLastTick(b,c,d,ticked[d])>SAME_WORKOUT);
     const started=days.map((_,d)=>keep[d]||ticked[d].length>0);
     if(!started.includes(true))return;
-    /* a started day is the new program's day of the same name, else the one at its place. So a new order of the days
-       does not offer a day twice and leave another out. The other places take the days left, in the new order */
+    /* a started day is the new program's day of the same name, else the renamed one at its place: never one with the name
+       of another old day, which is still to do. So no day is offered twice or left out. The other places take the days
+       left, in the new order */
     const mine=[],used=new Set(),claim=(d,i)=>{if(started[d]&&mine[d]===undefined&&now[i]&&!used.has(i)){mine[d]=i;used.add(i)}};
     days.forEach((x,d)=>{if(now[d]&&now[d].name===x.name)claim(d,d)});
     days.forEach((x,d)=>now.forEach((y,i)=>{if(y.name===x.name)claim(d,i)}));
-    days.forEach((_,d)=>claim(d,d));
+    days.forEach((_,d)=>{if(now[d]&&!days.some(x=>x.name===now[d].name))claim(d,d)});
     const asDone=d=>{
-      const day=JSON.parse(JSON.stringify(days[d]));
+      const day=JSON.parse(JSON.stringify(days[d])),held=!!(days[d].keptHold??was.hold);
+      if(held===!!cycle.hold)delete day.keptHold;else day.keptHold=held;
       day.slots.forEach((x,s)=>{carry(x.exercise);carry(b.swaps[trKey(c,d,s)]);x.rule=rule(x.rule);
         if(x.step&&old.unit!==p.unit)x.step=inUnit(p.unit,toKg(old.unit,x.step))});
       return day;
     };
     const left=now.filter((_,i)=>!used.has(i)),mixed=[],last=started.lastIndexOf(true);
-    let kept=0;
     for(let d=0;d<=last||left.length;d++){
       // a day is known by its place, so with too few days left, an old one holds a place before a started day
-      if(keep[d]){mixed.push(asDone(d));kept++}
+      if(keep[d])mixed.push(asDone(d));
       else if(mine[d]!==undefined)mixed.push(now[mine[d]]);
       else mixed.push(left.shift()||asDone(d));
     }
@@ -275,8 +276,6 @@ function keepDays(b,p){
       for(let n=2;hasKey(out.plans,name);n++)name=other('kept:'+(c+1),n);
       out.plans[name]=mixed;cycle.plan=name;
     }
-    // a lighter cycle stays one. One with days left to do may become lighter
-    if(was.hold||kept<mixed.length&&cycle.hold)cycle.hold=true;else delete cycle.hold;
   });
   return out;
 }
@@ -397,7 +396,7 @@ const eachOf=f=>a=>a.map(f), valuesOf=f=>o=>Object.fromEntries(Object.entries(o)
 const programFields=fieldsOf('format version block name mark unit exercises rules plans cycles warmup minuteCap history volume guide',{
   exercises:valuesOf(fieldsOf('name muscles equipment rank rankNote standsFor inProgram swap rest volume cue')),
   rules:valuesOf(fieldsOf('kind text')),
-  plans:valuesOf(eachOf(fieldsOf('name tag short minutes slots',{slots:eachOf(fieldsOf(
+  plans:valuesOf(eachOf(fieldsOf('name tag short minutes slots keptHold',{slots:eachOf(fieldsOf(
     'exercise sets reps rule repsLow repsHigh setReps effort rest step warmups superset technique note restText flag minutes',
     {warmups:fieldsOf('min usual max')}))}))),
   cycles:eachOf(fieldsOf('plan name note phase hold')),
