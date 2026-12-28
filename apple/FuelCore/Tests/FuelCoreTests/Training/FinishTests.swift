@@ -290,7 +290,7 @@ private func opened(_ store: WorkoutStore) throws -> WorkoutStore {
         (health.heldUp, health.failBefore) = (true, fails)
         let first = Task { @MainActor in try await store.save(to: health, now: noon + 600, timeZone: utc) }
         while health.writes == 0 { await Task.yield() }
-        // Skip Health, tapped while the first save still waits on Health.
+        // Save without, tapped while the first save still waits on Health.
         var called = false
         let second = Task { @MainActor in
             called = true

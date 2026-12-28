@@ -385,7 +385,7 @@ test('Connect Apple Health brings weight and yesterday’s burn in without pasti
   await expect.poll(() => phone.asked).toEqual(['2029-12-16']);
   await healthRead(page, DAYS, WORKOUTS);
   // The first read shows what it did to the last 7 days.
-  await expect(sheet(page)).toContainText('Apple Health changed the burn of 1 of the last 7 days.');
+  await expect(sheet(page)).toContainText('Apple Health changed the burn from your watch on 1 of the last 7 days.');
   await expect(sheet(page).locator('tbody tr').last()).toHaveText('Jan 14—2,502');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/health-first.png' });

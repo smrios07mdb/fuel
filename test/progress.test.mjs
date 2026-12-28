@@ -650,6 +650,19 @@ test('the ATP line is the last four weeks of the 6-month view against the four b
   assert.equal(app.run('ui.span'), null);
 });
 
+// a correction was learned before, and the watch now has only two days that count
+test('with too few watch days a correction already found is not used for now, and no line says not corrected yet', () => {
+  const app = burnApp({ watch: [1, 2], eaten: 9 });
+  app.run('S.usedCorrection={day:today(),factor:0.9};save()');
+  const energy = app.energy(), copied = app.run('weekText(monday(today()))');
+  assert.equal(app.burn(), 3000);
+  assert.match(energy, /From your watch, only 2 days\. The correction is not used for now\./);
+  assert.match(energy, /class="chip sun">Correction not used</);
+  assert.match(energy, /Watch correction<\/span><span[^>]*>not used for now</);
+  assert.match(copied, /\(from your watch, correction not used for now\)\n/);
+  assert.doesNotMatch(energy, /Not corrected yet|not corrected yet/);
+});
+
 test('Energy says why a rejected food and weight burn is not used', () => {
   // no watch for two weeks, older complete days with a burn, and a steep swing
   const swung = watch => {
@@ -661,7 +674,7 @@ test('Energy says why a rejected food and weight burn is not used', () => {
     const app = swung(watch), energy = app.energy();
     assert.match(energy, new RegExp(`The weight change looks too fast to be real, or some food is missing\\. So your daily burn comes from your ${from} for now\\.`));
     assert.doesNotMatch(energy, /complete days with Health data|enough complete days/);
-    assert.match(energy, /Watch correction<\/span><span[^>]*>not used</);
+    assert.match(energy, /Watch correction<\/span><span[^>]*>not used for now</);
   }
   const app = swung([]);
   app.run('S.profile.age=0');

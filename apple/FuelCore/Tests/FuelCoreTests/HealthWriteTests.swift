@@ -151,6 +151,21 @@ private func run(
     #expect(await health.records["meal1"]?.record.at == Double(morning.milliseconds))
 }
 
+@Test func aCopiedMealWaitsForItsTimeAndIsSavedOnce() async {
+    let (folder, health) = (folder(), FakeHealth())
+    var copy = meal()
+    copy.waits = true
+    let time = Date(timeIntervalSince1970: copy.at / 1000)
+    #expect(await run([copy], in: folder, health, now: time.addingTimeInterval(-36_000)).ok)
+    #expect(await health.calls.isEmpty)
+    for later in [60.0, 7_200] { _ = await run([copy], in: folder, health, now: time.addingTimeInterval(later)) }
+    #expect(await health.calls == ["save meal1"])
+    #expect(await health.records["meal1"]?.record.at == copy.at)
+    // Its time is ahead again, such as after travel: what Health has stays.
+    _ = await run([copy], in: folder, health, now: time.addingTimeInterval(-3_600))
+    #expect(await health.calls == ["save meal1"])
+}
+
 @Test func recordsFromBeforeTheFirstDayAreNeitherWrittenNorRemoved() async {
     let (folder, health) = (folder(), FakeHealth())
     _ = await run([meal()], in: folder, health)

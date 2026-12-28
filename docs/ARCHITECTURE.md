@@ -129,7 +129,7 @@ The website can be open in two windows. Each has its own copy of the data, and b
 ## Outside
 
 - The only internet service the code calls is the USDA food search (`usdaSearch`). It sends the search words and the USDA key.
-- Apple Health: the iPhone reads it and writes food, typed weights and workouts. The watch reads it and writes its workouts. On open the page sends the iPhone app every record since Health was connected. After a save it sends the last 30 days and names what was deleted in them, so an edit or delete of an older day reaches Health at the next open or read (`writeHealth`, `HealthWrite.swift`).
+- Apple Health: the iPhone reads it and writes food, typed weights and workouts. The watch reads it and writes its workouts. On open the page sends the iPhone app every record since Health was connected. After a save it sends the last 30 days and names what was deleted in them, so an edit or delete of an older day reaches Health at the next open or read (`writeHealth`, `HealthWrite.swift`). A food copied from another day is first saved once its meal's time has come, at the next send after it.
 - Also leaving or arriving: iOS uploads the iCloud copy, and the web page downloads its own files.
 
 ## Publish, install, go back

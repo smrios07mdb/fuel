@@ -330,7 +330,8 @@ const day=k=>S.log[k]||(S.log[k]={entries:[],complete:false});
 const entries=k=>(S.log[k]&&S.log[k].entries)||[];
 const sum=es=>es.reduce((t,x)=>({kcal:t.kcal+x.kcal,p:t.p+x.p,c:t.c+x.c,f:t.f+x.f}),{kcal:0,p:0,c:0,f:0});
 const mkEntry=(f,g,slot,group)=>({id:uid(),slot,foodId:f.id,name:f.name,g,kcal:f.kcal*g/100,p:f.p*g/100,c:f.c*g/100,f:f.f*g/100,group:group||'',at:Date.now()}); // at: when it was logged, for the Body tab's last meal
-const cloneEntry=(e,slot)=>{const c={id:uid(),slot:slot||e.slot,foodId:e.foodId,name:e.name,g:e.g,kcal:e.kcal,p:e.p,c:e.c,f:e.f,group:e.group||'',at:Date.now()};if(e.amt)c.amt=e.amt;return c};
+/* copied: from another day, so `at` is when it was copied, not when it was eaten */
+const cloneEntry=(e,slot)=>{const c={id:uid(),slot:slot||e.slot,foodId:e.foodId,name:e.name,g:e.g,kcal:e.kcal,p:e.p,c:e.c,f:e.f,group:e.group||'',at:Date.now(),copied:true};if(e.amt)c.amt=e.amt;return c};
 const lastEntry=fid=>{const ks=Object.keys(S.log).sort().reverse();for(const k of ks){const es=entries(k);for(let i=es.length-1;i>=0;i--)if(es[i].foodId===fid)return es[i]}return null};
 const fromLast=(f,g,slot)=>{const l=f.src==='est'?lastEntry(f.id):null,e=mkEntry(f,g,slot);if(l&&l.g>0){const k=g/l.g;Object.assign(e,{kcal:l.kcal*k,p:l.p*k,c:l.c*k,f:l.f*k});if(l.amt&&Math.abs(g-l.g)<0.5)e.amt=l.amt}return e};
 const dayKcal=k=>sum(entries(k)).kcal;
@@ -483,7 +484,7 @@ function tdee(){
   const way=used.length>=MIN_BURN_DAYS?'watch':foodFits?'food':used.length?'few':formula?'formula':'';
   const leftOut=way!=='watch'&&!foodFits&&fed.length>=MIN_COMPLETE&&kgPerDay!==null; // the days are there, and the result is not used
   const best={watch:health*(calibrated?factor:1),food:byFood,few:health,formula,'':0}[way];
-  const source={watch:calibrated?'from your watch, corrected':'from your watch, not corrected yet',food:'from food and weight',few:'from your watch, not corrected yet',formula:'from height, age and weight','':''}[way];
+  const source={watch:calibrated?'from your watch, corrected':'from your watch, not corrected yet',food:'from food and weight',few:calibrated?'from your watch, correction not used for now':'from your watch, not corrected yet',formula:'from height, age and weight','':''}[way];
   return {way,leftOut,health,healthDays:used.length,over,health7,fed:fed.length,ate:eaten(fed),complete:complete.length,weighIns,wSpan:span,kgPerDay,intake,factor,calibrated,formula,best,source};
 }
 function usage(slot){ // foods logged before: most frequent in this slot over 30 days first, then most recent
@@ -511,8 +512,9 @@ function usualName(slot){
   const top=[...cnt].sort((a,b)=>b[1]-a[1])[0];
   return top&&top[1]>1?top[0]:'';
 }
-/* a snack filed under day k that was logged before 4 AM that day: it belongs to the night, not to the afternoon */
-const nightSnack=(k,e)=>{if(e.slot!=='Snacks'||!e.at)return false;const d=new Date(e.at);return ymd(d)===k&&d.getHours()<NIGHT_ENDS};
+/* a snack filed under day k that was logged before 4 AM that day: it belongs to the night, not to the afternoon.
+   A copied one does not: the night is only when it was copied */
+const nightSnack=(k,e)=>{if(e.slot!=='Snacks'||!e.at||e.copied)return false;const d=new Date(e.at);return ymd(d)===k&&d.getHours()<NIGHT_ENDS};
 /* the next meal to eat on day k: the first one not eaten or skipped from now on, else the first such one. null with none.
    A snack of the night leaves Snacks still to eat */
 function nextMeal(k){
@@ -692,14 +694,14 @@ async function healthArrived(reply){
   redraw(changed||first||noWatch(y)!==knew);
 }
 /* what the first read did to the last 7 days, shown once as a sheet and kept on Settings, Apple Health */
-const firstSays=f=>{const n=f.week.filter(x=>x.before!==x.after).length;return n?`Apple Health changed the burn of ${n} of the last 7 days.`:'The burn of the last 7 days is the same as before.'};
+const firstSays=f=>{const n=f.week.filter(x=>x.before!==x.after).length;return n?`Apple Health changed the burn from your watch on ${n} of the last 7 days.`:'The burn from your watch for the last 7 days is the same as before.'};
 function firstTable(f){
   const cell=n=>`<td>${n?fmt(n):'—'}</td>`;
   return `<table class="counts"><thead><tr><td></td><th scope="col">Before, kcal</th><th scope="col">After, kcal</th></tr></thead><tbody>${f.week.map(x=>`<tr><th scope="row">${shortDate(x.k)}</th>${cell(x.before)}${cell(x.after)}</tr>`).join('')}</tbody></table>`
     +(f.kept?`<p class="note">${plural(f.kept,'day')} had no total in Apple Health and ${f.kept===1?'keeps its':'keep their'} old number.</p>`:'')
     +(f.copy?'<p class="note">The data from before is saved. It is on Backup, under Restore a snapshot.</p>':'');
 }
-function showFirst(f){sheet('Burn, before and after',`<div class="stack"><p class="ans">${firstSays(f)}</p>${firstTable(f)}<button class="btn pri full" data-a="close">Done</button></div>`,'Apple Health')}
+function showFirst(f){sheet('Burn from your watch, before and after',`<div class="stack"><p class="ans">${firstSays(f)}</p>${firstTable(f)}<button class="btn pri full" data-a="close">Done</button></div>`,'Apple Health')}
 /* The app also reads the body readings by itself while mTOR is closed (apple/Phone/Health/BodyReads.swift), so the last
    read is the later one of the page's and the app's. fuelHealth.last gives {at, reached, updating, nothing}: reached is the day that a
    read of older days has gone back to, and updating is true while an update of the app has the readings read again. With nothing too, Health gave none, and no read is under way. On a locked phone it gives nothing, and what the page knows stands */
@@ -834,7 +836,8 @@ function doneWorkouts(from){
 function healthRecords(from){
   const out=[],grams=n=>Math.max(0,n); // Health takes no number below zero
   for(const k of Object.keys(S.log))if(k>=from)for(const e of entries(k))
-    out.push({id:e.id,kind:'food',day:k,slot:e.slot,at:eatenAt(k,e),name:e.name,kcal:grams(e.kcal),p:grams(e.p),c:grams(e.c),f:grams(e.f)});
+    out.push({id:e.id,kind:'food',day:k,slot:e.slot,at:eatenAt(k,e),name:e.name,kcal:grams(e.kcal),p:grams(e.p),c:grams(e.c),f:grams(e.f),
+      ...(e.copied?{waits:true}:{})}); // a copy is not eaten yet: the app first saves it once its meal's time has come
   for(const k of Object.keys(S.weightTyped))if(k>=from&&S.weights[k]!=null){
     const at=((S.weighed||{})[k]||{}).at; // when it was weighed, unless it was typed for another day
     out.push({id:'weight.'+k,kind:'weight',day:k,at:at&&ymd(new Date(at))===k?at:atHour(k,12),kg:S.weights[k]});
