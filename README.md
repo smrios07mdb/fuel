@@ -156,12 +156,22 @@ The one file holds your food, weight and training, including your programs. Keep
 
 To restore it, or to move to another phone, open Backup and tap **Import backup**. mTOR shows the counts before and after, and asks before it replaces anything.
 
+### New iPhone or new watch
+
+1. If you still have the old iPhone, open mTOR on it and on the watch. Wait until Settings on the watch shows none waiting, then tap **Back up now**.
+2. Set up the new iPhone with the same Apple Account and install mTOR from TestFlight. If the watch is still paired to a lost phone, Apple has you erase it.
+3. Before you log anything, open Settings, Backup, **Import backup**, and pick the newest file in iCloud Drive, mTOR. Do this also if some data is already there, but only if the file is newer.
+4. Connect Apple Health again, then open mTOR on the watch.
+5. Check the last day and add what is missing. If a meal is then in Apple Health twice, delete the old one there.
+
 ### The daily copy in iCloud Drive
 
-The iPhone app also makes this file by itself, at the first save of each day. It is in Files, under iCloud Drive, in the mTOR folder, as `fuel-backup-<date>.json`.
+The iPhone app also makes this file by itself, at the first save of each day. It brings that day's file up to date when you leave the app. It is in Files, under iCloud Drive, in the mTOR folder, as `fuel-backup-<date>.json`.
 
 - It keeps the newest 14 copies, and one from each of the last 6 months with a copy. Other files in the folder are left alone.
 - When a new copy has fewer logged days than the one before, nothing is removed and Backup says so.
+- An empty or new install does not replace a day's copy that holds more, and Backup says so. Nor does your own app after it lost much, such as after Erase all data.
+- mTOR makes a day's file only once iCloud has said which copies it has. Until then it tries again later.
 - Backup shows the newest copy that finished uploading. The backup reminder stops while that copy is under 2 days old.
 
 The web app makes no such copy.

@@ -86,7 +86,8 @@ public final class WatchStore {
         var next = stored
         for index in next.indices where added.contains(next[index].entry.id) { next[index].confirmed = true }
         next.removeAll { $0.confirmed && $0.entry.at < time - Self.keepConfirmed }
-        // The phone had these and lost them with a restore, so they wait again. Without the field it was an erase.
+        // The phone had these and lost them with a restore, so they wait again. What was erased on purpose is before
+        // `from`. An older phone app sends the field only after a restore.
         if let from = pack?.sendAgainFrom {
             for index in next.indices where next[index].entry.at >= from && !added.contains(next[index].entry.id) {
                 next[index].confirmed = false
