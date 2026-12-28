@@ -151,8 +151,10 @@ function weekDishes(){
     const k=addDays(monday(t),i),aim=r0(targetsOn(k).kcal),v=k>t?0:r0(dayKcal(k));
     return {k,aim,v,ahead:k>t,full:aim>0&&v>=aim*FULL_DAY};
   });
-  const counted=days.filter(d=>d.k<t||d.k===t&&d.full),full=counted.filter(d=>d.full).length;
-  const title=counted.length?`Enough food on ${full} of ${plural(counted.length,'day')}`:'No day with enough food yet';
+  // counted from the first day with food: there is nothing to judge a day before it by
+  const from=Object.keys(S.log).filter(k=>k<=t&&entries(k).length).sort()[0];
+  const counted=days.filter(d=>from&&d.k>=from&&(d.k<t||d.k===t&&d.full)),full=counted.filter(d=>d.full).length;
+  const title=counted.length?`Enough food on ${full} of ${plural(counted.length,'day')}`:from?'No day with enough food yet':'No food logged yet';
   const said=days.map(d=>`${weekday(d.k)} ${d.ahead?'to come':`${fmt(d.v)} of ${fmt(d.aim)} kcal`}`).join(', ');
   const dish=d=>{const part=d.full?100:d.aim?r0(clamp(d.v/d.aim*100,0,100)):0;
     return `<span><span class="dish${d.ahead?' no':''}">${part?`<i style="height:${part}%"></i>`:''}</span>${weekday(d.k)}</span>`};

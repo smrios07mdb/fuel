@@ -297,8 +297,8 @@ const COUNTS=[
   ['Food days',s=>Object.values(s.log).filter(d=>d&&d.entries&&d.entries.length).length], // this phone's data was never checked
   ['Food entries',s=>Object.values(s.log).reduce((n,d)=>n+(d&&d.entries?d.entries.length:0),0)],
   ['Weigh-ins',s=>Object.keys(s.weights).length],
-  ['Foods',s=>s.foods.length],
-  ['Saved meals',s=>s.meals.length],
+  ['Foods',s=>s.foods.length,false,'starter food'],
+  ['Saved meals',s=>s.meals.length,false,'starter meal'],
   ['Health days',s=>Object.keys(s.health).length],
   ['Body days',s=>Object.values(s.body).filter(b=>b&&(b.fat!=null||b.lean!=null)).length],
   // shown only when one side has any
@@ -319,7 +319,8 @@ function healthAfter(o){
 function askReplace(o){
   if(unopened)return; // Import, Restore and Erase all come through here: data that did not open is never replaced
   if(!o.erase&&S.training&&!o.next.training)o.next.training=S.training; // a backup from before training leaves it in place
-  const table=()=>countsTable(['On this phone','After'],COUNTS.filter(([,n,rare])=>!rare||n(S)||n(o.next)).map(([l,n])=>[l,n(S),n(o.next)]));
+  // after an erase the foods and meals left are not one's own but those every phone starts with, so they are named
+  const table=()=>countsTable(['On this phone','After'],COUNTS.filter(([,n,rare])=>!rare||n(S)||n(o.next)).map(([l,n,,starter])=>[l,n(S),o.erase&&starter?plural(n(o.next),starter):n(o.next)]));
   sheet(o.title,`<div class="stack">${o.body||table()+(o.note?`<p class="note">${o.note}</p>`:'')+healthAfter(o)}<div class="stack" id="repfoot"></div></div>`,o.micro);
   const r=rep={...o,copy:hasOwn()?'taking':'none',rec:null,backed:false,busy:false};
   drawReplace();
@@ -670,7 +671,7 @@ function blockCounts(b){
   return [new Set(all.map(x=>trKey(x.cycle,x.day)).concat(Object.keys(b.times))).size,
     new Set(all.map(x=>trKey(x.cycle,x.day,x.slot,x.exercise))).size,all.length,all.filter(x=>!x.date).length,(b.unfit||[]).length];
 }
-const countsTable=(heads,rows)=>`<table class="counts"><thead><tr><td></td>${heads.map(h=>`<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows.map(([l,...v])=>`<tr><th scope="row">${l}</th>${v.map(n=>`<td>${fmt(n)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+const countsTable=(heads,rows)=>`<table class="counts"><thead><tr><td></td>${heads.map(h=>`<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows.map(([l,...v])=>`<tr><th scope="row">${l}</th>${v.map(n=>`<td>${typeof n==='number'?fmt(n):n}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 /* an exact copy of each file brought in, as its own bytes, in a store of its own: no snapshot clean-up reaches it */
 const filesDb=(mode,fn)=>idb(mode,fn,'fuel-files','files');
 const fileList=async()=>((await filesDb('readonly',st=>st.getAll()))||[]).sort((a,b)=>a.t-b.t||a.name.localeCompare(b.name));
@@ -951,10 +952,10 @@ function atGoalHTML(){
 }
 /* first lines that depend on a field on the same screen: [text, button, second button] */
 const SP_LEAD={
-  targets:()=>[targetLine(),
+  targets:()=>[(startingTargets()?STARTING+' ':'')+targetLine(),
     S.targets.goalKg?['See goal date','data-a="go" data-t="progress" data-v="weight" data-at="goal"']:['Set goal weight','data-a="focus" data-id="gw"']],
-  profile:()=>{const f=formulaTdee();return f?[`These details estimate a burn of ${fmt(f)} kcal a day (${shortDate(today())}).`,['See your burn','data-a="go" data-t="progress" data-v="food" data-at="energy"']]
-    :['Add a weight to get a burn estimate from these details.',['Log weight','data-a="weigh"']]},
+  profile:()=>{const f=formulaTdee(),first=startingProfile()?STARTING+' ':'';return f?[first+`These details estimate a burn of ${fmt(f)} kcal a day (${shortDate(today())}).`,['See your burn','data-a="go" data-t="progress" data-v="food" data-at="energy"']]
+    :[first+'Add a weight to get a burn estimate from these details.',['Log weight','data-a="weigh"']]},
   usda:()=>S.settings.usdaKey?['Search uses your own USDA key.',['Search USDA','data-a="usdaLib"']]
     :['Search uses a shared demo key with a low hourly limit.',['Add your key','data-a="focus" data-id="ukey"'],['Search USDA','data-a="usdaLib"']]
 };
