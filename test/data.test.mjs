@@ -3098,3 +3098,45 @@ test('the iPhone app saves the data as it is, with no counts, and never looks fo
   assert.deepEqual(logged(app), ['one']);
   assert.equal(files.getItem('fuel.v1'), other);
 });
+
+// The meals the plus sheet and Foods offer, at a time of a made-up day.
+const offeredAt = async (app, time) => {
+  setClock(app, `2030-01-16T${time}:00`);
+  app.run('ui.date = ui.now = today()');
+  await app.tap('tab', { t: 'foods' });
+  const filled = (app.screen().match(/class="btn pri[^"]*"[^>]*>/g) || []).map(b => (b.match(/data-slot="(\w+)"/) || [])[1]);
+  await app.tap('navAdd');
+  return { plus: app.sheet().match(/Food for (\w+)/)[1], filled, next: app.run('nextMeal(today())') };
+};
+// The stew is made up.
+const logStew = (app, time, slot) => {
+  setClock(app, `2030-01-16T${time}:00`);
+  app.run(`if (!food('stew')) S.foods.push({ id: 'stew', name: 'Test stew', kcal: 100, p: 10, c: 5, f: 2, src: 'manual' });
+    day(today()).entries.push(mkEntry(food('stew'), 100, '${slot}')); save()`);
+};
+
+test('a snack after midnight leaves the afternoon snack where it was', async () => {
+  const app = openApp();
+  logStew(app, '00:20', 'Snacks');
+  assert.deepEqual(await offeredAt(app, '00:30'), { plus: 'snacks', filled: ['Breakfast'], next: 'Breakfast' });
+  assert.deepEqual(await offeredAt(app, '07:30'), { plus: 'breakfast', filled: ['Breakfast'], next: 'Breakfast' });
+  logStew(app, '08:00', 'Breakfast');
+  logStew(app, '12:30', 'Lunch');
+  // the Snacks row holds the night's food, so it has no Add button: Dinner does not take it over
+  assert.deepEqual(await offeredAt(app, '15:30'), { plus: 'snacks', filled: [], next: 'Snacks' });
+  assert.deepEqual(await offeredAt(app, '18:00'), { plus: 'dinner', filled: ['Dinner'], next: 'Dinner' });
+  logStew(app, '15:40', 'Snacks');
+  assert.deepEqual(await offeredAt(app, '15:45'), { plus: 'dinner', filled: ['Dinner'], next: 'Dinner' }, 'the afternoon snack counts');
+});
+
+test('only a snack logged before 4 AM on its own day is one of the night', () => {
+  const app = openApp();
+  const night = (slot, at, k = '2030-01-16') => app.run(`nightSnack('${k}', { slot: '${slot}', at: ${at && new Date(at).getTime()} })`);
+  assert.equal(night('Snacks', '2030-01-16T00:00:00'), true);
+  assert.equal(night('Snacks', '2030-01-16T03:59:00'), true);
+  assert.equal(night('Snacks', '2030-01-16T04:00:00'), false);
+  assert.equal(night('Snacks', '2030-01-16T23:30:00'), false);
+  assert.equal(night('Snacks', '2030-01-16T00:20:00', '2030-01-15'), false, 'logged to the day before');
+  assert.equal(night('Snacks', null), false, 'no time');
+  for (const slot of ['Breakfast', 'Lunch', 'Dinner']) assert.equal(night(slot, '2030-01-16T00:20:00'), false, slot);
+});

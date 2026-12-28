@@ -500,9 +500,12 @@ function usualName(slot){
   const top=[...cnt].sort((a,b)=>b[1]-a[1])[0];
   return top&&top[1]>1?top[0]:'';
 }
-/* the next meal to eat on day k: the first one not eaten or skipped from now on, else the first such one. null with none */
+/* a snack filed under day k that was logged before 4 AM that day: it belongs to the night, not to the afternoon */
+const nightSnack=(k,e)=>{if(e.slot!=='Snacks'||!e.at)return false;const d=new Date(e.at);return ymd(d)===k&&d.getHours()<NIGHT_ENDS};
+/* the next meal to eat on day k: the first one not eaten or skipped from now on, else the first such one. null with none.
+   A snack of the night leaves Snacks still to eat */
 function nextMeal(k){
-  const skip=(S.log[k]||{}).skip||[],open=BY_TIME.filter(s=>!skip.includes(s)&&!entries(k).some(e=>e.slot===s));
+  const skip=(S.log[k]||{}).skip||[],open=BY_TIME.filter(s=>!skip.includes(s)&&!entries(k).some(e=>e.slot===s&&!nightSnack(k,e)));
   const from=k===today()&&new Date().getHours()>=NIGHT_ENDS?BY_TIME.indexOf(slotNow()):0; // at night the day's meals are all ahead
   return open.find(s=>BY_TIME.indexOf(s)>=from)||open[0]||null;
 }
@@ -793,7 +796,7 @@ function scoresHTML(){
 }
 const SLOT_HOUR={Breakfast:8,Lunch:12,Snacks:15,Dinner:19}; // food is logged to a meal, not a time
 /* a snack from the night goes to Health at the time it was logged: 3 PM would be hours after it was eaten */
-const eatenAt=(k,e)=>{if(e.slot==='Snacks'&&e.at){const d=new Date(e.at);if(ymd(d)===k&&d.getHours()<NIGHT_ENDS)return e.at}return atHour(k,SLOT_HOUR[e.slot])};
+const eatenAt=(k,e)=>nightSnack(k,e)?e.at:atHour(k,SLOT_HOUR[e.slot]);
 function writeSet(){ // {from, off}. null until Health is connected
   let w=null;try{w=JSON.parse(localStorage.getItem(HEALTH_WRITE))}catch(e){}
   if(isObj(w)&&isDay(w.from))return w;
