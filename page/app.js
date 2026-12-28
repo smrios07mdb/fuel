@@ -339,6 +339,8 @@ document.addEventListener('change',ev=>{
   if(limit){ // an empty field or a slip is not saved: the old number comes back
     const[low,high,name,unit]=limit,n=num(t.value);
     if(!/\d/.test(t.value)||n<low||n>high){t.value=S[a][b];return toast(`Enter ${name} from ${fmt(low)} to ${fmt(high)}${unit}.`)}
+    // Kcal is the weekly average when rest days pay: what they are left with has the same lowest number
+    if(t.dataset.set==='targets.kcal'&&restTooLow(S.targets.trainFrom,daysShared(),trainExtra(),n)){t.value=S[a][b];return toast(REST_LOW_KCAL)}
   }
   const was=S[a][b];
   S[a][b]=t.dataset.bool?t.value==='1':t.dataset.str?t.value.trim():num(t.value);

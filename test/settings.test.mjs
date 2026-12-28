@@ -2081,3 +2081,44 @@ test('an older backup keeps its own targets with no choice made, a newer one car
   for (const bad of ["j.targets.trainFrom='both'", 'j.targets.trainDays=0', "j.targets.trainDays='4'", "j.targetHistory[today()].over='1'"])
     assert.equal(fresh.run(`(()=>{const j=JSON.parse(JSON.stringify(S));${bad};return readData(JSON.stringify(j))})()`), null, bad);
 });
+
+test('a Kcal that would leave rest days under 800 is refused, also one lowered while the switch was off', async () => {
+  const app = trainingPerson('custom', 'S.targets.kcal=2200;S.targets.trainKcal=2500;S.targets.trainDays=4');
+  await choose(app, 'rest');
+  const before = pack(app);
+  type(app, { set: 'targets.kcal' }, '900'); // rest days would get 729
+  assert.deepEqual([app.run('S.targets.kcal'), ...pack(app)], [2200, ...before]);
+  assert.match(text(app, '#toast'), /under 800 kcal\. Enter more calories/);
+  type(app, { set: 'targets.kcal' }, '1000');
+  assert.deepEqual(pack(app), [829, 1129]);
+
+  await app.tap('trainOn');
+  type(app, { set: 'targets.kcal' }, '900'); // with the switch off there are no rest days to leave too little
+  await app.tap('trainOn');
+  assert.deepEqual([app.run('S.targets.trainOn'), app.run('S.targets.trainFrom'), ...pack(app)], [true, undefined, 900, 1200]);
+  assert.match(text(app, '#toast'), /no choice is set/);
+  await app.tap('undo');
+  assert.deepEqual([app.run('S.targets.trainOn'), app.run('S.targets.trainFrom')], [false, 'rest']);
+});
+
+test('7 saved days do not fit rest days: the program fills them in, or the field is left empty', async () => {
+  for (const [program, days] of [[true, 2], [false, undefined]]) {
+    const app = trainingPerson('lose', 'S.targets.trainDays=7');
+    if (program) addProgramTo(app);
+    await choose(app, 'top');
+    assert.equal(app.run('S.targets.trainDays'), 7);
+    await choose(app, 'rest');
+    assert.equal(app.run('S.targets.trainDays'), days, program ? 'from the program' : 'empty');
+    if (!program) assert.match(targetsScreen(app), /Enter your training days a week\./);
+  }
+});
+
+test('a training day number too low to work out keeps the old one and says so', async () => {
+  const app = trainingPerson('lose', 'S.targets.trainDays=6');
+  await choose(app, 'rest');
+  const before = pack(app);
+  type(app, { train: 'kcal' }, '1800');
+  assert.deepEqual(pack(app), before);
+  assert.match(text(app, '#toast'), /Enter more calories\./);
+});
+

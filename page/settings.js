@@ -816,8 +816,10 @@ const TRAIN_FROM=[['rest','Rest days'],['top','On top']];
 /* the training days a week of the current program, from the cycle it is at. null with no program */
 const programDays=()=>{const b=blocks()[S.training&&S.training.current];return b?daysAWeek(b,trStart(b).c):null};
 /* the calories a rest day would get, when rest days pay: it may not go under the lowest target that can be typed */
-const restTooLow=(from,n,extra)=>from==='rest'&&n>=1&&n<=maxTrainDays(from)&&extra>0&&S.targets.kcal-extra*n/7<LIMITS['targets.kcal'][0];
+const restTooLow=(from,n,extra,kcal=S.targets.kcal)=>from==='rest'&&n>=1&&n<=maxTrainDays(from)&&extra>0&&kcal-extra*n/7<LIMITS['targets.kcal'][0];
 const REST_LOW='That leaves rest days under 800 kcal. Lower the training day calories first.';
+const REST_LOW_KCAL='That leaves rest days under 800 kcal. Enter more calories, or lower training day calories first.';
+const REST_LOW_ON='Rest days would get under 800 kcal, so no choice is set. Lower training day calories, then tap Rest days.';
 /* what the choices come to */
 function trainNote(){
   const T=S.targets,more=r0(trainExtra()),n=daysShared(),pays=T.trainFrom==='rest'&&!!n;
@@ -856,6 +858,7 @@ function setTrain(field,typed){ // blank goes back to the same as other days
       const extra=r0((kcal-T.kcal)*7/(7-n));
       if(restTooLow('rest',n,extra)){paintTrain();return toast('That leaves rest days under 800 kcal. Enter fewer calories.')}
       kcal=T.kcal+extra;
+      if(kcal<=0){paintTrain();return toast('That is too low for a training day. Enter more calories.')} // 0 would read as same as other days
     }
     T.trainKcal=Math.max(0,r0(kcal));
   }
@@ -1089,12 +1092,18 @@ Object.assign(A,{
     else delete S.goalReached; // not there now, as after a wrong weigh-in: the real arrival is still to be noted
   }))},
   goalSeen(){S.goalReached.seen=true;save();render()},
-  trainOn(){S.targets.trainOn=!S.targets.trainOn;save();render()},
+  trainOn(){
+    const T=S.targets;
+    // Kcal may have been lowered while it was off: rest days do not pay into too little until that is chosen again
+    if(!T.trainOn&&restTooLow(T.trainFrom,T.trainDays,trainExtra()))return undoable(REST_LOW_ON,()=>{S.targets.trainOn=true;delete S.targets.trainFrom});
+    T.trainOn=!T.trainOn;save();render();
+  },
   trainFrom(d){
     const T=S.targets;if(T.trainFrom===d.v)return;
-    const n=T.trainDays||programDays(),days=n>=1&&n<=maxTrainDays(d.v)?n:null; // filled in from the program, where it has one that fits
+    // the saved days, else the program's. With neither fitting this choice, the field is left empty
+    const days=[T.trainDays,programDays()].find(n=>n>=1&&n<=maxTrainDays(d.v));
     if(restTooLow(d.v,days,trainExtra()))return toast(REST_LOW);
-    undoable('Saved',()=>{S.targets.trainFrom=d.v;if(days)S.targets.trainDays=days});
+    undoable('Saved',()=>{S.targets.trainFrom=d.v;if(days)S.targets.trainDays=days;else delete S.targets.trainDays});
   },
   tmode(d){
     const T=S.targets;if(T.mode===d.m)return;
