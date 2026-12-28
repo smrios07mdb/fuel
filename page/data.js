@@ -164,7 +164,7 @@ function save(){
     for(const[was,now]of redone)merge(readable(was),S,readable(now)); // an undo takes back only what was done here
     heldSave=false;if(takeOther(true)&&!heldSave)setTimeout(drawOther);
     if(unopened)throw new Error('newer data');
-    keepTargets();
+    followProgramDays();keepTargets();
     if(!heldSave)write(S,common);save.ok=true;
   }catch(e){save.ok=false}
   showBar();

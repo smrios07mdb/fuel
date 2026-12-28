@@ -158,7 +158,7 @@ function okData(j){
     &&opt(j.dropBefore,isNum)&&opt(j.erasedAt,isNum)&&opt(j.inHealth,a=>list(a,w=>isObj(w)&&isNum(w.start)&&isNum(w.end)))
     &&['targets','profile','settings','meta'].every(k=>opt(j[k],o=>isObj(o)&&Object.entries(o).every(([f,v])=>
       !d[k].hasOwnProperty(f)||(choice[f]?choice[f].includes(v):typeof d[k][f]==='number'?isNum(v):typeof v===typeof d[k][f]))))
-    &&opt(j.targets,t=>opt(t.trainOn,x=>typeof x==='boolean')&&opt(t.trainKcal,isNum)&&opt(t.trainFrom,x=>TRAIN_FROM.some(a=>a[0]===x))&&opt(t.trainDays,x=>isNum(x)&&x>=1&&x<=7)&&opt(t.atGoal,x=>AT_GOAL.some(a=>a[0]===x))&&Object.keys(PACE).every(g=>opt(t[g+'Pct'],okPace)))
+    &&opt(j.targets,t=>opt(t.trainOn,x=>typeof x==='boolean')&&opt(t.trainKcal,isNum)&&opt(t.trainFrom,x=>TRAIN_FROM.some(a=>a[0]===x))&&opt(t.trainDays,x=>isNum(x)&&x>=1&&x<=7)&&opt(t.trainDaysOwn,x=>typeof x==='boolean')&&opt(t.atGoal,x=>AT_GOAL.some(a=>a[0]===x))&&Object.keys(PACE).every(g=>opt(t[g+'Pct'],okPace)))
     &&opt(j.goalReached,r=>isObj(r)&&['lose','bulk'].includes(r.from)&&isNum(r.kg)&&isDay(r.day)&&['seen','keep','switched'].every(f=>opt(r[f],x=>typeof x==='boolean')));
 }
 function readData(text){ // the data in a backup or snapshot, or null if any part of it is damaged
@@ -623,7 +623,7 @@ const FOOD_PARTS=['foods','meals','days','log','weights','weightBy','weightTyped
 /* the training day targets and the choice at the goal weight are not in seed(): a backup from before them has none,
    and this phone's then stay. The paces, and where the training day food comes from, are not in it either, but go with
    the backup's goal and targets (bringNext) */
-const LATER_TARGETS=['trainOn','trainKcal','trainFrom','trainDays','atGoal','losePct','bulkPct'];
+const LATER_TARGETS=['trainOn','trainKcal','trainFrom','trainDays','trainDaysOwn','atGoal','losePct','bulkPct'];
 function foodOf(data){
   const d=seed().targets,out={targets:Object.fromEntries(Object.entries(data.targets).filter(([f])=>hasKey(d,f)||LATER_TARGETS.includes(f)))};
   for(const k of FOOD_PARTS)out[k]=data[k];
@@ -636,7 +636,7 @@ function foodOf(data){
 /* how the daily targets would change, in words. null when they stay */
 function targetChange(next){
   const none={trainOn:false,trainKcal:0,trainFrom:'',trainDays:0,atGoal:'ask',losePct:0,bulkPct:0},T={...none,...S.targets},U={...none,...next.targets}; // missing is the same as these
-  if(Object.keys({...T,...U}).every(k=>T[k]===U[k]))return null;
+  if(Object.keys({...T,...U}).every(k=>k==='trainDaysOwn'||T[k]===U[k]))return null; // the mark alone changes no target
   const kcal=n=>fmt(n)+' kcal',g=n=>fmt(n)+' g',kg=n=>n?r1(toDisp(n))+' '+wUnit():'none';
   const from=v=>v?TRAIN_FROM.find(x=>x[0]===v)[1]:'not chosen',days=n=>n?String(n):'not set';
   const own=n=>n?kcal(n):'same as other days',pace=n=>n?n+'% of body weight a week':'500 kcal a day',onOff=x=>x?'on':'off',at=v=>AT_GOAL.find(x=>x[0]===v)[1];
@@ -650,7 +650,7 @@ function bringNext(fuel,groups){
   const next=JSON.parse(JSON.stringify(S));
   if(fuel){
     // with no pace in the backup, its goal is at 500 kcal. With no choice of where training day food comes from, none is made
-    const got=foodOf(fuel),{losePct,bulkPct,trainFrom,trainDays,...own}=next.targets;
+    const got=foodOf(fuel),{losePct,bulkPct,trainFrom,trainDays,trainDaysOwn,...own}=next.targets;
     Object.assign(next,got,{targets:{...own,...got.targets}});normalize(next);
   }
   for(const{id,raw}of groups){const b=next.training.blocks[id];next.training.blocks[id]=fillBlock(b,fromMeso(b.program,raw))}
@@ -776,12 +776,13 @@ function setGoal(g){
   if(g===(S.targets.goal||'custom'))return;
   changeGoal(()=>{delete S.goalReached;S.targets.goal=g});
 }
-/* the average on the Weight page, as shown, is at or past the goal weight. It also takes 2 weigh-ins in the last 7 days,
-   so old ones alone stop nothing */
-function atOrPast(from){
-  const avg=avgW(today())===null?null:lastAvg();
+/* the average on the Weight page, as shown, is at or past the goal weight */
+function pastGoal(from){
+  const avg=lastAvg();
   return avg!==null&&(r1(toDisp(avg))-r1(toDisp(S.targets.goalKg)))*(from==='lose'?1:-1)<=0;
 }
+/* reached also takes 2 weigh-ins in the last 7 days, so old ones alone stop nothing */
+const atOrPast=from=>avgW(today())!==null&&pastGoal(from);
 /* notes the arrival, and switches the goal where that was chosen. True when something changed */
 function checkGoal(){
   const T=S.targets;
@@ -843,7 +844,7 @@ function syncGoal(){
   keepFactor(td); // with Custom too: Energy shows the correction. It is saved with the next change
   const was=T.kcal,moved=step!==null&&!!td.best&&setKcal(td.best+step);
   if(moved&&T.trainKcal)T.trainKcal+=T.kcal-was;
-  if(moved||reached)save();
+  if(followProgramDays()||moved||reached)save(); // first: a number saved before it followed the program is put right
 }
 function applyPct(){const T=S.targets;T.p=r0(T.kcal*T.pp/100/4);T.c=r0(T.kcal*T.pc/100/4);T.f=r0(T.kcal*T.pf/100/9)}
 function targetNote(){
@@ -864,6 +865,17 @@ const targetLine=()=>{const rest=fmt(aimFor(false).kcal),train=fmt(aimFor(true).
 const TRAIN_FROM=[['rest','Rest days'],['top','On top']];
 /* the training days a week of the current program, from the cycle it is at. null with no program */
 const programDays=()=>{const b=blocks()[S.training&&S.training.current];return b?daysAWeek(b,trStart(b).c):null};
+/* targets.trainDays follows the current program, unless a number of one's own was typed (targets.trainDaysOwn). One
+   that does not fit the choice, or would leave rest days under the lowest target, leaves it empty: an old number would
+   share the extra over days the program no longer has. True when the number changed */
+function followProgramDays(){
+  const T=S.targets,n=T.trainFrom&&!T.trainDaysOwn?programDays():null;
+  if(n===null||n===T.trainDays)return false;
+  const fits=n<=maxTrainDays(T.trainFrom)&&!(T.trainOn&&restTooLow(T.trainFrom,n,trainExtra())),days=fits?n:undefined;
+  if(days===T.trainDays)return false;
+  if(days)T.trainDays=days;else delete T.trainDays;
+  return true;
+}
 /* the calories a rest day would get, when rest days pay: it may not go under the lowest target that can be typed */
 const restTooLow=(from,n,extra,kcal=S.targets.kcal)=>from==='rest'&&n>=1&&n<=maxTrainDays(from)&&extra>0&&kcal-extra*n/7<LIMITS['targets.kcal'][0];
 const REST_LOW='That leaves rest days under 800 kcal. Lower the training day calories first.';
@@ -893,13 +905,15 @@ function paintTrain(){
   if(!$('#tdk'))return;
   const aim=aimFor(true);
   $('#tdk').value=aim.kcal;$('#tdc').value=aim.c;$('#tdnote').textContent=trainNote();
+  if($('#tdn'))$('#tdn').value=S.targets.trainDays||'';
 }
 function setTrain(field,typed){ // blank goes back to the same as other days
   const T=S.targets,v=num(typed),blank=!typed.trim();
   if(field==='days'){
     const max=maxTrainDays(T.trainFrom),bad=!blank&&!(v>=1&&v<=max),low=!blank&&!bad&&restTooLow(T.trainFrom,v,trainExtra());
     if(bad||low){$('#tdn').value=T.trainDays||'';return toast(low?REST_LOW:`Enter training days a week from 1 to ${max}.`)}
-    if(blank)delete T.trainDays;else T.trainDays=v;
+    if(blank){delete T.trainDays;delete T.trainDaysOwn} // back to the program's
+    else{T.trainDays=v;if(v===programDays())delete T.trainDaysOwn;else T.trainDaysOwn=true}
   }else{
     let kcal=blank?0:field==='c'?T.p*4+T.f*9+v*4:v;
     const n=daysShared();
@@ -1135,7 +1149,8 @@ Object.assign(A,{
     undoable('Pace saved',()=>S.targets[key]=v);
   },
   usePace(){const g=S.targets.goal;undoable('Pace saved',()=>S.targets[g+'Pct']=PACE[g])},
-  goalHold(){undoable('Goal set to Maintain',()=>setGoal('maintain'))},
+  // as when it switches by itself: the arrival stays, so a new goal weight can start the cut or bulk again
+  goalHold(){undoable('Goal set to Maintain',()=>changeGoal(()=>{const r=reachedGoal();S.targets.goal='maintain';if(r)r.switched=r.seen=true}))},
   goalKeep(){undoable('Goal kept',()=>changeGoal(()=>{const r=S.goalReached;S.targets.goal=r.from;
     if(atOrPast(r.from)){delete r.switched;r.keep=r.seen=true}
     else delete S.goalReached; // not there now, as after a wrong weigh-in: the real arrival is still to be noted
@@ -1149,10 +1164,10 @@ Object.assign(A,{
   },
   trainFrom(d){
     const T=S.targets;if(T.trainFrom===d.v)return;
-    // the saved days, else the program's. With neither fitting this choice, the field is left empty
-    const days=[T.trainDays,programDays()].find(n=>n>=1&&n<=maxTrainDays(d.v));
+    // the program's days, or the typed number first. With neither fitting this choice, the field is left empty
+    const plan=programDays(),days=(T.trainDaysOwn?[T.trainDays,plan]:[plan,T.trainDays]).find(n=>n>=1&&n<=maxTrainDays(d.v));
     if(restTooLow(d.v,days,trainExtra()))return toast(REST_LOW);
-    undoable('Saved',()=>{S.targets.trainFrom=d.v;if(days)S.targets.trainDays=days;else delete S.targets.trainDays});
+    undoable('Saved',()=>{const now=S.targets;now.trainFrom=d.v;if(days)now.trainDays=days;else delete now.trainDays;if(!days||days===plan)delete now.trainDaysOwn});
   },
   tmode(d){
     const T=S.targets;if(T.mode===d.m)return;
@@ -1160,11 +1175,16 @@ Object.assign(A,{
     T.mode=d.m;save();render();
   },
   saveGoalW(){
-    const v=num($('#gw').value);
-    if(!v)return undoable('Goal weight cleared',()=>changeGoal(()=>{delete S.goalReached;S.targets.goalKg=0}));
+    // stopped: the goal went to Maintain at the goal weight. That is kept until a goal weight not reached yet
+    const v=num($('#gw').value),r=S.goalReached,stopped=!!r&&!!r.switched&&S.targets.goal==='maintain';
+    if(!v)return undoable('Goal weight cleared',()=>changeGoal(()=>{if(!stopped)delete S.goalReached;S.targets.goalKg=0}));
     const kg=fromDisp(v);if(kg<25||kg>320)return toast(weightRange());
     if(S.targets.goalKg&&r1(toDisp(S.targets.goalKg))===v)return toast('Goal weight saved'); // saved as shown: no change
-    undoable('Goal weight saved',()=>changeGoal(()=>{delete S.goalReached;S.targets.goalKg=Math.round(kg*1000)/1000}));
+    undoable('Goal weight saved',()=>changeGoal(()=>{
+      S.targets.goalKg=Math.round(kg*1000)/1000;
+      if(stopped){if(pastGoal(r.from))return;S.targets.goal=r.from}
+      delete S.goalReached;
+    }));
   },
   snaps(){openSnaps()},
   snapRestore(d){const rec=(ui.snaps||[]).find(x=>x.k===d.k);if(rec)restoreSnap(rec)},

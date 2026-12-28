@@ -2,6 +2,7 @@
 // Shared helpers are in helpers.mjs. Run: node --test test/settings.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { flush, memoryStorage, memoryDb, openApp, fromPlus, logByPaste, text, replaceOff, replace, pickFile, importFile, todayTotals, rounded, LINES, LINES_TOTAL, fillUp, DAMAGED, settle, putSnap, damagedWithSnapshot, usedPhone, PROGRAM_A, PROGRAM_B, loadProgram, training, logSets, withTwoBlocks, eraseAll, setClock, block, phoneInbox, watchApp, arrive, tapTime, entryOf, setEntry, writePhone, connected, openBody, words, eatDays, moveTo, meal, addProgramTo } from './helpers.mjs';
 
 // Back up now, on Settings, Backup, and back to Foods.
@@ -1722,7 +1723,7 @@ test('Keep losing goes on with the cut for this goal weight, and can be undone',
   await app.tap('undo');
   assert.equal(kcal(app), 2700);
   await app.tap('goalHold');
-  assert.deepEqual([kcal(app), app.run('S.targets.goal'), app.run('S.goalReached'), note(app)], [2700, 'maintain', undefined, '']);
+  assert.deepEqual([kcal(app), app.run('S.targets.goal'), app.run('S.goalReached.switched'), note(app)], [2700, 'maintain', true, '']);
 });
 
 test('Keep losing after a wrong weigh-in was corrected notes the real arrival later', async () => {
@@ -2129,7 +2130,7 @@ test('a Kcal that would leave rest days under 800 is refused, also one lowered w
 
 test('7 saved days do not fit rest days: the program fills them in, or the field is left empty', async () => {
   for (const [program, days] of [[true, 2], [false, undefined]]) {
-    const app = trainingPerson('lose', 'S.targets.trainDays=7');
+    const app = trainingPerson('lose', 'S.targets.trainDays=7;S.targets.trainDaysOwn=true');
     if (program) addProgramTo(app);
     await choose(app, 'top');
     assert.equal(app.run('S.targets.trainDays'), 7);
@@ -2148,3 +2149,169 @@ test('a training day number too low to work out keeps the old one and says so', 
   assert.match(text(app, '#toast'), /Enter more calories\./);
 });
 
+
+// ---------- a stopped cut or bulk, and a new goal weight ----------
+const newGoalWeight = async (app, kg) => { app.run("ui.tab='settings';ui.sp='targets';render()"); app.run(`$('#gw').value='${kg}'`); await app.tap('saveGoalW'); };
+const goalState = app => [app.run('S.targets.goal'), app.run('planGoal()'), kcal(app), app.run('makePack().targets.rest.kcal')];
+
+test('a new goal weight not reached yet starts a cut or bulk that stopped at the goal weight again', async () => {
+  for (const [goal, at, next, cut] of [['lose', 79, 75, 2200], ['bulk', 81, 85, 3200]]) {
+    for (const stop of ['by itself', 'from the notice', 'from the notice while it kept going']) {
+      const app = atWeight(at, goal, { 'by itself': "S.targets.atGoal='switch'", 'from the notice': '', 'from the notice while it kept going': "S.targets.atGoal='keep'" }[stop]);
+      if (stop !== 'by itself') await app.tap('goalHold');
+      assert.deepEqual(goalState(app), ['maintain', 'maintain', 2700, 2700], `${goal}, ${stop}: stopped`);
+      await newGoalWeight(app, next);
+      assert.deepEqual(goalState(app), [goal, goal, cut, cut], `${goal}, ${stop}`);
+      assert.deepEqual([app.run('S.goalReached'), note(app)], [undefined, ''], `${goal}, ${stop}`);
+      assert.deepEqual(goalState(openApp(app.localStorage)), goalState(app));
+      await app.tap('undo');
+      assert.deepEqual(goalState(app), ['maintain', 'maintain', 2700, 2700], `${goal}, ${stop}: undone`);
+    }
+  }
+});
+
+test('a new goal weight already reached leaves Maintain, and a later one not reached starts the cut again', async () => {
+  for (const [goal, at, reached, next, cut] of [['lose', 79, 79.5, 75, 2200], ['bulk', 81, 80.5, 85, 3200]]) {
+    const app = atWeight(at, goal, "S.targets.atGoal='switch'");
+    for (const kg of [reached, at]) { // past it, and just at it
+      await newGoalWeight(app, kg);
+      assert.deepEqual(goalState(app), ['maintain', 'maintain', 2700, 2700], `${goal} to ${kg}`);
+      assert.equal(note(app), '');
+    }
+    await newGoalWeight(app, next);
+    assert.deepEqual(goalState(app), [goal, goal, cut, cut], goal);
+  }
+  // weigh-ins too old to stop anything still say the goal weight is behind
+  const old = atWeight(79, 'lose', "S.targets.atGoal='switch'");
+  old.run("S.weights={};S.weights[addDays(today(),-20)]=79;save();render()");
+  await newGoalWeight(old, 79.5);
+  assert.equal(old.run('S.targets.goal'), 'maintain');
+});
+
+test('a stopped cut also starts again after the goal weight was cleared, or a backup restored', async () => {
+  const app = atWeight(79, 'lose', "S.targets.atGoal='switch'");
+  await newGoalWeight(app, '');
+  assert.equal(app.run('S.targets.goal'), 'maintain');
+  await newGoalWeight(app, 75);
+  assert.deepEqual(goalState(app), ['lose', 'lose', 2200, 2200]);
+
+  const fresh = openApp();
+  await importFile(fresh, atWeight(79, 'lose', "S.targets.atGoal='switch'").run('JSON.stringify(backupData())'));
+  await newGoalWeight(fresh, 75);
+  assert.equal(fresh.run('S.targets.goal'), 'lose');
+});
+
+test('a goal picked by hand is not changed by a new goal weight', async () => {
+  const app = atWeight(79, 'lose', "S.targets.atGoal='switch'");
+  app.run("A.goal({g:'bulk'});A.goal({g:'maintain'})");
+  await newGoalWeight(app, 75);
+  assert.equal(app.run('S.targets.goal'), 'maintain');
+  const never = atWeight(90, 'maintain');
+  await newGoalWeight(never, 75);
+  assert.equal(never.run('S.targets.goal'), 'maintain');
+});
+
+// ---------- training days follow the program ----------
+const PROGRAM = JSON.parse(readFileSync(new URL('./browser/made-up-program.json', import.meta.url), 'utf8'));
+// a made-up block with n training days, one cycle a week
+function daysProgram(n, block = `made-up-${n}`) {
+  const p = structuredClone(PROGRAM), day = p.plans.usual[0];
+  delete p.volume;
+  p.plans = { usual: Array.from({ length: n }, (_, i) => ({ ...day, name: `Day ${i + 1}` })) };
+  p.cycles = [{ plan: 'usual' }, { plan: 'usual' }];
+  return { ...p, block, name: `Made-up ${n} days` };
+}
+const load = (app, p) => app.run(`addProgram(readProgram(${JSON.stringify(JSON.stringify(p))}));render()`);
+const use = async (app, block) => {
+  app.run("ui.tab='settings';ui.sp='training';render()");
+  await app.tap('useBlock', { id: block });
+};
+const days = app => app.run('S.targets.trainDays');
+// a person whose extra food comes from the rest days, on a block of n days
+async function onBlock(n, from = 'rest') {
+  const app = trainingPerson('lose');
+  load(app, daysProgram(n));
+  await choose(app, from);
+  return app;
+}
+
+test('the training days follow the current program, so the week keeps its average', async () => {
+  const app = await onBlock(5);
+  assert.deepEqual([days(app), ...pack(app), weekAverage(app, 5)], [5, 1986, 2286, 2200]);
+  load(app, daysProgram(3));
+  assert.equal(days(app), 5, 'the block in use is not done yet');
+  await use(app, 'made-up-3');
+  assert.deepEqual([days(app), ...pack(app), weekAverage(app, 3)], [3, 2071, 2371, 2200]);
+  assert.equal(app.run('targetsOn(today()).kcal'), 2071);
+  const shown = targetsScreen(app);
+  assert.match(shown, /Your current program has 3 training days a week\. .*With 3 training days a week, your week averages 2,200 kcal\./);
+  assert.match(app.screen(), /id="tdn"[^>]*value="3"/);
+  await app.tap('undo');
+  assert.deepEqual([days(app), ...pack(app)], [5, 1986, 2286]);
+  load(app, daysProgram(4, 'made-up-5')); // the same block again, with a new program file
+  assert.deepEqual([days(app), weekAverage(app, 4)], [4, 2200]);
+});
+
+test('on top, the plan counts the days of the new program', async () => {
+  const app = await onBlock(5, 'top');
+  assert.equal(planKg(app), -286);
+  load(app, daysProgram(3));
+  await use(app, 'made-up-3');
+  assert.deepEqual([days(app), planKg(app)], [3, -371]);
+});
+
+test('a typed number of training days stays, until the field is cleared', async () => {
+  const app = await onBlock(5);
+  type(app, { train: 'days' }, '4');
+  load(app, daysProgram(3));
+  await use(app, 'made-up-3');
+  assert.deepEqual([days(app), weekAverage(app, 4)], [4, 2200]);
+  assert.equal(openApp(app.localStorage).run('S.targets.trainDays'), 4);
+  type(app, { train: 'days' }, '');
+  assert.equal(days(app), 3);
+  assert.equal(app.run("$('#tdn').value"), 3, 'the field shows it');
+  assert.equal(app.run('S.targets.trainDaysOwn'), undefined);
+  type(app, { train: 'days' }, '3'); // the program's own number: it goes on following
+  await use(app, 'made-up-5');
+  assert.equal(days(app), 5);
+});
+
+test('a number saved before it followed the program is put right when mTOR opens', async () => {
+  const app = await onBlock(3);
+  app.run("const j=JSON.parse(localStorage.getItem(LS));j.targets.trainDays=5;localStorage.setItem(LS,JSON.stringify(j))");
+  const again = openApp(app.localStorage);
+  assert.deepEqual([days(again), ...pack(again)], [3, 2071, 2371]);
+  assert.equal(JSON.parse(again.localStorage.getItem('fuel.v1')).targets.trainDays, 3);
+});
+
+test('program days that do not fit leave the field empty, not on the old number', async () => {
+  const app = await onBlock(3);
+  load(app, daysProgram(7));
+  await use(app, 'made-up-7'); // no rest day to take it from
+  assert.deepEqual([days(app), ...pack(app)], [undefined, 2200, 2500]);
+  assert.match(targetsScreen(app), /Your current program has 7 training days a week\. .*Enter your training days a week\./);
+  await use(app, 'made-up-3');
+  assert.equal(days(app), 3);
+
+  const low = trainingPerson('custom', 'S.targets.kcal=1500;S.targets.trainKcal=2500');
+  load(low, daysProgram(3));
+  await choose(low, 'rest');
+  assert.equal(days(low), 3);
+  load(low, daysProgram(6));
+  await use(low, 'made-up-6'); // rest days would get under 800 kcal
+  assert.deepEqual([days(low), ...pack(low)], [undefined, 1500, 2500]);
+});
+
+test('a backup carries a typed number of training days, and one without the mark follows its program', async () => {
+  const typed = await onBlock(5);
+  type(typed, { train: 'days' }, '4');
+  const fresh = openApp();
+  await importFile(fresh, typed.run('JSON.stringify(backupData())'));
+  assert.deepEqual(fresh.json('[S.targets.trainDays,S.targets.trainDaysOwn]'), [4, true]);
+
+  const plain = await onBlock(3);
+  await importFile(typed, plain.run('JSON.stringify(backupData())'));
+  assert.deepEqual(typed.json('[S.targets.trainDays,S.targets.trainDaysOwn??null]'), [3, null]);
+  assert.equal(fresh.run("(()=>{const j=JSON.parse(JSON.stringify(S));j.targets.trainDaysOwn=1;return readData(JSON.stringify(j))})()"), null);
+  assert.equal(fresh.run('targetChange({targets:{...S.targets,trainDaysOwn:false}})'), null, 'the mark alone is no change to warn of');
+});

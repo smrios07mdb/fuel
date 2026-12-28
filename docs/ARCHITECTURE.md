@@ -72,7 +72,7 @@ Lose and Bulk each take a pace in percent of body weight a week (`targets.losePc
 
 With "Different targets on training days" on, a training day has its own calories and carbs. `targets.kcal` is the goal's calories, and `targets.trainKcal` less that is the extra a training day gets over another day. Both move together when the goal moves them or Kcal is typed.
 
-`targets.trainFrom` says where the extra comes from, and `targets.trainDays` the training days a week (1 to 7, 1 to 6 for `rest`). The days are filled in from the current program's cycle when the choice is made.
+`targets.trainFrom` says where the extra comes from, and `targets.trainDays` the training days a week (1 to 7, 1 to 6 for `rest`). The days follow the current program's cycle: a new block, a new program file or another current block changes them (`followProgramDays` in `page/settings.js`). A typed number that differs from the program's stays (`targets.trainDaysOwn`); clearing the field goes back to the program's. A program number that does not fit the choice, or would leave rest days under 800 kcal, leaves the field empty.
 
 | `trainFrom` | Rest day | Training day | The plan |
 | --- | --- | --- | --- |
@@ -91,6 +91,7 @@ A cut or a bulk ends at the goal weight. Only the page works it out (`checkGoal`
 
 - Reached: the 7-day average on the Weight page, as shown, is at or past the goal weight. It is the average of the 7 days up to the last weigh-in, which "To go" and the goal date use too. It also takes 2 weigh-ins or more in the last 7 days, so old ones alone stop nothing.
 - It stays reached until the goal or the goal weight changes, so a small swing does not move the target.
+- A cut or bulk that went to Maintain at the goal weight, by itself or with "Switch to Maintain" on the notice, starts again with a new goal weight that the average is not yet at or past. One already reached leaves Maintain. Picking another goal on Daily targets ends this.
 - The choice on Daily targets (`targets.atGoal`, with none the same as `ask`): `ask` holds the target at Maintain until answered. `switch` sets the goal to Maintain. `keep` goes on. Each shows a notice.
 - The answer "keep going" on a notice counts for that goal weight only. If the average is no longer at or past it, as after a wrong weigh-in is corrected, the answer drops the arrival, so the real one is noted later.
 - While it holds, the target and the watch correction take the plan to be Maintain. A week's pace goes by the plan most of its days had, as after any change of goal (`goalOn` in `page/progress.js`).
@@ -167,7 +168,7 @@ days:    [{id, name, entries}]                        saved whole days
 log:     {date: {entries, complete, skip?, train?}}
 entry:   {id, slot, foodId, name, g, kcal, p, c, f, group, at, amt?, from?}
 weights: {date: kg}
-targets: {kcal, p, c, f, mode, pp, pc, pf, goal, goalKg, trainOn?, trainKcal?, trainFrom?, trainDays?, atGoal?, losePct?, bulkPct?}
+targets: {kcal, p, c, f, mode, pp, pc, pf, goal, goalKg, trainOn?, trainKcal?, trainFrom?, trainDays?, trainDaysOwn?, atGoal?, losePct?, bulkPct?}
 ```
 
 A logged entry has its own numbers, for the grams eaten. Editing a food changes past entries and saved usual days only if Sergio chooses that. `seed` in `page/data.js` is only what a fresh install starts with. Added later:
