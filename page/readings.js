@@ -313,7 +313,7 @@ function doCard(id,r,data,b,now,k){
       :!(now&&d<0)?'Nothing to do.':d>=-1500?'A short walk gets you back to a usual day.':'A walk would add to your day.',
     ['Steps are in none of the three scores. A brisk walk can add to Load through heart rate.'],pageRow('Open Load','data-a="cardLink" data-id="load"'));
   if(id==='burn')return card(value==null&&now?'Wear your watch through the day.':'Nothing to do here.',
-    ['Your kcal target on Foods uses its own, corrected figure, so it can differ from this one.'],pageRow('Open Foods','data-a="tab" data-t="foods"'));
+    ['Your kcal target on Foods uses your daily burn, so it can differ from this reading.'],pageRow('Open Foods','data-a="tab" data-t="foods"'));
   // too few readings is not a watch left off, and the first card says how many there were
   if(value==null&&id!=='vo2max')return now&&b.why!=='nightAhead'&&!(id==='hrv'&&b.why==='fewHRV')?card('Wear your watch tonight.',['Charge it before bed, so it lasts the night.',id==='hrv'&&b.ready==null&&`Today has no ${SCORE} either. ${SCORE} needs this reading.`]):'';
   const atp=b.ok&&b.readings?pageRow(`How ${SCORE} uses this reading`,'data-a="cardReady"'):'';

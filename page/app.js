@@ -89,7 +89,7 @@ function thingsToCheck(){
   if(mh.length){
     const read=healthBtn(undefined,'Paste');
     let main=[read[2]||read[0],read[1]],alt=['Enter',`data-a="${mh.some(c=>c.id!=='burn')?'weigh':'healthManual'}" data-k="${k}"`];
-    if(inApp())[main,alt]=[alt,main]; // connected, mTOR reads by itself, so Read now is the spare one
+    if(inApp())[main,alt]=[alt,main]; // connected, mTOR reads by itself, so Read Apple Health is the spare one
     add('Missing from Health: '+andList(mh.map(c=>c.id==='burn'?c.name+' ('+shortDate(y)+')':c.name))+'.',main,alt);
   }
   const open=entries(y).length&&!yd.complete,none=!entries(y).length&&!(yd.skip||[]).length&&Object.keys(S.log).some(x=>x<y&&entries(x).length);

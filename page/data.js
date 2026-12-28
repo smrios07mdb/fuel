@@ -482,7 +482,7 @@ function tdee(){
   const way=used.length>=MIN_BURN_DAYS?'watch':foodFits?'food':used.length?'few':formula?'formula':'';
   const leftOut=way!=='watch'&&!foodFits&&fed.length>=MIN_COMPLETE&&kgPerDay!==null; // the days are there, and the result is not used
   const best={watch:health*(calibrated?factor:1),food:byFood,few:health,formula,'':0}[way];
-  const source={watch:calibrated?'Calibrated':'Apple Health, uncalibrated',food:'Food and weight',few:'Apple Health, uncalibrated',formula:'Formula estimate','':''}[way];
+  const source={watch:calibrated?'from your watch, corrected':'from your watch, not corrected yet',food:'from food and weight',few:'from your watch, not corrected yet',formula:'from height, age and weight','':''}[way];
   return {way,leftOut,health,healthDays:used.length,over,health7,fed:fed.length,ate:eaten(fed),complete:complete.length,weighIns,wSpan:span,kgPerDay,intake,factor,calibrated,formula,best,source};
 }
 function usage(slot){ // foods logged before: most frequent in this slot over 30 days first, then most recent
@@ -600,7 +600,7 @@ const healthMsg=r=>'Imported '+[r.n?r.n+' day'+(r.n>1?'s':'')+' of burn':'',r.w?
    every day since its first burn and at least the last 30, so the Shortcut's sums and Health's totals are never mixed */
 const HEALTH_ON='fuel.health',HEALTH_FIRST=30,HEALTH_BACK=7;
 const NO_HEALTH='No Health data found. Check Settings, Health, Data Access.',HEALTH_FAILED='Apple Health could not be read. Try again.';
-const NO_COPY='No safety copy could be made, so nothing was changed. Back up, then tap Read now.';
+const NO_COPY='No safety copy could be made, so nothing was changed. Back up, then tap Read Apple Health.';
 const firstBurn=()=>Object.keys(S.health).filter(k=>healthTotal(k)>0).sort()[0];
 const inApp=()=>!!window.fuelHealth;
 const healthOn=()=>{try{return localStorage.getItem(HEALTH_ON)==='1'}catch(e){return false}};
@@ -724,7 +724,7 @@ function healthTick(){ // the line follows a read that goes on while the page is
   const p=$('#leadp'),line=healthLine();if(p&&p.textContent!==line)p.textContent=line;
 }
 /* the Paste from Health button, which in the app reads Health itself */
-const healthBtn=(web='Paste from Health',short)=>inApp()?['Read now','data-a="healthRead"']:[web,'data-a="paste"',short];
+const healthBtn=(web='Paste from Health',short)=>inApp()?['Read Apple Health','data-a="healthRead"']:[web,'data-a="paste"',short];
 
 /* What mTOR writes to Apple Health (apple/Phone/Health). The page names every record Health should hold from the day
    it was connected, and the app compares that with what it wrote: each is written once, an edit replaces it, and a

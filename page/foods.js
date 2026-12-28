@@ -312,7 +312,7 @@ function foodFits(k){
 function foodDay(k){
   const d=S.log[k]||{};
   return `<div class="reads fday"><div class="fleft"><h2 class="wideonly">Left ${k===today()?'today':'that day'}</h2>${foodFigs(k)}</div>${foodMeals(k)}${foodFits(k)}
-  <div class="card" id="fquick">${k===today()?'':linkRow(ficon('paste','aquat'),'Paste a meal','data-a="paste"')+linkRow(ficon('copy','aquat'),'Copy last day','data-a="copyPrev"')}${linkRow(ficon('week','vtint'),'Usual days','data-a="days"')}${d.complete||entries(k).length?linkRow(ficon('done',d.complete?'limeg':'vtint'),d.complete?'Day is complete. Tap to reopen':'Mark day complete',`data-a="complete" aria-pressed="${!!d.complete}"`):''}</div></div>`;
+  <div class="card" id="fquick">${k===today()?'':linkRow(ficon('paste','aquat'),'Paste a meal','data-a="paste"')+linkRow(ficon('copy','aquat'),'Copy last day','data-a="copyPrev"')}${linkRow(ficon('week','vtint'),'Usual days','data-a="days"')}${d.complete||entries(k).length?linkRow(ficon('done',d.complete?'limeg':'vtint'),d.complete?'Day is complete. Tap to reopen':'Mark day complete',`data-a="complete" aria-pressed="${!!d.complete}"`,d.complete?'':'When you have logged all you ate'):''}</div></div>`;
 }
 function savedFoods(){
   const ng=S.foods.filter(isEst).length;if(!ng)ui.gen=false;
@@ -618,7 +618,7 @@ function openWeigh(k){
   k=k||today();const w=S.weights[k],bf=bodyFat(k),ex=w!=null;
   sheet(ex?'Edit weigh-in':'Log weight',`<div class="stack"><p class="ans">${ex?`You weighed ${r1(toDisp(w))} ${wUnit()} on ${shortDate(k)}.`:'Enter your weight, then tap Save.'}</p><div><div id="wdish">${petri(ex?r1(toDisp(w)):'')}</div><div id="wlast">${lastWeighed(k)}</div></div><div class="grid2"><label class="field"><span class="micro">Date</span><input type="date" id="wd" value="${k}" max="${today()}"></label><label class="field"><span class="micro">Weight (${wUnit()})</span><input id="wv" inputmode="decimal" value="${ex?r1(toDisp(w)):''}"></label></div>
   <label class="field"><span class="micro">Body fat %, optional</span><input id="wf" inputmode="decimal" value="${bf!=null?r1(bf):''}"></label>
-  ${ex?`<button class="btn full" data-a="delW" data-k="${k}">Delete</button>`:''}<button class="btn full" data-a="${inApp()?'healthRead">Read now':'paste">Paste from Health instead'}</button>
+  ${ex?`<button class="btn full" data-a="delW" data-k="${k}">Delete</button>`:''}<button class="btn full" data-a="${inApp()?'healthRead">Read Apple Health':'paste">Paste from Health instead'}</button>
   <button class="btn pri full" data-a="saveW" data-src="wv" data-date="wd" data-fat="wf">Save</button></div>`,ex?niceDate(k):'Weight');
   if(!ex){
     setTimeout(()=>{const i=$('#wv');if(i)i.focus()},50);
@@ -629,7 +629,7 @@ function openWeigh(k){
 /* paste log */
 function openPaste(text){
   ctx.paste={text:text||'',day:today()};
-  sheet('Paste',`<div class="stack"><p class="ans">Paste food or Health lines, check them, then add.</p><label class="field"><span class="micro">Log lines from Claude, or Health lines</span><textarea id="pl" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="lunch | chicken breast | 180 g&#10;dinner | salmon, baked | 170 g | kcal=350 p=37 c=0 f=21&#10;2026-10-11 active=612 resting=1890">${esc(ctx.paste.text)}</textarea></label>
+  sheet('Paste',`<div class="stack"><p class="ans">Paste food or Health lines, check them, then add.</p><label class="field"><span class="micro">One food on each line, as in the example</span><textarea id="pl" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="lunch | chicken breast | 180 g&#10;dinner | salmon, baked | 170 g | kcal=350 p=37 c=0 f=21&#10;2026-10-11 active=612 resting=1890">${esc(ctx.paste.text)}</textarea></label>
   <div id="plout">${pasteOut()}</div>
   <div class="btns"><button class="btn sm" data-a="copyPrompt">Copy Shortcut prompt</button><button class="btn sm" data-a="healthManual">Enter burn</button></div>
   <p class="note">Pasted macros are used as given. Saved foods and meals without macros use yours. Other foods are saved as new estimates. Health lines update burn and weight.</p></div>`,'Add to '+niceDate(ui.date));
@@ -684,7 +684,7 @@ Object.assign(A,{
     const own=e.g>0?null:food(e.foodId);if(!(e.g>0)&&!own)return toast('This food was deleted. Delete this row and log it again.'); // a row of 0 g has nothing to scale
     const back=keep();delete e.from;for(const x of ['kcal','p','c','f'])e[x]=own?own[x]*g/100:e[x]*(g/e.g);e.g=g;e.slot=$('#es').value;const a=$('#ea').value.trim().slice(0,300);if(a)e.amt=a;else delete e.amt;save();closeSheet();render();done('Entry saved',back)},
   entryDel(){const d=day(ctx.entryDay),old=d.entries,e=ctx.entry;d.entries=old.filter(x=>x.id!==e.id);save();closeSheet();render();done(e.name+' deleted',()=>{d.entries=old;save();render()})},
-  complete(){const d=day(ui.date);if(!d.complete&&!d.entries.length)return toast('Log a food first, then mark the day complete.');d.complete=!d.complete;save();render();done(d.complete?'Day complete. It now counts toward calibration':'Day reopened')},
+  complete(){const d=day(ui.date);if(!d.complete&&!d.entries.length)return toast('Log a food first, then mark the day complete.');d.complete=!d.complete;save();render();done(d.complete?'Day complete. It now counts in your averages and daily burn.':'Day reopened')},
   copyPrev(){
     const ks=Object.keys(S.log).filter(k=>k<ui.date&&entries(k).length).sort();if(!ks.length)return toast('No earlier day to copy. Log a food first.');
     const src=ks[ks.length-1],msg=savedMsg(ui.date,'Copied '+niceDate(src));if(sheetOpen())closeSheet();undoable(msg,()=>day(ui.date).entries.push(...cloneAll(entries(src))));
