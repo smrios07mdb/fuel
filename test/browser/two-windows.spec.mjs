@@ -166,3 +166,61 @@ test('a window never writes over data from a newer mTOR that another window save
   for (const page of [a, b]) await page.evaluate(() => save());
   expect(await a.evaluate(() => localStorage.getItem('fuel.v1'))).toBe(newer);
 });
+
+test('a goal weight typed but not saved yet stays when the other window saves', async ({ context }) => {
+  const [a, b] = await twoWindows(context);
+  await tab(a, 'Settings');
+  await a.evaluate(() => { ui.sp = 'targets'; render(); });
+  const goal = a.locator('#gw'), save = a.locator('[data-a="saveGoalW"]');
+  await goal.fill('171');
+  await paste(b, 'Test stew'); // while it is typed in
+  await expect.poll(() => shown(a)).toEqual(['Test stew']);
+  await a.locator('[data-set="targets.kcal"]').focus();
+  await a.waitForTimeout(500);
+  await expect(goal).toHaveValue('171');
+  await paste(b, 'Test soup'); // after it was left
+  await expect.poll(() => shown(a)).toEqual(['Test soup', 'Test stew']);
+  await expect(goal).toHaveValue('171');
+
+  // A long press on Save, with one more save in the other window meanwhile.
+  await goal.focus();
+  await paste(b, 'Test pie');
+  await save.scrollIntoViewIfNeeded();
+  await save.hover();
+  await a.mouse.down();
+  await paste(b, 'Test bread');
+  await a.waitForTimeout(500);
+  await a.mouse.up();
+  await expect.poll(async () => Math.round((await stored(b)).targets.goalKg / 0.45359237)).toBe(171);
+  await expect.poll(() => shown(a)).toEqual(['Test bread', 'Test pie', 'Test soup', 'Test stew']);
+  expect(await names(b)).toEqual(['Test bread', 'Test pie', 'Test soup', 'Test stew']);
+});
+
+test('a meal and a food deleted in the other window while the meal is edited here, with a USDA ingredient added', async ({ context }) => {
+  const [a, b] = await twoWindows(context);
+  await a.evaluate(() => { ui.tab = 'foods'; render(); openMeal(S.meals.find(m => m.name === 'Oats bowl')); });
+  await b.evaluate(() => undoable('Made up', () => {
+    S.meals = S.meals.filter(m => m.name !== 'Oats bowl');
+    S.foods = S.foods.filter(f => f.name !== 'Raspberries');
+    day(today()).entries.push(mkEntry(S.foods[0], 100, 'Lunch'));
+  }));
+  // the pick of a USDA food, which saves it while the editor is open
+  const id = await a.evaluate(() => saveUsda({ name: 'Made-up kelp', kcal: 40, p: 2, c: 8, f: 0, serving: null, src: 'usda' }).id);
+  await a.evaluate(id => { ctx.meal.items.push({ foodId: id, g: 50 }); drawMeal(); }, id);
+  let now = await stored(b);
+  expect(now.foods.some(f => f.name === 'Made-up kelp')).toBe(true);
+  expect(now.meals.some(m => m.name === 'Oats bowl')).toBe(false);
+  expect(now.log['2030-01-15'].entries.length).toBe(1); // both windows' changes are stored, also while the sheet is open
+  await a.locator('#sheet').getByRole('button', { name: 'Save meal' }).click();
+  await expect(a.locator('#sheet')).toBeHidden();
+  now = await stored(b);
+  expect(now.meals.find(m => m.name === 'Oats bowl').items.at(-1)).toEqual({ foodId: id, g: 50 });
+  expect(now.foods.some(f => f.name === 'Raspberries')).toBe(false);
+  await expect.poll(() => a.evaluate(() => [entries(today()).length, S.foods.some(f => f.name === 'Raspberries')])).toEqual([1, false]);
+  await expect.poll(() => b.evaluate(() => S.meals.some(m => m.name === 'Oats bowl'))).toBe(true);
+  // the Undo takes back the edit, and leaves the other window's changes
+  await a.locator('#toast').getByRole('button', { name: 'Undo' }).click();
+  now = await stored(b);
+  expect(now.log['2030-01-15'].entries.length).toBe(1);
+  expect(now.foods.some(f => f.name === 'Raspberries')).toBe(false);
+});

@@ -3059,6 +3059,9 @@ test('two windows: what each side changed is kept, down to the field', () => {
   assert.deepEqual(merge([row('x', { g: 1 })], [], [row('x', { g: 2 })]), [row('x', { g: 2 })], 'deleted here, edited there');
   assert.deepEqual(merge([row('x', { g: 1 })], [row('x', { g: 2 })], []), [row('x', { g: 2 })], 'edited here, deleted there');
   assert.deepEqual(merge([row('x'), row('y')], [row('y')], [row('x')]), []);
+  const day = (...ids) => ({ entries: ids.map(id => row(id)), complete: false });
+  assert.deepEqual(merge({ d: day('x') }, {}, { d: day('x', 'y') }), { d: day('y') }, 'the only food of a day undone here, one added there');
+  assert.deepEqual(merge({ d: day('x') }, { d: day('x', 'y') }, {}), { d: day('y') }, 'and the other way round');
   const set = more => ({ cycle: 0, day: 0, slot: 0, set: 0, exercise: 'wobble-press', weight: null, reps: null, done: false, ...more });
   assert.deepEqual(merge([], [set({ weight: 20 })], [set({ reps: 8, done: true })]), [set({ weight: 20, reps: 8, done: true })], 'one set, half typed in each');
   assert.deepEqual(merge([false, false], [true, false], [false, true]), [true, true], 'ticks');

@@ -9,6 +9,8 @@ let drawLate=false;
 function render(other){
   const was=document.activeElement,wasInSheet=inSheet(was),field=other===true&&typingIn(was);
   drawLate=!!field;
+  // typed and not saved yet, as its own Save button does that: it goes along to the new screen
+  const typed=other===true?[...$('#app').querySelectorAll('input[id],textarea[id]')].filter(el=>!Object.keys(el.dataset).length&&el.value!==el.defaultValue).map(el=>[el.id,el.value]):[];
   if(unopened){if(!field)$('#app').innerHTML=vUnopened();return}
   if(other!==true)syncGoal();
   if(ui.tab==='today'&&!hasToday())ui.tab='foods';
@@ -18,6 +20,7 @@ function render(other){
   const html=({today:vToday,foods:vFoods,train:vTrain,progress:vProgress,settings:vSettings})[ui.tab]();
   if(!field)$('#app').innerHTML=html;
   else if(!drawAround(was,html))return;
+  for(const[id,text]of typed){const el=$('#'+id);if(el&&el.value!==text)el.value=text}
   $('#navgear').innerHTML=hasToday()?'':gearBtn(); // on a wide website the gear is in the top bar
   document.body.classList.toggle('focusing',ui.tab==='train'&&!!ui.focus);
   if(ui.tab==='progress'||ui.tab==='today'&&(ui.span||ui.card))bindChart();
@@ -381,9 +384,14 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){saveTyped(
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){rollDay();askHealth();checkCloud();if(ui.tab==='today'&&ui.ready)askBody();liveTick()}});
 setInterval(()=>{if(cloud&&cloud.waiting&&!document.hidden)checkCloud()},5000); // until iCloud says it is uploaded
 if(window.addEventListener)for(const type of ['pageshow','focus'])window.addEventListener(type,rollDay);
+/* a press that is still down needs the button it began on. What waited comes in after the tap it makes */
+document.addEventListener('pointerdown',()=>{pressing=true},true);
+const released=()=>{if(!pressing)return;pressing=false;if(late||drawWaits)setTimeout(()=>{if(late)otherSaved();if(drawWaits)drawOther()},100)};
+for(const type of ['pointerup','pointercancel'])document.addEventListener(type,released,true);
 if(window.addEventListener){ // another window saved. One that slept meanwhile looks when it is shown again
   window.addEventListener('storage',ev=>{if(ev.key===LS)otherSaved()});
   for(const type of ['pageshow','focus'])window.addEventListener(type,otherSaved);
+  window.addEventListener('blur',released); // let go outside the window
 }
 setInterval(rollDay,1000); // while the app is open
 setInterval(liveTick,30000);

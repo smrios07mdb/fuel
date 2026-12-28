@@ -155,21 +155,22 @@ const dropUndo=()=>{if(toast.undo){toast.undo=null;taken=[];$('#toast').classLis
 let typedT=0,typedDue=false;
 function saveSoon(){dropUndo();typedDue=true;clearTimeout(typedT);typedT=setTimeout(saveTyped,500)}
 function saveTyped(){if(typedDue)save()}
+const snapSoon=()=>{clearTimeout(snapT);snapT=setTimeout(()=>{if(!late)snapshot().catch(()=>{})},1500)}; // with late, S lacks what the other window saved
 function save(){
   dropUndo();clearTimeout(typedT);typedDue=false;
   try{
     if(unopened)throw new Error('not opened'); // what is on screen is not the data
     if(bad&&!bad.k&&!(bad.k=keepAside(bad.text)))throw new Error('no copy yet'); // never write over the only copy
     for(const[was,now]of redone)merge(readable(was),S,readable(now)); // an undo takes back only what was done here
-    if(takeOther(true))setTimeout(drawOther);
+    heldSave=false;if(takeOther(true)&&!heldSave)setTimeout(drawOther);
     if(unopened)throw new Error('newer data');
     keepTargets();
-    write();save.ok=true;
+    if(!heldSave)write(S,common);save.ok=true;
   }catch(e){save.ok=false}
   showBar();
   queuePack();queueWrite();queueCopy();
   if(ui.tab==='today'&&ui.card)askBody(); // a weigh-in logged from a page changes what it shows
-  clearTimeout(snapT);snapT=setTimeout(()=>snapshot().catch(()=>{}),1500);
+  snapSoon();
   return save.ok;
 }
 
@@ -183,15 +184,16 @@ function save(){
    Two saves at the same moment, or one by a page from before this, can leave one out. It is then put back from there.
    taken: what was taken in while an Undo may still come, as [before, after], so that the Undo leaves it. redone: those, during an Undo */
 const shared=()=>!window.fuelFiles, WINDOW_ID=uid(), MAX_WINDOWS=50, MAX_UNSEEN=4;
-let readText=null,common=null,stamps={},saves=0,unseen=[],taken=[],redone=[],late=false; // late: another window's save waits for the open sheet
+let readText=null,common=null,stamps={},saves=0,unseen=[],taken=[],redone=[],late=false,heldSave=false,pressing=false; // late: another window's save waits for the open sheet, or for the end of a press
 function takeStamps(j){stamps=isObj(j.saves)?j.saves:{};delete j.saves}
 function readable(text){const j=JSON.parse(text);delete j.saves;normalize(j);return j}
-function write(){
-  if(!shared())return store().setItem(LS,JSON.stringify(S));
+const inUse=()=>sheetOpen()||pressing; // an editor, or the button under the finger, still needs the data it was drawn from
+function write(data,before){
+  if(!shared())return store().setItem(LS,JSON.stringify(data));
   const n=saves+1,{[WINDOW_ID]:_,...others}=stamps,next={...Object.fromEntries(Object.entries(others).slice(1-MAX_WINDOWS)),[WINDOW_ID]:n};
-  const text=JSON.stringify({...S,saves:next});
+  const text=JSON.stringify({...data,saves:next});
   store().setItem(LS,text);
-  saves=n;stamps=next;unseen.push({n,before:common});readText=common=text;
+  saves=n;stamps=next;unseen.push({n,before});readText=common=text;
   if(unseen.length>MAX_UNSEEN)unseen.splice(0,2,{n:unseen[1].n,before:unseen[0].before}); // each holds a whole text
 }
 /* takes in what another window saved. True when there was something. saving: a save follows. Without one, a change made
@@ -208,6 +210,13 @@ function takeOther(saving){
   }
   takeStamps(j);normalize(j);
   const lost=unseen.find(w=>!(stamps[WINDOW_ID]>=w.n)),was=lost?lost.before:common;
+  if(saving&&inUse()){ // both changes are stored, and S stays as the editor knows it. The rest comes in once it is closed
+    keepTargets();
+    const mine=JSON.stringify(S),both=JSON.parse(mine);
+    merge(readable(was),both,j);unseen=[];write(both,was);
+    common=mine;readText=null;late=heldSave=true;
+    return true;
+  }
   merge(readable(was),S,j);
   if(saving||toast.undo)taken.push([was,raw]);
   readText=common=raw;unseen=[];
@@ -216,14 +225,16 @@ function takeOther(saving){
   return true;
 }
 /* another window saved, or this one is looked at again. A sheet was opened on the data as it was, so it is left alone:
-   its own save takes the rest in, and so does closing it */
+   its own save stores both, and closing it takes the rest in */
 function otherSaved(){
   if(!shared()||unopened)return;
-  if(sheetOpen()){late=true;return}
+  if(inUse()){late=true;return}
+  if(late)snapSoon();
   late=false;
   try{if(takeOther())drawOther()}catch(e){} // storage that cannot be read shows at the next save
 }
-function drawOther(){if(!sheetOpen())render(true)}
+function drawOther(){if(pressing)drawWaits=true;else if(!sheetOpen()){drawWaits=false;render(true)}}
+let drawWaits=false;
 /* puts into `mine` what changed from `was` to `theirs`. Rows and fields are changed in place, as the screen and an open
    editor hold on to them. Changed in both: a field keeps this window's. A row deleted in one and changed in the other stays */
 const WHOLE=new Set(['program','serving','usedCorrection','goalReached']); // no mix of two makes sense
@@ -268,7 +279,9 @@ function merge(was,mine,theirs,name){
   return same(was,mine)||was===undefined&&(mine===null||mine===false)?theirs:mine;
 }
 /* one row or field, which each side may lack */
+const isDayLog=x=>isObj(x)&&!x.id&&Array.isArray(x.entries), noDayLog=()=>({entries:[],complete:false}); // a day of the log. With no record it is an empty one
 function mergeOne(was,mine,theirs,name){
+  if(isDayLog(was)&&(mine===undefined&&isDayLog(theirs)||theirs===undefined&&isDayLog(mine))&&!same(was,mine||theirs))return merge(was,mine||noDayLog(),theirs||noDayLog());
   if(mine===undefined)return same(was,theirs)?undefined:theirs;
   if(theirs===undefined)return was!==undefined&&same(was,mine)?undefined:mine;
   return merge(was,mine,theirs,name);

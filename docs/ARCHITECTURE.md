@@ -101,8 +101,8 @@ The website can be open in two windows. Each has its own copy of the data, and b
 
 - It compares three texts: what both windows last had, what is here, and what is stored. A change made in only one of them is kept. When both changed the same field, the window that saves last wins.
 - A row deleted in one window and changed in the other stays, with the change.
-- An open sheet is left alone. Its own save takes the rest in, and so does closing it.
-- The screen is drawn around a field being typed in, and in full once the field is left.
+- An open sheet keeps the data it was opened on. A save made in it stores both windows' changes, and closing it takes the rest in.
+- The screen is drawn around a field being typed in, and in full once the field is left. A number that waits for its own Save button goes along. Nothing is drawn while a press is down.
 - The stored text has `saves`, `{window: how many of its saves this text holds}`, for the last 50 windows. When a text lacks a save of this window, as after two saves at the same moment, the change is put back.
 - A window that finds data from a newer mTOR stops saving and says so.
 
