@@ -224,7 +224,7 @@ Paste a meal and Copy last day left this card for today on Dec 26, 2026, because
 
 Saved foods has one "Add" button. It opens a sheet with Ingredient, Recipe and Search USDA. The "generic" and "estimate" chips are hidden while every food would have one; the line at the top says it once.
 
-"Usual days" saves a whole day and adds it again in one tap. "Mark day complete" shows once the day has food. On a complete day it reads "Day is complete. Tap to reopen", and "complete" shows under the title. The arrows beside the title step through the days, so an earlier day can be marked too. Calibration, the week figures and the habit lines count only complete days.
+"Usual days" saves a whole day and adds it again in one tap. "Mark day complete" shows once the day has food. On a complete day it reads "Day is complete. Tap to reopen", and "complete" shows under the title. The arrows beside the title step through the days, so an earlier day can be marked too. The daily burn, the week figures and the habit lines count only complete days.
 
 Skipping a meal is removed. Sergio chose this on Dec 24, 2026. Its only button is in the old Today's reminder, and goes with that screen. A meal not eaten keeps its Add button, and marking the day complete says nothing more was eaten. A backup that holds a skipped meal must still load.
 
@@ -291,7 +291,7 @@ One `low` and one `high` hold for every muscle. The picture's different aims for
 - **ATP** is the mean of the last four 7-day means of the 6-month view, against the four before. It needs Apple Health, so the website has no ATP row.
 - **A lift** is the exercise the training chart is on, or else the first one with a ticked set in the 28 days. It shows the heaviest load of the latest workout, and its change since the first workout of the same program day (same block and day number) in the 28 days. A workout in a `hold` cycle, such as a planned lighter week, is left out of both when that program day has another in the 28 days, so a lighter week is never a loss. The lift chart's title leaves out `hold` cycles the same way; its dots and rows show every cycle.
 
-Each row opens the full chart that was on Progress before: weight with body fat, weigh-ins and the goal; food with the energy burned; ATP with Load; training.
+Each row opens the full chart that was on Progress before: weight with body fat, weigh-ins and the goal; food with the daily burn; ATP with Load; training.
 
 ## Watch
 

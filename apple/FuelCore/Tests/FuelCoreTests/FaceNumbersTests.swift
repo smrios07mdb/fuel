@@ -161,3 +161,9 @@ private func foodTab(_ watch: WatchStore) throws -> String {
     let widget = WidgetFace.Amount(target: 190, eaten: 189.5)
     #expect(widget.met && !widget.over && widget.text == "0")
 }
+
+/// The list shows the name. The kind is what a face already set up is found by, so it keeps the old word.
+@Test func theFaceListSaysFoodAndKeepsItsKind() {
+    #expect(FaceNumbers.name == "Food left today")
+    #expect(FaceNumbers.kind == "FuelFace")
+}

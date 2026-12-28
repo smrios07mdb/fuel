@@ -120,7 +120,9 @@ final class PhoneSteps: XCTestCase {
         let allow = app.buttons["Allow"].firstMatch
         XCTAssertTrue(allow.waitForExistence(timeout: patience), "no Allow button")
         allow.tap()
-        XCTAssertTrue(button("Read now").waitForExistence(timeout: 2 * patience), "Health did not connect")
+        // The version before this one is the one asked here, and it may still call the button "Read now".
+        let read = app.buttons.matching(NSPredicate(format: "label IN %@", ["Read Apple Health", "Read now"])).firstMatch
+        XCTAssertTrue(read.waitForExistence(timeout: 2 * patience), "Health did not connect")
         sleep(5)
     }
 

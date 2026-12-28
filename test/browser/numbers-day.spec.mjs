@@ -172,7 +172,7 @@ test('text put in the box after midnight counts yesterday from the new day', asy
   expect(await logged(page, TUE)).toBe(1);
 });
 
-test('the Shortcut box on Energy burned keeps its day over midnight', async ({ context }) => {
+test('the Shortcut box on the watch’s burn sheet keeps its day over midnight', async ({ context }) => {
   const page = await atNight(context);
   await openPasteSheet(page);
   await sheet(page).getByRole('button', { name: 'Enter burn' }).click();

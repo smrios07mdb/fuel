@@ -95,7 +95,7 @@ What each reading says:
 | Breathing rate | near | Breaths a minute while asleep | hard days before it | a jump of 1 or more: take that day easy |
 | Sleep on time | above | How close bedtime and wake time were to your usual, as the mean of the last 7 nights | the nights furthest off, and last night | tonight's bedtime |
 | Steps | above | Steps today, from watch and iPhone | steps by the hour against usual, with the hours of a walk | a short walk. It says steps are in none of the three scores |
-| Burn | neither | What the body used, at rest and moving | burn by the hour against usual, and the kcal of another app's workout | nothing. It says Foods uses its own figure |
+| Burn from your watch | neither | What the body used, at rest and moving | burn by the hour against usual, and the kcal of another app's workout | nothing. It says Foods uses your daily burn |
 | Wrist temperature | near | The temperature of your wrist while you slept | nothing. The card drops out | a change over 0.5 °C: take that day easy |
 | VO2 max | above | Apple's estimate of how much oxygen your body can use in hard exercise | nothing. The card drops out | where Apple's estimate comes from |
 | Weight | neither | Your weigh-in on this day | nothing. The card drops out | weigh at the same time each morning |

@@ -216,7 +216,7 @@ They are read after each Apple Health read of the page and by itself (see "When 
 
 ## When it reads
 
-Once Apple Health is connected, Sergio never has to tap a button for it. "Read now" stays as a spare.
+Once Apple Health is connected, Sergio never has to tap a button for it. "Read Apple Health" stays as a spare.
 
 | Read | When | What comes in |
 | --- | --- | --- |
@@ -243,7 +243,7 @@ Once Apple Health is connected, Sergio never has to tap a button for it. "Read n
 - A warning shows on Today and on ATP opened. The trend shows on ATP opened, and Tor on Today says it to VoiceOver.
 - A usual needs 7 nights. VO2 max and weight are not taken daily, so 2 readings make their usual.
 - A difference of nothing as shown is "same". So is breathing within 0.15 a minute.
-- Steps, burn and active calories are kept by the hour. The same time of day is the time of the last read of Apple Health. Burn is what Health holds, active and resting, not the calibrated figure on Progress. Active calories by the hour are for the shared file of Apple's scores: they say how many there were when a score was saved.
+- Steps, burn and active calories are kept by the hour. The same time of day is the time of the last read of Apple Health. Burn is what Health holds, active and resting, not the daily burn on Progress. Active calories by the hour are for the shared file of Apple's scores: they say how many there were when a score was saved.
 - Tonight's bedtime is the mean wake time of the last 14 nights less the hours needed. The first nights after a move are left out, as for On time. After midnight, until the night is in, it is the bedtime of the night that ends that day, with what the Load of the day before adds.
 - Weight uses the petri dish on a scale line from `docs/today-health.md`.
 

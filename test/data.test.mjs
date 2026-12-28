@@ -1798,7 +1798,14 @@ test('Connect Apple Health reads 30 days, and weight and yesterday’s burn appe
     workouts: { [y]: [{ name: 'Running', min: 32, kcal: 310 }, { name: 'Walking', min: 10 }] },
   });
   assert.match(app.screen(), /Last read today at \d+:\d\d [AP]M\. mTOR reads by itself every day\./);
-  assert.match(app.screen(), /<button class="btn" data-a="healthRead">Read now</, 'a spare button, not the filled one');
+  assert.match(app.screen(), /<button class="btn" data-a="healthRead">Read Apple Health</, 'a spare button, not the filled one');
+  assert.match(app.screen(), />Burn from your watch<\/span><span class="v">2,502 kcal, yesterday</);
+  await app.tap('healthManual');
+  assert.match(app.sheet(), />Burn from your watch</, 'the sheet where the watch’s number is typed');
+  await app.tap('close');
+  app.run('A.weigh({})');
+  assert.match(app.sheet(), /data-a="healthRead">Read Apple Health</);
+  await app.tap('close');
   assert.doesNotMatch(app.screen(), /Shortcut steps|Connect Apple Health/);
   await app.tap('tab', { t: 'foods' });
   assert.doesNotMatch(JSON.stringify(app.json('thingsToCheck()')), /Missing from Health|not connected/);
@@ -1846,7 +1853,7 @@ test('Settings says when Health was last read, also while mTOR was closed, and h
   assert.equal(line(app), 'Reading Apple Health…');
 });
 
-test('once connected, the notice for a missing weight puts Enter by hand first and Read now second', async () => {
+test('once connected, the notice for a missing weight puts Enter by hand first and Read Apple Health second', async () => {
   const app = healthApp(healthPhone()), { y } = madeHealth(app);
   app.run(`S.weights['${y}']=80;save()`);
   const things = () => app.json('thingsToCheck()');
@@ -1855,7 +1862,7 @@ test('once connected, the notice for a missing weight puts Enter by hand first a
   assert.ok(things().some(t => t.text === 'Apple Health is not connected yet.'));
   assert.equal(health(), undefined);
   app.run("localStorage.setItem(HEALTH_ON,'1')");
-  assert.deepEqual(health().btns.map(b => b[0]), ['Enter', 'Read now']);
+  assert.deepEqual(health().btns.map(b => b[0]), ['Enter', 'Read Apple Health']);
 });
 
 test('a second read gives the same numbers and saves nothing, and looks back 7 days', async () => {
@@ -1924,7 +1931,7 @@ test('with no place for a safety copy the first read changes nothing, unless a b
   app.run(`S.health['${y}']={active:1000,resting:2000};save()`);
   await readHealthNow(app, days);
   assert.deepEqual(app.json(`S.health['${y}']`), { active: 1000, resting: 2000 });
-  assert.match(text(app, '#toast'), /No safety copy could be made, so nothing was changed\./);
+  assert.match(text(app, '#toast'), /No safety copy could be made, so nothing was changed\. Back up, then tap Read Apple Health\./);
   app.run('S.meta.lastBackup=Date.now()');
   await readHealthNow(app, days);
   assert.equal(app.run(`S.health['${y}'].active`), 612);
@@ -1961,7 +1968,7 @@ test('with 7 full days the daily burn is the 7-day average times the correction,
     // the 28 finished days average 3,125 kcal, and the last 7 days are 3,500
     assert.equal(app.burn(), Math.round(3500 * 2700 / 3125));
     assert.match(app.energy(), /From your watch, 7 days, corrected\./);
-    assert.match(app.energy(), /Health burn, 7-day average/);
+    assert.match(app.energy(), /Burn from your watch, 7-day average/);
     assert.doesNotMatch(app.energy(), /not counted/);
   }
 });
@@ -1989,7 +1996,7 @@ test('one counted day in the last 7 does not become the average', () => {
   // 8 days of the last 14: seven of 3,000 and one of 6,000
   assert.equal(app.run('tdee().health'), 3375);
   assert.match(app.energy(), /From your watch, 8 days of the last 14, corrected\./);
-  assert.match(app.energy(), /Health burn, 14-day average/);
+  assert.match(app.energy(), /Burn from your watch, 14-day average/);
 });
 
 test('one or two weeks without the watch keep the target within 100 kcal', () => {
@@ -2001,7 +2008,7 @@ test('one or two weeks without the watch keep the target within 100 kcal', () =>
     assert.ok(Math.abs(target(off) - full) <= 100, `the last watch day ${from} days ago`);
     if (from >= 12) {
       assert.match(off.energy(), /From your food and weight, 28 days\. The watch has too few days\./);
-      assert.match(off.run('targetNote()'), /Estimated burn is 2,700 kcal a day, from your food and weight\./);
+      assert.match(off.run('targetNote()'), /Estimated daily burn is 2,700 kcal a day, from your food and weight\./);
     }
   }
 });
@@ -2163,9 +2170,9 @@ test('the day a goal changes is kept, goes with the backup, and data without it 
 test('food and weight need 10 complete days and a weight trend. Then come the few watch days, then the formula', () => {
   const nine = burnApp({ watch: [1, 2], eaten: 9 });
   assert.equal(nine.burn(), 3000);
-  assert.match(nine.energy(), /From your watch, only 2 days, not corrected\./);
+  assert.match(nine.energy(), /From your watch, only 2 days, not corrected yet\./);
   assert.match(burnApp({ watch: [1, 2], eaten: 10 }).energy(), /From your food and weight, 10 days\./);
-  assert.match(burnApp({ watch: [1], weigh: false }).energy(), /From your watch, only 1 day, not corrected\./);
+  assert.match(burnApp({ watch: [1], weigh: false }).energy(), /From your watch, only 1 day, not corrected yet\./);
   const none = burnApp({ watch: [], eaten: 9 });
   none.short(1, 4);
   assert.equal(none.run('tdee().best===formulaTdee()&&tdee().best>0'), true);
@@ -2335,7 +2342,7 @@ test('the web page keeps the Shortcut steps and Paste from Health', async () => 
   await app.tap('sp', { p: 'health' });
   assert.match(app.screen(), /Shortcut steps/);
   assert.match(app.screen(), />Paste from Health</);
-  assert.doesNotMatch(app.screen(), /Connect Apple Health|Read now/);
+  assert.doesNotMatch(app.screen(), /Connect Apple Health|Read Apple Health/);
 });
 
 // the app closed and opened again on the same phone: it reads Health first, then writes
@@ -3139,4 +3146,14 @@ test('only a snack logged before 4 AM on its own day is one of the night', () =>
   assert.equal(night('Snacks', '2030-01-16T00:20:00', '2030-01-15'), false, 'logged to the day before');
   assert.equal(night('Snacks', null), false, 'no time');
   for (const slot of ['Breakfast', 'Lunch', 'Dinner']) assert.equal(night(slot, '2030-01-16T00:20:00'), false, slot);
+});
+
+// The watch has no page to draw here, so its words are read from the files that hold them.
+test('the watch says that Apple Health did not save a workout, and names the resting heart rate "Rest HR"', () => {
+  const swift = file => readFileSync(new URL(`../apple/Watch/${file}`, import.meta.url), 'utf8');
+  const finish = swift('Workout/FinishScreen.swift'), body = swift('Body/BodyPage.swift');
+  assert.match(finish, /"Apple Health did not save it\. Your sets are safe\."/);
+  assert.match(finish, /Button\("Save without"\) \{ Task \{ await save\(summary, skipHealth: true\) \} \}/);
+  assert.match(body, /tile\(\s*"Rest HR", face\.resting\.text/);
+  assert.doesNotMatch(finish + body, /"Skip Health"|"Rest, day"/);
 });

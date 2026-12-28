@@ -1923,10 +1923,10 @@ test('Lose and Bulk suggest a pace and show its calories, and keep 500 kcal unti
   ]) {
     const app = atWeight(kg, goal, 'S.targets.goalKg=0'), said = `${goal} at ${kg} kg`;
     assert.equal(kcal(app), goal === 'lose' ? 2200 : 3200, said);
-    assert.match(paceScreen(app), new RegExp(`Now 500 kcal a day ${goal === 'lose' ? 'under' : 'over'} your burn.* Suggested: ${pct}%, or ${use} kcal a day\\.`), said);
+    assert.match(paceScreen(app), new RegExp(`Now 500 kcal a day ${goal === 'lose' ? 'under' : 'over'} your daily burn.* Suggested: ${pct}%, or ${use} kcal a day\\.`), said);
     await app.tap('usePace');
     assert.deepEqual([kcal(app), app.run(`S.targets.${goal}Pct`), app.run('makePack().targets.rest.kcal')], [target, pct, target], said);
-    assert.match(paceScreen(app), new RegExp(`${pct}% of ${kg} kg is ${use} kcal a day ${goal === 'lose' ? 'under' : 'over'} your burn\\. ${kg} kg is your 7-day average\\. .*Target = daily burn of 2,700 kcal [−+] ${use} kcal\\. It changes as your burn and weight change\\.`), said);
+    assert.match(paceScreen(app), new RegExp(`${pct}% of ${kg} kg is ${use} kcal a day ${goal === 'lose' ? 'under' : 'over'} your daily burn\\. ${kg} kg is your 7-day average\\. .*Target = daily burn of 2,700 kcal [−+] ${use} kcal\\. It changes as your daily burn and weight change\\.`), said);
     assert.doesNotMatch(app.screen(), /data-a="usePace"/, said);
     assert.equal(openApp(app.localStorage).run('S.targets.kcal'), target, said);
   }
@@ -1972,10 +1972,10 @@ test('the pace holds at the goal weight as 500 kcal did, near it and at it', () 
 test('with no weigh-in this week the pace goes by the last ones, and with none at all it is 500 kcal', () => {
   const app = atWeight(90, 'lose', 'S.targets.goalKg=0;S.targets.losePct=0.6', [20, 22]);
   assert.equal(kcal(app), 2110);
-  assert.match(paceScreen(app), /0\.6% of 90 kg is 590 kcal a day under your burn\. 90 kg is from your last weigh-ins, up to /);
+  assert.match(paceScreen(app), /0\.6% of 90 kg is 590 kcal a day under your daily burn\. 90 kg is from your last weigh-ins, up to /);
   const none = atWeight(90, 'lose', 'S.targets.goalKg=0;S.targets.losePct=0.6', []);
   assert.equal(kcal(none), 2200);
-  assert.match(paceScreen(none), /Log a weight to use a pace\. Until then your target is 500 kcal under your burn\./);
+  assert.match(paceScreen(none), /Log a weight to use a pace\. Until then your target is 500 kcal under your daily burn\./);
 });
 
 test('the pace goes by the average on the Weight page, also days after the last weigh-in', () => {
@@ -1988,7 +1988,7 @@ test('the pace goes by the average on the Weight page, also days after the last 
     setClock(app, `2030-01-${day}T12:00:00`);
     app.run('syncGoal()');
     assert.equal(kcal(app), 1680, day); // 1% of 93 kg a week is 1,023 kcal a day under 2,700
-    assert.ok(paceScreen(app).includes(`1% of 93 kg is 1,020 kcal a day under your burn. 93 kg is ${from}`), day);
+    assert.ok(paceScreen(app).includes(`1% of 93 kg is 1,020 kcal a day under your daily burn. 93 kg is ${from}`), day);
   }
   assert.ok(Math.abs(app.run('weekStats(addDays(monday(today()),-7)).planKg') + 0.93) < 1e-9, 'a past week, by the weigh-ins up to its end');
   app.run('S.weights={[addDays(today(),1)]:90}'); // dated tomorrow, as after a flight
@@ -2101,7 +2101,7 @@ test('on top, the plan pace and the goal date count the extra food', async () =>
   assert.equal(planKg(app), -329);
   assert.equal(Math.round(app.run('weekStats(monday(today())).planKg') * 7700 / 7), -329);
   assert.ok(app.run('goalInfo().planEta.days') > before * 1.4, 'a later goal date');
-  assert.match(targetsScreen(app), /With 4 training days a week, that is 171 kcal more a day on average\. Your plan is now 330 kcal a day under your burn\./);
+  assert.match(targetsScreen(app), /With 4 training days a week, that is 171 kcal more a day on average\. Your plan is now 330 kcal a day under your daily burn\./);
   await app.tap('trainFrom', { v: 'rest' });
   assert.equal(planKg(app), -500);
   await app.tap('undo');

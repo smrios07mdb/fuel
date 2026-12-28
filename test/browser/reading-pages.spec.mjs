@@ -11,7 +11,7 @@ const PAGES = {
   breathing: ['Breathing rate', '14.1 breaths a minute', ['Inside your normal range.', 'Level all week, between 14.0 and 14.4.', 'Nothing to do.']],
   onTime: ['Sleep on time', '78 %', ['Inside your normal range.', 'Furthest off on Friday, at 58%.', 'Be asleep by 10:50 PM tonight.']],
   steps: ['Steps', '8,420 steps so far', ['680 steps behind a usual day at 2:10 PM.', 'Under your usual on 3 of the last 6 days.', 'A short walk gets you back to a usual day.']],
-  burn: ['Burn', '2,710 kcal so far', ['70 kcal ahead of a usual day at 2:10 PM.', 'Highest on Friday, at 3,050 kcal.', 'Nothing to do here.']],
+  burn: ['Burn from your watch', '2,710 kcal so far', ['70 kcal ahead of a usual day at 2:10 PM.', 'Highest on Friday, at 3,050 kcal.', 'Nothing to do here.']],
   wrist: ['Wrist temperature', '34.6 °C', ['Close to your usual.', 'Level all week, between 34.4 and 34.7 °C.', 'Nothing to do.']],
   vo2max: ['VO2 max', '46.2 ml/kg/min', ['Your usual is 45.8.', 'Up 1.6 since August.', 'Nothing to do today.']],
   weight: ['Weight', '179.9 lb', ['Your usual is 180.8 lb.', 'Progress already draws your weight.', 'Nothing to do.']],
@@ -134,7 +134,7 @@ test('steps and burn through the day: today against a usual day, by the clock', 
   const chart = page.locator('.dchart'), note = page.locator('.bcard').nth(1).locator('.note');
   for (const [id, now, usual, range, said] of [
     ['steps', '8,420 now', 'usual day, 11,200', 'Half of your last 30 days ended between 9,300 and 12,600.', 'Steps are in none of the three scores.'],
-    ['burn', '1,640 now', 'usual day, 2,640', 'Half of your last 30 days ended between 2,480 and 2,820.', 'Your kcal target on Foods uses its own, corrected figure'],
+    ['burn', '1,640 now', 'usual day, 2,640', 'Half of your last 30 days ended between 2,480 and 2,820.', 'Your kcal target on Foods uses your daily burn'],
   ]) {
     await open(phone, id, day);
     await expect(chart.locator('polyline')).toHaveCount(2);
@@ -189,7 +189,7 @@ test('too few days: today’s line, no usual one, and how many days are in', asy
   const day = bodyDay(TODAY, { numbers: bodyDay(TODAY).numbers.map(({ id, value }) => ({ id, value })) });
   const phone = await openToday(context, day);
   const { page } = phone;
-  for (const [id, said] of [['steps', 'Steps are in none of the three scores.'], ['burn', 'Your kcal target on Foods uses its own']]) {
+  for (const [id, said] of [['steps', 'Steps are in none of the three scores.'], ['burn', 'Your kcal target on Foods uses your daily burn']]) {
     await open(phone, id, day, { ...NOTHING, nights: 3, nightsNeeded: 7, clock: byClock(id, day.numbers.find(n => n.id === id)) });
     expect((await headings(page))[0]).toBe('Learning your usual. 3 of 7 earlier days are in.');
     await expect(page.locator('.dchart polyline')).toHaveCount(1);

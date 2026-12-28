@@ -391,7 +391,7 @@ test('Connect Apple Health brings weight and yesterday’s burn in without pasti
   if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/health-first.png' });
   await button(sheet(page), 'Done').click();
   await expect(app).toContainText('Last read today at 12:00 PM. mTOR reads by itself every day.');
-  await expect(button(app, 'Read now')).toBeVisible();
+  await expect(button(app, 'Read Apple Health')).toBeVisible();
   await expect(app.locator('.btn.pri')).toHaveCount(0);
   await expect(button(app, 'Paste from Health')).toHaveCount(0);
   await app.getByText('Before and after the first read').click();

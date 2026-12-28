@@ -6,7 +6,7 @@ public struct FaceNumbers: Equatable, Sendable {
     /// The part's kind. It never changes (`docs/watch-sync.md`).
     public static let kind = "FuelFace"
     /// The part's name in the watch face's list.
-    public static let name = "Fuel left today"
+    public static let name = "Food left today"
     /// What a tap on the part opens: the Food tab.
     public static let foodLink = URL(string: "fuel://food")!
     /// The folder the watch app keeps its data in, inside the app group.

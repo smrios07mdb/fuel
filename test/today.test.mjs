@@ -401,7 +401,7 @@ test('each reading is a cell with its unit and a chip that says how far it is fr
     'Breathing rate 14.1 a minute Same Same as usual . Open Breathing rate',
     'Sleep on time 78 % 3 3 below usual . Open Sleep on time',
     'Steps 8,420 so far 680 680 below usual . Open Steps',
-    'Burn 2,710 kcal so far 70 70 above usual . Open Burn',
+    'Burn from your watch 2,710 kcal so far 70 70 above usual . Open Burn from your watch',
   ]);
   assert.deepEqual(cells.map(c => c.match(/<span class="chip ?(\w*)">/)[1]), ['lime', 'lime', '', 'sun', 'sun', '']);
   // an arrow says which way, except when it is the same
@@ -416,7 +416,7 @@ test('Edit chooses the readings on Today and their order, and they stay over a r
   for (const id of ['wrist', 'weight', 'asleep', 'vo2max']) await app.tap('bodyRow', { id });
   await app.tap('bodyMove', { id: 'weight', n: '-1' });
   const names = a => [...a.screen().matchAll(/<div class="t">[\s\S]*?<\/svg><\/span><span>([^<]+)/g)].map(m => m[1]);
-  assert.deepEqual(names(app), ['Sleep on time', 'Burn', 'Weight', 'Wrist temperature', 'Hours of sleep', 'VO2 max']);
+  assert.deepEqual(names(app), ['Sleep on time', 'Burn from your watch', 'Weight', 'Wrist temperature', 'Hours of sleep', 'VO2 max']);
   const seen = words(app.screen());
   // Weight is shown in the unit of the profile, with its difference worked out in that unit.
   assert.match(seen, /Weight 179\.9 lb 0\.9 0\.9 below usual/);
