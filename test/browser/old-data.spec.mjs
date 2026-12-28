@@ -50,14 +50,15 @@ async function openThis(context, version) {
 }
 
 // Every part is as it was. This version may only add: a field it fills in for older data, and for a planned set that
-// was removed, the exercise it was removed from.
+// was removed, the exercise it was removed from. And to `saves`, the count of this window's saves next to the older ones.
 function expectKept(now, was) {
   for (const part of Object.keys(was)) {
     const want = structuredClone(was[part]);
     if (part === 'training') for (const b of Object.values(want.blocks)) b.cutFor = { '0|0|0': 'wobble-press', '1|0|1': 'sofa-lift', ...b.cutFor };
     // The warm-ups changed by hand: none yet in data from before they could be.
     if (part === 'training') for (const b of Object.values(want.blocks)) b.warmSets ??= [];
-    if (['targets', 'profile', 'settings', 'meta'].includes(part)) expect(now[part], part).toMatchObject(want);
+    if (part === 'saves') expect(Object.keys(now[part]), part).toHaveLength(Object.keys(want).length + 1);
+    if (['targets', 'profile', 'settings', 'meta', 'saves'].includes(part)) expect(now[part], part).toMatchObject(want);
     else expect(now[part], part).toEqual(want);
   }
 }
