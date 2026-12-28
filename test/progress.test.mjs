@@ -660,6 +660,7 @@ test('with too few watch days a correction already found is not used for now, an
   assert.match(energy, /class="chip sun">Correction not used</);
   assert.match(energy, /Watch correction<\/span><span[^>]*>not used for now</);
   assert.match(copied, /\(from your watch, correction not used for now\)\n/);
+  assert.match(copied, /\nWatch correction: not used for now · 9 complete days/);
   assert.doesNotMatch(energy, /Not corrected yet|not corrected yet/);
 });
 

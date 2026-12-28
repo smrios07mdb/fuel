@@ -3148,13 +3148,13 @@ test('only a snack logged before 4 AM on its own day is one of the night', () =>
   for (const slot of ['Breakfast', 'Lunch', 'Dinner']) assert.equal(night(slot, '2030-01-16T00:20:00'), false, slot);
 });
 
-// Lunch and a snack on the day before, then a copy at 12:30 AM: the whole day, or one meal repeated. The stew is made up.
-const afterACopy = async meal => {
+// Lunch and a snack on the day before, then a copy at `time`, 12:30 AM unless said: the whole day, or one meal repeated. The stew is made up.
+const afterACopy = async (meal, time = '00:30') => {
   const app = openApp();
   logStew(app, '12:30', 'Lunch');
   logStew(app, '15:40', 'Snacks');
   app.run(`S.log['2030-01-15'] = S.log['2030-01-16']; delete S.log['2030-01-16']; save()`);
-  setClock(app, '2030-01-16T00:30:00');
+  setClock(app, `2030-01-16T${time}:00`);
   app.run('ui.date = ui.now = today()');
   await app.tap('tab', { t: 'foods' });
   if (meal) {
@@ -3183,6 +3183,13 @@ test('one snack repeated after midnight is still a snack of the night', async ()
   const app = await afterACopy('Snacks');
   assert.equal(app.run('nightSnack(today(), entries(today())[0])'), true);
   assert.deepEqual(sentFor(app), [['Snacks', 0, false]]);
+});
+
+test('a snack repeated in the day is a copy, which waits for the afternoon', async () => {
+  for (const time of ['04:00', '10:00']) {
+    const app = await afterACopy('Snacks', time);
+    assert.deepEqual(sentFor(app), [['Snacks', 15, true]], time);
+  }
 });
 
 test('one other meal repeated is a copy, which waits for its time', async () => {

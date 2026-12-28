@@ -68,7 +68,7 @@ function weekText(start){
   if(s.bf!==null){const cs=compSplit(WINDOW);L.push('Body composition (scale): body fat 7-day avg '+r1(s.bf)+'%'+(s.bfPrev!==null?' ('+signed(s.bf-s.bfPrev,1)+' pts vs prior week)':'')+(s.fk!==null?' · fat mass '+r1(toDisp(s.fk))+' '+u:'')+(s.lk!==null?' · lean '+r1(toDisp(s.lk))+' '+u:'')+(cs.fat!==null?' · last '+WINDOW+' d trend: fat '+signed(toDisp(cs.fat),dp)+' '+u+', lean '+(cs.lean!==null?signed(toDisp(cs.lean),dp)+' '+u:'n/a'):''))}
   if(gi.reached)L.push('Goal weight: '+r1(toDisp(gi.goal))+' '+u+', reached on '+longDate(gi.reached.day));
   else if(gi.goal&&gi.cur!==null)L.push('Goal weight: '+r1(toDisp(gi.goal))+' '+u+', '+signed(toDisp(gi.goal-gi.cur),1)+' '+u+' to go · at 28-day trend ('+pace(gi.rate===null?null:gi.rate*7)+'): '+etaText(gi.trendEta)+' · at plan pace: '+etaText(gi.planEta));
-  L.push('Watch correction: '+(td.calibrated?'corrected × '+td.factor.toFixed(2):'not corrected yet')+' · '+td.fed+' complete days in the last '+WINDOW+' ('+LEARN_FED+' needed to correct the watch)');
+  L.push('Watch correction: '+(!td.calibrated?'not corrected yet':td.way==='watch'?'corrected × '+td.factor.toFixed(2):'not used for now')+' · '+td.fed+' complete days in the last '+WINDOW+' ('+LEARN_FED+' needed to correct the watch)');
   L.push('','Days:');
   const by={};let tot=0;
   const dayAim=k=>{ // said where it is not the plain target in the Goal line
