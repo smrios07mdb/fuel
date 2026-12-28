@@ -252,13 +252,13 @@ test('the gear carries the count of things to check, and Settings lists them', a
     render();
   }, TODAY);
   const gear = page.getByRole('button', { name: GEAR });
-  // yesterday is open and there is no backup
-  await expect(gear.locator('.badge')).toHaveText('2');
-  await expect(gear).toHaveAccessibleName('Settings, 2 things to check');
+  // the targets are still the starting numbers, yesterday is open and there is no backup
+  await expect(gear.locator('.badge')).toHaveText('3');
+  await expect(gear).toHaveAccessibleName('Settings, 3 things to check');
   await expect(gear.locator('.badge')).toHaveCSS('background-color', 'rgb(255, 199, 54)');
   await expect(page.locator('#app')).not.toContainText(/not logged|No backup/);
   await gear.click();
-  await expect(page.locator('#app .alert .at')).toHaveText(['Jan 14 is not marked complete.', 'No backup yet.']);
+  await expect(page.locator('#app .alert .at')).toHaveText(['Starting numbers. Set your own.', 'Jan 14 is not marked complete.', 'No backup yet.']);
   await expect(page.locator('#app .btn.pri')).toHaveCount(1);
   await page.locator('#app .alert', { hasText: 'not marked complete' }).getByRole('button', { name: 'Open' }).click();
   await expect(title(page)).toHaveText('Foods');

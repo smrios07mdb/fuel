@@ -595,6 +595,24 @@ test('a day is full from 90% of its target, and today counts once it is full', a
   assert.match(await onProgressPage(app), />Enough food on 1 of 1 day</);
 });
 
+test('the week is counted from the first day with food, and says so before there is one', async () => {
+  const app = openApp();
+  const title = async () => (await onProgressPage(app)).match(/class="ctitle">([^<]*)</)[1];
+  const ate = (k, kcal) => app.run(`S.log['${k}']={entries:[{id:'e${k}',slot:'Lunch',name:'Stew',g:100,kcal:${kcal},p:1,c:1,f:1}]}`);
+  setClock(app, '2030-01-14T12:00:00'); // a Monday
+  app.run('ui.date=ui.now=today()');
+  assert.equal(await title(), 'No food logged yet');
+  setClock(app, '2030-01-16T12:00:00');
+  app.run('ui.date=ui.now=today()');
+  assert.equal(await title(), 'No food logged yet', 'two days with nothing are not two days short');
+  ate('2030-01-16', 500);
+  assert.equal(await title(), 'No day with enough food yet', 'the first day, not yet full');
+  ate('2030-01-16', 2600);
+  assert.equal(await title(), 'Enough food on 1 of 1 day', 'the days before the first food are not counted');
+  ate('2030-01-15', 500);
+  assert.equal(await title(), 'Enough food on 1 of 2 days');
+});
+
 test('the last 28 days give weight, food and a lift a line each, with what changed', async () => {
   const app = progressPhone();
   assert.match(shown(await onProgressPage(app)), /Weight No weigh-ins yet Food No complete days in 28 days Lifts No sets yet/);

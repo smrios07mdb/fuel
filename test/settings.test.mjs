@@ -58,6 +58,66 @@ test('a settings screen keeps its first line up to date as fields are saved', as
   assert.doesNotMatch(text(app, '#leadb'), /Add your key/);
 });
 
+const STARTING = 'Starting numbers. Set your own.';
+const settingsPage = async (app, p) => { await app.tap('tab', { t: 'settings' }); if (p) await app.tap('sp', { p }); return app.screen(); };
+const change = (app, set, value, str) => app.fire('change', { dataset: { set, ...(str && { str: '1' }) }, value });
+// The line under Things to check, with the names of its buttons. null when there is none.
+const startingLine = app => app.json(`thingsToCheck().filter(t=>t.text==='${STARTING}').map(t=>t.btns.map(b=>b[0]))`)[0] || null;
+
+test('a new phone says its targets and profile are starting numbers, until each is changed', async () => {
+  const app = openApp();
+  await settingsPage(app, 'targets');
+  assert.match(text(app, '#leadp') || app.screen(), /Starting numbers\. Set your own\. Your target is 2,600 kcal a day/);
+  assert.match(await settingsPage(app, 'profile'), /<p id="leadp">Starting numbers\. Set your own\. Add a weight/);
+  assert.match(await settingsPage(app), /Things to check[\s\S]*Starting numbers\. Set your own\.[\s\S]*>Daily targets<\/button>[\s\S]*>Profile<\/button>/);
+  assert.deepEqual(startingLine(app), ['Daily targets', 'Profile']);
+
+  await settingsPage(app, 'profile');
+  change(app, 'profile.age', '41');
+  assert.doesNotMatch(text(app, '#leadp'), /Starting numbers/, 'gone as the field is saved');
+  assert.deepEqual(startingLine(app), ['Daily targets']);
+  assert.match(await settingsPage(app, 'targets'), /Starting numbers/);
+  change(app, 'targets.kcal', '2200');
+  assert.doesNotMatch(text(app, '#leadp'), /Starting numbers/);
+  assert.equal(startingLine(app), null);
+  assert.doesNotMatch(await settingsPage(app), /Starting numbers/);
+});
+
+test('someone who set targets never sees "Starting numbers", on Profile neither', async () => {
+  const set = {
+    calories: 'S.targets.kcal=2200', protein: 'S.targets.p=150', goal: "S.targets.goal='maintain'", 'goal weight': 'S.targets.goalKg=80',
+    'training days': 'S.targets.trainOn=true', 'choice at the goal': "S.targets.atGoal='keep'",
+    'back to the first numbers on a later day': "S.targetHistory={'2020-01-01':{kcal:2200,p:190,c:190,f:75}}",
+  };
+  for (const [what, code] of Object.entries(set)) {
+    const app = openApp();
+    app.run(`${code};save()`);
+    const again = openApp(app.localStorage);
+    assert.equal(startingLine(again), null, what);
+    for (const p of ['targets', 'profile', null]) assert.doesNotMatch(await settingsPage(again, p), /Starting numbers/, `${what}, ${p}`);
+  }
+});
+
+test('targets that were never set still say so with food logged, a changed unit and after an erase', async () => {
+  const app = openApp();
+  await logByPaste(app, LINES);
+  app.run("S.settings.unit='kg';save()");
+  assert.deepEqual(startingLine(openApp(app.localStorage)), ['Daily targets', 'Profile']);
+  change(app, 'targets.kcal', '2200');
+  await eraseAll(app);
+  await replace(app);
+  assert.deepEqual(startingLine(app), ['Daily targets', 'Profile']);
+});
+
+test('erase names the foods and meals left as the starter ones', async () => {
+  const app = await usedPhone();
+  await eraseAll(app);
+  assert.match(app.sheet(), /<th scope="row">Foods<\/th><td>16<\/td><td>15 starter foods<\/td>/);
+  assert.match(app.sheet(), /<th scope="row">Saved meals<\/th><td>4<\/td><td>4 starter meals<\/td>/);
+  await pickFile(app, JSON.stringify(openApp().json('S')));
+  assert.doesNotMatch(app.sheet(), /starter/, 'a backup brings its own');
+});
+
 test('VoiceOver is told whether targets are in grams or percent, and which goal is picked', async () => {
   const app = openApp();
   const picked = () => [...app.screen().matchAll(/data-a="(tmode|goal)" data-.="([a-z]+)"[^>]*aria-pressed="true"/g)].map(m => m.slice(1).join(' '));
@@ -240,7 +300,7 @@ const BAD_FILE = /This file cannot be used\. Nothing was changed\./;
 const ROWS = ['Food days', 'Food entries', 'Weigh-ins', 'Foods', 'Saved meals', 'Health days', 'Body days'];
 // The two columns of counts on the open sheet, as { row: [on this phone, after] }.
 const counts = app => Object.fromEntries([...app.sheet().matchAll(/<tr><th scope="row">(.*?)<\/th><td>(.*?)<\/td><td>(.*?)<\/td><\/tr>/g)]
-  .map(([, row, now, after]) => [row, [+now, +after]]));
+  .map(([, row, now, after]) => [row, [+now, parseInt(after, 10)]])); // after an erase some say what they are: "4 starter meals"
 const BEFORE_AND_AFTER_ERASE = {
   'Food days': [1, 0], 'Food entries': [2, 0], 'Weigh-ins': [1, 0], Foods: [16, 15], 'Saved meals': [4, 4], 'Health days': [1, 0], 'Body days': [1, 0],
 };
@@ -1443,7 +1503,7 @@ test('Settings says how many of Apple’s scores are saved and how far ours is, 
 
 test('the gear counts what needs a look, and Settings lists it', async () => {
   const { app, k } = await openBody();
-  app.run('S.meta.lastBackup=Date.now();render()');
+  app.run('S.meta.lastBackup=Date.now();S.targets.p=180;render()'); // his own targets: no line for starting numbers
   const y = app.run('addDays(today(),-1)');
   app.run(`S.log['${y}']={entries:[{id:'m',slot:'Lunch',name:'Test stew',g:300,kcal:640,p:50,c:40,f:12}]};render()`);
   // yesterday is open. A meal not eaten is not counted: it has its Add button on Foods

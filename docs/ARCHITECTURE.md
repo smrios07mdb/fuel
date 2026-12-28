@@ -171,7 +171,7 @@ weights: {date: kg}
 targets: {kcal, p, c, f, mode, pp, pc, pf, goal, goalKg, trainOn?, trainKcal?, trainFrom?, trainDays?, trainDaysOwn?, atGoal?, losePct?, bulkPct?}
 ```
 
-A logged entry has its own numbers, for the grams eaten. Editing a food changes past entries and saved usual days only if Sergio chooses that. `seed` in `page/data.js` is only what a fresh install starts with. Added later:
+A logged entry has its own numbers, for the grams eaten. Editing a food changes past entries and saved usual days only if Sergio chooses that. `seed` in `page/data.js` is only what a fresh install starts with. Its targets and profile are starting numbers, and the page says "Starting numbers. Set your own." on Daily targets, on Profile and under Things to check. It stops once a target differs, now or in `targetHistory`, and Profile also once a profile field differs (`startingTargets`). No mark is stored. Added later:
 
 - `training`: every program and logged set. [Training data](training-data.md) describes it, and the backup file.
 - `goalDays`: `{date: the goal before}`, the days the goal changed, or the plan stopped at the goal weight, for the watch correction. Data without it has had no change.

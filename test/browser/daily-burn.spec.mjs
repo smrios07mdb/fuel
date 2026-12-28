@@ -43,7 +43,7 @@ test('Today says there is no watch data for a day Health had nothing for, and do
   await fill(page, Array.from({ length: 28 }, (_, n) => n < 2 ? null : 14));
   await answer(bodyDay(TODAY));
   const line = page.locator('#app').getByText('No watch data for Mon.'), gear = page.getByRole('button', { name: GEAR });
-  await page.evaluate(() => { S.meta.lastBackup = Date.now(); delete S.healthRead; render(); });
+  await page.evaluate(() => { S.meta.lastBackup = Date.now(); S.targets.p = 180; delete S.healthRead; render(); }); // own targets: no line for starting numbers
   await expect(gear.locator('.badge')).toHaveText('1');
   await expect(line).toHaveCount(0);
   await page.evaluate(() => { S.healthRead = { at: Date.now() }; render(); });
