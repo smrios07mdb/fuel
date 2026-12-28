@@ -1380,3 +1380,12 @@ test('a cycle newly marked lighter keeps its finished day as a normal one, and t
   await loadProgram(app, two(true));
   assert.deepEqual(app.json("blocks()['made-up-a'].program"), program);
 });
+
+test('Train with no program says where a program file comes from and what is in it', async () => {
+  const app = openApp(), screen = await onTrain(app);
+  assert.match(screen, />No training program yet\.</);
+  assert.ok(screen.includes('<p>mTOR does not make programs. It reads one from a .json file: a set number of weeks with your days, exercises and sets. Save the file to Files on this iPhone, then tap Load program file.</p>'));
+  assert.match(screen, /class="petri sleeps"/);
+  assert.match(screen, /data-a="loadProgram">Load program file</);
+  assert.doesNotMatch(screen, /training block|dish is empty/);
+});

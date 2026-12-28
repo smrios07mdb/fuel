@@ -48,11 +48,11 @@ const WAYS = {
   erase: { replace: 'Erase all data', done: 'All data erased', open: page => page.getByRole('button', { name: 'Erase all data' }).click() },
 };
 
-async function expectCounts(page) {
+async function expectCounts(page, erase) { // after an erase, what is left is named as the starter items
   await expect(sheet(page).locator('thead th')).toHaveText(['On this phone', 'After']);
   await expect(sheet(page).locator('tbody tr')).toHaveText([
-    /^Food days\s*1\s*0$/, /^Food entries\s*1\s*0$/, /^Weigh-ins\s*0\s*0$/, /^Foods\s*16\s*15$/,
-    /^Saved meals\s*4\s*4$/, /^Health days\s*0\s*0$/, /^Body days\s*0\s*0$/,
+    /^Food days\s*1\s*0$/, /^Food entries\s*1\s*0$/, /^Weigh-ins\s*0\s*0$/, erase ? /^Foods\s*16\s*15 starter foods$/ : /^Foods\s*16\s*15$/,
+    erase ? /^Saved meals\s*4\s*4 starter meals$/ : /^Saved meals\s*4\s*4$/, /^Health days\s*0\s*0$/, /^Body days\s*0\s*0$/,
   ]);
 }
 
@@ -62,7 +62,7 @@ for (const [name, way] of Object.entries(WAYS)) {
     const before = await stored(page);
     for (const leave of [() => button(page, 'Cancel').click(), () => button(page, 'Close').click(), () => page.mouse.click(10, 10)]) {
       await way.open(page);
-      await expectCounts(page);
+      await expectCounts(page, name === 'erase');
       await expect(sheet(page)).toContainText(SAVED);
       expect(await stored(page), 'nothing changes while the sheet is open').toBe(before);
       expect(await snapshots(page), 'the safety copy pushes nothing out').toEqual(KEPT);

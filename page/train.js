@@ -821,7 +821,7 @@ function vTrain(){
   const v=trNow();
   if(!v)ui.focus=null;
   else if(ui.focus)return vFocus();
-  if(!v)return `<div class="top"><div><h1>Train</h1></div></div><div class="card none"><div class="petri sleeps" aria-hidden="true"><div>${tor('asleep')}</div></div><div><h2 id="leadp">No training program yet.</h2><p>The dish is empty. Load a program file and your days grow here.</p></div><button class="btn pri" data-a="loadProgram">Load program file</button></div><p class="note under">A program file is a .json file that holds one training block.</p><input type="file" id="progfile" accept="application/json,.json" style="display:none">`;
+  if(!v)return `<div class="top"><div><h1>Train</h1></div></div><div class="card none"><div class="petri sleeps" aria-hidden="true"><div>${tor('asleep')}</div></div><div><h2 id="leadp">No training program yet.</h2><p>mTOR does not make programs. It reads one from a .json file: a set number of weeks with your days, exercises and sets. Save the file to Files on this iPhone, then tap Load program file.</p></div><button class="btn pri" data-a="loadProgram">Load program file</button></div><input type="file" id="progfile" accept="application/json,.json" style="display:none">`;
   const b=blocks()[v.b],p=b.program,cy=p.cycles[v.c],day=trDay(b,v.c,v.d),list=trSlots(b,v.c,v.d);
   const todo=list.filter(x=>!x.skip),nx=trNextUp(list),open=trOpenOne(list),over=todo.length>0&&!nx;
   const fib=fibres(list),saved=!over&&trSaved(b,v.c,v.d);

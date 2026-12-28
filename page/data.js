@@ -80,6 +80,16 @@ function seed(){
     profile:{sex:'m',age:35,heightCm:178,activity:1.55},
     settings:{unit:'lb',usdaKey:'',branded:false}};
 }
+/* The targets, and then the profile too, are still those a new phone starts with. Nothing keeps a mark of it: one value
+   that is not seed()'s, now or on a day before, means the targets were set, and then nothing says STARTING */
+const STARTING='Starting numbers. Set your own.';
+function startingTargets(){
+  const d=seed().targets,same=o=>['kcal','p','c','f'].every(k=>o[k]===d[k]);
+  // a field seed() does not have, such as a training day target, counts once it holds something
+  return Object.entries(S.targets).every(([k,v])=>hasKey(d,k)?v===d[k]:!v||v==='ask')
+    &&Object.values(S.targetHistory).every(h=>same(h)&&!h.train&&!h.pct);
+}
+const startingProfile=()=>startingTargets()&&Object.entries(seed().profile).every(([k,v])=>S.profile[k]===v);
 let S,fresh=false,snapT=0;
 /* The iPhone app keeps the data in files on the phone, which the watch can be sent: there window.fuelFiles is set
    (apple/Phone/bridge.js), with the same three calls as browser storage. A browser has none and uses its own storage.

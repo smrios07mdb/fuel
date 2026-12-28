@@ -284,7 +284,7 @@ One `low` and one `high` hold for every muscle. The picture's different aims for
 
 #### This week and Last 28 days
 
-- A dish fills to that day's food as a part of its target. A day has **enough food** from 90% of the target, the same line Today uses for "kcal are short". The card says "Enough food on 1 of 1 day", counted over the days before today, and today once it has enough. A tap on the card opens the week screen, day by day, with the pace and the week summary.
+- A dish fills to that day's food as a part of its target. A day has **enough food** from 90% of the target, the same line Today uses for "kcal are short". The card says "Enough food on 1 of 1 day", counted from the first day with food, over the days before today, and today once it has enough. Before any food is logged it says "No food logged yet". A tap on the card opens the week screen, day by day, with the pace and the week summary.
 - On that screen, a day to come says Training or Rest only once it was marked as one. With no complete day it says "No day marked complete from Jan 14 to Jan 20."
 - **Weight** is the 7-day average at the last weigh-in, and its change since the first weigh-in of the 28 days.
 - **Food** is the mean of the complete days of the 28, against the mean of their targets. On target is within 10%, as on the food chart. The line has one point for each 7 days.

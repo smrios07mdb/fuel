@@ -594,7 +594,7 @@ test('without Apple Health, Today asks to connect it', async () => {
   await app.tap('tab', { t: 'today' });
   assert.deepEqual(drawings(app), [['––', '--'], ['––', '--']]);
   assert.match(words(app.screen()), /^Today .*Sleep ATP Load Connect Apple Health\. Today reads your sleep and heart readings from it\. Connect Apple Health$/);
-  assert.match(app.screen(), /aria-label="Settings, 1 thing to check"/);
+  assert.match(app.screen(), /aria-label="Settings, 2 things to check"/); // and its targets are still the starting numbers
   assert.deepEqual(phone.asked, []);
   await app.tap('bodyHealth');
   assert.match(app.screen(), /<h1>Apple Health<\/h1>/);
