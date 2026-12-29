@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { openApp, fromPlus, logByPaste, text, openMealOf, editEntry, todayTotals, rounded, LINES, LINES_TOTAL, fill, setClock, phoneInbox, watchApp, arrive, meal, tapTime, eatDays, moveTo } from './helpers.mjs';
+import { openApp, fromPlus, logByPaste, text, openMealOf, editEntry, todayTotals, rounded, LINES, LINES_TOTAL, fill, setClock, phoneInbox, watchApp, arrive, meal, tapTime, eatDays, moveTo, entryOf } from './helpers.mjs';
 
 test('pasted food is logged with the right totals and is still there after a reload', async () => {
   const app = openApp();
@@ -1015,4 +1015,63 @@ test('what is left of kcal and protein on many made-up days, for the watch and t
   assert.deepEqual(days, JSON.parse(readFileSync(LEFT_FIXTURE, 'utf8')), 'run with UPDATE_FIXTURES=1 if the page changed what it shows on purpose');
   const apart = days.filter(d => ['kcal', 'p'].some(k => Math.round(d.target[k] - d.eaten[k]) !== d.left[k]));
   assert.ok(apart.length > 50, `the days tell the two orders of rounding apart: ${apart.length}`);
+});
+
+// Two made-up weigh-ins in kilograms, and the sheet open on one of them. was: what its Save button names as that day
+function weighPhone() {
+  const app = openApp();
+  app.run(`S.settings.unit='kg';S.weights={'2020-01-03':80,'2020-01-05':81.6466};S.body={'2020-01-05':{fat:18,lean:66}};S.weightTyped={};save()`);
+  app.run(`openWeigh('2020-01-05')`);
+  const was = (app.sheet().match(/data-a="saveW"[^>]*data-was="([^"]+)"/) || [])[1];
+  const save = async (day, kg, fat = '18') => { fill(app, { '#wd': day, '#wv': kg, '#wf': fat }); await app.tap('saveW', { src: 'wv', date: 'wd', fat: 'wf', ...(was && { was }) }); };
+  return { app, save, days: () => app.json('[S.weights, S.body]') };
+}
+const BEFORE = [{ '2020-01-03': 80, '2020-01-05': 81.6466 }, { '2020-01-05': { fat: 18, lean: 66 } }];
+
+test('a new date in Edit weigh-in moves it and leaves nothing on the old day, and Undo moves it back', async () => {
+  const { app, save, days } = weighPhone();
+  await save('2020-01-04', '81.6');
+  assert.deepEqual(days(), [{ '2020-01-03': 80, '2020-01-04': 81.6466 }, { '2020-01-04': { fat: 18, lean: 66 } }], 'as it was measured');
+  assert.deepEqual(app.json('[S.weightBy, S.weightTyped]'), [{ '2020-01-05': 'deleted' }, { '2020-01-04': true }], 'as a delete and a typed weigh-in');
+  await app.tap('undo');
+  assert.deepEqual(days(), BEFORE);
+});
+
+test('a moved weigh-in takes the new numbers typed with it', async () => {
+  const { save, days } = weighPhone();
+  await save('2020-01-03', '79', '17');
+  assert.deepEqual(days(), [{ '2020-01-03': 79 }, { '2020-01-03': { fat: 17 } }]);
+});
+
+test('a weigh-in is not saved on a day still to come', async () => {
+  const { app, save, days } = weighPhone();
+  await save(app.run('addDays(today(),1)'), '79');
+  assert.deepEqual(days(), BEFORE);
+  assert.match(text(app, '#toast'), /Pick today or an earlier day\./);
+});
+
+test('an edit to a food the watch took back meanwhile says it is gone, not saved', async () => {
+  const phone = phoneInbox(), app = watchApp(phone), day = app.run('today()');
+  arrive(app, phone, meal('m1', day));
+  await editEntry(app, app.run('entries(today())[0].id'));
+  arrive(app, phone, entryOf('u1', day, '12:05', 'undo', { of: 'm1' }));
+  fill(app, { '#eg': '300', '#es': 'Lunch', '#ea': '' });
+  await app.tap('entryOk');
+  assert.doesNotMatch(text(app, '#toast'), /Entry saved/);
+  assert.match(text(app, '#toast'), /This food was removed, so nothing changed\. Log it again\./);
+  assert.equal(app.run('entries(today()).length'), 0);
+  assert.equal(app.sheet(), '');
+});
+
+test('lines under a pasted date that does not exist are refused, not logged to a day nobody sees', async () => {
+  const app = openApp();
+  const line = name => `lunch | ${name} | 200 g | kcal=300 p=20 c=30 f=10`;
+  const paste = ['2020-02-30', line('Made-up stew'), 'date: 2020-13-01', line('Made-up soup'), '2020-03-01', line('Made-up bowl')].join('\n');
+  assert.deepEqual(app.json(`parseLog(${JSON.stringify(paste)}, today()).map(i => [i.name, i.kind, i.msg, i.k])`).map(([name, kind, msg, k]) => [name, kind, msg, kind === 'err' ? null : k]), [
+    ['Made-up stew', 'err', '2020-02-30 is not a real date. Fix it and paste again.', null],
+    ['Made-up soup', 'err', '2020-13-01 is not a real date. Fix it and paste again.', null],
+    ['Made-up bowl', 'new', '', '2020-03-01'],
+  ]);
+  await logByPaste(app, paste);
+  assert.deepEqual(app.json('Object.keys(S.log).filter(k => S.log[k].entries.length)'), ['2020-03-01']);
 });
