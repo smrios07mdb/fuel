@@ -1,113 +1,144 @@
 # Three cells for Sleep, ATP and Load
 
-Drawings only. Nothing here is built. Sergio picks a family, then the build tasks at the end start.
+Drawings only. Nothing here is built. Sergio picks a colour version, then the build tasks at the end start.
 
-Sergio asked on Dec 29, 2026: "changing the heart icon into something cell related. Could it be like a cell working out? and sleep a cell sleeping? That way we have 3 cells doing the things?"
+Every number in the pictures is made up.
 
-Today Sleep is a pink mitochondrion, ATP is Tor, and Load is a heart (`docs/today-health.md`). Every number in the pictures is made up.
+## Round two: one matching set
 
-## All families on one sheet
+Sergio, Dec 29, 2026, on round one: "I like sleep cell for B, load for C. I think they should all look alike more so the size is more symmetric. I like the night cap. I'm not sure how much I like them being pink. Maybe the should change color related to the number?"
 
-![Today's icons, then families A, B and C](three-cells/0-all-families.png)
+So the set is fixed, and only its colour is open:
 
-| Family | Sleep | ATP | Load |
+- **Sleep** is the bean in its nightcap.
+- **ATP** is Tor. He does not change.
+- **Load** is the striped muscle cell with its face: eyes open under the aim, happy inside it, shut tight with a sweat drop over it.
+
+![Today's icons, then the set in versions a, b and c](three-cells/set/0-set-in-three-colours.png)
+
+| Version | Sleep | ATP | Load |
 | --- | --- | --- | --- |
-| A. One Tor, three poses | Tor in a nightcap | Tor, who no longer flexes | Tor curling two dumbbells |
-| B. Three siblings | a bean lying down, in a nightcap | Tor, as he is | a broad cell pressing a barbell |
-| C. Real cells | a nerve cell, in a nightcap | Tor, as he is | a striped muscle cell with a face |
+| a. Colour follows the number | lime, sun or coral, by its range | Tor, as he is | sun under its aim, lime inside, red over |
+| b. Each its own colour | blue | Tor, as he is | orange, red over the aim |
+| c. Today's pink | pink | Tor, as he is | pink, red over the aim |
 
-In B and C Tor does not change. In A he changes in one way: he no longer flexes with happy eyes when Load is inside the aim, on Today and in the widgets. The Tor with the dumbbells says it, with the same arms and the same eyes. Two Tors flexing side by side would say one thing twice.
+Between the versions only the fill changes. The shapes, the faces and the marks are the same in all three.
 
-A piece of one family can go with a piece of another, such as B's Sleep with C's Load.
+## What makes them one set
 
-Each family on the watch and on the iPhone:
+[The three with the lines they share](three-cells/set/1-one-set.png).
 
-- A: [watch](three-cells/1-family-a-watch.png), [iPhone](three-cells/1-family-a-iphone.png)
-- B: [watch](three-cells/2-family-b-watch.png), [iPhone](three-cells/2-family-b-iphone.png)
-- C: [watch](three-cells/3-family-c-watch.png), [iPhone](three-cells/3-family-c-iphone.png)
-- [All of them at the smallest sizes](three-cells/4-smallest.png)
+Sleep and Load were moved to Tor's measures, in a box of 56:
 
-The watch sheets show Light first, then Black. The iPhone has one look.
+| | All three |
+| --- | --- |
+| Body | from 2 to 54: the same height and the same foot line |
+| Ink line | Tor's: 2 px on the iPhone, 1.7 on the watch, none on Black |
+| Eyes | Tor's ink eyes, at Tor's height |
+| Number | Tor's plain ink, on Tor's baseline. Two digits at 22, Load's four characters at 19 |
+| Old | Tor's dim body and dim line, with the number kept |
+| No number | Tor's dashed line and two dashes |
 
-## What every family keeps
+Each keeps its own outline: a bean that leans, a round cell, an upright cell with stripes. Only the nightcap and the sweat drop stand above the body.
 
-These are Sergio's choices of Dec 25, 2026, and the rules of today's bean and heart.
+What changed from round one:
 
-- One solid shape with a thick ink line, and the number inside it, white with an ink outline.
-- Pink is the score. Sleep fills from the left, to its score out of 100. Load fills from the foot, to its score out of 21.
-- Today's aim for Load is two lime marks on the wall. Load over the aim is red, from the top of the aim up.
-- An old score is dim and keeps its number. It has no aim marks and no red.
-- No number: nothing is lit, and two dashes.
-- In one colour, lit is bright white and the rest faint. The part over the aim is solid white above a thin gap.
-- On Black there is no line round the shape. Arms, weights and the nightcap are white there.
-- The colours are today's. Pink still means body, lime the aim, coral over.
+- **The bean is as tall as Tor**, and one solid colour as he is. It no longer fills from the left: half lit, a low Sleep looked washed out.
+- **The muscle cell is rounded**, not a lemon. Its number grows from 15.5 to 19, which is 17.6 px on the watch face part. Today's heart has 16.5 px there.
+- **Eyes and numbers are ink**, not white with an outline.
+- **Tor is the same drawing.** The sheet shows today's Tor beside Tor in the set.
 
-## What is new
+## Version a: every range
 
-**The face says what the colour says.** Load's eyes are open under the aim, happy inside it and shut tight over it. Over the aim there is also a sweat drop. So red is never the only sign, also in one colour.
+[Every range, on Light, violet and Black](three-cells/set/2-a-every-range.png). [The same in one colour, and the sleeper beside Tor](three-cells/set/2-a-one-colour.png).
 
-**Sleep's eyes are always shut.** It is asleep at every score. Only the pink part and the number change.
+The colours are Tor's from the code: four ranges, three colours (`docs/body.md`, "The four ranges of the live number").
 
-## Sleep is never a sleeping Tor
+| Range | Colour | Sleep says it too | Tor says it too |
+| --- | --- | --- | --- |
+| Charged | lime | asleep, with two sparks | eyes open, with two sparks |
+| Steady | lime | asleep | eyes open |
+| Low | sun | eyes half open | eyes half shut |
+| Empty | coral | wide awake, with bags | eyes shut |
 
-Tor shuts his eyes too: with an old score, with none, and when the live ATP is Empty. Three rules keep the two apart.
+Load goes by its aim, never by how high it is:
 
-1. **Only Sleep wears the nightcap.** It wears it in every state. The cap stands out of the shape, so it shows in one colour too.
-2. **Only Tor has the z, the dashed line and coral.** Sleep never has a z. Sleep with no number is the unlit shape. Its line is solid where there is one, in Light and on violet. On Black and in one colour there is no line, and the nightcap tells the two apart.
-3. **Their numbers differ.** Sleep's is white with an ink outline. Tor's is plain ink, or dim.
+| Load | Colour | It says it too |
+| --- | --- | --- |
+| Under the aim | sun | eyes open, the fill under the aim marks |
+| Inside | lime | happy eyes, the fill between the marks |
+| Over | coral | eyes shut tight, a sweat drop, the fill over the marks |
 
-In B and C the outline differs as well. In A it does not: Sleep is Tor's own shape, so there the cap does the work alone.
+So no range is said by colour alone. In one colour the eyes, the sparks and the fill still say it, and Load over the aim is solid white above a thin gap.
 
-Each watch sheet has the six side by side, under "Sleep is never a sleeping Tor".
+**The sleeper is never Tor Empty, old or dim.** The cap and the bean say Sleep at every score, also in one colour. A sleeper with shut eyes is lime. A coral sleeper is wide awake, where a coral Tor has his eyes shut. Only Tor has the z.
+
+Not decided here: Sleep's cut-offs. The sheets use the ones the watch shows for the live ATP: 75, 45 and 15. Sleep has no ranges in the code today.
+
+## Each version in every place
+
+Watch sheets: enlarged, Load through a day, Sleep through the scores, old and no number, the Body screen in Light then Black, real size, the watch face. iPhone sheets: Today, the large widget, the Lock Screen in one colour.
+
+- a: [watch](three-cells/set/3-a-watch.png), [iPhone](three-cells/set/3-a-iphone.png)
+- b: [watch](three-cells/set/4-b-watch.png), [iPhone](three-cells/set/4-b-iphone.png)
+- c: [watch](three-cells/set/5-c-watch.png), [iPhone](three-cells/set/5-c-iphone.png)
+
+The small and medium iPhone widgets draw no Sleep or Load today, so the large one is shown.
 
 ## What was found at real size
 
-Measured on the sheets. The round watch face part is 52 wide, the smallest place Load is drawn today.
-
-| | A | B | C |
+| | a | b | c |
 | --- | --- | --- | --- |
-| Load's number at 52 wide | 13.5 px | 16 px | 14.5 px |
-| Sleep's number at 52 wide | 17.5 px | 18.5 px | 16 px |
-| Told apart in one colour | Sleep and Load have Tor's outline | three outlines | three outlines |
-| What is hard to read | the aim marks sit behind the dumbbells | nothing found | the nerve cell reads as a star, the muscle cell as a lemon; in one colour it has no stripes |
+| New colours for the look | none | two: blue and orange | none |
+| Colour says how the number is | yes, for all three | only for Tor | only for Tor |
+| Load over the aim on the watch | the whole cell turns red | a red band on orange, hard to see at 57 wide | a red band on pink |
+| On a good day | three lime cells | blue, lime, orange | pink, lime, pink |
 
-Today's heart has 16.5 px and the bean 17.5 px at that size.
+- **In a, shape tells the three apart, not colour.** On a good day all three are lime. The cap, the round cell and the stripes still say which is which, as they must in one colour.
+- **In a, Load is sun every morning**, since it starts under the aim. Sun also means Low for Tor.
+- **The cap touches the word "Sleep"** on the watch Body screen. It was made smaller for that and now clears it.
+- **Dropped again:** the sweat drop under 44 wide, and the stripes in one colour.
+- **Tor still flexes** with happy eyes when Load is inside the aim, on the iPhone. Load's own face now says that too. Left as it is.
 
-Dropped, because it could not be read:
+## Recommendation: a
 
-- **The sweat drop under 44 wide.** The tight eyes and the red still say "over".
-- **The muscle cell's stripes in one colour.** The gap at the top of the aim read as one more stripe among them.
-- **A number inside at 30 wide.** None can be read, today's included. A place that small keeps the number beside the drawing, as the week view does for Tor.
+Colour that follows the number gives the three one language, the one Tor already has in the code, and it adds no colour to the look. It is the only version where a glance says how Sleep and Load are, and b's red on orange is hard to see on the watch.
 
-Left out from the start, so that each thing has one sign: a z for Sleep, which is Tor's, and a headband for Load, which would cross the aim marks and the red.
+## Build tasks, once Sergio has picked
 
-## Recommendation: B, three siblings
+Written for a. For b and c, tasks 2 to 5 take that version's fills, and b adds blue and orange to `docs/look.md` in task 1. Each is one pull request.
 
-B gives each of the three its own outline, which A lacks, so they are told apart on the Lock Screen and at 52 wide. It has the largest Load number of the three, and its bean and barbell read at once, where C's nerve cell reads as a star and its muscle cell as a lemon.
-
-A is the most "one character". But its Load number is 13.5 px on the face part, under the 14 the watch asks of words. It also takes Tor's flex away from the middle Tor. C is the most true to biology and the least clear at a glance.
-
-## Build tasks, for the family picked
-
-Written for B. For C only the shapes differ. A has one task more, the last. Each is one pull request.
-
-1. **Rules first.** Change "Sleep is a mitochondrion" and "Load is a heart" in `docs/today-health.md`, the hero block in `docs/look.md`, and the lines that name the bean and the heart in `docs/body.md` and `docs/widgets.md`. Add the three rules above.
-2. **Shapes in FuelCore.** Sleep in `Face/Mito.swift`, Load in `Face/LoadFace.swift`: the outline, the eyes for each state, the cap, the barbell, and the size under which the sweat drop goes. Tests for every state.
+1. **Rules first.** Change "Sleep is a mitochondrion" and "Load is a heart" in `docs/today-health.md`, the hero block in `docs/look.md`, and the lines that name the bean and the heart in `docs/body.md` and `docs/widgets.md`. Add the two tables above. Set Sleep's cut-offs with Sergio, and put them in `scores.json`.
+2. **Shapes in FuelCore.** Sleep in `Face/Mito.swift`, Load in `Face/LoadFace.swift`: the outline, the eyes for each range, the cap, the stripes, the colour for each range, and the size under which the sweat drop goes. Tests for every state.
 3. **Watch.** The Body screen, and the round Load face part in Black, Light and one colour (`apple/Watch/Body/BodyPage.swift`, `apple/Widget/LoadPart.swift`, `MitoPart.swift`). Type-check for the 32-bit watch.
 4. **iPhone widgets.** The large widget and the Lock Screen circle for Load (`apple/PhoneWidget/Views.swift`).
-5. **The page.** Sleep and Load on Today in `page/today.js`. The test in `test/today.test.mjs` that holds the page to the drawing script then reads `three-cells/source/gen.py`.
+5. **The page.** Sleep and Load on Today in `page/today.js`, and the bar under Sleep in the cell's colour. The test in `test/today.test.mjs` that holds the page to the drawing script then reads `three-cells/source/set.py`.
 6. **Pictures of the built screens**, drawn from the app's own code, beside these sheets. Then one look on the watch itself.
-7. **Only for A: Tor stops flexing.** Take the arms and the happy eyes out of Tor on Today and in the iPhone widgets (`flexed` in `Face/Tor.swift`, and Tor on Today in `page/today.js`), and out of "Tor is the ATP score" in `docs/today-health.md`.
 
-Not changed by any task: Tor in B and C, the scores, the aim rule, what VoiceOver says, and the small Sleep and Load icons beside a reading's name.
+Not changed by any task: Tor, the scores, the aim rule, what VoiceOver says, and the small Sleep and Load icons beside a reading's name.
+
+## Round one: three families
+
+Sergio asked on Dec 29, 2026: "changing the heart icon into something cell related. Could it be like a cell working out? and sleep a cell sleeping? That way we have 3 cells doing the things?"
+
+![Today's icons, then families A, B and C](three-cells/0-all-families.png)
+
+He took Sleep from B and Load from C. The sheets of round one:
+
+- A, one Tor in three poses: [watch](three-cells/1-family-a-watch.png), [iPhone](three-cells/1-family-a-iphone.png)
+- B, three siblings: [watch](three-cells/2-family-b-watch.png), [iPhone](three-cells/2-family-b-iphone.png)
+- C, real cells: [watch](three-cells/3-family-c-watch.png), [iPhone](three-cells/3-family-c-iphone.png)
+- [All of them at the smallest sizes](three-cells/4-smallest.png)
+
+What round two keeps from it: the nightcap on Sleep in every state, Load's face that says what the colour says, the aim as two marks on the wall, and the gap that marks the top of the aim in one colour.
 
 ## Drawing the sheets again
 
 From the repo root, with Playwright 1.66.1 where Node finds it:
 
 ```
-python3 -B docs/three-cells/source/gen.py . OUT_FOLDER
-node docs/three-cells/source/shot.cjs OUT_FOLDER docs/three-cells
+python3 -B docs/three-cells/source/set.py . OUT_FOLDER
+node docs/three-cells/source/shot.cjs OUT_FOLDER docs/three-cells/set
 ```
 
-`gen.py` holds each shape in a box of 56, as the earlier scripts do. It takes today's bean, heart and Tor from `docs/cell-looks/source` and `docs/tor-everywhere/source`, so the "Today" row is the approved drawing.
+`set.py` draws round two. It takes the pages, the watch and the widgets from `gen.py` beside it, which draws round one the same way into `docs/three-cells`. Today's bean, heart and Tor come from `docs/cell-looks/source` and `docs/tor-everywhere/source`, so the "Today" row is the approved drawing.
