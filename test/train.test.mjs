@@ -845,6 +845,19 @@ test('a new block’s AMRAP slot takes the weight of the last block’s AMRAP sl
   assert.equal(wordsIn(max, 'made-up-c', 0, 0, 0).kind, 'other', 'other text is another plan');
 });
 
+test('a new AMRAP or Max slot takes its own last weight before the program’s history, and history when it has none', async () => {
+  for (const text of ['AMRAP', 'Max']) {
+    const slot = p => { Object.assign(p.plans.usual[0].slots[0], { reps: text, repsLow: undefined, repsHigh: undefined, rule: 'steady' }); return p; };
+    const change = p => { slot(p).history = { 'wobble-press': { label: 'Attic block', sets: [0, 1, 2].map(() => ({ load: 185, reps: 5 })) } }; };
+    const both = wordsIn(await nextBlock(press(0, 50, 20), { program: slot(JSON.parse(PROGRAM_A)), change }), 'made-up-c', 0, 0, 0);
+    assert.match(both.last, /Made-up block A.*50 lb × 20, 20, 20$/);
+    assert.deepEqual(pounds(both.rows)[0], [50, 21]);
+    const only = wordsIn(await nextBlock([], { change }), 'made-up-c', 0, 0, 0);
+    assert.deepEqual([only.kind, only.last], ['reps', 'Last time, Attic block: 185 lb × 5, 5, 5']);
+    assert.equal(pounds(only.rows)[0][0], 185);
+  }
+});
+
 test('a swap looks past this block’s other rep range to the block before', async () => {
   const app = await nextBlock(onDay(0, 1, 100, 13), { program: heavyAndLight(), change: p => Object.assign(p, heavyAndLight(), { block: 'made-up-c', name: 'Made-up block C', history: undefined }), ago: { 0: 9 } });
   app.run(`const b=blocks()['made-up-a'];b.program.plans.usual[1].slots[0].exercise='wobble-press';

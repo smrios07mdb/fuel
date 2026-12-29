@@ -211,14 +211,15 @@ function trLast(b,c,d,q){
   return swapped?trLastSwapped(b,c,d,q,all):trLastHere(b,c,d,q,all)||trLastBefore(b,c,d,q);
 }
 /* the programmed exercise with no log in this block: the program's history, else the blocks before. Only a similar rep
-   range gives numbers, as for a swap (other: true otherwise). History is passed over only when its reps are known to be
-   far from the plan's: a plan that names no number cannot be compared with them */
+   range gives numbers, as for a swap (other: true otherwise). History is passed over when its reps are known to be far
+   from the plan's. A plan that names no number cannot be compared with them: a block's log with the same plan text comes
+   first, and history only when there is none */
 function trLastBefore(b,c,d,q){
   const history=trProgramLast(b,q),range=trRange(q.slot),spread=history&&trSpread(history.sets);
-  if(history&&!(range&&spread&&!trSimilar(range,spread)))return history;
+  if(history&&range&&!(spread&&!trSimilar(range,spread)))return history;
   const block=trLastBlock(b,c,d,q);
   if(block&&!block.other)return block;
-  return history?{...history,other:true}:block;
+  return history?{...history,...(range&&{other:true})}:block;
 }
 /* the session of this block to start from, of those given, each as its logged sets. short: reps fell short in it and in
    the session before it */
