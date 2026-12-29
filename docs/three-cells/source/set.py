@@ -1,4 +1,4 @@
-# Draws docs/three-cells/set: round two. Sleep, ATP and Load as one matching set, in three colour versions. Made-up numbers only.
+# Draws docs/three-cells/set: round two. Sleep, ATP and Load as one matching set, in three colour versions. Made-up numbers only. Round three (barbell.py) keeps only its first sheet and reuses the rest.
 # From the repo root: python3 -B docs/three-cells/source/set.py . OUT_FOLDER
 # then: node docs/three-cells/source/shot.cjs OUT_FOLDER docs/three-cells/set   (needs Playwright)
 # It reuses gen.py beside it (round one: the pages, the watch, Today, the widgets) and what that loads: today's icons and Tor.
