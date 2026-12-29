@@ -745,6 +745,30 @@ test('the Food page and the week summary give the same burn from the watch, and 
   assert.doesNotMatch(copied, /[·−] burn /, 'no number is called just burn');
 });
 
+test('while the watch correction is not used, the week summary calls only one number daily burn', () => {
+  const app = burnApp({ watch: range(0, 27), before: 28 });
+  app.energy();
+  // the watch is left off: 2 of the last 14 days count, so food and weight give the daily burn
+  app.run(`for(let n=0;n<14;n++)if(n!==8&&n!==9)delete S.health[addDays(today(),-n)]`);
+  assert.deepEqual(app.json('(td=>[td.way,td.calibrated])(tdee())'), ['food', true]);
+  const copied = app.run(`weekText(monday(addDays(today(),-7)))`);
+  assert.match(copied, /· daily burn 2,700 \(from food and weight\)\n/);
+  assert.equal(copied.match(/daily burn [\d,]/g).length, 1);
+  assert.match(copied, /\nBurn from your watch: avg 3,000 kcal\/day over 1 day · burn from your watch, corrected: avg 2,700 kcal\/day, × 0\.90\n/);
+  assert.match(copied, /· implied by intake − burn from your watch, corrected /);
+  assert.match(copied, /· burn from your watch, corrected 2,700 · /);
+  assert.match(copied, /\nWatch correction: not used for now · /);
+});
+
+test('a watch not corrected yet beside a burn from food: the week summary calls only one number daily burn', () => {
+  const app = burnApp({ watch: [8, 9], ate: 2500 });
+  assert.deepEqual(app.json('(td=>[td.way,td.calibrated])(tdee())'), ['food', false]);
+  const copied = app.run(`weekText(monday(addDays(today(),-7)))`);
+  assert.equal(copied.match(/daily burn [\d,]/g).length, 1);
+  assert.match(copied, /· burn from your watch 3,000 · /);
+  assert.doesNotMatch(copied, /burn from your watch, corrected/);
+});
+
 test('the lift line compares the latest workout only with workouts of the same program day', async () => {
   const app = progressPhone();
   // day 1 is heavy and day 2 light, and both go up
