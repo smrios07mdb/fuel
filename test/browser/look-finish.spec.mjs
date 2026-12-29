@@ -153,7 +153,7 @@ test('the rest bar is lime only when the rest is over', async ({ context }) => {
   await expect(page.locator('#rlabel')).toHaveText('Rest over');
   await expect(bar).toHaveCSS('background-color', LIME);
   await expect(bar).toHaveCSS('color', INK);
-  for (const name of ['+15 s', 'Skip rest', 'Go to next']) await expect(button(name)).toHaveCSS('background-color', CARD);
+  for (const name of ['+15 s', 'Skip rest']) await expect(button(name)).toHaveCSS('background-color', CARD);
   await expect(button('−15 s')).toBeDisabled(); // as before: nothing to take off a rest that is over
 
   await button('+15 s').click(); // resting again

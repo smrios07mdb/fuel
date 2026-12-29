@@ -184,7 +184,7 @@ test('a finished exercise moves on by itself, a superset goes to the partner, an
   await expect(title(page)).toHaveText('Kettle curl');
   // the rest bar's button stays in focus mode
   await previous(page);
-  await page.getByRole('region', { name: 'Rest timer' }).getByRole('button', { name: 'Go to next' }).click();
+  await page.getByRole('region', { name: 'Rest timer' }).getByRole('button', { name: /^Next: / }).click(); // its words
   await expect(title(page)).toHaveText('Kettle curl');
   await tick(page, 'Kettle curl', 2).click();
   await tick(page, 'Broom kickback', 2).click();

@@ -142,7 +142,7 @@ A `hold` cycle, and a raise with `every-set` or `fixed-reps`, fill in the plan's
 
 With a load to lift, a tick never puts in fewer reps than the set is short of (above), so a number the app filled in is never a miss. A `reps` target with a load does not ask for fewer than `repsLow` either.
 
-Warm-up loads are a percent of the heaviest load typed today, else of the target, else of last time (again never of a swapped exercise's other rep range). That is the suggestion. The weight and reps of each warm-up set can be changed for that workout, on the iPhone or the watch. A changed one stays as typed, and one left alone keeps following the suggestion. Warm-up sets are in no count, target or last time.
+Warm-up loads are a percent of the heaviest load typed today, else of the target, else of last time (again never of a swapped exercise's other rep range). That is the suggestion. The weight and reps of each warm-up set can be changed for that workout, on the iPhone or the watch. A changed one stays as typed, and one left alone keeps following the suggestion until it is ticked on the iPhone. Warm-up sets are in no count, target or last time.
 
 ### Weekly volume
 
@@ -209,7 +209,7 @@ A cut counts only while the slot holds the exercise in `cutFor`, so a changed pr
 
 `cycle`, `day`, `slot` and `set` count from 0: the place in `cycles`, in that cycle's plan, in that day's `slots`, and among that slot's sets.
 
-A warm-up set in `warmSets` has `cycle`, `day`, `slot`, `set` and `exercise` as a logged set has, `done`, and `weight` (kg) and `reps`, each `null` while it follows the suggestion. `at`, `weightAt` and `repsAt` say when the tick, the weight and the reps were last changed. `from` names the watch entry behind each: `{done, weight, reps}`, only those from the watch. An untouched warm-up has no record. Data and backups from before Dec 25, 2026 have no `warmSets` and open as before.
+A warm-up set in `warmSets` has `cycle`, `day`, `slot`, `set` and `exercise` as a logged set has, `done`, and `weight` (kg) and `reps`, each `null` while it follows the suggestion. A tick on the iPhone saves the numbers its boxes showed, and marks them in `filled` (`{weight: {}, reps: {}}`) as numbers nobody typed: unticking blanks them again. `at`, `weightAt` and `repsAt` say when the tick, the weight and the reps were last changed. A filled number has no time of its own. `from` names the watch entry behind each: `{done, weight, reps}`, only those from the watch. An untouched warm-up has no record. Data and backups from before Dec 25, 2026 have no `warmSets` and open as before.
 
 A made-up block with something in each part:
 

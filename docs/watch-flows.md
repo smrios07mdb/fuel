@@ -25,7 +25,7 @@ Where this file and `docs/watch-design.md` or `docs/watch-look.md` differ on the
 3. A weight on a new screen or line always carries its unit, "lb" or "kg", the one the set screen uses. The "Last", "Aim" and "Next" lines that the set and rest screens already have stay as `docs/watch-look.md` writes them.
 4. A name takes up to two lines. A name too long for two lines ends in "...", and VoiceOver reads all of it.
 5. Text sizes follow the reading rules in `docs/today-health.md`: nothing new under 14, and names and reps at 16. The top row keeps its size from `docs/watch-look.md`.
-6. Nothing he taps is under 44 high. The two exceptions are the set rows in an opened exercise, 38 high, and the "Change" line on the rest screen, 40 high.
+6. Nothing he taps is under 44 high. The two exceptions are the set rows in an opened exercise, 38 high, and the "Change" line on the rest screen, 36 high with a tap that reaches 40.
 
 ## 1. See every exercise and its weights
 
@@ -108,7 +108,7 @@ Sizes, Light look:
 
 Two ways in.
 
-**On the rest screen.** A dashed line above the two buttons shows the set just logged, "Set 2: 185 lb × 8", with "Change" at its right. The ring is 84 across here so the line fits.
+**On the rest screen.** A dashed line above the two buttons shows the set just logged, "Set 2: 185 lb × 8", with "Change" at its right. The rest dots stay a circle with this line under them.
 
 **On the Workout screen.** Open any exercise and tap a done set.
 
@@ -121,6 +121,20 @@ Both open the change screen: the set screen with the top label "CHANGE SET 2" an
 | Rest | Change a set |
 | --- | --- |
 | ![Rest](watch-flows/rest-light.png) | ![Change a set](watch-flows/change-set-light.png) |
+
+## The set and rest screens, since Dec 29, 2026
+
+Sergio approved these on Dec 29, 2026 (`docs/design/dec29-calmer/README.md`, sections 5 and 6).
+
+**The set screen.** The boxes open on the target, so the target sentence is not written under them. What can stand there:
+
+- "Target updates after sync.", while the target waits for the iPhone. The boxes may then hold old numbers.
+- The last time, in a superset.
+- "Swapped in for today only", on a swapped exercise.
+
+With nothing there the boxes are 75 high, unless the name takes two lines or his note is above them. A tap on the name opens the whole target.
+
+**The rest screen.** Under the dots is one line for what comes next, "Next: set 3, 185 × 8". There is no "Recharging." and no "of 2:00": the dots show how far the rest is, and VoiceOver says both times. A name too long for one line takes up to three, and the dots are then an oval.
 
 ## 3. End a workout
 
@@ -189,7 +203,7 @@ Claude chose these. He has not approved them.
 
 - The Workout screen opens with every exercise closed.
 - New text is 14 or more, and names are 16.
-- The "Change" line is 40 high, and the lower buttons on the end screen are 44.
+- The lower buttons on the end screen are 44.
 - A swipe right no longer leaves a workout for the pages.
 - The end screen opens by itself after the last set.
 - Swap is hidden once a set of the exercise is done.

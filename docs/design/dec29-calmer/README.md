@@ -92,7 +92,11 @@ What stays in that place:
 - **"Target updates after sync."** It shows while the target waits for the iPhone, as now. It is the only sign that the boxes may hold old numbers.
 - **The last time of a superset partner**, and **"Swapped in for today only"**: as now.
 
-So the line is empty only when it would repeat the boxes, and the boxes shrink back when it shows.
+So the line is empty only when it would repeat the boxes, and the boxes shrink back when it shows. With nothing under the boxes, a "Last" line of two lines leaves them at 75 points. A name of two lines still makes them 60, as before. A tap on the name still opens the whole target.
+
+Built. Before and after, drawn from the watch's own views:
+
+![Watch, one exercise, built](built/05-watch-set.png)
 
 ## 6. Watch, rest
 
@@ -103,10 +107,24 @@ So the line is empty only when it would repeat the boxes, and the boxes shrink b
 | "Recharging." | Reads the same every rest | Removed |
 | "of 1:46" | The dots show how far the rest is | Removed |
 | The oval of dots | With two lines of words the dots get about 80 points | A true circle. The screen draws one once the dots have 104 points. They get 105: the words are one line of 21, and the "Change" line is 36 high, not 40 |
-| The time | With "of 1:46" gone it sits level with the two side dots, where the large 37 touches them | In the circle it is 30, in its 76 point frame as now. "0:46" stays 5 points clear of the dots, and every time under 10 minutes over 3. The oval keeps 27 |
-| "Set 2: 45 lb × 7 Change" | It is the way to fix a mistake | Stays, 4 points lower in height |
+| The time | With "of 1:46" gone it sits level with the two side dots, where the large 37 touches them | In the circle it is 32, the largest that clears the side dots (below). The oval keeps 27 |
+| "Set 2: 45 lb × 7 Change" | It is the way to fix a mistake | Stays, 4 points lower in height. Its tap reaches 40 |
 
 The sum, top to foot: 31 for the top row, 1, 105 for the dots, 21, 2, 36, 4, 44 for the buttons, 13. That is 257. A next set whose name needs two lines leaves the dots under 104, and the oval stays, as now.
+
+**The size of the time: 32.** The drawing has 30. Sergio chose 32 on Dec 29, 2026. On the 105 point circle, measured over every time from 0:00 to 9:59, the closest the time comes to a side dot is:
+
+| Size | 31 | 32 | 33 | 34 |
+| --- | --- | --- | --- | --- |
+| Gap in points | 2.6 | 1.7 | 0.6 | touches |
+
+The code before said 37, but its frame was too low for that, so the text was drawn at about 33. The frame now fits the line, 71 by 39, so 32 is drawn as 32. A rest of 10:00 or more shrinks to fit. The oval is unchanged.
+
+The words have 6 points at each side, not 13, so that "Next: warm-up 2, 140 × 4" is one line. The weight and reps are never split over two lines.
+
+Built. Before and after, drawn from the watch's own views. The last two are a warm-up and a long name:
+
+![Watch, rest, built](built/06-watch-rest.png)
 
 ## 7. Watch, Food
 
