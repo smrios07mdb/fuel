@@ -102,7 +102,8 @@ So the line is empty only when it would repeat the boxes, and the boxes shrink b
 | --- | --- | --- |
 | "Recharging." | Reads the same every rest | Removed |
 | "of 1:46" | The dots show how far the rest is | Removed |
-| The oval of dots | With two lines of words the dots get about 80 points | A true circle. The screen draws one once the dots have 104 points. They get 105: the words are one line of 21, and the "Change" line is 36 high, not 40. The time is the large one, fitted to its 76 point frame as now |
+| The oval of dots | With two lines of words the dots get about 80 points | A true circle. The screen draws one once the dots have 104 points. They get 105: the words are one line of 21, and the "Change" line is 36 high, not 40 |
+| The time | With "of 1:46" gone it sits level with the two side dots, where the large 37 touches them | In the circle it is 30, in its 76 point frame as now. "0:46" stays 5 points clear of the dots, and every time under 10 minutes over 3. The oval keeps 27 |
 | "Set 2: 45 lb × 7 Change" | It is the way to fix a mistake | Stays, 4 points lower in height |
 
 The sum, top to foot: 31 for the top row, 1, 105 for the dots, 21, 2, 36, 4, 44 for the buttons, 13. That is 257. A next set whose name needs two lines leaves the dots under 104, and the oval stays, as now.
