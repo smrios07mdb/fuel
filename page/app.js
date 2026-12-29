@@ -320,7 +320,7 @@ document.addEventListener('keydown',ev=>{ // focus mode with a keyboard. In a fi
   else if(!/^(INPUT|SELECT|TEXTAREA)$/.test(ev.target.tagName)&&(ev.key==='ArrowLeft'||ev.key==='ArrowRight'))focusStep(ev.key==='ArrowRight'?1:-1);
 });
 /* a swipe across focus mode changes the exercise: left for the next, right for the one before. One that starts on a
-   field, a button or the notes does not, nor one on the rest bar, a sheet or a notice */
+   field or a button does not, nor one on the rest bar, a sheet or a notice */
 const SWIPE_MIN=60,SWIPE_DRIFT=55;
 let swipe=null;
 document.addEventListener('touchstart',ev=>{

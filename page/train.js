@@ -478,7 +478,7 @@ function warmTick(d){ // ticks or unticks it. A range of reps, or words, is not 
   const w=x.done&&trWarm(b,q,trLook(b,q)),set=w&&w.sets[+d.i];
   if(!set)return x;
   if(x.weight==null&&set.load!==null)fillIn(x,'weight',toKg(b.program.unit,set.load));
-  if(x.reps==null&&/^\d+$/.test(set.reps))fillIn(x,'reps',+set.reps);
+  if(x.reps==null&&isRepsNum(set.reps))fillIn(x,'reps',+set.reps);
   return x;
 }
 function trWarmSteps(b,c,d,q){ // how many warm-up sets the slot has, and their steps
@@ -499,13 +499,17 @@ function trWarm(b,q,{last,t},v=ui.tr){
 /* the weight and reps boxes of warm-up set i. The suggestion stands in an empty one, so clearing it goes back to that */
 function warmFields(b,q,x,i){
   const u=wUnit(),name=esc(q.ex.name),at=`data-s="${q.s}" data-i="${i}" autocomplete="off"`,load=x.load===null?'':shownLoad(b.program.unit,x.load);
+  const reps=ui.focus&&!isRepsNum(x.reps)?'':esc(x.reps);
   return [`<input class="plan" id="ww-${q.s}-${i}" data-ww="weight" ${at} inputmode="decimal" aria-label="Weight in ${u}, ${name} warm-up set ${i+1}" placeholder="${load}" value="${x.own.weight==null?'':r2(toDisp(x.own.weight))}">`,
-    `<input class="plan" id="wr-${q.s}-${i}" data-ww="reps" ${at} inputmode="numeric" aria-label="Reps, ${name} warm-up set ${i+1}" placeholder="${esc(x.reps)}" value="${x.own.reps==null?'':r2(x.own.reps)}">`];
+    `<input class="plan" id="wr-${q.s}-${i}" data-ww="reps" ${at} inputmode="numeric" aria-label="Reps, ${name} warm-up set ${i+1}" placeholder="${reps}" value="${x.own.reps==null?'':r2(x.own.reps)}">`];
 }
 const warmOwn=x=>['weight','reps'].some(f=>x[f]!=null&&!(x.filled||{})[f]); // a number of his own, not the suggestion
+/* A range of reps, or words, is not a number to save. In focus mode an empty field shows only what a tick saves there:
+   anything else from the plan is named under the set, and the field stays empty */
+const isRepsNum=text=>/^\d+$/.test(text),isRepsSpan=text=>/^\d+(\s*[-–]\s*\d+)?$/.test(text);
 /* what the boxes of a warm-up set cannot say: how heavy it is while there is no weight to work it out from, and reps
    that are more than a number */
-const warmSays=(w,x)=>[w.base===null?x.percent+'% of your working weight':'',/^\d+(\s*[-–]\s*\d+)?$/.test(x.reps)?'':esc(x.reps)+' reps'].filter(Boolean).join(', ');
+const warmSays=(w,x)=>[w.base===null?x.percent+'% of your working weight':'',isRepsSpan(x.reps)?'':esc(x.reps)+' reps'].filter(Boolean).join(', ');
 /* shown once a number was changed */
 const warmBack=(b,q,x,i)=>`<button class="trlk" id="wb-${q.s}-${i}" data-a="trWarmPlan" data-s="${q.s}" data-i="${i}" aria-label="Use the suggestion, ${esc(q.ex.name)} warm-up set ${i+1}"${warmOwn(x.own)?'':' hidden'}>Use ${x.load===null?'':shownLoad(b.program.unit,x.load)+' '+wUnit()+' × '}${esc(x.reps)} reps</button>`;
 /* a mark that is not pressed: done */
@@ -764,6 +768,7 @@ const trInputs=(weight,reps)=>ui.focus?`<div class="sethead" aria-hidden="true">
   :`<div class="trin">${weight}
     <span class="u">${wUnit()}</span><span class="x" aria-hidden="true">×</span>
     ${reps}<span class="u">reps</span></div>`;
+const trPlanned=text=>`<span class="mu">Planned: ${esc(text)}${isRepsSpan(text)?' reps':''}</span>`;
 /* the exercise's own warm-up sets, before set 1 */
 function trWarmRows(b,q,look){
   const w=trWarm(b,q,look);if(!w)return '';
@@ -771,27 +776,31 @@ function trWarmRows(b,q,look){
   return w.sets.map((x,i)=>{
     const done=w.ticks[i],title='Warm-up '+(i+1),what=`${name} warm-up set ${i+1}`,at=`data-s="${s}" data-i="${i}"`,tick=`data-a="trWarmTick" ${at}`;
     const says=warmSays(w,x),mu=says?`<span class="mu">${says}</span>`:'';
-    if(trSame(now,true,i))return trNowHTML(title,{mu,link:warmBack(b,q,x,i)},trInputs(...warmFields(b,q,x,i)),tick,'Done',what);
-    if(trSame(fix,true,i))return trFixHTML(title,{mu,link:warmBack(b,q,x,i)},trInputs(...warmFields(b,q,x,i)),tick,what);
+    // beside its fields, focus mode also names a range: the reps field is empty there
+    const range=ui.focus&&isRepsSpan(x.reps)&&!isRepsNum(x.reps)?trPlanned(x.reps):'',aside={mu:mu+range,link:warmBack(b,q,x,i)};
+    if(trSame(now,true,i))return trNowHTML(title,aside,trInputs(...warmFields(b,q,x,i)),tick,'Done',what);
+    if(trSame(fix,true,i))return trFixHTML(title,aside,trInputs(...warmFields(b,q,x,i)),tick,what);
     const load=x.own.weight!=null?r2(toDisp(x.own.weight)):x.load===null?null:shownLoad(b.program.unit,x.load);
-    const reps=x.own.reps??(/^\d+(\s*[-–]\s*\d+)?$/.test(x.reps)?x.reps:null); // other words are under the name
+    const reps=x.own.reps??(isRepsSpan(x.reps)?x.reps:null); // other words are under the name
     return trSetLine(done,at+' data-warm="1"',title+(fix&&trSame(turn,true,i)?', next':''),mu,trAmt(load,reps),trCircle(done,tick,what+' done'));
   }).join('')+(w.base===null&&w.sets.length?'<p class="mu">Type a weight for set 1 to see the warm-up weights.</p>':'');
 }
 function trSetsHTML(b,q,look){
   const {s,slot,ex,logs,rows}=q,name=esc(ex.name),u=wUnit(),{turn,fix,now}=trNowSet(b,q);
   const done=i=>!!(logs[i]&&logs[i].done),at=i=>`data-s="${s}" data-i="${i}"`;
+  const planText=i=>(slot.setReps||[])[i]||slot.reps,saves=i=>trReps(b,q,look.t,trWas(look,i),i); // saves: the reps a tick puts in
   const fields=i=>{
-    const x=logs[i]||{},load=done(i)?null:trPlanLoad(b,look,i),reps=done(i)?null:trReps(b,q,look.t,trWas(look,i),i);
+    const x=logs[i]||{},load=done(i)?null:trPlanLoad(b,look,i),reps=done(i)?null:saves(i);
     return trInputs(`<input class="${load===null?'':'plan'}" id="w-${s}-${i}" data-tw="weight" ${at(i)} inputmode="decimal" autocomplete="off" aria-label="Weight in ${u}, ${name} set ${i+1}" placeholder="${load??''}" value="${x.weight==null?'':r2(toDisp(x.weight))}">`,
-      `<input class="${reps===null?'':'plan'}" id="r-${s}-${i}" data-tw="reps" ${at(i)} inputmode="numeric" autocomplete="off" aria-label="Reps, ${name} set ${i+1}" placeholder="${esc(done(i)?'':reps??((slot.setReps||[])[i]||slot.reps))}" value="${x.reps==null?'':r2(x.reps)}">`);
+      `<input class="${reps===null?'':'plan'}" id="r-${s}-${i}" data-tw="reps" ${at(i)} inputmode="numeric" autocomplete="off" aria-label="Reps, ${name} set ${i+1}" placeholder="${esc(done(i)||ui.focus&&reps===null?'':reps??planText(i))}" value="${x.reps==null?'':r2(x.reps)}">`);
   };
   const amount=i=>{
     const x=logs[i]||{};
     return trAmt(x.weight!=null?r2(toDisp(x.weight)):done(i)?null:trPlanLoad(b,look,i),done(i)?x.reps:x.reps??trPlanReps(b,q,look,i));
   };
   return [...Array(rows).keys()].map(i=>{
-    const tick=`data-a="trTick" ${at(i)}`,what=`${name} set ${i+1}`,aside={mu:'',link:''};
+    const tick=`data-a="trTick" ${at(i)}`,what=`${name} set ${i+1}`;
+    const aside={mu:ui.focus&&!done(i)&&saves(i)===null?trPlanned(planText(i)):'',link:''};
     if(trSame(now,false,i))return trNowHTML('Set '+(i+1),aside,fields(i),tick,trNoRest(b,ui.tr.c,ui.tr.d,s,i)?'Done':'Done, start rest',what);
     if(trSame(fix,false,i))return trFixHTML('Set '+(i+1),aside,fields(i),tick,what);
     return trSetLine(done(i),at(i),`Set ${i+1}${fix&&trSame(turn,false,i)?', next':''}`,'',amount(i),trCircle(done(i),tick,what+' done'));
