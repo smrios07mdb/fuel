@@ -365,7 +365,7 @@ function trTarget(b,c,d,q,last,away){
   if(full&&made(()=>hi))return {kind:'up',step,lo,hi,fill:loads.map(n=>plus(n??max))};
   const unlogged=hi!=null&&last.sets.every(x=>!x.logged||x.reps>=hi); // the sets done reached the top, but not all were done
   /* every planned set is at the top already, and only the higher top of the range it was done in held the weight back */
-  const lower=hi!=null&&then.repsHigh>top&&made(()=>hi)&&(last.from?'block':'reps');
+  const lower=hi!=null&&then.repsHigh>top&&made(()=>hi)&&(last.from&&last.from!==b?'block':'reps'); // a swap's from can be this block
   return {kind:'more',step,hi,fill,unlogged,lower,past:big};
 }
 /* last time's set i, to take numbers from: empty when it was for another rep range */

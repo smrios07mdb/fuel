@@ -740,6 +740,13 @@ test('a swap takes its weight from a log in a similar rep range, also when a new
   assert.deepEqual(pounds(now.rows), [[100, 12], [100, 12], [100, 12]]);
 });
 
+test('a swap within one block into a lower rep range says the reps are lower, not that a block starts', async () => {
+  // Wobble press done at 8-10 on the heavy day, then swapped into the 6-8 slot of the light day of the same cycle
+  const { page, watch } = await swapIn(heavy(0, 100, 9), { program: heavyAndLight('climb', [6, 8], [8, 10]) });
+  assert.equal(page.target, 'Target: 100 lb, same weight for the lower reps.');
+  assert.equal(watch.target, page.target);
+});
+
 test('a swap with a log in a similar rep range offers it on the page and on the watch', async () => {
   const { page, watch } = await swapIn(heavy(0, 100, 11), { program: heavyAndLight('climb', [12, 15], [10, 14]) });
   assert.match(page.last, /^Last time, cycle 1 .*: 100 lb × 11, 11, 11$/);

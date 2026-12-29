@@ -886,6 +886,15 @@ test('the same block loaded with another day in the middle of a week leaves this
   assert.equal(weekOf(app, '2030-01-14').planned, 3);
 });
 
+test('a finished block plans no workouts for a week with none, also when the food holds a number', () => {
+  const app = progressPhone(p => { delete p.volume.cycleDays; });
+  app.run(`const b=S.training.blocks['made-up-a'];for(const x of trDays(b))(b.saved||(b.saved={}))[trKey(x.c,x.d)]='made-up';
+    S.targets.trainFrom='rest';save()`);
+  assert.equal(app.run('S.targets.trainPlan.days'), 2, 'the food holds the days of the last cycle');
+  assert.equal(weekOf(app, '2030-01-14').planned, null);
+  assert.doesNotMatch(app.run(`weekText('2030-01-14')`), / planned/);
+});
+
 // Workout length, after a flight. The sets hold the date; the start and end are moments, which each zone dates its own way.
 const inZone = async (zone, body) => {
   const was = process.env.TZ;
