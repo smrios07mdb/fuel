@@ -1183,6 +1183,26 @@ test('Done or a tick on an empty set saves the target its boxes show', async () 
   assert.deepEqual(setRecord(app, 1), [true, ...second]);
 });
 
+test('the rest bar and the day’s row name the warm-up the next exercise still has, as its card does', async () => {
+  const app = await freshTrain();
+  await onTrain(app);
+  const bar = () => app.run("$('#rnext').textContent"), row = async () => {
+    await app.tap('trDaySheet');
+    return app.sheet().match(/<b>Go to next set<\/b><span class="mu">([^<]*)</)[1];
+  };
+  // the Teapot row done first: Wobble press comes next, with two warm-up sets still to do
+  for (const i of ['0', '1']) await app.tap('trTick', { s: '1', i });
+  assert.equal(upNext(app.screen()), 'Wobble press, warm-up 1');
+  assert.equal(bar(), 'Next: Wobble press, warm-up 1');
+  assert.equal(await row(), 'Wobble press, warm-up 1 of 2');
+  // a working set ticked, the sets come next, with the warm-ups left as they are
+  await app.tap('trTick', { s: '0', i: '0' });
+  assert.equal(bar(), 'Next: Wobble press, set 2');
+  assert.equal(await row(), 'Wobble press, set 2 of 3');
+  await app.tap('trWarmTick', { s: '0', i: '0' });
+  assert.equal(bar(), 'Next: Wobble press, set 2', 'also after a warm-up ticked late');
+});
+
 test('Done in focus mode saves the target too, on a set and on a warm-up set', async () => {
   const app = await freshTrain();
   await onTrain(app);

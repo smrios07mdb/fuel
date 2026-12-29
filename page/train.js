@@ -566,6 +566,13 @@ function trNextUp(list){
   const due=list.filter(x=>!x.skip&&trRow(x)!==undefined),pair=due[0]&&due[0].slot.superset;
   return pair?due.filter(x=>x.slot.superset===pair).sort((x,y)=>x.done-y.done)[0]:due[0];
 }
+/* The set to do next in an exercise: a warm-up set until a working set is ticked, then the first not ticked. null when
+   there is none. The card, the rest bar and the row in the sheet of the day all name this one */
+function trTurn(b,c,d,q){
+  const w=trWarmSteps(b,c,d,q),warm=w&&!q.done?w.ticks.indexOf(false):-1,set=trRow(q);
+  return warm>=0?{warm:true,i:warm,of:w.ticks.length}:set===undefined?null:{warm:false,i:set,of:q.rows};
+}
+const trTurnName=t=>(t.warm?'warm-up ':'set ')+(t.i+1);
 /* where to go after a set in slot s: the superset partner, else s until it is done, else the next unfinished one */
 function trFollow(b,c,d,s){
   const list=trSlots(b,c,d),open=x=>x&&!x.skip&&trRow(x)!==undefined,i=list.findIndex(x=>x.s===s);
@@ -620,12 +627,11 @@ function undoableRest(msg,change,open){
   done(msg,ui.focus?()=>{if(ui.focus)ui.focus.s=at;undo()}:open===undefined?undo:()=>{if(ui.tr)trPin(open);undo()});
 }
 function restNext({b,q}){ // what comes after this rest: the slot, and the line that names it
-  if(rest.warm&&!q.skip&&trRow(q)!==undefined){
-    const w=trWarmSteps(b,rest.c,rest.d,q),n=w?w.steps.findIndex((_,i)=>!w.ticks[i]):-1;
-    return {s:q.s,warm:n>=0,line:`Next: ${q.ex.name}, ${n>=0?'warm-up W'+(n+1):'set '+(trRow(q)+1)}`};
-  }
-  const x=trFollow(b,rest.c,rest.d,rest.s);
-  return x?{s:x.s,i:trRow(x),line:`Next: ${x.ex.name}, set ${trRow(x)+1}`}:{line:'Every exercise on this day is done.'};
+  // a warm-up set's rest stays with its exercise, while that has a set left
+  const x=rest.warm&&!q.skip&&trRow(q)!==undefined?q:trFollow(b,rest.c,rest.d,rest.s);
+  if(!x)return {line:'Every exercise on this day is done.'};
+  const t=trTurn(b,rest.c,rest.d,x);
+  return {s:x.s,i:t.i,warm:t.warm,line:`Next: ${x.ex.name}, ${trTurnName(t)}`};
 }
 const put=(sel,text)=>{const el=$(sel);if(el.textContent!==text)el.textContent=text};
 function restPaint(){
@@ -639,7 +645,9 @@ function restPaint(){
   if(over&&!rest.rang&&!document.hidden){rest.rang=true;restKeep();if(left>-30)restSound()} // not for one long gone
   const next=restNext(at);
   $('#rest').classList.toggle('over',over);
-  put('#rtime',over?clock(-left)+' ago':clock(left));
+  const time=over?clock(-left)+' ago':clock(left);
+  put('#rtime',time);
+  put('#rleft',over?time:time+' left'); // for VoiceOver: the button's name stands in for all it shows
   put('#rlabel',over?'Rest over':'Rest');
   put('#rnext',next.line);
   put('#rsaid',over?'Rest over':'Rest'); // beside the button: VoiceOver reads no status inside one
@@ -788,12 +796,10 @@ function trTargetHTML(b,q,t){
 }
 /* a weight or reps as a set line shows it */
 const trAmt=(load,reps)=>[load===null?'':`<b>${load}</b> <span class="u">${wUnit()}</span>`,reps==null?'':`<b>${esc(reps)}</b> <span class="u">reps</span>`].filter(Boolean).join('<span class="t">×</span>');
-/* Which set of the open exercise has the fields. The next to do is a warm-up set until a working set is ticked, then
-   the first not ticked. A tap on another line moves the fields there. While a done one is open to be corrected (fix),
-   none is to do now, so no lime button shows */
+/* Which set of the open exercise has the fields: the next to do (trTurn), else the one whose line was tapped. While
+   a done one is open to be corrected (fix), none is to do now, so no lime button shows */
 function trNowSet(b,q){
-  const w=trWarmSteps(b,ui.tr.c,ui.tr.d,q),ticks=w?w.ticks:[],set=trRow(q),warm=q.done?-1:ticks.indexOf(false);
-  const turn=warm>=0?{warm:true,i:warm}:set===undefined?null:{warm:false,i:set};
+  const w=trWarmSteps(b,ui.tr.c,ui.tr.d,q),ticks=w?w.ticks:[],turn=trTurn(b,ui.tr.c,ui.tr.d,q);
   const t=ui.set&&ui.set.k===trHere()&&ui.set.s===q.s&&ui.set.i<(ui.set.warm?ticks.length:q.rows)?{warm:!!ui.set.warm,i:ui.set.i}:null;
   const fix=!!t&&(t.warm?ticks[t.i]:!!(q.logs[t.i]&&q.logs[t.i].done));
   return {turn,fix:fix?t:null,now:fix?null:t||turn};
@@ -923,7 +929,7 @@ function vTrain(){
 /* the dots at the top: focus mode, the program guide, and which day is on screen */
 function trDaySheet(){
   const v=ui.tr,b=blocks()[v.b],p=b.program,cy=p.cycles[v.c],day=trDay(b,v.c,v.d),list=trSlots(b,v.c,v.d),ids=Object.keys(blocks());
-  const nx=trNextUp(list);
+  const nx=trNextUp(list),turn=nx&&trTurn(b,v.c,v.d,nx);
   const row=(label,attrs,sub,right=NEXT)=>`<button class="trrow" ${attrs}><span class="nm"><b>${label}</b>${sub?`<span class="mu">${sub}</span>`:''}</span>${right}</button>`;
   const dayRow=(x,d)=>{
     const l=trSlots(b,v.c,d),todo=l.filter(q=>!q.skip),all=todo.reduce((n,q)=>n+q.rows,0),did=todo.reduce((n,q)=>n+q.done,0),full=todo.length>0&&!trNextUp(l),saved=trSaved(b,v.c,d),on=d===v.d;
@@ -935,7 +941,7 @@ function trDaySheet(){
     return `<button class="trrow" data-a="trBlock" data-id="${esc(id)}" role="radio" aria-checked="${on}"><span class="radio${on?' on':''}" aria-hidden="true"></span><span class="nm"><b>${esc(x.program.name)}</b>${now||last?`<span class="mu">${now?'Current':'Finished '+shortDate(last)}</span>`:''}</span></button>`};
   sheet(day.name,`<div class="trs" id="trday"><p class="mu">${esc(p.name)}${v.b===S.training.current?'':' <span class="chip">Not current</span>'}</p><div class="card trlist">`
     +row('Focus','data-a="focusOn"','One exercise fills the screen')
-    +(nx?row('Go to next set',`data-a="trGo" data-s="${nx.s}" data-i="${trRow(nx)}"`,`${esc(nx.ex.name)}, set ${trRow(nx)+1} of ${nx.rows}`):'')
+    +(nx?row('Go to next set',`data-a="trGo" data-s="${nx.s}"`,`${esc(nx.ex.name)}, ${trTurnName(turn)} of ${turn.of}`):'')
     +(p.guide?row('Program guide','data-a="trGuide"'):'')+'</div>'
     +`<h3>Cycle and day</h3><div class="trcyc">${arrow(-1,'Previous cycle',true)}<div><b>Cycle ${v.c+1} of ${p.cycles.length}</b><p class="mu">${esc([cy.name,cy.phase,trHolds(b,v.c,v.d)?'Loads stay':''].filter(Boolean).join(' · '))}</p></div>${arrow(1,'Next cycle')}</div>`
     +(cy.note?`<p class="mu">${esc(cy.note)}</p>`:'')

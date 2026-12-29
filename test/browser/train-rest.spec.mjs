@@ -79,6 +79,12 @@ test('a ticked set starts that exercise’s rest, and the bar stays on every tab
   await expect(label(page)).toHaveText('Rest');
   await expect(next(page)).toHaveText('Next: Wobble press, set 2');
   await expect.poll(() => page.evaluate(() => window.screenOn)).toBe(true);
+  // VoiceOver: the button is named by the next set alone, so the time left is read beside it
+  await expect(bar(page)).toMatchAriaSnapshot(`
+    - 'button "Next: Wobble press, set 2"'
+    - status: Rest
+    - text: 1:45 left
+  `);
 
   // Undo stays clear of the bar
   await expect.poll(async () => {
@@ -166,6 +172,10 @@ test('the time left comes from the clock, and the end makes one sound and counts
   await page.clock.runFor(3000);
   await expect(label(page)).toHaveText('Rest over');
   await expect(time(page)).toHaveText('0:02 ago');
+  await expect(bar(page)).toMatchAriaSnapshot(`
+    - status: Rest over
+    - text: 0:02 ago
+  `);
   await expect(bar(page).getByRole('button', { name: '−15 s' })).toBeDisabled();
   expect(await page.evaluate(() => window.sounds)).toBe(2); // one sound of two notes
   expect(await page.evaluate(() => window.screenOn)).toBe(false);
@@ -267,7 +277,7 @@ test('a warm-up set rests as the program says, and unticking it stops the rest',
   const page = await onTrain(context);
   await warmTick(page, 'Wobble press', 1).click();
   await expect(time(page)).toHaveText('0:35');
-  await expect(next(page)).toHaveText('Next: Wobble press, warm-up W2');
+  await expect(next(page)).toHaveText('Next: Wobble press, warm-up 2');
   await warmTick(page, 'Wobble press', 2).click();
   await expect(time(page)).toHaveText('0:55');
   await expect(next(page)).toHaveText('Next: Wobble press, set 1');
@@ -284,6 +294,16 @@ test('with a warm-up still to do, Go to next set and the rest bar lead to its fi
   await tab(page, 'Foods');
   await goNext(page);
   await expect(page.getByRole('button', { name: 'Done, Wobble press warm-up set 2' })).toBeInViewport();
+});
+
+test('the bar and the day’s row name the warm-up the next exercise still has, and lead to it', async ({ context }) => {
+  const page = await onTrain(context);
+  for (const n of [1, 2]) await tickSet(page, 'Teapot row', n);
+  await expect(next(page)).toHaveText('Next: Wobble press, warm-up 1');
+  await goNext(page);
+  await expect(page.getByRole('button', { name: 'Done, Wobble press warm-up set 1' })).toBeInViewport();
+  await dayDots(page);
+  await expect(page.locator('#sheet').getByRole('button', { name: /^Go to next set/ })).toContainText('Wobble press, warm-up 1 of 2');
 });
 
 test('a set added with Add a set comes before moving on, also on the last exercise', async ({ context }) => {
