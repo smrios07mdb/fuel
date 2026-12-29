@@ -114,3 +114,33 @@ func aKeyCannotNameAnyOtherFile(key: String) throws {
         #expect(contents(folder, "fuel.json") == "good")
     }
 }
+
+/// The page saves its starter data on a phone that has nothing. Twice, and both files would hold only that.
+@Test func aPhoneWithOnlyThePreviousFileIsNotAnEmptyOne() throws {
+    try withStore { store, folder in
+        try store.set("a year of food", for: dataKey)
+        try store.set("a year of food and lunch", for: dataKey, keepingPrevious: true)
+        try FileManager.default.removeItem(at: folder.appending(path: "fuel.json"))
+
+        let again = FileStore(folder: folder)
+        #expect(try again.value(for: dataKey) == "a year of food")
+        try again.set("a year of food and dinner", for: dataKey, keepingPrevious: true)
+        #expect(contents(folder, "fuel.json") == "a year of food and dinner")
+        #expect(contents(folder, "fuel.previous.json") == "a year of food")
+    }
+}
+
+@Test func aPreviousFileThatCannotBeReadIsNotAnEmptyPhoneEither() throws {
+    try withStore { store, folder in
+        try store.set("first", for: dataKey)
+        try store.set("second", for: dataKey, keepingPrevious: true)
+        try FileManager.default.removeItem(at: folder.appending(path: "fuel.json"))
+        let previous = folder.appending(path: "fuel.previous.json").path
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: previous)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: previous) }
+
+        #expect(throws: (any Error).self) { try store.value(for: dataKey) }
+        #expect(throws: (any Error).self) { try store.set("starter data", for: dataKey) }
+        #expect(contents(folder, "fuel.json") == nil)
+    }
+}

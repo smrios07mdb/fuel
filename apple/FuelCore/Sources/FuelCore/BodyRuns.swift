@@ -35,6 +35,14 @@ import Foundation
     private var following = false
     /// The phone was locked, so the read is owed.
     private var owed = false
+    /// Reads of the page and of the body records whose readings of today are not in yet.
+    private var reading = 0
+    /// The page's read worked, and the body records are to follow it.
+    private var due = false
+    /// The last read did not get to its end.
+    private var failed = false
+    /// What Today has to say while it has no ATP: that a read is under way, or that the last one failed.
+    public var waits: BodyScreen.Waits? { reading > 0 || due ? .reading : failed ? .failed : nil }
     /// A round has saved its records, and the scores and the page have not had them yet.
     private var unshown = false
 
@@ -48,7 +56,12 @@ import Foundation
     /// What the page asked for. The body records follow it.
     public func page(since: String) async -> HealthDays.Reply {
         let phone = phone
+        reading += 1
         let reply = await turns.page { await phone.readPage(since: since) }
+        reading -= 1
+        (due, failed) = (reply.ok, !reply.ok)
+        // It opened a moment before the phone was unlocked.
+        if !reply.ok, !phone.isUnlocked { owed = true }
         if reply.ok {
             if !phone.isConnected { phone.connect() }
             follow()
@@ -60,6 +73,8 @@ import Foundation
     /// `newReadings`: Health has just said so, and a read under way may be past them.
     public func update(newReadings: Bool = false, done: @escaping () -> Void = {}) {
         let time = Time(done: done)
+        let today = Today(self)
+        due = false
         time.start(phone) { [self, turns] in
             // While iOS still gives the app time.
             showSaved()
@@ -70,6 +85,7 @@ import Foundation
             do {
                 try await turns.body(newReadings: newReadings) {
                     try await phone.readBody {
+                        await today.isIn()
                         // Older years can take long, or fail. Today's scores do not wait for them.
                         await phone.refreshScores()
                         await phone.tellPage()
@@ -79,17 +95,20 @@ import Foundation
                     }
                     // New readings can start another round, and that one can be cut off.
                     await self.roundSaved()
+                    await today.isIn()
                 }
                 (owed, unshown) = (false, false)
                 phone.ended(nil)
                 phone.refreshScores()
             } catch is CancellationError {
                 // The page's read took its turn, or the time was up. The next one goes on from the last month saved.
+                today.isNotIn()
                 showSaved()
                 return time.end()
             } catch {
                 // Such as a phone locked in the middle of it. Nothing that was kept is lost.
                 owed = true
+                today.isNotIn()
                 phone.ended(error)
                 if unshown { phone.refreshScores() }
                 unshown = false
@@ -137,6 +156,25 @@ import Foundation
             return done()
         }
         update(newReadings: true, done: done)
+    }
+
+    /// Whether one read of the body records has today's readings in. The older months after them keep nobody waiting.
+    @MainActor private final class Today {
+        private var runs: BodyRuns?
+
+        init(_ runs: BodyRuns) {
+            self.runs = runs
+            runs.reading += 1
+        }
+
+        func isIn() { end(failed: false) }
+        func isNotIn() { end(failed: true) }
+
+        private func end(failed: Bool) {
+            runs?.reading -= 1
+            runs?.failed = failed
+            runs = nil
+        }
     }
 
     /// The time iOS gives to finish a read in the background.

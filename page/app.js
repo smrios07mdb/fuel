@@ -392,7 +392,10 @@ document.addEventListener('change',ev=>{
 document.addEventListener('focusout',saveTyped);
 document.addEventListener('focusout',()=>{if(drawLate)setTimeout(()=>{if(drawLate)drawOther()},300)}); // after the tap that left the field
 document.addEventListener('visibilitychange',()=>{if(document.hidden){saveTyped();clearTimeout(snapT);if(!late)snapshot().catch(()=>{});sendPack();writeHealth();dailyCopy(true)}else addWaiting()});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){rollDay();askHealth();checkCloud();if(ui.tab==='today'&&ui.ready)askBody();liveTick()}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){openAgain();rollDay();askHealth();checkCloud();askOpenScores();liveTick()}});
+/* the data did not open, such as on a phone not unlocked yet: it is read again by itself, on return and while it is looked at */
+function openAgain(){if(unopened&&!newer&&!document.hidden){load();if(!unopened)opened()}}
+setInterval(openAgain,2000);
 setInterval(()=>{if(cloud&&cloud.waiting&&!document.hidden)checkCloud()},5000); // until iCloud says it is uploaded
 if(window.addEventListener)for(const type of ['pageshow','focus'])window.addEventListener(type,rollDay);
 /* a press that is still down needs the button it began on. What waited comes in after the tap it makes */
@@ -433,7 +436,7 @@ if(/iPhone/.test(navigator.userAgent)){
 }
 const textBefore=textBeforeUpdate();
 if(window.fuelCloud)try{cloud={uploaded:window.fuelCloud.last()}}catch(e){cloud={}} // before the first draw: Today's reminder looks at it
-load();const updateKept=keepBeforeUpdate(textBefore);rest=restLoad();render();
+load();knowHealth();const updateKept=keepBeforeUpdate(textBefore);rest=restLoad();render();
 window.fuelArrived=()=>{addWaiting();if(onHealthPage())showAdded()}; // the app calls it while the page is open. Apple's scores show there
 window.fuelHealthRead=healthArrived; // and this when a Health read is done
 window.fuelAppleShared=appleShared; // and this when the file with Apple's scores is shared
@@ -456,6 +459,9 @@ if('ResizeObserver' in window)new ResizeObserver(()=>document.documentElement.st
 if('ResizeObserver' in window)new ResizeObserver(()=>document.documentElement.style.setProperty('--rest',$('#rest').offsetHeight+8+'px')).observe($('#rest'));
 if(window.addEventListener)window.addEventListener('resize',()=>{if(ui.tab==='progress'&&!ui.span&&chartWidth()!==chartW||ui.span&&chartWidth()-4!==chartW||ui.tab==='today'&&!ui.span&&(ui.ready||ui.card&&(isReading(ui.card.id)||['sleep','load','workout'].includes(ui.card.id)))&&pageChartWidth()!==chartW)render()}); // the chart is drawn at its real width
 (navigator.storage&&navigator.storage.persist?navigator.storage.persist().catch(()=>{}):Promise.resolve()).then(()=>updateKept).then(snapInfo);
+function opened(){ // the data opened after all: what the start does with it
+  rest=restLoad();render();offerSnapshot();addWaiting();sendPack();knowHealth();askHealth();writeHealth(true);askBody();
+}
 function offerSnapshot(){ // after the data opens: an empty phone, or one whose data was damaged, is offered a snapshot
   if(unopened)return;
   let offered='';try{offered=store().getItem(BAD_OFFER)||''}catch(e){}

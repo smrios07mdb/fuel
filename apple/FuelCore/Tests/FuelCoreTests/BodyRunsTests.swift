@@ -217,6 +217,55 @@ import Testing
         await phone.until { phone.timeLeft == 0 }
     }
 
+    /// From the page's ask until today's months are in, also in the moment between the two reads.
+    @Test func todayWaitsUntilItsReadingsAreIn() async {
+        #expect(runs.waits == nil)
+        #expect(await runs.page(since: "2030-01-01").ok)
+        #expect(runs.waits == .reading)
+        runs.update()
+        await phone.until { phone.isReading }
+        #expect(runs.waits == .reading)
+        phone.end()
+        await phone.until { phone.lines.contains("tell") }
+        // Older years can still be on their way.
+        #expect(runs.waits == nil)
+        await phone.until { phone.timeLeft == 0 }
+        #expect(runs.waits == nil)
+    }
+
+    @Test func aReadThatFailedIsNotAnEmptyDay() async {
+        phone.pageWorks = false
+        _ = await runs.page(since: "2030-01-01")
+        #expect(runs.waits == .failed)
+
+        phone.pageWorks = true
+        _ = await runs.page(since: "2030-01-01")
+        runs.update()
+        await phone.until { phone.isReading }
+        phone.end(MadeUpPhone.Locked())
+        await phone.until { phone.lines.last == "tell" }
+        #expect(runs.waits == .failed)
+
+        runs.update()
+        #expect(runs.waits == .reading)
+        await phone.until { phone.isReading }
+        phone.end()
+        await phone.until { phone.timeLeft == 0 }
+        #expect(runs.waits == nil)
+    }
+
+    /// The app can be in front a moment before the files open.
+    @Test func aPageReadOnALockedPhoneIsMadeUpForAtTheUnlock() async {
+        phone.isConnected = true
+        (phone.isUnlocked, phone.pageWorks) = (false, false)
+        _ = await runs.page(since: "2030-01-01")
+        phone.isUnlocked = true
+        runs.unlocked()
+        await phone.until { phone.isReading }
+        phone.end()
+        await phone.until { phone.lines.last == "tell" && phone.timeLeft == 0 }
+    }
+
     @Test func whenTheTimeIsUpItIsGivenBackOnceAndTheReadStops() async throws {
         var done = 0
         runs.update { done += 1 }
