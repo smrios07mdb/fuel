@@ -460,7 +460,7 @@ if('ResizeObserver' in window)new ResizeObserver(()=>document.documentElement.st
 if(window.addEventListener)window.addEventListener('resize',()=>{if(ui.tab==='progress'&&!ui.span&&chartWidth()!==chartW||ui.span&&chartWidth()-4!==chartW||ui.tab==='today'&&!ui.span&&(ui.ready||ui.card&&(isReading(ui.card.id)||['sleep','load','workout'].includes(ui.card.id)))&&pageChartWidth()!==chartW)render()}); // the chart is drawn at its real width
 (navigator.storage&&navigator.storage.persist?navigator.storage.persist().catch(()=>{}):Promise.resolve()).then(()=>updateKept).then(snapInfo);
 function opened(){ // the data opened after all: what the start does with it
-  rest=restLoad();render();offerSnapshot();addWaiting();sendPack();knowHealth();askHealth();writeHealth(true);askBody();
+  knowHealth();rest=restLoad();render();offerSnapshot();addWaiting();sendPack();askHealth();writeHealth(true);askBody();
 }
 function offerSnapshot(){ // after the data opens: an empty phone, or one whose data was damaged, is offered a snapshot
   if(unopened)return;

@@ -312,7 +312,6 @@ private actor Count {
         #expect(try PackBody.next(after: nil, folder: folder, now: noon, calendar: calendar) == kept)
     }
 
-    /// Updated overnight: the old records end before last night, which is no night without the watch.
     /// A morning: the last read was the evening before, and mTOR is opened.
     @Test func untilLastNightIsReadTheLastScoresStandInWithTheirDay() async throws {
         defer { clean() }
@@ -346,6 +345,7 @@ private actor Count {
         #expect(shown.waits == .reading && shown.updating == true && !shown.readings && shown.of == nil && shown.at == nil)
     }
 
+    /// Updated overnight: the old records end before last night, which is no night without the watch.
     @Test func beforeLastNightIsReadTodayShowsTheScoresOfTheDayBefore() async throws {
         defer { clean() }
         _ = try await before(5, read: at(day(-1), 21))

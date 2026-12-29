@@ -1673,3 +1673,19 @@ test('a phone that has read Apple Health stays connected when the browser storag
   const fresh = made(memoryStorage(), { ...bodyPhone(), last: () => null });
   assert.match(words(fresh.app.screen()), /Connect Apple Health/);
 });
+
+test('a file that opens late, with the browser storage lost, still sends the watch its scores', () => {
+  let locked = true;
+  const packs = [], files = memoryStorage();
+  const file = { ...files, getItem: k => { if (locked) throw new Error('locked'); return files.getItem(k); } };
+  // while the phone is locked it cannot say either that Apple Health was read
+  const phone = { ...bodyPhone(), last: () => (locked ? null : { at: Date.now() }) };
+  const watch = { waiting: () => [], added() {}, pack: (text, scores) => packs.push(scores), erased() {} };
+  const app = openApp(memoryStorage(), undefined, file, watch, phone);
+  assert.match(app.screen(), /mTOR did not open/);
+  assert.deepEqual(packs, []);
+  locked = false;
+  app.fire('visibilitychange');
+  assert.doesNotMatch(words(app.screen()), /did not open|Connect Apple Health/);
+  assert.deepEqual(packs, [true]);
+});

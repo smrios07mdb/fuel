@@ -24,6 +24,10 @@ import Testing
     /// A body read with the records as the phone keeps them, in place of the waiting one.
     var records: (@Sendable (@Sendable () async -> Void, @Sendable () async -> Void) async throws -> Void)?
 
+    /// How far the test lets `records` go.
+    var step = 0
+    func reaches(_ step: Int) async { await until { self.step >= step } }
+
     func connect() { isConnected = true }
 
     func follow(
@@ -293,9 +297,43 @@ import Testing
         phone.end()
         await phone.until { phone.bodyReads == 2 && phone.isReading }
         #expect(done == 0)
+        #expect(runs.waits == .reading)
         phone.end()
         await phone.until { done == 3 }
         #expect(phone.bodyReads == 2 && phone.timeLeft == 0)
+        #expect(runs.waits == nil)
+
+        // Nothing is left over that would hide a later read that fails.
+        runs.update { done += 1 }
+        await phone.until { phone.isReading }
+        phone.end(MadeUpPhone.Locked())
+        await phone.until { done == 4 }
+        #expect(runs.waits == .failed)
+    }
+
+    /// An update that joined the one under way has today's readings when that one has them. New readings that came
+    /// meanwhile are in only after the next round.
+    @Test(arguments: [false, true]) func olderYearsKeepNoUpdateWaitingThatJoined(newReadings: Bool) async {
+        var done = 0
+        phone.records = { [phone] recent, _ in
+            await phone.reaches(1)
+            await recent()
+            // The older years, which fail in the end.
+            await phone.reaches(2)
+            throw MadeUpPhone.Locked()
+        }
+        runs.update { done += 1 }
+        await phone.until { phone.bodyReads == 1 }
+        runs.update(newReadings: newReadings) { done += 1 }
+        await phone.settle()
+        #expect(runs.waits == .reading)
+        phone.step = 1
+        await phone.until { phone.lines.contains("tell") }
+        #expect(runs.waits == (newReadings ? .reading : nil))
+        phone.step = 2
+        await phone.until { done == 2 }
+        #expect(phone.bodyReads == 1)
+        #expect(runs.waits == (newReadings ? .failed : nil))
     }
 
     @Test func thePagesReadStopsTheOtherAndGoesNext() async {
