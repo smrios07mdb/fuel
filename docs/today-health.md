@@ -35,7 +35,7 @@ From `docs/look-culture-screens.md`, these go with the lamps and the switch:
 - Workout done: the words "Signal 1 is in". The cell stays lime.
 - Watch: the lamp round the tick on Meal logged, and the lines "1 of 3 signals in", "Switch is off", "Protein signal is in", "Lift signal is not in yet" and "Lift signal is in".
 
-The rest of those screens stays, with the protein beads, the muscle fibre blocks, "Recharging." and the dozing Tor on empty screens. The Tor with crossed eyes and a plaster stays on "mTOR did not open". Sergio chose this on Dec 24, 2026: "Let's add the crossed eyes so we know when something is wrong". `docs/look-culture/screens/source/screens.py` draws it.
+The rest of those screens stays, with the protein beads, the muscle fibre blocks, "Recharging." (gone from the watch's rest screen since Dec 29, 2026) and the dozing Tor on empty screens. The Tor with crossed eyes and a plaster stays on "mTOR did not open". Sergio chose this on Dec 24, 2026: "Let's add the crossed eyes so we know when something is wrong". `docs/look-culture/screens/source/screens.py` draws it.
 
 Tabs become Today, Foods, plus, Train, Progress.
 

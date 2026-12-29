@@ -348,12 +348,20 @@ private func withBench(_ body: (Bench) throws -> Void) throws {
         let later = try #require(bench.workout.days.first { $0.cycle == 1 && $0.day == 0 })
         bench.workout.open(later)
         #expect(bench.workout.target(later.exercises[0]) == "Target updates after sync.")
+        #expect(bench.workout.underBoxes(later.exercises[0], partner: nil) == ["Target updates after sync."])
         #expect(bench.workout.target(later.exercises[1]).hasPrefix("Target:"))
+        #expect(bench.workout.underBoxes(later.exercises[1], partner: nil) == [])
+        // In a superset the waiting line is under the last time, and is the one a screen with one line shows.
+        let last = WorkoutStore.lastShort(later.exercises[0])
+        #expect(
+            bench.workout.underBoxes(later.exercises[0], partner: later.exercises[1])
+                == [last, "Target updates after sync."])
         // Once the phone has the set, its new target shows.
         var pack = try madePack()
         pack.added = bench.watch.waiting.map(\.id)
         try bench.give(pack)
         #expect(bench.workout.target(later.exercises[0]).hasPrefix("Target:"))
+        #expect(bench.workout.underBoxes(later.exercises[0], partner: nil) == [])
     }
 }
 
@@ -366,18 +374,18 @@ private func withBench(_ body: (Bench) throws -> Void) throws {
     #expect(LoadText.set(kg: 62.5, reps: nil, unit: "kg") == "62.5 kg")
 }
 
-@Test func theTargetIsTheLineKeptUnderTheBoxes() throws {
+@Test func aTargetTheBoxesHoldIsNotWrittenUnderThem() throws {
     try withBench { bench in
         try bench.open()
         var fly = try #require(bench.workout.workout?.exercise(1))
         let raise = try #require(bench.workout.workout?.exercise(3))
         let target = bench.workout.target(fly), last = WorkoutStore.lastShort(fly)
         #expect(target.hasPrefix("Target:") && last.hasPrefix("Last "))
-        #expect(bench.workout.underBoxes(fly, partner: nil) == [target])
-        // In a superset the last time goes above it: a screen with one line shows the last of these.
-        #expect(bench.workout.underBoxes(fly, partner: raise) == [last, target])
+        #expect(bench.workout.underBoxes(fly, partner: nil) == [])
+        // In a superset the last time has no other place.
+        #expect(bench.workout.underBoxes(fly, partner: raise) == [last])
         // No history, so no empty line.
         fly.last = ""
-        #expect(bench.workout.underBoxes(fly, partner: raise) == [target])
+        #expect(bench.workout.underBoxes(fly, partner: raise) == [])
     }
 }
