@@ -172,7 +172,7 @@ for (const [width, height] of SIZES) {
     }, TODAY);
     const n = columnsAt(width);
     const cell = page.locator('#app .cell'), dials = cell.locator('.cdials'), say = cell.locator('.btn'); // the day's words are gone: the button is what stands beside or under the drawings
-    const myday = page.locator('#myday'), links = page.locator('#app .tlinks'), health = page.locator('#app .cells');
+    const myday = page.locator('#myday'), links = page.locator('#app .tlinks'), health = page.locator('#app .hrows');
     const done = bodyDay(TODAY, { load: 6.3, loadFrom: 6, loadTo: 8 });
     await answer(done);
     await quiet(page);

@@ -65,7 +65,7 @@ const clashes = (page, root) => page.evaluate(root => {
       const size = parseFloat(s.fontSize);
       if (![12, 14, 16, 20, 28, 40].some(six => Math.abs(size - six * grow) < 0.05)) out.push(`${name(el)} did not grow: ${size}px`);
     }
-    const frame = el.closest('.card,.mc,.cell,.btn,.chip,.seg,.alert'), f = frame && frame.getBoundingClientRect();
+    const frame = el.closest('.card,.cell,.btn,.chip,.seg,.alert'), f = frame && frame.getBoundingClientRect();
     const tops = new Set(), mine = [];
     for (const word of words) {
       range.selectNodeContents(word);
@@ -221,7 +221,7 @@ for (const [width, height] of [[390, 844], [375, 812], [320, 693]]) {
       for (const id of READINGS) {
         await toToday();
         await answer(bodyDay(TODAY));
-        await page.locator(`.mc[data-id="${id}"]`).click();
+        await page.locator(`.hread[data-id="${id}"]`).click();
         await expect.poll(() => phone.readings.at(-1)).toBe(`${id} ${TODAY}`);
         await phone.answerReading(bodyReading(TODAY, id, bodyDay(TODAY)));
         if (phone.moves.at(-1) === `${id} ${TODAY}`) await phone.answerMoved(bodyMoved(TODAY, id));

@@ -47,15 +47,14 @@ const swipe = (page, x, dx, dy = 0) => page.evaluate(([x, dx, dy]) => {
 }, [x, dx, dy]);
 
 // Each card: how to find it, the name of its page and what the page holds under it.
-const reading = (id, name, number) => ({ what: name + ' tile', find: page => page.locator(`.mc[data-id="${id}"]`), name, number });
+const reading = (id, name, number) => ({ what: name + ' row', find: page => page.locator(`.hread[data-id="${id}"]`), name, number });
 const CARDS = [
   { what: 'Sleep drawing', find: page => cell(page).locator('.ccol').nth(0), name: 'Sleep', number: '84 of 100' },
   { what: 'Load drawing', find: page => cell(page).locator('.ccol').nth(2), name: 'Load', heart: 'Load 12.6, aim 11.5 to 14.5' },
   { what: 'wrist notice', find: page => page.locator('button.alert[data-id="wrist"]'), name: 'Wrist temperature', number: '34.6 °C' },
   { what: 'breathing notice', find: page => page.locator('button.alert[data-id="breathing"]'), name: 'Breathing rate', number: '14.1 breaths a minute' },
-  { what: 'Sleep row', find: page => page.locator('#myday .row').nth(0), name: 'Sleep', number: '84 of 100' },
-  { what: 'walk row', find: page => page.locator('#myday .row').nth(1), name: 'Walk', number: '3.4 Load' },
-  { what: 'mTOR workout row', find: page => page.locator('#myday .row').nth(2), name: 'Strength training', number: '11.2 Load' },
+  { what: 'walk row', find: page => page.locator('#myday .row').nth(0), name: 'Walk', number: '3.4 Load' },
+  { what: 'mTOR workout row', find: page => page.locator('#myday .row').nth(1), name: 'Strength training', number: '11.2 Load' },
   reading('hrv', 'Heart rate variability', '62 ms'),
   reading('resting', 'Resting heart rate', '51 bpm'),
   reading('breathing', 'Breathing rate', '14.1 breaths a minute'),
@@ -65,7 +64,7 @@ const CARDS = [
   reading('wrist', 'Wrist temperature', '34.6 °C'),
   reading('vo2max', 'VO2 max', '46.2 ml/kg/min'),
   reading('weight', 'Weight', '179.9 lb'),
-  { what: 'Hours of sleep tile', find: page => page.locator('.mc').nth(9), name: 'Sleep', number: '84 of 100' },
+  { what: 'Hours of sleep row', find: page => page.locator('.hread').nth(9), name: 'Sleep', number: '84 of 100' },
 ];
 
 // Scrolls Today so that the card is in the middle of the screen, or as near as the page lets it, and taps it.
@@ -79,7 +78,7 @@ async function openFrom(page, card) {
 test('every card on Today opens its page, and the way back returns to the same place', async ({ context }) => {
   test.setTimeout(90_000);
   const { page } = await openToday(context);
-  await expect(page.locator('.mc')).toHaveCount(10);
+  await expect(page.locator('.hread')).toHaveCount(10);
   const places = [];
   for (const { what, find, name, number, heart } of CARDS) {
     const card = find(page);
@@ -124,7 +123,7 @@ test('ATP and the week view go back to the same place too', async ({ context }) 
 test('a swipe from the left edge goes back, and no other swipe does', async ({ context }) => {
   const { page } = await openToday(context);
   for (const [card, name] of [
-    [page.locator('.mc[data-id="steps"]'), 'Steps'],
+    [page.locator('.hread[data-id="steps"]'), 'Steps'],
     [cell(page).locator('.ccol').nth(1), 'ATP'],
     [page.locator('.tlinks [data-a="bodyWeekOpen"]'), 'This week'],
   ]) {
@@ -155,19 +154,23 @@ test('a card sinks into its shadow under a finger', async ({ context }) => {
     await page.mouse.move(2, 2);
     await page.mouse.up();
   };
-  const tile = page.locator('.mc[data-id="hrv"]');
-  await held(tile, async () => {
-    await expect(tile).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 3, 3)');
-    await expect(tile).toHaveCSS('box-shadow', /1px 1px 0px 0px$/);
-    await expect(tile).toHaveCSS('background-color', 'rgb(241, 234, 255)');
-    await shot(page, 'pressed-tile', false);
+  const notice = page.locator('button.alert[data-id="wrist"]');
+  await held(notice, async () => {
+    await expect(notice).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 3, 3)');
+    await expect(notice).toHaveCSS('box-shadow', /1px 1px 0px 0px$/);
   });
-  const row = page.locator('#myday .row').nth(1);
+  // a row is a part of its card, so only its ground changes
+  const reading = page.locator('.hread[data-id="hrv"]');
+  await held(reading, async () => {
+    await expect(reading).toHaveCSS('background-color', 'rgb(241, 234, 255)');
+    await shot(page, 'pressed-row', false);
+  });
+  const row = page.locator('#myday .row').nth(0);
   await held(row, () => expect(row).toHaveCSS('background-color', 'rgb(241, 234, 255)'));
   const sleep = cell(page).locator('.ccol').nth(0);
   await held(sleep, () => expect(sleep).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 3, 3)'));
   // with Reduce Motion nothing moves by itself, pressed or opened
-  await tile.click();
+  await reading.click();
   expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
 });
 
@@ -182,16 +185,16 @@ test('a page opens for the day shown on Today', async ({ context }) => {
   await back(page).click();
   await expect(title(page)).toHaveText('Jan 14');
   // the Today tab goes to today's Today
-  await page.locator('.mc[data-id="steps"]').click();
+  await page.locator('.hread[data-id="steps"]').click();
   await tab(page, 'Today');
   await expect(title(page)).toHaveText('Today');
 });
 
 test('a card with two dashes keeps its arrow, and its page shows two dashes', async ({ context }) => {
   const { page } = await openToday(context, { day: emptyDay });
-  await expect(page.locator('.mc svg.go')).toHaveCount(10);
+  await expect(page.locator('.hread svg.chev')).toHaveCount(10);
   await expect(cell(page).locator('.ccol svg.go')).toHaveCount(2); // with nothing worked out there is no ATP to open
-  await page.locator('.mc[data-id="hrv"]').click();
+  await page.locator('.hread[data-id="hrv"]').click();
   await expect(title(page)).toHaveText('Heart rate variability');
   await expect(page.locator('.pnum p')).toHaveText('––');
 });
@@ -201,32 +204,31 @@ test('before Apple Health is connected, nothing on Today opens a page', async ({
   await expect(page.locator('#app svg.go, [data-a="cardOpen"]')).toHaveCount(0);
 });
 
-// The tiles and the drawings, as drawn: the arrow in the corner, beside the name, and no word broken in two.
-test('the arrows sit where they are drawn, and no tile breaks a word', async ({ context }) => {
-  test.setTimeout(90_000); // six screen sizes, each with every tile and a picture
+// The rows and the drawings, as drawn: the arrow at the row's right end, and no word broken in two.
+test('the arrows sit where they are drawn, and no row breaks a word', async ({ context }) => {
+  test.setTimeout(90_000); // six screen sizes, each with every row and a picture
   const { page } = await openToday(context);
-  for (const [width, height] of [[360, 780], [375, 667], [390, 844], [430, 932], [744, 1133], [1133, 744]]) {
+  for (const [width, height] of [[320, 568], [360, 780], [375, 667], [390, 844], [430, 932], [744, 1133], [1133, 744]]) {
     await page.setViewportSize({ width, height });
-    const broken = await page.locator('.mc .t > span:last-child').evaluateAll(all => all.flatMap(span => {
-      const text = span.firstChild, words = [...text.textContent.matchAll(/\S+/g)];
+    const broken = await page.locator('.hread .nm, .hread .nm small').evaluateAll(all => all.flatMap(part => {
+      const text = part.firstChild, words = [...text.textContent.matchAll(/\S+/g)];
       return words.filter(w => {
         const range = document.createRange();
         range.setStart(text, w.index); range.setEnd(text, w.index + w[0].length);
         return range.getClientRects().length > 1;
       }).map(w => w[0]);
     }));
-    // "temperature" is 100 px and its tile was too narrow for it at these widths before the arrows came
-    expect(broken, `${width} wide`).toEqual([360, 375, 390, 1133].includes(width) ? ['temperature'] : []);
-    for (const tile of await page.locator('.mc').all()) {
-      const [card, go] = [await tile.boundingBox(), await tile.locator('svg.go').boundingBox()];
-      expect(card.x + card.width - go.x - go.width).toBeCloseTo(width < 390 ? 8 : 12, 0);
-      expect(go.y - card.y).toBeCloseTo(16, 0);
-      // no letter runs into the arrow: its line starts 4 px into the arrow's own box
-      const under = await tile.locator('.t > span:last-child').evaluate((span, go) => {
-        const range = document.createRange(); range.selectNodeContents(span);
-        return [...range.getClientRects()].filter(r => r.bottom > go.y + 2 && r.top < go.y + go.height - 2 && r.right > go.x + 4).map(r => r.right);
-      }, go);
-      expect(under, `${await tile.textContent()} at ${width}`).toEqual([]);
+    expect(broken, `${width} wide`).toEqual([]);
+    const card = await page.locator('.hrows').boundingBox();
+    for (const row of await page.locator('.hread').all()) {
+      const [box, arrow] = [await row.boundingBox(), await row.locator('svg.chev').boundingBox()];
+      expect(box.x + box.width - arrow.x - arrow.width, `${await row.textContent()} at ${width}`).toBeCloseTo(0, 0);
+      expect(box.x + box.width).toBeLessThan(card.x + card.width);
+      // the chip is inside the row, and on no name
+      if (await row.locator('.chip').count()) {
+        const [chip, name] = [await row.locator('.chip').boundingBox(), await row.locator('.nm').boundingBox()];
+        expect(chip.x >= name.x + name.width - 0.5 || chip.y >= name.y + name.height - 0.5, `${await row.textContent()} at ${width}`).toBe(true);
+      }
     }
     // a notice's arrow is at its right end, as a row's is
     for (const notice of await page.locator('button.alert').all()) {
@@ -239,7 +241,7 @@ test('the arrows sit where they are drawn, and no tile breaks a word', async ({ 
   }
   // the pictures for the pull request: Today as drawn, and a page
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.locator('.mc[data-id="hrv"]').click();
+  await page.locator('.hread[data-id="hrv"]').click();
   await shot(page, 'page-hrv', false);
 });
 

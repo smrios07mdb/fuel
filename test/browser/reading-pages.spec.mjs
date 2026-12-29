@@ -1,10 +1,10 @@
-// The page behind each health tile (docs/today-pages.md, build task 3) in WebKit, as the iPhone app runs it: every
-// reading, every empty state, and the number and chip of the tile. All data here is made up.
+// The page behind each health reading (docs/today-pages.md, build task 3) in WebKit, as the iPhone app runs it: every
+// reading, every empty state, and the number and chip of its row. All data here is made up.
 import { test, expect, bodyPhone, small } from './phone.mjs';
 import { bodyDay, bodyReading, byClock } from './made-up-body.mjs';
 
 const TODAY = '2030-01-15';
-// id of the tile: the page's name, its number with the unit, and the titles of its cards after the first one
+// id of the reading: the page's name, its number with the unit, and the titles of its cards after the first one
 const PAGES = {
   hrv: ['Heart rate variability', '62 ms', ['Inside your normal range.', 'Back above your usual after a low of 46 ms on Saturday.', 'Nothing to fix. A hard session fits today.']],
   resting: ['Resting heart rate', '51 bpm', ['Inside your normal range.', 'Back down to 51 bpm after a high of 57 on Saturday.', 'Nothing to fix.']],
@@ -21,8 +21,8 @@ const NOTHING = { clock: undefined, week: undefined, month: undefined, half: und
 
 const title = page => page.getByRole('heading', { level: 1 });
 const first = page => page.locator('.rnow');
-const number = async locator => (await locator.locator('p b').first().textContent()).trim();
-const chipOf = locator => locator.locator('.chip').evaluateAll(all => all.map(c => [c.className, (c.querySelector('.sr') || c).textContent.trim(), // a tile gives VoiceOver the page's words
+const number = async locator => (await locator.locator('p b, .val b').first().textContent()).trim();
+const chipOf = locator => locator.locator('.chip').evaluateAll(all => all.map(c => [c.className, (c.querySelector('.sr') || c).textContent.trim(), // a row on Today gives VoiceOver the page's words
   c.querySelector('path')?.getAttribute('d') || '']));
 const headings = page => page.locator('#app .bcard h2').allTextContents();
 const sideways = page => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
@@ -49,9 +49,9 @@ async function openToday(context, day = bodyDay(TODAY)) {
   await phone.page.evaluate(() => document.fonts.ready);
   return phone;
 }
-// Taps a tile and answers its page, as the app would.
+// Taps a row and answers its page, as the app would.
 async function open(phone, id, day = bodyDay(TODAY), more) {
-  await phone.page.locator(`.mc[data-id="${id}"]`).click();
+  await phone.page.locator(`.hread[data-id="${id}"]`).click();
   await expect.poll(() => phone.readings.at(-1)).toBe(`${id} ${day.k}`);
   await phone.answerReading(bodyReading(day.k, id, day, more));
 }
@@ -60,17 +60,17 @@ const changed = (id, to, more) => bodyDay(TODAY, { ...more, numbers: bodyDay(TOD
 const noValue = (id, more) => changed(id, ({ usual }) => ({ id, ...(usual != null && { usual }) }), more);
 
 for (const [id, [name, says, cards]] of Object.entries(PAGES)) {
-  test(`the ${name} page: its tile's number and chip, and its cards`, async ({ context }) => {
+  test(`the ${name} page: its row's number and chip, and its cards`, async ({ context }) => {
     const phone = await openToday(context);
     const { page } = phone;
-    const tile = page.locator(`.mc[data-id="${id}"]`);
-    const [tileNumber, tileChip] = [await number(tile), await chipOf(tile)];
-    expect(tileChip).toHaveLength(1);
+    const row = page.locator(`.hread[data-id="${id}"]`);
+    const [rowNumber, rowChip] = [await number(row), await chipOf(row)];
+    expect(rowChip).toHaveLength(1);
     await open(phone, id);
     await expect(title(page)).toHaveText(name);
     expect(await page.locator('h1').count()).toBe(1);
-    expect(await number(first(page))).toBe(tileNumber);
-    expect(await chipOf(first(page))).toEqual(tileChip);
+    expect(await number(first(page))).toBe(rowNumber);
+    expect(await chipOf(first(page))).toEqual(rowChip);
     await expect(first(page).locator('.pnum p')).toHaveText(says);
     expect(await headings(page)).toEqual(cards);
     await expect(page.locator('#app .btn.pri')).toHaveCount(0); // no lime button
@@ -88,7 +88,7 @@ test('Hours of sleep opens the Sleep page', async ({ context }) => {
   await context.addInitScript(() => localStorage.setItem('fuel.body.rows', '["asleep"]'));
   const phone = await bodyPhone(context);
   await phone.answer(bodyDay(TODAY));
-  await phone.page.locator('.mc').click();
+  await phone.page.locator('.hread').click();
   await expect(title(phone.page)).toHaveText('Sleep');
   expect(phone.readings).toEqual([]);
 });
@@ -215,7 +215,7 @@ test('a day with no night: two dashes, why, the usual and the days before, and w
   const day = noValue('hrv', { asleep: undefined, ready: undefined, band: undefined });
   const phone = await openToday(context, day);
   const { page } = phone;
-  await expect(page.locator('.mc[data-id="hrv"] p b')).toHaveText('––');
+  await expect(page.locator('.hread[data-id="hrv"] .val b')).toHaveText('––');
   await open(phone, 'hrv', day);
   await expect(first(page)).toContainText('No heart rate variability last night.');
   await expect(first(page).locator('.chip')).toHaveCount(0);
@@ -304,7 +304,7 @@ test('the rows of a page lead on, and back returns to the same place on it', asy
   const { page } = phone;
   const place = () => page.evaluate(() => Math.round(scrollY));
   for (const [id, row, to] of [['hrv', 'How ATP uses this reading', 'ATP'], ['onTime', 'Open Sleep', 'Sleep'], ['steps', 'Open Load', 'Load']]) {
-    await page.locator(`.mc[data-id="${id}"]`).evaluate(el => el.scrollIntoView({ block: 'center' }));
+    await page.locator(`.hread[data-id="${id}"]`).evaluate(el => el.scrollIntoView({ block: 'center' }));
     const onToday = await place();
     await open(phone, id);
     const link = page.getByRole('button', { name: row });
