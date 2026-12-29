@@ -2620,6 +2620,21 @@ test('a workout that runs past midnight on Sunday puts the week’s training day
   assert.deepEqual([days(app), ...pack(app), seen(app)], [2, 2114, 2414, 2114]);
 });
 
+test('the first set of the week takes its own cycle’s training days, past a workout missed last week', async () => {
+  for (const [from, to, targets] of [[3, 2, [2114, 2414]], [2, 4, [2029, 2329]]]) {
+    const block = `made-up-${from}-${to}`, { app, phone } = await onWatchMonday(weeksProgram([from, to]));
+    ['2030-01-07', '2030-01-09'].slice(0, from - 1).forEach((day, d) => { on(app, day); trainDay(app, block, 0, d); });
+    on(app, '2030-01-14');
+    assert.equal(days(app), from, 'the missed workout is still up next');
+    app.run(`{ui.tr={b:'${block}',c:1,d:0};trToggle(trSlots(S.training.blocks['${block}'],1,0)[0].s,0);save();render()}`);
+    assert.deepEqual([days(app), ...pack(app), seen(app)], [to, ...targets, targets[1]], `${from} to ${to}`);
+    app.run('sendPack()'); // what the 300 ms timer after the tick does
+    assert.deepEqual([phone.lastPack().targets.rest.kcal, phone.lastPack().targets.train.kcal], targets, 'the watch has them');
+    assert.ok(app.run('weekText(monday(today()))').includes(`of ${to} planned`), 'the summary counts the new week');
+    assert.equal(savedDays(app), to);
+  }
+});
+
 test('a block loaded on Monday before any workout sets the week’s training days at once', async () => {
   // the 3-day block ends on Friday. A 5-day one is loaded on Monday, and all its days are done that week
   const app = await onMonday(weeksProgram([3], 'made-up-old'));
