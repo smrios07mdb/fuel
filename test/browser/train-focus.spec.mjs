@@ -1,7 +1,7 @@
 // Focus mode: one exercise fills the screen. The program here is made up.
 import { readFileSync } from 'node:fs';
 import { test, expect, setUpPhone, tab } from './phone.mjs';
-import { card, openEx, dots, shut, fromDay, weight, ticked, tickSet } from './train-page.mjs';
+import { card, openEx, dots, shut, fromDay, weight, ticked, tick, tickSet } from './train-page.mjs';
 
 // The shared made-up program, with a superset of two in the middle of its first day.
 // In order: Wobble press (3 sets), then Kettle curl and Broom kickback as a superset (2 each), then Teapot row (2).
@@ -32,9 +32,14 @@ const open = page => fromDay(page, /^Focus/);
 const next = page => button(page, 'Next').click();
 const previous = page => button(page, 'Previous').click();
 const close = page => page.locator('.focus').getByRole('button', { name: 'Close', exact: true }).click();
-const tick = (page, name, n) => button(page, `${name} set ${n} done`);
+// the set lines in focus mode: a tap on one moves the fields there
+const line = (page, n) => page.locator(`.focus button[data-a="trSetOpen"][data-i="${n - 1}"]:not([data-warm])`);
 const title = page => page.locator('.focus h1');
 const done = page => page.locator('.fdone');
+async function focusDots(page, name) {
+  await button(page, `More for ${name}`).click();
+  return page.locator('#sheet');
+}
 
 // A finger that goes down on `from` and lifts dx points to the right and dy points down.
 const swipe = (from, dx, dy = 0) => from.evaluate((el, [dx, dy]) => {
@@ -52,7 +57,7 @@ test('Focus opens on the first unfinished exercise and follows a changed order',
   const page = await onTrain(context);
   await open(page);
   await expect(title(page)).toHaveText('Wobble press');
-  await expect(page.locator('.focus .micro').first()).toHaveText('Cycle 1 · Kitchen day · 1 of 4');
+  await expect(page.locator('.focus .micro').first()).toHaveText('Kitchen day · 1 of 4');
   await expect(page.locator('nav')).toBeHidden();
   await close(page);
 
@@ -73,19 +78,41 @@ test('Focus opens on the first unfinished exercise and follows a changed order',
   await expect(title(page)).toHaveText('Wobble press');
 });
 
-test('the view shows the exercise really done, its targets, last time, warm-ups, notes and rest time', async ({ context }) => {
+test('one set has the fields and the lime button, every other set is a line, and the rest is behind the dots', async ({ context }) => {
   const page = await onTrain(context);
   await open(page);
   const view = page.locator('.focus');
-  await expect(view).toContainText('3 sets · 7-11 reps · effort 7');
-  await expect(view).toContainText('Last time, Attic block, cycle 4: ');
+  await expect(view).toContainText('Last time: ');
   await expect(view).toContainText('Target: ');
-  await expect(view).toContainText('Warm-up · 2 sets');
-  await expect(view).toContainText('Keep the broom level.');
-  await expect(view).toContainText('Rest time');
-  await expect(view.getByRole('textbox', { name: 'Weight in lb, Wobble press set 3' })).toBeVisible();
+  await expect(view).not.toContainText('once every');
+  await expect(view).not.toContainText('Rest time');
+  await expect(view).not.toContainText('Keep the broom level.');
+  await expect(view.getByRole('textbox')).toHaveCount(2);
+  await expect(view.locator('.trn .btn.pri')).toHaveText('Done');
+  await expect(view.locator('.fnav .pri')).toHaveCount(0);
+  await expect(view.locator('.sethead')).toHaveText('Weight (lb)Reps');
+  // the two fields stand side by side under their names
+  const [w, r] = await Promise.all((await view.getByRole('textbox').all()).map(x => x.boundingBox()));
+  expect(r.y).toBe(w.y);
+  expect(r.x).toBeGreaterThan(w.x + w.width);
 
-  await button(page, 'Swap exercise').click();
+  // the target in an empty working set is muted, a warm-up's suggestion is not
+  const colour = box => box.evaluate(el => getComputedStyle(el, '::placeholder').color);
+  const warm = await colour(view.getByRole('textbox').first());
+  await line(page, 1).click();
+  expect(await colour(view.getByRole('textbox').first())).not.toBe(warm);
+
+  // a tap on a line moves the fields there, and they save from there
+  await line(page, 3).click();
+  await expect(view.getByRole('textbox', { name: 'Weight in lb, Wobble press set 3' })).toBeVisible();
+  await expect(view.getByRole('textbox')).toHaveCount(2);
+
+  const sheet = await focusDots(page, 'Wobble press');
+  await sheet.getByRole('button', { name: 'How to do it' }).click();
+  await expect(sheet).toContainText('Keep the broom level.');
+  await expect(sheet).toContainText('effort 7');
+  await shut(page);
+  await (await focusDots(page, 'Wobble press')).getByRole('button', { name: 'Swap for another exercise' }).click();
   await page.getByRole('button', { name: /Mop twirl/ }).click();
   await expect(title(page)).toHaveText('Mop twirl');
   await expect(view).toContainText('Swapped in for Wobble press');
@@ -94,6 +121,7 @@ test('the view shows the exercise really done, its targets, last time, warm-ups,
 test('a set ticked in focus mode is ticked in the Train list and after a reload', async ({ context }) => {
   const page = await onTrain(context);
   await open(page);
+  await line(page, 1).click();
   await page.getByRole('textbox', { name: 'Weight in lb, Wobble press set 1' }).fill('45');
   await tick(page, 'Wobble press', 1).click();
   await expect(tick(page, 'Wobble press', 1)).toHaveAttribute('aria-pressed', 'true');
@@ -177,7 +205,7 @@ test('a finished exercise moves on by itself, a superset goes to the partner, an
   // Undo goes back to the exercise whose set it takes back
   await page.locator('#toast').getByRole('button', { name: 'Undo' }).click();
   await expect(title(page)).toHaveText('Kettle curl');
-  await expect(tick(page, 'Kettle curl', 1)).toHaveAttribute('aria-pressed', 'false');
+  await expect(button(page, 'Done, Kettle curl set 1')).toBeVisible(); // not done: the fields are on it again
 
   await tick(page, 'Kettle curl', 1).click();
   await tick(page, 'Broom kickback', 1).click();
@@ -234,7 +262,7 @@ test.describe('at 375 points wide', () => {
     const last = await page.locator('.focus .ex > :last-child').boundingBox(), over = await page.locator('#rest').boundingBox();
     expect(last.y + last.height).toBeLessThanOrEqual(over.y);
 
-    await button(page, 'Skip exercise').click();
+    await (await focusDots(page, 'Wobble press')).getByRole('button', { name: 'Skip it today' }).click();
     await check('skipped');
   });
 });

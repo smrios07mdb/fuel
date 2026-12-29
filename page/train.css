@@ -5,23 +5,7 @@
 .ex h2{font-size:var(--f-title);line-height:1.2;margin:0}
 .exhead{display:flex;align-items:center;gap:10px}
 .exhead h2{flex:1;min-width:0}
-.ex .note{margin:4px 0}
 .ex .chip{white-space:normal}
-.sethead,.set{display:grid;grid-template-columns:44px minmax(0,1fr) minmax(0,1fr) var(--tap);align-items:center;gap:10px}
-.sethead{margin-top:10px;padding-bottom:4px}
-.set{padding:8px 0;border-top:2px solid var(--violet-tint)}
-.set .tick:not(.on){border-style:dashed}
-.set .tick.on{background:var(--lime)}
-.ex .btns{margin-top:8px}
-.tg{margin:8px 0;font-weight:500;line-height:1.4}
-.step{margin:8px 0}
-.warm{margin-top:12px}
-.warmhead{display:flex;align-items:center;justify-content:flex-end;gap:10px;padding-bottom:4px}
-.warmhead .micro{margin-right:auto}
-.warm .wl{grid-column:2/-1;margin-top:4px;line-height:1.3;font-size:var(--f-text);color:var(--muted)}
-.warm .inp.plan::placeholder{color:var(--ink)}
-.wtick:not(.on){border-style:dashed}
-.wtick.on{background:var(--lime)}
 .general{margin-bottom:16px;overflow-wrap:anywhere}
 .general h2{font-size:var(--f-title);line-height:1.2;margin:0}
 .general .note{margin:4px 0}
@@ -29,11 +13,6 @@
 .fold .chev{flex:none;width:12px}
 .fold[aria-expanded=true] .chev{transform:rotate(90deg)}
 .guide{margin:0;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
-.resttime{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:12px}
-.resttime .micro{margin-right:auto}
-.resttime b{min-width:52px;text-align:center;font-variant-numeric:tabular-nums}
-.resttime .btn.sm{flex:1 0 100%}
-
 /* the Train screen and its two sheets (docs/today-health.md): one exercise open, the others a line each. It follows
    the reading rules in docs/look.md, so nothing here is in the mono face and only units and chips are under 16 */
 .trn,.trs{line-height:1.35;overflow-wrap:anywhere}
@@ -137,9 +116,18 @@ div.trrow{justify-content:space-between;flex-wrap:wrap}
 /* focus mode: one exercise fills the screen. The tabs give way to Previous and Next, and its controls are a row high */
 body.focusing>nav,body.unopened>nav{display:none}
 .focus{--tap:var(--row);--field:var(--row);touch-action:pan-y;overflow-wrap:anywhere}
-.focus .inp{font-size:var(--f-title)}
-.focus .note{font-size:var(--f-text)}
+/* the card of Train, with no card around it. The two fields are named above them, so they stand side by side */
+.focus .trn{display:block}
+.focus .trn .trx{padding:0}
+/* no card, so the names of the sets stand on the page: the page's colour keeps them off the dots */
+.focus .trhead b,.focus .trset b{background-color:var(--page)}
 .focus .ex h1{flex:1;min-width:0;font-size:var(--f-sheet);line-height:1.15}
+.focus .sethead,.focus .trin{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.focus .sethead{padding-bottom:4px;border-bottom:2px solid var(--violet-tint)}
+.focus .trin input{width:100%;height:var(--field);padding:0 12px;text-align:left;font-family:var(--sans);font-weight:400;letter-spacing:0;font-size:var(--f-title)}
+.focus .trnow>.sethead+.trin{margin-top:8px}
+/* the target in the empty fields of a working set is muted here. A warm-up's suggestion reads like a typed number */
+.focus .trin input[data-tw].plan::placeholder{color:var(--muted)}
 .fhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
 .fdots{display:flex;gap:4px;margin-bottom:16px}
 .fdots i{flex:1;height:8px;border:var(--line);border-radius:var(--r-pill);background:var(--card)}

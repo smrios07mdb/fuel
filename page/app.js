@@ -325,7 +325,7 @@ const SWIPE_MIN=60,SWIPE_DRIFT=55;
 let swipe=null;
 document.addEventListener('touchstart',ev=>{
   const t=ev.touches.length===1&&ev.touches[0];
-  swipe=t&&ui.focus&&ui.tab==='train'&&!ev.target.closest('input,select,textarea,button,label,.fnotes,#rest,#sheet,#scrim,#toast,#bar')?{x:t.clientX,y:t.clientY}:null;
+  swipe=t&&ui.focus&&ui.tab==='train'&&!ev.target.closest('input,select,textarea,button,label,#rest,#sheet,#scrim,#toast,#bar')?{x:t.clientX,y:t.clientY}:null;
 },{passive:true});
 document.addEventListener('touchend',ev=>{
   if(!swipe)return;
