@@ -18,6 +18,9 @@ enum AppleTuning {
         It takes the newest file named "mTOR and Apple scores" in Downloads. For another one, put its path at the end.
         Scores from before the watch had the screen can go in "\(listName)" beside it, or in a file after that path: one on
         each line, with its day and time, such as 2030-01-31 7:30 AM 6.5
+
+        It fits the old and the new inputs (docs/body.md) and sets them side by side. The full report is of the ones in use in
+        scores.json. Put --new or --old before the path for the full report of those.
         """
 
     struct Finding {
@@ -32,6 +35,7 @@ enum AppleTuning {
         /// On how many held-out days the fitted rule came nearer than today's, and on how many less near.
         var nearer = 0, further = 0
         var isOffered: Bool
+        var usesNewInputs: Bool
 
         var days: Int { Set(scores.map(\.day)).count }
     }
@@ -39,6 +43,9 @@ enum AppleTuning {
     static func run(
         _ arguments: [String], downloads: URL = .downloadsDirectory, settings: ScoreSettings? = nil
     ) throws -> String {
+        var arguments = arguments
+        let asked = arguments.first.flatMap { ["--new": true, "--old": false][$0] }
+        if asked != nil { arguments.removeFirst() }
         guard arguments.count <= 2, arguments.first?.hasPrefix("-") != true else { throw Compare.Problem(help) }
         let path = try arguments.first.map { URL(filePath: $0) } ?? newest(in: downloads)
         var list = arguments.count == 2 ? URL(filePath: arguments[1]) : nil
@@ -61,10 +68,15 @@ enum AppleTuning {
         let extra = try list.map { url in
             try AppleScore.list(String(decoding: text(url), as: UTF8.self), clock: file.clock)
         }
-        let settings = try settings ?? ScoreSettings.bundled()
+        let bundled = try settings ?? ScoreSettings.bundled()
+        let settings = bundled.with(newInputs: asked ?? bundled.live.inputs.new)
         let found = try finding(file, extra ?? [], settings)
+        let other = try finding(file, extra ?? [], settings.with(newInputs: !settings.live.inputs.new))
+        let both = settings.live.inputs.new ? (old: other, new: found) : (old: found, new: other)
         let read = "Read \(path.lastPathComponent)" + (list.map { " and \($0.lastPathComponent)" } ?? "") + "."
-        return ([read, ""] + report(found, settings)).joined(separator: "\n")
+        return ([read, ""] + sideBySide(old: both.old, new: both.new, inUse: bundled.live.inputs.new) + [""]
+            + ["FULL REPORT, \(settings.live.inputs.new ? "NEW" : "OLD") INPUTS", ""] + report(found, settings))
+            .joined(separator: "\n")
     }
 
     /// Each file has all scores so far, so the newest one is enough.
@@ -96,7 +108,7 @@ enum AppleTuning {
         let none = AppleFit.Closeness([])
         var found = Finding(
             scores: scores, missing: missing, fit: fit, rule: fit.today, sharesFitted: false, today: none, middle: none,
-            fitted: none, isOffered: false)
+            fitted: none, isOffered: false, usesNewInputs: settings.live.inputs.new)
         guard !moments.isEmpty else { return found }
         let mine = fit.scores(fit.today)
         found.today = fit.closeness(mine)
@@ -135,6 +147,27 @@ enum AppleTuning {
     }
 
     // MARK: What it prints
+
+    /// How close the old and the new inputs come on the same scores.
+    static func sideBySide(old: Finding, new: Finding, inUse: Bool) -> [String] {
+        var lines = ["OLD AND NEW INPUTS. In use: \(inUse ? "new" : "old").", "", row(["", "Average gap", "Within 1", "Same range"])]
+        func add(_ name: String, _ one: AppleFit.Closeness) {
+            guard one.count > 0 else { return }
+            lines.append(row([name, String(format: "%.2f", one.gap), share(one.within, one.count), share(one.sameRange, one.count)]))
+        }
+        add("Old, today's weights", old.today)
+        add("New, today's weights", new.today)
+        add("Old, fitted weights", old.fitted)
+        add("New, fitted weights", new.fitted)
+        guard lines.count > 3 else { return [lines[0], "No score can be used yet."] }
+        if new.fit.sleepNights > 0 {
+            lines.append(
+                String(
+                    format: "Against Apple's sleep score, on average: Sleep is %.1f points off, the new sleep score %.1f.",
+                    old.fit.sleepGaps().today, new.fit.sleepGaps().today))
+        }
+        return lines + ["Fitted: each day judged by a fit that did not see it. A few days can put either one ahead by chance."]
+    }
 
     static func report(_ found: Finding, _ settings: ScoreSettings) -> [String] {
         let fit = found.fit
@@ -194,6 +227,9 @@ enum AppleTuning {
             return ["Sleep: \(plural(nights, "night")) with Apple's sleep score. It takes 4 to fit ours to it."]
         }
         let gaps = found.fit.sleepGaps()
+        guard !found.usesNewInputs else {
+            return [String(format: "The new sleep score against Apple's, \(nights) nights: %.1f points off. It has no weights to fit.", gaps.today)]
+        }
         let kept = found.rule.sleep == found.fit.today.sleep ? " Today's weights stay." : ""
         return [
             String(
@@ -238,6 +274,9 @@ enum AppleTuning {
         if found.sharesFitted { add("live.share", .share) }
         add("live.activity.worstAtUsuals", .activityStep) { settings.live.activity.worstAtUsuals * AppleMoment.steps.at($0) }
         add("live.sleep.worstUnder", .sleepStep) { settings.live.sleep.worstUnder * AppleMoment.steps.at($0) }
+        if found.usesNewInputs {
+            add("live.inputs.vitals.offWidth", .vitalsStep) { settings.live.inputs.vitals.offWidth * AppleMoment.steps.at($0) }
+        }
         add("live.vitals, each full, times", .vitalsStep) { AppleMoment.steps.at($0) }
         lines.append("On made-up scores the true number was in the most likely range about 3 times in 4.")
         if !found.sharesFitted { lines.append("live.share stays at \(number2(today[.share])).") }

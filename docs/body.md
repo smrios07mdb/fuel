@@ -182,10 +182,57 @@ The live number is worked out by itself and need not start at the morning ATP. T
 - Apple's value for the day never stands in for heart rate asleep here.
 - Blood oxygen is the mean of the night's readings, read by the iPhone. Some watches sold in the United States have none, and then it changes nothing.
 - A nap is what the phone calls a nap: under 2 hours, between 9 AM and 10 PM.
-- Load and Sleep stand in for Apple's Training Load and sleep score, which apps cannot read.
+- Load and Sleep stand in for Apple's Training Load and sleep score, which apps cannot read. The new inputs below come nearer, and are off.
 - With no morning ATP today there is no live number. From midnight until the phone has the new night, the face shows yesterday's morning ATP, dimmed.
 
 Settings, Apple Health on the iPhone says for each day how many readings of heart rate variability reached Apple Health while he was awake. They are the ones since waking, workouts included. How many the watch takes on a usual day is not known yet, and with under 3 in 6 hours that vital says nothing.
+
+**New inputs for the live number, behind a switch that is off**
+
+Sergio, Dec 29, 2026: the live number should match Apple's Readiness almost entirely. Its screens in the Health app (iOS 27.3) name what each part looks at, and ours stood in with other sums. The new inputs are nearer to those. They only feed the live number: Sleep, Load and the morning ATP stay as they are on every screen. The result is still mTOR's own estimate, never Apple's number.
+
+- **The switch** is `new` in `inputs`, under `live` in `scores.json`. It is `false`, and then nothing changes. The numbers of the new inputs are beside it. The weights stay until a fit on the new inputs asks for others ("Fitting to it" below), so turn it on together with that fit.
+- **The iPhone sends the new inputs either way** (`inputs` in `docs/watch-sync.md`), and the watch app's own switch says whether they count. One that is missing, as from an older iPhone app, leaves the old one in its place.
+- `LiveInputs.swift` in FuelCore works them out, and `LiveReady.swift` uses them.
+
+**Sleep: a separate score of 100.** It takes the place of mTOR's Sleep for last night, his usual and the last 7 nights. How far it is from his usual counts as before.
+
+| Part | Points | Apple says | The sum here, a guess |
+| --- | --- | --- | --- |
+| Duration | 50 | From how long he slept [a] [b] | 50 from 8.3 hours. Under that, 3.1 is taken off times the square of the hours short [c] |
+| Bedtime | 30 | From when he fell asleep, over the last 13 nights [a] [b] | Against the mean of the 13 nights before, by the clock where he slept. Later: 17 minutes are free, then 0.225 a minute. Earlier: 40 are free, then 0.4 times the root of the rest [c] |
+| Interruptions | 20 | From how often he woke and how long he was awake [b] | 12 minutes awake are free, then 0.25 a minute |
+
+- **Apple's own** are the three parts, their points, the 13 nights and what each part looks at. Apple does not publish how a part gets its points, so every curve is a guess.
+- The curves for duration and bedtime were fitted by someone else to their own nights [c], and are taken over unchanged. The one for interruptions is ours. That source counts wake-ups. On iOS 27.3 the points followed the minutes awake and not the number of wake-ups, so the number is left out.
+- All three were checked against Apple's own points on Sergio's Mac. Neither those points nor the readings are here.
+- Not known: whether the sleep goal set in Health moves the duration points, what a night with very little deep or REM sleep loses, and what Apple does with fewer than 13 nights. Here it takes 3 nights. Under that, and for a night with no stages, the points of the part go to the others.
+- His usual rests on the 49 nights the live number looks at. The first few of those have fewer nights before them, so their bedtime part is less exact.
+- Minutes awake are the ones between falling asleep and the last waking. Lying awake before the first sleep is not in them.
+- Hours needed, wake time and time in bed are not in this score.
+
+**Activity: Training Load as a percent.** For the recent days it takes the place of our Load.
+
+- Apple says Training Load is effort times length, the last 7 days against the last 28 [d]. The Mac check gave the same unit: effort (1 to 10) times time, added up by day.
+- Here: effort times minutes of the 7 days before today, a day on average, against the average of the 28 days before today. A day with no workout is 0. The 28 hold the 7. That, and giving each day the same weight, is a guess.
+- A workout with no effort score is left out. The effort he gave counts before Apple's estimate. Apple left some workouts out of its own sum for a reason that is not known; here all with an effort count.
+- With readings from fewer than 28 days, or no effort in any of them, there is no percent and our Load counts for the recent days as before.
+- Within 20% of usual is steady and counts 0 (`spare`). From 50% it counts in full (`full`). Apple shows five words from well below to well above, and a [2024 report](https://triathlonmagazine.ca/gear/apple-gets-even-more-serious-about-endurance-training-features-and-fitness-with-new-watch-operating-system/) puts their limits there. Apple's own pages do not.
+- **A week well below usual raises Activity**, and one well above lowers it. The usual counts as at least 20 a day (`leastUsual`), so that one walk after idle weeks does not cost a lot. That is a guess.
+- **Active calories** are yesterday's alone, against his usual day, as Apple shows today and yesterday. The old rule takes the last 7 days.
+- Today's own part is unchanged: today's Load and active calories.
+
+**Vitals: a typical night raises.** The check of the old rule found two faults. A night with every reading near usual counted as nothing, and one reading 1.2 spreads off, which Apple still calls typical, already lowered the part.
+
+- A reading within 2 spreads of usual is typical and takes nothing off (`typicalSpreads`). Past that it does, in full at 3 (`offWidth`). Apple publishes no width. The Mac check puts it near 2 spreads.
+- **With no reading of the night off, the night gives at least +0.3** (`typicalRaises`). Heart rate variability above usual, or a low heart rate asleep, can still raise it further, as before.
+- **The day's readings are judged apart from the night's**, as Apple shows them, and then added. So a day reading that is off takes off its own part and no longer wipes out a good night. A typical day adds nothing by itself.
+- How far each reading can take the part down or up is unchanged.
+
+a. Apple, [Track your sleep](https://support.apple.com/en-us/108906), read on Dec 29, 2026.
+b. Apple, [the watch guide on the sleep score](https://support.apple.com/guide/watch/view-your-sleep-score-apded441a669/watchos), read on Dec 29, 2026.
+c. MulletBoy, [Approximating Apple's sleep score, v5](https://gist.github.com/MulletBoy/5025c85c276bb70854879ea5e57153dd). Not by Apple.
+d. Apple, [the watch guide on training load](https://support.apple.com/guide/watch/track-your-training-load-apde4c07a6cf/watchos). Only the search excerpt was read.
 
 **Beside ATP, and not in it**
 
@@ -454,6 +501,8 @@ Apple's Readiness runs from 0 to 10, and apps cannot read it. So Sergio copies i
 - **The share stays at 0.35** until 21 days have a score. After that it moves only when 0.35 is outside its most likely range and the average gap on days left out is no larger for it.
 - **Whole days are left out**, one at a time, and judged by a fit that did not see them. Weights are offered only when on those days they come nearer than today's, on more days nearer than further, are no worse on "within 1 point" and on Apple's four ranges, and beat always guessing the middle of his other scores.
 - **How sure.** With nothing to offer it says it is not sure, however many days there are. On made-up people with a hidden rule, 12 for each case, the average gap on days left out fell from about 1.0 to 0.6 with 5 days, 0.5 with 10 and 0.4 with 28. Those had little noise. With much noise in Apple's score it stayed near 0.8 with 28 days. The hidden number was in the "most likely" range about 3 times in 4. With 5 or 10 days the tool cannot tell how low parts add up. With 28 it moved the share the right way in 7 of 10 made-up months, both for a plain sum and for "only the worst counts", and in none of 10 where 0.35 was right. Real scores will fit less well: the made-up ones come from the same readings the tool reads.
+
+- **Old and new inputs.** Each run fits both on the same scores and first prints them side by side: the average gap, "within 1" and "same range", with today's weights and with fitted ones, and how far each sleep score is from Apple's. The full report then follows the switch in `scores.json`. Add `--new` or `--old` before the file for the full report of that one, with its weights. The new sleep score has no weights to fit.
 
 `AppleFile.swift` reads the file and the list, `AppleMoment.swift` works out the parts at a minute, `AppleFit.swift` fits and `AppleTuning.swift` prints, all in `apple/FuelCore/Sources/fuel-compare`.
 

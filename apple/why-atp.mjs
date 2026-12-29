@@ -20,7 +20,7 @@ const PARTS = {
   activity: ['Activity', { today: "Today's effort and active calories", recent: 'The last 7 days of effort' }],
   vitals: ['Vitals', {
     hrv: 'Heart rate variability last night', resting: 'Heart rate asleep', breathing: 'Breathing rate asleep',
-    wrist: 'Wrist temperature', oxygen: 'Blood oxygen', dayHRV: 'Heart rate variability today', dayHeart: 'Heart rate at rest today',
+    wrist: 'Wrist temperature', oxygen: 'Blood oxygen', typical: 'No reading of the night is off', dayHRV: 'Heart rate variability today', dayHeart: 'Heart rate at rest today',
   }],
   sleep: ['Sleep', { night: 'Last night', recent: 'The last 7 nights', nap: 'Naps today' }],
 };
@@ -67,7 +67,7 @@ export function words(file, now, all = false) {
     lines.push('', `${name} ${signed(part.number)}${part.mark ? `, ${part.mark.toLowerCase()}` : ''}`);
     // The one that counts most first. A name from a newer watch app is shown as it is.
     for (const [id, n] of Object.entries(part.readings).sort((a, b) => a[1] - b[1])) lines.push(`  ${signed(n).padStart(5)}  ${readings[id] ?? id}`);
-    const missing = Object.keys(readings).filter(id => !(id in part.readings) && id !== 'nap');
+    const missing = Object.keys(readings).filter(id => !(id in part.readings) && id !== 'nap' && id !== 'typical');
     if (missing.length) lines.push(`  Not known: ${missing.map(id => readings[id]).join(', ')}`);
   }
   const listed = all ? records : records.slice(0, SHOWN);

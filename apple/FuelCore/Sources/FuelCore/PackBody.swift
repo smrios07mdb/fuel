@@ -71,6 +71,18 @@ public struct PackBody: Codable, Equatable, Sendable {
             public init() {}
         }
 
+        /// The new inputs (`LiveInputs`). The watch app's own switch says whether they count.
+        public struct Inputs: Codable, Equatable, Sendable {
+            /// The separate sleep score of last night, 0 to 100, his usual and the mean of the last nights.
+            public var sleep, usualSleep, recentSleep: Double?
+            /// Training of the last days against usual, in percent: -35 is 35% below.
+            public var training: Double?
+            /// Yesterday's active calories, kcal.
+            public var active: Double?
+
+            public init() {}
+        }
+
         /// When he woke, milliseconds since 1970.
         public var wake: Double?
         /// The heart rates that Load is measured between today.
@@ -88,6 +100,8 @@ public struct PackBody: Codable, Equatable, Sendable {
         public var hrvByHour: [Normal?]?
         /// Nil from a phone app before it sent this.
         public var night: Night?
+        /// Nil from a phone app before it sent this.
+        public var inputs: Inputs?
 
         public init() {}
     }

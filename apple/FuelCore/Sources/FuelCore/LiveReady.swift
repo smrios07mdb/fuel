@@ -29,11 +29,16 @@ public struct LiveReady: Equatable, Sendable {
         }
 
         init(_ readings: [String: Double?], _ rules: ScoreSettings.Live, together: ([Double]) -> Double) {
-            self.readings = readings.compactMapValues { $0 }
+            let known = readings.compactMapValues { $0 }
             // In order, so that the same readings always give the same number.
-            number = min(max(together(self.readings.sorted { $0.key < $1.key }.map(\.value)), -1), 1)
+            self.init(known, rules, number: together(known.sorted { $0.key < $1.key }.map(\.value)))
+        }
+
+        init(_ readings: [String: Double], _ rules: ScoreSettings.Live, number exact: Double) {
+            self.readings = readings
+            number = min(max(exact, -1), 1)
             mark =
-                self.readings.isEmpty
+                readings.isEmpty
                 ? nil : number <= -rules.loweringFrom ? .lowering : number >= rules.raisingFrom ? .raising : .neutral
         }
     }
@@ -154,16 +159,17 @@ public struct LiveReady: Equatable, Sendable {
         }
         // What a usual day itself comes to, which is under 1 when his usual is under the least it is taken as.
         let normal = share(usual.recentLoad == nil ? nil : usual.load, usual.recentActive == nil ? nil : usual.active)
-        let recent = share(usual.recentLoad, usual.recentActive).flatMap { recent in normal.map { recent - $0 } }
+        let away = share(usual.recentLoad, usual.recentActive).flatMap { recent in normal.map { recent - $0 } }
+        let recent =
+            settings.live.inputs.new && usual.inputs != nil
+            ? LiveInputs.recentActivity(usual, settings.live)
+            : away.map { -LiveInputs.side($0, spare: rules.recentSpare, full: rules.recentFull) }
         return Part(
             [
                 "today": share([own, sent].compactMap { $0 }.max(), day.active).map {
                     -min(pow($0 / rules.worstAtUsuals, rules.growth), 1)
                 },
-                "recent": recent.map { away in
-                    let counts = min(max(abs(away) - rules.recentSpare, 0) / (rules.recentFull - rules.recentSpare), 1)
-                    return away > 0 ? -counts : counts
-                },
+                "recent": recent,
             ], settings.live) { $0.reduce(0, +) }
     }
 
@@ -176,6 +182,10 @@ public struct LiveReady: Equatable, Sendable {
         func number(_ away: Double?, _ good: Good, _ rules: ScoreSettings.Live.Vital) -> Double? {
             guard let away else { return nil }
             let side = good == .above ? away : good == .below ? -away : -abs(away)
+            if all.inputs.new, side < 0 {
+                let new = all.inputs.vitals
+                return -min(max(-side - new.typicalSpreads, 0) / new.offWidth, 1) * rules.low
+            }
             let counts = min(max(abs(side) - rules.spare, 0) / (rules.full - rules.spare), 1)
             return side < 0 ? -counts * rules.low : counts * rules.high
         }
@@ -199,35 +209,38 @@ public struct LiveReady: Equatable, Sendable {
                     .flatMap { away($0, normal, rules.dayHeart) }
             }
         }
-        return Part(
-            [
-                "hrv": night(usual.night?.hrv, .above, rules.hrv),
-                "resting": night(usual.night?.resting, .below, rules.resting),
-                "breathing": night(usual.night?.breathing, .near, rules.breathing),
-                "wrist": night(usual.night?.wrist, .near, rules.wrist),
-                "oxygen": night(usual.night?.oxygen, .above, rules.oxygen),
-                "dayHRV": number(hrv, .above, rules.dayHRV),
-                "dayHeart": number(heart, .below, rules.dayHeart),
-            ], all
-        ) { numbers in
-            let worst = numbers.min() ?? 0
-            return worst < 0 ? worst : numbers.max() ?? 0
-        }
+        let asleep = [
+            "hrv": night(usual.night?.hrv, .above, rules.hrv),
+            "resting": night(usual.night?.resting, .below, rules.resting),
+            "breathing": night(usual.night?.breathing, .near, rules.breathing),
+            "wrist": night(usual.night?.wrist, .near, rules.wrist),
+            "oxygen": night(usual.night?.oxygen, .above, rules.oxygen),
+        ].compactMapValues { $0 }
+        let awake = [
+            "dayHRV": number(hrv, .above, rules.dayHRV),
+            "dayHeart": number(heart, .below, rules.dayHeart),
+        ].compactMapValues { $0 }
+        if all.inputs.new { return LiveInputs.vitals(night: asleep, day: awake, all) }
+        return Part(asleep.merging(awake) { first, _ in first }, all, number: LiveInputs.worstOrBest(Array(asleep.values) + awake.values))
     }
 
     private static func sleep(
         _ night: Double?, naps: [BodyDays.Nap], _ usual: PackBody.Live, _ all: ScoreSettings.Live
     ) -> Part {
         let rules = all.sleep
+        // All three of one score: the two are not on one level.
+        let new = all.inputs.new ? usual.inputs.flatMap { $0.sleep != nil && $0.usualSleep != nil ? $0 : nil } : nil
+        let (night, recent) = new.map { ($0.sleep, $0.recentSleep) } ?? (night, usual.recentSleep)
+        let normal = new?.usualSleep ?? usual.sleep
         func number(_ sleep: Double?) -> Double? {
-            guard let sleep, let normal = usual.sleep else { return nil }
+            guard let sleep, let normal else { return nil }
             let away = sleep - normal
             return min(max(away / (away < 0 ? rules.worstUnder : rules.bestOver), -1), 1)
         }
         return Part(
             [
                 "night": number(night),
-                "recent": number(usual.recentSleep).map { $0 * rules.recentWeight },
+                "recent": number(recent).map { $0 * rules.recentWeight },
                 "nap": naps.isEmpty ? nil : naps.reduce(0) { $0 + $1.asleep } / 3600 * rules.napPerHour,
             ], all) { $0.reduce(0, +) }
     }
@@ -375,6 +388,14 @@ public struct LiveReady: Equatable, Sendable {
         (live.load, live.recentLoad) = (usual(past.map { rows[$0].load }), recent { rows[$0].load })
         (live.active, live.recentActive) = (usual(past.map { records[$0].active }), recent { records[$0].active })
         (live.sleep, live.recentSleep) = (usual(slept.map { rows[$0].sleep }), recent { rows[$0].sleep })
+
+        let nights = LiveInputs.sleepScores(records, rules.inputs.sleep, calendar)
+        var inputs = PackBody.Live.Inputs()
+        inputs.sleep = nights[rows.count - 1]
+        (inputs.usualSleep, inputs.recentSleep) = (usual(slept.map { nights[$0] }), recent { nights[$0] })
+        inputs.training = LiveInputs.training(records, rules.inputs.training)
+        inputs.active = past.last.flatMap { records[$0].active }
+        if inputs != .init() { live.inputs = inputs }
 
         func night(_ value: (BodyScores.Row) -> Double?) -> PackBody.Live.Reading? {
             guard let now = value(today), let usual = BodyScores.spread(slept.compactMap { value(rows[$0]) }, least) else {

@@ -116,6 +116,27 @@ struct MadeUpApple {
         }
     }
 
+    /// The same person with what the new inputs of the live ATP are made of: a stretch awake in each night, a bedtime that
+    /// moves, and an effort score on each workout.
+    func withStages(seed: UInt64) -> MadeUpApple {
+        var (all, dice) = (self, Dice(state: seed))
+        for index in all.records.indices {
+            if var night = all.records[index].night {
+                let awake = (dice.one() < 0.25 ? 50 : 10) * 60_000 * (0.5 + dice.one())
+                let middle = (night.bed + night.wake) / 2
+                night.awake = awake / 1000
+                night.sleeping = [
+                    .init(start: night.bed, end: middle - awake / 2), .init(start: middle + awake / 2, end: night.wake),
+                ]
+                all.records[index].night = night
+            }
+            for n in all.records[index].workouts.indices {
+                all.records[index].workouts[n].effort = (3 + 6 * dice.one()).rounded()
+            }
+        }
+        return all
+    }
+
     /// As the phone shares it. Without entries it only has the readings.
     func shared(_ scores: [Entry] = []) throws -> Data {
         let log = TrainingLog(
@@ -132,13 +153,13 @@ struct MadeUpApple {
     }
 
     /// Apple's scores of every look by a rule, with its marks and its sleep score on the first look of a day.
-    func scored(_ truth: Truth, seed: UInt64) throws -> [Entry] {
+    func scored(_ truth: Truth, seed: UInt64, _ settings: ScoreSettings = settings) throws -> [Entry] {
         var dice = Dice(state: seed)
         let file = try AppleFile(shared())
         var seen: Set<String> = []
         return looks.compactMap { look in
             let blank = AppleScore(day: look.day, at: look.at, value: 0)
-            guard case .success(let moment) = AppleMoment.make(blank, file, Self.settings) else { return nil }
+            guard case .success(let moment) = AppleMoment.make(blank, file, settings) else { return nil }
             func place(_ step: Double) -> Double {
                 AppleMoment.steps.firstIndex { abs($0 - step) < 1e-9 }.map(Double.init)!
             }
@@ -146,8 +167,8 @@ struct MadeUpApple {
                 moment.activity.at(place(truth.steps[0])), moment.vitals.at(place(truth.steps[1])),
                 moment.sleep(truth.sleep).at(place(truth.steps[2])))
             let score = min(max(truth.score(parts) + truth.noise * dice.bell(), 0), 10)
-            func mark(_ part: Double) -> AppleMarks.Mark { part <= -Self.settings.live.loweringFrom ? .lowering : .raising }
-            let night = seen.insert(look.day).inserted ? truth.sleep.score(moment.night) : nil
+            func mark(_ part: Double) -> AppleMarks.Mark { part <= -settings.live.loweringFrom ? .lowering : .raising }
+            let night = seen.insert(look.day).inserted ? moment.sleepScore(truth.sleep) : nil
             return Entry.apple(
                 Int(score.rounded()), marks: .init(activity: mark(parts[0]), vitals: mark(parts[1]), sleep: mark(parts[2])),
                 sleepScore: night.map { Int(min(max($0 + 2 * dice.bell(), 0), 100).rounded()) }, ours: nil, at: look.at,
