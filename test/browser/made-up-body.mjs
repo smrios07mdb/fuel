@@ -48,7 +48,7 @@ export const emptyDay = k => ({
 export const atpDays = (k, ready = [58, 66, 44, 31, 64, 77, 72], title = 'ATP dipped after two hard days and was back by Tuesday.') => ({
   title, marks: ready.map((value, i) => ({ k: addDays(k, i - 6), ...(value != null && { ready: value, band: band(value) }) })),
 });
-export const liveRecord = (k, at, more = {}) => ({ at, day: k, value: 50, band: 'Ease off', activity: 'Lowering', vitals: 'Neutral', sleep: 'Raising', ...more });
+export const liveRecord = (k, at, more = {}) => ({ at, day: k, value: 50, band: 'Steady', activity: 'Lowering', vitals: 'Neutral', sleep: 'Raising', ...more });
 
 // The week view, as apple/FuelCore/Sources/FuelCore/BodyWeek.swift hands it to the page.
 const addDays = (k, n) => {

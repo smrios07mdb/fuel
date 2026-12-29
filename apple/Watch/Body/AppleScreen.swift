@@ -21,6 +21,8 @@ struct AppleScreen: View {
     @State private var sleepCrown = 80.0
     @State private var sleepTurned = false
     @State private var saved: Entry?
+    /// The live number as the watch showed it when that one was saved.
+    @State private var shownThen: Double?
     @State private var failed = false
     private enum Field { case score, sleep }
     @FocusState private var focused: Field?
@@ -32,7 +34,7 @@ struct AppleScreen: View {
     var body: some View {
         Group {
             if let saved {
-                AppleSaved(entry: saved, undo: { undo(saved, thenClose: true) }, close: close)
+                AppleSaved(entry: saved, shown: shownThen, undo: { undo(saved, thenClose: true) }, close: close)
             } else if let picking {
                 ApplePartList(part: picking, answers: $answers) { self.picking = nil }
             } else {
@@ -234,10 +236,10 @@ struct AppleScreen: View {
     private func save() {
         guard turned else { return }
         guard
-            let entry = model.saveApple(score, answers: answers, sleepScore: first && sleepTurned ? sleepScore : nil)
+            let kept = model.saveApple(score, answers: answers, sleepScore: first && sleepTurned ? sleepScore : nil)
         else { return failed = true }
         WKInterfaceDevice.current().play(.click)
-        saved = entry
+        (saved, shownThen) = (kept.entry, kept.shown)
     }
 
     private func undo(_ entry: Entry, thenClose: Bool) {
@@ -358,6 +360,8 @@ private struct ApplePartList: View {
 struct AppleSaved: View {
     @Environment(\.look) private var look
     let entry: Entry
+    /// The live number as the Body screen and the face show it, which can sit between two whole scores.
+    let shown: Double?
     let undo: () -> Void
     let close: () -> Void
 
@@ -380,7 +384,7 @@ struct AppleSaved: View {
                 .accessibilityAddTraits(.isButton)
                 .accessibilityHint("Closes")
                 .accessibilityAction { close() }
-            Text(ours).font(Type.sans(14)).foregroundStyle(look.muted)
+            Text(AppleOurs.saved(entry.ours, shown: shown)).font(Type.sans(14)).foregroundStyle(look.muted)
                 .frame(height: 19)
             Spacer(minLength: 0)
             Button("Undo", action: undo)
@@ -391,11 +395,5 @@ struct AppleSaved: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .contentShape(Rectangle())
         .onTapGesture(perform: close)
-    }
-
-    private var ours: String {
-        if let value = entry.ours?.value { return "ATP now \(Int(value)) of 100" }
-        if let morning = entry.ours?.morning { return "ATP this morning \(Int(morning))" }
-        return "No ATP today"
     }
 }

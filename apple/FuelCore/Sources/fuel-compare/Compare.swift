@@ -190,15 +190,22 @@ enum Compare {
 
         Tune the numbers in apple/FuelCore/Sources/FuelCore/scores.json and run step 2 again.
 
-        To set the live ATP beside Apple's Readiness instead: fuel-compare apple
+        With one file, it prints Apple's Readiness scores as logged on the watch beside the live ATP at that moment,
+        with the average gap and on how many scores the two are in the same of the live ATP's four ranges:
+
+        1. On the iPhone, in Settings, Apple Health, share the file with Apple's scores to a folder outside any repository.
+        2. swift run --package-path apple/FuelCore fuel-compare <shared file.json>
+
+        To fit the live ATP's rule to Apple's Readiness instead: fuel-compare apple
         """
 
     static func run(_ arguments: [String], calendar: Calendar = HealthDays.calendar()) throws -> String {
-        guard arguments.count == 2 else { throw Problem(help) }
+        guard arguments.count == 1 || arguments.count == 2 else { throw Problem(help) }
         let paths = arguments.map { URL(filePath: $0).standardizedFileURL.resolvingSymlinksInPath() }
         for path in paths where isInRepository(path) {
             throw Problem("\(path.lastPathComponent) is inside a git repository. Keep private data outside, then run again.")
         }
+        if paths.count == 1 { return try apple(paths[0]) }
         guard FileManager.default.fileExists(atPath: paths[1].appending(path: "Body").path) else {
             throw Problem("The folder has no Body folder in it. Copy mTOR's data from the iPhone first.\n\n\(help)")
         }

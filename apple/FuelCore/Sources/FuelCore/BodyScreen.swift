@@ -60,8 +60,10 @@ public enum BodyScreen {
         public var band: String?
         public var activity, vitals, sleep: String?
 
-        init(_ record: ReadyRecord) {
-            (at, checked, day, value, band) = (record.at, record.checked, record.day, record.value, record.band)
+        /// The word is this app's own for the number: a watch app from before the four ranges sends the morning's.
+        init(_ record: ReadyRecord, _ settings: ScoreSettings) {
+            (at, checked, day, value) = (record.at, record.checked, record.day, record.value)
+            band = settings.liveWord(record.value / 10)
             (activity, vitals, sleep) = (record.activity.mark, record.vitals.mark, record.sleep.mark)
         }
     }
@@ -147,7 +149,8 @@ public enum BodyScreen {
         guard let date = HealthDays.start(of: day, calendar: calendar) else { return .failed(day) }
         var reply = try scored(folder, day: day, date: date, now: now, calendar: calendar)
         if reply.ok, calendar.isDate(date, inSameDayAs: now) {
-            reply.live = ReadyLog.newest(in: folder).map(Live.init)
+            let settings = try ScoreSettings.bundled()
+            reply.live = ReadyLog.newest(in: folder).map { Live($0, settings) }
         }
         return reply
     }

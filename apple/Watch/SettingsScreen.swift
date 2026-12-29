@@ -55,7 +55,7 @@ struct SettingsScreen: View {
     /// What raises the live ATP, what lowers it, and what is close to usual.
     @ViewBuilder
     private func parts(_ ready: LiveReady) -> some View {
-        title("\(BodyScores.name) now \(Int(ready.value))").padding(.top, 9)
+        title("\(BodyScores.name) now \(Int(ready.shown))").padding(.top, 9)
         ForEach(
             [("Activity", ready.activity), ("Vitals", ready.vitals), ("Sleep", ready.sleep)], id: \.0
         ) { name, part in

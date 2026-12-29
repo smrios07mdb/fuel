@@ -27,6 +27,11 @@ const PARTS = {
 
 class Reason extends Error {}
 
+// The word of the range a live number is in, by the rules of this checkout: a record keeps the word of the watch app
+// that made it, and one from before the live number had ranges of its own has the morning's.
+const RANGES = JSON.parse(readFileSync(new URL('FuelCore/Sources/FuelCore/scores.json', import.meta.url), 'utf8')).live.ranges;
+export const rangeWord = value => RANGES.find(range => Math.round(value / 10) >= range.from)?.word;
+
 const signed = n => { const text = Math.abs(n).toFixed(2); return text === '0.00' ? '0' : (n > 0 ? '+' : '-') + text; };
 const sum = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
@@ -49,7 +54,7 @@ export function words(file, now, all = false) {
       + 'If it just changed, wait for the watch to reach the iPhone. If this stays, check that the watch app is up to date.';
   }
   const [one] = records, lines = [];
-  lines.push(`ATP ${one.value}${one.band ? `, ${one.band}` : ''}. Worked out ${ago(one.at, now)}, ${clock(one.at)}.`);
+  lines.push(`ATP ${one.value}${rangeWord(one.value) ? `, ${rangeWord(one.value)}` : ''}. Worked out ${ago(one.at, now)}, ${clock(one.at)}.`);
   lines.push(`The morning ATP that day was ${one.morning}.`);
   lines.push('This is the last change the iPhone has. The watch sends the next one when the number changes, at most every 10 minutes.');
   const known = Object.keys(PARTS).filter(key => one[key] && Object.keys(one[key].readings).length);

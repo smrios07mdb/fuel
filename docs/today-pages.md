@@ -192,11 +192,11 @@ Tor shows the morning number, as on Today, so Tor is on the screen once.
 | The newest record | The card |
 | --- | --- |
 | Under an hour old, or checked by the watch under an hour ago | "Right now", the number, its time, and that it can be late |
-| Older, from today | "From your watch, earlier today": "It was 60, Go, at 9:40 AM." Open mTOR on the watch |
+| Older, from today | "From your watch, earlier today": "It was 60, Steady, at 9:40 AM." Open mTOR on the watch |
 | From an earlier day | "Nothing from today yet.", then the last number with its day. Open mTOR on the watch |
 | None | "No live number yet." Open mTOR on the watch |
 
-The live number is always a whole ten, as the watch works it out. With no ATP this morning there is none. On a day before today the card is not there.
+The live number here is always a whole ten: the whole score, also when the watch shows the number before rounding, such as 88. Its word is the one of its own four ranges (`docs/body.md`, "The four ranges of the live number"): Charged, Steady, Low or Empty. The pictures here are from before them and show the morning's words. With no ATP this morning there is none. On a day before today the card is not there.
 
 ### Task 8, as built
 
@@ -221,7 +221,7 @@ The watch now also says when it last checked its number (`docs/watch-sync.md`, "
 
 - **"Right now" goes by the newer of two times**: when the number last changed, and when the watch last found it unchanged. The card shows that time: "Your watch had this at 2:05 PM."
 - **The cut-off stays one hour**, in one place, `LIVE_FRESH` in `page/today.js`. Apple Health may wake the watch app only once an hour for each kind of reading. A shorter limit would call a number old that the watch itself still shows. A longer one would call it current after the watch may have seen a new reading.
-- Past the hour the card gives the time the number changed, as before: "It was 60, Go, at 9:40 AM."
+- Past the hour the card gives the time the number changed, as before: "It was 60, Steady, at 9:40 AM."
 - A record from an older watch app has no check time and goes by its own time alone.
 - The check time rides on messages the watch sends anyway: a change of the number, and anything logged on the watch. On a quiet stretch neither happens, so the card can still say "earlier today" while the number on the watch is unchanged.
 

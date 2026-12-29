@@ -34,7 +34,8 @@ private func widgetTor(
         let part = tor(48, word)
         #expect(part.state == .today(band))
         #expect(part.eyes == eyes)
-        #expect(part.number == "48" && !part.asleep)
+        // The spark is the live number's, and these are morning scores.
+        #expect(part.number == "48" && !part.asleep && !part.spark)
     }
 
     @Test func anOldScoreSleepsAndHasNoBand() {
@@ -56,6 +57,20 @@ private func widgetTor(
         let part = tor(72, "Later")
         #expect(part.state == .today(nil))
         #expect(part.eyes == .open && !part.asleep)
+    }
+
+    /// On a black face the sparks are ink on the body, so one that reached past the body would be lost.
+    @Test func theSparksStayInsideTheBodyAndClearOfTheEyes() {
+        let centre = Tor.box / 2
+        let edge = Tor.outline(inset: 1)
+        #expect(Tor.sparks.count == 2)
+        for point in Tor.sparks.flatMap(\.self) {
+            let turn = atan2(point.y - centre, point.x - centre)
+            let at = Int(((turn < 0 ? turn + 2 * .pi : turn) / (2 * .pi) * 72).rounded()) % 72
+            #expect(hypot(point.x - centre, point.y - centre) < hypot(edge[at].x - centre, edge[at].y - centre))
+            // The eyes are 2.5 round (21.5, 14.5) and (34.5, 14.5).
+            #expect([21.5, 34.5].allSatisfy { hypot(point.x - $0, point.y - 14.5) > 3.5 })
+        }
     }
 
     @Test func aHundredIsWrittenSmaller() {

@@ -110,6 +110,7 @@ As built, on made-up data:
 
 - Tor's body has the ATP word's colour: lime for Go, sun for Ease off, coral for Rest. The number is ink, inside, with no % sign. No ring, and no mouth where there is a number.
 - The eyes say the same as the colour: open for Go, half shut for Ease off, shut for Rest.
+- On the watch, the live ATP has four ranges and the same three colours: its top range is lime with a spark on each side of the eyes (`docs/body.md`, "The four ranges of the live number"). The iPhone's Tor shows the morning ATP and has none.
 - Once the day's Load is inside its aim, Tor flexes and has happy eyes. On Rest Tor never flexes. The iPhone and its widgets do this, the watch does not.
 - With no score: white, a dashed ink line, eyes shut with a small z, and two dashes.
 - On violet and on paper there is a 2 px ink line round Tor. On black there is none.

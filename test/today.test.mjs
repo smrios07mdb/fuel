@@ -696,7 +696,7 @@ const madeAt = (hour, minute, more) => ({ live: liveRecord(TUE, local(15, hour, 
 
 test('a record under an hour old is "Right now", with its time, its three parts, why it differs and that it can be late', async () => {
   const { app } = await atpPage(madeAt(14, 0));
-  assert.equal(liveCardOf(app), 'Right now 50 Ease off Your watch had this at 2:00 PM. mTOR’s own estimate.'
+  assert.equal(liveCardOf(app), 'Right now 50 Steady Your watch had this at 2:00 PM. mTOR’s own estimate.'
     + ' Activity. Today’s Load Lowering Vitals. Readings by night and day Neutral Sleep. Last night and the week Raising'
     + ' It is below this morning’s 72, and Activity is lowering it. The morning number sets today’s aim and does not move.'
     + ' A change on your watch can show here an hour late, or later.');
@@ -716,13 +716,13 @@ test('an older record of today says when it was, and to open mTOR on the watch',
 // Task 12: the watch also says when it last found the number unchanged.
 test('a number the watch checked under an hour ago is "Right now", with the time of the check', async () => {
   const checked = (hour, minute, more) => madeAt(9, 40, { checked: local(15, hour, minute), ...more });
-  assert.match(liveCardOf((await atpPage(checked(14, 5))).app), /^Right now 50 Ease off Your watch had this at 2:05 PM\. mTOR/);
+  assert.match(liveCardOf((await atpPage(checked(14, 5))).app), /^Right now 50 Steady Your watch had this at 2:05 PM\. mTOR/);
   assert.match(liveCardOf((await atpPage(checked(13, 11))).app), /^Right now 50 /, '59 minutes ago is under an hour');
   assert.match(liveCardOf((await atpPage(madeAt(14, 0, { checked: local(15, 13, 0) }))).app), /had this at 2:00 PM\./, 'a check from before the change adds nothing');
 });
 
 test('an old check, or none, gives the time the number changed', async () => {
-  const old = /^From your watch, earlier today It was 50, Ease off, at 9:40 AM\./;
+  const old = /^From your watch, earlier today It was 50, Steady, at 9:40 AM\./;
   assert.match(liveCardOf((await atpPage(madeAt(9, 40, { checked: local(15, 13, 10) }))).app), old, 'an hour ago is not under an hour');
   for (const checked of [undefined, null, 'soon']) assert.match(liveCardOf((await atpPage(madeAt(9, 40, { checked }))).app), old);
   // also one of yesterday's numbers, checked just before midnight
@@ -734,12 +734,12 @@ test('a check that arrives while ATP is open makes the card current, and it ages
   const { app, answer } = await atpPage(madeAt(9, 40));
   assert.match(liveCardOf(app), /^From your watch, earlier today/);
   answer(madeAt(9, 40, { checked: local(15, 14, 9) }));
-  assert.match(liveCardOf(app), /^Right now 50 Ease off Your watch had this at 2:09 PM\./);
+  assert.match(liveCardOf(app), /^Right now 50 Steady Your watch had this at 2:09 PM\./);
   answer(madeAt(9, 40, { checked: local(15, 14, 10) }));
   assert.match(liveCardOf(app), /Your watch had this at 2:10 PM\./);
   setClock(app, TUE + 'T15:10:00');
   app.run('liveTick()');
-  assert.match(liveCardOf(app), /^From your watch, earlier today It was 50, Ease off, at 9:40 AM\./);
+  assert.match(liveCardOf(app), /^From your watch, earlier today It was 50, Steady, at 9:40 AM\./);
 });
 
 test('a record from an earlier day says there is nothing from today yet, and gives the last one with its day', async () => {
@@ -872,7 +872,7 @@ test('a card that ages on an open page is drawn again, and coming back to mTOR a
   assert.match(liveCardOf(app), /^Right now/);
   setClock(app, TUE + 'T15:05:00');
   app.run('liveTick()');
-  assert.match(liveCardOf(app), /^From your watch, earlier today It was 50, Ease off, at 2:00 PM\./);
+  assert.match(liveCardOf(app), /^From your watch, earlier today It was 50, Steady, at 2:00 PM\./);
   phone.asked.length = 0;
   app.context.document.hidden = false;
   app.fire('visibilitychange');
@@ -1454,7 +1454,9 @@ const atpFile = (...records) => ({ format: 'mtor-atp', version: 1, off: false, r
 
 test('the ATP script says in plain words which part leads, what each reading gave and how old it is', () => {
   const said = atp.words(atpFile(atpRecord(200, { value: 70 }), atpRecord(12)), ATP_NOW);
-  assert.match(said, /^ATP 40, Ease off\. Worked out 12 minutes ago, Tue, Jan 15/);
+  // The record has the morning's word, from a watch app of before the live number's own ranges.
+  assert.match(said, /^ATP 40, Low\. Worked out 12 minutes ago, Tue, Jan 15/);
+  assert.deepEqual([0, 10, 20, 40, 50, 70, 80, 100].map(atp.rangeWord), ['Empty', 'Empty', 'Low', 'Low', 'Steady', 'Steady', 'Charged', 'Charged']);
   for (const line of ['The morning ATP that day was 72.', 'Vitals is the lowest part, and the lowest part leads.',
     'Activity -0.36, lowering', "  -0.36  Today's effort and active calories", '  Not known: The last 7 days of effort',
     'Vitals -0.60, lowering', '  -0.60  Breathing rate asleep', '  +0.25  Heart rate variability last night', '  +0.10  madeUpLater',
@@ -1510,7 +1512,7 @@ if [[ -s '${root}/fails' ]]; then cat '${root}/fails' >&2; exit 1; fi
     };
     const good = run();
     assert.equal(good.status, 0, good.stderr);
-    assert.match(good.stdout, /^ATP 40, Ease off/);
+    assert.match(good.stdout, /^ATP 40, Low/);
     // It lists, it copies from the phone, and it asks for nothing else.
     const asked = good.calls.trim().split('\n');
     assert.equal(asked.length, 2);
