@@ -23,11 +23,12 @@ All three have the same height, line, eyes and number size, but for Load's longe
 | Sleep score | Colour | Sleep says it too |
 | --- | --- | --- |
 | Good, 75 and up | blue | asleep, with two sparks |
-| Good, 45 to 74 | blue | asleep |
-| Medium, 15 to 44 | sun | eyes half open |
-| Bad, under 15 | coral | wide awake, with bags |
+| Good, 67 to 74 | blue | asleep |
+| Medium, 34 to 66 | sun | eyes half open |
+| Bad, 33 and under | coral | wide awake, with bags |
 
-- **The cut-offs are 75, 45 and 15**, those of the live ATP (`docs/body.md`, "The four ranges of the live number"). The coordinator chose them and told Sergio. They are not in `scores.json` yet: build task 2 puts them there.
+- **Good is 67 and up, medium 34 to 66, bad 33 and under.** Sergio chose these on Dec 29, 2026: they are Whoop's steps. 75 is only a step in the drawing, inside good: from there the sleeper has two sparks. Tor's live ATP keeps its own ranges (`docs/body.md`, "The four ranges of the live number"). They are not in `scores.json` yet: build task 2 puts them there.
+- This sets the colours only. How the Sleep score is worked out does not change here. Sergio finds it runs high, and a task of its own looks at that.
 - **The sleeper is never Tor Empty, old or dim.** The cap and the bean say Sleep at every score. A sleeper with shut eyes is never coral: a coral sleeper is wide awake, where a coral Tor has his eyes shut. Only Tor has the z.
 - An old score: Tor's dim body, and the number stays. No score: a dashed line and two dashes. The cap stays in both.
 - **The bar under Sleep takes the cell's colour**: blue, sun or coral, in place of pink. It is on Today and on the large and medium widgets. The small widget has no Sleep.

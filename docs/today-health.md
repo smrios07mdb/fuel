@@ -141,11 +141,11 @@ A bean lying down, as tall as Tor, in a white nightcap. It is one solid colour, 
 | Sleep score | Colour | Sleep says it too |
 | --- | --- | --- |
 | Good, 75 and up | blue (#8FB1FF) | asleep, with two sparks |
-| Good, 45 to 74 | blue | asleep |
-| Medium, 15 to 44 | sun | eyes half open |
-| Bad, under 15 | coral | wide awake, with bags |
+| Good, 67 to 74 | blue | asleep |
+| Medium, 34 to 66 | sun | eyes half open |
+| Bad, 33 and under | coral | wide awake, with bags |
 
-- The cut-offs are 75, 45 and 15, those of the live ATP (`docs/body.md`).
+- Good is 67 and up, medium 34 to 66, bad 33 and under: Whoop's steps, chosen by Sergio on Dec 29, 2026. 75 is only a step in the drawing, inside good. Tor's live ATP keeps its own ranges (`docs/body.md`). How the Sleep score is worked out does not change.
 - The sleeper is never Tor Empty, old or dim: a sleeper with shut eyes is never coral, and only Tor has the z. The cap stays in every state.
 - An old score, which only the watch shows: Tor's dim body (#1B1638, line and number #8C84B8). The number stays.
 - With no score: a white body with a dashed line, and two dashes.

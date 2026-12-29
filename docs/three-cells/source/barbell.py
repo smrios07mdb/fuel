@@ -19,7 +19,10 @@ AIM, DIMLINE, NS, FOOT = S.AIM, S.DIMLINE, S.NS, S.FOOT
 svg, sec, tiles, tile, ln = S.svg, S.sec, S.tiles, S.tile, S.ln
 
 # ---------- the colours. Colour follows the number ----------
-SLEEPCOL = {'Charged': BLUE, 'Steady': BLUE, 'Low': SUN, 'Empty': CORAL}    # good from 45, medium 15 to 44, bad under 15. Charged, from 75, adds the sparks
+SLEEPCOL = {'Charged': BLUE, 'Steady': BLUE, 'Low': SUN, 'Empty': CORAL}    # good from 67, medium 34 to 66, bad 33 and under. From 75 a good night adds the sparks
+def srng(v):
+    """Sleep's own steps, picked by Sergio on Dec 29, 2026. Not those of Tor's live ATP, which keeps 75, 45 and 15."""
+    return 'Charged' if v >= 75 else 'Steady' if v >= 67 else 'Low' if v >= 34 else 'Empty'
 LOADCOL = {'under': AQUA, 'inside': AQUA, 'over': CORAL, None: LILAC}        # under the aim the cell is pale aqua and fills with aqua
 # ---------- Sleep: round two's bean in its nightcap, in its colours ----------
 CAP = (14.9, 10.4, -17, .71)       # where the cap is, its turn and its size. Round two's cap was 14.8, 9.7, -17, .74: its line left the box
@@ -38,7 +41,7 @@ def cap(p, line):
     return S.cap(p, line).replace('translate(14.800 9.700) rotate(-17) scale(.74)', 'translate(%s %s) rotate(%s) scale(%s)' % CAP)
 def sleep_cell(v, ground='violet', old=False, line=2):
     state = 'none' if v is None else 'old' if old else None
-    r = None if state else S.rng(v)
+    r = None if state else srng(v)
     p = S.paint(SLEEPCOL.get(r, BLUE), ground, state)
     s = S.body(S.BEAN, p, [(-10, -10, 76, 76, p['strong'])], line) + cap(p, line) + S.eyes(S.SEYES[r] if r else 'shut', p)
     if r == 'Charged': s += S.sparks(p, ((43, 11.5, 3.6, 1), (49.5, 19.5, 2.4, .8)))
@@ -130,7 +133,7 @@ Sl = lambda v, px=76, g='light', old=False: sleep(F, v, px, g, old)
 Ld = lambda v, px=76, g='light', aim=AIM, old=False: loadp(F, v, px, g, aim, old)
 trio = lambda px, g, ld=12.6, sv=84, r=72: Sl(sv, px, g) + atp(r, px, g) + Ld(ld, px, g)
 def today(*x, sv=84, **k):
-    G.PINK, G.LIME = SLEEPCOL[S.rng(sv)], AQUA                            # the bar under Sleep takes the cell's colour, and Load's aim on its bar is aqua
+    G.PINK, G.LIME = SLEEPCOL[srng(sv)], AQUA                            # the bar under Sleep takes the cell's colour, and Load's aim on its bar is aqua
     try: return G.today(F, *x, sv=sv, **k)
     finally: G.PINK, G.LIME = PINK, LIME
 parts, dark, wb, wz, two = S.parts, G.dark, G.wbody, G.wz, G.two
@@ -148,9 +151,9 @@ def three():
               + tiles([(trio(96, 'violet'), 'violet', 'iPhone Today, real size')], 132) + tiles([(trio(57, 'light'), 'light', 'Watch, real size, Light'), (trio(57, 'black'), 'black', 'Black')], 84))
     out += sec('In the morning', 'Sleep 84, ATP 72, Load 4.2: the cell has begun to fill', tiles([(trio(108, 'light', 4.2), 'light', 'Enlarged, Light')], 146)
                + tiles([(trio(96, 'violet', 4.2), 'violet', 'iPhone Today')], 132) + tiles([(trio(57, 'light', 4.2), 'light', 'Watch, Light'), (trio(57, 'black', 4.2), 'black', 'Black')], 84))
-    out += sec('A medium night, and Load over its aim', 'Sleep 31, ATP 38, Load 17.3', tiles([(trio(108, 'light', 17.3, 31, 38), 'light', 'Enlarged, Light')], 146)
-               + tiles([(trio(57, 'light', 17.3, 31, 38), 'light', 'Watch, Light'), (trio(57, 'black', 17.3, 31, 38), 'black', 'Black')], 84))
-    out += sec('A bad night', 'Sleep 9: coral, and wide awake', tiles([(trio(76, 'light', 4.2, 9, 12), 'light', 'Sleep 9, ATP 12, Load 4.2')], 104))
+    out += sec('A medium night, and Load over its aim', 'Sleep 48, ATP 38, Load 17.3', tiles([(trio(108, 'light', 17.3, 48, 38), 'light', 'Enlarged, Light')], 146)
+               + tiles([(trio(57, 'light', 17.3, 48, 38), 'light', 'Watch, Light'), (trio(57, 'black', 17.3, 48, 38), 'black', 'Black')], 84))
+    out += sec('A bad night', 'Sleep 20: coral, and wide awake', tiles([(trio(76, 'light', 4.2, 20, 12), 'light', 'Sleep 20, ATP 12, Load 4.2')], 104))
     out += sec('One colour', 'The Lock Screen and a tinted watch face. Shape alone tells them apart', dark([(Sl(84, 60, 'tint'), 'Sleep'), (atp(72, 66, 'tint'), 'ATP'), (Ld(12.6, 60, 'tint'), 'Load')]))
     return out
 T.page('0-the-three', 'The three cells, as picked', 'Sleep is blue on a good night and wears its nightcap. ATP is Tor, as he was. Load is aqua and lifts a barbell across its chest. Made-up numbers.', three())
@@ -184,20 +187,20 @@ T.page('1-load', 'Load in every state', 'Aqua inside its aim, red over it. Under
 
 # 2. Sleep in every range
 def sleeps():
-    rows = ((91, 'Good, 75 and up: sparks'), (62, 'Good, 45 to 74'), (31, 'Medium, 15 to 44'), (9, 'Bad, under 15'))
-    out = sec('The ranges', 'Blue on a good night, sun on a medium one, coral on a bad one', tiles([(Sl(91, 120) + Sl(62, 120), 'light', 'Good: 91, with two sparks, and 62. Asleep')], 150)
-              + tiles([(Sl(31, 120) + Sl(9, 120), 'light', 'Medium 31: eyes half open. Bad 9: wide awake')], 150))
+    rows = ((91, 'Good, 75 and up: sparks'), (70, 'Good, 67 to 74'), (48, 'Medium, 34 to 66'), (20, 'Bad, 33 and under'))
+    out = sec('The ranges', 'Blue on a good night, sun on a medium one, coral on a bad one', tiles([(Sl(91, 120) + Sl(70, 120), 'light', 'Good: 91, with two sparks, and 70. Asleep')], 150)
+              + tiles([(Sl(48, 120) + Sl(20, 120), 'light', 'Medium 48: eyes half open. Bad 20: wide awake')], 150))
     for g, name in GROUNDS:
         px = 57 if g == 'black' else 76
         out += sec('Every range, ' + name, '', tiles([(Sl(v, px, g), g, t) for v, t in rows], 104))
-    out += sec('At the cut-offs', '75, 45 and 15, the live ATP&rsquo;s', tiles([(Sl(v, 68), 'light', str(v)) for v in (75, 74, 45, 44, 15, 14)], 104))
+    out += sec('At the cut-offs', 'Good from 67, medium from 34. The sparks come at 75', tiles([(Sl(v, 68), 'light', str(v)) for v in (75, 74, 67, 66, 34, 33)], 104))
     out += sec('Old, and no number', 'Tor&rsquo;s dim body, and his dashed line', tiles([(Sl(84, 76, g, True), g, 'Old') for g in ('light', 'black')] + [(Sl(None, 76, g), g, 'No number') for g in ('light', 'black')], 104))
     out += sec('The sleeper is never Tor Empty, old or dim', 'The sleeper, then Tor. A sleeper with shut eyes is never coral: a coral sleeper is wide awake. Only Tor has the z',
                tiles([(Sl(84, 68), 'light', 'Sleep 84'), (Sl(9, 68), 'light', 'Sleep 9'), (Sl(84, 68, 'light', True), 'light', 'Sleep, old'), (Sl(None, 68), 'light', 'Sleep, none')], 104)
                + tiles([(atp(72, 68, 'light'), 'light', 'Tor 72'), (atp(9, 68, 'light'), 'light', 'Tor, Empty'), (atp(64, 68, 'light', True), 'light', 'Tor, old'), (atp(None, 68, 'light'), 'light', 'Tor, none')], 104))
     out += sec('One colour', 'No colour can show. The eyes and the sparks say the range', dark([(Sl(v, 60, 'tint'), t.split(':')[0].split(',')[0] + ' %d' % v) for v, t in rows]))
     return out
-T.page('2-sleep', 'Sleep in every range', 'Good is 45 and up, medium 15 to 44, bad under 15. From 75 a good night has two sparks. Made-up numbers.', sleeps())
+T.page('2-sleep', 'Sleep in every range', 'Good is 67 and up, medium 34 to 66, bad 33 and under. From 75 a good night has two sparks. Made-up numbers.', sleeps())
 
 # 3. On the watch
 def watch():
@@ -222,7 +225,7 @@ wide('3-on-the-watch', 'On the watch', 'The Body screen and the watch face, in L
 W = T.W
 def wbar(inner, w='100%'): return '<div style="position:relative;box-sizing:border-box;width:%s;height:10px;border:2px solid #fff;border-radius:5px;margin-top:5px">%s</div>' % (w, inner)
 def sleepbar(sv, slept, w='100%'):
-    return wbar('<i style="position:absolute;left:0;top:0;bottom:0;width:%.0f%%;border-radius:3px;background:%s"></i>' % (min(1, (slept[0] * 60 + slept[1]) / 480) * 100, SLEEPCOL[S.rng(sv)]), w)
+    return wbar('<i style="position:absolute;left:0;top:0;bottom:0;width:%.0f%%;border-radius:3px;background:%s"></i>' % (min(1, (slept[0] * 60 + slept[1]) / 480) * 100, SLEEPCOL[srng(sv)]), w)
 def loadbar(ld, aim, w='100%'):
     """The whole scale of 0 to 21, with the aim in aqua and a mark with a white middle at the Load so far."""
     return wbar('<i style="position:absolute;left:%.1f%%;width:%.1f%%;top:0;bottom:0;background:%s"></i><i style="position:absolute;box-sizing:border-box;left:calc(%.1f%% - 4px);top:-6px;width:8px;height:18px;border-radius:4px;background:#fff;border:2px solid %s"></i>'
@@ -257,16 +260,16 @@ def small(ld=12.6, r=72, band='go', aim=AIM):
 row = lambda *x: '<div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:8px">%s</div>' % ''.join(x)
 def phone():
     out = sec('iPhone Today', 'Inside the aim. The bar under Sleep is blue, and Load&rsquo;s aim on its bar is aqua', today())
-    out += sec('Under the aim, in the morning', '', today(4.2)) + sec('Over the aim, after a medium night', 'The bar under Sleep is sun, as the cell is', today(17.3, band='ease', r='48', sv=38, btn=None).replace('7:42 of 8:00', '3:02 of 8:00'))
+    out += sec('Under the aim, in the morning', '', today(4.2)) + sec('Over the aim, after a medium night', 'The bar under Sleep is sun, as the cell is', today(17.3, band='ease', r='48', sv=48, btn=None).replace('7:42 of 8:00', '3:02 of 8:00'))
     out += sec('With no aim yet', 'Lilac, with collars only', tiles([(Sl(84, 96, 'violet') + atp(72, 96, 'violet') + Ld(6.3, 96, 'violet', None), 'violet', 'Under 7 days of Load')], 132))
     out += sec('Large widget', 'The names on top, and a bar under Sleep and under Load', large())
     out += sec('Large widget, in the morning', 'Load 4.2, under its aim', large(ld=4.2))
-    out += sec('Large widget, a hard day', 'A medium night, and Load over its aim', large(38, 17.3, 48, 'ease', (3, 2)))
-    out += sec('Medium widget, Body', 'It draws no Sleep or Load cell: a name, a number and a bar each. Inside the aim, then a medium night with Load over it', medium() + '<div style="height:10px"></div>' + medium(38, 17.3, 48, 'ease', (3, 2)))
+    out += sec('Large widget, a hard day', 'A medium night, and Load over its aim', large(48, 17.3, 48, 'ease', (3, 2)))
+    out += sec('Medium widget, Body', 'It draws no Sleep or Load cell: a name, a number and a bar each. Inside the aim, then a medium night with Load over it', medium() + '<div style="height:10px"></div>' + medium(48, 17.3, 48, 'ease', (3, 2)))
     out += sec('Small widget, ATP', 'Tor, then Load with its bar. It has no Sleep. Under the aim, inside, over', row(small(4.2), small(), small(17.3, 48, 'ease')))
     out += sec('Lock Screen', 'One colour. Inside the aim', G.lockrow(F)) + sec('Under the aim', 'The brighter part is the fill', G.lockrow(F, 4.2)) + sec('Over the aim', 'Red cannot show. The bar bends, a plate is added, the eyes shut tight', G.lockrow(F, 17.3))
     out += sec('Every circle', '', dark([(Ld(4.2, 60, 'tint'), 'Under'), (Ld(12.6, 60, 'tint'), 'Inside'), (Ld(17.3, 60, 'tint'), 'Over'), (Ld(6.3, 60, 'tint', None), 'No aim')])
-               + dark([(Sl(84, 60, 'tint'), 'Sleep'), (Sl(31, 60, 'tint'), 'Sleep, medium'), (Sl(None, 60, 'tint'), 'No number'), (Ld(None, 60, 'tint'), 'No number')]))
+               + dark([(Sl(84, 60, 'tint'), 'Sleep'), (Sl(48, 60, 'tint'), 'Sleep, medium'), (Sl(None, 60, 'tint'), 'No number'), (Ld(None, 60, 'tint'), 'No number')]))
     return out
 T.page('4-on-the-iphone', 'On the iPhone', 'Today, the three widgets and the Lock Screen. The iPhone has one look, Light. Made-up numbers.', phone())
 
