@@ -276,7 +276,6 @@ body,#sheet.paper{background-image:radial-gradient(var(--graph-dot) 1.2px,transp
 /* a weight of six digits and more shows in its field */
 .grown .trin{gap:4px}
 .grown .trin input{padding:0;font-size:clamp(28px,8.2vw,var(--f-sheet))}
-.grown .trwu .trin input{font-size:var(--f-title)}
 /* under 390 wide the words under the two bars on Today take a second line, as they do on a narrow phone */
 @media (max-width:389px){.grown .ccol>span{white-space:normal;text-wrap:balance}}
 /* a narrow phone (320 wide) has no room for larger text in some places */
