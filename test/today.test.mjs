@@ -1447,31 +1447,45 @@ function drawTorWidgets() {
 
 test('Tor at the widths in docs/widgets.md fits the widgets of the smallest iPhone', () => {
   const doc = read('docs/widgets.md');
-  const said = start => Number(doc.split('\n').find(l => l.startsWith(start)).match(/(\d+) (?:wide )?\((\d+) on the smallest iPhone\)/)[2]);
-  const width = { medium: said('| A. Body |'), small: said('| ATP |'), lock: said('| Lock screen |') };
+  // Tor's width in a row of the table: on a larger phone, then on the smallest.
+  const said = start => doc.split('\n').find(l => l.startsWith(start))
+    .match(/(\d+) (?:wide )?\((\d+) on the smallest iPhone/).slice(1).map(Number);
+  // The lock box, as docs/tor-everywhere drew it.
   const { widgets } = drawTorWidgets();
-  assert.deepEqual([...new Set(widgets.map(w => w.size))], ['lock', 'small', 'medium']);
   const px = (html, re) => Number(html.match(re)[1]);
-  for (const { size, html, tor } of widgets) {
-    assert.equal(px(tor, /width="(\d+)"/), width[size], `${size}: the drawn Tor`);
-    // The lowest point of Tor's body, as a part of its box of 56.
-    const low = Math.max(...[...tor.match(/<path d="(M[\d. L]+Z)"/)[1].matchAll(/[\d.]+ ([\d.]+)/g)].map(m => Number(m[1]))) / 56;
-    if (size === 'lock') {
-      assert.match(html, /width:153px;height:68px/);
-      // 87 is the widest of its lines, "aim 10.5–12.5", in 14 px DM Sans as a browser measures it.
-      assert.ok(2 * px(html, /padding:0 (\d+)px/) + width.lock + px(html, /gap:(\d+)px/) + 87 <= 153, 'lock box: too wide');
-      assert.ok(width.lock <= 68, 'lock box: too high');
-    } else if (size === 'small') {
-      // 148 high, less the edge of 2 twice, the space under the words, and their lines of 23, 16 and 16.
-      const words = 148 - 4 - px(html, /bottom:(\d+)px;line-height:16px/) - 23 - 16 - 16;
-      assert.ok(px(html, /left:12px;top:(\d+)px/) + low * width.small <= words, 'small: Tor runs into the words');
-    } else {
-      const column = px(html, /minmax\(0,1fr\) (\d+)px minmax/), gap = px(html, /gap:(\d+)px;align-items/);
-      assert.ok(width.medium <= column, 'medium: Tor is wider than the middle column');
-      // Flexing, the arms reach from -6.7 to 62.7 in the box of 56. They may use the space beside the column.
-      assert.ok(width.medium * 69.4 / 56 <= column + 2 * gap, 'medium: the arms reach the readings');
-    }
-  }
+  const { html, tor } = widgets.find(w => w.size === 'lock');
+  const lock = said('| Lock screen |')[1];
+  assert.equal(px(tor, /width="(\d+)"/), lock, 'lock: the drawn Tor');
+  assert.match(html, /width:153px;height:68px/);
+  // 87 is the widest of its lines, "aim 10.5–12.5", in 14 px DM Sans as a browser measures it.
+  assert.ok(2 * px(html, /padding:0 (\d+)px/) + lock + px(html, /gap:(\d+)px/) + 87 <= 153, 'lock box: too wide');
+  assert.ok(lock <= 68, 'lock box: too high');
+  // The lowest point of Tor's body, as a part of its box of 56.
+  const low = Math.max(...[...tor.match(/<path d="(M[\d. L]+Z)"/)[1].matchAll(/[\d.]+ ([\d.]+)/g)].map(m => Number(m[1]))) / 56;
+
+  // The medium and small widgets, from the code that draws them.
+  const swift = read('apple/PhoneWidget/Views.swift');
+  const read2 = re => {
+    const found = swift.match(re);
+    assert.ok(found, `Views.swift no longer has ${re}`);
+    return found.slice(1).map(Number);
+  };
+  const [smallest, larger, noScore] = read2(/face\.band != nil \? compact \? (\d+) : (\d+) : compact \? (\d+) :/);
+  assert.deepEqual([larger, smallest], said('| A. Body |'), 'medium: the doc and the code');
+  // 148 high, less the edge of 2 and the membrane 7.5 in from it, twice. With no score, "Open mTOR" is 17 under Tor.
+  const inside = 148 - 2 * (2 + 7.5);
+  assert.ok(smallest <= inside && noScore + 17 <= inside, 'medium: too high');
+  // Flexing, the arms reach from -6.7 to 62.7 in the box of 56. No reading goes under them.
+  const [flexed] = read2(/tor \* \(proud \? ([\d.]+) :/), [gap] = read2(/let gap: CGFloat = proud \? (\d+) :/);
+  for (const width of [smallest, larger])
+    assert.ok(flexed * width / 2 + gap >= width * 34.7 / 56, `medium ${width}: the arms reach the readings`);
+
+  const [smallSmallest, smallLarger] = read2(/let tor: CGFloat = compact \? (\d+) : (\d+)/);
+  assert.deepEqual([smallLarger, smallSmallest], said('| ATP |'), 'small: the doc and the code');
+  // From the foot of 148: the space under the bar, the bar of 11, 3, and the line of the Load.
+  const [top] = read2(/\.padding\(\.top, compact \? (\d+) : \d+\)\s+foot/);
+  const [under] = read2(/\.padding\(\.bottom, compact \? (\d+) : \d+\)\s+\.frame\(maxHeight/);
+  assert.ok(top + low * smallSmallest <= 148 - under - 11 - 3 - 24, 'small: Tor runs into the Load');
 });
 
 test('docs/widgets.md keeps the number of an old score in a solid line, and dashes only no score', () => {

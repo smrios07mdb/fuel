@@ -213,21 +213,24 @@ public struct WidgetFace: Equatable, Sendable {
                 .joined(separator: ", ")
     }
 
-    public var bodyWords: String { bodyWords(sleep: sleepWords) }
+    /// What the medium "Body" widget shows: ATP, Sleep and Load.
+    public var bodyWords: String { Self.said(bodyParts(sleep: sleepWords)) }
 
-    private func bodyWords(sleep: String?) -> String {
-        Self.said([scoreWords, band == nil ? loadWords : nil, sleep, Self.words("HRV", hrv), Self.words("Burn", burn)])
+    private func bodyParts(sleep: String?) -> [String?] {
+        [scoreWords, band == nil ? loadWords : nil, sleep]
     }
 
+    /// What the medium "Body and food" widget shows: ATP and the food, with no Sleep or Load.
     public var bodyFoodWords: String {
-        Self.said([scoreWords, band == nil ? loadWords : nil, sleepWords, kcal == nil && band == nil ? nil : foodWords])
+        Self.said([readyWords, band == nil ? noScore : nil, kcal == nil && band == nil ? nil : foodWords])
     }
 
     public var largeWords: String {
-        Self.said([
-            bodyWords(sleep: needed.flatMap { need in sleepWords.map { "\($0) of \(need)" } } ?? sleepWords),
-            Self.words("Resting heart rate", resting), Self.words("Breathing", breathing),
-        ])
+        Self.said(
+            bodyParts(sleep: needed.flatMap { need in sleepWords.map { "\($0) of \(need)" } } ?? sleepWords) + [
+                Self.words("HRV", hrv), Self.words("Burn", burn), Self.words("Resting heart rate", resting),
+                Self.words("Breathing", breathing),
+            ])
     }
 
     public var foodWords: String {
