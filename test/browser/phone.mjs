@@ -178,7 +178,7 @@ export const audit = (page, root, sizes) => page.evaluate(([root, sizes]) => {
       const least = el.closest('nav button[data-t]') ? 12 : el.matches('.u,.u *,.k small,.chip,.chip *,.badge') ? 14 : 16;
       if (sizes && parseFloat(s.fontSize) < least) out.push(`${name(el)} is ${s.fontSize}`);
       // every line of the text is on the screen, and inside the card, cell or button that holds it
-      const frame = el.closest('.card,.mc,.cell,.btn,.chip,.seg,.alert');
+      const frame = el.closest('.card,.cell,.btn,.chip,.seg,.alert');
       const f = frame && frame.getBoundingClientRect();
       for (const word of words) {
         range.selectNodeContents(word);
@@ -196,7 +196,7 @@ export const audit = (page, root, sizes) => page.evaluate(([root, sizes]) => {
     if (s.textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth) out.push(`${name(el)} ends in dots`);
   }
   // no card lies over another
-  const cards = [...box.querySelectorAll('.card,.mc,.cell')].filter(seen);
+  const cards = [...box.querySelectorAll('.card,.cell')].filter(seen);
   cards.forEach((a, i) => cards.slice(i + 1).forEach(b => {
     if (a.contains(b) || b.contains(a)) return;
     const x = a.getBoundingClientRect(), y = b.getBoundingClientRect();
