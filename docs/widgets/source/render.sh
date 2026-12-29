@@ -9,7 +9,7 @@ mkdir -p "$out"
 # The views import FuelCore, so it is built first as a module of its own. scores.json is not read here.
 printf 'import Foundation\nextension Bundle { static var module: Bundle { .main } }\n' >"$work/Module.swift"
 swiftc -swift-version 6 -parse-as-library -emit-library -static -emit-module -module-name FuelCore \
-  -o "$work/libFuelCore.a" -emit-module-path "$work/FuelCore.swiftmodule" \
+  -package-name fuel -o "$work/libFuelCore.a" -emit-module-path "$work/FuelCore.swiftmodule" \
   $(find apple/FuelCore/Sources/FuelCore -name '*.swift') "$work/Module.swift"
 swiftc -swift-version 6 -parse-as-library -I "$work" -L "$work" -lFuelCore -o "$work/render" \
   docs/widgets/source/render.swift apple/PhoneWidget/{Shapes,Parts,Views}.swift apple/Widget/{TorPart,LoadPart,MitoPart}.swift \

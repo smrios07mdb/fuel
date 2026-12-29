@@ -200,7 +200,7 @@ const logged=x=>x.done||x.weight!=null&&x.reps!=null; // a weight alone, never t
 /* the last time for the exercise now in a slot: the newest earlier cycle with a log of it. A cycle that holds the loads
    counts only when no other has one, so a lighter rest cycle does not lower the next target. The programmed exercise
    looks at the same day. A swapped one looks at every day, also the other days of this cycle. A block with no such
-   log falls back to the program's history, then to the block before (trLastBlock) */
+   log falls back to the program's history, then to the block before (trLastBefore) */
 function trLast(b,c,d,q){
   const swapped=q.id!==q.slot.exercise,found={};
   for(const x of setsOf(b,q.id)){
@@ -208,7 +208,18 @@ function trLast(b,c,d,q){
     const k=trKey(x.cycle,x.day,x.slot);(found[k]||(found[k]=[])).push(x);
   }
   const all=Object.values(found);
-  return swapped?trLastSwapped(b,c,d,q,all):trLastHere(b,c,d,q,all)||trProgramLast(b,q)||trLastBlock(b,c,d,q);
+  return swapped?trLastSwapped(b,c,d,q,all):trLastHere(b,c,d,q,all)||trLastBefore(b,c,d,q);
+}
+/* the programmed exercise with no log in this block: the program's history, else the blocks before. Only a similar rep
+   range gives numbers, as for a swap (other: true otherwise). History is passed over when its reps are known to be far
+   from the plan's. A plan that names no number cannot be compared with them: a block's log with the same plan text comes
+   first, and history only when there is none */
+function trLastBefore(b,c,d,q){
+  const history=trProgramLast(b,q),range=trRange(q.slot),spread=history&&trSpread(history.sets);
+  if(history&&range&&!(spread&&!trSimilar(range,spread)))return history;
+  const block=trLastBlock(b,c,d,q);
+  if(block&&!block.other)return block;
+  return history?{...history,...(range&&{other:true})}:block;
 }
 /* the session of this block to start from, of those given, each as its logged sets. short: reps fell short in it and in
    the session before it */
@@ -231,15 +242,15 @@ function trProgramLast(b,q){ // the program's own last time for the exercise, nu
    block, else the program's history, else the blocks before. One with a weight counts first. from: its sets must also
    make the reps of the slot it was swapped into. With none, the last time is only shown (other: true) */
 function trLastSwapped(b,c,d,q,all){
-  const range=trRange(q.slot),same=all.filter(a=>trSimilar(range,trDoneRange(b,q,a)));
+  const plan=trPlan(q.slot),same=all.filter(a=>trSimilar(plan,trDoneRange(b,q,a)));
   const weighed=same.filter(a=>a.some(x=>x.weight!=null));
   const here=trLastHere(b,c,d,q,weighed.length?weighed:same),mine=here&&{...here,from:b};
   if(weighed.length)return mine;
-  const history=trProgramLast(b,q);
-  const near=[mine,history&&trSimilar(range,trSpread(history.sets))?history:null,trLastBlock(b,c,d,q,true)];
+  const history=trProgramLast(b,q),block=trLastBlock(b,c,d,q);
+  const near=[mine,history&&trSimilar(plan,trSpread(history.sets))?history:null,block&&!block.other?block:null];
   const best=near.find(x=>x&&x.sets.some(y=>y.load!=null))||near.find(Boolean);
   if(best)return best;
-  const any=trLastHere(b,c,d,q,all)||history||trLastBlock(b,c,d,q);
+  const any=trLastHere(b,c,d,q,all)||history||block;
   return any&&{...any,other:true};
 }
 const trLastSets=(unit,logs)=>[...Array(Math.max(...logs.map(x=>x.set))+1)].map((_,i)=>{const x=logs.find(y=>y.set===i);
@@ -255,19 +266,21 @@ function trRange(slot){
 }
 /* the reps logged in some sets, as [low, high], null when none has any */
 const trSpread=sets=>{const n=sets.map(x=>x.reps).filter(x=>x!=null);return n.length?[Math.min(...n),Math.max(...n)]:null};
+/* what a slot plans, to compare it with another: its reps, else its text, such as "AMRAP" or "Max" */
+const trPlan=slot=>trRange(slot)||[slot.reps,...slot.setReps||[]].join('|').trim().toLowerCase();
 /* the reps a logged session was done for: its day's plan. Where that program no longer has the slot, the reps logged */
 function trDoneRange(o,q,logs){
   const{b,slot}=trSession(o,q,logs,null);
-  return b?trRange(slot):trSpread(logs);
+  return b?trPlan(slot):trSpread(logs);
 }
 /* one weight serves two rep ranges when their middles are no further apart than this */
 const SIMILAR_REPS=2;
-const trSimilar=(x,y)=>!!x&&!!y&&Math.abs(x[0]+x[1]-y[0]-y[1])<=2*SIMILAR_REPS;
+const trSimilar=(x,y)=>typeof x==='string'||typeof y==='string'?x===y:!!x&&!!y&&Math.abs(x[0]+x[1]-y[0]-y[1])<=2*SIMILAR_REPS;
 /* the session of the exercise in the other blocks to start from, up to the day of this workout, so an old block on screen
-   does not show a later one: the newest with a weight in a similar rep range, else the newest. As in trLast, a cycle
-   that holds the loads comes after every other, here within each of the two. from: the block whose rules go with slot.
-   similarOnly: of a similar rep range, else null */
-function trLastBlock(b,c,d,q,similarOnly){
+   does not show a later one: the newest of a similar rep range, one with a weight first. With none, the newest, marked
+   other: true. As in trLast, a cycle that holds the loads comes after every other. from: the block whose rules go with
+   slot */
+function trLastBlock(b,c,d,q){
   const on=trWorkoutDate(b,c,d),all=[];
   for(const o of Object.values(blocks())){
     if(o.program.block===b.program.block)continue;
@@ -279,14 +292,14 @@ function trLastBlock(b,c,d,q,similarOnly){
     }
   }
   all.sort((x,y)=>x.date<y.date?1:x.date>y.date?-1:y.cycle-x.cycle||y.day-x.day||x.slot-y.slot);
-  const normal=all.filter(x=>!x.hold),range=trRange(q.slot),fits=x=>trSimilar(range,trDoneRange(x.o,q,x.logs));
-  const lifted=x=>x.logs.some(y=>y.weight!=null)&&fits(x),similar=normal.find(lifted)||all.find(lifted);
-  const best=similar||(similarOnly?normal.find(fits)||all.find(fits):normal[0]||all[0]);
+  const normal=all.filter(x=>!x.hold),plan=trPlan(q.slot),fits=x=>trSimilar(plan,trDoneRange(x.o,q,x.logs));
+  const lifted=x=>x.logs.some(y=>y.weight!=null)&&fits(x);
+  const similar=normal.find(lifted)||all.find(lifted)||normal.find(fits)||all.find(fits),best=similar||normal[0]||all[0];
   if(!best)return null;
   const{o,logs,date,cycle,day}=best,{b:from,slot,need}=trSession(o,q,logs,b);
-  const before=!best.hold&&normal.find(x=>x.o===o&&x.day===day&&x.cycle<cycle&&(!(similar||similarOnly)||fits(x))); // two misses count in one rep range
+  const before=!best.hold&&normal.find(x=>x.o===o&&x.day===day&&x.cycle<cycle&&fits(x)); // two misses count in one rep range
   const short=!!before&&[logs,before.logs].every(a=>trShort(trSession(o,q,a,b)));
-  return {label:`${o.program.name}, cycle ${cycle+1} (${niceDate(date)})`,sets:trLastSets(b.program.unit,logs),slot,need,short,from};
+  return {label:`${o.program.name}, cycle ${cycle+1} (${niceDate(date)})`,sets:trLastSets(b.program.unit,logs),slot,need,short,from,...(!similar&&{other:true})};
 }
 /* when the weight goes up, stays or goes down (docs/training-data.md, "Last time and targets") */
 const AWAY_DAYS=14,LIGHTER=.1,BIG_STEP=.1,MORE_REPS=2;
@@ -443,6 +456,8 @@ function targetHTML(b,q,t){
 /* the warm-up sets of a slot, from the program. Their loads come from what is typed today, else the target, else
    the last time. null when the program gives the slot none */
 /* A warm-up set ticked or changed has a record in warmSets, under its exercise. A blank number follows the suggestion.
+   A tick on the phone saves the numbers its boxes showed, marked filled with no time of their own: a number turned on
+   the watch replaces them, also an older one, and unticking takes them away.
    The tick, the weight and the reps each keep when they were last changed, and in from the watch entry that did it, so
    the later of phone and watch wins for each. They are no working sets: nothing that counts sets reads them */
 const WARM_AT={done:'at',weight:'weightAt',reps:'repsAt'};
@@ -457,8 +472,19 @@ function warmPut(x,field,value,at,from){ // from: the watch entry. None when cha
   const by={...x.from};if(from)by[field]=from;else delete by[field];
   x[field]=value;x[WARM_AT[field]]=at;
   if(Object.keys(by).length)x.from=by;else delete x.from;
+  typedOver(x,field);
+  if(field==='done'&&!value)for(const f of Object.keys(x.filled||{})){x[f]=null;typedOver(x,f)}
 }
 function warmHere(d){const v=ui.tr,b=blocks()[v.b];return trWarmSet(b,v.c,v.d,+d.s,trSlot(b,v.c,v.d,+d.s).id,+d.i)} // on the day on screen
+function warmTick(d){ // ticks or unticks it. A range of reps, or words, is not a number to save
+  const v=ui.tr,b=blocks()[v.b],q=trSlot(b,v.c,v.d,+d.s),x=warmHere(d);
+  warmPut(x,'done',!x.done,Date.now());
+  const w=x.done&&trWarm(b,q,trLook(b,q)),set=w&&w.sets[+d.i];
+  if(!set)return x;
+  if(x.weight==null&&set.load!==null)fillIn(x,'weight',toKg(b.program.unit,set.load));
+  if(x.reps==null&&/^\d+$/.test(set.reps))fillIn(x,'reps',+set.reps);
+  return x;
+}
 function trWarmSteps(b,c,d,q){ // how many warm-up sets the slot has, and their steps
   const w=b.program.warmup||{},r=q.slot.warmups,k=trKey(c,d,q.s);
   if(!r||!w.ramp)return null;
@@ -480,7 +506,7 @@ function warmFields(b,q,x,i,cls=''){
   return [`<input class="${cls} plan" id="ww-${q.s}-${i}" data-ww="weight" ${at} inputmode="decimal" aria-label="Weight in ${u}, ${name} warm-up set ${i+1}" placeholder="${load}" value="${x.own.weight==null?'':r2(toDisp(x.own.weight))}">`,
     `<input class="${cls} plan" id="wr-${q.s}-${i}" data-ww="reps" ${at} inputmode="numeric" aria-label="Reps, ${name} warm-up set ${i+1}" placeholder="${esc(x.reps)}" value="${x.own.reps==null?'':r2(x.own.reps)}">`];
 }
-const warmOwn=x=>x.weight!=null||x.reps!=null;
+const warmOwn=x=>['weight','reps'].some(f=>x[f]!=null&&!(x.filled||{})[f]); // a number of his own, not the suggestion
 /* what the boxes of a warm-up set cannot say: how heavy it is while there is no weight to work it out from, and reps
    that are more than a number */
 const warmSays=(w,x)=>[w.base===null?x.percent+'% of your working weight':'',/^\d+(\s*[-–]\s*\d+)?$/.test(x.reps)?'':esc(x.reps)+' reps'].filter(Boolean).join(', ');
@@ -522,7 +548,7 @@ function trRefresh(){
     const look=trLook(b,q),tg=$('#tg-'+q.s),tgs=$('#tgs-'+q.s),wu=$('#wu-'+q.s); // tg- on the focus card, tgs- in the sheet
     if(tg)tg.innerHTML=targetHTML(b,q,look.t);
     if(tgs)tgs.innerHTML=trTargetHTML(b,q,look.t);
-    if(wu)wu.innerHTML=ui.focus?warmHTML(b,q,look):trWarmSets(b,q,look);
+    if(wu)wu.innerHTML=ui.focus?warmHTML(b,q,look):trWarmRows(b,q,look);
   }
 }
 const restText=n=>n<60?n+' sec':Math.floor(n/60)+(n%60?':'+z2(n%60):'')+' min';
@@ -540,6 +566,13 @@ function trNextUp(list){
   const due=list.filter(x=>!x.skip&&trRow(x)!==undefined),pair=due[0]&&due[0].slot.superset;
   return pair?due.filter(x=>x.slot.superset===pair).sort((x,y)=>x.done-y.done)[0]:due[0];
 }
+/* The set to do next in an exercise: a warm-up set until a working set is ticked, then the first not ticked. null when
+   there is none. The card, the rest bar and the row in the sheet of the day all name this one */
+function trTurn(b,c,d,q){
+  const w=trWarmSteps(b,c,d,q),warm=w&&!q.done?w.ticks.indexOf(false):-1,set=trRow(q);
+  return warm>=0?{warm:true,i:warm,of:w.ticks.length}:set===undefined?null:{warm:false,i:set,of:q.rows};
+}
+const trTurnName=t=>(t.warm?'warm-up ':'set ')+(t.i+1);
 /* where to go after a set in slot s: the superset partner, else s until it is done, else the next unfinished one */
 function trFollow(b,c,d,s){
   const list=trSlots(b,c,d),open=x=>x&&!x.skip&&trRow(x)!==undefined,i=list.findIndex(x=>x.s===s);
@@ -594,12 +627,11 @@ function undoableRest(msg,change,open){
   done(msg,ui.focus?()=>{if(ui.focus)ui.focus.s=at;undo()}:open===undefined?undo:()=>{if(ui.tr)trPin(open);undo()});
 }
 function restNext({b,q}){ // what comes after this rest: the slot, and the line that names it
-  if(rest.warm&&!q.skip&&trRow(q)!==undefined){
-    const w=trWarmSteps(b,rest.c,rest.d,q),n=w?w.steps.findIndex((_,i)=>!w.ticks[i]):-1;
-    return {s:q.s,warm:n>=0,line:`Next: ${q.ex.name}, ${n>=0?'warm-up W'+(n+1):'set '+(trRow(q)+1)}`};
-  }
-  const x=trFollow(b,rest.c,rest.d,rest.s);
-  return x?{s:x.s,i:trRow(x),line:`Next: ${x.ex.name}, set ${trRow(x)+1}`}:{line:'Every exercise on this day is done.'};
+  // a warm-up set's rest stays with its exercise, while that has a set left
+  const x=rest.warm&&!q.skip&&trRow(q)!==undefined?q:trFollow(b,rest.c,rest.d,rest.s);
+  if(!x)return {line:'Every exercise on this day is done.'};
+  const t=trTurn(b,rest.c,rest.d,x);
+  return {s:x.s,i:t.i,warm:t.warm,line:`Next: ${x.ex.name}, ${trTurnName(t)}`};
 }
 const put=(sel,text)=>{const el=$(sel);if(el.textContent!==text)el.textContent=text};
 function restPaint(){
@@ -613,9 +645,13 @@ function restPaint(){
   if(over&&!rest.rang&&!document.hidden){rest.rang=true;restKeep();if(left>-30)restSound()} // not for one long gone
   const next=restNext(at);
   $('#rest').classList.toggle('over',over);
-  put('#rtime',over?clock(-left)+' ago':clock(left));
+  const time=over?clock(-left)+' ago':clock(left);
+  put('#rtime',time);
+  put('#rleft',over?time:time+' left'); // for VoiceOver: the button's name stands in for all it shows
   put('#rlabel',over?'Rest over':'Rest');
   put('#rnext',next.line);
+  put('#rsaid',over?'Rest over':'Rest'); // beside the button: VoiceOver reads no status inside one
+  $('#rgo').setAttribute('aria-label',next.line); // its name must not change as the time runs
   $('#rless').disabled=over;$('#rgo').disabled=next.s===undefined;
 }
 /* a short sound at the end. A phone lets a page make one only after a tap has opened the audio */
@@ -714,9 +750,8 @@ function focusStep(n){ // to the exercise before or after, none past either end
 
 /* ---------- the Train screen ---------- */
 /* One exercise is open: the one tapped (ui.ex), else the one whose turn it is. The others are a line each. In the
-   open one, the set to do now has the two fields and the button: the first not ticked, or the one tapped (ui.set).
-   While a done set is open to be corrected, the set to do now folds to a line, so no lime button shows.
-   Drawn in docs/today-health/ */
+   open one only the set to do now, a warm-up set too, has the two fields and the button (trNowSet). Every other set
+   is a line with its tick. Drawn in docs/design/dec29-calmer/ */
 const DOTS='<svg class="dots" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg>';
 const PEN='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19z"/></svg>';
 const trHere=()=>trKey(ui.tr.b,ui.tr.c,ui.tr.d);
@@ -761,39 +796,55 @@ function trTargetHTML(b,q,t){
 }
 /* a weight or reps as a set line shows it */
 const trAmt=(load,reps)=>[load===null?'':`<b>${load}</b> <span class="u">${wUnit()}</span>`,reps==null?'':`<b>${esc(reps)}</b> <span class="u">reps</span>`].filter(Boolean).join('<span class="t">×</span>');
-/* the exercise's own warm-up: each set with its two boxes, before set 1 */
-function trWarmSets(b,q,look){
+/* Which set of the open exercise has the fields: the next to do (trTurn), else the one whose line was tapped. While
+   a done one is open to be corrected (fix), none is to do now, so no lime button shows */
+function trNowSet(b,q){
+  const w=trWarmSteps(b,ui.tr.c,ui.tr.d,q),ticks=w?w.ticks:[],turn=trTurn(b,ui.tr.c,ui.tr.d,q);
+  const t=ui.set&&ui.set.k===trHere()&&ui.set.s===q.s&&ui.set.i<(ui.set.warm?ticks.length:q.rows)?{warm:!!ui.set.warm,i:ui.set.i}:null;
+  const fix=!!t&&(t.warm?ticks[t.i]:!!(q.logs[t.i]&&q.logs[t.i].done));
+  return {turn,fix:fix?t:null,now:fix?null:t||turn};
+}
+const trSame=(x,warm,i)=>!!x&&x.warm===warm&&x.i===i;
+/* the set with the fields, to do now: the lime button ticks it */
+const trNowHTML=(title,aside,fields,tick,says,what)=>`<div class="trnow"><div class="trhead"><span><b>${title}, now</b>${aside.mu}</span>${aside.link}</div>${fields}<button class="btn pri full trgo" ${tick} aria-label="${says}, ${what}">${says}</button></div>`;
+/* a done set with the fields, to be corrected */
+const trFixHTML=(title,aside,fields,tick,what)=>`<div class="trnow"><div class="trhead"><span><b>${title}, done</b>${aside.mu}</span>${aside.link}${DONE}</div>${fields}<div class="trpair"><button class="btn" data-a="trSetClose" aria-label="Save, ${what}">Save</button><button class="btn" ${tick} aria-label="Mark not done, ${what}">Mark not done</button></div></div>`;
+/* a set without the fields: a line that moves them there, and its tick */
+const trSetLine=(done,at,name,mu,amount,tick)=>`<div class="trline${done?'':' todo'}"><button class="trset" data-a="trSetOpen" ${at}>${mu?`<span><b>${name}</b>${mu}</span>`:`<b>${name}</b>`}<span class="amt">${amount}</span></button>${tick}</div>`;
+const trInputs=(weight,reps)=>`<div class="trin">${weight}
+    <span class="u">${wUnit()}</span><span class="x" aria-hidden="true">×</span>
+    ${reps}<span class="u">reps</span></div>`;
+/* the exercise's own warm-up sets, before set 1 */
+function trWarmRows(b,q,look){
   const w=trWarm(b,q,look);if(!w)return '';
-  const name=esc(q.ex.name);
-  const arrow=(d,label,sign,can)=>`<button class="btn round" data-a="trWarmN" data-s="${q.s}" data-n="${d}" aria-label="${label}, ${name}"${can?'':' disabled'}>${sign}</button>`;
-  return `<div class="trwu"><div class="trhead"><b>Warm-up, ${plural(w.n,'set')}</b>${w.max>w.min?`<span>${arrow(-1,'Fewer warm-up sets','−',w.n>w.min)}${arrow(1,'More warm-up sets','+',w.n<w.max)}</span>`:''}</div>`
-    +w.sets.map((x,i)=>{const [load,reps]=warmFields(b,q,x,i);
-      return `<div class="trline"><div class="trset"><span><b>Warm-up ${i+1}</b>${warmSays(w,x)?`<span class="mu">${warmSays(w,x)}</span>`:''}</span>${warmBack(b,q,x,i)}<div class="trin">${load}<span class="u">${wUnit()}</span><span class="x" aria-hidden="true">×</span>${reps}<span class="u">reps</span></div></div>${trCircle(w.ticks[i],`data-a="trWarmTick" data-s="${q.s}" data-i="${i}"`,`${name} warm-up set ${i+1} done`)}</div>`}).join('')
-    +(w.base===null&&w.sets.length?'<p class="mu">Type a weight for set 1 to see the warm-up weights.</p>':'')+'</div>';
+  const {s}=q,name=esc(q.ex.name),{turn,fix,now}=trNowSet(b,q);
+  return w.sets.map((x,i)=>{
+    const done=w.ticks[i],title='Warm-up '+(i+1),what=`${name} warm-up set ${i+1}`,at=`data-s="${s}" data-i="${i}"`,tick=`data-a="trWarmTick" ${at}`;
+    const says=warmSays(w,x),mu=says?`<span class="mu">${says}</span>`:'';
+    if(trSame(now,true,i))return trNowHTML(title,{mu,link:warmBack(b,q,x,i)},trInputs(...warmFields(b,q,x,i)),tick,'Done',what);
+    if(trSame(fix,true,i))return trFixHTML(title,{mu,link:warmBack(b,q,x,i)},trInputs(...warmFields(b,q,x,i)),tick,what);
+    const load=x.own.weight!=null?r2(toDisp(x.own.weight)):x.load===null?null:shownLoad(b.program.unit,x.load);
+    const reps=x.own.reps??(/^\d+(\s*[-–]\s*\d+)?$/.test(x.reps)?x.reps:null); // other words are under the name
+    return trSetLine(done,at+' data-warm="1"',title+(fix&&trSame(turn,true,i)?', next':''),mu,trAmt(load,reps),trCircle(done,tick,what+' done'));
+  }).join('')+(w.base===null&&w.sets.length?'<p class="mu">Type a weight for set 1 to see the warm-up weights.</p>':'');
 }
 function trSetsHTML(b,q,look){
-  const {s,slot,ex,logs,rows}=q,name=esc(ex.name),u=wUnit();
-  const tapped=ui.set&&ui.set.k===trHere()&&ui.set.s===s&&ui.set.i<rows?ui.set.i:null;
-  const done=i=>!!(logs[i]&&logs[i].done),fix=tapped!==null&&done(tapped),turn=trRow(q),now=fix?undefined:tapped??turn;
-  const at=i=>`data-s="${s}" data-i="${i}"`;
-  const tick=i=>trCircle(done(i),`data-a="trTick" ${at(i)}`,`${name} set ${i+1} done`);
+  const {s,slot,ex,logs,rows}=q,name=esc(ex.name),u=wUnit(),{turn,fix,now}=trNowSet(b,q);
+  const done=i=>!!(logs[i]&&logs[i].done),at=i=>`data-s="${s}" data-i="${i}"`;
   const fields=i=>{
     const x=logs[i]||{},load=done(i)?null:trPlanLoad(b,look,i),reps=done(i)?null:trReps(b,q,look.t,trWas(look,i),i);
-    return `<div class="trin"><input class="${load===null?'':'plan'}" id="w-${s}-${i}" data-tw="weight" ${at(i)} inputmode="decimal" autocomplete="off" aria-label="Weight in ${u}, ${name} set ${i+1}" placeholder="${load??''}" value="${x.weight==null?'':r2(toDisp(x.weight))}">
-    <span class="u">${u}</span><span class="x" aria-hidden="true">×</span>
-    <input class="${reps===null?'':'plan'}" id="r-${s}-${i}" data-tw="reps" ${at(i)} inputmode="numeric" autocomplete="off" aria-label="Reps, ${name} set ${i+1}" placeholder="${esc(done(i)?'':reps??((slot.setReps||[])[i]||slot.reps))}" value="${x.reps==null?'':r2(x.reps)}"><span class="u">reps</span></div>`;
+    return trInputs(`<input class="${load===null?'':'plan'}" id="w-${s}-${i}" data-tw="weight" ${at(i)} inputmode="decimal" autocomplete="off" aria-label="Weight in ${u}, ${name} set ${i+1}" placeholder="${load??''}" value="${x.weight==null?'':r2(toDisp(x.weight))}">`,
+      `<input class="${reps===null?'':'plan'}" id="r-${s}-${i}" data-tw="reps" ${at(i)} inputmode="numeric" autocomplete="off" aria-label="Reps, ${name} set ${i+1}" placeholder="${esc(done(i)?'':reps??((slot.setReps||[])[i]||slot.reps))}" value="${x.reps==null?'':r2(x.reps)}">`);
   };
   const amount=i=>{
     const x=logs[i]||{};
     return trAmt(x.weight!=null?r2(toDisp(x.weight)):done(i)?null:trPlanLoad(b,look,i),done(i)?x.reps:x.reps??trPlanReps(b,q,look,i));
   };
   return [...Array(rows).keys()].map(i=>{
-    if(i===now){
-      const says=trNoRest(b,ui.tr.c,ui.tr.d,s,i)?'Done':'Done, start rest';
-      return `<div class="trnow"><b>Set ${i+1}, now</b>${fields(i)}<button class="btn pri full trgo" data-a="trTick" ${at(i)} aria-label="${says}, ${name} set ${i+1}">${says}</button></div>`;
-    }
-    if(fix&&i===tapped)return `<div class="trnow"><div class="trhead"><b>Set ${i+1}, done</b>${DONE}</div>${fields(i)}<div class="trpair"><button class="btn" data-a="trSetClose" aria-label="Save, ${name} set ${i+1}">Save</button><button class="btn" data-a="trTick" ${at(i)} aria-label="Mark not done, ${name} set ${i+1}">Mark not done</button></div></div>`;
-    return `<div class="trline${done(i)?'':' todo'}"><button class="trset" data-a="trSetOpen" ${at(i)}><b>Set ${i+1}${fix&&i===turn?', next':''}</b><span class="amt">${amount(i)}</span></button>${tick(i)}</div>`;
+    const tick=`data-a="trTick" ${at(i)}`,what=`${name} set ${i+1}`,aside={mu:'',link:''};
+    if(trSame(now,false,i))return trNowHTML('Set '+(i+1),aside,fields(i),tick,trNoRest(b,ui.tr.c,ui.tr.d,s,i)?'Done':'Done, start rest',what);
+    if(trSame(fix,false,i))return trFixHTML('Set '+(i+1),aside,fields(i),tick,what);
+    return trSetLine(done(i),at(i),`Set ${i+1}${fix&&trSame(turn,false,i)?', next':''}`,'',amount(i),trCircle(done(i),tick,what+' done'));
   }).join('');
 }
 /* a technique's name, in bold, when its text starts with one */
@@ -811,8 +862,7 @@ function trCard(b,list,q){
   ${q.id!==slot.exercise?`<p><b>Swapped in</b> for ${esc(b.program.exercises[slot.exercise].name)}, this workout only. <button class="trlk" data-a="trOriginal" data-s="${s}">Use original</button></p>`:''}
   ${partners.length?`<p><b>Superset</b> with ${esc(andList(partners))}. They take turns.</p>`:''}${slot.technique?`<p>${trTechnique(slot.technique)}</p>`:''}
   <p class="mu">${esc(look.last?trLastShort(b,look.last):'Last time: none yet')}</p>
-  <div id="wu-${s}">${trWarmSets(b,q,look)}</div>
-  ${trSetsHTML(b,q,look)}</div>`;
+  <div class="trsets"><div class="trwu" id="wu-${s}">${trWarmRows(b,q,look)}</div>${trSetsHTML(b,q,look)}</div></div>`;
 }
 /* an exercise still to come, as one line */
 function trLine(b,list,q){
@@ -879,7 +929,7 @@ function vTrain(){
 /* the dots at the top: focus mode, the program guide, and which day is on screen */
 function trDaySheet(){
   const v=ui.tr,b=blocks()[v.b],p=b.program,cy=p.cycles[v.c],day=trDay(b,v.c,v.d),list=trSlots(b,v.c,v.d),ids=Object.keys(blocks());
-  const nx=trNextUp(list);
+  const nx=trNextUp(list),turn=nx&&trTurn(b,v.c,v.d,nx);
   const row=(label,attrs,sub,right=NEXT)=>`<button class="trrow" ${attrs}><span class="nm"><b>${label}</b>${sub?`<span class="mu">${sub}</span>`:''}</span>${right}</button>`;
   const dayRow=(x,d)=>{
     const l=trSlots(b,v.c,d),todo=l.filter(q=>!q.skip),all=todo.reduce((n,q)=>n+q.rows,0),did=todo.reduce((n,q)=>n+q.done,0),full=todo.length>0&&!trNextUp(l),saved=trSaved(b,v.c,d),on=d===v.d;
@@ -891,7 +941,7 @@ function trDaySheet(){
     return `<button class="trrow" data-a="trBlock" data-id="${esc(id)}" role="radio" aria-checked="${on}"><span class="radio${on?' on':''}" aria-hidden="true"></span><span class="nm"><b>${esc(x.program.name)}</b>${now||last?`<span class="mu">${now?'Current':'Finished '+shortDate(last)}</span>`:''}</span></button>`};
   sheet(day.name,`<div class="trs" id="trday"><p class="mu">${esc(p.name)}${v.b===S.training.current?'':' <span class="chip">Not current</span>'}</p><div class="card trlist">`
     +row('Focus','data-a="focusOn"','One exercise fills the screen')
-    +(nx?row('Go to next set',`data-a="trGo" data-s="${nx.s}" data-i="${trRow(nx)}"`,`${esc(nx.ex.name)}, set ${trRow(nx)+1} of ${nx.rows}`):'')
+    +(nx?row('Go to next set',`data-a="trGo" data-s="${nx.s}"`,`${esc(nx.ex.name)}, ${trTurnName(turn)} of ${turn.of}`):'')
     +(p.guide?row('Program guide','data-a="trGuide"'):'')+'</div>'
     +`<h3>Cycle and day</h3><div class="trcyc">${arrow(-1,'Previous cycle',true)}<div><b>Cycle ${v.c+1} of ${p.cycles.length}</b><p class="mu">${esc([cy.name,cy.phase,trHolds(b,v.c,v.d)?'Loads stay':''].filter(Boolean).join(' · '))}</p></div>${arrow(1,'Next cycle')}</div>`
     +(cy.note?`<p class="mu">${esc(cy.note)}</p>`:'')
@@ -900,7 +950,7 @@ function trDaySheet(){
     +(b.order[trKey(v.c,v.d)]?`<div class="card trlist">${row('Reset order','data-a="trOrderReset"','Back to the program’s order')}</div>`:'')
     +'</div>','',true);
 }
-/* the dots on an exercise: its note, then what is rarely pressed. panel: 'rest', 'move' or 'how', opened in place */
+/* the dots on an exercise: its note, then what is rarely pressed. panel: 'warm', 'rest', 'move' or 'how', opened in place */
 function trExSheet(s,panel){
   const v=ui.tr,b=blocks()[v.b],q=trSlot(b,v.c,v.d,s),swapped=q.id!==q.slot.exercise;
   const units=trUnits(b,v.c,v.d),i=units.findIndex(x=>x.includes(s));
@@ -911,6 +961,10 @@ function trExSheet(s,panel){
     const step=(d,label,sign,can)=>`<button class="btn round" data-a="trRest" data-s="${s}" data-n="${d}" aria-label="${label}, ${name}"${can?'':' disabled'}>${sign}</button>`;
     return `<div class="trrest">${step(-REST_STEP,'Shorter rest time','−',n>REST_MIN)}<div class="trbig"><b>${clock(n)}</b> <span class="u">min</span></div>${step(REST_STEP,'Longer rest time','+',n<REST_MAX)}</div>`
       +(hasKey(b.rest,q.id)?`<div class="trsays"><span class="mu">The program says ${restText(restPlan(q))}.</span><button class="btn" data-a="trRestPlan" data-s="${s}">Use program time</button></div>`:'')};
+  const wu=trWarmSteps(b,v.c,v.d,q),range=q.slot.warmups;
+  const warm=()=>{const name=esc(q.ex.name);
+    const step=(d,label,sign,can)=>`<button class="btn round" data-a="trWarmN" data-s="${s}" data-n="${d}" aria-label="${label}, ${name}"${can?'':' disabled'}>${sign}</button>`;
+    return `<div class="trrest">${step(-1,'Fewer warm-up sets','−',wu.n>range.min)}<div class="trbig"><b>${wu.n}</b> <span class="u">${wu.n===1?'set':'sets'}</span></div>${step(1,'More warm-up sets','+',wu.n<range.max)}</div>`};
   const arrow=(n,label,sign,can)=>`<button class="btn" data-a="trMove" data-s="${s}" data-n="${n}"${can?'':' disabled'}><span aria-hidden="true">${sign}&nbsp;</span>${label}</button>`;
   const nth=n=>n+(n%100>10&&n%100<14?'th':['th','st','nd','rd'][n%10]||'th');
   const move=()=>`<div class="trpair">${arrow(-1,'Move up','↑',i>0)}${arrow(1,'Move down','↓',i<units.length-1)}</div><p class="mu">It is ${nth(i+1)} of ${units.length} today.</p>`;
@@ -932,6 +986,7 @@ function trExSheet(s,panel){
     +(swapped?row('Use original','data-a="trOriginal"'):'')
     +(q.skip?row('Bring back','data-a="trBack"')
       :row('Skip it today','data-a="trSkip"')+row('Add a set','data-a="trAdd"')+(q.rows>1?row('Remove a set','data-a="trRemove"'):'')
+        +(wu&&range.max>range.min?fold('warm','Warm-up sets',warm,`<span class="rt"><b>${wu.n}</b> <span class="u">${wu.n===1?'set':'sets'}</span></span>`):'')
         +fold('rest','Rest time',rest,`<span class="rt"><b>${clock(restOf(b,q))}</b> <span class="u">min</span></span>`))
     +(units.length>1?fold('move','Move up or down',move):'')
     +fold('how','How to do it',how)
@@ -955,7 +1010,8 @@ Object.assign(A,{
   trStartBlock(d){const all=blocks();if(!hasKey(all,d.id))return;const held=ui.tr,back=keep(); // Undo goes back to the day on screen too
     S.training.current=d.id;ui.tr={b:d.id,...trStart(all[d.id])};ui.ex=ui.set=null;save();window.scrollTo(0,0);render();
     done('Current block: '+all[d.id].program.name,()=>{ui.tr=held;back()})},
-  trGo(d){closeSheet();ui.ex=ui.set=null;render();const el=['#w-','#r-'].map(x=>$(x+d.s+'-'+d.i));const to=el.find(x=>!x.value)||el[0];to.scrollIntoView({block:'center'});to.focus({preventScroll:true})},
+  trGo(d){closeSheet();ui.ex=ui.set=null;render(); // to the fields of the set to do now, a warm-up set's too
+    const el=[...document.querySelectorAll('#ex-'+d.s+' .trnow input')],to=el.find(x=>!x.value)||el[0];to.scrollIntoView({block:'center'});to.focus({preventScroll:true})},
   trDaySheet(){ctx.blocks=false;trDaySheet()},
   trBlocks(){ctx.blocks=!ctx.blocks;trRedraw()},
   trBlock(d){if(!hasKey(blocks(),d.id))return;ui.tr={b:d.id,...trStart(blocks()[d.id])};ui.ex=ui.set=null;render();trRedraw()},
@@ -963,7 +1019,7 @@ Object.assign(A,{
   trSheet(d){trExSheet(+d.s);if(d.note)$('#mynote').focus()},
   trPanel(d){trExSheet(ctx.tr.s,ctx.tr.panel===d.p?null:d.p)},
   trOpenEx(d){trPin(+d.s);render();const card=$('#ex-'+d.s);if(card)card.scrollIntoView({block:'start'})},
-  trSetOpen(d){trPin(+d.s);ui.set={k:trHere(),s:+d.s,i:+d.i};render()},
+  trSetOpen(d){trPin(+d.s);ui.set={k:trHere(),s:+d.s,i:+d.i,warm:!!d.warm};render()},
   trGuide(){const p=blocks()[ui.tr.b].program;sheet('Program guide',`<div class="stack"><p class="guide">${esc(p.guide)}</p><button class="btn pri full" data-a="close">Done</button></div>`,esc(p.name),true)},
   trTick(d){const s=+d.s,i=+d.i,x=trSlot(blocks()[ui.tr.b],ui.tr.c,ui.tr.d,s).logs[i],on=!(x&&x.done);
     const change=()=>{if(on)trFillSet(s,i);trToggle(s,i);if(on)restStart(s,i)};
@@ -989,7 +1045,10 @@ Object.assign(A,{
   focusStep(d){focusStep(+d.n)},
   trUse(d){const v=ui.tr,b=blocks()[v.b],s=+d.s,q=trSlot(b,v.c,v.d,s),{t}=trLook(b,q);
     closeSheet();undoable('Target filled in',()=>{for(let i=0;i<q.rows;i++){const load=trFill(t,i);if(load==null)continue;const x=trSet(s,i);if(x.weight==null){fillIn(x,'weight',toKg(b.program.unit,load));byHand(x)}}})},
-  trWarmTick(d){const x=warmHere(d);warmPut(x,'done',!x.done,Date.now());if(x.done)restStart(+d.s,+d.i,true);save();render()},
+  trWarmTick(d){const x=warmTick(d);
+    if(x.done){ui.set=null;restStart(+d.s,+d.i,true)} // the fields move on
+    else if(!ui.focus){trPin(+d.s);ui.set={k:trHere(),s:+d.s,i:+d.i,warm:true}}
+    save();render()},
   trWarmPlan(d){undoable('Using the suggestion',()=>{const x=warmHere(d);for(const f of ['weight','reps'])if(x[f]!=null)warmPut(x,f,null,Date.now())})},
   trRest(d){const v=ui.tr,b=blocks()[v.b],q=trSlot(b,v.c,v.d,+d.s),n=clamp(restOf(b,q)+ +d.n,REST_MIN,REST_MAX);
     if(n===restPlan(q))delete b.rest[q.id];else b.rest[q.id]=n;
@@ -1002,10 +1061,11 @@ Object.assign(A,{
   restGo(){const at=restAt();if(!at)return;const next=restNext(at);if(next.s===undefined)return;
     closeSheet();ui.tab='train';ui.sp=null;ui.tr={b:rest.b,c:rest.c,d:rest.d};if(ui.focus)ui.focus.s=next.s;
     if(next.s!==undefined)trPin(next.s);render();
-    const to=next.warm?$('#wu-'+next.s):next.i===undefined?$('#ex-'+next.s):$('#w-'+next.s+'-'+next.i);
+    // on the card, the fields; in focus mode, the exercise's warm-up or the set
+    const to=$('#ex-'+next.s+' .trnow')||(next.warm?$('#wu-'+next.s):$('#w-'+next.s+'-'+next.i))||$('#ex-'+next.s);
     if(to)to.scrollIntoView({block:'center'})},
   trWarmN(d){const v=ui.tr,b=blocks()[v.b],q=trSlot(b,v.c,v.d,+d.s),w=trWarm(b,q,trLook(b,q));
-    b.warmCounts[trKey(v.c,v.d,q.s)]=clamp(w.n+ +d.n,w.min,w.max);save();render()},
+    b.warmCounts[trKey(v.c,v.d,q.s)]=clamp(w.n+ +d.n,w.min,w.max);save();render();trRedraw()},
   trGeneral(d,el){const v=ui.tr,k=trKey(v.b,v.c,v.d);ui.warm={...ui.warm,[k]:el.getAttribute('aria-expanded')!=='true'};render()},
   trGeneralTick(d){const v=ui.tr,b=blocks()[v.b],k=trKey(v.c,v.d),a=b.generalTicks[k]||(b.generalTicks[k]=[]),i=+d.i;
     while(a.length<i)a.push(false);

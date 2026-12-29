@@ -192,7 +192,7 @@ private func lock(_ name: String, _ face: WidgetFace, box: CGSize = CGSize(width
             HStack(spacing: 24) { m("Rest", rest); m("Old score", old); m("No score yet", none) }
             HStack(spacing: 24) { m("B. Body and food", go, food: true); m("Over kcal, protein met", over, food: true); m("Nothing saved", nothing, food: true) }
             HStack(spacing: 24) { m("No targets", noTargets, food: true); m("Widest numbers, A", wide); m("Widest numbers, B", wide, food: true) }
-            HStack(spacing: 24) { m("Widest numbers, flexed, A", wideFlexed); m("Widest numbers, flexed, B", wideFlexed, food: true) }
+            HStack(spacing: 24) { m("Widest numbers, flexed, A", wideFlexed); m("Widest numbers, flexed, B", wideFlexed, food: true); m("B, after training", done, food: true) }
             HStack(alignment: .top, spacing: 24) { m("A, on a larger phone", go, medium.1); m("B, on a larger phone", done, food: true, medium.1) }
         }
         hearts()

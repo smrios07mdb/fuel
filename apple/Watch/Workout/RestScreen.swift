@@ -63,7 +63,7 @@ private struct CountdownScreen: View {
                 dots(across: space.size.width, down: min(space.size.height, 116))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            // The dots go flatter for a next set of three lines over the "Change" line.
+            // The dots go flatter for a next set of two or three lines over the "Change" line.
             .frame(minHeight: 58)
             .padding(.top, 1)
             .focusable()
@@ -76,9 +76,9 @@ private struct CountdownScreen: View {
             .onChange(of: Int(clicks.rounded())) { was, now in add(Double(now - was) * 15) }
             .onAppear { crown = true }
             if let next {
-                // Two lines where the "Change" line is under them, or three for a name that needs them.
-                nextLine(next, lines: logged == nil ? 3 : 2)
-                    .padding(.horizontal, Screen.side)
+                // Wider than the buttons, so that "Next: warm-up 2, 140 × 4" stays on one line.
+                nextLine(next)
+                    .padding(.horizontal, 6)
             }
             if let logged {
                 ChangeLine(step: logged.step, amount: logged.amount) { change(logged.step) }
@@ -95,53 +95,39 @@ private struct CountdownScreen: View {
         }
     }
 
-    /// The next set, in up to this many lines. "Recharging." is left out when the name needs its room. A name
-    /// too long even then is cut in the middle, so that the weight and reps stay: "Go" shows it whole.
-    private func nextLine(_ next: (name: String, amount: String), lines: Int) -> some View {
-        func words(_ lead: String) -> some View {
-            (Text("\(lead)\(next.name)\(next.amount.isEmpty ? "" : ", ")").foregroundStyle(look.muted)
-                + Text(next.amount).font(Type.sans(16, .bold)).foregroundStyle(look.text))
-                .font(Type.sans(16))
-                .truncationMode(.middle).multilineTextAlignment(.center)
-                .lineSpacing(-2)
-        }
-        let full = "Recharging. Next: "
-        // The room: the whole line up to its limit, or the name without "Recharging." on up to three.
-        return ZStack {
-            words(full).lineLimit(lines)
-            words("Next: ").lineLimit(3)
-        }
-        .fixedSize(horizontal: false, vertical: true)
-        .hidden()
-        .overlay {
-            ViewThatFits(in: .vertical) {
-                words(full).fixedSize(horizontal: false, vertical: true)
-                words("Next: ").fixedSize(horizontal: false, vertical: true)
-                words("Next: ").lineLimit(3)
-            }
-        }
+    /// The next set, on one line. A name that needs more takes up to three, and the dots are then the oval.
+    /// One too long even then is cut in the middle, so that the weight and reps stay: "Go" shows it whole.
+    private func nextLine(_ next: (name: String, amount: String)) -> some View {
+        // The weight and reps stay on one line.
+        let amount = next.amount.replacingOccurrences(of: " ", with: "\u{00A0}")
+        return (Text("Next: \(next.name)\(amount.isEmpty ? "" : ", ")").foregroundStyle(look.muted)
+            + Text(amount).font(Type.sans(16, .bold)).foregroundStyle(look.text))
+            .font(Type.sans(16))
+            .lineLimit(3).truncationMode(.middle).multilineTextAlignment(.center)
+            .lineSpacing(-2)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     /// The dots and the time in them, in a room of this width and height.
     private func dots(across: CGFloat, down: CGFloat) -> some View {
         // With height to spare it is a circle. With less, an oval, so that the time stays clear of the dots.
-        // The flatter it is, the wider, so that the dots under the time stand beside "of 1:45".
+        // The flatter it is, the wider, so that the dots under the time stand to its sides.
         let width = down >= 104 ? down : min(across, down >= 80 ? 132 : 176)
         return ZStack {
             RestDots(filled: WatchPieces.restDotsFilled(left: part), width: width, height: down)
-            VStack(spacing: 0) {
-                let size: CGFloat = down >= 104 ? 37 : 27
-                Text(Rest.clock(left)).display(size).foregroundStyle(look.text)
-                    .lineLimit(1).minimumScaleFactor(0.7).frame(width: 76, height: size + 2)
-                Text("of \(Rest.clock(total))").font(Type.sans(14)).foregroundStyle(look.muted)
-                    .lineLimit(1).frame(height: 17)
-            }
-            .accessibilityElement(children: .combine)
+            // In the circle, 32 is the largest size that clears the side dots. Its frame is as high as its line, so
+            // that it is drawn at that size, and as wide as the widest time up to 9:59. A longer one shrinks.
+            let large = down >= 104
+            Text(Rest.clock(left)).display(large ? 32 : 27).foregroundStyle(look.text)
+                .lineLimit(1).minimumScaleFactor(0.7).frame(width: large ? 71 : 76, height: large ? 39 : 29)
+                // The dots show how far the rest is. VoiceOver does not read them, so it says it here.
+                .accessibilityLabel("\(Rest.clock(left)) of \(Rest.clock(total))")
         }
     }
 }
 
-/// The set just logged, with "Change": 40 high inside a dashed line. All of it is the button.
+/// The set just logged, with "Change": 36 high inside a dashed line. All of it is the button, and its tap
+/// reaches 40.
 private struct ChangeLine: View {
     @Environment(\.look) private var look
     let step: WorkoutStep
@@ -157,14 +143,14 @@ private struct ChangeLine: View {
             HStack(spacing: 8) {
                 (Text(amount.isEmpty ? name : "\(name): ").foregroundStyle(look.muted) + logged)
                     .font(Type.sans(14))
-                    .lineLimit(2).multilineTextAlignment(.center)
+                    .lineLimit(2).multilineTextAlignment(.center).lineSpacing(-2)
                 Text("Change").font(Type.sans(14, .bold)).foregroundStyle(look.text).fixedSize()
             }
             .padding(.horizontal, 8)
             .frame(maxWidth: .infinity)
-            .frame(height: 40)
+            .frame(height: 36)
             .overlay(Capsule().strokeBorder(look.line, style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
-            .contentShape(Capsule())
+            .contentShape(Capsule().inset(by: -2))
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Change \(name.lowercased()), \(amount)")

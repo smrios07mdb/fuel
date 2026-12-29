@@ -65,7 +65,7 @@ const clashes = (page, root) => page.evaluate(root => {
       const size = parseFloat(s.fontSize);
       if (![12, 14, 16, 20, 28, 40].some(six => Math.abs(size - six * grow) < 0.05)) out.push(`${name(el)} did not grow: ${size}px`);
     }
-    const frame = el.closest('.card,.mc,.cell,.btn,.chip,.seg,.alert'), f = frame && frame.getBoundingClientRect();
+    const frame = el.closest('.card,.cell,.btn,.chip,.seg,.alert'), f = frame && frame.getBoundingClientRect();
     const tops = new Set(), mine = [];
     for (const word of words) {
       range.selectNodeContents(word);
@@ -221,7 +221,7 @@ for (const [width, height] of [[390, 844], [375, 812], [320, 693]]) {
       for (const id of READINGS) {
         await toToday();
         await answer(bodyDay(TODAY));
-        await page.locator(`.mc[data-id="${id}"]`).click();
+        await page.locator(`.hread[data-id="${id}"]`).click();
         await expect.poll(() => phone.readings.at(-1)).toBe(`${id} ${TODAY}`);
         await phone.answerReading(bodyReading(TODAY, id, bodyDay(TODAY)));
         if (phone.moves.at(-1) === `${id} ${TODAY}`) await phone.answerMoved(bodyMoved(TODAY, id));
@@ -362,13 +362,13 @@ for (const [width, height] of [[390, 844], [375, 812], [320, 693]]) {
 
       await tab(page, 'Train');
       await look(page, 'Train');
-      // the longest numbers a field is likely to hold, in the warm-up's smaller fields too
-      await warmBox(page, 'Wobble press', 2).fill('101.25');
+      // the longest numbers a field is likely to hold, in a warm-up's fields too
+      await (await warmBox(page, 'Wobble press', 2)).fill('101.25');
       await page.evaluate(() => document.activeElement.blur());
       await look(page, 'Train, a long warm-up weight');
       const sheet = await dots(page, 'Wobble press');
       await look(page, 'Train, an exercise’s sheet');
-      for (const row of [/^Rest time/, 'Move up or down', 'How to do it']) {
+      for (const row of [/^Warm-up sets/, /^Rest time/, 'Move up or down', 'How to do it']) {
         await sheet.getByRole('button', { name: row }).click();
         await look(page, `Train, the sheet with ${row}`);
       }

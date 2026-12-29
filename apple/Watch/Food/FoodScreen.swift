@@ -2,7 +2,8 @@ import FuelCore
 import SwiftUI
 import WatchKit
 
-/// What is left today in a cell ring, then the saved meals and recent foods of the pack. One tap on a row logs it.
+/// What is left today beside a small cell ring, then the saved meals and recent foods of the pack. One tap on a row
+/// logs it.
 struct FoodScreen: View {
     @Environment(\.look) private var look
     let model: WatchModel
@@ -34,7 +35,7 @@ struct FoodScreen: View {
                     // not be drawn again.
                     let day = Day.name(.now)
                     if let target = watch.targets(on: day) {
-                        LeftRing(eaten: watch.eaten(on: day), target: target)
+                        LeftToday(eaten: watch.eaten(on: day), target: target)
                     }
                     section("Saved", pack.saved, saved: true)
                     section("Recent", pack.recent, saved: false)
@@ -52,8 +53,9 @@ struct FoodScreen: View {
             Text(title).font(Type.sans(14, .bold))
                 .foregroundStyle(look.muted)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .frame(height: 22, alignment: .bottom)
-                .padding(.leading, 8)
+                // Less room over "Saved", right under the ring, so that two meals fit above the foot.
+                .frame(height: saved ? 18 : 22, alignment: .bottom)
+                .padding(.leading, 4)
                 .padding(.bottom, 3)
             ForEach(Array(meals.enumerated()), id: \.offset) { _, meal in
                 MealRow(meal: meal) { log(meal, saved: saved) }
@@ -70,28 +72,37 @@ struct FoodScreen: View {
     }
 }
 
-/// The cell ring: kcal left, or over, with the protein left under it. The ring fills aqua as kcal are eaten.
-private struct LeftRing: View {
+/// The cell ring, then kcal left, or over, with the protein left under it. The ring fills aqua as kcal are eaten.
+private struct LeftToday: View {
     @Environment(\.look) private var look
     let eaten, target: Pack.Macros
 
     var body: some View {
         let kcal = Remaining(target: target.kcal, eaten: eaten.kcal)
         let protein = Remaining(target: target.p, eaten: eaten.p)
-        CellRing(part: Remaining.eaten(left: target.kcal - eaten.kcal, target: target.kcal)) {
-            number(kcal, "kcal", size: 27, colour: look.text)
-            // Protein's number is lime on black. Lime cannot be read on white.
-            number(protein, "g protein", size: 20, colour: look == .black ? .lime : .ink)
+        HStack(spacing: 10) {
+            CellRing(part: Remaining.eaten(left: target.kcal - eaten.kcal, target: target.kcal))
+            VStack(alignment: .leading, spacing: 0) {
+                number(kcal, "kcal", size: 24, colour: look.text)
+                // Protein's number is lime on black. Lime cannot be read on white.
+                number(protein, "g protein", size: 20, colour: look == .black ? .lime : .ink)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .padding(.leading, 4)
+        .padding(.top, 1)
     }
 
     private func number(_ remaining: Remaining, _ unit: String, size: CGFloat, colour: Color) -> some View {
-        VStack(spacing: 0) {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            // A wide number gets smaller, and the words beside it stay whole and 14.
             Text(remaining.amount.formatted()).display(size).foregroundStyle(colour)
-                .lineLimit(1).frame(height: size + 3)
+                .minimumScaleFactor(0.7)
             Text("\(unit) \(remaining.word)").font(Type.sans(14)).foregroundStyle(look.muted)
-                .lineLimit(1).frame(height: 18)
+                .fixedSize()
         }
+        .lineLimit(1)
+        .frame(height: size + 3)
         .accessibilityElement(children: .combine)
     }
 }

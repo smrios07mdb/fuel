@@ -283,36 +283,60 @@ function foodFigs(k){
   <p>${fmt(t.p)} of ${fmt(T.p)} g eaten</p>
   <button class="row" data-a="carbsFat" aria-expanded="${ui.cf}"><span class="nm">Carbs and fat</span>${CHEV}</button>${more}</div>`;
 }
-/* one row for each meal. An eaten one opens to what is in it, and next is the one with the filled button */
+/* an entry as Add on a meal logs it once more: the same grams, at the food's numbers of now. An estimate, and an
+   ingredient that was deleted, keep the numbers they had */
+function again(e){
+  const c=cloneEntry(e),f=food(e.foodId);delete c.copied; // it is being eaten now
+  if(f&&f.src!=='est')Object.assign(c,{name:f.name,kcal:f.kcal*e.g/100,p:f.p*e.g/100,c:f.c*e.g/100,f:f.f*e.g/100});
+  return c;
+}
+/* what one tap on Add logs in an empty meal: its usual, as it was the last time it was logged in that meal. null with no
+   usual, or when its food or saved meal is no longer saved: Add then opens the picker */
+function usualAdd(slot){
+  const name=usualName(slot);if(!name)return null;
+  const named=e=>e.slot===slot&&(e.group||e.name)===name,k=Object.keys(S.log).sort().reverse().find(k=>entries(k).some(named));
+  const last=loggings(entries(k).filter(named)).pop(),meal=!!last[0].group;
+  const saved=meal?S.meals.find(m=>m.name===name):food(last[0].foodId),es=last.filter(e=>counts(e.g)).map(again);
+  return saved&&es.length?{meal,name:saved.name,es}:null;
+}
+const inSentence=n=>/^.[a-z ]/.test(n)?n[0].toLowerCase()+n.slice(1):n;
+/* one row for each meal. An eaten one opens to what is in it, an empty one to the log sheet, and next is the one with
+   the filled button */
 function foodMeals(k){
   const all=entries(k),d=S.log[k]||{},next=d.complete?null:nextMeal(k),icon=ficon('eat','aquat');
   const meal=s=>{
     const es=all.filter(e=>e.slot===s);
     if(es.length){const open=ui.meal===s;
       return `<button class="row meal" data-a="mealOpen" data-slot="${s}" aria-expanded="${open}">${icon}<span class="nm">${s}<small>${esc(slotLabel(es))}</small></span><span class="k">${fmt(sum(es).kcal)} <span class="u">kcal</span></span>${CHEV}</button>${open?`<div class="mealin">${slotRows(k,s,es)}<button class="row rm" data-a="addMeal" data-slot="${s}">Add to ${s}</button></div>`:''}`}
-    const usual=(d.skip||[]).includes(s)?'':usualName(s);
-    const sub=(d.skip||[]).includes(s)?'Skipped':usual?'Usually '+esc(/^.[a-z ]/.test(usual)?usual[0].toLowerCase()+usual.slice(1):usual):'';
-    return `<div class="row meal">${icon}<span class="nm">${s}${sub?`<small>${sub}</small>`:''}</span><button class="btn${s===next?' pri':''}" data-a="addMeal" data-slot="${s}" aria-label="Add to ${s}">Add</button></div>`;
+    const skipped=(d.skip||[]).includes(s),one=skipped?null:usualAdd(s),usual=skipped?'':one?one.name:usualName(s);
+    // the row says what Add will log, before the tap
+    const amount=one?`${one.meal?'':`, ${r0(one.es[0].g)}\u00a0g`} · ${fmt(sum(one.es).kcal)}\u00a0kcal`:'';
+    const sub=skipped?'Skipped':usual?'Usually '+esc(inSentence(usual))+amount:'';
+    return `<div class="row meal split"><button class="main" data-a="addMeal" data-slot="${s}">${icon}<span class="nm">${s}${sub?`<small>${sub}</small>`:''}</span></button><button class="btn${s===next?' pri':''}" data-a="${one?'addUsual':'addMeal'}" data-slot="${s}" aria-label="${one?`Add ${esc(one.name)} to ${s}`:`Add to ${s}`}">Add</button></div>`;
   };
   return `<div class="fmid"><h2>${k===today()?'Today’s meals':'Meals'}</h2><div class="card" id="fmeals">${BY_TIME.map(meal).join('')}</div></div>`;
 }
-/* the recent foods and saved meals that fit what is left today, as on Today */
-function foodFits(k){
+/* the recent foods and saved meals that fit what is left today: one row on Foods, and the list in a sheet */
+function fitsRow(k){
   const d=S.log[k]||{};if(k!==today()||d.complete||!entries(k).length)return '';
-  const r=fits(k);if(r.L<50)return '';
-  const slot=addSlot();
-  const row=o=>{
+  const r=fits(k),n=r.out.length;if(r.L<50)return '';
+  return linkRow(ficon('eat','aquat'),'Fits what is left','id="ffits" data-a="fitsOpen"',n===1?'1 food or meal':n?n+' foods and meals':'Nothing fits');
+}
+function openFits(){
+  const r=fits(today()),slot=addSlot();
+  const row=(o,i)=>{
     const nm=esc(o.m?o.m.name:o.f.name),key=(o.m?`data-m="${esc(o.m.id)}" data-s="${o.scale}"`:`data-f="${esc(o.f.id)}" data-g="${o.g}"`)+` data-slot="${slot}"`;
-    return `<div class="row split"><button class="main" data-a="fitOpen" ${key}><span class="nm">${nm}<small>${o.m&&o.scale!==1?'Half: ':''}${fmt(o.kcal)} kcal, ${r0(o.p)} g protein</small></span></button><button class="btn" data-a="fitAdd" ${key} aria-label="Add ${nm} to ${slot}">Add</button></div>`;
+    return `<div class="row split"><button class="main" data-a="fitOpen" ${key}><span class="nm">${nm}<small>${o.m&&o.scale!==1?'Half: ':''}${fmt(o.kcal)} kcal, ${r0(o.p)} g protein</small></span></button><button class="btn${i?'':' pri'}" data-a="fitAdd" ${key} aria-label="Add ${nm} to ${slot}">Add</button></div>`;
   };
-  return `<div id="ffits"><h2>Fits what is left</h2><div class="card">${r.out.length?r.out.map(row).join(''):'<div class="empty">Nothing in your recent foods or meals fits.</div>'}</div>
-  ${r.P*4>r.L?`<p class="note warn under">The protein gap alone is ${fmt(r.P*4)} kcal, more than the ${fmt(r.L)} kcal left.</p>`:''}</div>`;
+  sheet('Fits what is left',`<div class="reads"><div class="card">${r.out.length?r.out.map(row).join(''):'<div class="empty">Nothing in your recent foods or meals fits.</div>'}</div>
+  ${r.P*4>r.L?`<p class="note warn">The protein gap alone is ${fmt(r.P*4)} kcal, more than the ${fmt(r.L)} kcal left.</p>`:''}</div>`,'Add to '+slot);
+  ui.redate=openFits;
 }
 /* the plus sheet adds to today, and has Paste a meal and Copy last day. A day before has them here */
 function foodDay(k){
   const d=S.log[k]||{};
-  return `<div class="reads fday"><div class="fleft"><h2 class="wideonly">Left ${k===today()?'today':'that day'}</h2>${foodFigs(k)}</div>${foodMeals(k)}${foodFits(k)}
-  <div class="card" id="fquick">${k===today()?'':linkRow(ficon('paste','aquat'),'Paste a meal','data-a="paste"')+linkRow(ficon('copy','aquat'),'Copy last day','data-a="copyPrev"')}${linkRow(ficon('week','vtint'),'Usual days','data-a="days"')}${d.complete||entries(k).length?linkRow(ficon('done',d.complete?'limeg':'vtint'),d.complete?'Day is complete. Tap to reopen':'Mark day complete',`data-a="complete" aria-pressed="${!!d.complete}"`,d.complete?'':'When you have logged all you ate'):''}</div></div>`;
+  return `<div class="reads fday"><div class="fleft"><h2 class="wideonly">Left ${k===today()?'today':'that day'}</h2>${foodFigs(k)}</div>${foodMeals(k)}
+  <div class="card" id="fquick">${fitsRow(k)}${k===today()?'':linkRow(ficon('paste','aquat'),'Paste a meal','data-a="paste"')+linkRow(ficon('copy','aquat'),'Copy last day','data-a="copyPrev"')}${linkRow(ficon('week','vtint'),'Usual days','data-a="days"')}${d.complete||entries(k).length?linkRow(ficon('done',d.complete?'limeg':'vtint'),d.complete?'Day is complete. Tap to reopen':'Mark day complete',`data-a="complete" aria-pressed="${!!d.complete}"`):''}</div></div>`;
 }
 function savedFoods(){
   const ng=S.foods.filter(isEst).length;if(!ng)ui.gen=false;
@@ -653,6 +677,10 @@ Object.assign(A,{
   goDay(d){ui.tab='foods';ui.fv='today';ui.meal=null;ui.cf=false;ui.date=d.k;window.scrollTo(0,0);render()},
   gen(){ui.gen=!ui.gen;ui.q='';render()},
   genAll(){ui.tab='foods';ui.fv='saved';ui.seg='foods';ui.gen=true;ui.q='';window.scrollTo(0,0);render()},
+  addUsual(d){
+    const one=usualAdd(d.slot);if(!one)return openMealPicker(d.slot);
+    undoable(savedMsg(ui.date,one.name+' added to '+d.slot),()=>day(ui.date).entries.push(...one.es));
+  },
   quickFood(d){const f=food(d.id);addNow(f.name,[quickEntry(f,ctx.pick.slot)])},
   quickMeal(d){const m=S.meals.find(x=>x.id===d.id),es=mealItems(m).filter(i=>counts(i.g)).map(i=>mkEntry(food(i.foodId),i.g,ctx.pick.slot,m.name));if(es.length)addNow(m.name,es)},
   copySlot(d){const es=entries(d.k).filter(e=>e.slot===d.slot);if(!es.length)return;const msg=savedMsg(ui.date,d.slot+' copied from '+shortDate(d.k));if(sheetOpen())closeSheet();
@@ -664,7 +692,8 @@ Object.assign(A,{
   dayDel(d){const back=keep(),t=S.days.find(x=>x.id===d.id);S.days=S.days.filter(x=>x.id!==d.id);save();openDays();done(t.name+' deleted',()=>{back();openDays()})},
   add(d){openPicker('log',d.slot)},
   ptab(d){ctx.pick.tab=d.t;drawPicker()},
-  backPick(){drawPicker()},
+  backPick(){(ctx.pick.back||drawPicker)()},
+  fitsOpen(){openFits()},
   usdaGo(){usdaSearch()},
   addSaved(){openAddSaved()},
   usdaLib(){openPicker('lib',null,'usda')},
@@ -741,12 +770,13 @@ Object.assign(A,{
   },
   recipeDel(){const id=ctx.meal.id,n=ctx.meal.name;ctx.meal=null;closeSheet();undoable(n+' deleted',()=>S.foods=S.foods.filter(f=>f.id!==id))},
   fitAdd(d){
-    const slot=d.slot||slotNow();
-    if(d.m){const m=S.meals.find(x=>x.id===d.m),es=mealItems(m).map(i=>mkEntry(food(i.foodId),r1(i.g*+d.s),slot,m.name)).filter(e=>e.g>0);return undoable(m.name+' added to '+slot,()=>day(ui.date).entries.push(...es))}
-    const f=food(d.f);undoable(f.name+' added to '+slot,()=>day(ui.date).entries.push(fromLast(f,+d.g,slot)));
+    const slot=d.slot||slotNow(),m=d.m&&S.meals.find(x=>x.id===d.m),f=!m&&food(d.f);
+    const es=m?mealItems(m).map(i=>mkEntry(food(i.foodId),r1(i.g*+d.s),slot,m.name)).filter(e=>e.g>0):[fromLast(f,+d.g,slot)];
+    const msg=savedMsg(ui.date,(m||f).name+' added to '+slot);if(sheetOpen())closeSheet();
+    undoable(msg,()=>day(ui.date).entries.push(...es));
   },
   fitOpen(d){
-    ctx.pick={mode:'log',slot:d.slot||slotNow(),tab:'recent',first:'recent',q:'',usda:[],msg:''};
+    ctx.pick={mode:'log',slot:d.slot||slotNow(),tab:'recent',first:'recent',q:'',usda:[],msg:'',back:openFits};
     if(d.m)openMealLog(S.meals.find(x=>x.id===d.m),+d.s);else openAmount(food(d.f),+d.g);
   },
   editMeal(d){openMeal(S.meals.find(m=>m.id===d.id))},

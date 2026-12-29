@@ -154,22 +154,15 @@ extension EnvironmentValues {
 // MARK: The icons
 
 enum IconDrawing {
-    case sleep, hrv, resting, breathing, burn, load, kcal, protein
+    case hrv, resting, breathing, burn
 
     private static let heart = "M16 27C6 20 4 14.500 4 11.500a6 6 0 0 1 12-2 6 6 0 0 1 12 2c0 3-2 8.500-12 15.500z"
 
-    /// Pink tint, or aqua for food.
-    var tint: Color { self == .protein ? Color(hex: 0xD8F8F4) : Color(hex: 0xFFE4F5) }
+    var tint: Color { Color(hex: 0xFFE4F5) }
 
     /// In a box of 32.
     var pieces: [Piece] {
         switch self {
-        case .sleep:
-            [
-                Piece("M16 7c5 0 9 3.500 9.500 8.500S23 26 16.500 26 6.500 22.500 6.500 16 11 7 16 7z", .violetTint),
-                Piece("M11.500 16.500q1.500 1.500 3 0M17.500 16.500q1.500 1.500 3 0M15 20.500q1 .800 2 0"),
-                Piece("M23 3h4l-4 4h4", line: 1.6),
-            ]
         case .hrv: [Piece(Self.heart, .pink), Piece("M7.500 15h4l2-4 3 8 2-4h6")]
         case .resting:
             [Piece(Self.heart, .pink), Piece("M9.500 13.500q1.500 1.500 3 0M19.500 13.500q1.500 1.500 3 0M15 18q1 .800 2 0")]
@@ -179,21 +172,6 @@ enum IconDrawing {
                 Piece(.circle(23, 16, 6), .violetTint),
             ]
         case .burn: [Piece("M18.500 3L8 18h6.500L12 29l12-16h-7z", .sun)]
-        case .load:
-            [
-                Piece(Path(roundedRect: CGRect(x: 4, y: 8, width: 24, height: 16), cornerRadius: 5), .pink),
-                Piece("M11.500 8.500l-2.500 15M17.500 8.500l-2.500 15M23.500 8.500l-2.500 15"),
-            ]
-        case .kcal:
-            [
-                Piece(Path(roundedRect: CGRect(x: 3, y: 9, width: 26, height: 14), cornerRadius: 7), .aqua),
-                Piece("M8 16c1.500-4 2.500 4 4 0s2.500 4 4 0 2.500 4 4 0 2.500 4 4 0"),
-            ]
-        case .protein:
-            [
-                Piece("M11 11l11 4.500M11 11l2.500 12"), Piece(.circle(11, 11, 6), .lime),
-                Piece(.circle(22.5, 15.5, 5), .aqua), Piece(.circle(13.5, 24, 4), .sun),
-            ]
         }
     }
 }

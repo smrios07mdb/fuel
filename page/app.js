@@ -113,7 +113,7 @@ const ficon=(k,bg)=>bicon(k,bg,1);
 /* gen.py's chevron, on the rows and the day arrows of Foods */
 const CHEV='<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
 const BACK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
-const GO='<svg class="go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>'; // the small one, on a tile and beside a name
+const GO='<svg class="go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>'; // the small one, beside a name on the card
 const opensWords=(page,stop='.')=>`<i class="sr">${stop} Open ${esc(page)}</i>`; // VoiceOver says what was there before, then this. stop: '' after a sentence
 const NEXT=CHEV.replace(' class="chev"','');
 /* The pieces of the biology look (docs/look.md). The wordmark: its O is the app icon's cell */

@@ -38,32 +38,26 @@
 .readyhero>.tor.atp{width:124px}
 .csub{position:relative;margin:8px 0 0}
 .cell .btn{margin-top:16px}
-.cell .btn.full{min-height:52px}
+.cell .btn.full{min-height:52px;padding-top:6px;padding-bottom:6px;overflow-wrap:anywhere;text-wrap:balance}
 .reads .card>.row.todo:not(:first-child){border-top:var(--dash)}
 .val{flex:none;text-align:right;white-space:nowrap}
 .val b{font-family:var(--display);font-weight:800;letter-spacing:-.02em;font-size:var(--f-title);font-variant-numeric:tabular-nums}
 .hhead{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .textbtn{min-height:var(--tap);min-width:var(--tap);font-weight:700;text-align:right;text-decoration:underline;text-underline-offset:3px}
-.cells{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.mc{display:flex;flex-direction:column;gap:8px;min-width:0;padding:12px;background:var(--card);border:var(--line);border-radius:var(--r-card);box-shadow:var(--shadow-btn)}
-.mc .t{display:flex;align-items:center;gap:8px;min-height:var(--tap);font-weight:700;line-height:1.2;overflow-wrap:anywhere}
-.mc p{margin:0}
-.mc p b{font-family:var(--display);font-weight:800;letter-spacing:-.02em;font-size:var(--f-sheet);line-height:1.05;font-variant-numeric:tabular-nums}
-.reads .mc .chip,.rnow .chip,.livecard .chip{display:inline-flex;align-items:center;gap:4px;min-height:26px;padding:0 6px;white-space:normal;line-height:1.2} /* 680 below usual fits one line at 390 */
-.mc .chip svg,.rnow .chip svg,.livecard .chip svg{flex:none;width:12px;height:10px;fill:var(--ink);stroke:var(--ink);stroke-width:1.5;stroke-linejoin:round}
-/* a small arrow: this opens a page (docs/today-pages.md). The whole tile, row, column or notice is the button */
+/* a health reading is a row of one card: the name with its unit under it, then the number, the chip and the arrow. Where
+   the name's longest word has no room beside them, they go under it together */
+.reads .card>.hread{position:relative;flex-wrap:wrap;gap:8px}
+.reads .hread>.nm{flex:1 1 0;min-width:min-content;overflow-wrap:normal}
+.hend{display:flex;align-items:center;gap:8px;margin-left:auto}
+.hend svg.chev{flex:none}
+.hread .chip,.rnow .chip,.livecard .chip{display:inline-flex;align-items:center;gap:4px;min-height:26px;padding:0 6px;white-space:normal;line-height:1.2} /* 680 below usual fits one line at 390 */
+.hread .chip svg,.rnow .chip svg,.livecard .chip svg{flex:none;width:12px;height:10px;fill:var(--ink);stroke:var(--ink);stroke-width:1.5;stroke-linejoin:round}
+/* a small arrow: this opens a page (docs/today-pages.md). The whole row, column or notice is the button */
 svg.go{flex:none;width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}
-.mc{position:relative;text-align:left}
-.mc .go{position:absolute;top:14px;right:10px}
-/* the name keeps clear of the arrow on its first line only, so a long second word still has the whole width */
-.mc .t>span:last-child::before{content:'';float:right;width:12px;height:1em}
-/* under 390 wide that first word needs more: the tile's sides and its icon's gap close up */
-@media (max-width:389px){.mc{padding-left:10px;padding-right:10px}.mc .t{gap:6px}.mc .t>span:last-child::before{width:10px}.mc .go{right:6px}}
 button.alert{width:100%;text-align:left}
 .tgrid .alert svg.chev{flex:none;width:18px;height:18px;margin-left:auto} /* at the right end, also where the words stop short of it */
 /* under a finger it sinks into its shadow. A row is a part of its card, so only its ground changes */
-.mc:active,button.alert:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--ink)}
-.mc:active{background:var(--press)}
+button.alert:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--ink)}
 .tgrid button.row:active{background:var(--press);box-shadow:-10px 0 0 var(--press),10px 0 0 var(--press)}
 button.ccol:active{transform:translate(3px,3px)}
 /* the head of a page opened from Today, and its number */

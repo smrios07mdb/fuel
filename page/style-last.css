@@ -66,7 +66,7 @@ body.barred #sheet{max-height:calc(92vh - var(--bar,0px))}
    Graph paper is the ground of every screen, and of the sheets this look was carried to. The dots are only in the gaps:
    a word or a number on the bare ground has the page colour behind it */
 body,#sheet.paper{background-image:radial-gradient(var(--graph-dot) 1.2px,transparent 1.4px);background-size:18px 18px}
-:where(#app,#sheet.paper) :where(h1,h2,h3,p,.micro,.amt,.mu,.sech>*,.hhead>*,.wl,.resttime b):where(:not(.card *,.cell *,.heroblock *,details *,.alert *,.fdone *,.blob *,.mc *,.empty *,.petri *)){width:fit-content;max-width:100%;background-color:var(--page)}
+:where(#app,#sheet.paper) :where(h1,h2,h3,p,.micro,.amt,.mu,.sech>*,.hhead>*,.wl,.resttime b):where(:not(.card *,.cell *,.heroblock *,details *,.alert *,.fdone *,.blob *,.empty *,.petri *)){width:fit-content;max-width:100%;background-color:var(--page)}
 .textbtn,.setfoot>.mark,.unopen>.mark{background:var(--page)} /* a button's own rule would win over :where */
 #sheet.paper{border-radius:28px 28px 0 0}
 .card.inset{padding:2px 16px}
@@ -228,8 +228,7 @@ body,#sheet.paper{background-image:radial-gradient(var(--graph-dot) 1.2px,transp
 
   .reads.fday{grid-template-columns:repeat(3,minmax(0,1fr))}
   .fday>.fmid{grid-column:2;grid-row:1/-1}
-  .fday>#ffits,.fday>#fquick{grid-column:3}
-  .fday:not(:has(>#ffits))>#fquick{margin-top:var(--tap)} /* no heading over it: level with the other cards */
+  .fday>#fquick{grid-column:3;margin-top:var(--tap)} /* no heading over it: level with the other cards */
 
   /* the website: the tabs go across the top, with Add and the gear on the right. The app keeps them at the bottom */
   body.web>nav{top:var(--bar,0px);bottom:auto;border-top:0;border-bottom:var(--line);padding:env(safe-area-inset-top) 0 0}
@@ -258,9 +257,6 @@ body,#sheet.paper{background-image:radial-gradient(var(--graph-dot) 1.2px,transp
 
 /* ---------- the iPhone's text at more than its usual size (page/app.js, "text size") ---------- */
 /* .grown is on the page only then, so that nothing here touches the usual size */
-/* a health card's name breaks between words only: one with a word too long to sit beside the icon goes under it */
-.grown .mc .t{flex-wrap:wrap;align-content:center;row-gap:4px;overflow-wrap:normal}
-.grown .mc .t>span:last-child{flex:1 1 0;min-width:min-content}
 /* a choice keeps its words on one line, and takes a second line where they do not all fit */
 .grown .seg{flex-wrap:wrap;border-radius:26px}
 .grown .seg button{min-width:max-content;padding:0 6px}
@@ -280,7 +276,6 @@ body,#sheet.paper{background-image:radial-gradient(var(--graph-dot) 1.2px,transp
 /* a weight of six digits and more shows in its field */
 .grown .trin{gap:4px}
 .grown .trin input{padding:0;font-size:clamp(28px,8.2vw,var(--f-sheet))}
-.grown .trwu .trin input{font-size:var(--f-title)}
 /* under 390 wide the words under the two bars on Today take a second line, as they do on a narrow phone */
 @media (max-width:389px){.grown .ccol>span{white-space:normal;text-wrap:balance}}
 /* a narrow phone (320 wide) has no room for larger text in some places */

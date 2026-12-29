@@ -471,14 +471,20 @@ public final class WorkoutStore {
     }
 
     public func target(_ exercise: Pack.Exercise) -> String {
-        guard let workout, watch.targetWaits(exercise, in: workout) else { return exercise.target }
-        return "Target updates after sync."
+        targetWaits(exercise) ? "Target updates after sync." : exercise.target
     }
 
-    /// The words under the boxes of a working set with no note, a line each and the target last: a screen with
-    /// room for one line shows that one. With a superset partner over the boxes, the last time has no other place.
+    private func targetWaits(_ exercise: Pack.Exercise) -> Bool {
+        workout.map { watch.targetWaits(exercise, in: $0) } ?? false
+    }
+
+    /// The words under the boxes of a working set with no note, a line each. The target's words would repeat the
+    /// boxes, so they show only while it waits for the phone, when the boxes may hold old numbers. That line is
+    /// last: a screen with room for one line shows it. With a superset partner over the boxes, the last time has
+    /// no other place.
     public func underBoxes(_ exercise: Pack.Exercise, partner: Pack.Exercise?) -> [String] {
-        [partner == nil ? "" : Self.lastShort(exercise), target(exercise)].filter { !$0.isEmpty }
+        [partner == nil ? "" : Self.lastShort(exercise), targetWaits(exercise) ? target(exercise) : ""]
+            .filter { !$0.isEmpty }
     }
 
     /// The sets of the last time in the pack's words, without where they are from: "Last 180 lb × 8, 8, 7".

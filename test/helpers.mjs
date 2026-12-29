@@ -355,8 +355,10 @@ export const warmPack = (app, day = 0) => app.json(`makePack().program.days[${da
 // The daily burn (tdee). 28 made-up days: food marked complete, a steady weight and, on the days `watch` names, a burn of
 // 3,000 kcal. 2,700 eaten at a steady weight makes the correction 0.9. `hours` stores the hours the watch was worn.
 // `before` adds that many earlier days, all logged well at the same numbers, so the correction is learned before the 28.
-export function burnApp({ watch, ate = 2700, eaten = 28, weigh = true, hours, before = 0 }) {
+// `on` sets the clock before the days are made, for a test that depends on which of them fall in a week.
+export function burnApp({ watch, ate = 2700, eaten = 28, weigh = true, hours, before = 0, on }) {
   const app = openApp(memoryStorage(), memoryDb());
+  if (on) setClock(app, on);
   app.run(`for(let n=0;n<28;n++){const k=addDays(today(),-n);
     if(n<${eaten})S.log[k]={complete:true,entries:[{id:'e'+n,slot:'Lunch',name:'Test stew',g:300,kcal:${ate},p:100,c:200,f:80}]};
     if(${weigh})S.weights[k]=80;

@@ -35,7 +35,7 @@ From `docs/look-culture-screens.md`, these go with the lamps and the switch:
 - Workout done: the words "Signal 1 is in". The cell stays lime.
 - Watch: the lamp round the tick on Meal logged, and the lines "1 of 3 signals in", "Switch is off", "Protein signal is in", "Lift signal is not in yet" and "Lift signal is in".
 
-The rest of those screens stays, with the protein beads, the muscle fibre blocks, "Recharging." and the dozing Tor on empty screens. The Tor with crossed eyes and a plaster stays on "mTOR did not open". Sergio chose this on Dec 24, 2026: "Let's add the crossed eyes so we know when something is wrong". `docs/look-culture/screens/source/screens.py` draws it.
+The rest of those screens stays, with the protein beads, the muscle fibre blocks, "Recharging." (gone from the watch's rest screen since Dec 29, 2026) and the dozing Tor on empty screens. The Tor with crossed eyes and a plaster stays on "mTOR did not open". Sergio chose this on Dec 24, 2026: "Let's add the crossed eyes so we know when something is wrong". `docs/look-culture/screens/source/screens.py` draws it.
 
 Tabs become Today, Foods, plus, Train, Progress.
 
@@ -61,9 +61,11 @@ These apply to every screen, old and new.
 From top to bottom:
 
 1. **The cell.** The violet card has a slightly uneven wall and a dotted membrane just inside it. In it: Sleep as a mitochondrion, Tor with the ATP score, Load as a heart, each with its name above it, a bar under Sleep and under Load, and at most one button. It has no sentence about the day.
-2. **My day.** One row for each thing the body did: sleep, walks, workouts. Today's planned workout, while not done, is a row with a dashed line above it and the chip "Not done yet".
-3. **Health today.** Six readings as small cells, two across: heart rate variability, resting heart rate, breathing rate, sleep on time, steps, burn. Each has its icon, its number with the unit, and a chip that says how far it is from the usual: the heading reads "Health today, against usual". "Edit" chooses which readings show.
+2. **My day.** What happened: one row for each walk and workout. Sleep has no row, since it is on the cell. Today's planned workout, while not done, has a row only while the cell's button does not open it: before Apple Health is connected, over "Try again", and while the day is read with no card. The row has a dashed line above it and the chip "Not done yet", and then stands for the watch's record of that workout. Without the row, the watch's record shows, with its Load.
+3. **Health today.** One card of rows: heart rate variability, resting heart rate, breathing rate, sleep on time, steps, burn. Each row has the name with its unit under it ("so far" for today's steps and burn), the number, and a chip that says how far it is from the usual: the heading reads "Health today, against usual". "Edit" chooses which readings show.
 4. One row: "This week". ATP opens from Tor.
+
+The button's name, My day and the rows are Sergio's approval of Dec 29, 2026 (`design/dec29-calmer`, screen 1, choice A). Pictures made before show tiles, a Sleep row and "Start workout".
 
 The names on top, the bars and the card with no sentence are Sergio's choice of Dec 26, 2026 (`declutter.md`): "Names at the top", "I like bars for sleep and load" and "I don't want any text below the 3 icons related to go workout rest day, etc." Pictures made before show the names under the drawings and a message.
 
@@ -170,7 +172,7 @@ There is at most one button, the first that fits:
 | When | Button |
 | --- | --- |
 | A day before today | none |
-| A workout is planned and not done | Start workout, or Continue workout once a set is ticked. Lime, but plain on a day that says Rest |
+| A workout is planned and not done | It names the workout: "Start Kitchen day", or once a set is ticked "Continue Kitchen day, 2 of 5 sets". Lime, but plain on a day that says Rest |
 | Today's workout is done, and protein or kcal are short | Open Foods |
 | Any other time | none |
 
@@ -185,27 +187,27 @@ What the words below mean:
 
 The Show Body switch goes away with the Body tab. Once Apple Health is connected, Today shows the scores and the watch gets them. Sergio chose this on Dec 24, 2026.
 
-A circle with no score is empty, with two dashes and no band colour. A cell with no reading shows two dashes and no chip. A reading with no usual yet has a white chip, "No usual yet".
+A circle with no score is empty, with two dashes and no band colour. A row with no reading shows two dashes and no chip. A reading with no usual yet has a white chip, "No usual yet".
 
 Use the first row that fits.
 
-| State | Message | Line under it | Button | Circles and cells |
+| State | Message | Line under it | Button | Circles and readings |
 | --- | --- | --- | --- | --- |
-| Apple Health is not connected | "Connect Apple Health." | "Today reads your sleep and heart readings from it." | Connect Apple Health | two empty circles and the dashed Tor, no health cells. A planned workout still opens from My day |
+| Apple Health is not connected | "Connect Apple Health." | "Today reads your sleep and heart readings from it." | Connect Apple Health | two empty circles and the dashed Tor, no health rows. A planned workout still opens from My day |
 | The day could not be worked out | "Today could not be worked out." | "Unlock the phone, then try again." | Try again | all empty |
 | The readings are read again after an update of the app | above the cell: "Updating your readings after the update. Keep mTOR open." The cell shows the last scores | above the cell: "These are your last scores, from today at 7:10 AM." | none for the update | the last scores. With none to show there is only the first line. With no ATP among them the message is "No ATP yet." |
 | Last night is not in yet, and Apple Health is being read | above the cell: "Reading Apple Health…" The cell shows the last scores | above the cell: "These are your last scores, from yesterday at 10:10 PM." | none for the read | the last scores. With none to show there is only the first line |
 | The same, and that read failed | above the cell: "Apple Health could not be read. Try again." | the same | Try again, above the cell | the last scores |
-| Today has no readings, and the app has not read it from Apple Health yet | "Still reading Apple Health." | "It is quicker while mTOR is open." | Start workout, if one is planned | all empty |
-| After midnight, until the night is in (`docs/body.md`) | "No ATP yet." | "It comes once your night's sleep is in." | Start workout, if one is planned | ATP is empty, and Sleep too. The rest show what was read |
-| No readings yet today | "No readings yet." | "Wear your watch to bed and through the day." | Start workout, if one is planned | all empty |
-| No readings yet today, and the last read of Apple Health gave nothing at all | "No readings yet." | "No Health data found. Check Settings, Health, Data Access." | Start workout, if one is planned | all empty |
-| Fewer than 7 nights of readings | "Learning your usual." | "ATP needs 7 nights. 3 are in." | Start workout, if one is planned | ATP is empty. The rest show what was read |
-| Last night is missing, or cannot give a ATP | "No ATP today." | why: no sleep recorded, or too few heart rate variability readings, or none | Start workout, if one is planned | ATP is empty, and Sleep too with no sleep recorded. The rest show what was read |
+| Today has no readings, and the app has not read it from Apple Health yet | "Still reading Apple Health." | "It is quicker while mTOR is open." | The workout, if one is planned | all empty |
+| After midnight, until the night is in (`docs/body.md`) | "No ATP yet." | "It comes once your night's sleep is in." | The workout, if one is planned | ATP is empty, and Sleep too. The rest show what was read |
+| No readings yet today | "No readings yet." | "Wear your watch to bed and through the day." | The workout, if one is planned | all empty |
+| No readings yet today, and the last read of Apple Health gave nothing at all | "No readings yet." | "No Health data found. Check Settings, Health, Data Access." | The workout, if one is planned | all empty |
+| Fewer than 7 nights of readings | "Learning your usual." | "ATP needs 7 nights. 3 are in." | The workout, if one is planned | ATP is empty. The rest show what was read |
+| Last night is missing, or cannot give a ATP | "No ATP today." | why: no sleep recorded, or too few heart rate variability readings, or none | The workout, if one is planned | ATP is empty, and Sleep too with no sleep recorded. The rest show what was read |
 
 Tor is the dashed one in all of them. The last three keep their words all day, also once the workout is done, when the button can be Open Foods. A past day with no score says "No ATP that day." and why. A past day with no readings that the app has not read yet says "No readings for this day yet. mTOR is still reading Apple Health."
 
-### The cells
+### The readings
 
 A chip is lime when the reading is on the good side of the usual, sun when it is on the bad side, and white when it is the same or when neither side is good (Burn). An arrow up or down sits in the chip, beside the difference alone: "4", "3" or "Same". The heading says it is against the usual, and VoiceOver says "4 above usual". A reading's own page writes the words out.
 
@@ -221,8 +223,9 @@ On Today, from top to bottom:
 2. Protein left, with the chain of beads (one bead is 10 g) and its line.
 3. "Carbs and fat", one row. It opens carbs, fat and the training day or rest day choice.
 4. Today's meals, one row each. A meal not eaten yet shows what it usually is and an Add button. The next one to eat has the lime button.
-5. Fits what is left.
-6. One card with two rows: Usual days and Mark day complete. On a day before today it also has Paste a meal and Copy last day.
+5. One card of rows: Fits what is left, Usual days and Mark day complete. On a day before today it has Paste a meal and Copy last day, and no Fits what is left.
+
+Add on a meal with a usual logs it in one tap, with Undo. The row says what will be logged: the grams of a food, or the size of a saved meal, as the last time it was logged in that meal. With no usual, or with the food or meal gone from Saved foods, Add opens the picker. A tap on the row always opens it. "Fits what is left" opens its list in a sheet. [How it looks](design/dec29-calmer/built/foods.png).
 
 Paste a meal and Copy last day left this card for today on Dec 26, 2026, because the plus sheet has both. The plus sheet always adds to today, so an earlier day keeps them. "One bead is 10 g" is not written any more. [How it looks now](declutter/built/tabs.png).
 
@@ -240,8 +243,13 @@ The plus sheet: search, then four rows. Food, Paste a meal, Copy last day, Weigh
 
 - One exercise is open. The others are one line each under "Next".
 - The muscle fibre strip at the top has one block per set: striped when done, dashed when not.
-- The open exercise shows its note under its name, then last time, then its sets. A done set is one line with a tick. The set to do now has two large fields and the one lime button, "Done, start rest". A set still to come has a dashed line above it.
-- The three dots on the exercise open a sheet: the note, then Swap, Skip, Add a set, Remove a set, Rest time, Move up or down, How to do it.
+- The open exercise shows its note under its name, then last time, then its sets, the warm-up sets first. Only the set to do now has two large fields and the one lime button: "Done, start rest" on a set, "Done" on a warm-up set. Every other set is one line with its weight, reps and tick. A set still to come has a dashed line above it. A tap on a line moves the fields there.
+- The set to do now is the first warm-up set left, until a set of the exercise is ticked. Then it is the first set not ticked.
+- "Done" or a tick on an empty set saves the weight and reps it shows.
+- The three dots on the exercise open a sheet: the note, then Swap, Skip, Add a set, Remove a set, Warm-up sets, Rest time, Move up or down, How to do it.
+- The rest bar has three buttons: −15 s, +15 s and Skip rest. A tap on its words goes to the next set.
+
+Since Dec 29, 2026 ([picture](design/dec29-calmer/03-train.png)). The pictures below were made before: they show warm-up sets with two fields each, minus and plus on the card, and "Go to next" on the rest bar.
 - **The note** is typed by Sergio, stays with the exercise from workout to workout, and shows on the watch. The phone keeps it and sends it to the watch, and the iPhone app says "Shows on your watch." under its field.
 
 ### The rest of Train
@@ -249,9 +257,9 @@ The plus sheet: search, then four rows. Food, Paste a meal, Copy last day, Weigh
 Sergio approved these on Dec 24, 2026 ("Yes, build from these"). The pictures are in `today-health/train/`, their source is `today-health/source/train_gaps.py`, and `today-health/train-notes.md` has the choices and every new word.
 
 - **The dots beside the day** ([picture](today-health/train/01-day-dots.png), [two blocks](today-health/train/02-day-dots-other-block.png)): Focus, Go to next set, Program guide. Then "Cycle and day": two arrows with the cycle's name, phase and "Loads stay", its note, and one row a day ("Open now" on the day on screen, a tick on a finished one, and "Done, 3 of 8 sets" on one saved with sets left). With 2 or more blocks a "Training block" row unfolds. "Reset order" shows only when the order was changed. "Not current" sits beside the block's name, and beside the set count on the page.
-- **Warm-ups** ([picture](today-health/train/03-warm-ups.png), [folded](today-health/train/04-warm-ups-folded.png)): the day's card above the open exercise folds to one line once every step that is not optional is ticked. An exercise's own warm-up sits between "Last time" and set 1, one line a set, with minus and plus when the program allows a range. Since Dec 25, 2026 each has a weight box and a reps box, which start at the suggestion. After a change, "Use 30 lb × 9 reps" sets it back ([picture](today-health/train/14-warm-up-boxes.png)).
+- **Warm-ups** ([picture](today-health/train/03-warm-ups.png), [folded](today-health/train/04-warm-ups-folded.png)): the day's card above the open exercise folds to one line once every step that is not optional is ticked. An exercise's own warm-up sits between "Last time" and set 1, one line a set. Minus and plus are under "Warm-up sets" behind the exercise's dots, when the program allows a range. Since Dec 25, 2026 each set's weight and reps can be typed: the boxes start at the suggestion, and after a change "Use 30 lb × 9 reps" sets it back ([picture](today-health/train/14-warm-up-boxes.png)). A ticked set keeps the numbers it was ticked with, and unticking it lets them follow the suggestion again.
 - **Extra lines on the open card** ([picture](today-health/train/05-extra-lines.png)), each only when it exists, in this order: the safety flag, the note, "Swapped in for" with "Use original", "Superset with", the technique, then "Last time".
-- **How to do it** ([picture](today-health/train/06-how-to-do-it.png)) unfolds in the sheet: The plan, Last time, Target with "Use target", Cue, For this day, How to progress, Load step. **Rest time** and **Move up or down** unfold the same way ([picture](today-health/train/07-rest-and-move.png)).
+- **How to do it** ([picture](today-health/train/06-how-to-do-it.png)) unfolds in the sheet: The plan, Last time, Target with "Use target", Cue, For this day, How to progress, Load step. **Warm-up sets**, **Rest time** and **Move up or down** unfold the same way ([picture](today-health/train/07-rest-and-move.png)).
 - **Below Next** ([picture](today-health/train/08-done-and-skipped.png), [skipped, opened](today-health/train/09-skipped-open.png)): "Done" lists finished and skipped exercises, and a tap opens one again. "Logged before the plan changed" is last.
 - **Saved on the watch with sets left**: the day opens as any other, with its sets to do. The line under its name ends "Saved on your watch." When the save arrives, Train moves on from that day.
 - **Day done** ([picture](today-health/train/10-day-done.png)): a card with proud Tor, the sets and minutes, "Open the next day", the cycle's note, then everything under "Done". On the last day of the current block, with another block still to do, a filled button names the next one in load order ("Start Made-up block B") and starts it on a tap; nothing changes without the tap. A last day that was all skipped, or saved on the watch with sets left, has the same button with no card.
@@ -329,7 +337,7 @@ The note and the aim are built ([picture](today-health/built/watch.png); [sets w
 
 ![Website on a 32 inch monitor](today-health/website-monitor.png)
 
-- iPad upright: the cell lies flat (drawings left, button right, or the drawings alone in the middle), then My day beside the health cells.
+- iPad upright: the cell lies flat (drawings left, button right, or the drawings alone in the middle), then My day beside the health rows.
 - iPad sideways: three columns.
 - The website has no sleep or heart readings, so it has no Today. It opens on Foods and has Foods, Train and Progress across the top.
 - On a large monitor the page is no wider than 1,240 points and is centred.

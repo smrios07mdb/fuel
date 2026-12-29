@@ -19,7 +19,7 @@ const WHAT = { hrv: 'What heart rate variability is', resting: 'What resting hea
   steps: 'Where your steps come from', burn: 'What burn is', wrist: 'What wrist temperature is', vo2max: 'What VO2 max is' }; // the closed row at the foot
 const reading = id => ({
   left: ['Against your usual', 'What you can do', ...(WHAT[id] ? [WHAT[id]] : [])], right: ['How it has moved', ...(CAUSED.includes(id) ? ['What moved it'] : [])],
-  day: loadDay(TODAY), tap: `.mc[data-id="${id}"]`,
+  day: loadDay(TODAY), tap: `.hread[data-id="${id}"]`,
   answer: async p => {
     await p.answerReading(bodyReading(TODAY, id, loadDay(TODAY)));
     if (CAUSED.includes(id)) await p.answerMoved(bodyMoved(TODAY, id));

@@ -49,7 +49,9 @@ async function tickASet(page) {
 async function everyNumber(page) {
   await foods(page);
   const out = { foods: await page.locator('#ffigs').innerHTML() };
-  out.fits = await page.locator('#ffits').innerHTML();
+  await page.locator('#ffits').click();
+  out.fits = await page.locator('#sheet .card').innerHTML();
+  await page.locator('#sheet').getByRole('button', { name: 'Close' }).click();
   await progressScreen(page, 'week');
   out.week = await page.locator('#app').innerHTML();
   out.copied = await page.evaluate(() => weekText(ui.week));

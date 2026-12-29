@@ -47,12 +47,12 @@ The pictures here were drawn from the app's own views on a Mac, at 211 × 257, w
 
 | Piece | What it is |
 | --- | --- |
-| Cell ring | On Food, in place of the violet block. 146 across, stroke 10: violet for what is left, aqua for eaten kcal, with dots in the screen's colour on it. Inside: kcal left or over (27), then protein left or over (20; lime on black, ink on Light). |
+| Cell ring | On Food, a small gauge 50 across, stroke 8: violet for what is left, aqua for eaten kcal, with dots in the screen's colour on it. Nothing is inside it. Beside it: kcal left or over (24), then protein left or over (20; lime on black, ink on Light), each number on one line with its words. So two meals show above the page dots (`docs/design/dec29-calmer`, screen 7). |
 | Meal molecule | 26 across, on each meal row: protein lime at top left, carbs aqua at right, fat sun below. A bigger circle means more grams. |
 | Protein chain | On Meal logged: a bead for each 10 g of the protein target, lime when eaten, violet when not. |
 | Petri dish | The weight box, 124 across: a lime ring in Black, lime fill in Light, with the crown's bar beside it. |
 | Muscle fibre | In place of the set bars, one block a set: lime with ink stripes when done, solid for the set on screen, dashed to do. 10 high, 8 where the set screen is short of room. Today's workout and Done show one for every set of the workout: a block too narrow for more has one stripe in its middle. |
-| Rest dots | Seven dots round the time, in place of the ring, filled aqua as the rest runs: a circle, or an oval where the "Change" line leaves less height. "Recharging." stands before the next set, and is left out when a long name needs its room. Seven filled dots sit under "Go". |
+| Rest dots | Seven dots round the time, in place of the ring, filled aqua as the rest runs: a circle, or an oval where a next set of two lines or more leaves less height. One line, "Next:" and the set, stands under them. Seven filled dots sit under "Go". |
 | Tor | Asleep beside "No program yet". Tor is on no other screen of the watch app. |
 | App icon | The cell of `docs/look-culture/logo/`. |
 
@@ -176,10 +176,10 @@ Every screen of the watch app follows the reading rules above. The sizes of titl
 | --- | --- |
 | Screen title | 23; 24 on Today; 20 on the other workout screens and beside Tor |
 | Number in a set box or the weight dish | 40 |
-| Numbers in the cell ring | 27 and 20 |
+| Numbers beside the cell ring | 24 and 20; a wide one gets smaller, so that its words stay whole |
 | "Go" | 54 |
 | Wrist-down time | 58 |
-| Rest time in the dots | 37, and 27 in the oval |
+| Rest time in the dots | 32, and 27 in the oval |
 | Number in a done tile | 20 |
 
 ## Sizes and tap sizes
@@ -217,8 +217,8 @@ Exact text. Numbers and names are examples.
 | Meal logged | LOGGED | "Undo" | meal name, "310 kcal, 24 g protein", "330 kcal left today" |
 | Log weight | WEIGHT | "Save" | "LB" (or "KG"), chip "LAST", "181.8 lb on Monday" |
 | Today's workout | TODAY | "Start" | day name, "6 exercises, about 55 min", "+ 3 more" |
-| One exercise | SET 2 OF 3 | "Done" with a tick before it | exercise name, "Last 180 × 8. Aim 185 × 8", "LB", "REPS" |
-| Rest timer | REST | "+15 s", "Skip rest" | "OF 2:00", "Recharging.", "Next: set 3, 185 × 8" |
+| One exercise | SET 2 OF 3 | "Done" with a tick before it | exercise name, "Last 180 × 8", "LB", "REPS"; "Target updates after sync." while the target waits |
+| Rest timer | REST | "+15 s", "Skip rest" | "Next: set 3, 185 × 8" |
 | Finish workout | DONE | "Close" | "TIME", "SETS", "AVG BPM", "KCAL BURNED", "Saved to Apple Health" |
 | Rest over | REST OVER | "Start set" | "Go", "Set 3 of 3", "Incline press, 185 lb × 8" |
 | Exercise list | workout name, "PUSH A" | none; tap a row to jump to it | each row: exercise name, "3/3" |

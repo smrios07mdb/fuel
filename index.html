@@ -43,8 +43,8 @@ const BUILD={version:'',published:''};
   <span class="navend"><button class="btn pri" data-a="navAdd"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add</button><span id="navgear"></span></span>
 </div></nav>
 <div id="rest" role="region" aria-label="Rest timer">
-  <div class="rtop"><b class="rtime" id="rtime"></b><div class="rinfo"><b id="rlabel" role="status"></b><span id="rnext"></span></div></div>
-  <div class="rbtns"><button class="btn" id="rless" data-a="restAdd" data-n="-15">−15 s</button><button class="btn" data-a="restAdd" data-n="15">+15 s</button><button class="btn" data-a="restSkip">Skip rest</button><button class="btn" id="rgo" data-a="restGo">Go to next</button></div>
+  <button class="rtop" id="rgo" data-a="restGo"><b class="rtime" id="rtime"></b><span class="rinfo"><b id="rlabel"></b><span id="rnext"></span></span></button><span class="sr" id="rsaid" role="status"></span><span class="sr" id="rleft"></span>
+  <div class="rbtns"><button class="btn" id="rless" data-a="restAdd" data-n="-15">−15 s</button><button class="btn" data-a="restAdd" data-n="15">+15 s</button><button class="btn" data-a="restSkip">Skip rest</button></div>
 </div>
 <div id="scrim" data-a="close"></div>
 <div id="sheet" role="dialog" aria-modal="true" aria-labelledby="shttl"><div id="shin"></div><div class="sr" role="status" id="shsaid"></div></div>
