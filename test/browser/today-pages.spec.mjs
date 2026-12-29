@@ -314,7 +314,7 @@ test('a number that changed hours ago is right now when the watch just checked i
 });
 
 for (const [what, live, more, says] of [
-  ['from earlier today', liveRecord(TODAY, clock(15, 9, 40), { value: 60, band: 'Go' }), {}, 'It was 60, Go, at 9:40 AM.'],
+  ['from earlier today', liveRecord(TODAY, clock(15, 9, 40), { value: 60, band: 'Steady' }), {}, 'It was 60, Steady, at 9:40 AM.'],
   ['from an earlier day', liveRecord('2030-01-14', clock(14, 21, 20), { value: 60 }), {}, 'Nothing from today yet.'],
   ['missing', null, {}, 'No live number yet.'],
   ['missing with no ATP', null, { ready: undefined, band: undefined, why: 'noSleep', week: atpDays(TODAY, [58, 66, 44, 31, 64, 77, null], 'No ATP today. The six days before are below.') }, 'No live number today.'],

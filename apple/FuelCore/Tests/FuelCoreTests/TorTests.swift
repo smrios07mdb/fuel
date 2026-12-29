@@ -34,7 +34,8 @@ private func widgetTor(
         let part = tor(48, word)
         #expect(part.state == .today(band))
         #expect(part.eyes == eyes)
-        #expect(part.number == "48" && !part.asleep)
+        // The spark is the live number's, and these are morning scores.
+        #expect(part.number == "48" && !part.asleep && !part.spark)
     }
 
     @Test func anOldScoreSleepsAndHasNoBand() {

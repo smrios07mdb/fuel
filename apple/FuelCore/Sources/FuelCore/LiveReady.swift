@@ -43,7 +43,7 @@ public struct LiveReady: Equatable, Sendable {
     public let morning: Double
     /// A whole number from 0 to 10, as Apple's is.
     public let score: Double
-    /// The word of the band `value` is in.
+    /// The word of the range `score` is in, of the live number's own four. It is kept and sent as `band`.
     public let band: String?
     public let activity, vitals, sleep: Part
 
@@ -103,8 +103,7 @@ public struct LiveReady: Equatable, Sendable {
         sleep = Self.sleep(night, naps: day.naps, usual, rules)
         guard activity.known || vitals.known || sleep.known else { return nil }
         score = Self.score(activity: activity.number, vitals: vitals.number, sleep: sleep.number, rules).rounded()
-        let value = score * 10
-        band = settings.ready.bands.first { value >= Double($0.from) }?.word
+        band = settings.liveWord(score)
     }
 
     // MARK: The three parts

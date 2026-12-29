@@ -16,6 +16,25 @@ public struct BodyFace: Equatable, Sendable {
         case rest = "Rest"
     }
 
+    /// The word of each range of the live ATP, as in `scores.json` under `live`. They are the live number's own, on its 0
+    /// to 10: the morning ATP keeps the three bands above.
+    public enum Live: String, Equatable, Sendable, CaseIterable {
+        case charged = "Charged"
+        case steady = "Steady"
+        case low = "Low"
+        case empty = "Empty"
+
+        /// The morning band it shares a colour with. The Load to aim for is the morning's, and under another colour it
+        /// would read as that colour's.
+        public var band: Band {
+            switch self {
+            case .charged, .steady: .go
+            case .low: .easeOff
+            case .empty: .rest
+            }
+        }
+    }
+
     public struct Dial: Equatable, Sendable {
         /// Two dashes when there is no score.
         public let text: String
@@ -53,8 +72,13 @@ public struct BodyFace: Equatable, Sendable {
     public let sleep, ready, load, resting: Dial
     /// True when `resting` is Apple's value for the day.
     public let restingDaily: Bool
-    /// Only for today's Ready. In a face made with a live number, `ready` is that number, and this is its band.
+    /// Only for today's Ready: the band whose colour Tor has. In a face made with a live number, `ready` is that number,
+    /// and this is the band its range shares a colour with.
     public let band: Band?
+    /// The range of the live number. Nil with none, when `band` is the morning's own.
+    public let live: Live?
+    /// The word beside the number: the live range's, else the morning band's.
+    public let word: String?
     /// "7-day HRV up", which VoiceOver says after today's Ready. Nil with too few nights to say.
     public let trend: String?
     /// Today's Load to aim for, on the scale of `load.part`. Nil with no range, or no Ready of today.
@@ -92,11 +116,15 @@ public struct BodyFace: Equatable, Sendable {
         resting = body?.resting.map { Dial(text: whole($0.value), part: 0, old: $0.day < today) } ?? .unknown
         restingDaily = body?.resting?.daily == true
 
+        let range = live?.band.flatMap(Live.init)
         let word = live?.band ?? now?.band
-        band = word.flatMap(Band.init)
+        let morning = now?.band.flatMap(Band.init)
+        (self.live, self.word) = (range, word)
+        // A word this version does not know has no colour, of either score.
+        band = live == nil ? morning : range?.band
         morningSays = live?.words
-        // The Load range is the morning's: under another band's word it would read as that band's.
-        let moved = word != now?.band
+        // The Load range is the morning's: under another band's colour it would read as that band's.
+        let moved = live != nil && band != morning
         // With no low end the range starts at nothing, as the words "under 8" do.
         loadAim = now?.to.flatMap { to in
             guard top > 0 else { return nil }
@@ -173,9 +201,9 @@ public struct BodyFace: Equatable, Sendable {
 
     /// The one line beside the time. It has no colour. The face draws it, so it cannot be dimmed: an old number is two
     /// dashes there, or it would be read as today's.
-    public var line: String { line(band?.rawValue) }
-    /// For a face with less room: ATP and its band alone, as the word says that the band changed.
-    public var bandLine: String { band.map { "\(BodyScores.name) \(ready.text), \($0.rawValue)" } ?? line }
+    public var line: String { line(word) }
+    /// For a face with less room: ATP and its word alone, as the word says that the range changed.
+    public var bandLine: String { word.map { "\(BodyScores.name) \(ready.text), \($0)" } ?? line }
     /// For the least room.
     public var shortLine: String { line(nil) }
 
@@ -198,8 +226,8 @@ public struct BodyFace: Equatable, Sendable {
 
     /// Read out in place of the drawing.
     public var wideWords: String {
-        // With a band, the title is the band's word, which the score's words already have.
-        let words = [readyWords, band == nil ? block.title : nil, block.line]
+        // With a word, the title is that word, which the score's words already have.
+        let words = [readyWords, word == nil ? block.title : nil, block.line]
         let under = under.isEmpty ? [] : [sleepWords, loadWords]
         return (words.compactMap { $0 } + under)
             .map { $0.hasSuffix(".") ? String($0.dropLast()) : $0 }
@@ -209,7 +237,7 @@ public struct BodyFace: Equatable, Sendable {
     /// "ATP, 72 of 100, Go", then the trend.
     public var readyWords: String {
         let number = ready == .unknown ? "no number yet" : "\(ready.text) of 100"
-        return [BodyScores.name, number, band?.rawValue, ready.old ? "from an earlier day" : nil, trend]
+        return [BodyScores.name, number, word, ready.old ? "from an earlier day" : nil, trend]
             .compactMap { $0 }.joined(separator: ", ")
     }
     public var loadWords: String { Self.words("Load", load) }

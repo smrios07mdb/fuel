@@ -2,7 +2,8 @@ import FuelCore
 import SwiftUI
 import WidgetKit
 
-/// Tor as the ATP score: in the band colour, with its eyes and the number, and no word. `tor` in
+/// Tor as the ATP score: in the band colour, with its eyes and the number, and no word. The live ATP has four ranges and
+/// three colours: its top one has a spark by the eyes. `tor` in
 /// `docs/tor-everywhere/source/gen.py`. It is the ATP face parts and the Body screen on the watch, and the iPhone
 /// widgets show the same drawing. A face that tints its parts, the lock screen and a tinted Home Screen keep only how
 /// solid a colour is, so there the body takes the tint and the rest is white.
@@ -47,6 +48,7 @@ struct TorPart: View {
                 context.scaleBy(x: unit, y: unit)
                 if full, !inked { colouredBody(context) }
                 eyes(context)
+                if tor.spark { spark(context) }
                 words(context)
             }
         }
@@ -128,6 +130,14 @@ struct TorPart: View {
                 context.stroke(path, with: .color(ink), style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
             }
         }
+    }
+
+    /// The live ATP in its top range: four points in the eyes' colour, where a sleeping Tor has its z.
+    private func spark(_ context: GraphicsContext) {
+        var path = Path()
+        path.addLines(Tor.sparkCorners().map { CGPoint(x: $0.x, y: $0.y) })
+        path.closeSubpath()
+        context.fill(path, with: .color(ink))
     }
 
     private func words(_ context: GraphicsContext) {

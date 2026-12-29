@@ -51,6 +51,13 @@
     "share": 0.35,
     "loweringFrom": 0.2,
     "raisingFrom": 0.1,
+    "rangesNote": "The live number's own ranges, on its 0 to 10. The morning ATP keeps its bands under ready.",
+    "ranges": [
+      { "word": "Charged", "from": 8 },
+      { "word": "Steady", "from": 5 },
+      { "word": "Low", "from": 2 },
+      { "word": "Empty", "from": 0 }
+    ],
     "usual": { "days": 49, "leastNights": 7, "leastHoursAsleep": 4 },
     "recent": { "days": 7, "leastDays": 3, "keep": 0.7 },
     "activity": {

@@ -24,12 +24,15 @@ public struct Tor: Equatable, Sendable {
     public let state: State
     /// The score, or two dashes.
     public let number: String
+    /// A small spark by the eyes: the live ATP is in its top range. Only the watch has a live number.
+    public let spark: Bool
     /// Arms up and happy eyes, while Load is inside today's aim. The watch's Tor never flexes.
     public let flexed: Bool
 
     public init(_ face: BodyFace) {
         state = face.ready == .unknown ? .noScore : face.ready.old ? .old : .today(face.band)
         number = face.ready.text
+        spark = state == .today(.go) && face.live == .charged
         flexed = false
     }
 
@@ -37,6 +40,7 @@ public struct Tor: Equatable, Sendable {
     public init(_ face: WidgetFace, arms: Bool) {
         state = face.ready == .unknown ? .noScore : face.ready.old ? .old : .today(face.band)
         number = face.ready.text
+        spark = false
         flexed = arms && face.mood == .proud
     }
 
@@ -51,6 +55,18 @@ public struct Tor: Equatable, Sendable {
 
     /// An old score or none: a dim body, and a small z by the eyes.
     public var asleep: Bool { state == .old || state == .noScore }
+
+    /// The middle of the spark, in the box: up and right of the eyes, where a sleeping Tor has its z. It stays inside the
+    /// body, clear of the line round it, so that it shows on a black face too.
+    public static let sparkAt = Point(x: 41.5, y: 12)
+    /// Its corners: four points, clockwise from the top one.
+    public static func sparkCorners(reach: Double = 3.6, waist: Double = 1) -> [Point] {
+        (0..<8).map { i in
+            let turn = Double.pi / 4 * Double(i)
+            let radius = i % 2 == 0 ? reach : waist
+            return Point(x: sparkAt.x + radius * sin(turn), y: sparkAt.y - radius * cos(turn))
+        }
+    }
 
     /// Smaller for 100.
     public var numberSize: Double { number.count > 2 ? 22 * 0.8 : 22 }

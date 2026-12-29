@@ -337,7 +337,8 @@ private func number(_ reply: BodyScreen.Reply, _ id: String) -> BodyScreen.Numbe
         try Data(#"{"format":"mtor-atp","version":1,"off":false,"records":[\#(record(9, 70)),\#(record(11, 50))]}"#.utf8)
             .write(to: folder.appending(path: ReadyLog.file))
         let live = try read(0).live!
-        #expect(live.value == 50 && live.at == Int64(ms(0, 11)) && live.day == key(0) && live.band == "Ease off")
+        // The watch sent "Ease off", the morning's word, as its app did before the live number had ranges of its own.
+        #expect(live.value == 50 && live.at == Int64(ms(0, 11)) && live.day == key(0) && live.band == "Steady")
         #expect(live.activity == "Lowering" && live.vitals == "Neutral" && live.sleep == nil)
         // A record from an older watch app has no time of a check.
         #expect(live.checked == nil)

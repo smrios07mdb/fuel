@@ -107,19 +107,19 @@ private func pottering(to hour: Double, bpm: Double = 66) -> [BodyDays.Beat] {
 }
 
 @Suite struct LiveReadyDays {
-    /// The table in the pull request: the number at 7 AM, 1 PM and 9 PM, its band, and the marks at 9 PM.
+    /// The table in the pull request: the number at 7 AM, 1 PM and 9 PM, the word of its range, and the marks at 9 PM.
     @Test(arguments: [
-        ("usual day", [7.0, 7, 6], "Go", "0 0 0"),
-        ("day of rest", [7, 7, 7], "Go", "+ 0 0"),
-        ("hard lift", [7, 7, 5], "Ease off", "- 0 0"),
-        ("nap", [7, 7, 6], "Go", "0 0 +"),
-        ("short night", [3, 3, 2], "Rest", "0 0 -"),
-        ("short night and a nap", [3, 3, 4], "Ease off", "0 0 -"),
-        ("very hard day, good vitals", [8, 6, 3], "Rest", "- + 0"),
-        ("three hours of sleep, good vitals", [3, 3, 3], "Rest", "0 + -"),
-        ("bad vitals", [2, 2, 2], "Rest", "0 - 0"),
-        ("short night and a hard lift", [3, 3, 2], "Rest", "- 0 -"),
-        ("great day", [9, 9, 9], "Go", "0 + +"),
+        ("usual day", [7.0, 7, 6], "Steady", "0 0 0"),
+        ("day of rest", [7, 7, 7], "Steady", "+ 0 0"),
+        ("hard lift", [7, 7, 5], "Steady", "- 0 0"),
+        ("nap", [7, 7, 6], "Steady", "0 0 +"),
+        ("short night", [3, 3, 2], "Low", "0 0 -"),
+        ("short night and a nap", [3, 3, 4], "Low", "0 0 -"),
+        ("very hard day, good vitals", [8, 6, 3], "Low", "- + 0"),
+        ("three hours of sleep, good vitals", [3, 3, 3], "Low", "0 + -"),
+        ("bad vitals", [2, 2, 2], "Low", "0 - 0"),
+        ("short night and a hard lift", [3, 3, 2], "Low", "- 0 -"),
+        ("great day", [9, 9, 9], "Charged", "0 + +"),
     ])
     func aMadeUpDay(name: String, values: [Double], band: String, marks: String) {
         var body = morning()
@@ -231,7 +231,7 @@ private func pottering(to hour: Double, bpm: Double = 66) -> [BodyDays.Beat] {
         }
         body.sleep?.value = 10
         let low = live(body, day(beats(to: 21, bpm: 100, busy: [(9, 12, 170)]), active: 3000))!
-        #expect(low.value == 0 && low.band == "Rest")
+        #expect(low.value == 0 && low.band == "Empty")
         #expect([low.activity, low.vitals, low.sleep].allSatisfy { $0.number == -1 && $0.mark == .lowering })
         body = morning { ($0.recentLoad, $0.recentActive, $0.night) = (1, 50, night(hrv: 9, resting: -9)) }
         body.sleep?.value = 100
@@ -581,7 +581,7 @@ private func pottering(to hour: Double, bpm: Double = 66) -> [BodyDays.Beat] {
             let now = live(morning(), day(beats(to: 21, busy: [(17, 18.25, 135)])))
             let faces = BodyFace.timeline(folder: folder, live: now, now: at(21), timeZone: utc)
             #expect(faces.map(\.date) == [at(21), at(24)])
-            #expect(faces[0].ready.text == "\(Int(now!.value))" && !faces[0].ready.old && faces[0].band?.rawValue == now?.band)
+            #expect(faces[0].ready.text == "\(Int(now!.value))" && !faces[0].ready.old && faces[0].word == now?.band)
             #expect(now!.value != 72)
             #expect(faces[1].ready.text == "72" && faces[1].ready.old && faces[1].band == nil)
             #expect(faces[1].line == "ATP -- · LOAD --")
@@ -712,19 +712,19 @@ private func pottering(to hour: Double, bpm: Double = 66) -> [BodyDays.Beat] {
 
 @Suite struct LiveFaceTests {
     @Test func theFaceShowsTheLiveNumberAndItsBand() {
-        let now = live(morning(), day(beats(to: 21, busy: [(16, 18.25, 140)])))!
-        #expect(now.band == "Ease off")
+        let now = live(morning(), day(beats(to: 21, busy: [(16, 18.25, 140)]), active: 1100))!
+        #expect(now.score == 4 && now.band == "Low")
         let (number, face) = (Int(now.value), BodyFace(morning(), live: now, at: at(21), timeZone: utc))
         #expect(face.ready.text == "\(number)" && face.ready.part == now.value / 100 && face.band == .easeOff)
         #expect(Tor(face).number == "\(number)" && Tor(face).eyes == .half)
-        // The Load to aim for is the day's, and under another band's word it says it is from the morning.
-        #expect(face.block == .init(title: "Ease off", line: "Morning aim 11.5 to 14.5"))
+        // The Load to aim for is the day's, and under another band's colour it says it is from the morning.
+        #expect(face.block == .init(title: "Low", line: "Morning aim 11.5 to 14.5"))
         let same = BodyFace(morning(), live: live(morning(), nil), at: at(21), timeZone: utc)
-        #expect(same.block == .init(title: "Go", line: "Aim for Load 11.5 to 14.5"))
-        #expect(face.bandLine == "ATP \(number), Ease off")
+        #expect(same.block == .init(title: "Steady", line: "Aim for Load 11.5 to 14.5"))
+        #expect(face.bandLine == "ATP \(number), Low")
         #expect(BodyFace(nil, at: at(21), timeZone: utc).bandLine == "ATP -- · LOAD --")
-        #expect(face.line == "ATP \(number), Ease off · LOAD --" && face.shortLine == "ATP \(number) · LOAD --")
-        #expect(face.readyWords == "ATP, \(number) of 100, Ease off")
+        #expect(face.line == "ATP \(number), Low · LOAD --" && face.shortLine == "ATP \(number) · LOAD --")
+        #expect(face.readyWords == "ATP, \(number) of 100, Low")
     }
 
     // The Body screen and the block: what Tor and the words say (`docs/body.md`, "Watch").
@@ -746,19 +746,20 @@ private func pottering(to hour: Double, bpm: Double = 66) -> [BodyDays.Beat] {
     @Test func liveAndMorningInTheSameBand() {
         let now = live(morning(), day([], active: 500))
         let face = face(morning(), now)
-        #expect(face.ready.text == "60" && face.band == .go && face.block.title == "Go")
+        #expect(face.ready.text == "60" && face.band == .go && face.live == .steady && face.block.title == "Steady")
         #expect(face.morningSays == "This morning 72")
         #expect(face.aim == .init("Aim", "11.5 to 14.5") && face.block.line == "Aim for Load 11.5 to 14.5")
         // The Body screen has no block for a band: Tor says it.
         #expect(face.screenBlock == nil)
-        #expect(Tor(face).state == .today(.go) && Tor(face).number == "60" && !Tor(face).flexed)
+        #expect(Tor(face).state == .today(.go) && Tor(face).number == "60" && !Tor(face).flexed && !Tor(face).spark)
     }
 
     @Test func liveAndMorningInDifferentBands() {
         let body = worn()
         let now = live(body, day(beats(to: 21, bpm: 100, busy: [(9, 12, 170)]), active: 3000))
         let face = face(body, now)
-        #expect(face.band == .rest && face.block.title == "Rest" && Tor(face).state == .today(.rest))
+        #expect(face.band == .rest && face.live == .empty && face.block.title == "Empty")
+        #expect(Tor(face).state == .today(.rest))
         #expect(face.morningSays == "This morning 72")
         #expect(face.aim == .init("Morning aim", "11.5 to 14.5") && face.block.line == "Morning aim 11.5 to 14.5")
         #expect(face.screenBlock == nil)
@@ -767,9 +768,73 @@ private func pottering(to hour: Double, bpm: Double = 66) -> [BodyDays.Beat] {
         #expect(self.face(under, now).aim == .init("Morning aim", "under 14.5"))
     }
 
+    /// One made-up morning for each number, by last night's Sleep (usual 80) and heart rate variability, in spreads from
+    /// usual. They show that the weights leave no whole number from 0 to 10 out of reach, and which range each is in.
+    @Test(arguments: [
+        (0, 60.0, -3.0, "Empty"), (1, 60, -2, "Empty"), (2, 60, 0, "Low"), (3, 64, 0, "Low"), (4, 68, 0, "Low"),
+        (5, 72, 0, "Steady"), (6, 76, 0, "Steady"), (7, 80, 0, "Steady"), (8, 95, 0, "Charged"), (9, 95, 3, "Charged"),
+    ])
+    func everyNumberCanBeReached(score: Int, sleep: Double, hrv: Double, word: String) {
+        var body = morning { $0.night = night(hrv: hrv) }
+        body.sleep?.value = sleep
+        let now = live(body, nil, at: 7)
+        #expect(now?.score == Double(score) && now?.band == word, "\(score)")
+        #expect(settings.liveWord(Double(score)) == word)
+    }
+
+    /// 10 takes all three parts at their best: a great night after a week well under his usual.
+    @Test func tenTakesAGreatNightAfterAnEasyWeek() {
+        var body = morning { ($0.recentLoad, $0.recentActive, $0.night) = (1, 50, night(hrv: 3)) }
+        body.sleep?.value = 95
+        let now = live(body, nil, at: 7)
+        #expect(now?.score == 10 && now?.band == "Charged")
+        // A usual day takes 0.16 off and it still shows as 10. A hard one takes it out of reach.
+        #expect(live(body, day(pottering(to: 21), active: 500))?.score == 10)
+        #expect(live(body, day(beats(to: 21, busy: [(9, 12, 170)]), active: 3000))!.score < 10)
+    }
+
+    @Test func theFourRangesAreApplesCutOffsOnTheLiveNumbersOwnScale() {
+        #expect(settings.live.ranges.map(\.from) == [8, 5, 2, 0])
+        #expect(settings.live.ranges.map(\.word) == BodyFace.Live.allCases.map(\.rawValue))
+        #expect((0...10).map { settings.liveWord(Double($0)) } == [
+            "Empty", "Empty", "Low", "Low", "Low", "Steady", "Steady", "Steady", "Charged", "Charged", "Charged",
+        ])
+        // The morning ATP keeps its own three.
+        #expect(settings.ready.bands.map(\.from) == [57, 37, 0])
+    }
+
+    /// Each range has a look: three colours, and a spark in the top one.
+    @Test(arguments: [
+        (95.0, 3.0, BodyFace.Live.charged, BodyFace.Band.go, Tor.Eyes.open, true, "Aim"),
+        (80, 0, .steady, .go, .open, false, "Aim"), (64, 0, .low, .easeOff, .half, false, "Morning aim"),
+        (60, -3, .empty, .rest, .shut, false, "Morning aim"),
+    ])
+    func eachRangeHasItsLook(
+        sleep: Double, hrv: Double, range: BodyFace.Live, band: BodyFace.Band, eyes: Tor.Eyes, spark: Bool, aim: String
+    ) {
+        var body = morning { $0.night = night(hrv: hrv) }
+        body.sleep?.value = sleep
+        let face = face(body, live(body, nil, at: 7), at: 7)
+        let tor = Tor(face)
+        #expect(face.live == range && face.band == band && face.word == range.rawValue)
+        #expect(tor.state == .today(band) && tor.eyes == eyes && tor.spark == spark && !tor.flexed)
+        // The morning said Go. The aim is its own until Tor has another colour.
+        #expect(face.aim?.lead == aim && face.morningSays == "This morning 72")
+        #expect(face.bandLine == "ATP \(face.ready.text), \(range.rawValue)")
+    }
+
+    /// A morning in Ease off and a live number in Steady: the colours differ, so the aim says whose it is.
+    @Test func aLowMorningAndABetterDay() {
+        var body = morning(48)
+        body.ready?.band = "Ease off"
+        let face = face(body, live(body, nil, at: 7), at: 7)
+        #expect(face.ready.text == "70" && face.live == .steady && face.band == .go)
+        #expect(face.aim?.lead == "Morning aim" && face.morningSays == "This morning 48")
+    }
+
     @Test func withNoLiveNumberBothShowTheMorningATP() {
         let face = face(morning(), nil)
-        #expect(face.ready.text == "72" && face.band == .go && face.block.title == "Go")
+        #expect(face.ready.text == "72" && face.band == .go && face.live == nil && face.block.title == "Go")
         #expect(face.morningSays == nil && face.aim == .init("Aim", "11.5 to 14.5") && face.screenBlock == nil)
         #expect(Tor(face).state == .today(.go) && Tor(face).number == "72")
     }

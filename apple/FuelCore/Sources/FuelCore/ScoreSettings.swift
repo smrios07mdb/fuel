@@ -153,7 +153,16 @@ public struct ScoreSettings: Codable, Equatable, Sendable {
             public var hourReach: Int
         }
 
+        /// One of the four ranges of the live number. They are its own: the morning ATP keeps `Ready.bands`.
+        public struct Range: Codable, Equatable, Sendable {
+            public var word: String
+            /// On the number's own 0 to 10.
+            public var from: Int
+        }
+
         public var base, raise: Double
+        /// Highest first.
+        public var ranges: [Range]
         public var penalties: Penalties
         public var share: Double
         /// A part this far under 0 is marked as lowering the score, and one this far over 0 as raising it. Between the two
@@ -165,6 +174,12 @@ public struct ScoreSettings: Codable, Equatable, Sendable {
         public var vitals: Vitals
         public var sleep: Sleep
         public var atRest: AtRest
+    }
+
+    /// The word of the range a live number is in, by its 0 to 10. Every app works it out from the number, so that an older
+    /// watch app's own word for it never shows on a newer iPhone.
+    public func liveWord(_ score: Double) -> String? {
+        live.ranges.first { score.rounded() >= Double($0.from) }?.word
     }
 
     /// When a night's wrist temperature or breathing rate is worth a warning of its own, against the mean of the 30 days
