@@ -527,16 +527,21 @@ function daysAWeek(b,c){
   return len?Math.max(1,Math.round(n*7/len)):n;
 }
 /* the workouts begun in the week from `start` and their ticked sets, by the day each began.
-   planned is the days in the plan of the week's last workout: with none yet this week, of the workout up next. With
-   volume.cycleDays, a cycle is not a week, and planned is one week's share of those days */
+   planned is the days a week the food counts. For this week that is the number the food holds, when it follows the
+   training days: a block or program loaded in the middle of the week waits for Monday. Else it is the plan of the week's
+   first workout, with none of the last one before it, and this week of the workout up next. A finished block plans
+   nothing for a week not begun. With volume.cycleDays, a cycle is not a week, and planned is one week's share of those
+   days */
 function weekTraining(start){
   const end=addDays(start,6),runs=trRuns(),sets={};
   const began=runs.filter(w=>w.date>=start&&w.date<=end);
   for(const w of began)sets[w.date]=(sets[w.date]||0)+w.sets.length;
-  const cur=blocks()[S.training&&S.training.current],last=runs.filter(w=>w.date<=end&&daysAWeek(w.b,w.c)).sort((a,z)=>a.date.localeCompare(z.date)||a.c-z.c).pop();
-  const next=!began.length&&start===monday(today());
+  const known=runs.filter(w=>w.date<=end&&daysAWeek(w.b,w.c)).sort((a,z)=>a.date.localeCompare(z.date)||a.c-z.c);
+  const cur=blocks()[S.training&&S.training.current],of=known.find(w=>w.date>=start)||known[known.length-1];
+  const now=start===monday(today()),next=!began.length&&now,held=now&&S.targets.trainFrom&&S.targets.trainPlan;
+  const nothingLeft=next&&(!cur||trOver(cur));
   return {sets,workouts:began.length,total:began.reduce((n,w)=>n+w.sets.length,0),
-    planned:next?(cur&&!trOver(cur)?daysAWeek(cur,trStart(cur).c):null):last?daysAWeek(last.b,last.c):null};
+    planned:nothingLeft?null:held&&held.week===start&&held.days?held.days:next?daysAWeek(cur,trStart(cur).c):of?daysAWeek(of.b,of.c):null};
 }
 function weekStats(start){
   const td=tdee(),f=td.calibrated?td.factor:1,all=[];for(let i=0;i<7;i++)all.push(addDays(start,i));
