@@ -22,7 +22,7 @@ OLD = C.OLD
 _n = [0]
 def key():
     _n[0] += 1; return 'c%d' % _n[0]
-def paint(ground, old): return dict(GROUND[ground], **(OLD.get(ground, {}) if old else {}))
+def paint(ground, old): return dict(GROUND[ground], one=ground == 'tint', **(OLD.get(ground, {}) if old else {}))
 def solid(d, p, rects, tf=''):
     """One solid shape: what is not lit, then the lit parts, then the ink line round it. rects: (x, y, w, h, colour)."""
     k = key(); path = '<path d="%s"%s' % (d, ' transform="%s"' % tf if tf else '')
@@ -133,7 +133,9 @@ def c_sleep(v, ground='violet', old=False, small=False):
     return asleep(NERVE, v, ground, old, 3, 50, ((21, 32), 25, 43, 17), (24.5, 14.6, -8))
 FIBRE = 'M28 2C31 2 33.500 4 36 7C43.500 15 48.500 22 48.500 29.500C48.500 37 43.500 44.500 36 51.500C33.500 54 31 55.500 28 55.500C25 55.500 22.500 54 20 51.500C12.500 44.500 7.500 37 7.500 29.500C7.500 22 12.500 15 20 7C22.500 4 25 2 28 2Z'
 def c_stripes(p):
-    """The stripes of a muscle cell: whole at its two ends, short at the wall beside the face and the number."""
+    """The stripes of a muscle cell: whole at its two ends, short at the wall beside the face and the number.
+    None in one colour: there the gap at the top of the aim would read as one more of them."""
+    if p['one']: return ''
     k = key(); d = ''.join('M0 %sH%sM%s %sH56' % (y, 28 - g, 28 + g, y) for y in range(7, 54, 5) for g in ((16.5 if 13 < y < 46 else 0),))
     return '<defs><clipPath id="%s"><path d="%s"/></clipPath></defs><path d="%s" clip-path="url(#%s)" fill="none" stroke="%s" stroke-width="1.300"/>' % (k, FIBRE, d, k, p['ink'])
 def c_load(v, ground='violet', aim=AIM, old=False, small=False):
@@ -199,12 +201,13 @@ def face(f, ld=12.6):
     assert ring in page
     return page.replace(ring, loadp(f, ld, 52, 'black')).replace('11.3', '%.1f' % ld)
 def large(f):
-    """The large widget, with this family's Sleep and Load."""
-    keep = C.sleep, C.loadp
+    """The large widget, with this family's Sleep and Load. In A Tor does not flex: the Tor with the dumbbells says it."""
+    keep = C.sleep, C.loadp, T.WS['done']
+    if f == 'A': T.WS['done'] = T.WS['done'][:4] + (False,)
     C.sleep = lambda v, px, ground='violet', old=False: sleep(f, v, px, ground, old)
     C.loadp = lambda look, v, px, ground='violet', aim=AIM, old=False: loadp(f, v, px, ground, aim, old)
     try: return C.large('x')
-    finally: C.sleep, C.loadp = keep
+    finally: C.sleep, C.loadp, T.WS['done'] = keep
 circ = H.circ
 lockrow = lambda f, ld=12.6: H.photo(H.CLOCK + circ(tor('72', 'go', 66, 'tint')) + circ(loadp(f, ld, 60, 'tint')))
 dark = lambda items: (T.dark('<div style="display:flex;gap:10px">%s</div>' % ''.join(circ(x) for x, _ in items))

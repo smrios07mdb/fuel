@@ -12,11 +12,13 @@ Today Sleep is a pink mitochondrion, ATP is Tor, and Load is a heart (`docs/toda
 
 | Family | Sleep | ATP | Load |
 | --- | --- | --- | --- |
-| A. One Tor, three poses | Tor in a nightcap | Tor, as he is | Tor curling two dumbbells |
+| A. One Tor, three poses | Tor in a nightcap | Tor, who no longer flexes | Tor curling two dumbbells |
 | B. Three siblings | a bean lying down, in a nightcap | Tor, as he is | a broad cell pressing a barbell |
 | C. Real cells | a nerve cell, in a nightcap | Tor, as he is | a striped muscle cell with a face |
 
-Tor does not change in any of them. A piece of one family can go with a piece of another, such as B's Sleep with C's Load.
+In B and C Tor does not change. In A he changes in one way: he no longer flexes with happy eyes when Load is inside the aim, on Today and in the widgets. The Tor with the dumbbells says it, with the same arms and the same eyes. Two Tors flexing side by side would say one thing twice.
+
+A piece of one family can go with a piece of another, such as B's Sleep with C's Load.
 
 Each family on the watch and on the iPhone:
 
@@ -51,7 +53,7 @@ These are Sergio's choices of Dec 25, 2026, and the rules of today's bean and he
 Tor shuts his eyes too: with an old score, with none, and when the live ATP is Empty. Three rules keep the two apart.
 
 1. **Only Sleep wears the nightcap.** It wears it in every state. The cap stands out of the shape, so it shows in one colour too.
-2. **Only Tor has the z, the dashed line and coral.** Sleep never has a z. Sleep with no number is the unlit shape with a solid line.
+2. **Only Tor has the z, the dashed line and coral.** Sleep never has a z. Sleep with no number is the unlit shape. Its line is solid where there is one, in Light and on violet. On Black and in one colour there is no line, and the nightcap tells the two apart.
 3. **Their numbers differ.** Sleep's is white with an ink outline. Tor's is plain ink, or dim.
 
 In B and C the outline differs as well. In A it does not: Sleep is Tor's own shape, so there the cap does the work alone.
@@ -67,26 +69,27 @@ Measured on the sheets. The round watch face part is 52 wide, the smallest place
 | Load's number at 52 wide | 13.5 px | 16 px | 14.5 px |
 | Sleep's number at 52 wide | 17.5 px | 18.5 px | 16 px |
 | Told apart in one colour | Sleep and Load have Tor's outline | three outlines | three outlines |
-| What is hard to read | the aim marks sit behind the dumbbells | nothing found | the nerve cell reads as a star, the muscle cell as a lemon |
+| What is hard to read | the aim marks sit behind the dumbbells | nothing found | the nerve cell reads as a star, the muscle cell as a lemon; in one colour it has no stripes |
 
 Today's heart has 16.5 px and the bean 17.5 px at that size.
 
 Dropped, because it could not be read:
 
 - **The sweat drop under 44 wide.** The tight eyes and the red still say "over".
+- **The muscle cell's stripes in one colour.** The gap at the top of the aim read as one more stripe among them.
 - **A number inside at 30 wide.** None can be read, today's included. A place that small keeps the number beside the drawing, as the week view does for Tor.
 
 Left out from the start, so that each thing has one sign: a z for Sleep, which is Tor's, and a headband for Load, which would cross the aim marks and the red.
 
 ## Recommendation: B, three siblings
 
-B is the only family where each of the three has its own outline, so they are told apart on the Lock Screen and at 52 wide. It also has the largest Load number of the three, and a sleeping bean can never pass for a sleeping Tor.
+B gives each of the three its own outline, which A lacks, so they are told apart on the Lock Screen and at 52 wide. It has the largest Load number of the three, and its bean and barbell read at once, where C's nerve cell reads as a star and its muscle cell as a lemon.
 
-A is the most "one character". But its Load number is 13.5 px on the face part, under the 14 the watch asks of words. It also takes over Tor's flex, which today means "Load is inside the aim". C is the most true to biology and the least clear at a glance.
+A is the most "one character". But its Load number is 13.5 px on the face part, under the 14 the watch asks of words. It also takes Tor's flex away from the middle Tor. C is the most true to biology and the least clear at a glance.
 
 ## Build tasks, for the family picked
 
-Written for B. For A or C only the shapes differ. Each is one pull request.
+Written for B. For C only the shapes differ. A has one task more, the last. Each is one pull request.
 
 1. **Rules first.** Change "Sleep is a mitochondrion" and "Load is a heart" in `docs/today-health.md`, the hero block in `docs/look.md`, and the lines that name the bean and the heart in `docs/body.md` and `docs/widgets.md`. Add the three rules above.
 2. **Shapes in FuelCore.** Sleep in `Face/Mito.swift`, Load in `Face/LoadFace.swift`: the outline, the eyes for each state, the cap, the barbell, and the size under which the sweat drop goes. Tests for every state.
@@ -94,8 +97,9 @@ Written for B. For A or C only the shapes differ. Each is one pull request.
 4. **iPhone widgets.** The large widget and the Lock Screen circle for Load (`apple/PhoneWidget/Views.swift`).
 5. **The page.** Sleep and Load on Today in `page/today.js`. The test in `test/today.test.mjs` that holds the page to the drawing script then reads `three-cells/source/gen.py`.
 6. **Pictures of the built screens**, drawn from the app's own code, beside these sheets. Then one look on the watch itself.
+7. **Only for A: Tor stops flexing.** Take the arms and the happy eyes out of Tor on Today and in the iPhone widgets (`flexed` in `Face/Tor.swift`, and Tor on Today in `page/today.js`), and out of "Tor is the ATP score" in `docs/today-health.md`.
 
-Not changed by any task: Tor, the scores, the aim rule, what VoiceOver says, and the small Sleep and Load icons beside a reading's name.
+Not changed by any task: Tor in B and C, the scores, the aim rule, what VoiceOver says, and the small Sleep and Load icons beside a reading's name.
 
 ## Drawing the sheets again
 
