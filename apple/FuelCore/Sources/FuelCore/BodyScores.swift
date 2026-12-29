@@ -66,7 +66,7 @@ public enum BodyScores {
         /// Readings far from usual. They are not in Ready.
         public var warnings: [Warning]?
 
-        init(k: String) { self.k = k }
+        package init(k: String) { self.k = k }
     }
 
     /// What every Load is added up from, by the minute since 1970. `BodyLoad` draws a day from it and `BodyWorkout` one
@@ -663,7 +663,7 @@ public enum BodyScores {
 
     /// The Load of the last day, between heart rates worked out before. The watch gives that day alone. The days before
     /// it tell only how effort scores compare with heart rate.
-    static func load(
+    package static func load(
         ofLast days: [BodyDays.Day], _ dates: [Date], _ log: TrainingLog = TrainingLog(), resting: Double, top: Double,
         _ all: ScoreSettings
     ) -> Double? {
