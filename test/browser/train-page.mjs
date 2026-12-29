@@ -36,8 +36,8 @@ export async function cycle(page, which) {
 }
 export const goDay = (page, name) => fromDay(page, new RegExp('^' + literal(name)));
 
-// What ticks set n: its own round check, or the button under the fields of the set to do now. Focus mode has
-// the checks only. The button says no rest where a superset partner comes next.
+// What ticks set n: its own round check, or the button under the fields of the set to do now, on the card and in focus
+// mode. The button says no rest where a superset partner comes next.
 export const tick = (page, name, n) => page.getByRole('button', { name: new RegExp(`^(Done(, start rest)?, ${literal(name)} set ${n}|${literal(name)} set ${n} done)$`) });
 // the same for warm-up set n
 export const warmTick = (page, name, n) => tick(page, `${name} warm-up`, n);
@@ -65,7 +65,7 @@ export async function reps(page, name, n) {
 // the set lines of the open exercise, the one with the fields too
 export const setRows = (page, name) => card(page, name).locator('.trline:not(.trwu .trline), .trnow:not(.trwu .trnow)');
 export const warmRows = (page, name) => card(page, name).locator('.trwu > .trline, .trwu > .trnow');
-// One of the two boxes of warm-up set n, the same on the card and in focus mode. On the card a tap on its line brings them.
+// One of the two boxes of warm-up set n, the same on the card and in focus mode. A tap on its line brings them.
 export async function warmBox(page, name, n, field = 'Weight in lb') {
   const box = page.getByLabel(`${field}, ${name} warm-up set ${n}`, { exact: true });
   await page.locator('#app .ex').first().waitFor();

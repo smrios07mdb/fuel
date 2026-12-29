@@ -247,6 +247,7 @@ The plus sheet: search, then four rows. Food, Paste a meal, Copy last day, Weigh
 - The set to do now is the first warm-up set left, until a set of the exercise is ticked. Then it is the first set not ticked.
 - "Done" or a tick on an empty set saves the weight and reps it shows.
 - The three dots on the exercise open a sheet: the note, then Swap, Skip, Add a set, Remove a set, Warm-up sets, Rest time, Move up or down, How to do it.
+- Focus mode (the dots beside the day, "Focus") is this same open exercise, one at a time, with the screen to itself ([how it looks](design/dec29-calmer/built/04-focus.png)). Under "Last time" it adds the target, without the part that applies only once every set reaches the top. "Weight" and "Reps" stand once above the two fields. "Previous" and "Next" are at the foot; "Next" is lime once no set of the exercise is left.
 - The rest bar has three buttons: −15 s, +15 s and Skip rest. A tap on its words goes to the next set.
 
 Since Dec 29, 2026 ([picture](design/dec29-calmer/03-train.png)). The pictures below were made before: they show warm-up sets with two fields each, minus and plus on the card, and "Go to next" on the rest bar.
