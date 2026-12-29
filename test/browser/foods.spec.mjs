@@ -130,3 +130,42 @@ test('the plus sheet is search, then food, paste, copy last day and weight', asy
   await page.locator('#arows').getByRole('button', { name: 'Weight' }).click();
   await expect(sheet(page).getByLabel(/^Weight \(/)).toBeVisible();
 });
+
+// Two taps on one spot, as fast as a double tap. The mouse's own clicks: a button's click() would wait for the cover to go.
+async function doubleTap(page, button) {
+  await button.scrollIntoViewIfNeeded();
+  const b = await button.boundingBox(), at = [b.x + b.width / 2, b.y + b.height / 2];
+  await page.mouse.click(...at);
+  await page.mouse.click(...at);
+  return at;
+}
+const eaten = page => page.evaluate(() => entries(today()).map(e => e.slot + ': ' + e.name));
+
+test('a double tap on Add in the meal picker logs one food, and a tap after the pause works', async ({ context }) => {
+  const page = await onFoods(context);
+  await page.setViewportSize({ width: 430, height: 932 });
+  await page.evaluate(() => { delete S.log[today()]; save(); render(); }); // nothing eaten yet
+  await meal(page, 'Lunch').locator('.main').click();
+  const at = await doubleTap(page, page.locator('#plist').getByRole('button', { name: /^Add .*Chicken breast/ }));
+  await expect(sheet(page)).toBeHidden();
+  expect(await eaten(page)).toEqual([expect.stringMatching(/^Lunch: Chicken breast/)]);
+
+  await page.waitForTimeout(500);
+  await page.mouse.click(...at); // the same spot, now a tap on what is there
+  expect((await eaten(page)).length).toBeGreaterThan(1);
+});
+
+test('a double tap on Add in Fits what is left logs one food and leaves it there', async ({ context }) => {
+  const page = await onFoods(context);
+  await page.setViewportSize({ width: 430, height: 932 });
+  const before = (await eaten(page)).length;
+  await page.locator('#ffits').click();
+  await doubleTap(page, sheet(page).locator('[data-a="fitAdd"]').first());
+  await expect(sheet(page)).toBeHidden();
+  const after = await eaten(page);
+  expect(after.length).toBeGreaterThan(before);
+  await page.waitForTimeout(500);
+  expect(await eaten(page)).toEqual(after);
+  await page.locator('#toast').getByRole('button', { name: 'Undo' }).click();
+  expect((await eaten(page)).length).toBe(before);
+});

@@ -241,7 +241,10 @@ function sheet(title,body,micro,plain){ // plain: a sheet of Today or Train, or 
   const h=$('#shttl');h.tabIndex=-1; // so it can take the focus
   if(redraw)refocus(was,wasInSheet);else focusOn(h);
 }
-function closeSheet(){dropReplace();if(late)setTimeout(otherSaved);if(deferred){deferred=false;setTimeout(addWaiting)}ui.redate=null;ui.crossed=false;document.body.classList.remove('sheet');$('#shin').innerHTML='';sheetSays('');const back=opener;opener=null;if(back)backTo(back)}
+/* for 0.4 seconds after a sheet closes, a cover over the screen takes the taps (page/style-last.css): the second tap of a
+   double tap would else press what was behind the sheet. Taken off and put back, so that it starts again */
+function coverTaps(){const b=document.body;b.classList.remove('shut');void b.offsetWidth;b.classList.add('shut')}
+function closeSheet(){if(sheetOpen())coverTaps();dropReplace();if(late)setTimeout(otherSaved);if(deferred){deferred=false;setTimeout(addWaiting)}ui.redate=null;ui.crossed=false;document.body.classList.remove('sheet');$('#shin').innerHTML='';sheetSays('');const back=opener;opener=null;if(back)backTo(back)}
 function toast(m,undo){const t=$('#toast');t.innerHTML='<span>'+esc(m)+'</span>'+(undo?'<button data-a="undo">Undo</button>':'');toast.undo=undo||null;t.classList.toggle('act',!!undo);t.classList.add('on');if(sheetOpen())sheetSays(m);clearTimeout(toast.t);toast.t=setTimeout(()=>{t.classList.remove('on');toast.undo=null;sheetSays('')},undo?6000:Math.max(2200,m.length*70))}
 async function copyText(text,msg,title){
   try{await navigator.clipboard.writeText(text);toast(msg)}

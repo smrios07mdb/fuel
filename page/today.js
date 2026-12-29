@@ -236,10 +236,10 @@ function todayMessage({d,past,workout,short,reading,nothing}){
 /* the day's workout as Today needs it, or null on a rest day: none, or marked Rest day on Foods and not done */
 function todayWorkout(k){
   const v=dayWorkout(k);if(!v)return null;
-  const b=blocks()[v.b],list=trSlots(b,v.c,v.d),todo=list.filter(q=>!q.skip),done=trDone(b,v.c,v.d,list),ticked=trTicked(list);
+  const b=blocks()[v.b],list=trSlots(b,v.c,v.d),fib=fibres(list),done=trDone(b,v.c,v.d,list),ticked=trTicked(list);
   if(!done&&(S.log[k]||{}).train===false)return null;
   return {name:trDay(b,v.c,v.d).name,done,started:ticked>0,ticked,
-    sets:todo.reduce((n,q)=>n+q.need,0),did:todo.reduce((n,q)=>n+Math.min(q.done,q.need),0),
+    sets:fib.length,did:fib.filter(Boolean).length, // every row, an added set too, as Train counts
     open:`data-a="openWorkout" data-b="${esc(v.b)}" data-c="${v.c}" data-d="${v.d}"`};
 }
 /* what is still to eat on day k. Protein is short until the target is met, kcal while under 90% of it, neither on a
