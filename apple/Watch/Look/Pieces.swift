@@ -29,21 +29,21 @@ struct MealMolecule: View {
     }
 }
 
-/// The cell's edge as a ring: violet for what is left, aqua for eaten, with dots on it. What it holds is inside.
-struct CellRing<Inside: View>: View {
+/// The cell's edge as a small ring: violet for what is left, aqua for eaten, with dots on it. It is a gauge:
+/// the numbers stand beside it.
+struct CellRing: View {
     @Environment(\.look) private var look
     /// The part eaten, from 0 to 1.
     let part: Double
-    @ViewBuilder let inside: Inside
 
-    private let size: CGFloat = 146
-    private let line: CGFloat = 10
+    private let size: CGFloat = 50
+    private let line: CGFloat = 8
 
     var body: some View {
-        // The ring's middle is 6 in from the edge, so that its own stroke stays inside.
+        // The ring's middle is 5 in from the edge, so that its own stroke stays inside.
         let inset = line / 2 + 1
         let round = CGFloat.pi * (size - 2 * inset)
-        let apart = round / (round / 8.2).rounded()
+        let apart = round / (round / 6.28).rounded()
         let ring = Circle().inset(by: inset)
         ZStack {
             Circle().inset(by: inset).fill(look == .black ? Color.ink : .white)
@@ -53,8 +53,7 @@ struct CellRing<Inside: View>: View {
                     .stroke(Color.aqua, style: StrokeStyle(lineWidth: line, lineCap: .round))
                     .rotationEffect(.degrees(-90))
             }
-            ring.stroke(look.ground, style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [0.1, apart - 0.1]))
-            VStack(spacing: 0) { inside }
+            ring.stroke(look.ground, style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [0.1, apart - 0.1]))
         }
         .frame(width: size, height: size)
     }

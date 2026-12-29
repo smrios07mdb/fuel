@@ -321,7 +321,7 @@ test('while it is worked out, when it cannot be, and after an update', async ({ 
 test('Open Load on the Steps page asks for the page too, and the way back returns there', async ({ context }) => {
   const phone = await openToday(context);
   const { page } = phone;
-  await page.locator('.mc[data-id="steps"]').click();
+  await page.locator('.hread[data-id="steps"]').click();
   await phone.answerReading(bodyReading(TODAY, 'steps', loadDay(TODAY)));
   await page.getByRole('button', { name: 'Open Load' }).click();
   await expect.poll(() => phone.loads.at(-1)).toBe(TODAY);

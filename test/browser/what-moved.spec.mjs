@@ -36,7 +36,7 @@ async function open(context, id, day = id === 'sleep' ? sleepDay(TODAY) : DAY) {
   await page.evaluate(() => { S.workouts[today()] = [{ name: 'Walking', min: 35, kcal: 160 }]; });
   await phone.answer(day);
   await page.evaluate(() => document.fonts.ready);
-  await page.locator(id === 'sleep' ? '.cell .ccol' : `.mc[data-id="${id}"]`).first().click();
+  await page.locator(id === 'sleep' ? '.cell .ccol' : `.hread[data-id="${id}"]`).first().click();
   await expect.poll(() => phone.moves.at(-1)).toBe(`${id} ${TODAY}`);
   if (id === 'sleep') await phone.answerSleep(bodySleep(TODAY, day));
   else await phone.answerReading(bodyReading(TODAY, id, day));

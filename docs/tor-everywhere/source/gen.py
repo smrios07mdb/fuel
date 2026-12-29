@@ -280,7 +280,7 @@ page('6-widget-states', 'Widgets: Ease off and Rest', 'Tor, the sticker and the 
      + sec('Small', '', '<div style="display:flex;gap:24px">%s%s</div>' % (small_atp('ease'), small_atp('rest')))
      + sec('Lock screen', 'The eyes carry the band', dark('<div style="display:flex;gap:14px">%s%s</div><div style="display:flex;gap:14px">%s%s</div>' % (lock_rect('ease'), lock_circle('ease'), lock_rect('rest'), lock_circle('rest')))))
 # ---------- iPhone widgets on the smallest iPhone that runs iOS 18 ----------
-# Tor's width in each. docs/widgets.md gives the same three.
+# Tor's width in each, as drawn then. The medium and small widgets are larger now (docs/widgets.md).
 SMALLEST = {'lock': 46, 'small': 68, 'medium': 90}
 def small_lock(s, old=False):
     r, load = WS[s][:2]

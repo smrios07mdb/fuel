@@ -112,11 +112,11 @@ test('no night: two dashes, why, the nights before and what to do', async ({ con
   await shot(page, 'no-night');
 });
 
-test('the drawing, the Sleep row, hours of sleep and the Sleep bar on ATP all open it, and the way back returns', async ({ context }) => {
+test('the drawing, hours of sleep and the Sleep bar on ATP all open it, and the way back returns', async ({ context }) => {
   const phone = await openToday(context, sleepDay(TODAY), ['asleep']);
   const { page } = phone;
   const place = () => page.evaluate(() => Math.round(scrollY));
-  for (const card of [page.locator('.cell .ccol').first(), page.locator('#myday .row').first(), page.locator('.mc[data-id="sleep"]')]) {
+  for (const card of [page.locator('.cell .ccol').first(), page.locator('.hread[data-id="sleep"]')]) {
     await card.evaluate(el => el.scrollIntoView({ block: 'center' }));
     const at = await place();
     await card.click();

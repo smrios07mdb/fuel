@@ -16,7 +16,7 @@ const doors = app => [...app.screen().matchAll(/data-a="cardOpen" data-id="(\w+)
 
 test('every card on Today opens a page with the day, its name and its number, and the way back', async () => {
   const { app, k } = await openBody();
-  assert.deepEqual(doors(app), ['sleep', 'load', 'sleep', 'workout', 'workout', 'hrv', 'resting', 'breathing', 'onTime', 'steps', 'burn']);
+  assert.deepEqual(doors(app), ['sleep', 'load', 'workout', 'workout', 'hrv', 'resting', 'breathing', 'onTime', 'steps', 'burn']);
   const day = app.run(`niceDate('${k}')`);
   for (const [id, says] of [['sleep', 'Sleep 7:42 asleep.'], ['load', 'Load On aim Aim 11.5 to 14.5'], ['hrv', 'Heart rate variability 62 ms'],
     ['resting', 'Resting heart rate 51 bpm'], ['breathing', 'Breathing rate 14.1 breaths a minute'], ['onTime', 'Sleep on time 78 %'],
@@ -45,7 +45,7 @@ test('a card with two dashes still opens, and before Apple Health is connected n
   assert.match(shellOf(app), /Heart rate variability –– No heart rate variability last night\./);
   app.run(`localStorage.removeItem(HEALTH_ON);render()`);
   assert.deepEqual(doors(app), []);
-  assert.doesNotMatch(app.screen(), /class="go"|class="mc"/);
+  assert.doesNotMatch(app.screen(), /class="go"|hrows/);
 });
 
 // docs/today-pages.md, task 3: a page for each health reading
@@ -63,18 +63,18 @@ const without = (k, id, more) => withNumber(k, id, ({ usual }) => ({ id, ...(usu
 // what a chart or a card was never to be given
 const NOTHING_IN_IT = { week: undefined, month: undefined, half: undefined, low: undefined, high: undefined, full: undefined, rest: undefined, moving: undefined, last7: undefined, last30: undefined };
 
-test('a reading\'s page shows the number and the chip of its tile', async () => {
+test('a reading\'s page shows the number and the chip of its row on Today', async () => {
   const { app, k, phone } = await openBody();
   app.run('S.weights[today()]=81.6');
   const day = bodyDay(k);
   app.context.window.fuelBody(JSON.stringify(day));
   for (const id of READINGS) {
-    const tile = app.run(`healthCell(bodyDays['${k}'].numbers.find(n=>n.id==='${id}'),true)`);
+    const row = app.run(`healthRow(bodyDays['${k}'].numbers.find(n=>n.id==='${id}'),true)`);
     await openReading(app, id, day);
     const top = app.screen().split('class="card bcard rnow"')[1].split('<div class="card')[0];
-    assert.equal(top.match(/<b>([^<]*)<\/b>/)[1], tile.match(/<p><b>([^<]*)<\/b>/)[1], id);
-    // the tile shows the number alone, and gives VoiceOver the page's words
-    assert.equal(chipOf(top), chipOf(tile.replace(/<span aria-hidden="true">[^<]*<\/span><span class="sr">([^<]*)<\/span>/, '$1')), id);
+    assert.equal(top.match(/<b>([^<]*)<\/b>/)[1], row.match(/<b>([^<]*)<\/b>/)[1], id);
+    // the row shows the number alone, and gives VoiceOver the page's words
+    assert.equal(chipOf(top), chipOf(row.replace(/<span aria-hidden="true">[^<]*<\/span><span class="sr">([^<]*)<\/span>/, '$1')), id);
     assert.ok(chipOf(top), id);
     assert.equal(phone.readings.at(-1), `${id} ${k}`);
     await app.tap('cardClose');
@@ -994,7 +994,7 @@ test('a planned workout not done yet still opens Train', async () => {
   const { app, k } = await openBody();
   addProgramTo(app);
   app.context.window.fuelBody(JSON.stringify(bodyDay(k, onlyWalk(k))));
-  assert.match(app.screen(), /data-a="openWorkout"[^>]*>[\s\S]*?Not done yet/);
+  assert.match(app.screen(), new RegExp(`data-a="openWorkout"[^>]*>Start ${firstDay(app)}</button>`));
 });
 
 test('with too few heart rate variability readings, its page says how many there are and how many it takes', async () => {
@@ -1057,7 +1057,6 @@ test('a past day keeps its times, its workout\'s name and its calories, wherever
   };
   try {
     const home = await looked(zone);
-    assert.match(home.mine, /11:20 PM to 7:09 AM/);
     assert.match(home.mine, /7:30 to 8:05 AM/);
     assert.equal(home.sleep, 'Bed 11:20 PM and up 7:09 AM. Usual: 10:50 PM and 6:45 AM.');
     assert.ok(home.burn.includes(`${home.name} was in these hours.`), home.burn);
