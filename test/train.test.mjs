@@ -494,7 +494,7 @@ async function ticked(sets, opts) {
   // the warm-up comes first, so the three sets are lines of text
   const onScreen = [...screen.matchAll(/>Set [123]<\/b><span class="amt">.*?<b>(\d+)<\/b> <span class="u">reps/g)].map(m => +m[1]);
   assert.deepEqual(onScreen, rows, 'the screen and the watch show the same reps');
-  app.run('for(const i of [0,1,2])trFillSet(0,i)');
+  app.run('for(const i of [0,1,2]){trFillSet(0,i);trToggle(0,i)}');
   assert.deepEqual(app.json("[0,1,2].map(i=>S.training.blocks['made-up-a'].sets.find(x=>x.cycle===1&&x.set===i).reps)"), rows, 'and a tick takes them');
   return { app, rows };
 }
@@ -1795,4 +1795,104 @@ test('Train with no program says where a program file comes from and what is in 
   assert.match(screen, /class="petri sleeps"/);
   assert.match(screen, /data-a="loadProgram">Load program file</);
   assert.doesNotMatch(screen, /training block|dish is empty/);
+});
+
+test('a set ticked by mistake and unticked is not part of the last time', async () => {
+  const app = await withLogs(press(0, 40, 9));
+  await onTrain(app);
+  app.run("ui.tr={b:'made-up-a',c:1,d:0};ui.ex=ui.set=null;render()");
+  const tick = i => app.tap('trTick', { s: '0', i });
+  await tick('0'); await tick('0');
+  // a weight typed for the set: the reps are still the ones the app filled in
+  app.fire('input', { id: '', value: '95', dataset: { tw: 'weight', s: '0', i: '1' } });
+  await tick('1'); await tick('1');
+  assert.deepEqual(look(app, 2, 0, 0).last, [[40, 9], [40, 9], [40, 9]]);
+  // both numbers typed, never ticked: they are his own
+  app.run("ui.tr={b:'made-up-a',c:1,d:0};ui.ex=ui.set=null;render();trPin(0);render()");
+  app.fire('input', { id: '', value: '50', dataset: { tw: 'weight', s: '0', i: '2' } });
+  app.fire('input', { id: '', value: '8', dataset: { tw: 'reps', s: '0', i: '2' } });
+  assert.deepEqual(look(app, 2, 0, 0).last, [[null, null], [null, null], [50, 8]]);
+});
+
+// Wobble press and Teapot row as a superset. warm: which of the two has warm-up sets
+async function paired({ warm = ['press'], rows = 2 } = {}) {
+  const program = JSON.parse(PROGRAM_A), [first, row] = program.plans.usual[0].slots;
+  first.superset = 'pair'; // the teapot row already carries it
+  row.sets = rows;
+  if (warm.includes('row')) row.warmups = first.warmups;
+  if (!warm.includes('press')) delete first.warmups;
+  const app = openApp();
+  await loadProgram(app, JSON.stringify(program));
+  await onTrain(app);
+  return app;
+}
+const restBar = app => app.run("$('#rnext').textContent");
+
+test('in a superset the set after a tick is the watch’s: the exercise with the fewest sets done, not just the partner', async () => {
+  const app = await paired({ rows: 3 });
+  for (const i of ['0', '1']) await app.tap('trTick', { s: '1', i });
+  await app.tap('trTick', { s: '0', i: '0' });
+  assert.equal(restBar(app), 'Next: Wobble press, set 2');
+  assert.equal(upNext(app.screen()), 'Wobble press, set 2 of 3');
+});
+
+test('in a superset a warm-up set left comes before the sets done, as on the watch', async () => {
+  const app = await paired({ warm: ['row'] });
+  assert.equal(upNext(app.screen()), 'Teapot row, warm-up 1');
+});
+
+test('in a superset the last warm-up set hands over to the partner, as on the watch', async () => {
+  const app = await paired();
+  await app.tap('trWarmTick', { s: '0', i: '0' });
+  assert.deepEqual([upNext(app.screen()), restBar(app)], ['Wobble press, warm-up 2', 'Next: Wobble press, warm-up 2']);
+  await app.tap('trWarmTick', { s: '0', i: '1' });
+  assert.deepEqual([upNext(app.screen()), restBar(app)], ['Teapot row, set 1 of 2', 'Next: Teapot row, set 1']);
+});
+
+test('in focus mode too, a warm-up set can hand over to the partner', async () => {
+  const app = await paired();
+  await focusOn(app);
+  await app.tap('trWarmTick', { s: '0', i: '0' });
+  assert.equal(focused(app), 'Wobble press');
+  await app.tap('trWarmTick', { s: '0', i: '1' });
+  assert.equal(focused(app), 'Teapot row');
+});
+
+test('a done set with its numbers cleared stays that way, on the watch and after Use target', async () => {
+  const app = await withLogs(press(0, 100));
+  app.run("ui.tr={b:'made-up-a',c:1,d:0};S.training.current='made-up-a'");
+  await onTrain(app);
+  app.run("ui.tr={b:'made-up-a',c:1,d:0};ui.ex=ui.set=null;render()");
+  await app.tap('trTick', { s: '0', i: '0' });
+  for (const field of ['weight', 'reps']) app.fire('input', { id: '', value: '', dataset: { tw: field, s: '0', i: '0' } });
+  const sent = () => app.json("makePack().program.days.find(x=>x.cycle===1&&x.day===0).exercises[0].rows");
+  assert.deepEqual(sent()[0], { weight: null, reps: null, done: true });
+  assert.equal(sent()[1].reps, 7, 'a set still to do has its target');
+  await onExercise(app, '0', 'trPanel', { p: 'how' });
+  await app.tap('trUse', { s: '0' });
+  const sets = app.json("blocks()['made-up-a'].sets.filter(x=>x.cycle===1).map(x=>[x.set,x.done,x.weight==null?null:r2(x.weight/KG_PER_LB),x.reps])");
+  assert.deepEqual(sets, [[0, true, null, null], [1, false, 105, null], [2, false, 105, null]]);
+});
+
+test('Use target is off when only done sets are without a weight', async () => {
+  const app = await withLogs(press(0, 100));
+  await onTrain(app);
+  app.run("ui.tr={b:'made-up-a',c:1,d:0};ui.ex=ui.set=null;render()");
+  await app.tap('trTick', { s: '0', i: '0' });
+  app.fire('input', { id: '', value: '', dataset: { tw: 'weight', s: '0', i: '0' } });
+  for (const i of ['1', '2']) app.fire('input', { id: '', value: '105', dataset: { tw: 'weight', s: '0', i } });
+  assert.match(app.run("(()=>{const b=blocks()['made-up-a'],q=trSlot(b,1,0,0);return trTargetHTML(b,q,trLook(b,q).t)})()"), /data-a="trUse"[^>]*disabled/);
+});
+
+test('a warm-up set with no rest after it ends the rest before it', async () => {
+  const program = JSON.parse(PROGRAM_A);
+  delete program.warmup.rest.last;
+  const app = openApp();
+  await loadProgram(app, JSON.stringify(program));
+  await onTrain(app);
+  await app.tap('trWarmTick', { s: '0', i: '0' });
+  assert.equal(app.json('rest&&rest.i'), 0, 'between the warm-ups');
+  await app.tap('trWarmTick', { s: '0', i: '1' });
+  assert.equal(app.json('rest'), null);
+  assert.equal(app.localStorage.getItem('fuel.v1.rest'), null);
 });
