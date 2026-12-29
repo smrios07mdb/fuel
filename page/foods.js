@@ -57,7 +57,7 @@ function parseLog(text,base,day=today()){ // base: the day for lines with none. 
     let slot=SLOT_ALIAS[parts[0].toLowerCase()]||null;if(slot)parts.shift();
     const name=(parts.shift()||'').replace(/\s+/g,' ');if(!name)continue;
     const it={k,slot:slot||slotNow(),name,kind:'err',msg:''};out.push(it);
-    if(noDay){it.msg=noDay+' is not a real date. Fix it and paste again.';continue}
+    if(noDay){it.msg=noDay+' is not a real date. Fix the date to add this.';continue}
     const amt=parts.length&&!/[=:]/.test(parts[0])?parts.shift():'';
     let tail=' '+parts.filter(x=>/[=:]/.test(x)).join(' ');
     const asm=tail.match(/(?:^|\s)(?:as|amount|ate)\s*[=:]\s*(.+)$/i);if(asm)tail=tail.slice(0,asm.index); // as=8 oz chicken, 1 cup rice

@@ -1068,8 +1068,8 @@ test('lines under a pasted date that does not exist are refused, not logged to a
   const line = name => `lunch | ${name} | 200 g | kcal=300 p=20 c=30 f=10`;
   const paste = ['2020-02-30', line('Made-up stew'), 'date: 2020-13-01', line('Made-up soup'), '2020-03-01', line('Made-up bowl')].join('\n');
   assert.deepEqual(app.json(`parseLog(${JSON.stringify(paste)}, today()).map(i => [i.name, i.kind, i.msg, i.k])`).map(([name, kind, msg, k]) => [name, kind, msg, kind === 'err' ? null : k]), [
-    ['Made-up stew', 'err', '2020-02-30 is not a real date. Fix it and paste again.', null],
-    ['Made-up soup', 'err', '2020-13-01 is not a real date. Fix it and paste again.', null],
+    ['Made-up stew', 'err', '2020-02-30 is not a real date. Fix the date to add this.', null],
+    ['Made-up soup', 'err', '2020-13-01 is not a real date. Fix the date to add this.', null],
     ['Made-up bowl', 'new', '', '2020-03-01'],
   ]);
   await logByPaste(app, paste);
