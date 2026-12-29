@@ -636,3 +636,13 @@ test('the first key takes away an older Undo, which would wipe what is typed', a
   type(1, 'weight', '95');
   assert.equal(app.run('toast.undo'), null);
 });
+
+// The cover itself is CSS: test/browser/foods.spec.mjs double taps through it.
+test('only a sheet that was open covers the screen against a second tap when it closes', async () => {
+  const app = openApp(), covered = () => app.run("document.body.classList.contains('shut')");
+  app.run('closeSheet()');
+  assert.equal(covered(), false);
+  await app.run('A.navAdd()');
+  await app.tap('close');
+  assert.equal(covered(), true);
+});
