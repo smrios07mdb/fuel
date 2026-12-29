@@ -95,7 +95,7 @@ test('in the morning the last scores stand with their day until the night is rea
     await expect(line).toContainText('Reading Apple Health…');
     await expect(line).toContainText('These are your last scores, from yesterday at 10:10 PM.');
     await expect(tor(page).locator('text').last()).not.toHaveText('--');
-    await expect(page.locator('.mc p b').first()).not.toHaveText('––');
+    await expect(page.locator('.hread .val b').first()).not.toHaveText('––');
     expect(await sideways(page)).toBeLessThanOrEqual(0);
     await shot(page, 'morning-reading' + (again ? '-again' : ''));
   }
@@ -131,21 +131,26 @@ test('in the morning the cell has the names, the drawings and the bars, and one 
   }
   const bars = await cell(page).locator('.dbar').evaluateAll(all => all.map(b => { const r = b.getBoundingClientRect(); return [Math.round(r.y), Math.round(r.width)]; }));
   expect(bars).toEqual([[bars[0][0], 92], [bars[0][0], 92]]);
-  expect(await filled(page)).toEqual(['Start workout']);
+  expect(await filled(page)).toEqual(['Start Kitchen day']);
   // Tor is the ATP score, 96 wide between the two circles, and no other Tor is on the screen
   await expect(tor(page)).toHaveAttribute('data-eyes', 'open');
   await expect(page.locator('.tor')).toHaveCount(1);
   expect((await tor(page).boundingBox()).width).toBeCloseTo(96, 0);
-  await expect(myday(page)).toHaveText([/^\s*Sleep\s*11:05 PM to 6:47 AM[\s.]*Open Sleep$/, /Walk\s*7:30 to 8:05 AM\s*3\.4 Load/, /Kitchen day\s*Planned, 5 sets\s*Not done yet/]);
-  await expect(myday(page).last()).toHaveCSS('border-top-style', 'dashed');
-  await expect(myday(page).nth(1)).toHaveCSS('border-top-style', 'solid');
-  await expect(page.locator('#app')).not.toContainText(/kcal left|protein|Breakfast/);
-  // six readings, two across, then the two rows
-  const cells = page.locator('.mc');
+  // My day holds what happened: the button names the planned workout, and Sleep is on the card
+  await expect(myday(page)).toHaveText([/Walk\s*7:30 to 8:05 AM\s*3\.4 Load/]);
+  await expect(page.locator('#app')).not.toContainText(/kcal left|protein|Breakfast|Not done yet/);
+  // six readings as rows of one card, each name on one line with its unit under it, the numbers in one line down
+  const cells = page.locator('.hrows .hread');
   await expect(cells).toHaveCount(6);
-  const boxes = await cells.evaluateAll(all => all.map(c => { const r = c.getBoundingClientRect(); return [Math.round(r.x), Math.round(r.y)]; }));
-  expect(new Set(boxes.map(b => b[0])).size).toBe(2);
-  expect(boxes[0][1]).toBe(boxes[1][1]);
+  await expect(cells.locator('.nm')).toHaveText(['Heart rate variabilityms', 'Resting heart ratebpm', 'Breathing ratea minute', 'Sleep on time%', 'Stepsso far', 'Burn from your watchkcal so\u00a0far']);
+  const lines = await cells.locator('.nm').evaluateAll(all => all.map(name => {
+    const range = document.createRange(); range.selectNodeContents(name.firstChild); return range.getClientRects().length;
+  }));
+  expect(lines).toEqual([1, 1, 1, 1, 1, 1]);
+  const ends = await cells.locator('.val').evaluateAll(all => all.map(v => Math.round(v.getBoundingClientRect().height)));
+  expect(Math.max(...ends)).toBeLessThan(32);
+  const arrows = await cells.locator('svg.chev').evaluateAll(all => all.map(a => Math.round(a.getBoundingClientRect().right)));
+  expect(new Set(arrows).size).toBe(1);
   await expect(page.locator('.tcells h2')).toHaveText('Health today, against usual');
   await expect(cells.locator('.chip [aria-hidden="true"]:not(svg)')).toHaveText(['4', '1', 'Same', '3', '680', '70']);
   await expect(cells.locator('.chip .sr')).toHaveText(['4 above usual', '1 below usual', 'Same as usual', '3 below usual', '680 below usual', '70 above usual']); // VoiceOver
@@ -179,17 +184,27 @@ test('today’s aim is two lime marks on the heart, and there is none without a 
   await expect(load).toHaveText(/Load\s*1\.2$/);
 });
 
-test('Start workout opens that day on Train, and after one set it reads Continue workout', async ({ context }) => {
+test('the button names the workout and opens it on Train, and after one set it carries the sets done', async ({ context }) => {
   const phone = await openToday(context);
   const { page } = phone;
-  await cell(page).getByRole('button', { name: 'Start workout' }).click();
+  await cell(page).getByRole('button', { name: 'Start Kitchen day' }).click();
   await expect(title(page)).toHaveText('Kitchen day');
   await expect(page.locator('nav button[data-t="train"]')).toHaveClass('on');
   await tickSet(page, 'Wobble press', 1);
   await page.evaluate(() => document.querySelector('#toast').classList.remove('on'));
   await tab(page, 'Today');
-  await expect(cell(page).getByRole('button', { name: 'Continue workout' })).toBeVisible();
-  await expect(myday(page).last()).toHaveText(/Kitchen day\s*1 of 5 sets done\s*Not done yet/);
+  await expect(cell(page).getByRole('button', { name: 'Continue Kitchen day, 1 of 5 sets' })).toBeVisible();
+  await expect(myday(page)).toHaveCount(1); // the walk
+  // the watch's record of it shows, with its Load
+  await phone.answer({ ...morning(TODAY), workouts: [...morning(TODAY).workouts, { name: 'Strength training', load: 2.1, sets: 1, fuel: true, start: new Date('2030-01-15T10:00:00').getTime(), end: new Date('2030-01-15T10:10:00').getTime() }] });
+  await expect(myday(page).last()).toHaveText(/Kitchen day\s*1 set, 10 minutes\s*2\.1 Load/);
+  for (const width of [320, 360, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    const button = cell(page).locator('.btn');
+    expect(await button.evaluate(b => b.scrollWidth <= b.clientWidth)).toBe(true);
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+    await shot(page, `continue-${width}`);
+  }
 });
 
 test('after training the button opens Foods while food is short, and then there is none', async ({ context }) => {
@@ -225,7 +240,7 @@ test('on a day that says Rest the button is not lime', async ({ context }) => {
   const phone = await openToday(context);
   const { page } = phone;
   await phone.answer({ ...morning(TODAY), ...DAYS.rest.day });
-  await expect(cell(page).getByRole('button', { name: 'Start workout' })).toHaveCSS('background-color', WHITE);
+  await expect(cell(page).getByRole('button', { name: 'Start Kitchen day' })).toHaveCSS('background-color', WHITE);
   expect(await filled(page)).toEqual([]);
   await shot(page, 'rest-day-button');
 });
@@ -245,11 +260,11 @@ test('with no readings yet, Today stays and says to wear the watch', async ({ co
   await expect(cell(page).locator('.aim, .bit:not(.sleep) .lit')).toHaveCount(0); // no lime, and nothing lit
   await expect(cell(page).locator('.bit.sleep .lit')).toHaveAttribute('width', '0.00');
   await expect(tor(page).locator('text').last()).toHaveText('--');
-  await expect(page.locator('.mc p b')).toHaveText(Array(6).fill('––'));
-  await expect(page.locator('.mc .chip')).toHaveCount(0);
-  expect(await filled(page)).toEqual(['Start workout']);
+  await expect(page.locator('.hread .val b')).toHaveText(Array(6).fill('––'));
+  await expect(page.locator('.hread .chip')).toHaveCount(0);
+  expect(await filled(page)).toEqual(['Start Kitchen day']);
   expect(await sideways(page)).toBeLessThanOrEqual(0);
-  await expect(myday(page)).toHaveText([/Kitchen day\s*Planned, 5 sets\s*Not done yet/]);
+  await expect(page.locator('#myday')).toHaveCount(0); // nothing has happened, and the button has the workout
   await shot(page, 'no-readings');
 });
 
@@ -258,12 +273,13 @@ test('before Apple Health is connected, Today shows how to connect it', async ({
   await expect(title(page)).toHaveText('Today');
   await expect(message(page)).toHaveText('Connect Apple Health.');
   await expect(cell(page).locator('.csub')).toHaveText('Today reads your sleep and heart readings from it.');
-  await expect(page.locator('.mc')).toHaveCount(0);
+  await expect(page.locator('.hread')).toHaveCount(0);
   await expect(page.locator('nav button[data-t="today"]')).toBeVisible();
   expect(await filled(page)).toEqual(['Connect Apple Health']);
   expect(asked).toEqual([]);
   await shot(page, 'not-connected');
-  // the planned workout still opens from My day
+  // the planned workout still opens from My day, the only way in
+  await expect(myday(page)).toHaveText([/Kitchen day\s*Planned, 5 sets\s*Not done yet/]);
   await myday(page).last().click();
   await expect(title(page)).toHaveText('Kitchen day');
   await tab(page, 'Today');
@@ -368,7 +384,7 @@ test('a past day has its own Tor, and it opens that day’s ATP', async ({ conte
   await expect(page.locator('.readyhero .tor.atp text')).toHaveText('30');
 });
 
-test('the drawings and the cells fit a 375 wide phone', async ({ context }) => {
+test('the drawings and the rows fit a 375 wide phone', async ({ context }) => {
   const phone = await openToday(context);
   const { page } = phone;
   await page.setViewportSize({ width: 375, height: 812 });

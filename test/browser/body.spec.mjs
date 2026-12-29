@@ -53,7 +53,7 @@ test('a resting heart rate that is Apple’s value for the day says so', async (
     return { ...day, numbers: mark(day.numbers), parts: mark(day.parts) };
   };
   const { page } = await openBody(context, daily);
-  const cell = page.locator('.mc').nth(1), said = cell.getByText('Apple’s value for the day');
+  const cell = page.locator('.hread').nth(1), said = cell.getByText('Apple’s value for the day');
   await expect(said).toHaveCSS('font-size', '16px'); // read, so the text size, not the unit's
   for (const width of [390, 375]) {
     await page.setViewportSize({ width, height: 844 });

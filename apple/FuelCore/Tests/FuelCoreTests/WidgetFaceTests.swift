@@ -151,7 +151,19 @@ private func temporary() -> URL { .temporaryDirectory.appending(path: "widget-\(
         #expect(older.needed == nil && older.sleptPart == nil && older.asleep.text == "7:42")
         #expect(older.largeWords.contains("Sleep 7:42 hours. "))
         #expect(face().largeWords.contains("Sleep 7:42 hours of 8:00. "))
-        #expect(face().bodyWords.contains("Sleep 7:42 hours. "))
+        #expect(face().bodyWords.hasSuffix("Sleep 7:42 hours"))
+    }
+
+    /// Each medium widget reads out what it shows and no more.
+    @Test func theMediumWidgetsSayWhatTheyShow() {
+        #expect(face().bodyWords == "ATP, 72 of 100, Go. Load 4.2, aim 11.5 to 14.5. Sleep 7:42 hours")
+        #expect(face().bodyFoodWords == "ATP, 72 of 100, Go. 960 kcal left. 40 grams of protein left")
+        // A new day: the score is old and the food has started again.
+        #expect(
+            face(at: tomorrow).bodyFoodWords
+                == "Open mTOR. Old score. 2,600 kcal left. 190 grams of protein left")
+        #expect(face().largeWords.contains(". HRV 62 ms. Burn 2,710 kcal. Resting heart rate "))
+        #expect(WidgetFace(nil, at: noon, timeZone: zone).bodyFoodWords == "Open mTOR. No score yet")
     }
 
     @Test func aLinkIsOneOfTheTwo() {

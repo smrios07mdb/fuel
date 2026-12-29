@@ -47,7 +47,7 @@ The pictures here were drawn from the app's own views on a Mac, at 211 × 257, w
 
 | Piece | What it is |
 | --- | --- |
-| Cell ring | On Food, in place of the violet block. 146 across, stroke 10: violet for what is left, aqua for eaten kcal, with dots in the screen's colour on it. Inside: kcal left or over (27), then protein left or over (20; lime on black, ink on Light). |
+| Cell ring | On Food, a small gauge 50 across, stroke 8: violet for what is left, aqua for eaten kcal, with dots in the screen's colour on it. Nothing is inside it. Beside it: kcal left or over (24), then protein left or over (20; lime on black, ink on Light), each number on one line with its words. So two meals show above the page dots (`docs/design/dec29-calmer`, screen 7). |
 | Meal molecule | 26 across, on each meal row: protein lime at top left, carbs aqua at right, fat sun below. A bigger circle means more grams. |
 | Protein chain | On Meal logged: a bead for each 10 g of the protein target, lime when eaten, violet when not. |
 | Petri dish | The weight box, 124 across: a lime ring in Black, lime fill in Light, with the crown's bar beside it. |
@@ -176,7 +176,7 @@ Every screen of the watch app follows the reading rules above. The sizes of titl
 | --- | --- |
 | Screen title | 23; 24 on Today; 20 on the other workout screens and beside Tor |
 | Number in a set box or the weight dish | 40 |
-| Numbers in the cell ring | 27 and 20 |
+| Numbers beside the cell ring | 24 and 20; a wide one gets smaller, so that its words stay whole |
 | "Go" | 54 |
 | Wrist-down time | 58 |
 | Rest time in the dots | 37, and 27 in the oval |

@@ -142,6 +142,7 @@ svg.chev,.foodtop .btn svg{fill:none;stroke:currentColor;stroke-width:3;stroke-l
 .reads .seg button,.reads .note,.reads .btn.sm{font-size:var(--f-text)}
 .reads .q{margin-right:0}
 .mealin{padding-left:52px}
+.reads .row.meal.split .main{gap:12px} /* as on an eaten meal */
 .fig{display:block;font-family:var(--sans);font-weight:700}
 .fig b{font-family:var(--display);font-weight:800;font-size:var(--f-big);line-height:1.05;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .figs p{margin:0;color:var(--muted)}

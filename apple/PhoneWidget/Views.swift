@@ -7,28 +7,34 @@ import WidgetKit
 
 // MARK: Medium
 
-/// Tor in the middle of a cell, as the ATP score, with two readings on each side.
+/// Tor large in the middle of a cell, as the ATP score, with one reading on each side of it: Sleep and Load, or the
+/// kcal and protein left.
 struct MediumView: View {
     let face: WidgetFace
-    /// Kcal and protein on the right, in place of HRV and Burn.
+    /// Kcal and protein, in place of Sleep and Load.
     let food: Bool
 
     var body: some View {
         GeometryReader { box in
             let compact = box.size.height < 165
+            let tor = MediumTor.width(face, compact: compact)
+            let proud = face.mood == .proud
+            // Tor's body fills the middle of its box. Its raised arms reach past the box, and no reading goes under them.
+            let middle = tor * (proud ? 1.2 : 0.86)
+            let edge: CGFloat = compact ? 14 : 18
+            let gap: CGFloat = proud ? 3 : compact ? 2 : 6
+            let column = (box.size.width - 2 * edge - middle) / 2 - gap
+            let bar = min(column, compact ? 82 : 90)
             ZStack {
                 Organelles()
                 Membrane(compact: compact)
-                HStack(spacing: compact ? 6 : 8) {
-                    column(.leading, left(compact))
-                    MediumTor(face: face, compact: compact)
-                        // With no score of today it is raised, to leave room for the words under it.
-                        .offset(y: face.band != nil ? 0 : compact ? -4 : -7)
-                    column(.trailing, right(compact))
+                MediumTor(face: face, compact: compact)
+                HStack(spacing: 0) {
+                    left(bar).frame(width: column, alignment: .leading)
+                    Spacer(minLength: 0)
+                    right(bar).frame(width: column, alignment: .trailing)
                 }
-                // The source counts from inside the edge, which is 2 wide.
-                .padding(.vertical, compact ? 11 : 17)
-                .padding(.horizontal, compact ? 14 : 18)
+                .padding(.horizontal, edge)
             }
         }
         .foregroundStyle(.white)
@@ -36,43 +42,26 @@ struct MediumView: View {
         .accessibilityLabel(food ? face.bodyFoodWords : face.bodyWords)
     }
 
-    private func column(_ side: HorizontalAlignment, _ stats: (some View, some View)) -> some View {
-        VStack(alignment: side, spacing: 0) {
-            stats.0
-            Spacer(minLength: 0)
-            stats.1
-        }
-        .frame(maxWidth: .infinity, alignment: side == .leading ? .leading : .trailing)
-    }
-
-    private func load(right: Bool, _ compact: Bool) -> Stat {
-        Stat(icon: .load, name: "Load", reading: face.loadReading, under: face.aim, right: right, compact: compact)
-    }
-
-    private func left(_ compact: Bool) -> (Stat, Stat) {
-        (
-            Stat(icon: .sleep, name: "Sleep", reading: face.asleep, compact: compact),
-            food ? load(right: false, compact) : Stat(icon: .hrv, name: "HRV", reading: face.hrv, compact: compact)
-        )
-    }
-
-    private func right(_ compact: Bool) -> (Stat, Stat) {
+    private func left(_ bar: CGFloat) -> Stat {
         guard food else {
-            return (
-                load(right: true, compact),
-                Stat(icon: .burn, name: "Burn", reading: face.burn, right: true, compact: compact)
-            )
+            return Stat(name: "Sleep", reading: face.asleep, bar: face.sleptPart.map { .slept($0) }, barWidth: bar)
         }
-        // Tor's raised hand is level with this number, and on the smallest iPhone a thousand or more would reach it.
-        let tight = compact && face.mood == .proud && face.kcalReading.text.count > 4
-        return (
-            // With a score there, the words are not under Tor.
-            Stat(
-                icon: .kcal, name: "Kcal", reading: face.kcalReading,
-                under: face.kcal == nil && face.band != nil ? WidgetFace.open : nil, right: true, compact: compact,
-                number: tight ? 22 : 24),
-            Stat(icon: .protein, name: "Protein", reading: face.proteinReading, right: true, compact: compact)
-        )
+        // With a score there, the words are not under Tor.
+        return Stat(
+            name: "Kcal", reading: face.kcalReading, bar: face.kcal.map { .kcal($0.eaten, over: $0.over) },
+            under: face.kcal == nil && face.band != nil ? WidgetFace.open : nil, barWidth: bar)
+    }
+
+    private func right(_ bar: CGFloat) -> Stat {
+        guard food else {
+            let mark = face.load == .unknown ? nil : face.load.part
+            return Stat(
+                name: "Load", reading: face.loadReading, bar: face.aimPart.map { .load(aim: $0, mark: mark) },
+                right: true, barWidth: bar)
+        }
+        return Stat(
+            name: "Protein", reading: face.proteinReading, bar: face.protein.map { .protein($0.eaten) }, right: true,
+            barWidth: bar)
     }
 }
 
@@ -81,21 +70,25 @@ private struct MediumTor: View {
     let face: WidgetFace
     let compact: Bool
 
+    /// With no score of today Tor is a little smaller, to leave room for the words under it.
+    static func width(_ face: WidgetFace, compact: Bool) -> CGFloat {
+        face.band != nil ? compact ? 106 : 124 : compact ? 98 : 116
+    }
+
     var body: some View {
-        let room: CGFloat = compact ? 100 : 112
-        TorScore(face: face, width: compact ? 90 : 106)
-            .frame(width: room, height: room)
-            .background {
-                Nucleus().padding(
-                    compact
-                        ? EdgeInsets(top: -4, leading: -4, bottom: -2, trailing: -5)
-                        : EdgeInsets(top: -9, leading: -10, bottom: -7, trailing: -11))
-            }
-            .overlay(alignment: .bottom) {
-                if face.band == nil {
-                    Text(WidgetFace.open).font(Type.sans(14, .bold)).fixedSize().offset(y: compact ? 13 : 15)
+        let width = Self.width(face, compact: compact)
+        VStack(spacing: 0) {
+            TorScore(face: face, width: width)
+                .background {
+                    Nucleus().padding(
+                        compact
+                            ? EdgeInsets(top: -4, leading: -1, bottom: -3, trailing: -2)
+                            : EdgeInsets(top: -8, leading: -4, bottom: -6, trailing: -5))
                 }
+            if face.band == nil {
+                Text(WidgetFace.open).font(Type.sans(14, .bold)).row(17).fixedSize()
             }
+        }
     }
 }
 
@@ -274,33 +267,55 @@ struct SmallReadyView: View {
     var body: some View {
         GeometryReader { box in
             let compact = box.size.height < 165
-            ZStack(alignment: .topLeading) {
+            let tor: CGFloat = compact ? 84 : 100
+            ZStack(alignment: .top) {
                 Organelles()
                 Membrane(compact: compact)
-                TorScore(face: face, width: compact ? 68 : 86, arms: false)
+                TorScore(face: face, width: tor, arms: false)
                     .background {
                         Nucleus().padding(
                             compact
                                 ? EdgeInsets(top: -3, leading: -4, bottom: -2, trailing: -5)
                                 : EdgeInsets(top: -6, leading: -6, bottom: -5, trailing: -7))
                     }
-                    .offset(x: compact ? 14 : 15, y: compact ? 12 : 15)
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(face.band == nil ? WidgetFace.open : "ATP").display(22).minimumScaleFactor(0.9).row(23)
-                    ForEach(lines, id: \.self) { Text($0).font(Type.sans(14, .medium)).row(16) }
-                }
-                .padding(EdgeInsets(top: 0, leading: compact ? 14 : 16, bottom: compact ? 12 : 13, trailing: 10))
-                .frame(maxHeight: .infinity, alignment: .bottom)
+                    .padding(.top, compact ? 11 : 13)
+                foot
+                    .padding(.horizontal, compact ? 16 : 18)
+                    .padding(.bottom, compact ? 14 : 17)
+                    .frame(maxHeight: .infinity, alignment: .bottom)
             }
+            .frame(width: box.size.width, height: box.size.height)
         }
         .foregroundStyle(.white)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(face.scoreWords)
     }
 
-    private var lines: [String] {
-        guard face.band != nil else { return [face.noScore] }
-        return ["Load \(face.load.text)", face.aim].compactMap { $0 }
+    /// Today's Load over its bar, where the aim is the lime part. With no score of today, "Open mTOR" and why.
+    @ViewBuilder private var foot: some View {
+        if face.band == nil {
+            VStack(spacing: 0) {
+                Text(WidgetFace.open).display(22).minimumScaleFactor(0.9).row(23)
+                Text(face.noScore).font(Type.sans(14, .medium)).row(16)
+            }
+        } else {
+            VStack(spacing: 0) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Load").font(Type.sans(14, .bold)).row(17)
+                    Spacer(minLength: 4)
+                    Text(face.load.text).display(22).row(24)
+                }
+                Group {
+                    if let aim = face.aimPart {
+                        ReadingBar(content: .load(aim: aim, mark: face.load == .unknown ? nil : face.load.part))
+                    } else {
+                        Color.clear
+                    }
+                }
+                .frame(height: 11)
+                .padding(.top, 3)
+            }
+        }
     }
 }
 

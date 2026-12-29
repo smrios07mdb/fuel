@@ -64,7 +64,7 @@ struct BodyWidget: Widget {
             HomeScreen(link: .today) { MediumView(face: entry.face, food: false) } ground: { CellGround() }
         }
         .configurationDisplayName("Body")
-        .description("ATP, with your sleep, HRV, Load and burn.")
+        .description("ATP, with your sleep and Load.")
         .supportedFamilies([.systemMedium])
         .contentMarginsDisabled()
     }
@@ -76,7 +76,7 @@ struct BodyFoodWidget: Widget {
             HomeScreen(link: .today) { MediumView(face: entry.face, food: true) } ground: { CellGround() }
         }
         .configurationDisplayName("Body and food")
-        .description("ATP, sleep and Load, with the kcal and protein left today.")
+        .description("ATP, with the kcal and protein left today.")
         .supportedFamilies([.systemMedium])
         .contentMarginsDisabled()
     }
