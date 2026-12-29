@@ -35,6 +35,18 @@ import Foundation
     private var following = false
     /// The phone was locked, so the read is owed.
     private var owed = false
+    /// Reads of the page under way.
+    private var pages = 0
+    /// Updates that do not have today's readings yet, by number, and whether Health had said there are new ones. An
+    /// update can join the one under way, and then only that one reads (`ReadTurns.body`).
+    private var waiting: [Int: Bool] = [:]
+    private var updates = 0
+    /// The page's read worked, and the body records are to follow it.
+    private var due = false
+    /// The last read did not get to its end.
+    private var failed = false
+    /// What Today has to say while it has no ATP: that a read is under way, or that the last one failed.
+    public var waits: BodyScreen.Waits? { pages > 0 || !waiting.isEmpty || due ? .reading : failed ? .failed : nil }
     /// A round has saved its records, and the scores and the page have not had them yet.
     private var unshown = false
 
@@ -48,7 +60,12 @@ import Foundation
     /// What the page asked for. The body records follow it.
     public func page(since: String) async -> HealthDays.Reply {
         let phone = phone
+        pages += 1
         let reply = await turns.page { await phone.readPage(since: since) }
+        pages -= 1
+        (due, failed) = (reply.ok, !reply.ok)
+        // It opened a moment before the phone was unlocked.
+        if !reply.ok, !phone.isUnlocked { owed = true }
         if reply.ok {
             if !phone.isConnected { phone.connect() }
             follow()
@@ -60,6 +77,10 @@ import Foundation
     /// `newReadings`: Health has just said so, and a read under way may be past them.
     public func update(newReadings: Bool = false, done: @escaping () -> Void = {}) {
         let time = Time(done: done)
+        updates += 1
+        let id = updates
+        waiting[id] = newReadings
+        due = false
         time.start(phone) { [self, turns] in
             // While iOS still gives the app time.
             showSaved()
@@ -69,7 +90,9 @@ import Foundation
             let phone = phone
             do {
                 try await turns.body(newReadings: newReadings) {
+                    let before = await self.waiting
                     try await phone.readBody {
+                        await self.todayIsIn(for: before)
                         // Older years can take long, or fail. Today's scores do not wait for them.
                         await phone.refreshScores()
                         await phone.tellPage()
@@ -79,17 +102,21 @@ import Foundation
                     }
                     // New readings can start another round, and that one can be cut off.
                     await self.roundSaved()
+                    await self.todayIsIn(for: before)
                 }
+                ended(id, failed: false)
                 (owed, unshown) = (false, false)
                 phone.ended(nil)
                 phone.refreshScores()
             } catch is CancellationError {
                 // The page's read took its turn, or the time was up. The next one goes on from the last month saved.
+                ended(id, failed: true)
                 showSaved()
                 return time.end()
             } catch {
                 // Such as a phone locked in the middle of it. Nothing that was kept is lost.
                 owed = true
+                ended(id, failed: true)
                 phone.ended(error)
                 if unshown { phone.refreshScores() }
                 unshown = false
@@ -100,6 +127,18 @@ import Foundation
     }
 
     private func roundSaved() { unshown = true }
+
+    /// A round has today's readings in. The older months after them keep nobody waiting. New readings that came after
+    /// the round began are in the next one. `before`: the updates that waited as it began.
+    private func todayIsIn(for before: [Int: Bool]) {
+        waiting = waiting.filter { id, newReadings in newReadings && before[id] == nil }
+        failed = false
+    }
+
+    /// An update has ended. One that has had today's readings says nothing more about today.
+    private func ended(_ id: Int, failed: Bool) {
+        if waiting.removeValue(forKey: id) != nil { self.failed = failed }
+    }
 
     /// For a read that is cut off after a round that worked.
     private func showSaved() {

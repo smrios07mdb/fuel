@@ -193,9 +193,12 @@ Use the first row that fits.
 | Apple Health is not connected | "Connect Apple Health." | "Today reads your sleep and heart readings from it." | Connect Apple Health | two empty circles and the dashed Tor, no health cells. A planned workout still opens from My day |
 | The day could not be worked out | "Today could not be worked out." | "Unlock the phone, then try again." | Try again | all empty |
 | The readings are read again after an update of the app | above the cell: "Updating your readings after the update. Keep mTOR open." The cell shows the last scores | above the cell: "These are your last scores, from today at 7:10 AM." | none for the update | the last scores. With none to show there is only the first line. With no ATP among them the message is "No ATP yet." |
+| Last night is not in yet, and Apple Health is being read | above the cell: "Reading Apple Health…" The cell shows the last scores | above the cell: "These are your last scores, from yesterday at 10:10 PM." | none for the read | the last scores. With none to show there is only the first line |
+| The same, and that read failed | above the cell: "Apple Health could not be read. Try again." | the same | Try again, above the cell | the last scores |
 | Today has no readings, and the app has not read it from Apple Health yet | "Still reading Apple Health." | "It is quicker while mTOR is open." | Start workout, if one is planned | all empty |
 | After midnight, until the night is in (`docs/body.md`) | "No ATP yet." | "It comes once your night's sleep is in." | Start workout, if one is planned | ATP is empty, and Sleep too. The rest show what was read |
 | No readings yet today | "No readings yet." | "Wear your watch to bed and through the day." | Start workout, if one is planned | all empty |
+| No readings yet today, and the last read of Apple Health gave nothing at all | "No readings yet." | "No Health data found. Check Settings, Health, Data Access." | Start workout, if one is planned | all empty |
 | Fewer than 7 nights of readings | "Learning your usual." | "ATP needs 7 nights. 3 are in." | Start workout, if one is planned | ATP is empty. The rest show what was read |
 | Last night is missing, or cannot give a ATP | "No ATP today." | why: no sleep recorded, or too few heart rate variability readings, or none | Start workout, if one is planned | ATP is empty, and Sleep too with no sleep recorded. The rest show what was read |
 

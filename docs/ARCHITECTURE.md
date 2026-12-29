@@ -110,7 +110,7 @@ A cut or a bulk ends at the goal weight. Only the page works it out (`checkGoal`
 | Watch: `pack.json` | the last pack | the phone makes a new one |
 | Watch: `entries.json` | entries made on the watch | the phone, once it confirms them |
 
-- `fuel.previous.json` is the last readable data before the latest change. No screen reads it.
+- `fuel.previous.json` is the last readable data before the latest change. No screen reads it. If `fuel.json` were ever gone and it is not, the page is given it, so that starter data is never saved over a phone that has data (`FileStore.swift`).
 - Snapshots: the last 7 days used, 3 from before an erase, import or restore, 3 from before a first read of Apple Health, and on the web 5 from before an update.
 - The iCloud copy is made at the first save of a day, and that day's file is brought up to date when mTOR goes to the background. A day's file is made only once iCloud has listed the copies it has, and is not replaced by data that lost much of it (`CloudCopies.swift`). It keeps 14, plus one a month for 6 months.
 - Apple scores typed on the watch are in the phone's `Apple` folder and nowhere else.
@@ -148,7 +148,8 @@ Back up first: older code may not read newer data. `README.md` has the steps.
 | --- | --- |
 | A save fails | a bar: "Not saved. Your last change is only on this screen." |
 | Saved data is damaged | a bar: "Your saved data could not be read. It has been kept." |
-| The data will not open, or is newer than the app | the screen "mTOR did not open" |
+| The data will not open, or is newer than the app | the screen "mTOR did not open". Data that would not open is tried again on return and every 2 seconds on screen, and shows by itself |
+| Last night is not read from Apple Health yet, or that read failed | the last scores with their day, under "Reading Apple Health…" or "Apple Health could not be read. Try again." |
 | USDA cannot be reached | a message under the search |
 | The iCloud copy fails | the reason, on the Backup screen |
 | The phone cannot add a watch entry | it waits, listed on Backup under "From your watch" |

@@ -1089,7 +1089,7 @@ const SP={
 };
 function healthPage(){
   const on=healthOn(),last=S.healthRead,when=last?snapWhen({t:last.at}):'',none=!!(last&&last.none);
-  const say=on?healthLine():healthBusy?'Reading Apple Health…':'mTOR can read your weight, burn and workouts from Apple Health, and write what you log.';
+  const say=on?healthLine():healthBusy?READING:'mTOR can read your weight, burn and workouts from Apple Health, and write what you log.';
   const read=[on?'Read Apple Health':'Connect Apple Health','data-a="healthRead"'+(healthBusy?' disabled':'')],enter=['Enter burn','data-a="healthManual"'];
   const write=on?writeHTML():'',from=write&&writeSet().from;
   return (on?lead(say,null,read,enter):lead(say,read,enter))
@@ -1263,7 +1263,7 @@ Object.assign(A,{
   },
   reopen(){
     load();if(unopened)return toast('Still could not be opened.');
-    rest=restLoad();render();offerSnapshot();addWaiting();sendPack();askHealth();writeHealth(true);askBody();
+    opened();
   },
   retry(){
     if(save()){render();done('Saved');askOpenScores()} // what did not save may be a watch workout, which Load counts

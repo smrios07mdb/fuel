@@ -1586,3 +1586,106 @@ test('Today says the goal weight is reached, on today only, until it is answered
   await app.tap('goalKeep');
   assert.doesNotMatch(words(app.screen()), /reached your 80 kg goal/);
 });
+
+// ---------- opening mTOR before the night is read ----------
+// What the phone answers while it reads Apple Health on a morning (BodyScreen.Reply.shown): the scores of the day before.
+const yesterdays = (k, waits) => ({ ...bodyDay('2030-01-14'), k, of: '2030-01-14', updating: true, waits, at: new Date(2030, 0, 14, 22, 10).getTime(), tonight: undefined });
+
+test('while Apple Health is read in the morning, the last scores stay with their day', async () => {
+  const { app } = made();
+  setClock(app, '2030-01-15T07:53:00');
+  const arrives = reply => app.context.window.fuelBody(JSON.stringify(reply));
+  await app.tap('tab', { t: 'today' });
+  arrives(yesterdays('2030-01-15', 'reading'));
+  let said = words(app.screen());
+  assert.match(said, /Reading Apple Health…/);
+  assert.match(said, /These are your last scores, from yesterday at 10:10 PM\./);
+  assert.match(said, /Health that day, against usual/);
+  assert.doesNotMatch(said, /No readings yet|Wear your watch|Updating your readings/);
+  assert.ok(!app.screen().includes('data-a="bodyReread"'));
+
+  arrives(yesterdays('2030-01-15', 'failed'));
+  said = words(app.screen());
+  assert.match(said, /Apple Health could not be read\. Try again\./);
+  assert.match(said, /from yesterday at 10:10 PM/);
+  assert.ok(app.screen().includes('data-a="bodyReread"'));
+
+  arrives(bodyDay('2030-01-15'));
+  assert.doesNotMatch(words(app.screen()), /last scores/);
+});
+
+test('Try again after a failed read asks for Apple Health and the day again', async () => {
+  const reads = [], { app, phone } = made(bodyStorage(), { ...bodyPhone(), read: since => reads.push(since) });
+  setClock(app, '2030-01-15T07:53:00');
+  await app.context.window.fuelHealthRead(JSON.stringify({ ok: false }));
+  await app.tap('tab', { t: 'today' });
+  app.context.window.fuelBody(JSON.stringify(yesterdays('2030-01-15', 'failed')));
+  reads.length = phone.asked.length = 0;
+  await app.tap('bodyReread');
+  assert.equal(reads.length, 1);
+  assert.deepEqual(phone.asked, ['2030-01-15']);
+});
+
+test('with no last scores, a read under way is one line and no row of dashes', async () => {
+  const { app } = await openBody(k => ({ ...emptyDay(k), updating: true, waits: 'reading' }));
+  assert.match(words(app.screen()), /Reading Apple Health…/);
+  assert.ok(!app.screen().includes('class="mc"') && !app.screen().includes('class="cell"'));
+});
+
+test('a return to mTOR asks for Today again, and a locked phone does not wipe it meanwhile', async () => {
+  const { app, phone, k } = await openBody();
+  const before = app.screen();
+  app.context.document.hidden = true;
+  app.context.window.fuelScoresChanged(); // the watch sent something, and the files are closed
+  app.context.window.fuelBody(JSON.stringify({ ok: false, k }));
+  assert.equal(app.screen(), before);
+
+  app.context.document.hidden = false;
+  phone.asked.length = 0;
+  app.fire('visibilitychange', {});
+  assert.deepEqual(phone.asked, [k]);
+  // looked at, a day that fails says so
+  app.context.window.fuelBody(JSON.stringify({ ok: false, k }));
+  assert.match(words(app.screen()), /Today could not be worked out\. Unlock the phone, then try again\./);
+});
+
+test('a read that failed has Today ask again, as nothing else follows it', async () => {
+  const { app, phone, k } = await openBody();
+  phone.asked.length = 0;
+  await app.context.window.fuelHealthRead(JSON.stringify({ ok: false }));
+  assert.deepEqual(phone.asked, [k]);
+});
+
+test('when Apple Health gives nothing at all, Today says where to look', async () => {
+  const { app } = await openBody(emptyDay);
+  app.run('S.healthRead={at:Date.now(),none:true};render()');
+  assert.match(words(app.screen()), /No readings yet\. No Health data found\. Check Settings, Health, Data Access\./);
+});
+
+test('a phone that has read Apple Health stays connected when the browser storage is lost', () => {
+  const at = Date.now(), phone = { ...bodyPhone(), last: () => ({ at }) }, packs = [];
+  const watch = { waiting: () => [], added() {}, pack: (text, scores) => packs.push(scores), erased() {} };
+  const { app } = made(memoryStorage(), phone, watch);
+  assert.doesNotMatch(words(app.screen()), /Connect Apple Health/);
+  assert.equal(phone.asked.length, 1);
+  assert.deepEqual(packs, [true], 'the watch and the widgets keep their scores');
+  // one that never read it is still asked to connect
+  const fresh = made(memoryStorage(), { ...bodyPhone(), last: () => null });
+  assert.match(words(fresh.app.screen()), /Connect Apple Health/);
+});
+
+test('a file that opens late, with the browser storage lost, still sends the watch its scores', () => {
+  let locked = true;
+  const packs = [], files = memoryStorage();
+  const file = { ...files, getItem: k => { if (locked) throw new Error('locked'); return files.getItem(k); } };
+  // while the phone is locked it cannot say either that Apple Health was read
+  const phone = { ...bodyPhone(), last: () => (locked ? null : { at: Date.now() }) };
+  const watch = { waiting: () => [], added() {}, pack: (text, scores) => packs.push(scores), erased() {} };
+  const app = openApp(memoryStorage(), undefined, file, watch, phone);
+  assert.match(app.screen(), /mTOR did not open/);
+  assert.deepEqual(packs, []);
+  locked = false;
+  app.fire('visibilitychange');
+  assert.doesNotMatch(words(app.screen()), /did not open|Connect Apple Health/);
+  assert.deepEqual(packs, [true]);
+});

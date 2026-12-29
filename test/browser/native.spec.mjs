@@ -238,14 +238,32 @@ test('a data file that cannot be read is not shown as an empty log, and Try agai
   await expect(page.locator('#toast')).toHaveText('Still could not be opened.');
   expect(phone.writes).toBe(0);
 
+  // held back here, so that the button and not the page's own next try opens it
+  await page.evaluate(() => Object.defineProperty(document, 'hidden', { configurable: true, value: true }));
   phone.unreadable.clear();
   await button(page.locator('#app'), 'Try again').click();
   await expect(page.locator('nav')).toBeVisible();
+  await page.evaluate(() => delete document.hidden);
   await tab(page, 'Foods');
   await expect(entry(page)).toHaveCount(1);
   await expect(bar(page)).toBeHidden();
   await pasteLine(page);
   expect(logged(phone.files.get('fuel.v1'))).toBe(2);
+});
+
+test('a data file that could not be read opens by itself once it can be, with nothing written over it', async ({ context }) => {
+  const phone = newPhone({ 'fuel.v1': SAVED });
+  phone.unreadable.add('fuel.v1');
+  const page = await openApp(context, phone);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('mTOR did not open');
+  await page.waitForTimeout(2500); // it has tried again meanwhile
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('mTOR did not open');
+  expect([phone.writes, phone.pack, phone.written.length]).toEqual([0, null, 0]);
+  phone.unreadable.clear(); // the phone was unlocked. No tap and no reload
+  await expect(page.locator('nav')).toBeVisible();
+  expect(phone.files.get('fuel.v1')).toBe(SAVED);
+  await tab(page, 'Foods');
+  await expect(entry(page)).toHaveCount(1);
 });
 
 test('a kept copy that cannot be read does not stop the app from opening', async ({ context }) => {

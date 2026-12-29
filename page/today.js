@@ -28,6 +28,7 @@ function bodyArrived(reply){
   let r=null;try{r=JSON.parse(reply)}catch(e){}
   if(!r||!isDay(r.k))return;
   const was=bodyDays[r.k];
+  if(!r.ok&&was&&was.ok&&document.hidden)return; // the phone is locked. What is here stands until mTOR is looked at again, and then it asks
   bodyDays[r.k]=r.ok&&Array.isArray(r.numbers)&&Array.isArray(r.workouts)&&Array.isArray(r.parts)?r:{ok:false,k:r.k};
   workoutRead(r.k,was);
   if(ui.tab==='today'&&r.k===bodyKey())showAdded();
@@ -217,8 +218,9 @@ function stillReading(k){
    words come only where a score is missing, with why. Plain code, never a model.
    d: the day as the app worked it out. past: a day before today. workout: {done, started} of the day, null on a rest
    day. short: {protein, kcal} still to eat, 0 when not short. reading: stillReading of the day.
+   nothing: the last read of Apple Health gave nothing at all.
    Returns {line, sub, button}: the words, '' for none, and the button 'workout', 'foods', 'health', 'retry' or null */
-function todayMessage({d,past,workout,short,reading}){
+function todayMessage({d,past,workout,short,reading,nothing}){
   if(d.state==='unlinked')return {line:'Connect Apple Health.',sub:'Today reads your sleep and heart readings from it.',button:'health'};
   if(d.state==='failed')return {line:`${past?'This day':'Today'} could not be worked out.`,sub:'Unlock the phone, then try again.',button:'retry'};
   const button=past||!workout?null:!workout.done?'workout':short.protein>0||short.kcal>0?'foods':null;
@@ -228,7 +230,7 @@ function todayMessage({d,past,workout,short,reading}){
   if(past)return {line:`No ${SCORE} that day.`,sub:noReady(d,false,true),button};
   if(d.updating)return {line:`No ${SCORE} yet.`,sub:'',button}; // last night may not be read yet
   if(d.why==='nightAhead')return {line:`No ${SCORE} yet.`,sub:'It comes once your night’s sleep is in.',button};
-  if(d.readings===false)return {line:'No readings yet.',sub:'Wear your watch to bed and through the day.',button};
+  if(d.readings===false)return {line:'No readings yet.',sub:nothing?NO_HEALTH:'Wear your watch to bed and through the day.',button};
   return {line:`No ${SCORE} today.`,sub:noReady(d,true,true),button};
 }
 /* the day's workout as Today needs it, or null on a rest day: none, or marked Rest day on Foods and not done */
@@ -248,7 +250,7 @@ function foodShort(k){
   return {protein:Math.max(0,r0(T.p)-r0(t.p)),kcal:t.kcal<0.9*T.kcal?r0(T.kcal)-r0(t.kcal):0};
 }
 function cellCard(b,k,workout){
-  const m=todayMessage({d:b,past:k!==today(),workout,short:foodShort(k),reading:b.readings===false&&stillReading(k)});
+  const m=todayMessage({d:b,past:k!==today(),workout,short:foodShort(k),reading:b.readings===false&&stillReading(k),nothing:!!(S.healthRead&&S.healthRead.none)});
   // on a day that says Rest, starting is not what the card asks for
   const button=m.button==='workout'?`<button class="btn${b.band==='Rest'?'':' pri'} full" ${workout.open}>${workout.started?'Continue workout':'Start workout'}</button>`
     :m.button==='foods'?'<button class="btn pri full" data-a="tab" data-t="foods">Open Foods</button>'
@@ -353,14 +355,15 @@ function vToday(){
   // the large title has no room for a year beside the buttons, so the line under it says it
   const head=`<div class="top foodtop"><div><h1>${now?'Today':monthDay(k)}</h1><p>${now?niceDate(k):dayDiff(k,today())===1?'Yesterday':parseD(k).toLocaleDateString('en-US',{weekday:'long'})+(oldDay(k)?', '+k.slice(0,4):'')}</p></div><div class="datenav">${nav(-1,'Previous day',BACK)}${now?'':nav(1,'Next day',NEXT)}${gearBtn()}</div></div>${recoverNote()}${now?goalNotice():''}`;
   const workout=todayWorkout(k),say=(text,more='')=>`<div class="card tsay"><p class="ans">${text}</p>${more}</div>`;
+  const wait=(b,more='')=>say(rereadLine(b),more+(b.waits==='failed'?`<div class="btns" style="margin:12px 0 8px">${btn(['Try again','data-a="bodyReread"'])}</div>`:''));
   const rest=myDay(k,b&&b.ok?b:null,workout)+todayLinks();
   let h;
   const empty=()=>({numbers:bodyRows().map(id=>({id}))}); // every cell with two dashes
   if(!healthOn())h=cellCard({state:'unlinked'},k,workout)+myDay(k,null,workout);
   else if(!b)h=say(rereadLine(bodyRead())||'Reading this day…')+rest;
   else if(!b.ok)h=cellCard({state:'failed'},k,workout)+myDay(k,null,workout)+healthCells(empty(),now)+todayLinks();
-  else if(b.updating&&!b.readings)h=say(rereadLine(b))+rest;
-  else if(b.updating&&now)h=say(rereadLine(b),any&&isNum(b.at)?`<p class="note">These are your last scores, from ${atWhen(b.at)}.</p>`:'')
+  else if(b.updating&&!b.readings)h=wait(b)+rest;
+  else if(b.updating&&now)h=wait(b,any&&isNum(b.at)?`<p class="note">These are your last scores, from ${atWhen(b.at)}.</p>`:'')
     +(any?cellCard(b,from,todayWorkout(from)):'')+(fresh?warningsHTML(b,now,true):'')+myDay(k,fresh?b:null,workout)+healthCells(b,fresh)+todayLinks();
   else if(!b.readings&&!now)h=say(stillReading(k)?'No readings for this day yet. mTOR is still reading Apple Health.':'No readings for this day. Apple Health has nothing from the watch for it.')+rest;
   else h=cellCard(b,k,workout)+(b.readings?warningsHTML(b,now,true):'')+myDay(k,b,workout)+healthCells(b,now)+todayLinks();
@@ -588,6 +591,7 @@ function vBodyWeek(){
 /* ---------- actions ---------- */
 Object.assign(A,{
   bodyStep(d){const k=addDays(bodyKey(),+d.n);if(k>today())return;ui.bodyDay=k===today()?null:k;render();askBody()},
+  bodyReread(){askHealth(true);askBody()},
   bodyAsk(){delete bodyDays[bodyKey()];render();askBody()},
   bodyHealth(){folds.clear();ui.tab='settings';ui.sp='health';window.scrollTo(0,0);render();askScores()},
   readyOpen(){const b=bodyDays[bodyKey()];if(!b||!b.ok)return;ui.ready=true;leaveToday();render()},

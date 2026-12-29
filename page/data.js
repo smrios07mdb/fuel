@@ -607,6 +607,9 @@ const NO_COPY='No safety copy could be made, so nothing was changed. Back up, th
 const firstBurn=()=>Object.keys(S.health).filter(k=>healthTotal(k)>0).sort()[0];
 const inApp=()=>!!window.fuelHealth;
 const healthOn=()=>{try{return localStorage.getItem(HEALTH_ON)==='1'}catch(e){return false}};
+/* The app has read Apple Health, so it is connected, also when the browser storage that says so was lost. Without this Today
+   would ask to connect it, and the watch and the widgets would lose their scores */
+function knowHealth(){if(inApp()&&!healthOn()&&isNum(bodyRead().at))try{localStorage.setItem(HEALTH_ON,'1')}catch(e){}}
 let healthBusy=null; // the read under way: {since, asked}. asked: a tap, which is owed an answer
 function askHealth(asked){
   if(!inApp()||unopened||bad||!(asked||healthOn()))return;
@@ -668,7 +671,7 @@ async function healthArrived(reply){
   if(unopened||bad||rep)return; // the data did not open or is about to be replaced: the next read brings it again
   // a redraw only when there is something new on the screen: a return to the app should not move it
   const redraw=changed=>{if(changed||was.asked||ui.tab==='settings')showAdded()};
-  if(!ok){if(was.asked)toast(HEALTH_FAILED);writeHealth(true);return redraw()}
+  if(!ok){if(was.asked)toast(HEALTH_FAILED);writeHealth(true);redraw();return askOpenScores()} // nothing follows this read, so the open screen has to ask
   try{localStorage.setItem(HEALTH_ON,'1')}catch(e){}
   writeSet(); // writing starts with the day of connecting
   if(noCopy){toast(NO_COPY);writeHealth(true);return redraw()}
@@ -706,8 +709,9 @@ function showFirst(f){sheet('Burn from your watch, before and after',`<div class
    read is the later one of the page's and the app's. fuelHealth.last gives {at, reached, updating, nothing}: reached is the day that a
    read of older days has gone back to, and updating is true while an update of the app has the readings read again. With nothing too, Health gave none, and no read is under way. On a locked phone it gives nothing, and what the page knows stands */
 function bodyRead(){try{return (window.fuelHealth.last&&window.fuelHealth.last())||{}}catch(e){return {}}}
-const UPDATING='Updating your readings after the update. Keep mTOR open.';
-const rereadLine=got=>got.nothing?NO_HEALTH:got.updating?UPDATING:''; // got: that, or a day of Today
+const READING='Reading Apple Health…',UPDATING='Updating your readings after the update. Keep mTOR open.';
+// got: that, or a day of Today, which can also wait for a read
+const rereadLine=got=>got.nothing?NO_HEALTH:got.waits?got.waits==='failed'?HEALTH_FAILED:READING:got.updating?UPDATING:'';
 const lastRead=got=>Math.max(S.healthRead?S.healthRead.at:0,isNum(got.at)?got.at:0);
 function atWhen(at){
   const k=ymd(new Date(at)),t=today();
@@ -715,10 +719,10 @@ function atWhen(at){
 }
 function healthLine(){ // on Settings, Apple Health, once connected
   const got=bodyRead(),at=lastRead(got);
-  if(healthBusy&&healthBusy.asked)return 'Reading Apple Health…';
+  if(healthBusy&&healthBusy.asked)return READING;
   if(got.updating)return rereadLine(got);
   if(isDay(got.reached))return `mTOR is still reading older days, newest first. It has gone back to ${parseD(got.reached).toLocaleDateString('en-US',{month:'long',year:'numeric'})}. It goes on by itself, and is quicker while mTOR is open.`;
-  if(healthBusy&&!at)return 'Reading Apple Health…';
+  if(healthBusy&&!at)return READING;
   if(S.healthRead&&S.healthRead.none&&!got.at)return NO_HEALTH;
   return at?`Last read ${atWhen(at)}. mTOR reads by itself every day.`:'Apple Health is connected, and not read yet.';
 }

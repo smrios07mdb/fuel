@@ -22,11 +22,13 @@ public final class FileStore {
     }
 
     /// Nil when nothing is saved under the key. Throws when something is there but cannot be read.
+    /// The data file is replaced and never removed, so a phone that holds only the previous one is not an empty phone:
+    /// that one is given, and no fresh start is saved over it.
     public func value(for key: String) throws -> String? {
         let url = try file(for: key)
         guard key == Self.dataKey else { return try bytes(at: url).map(Self.text) }
         do {
-            let value = try bytes(at: url).map(Self.text)
+            let value = try (bytes(at: url) ?? bytes(at: folder.appending(path: Self.previousFile))).map(Self.text)
             dataNotRead = false
             return value
         } catch {
