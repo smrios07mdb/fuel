@@ -24,7 +24,7 @@ public struct Tor: Equatable, Sendable {
     public let state: State
     /// The score, or two dashes.
     public let number: String
-    /// A small spark by the eyes: the live ATP is in its top range. Only the watch has a live number.
+    /// A spark on each side of the eyes: the live ATP is in its top range. Only the watch has a live number.
     public let spark: Bool
     /// Arms up and happy eyes, while Load is inside today's aim. The watch's Tor never flexes.
     public let flexed: Bool
@@ -56,15 +56,18 @@ public struct Tor: Equatable, Sendable {
     /// An old score or none: a dim body, and a small z by the eyes.
     public var asleep: Bool { state == .old || state == .noScore }
 
-    /// The middle of the spark, in the box: up and right of the eyes, where a sleeping Tor has its z. It stays inside the
-    /// body, clear of the line round it, so that it shows on a black face too.
-    public static let sparkAt = Point(x: 41.5, y: 12)
-    /// Its corners: four points, clockwise from the top one.
-    public static func sparkCorners(reach: Double = 3.6, waist: Double = 1) -> [Point] {
+    /// The two sparks, in the box: a larger one up and right of the eyes, where a sleeping Tor has its z, and a smaller
+    /// one left of them. Each is four points, clockwise from the top one. They stay inside the body, clear of the line
+    /// round it, so that they show on a black face too.
+    public static let sparks: [[Point]] = [
+        spark(x: 41.5, y: 12, reach: 3.6, waist: 1), spark(x: 14, y: 11.5, reach: 2.4, waist: 0.8),
+    ]
+
+    private static func spark(x: Double, y: Double, reach: Double, waist: Double) -> [Point] {
         (0..<8).map { i in
             let turn = Double.pi / 4 * Double(i)
             let radius = i % 2 == 0 ? reach : waist
-            return Point(x: sparkAt.x + radius * sin(turn), y: sparkAt.y - radius * cos(turn))
+            return Point(x: x + radius * sin(turn), y: y - radius * cos(turn))
         }
     }
 

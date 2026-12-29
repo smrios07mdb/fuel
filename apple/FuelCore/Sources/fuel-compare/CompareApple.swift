@@ -80,7 +80,8 @@ extension Compare {
             "Live \(BodyScores.name): same range on \(same) of \(pairs.count) \(scored) (\(Int((Double(same) / count * 100).rounded()))%).",
         ]
         if pairs.count < scores.count {
-            lines.append("\(scores.count - pairs.count) more of Apple's scores have no live number of ours.")
+            let more = scores.count - pairs.count
+            lines.append("\(more) more of Apple's scores \(more == 1 ? "has" : "have") no live number of ours.")
         }
         return lines.joined(separator: "\n")
     }

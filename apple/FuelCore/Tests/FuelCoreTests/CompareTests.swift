@@ -86,7 +86,7 @@ import Testing
         #expect(lines[4] == ["2030-01-01", "15:00", "7", "Steady", "8", "Charged", "+1"])
         #expect(table.contains("Live ATP: average gap 1.0 over 4 scores. Ours minus Apple's is +0.5 on average."))
         #expect(table.contains("Live ATP: same range on 2 of 4 scores (50%)."))
-        #expect(table.contains("1 more of Apple's scores have no live number of ours."))
+        #expect(table.contains("1 more of Apple's scores has no live number of ours."))
         #expect(Compare.appleTable([scores[4]], ranges: ranges, timeZone: .gmt).contains("none has a live ATP"))
     }
 
