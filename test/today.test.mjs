@@ -1473,9 +1473,10 @@ test('the ATP script says in plain words which part leads, what each reading gav
 });
 
 test('the ATP script names every reading that the watch sends', () => {
-  const live = read('apple/FuelCore/Sources/FuelCore/LiveReady.swift'), script = read('apple/why-atp.mjs');
-  const names = [...live.matchAll(/^ {16}"(\w+)": /gm)].map(m => m[1]);
-  assert.equal(names.length, 12);
+  const code = name => read(`apple/FuelCore/Sources/FuelCore/${name}.swift`), script = read('apple/why-atp.mjs');
+  // In a list, one on each line, or put in by its name.
+  const names = [...(code('LiveReady') + code('LiveInputs')).matchAll(/^ {12,16}"(\w+)": |night\["(\w+)"\] = /gm)].map(m => m[1] ?? m[2]);
+  assert.equal(names.length, 13);
   for (const name of names) assert.match(script, new RegExp(`[{ ]${name}: ['"]`), name);
 });
 

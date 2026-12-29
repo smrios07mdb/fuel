@@ -49,6 +49,8 @@ struct AppleMoment {
     /// Of that day, for the fit of Sleep.
     let night: BodyScores.Row
     private let sleeps: [BodyScores.Row]
+    /// What the phone would have sent of the new inputs.
+    private let inputs: PackBody.Live.Inputs?
     private let naps: LiveDay
     private let now: Date
     private let clock: Calendar
@@ -126,6 +128,7 @@ struct AppleMoment {
         }
         // Sleep comes later, by the weights it is asked for.
         (live.sleep, live.recentSleep) = (nil, nil)
+        inputs = live.inputs
         body.live = live
         let read = LiveDay(day, midnight: midnight)
         let all = Self.steps.map { step -> LiveReady? in
@@ -147,6 +150,11 @@ struct AppleMoment {
         hasSleep = sleeps.last.flatMap { SleepWeights(settings.sleep).score($0) } != nil
     }
 
+    /// What is set against Apple's sleep score: the separate score with the new inputs, and Sleep by these weights without.
+    func sleepScore(_ weights: SleepWeights) -> Double? {
+        (settings.live.inputs.new ? inputs?.sleep : nil) ?? weights.score(night)
+    }
+
     /// The part Sleep at each of `steps`, with Sleep of every day worked out by these weights.
     func sleep(_ weights: SleepWeights) -> [Double] {
         let rows = sleeps.map { row in
@@ -158,7 +166,7 @@ struct AppleMoment {
             let today = rows.last
         else { return Self.steps.map { _ in 0 } }
         var live = PackBody.Live()
-        (live.sleep, live.recentSleep) = (usual.sleep, usual.recentSleep)
+        (live.sleep, live.recentSleep, live.inputs) = (usual.sleep, usual.recentSleep, inputs)
         var body = PackBody(day: today.k)
         (body.ready, body.live) = (.init(day: today.k, value: 0), live)
         body.sleep = today.sleep.map { .init(day: today.k, value: $0) }
@@ -217,7 +225,15 @@ extension ScoreSettings {
         var all = self
         all.live.activity.worstAtUsuals *= steps[0]
         for vital in Self.vitals { all.live.vitals[keyPath: vital.path].full *= steps[1] }
+        all.live.inputs.vitals.offWidth *= steps[1]
         all.live.sleep.worstUnder *= steps[2]
+        return all
+    }
+
+    /// The same rule with the new inputs of the live ATP, or with the old ones.
+    func with(newInputs: Bool) -> ScoreSettings {
+        var all = self
+        all.live.inputs.new = newInputs
         return all
     }
 
