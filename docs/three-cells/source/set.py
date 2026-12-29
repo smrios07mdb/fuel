@@ -10,10 +10,11 @@ _spec.loader.exec_module(G); sys.argv = _keep
 T, C, H = G.T, G.C, G.H
 INK, PINK, LIME, CORAL, SUN, DISP = T.INK, T.PINK, T.LIME, T.CORAL, T.SUN, T.DISP
 BLUE, ORANGE = '#8FB1FF', '#FFA245'                 # version b only: two colours the look does not have yet
+LILAC = '#B5A1FF'                                   # version a only: Load with no aim to go by. Violet, made lighter
 def mix(c, k=.58):
     """The colour with k parts of white: the part of Load that is not lit yet."""
     return '#' + ''.join('%02X' % round(int(c[i:i + 2], 16) * (1 - k) + 255 * k) for i in (1, 3, 5))
-PALE = {c: mix(c) for c in (LIME, SUN, CORAL, PINK, BLUE, ORANGE)}
+PALE = {c: mix(c) for c in (LIME, SUN, CORAL, PINK, BLUE, ORANGE, LILAC)}
 AIM, TOP = G.AIM, G.TOP
 DIMFILL, DIMLINE = '#1B1638', '#8C84B8'             # Tor's old score, in docs/tor-everywhere/source/gen.py
 NS = 'vector-effect="non-scaling-stroke"'
@@ -63,8 +64,8 @@ def eyes(kind, p, halo=False):
         if kind == 'open': one = '<circle cx="%s" cy="%s" r="2.500" fill="%s"/>' % (x, y, ink) + ('' if p['tint'] else '<circle cx="%s" cy="%s" r=".800" fill="#fff"/>' % (x + .9, y - .9))
         elif kind == 'half': one = '<path d="M%s %sa2.600 2.600 0 0 0 5.200 0z" fill="%s"/>' % (x - 2.6, y, ink)
         elif kind == 'awake':
-            one = ('<circle cx="%s" cy="%s" r="3" fill="%s" stroke="%s" stroke-width="1.200"/><circle cx="%s" cy="%s" r="1.150" fill="%s"/>' % (x, y, 'none' if p['tint'] else '#fff', ink, x, y, ink)
-                   + '<path d="M%s %sq2.600 2 5.200 0" fill="none" stroke="%s" stroke-width="1" stroke-linecap="round"/>' % (x - 2.6, y + 4.4, ink))
+            one = ('<circle cx="%s" cy="%s" r="2.700" fill="%s" stroke="%s" stroke-width="1.200"/><circle cx="%s" cy="%s" r="1.150" fill="%s"/>' % (x, y, 'none' if p['tint'] else '#fff', ink, x, y, ink)
+                   + '<path d="M%s %sq2.600 2 5.200 0" fill="none" stroke="%s" stroke-width="1" stroke-linecap="round"/>' % (x - 2.6, y + 4.2, ink))
         else:
             d = {'happy': 'M%s %sq2.600 -3.400 5.200 0' % (x - 2.6, y + 1), 'shut': 'M%s %sq2.600 2.800 5.200 0' % (x - 2.6, y - .4),
                  'strain': 'M%s %sl%s 2.200l%s 2.200' % (x + (2 if i else -2), y - 2.2, -4 if i else 4, 4 if i else -4)}[kind]
@@ -80,13 +81,14 @@ def sparks(p, at):
     pts = lambda x, y, reach, waist: ' '.join('%.2f,%.2f' % (x + (reach if i % 2 == 0 else waist) * math.sin(math.pi / 4 * i), y - (reach if i % 2 == 0 else waist) * math.cos(math.pi / 4 * i)) for i in range(8))
     return ''.join('<polygon points="%s" fill="%s"/>' % (pts(*a), p['ink']) for a in at)
 def cap(p, line):
-    """The nightcap. Only Sleep wears it, in every state. It stands above the body, so it shows in one colour too."""
+    """The nightcap. Only Sleep wears it, in every state. It stands out of the bean but stays in the box of 56, where the app can draw."""
     st = ' stroke="%s" stroke-width="%s" stroke-linejoin="round" %s' % (p['capedge'], line, NS) if p['capedge'] else ''
-    return ('<g transform="translate(18 7.400) rotate(-17) scale(.8)"><path d="M-9 0C-8.500 -9 0 -13.500 6.500 -11.500C11.500 -10 14.500 -6.500 15.500 -3L11.500 -2.500C10 -5 8.500 -6 6.500 -5.500C8 -4 8.700 -2 9 0Z" fill="%s"%s/>'
+    return ('<g transform="translate(14.800 9.700) rotate(-17) scale(.74)"><path d="M-9 0C-8.500 -9 0 -13.500 6.500 -11.500C11.500 -10 14.500 -6.500 15.500 -3L11.500 -2.500C10 -5 8.500 -6 6.500 -5.500C8 -4 8.700 -2 9 0Z" fill="%s"%s/>'
             '<rect x="-11" y="-2.200" width="22" height="4.600" rx="2.300" fill="%s"%s/><circle cx="14.300" cy="-1.200" r="3.200" fill="%s"%s/></g>') % (p['cap'], st, p['cap'], st, p['cap'], st)
 def drop(p, line):
-    st = ' stroke="%s" stroke-width="%s" stroke-linejoin="round" %s' % (p['capedge'], line * .8, NS) if p['capedge'] else ''
-    return '<path d="M50.500 -3.500c-2.200 3 -2.700 4.400 -2.700 5.500a2.700 2.700 0 0 0 5.400 0c0 -1.100 -.500 -2.500 -2.700 -5.500z" fill="%s"%s/>' % (p['cap'], st)
+    """The sweat drop, on the brow beside the right eye. It is inside the body, so a round part cannot cut it off."""
+    edge = 'rgba(0,0,0,.6)' if p['tint'] else p['ink']
+    return '<path d="M44.800 6.400c-1.900 2.600 -2.300 3.800 -2.300 4.700a2.300 2.300 0 0 0 4.600 0c0 -.900 -.400 -2.100 -2.300 -4.700z" fill="#fff" stroke="%s" stroke-width="1" stroke-linejoin="round"/>' % edge
 
 # ---------- Sleep: the bean in its nightcap ----------
 RANGES = ((75, 'Charged'), (45, 'Steady'), (15, 'Low'), (0, 'Empty'))     # the cut-offs the watch shows for the live ATP, docs/body.md
@@ -105,7 +107,7 @@ def sleep_cell(ver, v, ground='violet', old=False, line=2):
 
 # ---------- Load: the striped muscle cell with its face ----------
 def where(v, aim): return 'under' if round(v, 1) < aim[0] else 'over' if round(v, 1) > aim[1] else 'inside'
-LCOL = {'a': {'under': SUN, 'inside': LIME, 'over': CORAL}, 'b': ORANGE, 'c': PINK}
+LCOL = {'a': {'under': SUN, 'inside': LIME, 'over': CORAL, None: LILAC}, 'b': ORANGE, 'c': PINK}   # None: no aim, so none of the three
 LEYES = {'under': 'open', 'inside': 'happy', 'over': 'strain'}
 LSIZE = 19                         # 12.6 is four characters. Tor's rule for a long number would give 17.6
 def stripes(p):
@@ -116,7 +118,7 @@ def stripes(p):
 def load_cell(ver, v, ground='violet', aim=AIM, old=False, line=2, small=False):
     state = 'none' if v is None else 'old' if old else None
     w = None if state or not aim else where(v, aim)
-    col = LCOL[ver]; col = col[w or 'inside'] if isinstance(col, dict) else col
+    col = LCOL[ver]; col = col[w] if isinstance(col, dict) else col
     p = paint(col, ground, state); y = lambda x: FOOT - (FOOT - HEAD) * min(x, TOP) / TOP
     rects = [(-10, y(v), 76, 80, p['strong'])] if v and not state else []
     if w == 'over' and (ver != 'a' or p['tint']):                        # in a the whole cell is red. In b, c and one colour, the part over the aim
@@ -127,9 +129,11 @@ def load_cell(ver, v, ground='violet', aim=AIM, old=False, line=2, small=False):
         k = key(); path = '<path d="%s" fill="none" stroke-linejoin="round"' % FIBRE
         s += '<defs><clipPath id="%s"><rect x="-10" y="%.2f" width="76" height="%.2f"/></clipPath></defs><g clip-path="url(#%s)">' % (k, y(aim[1]), y(aim[0]) - y(aim[1]), k)
         if p['aimedge']: s += '%s stroke="%s" stroke-width="6.200"/>' % (path, p['aimedge'])
+        # white in a: there the cell inside its aim is lime, and a lime mark on it is lost, most of all on Black, which has no ink line
         s += '%s stroke="%s" stroke-width="3.400"/></g>' % (path, '#fff' if ver == 'a' else p['aim'])
-    if w == 'over' and not small: s += drop(p, line)
-    return s + eyes(LEYES[w] if w else 'shut' if state else 'open', p, halo=p['tint'] and w == 'over') + number('--' if v is None else '%.1f' % v, p, LSIZE)
+    e = eyes(LEYES[w] if w else 'shut' if state else 'open', p, halo=p['tint'] and w == 'over')
+    if w == 'over' and not small: e += drop(p, line)
+    return s + e + number('--' if v is None else '%.1f' % v, p, LSIZE)
 
 # ---------- the three, by version. 'now' is today's icons, 'c1' round one's muscle cell ----------
 VER = {'a': ('a. Colour follows the number', 'Lime, sun and coral, as Tor has them. Load: sun under its aim, lime inside, red over'),
@@ -154,6 +158,11 @@ def atp(v, px, ground='violet', old=False):
     return tor(str(v), BAND[rng(v)], px, ground, old, spark=rng(v) == 'Charged' and not old)
 
 # ---------- pages ----------
+def part(x, light=False):
+    """The round watch face part: a circle of 52 that cuts off what is outside it, as the watch does."""
+    return '<div style="flex:none;width:52px;height:52px;border-radius:50%%;overflow:hidden;background:%s">%s</div>' % ('#E9E2FA' if light else '#1C1C1E', x)
+def parts(items, light=False):
+    return '<div style="background:%s;border:2px solid #14102B;border-radius:18px;padding:12px;display:flex;gap:10px;align-items:center">%s</div>' % ('#FBF7FF' if light else '#000', ''.join(part(x, light) for x in items))
 T.OUT = OUT; os.makedirs(OUT, exist_ok=True)
 sec, tile, tiles, circ, wz, two, BG = G.sec, G.tile, G.tiles, G.circ, G.wz, G.two, G.BG
 MU = '#4A4563'
@@ -186,7 +195,10 @@ def siblings():
     row = lambda items, h=250: '<div style="display:flex;gap:10px;align-items:flex-start">%s</div>' % ''.join(
         '<div style="flex:1"><div style="height:%dpx;background:#FBF7FF;border:2px solid #14102B;border-radius:18px;display:flex;align-items:center;justify-content:center;gap:26px;padding-top:14px;box-sizing:border-box">%s</div><div style="font-size:14px;color:#4A4563;margin:4px 0 12px;text-align:center">%s</div></div>' % (h, x, t) for x, t in items)
     three = ''.join(ruled(x) for x in (sleep('a', 84, 168, 'light'), atp(72, 168, 'light'), loadp('a', 12.6, 168, 'light')))
-    return (sec('Four lines they share', 'The top of the body, the eyes, the foot of the number, the foot of the body. Only the nightcap and the sweat drop stand above', row([(three, 'Sleep 84, ATP 72, Load 12.6, at 3 times')], 236))
+    return (sec('Four lines they share', 'The top of the body, the eyes, the foot of the number, the foot of the body. Nothing leaves the box of 56: the nightcap stands out of the bean but not out of the box', row([(three, 'Sleep 84, ATP 72, Load 12.6, at 3 times')], 236))
+            + sec('All of it stays in the box', 'The square is the box of 56 the app draws in. The circle is the round watch face part, which cuts off what is outside it',
+                  row([(''.join('<div style="position:relative;flex:none;width:140px;height:140px;outline:1.5px dashed #5B2EFF">%s<i style="position:absolute;inset:0;border-radius:50%%;border:1.5px dashed #5B2EFF"></i></div>' % x
+                                for x in (sleep('a', 84, 140, 'light'), sleep('a', 9, 140, 'light'), atp(88, 140, 'light'), loadp('a', 17.3, 140, 'light'))), 'Sleep 84, Sleep 9, ATP 88, Load 17.3 over the aim')], 190))
             + sec('Tor does not change', 'The other two were moved to his height, his line, his eyes and his number. Today&rsquo;s Tor, then Tor in the set',
                   row([(tor('72', 'go', 120, 'light') + tor('72', 'go', 120, 'light'), 'ATP 72'), (tor('88', 'go', 120, 'light', spark=True) + tor('88', 'go', 120, 'light', spark=True), 'ATP 88, Charged')], 170))
             + sec('Load: from a lemon to a rounded cell', 'Round one&rsquo;s muscle cell, then the new one. The number grows from 15.5 to 19 in a box of 56',
@@ -207,8 +219,10 @@ def ranges():
                    tiles([(sleep('a', v, px, g), g, t) for v, t in ((91, 'Charged, 75 to 100'), (62, 'Steady, 45 to 74'), (31, 'Low, 15 to 44'), (9, 'Empty, 0 to 14'))], 104))
         out += sec('ATP, ' + name, 'Tor as he is today: sparks, eyes open, half shut, shut',
                    tiles([(atp(v, px, g), g, t) for v, t in ((88, 'Charged'), (62, 'Steady'), (31, 'Low'), (9, 'Empty'))], 104))
-        out += sec('Load, ' + name, 'By its aim of 11.5 to 14.5, not by how high it is: eyes open under, happy inside, shut tight with a sweat drop over',
+        out += sec('Load, ' + name, 'By its aim of 11.5 to 14.5, not by how high it is: eyes open under, happy inside, shut tight with a sweat drop over. The aim marks are white here',
                    tiles([(loadp('a', v, px, g), g, t) for v, t in ((4.2, 'Under the aim'), (12.6, 'Inside'), (15.4, 'Just over'), (20.9, 'Far over'))], 104))
+        out += sec('Load with no aim, ' + name, 'With under 7 days of Load there is no aim. Lilac, eyes open, no marks: none of the three colours, so it never reads as on aim',
+                   tiles([(loadp('a', v, px, g, None), g, t) for v, t in ((2.1, 'Load 2.1'), (6.3, 'Load 6.3'), (13.0, 'Load 13.0'))], 104))
         out += sec('An old score, ' + name, 'Dim, and it keeps its number. Only Tor has the z', tiles([(sleep('a', 84, px, g, True), g, 'Sleep'), (atp(64, px, g, True), g, 'ATP'), (loadp('a', 9.2, px, g, old=True), g, 'Load')], 104))
         out += sec('No number, ' + name, 'A dashed line and two dashes', tiles([(sleep('a', None, px, g), g, 'Sleep'), (atp(None, px, g), g, 'ATP'), (loadp('a', None, px, g), g, 'Load')], 104))
     return out
@@ -218,7 +232,7 @@ def onecolour():
     return (sec('One colour: Sleep', 'No colour can show. The eyes say the range, and the sparks say Charged',
                 d([(sleep('a', v, 60, 'tint'), t) for v, t in ((91, 'Charged'), (62, 'Steady'), (31, 'Low'), (9, 'Empty'))]))
             + sec('One colour: ATP', '', d([(atp(v, 66, 'tint'), t) for v, t in ((88, 'Charged'), (62, 'Steady'), (31, 'Low'), (9, 'Empty'))]))
-            + sec('One colour: Load', 'Over the aim is solid white above a thin gap', d([(loadp('a', v, 60, 'tint'), t) for v, t in ((4.2, 'Under'), (12.6, 'Inside'), (15.4, 'Just over'), (20.9, 'Far over'))]))
+            + sec('One colour: Load', 'Over the aim is solid white above a thin gap', d([(loadp('a', v, 60, 'tint'), t) for v, t in ((4.2, 'Under'), (12.6, 'Inside'), (15.4, 'Just over'), (20.9, 'Far over'))]) + d([(loadp('a', 6.3, 60, 'tint', None), 'No aim')]))
             + sec('One colour: old, then none', '', d([(sleep('a', 84, 60, 'tint', True), 'Sleep, old'), (loadp('a', 9.2, 60, 'tint', old=True), 'Load, old'), (sleep('a', None, 60, 'tint'), 'Sleep, none'), (loadp('a', None, 60, 'tint'), 'Load, none')]))
             + sec('The sleeper is never Tor Empty, old or dim', 'The sleeper, then Tor. The cap and the bean say Sleep at every score. A sleeper with shut eyes is lime, never coral: a coral sleeper is wide awake',
                   tiles([(sleep('a', 84, 68, 'light'), 'light', 'Sleep 84'), (sleep('a', 9, 68, 'light'), 'light', 'Sleep 9'), (sleep('a', 84, 68, 'light', True), 'light', 'Sleep, old'), (sleep('a', None, 68, 'light'), 'light', 'Sleep, none')], 104)
@@ -233,7 +247,8 @@ def version(i, f):
     wb = G.wbody
     watch = (sec('Enlarged, Light', 'Sleep 84, ATP 72, Load 12.6 inside the aim of 11.5 to 14.5', tiles([(S(84, 96), 'light', 'Sleep'), (atp(72, 96, 'light'), 'light', 'ATP'), (L(12.6, 96), 'light', 'Load')], 132))
              + sec('Load through a day', '', tiles([(L(v), 'light', t) for v, t in ((4.2, 'Under'), (12.6, 'Inside'), (15.4, 'Just over'), (20.9, 'Far over'))], 104)
-                   + tiles([(L(2.4, aim=G.REST), 'light', 'Rest day, inside'), (L(12.2, aim=G.REST), 'light', 'Rest day, over'), (L(9.2, old=True), 'light', 'Old'), (L(None), 'light', 'No number')], 104))
+                   + tiles([(L(2.4, aim=G.REST), 'light', 'Rest day, inside'), (L(12.2, aim=G.REST), 'light', 'Rest day, over'), (L(9.2, old=True), 'light', 'Old'), (L(None), 'light', 'No number')], 104)
+                   + tiles([(L(6.3, 68, g, None), g, 'No aim yet, ' + t) for g, t in (('light', 'Light'), ('violet', 'violet'), ('black', 'Black'))], 104))
              + sec('Sleep through the scores', '', tiles([(S(v), 'light', t) for v, t in ((91, 'Charged'), (62, 'Steady'), (31, 'Low'), (9, 'Empty'))], 104) + tiles([(S(84, old=True), 'light', 'Old'), (S(None), 'light', 'No number')], 104))
              + sec('Watch Body screen, Light', 'Inside the aim. Tor is Charged, with his sparks', wz(wb(f, now=88, spark=True)))
              + sec('Under, then over the aim', '', two(wb(f, ld=4.2), wb(f, ld=17.3, band='ease', now=41)))
@@ -242,8 +257,9 @@ def version(i, f):
              + sec('Black: under, old, none', '', tiles([(S(84, 57, 'black') + L(4.2, 57, 'black'), 'black', 'Under'), (S(84, 57, 'black', True) + L(9.2, 57, 'black', old=True), 'black', 'Old'), (S(None, 57, 'black') + L(None, 57, 'black'), 'black', 'No number')], 84))
              + sec('Real size on the watch', 'Light, then Black', '<div style="display:flex;flex-direction:column;gap:10px">%s%s</div>' % (wz(wb(f), 1), wz(wb(f, False), 1)))
              + sec('Watch face', 'The round Load part beside Tor, at 1.8 times', '<div style="zoom:1.8;border:5px solid #2a2a2e;border-radius:55px;width:max-content">%s</div>' % G.face(f))
-             + sec('The round part, real size', 'Under, inside, over, no number, then one colour',
-                   '<div style="background:#000;border-radius:18px;padding:14px 12px 12px;display:flex;gap:10px;align-items:center">%s</div>' % ''.join(L(v, 52, g) for v, g in ((4.2, 'black'), (12.6, 'black'), (17.3, 'black'), (None, 'black'), (12.6, 'tint'), (17.3, 'tint')))))
+             + sec('The round part, real size, Black', 'In its circle, which cuts off what is outside. Under, inside, over, no aim, no number', parts([L(4.2, 52, 'black'), L(12.6, 52, 'black'), L(17.3, 52, 'black'), L(6.3, 52, 'black', None), L(None, 52, 'black')]))
+             + sec('The round part, real size, Light', '', parts([L(4.2, 52, 'light'), L(12.6, 52, 'light'), L(17.3, 52, 'light'), L(6.3, 52, 'light', None), L(None, 52, 'light')], True))
+             + sec('The round part, real size, one colour', 'Under, inside, just over, far over, no number', parts([L(4.2, 52, 'tint'), L(12.6, 52, 'tint'), L(15.4, 52, 'tint'), L(20.9, 52, 'tint'), L(None, 52, 'tint')])))
     def today(*x, sv=84, **k):
         G.PINK = SCOL[f] or RCOL[rng(sv)]                                 # the bar under Sleep takes the cell's colour
         try: return G.today(f, *x, sv=sv, **k)

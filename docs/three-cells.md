@@ -22,7 +22,7 @@ So the set is fixed, and only its colour is open:
 | b. Each its own colour | blue | Tor, as he is | orange, red over the aim |
 | c. Today's pink | pink | Tor, as he is | pink, red over the aim |
 
-Between the versions only the fill changes. The shapes, the faces and the marks are the same in all three.
+Between the versions the fill changes, and one more thing: **in a the aim marks are white, in b and c they stay lime.** In a, Load inside its aim is lime, and a lime mark on a lime cell is lost, most of all on Black, where there is no ink line. The bar under Load on Today keeps its lime aim in all three. The shapes and the faces are the same in all three.
 
 ## What makes them one set
 
@@ -39,7 +39,9 @@ Sleep and Load were moved to Tor's measures, in a box of 56:
 | Old | Tor's dim body and dim line, with the number kept |
 | No number | Tor's dashed line and two dashes |
 
-Each keeps its own outline: a bean that leans, a round cell, an upright cell with stripes. Only the nightcap and the sweat drop stand above the body.
+Each keeps its own outline: a bean that leans, a round cell, an upright cell with stripes.
+
+**Nothing leaves the box of 56**, which is all the app can draw in. The nightcap stands out of the bean but not out of the box. The sweat drop is on the brow, inside the body. Tor and Load also fit the circle of the round watch face part, which cuts off what is outside it, and the sheets draw that part in its circle. The cap's tip is outside that circle: Sleep has no round part today, and one would need a smaller cap.
 
 What changed from round one:
 
@@ -67,7 +69,10 @@ Load goes by its aim, never by how high it is:
 | --- | --- | --- |
 | Under the aim | sun | eyes open, the fill under the aim marks |
 | Inside | lime | happy eyes, the fill between the marks |
-| Over | coral | eyes shut tight, a sweat drop, the fill over the marks |
+| Over | coral | eyes shut tight, a sweat drop on the brow, the fill over the marks |
+| No aim, as with under 7 days of Load | lilac | eyes open, no marks |
+
+Lilac is violet made lighter, and none of the three range colours, so a Load with no aim never reads as on aim. In b and c that Load keeps its own colour, with open eyes and no marks.
 
 So no range is said by colour alone. In one colour the eyes, the sparks and the fill still say it, and Load over the aim is solid white above a thin gap.
 
@@ -77,7 +82,7 @@ Not decided here: Sleep's cut-offs. The sheets use the ones the watch shows for 
 
 ## Each version in every place
 
-Watch sheets: enlarged, Load through a day, Sleep through the scores, old and no number, the Body screen in Light then Black, real size, the watch face. iPhone sheets: Today, the large widget, the Lock Screen in one colour.
+Watch sheets: enlarged, Load through a day and with no aim, Sleep through the scores, old and no number, the Body screen in Light then Black, real size, the watch face, and the round part in its circle in Black, Light and one colour. iPhone sheets: Today, the large widget, the Lock Screen in one colour.
 
 - a: [watch](three-cells/set/3-a-watch.png), [iPhone](three-cells/set/3-a-iphone.png)
 - b: [watch](three-cells/set/4-b-watch.png), [iPhone](three-cells/set/4-b-iphone.png)
@@ -96,8 +101,8 @@ The small and medium iPhone widgets draw no Sleep or Load today, so the large on
 
 - **In a, shape tells the three apart, not colour.** On a good day all three are lime. The cap, the round cell and the stripes still say which is which, as they must in one colour.
 - **In a, Load is sun every morning**, since it starts under the aim. Sun also means Low for Tor.
-- **The cap touches the word "Sleep"** on the watch Body screen. It was made smaller for that and now clears it.
-- **Dropped again:** the sweat drop under 44 wide, and the stripes in one colour.
+- **The cap and the sweat drop stood above the box** in the first drawing, where the app cannot draw and a round part cuts them off. Both are inside it now, and the cap is clear of the word "Sleep" on the watch.
+- **Dropped again:** the sweat drop under 44 wide, and the stripes in one colour. The round watch face part is 52 wide, so it keeps the drop.
 - **Tor still flexes** with happy eyes when Load is inside the aim, on the iPhone. Load's own face now says that too. Left as it is.
 
 ## Recommendation: a
@@ -108,8 +113,8 @@ Colour that follows the number gives the three one language, the one Tor already
 
 Written for a. For b and c, tasks 2 to 5 take that version's fills, and b adds blue and orange to `docs/look.md` in task 1. Each is one pull request.
 
-1. **Rules first.** Change "Sleep is a mitochondrion" and "Load is a heart" in `docs/today-health.md`, the hero block in `docs/look.md`, and the lines that name the bean and the heart in `docs/body.md` and `docs/widgets.md`. Add the two tables above. Set Sleep's cut-offs with Sergio, and put them in `scores.json`.
-2. **Shapes in FuelCore.** Sleep in `Face/Mito.swift`, Load in `Face/LoadFace.swift`: the outline, the eyes for each range, the cap, the stripes, the colour for each range, and the size under which the sweat drop goes. Tests for every state.
+1. **Rules first.** Change "Sleep is a mitochondrion" and "Load is a heart" in `docs/today-health.md`, the hero block in `docs/look.md`, and the lines that name the bean and the heart in `docs/body.md` and `docs/widgets.md`. Add the two tables above, with Load's fourth row for no aim, and the rule that a's aim marks are white. Set Sleep's cut-offs with Sergio, and put them in `scores.json`.
+2. **Shapes in FuelCore.** Sleep in `Face/Mito.swift`, Load in `Face/LoadFace.swift`: the outline, the eyes for each range, the cap, the stripes, the colour for each range, the white aim marks, and the size under which the sweat drop goes. All of it inside the box of 56. Tests for every state, with Load without an aim among them.
 3. **Watch.** The Body screen, and the round Load face part in Black, Light and one colour (`apple/Watch/Body/BodyPage.swift`, `apple/Widget/LoadPart.swift`, `MitoPart.swift`). Type-check for the 32-bit watch.
 4. **iPhone widgets.** The large widget and the Lock Screen circle for Load (`apple/PhoneWidget/Views.swift`).
 5. **The page.** Sleep and Load on Today in `page/today.js`, and the bar under Sleep in the cell's colour. The test in `test/today.test.mjs` that holds the page to the drawing script then reads `three-cells/source/set.py`.
