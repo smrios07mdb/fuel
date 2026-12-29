@@ -101,7 +101,7 @@ All parts are optional.
 
 ### History
 
-Sets done before the block, so its first cycle has something to work from. Each key is a name in `exercises`. A value is `{"label", "sets" *}`: `label` says where the sets are from, and `sets` is at least one `{"load", "reps"}`. Loads are in `unit`. Either number is `null` or left out when it was blank. History is used for an exercise while this block has no last time for it (below), before the sets of another block.
+Sets done before the block, so its first cycle has something to work from. Each key is a name in `exercises`. A value is `{"label", "sets" *}`: `label` says where the sets are from, and `sets` is at least one `{"load", "reps"}`. Loads are in `unit`. Either number is `null` or left out when it was blank. History is used for an exercise while this block has no last time for it (below), before the sets of another block. Its numbers are not offered when its reps are far from the plan's. For a plan that names no number, a log of another block with the same plan text comes before it (below).
 
 ```
 "history": { "wobble-press": { "label": "Attic block, cycle 4", "sets": [{ "load": 25, "reps": 9 }, { "load": null, "reps": 8 }] } }
@@ -114,7 +114,10 @@ The last time for an exercise is its newest logged sets in an earlier cycle of t
 - The programmed exercise looks at the same day only.
 - A swapped exercise looks at every day, also the other days of the current cycle. It takes a weight and reps only from a session of a similar rep range (below): one of this block, else the `history` when the reps it holds are similar, else one of the other blocks. A session with a weight comes first. Such sets raise the weight only when they also make the reps of the slot the exercise was swapped into. With no similar session, last time is still shown, but no weight or reps are taken from it. The target then asks for a weight you can lift for the lowest reps.
 - Within a cycle the same day comes first, then days in order. On the same day the same slot comes first.
-- With no such log and no `history` for it, the programmed exercise's last time comes from the other blocks, up to the day of this workout: the newest session with a weight in a similar rep range. Two ranges are similar when their middles are at most 2 reps apart: 10-12 and 8-10 are, 10-12 and 4-6 are not. A session's range is the plan of its day, or the reps logged where that program or that day's slot no longer has the exercise. With no similar session, it is the newest one, whatever its range. A `hold` cycle counts there only when no other has a log, or when no other with a similar range does. Such sets raise the weight only when they also make the reps this block plans. A session with no date does not count. When the other block's program no longer has the slot, its sets are judged by this block's slot.
+- With no such log, the programmed exercise takes the `history`, unless the reps it holds and the reps the slot plans are known and not similar. Where the plan names no number, the other blocks come first, and the `history` only when they have no log with the same plan text. Else it takes the last time from the other blocks, up to the day of this workout: the newest session of a similar rep range, one with a weight first. A `hold` cycle counts there only when no other with a similar range does. Such sets raise the weight only when they also make the reps this block plans. A session with no date does not count. When the other block's program no longer has the slot, its sets are judged by this block's slot.
+- With no similar rep range anywhere, last time is still shown (the `history`, else the newest session of the other blocks), but no weight or reps are taken from it, as for a swap.
+
+Two rep ranges are similar when their middles are at most 2 reps apart: 10-12 and 8-10 are, 10-12 and 4-6 are not. A plan that names no number, such as "AMRAP" or "Max", is similar to a plan with the same text, capitals aside. A session's range is the plan of its day, or the reps logged where that program or that day's slot no longer has the exercise.
 
 A set is judged by the plan it was done under: the reps and set count of its day, kept when the program is loaded again ("The same block again", under "What happens to training"). Where that day now has another exercise in the set's place, the day's slot with the same exercise judges it.
 
@@ -129,7 +132,7 @@ The target comes from those sets and the slot's rule. Every rule reads the reps,
 
 A set is short when it has fewer reps than the slot's `setReps` for it, else `repsLow`, else the first number in `reps`. Only planned sets make a session short, and a set not logged or with blank reps does not. A `hold` cycle is never short. The planned sets are the slot's `sets` less the ones removed with Remove set.
 
-Ticking a set fills its empty fields. The load comes from the target, else from last time (never from a swapped exercise's other rep range). The reps are the first of these that gives a number:
+Ticking a set fills its empty fields. The load comes from the target, else from last time (never from another rep range). The reps are the first of these that gives a number:
 
 - What the target names: `repsLow` after a raise or a harder start, the planned reps at the same weight or lighter, 2 more than them where a big step asks for it, one more than the best set for `reps`, `repsHigh` when no load was logged.
 - The set's `setReps`.
