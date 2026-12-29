@@ -33,13 +33,13 @@ test('the switch goes between the day and the saved foods', async ({ context }) 
 test('Foods shows the figures, the meals, what fits, then paste and copy, in that order', async ({ context }) => {
   const page = await onFoods(context);
   const ys = [];
-  for (const s of ['#ffigs', '#fmeals', '#ffits', '#fquick']) ys.push((await page.locator(s).boundingBox()).y);
+  for (const s of ['#ffigs', '#fmeals', '#fquick']) ys.push((await page.locator(s).boundingBox()).y);
   expect(ys).toEqual([...ys].sort((a, b) => a - b));
   await expect(page.locator('#fmeals .meal .nm')).toContainText(['Breakfast', 'Lunch', 'Snacks', 'Dinner']);
   await expect(meal(page, 'Dinner')).toContainText('Usually beef and pasta');
   await expect(page.locator('#app .btn.pri')).toHaveCount(1);
   await expect(meal(page, 'Snacks').locator('.btn')).toHaveClass(/pri/);
-  await expect(page.locator('#fquick button .nm')).toHaveText(['Usual days', 'Mark day completeWhen you have logged all you ate']);
+  await expect(page.locator('#fquick button .nm')).toHaveText([/^Fits what is left\d foods and meals$/, 'Usual days', 'Mark day complete']);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
@@ -69,7 +69,20 @@ test('what the plus sheet finds is 16 px on light solid lines, and fits 375 and 
 test('the protein gap warning is 16 px', async ({ context }) => {
   const page = await onFoods(context);
   await page.evaluate(() => { S.targets.p = 600; save(); render(); });
-  await expect(page.locator('#ffits .note')).toHaveCSS('font-size', '16px');
+  await page.locator('#ffits').click();
+  await expect(sheet(page).locator('.note')).toHaveCSS('font-size', '16px');
+});
+
+test('one tap on Add logs the usual, the message takes it back, and a tap on the row opens the picker', async ({ context }) => {
+  const page = await onFoods(context);
+  await expect(meal(page, 'Dinner')).toContainText(/Usually beef and pasta · [\d,]+\skcal/);
+  await meal(page, 'Dinner').getByRole('button', { name: /^Add / }).click();
+  await expect(sheet(page)).toBeHidden();
+  await expect(meal(page, 'Dinner')).toContainText('Beef and pasta');
+  await page.locator('#toast').getByRole('button', { name: 'Undo' }).click();
+  await expect(meal(page, 'Dinner')).toContainText('Usually beef and pasta');
+  await meal(page, 'Dinner').locator('.main').click();
+  await expect(sheet(page).locator('#shttl')).toHaveText('Log a meal');
 });
 
 test('a meal opens to its food, which can be edited, deleted and brought back', async ({ context }) => {
