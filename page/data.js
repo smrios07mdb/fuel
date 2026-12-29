@@ -159,7 +159,47 @@ function normalize(S){ // fill in what older or imported data does not have
   // sets brought in before they were marked. mTOR's own tick records its time, so only a tracker's set is ticked or dated without one
   for(const b of Object.values(blocks(S)))for(const x of b.sets)if(x.at===undefined&&(x.done||x.date))x.brought=true;
 }
-const dropUndo=()=>{if(toast.undo){toast.undo=null;taken=[];$('#toast').classList.remove('on')}}; // a newer change: an older undo would wipe it
+const dropUndo=()=>{if(toast.undo&&!arriving){toast.undo=null;taken=[];$('#toast').classList.remove('on')}}; // a newer change: an older undo would wipe it
+/* What the watch or Apple Health sends is the exception: a waiting Undo stays. The data from before and after is noted in
+   `taken`, as for another window's save, and the Undo puts what came back in. beforeArrival is called before anything
+   changes, and saveArrived saves in place of save. The redraw's save of a target that what came has moved counts too */
+let arriving=false,keptLast=null; // keptLast: the newest copy from keep(). done() gives it to its Undo, as `from`
+const beforeArrival=()=>toast.undo&&toast.undo.from?JSON.stringify(S):null; // an Undo with no copy goes, as at any save
+function saveArrived(before){
+  if(!before)return save();
+  arriving=true;
+  try{save();syncGoal()}finally{arriving=false}
+  const after=JSON.stringify(S);
+  if(undoKeeps(before,after))taken.push([before,after]);else dropUndo();
+}
+/* false when the Undo could not both take its change back and leave what came, such as a watch set for the set just
+   ticked here: then it goes, as at any save. So does the Undo of a restore or an erase, which what came was not sent to,
+   and one of a goal, goal weight or pace when what came reached the goal. Left out are the numbers mTOR works out again
+   from the rest: calories, macros, the training days' calories and the week's count of them, and the burn correction */
+function undoKeeps(before,after){
+  const read=text=>{
+    const{targetHistory,usedCorrection,targets:{kcal,p,c,f,trainKcal,trainPlan,...targets},...data}=readable(text);
+    return{...data,targets};
+  };
+  const from=read(toast.undo.from),made=read(taken.length?taken[0][0]:before); // made: with the change, before anything came
+  if(from.replacedAt!==made.replacedAt||from.erasedAt!==made.erasedAt)return false;
+  const was=read(before),now=read(after),goal=d=>['goal','goalKg','losePct','bulkPct','atGoal'].map(k=>d.targets[k]);
+  if((was.targets.goal!==now.targets.goal||!same(was.goalReached,now.goalReached))&&!same(goal(from),goal(made)))return false;
+  let back=read(toast.undo.from);
+  for(const[a,b]of[...taken,[before,after]])back=merge(read(a),back,read(b));
+  return holds(was,now,back)&&holds(made,from,back);
+}
+/* true when `got` has every change from `was` to `now`. A day of the log with no record is an empty one */
+function holds(was,now,got){
+  if(same(was,now)||same(now,got))return true;
+  if(isDayLog(was)||isDayLog(now)){was=was||noDayLog();now=now||noDayLog();got=got||noDayLog()}
+  if(!now||!got||typeof now!=='object'||typeof got!=='object')return false;
+  if(Array.isArray(now)){
+    const o=rowsOf(was||[]),n=rowsOf(now),g=rowsOf(got);
+    if(o&&n&&g)return [...new Set([...o.keys(),...n.keys()])].every(k=>holds(o.get(k),n.get(k),g.get(k)));
+  }
+  return [...new Set([...Object.keys(was||{}),...Object.keys(now)])].every(k=>holds((was||{})[k],now[k],got[k]));
+}
 /* A save writes the whole data file, and on the iPhone the page waits for it. A number typed in a set is in S at once and
    is saved half a second after the last key. A tick, like any save, takes it along. Leaving the field or the app saves it at once */
 let typedT=0,typedDue=false;
@@ -192,7 +232,8 @@ function save(){
    stamps: how many saves of each window the stored text holds. It is saved with the data as `saves`, and never kept in S.
    unseen: this window's saves that no other window's text was seen to hold: {n, before: the common text at that save}.
    Two saves at the same moment, or one by a page from before this, can leave one out. It is then put back from there.
-   taken: what was taken in while an Undo may still come, as [before, after], so that the Undo leaves it. redone: those, during an Undo */
+   taken: what was taken in while an Undo may still come, from another window, the watch or Apple Health, as [before, after],
+   so that the Undo leaves it. redone: those, during an Undo */
 const shared=()=>!window.fuelFiles, WINDOW_ID=uid(), MAX_WINDOWS=50, MAX_UNSEEN=4;
 let readText=null,common=null,stamps={},saves=0,unseen=[],taken=[],redone=[],late=false,heldSave=false,pressing=false; // late: another window's save waits for the open sheet, or for the end of a press
 function takeStamps(j){stamps=isObj(j.saves)?j.saves:{};delete j.saves}
@@ -304,7 +345,7 @@ function showBar(){ // stays until a save works, or the unreadable data is dealt
   if(h===barHtml)return; // unchanged buttons stay put, so a tap on one still lands
   barHtml=h;$('#bar').innerHTML=h;document.body.classList.toggle('barred',!!h);
 }
-const done=(msg,undo)=>{if(save.ok!==false)toast(msg,undo)}; // "it worked" messages: never over a failed save
+const done=(msg,undo)=>{if(save.ok!==false){if(undo){undo.from=keptLast;keptLast=null}toast(msg,undo)}}; // "it worked" messages: never over a failed save
 const monday=k=>addDays(k,-((parseD(k).getDay()+6)%7));
 const ui={tab:'today',date:today(),now:today(),seg:'foods',fv:'today',meal:null,cf:false,q:'',range:90,week:monday(today()),gen:false};
 /* midnight. ui.now is the day the app last saw: a screen that was on it moves to the new one, and a past day chosen by hand stays.
@@ -669,13 +710,14 @@ async function healthArrived(reply){
   }
   healthBusy=null; // only now: nothing else may start a read while the copy is being made
   if(unopened||bad||rep)return; // the data did not open or is about to be replaced: the next read brings it again
+  const say=(m,undo)=>{if(toast.undo)cloudWarn(m);else if(undo)done(m,undo);else toast(m)}; // never over a waiting Undo
   // a redraw only when there is something new on the screen: a return to the app should not move it
   const redraw=changed=>{if(changed||was.asked||ui.tab==='settings')showAdded()};
-  if(!ok){if(was.asked)toast(HEALTH_FAILED);writeHealth(true);redraw();return askOpenScores()} // nothing follows this read, so the open screen has to ask
+  if(!ok){if(was.asked)say(HEALTH_FAILED);writeHealth(true);redraw();return askOpenScores()} // nothing follows this read, so the open screen has to ask
   try{localStorage.setItem(HEALTH_ON,'1')}catch(e){}
   writeSet(); // writing starts with the day of connecting
-  if(noCopy){toast(NO_COPY);writeHealth(true);return redraw()}
-  const found=r.days.length+r.workouts.length,back=keep(),y=addDays(today(),-1),knew=noWatch(y);
+  if(noCopy){say(NO_COPY);writeHealth(true);return redraw()}
+  const came=beforeArrival(),found=r.days.length+r.workouts.length,back=keep(),y=addDays(today(),-1),knew=noWatch(y);
   const week=[7,6,5,4,3,2,1].map(n=>addDays(today(),-n)),before=week.map(healthTotal);
   // nothing at all leaves what is here: permission may have been taken back
   const workouts=found?setWorkouts(r.workouts,was.since):false;
@@ -685,13 +727,13 @@ async function healthArrived(reply){
     kept:Object.keys(S.health).filter(k=>k>=was.since&&k<today()&&healthTotal(k)>0&&!burnDays.has(k)).length};
   S.healthRead={at:Date.now(),...(found?{}:{none:true}),...(report?{first:report}:{})};
   // the time alone is not worth a save: it would take the place of the previous file, and end a waiting Undo
-  if(changed||first)save();
+  if(changed||first)saveArrived(came);
   if(first&&!document.body.classList.contains('sheet')&&!typing())showFirst(report);
-  else if(first&&was.asked)toast('Apple Health read. Settings, Apple Health shows the last 7 days.');
+  else if(first&&was.asked)say('Apple Health read. Settings, Apple Health shows the last 7 days.');
   else if(was.asked){
-    if(values)done(healthMsg(got),back);
-    else if(workouts)done('Workouts updated',back);
-    else toast(found?'Nothing new in Apple Health':NO_HEALTH);
+    if(values)say(healthMsg(got),back);
+    else if(workouts)say('Workouts updated',back);
+    else say(found?'Nothing new in Apple Health':NO_HEALTH);
   }
   writeHealth(true); // after the read, so that a weight Health has is not written back first
   redraw(changed||first||noWatch(y)!==knew);
@@ -893,7 +935,8 @@ function writeHTML(){ // on Settings, Apple Health, once connected
 
 /* ---------- undo ---------- */
 /* undo: a copy of everything, taken before a change */
-function keep(){const was=JSON.stringify(S);return()=>{S=JSON.parse(was);normalize(S);writeAll=true;save();
+function keep(){const was=keptLast=JSON.stringify(S);if(!toast.undo)taken=[]; // what was noted for an Undo that is over
+  return()=>{S=JSON.parse(was);normalize(S);writeAll=true;save();
   if(document.body.classList.contains('sheet')){if($('#plist'))drawPicker();else closeSheet()} // an open editor still holds the old data
   render()}}
 function undoable(msg,change){const back=keep();change();save();render();done(msg,back)}
@@ -1164,10 +1207,10 @@ function addWaiting(){
   if(!watch||unopened||bad||looking||ui.recover)return;
   if(rep){deferred=true;return} // the data is about to be replaced by what was worked out before
   let texts;try{texts=watch.waiting()}catch(e){return}
-  const r=addEntries(texts),shown=JSON.stringify(heldEntries);
+  const came=beforeArrival(),r=addEntries(texts),shown=JSON.stringify(heldEntries);
   heldEntries=r.held;
   const saving=r.changed||r.done.length&&save.ok===false;
-  if(saving)save();
+  if(saving)saveArrived(came);
   if(r.done.length&&save.ok!==false){
     try{watch.added(r.done)}catch(e){} // still in the inbox: the next open finds them in the data and says so again
     sendPack();
