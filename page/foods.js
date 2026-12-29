@@ -714,7 +714,7 @@ Object.assign(A,{
   entryOk(){const e=ctx.entry,g=num($('#eg').value);if(!counts(g))return toast('Enter at least 0.1 g.');
     const own=e.g>0?null:food(e.foodId);if(!(e.g>0)&&!own)return toast('This food was deleted. Delete this row and log it again.'); // a row of 0 g has nothing to scale
     const back=keep();delete e.from;for(const x of ['kcal','p','c','f'])e[x]=own?own[x]*g/100:e[x]*(g/e.g);e.g=g;e.slot=$('#es').value;const a=$('#ea').value.trim().slice(0,300);if(a)e.amt=a;else delete e.amt;save();closeSheet();render();done('Entry saved',back)},
-  entryDel(){const d=day(ctx.entryDay),old=d.entries,e=ctx.entry;d.entries=old.filter(x=>x.id!==e.id);save();closeSheet();render();done(e.name+' deleted',()=>{d.entries=old;save();render()})},
+  entryDel(){const back=keep(),d=day(ctx.entryDay),e=ctx.entry;d.entries=d.entries.filter(x=>x.id!==e.id);save();closeSheet();render();done(e.name+' deleted',back)},
   complete(){const d=day(ui.date);if(!d.complete&&!d.entries.length)return toast('Log a food first, then mark the day complete.');d.complete=!d.complete;save();render();done(d.complete?'Day complete. It now counts in your averages and daily burn.':'Day reopened')},
   copyPrev(){
     const ks=Object.keys(S.log).filter(k=>k<ui.date&&entries(k).length).sort();if(!ks.length)return toast('No earlier day to copy. Log a food first.');
@@ -733,7 +733,7 @@ Object.assign(A,{
     if(bf&&!same){if(bf<2||bf>70){const msg=savedMsg(k,'Weight saved');save();closeSheet();render();return done(msg+'. Body fat was not: enter 2 to 70%.',back)}S.body[k]={...(S.body[k]||{}),fat:Math.round(bf*10)/10};delete S.body[k].lean}
     const msg=savedMsg(k,bf&&!same?'Weight and body fat saved':'Weight saved');save();closeSheet();render();done(msg,back);
   },
-  delW(d){const k=d.k,w=S.weights[k],b=S.body[k],when=S.weighed&&S.weighed[k],by=(S.weightBy||{})[k],typed=(S.weightTyped||{})[k];delete S.weights[k];delete S.body[k];markWeighed(k);weighedBy(k,'deleted');typedWeight(k);save();closeSheet();render();done('Weigh-in deleted',()=>{S.weights[k]=w;weighedBy(k,by);typedWeight(k,typed);if(b)S.body[k]=b;if(when)S.weighed[k]=when;else if(S.weighed)delete S.weighed[k];save();render()})},
+  delW(d){const back=keep(),k=d.k;delete S.weights[k];delete S.body[k];markWeighed(k);weighedBy(k,'deleted');typedWeight(k);save();closeSheet();render();done('Weigh-in deleted',back)},
   dayKind(d){const train=d.v==='train';if((S.log[ui.date]||{}).train===train)return;
     undoable(train?'Marked as a training day':'Marked as a rest day',()=>day(ui.date).train=train)},
   seg(d){ui.seg=d.s;ui.q='';render()},
@@ -816,7 +816,7 @@ Object.assign(A,{
   mealOpen(d){ui.meal=ui.meal===d.slot?null:d.slot;render()},
   pslot(d){ctx.pick.slot=d.s;drawPicker()},
   grp(d){ui.open=ui.open===d.key?null:d.key;render()},
-  grpDel(d){const dd=day(ui.date),old=dd.entries,gone=loggings(old).find(l=>l.some(e=>e.id===d.id));dd.entries=old.filter(e=>!gone.includes(e));save();render();done(gone[0].group+' removed',()=>{dd.entries=old;save();render()})},
+  grpDel(d){const back=keep(),dd=day(ui.date),gone=loggings(dd.entries).find(l=>l.some(e=>e.id===d.id));dd.entries=dd.entries.filter(e=>!gone.includes(e));save();render();done(gone[0].group+' removed',back)},
   weigh(d){openWeigh(d.k)},
   wAll(){ui.wAll=!ui.wAll;render()},
 });
