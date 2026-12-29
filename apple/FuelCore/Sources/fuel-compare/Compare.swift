@@ -195,6 +195,8 @@ enum Compare {
 
         1. On the iPhone, in Settings, Apple Health, share the file with Apple's scores to a folder outside any repository.
         2. swift run --package-path apple/FuelCore fuel-compare <shared file.json>
+
+        To fit the live ATP's rule to Apple's Readiness instead: fuel-compare apple
         """
 
     static func run(_ arguments: [String], calendar: Calendar = HealthDays.calendar()) throws -> String {
@@ -228,7 +230,7 @@ enum Compare {
         return table(old, ours, bands: settings.ready.bands)
     }
 
-    private static func isInRepository(_ url: URL) -> Bool {
+    static func isInRepository(_ url: URL) -> Bool {
         var folder = url
         while folder.path != "/" {
             if FileManager.default.fileExists(atPath: folder.appending(path: ".git").path) { return true }

@@ -312,6 +312,39 @@ private actor Count {
         #expect(try PackBody.next(after: nil, folder: folder, now: noon, calendar: calendar) == kept)
     }
 
+    /// A morning: the last read was the evening before, and mTOR is opened.
+    @Test func untilLastNightIsReadTheLastScoresStandInWithTheirDay() async throws {
+        defer { clean() }
+        let evening = at(day(-1), 22), morning = at(today, 7.9), health = Health()
+        try await store.update(from: health, now: evening, calendar: calendar)
+        let last = try screen(day(-1), now: evening)
+        #expect(last.ready != nil)
+
+        let empty = try screen(now: morning)
+        // This is what the page drew as a day with no information.
+        #expect(!empty.readings && empty.ready == nil && empty.numbers.allSatisfy { $0.value == nil })
+        for waits in [BodyScreen.Waits.reading, .failed] {
+            let shown = empty.shown(while: waits, folder: folder, now: morning, calendar: calendar)
+            #expect(shown.k == today && shown.of == day(-1) && shown.ready == last.ready && shown.sleep == last.sleep)
+            #expect(shown.at == evening.timeIntervalSince1970 * 1000)
+            #expect(shown.updating == true && shown.waits == waits && shown.tonight == nil)
+        }
+        // With no read under way it is what it is, and so is any other day.
+        #expect(empty.shown(while: nil, folder: folder, now: morning, calendar: calendar) == empty)
+        #expect(last.shown(while: .reading, folder: folder, now: morning, calendar: calendar) == last)
+
+        try await store.update(from: health, now: morning, calendar: calendar)
+        let new = try screen(now: morning)
+        #expect(new.ready != nil && new.shown(while: .reading, folder: folder, now: morning, calendar: calendar) == new)
+    }
+
+    /// The very first read has no last scores.
+    @Test func withNoLastScoresTodaySaysThatItWaits() async throws {
+        defer { clean() }
+        let shown = try screen().shown(while: .reading, folder: folder, now: noon, calendar: calendar)
+        #expect(shown.waits == .reading && shown.updating == true && !shown.readings && shown.of == nil && shown.at == nil)
+    }
+
     /// Updated overnight: the old records end before last night, which is no night without the watch.
     @Test func beforeLastNightIsReadTodayShowsTheScoresOfTheDayBefore() async throws {
         defer { clean() }

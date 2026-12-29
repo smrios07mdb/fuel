@@ -282,7 +282,8 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
             let reply = await Task.detached {
                 (try? BodyScreen.reply(folder: folder, day: day, calendar: HealthDays.calendar())) ?? .failed(day)
             }.value
-            await tell("fuelBody", reply)
+            // Asked only now: a read can have begun or ended meanwhile.
+            await tell("fuelBody", reply.shown(while: health.waits, folder: folder, calendar: HealthDays.calendar()))
         }
     }
 

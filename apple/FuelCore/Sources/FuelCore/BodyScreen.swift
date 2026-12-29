@@ -68,6 +68,9 @@ public enum BodyScreen {
         }
     }
 
+    /// Why today can still be without its ATP: Apple Health is being read, or the last read of it failed.
+    public enum Waits: String, Codable, Sendable { case reading, failed }
+
     /// The page (`index.html`) reads these exact field names. Nil is not known, never zero.
     public struct Reply: Codable, Equatable, Sendable {
         public var ok: Bool
@@ -109,10 +112,28 @@ public enum BodyScreen {
         public var updating: Bool?
         /// True with `updating` when Health gave nothing to read again (`BodyStore.Progress`).
         public var nothing: Bool?
+        /// With `updating`, when no update but a read of Apple Health is why (`shown`).
+        public var waits: Waits?
         public var at: Double?
         public var of: String?
 
         public static func failed(_ day: String) -> Reply { Reply(ok: false, k: day) }
+
+        /// What Today shows of this answer. Until last night is in, today has nothing to show. While Apple Health is still
+        /// being read, or could not be, that is not an empty day: the last scores stand in, marked with their day.
+        public func shown(while waits: Waits?, folder: URL, now: Date = .now, calendar: Calendar) -> Reply {
+            guard let waits, ok, updating != true, ready == nil, asleep == nil, k == HealthDays.key(now, calendar) else {
+                return self
+            }
+            var reply = self
+            if let last = BodyScreen.kept(in: folder), last.ready != nil, last.k <= k {
+                reply = last
+                if last.k != k { (reply.k, reply.of, reply.tonight) = (k, last.k, nil) }
+                reply.live = live
+            }
+            (reply.updating, reply.waits) = (true, waits)
+            return reply
+        }
 
         /// Beside the readings it comes from, as `PackBody` is.
         fileprivate func keep(in folder: URL) throws {

@@ -90,6 +90,12 @@ import Testing
         #expect(table.contains("Live ATP: average gap 1.0 over 4 scores. Ours minus Apple's is +0.5 on average."))
         #expect(table.contains("Live ATP: same range on 2 of 4 scores (50%)."))
         #expect(table.contains("1 more of Apple's scores has no live number of ours."))
+        // A number kept from before the whole tens: 45 is 4.5, which is Steady and prints as 5, with no gap to a 5.
+        let half = Compare.appleTable([apple(5, ours: 45, hour: 9)], ranges: ranges, timeZone: .gmt)
+        #expect(half.split(separator: "\n")[2].split(separator: " ").map(String.init)
+            == ["2030-01-01", "09:00", "5", "Steady", "5", "Steady", "+0"])
+        // The fit's own count goes by the same four ranges.
+        #expect((0...10).allSatisfy { 3 - AppleFit.range(Double($0)) == Compare.range(of: Double($0), ranges) })
         #expect(Compare.appleTable([scores[4]], ranges: ranges, timeZone: .gmt).contains("none has a live ATP"))
     }
 

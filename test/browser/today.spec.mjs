@@ -85,6 +85,34 @@ test('while an update has the readings read again, one line stands over the last
   await expect(line).toHaveCount(0);
 });
 
+test('in the morning the last scores stand with their day until the night is read, also after a reload', async ({ context }) => {
+  const { page, answer } = await openToday(context, { day: null });
+  const line = page.locator('.tsay'), at = await page.evaluate(() => new Date(2030, 0, 14, 22, 10).getTime());
+  const waits = why => ({ ...morning('2030-01-14'), k: TODAY, of: '2030-01-14', updating: true, waits: why, at, tonight: undefined });
+  for (const again of [false, true]) {
+    if (again) { await page.reload(); takeErrors(); } // WebKit refuses the calls to the phone that a closing page makes
+    await answer(waits('reading'));
+    await expect(line).toContainText('Reading Apple Health…');
+    await expect(line).toContainText('These are your last scores, from yesterday at 10:10 PM.');
+    await expect(tor(page).locator('text').last()).not.toHaveText('--');
+    await expect(page.locator('.mc p b').first()).not.toHaveText('––');
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+    await shot(page, 'morning-reading' + (again ? '-again' : ''));
+  }
+  await answer(waits('failed'));
+  await expect(line).toContainText('Apple Health could not be read. Try again.');
+  expect((await line.getByRole('button', { name: 'Try again' }).boundingBox()).height).toBeGreaterThanOrEqual(44);
+  for (const [width, height] of [[744, 1133], [1133, 744], [1280, 800], [2560, 1440], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    const [says, scores] = [await line.boundingBox(), await cell(page).boundingBox()];
+    expect(says.y + says.height).toBeLessThanOrEqual(scores.y);
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+    await shot(page, `morning-failed-${width}`);
+  }
+  await answer(morning(TODAY));
+  await expect(line).toHaveCount(0);
+});
+
 test('in the morning the cell has the names, the drawings and the bars, and one button to start the workout', async ({ context }) => {
   const { page, asked } = await openToday(context);
   expect(asked).toEqual([TODAY]);

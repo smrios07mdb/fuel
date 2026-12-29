@@ -373,6 +373,25 @@ test('in the iPhone app a damaged file is kept beside the data and not written o
   assert.equal(app.localStorage.getItem('fuel.v1.unreadable'), null);
 });
 
+test('a file that would not open, as on a locked phone, opens by itself on return, and nothing is saved meanwhile', async () => {
+  const files = memoryStorage(), writes = [];
+  await logByPaste(openApp(memoryStorage(), undefined, files), LINES);
+  const saved = files.getItem('fuel.v1');
+  let locked = true;
+  const phone = { ...files, getItem: k => { if (locked) throw new Error('locked'); return files.getItem(k); }, setItem: (k, v) => { writes.push(k); files.setItem(k, v); } };
+  const app = openApp(memoryStorage(), undefined, phone);
+  assert.match(app.screen(), /mTOR did not open/);
+  app.fire('visibilitychange'); // still locked
+  assert.match(app.screen(), /mTOR did not open/);
+  assert.deepEqual(writes, []);
+
+  locked = false;
+  app.fire('visibilitychange');
+  assert.doesNotMatch(app.screen(), /mTOR did not open/);
+  assert.deepEqual(rounded(todayTotals(app)), LINES_TOTAL);
+  assert.equal(files.getItem('fuel.v1'), saved);
+});
+
 // A newer mTOR may keep things this page knows nothing of, and one save here would drop them. So after a roll back
 // its data is left alone. Every name here is made up.
 test('data from a newer mTOR is not shown, saved over, copied, replaced or sent to the watch', async () => {

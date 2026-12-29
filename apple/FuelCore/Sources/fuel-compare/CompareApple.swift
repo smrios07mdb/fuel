@@ -62,11 +62,13 @@ extension Compare {
             pad("When", 16) + pad("Apple", 7) + pad("range", wide) + pad("ours", 7) + pad("range", wide) + pad("gap", 7),
         ]
         for pair in pairs {
+            // Rounded as the range is, a half up: 4.5 prints as 5 beside Steady, never as 4.
+            let (apple, ours) = (pair.apple.rounded(), pair.ours.rounded())
             let when = clock.string(from: Date(timeIntervalSince1970: Double(pair.at) / 1000))
             lines.append(
-                when + pad(String(format: "%.0f", pair.apple), 7) + pad(word(pair.apple), wide)
-                    + pad(String(format: "%.0f", pair.ours), 7) + pad(word(pair.ours), wide)
-                    + pad(String(format: "%+.0f", pair.ours - pair.apple), 7))
+                when + pad(String(format: "%.0f", apple), 7) + pad(word(pair.apple), wide)
+                    + pad(String(format: "%.0f", ours), 7) + pad(word(pair.ours), wide)
+                    + pad(String(format: "%+.0f", ours - apple), 7))
         }
         let count = Double(pairs.count)
         let gaps = pairs.map { $0.ours - $0.apple }

@@ -31,6 +31,9 @@ import UIKit
 
     func update() { runs.update() }
 
+    /// Whether Today waits for a read, or for one that failed.
+    var waits: BodyScreen.Waits? { runs.waits }
+
     /// Nil when nothing is read yet, or the phone is locked.
     func progress() -> BodyStore.Progress? {
         try? BodyStore(folder: folder).progress(calendar: HealthDays.calendar())
