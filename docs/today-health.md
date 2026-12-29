@@ -12,6 +12,8 @@ Every meal, exercise and number in the pictures is made up.
 
 **Tor shows ATP, in place of the ATP circle, on every screen.** Sergio chose this on Dec 25, 2026 at 9:16 AM Eastern ("Use Tor everywhere"), after seeing the pictures in `tor-everywhere/`. "Tor is the ATP score" below has the rules. The older design pictures here still show the circle and the small Tor beside the message.
 
+**Sleep, ATP and Load are three cells.** Sergio picked on Dec 29, 2026 (`docs/three-cells.md`): Sleep is a bean asleep in a nightcap, blue on a good night; ATP stays Tor; Load is a cell like Tor that lifts a barbell, aqua inside its aim. "Sleep is a cell asleep" and "Load is a cell with a barbell" below have the rules. They win over the mitochondrion and the heart, which the app draws until the build tasks in `docs/three-cells.md` are done.
+
 **Sleep is a mitochondrion, in place of its circle.** Sergio chose the mitochondrion on Dec 25, 2026 at 9:58 AM Eastern ("F. The textbook bean"). "Sleep is a mitochondrion" below has the rules. It is built on Today, the large iPhone widget and the watch's Body screen. Every picture made before, the ones with Tor too, shows the two circles.
 
 **Load is a heart, with its number inside.** Sergio chose this on Dec 25, 2026 at 1:19 PM Eastern ("Do the heart and the over limit should be red"), and at 1:41 PM that it replaces three looks that took turns by the day, and the setting that picked one. "Load is a heart" below has the rules. It is built on Today in the iPhone app ("As built" under "The circles"), on the iPhone widgets, and on the watch's Body screen and round face part. The "Load look" setting is gone from the iPhone and the watch. Pictures made before still show circles, or those three looks. For Load, the heart wins over them.
@@ -60,7 +62,7 @@ These apply to every screen, old and new.
 
 From top to bottom:
 
-1. **The cell.** The violet card has a slightly uneven wall and a dotted membrane just inside it. In it: Sleep as a mitochondrion, Tor with the ATP score, Load as a heart, each with its name above it, a bar under Sleep and under Load, and at most one button. It has no sentence about the day.
+1. **The cell.** The violet card has a slightly uneven wall and a dotted membrane just inside it. In it: Sleep as a cell asleep, Tor with the ATP score, Load as a cell with a barbell (until they are built, a mitochondrion and a heart), each with its name above it, a bar under Sleep and under Load, and at most one button. It has no sentence about the day.
 2. **My day.** What happened: one row for each walk and workout. Sleep has no row, since it is on the cell. Today's planned workout, while not done, has a row only while the cell's button does not open it: before Apple Health is connected, over "Try again", and while the day is read with no card. The row has a dashed line above it and the chip "Not done yet", and then stands for the watch's record of that workout. Without the row, the watch's record shows, with its Load.
 3. **Health today.** One card of rows: heart rate variability, resting heart rate, breathing rate, sleep on time, steps, burn. Each row has the name with its unit under it ("so far" for today's steps and burn), the number, and a chip that says how far it is from the usual: the heading reads "Health today, against usual". "Edit" chooses which readings show.
 4. One row: "This week". ATP opens from Tor.
@@ -86,7 +88,7 @@ There are no circles any more: each score is a piece of a cell, and the next thr
 - All three drawings are 96 wide on Today, on one line, in a row 104 high.
 - The name stands above each drawing, with the small arrow that says it opens.
 - Under Sleep: a bar, the hours asleep against the hours needed, with "7:42 of 8:00" under it. While the app has not sent the hours needed there is no bar, only "7:42 h".
-- Under Load: a track from 0 to 21 with today's aim in lime and a mark at the Load so far, then the aim. With no aim there is nothing.
+- Under Load: a track from 0 to 21 with today's aim in lime and a mark at the Load so far, then the aim. With no aim there is nothing. Once the three cells are built the aim on the track is aqua, and the bar under Sleep has the cell's colour.
 - Under ATP: nothing. Tor's colour and eyes say Go, Ease off or Rest, and VoiceOver says the word.
 - VoiceOver says the same words as before, "to" in the aim included. Each drawing now opens a page, and VoiceOver adds "Open" with its name (`today-pages.md`).
 
@@ -128,7 +130,58 @@ As built, on made-up data:
 - [ATP opened](today-health/built/atp.png), [the week](today-health/built/week.png) and [Progress](today-health/built/progress.png).
 - iPad: [upright](today-health/built/wide-ipad-upright.png) and [sideways](today-health/built/wide-ipad-sideways.png).
 
+### Sleep is a cell asleep
+
+Picked on Dec 29, 2026, and not built yet. `docs/three-cells.md` has the pictures, and `sleep_cell` in `three-cells/source/barbell.py` the shapes, in a box of 56.
+
+![Sleep in every range](three-cells/settled/2-sleep.png)
+
+A bean lying down, as tall as Tor, in a white nightcap. It is one solid colour, with Tor's ink eyes and his number inside, with no % sign.
+
+| Sleep score | Colour | Sleep says it too |
+| --- | --- | --- |
+| Good, 75 and up | blue (#8FB1FF) | asleep, with two sparks |
+| Good, 45 to 74 | blue | asleep |
+| Medium, 15 to 44 | sun | eyes half open |
+| Bad, under 15 | coral | wide awake, with bags |
+
+- The cut-offs are 75, 45 and 15, those of the live ATP (`docs/body.md`).
+- The sleeper is never Tor Empty, old or dim: a sleeper with shut eyes is never coral, and only Tor has the z. The cap stays in every state.
+- An old score, which only the watch shows: Tor's dim body (#1B1638, line and number #8C84B8). The number stays.
+- With no score: a white body with a dashed line, and two dashes.
+- On violet and on a light ground there is an ink line round the bean and the cap. On black there is none.
+- In one colour, on the Lock Screen and on a tinted or clear Home Screen: the body is that colour at 36%, with white eyes and number. The eyes and the sparks say the range.
+- The bar under Sleep takes the cell's colour, in place of pink.
+- The Sleep icon (the cells that carry a reading's name) does not change.
+
+### Load is a cell with a barbell
+
+Picked on Dec 29, 2026, and not built yet. `docs/three-cells.md` has the pictures and what changed from the drawing Sergio picked from. `load_cell` in `three-cells/source/barbell.py` holds the shapes, in a box of 56. It is the same cell on the iPhone, its widgets, the watch's Body screen and the round watch face part.
+
+![Load in every state](three-cells/settled/1-load.png)
+
+A cell like Tor: his height, his line, his eyes and his number. A barbell rests across its chest, between the eyes and the number.
+
+| Load | Colour | Eyes | Barbell |
+| --- | --- | --- | --- |
+| Under the aim | pale aqua (#BDF3EC), filled with aqua from the foot | open | small plates |
+| Inside | aqua (#3DDBCB) | happy | large plates |
+| Over | coral | shut tight, with a sweat drop | one more plate a side, and the bar bends |
+| No aim | lilac (#B5A1FF) | open | collars only |
+
+- **Under the aim the cell fills from the foot.** The foot is 0, and the fill reaches the lower lines as Load reaches the aim's low end. From there the whole cell is aqua. The edge of the fill is level.
+- **Today's aim is two ink lines on each side of the cell**, across its wall: the upper pair for its high end, the lower pair for its low end. They stand in the same place at every aim, under the plates and beside the number. With no aim there are no lines and no fill.
+- Load and the aim are compared as they show, with one decimal. A Load equal to the top is inside the aim, also one from nothing: no red, and the message and ATP opened do not say over. An aim from nothing has no under.
+- The number is the exact Load with one decimal, in ink, at 19 where Sleep and ATP have 22.
+- With no score: a white body with a dashed line, two dashes, shut eyes, collars only, no lines.
+- An old score, which only the watch shows: Tor's dim body, with no fill and no lines. The number stays.
+- In one colour: the body is that colour at 36%, and what is not filled at 16%. The lines, the bar and the plates are white. Red cannot show there, so over the aim is said by the bent bar, the added plate and the eyes.
+- The bar under Load keeps its scale of 0 to 21. Today's aim on it is aqua, in place of lime.
+- The Load icon, the striped muscle fibre beside Load's name, does not change.
+
 ### Sleep is a mitochondrion
+
+**The app draws this until "Sleep is a cell asleep" above is built.**
 
 ![Sleep in every state](cell-looks/1-sleep.png)
 
@@ -143,6 +196,8 @@ The cell's power plant, drawn as a biology book draws it, so that it is recognis
 - Sleep has one look. The Sleep icon (the cells that carry a reading's name) does not change.
 
 ### Load is a heart
+
+**The app draws this until "Load is a cell with a barbell" above is built.**
 
 ![The heart through a day, in the aim, over it and on a Rest day](cell-looks/6-heart.png)
 

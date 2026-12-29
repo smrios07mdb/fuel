@@ -34,7 +34,10 @@ Every screen follows them. The biology look comes from `docs/look-culture.md`, `
 | lime | #C6F432 | go or done; the cell of the wordmark; a molecule's protein |
 | sun | #FFC736 | look again; the lab sticker; a molecule's fat |
 | coral | #FF6B5E | over or failed |
-| aqua | #3DDBCB | eaten: food counted against a target; a molecule's carbs |
+| aqua | #3DDBCB | eaten: food counted against a target; a molecule's carbs; the Load cell inside its aim, its fill, and the aim on Load's bar |
+| aqua pale | #BDF3EC | the Load cell under its aim: the part not filled yet |
+| blue | #8FB1FF | the Sleep cell on a good night, and the bar under Sleep then |
+| lilac | #B5A1FF | the Load cell with no aim to go by |
 | pink | #FF9BDD | body: weight, Apple Health, burn |
 | violet tint | #E4DAFF | the track of a meter inside the hero block |
 | coral tint | #FFE3DF | the ground of an over or failed notice |
@@ -44,7 +47,7 @@ Every screen follows them. The biology look comes from `docs/look-culture.md`, `
 | locked | #F1ECFF | cannot be used now: a disabled button, a day ahead |
 | graph dot | #E1D6F8 | the dots of the graph paper ground, nothing else |
 
-One colour, one meaning. A tint means what its colour means. Never use a colour for decoration. A molecule colours protein, carbs and fat, but its places tell them apart (protein top left, carbs right, fat below), and the grams are in text beside it. There is no lime tint: go and done are always full lime.
+One colour, one meaning. Blue, pale aqua and lilac are for the Sleep and Load cells only (`docs/three-cells.md`, picked Dec 29, 2026, not built yet). Aqua has a second meaning there: Load inside its aim, which sits in the violet cell and never beside food. A tint means what its colour means. Never use a colour for decoration. A molecule colours protein, carbs and fat, but its places tell them apart (protein top left, carbs right, fat below), and the grams are in text beside it. There is no lime tint: go and done are always full lime.
 
 ## Text pairs
 
@@ -131,7 +134,7 @@ The browser chrome is light too: `theme-color` and both manifest colours are the
 
 ### Hero block
 
-One per screen at most: what the screen is about. That is one number, except on Today, where it is the cell: an uneven violet wall with a dotted white membrane just inside it, holding Sleep as a mitochondrion, Tor with the ATP score, Load as a heart, their names above them, a bar under Sleep and Load, and at most one button (`docs/today-health.md`, "The circles"). The numbers in the three drawings grow with them, so they are not among the six sizes. Today's aim for Load is lime, and what is over it is coral. Violet, ink border, corners 20, card shadow. Text sitting directly on violet is white. A meter inside it has a violet tint track, an ink border and a fill in the colour of what it counts: aqua for food eaten, lime for work done. Over target, the block stays violet and gains a coral chip that says "over", in ink text.
+One per screen at most: what the screen is about. That is one number, except on Today, where it is the cell: an uneven violet wall with a dotted white membrane just inside it, holding Sleep as a cell asleep, Tor with the ATP score, Load as a cell with a barbell (picked Dec 29, 2026, `docs/three-cells.md`; until it is built, a mitochondrion and a heart), their names above them, a bar under Sleep and Load, and at most one button (`docs/today-health.md`, "The circles"). The numbers in the three drawings grow with them, so they are not among the six sizes. Today's aim for Load is lime, and what is over it is coral. With the three cells: Sleep is blue on a good night, sun on a medium one and coral on a bad one, and the bar under it takes that colour; Load is aqua inside its aim, coral over it, pale aqua filling with aqua under it and lilac with no aim, and its aim on the bar is aqua. Violet, ink border, corners 20, card shadow. Text sitting directly on violet is white. A meter inside it has a violet tint track, an ink border and a fill in the colour of what it counts: aqua for food eaten, lime for work done. Over target, the block stays violet and gains a coral chip that says "over", in ink text.
 
 ### Buttons and chips
 

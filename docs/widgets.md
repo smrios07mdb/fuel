@@ -25,6 +25,15 @@ This file replaces the "iPhone widgets" section of `docs/body.md` and its pictur
 
 ![The small widgets and the lock screen, as built](widgets/built/small-and-lock.png)
 
+**Sleep and Load become two cells beside Tor (picked Dec 29, 2026, not built yet).** `docs/three-cells.md` has the pictures, and `docs/today-health.md`, "Sleep is a cell asleep" and "Load is a cell with a barbell", the rules. This wins over the mitochondrion and the heart below, which the widgets draw until it is built.
+
+- The large widget draws both cells, 78 wide, in place of the mitochondrion and the heart. The Lock Screen's Load circle draws the Load cell in one colour.
+- The bar under Sleep takes the cell's colour: blue on a good night, sun on a medium one, coral on a bad one. It is on the large and medium widgets. The small widget has no Sleep.
+- Today's aim on Load's bar is aqua, in place of lime, on the large, medium and small widgets.
+- The medium and small widgets still draw no Sleep or Load cell: a name, a number and a bar.
+
+[The widgets and the Lock Screen with the three cells](three-cells/settled/4-on-the-iphone.png)
+
 **Tor shows ATP in every widget, in place of the ATP circle.** Sergio chose this on Dec 25, 2026 ("Use Tor everywhere"). `docs/today-health.md`, "Tor is the ATP score", has the rules, and `tor` in `docs/tor-everywhere/source/gen.py` the shapes. `apple/Widget/TorPart.swift` draws Tor for the widgets and the round watch face part. For ATP and Tor the pictures below win over the older ones. For Sleep and Load on the large widget, the next section wins over them. The third shows the lock box, small and medium widgets on the smallest iPhone, where Tor is narrower.
 
 ![The widgets with Tor](tor-everywhere/5-widgets.png)
