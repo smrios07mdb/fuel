@@ -869,28 +869,19 @@ const TRAIN_FROM=[['rest','Rest days'],['top','On top']];
 /* the training days a week of the current program, from the cycle it is at. null with no program */
 const programDays=(data=S)=>{const b=blocks(data)[data.training&&data.training.current];return b?daysAWeek(b,trStart(b).c):null};
 /* the program's days for this week. Until the first set of the week is ticked they follow the program at once, so a new
-   block or a workout of the week before that arrives, is skipped or ends after midnight counts in this week. From then
-   on they are held until Monday, so the week still averages the goal. targets.trainPlan keeps the number with its week's
-   Monday. A week with none kept takes the cycle it began with: of its first ticked set in the current program, else of
-   the day up next */
+   block or a workout of the week before that arrives, is skipped or ends after midnight counts in this week. At that set
+   they are worked out once more, from its cycle: a workout of the week before may still be up next. From then on they are
+   held until Monday, so the week still averages the goal. targets.trainPlan keeps the number with its week's Monday. The
+   cycle is that of the week's first ticked set in the current program, else of the day up next */
 function weekPlanDays(data=S){
-  const week=monday(today()),held=data.targets.trainPlan,kept=!!held&&held.week===week;
-  if(kept&&!held.open&&tickedSince(data,week))return held.days;
+  const week=monday(today()),held=data.targets.trainPlan;
+  if(held&&held.week===week&&!held.open&&tickedSince(data,week))return held.days;
   const b=blocks(data)[data.training&&data.training.current];
   if(!b)return null;
-  const first=!kept&&b.sets.filter(x=>x.done&&x.date>=week).sort((a,z)=>a.date.localeCompare(z.date)||a.cycle-z.cycle)[0];
-  if(first)return daysAWeek(b,first.cycle);
-  const was=asWeekBegan(b,week);
-  return daysAWeek(was,trStart(was).c);
+  const first=b.sets.filter(x=>x.done&&x.date>=week).sort((a,z)=>a.date.localeCompare(z.date)||a.cycle-z.cycle)[0];
+  return daysAWeek(b,first?first.cycle:trStart(b).c);
 }
 const tickedSince=(data,day)=>Object.values(blocks(data)).some(b=>b.sets.concat(b.unfit||[]).some(x=>x.done&&x.date>=day));
-/* block b without the workouts ticked since `week`: a late workout can arrive together with one of this week */
-function asWeekBegan(b,week){
-  const late=b.sets.filter(x=>x.done&&x.date>=week),ran=new Set(late.map(x=>trKey(x.cycle,x.day)));
-  if(!ran.size)return b;
-  const rest=o=>Object.fromEntries(Object.entries(o||{}).filter(([k])=>!ran.has(k)));
-  return {...b,sets:b.sets.filter(x=>!late.includes(x)),saved:rest(b.saved),times:rest(b.times)};
-}
 /* keeps the week's number. open: worked out with no set of the week ticked, so the first one has it worked out once more */
 function holdDays(data,days){
   const week=monday(today());
