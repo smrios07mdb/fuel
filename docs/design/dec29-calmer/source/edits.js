@@ -20,7 +20,7 @@ window.D = (() => {
       #hrows .chip{display:inline-flex;align-items:center;gap:4px;min-height:26px;padding:0 6px}#hrows .chip svg{flex:none;width:12px;height:10px;fill:var(--ink);stroke:var(--ink);stroke-width:1.5;stroke-linejoin:round}#hrows .nm{white-space:nowrap}#hrows .row{gap:8px}`);
     const rows = $$('.cells .mc').map(mc => {
       const [value, chip] = $$(':scope > p', mc);
-      const unit = $('.u', value).textContent.replace(' so far', '').replace('so far', '');
+      const unit = $('.u', value).textContent;
       return `<button class="row"><span class="nm">${$('.t span:last-child', mc).textContent}${unit.trim() ? `<small>${unit}</small>` : ''}</span>`
         + `<span class="val"><b>${$('b', value).textContent}</b></span>${chip.innerHTML}${chev}</button>`;
     });
@@ -34,6 +34,14 @@ window.D = (() => {
     const fits = $$('#ffits .row .nm').map(n => n.firstChild.textContent);
     $('#ffits').remove();
     $('#fquick small')?.remove();
+    // What one tap on "Add" logs is on the row: the amount last logged in that meal.
+    const last = slot => { const es = entries('2030-01-14').filter(e => e.slot === slot); return { g: Math.round(es.reduce((n, e) => n + e.g, 0)), kcal: fmt(sum(es).kcal) }; };
+    for (const row of $$('#fmeals .row.meal')) {
+      const add = $('[data-a="addMeal"]', row), small = $('small', row);
+      if (!add || !small) continue;
+      const amount = last(add.dataset.slot), food = /yogurt/.test(small.textContent);
+      small.textContent += food ? `, ${amount.g} g · ${amount.kcal} kcal` : ` · ${amount.kcal} kcal`;
+    }
     const icon = $('#fmeals .bi').outerHTML;
     $('#fquick').insertAdjacentHTML('afterbegin', `<button class="row">${icon}<span class="nm">Fits what is left<small>${fits.length} foods and meals</small></span>${chev}</button>`);
   }
@@ -65,7 +73,18 @@ window.D = (() => {
     $('[data-a="trUse"]', f).remove();
     $('.warmhead', f).remove();
     $$('.sethead', f)[1].remove();
-    $$('.set input[data-tw="weight"]', f).forEach(i => { i.placeholder = '25'; i.classList.add('plan'); });
+    // One set has fields and the lime button, as on Train's card. The others are a line each.
+    const head = $('.sethead', f), rows = $$('.set', f), tick = () => $('.tick', rows[2]).outerHTML;
+    head.firstElementChild.remove(); head.lastElementChild.remove();
+    head.insertAdjacentHTML('beforebegin', '<p class="nowname"><b>Warm-up 1, now</b></p>');
+    $('.micro', rows[0]).remove(); $('.wtick', rows[0]).remove(); $('.wl', rows[0])?.remove();
+    rows[0].insertAdjacentHTML('afterend', '<button class="btn pri full nowgo">Done</button>');
+    const line = (row, name, w, r) => { row.classList.add('ln'); row.innerHTML = `<span class="lb">${name}</span><span class="amt"><b>${w}</b> lb × <b>${r}</b> reps</span>${tick()}`; };
+    const plan = [['Warm-up 2', 15, 3], ['Set 1', 25, 9], ['Set 2', 25, 8], ['Set 3', 25, '7-11']];
+    rows.slice(1).map((row, i) => [row, ...plan[i]]).forEach(a => line(...a));
+    $('.fnav .pri', f).classList.remove('pri');
+    css(`.focus .sethead,.focus .set:not(.ln){grid-template-columns:1fr 1fr}.focus .nowname{margin:14px 0 2px}.focus .nowgo{margin:12px 0 14px}
+      .focus .set.ln{display:flex;align-items:center;gap:12px;border-top:var(--dash)}.focus .ln .lb{flex:1;font-weight:700}.focus .ln .amt b{font-family:var(--display);font-size:20px}`);
     $('.resttime', f).remove(); $('.btns', f).remove(); $('.fnotes', f).remove();
     const dots = '<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
     $('.exhead', f).insertAdjacentHTML('beforeend', `<button class="btn round" aria-label="More for Wobble press">${dots}</button>`);

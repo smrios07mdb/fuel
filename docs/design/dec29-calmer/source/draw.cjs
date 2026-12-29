@@ -132,7 +132,7 @@ const want = name => name.startsWith(only);
     await p.page.evaluate(() => D.dark());
     items.push({ caption: 'After, in dark, not built', ...await snap(p.page) });
     await p.page.context().close();
-    await board('02-foods', 'Foods', 'One lime Add, for the next meal, and it logs the usual in one tap. What fits is one row, opened when wanted.', items, 3, 270);
+    await board('02-foods', 'Foods', 'One lime Add, for the next meal. It logs the amount on its row in one tap. What fits is one row, opened when wanted.', items, 3, 270);
   }
 
   if (want('03-train')) {
@@ -163,7 +163,7 @@ const want = name => name.startsWith(only);
     await p.page.evaluate(() => D.focus());
     items.push({ caption: 'After', ...await snap(p.page) });
     await p.page.context().close();
-    await board('04-focus', 'Focus mode', 'The same parts as the card on Train, and nothing else. The rest is behind the three dots.', items, 2, 300);
+    await board('04-focus', 'Focus mode', 'As on Train’s card: one set to do now with its fields and the lime button, a line for each other set. The rest is behind the three dots.', items, 2, 300);
   }
 
   // ---------- the watch and the widgets, drawn (see art.js) ----------
@@ -187,14 +187,22 @@ const want = name => name.startsWith(only);
     await board(name, title, note + ' ' + DRAWN, items, afters.length + 1, 211);
   }
   await watch('05-watch-set', 'Watch, one exercise', 'The target line was cut off at “Add 5 lb on…”. It goes: the boxes hold the target.', 'set', [['set', 'After']]);
-  await watch('06-watch-rest', 'Watch, rest', 'The dots keep their full circle. One line says what comes next.', 'rest-change', [['rest', 'After']]);
-  await watch('07-watch-food', 'Watch, Food', 'Two meals show as Food opens, so a usual meal is one tap. A is recommended: it keeps the cell ring.', 'food', [['foodRing', 'After, A: small ring'], ['foodBars', 'After, B: bars']]);
+  await watch('06-watch-rest', 'Watch, rest', 'A true circle of dots, in the 105 points the screen leaves once the words are one line.', 'rest-change', [['rest', 'After']]);
+  await watch('07-watch-food', 'Watch, Food', 'A is recommended: both meals show above the page dots, so a usual meal is one tap. B is taller and cuts the second meal.', 'food', [['foodRing', 'After, A: small ring'], ['foodBars', 'After, B: bars']]);
 
+  // A part of a picture in the repo, cut out: the widget as its own code draws it.
+  async function cut(file, x, y, w, h) {
+    const page = await browser.newPage({ viewport: { width: w, height: h } });
+    await page.setContent(`<body style="margin:0"><img src="data:image/png;base64,${fs.readFileSync(ROOT + file).toString('base64')}" style="display:block;margin:${-y}px 0 0 ${-x}px">`);
+    const png = await page.screenshot();
+    await page.close();
+    return { png };
+  }
   if (want('08-widgets')) {
     const items = [];
-    for (const [what, caption, width] of [['mediumNow', 'Medium, before', 364], ['mediumA', 'Medium after, A: two readings', 364], ['mediumB', 'Medium after, B: four, no icons', 364], ['smallNow', 'Small, before', 170], ['smallAfter', 'Small, after', 170]])
-      items.push({ caption, ...await art(what), width });
-    await board('08-widgets', 'Home Screen widgets', 'A is recommended: Tor larger, and Sleep and Load with the bars they have on Today. The violet cell is the same in light and dark. Drawn, not taken from an iPhone.', items, 3, 364);
+    for (const [what, caption, width] of [['mediumNow', 'Body, before', 364], ['mediumA', 'Body after, A: two readings', 364], ['mediumB', 'Body after, B: four, no icons', 364], ['built', 'Body and food, before, as built', 364], ['foodA', 'Body and food after, A', 364], ['smallNow', 'Small, before', 170], ['smallAfter', 'Small, after', 170]])
+      items.push({ caption, ...(what === 'built' ? await cut('docs/widgets/built/medium.png', 52, 896, 650, 302) : await art(what)), width });
+    await board('08-widgets', 'Home Screen widgets', 'A is recommended: Tor larger and two readings, each with its bar. With A, “Body and food” holds food only: Sleep and Load leave it. The violet cell is the same in light and dark. Drawn, not taken from an iPhone.', items, 3, 364);
   }
   await browser.close();
 })();
