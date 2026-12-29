@@ -77,9 +77,9 @@ struct Organelles: View {
                     context.stroke(
                         Path(svg: "M22 30c8-10 14 6 22-4"), with: edge, style: StrokeStyle(lineWidth: 3, lineCap: .round))
                 } else {
-                    mitochondrion(
-                        w - 36, h - 62, CGSize(width: 22, height: 10), "M-13 0c3-7 4 7 7 0s4 7 7 0 4 7 7 0")
-                    vesicle(26, h - 62, 5)
+                    // Beside the top of Tor, clear of the Load under it.
+                    mitochondrion(w - 28, 30, CGSize(width: 22, height: 10), "M-13 0c3-7 4 7 7 0s4 7 7 0 4 7 7 0")
+                    vesicle(22, h - 68, 5)
                 }
             }
         }
@@ -167,29 +167,119 @@ struct ScoreBar: View {
     }
 }
 
-/// A reading beside Tor on a medium widget.
-struct Stat: View {
-    let icon: IconDrawing
-    let name: String
-    let reading: WidgetFace.Reading
-    /// A third line: the aim.
-    var under: String?
-    var right = false
-    let compact: Bool
-    var number: CGFloat = 24
+/// The bar under a reading on the medium and small widgets, as wide as it is given: a white line round a darker track.
+struct ReadingBar: View {
+    /// What fills it. Parts are from 0 to 1.
+    enum Content: Equatable {
+        /// The part of the needed sleep that was slept.
+        case slept(Double)
+        /// The whole Load scale, with today's aim in lime and a mark at the Load so far, as on Today.
+        case load(aim: ClosedRange<Double>, mark: Double?)
+        /// Kcal eaten, striped. Over the target it is full, in coral.
+        case kcal(Double, over: Bool)
+        case protein(Double)
+    }
+
+    @Environment(\.oneColour) private var oneColour
+    let content: Content
 
     var body: some View {
-        VStack(alignment: right ? .trailing : .leading, spacing: 1) {
-            HStack(spacing: 7) {
-                if !right { IconTile(icon: icon, size: compact ? 28 : 30) }
-                Text(name).font(Type.sans(14, .bold)).row(17)
-                if right { IconTile(icon: icon, size: compact ? 28 : 30) }
+        GeometryReader { box in
+            // Inside the white line, which is 2 wide.
+            let inside = box.size.width - 4
+            Canvas { context, size in draw(context, size) }
+                .background(oneColour ? Color.clear : Color(hex: 0x4520D6))
+                .frame(width: inside, height: 7)
+                .clipShape(Capsule())
+                .widgetAccentable()
+                .padding(2)
+                .overlay(Capsule().strokeBorder(.white, lineWidth: 2))
+                .overlay(alignment: .leading) {
+                    if case .load(_, let mark?) = content {
+                        // 4 of white with 2 of ink round it, centred on the Load.
+                        LoadMark().offset(x: inside * min(max(mark, 0), 1) - 2)
+                    }
+                }
+        }
+        .frame(height: 11)
+    }
+
+    private func draw(_ context: GraphicsContext, _ size: CGSize) {
+        func block(_ from: Double, _ to: Double, _ colour: Color) {
+            let (a, b) = (size.width * min(max(from, 0), 1), size.width * min(max(to, 0), 1))
+            context.fill(Path(CGRect(x: a, y: 0, width: b - a, height: size.height)), with: .color(colour))
+        }
+        switch content {
+        case .slept(let part): block(0, part, oneColour ? .white : .pink)
+        case .protein(let part): block(0, part, oneColour ? .white : .lime)
+        case .load(let aim, _): block(aim.lowerBound, aim.upperBound, oneColour ? .white.opacity(0.4) : .lime)
+        case .kcal(let part, let over):
+            block(0, part, oneColour ? .white.opacity(0.7) : over ? .coral : .aqua)
+            guard !oneColour else { return }
+            var stripes = context
+            stripes.clip(to: Path(CGRect(x: 0, y: 0, width: size.width * part, height: size.height)))
+            let lean = size.height * 0.466
+            for x in stride(from: 6.5, to: size.width + lean, by: 7.7) {
+                stripes.stroke(
+                    Path { $0.move(to: CGPoint(x: x, y: 0)); $0.addLine(to: CGPoint(x: x - lean, y: size.height)) },
+                    with: .color(.ink), lineWidth: 1.2)
             }
+        }
+    }
+}
+
+private struct LoadMark: View {
+    @Environment(\.oneColour) private var oneColour
+
+    var body: some View {
+        // In one colour an ink ring would be as white as the mark.
+        RoundedRectangle(cornerRadius: 2).fill(.white).frame(width: 4, height: 13)
+            .padding(2)
+            .background(oneColour ? Color.clear : .ink, in: RoundedRectangle(cornerRadius: 4))
+    }
+}
+
+/// A reading beside Tor on a medium widget: its name, its number and its bar.
+struct Stat: View {
+    let name: String
+    let reading: WidgetFace.Reading
+    var bar: ReadingBar.Content?
+    /// In place of the bar.
+    var under: String?
+    var right = false
+    let barWidth: CGFloat
+
+    var body: some View {
+        VStack(alignment: right ? .trailing : .leading, spacing: 0) {
+            // A long number is a little smaller. Longer still, its word goes up beside the name.
+            ViewThatFits(in: .horizontal) {
+                lines(name, 32, reading.unit)
+                lines(name, 28, reading.unit)
+                lines(name, 24, reading.unit)
+                lines("\(name) \(reading.unit)", 28, "")
+            }
+            // The same height with a bar or without, so that the two sides stay level.
+            Group {
+                if let bar {
+                    ReadingBar(content: bar).frame(width: barWidth)
+                } else if let under {
+                    Text(under).font(Type.sans(14, .medium)).row(17)
+                } else {
+                    Color.clear.frame(width: barWidth)
+                }
+            }
+            .frame(height: 17)
+            .padding(.top, 3)
+        }
+    }
+
+    private func lines(_ name: String, _ size: CGFloat, _ unit: String) -> some View {
+        VStack(alignment: right ? .trailing : .leading, spacing: 0) {
+            Text(name).font(Type.sans(16, .bold)).row(19)
             HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(reading.text).display(number).row(25)
-                if !reading.unit.isEmpty { Text(reading.unit).font(Type.sans(14, .medium)).row(17) }
+                Text(reading.text).display(size).row(34)
+                if !unit.isEmpty { Text(unit).font(Type.sans(14, .medium)).row(17) }
             }
-            if let under { Text(under).font(Type.sans(14, .medium)).row(17) }
         }
         .fixedSize()
     }
