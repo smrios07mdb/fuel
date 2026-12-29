@@ -100,8 +100,8 @@ struct AppleFit {
     var lowering: Double { settings.live.loweringFrom }
     private let settings: ScoreSettings
     private let place: [Int]
-    /// Apple's sleep score of each day that has one, with the readings of that night.
-    private let nights: [(day: Int, apple: Double, row: BodyScores.Row)]
+    /// Apple's sleep score of each day that has one, with the first moment of that day.
+    private let nights: [(day: Int, apple: Double, moment: AppleMoment)]
     private let choices: [SleepWeights]
     /// Sleep of each of `nights` by each of `choices`.
     private let sleeps: [[Double]]
@@ -114,9 +114,9 @@ struct AppleFit {
         let days = Set(moments.map(\.score.day)).sorted()
         self.days = days
         place = moments.map { days.firstIndex(of: $0.score.day)! }
-        var nights: [(day: Int, apple: Double, row: BodyScores.Row)] = []
+        var nights: [(day: Int, apple: Double, moment: AppleMoment)] = []
         for (moment, day) in zip(moments, place) where !nights.contains(where: { $0.day == day }) {
-            if let apple = moment.score.sleepScore, moment.hasSleep { nights.append((day, apple, moment.night)) }
+            if let apple = moment.score.sleepScore, moment.hasSleep { nights.append((day, apple, moment)) }
         }
         self.nights = nights
         let whole = 20
@@ -127,8 +127,9 @@ struct AppleFit {
                     Double(whole - hours - onTime) / Double(whole))
             }
         }.filter { $0.hours > 0 }
-        choices = [SleepWeights(settings.sleep)] + grid
-        sleeps = choices.map { weights in nights.map { weights.score($0.row) ?? 0 } }
+        // The separate sleep score of the new inputs has no weights to fit.
+        choices = [SleepWeights(settings.sleep)] + (settings.live.inputs.new ? [] : grid)
+        sleeps = choices.map { weights in nights.map { $0.moment.sleepScore(weights) ?? 0 } }
     }
 
     // MARK: The rule

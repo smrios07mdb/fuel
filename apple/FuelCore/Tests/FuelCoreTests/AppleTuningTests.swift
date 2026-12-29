@@ -81,9 +81,8 @@ private func words(_ found: AppleTuning.Finding) -> String {
     /// The phone's pack and the watch's rule, from the readings as they stood then, against the file read back later.
     @Test func itIsWhatTheWatchShowedAtThatMinute() throws {
         for seed in [UInt64(3), 4, 5, 6] {
-            let world = MadeUpApple(days: 2, seed: seed)
+            let world = MadeUpApple(days: 2, seed: seed).withStages(seed: seed)
             let score = last(world)
-            let moment = try AppleMoment.make(score, AppleFile(world.shared()), settings).get()
 
             let folder = FileManager.default.temporaryDirectory.appending(path: "apple-\(UUID().uuidString)")
             defer { try? FileManager.default.removeItem(at: folder) }
@@ -112,11 +111,14 @@ private func words(_ found: AppleTuning.Finding) -> String {
             ).write(to: folder.appending(path: "fuel.json"))
 
             let pack = try PackBody.make(folder: folder, now: score.at, calendar: calendar)
-            let live = try #require(
-                LiveReady(pack, LiveDay(day, midnight: calendar.startOfDay(for: score.at)), now: score.at, settings: settings, calendar: calendar))
-            #expect(abs(live.vitals.number - moment.vitals[AppleMoment.today]) < 0.02)
-            #expect(abs(live.sleep.number - moment.sleep(SleepWeights(settings.sleep))[AppleMoment.today]) < 0.02, "\(live.sleep.number)")
-            #expect(abs(live.activity.number - moment.activity[AppleMoment.today]) < 0.06, "\(live.activity.number) \(moment.activity[AppleMoment.today])")
+            for settings in [settings, settings.with(newInputs: true)] {
+                let moment = try AppleMoment.make(score, AppleFile(world.shared()), settings).get()
+                let live = try #require(
+                    LiveReady(pack, LiveDay(day, midnight: calendar.startOfDay(for: score.at)), now: score.at, settings: settings, calendar: calendar))
+                #expect(abs(live.vitals.number - moment.vitals[AppleMoment.today]) < 0.02)
+                #expect(abs(live.sleep.number - moment.sleep(SleepWeights(settings.sleep))[AppleMoment.today]) < 0.02, "\(live.sleep.number)")
+                #expect(abs(live.activity.number - moment.activity[AppleMoment.today]) < 0.06, "\(live.activity.number) \(moment.activity[AppleMoment.today])")
+            }
         }
     }
 
@@ -275,6 +277,48 @@ private func words(_ found: AppleTuning.Finding) -> String {
         let text = words(try AppleTuning.finding(AppleFile(world.shared(scores)), [], settings))
         #expect(text.contains("two or more parts lowering at once: 0 days") && text.contains("Apple at 2-4: 0 days"))
         #expect(!text.contains("nothing lowering:") && !text.contains("Apple at 5-7:"))
+    }
+}
+
+/// The old inputs of the live ATP and the new ones, on the same scores (`docs/body.md`, "New inputs for the live number").
+@Suite struct AppleInputsTests {
+    private let new = settings.with(newInputs: true)
+
+    /// A made-up Apple that looks at the new inputs: with them we come nearer than with the old ones.
+    @Test func theInputsAppleUsesComeNearer() throws {
+        let world = MadeUpApple(days: 12, seed: 5).withStages(seed: 6)
+        let file = try AppleFile(world.shared(world.scored(.init(share: 0.35), seed: 7, new)))
+        let (old, now) = try (AppleTuning.finding(file, [], settings), AppleTuning.finding(file, [], new))
+        #expect(!old.usesNewInputs && now.usesNewInputs && old.fit.moments.count == now.fit.moments.count)
+        #expect(now.fitted.gap < old.fitted.gap, "\(now.fitted.gap) \(old.fitted.gap)")
+        #expect(now.fit.sleepGaps().today < 2.5 && now.fit.sleepGaps().today < old.fit.sleepGaps().today)
+        // It has no weights to fit, so none of Sleep's own move.
+        #expect(now.rule.sleep == now.fit.today.sleep && now.fit.sleepGaps().today == now.fit.sleepGaps().fitted)
+        let text = AppleTuning.report(now, new).joined(separator: "\n")
+        #expect(text.contains("The new sleep score against Apple's") && !text.contains("sleep.hoursAsleepWeight"))
+        #expect(text.contains("live.inputs.vitals.offWidth") == now.isOffered)
+    }
+
+    @Test func aRunSetsBothSideBySideAndReportsTheOnesAskedFor() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "apple-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let world = MadeUpApple(days: 4, seed: 7).withStages(seed: 8)
+        try world.shared(world.scored(.init(share: 0.35), seed: 1)).write(
+            to: folder.appending(path: "mTOR and Apple scores 2030-01-04.json"))
+        func run(_ arguments: [String], _ settings: ScoreSettings = settings) throws -> [String] {
+            try AppleTuning.run(arguments, downloads: folder, settings: settings).components(separatedBy: "FULL REPORT, ")
+        }
+        let old = try run([])
+        let asked = try run(["--new"])
+        for text in [old, asked] {
+            for name in ["Old, today's", "New, today's", "Old, fitted", "New, fitted"] { #expect(text[0].contains(name)) }
+        }
+        #expect(old[0] == asked[0] && old[0].contains("In use: old.") && old[1].hasPrefix("OLD") && asked[1].hasPrefix("NEW"))
+        let on = try run([], new)
+        #expect(on[0].contains("In use: new.") && on[1] == asked[1])
+        #expect(try run(["--old"], new)[1] == old[1])
+        #expect(throws: Compare.Problem.self) { try run(["--both"]) }
     }
 }
 

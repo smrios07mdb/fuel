@@ -122,6 +122,7 @@ The scores of the watch and the widgets are worked out again only when something
   - `resting` and `top`: the two heart rates that Load is measured between today.
   - `loadAtWake`: what today's Load was when he woke, from effort after midnight. The watch takes it out of `load` of today.
   - `load`, `active` and `sleep`: his usual Load, active calories (kcal) and Sleep. `recentLoad`, `recentActive` and `recentSleep`: the same over the last 7 days before `day`, the newest counting most. Last night's own Sleep is `sleep` of the pack, when that is of today.
+  - `inputs`: `{sleep, usualSleep, recentSleep, training, active}`, the new inputs of the live number (`docs/body.md`, "New inputs for the live number"). `sleep` is last night's separate sleep score, 0 to 100, with his usual and the last 7 nights of the same score. `training` is the last 7 days against the last 28, in percent: -35 is 35% below. `active` is yesterday's active calories, kcal. A day with none of them has no `inputs`.
   - `heart`: his usual heart rate at rest by day, `{mean, spread}`.
   - `hrvByHour`: his usual heart rate variability (RMSSD) by day, a list of 24, one for each hour of the clock, each `{mean, spread}` or null. `rmssd` above is the night's usual, and the two are never mixed.
   - `night`: last night's readings, each with the usual it is set against: `hrv`, `resting`, `breathing`, `wrist` and `oxygen`, each `{value, mean, spread}`.
@@ -135,6 +136,8 @@ While the two sides differ: a new watch app reads an old phone's Load on 0 to 10
 `live` is newer than the rest of `body`. An old watch app passes over it and keeps showing the morning ATP. A new watch app with an old phone gets no `live`, so it works out no live number and shows the morning ATP too.
 
 `active`, `recentActive`, `hrvByHour` and `night` are newer than the rest of `live`. A new watch app with a phone that does not send them leaves those readings out and works out the rest: the night's readings then count for nothing until the iPhone app updates. An older watch app passes over them and moves its number by its own older rule.
+
+`inputs` is newer still. The iPhone always sends it, and the switch in the watch app's own `scores.json` says whether it counts, so the two apps need not agree on the switch. An older watch app passes over it. A watch app with the switch on and an older iPhone app, which sends none, uses the old inputs for Sleep and for the recent days. What it changes in Vitals needs nothing from the iPhone. The sleep score never mixes: last night, the usual and the recent nights are all three the new one or all three the old one.
 
 The pack's version stays 1: `body` is a new field, a watch app that does not know it passes over it, and a pack without it is read as before. The version goes up only when an older watch would read a pack wrongly.
 

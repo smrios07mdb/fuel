@@ -79,6 +79,18 @@
     "atRest": {
       "afterWorkoutMinutes": 60, "mostSteps": 20, "blockMinutes": 10, "leastBlocks": 6, "share": 0.25,
       "hrvReadings": 5, "hrvHours": 6, "hrvLeastReadings": 3, "hourReach": 1
+    },
+    "inputs": {
+      "note": "Inputs nearer to what Apple's Readiness looks at. Off until weights are fitted to them. Guesses, but for the three parts, their points and the 13 nights.",
+      "new": false,
+      "sleep": {
+        "durationPoints": 50, "fullHours": 8.3, "perHourShortSquared": 3.1,
+        "bedtimePoints": 30, "bedtimeNights": 13, "bedtimeLeastNights": 3,
+        "lateSpare": 17, "perMinuteLate": 0.225, "earlySpare": 40, "perRootEarly": 0.4,
+        "interruptionPoints": 20, "awakeSpare": 12, "perMinuteAwake": 0.25
+      },
+      "training": { "days": 7, "usualDays": 28, "leastUsual": 20, "spare": 0.2, "full": 0.5 },
+      "vitals": { "typicalSpreads": 2, "offWidth": 1, "typicalRaises": 0.3 }
     }
   },
   "warning": { "spreads": 2.5, "wristDegrees": 0.5, "breaths": 1 },

@@ -153,6 +153,43 @@ public struct ScoreSettings: Codable, Equatable, Sendable {
             public var hourReach: Int
         }
 
+        /// The new inputs (`LiveInputs`, `docs/body.md`, "New inputs for the live number"). They count only while `new` is
+        /// true.
+        public struct Inputs: Codable, Equatable, Sendable {
+            /// The separate sleep score: three parts, each its points less what is taken off.
+            public struct Sleep: Codable, Equatable, Sendable {
+                public var durationPoints, fullHours, perHourShortSquared: Double
+                public var bedtimePoints: Double
+                /// How many nights back the usual bedtime goes, and how many of them it needs.
+                public var bedtimeNights, bedtimeLeastNights: Int
+                /// Minutes later and earlier than usual that are free, and what the rest takes off.
+                public var lateSpare, perMinuteLate, earlySpare, perRootEarly: Double
+                /// The same for minutes awake.
+                public var interruptionPoints, awakeSpare, perMinuteAwake: Double
+            }
+
+            /// Effort times minutes, the last `days` against the last `usualDays`.
+            public struct Training: Codable, Equatable, Sendable {
+                public var days, usualDays: Int
+                /// His usual day is never taken as less than this.
+                public var leastUsual: Double
+                /// As shares of usual: this near is steady, and from `full` it counts in full.
+                public var spare, full: Double
+            }
+
+            public struct Vitals: Codable, Equatable, Sendable {
+                /// This near to usual is typical and lowers nothing. `offWidth` spreads further it lowers in full.
+                public var typicalSpreads, offWidth: Double
+                /// What a night with no reading off gives at least.
+                public var typicalRaises: Double
+            }
+
+            public var new: Bool
+            public var sleep: Sleep
+            public var training: Training
+            public var vitals: Vitals
+        }
+
         /// One of the four ranges of the live number. They are its own: the morning ATP keeps `Ready.bands`.
         public struct Range: Codable, Equatable, Sendable {
             public var word: String
@@ -176,6 +213,7 @@ public struct ScoreSettings: Codable, Equatable, Sendable {
         public var vitals: Vitals
         public var sleep: Sleep
         public var atRest: AtRest
+        public var inputs: Inputs
     }
 
     /// The word of the range a live number is in, by its 0 to 10. Every app works it out from the number, so that an older
