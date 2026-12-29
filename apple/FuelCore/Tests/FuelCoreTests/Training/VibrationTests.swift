@@ -92,19 +92,24 @@ func theRestPlaysThePatternAtItsEnd() async {
 }
 
 /// "Start set", a skip or a changed rest cancels the wait, also while the pattern plays.
-@Test(.timeLimit(.minutes(1)), arguments: [0, 1, 2, 3]) @MainActor
-func aSkippedRestStopsThePattern(after taps: Int) async {
+@Test(.timeLimit(.minutes(1)), arguments: [0, 1, 2, 3])
+func aSkippedRestStopsThePattern(after taps: Int) {
+    onOwnQueue { await skipARest(after: taps) }
+}
+
+@MainActor
+private func skipARest(after taps: Int) async {
     let wrist = Wrist()
     let end = wrist.now + 90
     let (paused, pause) = AsyncStream.makeStream(of: Void.self)
     let (skipped, skip) = AsyncStream.makeStream(of: Void.self)
     // Not cancelled with the wait: the pause is over only once the skip is in.
-    let skipping = Task { for await _ in skipped {} }
+    let skipping = Task(executorPreference: OwnQueue.shared) { for await _ in skipped {} }
     wrist.inPause = (taps, {
         pause.finish()
         await skipping.value
     })
-    let wait = Task {
+    let wait = Task(executorPreference: OwnQueue.shared) {
         await Rest.wait(until: end, timing: wrist.timing) {
         } tap: {
             await wrist.player.play(.longThreeShort)
