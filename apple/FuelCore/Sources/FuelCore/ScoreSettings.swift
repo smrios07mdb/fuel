@@ -305,6 +305,8 @@ public struct ScoreSettings: Codable, Equatable, Sendable {
         public var dayEndsHour: Int
         /// Dinner, or a last food, logged before this hour was not eaten then.
         public var morningEndsHour: Int
+        /// A dinner copied from another day before this hour was not eaten then.
+        public var dinnerFromHour: Int
         public var muscleSets: Int
         public var muscleGroups: [Group]
     }

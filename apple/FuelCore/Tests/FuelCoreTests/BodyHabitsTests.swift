@@ -43,6 +43,7 @@ private struct Made {
         #expect(settings.days == 30 && settings.leastDays == 5 && settings.leastGap == 4)
         #expect(settings.mealAfterHour == 21 && settings.asleepBeforeHour == 23)
         #expect(settings.dayEndsHour == 4 && settings.morningEndsHour == 12)
+        #expect(settings.dinnerFromHour == 17)
         #expect(settings.muscleSets == 20 && settings.steps == 8000)
     }
 
@@ -274,6 +275,30 @@ private struct Made {
         // A snack from that night is only left to the evening before.
         log.food[key(-1)]![0].slot = "Snacks"
         #expect(BodyHabits.lastMeal(log, key(-1), settings, DayZones(calendar), inOneGoFrom: 21) == 15 * 60.0)
+    }
+
+    @Test func aDinnerCopiedWellBeforeDinnerTimeHasNoTime() {
+        func food(_ slot: String, _ hour: Double, copied: Bool = false) -> HabitLog.Food {
+            .init(slot: slot, kcal: 500, protein: 30, at: ms(-1, hour), copied: copied)
+        }
+        func last(_ eaten: [HabitLog.Food]) -> Double? {
+            let log = HabitLog(food: [key(-1): eaten])
+            return BodyHabits.lastMeal(log, key(-1), settings, DayZones(calendar), inOneGoFrom: 21)
+        }
+        // Copy last day at 1 PM, then eat as planned.
+        #expect(last(["Breakfast", "Lunch", "Dinner"].map { food($0, 13, copied: true) }) == nil)
+        #expect(last([food("Lunch", 12), food("Dinner", 16 + 59.0 / 60, copied: true)]) == nil)
+        // Nor is a later snack the last meal: dinner may have come after it.
+        #expect(last([food("Dinner", 13, copied: true), food("Snacks", 18)]) == nil)
+        // A dinner logged at 7 PM, or copied from 5 PM on, was eaten then.
+        #expect(last([food("Dinner", 19)]) == 19 * 60.0)
+        #expect(last([food("Dinner", 17, copied: true)]) == 17 * 60.0)
+        // One dinner food typed in the evening says when dinner was.
+        #expect(last([food("Dinner", 13, copied: true), food("Dinner", 19)]) == 19 * 60.0)
+        // Only a copy: a dinner typed at 1 PM was eaten then.
+        #expect(last([food("Dinner", 13)]) == 13 * 60.0)
+        // A lunch copied at 1 PM says nothing about dinner.
+        #expect(last([food("Lunch", 13, copied: true), food("Dinner", 19)]) == 19 * 60.0)
     }
 
     @Test func lateSnacksAfterMidnightStillHurt() {

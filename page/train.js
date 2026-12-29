@@ -200,7 +200,7 @@ const logged=x=>x.done||x.weight!=null&&x.reps!=null; // a weight alone, never t
 /* the last time for the exercise now in a slot: the newest earlier cycle with a log of it. A cycle that holds the loads
    counts only when no other has one, so a lighter rest cycle does not lower the next target. The programmed exercise
    looks at the same day. A swapped one looks at every day, also the other days of this cycle. A block with no such
-   log falls back to the program's history, then to the block before (trLastBlock) */
+   log falls back to the program's history, then to the block before (trLastBefore) */
 function trLast(b,c,d,q){
   const swapped=q.id!==q.slot.exercise,found={};
   for(const x of setsOf(b,q.id)){
@@ -208,7 +208,18 @@ function trLast(b,c,d,q){
     const k=trKey(x.cycle,x.day,x.slot);(found[k]||(found[k]=[])).push(x);
   }
   const all=Object.values(found);
-  return swapped?trLastSwapped(b,c,d,q,all):trLastHere(b,c,d,q,all)||trProgramLast(b,q)||trLastBlock(b,c,d,q);
+  return swapped?trLastSwapped(b,c,d,q,all):trLastHere(b,c,d,q,all)||trLastBefore(b,c,d,q);
+}
+/* the programmed exercise with no log in this block: the program's history, else the blocks before. Only a similar rep
+   range gives numbers, as for a swap (other: true otherwise). History is passed over when its reps are known to be far
+   from the plan's. A plan that names no number cannot be compared with them: a block's log with the same plan text comes
+   first, and history only when there is none */
+function trLastBefore(b,c,d,q){
+  const history=trProgramLast(b,q),range=trRange(q.slot),spread=history&&trSpread(history.sets);
+  if(history&&range&&!(spread&&!trSimilar(range,spread)))return history;
+  const block=trLastBlock(b,c,d,q);
+  if(block&&!block.other)return block;
+  return history?{...history,...(range&&{other:true})}:block;
 }
 /* the session of this block to start from, of those given, each as its logged sets. short: reps fell short in it and in
    the session before it */
@@ -231,15 +242,15 @@ function trProgramLast(b,q){ // the program's own last time for the exercise, nu
    block, else the program's history, else the blocks before. One with a weight counts first. from: its sets must also
    make the reps of the slot it was swapped into. With none, the last time is only shown (other: true) */
 function trLastSwapped(b,c,d,q,all){
-  const range=trRange(q.slot),same=all.filter(a=>trSimilar(range,trDoneRange(b,q,a)));
+  const plan=trPlan(q.slot),same=all.filter(a=>trSimilar(plan,trDoneRange(b,q,a)));
   const weighed=same.filter(a=>a.some(x=>x.weight!=null));
   const here=trLastHere(b,c,d,q,weighed.length?weighed:same),mine=here&&{...here,from:b};
   if(weighed.length)return mine;
-  const history=trProgramLast(b,q);
-  const near=[mine,history&&trSimilar(range,trSpread(history.sets))?history:null,trLastBlock(b,c,d,q,true)];
+  const history=trProgramLast(b,q),block=trLastBlock(b,c,d,q);
+  const near=[mine,history&&trSimilar(plan,trSpread(history.sets))?history:null,block&&!block.other?block:null];
   const best=near.find(x=>x&&x.sets.some(y=>y.load!=null))||near.find(Boolean);
   if(best)return best;
-  const any=trLastHere(b,c,d,q,all)||history||trLastBlock(b,c,d,q);
+  const any=trLastHere(b,c,d,q,all)||history||block;
   return any&&{...any,other:true};
 }
 const trLastSets=(unit,logs)=>[...Array(Math.max(...logs.map(x=>x.set))+1)].map((_,i)=>{const x=logs.find(y=>y.set===i);
@@ -255,19 +266,21 @@ function trRange(slot){
 }
 /* the reps logged in some sets, as [low, high], null when none has any */
 const trSpread=sets=>{const n=sets.map(x=>x.reps).filter(x=>x!=null);return n.length?[Math.min(...n),Math.max(...n)]:null};
+/* what a slot plans, to compare it with another: its reps, else its text, such as "AMRAP" or "Max" */
+const trPlan=slot=>trRange(slot)||[slot.reps,...slot.setReps||[]].join('|').trim().toLowerCase();
 /* the reps a logged session was done for: its day's plan. Where that program no longer has the slot, the reps logged */
 function trDoneRange(o,q,logs){
   const{b,slot}=trSession(o,q,logs,null);
-  return b?trRange(slot):trSpread(logs);
+  return b?trPlan(slot):trSpread(logs);
 }
 /* one weight serves two rep ranges when their middles are no further apart than this */
 const SIMILAR_REPS=2;
-const trSimilar=(x,y)=>!!x&&!!y&&Math.abs(x[0]+x[1]-y[0]-y[1])<=2*SIMILAR_REPS;
+const trSimilar=(x,y)=>typeof x==='string'||typeof y==='string'?x===y:!!x&&!!y&&Math.abs(x[0]+x[1]-y[0]-y[1])<=2*SIMILAR_REPS;
 /* the session of the exercise in the other blocks to start from, up to the day of this workout, so an old block on screen
-   does not show a later one: the newest with a weight in a similar rep range, else the newest. As in trLast, a cycle
-   that holds the loads comes after every other, here within each of the two. from: the block whose rules go with slot.
-   similarOnly: of a similar rep range, else null */
-function trLastBlock(b,c,d,q,similarOnly){
+   does not show a later one: the newest of a similar rep range, one with a weight first. With none, the newest, marked
+   other: true. As in trLast, a cycle that holds the loads comes after every other. from: the block whose rules go with
+   slot */
+function trLastBlock(b,c,d,q){
   const on=trWorkoutDate(b,c,d),all=[];
   for(const o of Object.values(blocks())){
     if(o.program.block===b.program.block)continue;
@@ -279,14 +292,14 @@ function trLastBlock(b,c,d,q,similarOnly){
     }
   }
   all.sort((x,y)=>x.date<y.date?1:x.date>y.date?-1:y.cycle-x.cycle||y.day-x.day||x.slot-y.slot);
-  const normal=all.filter(x=>!x.hold),range=trRange(q.slot),fits=x=>trSimilar(range,trDoneRange(x.o,q,x.logs));
-  const lifted=x=>x.logs.some(y=>y.weight!=null)&&fits(x),similar=normal.find(lifted)||all.find(lifted);
-  const best=similar||(similarOnly?normal.find(fits)||all.find(fits):normal[0]||all[0]);
+  const normal=all.filter(x=>!x.hold),plan=trPlan(q.slot),fits=x=>trSimilar(plan,trDoneRange(x.o,q,x.logs));
+  const lifted=x=>x.logs.some(y=>y.weight!=null)&&fits(x);
+  const similar=normal.find(lifted)||all.find(lifted)||normal.find(fits)||all.find(fits),best=similar||normal[0]||all[0];
   if(!best)return null;
   const{o,logs,date,cycle,day}=best,{b:from,slot,need}=trSession(o,q,logs,b);
-  const before=!best.hold&&normal.find(x=>x.o===o&&x.day===day&&x.cycle<cycle&&(!(similar||similarOnly)||fits(x))); // two misses count in one rep range
+  const before=!best.hold&&normal.find(x=>x.o===o&&x.day===day&&x.cycle<cycle&&fits(x)); // two misses count in one rep range
   const short=!!before&&[logs,before.logs].every(a=>trShort(trSession(o,q,a,b)));
-  return {label:`${o.program.name}, cycle ${cycle+1} (${niceDate(date)})`,sets:trLastSets(b.program.unit,logs),slot,need,short,from};
+  return {label:`${o.program.name}, cycle ${cycle+1} (${niceDate(date)})`,sets:trLastSets(b.program.unit,logs),slot,need,short,from,...(!similar&&{other:true})};
 }
 /* when the weight goes up, stays or goes down (docs/training-data.md, "Last time and targets") */
 const AWAY_DAYS=14,LIGHTER=.1,BIG_STEP=.1,MORE_REPS=2;

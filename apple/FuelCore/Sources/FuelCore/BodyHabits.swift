@@ -186,8 +186,9 @@ public enum BodyHabits {
     /// left out.
     ///
     /// Not known when the day is not marked complete, when some food has no time or was filled in on another day,
-    /// when dinner was only copied in after midnight, when breakfast or lunch was logged at `hour` or later, or when
-    /// dinner or the last food was logged before `morningEndsHour`: the food was then not logged as it was eaten.
+    /// when dinner was only copied in after midnight or before `dinnerFromHour`, when breakfast or lunch was logged
+    /// at `hour` or later, or when dinner or the last food was logged before `morningEndsHour`: the food was then not
+    /// logged as it was eaten.
     /// `hour` is the one the caller splits days at, so a logging time is never taken as a late meal.
     static func lastMeal(
         _ log: HabitLog, _ k: String, _ settings: ScoreSettings.Habits, _ zones: DayZones, inOneGoFrom hour: Int
@@ -204,9 +205,12 @@ public enum BodyHabits {
         func copiedInTheNight(_ one: HabitLog.Food) -> Bool { one.copied && inTheNight(one) }
         // What was eaten after this day's midnight and filed under the next day, which may still be open.
         let afterMidnight = (log.logged[zones.next(k)] ?? []).filter(inTheNight)
-        // A dinner only copied in then was eaten at a time nobody wrote down.
+        // A dinner only copied in then, or well before dinner time, was eaten at a time nobody wrote down.
+        func copiedTooSoon(_ one: HabitLog.Food) -> Bool {
+            one.copied && one.at.flatMap(clock).map { $0 < Double(settings.dinnerFromHour * 60) } == true
+        }
         let dinners = food.filter { $0.slot == "Dinner" }
-        if !dinners.isEmpty, dinners.allSatisfy(copiedInTheNight) { return nil }
+        if !dinners.isEmpty, dinners.allSatisfy({ copiedInTheNight($0) || copiedTooSoon($0) }) { return nil }
         var last: Double?
         for one in food + afterMidnight where !copiedInTheNight(one) {
             guard let minute = one.at.flatMap(clock), minute >= 0, minute < ends else { return nil }
