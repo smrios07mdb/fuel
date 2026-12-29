@@ -277,6 +277,7 @@ Once Apple Health is connected, Sergio never has to tap a button for it. "Read A
 - The last meal needs the time food was logged, which mTOR keeps as `at` on each entry from this version on. Older days are on neither side. So is a day filled in later, or with breakfast or lunch logged after 9 PM.
 - The time of a meal is by the clock where he was then (`DayZones`), so a flight does not make past dinners late or early.
 - For the last meal only, a day runs to 4 AM. Food logged before then counts with the evening before, also when it is filed under the new day. Calories stay on the day it is filed under.
+- A food copied from another day between midnight and 4 AM was not eaten then, so it is left out. A day whose only dinner was copied in then has no known last meal.
 - A dinner logged before noon, or a last food before noon, was not eaten then, such as after Copy last day at 8 AM. That day's last meal is not known.
 - A set counts once, for the main muscle of its exercise. Muscles are put together as legs, chest, back, shoulders, arms and core. When it was the same group each time, the line names it.
 - Two habits that fell on the same days, or on opposite ones, both show, and the lower one says which of the two it was and that either could be the reason.

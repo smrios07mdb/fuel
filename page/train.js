@@ -364,7 +364,9 @@ function trTarget(b,c,d,q,last,away){
   if(max===null)return {kind:'more',hi};
   if(full&&made(()=>hi))return {kind:'up',step,lo,hi,fill:loads.map(n=>plus(n??max))};
   const unlogged=hi!=null&&last.sets.every(x=>!x.logged||x.reps>=hi); // the sets done reached the top, but not all were done
-  return {kind:'more',step,hi,fill,unlogged,past:big};
+  /* every planned set is at the top already, and only the higher top of the range it was done in held the weight back */
+  const lower=hi!=null&&then.repsHigh>top&&made(()=>hi)&&(last.from&&last.from!==b?'block':'reps'); // a swap's from can be this block
+  return {kind:'more',step,hi,fill,unlogged,lower,past:big};
 }
 /* last time's set i, to take numbers from: empty when it was for another rep range */
 const trWas=({last,t},i)=>t.kind!=='other'&&last&&last.sets[i]||{};
@@ -428,7 +430,7 @@ function targetText(b,q,t){
     case 'harder':return 'Target: make it harder'+(t.lo?`, then start again at ${t.lo} reps`:'')+`. Every set reached ${t.hi}.`;
     case 'reps':return 'Target: '+(t.aim?t.aim+'+ reps a set':'more reps')+(t.max===null?'':' at '+amount(t.max))+'.'+(t.best===null?'':` Your best set last time had ${t.best}.`);
     case 'up':return `Target: ${at} × ${t.lo} reps. Every set reached ${t.hi}, so add ${amount(t.step)}.`;
-    default:return !at?`Target: ${t.hi} reps on every set.`:t.unlogged?`Target: ${at}, same weight. Add ${amount(t.step)} once every planned set reaches ${t.hi}.`:`Target: ${at}, more reps than last time. Add ${amount(t.step)} once every set reaches ${t.hi}.`;
+    default:return !at?`Target: ${t.hi} reps on every set.`:t.lower?`Target: ${at}, same weight ${t.lower==='block'?'to start this block':'for the lower reps'}.`:t.unlogged?`Target: ${at}, same weight. Add ${amount(t.step)} once every planned set reaches ${t.hi}.`:`Target: ${at}, more reps than last time. Add ${amount(t.step)} once every set reaches ${t.hi}.`;
   }
 }
 function targetHTML(b,q,t){

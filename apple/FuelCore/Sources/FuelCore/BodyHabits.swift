@@ -182,10 +182,13 @@ public enum BodyHabits {
     /// a day runs to `dayEndsHour` the next morning: food logged before it counts with the evening before, also when
     /// mTOR files it under the new day. Calories and protein stay on the day it is filed under.
     ///
+    /// A food copied from another day between this day's midnight and `dayEndsHour` was not eaten then, so it is
+    /// left out.
+    ///
     /// Not known when the day is not marked complete, when some food has no time or was filled in on another day,
-    /// when breakfast or lunch was logged at `hour` or later, or when dinner or the last food was logged before
-    /// `morningEndsHour`: the food was then not logged as it was eaten. `hour` is the one the caller splits days at,
-    /// so a logging time is never taken as a late meal.
+    /// when dinner was only copied in after midnight, when breakfast or lunch was logged at `hour` or later, or when
+    /// dinner or the last food was logged before `morningEndsHour`: the food was then not logged as it was eaten.
+    /// `hour` is the one the caller splits days at, so a logging time is never taken as a late meal.
     static func lastMeal(
         _ log: HabitLog, _ k: String, _ settings: ScoreSettings.Habits, _ zones: DayZones, inOneGoFrom hour: Int
     ) -> Double? {
@@ -196,12 +199,16 @@ public enum BodyHabits {
         }
         let begins = Double(settings.dayEndsHour * 60)
         let ends = Double(24 * 60) + begins
+        let night = Double(24 * 60)..<ends
+        func inTheNight(_ one: HabitLog.Food) -> Bool { one.at.flatMap(clock).map(night.contains) ?? false }
+        func copiedInTheNight(_ one: HabitLog.Food) -> Bool { one.copied && inTheNight(one) }
         // What was eaten after this day's midnight and filed under the next day, which may still be open.
-        let afterMidnight = (log.logged[zones.next(k)] ?? []).filter { one in
-            one.at.flatMap(clock).map { (Double(24 * 60)..<ends).contains($0) } ?? false
-        }
+        let afterMidnight = (log.logged[zones.next(k)] ?? []).filter(inTheNight)
+        // A dinner only copied in then was eaten at a time nobody wrote down.
+        let dinners = food.filter { $0.slot == "Dinner" }
+        if !dinners.isEmpty, dinners.allSatisfy(copiedInTheNight) { return nil }
         var last: Double?
-        for one in food + afterMidnight {
+        for one in food + afterMidnight where !copiedInTheNight(one) {
             guard let minute = one.at.flatMap(clock), minute >= 0, minute < ends else { return nil }
             // A dinner filed under this day and logged before noon was not eaten then, also just after midnight.
             if one.slot == "Dinner", minute < Double(settings.morningEndsHour * 60) { return nil }
