@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as atp from '../apple/why-atp.mjs';
 import { atpDays, bodyDay, bodyHalf, bodyMonth, bodyReading, bodyWeek, emptyDay, habits, learningDay, liveRecord } from './browser/made-up-body.mjs';
-import { read, html, memoryStorage, openApp, fillUp, PROGRAM_A, PROGRAM_B, loadProgram, training, withTwoBlocks, setClock, freshBlockA, lookColours, screensPage, phoneInbox, arrive, tapTime, entryOf, meal, bodyPhone, bodyStorage, atHour, made, openBody, words, addProgramTo, firstDay, trainedOn } from './helpers.mjs';
+import { onExercise, read, html, memoryStorage, openApp, fillUp, PROGRAM_A, PROGRAM_B, loadProgram, training, withTwoBlocks, setClock, freshBlockA, lookColours, screensPage, phoneInbox, arrive, tapTime, entryOf, meal, bodyPhone, bodyStorage, atHour, made, openBody, words, addProgramTo, firstDay, trainedOn } from './helpers.mjs';
 
 test('Today shows the workout ticked on that date, the later of two, and none on a past day without one', async () => {
   const app = await withTwoBlocks();
@@ -314,6 +314,21 @@ test('after a set the button carries the sets done, and the watch’s record of 
   const seen = words(app.screen());
   assert.match(seen, new RegExp(`aim 11\\.5–14\\.5 Continue ${name}, 2 of ${sets} sets My day ${name} 2 sets, 20 minutes 4\\.1 Load`));
   assert.doesNotMatch(seen, /Not done yet/);
+});
+
+test('after sets are added, Today counts them as Train and the watch data do', async () => {
+  const { app } = await openBody();
+  addProgramTo(app);
+  const name = firstDay(app);
+  await app.tap('tab', { t: 'train' });
+  await onExercise(app, '0', 'trAdd');
+  await onExercise(app, '0', 'trAdd');
+  for (let i = 0; i < 5; i++) await app.tap('trTick', { s: '0', i: String(i) });
+  assert.match(words(app.screen()), /5 of 7 sets done/, 'Train');
+  const rows = app.json('makePack().program.days[0].exercises.flatMap(x => x.rows)');
+  assert.deepEqual([rows.filter(r => r.done).length, rows.length], [5, 7], 'the watch data');
+  await app.tap('tab', { t: 'today' });
+  assert.match(words(app.screen()), new RegExp(`Continue ${name}, 5 of 7 sets`), 'Today');
 });
 
 test('the planned workout keeps its row whenever the card has no button that opens it', async () => {
