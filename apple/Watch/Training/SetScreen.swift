@@ -40,7 +40,8 @@ struct SetScreen: View {
     /// Turned before he looked away.
     @State private var before = (weight: 0, reps: 0)
     @State private var chosen = Box.weight
-    /// True when the words over the boxes take more than a line each: the boxes then give them room.
+    /// True when the words over the boxes leave them no room at their full height. With words under the boxes too,
+    /// that is more than a line each. With none, more than a name of one line over two lines.
     @State private var tall = false
     /// True when the name takes two lines. With words under the boxes, the line under the name then takes one, to
     /// leave them their room.
@@ -60,6 +61,8 @@ struct SetScreen: View {
             // None on a warm-up or a change. Swapped in or with his note, other words have this place.
             let under = step.warmup || changing || swapped || mine != nil
                 ? [] : training.underBoxes(exercise, partner: partner)
+            // Nothing under the boxes: the words over them have that room too.
+            let bare = under.isEmpty && !swapped && mine == nil
             // With his note above them or words under them the boxes are the small ones, as with long words.
             let small = tall || mine != nil || !under.isEmpty
             VStack(alignment: .leading, spacing: 0) {
@@ -72,11 +75,11 @@ struct SetScreen: View {
                         secondLine(
                             underTitle(exercise, partner: partner), swapped: swapped,
                             short: mine != nil || (longName && !under.isEmpty),
-                            cutEnd: partner == nil && !under.isEmpty)
+                            cutEnd: partner == nil)
                             .padding(.top, 1)
                     }
                     // No `frame(minHeight:)` on these two texts: it measures a second line as none.
-                    .onGeometryChange(for: Bool.self) { $0.size.height > 48 } action: { tall = $0 }
+                    .onGeometryChange(for: Bool.self) { $0.size.height > (bare ? 62 : 48) } action: { tall = $0 }
                     .padding(.top, small ? 2 : 8)
                     .padding(.horizontal, 16)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -178,8 +181,8 @@ struct SetScreen: View {
     }
 
     /// Under the name: the last time or what follows, and "SWAPPED" beside it, or under it when there is no room.
-    /// `short` keeps it to one line, under his note or a two-line name. `cutEnd` is for the last time over a target:
-    /// its first sets stay whole.
+    /// `short` keeps it to one line, under his note or a two-line name. `cutEnd` is for the last time and the warm-up
+    /// words: their first part stays whole.
     @ViewBuilder
     private func secondLine(_ words: String, swapped: Bool, short: Bool, cutEnd: Bool) -> some View {
         let text = Text(words).font(Type.sans(14)).foregroundStyle(look.muted)
