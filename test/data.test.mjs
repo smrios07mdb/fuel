@@ -3312,7 +3312,7 @@ test('the Undo goes when it could not keep what the watch or Apple Health sent',
   assert.ok(!waiting(app));
   assert.equal(app.run("blocks()['made-up-a'].sets[0].reps"), 9);
 
-  // a restore or an erase: what comes next was added to the new data only
+  // a restore: what comes next was added to the new data only
   app.run("undoable('Data replaced',()=>S.replacedAt=1)");
   arrive(app, watch, meal('w1', t, '00:01'));
   assert.ok(!waiting(app));
@@ -3323,6 +3323,53 @@ test('the Undo goes when it could not keep what the watch or Apple Health sent',
   await readHealthNow(health, days);
   assert.ok(!waiting(health));
   assert.equal(health.run('S.weights[today()]'), 81.647);
+});
+
+test('after Erase all data a watch meal ends the Undo, and the erased data stays erased', async () => {
+  const watch = phoneInbox(), app = watchApp(watch), t = app.run('today()');
+  usualLunch(app);
+  await eraseAll(app);
+  await replace(app);
+  assert.ok(waiting(app), 'the Undo of the erase');
+  arrive(app, watch, meal('w1', t, '23:59'));
+  assert.ok(!waiting(app));
+  assert.deepEqual(app.json('Object.keys(S.log)'), [t]);
+});
+
+test('a weigh-in that reaches the goal ends the Undo of a goal weight just saved, and no other', async () => {
+  for (const choice of ['switch', 'ask']) {
+    // Losing, with one weigh-in two days ago. A watch weight today makes the 7-day average the middle of the two.
+    const losing = () => {
+      const watch = phoneInbox(), app = watchApp(watch), t = app.run('today()');
+      app.run(`for(let i=1;i<=7;i++)S.health[addDays(today(),-i)]={active:700,resting:2000};
+        S.settings.unit='kg';Object.assign(S.targets,{goal:'lose',goalKg:70,atGoal:'${choice}'});S.weights[addDays(today(),-2)]=80;save();ui.tab='settings';ui.sp='targets';render()`);
+      return { app, weigh: kg => arrive(app, watch, entryOf('g1', t, '00:01', 'weight', { kg })) };
+    };
+    const saveGoalWeight = async app => { app.run("$('#gw').value='75'"); await app.tap('saveGoalW'); assert.ok(waiting(app)); };
+    const goal = app => app.json('[S.targets.goal,S.targets.goalKg,S.goalReached?.kg??null]');
+
+    const reached = losing();
+    await saveGoalWeight(reached.app);
+    reached.weigh(70);
+    assert.ok(!waiting(reached.app), choice);
+    assert.deepEqual(goal(reached.app), [choice === 'switch' ? 'maintain' : 'lose', 75, 75], choice);
+
+    const short = losing();
+    await saveGoalWeight(short.app);
+    short.weigh(78);
+    assert.ok(waiting(short.app), `${choice}: not reached yet`);
+    short.app.run('A.undo()');
+    assert.deepEqual(goal(short.app), ['lose', 70, null], choice);
+
+    // a meal's Undo has nothing to do with the goal
+    const other = losing();
+    other.app.run("S.targets.goalKg=75;save();undoable('Added',()=>day(today()).entries.push(mkEntry(S.foods[0],100,'Lunch')))");
+    other.weigh(70);
+    assert.ok(waiting(other.app), choice);
+    other.app.run('A.undo()');
+    assert.deepEqual(goal(other.app), [choice === 'switch' ? 'maintain' : 'lose', 75, 75], choice);
+    assert.deepEqual(names(other.app), []);
+  }
 });
 
 test('any other save still ends a waiting Undo, also after an arrival', async () => {

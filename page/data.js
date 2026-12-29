@@ -173,15 +173,21 @@ function saveArrived(before){
   if(undoKeeps(before,after))taken.push([before,after]);else dropUndo();
 }
 /* false when the Undo could not both take its change back and leave what came, such as a watch set for the set just
-   ticked here: then it goes, as at any save. So does the Undo of a restore or an erase, which what came was not sent to.
-   Targets and the burn correction are left out: mTOR works them out again from the rest */
+   ticked here: then it goes, as at any save. So does the Undo of a restore or an erase, which what came was not sent to,
+   and one of a goal, goal weight or pace when what came reached the goal. Left out are the numbers mTOR works out again
+   from the rest: calories, macros, the training days' calories and the week's count of them, and the burn correction */
 function undoKeeps(before,after){
-  const read=text=>{const{targets,targetHistory,usedCorrection,...data}=readable(text);return data};
+  const read=text=>{
+    const{targetHistory,usedCorrection,targets:{kcal,p,c,f,trainKcal,trainPlan,...targets},...data}=readable(text);
+    return{...data,targets};
+  };
   const from=read(toast.undo.from),made=read(taken.length?taken[0][0]:before); // made: with the change, before anything came
-  if(from.replacedAt!==made.replacedAt)return false;
+  if(from.replacedAt!==made.replacedAt||from.erasedAt!==made.erasedAt)return false;
+  const was=read(before),now=read(after),goal=d=>['goal','goalKg','losePct','bulkPct','atGoal'].map(k=>d.targets[k]);
+  if((was.targets.goal!==now.targets.goal||!same(was.goalReached,now.goalReached))&&!same(goal(from),goal(made)))return false;
   let back=read(toast.undo.from);
-  for(const[was,now]of[...taken,[before,after]])back=merge(read(was),back,read(now));
-  return holds(read(before),read(after),back)&&holds(made,from,back);
+  for(const[a,b]of[...taken,[before,after]])back=merge(read(a),back,read(b));
+  return holds(was,now,back)&&holds(made,from,back);
 }
 /* true when `got` has every change from `was` to `now`. A day of the log with no record is an empty one */
 function holds(was,now,got){
