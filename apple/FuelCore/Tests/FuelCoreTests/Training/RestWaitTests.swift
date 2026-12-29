@@ -44,21 +44,14 @@ private final class Held {
     }
 }
 
-/// A queue of its own for a task and its child tasks. A turn on Swift's shared pool can come after all the other tests,
-/// which has taken over a minute on GitHub's small Mac.
-private final class OwnQueue: TaskExecutor {
-    static let shared = OwnQueue()
-    private let queue = DispatchQueue(label: "rest-wait-tests")
-
-    func enqueue(_ job: consuming ExecutorJob) {
-        let job = UnownedJob(job)
-        queue.async { job.runSynchronously(on: self.asUnownedTaskExecutor()) }
-    }
+/// The question stays open until the tap, so a wait that needs its answer first never ends.
+@Test(.timeLimit(.minutes(1)))
+func theTapDoesNotWaitForTheNotificationQuestion() {
+    onOwnQueue { await tapWithTheQuestionOpen() }
 }
 
-/// The question stays open until the tap, so a wait that needs its answer first never ends.
-@Test(.timeLimit(.minutes(1))) @MainActor
-func theTapDoesNotWaitForTheNotificationQuestion() async {
+@MainActor
+private func tapWithTheQuestionOpen() async {
     let seen = Seen()
     let time = TestTime()
     let end = time.now + 90
@@ -94,16 +87,9 @@ func aTapMuchTooLateIsNotGiven(late: TimeInterval, taps: Int) async {
     #expect(seen.taps == taps)
 }
 
-/// Not `async`, so it takes one turn on Swift's shared pool and no more. A later turn can come after all the other
-/// tests, past the limit. The rest itself runs on the test's own queue and the main actor.
 @Test(.timeLimit(.minutes(1)))
 func aChangedRestStopsTheNotificationAndTheTap() {
-    let done = DispatchSemaphore(value: 0)
-    Task(executorPreference: OwnQueue.shared) {
-        await changeARest()
-        done.signal()
-    }
-    #expect(done.wait(timeout: .now() + 60) == .success)
+    onOwnQueue { await changeARest() }
 }
 
 @MainActor
