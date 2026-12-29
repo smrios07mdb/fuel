@@ -158,7 +158,7 @@ function okData(j){
     &&opt(j.dropBefore,isNum)&&opt(j.erasedAt,isNum)&&opt(j.inHealth,a=>list(a,w=>isObj(w)&&isNum(w.start)&&isNum(w.end)))
     &&['targets','profile','settings','meta'].every(k=>opt(j[k],o=>isObj(o)&&Object.entries(o).every(([f,v])=>
       !d[k].hasOwnProperty(f)||(choice[f]?choice[f].includes(v):typeof d[k][f]==='number'?isNum(v):typeof v===typeof d[k][f]))))
-    &&opt(j.targets,t=>opt(t.trainOn,x=>typeof x==='boolean')&&opt(t.trainKcal,isNum)&&opt(t.trainFrom,x=>TRAIN_FROM.some(a=>a[0]===x))&&opt(t.trainDays,x=>isNum(x)&&x>=1&&x<=7)&&opt(t.trainDaysOwn,x=>typeof x==='boolean')&&opt(t.trainPlan,x=>isObj(x)&&isDay(x.week)&&(x.days===null||isNum(x.days))&&opt(x.of,isText))&&opt(t.atGoal,x=>AT_GOAL.some(a=>a[0]===x))&&Object.keys(PACE).every(g=>opt(t[g+'Pct'],okPace)))
+    &&opt(j.targets,t=>opt(t.trainOn,x=>typeof x==='boolean')&&opt(t.trainKcal,isNum)&&opt(t.trainFrom,x=>TRAIN_FROM.some(a=>a[0]===x))&&opt(t.trainDays,x=>isNum(x)&&x>=1&&x<=7)&&opt(t.trainDaysOwn,x=>typeof x==='boolean')&&opt(t.trainPlan,x=>isObj(x)&&isDay(x.week)&&(x.days===null||isNum(x.days))&&opt(x.open,o=>typeof o==='boolean'))&&opt(t.atGoal,x=>AT_GOAL.some(a=>a[0]===x))&&Object.keys(PACE).every(g=>opt(t[g+'Pct'],okPace)))
     &&opt(j.goalReached,r=>isObj(r)&&['lose','bulk'].includes(r.from)&&isNum(r.kg)&&isDay(r.day)&&['seen','keep','switched'].every(f=>opt(r[f],x=>typeof x==='boolean')));
 }
 function readData(text){ // the data in a backup or snapshot, or null if any part of it is damaged
@@ -868,15 +868,14 @@ const targetLine=()=>{const rest=fmt(aimFor(false).kcal),train=fmt(aimFor(true).
 const TRAIN_FROM=[['rest','Rest days'],['top','On top']];
 /* the training days a week of the current program, from the cycle it is at. null with no program */
 const programDays=(data=S)=>{const b=blocks(data)[data.training&&data.training.current];return b?daysAWeek(b,trStart(b).c):null};
-/* the program's days for this week, held until Monday, so the week still averages the goal. targets.trainPlan keeps the
-   number with its week's Monday. A week with none kept takes the cycle it began with: of its first ticked set in the
-   current program, else of the day up next.
-   Until a set is ticked in the week, a workout of the week before can still arrive, be skipped or end after midnight, so
-   the number is worked out again. trainPlan.of says from which block and program (planOf). Another block, or a changed
-   program, does not match it and waits for Monday */
+/* the program's days for this week. Until the first set of the week is ticked they follow the program at once, so a new
+   block or a workout of the week before that arrives, is skipped or ends after midnight counts in this week. From then
+   on they are held until Monday, so the week still averages the goal. targets.trainPlan keeps the number with its week's
+   Monday. A week with none kept takes the cycle it began with: of its first ticked set in the current program, else of
+   the day up next */
 function weekPlanDays(data=S){
   const week=monday(today()),held=data.targets.trainPlan,kept=!!held&&held.week===week;
-  if(kept&&!(held.of&&held.of===planOf(data)))return held.days;
+  if(kept&&!held.open&&tickedSince(data,week))return held.days;
   const b=blocks(data)[data.training&&data.training.current];
   if(!b)return null;
   const first=!kept&&b.sets.filter(x=>x.done&&x.date>=week).sort((a,z)=>a.date.localeCompare(z.date)||a.cycle-z.cycle)[0];
@@ -884,14 +883,7 @@ function weekPlanDays(data=S){
   const was=asWeekBegan(b,week);
   return daysAWeek(was,trStart(was).c);
 }
-/* the current block and its program, the program as a short sum of its text. '' with no program */
-function planOf(data){
-  const id=data.training&&data.training.current,b=blocks(data)[id];
-  if(!b)return '';
-  const text=JSON.stringify(b.program);
-  let sum=0;for(let i=0;i<text.length;i++)sum=Math.imul(sum,31)+text.charCodeAt(i)|0;
-  return id+' '+sum;
-}
+const tickedSince=(data,day)=>Object.values(blocks(data)).some(b=>b.sets.concat(b.unfit||[]).some(x=>x.done&&x.date>=day));
 /* block b without the workouts ticked since `week`: a late workout can arrive together with one of this week */
 function asWeekBegan(b,week){
   const late=b.sets.filter(x=>x.done&&x.date>=week),ran=new Set(late.map(x=>trKey(x.cycle,x.day)));
@@ -899,10 +891,10 @@ function asWeekBegan(b,week){
   const rest=o=>Object.fromEntries(Object.entries(o||{}).filter(([k])=>!ran.has(k)));
   return {...b,sets:b.sets.filter(x=>!late.includes(x)),saved:rest(b.saved),times:rest(b.times)};
 }
-/* keeps the week's number. of: kept with it only while no set is ticked in the week */
-function holdDays(data,days,of=planOf(data)){
-  const week=monday(today()),ticked=Object.values(blocks(data)).some(b=>b.sets.concat(b.unfit||[]).some(x=>x.done&&x.date>=week));
-  data.targets.trainPlan={week,days,...(of&&!ticked?{of}:{})};
+/* keeps the week's number. open: worked out with no set of the week ticked, so the first one has it worked out once more */
+function holdDays(data,days){
+  const week=monday(today());
+  data.targets.trainPlan={week,days,...(tickedSince(data,week)?{}:{open:true})};
 }
 /* why n training days a week do not fit the choice, as the words that follow them in a line. '' when they fit */
 function daysMisfit(n,T=S.targets){
@@ -910,15 +902,15 @@ function daysMisfit(n,T=S.targets){
   if(n>max)return `, but your food plan takes at most ${max}`;
   return T.trainOn&&restTooLow(T.trainFrom,n,trainExtra(T),T.kcal)?', which would put rest days under 800 kcal':'';
 }
-/* targets.trainDays follows the current program from Monday to Monday, unless a number of one's own was typed
+/* targets.trainDays follows the current program's week (weekPlanDays), unless a number of one's own was typed
    (targets.trainDaysOwn). One that does not fit the choice, or would leave rest days under the lowest target, leaves it
    empty: an old number would share the extra over days the program no longer has. True when the number changed.
    data: S, or what is about to be */
 function followProgramDays(data=S){
   const T=data.targets;
   if(!T.trainFrom)return false;
-  const n=weekPlanDays(data),held=T.trainPlan;
-  holdDays(data,n,held&&held.week===monday(today())?held.of||'':planOf(data));
+  const n=weekPlanDays(data);
+  holdDays(data,n);
   if(T.trainDaysOwn||n===null||n===T.trainDays)return false;
   const days=daysMisfit(n,T)?undefined:n;
   if(days===T.trainDays)return false;
