@@ -66,25 +66,22 @@
 .trn .tick{box-shadow:none}
 .trn .tick.on{background:var(--lime)}
 .trn .tick:not(.on){border-style:dashed}
-.trx>.trline+.trline,.trx>.trline+.trnow,.trx>.trnow+.trline,.trx>.trnow+.trnow{margin-top:0}
+.trx>.trline+.trline{margin-top:0}
 .trnow{padding:14px 0 16px}
 .trnow>*+*{margin-top:10px}
-.trhead{display:flex;align-items:center;justify-content:space-between;gap:10px}
+/* 12px between its lines: a link's tap area reaches that far past its text */
+.trhead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 10px}
+.trhead>span>.mu{display:block}
 .trin{display:flex;align-items:center;gap:8px}
 .trin .x{font-weight:700}
 .trin input{flex:1;width:0;min-width:0;height:56px;padding:0 4px;text-align:center;background:var(--card);border:var(--line);border-radius:var(--r-field);font-family:var(--display);font-weight:800;letter-spacing:-.02em;font-size:var(--f-sheet);font-variant-numeric:tabular-nums;-webkit-appearance:none;appearance:none}
 /* a number a tick would log reads like a typed one */
 .trin input.plan::placeholder{color:var(--ink)}
 .trn .btn.trgo{min-height:52px;margin-top:14px}
-.trwu{border-top:2px solid var(--violet-tint)}
-.trwu>.trhead{min-height:var(--tap);padding:4px 0}
-.trwu>.trhead>span{display:flex;gap:10px}
-.trwu>p{padding:4px 0 12px}
-.trwu .trline{padding:10px 0 12px}
+.trn .trwu>p{padding:4px 0 12px}
+.trx .trsets>*+*{margin-top:0}
 /* the tap area of "Use ... reps" reaches 12px past its text, and ends above the boxes */
-.trwu .trset{row-gap:12px}
-.trwu .trin{flex:1 0 100%}
-.trwu .trin input{height:48px;font-size:var(--f-title)}
+.trnow>.trhead+.trin{margin-top:14px}
 .trlk[hidden]{display:none}
 .trset>span:first-child>.mu{display:block}
 .trn .general .fold{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:var(--tap);padding:0 0 6px;text-align:left;font:inherit}
@@ -164,13 +161,14 @@ body.focusing>nav,body.unopened>nav{display:none}
 #rest{position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 74px);z-index:5;max-width:504px;margin:0 auto;display:none;flex-direction:column;gap:8px;padding:10px;background:var(--card);border:var(--line);border-radius:var(--r-card);box-shadow:var(--shadow-card)}
 #rest.over{background:var(--lime)}
 body.resting #rest{display:flex}
-.rtop{display:flex;align-items:center;gap:12px}
+/* the time and the words are one button: a tap goes to the next set */
+.rtop{display:flex;align-items:center;gap:12px;width:100%;min-height:var(--tap);text-align:left;color:inherit;border-radius:var(--r-field)}
 .rtime{font-family:var(--display);font-size:var(--f-sheet);font-weight:800;letter-spacing:-.02em;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums}
 .rinfo{flex:1;min-width:0;line-height:1.3}
 .rinfo b{display:block}
 .rinfo span{display:block;overflow-wrap:anywhere}
 .rbtns{display:flex;gap:6px}
-/* 16 at every text size of the phone: the four fit on one line only at that size */
+/* 16 at every text size of the phone: the three fit on one line only at that size */
 .rbtns .btn{flex:1 1 auto;padding:0 6px;font-size:16px}
 body.resting #app{padding-bottom:calc(env(safe-area-inset-bottom) + 104px + var(--rest,0px))}
 body.resting #toast{bottom:calc(env(safe-area-inset-bottom) + 74px + var(--rest,0px))}

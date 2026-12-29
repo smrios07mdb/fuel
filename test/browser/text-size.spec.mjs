@@ -362,13 +362,13 @@ for (const [width, height] of [[390, 844], [375, 812], [320, 693]]) {
 
       await tab(page, 'Train');
       await look(page, 'Train');
-      // the longest numbers a field is likely to hold, in the warm-up's smaller fields too
-      await warmBox(page, 'Wobble press', 2).fill('101.25');
+      // the longest numbers a field is likely to hold, in a warm-up's fields too
+      await (await warmBox(page, 'Wobble press', 2)).fill('101.25');
       await page.evaluate(() => document.activeElement.blur());
       await look(page, 'Train, a long warm-up weight');
       const sheet = await dots(page, 'Wobble press');
       await look(page, 'Train, an exercise’s sheet');
-      for (const row of [/^Rest time/, 'Move up or down', 'How to do it']) {
+      for (const row of [/^Warm-up sets/, /^Rest time/, 'Move up or down', 'How to do it']) {
         await sheet.getByRole('button', { name: row }).click();
         await look(page, `Train, the sheet with ${row}`);
       }
