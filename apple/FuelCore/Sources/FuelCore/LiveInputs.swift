@@ -61,12 +61,31 @@ enum LiveInputs {
 
     /// Effort times minutes a day over the last days, against his usual, in percent. `records` are days in a row and end
     /// with today, which is not in it. Nil with too few days of readings, or with no effort in any of them.
-    static func training(_ records: [BodyDays.Day], _ rules: ScoreSettings.Live.Inputs.Training) -> Double? {
+    /// As in Load, a minute with two records counts once, by his own score before Apple's estimate, and a strength workout
+    /// that is too long was never ended and does not count.
+    static func training(_ records: [BodyDays.Day], _ all: ScoreSettings) -> Double? {
+        let rules = all.live.inputs.training
         let past = records.dropLast()
         guard past.dropLast(rules.usualDays - 1).contains(where: { $0 != BodyDays.Day(k: $0.k) }) else { return nil }
-        let days = past.suffix(rules.usualDays).map { day in
-            day.workouts.reduce(0) { $0 + ($1.effort ?? 0) * max($1.end - $1.start, 0) / 60_000 }
+        /// The effort of each minute, and the day it is of.
+        var (rated, estimated): ([Int: (effort: Double, day: Int)], [Int: (effort: Double, day: Int)]) = ([:], [:])
+        for (n, day) in past.suffix(rules.usualDays).enumerated() {
+            for workout in day.workouts {
+                let minutes = BodyScores.minutes(from: workout.start, to: workout.end)
+                guard let effort = workout.effort,
+                    !(BodyScores.isLifting(workout) && minutes.count > all.load.longestSessionMinutes)
+                else { continue }
+                for at in minutes {
+                    if workout.estimated == true {
+                        if effort > estimated[at]?.effort ?? 0 { estimated[at] = (effort, n) }
+                    } else if effort > rated[at]?.effort ?? 0 {
+                        rated[at] = (effort, n)
+                    }
+                }
+            }
         }
+        var days = [Double](repeating: 0, count: rules.usualDays)
+        for one in estimated.merging(rated, uniquingKeysWith: { $1 }).values { days[one.day] += one.effort }
         guard let usual = BodyScores.mean(days), usual > 0, let last = BodyScores.mean(days.suffix(rules.days)) else { return nil }
         return ((last - usual) / max(usual, rules.leastUsual) * 100).rounded()
     }

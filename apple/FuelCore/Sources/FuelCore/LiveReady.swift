@@ -393,7 +393,7 @@ public struct LiveReady: Equatable, Sendable {
         var inputs = PackBody.Live.Inputs()
         inputs.sleep = nights[rows.count - 1]
         (inputs.usualSleep, inputs.recentSleep) = (usual(slept.map { nights[$0] }), recent { nights[$0] })
-        inputs.training = LiveInputs.training(records, rules.inputs.training)
+        inputs.training = LiveInputs.training(records, settings)
         inputs.active = past.last.flatMap { records[$0].active }
         if inputs != .init() { live.inputs = inputs }
 

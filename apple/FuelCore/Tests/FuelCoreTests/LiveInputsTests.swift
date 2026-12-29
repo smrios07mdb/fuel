@@ -115,8 +115,6 @@ private func live(_ body: PackBody, _ settings: ScoreSettings) -> LiveReady {
 }
 
 @Suite struct TrainingPercentTests {
-    private let rules = bundled.live.inputs.training
-
     /// 29 days and today. `effort` for an hour on every other day.
     private func days(_ effort: (Int) -> Double?) -> [BodyDays.Day] {
         (0...29).reversed().map { ago in
@@ -129,34 +127,62 @@ private func live(_ body: PackBody, _ settings: ScoreSettings) -> LiveReady {
 
     @Test func itIsEffortTimesMinutesOfAWeekAgainstFour() {
         // 4 sessions in the last 7 days and 14 in 28, each 300: 171 a day against 150.
-        #expect(LiveInputs.training(days { _ in 5 }, rules) == 14)
+        #expect(LiveInputs.training(days { _ in 5 }, bundled) == 14)
         // Nothing for a week: 10 sessions in 28 days, and none in the last 7.
-        #expect(LiveInputs.training(days { $0 <= 7 ? nil : 5 }, rules) == -100)
+        #expect(LiveInputs.training(days { $0 <= 7 ? nil : 5 }, bundled) == -100)
         // A harder week than usual.
-        #expect(LiveInputs.training(days { $0 <= 7 ? 10 : 5 }, rules)! > 70)
+        #expect(LiveInputs.training(days { $0 <= 7 ? 10 : 5 }, bundled)! > 70)
     }
 
     @Test func todayIsNotInIt() {
         var all = days { _ in 5 }
         all[29].workouts = all[28].workouts
-        #expect(LiveInputs.training(all, rules) == 14)
+        #expect(LiveInputs.training(all, bundled) == 14)
     }
 
     @Test func withTooLittleToGoByThereIsNone() {
-        #expect(LiveInputs.training(days { _ in nil }, rules) == nil)
-        #expect(LiveInputs.training(Array(days { _ in 5 }.suffix(28)), rules) == nil)
-        #expect(LiveInputs.training(Array(days { _ in 5 }.suffix(29)), rules) != nil)
+        #expect(LiveInputs.training(days { _ in nil }, bundled) == nil)
+        #expect(LiveInputs.training(Array(days { _ in 5 }.suffix(28)), bundled) == nil)
+        #expect(LiveInputs.training(Array(days { _ in 5 }.suffix(29)), bundled) != nil)
         // Days in the list with nothing read are no history.
         var empty = days { _ in 5 }
         for n in 0..<5 { empty[n] = BodyDays.Day(k: empty[n].k) }
-        #expect(LiveInputs.training(empty, rules) == nil)
+        #expect(LiveInputs.training(empty, bundled) == nil)
+    }
+
+    /// The week as `days` has it, with one more record beside yesterday's hour.
+    private func week(_ change: (inout BodyDays.Workout) -> Void) -> Double? {
+        var all = days { _ in 5 }
+        var other = all[28].workouts[0]
+        change(&other)
+        all[28].workouts.append(other)
+        return LiveInputs.training(all, bundled)
+    }
+
+    @Test func twoRecordsOfOneWorkoutCountEachMinuteOnce() {
+        #expect(week { _ in } == 14)
+        // Another app began 10 minutes later and ended with it.
+        #expect(week { $0.start += 600_000 } == 14)
+        // Apple's estimate gives way to his own score, whichever is higher.
+        #expect(week { ($0.effort, $0.estimated) = (9, true) } == 14)
+        // Of two of the same kind the higher one counts, and minutes outside the overlap do too.
+        #expect(week { $0.effort = 9 }! > 14)
+        #expect(week { $0.end += 1_800_000 }! > 14)
+    }
+
+    @Test func aStrengthWorkoutThatWasNeverEndedDoesNotCount() {
+        let hour = 3_600_000.0
+        #expect(week { ($0.name, $0.end) = ("Strength training", $0.start + 9 * hour) } == 14)
+        #expect(week { ($0.fuel, $0.end) = (true, $0.start + 9 * hour) } == 14)
+        // One of 3 hours is a workout.
+        #expect(week { ($0.name, $0.end) = ("Strength training", $0.start + 3 * hour) }! > 14)
     }
 
     @Test func oneWalkAfterIdleWeeksIsNotALot() {
         // 30 minutes at effort 2, two days ago.
         var all = days { _ in nil }
         all[27].workouts = [.init(start: 0, end: 1_800_000, name: "Walking", effort: 2)]
-        #expect(LiveInputs.training(all, rules)! < 50)
+        #expect(LiveInputs.training(all, bundled)! < 50)
     }
 }
 
@@ -210,8 +236,8 @@ private func live(_ body: PackBody, _ settings: ScoreSettings) -> LiveReady {
             live(body { $0.night = night }, settings).vitals
         }
         // The old rule: a usual night counts as nothing, and one still typical takes points off.
-        #expect(vitals(night(), bundled).mark == .neutral && vitals(night(hrv: -1.2), bundled).mark == .lowering)
-        for typical in [night(), night(hrv: -1.2), night(resting: 2), night(breathing: -1.9)] {
+        #expect(vitals(night(), bundled).mark == .neutral && vitals(night(hrv: -1.5), bundled).mark == .lowering)
+        for typical in [night(), night(hrv: -1.5), night(resting: 2), night(breathing: -1.9)] {
             #expect(near(vitals(typical).number, 0.3) && vitals(typical).mark == .raising)
         }
         #expect(near(vitals(night(hrv: -2.5)).number, -0.5) && near(vitals(night(hrv: -4)).number, -1))

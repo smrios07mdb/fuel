@@ -215,16 +215,17 @@ Sergio, Dec 29, 2026: the live number should match Apple's Readiness almost enti
 
 - Apple says Training Load is effort times length, the last 7 days against the last 28 [d]. The Mac check gave the same unit: effort (1 to 10) times time, added up by day.
 - Here: effort times minutes of the 7 days before today, a day on average, against the average of the 28 days before today. A day with no workout is 0. The 28 hold the 7. That, and giving each day the same weight, is a guess.
-- A workout with no effort score is left out. The effort he gave counts before Apple's estimate. Apple left some workouts out of its own sum for a reason that is not known; here all with an effort count.
+- A workout with no effort score is left out. The effort he gave counts before Apple's estimate. Apple left some workouts out of its own sum for a reason that is not known; here all with an effort count, but for the ones in the next line.
+- As in Load, each minute counts once: with two records of one workout his own score wins over the estimate, and of two of the same kind the higher. A strength workout over 3 hours was never ended and is left out.
 - With readings from fewer than 28 days, or no effort in any of them, there is no percent and our Load counts for the recent days as before.
 - Within 20% of usual is steady and counts 0 (`spare`). From 50% it counts in full (`full`). Apple shows five words from well below to well above, and a [2024 report](https://triathlonmagazine.ca/gear/apple-gets-even-more-serious-about-endurance-training-features-and-fitness-with-new-watch-operating-system/) puts their limits there. Apple's own pages do not.
 - **A week well below usual raises Activity**, and one well above lowers it. The usual counts as at least 20 a day (`leastUsual`), so that one walk after idle weeks does not cost a lot. That is a guess.
 - **Active calories** are yesterday's alone, against his usual day, as Apple shows today and yesterday. The old rule takes the last 7 days.
 - Today's own part is unchanged: today's Load and active calories.
 
-**Vitals: a typical night raises.** The check of the old rule found two faults. A night with every reading near usual counted as nothing, and one reading 1.2 spreads off, which Apple still calls typical, already lowered the part.
+**Vitals: a typical night raises.** The check of the old rule found two faults. A night with every reading near usual counted as nothing. And its free zone ends at half a spread for heart rate variability and heart rate asleep, so a reading only somewhat off usual already lowered the part.
 
-- A reading within 2 spreads of usual is typical and takes nothing off (`typicalSpreads`). Past that it does, in full at 3 (`offWidth`). Apple publishes no width. The Mac check puts it near 2 spreads.
+- A reading within 2 spreads of usual is typical and takes nothing off (`typicalSpreads`). Past that it does, in full at 3 (`offWidth`). Apple publishes no width, so both are guesses.
 - **With no reading of the night off, the night gives at least +0.3** (`typicalRaises`). Heart rate variability above usual, or a low heart rate asleep, can still raise it further, as before.
 - **The day's readings are judged apart from the night's**, as Apple shows them, and then added. So a day reading that is off takes off its own part and no longer wipes out a good night. A typical day adds nothing by itself.
 - How far each reading can take the part down or up is unchanged.
