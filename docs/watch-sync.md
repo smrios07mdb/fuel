@@ -304,13 +304,13 @@ The watch moves ATP through the day by itself, because the iPhone may be away. T
 - The ATP face part asks for a refresh every 20 minutes, and the system decides when it gets one. It reads again only when the last read is over 5 minutes old, so two ATP parts on one face cost one read.
 - Health also wakes the watch app for a new reading of any of the five. watchOS allows one wake an hour for each kind, and four an hour in all while a part of mTOR is on the face. So a new reading can take up to an hour to show, and the 20 minute refresh often comes first.
 - Heart rate and calories change all the time, so for those the app reads at most every 5 minutes. For the other three it reads at once.
-- The app also reads at once when an mTOR workout ends, and when it comes to the front. It has the face drawn again only if the number changed.
+- The app also reads at once when an mTOR workout ends, and when it comes to the front. It has the face drawn again only if the number it shows changed, which can be inside one whole score.
 
 ## Why ATP is what it is
 The live ATP is worked out on the watch only, and the Mac often cannot reach the watch. So the watch tells the iPhone what the number is made of, and the Mac reads that from the iPhone. ATP opened on the iPhone shows the newest record (`docs/today-pages.md`, "ATP: this morning and right now"). `ReadyRecord.swift` has both ends.
 
 **On the watch**
-- A record is made when the number he sees changes: the live ATP, the morning ATP, the day, or the watch app's build. The parts move all day and are no change by themselves. So the newest record explains the number on the watch as it was when it last changed.
+- A record is made when the whole score changes: the live ATP times 10, the morning ATP, the day, or the watch app's build. The parts move all day and are no change by themselves, and neither is the finer number the watch shows, which can move by several points inside one whole score with no new record. So the newest record explains the whole score on the watch as it was when it last changed.
 - A record is `{at, day, value, morning, band, activity, vitals, sleep, watch}`. Each part is `{number, mark, readings}`, and `readings` holds what each reading gave, from -1 to 1, by its name in `LiveReady.swift`. A reading that is not known is left out. `watch` is the watch app's version and build. **No heart rate, sleep or other reading from Apple Health is in it.**
 - `value` is the whole score times 10, also when the watch shows the number before rounding (`docs/body.md`, "The four ranges of the live number").
 - `band` is the word of the live number's range, as the watch app that made the record names it. A watch app from before the four ranges (`docs/body.md`, "The four ranges of the live number") puts the morning ATP's word there. So nothing reads it: the iPhone app and the Mac script work the word out from `value` by their own `scores.json`. The name stays, as older apps on either side expect it.

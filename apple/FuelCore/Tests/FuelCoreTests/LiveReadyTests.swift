@@ -820,6 +820,32 @@ private func pottering(to hour: Double, bpm: Double = 66) -> [BodyDays.Beat] {
         #expect(ReadyRecord(now).value == 60 && AppleOurs(now, morning(), day: today)?.value == 60)
     }
 
+    @Test func theFacePartsAreDrawnAgainWhenTheNumberMovesInsideOneWholeScore() throws {
+        // Made-up days that differ only in active kcal: some share a whole score and show another number.
+        let days = stride(from: 300.0, through: 700, by: 25).compactMap { live(morning(), day([], active: $0)) }
+        let first = try #require(days.first { one in days.contains { $0.value == one.value && $0.shown != one.shown } })
+        let second = try #require(days.first { $0.value == first.value && $0.shown != first.shown })
+        #expect(BodyFace.redraws(from: first, to: second) && !BodyFace.redraws(from: first, to: first))
+        #expect(BodyFace.redraws(from: nil, to: first) && BodyFace.redraws(from: first, to: nil))
+        #expect(!BodyFace.redraws(from: nil, to: nil))
+    }
+
+    @Test func theLineAfterSaveSaysTheNumberTheOtherScreensShow() throws {
+        let now = try #require(live(morning(), day([], active: 500)))
+        let ours = AppleOurs(now, morning(), day: today)
+        // 62 on the Body screen and the face, and 60 kept for the fit.
+        #expect(AppleOurs.shown(now, day: today) == 62 && ours?.value == 60)
+        #expect(AppleOurs.saved(ours, shown: AppleOurs.shown(now, day: today)) == "ATP now 62 of 100")
+        // An entry from before the finer number has only the whole score.
+        #expect(AppleOurs.saved(ours, shown: nil) == "ATP now 60 of 100")
+        // A live number of another day is not of now.
+        #expect(AppleOurs.shown(now, day: "2029-12-31") == nil && AppleOurs.shown(nil, day: today) == nil)
+        var early = AppleOurs()
+        early.morning = 72
+        #expect(AppleOurs.saved(early, shown: nil) == "ATP this morning 72")
+        #expect(AppleOurs.saved(nil, shown: nil) == "No ATP today")
+    }
+
     @Test func theFourRangesAreApplesCutOffsOnTheLiveNumbersOwnScale() {
         #expect(settings.live.ranges.map(\.from) == [8, 5, 2, 0])
         #expect(settings.live.ranges.map(\.word) == BodyFace.Live.allCases.map(\.rawValue))

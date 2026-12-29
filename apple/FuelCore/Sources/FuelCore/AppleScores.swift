@@ -134,6 +134,20 @@ public struct AppleOurs: Codable, Equatable, Sendable {
             return nil
         }
     }
+
+    /// The live number as the watch shows it at that moment, which can sit between two whole scores: 88, where `value`
+    /// is 90. It is for the line after Save only, and is never kept or sent.
+    public static func shown(_ live: LiveReady?, day: String) -> Double? {
+        live.flatMap { $0.day == day ? $0.shown : nil }
+    }
+
+    /// The line under "Saved" on the watch. `shown` is the live number as the Body screen and the face show it now, so
+    /// that the screens agree. What is kept for the fit stays the whole score.
+    public static func saved(_ ours: AppleOurs?, shown: Double?) -> String {
+        if let value = ours?.value { return "\(BodyScores.name) now \(Int(shown ?? value)) of 100" }
+        if let morning = ours?.morning { return "\(BodyScores.name) this morning \(Int(morning))" }
+        return "No \(BodyScores.name) today"
+    }
 }
 
 extension Entry {

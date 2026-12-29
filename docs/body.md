@@ -30,9 +30,9 @@ The look is Riptide: `docs/look.md` on the phone and `docs/watch-look.md` on the
 | ![The live ATP on the Body screen](body/live/body.png) | 6c. The Body screen with the live ATP, in both looks. On the right with a warning too. Drawn from the app's own code |
 | ![The live ATP on the watch face](body/live/face.png) | 6d. Tor and the rectangle with the live ATP |
 | ![The live ATP in each of its four ranges](body/live/ranges-body-light.png) | 6e. The Body screen with the live ATP in each of its four ranges, before and after it had them, in Light. [Black](body/live/ranges-body-black.png). 6c and 6d are from before Tor and before the ranges |
-| ![The face parts in each range](body/live/ranges-face.png) | 6f. The face parts in each range. [Every number from 0 to 100](body/live/ranges-every-number.png) |
-| ![Apple's score on the watch](body/apple/watch.png) | 6f. The row on the Body screen, the screen it opens, and what it says after Save, in both looks. Drawn from the app's own code |
-| ![Apple's score on the iPhone](body/apple/phone.png) | 6g. The same in Settings, Apple Health on the iPhone |
+| ![The face parts in each range](body/live/ranges-face.png) | 6f. The face parts in each range. [Sample numbers in each range](body/live/ranges-every-number.png) |
+| ![Apple's score on the watch](body/apple/watch.png) | 6g. The row on the Body screen, the screen it opens, and what it says after Save, in both looks. Drawn from the app's own code |
+| ![Apple's score on the iPhone](body/apple/phone.png) | 6h. The same in Settings, Apple Health on the iPhone |
 | ![iPhone widgets](body/iphone-widgets.png) | 7. iPhone widgets, light and dark |
 | ![Icons](body/icons.png) | 8. The 16 icons |
 
@@ -131,15 +131,17 @@ The live number is worked out by itself and need not start at the morning ATP. T
 
 **The four ranges of the live number.** Sergio, Dec 29, 2026: "The readiness score has a range we're not calibrating to". Apple cuts its 0 to 10 into four ranges, and the live number is fitted to that score, so it has the same four cut-offs. Until then it took the morning ATP's three bands, and a 6 said Go here where Apple's 6 is only in its third range. They are `ranges` under `live` in `scores.json`. The morning ATP keeps `bands` under `ready`, and its rule.
 
-| Live number | Shown as | Word | Tor |
+| Live number | The watch shows | Word | Tor |
 | --- | --- | --- | --- |
-| 8 to 10 | 80 to 100 | Charged | lime, eyes open, a spark on each side of them |
-| 5 to 7 | 50 to 70 | Steady | lime, eyes open |
-| 2 to 4 | 20 to 40 | Low | sun, eyes half shut |
-| 0 to 1 | 0 to 10 | Empty | coral, eyes shut |
+| 8 to 10 | 75 to 100 | Charged | lime, eyes open, a spark on each side of them |
+| 5 to 7 | 45 to 74 | Steady | lime, eyes open |
+| 2 to 4 | 15 to 44 | Low | sun, eyes half shut |
+| 0 to 1 | 0 to 14 | Empty | coral, eyes shut |
 
 - **The watch shows where in its range the number sits.** Sergio, Dec 29, 2026: "even 9 has different levels". Apple's gauge has a dot inside the shaded range. So Tor, the rectangle and the one line show the number before it is rounded, times 10: 8.8 is 88, not 90. The range is still the whole number's, so that it is the range Apple's whole score would be in: 7.5 rounds to 8 and is Charged, at 75. What is shown never leaves that range: Charged is 75 to 100, Steady 45 to 74, Low 15 to 44, Empty 0 to 14. `showExact` under `live` turns it off, and then the watch shows the whole ten again. [Both ways, and a small gauge that was drawn and not built](body/live/ranges-body-light.png): the gauge takes 18 points of the Body screen, which pushes the two readings under the fold, and the face parts have no room for it.
 - **The records, the fit and the iPhone's card keep the whole score**, times 10: `value` in the watch's record and in `ours` of a logged Apple score. So the live card on the iPhone can say 90 while the watch shows 88. Sending the finer number too is not built.
+- **Every screen of the watch shows the same number.** After Save on "What does Apple say?", the line says "ATP now 88 of 100", as the Body screen, the face and Settings do. What is kept with Apple's score is still the whole score.
+- **The face parts are drawn again for every point.** The watch app asks for it when the number shown changed, also inside one whole score, as 74 to 66. It asks only after it worked the number out, which is at most every 5 minutes for heart rate and calories (`docs/watch-sync.md`, "Live ATP on the watch"), so no step was needed to save the system's refresh allowance. What stays: while the app sleeps, the face waits for its own refresh, which it asks for every 20 minutes, as before.
 - **The words are mTOR's own.** They say how full he is now. The morning's Go, Ease off and Rest are advice for the day, and set the Load to aim for. So no word has two cut-offs, and a morning Go beside a live Steady is not a clash. Never use Apple's words for these, and never call the number Apple's.
 - **Four ranges, three colours.** A usual day is 7, so 5 to 7 looks as Go always did. The top range is the new look: the same lime with two sparks. Lime keeps its one meaning (`docs/look.md`), and no colour is added. [The four looks that were drawn](body/live/ranges-top-options.png): one spark, two, happy eyes, and an aqua body. Happy eyes already mean that Load is inside the aim on the iPhone, and aqua means eaten.
 - **Both choices are the coordinator's, of Dec 29, 2026, until Sergio has seen the pictures.** The words are one enum, `BodyFace.Live`, and four lines in `scores.json`.
@@ -428,7 +430,7 @@ Apple's Readiness runs from 0 to 10, and apps cannot read it. So Sergio copies i
 - **Undo.** After Save the screen says what was saved, with Undo, and closes by itself. With VoiceOver on it stays, and a double tap on "Saved" closes it. The last one saved can also be taken back later, at the end of the same screen, for as long as the watch keeps it: until 2 days after the iPhone has it. After an undo of a day's only log, the next one is the first again.
 - Every word on these screens is 14 points or more, in Black and in Light.
 - **What is kept:** Apple's score, the marks, its words, its sleep score, the exact time, and our live number at that moment with the morning ATP and its three parts, each from -1 to +1. A part with nothing known is left out. Scores saved before the three parts keep the points of the four there were then. With no live number, only the morning ATP is kept, and with none, nothing of ours.
-- **Same range.** The fit (task fuel-02c67287), which started on Dec 29, 2026, counts on how many scores ours and Apple's are in the same range, beside the average gap. It counts with the live number's four ranges, 0 to 1, 2 to 4, 5 to 7 and 8 to 10, on both whole numbers, and never with the morning ATP's three bands. They are `ranges` under `live` in `scores.json`, and `liveWord` in `ScoreSettings.swift` names the range of a number. A gap of one point can be the same range (6 and 7) or not (7 and 8), so read both numbers.
+- **Same range.** The fit (task fuel-02c67287), which started on Dec 29, 2026, counts on how many scores ours and Apple's are in the same range, beside the average gap. It counts with the live number's four ranges, 0 to 1, 2 to 4, 5 to 7 and 8 to 10, on both whole numbers, and never with the morning ATP's three bands. They are `ranges` under `live` in `scores.json`, and `liveWord` in `ScoreSettings.swift` names the range of a number. `fuel-compare` with one file prints the count ("Tune before showing" below). A gap of one point can be the same range (6 and 7) or not (7 and 8), so read both numbers.
 - **On the iPhone**, Settings, Apple Health says how many are saved and how far ours is from Apple's on average. Ours counts as a tenth of itself there, so 72 is 7.2. It is the mean of the differences without their sign, over the scores that have a live number of ours, as it was when he saved each one. It also says on how many days there is a score, against the goal of 28, and how many scores have two or more parts on Lowering. Those are the ones that tell whether Apple adds its three parts up or lets the weakest lead.
 - **The file.** One button there shares a file with the scores, and with what is needed to fit to them for those days and the 49 days before each: the readings (`BodyDays`), the daily scores, the times of lifting, the age in the profile and the rule in use (`scores.json`). It is made at the tap and deleted from the phone when the share sheet closes.
 - **Where they are.** On the phone they are in `Apple/scores.json`, beside `fuel.json` and not in it: `fuel.json` is copied to iCloud Drive each day, and these hold numbers made from health readings. The folder is left out of the phone's backup too. So they leave the phone by that button only, and a new iPhone starts without them. "Erase all data" and a restore leave them alone, as they do the readings.
@@ -556,7 +558,7 @@ Before a score appears on any screen, the app works out 30 days of Sleep, ATP an
 
 The table is on Settings, Apple Health. It is worked out when that page opens and kept nowhere.
 
-`fuel-compare` runs on the Mac only. It prints our scores beside the daily scores in the history export of his old band, with the average gap, and on how many days the two ATP numbers land in the same band. Strain and Load are both 0 to 21. It uses the same rules and the same `scores.json`, and refuses a copy whose readings an older mTOR kept. The export and the copy of mTOR's data stay outside every repository, and the tool refuses files inside one. No number from them goes in the repository, a pull request or a task. Run it without arguments for the steps:
+`fuel-compare` runs on the Mac only. It prints our scores beside the daily scores in the history export of his old band, with the average gap, and on how many days the two ATP numbers land in the same band. Strain and Load are both 0 to 21. It uses the same rules and the same `scores.json`, and refuses a copy whose readings an older mTOR kept. The export and the copy of mTOR's data stay outside every repository, and the tool refuses files inside one. No number from them goes in the repository, a pull request or a task. With one file, the one that Settings, Apple Health shares, it prints each of Apple's scores beside the live ATP of that moment, both on 0 to 10, with the average gap and on how many scores the two are in the same of the live number's four ranges. The morning count above is as it was. Run it without arguments for the steps:
 
 `swift run --package-path apple/FuelCore fuel-compare`
 

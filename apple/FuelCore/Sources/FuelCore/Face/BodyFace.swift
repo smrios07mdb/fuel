@@ -9,6 +9,13 @@ public struct BodyFace: Equatable, Sendable {
     /// What a tap on a part opens: the Body screen.
     public static let link = URL(string: "fuel://body")!
 
+    /// Whether the ATP parts have to be drawn again after the live number was worked out: when the number they show
+    /// changed, its whole score, or the day. The number shown can move inside one whole score, as 74 to 66 does, and the
+    /// Body screen shows that at once.
+    public static func redraws(from old: LiveReady?, to new: LiveReady?) -> Bool {
+        old?.shown != new?.shown || old?.value != new?.value || old?.day != new?.day
+    }
+
     /// The word of each Ready band, as in `scores.json`.
     public enum Band: String, Equatable, Sendable, CaseIterable {
         case go = "Go"

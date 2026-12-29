@@ -77,12 +77,14 @@ final class WatchModel: NSObject {
     }
 
     /// Apple's Readiness as he read it, with what mTOR's own number is at this moment. Nil when it could not be saved.
-    func saveApple(_ score: Int, answers: AppleAnswers, sleepScore: Int?) -> Entry? {
+    /// `shown` is the live number as the watch shows it now, for the line after Save. The entry keeps the whole score.
+    func saveApple(_ score: Int, answers: AppleAnswers, sleepScore: Int?) -> (entry: Entry, shown: Double?)? {
         let (now, body) = (Date.now, store?.pack?.body)
-        let ours = AppleOurs(LiveReader.kept(body, now: now), body, day: Day.name(now))
+        let live = LiveReader.kept(body, now: now)
+        let ours = AppleOurs(live, body, day: Day.name(now))
         let entry = Entry.apple(
             score, marks: answers.marks, words: answers.words, sleepScore: sleepScore, ours: ours, at: now)
-        return log(entry) ? entry : nil
+        return log(entry) ? (entry, AppleOurs.shown(live, day: Day.name(now))) : nil
     }
 
     /// A change to the workout. False when it could not be saved: then nothing changed.
@@ -139,12 +141,13 @@ final class WatchModel: NSObject {
         await readReady()
     }
 
-    /// Reads what the live ATP is worked out from, and has the watch face drawn again when the number changed. `atOnce`
-    /// reads also when the last read was a moment ago, and `redraw` draws the face also with the same number.
+    /// Reads what the live ATP is worked out from, and has the watch face drawn again when the number it shows changed,
+    /// which can be inside one whole score. `atOnce` reads also when the last read was a moment ago, and `redraw` draws
+    /// the face also with the same number.
     func readReady(atOnce: Bool = false, redraw: Bool = false) async {
         await followReady()
         let latest = await liveReader.latest(store?.pack?.body, atOnce: atOnce)
-        let changed = latest?.value != ready?.value || latest?.day != ready?.day
+        let changed = BodyFace.redraws(from: ready, to: latest)
         if latest != ready { ready = latest }
         outbox.note(latest)
         outbox.flush()
