@@ -8,9 +8,11 @@ public struct HabitLog: Sendable {
         public var kcal, protein: Double
         /// When it was logged, in milliseconds since 1970. Nil for food logged before mTOR kept the time.
         public var at: Double?
+        /// Copied from another day, so `at` is when it was copied, not when it was eaten.
+        public var copied: Bool
 
-        public init(slot: String, kcal: Double, protein: Double, at: Double? = nil) {
-            (self.slot, self.kcal, self.protein, self.at) = (slot, kcal, protein, at)
+        public init(slot: String, kcal: Double, protein: Double, at: Double? = nil, copied: Bool = false) {
+            (self.slot, self.kcal, self.protein, self.at, self.copied) = (slot, kcal, protein, at, copied)
         }
     }
 
@@ -47,7 +49,8 @@ public struct HabitLog: Sendable {
         (food, logged) = ([:], [:])
         for case let (day, record?) in file.log ?? [:] {
             let entries = (record.entries ?? []).map {
-                Food(slot: $0.slot ?? "", kcal: $0.kcal ?? 0, protein: $0.p ?? 0, at: $0.at)
+                Food(
+                    slot: $0.slot ?? "", kcal: $0.kcal ?? 0, protein: $0.p ?? 0, at: $0.at, copied: $0.copied ?? false)
             }
             if entries.isEmpty { continue }
             logged[day] = entries
@@ -80,6 +83,7 @@ public struct HabitLog: Sendable {
         struct Entry: Decodable {
             let slot: String?
             let kcal, p, at: Double?
+            let copied: Bool?
         }
         struct Targets: Decodable { let p: Double? }
         struct Training: Decodable { let blocks: [String: Block]? }

@@ -363,6 +363,18 @@ test('the week counts ticked sets on the day each workout began, and a set witho
   assert.match(copied, /\nTue, Jan 1: nothing logged · daily burn n\/a · empty\n/);
 });
 
+test('a block changed in the middle of a week leaves that week planned by its first workout, as the food is', async () => {
+  const app = await nothingLogged();
+  // the block loaded in the week has three days, the one before it two
+  app.run(`const p=S.training.blocks['made-up-b'].program;p.plans[p.cycles[0].plan]=[0,1,2].map(()=>p.plans[p.cycles[0].plan][0])`);
+  addSets(app, 'made-up-a', [lift('made-up-a', { date: '2018-12-31' })]);
+  addSets(app, 'made-up-b', [lift('made-up-b', { date: '2019-01-02' })]);
+
+  assert.equal(weekOf(app, '2018-12-31').planned, 2);
+  assert.match(app.run(`weekText('2018-12-31')`), /\nTraining: 2 workouts of 2 planned /);
+  assert.equal(weekOf(app, '2019-01-07').planned, 3, 'a week with none goes by the last workout before it');
+});
+
 test('with no training program the week has no workouts to count, and the summary leaves them out', async () => {
   const app = openApp();
   await app.tap('tab', { t: 'progress' });
@@ -857,6 +869,21 @@ test('with cycleDays the planned workouts are one week’s share of the cycle', 
     assert.equal(weekOf(app, '2030-01-07').planned, planned, `trained, cycleDays ${cycleDays}`);
     assert.match(app.run(`weekText('2030-01-07')`), new RegExp(`\\nTraining: 1 workout of ${planned} planned `));
   }
+});
+
+test('the same block loaded with another day in the middle of a week leaves this week as the food holds it', () => {
+  const load = (app, p) => app.run(`addProgram(readProgram(${JSON.stringify(JSON.stringify(p))}))`);
+  let program;
+  const app = progressPhone(p => { delete p.volume.cycleDays; program = p; });
+  liftedOn(app, '2030-01-14', 100);
+  app.run(`S.targets.trainFrom='rest';save()`);
+  program.plans.usual = [...program.plans.usual, program.plans.usual[1]];
+  load(app, program);
+  assert.equal(weekOf(app, '2030-01-14').planned, 2);
+  assert.match(app.run(`weekText('2030-01-14')`), /\nTraining: 1 workout of 2 planned /);
+  // food that does not follow the training days holds no number: the program as it is now
+  app.run(`delete S.targets.trainFrom;save()`);
+  assert.equal(weekOf(app, '2030-01-14').planned, 3);
 });
 
 // Workout length, after a flight. The sets hold the date; the start and end are moments, which each zone dates its own way.

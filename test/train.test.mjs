@@ -654,6 +654,30 @@ test('sets of the block before must also make the reps the new block plans, and 
   assert.equal(wordsIn(missed, 'made-up-c', 0, 0, 0).kind, 'lighter');
 });
 
+test('a new block with a lower rep range keeps the weight and says it is to start the block', async () => {
+  const range = (lo, hi) => p => { Object.assign(p.plans.usual[0].slots[0], { reps: `${lo}-${hi}`, repsLow: lo, repsHigh: hi }); return p; };
+  const phone = phoneInbox();
+  const app = await nextBlock(press(0, 100, 9), { program: range(8, 10)(JSON.parse(PROGRAM_A)), change: range(6, 8), phone });
+  const now = wordsIn(app, 'made-up-c', 0, 0, 0);
+  assert.equal(now.target, 'Target: 100 lb, same weight to start this block.');
+  assert.deepEqual(pounds(now.rows), [[100, 9], [100, 9], [100, 9]]);
+  app.run("S.training.current='made-up-c';save();sendPack()"); // the watch is sent the same
+  assert.equal(phone.lastPack().program.days[0].exercises[0].target, now.target);
+  // a set short of the new top still says what earns the step
+  const short = await nextBlock(press(0, 100, [9, 9, 7]), { program: range(8, 10)(JSON.parse(PROGRAM_A)), change: range(6, 8) });
+  assert.equal(wordsIn(short, 'made-up-c', 0, 0, 0).target, 'Target: 100 lb, more reps than last time. Add 5 lb once every set reaches 8.');
+});
+
+test('a later cycle of the same block with a lower rep range says the reps are lower, not that a block starts', async () => {
+  const program = JSON.parse(PROGRAM_A);
+  Object.assign(program.plans.usual[0].slots[0], { reps: '8-10', repsLow: 8, repsHigh: 10 });
+  program.plans.low = JSON.parse(JSON.stringify(program.plans.usual));
+  Object.assign(program.plans.low[0].slots[0], { reps: '6-8', repsLow: 6, repsHigh: 8 });
+  const app = await withLogs(press(0, 100, 9), { program });
+  app.run("blocks()['made-up-a'].program.cycles[1].plan='low'");
+  assert.equal(wordsIn(app, 'made-up-a', 1, 0, 0).target, 'Target: 100 lb, same weight for the lower reps.');
+});
+
 test('a first set typed but never ticked does not take the date from the last block’s session', async () => {
   const phone = phoneInbox(), app = await nextBlock([...press(0, 90), ...press(1, 100)], { phone });
   app.run("Object.assign(blocks()['made-up-a'].sets.find(x=>x.cycle===1&&x.set===0),{done:false,date:null})");

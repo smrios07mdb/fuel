@@ -225,6 +225,28 @@ private struct Made {
         #expect(last { $0.logged[key(0)] = [food("Breakfast", 0, 0.5)] } == nil)
     }
 
+    @Test func aFoodCopiedAfterMidnightWasNotEatenThen() {
+        func food(_ slot: String, _ day: Int, _ hour: Double, copied: Bool = false) -> HabitLog.Food {
+            .init(slot: slot, kcal: 500, protein: 30, at: ms(day, hour), copied: copied)
+        }
+        /// The last meal of yesterday, with `eaten` filed under it and `next` under the new day.
+        func last(_ eaten: [HabitLog.Food], next: [HabitLog.Food] = []) -> Double? {
+            let log = HabitLog(food: [key(-1): eaten], logged: [key(0): next])
+            return BodyHabits.lastMeal(log, key(-1), settings, DayZones(calendar), inOneGoFrom: 21)
+        }
+        let dinner = food("Dinner", -1, 19), evening = 19.0 * 60
+        // Copy last day at 12:30 AM, into the new day or back into yesterday.
+        let meals = ["Breakfast", "Dinner", "Snacks"]
+        #expect(last([dinner], next: meals.map { food($0, 0, 0.5, copied: true) }) == evening)
+        #expect(last([dinner, food("Snacks", 0, 0.5, copied: true)]) == evening)
+        // A snack typed then was eaten then.
+        #expect(last([dinner], next: [food("Snacks", 0, 0.5)]) == 24 * 60.0 + 30)
+        // A dinner only copied back after midnight has no time, so lunch is not the last meal.
+        #expect(last([food("Lunch", -1, 13), food("Dinner", 0, 0.5, copied: true)]) == nil)
+        // A copy made in the evening still counts.
+        #expect(last([dinner, food("Snacks", -1, 22, copied: true)]) == 22 * 60.0)
+    }
+
     @Test func aDinnerLoggedInTheMorningHasNoTime() {
         /// The last meal of yesterday, with these slots logged at `hour` of the day `filled`.
         func last(_ slots: [String], filled: Int = -1, at hour: Double = 8) -> Double? {
@@ -309,7 +331,7 @@ private struct Made {
         let file = #"""
             {"targets":{"p":150,"kcal":2600},
              "targetHistory":{"2030-05-01":{"kcal":2400,"p":130,"c":200,"f":70,"train":{"kcal":2700,"c":275}}},"log":{
-              "2030-06-01":{"complete":true,"entries":[{"slot":"Dinner","kcal":700,"p":50,"at":1906500000000},{"slot":"Lunch","kcal":300,"p":20}]},
+              "2030-06-01":{"complete":true,"entries":[{"slot":"Dinner","kcal":700,"p":50,"at":1906500000000},{"slot":"Lunch","kcal":300,"p":20,"copied":true}]},
               "2030-06-02":{"complete":false,"entries":[{"slot":"Lunch","kcal":300,"p":20}]},
               "2030-06-03":{"complete":true,"entries":[]},"2030-06-04":null},
              "training":{"blocks":{"a":{"program":{"exercises":{
@@ -324,7 +346,7 @@ private struct Made {
         #expect(log.proteinTarget == 150)
         #expect(log.keptProtein == ["2030-05-01": 130])
         #expect(log.food == ["2030-06-01": [
-            .init(slot: "Dinner", kcal: 700, protein: 50, at: 1_906_500_000_000), .init(slot: "Lunch", kcal: 300, protein: 20),
+            .init(slot: "Dinner", kcal: 700, protein: 50, at: 1_906_500_000_000), .init(slot: "Lunch", kcal: 300, protein: 20, copied: true),
         ]])
         #expect(log.sets == ["2030-06-01": ["legs": 2, "shoulders": 1, "imaginary": 1]])
         // The day still open says nothing of its own, but what was eaten after midnight is filed there.
