@@ -1683,7 +1683,7 @@ test('Try again after a failed read asks for Apple Health and the day again', as
 test('with no last scores, a read under way is one line and no row of dashes', async () => {
   const { app } = await openBody(k => ({ ...emptyDay(k), updating: true, waits: 'reading' }));
   assert.match(words(app.screen()), /Reading Apple Health…/);
-  assert.ok(!app.screen().includes('class="mc"') && !app.screen().includes('class="cell"'));
+  assert.ok(!app.screen().includes('hrows') && !app.screen().includes('class="cell"'));
 });
 
 test('a return to mTOR asks for Today again, and a locked phone does not wipe it meanwhile', async () => {

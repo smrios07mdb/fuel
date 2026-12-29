@@ -45,7 +45,7 @@ test('a card with two dashes still opens, and before Apple Health is connected n
   assert.match(shellOf(app), /Heart rate variability –– No heart rate variability last night\./);
   app.run(`localStorage.removeItem(HEALTH_ON);render()`);
   assert.deepEqual(doors(app), []);
-  assert.doesNotMatch(app.screen(), /class="go"|class="mc"/);
+  assert.doesNotMatch(app.screen(), /class="go"|hrows/);
 });
 
 // docs/today-pages.md, task 3: a page for each health reading
