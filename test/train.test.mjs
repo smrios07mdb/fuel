@@ -9,9 +9,10 @@ test('the app ships with no training program', () => {
   assert.equal(training(app), null);
 });
 
+// the set with the fields on Train: a warm-up set, or a set of the sets
 const upNext = screen => {
-  const m = screen.match(/<h2>([^<]*)<\/h2><button class="btn round" data-a="trSheet"[\s\S]*?<b>Set (\d+), now<\/b>/);
-  return m && `${m[1]}, set ${m[2]} of ${screen.match(/data-a="trTick"/g).length}`;
+  const m = screen.match(/<h2>([^<]*)<\/h2><button class="btn round" data-a="trSheet"[\s\S]*?<b>(Set|Warm-up) (\d+), now<\/b>/);
+  return m && `${m[1]}, ${m[2] === 'Set' ? `set ${m[3]} of ${screen.match(/data-a="trTick"/g).length}` : 'warm-up ' + m[3]}`;
 };
 
 async function focusOn(app) {
@@ -166,7 +167,7 @@ test('in a superset the next set is the partner’s, the one with fewer done', a
   paired.plans.usual[0].slots[0].superset = 'pair'; // the teapot row already carries it
   const app = openApp();
   await loadProgram(app, JSON.stringify(paired));
-  assert.equal(upNext(await onTrain(app)), 'Wobble press, set 1 of 3');
+  assert.equal(upNext(await onTrain(app)), 'Wobble press, warm-up 1');
   for (const [s, i, next] of [['0', '0', 'Teapot row, set 1 of 2'], ['1', '0', 'Wobble press, set 2 of 3'],
     ['0', '1', 'Teapot row, set 2 of 2'], ['1', '1', 'Wobble press, set 3 of 3']]) {
     await app.tap('trTick', { s, i });
@@ -211,7 +212,8 @@ test('a removed set stays with its exercise, so one that a changed program moves
   assert.deepEqual([block().cuts, block().cutFor], [{ '0|0|0': 2 }, { '0|0|0': 'wobble-press' }]);
 
   await loadProgram(app, PROGRAM_A);
-  assert.equal(upNext(await onTrain(app)), 'Wobble press, set 1 of 1', 'the cut is still the wobble press’s');
+  assert.equal(upNext(await onTrain(app)), 'Wobble press, warm-up 1');
+  assert.equal(app.screen().match(/data-a="trTick"/g).length, 1, 'the cut is still the wobble press’s');
 });
 
 test('a set removed before cuts named their exercise is tied to the one in its slot when the app opens', async () => {
@@ -221,7 +223,8 @@ test('a set removed before cuts named their exercise is tied to the one in its s
   const again = openApp(app.localStorage);
   const b = training(again).blocks['made-up-a'];
   assert.deepEqual([b.cuts, b.cutFor], [{ '0|0|0': 2 }, { '0|0|0': 'wobble-press' }], 'a cut for no slot goes');
-  assert.equal(upNext(await onTrain(again)), 'Wobble press, set 1 of 1');
+  assert.equal(upNext(await onTrain(again)), 'Wobble press, warm-up 1');
+  assert.equal(again.screen().match(/data-a="trTick"/g).length, 1);
 });
 
 test('a swap takes the slot’s sets with it, counts warm-ups as typed for the old exercise, and Undo returns all of it', async () => {
@@ -488,8 +491,8 @@ async function ticked(sets, opts) {
   saveUpTo(app, 1);
   const rows = phone.lastPack().program.days.find(x => x.cycle === 1 && x.day === 0).exercises[0].rows.map(x => x.reps);
   const screen = await onTrain(app);
-  // set 1 is the one to do, with its boxes; the other two are lines of text
-  const onScreen = [screen.match(/id="r-0-0"[^>]*placeholder="(\d+)"/), ...screen.matchAll(/>Set [23]<\/b><span class="amt">.*?<b>(\d+)<\/b> <span class="u">reps/g)].map(m => +m[1]);
+  // the warm-up comes first, so the three sets are lines of text
+  const onScreen = [...screen.matchAll(/>Set [123]<\/b><span class="amt">.*?<b>(\d+)<\/b> <span class="u">reps/g)].map(m => +m[1]);
   assert.deepEqual(onScreen, rows, 'the screen and the watch show the same reps');
   app.run('for(const i of [0,1,2])trFillSet(0,i)');
   assert.deepEqual(app.json("[0,1,2].map(i=>S.training.blocks['made-up-a'].sets.find(x=>x.cycle===1&&x.set===i).reps)"), rows, 'and a tick takes them');
@@ -1052,6 +1055,112 @@ test('one exercise is open on Train, and a tap on a line opens another one witho
   assert.deepEqual(training(app).blocks['made-up-a'].sets.map(x => [x.exercise, x.set, x.done]), [['teapot-row', 0, true]]);
 });
 
+// what the boxes of the set with the fields show before anything is typed, and how many such sets the screen has
+const boxes = screen => [...screen.matchAll(/data-(?:tw|ww)="(?:weight|reps)"[^>]*placeholder="([^"]*)" value="([^"]*)"/g)].map(m => m[2] || m[1]);
+const lime = screen => [...screen.matchAll(/class="btn pri full trgo"[^>]*aria-label="([^"]*)"/g)].map(m => m[1]);
+const warmRecord = (app, i = 0) => app.json(`(x=>x&&[x.done,x.weight==null?null:r2(x.weight/KG_PER_LB),x.reps])(blocks()['made-up-a'].warmSets.find(x=>x.set===${i}))`);
+const setRecord = (app, i) => app.json(`(x=>x&&[x.done,x.weight==null?null:r2(x.weight/KG_PER_LB),x.reps])(blocks()['made-up-a'].sets.find(x=>x.slot===0&&x.set===${i}))`);
+
+test('only the set to do now has fields: warm-ups first, and a tap on a line moves them', async () => {
+  const app = await freshTrain();
+  const first = await onTrain(app);
+  assert.equal(upNext(first), 'Wobble press, warm-up 1');
+  assert.deepEqual([boxes(first).length, lime(first)], [2, ['Done, Wobble press warm-up set 1']]);
+  assert.equal(first.match(/data-a="trSetOpen"/g).length, 4, 'the other warm-up and the three sets are lines');
+  assert.doesNotMatch(first, /trWarmN/, 'the number of warm-ups is not on the card');
+
+  await app.tap('trSetOpen', { s: '0', i: '1' });
+  assert.deepEqual([upNext(app.screen()), lime(app.screen())], ['Wobble press, set 2 of 3', ['Done, start rest, Wobble press set 2']]);
+  await app.tap('trSetOpen', { s: '0', i: '1', warm: '1' });
+  assert.equal(upNext(app.screen()), 'Wobble press, warm-up 2');
+
+  await app.tap('trWarmTick', { s: '0', i: '1' });
+  assert.equal(upNext(app.screen()), 'Wobble press, warm-up 1', 'the one left comes next');
+  await app.tap('trWarmTick', { s: '0', i: '0' });
+  assert.equal(upNext(app.screen()), 'Wobble press, set 1 of 3');
+
+  // a done warm-up opened to be corrected: no lime button shows, and the set to do is a line that says it is next
+  await app.tap('trSetOpen', { s: '0', i: '0', warm: '1' });
+  assert.match(app.screen(), /<b>Warm-up 1, done<\/b>[\s\S]*?>Save<\/button>[\s\S]*?>Set 1, next<\/b>/);
+  assert.deepEqual(lime(app.screen()), []);
+});
+
+test('a working set ticked with a warm-up left takes the fields to the sets', async () => {
+  const app = await freshTrain();
+  await onTrain(app);
+  await app.tap('trTick', { s: '0', i: '0' });
+  assert.equal(upNext(app.screen()), 'Wobble press, set 2 of 3');
+});
+
+test('Done or a tick on an empty set saves the target its boxes show', async () => {
+  const app = await freshTrain();
+  // a warm-up set, by the lime button
+  const shows = boxes(await onTrain(app)).map(Number);
+  assert.ok(shows.every(n => n > 0), 'the boxes hold a target');
+  await app.tap('trWarmTick', { s: '0', i: '0' });
+  assert.deepEqual(warmRecord(app), [true, ...shows]);
+  // a working set, by the lime button, and the next by the tick on its line
+  await app.tap('trSetOpen', { s: '0', i: '0' });
+  const set = boxes(app.screen()).map(Number);
+  assert.ok(set.every(n => n > 0));
+  await app.tap('trTick', { s: '0', i: '0' });
+  assert.deepEqual(setRecord(app, 0), [true, ...set]);
+  await app.tap('trSetOpen', { s: '0', i: '1' });
+  const second = boxes(app.screen()).map(v => v === '' ? null : +v); // last time had no weight for set 2: nothing to save
+  assert.equal(second[0], null);
+  await app.tap('trSetOpen', { s: '0', i: '2' }); // the fields leave set 2, so it is a line again
+  await app.tap('trTick', { s: '0', i: '1' });
+  assert.deepEqual(setRecord(app, 1), [true, ...second]);
+});
+
+test('Done in focus mode saves the target too, on a set and on a warm-up set', async () => {
+  const app = await freshTrain();
+  await onTrain(app);
+  await focusOn(app);
+  const at = (id) => app.screen().match(new RegExp(`id="${id}"[^>]*placeholder="([^"]*)"`))[1];
+  const warm = [+at('ww-0-0'), +at('wr-0-0')], set = [+at('w-0-0'), +at('r-0-0')];
+  await app.tap('trWarmTick', { s: '0', i: '0' });
+  await app.tap('trTick', { s: '0', i: '0' });
+  assert.deepEqual([warmRecord(app), setRecord(app, 0)], [[true, ...warm], [true, ...set]]);
+});
+
+test('unticking a warm-up takes away the numbers its tick saved, not the ones he typed', async () => {
+  const app = await freshTrain();
+  await onTrain(app);
+  typeWarm(app, 0, 'reps', '6');
+  await app.tap('trWarmTick', { s: '0', i: '0' });
+  const [, weight] = warmRecord(app);
+  assert.ok(weight > 0);
+  typeSet(app, 0, 'weight', '200');
+  assert.equal(warmRecord(app)[1], weight, 'a done warm-up keeps what it was ticked with');
+  await app.tap('trWarmTick', { s: '0', i: '0' });
+  assert.deepEqual(warmRecord(app), [false, null, 6]);
+  assert.equal(upNext(app.screen()), 'Wobble press, warm-up 1', 'the fields stay on it');
+  assert.equal(+boxes(app.screen())[0], 70, 'and it follows the working weight again: 35% of 200');
+});
+
+test('a warm-up turned on the watch replaces the number the phone’s tick saved, also an older one', async () => {
+  const phone = phoneInbox(), app = await watchWithProgram(phone);
+  await onTrain(app);
+  await app.tap('trWarmTick', { s: '0', i: '0' });
+  arrive(app, phone, warmEntry('w1', app.run('today()'), '00:01', { weight: LB(45) }));
+  assert.deepEqual(warmPack(app)[0], [45, '9', true]);
+  await app.tap('trWarmTick', { s: '0', i: '0' });
+  assert.equal(warmPack(app)[0][0], 45, 'a number he turned stays');
+});
+
+test('the number of warm-up sets is behind the dots of the exercise', async () => {
+  const app = await freshTrain();
+  await onTrain(app);
+  await app.tap('trSheet', { s: '0' });
+  assert.match(app.sheet(), /<b>Warm-up sets<\/b>[\s\S]*?<b>2<\/b> <span class="u">sets/);
+  await app.tap('trPanel', { p: 'warm' });
+  await app.tap('trWarmN', { s: '0', n: '-1' });
+  assert.equal(app.json("blocks()['made-up-a'].warmCounts['0|0|0']"), 1);
+  assert.match(app.sheet(), /<b>1<\/b> <span class="u">set</);
+  assert.equal(app.screen().match(/data-a="trWarmTick"/g).length, 1);
+});
+
 test('a note typed for an exercise is saved, shows under its name and survives a reload', async () => {
   const app = await freshTrain();
   assert.doesNotMatch(await onTrain(app), /Your note/);
@@ -1123,7 +1232,9 @@ test('a changed warm-up survives a restart, a backup and an import, and one left
   app.fire('focusout', {}); // leaving the field saves what was typed
   const again = watchApp(phoneInbox(), app.localStorage);
   assert.deepEqual(warmPack(again), kept);
-  assert.match(await onTrain(again), /data-ww="weight"[^>]*Wobble press warm-up set 1" placeholder="40" value="42.5"/);
+  assert.match(await onTrain(again), />Warm-up 1<\/b><span class="amt"><b>42.5<\/b>/);
+  await again.tap('trSetOpen', { s: '0', i: '0', warm: '1' });
+  assert.match(again.screen(), /data-ww="weight"[^>]*Wobble press warm-up set 1" placeholder="40" value="42.5"/);
 
   const other = watchApp(phoneInbox());
   await importFile(other, app.run('madeBackup()'));

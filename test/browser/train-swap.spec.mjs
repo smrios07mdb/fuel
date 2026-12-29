@@ -128,10 +128,10 @@ test('Undo after a swap brings back the old exercise with its sets, exactly', as
   expect(await saved(page)).toEqual(before);
   await openEx(page, 'Wobble press');
   await expect(setRows(page, 'Wobble press')).toHaveCount(2);
-  await expect(ticked(page, 'Wobble press', 1)).toHaveCount(1);
   await expect(await weight(page, 'Wobble press', 1)).toHaveValue('40');
   await expect(await reps(page, 'Wobble press', 1)).toHaveValue('9');
   await expect(await weight(page, 'Wobble press', 2)).toHaveValue('45');
+  await expect(ticked(page, 'Wobble press', 1)).toHaveCount(1); // a line again, with its tick
 });
 
 test('Use original puts the programmed exercise back, and Undo returns the swap with its sets', async ({ context }) => {
