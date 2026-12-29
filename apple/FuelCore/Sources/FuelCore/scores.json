@@ -141,6 +141,7 @@
     "mealAfterHour": 21,
     "dayEndsHour": 4,
     "morningEndsHour": 12,
+    "dinnerFromHour": 17,
     "muscleSets": 20,
     "steps": 8000,
     "asleepBeforeHour": 23,
