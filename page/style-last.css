@@ -70,7 +70,7 @@ body.barred #sheet{max-height:calc(92vh - var(--bar,0px))}
    Graph paper is the ground of every screen, and of the sheets this look was carried to. The dots are only in the gaps:
    a word or a number on the bare ground has the page colour behind it */
 body,#sheet.paper{background-image:radial-gradient(var(--graph-dot) 1.2px,transparent 1.4px);background-size:18px 18px}
-:where(#app,#sheet.paper) :where(h1,h2,h3,p,.micro,.amt,.mu,.sech>*,.hhead>*,.wl,.resttime b):where(:not(.card *,.cell *,.heroblock *,details *,.alert *,.fdone *,.blob *,.empty *,.petri *)){width:fit-content;max-width:100%;background-color:var(--page)}
+:where(#app,#sheet.paper) :where(h1,h2,h3,p,.micro,.amt,.mu,.sech>*,.hhead>*):where(:not(.card *,.cell *,.heroblock *,details *,.alert *,.fdone *,.blob *,.empty *,.petri *)){width:fit-content;max-width:100%;background-color:var(--page)}
 .textbtn,.setfoot>.mark,.unopen>.mark{background:var(--page)} /* a button's own rule would win over :where */
 #sheet.paper{border-radius:28px 28px 0 0}
 .card.inset{padding:2px 16px}
@@ -271,8 +271,6 @@ body,#sheet.paper{background-image:radial-gradient(var(--graph-dot) 1.2px,transp
 /* a long value goes under its name. On Daily burn at any text size: the days needed say why */
 .grown .kv,#energy .kv{flex-wrap:wrap}
 .grown .kv .v,#energy .kv .v{margin-left:auto;white-space:normal}
-/* "Set 2" stays on one line */
-.grown .sethead,.grown .set{grid-template-columns:calc(44px * var(--grow)) minmax(0,1fr) minmax(0,1fr) var(--tap)}
 /* an ingredient's name keeps whole words: its field and button go under it where there is no room beside it */
 .grown .ing{flex-wrap:wrap}
 .grown .ing>.nm{flex:1 1 9em;overflow-wrap:break-word}
@@ -280,6 +278,9 @@ body,#sheet.paper{background-image:radial-gradient(var(--graph-dot) 1.2px,transp
 /* a weight of six digits and more shows in its field */
 .grown .trin{gap:4px}
 .grown .trin input{padding:0;font-size:clamp(28px,8.2vw,var(--f-sheet))}
+/* focus mode's two fields have no units, and stay side by side */
+.grown .focus .trin{gap:10px}
+.grown .focus .trin input{padding:0 12px;font-size:var(--f-title)}
 /* under 390 wide the words under the two bars on Today take a second line, as they do on a narrow phone */
 @media (max-width:389px){.grown .ccol>span{white-space:normal;text-wrap:balance}}
 /* a narrow phone (320 wide) has no room for larger text in some places */
@@ -303,8 +304,9 @@ body,#sheet.paper{background-image:radial-gradient(var(--graph-dot) 1.2px,transp
   .grown .trin>:nth-child(4){grid-area:1/3}
   .grown .trin>:nth-child(5){grid-area:2/3}
   .grown .row>.main>.mol{width:28px;height:28px}
-  .grown .sethead,.grown .set{gap:6px}
-  .grown .focus .inp{font-size:20px;padding:0 6px}
+  .grown .focus .trin{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .grown .focus .trin>:nth-child(n){grid-area:auto}
+  .grown .focus .trin input{padding:0 6px}
   /* chart words and the days of the week keep their size: they have a mark's width each */
   .grown .chart text{font-size:14px}
   .grown .rchart text,.grown .chart.atpweek text,.grown .wkchart text.n{font-size:16px}
