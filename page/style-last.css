@@ -228,8 +228,7 @@ body,#sheet.paper{background-image:radial-gradient(var(--graph-dot) 1.2px,transp
 
   .reads.fday{grid-template-columns:repeat(3,minmax(0,1fr))}
   .fday>.fmid{grid-column:2;grid-row:1/-1}
-  .fday>#ffits,.fday>#fquick{grid-column:3}
-  .fday:not(:has(>#ffits))>#fquick{margin-top:var(--tap)} /* no heading over it: level with the other cards */
+  .fday>#fquick{grid-column:3;margin-top:var(--tap)} /* no heading over it: level with the other cards */
 
   /* the website: the tabs go across the top, with Add and the gear on the right. The app keeps them at the bottom */
   body.web>nav{top:var(--bar,0px);bottom:auto;border-top:0;border-bottom:var(--line);padding:env(safe-area-inset-top) 0 0}

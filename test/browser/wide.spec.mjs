@@ -63,8 +63,7 @@ for (const [width, height] of SIZES) {
     await check(page, 'Foods');
     await shot(page, 'website-foods');
     await centred(page, width);
-    expect(await columns(page.locator('#ffigs'), page.locator('#fmeals'), page.locator('#ffits .card'))).toBe(n);
-    expect(await columns(page.locator('#ffits .card'), page.locator('#fquick'))).toBe(1);
+    expect(await columns(page.locator('#ffigs'), page.locator('#fmeals'), page.locator('#fquick'))).toBe(n);
     // across the top with Add and the gear on the right, or along the bottom with the plus
     const bar = await rect(nav);
     if (top) {
@@ -275,13 +274,11 @@ test('the top bar of the website stays clear of a cutout at the sides', async ({
   expect(gear.x + gear.width).toBeLessThanOrEqual(1280 - CUTOUT);
 });
 
-// A past day has no "Fits what is left", so the third column has no heading.
-test('with nothing that fits, the third column of Foods starts level with the other cards', async ({ context }) => {
+// The third column has no heading of its own.
+test('the third column of Foods starts level with the other cards', async ({ context }) => {
   const page = await setUpPhone(context, { viewport: { width: 1280, height: 800 } });
   await fillAll(page);
   await tab(page, 'Foods');
-  await page.getByRole('button', { name: 'Previous day' }).click();
-  await expect(page.locator('#ffits')).toHaveCount(0);
   const [figs, meals, quick] = await Promise.all(['#ffigs', '#fmeals', '#fquick'].map(x => rect(page.locator(x))));
   expect(Math.abs(quick.y - meals.y)).toBeLessThanOrEqual(1);
   expect(Math.abs(quick.y - figs.y)).toBeLessThanOrEqual(1);

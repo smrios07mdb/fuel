@@ -191,7 +191,7 @@ test('Add on a row of the log sheet logs what the row shows, closes the sheet, a
 
 // Foods: the switch, the day's figures and meals, and the actions that moved there.
 const onFoods = async app => { await app.tap('tab', { t: 'foods' }); return app.screen(); };
-const mealRows = screen => [...screen.matchAll(/class="(?:row meal)"[\s\S]*?<span class="nm">(\w+)(?:<small>(.*?)<\/small>)?/g)].map(m => [m[1], m[2] || '']);
+const mealRows = screen => [...screen.matchAll(/class="row meal[^"]*"[\s\S]*?<span class="nm">(\w+)(?:<small>(.*?)<\/small>)?/g)].map(m => [m[1], m[2] || '']);
 const filled = screen => screen.match(/class="btn pri[^"]*"[^>]*>/g) || [];
 // A phone at noon with one saved meal eaten for breakfast, and a made-up beef bowl that is the usual dinner.
 async function foodPhone() {
@@ -231,7 +231,7 @@ test('Foods has a switch: Today, what is left and the meals, and Saved foods, th
 test('each meal is one row, and only the next one to eat has the filled Add', async () => {
   const app = await foodPhone();
   let screen = await onFoods(app);
-  assert.deepEqual(mealRows(screen), [['Breakfast', 'Test stew'], ['Lunch', ''], ['Snacks', ''], ['Dinner', 'Usually made-up beef bowl']]);
+  assert.deepEqual(mealRows(screen), [['Breakfast', 'Test stew'], ['Lunch', ''], ['Snacks', ''], ['Dinner', 'Usually made-up beef bowl · 300\u00a0kcal']]);
   assert.equal(filled(screen).length, 1);
   assert.match(filled(screen)[0], /data-slot="Lunch"/);
 
@@ -248,13 +248,102 @@ test('each meal is one row, and only the next one to eat has the filled Add', as
   assert.match(filled(app.screen())[0], /data-slot="Snacks"/);
 });
 
+// What one tap on Add logs: the usual, with the amount it had the last time it was logged in that meal.
+const addButton = (screen, slot) => screen.match(new RegExp(`<button class="btn[^"]*" data-a="(\\w+)" data-slot="${slot}" aria-label="([^"]*)"`)).slice(1);
+const rowSays = (screen, slot) => mealRows(screen).find(r => r[0] === slot)[1].replaceAll('\u00a0', ' ');
+const eaten = app => app.json('entries(today()).filter(e => e.slot !== "Breakfast").map(e => [e.slot, e.name, e.group, e.g, e.kcal, !!e.copied])');
+
+test('Add on a meal with a usual food logs the grams of its last time there in one tap, with Undo', async () => {
+  const app = await foodPhone();
+  app.run(`day('2030-01-13').entries.push(mkEntry(food('stew'), 500, 'Snacks'));
+    day('2030-01-14').entries.push(mkEntry(food('stew'), 620, 'Snacks'), mkEntry(food('stew'), 90, 'Lunch')); save()`);
+  let screen = await onFoods(app);
+  assert.equal(rowSays(screen, 'Snacks'), 'Usually test stew, 620 g · 620 kcal', 'the last time in Snacks, not the 90 g at lunch');
+  assert.deepEqual(addButton(screen, 'Snacks'), ['addUsual', 'Add Test stew to Snacks']);
+
+  await app.tap('addUsual', { slot: 'Snacks' });
+  assert.equal(app.sheet(), '', 'no picker');
+  assert.deepEqual(eaten(app), [['Snacks', 'Test stew', '', 620, 620, false]]);
+  assert.match(text(app, '#toast'), /Test stew added to Snacks<\/span><button data-a="undo">Undo/);
+  await app.tap('undo');
+  assert.deepEqual(eaten(app), []);
+  assert.equal(rowSays(app.screen(), 'Snacks'), 'Usually test stew, 620 g · 620 kcal');
+
+  // a tap on the row itself opens the picker
+  await app.tap('addMeal', { slot: 'Snacks' });
+  assert.match(app.sheet(), />Log a meal</);
+});
+
+test('a usual saved meal is logged at the size of its last time, with every ingredient as then', async () => {
+  const app = await foodPhone();
+  // the last one was half, with an ingredient that is not in the saved meal
+  app.run(`S.foods.push({ id: 'oil', name: 'Made-up oil', kcal: 900, p: 0, c: 0, f: 100, src: 'manual' });
+    day('2030-01-14').entries = [mkEntry(food('stew'), 100, 'Dinner', 'Made-up beef bowl'), mkEntry(food('oil'), 10, 'Dinner', 'Made-up beef bowl')]; save()`);
+  const screen = await onFoods(app);
+  assert.equal(rowSays(screen, 'Dinner'), 'Usually made-up beef bowl · 190 kcal');
+  await app.tap('addUsual', { slot: 'Dinner' });
+  assert.deepEqual(eaten(app), [['Dinner', 'Test stew', 'Made-up beef bowl', 100, 100, false], ['Dinner', 'Made-up oil', 'Made-up beef bowl', 10, 90, false]]);
+  assert.equal(app.run('loggings(entries(today()).filter(e => e.slot === "Dinner")).length'), 1, 'one meal, one row');
+
+  // an ingredient deleted since keeps the numbers it had, so the meal stays whole
+  await app.tap('undo');
+  app.run(`S.foods = S.foods.filter(f => f.id !== 'oil'); save(); render()`);
+  assert.equal(rowSays(app.screen(), 'Dinner'), 'Usually made-up beef bowl · 190 kcal');
+});
+
+test('a usual logs the food’s numbers of now, and an estimate keeps those of its last time', async () => {
+  const app = await foodPhone();
+  app.run(`S.foods.push({ id: 'guess', name: 'Made-up guess', kcal: 100, p: 1, c: 1, f: 1, src: 'est' });
+    for (const k of ['2030-01-13', '2030-01-14']) day(k).entries.push({ ...mkEntry(food('guess'), 200, 'Lunch'), kcal: 333 });
+    food('stew').kcal = 110; save()`);
+  const screen = await onFoods(app);
+  assert.equal(rowSays(screen, 'Lunch'), 'Usually made-up guess, 200 g · 333 kcal');
+  assert.equal(rowSays(screen, 'Dinner'), 'Usually made-up beef bowl · 330 kcal');
+});
+
+test('with the usual food or meal gone from Saved foods, Add opens the picker', async () => {
+  const app = await foodPhone();
+  app.run(`for (const k of ['2030-01-13', '2030-01-14']) day(k).entries.push({ ...mkEntry(food('stew'), 100, 'Lunch'), foodId: 'gone', name: 'Old soup' });
+    S.meals = S.meals.filter(m => m.id !== 'beef'); save()`);
+  const screen = await onFoods(app);
+  assert.equal(rowSays(screen, 'Lunch'), 'Usually old soup', 'no amount: a tap would not log it');
+  assert.equal(rowSays(screen, 'Dinner'), 'Usually made-up beef bowl');
+  for (const slot of ['Lunch', 'Dinner', 'Snacks']) assert.deepEqual(addButton(screen, slot), ['addMeal', `Add to ${slot}`], slot);
+  await app.tap('addMeal', { slot: 'Dinner' });
+  assert.match(app.sheet(), />Log a meal</);
+});
+
+test('Fits what is left is one row that opens the list in a sheet, and Add there logs with Undo', async () => {
+  const app = await foodPhone();
+  let screen = await onFoods(app);
+  assert.doesNotMatch(screen, /data-a="fit(Add|Open)"/);
+  const count = Number(screen.match(/Fits what is left<small>(\d+) foods? (?:and|or) meals?</)[1]);
+  await app.tap('fitsOpen');
+  assert.match(app.sheet(), />Fits what is left</);
+  assert.equal(app.sheet().match(/data-a="fitAdd"/g).length, count);
+  assert.equal(filled(app.sheet()).length, 1);
+
+  // Back from an amount returns to this list
+  await app.tap('fitOpen', { f: 'stew', g: '100', slot: 'Lunch' });
+  await app.tap('backPick');
+  assert.match(app.sheet(), />Fits what is left</);
+
+  await app.tap('fitAdd', { f: 'stew', g: '100', slot: 'Lunch' });
+  assert.equal(app.sheet(), '', 'the sheet closes, so Undo is in reach');
+  assert.equal(todayTotals(app).kcal, 350);
+  await app.tap('undo');
+  assert.equal(todayTotals(app).kcal, 250);
+});
+
 test('in the evening, Fits what is left and the plus add to that time’s meal, not to a missed breakfast', async () => {
   const app = await foodPhone();
   setClock(app, '2030-01-15T20:00:00');
   app.run(`const d = day(today()); d.entries = [mkEntry(food('stew'), 250, 'Lunch'), mkEntry(food('stew'), 300, 'Dinner')]; save(); render()`);
   let screen = await onFoods(app);
   assert.match(filled(screen)[0], /data-slot="Breakfast"/, 'the list still points at the missed meal');
-  const slots = [...screen.split('id="ffits"')[1].split('id="fquick"')[0].matchAll(/data-a="fitAdd"[^>]*data-slot="(\w+)"/g)].map(m => m[1]);
+  await app.tap('fitsOpen');
+  const slots = [...app.sheet().matchAll(/data-a="fitAdd"[^>]*data-slot="(\w+)"/g)].map(m => m[1]);
+  await app.tap('close');
   assert.ok(slots.length && slots.every(s => s === 'Dinner'), `Fits what is left adds to ${slots}`);
 
   await app.tap('navAdd');
@@ -353,11 +442,10 @@ test('usual days and marking the day complete are on Foods, paste and copy last 
   await app.tap('days');
   assert.match(app.sheet(), />Usual days</);
   await app.tap('close');
-  assert.match(app.screen(), />Mark day complete<small>When you have logged all you ate<\/small>/);
+  assert.match(app.screen(), />Mark day complete<\/span>/);
   await app.tap('complete');
   assert.equal(app.run('S.log[today()].complete'), true);
   assert.match(text(app, '#toast'), /Day complete\. It now counts in your averages and daily burn\./);
-  assert.doesNotMatch(app.screen(), /When you have logged all you ate/);
   assert.match(app.screen(), /Day is complete\. Tap to reopen/);
   assert.equal(filled(app.screen()).length, 0, 'a complete day asks for nothing');
 });
