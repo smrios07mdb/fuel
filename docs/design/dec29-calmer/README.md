@@ -107,6 +107,18 @@ The small widget: Tor grows from 84 to 100 points. "ATP" goes, since Tor is ATP 
 
 The lock screen and the large widget stay as they are.
 
+## The three drawings
+
+Sleep, ATP and Load keep today's drawings here: the mitochondrion, Tor and the heart. New ones are being drawn in their own task. No layout in this pass depends on a drawing's shape, only on its box, so a new drawing of the same size drops in.
+
+| Where | Box, in points |
+| --- | --- |
+| Today's card | As built. This pass does not change the card above its button |
+| Medium widget, A | Tor in a box 124 wide. Sleep and Load are a name, a number and a bar, with no drawing |
+| Medium widget, B | Tor in a box 106 wide, as now |
+| Small widget | Tor in a box 100 wide |
+| Large widget, lock screen, watch Body and face | Not changed |
+
 ## Light and dark, and each size
 
 | Where | Light | Dark |
