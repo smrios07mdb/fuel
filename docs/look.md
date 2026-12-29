@@ -35,9 +35,6 @@ Every screen follows them. The biology look comes from `docs/look-culture.md`, `
 | sun | #FFC736 | look again; the lab sticker; a molecule's fat |
 | coral | #FF6B5E | over or failed |
 | aqua | #3DDBCB | eaten: food counted against a target; a molecule's carbs; the Load cell inside its aim, its fill, and the aim on Load's bar |
-| aqua pale | #BDF3EC | the Load cell under its aim: the part not filled yet |
-| blue | #8FB1FF | the Sleep cell on a good night, and the bar under Sleep then |
-| lilac | #B5A1FF | the Load cell with no aim to go by |
 | pink | #FF9BDD | body: weight, Apple Health, burn |
 | violet tint | #E4DAFF | the track of a meter inside the hero block |
 | coral tint | #FFE3DF | the ground of an over or failed notice |
@@ -48,6 +45,16 @@ Every screen follows them. The biology look comes from `docs/look-culture.md`, `
 | graph dot | #E1D6F8 | the dots of the graph paper ground, nothing else |
 
 One colour, one meaning. Blue, pale aqua and lilac are for the Sleep and Load cells only (`docs/three-cells.md`, picked Dec 29, 2026, not built yet). Aqua has a second meaning there: Load inside its aim, which sits in the violet cell and never beside food. A tint means what its colour means. Never use a colour for decoration. A molecule colours protein, carbs and fat, but its places tell them apart (protein top left, carbs right, fat below), and the grams are in text beside it. There is no lime tint: go and done are always full lime.
+
+## Colours picked, not built yet
+
+For the Sleep and Load cells (`docs/three-cells.md`, picked Dec 29, 2026). They have no token yet. The pull request that builds the cells moves each into the table above, with its token and its text pair. The number on each is ink.
+
+| Name | Hex | What it is for |
+| --- | --- | --- |
+| aqua pale | `#BDF3EC` | the Load cell under its aim: the part not filled yet |
+| blue | `#8FB1FF` | the Sleep cell on a good night, and the bar under Sleep then |
+| lilac | `#B5A1FF` | the Load cell with no aim to go by |
 
 ## Text pairs
 

@@ -94,7 +94,7 @@ The widgets are drawn as they are built: the large one has the names on top and 
 | Aqua `#3DDBCB` | no | Load inside its aim, its fill, and its aim on the bar |
 | Lime, sun, coral | no | Tor, a medium night, a bad night and Load over its aim |
 
-`docs/look.md` has them in its table.
+`docs/look.md` has the three new ones in a table of their own, "Colours picked, not built yet". They have no token yet: a browser test holds its main colour table to the page's tokens. Build task 5 moves them into that table, with their tokens and text pairs.
 
 ## Left as it is
 
