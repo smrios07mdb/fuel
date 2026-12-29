@@ -100,6 +100,8 @@ public enum BodyDays {
 
     public struct Stretch: Codable, Equatable, Sendable {
         public var start, end: Double
+
+        package init(start: Double, end: Double) { (self.start, self.end) = (start, end) }
     }
 
     public struct Nap: Codable, Equatable, Sendable {
@@ -158,7 +160,7 @@ public enum BodyDays {
         public var activeByHour: [Double]?
         public var workouts: [Workout] = []
 
-        init(k: String) { self.k = k }
+        package init(k: String) { self.k = k }
     }
 
     /// The days from `days.lowerBound` up to `days.upperBound`, both the start of a day. A day with nothing is left out.
@@ -307,7 +309,7 @@ public enum BodyDays {
         add(-1, to: days.lowerBound, calendar)..<add(1, to: days.upperBound, calendar)
     }
 
-    static func add(_ days: Int, to date: Date, _ calendar: Calendar) -> Date {
+    package static func add(_ days: Int, to date: Date, _ calendar: Calendar) -> Date {
         calendar.date(byAdding: .day, value: days, to: date) ?? date.addingTimeInterval(Double(days) * 86400)
     }
 

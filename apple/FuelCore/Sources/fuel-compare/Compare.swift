@@ -189,6 +189,8 @@ enum Compare {
         2. swift run --package-path apple/FuelCore fuel-compare <history export.csv> <folder>
 
         Tune the numbers in apple/FuelCore/Sources/FuelCore/scores.json and run step 2 again.
+
+        To set the live ATP beside Apple's Readiness instead: fuel-compare apple
         """
 
     static func run(_ arguments: [String], calendar: Calendar = HealthDays.calendar()) throws -> String {
@@ -221,7 +223,7 @@ enum Compare {
         return table(old, ours, bands: settings.ready.bands)
     }
 
-    private static func isInRepository(_ url: URL) -> Bool {
+    static func isInRepository(_ url: URL) -> Bool {
         var folder = url
         while folder.path != "/" {
             if FileManager.default.fileExists(atPath: folder.appending(path: ".git").path) { return true }

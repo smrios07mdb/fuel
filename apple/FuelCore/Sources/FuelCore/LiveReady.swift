@@ -62,7 +62,7 @@ public struct LiveReady: Equatable, Sendable {
     }
 
     /// The weakest part leads: the largest penalty in full, and a share of the others. Not rounded.
-    static func score(activity: Double, vitals: Double, sleep: Double, _ rules: ScoreSettings.Live) -> Double {
+    package static func score(activity: Double, vitals: Double, sleep: Double, _ rules: ScoreSettings.Live) -> Double {
         let raised = [activity, vitals, sleep].reduce(0) { $0 + max($1, 0) } * rules.raise
         let penalties = [
             (activity, rules.penalties.activity), (vitals, rules.penalties.vitals), (sleep, rules.penalties.sleep),
@@ -312,7 +312,7 @@ public struct LiveReady: Equatable, Sendable {
     }
 
     /// What the phone sends for this. `rows` are the days before today that count, then today. `days` are the readings of those.
-    static func usuals(
+    package static func usuals(
         _ rows: [BodyScores.Row], _ days: [BodyDays.Day], _ log: TrainingLog, settings: ScoreSettings,
         calendar: Calendar
     ) -> PackBody.Live? {
@@ -428,6 +428,9 @@ public struct LiveDay: Codable, Equatable, Sendable {
         midnight = calendar.startOfDay(for: now)
         day = BodyDays.Day(k: HealthDays.key(now, calendar))
     }
+
+    /// A day as it stood at some minute, for `fuel-compare`.
+    package init(_ day: BodyDays.Day, midnight: Date) { (self.day, self.midnight) = (day, midnight) }
 
     /// Today's, or an empty one: what was kept of another day, or by another time zone's midnight, is of no use.
     public static func kept(in folder: URL?, now: Date = .now, calendar: Calendar) -> LiveDay {

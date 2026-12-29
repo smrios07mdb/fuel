@@ -413,6 +413,23 @@ Apple's Readiness runs from 0 to 10, and apps cannot read it. So Sergio copies i
 - Scores saved before the words keep their marks and read as no word.
 - `AppleScores.swift` in FuelCore holds the word lists, keeps the scores and works out the average, and `AppleShare.swift` makes the file, which carries each part's word and mark. How they travel is in `docs/watch-sync.md`, "Apple's score".
 
+**Fitting to it**
+
+`fuel-compare apple` runs on the Mac only. It fits the live ATP to those scores, prints how close it comes and changes nothing. Run it again whenever there are new scores:
+
+1. On the iPhone: mTOR, Settings, Apple Health, "Share scores and readings", AirDrop, the Mac.
+2. `swift run -c release --package-path apple/FuelCore fuel-compare apple`
+
+- **What it reads.** The newest file named "mTOR and Apple scores" in Downloads, or the one whose path is put at the end. Past scores, copied from Apple's Health app, can go in a plain list named "Apple scores.txt" beside it, one on each line: `2030-01-31 7:30 AM 6.5`. The file has readings from 49 days before the first saved score, so an older one cannot be used. All of it stays outside every repository, and the tool refuses a file inside one. **What it prints comes from real health readings.** It never goes in the repository, a pull request or a task.
+- **Only what was there at that minute counts**: heart rate, naps, workouts that were over, and sets ticked. The file has active calories by the hour, so the hour under way is worked out from its heart rate so far. A score from before he woke, or on a day with no morning ATP, is left out, and the tool says how many and why.
+- **A whole number counts as anything that rounds to it**: 7 is 6.5 to 7.5. One with a decimal counts as it is. It is not proven that the dot on Apple's gauge sits between whole numbers.
+- **The order.** The three weights of Sleep are fitted to Apple's sleep score, and kept only when they come nearer on nights left out. Then, together: `base`, `raise`, the three penalties, and one number for how sensitive each part is, with his marks. Each is held near today's number, so a few days move little. The share comes last.
+- **The share stays at 0.35** until 21 days have a score. After that it moves only when 0.35 is outside its most likely range and the average gap on days left out is no larger for it.
+- **Whole days are left out**, one at a time, and judged by a fit that did not see them. Weights are offered only when on those days they come nearer than today's, on more days nearer than further, are no worse on "within 1 point" and on Apple's four ranges, and beat always guessing the middle of his other scores.
+- **How sure.** On made-up people with a hidden rule, 12 for each case, the average gap on days left out fell from about 1.0 to 0.6 with 5 days, 0.5 with 10 and 0.4 with 28. Those had little noise. With much noise in Apple's score it stayed near 0.8 with 28 days. The hidden number was in the "most likely" range about 3 times in 4. With 5 or 10 days the tool cannot tell how low parts add up. With 28 it moved the share the right way in 7 of 10 made-up months, both for a plain sum and for "only the worst counts", and in none of 10 where 0.35 was right. Real scores will fit less well: the made-up ones come from the same readings the tool reads.
+
+`AppleFile.swift` reads the file and the list, `AppleMoment.swift` works out the parts at a minute, `AppleFit.swift` fits and `AppleTuning.swift` prints, all in `apple/FuelCore/Sources/fuel-compare`.
+
 **Apple's words**
 
 Apple publishes no list of what its Readiness screen says. The words below come from what Sergio saw on his watch (watchOS 27.3), and from Apple's pages and others, found by web search on Dec 26, 2026. Only the search excerpts were read, not the pages, so check a quote there before building on it. **Assumed** means nobody has been seen to read the word on the Readiness screen. Other takes whatever is missing, and a list changes on the watch alone.
