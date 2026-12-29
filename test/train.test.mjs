@@ -609,6 +609,38 @@ test('a close rep range serves as the same one, and with none close the newest s
   const far = await nextTwoDays(sets, { next: twoDays([15, 20], [20, 25]), ago: { 0: 3 } });
   assert.match(far.first(0).last, /110 lb/, 'the later day of the two, as before');
   assert.match(far.first(1).last, /110 lb/);
+  assert.equal(far.first(1).kind, 'other', 'shown, but no weight is taken from it');
+});
+
+test('a new block offers no weight from a very different rep range, on the page and on the watch', async () => {
+  const twelves = p => { Object.assign(p.plans.usual[0].slots[0], { reps: '12-15', repsLow: 12, repsHigh: 15 }); return p; };
+  const fives = p => { Object.assign(p.plans.usual[0].slots[0], { reps: '5', repsLow: 5, repsHigh: 5 }); return p; };
+  const phone = phoneInbox(), app = await nextBlock(press(0, 185, 5), { program: fives(JSON.parse(PROGRAM_A)), change: twelves, phone });
+  const now = wordsIn(app, 'made-up-c', 0, 0, 0);
+  assert.match(now.last, /^Last time, Made-up block A, cycle 1 .*: 185 lb × 5, 5, 5$/);
+  assert.deepEqual([now.kind, now.target], ['other', 'No log in a similar rep range. ' + PICK]);
+  assert.deepEqual(now.rows, [0, 1, 2].map(() => ({ weight: null, reps: null })));
+  app.run("S.training.current='made-up-c';save();sendPack()");
+  const sent = phone.lastPack().program.days[0].exercises[0];
+  assert.deepEqual([sent.last, sent.target], [now.last, now.target]);
+  assert.deepEqual(sent.rows.map(x => [x.weight, x.reps]), [[null, null], [null, null], [null, null]]);
+});
+
+test('a new program’s own history gives numbers only for a similar rep range, else a block with one does', async () => {
+  const history = load => ({ label: 'Attic block', sets: [0, 1, 2].map(() => ({ load, reps: 5 })) });
+  const words = async (sets, hist, reps = [12, 15]) => {
+    const app = await nextBlock(sets, { change: p => {
+      Object.assign(p.plans.usual[0].slots[0], { reps: `${reps[0]}-${reps[1]}`, repsLow: reps[0], repsHigh: reps[1] });
+      p.history = { 'wobble-press': hist };
+    } });
+    return wordsIn(app, 'made-up-c', 0, 0, 0);
+  };
+  const far = await words([], history(185));
+  assert.deepEqual([far.kind, far.last, far.rows[0]], ['other', 'Last time, Attic block: 185 lb × 5, 5, 5', { weight: null, reps: null }]);
+  assert.equal((await words([], history(185), [4, 6])).kind, 'more', 'similar history, as before');
+  const older = await words(press(0, 100, 9), history(185), [8, 10]); // the old block planned 7-11
+  assert.match(older.last, /Made-up block A.*100 lb × 9/);
+  assert.deepEqual(pounds(older.rows)[0], [100, 9]);
 });
 
 test('a similar rep range is found in a lighter week, in a session the program no longer plans, and not without a weight', async () => {
@@ -646,9 +678,10 @@ test('an old block on screen does not take its last time from a later one', asyn
 
 test('sets of the block before must also make the reps the new block plans, and two misses there still count', async () => {
   const change = p => { p.rules.climb = { kind: 'every-set', text: 'Add to every set.' }; Object.assign(p.plans.usual[0].slots[0], { reps: '12', repsLow: undefined, repsHigh: undefined }); };
-  const fives = await nextBlock(press(0, 200, 5), { program: ruled('stack'), change });
-  assert.deepEqual(wordsIn(fives, 'made-up-c', 0, 0, 0).kind, 'repeat', '5 reps do not earn more weight for 12');
-  const same = await nextBlock(press(0, 200, 12), { program: ruled('stack'), change });
+  const tens = ruled('stack', { reps: '10' }); // close to 12, so its weight serves
+  const fewer = await nextBlock(press(0, 200, 10), { program: tens, change });
+  assert.deepEqual(wordsIn(fewer, 'made-up-c', 0, 0, 0).kind, 'repeat', '10 reps do not earn more weight for 12');
+  const same = await nextBlock(press(0, 200, 12), { program: tens, change });
   assert.equal(wordsIn(same, 'made-up-c', 0, 0, 0).kind, 'every-set');
   const missed = await nextBlock([...press(0, 200, 6), ...press(1, 200, 6)]);
   assert.equal(wordsIn(missed, 'made-up-c', 0, 0, 0).kind, 'lighter');
@@ -786,6 +819,30 @@ test('a swap with no log at all asks for a weight, on the page and on the watch'
   assert.deepEqual([page.kind, page.last, page.target], ['first', '', 'No history yet. ' + PICK]);
   assert.deepEqual([page.rows, page.warm], [[[null, null], [null, null], [null, null]], null]);
   assert.deepEqual(watch, { last: '', target: page.target, rows: page.rows, warm: null });
+});
+
+// Wobble press swapped into a slot whose plan names no number, on the light day
+const unnumbered = text => {
+  const program = heavyAndLight();
+  Object.assign(program.plans.usual[1].slots[0], { reps: text, repsLow: undefined, repsHigh: undefined, rule: 'steady' });
+  return program;
+};
+
+test('a slot with no rep number finds its own log: two slots with the same plan text are similar', async () => {
+  for (const text of ['AMRAP', 'Max']) {
+    const { page, watch } = await swapIn(onDay(0, 1, 50, 20), { cycle: 1, program: unnumbered(text), swaps: { '0|1|0': 'wobble-press' } });
+    assert.match(page.last, /^Last time, cycle 1 .*: 50 lb × 20, 20, 20$/);
+    assert.deepEqual([page.kind, page.rows[0]], ['reps', [50, 21]]);
+    assert.deepEqual([watch.target, watch.rows], [page.target, page.rows]);
+  }
+});
+
+test('a new block’s AMRAP slot takes the weight of the last block’s AMRAP slot', async () => {
+  const amrap = p => { Object.assign(p.plans.usual[0].slots[0], { reps: 'AMRAP', repsLow: undefined, repsHigh: undefined, rule: 'steady' }); return p; };
+  const app = await nextBlock(press(0, 50, 20), { program: amrap(JSON.parse(PROGRAM_A)), change: amrap });
+  assert.deepEqual(pounds(wordsIn(app, 'made-up-c', 0, 0, 0).rows)[0], [50, 21]);
+  const max = await nextBlock(press(0, 50, 20), { program: amrap(JSON.parse(PROGRAM_A)), change: p => Object.assign(amrap(p).plans.usual[0].slots[0], { reps: 'Max' }) });
+  assert.equal(wordsIn(max, 'made-up-c', 0, 0, 0).kind, 'other', 'other text is another plan');
 });
 
 test('a swap looks past this block’s other rep range to the block before', async () => {
