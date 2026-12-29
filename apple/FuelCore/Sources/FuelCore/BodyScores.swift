@@ -290,37 +290,36 @@ public enum BodyScores {
             onTimeShare(night, $0, day: dates[i], settings, calendar)
         }
 
-        rows[i].sleep = score(sleepParts(night, needed: needed, onTime: onTime, settings))
+        rows[i].sleep = sleepParts(night, needed: needed, onTime: onTime, settings).score
         (rows[i].asleep, rows[i].inBed, rows[i].needed) = (night.asleep, night.inBed, needed.rounded())
         (rows[i].bed, rows[i].wake, rows[i].zone) = (night.bed, night.wake, night.zone)
         rows[i].onTime = onTime.map { ($0 * 100).rounded() }
     }
 
-    /// One of the three parts of Sleep. `value` is 0 to 1, and nil when it is not known: its weight then goes to the
-    /// other parts.
-    struct SleepPart {
-        var id: String
-        var value: Double?
-        var weight: Double
+    /// What Sleep is made of, each from 0 to 1. The hours make the score, and the other two only take away from it. Those
+    /// are nil when not known, and then take nothing.
+    package struct SleepParts {
+        /// What the hours asleep give, out of the hours needed.
+        var hours: Double
+        /// The share of `hours` that being off his usual times, and awake in bed, take away.
+        var offTimes, awake: Double?
+
+        package init(hours: Double, onTime: Double?, inBed: Double?, _ settings: ScoreSettings.Sleep) {
+            self.hours = min(max((hours - settings.hoursZeroAt) / (1 - settings.hoursZeroAt), 0), 1)
+            offTimes = onTime.map { settings.offTimesTake * (1 - $0) }
+            awake = inBed.map { settings.awakeTakes * (1 - $0) }
+        }
+
+        /// Sleep, 0 to 100 and whole.
+        package var score: Double { (hours * (1 - (offTimes ?? 0) - (awake ?? 0)) * 100).rounded() }
     }
 
-    /// What Sleep is made of: hours asleep out of the hours needed, how close to the usual times, and time asleep out
-    /// of time in bed.
     static func sleepParts(
         _ night: BodyDays.Night, needed: Double, onTime: Double?, _ settings: ScoreSettings.Sleep
-    ) -> [SleepPart] {
-        [
-            SleepPart(id: "hours", value: min(1, night.asleep / needed), weight: settings.hoursAsleepWeight),
-            SleepPart(id: "onTime", value: onTime, weight: settings.onTimeWeight),
-            SleepPart(
-                id: "inBed", value: night.inBed > 0 ? min(1, night.asleep / night.inBed) : nil,
-                weight: settings.timeInBedWeight),
-        ]
-    }
-
-    /// Sleep, 0 to 100 and whole, from its parts.
-    static func score(_ parts: [SleepPart]) -> Double? {
-        weighted(parts.map { ($0.value, $0.weight) }).map { ($0.value * 100).rounded() }
+    ) -> SleepParts {
+        SleepParts(
+            hours: night.asleep / needed, onTime: onTime,
+            inBed: night.inBed > 0 ? min(1, night.asleep / night.inBed) : nil, settings)
     }
 
     /// How on time a night was, 0 to 1: the mean of bed time and wake time, each against the usual one.

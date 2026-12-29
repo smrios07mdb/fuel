@@ -10,7 +10,10 @@ public struct ScoreSettings: Codable, Equatable, Sendable {
     }
 
     public struct Sleep: Codable, Equatable, Sendable {
-        public var hoursAsleepWeight, onTimeWeight, timeInBedWeight: Double
+        /// The share of the hours needed that scores 0. From there Sleep rises evenly to 100 at all of them.
+        public var hoursZeroAt: Double
+        /// The most that being off his usual times, and awake in bed, each take away, as a share of what the hours give.
+        public var offTimesTake, awakeTakes: Double
         public var hoursNeeded, extraHoursPerLoadPointAboveUsual: Double
         public var shortfallNights: Int
         public var shortfallShare, mostExtraHours: Double
@@ -127,7 +130,10 @@ public struct ScoreSettings: Codable, Equatable, Sendable {
 
         public struct Sleep: Codable, Equatable, Sendable {
             /// Points of Sleep under his usual that are the worst, and over it that are the best.
+            /// Older versions of the watch app have these two fixed, so they stay in the points of the Sleep of then.
             public var worstUnder, bestOver: Double
+            /// How many points of today's Sleep are one of those. The phone divides by it (`LiveReady.usuals`).
+            public var sleepPointsAsOne: Double
             /// How much the recent nights count beside last night.
             public var recentWeight: Double
             /// What an hour of nap adds to the part.

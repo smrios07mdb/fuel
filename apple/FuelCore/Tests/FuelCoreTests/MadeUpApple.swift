@@ -27,7 +27,7 @@ struct MadeUpApple {
         var share: Double
         /// As multiples of the numbers in `scores.json`.
         var steps = Parts(0.72, 1.18, 1.4)
-        var sleep = SleepWeights(0.5, 0.35, 0.15)
+        var sleep = SleepWeights(0.35, 0.15)
         /// How far Apple is from its own rule, in its points: what we can't rebuild.
         var noise = 0.4
 

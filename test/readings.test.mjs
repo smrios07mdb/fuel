@@ -292,17 +292,17 @@ const cards = app => [...app.screen().matchAll(/<(?:div|details) class="card bca
 
 test('the Sleep page of a full night: the parts that add up, the night, the need, the nights and the bedtime', async () => {
   const { app, said } = await openSleep();
-  assert.match(said, / Sleep 6:48 asleep\. You needed 8:00\. 3 above your usual of 81\. What made 84 /);
+  assert.match(said, / Sleep 6:48 asleep\. You needed 8:00\. 8 below your usual of 81\. What made 73 /);
   assert.deepEqual(cards(app), [
-    ['What made 84', 'Hours cost the most: 1:12 short.'], ['Last night', '11:20 PM to 7:09 AM, awake for 1:01 of it.'],
+    ['What made 73', 'Hours cost the most: 1:12 short.'], ['Last night', '11:20 PM to 7:09 AM, awake for 1:01 of it.'],
     ['Why you needed 8:00', '3 short nights added 15 minutes.'.replace('3', 'Three')],
     ['How it has moved', 'Under 7:45 asleep on each of the last 7 nights.'], ['What you can do', 'Be asleep by 10:45 PM tonight.'],
   ]);
-  assert.match(said, /Hours 51 of 60 points On time 16 of 20 points Bed 11:20 PM and up 7:09 AM\. Usual: 10:50 PM and 6:45 AM\. Asleep in bed 17 of 20 points In bed for 7:49\./);
+  assert.match(said, /Hours 79 of 100 points On time Took 4 points Bed 11:20 PM and up 7:09 AM\. Usual: 10:50 PM and 6:45 AM\. Asleep in bed Took 2 points In bed for 7:49\./);
   assert.match(said, /Deep 1:02 h Core 3:50 h REM 1:56 h Awake 1:01 h Stages are not in the score\. Why you needed 8:00 /);
   assert.match(said, /Where it starts 7:45 Short nights, the last three \+0:15 Yesterday’s Load, 6\.8, under usual \+0:00 Needed last night 8:00/);
   assert.match(said, /7:45, where your need starts Sleep, last 7 nights 80, 1 below usual Sleep, last 30 nights 81, 2 above the 30 before/);
-  assert.match(said, /tonight\. The same bedtime every night also lifts On time\. How Sleep is worked out Sleep says how well last night covered what your body needed, 0 to 100\. Hours counts the hours asleep/);
+  assert.match(said, /tonight\. The same bedtime every night also lifts On time\. How Sleep is worked out Sleep says how well last night covered what your body needed, 0 to 100\. Hours make the score: 100 for all the hours you needed/);
   assert.doesNotMatch(app.screen(), /btn pri/); // no lime button
 });
 
@@ -310,7 +310,7 @@ test('the points of the Sleep page are the Sleep of Today, or they are not shown
   const { app, k } = await openSleep();
   app.context.window.fuelBody(JSON.stringify(sleepDay(k, { sleep: 79 })));
   assert.match(words(app.screen()), /Working out this night… How Sleep is worked out Sleep says how well last night covered what your body needed, 0 to 100\.$/);
-  app.context.window.fuelBodySleep(JSON.stringify(bodySleep(k, sleepDay(k, { sleep: 79 }), { parts: [{ id: 'hours', points: 47, of: 60 }, { id: 'onTime', points: 15, of: 20 }, { id: 'inBed', points: 17, of: 20 }] })));
+  app.context.window.fuelBodySleep(JSON.stringify(bodySleep(k, sleepDay(k, { sleep: 79 }), { parts: [{ id: 'hours', points: 83, of: 100 }, { id: 'onTime', points: -3, of: 0 }, { id: 'inBed', points: -1, of: 0 }] })));
   assert.deepEqual(cards(app)[0], ['What made 79', 'Hours cost the most: 1:12 short.']);
 });
 
@@ -318,22 +318,22 @@ test('a night without stages has no card for them, and before 3 nights On time i
   const { app, said } = await openSleep(sleepDay, { stages: undefined });
   assert.doesNotMatch(said, /Stages|REM|Last night [0-9]/);
   assert.equal(cards(app)[1][0], 'Why you needed 8:00');
-  const early = await openSleep(sleepDay, { parts: [{ id: 'hours', points: 63, of: 75 }, { id: 'inBed', points: 21, of: 25 }], onTimeNeeded: 3, usualBed: undefined, usual: undefined, low: undefined, high: undefined, nights: 2, nightsNeeded: 7 });
+  const early = await openSleep(sleepDay, { parts: [{ id: 'hours', points: 75, of: 100 }, { id: 'inBed', points: -2, of: 0 }], onTimeNeeded: 3, usualBed: undefined, usual: undefined, low: undefined, high: undefined, nights: 2, nightsNeeded: 7 });
   assert.match(early.said, /Learning your usual\. 2 of 7 earlier nights are in\./);
-  assert.match(early.said, /Hours 63 of 75 points On time Not counted yet It needs 3 nights before this one\. The other two parts carry its points\. Asleep in bed 21 of 25 points/);
+  assert.match(early.said, /Hours 75 of 100 points On time Not counted yet It needs 3 nights before this one\. Until then it takes nothing\. Asleep in bed Took 2 points/);
 });
 
 test('the title of the points names the part that cost the most', async () => {
   const title = async parts => cards((await openSleep(sleepDay, { parts })).app)[0][1];
-  const points = (hours, onTime, inBed) => [{ id: 'hours', points: hours, of: 60 }, { id: 'onTime', points: onTime, of: 20 }, { id: 'inBed', points: inBed, of: 20 }];
-  assert.equal(await title(points(58, 14, 12)), 'Time awake in bed cost the most: 1:01.');
-  assert.equal(await title(points(58, 8, 18)), 'On time cost the most: bed 30 minutes late.');
-  assert.equal(await title(points(58, 18, 18)), 'All three cost the same: 2 points each.');
-  assert.equal(await title(points(60, 20, 20)), 'Full points in all three.');
+  const points = (hours, onTime, inBed) => [{ id: 'hours', points: hours, of: 100 }, { id: 'onTime', points: onTime, of: 0 }, { id: 'inBed', points: inBed, of: 0 }];
+  assert.equal(await title(points(98, -6, -8)), 'Time awake in bed cost the most: 1:01.');
+  assert.equal(await title(points(98, -12, -2)), 'On time cost the most: bed 30 minutes late.');
+  assert.equal(await title(points(98, -2, -2)), 'All three cost the same: 2 points each.');
+  assert.equal(await title(points(100, 0, 0)), 'Nothing cost points.');
 });
 
 test('two parts that cost the same say so in one sentence', async () => {
-  const parts = [{ id: 'hours', points: 74, of: 75 }, { id: 'inBed', points: 24, of: 25 }];
+  const parts = [{ id: 'hours', points: 99, of: 100 }, { id: 'inBed', points: -1, of: 0 }];
   assert.equal(cards((await openSleep(sleepDay, { parts })).app)[0][1], 'Both cost the same: 1 point each.');
 });
 
@@ -386,7 +386,7 @@ test('a day that is over speaks of that night and gives no bedtime', async () =>
   app.context.window.fuelBodySleep(JSON.stringify(bodySleep(before, sleepDay(before))));
   const said = words(app.screen());
   assert.match(said, /how well that night covered/);
-  assert.deepEqual(cards(app).map(c => c[0]), ['What made 84', 'That night', 'Why you needed 8:00', 'How it has moved', 'What you can do']);
+  assert.deepEqual(cards(app).map(c => c[0]), ['What made 73', 'That night', 'Why you needed 8:00', 'How it has moved', 'What you can do']);
   assert.match(said, /The Load the day before, 6\.8, under usual \+0:00 Needed that night 8:00/);
   assert.match(said, /A steady bedtime lifts On time\. How Sleep is worked out /);
   assert.doesNotMatch(said, /tonight/);
@@ -1047,7 +1047,7 @@ test('a past day keeps its times, its workout\'s name and its calories, wherever
     app.context.window.fuelBody(JSON.stringify(day));
     const mine = words(app.screen().match(/id="myday">[\s\S]*?<\/div>/)[0]);
     await app.tap('cardOpen', { id: 'sleep' });
-    app.context.window.fuelBodySleep(JSON.stringify(bodySleep(k, sleepDay(k), night)));
+    app.context.window.fuelBodySleep(JSON.stringify(bodySleep(k, sleepDay(k, { sleep: day.sleep }), night)));
     const sleep = words(app.screen()).match(/Bed \d.*?\. Usual: .*?\./)[0];
     app.run('ui.card=null;render()');
     await openReading(app, 'burn', day);

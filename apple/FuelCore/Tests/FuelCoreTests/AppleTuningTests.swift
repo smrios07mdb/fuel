@@ -193,7 +193,7 @@ private func words(_ found: AppleTuning.Finding) -> String {
 
         let gaps = found.fit.sleepGaps()
         #expect(gaps.fitted < gaps.today && gaps.fitted < 2.5)
-        #expect(abs(found.rule.sleep.hours - truth.sleep.hours) <= 0.1 && abs(found.rule.sleep.onTime - truth.sleep.onTime) <= 0.1)
+        #expect(abs(found.rule.sleep.offTimes - truth.sleep.offTimes) <= 0.1 && abs(found.rule.sleep.awake - truth.sleep.awake) <= 0.1)
 
         for days in [5, 10] {
             let (found, _) = try MadeUpApple.finding(days: days, seed: 3, truth)
@@ -295,7 +295,7 @@ private func words(_ found: AppleTuning.Finding) -> String {
         // It has no weights to fit, so none of Sleep's own move.
         #expect(now.rule.sleep == now.fit.today.sleep && now.fit.sleepGaps().today == now.fit.sleepGaps().fitted)
         let text = AppleTuning.report(now, new).joined(separator: "\n")
-        #expect(text.contains("The new sleep score against Apple's") && !text.contains("sleep.hoursAsleepWeight"))
+        #expect(text.contains("The new sleep score against Apple's") && !text.contains("sleep.offTimesTake"))
         #expect(text.contains("live.inputs.vitals.offWidth") == now.isOffered)
     }
 

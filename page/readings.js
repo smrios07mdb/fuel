@@ -742,7 +742,7 @@ const bedMoved=(what,off)=>`${what} ${stretch(Math.abs(off))} ${off>0?'late':'ea
 /* the title of the points: the part that cost the most, and by how much the night missed it */
 function costTitle(data){
   const lost=data.parts.map(p=>p.of-p.points),most=Math.max(...lost);
-  if(most<=0)return data.parts.length===2?'Full points in both.':'Full points in all three.';
+  if(most<=0)return 'Nothing cost points.';
   const worst=data.parts.filter((p,i)=>lost[i]===most);
   if(worst.length===data.parts.length)return `${worst.length===2?'Both':'All three'} cost the same: ${plural(most,'point')} each.`;
   if(worst.length>1)return `${worst.map(p=>PARTS[p.id]).join(' and ')} cost the most: ${plural(most,'point')} each.`;
@@ -757,13 +757,15 @@ function costTitle(data){
 }
 function partsCard(data){
   const row=(name,right,bar,line)=>`<div class="spart"><div class="sphead"><b>${name}</b><span>${right}</span></div>${bar}${line?`<p>${line}</p>`:''}</div>`;
-  const points=p=>`<b>${p.points}</b> of ${p.of} points`,bar=p=>`<div class="pts" aria-hidden="true"><i style="width:${r1(p.points/p.of*100)}%"></i></div>`;
+  // hours gives the points, and the other two only take away
+  const points=p=>p.of?`<b>${p.points}</b> of ${p.of} points`:p.points?`Took <b>${-p.points}</b> ${p.points===-1?'point':'points'}`:'Took nothing',
+    bar=p=>p.of?`<div class="pts" aria-hidden="true"><i style="width:${r1(p.points/p.of*100)}%"></i></div>`:'';
   const line={inBed:`In bed for ${hm(data.inBed)}.`,
     onTime:data.usualBed!=null?`Bed ${clockOf(new Date(data.bed),data.zone)} and up ${clockOf(new Date(data.wake),data.zone)}. Usual: ${clockMin(data.usualBed)} and ${clockMin(data.usualWake)}.`:''};
   const rows=['hours','onTime','inBed'].map(id=>{
     const p=data.parts.find(p=>p.id===id);
     if(p)return row(PARTS[id],points(p),bar(p),line[id]);
-    return id!=='onTime'?'':row(PARTS[id],'Not counted yet','',`It needs ${data.onTimeNeeded} nights before this one. The other two parts carry its points.`);
+    return id!=='onTime'?'':row(PARTS[id],'Not counted yet','',`It needs ${data.onTimeNeeded} nights before this one. Until then it takes nothing.`);
   }).join('');
   return rcard(`What made ${r0(data.score)}`,costTitle(data),rows);
 }
@@ -817,7 +819,7 @@ function sleepDo(data,b,now){
   return late?card('A steady bedtime lifts On time.'):'';
 }
 /* what moved Sleep. The bedtime is a part of the score, so it is a fact and never a pattern. It shows when it was 15 minutes
-   or more from the usual one, which is a little over a point */
+   or more from the usual one, which is about a point */
 const BED_OFF=15;
 function sleepMoved(k,data,b){
   const off=data.bedOff,cost=(data.parts||[]).some(p=>p.id==='onTime'&&p.points<p.of);
@@ -849,7 +851,7 @@ function vSleep(k,from,fresh){
   // parts that are not of the number shown would not add up to it
   const has=data&&data.ok&&(data.score??null)===(b.sleep??null),top=sleepHero(has?data:null,b,fresh);
   const how=howRow('Sleep',`Sleep says how well ${fresh?'last':'that'} night covered what your body needed, 0 to 100.`,
-    has&&data.parts&&'Hours counts the hours asleep against the hours you needed. On time is how close your bedtime and wake time were to your usual. Asleep in bed is how much of the time in bed you slept.',
+    has&&data.parts&&'Hours make the score: 100 for all the hours you needed, and less for each one short. Being off your usual times, or awake in bed, can each take up to a fifth of it away.',
     has&&data.stages&&'Stages show when your watch recorded them.');
   const night=()=>data.parts?partsCard(data)+stagesCard(data,fresh):'',why=()=>(data.parts?needCard(data,fresh):'')+sleepTrend(data,fresh);
   if(b.updating){ // the last scores: no advice from them

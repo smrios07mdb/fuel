@@ -44,7 +44,7 @@ These are mTOR's own rules. They are starting points, to be tuned on Sergio's ow
 
 | Score | Scale | Rule |
 | --- | --- | --- |
-| Sleep | 0 to 100% | 60% hours asleep out of hours needed, capped at 1. 20% on time: how close bedtime and wake time are to the mean of the last 14 nights, falling to 0 at 2 hours off. 20% time asleep out of time in bed. |
+| Sleep | 0 to 100% | Hours asleep out of hours needed make the score: 100 for all of them, falling evenly to 0 at 30% of them. The other two only take away, each up to a fifth of it: how far bedtime and wake time are from the mean of the last 14 nights, all of it from 2 hours off, and the share of the time in bed spent awake. |
 | ATP | 0 to 100% | Last night alone against his usual, about the last 21 nights with recent ones counting more: heart rate variability 70%, resting heart rate asleep 15% (lower is better), Sleep 10%, breathing rate 5% (any move away from usual counts against). No number without enough heart rate variability readings. |
 | Load | 0 to 21, one decimal | Each minute of heart rate is placed between resting and top heart rate. Minutes under a quarter of the way count nothing; harder minutes count far more than easy ones. Minutes of lifting add to it, because heart rate undercounts lifting. The day's total goes through a logarithm onto 0 to 21, the curve and scale of Whoop's strain: Load climbs fast on an easy day and slowly on a hard one. |
 
@@ -76,8 +76,27 @@ Sergio chose on Dec 23, 2026 that a usual night says Go and that Rest shows on a
 
 **Sleep**
 
+`Sleep = hours × (1 - 0.2 × off your times - 0.2 × awake in bed)`, where `hours` is `100 × (asleep / needed - 0.3) / 0.7`, held to 0 to 100. The numbers are `hoursZeroAt`, `offTimesTake` and `awakeTakes`. Off your times and awake in bed each run from 0 to 1.
+
+- **Why hours lead.** Sergio said on Dec 29, 2026 that a short night must not score high. Until then the score was 60% hours, 20% on time and 20% time asleep in bed, so the last two gave up to 40 points on any night and 4 hours scored 69.
+- **What the rule must do**, at his usual times, with 90% of the time in bed asleep and 7:45 needed. 67 and up is good, 34 to 66 medium, 33 and under bad:
+
+| Night | Before | Now | If the other two added 20 | If hours counted as a curve |
+| --- | --- | --- | --- | --- |
+| 4 hours | 69 | 30 | 29 | 32 |
+| 5 hours | 77 | 48 | 47 | 47 |
+| 6 hours | 84 | 66 | 66 | 63 |
+| 7 hours | 92 | 84 | 85 | 82 |
+| 7:45 | 98 | 98 | 99 | 98 |
+| 7:45, 2 hours or more off both times | 78 | 78 | 89 | 78 |
+| 7:45, awake for 30% of the time in bed | 94 | 94 | 97 | 94 |
+
+- The third column is 80 points for hours, from 0 at 45% of the need, and 10 for each of the others. It was turned down because a very late full night then costs only 10 points, and any night starts with up to 20. The fourth is the share of the need to the power 1.7. It gives about the same as the rule, and is harder to explain.
+- Ten minutes more sleep adds 3 to 4 points at most, and never takes any away. Before it was about 2.
+- With more needed, after short nights or a hard day, the same hours score lower.
+- Past nights are worked out again by this rule from the readings kept, so the charts and usuals change for all of them at once. Nothing is read again.
 - Hours needed rise by 6 minutes for each point the day before was above the usual Load, and by a quarter of what each of the last three nights fell short of 7:45. The rise stops at 1:30.
-- On time is the mean of bedtime and wake time. It needs 3 nights before; until then its weight goes to the other two parts.
+- On time is the mean of bedtime and wake time. It needs 3 nights before; until then it takes nothing off.
 - Each night is read by the clock where he slept: the time zone Health gives, or else the one he was in when he woke, by the kept day zones (`DayZones.swift`). So the usual is a time on the clock, and it goes with him.
 - After a move of 2 hours or more, On time is left out for one night for each hour, and those nights are in no usual: the body takes about a day for each hour, and he can't be on time before that. A change of the clock at home is no move. The numbers are `moveLeastHours` and `moveNightsPerHour`.
 
@@ -93,6 +112,7 @@ The aim is a number close to the recovery score of the band Sergio used before (
 - Without it there is no number, and the screen says why: no sleep, no readings, or too few.
 - Resting heart rate is the lowest steady one asleep: the lowest middle value of any 30 minutes asleep with 3 readings or more. It is known when he wakes, so the morning ATP does not move during the day. The live number on the watch does, and it is the one exception (see "ATP through the day"). Two things can still move the morning one: sleeping 2 hours or more in the daytime, which adds to the night, and Apple correcting yesterday's readings, by a point at most.
 - Without a steady heart rate asleep, Apple's value for the day stands in, and the screen says so. Apple's runs higher, so it is set against Apple's own values of the 30 days before.
+- For Sleep the floor is 9 points. It was 5 until Dec 29, 2026, when Sleep began to move about 1.75 times as far from night to night. With the floor moved too, a usual night still says Go and the bands stay as they are.
 - A reading needs 7 nights before it to have a usual. A missing reading leaves its weight to the others.
 
 **What Apple says its readiness score counts**
@@ -154,7 +174,7 @@ The live number is worked out by itself and need not start at the morning ATP. T
 | --- | --- |
 | Activity | Today's Load and active calories since he woke, as a share of his usual whole day: `-(share / 2.5)^2`. So a usual day ends at -0.16, and 2.5 usual days are the worst. The last 7 days against usual: within 20% is steady and counts 0, and 80% over is -1, under +1 |
 | Vitals | The worst reading in the next table sets it. Only with none of them off does the best one raise it |
-| Sleep | Last night's Sleep against his usual: 20 points under is -1, 15 over is +1. The last 7 nights the same way, at 0.3 of the weight. A nap adds 0.3 for each hour asleep |
+| Sleep | Last night's Sleep against his usual: 35 points under is -1, 26 over is +1 (see "Sleep in the pack" below). The last 7 nights the same way, at 0.3 of the weight. A nap adds 0.3 for each hour asleep |
 
 | Vital | Good side | A spread counts as at least | Free, then full at | Can lower Vitals to | Can raise it to |
 | --- | --- | --- | --- | --- | --- |
@@ -166,6 +186,7 @@ The live number is worked out by itself and need not start at the morning ATP. T
 | Heart rate variability, day | above | 10% of usual | 0.5, 3 | -0.3 | +0.3 |
 | Heart rate at rest, day | below | 3 beats | 0.5, 3 | -0.6 | +0.2 |
 
+- **Sleep in the pack.** The watch counts 20 points under usual as the worst and 15 over as the best, from when Sleep moved less. So that every version of the two apps agrees, those two stay, and the iPhone sends the usual and the last 7 nights nearer to last night: each difference divided by 1.75 (`sleepPointsAsOne`). An older watch app then gets the same number as a new one, and a new watch app is right with an older iPhone app too.
 - **Each part has a mark**: raising, neutral or lowering. It lowers from -0.2 down (`loweringFrom`) and raises from +0.1 up (`raisingFrom`). Between the two it is neutral, so a usual day, which ends with Activity at -0.16, is not called raising. With nothing known it has none. Apple shows only two marks and says a steady part raises the score. So when ours are compared with Apple's, count a neutral one as raising. The mark shown stays neutral. The watch app's Settings page lists the three with their numbers.
 - **A missing reading, or one with no usual yet, changes nothing.** With nothing known in any part there is no live number.
 - The number has no memory of its own: it is worked out from the whole day so far each time. The same readings always give the same number, however often it was refreshed.
@@ -458,7 +479,7 @@ The title of a week or a month is the first that fits: no Load in it; no usual y
 
 `BodySleep.swift` in FuelCore works out the Sleep page (`docs/today-pages.md`, "Task 5, as built"). The page asks with `bodySleep(day)` and is answered at `window.fuelBodySleep`. The parts and the hours needed come from the code that works out the score (`BodyScores`), so the rule is written once.
 
-- **Points.** Each part's share of the score is a whole number out of a whole number. Each is rounded down, and the points left go to the parts that lost most by that. So the points add up to the score shown, and the "of" numbers to 100. A part with no value gives its weight to the others.
+- **Points.** Hours gives whole points out of 100. On time and Asleep in bed have points of 0 or below, out of 0: what they took away. Those two are rounded down, and the points left go to the one that lost most by that. So the three add up to the score shown. A part with no value is left out and takes nothing.
 - **The page shows parts only when they are of the score Today shows.** Otherwise they would not add up to it.
 - **The need** is in whole minutes that add up: where it starts, what short nights added and what the Load of the day before added. The limit is named when the night reached it.
 - **Stages** are given only when what recorded the night tells them apart. Time asleep that was not told apart is shown as its own stage from one minute up.
@@ -499,7 +520,7 @@ Apple's Readiness runs from 0 to 10, and apps cannot read it. So Sergio copies i
 - **What it reads.** The newest file named "mTOR and Apple scores" in Downloads, or the one whose path is put at the end. Past scores, copied from Apple's Health app, can go in a plain list named "Apple scores.txt" beside it, one on each line: `2030-01-31 7:30 AM 6.5`. The file has readings from 49 days before the first saved score, so an older one cannot be used. One inside those days counts, but its usuals rest on fewer than 49 days, so our side can differ from what the watch showed: the tool says how many do. All of it stays outside every repository, and the tool refuses a file inside one. **What it prints comes from real health readings.** It never goes in the repository, a pull request or a task.
 - **Only what was there at that minute counts**: heart rate, naps, workouts that were over, and sets ticked. The file has active calories by the hour, so the hour under way is worked out from its heart rate so far. A score from before he woke, or on a day with no morning ATP, is left out, and the tool says how many and why.
 - **A whole number counts as anything that rounds to it**: 7 is 6.5 to 7.5. One with a decimal counts as it is. It is not proven that the dot on Apple's gauge sits between whole numbers.
-- **The order.** The three weights of Sleep are fitted to Apple's sleep score, and kept only when they come nearer on nights left out. Then, together: `base`, `raise`, the three penalties, and one number for how sensitive each part is, with his marks. Each is held near today's number, so a few days move little. The share comes last.
+- **The order.** What off your times and awake in bed take from Sleep is fitted to Apple's sleep score, and kept only when they come nearer on nights left out. Then, together: `base`, `raise`, the three penalties, and one number for how sensitive each part is, with his marks. Each is held near today's number, so a few days move little. The share comes last.
 - **The share stays at 0.35** until 21 days have a score. After that it moves only when 0.35 is outside its most likely range and the average gap on days left out is no larger for it.
 - **Whole days are left out**, one at a time, and judged by a fit that did not see them. Weights are offered only when on those days they come nearer than today's, on more days nearer than further, are no worse on "within 1 point" and on Apple's four ranges, and beat always guessing the middle of his other scores.
 - **How sure.** With nothing to offer it says it is not sure, however many days there are. On made-up people with a hidden rule, 12 for each case, the average gap on days left out fell from about 1.0 to 0.6 with 5 days, 0.5 with 10 and 0.4 with 28. Those had little noise. With much noise in Apple's score it stayed near 0.8 with 28 days. The hidden number was in the "most likely" range about 3 times in 4. With 5 or 10 days the tool cannot tell how low parts add up. With 28 it moved the share the right way in 7 of 10 made-up months, both for a plain sum and for "only the worst counts", and in none of 10 where 0.35 was right. Real scores will fit less well: the made-up ones come from the same readings the tool reads.

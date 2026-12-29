@@ -120,13 +120,12 @@ struct AppleFit {
         }
         self.nights = nights
         let whole = 20
-        let grid = (0...whole).flatMap { hours in
-            (0...(whole - hours)).map { onTime in
-                SleepWeights(
-                    Double(hours) / Double(whole), Double(onTime) / Double(whole),
-                    Double(whole - hours - onTime) / Double(whole))
+        // Together they never take all of it.
+        let grid = (0..<whole).flatMap { offTimes in
+            (0..<(whole - offTimes)).map { awake in
+                SleepWeights(Double(offTimes) / Double(whole), Double(awake) / Double(whole))
             }
-        }.filter { $0.hours > 0 }
+        }
         // The separate sleep score of the new inputs has no weights to fit.
         choices = [SleepWeights(settings.sleep)] + (settings.live.inputs.new ? [] : grid)
         sleeps = choices.map { weights in nights.map { $0.moment.sleepScore(weights) ?? 0 } }
@@ -242,8 +241,8 @@ struct AppleFit {
             for night in used {
                 sum += Self.cost(max(abs(sleeps[n][night] - nights[night].apple) - 0.5, 0) / Self.sleepMiss)
             }
-            let (a, b, c) = (one.hours - mine.hours, one.onTime - mine.onTime, one.inBed - mine.inBed)
-            sum += (a * a + b * b + c * c) / 0.08
+            let (a, b) = (one.offTimes - mine.offTimes, one.awake - mine.awake)
+            sum += (a * a + b * b + (a + b) * (a + b)) / 0.08
             if sum < best.loss { best = (n, sum) }
         }
         return best.choice

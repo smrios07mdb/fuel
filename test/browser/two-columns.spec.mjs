@@ -28,7 +28,7 @@ const reading = id => ({
 const PAGES = {
   ...Object.fromEntries(READINGS.map(id => [id, reading(id)])),
   sleep: {
-    left: ['What made 84', 'Last night', 'What you can do', 'How Sleep is worked out'], right: ['Why you needed 8:00', 'How it has moved', 'What moved it'],
+    left: ['What made 73', 'Last night', 'What you can do', 'How Sleep is worked out'], right: ['Why you needed 8:00', 'How it has moved', 'What moved it'],
     day: sleepDay(TODAY), tap: '.cell .ccol >> nth=0',
     answer: async p => { await p.answerSleep(bodySleep(TODAY)); await p.answerMoved(bodyMoved(TODAY, 'sleep')); },
   },

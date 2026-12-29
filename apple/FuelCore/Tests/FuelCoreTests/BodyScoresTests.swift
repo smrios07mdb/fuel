@@ -79,7 +79,7 @@ private func load(_ log: TrainingLog = TrainingLog(age: 40), _ change: (inout Bo
 @Suite struct ScoreSettingsTests {
     @Test func theFileHoldsTheWeightsOfTheDesign() {
         let (sleep, ready) = (settings.sleep, settings.ready.weights)
-        #expect([sleep.hoursAsleepWeight, sleep.onTimeWeight, sleep.timeInBedWeight] == [0.6, 0.2, 0.2])
+        #expect([sleep.hoursZeroAt, sleep.offTimesTake, sleep.awakeTakes] == [0.3, 0.2, 0.2])
         #expect([ready.hrv, ready.resting, ready.sleep, ready.breathing] == [0.70, 0.15, 0.10, 0.05])
         #expect(settings.ready.bands.map(\.from) == [57, 37, 0])
         #expect(settings.ready.hrvLeastReadings == 20 && settings.ready.usualNights == 21)
@@ -99,19 +99,45 @@ private func load(_ log: TrainingLog = TrainingLog(age: 40), _ change: (inout Bo
         // The nights before are a little short, which asks for a little more than 7:45.
         #expect(row.needed! > 7.75 * 3600 && row.needed! < 8.25 * 3600)
         #expect(row.onTime == 100)
-        let hours: Double = 60 * 7.75 * 3600 / row.needed!
-        let inBed: Double = 20 * 7.75 / 8
-        #expect(row.sleep == (hours + 20 + inBed).rounded())
+        let hours: Double = (7.75 * 3600 / row.needed! - 0.3) / 0.7
+        let awake: Double = 0.2 * (1 - 7.75 / 8)
+        #expect(row.sleep == (100 * hours * (1 - awake)).rounded())
+    }
+
+    /// Sleep with 7:45 needed. 67 and up is good, 34 to 66 medium, 33 and under bad.
+    private func sleep(_ hours: Double, onTime: Double? = 1, inBed: Double? = 0.9) -> Double {
+        BodyScores.SleepParts(hours: hours / 7.75, onTime: onTime, inBed: inBed, settings.sleep).score
+    }
+
+    @Test func hoursLead() {
+        #expect([4, 5, 6, 7, 7.75].map { sleep($0) } == [30, 48, 66, 84, 98])
+        // Nothing else lifts 4 hours out of bad, or 7 out of good.
+        #expect(sleep(4, inBed: 1) <= 33 && sleep(7, onTime: 0) >= 67)
+        #expect(sleep(2) == 0 && sleep(0) == 0 && sleep(12, inBed: 1) == 100)
+    }
+
+    @Test func aFullNightVeryLateOrBrokenIsLowerAndNotBad() {
+        #expect(sleep(7.75, onTime: 0) == 78 && sleep(7.75, inBed: 0.7) == 94)
+        #expect(sleep(7.75, onTime: 0, inBed: 0.5) == 70)
+    }
+
+    @Test func tenMinutesMoreSleepNeverMovesItByMuchAndNeverDown() {
+        for minutes in 0...600 {
+            for onTime in [nil, 0, 0.5, 1] as [Double?] {
+                let step = sleep(Double(minutes + 10) / 60, onTime: onTime) - sleep(Double(minutes) / 60, onTime: onTime)
+                #expect((0...4).contains(step))
+            }
+        }
     }
 
     @Test func aShortNightScoresLow() {
         let row = judged { $0.night = night(0, bed: 1.5, wake: 6, asleep: 4) }
-        #expect(row.sleep! < 60)
+        #expect(row.sleep! <= 33)
         // Two and a half hours late to bed counts nothing, an hour early up counts half.
         #expect(row.onTime == 25)
     }
 
-    @Test func onTimeIsNotKnownUnderThreeNightsAndLeavesItsWeightToTheRest() {
+    @Test func onTimeIsNotKnownUnderThreeNightsAndTakesNothing() {
         let row = judged(nights: 2) { $0.night = night(0, wake: 7, asleep: 8) }
         #expect(row.onTime == nil)
         #expect(row.sleep! >= 97)

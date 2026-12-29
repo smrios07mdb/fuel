@@ -93,7 +93,7 @@ export const bodyHalf = (k, more = {}) => ({
 // The Sleep page (docs/today-pages/06-sleep.png): a short night, 6:48 asleep of the 8:00 needed. `sleepDay` is that day as
 // Today has it, and `bodySleep` is what BodySleep.swift in apple/FuelCore hands the page for it.
 export const sleepDay = (k, more = {}) => bodyDay(k, {
-  sleep: 84, asleep: 408 * 60, bed: at(k, -1, 23, 20), wake: at(k, 0, 7, 9),
+  sleep: 73, asleep: 408 * 60, bed: at(k, -1, 23, 20), wake: at(k, 0, 7, 9),
   tonight: { bed: 22 * 60 + 45, wake: 6 * 60 + 45, base: 480, fromLoad: 0 }, ...more,
 });
 // Hours asleep of the last 7 nights, in minutes, last night at the end
@@ -110,7 +110,7 @@ export const bodySleep = (k, day = sleepDay(k), more = {}) => {
     ...(night && {
       score: day.sleep, usual: 81, diff: day.sleep - 81, low: 76, high: 88, asleep: day.asleep, inBed: 469 * 60, bed: day.bed, wake: day.wake,
       usualBed: 22 * 60 + 50, usualWake: 6 * 60 + 45, bedOff: 30, wakeOff: 24,
-      parts: [{ id: 'hours', points: 51, of: 60 }, { id: 'onTime', points: 16, of: 20 }, { id: 'inBed', points: 17, of: 20 }],
+      parts: [{ id: 'hours', points: 79, of: 100 }, { id: 'onTime', points: -4, of: 0 }, { id: 'inBed', points: -2, of: 0 }],
       stages: { deep: 62 * 60, core: 230 * 60, rem: 116 * 60, awake: 61 * 60 },
       need: { total: 480, start: 465, short: 15, load: 0, shortNights: 3, ofNights: 3, yesterday: 6.8, usualLoad: 11.6 },
     }),

@@ -5,7 +5,8 @@ import Foundation
 /// the score itself (`BodyScores`). The page draws it and works out none of it. The rules are in `docs/body.md`,
 /// "What the Sleep page is given".
 public enum BodySleep {
-    /// One part of the score: the points it gave, of the points it could. Whole, and the points add up to the score.
+    /// One part of the score: the points it gave, of the points it could. Hours gives up to 100, and the other two only
+    /// take away: theirs are 0 or below, of 0. Whole, and the points add up to the score.
     public struct Part: Codable, Equatable, Sendable {
         /// "hours", "onTime" or "inBed".
         public var id: String
@@ -150,8 +151,7 @@ public enum BodySleep {
             let onTime = times.map {
                 BodyScores.onTimeShare(night, $0, day: day, settings.sleep, calendar)
             }
-            reply.parts = points(
-                BodyScores.sleepParts(night, needed: needed, onTime: onTime, settings.sleep), of: score)
+            reply.parts = points(BodyScores.sleepParts(night, needed: needed, onTime: onTime, settings.sleep))
             reply.stages = stages(night)
             reply.need = need(BodyScores.needed(night: end, rows, records, settings), needed, rows, end, settings)
         }
@@ -173,15 +173,16 @@ public enum BodySleep {
         return reply
     }
 
-    /// The parts that are known as whole points out of whole points, which add up to the score and to 100. Each is
-    /// rounded down, and the points left go to the ones that lost most by that.
-    static func points(_ parts: [BodyScores.SleepPart], of score: Double) -> [Part] {
-        let counted = parts.filter { $0.value != nil }
-        let weight = counted.reduce(0) { $0 + $1.weight }
-        guard weight > 0 else { return [] }
-        let most = whole(counted.map { $0.weight / weight * 100 }, adding: 100)
-        let got = whole(counted.map { $0.weight / weight * 100 * $0.value! }, adding: score)
-        return counted.indices.map { Part(id: counted[$0].id, points: got[$0], of: most[$0]) }
+    /// The parts that are known as whole points which add up to the score. What the two others take is rounded down, and
+    /// the points left go to the one that lost most by that.
+    static func points(_ parts: BodyScores.SleepParts) -> [Part] {
+        let gives = parts.hours * 100
+        let takes = [("onTime", parts.offTimes), ("inBed", parts.awake)].compactMap { id, share in
+            share.map { (id: id, points: gives * $0) }
+        }
+        let taken = whole(takes.map(\.points), adding: gives.rounded() - parts.score)
+        return [Part(id: "hours", points: gives.rounded(), of: 100)]
+            + zip(takes, taken).map { Part(id: $0.id, points: 0 - $1, of: 0) }
     }
 
     private static func whole(_ exact: [Double], adding total: Double) -> [Double] {

@@ -63,25 +63,14 @@ private func sum(_ parts: [BodySleep.Part]?, _ value: KeyPath<BodySleep.Part, Do
     (parts ?? []).reduce(0) { total, part in total + part[keyPath: value] }
 }
 
-private func parts(_ values: [Double?]) -> [BodyScores.SleepPart] {
-    let weights = [
-        settings.sleep.hoursAsleepWeight, settings.sleep.onTimeWeight, settings.sleep.timeInBedWeight,
-    ]
-    return zip(["hours", "onTime", "inBed"], zip(values, weights)).map {
-        BodyScores.SleepPart(id: $0, value: $1.0, weight: $1.1)
-    }
-}
-
-private func expectAddsUp(_ values: [Double?], _ note: String = "") {
-    let made = parts(values)
-    let score = BodyScores.score(made)!
-    let points = BodySleep.points(made, of: score)
-    #expect(sum(points, \.points) == score, "\(note) \(values)")
-    #expect(sum(points, \.of) == 100, "\(note) \(values)")
-    #expect(points.map(\.id) == made.filter { $0.value != nil }.map(\.id))
-    for part in points {
-        #expect(part.points >= 0 && part.points <= part.of && part.points == part.points.rounded(), "\(note) \(values)")
-    }
+private func expectAddsUp(_ hours: Double, _ onTime: Double?, _ inBed: Double) {
+    let made = BodyScores.SleepParts(hours: hours, onTime: onTime, inBed: inBed, settings.sleep)
+    let points = BodySleep.points(made)
+    #expect(sum(points, \.points) == made.score, "\(hours) \(String(describing: onTime)) \(inBed)")
+    #expect(points.map(\.id) == (onTime == nil ? ["hours", "inBed"] : ["hours", "onTime", "inBed"]))
+    #expect(points.map(\.of) == (onTime == nil ? [100, 0] : [100, 0, 0]))
+    #expect((0...100).contains(points[0].points) && points.dropFirst().allSatisfy { (-20...0).contains($0.points) })
+    #expect(points.allSatisfy { $0.points == $0.points.rounded() })
 }
 
 /// Two months of nights, as Apple Health gives them.
@@ -137,15 +126,15 @@ private actor Health: BodyStore.Source {
         let steps: [Double] = [0, 0.004, 0.005, 0.125, 0.3333, 0.5, 0.6667, 0.845, 0.875, 0.975, 0.995, 0.999_999, 1]
         for hours in steps {
             for inBed in steps {
-                expectAddsUp([hours, nil, inBed])
-                for onTime in steps { expectAddsUp([hours, onTime, inBed]) }
+                expectAddsUp(hours, nil, inBed)
+                for onTime in steps { expectAddsUp(hours, onTime, inBed) }
             }
         }
         var random = Mixed(state: 1)
         for _ in 0..<20_000 {
             let values = (0..<3).map { _ in Double.random(in: 0...1, using: &random) }
-            expectAddsUp([values[0], values[1], values[2]])
-            expectAddsUp([values[0], nil, values[2]])
+            expectAddsUp(values[0], values[1], values[2])
+            expectAddsUp(values[0], nil, values[2])
         }
     }
 
@@ -166,7 +155,7 @@ private actor Health: BodyStore.Source {
             let page = made.page()
             #expect(page.score == made.screen.sleep && page.score != nil)
             #expect(sum(page.parts, \.points) == page.score)
-            #expect(sum(page.parts, \.of) == 100)
+            #expect(sum(page.parts, \.of) == 100 && page.parts!.dropFirst().allSatisfy { $0.points <= 0 })
         }
     }
 
@@ -184,7 +173,7 @@ private actor Health: BodyStore.Source {
         #expect(page.ok && page.k == key(0))
         #expect([page.asleep, page.inBed, page.line] == [24_480, 27_540, 27_900])
         #expect(page.parts?.map(\.id) == ["hours", "onTime", "inBed"])
-        #expect(page.parts?.map(\.of) == [60, 20, 20])
+        #expect(page.parts?.map(\.of) == [100, 0, 0])
         // A quarter of the three 30 minute shortfalls is 22.5 minutes, and there is no Load.
         let need = page.need!
         #expect([need.start, need.short, need.load, need.total] == [465, 23, 0, 488])
@@ -265,9 +254,9 @@ private actor Health: BodyStore.Source {
         #expect(page.ok && page.week == nil && page.month == nil && page.half == nil && page.last7 == nil)
     }
 
-    @Test func beforeThreeNightsOnTimeIsNotCountedAndTheRestSplitItsPoints() {
+    @Test func beforeThreeNightsOnTimeIsNotCounted() {
         let page = Made(nights: 2).page()
-        #expect(page.parts?.map(\.id) == ["hours", "inBed"] && page.parts?.map(\.of) == [75, 25])
+        #expect(page.parts?.map(\.id) == ["hours", "inBed"] && page.parts?.map(\.of) == [100, 0])
         #expect(page.onTimeNeeded == 3 && page.usualBed == nil && page.bedOff == nil)
         #expect(page.usual == nil && page.nights == 2 && page.nightsNeeded == 7)
     }
