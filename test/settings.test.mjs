@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { flush, memoryStorage, memoryDb, openApp, fromPlus, logByPaste, text, replaceOff, replace, pickFile, importFile, todayTotals, rounded, LINES, LINES_TOTAL, fillUp, DAMAGED, settle, putSnap, damagedWithSnapshot, usedPhone, PROGRAM_A, PROGRAM_B, loadProgram, training, logSets, withTwoBlocks, eraseAll, setClock, block, phoneInbox, watchApp, arrive, tapTime, entryOf, setEntry, writePhone, connected, openBody, words, eatDays, moveTo, meal, addProgramTo } from './helpers.mjs';
+import { flush, memoryStorage, memoryDb, openApp, fromPlus, logByPaste, text, replaceOff, replace, pickFile, importFile, todayTotals, rounded, LINES, LINES_TOTAL, fillUp, DAMAGED, settle, putSnap, damagedWithSnapshot, usedPhone, PROGRAM_A, PROGRAM_B, loadProgram, training, logSets, withTwoBlocks, eraseAll, setClock, block, phoneInbox, watchApp, arrive, tapTime, entryOf, setEntry, writePhone, connected, openBody, words, eatDays, moveTo, meal, addProgramTo, onTrain, onExercise } from './helpers.mjs';
 
 // Back up now, on Settings, Backup, and back to Foods.
 async function backUp(app) {
@@ -2434,9 +2434,9 @@ function weeksProgram(counts, block = `made-up-${counts.join('-')}`) {
   p.cycles = counts.map((_, i) => ({ plan: `week${i}` }));
   return p;
 }
-// the open app at 6 PM on a day. The made-up burn goes on, so the goal stays at 2,200 kcal
-function on(app, day) {
-  setClock(app, `${day}T18:00:00`);
+// the open app on a day, at 6 PM unless said. The made-up burn goes on, so the goal stays at 2,200 kcal
+function on(app, day, time = '18:00') {
+  setClock(app, `${day}T${time}:00`);
   app.run('for(let i=1;i<=7;i++)S.health[addDays(today(),-i)]={active:700,resting:2000};rollDay();render()');
 }
 // ticks every set of one day of a program, today
@@ -2535,6 +2535,110 @@ test('a week with no number kept yet goes by the cycle it began with', async () 
   assert.deepEqual([days(app), ...pack(app)], [3, 2071, 2371]);
   const bad = "(()=>{const j=JSON.parse(JSON.stringify(S));j.targets.trainPlan={week:'soon',days:3};return readData(JSON.stringify(j))})()";
   assert.equal(app.run(bad), null);
+});
+
+// ---------- a workout of the week before that is done with late ----------
+// the person of onMonday, in the iPhone app, which takes the watch's entries
+async function onWatchMonday(program) {
+  const phone = phoneInbox(), app = watchApp(phone, (await onMonday(program)).localStorage);
+  on(app, '2030-01-07');
+  return { app, phone };
+}
+// what the watch sends for one day of a program: every set, then its Save
+function watchDay(app, block, c, d, day, time = '18:00') {
+  const sets = app.json(`trSlots(S.training.blocks['${block}'],${c},${d}).flatMap(q=>[...Array(q.need).keys()].map(set=>({slot:q.s,set,exercise:q.id})))`);
+  const key = { block, cycle: c, day: d }, id = `w${day.replaceAll('-', '')}c${c}d${d}`;
+  return [...sets.map((x, i) => setEntry(`${id}s${i}`, day, time, { ...key, ...x }, 20, 9)),
+    entryOf(id, day, time, 'workout', { key, start: tapTime(day, time), end: tapTime(day, time) })];
+}
+// the first two of the three workouts of the week of January 7
+const twoOfThree = (app, block) => ['2030-01-07', '2030-01-09'].forEach((day, d) => { on(app, day); trainDay(app, block, 0, d); });
+const savedDays = app => JSON.parse(app.localStorage.getItem('fuel.v1')).targets.trainDays;
+
+test('a Sunday watch workout that arrives on Monday puts the week’s training days right', async () => {
+  const block = 'made-up-3-2-3', { app, phone } = await onWatchMonday(weeksProgram([3, 2, 3]));
+  twoOfThree(app, block);
+  on(app, '2030-01-14'); // mTOR was closed on Sunday: this draw is the first since the third workout
+  assert.deepEqual([days(app), ...pack(app)], [3, 2071, 2371], 'before the workout is in');
+  arrive(app, phone, ...watchDay(app, block, 0, 2, '2030-01-13'));
+  assert.deepEqual([days(app), ...pack(app), seen(app)], [2, 2114, 2414, 2114]);
+  assert.equal(phone.lastPack().targets.rest.kcal, 2114);
+  assert.equal(savedDays(app), 2);
+
+  // the lighter week's own workouts are done by Friday, and the week after has 3 days again: this week keeps 2
+  on(app, '2030-01-15');
+  trainDay(app, block, 1, 0);
+  on(app, '2030-01-18');
+  arrive(app, phone, ...watchDay(app, block, 1, 1, '2030-01-18'));
+  assert.equal(app.run(`trStart(S.training.blocks['${block}']).c`), 2);
+  assert.deepEqual([days(app), ...pack(app), seen(app)], [2, 2114, 2414, 2414]);
+  on(app, '2030-01-20');
+  assert.deepEqual([days(app), weekAims(app)], [2, 2200]);
+  on(app, '2030-01-21');
+  assert.equal(days(app), 3);
+});
+
+test('workouts of Sunday and of Monday that arrive together go by the week’s own cycle', async () => {
+  const block = 'made-up-3-1-3', { app, phone } = await onWatchMonday(weeksProgram([3, 1, 3]));
+  twoOfThree(app, block);
+  on(app, '2030-01-14', '12:00');
+  arrive(app, phone, ...watchDay(app, block, 0, 2, '2030-01-13'), ...watchDay(app, block, 1, 0, '2030-01-14', '07:00'));
+  assert.deepEqual([days(app), ...pack(app), seen(app)], [1, 2157, 2457, 2457]);
+});
+
+test('skipping a workout left from last week puts the week’s training days right', async () => {
+  const block = 'made-up-3-2', app = await onMonday(weeksProgram([3, 2]));
+  twoOfThree(app, block);
+  on(app, '2030-01-14');
+  await onTrain(app);
+  for (const s of app.json(`trSlots(S.training.blocks['${block}'],0,2).map(q=>String(q.s))`)) {
+    assert.equal(days(app), 3, 'an exercise of last week’s workout is still to do');
+    await onExercise(app, s, 'trSkip');
+  }
+  assert.deepEqual([days(app), ...pack(app), seen(app)], [2, 2114, 2414, 2114]);
+});
+
+test('a workout that runs past midnight on Sunday puts the week’s training days right', async () => {
+  const block = 'made-up-3-2', app = await onMonday(weeksProgram([3, 2]));
+  const tick = (from, to) => app.run(`{ui.tr={b:'${block}',c:0,d:2};
+    const sets=trSlots(S.training.blocks['${block}'],0,2).flatMap(q=>[...Array(q.need).keys()].map(i=>[q.s,i]));
+    for(const[s,i]of sets.slice(${from},${to}))trToggle(s,i);save();render()}`);
+  twoOfThree(app, block);
+  on(app, '2030-01-13', '23:50');
+  tick(0, 1);
+  on(app, '2030-01-14', '00:05');
+  assert.equal(days(app), 3, 'the workout is not over');
+  tick(1);
+  assert.equal(app.run(`S.training.blocks['${block}'].sets.filter(x=>x.date>='2030-01-14').length`), 0, 'all of it is Sunday’s');
+  assert.deepEqual([days(app), ...pack(app), seen(app)], [2, 2114, 2414, 2114]);
+});
+
+test('another block or program loaded on Monday before any workout still waits for the next Monday', async () => {
+  for (const block of ['made-up-new', 'made-up-old']) { // a new block, and a new program file for the one in use
+    const app = await onMonday(weeksProgram([3], 'made-up-old'));
+    ['2030-01-07', '2030-01-08', '2030-01-09'].forEach((day, d) => { on(app, day); trainDay(app, 'made-up-old', 0, d); });
+    on(app, '2030-01-14');
+    load(app, weeksProgram([2, 2], block));
+    assert.equal(app.run('S.training.current'), block);
+    assert.deepEqual([days(app), ...pack(app), seen(app)], [3, 2071, 2371, 2071], block);
+    on(app, '2030-01-21');
+    assert.equal(days(app), 2, block);
+  }
+});
+
+test('a changed program file with the same days a week keeps the week’s number until the next Monday', async () => {
+  const block = 'made-up-3-2', app = await onMonday(weeksProgram([3, 2]));
+  twoOfThree(app, block);
+  on(app, '2030-01-14');
+  const changed = weeksProgram([3, 2]);
+  changed.plans.week1[0].name = 'Another day';
+  load(app, changed);
+  await onTrain(app);
+  for (const s of app.json(`trSlots(S.training.blocks['${block}'],0,2).map(q=>String(q.s))`)) await onExercise(app, s, 'trSkip');
+  assert.equal(app.run(`trStart(S.training.blocks['${block}']).c`), 1, 'last week’s workout is skipped');
+  assert.deepEqual([days(app), ...pack(app), seen(app)], [3, 2071, 2371, 2071]);
+  on(app, '2030-01-21');
+  assert.equal(days(app), app.run('programDays()'));
 });
 
 // ---------- program days that do not fit the food plan ----------
