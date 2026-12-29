@@ -145,6 +145,11 @@ enum AppleTuning {
         for why in AppleMoment.Missing.allCases {
             if let count = found.missing[why] { lines.append("  \(count) left out: \(why.rawValue).") }
         }
+        let short = fit.moments.count { $0.daysNotInFile > 0 }
+        if short > 0 {
+            lines.append(
+                "  \(short) of those used \(short == 1 ? "rests" : "rest") on a short history: the file does not have all \(settings.live.usual.days) days before. Our side can differ there from what the watch showed.")
+        }
         lines.append(goals(fit.days.count))
         guard fit.days.count >= 3 else {
             return lines + ["", "It takes 3 days that can be used to fit anything. Log a few more and run this again."]
@@ -255,7 +260,9 @@ enum AppleTuning {
             "HOW SURE: \(sureness(found).rawValue)",
             "How Apple puts low parts together: only the worst counts \(percent(shares.worstOnly)), the worst leads \(percent(shares.worstLeads)), close to a plain sum \(percent(shares.sum)).",
         ]
-        if days < firstGoal {
+        if !found.isOffered {
+            lines.append("No weights are offered, so that is a hint only and the share stays at \(number2(found.fit.today[.share])).")
+        } else if days < firstGoal {
             lines.append("With \(plural(days, "day")) that is a hint only, so the share stays at \(number2(found.fit.today[.share])).")
         } else if !found.sharesFitted {
             lines.append("The scores do not clearly ask for another share, so it stays at \(number2(found.fit.today[.share])).")
@@ -264,6 +271,7 @@ enum AppleTuning {
     }
 
     enum Sureness: String {
+        case none = "not sure. The scores do not support any weights yet."
         case first = "not sure. A first tuning, on few days."
         case some = "fairly sure of the size of the weights, not of how low parts add up."
         case fair = "fairly sure of the weights and of how low parts add up."
@@ -272,6 +280,8 @@ enum AppleTuning {
 
     static func sureness(_ found: Finding) -> Sureness {
         let (days, best) = (found.fit.days.count, found.shares?.best ?? 0)
+        // A fit that fails on days left out says nothing, however many days there are.
+        if !found.isOffered { return .none }
         if days < firstGoal { return .first }
         // With a likelier way than the one the weights keep, it is not known.
         if best < 0.75 || !found.sharesFitted && best != found.shares?.worstLeads { return .some }

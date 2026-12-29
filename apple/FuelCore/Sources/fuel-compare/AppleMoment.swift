@@ -39,6 +39,9 @@ struct AppleMoment {
     /// Activity and Vitals at each of `steps`.
     let activity, vitals: [Double]
     let hasSleep: Bool
+    /// How many of the days its usuals look back over are not in the file. The file goes back from the scores saved in
+    /// mTOR, so one from the plain list can have few days before it, where the watch had them all.
+    let daysNotInFile: Int
     /// Minutes since the last workout ended, and whether there was a nap.
     let sinceWorkout: Double?
     let napped: Bool
@@ -103,6 +106,7 @@ struct AppleMoment {
         let keys = dates.map { HealthDays.key($0, clock) }
         var rows = keys.map { known[$0] ?? BodyScores.Row(k: $0) }
         rows[rows.count - 1].load = nil
+        daysNotInFile = keys.dropLast().count { known[$0] == nil }
         let days = keys.dropLast().map { records[$0] ?? BodyDays.Day(k: $0) } + [day]
         let log = TrainingLog(
             sets: file.sets.filter { $0 <= counted }.map {

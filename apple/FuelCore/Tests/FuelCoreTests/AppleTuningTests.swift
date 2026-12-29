@@ -197,12 +197,12 @@ private func words(_ found: AppleTuning.Finding) -> String {
             let (found, _) = try MadeUpApple.finding(days: days, seed: 3, truth)
             // With the share held, a few days of a plain sum are not always matched well enough to offer.
             if share == 0 { #expect(found.isOffered && found.fitted.gap < found.today.gap && found.fitted.gap < found.middle.gap) }
-            #expect(found.rule[.share] == 0.35 && !found.sharesFitted && AppleTuning.sureness(found) == .first)
+            #expect(found.rule[.share] == 0.35 && !found.sharesFitted && AppleTuning.sureness(found) == (found.isOffered ? .first : .none))
             let few = inRange(found, truth)
             #expect(few.hits >= 6 && few.width > month.width)
             let text = words(found)
             #expect(text.contains("\(days) of 28 days, and of the first mark of 21. THIS IS A FIRST TUNING"))
-            #expect(text.contains("HOW SURE: not sure") && text.contains("so the share stays at 0.35"))
+            #expect(text.contains("HOW SURE: not sure") && text.contains("the share stays at 0.35"))
         }
     }
 
@@ -225,6 +225,42 @@ private func words(_ found: AppleTuning.Finding) -> String {
             }
         }
         #expect(refused >= 2)
+    }
+
+    /// Many days do not make it sure when no weights are offered.
+    @Test func withNothingToOfferItIsNeverSure() throws {
+        var refused = 0
+        for seed in 1...2 as ClosedRange<UInt64> {
+            let world = MadeUpApple(days: 22, seed: seed)
+            var dice = MadeUpApple.Dice(state: seed)
+            let scores = world.looks.map {
+                Entry.apple(Int(dice.one() * 11), ours: nil, at: $0.at, timeZone: calendar.timeZone)
+            }
+            var found = try AppleTuning.finding(AppleFile(world.shared(scores)), [], settings)
+            #expect(found.fit.days.count >= AppleTuning.firstGoal)
+            if !found.isOffered { refused += 1 }
+            // Also with the clearest answer there can be on how low parts add up.
+            for shares in [found.shares, .init(worstOnly: 1, worstLeads: 0, sum: 0), .init(worstOnly: 0, worstLeads: 1, sum: 0)] {
+                (found.isOffered, found.shares) = (false, shares)
+                let text = words(found)
+                #expect(text.contains("HOW SURE: not sure. The scores do not support any weights yet."))
+                #expect(text.contains("WEIGHTS: none to offer") && !text.contains("fairly sure") && !text.contains("sure of the"))
+            }
+        }
+        #expect(refused >= 1)
+    }
+
+    /// The file goes back from the first saved score, so an older one from the list has fewer days before it.
+    @Test func aScoreOnAShortHistoryIsCountedAndSaid() throws {
+        let world = MadeUpApple(days: 3, seed: 3)
+        let file = try AppleFile(world.shared(world.scored(Truth(share: 0.35), seed: 1)))
+        let full = try AppleTuning.finding(file, [], settings)
+        #expect(full.fit.moments.allSatisfy { $0.daysNotInFile == 0 } && !words(full).contains("short history"))
+
+        let old = AppleScore(day: file.days[14].k, at: Date(timeIntervalSince1970: file.days[14].start! / 1000 + 22 * 3600), value: 6)
+        let found = try AppleTuning.finding(file, [old], settings)
+        #expect(found.fit.moments.first?.score.day == old.day && found.fit.moments.first?.daysNotInFile == 49 - 14)
+        #expect(words(found).contains("1 of those used rests on a short history: the file does not have all 49 days before."))
     }
 
     @Test func underThreeDaysNothingIsFitted() throws {
