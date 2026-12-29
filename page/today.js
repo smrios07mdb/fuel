@@ -249,15 +249,16 @@ function foodShort(k){
   const t=sum(entries(k)),T=targetsOn(k);
   return {protein:Math.max(0,r0(T.p)-r0(t.p)),kcal:t.kcal<0.9*T.kcal?r0(T.kcal)-r0(t.kcal):0};
 }
-function cellCard(b,k,workout){
+function cellCard(b,k,workout){ // {html, starts}: starts says the button opens that workout, so My day leaves its row out
   const m=todayMessage({d:b,past:k!==today(),workout,short:foodShort(k),reading:b.readings===false&&stillReading(k),nothing:!!(S.healthRead&&S.healthRead.none)});
   // on a day that says Rest, starting is not what the card asks for
-  const button=m.button==='workout'?`<button class="btn${b.band==='Rest'?'':' pri'} full" ${workout.open}>${workout.started?'Continue workout':'Start workout'}</button>`
+  const button=m.button==='workout'?`<button class="btn${b.band==='Rest'?'':' pri'} full" ${workout.open}>${
+      esc(workout.started?`Continue ${workout.name}, ${workout.did} of ${plural(workout.sets,'set')}`:`Start ${workout.name}`)}</button>`
     :m.button==='foods'?'<button class="btn pri full" data-a="tab" data-t="foods">Open Foods</button>'
     :m.button==='health'?'<button class="btn pri full" data-a="bodyHealth">Connect Apple Health</button>'
     :m.button==='retry'?'<button class="btn pri full" data-a="bodyAsk">Try again</button>':'';
   const under=(m.line&&`<h2 class="msg">${esc(m.line)}</h2>`)+(m.sub&&`<p class="csub">${esc(m.sub)}</p>`)+button;
-  return `<div class="cell">${cellDials(b)}${under&&`<div class="cright">${under}</div>`}</div>`;
+  return {html:`<div class="cell">${cellDials(b)}${under&&`<div class="cright">${under}</div>`}</div>`,starts:m.button==='workout'};
 }
 /* the program day whose sets were ticked on day k, those of this workout first */
 function trainedDay(k,w){
@@ -275,16 +276,17 @@ const ours=w=>!!(w.fuel||w.sets); // done in mTOR
 const workoutName=(k,w)=>(ours(w)&&trainedName(k,w))||(w.name==='Walking'?'Walk':w.name);
 const workoutIcon=w=>ours(w)||/strength|core/i.test(w.name)?'lift':/walk|hik/i.test(w.name)?'walk':'cardio';
 const workoutKey=(b,w)=>w.start?w.start+'|'+w.name:'#'+b.workouts.indexOf(w); // which workout a page is about
-function myDay(k,b,workout){ // sleep and each workout in time order, then today's planned one while it is not done
+/* what happened: each workout in time order. Then today's planned one while it is not done, but not while the card's button
+   opens it (onButton). Then the row would say the button again, and it is the watch's record of it that shows */
+function myDay(k,b,workout,onButton){
   const rows=[],row=(icon,ground,name,sub,right,cls='',open='',end='')=>{const tag=open?'button':'div';
     return `<${tag} class="row${cls}"${open&&' '+open}>${bicon(icon,ground)}<span class="nm">${esc(name)}${sub?`<small>${sub}</small>`:''}</span>${right}${end}</${tag}>`};
   // a row that opens its page, once Apple Health is connected: the arrow at its right end
   const door=(icon,ground,name,sub,right,page,attrs)=>healthOn()
     ?row(icon,ground,name,sub,right,'',`data-a="cardOpen" ${attrs}`,CHEV+opensWords(page)):row(icon,ground,name,sub,right);
   const val=(n,unit)=>`<span class="val"><b>${n}</b> <span class="u">${unit}</span></span>`;
-  const planned=k===today()&&workout&&!workout.done;
+  const planned=k===today()&&workout&&!workout.done&&!onButton;
   let lifted=false;
-  if(b&&b.asleep!=null)rows.push(door('sleep','pinkt','Sleep',b.bed!=null&&b.wake!=null?span(b.bed,b.wake,b.zone):'','','Sleep','data-id="sleep"'));
   // again: another app's record of a workout that has its row (BodyLoad.swift)
   for(const w of b?b.workouts.filter(w=>!w.again).sort((x,y)=>(x.start||Infinity)-(y.start||Infinity)):[]){
     const mine=ours(w),name=workoutName(k,w),icon=workoutIcon(w);
@@ -298,7 +300,7 @@ function myDay(k,b,workout){ // sleep and each workout in time order, then today
   return rows.length?`<div class="tday"><h2>My day</h2><div class="card" id="myday">${rows.join('')}</div></div>`:'';
 }
 const arrow=up=>`<svg aria-hidden="true" viewBox="0 0 12 10"><path d="${up?'M1 9L6 1l5 8z':'M1 1l5 8 5-8z'}"/></svg>`;
-/* a reading as its tile and its page write it. value is null with no reading */
+/* a reading as its row on Today and its page write it. value is null with no reading */
 function reading(n,now){
   const [name,icon,unit]=NUMS[n.id];
   let value=n.value,usual=n.usual,diff=n.diff,cap=unit,show=v=>commas(v),amount=show;
@@ -308,31 +310,31 @@ function reading(n,now){
   }else if(['breathing','wrist','vo2max'].includes(n.id))show=amount=one;
   else if(n.id==='asleep'){show=v=>hmm(Math.round(v/60));amount=v=>v<3600?Math.round(v/60)+' min':hmm(Math.round(v/60))+' h'}
   else if(n.id==='steps'&&now)cap='so far';
-  else if(n.id==='burn'&&now)cap+=' so\u00a0far'; // a narrow tile breaks before both words, never between them
+  else if(n.id==='burn'&&now)cap+=' so\u00a0far'; // a narrow line breaks before both words, never between them
   if(n.measured)cap+=' on '+shortDate(n.measured);
   return {name,icon,value,usual,diff,cap,amount,shown:value==null?null:show(value)};
 }
-function readingChip(n,{value,usual,diff,amount},tile){ // on its page and, shorter, on its tile: the heading there says "against usual"
+function readingChip(n,{value,usual,diff,amount},short){ // on its page and, shorter, in its row on Today: the heading there says "against usual"
   const far=diff&&amount(Math.abs(diff)),full=diff===0?'Same as usual':`${far} ${diff>0?'above':'below'} usual`;
-  const word=value==null||diff==null?'':tile?`<span aria-hidden="true">${diff===0?'Same':far}</span><span class="sr">${full}</span>`:full;
+  const word=value==null||diff==null?'':short?`<span aria-hidden="true">${diff===0?'Same':far}</span><span class="sr">${full}</span>`:full;
   const tone=n.tone==='good'?' lime':n.tone==='look'?' sun':'';
   return value==null?'':word?`<span class="chip${tone}">${diff?arrow(diff>0):''}${word}</span>`:usual==null?'<span class="chip">No usual yet</span>':'';
 }
-function healthCell(n,now){
-  const r=reading(n,now),{name,icon,value,cap,shown}=r;
+/* a reading as one row: its name with the unit under it, the number, the chip. VoiceOver hears the unit after the number */
+function healthRow(n,now){
+  const r=reading(n,now),{name,value,cap,shown}=r,unit=value==null||cap===name.toLowerCase()?'':cap; // "steps" under Steps says it twice
   const page=n.id==='asleep'?'Sleep':name; // hours of sleep has no page of its own
-  const chip=readingChip(n,r,true);
-  return `<button class="mc" data-a="cardOpen" data-id="${n.id==='asleep'?'sleep':n.id}"><div class="t">${ficon(icon,'pinkt')}<span>${name}</span></div>${GO}<p><b>${shown??NONE}</b>${value==null?'':` <span class="u">${cap}</span>`}</p>${
-    n.daily?'<p>Apple’s value for the day</p>':''}${chip&&`<p>${chip}</p>`}${opensWords(page)}</button>`;
+  return `<button class="row hread" data-a="cardOpen" data-id="${n.id==='asleep'?'sleep':n.id}"><span class="nm">${name}${unit&&`<small aria-hidden="true">${unit}</small>`}${
+    n.daily?'<small>Apple’s value for the day</small>':''}</span><span class="hend"><span class="val"><b>${shown??NONE}</b>${unit&&`<i class="sr"> ${unit}</i>`}</span>${readingChip(n,r,true)}${CHEV}</span>${opensWords(page)}</button>`;
 }
 function noWatchLine(){ // in place of a reminder, once a day's burn was looked for and is not there
   const y=addDays(today(),-1);
   return noWatch(y)&&Object.keys(S.health).length?`<p class="note" style="margin-top:16px">No watch data for ${parseD(y).toLocaleDateString('en-US',{weekday:'short'})}.</p>`:'';
 }
-function healthCells(b,now){
+function healthRows(b,now){
   const list=bodyRows().map(id=>b.numbers.find(n=>n.id===id)).filter(Boolean);
   return `<div class="tcells"><div class="hhead"><h2>Health ${now?'today':'that day'}, against usual</h2><button class="textbtn" data-a="bodyEdit">Edit</button></div>${
-    list.length?`<div class="cells">${list.map(n=>healthCell(n,now)).join('')}</div>`:'<p class="note">No readings are chosen. Tap Edit to choose some.</p>'}${now?noWatchLine():''}</div>`;
+    list.length?`<div class="card hrows">${list.map(n=>healthRow(n,now)).join('')}</div>`:'<p class="note">No readings are chosen. Tap Edit to choose some.</p>'}${now?noWatchLine():''}</div>`;
 }
 function editNumbers(){ // chosen rows first, in their order, then the rest
   const on=bodyRows(),row=(id,i)=>{const name=NUMS[id][0],chosen=i>=0;
@@ -358,15 +360,21 @@ function vToday(){
   const wait=(b,more='')=>say(rereadLine(b),more+(b.waits==='failed'?`<div class="btns" style="margin:12px 0 8px">${btn(['Try again','data-a="bodyReread"'])}</div>`:''));
   const rest=myDay(k,b&&b.ok?b:null,workout)+todayLinks();
   let h;
-  const empty=()=>({numbers:bodyRows().map(id=>({id}))}); // every cell with two dashes
-  if(!healthOn())h=cellCard({state:'unlinked'},k,workout)+myDay(k,null,workout);
+  const empty=()=>({numbers:bodyRows().map(id=>({id}))}); // every row with two dashes
+  if(!healthOn())h=cellCard({state:'unlinked'},k,workout).html+myDay(k,null,workout);
   else if(!b)h=say(rereadLine(bodyRead())||'Reading this day…')+rest;
-  else if(!b.ok)h=cellCard({state:'failed'},k,workout)+myDay(k,null,workout)+healthCells(empty(),now)+todayLinks();
+  else if(!b.ok)h=cellCard({state:'failed'},k,workout).html+myDay(k,null,workout)+healthRows(empty(),now)+todayLinks();
   else if(b.updating&&!b.readings)h=wait(b)+rest;
-  else if(b.updating&&now)h=wait(b,any&&isNum(b.at)?`<p class="note">These are your last scores, from ${atWhen(b.at)}.</p>`:'')
-    +(any?cellCard(b,from,todayWorkout(from)):'')+(fresh?warningsHTML(b,now,true):'')+myDay(k,fresh?b:null,workout)+healthCells(b,fresh)+todayLinks();
+  else if(b.updating&&now){
+    const last=any?cellCard(b,from,todayWorkout(from)):{html:'',starts:false}; // of a day before, it has no button
+    h=wait(b,any&&isNum(b.at)?`<p class="note">These are your last scores, from ${atWhen(b.at)}.</p>`:'')
+      +last.html+(fresh?warningsHTML(b,now,true):'')+myDay(k,fresh?b:null,workout,last.starts)+healthRows(b,fresh)+todayLinks();
+  }
   else if(!b.readings&&!now)h=say(stillReading(k)?'No readings for this day yet. mTOR is still reading Apple Health.':'No readings for this day. Apple Health has nothing from the watch for it.')+rest;
-  else h=cellCard(b,k,workout)+(b.readings?warningsHTML(b,now,true):'')+myDay(k,b,workout)+healthCells(b,now)+todayLinks();
+  else{
+    const card=cellCard(b,k,workout);
+    h=card.html+(b.readings?warningsHTML(b,now,true):'')+myDay(k,b,workout,card.starts)+healthRows(b,now)+todayLinks();
+  }
   return head+`<div class="reads tgrid broad">${h}</div>`;
 }
 
