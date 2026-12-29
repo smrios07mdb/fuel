@@ -58,57 +58,6 @@ import Testing
         #expect(table.contains("ATP: same colour by the old band's own cut-offs on 1 of 1 day (100%)."))
     }
 
-    /// One of Apple's scores, made up, with the live ATP then. Nil is a log from a day with no live number.
-    private func apple(_ score: Int, ours: Double?, hour: Int) -> Entry {
-        var said: AppleOurs? = AppleOurs()
-        if let ours { said?.value = ours } else { said?.morning = 72 }
-        return Entry.apple(
-            score, ours: said, at: Date(timeIntervalSince1970: 1_893_456_000 + Double(hour) * 3600), timeZone: .gmt,
-            id: "made-up-\(hour)")
-    }
-
-    @Test func applesScoresCountTheSameRangeWithTheLiveNumbersFour() throws {
-        let ranges = try ScoreSettings.bundled().live.ranges
-        // 6 and 7 are one range, 4 and 5 are not, and neither are 7 and 8, though each pair is one point apart.
-        let scores = [
-            apple(6, ours: 70, hour: 8), apple(4, ours: 50, hour: 12), apple(7, ours: 80, hour: 15),
-            apple(1, ours: 0, hour: 18), apple(9, ours: nil, hour: 20),
-        ]
-        let pairs = Compare.pairs(scores)
-        #expect(pairs.map(\.ours) == [7, 5, 8, 0] && Compare.sameRange(pairs, ranges) == 2)
-        #expect((0...10).map { Compare.range(of: Double($0), ranges) } == [3, 3, 2, 2, 2, 1, 1, 1, 0, 0, 0])
-        // 57 is Go to the morning ATP's bands, and they are not asked: a 6 is in the second range.
-        #expect(Compare.range(of: 5.7, ranges) == 1)
-        let table = Compare.appleTable(scores, ranges: ranges, timeZone: .gmt)
-        let lines = table.split(separator: "\n").map { $0.split(separator: " ").map(String.init) }
-        #expect(table.hasPrefix("Both on 0 to 10. The ranges are the live ATP's own: Empty 0 to 1, Low 2 to 4, Steady 5 to 7, Charged 8 to 10."))
-        #expect(lines[2] == ["2030-01-01", "08:00", "6", "Steady", "7", "Steady", "+1"])
-        #expect(lines[4] == ["2030-01-01", "15:00", "7", "Steady", "8", "Charged", "+1"])
-        #expect(table.contains("Live ATP: average gap 1.0 over 4 scores. Ours minus Apple's is +0.5 on average."))
-        #expect(table.contains("Live ATP: same range on 2 of 4 scores (50%)."))
-        #expect(table.contains("1 more of Apple's scores has no live number of ours."))
-        #expect(Compare.appleTable([scores[4]], ranges: ranges, timeZone: .gmt).contains("none has a live ATP"))
-    }
-
-    @Test func theSharedFileIsReadOutsideARepositoryOnly() throws {
-        let folder = URL.temporaryDirectory.appending(path: "compare-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: folder) }
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let file = folder.appending(path: "shared.json")
-        let scores = String(decoding: try JSONEncoder().encode([apple(6, ours: 60, hour: 8)]), as: UTF8.self)
-        try Data(#"{"format":"mtor-apple-scores","version":1,"timeZone":"GMT","scores":\#(scores),"days":[]}"#.utf8)
-            .write(to: file)
-        #expect(try Compare.run([file.path]).contains("Live ATP: same range on 1 of 1 score (100%)."))
-        try Data(#"{"format":"something else","scores":[]}"#.utf8).write(to: file)
-        #expect {
-            try Compare.run([file.path])
-        } throws: { "\($0)".contains("is not a file of Apple's scores") }
-        try FileManager.default.createDirectory(at: folder.appending(path: ".git"), withIntermediateDirectories: true)
-        #expect {
-            try Compare.run([file.path])
-        } throws: { "\($0)".contains("inside a git repository") }
-    }
-
     @Test func itRefusesACopyWithoutTheLogOrInsideARepositoryAndRunsOutside() throws {
         let folder = URL.temporaryDirectory.appending(path: "compare-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }

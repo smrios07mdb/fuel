@@ -163,6 +163,8 @@ public struct ScoreSettings: Codable, Equatable, Sendable {
         public var base, raise: Double
         /// Highest first.
         public var ranges: [Range]
+        /// Whether the watch shows the number before it is rounded: 88, where the whole number shows as 90.
+        public var showExact: Bool
         public var penalties: Penalties
         public var share: Double
         /// A part this far under 0 is marked as lowering the score, and one this far over 0 as raising it. Between the two

@@ -51,6 +51,8 @@
     "share": 0.35,
     "loweringFrom": 0.2,
     "raisingFrom": 0.1,
+    "showExactNote": "True shows the number before it is rounded to a whole 0 to 10, so 88 and not 90: where it sits inside its range. The range is always the rounded number's.",
+    "showExact": true,
     "rangesNote": "The live number's own ranges, on its 0 to 10. The morning ATP keeps its bands under ready.",
     "ranges": [
       { "word": "Charged", "from": 8 },

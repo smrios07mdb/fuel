@@ -103,7 +103,7 @@ public struct BodyFace: Equatable, Sendable {
         let live = now == nil || live?.day != today ? nil : live
         ready =
             body?.ready.map {
-                let value = live?.value ?? $0.value
+                let value = live?.shown ?? $0.value
                 return Dial(text: whole(value), part: value / 100, old: $0.day < today)
             } ?? .unknown
         // A phone app from before Load ran to 21 sends no top, and its Load runs to 10.

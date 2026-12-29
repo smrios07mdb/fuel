@@ -581,7 +581,7 @@ private func pottering(to hour: Double, bpm: Double = 66) -> [BodyDays.Beat] {
             let now = live(morning(), day(beats(to: 21, busy: [(17, 18.25, 135)])))
             let faces = BodyFace.timeline(folder: folder, live: now, now: at(21), timeZone: utc)
             #expect(faces.map(\.date) == [at(21), at(24)])
-            #expect(faces[0].ready.text == "\(Int(now!.value))" && !faces[0].ready.old && faces[0].word == now?.band)
+            #expect(faces[0].ready.text == "\(Int(now!.shown))" && !faces[0].ready.old && faces[0].word == now?.band)
             #expect(now!.value != 72)
             #expect(faces[1].ready.text == "72" && faces[1].ready.old && faces[1].band == nil)
             #expect(faces[1].line == "ATP -- · LOAD --")
@@ -714,8 +714,8 @@ private func pottering(to hour: Double, bpm: Double = 66) -> [BodyDays.Beat] {
     @Test func theFaceShowsTheLiveNumberAndItsBand() {
         let now = live(morning(), day(beats(to: 21, busy: [(16, 18.25, 140)]), active: 1100))!
         #expect(now.score == 4 && now.band == "Low")
-        let (number, face) = (Int(now.value), BodyFace(morning(), live: now, at: at(21), timeZone: utc))
-        #expect(face.ready.text == "\(number)" && face.ready.part == now.value / 100 && face.band == .easeOff)
+        let (number, face) = (Int(now.shown), BodyFace(morning(), live: now, at: at(21), timeZone: utc))
+        #expect(face.ready.text == "\(number)" && face.ready.part == now.shown / 100 && face.band == .easeOff)
         #expect(Tor(face).number == "\(number)" && Tor(face).eyes == .half)
         // The Load to aim for is the day's, and under another band's colour it says it is from the morning.
         #expect(face.block == .init(title: "Low", line: "Morning aim 11.5 to 14.5"))
@@ -746,12 +746,13 @@ private func pottering(to hour: Double, bpm: Double = 66) -> [BodyDays.Beat] {
     @Test func liveAndMorningInTheSameBand() {
         let now = live(morning(), day([], active: 500))
         let face = face(morning(), now)
-        #expect(face.ready.text == "60" && face.band == .go && face.live == .steady && face.block.title == "Steady")
+        #expect(now?.value == 60 && face.ready.text == "\(Int(now!.shown))" && face.band == .go && face.live == .steady)
+        #expect(face.block.title == "Steady")
         #expect(face.morningSays == "This morning 72")
         #expect(face.aim == .init("Aim", "11.5 to 14.5") && face.block.line == "Aim for Load 11.5 to 14.5")
         // The Body screen has no block for a band: Tor says it.
         #expect(face.screenBlock == nil)
-        #expect(Tor(face).state == .today(.go) && Tor(face).number == "60" && !Tor(face).flexed && !Tor(face).spark)
+        #expect(Tor(face).state == .today(.go) && Tor(face).number == face.ready.text && !Tor(face).flexed && !Tor(face).spark)
     }
 
     @Test func liveAndMorningInDifferentBands() {
@@ -791,6 +792,32 @@ private func pottering(to hour: Double, bpm: Double = 66) -> [BodyDays.Beat] {
         // A usual day takes 0.16 off and it still shows as 10. A hard one takes it out of reach.
         #expect(live(body, day(pottering(to: 21), active: 500))?.score == 10)
         #expect(live(body, day(beats(to: 21, busy: [(9, 12, 170)]), active: 3000))!.score < 10)
+    }
+
+    /// The watch shows where in its range the number sits, and the range is the whole number's.
+    @Test(arguments: [
+        (8.8, 9.0, 88.0, "Charged"), (9.2, 9, 92, "Charged"), (7.5, 8, 75, "Charged"), (7.49, 7, 74, "Steady"),
+        (7.0, 7, 70, "Steady"), (4.5, 5, 45, "Steady"), (4.46, 4, 44, "Low"), (1.5, 2, 15, "Low"), (1.49, 1, 14, "Empty"),
+        (0.0, 0, 0, "Empty"), (10.0, 10, 100, "Charged"), (9.96, 10, 100, "Charged"),
+    ])
+    func theNumberShownStaysInTheRangeOfTheWholeScore(exact: Double, score: Double, shown: Double, word: String) {
+        let got = LiveReady.rounded(exact, settings.live)
+        #expect(got.score == score && got.shown == shown && settings.liveWord(got.score) == word)
+        // What is shown says the same range by itself: 75 and up, 45, 15.
+        #expect(settings.liveWord((got.shown / 10).rounded()) == word)
+        var whole = settings.live
+        whole.showExact = false
+        #expect(LiveReady.rounded(exact, whole).shown == score * 10)
+    }
+
+    @Test func aUsualDayShowsWhereInSteadyItSits() {
+        let now = live(morning(), day([], active: 500))!
+        // A usual day ends with Activity at -0.16, which takes 0.8 off 7.
+        #expect(now.score == 6 && now.value == 60 && now.shown == 62 && now.band == "Steady")
+        let face = face(morning(), now)
+        #expect(face.ready.text == "62" && face.bandLine == "ATP 62, Steady" && Tor(face).number == "62")
+        // The record for the iPhone and the fit keep the whole score.
+        #expect(ReadyRecord(now).value == 60 && AppleOurs(now, morning(), day: today)?.value == 60)
     }
 
     @Test func theFourRangesAreApplesCutOffsOnTheLiveNumbersOwnScale() {

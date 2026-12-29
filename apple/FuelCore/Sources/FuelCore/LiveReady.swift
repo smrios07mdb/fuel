@@ -47,8 +47,19 @@ public struct LiveReady: Equatable, Sendable {
     public let band: String?
     public let activity, vitals, sleep: Part
 
-    /// The score as it is shown, from 0 to 100.
+    /// The whole score times 10. It is what the records, the fit and the iPhone's card go by.
     public var value: Double { score * 10 }
+    /// What the watch shows, from 0 to 100: the number before it was rounded, so that it says where in its range it
+    /// sits, as 88 does where the whole score shows as 90. It never leaves the range of the whole score: 7.49 is 74 and
+    /// 7.5 is 75, the lowest of the top range. With `showExact` off it is `value`.
+    public let shown: Double
+
+    /// The whole score and what is shown for it.
+    static func rounded(_ exact: Double, _ rules: ScoreSettings.Live) -> (score: Double, shown: Double) {
+        let score = min(max(exact, 0), 10).rounded()
+        guard rules.showExact else { return (score, score * 10) }
+        return (score, min(max((exact * 10).rounded(), score * 10 - 5, 0), score * 10 + 4, 100))
+    }
 
     /// The line on the Body screen, under the live number that Tor shows.
     public var words: String { "This morning \(Int(morning))" }
@@ -102,7 +113,8 @@ public struct LiveReady: Equatable, Sendable {
         let night = body?.sleep.flatMap { $0.day == today ? $0.value : nil }
         sleep = Self.sleep(night, naps: day.naps, usual, rules)
         guard activity.known || vitals.known || sleep.known else { return nil }
-        score = Self.score(activity: activity.number, vitals: vitals.number, sleep: sleep.number, rules).rounded()
+        (score, shown) = Self.rounded(
+            Self.score(activity: activity.number, vitals: vitals.number, sleep: sleep.number, rules), rules)
         band = settings.liveWord(score)
     }
 

@@ -196,7 +196,7 @@ Tor shows the morning number, as on Today, so Tor is on the screen once.
 | From an earlier day | "Nothing from today yet.", then the last number with its day. Open mTOR on the watch |
 | None | "No live number yet." Open mTOR on the watch |
 
-The live number is always a whole ten, as the watch works it out. Its word is the one of its own four ranges (`docs/body.md`, "The four ranges of the live number"): Charged, Steady, Low or Empty. The pictures here are from before them and show the morning's words. With no ATP this morning there is none. On a day before today the card is not there.
+The live number here is always a whole ten: the whole score, also when the watch shows the number before rounding, such as 88. Its word is the one of its own four ranges (`docs/body.md`, "The four ranges of the live number"): Charged, Steady, Low or Empty. The pictures here are from before them and show the morning's words. With no ATP this morning there is none. On a day before today the card is not there.
 
 ### Task 8, as built
 
