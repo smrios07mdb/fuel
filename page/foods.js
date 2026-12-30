@@ -284,20 +284,28 @@ function foodFigs(k){
   <p>${fmt(t.p)} of ${fmt(T.p)} g eaten</p>
   <button class="row" data-a="carbsFat" aria-expanded="${ui.cf}"><span class="nm">Carbs and fat</span>${CHEV}</button>${more}</div>`;
 }
-/* an entry as Add on a meal logs it once more: the same grams, at the food's numbers of now. An estimate, and an
-   ingredient that was deleted, keep the numbers they had */
-function again(e){
-  const c=cloneEntry(e),f=food(e.foodId);delete c.copied; // it is being eaten now
-  if(f&&f.src!=='est')Object.assign(c,{name:f.name,kcal:f.kcal*e.g/100,p:f.p*e.g/100,c:f.c*e.g/100,f:f.f*e.g/100});
+/* a copy of an entry as Add on a meal logs it once more: the same grams, at the food's numbers of now. An estimate, and
+   an ingredient that was deleted, keep the numbers they had */
+function again(c){
+  const f=food(c.foodId);delete c.copied; // it is being eaten now
+  if(f&&f.src!=='est')Object.assign(c,{name:f.name,kcal:f.kcal*c.g/100,p:f.p*c.g/100,c:f.c*c.g/100,f:f.f*c.g/100});
   return c;
 }
-/* what one tap on Add logs in an empty meal: its usual, as it was the last time it was logged in that meal. null with no
-   usual, or when its food or saved meal is no longer saved: Add then opens the picker */
+/* what one tap on Add logs in an empty meal: its usual, a food or a saved meal, as it was the last time it was logged in
+   that meal. A usual that was alone there on half or fewer of its days of the last 30 is one part of a meal: then all
+   that was in the meal that last time (many, when that is more than one entry). null with no usual, or when nothing it
+   would log is saved any more: Add then opens the picker */
 function usualAdd(slot){
   const name=usualName(slot);if(!name)return null;
-  const named=e=>e.slot===slot&&(e.group||e.name)===name,k=Object.keys(S.log).sort().reverse().find(k=>entries(k).some(named));
-  const last=loggings(entries(k).filter(named)).pop(),meal=!!last[0].group;
-  const saved=meal?S.meals.find(m=>m.name===name):food(last[0].foodId),es=last.filter(e=>counts(e.g)).map(again);
+  const named=e=>(e.group||e.name)===name,from=addDays(today(),-30);
+  const had=Object.keys(S.log).filter(k=>k>=from).sort().map(k=>entries(k).filter(e=>e.slot===slot)).filter(es=>es.some(named));
+  const then=had[had.length-1],last=loggings(then.filter(named)).pop();
+  const copy=list=>cloneAll(list.filter(e=>counts(e.g))).map(again);
+  if(loggings(then).length>1&&2*had.filter(es=>es.every(named)).length<=had.length){
+    const es=copy(then),names=new Set(es.map(e=>inSentence(e.group||e.name)));
+    return es.some(e=>food(e.foodId))?{many:es.length>1,name:[...names].join('\u00a0+ '),es}:null;
+  }
+  const meal=!!last[0].group,saved=meal?S.meals.find(m=>m.name===name):food(last[0].foodId),es=copy(last);
   return saved&&es.length?{meal,name:saved.name,es}:null;
 }
 const inSentence=n=>/^.[a-z ]/.test(n)?n[0].toLowerCase()+n.slice(1):n;
@@ -310,9 +318,9 @@ function foodMeals(k){
     if(es.length){const open=ui.meal===s;
       return `<button class="row meal" data-a="mealOpen" data-slot="${s}" aria-expanded="${open}">${icon}<span class="nm">${s}<small>${esc(slotLabel(es))}</small></span><span class="k">${fmt(sum(es).kcal)} <span class="u">kcal</span></span>${CHEV}</button>${open?`<div class="mealin">${slotRows(k,s,es)}<button class="row rm" data-a="addMeal" data-slot="${s}">Add to ${s}</button></div>`:''}`}
     const skipped=(d.skip||[]).includes(s),one=skipped?null:usualAdd(s),usual=skipped?'':one?one.name:usualName(s);
-    // the row says what Add will log, before the tap
-    const amount=one?`${one.meal?'':`, ${r0(one.es[0].g)}\u00a0g`} · ${fmt(sum(one.es).kcal)}\u00a0kcal`:'';
-    const sub=skipped?'Skipped':usual?'Usually '+esc(inSentence(usual))+amount:'';
+    // the row says what Add will log, before the tap. More than one food is named as of its last time, not as usual
+    const amount=one?`${one.meal?'':`, ${fmt(one.es.reduce((g,e)=>g+e.g,0))}\u00a0g`} · ${fmt(sum(one.es).kcal)}\u00a0kcal`:'';
+    const sub=skipped?'Skipped':usual?(one&&one.many?'Last time: ':'Usually ')+esc(inSentence(usual))+amount:'';
     return `<div class="row meal split"><button class="main" data-a="addMeal" data-slot="${s}">${icon}<span class="nm">${s}${sub?`<small>${sub}</small>`:''}</span></button><button class="btn${s===next?' pri':''}" data-a="${one?'addUsual':'addMeal'}" data-slot="${s}" aria-label="${one?`Add ${esc(one.name)} to ${s}`:`Add to ${s}`}">Add</button></div>`;
   };
   return `<div class="fmid"><h2>${k===today()?'Today’s meals':'Meals'}</h2><div class="card" id="fmeals">${BY_TIME.map(meal).join('')}</div></div>`;
@@ -682,7 +690,7 @@ Object.assign(A,{
   genAll(){ui.tab='foods';ui.fv='saved';ui.seg='foods';ui.gen=true;ui.q='';window.scrollTo(0,0);render()},
   addUsual(d){
     const one=usualAdd(d.slot);if(!one)return openMealPicker(d.slot);
-    undoable(savedMsg(ui.date,one.name+' added to '+d.slot),()=>day(ui.date).entries.push(...one.es));
+    undoable(savedMsg(ui.date,(one.many?one.es.length+' foods':one.name)+' added to '+d.slot),()=>day(ui.date).entries.push(...one.es));
   },
   quickFood(d){const f=food(d.id);addNow(f.name,[quickEntry(f,ctx.pick.slot)])},
   quickMeal(d){const m=S.meals.find(x=>x.id===d.id),es=mealItems(m).filter(i=>counts(i.g)).map(i=>mkEntry(food(i.foodId),i.g,ctx.pick.slot,m.name));if(es.length)addNow(m.name,es)},
