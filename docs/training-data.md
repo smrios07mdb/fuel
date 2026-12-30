@@ -326,6 +326,7 @@ It holds food (`foods`, `meals`, `days`, `log`), `weights`, `mornings` (the morn
 - `settings.morningNote` is the switch. Only `false` turns the note off. Data and backups from before it have no value, and that means on. A new phone starts with `true`.
 - Both are in the backup file, the daily copy in iCloud Drive and every snapshot. A backup from before them opens as before, with no notes. Erase all data removes the notes and turns the switch on again, and Undo brings both back.
 - An older mTOR reads a backup with notes rightly and leaves them out, so `version` stays 2.
+- For the daily copy, a day with a note is a logged day, a skipped one too (`CloudCopies.swift`). So notes alone get a copy, and a day's copy from another phone that holds a note this one lacks is left as it is.
 - Back up now reads the file back and makes none if its notes differ from the phone's. They have no row in the counts.
 - Bring in old data leaves this phone's notes and switch as they are.
 - The website asks for no note. It keeps `mornings` through a save and a backup.

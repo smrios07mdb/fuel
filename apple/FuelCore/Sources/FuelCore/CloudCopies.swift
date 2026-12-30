@@ -41,9 +41,10 @@ public struct CloudCopies: Sendable {
 
     /// What a backup has logged and saved. A copy is not written over by a file that would lose some of it.
     struct Holds {
-        /// The days with food, a weigh-in or a done set.
+        /// The days with food, a weigh-in, a done set or a morning note. A skipped note counts: it is why the day
+        /// is not asked again. Apple Health has no copy of a note, so a copy is its only way back.
         var days: Set<String> = []
-        /// Each logged food, weigh-in and done set, and each saved food, meal, usual day and program.
+        /// Each logged food, weigh-in, morning note and done set, and each saved food, meal, usual day and program.
         var items: Set<String> = []
 
         /// Nil when it is not a backup.
@@ -55,6 +56,10 @@ public struct CloudCopies: Sendable {
             for day in (file["weights"] as? [String: Any] ?? [:]).keys {
                 days.insert(day)
                 items.insert("weight \(day)")
+            }
+            for day in (file["mornings"] as? [String: Any] ?? [:]).keys {
+                days.insert(day)
+                items.insert("morning \(day)")
             }
             for (day, value) in log {
                 let entries = (value as? [String: Any])?["entries"] as? [Any] ?? []
@@ -86,7 +91,7 @@ public struct CloudCopies: Sendable {
         (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
     }
 
-    /// How many days of a backup have food, a weigh-in or a done set. Nil when it is not a backup.
+    /// How many days of a backup have food, a weigh-in, a done set or a morning note. Nil when it is not a backup.
     static func loggedDays(_ data: Data) -> Int? {
         Holds(parse(data))?.days.count
     }
