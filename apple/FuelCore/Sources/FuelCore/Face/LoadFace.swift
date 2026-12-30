@@ -60,8 +60,8 @@ public struct LoadDrawing: Equatable, Sendable {
 }
 
 /// Load as a cell like Tor, with a barbell across its chest (`docs/three-cells.md`, "Load"). Measures are in a box of
-/// 56, as `load_cell` of `docs/three-cells/source/barbell.py` draws it. The views still draw `LoadDrawing` above,
-/// until the watch and the widgets take this one.
+/// 56, as `load_cell` of `docs/three-cells/source/barbell.py` draws it. The iPhone widgets draw it. Only the
+/// watch still draws `LoadDrawing` above, until it takes this one.
 public struct LoadCell: Equatable, Sendable {
     /// Where today's Load is against its aim.
     public enum Aim: Equatable, Sendable, CaseIterable { case under, inside, over }

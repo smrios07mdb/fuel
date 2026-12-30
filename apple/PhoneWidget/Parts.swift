@@ -54,6 +54,8 @@ struct Membrane: View {
 struct Organelles: View {
     @Environment(\.oneColour) private var oneColour
     @Environment(\.card) private var card
+    /// False where words stand in its place: under Load on the large widget.
+    var mitochondrion = true
 
     var body: some View {
         if !oneColour {
@@ -80,8 +82,10 @@ struct Organelles: View {
                     context.stroke(Path(svg: folds), with: edge, style: StrokeStyle(lineWidth: 3, lineCap: .round))
                 }
                 if w > 200 {
-                    mitochondrion(
-                        w - 44, h - 30, CGSize(width: 26, height: 12), "M-16 0c3-8 5 8 8 0s5 8 8 0 5 8 8 0 5 8 8 0")
+                    if self.mitochondrion {
+                        mitochondrion(
+                            w - 44, h - 30, CGSize(width: 26, height: 12), "M-16 0c3-8 5 8 8 0s5 8 8 0 5 8 8 0 5 8 8 0")
+                    }
                     vesicle(34, h - 26, 9)
                     vesicle(52, h - 14, 4.5)
                     vesicle(w - 30, 24, 6)

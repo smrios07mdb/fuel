@@ -15,7 +15,7 @@ This file replaces the "iPhone widgets" section of `docs/body.md` and its pictur
 
 - **Body** holds Tor, Sleep and Load. Heart rate variability and Burn stay on the large widget and on Today. Since Dec 30, 2026 it shows them as three cells in a row: the next section and `docs/widget-cells.md` have that, and win over the four points below for Body.
 - **Body and food** holds Tor, kcal left and protein left. Sleep and Load leave it. Its ground is the card chosen in Settings, as for every widget below.
-- On "Body and food", each reading is a name, a number and a bar, with no icon. Sleep's bar is the part of the needed sleep that was slept. Load's is the whole scale, with today's aim in lime and a mark with a white middle at the Load so far, as on Today. Kcal's is aqua and striped, and full in coral when over. Protein's is lime.
+- On "Body and food", each reading is a name, a number and a bar, with no icon. Kcal's bar is aqua and striped, and full in coral when over. Protein's is lime. The section on the two cells below has the bars of Sleep and Load.
 - The aim is not written as numbers on "Body and food" and on the small widget. VoiceOver still reads it. Body writes it under Load.
 - The small widget no longer says "ATP": Tor is ATP everywhere. Below Tor are "Load", its number and its bar.
 - A number too long for its side is drawn a little smaller. Longer still, "left" or "over" goes up beside the name ("Kcal left").
@@ -77,7 +77,7 @@ As built today, on made-up data: [the Load cell on the large widget](widgets/bui
 ## What makes a widget a cell
 
 1. The ground is the card chosen in Settings, Night blue on a new install (it was violet, `#5B2EFF`, until Dec 30, 2026), with the card's edge 2 px wide, and a wobbly dotted line 6 px inside it, in the card's faint colour: the membrane. iOS cuts the widget's outer shape, so the edge itself stays plain and the wobble is the dotted line.
-2. Faint cell insides behind the numbers, in the card's faint colour only (`organelles` in the source), but on Body, which three cells fill: a mitochondrion, a few vesicles, one strand. They never sit under text.
+2. Faint cell insides behind the numbers, in the card's faint colour only (`organelles` in the source), but on Body, which three cells fill. The large widget has no mitochondrion: the aim is written in its place: a mitochondrion, a few vesicles, one strand. They never sit under text.
 3. Tor, once per widget, with the ATP number inside. The small Tor over the circle or beside the line goes. Rest wins: on Rest, Tor's eyes are shut whatever the Load. On Go or Ease off, Tor flexes once Load is inside today's aim, except on the small widget and the lock screen, which have no room for arms.
 4. No band sticker. Tor takes the band's colour: lime for Go, orange for Ease off, red for Rest. The band comes from the shared core, never a cutoff of the widget's own.
 5. On the large widget, each of the four health readings has its cell biology icon from `ICONS`, on its tint, 28 px. The medium and small widgets have no icons.

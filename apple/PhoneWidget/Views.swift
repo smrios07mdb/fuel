@@ -226,7 +226,8 @@ struct LargeView: View {
         let ground: CellGround = oneColour ? .tint : .card(card)
         let sleep = SleepCell(face)
         return ZStack {
-            Organelles()
+            // No mitochondrion here: it would lie under the aim.
+            Organelles(mitochondrion: false)
             Membrane()
             VStack(spacing: 0) {
                 HStack(alignment: .top, spacing: 0) {
@@ -267,6 +268,8 @@ struct LargeView: View {
                         .padding(.leading, 6)
                 }
             }
+            // The row starts at the top of the card, with a score and without one.
+            .frame(maxHeight: .infinity, alignment: .top)
             .padding(EdgeInsets(top: compact ? 11 : 12, leading: 16, bottom: compact ? 10 : 12, trailing: 16))
         }
         .foregroundStyle(oneColour ? .white : Color(card.text))

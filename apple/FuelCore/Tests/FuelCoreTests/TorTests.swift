@@ -192,7 +192,6 @@ private func widgetTor(
         #expect(pose.reach(width: 57) > 4 && pose.reach(width: 57) < 8 && pose.reach(width: 57) > 3)
     }
 
-    /// Adding the arms changed nothing else of Tor: his eyes keep their rule.
     /// The iPhone widgets keep 6.7 of his 56 a side, and 1 more for the line, free of Sleep, Load and the food
     /// (`BodyView` and `MediumView` in `apple/PhoneWidget/Views.swift`). No pose reaches past that, at any of their
     /// widths, so nothing moves when he changes colour.
@@ -205,6 +204,7 @@ private func widgetTor(
         #expect(abs(Tor.Pose.flexing.reach(width: 116) - (116 * 6.7 / Tor.box + 1)) < 0.001)
     }
 
+    /// Adding the arms changed nothing else of Tor: his eyes keep their rule.
     @Test func theEyesKeepTheirRule() {
         #expect(widgetTor(72, "Go", load: 12.6).eyes == .happy && widgetTor(72, "Go", load: 4.2).eyes == .open)
         #expect(widgetTor(48, "Ease off", load: 12.6).eyes == .happy && widgetTor(12, "Rest", load: 5).eyes == .shut)
