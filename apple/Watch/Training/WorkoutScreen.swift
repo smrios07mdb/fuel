@@ -28,6 +28,8 @@ struct WorkoutScreen: View {
     @Binding var lime: Bool
     let leave: () -> Void
     @State private var saved: SavedWorkout?
+    /// What the question after Save stored. Nil while it is open.
+    @State private var felt: Pack.Felt?
     @State private var panel: Panel
     @State private var failed = false
     /// The exercise open on the Workout screen. It stays open from the end screen's "Go back".
@@ -44,12 +46,15 @@ struct WorkoutScreen: View {
     var body: some View {
         ZStack {
             look.ground
-            if let saved {
-                SavedScreen(model: model, saved: saved) {
+            if let saved, let felt {
+                SavedScreen(model: model, saved: saved, felt: felt) {
                     model.live.discard()
                     model.training?.leftWorkout()
                     leave()
                 }
+            } else if let saved {
+                // Once, right after the save worked. The workout is safe, so nothing here can lose it.
+                FeltScreen(model: model, workout: saved.key) { felt = $0 }
             } else if let training = model.training, let workout = training.workout {
                 content(training, workout)
                     .environment(\.heart, training.session?.start == nil ? nil : heart)

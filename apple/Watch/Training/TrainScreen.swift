@@ -8,6 +8,8 @@ struct TrainScreen: View {
     let shown: Bool
     /// True while the workout is on screen, over this page.
     let covered: Bool
+    /// Opens the answers about the workout saved today.
+    let fix: (Entry.Key) -> Void
     let enter: () -> Void
     @State private var picked: Pack.Workout?
     @State private var picking = false
@@ -21,6 +23,14 @@ struct TrainScreen: View {
                 }
             } else if let workout = workout(training) {
                 today(workout, training)
+            } else if let saved = watch.savedWorkout(on: Day.name(.now)) {
+                // The last workout of the program: no list to end, so the row stands under the words.
+                VStack(spacing: 0) {
+                    MessageScreen(title: "No workout waiting", text: "Load a program on your iPhone.")
+                    savedRow(saved, watch)
+                        .padding(.leading, 17).padding(.trailing, 11)
+                        .padding(.bottom, Screen.pageFoot)
+                }
             } else {
                 MessageScreen(title: "No workout waiting", text: "Load a program on your iPhone.")
             }
@@ -114,7 +124,8 @@ struct TrainScreen: View {
     }
 
     private func list(_ workout: Pack.Workout, _ training: WorkoutStore, sets: [Int]) -> some View {
-        ScrollView {
+        let saved = training.watch.savedWorkout(on: Day.name(.now))
+        return ScrollView {
             VStack(spacing: 0) {
                 ForEach(Array(workout.exercises.enumerated()), id: \.element.slot) { index, exercise in
                     // The row is 27 high or as high as its name.
@@ -131,15 +142,44 @@ struct TrainScreen: View {
                     }
                     RowLine()
                 }
+                if let saved {
+                    savedRow(saved, training.watch)
+                        // As far from the screen's sides as the picture has it.
+                        .padding(.leading, 1).padding(.trailing, -5)
+                }
             }
             .padding(.horizontal, 16)
-            // The last row scrolls clear of the fade.
-            .padding(.bottom, 22)
+            // The last row scrolls clear of the fade. The row for the saved workout has that room around its words,
+            // and the list may have no more height than the row: it ends where the list does.
+            .padding(.bottom, saved == nil ? 22 : 0)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .fadedFoot(22)
+        .fadedFoot(saved == nil ? 22 : 12)
         // Another day starts at its first exercise.
         .id([workout.cycle, workout.day])
+    }
+
+    /// The workout saved today, under the exercises: its name and its effort. A tap opens its answers.
+    private func savedRow(_ saved: (key: Entry.Key, name: String), _ watch: WatchStore) -> some View {
+        Button {
+            fix(saved.key)
+        } label: {
+            HStack(spacing: 0) {
+                Text(saved.name).font(Type.sans(16, .bold)).foregroundStyle(look.text)
+                    .lineLimit(2).multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 8)
+                HStack(spacing: 4) {
+                    Text(watch.felt(saved.key).effort.map { "Effort \($0)" } ?? "Add effort").font(Type.sans(14))
+                    Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold)).accessibilityHidden(true)
+                }
+                .foregroundStyle(look.muted)
+                .fixedSize()
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     /// One block a set of the whole workout, the done ones first.
