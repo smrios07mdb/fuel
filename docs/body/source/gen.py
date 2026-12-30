@@ -97,6 +97,11 @@ ICONS={
  'age':('Body age','DNA with bright end caps, the telomeres',PT,'<path d="M12.500 5C12.500 8.500 19.500 8.500 19.500 12S12.500 16.500 12.500 20S19.500 23.500 19.500 27M19.500 5C19.500 8.500 12.500 8.500 12.500 12S19.500 16.500 19.500 20S12.500 23.500 12.500 27M14.500 12h3M14.500 20h3" fill="none" %s></path><circle cx="12.500" cy="4.500" r="1.900" fill="#C6F432" %s></circle><circle cx="19.500" cy="4.500" r="1.900" fill="#C6F432" %s></circle><circle cx="12.500" cy="27.500" r="1.900" fill="#C6F432" %s></circle><circle cx="19.500" cy="27.500" r="1.900" fill="#C6F432" %s></circle>'%(S,S,S,S,S)),
  'temp':('Wrist temperature','A test tube as a thermometer',PT,'<path d="M13 4h6v14.500a5.500 5.500 0 1 1-6 0z" fill="#fff" %s></path><path d="M16 12v9" fill="none" %s></path><circle cx="16" cy="23" r="2.500" fill="#FF9BDD" %s></circle><path d="M11.500 4h9" fill="none" %s></path>'%(S,S,S,S)),
  'vo2':('VO2 max','Air sacs in the lung, as bubbles on a branch',PT,'<path d="M16 3v8M16 11l-6 6M16 11l6 6M12 15l1.500 7M20 15l-1.500 7" fill="none" %s></path><circle cx="8" cy="19.500" r="4" fill="#E4DAFF" %s></circle><circle cx="24" cy="19.500" r="4" fill="#E4DAFF" %s></circle><circle cx="13.500" cy="25" r="3.200" fill="#E4DAFF" %s></circle><circle cx="18.500" cy="25" r="3.200" fill="#E4DAFF" %s></circle>'%(S,S,S,S,S)),
+ 'run':('Run','Kinesin in a hurry',PT,'<path d="M18.500 11.500L14 19l6 3.500-2 6.500M14 19l-3.500 5.500H5" fill="none" %s></path><path d="M17.500 13l-6-1-2 4M17.500 13l3.500 4 5-1" fill="none" %s></path><path d="M3.500 6.500h6M5 10.500h3" fill="none" %s></path><circle cx="21" cy="7" r="4" fill="#FF9BDD" %s></circle>'%(S,S,S,S)),
+ 'bike':('Bike','Two rotors, as on ATP synthase',PT,'<circle cx="7.500" cy="21.500" r="5.500" fill="#fff" %s></circle><circle cx="24.500" cy="21.500" r="5.500" fill="#fff" %s></circle><path d="M7.500 21.500l5-8h8.500l-5 8h-8.500M12.500 13.500l3.500 8M24.500 21.500L19.500 9h3.500M10 10.500h5" fill="none" %s></path><circle cx="16" cy="21.500" r="2.200" fill="#C6F432" %s></circle>'%(S,S,S,S)),
+ 'swim':('Swim','A cell with a flagellum, swimming',PT,'<path d="M5 16.500l8-7 5 7.500" fill="none" %s></path><circle cx="23" cy="12.500" r="4" fill="#FF9BDD" %s></circle><path d="M3 21.500q3.200-3 6.500 0t6.500 0t6.500 0t6.500 0M3 27q3.200-3 6.500 0t6.500 0t6.500 0t6.500 0" fill="none" %s></path>'%(S,S,S)),
+ 'rope':('Jump rope','Kinesin, skipping',PT,'<path d="M5.500 14.500C3 34 29 34 26.500 14.500" fill="none" %s></path><path d="M16 12v8M16 20l-4 4.500M16 20l4 4.500M16 14.500H6M16 14.500h10" fill="none" %s></path><circle cx="16" cy="7" r="4.500" fill="#FF9BDD" %s></circle><circle cx="5.500" cy="14.500" r="2.300" fill="#C6F432" %s></circle><circle cx="26.500" cy="14.500" r="2.300" fill="#C6F432" %s></circle>'%(S,S,S,S,S)),
+ 'yoga':('Yoga','Kinesin at rest',PT,'<ellipse cx="16" cy="27" rx="12.500" ry="2.800" fill="#C6F432" %s></ellipse><path d="M16 11.500v9M16 13.500L10.500 17.500 6 21M16 13.500l5.500 4 4.500 3.500M16 20.500L5.500 24.500l15.500.500M16 20.500l10.500 4-15.500.500" fill="none" %s></path><circle cx="16" cy="7" r="4.500" fill="#FF9BDD" %s></circle>'%(S,S,S)),
 }
 def icon(k,sz=44,bg=None):
     n,_,b,svg=ICONS[k]
@@ -245,7 +250,7 @@ files['Widgets.dc.html']=('7. iPhone widgets, light and dark',scr(GW,GH,wg),GW,G
 
 # ---------- 8. Icon sheet ----------
 cells=''.join('<div style="display:flex;align-items:center;gap:14px">%s<div><div style="font-weight:700">%s</div><div class="s14 mu">%s</div></div></div>'%(icon(k,64),ICONS[k][0],ICONS[k][1]) for k in ICONS)
-ik='<div style="padding:28px"><div class="m mu">16 ICONS, EACH A PIECE OF CELL BIOLOGY</div><div class="d" style="font-size:40px;margin:2px 0 22px">Body icons</div><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 28px">'+cells+'</div></div>'
+ik='<div style="padding:28px"><div class="m mu">21 ICONS, EACH A PIECE OF CELL BIOLOGY</div><div class="d" style="font-size:40px;margin:2px 0 22px">Body icons</div><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 28px">'+cells+'</div></div>'
 IW,IH=780,796
 files['Icons.dc.html']=('8. Body icons',scr(IW,IH,ik),IW,IH)
 

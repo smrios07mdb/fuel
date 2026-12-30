@@ -945,8 +945,8 @@ test('a workout from another app shows its kcal, and one done in mTOR shows none
   const { app, k } = await openBody(), mine = bodyDay(k).workouts[0];
   app.run(`(S.workouts['${k}']=[{name:'Running',min:35,kcal:310}])`);
   const day = bodyDay(k, { workouts: [{ name: run.name, load: run.load, start: mine.start, end: mine.end }] });
-  const said = await openWorkout(app, day, 'Running');
-  assert.match(said, /Running 9\.2 Load 7:30 to 8:05 AM, 35 minutes, 310 kcal/);
+  const said = await openWorkout(app, day, 'Run', 'Running');
+  assert.match(said, /Run 9\.2 Load 7:30 to 8:05 AM, 35 minutes, 310 kcal/);
   assert.doesNotMatch(said, /Open the sets in Train/);
 
   const two = await twoWorkouts();
@@ -1254,4 +1254,35 @@ test('a past day keeps its times, its workout\'s name and its calories, wherever
   } finally {
     if (was === undefined) delete process.env.TZ; else process.env.TZ = was;
   }
+});
+
+// A workout's kind (`kindOf` in page/today.js) on the pages behind Today. Made up.
+const jumpRope = k => ({ ...bodyDay(k).workouts[0], name: 'Workout', kind: 'Jump rope' });
+
+test('a jump rope’s page says its kind, and calls the earlier ones only what they all are', async () => {
+  const { app, k, phone } = await openBody(), day = bodyDay(k, { workouts: [jumpRope(k)] });
+  const said = await openWorkout(app, day, 'Jump rope', 'Workout');
+  assert.deepEqual(phone.workouts.at(-1), [k, day.workouts[0].start, 'Workout'], 'the app is asked by the name Load goes by');
+  assert.match(said, /Jump rope 3\.4 Load 7:30 to 8:05 AM, 35 minutes 0\.3 above your usual jump rope session, 3\.1\./);
+  await app.tap('cardClose');
+  const mixed = await openWorkout(app, day, 'Jump rope', 'Workout', { mixed: true });
+  assert.match(mixed, /Jump rope 3\.4 Load .*0\.3 above your usual workout, 3\.1\./);
+});
+
+test('the Load page and what moved it name a jump rope and a walk in the same words', async () => {
+  const { app, k } = await openBody(), day = bodyDay(k, { workouts: [jumpRope(k)] });
+  app.context.window.fuelBody(JSON.stringify(day));
+  await app.tap('cardOpen', { id: 'load' });
+  const session = { name: 'Workout', kind: 'Jump rope', start: day.workouts[0].start, end: day.workouts[0].end, load: 3.4, minutes: 35, share: 53 };
+  app.context.window.fuelBodyLoad(JSON.stringify(bodyLoad(k, day, { sessions: [session], rest: 47, reached: undefined })));
+  const load = words(app.screen());
+  assert.match(load, /Your jump rope session did just over half of the work\. Jump rope, 35 minutes 53%/);
+  assert.match(load, /your jump rope session alone is 3\.4/);
+  await app.tap('cardClose');
+  await openReading(app, 'burn', day);
+  const walk = { name: 'Walking', load: 1.2, start: day.workouts[0].start, end: day.workouts[0].end };
+  app.context.window.fuelBody(JSON.stringify(bodyDay(k, { workouts: [walk, jumpRope(k)] })));
+  app.context.window.fuelBodyMoved(JSON.stringify({ ok: true, id: 'burn', k, title: '7 to 9 AM put you ahead.', rows: [
+    { id: 'hours', name: '7 to 9 AM', detail: 'Walking and Jump rope were in these hours. Your usual is 220.', value: 370, change: 150, tone: 'good', from: 7, to: 9 }] }));
+  assert.match(movedCard(app), /Your walk and your jump rope session were in these hours\. Your usual is 220\./);
 });

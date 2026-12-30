@@ -702,9 +702,35 @@ function setWorkouts(list,since){
   const next={},text=o=>JSON.stringify(Object.keys(o).sort().map(k=>[k,o[k]]));
   for(const[k,v]of Object.entries(S.workouts))if(k<since)next[k]=v;
   for(const x of list)if(isDay(x.day)&&x.day>=since&&x.day<=today())
-    (next[x.day]||(next[x.day]=[])).push({name:String(x.name),min:r0(x.min),...(isNum(x.kcal)?{kcal:r0(x.kcal)}:{})});
+    (next[x.day]||(next[x.day]=[])).push({name:String(x.name),...(isStr(x.kind)?{kind:x.kind}:{}),min:r0(x.min),...(isNum(x.kcal)?{kcal:r0(x.kcal)}:{})});
   if(text(next)===text(S.workouts))return false;
   S.workouts=next;return true;
+}
+/* A workout saved before its kind was kept is named by a read of the workouts alone, asked for once. It only names:
+   nothing else of those days is read again, so no number changes */
+let kindsBusy=false;
+function askKinds(){
+  if(kindsBusy||!window.fuelHealth.kinds||S.healthRead&&S.healthRead.kinds)return;
+  const old=Object.keys(S.workouts).sort().find(k=>S.workouts[k].some(w=>w.name==='Workout'&&!w.kind));
+  if(!old)return;
+  kindsBusy=true;
+  try{window.fuelHealth.kinds(old)}catch(e){kindsBusy=false}
+}
+function kindsArrived(reply){
+  kindsBusy=false;
+  let r=null;try{r=JSON.parse(reply)}catch(e){}
+  // nothing at all leaves it to be asked again: permission may have been taken back
+  if(!(r&&r.ok&&Array.isArray(r.workouts)&&r.workouts.length)||unopened||bad||rep||!S.healthRead)return;
+  const came=beforeArrival(),theirs=r.workouts.filter(x=>x.name==='Workout');
+  // two of one day, length and kcal are told apart by their order, the same in both lists
+  for(const[k,list]of Object.entries(S.workouts))for(const w of list){
+    if(w.name!=='Workout')continue;
+    const i=theirs.findIndex(x=>x.day===k&&r0(x.min)===w.min&&(isNum(x.kcal)?r0(x.kcal):undefined)===w.kcal);
+    if(i<0)continue;
+    const[x]=theirs.splice(i,1);if(isStr(x.kind))w.kind=x.kind;
+  }
+  S.healthRead={...S.healthRead,kinds:1};
+  saveArrived(came);showAdded();
 }
 async function healthArrived(reply){
   const was=healthBusy;if(!was||was.arrived)return;
@@ -736,7 +762,7 @@ async function healthArrived(reply){
   let report=S.healthRead&&S.healthRead.first;
   if(first)report={week:week.map((k,i)=>({k,before:before[i],after:healthTotal(k)})),copy,
     kept:Object.keys(S.health).filter(k=>k>=was.since&&k<today()&&healthTotal(k)>0&&!burnDays.has(k)).length};
-  S.healthRead={at:Date.now(),...(found?{}:{none:true}),...(report?{first:report}:{})};
+  S.healthRead={at:Date.now(),...(found?{}:{none:true}),...(report?{first:report}:{}),...(S.healthRead&&S.healthRead.kinds?{kinds:1}:{})};
   // the time alone is not worth a save: it would take the place of the previous file, and end a waiting Undo
   if(changed||first)saveArrived(came);
   if(first&&!document.body.classList.contains('sheet')&&!typing())showFirst(report);
@@ -748,6 +774,7 @@ async function healthArrived(reply){
   }
   writeHealth(true); // after the read, so that a weight Health has is not written back first
   redraw(changed||first||noWatch(y)!==knew);
+  if(found)askKinds();
 }
 /* what the first read did to the last 7 days, shown once as a sheet and kept on Settings, Apple Health */
 const firstSays=f=>{const n=f.week.filter(x=>x.before!==x.after).length;return n?`Apple Health changed the burn from your watch on ${n} of the last 7 days.`:'The burn from your watch for the last 7 days is the same as before.'};
@@ -843,7 +870,7 @@ function scoresHTML(){
     d.breathing!=null&&`Breathing ${n1(d.breathing)} a minute`,d.wrist!=null&&`Wrist ${n1(d.wrist)} °C`];
   const bed=d=>d.asleep==null?[]:[d.needed!=null?`Asleep ${hm(d.asleep)} of ${hm(d.needed)} needed`:`Asleep ${hm(d.asleep)}`,
     d.bed!=null&&`In bed ${at(d.bed,d.zone)} to ${at(d.wake,d.zone)}`,d.onTime!=null&&`On time ${r0(d.onTime)}%`];
-  const did=d=>(d.workouts||[]).map(w=>`${esc(w.name)}${w.load==null?', no Load':`, Load ${n1(w.load)}`}${w.effort!=null?`, effort ${r0(w.effort)}`:''}${w.sets?`, ${plural(w.sets,'hard set')}`:''}`);
+  const did=d=>(d.workouts||[]).map(w=>`${esc(kindOf(w))}${w.load==null?', no Load':`, Load ${n1(w.load)}`}${w.effort!=null?`, effort ${r0(w.effort)}`:''}${w.sets?`, ${plural(w.sets,'hard set')}`:''}`);
   const line=parts=>{const t=parts.filter(Boolean).join(' · ');return t?`<p>${t}</p>`:''};
   const day=(name,d,ready)=>{const more=line(bed(d))+line(body(d))+line(did(d));
     return `<tbody><tr><th scope="row">${name}</th><td>${pct(d.sleep)}</td><td>${ready}</td><td>${load(d.load)}</td></tr>${more?`<tr class="more"><td colspan="4">${more}</td></tr>`:''}</tbody>`};
