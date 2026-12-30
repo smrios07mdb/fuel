@@ -41,6 +41,9 @@ public enum BodyWorkout {
         /// Minutes of lifting that add to its Load, and the points each adds.
         public var lifting: Int?
         public var liftingPoints: Double?
+        /// True when one of the earlier workouts it is set against is of another kind, so the page does not call them
+        /// all by this one's.
+        public var mixed: Bool?
         /// The mean Load of earlier workouts of its name in the last `usualDays`, once there are `usualNeeded`.
         public var usual: Double?
         public var usualCount, usualNeeded, usualDays: Int?
@@ -130,7 +133,7 @@ public enum BodyWorkout {
         reply.lifting = lifts ? scored.count(where: found.lifting.contains) : 0
         reply.liftingPoints = settings.load.pointsPerLiftingMinute
 
-        /// What the page calls a workout, as `workoutName` in `page/today.js` does.
+        /// The name workouts are compared by: a program day's, else the one in Health, whatever the kind.
         func called(_ one: BodyScores.Workout, on k: String) -> String {
             if one.fuel == true || one.sets != nil, let program = log.dayName(on: k, from: one.start, to: one.end) {
                 return program
@@ -139,14 +142,14 @@ public enum BodyWorkout {
         }
         let title = called(workout, on: k)
         // Newest first. Two records of one workout count once, and one under way beside this one not at all.
-        var earlier: [(k: String, start: Double, load: Double)] = []
+        var earlier: [(k: String, start: Double, load: Double, kind: String?)] = []
         let before = worked.rows.flatMap { row in row.workouts.map { (k: row.k, workout: $0) } }
             .sorted { ($0.workout.start ?? 0, $0.workout.name) > ($1.workout.start ?? 0, $1.workout.name) }
         for (day, one) in before {
             guard let from = one.start, let to = one.end, from < start, to <= earlier.last?.start ?? start,
                 let load = one.load, called(one, on: day) == title
             else { continue }
-            earlier.append((day, from, load))
+            earlier.append((day, from, load, one.kind))
         }
         let since = HealthDays.key(BodyDays.add(-settings.usual.days, to: day, calendar), calendar)
         let usual = earlier.filter { $0.k >= since }.map(\.load)
@@ -154,6 +157,8 @@ public enum BodyWorkout {
         (reply.usualCount, reply.usualNeeded, reply.usualDays) = (usual.count, page.usualLeast, settings.usual.days)
         reply.last = earlier.prefix(page.lastCount).map { Earlier(k: $0.k, load: $0.load) }
         reply.lastDays = page.lastDays
+        let shown = earlier.prefix(page.lastCount) + earlier.filter { $0.k >= since }
+        reply.mixed = shown.contains { $0.kind != workout.kind } ? true : nil
         return reply
     }
 }

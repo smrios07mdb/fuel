@@ -94,7 +94,7 @@ test('a workout from another app shows its kcal', async ({ context }) => {
   const day = bodyDay(TODAY, { workouts: [{ name: 'Running', load: 9.2, start: WALK.start, end: WALK.end }] });
   const phone = await openToday(context, { day, ticked: false }), { page } = phone;
   await page.evaluate(() => { S.workouts[today()] = [{ name: 'Running', min: 35, kcal: 310 }]; });
-  await open(phone, 'Running', 'Running', {
+  await open(phone, 'Run', 'Running', {
     beats: Array.from({ length: 35 }, (_, i) => 118 + (i * 7) % 34), easy: 0, steady: 15, hard: 20, mean: 135, top: 151,
     steadyPoints: 12, hardPoints: 47, usual: 9.9, last: [{ k: '2030-01-12', load: 10.4 }, { k: '2030-01-08', load: 9.1 }],
   }, day);

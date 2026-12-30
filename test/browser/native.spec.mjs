@@ -423,7 +423,7 @@ test('Connect Apple Health brings weight and yesterday’s burn in without pasti
   await progressScreen(page, 'food');
   const energy = page.locator('#energy');
   await expect(energy).toContainText('Their energy is already in the day’s burn. It is never added again.');
-  await expect(energy.locator('.row')).toHaveText('RunningJan 14 · 32 min310kcal');
+  await expect(energy.locator('.row')).toHaveText('RunJan 14 · 32 min310kcal');
   await expect(energy).toContainText('2,502 kcal · 1 day');
   await fits(page, 'progress-energy');
 
@@ -525,7 +525,7 @@ test('Settings, Apple Health shows 30 days of Sleep, Ready and Load with their r
   await expect(more).toHaveText([
     'Asleep 7:00 of 7:45 needed · In bed 12:05 AM to 8:05 AM · On time 75%',
     'Heart rate variability 50 ms from 5 readings · 9 variability readings by day · Resting 55 bpm, Apple’s value for the day · Breathing 14.0 a minute · Wrist 34.5 °C',
-    'Strength training, Load 11.2, effort 7, 18 hard sets · Walking, Load 1.0',
+    'Weights, Load 11.2, effort 7, 18 hard sets · Walk, Load 1.0',
   ]);
   await expect(scores).toContainText('Heart rate variability has too few readings: 2 · 0 variability readings by day');
   await expect(scores.getByRole('rowheader')).toHaveCount(11);

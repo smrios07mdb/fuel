@@ -527,6 +527,54 @@ private func withWorkouts(_ made: Made, _ workouts: [BodyDays.Trained]) -> Made 
         #expect(late?.line?.words.contains("saved") == false)
     }
 
+    /// He lifts from 9 to 11:12 PM with a 10 PM bedtime, and the looks during it say what the hours up take. At the save
+    /// those points are not counted again as the workout's.
+    @Test func aWorkoutPastTheBedtimeLeavesOutWhatTheHoursUpTook() {
+        let made = withWorkouts(
+            Made(sleep: 84, events: [(23.2, 280, 10.5)]), [trained(21, 23.2, "Strength training")])
+        var kept: LiveWhy?
+        for hour in [20.5, 22, 22.5, 23, 23 + 10.0 / 60] {
+            kept = LiveWhy.next(kept, made.live(hour)!, settings.live, now: at(hour))
+        }
+        #expect(kept?.line?.words == "Up 1 hour past your usual. 4 off")
+        let saved = LiveWhy.next(kept, made.live(23.2)!, settings.live, now: at(23.2))
+        var noLate = made.body
+        noLate.live?.hoursAwake = nil
+        noLate.live?.bedtime = nil
+        let spent = made.live(21)!.shown - made.live(23.2, body: noLate)!.shown
+        let whole = made.live(21)!.shown - made.live(23.2)!.shown
+        #expect(spent >= 1 && whole >= spent + 4)
+        #expect(saved.line?.words == "Lifting saved. \(Int(spent)) spent")
+        // Looks kept before the two were: the line has the whole fall, as it did then.
+        let bare = kept!.looks.map { LiveWhy.Look(at: $0.at, shown: $0.shown) }
+        kept?.looks = bare
+        let old = LiveWhy.next(kept, made.live(23.2)!, settings.live, now: at(23.2))
+        #expect(old.line?.words == "Lifting saved. \(Int(whole)) spent")
+    }
+
+    /// His heart ran far over in the hours before he lifted, and counts as that from a look during the workout. What it
+    /// takes is not the workout's.
+    @Test(arguments: [false, true])
+    func aWorkoutLeavesOutWhatTheHeartRateTook(newInputs: Bool) {
+        var rules = settings
+        rules.live.inputs.new = newInputs
+        var made = withWorkouts(
+            Made(sleep: 84, events: [(18, 280, 10.5)]), [trained(17.25, 18, "Strength training")])
+        let calm = made
+        made.over = [15: 5, 16: 5]
+        var kept: LiveWhy?
+        for hour in [16.5, 17.5] {
+            kept = LiveWhy.next(kept, made.live(hour, rules: rules)!, rules.live, now: at(hour))
+        }
+        #expect(made.live(16.5, rules: rules)!.seen.heartHours == nil)
+        #expect(kept?.line?.words == "Heart rate far over your usual for 2 hours")
+        let saved = LiveWhy.next(kept, made.live(18, rules: rules)!, rules.live, now: at(18))
+        let before = calm.live(16.5, rules: rules)!.shown
+        let spent = before - calm.live(18, rules: rules)!.shown
+        #expect(spent >= 1 && before - made.live(18, rules: rules)!.shown > spent)
+        #expect(saved.line?.words == "Lifting saved. \(Int(spent)) spent")
+    }
+
     /// A clock set back leaves the looks in order, and the day keeps no more of them than it may.
     @Test func theLooksOfADayStayInOrderAndFew() {
         let made = withWorkouts(lifting, [trained(17, 18, "Strength training")])

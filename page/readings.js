@@ -284,11 +284,13 @@ const during=(k,w,x)=>{const day=parseD(k),at=h=>new Date(day.getFullYear(),day.
   return !!w.start&&w.start<(x.ends??at(x.to))&&w.end>(x.begins??at(x.from))};
 /* a stretch of hours far from their usual. The app cannot name a program day, so this page puts its name in */
 function hoursRow(id,k,b,x){
-  const inside=b.workouts.filter(w=>during(k,w,x)),mine=[...new Set(inside.filter(ours).map(w=>trainedName(k,w)))],first=inside.find(ours)||inside[0];
-  let detail=x.detail;
+  const list=b.workouts.filter(w=>!w.again),inside=list.filter(w=>during(k,w,x)),mine=[...new Set(inside.filter(ours).map(w=>trainedName(k,w)))],first=inside.find(ours)||inside[0];
+  let detail=x.detail; // the app names another app's workout by its kind, or as Health was read
+  // once for each kind: "your American football session" holds the kind again
+  const theirs=new Map(list.filter(w=>!ours(w)).map(w=>[w.kind||w.name,w]));
+  for(const[kind,w]of theirs)detail=detail.replace(kind,(m,at)=>at?inWords(k,w):startWords(k,w));
   if(mine.length===1&&mine[0])detail=detail.replace('Your mTOR workout',()=>mine[0]);
-  detail=detail.replace(/^Walking\b/,'Your walk').replace(/\bWalking\b/,'your walk');
-  const icon=first?bicon(workoutIcon(first),ours(first)?'limeg':'pinkt'):bicon(id);
+  const icon=first?workoutBadge(workoutIcon(first)):bicon(id);
   // fewer steps than usual are worth a look: the chip says how many, so the row says what there were
   if(x.tone==='look')return movedRow(icon,x.name,`${commas(x.value)} ${x.value===1?'step':'steps'}. ${detail}`,movedChip('look',commas(Math.abs(x.change))+' fewer',false));
   return movedRow(icon,x.name,detail,`<span class="val"><b>${commas(x.value)}</b> <span class="u">${id==='burn'?'kcal':'steps'}</span></span>`);
@@ -298,7 +300,7 @@ function hoursRow(id,k,b,x){
 function workoutBurn(k,b,rows){
   return b.workouts.filter(w=>!ours(w)&&rows.some(x=>during(k,w,x))).map(w=>({w,kcal:workoutKcal(k,b,w)})).filter(x=>x.kcal)
     .sort((x,y)=>y.kcal-x.kcal).slice(0,Math.max(0,3-rows.length))
-    .map(({w,kcal})=>movedRow(bicon(workoutIcon(w)),`${workoutName(k,w)}, ${span(w.start,w.end,w.zone)}`,'Its own kcal from moving, as Apple Health has it.',
+    .map(({w,kcal})=>movedRow(workoutBadge(workoutIcon(w)),`${workoutName(k,w)}, ${span(w.start,w.end,w.zone)}`,'Its own kcal from moving, as Apple Health has it.',
       `<span class="val"><b>${commas(kcal)}</b> <span class="u">kcal</span></span>`)).join('');
 }
 /* what you can do. b: the day on Today, whose ATP and Load aim the advice keeps to, so that the two agree */
@@ -391,8 +393,9 @@ function loadArrived(reply){
 }
 const aimRange=b=>b.loadFrom>0?`${b.loadFrom} to ${b.loadTo}`:`under ${b.loadTo}`;
 const sessionName=(k,w)=>workoutName(k,w); // a session of the app's answer: a workout's name, times and sets
-/* inside a sentence: the program day's own name, "your walk", or the workout in small letters */
-const inWords=(k,w)=>ours(w)&&trainedName(k,w)||(w.name==='Walking'?'your walk':w.name.toLowerCase());
+/* inside a sentence: the program day's own name, or "your walk", "your jump rope session". To begin one: startWords */
+const inWords=(k,w)=>ours(w)&&trainedName(k,w)||'your '+kindSaid(kindOf(w));
+const startWords=(k,w)=>ours(w)&&trainedName(k,w)||cap('your '+kindSaid(kindOf(w)));
 /* the heart and the aim */
 function loadHero(b,data,now){
   const load=b.load==null?null:+one(b.load),aim=b.loadTo==null?null:[b.loadFrom||0,b.loadTo];
@@ -470,7 +473,7 @@ function loadDayChart(b,data,now){
 function madeCard(k,b,data,now){
   const kicker=`What made ${one(b.load)}`,list=data.sessions,rest=data.rest;
   if(!list)return rcard(kicker,`Nothing was hard enough to count${now?' yet':''}.`);
-  const top=list[0],named=w=>esc(sessionName(k,w)),who=w=>ours(w)&&trainedName(k,w)||w.name!=='Walking'?named(w):'Your walk';
+  const top=list[0],named=w=>esc(sessionName(k,w)),who=w=>esc(startWords(k,w));
   // a lift with no length to trust: what it did is in the rest of the day
   const loose=list.find(w=>w.minutes==null),untimed=loose?`${who(loose)} has no clear length, so its work is in the rest of the day.`:'';
   const title=!top?'All of it came from outside workouts.'
@@ -683,8 +686,8 @@ function workoutDo(k,x,d,{mine,noun,sets}){
   return card('Nothing to change.',noun==='walk'&&d.covered===d.minutes&&!d.hard?'A walk with no hard minutes fits every day, also on Rest.':'');
 }
 /* the top of the page: the Load, when it was and how it compares */
-function workoutTop(icon,ground,load,lines){
-  return `<div class="card bcard rnow"><div class="pnum">${bicon(icon,ground)}<p><b>${load==null?NONE:one(load)}</b> <span class="u">Load</span></p></div>${
+function workoutTop(icon,load,lines){
+  return `<div class="card bcard rnow"><div class="pnum">${workoutBadge(icon)}<p><b>${load==null?NONE:one(load)}</b> <span class="u">Load</span></p></div>${
     lines.filter(Boolean).map(t=>`<p>${t}</p>`).join('')}</div>`;
 }
 /* how its Load compares with the usual of its name */
@@ -708,25 +711,27 @@ function vWorkout(k){
   const felt=at=>at?feltShowHTML(at,'card bcard'):'';
   if(!x&&w==='done'){
     const t=todayWorkout(k);
-    return head(name)+pageCols(workoutTop('lift','limeg',null,t?unread(t.ticked):['This workout has no ticked sets any more.'])+felt(t&&t.ticked?dayWorkout(k):null)
+    return head(name)+pageCols(workoutTop('weights',null,t?unread(t.ticked):['This workout has no ticked sets any more.'])+felt(t&&t.ticked?dayWorkout(k):null)
       +(t?lifted(pageRow('Open the sets in Train',t.open)):''));
   }
   if(!x)return head(name)+pageCols(newsLine(b.updating?rereadLine(b):'This workout is no longer in Apple Health.'));
   const mine=ours(x),title=workoutName(k,x),program=mine?trainedDay(k,x):null;
-  const icon=workoutIcon(x),ground=mine?'limeg':'pinkt';
-  // a program day's name is Sergio's own, and keeps its capitals
-  const said=program?title:title.toLowerCase(),noun=/walk/i.test(x.name)?'walk':'workout',sets=trainRow(program);
+  const icon=workoutIcon(x);
+  const noun=/walk/i.test(x.name)?'walk':'workout',sets=trainRow(program);
   if(!workoutAsked(w)){ // sets with no workout around them: no time, so no Load
-    return head(title)+pageCols(workoutTop(icon,ground,null,[plural(x.sets||0,'set'),'No workout was recorded around them, so there is no time and no Load.'])+felt(program)
+    return head(title)+pageCols(workoutTop(icon,null,[plural(x.sets||0,'set'),'No workout was recorded around them, so there is no time and no Load.'])+felt(program)
       +(sets?lifted(pageRow('Open the sets in Train',sets)):''));
   }
   const d=bodyWorkouts[k+'|'+w],whole=d&&d.ok&&!d.updating,kcal=mine?null:workoutKcal(k,b,x);
+  // a program day's name is Sergio's own, and keeps its capitals. When the earlier ones it is set against are not all
+  // of its kind, the sentences call them by what they share
+  const said=program?title:kindSaid(kindOf(d&&d.mixed?{name:x.name}:x));
   // known only from its ticks, with a Load from lifting time alone, until Apple Health is read after its end
   if(x.name===TICKED&&!b.updating&&lastRead(bodyRead())<x.end&&(!d||whole&&!d.covered))
-    return head(title)+pageCols(workoutTop(icon,ground,null,unread(x.sets||0))+felt(program)+(sets?lifted(pageRow('Open the sets in Train',sets)):''));
+    return head(title)+pageCols(workoutTop(icon,null,unread(x.sets||0))+felt(program)+(sets?lifted(pageRow('Open the sets in Train',sets)):''));
   const when=[span(x.start,x.end,x.zone),mine&&x.sets&&plural(x.sets,'set'),plural(Math.round((x.end-x.start)/6e4),'minute'),kcal&&fmt(kcal)+' kcal'].filter(Boolean).join(', ');
   const load=x.load??null;
-  const top=workoutTop(icon,ground,load,[when,load==null?againstUsual(null,null,said,noun):whole?againstUsual(d,load,said,noun):''])+felt(program);
+  const top=workoutTop(icon,load,[when,load==null?againstUsual(null,null,said,noun):whole?againstUsual(d,load,said,noun):''])+felt(program);
   if(!d)return head(title)+pageCols(top+newsLine(rereadLine(bodyRead())||'Reading this workout…'));
   if(d.updating)return head(title)+pageCols(top+newsLine(rereadLine(b)||'Updating your readings after the update. Keep mTOR open.'));
   if(!d.ok)return head(title)+pageCols(top+newsLine('This workout could not be worked out. Unlock the phone, then tap Try again.','workoutAsk'));

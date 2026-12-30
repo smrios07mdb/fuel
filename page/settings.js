@@ -155,7 +155,7 @@ function okData(j){
     &&opt(j.usedCorrection,c=>isObj(c)&&isDay(c.day)&&(c.factor===null||isNum(c.factor)))
     &&opt(j.weightTyped,o=>dated(o,x=>x===true))
     &&opt(j.body,o=>dated(o,b=>isObj(b)&&opt(b.fat,isNum)&&opt(b.lean,isNum)))
-    &&opt(j.workouts,o=>dated(o,a=>list(a,w=>isObj(w)&&isStr(w.name)&&isNum(w.min)&&opt(w.kcal,isNum))))&&opt(j.healthRead,h=>isObj(h)&&isNum(h.at)&&opt(h.first,f=>isObj(f)&&isNum(f.kept)&&list(f.week,r=>isObj(r)&&isDay(r.k)&&isNum(r.before)&&isNum(r.after))))
+    &&opt(j.workouts,o=>dated(o,a=>list(a,w=>isObj(w)&&isStr(w.name)&&opt(w.kind,isStr)&&isNum(w.min)&&opt(w.kcal,isNum))))&&opt(j.healthRead,h=>isObj(h)&&isNum(h.at)&&opt(h.first,f=>isObj(f)&&isNum(f.kept)&&list(f.week,r=>isObj(r)&&isDay(r.k)&&isNum(r.before)&&isNum(r.after))))
     &&opt(j.training,okTraining)
     &&opt(j.synced,o=>keyed(o,isNum,isId))&&opt(j.weighed,o=>dated(o,w=>isObj(w)&&isNum(w.at)&&opt(w.was,isNum)&&opt(w.from,isId)))
     &&opt(j.dropBefore,isNum)&&opt(j.erasedAt,isNum)&&opt(j.inHealth,a=>list(a,w=>isObj(w)&&isNum(w.start)&&isNum(w.end)))

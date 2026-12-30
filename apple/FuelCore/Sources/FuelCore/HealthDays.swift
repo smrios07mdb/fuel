@@ -17,12 +17,14 @@ public enum HealthDays {
     public struct Workout: Sendable {
         public var start: Date
         public var name: String
+        public var kind: String?
         public var seconds: Double
         public var kcal: Double?
         public var source: String
 
-        public init(start: Date, name: String, seconds: Double, kcal: Double?, source: String) {
-            (self.start, self.name, self.seconds, self.kcal, self.source) = (start, name, seconds, kcal, source)
+        public init(start: Date, name: String, kind: String? = nil, seconds: Double, kcal: Double?, source: String) {
+            (self.start, self.name, self.kind) = (start, name, kind)
+            (self.seconds, self.kcal, self.source) = (seconds, kcal, source)
         }
     }
 
@@ -57,11 +59,13 @@ public enum HealthDays {
     public struct Done: Codable, Equatable, Sendable {
         public var day: String
         public var name: String
+        /// Set when `name` says only "Workout" (`WorkoutKind`).
+        public var kind: String?
         public var min: Double
         public var kcal: Double?
 
-        public init(day: String, name: String, min: Double, kcal: Double? = nil) {
-            (self.day, self.name, self.min, self.kcal) = (day, name, min, kcal)
+        public init(day: String, name: String, kind: String? = nil, min: Double, kcal: Double? = nil) {
+            (self.day, self.name, self.kind, self.min, self.kcal) = (day, name, kind, min, kcal)
         }
     }
 
@@ -148,7 +152,7 @@ public enum HealthDays {
             ok: true,
             days: days.values.sorted { $0.k < $1.k },
             workouts: workouts.map {
-                Done(day: zones.key($0.start), name: $0.name, min: $0.seconds / 60, kcal: $0.kcal)
+                Done(day: zones.key($0.start), name: $0.name, kind: $0.kind, min: $0.seconds / 60, kcal: $0.kcal)
             })
     }
 }

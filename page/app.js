@@ -442,6 +442,7 @@ if(window.fuelCloud)try{cloud={uploaded:window.fuelCloud.last()}}catch(e){cloud=
 load();knowHealth();const updateKept=keepBeforeUpdate(textBefore);rest=restLoad();render();
 window.fuelArrived=()=>{addWaiting();if(onHealthPage())showAdded()}; // the app calls it while the page is open. Apple's scores show there
 window.fuelHealthRead=healthArrived; // and this when a Health read is done
+window.fuelHealthKinds=kindsArrived; // and the kinds of workouts saved before one had its kind
 window.fuelAppleShared=appleShared; // and this when the file with Apple's scores is shared
 window.fuelScores=scoresArrived; // the scores it was asked for
 window.fuelScoresChanged=askOpenScores; // new body readings are on the phone

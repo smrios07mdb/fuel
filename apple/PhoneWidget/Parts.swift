@@ -54,8 +54,11 @@ struct Membrane: View {
 struct Organelles: View {
     @Environment(\.oneColour) private var oneColour
     @Environment(\.card) private var card
-    /// False where words stand in its place: under Load on the large widget.
-    var mitochondrion = true
+    /// On the large widget the mitochondrion is under ATP, where nothing is written: at the right it would lie under
+    /// the aim.
+    var large = false
+    /// Words stand at the foot on the left, "Open mTOR" on the large widget: the two vesicles there are left out.
+    var foot = false
 
     var body: some View {
         if !oneColour {
@@ -82,12 +85,18 @@ struct Organelles: View {
                     context.stroke(Path(svg: folds), with: edge, style: StrokeStyle(lineWidth: 3, lineCap: .round))
                 }
                 if w > 200 {
-                    if self.mitochondrion {
+                    if large {
+                        // Right of the middle, clear of "Open mTOR" at the foot with no score.
+                        mitochondrion(
+                            w / 2 + 14, h - 36, CGSize(width: 22, height: 10), "M-13 0c3-7 4 7 7 0s4 7 7 0 4 7 7 0")
+                    } else {
                         mitochondrion(
                             w - 44, h - 30, CGSize(width: 26, height: 12), "M-16 0c3-8 5 8 8 0s5 8 8 0 5 8 8 0 5 8 8 0")
                     }
-                    vesicle(34, h - 26, 9)
-                    vesicle(52, h - 14, 4.5)
+                    if !foot {
+                        vesicle(34, h - 26, 9)
+                        vesicle(52, h - 14, 4.5)
+                    }
                     vesicle(w - 30, 24, 6)
                     vesicle(w - 46, 34, 3)
                     context.stroke(

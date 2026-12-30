@@ -196,6 +196,8 @@ button.ccol:active{transform:translate(3px,3px)}
 .vtint{background:var(--violet-tint)}
 .limeg{background:var(--lime)}
 .whiteg{background:var(--white)}
+/* the ground of a workout's drawing: one for each family of kinds (docs/look.md, "Workout drawings") */
+.wk-sun{background:var(--sun)}.wk-lilac{background:var(--lilac)}.wk-aqua{background:var(--aqua)}.wk-pink{background:var(--pink)}.wk-white{background:var(--white)}
 .numedit{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:2px solid var(--violet-tint)}
 .note+.numedit{border-top:0}
 .numedit .nm{flex:1;min-width:0;font-weight:700}
