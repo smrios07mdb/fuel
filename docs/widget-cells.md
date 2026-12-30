@@ -4,6 +4,10 @@ Sergio, Dec 30, 2026, on a picture of the medium Body widget: "i want all 3 cell
 
 **He picked layout A, three in a row, on Dec 30, 2026**, from the pictures below, over layout B. Nothing here is built yet. The last section is the change to build.
 
+**This file settles the layout only.** Sergio said on Dec 30, 2026, at 14:09 UTC (9:09 AM in Bogota), that the Candy finish and the pink Load are out. The cells go back to the lime Tor, the blue Sleep, orange and red. Load's new colour is drawn in a task of its own. So every colour and the finish come from `docs/three-cells.md`, as it is after that task.
+
+**The pictures still show the earlier colours**: the Candy finish, a pink Load and a soft light ground. Read them for where things stand and how large they are, not for colour. They are not drawn again here.
+
 Every number in the pictures is made up.
 
 ![Today's widget beside the two layouts](widget-cells/0-today-and-the-two.png)
@@ -27,7 +31,7 @@ Two layouts, each on a good day, a morning with little Load, a hard day and with
 
 **Why A was recommended.** Its Sleep and Load cells are a quarter larger, so their numbers read at arm's length. It has the order of Today, the large widget and the watch: Sleep, Tor, Load. In B, Load's number is 20 on the smallest iPhone, under the floor of 22 for a reading. What B did better: the hours slept in large type, and a wider bar for Load.
 
-Both are taken from the settled cells of `docs/three-cells.md`, which is on the branch of pull request 286: the shapes, set 3's colours, the Candy finish and Tor's arms.
+Both were drawn with the cells of `docs/three-cells.md` as it was on the branch of pull request 286.
 
 ## Layout A, as picked
 
@@ -44,26 +48,20 @@ Load says it three times, so that it is clear without reading the numbers:
 
 | Load | The cell | The bar under it | The words |
 | --- | --- | --- | --- |
-| Under its aim | pale pink, filled with pink from the foot, eyes open, small plates | the mark stands left of the pink part | the aim |
-| Inside | orchid pink, happy eyes, large plates | the mark stands in the pink part | the aim |
-| Over | red, eyes shut tight, a sweat drop, one more plate a side, a bent bar | the mark stands right of the pink part | the aim |
-| No aim yet | lilac, collars only | no bar | none |
+| Under its aim | filled from the foot, eyes open, small plates | the mark stands left of the aim | the aim |
+| Inside | full, happy eyes, large plates | the mark stands in the aim | the aim |
+| Over | eyes shut tight, a sweat drop, one more plate a side, a bent bar | the mark stands right of the aim | the aim |
+| No aim yet | collars only | no bar | none |
 
-The bar is the whole scale of 0 to 21. The pink part is today's aim. The mark has a white middle and stands at the Load so far.
+The bar is the whole scale of 0 to 21, with today's aim marked on it. The mark has a white middle and stands at the Load so far. The colour of each state is in `docs/three-cells.md`.
 
-### The ground
+### The ground, the colours and the finish
 
-The widget moves from violet to the card Sergio picked with set 3. On violet, the blue Sleep cell is lost.
+None is set here. `docs/three-cells.md` has them, as it is after the task that draws Load's new colour. What the layout needs from it:
 
-| Home Screen | Ground | Edge | Dotted line | Words | Cell line |
-| --- | --- | --- | --- | --- | --- |
-| Light | soft light `#F3EEFF` | ink `#14102B`, 2 | violet `#5B2EFF` at 38% | ink | ink |
-| Dark | ink `#14102B` | `#4B4180`, 2 | `#F1ECFF` at 30% | white | `#F1ECFF` |
-| Tinted, clear | the one iOS gives | none | none | white | none |
-
-- **Bars.** Light: an ink outline, 2, on white. Dark: an outline in `#F1ECFF`, with nothing behind. The fill under Sleep is the bar colour of Sleep's row: blue, orange or red. Load's aim is the bar colour of Load's row, `#F87FE4`. The mark is white with an ink line. `docs/three-cells.md` has the rows.
-- **Dark, with no score.** The three are the dim body `#1B1638` with a dashed line `#8C84B8`, as on Black on the watch.
-- **Tinted and clear.** iOS draws the widget in one colour. The one-colour rules of `docs/three-cells.md` hold: no Candy, bodies at 36%, what is not filled of Load at 16%, white eyes, numbers, lines and barbell. The bodies and the fills of the two bars are marked as the accent, so a tinted Home Screen gives them its colour. All else is white. Load's aim on its bar is the accent at 70%.
+- **A ground on which all three cells read**, on a light and on a dark Home Screen. A blue Sleep is lost on the widgets' violet `#5B2EFF`: the pictures show it on a light ground for that reason. That task, or the build, picks the ground with the new colours beside it.
+- **A bar under Sleep** in the colour of the Sleep cell, and **Load's aim on its bar** in the colour of the Load cell, as `docs/three-cells.md` rules for the large widget.
+- **Tinted and clear Home Screens.** iOS draws the widget in one colour. The one-colour rules of `docs/three-cells.md` hold. The bodies and the fills of the two bars are marked as the accent, so a tinted Home Screen gives them its colour. All else is white.
 - **Tor has his arms in one colour too**, as a white line with open fists. `docs/three-cells.md` leaves them off in one colour only because the Lock Screen circle is 60 wide. Here there is room.
 
 ### Sizes
@@ -94,31 +92,31 @@ These are 139 high at 170 and 128 at 148. They stand in the middle of the widget
 
 ### No data, and an old score
 
-- **No score of today:** the three are white with a dashed line and two dashes. No arms, no bars, no words under them. "Open mTOR" stands under Tor, 14 bold, where the words would be.
+- **No score of today:** the three have a dashed line and two dashes. No arms, no bars, no words under them. "Open mTOR" stands under Tor, 14 bold, where the words would be.
 - **An old score:** the three are dim and keep their numbers, with a solid line and shut eyes. No arms and no bars. "Open mTOR" under Tor.
 - **Sleep or Load alone missing:** that cell is dashed with two dashes, with no bar and no words. The other two stay.
-- **No aim yet:** Load is lilac, with no bar and no words under it.
+- **No aim yet:** Load has collars only, with no bar and no words under it.
 
 ### What stays
 
 - What VoiceOver says, and that a tap opens Today.
 - The medium widget "Body and food": Tor on violet, with kcal and protein left. It has no Sleep or Load.
 - The large and small widgets and the Lock Screen.
-- The scores, the aim rule and the colours of `docs/three-cells.md`.
+- The scores and the aim rule.
 
 ## The change for task fuel-7b130e0c
 
-One pull request. It needs build task 2 of `docs/three-cells.md` first: Sleep, Load and Tor in the Candy finish in FuelCore, with every colour of its table.
+One pull request. It builds the layout. It needs two things first: Load's new colour settled in `docs/three-cells.md`, and the build task there that puts the Sleep and Load cells in FuelCore. Every colour and the finish come from that file, never from the pictures here.
 
-1. **Rules first.** In `docs/widgets.md`: the Body widget holds three cells in layout A, on the soft light card, with the sizes above. Take out "The medium and small widgets draw no Sleep or Load cell" for this widget, and the widths 124 and 106 for it. "Body and food" keeps its lines. In `docs/three-cells.md`: the medium Body widget draws the Sleep and Load cells, and Tor has his arms there in one colour too.
+1. **Rules first.** In `docs/widgets.md`: the Body widget holds three cells in layout A, with the sizes above. Take out "The medium and small widgets draw no Sleep or Load cell" for this widget, and the widths 124 and 106 for it. "Body and food" keeps its lines. In `docs/three-cells.md`: the medium Body widget draws the Sleep and Load cells, and Tor has his arms there in one colour too.
 2. **A view of its own.** In `apple/PhoneWidget/Views.swift`, the Body widget gets its own view for layout A. `MediumView` stays for "Body and food" and loses its Sleep and Load sides. In `PhoneWidgets.swift`, `BodyWidget` uses the new view.
-3. **The cells.** Sleep and Load are the FuelCore drawings of build task 2, at half the widget's height. Tor is 0.68 of the height, with his arms. Placed by "Sizes" above, with no organelles and no nucleus.
-4. **Under the cells.** The same words as the large widget: the hours slept of the hours needed, and the aim. The same bars, as wide as the cell: `ScoreBar` and `ReadingBar` in `Parts.swift`, with Sleep's fill in the cell's colour and Load's aim in pink.
-5. **The ground.** Soft light with an ink edge and ink words on a light Home Screen. Ink `#14102B` with the edge `#4B4180`, white words and the light cell line on a dark one. The dotted line as in "The ground". It follows light and dark, as the paper widgets do.
+3. **The cells.** Sleep and Load are the FuelCore drawings, at half the widget's height. Tor is 0.68 of the height, with his arms. Placed by "Sizes" above, with no organelles and no nucleus.
+4. **Under the cells.** The same words as the large widget: the hours slept of the hours needed, and the aim. The same bars, as wide as the cell: `ScoreBar` and `ReadingBar` in `Parts.swift`, with Sleep's fill in the colour of the Sleep cell and Load's aim in the colour of the Load cell.
+5. **The ground.** As `docs/three-cells.md` sets it for this widget. All three cells must read on it, on a light and on a dark Home Screen. If that file names none, ask Sergio before building.
 6. **One colour.** For a tinted or clear Home Screen: no ground and no dotted line, the one-colour drawings, and the bodies and the two bar fills marked as the accent.
 7. **Every state:** a good day, under and over the aim, an aim that starts at 0, no aim, an old score, no score, and Sleep or Load alone missing.
 8. **Tests.** The test in `test/today.test.mjs` that holds Tor's widths in `docs/widgets.md` to the smallest iPhone takes the new widths, 116 and 101, and checks Sleep and Load at 85 and 74. A FuelCore or widget test holds: the three fit at 321 by 148 with the widest numbers, and nothing is under 14.
-9. **Pictures of the built widget.** `bash docs/widgets/source/render.sh` draws `docs/widgets/built/medium.png` again, with light, dark and one colour. Put them beside `widget-cells/1-layout-a.png` in the pull request.
+9. **Pictures of the built widget.** `bash docs/widgets/source/render.sh` draws `docs/widgets/built/medium.png` again, with light, dark and one colour. Compare where things stand with `widget-cells/1-layout-a.png`. The colours there are the earlier ones.
 
 Not tested until then: the widget on a real tinted and a real clear Home Screen. The pictures here draw what iOS is said to do there. The first build on Sergio's iPhone shows it.
 
@@ -131,6 +129,6 @@ python3 -B docs/widget-cells/source/wide.py . OUT_FOLDER
 node docs/widget-cells/source/shot.cjs OUT_FOLDER docs/widget-cells
 ```
 
-`wide.py` takes the cells from `docs/three-cells/source/barbell.py`. That file is on the branch of pull request 286. Until it is on main, give a copy of that branch in place of the first `.`.
+`wide.py` takes the cells from `docs/three-cells/source/barbell.py`, as it was on the branch of pull request 286 at commit 7b8bfb5. Give a copy of that commit in place of the first `.`. With a later `barbell.py` it draws the later colours.
 
 `shot.cjs` stops when two parts of a widget meet, when a part reaches the dotted line, or when words are under 14.
