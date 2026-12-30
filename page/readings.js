@@ -548,8 +548,11 @@ function vLoad(k,from,now){
   if(!b.ok)return head+pageCols(newsLine('This day could not be worked out. Unlock the phone, then tap Try again.','bodyAsk'));
   const has=data&&data.ok;
   const top=loadHero(b,has?data:null,now),drawn=has&&b.load!=null&&data.line&&data.line.length>1;
+  // while tonight counts a usual Load and not today's own, the fold gives the card's minutes and not this Load's
+  const t=now&&b.why!=='nightAhead'&&b.tonight,usually=t&&t.usualLoad&&t.fromLoad>0;
   const how=howRow('Load',`Load is how hard your heart worked ${now?'today':'that day'}, 0 to ${LOAD_TOP}. Hard minutes count far more than easy ones, and lifting adds to it.`,
-    drawn&&!b.updating&&data.sessions&&sharesSaid(k,data.sessions),drawn&&data.sleepMinutes&&`A Load of ${one(b.load)} adds ${plural(data.sleepMinutes,'minute')} to the sleep you need that night.`);
+    drawn&&!b.updating&&data.sessions&&sharesSaid(k,data.sessions),drawn&&(usually?`Until the day ends, tonight’s sleep need counts at least a usual Load: ${plural(t.fromLoad,'minute')}.`
+      :data.sleepMinutes&&`A Load of ${one(b.load)} adds ${plural(data.sleepMinutes,'minute')} to the sleep you need that night.`));
   if(b.updating){ // the last numbers: no advice from them
     const line=newsLine(rereadLine(b))+(b.nothing||!isNum(b.at)?'':rnote(`These are your last scores, from ${atWhen(b.at)}.`));
     return head+pageCols(top+line,has?movedCard(data,now):'',how);
