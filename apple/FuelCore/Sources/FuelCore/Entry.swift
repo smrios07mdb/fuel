@@ -15,8 +15,12 @@ public struct Entry: Codable, Equatable, Sendable, Identifiable {
     static let lookVersion = 2
     /// The same for the kind `warmup`, a warm-up set of an exercise.
     static let warmupVersion = 2
+    /// The same for the kind `felt`, how hard a workout felt and whether he had caffeine before it.
+    static let feltVersion = 2
 
-    public enum Kind: String, Codable, Sendable { case meal, weight, set, unset, skip, undo, workout, apple, look, warmup }
+    public enum Kind: String, Codable, Sendable {
+        case meal, weight, set, unset, skip, undo, workout, apple, look, warmup, felt
+    }
 
     /// One food of a meal, with its own numbers, so it can be added after the phone has deleted the food.
     public struct Item: Codable, Equatable, Sendable {
@@ -33,7 +37,8 @@ public struct Entry: Codable, Equatable, Sendable, Identifiable {
         }
     }
 
-    /// Names a set (all fields but `warmup`), a warm-up set (`warmup` in place of `set`), an exercise's slot (no `set`, no `exercise`) or a workout (no `slot` either).
+    /// Names a set (all fields but `warmup`), a warm-up set (`warmup` in place of `set`), an exercise's slot (no `set`, no `exercise`)
+    /// or a workout (no `slot` either), which `workout` and `felt` name.
     /// `day` is the program's day, counted from 0, not a date.
     public struct Key: Codable, Equatable, Hashable, Sendable {
         public var block: String
@@ -75,6 +80,11 @@ public struct Entry: Codable, Equatable, Sendable, Identifiable {
     public var start: Int64?
     public var end: Int64?
     public var health: Bool?
+    /// Of a workout: the minutes the watch's clock was ahead of UTC at Start.
+    public var offset: Int?
+    /// Of `felt`: how hard the workout was, 1 to 10, and caffeine before it. Nil means not touched, never "no".
+    public var effort: Int?
+    public var caffeine: Bool?
     /// Apple's Readiness, 0 to 10, with its marks, its words and what mTOR's own number was then (`AppleScores`).
     public var score: Int?
     public var marks: AppleMarks?
@@ -92,6 +102,7 @@ public struct Entry: Codable, Equatable, Sendable, Identifiable {
             case .apple: Entry.appleVersion
             case .look: Entry.lookVersion
             case .warmup: Entry.warmupVersion
+            case .felt: Entry.feltVersion
             default: Entry.version
             }
         at = date.milliseconds

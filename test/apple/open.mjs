@@ -10,7 +10,7 @@
 // 4. Checks that everything that was saved is still there.
 // When the app crashes, the crash report is printed. It needs a Mac with Xcode, XcodeGen and Node 24, makes its own
 // simulator and deletes it. KEEP=1 keeps that. Logs are in apple/build/open.
-import { spawn, spawnSync } from 'node:child_process';
+import { execFile, spawn, spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { availableParallelism, homedir, loadavg } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -18,7 +18,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { DAYS, madeUpYear, packFrom } from './made-up-year.mjs';
-import { awaited, crashLines, failures, judged, keep, keptOf, lost, noVerdict, retriedOnce, run as limited, withTool } from './open-parts.mjs';
+import { awaited, crashLines, failures, judged, keep, keptOf, lost, noVerdict, retriedOnce, run as limited, switchedOff, withTool } from './open-parts.mjs';
 
 const PHONE_APP = 'io.github.smrios07mdb.fuel';
 const GROUP = `group.${PHONE_APP}`;
@@ -51,8 +51,9 @@ let device;
 
 const began = Date.now();
 const say = (text) => console.log(`==> ${String(Math.round((Date.now() - began) / 60_000)).padStart(2)} min  ${text}`);
-/** The longest that one command may take, and all of them. GitHub ends the job at 60 minutes and then keeps no log. */
-const MINUTES = 15, ALL = 50;
+/** The longest that one command may take, and all of them. GitHub ends the job at 60 minutes and then keeps no log. On a
+ *  frozen Mac the clean-up after this check took 10 minutes, so it ends well before that. One that passes takes under 30. */
+const MINUTES = 15, ALL = 40;
 /** How long a command may take now, in milliseconds. */
 const time = (minutes) => {
   const left = began + ALL * 60_000 - Date.now();
@@ -134,18 +135,21 @@ async function quiet({ runtimeRoot }) {
   const all = readdirSync(join(runtimeRoot, 'System/Library/LaunchDaemons')).map((f) => basename(f, '.plist'));
   const labels = ['com.apple.PosterBoard', ...all.filter((label) => UNUSED.test(label))];
   simctl('boot', device);
-  await Promise.all(labels.map((label) => new Promise((done) => {
-    spawn('xcrun', ['simctl', 'spawn', device, 'launchctl', 'disable', `system/${label}`], { stdio: 'ignore', timeout: time(4), killSignal: 'SIGKILL' })
-      .on('error', done).on('close', done);
-  })));
+  // On a busy Mac some of these fail or hang. With 6 or more services left on, 90 to 314 threads were often waiting.
+  const disable = (label, round) => new Promise((done) => {
+    execFile('xcrun', ['simctl', 'spawn', device, 'launchctl', 'disable', `system/${label}`], { timeout: time(round === 1 ? 4 : 2), killSignal: 'SIGKILL' },
+      (error) => done(error && (error.killed ? 'took too long' : error.message)));
+  });
   // This one stopped a TestFlight run: the simulator had gone down by then. So the one retry starts it again first.
-  const off = retriedOnce(() => limited('xcrun', ['simctl', 'spawn', device, 'launchctl', 'print-disabled', 'system'], time(4)), (error) => {
+  const read = () => retriedOnce(() => limited('xcrun', ['simctl', 'spawn', device, 'launchctl', 'print-disabled', 'system'], time(4)), (error) => {
     console.log(`::warning::A simulator setup command failed and is retried once, after the simulator is started again. ${error.message.trim().split('\n').join(' ')}`);
     spawnSync('xcrun', ['simctl', 'shutdown', device], { timeout: 60_000, killSignal: 'SIGKILL' });
     simctl('boot', device);
   });
+  const on = await switchedOff(labels, disable, read, (left, why) => say(`${left.length} of ${labels.length} services are still on. ${why.split('\n').join(' ')}`));
   simctl('shutdown', device);
-  say(`Switched off ${labels.filter((label) => off.includes(`"${label}" => disabled`)).length} of ${labels.length} services that mTOR does not use`);
+  say(`Switched off ${labels.length - on.length} of ${labels.length} services that mTOR does not use`);
+  if (on.length) console.log(`::warning::These services stayed on, which can freeze this Mac: ${on.join(', ')}`);
 }
 
 /** The newest system that this Xcode knows: a newer one can be there for another Xcode. */

@@ -27,6 +27,20 @@ export function retriedOnce(command, before) {
   }
 }
 
+/** Switches off all `labels` and gives back those that stayed on. `disable` gets a label and the round, and gives back why
+ *  it failed, if it did. `read` gives what `launchctl print-disabled` prints: only that counts. What is not off there is
+ *  done again, up to `rounds` times, also when it was off before: a simulator that starts again can forget it. */
+export async function switchedOff(labels, disable, read, tell, rounds = 3) {
+  let left = labels;
+  for (let round = 1; round <= rounds && left.length; round++) {
+    const why = (await Promise.all(left.map((label) => disable(label, round)))).find(Boolean);
+    const off = read();
+    left = labels.filter((label) => !off.includes(`"${label}" => disabled`));
+    if (left.length) tell(left, why ?? 'No command failed.');
+  }
+  return left;
+}
+
 /** Whether Xcode's log of a failed test says nothing about the app. A check that fails, and an app that closes, leave a
  *  line with "error:". There is none when the test's own program, the runner, ended before the test did. */
 export const noVerdict = (log) => log.includes('** TEST EXECUTE FAILED **') && !/error:/.test(log);

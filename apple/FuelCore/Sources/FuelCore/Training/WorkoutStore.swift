@@ -29,6 +29,9 @@ public final class WorkoutStore {
         public internal(set) var unit: String
         /// Nil while he only looks at the workout.
         public internal(set) var start: Int64?
+        /// The minutes the clock was ahead of UTC at Start: -300 five hours behind.
+        /// Optional: a workout an older app started has none.
+        var offset: Int?
         /// Passed over with "Skip warm-up". An app from before warm-ups were entries kept its ticks here too.
         var warmups: [Warmup] = []
         /// The set on screen. Nil when every set is done or skipped.
@@ -92,12 +95,18 @@ public final class WorkoutStore {
         move(to: next(after: nil))
     }
 
-    public func start(now: Date = .now) {
+    public func start(now: Date = .now, timeZone: TimeZone = .current) {
         guard session != nil, session?.start == nil else { return }
         let done = doneSets()
         session?.doneAtStart = done
-        session?.start = now.milliseconds
+        begin(now: now, timeZone: timeZone)
         keep()
+    }
+
+    /// The time, and how far the clock is from UTC, so that the workout keeps the time of day it had where he trained.
+    private func begin(now: Date, timeZone: TimeZone) {
+        session?.start = now.milliseconds
+        session?.offset = timeZone.secondsFromGMT(for: now) / 60
     }
 
     /// Leaves a workout that was only looked at. One that was started stays.
@@ -294,7 +303,7 @@ public final class WorkoutStore {
                 session?.lastSet = last
             }
         }
-        if session?.start == nil { session?.start = now.milliseconds }
+        if session?.start == nil { begin(now: now, timeZone: timeZone) }
         let next = (stays(in: exercise) ? workout?.exercise(step.slot).flatMap(firstOpen) : nil) ?? next(after: step.slot)
         move(to: next)
         let seconds = next.map { restSeconds(after: step, next: $0) } ?? 0
