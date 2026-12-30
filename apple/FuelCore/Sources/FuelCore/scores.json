@@ -168,6 +168,9 @@
     "hardDays": 2,
     "mealBeforeHour": 20,
     "shortNightHours": 7,
+    "bedtimeDays": 90,
+    "lateBedtimeMinutes": 60,
+    "sameNightsShare": 0.6,
     "hourEndShare": 0.1,
     "mostRows": 3
   }

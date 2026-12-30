@@ -53,6 +53,46 @@ private struct Made {
     }
 }
 
+/// 125 days before day 0, each with its night: the 90 a late bedtime is counted from, the 30 the usual bedtime of the
+/// first of them is the mean of, and what led to those. He falls asleep at 11:03 PM, and every `every` days `late`
+/// minutes after 11:10 PM, which is then his usual to the minute: 12:30 AM. Day 0 is such a night.
+private struct Nights {
+    var rows = (-125...0).map { day in
+        var row = BodyScores.Row(k: key(day))
+        (row.load, row.asleep, row.onTime) = (10, 7.5 * 3600, 80)
+        (row.hrv, row.resting, row.breathing, row.sleep) = (50, 55, 14, 80)
+        return row
+    }
+    var records = (-125...0).map { BodyDays.Day(k: key($0)) }
+
+    init(every: Int = 7, late: Double = 80) {
+        for day in -125...0 { asleep(day, at: day % every == 0 ? -50 + late : -57) }
+    }
+
+    /// `minutes` from midnight of the day he woke.
+    mutating func asleep(_ day: Int, at minutes: Double) {
+        let bed = ms(day, minutes / 60)
+        records[day + 125].night = .init(bed: bed, wake: ms(day, 7), inBed: 8 * 3600, asleep: 7.5 * 3600)
+        (rows[day + 125].bed, rows[day + 125].wake) = (bed, ms(day, 7))
+    }
+    mutating func change(_ day: Int, _ change: (inout BodyScores.Row) -> Void) { change(&rows[day + 125]) }
+    mutating func set(_ id: String, _ day: Int, _ value: Double?) {
+        change(day) {
+            switch id {
+            case "hrv": $0.hrv = value
+            case "resting": $0.resting = value
+            case "breathing": $0.breathing = value
+            default: $0.sleep = value
+            }
+        }
+    }
+    func reply(_ id: String, _ settings: ScoreSettings = settings) -> BodyMoved.Reply {
+        BodyMoved.reply(
+            rows, records, HabitLog(), id: id, over: false, asOf: DateComponents(hour: 14, minute: 10),
+            settings: settings, calendar: calendar)
+    }
+}
+
 /// Numbers that look like chance and are the same on every run (SplitMix64).
 private struct Dice: RandomNumberGenerator {
     var state: UInt64
@@ -118,6 +158,7 @@ private func falsePatterns(keep: Double, habits: Double, months: Int = 250, _ se
         #expect(moved.leastDays == 8 && moved.leastChanges == 1 && moved.mostRows == 3)
         #expect(moved.easyUnder == 2 && moved.hardDays == 2 && settings.week.hardLoad == 13)
         #expect(moved.mealBeforeHour == 20 && moved.shortNightHours == 7)
+        #expect(moved.bedtimeDays == 90 && moved.lateBedtimeMinutes == 60 && moved.sameNightsShare == 0.6)
     }
 
     @Test func whereNothingIsRelatedFalsePatternsAreRare() {
@@ -488,6 +529,150 @@ private func falsePatterns(keep: Double, habits: Double, months: Int = 250, _ se
         #expect(made.reply("hrv").rows.isEmpty)
     }
 
+    // MARK: A late bedtime
+
+    @Test func aLateBedtimeIsHeldAgainstTheNinetyDaysBefore() {
+        // Asleep at 12:30 AM every seventh night, and after a hard day every ninth to seventh night.
+        var made = Nights()
+        for day in -125 ... -1 where hard(day) { made.change(day) { $0.load = 14.5 } }
+        for day in -125...0 { made.change(day) { $0.hrv = 50 - (day % 7 == 0 ? 7 : 0) - (hard(day - 1) ? 5 : 0) } }
+        let reply = made.reply("hrv")
+        #expect(reply.title == "A late bedtime is the likely reason.")
+        #expect(reply.rows.map(\.id) == ["bedtime", "load"])
+        #expect(reply.rows.map(\.name) == ["Asleep at 12:30 AM", "Hard day yesterday"])
+        #expect(
+            reply.rows[0].detail
+                == "1:20 after your usual of 11:10 PM. On nights over 60 minutes after your usual: 7 ms lower, "
+                + "12 nights against 78.")
+        #expect(reply.rows[0].change == -7 && reply.rows[0].tone == "look")
+        #expect(reply.rows[0].with == 12 && reply.rows[0].without == 78)
+        // The other row keeps its 30 days.
+        #expect(reply.rows[1].change == -5 && reply.rows[1].with == 10 && reply.rows[1].without == 20)
+        #expect(reply.rows.allSatisfy { $0.sameAs == nil && $0.mostlyAs == nil })
+        #expect(
+            reply.note == "Patterns from your own nights, not proof. Bedtime is counted over 90 days, the others over 30.")
+
+        // Alone, it says its own days.
+        var alone = Nights()
+        for day in -125...0 where day % 7 == 0 { alone.change(day) { $0.hrv = 43 } }
+        #expect(alone.reply("hrv").rows.map(\.id) == ["bedtime"])
+        #expect(alone.reply("hrv").note == "A pattern from the 90 days before, not proof.")
+        // Breathing and Sleep have no such row.
+        for id in ["breathing", "sleep"] {
+            for day in -125...0 where day % 7 == 0 { alone.set(id, day, id == "sleep" ? 60 : 16) }
+            #expect(alone.reply(id).rows.allSatisfy { $0.id != "bedtime" }, "\(id)")
+        }
+    }
+
+    /// Three days in nine.
+    private func hard(_ day: Int) -> Bool { (-2...0).contains(day % 9) }
+
+    @Test func neverARowForAnEarlyNightOrAnOrdinaryOne() {
+        var made = Nights()
+        for day in -125...0 where day % 7 == 0 { made.change(day) { $0.hrv = 43 } }
+        #expect(made.reply("hrv").rows.map(\.id) == ["bedtime"])
+        // An hour after his usual of 11:10 PM is not over an hour.
+        made.asleep(0, at: 11)
+        #expect(made.reply("hrv").rows.map(\.name) == ["Asleep at 12:11 AM"])
+        made.asleep(0, at: 10)
+        #expect(made.reply("hrv").title == "Nothing stands out." && made.reply("hrv").rows.isEmpty)
+        // Two hours early, with early nights that read low before it.
+        var early = Nights(late: -120)
+        for day in -125...0 where day % 7 == 0 { early.change(day) { $0.hrv = 43 } }
+        #expect(early.reply("hrv").title == "Nothing stands out." && early.reply("hrv").rows.isEmpty)
+        // With no night in the records, nothing is known of the bedtime.
+        made.records[125].night = nil
+        #expect(made.reply("hrv").rows.isEmpty)
+    }
+
+    @Test func underEightLateNightsInNinetyDaysThereIsNoRow() {
+        func made(every days: Int) -> BodyMoved.Reply {
+            var made = Nights(every: days)
+            for day in -125...0 where day % days == 0 { made.change(day) { $0.hrv = 43 } }
+            return made.reply("hrv")
+        }
+        #expect(made(every: 11).rows.map(\.with) == [8])
+        let seven = made(every: 12)
+        #expect(seven.rows.isEmpty && seven.title == "Nothing stands out." && seven.note == nil)
+    }
+
+    @Test func theBedtimeRowHasItsOwnUsualChange() {
+        // Late nights read 3 ms lower. From night to night the reading changes by 6.
+        var made = Nights()
+        for day in -125...0 { made.change(day) { $0.hrv = (day % 2 == 0 ? 53 : 47) - (day % 7 == 0 ? 3 : 0) } }
+        #expect(made.reply("hrv").rows.isEmpty)
+        // It was quiet in the last 30 days only: the 90 still say a gap of 3 is no more than any night does.
+        for day in -30...0 { made.change(day) { $0.hrv = 50 - (day % 7 == 0 ? 3 : 0) } }
+        #expect(made.reply("hrv").rows.isEmpty)
+        for day in -125 ... -31 { made.change(day) { $0.hrv = 50 - (day % 7 == 0 ? 3 : 0) } }
+        #expect(made.reply("hrv").rows.map(\.change) == [-3])
+    }
+
+    /// Late nights are short ones, and `more` nights of the last 30 are short and not late.
+    private func lateAndShort(_ more: [Int]) -> Nights {
+        var made = Nights()
+        for day in -125...0 where day % 7 == 0 { made.change(day) { ($0.asleep, $0.resting) = (6.25 * 3600, 59) } }
+        for day in more { made.change(day) { ($0.asleep, $0.resting) = (6.5 * 3600, 58) } }
+        return made
+    }
+
+    @Test func lateAndShortNightsThatAreMostlyTheSameSaySo() {
+        // 12 late nights in 90, all short, and 5 more short ones: 12 of 17.
+        let reply = lateAndShort(Array(-12 ... -8)).reply("resting")
+        #expect(reply.title == "A late bedtime or a short night is the likely reason.")
+        #expect(reply.rows.map(\.name) == ["Asleep at 12:30 AM", "A short night"])
+        #expect(reply.rows.map(\.change) == [4, 3] && reply.rows.map(\.tone) == ["look", "look"])
+        #expect(reply.rows.map(\.mostlyAs) == [nil, "Asleep at 12:30 AM"])
+        #expect(reply.rows.map(\.sameAs) == [nil, nil])
+        #expect(reply.rows[1].detail == "6:15 asleep. On nights under 7 hours: 3 bpm higher, 9 nights against 21.")
+
+        // 12 of 20 is 6 in 10. 12 of 21 is not.
+        let six = lateAndShort(Array(-12 ... -8) + [-19, -18, -17]).reply("resting")
+        #expect(six.rows.map(\.mostlyAs) == [nil, "Asleep at 12:30 AM"])
+        let under = lateAndShort(Array(-12 ... -8) + [-20, -19, -18, -17]).reply("resting")
+        #expect(under.rows.map(\.id) == ["bedtime", "asleep"] && under.rows.map(\.mostlyAs) == [nil, nil])
+        #expect(under.title == "A late bedtime is the likely reason.")
+        var settings = settings
+        settings.moved.sameNightsShare = 0.5
+        #expect(lateAndShort(Array(-12 ... -8) + [-20, -19, -18, -17]).reply("resting", settings).rows[1].mostlyAs != nil)
+
+        // The reading went the other way: neither is a reason, and the lower row still says they are the same nights.
+        var low = lateAndShort(Array(-12 ... -8))
+        low.set("resting", 0, 50)
+        #expect(low.reply("resting").title == "Nothing here explains it.")
+        #expect(low.reply("resting").rows.map(\.mostlyAs) == [nil, "Asleep at 12:30 AM"])
+    }
+
+    @Test func aLateButFullNightIsNotMarkedAsTheSameNights() {
+        // The late nights before were short ones, 12 of 17. Last night was late, and 7:30 long.
+        var made = lateAndShort(Array(-12 ... -8))
+        made.change(0) { $0.asleep = 7.5 * 3600 }
+        let reply = made.reply("resting")
+        #expect(reply.rows.map(\.name) == ["Asleep at 12:30 AM", "A full night"])
+        #expect(reply.rows.allSatisfy { $0.mostlyAs == nil && $0.sameAs == nil })
+        #expect(reply.title == "A late bedtime is the likely reason.")
+        // At 6:59 it is a short one again.
+        made.change(0) { $0.asleep = 7 * 3600 - 60 }
+        #expect(made.reply("resting").rows.map(\.mostlyAs) == [nil, "Asleep at 12:30 AM"])
+        #expect(made.reply("resting").title == "A late bedtime or a short night is the likely reason.")
+    }
+
+    @Test func theTitleNamesBothOnlyWhenOneOfThemIsTheFirstRow() {
+        // An easy day before moves it more than either.
+        var made = Nights()
+        for day in -125...0 where day % 7 == 0 { made.change(day) { ($0.asleep, $0.resting) = (6.25 * 3600, 63) } }
+        for day in -12 ... -8 { made.change(day) { ($0.asleep, $0.resting) = (6.5 * 3600, 61) } }
+        for day in -125 ... -1 where easy(day) { made.change(day) { $0.load = 6 } }
+        for day in -125...0 where easy(day - 1) { made.change(day) { $0.resting = ($0.resting ?? 55) + 10 } }
+        let reply = made.reply("resting")
+        #expect(reply.rows.map(\.id) == ["load", "asleep", "bedtime"])
+        #expect(reply.title == "An easy day yesterday is the likely reason.")
+        // Here the short night has the larger gap, so the bedtime is the lower of the two and says it.
+        #expect(reply.rows.map(\.mostlyAs) == [nil, nil, "A short night"])
+    }
+
+    private func easy(_ day: Int) -> Bool { (-3 ... -1).contains(day % 9) }
+
     // MARK: From the records
 
     @Test func itIsWorkedOutFromTheRecordsAndTheLog() throws {
@@ -514,6 +699,30 @@ private func falsePatterns(keep: Double, habits: Double, months: Int = 250, _ se
         #expect(shown.k == "2030-06-19" && shown.title == "A late last meal is the likely reason.")
         #expect(shown.rows.map(\.name) == ["Last meal at 9:00 PM"] && shown.rows.map(\.change) == [-12])
         #expect(reply(0, log: HabitLog()).title == "Nothing stands out.")
+    }
+
+    @Test func theRecordsGoBackFarEnoughForALateBedtime() {
+        // Every seventh night he is asleep at 12:30 AM and it reads low. 30 days hold 4 such nights, 90 hold 12.
+        let days = (-250...0).map { n in
+            var day = BodyDays.Day(k: key(n))
+            let late = n % 7 == 0
+            day.night = .init(bed: ms(n, late ? 0.5 : -57.0 / 60), wake: ms(n, 7), inBed: 8 * 3600, asleep: 7.5 * 3600)
+            (day.hrv, day.hrvReadings, day.breathing) = (late ? 43 : 50, 80, late ? 16 : 14)
+            return day
+        }
+        func reply(_ id: String, _ day: Int) -> BodyMoved.Reply {
+            BodyMoved.reply(
+                days, TrainingLog(age: 40), HabitLog(), id: id, day: date(day), readUntil: nil,
+                now: Date(timeIntervalSince1970: ms(0, 12) / 1000), settings: settings, calendar: calendar)
+        }
+        let shown = reply("hrv", 0)
+        #expect(shown.title == "A late bedtime is the likely reason.")
+        #expect(shown.rows.map(\.name) == ["Asleep at 12:30 AM"])
+        #expect(shown.rows.map(\.detail) == [
+            "1:20 after your usual of 11:10 PM. On nights over 60 minutes after your usual: 7 ms lower, 12 nights against 78."
+        ])
+        #expect(reply("hrv", -1).title == "Nothing stands out.")
+        #expect(reply("breathing", 0).title == "Nothing stands out.")
     }
 
     @Test func theFilesOfThePhoneAreEnough() throws {

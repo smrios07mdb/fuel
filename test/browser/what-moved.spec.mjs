@@ -1,7 +1,7 @@
 // "What moved it" on the reading and Sleep pages (docs/today-pages.md, build task 9) in WebKit, as the iPhone app runs
 // it, on the made-up days of the pictures 03, 04 and 06.
 import { test, expect, bodyPhone, small } from './phone.mjs';
-import { bodyDay, bodyMoved, bodyReading, bodySleep, nothingMoved, sleepDay } from './made-up-body.mjs';
+import { bodyDay, bodyMoved, bodyReading, bodySleep, lateMoved, nothingMoved, sleepDay } from './made-up-body.mjs';
 
 const TODAY = '2030-01-15';
 // 2:10 PM, after a walk and Push day
@@ -69,6 +69,59 @@ const sleepDrawing = page => page.locator('.sleephero svg text').evaluateAll(all
   const svg = t.closest('svg'), size = parseFloat(getComputedStyle(t).fontSize) * svg.getBoundingClientRect().width / svg.viewBox.baseVal.width;
   return size < 15.9 ? `${size.toFixed(1)} ${t.textContent.trim()}` : null;
 }).filter(Boolean));
+
+// docs/design/dec29-sleep-causes, pictures 03, 04 and 07: the bedtime row. Under 360 wide a chip goes under its row's
+// name at every text size. From 360 it stays beside it.
+const LATE = {
+  hrv: ['A late bedtime is the likely reason.', ['7 ms', '5 ms'], ['Asleep at 12:30 AM1:20 after your usual of 11:10 PM.', 'Hard day yesterdayLoad 14.5, usual 11.6.']],
+  resting: ['A late bedtime or a short night is the likely reason.', ['4 bpm', '3 bpm'],
+    ['Asleep at 12:30 AM1:20 after your usual of 11:10 PM.', 'A short night6:15 asleep. Mostly the same nights as “Asleep at 12:30 AM”, so either could be the reason.']],
+};
+const NOTE = 'Patterns from your own nights, not proof. Bedtime is counted over 90 days, the others over 30.';
+// Stands in for the iPhone's setting: #textsize is what the page reads it from.
+async function setText(page, px, grow) {
+  await page.evaluate(px => { document.querySelector('#textsize').style.fontSize = px + 'px'; }, px);
+  await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--grow').trim())).toBe(String(grow));
+}
+// Where each chip is: under the words of its row, or beside them. And what is wrong with the row.
+const rowsAt = page => card(page).evaluate(el => [...el.querySelectorAll('.mrow')].map(row => {
+  const [box, icon, words, chip] = [el, row.querySelector('.bi'), row.querySelector('.nm'), row.querySelector('.chip')].map(x => x.getBoundingClientRect());
+  const wrong = [];
+  if (chip.right > box.right - 15 || words.right > box.right - 15) wrong.push('wider than the card');
+  if (words.width < 110) wrong.push(`words ${Math.round(words.width)} wide`);
+  if (chip.top < words.bottom && chip.left < words.right) wrong.push('the chip lies on the words');
+  if (words.left < icon.right) wrong.push('the words lie on the icon');
+  // no words under 16 but the chip's
+  for (const el of row.querySelectorAll('.nm, .nm small')) if (parseFloat(getComputedStyle(el).fontSize) < 15.9) wrong.push('small text: ' + el.textContent);
+  return { chip: chip.top >= words.bottom ? 'under' : 'beside', wrong };
+}));
+const smallNote = page => card(page).locator('h2, p.note').evaluateAll(all => all.filter(el => parseFloat(getComputedStyle(el).fontSize) < 15.9).map(el => el.textContent));
+
+for (const [id, [title, chips, words]] of Object.entries(LATE)) {
+  test(`a late bedtime: ${id}, at 390 and 320 wide, with the usual and the largest text`, async ({ context }) => {
+    const phone = await open(context, id);
+    const { page } = phone;
+    await phone.answerMoved(lateMoved(TODAY, id));
+    await expect(card(page).locator('h2')).toHaveText(title);
+    await expect(card(page).locator('.mrow .nm')).toHaveText(words);
+    await expect(card(page).locator('.mrow .chip')).toHaveText(chips);
+    await expect(card(page).locator('.mrow .chip.sun')).toHaveCount(2);
+    await expect(card(page).locator('.mrow .bi svg')).toHaveCount(2);
+    await expect(card(page).locator('p.note')).toHaveText(NOTE);
+    for (const [px, grow] of [[17, 1], [23, 1.2]]) {
+      await setText(page, px, grow);
+      for (const [width, where] of [[390, 'beside'], [360, 'beside'], [320, 'under']]) {
+        const at = `${width} wide, text ${grow}`;
+        await page.setViewportSize({ width, height: width === 320 ? 568 : 844 });
+        // a poll: the page draws itself anew for the new width
+        await expect.poll(() => rowsAt(page), at).toEqual(chips.map(() => ({ chip: where, wrong: [] })));
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), at).toBeLessThanOrEqual(0);
+        expect(await smallNote(page), at).toEqual([]);
+        await shot(page, `late-${id}-${width}-${grow}`);
+      }
+    }
+  });
+}
 
 test('nothing stands out: one line, and no note', async ({ context }) => {
   const phone = await open(context, 'hrv');

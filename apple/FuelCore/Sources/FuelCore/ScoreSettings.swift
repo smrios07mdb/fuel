@@ -386,6 +386,12 @@ public struct ScoreSettings: Codable, Equatable, Sendable {
         public var hardDays: Int
         public var mealBeforeHour: Int
         public var shortNightHours: Double
+        /// The bedtime row alone counts this many days before, for its nights and its usual change. A late night is
+        /// one where he fell asleep over `lateBedtimeMinutes` after his usual.
+        public var bedtimeDays: Int
+        public var lateBedtimeMinutes: Double
+        /// Late and short nights are "mostly the same nights" when this share of the nights that were either were both.
+        public var sameNightsShare: Double
         /// An hour at the end of a stretch with less than this share of its gap is not part of it.
         public var hourEndShare: Double
         public var mostRows: Int

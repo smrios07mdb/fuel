@@ -236,6 +236,22 @@ export const bodyMoved = (k, id, more = {}) => {
   const [title, note, rows] = MOVED[id];
   return { ok: true, id, k, title, rows: typeof rows === 'function' ? rows(k) : rows, note, ...more };
 };
+// The mornings of docs/design/dec29-sleep-causes (pictures 03, 04 and 07): asleep at 12:30 AM, 1:20 after the usual. The
+// bedtime row counts 90 days. On resting heart rate the late and the short nights were mostly the same nights.
+const BEDTIME = 'Patterns from your own nights, not proof. Bedtime is counted over 90 days, the others over 30.';
+const bedtime = (unit, change, word) => cause('bedtime', 'Asleep at 12:30 AM',
+  `1:20 after your usual of 11:10 PM. On nights over 60 minutes after your usual: ${Math.abs(change)} ${unit} ${word}, 12 nights against 78.`, change, 'look', 12, 78);
+const LATE = {
+  hrv: ['A late bedtime is the likely reason.', [
+    bedtime('ms', -7, 'lower'),
+    cause('load', 'Hard day yesterday', 'Load 14.5, usual 11.6. After days like it: 5 ms lower, 9 days against 21.', -5, 'look', 9, 21),
+  ]],
+  resting: ['A late bedtime or a short night is the likely reason.', [
+    bedtime('bpm', 4, 'higher'),
+    { ...cause('asleep', 'A short night', '6:15 asleep. On nights under 7 hours: 3 bpm higher, 9 nights against 21.', 3, 'look', 9, 21), mostlyAs: 'Asleep at 12:30 AM' },
+  ]],
+};
+export const lateMoved = (k, id) => ({ ok: true, id, k, title: LATE[id][0], rows: LATE[id][1], note: BEDTIME });
 // with no reason to name
 export const nothingMoved = (k, id, title = 'Nothing stands out.') => ({ ok: true, id, k, title, rows: [] });
 

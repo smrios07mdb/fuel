@@ -90,8 +90,8 @@ What each reading says:
 
 | Reading | Good side | What it is, in one sentence | What moved it draws on | What you can do |
 | --- | --- | --- | --- | --- |
-| Heart rate variability | above | The small changes in time between heartbeats, read while you sleep | yesterday's Load, last meal time, hours asleep | fits a hard session, or go easier |
-| Resting heart rate | below | Your lowest steady heart rate while asleep | the same three | 5 bpm or more above usual is a sign to go easier |
+| Heart rate variability | above | The small changes in time between heartbeats, read while you sleep | yesterday's Load, last meal time, hours asleep, a late bedtime | fits a hard session, or go easier |
+| Resting heart rate | below | Your lowest steady heart rate while asleep | the same four | 5 bpm or more above usual is a sign to go easier |
 | Breathing rate | near | Breaths a minute while asleep | hard days before it | more than 1 above your usual: take that day easy |
 | Sleep on time | above | How close bedtime and wake time were to your usual, as the mean of the last 7 nights | the nights furthest off, and last night | tonight's bedtime |
 | Steps | above | Steps today, from watch and iPhone | steps by the hour against usual, with the hours of a walk | a short walk. It says steps are in none of the three scores |
