@@ -124,6 +124,8 @@ private func temporary() -> URL { .temporaryDirectory.appending(path: "atp-\(UUI
         let box = ReadyOutbox(folder: folder, transport: link)
         ReadyRecord.noteOnFace(live(-10), in: folder, now: nine, watch: build)
         box.note(live(), now: nine + 60, watch: build)
+        LiveWhy.note(live(), in: folder, settings: try ScoreSettings.bundled())
+        #expect(FileManager.default.fileExists(atPath: folder.appending(path: LiveWhy.file).path))
         box.clear()
         box.flush(now: nine + 9000)
         #expect(link.messages.isEmpty)

@@ -148,7 +148,7 @@ public final class ReadyOutbox {
     /// Apple Health is off on the phone: nothing of it stays here.
     public func clear() {
         (kept, check) = (Kept(), nil)
-        for name in [Self.file, ReadyRecord.faceFile] {
+        for name in [Self.file, ReadyRecord.faceFile, LiveWhy.file] {
             try? FileManager.default.removeItem(at: folder.appending(path: name))
         }
     }

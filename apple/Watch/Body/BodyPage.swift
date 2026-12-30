@@ -1,5 +1,6 @@
 import FuelCore
 import SwiftUI
+import WatchKit
 
 /// Sleep, Tor as the ATP score and Load in one row under their names, the Load to aim for and the two readings
 /// (`docs/body.md`, "Watch"). The block shows only to say what is missing: Tor alone says the band.
@@ -36,17 +37,17 @@ struct BodyPage: View {
                 VStack(spacing: 0) {
                     HStack(spacing: 0) {
                         score("Sleep", face.sleepWords) {
-                            MitoPart(mito: Mito(face), ground: ground).frame(width: 57, height: 57)
+                            MitoPart(mito: Mito(face), ground: ground).frame(width: 57 * fit, height: 57 * fit)
                         }
                         Spacer(minLength: 0)
                         score(BodyScores.name, face.readyWords) {
                             TorPart(tor: Tor(face), full: true, ground: look == .light ? .light : .black)
-                                .frame(width: 59, height: 59)
+                                .frame(width: 59 * fit, height: 59 * fit)
                         }
                         Spacer(minLength: 0)
                         score("Load", face.loadWords) {
                             LoadPart(drawing: LoadDrawing(face), ground: ground)
-                                .frame(width: 57, height: 57)
+                                .frame(width: 57 * fit, height: 57 * fit)
                         }
                     }
                     .padding(.horizontal, Screen.side)
@@ -65,6 +66,10 @@ struct BodyPage: View {
                     }
                     if !needsUpdate, let morning = face.morningSays {
                         line(Text(morning).font(Type.sans(16, .bold)))
+                        // Why the live number last changed. Only with one: the morning ATP does not move.
+                        if let why = model.why {
+                            line(Text(why.words).font(Type.sans(16))).accessibilityLabel(why.spoken)
+                        }
                     }
                     if let words = needsUpdate ? BodyFace.Block(title: "Update mTOR", line: "Update mTOR on your watch.")
                         : face.screenBlock
@@ -90,11 +95,18 @@ struct BodyPage: View {
 
     private var ground: DrawingGround { look == .light ? .light : .black }
 
+    /// How much of their size the three drawings keep: all of it on the Ultra, which the screen is laid out for, and less
+    /// on a narrower watch, where the row would be wider than the screen and every line under it cut at both sides.
+    private var fit: CGFloat {
+        let room = WKInterfaceDevice.current().screenBounds.width - 2 * Screen.side
+        return room >= 179 ? 1 : max(room, 0) / 180
+    }
+
     /// Sleep, ATP or Load, about 60 wide, with its name over it.
     private func score(_ name: String, _ words: String, @ViewBuilder drawing: () -> some View) -> some View {
         VStack(spacing: 2) {
             Text(name).font(Type.sans(14)).foregroundStyle(look.muted)
-            drawing().frame(width: 60, height: 60)
+            drawing().frame(width: 60 * fit, height: 60 * fit)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(words)
@@ -119,13 +131,17 @@ struct BodyPage: View {
     private var askRow: some View {
         Button(action: ask) {
             HStack(spacing: 0) {
-                Text("What does Apple say?").font(Type.sans(14, .bold)).fixedSize()
+                // One line on the Ultra. On a narrower watch it takes two, or it would be wider than the screen.
+                Text("What does Apple say?").font(Type.sans(14, .bold))
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: fit == 1, vertical: true)
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).accessibilityHidden(true)
             }
             .foregroundStyle(look.text)
             .padding(.horizontal, 10)
-            .frame(height: 44)
+            .padding(.vertical, fit == 1 ? 0 : 4)
+            .frame(minHeight: 44)
             .background(look.card, in: RoundedRectangle(cornerRadius: 12))
             .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(look.line, lineWidth: look.border))
             .contentShape(Rectangle())
