@@ -43,12 +43,25 @@ Today the Sleep page has "What made 45": three parts that add up to the score. I
 | --- | --- | --- | --- |
 | Hours | Short of what you needed | By 1:55. You needed 8:10. | Too little sleep |
 | Bedtime, late | Late | Asleep at 12:30 AM, 1:20 after your usual. | a late bedtime |
-| Bedtime, early | Early | Asleep at 9:35 PM, 1:35 before your usual. | an early bedtime |
+| Bedtime, early | Early | Asleep at 8:00 PM, 3:10 before your usual. | an early bedtime |
 | Time awake | Awake in the night | 1:05 awake after you fell asleep. | time awake |
 
-- When the need is 20 minutes or more over where it starts, the hours line names the larger reason: "Yesterday was hard, so you needed 8:10." or "You slept short the night before, so you needed 8:10."
+- **Early is rare.** The first 40 minutes early are free and the rest takes little. It needs about 3 hours early to cost the 5 points of a row.
 - The title joins the causes: "Too little sleep.", or "Too little sleep, then a late bedtime."
-- "What moved it" on Sleep loses its bedtime row. The new card says it. The last-meal pattern stays.
+- "What moved it" on Sleep loses its bedtime row. The new card says it. The last-meal pattern stays. With no row left, the card is left out on Sleep: it must not say "Nothing stands out." under a card that names a late bedtime. Both versions do this.
+
+**Why he needed more.** The hours line names a reason only when one of these holds. An ordinary day names none: a usual Load already adds about 25 minutes.
+
+| Reason | When | The line |
+| --- | --- | --- |
+| A hard day | yesterday's Load was 13 or more, the hard day of the week view and of "What moved it" | "Yesterday was hard, so you needed 8:10." |
+| A short night before | the night before added 20 minutes or more, so it was about 45 minutes short | "You slept short the night before, so you needed 8:10." |
+
+- When both hold, the one that added more minutes is named. On a tie, the hard day.
+- With no Load yesterday, a usual one is counted and no reason is named.
+- In the pictures: 8:10 follows a Load of 14.5, which added 40 minutes, and a night before that added 20. The 7:35 of the other mornings follows a usual Load of 11.6, and names no reason.
+
+**The made-up mornings follow the real rule.** `source/draw.cjs` works out each one with the Sleep rule and its numbers, and stops when a card shows a score or points the rule cannot give. Only "Causes the score does not have yet" is outside it.
 
 ### The heart line
 
@@ -81,7 +94,14 @@ Going to sleep over an hour later than usual was the firmest mover the study fou
 - **What it says.** "Asleep at 12:30 AM. 1:20 after your usual of 11:10 PM." The chip has the gap after such nights, in ms or bpm, with its arrow.
 - **Beside the other rows.** It is one more row of the same card, under the same two limits: 8 nights or more on each side, and a gap over the reading's usual change. Rows stay at three at most, the largest gap first, and the title names the largest.
 - **90 days, not 30.** If one night in seven is late, 30 days hold about 4, and the row would never pass 8. This row alone counts the 90 days before. The note says so.
-- **Late and short nights are often the same nights.** When they are, the lower row says so, as two rows do today: "Mostly the same nights as “Asleep at 12:30 AM”, so either could be the reason." The title then names both.
+- **Its usual change** is taken from those same 90 days: the mean change from one night to the next, never less than the mean difference between any two of the nights. The other rows keep their 30.
+- **Late and short nights are often the same nights.** Today two rows are marked only when their days are exactly the same (`sameAs`). That can never hold here, since this row counts 90 days and the short night row 30. So this pair gets a rule of its own:
+  - Both are looked at over the 90 days before. Hours asleep are known for all of them.
+  - Take the nights that were late, short (under 7 hours), or both. When 6 in 10 or more of them were both, the two are "mostly the same nights".
+  - The lower of the two rows then says: "Mostly the same nights as “Asleep at 12:30 AM”, so either could be the reason."
+  - The title names both when the two are mostly the same nights, both pushed the way the reading went, and one of them is the first row: "A late bedtime or a short night is the likely reason."
+  - The share, 6 in 10, is a number in `scores.json` under `moved`. It is a starting point.
+  - Other pairs keep today's rule.
 - **A link, not proof.** The note under the rows says "Patterns from your own nights, not proof." Late nights come with drinks, weekends and hard days.
 - With under 8 late nights in 90 days there is no row, and nothing says so.
 - Sleep keeps no such row: bedtime is part of that score.
@@ -98,19 +118,28 @@ Nothing records how rested he feels, so no Sleep score can be tested against it.
 | Drinks last night? | Yes or No |
 | Ill today? | Yes or No |
 
-**A is recommended:** a card on Today, where the three scores will be. The rest of Today works, so breakfast can be logged first. Three taps and "Show my scores".
+**A is recommended:** a card on Today, where the three scores will be. "Skip" is at its top. The rest of Today works, so breakfast can be logged first. Three taps and "Show my scores".
 
-**B** is a sheet over Today with a word on each number. The scale is clearer. But it covers Today until it is closed, and on a phone 320 wide it needs a scroll to reach its button (picture 7).
+**B** is a sheet over Today with a word on each number. The scale is clearer. But it covers Today until it is closed, and it is taller: five rows where A has one.
+
+| | A | B |
+| --- | --- | --- |
+| Skip on the first screen, 320 wide | yes, "Skip" at the top | yes, the close button |
+| "Show my scores" on the first screen, 390 wide | yes | yes, with the usual and the largest text |
+| "Show my scores" on the first screen, 320 wide | no, a scroll | no, a scroll |
+| Today can be used while it waits | yes | no |
+
+On a phone 320 wide, neither version shows "Show my scores" without a scroll (picture 7). Both show their skip.
 
 Both follow these rules:
 
 - **Before the scores.** While the note is open, Today holds back the three scores, "Health today" and "This week". My day and the tab bar stay.
-- **Skipping is one tap.** "Show my scores" with nothing chosen. In B the close button does the same.
+- **Skipping is one tap**, and it is on the first screen of every phone at every text size: "Skip" at the top of A, the close button of B. "Show my scores" with nothing chosen skips too.
 - **No nagging.** It is asked once a day. No message, no badge, no count on the gear. A skipped day is never asked again.
 - **No answer is no answer.** A question left open is stored as nothing. A tap on a chosen answer clears it. Nothing is chosen at the start.
 - **When it is asked.** Today is opened on the day itself, the night is in, and it is under 4 hours since he woke. After that, the scores show and the note can be added from the Sleep page.
 - **When it is not.** No night yet, no sleep recorded, Apple Health not connected, or an earlier day.
-- **A switch.** Settings, under "You": "Morning note", on at first.
+- **A switch.** Settings, under "You": "Morning note", on at first. Where it is kept is under "What is stored".
 
 ### Where it appears first
 
@@ -122,7 +151,12 @@ Both follow these rules:
 
 The watch can ask later (task 6). The widgets never ask: a widget has no room for three questions.
 
-**What is not solved:** the watch face and the widgets go on showing Sleep and ATP. If he reads one of them before opening mTOR, the number has been seen. It is not known which he looks at first. Task 7 holds Sleep back there too, if he wants it.
+**What is not solved:** three places still show a number while the note is open.
+
+- The watch face and the widgets go on showing Sleep and ATP.
+- The tab bar stays, and the ATP row on Progress opens the week page with this morning's ATP on it.
+
+If he looks at one of them before answering, the number has been seen. It is not known which he looks at first. Task 7 holds them back too, if he wants it.
 
 ### Fixing it later that day
 
@@ -138,7 +172,8 @@ Checked at 1.2 times, the most the app grows, on phones 390 and 320 wide. The sc
 
 - With larger text or under 360 wide, Yes and No go under their question.
 - Under 360 wide, a chip of "What moved it" goes under its row's name at every text size. Today that happens only with larger text, and the new sentence about the same nights was squeezed to under 110 points.
-- A phone 320 wide is 568 tall. The card of A scrolls with Today. The sheet of B does not fit, and its button is under the fold.
+- A phone 320 wide is 568 tall. There neither version shows "Show my scores" on the first screen, with the usual or the largest text. A scrolls with Today and B scrolls inside its sheet. Both show their skip on the first screen.
+- Picture 7 draws both versions as the first screen, in their phone. Each single card is shown at the width it has on the phone.
 
 ## What is stored
 
@@ -155,7 +190,9 @@ mornings: { "2030-01-15": { at, rested, drinks, ill } }
 - **A skipped day** is a record with `at` alone. So "asked and skipped" and "never asked" stay apart, and a skipped day is not asked again.
 - It is typed by him and Apple Health has no copy. So it is in the saved data, not in the `Body` folder, which is left out of every backup.
 
-**Backup.** `mornings` goes into the backup file and the daily iCloud copy (`backupData`), and Import checks it (`okData`). Snapshots copy it. Erase all data removes it, and Undo brings it back. The backup `version` stays 2: an older mTOR reads such a file rightly and leaves the field out. The monthly study reads it from the daily copy.
+**The switch** is `settings.morningNote`, beside `unit`. Only `false` turns the note off. No value means on, so data from before the switch asks. A new phone starts with `true`, which puts the field among those the backup writes: the backup and Import carry it, and a switch turned off stays off after a restore.
+
+**Backup.** `mornings` and the switch go into the backup file and the daily iCloud copy (`backupData`), and Import checks them (`okData`). Snapshots copy it. Erase all data removes it, and Undo brings it back. The backup `version` stays 2: an older mTOR reads such a file rightly and leaves the field out. The monthly study reads it from the daily copy.
 
 **The website** has no Today tab, so it never asks. It keeps `mornings` through a save and a backup.
 
@@ -175,13 +212,13 @@ In the first build nothing moves: the note is asked and stored on the iPhone. `d
 
 | # | Task | Where | Needs |
 | --- | --- | --- | --- |
-| 1 | The costs, the reason for a higher need and the heart's time to settle, worked out beside the score | FuelCore, `BodySleep.swift`, `scores.json` | nothing |
-| 2 | "What cost you most" and "How 45 adds up" on the Sleep page. The bedtime row leaves "What moved it" on Sleep | `page/readings.js` | 1 |
-| 3 | The bedtime row for heart rate variability and resting heart rate, over 90 days | FuelCore, `BodyMoved.swift`, `docs/body.md`, the icon in `page/readings.js` | nothing |
-| 4 | `mornings` in the saved data, the backup, Import, snapshots and Erase | `page/data.js`, `page/settings.js`, `docs/training-data.md` | nothing |
+| 1 | The costs, the reason for a higher need (a hard day or a short night before, by the two limits above) and the heart's time to settle, worked out beside the score | FuelCore, `BodySleep.swift`, `scores.json` | nothing |
+| 2 | "What cost you most" and "How 45 adds up" on the Sleep page. The bedtime row leaves "What moved it" on Sleep, and that card is left out there when it has no row | `page/readings.js` | 1 |
+| 3 | The bedtime row for heart rate variability and resting heart rate: 90 days for its nights and its usual change, the "mostly the same nights" rule with its share in `scores.json`, and the title that names both. Under 360 wide the chip goes under the name | FuelCore, `BodyMoved.swift`, `scores.json`, `docs/body.md`, the icon in `page/readings.js`, `page/today.css` | nothing |
+| 4 | `mornings` and `settings.morningNote` in the saved data, the backup, Import, snapshots and Erase | `page/data.js`, `page/settings.js`, `docs/training-data.md` | nothing |
 | 5 | The note on Today, the card on the Sleep page and the switch in Settings | `page/today.js`, `page/readings.js`, `page/settings.js` | 4 |
 | 6 | Later: the note on the watch | `docs/watch-sync.md` first, then the pack, the entry and a watch screen | 5 |
-| 7 | Later, if wanted: the widgets and the watch hold Sleep back while the note is open | the pack and the widgets' copy | 5 |
+| 7 | Later, if wanted: the widgets, the watch and the ATP row on Progress hold the numbers back while the note is open | the pack, the widgets' copy, `page/progress.js` | 5 |
 | 8 | Later: "Drinks last night" under "not in the score" | `page/readings.js` | 2, 5 |
 
 Tasks 1 to 3 need no new data. Task 1 waits for the second Sleep study if that changes the parts.
@@ -203,11 +240,12 @@ Each task adds its tests: FuelCore tests for 1 and 3, page tests and a browser t
 1. **A for both.** The cost card takes the place of "What made 45", and the note is a card on Today.
 2. **The heart line is drawn.** The study left it for him to decide.
 3. **The note holds back "Health today" too**, not only the three scores. Heart rate variability and hours of sleep say as much as the score.
-4. **The widgets and the watch still show the numbers** while the note is open (task 7 is the other way).
+4. **The widgets, the watch and the ATP row on Progress still show the numbers** while the note is open (task 7 is the other way).
 5. **The note is in the daily iCloud copy.** That is his own iCloud Drive. Drinks and illness are in it.
 6. **Asked for 4 hours after waking**, every day, with a switch. The study asked for 90 days. A date to stop is not drawn.
 7. **The bedtime row counts 90 days**, where the other rows count 30.
-8. **One button.** "Show my scores" also skips. A second "Skip" button is not drawn.
+8. **"Skip" is a second button in A**, at the top, so skipping never needs a scroll. It is card colour: "Show my scores" stays the one lime button.
+9. **"Mostly the same nights" is 6 in 10**, and "Yesterday was hard" needs a Load of 13 or more. Both are starting points.
 
 ## How the pictures were made
 

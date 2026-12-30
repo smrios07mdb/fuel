@@ -21,7 +21,7 @@ window.N = (() => {
   css(`.also{margin-top:4px;padding-top:12px;border-top:2px solid var(--violet-tint)}
     .also+.mrow{border-top:0;padding-top:6px}
     .mrow .val{flex:none;text-align:right;line-height:1.1}.mrow .val b{display:block;font-family:var(--display);font-size:var(--f-title)}
-    .mnote h2{margin-bottom:2px}.mnote .q{padding:12px 0 0}.mnote .q>b{display:block;line-height:1.3}
+    .mnote h2{margin-bottom:2px}.nhead{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.mnote .skip{flex:none;min-height:var(--tap);padding:0 16px;border:var(--line);border-radius:var(--r-pill);background:var(--card);font-weight:700;font-size:var(--f-text)}.mnote .q{padding:12px 0 0}.mnote .q>b{display:block;line-height:1.3}
     .mnote .seg{margin-top:8px}.mnote .ends{display:flex;justify-content:space-between;gap:8px;margin-top:4px;color:var(--muted)}
     .mnote .q.two{display:flex;align-items:center;justify-content:space-between;gap:12px}
     .mnote .q.two .seg{flex:none;width:156px;margin-top:0}
@@ -112,9 +112,9 @@ window.N = (() => {
     if (!cell) return;
     document.documentElement.classList.toggle('narrow', innerWidth < 360);
     hold();
-    cell.replaceWith(html(`<div class="card bcard mnote"><div class="micro">Before your scores</div><h2>How did you wake up?</h2>
-      <p class="rline">Tap what you know. No answer is fine.</p>${questions(a, 'A')}
-      <button class="btn pri full">Show my scores</button></div>`));
+    // Skip is at the top, so it is on the first screen of every phone at every text size
+    cell.replaceWith(html(`<div class="card bcard mnote"><div class="nhead"><div><div class="micro">Before your scores</div><h2>How did you wake up?</h2></div><button class="btn skip">Skip</button></div>
+      ${questions(a, 'A')}<button class="btn pri full">Show my scores</button></div>`));
   }
   // B: a sheet over Today. Its close button skips
   function noteB(a = {}) {

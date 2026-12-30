@@ -29,32 +29,48 @@ const NIGHT = {
   usualBed: 23 * 60 + 10, bedOff: 80,
   parts: [{ id: 'hours', points: 57, of: 100 }, { id: 'late', points: -8, of: 0 }, { id: 'broken', points: -4, of: 0 }],
   stages: { deep: 50 * 60, core: 215 * 60, rem: 110 * 60, awake: 40 * 60 },
-  need: { total: 490, start: 430, load: 40, short: 20, naps: 0, yesterday: 15.4, usualLoad: 11.6 },
+  need: { total: 490, start: 430, load: 40, short: 20, naps: 0, yesterday: 14.5, usualLoad: 11.6 },
 };
 const HEART = { icon: 'heart', name: 'Your heart took long to settle', detail: '2:10 to reach its low. Your usual is 50 minutes.' };
+// The Sleep rule of BodyScores.swift with the numbers of scores.json, so that no card shows a morning that cannot
+// happen. night: [minutes asleep, minutes needed, minutes asleep after his usual (under 0: before), minutes awake].
+// It gives the score and what each part cost: hours as the spec says, the other two as the parts card rounds them.
+function rule([asleep, needed, off, awake], counted = true) {
+  const hours = Math.min(Math.max((asleep / needed - 0.45) / 0.55, 0), 1);
+  const late = !counted ? 0 : 0.3 * Math.min(off > 0 ? 0.0075 * Math.max(off - 17, 0) : 0.4 * Math.sqrt(Math.max(-off - 40, 0)) / 30, 1);
+  const broken = 0.2 * Math.min(Math.max((awake - 12) / 80, 0), 1);
+  const score = Math.round(hours * (1 - late - broken) * 100), exact = [hours * late * 100, hours * broken * 100], took = exact.map(Math.floor);
+  took[exact[0] - took[0] >= exact[1] - took[1] ? 0 : 1] += Math.round(hours * 100) - score - took[0] - took[1];
+  return { score, hours: Math.round((1 - late - broken) * 100) - score, late: took[0], broken: took[1] };
+}
+// What yesterday's Load adds to the hours needed, in minutes
+const loadAdds = load => Math.round(117 / (1 + Math.exp((17.3 - load) / 4.3)));
+const SHORT = { part: 'hours', icon: 'sleep', name: 'Short of what you needed' };
+const LATE = { part: 'late', icon: 'ontime', name: 'Late' };
 const COST = {
   two: {
-    score: 45, title: 'Too little sleep, then a late bedtime.', titleB: 'Too little sleep cost 34 points, a late bedtime 8.',
+    night: [375, 490, 80, 40], score: 45, title: 'Too little sleep, then a late bedtime.', titleB: 'Too little sleep cost 34 points, a late bedtime 8.',
     rows: [
-      { icon: 'sleep', name: 'Short of what you needed', detail: 'By 1:55. Yesterday was hard, so you needed 8:10.', points: 34 },
-      { icon: 'ontime', name: 'Late', detail: 'Asleep at 12:30 AM, 1:20 after your usual.', points: 8 },
+      { ...SHORT, detail: 'By 1:55. Yesterday was hard, so you needed 8:10.', points: 34 },
+      { ...LATE, detail: 'Asleep at 12:30 AM, 1:20 after your usual.', points: 8 },
     ],
     also: [HEART],
   },
-  one: {
-    score: 71, title: 'Too little sleep.',
-    rows: [{ icon: 'sleep', name: 'Short of what you needed', detail: 'By 50 minutes. You needed 7:40.', points: 20 }],
-  },
-  none: { score: 95, title: 'Nothing cost you much.', titleB: 'Nothing cost you much.', line: '7:30 asleep of 7:40, on time, 12 minutes awake.', rows: [] },
-  noneHeart: { score: 95, title: 'Nothing cost you much.', line: '7:30 asleep of 7:40, on time, 12 minutes awake.', rows: [], also: [HEART] },
+  // a usual day before: the need is 25 minutes over where it starts, and no reason is named
+  one: { night: [410, 455, 10, 20], score: 80, title: 'Too little sleep.', rows: [{ ...SHORT, detail: 'By 45 minutes. You needed 7:35.', points: 18 }] },
+  none: { night: [445, 455, 5, 12], score: 96, title: 'Nothing cost you much.', titleB: 'Nothing cost you much.', line: '7:25 asleep of 7:35, on time, 12 minutes awake.', rows: [] },
+  noneHeart: { night: [445, 455, 5, 12], score: 96, title: 'Nothing cost you much.', line: '7:25 asleep of 7:35, on time, 12 minutes awake.', rows: [], also: [HEART] },
   awake: {
-    score: 74, title: 'Time awake, then an early bedtime.',
+    night: [445, 455, 55, 65], score: 75, title: 'Time awake, then a late bedtime.',
     rows: [
-      { icon: 'sleep', name: 'Awake in the night', detail: '1:05 awake after you fell asleep.', points: 14 },
-      { icon: 'ontime', name: 'Early', detail: 'Asleep at 9:35 PM, 1:35 before your usual.', points: 9 },
+      { part: 'broken', icon: 'sleep', name: 'Awake in the night', detail: '1:05 awake after you fell asleep.', points: 13 },
+      { ...LATE, detail: 'Asleep at 12:05 AM, 55 minutes after your usual.', points: 8 },
     ],
   },
-  // parts the score does not have today. They stand for whatever the second Sleep study (fuel-80637241) adds
+  // an early night takes little: it needs about 3 hours to reach the 5 points of a row
+  early: { night: [455, 455, -190, 12], score: 95, title: 'An early bedtime.', rows: [{ part: 'late', icon: 'ontime', name: 'Early', detail: 'Asleep at 8:00 PM, 3:10 before your usual.', points: 5 }] },
+  // parts the score does not have today, so the rule above cannot give them. They stand for whatever the second Sleep
+  // study (fuel-80637241) adds
   other: {
     score: 68, title: 'Many wake-ups, then an uneven week.',
     rows: [
@@ -63,22 +79,34 @@ const COST = {
     ],
   },
   note: {
-    score: 45, title: 'Too little sleep, then a late bedtime.',
+    night: [375, 490, 80, 40], score: 45, title: 'Too little sleep, then a late bedtime.',
     rows: [
-      { icon: 'sleep', name: 'Short of what you needed', detail: 'By 1:55. Yesterday was hard, so you needed 8:10.', points: 34 },
-      { icon: 'ontime', name: 'Late', detail: 'Asleep at 12:30 AM, 1:20 after your usual.', points: 8 },
+      { ...SHORT, detail: 'By 1:55. Yesterday was hard, so you needed 8:10.', points: 34 },
+      { ...LATE, detail: 'Asleep at 12:30 AM, 1:20 after your usual.', points: 8 },
     ],
     also: [HEART, { icon: 'glass', bg: 'sunt', name: 'Drinks last night', detail: 'From your morning note.' }],
   },
-  missing: { score: 82, title: 'Too little sleep.', line: 'Bedtime is not counted yet. It needs 3 nights before this one.', rows: [{ icon: 'sleep', name: 'Short of what you needed', detail: 'By 45 minutes. You needed 7:40.', points: 15 }] },
+  missing: { night: [410, 455, 0, 15], counted: false, score: 81, title: 'Too little sleep.', line: 'Bedtime is not counted yet. It needs 3 nights before this one.', rows: [{ ...SHORT, detail: 'By 45 minutes. You needed 7:35.', points: 18 }] },
 };
+// Each made-up morning is held to the rule: its score, and a row for each cost of 5 points or more, two at most
+const wrong = [];
+for (const [key, c] of Object.entries(COST)) {
+  if (!c.night) continue;
+  const r = rule(c.night, c.counted !== false);
+  const rows = ['hours', 'late', 'broken'].filter(part => r[part] >= 5).sort((a, b) => r[b] - r[a]).slice(0, 2).map(part => `${part} ${r[part]}`);
+  const drawn = c.rows.map(row => `${row.part} ${row.points}`);
+  if (r.score !== c.score || rows.join() !== drawn.join()) wrong.push(`${key}: the rule gives ${r.score} with ${rows.join(', ') || 'no row'}, drawn is ${c.score} with ${drawn.join(', ') || 'no row'}`);
+}
+// The main morning's need: where it starts, a hard day of 14.5 and a night before that was 44 minutes short
+if (430 + loadAdds(14.5) + Math.round(44 * 0.45) !== 490 || loadAdds(11.6) !== 25) wrong.push('the hours needed do not follow the rule');
+if (wrong.length) { console.log('Made-up mornings the Sleep rule cannot give:\n' + wrong.join('\n')); process.exit(1); }
 // what moved a reading: the bedtime row beside the rows of today
 const PROOF = 'Patterns from your own nights, not proof. Bedtime is counted over 90 days, the others over 30.';
 const BED = (unit, by) => ({ icon: 'ontime', name: 'Asleep at 12:30 AM', detail: '1:20 after your usual of 11:10 PM.', tone: 'look', chip: by + unit });
 const MOVED = {
   hrv: {
     title: 'A late bedtime is the likely reason.', note: PROOF,
-    rows: [{ ...BED(' ms', 7), up: false }, { icon: 'load', name: 'Hard day yesterday', detail: 'Load 15.4, usual 11.6.', tone: 'look', chip: '5 ms', up: false }],
+    rows: [{ ...BED(' ms', 7), up: false }, { icon: 'load', name: 'Hard day yesterday', detail: 'Load 14.5, usual 11.6.', tone: 'look', chip: '5 ms', up: false }],
   },
   resting: {
     title: 'A late bedtime or a short night is the likely reason.', note: PROOF,
@@ -87,7 +115,7 @@ const MOVED = {
   },
   before: {
     ok: true, id: 'hrv', k: TODAY, title: 'A hard day yesterday is the likely reason.', note: 'A pattern from the 30 days before, not proof.',
-    rows: [{ id: 'load', name: 'Hard day yesterday', detail: 'Load 15.4, usual 11.6. After days like it: 5 ms lower, 9 days against 21.', change: -5, tone: 'look', with: 9, without: 21 }],
+    rows: [{ id: 'load', name: 'Hard day yesterday', detail: 'Load 14.5, usual 11.6. After days like it: 5 ms lower, 9 days against 21.', change: -5, tone: 'look', with: 9, without: 21 }],
   },
 };
 
@@ -193,16 +221,19 @@ const MOVED = {
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(80);
     if (check) misses.push(...await audit(page, name));
-    const png = clip ? await page.locator(clip).first().screenshot() : await page.screenshot();
+    const part = clip && page.locator(clip).first();
+    const png = part ? await part.screenshot() : await page.screenshot();
+    const wide = part ? Math.round((await part.boundingBox()).width) : width; // points, so a board can show it at its real size
     const words = await page.evaluate(sel => N.words(document.querySelector(sel)), clip || '#app');
     if (RAW) fs.writeFileSync(path.join(RAW, name + '.png'), png);
     await page.setViewportSize({ width, height: tall });
-    return { png, words, width: clip ? width : width };
+    return { png, words, wide };
   }
   const E = (fn, arg) => ({ fn, arg });
 
   // Lays pictures side by side under their captions, and saves the board. items: [{ caption, note, png, width }]
-  async function board(name, title, note, items, columns, width = 300) {
+  // real: each picture at the size it has on the phone. Else all at `width`
+  async function board(name, title, note, items, columns, width = 300, real = false) {
     const page = await browser.newPage({ viewport: { width: 900, height: 900 }, deviceScaleFactor: 2 });
     const face = (file, family, weight) => `@font-face{font-family:'${family}';font-weight:${weight};src:url(data:font/woff2;base64,${fs.readFileSync(ROOT + 'fonts/' + file).toString('base64')})}`;
     const css = face('bricolage-grotesque-latin-800.woff2', 'B', 800) + face('dm-sans-latin-400.woff2', 'D', 400) + face('dm-sans-latin-700.woff2', 'D', 700) + `
@@ -210,10 +241,10 @@ const MOVED = {
       #b{width:max-content;padding:24px}
       h1{font-family:B;font-size:26px;margin:0 0 4px}
       .n{font-size:16px;max-width:${Math.max(560, columns * (width + 20) - 20)}px;margin:0 0 18px;line-height:1.35}
-      .g{display:grid;grid-template-columns:repeat(${columns},max-content);gap:22px 20px;align-items:start}
-      .c{font-weight:700;font-size:16px;margin:0 0 6px;line-height:1.3;min-height:62px}.c span{display:block;font-weight:400}
+      .g{display:grid;grid-template-columns:repeat(${columns},${real ? width + 'px' : 'max-content'});gap:22px 20px;align-items:start}
+      .c{font-weight:700;font-size:16px;margin:0 0 6px;line-height:1.3;min-height:84px}.c span{display:block;font-weight:400}
       img{display:block;border-radius:12px;outline:2px solid #14102B}`;
-    const cell = i => `<div style="width:${i.show || width}px"><p class="c">${i.caption}${i.note ? `<span>${i.note}</span>` : ''}</p><img src="data:image/png;base64,${i.png.toString('base64')}" style="width:${i.show || width}px"></div>`;
+    const cell = i => `<div style="width:${real ? i.wide : width}px"><p class="c">${i.caption}${i.note ? `<span>${i.note}</span>` : ''}</p><img src="data:image/png;base64,${i.png.toString('base64')}" style="width:${real ? i.wide : width}px"></div>`;
     await page.setContent(`<style>${css}</style><div id="b"><h1>${title}</h1><p class="n">${note}</p><div class="g">${items.map(cell).join('')}</div></div>`);
     await page.evaluate(() => document.fonts.ready);
     await page.locator('#b').screenshot({ path: OUT + name + '.png' });
@@ -229,12 +260,12 @@ const MOVED = {
     items.push({ caption: 'Before', note: 'As built today.', ...await snap(p, '01-before', null, { check: false }) });
     await done(p);
     p = await sleepPage();
-    items.push({ caption: 'After, A', note: 'Recommended. The card takes the place of “What made 45”.', ...await snap(p, '01-a', E(c => N.costA(c), COST.two)) });
+    items.push({ caption: 'After, A', note: 'Recommended. It takes the place of “What made 45”. “What moved it” has no row left, so it goes.', ...await snap(p, '01-a', E(c => N.costA(c), COST.two)) });
     await p.page.evaluate(() => N.dark());
     const dark = { caption: 'A in dark', note: 'Not built: the app is Light only.', ...await snap(p, '01-a-dark', E(c => N.costA(c), COST.two), { check: false }) };
     await done(p);
     p = await sleepPage();
-    items.push({ caption: 'After, B', note: 'Today’s card stays open. Only its title and the heart line are new.', ...await snap(p, '01-b', E(c => N.costB(c), COST.two)) }, dark);
+    items.push({ caption: 'After, B', note: 'Today’s card stays open, with a new title and the heart line. “What moved it” goes here too.', ...await snap(p, '01-b', E(c => N.costB(c), COST.two)) }, dark);
     await done(p);
     await board('01-what-cost-you', 'Sleep: what cost you most', 'A made-up morning: 6:15 asleep of the 8:10 needed, asleep 1:20 late, 40 minutes awake. Sleep is 45.', items, 4, 280);
   }
@@ -245,21 +276,22 @@ const MOVED = {
     const one = async (key, caption, note, { open, dark } = {}) => {
       const p = await sleepPage();
       if (dark) await p.page.evaluate(() => N.dark());
-      items.push({ caption, note, ...await snap(p, '02-' + key + (dark ? '-dark' : ''), E(([c, open]) => N.costOnly(c, open), [COST[key], open]), { clip: '#only', check: !dark }), show: 406 });
+      items.push({ caption, note, ...await snap(p, '02-' + key + (dark ? '-dark' : ''), E(([c, open]) => N.costOnly(c, open), [COST[key], open]), { clip: '#only', check: !dark }) });
       await done(p);
     };
     await one('two', 'Two things cost points', 'The largest first. Never more than two.');
     await one('one', 'One thing', 'The second cost under 5 points, so it is left out.');
     await one('none', 'Nothing cost much', 'No row, one line.');
     await one('noneHeart', 'Nothing cost much, heart slow', 'The heart line can show by itself.');
-    await one('awake', 'Other causes of today’s score', 'Time awake, and a bedtime that was early.');
+    await one('awake', 'Time awake first', '1:05 awake takes 13 points on a nearly full night.');
+    await one('early', 'An early night', 'Rare: it takes about 3 hours early to cost 5 points.');
     await one('other', 'Causes the score does not have yet', 'Made up, to show a new part needs only its words.');
     await one('missing', 'A part not counted yet', 'It has no line. The card says why once.');
     await one('note', 'With the morning note', 'A later task: drinks from the note, with no points.');
     await one('two', 'The row under it, opened', 'The three parts still add up to the score.', { open: true });
     await one('two', 'In dark', 'Not built.', { dark: true });
     await one('none', 'Nothing cost much, in dark', 'Not built.', { dark: true });
-    await board('02-the-mornings', 'What the card says on different mornings', 'Version A, at the size of an iPhone 390 wide. All numbers are made up.', items, 3, 390);
+    await board('02-the-mornings', 'What the card says on different mornings', 'Version A, at its size on an iPhone 390 wide. All numbers are made up.', items, 3, 390, true);
   }
 
   // ---------- 2. the bedtime row in "What moved it" ----------
@@ -279,14 +311,14 @@ const MOVED = {
     const card = async (id, key, caption, note, dark) => {
       const p = await readingPage(id);
       if (dark) await p.page.evaluate(() => N.dark());
-      cards.push({ caption, note, ...await snap(p, `03-card-${key}${dark ? '-dark' : ''}`, E(m => N.movedOnly(m), key === 'before' ? null : MOVED[key]), { clip: '#only', check: !dark && key !== 'before' }), show: 406 });
+      cards.push({ caption, note, ...await snap(p, `03-card-${key}${dark ? '-dark' : ''}`, E(m => N.movedOnly(m), key === 'before' ? null : MOVED[key]), { clip: '#only', check: !dark && key !== 'before' }) });
       await done(p);
     };
     await card('hrv', 'before', 'Today', 'Bedtime is not looked at.');
     await card('hrv', 'hrv', 'Heart rate variability', 'Largest gap first, as now.');
     await card('resting', 'resting', 'Resting heart rate', 'Late and short nights are mostly the same nights. The lower row says so.');
     await card('resting', 'resting', 'Resting heart rate, in dark', 'Not built.', true);
-    await board('04-bedtime-row-cards', 'The card, at its real size', 'An iPhone 390 wide. The row shows only after a night over an hour later than usual.', cards, 2, 390);
+    await board('04-bedtime-row-cards', 'The card, at its real size', 'An iPhone 390 wide. The row shows only after a night over an hour later than usual.', cards, 2, 390, true);
   }
 
   // ---------- 3. the morning note ----------
@@ -295,7 +327,7 @@ const MOVED = {
     const items = [];
     let p = await phone();
     items.push({ caption: 'Today, as built', note: 'The scores show as the app opens.', ...await snap(p, '05-before', null, { check: false }) });
-    items.push({ caption: 'A: a card on Today', note: 'Recommended. It stands where the scores will be.', ...await snap(p, '05-a', E(a => N.noteA(a), {})) });
+    items.push({ caption: 'A: a card on Today', note: 'Recommended. Where the scores will be, with Skip at its top.', ...await snap(p, '05-a', E(a => N.noteA(a), {})) });
     await done(p);
     p = await phone();
     items.push({ caption: 'A, three taps later', note: '“Show my scores” saves and shows Today as built.', ...await snap(p, '05-a-answered', E(a => N.noteA(a), SOME)) });
@@ -310,7 +342,7 @@ const MOVED = {
     const darkB = { caption: 'B in dark', note: 'Not built.', ...await snap(p, '05-b-dark', E(a => N.noteB(a), SOME), { whole: false, check: false }) };
     await done(p);
     items.push(dark, darkB);
-    await board('05-morning-note', 'The morning note', 'Asked on the iPhone, before the scores show. Skipping is one tap on “Show my scores” with nothing chosen.', items, 3, 300);
+    await board('05-morning-note', 'The morning note', 'Asked on the iPhone, before the scores show. Skipping is one tap: “Skip” in A, the close button in B.', items, 3, 300);
   }
 
   // ---------- fixing the note later that day ----------
@@ -320,7 +352,7 @@ const MOVED = {
       const p = await sleepPage();
       if (dark) await p.page.evaluate(() => N.dark());
       const shot = await snap(p, '06-' + key, E(([a, past]) => { N.noteRow(a, past); N.alone(N.cardOf('Your morning note')); }, [a, past]), { clip: '#only', check: !dark });
-      items.push({ caption, note, ...shot, show: 406 });
+      items.push({ caption, note, ...shot });
       await done(p);
     };
     await row('answered', SOME, 'On the Sleep page, answered', 'Above “How Sleep is worked out”.');
@@ -329,9 +361,9 @@ const MOVED = {
     await row('past', SOME, 'An earlier day', 'It can no longer be changed.', { past: true });
     await row('answered-dark', SOME, 'In dark', 'Not built.', { dark: true });
     let p = await sleepPage();
-    items.push({ caption: '“Change it” opens the same three questions', note: 'A tap on a chosen answer clears it.', ...await snap(p, '06-sheet', E(([c, a]) => { N.costA(c); N.noteSheet(a); }, [COST.two, SOME]), { whole: false }), show: 406 });
+    items.push({ caption: '“Change it” opens the same three questions', note: 'A tap on a chosen answer clears it.', ...await snap(p, '06-sheet', E(([c, a]) => { N.costA(c); N.noteSheet(a); }, [COST.two, SOME]), { whole: false }) });
     await done(p);
-    await board('06-fix-it-later', 'Changing the note later that day', 'A card on the Sleep page, at its real size. It can be changed until the day ends.', items, 3, 390);
+    await board('06-fix-it-later', 'Changing the note later that day', 'A card on the Sleep page, at its real size. It can be changed until the day ends.', items, 3, 390, true);
   }
 
   // ---------- the largest text and the narrowest phone ----------
@@ -340,19 +372,19 @@ const MOVED = {
     for (const [width, text, word] of [[320, 1.2, '320 wide, largest text'], [390, 1.2, '390 wide, largest text'], [320, 1, '320 wide']]) {
       const tag = `${width}-${text === 1 ? 'usual' : 'large'}`;
       let p = await sleepPage({ width, text });
-      items.push({ caption: `What cost you most, ${word}`, ...await snap(p, `07-cost-${tag}`, E(c => N.costOnly(c), COST.note), { clip: '#only' }), show: width + 16 });
+      items.push({ caption: `What cost you most, ${word}`, ...await snap(p, `07-cost-${tag}`, E(c => N.costOnly(c), COST.note), { clip: '#only' }) });
       await done(p);
       p = await readingPage('resting', { width, text });
-      items.push({ caption: `The bedtime row, ${word}`, ...await snap(p, `07-moved-${tag}`, E(m => N.movedOnly(m), MOVED.resting), { clip: '#only' }), show: width + 16 });
+      items.push({ caption: `The bedtime row, ${word}`, ...await snap(p, `07-moved-${tag}`, E(m => N.movedOnly(m), MOVED.resting), { clip: '#only' }) });
       await done(p);
       p = await phone({ width, text });
-      items.push({ caption: `The note, A, ${word}`, ...await snap(p, `07-note-a-${tag}`, E(a => { N.noteA(a); N.alone(document.querySelector('.mnote')); }, SOME), { clip: '#only' }), show: width + 16 });
+      items.push({ caption: `The note, A, ${word}`, ...await snap(p, `07-note-a-${tag}`, E(a => N.noteA(a), SOME), { whole: false }) });
       await done(p);
       p = await phone({ width, text });
-      items.push({ caption: `The note, B, ${word}`, ...await snap(p, `07-note-b-${tag}`, E(a => N.noteB(a), SOME), { whole: false }), show: width + 16 });
+      items.push({ caption: `The note, B, ${word}`, ...await snap(p, `07-note-b-${tag}`, E(a => N.noteB(a), SOME), { whole: false }) });
       await done(p);
     }
-    await board('07-large-text-and-320', 'The largest text, and a phone 320 wide', 'Each part at its real size. Text is 1.2 times, the most the app grows. A phone 320 wide is 568 tall: there the sheet of B needs a scroll to reach its button.', items, 4, 390);
+    await board('07-large-text-and-320', 'The largest text, and a phone 320 wide', 'Each part at its real size. Text is 1.2 times, the most the app grows. The note is drawn as the first screen: a phone 320 wide is 568 tall, and there both versions need a scroll to reach “Show my scores”. Skip and the close button are on the first screen.', items, 4, 390, true);
   }
 
   await browser.close();
