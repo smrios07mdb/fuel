@@ -115,7 +115,7 @@ private func pottering(to hour: Double, bpm: Double = 66) -> [BodyDays.Beat] {
         ("nap", [7, 7, 6], "Steady", "0 0 +"),
         ("short night", [3, 3, 2], "Low", "0 0 -"),
         ("short night and a nap", [3, 3, 4], "Low", "0 0 -"),
-        ("very hard day, good vitals", [8, 6, 3], "Low", "- + 0"),
+        ("very hard day, good vitals", [8, 5, 3], "Low", "- + 0"),
         ("three hours of sleep, good vitals", [3, 3, 3], "Low", "0 + -"),
         ("bad vitals", [2, 2, 2], "Low", "0 - 0"),
         ("short night and a hard lift", [3, 3, 2], "Low", "- 0 -"),
@@ -703,7 +703,7 @@ private func pottering(to hour: Double, bpm: Double = 66) -> [BodyDays.Beat] {
         #expect(live(body, danced)?.activity == live(morning(), day(pottering(to: 21)))?.activity)
         // The phone's later Load costs what it would have after a quiet night.
         let rules = settings.load
-        let points = 13 * (exp(15 / 4.9) - 1) + 13 * (exp(9 / 4.9) - 1)
+        let points = 13 * (exp(15 / 4.0) - 1) + 13 * (exp(9 / 4.0) - 1)
         body.load?.value = BodyScores.squeeze(points, rules)
         #expect(abs(BodyScores.load(body.load!.value, without: 15, rules) - 9) <= 0.3)
         #expect(BodyScores.load(9, without: 0, rules) == 9 && BodyScores.load(9, without: 10, rules) == 0)

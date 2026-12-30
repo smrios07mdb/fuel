@@ -43,7 +43,7 @@
       { "word": "Ease off", "from": 37, "loadToSpreads": 0 },
       { "word": "Rest", "from": 0, "loadToSpreads": -1 }
     ],
-    "aim": { "leastSpread": 2, "leastTop": 5, "step": 0.5 }
+    "aim": { "leastSpread": 2, "leastTop": 6, "step": 0.5 }
   },
   "live": {
     "note": "Starting guesses until fitted to Sergio's own logs. Each part runs from -1 to 1, and 0 is his usual.",
@@ -99,12 +99,12 @@
   "load": {
     "leastFraction": 0.25,
     "minuteScale": 0.64,
-    "minuteGrowth": 1.92,
-    "pointsPerLiftingMinute": 1.5,
+    "minuteGrowth": 4,
+    "pointsPerLiftingMinute": 2.4,
     "longestPauseMinutes": 30,
     "leastRecordShare": 0.25,
     "longestSessionMinutes": 180,
-    "curveScale": 4.9,
+    "curveScale": 4.0,
     "curvePoints": 13,
     "top": 21,
     "effortLowFraction": 0.25,
@@ -116,6 +116,7 @@
     "topHeartAtBirth": 208,
     "topHeartDropPerYear": 0.7,
     "ageIfNotSet": 35,
+    "restingLeastDays": 5,
     "restingIfUnknown": 60
   },
   "workoutPage": {

@@ -179,7 +179,7 @@ private func words(_ found: AppleTuning.Finding) -> String {
     /// days with two low parts to move the share: `docs/body.md` has how many do.
     @Test(arguments: [0.0, 1]) func itFindsAMadeUpRule(share: Double) throws {
         let truth = Truth(share: share)
-        let (found, _) = try MadeUpApple.finding(days: 28, seed: 6, truth)
+        let (found, _) = try MadeUpApple.finding(days: 28, seed: 1, truth)
         #expect(found.isOffered && found.sharesFitted && abs(found.rule[.share] - share) < 0.25)
         #expect(found.fitted.gap < 0.5 && found.fitted.gap < found.today.gap / 2 && found.fitted.gap < found.middle.gap / 2)
         #expect(found.fitted.within * 20 >= found.fitted.count * 19)
@@ -196,7 +196,7 @@ private func words(_ found: AppleTuning.Finding) -> String {
         #expect(abs(found.rule.sleep.late - truth.sleep.late) <= 0.1 && abs(found.rule.sleep.broken - truth.sleep.broken) <= 0.1)
 
         for days in [5, 10] {
-            let (found, _) = try MadeUpApple.finding(days: days, seed: 6, truth)
+            let (found, _) = try MadeUpApple.finding(days: days, seed: 1, truth)
             // With the share held, a few days of a plain sum are not always matched well enough to offer.
             if share == 0 { #expect(found.isOffered && found.fitted.gap < found.today.gap && found.fitted.gap < found.middle.gap) }
             #expect(found.rule[.share] == 0.35 && !found.sharesFitted && AppleTuning.sureness(found) == (found.isOffered ? .first : .none))

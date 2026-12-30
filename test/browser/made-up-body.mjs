@@ -301,7 +301,7 @@ export const bodyWorkout = (day, name, more = {}) => {
     mean: Math.round(known.reduce((a, b) => a + b, 0) / known.length), top: Math.max(...known),
     steadyFrom: 84, hardFrom: 129, easy, steady: known.length - easy - hard, hard,
     steadyPoints: shape.steadyPoints, hardPoints: shape.hardPoints, heartLoad: shape.heartLoad,
-    lifting: shape.lifting, liftingPoints: 1.5,
+    lifting: shape.lifting, liftingPoints: 2.4,
     usual: shape.usual, usualCount: 6, usualNeeded: 3, usualDays: 30,
     last: shape.last.map((load, i) => ({ k: addDays(day.k, [-3, -7, -10][i]), load })), lastDays: 90,
     ...more,

@@ -54,7 +54,7 @@ These are mTOR's own rules. They are starting points, to be tuned on Sergio's ow
 - Heart rate variability is Apple's RMSSD, read during sleep. It needs iOS 27 and watchOS 27. A night with under 20 readings has none. SDNN, Apple's older measure, never stands in for it.
 - ATP shows "Learning your usual" in place of a number until 7 nights are in.
 - Apple's own Sleep Score cannot be read by apps. Do not try.
-- The published method behind Load is Banister's training impulse. The MIT-licensed project Pulsr (github.com/0xCodez/pulsr, `docs/ALGORITHMS.md`) has worked rules for baselines and Load; its code may be reused with its notice. Copy nothing from projects without a licence.
+- The published method behind Load is Banister's training impulse. Load keeps its shape and counts hard minutes for more ("Load", below). The MIT-licensed project Pulsr (github.com/0xCodez/pulsr, `docs/ALGORITHMS.md`) has worked rules for baselines and Load; its code may be reused with its notice. Copy nothing from projects without a licence.
 
 The morning ATP has three bands. The word always sits beside the colour. The live number on the watch has four ranges of its own ("The four ranges of the live number" below).
 
@@ -68,7 +68,7 @@ Sergio chose on Dec 23, 2026 that a usual night says Go and that Rest shows on a
 
 - A night where every reading is usual scores 68, so it says Go.
 - Go from 57 and Rest under 37 are a starting point. They are not Whoop's cut-offs: on made-up years Go shows on about 7 days in 10. Set both again from his own spread of ATP once 90 watch nights are in. Both are in `scores.json`.
-- Usual Load and its spread come from the 30 days before. The spread counts as at least 2, and no range is narrower than 2. Rest always leaves room for a Load of 5: an easy half hour walk is 3.4 by itself, and the rest is for moving about the house. The ends are rounded to halves. With under 7 days of Load there is a band and no range.
+- Usual Load and its spread come from the 30 days before. The spread counts as at least 2, and no range is narrower than 2. Rest always leaves room for a Load of 6: an easy half hour walk is about 4.5 by itself, and the rest is for moving about the house. It was 5 until Dec 29, 2026, when that walk was 3.4. The ends are rounded to halves. With under 7 days of Load there is a band and no range.
 
 ### How they are worked out
 
@@ -275,17 +275,25 @@ d. Apple, [the watch guide on training load](https://support.apple.com/guide/wat
 
 The aim is a number close to Whoop's strain, on the same 0 to 21. Sergio chose this on Dec 24, 2026. It copies that score, and a day without lifting is where the two differ most.
 
-- A minute at `x` of the way from resting to top heart rate earns `x × 0.64 × e^(1.92x)` points, Banister's rule. Top heart rate is 208 less 0.7 for each year of age in the profile, or the highest minute of the last 30 days if that is more.
+Sergio chose the numbers below on Dec 29, 2026, after a study of his days with both devices. Before that a minute earned `x × 0.64 × e^(1.92x)`, a lifting minute added 1.5, the curve was `4.9 × ln(1 + points / 13)`, and resting heart rate was the day's own value. Days without lifting read low then, and hard cardio most of all. Whoop does not publish its rule, so the match is a fit and not a copy.
+
+- A minute at `x` of the way from resting to top heart rate earns `x × 0.64 × e^(4x)` points. That is the shape of Banister's rule with a growth of 4, where his is 1.92: a hard minute counts for far more than an easy one. A minute under a quarter of the way earns nothing.
+- Top heart rate is 208 less 0.7 for each year of age in the profile, or the highest minute of the last 30 days if that is more.
+- Resting heart rate is the mean of Apple's values of the 30 days before, never the day's own first. The day's own value moves by several beats from one day to the next, and through the day itself. That moves the quarter of the way with it, and drops or adds many easy minutes.
+  - The mean needs 5 of the 30 days to have a value, as in the study.
+  - With fewer, as in the first days with the watch, the day's own value counts. With none of its own, the mean of the few counts. With no value at all it is 60.
+  - The phone works it out and sends it to the watch with the top heart rate, so both measure today between the same two.
 - Heart rate always sets a workout's Load when at least half of its minutes have one, short gaps joined. With less, such as when the watch came off after a minute, its effort score does, for all of its minutes. Without an effort score, what heart rate there is counts. His own score wins over Apple's estimate, and two records of one workout count once.
 - For effort, 1 is a quarter of the way up and 10 is the top. That runs higher than heart rate, most of all in lifting. So the points are multiplied by how the two compared in his own workouts of that name in the 30 days before: the middle one, from 3 workouts with an effort score and heart rate in at least half of their minutes. Until there are 3, by 0.5, which is a guess.
-- Each minute of lifting adds 1.5 points on top of its heart rate. Lifting is a workout done in mTOR, from its first tick to its last, or a strength workout by any app in Apple Health. A session with two records counts each minute once.
+- Each minute of lifting adds 2.4 points on top of its heart rate. This is mTOR's own choice, so that an hour of lifting with no heart rate stays about 10. Whoop does not publish how it scores lifting and can change it, and a later change there is no reason to fit this again. Lifting is a workout done in mTOR, from its first tick to its last, or a strength workout by any app in Apple Health. A session with two records counts each minute once.
 - A set ticked hours late stretches mTOR's own session. So a pause of more than 30 minutes between two ticks is left out, and what remains is joined with any other app's record. Two waits are kept however long, in a workout of 3 hours or less. One is from Start to the first tick, when the watch saved the workout after its last tick. The other is after the first tick, when two or more sets were ticked after it. Sergio chose the second on Dec 24, 2026.
 - Sessions from an older tracker have no tick times. There, another app's record counts in place of mTOR's when it covers a quarter of it or more.
 - A strength workout over 3 hours, by any app, was never ended, so its minutes do not count. Only the parts that mTOR's ticks show do. A lift with no length to trust, no heart rate and no effort score has no Load, which is not zero.
 - The number of sets does not change Load. Sets with no time, such as ones brought from an older tracker, show in the day and add nothing.
 - Heart rate is one mean a minute from Apple Health, whichever devices wrote it. So a minute that the watch and Whoop both measured counts once, at the mean of the two.
-- The day's points become `4.9 × ln(1 + points / 13)`, held to 21. By themselves, an easy half hour walk is about 3.4, an hour of lifting with no heart rate about 10, and a hard hour about 12. It takes about 930 points to reach 21.
-- Every day is worked out from its readings each time, none is kept. So a change of the rule changes past days too, and usual Load is always on the same scale as today's.
+- The day's points become `4.0 × ln(1 + points / 13)`, held to 21. By themselves, an easy half hour walk is about 4.5, a moderate hour about 10, an hour of lifting with no heart rate about 10, and a hard hour about 16. Easy is 35% of the way from resting to top heart rate, moderate 50% and hard 80%. It takes about 2,460 points to reach 21.
+- Every day is worked out from its readings each time, none is kept. So a change of the rule changes past days too, and usual Load is always on the same scale as today's. The change of Dec 29, 2026 did that with no setting: every past day, the usual and each aim moved with it.
+- Other numbers read the Load and were not fitted again then: the hours needed ("Sleep"), a hard day of 13 or more and an easy one of 2 under usual (the week view and "What moved"), the least usual Load of 5 in the live number, and the 0.5 for an effort score with nothing to compare it with.
 - Readings up to 10 minutes apart are joined by a straight line, because outside a workout the watch looks every few minutes.
 - A day's Load has the minutes from its midnight to the next. A workout that runs past midnight is measured to its end, with the next day's heart rate, so its day has one Load on every page. Its own Load has all of its minutes.
 - A day with no heart rate, effort or lifting time has no Load. It is not zero.
@@ -368,7 +376,7 @@ Once Apple Health is connected, Sergio never has to tap a button for it. "Read A
 
 | Finding | Rule | Order in Week, Month, 6 months |
 | --- | --- | --- |
-| ATP dipped after hard days | A hard day has a Load of 13 or more: a hard hour on top of an ordinary day. An ordinary hour of lifting stays just under it. ATP fell 10 points or more from the morning of the first one, within 2 days of the last one. It is back when it is where it was that morning | 1, 2, not used |
+| ATP dipped after hard days | A hard day has a Load of 13 or more: an hour two thirds of the way from resting to top heart rate reaches it by itself. An ordinary hour of lifting stays under it. ATP fell 10 points or more from the morning of the first one, within 2 days of the last one. It is back when it is where it was that morning | 1, 2, not used |
 | ATP rose or fell | The means of the first and the last third, each 3 marks or more, are 8 points or more apart | 2, 1, 1 |
 | ATP said Go every morning | All 7 days | 3, not used, not used |
 | One low day or week | 15 points or more under the mean of the others | 4, 3, 2 |
