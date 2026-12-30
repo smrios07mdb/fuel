@@ -235,7 +235,7 @@ Opens from the Sleep drawing and from the Sleep row. From top to bottom:
 
 1. The bean, hours asleep against hours needed, and the score against the usual.
 2. **What made 84.** The three parts of the score as points that add up: Hours out of 100, then what Bedtime and Time awake took away. (The picture is from before Dec 29, 2026: Hours, On time and Asleep in bed gave 60, 20 and 20.)
-3. **Last night.** One bar of the night's stages with their lengths. It shows only when the watch recorded stages, and the note says they are not in the score.
+3. **Last night.** One bar of the night's stages, then each stage's length and its percent of the whole bar. The percents add up to 100. It shows only when the watch recorded stages, and the note says they are not in the score.
 4. **Why you needed 8:00.** Where the need starts, what yesterday's Load and the night before added, and what naps took off.
 5. How it has moved, what moved it and what you can do, as on a reading page. What you can do is tonight's bedtime.
 

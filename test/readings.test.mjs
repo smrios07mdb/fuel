@@ -319,7 +319,7 @@ test('the Sleep page of a full night: the parts that add up, the night, the need
     ['How it has moved', 'Under 7:10 asleep on 3 of the last 7 nights.'], ['What you can do', 'Be asleep by 10:45 PM tonight.'],
   ]);
   assert.match(said, /Hours 73 of 100 points Bedtime Took 2 points Asleep at 11:20 PM\. Usual: 10:50 PM\. Time awake Took 9 points Awake for 1:01 after you fell asleep\./);
-  assert.match(said, /Deep 1:02 h Core 3:50 h REM 1:56 h Awake 1:01 h Stages are not in the score\. Why you needed 8:00 /);
+  assert.match(said, /Deep 1:02 h 13% Core 3:50 h 49% REM 1:56 h 25% Awake 1:01 h 13% Stages are not in the score\. Why you needed 8:00 /);
   assert.match(said, /Where it starts 7:10 Yesterday’s Load, 12\.8, over usual \+0:30 Too little sleep the night before \+0:20 Needed last night 8:00/);
   assert.match(said, /7:10, where your need starts Sleep, last 7 nights 69, 1 below usual Sleep, last 30 nights 70, 2 above the 30 before/);
   assert.match(said, /tonight\. The same bedtime every night costs no points\. How Sleep is worked out Sleep says how well last night covered what your body needed, 0 to 100\. Hours make the score: 100 for all the hours you needed/);
@@ -332,6 +332,24 @@ test('the points of the Sleep page are the Sleep of Today, or they are not shown
   assert.match(words(app.screen()), /Working out this night… How Sleep is worked out Sleep says how well last night covered what your body needed, 0 to 100\.$/);
   app.context.window.fuelBodySleep(JSON.stringify(bodySleep(k, sleepDay(k, { sleep: 79 }), { parts: [{ id: 'hours', points: 83, of: 100 }, { id: 'late', points: -3, of: 0 }, { id: 'broken', points: -1, of: 0 }] })));
   assert.deepEqual(cards(app)[0], ['What made 79', 'Hours cost the most: 1:12 short.']);
+});
+
+test('each stage says its percent of the whole night, and the percents add up to 100', async () => {
+  const rows = async stages => {
+    const { app } = await openSleep(sleepDay, { stages });
+    return [...app.screen().matchAll(/<div class="rsum srow">(.*?)<\/div>/g)].map(m => words(m[1]).trim());
+  };
+  // two shares end in a half: the first of them takes the point that is left
+  assert.deepEqual(await rows({ deep: 3600, core: 14400, rem: 7200, awake: 3600 }),
+    ['Deep 1:00 h 13%', 'Core 4:00 h 50%', 'REM 2:00 h 25%', 'Awake 1:00 h 12%']);
+  // under half a percent says so, takes no point that is left, and no time at all is 0%
+  assert.deepEqual(await rows({ deep: 9960, core: 9960, rem: 9960, other: 120, awake: 0 }),
+    ['Deep 2:46 h 34%', 'Core 2:46 h 33%', 'REM 2:46 h 33%', 'Asleep, no stage 0:02 h &lt;1%', 'Awake 0:00 h 0%']);
+  const app = (await openSleep()).app;
+  for (const night of [[1, 1, 1, 0, 0], [3600, 3600, 3600, 3600, 3600], [3720, 13800, 6960, 0, 3660], [110, 110, 110, 110, 29560]]) {
+    const whole = app.run(`stagePercents(${JSON.stringify(night)})`);
+    assert.equal(whole.reduce((a, n) => a + n), 100, String(night));
+  }
 });
 
 test('a night without stages has no card for them, and before 3 nights Bedtime is not counted', async () => {

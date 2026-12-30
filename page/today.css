@@ -160,6 +160,12 @@ button.ccol:active{transform:translate(3px,3px)}
 .stage.night{height:26px;margin:10px 0}
 .stage.night i{flex:0 1 auto}
 .stage.night i:last-child{border-right:0}
+/* a stage's row: hours and percent each end in a column, under the name when they do not fit beside it */
+.srow{flex-wrap:wrap;row-gap:2px}
+.srow>span{white-space:nowrap}
+.srow>b{display:flex;gap:8px;margin-left:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
+.srow>b span{min-width:3.5em}
+.srow>b span+span{min-width:2.8em}
 .brow{display:flex;align-items:center;gap:10px;min-height:var(--row);padding:8px 0;border-top:2px solid var(--violet-tint)}
 .micro+.brow{border-top:0}
 .mrow{padding:12px 0}
