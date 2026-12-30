@@ -8,6 +8,9 @@ import { bodyDay, emptyDay } from './made-up-body.mjs';
 const TODAY = '2030-01-15';
 const PROGRAM = readFileSync(new URL('made-up-program.json', import.meta.url), 'utf8');
 const LIME = 'rgb(198, 244, 50)', VIOLET = 'rgb(91, 46, 255)';
+// the scores card and its cells (docs/three-cells.md): a new install has Night blue and Load in Grape
+const NIGHT = 'rgb(20, 27, 77)', LIGHT_LINE = 'rgb(241, 236, 255)', BLUE = 'rgb(143, 177, 255)', ORANGE = 'rgb(255, 138, 31)', RED = 'rgb(255, 59, 82)';
+const GRAPE = 'rgb(188, 92, 255)', GRAPE_PALE = 'rgb(232, 200, 255)', LILAC = 'rgb(181, 161, 255)', DIM = 'rgb(27, 22, 56)';
 // the day of the approved pictures: a walk before breakfast, Load to aim for from 6 to 8
 const morning = k => bodyDay(k, {
   load: 1.2, loadFrom: 6, loadTo: 8, tonight: { bed: 22 * 60 + 50, wake: 6 * 60 + 45, base: 455, fromLoad: 10 },
@@ -118,7 +121,8 @@ test('in the morning the cell has the names, the drawings and the bars, and one 
   expect(asked).toEqual([TODAY]);
   await expect(title(page)).toHaveText('Today');
   await expect(page.locator('nav').getByRole('button')).toHaveText(['Today', 'Foods', '', 'Train', 'Progress']);
-  await expect(cell(page)).toHaveCSS('background-color', VIOLET);
+  await expect(cell(page)).toHaveCSS('background-color', NIGHT);
+  await expect(cell(page)).toHaveCSS('color', WHITE);
   await expect(cell(page).locator('.ccol')).toHaveText([/^\s*Sleep\s*84\s*7:42 of 8:00$/, /^\s*ATP\s*72$/, /^\s*Load\s*1\.2\s*aim 6–8$/]);
   await expect(cell(page).getByRole('img')).toHaveCount(2); // Sleep and Load, by name: Tor sits in the button to ATP
   await expect(cell(page).getByRole('img', { name: '84', exact: true })).toBeVisible();
@@ -164,15 +168,19 @@ test('in the morning the cell has the names, the drawings and the bars, and one 
   await shot(page, 'morning');
 });
 
-test('today’s aim is two lime marks on the heart, and there is none without a range', async ({ context }) => {
+test('Load has two ink lines a side and its aim on the bar in its colour, and neither without a range', async ({ context }) => {
   const phone = await openToday(context);
   const { page } = phone;
   const load = cell(page).locator('.ccol').nth(2);
-  await expect(load.locator('.bit.heart .aim')).toHaveCSS('stroke', LIME);
-  // VoiceOver reads the words, and the screen has the short dash under a bar with the aim in lime
+  await expect(load.locator('.bit.load .aim')).toHaveCount(4);
+  await expect(load.locator('.bit.load .aim').first()).toHaveCSS('fill', INK);
+  // VoiceOver reads the words, and the screen has the short dash under a bar with the aim in Load's colour
   await expect(load.locator(':scope > span')).toHaveText('aim 6–8');
   await expect(load).toHaveAccessibleName('1.2, Load, aim 6 to 8. Open Load');
-  await expect(load.locator('.goal')).toHaveCSS('background-color', LIME);
+  await expect(load.locator('.goal')).toHaveCSS('background-color', GRAPE);
+  // the bar has the card's light line, and on Night blue the card shows through it
+  await expect(load.locator('.dbar')).toHaveCSS('border-top-color', LIGHT_LINE);
+  await expect(load.locator('.dbar')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   // the bar runs from 0 to 21, and the mark is the Load so far
   const [track, goal, mark] = await Promise.all(['.dbar', '.goal', '.sofar'].map(part => load.locator(part).boundingBox()));
   const at = v => track.x + 2 + (track.width - 4) * v / 21;
@@ -182,6 +190,24 @@ test('today’s aim is two lime marks on the heart, and there is none without a 
   await phone.answer({ ...morning(TODAY), loadFrom: undefined, loadTo: undefined });
   await expect(load.locator('.aim, .dbar')).toHaveCount(0);
   await expect(load).toHaveText(/Load\s*1\.2$/);
+});
+
+test('the ring round what the keyboard is on can be seen on the scores card: light on the dark cards, ink on the light ones', async ({ context }) => {
+  const { page } = await openToday(context);
+  // each thing in the card that takes focus, as a keyboard reaches it: Sleep, ATP, Load and the button
+  const rings = () => cell(page).locator('button').evaluateAll(all => all.map(b => {
+    b.focus({ focusVisible: true });
+    const s = getComputedStyle(b);
+    return b.matches(':focus-visible') && s.outlineStyle === 'solid' && s.outlineWidth === '2px' ? s.outlineColor : 'no ring';
+  }));
+  for (const [card, ring] of [['night', LIGHT_LINE], ['violet', LIGHT_LINE], ['soft', INK], ['sunshine', INK]]) {
+    await page.evaluate(card => { cellPick.card = card; render(); }, card);
+    await expect(cell(page)).toHaveAttribute('data-card', card);
+    expect(await rings(), card).toEqual(Array(4).fill(ring));
+  }
+  // outside the card the ring is the app's ink one
+  const row = page.locator('.hrows .hread').first();
+  expect(await row.evaluate(b => { b.focus({ focusVisible: true }); return getComputedStyle(b).outlineColor; })).toBe(INK);
 });
 
 test('the button names the workout and opens it on Train, and after one set it carries the sets done', async ({ context }) => {
@@ -258,8 +284,8 @@ test('with no readings yet, Today stays and says to wear the watch', async ({ co
   await expect(message(page)).toHaveText('No readings yet.');
   await expect(cell(page).locator('.csub')).toHaveText('Wear your watch to bed and through the day.');
   await expect(cell(page).locator('.bit text')).toHaveText(['--', '--']);
-  await expect(cell(page).locator('.aim, .bit:not(.sleep) .lit')).toHaveCount(0); // no lime, and nothing lit
-  await expect(cell(page).locator('.bit.sleep .lit')).toHaveAttribute('width', '0.00');
+  await expect(cell(page).locator('.aim, .spark, .drop, .arms')).toHaveCount(0); // no lines, and nothing a score would add
+  for (const body of await cell(page).locator('.bit .lit, .tor.atp .blob').all()) await expect(body).toHaveCSS('fill', DIM); // the dim body on Night blue
   await expect(tor(page).locator('text').last()).toHaveText('--');
   await expect(page.locator('.hread .val b')).toHaveText(Array(6).fill('––'));
   await expect(page.locator('.hread .chip')).toHaveCount(0);
@@ -341,25 +367,33 @@ const uncut = page => cell(page).evaluate(el => {
   return bad;
 });
 const DAYS = {
-  go: { eyes: 'open', fill: LIME, says: '72', day: {} },
-  ease: { eyes: 'half', fill: SUN, says: '48', day: { ready: 48, band: 'Ease off', readyDiff: -15, loadFrom: 10.5, loadTo: 12.5 } },
-  rest: { eyes: 'shut', fill: CORAL, says: '30', day: { ready: 30, band: 'Rest', readyDiff: -33, loadFrom: 0, loadTo: 10.5 } },
-  flexed: { eyes: 'happy', fill: LIME, says: '72', arms: 1, day: { load: 12.6, loadFrom: 11.5, loadTo: 14.5 } },
-  hundred: { eyes: 'happy', fill: LIME, says: '100', arms: 1, day: { ready: 100, load: 19.5, loadFrom: 17.5, loadTo: 21 } },
-  none: { eyes: 'shut', fill: WHITE, says: '--', dashed: true, day: { ready: undefined, band: undefined, readyDiff: undefined, trend: undefined, learning: true, nights: 3, nightsNeeded: 7 } },
+  go: { eyes: 'open', fill: LIME, says: '72', arms: 'go', day: {} },
+  ease: { eyes: 'half', fill: ORANGE, says: '48', arms: 'ease', day: { ready: 48, band: 'Ease off', readyDiff: -15, loadFrom: 10.5, loadTo: 12.5 } },
+  rest: { eyes: 'shut', fill: RED, says: '30', arms: 'rest', day: { ready: 30, band: 'Rest', readyDiff: -33, loadFrom: 0, loadTo: 10.5 } },
+  flexed: { eyes: 'happy', fill: LIME, says: '72', arms: 'go', day: { load: 12.6, loadFrom: 11.5, loadTo: 14.5 } },
+  easeInside: { eyes: 'happy', fill: ORANGE, says: '48', arms: 'ease', day: { ready: 48, band: 'Ease off', load: 11.3, loadFrom: 10.5, loadTo: 12.5 } },
+  hundred: { eyes: 'happy', fill: LIME, says: '100', arms: 'go', day: { ready: 100, load: 19.5, loadFrom: 17.5, loadTo: 21 } },
+  none: { eyes: 'shut', fill: DIM, says: '--', dashed: true, day: { ready: undefined, band: undefined, readyDiff: undefined, trend: undefined, learning: true, nights: 3, nightsNeeded: 7 } },
 };
 
-test('Tor shows the ATP score in every state, on a narrow phone and on both iPad sizes', async ({ context }) => {
+test('Tor shows the ATP score in every state with the arms of his colour, on a narrow phone and on both iPad sizes', async ({ context }) => {
   const phone = await openToday(context);
   const { page } = phone;
-  for (const [name, { eyes, fill, says, arms = 0, dashed, day }] of Object.entries(DAYS)) {
+  for (const [name, { eyes, fill, says, arms, dashed, day }] of Object.entries(DAYS)) {
     await page.setViewportSize({ width: 390, height: 844 });
     await phone.answer({ ...morning(TODAY), ...day });
     await expect(tor(page), name).toHaveAttribute('data-eyes', eyes);
     await expect(tor(page).locator('.blob'), name).toHaveCSS('fill', fill);
-    await expect(tor(page).locator('.blob'), name).toHaveCSS('stroke', INK);
+    await expect(tor(page).locator('.blob'), name).toHaveCSS('stroke', dashed ? 'rgb(140, 132, 184)' : LIGHT_LINE); // the card's line on Night blue
     await expect(tor(page).locator('.blob'), name).toHaveCSS('stroke-width', '2px');
-    await expect(tor(page).locator('.arms'), name).toHaveCount(arms);
+    // his arms: all day, in the pose of his colour, with a fist in his colour. None with no score
+    await expect(tor(page).locator('.arms'), name).toHaveCount(arms ? 1 : 0);
+    if (arms) {
+      await expect(tor(page), name).toHaveAttribute('data-arms', arms);
+      await expect(tor(page).locator('.arms'), name).toHaveCSS('stroke', LIGHT_LINE);
+      await expect(tor(page).locator('circle[r="4.2"]'), name).toHaveCount(2);
+      await expect(tor(page).locator('circle[r="4.2"]').first(), name).toHaveCSS('fill', fill);
+    }
     await expect(tor(page).locator('text').last(), name).toHaveText(says);
     await expect(cell(page).locator('.ccol').nth(1).locator('span'), name).toHaveCount(0); // no word: the colour and the eyes say it
     expect(await tor(page).locator('.blob[stroke-dasharray]').count(), name).toBe(dashed ? 1 : 0);
@@ -409,8 +443,8 @@ test('the drawings and the rows fit a 375 wide phone', async ({ context }) => {
   expect(await sideways(page)).toBeLessThanOrEqual(0);
 });
 
-// docs/today-health.md, "Sleep is a mitochondrion" and "Load is a heart". The aim of the loads is 11.5 to 14.5.
-const LOADS = [0, 4.2, 12.6, 14.5, 15.4, 20.9, undefined];
+// docs/three-cells.md, "Sleep" and "Load". The aim of the loads is 11.5 to 14.5.
+const LOADS = [0, 4.2, 11.4, 12.6, 14.5, 15.4, 20.9, undefined];
 const NARROW = [320, 568], IPADS = [[744, 1133], [1133, 744]];
 const sized = async (page, [width, height]) => page.setViewportSize({ width, height });
 
@@ -422,23 +456,28 @@ test('the three drawings are 96 wide in a row 104 high, on one line', async ({ c
   expect(await cell(page).locator('.cdraw').evaluateAll(all => all.map(x => x.getBoundingClientRect().height))).toEqual([104, 104, 104]);
 });
 
-test('the heart shows every Load, with and without an aim, red only over it, and nothing is cut', async ({ context }) => {
+test('Load shows every number, fills under its aim, is its colour inside and red only over it, and nothing is cut', async ({ context }) => {
   test.setTimeout(90_000);
   const phone = await openToday(context);
   const { page } = phone;
-  const heart = cell(page).locator('.bit.heart');
-  for (const load of LOADS) {
+  const load = cell(page).locator('.bit.load'), body = load.locator('.lit');
+  for (const v of LOADS) {
     for (const aim of [true, false]) {
       await sized(page, [390, 844]);
-      await phone.answer({ ...morning(TODAY), load, ...(aim ? { loadFrom: 11.5, loadTo: 14.5 } : { loadFrom: undefined, loadTo: undefined }) });
-      const at = `Load ${load}, ${aim ? 'aim' : 'no aim'}`;
-      await expect(heart.locator('text'), at).toHaveText(load === undefined ? '--' : load.toFixed(1));
-      await expect(heart.locator('.aim'), at).toHaveCount(aim && load !== undefined ? 1 : 0);
-      // the two vessels and the body: none of the vessels is ever reached by the pink, and they are clipped to it
-      await expect(heart.locator('.lit'), at).toHaveCount(load ? 3 : 0);
-      await expect(heart.locator('.over'), at).toHaveCount(aim && load > 14.5 ? 3 : 0);
-      if (aim && load > 14.5) await expect(heart.locator('.over').first(), at).toHaveCSS('fill', CORAL);
-      await shot(page, `heart-${load ?? 'none'}${aim ? '' : '-no-aim'}`);
+      await phone.answer({ ...morning(TODAY), load: v, ...(aim ? { loadFrom: 11.5, loadTo: 14.5 } : { loadFrom: undefined, loadTo: undefined }) });
+      const at = `Load ${v}, ${aim ? 'aim' : 'no aim'}`, scored = v !== undefined, over = aim && v > 14.5, under = aim && v < 11.5;
+      await expect(load.locator('text'), at).toHaveText(scored ? v.toFixed(1) : '--');
+      await expect(load.locator('.aim'), at).toHaveCount(aim && scored ? 4 : 0);
+      await expect(body, at).toHaveCSS('fill', !scored ? DIM : !aim ? LILAC : over ? RED : GRAPE);
+      // under the aim the cell is pale, and has its colour from the foot up to the Load so far
+      await expect(body, at).toHaveAttribute('y', under ? (54 - 19.4 * v / 11.5).toFixed(2) : '-10.00');
+      await expect(load.locator('rect:not([class])'), at).toHaveCount(under || !scored ? 1 : 0);
+      if (under) await expect(load.locator('rect:not([class])'), at).toHaveCSS('fill', GRAPE_PALE);
+      // the barbell says it too: collars with no aim, a plate a side, and over the aim one more on a bar that bends, with a sweat drop
+      await expect(load.locator('.plate'), at).toHaveCount(over ? 4 : 2);
+      await expect(load.locator('.drop'), at).toHaveCount(over ? 1 : 0);
+      await expect(load.locator('.edge'), at).toHaveCSS('stroke', scored ? LIGHT_LINE : 'rgb(140, 132, 184)');
+      await shot(page, `load-${v ?? 'none'}${aim ? '' : '-no-aim'}`);
       await sized(page, NARROW);
       expect.soft(await uncut(page), `${at}, 320 wide`).toEqual([]);
       expect(await sideways(page), at).toBeLessThanOrEqual(0);
@@ -446,24 +485,27 @@ test('the heart shows every Load, with and without an aim, red only over it, and
   }
   for (const size of IPADS) {
     await sized(page, size);
-    for (const load of [17.3, undefined]) {
-      await phone.answer({ ...morning(TODAY), load, loadFrom: 11.5, loadTo: 14.5 });
-      expect.soft(await uncut(page), `Load ${load} at ${size[0]}`).toEqual([]);
-      await shot(page, `heart-${load ?? 'none'}-${size[0]}`);
+    for (const v of [17.3, undefined]) {
+      await phone.answer({ ...morning(TODAY), load: v, loadFrom: 11.5, loadTo: 14.5 });
+      expect.soft(await uncut(page), `Load ${v} at ${size[0]}`).toEqual([]);
+      await shot(page, `load-${v ?? 'none'}-${size[0]}`);
     }
   }
 });
 
-test('Sleep shows each score with no % sign, lit from the left to that part, and nothing with none', async ({ context }) => {
+test('Sleep shows each score with no % sign, in the colour of its range with the bar under it, and the dim body with none', async ({ context }) => {
   const phone = await openToday(context);
   const { page } = phone;
-  const sleep = cell(page).locator('.bit.sleep'), lit = sleep.locator('rect.lit');
-  for (const score of [48, 84, 100, undefined]) {
+  const sleep = cell(page).locator('.bit.sleep'), body = sleep.locator('rect.lit'), bar = cell(page).locator('.ccol').first().locator('.got');
+  // good from 67, with two sparks from 75; medium from 34; bad under it
+  for (const [score, colour, sparks] of [[100, BLUE, 2], [84, BLUE, 2], [75, BLUE, 2], [74, BLUE, 0], [67, BLUE, 0], [66, ORANGE, 0], [48, ORANGE, 0], [34, ORANGE, 0], [33, RED, 0], [9, RED, 0], [undefined, DIM, 0]]) {
     await sized(page, [390, 844]);
     await phone.answer({ ...morning(TODAY), sleep: score });
     await expect(sleep.locator('text')).toHaveText(score === undefined ? '--' : String(score));
-    await expect(lit).toHaveAttribute('width', (53 * (score ?? 0) / 100).toFixed(2));
-    await expect(lit).toHaveCSS('fill', 'rgb(255, 155, 221)');
+    await expect(body, `Sleep ${score}`).toHaveCSS('fill', colour);
+    await expect(sleep.locator('.spark'), `Sleep ${score}`).toHaveCount(sparks);
+    await expect(sleep.locator('.cap > *'), `Sleep ${score}: the cap stays`).toHaveCount(3);
+    await expect(bar, `Sleep ${score}: the bar`).toHaveCSS('background-color', score === undefined ? BLUE : colour);
     await shot(page, `sleep-${score ?? 'none'}`);
     for (const size of [NARROW, ...IPADS]) {
       await sized(page, size);
