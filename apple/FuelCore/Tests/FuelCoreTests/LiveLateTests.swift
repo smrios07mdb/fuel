@@ -453,13 +453,13 @@ private func withWorkouts(_ made: Made, _ workouts: [BodyDays.Trained]) -> Made 
         let days: [(Made, Double, [(Double, String)])] = [
             (
                 withWorkouts(lifting, [trained(17, 18, "Strength training")]), 22,
-                [(6.5, "Sleep near your usual"), (18, "Lifting saved. 6 spent")]
+                [(6.5, "Sleep near your usual"), (18, "Weights saved. 6 spent")]
             ),
             (shortNight, 22, [(6, "Sleep under your usual. Sleep leads"), (15, "Nap, 1 hour. 15 back")]),
             (
                 withWorkouts(twoAndLate, [named(7, 8, "Run"), trained(18, 19, "Strength training")]), 23.5,
                 [
-                    (6, "Sleep over your usual"), (8, "Run saved. 8 spent"), (19, "Lifting saved. 9 spent"),
+                    (6, "Sleep over your usual"), (8, "Run saved. 8 spent"), (19, "Weights saved. 9 spent"),
                     (22.5, "Up 1 hour past your usual. 3 off"), (23, "Up 1.5 hours past your usual. 6 off"),
                     (23.5, "Up 2 hours past your usual. 9 off"),
                 ]
@@ -500,9 +500,9 @@ private func withWorkouts(_ made: Made, _ workouts: [BodyDays.Trained]) -> Made 
         #expect(during.seen.trained == nil)
         #expect(LiveWhy.next(before, during, settings.live, now: at(17.5)).line?.words == "Sleep near your usual")
         let after = live(.init(finished: [.init(start: ms(17), end: ms(18))]), 18)!
-        #expect(after.seen.trained == .init(start: ms(17), end: ms(18), name: "Lifting"))
+        #expect(after.seen.trained == .init(start: ms(17), end: ms(18), name: "Weights"))
         let line = LiveWhy.next(before, after, settings.live, now: at(18)).line
-        #expect(line?.words == "Lifting saved. 6 spent" && line?.spoken == "Lifting saved. 6 points spent")
+        #expect(line?.words == "Weights saved. 6 spent" && line?.spoken == "Weights saved. 6 points spent")
     }
 
     /// A run in Apple's Workout app: its heart rate and calories count as they come, so the number falls at each look
@@ -602,7 +602,7 @@ private func withWorkouts(_ made: Made, _ workouts: [BodyDays.Trained]) -> Made 
         #expect(LiveWhy.line(for: made.live(17), in: folder) == nil)
         LiveWhy.note(made.live(17), in: folder, settings: settings, now: at(17))
         LiveWhy.note(made.live(18), in: folder, settings: settings, now: at(18))
-        #expect(LiveWhy.line(for: made.live(18), in: folder)?.words == "Lifting saved. 6 spent")
+        #expect(LiveWhy.line(for: made.live(18), in: folder)?.words == "Weights saved. 6 spent")
         // No live number, such as with no morning ATP, changes nothing that is kept and shows nothing.
         LiveWhy.note(nil, in: folder, settings: settings, now: at(19))
         #expect(LiveWhy.line(for: nil, in: folder) == nil)

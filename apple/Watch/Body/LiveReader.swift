@@ -166,19 +166,12 @@ final class LiveReader: Sendable {
             ], sortDescriptors: [SortDescriptor(\.startDate)])
         return try await query.result(for: store).map {
             let lifting = [.traditionalStrengthTraining, .functionalStrengthTraining].contains($0.workoutActivityType)
-            // What the line on the Body screen calls it. Any other is a workout.
-            let kind: String? =
-                switch $0.workoutActivityType {
-                case .running: "Run"
-                case .walking, .hiking: "Walk"
-                case .cycling: "Ride"
-                case .swimming: "Swim"
-                default: nil
-                }
             // Load asks only whether it is lifting, by this word.
             return BodyDays.Trained(
                 start: $0.startDate, end: $0.endDate, name: lifting ? "Strength training" : "Workout",
-                source: $0.sourceRevision.source.bundleIdentifier, kind: kind)
+                source: $0.sourceRevision.source.bundleIdentifier,
+                // What the line on the Body screen calls it: the iPhone's words.
+                kind: WorkoutKind.shown($0.workoutActivityType.rawValue))
         }
     }
 }

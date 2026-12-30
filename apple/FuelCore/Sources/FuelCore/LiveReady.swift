@@ -166,7 +166,7 @@ public struct LiveReady: Equatable, Sendable {
         // The one under way waits until it is saved, as its minutes do.
         let over = day.workouts.filter { $0.start != underWay && $0.end <= nowMs && $0.end > (usual.wake ?? 0) }
         facts.trained = over.max { $0.end < $1.end }.map {
-            .init(start: $0.start, end: $0.end, name: $0.kind ?? (BodyScores.isLifting($0) ? "Lifting" : "Workout"))
+            .init(start: $0.start, end: $0.end, name: $0.kind ?? (BodyScores.isLifting($0) ? "Weights" : "Workout"))
         }
         if rested.readings["nap"] != nil {
             facts.napped = day.naps.reduce(0) { $0 + $1.asleep } / 3600

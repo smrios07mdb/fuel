@@ -7,9 +7,9 @@ public struct LiveWhy: Codable, Equatable, Sendable {
     public static let file = "live-why.json"
 
     public struct Line: Codable, Equatable, Sendable {
-        /// As on the screen: "Lifting saved. 7 spent".
+        /// As on the screen: "Weights saved. 7 spent".
         public var words: String
-        /// As VoiceOver says it: "Lifting saved. 7 points spent".
+        /// As VoiceOver says it: "Weights saved. 7 points spent".
         public var spoken: String
     }
 
