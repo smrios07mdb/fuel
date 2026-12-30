@@ -1520,6 +1520,14 @@ test('Tor at the widths in docs/widgets.md fits the widgets of the smallest iPho
   assert.ok(top + low * smallSmallest <= 148 - under - 11 - 3 - 24, 'small: Tor runs into the Load');
 });
 
+// docs/widget-cells.md: the app works out the aim from Tor's colour. wide.py drew the pictures from these days.
+test('the wide widget is drawn with no Load aim on a day without ATP of today', () => {
+  const days = read('docs/widget-cells/source/wide.py').match(/^DAYS = \{[\s\S]*?\}$/m)[0];
+  const without = [...days.matchAll(/'(\w+)': dict\(((?:[^()]|\([^()]*\))*)\)/g)].filter(([, , day]) => /\br=None\b|\bold=True\b/.test(day));
+  assert.deepEqual(without.map(([, name]) => name), ['none', 'noatp', 'old']);
+  for (const [, name, day] of without) assert.match(day, /\baim=None\b/, name);
+});
+
 test('docs/widgets.md keeps the number of an old score in a solid line, and dashes only no score', () => {
   const rule = read('docs/widgets.md').split('\n').find(l => l.startsWith('- No score yet'));
   assert.match(rule, /An old score keeps its number in a dim Tor with a solid line and shut eyes/);
