@@ -123,10 +123,14 @@ The scores of the watch and the widgets are worked out again only when something
   - `loadAtWake`: what today's Load was when he woke, from effort after midnight. The watch takes it out of `load` of today.
   - `load`, `active` and `sleep`: his usual Load, active calories (kcal) and Sleep. `recentLoad`, `recentActive` and `recentSleep`: the same over the last 7 days before `day`, the newest counting most. `sleep` and `recentSleep` are sent nearer to last night's Sleep than they are, so that an older watch app gets the same live number (`docs/body.md`, "Sleep in the pack"). Never show them as his usual. Last night's own Sleep is `sleep` of the pack, when that is of today.
   - `inputs`: `{sleep, usualSleep, recentSleep, training, active}`, the new inputs of the live number (`docs/body.md`, "New inputs for the live number"). `sleep` is last night's separate sleep score, 0 to 100, with his usual and the last 7 nights of the same score. `training` is the last 7 days against the last 28, in percent: -35 is 35% below. `active` is yesterday's active calories, kcal. A day with none of them has no `inputs`.
-  - `heart`: his usual heart rate at rest by day, `{mean, spread}`.
+  - `heart`: his usual heart rate at rest by day, the whole day as one, `{mean, spread}`. Only older watch apps count it.
+  - `heartByHour`: the same for each hour of the clock, a list of 24, each `{mean, spread}` or null. The watch sets the heart rate of each full hour at rest against it.
+  - `hoursAwake`: his usual hours from waking to going to bed.
+  - `bedtime`: his usual bedtime, in minutes from midnight of the day he wakes up on: -120 is 10 PM the evening before.
+  - `zone`: the name of the time zone that most of the nights behind `bedtime` were slept in. The watch counts `bedtime` only while its own clock matches that zone's.
   - `hrvByHour`: his usual heart rate variability (RMSSD) by day, a list of 24, one for each hour of the clock, each `{mean, spread}` or null. `rmssd` above is the night's usual, and the two are never mixed.
   - `night`: last night's readings, each with the usual it is set against: `hrv`, `resting`, `breathing`, `wrist` and `oxygen`, each `{value, mean, spread}`.
-  - These usuals cover 49 days and nights of 4 hours or more. The rest of `body` keeps its 30 days.
+  - These usuals cover 49 days and nights of 4 hours or more, but for `hoursAwake`, `bedtime` and `zone`: those cover every night of the 28 days before, from 10 (`docs/body.md`, "Up past his usual"). The rest of `body` keeps its 30 days.
 - `off`: true while Apple Health is not connected on the phone. The three scores, `learning`, `why`, `warnings` and `live` are then left out. It is sent also when there are no readings at all.
 
 With no readings, `body` still holds `day`, so the watch can tell a phone that has nothing from one that was not opened today.
@@ -138,6 +142,8 @@ While the two sides differ: a new watch app reads an old phone's Load on 0 to 10
 `active`, `recentActive`, `hrvByHour` and `night` are newer than the rest of `live`. A new watch app with a phone that does not send them leaves those readings out and works out the rest: the night's readings then count for nothing until the iPhone app updates. An older watch app passes over them and moves its number by its own older rule.
 
 `inputs` is newer still. The iPhone always sends it, and the switch in the watch app's own `scores.json` says whether it counts, so the two apps need not agree on the switch. An older watch app passes over it. A watch app with the switch on and an older iPhone app, which sends none, uses the old inputs for Sleep and for the recent days. What it changes in Vitals needs nothing from the iPhone. The sleep score never mixes: last night, the usual and the recent nights are all three the new one or all three the old one.
+
+`heartByHour`, `hoursAwake`, `bedtime` and `zone` are the newest. A new watch app with an older iPhone app gets none of them: it reads no heart rate at rest by day and takes nothing off for a late night, and the rest is as before. An older watch app passes over them and moves its number by its own older rule, from `heart` and `hrvByHour`.
 
 The pack's version stays 1: `body` is a new field, a watch app that does not know it passes over it, and a pack without it is read as before. The version goes up only when an older watch would read a pack wrongly.
 
@@ -315,7 +321,7 @@ The live ATP is worked out on the watch only, and the Mac often cannot reach the
 
 **On the watch**
 - A record is made when the whole score changes: the live ATP times 10, the morning ATP, the day, or the watch app's build. The parts move all day and are no change by themselves, and neither is the finer number the watch shows, which can move by several points inside one whole score with no new record. So the newest record explains the whole score on the watch as it was when it last changed.
-- A record is `{at, day, value, morning, band, activity, vitals, sleep, watch}`. Each part is `{number, mark, readings}`, and `readings` holds what each reading gave, from -1 to 1, by its name in `LiveReady.swift`. A reading that is not known is left out. `watch` is the watch app's version and build. **No heart rate, sleep or other reading from Apple Health is in it.**
+- A record is `{at, day, value, morning, band, activity, vitals, sleep, late, watch}`. `late` is what hours up past his usual took off, out of 100. It is left out when nothing did, and from an older watch app. An older iPhone app drops it. Each part is `{number, mark, readings}`, and `readings` holds what each reading gave, from -1 to 1, by its name in `LiveReady.swift`. A reading that is not known is left out. `watch` is the watch app's version and build. **No heart rate, sleep or other reading from Apple Health is in it.**
 - `value` is the whole score times 10, also when the watch shows the number before rounding (`docs/body.md`, "The four ranges of the live number").
 - `band` is the word of the live number's range, as the watch app that made the record names it. A watch app from before the four ranges (`docs/body.md`, "The four ranges of the live number") puts the morning ATP's word there. So nothing reads it: the iPhone app and the Mac script work the word out from `value` by their own `scores.json`. The name stays, as older apps on either side expect it.
 - The face part works the number out by itself while the app sleeps, and cannot send. It leaves its records in `atp-face.json`, beside `entries.json`, and only it writes that file. The app takes them from there the next time it runs, and keeps what waits in `atp-app.json`. At most 50 wait in each, the newest ones. Both are left out of backups.

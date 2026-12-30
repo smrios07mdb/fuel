@@ -208,6 +208,29 @@ public struct ScoreSettings: Codable, Equatable, Sendable {
             public var hourReach: Int
         }
 
+        /// The heart rate at rest of each hour of the clock. How it counts is `vitals.dayHeart`.
+        public struct HeartByHour: Codable, Equatable, Sendable {
+            /// The heart rate that this share of an hour's minutes is under. An hour with fewer than `leastMinutes` has none.
+            public var share: Double
+            public var leastMinutes: Int
+            /// This soon after a workout an hour is not one at rest.
+            public var afterWorkoutMinutes: Double
+            /// The number is the mean of the last `hours` that count among the `lookBack` hours before, from `leastHours`.
+            public var hours, leastHours, lookBack: Int
+        }
+
+        /// What hours up past his usual take off.
+        public struct Late: Codable, Equatable, Sendable {
+            /// The usuals are the means of this many days before, from `leastDays` of them.
+            public var days, leastDays: Int
+            /// The first `freeHours` cost nothing, then each hour takes `perHour` off the number's 0 to 10, `most` at most.
+            public var freeHours, perHour, most: Double
+            /// A day awake outside these hours is in no usual.
+            public var leastHoursAwake, mostHoursAwake: Double
+            /// Nor is a bedtime outside these, in minutes from midnight: below zero for before it.
+            public var earliestBedtime, latestBedtime: Double
+        }
+
         /// The new inputs (`LiveInputs`, `docs/body.md`, "New inputs for the live number"). They count only while `new` is
         /// true.
         public struct Inputs: Codable, Equatable, Sendable {
@@ -268,6 +291,8 @@ public struct ScoreSettings: Codable, Equatable, Sendable {
         public var vitals: Vitals
         public var sleep: Sleep
         public var atRest: AtRest
+        public var heartByHour: HeartByHour
+        public var late: Late
         public var inputs: Inputs
     }
 

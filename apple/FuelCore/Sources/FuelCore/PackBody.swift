@@ -93,8 +93,16 @@ public struct PackBody: Codable, Equatable, Sendable {
         public var load, sleep, recentLoad, recentSleep: Double?
         /// The same of active calories, kcal.
         public var active, recentActive: Double?
-        /// His usual heart rate at rest by day.
+        /// His usual heart rate at rest by day, the whole day as one. Only older watch apps count it.
         public var heart: Normal?
+        /// His usual heart rate at rest for each hour of the clock: 24, nil for an hour with too few days.
+        public var heartByHour: [Normal?]?
+        /// His usual hours from waking to going to bed.
+        public var hoursAwake: Double?
+        /// His usual bedtime, in minutes from midnight of the day he wakes up on: below zero for before it.
+        public var bedtime: Double?
+        /// The name of the time zone that most of the nights behind `bedtime` were slept in.
+        public var zone: String?
         /// His usual heart rate variability (RMSSD) by day, for each hour of the clock: 24, nil for an hour with too few
         /// days. The night's is `PackBody.rmssd`.
         public var hrvByHour: [Normal?]?

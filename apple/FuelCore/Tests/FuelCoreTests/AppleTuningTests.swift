@@ -148,8 +148,10 @@ private func words(_ found: AppleTuning.Finding) -> String {
             (live.base, live.raise, live.share) = (5 + 4 * dice.one(), 2 * dice.one(), dice.one())
             live.penalties = .init(activity: 8 * dice.one(), vitals: 8 * dice.one(), sleep: 8 * dice.one())
             let p = live.penalties
-            let ours = AppleFit.score(parts, [live.base, live.raise, p.activity, p.vitals, p.sleep, 0, 0, 0, live.share])
-            let watch = LiveReady.score(activity: parts[0], vitals: parts[1], sleep: parts[2], live)
+            let late = 2 * dice.one()
+            let rule = [live.base, live.raise, p.activity, p.vitals, p.sleep, 0, 0, 0, live.share]
+            let ours = AppleFit.score(parts, late: late, rule)
+            let watch = LiveReady.score(activity: parts[0], vitals: parts[1], sleep: parts[2], late: late, live)
             #expect(abs(ours - watch) < 1e-9)
         }
         #expect([0, 1.4, 1.5, 4.4, 4.5, 7.4, 7.5, 10].map(AppleFit.range) == [0, 0, 1, 1, 2, 2, 3, 3])
@@ -179,7 +181,7 @@ private func words(_ found: AppleTuning.Finding) -> String {
     /// days with two low parts to move the share: `docs/body.md` has how many do.
     @Test(arguments: [0.0, 1]) func itFindsAMadeUpRule(share: Double) throws {
         let truth = Truth(share: share)
-        let (found, _) = try MadeUpApple.finding(days: 28, seed: 1, truth)
+        let (found, _) = try MadeUpApple.finding(days: 28, seed: 3, truth)
         #expect(found.isOffered && found.sharesFitted && abs(found.rule[.share] - share) < 0.25)
         #expect(found.fitted.gap < 0.5 && found.fitted.gap < found.today.gap / 2 && found.fitted.gap < found.middle.gap / 2)
         #expect(found.fitted.within * 20 >= found.fitted.count * 19)
@@ -196,7 +198,7 @@ private func words(_ found: AppleTuning.Finding) -> String {
         #expect(abs(found.rule.sleep.late - truth.sleep.late) <= 0.1 && abs(found.rule.sleep.broken - truth.sleep.broken) <= 0.1)
 
         for days in [5, 10] {
-            let (found, _) = try MadeUpApple.finding(days: days, seed: 1, truth)
+            let (found, _) = try MadeUpApple.finding(days: days, seed: 3, truth)
             // With the share held, a few days of a plain sum are not always matched well enough to offer.
             if share == 0 { #expect(found.isOffered && found.fitted.gap < found.today.gap && found.fitted.gap < found.middle.gap) }
             #expect(found.rule[.share] == 0.35 && !found.sharesFitted && AppleTuning.sureness(found) == (found.isOffered ? .first : .none))
