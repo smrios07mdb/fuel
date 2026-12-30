@@ -30,6 +30,22 @@ public struct ScoreSettings: Codable, Equatable, Sendable {
             public var unknownLoadAdds: Double
             /// The part of what the last night fell short of its own need that is added.
             public var shortfallShare: Double
+            /// The Sleep page names the night before as the reason for a higher need once it added this many minutes.
+            /// The other reason, a hard day, is a Load of `week.hardLoad` or more.
+            public var reasonShortMinutes: Double
+        }
+
+        /// "What cost you most" on the Sleep page: a part that took fewer points has no row, and so many rows at most.
+        public struct Cost: Codable, Equatable, Sendable {
+            public var leastPoints: Double
+            public var mostRows: Int
+        }
+
+        /// How long the heart took to settle after falling asleep: until its steady rate is within `withinBeats` of the
+        /// night's lowest. The Sleep page says so when that was `overMinutes` or more over his usual, and
+        /// `overSpreads` of his own spread over it. It is in no score.
+        public struct HeartSettle: Codable, Equatable, Sendable {
+            public var withinBeats, overMinutes, overSpreads: Double
         }
 
         /// The share of the hours needed that scores 0. From there Sleep rises evenly to 100 at all of them.
@@ -40,6 +56,8 @@ public struct ScoreSettings: Codable, Equatable, Sendable {
         public var late: Late
         public var broken: Broken
         public var need: Need
+        public var cost: Cost
+        public var heartSettle: HeartSettle
         /// These are of the reading Sleep on time, and of his usual wake time. Sleep itself has `late`.
         public var onTimeNights, onTimeLeastNights: Int
         public var onTimeZeroAtHoursOff: Double

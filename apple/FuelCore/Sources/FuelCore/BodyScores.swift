@@ -494,7 +494,15 @@ public enum BodyScores {
     private static func sleepingHeart(
         _ i: Int, _ records: [BodyDays.Day], _ dates: [Date], _ settings: ScoreSettings.Ready
     ) -> Double? {
-        guard let sleeping = records[i].night?.sleeping else { return nil }
+        steadyHeart(i, records, dates, settings).map(\.bpm).min().map { ($0 * 10).rounded() / 10 }
+    }
+
+    /// The steady heart rate through the night that ends on day `i`: the middle value of each half hour asleep that has
+    /// enough readings, by the minute since 1970 it starts at, oldest first. `dates` is when each day began.
+    private static func steadyHeart(
+        _ i: Int, _ records: [BodyDays.Day], _ dates: [Date], _ settings: ScoreSettings.Ready
+    ) -> [(at: Int, bpm: Double)] {
+        guard let sleeping = records[i].night?.sleeping else { return [] }
         var beats: [(at: Int, bpm: Double)] = []
         for day in max(0, i - 1)...i {
             guard let heart = records[day].heart else { continue }
@@ -506,8 +514,25 @@ public enum BodyScores {
         }
         return beats.indices.compactMap { n in
             let steady = beats[n...].prefix { $0.at < beats[n].at + settings.sleepingHeartMinutes }.map(\.bpm)
-            return steady.count >= settings.sleepingHeartLeastReadings ? BodyDays.middle(steady) : nil
-        }.min().map { ($0 * 10).rounded() / 10 }
+            guard steady.count >= settings.sleepingHeartLeastReadings, let middle = BodyDays.middle(steady) else {
+                return nil
+            }
+            return (beats[n].at, middle)
+        }
+    }
+
+    /// The minutes the heart took to settle in the night that ends on day `i`: from falling asleep to the middle of the
+    /// first half hour whose steady rate is within a few beats of the night's lowest. It is in no score: the Sleep page
+    /// says when it was long. Nil when the night has no steady heart rate. `dates` is when each day began.
+    static func heartSettle(
+        _ i: Int, _ records: [BodyDays.Day], _ dates: [Date], _ settings: ScoreSettings
+    ) -> Double? {
+        let steady = steadyHeart(i, records, dates, settings.ready)
+        guard let night = records[i].night, let lowest = steady.map(\.bpm).min(),
+            let first = steady.first(where: { $0.bpm <= lowest + settings.sleep.heartSettle.withinBeats })
+        else { return nil }
+        let middle = Double(first.at) + Double(settings.ready.sleepingHeartMinutes) / 2
+        return max(0, (middle - fellAsleep(night) / 60_000).rounded())
     }
 
     /// The resting heart rates day `i` is set against: those from sleep, or Apple's values when its own is one. Apple's

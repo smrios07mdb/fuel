@@ -505,6 +505,16 @@ The title of a week or a month is the first that fits: no Load in it; no usual y
 - **Points.** Hours gives whole points out of 100. Bedtime and Time awake have points of 0 or below, out of 0: what they took away. Those two are rounded down, and the points left go to the one that lost most by that. So the three add up to the score shown. A part with no value is left out and takes nothing.
 - **The page shows parts only when they are of the score Today shows.** Otherwise they would not add up to it.
 - **The need** is in whole minutes that add up: where it starts, what the Load of the day before and the night before added, what naps took off, and what the limits of 6:00 and 9:30 changed.
+- **Why more was needed.** `need.reason` is `hard` when the Load of the day before was 13 or more (`hardLoad` under `week`), and `short` when the night before added 20 minutes or more (`reasonShortMinutes`), in the whole minutes shown. When both hold, it is the one that added more minutes, and `hard` on a tie. It is left out on an ordinary day, with no Load the day before, and when no more was needed than where the need starts.
+- **What cost the most** (`costs`, `docs/design/dec29-sleep-causes`). A cost is what the score would gain if that part alone were perfect. For the hours it is the score with all the hours needed, less the score. For bedtime and time awake it is the points they took, as above. The costs need not add up to what is missing from 100.
+  - The list has the largest first, only costs of 5 points or more, and two at most (`cost` under `sleep`). On a tie: hours, then bedtime, then time awake. It is empty when nothing cost much.
+  - Each has an id and whole points. The ids are `hours`, `late`, `early` and `broken`. `early` is the bedtime part on a night he fell asleep before his usual. The page has the words for each id, and an id it does not know has no row.
+  - A part that is not counted yet has no cost.
+- **Also last night** (`also`) is what is in no score. Today it has one id, `heart`: the heart took long to settle. It has the minutes it took and the minutes it usually takes.
+  - Settling is the time from falling asleep to the middle of the first half hour whose steady heart rate is within 3 beats of the night's lowest. Steady is the middle value of a half hour asleep, as for the resting heart rate.
+  - The usual is the mean of the 30 nights before, from 7 nights with a heart rate.
+  - The line is given only when settling took an hour or more over that usual, and 1.5 of his own spread over it (`heartSettle` under `sleep`). It can be given on a morning when nothing cost much.
+  - It changes no score. ATP already counts the heart, so points here would count it twice.
 - **Stages** are given only when what recorded the night tells them apart. Time asleep that was not told apart is shown as its own stage from one minute up.
 - **Hours asleep** have a week, a month and 6 months of marks, as a reading does. Their titles count the nights under where the need starts.
 - **The last 7 and 30 days** are of the score, set as on a reading's page.

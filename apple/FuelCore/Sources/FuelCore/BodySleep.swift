@@ -13,6 +13,23 @@ public enum BodySleep {
         public var points, of: Double
     }
 
+    /// What one part cost: the points the score would gain if that part alone were perfect. Whole. For the hours that
+    /// is the score with all the hours needed, less the score. For the two others it is what the part took, as in
+    /// `Part`. The costs need not add up to what is missing from 100.
+    public struct Cost: Codable, Equatable, Sendable {
+        /// "hours", "late", "early" or "broken". "early" is the part "late" on a night he fell asleep before his usual.
+        public var id: String
+        public var points: Double
+    }
+
+    /// Something of the night that is in no score, for under the costs.
+    public struct Also: Codable, Equatable, Sendable {
+        /// "heart": the heart took long to settle.
+        public var id: String
+        /// The minutes it took, and the minutes it usually takes.
+        public var minutes, usual: Double
+    }
+
     /// Seconds in each stage. `other` is time asleep that was not told apart, and nil when all of it was.
     public struct Stages: Codable, Equatable, Sendable {
         public var deep, core, rem, awake: Double
@@ -28,6 +45,9 @@ public enum BodySleep {
         public var held: Double?
         /// The Load of the day before and the usual it is set against. Nil when not known.
         public var yesterday, usualLoad: Double?
+        /// Why more was needed, when one thing stands out: "hard" for a hard day before, "short" for a short night
+        /// before. Nil on an ordinary day.
+        public var reason: String?
     }
 
     /// The page (`index.html`) reads these exact field names. Nil is not known, never zero.
@@ -54,6 +74,11 @@ public enum BodySleep {
         /// How many nights before this one it takes for that usual.
         public var onTimeNeeded: Int?
         public var parts: [Part]?
+        /// What cost the most points, the largest first: only costs of `cost.leastPoints` or more, and `cost.mostRows`
+        /// at most. Empty when nothing cost much, and nil with no score. The page has the words for each id.
+        public var costs: [Cost]?
+        /// What else to say of the night. Empty when there is nothing, and nil with no score.
+        public var also: [Also]?
         /// Only when what recorded the night tells the stages apart.
         public var stages: Stages?
         public var need: Need?
@@ -149,11 +174,15 @@ public enum BodySleep {
             } else {
                 reply.onTimeNeeded = settling[end] ?? settings.sleep.late.leastNights
             }
-            reply.parts = points(
-                BodyScores.SleepParts(
-                    hours: night.asleep / needed, late: row.late, broken: row.broken, settings.sleep))
+            let parts = BodyScores.SleepParts(
+                hours: night.asleep / needed, late: row.late, broken: row.broken, settings.sleep)
+            reply.parts = points(parts)
+            reply.costs = costs(parts, early: (reply.bedOff ?? 0) < 0, settings.sleep.cost)
+            reply.also = heartSettle(end, records, dates, settings).map { [$0] } ?? []
             reply.stages = stages(night)
-            reply.need = need(BodyScores.needed(night: end, rows, records, settings), needed, settings.sleep.need)
+            var needs = need(BodyScores.needed(night: end, rows, records, settings), needed, settings.sleep.need)
+            needs.reason = reason(needs, settings)
+            reply.need = needs
         }
 
         reply.line = settings.sleep.need.startMinutes * 60
@@ -183,6 +212,48 @@ public enum BodySleep {
         let taken = whole(takes.map(\.points), adding: gives.rounded() - parts.score)
         return [Part(id: "hours", points: gives.rounded(), of: 100)]
             + zip(takes, taken).map { Part(id: $0.id, points: 0 - $1, of: 0) }
+    }
+
+    /// The costs worth a row, the largest first. On a tie: hours, then bedtime, then time awake.
+    static func costs(_ parts: BodyScores.SleepParts, early: Bool, _ rules: ScoreSettings.Sleep.Cost) -> [Cost] {
+        var rested = parts
+        rested.hours = 1
+        let took = points(parts).dropFirst().map {
+            Cost(id: $0.id == "late" && early ? "early" : $0.id, points: 0 - $0.points)
+        }
+        let all = [Cost(id: "hours", points: rested.score - parts.score)] + took
+        return all.enumerated().filter { $0.element.points >= rules.leastPoints }
+            .sorted { ($1.element.points, $0.offset) < ($0.element.points, $1.offset) }
+            .prefix(rules.mostRows).map(\.element)
+    }
+
+    /// Why more sleep was needed than where the need starts: a hard day before, or a night before that added enough.
+    /// When both hold, the one that added more minutes, and the hard day on a tie. With no Load of the day before a
+    /// usual one was counted, and that is no reason.
+    static func reason(_ need: Need, _ settings: ScoreSettings) -> String? {
+        guard need.total > need.start else { return nil }
+        let hard = need.yesterday.map { $0 >= settings.week.hardLoad } ?? false
+        let short = need.short >= settings.sleep.need.reasonShortMinutes
+        if hard && short { return need.load >= need.short ? "hard" : "short" }
+        return hard ? "hard" : short ? "short" : nil
+    }
+
+    /// The heart line: how long the heart took to settle, when that was well over his usual of the nights before.
+    private static func heartSettle(
+        _ end: Int, _ records: [BodyDays.Day], _ dates: [Date], _ settings: ScoreSettings
+    ) -> Also? {
+        let starts = BodyScores.bounds(records, dates).starts
+        // The first night has no record of the evening before it.
+        let before = (max(1, end - settings.usual.days)..<max(1, end)).compactMap {
+            BodyScores.heartSettle($0, records, starts, settings)
+        }
+        let rules = settings.sleep.heartSettle
+        guard end > 0, let took = BodyScores.heartSettle(end, records, starts, settings),
+            let usual = BodyScores.spread(before, settings.usual.leastNights)
+        else { return nil }
+        let over = took - usual.mean.rounded()
+        guard over >= rules.overMinutes, took - usual.mean >= rules.overSpreads * usual.spread else { return nil }
+        return Also(id: "heart", minutes: took, usual: usual.mean.rounded())
     }
 
     private static func whole(_ exact: [Double], adding total: Double) -> [Double] {
