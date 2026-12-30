@@ -23,9 +23,15 @@ DAYS = {'good': dict(sv=84, slept=(7, 42), r=72, band='go', ld=12.6, aim=AIM),  
         'widest': dict(sv=100, slept=(10, 48), r=100, band='go', ld=20.0, aim=(16.5, 19.5)),
         'rest': dict(sv=20, slept=(2, 10), r=12, band='rest', ld=2.4, aim=(0, 5.5)),  # a bad night, Tor on Rest, a low aim that starts at 0
         'noaim': dict(sv=70, slept=(6, 31), r=66, band='go', ld=6.3, aim=None),       # under 7 days of Load: no aim yet
-        'old': dict(sv=84, slept=(7, 42), r=72, band='go', ld=9.2, aim=AIM)}
+        # With no ATP score of today the app has no aim (WidgetFace: the aim needs Tor's colour), and keeps Sleep's hours and Load.
+        'noatp': dict(sv=100, slept=(10, 48), r=None, band=None, ld=20.0, aim=None),
+        'noload': dict(sv=84, slept=(7, 42), r=72, band='go', ld=None, aim=AIM),     # Load alone missing: the aim stays
+        'nosleep': dict(sv=None, slept=None, r=72, band='go', ld=12.6, aim=AIM),
+        # An old score: only Tor keeps his number, dim. Yesterday's Sleep and Load would be read as today's, so they are missing.
+        'old': dict(sv=None, slept=None, r=72, band='go', ld=None, aim=None, old=True)}
 DAYNAME = {'good': 'A good day', 'morning': 'A morning with little Load', 'hard': 'A hard day', 'none': 'No data yet', 'widest': 'The widest numbers',
-           'rest': 'A bad night, on Rest, with a low aim', 'noaim': 'No aim yet', 'old': 'An old score'}
+           'rest': 'A bad night, on Rest, with a low aim', 'noaim': 'No aim yet', 'old': 'An old score: only Tor keeps his number',
+           'noatp': 'ATP alone missing, with the widest numbers', 'noload': 'Load alone missing: the aim stays', 'nosleep': 'Sleep alone missing'}
 
 # ---------- the four Home Screens ----------
 TINT = '#FFB23E'                    # the colour picked for a tinted Home Screen. Any colour can be picked there: this one is made up
@@ -46,16 +52,17 @@ def accent(s, col):
     return re.sub(r'fill="#fff" opacity="(0?\.36|0?\.22)"', lambda m: 'fill="%s" opacity="%s"' % (col, m.group(1)), s)
 
 # ---------- the three cells of one day ----------
-def cells(d, look, sp, tp, old=False):
+def cells(d, look, sp, tp):
     """Sleep and Load sp wide and Tor tp wide. It also gives how far Tor's arms reach on each side."""
-    L = LOOKS[look]; g = L['ground']; none = d['r'] is None
-    if look == 'dark' and none: g = 'black'                     # no score on the dark card: the dim body with its dashed line, as on Black
+    L = LOOKS[look]; old = d.get('old', False); bare = d['r'] is None or old
+    # A missing cell on the dark card: the dim body with its dashed line, as on Black
+    g = lambda missing: 'black' if look == 'dark' and missing else L['ground']
     inside = bool(d['aim']) and d['ld'] is not None and d['aim'][0] <= d['ld'] <= d['aim'][1]
     with B.place(look == 'dark'):
-        s, l = B.Sl(d['sv'], sp, g, old), B.Ld(d['ld'], sp, g, d['aim'], old)
-        t = B.tor(None if none else str(d['r']), d['band'], tp, g, old=old, arms=inside and d['band'] == 'go')
+        s, l = B.Sl(d['sv'], sp, g(d['sv'] is None)), B.Ld(d['ld'], sp, g(d['ld'] is None), d['aim'])
+        t = B.tor(None if d['r'] is None else str(d['r']), d['band'], tp, g(d['r'] is None), old=old, arms=inside and d['band'] == 'go')
     if look == 'tinted': s, t, l = (accent(x, L['accent']) for x in (s, t, l))
-    return s, t, l, 0 if none or old else B.reach(d['band'], tp)
+    return s, t, l, 0 if bare else B.reach(d['band'], tp)
 
 # ---------- the bars ----------
 def bar(L, w, inner):
@@ -65,10 +72,11 @@ def sleepbar(d, L, w):
     col = L.get('accent') or B.ROWS[B.SLEEPCOL[B.srng(d['sv'])]]['bar']
     return bar(L, w, '<i style="position:absolute;left:0;top:0;bottom:0;width:%.0f%%;border-radius:3px;background:%s"></i>' % (min(1, (d['slept'][0] * 60 + d['slept'][1]) / 480) * 100, col))
 def loadbar(d, L, w):
-    """The whole scale of 0 to 21, with today's aim in Load's pink and a mark with a white middle at the Load so far."""
+    """The whole scale of 0 to 21, with today's aim in Load's pink and a mark with a white middle at the Load so far.
+    With no Load yet there is no mark."""
     lo, hi = d['aim']; col = rgba(L['accent'], '.7') if L.get('accent') else B.LOADBAR
-    return bar(L, w, '<i style="position:absolute;left:%.1f%%;width:%.1f%%;top:0;bottom:0;background:%s"></i><i style="position:absolute;box-sizing:border-box;left:calc(%.1f%% - 4px);top:-6px;width:8px;height:18px;border-radius:4px;background:#fff;border:2px solid %s"></i>'
-               % (lo / .21, (hi - lo) / .21, col, min(d['ld'], 21) / .21, L['mark']))
+    return bar(L, w, '<i style="position:absolute;left:%.1f%%;width:%.1f%%;top:0;bottom:0;background:%s"></i>' % (lo / .21, (hi - lo) / .21, col)
+               + ('' if d['ld'] is None else '<i style="position:absolute;box-sizing:border-box;left:calc(%.1f%% - 4px);top:-6px;width:8px;height:18px;border-radius:4px;background:#fff;border:2px solid %s"></i>' % (min(d['ld'], 21) / .21, L['mark'])))
 hours = lambda d: '%d:%02d' % d['slept']
 aimwords = lambda d: 'aim %g&ndash;%g' % d['aim']
 
@@ -87,40 +95,40 @@ def shell(look, size, inner, what):
 NAME = 'font-weight:700;font-size:16px;line-height:19px'
 WORDS = 'font-size:14px;line-height:17px;font-weight:500'
 OPEN = 'font-weight:700;font-size:14px;line-height:17px'
-def lay_a(day, look, size=(364, 170), old=False):
+def lay_a(day, look, size=(364, 170)):
     """A. Three in a row. Sleep, Tor and Load stand side by side, Tor the largest, each with its number inside. The names are on
     top. Under Sleep is its bar with the hours slept of the hours needed, and under Load its bar with today's aim."""
-    d, L = DAYS[day], LOOKS[look]; w, h = size; none = d['r'] is None; bare = none or old
+    d, L = DAYS[day], LOOKS[look]; w, h = size; bare = d['r'] is None or d.get('old', False)   # Tor has no score of today
     sp, tp = round(h * .50), round(h * .68); pad = 16 if w >= 338 else 12
     room = B.reach('go', tp)                                    # the widest pose: the cells keep their place whatever Tor's colour
     col = (w - 2 * pad - tp - 2 * room) / 2; assert col >= sp, 'Sleep and Load do not fit beside Tor'
     top = (h - (19 + 1 + sp + 5 + 10 + 2 + 17)) / 2; cy = top + 20; under = cy + sp + 5
     assert cy + sp / 2 + tp / 2 <= under + 12, 'Tor reaches the words'
     xs = pad + (col - sp) / 2; xl = w - xs - sp
-    s, t, l, reach = cells(d, look, sp, tp, old)
+    s, t, l, reach = cells(d, look, sp, tp)
     out = mid(xs + sp / 2, top, 'Sleep', NAME) + mid(xl + sp / 2, top, 'Load', NAME)
     out += at(xs, cy, s) + at(xl, cy, l) + at(w / 2 - tp / 2 - reach, cy + sp / 2 - tp / 2, box(tp + 2 * reach, tp, t))
-    if bare: return shell(look, size, out + mid(w / 2, under + 12, 'Open mTOR', OPEN), 'A %s %s' % (day, look))
-    out += at(xs, under, sleepbar(d, L, sp)) + at(xs, under + 12, '<b>%s</b> of 8:00' % hours(d), 'k', WORDS + ';white-space:nowrap')
+    if bare: out += mid(w / 2, under + 12, 'Open mTOR', OPEN)
+    if d['sv'] is not None: out += at(xs, under, sleepbar(d, L, sp)) + at(xs, under + 12, '<b>%s</b> of 8:00' % hours(d), 'k', WORDS + ';white-space:nowrap')
     if d['aim']: out += at(xl, under, loadbar(d, L, sp), 'k', 'height:10px') + at(xl + sp, under + 12, aimwords(d), 'k', WORDS + ';white-space:nowrap;transform:translateX(-100%)')
     return shell(look, size, out, 'A %s %s' % (day, look))
-def lay_b(day, look, size=(364, 170), old=False):
+def lay_b(day, look, size=(364, 170)):
     """B. Tor and two rows. Tor fills the left, as large as the widget lets him. On the right Sleep and Load are two rows:
     the cell with its number, then its name, the hours slept in large type or the aim, and its bar."""
-    d, L = DAYS[day], LOOKS[look]; w, h = size; none = d['r'] is None; bare = none or old
+    d, L = DAYS[day], LOOKS[look]; w, h = size; bare = d['r'] is None or d.get('old', False)
     pad, vpad, gap = (16, 12, 8) if w >= 338 else (12, 10, 6)
     tp = round(h * .70); room = B.reach('go', tp); tx = pad + room
     rh = (h - 2 * vpad - gap) / 2; sp = math.floor(rh) - 2
     x0 = tx + tp + room + 8; xt = x0 + sp + 8; tw = w - pad - xt
     tnow = tp - 20 if bare else tp                              # with no score of today Tor is a little smaller, over "Open mTOR"
-    s, t, l, reach = cells(d, look, sp, tnow, old)
+    s, t, l, reach = cells(d, look, sp, tnow)
     out = at(tx + (tp - tnow) / 2 - reach, (h - tnow) / 2 - (9 if bare else 0), box(tnow + 2 * reach, tnow, t))
     if bare: out += mid(tx + tp / 2, (h + tnow) / 2 - 5, 'Open mTOR', OPEN)
     big = 'font-size:%dpx;line-height:%dpx' % (round(h * .153), round(h * .153) + 2)
     unit = ' <span style="font:500 14px \'DM Sans\'">h</span>'
     dash = '<div class="d" style="%s">--</div>' % big
-    rows = (('Sleep', s, dash if bare else '<div class="d" style="%s;white-space:nowrap">%s%s</div><div style="margin-top:3px">%s</div>' % (big, hours(d), unit, sleepbar(d, L, tw))),
-            ('Load', l, dash if bare else '<div style="margin:6px 0 4px">%s</div><div style="%s;white-space:nowrap">%s</div>' % (loadbar(d, L, tw), WORDS, aimwords(d)) if d['aim'] else ''))
+    rows = (('Sleep', s, dash if d['sv'] is None else '<div class="d" style="%s;white-space:nowrap">%s%s</div><div style="margin-top:3px">%s</div>' % (big, hours(d), unit, sleepbar(d, L, tw))),
+            ('Load', l, '<div style="margin:6px 0 4px">%s</div><div style="%s;white-space:nowrap">%s</div>' % (loadbar(d, L, tw), WORDS, aimwords(d)) if d['aim'] else dash if d['ld'] is None else ''))
     for i, (name, cell, rest) in enumerate(rows):
         y = vpad + i * (rh + gap)
         out += at(x0, y + (rh - sp) / 2, cell)
@@ -190,12 +198,14 @@ def smallest():
         out += '<h3>%s</h3>' % TITLE[k]
         for a, b in (('good', 'widest'), ('morning', 'hard'), ('rest', 'noaim')):
             out += rw(*(tile('light', LAY[k](x, 'light', SMALL), DAYNAME[x]) for x in (a, b)))
-        out += rw(tile('light', LAY[k]('old', 'light', SMALL, True), DAYNAME['old']), tile('light', LAY[k]('none', 'light', SMALL), DAYNAME['none']))
+        out += rw(*(tile('light', LAY[k](x, 'light', SMALL), DAYNAME[x]) for x in ('noatp', 'noload')))
+        out += rw(*(tile('light', LAY[k](x, 'light', SMALL), DAYNAME[x]) for x in ('nosleep', 'old')))
+        out += rw(tile('light', LAY[k]('none', 'light', SMALL), DAYNAME['none']), tile('dark', LAY[k]('noatp', 'dark', SMALL), 'ATP alone missing &middot; Dark'))
         out += rw(tile('dark', LAY[k]('widest', 'dark', SMALL), 'The widest numbers &middot; Dark'), tile('dark', LAY[k]('rest', 'dark', SMALL), 'On Rest &middot; Dark'))
         out += rw(tile('tinted', LAY[k]('widest', 'tinted', SMALL), 'The widest numbers &middot; Tinted'), tile('clear', LAY[k]('rest', 'clear', SMALL), 'On Rest &middot; Clear'))
     return out
 sheet('3-smallest-iphone', 'On the smallest iPhone, with the widest numbers',
-      'Real size, 321 by 148. Sleep 100 after 10:48, ATP 100 and Load 20.0 are the widest each can be. Then a bad night on Rest with an aim that starts at 0, no aim yet, an old score and none. Made-up numbers.', smallest(), 766)
+      'Real size, 321 by 148. Sleep 100 after 10:48, ATP 100 and Load 20.0 are the widest each can be. Then a bad night on Rest with an aim that starts at 0, no aim yet, each of the three alone missing, an old score and none. Made-up numbers.', smallest(), 766)
 
 # ---------- the sizes, for docs/widget-cells.md ----------
 for _w, _h in ((364, 170), (338, 158), SMALL):
