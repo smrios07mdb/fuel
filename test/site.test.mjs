@@ -12,7 +12,7 @@ import { createHash } from 'node:crypto';
 import { ALL, DRAWS, forPage, outputs, partsFor } from '../.github/workflows/apple-parts.mjs';
 import { APP, due } from '../.github/workflows/testflight-due.mjs';
 import { madeUpYear, packFrom } from './apple/made-up-year.mjs';
-import { awaited, crashLines, failures, judged, keep, keptOf, lost, retriedOnce, run, withTool } from './apple/open-parts.mjs';
+import { awaited, crashLines, failures, judged, keep, keptOf, lost, retriedOnce, run, switchedOff, withTool } from './apple/open-parts.mjs';
 import { serviceWorker } from './helpers.mjs';
 
 const SCRIPT = fileURLToPath(new URL('../.github/workflows/site.sh', import.meta.url));
@@ -734,6 +734,37 @@ test('a setup command that fails is retried once, and a second failure is thrown
   assert.deepEqual(tried(0), ['done', 'run']);
   assert.deepEqual(tried(1), ['done', 'run', 'failure 1', 'run']);
   assert.deepEqual(tried(2), ['threw failure 3', 'run', 'failure 1', 'run']);
+});
+
+test('a service of iOS that did not switch off is switched off again', async () => {
+  // `fails` says which command fails in which round. `forgets` is the round after which the simulator starts again.
+  const tried = async (fails, forgets) => {
+    const off = new Set(), asked = [], told = [];
+    let rounds = 0;
+    const disable = async (label, round) => {
+      asked.push(`${label}${round}`);
+      if (fails(label, round)) return 'made-up reason';
+      off.add(label);
+    };
+    const read = () => {
+      if (++rounds === forgets) off.clear();
+      return ['a', 'b', 'c'].map(label => `\t"${label}" => ${off.has(label) ? 'disabled' : 'enabled'}`).join('\n');
+    };
+    const on = await switchedOff(['a', 'b', 'c'], disable, read, (left, why) => told.push(`${left.join('')}: ${why}`));
+    return { on, asked: asked.join(' '), told };
+  };
+  assert.deepEqual(await tried(() => false), { on: [], asked: 'a1 b1 c1', told: [] });
+  assert.deepEqual(await tried((label, round) => label === 'b' && round === 1), { on: [], asked: 'a1 b1 c1 b2', told: ['b: made-up reason'] });
+  assert.deepEqual(await tried(() => false, 1), { on: [], asked: 'a1 b1 c1 a2 b2 c2', told: ['abc: No command failed.'] }, 'a new start forgot them');
+  assert.deepEqual(await tried(label => label === 'c'),
+    { on: ['c'], asked: 'a1 b1 c1 c2 c3', told: Array(3).fill('c: made-up reason') }, 'it gives up, and says which stayed on');
+
+  // The iPhone simulator goes through it, and a stuck check ends early enough for GitHub to keep its log.
+  const script = readFileSync(new URL('./apple/open.mjs', import.meta.url), 'utf8');
+  assert.match(script, /await switchedOff\(labels, disable, read, /);
+  const job = readFileSync(new URL('../.github/workflows/apple.yml', import.meta.url), 'utf8').split('\n  open:')[1];
+  const ends = Number(script.match(/ALL = (\d+)/)[1]), limit = Number(job.match(/timeout-minutes: (\d+)/)[1]);
+  assert.ok(limit - ends >= 20, `${limit - ends} minutes are left for the clean-up and the log`);
 });
 
 test('an app is opened once more only when the test ended without judging it', async () => {
