@@ -79,10 +79,11 @@ const audit = (page, root) => page.evaluate(root => {
     if (!text || el.closest('option') || !seen(el)) continue;
     const s = getComputedStyle(el), svg = el instanceof SVGElement;
     const fg = svg ? s.fill : el.matches('input,textarea') && !el.value ? getComputedStyle(el, '::placeholder').color : s.color;
-    // The number in a drawing grows with it, so it is not one of the six sizes. Tor's lies on Tor's own body, and one
-    // with an outline on that
+    // The number in a drawing grows with it, so it is not one of the six sizes. Tor's lies on Tor's own body, the one of
+    // a cell of the scores card on that cell's colour, and one with an outline on that
     const tor = el.closest('svg.tor'), drawing = tor || el.closest('svg.bit');
-    const bg = tor ? getComputedStyle(tor.querySelector('.blob')).fill : svg && s.stroke !== 'none' ? s.stroke : ground(el);
+    const body = tor ? tor.querySelector('.blob') : svg && drawing && s.stroke === 'none' ? drawing.querySelector('.lit') : null;
+    const bg = body ? getComputedStyle(body).fill : svg && s.stroke !== 'none' ? s.stroke : ground(el);
     const a = light(rgb(fg)), b = light(rgb(bg));
     const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
     if (ratio < 4.5) out.push(`"${text.slice(0, 40)}" reads at ${ratio.toFixed(2)} to 1 (${fg} on ${bg})`);
