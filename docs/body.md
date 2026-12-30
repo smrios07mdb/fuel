@@ -309,7 +309,7 @@ Sergio, Dec 30, 2026: the number stays until he sleeps. Before that it was gone 
 | A nap after midnight, under 2 hours | The day goes on. The nap gives nothing back, and the hours awake still count from the morning. Sleep with gaps of up to 3 hours counts as one |
 | A night with no watch on | The day ends 24 hours after he woke. The iPhone ends it sooner when it is 2 hours past his usual wake time, once it works the scores out again. Until it ends, the number can show for a while after he is up, with its full late cost |
 | The watch restarts | Nothing is lost. The day's scores and what was read are in files, also that the night was read |
-| A flight | The day goes on, whatever the date is there. It ends with the next night, or 24 real hours after he woke. Away from home only the hours awake cost points. The watch reads the day again from its midnight on the new clock. Where it is still the date before, as after Auckland to Honolulu, it reads from the last midnight there |
+| A flight | The day goes on, whatever the date is there. It ends with the next night, or 24 real hours after he woke. Away from home only the hours awake cost points. The watch reads the day again from its midnight on the new clock. Where it is still the date before, as after Auckland to Honolulu, it reads from the last midnight there before he woke, also once the date there has moved on |
 | The clock changes in the night | Nothing. Hours awake, hours past his bedtime and the 24 hours are all real hours |
 
 - **Why 24 hours.** It needs no usual and no clock, so it holds on a flight and in any season, and yesterday's number never lasts through a second day.

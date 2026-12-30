@@ -213,15 +213,39 @@ private func withFolder(_ body: (URL) throws -> Void) throws {
         // What was read counts, and the number goes on.
         let quiet = try #require(live(nil)), busy = try #require(live(8..<9.5))
         #expect(quiet.day == "2030-01-02" && quiet.late == 0 && busy.activity.number < quiet.activity.number)
-        // No read starts later than now, by any clock and at any time of the day.
+        // 1 AM there, when the date there has reached the day of the ATP: the start and the effort stay.
+        let later = home.at(24)
+        #expect(HealthDays.key(later, there) == "2030-01-02")
+        try withFolder { folder in
+            day.keep(in: folder)
+            var kept = LiveDay.kept(in: folder, home.body, now: later, calendar: there)
+            #expect(kept == day)
+            let next = try #require(kept.next(home.body, now: later, atOnce: true, calendar: there))
+            #expect(next.workouts == from.workouts)
+            let after = try #require(LiveReady(home.body, kept, now: later, settings: settings, calendar: there))
+            #expect(after.activity.number == busy.activity.number)
+            // The next night is read, from 10 PM to 12:30 AM there. That stays too, so the old number does not come back.
+            kept.take(
+                heart: [], from: next.heart,
+                sleep: [.init(start: home.at(21), end: home.at(23.5), stage: .core, source: apple)], workouts: [],
+                now: later, calendar: there)
+            kept.keep(in: folder)
+            let read = LiveDay.kept(in: folder, home.body, now: home.at(26), calendar: there)
+            #expect(read.slept == true)
+            #expect(LiveReady(home.body, read, now: home.at(26), settings: settings, calendar: there) == nil)
+        }
+        // No read starts later than now, and the start stays the same all day, by any clock.
         for zone in ["Pacific/Honolulu", "Pacific/Pago_Pago", "America/New_York", "Pacific/Kiritimati"] {
             let calendar = HealthDays.calendar(TimeZone(identifier: zone)!)
+            var starts: Set<Date> = []
             for hour in stride(from: 6.5, to: 30.5, by: 0.5) {
                 let now = home.at(hour)
                 let next = try #require(
                     LiveDay(home.body, now: now, calendar).next(home.body, now: now, atOnce: true, calendar: calendar))
                 #expect(next.heart <= now && next.workouts <= now)
+                starts.insert(next.workouts)
             }
+            #expect(starts.count == 1, "\(zone)")
         }
     }
 

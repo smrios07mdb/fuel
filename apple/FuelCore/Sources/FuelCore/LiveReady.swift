@@ -101,9 +101,10 @@ public struct LiveReady: Equatable, Sendable {
             ready.day == body.day(at: now, timeZone: calendar.timeZone),
             let midnight = HealthDays.start(of: ready.day, calendar: calendar)
         else { return nil }
-        // After a flight west the day can be a date ahead of the clock. Then it counts from the last midnight here: one still
-        // to come is no time to read from.
-        return (ready.day, calendar.startOfDay(for: min(midnight, now)), ready.value, live)
+        // After a flight west the day can be a date ahead of the clock. Then it counts from the last midnight here before he
+        // woke: one still to come is no time to read from, and the start must not move while the day is on.
+        let woke = live.wake.map { Date(timeIntervalSince1970: $0 / 1000) } ?? midnight
+        return (ready.day, calendar.startOfDay(for: min(midnight, now, woke)), ready.value, live)
     }
 
     /// The weakest part leads: the largest penalty in full, and a share of the others. Not rounded.
