@@ -383,6 +383,25 @@ test('after midnight and before the night is in, the Load page says the aim come
   }
 });
 
+test('the Load page gives one number for tonight’s extra sleep, also while a usual Load is counted', async () => {
+  const opened = async (load, fromLoad, usualLoad, sleepMinutes) => {
+    const day = k => bodyDay(k, { load, tonight: { ...bodyDay(k).tonight, fromLoad, usualLoad } });
+    const { app, k } = await openBody(day);
+    await app.tap('cardOpen', { id: 'load' });
+    app.context.window.fuelBodyLoad(JSON.stringify(bodyLoad(k, day(k), { sleepMinutes })));
+    return words(app.screen());
+  };
+  // under the usual Load: this Load alone would add 6 minutes, and the bedtime counts 26
+  const under = await opened(5, 26, true, 6);
+  assert.match(under, /What you can do .*Tonight’s sleep need counts a usual Load: 26 minutes\./);
+  assert.match(under, /How Load is worked out .*Until the day ends, tonight’s sleep need counts at least a usual Load: 26 minutes\./);
+  assert.doesNotMatch(under, /\b6 minutes|adds \d+ minutes/);
+  // over the usual Load, both count today's own
+  const over = await opened(15.2, 45, undefined, 45);
+  assert.match(over, /What you can do .*Today’s Load adds 45 minutes to tonight’s sleep need\./);
+  assert.match(over, /How Load is worked out .*A Load of 15\.2 adds 45 minutes to the sleep you need that night\./);
+});
+
 test('no night: two dashes, why, the nights before and what to do', async () => {
   const none = k => sleepDay(k, { sleep: undefined, asleep: undefined, bed: undefined, wake: undefined, ready: undefined, band: undefined });
   const { app, said } = await openSleep(none);

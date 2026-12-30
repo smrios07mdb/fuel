@@ -84,18 +84,22 @@ Sergio chose on Dec 23, 2026 that a usual night says Go and that Rest shows on a
 - **Why.** The rule before was 60% hours, 20% on time and 20% time asleep in bed. The last two gave up to 40 points on any night, so a short night scored high. Now they only take away. Bedtime and time awake are the other two parts of Apple's score, in Apple's 30 and 20.
 - **The colours stay**: good from 67, medium 34 to 66, bad 33 and under.
 
-Made-up nights with 7:40 needed, on time and not broken unless the row says so. Before is the rule before, with 90% of the time in bed asleep:
+Made-up nights with 7:40 needed, on time and not broken unless the row says so. Before is the rule before. The last two are rules that were turned down. Before and those two count 90% of the time in bed as asleep, unless the row gives the minutes awake:
 
-| Night | Before | Now |
-| --- | --- | --- |
-| 8:00 | 98 | 100 |
-| 7:00 | 93 | 84 |
-| 6:00 | 85 | 60 |
-| 5:00 | 77 | 37 |
-| 4:00 | 69 | 13 |
-| 7:40, 2 hours late to sleep and up | 78 | 77 |
-| 7:40, awake for 60 minutes | 98 | 88 |
-| 7:40, Late and Broken both at their worst | 77 | 50 |
+| Night | Before | Now | Turned down: a fifth each | Turned down: 10 points each |
+| --- | --- | --- | --- | --- |
+| 8:00 | 98 | 100 | 98 | 99 |
+| 7:00 | 93 | 84 | 86 | 86 |
+| 6:00 | 85 | 60 | 68 | 67 |
+| 5:00 | 77 | 37 | 49 | 48 |
+| 4:00 | 69 | 13 | 31 | 29 |
+| 7:40, 2 hours late to sleep and up | 78 | 77 | 78 | 89 |
+| 7:40, awake for 60 minutes | 98 | 88 | 98 | 99 |
+| 7:40, Late and Broken both at their worst | 77 | 50 | 77 | 88 |
+
+- **A fifth each** was the first candidate: hours from 0 at 30% of the need, and being off the usual times and awake in bed each take up to a fifth. It was replaced by the rule above. By it 6 hours still reads good, and a full night with an hour awake still reads 98.
+- **10 points each** gave hours 80 points, from 0 at 45%, and added 10 for on time and 10 for asleep in bed. It was turned down because a very late full night then costs only 10 points, and any night starts with up to 20.
+- His own nights could not be read from the cloud session that added these columns, so whether the spread looks right on them is not checked.
 
 **Hours needed**
 
@@ -197,6 +201,7 @@ The live number is worked out by itself and need not start at the morning ATP. T
 | Heart rate at rest, day | below | 3 beats | 0.5, 3 | -0.6 | +0.2 |
 
 - **Sleep in the pack.** The watch counts 20 points under usual as the worst and 15 over as the best, from when Sleep moved less. So that every version of the two apps agrees, those two stay, and the iPhone sends the usual and the last 7 nights nearer to last night: each difference divided by 2.2 (`sleepPointsAsOne`). An older watch app then gets the same number as a new one, and a new watch app is right with an older iPhone app too.
+- **How far the Sleep rule of Dec 29, 2026 moved the live number.** On the 337 mornings of a made-up year that have an ATP, an hour after waking, what the watch shows, 0 to 100, moves 4 points on average and 27 at most. Its word changes on 36 of them. At the end of the day the figures are much the same. The morning ATP, where Sleep is a tenth, moved 0.7 on average and 3 at most.
 - **Each part has a mark**: raising, neutral or lowering. It lowers from -0.2 down (`loweringFrom`) and raises from +0.1 up (`raisingFrom`). Between the two it is neutral, so a usual day, which ends with Activity at -0.16, is not called raising. With nothing known it has none. Apple shows only two marks and says a steady part raises the score. So when ours are compared with Apple's, count a neutral one as raising. The mark shown stays neutral. The watch app's Settings page lists the three with their numbers.
 - **A missing reading, or one with no usual yet, changes nothing.** With nothing known in any part there is no live number.
 - The number has no memory of its own: it is worked out from the whole day so far each time. The same readings always give the same number, however often it was refreshed.
