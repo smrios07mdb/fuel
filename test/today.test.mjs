@@ -288,14 +288,14 @@ test('Today shows the three drawings with their names, one button, My day and si
   assert.match(app.screen(), /class="tor atp" data-eyes="happy"/);
 });
 
-test('My day shows a finished workout on lime, and the card opens Foods while food is short', async () => {
+test('My day shows a finished workout with Tor lifting, and the card opens Foods while food is short', async () => {
   const { app, k } = await openBody();
   addProgramTo(app);
   trainedOn(app, k);
   const name = firstDay(app), seen = words(app.screen());
   assert.match(seen, /aim 11\.5–14\.5 Open Foods My day/);
   assert.match(seen.split('My day')[1], new RegExp(name));
-  assert.match(app.screen(), /class="bi limeg sm"|class="bi limeg"/, 'a workout done in mTOR is on lime');
+  assert.match(app.screen(), /class="bi wk-lilac" data-workout="weights"/, 'a workout done in mTOR has Tor lifting');
   assert.doesNotMatch(seen, /Not done yet/);
   await app.tap('tab', { t: 'foods' });
   assert.equal(app.run('ui.tab'), 'foods');
@@ -1817,10 +1817,10 @@ test('My day calls each workout by its kind, with its drawing: jump rope, weight
   const rows = myDayRows(app);
   assert.equal(rows.length, 3, 'each has its row');
   // the name is in the row's words, so VoiceOver reads the kind. The drawing is hidden from it
-  [['Jump rope', '10.2', 'rope'], ['Weights', '6.1', 'lift'], ['Workout', '2.4', 'cardio']].forEach(([kind, load, icon], i) => {
+  [['Jump rope', '10.2', 'rope', 'sun'], ['Weights', '6.1', 'weights', 'lilac'], ['Workout', '2.4', 'general', 'pink']].forEach(([kind, load, icon, ground], i) => {
     assert.match(words(rows[i]), new RegExp(`^${kind} [\\d:]+.*${load.replace('.', '\\.')} Load \\. Open ${kind}$`));
-    assert.match(rows[i], /<span class="bi pinkt" aria-hidden="true">/);
-    assert.ok(rows[i].includes(app.run(`BODY_ICONS.${icon}`)), `${kind} has the ${icon} drawing`);
+    assert.ok(rows[i].includes(`<span class="bi wk-${ground}" data-workout="${icon}" aria-hidden="true">`), `${kind} has the ${icon} drawing on ${ground}`);
+    assert.ok(rows[i].includes(app.run(`WORKOUT_ICONS.${icon}[1]`)), `${kind} has what ${icon} draws behind Tor`);
   });
 });
 
@@ -1833,8 +1833,57 @@ test('every kind with a drawing is one the app can say, and Walking, Running and
   const said = [...names.map(name => app.run(`kindOf(${JSON.stringify({ name })})`)), ...kinds];
   for (const [kind, icon] of Object.entries(app.json('KIND_ICONS'))) {
     assert.ok(said.includes(kind), `${kind} is a kind the app says`);
-    assert.ok(app.run(`!!BODY_ICONS.${icon}`), `${icon} is drawn`);
+    assert.ok(app.run(`!!WORKOUT_ICONS[${JSON.stringify(icon)}]`), `${icon} is drawn`);
   }
   assert.deepEqual(['Walking', 'Running', 'Cycling', 'Hiking', 'Swimming', 'Strength training', 'Interval training', 'Yoga', 'Workout']
     .map(name => app.run(`kindOf({name:'${name}'})`)), ['Walk', 'Run', 'Bike', 'Hike', 'Swim', 'Weights', 'HIIT', 'Yoga', 'Workout']);
+});
+
+// docs/design/dec30-workout-icons, set B: Tor doing each kind of workout
+test('every kind the app can say has a drawing, and an unknown kind has the general one', () => {
+  const { app } = made();
+  const swift = path => read('apple/' + path);
+  const names = [...swift('Phone/Health/HealthReader.swift').split('private static func name(')[1].matchAll(/: "([^"]+)"/g)].map(m => m[1]);
+  const kinds = [...swift('FuelCore/Sources/FuelCore/WorkoutKind.swift').matchAll(/\d+: "([^"]+)"/g)].map(m => m[1]);
+  const drawn = app.json('Object.keys(WORKOUT_ICONS)');
+  assert.equal(drawn.length, 17);
+  const icon = w => app.run(`workoutIcon(${JSON.stringify(w)})`);
+  for (const name of names) assert.ok(drawn.includes(icon({ name })), `${name} has a drawing`);
+  for (const kind of kinds) assert.ok(drawn.includes(icon({ name: 'Workout', kind })), `${kind} has a drawing`);
+  // the kinds the set was drawn for, by the name Apple Health gives or the kind the app keeps
+  const own = { 'Jump rope': 'rope', 'Strength training': 'weights', Running: 'run', Walking: 'walk', Cycling: 'bike', Swimming: 'swim', Rowing: 'row',
+    Elliptical: 'elliptical', Stairs: 'stairs', 'Interval training': 'hiit', 'Core training': 'core', Yoga: 'yoga', Flexibility: 'yoga', Boxing: 'boxing',
+    Tennis: 'tennis', Pickleball: 'tennis', Soccer: 'soccer', Hiking: 'hike' };
+  for (const [name, key] of Object.entries(own)) assert.equal(icon(names.includes(name) ? { name } : { name: 'Workout', kind: name }), key, name);
+  assert.deepEqual([...new Set(Object.values(own)), 'general'].sort(), [...drawn].sort(), 'each of the 17 is used');
+  // no kind, a kind with no drawing of its own, and one Apple adds later
+  for (const w of [{ name: 'Workout' }, { name: 'Golf' }, { name: 'Workout', kind: 'Curling' }, { name: 'Workout', kind: 'A kind made up here' }])
+    assert.equal(icon(w), 'general', JSON.stringify(w));
+  assert.equal(icon({ name: 'Running', fuel: true }), 'weights', 'a workout done in mTOR is lifting');
+  assert.match(app.run(`workoutBadge('a drawing made up here')`), /^<span class="bi wk-pink" data-workout="general" aria-hidden="true">/);
+});
+
+test('each workout drawing has its own shape, Tor in lime, a ground of its family, and no letters', () => {
+  const { app } = made();
+  const icons = app.json('Object.entries(WORKOUT_ICONS).map(([key,[ground,under,tor,over]])=>[key,ground,under,tor("t"),over])');
+  const grounds = { sun: ['rope', 'run', 'elliptical', 'stairs', 'hiit'], lilac: ['weights', 'core', 'boxing'], aqua: ['walk', 'bike', 'swim', 'row', 'hike'],
+    pink: ['yoga', 'tennis', 'soccer', 'general'] };
+  const css = read('page/today.css');
+  for (const [ground, keys] of Object.entries(grounds)) {
+    assert.deepEqual(icons.filter(i => i[1] === ground).map(i => i[0]).sort(), [...keys].sort(), ground);
+    assert.ok(css.includes(`.wk-${ground}{background:var(--${ground})}`), `${ground} is a ground`);
+  }
+  // told apart by shape: what is drawn around Tor differs in every one, and so does where and how Tor stands
+  assert.equal(new Set(icons.map(i => i[2] + i[4])).size, 17);
+  assert.equal(new Set(icons.map(i => i[3])).size, 17);
+  for (const [key, , under, tor, over] of icons) {
+    assert.ok((under + over).length > 100, `${key} has a prop`);
+    assert.match(tor, /clip-path="url\(#tc\)"[\s\S]*fill="url\(#tg\)"/, `${key} has Tor in the Candy finish`);
+    assert.match(tor, /stop-color:var\(--tor-light\)[\s\S]*stop-color:var\(--tor-lime\)[\s\S]*stop-color:var\(--tor-foot\)[\s\S]*fill:var\(--tor-shade\)/, key);
+    assert.doesNotMatch(under + tor + over, /<text|<image|<use|\p{Extended_Pictographic}/u, `${key} has no letters, symbols or emoji`);
+  }
+  // two on one screen do not share a gradient
+  const ids = html => html.match(/id="(wk\d+)g"/)[1];
+  assert.notEqual(ids(app.run(`workoutBadge('walk')`)), ids(app.run(`workoutBadge('walk')`)));
+  assert.match(app.run(`workoutBadge('weights','white')`), /^<span class="bi wk-white" data-workout="weights"/);
 });

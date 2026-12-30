@@ -290,7 +290,7 @@ function hoursRow(id,k,b,x){
   const theirs=new Map(list.filter(w=>!ours(w)).map(w=>[w.kind||w.name,w]));
   for(const[kind,w]of theirs)detail=detail.replace(kind,(m,at)=>at?inWords(k,w):startWords(k,w));
   if(mine.length===1&&mine[0])detail=detail.replace('Your mTOR workout',()=>mine[0]);
-  const icon=first?bicon(workoutIcon(first),ours(first)?'limeg':'pinkt'):bicon(id);
+  const icon=first?workoutBadge(workoutIcon(first)):bicon(id);
   // fewer steps than usual are worth a look: the chip says how many, so the row says what there were
   if(x.tone==='look')return movedRow(icon,x.name,`${commas(x.value)} ${x.value===1?'step':'steps'}. ${detail}`,movedChip('look',commas(Math.abs(x.change))+' fewer',false));
   return movedRow(icon,x.name,detail,`<span class="val"><b>${commas(x.value)}</b> <span class="u">${id==='burn'?'kcal':'steps'}</span></span>`);
@@ -300,7 +300,7 @@ function hoursRow(id,k,b,x){
 function workoutBurn(k,b,rows){
   return b.workouts.filter(w=>!ours(w)&&rows.some(x=>during(k,w,x))).map(w=>({w,kcal:workoutKcal(k,b,w)})).filter(x=>x.kcal)
     .sort((x,y)=>y.kcal-x.kcal).slice(0,Math.max(0,3-rows.length))
-    .map(({w,kcal})=>movedRow(bicon(workoutIcon(w)),`${workoutName(k,w)}, ${span(w.start,w.end,w.zone)}`,'Its own kcal from moving, as Apple Health has it.',
+    .map(({w,kcal})=>movedRow(workoutBadge(workoutIcon(w)),`${workoutName(k,w)}, ${span(w.start,w.end,w.zone)}`,'Its own kcal from moving, as Apple Health has it.',
       `<span class="val"><b>${commas(kcal)}</b> <span class="u">kcal</span></span>`)).join('');
 }
 /* what you can do. b: the day on Today, whose ATP and Load aim the advice keeps to, so that the two agree */
@@ -686,8 +686,8 @@ function workoutDo(k,x,d,{mine,noun,sets}){
   return card('Nothing to change.',noun==='walk'&&d.covered===d.minutes&&!d.hard?'A walk with no hard minutes fits every day, also on Rest.':'');
 }
 /* the top of the page: the Load, when it was and how it compares */
-function workoutTop(icon,ground,load,lines){
-  return `<div class="card bcard rnow"><div class="pnum">${bicon(icon,ground)}<p><b>${load==null?NONE:one(load)}</b> <span class="u">Load</span></p></div>${
+function workoutTop(icon,load,lines){
+  return `<div class="card bcard rnow"><div class="pnum">${workoutBadge(icon)}<p><b>${load==null?NONE:one(load)}</b> <span class="u">Load</span></p></div>${
     lines.filter(Boolean).map(t=>`<p>${t}</p>`).join('')}</div>`;
 }
 /* how its Load compares with the usual of its name */
@@ -709,15 +709,15 @@ function vWorkout(k){
   const unread=n=>[`Done, ${plural(n,'set')}. Not read yet.`,'Its time and Load show once mTOR reads it from Apple Health.'];
   if(!x&&w==='done'){
     const t=todayWorkout(k);
-    return head(name)+pageCols(workoutTop('lift','limeg',null,t?unread(t.ticked):['This workout has no ticked sets any more.'])
+    return head(name)+pageCols(workoutTop('weights',null,t?unread(t.ticked):['This workout has no ticked sets any more.'])
       +(t?lifted(pageRow('Open the sets in Train',t.open)):''));
   }
   if(!x)return head(name)+pageCols(newsLine(b.updating?rereadLine(b):'This workout is no longer in Apple Health.'));
   const mine=ours(x),title=workoutName(k,x),program=mine?trainedDay(k,x):null;
-  const icon=workoutIcon(x),ground=mine?'limeg':'pinkt';
+  const icon=workoutIcon(x);
   const noun=/walk/i.test(x.name)?'walk':'workout',sets=trainRow(program);
   if(!workoutAsked(w)){ // sets with no workout around them: no time, so no Load
-    return head(title)+pageCols(workoutTop(icon,ground,null,[plural(x.sets||0,'set'),'No workout was recorded around them, so there is no time and no Load.'])
+    return head(title)+pageCols(workoutTop(icon,null,[plural(x.sets||0,'set'),'No workout was recorded around them, so there is no time and no Load.'])
       +(sets?lifted(pageRow('Open the sets in Train',sets)):''));
   }
   const d=bodyWorkouts[k+'|'+w],whole=d&&d.ok&&!d.updating,kcal=mine?null:workoutKcal(k,b,x);
@@ -726,10 +726,10 @@ function vWorkout(k){
   const said=program?title:kindSaid(kindOf(d&&d.mixed?{name:x.name}:x));
   // known only from its ticks, with a Load from lifting time alone, until Apple Health is read after its end
   if(x.name===TICKED&&!b.updating&&lastRead(bodyRead())<x.end&&(!d||whole&&!d.covered))
-    return head(title)+pageCols(workoutTop(icon,ground,null,unread(x.sets||0))+(sets?lifted(pageRow('Open the sets in Train',sets)):''));
+    return head(title)+pageCols(workoutTop(icon,null,unread(x.sets||0))+(sets?lifted(pageRow('Open the sets in Train',sets)):''));
   const when=[span(x.start,x.end,x.zone),mine&&x.sets&&plural(x.sets,'set'),plural(Math.round((x.end-x.start)/6e4),'minute'),kcal&&fmt(kcal)+' kcal'].filter(Boolean).join(', ');
   const load=x.load??null;
-  const top=workoutTop(icon,ground,load,[when,load==null?againstUsual(null,null,said,noun):whole?againstUsual(d,load,said,noun):'']);
+  const top=workoutTop(icon,load,[when,load==null?againstUsual(null,null,said,noun):whole?againstUsual(d,load,said,noun):'']);
   if(!d)return head(title)+pageCols(top+newsLine(rereadLine(bodyRead())||'Reading this workout…'));
   if(d.updating)return head(title)+pageCols(top+newsLine(rereadLine(b)||'Updating your readings after the update. Keep mTOR open.'));
   if(!d.ok)return head(title)+pageCols(top+newsLine('This workout could not be worked out. Unlock the phone, then tap Try again.','workoutAsk'));
