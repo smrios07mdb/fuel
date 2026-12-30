@@ -1,6 +1,6 @@
 # Three cells for Sleep, ATP and Load
 
-Sergio picked on Dec 29 and 30, 2026. The shapes, the fixed lines, Sleep's steps, Tor's arms, the plain finish and the colours are settled. Load's colour and the card are two choices he makes in Settings. The shapes and the colours are in the shared code (build task 2), and the iPhone widgets draw them (build task 5). Today and the watch do not yet: until their build tasks are done, they draw Sleep as a mitochondrion and Load as a heart (`docs/today-health.md`).
+Sergio picked on Dec 29 and 30, 2026. The shapes, the fixed lines, Sleep's steps, Tor's arms, the plain finish and the colours are settled. Load's colour and the card are two choices he makes in Settings. The shapes and the colours are in the shared code (build task 2), and the iPhone widgets (build task 5) and Today (build task 6) draw them. The watch does not yet: until its build task is done, it draws Sleep as a mitochondrion and Load as a heart (`docs/today-health.md`). So do the two pages that open from Sleep and from Load on Today.
 
 Every number in the pictures is made up.
 
@@ -241,7 +241,7 @@ iOS and watchOS draw a tinted or clear Home Screen widget, the Lock Screen and a
 
 Lime and the Violet card are the look's own. Sleep blue, orange, red, lilac, Load's five colours and the other three cards are new to the look. The look's sun `#FFC736`, coral `#FF6B5E` and pink `#FF9BDD` are not used for the cells. The look's aqua `#3DDBCB` is not one of Load's colours.
 
-`docs/look.md` has them in a table of its own, "Colours picked, not built yet". They have no token yet: a browser test holds its main colour table to the page's tokens. Build task 5 moves them into that table, with their tokens and text pairs.
+`docs/look.md` has them in its main colour table, with their tokens and text pairs, since build task 6. A browser test holds that table to the page's tokens, and a test in `test/today.test.mjs` holds the tokens to `barbell.py`.
 
 ## Left as it is
 
