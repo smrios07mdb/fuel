@@ -74,7 +74,7 @@ const bare=(id,v)=>['breathing','wrist','vo2max','weight'].includes(id)?one(v):c
 const WHAT={
   hrv:()=>'The small changes in time between heartbeats, read while you sleep. Higher usually means your body has recovered.',
   resting:(now,n)=>(n.daily?'Apple’s value for the day, because your sleep gave no steady heart rate.':'Your lowest steady heart rate while asleep.')+' Lower usually means your body has recovered.',
-  breathing:()=>'How many breaths you take a minute while asleep. It hardly moves, so a change either way is worth a look.',
+  breathing:()=>'How many breaths you take a minute while asleep. It hardly moves, so ATP counts a change either way. Only a rise shows a notice on Today.',
   onTime:(now,n)=>`How close your bedtime and wake time were to your usual, as the mean of ${n.nights<7?n.nights+' of your last 7':'your last 7'} nights. 100% is right on both.`,
   steps:now=>now?'Steps today, from your watch and iPhone. The usual is what you had reached by this time on your last 30 days.':'Steps that day, from your watch and iPhone.',
   burn:now=>`What your body ${now?'has used today':'used that day'}, at rest and moving, as Apple Health holds it. More is not better or worse.`,
@@ -324,8 +324,8 @@ function doCard(id,r,data,b,now,k){
     return card(title,[],atp);
   }
   if(id==='resting')return card(d>=5?(now?'Go easier today.':'It was a day to go easier.'):'Nothing to fix.',['A resting heart rate 5 bpm or more above your usual is a sign to go easier that day.'],atp);
-  if(id==='breathing')return card(d>=1?(now?'Take today easy.':'It was a day to take easy.'):'Nothing to do.',
-    ['A jump of 1 breath a minute or more can show as an illness starts.'+(d>=1?'':' Take that day easy.')],atp);
+  if(id==='breathing')return card(d>1?(now?'Take today easy.':'It was a day to take easy.'):'Nothing to do.',
+    ['More than 1 breath a minute above your usual can show as an illness starts.'+(d>1?'':' Take that day easy.')],atp);
   if(id==='wrist')return card(d>.5?(now?'Take today easy.':'It was a day to take easy.'):'Nothing to do.',
     ['More than 0.5\u00a0°C above your usual can show as an illness starts.'+(d>.5?'':' Take that day easy.')]);
   if(id==='onTime'){

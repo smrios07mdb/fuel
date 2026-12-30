@@ -92,7 +92,7 @@ test('a reading\'s page says what it is now, whether that is normal, how it move
     + 'What heart rate variability is The small changes in time between heartbeats, read while you sleep. Higher usually means your body has recovered. Your normal range is where half of your last 30 nights were.');
   const says = {
     resting: [/Lower usually means your body has recovered\./, /Usual 52 bpm\. Normal 50 to 54\./, /Last 7 nights 53 bpm, 1 above usual Last 30 nights 52 bpm, same as the 30 before What you can do Nothing to fix\. A resting heart rate 5 bpm or more above your usual is a sign to go easier that day\. How ATP/],
-    breathing: [/14\.1 breaths a minute Same as usual/, /Inside your normal range\./, /What you can do Nothing to do\. A jump of 1 breath a minute or more can show as an illness starts\. Take that day easy\./],
+    breathing: [/14\.1 breaths a minute Same as usual/, /Inside your normal range\./, /What you can do Nothing to do\. More than 1 breath a minute above your usual can show as an illness starts\. Take that day easy\./],
     onTime: [/as the mean of your last 7 nights\./, /last 7 nights your usual/, /Usual 81%\. Normal 74 to 88\./, /half of your last 30 single nights were\.$/, /Each dot is one night\. Last night 78%, 3 below usual/, /Be asleep by 10:50 PM tonight\. That gets you the 7:55 you need\. The same bedtime every night raises this number most\. Open Sleep What sleep on time is /],
     steps: [/8,420 steps so far 680 below usual/, /Against your usual 680 steps behind a usual day at 2:10 PM\. Half of your last 30 days ended between 9,300 and 12,600\. How it has moved/, /usual day, 11,200 today so far Last 6 full days 10,000 a day, 1,200 below usual Last 30 days 11,200 a day, 400 above the 30 before/, /A short walk gets you back to a usual day\. Steps are in none of the three scores\. A brisk walk can add to Load through heart rate\. Open Load Where your steps come from Steps today/],
     burn: [/2,710 kcal so far 70 above usual/, /At rest 1,810 kcal Moving 900 kcal/, /Against your usual 70 kcal ahead of a usual day at 2:10 PM\. Half of your last 30 days ended between 2,480 and 2,820\. How it has moved/, /Nothing to do here\. Your kcal target on Foods uses your daily burn, so it can differ from this reading\. Open Foods What burn is /],
@@ -127,10 +127,22 @@ test('what to do keeps to the day\'s ATP, and a past day is given no advice for 
   await app.tap('cardClose');
   // far below usual is said on the reading's own page, and is nothing to act on
   for (const [id, value, says] of [['wrist', 33.6, /0\.9 below usual .*More than 0\.5 °C below your usual\. .*Nothing to do\. More than 0\.5 °C above your usual can show as an illness starts\. Take that day easy\./],
-    ['breathing', 12.4, /1\.6 below usual .*Nothing to do\. A jump of 1 breath a minute or more can show as an illness starts\. Take that day easy\./]]) {
+    ['breathing', 12.4, /1\.6 below usual .*Nothing to do\. More than 1 breath a minute above your usual can show as an illness starts\. Take that day easy\./]]) {
     const below = await openReading(app, id, withNumber(k, id, n => ({ ...n, value, diff: Math.round((value - n.usual) * 10) / 10, tone: undefined })));
     assert.match(below, says, below);
     assert.doesNotMatch(below, /before you feel ill|Take today easy/);
+    await app.tap('cardClose');
+  }
+  // each page acts from the warning's own limit: more than 1 breath a minute and more than 0.5 °C above usual
+  const { breaths, wristDegrees } = scoreRules().warning;
+  for (const [id, limit, at, over] of [['breathing', breaths, 1, 1.1], ['wrist', wristDegrees, 0.5, 0.6]]) {
+    assert.equal(limit, at);
+    const up = diff => openReading(app, id, withNumber(k, id, n => ({ ...n, value: Math.round((n.usual + diff) * 10) / 10, diff, tone: 'look' })));
+    const just = await up(at);
+    assert.match(just, /What you can do Nothing to do\. More than (1 breath a minute|0\.5 °C) above your usual can show as an illness starts\. Take that day easy\./, just);
+    await app.tap('cardClose');
+    const more = await up(over);
+    assert.match(more, /What you can do Take today easy\. More than (1 breath a minute|0\.5 °C) above your usual can show as an illness starts\. (How|What) /, more);
     await app.tap('cardClose');
   }
   await app.tap('bodyStep', { n: -1 });
