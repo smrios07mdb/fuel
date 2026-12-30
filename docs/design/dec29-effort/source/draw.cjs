@@ -113,14 +113,14 @@ const SCREENS = {
     <div class="big2"><div><b>No</b></div><div class="last"><b>Yes</b><span class="mu">last time</span></div></div>
     <div class="wbs"><div class="wb">Skip</div></div>`),
   // Done. `waits`: the iPhone does not have the workout yet, which is usual right after Save. The answer then takes
-  // the place of "Saved on the watch", under the chip.
-  done: (look, answered = true, waits = false) => wt(look, `${top('Done')}
+  // the place of "Saved on the watch", under the chip. The line has the number without its word, so that it fits.
+  done: (look, answered = true, waits = false, effort = 7) => wt(look, `${top('Done')}
     <div class="d" style="font-size:20px;height:24px;margin:2px 17px 0">Kitchen day</div>
     <div class="fibre"><i></i><i></i><i></i><i></i><i></i></div>
     <div class="tiles"><div class="tile"><b>38 min</b><span>Time</span></div><div class="tile"><b>5 of 5</b><span>Sets</span></div>
     <div class="tile p"><b>128</b><span>Avg bpm</span></div><div class="tile p"><b>310</b><span>kcal burned</span></div></div>
-    ${waits ? `<div style="margin:4px 13px 0"><span class="chip">Not synced</span></div><div class="line mu" style="margin:1px 13px 0">${answered ? 'Effort 7, hard. Caffeine: yes.' : 'Saved on the watch'}</div>`
-      : `<div class="line mu">✓ Saved to Apple Health</div>${answered ? '<div class="line mu" style="margin-top:0">Effort 7, hard. Caffeine: yes.</div>' : ''}`}
+    ${waits ? `<div style="margin:4px 13px 0"><span class="chip">Not synced</span></div><div class="line mu" style="margin:1px 13px 0">${answered ? `Effort ${effort}. Caffeine: yes.` : 'Saved on the watch'}</div>`
+      : `<div class="line mu">✓ Saved to Apple Health</div>${answered ? `<div class="line mu" style="margin-top:0">Effort ${effort}. Caffeine: yes.</div>` : ''}`}
     <div class="wbs" style="bottom:${waits ? 7 : 11}px"><div class="wb go">Close</div></div>`),
   // Today, later that day. The row for the workout saved today is the last row of the list the crown scrolls, so the
   // heading, the chip and the buttons stay as they are. It is one line in a 44 point tap. `long`: a name on two lines with the chip. `end`: scrolled.
@@ -157,6 +157,9 @@ async function board(browser, name, title, note, items, columns, style = '') {
     || `<img class="shot" src="data:image/png;base64,${i.png.toString('base64')}" style="width:${i.width}px${i.round ? ';border-radius:50px' : ''}">`}</div>`;
   await page.setContent(`<style>${css}</style><div id="b"><h1>${title}</h1><p class="n">${note}</p><div class="g">${items.map(cell).join('')}</div></div>`);
   await page.evaluate(() => document.fonts.ready);
+  // a line on the watch is one line, so words too wide for it would be cut off there
+  const cut = await page.evaluate(() => [...document.querySelectorAll('.wt .line')].filter(l => l.scrollWidth > l.clientWidth).map(l => l.textContent));
+  if (cut.length) throw new Error('Too wide for one line on the watch: ' + cut.join(' | '));
   await page.locator('#b').screenshot({ path: OUT + name + '.png' });
   if (each) {
     fs.mkdirSync(each, { recursive: true });
@@ -224,13 +227,15 @@ function card({ effort, caffeine, where, note }) {
   if (want('02-watch-around')) {
     const built = { caption: '1. End workout?, as now', png: fs.readFileSync(BUILT + 'end-light.png'), width: 211, round: true };
     await board(browser, '02-watch-around', 'Where it sits on the watch',
-      'The workout is saved first, so the question can never lose it. Skip, or lowering the wrist, stores nothing. Done says the answer back, also while the iPhone does not have the workout yet. Later that day the row is the last one of Today’s list. Light look; Black is built from the same layout.', [
+      'The workout is saved first, so the question can never lose it. Skip, or lowering the wrist, stores nothing. Done says the answer back in one line, the effort as a number only, also while the iPhone does not have the workout yet. Later that day the row is the last one of Today’s list. Light look; Black is built from the same layout.', [
         built,
         { caption: '2. After Save workout', html: SCREENS.aOpen('L') },
         { caption: '3. Answered', html: SCREENS.aDone('L') },
         { caption: '4. Done, the usual: not synced yet', html: SCREENS.done('L', true, true) },
         { caption: 'Done, once the iPhone has it', html: SCREENS.done('L') },
         { caption: 'After Skip: Done, as now', html: SCREENS.done('L', false, true) },
+        { caption: 'The longest answer, not synced yet', html: SCREENS.done('L', true, true, 10) },
+        { caption: 'The longest answer, once the iPhone has it', html: SCREENS.done('L', true, false, 10) },
         { caption: 'Later that day: under the exercises', html: SCREENS.today('L', { answered: false }) },
         { caption: 'A tap on that row: fix it', html: SCREENS.aFix('L') },
         { caption: 'Today with the chip and a long name: as now', html: SCREENS.today('L', { long: true }) },
@@ -334,7 +339,7 @@ function card({ effort, caffeine, where, note }) {
     items.push({ caption: 'On the iPhone with sets left: a row under the exercise', png: await snap(q.page), width: 300 });
     await q.context.close();
     await board(browser, '03-iphone', 'After lifting, on the iPhone',
-      'The card is on Train for every workout that is over: every set done, or saved on the watch, also with sets left. A workout going on, or stopped early on the iPhone, has one row under the open exercise. Nothing is filled in before a tap, and leaving it alone stores nothing. The app itself on made-up data, with the card added.', items, 4,
+      'All on the day of the workout. Train has the card once the workout is over: every set done, or saved on the watch. It stays the same card once answered. A workout going on, or stopped early on the iPhone, has one row under the open exercise. Nothing is filled in before a tap, and leaving it alone stores nothing. The app itself on made-up data, with the card added.', items, 4,
       '.n{max-width:1100px}');
   }
 
@@ -344,19 +349,23 @@ function card({ effort, caffeine, where, note }) {
     await workoutPage(p);
     await p.page.evaluate(card, { where: 'page', effort: 7, caffeine: true });
     items.push({ caption: 'iPhone: the workout’s page, from Today', png: await snap(p.page), width: 300 });
+    // Train has "How it felt" from the day after the workout. On the day itself it still has the card of picture 03.
+    const nextDay = page => page.clock.setFixedTime(new Date('2030-01-16T09:00:00'));
+    await nextDay(p.page);
     await train(p.page);
     await p.page.evaluate(card, { where: 'show', effort: 7, caffeine: true });
-    items.push({ caption: 'iPhone: the day on Train', png: await snap(p.page), width: 300 });
+    items.push({ caption: 'iPhone: the day on Train, a day later', png: await snap(p.page), width: 300 });
     await p.context.close();
-    for (const [caption, viewport, width] of [['Website on an iPad mini, upright: the day on Train', { width: 744, height: 1133 }, 420], ['Website on a computer, 1280 wide: the day on Train', { width: 1280, height: 800 }, 640]]) {
+    for (const [caption, viewport, width] of [['Website on an iPad mini, upright: a day later', { width: 744, height: 1133 }, 420], ['Website on a computer, 1280 wide: a day later', { width: 1280, height: 800 }, 640]]) {
       const site = await phone(viewport, { state: 'done', site: true });
+      await nextDay(site.page);
       await train(site.page);
       await site.page.evaluate(card, { where: 'show', effort: 7, caffeine: true });
       items.push({ caption, png: await snap(site.page), width });
       await site.context.close();
     }
     await board(browser, '04-afterwards', 'Where it shows afterwards',
-      'The day on Train has the answers on every device. The workout’s page has them on the iPhone only: the website has no Today and no Apple Health, so it has no such page.', items, 4, '.n{max-width:1100px}');
+      'From the day after, an answered day on Train has “How it felt” on every device. A day with no answer has no card there. The workout’s page has the card on the iPhone only: the website has no Today and no Apple Health, so it has no such page.', items, 4, '.n{max-width:1100px}');
   }
 
   await browser.close();
