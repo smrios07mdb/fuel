@@ -84,11 +84,11 @@ The gear carries a count when something needs a look (a day left open, Apple Hea
 There are no circles any more: each score is a piece of a cell, and the next three parts have their rules. Where a rule here or in another file still says "circle" for Sleep or Load, it means the drawing.
 
 - Sleep fills to its score out of 100, and Load to its score out of 21. The older pictures draw Load out of 10.
-- The aim is the "Load to aim for" range in `docs/body.md`. The heart marks it in lime, and the words "aim 11.5–14.5" stand under its bar, with a short dash as in the widgets, because "aim 11.5 to 14.5" nearly reaches the edge of the card. An aim from nothing reads "aim 0–10.5", not "aim under 10.5". With under 7 days of Load there is no mark and no aim line. The dash comes with the heart.
+- The aim is the "Load to aim for" range in `docs/body.md`. On Today the bar under Load marks it in Load's colour, and the words "aim 11.5–14.5" stand under that bar, with a short dash as in the widgets, because "aim 11.5 to 14.5" nearly reaches the edge of the card. An aim from nothing reads "aim 0–10.5", not "aim under 10.5". With under 7 days of Load there is no bar and no aim line. The heart, which marks the aim in lime on its wall, is drawn only on the watch and on the page that opens from Load.
 - All three drawings are 96 wide on Today, on one line, in a row 104 high.
 - The name stands above each drawing, with the small arrow that says it opens.
 - Under Sleep: a bar, the hours asleep against the hours needed, with "7:42 of 8:00" under it. While the app has not sent the hours needed there is no bar, only "7:42 h".
-- Under Load: a track from 0 to 21 with today's aim in lime and a mark at the Load so far, then the aim. With no aim there is nothing. Once the three cells are built the aim on the track has Load's chosen colour, and the bar under Sleep has the cell's colour.
+- Under Load: a track from 0 to 21 with today's aim in Load's chosen colour and a mark at the Load so far, then the aim. With no aim there is nothing. The bar under Sleep has the colour of the Sleep cell: blue, orange or red.
 - Under ATP: nothing. Tor's colour and eyes say Go, Ease off or Rest, and VoiceOver says the word.
 - VoiceOver says the same words as before, "to" in the aim included. Each drawing now opens a page, and VoiceOver adds "Open" with its name (`today-pages.md`).
 
@@ -98,7 +98,7 @@ As built, on made-up data:
 
 ![The heart through the day with an aim, on a Rest day and with none, and Sleep through the scores](today-health/built/heart.png)
 
-- With no score the heart is unlit, with two white dashes and no marks. The line under it still gives the aim, when there is one.
+- With no score, Today's Load cell is the dim body on Night blue, with a dashed line, two dashes, collars only and no lines. On a light card it is white with a dashed ink line. The bar under it still gives the aim, when there is one. On the watch and on the page that opens from Load, the heart is unlit, with two white dashes and no marks.
 - On a phone under about 390 wide the three drawings are a little narrower than 96, so that they stay apart.
 - On a phone about 320 wide, a long aim can take a second line.
 
@@ -116,7 +116,7 @@ As built, on made-up data:
 - The eyes say the same as the colour: open for Go, half shut for Ease off, shut for Rest.
 - On the watch, the live ATP has four ranges and the same three colours: its top range is lime with a spark on each side of the eyes (`docs/body.md`, "The four ranges of the live number"). The iPhone's Tor shows the morning ATP and has none.
 - On Today's scores card and the iPhone widgets Tor has arms all day, in the pose of his colour: flexing on Go, hands on his hips on Ease off, hanging on Rest. He is orange on Ease off and red on Rest there. Once the day's Load is inside its aim he has happy eyes, never on Rest (`docs/three-cells.md`, "Tor's arms"). On ATP opened and in the charts he keeps sun and coral, and flexes only once Load is inside its aim. The watch draws no arms.
-- With no score: white, a dashed ink line, eyes shut with a small z, and two dashes.
+- With no score: a dashed line, eyes shut with a small z, two dashes and no arms. On Today's scores card on Night blue he is the dim body. On a light card, on ATP opened and elsewhere he is white, with an ink line.
 - On violet and on paper there is a 2 px ink line round Tor. On black there is none.
 - Tor is 96 wide on Today, as Sleep and Load are, and 124 on ATP opened. A tap opens ATP, as on the circle. VoiceOver says the same words as before.
 - The small Tor that stood beside the message is gone, so Tor is on the screen once. The evening has no sleeping Tor any more: the eyes follow the score all day.

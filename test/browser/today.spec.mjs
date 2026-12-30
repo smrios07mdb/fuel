@@ -192,6 +192,24 @@ test('Load has two ink lines a side and its aim on the bar in its colour, and ne
   await expect(load).toHaveText(/Load\s*1\.2$/);
 });
 
+test('the ring round what the keyboard is on can be seen on the scores card: light on the dark cards, ink on the light ones', async ({ context }) => {
+  const { page } = await openToday(context);
+  // each thing in the card that takes focus, as a keyboard reaches it: Sleep, ATP, Load and the button
+  const rings = () => cell(page).locator('button').evaluateAll(all => all.map(b => {
+    b.focus({ focusVisible: true });
+    const s = getComputedStyle(b);
+    return b.matches(':focus-visible') && s.outlineStyle === 'solid' && s.outlineWidth === '2px' ? s.outlineColor : 'no ring';
+  }));
+  for (const [card, ring] of [['night', LIGHT_LINE], ['violet', LIGHT_LINE], ['soft', INK], ['sunshine', INK]]) {
+    await page.evaluate(card => { cellPick.card = card; render(); }, card);
+    await expect(cell(page)).toHaveAttribute('data-card', card);
+    expect(await rings(), card).toEqual(Array(4).fill(ring));
+  }
+  // outside the card the ring is the app's ink one
+  const row = page.locator('.hrows .hread').first();
+  expect(await row.evaluate(b => { b.focus({ focusVisible: true }); return getComputedStyle(b).outlineColor; })).toBe(INK);
+});
+
 test('the button names the workout and opens it on Train, and after one set it carries the sets done', async ({ context }) => {
   const phone = await openToday(context);
   const { page } = phone;

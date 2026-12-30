@@ -13,12 +13,14 @@
 /* the cell: a violet card with an uneven wall and a dotted membrane just inside it */
 .cell{position:relative;background:var(--violet);color:var(--white);border:var(--line);border-radius:34px 28px 36px 30px/30px 36px 28px 34px;box-shadow:var(--shadow-card);padding:22px 20px}
 /* Today's scores card stands on the chosen card (docs/three-cells.md, "The card"): its ground, its text, its edge, the
-   line and the empty part of a bar, and the 1 px line at the ends of a colour on a white bar */
+   line and the empty part of a bar, the 1 px line at the ends of a colour on a white bar, and the ring round what the
+   keyboard is on: light on the dark grounds, where the app's ink ring cannot be seen */
 .cell[data-card]{background:var(--ground);color:var(--text);border-color:var(--wall)}
-.cell[data-card=night]{--ground:var(--card-night-blue);--text:var(--white);--wall:var(--card-night-edge);--bar-line:var(--light-line);--track:transparent;--bar-end:0}
-.cell[data-card=soft]{--ground:var(--card-soft-light);--text:var(--ink);--wall:var(--ink);--bar-line:var(--ink);--track:var(--white);--bar-end:1px solid var(--ink)}
-.cell[data-card=sunshine]{--ground:var(--card-sunshine);--text:var(--ink);--wall:var(--ink);--bar-line:var(--ink);--track:var(--white);--bar-end:1px solid var(--ink)}
-.cell[data-card=violet]{--ground:var(--violet);--text:var(--white);--wall:var(--ink);--bar-line:var(--ink);--track:var(--white);--bar-end:1px solid var(--ink)}
+.cell[data-card=night]{--ground:var(--card-night-blue);--text:var(--white);--wall:var(--card-night-edge);--bar-line:var(--light-line);--track:transparent;--bar-end:0;--ring:var(--light-line)}
+.cell[data-card=soft]{--ground:var(--card-soft-light);--text:var(--ink);--wall:var(--ink);--bar-line:var(--ink);--track:var(--white);--bar-end:1px solid var(--ink);--ring:var(--ink)}
+.cell[data-card=sunshine]{--ground:var(--card-sunshine);--text:var(--ink);--wall:var(--ink);--bar-line:var(--ink);--track:var(--white);--bar-end:1px solid var(--ink);--ring:var(--ink)}
+.cell[data-card=violet]{--ground:var(--violet);--text:var(--white);--wall:var(--ink);--bar-line:var(--ink);--track:var(--white);--bar-end:1px solid var(--ink);--ring:var(--light-line)}
+.cell[data-card] :focus-visible{outline-color:var(--ring)}
 .cell::before{content:'';position:absolute;inset:6px;border:2.5px dotted var(--white);border-radius:28px 23px 30px 25px/25px 30px 23px 28px;opacity:.6;pointer-events:none}
 /* 6 px into the cell's padding on each side: room for the hands of a flexing Tor */
 .cdials{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0 -6px;text-align:center}
