@@ -771,13 +771,22 @@ function partsCard(data){
   }).join('');
   return rcard(`What made ${r0(data.score)}`,costTitle(data),rows);
 }
+/* each stage's share of the whole bar as a whole percent. They add up to 100: the shares are rounded down, and what is
+   left goes to the ones that lost most. One under half a percent gets none of it */
+function stagePercents(seconds){
+  const all=seconds.reduce((a,n)=>a+n,0),share=seconds.map(n=>n*100/all),whole=share.map(Math.floor);
+  const order=[...share.keys()].filter(i=>share[i]>=.5).sort((a,b)=>share[b]%1-share[a]%1);
+  for(let left=100-whole.reduce((a,n)=>a+n,0),i=0;i<left;i++)whole[order[i%order.length]]++;
+  return whole;
+}
 function stagesCard(data,now){
   const s=data.stages;if(!s)return '';
   const shown=STAGES.filter(([id])=>id==='other'?s.other>0:true),all=shown.reduce((a,[id])=>a+s[id],0);
+  const percent=stagePercents(shown.map(([id])=>s[id]));
   const awake=Math.round(s.awake/60),title=`${span(data.bed,data.wake,data.zone)}, ${awake?`awake for ${awake<60?plural(awake,'minute'):hmm(awake)} of it`:'with no time awake'}.`;
   return rcard(now?'Last night':'That night',title,
     `<div class="stage night" aria-hidden="true">${shown.map(([id,,c])=>s[id]>0?`<i style="width:${r1(s[id]/all*100)}%;background:var(--${c})"></i>`:'').join('')}</div>`
-    +shown.map(([id,name,c])=>`<div class="rsum"><span><i class="sw" style="background:var(--${c})"></i>${name}</span><b>${hm(s[id])} h</b></div>`).join('')
+    +shown.map(([id,name,c],i)=>`<div class="rsum srow"><span><i class="sw" style="background:var(--${c})"></i>${name}</span> <b><span>${hm(s[id])} h</span> <span>${!percent[i]&&s[id]>0?'&lt;1':percent[i]}%</span></b></div>`).join('')
     +rnote('Stages are not in the score.'));
 }
 function needCard(data,now){
