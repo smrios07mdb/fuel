@@ -366,8 +366,9 @@ function rollDay(){
   if(now===was)return;
   ui.now=now;if(ui.date===was)ui.date=now;
   if(ui.week===monday(was))ui.week=monday(now);
-  // a workout's page is looked up in the day Today shows, so it closes when that day moves on
-  if(ui.card&&ui.card.id==='workout'&&!ui.bodyDay){ui.card=null;if(ui.tab==='today')window.scrollTo(0,0)}
+  // with an ATP the day goes on past midnight, and the app's next answer says if not (page/today.js)
+  if(bodyDays[was]&&bodyDays[was].ready!=null)goesOn={k:was,on:now};
+  else if(ui.card&&ui.card.id==='workout'&&!ui.bodyDay)closeWorkout();
   if(followProgramDays())save(); // a new week can have a new number of training days
   queuePack(); // the pack's totals are for one day
   if(document.body.classList.contains('sheet')){ui.crossed=true;if(ui.redate)ui.redate(was)}

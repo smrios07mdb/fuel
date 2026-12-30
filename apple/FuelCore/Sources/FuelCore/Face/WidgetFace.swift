@@ -96,8 +96,9 @@ public struct WidgetFace: Equatable, Sendable {
         let today = Day.name(date, timeZone: timeZone)
         self.date = date
         let kept = record?.body
-        // A clock set back, or a flight west, leaves a day that is still ahead. It is not old.
-        let body = kept.flatMap { $0.day < today ? nil : $0 }
+        // A clock set back, or a flight west, leaves a day that is still ahead. It is not old. Nor is yesterday while it
+        // goes on past midnight.
+        let body = kept.flatMap { $0.day < today && date >= $0.until ?? .distantPast ? nil : $0 }
 
         func dial(_ value: Double?, top: Double, _ text: (Double) -> String) -> BodyFace.Dial {
             value.map { .init(text: text($0), part: $0 / top, old: false) } ?? .unknown
@@ -162,10 +163,13 @@ public struct WidgetFace: Equatable, Sendable {
         protein = target.map { Amount(target: $0.p, eaten: eaten.p) }
     }
 
-    /// Now, and the next midnight, when today's scores become old and the food starts again. It only reads the folder.
+    /// Now, the next midnight, when the food starts again, and when the scores become old with nothing newer, which is that
+    /// midnight or later. It only reads the folder.
     public static func timeline(folder: URL?, now: Date = .now, timeZone: TimeZone = .current) -> [WidgetFace] {
         let record = folder.flatMap(WidgetRecord.kept)
-        return [now, Day.next(now, timeZone: timeZone)].map { WidgetFace(record, at: $0, timeZone: timeZone) }
+        let midnight = Day.next(now, timeZone: timeZone)
+        let ends = record?.body?.until.flatMap { $0 > now && $0 != midnight ? $0 : nil }
+        return [now, midnight, ends].compactMap(\.self).sorted().map { WidgetFace(record, at: $0, timeZone: timeZone) }
     }
 
     /// The protein beads that are filled. All of them only when the target is met.

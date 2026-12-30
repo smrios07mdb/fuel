@@ -71,12 +71,16 @@ public struct LiveReady: Equatable, Sendable {
     /// The line on the Body screen, under the live number that Tor shows.
     public var words: String { "This morning \(Int(morning))" }
 
-    /// Today's morning ATP with the usuals for the live one. Without them there is no live number, and nothing to read.
-    static func start(_ body: PackBody?, _ today: String) -> (ready: Double, usual: PackBody.Live)? {
-        guard let body, body.off != true, let ready = body.ready, ready.day == today, let live = body.live else {
-            return nil
-        }
-        return (ready.value, live)
+    /// The morning ATP of the day that goes on, past midnight too, with the usuals for the live one and when that day began.
+    /// Without them there is no live number, and nothing to read.
+    static func start(
+        _ body: PackBody?, now: Date, _ calendar: Calendar
+    ) -> (day: String, midnight: Date, ready: Double, usual: PackBody.Live)? {
+        guard let body, body.off != true, let ready = body.ready, let live = body.live,
+            ready.day == body.day(at: now, timeZone: calendar.timeZone),
+            let midnight = HealthDays.start(of: ready.day, calendar: calendar)
+        else { return nil }
+        return (ready.day, calendar.startOfDay(for: midnight), ready.value, live)
     }
 
     /// The weakest part leads: the largest penalty in full, and a share of the others. Not rounded.
@@ -92,19 +96,21 @@ public struct LiveReady: Equatable, Sendable {
         return min(max(rules.base + raised - worst - rules.share * others - late, 0), 10)
     }
 
-    /// Nil with no morning ATP for today, from a phone app that does not send the usuals, or with nothing known in any
-    /// part. `read` is what the watch has of today, nil for nothing. `own` is mTOR's workouts from the watch's files: Health
-    /// has one only once it is saved, and never when it may not be written there.
+    /// Nil with no morning ATP for the day, once the next night has been read, from a phone app that does not send the
+    /// usuals, or with nothing known in any part. `read` is what the watch has of the day, nil for nothing. `own` is mTOR's
+    /// workouts from the watch's files: Health has one only once it is saved, and never when it may not be written there.
     public init?(
         _ body: PackBody?, _ read: LiveDay?, own: WorkoutStore.Own = .init(), now: Date = .now, settings: ScoreSettings,
         calendar: Calendar
     ) {
-        let midnight = calendar.startOfDay(for: now)
-        let today = HealthDays.key(now, calendar)
-        guard let start = Self.start(body, today) else { return nil }
+        guard let start = Self.start(body, now: now, calendar) else { return nil }
+        let (today, midnight) = (start.day, start.midnight)
+        guard read?.midnight != midnight || read?.slept != true else { return nil }
         let (rules, usual) = (settings.live, start.usual)
         var day = read.flatMap { $0.midnight == midnight ? $0.day : nil } ?? BodyDays.Day(k: today)
         let nowMs = now.timeIntervalSince1970 * 1000
+        // Load counts up to here, also past midnight.
+        day.end = nowMs
         var mine = own.finished
         let underWay = own.began(now: now, settings)
         if let underWay { mine.append(.init(start: underWay, end: nowMs)) }
@@ -263,7 +269,13 @@ public struct LiveReady: Equatable, Sendable {
         let awake = usual.wake.flatMap { wake in usual.hoursAwake.map { (ms - wake) / 3_600_000 - $0 } }
         let home = usual.zone.flatMap(TimeZone.init(identifier:))
         let away = home.map { $0.secondsFromGMT(for: now) != calendar.timeZone.secondsFromGMT(for: now) } ?? false
-        let clock = away ? nil : usual.bedtime.map { (BodyScores.clock(ms, midnight, calendar) - (1440 + $0)) / 60 }
+        // Real minutes since the clock said his bedtime, so that a clock change in the night neither adds nor takes any.
+        let clock = away ? nil : usual.bedtime.flatMap { bedtime -> Double? in
+            let whole = Int((1440 + bedtime).rounded(.down))
+            let day = BodyDays.add(whole / 1440, to: midnight, calendar)
+            let at = calendar.date(bySettingHour: whole % 1440 / 60, minute: whole % 60, second: 0, of: day)
+            return at.map { (now.timeIntervalSince($0) / 60).rounded(.down) - (1440 + bedtime - Double(whole)) }
+        }.map { $0 / 60 }
         guard let over = [awake, clock].compactMap(\.self).max() else { return 0 }
         return min(max(over - rules.freeHours, 0) * rules.perHour, rules.most)
     }
@@ -539,8 +551,8 @@ public struct LiveReady: Equatable, Sendable {
     }
 }
 
-/// What the watch has read of today from its own Apple Health. Kept beside the entries, so that each read is a small
-/// one, and for the times Health is closed.
+/// What the watch has read of the day from its own Apple Health, also past its midnight while it goes on. Kept beside the
+/// entries, so that each read is a small one, and for the times Health is closed.
 public struct LiveDay: Codable, Equatable, Sendable {
     public static let file = "live.json"
     /// A read goes on this long before the end of the last one: some readings reach Health late.
@@ -553,21 +565,35 @@ public struct LiveDay: Codable, Equatable, Sendable {
     public private(set) var asked: Date?
     /// Heart rate is read up to here.
     private(set) var heartTo: Date?
+    /// Minutes count from `midnight`, so those after the next midnight are past the 1440th.
     private(set) var day: BodyDays.Day
+    /// True once the next night's sleep is here: the day is over. Nil in a file from before this.
+    public private(set) var slept: Bool?
 
     init(_ now: Date, _ calendar: Calendar) {
         midnight = calendar.startOfDay(for: now)
         day = BodyDays.Day(k: HealthDays.key(now, calendar))
     }
 
+    /// Nothing read yet of the day that `body` has going on at `now`.
+    init(_ body: PackBody?, now: Date, _ calendar: Calendar) {
+        if let start = LiveReady.start(body, now: now, calendar) {
+            self.init(BodyDays.Day(k: start.day), midnight: start.midnight)
+        } else {
+            self.init(now, calendar)
+        }
+    }
+
     /// A day as it stood at some minute, for `fuel-compare`.
     package init(_ day: BodyDays.Day, midnight: Date) { (self.day, self.midnight) = (day, midnight) }
 
-    /// Today's, or an empty one: what was kept of another day, or by another time zone's midnight, is of no use.
-    public static func kept(in folder: URL?, now: Date = .now, calendar: Calendar) -> LiveDay {
+    /// What was kept of the day that `body` has going on, or an empty one: what was kept of another day, or by another time
+    /// zone's midnight, is of no use.
+    public static func kept(in folder: URL?, _ body: PackBody? = nil, now: Date = .now, calendar: Calendar) -> LiveDay {
+        let new = LiveDay(body, now: now, calendar)
         let kept = (try? folder.flatMap { try Files.read($0.appending(path: file)) })
             .flatMap { try? JSONDecoder().decode(LiveDay.self, from: $0) }
-        guard let kept, kept.midnight == calendar.startOfDay(for: now) else { return LiveDay(now, calendar) }
+        guard let kept, kept.midnight == new.midnight else { return new }
         return kept
     }
 
@@ -581,7 +607,7 @@ public struct LiveDay: Codable, Equatable, Sendable {
     public func next(
         _ body: PackBody?, now: Date = .now, atOnce: Bool, calendar: Calendar
     ) -> (heart: Date, sinceWaking: Date?, workouts: Date)? {
-        guard let start = LiveReady.start(body, HealthDays.key(now, calendar)) else { return nil }
+        guard let start = LiveReady.start(body, now: now, calendar) else { return nil }
         // A clock set back must not hold reads up.
         if !atOnce, let asked, asked <= now, now.timeIntervalSince(asked) < Self.fresh { return nil }
         // From a whole minute, or the first mean would be of a part of one.
@@ -603,25 +629,39 @@ public struct LiveDay: Codable, Equatable, Sendable {
     ) {
         asked = now
         let end = calendar.date(byAdding: .day, value: 1, to: midnight) ?? midnight.addingTimeInterval(86_400)
-        func today(_ change: (inout BodyDays.Readings) -> Void) -> BodyDays.Day? {
+        let next = HealthDays.key(end, calendar)
+        /// The day, and what came after its midnight.
+        func read(_ change: (inout BodyDays.Readings) -> Void) -> (day: BodyDays.Day?, after: BodyDays.Day?) {
             var read = BodyDays.Readings()
             change(&read)
-            return BodyDays.days(read, in: midnight..<end, calendar: calendar).first
+            let days = BodyDays.days(read, in: midnight..<BodyDays.add(1, to: end, calendar), calendar: calendar)
+            return (days.first { $0.k == day.k }, days.first { $0.k == next })
         }
-        if let heart, let new = today({ $0.heart = heart })?.heart {
+        if let heart {
+            let new = read { $0.heart = heart }
             let first = Int(from.timeIntervalSince(midnight) / 60)
-            let old = zip(day.heart?.minute ?? [], day.heart?.bpm ?? []).filter { $0.0 < first }
-            let all = old + zip(new.minute, new.bpm).filter { $0.0 >= first }
-            day.heart = BodyDays.Heart(minute: all.map(\.0), bpm: all.map(\.1))
-            heartTo = now
+            let length = Int(end.timeIntervalSince(midnight) / 60)
+            func beats(_ heart: BodyDays.Heart?, from start: Int = 0) -> [(Int, Double)] {
+                zip(heart?.minute ?? [], heart?.bpm ?? []).map { ($0 + start, $1) }
+            }
+            let got = beats(new.day?.heart) + beats(new.after?.heart, from: length)
+            if !got.isEmpty {
+                let all = beats(day.heart).filter { $0.0 < first } + got.filter { $0.0 >= first }
+                day.heart = BodyDays.Heart(minute: all.map(\.0), bpm: all.map(\.1))
+                heartTo = now
+            }
         }
         if let sleep {
-            let new = today { $0.sleep = sleep }
-            (day.naps, day.night) = (new?.naps ?? [], new?.night)
+            let new = read { $0.sleep = sleep }
+            (day.naps, day.night) = (new.day?.naps ?? [], new.day?.night)
+            slept = (new.after?.night?.asleep ?? 0) >= LongDay.nightFrom ? true : nil
         }
-        if let workouts { day.workouts = today { $0.workouts = workouts }?.workouts ?? [] }
-        // All since he woke, each time.
-        if let hrv { day.hrvAwake = today { ($0.hrv, $0.moves) = (hrv.samples, hrv.steps) }?.hrvAwake }
+        if let workouts {
+            let new = read { $0.workouts = workouts }
+            day.workouts = (new.day?.workouts ?? []) + (new.after?.workouts ?? [])
+        }
+        // All since he woke, each time. By day it weighs nothing, and past midnight there is no usual for it.
+        if let hrv { day.hrvAwake = read { ($0.hrv, $0.moves) = (hrv.samples, hrv.steps) }.day?.hrvAwake }
         if let active { day.active = active.rounded() }
     }
 }

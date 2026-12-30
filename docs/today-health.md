@@ -256,7 +256,8 @@ Use the first row that fits.
 | Last night is not in yet, and Apple Health is being read | above the cell: "Reading Apple Health…" The cell shows the last scores | above the cell: "These are your last scores, from yesterday at 10:10 PM." | none for the read | the last scores. With none to show there is only the first line |
 | The same, and that read failed | above the cell: "Apple Health could not be read. Try again." | the same | Try again, above the cell | the last scores |
 | Today has no readings, and the app has not read it from Apple Health yet | "Still reading Apple Health." | "It is quicker while mTOR is open." | The workout, if one is planned | all empty |
-| After midnight, until the night is in (`docs/body.md`) | "No ATP yet." | "It comes once your night's sleep is in." | The workout, if one is planned | ATP is empty, and Sleep too. The rest show what was read |
+| After midnight, until the night is in, after a day with an ATP (`docs/body.md`, "Past midnight") | as that day had it | as that day had it. Under the title: "Tue, Jan 15, until you sleep" | The workout, if it is not done | those of that day |
+| The same, after a day with no ATP | "No ATP yet." | "It comes once your night's sleep is in." | The workout, if one is planned | ATP is empty, and Sleep too. The rest show what was read |
 | No readings yet today | "No readings yet." | "Wear your watch to bed and through the day." | The workout, if one is planned | all empty |
 | No readings yet today, and the last read of Apple Health gave nothing at all | "No readings yet." | "No Health data found. Check Settings, Health, Data Access." | The workout, if one is planned | all empty |
 | Fewer than 7 nights of readings | "Learning your usual." | "ATP needs 7 nights. 3 are in." | The workout, if one is planned | ATP is empty. The rest show what was read |

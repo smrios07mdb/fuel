@@ -27,6 +27,10 @@ final class WatchModel: NSObject {
     @ObservationIgnored private var following = false
     /// ATP as it stands now, from the watch's own Health. Nil with no morning ATP.
     private(set) var ready: LiveReady?
+    /// The watch has read the night after the day of the pack's scores, so that day is over.
+    private(set) var slept = false
+    /// The day the scores are of: past midnight still the one he woke up on.
+    var day: String { watch?.pack?.body?.day(at: .now, slept: slept) ?? Day.name(.now) }
     @ObservationIgnored private let liveReader = LiveReader()
     @ObservationIgnored private var followingLive = false
     /// When a new heart rate or new calories last had it worked out again.
@@ -54,6 +58,7 @@ final class WatchModel: NSObject {
         workouts = store.map { WorkoutStore(watch: $0, folder: folder) }
         super.init()
         ready = LiveReader.kept(store?.pack?.body)
+        slept = LiveReader.slept(store?.pack?.body)
         live.stateChanged = { [weak self] in self?.followWorkout() }
         if let store { sender = WatchSender(store: store, transport: SystemQueue()) }
         // Also when the system starts the app again in the middle of a workout.
@@ -81,10 +86,12 @@ final class WatchModel: NSObject {
     func saveApple(_ score: Int, answers: AppleAnswers, sleepScore: Int?) -> (entry: Entry, shown: Double?)? {
         let (now, body) = (Date.now, store?.pack?.body)
         let live = LiveReader.kept(body, now: now)
-        let ours = AppleOurs(live, body, day: Day.name(now))
+        // Past midnight the number is still of the day before, as the screens show it.
+        let day = body?.day(at: now, slept: LiveReader.slept(body, now: now)) ?? Day.name(now)
+        let ours = AppleOurs(live, body, day: day)
         let entry = Entry.apple(
             score, marks: answers.marks, words: answers.words, sleepScore: sleepScore, ours: ours, at: now)
-        return log(entry) ? (entry, AppleOurs.shown(live, day: Day.name(now))) : nil
+        return log(entry) ? (entry, AppleOurs.shown(live, day: day)) : nil
     }
 
     /// A change to the workout. False when it could not be saved: then nothing changed.
@@ -149,6 +156,11 @@ final class WatchModel: NSObject {
         let latest = await liveReader.latest(store?.pack?.body, atOnce: atOnce)
         let changed = BodyFace.redraws(from: ready, to: latest)
         if latest != ready { ready = latest }
+        let over = LiveReader.slept(store?.pack?.body)
+        if over != slept {
+            slept = over
+            WidgetCenter.shared.reloadTimelines(ofKind: BodyFace.loadKind)
+        }
         outbox.note(latest)
         outbox.flush()
         if changed || redraw { WidgetCenter.shared.reloadTimelines(ofKind: BodyFace.readyKind) }
@@ -215,6 +227,7 @@ final class WatchModel: NSObject {
             if store?.pack?.body?.off == true { outbox.clear() }
             if store?.pack?.body != before {
                 ready = LiveReader.kept(store?.pack?.body)
+                slept = LiveReader.slept(store?.pack?.body)
                 Task { await readReady() }
                 for kind in [BodyFace.readyKind, BodyFace.loadKind, HRVFace.kind] {
                     WidgetCenter.shared.reloadTimelines(ofKind: kind)

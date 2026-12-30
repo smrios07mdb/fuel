@@ -669,11 +669,11 @@ function lastCard(d,said){
 }
 /* what you can do. sets: the attributes that open its sets in Train, or '' */
 function workoutDo(k,x,d,{mine,noun,sets}){
-  const now=k===today(),row=sets?pageRow('Open the sets in Train',sets):'';
+  const now=k===bodyToday(),row=sets?pageRow('Open the sets in Train',sets):'';
   const card=(title,line)=>rcard('What you can do',title,(line?`<p class="rline">${line}</p>`:'')+row);
   if(d.load==null)return card('Give it an effort score.',`Set one in Apple’s Fitness app. mTOR then gives the ${noun} a Load.`);
   if(mine){
-    const short=now?foodShort(k):null;
+    const short=k===today()?foodShort(k):null;
     if(!short)return card('See what you lifted.');
     if(short.protein>0)return card('Food is what is left.',`You have ${fmt(short.protein)} g of protein to go today.`);
     if(short.kcal>0)return card('Food is what is left.',`You have ${fmt(short.kcal)} kcal to go today.`);

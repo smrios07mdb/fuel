@@ -1139,17 +1139,18 @@ function nextMorning(app, k) {
   return app.run('today()');
 }
 
-test('a workout\'s page left open over midnight closes to Today, and never says the workout is gone', async () => {
+test('a workout\'s page left open over midnight closes to Today when the day is over, and never says the workout is gone', async () => {
   for (const read of [true, false]) {
     const { app, k, day, lift } = await twoWorkouts(read ? undefined : onlyWalk('2030-01-01'));
     if (read) await openWorkout(app, day, 'Walk', 'Walking');
     else await app.tap('cardOpen', { id: 'workout', w: 'done', name: lift });
-    const next = nextMorning(app, k);
-    for (const answered of [false, true]) {
-      if (answered) app.context.window.fuelBody(JSON.stringify(emptyDay(next)));
-      assert.match(app.screen(), /<h1>Today<\/h1>/, `read ${read}, answered ${answered}`);
-      assert.doesNotMatch(words(app.screen()), /no longer in Apple Health|no ticked sets/);
-    }
+    const next = nextMorning(app, k), gone = /no longer in Apple Health|no ticked sets/;
+    // with an ATP the day goes on past midnight, and its page stays
+    assert.doesNotMatch(app.screen(), /<h1>Today<\/h1>/, `read ${read}`);
+    assert.doesNotMatch(words(app.screen()), gone);
+    app.context.window.fuelBody(JSON.stringify(emptyDay(next)));
+    assert.match(app.screen(), /<h1>Today<\/h1>/, `read ${read}, the new day`);
+    assert.doesNotMatch(words(app.screen()), gone);
   }
 });
 

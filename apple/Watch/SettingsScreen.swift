@@ -28,7 +28,7 @@ struct SettingsScreen: View {
                         .padding(.top, 4)
                         .accessibilityHidden(true)
                     // One from before midnight is not today's.
-                    if let ready = model.ready, ready.day == Day.name(.now) { parts(ready) }
+                    if let ready = model.ready, ready.day == model.day { parts(ready) }
                     if let watch = model.watch {
                         if !watch.waiting.isEmpty { waiting(watch.waiting.count) }
                         if watch.needsUpdate {

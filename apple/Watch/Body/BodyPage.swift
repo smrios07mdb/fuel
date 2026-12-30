@@ -12,11 +12,11 @@ struct BodyPage: View {
     let ask: () -> Void
 
     var body: some View {
-        // Drawn again each minute, so that yesterday's scores dim at midnight with nothing from the phone.
+        // Drawn again each minute, so that a day's scores dim when it ends with nothing from the phone.
         TimelineView(.everyMinute) { _ in
             if let watch = model.watch, let pack = watch.pack {
                 screen(
-                    BodyFace(pack.body, live: model.ready, at: .now),
+                    BodyFace(pack.body, live: model.ready, slept: model.slept, at: .now),
                     HRVFace(model.hrv, usual: pack.body?.rmssd, at: .now), needsUpdate: watch.needsUpdate)
             } else {
                 NoPack(model: model)
