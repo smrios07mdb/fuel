@@ -358,8 +358,8 @@ extension HealthReads: BodyStore.Source {
                 ? try await unlessRefused { try await health.efforts(of: session, estimated: true).last } : nil
             all.append(
                 BodyDays.Trained(
-                    start: workout.start, end: workout.end, name: workout.name, kind: workout.kind, source: workout.source,
-                    rated: rated, estimated: estimated))
+                    start: workout.start, end: workout.end, name: workout.name, source: workout.source, rated: rated,
+                    estimated: estimated, kind: workout.kind))
         }
         if !all.isEmpty {
             let (rated, estimated) = (all.count { $0.rated != nil }, all.count { $0.estimated != nil })
