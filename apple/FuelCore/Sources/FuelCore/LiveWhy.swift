@@ -2,7 +2,7 @@ import Foundation
 
 /// The one line under Tor on the watch's Body screen: why the live ATP last changed (`docs/body.md`, "Why the live number
 /// changed"). It names the cause and the points, with no advice. The watch app and the face part both work it out after
-/// each read and keep it in one small file, since a workout's points are the fall that was seen as it was saved.
+/// each read and keep it in one small file, since a workout's points are the fall since the last look before it began.
 public struct LiveWhy: Codable, Equatable, Sendable {
     public static let file = "live-why.json"
 
@@ -13,10 +13,18 @@ public struct LiveWhy: Codable, Equatable, Sendable {
         public var spoken: String
     }
 
+    /// The watch's number from one time on, milliseconds since 1970.
+    struct Look: Codable, Equatable, Sendable {
+        var at, shown: Double
+    }
+
+    /// No more looks than this are kept. The oldest go first.
+    static let most = 300
+
     /// The day of the live number it is about. Another day's says nothing.
     var day: String
-    /// The watch's number at the last look.
-    var shown: Double
+    /// The watch's number through the day: one for each look at which it had changed, oldest first.
+    var looks: [Look]
     /// The end of the newest saved workout that was seen, milliseconds since 1970.
     var trained: Double?
     /// Hours asleep in the naps that were seen.
@@ -87,11 +95,12 @@ public struct LiveWhy: Codable, Equatable, Sendable {
 
     // MARK: From one look to the next
 
-    /// The line after a look at `live`. `kept` is what the last look left, nil for none.
-    static func next(_ kept: LiveWhy?, _ live: LiveReady, _ rules: ScoreSettings.Live) -> LiveWhy {
+    /// The line after a look at `live`, at `now`. `kept` is what the last look left, nil for none.
+    static func next(_ kept: LiveWhy?, _ live: LiveReady, _ rules: ScoreSettings.Live, now: Date = .now) -> LiveWhy {
         let (seen, late) = (live.seen, late(live))
+        let at = now.timeIntervalSince1970 * 1000
         var new = LiveWhy(
-            day: live.day, shown: live.shown, trained: seen.trained?.end, napped: seen.napped,
+            day: live.day, looks: [Look(at: at, shown: live.shown)], trained: seen.trained?.end, napped: seen.napped,
             heart: seen.heartHours != nil, late: late?.words)
         guard let kept, kept.day == live.day else {
             // The first look of the day. What a workout before it took is not known, so it has no line.
@@ -99,9 +108,16 @@ public struct LiveWhy: Codable, Equatable, Sendable {
             return new
         }
         new.line = kept.line
+        // A clock set back must leave them in order.
+        let before = kept.looks.filter { $0.at < at }
+        new.looks = Array((before.last?.shown == live.shown ? before : before + new.looks).suffix(most))
         // In this order: of two that came between two looks, the later one here is the one that goes on moving.
-        if let workout = seen.trained, workout.end > kept.trained ?? 0, kept.shown - live.shown >= 1 {
-            new.line = line(("\(workout.name) saved", "\(workout.name) saved"), kept.shown - live.shown, "spent")
+        // A workout in another app lowers the number while it is under way, at each look. So its points are counted from
+        // the last look before it began, not from the last look. With no look before it they are not known.
+        if let workout = seen.trained, workout.end > kept.trained ?? 0,
+            let start = kept.looks.last(where: { $0.at <= workout.start }), start.shown - live.shown >= 1
+        {
+            new.line = line(("\(workout.name) saved", "\(workout.name) saved"), start.shown - live.shown, "spent")
         }
         if seen.napped > kept.napped, let nap = nap(live) { new.line = nap }
         if !kept.heart, let heart = heart(live) { new.line = heart }
@@ -118,10 +134,10 @@ public struct LiveWhy: Codable, Equatable, Sendable {
 
     /// Call after each read, with the number it gave. The app and the face part both do: either may be the one that sees
     /// a change.
-    public static func note(_ live: LiveReady?, in folder: URL?, settings: ScoreSettings) {
+    public static func note(_ live: LiveReady?, in folder: URL?, settings: ScoreSettings, now: Date = .now) {
         guard let live, let folder else { return }
         let kept = kept(in: folder)
-        let new = next(kept, live, settings.live)
+        let new = next(kept, live, settings.live, now: now)
         guard new != kept, let data = try? JSONEncoder().encode(new) else { return }
         try? Files.writeApart(data, to: folder.appending(path: file))
     }

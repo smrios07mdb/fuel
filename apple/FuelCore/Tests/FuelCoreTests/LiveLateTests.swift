@@ -430,7 +430,7 @@ private func lines(_ made: Made, to end: Double) -> [(hour: Double, words: Strin
     var (kept, told): (LiveWhy?, [(hour: Double, words: String)]) = (nil, [])
     for hour in stride(from: made.wake, through: end, by: 0.5) {
         guard let live = made.live(hour) else { continue }
-        kept = LiveWhy.next(kept, live, settings.live)
+        kept = LiveWhy.next(kept, live, settings.live, now: at(hour))
         if let words = kept?.line?.words, words != told.last?.words { told.append((hour, words)) }
     }
     return told
@@ -495,37 +495,73 @@ private func withWorkouts(_ made: Made, _ workouts: [BodyDays.Trained]) -> Made 
             body.load = .init(day: today, value: lifting.load(hour))
             return LiveReady(body, lifting.day(hour), own: own, now: at(hour), settings: settings, calendar: calendar)
         }
-        let before = LiveWhy.next(nil, live(.init(), 16.5)!, settings.live)
+        let before = LiveWhy.next(nil, live(.init(), 16.5)!, settings.live, now: at(16.5))
         let during = live(.init(underWay: ms(17)), 17.5)!
         #expect(during.seen.trained == nil)
-        #expect(LiveWhy.next(before, during, settings.live).line?.words == "Sleep near your usual")
+        #expect(LiveWhy.next(before, during, settings.live, now: at(17.5)).line?.words == "Sleep near your usual")
         let after = live(.init(finished: [.init(start: ms(17), end: ms(18))]), 18)!
-        #expect(after.seen.trained == .init(end: ms(18), name: "Lifting"))
-        let line = LiveWhy.next(before, after, settings.live).line
+        #expect(after.seen.trained == .init(start: ms(17), end: ms(18), name: "Lifting"))
+        let line = LiveWhy.next(before, after, settings.live, now: at(18)).line
         #expect(line?.words == "Lifting saved. 6 spent" && line?.spoken == "Lifting saved. 6 points spent")
+    }
+
+    /// A run in Apple's Workout app: its heart rate and calories count as they come, so the number falls at each look
+    /// while it is under way. Once it is saved the line has all of it, not only the fall since the last look.
+    @Test func aWorkoutInAnotherAppKeepsAllItsPoints() {
+        var made = Made(wake: 6, sleep: 84, events: [(7.25, 110, 3), (7.5, 110, 6), (7.75, 110, 9), (8, 120, 12)])
+        made.workouts = [named(7, 8, "Run")]
+        var kept: LiveWhy?
+        var last = 0.0
+        for hour in stride(from: 6.0, through: 8, by: 0.25) {
+            if hour == 8 { last = kept!.looks.last!.shown }
+            kept = LiveWhy.next(kept, made.live(hour)!, settings.live, now: at(hour))
+            if hour < 8 { #expect(kept?.line?.words.contains("saved") == false) }
+        }
+        let (before, after) = (made.live(7)!.shown, made.live(8)!.shown)
+        // It fell at the looks in between, so the last look leaves only a part.
+        #expect(before - after >= 5 && last - after >= 1 && last - after < before - after - 2)
+        #expect(kept?.line?.words == "Run saved. \(Int(before - after)) spent")
+        // With no look before it began, what it took is not known, and it is not named later either.
+        var late: LiveWhy?
+        for hour in [7.5, 8, 9] { late = LiveWhy.next(late, made.live(hour)!, settings.live, now: at(hour)) }
+        #expect(late?.line?.words.contains("saved") == false)
+    }
+
+    /// A clock set back leaves the looks in order, and the day keeps no more of them than it may.
+    @Test func theLooksOfADayStayInOrderAndFew() {
+        let made = withWorkouts(lifting, [trained(17, 18, "Strength training")])
+        var kept = LiveWhy.next(nil, made.live(17)!, settings.live, now: at(17))
+        kept = LiveWhy.next(kept, made.live(18)!, settings.live, now: at(18))
+        let back = LiveWhy.next(kept, made.live(18)!, settings.live, now: at(17.5))
+        #expect(back.looks.map(\.at) == [ms(17), ms(17.5)])
+        // The same number again adds nothing.
+        #expect(LiveWhy.next(kept, made.live(18)!, settings.live, now: at(18.1)).looks == kept.looks)
+        kept.looks = (0..<LiveWhy.most).map { .init(at: ms(6) + Double($0), shown: Double($0 % 2)) }
+        let full = LiveWhy.next(kept, made.live(18)!, settings.live, now: at(18))
+        #expect(full.looks.count == LiveWhy.most && full.looks.last?.at == ms(18))
     }
 
     /// Calories through the day lower the number and name nothing, and a workout is named once.
     @Test func whatHasNoNameLeavesTheLastLine() {
         let made = withWorkouts(lifting, [trained(17, 18, "Strength training")])
-        var kept = LiveWhy.next(nil, made.live(17)!, settings.live)
-        kept = LiveWhy.next(kept, made.live(18)!, settings.live)
-        let later = LiveWhy.next(kept, made.live(22)!, settings.live)
+        var kept = LiveWhy.next(nil, made.live(17)!, settings.live, now: at(17))
+        kept = LiveWhy.next(kept, made.live(18)!, settings.live, now: at(18))
+        let later = LiveWhy.next(kept, made.live(22)!, settings.live, now: at(22))
         #expect(made.live(22)!.shown < made.live(18)!.shown && later.line == kept.line)
-        #expect(later.shown == made.live(22)!.shown)
+        #expect(later.looks.map(\.shown) == [17, 18, 22].map { made.live($0)!.shown })
     }
 
     /// The first look of a day knows no fall, so a workout before it has no line. What is still counted has one.
     @Test func theFirstLookOfADaySaysWhatItCanKnow() {
         let made = withWorkouts(lifting, [trained(17, 18, "Strength training")])
-        #expect(LiveWhy.next(nil, made.live(20)!, settings.live).line?.words == "Sleep near your usual")
-        #expect(LiveWhy.next(nil, made.live(23.5)!, settings.live).line?.words == "Up 1.5 hours past your usual. 6 off")
-        #expect(LiveWhy.next(nil, shortNight.live(16)!, settings.live).line?.words == "Nap, 1 hour. 15 back")
+        #expect(LiveWhy.next(nil, made.live(20)!, settings.live, now: at(20)).line?.words == "Sleep near your usual")
+        #expect(LiveWhy.next(nil, made.live(23.5)!, settings.live, now: at(23.5)).line?.words == "Up 1.5 hours past your usual. 6 off")
+        #expect(LiveWhy.next(nil, shortNight.live(16)!, settings.live, now: at(16)).line?.words == "Nap, 1 hour. 15 back")
         #expect(
-            LiveWhy.next(nil, ill.live(16)!, settings.live).line?.words == "Heart rate far over your usual for 2 hours")
-        var yesterday = LiveWhy.next(nil, made.live(18)!, settings.live)
+            LiveWhy.next(nil, ill.live(16)!, settings.live, now: at(16)).line?.words == "Heart rate far over your usual for 2 hours")
+        var yesterday = LiveWhy.next(nil, made.live(18)!, settings.live, now: at(18))
         yesterday.day = "2029-12-31"
-        #expect(LiveWhy.next(yesterday, made.live(18)!, settings.live).line?.words == "Sleep near your usual")
+        #expect(LiveWhy.next(yesterday, made.live(18)!, settings.live, now: at(18)).line?.words == "Sleep near your usual")
     }
 
     @Test func theStartNamesThePartThatLeads() {
@@ -564,11 +600,11 @@ private func withWorkouts(_ made: Made, _ workouts: [BodyDays.Trained]) -> Made 
         defer { try? FileManager.default.removeItem(at: folder) }
         let made = withWorkouts(lifting, [trained(17, 18, "Strength training")])
         #expect(LiveWhy.line(for: made.live(17), in: folder) == nil)
-        LiveWhy.note(made.live(17), in: folder, settings: settings)
-        LiveWhy.note(made.live(18), in: folder, settings: settings)
+        LiveWhy.note(made.live(17), in: folder, settings: settings, now: at(17))
+        LiveWhy.note(made.live(18), in: folder, settings: settings, now: at(18))
         #expect(LiveWhy.line(for: made.live(18), in: folder)?.words == "Lifting saved. 6 spent")
         // No live number, such as with no morning ATP, changes nothing that is kept and shows nothing.
-        LiveWhy.note(nil, in: folder, settings: settings)
+        LiveWhy.note(nil, in: folder, settings: settings, now: at(19))
         #expect(LiveWhy.line(for: nil, in: folder) == nil)
         // The next day's number has no line until that day is looked at.
         let tomorrow = LiveReady(
@@ -579,7 +615,7 @@ private func withWorkouts(_ made: Made, _ workouts: [BodyDays.Trained]) -> Made 
                 return body
             }(), nil, now: at(31), settings: settings, calendar: calendar)
         #expect(tomorrow != nil && LiveWhy.line(for: tomorrow, in: folder) == nil)
-        LiveWhy.note(tomorrow, in: folder, settings: settings)
+        LiveWhy.note(tomorrow, in: folder, settings: settings, now: at(31))
         #expect(LiveWhy.line(for: tomorrow, in: folder)?.words == "Sleep near your usual")
     }
 

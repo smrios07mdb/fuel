@@ -250,7 +250,7 @@ Sergio said yes to this on Dec 30, 2026. The watch's Body screen has one line fo
 
 | The line | When it shows | Its points |
 | --- | --- | --- |
-| "Lifting saved. 7 spent" | A workout was saved since the last look, and the number fell by a point or more | The fall of the number the watch shows since the last look |
+| "Lifting saved. 7 spent" | A workout was saved since the last look, and the number is a point or more under what it was before the workout began | The number the watch showed at the last look before the workout began, less the number now |
 | "Up 1.5 hours past your usual. 6 off" | The hours up take a point or more off | What they take off now. It grows as he stays up |
 | "Nap, 1 hour. 15 back" | A nap is in, and gives a point or more back | The number now, less what it would be with no nap |
 | "Heart rate far over your usual for 2 hours" | The day's heart rate first counts as far over | None: the fall is in the number, and it holds for the day |
@@ -260,12 +260,13 @@ Sergio said yes to this on Dec 30, 2026. The watch's Body screen has one line fo
 | "Sleep over your usual" | The day's first look, no part lowers the number, and Sleep raises it | None |
 | "Sleep near your usual" | The same, and Sleep is near his usual | None |
 
-- **A look** is each time the number is worked out after a read, by the watch app or by the ATP face part. The watch keeps what the last look saw: the number, the newest saved workout, the naps, whether the heart rate was far over, and the words about the hours up.
+- **A look** is each time the number is worked out after a read, by the watch app or by the ATP face part. The watch keeps the number of each look of the day at which it had changed, 300 at most, and what the last look saw: the newest saved workout, the naps, whether the heart rate was far over, and the words about the hours up.
 - **The line stays until another change has a name.** Calories burned through the day lower the number a little and have no line. So the points of a line can be less than all the number has moved.
-- **A workout** is named "Lifting" for strength training and for one done in mTOR, "Run", "Walk" (also a hike), "Ride" or "Swim" for those, and "Workout" for any other. One under way has no line until it is saved, as its minutes wait too. One that takes under a point has none. Load that the iPhone adds later for the same workout changes no line.
+- **A workout** is named "Lifting" for strength training and for one done in mTOR, "Run", "Walk" (also a hike), "Ride" or "Swim" for those, and "Workout" for any other. One under way has no line until it is saved. One that takes under a point has none. Load that the iPhone adds later for the same workout changes no line.
+- **A workout's points run from before it began.** The minutes and calories of a workout in mTOR wait until it is saved. Those of a workout in another app count as they come, so the number falls at each look while it is under way. So the points are counted from the last look before the workout began, and a run that took 8 says "8 spent" also when 7 of them were gone before it was saved. With no look before it began, as on the day's first look, what it took is not known and it has no line.
 - **With two changes between two looks** the line names one: the hours up before the heart rate, the heart rate before a nap, and a nap before a workout.
 - **A part leads** when it is marked as lowering and takes more than the other two. Of two that take as much, Sleep is named before Vitals, and Vitals before Activity.
-- **The first look of a day** names the hours up, the heart rate or a nap when one of them already counts. A workout before it has no line, since the fall was not seen. With no part known to lower it and no Sleep, there is no line.
+- **The first look of a day** names the hours up, the heart rate or a nap when one of them already counts. A workout that began before it has no line, since the number before it was not seen. With no part known to lower it and no Sleep, there is no line.
 - **Hours** are said to the nearest 5 minutes under an hour ("40 min"), and after that in the half hours that are over ("1 hour", "1.5 hours"). They are all the hours up, with the free half hour: at 1 hour up, 3 points are off.
 - **The heart rate line says 2 hours** because that is the fewest full hours the rule counts (`leastHours`).
 - **VoiceOver** reads the line with the word points: "Lifting saved. 7 points spent", "Up 40 minutes past your usual. 1 point off".
