@@ -948,8 +948,9 @@ function writeHTML(){ // on Settings, Apple Health, once connected
 /* undo: a copy of everything, taken before a change */
 function keep(){const was=keptLast=JSON.stringify(S);if(!toast.undo)taken=[]; // what was noted for an Undo that is over
   return()=>{S=JSON.parse(was);normalize(S);writeAll=true;save();
-  if(document.body.classList.contains('sheet')){if($('#plist'))drawPicker();else closeSheet()} // an open editor still holds the old data
-  render()}}
+  const felt=$('#feltsheet'); // drawn from the data alone, so it stays open
+  if(document.body.classList.contains('sheet')){if($('#plist'))drawPicker();else if(!felt)closeSheet()} // an open editor still holds the old data
+  render();if(felt&&document.body.classList.contains('sheet'))feltSheet()}}
 function undoable(msg,change){const back=keep();change();save();render();done(msg,back)}
 
 /* ---------- the watch ---------- */

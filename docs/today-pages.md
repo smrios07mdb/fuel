@@ -302,6 +302,8 @@ One page for a walk, a workout from another app and a workout done in mTOR:
 4. The last three of that name.
 5. What you can do. A workout done in mTOR has a row to its sets in Train.
 
+A workout done in mTOR also has "How it felt" under its Load: effort, caffeine and when it started, with "Change" or "Add" (`docs/design/dec29-effort/README.md`, section 5).
+
 ### Task 7, as built
 
 On made-up data, drawn beside built, in Light:
@@ -373,7 +375,7 @@ Picture 10 draws only the reading page. The others keep its rule: what it is now
 | A reading | Now, Against your usual, What you can do | How it has moved, What moved it |
 | Sleep | The bean, What made the score, Last night, What you can do | Why you needed the hours, How it has moved, What moved it |
 | Load | The heart, Today so far, What made it, What you can do | Why the aim, How it has moved |
-| A workout | Its Load, Heart rate, What you can do | What made it, The last three |
+| A workout | Its Load, How it felt, Heart rate, What you can do | What made it, The last three |
 | ATP | This morning, Right now, Today, Tonight | Last 7 days, What made this morning's number |
 
 - Only the place of a card changes. The cards stay in the iPhone's order in the page, which is the order VoiceOver and the keyboard follow.

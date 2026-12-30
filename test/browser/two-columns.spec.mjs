@@ -41,7 +41,7 @@ const PAGES = {
     day: loadDay(TODAY), tap: '#myday .row:has-text("Walk")', answer: p => p.answerWorkout(bodyWorkout(loadDay(TODAY), 'Walking')),
   },
   lift: {
-    left: ['Heart rate', 'What you can do'], right: ['What made 9.8', 'The last three'],
+    left: ['How it felt', 'Heart rate', 'What you can do'], right: ['What made 9.8', 'The last three'],
     day: loadDay(TODAY), tap: '#myday .row:has-text("Push day")', answer: p => p.answerWorkout(bodyWorkout(loadDay(TODAY), 'Strength training')),
   },
   atp: {
