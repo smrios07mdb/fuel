@@ -37,14 +37,14 @@ DAYNAME = {'good': 'A good day', 'morning': 'A morning with little Load', 'hard'
 TINT = '#FFB23E'                    # the colour picked for a tinted Home Screen. Any colour can be picked there: this one is made up
 WALL = {True: 'linear-gradient(160deg,#06060C,#1C1232)', False: 'linear-gradient(160deg,#DCE8F6,#F6E3EE)'}   # a dark and a light Home Screen
 LOOKS = {k: dict(name=c['name'], bg=c['bg'], fg=c['text'], edge=c['edge'], line=c['line'], track=c['track'], mem=c['faint'], ground='light', wall=WALL[c['dark']], mark=INK, dark=c['dark'])
-         for k, c in B.CARDS.items()}
+         for k, c in B.CARDS.items() if k in B.DRAWN}
 LOOKS.update({
     'tinted': dict(name='Tinted', bg='rgba(30,30,34,.8)', fg='#fff', edge='rgba(255,255,255,.14)', line='rgba(255,255,255,.92)', track='transparent', mem=None,
                         ground='tint', wall='linear-gradient(160deg,#040405,#17120B)', mark='rgba(0,0,0,.55)', accent=TINT),
     'clear': dict(name='Clear', bg='rgba(255,255,255,.16)', fg='#fff', edge='rgba(255,255,255,.55)', line='rgba(255,255,255,.92)', track='transparent', mem=None,
                        ground='tint', wall='linear-gradient(135deg,#2459C9,#6D43CF 42%,#D85F86 78%,#EFA950)', mark='rgba(0,0,0,.55)', accent='#FFFFFF',
                        more='backdrop-filter:blur(14px) saturate(1.5);-webkit-backdrop-filter:blur(14px) saturate(1.5);box-shadow:inset 0 1px 0 rgba(255,255,255,.5)')})
-CARDS, START = tuple(B.CARDS), B.START['card']
+CARDS, START = B.DRAWN, B.START['card']
 def rgba(c, a): return 'rgba(%d,%d,%d,%s)' % (*(int(c[i:i + 2], 16) for i in (1, 3, 5)), a)
 def accent(s, col):
     """On a tinted Home Screen iOS draws what is marked as accent in the picked colour and the rest in white, and keeps how

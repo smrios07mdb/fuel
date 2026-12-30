@@ -12,7 +12,7 @@ Every meal, exercise and number in the pictures is made up.
 
 **Tor shows ATP, in place of the ATP circle, on every screen.** Sergio chose this on Dec 25, 2026 at 9:16 AM Eastern ("Use Tor everywhere"), after seeing the pictures in `tor-everywhere/`. "Tor is the ATP score" below has the rules. The older design pictures here still show the circle and the small Tor beside the message.
 
-**Sleep, ATP and Load are three cells.** Sergio picked on Dec 29 and 30, 2026 (`docs/three-cells.md`): Sleep is a bean asleep in a nightcap, blue on a good night; ATP stays Tor, in lime, with arms; Load is a cell like Tor that lifts a barbell, in a colour he chooses in Settings. Medium is orange and bad is red on every cell, Tor too. The finish is plain: one flat colour inside the line. The scores card takes the card he chooses in Settings: Night blue, Soft light or Sunshine. "Sleep is a cell asleep" and "Load is a cell with a barbell" below have the rules. They win over the mitochondrion and the heart, which the app draws until the build tasks in `docs/three-cells.md` are done.
+**Sleep, ATP and Load are three cells.** Sergio picked on Dec 29 and 30, 2026 (`docs/three-cells.md`): Sleep is a bean asleep in a nightcap, blue on a good night; ATP stays Tor, in lime, with arms; Load is a cell like Tor that lifts a barbell, in a colour he chooses in Settings. Medium is orange and bad is red on every cell, Tor too. The finish is plain: one flat colour inside the line. The scores card takes the card he chooses in Settings: Night blue, Soft light, Sunshine or Violet. "Sleep is a cell asleep" and "Load is a cell with a barbell" below have the rules. They win over the mitochondrion and the heart, which the app draws until the build tasks in `docs/three-cells.md` are done.
 
 **Sleep is a mitochondrion, in place of its circle.** Sergio chose the mitochondrion on Dec 25, 2026 at 9:58 AM Eastern ("F. The textbook bean"). "Sleep is a mitochondrion" below has the rules. It is built on Today, the large iPhone widget and the watch's Body screen. Every picture made before, the ones with Tor too, shows the two circles.
 
@@ -136,7 +136,7 @@ Picked on Dec 29, 2026, and not built yet. `docs/three-cells.md` has the picture
 
 ![Sleep in every range](three-cells/settled/2-sleep.png)
 
-**The finish is plain and the colours are named values**: `docs/three-cells.md`, "Every colour, in one place". Take every colour from there. Load's colour and the card are two choices in Settings, five and three, and all 15 pairs must stay readable ("The two choices" there).
+**The finish is plain and the colours are named values**: `docs/three-cells.md`, "Every colour, in one place". Take every colour from there. Load's colour and the card are two choices in Settings, five and four, and all 20 pairs must stay readable ("The two choices" there).
 
 A bean lying down, as tall as Tor, in a white nightcap, in one flat colour, with Tor's eyes and his number inside, with no % sign. The number, the eyes and the sparks are ink on every colour.
 

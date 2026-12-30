@@ -57,7 +57,7 @@ The bar is the whole scale of 0 to 21, with today's aim marked on it. The mark h
 
 `docs/three-cells.md` has them, in "Every colour, in one place" and "The two choices". What the layout takes from it:
 
-- **The ground is the card chosen in Settings**: Night blue, Soft light or Sunshine, as on Today's scores card. It is the same on a light and on a dark Home Screen. A new install has Night blue. No card is violet.
+- **The ground is the card chosen in Settings**: Night blue, Soft light, Sunshine or Violet, as on Today's scores card. It is the same on a light and on a dark Home Screen. A new install has Night blue. The pictures show the first three. On Violet a cell near the card has a thin light edge.
 - **Load has the colour chosen in Settings.** The pictures show Grape, which a new install has.
 - **A bar under Sleep** in the colour of the Sleep cell, and **Load's aim on its bar** in the colour of the Load cell. The bar's line is the card's line, and its empty part the card's.
 - **Tinted and clear Home Screens.** iOS draws the widget in one colour. The one-colour rules of `docs/three-cells.md` hold, and neither choice shows. The bodies and the fills of the two bars are marked as the accent, so a tinted Home Screen gives them its colour. All else is white.
@@ -138,7 +138,7 @@ One pull request. It builds the layout. It needs the build task of `docs/three-c
    - Keep the test in `test/today.test.mjs` that holds Tor's widths of 124 and 106 to the smallest iPhone and keeps his arms clear of the readings. Point it at the row "B. Body and food".
    - Add, for Body: the doc and the code agree on Tor at 116 and 101 and on Sleep and Load at 85 and 74. The three, with Tor's widest arms, fit in 321 by 148 with the widest numbers. Nothing is under 14.
    - Add, for what is missing: with no ATP score the view still shows Sleep's hours and Load. With an old score only Tor has a number. With Load missing and an aim, the aim bar and its words stay. `noScoreKeepsTheReadingsThereAre` and `anOldScoreIsDimAndSaysOpen` in `WidgetFaceTests.swift` stay as they are.
-10. **Pictures of the built widget.** `bash docs/widgets/source/render.sh` draws `docs/widgets/built/medium.png` again, with the three cards and one colour, and the states of "When something is missing". Compare where things stand with `widget-cells/1-layout-a.png` and `3-smallest-iphone.png`.
+10. **Pictures of the built widget.** `bash docs/widgets/source/render.sh` draws `docs/widgets/built/medium.png` again, with the four cards and one colour, and the states of "When something is missing". Compare where things stand with `widget-cells/1-layout-a.png` and `3-smallest-iphone.png`.
 
 Not tested until then: the widget on a real tinted and a real clear Home Screen. The pictures here draw what iOS is said to do there. The first build on Sergio's iPhone shows it.
 

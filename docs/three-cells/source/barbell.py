@@ -31,10 +31,16 @@ LOADS = {'grape': ('Grape', '#BC5CFF'), 'jade': ('Jade', '#00B894'), 'spring': (
 LIGHTLINE = '#F1ECFF'
 CARDS = {'night': dict(name='Night blue', bg='#141B4D', text='#FFFFFF', edge='#4B4180', line=LIGHTLINE, track='transparent', faint='rgba(241,236,255,.3)', dark=True),
          'soft': dict(name='Soft light', bg='#F3EEFF', text=INK, edge=INK, line=INK, track='#FFFFFF', faint='rgba(91,46,255,.38)', dark=False),
-         'sunshine': dict(name='Sunshine', bg='#FFE680', text=INK, edge=INK, line=INK, track='#FFFFFF', faint='rgba(20,16,43,.3)', dark=False)}
+         'sunshine': dict(name='Sunshine', bg='#FFE680', text=INK, edge=INK, line=INK, track='#FFFFFF', faint='rgba(20,16,43,.3)', dark=False),
+         # The card's first violet, --violet in page/style.css since commit 50bf050, as Today's scores card has it in the app: white text, an ink
+         # edge and an ink line round a cell. Sergio, Dec 30, 2026, 16:45 UTC: "i also want violet option".
+         # halo: a thin light edge outside the ink line of a cell that is near the card. The cell's colour does not change.
+         'violet': dict(name='Violet', bg='#5B2EFF', text='#FFFFFF', edge=INK, line=INK, track='#FFFFFF', faint='rgba(255,255,255,.6)', dark=False, halo=LIGHTLINE)}
+HALO_NEAR, HALO_WIDE = 90, 1        # a cell under 90 from the card, in CIE Lab, gets the edge. It is 1 px wide, at every size
+DRAWN = ('night', 'soft', 'sunshine')   # the cards every sheet shows. Violet came last and has one row, on the sheet of all the pairs
 START = dict(load='grape', card='night')   # what a new install has
 NOW = dict(START)                   # the pair being drawn
-VIOLET = '#5B2EFF'                  # the ground the scores card and the widgets had. No choice has it
+VIOLET = CARDS['violet']['bg']
 def blend(a, b, t):
     """The colour t of the way from a to b."""
     return '#' + ''.join('%02X' % round(int(a[i:i + 2], 16) * (1 - t) + int(b[i:i + 2], 16) * t) for i in (1, 3, 5))
@@ -69,13 +75,18 @@ for _i, (_k, (_n, _c)) in enumerate(LOADS.items()):
     for _ck, _card in CARDS.items():
         if apart(_c, _card['bg']) < FAR: SINKS.append((_k, _ck))
 for _ck, _card in CARDS.items():
-    assert contrast(_card['text'], _card['bg']) >= 4.5 and contrast(_card['line'], _card['bg']) >= SEEN, 'the words or a cell\u2019s line are lost on %s' % _card['name']
+    # On Violet the ink line is 2.9 to 1, as it is in the app today: there the light edge holds a near cell apart
+    assert contrast(_card['text'], _card['bg']) >= 4.5 and contrast(_card.get('halo', _card['line']), _card['bg']) >= SEEN, 'the words or a cell\u2019s line are lost on %s' % _card['name']
     for _m, _d in FIXED + (('lilac', LILAC),): assert apart(_d, _card['bg']) >= FAR, '%s sinks into %s: %.0f' % (_m, _card['name'], apart(_d, _card['bg']))
 def inside(d, r, k, pale=None, level=-10):
     """The body, cut to the outline d, in the box of 56: one flat colour. level: with pale, the fill starts there."""
     under = '<rect x="-10" y="-10" width="76" height="76" fill="%s"/>' % pale if pale else ''
     return '<defs><clipPath id="%sc"><path d="%s"/></clipPath></defs><g clip-path="url(#%sc)">%s<rect x="-10" y="%.2f" width="76" height="80" fill="%s"/></g>' % (k, d, k, under, level, r['a'])
 DARK = [False]                      # drawing on a dark card, Night blue
+HALO = [None]                       # drawing on a card with a light edge for the cells near it: that card
+def near(c):
+    """This colour is near the card being drawn, so its cell gets the light edge."""
+    return bool(HALO[0]) and apart(c, HALO[0]['bg']) < HALO_NEAR
 def paint(name, ground, state=None):
     """Round two's paint, with the colour of the row. On a dark card the body's line is light. The nightcap is white, so its own line stays ink."""
     p = S.paint(LIME, ground, state)
@@ -87,6 +98,8 @@ def body(d, p, line, level=None):
     """The body: round two's for an old score, none and one colour. level: Load under its aim, filled from there down."""
     if not p['row']: return S.body(d, p, [(-10, -10 if level is None else level, 76, 80, p['strong'])], line)
     s = inside(d, p['row'], S.key(), p['row']['pale'] if level is not None else None, -10 if level is None else level)
+    if p['edge'] and near(p['row']['a']):    # under the body and its ink line, so that it shows only outside them
+        s = '<path d="%s" fill="none" stroke="%s" stroke-width="%s" stroke-linejoin="round" %s/>' % (d, HALO[0]['halo'], line + 2 * HALO_WIDE, S.NS) + s
     if p['edge']: s += '<path d="%s" fill="none" stroke="%s" stroke-width="%s" stroke-linejoin="round" %s/>' % (d, p['edge'], line, S.NS)
     return s
 AIM, DIMLINE, NS, FOOT = S.AIM, S.DIMLINE, S.NS, S.FOOT
@@ -254,8 +267,9 @@ def today(*x, sv=84, slept=(7, 42), look=None, **k):
     """Today's scores card, on the chosen card. Tor has his arms here."""
     c = card(look); col = ROWS[SLEEPCOL[srng(sv)]]['bar']; G.PINK, G.LIME = col, ROWS['load']['bar']   # the bar under Sleep takes the cell's colour, and Load's aim on its bar Load's
     try:
+        HALO[0] = c if 'halo' in c else None
         with place(c['dark']): out = G.today(F, *x, sv=sv, **k)
-    finally: G.PINK, G.LIME = PINK, LIME
+    finally: G.PINK, G.LIME = PINK, LIME; HALO[0] = None
     was, now = 'width:%d%%;background:%s' % (sv, col), 'width:%.0f%%;background:%s' % (min(1, (slept[0] * 60 + slept[1]) / 480) * 100, col)
     assert was in out and '7:42 of 8:00' in out and 'class="cell"' in out  # the bar is the hours slept of the hours needed, not the score
     out = out.replace('class="cell"', 'class="cell" style="background:%s;color:%s;border-color:%s"' % (c['bg'], c['text'], c['edge']), 1)
@@ -268,7 +282,7 @@ swatch = lambda c, t: '<span style="display:inline-flex;align-items:center;gap:6
 note = lambda t: '<div style="margin:4px 0 8px;font-size:14px;color:#4A4563">%s</div>' % t
 def wide(name, title, lead, body, w):
     open(os.path.join(OUT, name + '.html'), 'w').write('<!doctype html><meta charset="utf-8"><style>%s</style><body><div id="b" style="width:%dpx"><h2>%s</h2><p>%s</p>%s</div></body>' % (T.CSS, w, title, lead, body))
-KEYS = tuple(CARDS)                 # the three cards, as grounds of a tile
+KEYS = DRAWN                        # the three cards, as grounds of a tile
 G_ = 'violet'                       # the paint of a cell that stands on a card: with its line
 def on(k, f):
     """Draws f() as it stands on this card."""
@@ -344,7 +358,7 @@ def loads():
                dark([(Ld(4.2, 60, 'tint'), 'Under'), (Ld(12.6, 60, 'tint'), 'Inside'), (Ld(17.3, 60, 'tint'), 'Over'), (Ld(6.3, 60, 'tint', None), 'No aim')])
                + dark([(Ld(9.2, 60, 'tint', old=True), 'Old'), (Ld(None, 60, 'tint'), 'No number')]))
     return out
-GROUNDS = (('light', 'Light'),) + tuple((k, 'on ' + c['name']) for k, c in CARDS.items()) + (('black', 'Black'),)
+GROUNDS = (('light', 'Light'),) + tuple((k, 'on ' + CARDS[k]['name']) for k in DRAWN) + (('black', 'Black'),)
 T.page('1-load', 'Load in every state', 'Its colour inside the aim, here Grape, and red over it. Under it the cell is a pale tint and fills from the foot. The fill runs to the lower of the two ink lines a side. Lilac with no aim. Then each of the five choices. Made-up numbers.', loads())
 
 # 2. Sleep in every range
@@ -475,6 +489,8 @@ def tables():
         r = flat(c); b.append('| `%s` | %s | `%s` | `%s` | %s | %s |' % (k, n, c, r['pale'], num(r), ', '.join(CARDS[x]['name'] for y, x in SINKS if y == k) or 'none'))
     c = ['| Choice | Name | Ground | Text | Card&rsquo;s edge | Line of a cell, of Tor&rsquo;s arms and of a bar | Empty part of a bar |'.replace('&rsquo;', "'"), '| --- | --- | --- | --- | --- | --- | --- |']
     c += ['| `%s` | %s | `%s` | `%s` | `%s` | `%s` | %s |' % (k, v['name'], v['bg'], v['text'], v['edge'], v['line'], 'none' if v['track'] == 'transparent' else '`%s`' % v['track']) for k, v in CARDS.items()]
+    c += ['', 'On Violet, a light edge `%s`, %d px wide, round: %s' % (CARDS['violet']['halo'], HALO_WIDE, ', '.join('%s (%.0f apart)' % (n, apart(x, VIOLET)) for n, x in
+          [(n, ROWS[k]['a']) for k, n, *_ in CELLS] + list(LOADS.values()) if apart(x, VIOLET) < HALO_NEAR))]
     return '\n\n'.join('\n'.join(x) for x in (a, b, c))
 print(tables())
 print('Sleep blue on the old violet: %.1f to 1, %.0f apart' % (contrast(BLUE, VIOLET), apart(BLUE, VIOLET)))
@@ -487,7 +503,7 @@ def colours():
     out += sec('Load&rsquo;s five colours', 'A choice in Settings. The second square is its pale tint, under the aim. A new install has Grape',
                ''.join(line(sq(c) + sq(flat(c)['pale']), '%s %s' % (n, c), 'pale %s' % flat(c)['pale']) for n, c in LOADS.values()))
     out += sec('The three cards', 'A choice in Settings, for Today&rsquo;s scores card and the iPhone widgets. A new install has Night blue',
-               ''.join(line(sq(v['bg']) + sq(v['line']), '%s %s' % (v['name'], v['bg']), 'text %s &middot; line of a cell %s' % (v['text'], v['line'])) for v in CARDS.values()))
+               ''.join(line(sq(v['bg']) + sq(v['line']), '%s %s' % (v['name'], v['bg']), 'text %s &middot; line of a cell %s' % (v['text'], v['line'])) for v in (CARDS[k] for k in DRAWN)))
     out += sec('Each with its number on it', 'Sleep, Tor, orange, red, lilac. On Light, on the three cards, and on Black',
                ''.join(tiles([(grounded(g, lambda q: ''.join(cell[k](q) for k, *_ in CELLS)), g, t)], 88) for g, t in GROUNDS))
     each = choices(lambda: [grounded(g, lambda q: Ld(12.6, 62, q) + Ld(4.2, 62, q)) for g, _ in GROUNDS])
@@ -499,15 +515,26 @@ wide('5-the-colours', 'The colours', 'Every colour of the three cells, as settle
 # 6. All 15 pairs
 HARD = dict(band='ease', r='41', sv=48, slept=(5, 6), btn=None)
 def pairs():
-    out = '<div style="display:flex;gap:14px;margin:0 0 4px;font-weight:700;font-size:18px">%s</div>' % ''.join('<span style="width:394px;text-align:center">%s</span>' % c['name'] for c in CARDS.values())
+    out = '<div style="display:flex;gap:14px;margin:0 0 4px;font-weight:700;font-size:18px">%s</div>' % ''.join('<span style="width:394px;text-align:center">%s</span>' % CARDS[k]['name'] for k in DRAWN)
     for k, (n, c) in LOADS.items():
         sink = [CARDS[x]['name'] for y, x in SINKS if y == k]
         out += '<h3 style="margin:18px 0 2px">%s <span style="font:500 16px \'DM Sans\';color:#4A4563">%s%s</span></h3>' % (n, c, ' &middot; on %s only the ink line holds Load apart from the card' % ' and '.join(sink) if sink else '')
         for day, kw, ld in (('A good day', {}, 12.6), ('A hard day', HARD, 17.3)):
             cards = []
-            for ck in CARDS: use(k, ck); cards.append('<div style="flex:none;width:394px">%s</div>' % today(ld, btn=None, **{x: y for x, y in kw.items() if x != 'btn'}))
+            for ck in DRAWN: use(k, ck); cards.append('<div style="flex:none;width:394px">%s</div>' % today(ld, btn=None, **{x: y for x, y in kw.items() if x != 'btn'}))
             out += '<div style="font-size:14px;color:#4A4563;margin:6px 0 3px">%s</div><div style="display:flex;gap:14px">%s</div>' % (day, ''.join(cards))
+    # Violet, the fourth card: one row, the three cells with each of Load's five colours
+    def cells3(k):
+        use(k, 'violet'); HALO[0] = CARDS['violet']
+        try:
+            gap = '<i style="flex:none;width:4px"></i>'       # room for Tor's fists
+            with place(): return Sl(84, 58, G_) + gap + tor('72', 'go', 58, 'violet', arms=True) + gap + Ld(12.6, 58, G_)
+        finally: HALO[0] = None
+    edged = [n for n, x in [('the blue Sleep', BLUE), ('lilac', LILAC)] + [(n, c) for n, c in LOADS.values()] if apart(x, VIOLET) < HALO_NEAR]
+    out += '<h3 style="margin:26px 0 2px">Violet <span style="font:500 16px \'DM Sans\';color:#4A4563">%s &middot; the card&rsquo;s first colour, with white text and an ink line round each cell</span></h3>' % VIOLET
+    out += note('A cell near the card keeps its colour and gets a thin light edge, %s, 1 px wide, outside its ink line: %s. Smaller than on Today, to fit five in a row.' % (CARDS['violet']['halo'], ', '.join(edged)))
+    out += tiles([(cells3(k), 'violet', n) for k, (n, _) in LOADS.items()], 96)
     use(); return out
-wide('6-all-15-pairs', 'Load&rsquo;s five colours on the three cards',
-     'Settings offers all 15. Each is drawn on Today&rsquo;s scores card at real size, on a good day (Sleep 84, ATP 72, Load 12.6 inside its aim) and on a hard day (Sleep 48 after 5:06, ATP 41, Load 17.3 over its aim). '
+wide('6-all-15-pairs', 'Load&rsquo;s five colours on the cards',
+     'Settings offers every pair: 15 on Night blue, Soft light and Sunshine, and 5 more on Violet, in the last row. Each is drawn on Today&rsquo;s scores card at real size, on a good day (Sleep 84, ATP 72, Load 12.6 inside its aim) and on a hard day (Sleep 48 after 5:06, ATP 41, Load 17.3 over its aim). '
      'On a hard day Load is red whatever the choice: the choice still shows as the aim on its bar. Made-up numbers.', pairs(), 1270)
