@@ -301,7 +301,7 @@ Back up now makes `mtor-backup-<date>.json`. The iPhone app's daily copy in iClo
 | `version` | `2`. A file from before versions has no `format` or `version` and counts as older |
 | `app` | `"mTOR"`. Import does not read it. A backup made when the app was called Fuel has no `app`, may be named `fuel-backup-<date>.json`, and opens the same |
 
-It holds food (`foods`, `meals`, `days`, `log`), `weights`, `weightTyped` (the days whose weight was typed in mTOR, so only those go to Apple Health), `health`, `body`, `targets`, `goalDays` (the days the goal changed), `goalReached` (the goal weight reached), `targetHistory` (the targets each past day had), `usedCorrection` (the watch correction in use), `profile`, `settings` (the USDA key among them), `meta` and `training`, as stored above. It also holds `synced` and `weighed`, the watch entries already added and when each weight was taken (`docs/watch-sync.md`). So an empty phone gets every block with its program, sets, `unfit` sets, workout times, cuts, skips, swaps, order, rest times, load steps and warm-ups.
+It holds food (`foods`, `meals`, `days`, `log`), `weights`, `mornings` (the morning notes, below), `weightTyped` (the days whose weight was typed in mTOR, so only those go to Apple Health), `health`, `body`, `targets`, `goalDays` (the days the goal changed), `goalReached` (the goal weight reached), `targetHistory` (the targets each past day had), `usedCorrection` (the watch correction in use), `profile`, `settings` (the USDA key among them), `meta` and `training`, as stored above. It also holds `synced` and `weighed`, the watch entries already added and when each weight was taken (`docs/watch-sync.md`). So an empty phone gets every block with its program, sets, `unfit` sets, workout times, cuts, skips, swaps, order, rest times, load steps and warm-ups.
 
 - At the top of the data and in `profile`, `settings`, `meta`, `targets` and each block, only the fields mTOR writes go in. So a sync address added there by something else is left out.
 - Each `program` goes in with the fields under Program file only, at every level. A field of the file's own, such as a sync address, is left out, however it is named or nested. A new program field has to be added to `programFields` too.
@@ -309,6 +309,27 @@ It holds food (`foods`, `meals`, `days`, `log`), `weights`, `weightTyped` (the d
 - The original files of old trackers (`fuel-files`) are not in it, nor are snapshots, unreadable data, the running rest or the Week or Charts choice. The Backup screen says the original files are not in it.
 - Before the file is offered it is read back as Import backup reads it, and every row of counts must match the phone. If not, no file is made.
 - Raise `version` when an older mTOR could no longer read the file rightly. A file with a higher version is refused: "This backup is from a newer mTOR. Update mTOR, then try again."
+
+### The morning note
+
+`mornings` is in the saved data beside `weights`: `{ "2030-01-15": { at, rested, drinks, ill } }`. He types it, and Apple Health has no copy.
+
+| Field | Meaning |
+| --- | --- |
+| the key | the day he woke, the day the night belongs to |
+| `at` * | when the note was last changed, milliseconds since 1970 |
+| `rested` | 1 to 5. 1 is worn out, 5 is fully rested |
+| `drinks`, `ill` | `true` or `false` |
+
+- A question with no answer has no field. Import refuses a file with `null`, `0` or a word there.
+- A skipped day is a record with `at` alone. So a day asked and skipped is told from one never asked.
+- `settings.morningNote` is the switch. Only `false` turns the note off. Data and backups from before it have no value, and that means on. A new phone starts with `true`.
+- Both are in the backup file, the daily copy in iCloud Drive and every snapshot. A backup from before them opens as before, with no notes. Erase all data removes the notes and turns the switch on again, and Undo brings both back.
+- An older mTOR reads a backup with notes rightly and leaves them out, so `version` stays 2.
+- For the daily copy, a day with a note is a logged day, a skipped one too (`CloudCopies.swift`). So notes alone get a copy, and a day's copy from another phone that holds a note this one lacks is left as it is.
+- Back up now reads the file back and makes none if its notes differ from the phone's. They have no row in the counts.
+- Bring in old data leaves this phone's notes and switch as they are.
+- The website asks for no note. It keeps `mornings` through a save and a backup.
 
 Import backup takes each file to its own steps:
 

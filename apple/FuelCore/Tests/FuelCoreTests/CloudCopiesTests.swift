@@ -233,6 +233,41 @@ private func day(_ offset: Int, from start: String = "2030-01-01") -> String {
     #expect(count == 4)
 }
 
+/// A backup with one food logged today and a made-up morning note on each of these days.
+private func noted(_ days: [String], food: Bool = true) -> String {
+    let notes = days.map { #""\#($0)":{"at":1894600000000,"rested":4}"# }.joined(separator: ",")
+    let log = food ? #""\#(today)":{"entries":[{"id":"lunch"}]}"# : ""
+    return #"{"format":"fuel-backup","version":2,"weights":{},"log":{\#(log)},"mornings":{\#(notes)}}"#
+}
+
+@Test func aCopyFromAnotherInstallWithAMorningNoteThisOneLacksIsKept() throws {
+    let drive = Drive()
+    let full = noted([today])
+    _ = try drive.copies.add(full, day: today)
+    var mine: Set<String> = []
+    func add(_ text: String) throws -> CloudCopies.Added {
+        try drive.copies.add(text, day: today, mine: mine) { mine.insert($0) }
+    }
+    // The same food and no note, or a note on another day: the copy's note would be lost.
+    #expect(try add(noted([])) == .kept)
+    #expect(try add(noted(["2029-12-31"])) == .kept)
+    #expect(try drive.text(today) == full)
+    // With the copy's note and one more, it is written.
+    #expect(try add(noted(["2029-12-31", today])) == .written(fewer: false))
+}
+
+@Test func morningNotesAloneGetACopyAndCountAsLoggedDays() throws {
+    let drive = Drive()
+    // A skipped day is a record too.
+    let skipped = #"{"log":{},"weights":{},"mornings":{"2029-12-30":{"at":1894500000000}}}"#
+    #expect(CloudCopies.loggedDays(Data(skipped.utf8)) == 1)
+    #expect(CloudCopies.loggedDays(Data(noted([today, "2029-12-31"]).utf8)) == 2)
+    #expect(try drive.copies.add(noted(["2029-12-30", "2029-12-31"], food: false), day: "2029-12-31") == .written(fewer: false))
+    // The next day's file lost a note: it is written, said to hold fewer days, and the copy before stays.
+    #expect(try drive.copies.add(noted(["2029-12-31"], food: false), day: today) == .written(fewer: true))
+    #expect(try drive.names().count == 2)
+}
+
 @Test func aFileThatIsOnlyInTheCloudIsStillACopy() throws {
     let drive = Drive()
     try drive.put(".fuel-backup-2030-01-01.json.icloud", "placeholder")
