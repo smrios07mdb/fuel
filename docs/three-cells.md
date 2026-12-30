@@ -1,6 +1,6 @@
 # Three cells for Sleep, ATP and Load
 
-Sergio picked on Dec 29, 2026. Nothing here is built yet: until the build tasks at the end are done, the app draws Sleep as a mitochondrion and Load as a heart (`docs/today-health.md`).
+Sergio picked on Dec 29, 2026. **The colours are open again:** he is choosing among ten Sleep and ten Load versions (pull request 290), so the colours in these sheets may change, and no build task starts before that pick. The shapes, the fixed lines and Sleep's steps are settled. Nothing here is built yet: until the build tasks at the end are done, the app draws Sleep as a mitochondrion and Load as a heart (`docs/today-health.md`).
 
 Every number in the pictures is made up.
 
@@ -72,7 +72,7 @@ At his aim the picture is nearly the one he saw: the lines are 2.5 lower and the
 
 What the lines no longer say: whether today's aim is high or low. A day with an aim of 0 to 5.5 and one of 16.5 to 19.5 have the lines in the same place. The bar under Load says where the aim is, on its scale of 0 to 21, and the aim is written under it.
 
-**The fixed lines, in two pairs, were accepted on Dec 29, 2026.** Sergio's coordinator picked them first, after Sergio asked it to resolve what waited on him. Then the question went to Sergio himself, with the picture of Load at a low and a high aim, and the answer was "Yes, fixed lines", over lines that move with the aim and over one pair only. His words on the lines before that: "Remember that we need to show lines for the load aim as well".
+**Sergio said yes to the fixed lines on Dec 29, 2026, at 8:38 PM Eastern.** Asked in the project chat "should the two aim lines stay in one place every day?", he wrote "Yes to all". His coordinator had picked them first, and the question tool was answered "Yes, fixed lines", over lines that move with the aim and over one pair only. His words on the lines before that: "Remember that we need to show lines for the load aim as well".
 
 An aim that starts at 0, as on a Rest day, has no under: the cell is aqua from the first minute. Both pairs of lines still show.
 
