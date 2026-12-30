@@ -3,7 +3,8 @@
 # medium and bad I liked. I don't love the pink load". Made-up numbers only.
 # From the repo root: python3 -B docs/three-cells/source/original.py . OUT_FOLDER
 # then: node docs/three-cells/source/shot.cjs OUT_FOLDER docs/three-cells/original   (needs Playwright)
-# It reuses barbell.py beside it for the shapes, the arms, the fill and the lines, and takes its Candy finish out.
+# It reuses barbell.py beside it for the shapes, the arms, the fill, the lines and the plain finish.
+# These two sheets are what Sergio chose from. What he chose is in barbell.py, which draws docs/three-cells/settled.
 import importlib.util, math, os, sys, tempfile
 REPO, OUT = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
 _spec = importlib.util.spec_from_file_location('settled', os.path.join(REPO, 'docs', 'three-cells', 'source', 'barbell.py'))
@@ -20,7 +21,6 @@ BLUE = '#8FB1FF'     # Sleep on a good night. First drawn in commit edf6d55 (rou
 ORANGE = '#FF8A1F'   # medium. First drawn with Candy in commit bf52521 (pull request 290), here flat. Sergio, Dec 30, 2026, from a picture of both pairs: "Orange and red, flat"
 RED = '#FF3B52'      # bad, and Load over its aim. From the same commit, flat
 # Before pull request 286 medium was the app's sun #FFC736 and bad its coral #FF6B5E (--sun and --coral, since 50bf050). He chose orange and red over them.
-LILAC = '#B5A1FF'    # Load with no aim. Since edf6d55
 assert LIME == T.LIME
 OTHERBLUES = (('#7FA6FF', 'S2 of pull request 290, commit d7c1a64. Never on main'), ('#57A2FF', 'S7, the strong blue, of the same sheet'))
 
@@ -49,29 +49,14 @@ for _set, _min in ((LOADS, APART), (BRIGHT, NEAR)):
         for _m, _d, _far in tuple(x + (APART,) for x in FIXED) + tuple((n, c, _min) for n, c, _ in _set[_i + 1:]):
             assert apart(_c, _d) >= _far, '%s is too near %s: %.0f' % (_n, _m, apart(_c, _d))
 
-# ---------- the plain finish: one flat colour inside the ink line, as before pull request 286 ----------
-def plain(d, r, k, pale=None, level=-10):
-    under = '<rect x="-10" y="-10" width="76" height="76" fill="%s"/>' % pale if pale else ''
-    return '<defs><clipPath id="%sc"><path d="%s"/></clipPath></defs><g clip-path="url(#%sc)">%s<rect x="-10" y="%.2f" width="76" height="80" fill="%s"/></g>' % (k, d, k, under, level, r['a'])
-B.candy = plain
-def flat(c):
-    """A row of barbell.py's table with one colour all through. The number is white where white reads better than ink."""
-    ink, white = B.contrast(c, B.INK), B.contrast(c, '#FFFFFF'); assert max(ink, white) >= 4.5, 'the number is hard to read on %s' % c
-    return dict(a=c, z=c, top=c, shade=c, bar=c, pale=B.blend('#FFFFFF', c, .34), white=white > ink, reads=max(ink, white))
-B.ROWS.update(sleep=flat(BLUE), tor=flat(LIME), orange=flat(ORANGE), red=flat(RED), lilac=flat(LILAC))
-_paint = B.paint
-def paint(name, ground, state=None):
-    """On a dark card the body's line is light. The nightcap is white, so its own line stays ink."""
-    p = _paint(name, ground, state)
-    if B.DARK[0] and p.get('capedge') == B.LIGHTLINE: p['capedge'] = B.INK
-    return p
-B.paint = paint
+# ---------- the plain finish is barbell.py's own now. Load takes each colour in turn ----------
 def use(c):
     """Load takes this colour: inside its aim, as its fill under it, and as the aim on its bar."""
-    B.ROWS['load'] = flat(c); B.LOADBAR = c
+    B.ROWS['load'] = B.flat(c)
 
 # ---------- 0. The eight sets, a good day each ----------
-def trio(px, g='violet'): return B.Sl(84, px, g) + B.posed('go', 72, px, g, True) + B.Ld(12.6, px, g)
+def trio(px, dark=False):
+    with B.place(dark): return B.Sl(84, px, 'violet') + B.tor('72', 'go', px, 'violet', arms=True) + B.Ld(12.6, px, 'violet')
 def ground(x, bg, w, h, gap):
     return '<div style="flex:none;width:%dpx;height:%dpx;background:%s;border:2px solid #14102B;border-radius:18px;display:flex;align-items:center;justify-content:center;gap:%dpx">%s</div>' % (w, h, bg, gap, x)
 def eight():
@@ -91,11 +76,9 @@ VIOLET = '#5B2EFF'
 KEEPS = {1: 'Violet still suits mint: the light green stands off it.', 7: 'Violet still suits yellow, its opposite.', 8: 'Violet still suits turquoise.'}
 DROPS = {2: 'No violet card: a strong green fights with it.', 3: 'No violet card: a strong green fights with it.', 4: 'No violet card: lavender is a pale violet itself.',
          5: 'No violet card: grape is too near it.', 6: 'No violet card: Load melts into it.'}
-def on(px, dark=False):
-    with B.place(dark): return B.Sl(84, px, 'violet') + B.posed('go', 72, px, 'dark' if dark else 'violet', True) + B.Ld(12.6, px, 'violet')
 def card(name, bg, dark, w=392):
     return ('<div style="flex:none;width:%dpx"><div style="height:118px;background:%s;border:2px solid #14102B;border-radius:18px;display:flex;align-items:center;justify-content:center;gap:28px">%s</div>'
-            '<div style="font-size:15px;color:#4A4563;text-align:center;margin:3px 0 8px">%s</div></div>') % (w, bg, on(88, dark), name)
+            '<div style="font-size:15px;color:#4A4563;text-align:center;margin:3px 0 8px">%s</div></div>') % (w, bg, trio(88, dark), name)
 def bright():
     out = ''
     for i, (name, c, what) in enumerate(BRIGHT, 1):
