@@ -112,6 +112,7 @@ export const bodySleep = (k, day = sleepDay(k), more = {}) => {
       usualBed: 22 * 60 + 50, bedOff: 30,
       parts: [{ id: 'hours', points: 73, of: 100 }, { id: 'late', points: -2, of: 0 }, { id: 'broken', points: -9, of: 0 }],
       stages: { deep: 62 * 60, core: 230 * 60, rem: 116 * 60, awake: 61 * 60 },
+      usualStages: { deep: 15, core: 53, rem: 24, awake: 8, other: 0, above: ['awake'], below: [] },
       need: { total: 480, start: 430, load: 30, short: 20, naps: 0, yesterday: 12.8, usualLoad: 11.6 },
     }),
     week: { marks: week, title }, month: { marks: month, title: 'Under 7:10 asleep on 3 of the last 30 nights.' },

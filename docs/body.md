@@ -510,6 +510,11 @@ The title of a week or a month is the first that fits: no Load in it; no usual y
   - The list has the largest first, only costs of 5 points or more, and two at most (`cost` under `sleep`). On a tie: hours, then bedtime, then time awake. It is empty when nothing cost much.
   - Each has an id and whole points. The ids are `hours`, `late`, `early` and `broken`. `early` is the bedtime part on a night he fell asleep before his usual. The page has the words for each id, and an id it does not know has no row.
   - A part that is not counted yet has no cost.
+- **The usual of the stages** (`usualStages`) is each stage's usual percent of the whole bar of a night: Deep, Core, REM, Awake and time asleep with no stage.
+  - A night's share of a stage is its seconds over the seconds of all five. The usual is the mean of those shares over the nights with stages in the 30 days before, never the night shown. So it is a mean of percents, not the percent of the minutes added up.
+  - It needs 7 such nights (`leastNights` under `usual`). Under that it is left out, and `stageNights` and `stageNightsNeeded` say how many are in and how many it takes.
+  - The usual percents are whole and add up to 100, rounded as the page rounds the night's own: down, and what is left goes to the ones that lost most.
+  - `above` and `below` name the stages well away from the usual: the night's share is 2 of the stage's own spread or more from its mean, and 4 percent of the night or more (`stages` under `sleep`). The page says so in words. It is in no score, and it is no advice: a watch only estimates stages.
 - **Also last night** (`also`) is what is in no score. Today it has one id, `heart`: the heart took long to settle. It has the minutes it took and the minutes it usually takes.
   - Settling is the time from falling asleep to the middle of the first half hour whose steady heart rate is within 3 beats of the night's lowest. Steady is the middle value of a half hour asleep, as for the resting heart rate.
   - The usual is the mean of the 30 nights before, from 7 nights with a heart rate.
