@@ -216,7 +216,8 @@ test('after training the button opens Foods while food is short, and then there 
   await expect(tor(page)).toHaveAttribute('data-eyes', 'happy'); // Load 6.3, aim 6 to 8
   await expect(tor(page).locator('.arms')).toHaveCount(1);
   await expect(myday(page).last()).toHaveText(/Kitchen day\s*5 sets, 70 minutes\s*5\.1 Load/);
-  await expect(myday(page).last().locator('.bi')).toHaveCSS('background-color', LIME);
+  await expect(myday(page).last().locator('.bi')).toHaveCSS('background-color', 'rgb(181, 161, 255)'); // Tor lifting, on lilac
+  await expect(myday(page).last().locator('.bi')).toHaveAttribute('data-workout', 'weights');
   expect(await filled(page)).toEqual(['Open Foods']);
   expect(await sideways(page)).toBeLessThanOrEqual(0);
   await shot(page, 'after-training');

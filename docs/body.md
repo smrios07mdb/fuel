@@ -719,6 +719,7 @@ Sergio, Dec 25, 2026: the watch face showed an ATP nobody could explain from the
 
 **Today** (`docs/today-health.md`) holds what the Body tab showed. There is no Body tab. Settings is a gear at the top of Today, on the website at the top of Foods.
 
+- A workout's kind: the reader puts Apple Health's activity number in words (`HealthReader.name`). Load goes by those words: two records of one session join by them, the effort scale learns by them, and lifting and walks are known by them. So they never change. A kind they have no word for is "Workout" there, and carries its own in `kind` (`WorkoutKind`), which is only said and drawn (`kindOf` in `page/today.js`). Records and saved workouts from before `kind` were named once, by a read of the workouts alone (`BodyStore`, `askKinds` in `page/data.js`). The usual Load on a workout's page still compares by the old words. When the ones compared are not all of its kind, it says "your usual workout".
 - My day: each workout, in time order, then today's planned workout while it is not done and the card's button does not open it (`docs/today-health.md`). One workout recorded by two apps is one row, by the rule the Load page joins them by ("Shares", above). The row is mTOR's own, or else the longest. A workout done in mTOR shows its name, set count and minutes, on lime. Others are pink tint. Food is on Foods.
 - Health today: heart rate variability, resting heart rate, breathing rate, sleep on time, steps, burn, as rows of one card. Edit lets Sergio choose and order them. The others on offer: wrist temperature, VO2 max, weight, hours of sleep.
 - The day arrows move one day at a time.
@@ -731,7 +732,7 @@ Sergio, Dec 25, 2026: the watch face showed an ATP nobody could explain from the
 
 ## Icons
 
-Sixteen icons, each a piece of cell biology, as a nod to mTOR. They sit in a rounded square: 44 in My day, 40 where small, ink border, pink tint ground (lime for a done mTOR workout and for ATP, aqua tint for Eaten). Each is drawn in a 32 box with a 2px ink line.
+Twenty-one icons, each a piece of cell biology, as a nod to mTOR. They sit in a rounded square: 44 in My day, 40 where small, ink border, pink tint ground (lime for a done mTOR workout and for ATP, aqua tint for Eaten). Each is drawn in a 32 box with a 2px ink line.
 
 | Icon | Is |
 | --- | --- |
@@ -751,6 +752,13 @@ Sixteen icons, each a piece of cell biology, as a nod to mTOR. They sit in a rou
 | Body age | a slim DNA twist with lime end caps |
 | Wrist temperature | a test tube as a thermometer |
 | VO2 max | air sacs on a branch |
+| Run | kinesin in a hurry |
+| Bike | two rotors, as on ATP synthase |
+| Swim | a cell with a flagellum, swimming |
+| Jump rope | kinesin, skipping |
+| Yoga | kinesin at rest |
+
+A workout's icon goes by its kind (`workoutIcon` in `page/today.js`). Walk is for hikes too, Lifting for weights, core and anything done in mTOR, Run and Bike for their wheelchair and hand forms. Every kind without a drawing has Cardio.
 
 The Eaten icon colours protein lime, carbs aqua and fat sun, as the Riptide Culture look does (`docs/look-culture.md`).
 

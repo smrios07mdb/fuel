@@ -29,6 +29,11 @@ import UIKit
 
     func page(since: String) async -> HealthDays.Reply { await runs.page(since: since) }
 
+    /// The workouts alone, to name the ones the page saved before a workout had its kind.
+    func kinds(since: String) async -> HealthDays.Reply {
+        await HealthReads(health, calendar: HealthDays.calendar()).kinds(since: since, in: folder)
+    }
+
     func update() { runs.update() }
 
     /// Whether Today waits for a read, or for one that failed.

@@ -54,7 +54,7 @@ const CARDS = [
   { what: 'wrist notice', find: page => page.locator('button.alert[data-id="wrist"]'), name: 'Wrist temperature', number: '34.6 °C' },
   { what: 'breathing notice', find: page => page.locator('button.alert[data-id="breathing"]'), name: 'Breathing rate', number: '14.1 breaths a minute' },
   { what: 'walk row', find: page => page.locator('#myday .row').nth(0), name: 'Walk', number: '3.4 Load' },
-  { what: 'mTOR workout row', find: page => page.locator('#myday .row').nth(1), name: 'Strength training', number: '11.2 Load' },
+  { what: 'mTOR workout row', find: page => page.locator('#myday .row').nth(1), name: 'Weights', number: '11.2 Load' },
   reading('hrv', 'Heart rate variability', '62 ms'),
   reading('resting', 'Resting heart rate', '51 bpm'),
   reading('breathing', 'Breathing rate', '14.1 breaths a minute'),

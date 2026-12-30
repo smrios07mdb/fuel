@@ -185,6 +185,10 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
             guard let since = call.since else { return #"{"ok":false}"# }
             readHealth(since: since)
             return #"{"ok":true}"#
+        case "healthKinds":
+            guard let since = call.since else { return #"{"ok":false}"# }
+            Task { await tell("fuelHealthKinds", await health.kinds(since: since)) }
+            return #"{"ok":true}"#
         case "healthLast":
             guard let reply = try? JSONEncoder().encode(LastRead(read: health.progress())) else {
                 return #"{"ok":false}"#

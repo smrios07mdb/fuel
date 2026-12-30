@@ -14,6 +14,7 @@ public enum BodyLoad {
     public struct Session: Codable, Equatable, Sendable {
         /// The one record it is named after, mTOR's own before another, then the longest.
         public var name: String
+        public var kind: String?
         public var start, end: Double
         public var fuel: Bool?
         /// Hard sets logged in mTOR, in all its records.
@@ -422,6 +423,9 @@ public enum BodyLoad {
         var workout = record.workout
         let sets = group.compactMap(\.workout.sets).reduce(0, +)
         workout.sets = sets > 0 ? sets : nil
+        // One app can know the kind of what another only calls a workout.
+        workout.kind =
+            workout.kind ?? group.first { $0.workout.name == workout.name && $0.workout.kind != nil }?.workout.kind
         return (workout, record.place)
     }
 
@@ -472,7 +476,7 @@ public enum BodyLoad {
         for (n, group) in groups.enumerated() {
             let named = named(group).workout
             let session = Session(
-                name: named.name, start: named.start!, end: named.end!, fuel: named.fuel,
+                name: named.name, kind: named.kind, start: named.start!, end: named.end!, fuel: named.fuel,
                 sets: named.sets, load: named.load, minutes: covered[n].isEmpty ? nil : covered[n].count,
                 share: shares[n], trace: points[n] > 0 && shares[n] == 0 ? true : nil)
             result.parts.append(session)

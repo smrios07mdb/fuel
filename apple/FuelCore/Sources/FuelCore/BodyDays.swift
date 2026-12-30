@@ -42,7 +42,8 @@ public enum BodyDays {
         public var name: String
         public var source: String
         public var rated, estimated: Double?
-        /// What the watch's line calls it, such as "Run" (`LiveWhy`). Only the watch sets it. `name` is what Load goes by.
+        /// The kind in words. The watch sets it for its line, such as "Run" (`LiveWhy`). The iPhone sets it when `name`
+        /// says only "Workout" (`WorkoutKind`). `name` is what Load goes by.
         public var kind: String?
 
         public init(
@@ -129,14 +130,16 @@ public enum BodyDays {
     public static let stepMinutes = 5
 
     /// `effort` is nil when the workout has no score. `estimated` is true when the score is Apple's guess, and
-    /// `fuel` when mTOR wrote the workout. Both are left out otherwise. So is `kind`, which only the watch sets: what
-    /// its line calls the workout, such as "Run" (`LiveWhy`).
+    /// `fuel` when mTOR wrote the workout. Both are left out otherwise. So is `kind`: what the watch's line calls the
+    /// workout, such as "Run" (`LiveWhy`), and on the iPhone the words for one whose `name` says only "Workout".
     public struct Workout: Codable, Equatable, Sendable {
         public var start, end: Double
         public var name: String
         public var effort: Double?
         public var estimated: Bool?
         public var fuel: Bool?
+        /// On the iPhone, set when `name` says only "Workout" (`WorkoutKind`). Nil too in records from before it was
+        /// kept, until `BodyStore` names them.
         public var kind: String?
     }
 
@@ -475,7 +478,7 @@ public enum BodyDays {
 
     // MARK: Numbers
 
-    private static func ms(_ date: Date) -> Double { (date.timeIntervalSince1970 * 1000).rounded() }
+    static func ms(_ date: Date) -> Double { (date.timeIntervalSince1970 * 1000).rounded() }
 
     /// Rounded, so the same samples in another order give the same number.
     private static func round(_ value: Double, _ parts: Double = 100) -> Double { (value * parts).rounded() / parts }

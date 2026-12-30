@@ -237,7 +237,8 @@ final class HealthReader: HealthRead.Health {
             (
                 $0,
                 HealthRead.Workout(
-                    start: $0.startDate, end: $0.endDate, name: Self.name($0.workoutActivityType), seconds: $0.duration,
+                    start: $0.startDate, end: $0.endDate, name: Self.name($0.workoutActivityType),
+                    kind: WorkoutKind.words($0.workoutActivityType.rawValue), seconds: $0.duration,
                     kcal: $0.statistics(for: HKQuantityType(.activeEnergyBurned))?.sumQuantity()?
                         .doubleValue(for: .kilocalorie()),
                     source: $0.sourceRevision.source.bundleIdentifier)
@@ -256,7 +257,8 @@ final class HealthReader: HealthRead.Health {
         return try await query.result(for: store).map { $0.quantity.doubleValue(for: .appleEffortScore()) }
     }
 
-    /// Health gives a number for the activity and no name.
+    /// Health gives a number for the activity and no name. Load goes by these words: those of the rest are in
+    /// `WorkoutKind`.
     private static func name(_ type: HKWorkoutActivityType) -> String {
         switch type {
         case .walking: "Walking"

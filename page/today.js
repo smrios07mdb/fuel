@@ -76,9 +76,85 @@ const BODY_ICONS={
  burn:'<path d="M18.500 3L8 18h6.500L12 29l12-16h-7z" style="fill:var(--sun)" class="k"/>',
  temp:'<path d="M13 4h6v14.500a5.500 5.500 0 1 1-6 0z" style="fill:var(--white)" class="k"/><path d="M16 12v9" fill="none" class="k"/><circle cx="16" cy="23" r="2.500" style="fill:var(--pink)" class="k"/><path d="M11.500 4h9" fill="none" class="k"/>',
  ready:`<g transform="translate(1 1) scale(.536)">${torShapes('','lime','open',{mouth:true})}</g>`, // Tor with a mouth and no number
+ run:'<path d="M18.500 11.500L14 19l6 3.500-2 6.500M14 19l-3.500 5.500H5" fill="none" class="k"/><path d="M17.500 13l-6-1-2 4M17.500 13l3.500 4 5-1" fill="none" class="k"/><path d="M3.500 6.500h6M5 10.500h3" fill="none" class="k"/><circle cx="21" cy="7" r="4" style="fill:var(--pink)" class="k"/>',
+ bike:'<circle cx="7.500" cy="21.500" r="5.500" style="fill:var(--white)" class="k"/><circle cx="24.500" cy="21.500" r="5.500" style="fill:var(--white)" class="k"/><path d="M7.500 21.500l5-8h8.500l-5 8h-8.500M12.500 13.500l3.500 8M24.500 21.500L19.500 9h3.500M10 10.500h5" fill="none" class="k"/><circle cx="16" cy="21.500" r="2.200" style="fill:var(--lime)" class="k"/>',
+ swim:'<path d="M5 16.500l8-7 5 7.500" fill="none" class="k"/><circle cx="23" cy="12.500" r="4" style="fill:var(--pink)" class="k"/><path d="M3 21.500q3.200-3 6.500 0t6.500 0t6.500 0t6.500 0M3 27q3.200-3 6.500 0t6.500 0t6.500 0t6.500 0" fill="none" class="k"/>',
+ rope:'<path d="M5.500 14.500C3 34 29 34 26.500 14.500" fill="none" class="k"/><path d="M16 12v8M16 20l-4 4.500M16 20l4 4.500M16 14.500H6M16 14.500h10" fill="none" class="k"/><circle cx="16" cy="7" r="4.500" style="fill:var(--pink)" class="k"/><circle cx="5.500" cy="14.500" r="2.300" style="fill:var(--lime)" class="k"/><circle cx="26.500" cy="14.500" r="2.300" style="fill:var(--lime)" class="k"/>',
+ yoga:'<ellipse cx="16" cy="27" rx="12.500" ry="2.800" style="fill:var(--lime)" class="k"/><path d="M16 11.500v9M16 13.500L10.500 17.500 6 21M16 13.500l5.500 4 4.500 3.500M16 20.500L5.500 24.500l15.500.500M16 20.500l10.500 4-15.500.500" fill="none" class="k"/><circle cx="16" cy="7" r="4.500" style="fill:var(--pink)" class="k"/>',
  vo2:'<path d="M16 3v8M16 11l-6 6M16 11l6 6M12 15l1.500 7M20 15l-1.500 7" fill="none" class="k"/><circle cx="8" cy="19.500" r="4" style="fill:var(--violet-tint)" class="k"/><circle cx="24" cy="19.500" r="4" style="fill:var(--violet-tint)" class="k"/><circle cx="13.500" cy="25" r="3.200" style="fill:var(--violet-tint)" class="k"/><circle cx="18.500" cy="25" r="3.200" style="fill:var(--violet-tint)" class="k"/>',
 };
 const bicon=(k,bg='pinkt',small)=>`<span class="bi ${bg}${small?' sm':''}" aria-hidden="true"><svg viewBox="0 0 32 32">${FOOD_ICONS[k]||BODY_ICONS[k]}</svg></span>`;
+/* ---------- workout drawings ---------- */
+/* Tor doing each kind of workout, with a prop from biology: set B of docs/design/dec30-workout-icons, picked by Sergio on
+   Dec 30, 2026. Each is drawn in a box of 32 and has its own shape. Tor is the app's lime, flat, as docs/three-cells.md has him */
+const WORKOUT_ICONS=(()=>{
+  const n=v=>+v.toFixed(2),ink='var(--ink)',white='var(--white)',violet='var(--violet)',sun='var(--sun)',pink='var(--pink)',aqua='var(--aqua)',lime='var(--lime)';
+  const line=(d,w=2,c=ink,more='')=>`<path d="${d}" style="fill:none;stroke:${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"${more}/>`;
+  const shape=(tag,fill,w=2)=>`<${tag} style="fill:${fill};stroke:${ink}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const dot=(x,y,r,fill,w=1.6)=>shape(`circle cx="${x}" cy="${y}" r="${r}"`,fill,w);
+  const oval=(x,y,rx,ry,fill,turn=0,w=1.6)=>shape(`ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}"${turn?` transform="rotate(${turn} ${x} ${y})"`:''}`,fill,w);
+  const box=(x,y,w,h,r,fill,sw=1.8)=>shape(`rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}"`,fill,sw);
+  const end=d=>d.trim().split(/[ ,LQ]+/).slice(-2).map(Number);
+  const fist=(x,y)=>dot(x,y,2,lime),arm=d=>line(d)+fist(...end(d)); // an arm or a leg: an ink line that ends in a fist or a foot
+  const leg=(d,turn)=>{const[x,y]=end(d);return line(d)+oval(x,y+.6,2.5,1.7,lime,turn)};
+  const dotted=d=>line(d,2,ink,' stroke-dasharray="0.1 4.3"');
+  const ladder=(d,w=4.6)=>line(d,w)+`<path d="${d}" style="fill:none;stroke:${white}" stroke-width="${n(w-2.4)}" stroke-dasharray="1.7 1.5"/>`; // DNA: two ink rails and white rungs
+  const bolt=(x,y,k)=>`<g transform="translate(${x} ${y}) scale(${k})">${shape('path d="M1.5-4.5l-3.5 5h2.5l-1 4 4-5.5h-2.5z"',sun,1.4)}</g>`;
+  const mito=(x,y,rx,ry)=>oval(x,y,rx,ry,pink,0,1.8)+line(`M${n(x-rx*.55)} ${y}l${n(rx*.27)}-1.3 ${n(rx*.27)} 2.6 ${n(rx*.27)}-2.6 ${n(rx*.27)} 1.3`,1.1);
+  const cell=(x,y,r,fill)=>dot(x,y,r,fill,1.8)+`<circle cx="${n(x+r*.25)}" cy="${n(y-r*.2)}" r="${n(r*.42)}" style="fill:${violet}"/>`;
+  const virus=(x,y,r)=>Array.from({length:8},(_,i)=>{const a=i*Math.PI/4;return line(`M${n(x+r*Math.cos(a))} ${n(y+r*Math.sin(a))}L${n(x+(r+1.7)*Math.cos(a))} ${n(y+(r+1.7)*Math.sin(a))}`,1.5)}).join('')+dot(x,y,r,violet);
+  /* Tor: r is half his width, turn in degrees, eyes open, happy or shut, look moves them sideways */
+  const tor=(x,y,r,{turn=0,eyes='open',look=0,flex=false}={})=>{
+    const e=r*.34,ey=-r*.2,er=Math.max(1,r*.16);
+    const arms=flex?`<path d="M5.5 36c-8 0-11-8-7.5-15M50.5 36c8 0 11-8 7.5-15" style="fill:none;stroke:${ink}" stroke-width="2" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`
+      +[-2.5,58.5].map(cx=>`<circle cx="${cx}" cy="19" r="5.5" style="fill:${lime};stroke:${ink}" stroke-width="1.6" vector-effect="non-scaling-stroke"/>`).join(''):'';
+    const eye=cx=>eyes==='open'?`<circle cx="${n(cx)}" cy="${n(ey)}" r="${n(er)}" style="fill:${ink}"/>`
+      :line(eyes==='happy'?`M${n(cx-er*1.2)} ${n(ey+.5)}q${n(er*1.2)}-${n(er*1.7)} ${n(er*2.4)} 0`:`M${n(cx-er*1.2)} ${n(ey-.3)}q${n(er*1.2)} ${n(er*1.6)} ${n(er*2.4)} 0`,1.3);
+    return `<g transform="translate(${x} ${y}) rotate(${turn}) scale(${n(r/26.2)}) translate(-28 -28)">${arms}<path d="${TOR_BODY}" style="fill:${lime};stroke:${ink}" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></g>`
+      +`<g transform="translate(${x} ${y}) rotate(${turn}) translate(${look} 0)">${eye(-e)}${eye(e)}${line(`M${n(-r*.27)} ${n(r*.22)}q${n(r*.27)} ${n(r*.3)} ${n(r*.54)} 0`,1.3)}</g>`;
+  };
+  const glove=(x,y,turn)=>`<g transform="rotate(${turn} ${x} ${y})">${box(x-1.7,y+2.6,3.4,2.6,.8,violet,1.4)}${dot(x-2.6,y+.4,1.6,pink)}${dot(x,y,3.4,pink,1.8)}</g>`;
+  const loop='M4.5 25.5a11.5 4.5 0 1 0 23 0a11.5 4.5 0 1 0 -23 0',pulse='M17 29.5h2.5l3-15.5 3.5 12.5 2-6.5 1.5 9.5h1.5';
+  /* each: its ground, then what is drawn behind Tor, Tor, and what is drawn over him */
+  return {
+    rope:['sun',ladder('M5 17.5C2.5 33.5 29.5 33.5 27 17.5')+arm('M10.5 13.5L5 17')+arm('M21.5 13.5L27 17')+leg('M13.5 19.5L13 23')+leg('M18.5 19.5L19 23'),tor(16,13,7,{eyes:'happy'}),''],
+    weights:['lilac',line('M3 7h26',2.6)+mito(5,7,2.8,5.2)+mito(27,7,2.8,5.2)+arm('M10.5 17L10 7.5')+arm('M21.5 17L22 7.5')+leg('M13 26L12.5 28.3')+leg('M19 26L19.5 28.3'),tor(16,19.5,7.3),''],
+    run:['sun',ladder('M1 29.8h30',4.2)+line('M2.5 6h5M1.5 10h3.5',1.6)+arm('M11 12L6 15.5')+leg('M14 19L8.5 23L4.5 21.5',-30)+leg('M19.5 19.5L23.5 22L24.5 26',10),tor(17,13,7,{turn:10,look:1}),arm('M22 15L27 11.5')],
+    walk:['aqua',arm('M7 13.5L3.5 16.5')+leg('M11.5 19L9 26')+leg('M15.5 19L18 26'),tor(13,12.5,7,{look:1}),line('M22 15.5L25.5 22',1.3)+arm('M18.5 14.5L22 15.5')
+      +oval(26,25.5,4,2.8,pink,-8,1.8)+`<circle cx="25" cy="25" r=".7" style="fill:${ink}"/><circle cx="27.6" cy="24.7" r=".7" style="fill:${ink}"/>`+dotted('M3 30.5h26')],
+    bike:['aqua',cell(8,24,5.2,white)+cell(24,24,5.2,white)+line('M8 24L13.5 17.5H21L24 24M13.5 17.5L16.5 24L21 17.5M24 24L22 13.5')+leg('M14.5 16L16.5 22.5'),tor(14.5,10,6.5,{turn:8,look:1}),arm('M19.5 12L22.5 13.5')],
+    swim:['aqua',line('M9 14.5q-1.5-3-3 0t-3 0t-2.5-.5'),tor(15.5,14.5,7,{turn:-6,look:1}),arm('M20 9.5Q25.5 3.5 28.5 11')
+      +shape('path d="M-2 20.5q2.7-3 5.4 0t5.4 0t5.4 0t5.4 0t5.4 0t5.4 0t5.4 0V34H-2z"',white)+line('M4 26.5q2-1.5 4 0M14 26.5q2-1.5 4 0M24 26.5q2-1.5 4 0',1.6)+dot(26.5,3.5,1.2,white,1.2)+dot(30,6.5,.9,white,1.2)],
+    row:['aqua','',tor(16,12,7),shape('path d="M3.5 19.5h25q-1.5 8-8 8h-9q-6.5 0-8-8z"',pink)+line('M8.5 23.5l2.5-1.7 2.5 1.7 2.5-1.7 2.5 1.7 2.5-1.7 2.5 1.7',1.2)
+      +line('M10 16L3.5 28.5')+line('M22 16L28.5 28.5')+oval(3,28.5,1.9,3,white,28)+oval(29,28.5,1.9,3,white,-28)+fist(9.5,16.5)+fist(22.5,16.5)],
+    elliptical:['sun',ladder(loop,4.2)+line('M6.5 9L11 24.5M25.5 11.5L21 21.5',2.2)+line('M10 11.5L7 10.5M22 12.5L25 13')+line('M14 17.5L12 23.5M18 17.5L20.5 20.5')
+      +box(8.3,23.2,6.4,2.6,1.3,white)+box(17.8,20.2,6.4,2.6,1.3,white),tor(16,11.5,6.5),fist(7,10.5)+fist(25,13)],
+    stairs:['sun',line('M3 30q6-1 8.5-5.5t7-5.5 7-5 5-6')+[[2,26.5,pink],[9,21.5,aqua],[16,16.5,pink],[23,11.5,aqua]].map(([x,y,c])=>box(x,y,7.5,3.2,1.6,c)).join('')
+      +arm('M5.5 12L3 15.5')+leg('M9 17L6 23.5')+leg('M12.5 17L13.5 19'),tor(11,11,6.5,{look:1}),arm('M16.5 11.5L20 8.5')],
+    hiit:['sun',bolt(3.7,17,.95)+bolt(28.3,17,.95)+arm('M10.5 12L5 6')+arm('M21.5 12L27 6')+leg('M12.5 20.5L8 26.5',-25)+leg('M19.5 20.5L24 26.5',25),tor(16,14.5,7,{eyes:'happy'}),bolt(16,3.6,.6)],
+    core:['lilac',box(2,27,28,3.6,1.8,pink)+line('M7.5 27.3l-1 3M12.5 27.3l-1 3M17.5 27.3l-1 3M22.5 27.3l-1 3M27 27.3l-1 3',1.6)+leg('M15 17.5L5 24.5',20)+arm('M18 19L17.5 24.8')+arm('M23.5 19L24.5 24.8'),
+      tor(20.5,13.5,6.5,{look:1}),shape('path d="M28.5 4.5q-1.6 2.3 0 3.3 1.6-1 0-3.3z"',white,1.2)],
+    yoga:['pink',`<circle cx="16" cy="14.5" r="13" style="fill:none;stroke:${white}" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="0.1 4.54"/>`
+      +arm('M10 15L5 19.5')+arm('M22 15L27 19.5')+leg('M12 20.5Q16 26.5 23.5 23.5')+leg('M20 20.5Q16 26.5 8.5 23.5'),tor(16,13.5,7,{eyes:'shut'}),''],
+    boxing:['lilac',virus(27.2,7,2.5)+line('M23 10l-1.5 1M26 12.5l-.5 1.5',1.6)+leg('M10 23.5L9 27.5')+leg('M15 23.5L16.5 27.5')+line('M7 15L5 12')+line('M19 16L21 14.5'),tor(12.5,17,7.3,{look:1}),glove(5.5,10.5,-20)+glove(22.5,13.5,60)],
+    tennis:['pink',line('M22.5 12.5L24 9.5',2.6)+oval(25.8,5.5,3.8,4.8,white,28,1.8)+`<g transform="rotate(28 25.8 5.5)">${line('M25.8 1.2v8.6M22.5 5.5h6.6M24 2v7M27.6 2v7M22.8 3.7h6M22.8 7.3h6',.8)}</g>`
+      +cell(6.5,5.5,2.9,sun)+arm('M7 18L3.5 21')+leg('M10.5 25L10 28')+leg('M16 25L16.5 28'),tor(13,18.5,7.3,{look:1}),arm('M19.5 15.5L22.5 12.5')],
+    soccer:['pink',dotted('M2 30.5h28')+arm('M6.5 11.5L3 8.5')+arm('M19 11L23.5 8.5')+leg('M11 19L9.5 26')+leg('M15.5 18.5L21 22',-25),tor(12.5,12.5,7,{turn:-8,look:1}),cell(26.3,24.5,4,white)],
+    hike:['aqua',line(pulse,4.6)+line(pulse,2,white)+box(2,13.5,4.5,7.5,1.8,violet)+leg('M8 24L6.5 27.5')+leg('M13 24L14.5 27.5'),tor(10.5,17.5,7,{look:1}),arm('M16.5 18.5L19 16')],
+    general:['pink',line('M1.5 28.5h7.5l2.5-3.5 4.5 6 2.5-3.5 2 1h10'),tor(16,14.5,8.3,{flex:true,eyes:'happy'}),''],
+  };
+})();
+/* The one place that says which drawing a kind of workout has. A kind that is not here has the general one */
+const KIND_ICONS={'Jump rope':'rope',Weights:'weights','Functional strength':'weights',Run:'run','Wheelchair run':'run','Track and field':'run',
+  Walk:'walk','Wheelchair walk':'walk',Bike:'bike','Hand cycling':'bike',Swim:'swim','Water fitness':'swim','Water polo':'swim',Rowing:'row',Paddling:'row',
+  Elliptical:'elliptical',Stairs:'stairs','Step training':'stairs',HIIT:'hiit','Cross training':'hiit','Mixed cardio':'hiit',Cardio:'hiit',Core:'core',
+  Yoga:'yoga',Pilates:'yoga',Flexibility:'yoga',Cooldown:'yoga','Mind and body':'yoga','Tai chi':'yoga',Barre:'yoga',Boxing:'boxing','Martial arts':'boxing',
+  Tennis:'tennis',Pickleball:'tennis',Badminton:'tennis',Squash:'tennis',Racquetball:'tennis','Table tennis':'tennis',Soccer:'soccer',Hike:'hike',Climbing:'hike'};
+/* a workout's drawing in its square. ground: another ground than the drawing's own, such as white for one not done yet */
+function workoutBadge(icon,ground){
+  const[own,under,tor,over]=WORKOUT_ICONS[icon]||WORKOUT_ICONS.general;
+  return `<span class="bi wk-${ground||own}" data-workout="${WORKOUT_ICONS[icon]?icon:'general'}" aria-hidden="true"><svg viewBox="0 0 32 32">${under}${tor}${over}</svg></span>`;
+}
 const BAND={'Go':'lime','Ease off':'sun','Rest':'coral'};
 const one=n=>(+n).toFixed(1);
 const commas=(n,places=0)=>(+n).toLocaleString('en-US',{minimumFractionDigits:places,maximumFractionDigits:places});
@@ -286,14 +362,24 @@ function trainedDay(k,w){
 }
 const trainedName=(k,w)=>(trainedDay(k,w)||{}).name; // BodyWorkout.swift picks the same one, so a change is made in both
 const ours=w=>!!(w.fuel||w.sets); // done in mTOR
-const workoutName=(k,w)=>(ours(w)&&trainedName(k,w))||(w.name==='Walking'?'Walk':w.name);
-const workoutIcon=w=>ours(w)||/strength|core/i.test(w.name)?'lift':/walk|hik/i.test(w.name)?'walk':'cardio';
+/* The kind of a workout in words. `name` is how Apple Health was read and Load goes by it, so it is only put in words
+   here. `kind` is there when the name says only "Workout" (WorkoutKind.swift) */
+const KINDS={Walking:'Walk',Running:'Run',Cycling:'Bike',Hiking:'Hike',Swimming:'Swim','Strength training':'Weights',
+  'Functional strength training':'Functional strength','Core training':'Core','Interval training':'HIIT'};
+const kindOf=w=>w.kind||KINDS[w.name]||w.name;
+/* the kind inside a sentence, after "your" or "a usual" */
+const KIND_SAID={Walk:'walk',Run:'run',Swim:'swim',Hike:'hike',Bike:'bike ride','Wheelchair walk':'wheelchair walk',
+  'Wheelchair run':'wheelchair run',Cooldown:'cooldown',Transition:'transition',Workout:'workout','Sets in mTOR':'workout',
+  HIIT:'HIIT session','American football':'American football session','Australian football':'Australian football session'};
+const kindSaid=kind=>KIND_SAID[kind]||kind.toLowerCase()+' session';
+const workoutName=(k,w)=>(ours(w)&&trainedName(k,w))||kindOf(w);
+const workoutIcon=w=>ours(w)?'weights':KIND_ICONS[kindOf(w)]||'general'; // a workout done in mTOR is lifting
 const workoutKey=(b,w)=>w.start?w.start+'|'+w.name:'#'+b.workouts.indexOf(w); // which workout a page is about
 /* what happened: each workout in time order. Then today's planned one while it is not done, but not while the card's button
    opens it (onButton). Then the row would say the button again, and it is the watch's record of it that shows */
 function myDay(k,b,workout,onButton){
   const rows=[],row=(icon,ground,name,sub,right,cls='',open='',end='')=>{const tag=open?'button':'div';
-    return `<${tag} class="row${cls}"${open&&' '+open}>${bicon(icon,ground)}<span class="nm">${esc(name)}${sub?`<small>${sub}</small>`:''}</span>${right}${end}</${tag}>`};
+    return `<${tag} class="row${cls}"${open&&' '+open}>${workoutBadge(icon,ground)}<span class="nm">${esc(name)}${sub?`<small>${sub}</small>`:''}</span>${right}${end}</${tag}>`};
   // a row that opens its page, once Apple Health is connected: the arrow at its right end
   const door=(icon,ground,name,sub,right,page,attrs)=>healthOn()
     ?row(icon,ground,name,sub,right,'',`data-a="cardOpen" ${attrs}`,CHEV+opensWords(page)):row(icon,ground,name,sub,right);
@@ -306,10 +392,10 @@ function myDay(k,b,workout,onButton){
     if(mine&&planned&&name===workout.name)continue; // the planned row stands for it until it is done
     lifted=lifted||mine;
     const timed=w.start&&w.end,sub=mine&&w.sets?[plural(w.sets,'set'),timed&&plural(Math.round((w.end-w.start)/6e4),'minute')].filter(Boolean).join(', '):timed?span(w.start,w.end,w.zone):'';
-    rows.push(door(icon,mine?'limeg':'pinkt',name,sub,val(w.load==null?'–':one(w.load),'Load'),name,`data-id="workout" data-w="${esc(workoutKey(b,w))}" data-name="${esc(name)}"`));
+    rows.push(door(icon,'',name,sub,val(w.load==null?'–':one(w.load),'Load'),name,`data-id="workout" data-w="${esc(workoutKey(b,w))}" data-name="${esc(name)}"`));
   }
-  if(workout&&workout.done&&!lifted)rows.push(door('lift','limeg',workout.name,plural(workout.ticked,'set'),'',workout.name,`data-id="workout" data-w="done" data-name="${esc(workout.name)}"`)); // not in the readings yet
-  if(planned)rows.push(row('lift','whiteg',workout.name,workout.started?`${workout.did} of ${plural(workout.sets,'set')} done`:`Planned, ${plural(workout.sets,'set')}`,'<span class="chip">Not done yet</span>',' todo',workout.open));
+  if(workout&&workout.done&&!lifted)rows.push(door('weights','',workout.name,plural(workout.ticked,'set'),'',workout.name,`data-id="workout" data-w="done" data-name="${esc(workout.name)}"`)); // not in the readings yet
+  if(planned)rows.push(row('weights','white',workout.name,workout.started?`${workout.did} of ${plural(workout.sets,'set')} done`:`Planned, ${plural(workout.sets,'set')}`,'<span class="chip">Not done yet</span>',' todo',workout.open));
   return rows.length?`<div class="tday"><h2>My day</h2><div class="card" id="myday">${rows.join('')}</div></div>`:'';
 }
 const arrow=up=>`<svg aria-hidden="true" viewBox="0 0 12 10"><path d="${up?'M1 9L6 1l5 8z':'M1 1l5 8 5-8z'}"/></svg>`;

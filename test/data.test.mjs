@@ -3551,3 +3551,44 @@ test('answers sent again after a restore count once, and dropping the watch’s 
   app.run('dropWatch()');
   assert.equal(feltOf(app), null);
 });
+
+test('workouts saved before one had its kind are named by one read of the workouts alone, asked once', async () => {
+  const phone = healthPhone();
+  phone.named = [];
+  phone.kinds = since => phone.named.push(since);
+  const app = healthApp(phone), { days } = madeHealth(app), [old, older] = [120, 200].map(n => app.run(`addDays(today(),-${n})`));
+  const done = (day, more) => ({ day, name: 'Workout', min: 33, kcal: 300, ...more });
+  app.run(`S.workouts=${JSON.stringify({ [older]: [{ name: 'Running', min: 20 }], [old]: [
+    { name: 'Workout', min: 33, kcal: 300 }, { name: 'Workout', min: 33, kcal: 300 }, { name: 'Workout', min: 12 }] })}`);
+  await readHealthNow(app, days, []);
+  assert.deepEqual(phone.named, [old], 'from the oldest that lacks a kind: a run is named by its name');
+  const before = app.json('({health:S.health,weights:S.weights,body:S.body})');
+  const answered = workouts => app.context.window.fuelHealthKinds(JSON.stringify({ ok: true, days: [], workouts }));
+  // two alike in one day are told apart by their order, and the third is of no known kind
+  answered([done(old, { kind: 'Jump rope' }), done(old, { kind: 'Table tennis' }), done(old, { min: 12, kcal: undefined })]);
+  assert.deepEqual(app.json(`S.workouts['${old}'].map(w=>kindOf(w))`), ['Jump rope', 'Table tennis', 'Workout']);
+  assert.equal(app.json('S.healthRead.kinds'), 1);
+  assert.deepEqual(app.json('({health:S.health,weights:S.weights,body:S.body})'), before, 'no number changes');
+  await readHealthNow(app, days, []);
+  assert.deepEqual(phone.named, [old], 'not asked again');
+  await app.tap('tab', { t: 'progress' });
+  await app.tap('pgOpen', { p: 'food' });
+  assert.match(app.screen(), /Jump rope<small>\w{3} \d+ · 33 min/);
+  assert.match(app.screen(), /Run<small>\w{3} \d+ · 20 min/);
+});
+
+test('a new workout keeps its kind, and a read that found nothing asks again for the old ones', async () => {
+  const phone = healthPhone();
+  phone.named = [];
+  phone.kinds = since => phone.named.push(since);
+  const app = healthApp(phone), { days, y } = madeHealth(app), old = app.run('addDays(today(),-120)');
+  app.run(`S.workouts={'${old}':[{name:'Workout',min:33}]}`);
+  await readHealthNow(app, days, [{ day: y, name: 'Workout', kind: 'Jump rope', min: 33.2, kcal: 300 }]);
+  assert.deepEqual(app.json(`S.workouts['${y}']`), [{ name: 'Workout', kind: 'Jump rope', min: 33, kcal: 300 }]);
+  app.context.window.fuelHealthKinds(JSON.stringify({ ok: false, days: [], workouts: [] }));
+  await readHealthNow(app, days, []);
+  app.context.window.fuelHealthKinds(JSON.stringify({ ok: true, days: [], workouts: [] }));
+  await readHealthNow(app, days, []);
+  assert.deepEqual(phone.named, [old, old, old]);
+  assert.equal(app.run('S.healthRead.kinds'), undefined);
+});

@@ -36,6 +36,7 @@ Every screen follows them. The biology look comes from `docs/look-culture.md`, `
 | coral | #FF6B5E | over or failed |
 | aqua | #3DDBCB | eaten: food counted against a target; a molecule's carbs |
 | pink | #FF9BDD | body: weight, Apple Health, burn |
+| lilac | #B5A1FF | the ground of a strength workout's drawing |
 | violet tint | #E4DAFF | the track of a meter inside the hero block |
 | coral tint | #FFE3DF | the ground of an over or failed notice |
 | aqua tint | #D8F8F4 | the ground of an eaten figure |
@@ -75,8 +76,8 @@ Text is ink. White only on violet, violet deep and ink. These are the only pairs
 
 | Text | May sit on |
 | --- | --- |
-| ink | page, card, lime, sun, coral, aqua, pink, violet tint, coral tint, aqua tint, sun tint, pink tint, locked, graph dot |
-| ink on colour | lime, sun, coral, aqua, pink, violet tint, coral tint, aqua tint, sun tint, pink tint, locked |
+| ink | page, card, lime, sun, coral, aqua, pink, lilac, violet tint, coral tint, aqua tint, sun tint, pink tint, locked, graph dot |
+| ink on colour | lime, sun, coral, aqua, pink, lilac, violet tint, coral tint, aqua tint, sun tint, pink tint, locked |
 | muted | page, card, violet tint, coral tint, aqua tint, sun tint, pink tint, locked, graph dot |
 | white | violet, violet deep, ink |
 
@@ -133,7 +134,7 @@ A line height given in px is multiplied by `--grow`. A chart places its words by
 :root{
   color-scheme:light;
   --page:#FBF7FF;--card:#FFFFFF;--white:#FFFFFF;--ink:#14102B;--ink-on:#2B2547;--muted:#4A4563;
-  --violet:#5B2EFF;--coral:#FF6B5E;--lime:#C6F432;--aqua:#3DDBCB;--sun:#FFC736;--pink:#FF9BDD;
+  --violet:#5B2EFF;--coral:#FF6B5E;--lime:#C6F432;--aqua:#3DDBCB;--sun:#FFC736;--pink:#FF9BDD;--lilac:#B5A1FF;
   --violet-tint:#E4DAFF;--violet-deep:#4520D6;--coral-tint:#FFE3DF;--aqua-tint:#D8F8F4;--sun-tint:#FFF3CF;--pink-tint:#FFE4F5;--locked:#F1ECFF;--graph-dot:#E1D6F8;
   --line:2px solid var(--ink);--dash:2px dashed var(--ink);
   --r-card:20px;--r-field:14px;--r-pill:999px;
@@ -192,6 +193,19 @@ Train and focus mode show the same sets (`docs/today-health.md`). Focus mode dif
 ### Workout done
 
 A finished workout in focus mode: "5 of 5 sets done." and the muscle fibres, then a lime cell. The cell has a 10px ink wall with white beads on it, uneven corners and a shadow 6 right and 7 down. In it: "Workout done", the sets and minutes, and a tick in a round white button shape.
+
+### Workout drawings
+
+Every kind of workout has its own drawing: Tor doing it, with a prop from biology (`docs/design/dec30-workout-icons`, set B, picked by Sergio on Dec 30, 2026). A rope of DNA for Jump rope, plates that are mitochondria for Weights, a flagellum for Swim, a virus to punch for Boxing. A kind with no drawing of its own has Tor flexing over a pulse.
+
+- It sits in the 44 by 44 square at the start of a workout's row in My day, and at the top of the workout's page.
+- Tor is the look's lime, flat, with ink arms and legs and round fists and feet. His face is two eyes and a smile.
+- Every drawing has its own shape, so no kind is told apart by colour alone. No letters, no Apple symbols, no emoji.
+- The square's ground sorts the kinds into four families, and says nothing else: sun for fast cardio, lilac for strength, aqua for water and outdoors, pink for sport, yoga and the rest. Here sun does not say "look again", aqua does not say "eaten" and pink does not say "body".
+- A workout planned and not done yet has a white square.
+- On the watch the drawing is bolder and has fewer parts, and is the same drawing.
+
+`KIND_ICONS` in `page/today.js` is the one place that says which drawing a kind has.
 
 ### Petri dish
 
