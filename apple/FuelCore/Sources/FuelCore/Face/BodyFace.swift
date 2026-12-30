@@ -97,6 +97,9 @@ public struct BodyFace: Equatable, Sendable {
     /// Today's readings that are far above usual, such as "Wrist temp up". Nil when none is.
     public let warning: String?
     public let block: Block
+    /// Load's colour, a choice in Settings on the iPhone (`docs/three-cells.md`). The Body screen and the round Load
+    /// face part read it here and nowhere else. Until the iPhone sends it in the pack, it is what a new install has.
+    public var loadColour = LoadColour.first
     /// Today has a Ready, so `block` is the band's.
     private let saysBand: Bool
 

@@ -181,6 +181,8 @@ private struct WideReady: View {
 }
 
 private struct LoadView: View {
+    /// The line round the Load cell where it has one, as on the Body screen.
+    private static let line = 1.7
     @Environment(\.widgetFamily) private var family
     @Environment(\.widgetRenderingMode) private var mode
     @Environment(\.colorScheme) private var scheme
@@ -195,8 +197,13 @@ private struct LoadView: View {
                 // The system draws the arc and places it.
                 .widgetLabel { ProgressView(value: face.load.part).tint(paint.fill) }
         } else {
-            let ground: DrawingGround = mode != .fullColor ? .tint : scheme == .light ? .light : .black
-            LoadPart(drawing: LoadDrawing(face), ground: ground)
+            let ground: CellGround = mode != .fullColor ? .tint : scheme == .light ? .light : .black
+            let cell = LoadCell(face)
+            // A line round the cell is half outside its body: on a light face, and for an old score and none on a
+            // black one too. The cell is drawn a line's width smaller on each side then, so that the circle of the
+            // part stays clear of the line.
+            LoadCellPart(cell: cell, choice: face.loadColour, ground: ground, line: Self.line)
+                .padding(cell.paint(face.loadColour, on: ground).line == nil ? 0 : Self.line)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(face.loadWords)
         }

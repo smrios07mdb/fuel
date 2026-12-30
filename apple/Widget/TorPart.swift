@@ -2,19 +2,21 @@ import FuelCore
 import SwiftUI
 import WidgetKit
 
-/// Tor as the ATP score: in the band colour, with its eyes and the number, and no word. The live ATP has four ranges and
+/// Tor as the ATP score: in the colour of his band, with its eyes and the number, and no word. The live ATP has four ranges and
 /// three colours: its top one has a spark on each side of the eyes. `tor` in
 /// `docs/tor-everywhere/source/gen.py`. It is the ATP face parts and the Body screen on the watch, and the iPhone
 /// widgets show the same drawing. A face that tints its parts, the lock screen and a tinted Home Screen keep only how
 /// solid a colour is, so there the body takes the tint and the rest is white.
 struct TorPart: View {
-    /// What is behind Tor, which says where it has a line 2 wide.
+    /// What is behind Tor, which says where it has a line. He is lime on Go, orange on Ease off and red on Rest on all
+    /// of them (`docs/three-cells.md`).
     enum Ground: Equatable {
         /// A watch face and the watch's Black look: no line. An old score or none is a dim body with a dim line.
         case black
         /// A light card on a watch face: the line round today's Tor. An old score or none look as on black.
         case card
-        /// The watch's Light look: the line round every Tor, and an old score or none is white.
+        /// The watch's Light look, painted as Sleep and Load are beside him: an ink line round today's Tor, an old
+        /// score is the dim body, and no score is white with a dashed line.
         case light
         /// The card of an iPhone widget (`docs/three-cells.md`): the card's line round every Tor, orange on Ease off and
         /// red on Rest, and no score with a dashed line.
@@ -28,23 +30,36 @@ struct TorPart: View {
     /// His arms, where there is room for them. They follow his colour.
     var pose: Tor.Pose?
 
-    /// What he is painted in on the card of an iPhone widget. Nil on the watch and in one colour.
+    /// The width of the line round him, in points: 2 on the iPhone, and 1.7 on the watch's Body screen, where he is
+    /// 57 wide.
+    var line = 2.0
+
+    /// A band word this version does not know.
+    private static let unknown = CellColour(0xFF9BDD)
+
+    /// What he is painted in on the card of an iPhone widget and on the watch's Light look. Nil on a black ground, on
+    /// a watch face and in one colour.
     private var paint: CellPaint? {
-        guard full, case .widget(let card) = ground else { return nil }
+        guard full else { return nil }
+        let on: CellGround
+        switch ground {
+        case .widget(let card): on = .card(card)
+        case .light: on = .light
+        case .black, .card: return nil
+        }
         return switch tor.state {
-        // Pink is a band word this version does not know.
-        case .today(let band): CellPaint(band.map(CellLook.colour) ?? CellColour(0xFF9BDD), on: .card(card))
-        case .old: .old(on: .card(card))
-        case .noScore: .noScore(on: .card(card))
+        case .today(let band): CellPaint(band.map(CellLook.colour) ?? Self.unknown, on: on)
+        case .old: .old(on: on)
+        case .noScore: .noScore(on: on)
         }
     }
 
-    /// Drawn with its 2 wide line, in place of the drawing's own.
+    /// Drawn with a line of its own width, in place of the drawing's own.
     private var inked: Bool {
         guard full else { return false }
         return switch tor.state {
         case .today: ground != .black
-        case .old, .noScore: ground == .light || paint != nil
+        case .old, .noScore: paint != nil
         }
     }
 
@@ -74,7 +89,7 @@ struct TorPart: View {
     /// Today's band. Pink is a band word this version does not know.
     private var colour: Color {
         if let paint { return Color(paint.body) }
-        return if case .today(let band) = tor.state { band?.colour ?? .pink } else { .pink }
+        return if case .today(let band?) = tor.state { Color(CellLook.colour(band)) } else { Color(Self.unknown) }
     }
 
     /// The number and the eyes.
@@ -83,9 +98,8 @@ struct TorPart: View {
         if let paint { return Color(paint.ink) }
         return switch tor.state {
         case .today: .ink
-        // Dim cannot be read on white.
-        case .old: ground == .light ? Look.light.old : .dim
-        case .noScore: inked ? .ink : Look.black.muted
+        case .old: .dim
+        case .noScore: Look.black.muted
         }
     }
 
@@ -93,26 +107,24 @@ struct TorPart: View {
     private var small: Color {
         guard full else { return .white.opacity(0.8) }
         if let paint { return Color(paint.ink) }
-        return inked && ground != .card ? ink : .dim
+        return .dim
     }
 
-    /// Lines 2 wide at every size, which a Canvas would cut at its edge.
+    /// A line of one width at every size, which a Canvas would cut at its edge.
     private var inkedBody: some View {
         let (fill, line, dash): (Color, Color, [CGFloat]) =
             if let paint {
-                (Color(paint.body), paint.line.map(Color.init) ?? .clear, paint.dashed ? [4, 4] : [])
+                (Color(paint.body), paint.line.map(Color.init) ?? .clear, paint.dashed ? [2 * line, 2 * line] : [])
             } else {
-                switch tor.state {
-                case .today: (colour, .ink, [])
-                case .old: ground == .light ? (.white, .ink, []) : (Color(hex: 0x1B1638), .dim, [])
-                case .noScore: (.white, .ink, [4, 4])
-                }
+                // Today's Tor on a light card of a watch face.
+                (colour, .ink, [])
             }
+        let width = self.line
         return TorShape().fill(fill)
-            .overlay { TorShape().stroke(line, style: StrokeStyle(lineWidth: 2, dash: dash)) }
+            .overlay { TorShape().stroke(line, style: StrokeStyle(lineWidth: width, dash: dash)) }
             .background {
                 // The thin light edge of a cell near the Violet card, outside its line.
-                if let edge = paint?.edge { TorShape().stroke(Color(edge), lineWidth: 2 + 2 * CellLook.edgeWidth) }
+                if let edge = paint?.edge { TorShape().stroke(Color(edge), lineWidth: width + 2 * CellLook.edgeWidth) }
             }
     }
 

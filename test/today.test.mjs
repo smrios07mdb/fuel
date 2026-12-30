@@ -1765,6 +1765,38 @@ test('the iPhone widgets take every colour of the cells from the shared code, an
   for (const place of ['largeWidget', 'mediumWidget', 'smallWidget']) assert.ok(views.includes(`place: .${place}`), place);
 });
 
+// docs/three-cells.md, build task 4: the watch.
+test('the watch draws the three cells from the shared code, Load in its chosen colour, and Tor without arms', () => {
+  const page = read('apple/Watch/Body/BodyPage.swift'), parts = read('apple/Widget/BodyWidgets.swift'), tor = read('apple/Widget/TorPart.swift');
+  // The Body screen: the three cells at one size, with one line. VoiceOver's words are as they were.
+  assert.match(page, /score\("Sleep", face\.sleepWords\) \{\s+SleepCellPart\(cell: SleepCell\(face\), ground: ground, line: Self\.line\)/);
+  assert.match(page, /score\("Load", face\.loadWords\) \{\s+LoadCellPart\(cell: LoadCell\(face\), choice: face\.loadColour, ground: ground, line: Self\.line\)/);
+  assert.match(page, /score\(BodyScores\.name, face\.readyWords\) \{\s+TorPart\(\s+tor: Tor\(face\), full: true, ground: look == \.light \? \.light : \.black, line: Self\.line\)/);
+  const [, wide, line] = page.match(/private static let \(cell, line\) = \(([\d.]+), ([\d.]+)\)/);
+  // "the three stand 6 apart at 57 wide", with Tor's line of 1.7 on the watch.
+  assert.match(read('docs/three-cells.md'), new RegExp(`the three stand 6 apart at ${Number(wide)} wide`));
+  assert.match(read('docs/three-cells/source/set.py'), new RegExp(`2 if px > 70 else ${line}\\b`));
+  // The round Load part: the same cell in Black, Light and one colour.
+  assert.match(parts, /let ground: CellGround = mode != \.fullColor \? \.tint : scheme == \.light \? \.light : \.black\n\s+let cell = LoadCell\(face\)\n/);
+  assert.match(parts, /LoadCellPart\(cell: cell, choice: face\.loadColour, ground: ground, line: Self\.line\)/);
+  // It gets room for its line wherever its paint has one: on a light face, and for an old score and none on a black one.
+  assert.match(parts, /\.padding\(cell\.paint\(face\.loadColour, on: ground\)\.line == nil \? 0 : Self\.line\)/);
+  assert.doesNotMatch(parts, /\.padding\(ground == \.light/);
+  assert.match(parts, /accessibilityLabel\(face\.loadWords\)/);
+  // No watch view fixes Load's colour: each reads it from the face, which has the first one until the iPhone sends it.
+  assert.doesNotMatch(page + parts + tor, /\.(grape|jade|spring|sunny|turquoise)\b/);
+  assert.match(read('apple/FuelCore/Sources/FuelCore/Face/BodyFace.swift'), /public var loadColour = LoadColour\.first/);
+  // Tor has no arms on the watch, and takes orange and red from the cells' colours, not the look's sun and coral.
+  assert.doesNotMatch(page + parts, /pose:/);
+  assert.match(tor, /Color\(CellLook\.colour\(band\)\)/);
+  assert.doesNotMatch(tor, /band\?\.colour|\.sun\b|\.coral\b/);
+  // The mitochondrion and the heart are gone from the apps.
+  const core = 'apple/FuelCore/Sources/FuelCore/Face/';
+  const swift = [page, parts, tor, read(core + 'Mito.swift'), read(core + 'LoadFace.swift'), read('apple/project.yml')].join('\n');
+  assert.doesNotMatch(swift, /MitoPart|LoadPart\b|LoadDrawing|DrawingGround|struct Mito\b/);
+  assert.deepEqual(readdirSync(new URL('../apple/Widget', import.meta.url)).filter(f => /^(Load|Mito)Part/.test(f)), []);
+});
+
 // docs/widget-cells.md: the app works out the aim from Tor's colour. wide.py drew the pictures from these days.
 test('the wide widget is drawn with no Load aim on a day without ATP of today', () => {
   const days = read('docs/widget-cells/source/wide.py').match(/^DAYS = \{[\s\S]*?\}$/m)[0];

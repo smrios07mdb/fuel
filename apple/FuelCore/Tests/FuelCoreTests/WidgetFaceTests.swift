@@ -248,11 +248,11 @@ private func temporary() -> URL { .temporaryDirectory.appending(path: "widget-\(
         #expect(WidgetFace(nil, at: noon, timeZone: zone).loadCircleWords == "Open mTOR")
     }
 
-    /// Tor reads the Load as the heart does.
+    /// Tor reads the Load as the Load cell does.
     @Test func aLoadThatShowsAsTheTopOfTheAimIsOnAim() {
         let shown = face(body(load: 14.54))
         #expect(shown.load.text == "14.5" && shown.mood == .proud)
-        #expect(LoadDrawing(shown).over == nil)
+        #expect(LoadCell(shown).state == .today(.inside))
     }
 
     @Test func turningShowBodyOnAsksForTheScoresAtOnce() throws {
