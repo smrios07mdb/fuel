@@ -157,4 +157,30 @@ private func expectOneLoad(_ folder: URL, _ note: String) throws {
         #expect(screen.warnings?.first { $0.id == id }?.diff == tile)
         #expect(page.now?.diff == tile)
     }
+
+    @Test func theIPhoneAndTheWatchWarnOfTheSameReadingsAndOfNoneFarBelow() throws {
+        // The usual is 34.4 and 14.0. One night is far above both, one far below both, and one each way.
+        let nights: [(wrist: Double, breathing: Double, says: String?)] = [
+            (35.4, 16, "Wrist temp up, Breathing up"), (33.4, 12, nil), (35.4, 12, "Wrist temp up"),
+            (33.4, 16, "Breathing up"),
+        ]
+        for night in nights {
+            let folder = try folder { n, day in
+                if n == 0 { (day.wrist, day.breathing) = (night.wrist, night.breathing) }
+            }
+            defer { try? FileManager.default.removeItem(at: folder) }
+            let now = date(0, 13)
+            let screen = try BodyScreen.reply(folder: folder, day: key(0), now: now, calendar: calendar)
+            let pack = try PackBody.make(folder: folder, now: now, calendar: calendar)
+            #expect(pack.warnings == screen.warnings, "\(night)")
+            #expect(BodyFace(pack, at: now, timeZone: calendar.timeZone).warning == night.says)
+            #expect(screen.warnings?.map(\.short).joined(separator: ", ") == night.says)
+            // A reading far below usual is still shown as below usual, on its tile and on its own page.
+            for id in ["wrist", "breathing"] {
+                let tile = try #require(screen.numbers.first { $0.id == id }?.diff)
+                let page = try BodyReading.reply(folder: folder, id: id, day: key(0), now: now, calendar: calendar)
+                #expect(page.now?.diff == tile && (tile > 0) == (screen.warnings?.contains { $0.id == id } ?? false))
+            }
+        }
+    }
 }

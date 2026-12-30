@@ -30,7 +30,7 @@ This is what was on main on Dec 25, 2026, read from the page's own code. Since D
 | 11 | Edit | Opens the sheet that chooses and orders the tiles | Stays |
 | 12 | This week | Opens the week, month and 6 months | Stays |
 | 13 | How ATP is worked out | Opens ATP, the same page as 4 | Stays |
-| | The notice for a wrist temperature or breathing rate far from usual | Nothing | New: that reading's page |
+| | The notice for a wrist temperature or breathing rate far above usual | Nothing | New: that reading's page |
 | | The tabs and the plus | Change the screen, open the add sheet | Stay |
 
 Seven things open something today and six do not. After this design every one of them leads somewhere.
@@ -92,11 +92,11 @@ What each reading says:
 | --- | --- | --- | --- | --- |
 | Heart rate variability | above | The small changes in time between heartbeats, read while you sleep | yesterday's Load, last meal time, hours asleep | fits a hard session, or go easier |
 | Resting heart rate | below | Your lowest steady heart rate while asleep | the same three | 5 bpm or more above usual is a sign to go easier |
-| Breathing rate | near | Breaths a minute while asleep | hard days before it | a jump of 1 or more: take that day easy |
+| Breathing rate | near | Breaths a minute while asleep | hard days before it | more than 1 above your usual: take that day easy |
 | Sleep on time | above | How close bedtime and wake time were to your usual, as the mean of the last 7 nights | the nights furthest off, and last night | tonight's bedtime |
 | Steps | above | Steps today, from watch and iPhone | steps by the hour against usual, with the hours of a walk | a short walk. It says steps are in none of the three scores |
 | Burn from your watch | neither | What the body used, at rest and moving | burn by the hour against usual, and the kcal of another app's workout | nothing. It says Foods uses your daily burn |
-| Wrist temperature | near | The temperature of your wrist while you slept | nothing. The card drops out | a change over 0.5 °C: take that day easy |
+| Wrist temperature | near | The temperature of your wrist while you slept | nothing. The card drops out | more than 0.5 °C above your usual: take that day easy |
 | VO2 max | above | Apple's estimate of how much oxygen your body can use in hard exercise | nothing. The card drops out | where Apple's estimate comes from |
 | Weight | neither | Your weigh-in on this day | nothing. The card drops out | weigh at the same time each morning |
 
@@ -106,7 +106,7 @@ No page gives a diagnosis.
 
 ![The three pages without all five cards](today-pages/11-three-more.png)
 
-- **Wrist temperature** has no "What moved it". Its band is not a normal range: it is within 0.5 °C of your usual, where Today never shows a notice. Outside it, a notice also needs the night to be more than 2.5 spreads from your usual: far more than your nights usually differ.
+- **Wrist temperature** has no "What moved it". Its band is not a normal range: it is within 0.5 °C of your usual, where Today never shows a notice. Above it, a notice also needs the night to be more than 2.5 spreads above your usual: far more than your nights usually differ. A night below your usual never shows a notice.
 - **VO2 max** is not taken every day. It has no normal range, no week and no "What moved it". The number says its day, and the chart shows Month and 6 months.
 - **Weight** has no range, no chart and no "What moved it". One row leads to the chart Progress already draws. With no weigh-in that day, the page shows two dashes and says to log one.
 
@@ -119,6 +119,8 @@ The reading page. "What moved it" came with task 9 and the line through the day 
 ![Sleep on time, steps and burn](today-pages/built/readings-day.png)
 
 ![Wrist temperature, VO2 max and weight](today-pages/built/readings-three.png)
+
+Two sentences have changed since these pictures (Dec 29, 2026). "What you can do" for breathing rate and wrist temperature no longer says a rise "can come before you feel ill". It says more than 1 breath a minute, or more than 0.5 °C, above your usual "can show as an illness starts". Breathing rate's last card now says ATP counts a change either way, and only a rise shows a notice. Pictures 04 and 11 above have the new words.
 
 ![No reading, and no usual yet](today-pages/built/readings-empty.png)
 

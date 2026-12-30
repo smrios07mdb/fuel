@@ -65,7 +65,7 @@ public enum BodyScores {
         public var usuals: [String: Double]?
         /// Which way heart rate variability has gone over the last week. Nil with too few nights to say.
         public var trend: Trend?
-        /// Readings far from usual. They are not in Ready.
+        /// Readings far above usual. They are not in Ready.
         public var warnings: [Warning]?
 
         package init(k: String) { self.k = k }
@@ -109,17 +109,18 @@ public enum BodyScores {
 
     public enum Trend: String, Codable, Equatable, Sendable { case up, level, down }
 
-    /// A reading of the night that is far from usual. It names the reading and says nothing about why.
+    /// A reading of the night that is far above usual. It names the reading and says nothing about why.
     public struct Warning: Codable, Equatable, Sendable {
         /// "wrist" or "breathing".
         public var id: String
-        /// The night's value less the usual, degrees C or breaths a minute, to one decimal.
+        /// The night's value less the usual, degrees C or breaths a minute, to one decimal. Above zero: one at or below
+        /// it is from a version that also warned of a reading far below usual, and is not shown.
         public var diff: Double
 
         public init(id: String, diff: Double) { (self.id, self.diff) = (id, diff) }
 
         /// The short words of the watch.
-        public var short: String { "\(id == "wrist" ? "Wrist temp" : "Breathing") \(diff > 0 ? "up" : "down")" }
+        public var short: String { "\(id == "wrist" ? "Wrist temp" : "Breathing") up" }
     }
 
     /// The means of the 30 days before a day.
@@ -650,6 +651,8 @@ public enum BodyScores {
         return last - usual.mean > step ? .up : usual.mean - last > step ? .down : .level
     }
 
+    /// A night's wrist temperature or breathing rate that is far above the mean of the 30 days before: `Warning` in
+    /// `ScoreSettings`. One night, each reading on its own, whatever the day before was.
     private static func warnings(_ i: Int, _ rows: [Row], _ all: ScoreSettings) -> [Warning]? {
         let settings = all.warning
         let past = rows[max(0, i - all.usual.days)..<i]
@@ -661,7 +664,8 @@ public enum BodyScores {
             else { return nil }
             // The very difference of the tile: both numbers as they are shown, then one from the other.
             guard let diff = BodyScreen.number(name, value, usual.mean, all).diff else { return nil }
-            return abs(diff) > least && abs(diff) > settings.spreads * usual.spread ? Warning(id: name, diff: diff) : nil
+            // Upward only: a night far below usual is no warning.
+            return diff > least && diff > settings.spreads * usual.spread ? Warning(id: name, diff: diff) : nil
         }
         return found.isEmpty ? nil : found
     }

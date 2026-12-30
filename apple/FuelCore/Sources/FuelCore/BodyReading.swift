@@ -50,8 +50,8 @@ public enum BodyReading {
         public var id, k: String
         /// The tile itself: its number, usual and chip.
         public var now: BodyScreen.Number?
-        /// The normal range, the middle half of the last 30 days. For wrist temperature, where Today never shows a
-        /// notice. VO2 max and weight have none.
+        /// The normal range, the middle half of the last 30 days. For wrist temperature, half a degree either side of
+        /// the usual, where Today never shows a notice. Below it there is none either. VO2 max and weight have none.
         public var low, high: Double?
         /// Steps and burn only: the usual of a full day, which `low`, `high` and the chart are about. The tile's is by
         /// the same time of day.

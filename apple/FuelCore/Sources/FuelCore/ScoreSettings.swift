@@ -253,7 +253,8 @@ public struct ScoreSettings: Codable, Equatable, Sendable {
     }
 
     /// When a night's wrist temperature or breathing rate is worth a warning of its own, against the mean of the 30 days
-    /// before. It has to be both far in spreads and far enough in itself, either way.
+    /// before. It has to be above that mean, both far in spreads and far enough in itself. A night below it never
+    /// warns.
     public struct Warning: Codable, Equatable, Sendable {
         public var spreads: Double
         /// Degrees C, and breaths a minute.

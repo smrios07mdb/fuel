@@ -94,7 +94,7 @@ public struct BodyFace: Equatable, Sendable {
     public let aim: Aim?
     /// "This morning 72", on the Body screen while `ready` is a live number. Nil with none.
     public let morningSays: String?
-    /// Today's readings that are far from usual, such as "Wrist temp up". Nil when none is.
+    /// Today's readings that are far above usual, such as "Wrist temp up". Nil when none is.
     public let warning: String?
     public let block: Block
     /// Today has a Ready, so `block` is the band's.
@@ -148,7 +148,8 @@ public struct BodyFace: Equatable, Sendable {
             }
         saysBand = now != nil && body?.off != true
         trend = body?.off == true ? nil : now?.trend.map { "7-day HRV \($0)" }
-        let far = body.flatMap { $0.off == true || $0.day < today ? nil : $0.warnings } ?? []
+        // A pack kept from a version that also warned of a reading far below usual may hold one: it is not shown.
+        let far = (body.flatMap { $0.off == true || $0.day < today ? nil : $0.warnings } ?? []).filter { $0.diff > 0 }
         warning = far.isEmpty ? nil : far.map(\.short).joined(separator: ", ")
         block =
             if body?.off == true {

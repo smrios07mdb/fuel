@@ -852,7 +852,7 @@ function scoresHTML(){
     <p class="note">Usual is the mean of the 30 days before today. A dash means there was no reading.</p>
     <p class="note">Sleep is hours asleep out of hours needed, how close bed and wake times are to usual, and time asleep out of time in bed.</p>
     <p class="note">${SCORE} sets last night against about your last 21 nights, and recent ones count more. Heart rate variability counts most, then resting heart rate, Sleep and breathing.</p>
-    <p class="note">A night with too few heart rate variability readings has no ${SCORE}. An unusual wrist temperature or breathing rate shows as a warning, and does not change ${SCORE}.</p>
+    <p class="note">A night with too few heart rate variability readings has no ${SCORE}. A wrist temperature or breathing rate far above your usual shows as a warning, and does not change ${SCORE}.</p>
     <p class="note">Variability readings by day are the ones since you woke. They count only in the ${SCORE} your watch works out through the day, and it needs 3 in 6 hours.</p>
     <p class="note">Resting heart rate is the lowest steady one in your sleep. Without one, Apple’s value for the day stands in and says so.</p>
     <p class="note">The Load to aim for comes from your usual Load and how much your days differ.</p>
