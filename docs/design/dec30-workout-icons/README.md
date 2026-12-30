@@ -1,8 +1,28 @@
 # A drawing for each kind of workout
 
-Drawings, Dec 30, 2026. Nothing here is built. All numbers are made up.
+Drawings, Dec 30, 2026. Set B of round two is built. All numbers are made up.
 
 Sergio asked on Dec 30, 2026, on the workout rows of My day: "Can we create icons for all the ones I normally do? Or keep the same icon?" The answer is one drawing for each kind.
+
+## What is built
+
+**Sergio picked B on Dec 30, 2026**, after seeing both sets: Tor with the biology props, on all 17. He was told that some small props blur on the watch, and said they may be bolder and simpler there, as the same drawing.
+
+![The 17 as the page draws them](06-built-on-the-page.png)
+
+The page drew this picture. The last two squares are the white one of a workout not done yet, and the general drawing that a kind with no drawing of its own gets.
+
+- **iPhone, iPad and computer:** the 44 point square at the start of each workout's row in My day, at the top of the workout's page, and on a workout's row in "What moved it". The website has no Today, so it shows none.
+- **Which drawing:** `KIND_ICONS` in `page/today.js` is the one place that says it. Every kind the app can name has one of the 17. A racket sport has the racket, a martial art the glove, Pilates and stretching the yoga pose. All others have Tor flexing.
+- **A workout done in mTOR** has Tor lifting on lilac. Its lime square is gone: Tor is lime. Its row still has the program day's name and its sets.
+- **A workout planned and not done yet** has Tor lifting on white, with its "Not done yet" chip.
+- **Apple Watch:** the watch shows a workout in one place, when a lifting session done on it ends. So it has the one drawing, Tor lifting, beside the workout's name on "End workout?" and on "Done".
+
+![Tor lifting on the watch](07-built-on-the-watch.png)
+
+On the watch the drawing fills a 24 point square, the height of the name's line, so both screens keep their height. Tor is as large there as in the 32 point square of the sheets, which had a margin round him. The lines are a little bolder and each mitochondrion has one fold. The picture shows it at 24, at 32 and large.
+
+`docs/look.md`, "Workout drawings", has the rule.
 
 ## Round two: Tor does each workout
 
@@ -100,12 +120,6 @@ The four grounds are colours the look has already. Here they sort the kinds into
 ![My day with three workouts](02-my-day.png)
 
 The page's own code drew this card, with the new drawings put in. The times and Loads are made up.
-
-## What each screen shows
-
-- iPhone: the 44 point square at the start of each workout row in My day, and at the top of the workout's own page.
-- iPad and computer: the same square and row. The website has no Today, so it shows none.
-- Apple Watch: the same drawing in a 32 point square, where a workout shows.
 
 ## Source
 
