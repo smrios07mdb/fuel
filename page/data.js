@@ -18,6 +18,7 @@ const parseD=k=>{const[a,b,c]=k.split('-').map(Number);return new Date(a,b-1,c)}
 const addDays=(k,n)=>{const d=parseD(k);d.setDate(d.getDate()+n);return ymd(d)};
 const dayDiff=(a,b)=>Math.round((parseD(b)-parseD(a))/864e5);
 const today=()=>ymd(new Date());
+const clockOffset=at=>0-new Date(at).getTimezoneOffset(); // minutes the clock is ahead of UTC then: -300 five hours behind (and never -0)
 const realDate=k=>ymd(parseD(k))===k; // false for a date there is not, such as Feb 30
 /* one rule for every typed or pasted number: a comma before exactly three digits separates thousands (1,250),
    unless the number starts with 0 (0,125). Any other single comma is a decimal comma (80,5). */
@@ -956,11 +957,12 @@ function undoable(msg,change){const back=keep();change();save();render();done(ms
    added here. The pack the watch works from is made here too, so the training rules exist once. window.fuelWatch is set
    by apple/Phone/bridge.js. A browser has none */
 const ENTRY_FORMAT='fuel-entry', PACK_FORMAT='fuel-pack', SYNC_VERSION=1;
-const ENTRY_VERSIONS={look:2,warmup:2}; // kinds with a newer version than 1, so that an older app keeps them until it is updated
+const ENTRY_VERSIONS={look:2,warmup:2,felt:2}; // kinds with a newer version than 1, so that an older app keeps them until it is updated
 const SYNC_KEEP=60*DAY_MS; // an added id is kept this long: the watch stops sending at the first pack that has it
 const isDay=x=>isStr(x)&&/^\d{4}-\d{2}-\d{2}$/.test(x);
 const okSlotKey=k=>isObj(k)&&isKey(k.block)&&[k.cycle,k.day,k.slot].every(isIndex);
 const okSetKey=k=>okSlotKey(k)&&isIndex(k.set)&&isKey(k.exercise);
+const okDayKey=k=>isObj(k)&&isKey(k.block)&&[k.cycle,k.day].every(isIndex);
 const okAmount=x=>x==null||isAmount(x);
 const ENTRY_KINDS={
   meal:e=>SLOTS.includes(e.slot)&&opt(e.group,isStr)&&some(e.items,i=>isObj(i)&&isId(i.foodId)&&isStr(i.name)&&isNum(i.g)&&okMacros(i)&&opt(i.amt,isStr)),
@@ -969,8 +971,9 @@ const ENTRY_KINDS={
   unset:e=>okSetKey(e.key),
   skip:e=>okSlotKey(e.key),
   undo:e=>isId(e.of),
-  workout:e=>isObj(e.key)&&isKey(e.key.block)&&[e.key.cycle,e.key.day].every(isIndex)&&isNum(e.start)&&isNum(e.end)&&opt(e.health,isBool),
+  workout:e=>okDayKey(e.key)&&isNum(e.start)&&isNum(e.end)&&opt(e.health,isBool)&&opt(e.offset,isNum),
   warmup:e=>okSlotKey(e.key)&&isKey(e.key.exercise)&&isIndex(e.key.warmup)&&e.key.warmup<99&&isBool(e.done)&&okAmount(e.weight)&&okAmount(e.reps),
+  felt:e=>okDayKey(e.key)&&FELT.some(f=>e[f]!=null)&&(e.effort==null||isEffort(e.effort))&&(e.caffeine==null||isBool(e.caffeine)),
   look:()=>true, // an older watch's pick of the Load look. Nothing in it is read
 };
 /* an inbox text as an entry. why, when it cannot be added by this version: 'newer' or 'bad' */
@@ -1058,6 +1061,10 @@ const ADD={
     const b=blocks()[k.block],w=trWarmSet(b,k.cycle,k.day,k.slot,k.exercise,k.warmup);
     for(const f of Object.keys(WARM_AT))if(e[f]!=null&&!(at<=w[WARM_AT[f]]))warmPut(w,f,e[f],at,id);
   },
+  felt({id,at,key:k,...e}){ // the later of the two sides wins, for effort and for caffeine
+    const b=blocks()[k.block];
+    for(const f of FELT)if(e[f]!=null&&!(at<=(feltFind(b,k.cycle,k.day)||{})[f+'At']))feltPut(b,k.cycle,k.day,f,e[f],at,id);
+  },
   look(){}, // the Load look is gone: nothing changes, and the id is recorded, so that it is confirmed and never waits
   skip(e){
     const b=blocks()[e.key.block],k=trKey(e.key.cycle,e.key.day,e.key.slot);
@@ -1075,6 +1082,7 @@ const ADD={
     else if(e.start<=t.end+SAME_WORKOUT&&e.end>=t.start-SAME_WORKOUT){t.start=Math.min(t.start,e.start);t.end=Math.max(t.end,e.end)}
     else return; // another time the same program day was done: its own times stay
     b.times[k].from=e.id;
+    if(e.offset!=null)b.times[k].offset=e.offset; // where he trained: it replaces the one noted here at the first set
     if(e.health)b.times[k].health=true; // the watch wrote it to Health, so the phone does not
   },
 };
@@ -1104,7 +1112,7 @@ function takeBack(of,at){ // an Undo on the watch of an entry already added. Wha
    together is one piece, such as a day's weight with who set it. After older data came back, S.late notes what the
    entries from before then changed, so that the button on Backup can take that out */
 const LATE_WEIGHT=['weights','weightBy','weightTyped','weighed'], LATE_LISTS=['sets','unfit','warmSets'];
-const LATE_MAPS={times:['times'],saved:['saved'],skip:['skips','skipFrom'],swap:['swaps','swapFrom']};
+const LATE_MAPS={times:['times'],felt:['felt'],saved:['saved'],skip:['skips','skipFrom'],swap:['swaps','swapFrom']};
 const lateKey=x=>[x.cycle,x.day,x.slot,x.set,x.exercise].join('|');
 function latePieces(){
   const all=new Map(),add=(v,...where)=>{const k=JSON.stringify(where);if(!all.has(k))all.set(k,JSON.stringify(v))};
@@ -1141,7 +1149,8 @@ function putPiece([part,id,n,k],v){
    put back for one Health lacks take in the later ticks of the sitting, which did not move them while the finish stood */
 function keepTimes(id,k,t){
   const b=blocks()[id],at=b.sets.filter(x=>x.done&&x.at&&trKey(x.cycle,x.day)===k).map(x=>x.at).sort((p,q)=>p-q),wrote=!!(t&&t.health);
-  if(!b.times[k]&&at.length)b.times[k]=wrote?{start:t.start,end:t.end}:{start:at[0],end:at[at.length-1]};
+  const zone=t&&t.offset!==undefined?{offset:t.offset}:{};
+  if(!b.times[k]&&at.length)b.times[k]={...(wrote?{start:t.start,end:t.end}:{start:at[0],end:at[at.length-1]}),...zone};
   const now=b.times[k];
   if(now&&wrote)now.health=true;
   if(!now||now.health)return;
@@ -1170,7 +1179,7 @@ function keepInHealth(list){
   S.inHealth=[...has.values()];
   for(const t of allTimes(S))if(S.inHealth.some(w=>w.start<=t.end&&w.end>=t.start))t.health=true;
 }
-const BLOCK_KINDS=['set','unset','skip','workout','warmup']; // the kinds that name a training block
+const BLOCK_KINDS=['set','unset','skip','workout','warmup','felt']; // the kinds that name a training block
 /* every waiting entry, oldest tap first. done: the ids now in the data, added here, added before, or taken back on the
    watch. held: the others, which stay in the inbox, each with why. Nothing is saved here */
 function addEntries(texts){
@@ -1269,9 +1278,12 @@ function packSlot(b,v,q){ // the exercise in a slot, with its swaps, and the wat
   const swaps=packSwaps(b,v,q),k=trKey(v.c,v.d,q.s),from=(b.swapFrom||{})[k],by=(b.skipFrom||{})[k];
   return {...packExercise(b,v,q),...(q.id!==q.slot.exercise?{swapped:true}:{}),...(from&&from.to===q.id?{before:from.was}:{}),...(q.skip&&by?{skipFrom:by}:{}),...(swaps.length?{swaps}:{})};
 }
+const trainedOn=(b,c,d,date)=>setsOn(b,c,d).some(y=>y.done&&y.date===date&&y.cycle===c&&y.day===d);
 function packDay(b,v){
   const plan=trDay(b,v.c,v.d),k=trKey(v.c,v.d),w=b.program.warmup||{},ticks=b.generalTicks[k]||[];
+  const felt=trainedOn(b,v.c,v.d,today())?feltAnswers(feltFind(b,v.c,v.d)):{};
   return {cycle:v.c,day:v.d,...(trSaved(b,v.c,v.d)?{saved:true}:{}),name:plan.name,cycleName:b.program.cycles[v.c].name||'',minutes:plan.minutes??null,
+    ...(Object.keys(felt).length?{felt}:{}),
     general:(w.general||[]).map((g,i)=>({text:g.text,amount:g.amount||'',optional:!!g.optional,done:!!ticks[i]})),
     warmupRest:{between:(w.rest||{}).between??null,last:(w.rest||{}).last??null},
     exercises:trSlots(b,v.c,v.d).map(q=>packSlot(b,v,q))};
@@ -1281,7 +1293,7 @@ function packProgram(){ // every day left in this cycle and the next
   if(!b)return null;
   const next=trStart(b),k=today();
   // a day trained today goes too when finished, so that a set taken back on the watch can show it again
-  const trained=x=>setsOn(b,x.c,x.d).some(y=>y.done&&y.date===k&&y.cycle===x.c&&y.day===x.d);
+  const trained=x=>trainedOn(b,x.c,x.d,k);
   return {block:id,name:b.program.name,next:{cycle:next.c,day:next.d},
     days:trDays(b).filter(x=>(x.c===next.c||x.c===next.c+1)&&trOpen(b,x)||trained(x)).map(x=>packDay(b,{b:id,...x}))};
 }
@@ -1305,7 +1317,7 @@ function mostLogged(){ // sorts by how often each was logged in the last 30 days
 }
 const makePack=()=>withSortedSets(packNow);
 function packNow(){
-  const k=today(),most=mostLogged(),T=S.targets,aim=({kcal,c})=>({kcal,p:T.p,c,f:T.f}),mark=(S.log[k]||{}).train;
+  const k=today(),most=mostLogged(),caffeine=lastCaffeine(),T=S.targets,aim=({kcal,c})=>({kcal,p:T.p,c,f:T.f}),mark=(S.log[k]||{}).train;
   const meals=S.meals.map(m=>({name:m.name,items:mealItems(m).filter(i=>i.g>0).map(i=>packItem(mkEntry(food(i.foodId),i.g)))})).filter(m=>m.items.length);
   return {format:PACK_FORMAT,version:SYNC_VERSION,at:Date.now(),day:k,unit:wUnit(),
     targets:{rest:aim(aimFor(false)),train:aim(aimFor(true))},
@@ -1314,6 +1326,7 @@ function packNow(){
     saved:most(meals,m=>'meal '+m.name),recent:most(recentFoods(),e=>'food '+e.foodId).map(e=>({name:e.name,items:[packItem(e)]})),
     weight:packWeight(),
     program:packProgram(),
+    ...(caffeine===undefined?{}:{caffeineLast:caffeine}),
     added:Object.keys(S.synced||{}),dropBefore:S.dropBefore||0,
     // the watch sends again what it still holds and `added` lacks, but nothing dropped or erased on purpose. In every pack:
     // the data may be older than the watch's, such as after the iPhone was restored from its backup, which the page cannot see
@@ -1330,7 +1343,7 @@ function sendPack(){
 /* on Backup: entries this phone cannot add yet, and after older data was brought back, dropping the watch's */
 const HELD_WHY={block:'For a training program this phone does not have. Load that program file to add what waits.',
   newer:'Update mTOR on your iPhone to add what your newer watch app sent.',bad:'Could not be read. Kept as received.'};
-const ENTRY_WORDS={meal:'Meal',weight:'Weight',set:'Set',unset:'Set unchecked',skip:'Skipped exercise',undo:'Undo',workout:'Finished workout',look:'Load look',warmup:'Warm-up set'};
+const ENTRY_WORDS={meal:'Meal',weight:'Weight',set:'Set',unset:'Set unchecked',skip:'Skipped exercise',undo:'Undo',workout:'Finished workout',look:'Load look',warmup:'Warm-up set',felt:'After lifting'};
 function heldRow({e}){
   const set=e&&e.kind==='set',what=set?[isStr(e.name)?e.name:'',e.weight==null?'':r2(toDisp(e.weight))+' '+wUnit(),e.reps==null?'':plural(e.reps,'rep')]:[];
   return `<div class="row"><span class="nm">${esc(e&&hasKey(ENTRY_WORDS,e.kind)?ENTRY_WORDS[e.kind]:'Entry')}<small>${esc([e&&isDay(e.day)?shortDate(e.day):'No date',...what].filter(Boolean).join(' · '))}</small></span></div>`;
