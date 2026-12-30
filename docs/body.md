@@ -262,6 +262,7 @@ Sergio, Dec 30, 2026: the number stays until he sleeps. Before that it was gone 
 - **One day on every screen.** The watch app, the ATP and Load parts of its face, Today with the pages behind it, and the iPhone widgets all stay on the day he woke up on. Today says it: "Tue, Jan 15, until you sleep". Food, weight and training go by the date, so they start again at midnight. So does the heart rate variability part, which shows the time of its reading.
 - The iPhone works that day out as it stood at the end of its date, and goes on sending it. So its Load has no minutes after midnight: those are in the next day, as before. The live number counts them, from the watch's own heart rate, workouts and calories since he woke.
 - After midnight there is mostly no usual heart rate for the hour, so that reading stays as it was.
+- [The watch](body/live/past-midnight-watch.png) on made-up data at 23:30, at 00:30, once the new night is read, and with the new morning. The app ran at those times in a simulator, and the clock in its corner is the Mac's own. [Today at 00:20](body/live/past-midnight-today.png).
 
 | What happens | What the number does |
 | --- | --- |
