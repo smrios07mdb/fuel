@@ -43,10 +43,14 @@ How A behaves:
 | --- | --- |
 | End workout? | As now. "Save workout" saves the workout first, also to Apple Health, as now |
 | How hard? | Shows once, right after the save worked, also after "Save without". The workout is safe already, so nothing here can lose it |
-| Done | As now, with one more line when he answered: "Effort 7, hard. Caffeine: yes." With the "Not synced" chip there is no room, and the line is left out |
+| Done | Says the answer back: "Effort 7, hard. Caffeine: yes." |
 | Skip, a lowered wrist, the app closed | Nothing is stored. The question does not come back by itself: no buzz, no notification, no count on Settings |
-| Later that day | Today has one row for the workout saved today. A tap opens the same screen, with his answers filled in, "Back" in place of "Skip" |
+| Later that day | Today's list ends with one row for the workout saved today. A tap opens the same screen, with his answers filled in and "Back" in place of "Skip" |
 | The next day | The row is gone from the watch. The iPhone can still add or change it |
+
+**Done, with and without the chip.** Right after Save the iPhone does not have the workout yet, so Done usually shows the "Not synced" chip. Then the answer takes the place of "Saved on the watch" under the chip: the chip already says where the workout is. Once the iPhone has it, the answer is a second line under "Saved to Apple Health". After Skip, Done is as now.
+
+**The row on Today.** It is the last row of the list the crown scrolls, under the exercises. So the name, the "Not synced yet" chip with its count, the buttons and the page dots keep their place, and nothing gives way. It is one line, the day's name and "Effort 7" or "Add effort", in a tap 44 high. With a short list it shows at once. With the chip and a name on two lines, the list has room for one row, as now, and the row is a turn of the crown away. A day name too long for the row takes a second line.
 
 Black is built from the same layout with the Black colours of `docs/watch-look.md`. The first picture shows both.
 
@@ -56,12 +60,21 @@ A workout with no set done is not saved, so it is not asked about.
 
 ![The iPhone](03-iphone.png)
 
-- **Where:** a card under "Workout done", in focus mode and on Train, on the day of the workout.
+The card is on Train, on the day of the workout. Where it sits depends on how the workout ended:
+
+| The workout | Train | Focus mode |
+| --- | --- | --- |
+| Every set done or skipped | The card, at the top of the day | The card, under "Workout done" |
+| Saved on the watch with sets left | The card, at the top of the day, under "Saved on your watch." | No card: focus mode shows the next set to do. "Close" leads to Train |
+| On the iPhone with sets left, one set or more ticked that day | One row under the open exercise: "How hard was it?" It opens the card in a sheet | No row. "Close" leads to Train |
+| No set ticked that day | Nothing | Nothing |
+
+- **The row is there from the first tick**, so a workout stopped early on the iPhone can be answered. This matters for the test: the days he stops early are the ones most worth having. Once answered, the row says the answer.
 - **Effort:** ten buttons in two rows, 48 high. One tap answers. The card's title then says it: "7 of 10, hard."
 - **Caffeine:** a choice of No and Yes with its label above. The half he answered last time is dashed, and the line under it says "Last time: yes. A tap answers."
 - **Each tap is saved at once**, with a message and Undo. A tap on the chosen number or half takes the answer back.
-- **Nothing to skip.** The card blocks nothing. Left alone, it stores nothing. There is no reminder and nothing under "Things to check".
-- A workout done on the watch shows the watch's answers in the same card once they arrive.
+- **Nothing to skip.** The card and the row block nothing. Left alone, they store nothing. There is no reminder and nothing under "Things to check".
+- **A workout done on the watch** shows the watch's answers in the card on Train once they arrive, also with sets left, with "Answered on your watch."
 
 ## 4. The time
 
@@ -69,22 +82,25 @@ There is nothing to do for the time.
 
 - **The start counts.** It is the first tick on the iPhone, or Start on the watch. The app already saves it with the end.
 - **It is kept as the clock read where he trained.** The device that starts the workout also saves how far its clock is from UTC, in minutes. So a workout at 6 PM in another time zone stays 6 PM, wherever it is read later. Nothing is dated again, as now.
-- **A workout logged later** has the time of the typing, not of the lifting. One whose sets were all ticked within 10 minutes counts as logged later: its time of day is "not known", on its page and in the test. Effort and caffeine can still be answered. The 10 minutes are a guess.
+- **A workout logged later** has the time of the typing, not of the lifting. One whose sets were all ticked within 10 minutes counts as logged later. Its time of day is "not known" in the new card ("Started: not known") and in the test, and nowhere else. The top card of the workout's page keeps the times of the ticks, as now. Effort and caffeine can still be answered. The 10 minutes are a guess.
 - **A workout from before this** has no saved clock difference. Its time of day is read in the zone the phone is in then. That is right unless he trained while travelling.
 - **When he answered** is saved too. So the test can leave out an answer given days later.
 
 ## 5. A past workout
 
-The workout's page, opened from My day on Today, has a card "How it felt" under the Load: the effort in its title, then "Caffeine before" and "Started". "Change" opens the card of section 3 in a sheet. A workout with no answer says "Not answered yet." and offers "Add". This works for any day, not only today.
+![Where it shows afterwards](04-afterwards.png)
 
-![A past workout on wider screens](04-wide.png)
+- **The day on Train**, on every device. A day that has an answer shows a card "How it felt" at its top: the effort in its title, then "Caffeine before" and "Started". "Change" opens the card of section 3 in a sheet. This is the place that works for any past day: Train's day list opens it.
+- **The workout's page, on the iPhone only.** The page opened from My day on Today has the same card under the Load. A workout with no answer says "Not answered yet." and offers "Add".
 
-| Screen | What it shows |
+| Device | What it shows |
 | --- | --- |
-| iPhone | The card under "Workout done". The "How it felt" card second on the workout's page |
-| iPad mini, upright (744 × 1133) | The page's two columns. The card is second in the left one |
-| iPad mini, sideways (1133 × 744), and computers from 1280 × 800 to 2560 × 1440 | The page's two columns, as the computer in the picture. The card is second in the left one |
+| iPhone app | Sections 3 and 5: the card or row on Train, the card on the day afterwards, and the card on the workout's page |
+| Website, on an iPad mini upright (744 × 1133) or sideways (1133 × 744) | Train only: the card, the row and "How it felt" on the day, in Train's two columns. It has no Today and no Apple Health, so it has no workout page |
+| Website, on a computer from 1280 × 800 to 2560 × 1440 | The same as the iPad, as the picture shows at 1280 |
 | Apple Watch | Sections 1 and 2 |
+
+The iPhone app is built for the iPhone alone, so an iPad or a computer reaches mTOR only as the website. A browser test of the workout's page at those widths would prove nothing: no such screen exists there.
 
 ## What is stored
 
@@ -115,7 +131,8 @@ And in the workout's `times`: `offset`, the minutes between the clock and UTC at
 - **Watch to iPhone:** a new entry kind, `felt`, with `key` (`block, cycle, day`), and `effort`, `caffeine` or both. A field left out means "not touched", never "no". `at` is the moment of Save. A change on the watch sends the kind again.
 - **Its version is 2**, as for `warmup`. An iPhone app from before it keeps the entry in its inbox, changes nothing and says "Update mTOR on your iPhone". An older watch app never sends one.
 - **The later answer wins, for effort and for caffeine each by itself**, as for a warm-up's tick and numbers.
-- **The clock difference** goes in the `workout` entry as `offset`. An older iPhone app passes over it.
+- **The clock difference** goes in the `workout` entry as `offset`. The watch notes it at Start. An older iPhone app passes over it.
+- **The watch's clock difference wins.** When the sets arrive before the `workout` entry, the iPhone has already noted its own at the first of them. The entry's `offset` replaces it, as its start and end replace the times.
 - **iPhone to watch, in the pack:** a day trained today carries `felt` with the answers the iPhone holds. The pack also has `caffeineLast`, his last caffeine answer, for the dashed half. The watch shows its own waiting entries on top, as with sets. An older watch app passes over both, so the pack's version stays 1.
 - Don't save sends no `felt`: the question comes only after a save.
 - After a restore, a `felt` entry is sent again like any other, and counts once.
@@ -144,12 +161,12 @@ After the test, the answers kept in mTOR can be sent to Apple Health in one go. 
 
 In this order. Tasks 2 and 3 can run side by side.
 
-1. **Store and rules, in the page.** `docs/watch-sync.md` and `docs/training-data.md` first. Then `felt`, `offset`, the `felt` entry, the two pack fields, the backup and the shared fixtures. Tests in `test/data.test.mjs` and `test/settings.test.mjs`: later answer wins by field, not answered is never no, a repeat counts once, a restore, an older backup.
-2. **The iPhone screens.** The card under "Workout done" and on Train, the card on the workout's page, the sheet behind "Change", the message with Undo. Browser tests at 390, 744 and 1280 wide and at the largest text size.
-3. **The watch's shared code, in FuelCore.** The entry kind, reading the pack fields, and the waiting answers on top of the pack. Swift tests on the shared fixtures.
-4. **The watch screens.** The question after Save, the line on Done, the row on Today and the fix. Both looks. Drawn on the Mac against these pictures. Still to check on his wrist: the crown's first click, and that the line on Done clears the button.
+1. **Store and rules, in the page.** `docs/watch-sync.md` and `docs/training-data.md` first. Then `felt`, `offset`, the `felt` entry, the two pack fields, the backup and the shared fixtures. Tests in `test/data.test.mjs` and `test/settings.test.mjs`: later answer wins by field, not answered is never no, a repeat counts once, the watch's clock difference replaces the iPhone's, a restore, an older backup.
+2. **The iPhone screens.** The card on Train and under "Workout done", the row for a day with sets left, "How it felt" on a day afterwards and on the workout's page, the sheet behind "Change", the message with Undo. Browser tests of Train at 390, 744 and 1280 wide and at the largest text size, and of the workout's page at 390 only.
+3. **The watch's shared code, in FuelCore.** The entry kind, reading the pack fields, and the waiting answers on top of the pack. The watch also notes the clock difference at Start, keeps it with the workout in `workout.json`, and sends it as `offset` in the `workout` entry. Swift tests on the shared fixtures, one of them for a workout started in another time zone.
+4. **The watch screens.** The question after Save, the line on Done, the row on Today and the fix. Both looks. Drawn on the Mac against these pictures. Still to check on his wrist: the crown's first click, that the answer on Done clears the button with and without the chip, and the row at the end of Today's list.
 5. **After the test: Apple Health.** First a check on his devices that the score can be tied to the watch's workout. Then the permission, the write, and the rule that keeps ATP honest.
 
 ## How the pictures are made
 
-`source/draw.cjs` draws all four. The watch screens are drawings in points, with the colours and sizes of `docs/watch-look.md`. "End workout?" is the picture drawn from the watch's own views. The iPhone, iPad and computer pictures are the app itself on made-up data, with the new card added to the open page.
+`source/draw.cjs` draws all four. The watch screens are drawings in points, with the colours and sizes of `docs/watch-look.md`. "End workout?" is the picture drawn from the watch's own views. The iPhone pictures are the app itself on made-up data, with the new card added to the open page. The iPad and computer pictures are the website, opened without the iPhone app's link, so they show what a browser there really has.

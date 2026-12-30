@@ -71,9 +71,15 @@ const WATCH = `
 .tile b{display:block;font-family:B;font-weight:800;font-size:20px;line-height:20px;letter-spacing:-.02em}.tile span{display:block;line-height:17px;color:var(--m)}
 .tile.p{background:#FF9BDD;color:#14102B}.tile.p span{color:#2B2547}.wt.K .tile.p{border:0}
 .line{margin:4px 17px 0;height:18px;line-height:18px;white-space:nowrap}
-.did{display:flex;align-items:center;justify-content:space-between;margin:4px 13px 0;height:46px;padding:0 10px;border-radius:14px;background:var(--c);border:var(--edge)}
-.did b{display:block;font-size:14px}.did.no{border:1.5px dashed var(--todo)}
-.ex{display:flex;justify-content:space-between;align-items:center;margin:0 17px;height:30px;border-top:2px solid var(--ln);font-size:16px}
+.did{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 11px 0 17px;height:44px;flex:none}
+.did b{font-size:16px;white-space:nowrap}.did span{display:flex;align-items:center;white-space:nowrap}
+.list>div{display:flex;flex-direction:column;height:100%}.list>div.end{justify-content:flex-end}
+.chip{display:inline-block;height:20px;line-height:17px;padding:0 6px;border-radius:999px;background:#FFC736;color:#14102B;border:1.5px solid #14102B;font-weight:700}
+.wt.K .chip{border:0;line-height:20px}
+.list{position:absolute;left:0;right:0;bottom:66px;overflow:hidden}
+.list::after{content:'';position:absolute;left:0;right:0;bottom:0;height:12px;background:linear-gradient(to bottom,transparent,var(--g))}
+.pdots{position:absolute;left:0;right:0;bottom:5px;display:flex;justify-content:center;gap:5px}.pdots i{width:5px;height:5px;border-radius:50%;background:var(--ln)}.pdots i.on{background:var(--t)}
+.ex{display:flex;flex:none;justify-content:space-between;align-items:center;margin:0 17px;height:30px;border-top:2px solid var(--ln);font-size:16px}
 `;
 const top = name => `<div class="top"><span>${name}</span><span class="tm">10:19</span></div>`;
 const wt = (look, inside) => `<div class="wt ${look}">${inside}</div>`;
@@ -106,22 +112,32 @@ const SCREENS = {
     <div class="d" style="font-size:20px;line-height:1.1;margin:5px 17px 0">Caffeine before this workout?</div>
     <div class="big2"><div><b>No</b></div><div class="last"><b>Yes</b><span class="mu">last time</span></div></div>
     <div class="wbs"><div class="wb">Skip</div></div>`),
-  // Done, with the answer under the saved line.
-  done: (look, answered = true) => wt(look, `${top('Done')}
+  // Done. `waits`: the iPhone does not have the workout yet, which is usual right after Save. The answer then takes
+  // the place of "Saved on the watch", under the chip.
+  done: (look, answered = true, waits = false) => wt(look, `${top('Done')}
     <div class="d" style="font-size:20px;height:24px;margin:2px 17px 0">Kitchen day</div>
     <div class="fibre"><i></i><i></i><i></i><i></i><i></i></div>
     <div class="tiles"><div class="tile"><b>38 min</b><span>Time</span></div><div class="tile"><b>5 of 5</b><span>Sets</span></div>
     <div class="tile p"><b>128</b><span>Avg bpm</span></div><div class="tile p"><b>310</b><span>kcal burned</span></div></div>
-    <div class="line mu">✓ Saved to Apple Health</div>${answered ? '<div class="line mu" style="margin-top:0">Effort 7, hard. Caffeine: yes.</div>' : ''}
-    <div class="wbs" style="bottom:11px"><div class="wb go">Close</div></div>`),
-  // Today, later that day: one row for the workout just saved, above the next one.
-  today: (look, answered = true) => wt(look, `${top('Today')}
-    <div class="did ${answered ? '' : 'no'}"><span><b>Kitchen day, done</b><span class="mu">${answered ? 'Effort 7, caffeine yes' : 'Add how hard it was'}</span></span>${chev}</div>
-    <div class="d" style="font-size:24px;margin:5px 17px 0">Hallway day</div>
-    <div class="mu" style="margin:0 17px">1 exercise, about 15 min</div>
-    <div class="fibre" style="margin-top:4px;margin-bottom:5px"><i class="no"></i><i class="no"></i></div>
-    <div class="ex"><b>Sofa lift</b><span class="mu">2 × 7</span></div>
-    <div class="wbs"><div class="wb">Other day</div><div class="wb go">Start</div></div>`),
+    ${waits ? `<div style="margin:4px 13px 0"><span class="chip">Not synced</span></div><div class="line mu" style="margin:1px 13px 0">${answered ? 'Effort 7, hard. Caffeine: yes.' : 'Saved on the watch'}</div>`
+      : `<div class="line mu">✓ Saved to Apple Health</div>${answered ? '<div class="line mu" style="margin-top:0">Effort 7, hard. Caffeine: yes.</div>' : ''}`}
+    <div class="wbs" style="bottom:${waits ? 7 : 11}px"><div class="wb go">Close</div></div>`),
+  // Today, later that day. The row for the workout saved today is the last row of the list the crown scrolls, so the
+  // heading, the chip and the buttons stay as they are. It is one line in a 44 point tap. `long`: a name on two lines with the chip. `end`: scrolled.
+  today: (look, { answered = true, long = false, end = false } = {}) => {
+    const row = `<div class="did"><b>Kitchen day</b><span class="mu">${answered ? 'Effort 7' : 'Add effort'}${chev}</span></div>`;
+    const ex = (name, sets) => `<div class="ex"><b>${name}</b><span class="mu">${sets}</span></div>`;
+    const rows = long ? [ex('Sofa lift', '2 × 7'), ex('Banister dip', '3 × 8'), ex('Doormat plank', '2 × 30')] : [ex('Sofa lift', '2 × 7')];
+    const head = long ? 152 : 104;
+    return wt(look, `${top('Today')}
+      <div class="d" style="font-size:24px;line-height:26px;margin:5px 17px 0">${long ? 'Upstairs hallway day' : 'Hallway day'}</div>
+      <div class="mu" style="margin:1px 17px 0;font-size:${long ? 14 : 16}px;height:20px;line-height:20px;white-space:nowrap">${long ? '3 exercises, about 30 min' : '1 exercise, about 15 min'}</div>
+      ${long ? '<div style="margin:4px 14px 0;display:flex;align-items:center;gap:5px"><span class="chip">Not synced yet</span><span class="mu">1 workout</span></div>' : ''}
+      <div class="fibre" style="margin-top:5px">${'<i class="no"></i>'.repeat(long ? 7 : 2)}</div>
+      <div class="list" style="top:${head}px"><div class="${end ? 'end' : ''}" style="padding-top:${end ? 0 : 4}px">${rows.join('')}<div class="ex" style="height:0"></div>${row}</div></div>
+      <div class="wbs" style="bottom:22px"><div class="wb">Other day</div><div class="wb go">Start</div></div>
+      <div class="pdots"><i></i><i class="on"></i><i></i><i></i><i></i></div>`);
+  },
 };
 
 // ---------- the board ----------
@@ -163,23 +179,31 @@ const CARD_CSS = `
 .ef .seg button{border:2px solid transparent}.ef .seg button.ef-last{border:2px dashed var(--ink)}
 .ef .mu{margin:8px 0 0;color:var(--muted)}
 .ef-rows .rsum b{font-weight:700}.ef-rows .no{color:var(--muted);font-weight:400}
-.ef .btn.sm{margin-top:12px}`;
-// What the page gets: the card to answer on, or the card that shows a past answer.
-function card({ effort, caffeine, where }) {
+.ef .btn.sm{margin-top:12px}
+.ef-row{margin-top:16px;padding:4px 14px}.ef-row .row{width:100%;min-height:56px}.trn>.ef{grid-column:1/-1}`;
+// What the page gets. where: 'finish' the card to answer on, under Workout done in focus mode. 'train' the same card
+// at the top of the day on Train. 'row' one row under the open exercise of a day with sets left. 'show' a past answer at the top
+// of the day on Train. 'page' a past answer on the workout's page.
+function card({ effort, caffeine, where, note }) {
   const word = n => n <= 3 ? 'easy' : n <= 6 ? 'moderate' : n <= 8 ? 'hard' : 'all out';
   const ask = `<div class="card ef"><div class="micro">After lifting</div><h2>${effort ? `${effort} of 10, ${word(effort)}.` : 'How hard was it?'}</h2>
     <div class="ef-grid" role="group" aria-label="How hard it was, 1 to 10">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => `<button class="${n === effort ? 'on' : ''}" aria-pressed="${n === effort}">${n}</button>`).join('')}</div>
     <div class="ef-words"><span>1 to 3 easy</span><span>4 to 6 moderate</span><span>7 and 8 hard</span><span>9 and 10 all out</span></div>
     <div class="ef-part"><div class="micro">Caffeine before this workout?</div>
     <div class="seg"><button class="${caffeine === false ? 'on' : ''}">No</button><button class="${caffeine === true ? 'on' : 'ef-last'}">Yes</button></div>
-    <p class="mu">${caffeine == null ? 'Last time: yes. A tap answers.' : 'Started 5:10 PM. mTOR saved the time.'}</p></div></div>`;
+    <p class="mu">${note || (caffeine == null ? 'Last time: yes. A tap answers.' : 'Started 5:10 PM. mTOR saved the time.')}</p></div></div>`;
   const none = '<b class="no">Not answered</b>';
   const show = `<div class="card bcard ef ef-rows"><div class="micro">How it felt</div><h2>${effort ? `Effort ${effort} of 10, ${word(effort)}.` : 'Not answered yet.'}</h2>
     <div class="rsum"><span>Caffeine before</span>${caffeine == null ? none : `<b>${caffeine ? 'Yes' : 'No'}</b>`}</div>
     <div class="rsum"><span>Started</span><b>5:10 PM</b></div>
     <button class="btn sm">${effort ? 'Change' : 'Add'}</button></div>`;
+  const row = `<div class="card ef ef-row"><button class="row"><span class="nm">How hard was it?<small>Answer when you stop, also with sets left</small></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg></button></div>`;
   for (const old of document.querySelectorAll('.ef')) old.remove();
+  const main = document.querySelector('.trn .trmain') || document.querySelector('.trn');
   if (where === 'finish') document.querySelector('.fdone').insertAdjacentHTML('afterend', ask);
+  else if (where === 'train') main.insertAdjacentHTML('afterbegin', ask);
+  else if (where === 'show') main.insertAdjacentHTML('afterbegin', show);
+  else if (where === 'row') main.insertAdjacentHTML('beforeend', row);
   else document.querySelector('.pcols .card').insertAdjacentHTML('afterend', show);
 }
 
@@ -200,20 +224,24 @@ function card({ effort, caffeine, where }) {
   if (want('02-watch-around')) {
     const built = { caption: '1. End workout?, as now', png: fs.readFileSync(BUILT + 'end-light.png'), width: 211, round: true };
     await board(browser, '02-watch-around', 'Where it sits on the watch',
-      'The workout is saved first, so the question can never lose it. Skip, or lowering the wrist, stores nothing. The top row is version A. Light look; Black is built from the same layout.', [
+      'The workout is saved first, so the question can never lose it. Skip, or lowering the wrist, stores nothing. Done says the answer back, also while the iPhone does not have the workout yet. Later that day the row is the last one of Today’s list. Light look; Black is built from the same layout.', [
         built,
         { caption: '2. After Save workout', html: SCREENS.aOpen('L') },
         { caption: '3. Answered', html: SCREENS.aDone('L') },
-        { caption: '4. Done says it back', html: SCREENS.done('L') },
-        { caption: 'After Skip: Done, as now', html: SCREENS.done('L', false) },
-        { caption: 'Later that day, not answered', html: SCREENS.today('L', false) },
-        { caption: 'Later that day, answered', html: SCREENS.today('L') },
+        { caption: '4. Done, the usual: not synced yet', html: SCREENS.done('L', true, true) },
+        { caption: 'Done, once the iPhone has it', html: SCREENS.done('L') },
+        { caption: 'After Skip: Done, as now', html: SCREENS.done('L', false, true) },
+        { caption: 'Later that day: under the exercises', html: SCREENS.today('L', { answered: false }) },
         { caption: 'A tap on that row: fix it', html: SCREENS.aFix('L') },
+        { caption: 'Today with the chip and a long name: as now', html: SCREENS.today('L', { long: true }) },
+        { caption: 'The crown turned to the end', html: SCREENS.today('L', { long: true, end: true }) },
       ], 4);
   }
 
   // The made-up phone of test/browser/phone.mjs, without the test runner, with Kitchen day one set short of done.
-  async function phone(viewport = { width: 390, height: 844 }) {
+  // state: 'short' every set but the last, 'saved' three sets and saved on the watch, 'part' two sets ticked on the
+  // iPhone, 'done' every set. site: the website in a browser, which has no Today and no Apple Health.
+  async function phone(viewport = { width: 390, height: 844 }, { state = 'short', site = false } = {}) {
     const B = await import(ROOT + 'test/browser/made-up-body.mjs');
     const context = await browser.newContext({ viewport, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
     await context.route('**/*', route => {
@@ -227,26 +255,28 @@ function card({ effort, caffeine, where }) {
       try { m = JSON.parse(dialog.message()); } catch {}
       dialog.accept(JSON.stringify(m.fuel === 'waiting' ? { ok: true, entries: [] } : { ok: true })).catch(() => {});
     });
-    await context.addInitScript({ path: ROOT + 'apple/Phone/bridge.js' });
-    await context.addInitScript(() => localStorage.setItem('fuel.health', '1'));
+    if (!site) await context.addInitScript({ path: ROOT + 'apple/Phone/bridge.js' });
+    if (!site) await context.addInitScript(() => localStorage.setItem('fuel.health', '1'));
     const page = await context.newPage();
     page.on('pageerror', e => console.log('error in the page:', e.message));
     await page.clock.setFixedTime(new Date(TODAY + 'T18:20:00'));
     await page.goto('http://localhost/');
     await page.addStyleTag({ content: CARD_CSS });
-    await page.evaluate(text => {
+    await page.evaluate(([text, state]) => {
       addProgram(readProgram(text));
       const b = S.training.blocks['made-up-a'], slots = trSlots(b, 0, 0), start = new Date(today() + 'T17:10:00').getTime();
+      let left = { short: 99, done: 99, saved: 3, part: 2 }[state];
       slots.forEach((q, n) => {
-        for (let i = 0; i < q.need - (n === slots.length - 1 ? 1 : 0); i++)
+        for (let i = 0; i < q.need - (state === 'short' && n === slots.length - 1 ? 1 : 0) && left > 0; i++, left--)
           b.sets.push({ block: 'made-up-a', cycle: 0, day: 0, slot: q.s, set: i, exercise: q.id, name: q.ex.name, weight: 20.41166, reps: 9, done: true, date: today(), at: start + (n * 3 + i) * 5e5 });
       });
-      b.times['0|0'] = { start, end: start + 68 * 6e4 };
+      b.times['0|0'] = { start, end: start + 68 * 6e4, ...(state === 'saved' ? { from: 'made-up-entry', health: true } : {}) };
+      if (state === 'saved') b.saved = { '0|0': 'made-up-entry' };
       save();
       render();
-    }, fs.readFileSync(ROOT + 'test/browser/made-up-program.json', 'utf8'));
+    }, [fs.readFileSync(ROOT + 'test/browser/made-up-program.json', 'utf8'), state]);
     const day = B.bodyDay(TODAY);
-    await page.evaluate(text => window.fuelBody(text), JSON.stringify(day));
+    if (!site) await page.evaluate(text => window.fuelBody(text), JSON.stringify(day));
     return { page, day, B, context };
   }
   async function snap(page) {
@@ -271,6 +301,11 @@ function card({ effort, caffeine, where }) {
     }
     await page.evaluate(() => { const rest = document.querySelector('#rest'); if (rest) rest.style.display = 'none'; });
   }
+  // Kitchen day on Train, also once Train has moved on to the next day.
+  async function train(page) {
+    await page.locator('nav').getByRole('button', { name: 'Train', exact: true }).click();
+    await page.evaluate(() => { ui.tr = { b: 'made-up-a', c: 0, d: 0 }; render(); const rest = document.querySelector('#rest'); if (rest) rest.style.display = 'none'; });
+  }
   // The page of the workout, opened from My day on Today.
   async function workoutPage({ page, day, B }) {
     if (await page.locator('.focus').count()) await page.locator('.fhead button').click();
@@ -284,31 +319,44 @@ function card({ effort, caffeine, where }) {
     const p = await phone(), items = [];
     await finish(p.page);
     await p.page.evaluate(card, { where: 'finish' });
-    items.push({ caption: 'Workout done, as the card opens', png: await snap(p.page), width: 300 });
+    items.push({ caption: 'Every set done: under Workout done', png: await snap(p.page), width: 300 });
     await p.page.evaluate(card, { where: 'finish', effort: 7, caffeine: true });
     items.push({ caption: 'After two taps. Each tap is saved', png: await snap(p.page), width: 300 });
-    await workoutPage(p);
-    await p.page.evaluate(card, { where: 'page', effort: 7, caffeine: true });
-    items.push({ caption: 'A past workout, from Today', png: await snap(p.page), width: 300 });
-    await p.page.evaluate(card, { where: 'page' });
-    items.push({ caption: 'A past workout, not answered', png: await snap(p.page), width: 300 });
     await p.context.close();
+    const w = await phone(undefined, { state: 'saved' });
+    await train(w.page);
+    await w.page.evaluate(card, { where: 'train', effort: 7, caffeine: true, note: 'Answered on your watch. Started 5:10 PM.' });
+    items.push({ caption: 'Saved on the watch with sets left: on Train', png: await snap(w.page), width: 300 });
+    await w.context.close();
+    const q = await phone(undefined, { state: 'part' });
+    await train(q.page);
+    await q.page.evaluate(card, { where: 'row' });
+    items.push({ caption: 'On the iPhone with sets left: a row under the exercise', png: await snap(q.page), width: 300 });
+    await q.context.close();
     await board(browser, '03-iphone', 'After lifting, on the iPhone',
-      'The card sits under Workout done. Nothing is filled in before a tap, and there is nothing to skip: leaving it alone stores nothing. Afterwards the workout’s page shows the answers, with the start time. The app itself on made-up data, with the card added.', items, 4,
+      'The card is on Train for every workout that is over: every set done, or saved on the watch, also with sets left. A workout going on, or stopped early on the iPhone, has one row under the open exercise. Nothing is filled in before a tap, and leaving it alone stores nothing. The app itself on made-up data, with the card added.', items, 4,
       '.n{max-width:1100px}');
   }
 
-  if (want('04-wide')) {
+  if (want('04-afterwards')) {
     const items = [];
-    for (const [caption, viewport, width] of [['iPad mini, upright, 744 wide', { width: 744, height: 1133 }, 420], ['Computer, 1280 wide', { width: 1280, height: 800 }, 640]]) {
-      const p = await phone(viewport);
-      await workoutPage(p);
-      await p.page.evaluate(card, { where: 'page', effort: 7, caffeine: true });
-      items.push({ caption, png: await snap(p.page), width });
-      await p.context.close();
+    const p = await phone(undefined, { state: 'done' });
+    await workoutPage(p);
+    await p.page.evaluate(card, { where: 'page', effort: 7, caffeine: true });
+    items.push({ caption: 'iPhone: the workout’s page, from Today', png: await snap(p.page), width: 300 });
+    await train(p.page);
+    await p.page.evaluate(card, { where: 'show', effort: 7, caffeine: true });
+    items.push({ caption: 'iPhone: the day on Train', png: await snap(p.page), width: 300 });
+    await p.context.close();
+    for (const [caption, viewport, width] of [['Website on an iPad mini, upright: the day on Train', { width: 744, height: 1133 }, 420], ['Website on a computer, 1280 wide: the day on Train', { width: 1280, height: 800 }, 640]]) {
+      const site = await phone(viewport, { state: 'done', site: true });
+      await train(site.page);
+      await site.page.evaluate(card, { where: 'show', effort: 7, caffeine: true });
+      items.push({ caption, png: await snap(site.page), width });
+      await site.context.close();
     }
-    await board(browser, '04-wide', 'A past workout on wider screens',
-      'The same card, in the page’s own columns. An iPad sideways and a larger monitor use the computer’s layout.', items, 2, '.n{max-width:1000px}');
+    await board(browser, '04-afterwards', 'Where it shows afterwards',
+      'The day on Train has the answers on every device. The workout’s page has them on the iPhone only: the website has no Today and no Apple Health, so it has no such page.', items, 4, '.n{max-width:1100px}');
   }
 
   await browser.close();
