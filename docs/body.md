@@ -408,7 +408,7 @@ Once Apple Health is connected, Sergio never has to tap a button for it. "Read A
 
 | Reading | What is looked at |
 | --- | --- |
-| Heart rate variability, resting heart rate | An easy or a hard day before, the last meal before 8 PM or later, a night under 7 hours or not |
+| Heart rate variability, resting heart rate | An easy or a hard day before, the last meal before 8 PM or later, a night under 7 hours or not, a bedtime over an hour late |
 | Breathing rate | A hard day in the two days before |
 | Sleep | The last meal only |
 | Sleep on time | No pattern: of the last 7 nights, the two furthest under the normal range, then last night |
@@ -436,6 +436,17 @@ How often a page showed a pattern on 600 made-up months where nothing is related
 | Both in long rows (0.7 of the one before) | 3.3 in 100 |
 
 With no limits, more than half of the pages would claim something. `BodyMovedTests.swift` keeps the first three rare. The limits cannot see one thing: a reading and a habit that both drift over the same weeks look related. And a real but small effect, under one usual change, does not show.
+
+**A late bedtime** (`docs/design/dec29-sleep-causes`, section 2). Heart rate variability and resting heart rate have one more row, the morning after he fell asleep over an hour after his usual (`lateBedtimeMinutes`, 60). His usual is the one of the Sleep page: the mean of the 13 nights before.
+
+- **Never for an early night**, and none after an ordinary one. Sleep has no such row: bedtime is part of that score.
+- **90 days, not 30** (`bedtimeDays`). If one night in seven is late, 30 days hold about 4, and the row would never pass 8. So this row alone holds the late nights of the 90 days before against the others of those days. With under 8 late nights there is no row, and nothing says so.
+- **Its usual change** is from those same 90 days, by the rule of the second limit. The other rows keep their 30, and so does "Too few days to compare yet."
+- **It is one more row of the card.** Rows stay at three at most, the largest gap first.
+- **Late and short nights are often the same nights.** The two rows can never have exactly the same days (`sameAs`), since one counts 90 days and the other 30. So both are looked at over the 90 days before. Of the nights that were late, short or both, when 6 in 10 or more were both (`sameNightsShare`), the lower of the two rows says "Mostly the same nights as …, so either could be the reason." (`mostlyAs`). This holds only when last night was short and both rows are among the three. The share is a starting point.
+- **The title names both**, "A late bedtime or a short night is the likely reason.", when the two are mostly the same nights, both pushed the way the reading went, and one of them is the first row.
+- **The note** says "Patterns from your own nights, not proof. Bedtime is counted over 90 days, the others over 30." With the bedtime row alone it says "A pattern from the 90 days before, not proof."
+- The 600 made-up months above have no bedtimes, so the table does not count this row. How often it shows by chance is not measured.
 
 **The title** names the largest gap that pushed the way the reading went. With rows and none that did, it says "Nothing here explains it.", and at the usual "It is at your usual." With no row it says "Nothing stands out." With under 16 nights it says there are too few days. The note always says it is a pattern, not proof. Two rows that part the days the same way say so (`sameAs`), as nothing here can tell them apart.
 

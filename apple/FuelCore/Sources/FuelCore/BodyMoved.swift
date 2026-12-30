@@ -1,12 +1,12 @@
 import Foundation
 
 /// "What moved it" on a reading's page and on the Sleep page (`docs/today-pages.md`): what mTOR's own log says about
-/// yesterday and last night, held against the 30 days before. The page draws it and works out none of it. The rules
+/// yesterday and last night, held against the 30 days before, and for a late bedtime the 90 before. The page draws it and works out none of it. The rules
 /// and the reason for each limit are in `docs/body.md`, "What moved a reading". The numbers are in `scores.json`,
 /// under `moved`. It is a pattern, not proof.
 public enum BodyMoved {
     public struct Row: Codable, Equatable, Sendable {
-        /// A pattern: "load", "hardDays", "meal" or "asleep". Not one: "night" for sleep on time, "hours" for steps and
+        /// A pattern: "load", "hardDays", "meal", "asleep" or "bedtime". Not one: "night" for sleep on time, "hours" for steps and
         /// burn.
         public var id: String
         public var name, detail: String
@@ -20,6 +20,8 @@ public enum BodyMoved {
         public var with, without: Int?
         /// The name of a pattern above it that parts the days the same way: nothing here can tell the two apart.
         public var sameAs: String?
+        /// The name of the late bedtime or the short night above it, when those were mostly the same nights.
+        public var mostlyAs: String?
         /// The day of a night.
         public var k: String?
         /// Hours of the clock, from 0 up to 24.
@@ -65,7 +67,8 @@ public enum BodyMoved {
         }
         let settings = try ScoreSettings.bundled()
         let days = try store.days(
-            from: HealthDays.key(BodyScores.first(for: first(date, settings, calendar), settings, calendar), calendar),
+            from: HealthDays.key(
+                BodyScores.first(for: first(date, id: id, settings, calendar), settings, calendar), calendar),
             through: HealthDays.key(date, calendar), calendar: calendar, now: now)
         let data = try Files.read(folder.appending(path: FileStore.dataFile))
         return try reply(
@@ -75,12 +78,18 @@ public enum BodyMoved {
             zones: store.zones(calendar, now: now))
     }
 
-    /// The oldest day looked at: what led to the first of the 30 nights before.
-    private static func first(_ day: Date, _ settings: ScoreSettings, _ calendar: Calendar) -> Date {
-        BodyDays.add(-(settings.usual.days + max(1, settings.moved.hardDays)), to: day, calendar)
+    /// The oldest day looked at: what led to the first of the 30 nights before. Where there is a bedtime row, the
+    /// nights the usual bedtime of the first of its 90 nights is the mean of.
+    private static func first(_ day: Date, id: String, _ settings: ScoreSettings, _ calendar: Calendar) -> Date {
+        let usual = settings.usual.days + max(1, settings.moved.hardDays)
+        let bedtime = bedtimeIds.contains(id) ? settings.moved.bedtimeDays + settings.usual.days : 0
+        return BodyDays.add(-max(usual, bedtime), to: day, calendar)
     }
 
-    /// `days` should go back to `BodyScores.first(for:)` of `first(_:)`. With no `zones` he was always where `calendar`
+    /// The readings with a row for a late bedtime.
+    private static let bedtimeIds = ["hrv", "resting"]
+
+    /// `days` should go back to `BodyScores.first(for:)` of `first(_:id:)`. With no `zones` he was always where `calendar`
     /// is.
     static func reply(
         _ days: [BodyDays.Day], _ log: TrainingLog, _ habitLog: HabitLog, id: String, day date: Date, readUntil: Date?,
@@ -88,7 +97,7 @@ public enum BodyMoved {
     ) -> Reply {
         let day = calendar.startOfDay(for: date)
         let rows = BodyScores.rows(
-            days, log, from: first(day, settings, calendar), through: day, settings: settings, calendar: calendar)
+            days, log, from: first(day, id: id, settings, calendar), through: day, settings: settings, calendar: calendar)
         let known = Dictionary(days.map { ($0.k, $0) }) { first, _ in first }
         let records = rows.map { known[$0.k] ?? BodyDays.Day(k: $0.k) }
         let over = day < calendar.startOfDay(for: now)
@@ -135,6 +144,8 @@ public enum BodyMoved {
         /// like it".
         var was, like: String
         var noun = "days"
+        /// How many days before it counts, for its days and its usual change. Nil for the 30 of the others.
+        var days: Int?
         /// Whether the night that ends on day `j` had the same. Nil when that is not known: it is then on neither side.
         var same: (Int) -> Bool?
     }
@@ -177,6 +188,13 @@ public enum BodyMoved {
 
             var found: [(row: Row, cause: Cause, gap: Double, with: [Int], without: [Int])] = []
             for cause in causes() {
+                // A cause with days of its own has a usual change of its own, from those same days.
+                let window = cause.days.map { max(0, end - $0)..<end } ?? window
+                guard
+                    let usualChange = cause.days == nil
+                        ? usualChange
+                        : BodyMoved.usualChange(window.map { values[$0] }, least: settings.usual.leastNights)
+                else { continue }
                 let with = window.filter { values[$0] != nil && cause.same($0) == true }
                 let without = window.filter { values[$0] != nil && cause.same($0) == false }
                 guard min(with.count, without.count) >= moved.leastDays,
@@ -206,23 +224,38 @@ public enum BodyMoved {
                 found[i].row.sameAs =
                     found[..<i].first { $0.with == found[i].with && $0.without == found[i].without }?.row.name
             }
+            found = Array(found.prefix(moved.mostRows))
+            // A late bedtime and a short night are often the same nights. The exact rule above cannot say so: the two
+            // count different days.
+            let pair = ["bedtime", "asleep"].compactMap { id in found.firstIndex { $0.cause.id == id } }.sorted()
+            let twins = pair.count == 2 && found[pair[1]].row.sameAs == nil && mostlyTheSameNights()
+            if twins { found[pair[1]].row.mostlyAs = found[pair[0]].row.name }
             // A reason has to have pushed the way the reading went.
             let off = diff(value, usual)
             let reason = found.first { $0.gap * off > 0 }
+            let both = twins && pair[0] == 0 && pair.allSatisfy { found[$0].gap * off > 0 }
             let title =
                 off == 0
                 ? "It is at your usual."
-                : reason.map { "\($0.cause.subject) the likely reason." } ?? unexplained
-            return Card(
-                title: title, rows: found.prefix(moved.mostRows).map(\.row),
-                note: "A pattern from the \(settings.usual.days) days before, not proof.")
+                : both
+                    ? "A late bedtime or a short night is the likely reason."
+                    : reason.map { "\($0.cause.subject) the likely reason." } ?? unexplained
+            let bedtime = found.contains { $0.cause.id == "bedtime" }
+            let note =
+                !bedtime
+                ? "A pattern from the \(settings.usual.days) days before, not proof."
+                : found.count == 1
+                    ? "A pattern from the \(moved.bedtimeDays) days before, not proof."
+                    : "Patterns from your own nights, not proof. Bedtime is counted over \(moved.bedtimeDays) days, "
+                        + "the others over \(settings.usual.days)."
+            return Card(title: title, rows: found.map(\.row), note: note)
         }
 
         /// Never a part of a score as its own cause. Sleep is worked out from the hours asleep, the bedtime and,
         /// through the hours needed, the Load of the day before, so only the last meal is left for it.
         private func causes() -> [Cause] {
             switch id {
-            case "hrv", "resting": [load(), meal(), asleep()].compactMap { $0 }
+            case "hrv", "resting": [load(), meal(), asleep(), bedtime()].compactMap { $0 }
             case "breathing": [hardDays()].compactMap { $0 }
             default: [meal()].compactMap { $0 }
             }
@@ -295,6 +328,49 @@ public enum BodyMoved {
                 was: "\(minutes / 60):\(String(format: "%02d", minutes % 60)) asleep. ",
                 like: short(asleep) ? "On nights under \(hours)" : "On nights of \(hours) or more", noun: "nights"
             ) { j in rows[j].asleep.map { short($0) == short(asleep) } }
+        }
+
+        /// How many minutes after his usual he fell asleep, for each night. Below zero is before it. Nil when it is
+        /// not known: no night, too few before it, or the first nights after a move. The same as on the Sleep page.
+        private func bedOffs() -> [(off: Double, fell: Double, usual: Double)?] {
+            let dates = rows.map { HealthDays.start(of: $0.k, calendar: calendar) ?? .distantPast }
+            let settling = BodyScores.settling(records, settings.sleep)
+            return rows.indices.map { j in
+                guard let night = records[j].night,
+                    let usual = BodyScores.usualFellAsleep(j, records, dates, settling, settings, calendar)
+                else { return nil }
+                let fell = BodyScores.clock(BodyScores.fellAsleep(night), of: night, dates[j], calendar)
+                return ((fell - usual).rounded(), fell, usual.rounded())
+            }
+        }
+
+        private func late(_ off: Double) -> Bool { off > moved.lateBedtimeMinutes }
+
+        /// Asleep over an hour after his usual. Never an early night, and an ordinary one is no reason for anything.
+        private func bedtime() -> Cause? {
+            let offs = bedOffs()
+            guard let night = offs[end], late(night.off) else { return nil }
+            let by = Int(night.off)
+            return Cause(
+                id: "bedtime", name: "Asleep at \(BodyMoved.clock(night.fell))", subject: "A late bedtime is",
+                was: "\(by / 60):\(String(format: "%02d", by % 60)) after your usual of \(BodyMoved.clock(night.usual)). ",
+                like: "On nights over \(Int(moved.lateBedtimeMinutes)) minutes after your usual", noun: "nights",
+                days: moved.bedtimeDays
+            ) { j in offs[j].map { late($0.off) } }
+        }
+
+        /// Of the nights before that were late, short or both, whether enough were both. Both are counted over the
+        /// days of the bedtime row.
+        private func mostlyTheSameNights() -> Bool {
+            let offs = bedOffs()
+            var (either, both) = (0, 0)
+            for j in max(0, end - moved.bedtimeDays)..<end {
+                guard let off = offs[j]?.off, let asleep = rows[j].asleep else { continue }
+                let (late, short) = (late(off), asleep < moved.shortNightHours * 3600)
+                if late || short { either += 1 }
+                if late && short { both += 1 }
+            }
+            return either > 0 && Double(both) + 1e-9 >= Double(either) * moved.sameNightsShare
         }
 
         // MARK: Sleep on time

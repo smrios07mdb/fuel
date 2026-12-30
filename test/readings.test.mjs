@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { bodyDay, bodyLoad, bodyMoved, bodyReading, bodySleep, bodyWorkout, emptyDay, nothingMoved, sleepDay } from './browser/made-up-body.mjs';
+import { bodyDay, bodyLoad, bodyMoved, bodyReading, bodySleep, bodyWorkout, emptyDay, lateMoved, nothingMoved, sleepDay } from './browser/made-up-body.mjs';
 import { read, openApp, setClock, pictureWords, bodyStorage, openBody, words, addProgramTo, firstDay, trainedOn } from './helpers.mjs';
 
 // docs/today-pages.md, task 1: every card on Today opens a page, which so far holds its name and its number
@@ -532,6 +532,32 @@ test('with nothing that stands out the card is one line, and with no title there
   assert.equal(moved(app, bodyMoved(k, 'resting')), 'What moved it Nothing stands out.');
   app.context.window.fuelBodyMoved('not an answer');
   assert.equal(movedCard(app), 'What moved it Nothing stands out.');
+});
+
+// docs/design/dec29-sleep-causes, section 2
+test('a late bedtime has its own row, and says when late and short nights were mostly the same ones', async () => {
+  const { app, k } = await openBody();
+  await openReading(app, 'hrv', bodyDay(k));
+  assert.equal(moved(app, lateMoved(k, 'hrv')), 'What moved it A late bedtime is the likely reason. '
+    + 'Asleep at 12:30 AM 1:20 after your usual of 11:10 PM. 7 ms '
+    + 'Hard day yesterday Load 14.5, usual 11.6. 5 ms '
+    + 'Patterns from your own nights, not proof. Bedtime is counted over 90 days, the others over 30.');
+  // the clock of sleep on time, and down is not the good side
+  const row = app.screen().match(/<div class="brow mrow">(?:(?!<div class="brow mrow">)[\s\S])*?Asleep at 12:30 AM[\s\S]*?<\/span><\/div>/)[0];
+  assert.ok(row.startsWith('<div class="brow mrow">' + app.run('bicon("ontime")')));
+  assert.match(row, /<span class="chip sun"><svg[^>]*><path d="M1 1l5 8 5-8z"\/><\/svg>7 ms/);
+  await app.tap('cardClose');
+  await openReading(app, 'resting', bodyDay(k));
+  assert.equal(moved(app, lateMoved(k, 'resting')), 'What moved it A late bedtime or a short night is the likely reason. '
+    + 'Asleep at 12:30 AM 1:20 after your usual of 11:10 PM. 4 bpm '
+    + 'A short night 6:15 asleep. Mostly the same nights as “Asleep at 12:30 AM”, so either could be the reason. 3 bpm '
+    + 'Patterns from your own nights, not proof. Bedtime is counted over 90 days, the others over 30.');
+  // the very same days win over mostly the same nights: one sentence, never two
+  const both = lateMoved(k, 'resting');
+  both.rows[1].sameAs = 'Asleep at 12:30 AM';
+  const said = moved(app, both);
+  assert.match(said, /6:15 asleep\. The same days as “Asleep at 12:30 AM”, so either could be the reason\. 3 bpm/);
+  assert.doesNotMatch(said, /Mostly the same nights/);
 });
 
 test('What moved it says when it could not be worked out, asks again, and stays away while there is no usual or no reading of today', async () => {

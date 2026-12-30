@@ -172,6 +172,8 @@ button.ccol:active{transform:translate(3px,3px)}
 .bcard h2+.mrow{border-top:0;margin-top:4px}
 .mrow .chip{flex:none;display:inline-flex;align-items:center;gap:4px;min-height:26px;padding:0 8px}
 .mrow .chip svg{flex:none;width:12px;height:10px;fill:var(--ink);stroke:var(--ink);stroke-width:1.5;stroke-linejoin:round}
+/* under 360 wide a chip goes under its row's name at every text size: beside it, the words have too little room */
+@media (max-width:359px){.mrow:has(>.chip){flex-wrap:wrap}.mrow:has(>.chip)>.nm{flex:1 1 9em}}
 .brow .nm{flex:1;min-width:0;font-weight:700;line-height:1.2;overflow-wrap:anywhere}
 .brow .nm small{display:block;font-size:var(--f-text);font-weight:400;color:var(--muted);margin-top:2px;line-height:1.35}
 .bi{flex:none;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border:var(--line);border-radius:var(--r-field)}
