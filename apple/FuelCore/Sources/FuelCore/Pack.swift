@@ -49,6 +49,17 @@ public struct Pack: Codable, Equatable, Sendable {
         public var days: [Workout]
     }
 
+    /// How hard a workout felt, 1 to 10, and whether he had caffeine before it. A field is nil when it was not
+    /// answered: `caffeine` false means he said no.
+    public struct Felt: Codable, Equatable, Sendable {
+        public var effort: Int?
+        public var caffeine: Bool?
+
+        public init(effort: Int? = nil, caffeine: Bool? = nil) {
+            (self.effort, self.caffeine) = (effort, caffeine)
+        }
+    }
+
     public struct Workout: Codable, Equatable, Sendable {
         public struct Step: Codable, Equatable, Sendable {
             public var text, amount: String
@@ -63,6 +74,9 @@ public struct Pack: Codable, Equatable, Sendable {
         /// True when the day was saved on the watch: it is done, also with sets left. Nil otherwise, and from an
         /// older phone app.
         public var saved: Bool?
+        /// The answers the phone holds, on a day trained today. Nil with none, and from an older phone app.
+        /// `WatchStore.felt` adds what waits here.
+        public var felt: Felt?
         public var name, cycleName: String
         public var minutes: Double?
         public var general: [Step]
@@ -145,6 +159,9 @@ public struct Pack: Codable, Equatable, Sendable {
     public var saved, recent: [Meal]
     public var weight: Weight?
     public var program: Program?
+    /// His last caffeine answer, for any workout. It only marks that half of the choice. Nil before the first, and from
+    /// an older phone app.
+    public var caffeineLast: Bool?
     /// The entries now in the phone's data. The watch forgets them.
     public var added: [String]
     /// Entries done before this are dropped: asked for on the phone after older data was brought back.

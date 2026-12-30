@@ -217,6 +217,7 @@ The kind `felt` is how hard a workout felt and whether he had caffeine before it
 - `key` names the workout as `block, cycle, day`.
 - `effort` is a whole number from 1 to 10. `caffeine` is true or false. An entry has one of the two or both. A field left out means "not touched", never "no".
 - `at` is the moment of Save. A change on the watch sends the kind again. Skip and Don't save send none: the question comes only after a save.
+- **A change sends only what he changed.** A field that already shows on the watch was not touched, so it cannot replace a later answer from the iPhone that the watch has not seen. A change is always given a later `at` than the entries before it about that workout, also when the watch's clock was set back.
 - **The later answer wins, for effort and for caffeine each by itself**, as for a warm-up's tick and numbers. The page keeps when each was last answered or taken back, on either side (`felt` in `docs/training-data.md`). So an answer that arrives late does not replace a later one, and does not bring back one taken back on the iPhone since.
 - An answer is kept whether or not the day has a set ticked, and also when the program no longer has that day.
 - The watch sends no `undo` of one.

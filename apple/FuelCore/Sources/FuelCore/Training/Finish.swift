@@ -91,6 +91,8 @@ extension WorkoutStore {
         var entry = Entry(.workout, at: now, timeZone: timeZone, id: session.id)
         entry.key = Entry.Key(block: session.block, cycle: workout.cycle, day: workout.day)
         (entry.start, entry.end, entry.health) = (start, end, session.inHealth ? true : nil)
+        // Where he started, also when the clock has moved since.
+        entry.offset = session.offset
         try watch.log(entry)
         self.end()
         return session.inHealth
