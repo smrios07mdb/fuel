@@ -94,7 +94,7 @@ public enum BodyScreen {
         public var hrvReadings, hrvNeeded: Int?
         /// Which way heart rate variability has gone over the last week.
         public var trend: BodyScores.Trend?
-        /// Readings far from usual, which Ready leaves out.
+        /// Readings far above usual, which Ready leaves out.
         public var warnings: [BodyScores.Warning]?
         public var asleep, needed, bed, wake: Double?
         /// The time zone the night was slept in, to write `bed` and `wake` by. Nil when not known.
@@ -378,7 +378,7 @@ public enum BodyScreen {
             default: (nil, nil)
             }
         number.tone = diff > 0 ? up : diff < 0 ? down : nil
-        if id == "wrist", abs(diff) > settings.warning.wristDegrees { number.tone = "look" }
+        if id == "wrist", diff > settings.warning.wristDegrees { number.tone = "look" }
         return number
     }
 

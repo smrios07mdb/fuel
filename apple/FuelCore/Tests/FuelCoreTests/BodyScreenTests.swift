@@ -69,10 +69,12 @@ private func number(_ reply: BodyScreen.Reply, _ id: String) -> BodyScreen.Numbe
         #expect(number(made { $0.resting = 59 }, "resting").tone == "look")
     }
 
-    @Test func wristTemperatureIsWorthALookOnlyPastHalfADegree() {
+    @Test func wristTemperatureIsWorthALookOnlyPastHalfADegreeAbove() {
         #expect(number(made { $0.wrist = 34.8 }, "wrist").tone == nil)
         #expect(number(made { $0.wrist = 35.2 }, "wrist").tone == "look")
-        #expect(number(made { $0.wrist = 33.8 }, "wrist").tone == "look")
+        // Far below usual is shown as below usual, and is not worth a look.
+        let below = made { $0.wrist = 33.8 }
+        #expect(number(below, "wrist").diff == -0.7 && number(below, "wrist").tone == nil && below.warnings == nil)
     }
 
     @Test func todaysStepsAndBurnAreSetAgainstTheSameTimeOfDay() {

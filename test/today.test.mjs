@@ -445,14 +445,31 @@ test('ATP opened shows Tor in place of the circle, and keeps the learning and no
   assert.match(words(app.screen()), /No ATP today: no sleep was recorded last night\./);
 });
 
-test('the notice of a reading far from usual opens that reading, and only on Today', async () => {
-  const far = k => bodyDay(k, { warnings: [{ id: 'wrist', diff: 0.9 }, { id: 'breathing', diff: -1.4 }] });
+const NOTICE = /<button class="alert" data-a="cardOpen" data-id="(\w+)">([\s\S]*?)<\/button>/g;
+
+test('the notice of a reading far above usual opens that reading, and only on Today', async () => {
+  const far = k => bodyDay(k, { warnings: [{ id: 'wrist', diff: 0.9 }, { id: 'breathing', diff: 1.4 }] });
   const { app } = await openBody(far);
-  const notices = [...app.screen().matchAll(/<button class="alert" data-a="cardOpen" data-id="(\w+)">([\s\S]*?)<\/button>/g)];
+  const notices = [...app.screen().matchAll(NOTICE)];
   assert.deepEqual(notices.map(m => m[1]), ['wrist', 'breathing']);
   assert.match(words(notices[0][2]), /wrist temperature was 0\.9 °C above your usual\. Open Wrist temperature$/);
+  assert.match(words(notices[1][2]), /breathing rate was 1\.4 a minute above your usual\. Open Breathing rate$/);
   await app.tap('readyOpen');
   assert.match(app.screen(), /class="status bodywarn"><div class="alert">/);
+});
+
+test('a reading far below usual is no notice, on Today or on ATP opened', async () => {
+  // an iPhone app from before this rule may still send one
+  const one = k => bodyDay(k, { warnings: [{ id: 'wrist', diff: -0.9 }, { id: 'breathing', diff: 1.4 }] });
+  const { app } = await openBody(one);
+  assert.deepEqual([...app.screen().matchAll(NOTICE)].map(m => m[1]), ['breathing']);
+  assert.doesNotMatch(words(app.screen()), /below your usual\./);
+  for (const warnings of [[{ id: 'wrist', diff: -0.9 }, { id: 'breathing', diff: -1.4 }], [{ id: 'wrist', diff: 0 }]]) {
+    const { app } = await openBody(k => bodyDay(k, { warnings }));
+    assert.doesNotMatch(app.screen(), /bodywarn/);
+    await app.tap('readyOpen');
+    assert.doesNotMatch(app.screen(), /bodywarn/);
+  }
 });
 
 test('each reading is a row with its unit and a chip that says how far it is from the usual', async () => {

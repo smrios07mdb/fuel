@@ -282,7 +282,6 @@ private func load(_ log: TrainingLog = TrainingLog(age: 40), _ change: (inout Bo
         #expect(judged { ($0.wrist, $0.breathing) = (34.6, 14.3) }.warnings == nil)
         let warm = judged { $0.wrist = 35.4 }
         #expect(warm.warnings == [.init(id: "wrist", diff: 0.9)] && warm.warnings?.first?.short == "Wrist temp up")
-        #expect(judged { $0.wrist = 33.5 }.warnings?.first?.short == "Wrist temp down")
         let both = judged { ($0.wrist, $0.breathing) = (35.4, 16) }
         #expect(both.warnings?.map(\.short) == ["Wrist temp up", "Breathing up"])
         // Far in spreads but not in itself: a very even month would make a tenth of a degree look like much.
@@ -293,6 +292,47 @@ private func load(_ log: TrainingLog = TrainingLog(age: 40), _ change: (inout Bo
         // It does not wait for Ready.
         let without = judged { ($0.hrv, $0.hrvReadings, $0.wrist) = (nil, nil, 35.4) }
         #expect(without.ready == nil && without.warnings?.count == 1)
+    }
+
+    /// The names of the readings a night warns of.
+    private func warned(
+        nights: Int = 40, spread: Double? = nil, wrist: Double = 34.5, breathing: Double = 14
+    ) -> [String] {
+        // With a spread, the nights before are that far either side of 34.5 and 14 in turn, so it is their spread.
+        let row = judged(nights: nights, before: { n, day in
+            guard let spread else { return }
+            let side: Double = abs(n) % 2 == 0 ? 1 : -1
+            (day.wrist, day.breathing) = (34.5 + side * spread, 14 + side * spread * 2)
+        }) { ($0.wrist, $0.breathing) = (wrist, breathing) }
+        return row.warnings?.map(\.id) ?? []
+    }
+
+    @Test func aReadingWarnsJustOverItsOwnLimitAndNotJustUnder() {
+        // The usual is 34.5 and 14.0, and the nights differ little: 2.5 spreads is under 0.3 degrees and 1 breath.
+        #expect(settings.warning == .init(spreads: 2.5, wristDegrees: 0.5, breaths: 1))
+        #expect(warned(wrist: 35.0) == [] && warned(wrist: 35.1) == ["wrist"])
+        #expect(warned(breathing: 15.0) == [] && warned(breathing: 15.1) == ["breathing"])
+    }
+
+    @Test func aReadingWarnsJustOverTwoAndAHalfSpreadsAndNotJustUnder() {
+        // The nights before are 0.3 degrees and 0.6 breaths either side of the usual: 2.5 spreads is near 0.76 and 1.5.
+        #expect(warned(spread: 0.3, wrist: 35.2) == [] && warned(spread: 0.3, wrist: 35.3) == ["wrist"])
+        #expect(warned(spread: 0.3, breathing: 15.4) == [] && warned(spread: 0.3, breathing: 15.6) == ["breathing"])
+    }
+
+    @Test func aReadingFarBelowUsualNeverWarns() {
+        for (wrist, breathing) in [(34.0, 13.0), (33.5, 12.4), (31.0, 9.0)] {
+            #expect(warned(wrist: wrist, breathing: breathing) == [])
+            #expect(warned(spread: 0.3, wrist: wrist, breathing: breathing) == [])
+        }
+        // One far below does not hide the other far above.
+        #expect(warned(wrist: 33.0, breathing: 16) == ["breathing"] && warned(wrist: 35.4, breathing: 12) == ["wrist"])
+    }
+
+    @Test func tooFewNightsToKnowTheUsualNeverWarn() {
+        #expect(settings.usual.leastNights == 7)
+        #expect(warned(nights: 6, wrist: 36.5, breathing: 18) == [])
+        #expect(warned(nights: 7, wrist: 36.5, breathing: 18) == ["wrist", "breathing"])
     }
 
     @Test func theTrendIsTheLastSevenNightsAgainstThoseBefore() {

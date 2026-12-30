@@ -83,7 +83,7 @@ const WHAT={
 const WHAT_ROW={hrv:'What heart rate variability is',resting:'What resting heart rate is',breathing:'What breathing rate is',onTime:'What sleep on time is',
   steps:'Where your steps come from',burn:'What burn is',wrist:'What wrist temperature is',vo2max:'What VO2 max is'}; // a weigh-in needs no words
 function whatRow(id,n,data,now){
-  const normal=data&&data.low!=null&&data.high!=null&&(id==='wrist'?'A notice on Today needs two things: more than 0.5\u00a0°C from your usual, and far more than your nights usually differ.'
+  const normal=data&&data.low!=null&&data.high!=null&&(id==='wrist'?'A notice on Today needs two things: more than 0.5\u00a0°C above your usual, and far more than your nights usually differ. A night below your usual never shows one.'
     :['hrv','resting','breathing','onTime'].includes(id)&&`Your normal range is where half of your last 30 ${id==='onTime'?'single ':''}${n.daily?'days':'nights'} were.`);
   return WHAT_ROW[id]?foldRow('what',WHAT_ROW[id],[WHAT[id](now,n),normal].filter(Boolean).map(t=>`<p>${t}</p>`).join('')):'';
 }
@@ -325,9 +325,9 @@ function doCard(id,r,data,b,now,k){
   }
   if(id==='resting')return card(d>=5?(now?'Go easier today.':'It was a day to go easier.'):'Nothing to fix.',['A resting heart rate 5 bpm or more above your usual is a sign to go easier that day.'],atp);
   if(id==='breathing')return card(d>=1?(now?'Take today easy.':'It was a day to take easy.'):'Nothing to do.',
-    ['A jump of 1 breath a minute or more can come before you feel ill.'+(d>=1?'':' Take that day easy.')],atp);
+    ['A jump of 1 breath a minute or more can show as an illness starts.'+(d>=1?'':' Take that day easy.')],atp);
   if(id==='wrist')return card(d>.5?(now?'Take today easy.':'It was a day to take easy.'):'Nothing to do.',
-    ['More than 0.5\u00a0°C above your usual can come before you feel ill.'+(d>.5?'':' Take that day easy.')]);
+    ['More than 0.5\u00a0°C above your usual can show as an illness starts.'+(d>.5?'':' Take that day easy.')]);
   if(id==='onTime'){
     const t=b.tonight,same='The same bedtime every night raises this number most.',sleep=pageRow('Open Sleep','data-a="cardLink" data-id="sleep"');
     if(!(d<0))return card('Nothing to fix.',[same],sleep);

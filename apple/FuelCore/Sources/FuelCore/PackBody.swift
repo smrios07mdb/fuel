@@ -115,7 +115,7 @@ public struct PackBody: Codable, Equatable, Sendable {
     public var learning: Bool?
     /// Why `day` has no Ready, when learning is not why: a `BodyScores.Why`.
     public var why: String?
-    /// The readings of `day` that are far from usual.
+    /// The readings of `day` that are far above usual.
     public var warnings: [BodyScores.Warning]?
     /// His usual heart rate variability (RMSSD).
     public var rmssd: Usual?

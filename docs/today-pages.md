@@ -30,7 +30,7 @@ This is what was on main on Dec 25, 2026, read from the page's own code. Since D
 | 11 | Edit | Opens the sheet that chooses and orders the tiles | Stays |
 | 12 | This week | Opens the week, month and 6 months | Stays |
 | 13 | How ATP is worked out | Opens ATP, the same page as 4 | Stays |
-| | The notice for a wrist temperature or breathing rate far from usual | Nothing | New: that reading's page |
+| | The notice for a wrist temperature or breathing rate far above usual | Nothing | New: that reading's page |
 | | The tabs and the plus | Change the screen, open the add sheet | Stay |
 
 Seven things open something today and six do not. After this design every one of them leads somewhere.
@@ -106,7 +106,7 @@ No page gives a diagnosis.
 
 ![The three pages without all five cards](today-pages/11-three-more.png)
 
-- **Wrist temperature** has no "What moved it". Its band is not a normal range: it is within 0.5 °C of your usual, where Today never shows a notice. Outside it, a notice also needs the night to be more than 2.5 spreads from your usual: far more than your nights usually differ.
+- **Wrist temperature** has no "What moved it". Its band is not a normal range: it is within 0.5 °C of your usual, where Today never shows a notice. Above it, a notice also needs the night to be more than 2.5 spreads above your usual: far more than your nights usually differ. A night below your usual never shows a notice.
 - **VO2 max** is not taken every day. It has no normal range, no week and no "What moved it". The number says its day, and the chart shows Month and 6 months.
 - **Weight** has no range, no chart and no "What moved it". One row leads to the chart Progress already draws. With no weigh-in that day, the page shows two dashes and says to log one.
 

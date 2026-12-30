@@ -92,11 +92,11 @@ test('a reading\'s page says what it is now, whether that is normal, how it move
     + 'What heart rate variability is The small changes in time between heartbeats, read while you sleep. Higher usually means your body has recovered. Your normal range is where half of your last 30 nights were.');
   const says = {
     resting: [/Lower usually means your body has recovered\./, /Usual 52 bpm\. Normal 50 to 54\./, /Last 7 nights 53 bpm, 1 above usual Last 30 nights 52 bpm, same as the 30 before What you can do Nothing to fix\. A resting heart rate 5 bpm or more above your usual is a sign to go easier that day\. How ATP/],
-    breathing: [/14\.1 breaths a minute Same as usual/, /Inside your normal range\./, /What you can do Nothing to do\. A jump of 1 breath a minute or more can come before you feel ill\. Take that day easy\./],
+    breathing: [/14\.1 breaths a minute Same as usual/, /Inside your normal range\./, /What you can do Nothing to do\. A jump of 1 breath a minute or more can show as an illness starts\. Take that day easy\./],
     onTime: [/as the mean of your last 7 nights\./, /last 7 nights your usual/, /Usual 81%\. Normal 74 to 88\./, /half of your last 30 single nights were\.$/, /Each dot is one night\. Last night 78%, 3 below usual/, /Be asleep by 10:50 PM tonight\. That gets you the 7:55 you need\. The same bedtime every night raises this number most\. Open Sleep What sleep on time is /],
     steps: [/8,420 steps so far 680 below usual/, /Against your usual 680 steps behind a usual day at 2:10 PM\. Half of your last 30 days ended between 9,300 and 12,600\. How it has moved/, /usual day, 11,200 today so far Last 6 full days 10,000 a day, 1,200 below usual Last 30 days 11,200 a day, 400 above the 30 before/, /A short walk gets you back to a usual day\. Steps are in none of the three scores\. A brisk walk can add to Load through heart rate\. Open Load Where your steps come from Steps today/],
     burn: [/2,710 kcal so far 70 above usual/, /At rest 1,810 kcal Moving 900 kcal/, /Against your usual 70 kcal ahead of a usual day at 2:10 PM\. Half of your last 30 days ended between 2,480 and 2,820\. How it has moved/, /Nothing to do here\. Your kcal target on Foods uses your daily burn, so it can differ from this reading\. Open Foods What burn is /],
-    wrist: [/Close to your usual\. last night your usual never a notice/, /A notice on Today needs two things: more than 0\.5 °C from your usual, and far more than your nights usually differ\./, /Nothing to do\. More than 0\.5 °C above your usual can come before you feel ill\. Take that day easy\. What wrist temperature is /],
+    wrist: [/Close to your usual\. last night your usual never a notice/, /A notice on Today needs two things: more than 0\.5 °C above your usual, and far more than your nights usually differ\. A night below your usual never shows one\./, /Nothing to do\. More than 0\.5 °C above your usual can show as an illness starts\. Take that day easy\. What wrist temperature is /],
     vo2max: [/Your usual is 45\.8\. The mean of the readings before this one\. It has no normal range\./, /Month 6 months your usual One mark a month, its mean\. It is not taken every day, so there is no week\. Readings in 6 months 14 Latest before this 45\.8 on/, /Nothing to do today\. Apple estimates it from an outdoor walk, run or hike with your watch\. What VO2 max is /],
     weight: [/179\.9 lb 0\.9 below usual Against your usual Your usual is 180\.8 lb\. The mean of your weigh-ins in the 30 days before\. Neither side is good or bad\. How it has moved Progress already draws your weight\. Weight chart What you can do Nothing to do\. Weigh at the same time each morning, so the days compare\.$/],
   };
@@ -125,6 +125,14 @@ test('what to do keeps to the day\'s ATP, and a past day is given no advice for 
   }
   assert.match(await openReading(app, 'resting', bodyDay(k)), /last night your usual/);
   await app.tap('cardClose');
+  // far below usual is said on the reading's own page, and is nothing to act on
+  for (const [id, value, says] of [['wrist', 33.6, /0\.9 below usual .*More than 0\.5 °C below your usual\. .*Nothing to do\. More than 0\.5 °C above your usual can show as an illness starts\. Take that day easy\./],
+    ['breathing', 12.4, /1\.6 below usual .*Nothing to do\. A jump of 1 breath a minute or more can show as an illness starts\. Take that day easy\./]]) {
+    const below = await openReading(app, id, withNumber(k, id, n => ({ ...n, value, diff: Math.round((value - n.usual) * 10) / 10, tone: undefined })));
+    assert.match(below, says, below);
+    assert.doesNotMatch(below, /before you feel ill|Take today easy/);
+    await app.tap('cardClose');
+  }
   await app.tap('bodyStep', { n: -1 });
   const before = app.run('addDays(today(),-1)');
   const past = await openReading(app, 'hrv', bodyDay(before));
@@ -619,11 +627,12 @@ test('the Wrist temperature page says a notice needs more than its 0.5 °C', () 
   // the app also needs the night to be far outside how much the nights differ (BodyScores.swift, warnings)
   const { wristDegrees, spreads } = scoreRules().warning;
   const page = todayPhone('11-three-more', 'Wrist temperature');
-  assert.ok(page.includes(`A notice on Today needs two things: more than ${wristDegrees} °C from it, and far more than your nights usually differ.`), page);
+  assert.ok(page.includes(`A notice on Today needs two things: more than ${wristDegrees} °C above it, and far more than your nights usually differ. A night below it never shows one.`), page);
   assert.doesNotMatch(page, /from it shows a notice|no notice/);
   assert.match(page, /never a notice/);
   assert.ok(todayDoc.includes(`within ${wristDegrees} °C of your usual, where Today never shows a notice.`));
-  assert.ok(todayDoc.includes(`more than ${spreads} spreads from your usual`));
+  assert.ok(todayDoc.includes(`more than ${spreads} spreads above your usual`));
+  assert.ok(todayDoc.includes('A night below your usual never shows a notice'));
 });
 
 test('the Steps and Burn pages use no figure the phone does not keep', () => {

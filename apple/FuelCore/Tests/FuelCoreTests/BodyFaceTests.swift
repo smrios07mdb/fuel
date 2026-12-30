@@ -187,6 +187,11 @@ private func plain(_ text: String?) -> String? { text?.replacingOccurrences(of: 
         #expect(face.trend == "7-day HRV down" && face.warning == "Wrist temp up, Breathing up")
         #expect(face.readyWords == "ATP, 72 of 100, Go, 7-day HRV down")
         #expect(face.block == .init(title: "Go", line: "Aim for Load 11.5 to 14.5"))
+        // One far below usual, as a version before this one sent, is not shown.
+        body.warnings = [.init(id: "wrist", diff: -0.8), .init(id: "breathing", diff: 1.4)]
+        #expect(BodyFace(body, at: noon, timeZone: utc).warning == "Breathing up")
+        body.warnings = [.init(id: "wrist", diff: -0.8)]
+        #expect(BodyFace(body, at: noon, timeZone: utc).warning == nil)
         // Neither is carried into the next day.
         let later = BodyFace(body, at: at(36), timeZone: utc)
         #expect(later.trend == nil && later.warning == nil)
