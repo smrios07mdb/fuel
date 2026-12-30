@@ -54,6 +54,22 @@ public struct ScoreSettings: Codable, Equatable, Sendable {
             public var spreads, leastPoints: Double
         }
 
+        /// Where the Sleep cell changes colour (`docs/three-cells.md`, "Sleep"): blue from `good` up, orange from
+        /// `medium` up, red under it. From `sparks` up a good night has two sparks. They are in no score.
+        public struct Steps: Codable, Equatable, Sendable {
+            public var good, medium, sparks: Double
+
+            public init(good: Double, medium: Double, sparks: Double) {
+                (self.good, self.medium, self.sparks) = (good, medium, sparks)
+            }
+
+            /// Sergio's pick of Dec 29, 2026. A settings file from before the steps has none, and gets these.
+            public static let first = Steps(good: 67, medium: 34, sparks: 75)
+
+            /// The steps of `scores.json`, read once.
+            public static let bundled = (try? ScoreSettings.bundled())?.sleep.colourSteps ?? first
+        }
+
         /// The share of the hours needed that scores 0. From there Sleep rises evenly to 100 at all of them.
         public var hoursZeroAt: Double
         /// The most that falling asleep off his usual time, and time awake, each take away, as a share of what the hours
@@ -73,6 +89,11 @@ public struct ScoreSettings: Codable, Equatable, Sendable {
         public var usualWakeIfUnknownHour, lateWakeHours: Double
         /// A move to a time zone this many hours away or more leaves On time out, for so many nights for each hour.
         public var moveLeastHours, moveNightsPerHour: Double
+        /// Nil in a settings file from before the Sleep cell had colours.
+        public var steps: Steps?
+
+        /// The steps to draw by.
+        public var colourSteps: Steps { steps ?? .first }
     }
 
     /// One number for each reading Ready is made of.

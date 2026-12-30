@@ -21,6 +21,9 @@ enum Look: String, CaseIterable {
     var line: Color { self == .black ? Color(hex: 0x4B4180) : .ink }
     /// Light's buttons, focused box and violet block stand on a hard ink shadow.
     var shadow: Color { self == .black ? .clear : .ink }
+    /// The chosen part of a switch, and the words on it.
+    var chosen: Color { self == .black ? .white : .ink }
+    var chosenText: Color { self == .black ? .ink : .white }
 }
 
 extension Color {

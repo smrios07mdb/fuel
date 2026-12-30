@@ -18,9 +18,14 @@ final class LiveReader: Sendable {
         let calendar = HealthDays.calendar()
         return settings.flatMap {
             LiveReady(
-                body, LiveDay.kept(in: HRVReader.folder, now: now, calendar: calendar),
+                body, LiveDay.kept(in: HRVReader.folder, body, now: now, calendar: calendar),
                 own: WorkoutStore.own(in: HRVReader.folder, now: now), now: now, settings: $0, calendar: calendar)
         }
+    }
+
+    /// Whether the watch has read the night after the day of `body`, which ends that day.
+    static func slept(_ body: PackBody?, now: Date = .now) -> Bool {
+        LiveDay.kept(in: HRVReader.folder, body, now: now, calendar: HealthDays.calendar()).slept == true
     }
 
     /// The same after a read. `atOnce` reads also when the last read was a moment ago.
@@ -48,7 +53,7 @@ final class LiveReader: Sendable {
     private func read(_ body: PackBody?, atOnce: Bool) async {
         let (calendar, now) = (HealthDays.calendar(), Date.now)
         guard HKHealthStore.isHealthDataAvailable(),
-            let from = LiveDay.kept(in: HRVReader.folder, now: now, calendar: calendar)
+            let from = LiveDay.kept(in: HRVReader.folder, body, now: now, calendar: calendar)
                 .next(body, now: now, atOnce: atOnce, calendar: calendar)
         else { return }
         async let heart = try? heart(from.heart..<now, calendar)
@@ -62,7 +67,7 @@ final class LiveReader: Sendable {
         async let workouts = try? workouts(from.workouts)
         let read = await (heart: heart, sleep: sleep, workouts: workouts, hrv: hrv, active: active)
         // Taken again after the wait: the app and the face part may both have been reading.
-        var day = LiveDay.kept(in: HRVReader.folder, now: now, calendar: calendar)
+        var day = LiveDay.kept(in: HRVReader.folder, body, now: now, calendar: calendar)
         day.take(
             heart: read.heart, from: from.heart, sleep: read.sleep, workouts: read.workouts, hrv: read.hrv,
             active: read.active, now: now, calendar: calendar)

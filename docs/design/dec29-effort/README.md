@@ -58,6 +58,16 @@ Black is built from the same layout with the Black colours of `docs/watch-look.m
 
 A workout with no set done is not saved, so it is not asked about.
 
+## The watch as built
+
+Drawn from the app's own views on a Mac, at 211 × 257, with made-up data. No simulator and no watch.
+
+![The watch as built, Light](05-watch-built-light.png)
+
+![The watch as built, Black](06-watch-built-black.png)
+
+The last picture of each is not in the drawings above. It is the last workout of a program, saved today: there is no list then, so the row stands under "No workout waiting".
+
 ## 3. The iPhone
 
 ![The iPhone](03-iphone.png)

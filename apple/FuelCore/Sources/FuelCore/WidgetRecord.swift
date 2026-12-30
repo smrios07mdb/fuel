@@ -28,6 +28,9 @@ public struct WidgetRecord: Codable, Equatable, Sendable {
         /// Seconds: how long he slept, and how long he needed to. A file of an older app has no `needed`.
         public var asleep, needed: Double?
         public var hrv, resting, breathing, burn: Reading?
+        /// How long the day goes on past its midnight with nothing newer (`LongDay`). Nil with no Ready, and in a file of an
+        /// older app.
+        public var until: Date?
 
         public init(day: String, loadTop: Double) { (self.day, self.loadTop) = (day, loadTop) }
     }
@@ -89,6 +92,7 @@ public struct WidgetRecord: Codable, Equatable, Sendable {
     /// while the phone is locked.
     public mutating func takeBody(folder: URL, now: Date = .now, calendar: Calendar) throws {
         guard scores == true else { return body = nil }
+        let now = LongDay.now(folder: folder, now, calendar: calendar)
         let day = HealthDays.key(now, calendar)
         let updating = try BodyStore(folder: folder).updating()
         if updating, let body, body.sleep != nil || body.ready != nil || body.load != nil { return }
@@ -126,6 +130,7 @@ extension WidgetRecord.Body {
         self.init(day: reply.k, loadTop: loadTop)
         (sleep, ready, load) = (reply.sleep, reply.ready, reply.load)
         (band, from, to) = (reply.band, reply.loadFrom, reply.loadTo)
+        until = reply.ready == nil ? nil : reply.wake.map(LongDay.end)
         (asleep, needed) = (reply.asleep, reply.needed)
         func reading(_ id: String) -> WidgetRecord.Reading? {
             guard let number = reply.numbers.first(where: { $0.id == id }), let value = number.value else { return nil }

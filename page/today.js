@@ -9,10 +9,14 @@
    has readings, so the website has no Today */
 const hasToday=()=>!!(window.fuelHealth&&window.fuelHealth.body);
 let bodyDays={}; // the answers by day, shown while a newer one is on its way
-const bodyKey=()=>ui.bodyDay||today(); // ui.bodyDay is null on today, so that midnight moves it on
+/* the day Today is on. Past midnight that is still the day he woke up on, until the new night is in. The app says so
+   (LongDay.swift): asked for the new date, it answers with the day before, and the new date in still */
+let goesOn=null; // {k, on}: day k goes on past midnight, on date on
+const bodyToday=()=>goesOn&&goesOn.on===today()?goesOn.k:today();
+const bodyKey=()=>ui.bodyDay||bodyToday(); // ui.bodyDay is null on today, so that the next day moves it on
 function askBody(){
   if(!hasToday()||!healthOn()||unopened)return;
-  const k=bodyKey();
+  const k=ui.bodyDay||today(); // the date, also while the day before goes on: the answer says when that is over
   try{window.fuelHealth.body(k)}catch(e){bodyArrived(JSON.stringify({ok:false,k}))}
   askReading();askWorkout(); // and what the open page draws of it
 }
@@ -24,13 +28,22 @@ function askProgress(){ // the ATP line's figures, or the ATP chart when that is
 function askOpenScores(){ // what the open screen shows of the scores, after new readings or new watch entries
   if(onHealthPage())askScores();if(ui.tab==='today')askBodyTab();if(ui.tab==='progress')askProgress();
 }
+/* a workout's page is looked up in the day Today shows, so it closes when that day moves on */
+const closeWorkout=()=>{ui.card=null;if(ui.tab==='today')window.scrollTo(0,0)};
 function bodyArrived(reply){
   let r=null;try{r=JSON.parse(reply)}catch(e){}
   if(!r||!isDay(r.k))return;
   const was=bodyDays[r.k];
   if(!r.ok&&was&&was.ok&&document.hidden)return; // the phone is locked. What is here stands until mTOR is looked at again, and then it asks
+  const from=bodyKey();
+  if(r.ok&&isDay(r.still))goesOn={k:r.k,on:r.still};
+  else if(r.ok&&r.k===today())goesOn=null;
   bodyDays[r.k]=r.ok&&Array.isArray(r.numbers)&&Array.isArray(r.workouts)&&Array.isArray(r.parts)?r:{ok:false,k:r.k};
   workoutRead(r.k,was);
+  if(from!==bodyKey()){ // the open page is of another day now
+    if(ui.card&&ui.card.id==='workout')closeWorkout();
+    if(ui.tab==='today'&&!ui.span)askReading();
+  }
   if(ui.tab==='today'&&r.k===bodyKey())showAdded();
 }
 /* Tor, the ATP score, in a box of 56 as the round watch face part draws it (`tor` in docs/tor-everywhere/source/gen.py).
@@ -332,7 +345,7 @@ function foodShort(k){
   return {protein:Math.max(0,r0(T.p)-r0(t.p)),kcal:t.kcal<0.9*T.kcal?r0(T.kcal)-r0(t.kcal):0};
 }
 function cellCard(b,k,workout){ // {html, starts}: starts says the button opens that workout, so My day leaves its row out
-  const m=todayMessage({d:b,past:k!==today(),workout,short:foodShort(k),reading:b.readings===false&&stillReading(k),nothing:!!(S.healthRead&&S.healthRead.none)});
+  const m=todayMessage({d:b,past:k!==bodyToday(),workout,short:k===today()?foodShort(k):{protein:0,kcal:0},reading:b.readings===false&&stillReading(k),nothing:!!(S.healthRead&&S.healthRead.none)});
   // on a day that says Rest, starting is not what the card asks for
   const button=m.button==='workout'?`<button class="btn${b.band==='Rest'?'':' pri'} full" ${workout.open}>${
       esc(workout.started?`Continue ${workout.name}, ${workout.did} of ${plural(workout.sets,'set')}`:`Start ${workout.name}`)}</button>`
@@ -377,7 +390,7 @@ function myDay(k,b,workout,onButton){
   const door=(icon,ground,name,sub,right,page,attrs)=>healthOn()
     ?row(icon,ground,name,sub,right,'',`data-a="cardOpen" ${attrs}`,CHEV+opensWords(page)):row(icon,ground,name,sub,right);
   const val=(n,unit)=>`<span class="val"><b>${n}</b> <span class="u">${unit}</span></span>`;
-  const planned=k===today()&&workout&&!workout.done&&!onButton;
+  const planned=k===bodyToday()&&workout&&!workout.done&&!onButton;
   let lifted=false;
   // again: another app's record of a workout that has its row (BodyLoad.swift)
   for(const w of b?b.workouts.filter(w=>!w.again).sort((x,y)=>(x.start||Infinity)-(y.start||Infinity)):[]){
@@ -439,7 +452,7 @@ const chevron=d=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d<0?'M1
 /* the week view. ATP opened is behind Tor */
 const todayLinks=()=>window.fuelHealth.bodyWeek?`<div class="card tlinks">${linkRow(bicon('week','vtint'),'This week','data-a="bodyWeekOpen"')}</div>`:'';
 function vToday(){
-  const k=bodyKey(),now=k===today(),b=bodyDays[k];
+  const k=bodyKey(),now=k===bodyToday(),b=bodyDays[k];
   if(ui.span&&healthOn())return vBodyWeek();
   // while an update has the readings read again these are the last scores, maybe those of a day before
   const from=b&&b.of||k,fresh=now&&from===k,any=b&&(b.ready!=null||b.sleep!=null||b.load!=null);
@@ -447,7 +460,7 @@ function vToday(){
   if(ui.card&&healthOn())return vCard(k,from,b&&b.ok?b:null,fresh);
   const nav=(n,label,sign)=>`<button class="btn round" data-a="bodyStep" data-n="${n}" aria-label="${label}">${sign}</button>`;
   // the large title has no room for a year beside the buttons, so the line under it says it
-  const head=`<div class="top foodtop"><div><h1>${now?'Today':monthDay(k)}</h1><p>${now?niceDate(k):dayDiff(k,today())===1?'Yesterday':parseD(k).toLocaleDateString('en-US',{weekday:'long'})+(oldDay(k)?', '+k.slice(0,4):'')}</p></div><div class="datenav">${nav(-1,'Previous day',BACK)}${now?'':nav(1,'Next day',NEXT)}${gearBtn()}</div></div>${recoverNote()}${now?goalNotice():''}`;
+  const head=`<div class="top foodtop"><div><h1>${now?'Today':monthDay(k)}</h1><p>${now?niceDate(k)+(k===today()?'':', until you sleep'):dayDiff(k,bodyToday())===1?'Yesterday':parseD(k).toLocaleDateString('en-US',{weekday:'long'})+(oldDay(k)?', '+k.slice(0,4):'')}</p></div><div class="datenav">${nav(-1,'Previous day',BACK)}${now?'':nav(1,'Next day',NEXT)}${gearBtn()}</div></div>${recoverNote()}${now?goalNotice():''}`;
   const workout=todayWorkout(k),say=(text,more='')=>`<div class="card tsay"><p class="ans">${text}</p>${more}</div>`;
   const wait=(b,more='')=>say(rereadLine(b),more+(b.waits==='failed'?`<div class="btns" style="margin:12px 0 8px">${btn(['Try again','data-a="bodyReread"'])}</div>`:''));
   const rest=myDay(k,b&&b.ok?b:null,workout)+todayLinks();
@@ -509,7 +522,7 @@ function liveState(b){
   const r=b.live;
   if(b.ready==null)return 'noscore'; // the watch starts from the morning number
   if(!r||!isNum(r.at)||!isNum(r.value)||!isDay(r.day))return 'none';
-  if(r.day!==today())return 'day';
+  if(r.day!==bodyToday())return 'day';
   return Date.now()-liveSeen(r)<LIVE_FRESH?'now':'old';
 }
 const LIVE_PARTS=[['activity','Activity','Today’s Load'],['vitals','Vitals','Readings by night and day'],['sleep','Sleep','Last night and the week']];
@@ -560,7 +573,7 @@ function atpWeek(marks){
 function weekCard(b){
   const w=b.week;if(!w||!Array.isArray(w.marks)||!w.marks.length)return '';
   const last=w.marks.at(-1).k;
-  return `<div class="card bcard weekcard"><div class="micro">${last===today()?'Last 7 days':`7 days to ${niceDate(last)}`}</div><h2>${esc(w.title)}</h2>${atpWeek(w.marks)}${
+  return `<div class="card bcard weekcard"><div class="micro">${last===bodyToday()?'Last 7 days':`7 days to ${niceDate(last)}`}</div><h2>${esc(w.title)}</h2>${atpWeek(w.marks)}${
     window.fuelHealth.bodyWeek?pageRow('Week, month and 6 months','data-a="bodyWeekOpen"'):''}</div>`;
 }
 function loadCard(b,now){
@@ -671,7 +684,7 @@ function habitCards(h){
   return card('What helps',h.helps.map(row).join('')||none('Nothing stands out yet.'))+card('What hurts',h.hurts.map(row).join('')||none('Nothing stands out yet.'),note);
 }
 function vBodyWeek(){
-  const span=ui.span,r=bodyWeeks[span],back={week:6,month:29,half:181}[span],t=today();
+  const span=ui.span,r=bodyWeeks[span],back={week:6,month:29,half:181}[span],t=bodyToday();
   charts={};chartW=chartWidth()-4; // this card has 16 of padding, not 14
   const from=r&&r.ok?r.marks[0].k:addDays(t,-back),to=r&&r.ok?r.marks.at(-1).to||r.marks.at(-1).k:t;
   const home=ui.tab==='progress'?['pgBack','Progress']:['bodyWeekClose',ui.ready?SCORE:'Today'];
@@ -690,7 +703,7 @@ function vBodyWeek(){
 
 /* ---------- actions ---------- */
 Object.assign(A,{
-  bodyStep(d){const k=addDays(bodyKey(),+d.n);if(k>today())return;ui.bodyDay=k===today()?null:k;render();askBody()},
+  bodyStep(d){const k=addDays(bodyKey(),+d.n);if(k>bodyToday())return;ui.bodyDay=k===bodyToday()?null:k;render();askBody()},
   bodyReread(){askHealth(true);askBody()},
   bodyAsk(){delete bodyDays[bodyKey()];render();askBody()},
   bodyHealth(){folds.clear();ui.tab='settings';ui.sp='health';window.scrollTo(0,0);render();askScores()},

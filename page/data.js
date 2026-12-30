@@ -366,8 +366,9 @@ function rollDay(){
   if(now===was)return;
   ui.now=now;if(ui.date===was)ui.date=now;
   if(ui.week===monday(was))ui.week=monday(now);
-  // a workout's page is looked up in the day Today shows, so it closes when that day moves on
-  if(ui.card&&ui.card.id==='workout'&&!ui.bodyDay){ui.card=null;if(ui.tab==='today')window.scrollTo(0,0)}
+  // with an ATP the day goes on past midnight, and the app's next answer says if not (page/today.js)
+  if(was===addDays(now,-1)&&bodyDays[was]&&bodyDays[was].ready!=null)goesOn={k:was,on:now};
+  else if(ui.card&&ui.card.id==='workout'&&!ui.bodyDay)closeWorkout();
   if(followProgramDays())save(); // a new week can have a new number of training days
   queuePack(); // the pack's totals are for one day
   if(document.body.classList.contains('sheet')){ui.crossed=true;if(ui.redate)ui.redate(was)}
@@ -975,8 +976,9 @@ function writeHTML(){ // on Settings, Apple Health, once connected
 /* undo: a copy of everything, taken before a change */
 function keep(){const was=keptLast=JSON.stringify(S);if(!toast.undo)taken=[]; // what was noted for an Undo that is over
   return()=>{S=JSON.parse(was);normalize(S);writeAll=true;save();
-  if(document.body.classList.contains('sheet')){if($('#plist'))drawPicker();else closeSheet()} // an open editor still holds the old data
-  render()}}
+  const felt=$('#feltsheet'); // drawn from the data alone, so it stays open
+  if(document.body.classList.contains('sheet')){if($('#plist'))drawPicker();else if(!felt)closeSheet()} // an open editor still holds the old data
+  render();if(felt&&document.body.classList.contains('sheet'))feltSheet()}}
 function undoable(msg,change){const back=keep();change();save();render();done(msg,back)}
 
 /* ---------- the watch ---------- */
