@@ -73,7 +73,7 @@ for _w in STATES:                   # the barbell must be inside the circle of t
     _far = max([math.hypot(x - 28, y - 28) + RX for x, y in corners(_w)] + [math.hypot(BAR_END - 28, BAR_Y + (BEND if _w == 'over' else 0) - 28) + 1])
     assert _far + .4 <= 28, 'the barbell leaves the circle of the round part: %s' % _w
 
-# The aim lines. Sergio chose on Dec 29, 2026 that they are fixed marks: they do not show where today's aim is, and
+# The aim lines. Sergio's coordinator picked on Dec 29, 2026 that they are fixed marks (docs/three-cells.md): they do not show where today's aim is, and
 # they do not move with the aim: they stand in the one place that is free at every aim, under the plates
 # and beside the number, where the cell is widest. The fill is measured against them.
 HIGH_Y, LOW_Y, THICK = 29.0, 34.6, 2.2        # the middle of the upper lines and of the lower ones, which the fill runs to, and how thick a line is

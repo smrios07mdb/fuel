@@ -27,7 +27,7 @@ All three have the same height, line, eyes and number size, but for Load's longe
 | Medium, 34 to 66 | sun | eyes half open |
 | Bad, 33 and under | coral | wide awake, with bags |
 
-- **Good is 67 and up, medium 34 to 66, bad 33 and under.** Sergio chose these on Dec 29, 2026, after the first choice of 45 and 15, and said so again on the review of these sheets: they are Whoop's steps. 75 is only a step in the drawing, inside good: from there the sleeper has two sparks. Tor's live ATP keeps its own ranges (`docs/body.md`, "The four ranges of the live number"). They are not in `scores.json` yet: build task 2 puts them there.
+- **Good is 67 and up, medium 34 to 66, bad 33 and under.** Sergio chose these on Dec 29, 2026, in place of the first choice of 45 and 15: "why from 45? And 15 to 44? Whoops treats red below 33, orange to 66, and green up from 67". 75 is only a step in the drawing, inside good: from there the sleeper has two sparks. Tor's live ATP keeps its own ranges (`docs/body.md`, "The four ranges of the live number"). They are not in `scores.json` yet: build task 2 puts them there.
 - This sets the colours only. How the Sleep score is worked out does not change here. Sergio finds it runs high, and a task of its own looks at that.
 - **The sleeper is never Tor Empty, old or dim.** The cap and the bean say Sleep at every score. A sleeper with shut eyes is never coral: a coral sleeper is wide awake, where a coral Tor has his eyes shut. Only Tor has the z.
 - An old score: Tor's dim body, and the number stays. No score: a dashed line and two dashes. The cap stays in both.
@@ -72,7 +72,7 @@ At his aim the picture is nearly the one he saw: the lines are 2.5 lower and the
 
 What the lines no longer say: whether today's aim is high or low. A day with an aim of 0 to 5.5 and one of 16.5 to 19.5 have the lines in the same place. The bar under Load says where the aim is, on its scale of 0 to 21, and the aim is written under it.
 
-**Sergio chose the fixed lines, in two pairs, on Dec 29, 2026**, on the picture of them, over one pair only and over lines that move with the aim.
+**The fixed lines, in two pairs, are the coordinator's pick, not yet Sergio's.** Sergio's coordinator picked this on Dec 29, 2026, after Sergio asked it to resolve what waited on him. Sergio's own words on the lines: "Remember that we need to show lines for the load aim as well". He sees the finished pictures before this merges. The other two ways were one pair only, and lines that move with the aim.
 
 An aim that starts at 0, as on a Rest day, has no under: the cell is aqua from the first minute. Both pairs of lines still show.
 
