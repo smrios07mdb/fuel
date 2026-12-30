@@ -203,7 +203,7 @@ The ink line is 2.9 to 1 on Violet, as it is in the app today, so the light edge
 
 - **Ink** is the look's ink, `#14102B`. The eyes, the number, the barbell and the four lines are ink on every cell colour, on every card.
 - **Outline.** The line of a cell and of Tor's arms is the card's line: ink on Soft light, Sunshine and Violet, `#F1ECFF` on Night blue. The nightcap is white, so its own line stays ink on Night blue too. On the watch the line is ink on Light, and on Black there is none.
-- **Aim.** The aim on Load's bar is Load's colour, flat, with the card's line at its two ends (the table above). The mark at the Load so far has a white middle and an ink line.
+- **Aim.** The aim on Load's bar is Load's colour, flat. On Soft light, Sunshine and Violet it has a 1 px ink line at its two ends. On Night blue it has none. The mark at the Load so far has a white middle and an ink line.
 - **Pale** is 34 parts of the colour and 66 parts of white.
 - **Number:** ink on every colour of these tables. The script stops under 4.5 to 1.
 - **An old score** is the same on every card and for every choice: Tor's dim body `#1B1638` with the line and the number in `#8C84B8`. It has no fill, no lines and no arms.
