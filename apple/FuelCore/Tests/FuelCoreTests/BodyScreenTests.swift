@@ -164,14 +164,15 @@ private func number(_ reply: BodyScreen.Reply, _ id: String) -> BodyScreen.Numbe
 
     @Test func tonightIsTheUsualWakeLessTheSleepNeeded() {
         let plain = made().tonight!
-        #expect(plain.wake == 7 * 60 && plain.fromLoad == 0)
-        #expect(plain.bed == 1440 + plain.wake - plain.base)
+
+        #expect(plain.wake == 7 * 60 && plain.fromLoad > 0)
+        #expect(plain.bed == 1440 + plain.wake - plain.base - plain.fromLoad)
         // A hard hour today asks for more.
         let hard = made {
             $0.workouts = [.init(start: ms(0, 9), end: ms(0, 10), name: "Running", effort: 9)]
         }.tonight!
-        #expect(hard.fromLoad > 0 && hard.base == plain.base)
-        #expect(hard.bed == plain.bed - hard.fromLoad)
+        #expect(hard.fromLoad > plain.fromLoad && hard.usualLoad == nil && hard.base == plain.base)
+        #expect(hard.bed == plain.bed - (hard.fromLoad - plain.fromLoad))
     }
 
     @Test func afterMidnightTheBedtimeIsForTheNightThatEndsToday() {
@@ -193,7 +194,7 @@ private func number(_ reply: BodyScreen.Reply, _ id: String) -> BodyScreen.Numbe
         }
         // Later with no night, it was not recorded, and the bedtime is for the night after.
         let missed = reply(1, at: 9.1)
-        #expect(missed.why == .noSleep && missed.tonight?.fromLoad == 0)
+        #expect(missed.why == .noSleep && missed.tonight?.usualLoad == true)
     }
 
     @Test func theWatchIsNotToldAfterMidnightThatNoSleepWasRecorded() throws {

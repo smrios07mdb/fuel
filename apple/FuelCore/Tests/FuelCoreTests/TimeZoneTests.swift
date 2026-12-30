@@ -189,7 +189,7 @@ private let moves = [
             days, TrainingLog(), day: at(key(21), 0, "Europe/London"), now: at(key(21), 22, "Europe/London"),
             settings: settings, calendar: london)
         #expect(reply.onTimeNeeded == 5 && reply.usualBed == nil && reply.bedOff == nil)
-        #expect(reply.parts?.map(\.id) == ["hours", "inBed"])
+        #expect(reply.parts?.contains { $0.id == "late" } == false)
     }
 
     @Test func aNightIsOfTheDayHeWokeUpOnWhereHeSlept() {

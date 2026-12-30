@@ -63,13 +63,13 @@ private func sum(_ parts: [BodySleep.Part]?, _ value: KeyPath<BodySleep.Part, Do
     (parts ?? []).reduce(0) { total, part in total + part[keyPath: value] }
 }
 
-private func expectAddsUp(_ hours: Double, _ onTime: Double?, _ inBed: Double) {
-    let made = BodyScores.SleepParts(hours: hours, onTime: onTime, inBed: inBed, settings.sleep)
+private func expectAddsUp(_ hours: Double, _ late: Double?, _ broken: Double) {
+    let made = BodyScores.SleepParts(hours: hours, late: late, broken: broken, settings.sleep)
     let points = BodySleep.points(made)
-    #expect(sum(points, \.points) == made.score, "\(hours) \(String(describing: onTime)) \(inBed)")
-    #expect(points.map(\.id) == (onTime == nil ? ["hours", "inBed"] : ["hours", "onTime", "inBed"]))
-    #expect(points.map(\.of) == (onTime == nil ? [100, 0] : [100, 0, 0]))
-    #expect((0...100).contains(points[0].points) && points.dropFirst().allSatisfy { (-20...0).contains($0.points) })
+    #expect(sum(points, \.points) == made.score, "\(hours) \(String(describing: late)) \(broken)")
+    #expect(points.map(\.id) == (late == nil ? ["hours", "broken"] : ["hours", "late", "broken"]))
+    #expect(points.map(\.of) == (late == nil ? [100, 0] : [100, 0, 0]))
+    #expect((0...100).contains(points[0].points) && points.dropFirst().allSatisfy { (-30...0).contains($0.points) })
     #expect(points.allSatisfy { $0.points == $0.points.rounded() })
 }
 
@@ -171,15 +171,15 @@ private actor Health: BodyStore.Source {
             last: { $0.night = lastNight })
         let page = made.page()
         #expect(page.ok && page.k == key(0))
-        #expect([page.asleep, page.inBed, page.line] == [24_480, 27_540, 27_900])
-        #expect(page.parts?.map(\.id) == ["hours", "onTime", "inBed"])
+        #expect([page.asleep, page.inBed, page.line] == [24_480, 27_540, 25_800])
+        #expect(page.parts?.map(\.id) == ["hours", "late", "broken"])
         #expect(page.parts?.map(\.of) == [100, 0, 0])
-        // A quarter of the three 30 minute shortfalls is 22.5 minutes, and there is no Load.
+        // 25 minutes for no Load, and a part of what the night before fell short.
         let need = page.need!
-        #expect([need.start, need.short, need.load, need.total] == [465, 23, 0, 488])
-        #expect(need.shortNights == 3 && need.ofNights == 3 && need.limit == nil)
-        // Half an hour later to bed than usual, and 9 minutes later up.
-        #expect([page.usualBed, page.usualWake, page.bedOff, page.wakeOff] == [1380, 420, 30, 9])
+        #expect(need.start == 430 && need.load == 25 && need.short > 0 && need.naps == 0 && need.held == nil)
+        #expect(need.start + need.load + need.short == need.total)
+        // Half an hour later than usual.
+        #expect([page.usualBed, page.bedOff] == [1380, 30] && page.fell == page.bed && page.awake == 3060)
         #expect(page.onTimeNeeded == nil)
         let stages = BodySleep.Stages(deep: 3720, core: 13_800, rem: 6960, awake: 3060, other: nil)
         #expect(page.stages == stages)
@@ -192,34 +192,37 @@ private actor Health: BodyStore.Source {
         #expect(page.week?.marks.last?.value == 24_480)
     }
 
-    @Test func loadGetsNoMinuteItDidNotAdd() {
+    @Test func theNeedAlwaysAddsUp() {
         var random = Mixed(state: 7)
         for hard in [false, true] {
             for _ in 0..<60 {
-                let nights = (0..<3).map { _ in Double.random(in: 4...8, using: &random) }
+                let asleep = Double.random(in: 3...8, using: &random)
+                let nap = Double.random(in: 0...110, using: &random)
                 let made = Made(nights: 45, before: { n, record in
-                    if n >= -3 { record.night = night(n, asleep: nights[-n - 1]) }
-                    // The same each day, so yesterday's Load is the usual.
+                    if n == -1 {
+                        record.night = night(n, asleep: asleep)
+                        record.naps = [.init(start: ms(n, 14), end: ms(n, 16), asleep: nap * 60)]
+                    }
                     if hard { record.heart = .init(minute: Array(720..<750), bpm: Array(repeating: 130, count: 30)) }
                 })
                 let need = made.page().need!
-                #expect(need.load == 0 && need.start + need.short == need.total, "\(nights)")
-                #expect((need.usualLoad != nil) == hard)
+                #expect(need.start + need.load + need.short + need.naps + (need.held ?? 0) == need.total, "\(asleep) \(nap)")
+                #expect(need.load > 0 && need.short >= 0 && need.naps <= 0 && (need.usualLoad != nil) == hard)
             }
         }
     }
 
-    @Test func aHardDayAndShortNightsReachTheLimit() {
+    @Test func aHardDayAndAShortNightReachTheLimit() {
         let made = Made(
             nights: 40,
             before: { n, record in
                 record.heart = .init(minute: (0..<30).map { 720 + $0 }, bpm: Array(repeating: 100, count: 30))
-                if n >= -3 { record.night = night(n, asleep: 4) }
+                if n >= -3 { record.night = night(n, asleep: 3) }
                 if n == -1 { record.heart = .init(minute: (0..<300).map { 600 + $0 }, bpm: Array(repeating: 170, count: 300)) }
             })
         let need = made.page().need!
-        #expect(need.total == 465 + 90 && need.limit == 90)
-        #expect(need.start + need.short + need.load == need.total)
+        #expect(need.total == 570 && need.held! < 0)
+        #expect(need.start + need.load + need.short + need.held! == need.total)
         #expect(need.yesterday! > need.usualLoad!)
     }
 
@@ -254,27 +257,27 @@ private actor Health: BodyStore.Source {
         #expect(page.ok && page.week == nil && page.month == nil && page.half == nil && page.last7 == nil)
     }
 
-    @Test func beforeThreeNightsOnTimeIsNotCounted() {
+    @Test func beforeThreeNightsBedtimeIsNotCounted() {
         let page = Made(nights: 2).page()
-        #expect(page.parts?.map(\.id) == ["hours", "inBed"] && page.parts?.map(\.of) == [100, 0])
+        #expect(page.parts?.map(\.id) == ["hours"] && page.parts?.map(\.of) == [100])
         #expect(page.onTimeNeeded == 3 && page.usualBed == nil && page.bedOff == nil)
         #expect(page.usual == nil && page.nights == 2 && page.nightsNeeded == 7)
     }
 
     @Test func theTitlesSayHowManyNightsWereUnderWhereTheNeedStarts() {
-        #expect(Made().page().week?.title == "7:45 asleep or more on each of the last 7 nights.")
+        #expect(Made().page().week?.title == "7:10 asleep or more on each of the last 7 nights.")
         let short = Made(before: { n, record in record.night = night(n, asleep: 7) }, last: { $0.night = night(0, asleep: 7) })
-        #expect(short.page().week?.title == "Under 7:45 asleep on each of the last 7 nights.")
-        #expect(short.page().month?.title == "Under 7:45 asleep on each of the last 30 nights.")
-        #expect(short.page().half?.title == "Under 7:45 asleep in each of the last 26 weeks.")
+        #expect(short.page().week?.title == "Under 7:10 asleep on each of the last 7 nights.")
+        #expect(short.page().month?.title == "Under 7:10 asleep on each of the last 30 nights.")
+        #expect(short.page().half?.title == "Under 7:10 asleep in each of the last 26 weeks.")
         let some = Made(before: { n, record in if n >= -3 { record.night = night(n, asleep: 7) } })
-        #expect(some.page().week?.title == "Under 7:45 asleep on 3 of the last 7 nights.")
+        #expect(some.page().week?.title == "Under 7:10 asleep on 3 of the last 7 nights.")
         let gaps = Made(before: { n, record in
             if n == -1 || n == -2 { record.night = nil }
             if n == -3 { record.night = night(n, asleep: 7) }
         })
-        #expect(gaps.page().week?.title == "Under 7:45 asleep on 1 of 5 nights with a reading.")
+        #expect(gaps.page().week?.title == "Under 7:10 asleep on 1 of 5 nights with a reading.")
         // A day that is over is not "the last" 7.
-        #expect(short.page(-1).week?.title == "Under 7:45 asleep on each of these 7 nights.")
+        #expect(short.page(-1).week?.title == "Under 7:10 asleep on each of these 7 nights.")
     }
 }

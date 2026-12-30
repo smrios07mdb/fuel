@@ -281,7 +281,7 @@ enum AppleTuning {
         lines.append("On made-up scores the true number was in the most likely range about 3 times in 4.")
         if !found.sharesFitted { lines.append("live.share stays at \(number2(today[.share])).") }
         if rule.sleep != today.sleep {
-            for (name, path) in [("sleep.offTimesTake", \SleepWeights.offTimes), ("sleep.awakeTakes", \.awake)] {
+            for (name, path) in [("sleep.lateTakes", \SleepWeights.late), ("sleep.brokenTakes", \.broken)] {
                 lines.append(row([name, number2(today.sleep[keyPath: path]), number2(rule.sleep[keyPath: path]), ""]))
             }
             lines.append("The two under sleep also change the Sleep score on Today, and the morning ATP a little.")

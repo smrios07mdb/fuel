@@ -533,7 +533,7 @@ function loadDoCard(b,data){
   const load=+one(b.load),from=b.loadFrom||0,to=b.loadTo,over=load>to;
   const walk=data.walk!=null&&!over&&(data.walk<.1?'An easy 30 minute walk barely moves it from here.':`An easy 30 minute walk adds about ${one(data.walk)} from here.`);
   const extra=b.why!=='nightAhead'&&b.tonight&&b.tonight.fromLoad; // after midnight it is yesterday’s Load
-  const sleep=extra>0&&`Today’s Load adds ${plural(extra,'minute')} to tonight’s sleep need.`;
+  const sleep=extra>0&&(b.tonight.usualLoad?`Tonight’s sleep need counts a usual Load: ${plural(extra,'minute')}.`:`Today’s Load adds ${plural(extra,'minute')} to tonight’s sleep need.`);
   if(over)return card('You are over the aim. Take the rest of the day easy.',[sleep]);
   if(load<from)return card(b.band==='Go'?'A hard session still fits today.':'There is room for an easy session.',
     [[`${one(from-load)} more reaches the aim, and up to ${one(to-load)} fits.`,walk].filter(Boolean).join(' '),sleep]);
@@ -549,7 +549,7 @@ function vLoad(k,from,now){
   const has=data&&data.ok;
   const top=loadHero(b,has?data:null,now),drawn=has&&b.load!=null&&data.line&&data.line.length>1;
   const how=howRow('Load',`Load is how hard your heart worked ${now?'today':'that day'}, 0 to ${LOAD_TOP}. Hard minutes count far more than easy ones, and lifting adds to it.`,
-    drawn&&!b.updating&&data.sessions&&sharesSaid(k,data.sessions),drawn&&data.usual!=null&&data.sleepMinutes&&`Each point above your usual, ${one(data.usual)}, adds ${data.sleepMinutes} minutes to the sleep you need that night.`);
+    drawn&&!b.updating&&data.sessions&&sharesSaid(k,data.sessions),drawn&&data.sleepMinutes&&`A Load of ${one(b.load)} adds ${plural(data.sleepMinutes,'minute')} to the sleep you need that night.`);
   if(b.updating){ // the last numbers: no advice from them
     const line=newsLine(rereadLine(b))+(b.nothing||!isNum(b.at)?'':rnote(`These are your last scores, from ${atWhen(b.at)}.`));
     return head+pageCols(top+line,has?movedCard(data,now):'',how);
@@ -734,7 +734,7 @@ function vWorkout(k){
 /* The Sleep page (docs/today-pages.md): what made the score as points that add up to it, the night, why that many
    hours were needed, how they have moved and what to do. The app works out the parts, the need and the titles from
    the score's own code (BodySleep.swift in apple/FuelCore), and this page draws them and picks the words */
-const PARTS={hours:'Hours',onTime:'On time',inBed:'Asleep in bed'};
+const PARTS={hours:'Hours',late:'Bedtime',broken:'Time awake'};
 const STAGES=[['deep','Deep','violet'],['core','Core','pink'],['rem','REM','aqua'],['other','Asleep, no stage','violet-tint'],['awake','Awake','white']];
 const hm=seconds=>hmm(Math.round(seconds/60));
 const stretch=min=>min<60?plural(min,'minute'):hmm(min); // 40 minutes, 1:12
@@ -751,21 +751,20 @@ function costTitle(data){
     const short=data.need.total-Math.round(data.asleep/60);
     return `Hours cost the most: ${stretch(Math.max(1,short))} short.`;
   }
-  if(id==='inBed')return `Time awake in bed cost the most: ${stretch(Math.round((data.inBed-data.asleep)/60))}.`;
-  const bed=Math.abs(data.bedOff)>=Math.abs(data.wakeOff);
-  return `On time cost the most: ${bed?bedMoved('bed',data.bedOff):bedMoved('up',data.wakeOff)}.`;
+  if(id==='broken')return `Time awake cost the most: ${stretch(Math.round(data.awake/60))}.`;
+  return `Bedtime cost the most: ${bedMoved('asleep',data.bedOff)}.`;
 }
 function partsCard(data){
   const row=(name,right,bar,line)=>`<div class="spart"><div class="sphead"><b>${name}</b><span>${right}</span></div>${bar}${line?`<p>${line}</p>`:''}</div>`;
   // hours gives the points, and the other two only take away
   const points=p=>p.of?`<b>${p.points}</b> of ${p.of} points`:p.points?`Took <b>${-p.points}</b> ${p.points===-1?'point':'points'}`:'Took nothing',
     bar=p=>p.of?`<div class="pts" aria-hidden="true"><i style="width:${r1(p.points/p.of*100)}%"></i></div>`:'';
-  const line={inBed:`In bed for ${hm(data.inBed)}.`,
-    onTime:data.usualBed!=null?`Bed ${clockOf(new Date(data.bed),data.zone)} and up ${clockOf(new Date(data.wake),data.zone)}. Usual: ${clockMin(data.usualBed)} and ${clockMin(data.usualWake)}.`:''};
-  const rows=['hours','onTime','inBed'].map(id=>{
+  const line={broken:data.awake==null?'':`Awake for ${stretch(Math.round(data.awake/60))} after you fell asleep.`,
+    late:data.usualBed!=null?`Asleep at ${clockOf(new Date(data.fell),data.zone)}. Usual: ${clockMin(data.usualBed)}.`:''};
+  const rows=['hours','late','broken'].map(id=>{
     const p=data.parts.find(p=>p.id===id);
     if(p)return row(PARTS[id],points(p),bar(p),line[id]);
-    return id!=='onTime'?'':row(PARTS[id],'Not counted yet','',`It needs ${data.onTimeNeeded} nights before this one. Until then it takes nothing.`);
+    return id!=='late'?'':row(PARTS[id],'Not counted yet','',`It needs ${data.onTimeNeeded} nights before this one. Until then it takes nothing.`);
   }).join('');
   return rcard(`What made ${r0(data.score)}`,costTitle(data),rows);
 }
@@ -780,17 +779,15 @@ function stagesCard(data,now){
 }
 function needCard(data,now){
   const n=data.need,{short,load}=n,before=now?'Yesterday’s Load':'The Load the day before';
-  const words=['One','Two','Three','Four','Five','Six','Seven'];
-  const title=short>0&&load>0?`Short nights and ${now?'yesterday’s Load':'the Load before'} added ${stretch(short+load)}.`
-    :short>0?`${words[n.shortNights-1]||n.shortNights} short ${n.shortNights===1?'night':'nights'} added ${stretch(short)}.`
-    :load>0?`${before} added ${stretch(load)}.`:'Nothing was added to it.';
+  const title=short>0?`${n.yesterday==null?'A usual Load':before} and the night before added ${stretch(short+load)}.`:`${n.yesterday==null?'A usual Load':before} added ${stretch(load)}.`;
   const usual=n.usualLoad,yesterday=n.yesterday;
-  const against=yesterday==null?(now?'No Load yesterday':'No Load the day before')
+  const against=yesterday==null?`${now?'No Load yesterday':'No Load the day before'}, so a usual one`
     :`${before}, ${one(yesterday)}${usual==null?'':`, ${+one(yesterday)>+one(usual)?'over':+one(yesterday)<+one(usual)?'under':'at'} usual`}`;
-  const added=m=>'+'+hmm(m);
+  const added=m=>(m<0?'-':'+')+hmm(Math.abs(m));
   return foldRow('why',`Why you needed ${hmm(n.total)}`,`<h2>${title}</h2>`+
-    rsum('Where it starts',hmm(n.start))+rsum(`Short nights, the last ${n.ofNights===3?'three':n.ofNights}`,added(short))+rsum(against,added(load))
-    +rsum(now?'Needed last night':'Needed that night',hmm(n.total))+rnote(n.limit!=null&&`The extra stops at ${hmm(n.limit)}.`));
+    rsum('Where it starts',hmm(n.start))+rsum(against,added(load))+rsum('Too little sleep the night before',added(short))+(n.naps?rsum(now?'Naps yesterday':'Naps the day before',added(n.naps)):'')
+    +(n.held?rsum(n.held<0?'It never goes higher':'It never goes lower',added(n.held)):'')
+    +rsum(now?'Needed last night':'Needed that night',hmm(n.total)));
 }
 function sleepTrend(data,now){
   const spans=['week','month','half'],span=spans.includes(ui.card.span)?ui.card.span:'week',s=data[span];
@@ -805,7 +802,7 @@ function sleepTrend(data,now){
 }
 function sleepDo(data,b,now){
   const card=(title,lines=[])=>rcard('What you can do',title,lines.filter(Boolean).map(t=>`<p class="rline">${t}</p>`).join(''));
-  const t=now&&b.tonight,need=t&&hmm(t.base+t.fromLoad),same='The same bedtime every night also lifts On time.';
+  const t=now&&b.tonight,need=t&&hmm(t.base+t.fromLoad),same='The same bedtime every night costs no points.';
   if(data.score==null){
     if(!now)return '';
     if(b.why==='nightAhead')return t?card(`Be asleep by ${clockMin(t.bed)} tonight.`,[`That gets you the ${need} you need.`])
@@ -813,20 +810,18 @@ function sleepDo(data,b,now){
     return card('Wear your watch tonight.',['Charge it before bed, so it lasts the night.',b.ready==null&&`Today has no Sleep score and no ${SCORE}. Both need the night.`,
       t&&`Be asleep by ${clockMin(t.bed)} for the ${need} you need.`]);
   }
-  const late=data.parts&&data.parts.some(p=>p.id==='onTime'&&p.points<p.of);
+  const late=data.parts&&data.parts.some(p=>p.id==='late'&&p.points<p.of);
   if(t)return card(`Be asleep by ${clockMin(t.bed)} tonight.`,[late&&same]);
   if(now)return card('Keep the same bedtime each night.',['It takes a few nights before this page can say when to be asleep.']);
-  return late?card('A steady bedtime lifts On time.'):'';
+  return late?card('A steady bedtime costs no points.'):'';
 }
-/* what moved Sleep. The bedtime is a part of the score, so it is a fact and never a pattern. It shows when it was 15 minutes
-   or more from the usual one, which is about a point */
-const BED_OFF=15;
+/* what moved Sleep. The bedtime is a part of the score, so it is a fact and never a pattern. It shows when it cost points */
 function sleepMoved(k,data,b){
-  const off=data.bedOff,cost=(data.parts||[]).some(p=>p.id==='onTime'&&p.points<p.of);
-  if(!cost||off==null||Math.abs(off)<BED_OFF)return data.usual==null?'':causeCard('sleep',k,b);
+  const off=data.bedOff,cost=(data.parts||[]).some(p=>p.id==='late'&&p.points<p.of);
+  if(!cost||off==null)return data.usual==null?'':causeCard('sleep',k,b);
   const late=off>0,by=Math.abs(off);
   return causeCard('sleep',k,b,{title:`${late?'A late':'An early'} bedtime cost you points.`,note:'The bedtime is part of the score.',
-    rows:movedRow(bicon('sleep'),`Bedtime ${clockOf(new Date(data.bed),data.zone)}`,`${cap(stretch(by))} ${late?'after':'before'} your usual. It is part of the score, under On time.`,
+    rows:movedRow(bicon('sleep'),`Asleep at ${clockOf(new Date(data.fell),data.zone)}`,`${cap(stretch(by))} ${late?'after':'before'} your usual. It is part of the score, under Bedtime.`,
       movedChip('look',`${by<60?by+' min':hmm(by)+' h'} ${late?'late':'early'}`))});
 }
 /* the bean and what the night came to */
@@ -851,7 +846,7 @@ function vSleep(k,from,fresh){
   // parts that are not of the number shown would not add up to it
   const has=data&&data.ok&&(data.score??null)===(b.sleep??null),top=sleepHero(has?data:null,b,fresh);
   const how=howRow('Sleep',`Sleep says how well ${fresh?'last':'that'} night covered what your body needed, 0 to 100.`,
-    has&&data.parts&&'Hours make the score: 100 for all the hours you needed, and less for each one short. Being off your usual times, or awake in bed, can each take up to a fifth of it away.',
+    has&&data.parts&&'Hours make the score: 100 for all the hours you needed, and less for each one short. Falling asleep off your usual time can take up to 30% of it away, and time awake in the night up to 20%.',
     has&&data.stages&&'Stages show when your watch recorded them.');
   const night=()=>data.parts?partsCard(data)+stagesCard(data,fresh):'',why=()=>(data.parts?needCard(data,fresh):'')+sleepTrend(data,fresh);
   if(b.updating){ // the last scores: no advice from them

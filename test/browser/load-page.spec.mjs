@@ -87,7 +87,7 @@ test('the Load page: the heart and the aim, the day, what made it, why the aim, 
   await how.locator('summary').click();
   await expect(how.locator('p').first()).toBeVisible();
   await expect(how).toContainText('how hard your heart worked today, 0 to 21');
-  await expect(how).toContainText('Each point above your usual, 11.6, adds 6 minutes to the sleep you need that night.');
+  await expect(how).toContainText('A Load of 12.6 adds 29 minutes to the sleep you need that night.');
   await expect(how).toContainText('Loads do not add up: Push day alone is 9.8 and your walk alone is 3.4');
 
   const why = card(page, 'Why the aim is 11.5 to 14.5');

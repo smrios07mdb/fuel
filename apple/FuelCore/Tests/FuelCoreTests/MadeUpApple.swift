@@ -27,7 +27,7 @@ struct MadeUpApple {
         var share: Double
         /// As multiples of the numbers in `scores.json`.
         var steps = Parts(0.72, 1.18, 1.4)
-        var sleep = SleepWeights(0.35, 0.15)
+        var sleep = SleepWeights(0.5, 0.35)
         /// How far Apple is from its own rule, in its points: what we can't rebuild.
         var noise = 0.4
 
@@ -177,7 +177,7 @@ struct MadeUpApple {
     }
 
     static func finding(days: Int, seed: UInt64, _ truth: Truth) throws -> (found: AppleTuning.Finding, file: AppleFile) {
-        let world = MadeUpApple(days: days, seed: seed)
+        let world = MadeUpApple(days: days, seed: seed).withStages(seed: seed)
         let file = try AppleFile(world.shared(world.scored(truth, seed: seed &+ 99)))
         return (try AppleTuning.finding(file, [], settings), file)
     }

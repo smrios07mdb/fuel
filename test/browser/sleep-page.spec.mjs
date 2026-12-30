@@ -56,13 +56,13 @@ test('a full night: the bean, the points that add up, the night, the need, the n
   await expect(title(page)).toHaveText('Sleep');
   expect(await page.locator('h1').count()).toBe(1);
   await expect(page.locator('.sleephero')).toContainText('6:48 asleep. You needed 8:00.');
-  await expect(page.locator('.sleephero svg')).toHaveAttribute('aria-label', 'Sleep 73 of 100');
+  await expect(page.locator('.sleephero svg')).toHaveAttribute('aria-label', 'Sleep 62 of 100');
   expect(await headings(page)).toEqual([
-    'Hours cost the most: 1:12 short.', '11:20 PM to 7:09 AM, awake for 1:01 of it.', 'Three short nights added 15 minutes.',
-    'Under 7:45 asleep on each of the last 7 nights.', 'Be asleep by 10:45 PM tonight.',
+    'Hours cost the most: 1:12 short.', '11:20 PM to 7:09 AM, awake for 1:01 of it.', 'Yesterday’s Load and the night before added 50 minutes.',
+    'Under 7:10 asleep on 3 of the last 7 nights.', 'Be asleep by 10:45 PM tonight.',
   ]);
   const points = await page.locator('.sphead span b').allTextContents();
-  expect(points.map(Number).reduce((a, b) => a - b)).toBe(73); // the other two take away
+  expect(points.map(Number).reduce((a, b) => a - b)).toBe(62); // the other two take away
   await expect(page.locator('.pts')).toHaveCount(1);
   await expect(page.locator('.stage i')).toHaveCount(4);
   await expect(page.locator('.rchart rect.bar')).toHaveCount(7);
@@ -92,7 +92,7 @@ test('a night with no stages has no card for them', async ({ context }) => {
   const { page } = await open(context, sleepDay(TODAY), { stages: undefined });
   await expect(page.locator('.stage')).toHaveCount(0);
   expect(await headings(page)).toEqual([
-    'Hours cost the most: 1:12 short.', 'Three short nights added 15 minutes.', 'Under 7:45 asleep on each of the last 7 nights.',
+    'Hours cost the most: 1:12 short.', 'Yesterday’s Load and the night before added 50 minutes.', 'Under 7:10 asleep on 3 of the last 7 nights.',
     'Be asleep by 10:45 PM tonight.',
   ]);
   expect(await small(page)).toEqual([]);

@@ -1,20 +1,19 @@
 import Foundation
 import FuelCore
 
-/// What `scores.json` says under `sleep` about what being off his usual times and awake in bed take from Sleep.
+/// What `scores.json` says under `sleep` about what Late and Broken take from Sleep.
 struct SleepWeights: Hashable {
-    var offTimes, awake: Double
+    var late, broken: Double
 
-    init(_ offTimes: Double, _ awake: Double) { (self.offTimes, self.awake) = (offTimes, awake) }
-    init(_ rules: ScoreSettings.Sleep) { self.init(rules.offTimesTake, rules.awakeTakes) }
+    init(_ late: Double, _ broken: Double) { (self.late, self.broken) = (late, broken) }
+    init(_ rules: ScoreSettings.Sleep) { self.init(rules.lateTakes, rules.brokenTakes) }
 
     /// Sleep of a day, 0 to 100, as `BodyScores` works it out.
     func score(_ row: BodyScores.Row, _ rules: ScoreSettings.Sleep) -> Double? {
         guard let asleep = row.asleep, let needed = row.needed, needed > 0 else { return nil }
         var rules = rules
-        (rules.offTimesTake, rules.awakeTakes) = (offTimes, awake)
-        let inBed = row.inBed.flatMap { $0 > 0 ? min(1, asleep / $0) : nil }
-        return BodyScores.SleepParts(hours: asleep / needed, onTime: row.onTime.map { $0 / 100 }, inBed: inBed, rules).score
+        (rules.lateTakes, rules.brokenTakes) = (late, broken)
+        return BodyScores.SleepParts(hours: asleep / needed, late: row.late, broken: row.broken, rules).score
     }
 }
 
@@ -141,7 +140,7 @@ struct AppleMoment {
         (naps, napped) = (LiveDay(empty, midnight: midnight), !day.naps.isEmpty)
         sleeps = rows.map { row in
             var kept = BodyScores.Row(k: row.k)
-            (kept.asleep, kept.needed, kept.onTime, kept.inBed) = (row.asleep, row.needed, row.onTime, row.inBed)
+            (kept.asleep, kept.needed, kept.late, kept.broken) = (row.asleep, row.needed, row.late, row.broken)
             return kept
         }
         (self.score, self.now, self.clock, self.settings, self.night) = (score, now, clock, settings, last)

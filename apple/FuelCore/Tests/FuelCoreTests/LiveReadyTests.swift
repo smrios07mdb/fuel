@@ -954,10 +954,10 @@ private func pottering(to hour: Double, bpm: Double = 66) -> [BodyDays.Beat] {
         let days = rows.enumerated().map { record($1, bpm: $0 % 2 == 0 ? 64 : 68) }
         let live = try #require(LiveReady.usuals(rows, days, TrainingLog(age: 40), settings: settings, calendar: calendar))
         #expect(live.wake == ms(7) && live.resting == 54 && live.top == 180)
-        // Sleep 79 and 72.8, sent nearer to last night's 80: 1 and 7.2 under it, divided by 1.75.
-        #expect(live.load == 5.6 && live.sleep == 79.4)
+        // Sleep 79 and 72.8, sent nearer to last night's 80: 1 and 7.2 under it, divided by 2.2.
+        #expect(live.load == 5.6 && live.sleep == 79.5)
         // The last 7 days, yesterday counting most: more than the plain 7.6 and 75.7.
-        #expect(live.recentLoad == 9.3 && live.recentSleep == 75.9)
+        #expect(live.recentLoad == 9.3 && live.recentSleep == 76.7)
         #expect(live.heart == .init(mean: 66, spread: 2))
         #expect(live.active == 500 && live.recentActive == 500)
         let hours = try #require(live.hrvByHour)
@@ -967,7 +967,7 @@ private func pottering(to hour: Double, bpm: Double = 66) -> [BodyDays.Beat] {
     }
 
     /// The watch divides by 20 and 15 in every version, so what the phone sends has to make up for a Sleep that moves
-    /// further: 35 points under usual is the worst and 26 over the best.
+    /// further: 44 points under usual is the worst and 33 over the best.
     @Test func everyVersionOfTheWatchGetsTheSameSleep() throws {
         #expect([settings.live.sleep.worstUnder, settings.live.sleep.bestOver] == [20, 15])
         func away(_ sleep: Double) throws -> Double {
@@ -976,7 +976,7 @@ private func pottering(to hour: Double, bpm: Double = 66) -> [BodyDays.Beat] {
             return sleep - (try #require(live?.sleep))
         }
         // The usual is 80.
-        #expect(try abs(away(45) + 20) < 0.06 && abs(away(80)) < 0.06 && abs(away(97.5) - 10) < 0.06)
+        #expect(try abs(away(36) + 20) < 0.06 && abs(away(80)) < 0.06 && abs(away(96.5) - 7.5) < 0.06)
         let none = LiveReady.usuals(rows { $0[30].sleep = nil }, [], TrainingLog(age: 40), settings: settings, calendar: calendar)
         #expect(none?.sleep == 80)
     }

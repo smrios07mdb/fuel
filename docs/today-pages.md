@@ -172,7 +172,7 @@ Where the cards differ from the pictures:
 - The titles of Steps and Burn name the hours. The rows name the workouts in them, with the program day's name for a workout done in mTOR.
 - A stretch of hours shows its total, not steps an hour.
 - On Burn, another app's workout has a row with its own kcal only when it was in hours the card already names, and only while there are fewer than three rows.
-- On Sleep, the bedtime has a row when it was 15 minutes or more from the usual one, late or early, and cost points. It then gives the card its title, because it is a fact and the meal is a pattern.
+- On Sleep, the bedtime has a row when it was far enough from the usual one, late or early, to cost points. It then gives the card its title, because it is a fact and the meal is a pattern.
 - There is no card while a usual is still being learned, but for the bedtime on Sleep.
 
 ## ATP: this morning and right now
@@ -232,9 +232,9 @@ The watch now also says when it last checked its number (`docs/watch-sync.md`, "
 Opens from the Sleep drawing and from the Sleep row. From top to bottom:
 
 1. The bean, hours asleep against hours needed, and the score against the usual.
-2. **What made 84.** The three parts of the score as points that add up: Hours out of 100, then what On time and Asleep in bed took away. (The picture is from before Dec 29, 2026, when the three gave 60, 20 and 20.)
+2. **What made 84.** The three parts of the score as points that add up: Hours out of 100, then what Bedtime and Time awake took away. (The picture is from before Dec 29, 2026: Hours, On time and Asleep in bed gave 60, 20 and 20.)
 3. **Last night.** One bar of the night's stages with their lengths. It shows only when the watch recorded stages, and the note says they are not in the score.
-4. **Why you needed 8:00.** Where the need starts, what short nights added and what yesterday's Load added.
+4. **Why you needed 8:00.** Where the need starts, what yesterday's Load and the night before added, and what naps took off.
 5. How it has moved, what moved it and what you can do, as on a reading page. What you can do is tonight's bedtime.
 
 Bedtime is never a pattern for Sleep, because Sleep is worked out from it (`docs/body.md`). It shows as a part of the score. A pattern still needs a gap of 4 points or more.
@@ -249,8 +249,8 @@ The Sleep page. "What moved it" came with task 9. It opens from the Sleep drawin
 
 Where the page differs from the pictures:
 
-- The line that adds up the points is left out, and so are sentences that only repeat the numbers above them. Asleep in bed says the time in bed.
-- Before 3 earlier nights, On time is not counted yet, and takes nothing.
+- The line that adds up the points is left out, and so are sentences that only repeat the numbers above them. Time awake says how long it was.
+- Before 3 earlier nights, Bedtime is not counted yet, and takes nothing.
 - A past day says "That night" and gives no bedtime.
 - With no night, the advice to wear the watch is under "What you can do" and not also in the first card.
 - After midnight, until the night is in, no page says the watch was not worn: "Your night's sleep is not in yet." The bedtime is for that night (`docs/body.md`).
