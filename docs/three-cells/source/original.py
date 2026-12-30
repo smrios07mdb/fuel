@@ -22,7 +22,6 @@ ORANGE = '#FF8A1F'   # medium. First drawn with Candy in commit bf52521 (pull re
 RED = '#FF3B52'      # bad, and Load over its aim. From the same commit, flat
 # Before pull request 286 medium was the app's sun #FFC736 and bad its coral #FF6B5E (--sun and --coral, since 50bf050). He chose orange and red over them.
 assert LIME == T.LIME
-OTHERBLUES = (('#7FA6FF', 'S2 of pull request 290, commit d7c1a64. Never on main'), ('#57A2FF', 'S7, the strong blue, of the same sheet'))
 
 # ---------- eight colours for Load ----------
 LOADS = (('Aqua', '#3DDBCB', 'The app&rsquo;s own aqua'), ('Green', '#4CCB5F', 'Bluer and darker than Tor&rsquo;s lime'),

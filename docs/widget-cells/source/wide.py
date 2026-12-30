@@ -38,6 +38,7 @@ TINT = '#FFB23E'                    # the colour picked for a tinted Home Screen
 WALL = {True: 'linear-gradient(160deg,#06060C,#1C1232)', False: 'linear-gradient(160deg,#DCE8F6,#F6E3EE)'}   # a dark and a light Home Screen
 LOOKS = {k: dict(name=c['name'], bg=c['bg'], fg=c['text'], edge=c['edge'], line=c['line'], track=c['track'], mem=c['faint'], ground='light', wall=WALL[c['dark']], mark=INK, dark=c['dark'])
          for k, c in B.CARDS.items() if k in B.DRAWN}
+for _k in LOOKS: LOOKS[_k].update(aimedge=B.aimedge(B.CARDS[_k]), fillend=B.fillend(B.CARDS[_k]))
 LOOKS.update({
     'tinted': dict(name='Tinted', bg='rgba(30,30,34,.8)', fg='#fff', edge='rgba(255,255,255,.14)', line='rgba(255,255,255,.92)', track='transparent', mem=None,
                         ground='tint', wall='linear-gradient(160deg,#040405,#17120B)', mark='rgba(0,0,0,.55)', accent=TINT),
@@ -71,12 +72,12 @@ def bar(L, w, inner):
 def sleepbar(d, L, w):
     """The part of the 8:00 needed that was slept, in the colour of the Sleep cell."""
     col = L.get('accent') or B.ROWS[B.SLEEPCOL[B.srng(d['sv'])]]['bar']
-    return bar(L, w, '<i style="position:absolute;left:0;top:0;bottom:0;width:%.0f%%;border-radius:3px;background:%s"></i>' % (min(1, (d['slept'][0] * 60 + d['slept'][1]) / 480) * 100, col))
+    return bar(L, w, '<i style="position:absolute;left:0;top:0;bottom:0;width:%.0f%%;border-radius:3px 0 0 3px;background:%s;%s"></i>' % (min(1, (d['slept'][0] * 60 + d['slept'][1]) / 480) * 100, col, L.get('fillend', '')))
 def loadbar(d, L, w):
     """The whole scale of 0 to 21, with today's aim in Load's colour and a mark with a white middle at the Load so far.
-    With no Load yet there is no mark."""
+    With no Load yet there is no mark. On a white bar the aim has an ink line at its two ends."""
     lo, hi = d['aim']; col = rgba(L['accent'], '.7') if L.get('accent') else B.ROWS['load']['bar']
-    return bar(L, w, '<i style="position:absolute;left:%.1f%%;width:%.1f%%;top:0;bottom:0;background:%s"></i>' % (lo / .21, (hi - lo) / .21, col)
+    return bar(L, w, '<i style="position:absolute;left:%.1f%%;width:%.1f%%;top:0;bottom:0;background:%s;%s"></i>' % (lo / .21, (hi - lo) / .21, col, L.get('aimedge', ''))
                + ('' if d['ld'] is None else '<i style="position:absolute;box-sizing:border-box;left:calc(%.1f%% - 4px);top:-6px;width:8px;height:18px;border-radius:4px;background:#fff;border:2px solid %s"></i>' % (min(d['ld'], 21) / .21, L['mark'])))
 hours = lambda d: '%d:%02d' % d['slept']
 aimwords = lambda d: 'aim %g&ndash;%g' % d['aim']

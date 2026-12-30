@@ -1,6 +1,6 @@
 # Draws docs/three-cells/settled: the three cells as settled on Dec 30, 2026. Sleep is blue on a good night, ATP is Tor in lime
 # with his arms, and Load has barbell C, a fill under its aim and two aim lines a side. The finish is plain: one flat colour inside
-# the line. Load's colour and the card are two choices in Settings, five and three, so every colour here is a named value.
+# the line. Load's colour and the card are two choices in Settings, five and four, so every colour here is a named value.
 # Made-up numbers only.
 # From the repo root: python3 -B docs/three-cells/source/barbell.py . OUT_FOLDER
 # then: node docs/three-cells/source/shot.cjs OUT_FOLDER docs/three-cells/settled   (needs Playwright)
@@ -28,14 +28,17 @@ LOADS = {'grape': ('Grape', '#BC5CFF'), 'jade': ('Jade', '#00B894'), 'spring': (
 # The card is a choice too: the ground of Today's scores card and of the iPhone widgets.
 # text: what is written on it. edge: the card's own border. line: the outline of a cell, of Tor's arms and of a bar.
 # track: the empty part of a bar. faint: the dotted line and the cell insides drawn on a widget.
+# aimedge: the line at the two ends of the aim on Load's bar and where the fill of Sleep's bar ends, 1 px wide, where the bar has a white empty part. Load's colours are
+# faint on white (Sunny 1.4 to 1), so there the edge holds the aim apart. On Night blue the aim stands on the card itself and needs none.
 LIGHTLINE = '#F1ECFF'
-CARDS = {'night': dict(name='Night blue', bg='#141B4D', text='#FFFFFF', edge='#4B4180', line=LIGHTLINE, track='transparent', faint='rgba(241,236,255,.3)', dark=True),
-         'soft': dict(name='Soft light', bg='#F3EEFF', text=INK, edge=INK, line=INK, track='#FFFFFF', faint='rgba(91,46,255,.38)', dark=False),
-         'sunshine': dict(name='Sunshine', bg='#FFE680', text=INK, edge=INK, line=INK, track='#FFFFFF', faint='rgba(20,16,43,.3)', dark=False),
+CARDS = {'night': dict(name='Night blue', bg='#141B4D', text='#FFFFFF', edge='#4B4180', line=LIGHTLINE, track='transparent', faint='rgba(241,236,255,.3)', aimedge=None, dark=True),
+         'soft': dict(name='Soft light', bg='#F3EEFF', text=INK, edge=INK, line=INK, track='#FFFFFF', faint='rgba(91,46,255,.38)', aimedge=INK, dark=False),
+         'sunshine': dict(name='Sunshine', bg='#FFE680', text=INK, edge=INK, line=INK, track='#FFFFFF', faint='rgba(20,16,43,.3)', aimedge=INK, dark=False),
          # The card's first violet, --violet in page/style.css since commit 50bf050, as Today's scores card has it in the app: white text, an ink
          # edge and an ink line round a cell. Sergio, Dec 30, 2026, 16:45 UTC: "i also want violet option".
          # halo: a thin light edge outside the ink line of a cell that is near the card. The cell's colour does not change.
-         'violet': dict(name='Violet', bg='#5B2EFF', text='#FFFFFF', edge=INK, line=INK, track='#FFFFFF', faint='rgba(255,255,255,.6)', dark=False, halo=LIGHTLINE)}
+         'violet': dict(name='Violet', bg='#5B2EFF', text='#FFFFFF', edge=INK, line=INK, track='#FFFFFF', faint='rgba(255,255,255,.6)', aimedge=INK, dark=False, halo=LIGHTLINE)}
+AIMEDGE = 1                         # how wide that line is, in px
 HALO_NEAR, HALO_WIDE = 90, 1        # a cell under 90 from the card, in CIE Lab, gets the edge. It is 1 px wide, at every size
 DRAWN = ('night', 'soft', 'sunshine')   # the cards every sheet shows. Violet came last and has one row, on the sheet of all the pairs
 START = dict(load='grape', card='night')   # what a new install has
@@ -77,6 +80,9 @@ for _i, (_k, (_n, _c)) in enumerate(LOADS.items()):
 for _ck, _card in CARDS.items():
     # On Violet the ink line is 2.9 to 1, as it is in the app today: there the light edge holds a near cell apart
     assert contrast(_card['text'], _card['bg']) >= 4.5 and contrast(_card.get('halo', _card['line']), _card['bg']) >= SEEN, 'the words or a cell\u2019s line are lost on %s' % _card['name']
+    for _n, _c in LOADS.values():   # the aim on Load's bar: on its own it must stand off what is under it, or it has an ink edge that does
+        _under = _card['bg'] if _card['track'] == 'transparent' else _card['track']
+        assert contrast(_c, _under) >= SEEN or (_card['aimedge'] and contrast(_card['aimedge'], _under) >= SEEN), 'the aim in %s is lost on a bar on %s' % (_n, _card['name'])
     for _m, _d in FIXED + (('lilac', LILAC),): assert apart(_d, _card['bg']) >= FAR, '%s sinks into %s: %.0f' % (_m, _card['name'], apart(_d, _card['bg']))
 def inside(d, r, k, pale=None, level=-10):
     """The body, cut to the outline d, in the box of 56: one flat colour. level: with pale, the fill starts there."""
@@ -253,6 +259,12 @@ class place:
     def __enter__(self): self.was = ARMS[0], DARK[0]; ARMS[0], DARK[0] = self.arms, self.dark
     def __exit__(self, *x): ARMS[0], DARK[0] = self.was
 def card(k=None): return CARDS[k or NOW['card']]
+def aimedge(c):
+    """The style of the aim's two ends on this card's bars."""
+    return 'box-sizing:border-box;border-left:%dpx solid %s;border-right:%dpx solid %s' % (AIMEDGE, c['aimedge'], AIMEDGE, c['aimedge']) if c['aimedge'] else ''
+def fillend(c):
+    """The same line where the fill of Sleep's bar ends: the blue is 2.1 to 1 on white."""
+    return 'box-sizing:border-box;border-right:%dpx solid %s' % (AIMEDGE, c['aimedge']) if c['aimedge'] else ''
 
 # ---------- the three. G's watch, Today, face and Lock Screen draw them by the key 's' ----------
 F = 's'
@@ -270,9 +282,13 @@ def today(*x, sv=84, slept=(7, 42), look=None, **k):
         HALO[0] = c if 'halo' in c else None
         with place(c['dark']): out = G.today(F, *x, sv=sv, **k)
     finally: G.PINK, G.LIME = PINK, LIME; HALO[0] = None
-    was, now = 'width:%d%%;background:%s' % (sv, col), 'width:%.0f%%;background:%s' % (min(1, (slept[0] * 60 + slept[1]) / 480) * 100, col)
+    was, now = 'width:%d%%;background:%s' % (sv, col), 'width:%.0f%%;background:%s;%s' % (min(1, (slept[0] * 60 + slept[1]) / 480) * 100, col, fillend(c))
     assert was in out and '7:42 of 8:00' in out and 'class="cell"' in out  # the bar is the hours slept of the hours needed, not the score
     out = out.replace('class="cell"', 'class="cell" style="background:%s;color:%s;border-color:%s"' % (c['bg'], c['text'], c['edge']), 1)
+    # The two bars take the card's line and empty part, as on the widgets, and the aim its edge
+    bar, aim = 'height:10px;background:#fff;border:2px solid #14102B;border-radius:6px', 'top:0;bottom:0;background:%s"' % ROWS['load']['bar']
+    assert out.count(bar) == 2 and out.count(aim) == 1
+    out = out.replace(bar, 'height:10px;background:%s;border:2px solid %s;border-radius:6px' % (c['track'], c['line'])).replace(aim, aim[:-1] + ';%s"' % aimedge(c))
     return out.replace(was, now).replace('7:42 of 8:00', '%d:%02d of 8:00' % slept)
 parts, dark, wb, wz, two = S.parts, G.dark, G.wbody, G.wz, G.two
 T.OUT = OUT; os.makedirs(OUT, exist_ok=True)
@@ -319,7 +335,7 @@ def three():
     out += sec('A medium night, and Load over its aim', 'Sleep 48, ATP 48, Load 17.3. Orange is medium on every cell, and Tor has his hands on his hips. Red is over the aim', today(17.3, band='ease', r='48', sv=48, slept=(3, 2), btn=None)
                + '<div style="height:10px"></div>' + tiles([(tri(57, 'light', 17.3, 48, 38), 'light', 'Watch, Light'), (tri(57, 'black', 17.3, 48, 38), 'black', 'Black')], 84))
     out += sec('A bad night', 'Sleep 20, ATP 12, Load 4.2. Red is bad on every cell: Sleep is wide awake, and Tor&rsquo;s arms hang', today(4.2, band='rest', r='12', sv=20, slept=(2, 10), btn=None))
-    out += sec('The other two cards', 'The same good day on Soft light and on Sunshine', today(look='soft') + '<div style="height:10px"></div>' + today(look='sunshine'))
+    out += sec('On Soft light and on Sunshine', 'The same good day. Violet, the fourth card, has its row on the sheet of all the pairs', today(look='soft') + '<div style="height:10px"></div>' + today(look='sunshine'))
     out += sec('Tor&rsquo;s arms', 'One pose for each of his colours. Enlarged, then at the size of Today and of the large widget', armrow(104, 'light', 140) + armrow(96, c, 126) + armrow(76, 'soft', 104))
     out += sec('%s inside the aim, red over it' % name, 'The face and the bar say it too: over the aim the eyes shut tight, a sweat drop falls, a plate is added a side and the bar bends',
                tiles([(grounded(c, lambda g: Ld(12.6, 96, g)), c, 'Inside, 12.6'), (grounded(c, lambda g: Ld(17.3, 96, g)), c, 'Over, 17.3')], 126)
@@ -409,11 +425,11 @@ W = T.W
 def wbar(inner, w='100%'):
     c = card(); return '<div style="position:relative;box-sizing:border-box;width:%s;height:10px;border:2px solid %s;border-radius:5px;margin-top:5px;background:%s">%s</div>' % (w, c['line'], c['track'], inner)
 def sleepbar(sv, slept, w='100%'):
-    return wbar('<i style="position:absolute;left:0;top:0;bottom:0;width:%.0f%%;border-radius:3px;background:%s"></i>' % (min(1, (slept[0] * 60 + slept[1]) / 480) * 100, ROWS[SLEEPCOL[srng(sv)]]['bar']), w)
+    return wbar('<i style="position:absolute;left:0;top:0;bottom:0;width:%.0f%%;border-radius:3px 0 0 3px;background:%s;%s"></i>' % (min(1, (slept[0] * 60 + slept[1]) / 480) * 100, ROWS[SLEEPCOL[srng(sv)]]['bar'], fillend(card())), w)
 def loadbar(ld, aim, w='100%'):
     """The whole scale of 0 to 21, with the aim in Load's colour and a mark with a white middle at the Load so far."""
-    return wbar('<i style="position:absolute;left:%.1f%%;width:%.1f%%;top:0;bottom:0;background:%s"></i><i style="position:absolute;box-sizing:border-box;left:calc(%.1f%% - 4px);top:-6px;width:8px;height:18px;border-radius:4px;background:#fff;border:2px solid %s"></i>'
-                % (aim[0] / .21, (aim[1] - aim[0]) / .21, ROWS['load']['bar'], min(ld, 21) / .21, INK), w)
+    return wbar('<i style="position:absolute;left:%.1f%%;width:%.1f%%;top:0;bottom:0;background:%s;%s"></i><i style="position:absolute;box-sizing:border-box;left:calc(%.1f%% - 4px);top:-6px;width:8px;height:18px;border-radius:4px;background:#fff;border:2px solid %s"></i>'
+                % (aim[0] / .21, (aim[1] - aim[0]) / .21, ROWS['load']['bar'], aimedge(card()), min(ld, 21) / .21, INK), w)
 def insides(w, h):
     """The faint cell insides of a widget, in the card's faint colour in place of the violet ones."""
     c = card(); return re.sub(r'#4A22E0|#4F27EA', c['faint'].replace('.38', '.12').replace('.3)', '.1)'), W.organelles(w, h))
@@ -487,8 +503,8 @@ def tables():
     b = ['| Choice | Name | Colour: inside the aim, the fill, and the aim on its bar | Pale: not filled yet, under the aim | Number on it | Cards where only the line holds it apart |', '| --- | --- | --- | --- | --- | --- |']
     for k, (n, c) in LOADS.items():
         r = flat(c); b.append('| `%s` | %s | `%s` | `%s` | %s | %s |' % (k, n, c, r['pale'], num(r), ', '.join(CARDS[x]['name'] for y, x in SINKS if y == k) or 'none'))
-    c = ['| Choice | Name | Ground | Text | Card&rsquo;s edge | Line of a cell, of Tor&rsquo;s arms and of a bar | Empty part of a bar |'.replace('&rsquo;', "'"), '| --- | --- | --- | --- | --- | --- | --- |']
-    c += ['| `%s` | %s | `%s` | `%s` | `%s` | `%s` | %s |' % (k, v['name'], v['bg'], v['text'], v['edge'], v['line'], 'none' if v['track'] == 'transparent' else '`%s`' % v['track']) for k, v in CARDS.items()]
+    c = ['| Choice | Name | Ground | Text | Card&rsquo;s edge | Line of a cell, of Tor&rsquo;s arms and of a bar | Empty part of a bar | Line at the ends of the aim on Load&rsquo;s bar, and where Sleep&rsquo;s fill ends |'.replace('&rsquo;', "'"), '| --- | --- | --- | --- | --- | --- | --- | --- |']
+    c += ['| `%s` | %s | `%s` | `%s` | `%s` | `%s` | %s | %s |' % (k, v['name'], v['bg'], v['text'], v['edge'], v['line'], 'none' if v['track'] == 'transparent' else '`%s`' % v['track'], '`%s`, %d px' % (v['aimedge'], AIMEDGE) if v['aimedge'] else 'none') for k, v in CARDS.items()]
     c += ['', 'On Violet, a light edge `%s`, %d px wide, round: %s' % (CARDS['violet']['halo'], HALO_WIDE, ', '.join('%s (%.0f apart)' % (n, apart(x, VIOLET)) for n, x in
           [(n, ROWS[k]['a']) for k, n, *_ in CELLS] + list(LOADS.values()) if apart(x, VIOLET) < HALO_NEAR))]
     return '\n\n'.join('\n'.join(x) for x in (a, b, c))
@@ -502,15 +518,22 @@ def colours():
     out = sec('The cells', 'One flat colour each. No gradient', ''.join(line(sq(ROWS[k]['a']), '%s %s: %s' % (n, ROWS[k]['a'], u), f) for k, n, u, f in CELLS))
     out += sec('Load&rsquo;s five colours', 'A choice in Settings. The second square is its pale tint, under the aim. A new install has Grape',
                ''.join(line(sq(c) + sq(flat(c)['pale']), '%s %s' % (n, c), 'pale %s' % flat(c)['pale']) for n, c in LOADS.values()))
-    out += sec('The three cards', 'A choice in Settings, for Today&rsquo;s scores card and the iPhone widgets. A new install has Night blue',
-               ''.join(line(sq(v['bg']) + sq(v['line']), '%s %s' % (v['name'], v['bg']), 'text %s &middot; line of a cell %s' % (v['text'], v['line'])) for v in (CARDS[k] for k in DRAWN)))
-    out += sec('Each with its number on it', 'Sleep, Tor, orange, red, lilac. On Light, on the three cards, and on Black',
+    out += sec('The four cards', 'A choice in Settings, for Today&rsquo;s scores card and the iPhone widgets. A new install has Night blue. Violet came last: the sheet of all the pairs has its row',
+               ''.join(line(sq(v['bg']) + sq(v['line']), '%s %s' % (v['name'], v['bg']), 'text %s &middot; line of a cell %s' % (v['text'], v['line'])) for v in CARDS.values()))
+    out += sec('Each with its number on it', 'Sleep, Tor, orange, red, lilac. On Light, on Night blue, Soft light and Sunshine, and on Black',
                ''.join(tiles([(grounded(g, lambda q: ''.join(cell[k](q) for k, *_ in CELLS)), g, t)], 88) for g, t in GROUNDS))
     each = choices(lambda: [grounded(g, lambda q: Ld(12.6, 62, q) + Ld(4.2, 62, q)) for g, _ in GROUNDS])
-    out += sec('Load&rsquo;s colours, each with its number on it', 'Inside the aim and under it. On Light, on the three cards, and on Black',
+    out += sec('Load&rsquo;s colours, each with its number on it', 'Inside the aim and under it. On Light, on Night blue, Soft light and Sunshine, and on Black',
                ''.join(tiles([(x, g, LOADS[k][0] if g == 'light' else '') for x, (g, _) in zip(xs, GROUNDS)], 88) for k, xs in each))
+    def blue(c):
+        was = ROWS['sleep']; ROWS['sleep'] = flat(c)
+        try: return Sl(84, 76, 'light')
+        finally: ROWS['sleep'] = was
+    out += sec('The blues that were drawn', 'Sleep has the first. It is the only one that was ever on main. The other two were on one sheet of pull request 290 and were never picked',
+               tiles([(blue(BLUE), 'light', 'Sleep blue %s: the one in use' % BLUE)] + [(blue(c), 'light', 'Not used: %s, %s' % (c, t)) for c, t in OTHERBLUES], 104))
     return out
-wide('5-the-colours', 'The colours', 'Every colour of the three cells, as settled on Dec 30, 2026: plain, with five choices for Load and three for the card. Made-up numbers.', colours(), 860)
+OTHERBLUES = (('#7FA6FF', 'S2, commit d7c1a64'), ('#57A2FF', 'S7, the strong blue, commit d7c1a64'))
+wide('5-the-colours', 'The colours', 'Every colour of the three cells, as settled on Dec 30, 2026: plain, with five choices for Load and four for the card. Made-up numbers.', colours(), 860)
 
 # 6. All 15 pairs
 HARD = dict(band='ease', r='41', sv=48, slept=(5, 6), btn=None)

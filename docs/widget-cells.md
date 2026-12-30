@@ -112,7 +112,7 @@ Each cell goes by its own data. A missing one never hides the other two. `Widget
 ### What stays
 
 - What VoiceOver says, and that a tap opens Today.
-- The medium widget "Body and food": Tor on violet, with kcal and protein left. It has no Sleep or Load.
+- The medium widget "Body and food" keeps its layout and Tor's sizes: Tor, with kcal and protein left, and no Sleep or Load. Its ground is the card chosen in Settings, as for every widget (`docs/widgets.md`). It is violet only when Violet is chosen.
 - The large and small widgets and the Lock Screen.
 - The scores and the aim rule.
 
@@ -126,7 +126,7 @@ One pull request. It builds the layout. It needs the build task of `docs/three-c
    - "The aim is not written as numbers on these widgets" no longer holds for Body, which writes it under Load. It holds for "Body and food" and the small widget.
    - "Each reading is a name, a number and a bar, with no icon" holds for "Body and food" only.
 
-   In `docs/three-cells.md`, and in `docs/widgets.md` once pull request 286 is on main: the sentence that the medium widget draws no Sleep or Load cell, and its row for the medium widget in "Tor's arms", are for "Body and food" only. Body draws both cells, and Tor has his arms there in one colour too.
+   In `docs/three-cells.md`: the row for the medium widget in "Tor's arms" is for "Body and food" only. Add a row for Body: Tor is 116 wide between the two cells, and has his arms there in one colour too. That both files name this layout for Body is done already.
 2. **A view of its own.** In `apple/PhoneWidget/Views.swift`, the Body widget gets its own view for layout A. `MediumView` stays for "Body and food", with its widths of 124 and 106, and loses its Sleep and Load sides. In `PhoneWidgets.swift`, `BodyWidget` uses the new view.
 3. **The cells.** Sleep and Load are the FuelCore drawings, at half the widget's height. Tor is 0.68 of the height. Placed by "Sizes" above, with no organelles and no nucleus.
 4. **Tor's arms, in three poses.** Today FuelCore has one pose, `Tor.flexed`, and `apple/Widget/TorPart.swift` draws it only while Load is inside its aim. This widget needs an arm pose for each of Tor's colours, drawn all day: up on Go, hands on his hips on Ease off, hanging on Rest. None with an old score or no score. The curves are `POSES` in `docs/three-cells/source/barbell.py`. If a build task of `docs/three-cells.md` has put them in FuelCore, use them. If not, this pull request adds them to `Face/Tor.swift` and `TorPart.swift`, with their one-colour form, a white line with open fists, and a test for each pose. His eyes keep their rule: happy once Load is inside its aim and he is not on Rest. Other widgets keep the arms they have.

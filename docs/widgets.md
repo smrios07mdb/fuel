@@ -14,7 +14,7 @@ This file replaces the "iPhone widgets" section of `docs/body.md` and its pictur
 **Tor larger on the medium and small widgets (Dec 29, 2026).** Sergio approved the drawings in `docs/design/dec29-calmer`, "8. Widgets", with choice A: a larger Tor and two readings. This wins over everything older here about these two sizes. The large widget and the lock screen stay as they are.
 
 - **Body** holds Tor, Sleep and Load. Heart rate variability and Burn stay on the large widget and on Today.
-- **Body and food** holds Tor, kcal left and protein left. Sleep and Load leave it.
+- **Body and food** holds Tor, kcal left and protein left. Sleep and Load leave it. Its ground is the card chosen in Settings, as for every widget below.
 - Each reading is a name, a number and a bar, with no icon. Sleep's bar is the part of the needed sleep that was slept. Load's is the whole scale, with today's aim in lime and a mark with a white middle at the Load so far, as on Today. Kcal's is aqua and striped, and full in coral when over. Protein's is lime.
 - The aim is not written as numbers on these widgets. VoiceOver still reads it.
 - The small widget no longer says "ATP": Tor is ATP everywhere. Below Tor are "Load", its number and its bar.

@@ -175,12 +175,16 @@ The build takes every colour of the cells and the cards from these three tables 
 
 **The card**, by its choice.
 
-| Choice | Name | Ground | Text | Card's edge | Line of a cell, of Tor's arms and of a bar | Empty part of a bar |
-| --- | --- | --- | --- | --- | --- | --- |
-| `night` | Night blue | `#141B4D` | `#FFFFFF` | `#4B4180` | `#F1ECFF` | none |
-| `soft` | Soft light | `#F3EEFF` | `#14102B` | `#14102B` | `#14102B` | `#FFFFFF` |
-| `sunshine` | Sunshine | `#FFE680` | `#14102B` | `#14102B` | `#14102B` | `#FFFFFF` |
-| `violet` | Violet | `#5B2EFF` | `#FFFFFF` | `#14102B` | `#14102B` | `#FFFFFF` |
+| Choice | Name | Ground | Text | Card's edge | Line of a cell, of Tor's arms and of a bar | Empty part of a bar | Line at the ends of the aim on Load's bar, and where Sleep's fill ends |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `night` | Night blue | `#141B4D` | `#FFFFFF` | `#4B4180` | `#F1ECFF` | none | none |
+| `soft` | Soft light | `#F3EEFF` | `#14102B` | `#14102B` | `#14102B` | `#FFFFFF` | `#14102B`, 1 px |
+| `sunshine` | Sunshine | `#FFE680` | `#14102B` | `#14102B` | `#14102B` | `#FFFFFF` | `#14102B`, 1 px |
+| `violet` | Violet | `#5B2EFF` | `#FFFFFF` | `#14102B` | `#14102B` | `#FFFFFF` | `#14102B`, 1 px |
+
+**The bars are the same on Today and on the widgets.** Each takes the card's line and its empty part. On Night blue a bar has a light line and no fill of its own: the card shows through. On the other three it is white inside an ink line.
+
+**The line on a white bar.** Load's colours are faint on white: Sunny is 1.4 to 1, Spring green 1.7, Turquoise 1.8. The small widget does not write the aim in words, so the band is its only sign there. So on a white bar the aim has an ink line, 1 px wide, at its two ends, and Sleep's fill has the same line where it ends. On Night blue neither has one: each colour stands on the card itself, at 3 to 1 or more. The script stops when an aim would be lost on a bar.
 
 **Violet** is the card's first colour: the app's violet, `--violet` in `page/style.css` since commit 50bf050, with white text, an ink edge and an ink line round each cell, as Today's scores card has it in the app today. Sergio, Dec 30, 2026, 16:45 UTC: "i also want violet option".
 
@@ -199,7 +203,7 @@ The ink line is 2.9 to 1 on Violet, as it is in the app today, so the light edge
 
 - **Ink** is the look's ink, `#14102B`. The eyes, the number, the barbell and the four lines are ink on every cell colour, on every card.
 - **Outline.** The line of a cell and of Tor's arms is the card's line: ink on Soft light, Sunshine and Violet, `#F1ECFF` on Night blue. The nightcap is white, so its own line stays ink on Night blue too. On the watch the line is ink on Light, and on Black there is none.
-- **Aim.** The aim on Load's bar is Load's colour, flat. The mark at the Load so far has a white middle and an ink line.
+- **Aim.** The aim on Load's bar is Load's colour, flat, with the card's line at its two ends (the table above). The mark at the Load so far has a white middle and an ink line.
 - **Pale** is 34 parts of the colour and 66 parts of white.
 - **Number:** ink on every colour of these tables. The script stops under 4.5 to 1.
 - **An old score** is the same on every card and for every choice: Tor's dim body `#1B1638` with the line and the number in `#8C84B8`. It has no fill, no lines and no arms.
@@ -255,8 +259,6 @@ Each is one pull request. All of it is picked, so they can start once this file 
 5. **iPhone widgets.** The chosen card as the ground of the large, medium and small widgets, in place of violet. The large widget and the Lock Screen circle for Load (`apple/PhoneWidget/Views.swift`). The bar under Sleep takes the cell's colour in place of pink, on the large and medium widgets; the small widget has no Sleep bar. Load's aim on its bar takes Load's colour on all three (`ScoreBar` and `ReadingBar` in `apple/PhoneWidget/Parts.swift`). Tor has his arms on all three, in the pose of his colour. `bash docs/widgets/source/render.sh` then draws them again.
 6. **The page.** The table's colours as tokens in one place. The scores card on the chosen card. Sleep and Load on Today in `page/today.js`, Tor with his arms, the bar under Sleep in the cell's colour, and Load's aim on its bar in Load's colour. A test in `test/today.test.mjs` holds the page to `three-cells/source/barbell.py`.
 7. **Pictures of the built screens**, drawn from the app's own code, beside these sheets. Then one look on the watch itself.
-
-## Earlier rounds
 
 ## Earlier rounds
 
