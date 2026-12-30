@@ -29,7 +29,7 @@ All three have the same height, line, eyes and number size, but for Load's longe
 | Medium, 34 to 66 | orange | eyes half open |
 | Bad, 33 and under | red | wide awake, with bags |
 
-- **Good is 67 and up, medium 34 to 66, bad 33 and under.** Sergio chose these on Dec 29, 2026, in place of the first choice of 45 and 15: "why from 45? And 15 to 44? Whoops treats red below 33, orange to 66, and green up from 67". 75 is only a step in the drawing, inside good: from there the sleeper has two sparks. Tor's live ATP keeps its own ranges (`docs/body.md`, "The four ranges of the live number"). They are not in `scores.json` yet: build task 2 puts them there.
+- **Good is 67 and up, medium 34 to 66, bad 33 and under.** Sergio chose these on Dec 29, 2026, in place of the first choice of 45 and 15: "why from 45? And 15 to 44? Whoops treats red below 33, orange to 66, and green up from 67". He confirmed it on Dec 30, 2026, asked "Which steps should Sleep's colours use?": "67 and 34", over 45 and 15. This replaces point 3 of the task, which had 75, 45 and 15. 75 is only a step in the drawing, inside good: from there the sleeper has two sparks. Tor's live ATP keeps its own ranges (`docs/body.md`, "The four ranges of the live number"). They are not in `scores.json` yet: build task 2 puts them there.
 - This sets the colours only. How the Sleep score is worked out does not change here. Sergio finds it runs high, and a task of its own looks at that.
 - **The sleeper is never Tor Empty, old or dim.** The cap and the bean say Sleep at every score. A sleeper with shut eyes is never red: a red sleeper is wide awake, where Tor on Rest has his eyes shut. Only Tor has the z.
 - An old score: Tor's dim body, and the number stays. No score: a dashed line and two dashes. The cap stays in both.
@@ -104,6 +104,7 @@ Tor has arms wherever there is room, and their pose follows his colour:
 - The arms are an ink line as thick as his outline, behind the body, with a round fist in his colour. `POSES` in `barbell.py` has each curve.
 - His eyes keep their rule: happy once Load is inside its aim and he is not on Rest. The arms no longer wait for that. **This replaces "Tor flexes once Load is inside its aim"**: on Go he flexes all day.
 - An old score and no score have no arms.
+- Sergio said yes to this rule on Dec 30, 2026, on the picture of the three poses: "Pose follows colour", over arms only when Load is on aim.
 
 Where they are drawn, and where not:
 
