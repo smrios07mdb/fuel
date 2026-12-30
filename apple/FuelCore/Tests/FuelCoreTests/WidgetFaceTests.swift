@@ -43,6 +43,19 @@ private func pack() throws -> Pack {
 private func temporary() -> URL { .temporaryDirectory.appending(path: "widget-\(UUID().uuidString)") }
 
 @Suite struct WidgetFaceTests {
+/// The widgets read the two choices of `docs/three-cells.md` here. Until Settings saves them, a face has what a new
+    /// install has, also with nothing kept.
+    @Test func aFaceHasTheChoicesOfANewInstall() {
+        for record in [nil, WidgetRecord(scores: true, body: body(), food: food())] {
+            let face = WidgetFace(record, at: noon, timeZone: zone)
+            #expect(face.card == .night && face.card == ScoreCard.first)
+            #expect(face.loadColour == .grape && face.loadColour == LoadColour.first)
+        }
+        var face = WidgetFace(nil, at: noon, timeZone: zone)
+        (face.card, face.loadColour) = (.sunshine, .jade)
+        #expect(face != WidgetFace(nil, at: noon, timeZone: zone))
+    }
+
     @Test func freshNumbersReadAsInThePictures() {
         let face = face()
         #expect(face.ready.text == "72" && face.ready.part == 0.72 && !face.ready.old)

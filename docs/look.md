@@ -36,6 +36,7 @@ Every screen follows them. The biology look comes from `docs/look-culture.md`, `
 | coral | #FF6B5E | over or failed |
 | aqua | #3DDBCB | eaten: food counted against a target; a molecule's carbs |
 | pink | #FF9BDD | body: weight, Apple Health, burn |
+| lilac | #B5A1FF | the ground of a strength workout's drawing |
 | violet tint | #E4DAFF | the track of a meter inside the hero block |
 | coral tint | #FFE3DF | the ground of an over or failed notice |
 | aqua tint | #D8F8F4 | the ground of an eaten figure |
@@ -43,42 +44,49 @@ Every screen follows them. The biology look comes from `docs/look-culture.md`, `
 | pink tint | #FFE4F5 | the ground of a body figure |
 | locked | #F1ECFF | cannot be used now: a disabled button, a day ahead |
 | graph dot | #E1D6F8 | the dots of the graph paper ground, nothing else |
+| sleep blue | #8FB1FF | the Sleep cell on a good night, and the bar under it |
+| orange | #FF8A1F | medium on a cell of the scores card: Sleep on a medium night, Tor on Ease off |
+| red | #FF3B52 | bad on a cell of the scores card: Sleep on a bad night, Tor on Rest, Load over its aim |
+| load grape | #BC5CFF | Load's colour, when chosen: the cell inside its aim, its fill under it, the aim on its bar. A new install has it |
+| load jade | #00B894 | Load's colour, when chosen |
+| load spring green | #3EE06A | Load's colour, when chosen |
+| load sunny | #FFD93D | Load's colour, when chosen |
+| load turquoise | #22D3EE | Load's colour, when chosen |
+| load grape pale | #E8C8FF | the Load cell under its aim, where it is not filled yet: 34 parts of the colour and 66 of white |
+| load jade pale | #A8E7DB | the same, for Jade |
+| load spring green pale | #BDF4CC | the same, for Spring green |
+| load sunny pale | #FFF2BD | the same, for Sunny |
+| load turquoise pale | #B4F0F9 | the same, for Turquoise |
+| card night blue | #141B4D | the ground of Today's scores card, when chosen, with white text. A new install has it |
+| card night edge | #4B4180 | the edge of the scores card on Night blue |
+| card soft light | #F3EEFF | the ground of the scores card, when chosen, with ink text |
+| card sunshine | #FFE680 | the ground of the scores card, when chosen, with ink text |
+| light line | #F1ECFF | the line of a cell, of Tor's arms and of a bar on Night blue; the thin edge of a cell near violet on the Violet card |
+| cell dim | #1B1638 | a cell with no score on Night blue |
+| cell dim line | #8C84B8 | the dashed line of that cell |
+| cell dim ink | #C3BCE0 | the eyes and the two dashes of that cell |
 
-One colour, one meaning. The colours under "Colours picked, not built yet" are for the Sleep, ATP and Load cells, Today's scores card and the iPhone widgets only (`docs/three-cells.md`, picked Dec 30, 2026). A tint means what its colour means. Never use a colour for decoration. A molecule colours protein, carbs and fat, but its places tell them apart (protein top left, carbs right, fat below), and the grams are in text beside it. There is no lime tint: go and done are always full lime.
+One colour, one meaning. The colours from sleep blue down are for the Sleep, ATP and Load cells, Today's scores card and the iPhone widgets only (`docs/three-cells.md`, picked Dec 30, 2026): "The cells and the scores card" below. A tint means what its colour means. Never use a colour for decoration. A molecule colours protein, carbs and fat, but its places tell them apart (protein top left, carbs right, fat below), and the grams are in text beside it. There is no lime tint: go and done are always full lime.
 
-## Colours picked, not built yet
+## The cells and the scores card
 
-For the Sleep, ATP and Load cells, Today's scores card and the iPhone widgets (picked Dec 30, 2026). `docs/three-cells.md`, "Every colour, in one place", is the one list: when the two differ, that file wins. The cells are plain: one flat colour inside the line, with no gradient. They have no token yet. The pull request that builds the cells moves each into the table above, with its token and its text pair. The number is ink on every cell colour. The cells do not use sun, coral, aqua or the look's pink.
+The Sleep, ATP and Load cells, Today's scores card and the iPhone widgets have their own colours, the rows from sleep blue down in the table above (picked Dec 30, 2026). `docs/three-cells.md`, "Every colour, in one place", is the one list: when the two differ, that file wins. A test holds the tokens to the script that drew its sheets.
 
-| Name | Hex | What it is for |
-| --- | --- | --- |
-| sleep blue | `#8FB1FF` | the Sleep cell on a good night, and the bar under it |
-| lilac | `#B5A1FF` | the Load cell with no aim to go by |
-| orange | `#FF8A1F` | medium on every cell: Sleep on a medium night, Tor on Ease off |
-| red | `#FF3B52` | bad on every cell: Sleep on a bad night, Tor on Rest, the Load cell over its aim |
-| load grape | `#BC5CFF` | Load's colour, when chosen. A new install has it |
-| load jade | `#00B894` | Load's colour, when chosen |
-| load spring green | `#3EE06A` | Load's colour, when chosen |
-| load sunny | `#FFD93D` | Load's colour, when chosen |
-| load turquoise | `#22D3EE` | Load's colour, when chosen |
-| card night blue | `#141B4D` | the ground of the scores card and the widgets, when chosen, with white text. A new install has it |
-| card soft light | `#F3EEFF` | the same ground, when chosen, with ink text |
-| card sunshine | `#FFE680` | the same ground, when chosen, with ink text |
-
-The fourth card is the look's own violet `#5B2EFF`, with white text. On it a cell near violet gets a thin light edge `#F1ECFF`, 1 px wide: `docs/three-cells.md` has which.
-
-Tor on Go is the look's lime `#C6F432`. Load's colour is the cell inside its aim, its fill under it and the aim on its bar. Under its aim the part not filled yet is 34 parts of the colour and 66 of white.
+- The cells are plain: one flat colour inside the line, with no gradient. The number, the eyes and the barbell are ink on every cell colour.
+- Tor on Go is the look's lime. Load with no aim is the look's lilac. The cells do not use sun, coral, aqua or the look's pink.
+- The card is one of four: Night blue, Soft light, Sunshine, or the look's own violet with white text. On Violet a cell near violet gets a thin light edge, 1 px wide: `docs/three-cells.md` has which.
+- Nothing else uses these colours. Tor outside the scores card keeps sun on Ease off and coral on Rest.
 
 ## Text pairs
 
-Text is ink. White only on violet, violet deep and ink. These are the only pairs; each is at least 4.5 to 1.
+Text is ink. White only on violet, violet deep, ink and the dark grounds of the scores card. These are the only pairs; each is at least 4.5 to 1.
 
 | Text | May sit on |
 | --- | --- |
-| ink | page, card, lime, sun, coral, aqua, pink, violet tint, coral tint, aqua tint, sun tint, pink tint, locked, graph dot |
-| ink on colour | lime, sun, coral, aqua, pink, violet tint, coral tint, aqua tint, sun tint, pink tint, locked |
+| ink | page, card, lime, sun, coral, aqua, pink, lilac, violet tint, coral tint, aqua tint, sun tint, pink tint, locked, graph dot, sleep blue, orange, red, load grape, load jade, load spring green, load sunny, load turquoise, load grape pale, load jade pale, load spring green pale, load sunny pale, load turquoise pale, card soft light, card sunshine, light line, cell dim line, cell dim ink |
+| ink on colour | lime, sun, coral, aqua, pink, lilac, violet tint, coral tint, aqua tint, sun tint, pink tint, locked |
 | muted | page, card, violet tint, coral tint, aqua tint, sun tint, pink tint, locked, graph dot |
-| white | violet, violet deep, ink |
+| white | violet, violet deep, ink, card night blue, card night edge, cell dim |
 
 Muted fails on coral, at about 3.2 to 1. Lime, sun, aqua and pink would pass, but they use ink on colour by choice, so second lines look the same on every colour. Coral, sun, lime, aqua and pink are fills, never text colours.
 
@@ -133,8 +141,13 @@ A line height given in px is multiplied by `--grow`. A chart places its words by
 :root{
   color-scheme:light;
   --page:#FBF7FF;--card:#FFFFFF;--white:#FFFFFF;--ink:#14102B;--ink-on:#2B2547;--muted:#4A4563;
-  --violet:#5B2EFF;--coral:#FF6B5E;--lime:#C6F432;--aqua:#3DDBCB;--sun:#FFC736;--pink:#FF9BDD;
+  --violet:#5B2EFF;--coral:#FF6B5E;--lime:#C6F432;--aqua:#3DDBCB;--sun:#FFC736;--pink:#FF9BDD;--lilac:#B5A1FF;
   --violet-tint:#E4DAFF;--violet-deep:#4520D6;--coral-tint:#FFE3DF;--aqua-tint:#D8F8F4;--sun-tint:#FFF3CF;--pink-tint:#FFE4F5;--locked:#F1ECFF;--graph-dot:#E1D6F8;
+  --sleep-blue:#8FB1FF;--orange:#FF8A1F;--red:#FF3B52;
+  --load-grape:#BC5CFF;--load-jade:#00B894;--load-spring-green:#3EE06A;--load-sunny:#FFD93D;--load-turquoise:#22D3EE;
+  --load-grape-pale:#E8C8FF;--load-jade-pale:#A8E7DB;--load-spring-green-pale:#BDF4CC;--load-sunny-pale:#FFF2BD;--load-turquoise-pale:#B4F0F9;
+  --card-night-blue:#141B4D;--card-night-edge:#4B4180;--card-soft-light:#F3EEFF;--card-sunshine:#FFE680;--light-line:#F1ECFF;
+  --cell-dim:#1B1638;--cell-dim-line:#8C84B8;--cell-dim-ink:#C3BCE0;
   --line:2px solid var(--ink);--dash:2px dashed var(--ink);
   --r-card:20px;--r-field:14px;--r-pill:999px;
   --shadow-card:5px 5px 0 var(--ink);--shadow-btn:3px 3px 0 var(--ink);
@@ -192,6 +205,19 @@ Train and focus mode show the same sets (`docs/today-health.md`). Focus mode dif
 ### Workout done
 
 A finished workout in focus mode: "5 of 5 sets done." and the muscle fibres, then a lime cell. The cell has a 10px ink wall with white beads on it, uneven corners and a shadow 6 right and 7 down. In it: "Workout done", the sets and minutes, and a tick in a round white button shape.
+
+### Workout drawings
+
+Every kind of workout has its own drawing: Tor doing it, with a prop from biology (`docs/design/dec30-workout-icons`, set B, picked by Sergio on Dec 30, 2026). A rope of DNA for Jump rope, plates that are mitochondria for Weights, a flagellum for Swim, a virus to punch for Boxing. A kind with no drawing of its own has Tor flexing over a pulse.
+
+- It sits in the 44 by 44 square at the start of a workout's row in My day, and at the top of the workout's page.
+- Tor is the look's lime, flat, with ink arms and legs and round fists and feet. His face is two eyes and a smile.
+- Every drawing has its own shape, so no kind is told apart by colour alone. No letters, no Apple symbols, no emoji.
+- The square's ground sorts the kinds into four families, and says nothing else: sun for fast cardio, lilac for strength, aqua for water and outdoors, pink for sport, yoga and the rest. Here sun does not say "look again", aqua does not say "eaten" and pink does not say "body".
+- A workout planned and not done yet has a white square.
+- On the watch the drawing is bolder and has fewer parts, and is the same drawing.
+
+`KIND_ICONS` in `page/today.js` is the one place that says which drawing a kind has.
 
 ### Petri dish
 

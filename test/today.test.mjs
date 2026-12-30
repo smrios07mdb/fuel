@@ -288,14 +288,14 @@ test('Today shows the three drawings with their names, one button, My day and si
   assert.match(app.screen(), /class="tor atp" data-eyes="happy"/);
 });
 
-test('My day shows a finished workout on lime, and the card opens Foods while food is short', async () => {
+test('My day shows a finished workout with Tor lifting, and the card opens Foods while food is short', async () => {
   const { app, k } = await openBody();
   addProgramTo(app);
   trainedOn(app, k);
   const name = firstDay(app), seen = words(app.screen());
   assert.match(seen, /aim 11\.5–14\.5 Open Foods My day/);
   assert.match(seen.split('My day')[1], new RegExp(name));
-  assert.match(app.screen(), /class="bi limeg sm"|class="bi limeg"/, 'a workout done in mTOR is on lime');
+  assert.match(app.screen(), /class="bi wk-lilac" data-workout="weights"/, 'a workout done in mTOR has Tor lifting');
   assert.doesNotMatch(seen, /Not done yet/);
   await app.tap('tab', { t: 'foods' });
   assert.equal(app.run('ui.tab'), 'foods');
@@ -384,8 +384,8 @@ test('on a day that says Rest, the button that starts the workout is not lime', 
 // docs/today-health.md, "Tor is the ATP score".
 const torOn = app => {
   const svg = app.screen().match(/<svg class="tor atp"[\s\S]*?<\/svg>/)[0];
-  return { eyes: svg.match(/data-eyes="(\w+)"/)[1], fill: svg.match(/class="blob"[^>]*?style="fill:var\(--(\w+)\)/)[1],
-    says: svg.match(/>([\d-]+)<\/text><\/svg>/)[1], flexed: svg.includes('class="arms"'), dashed: svg.includes('stroke-dasharray'), svg };
+  return { eyes: svg.match(/data-eyes="(\w+)"/)[1], fill: svg.match(/class="blob"[^>]*?style="fill:var\(--([\w-]+)\)/)[1],
+    says: svg.match(/>([\d-]+)<\/text><\/svg>/)[1], arms: svg.includes('class="arms"') ? svg.match(/data-arms="(\w+)"/)[1] : null, dashed: svg.includes('stroke-dasharray'), svg };
 };
 const torDay = async () => {
   const { app, k } = await openBody();
@@ -393,32 +393,45 @@ const torDay = async () => {
   return { app, k, show };
 };
 
-test('Tor has the ATP word’s colour and eyes, the number inside, and no % sign', async () => {
-  const { app, show } = await torDay(), off = { flexed: false, dashed: false };
-  assert.deepEqual(show({ load: 4.2 }), { eyes: 'open', fill: 'lime', says: '72', ...off });
-  assert.deepEqual(show({ load: 4.2, ready: 48, band: 'Ease off' }), { eyes: 'half', fill: 'sun', says: '48', ...off });
-  assert.deepEqual(show({ load: 4.2, ready: 30, band: 'Rest' }), { eyes: 'shut', fill: 'coral', says: '30', ...off });
+test('Tor has the colour, the eyes and the arms of the ATP word, the number inside, and no % sign', async () => {
+  const { app, show } = await torDay();
+  assert.deepEqual(show({ load: 4.2 }), { eyes: 'open', fill: 'lime', says: '72', arms: 'go', dashed: false });
+  assert.deepEqual(show({ load: 4.2, ready: 48, band: 'Ease off' }), { eyes: 'half', fill: 'orange', says: '48', arms: 'ease', dashed: false });
+  assert.deepEqual(show({ load: 4.2, ready: 30, band: 'Rest' }), { eyes: 'shut', fill: 'red', says: '30', arms: 'rest', dashed: false });
   assert.doesNotMatch(torOn(app).svg, /%/);
   // three figures are written smaller, to stay inside
   show({ ready: 100 });
   assert.match(torOn(app).svg, /font-size="17\.6"[^>]*>100</);
-  // no score: white, a dashed line, shut eyes with a z and two dashes
-  assert.deepEqual(show({ ready: undefined, band: undefined, why: 'noSleep' }), { eyes: 'shut', fill: 'white', says: '--', flexed: false, dashed: true });
+  // no score on Night blue: the dim body, a dashed line, shut eyes with a z, two dashes and no arms
+  assert.deepEqual(show({ ready: undefined, band: undefined, why: 'noSleep' }), { eyes: 'shut', fill: 'cell-dim', says: '--', arms: null, dashed: true });
   assert.match(torOn(app).svg, /M40\.500 8\.500h3\.500l-3\.500 4h3\.500/, 'the sleeping z');
+  // on a light card it is white, in an ink line
+  app.run("cellPick.card='soft'");
+  assert.equal(show({ ready: undefined, band: undefined, why: 'noSleep' }).fill, 'white');
+  assert.match(app.screen(), /<div class="cell" data-card="soft">/);
 });
 
-test('Tor flexes once that day’s Load is inside its aim, never on Rest', async () => {
-  const { show } = await torDay(), flexed = (load, more) => show({ load, loadFrom: 11.5, loadTo: 14.5, ...more }).flexed;
-  assert.equal(flexed(11.4), false);
-  assert.equal(flexed(11.5), true, 'the start of the aim is inside it');
-  assert.equal(flexed(14.5), true, 'the end of the aim is inside it');
-  assert.equal(flexed(14.54), true, 'it shows as 14.5, the end of the aim');
-  assert.equal(flexed(14.6), false);
-  assert.equal(flexed(undefined), false);
-  assert.equal(flexed(12.6, { loadFrom: undefined, loadTo: undefined }), false, 'no aim');
-  assert.equal(flexed(12.6, { ready: undefined, band: undefined }), false, 'no score');
-  assert.equal(show({ load: 5, loadFrom: 0, loadTo: 7, ready: 30, band: 'Rest' }).flexed, false, 'never on Rest');
-  assert.deepEqual(show({ load: 12.6, ready: 48, band: 'Ease off' }), { eyes: 'happy', fill: 'sun', says: '48', flexed: true, dashed: false });
+test('Tor has his arms all day, and happy eyes once that day’s Load is inside its aim, never on Rest', async () => {
+  const { app, show } = await torDay(), happy = (load, more) => show({ load, loadFrom: 11.5, loadTo: 14.5, ...more }).eyes === 'happy';
+  assert.equal(happy(11.4), false);
+  assert.equal(happy(11.5), true, 'the start of the aim is inside it');
+  assert.equal(happy(14.5), true, 'the end of the aim is inside it');
+  assert.equal(happy(14.54), true, 'it shows as 14.5, the end of the aim');
+  assert.equal(happy(14.6), false);
+  assert.equal(happy(undefined), false);
+  assert.equal(happy(12.6, { loadFrom: undefined, loadTo: undefined }), false, 'no aim');
+  assert.equal(happy(12.6, { ready: undefined, band: undefined }), false, 'no score');
+  assert.deepEqual(show({ load: 5, loadFrom: 0, loadTo: 7, ready: 30, band: 'Rest' }), { eyes: 'shut', fill: 'red', says: '30', arms: 'rest', dashed: false }, 'never on Rest');
+  // the arms do not wait for the aim: the pose follows his colour
+  for (const load of [0, 4.2, 12.6, 17.3, undefined]) assert.equal(show({ load }).arms, 'go', `Go, Load ${load}`);
+  assert.deepEqual(show({ load: 12.6, ready: 48, band: 'Ease off' }), { eyes: 'happy', fill: 'orange', says: '48', arms: 'ease', dashed: false });
+  // ATP opened keeps the look's colours, and flexes only once Load is inside its aim
+  await app.tap('readyOpen');
+  assert.deepEqual((({ fill, arms }) => ({ fill, arms }))(torOn(app)), { fill: 'sun', arms: 'go' });
+  await app.tap('readyClose');
+  show({ load: 4.2, ready: 48, band: 'Ease off' });
+  await app.tap('readyOpen');
+  assert.deepEqual((({ fill, arms }) => ({ fill, arms }))(torOn(app)), { fill: 'sun', arms: null });
 });
 
 test('a past day has its own Tor', async () => {
@@ -428,13 +441,13 @@ test('a past day has its own Tor', async () => {
   assert.notEqual(before, k);
   app.context.window.fuelBody(JSON.stringify(bodyDay(before, { ready: 30, band: 'Rest', load: 4.2 })));
   const { eyes, fill, says } = torOn(app);
-  assert.deepEqual({ eyes, fill, says }, { eyes: 'shut', fill: 'coral', says: '30' });
+  assert.deepEqual({ eyes, fill, says }, { eyes: 'shut', fill: 'red', says: '30' });
 });
 
 test('ATP opened shows Tor in place of the circle, and keeps the learning and no-score words', async () => {
   const { app, k } = await openBody();
   await app.tap('readyOpen');
-  assert.equal(torOn(app).flexed, true);
+  assert.equal(torOn(app).arms, 'go');
   assert.match(torOn(app).svg, /role="img" aria-label="ATP 72 percent"/);
   assert.doesNotMatch(app.screen(), /class="dial(?! cdial)/);
   app.context.window.fuelBody(JSON.stringify(learningDay(k)));
@@ -1317,10 +1330,8 @@ function shapes(svg) {
   });
 }
 
-test('the Sleep and Load drawings have the shapes and colours of the approved pictures, in every state', () => {
+test('the mitochondrion and the heart of the Sleep and Load pages have the shapes and colours of the approved pictures, in every state', () => {
   const app = openApp(), python = drawCells();
-  // the script writes the number's size in its style
-  const sized = svg => svg.replace(/(<text [^>]*?)style="[^"]*font-size:([\d.]+)px[^"]*"/, '$1font-size="$2"');
   CELL_SLEEPS.forEach((v, i) => {
     assert.deepEqual(shapes(app.run(`beanShapes(${v})`)), shapes(sized(python.sleep[i])), `Sleep ${v}`);
   });
@@ -1334,51 +1345,190 @@ test('the Sleep and Load drawings have the shapes and colours of the approved pi
   }
 });
 
-// The heart on Today, as the page draws it for what the phone answers with.
-const heartOn = app => app.screen().match(/<svg class="bit heart"[\s\S]*?<\/svg>/)[0];
-// Where the pink, the red and the lime marks run, each as [top, foot] in the box of 56, or null when not drawn.
-function heartParts(app) {
-  const svg = heartOn(app), span = tag => tag && [+attr(tag, 'y'), +(+attr(tag, 'y') + +attr(tag, 'height')).toFixed(2)];
-  const body = tags(svg, 'rect').filter(t => /class="(lit|over)"/.test(t)), last = name => span(body.filter(t => attr(t, 'class') === name).at(-1));
-  const clip = svg.match(/<clipPath id="bit\d+-aim"><rect [^>]*>/);
-  return { lit: last('lit')?.[0] ?? null, over: last('over') ?? null, marks: clip ? span(clip[0].match(/<rect [^>]*>/)[0]) : null };
+// docs/three-cells.md: the three cells of Today's scores card. docs/three-cells/source/barbell.py drew the settled sheets
+// and holds every shape and colour as a named value, so the page is held to what that script draws and names.
+const THREE_SLEEPS = [100, 84, 75, 74, 67, 66, 48, 34, 33, 9, 0, null], THREE_LOADS = [0, 2.4, 4.2, 9.8, 11.4, 11.5, 12.6, 14.5, 14.6, 17.3, 20.9, 21, null];
+const THREE_AIMS = [[11.5, 14.5], [0, 5.5], [16.5, 19.5], null], THREE_CARDS = ['night', 'soft', 'sunshine', 'violet'], THREE_BANDS = ['go', 'ease', 'rest'];
+let threeDrawn;
+function drawThree() {
+  if (threeDrawn) return threeDrawn;
+  const dir = mkdtempSync(join(tmpdir(), 'three-cells-'));
+  const run = `
+import json, runpy, sys
+script, repo, out = sys.argv[1], sys.argv[2], sys.argv[3]
+sys.argv = [script, repo, out]
+g = runpy.run_path(script)
+sleeps, loads, aims, cards, bands = json.loads(${JSON.stringify(JSON.stringify([THREE_SLEEPS, THREE_LOADS, THREE_AIMS, THREE_CARDS, THREE_BANDS]))})
+CARDS, LOADS, S = g['CARDS'], g['LOADS'], g['S']
+drawn = {'sleep': {}, 'load': {}, 'tor': {}}
+for card in cards:
+    c = CARDS[card]; g['DARK'][0] = c['dark']; g['HALO'][0] = c if 'halo' in c else None
+    # no score on a dark card is the dim body, as on Black (docs/three-cells.md, "The finish and the colours")
+    ground = lambda v: 'black' if v is None and c['dark'] else 'violet'
+    drawn['sleep'][card] = [g['sleep_cell'](v, ground(v)) for v in sleeps]
+    for colour in LOADS:
+        g['use'](load=colour, card=card)
+        drawn['load'][card + ' ' + colour] = [g['load_cell'](v, ground(v), aim and tuple(aim)) for v in loads for aim in aims]
+    with g['place'](c['dark'], True): drawn['tor'][card] = [g['tor_cell']('72', band, 96) for band in bands]
+g['DARK'][0] = False; g['HALO'][0] = None; g['use']()
+cells = [g['BLUE'], g['LIME'], g['ORANGE'], g['RED'], g['LILAC']] + [c for _, c in LOADS.values()]
+step = lambda name: min(v for v in range(101) if g['srng'](v) == name)
+print(json.dumps({'drawn': drawn, 'cards': CARDS, 'start': g['START'], 'light': g['LIGHTLINE'], 'aimedge': g['AIMEDGE'], 'halo': g['HALO_WIDE'],
+    'colours': {'sleep-blue': g['BLUE'], 'lime': g['LIME'], 'orange': g['ORANGE'], 'red': g['RED'], 'lilac': g['LILAC'],
+                'cell-dim': S.DIMFILL, 'cell-dim-line': S.DIMLINE, 'light-line': g['LIGHTLINE']},
+    'loads': {k: [c, g['flat'](c)['pale']] for k, (_, c) in LOADS.items()},
+    'near': sorted(c for c in cells if g['apart'](c, g['VIOLET']) < g['HALO_NEAR']),
+    'steps': {'sparks': step('Charged'), 'good': step('Steady'), 'medium': step('Low')},
+    'poses': g['POSES'], 'fist': g['FIST'], 'cap': g['CAP']}))`;
+  try {
+    const script = fileURLToPath(new URL('../docs/three-cells/source/barbell.py', import.meta.url));
+    // -B and TMPDIR: it imports other drawing scripts, and nothing it writes on the way may stay behind. It prints its
+    // colour tables first, so the answer is its last line.
+    const said = execFileSync('python3', ['-I', '-B', '-c', run, script, fileURLToPath(new URL('..', import.meta.url)), dir],
+      { env: { ...process.env, TMPDIR: dir }, maxBuffer: 1 << 27, encoding: 'utf8' });
+    return threeDrawn = JSON.parse(said.trim().split('\n').at(-1));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
-const heartAt = v => +(53 - 2 * v).toFixed(2); // the foot is 0 and the top of the body, 42 higher, is 21
+// the tokens of the page, by name
+const pageTokens = () => Object.fromEntries([...read('page/style.css').match(/:root\{[\s\S]*?\n\}/)[0].matchAll(/--([a-z-]+):(#[0-9A-F]{6})/g)].map(m => [m[1], m[2]]));
+// the sparks of a good night, which `shapes` leaves out: each point, to one decimal
+const sparkPoints = svg => tags(svg, 'polygon').map(t => attr(t, 'points').split(/[ ,]/).map(n => +(+n).toFixed(1)));
+const sized = svg => svg.replace(/(<text [^>]*?)style="[^"]*font-size:([\d.]+)px[^"]*"/, '$1font-size="$2"'); // the script writes the number's size in its style
+
+test('Today’s three cells have the shapes and colours of docs/three-cells/source/barbell.py, on every card and in every state', () => {
+  const app = openApp(), python = drawThree().drawn, loads = Object.keys(drawThree().loads);
+  for (const card of THREE_CARDS) {
+    THREE_SLEEPS.forEach((v, i) => {
+      const page = app.run(`sleepShapes(${v},'${card}')`), drawn = python.sleep[card][i], at = `Sleep ${v} on ${card}`;
+      assert.deepEqual(shapes(page), shapes(sized(drawn)), at);
+      assert.deepEqual(sparkPoints(page), sparkPoints(drawn), `${at}: the sparks`);
+      assert.equal(sparkPoints(page).length, v >= 75 ? 2 : 0, `${at}: sparks from 75 only`);
+      // where the cap is, which the shapes leave out
+      assert.equal(page.match(/<g class="cap" transform="([^"]+)"/)[1], drawn.match(/<g transform="([^"]+)"><path d="M-9 0/)[1], `${at}: the cap`);
+    });
+    for (const colour of loads) {
+      let i = 0;
+      for (const load of THREE_LOADS) for (const aim of THREE_AIMS) {
+        const page = app.run(`loadShapes(${load},${JSON.stringify(aim)},{card:'${card}',colour:'${colour}'})`), drawn = python.load[`${card} ${colour}`][i++];
+        const at = `Load ${load}, aim ${aim}, ${colour} on ${card}`;
+        assert.deepEqual(shapes(page), shapes(sized(drawn)), at);
+        const turns = svg => tags(svg, 'rect').map(t => (attr(t, 'transform') || '').replace(/-?\d*\.?\d+/g, n => ' ' + +(+n).toFixed(1)).replace(/\s+/g, ' ')); // of the plates on a bent bar
+        assert.deepEqual(turns(page), turns(drawn), `${at}: the plates’ turn`);
+        assert.equal(page.match(/<g transform="([^"]+)"><path class="drop"/)?.[1], drawn.match(/<g transform="([^"]+)"><path d="M44\.800 6\.400/)?.[1], `${at}: the sweat drop`);
+      }
+    }
+    // Tor's arms: the line and the two fists, behind his body, with his colour
+    THREE_BANDS.forEach((band, i) => {
+      const said = { go: 'Go', ease: 'Ease off', rest: 'Rest' }[band];
+      app.run(`cellPick={card:'${card}',load:'grape'}`);
+      const page = app.run(`scoreTor({ready:72,band:'${said}'},'',2,'${card}')`), drawn = shapes(python.tor[card][i]);
+      assert.deepEqual(shapes(page).slice(0, 3), drawn.slice(0, 3), `Tor on ${said}, ${card}: the arms`);
+      // the script cuts a square of the colour to his outline, and the page fills the outline: the same colour and line
+      const body = shapes(page)[3], line = drawn.find(s => s.tag === 'path' && s.stroke && s.d === body.d);
+      assert.equal(body.fill, drawn.find(s => s.tag === 'rect').fill, `Tor on ${said}, ${card}: his colour`);
+      assert.deepEqual([body.stroke, body.width], [line.stroke, line.width], `Tor on ${said}, ${card}: his line`);
+    });
+  }
+  app.run("cellPick={card:'night',load:'grape'}");
+});
+
+test('every colour of the cells and the cards is a token with the value barbell.py names, and the page starts on its pair', () => {
+  const { colours, loads, cards, near, start, light, aimedge, halo, steps, poses, fist, cap } = drawThree(), tokens = pageTokens(), app = openApp();
+  for (const [name, hex] of Object.entries(colours)) assert.equal(tokens[name], hex, name);
+  assert.equal(tokens['cell-dim-ink'], '#C3BCE0'); // the two dashes with no score on a dark ground, as Tor has them
+  const choice = app.json('CELL_LOADS');
+  assert.deepEqual(Object.keys(choice), Object.keys(loads));
+  for (const [k, [hex, pale]] of Object.entries(loads)) assert.deepEqual([tokens[choice[k]], tokens[choice[k] + '-pale']], [hex, pale], `Load in ${k}`);
+  assert.deepEqual(app.json('cellPick'), start, 'what a new install has');
+  // the card: its ground, text, edge, the line and the empty part of a bar, and the line at the ends of a colour on a white bar
+  const css = read('page/today.css'), value = v => v.startsWith('var(--') ? tokens[v.slice(6, -1)] : v, mine = app.json('CELL_CARDS');
+  assert.deepEqual(Object.keys(mine), Object.keys(cards));
+  for (const [k, c] of Object.entries(cards)) {
+    const rule = Object.fromEntries([...css.match(new RegExp(`\\.cell\\[data-card=${k}\\]\\{([^}]*)\\}`))[1].matchAll(/--([a-z-]+):([^;]+)/g)].map(m => [m[1], m[2]]));
+    assert.deepEqual({ ground: value(rule.ground), text: value(rule.text), wall: value(rule.wall), line: value(rule['bar-line']), track: value(rule.track) },
+      { ground: c.bg, text: c.text, wall: c.edge, line: c.line, track: c.track }, c.name);
+    assert.equal(rule['bar-end'], c.aimedge ? `${aimedge}px solid var(--ink)` : '0', `${c.name}: the ends of the aim`);
+    assert.equal(tokens.ink, c.aimedge || tokens.ink);
+    assert.equal(tokens[mine[k].line], c.line, `${c.name}: the line of a cell`);
+    assert.equal(!!mine[k].dark, c.dark, c.name);
+    // the thin light edge, round the cells that are near the card
+    assert.deepEqual((mine[k].near || []).map(n => tokens[n]).sort(), c.halo ? near : [], `${c.name}: the cells with a light edge`);
+    if (c.halo) assert.deepEqual([c.halo, halo], [light, 1]);
+  }
+  assert.match(app.run("loadShapes(12.6,[11.5,14.5],{card:'violet'})"), /<path class="near"[^>]*stroke:var\(--light-line\)[^>]*stroke-width="4"[^>]*non-scaling-stroke/, '1 px outside the 2 px line, at every size');
+  assert.doesNotMatch(app.run("loadShapes(17.3,[11.5,14.5],{card:'violet'})"), /class="near"/, 'red is far from violet');
+  // Sleep's steps, Tor's poses and the cap
+  assert.deepEqual(app.json('SLEEP_STEPS'), steps);
+  const bundled = JSON.parse(read('apple/FuelCore/Sources/FuelCore/scores.json')).sleep.steps;
+  assert.deepEqual(app.json('SLEEP_STEPS'), { good: bundled.good, medium: bundled.medium, sparks: bundled.sparks }, 'scores.json');
+  assert.deepEqual([app.json('TOR_POSES'), app.run('TOR_FIST'), app.json('SLEEP_CAP')], [poses, fist, cap]);
+});
+
+// Load's cell on Today, as the page draws it for what the phone answers with.
+const loadOn = app => app.screen().match(/<svg class="bit load"[\s\S]*?<\/svg>/)[0];
+// Its colour and where that starts in the box of 56, the pale colour over it, the four lines, and what the barbell says.
+function loadParts(app) {
+  const svg = loadOn(app), rects = tags(svg, 'rect'), token = t => t?.match(/fill:var\(--([a-z-]+)\)/)[1] ?? null;
+  const lit = rects.find(t => attr(t, 'class') === 'lit'), plates = rects.filter(t => attr(t, 'class') === 'plate');
+  return { colour: token(lit), from: +attr(lit, 'y'), pale: token(rects.find(t => !attr(t, 'class'))), lines: rects.filter(t => attr(t, 'class') === 'aim').length,
+    plates: plates.length, tall: +attr(plates[0], 'height'), bent: /class="bar" d="M[\d. ]+Q/.test(svg), drop: svg.includes('class="drop"') };
+}
+const fillAt = (load, from) => +(54 - (54 - 34.6) * load / from).toFixed(2); // from the foot, 54, to the lower lines, 34.6, as Load reaches the aim
 async function heartDay() {
   const { app, k } = await openBody();
   const show = more => app.context.window.fuelBody(JSON.stringify(bodyDay(k, { loadFrom: 11.5, loadTo: 14.5, ...more })));
   return { app, k, show };
 }
 
-test('the heart fills to the Load, marks the aim in lime and turns red over it, and only over it', async () => {
-  const { app, show } = await heartDay(), marks = [heartAt(14.5), heartAt(11.5)];
-  const red = load => [heartAt(load), heartAt(14.5)];
-  for (const [load, over] of [[0, null], [4.2, null], [12.6, null], [14.5, null], [14.54, null], [14.6, red(14.6)], [15.4, red(15.4)], [20.9, red(20.9)]]) {
+test('Load fills with its colour under its aim, is all that colour inside it and red over it, with two lines a side', async () => {
+  const { app, show } = await heartDay();
+  const under = load => ({ colour: 'load-grape', from: fillAt(load, 11.5), pale: 'load-grape-pale', lines: 4, plates: 2, tall: 8, bent: false, drop: false });
+  const inside = { colour: 'load-grape', from: -10, pale: null, lines: 4, plates: 2, tall: 10, bent: false, drop: false };
+  const over = { ...inside, colour: 'red', plates: 4, bent: true, drop: true };
+  for (const [load, want] of [[0, under(0)], [4.2, under(4.2)], [11.4, under(11.4)], [11.5, inside], [12.6, inside], [14.5, inside], [14.54, inside], [14.6, over], [15.4, over], [20.9, over]]) {
     show({ load });
-    assert.deepEqual(heartParts(app), { lit: load ? heartAt(+load.toFixed(1)) : null, over, marks }, `Load ${load}`);
+    assert.deepEqual(loadParts(app), want, `Load ${load}`);
   }
-  // an aim from nothing is one mark round the foot, and its top is where the red starts
-  for (const [load, over] of [[2.4, null], [10.5, null], [12.2, [heartAt(12.2), heartAt(10.5)]]]) {
+  assert.equal(under(0).from, 54, 'nothing filled with no Load');
+  // an aim from nothing, as on a Rest day, has no under: the cell has its colour from the first minute
+  for (const [load, want] of [[0, inside], [2.4, inside], [10.5, inside], [12.2, over]]) {
     show({ load, loadFrom: 0, loadTo: 10.5 });
-    assert.deepEqual(heartParts(app), { lit: heartAt(load), over, marks: [heartAt(10.5), 53] }, `Rest day, Load ${load}`);
+    assert.deepEqual(loadParts(app), want, `Rest day, Load ${load}`);
   }
-  // no score, or too few days for an aim
+  // the lines are fixed marks: in the same place at a low aim and at a high one
+  const lines = () => tags(loadOn(app), 'rect').filter(t => attr(t, 'class') === 'aim').map(t => ['x', 'y', 'width', 'height'].map(n => attr(t, n)).join(' '));
+  show({ load: 4.2, loadFrom: 0, loadTo: 5.5 });
+  const low = lines();
+  show({ load: 4.2, loadFrom: 16.5, loadTo: 19.5 });
+  assert.deepEqual(lines(), low);
+  assert.deepEqual(low.map(l => +l.split(' ')[1] + 1.1), [29, 29, 34.6, 34.6], 'the middles of the upper pair and of the lower one');
+  // no score: the dim body on Night blue, with collars only, no lines and no fill
   show({ load: undefined });
-  assert.deepEqual(heartParts(app), { lit: null, over: null, marks: null });
-  assert.doesNotMatch(heartOn(app), /var\(--(pink|coral|lime)\)/);
+  assert.deepEqual(loadParts(app), { colour: 'cell-dim', from: -10, pale: 'cell-dim', lines: 0, plates: 2, tall: 5.2, bent: false, drop: false });
+  assert.doesNotMatch(loadOn(app), /var\(--(load-[a-z-]+|red|lilac)\)/);
+  // too few days for an aim: lilac, whatever the Load, with collars only
   show({ load: 20.9, loadFrom: undefined, loadTo: undefined });
-  assert.deepEqual(heartParts(app), { lit: heartAt(20.9), over: null, marks: null });
-  assert.doesNotMatch(heartOn(app), /var\(--(coral|lime)\)/);
+  assert.deepEqual(loadParts(app), { colour: 'lilac', from: -10, pale: null, lines: 0, plates: 2, tall: 5.2, bent: false, drop: false });
+  // another choice changes the cell inside and under its aim, and nothing else
+  app.run("cellPick.load='jade'");
+  show({ load: 4.2 });
+  assert.deepEqual(loadParts(app), { ...under(4.2), colour: 'load-jade', pale: 'load-jade-pale' });
+  show({ load: 17.3 });
+  assert.equal(loadParts(app).colour, 'red');
+  show({ load: 6.3, loadFrom: undefined, loadTo: undefined });
+  assert.equal(loadParts(app).colour, 'lilac');
 });
 
-test('a Load at the top of an aim from nothing is inside it, in the heart and on ATP opened', async () => {
+test('a Load at the top of an aim from nothing is inside it, in the cell and on ATP opened', async () => {
   const { app, show } = await heartDay(), aim = { band: 'Rest', loadFrom: 0, loadTo: 10.5 };
   for (const [load, opened, red] of [
     [10.5, /You are inside the range/, false],
     [10.6, /You are over the range/, true],
   ]) {
     show({ ...aim, load });
-    assert.equal(heartParts(app).over !== null, red, `heart, Load ${load}`);
+    assert.equal(loadParts(app).colour === 'red', red, `cell, Load ${load}`);
     await app.tap('readyOpen');
     assert.match(words(app.screen()), opened, `ATP opened, Load ${load}`);
     await app.tap('readyClose');
@@ -1395,21 +1545,33 @@ const underDrawing = (app, id) => {
 test('under Load is a bar from 0 to 21 with the aim and the Load so far, and nothing without an aim', async () => {
   const { app, show } = await heartDay();
   show({ load: 10.5 });
-  assert.deepEqual(underDrawing(app, 'load'), { said: '10.5, Load, aim 11.5 to 14.5. Open Load', bar: ['goal left:54.8%;width:14.3%', 'sofar left:50.0%'], text: 'aim 11.5–14.5' });
+  assert.deepEqual(underDrawing(app, 'load'), { said: '10.5, Load, aim 11.5 to 14.5. Open Load', bar: ['goal left:54.8%;width:14.3%;background:var(--load-grape)', 'sofar left:50.0%'], text: 'aim 11.5–14.5' });
   show({ load: 2.1, loadFrom: 0, loadTo: 10.5 });
-  assert.deepEqual(underDrawing(app, 'load'), { said: '2.1, Load, aim under 10.5. Open Load', bar: ['goal left:0.0%;width:50.0%', 'sofar left:10.0%'], text: 'aim 0–10.5' });
+  assert.deepEqual(underDrawing(app, 'load'), { said: '2.1, Load, aim under 10.5. Open Load', bar: ['goal left:0.0%;width:50.0%;background:var(--load-grape)', 'sofar left:10.0%'], text: 'aim 0–10.5' });
   show({ load: undefined });
-  assert.deepEqual(underDrawing(app, 'load').bar, ['goal left:54.8%;width:14.3%'], 'no Load, no mark');
+  assert.deepEqual(underDrawing(app, 'load').bar, ['goal left:54.8%;width:14.3%;background:var(--load-grape)'], 'no Load, no mark');
   show({ loadFrom: undefined, loadTo: undefined });
   assert.deepEqual(underDrawing(app, 'load'), { said: '12.6, Load. Open Load', bar: [], text: '' }, 'none under 7 days of Load');
+  // the aim on the bar has Load's colour, whichever is chosen, also over the aim, where the cell is red
+  app.run("cellPick.load='turquoise'");
+  show({ load: 17.3 });
+  assert.deepEqual(underDrawing(app, 'load').bar, ['goal left:54.8%;width:14.3%;background:var(--load-turquoise)', 'sofar left:82.4%']);
 });
 
 test('under Sleep is a bar of the hours needed, full once they are reached', async () => {
   const { app, show } = await heartDay(), hours = 3600;
   show({ asleep: 6 * hours, needed: 8 * hours });
-  assert.deepEqual(underDrawing(app, 'sleep'), { said: '84, Sleep, 6:00 h of the 8:00 h needed. Open Sleep', bar: ['got width:75.0%'], text: '6:00 of 8:00' });
+  assert.deepEqual(underDrawing(app, 'sleep'), { said: '84, Sleep, 6:00 h of the 8:00 h needed. Open Sleep', bar: ['got width:75.0%;background:var(--sleep-blue)'], text: '6:00 of 8:00' });
   show({ asleep: 9 * hours, needed: 8 * hours });
-  assert.deepEqual(underDrawing(app, 'sleep').bar, ['got width:100.0%']);
+  assert.deepEqual(underDrawing(app, 'sleep').bar, ['got width:100.0%;background:var(--sleep-blue)']);
+  // the bar takes the colour of the cell: blue from 67, orange from 34, red under it
+  for (const [sleep, colour] of [[67, 'sleep-blue'], [66, 'orange'], [34, 'orange'], [33, 'red']]) {
+    show({ sleep, asleep: 6 * hours, needed: 8 * hours });
+    assert.deepEqual(underDrawing(app, 'sleep').bar, [`got width:75.0%;background:var(--${colour})`], `Sleep ${sleep}`);
+    assert.match(app.screen().match(/<svg class="bit sleep"[\s\S]*?<\/svg>/)[0], new RegExp(`class="lit"[^>]*fill:var\\(--${colour}\\)`), `Sleep ${sleep}: the cell`);
+  }
+  show({ sleep: undefined, asleep: 6 * hours, needed: 8 * hours });
+  assert.deepEqual(underDrawing(app, 'sleep').bar, ['got width:75.0%'], 'hours with no score: the bar keeps its own blue');
   // the app has not said how much was needed: the hours, and no bar to fill
   show({ asleep: 6 * hours, needed: undefined });
   assert.deepEqual(underDrawing(app, 'sleep'), { said: '84, Sleep, 6:00 h. Open Sleep', bar: [], text: '6:00 h' });
@@ -1440,13 +1602,13 @@ test('each number shows on Today, and Sleep with no % sign', async () => {
   }
 });
 
-test('the heart is the one drawing for Load on every day, and Settings has no row for a look', async () => {
+test('the cell with a barbell is the one drawing for Load on every day, and Settings has no row for a look', async () => {
   const { app } = await heartDay();
   for (const day of ['2026-01-01', '2026-01-02', '2026-01-03']) {
     setClock(app, day + 'T12:00:00');
     app.run('rollDay()');
     app.context.window.fuelBody(JSON.stringify(bodyDay(app.run('bodyKey()'))));
-    assert.deepEqual([...app.screen().matchAll(/<svg class="bit (\w+)"/g)].map(m => m[1]), ['sleep', 'heart'], day);
+    assert.deepEqual([...app.screen().matchAll(/<svg class="bit (\w+)"/g)].map(m => m[1]), ['sleep', 'load'], day);
   }
   await app.tap('tab', { t: 'settings' });
   assert.doesNotMatch(app.screen(), /Load look|data-p="look"/);
@@ -1503,14 +1665,17 @@ test('Tor at the widths in docs/widgets.md fits the widgets of the smallest iPho
     return found.slice(1).map(Number);
   };
   const [smallest, larger, noScore] = read2(/face\.band != nil \? compact \? (\d+) : (\d+) : compact \? (\d+) :/);
-  assert.deepEqual([larger, smallest], said('| A. Body |'), 'medium: the doc and the code');
+  assert.deepEqual([larger, smallest], said('| B. Body and food |'), 'medium: the doc and the code');
   // 148 high, less the edge of 2 and the membrane 7.5 in from it, twice. With no score, "Open mTOR" is 17 under Tor.
   const inside = 148 - 2 * (2 + 7.5);
   assert.ok(smallest <= inside && noScore + 17 <= inside, 'medium: too high');
-  // Flexing, the arms reach from -6.7 to 62.7 in the box of 56. No reading goes under them.
-  const [flexed] = read2(/tor \* \(proud \? ([\d.]+) :/), [gap] = read2(/let gap: CGFloat = proud \? (\d+) :/);
-  for (const width of [smallest, larger])
-    assert.ok(flexed * width / 2 + gap >= width * 34.7 / 56, `medium ${width}: the arms reach the readings`);
+  // Flexing, the arms reach from -6.7 to 62.7 in the box of 56, and their line 1 more. No reading goes under them, in
+  // any pose: he has his arms all day.
+  const [reach, line] = read2(/let middle = tor \* \(1 \+ 2 \* ([\d.]+) \/ 56\) \+ (\d+)/), [gap] = read2(/let gap: CGFloat = (\d+)/);
+  assert.ok(reach >= 6.7 && line >= 2 && gap >= 0, 'medium: the arms reach the readings');
+  // The two columns still hold a bar, and the widest reading at its smallest size.
+  const [edge] = read2(/let edge: CGFloat = compact \? (\d+) : \d+\s+let gap/);
+  assert.ok((321 - 2 * edge - (smallest * (1 + 2 * reach / 56) + line)) / 2 - gap >= 76, 'medium: the columns are too narrow');
 
   const [smallSmallest, smallLarger] = read2(/let tor: CGFloat = compact \? (\d+) : (\d+)/);
   assert.deepEqual([smallLarger, smallSmallest], said('| ATP |'), 'small: the doc and the code');
@@ -1518,6 +1683,86 @@ test('Tor at the widths in docs/widgets.md fits the widgets of the smallest iPho
   const [top] = read2(/\.padding\(\.top, compact \? (\d+) : \d+\)\s+foot/);
   const [under] = read2(/\.padding\(\.bottom, compact \? (\d+) : \d+\)\s+\.frame\(maxHeight/);
   assert.ok(top + low * smallSmallest <= 148 - under - 11 - 3 - 24, 'small: Tor runs into the Load');
+});
+
+// docs/widget-cells.md, layout A: Sleep, Tor and Load as three cells in a row on the medium Body widget.
+test('the three cells of the Body widget have the sizes of docs/widget-cells.md and fit the smallest iPhone', () => {
+  const swift = read('apple/PhoneWidget/Views.swift'), body = swift.split('struct BodyView')[1].split('\nstruct ')[0];
+  const num = re => { const found = body.match(re); assert.ok(found, `BodyView no longer has ${re}`); return found.slice(1).map(Number); };
+  const [side] = num(/side = \(size\.height \* ([\d.]+)\)\.rounded\(\)/), [tor] = num(/tor = \(size\.height \* ([\d.]+)\)\.rounded\(\)/);
+  const [under, narrow, wide] = num(/edge = size\.width < (\d+) \? (\d+) : (\d+)/);
+  const [reach, line] = num(/\(tor \* ([\d.]+) \/ 56 \+ (\d+)\)/);
+  const [name, bar, words] = num(/static let \(name, bar, words\): \(CGFloat, CGFloat, CGFloat\) = \((\d+), (\d+), (\d+)\)/);
+  const sizes = (w, h) => ({ side: Math.round(h * side), tor: Math.round(h * tor), edge: w < under ? narrow : wide });
+  // The table "Sizes" of the doc, and the row of docs/widgets.md.
+  const row = start => read('docs/widget-cells.md').split('\n').find(l => l.startsWith(start) && l.split('|').length === 7).split('|').slice(3, 6).map(c => Number(c.trim()));
+  const all = [[364, 170], [338, 158], [321, 148]].map(([w, h]) => sizes(w, h));
+  assert.deepEqual(all.map(s => s.side), row('| Sleep and Load |'));
+  assert.deepEqual(all.map(s => s.tor), row('| Tor |'));
+  assert.deepEqual(all.map(s => s.edge), row('| Space at the left and right edge |'));
+  const said = read('docs/widgets.md').split('\n').find(l => l.startsWith('| A. Body |'));
+  assert.match(said, new RegExp(`${all[0].tor} wide \\(${all[2].tor} on the smallest iPhone\\)`));
+  assert.match(said, new RegExp(`${all[0].side} wide \\(${all[2].side} on the smallest iPhone\\)`));
+  for (const [i, [w, h]] of [[364, 170], [338, 158], [321, 148]].entries()) {
+    const s = all[i], arms = s.tor * reach / 56 + line;
+    // Each cell has its column, from the edge to where Tor's widest arms end.
+    assert.ok((w - s.tor) / 2 - arms - s.edge >= s.side, `${w}: a cell is wider than its column`);
+    // The name, the cell, the bar and the words, inside the dotted line 9.5 from each edge.
+    const high = name + 1 + s.side + 5 + bar + 2 + words;
+    assert.ok(high <= h - 2 * 9.5, `${w}: too high`);
+    // Tor's middle is as high as the middle of the two cells, and he ends above the words.
+    const middle = (h - high) / 2 + name + 1 + s.side / 2;
+    assert.ok(middle - s.tor / 2 >= 9.5 && middle + s.tor / 2 <= (h + high) / 2 - words, `${w}: Tor runs into the words or the edge`);
+  }
+  assert.deepEqual([name, bar, words], [19, 10, 17]);
+  assert.match(read('docs/widget-cells.md'), /These are 139 high at 170 and 128 at 148/);
+  assert.equal(name + 1 + all[0].side + 5 + bar + 2 + words, 139);
+  assert.equal(name + 1 + all[2].side + 5 + bar + 2 + words, 128);
+});
+
+test('the Body widget keeps what there is when a score is missing, and writes nothing under 14', () => {
+  const swift = read('apple/PhoneWidget/Views.swift'), body = swift.split('struct BodyView')[1].split('\nstruct ')[0];
+  // No Sleep score: no bar and no words. Sleep goes by its own data, not by ATP.
+  assert.match(body, /let scored = face\.sleep != \.unknown/);
+  assert.match(body, /bar: scored \? face\.sleptPart\.map/);
+  assert.match(body, /if !scored \|\| face\.asleep == \.unknown \{\s+nil/);
+  // Load missing with an aim: the bar stays without its mark, and the aim's words stay.
+  assert.match(body, /let mark = face\.load == \.unknown \? nil : face\.load\.part/);
+  assert.match(body, /bar: face\.aimPart\.map \{ \.load\(aim: \$0, mark: mark, loadColour\.colour\) \}/);
+  assert.match(body, /words: face\.aim\.map/);
+  // No ATP of today: "Open mTOR" under Tor, and VoiceOver's words are as they were.
+  assert.match(body, /if face\.band == nil \{\s+Text\(WidgetFace\.open\)\.font\(Type\.sans\(14, \.bold\)\)/);
+  assert.match(body, /accessibilityLabel\(face\.bodyWords\)/);
+  // In one colour: no dotted line, and Tor keeps his arms on this widget only.
+  assert.match(body, /if !oneColour \{ Membrane/);
+  assert.equal(swift.split('armsInOneColour: true').length, 2);
+  const sizes = [...(swift + read('apple/PhoneWidget/Parts.swift')).matchAll(/(?:Type\.sans|\.display)\((\d+)/g)].map(m => Number(m[1]));
+  assert.ok(sizes.length > 20 && Math.min(...sizes) >= 14, 'a widget writes under 14');
+});
+
+// docs/three-cells.md, "The two choices" and "Every colour, in one place".
+test('the iPhone widgets take every colour of the cells from the shared code, and the two choices from one place', () => {
+  const files = ['Parts', 'Views', 'PhoneWidgets', 'Shapes'].map(f => read(`apple/PhoneWidget/${f}.swift`)).join('\n');
+  const cells = read('apple/Widget/CellParts.swift');
+  // No widget fixes a card or a colour of Load: each reads `card` and `loadColour` of the face.
+  assert.doesNotMatch(files + cells, /\.(grape|jade|spring|sunny|turquoise|night|soft|sunshine)\b/);
+  assert.doesNotMatch(files, /Color\.violet|ground: \.violet|MitoPart|LoadPart\(|LoadDrawing|ScoreBar/);
+  assert.match(read('apple/PhoneWidget/PhoneWidgets.swift'), /\.environment\(\\\.card, face\.card\)\s+\.environment\(\\\.loadColour, face\.loadColour\)/);
+  assert.match(read('apple/FuelCore/Sources/FuelCore/Face/WidgetFace.swift'), /public var card = ScoreCard\.first\s+public var loadColour = LoadColour\.first/);
+  // The cells name no colour of their own, but the white of an eye and of the sweat drop.
+  assert.deepEqual([...cells.matchAll(/hex: 0x\w+|CellColour\(0x\w+/g)].map(m => m[0]), []);
+  // The bar under Sleep has the cell's colour, and Load's aim has Load's, in place of pink and lime.
+  const bar = read('apple/PhoneWidget/Parts.swift').split('struct ReadingBar')[1].split('\nstruct ')[0];
+  assert.match(bar, /case \.slept\(let part, let colour\):\s+block\(0, part, oneColour \? \.white : Color\(colour\)\)/);
+  assert.match(bar, /case \.load\(let aim, _, let colour\):\s+block\(aim\.lowerBound, aim\.upperBound, oneColour \? \.white\.opacity\(0\.4\) : Color\(colour\)\)/);
+  assert.doesNotMatch(bar, /\.pink/);
+  assert.match(bar, /card\.track/);
+  assert.match(bar, /card\.aimEdge/);
+  // The Lock Screen's Load circle is the cell in one colour, and Tor has no arms there.
+  const views = read('apple/PhoneWidget/Views.swift');
+  assert.match(views, /LoadCellPart\(cell: LoadCell\(face\), ground: \.tint\)/);
+  assert.equal(views.split('place: .lockScreen').length, 3);
+  for (const place of ['largeWidget', 'mediumWidget', 'smallWidget']) assert.ok(views.includes(`place: .${place}`), place);
 });
 
 // docs/widget-cells.md: the app works out the aim from Tor's colour. wide.py drew the pictures from these days.
@@ -1817,10 +2062,10 @@ test('My day calls each workout by its kind, with its drawing: jump rope, weight
   const rows = myDayRows(app);
   assert.equal(rows.length, 3, 'each has its row');
   // the name is in the row's words, so VoiceOver reads the kind. The drawing is hidden from it
-  [['Jump rope', '10.2', 'rope'], ['Weights', '6.1', 'lift'], ['Workout', '2.4', 'cardio']].forEach(([kind, load, icon], i) => {
+  [['Jump rope', '10.2', 'rope', 'sun'], ['Weights', '6.1', 'weights', 'lilac'], ['Workout', '2.4', 'general', 'pink']].forEach(([kind, load, icon, ground], i) => {
     assert.match(words(rows[i]), new RegExp(`^${kind} [\\d:]+.*${load.replace('.', '\\.')} Load \\. Open ${kind}$`));
-    assert.match(rows[i], /<span class="bi pinkt" aria-hidden="true">/);
-    assert.ok(rows[i].includes(app.run(`BODY_ICONS.${icon}`)), `${kind} has the ${icon} drawing`);
+    assert.ok(rows[i].includes(`<span class="bi wk-${ground}" data-workout="${icon}" aria-hidden="true">`), `${kind} has the ${icon} drawing on ${ground}`);
+    assert.ok(rows[i].includes(app.run(`WORKOUT_ICONS.${icon}[1]`)), `${kind} has what ${icon} draws behind Tor`);
   });
 });
 
@@ -1833,10 +2078,57 @@ test('every kind with a drawing is one the app can say, and Walking, Running and
   const said = [...names.map(name => app.run(`kindOf(${JSON.stringify({ name })})`)), ...kinds];
   for (const [kind, icon] of Object.entries(app.json('KIND_ICONS'))) {
     assert.ok(said.includes(kind), `${kind} is a kind the app says`);
-    assert.ok(app.run(`!!BODY_ICONS.${icon}`), `${icon} is drawn`);
+    assert.ok(app.run(`!!WORKOUT_ICONS[${JSON.stringify(icon)}]`), `${icon} is drawn`);
   }
   assert.deepEqual(['Walking', 'Running', 'Cycling', 'Hiking', 'Swimming', 'Strength training', 'Interval training', 'Yoga', 'Workout']
     .map(name => app.run(`kindOf({name:'${name}'})`)), ['Walk', 'Run', 'Bike', 'Hike', 'Swim', 'Weights', 'HIIT', 'Yoga', 'Workout']);
+});
+
+// docs/design/dec30-workout-icons, set B: Tor doing each kind of workout
+test('every kind the app can say has a drawing, and an unknown kind has the general one', () => {
+  const { app } = made();
+  const swift = path => read('apple/' + path);
+  const names = [...swift('Phone/Health/HealthReader.swift').split('private static func name(')[1].matchAll(/: "([^"]+)"/g)].map(m => m[1]);
+  const kinds = [...swift('FuelCore/Sources/FuelCore/WorkoutKind.swift').matchAll(/\d+: "([^"]+)"/g)].map(m => m[1]);
+  const drawn = app.json('Object.keys(WORKOUT_ICONS)');
+  assert.equal(drawn.length, 17);
+  const icon = w => app.run(`workoutIcon(${JSON.stringify(w)})`);
+  for (const name of names) assert.ok(drawn.includes(icon({ name })), `${name} has a drawing`);
+  for (const kind of kinds) assert.ok(drawn.includes(icon({ name: 'Workout', kind })), `${kind} has a drawing`);
+  // the kinds the set was drawn for, by the name Apple Health gives or the kind the app keeps
+  const own = { 'Jump rope': 'rope', 'Strength training': 'weights', Running: 'run', Walking: 'walk', Cycling: 'bike', Swimming: 'swim', Rowing: 'row',
+    Elliptical: 'elliptical', Stairs: 'stairs', 'Interval training': 'hiit', 'Core training': 'core', Yoga: 'yoga', Flexibility: 'yoga', Boxing: 'boxing',
+    Tennis: 'tennis', Pickleball: 'tennis', Soccer: 'soccer', Hiking: 'hike' };
+  for (const [name, key] of Object.entries(own)) assert.equal(icon(names.includes(name) ? { name } : { name: 'Workout', kind: name }), key, name);
+  assert.deepEqual([...new Set(Object.values(own)), 'general'].sort(), [...drawn].sort(), 'each of the 17 is used');
+  // no kind, a kind with no drawing of its own, and one Apple adds later
+  for (const w of [{ name: 'Workout' }, { name: 'Golf' }, { name: 'Workout', kind: 'Curling' }, { name: 'Workout', kind: 'A kind made up here' }])
+    assert.equal(icon(w), 'general', JSON.stringify(w));
+  assert.equal(icon({ name: 'Running', fuel: true }), 'weights', 'a workout done in mTOR is lifting');
+  assert.match(app.run(`workoutBadge('a drawing made up here')`), /^<span class="bi wk-pink" data-workout="general" aria-hidden="true">/);
+});
+
+test('each workout drawing has its own shape, Tor in flat lime, a ground of its family, and no letters', () => {
+  const { app } = made();
+  const icons = app.json('Object.entries(WORKOUT_ICONS).map(([key,[ground,under,tor,over]])=>[key,ground,under,tor,over])');
+  const grounds = { sun: ['rope', 'run', 'elliptical', 'stairs', 'hiit'], lilac: ['weights', 'core', 'boxing'], aqua: ['walk', 'bike', 'swim', 'row', 'hike'],
+    pink: ['yoga', 'tennis', 'soccer', 'general'] };
+  const css = read('page/today.css');
+  for (const [ground, keys] of Object.entries(grounds)) {
+    assert.deepEqual(icons.filter(i => i[1] === ground).map(i => i[0]).sort(), [...keys].sort(), ground);
+    assert.ok(css.includes(`.wk-${ground}{background:var(--${ground})}`), `${ground} is a ground`);
+  }
+  // told apart by shape: what is drawn around Tor differs in every one, and so does where and how Tor stands
+  assert.equal(new Set(icons.map(i => i[2] + i[4])).size, 17);
+  assert.equal(new Set(icons.map(i => i[3])).size, 17);
+  for (const [key, , under, tor, over] of icons) {
+    assert.ok((under + over).length > 100, `${key} has a prop`);
+    // Tor is the app's lime, flat: docs/three-cells.md, "The finish is plain"
+    assert.match(tor, /<path d="M[^"]+Z" style="fill:var\(--lime\);stroke:var\(--ink\)"/, `${key} has Tor in lime`);
+    assert.doesNotMatch(under + tor + over, /[Gg]radient|clip-path|opacity/, `${key} is flat`);
+    assert.doesNotMatch(under + tor + over, /<text|<image|<use|\p{Extended_Pictographic}/u, `${key} has no letters, symbols or emoji`);
+  }
+  assert.match(app.run(`workoutBadge('weights','white')`), /^<span class="bi wk-white" data-workout="weights"/);
 });
 
 // docs/body.md, "Past midnight": the day goes on until the new night is in, and the app says so with `still`.

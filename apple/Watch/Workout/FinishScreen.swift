@@ -28,14 +28,18 @@ struct FinishScreen: View {
         if let summary = training.summary() {
             VStack(spacing: 0) {
                 TopRow(label: "End workout?")
-                // Up to two lines, smaller then, so that the buttons stay on the screen.
-                ViewThatFits(in: .horizontal) {
-                    Text(summary.name).display(20).lineLimit(1).fixedSize()
-                    Text(summary.name).display(16).lineLimit(2).minimumScaleFactor(0.7)
-                        .fixedSize(horizontal: false, vertical: true)
+                // The workout's drawing, as high as one line of its name, so the screen keeps its height.
+                HStack(spacing: 6) {
+                    WorkoutIcon()
+                    // Up to two lines, smaller then, so that the buttons stay on the screen.
+                    ViewThatFits(in: .horizontal) {
+                        Text(summary.name).display(20).lineLimit(1).fixedSize()
+                        Text(summary.name).display(16).lineLimit(2).minimumScaleFactor(0.7)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .foregroundStyle(look.text)
+                    .frame(maxWidth: .infinity, minHeight: 24, alignment: .leading)
                 }
-                .foregroundStyle(look.text)
-                .frame(maxWidth: .infinity, minHeight: 24, alignment: .leading)
                 .padding(.top, 4).padding(.horizontal, 16)
                 // On the smallest watch a failed save's words need the room of the two numbers to show whole.
                 if failed {
@@ -237,9 +241,12 @@ private struct WorkoutNumbers: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             TopRow(label: "Done")
-            Text(summary.name).display(20).foregroundStyle(look.text)
-                .lineLimit(1).minimumScaleFactor(0.7)
-                .frame(height: 24).padding(.top, 2).padding(.horizontal, 16)
+            HStack(spacing: 6) {
+                WorkoutIcon()
+                Text(summary.name).display(20).foregroundStyle(look.text)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+            }
+            .frame(height: 24).padding(.top, 2).padding(.horizontal, 16)
             // One block a planned set, striped when done.
             SetBars(states: (0..<summary.planned).map { $0 < summary.done ? .done : .open })
                 .padding(.horizontal, 17).padding(.top, 2)

@@ -47,18 +47,29 @@ function bodyArrived(reply){
   if(ui.tab==='today'&&r.k===bodyKey())showAdded();
 }
 /* Tor, the ATP score, in a box of 56 as the round watch face part draws it (`tor` in docs/tor-everywhere/source/gen.py).
-   n: the number inside, '' for none, null for no score. fill: the band's colour. The line round it is 2 px at any size */
+   n: the number inside, '' for none, null for no score. fill: the band's colour. The line round it is 2 px at any size.
+   arms: the pose, a name of TOR_POSES. edge: the colour of his line and of his arms. ink: of his eyes and number */
+// The arms, a pose for each of his colours (`POSES` in docs/three-cells/source/barbell.py). Each is the left arm: where it
+// leaves the body, the two handles of its curve, where it ends, and the middle of the fist. The right arm is its mirror
+const TOR_POSES={go:[[5.5,36],[-2.5,36],[-5.5,28],[-2,21],[-2.5,19]],ease:[[5,29.5],[-3.5,29.5],[-6.5,37],[.6,41.2],[1.6,43.2]],rest:[[5.5,36],[-1,36],[-2.6,41],[-1.9,46.6],[-1.9,48.8]]};
+const TOR_FIST=4.2;
+function torArms(pose,fill,edge,line){
+  const[a,b,c,d,fist]=TOR_POSES[pose],sides=[q=>q,q=>[56-q[0],q[1]]],at=q=>q[0].toFixed(2)+' '+q[1].toFixed(2);
+  const st=`stroke-width="${line}" stroke-linecap="round" vector-effect="non-scaling-stroke"`;
+  return `<path class="arms" d="${sides.map(m=>`M${at(m(a))}C${at(m(b))} ${at(m(c))} ${at(m(d))}`).join('')}" style="fill:none;stroke:var(--${edge})" ${st}/>`
+    +sides.map(m=>`<circle cx="${m(fist)[0].toFixed(2)}" cy="${fist[1].toFixed(2)}" r="${TOR_FIST}" style="fill:var(--${fill});stroke:var(--${edge})" ${st}/>`).join('');
+}
 const TOR_BODY='M'+Array.from({length:72},(_,i)=>{const t=2*Math.PI*i/72,r=26.2+1.1*Math.sin(3*t+.6)+.6*Math.sin(5*t+1.2);return (28+r*Math.cos(t)).toFixed(2)+' '+(28+r*Math.sin(t)).toFixed(2)}).join('L')+'Z';
-function torShapes(n,fill,eyes,{arms,mouth,line=2}={}){
-  const paint=name=>`fill:var(--${name})`,edge=name=>`style="${paint(name)};stroke:var(--ink)" stroke-width="${line}" stroke-linecap="round" vector-effect="non-scaling-stroke"`,ink=`style="${paint('ink')}"`;
-  const curve=(d,w)=>`<path d="${d}" style="fill:none;stroke:var(--ink)" stroke-width="${w}" stroke-linecap="round"/>`;
-  const flex=arms?`<path class="arms" d="M5.500 36c-8 0-11-8-7.500-15M50.500 36c8 0 11-8 7.500-15" style="fill:none;stroke:var(--ink)" stroke-width="${line}" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`+[-2.5,58.5].map(x=>`<circle cx="${x}" cy="19" r="4.200" ${edge(fill)}/>`).join(''):'';
+function torShapes(n,fill,eyes,{arms,mouth,line=2,edge:wall='ink',ink:dark='ink'}={}){
+  const paint=name=>`fill:var(--${name})`,edge=name=>`style="${paint(name)};stroke:var(--${wall})" stroke-width="${line}" stroke-linecap="round" vector-effect="non-scaling-stroke"`,ink=`style="${paint(dark)}"`;
+  const curve=(d,w)=>`<path d="${d}" style="fill:none;stroke:var(--${dark})" stroke-width="${w}" stroke-linecap="round"/>`;
+  const flex=arms?torArms(arms,fill,wall,line):'';
   const eye=x=>eyes==='open'?`<circle cx="${x}" cy="14.500" r="2.500" ${ink}/><circle cx="${x+.9}" cy="13.600" r=".800" style="${paint('white')}"/>`
     :eyes==='half'?`<path d="M${x-2.6} 14.500a2.600 2.600 0 0 0 5.200 0z" ${ink}/>`
     :eyes==='happy'?curve(`M${x-2.6} 15.500q2.600-3.400 5.200 0`,1.6):curve(`M${x-2.6} 14.100q2.600 2.800 5.200 0`,1.5);
   const z=n===null?curve('M40.500 8.500h3.500l-3.500 4h3.500',1.2):'',said=n===null?'--':String(n); // the z is a drawing, not a word
   return `${flex}<path class="blob" d="${TOR_BODY}" ${edge(fill)}${n===null?' stroke-dasharray="4 4"':''}/>${eye(21.5)}${eye(34.5)}${z}${
-    mouth?curve('M22.500 26q5.500 5.500 11 0',1.8):''}${said&&`<text x="28" y="40" text-anchor="middle" font-size="${said.length>2?17.6:22}" style="${paint('ink')};font-family:var(--display);font-weight:800">${said}</text>`}`;
+    mouth?curve('M22.500 26q5.500 5.500 11 0',1.8):''}${said&&`<text x="28" y="40" text-anchor="middle" font-size="${said.length>2?17.6:22}" style="${paint(dark)};font-family:var(--display);font-weight:800">${said}</text>`}`;
 }
 /* the drawings of docs/body/source/gen.py, in the colours' names */
 const BODY_ICONS={
@@ -84,6 +95,77 @@ const BODY_ICONS={
  vo2:'<path d="M16 3v8M16 11l-6 6M16 11l6 6M12 15l1.500 7M20 15l-1.500 7" fill="none" class="k"/><circle cx="8" cy="19.500" r="4" style="fill:var(--violet-tint)" class="k"/><circle cx="24" cy="19.500" r="4" style="fill:var(--violet-tint)" class="k"/><circle cx="13.500" cy="25" r="3.200" style="fill:var(--violet-tint)" class="k"/><circle cx="18.500" cy="25" r="3.200" style="fill:var(--violet-tint)" class="k"/>',
 };
 const bicon=(k,bg='pinkt',small)=>`<span class="bi ${bg}${small?' sm':''}" aria-hidden="true"><svg viewBox="0 0 32 32">${FOOD_ICONS[k]||BODY_ICONS[k]}</svg></span>`;
+/* ---------- workout drawings ---------- */
+/* Tor doing each kind of workout, with a prop from biology: set B of docs/design/dec30-workout-icons, picked by Sergio on
+   Dec 30, 2026. Each is drawn in a box of 32 and has its own shape. Tor is the app's lime, flat, as docs/three-cells.md has him */
+const WORKOUT_ICONS=(()=>{
+  const n=v=>+v.toFixed(2),ink='var(--ink)',white='var(--white)',violet='var(--violet)',sun='var(--sun)',pink='var(--pink)',aqua='var(--aqua)',lime='var(--lime)';
+  const line=(d,w=2,c=ink,more='')=>`<path d="${d}" style="fill:none;stroke:${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"${more}/>`;
+  const shape=(tag,fill,w=2)=>`<${tag} style="fill:${fill};stroke:${ink}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const dot=(x,y,r,fill,w=1.6)=>shape(`circle cx="${x}" cy="${y}" r="${r}"`,fill,w);
+  const oval=(x,y,rx,ry,fill,turn=0,w=1.6)=>shape(`ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}"${turn?` transform="rotate(${turn} ${x} ${y})"`:''}`,fill,w);
+  const box=(x,y,w,h,r,fill,sw=1.8)=>shape(`rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}"`,fill,sw);
+  const end=d=>d.trim().split(/[ ,LQ]+/).slice(-2).map(Number);
+  const fist=(x,y)=>dot(x,y,2,lime),arm=d=>line(d)+fist(...end(d)); // an arm or a leg: an ink line that ends in a fist or a foot
+  const leg=(d,turn)=>{const[x,y]=end(d);return line(d)+oval(x,y+.6,2.5,1.7,lime,turn)};
+  const dotted=d=>line(d,2,ink,' stroke-dasharray="0.1 4.3"');
+  const ladder=(d,w=4.6)=>line(d,w)+`<path d="${d}" style="fill:none;stroke:${white}" stroke-width="${n(w-2.4)}" stroke-dasharray="1.7 1.5"/>`; // DNA: two ink rails and white rungs
+  const bolt=(x,y,k)=>`<g transform="translate(${x} ${y}) scale(${k})">${shape('path d="M1.5-4.5l-3.5 5h2.5l-1 4 4-5.5h-2.5z"',sun,1.4)}</g>`;
+  const mito=(x,y,rx,ry)=>oval(x,y,rx,ry,pink,0,1.8)+line(`M${n(x-rx*.55)} ${y}l${n(rx*.27)}-1.3 ${n(rx*.27)} 2.6 ${n(rx*.27)}-2.6 ${n(rx*.27)} 1.3`,1.1);
+  const cell=(x,y,r,fill)=>dot(x,y,r,fill,1.8)+`<circle cx="${n(x+r*.25)}" cy="${n(y-r*.2)}" r="${n(r*.42)}" style="fill:${violet}"/>`;
+  const virus=(x,y,r)=>Array.from({length:8},(_,i)=>{const a=i*Math.PI/4;return line(`M${n(x+r*Math.cos(a))} ${n(y+r*Math.sin(a))}L${n(x+(r+1.7)*Math.cos(a))} ${n(y+(r+1.7)*Math.sin(a))}`,1.5)}).join('')+dot(x,y,r,violet);
+  /* Tor: r is half his width, turn in degrees, eyes open, happy or shut, look moves them sideways */
+  const tor=(x,y,r,{turn=0,eyes='open',look=0,flex=false}={})=>{
+    const e=r*.34,ey=-r*.2,er=Math.max(1,r*.16);
+    const arms=flex?`<path d="M5.5 36c-8 0-11-8-7.5-15M50.5 36c8 0 11-8 7.5-15" style="fill:none;stroke:${ink}" stroke-width="2" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`
+      +[-2.5,58.5].map(cx=>`<circle cx="${cx}" cy="19" r="5.5" style="fill:${lime};stroke:${ink}" stroke-width="1.6" vector-effect="non-scaling-stroke"/>`).join(''):'';
+    const eye=cx=>eyes==='open'?`<circle cx="${n(cx)}" cy="${n(ey)}" r="${n(er)}" style="fill:${ink}"/>`
+      :line(eyes==='happy'?`M${n(cx-er*1.2)} ${n(ey+.5)}q${n(er*1.2)}-${n(er*1.7)} ${n(er*2.4)} 0`:`M${n(cx-er*1.2)} ${n(ey-.3)}q${n(er*1.2)} ${n(er*1.6)} ${n(er*2.4)} 0`,1.3);
+    return `<g transform="translate(${x} ${y}) rotate(${turn}) scale(${n(r/26.2)}) translate(-28 -28)">${arms}<path d="${TOR_BODY}" style="fill:${lime};stroke:${ink}" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></g>`
+      +`<g transform="translate(${x} ${y}) rotate(${turn}) translate(${look} 0)">${eye(-e)}${eye(e)}${line(`M${n(-r*.27)} ${n(r*.22)}q${n(r*.27)} ${n(r*.3)} ${n(r*.54)} 0`,1.3)}</g>`;
+  };
+  const glove=(x,y,turn)=>`<g transform="rotate(${turn} ${x} ${y})">${box(x-1.7,y+2.6,3.4,2.6,.8,violet,1.4)}${dot(x-2.6,y+.4,1.6,pink)}${dot(x,y,3.4,pink,1.8)}</g>`;
+  const loop='M4.5 25.5a11.5 4.5 0 1 0 23 0a11.5 4.5 0 1 0 -23 0',pulse='M17 29.5h2.5l3-15.5 3.5 12.5 2-6.5 1.5 9.5h1.5';
+  /* each: its ground, then what is drawn behind Tor, Tor, and what is drawn over him */
+  return {
+    rope:['sun',ladder('M5 17.5C2.5 33.5 29.5 33.5 27 17.5')+arm('M10.5 13.5L5 17')+arm('M21.5 13.5L27 17')+leg('M13.5 19.5L13 23')+leg('M18.5 19.5L19 23'),tor(16,13,7,{eyes:'happy'}),''],
+    weights:['lilac',line('M3 7h26',2.6)+mito(5,7,2.8,5.2)+mito(27,7,2.8,5.2)+arm('M10.5 17L10 7.5')+arm('M21.5 17L22 7.5')+leg('M13 26L12.5 28.3')+leg('M19 26L19.5 28.3'),tor(16,19.5,7.3),''],
+    run:['sun',ladder('M1 29.8h30',4.2)+line('M2.5 6h5M1.5 10h3.5',1.6)+arm('M11 12L6 15.5')+leg('M14 19L8.5 23L4.5 21.5',-30)+leg('M19.5 19.5L23.5 22L24.5 26',10),tor(17,13,7,{turn:10,look:1}),arm('M22 15L27 11.5')],
+    walk:['aqua',arm('M7 13.5L3.5 16.5')+leg('M11.5 19L9 26')+leg('M15.5 19L18 26'),tor(13,12.5,7,{look:1}),line('M22 15.5L25.5 22',1.3)+arm('M18.5 14.5L22 15.5')
+      +oval(26,25.5,4,2.8,pink,-8,1.8)+`<circle cx="25" cy="25" r=".7" style="fill:${ink}"/><circle cx="27.6" cy="24.7" r=".7" style="fill:${ink}"/>`+dotted('M3 30.5h26')],
+    bike:['aqua',cell(8,24,5.2,white)+cell(24,24,5.2,white)+line('M8 24L13.5 17.5H21L24 24M13.5 17.5L16.5 24L21 17.5M24 24L22 13.5')+leg('M14.5 16L16.5 22.5'),tor(14.5,10,6.5,{turn:8,look:1}),arm('M19.5 12L22.5 13.5')],
+    swim:['aqua',line('M9 14.5q-1.5-3-3 0t-3 0t-2.5-.5'),tor(15.5,14.5,7,{turn:-6,look:1}),arm('M20 9.5Q25.5 3.5 28.5 11')
+      +shape('path d="M-2 20.5q2.7-3 5.4 0t5.4 0t5.4 0t5.4 0t5.4 0t5.4 0t5.4 0V34H-2z"',white)+line('M4 26.5q2-1.5 4 0M14 26.5q2-1.5 4 0M24 26.5q2-1.5 4 0',1.6)+dot(26.5,3.5,1.2,white,1.2)+dot(30,6.5,.9,white,1.2)],
+    row:['aqua','',tor(16,12,7),shape('path d="M3.5 19.5h25q-1.5 8-8 8h-9q-6.5 0-8-8z"',pink)+line('M8.5 23.5l2.5-1.7 2.5 1.7 2.5-1.7 2.5 1.7 2.5-1.7 2.5 1.7',1.2)
+      +line('M10 16L3.5 28.5')+line('M22 16L28.5 28.5')+oval(3,28.5,1.9,3,white,28)+oval(29,28.5,1.9,3,white,-28)+fist(9.5,16.5)+fist(22.5,16.5)],
+    elliptical:['sun',ladder(loop,4.2)+line('M6.5 9L11 24.5M25.5 11.5L21 21.5',2.2)+line('M10 11.5L7 10.5M22 12.5L25 13')+line('M14 17.5L12 23.5M18 17.5L20.5 20.5')
+      +box(8.3,23.2,6.4,2.6,1.3,white)+box(17.8,20.2,6.4,2.6,1.3,white),tor(16,11.5,6.5),fist(7,10.5)+fist(25,13)],
+    stairs:['sun',line('M3 30q6-1 8.5-5.5t7-5.5 7-5 5-6')+[[2,26.5,pink],[9,21.5,aqua],[16,16.5,pink],[23,11.5,aqua]].map(([x,y,c])=>box(x,y,7.5,3.2,1.6,c)).join('')
+      +arm('M5.5 12L3 15.5')+leg('M9 17L6 23.5')+leg('M12.5 17L13.5 19'),tor(11,11,6.5,{look:1}),arm('M16.5 11.5L20 8.5')],
+    hiit:['sun',bolt(3.7,17,.95)+bolt(28.3,17,.95)+arm('M10.5 12L5 6')+arm('M21.5 12L27 6')+leg('M12.5 20.5L8 26.5',-25)+leg('M19.5 20.5L24 26.5',25),tor(16,14.5,7,{eyes:'happy'}),bolt(16,3.6,.6)],
+    core:['lilac',box(2,27,28,3.6,1.8,pink)+line('M7.5 27.3l-1 3M12.5 27.3l-1 3M17.5 27.3l-1 3M22.5 27.3l-1 3M27 27.3l-1 3',1.6)+leg('M15 17.5L5 24.5',20)+arm('M18 19L17.5 24.8')+arm('M23.5 19L24.5 24.8'),
+      tor(20.5,13.5,6.5,{look:1}),shape('path d="M28.5 4.5q-1.6 2.3 0 3.3 1.6-1 0-3.3z"',white,1.2)],
+    yoga:['pink',`<circle cx="16" cy="14.5" r="13" style="fill:none;stroke:${white}" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="0.1 4.54"/>`
+      +arm('M10 15L5 19.5')+arm('M22 15L27 19.5')+leg('M12 20.5Q16 26.5 23.5 23.5')+leg('M20 20.5Q16 26.5 8.5 23.5'),tor(16,13.5,7,{eyes:'shut'}),''],
+    boxing:['lilac',virus(27.2,7,2.5)+line('M23 10l-1.5 1M26 12.5l-.5 1.5',1.6)+leg('M10 23.5L9 27.5')+leg('M15 23.5L16.5 27.5')+line('M7 15L5 12')+line('M19 16L21 14.5'),tor(12.5,17,7.3,{look:1}),glove(5.5,10.5,-20)+glove(22.5,13.5,60)],
+    tennis:['pink',line('M22.5 12.5L24 9.5',2.6)+oval(25.8,5.5,3.8,4.8,white,28,1.8)+`<g transform="rotate(28 25.8 5.5)">${line('M25.8 1.2v8.6M22.5 5.5h6.6M24 2v7M27.6 2v7M22.8 3.7h6M22.8 7.3h6',.8)}</g>`
+      +cell(6.5,5.5,2.9,sun)+arm('M7 18L3.5 21')+leg('M10.5 25L10 28')+leg('M16 25L16.5 28'),tor(13,18.5,7.3,{look:1}),arm('M19.5 15.5L22.5 12.5')],
+    soccer:['pink',dotted('M2 30.5h28')+arm('M6.5 11.5L3 8.5')+arm('M19 11L23.5 8.5')+leg('M11 19L9.5 26')+leg('M15.5 18.5L21 22',-25),tor(12.5,12.5,7,{turn:-8,look:1}),cell(26.3,24.5,4,white)],
+    hike:['aqua',line(pulse,4.6)+line(pulse,2,white)+box(2,13.5,4.5,7.5,1.8,violet)+leg('M8 24L6.5 27.5')+leg('M13 24L14.5 27.5'),tor(10.5,17.5,7,{look:1}),arm('M16.5 18.5L19 16')],
+    general:['pink',line('M1.5 28.5h7.5l2.5-3.5 4.5 6 2.5-3.5 2 1h10'),tor(16,14.5,8.3,{flex:true,eyes:'happy'}),''],
+  };
+})();
+/* The one place that says which drawing a kind of workout has. A kind that is not here has the general one */
+const KIND_ICONS={'Jump rope':'rope',Weights:'weights','Functional strength':'weights',Run:'run','Wheelchair run':'run','Track and field':'run',
+  Walk:'walk','Wheelchair walk':'walk',Bike:'bike','Hand cycling':'bike',Swim:'swim','Water fitness':'swim','Water polo':'swim',Rowing:'row',Paddling:'row',
+  Elliptical:'elliptical',Stairs:'stairs','Step training':'stairs',HIIT:'hiit','Cross training':'hiit','Mixed cardio':'hiit',Cardio:'hiit',Core:'core',
+  Yoga:'yoga',Pilates:'yoga',Flexibility:'yoga',Cooldown:'yoga','Mind and body':'yoga','Tai chi':'yoga',Barre:'yoga',Boxing:'boxing','Martial arts':'boxing',
+  Tennis:'tennis',Pickleball:'tennis',Badminton:'tennis',Squash:'tennis',Racquetball:'tennis','Table tennis':'tennis',Soccer:'soccer',Hike:'hike',Climbing:'hike'};
+/* a workout's drawing in its square. ground: another ground than the drawing's own, such as white for one not done yet */
+function workoutBadge(icon,ground){
+  const[own,under,tor,over]=WORKOUT_ICONS[icon]||WORKOUT_ICONS.general;
+  return `<span class="bi wk-${ground||own}" data-workout="${WORKOUT_ICONS[icon]?icon:'general'}" aria-hidden="true"><svg viewBox="0 0 32 32">${under}${tor}${over}</svg></span>`;
+}
 const BAND={'Go':'lime','Ease off':'sun','Rest':'coral'};
 const one=n=>(+n).toFixed(1);
 const commas=(n,places=0)=>(+n).toLocaleString('en-US',{minimumFractionDigits:places,maximumFractionDigits:places});
@@ -170,35 +252,130 @@ function heartShapes(load,aim){
   const said=load==null?'--':one(load);
   return h+bitNumber(said,27.5,36,said.length>3?18:19);
 }
+/* The three cells of Today's scores card (docs/three-cells.md): Sleep is a bean asleep in its nightcap, ATP is Tor with
+   his arms, and Load a cell like Tor with a barbell across its chest. Each is one flat colour inside its line, and the
+   colour follows the number. Every shape and value is the one of docs/three-cells/source/barbell.py, in a box of 56.
+   The card and Load's colour are two choices (docs/three-cells.md, "The two choices"). This is the one place that says
+   which pair is drawn: a new install has Night blue and Grape, and Settings does not save a choice yet */
+let cellPick={card:'night',load:'grape'};
+// line: of a cell, of Tor's arms and of a bar. dark: no score is the dim body. near: the cells with a light edge round them
+const CELL_CARDS={night:{line:'light-line',dark:true},soft:{line:'ink'},sunshine:{line:'ink'},violet:{line:'ink',near:['sleep-blue','load-grape','lilac']}};
+const CELL_LOADS={grape:'load-grape',jade:'load-jade',spring:'load-spring-green',sunny:'load-sunny',turquoise:'load-turquoise'};
+const SLEEP_STEPS={good:67,medium:34,sparks:75}; // `sleep.steps` in scores.json
+const sleepRange=v=>v>=SLEEP_STEPS.good?(v>=SLEEP_STEPS.sparks?'sparks':'good'):v>=SLEEP_STEPS.medium?'medium':'bad';
+const SLEEP_LOOK={sparks:['sleep-blue','shut'],good:['sleep-blue','shut'],medium:['orange','half'],bad:['red','awake']}; // the colour and the eyes
+const TOR_LOOK={'Go':['lime','go'],'Ease off':['orange','ease'],'Rest':['red','rest']}; // Tor's colour on the card, and his pose
+const CELL_FOOT=54,CELL_EYES=[21.5,34.5],CELL_EYE_Y=14.5;
+const CELL_NS='vector-effect="non-scaling-stroke"',at2=n=>n.toFixed(2),cut=n=>+n.toFixed(3);
+// Sleep's bean: an oval bent and turned, moved to stand from 2 to 54 as Tor does (`BEAN` in set.py beside barbell.py)
+const SLEEP_BEAN=(()=>{
+  const A=26.5,B=24,N=2.45,turn=-10*Math.PI/180;
+  const pts=Array.from({length:120},(_,i)=>{
+    const t=2*Math.PI*i/120,c=Math.cos(t),s=Math.sin(t),x=Math.sign(c)*A*Math.abs(c)**(2/N),y=Math.sign(s)*B*Math.abs(s)**(2/N)+6*((x/A)**2-.4);
+    return [x*Math.cos(turn)-y*Math.sin(turn),x*Math.sin(turn)+y*Math.cos(turn)];
+  });
+  const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),top=Math.min(...ys),k=(CELL_FOOT-2)/(Math.max(...ys)-top),mid=(Math.max(...xs)+Math.min(...xs))/2;
+  return 'M'+pts.map(([x,y])=>at2(28+(x-mid)*k)+' '+at2(2+(y-top)*k)).join('L')+'Z';
+})();
+const SLEEP_CAP=[14.9,10.4,-17,.71]; // where the nightcap is, its turn and its size
+// Load's body: Tor's outline with another start, so it is his sibling and not his copy
+const LOAD_WALL=Array.from({length:72},(_,i)=>{const t=2*Math.PI*i/72,r=26.2+1.1*Math.sin(3*t+2.1)+.6*Math.sin(5*t+4.2);return [+at2(28+r*Math.cos(t)),+at2(28+r*Math.sin(t))]});
+const LOAD_BODY='M'+LOAD_WALL.map(p=>at2(p[0])+' '+at2(p[1])).join('L')+'Z';
+const LOAD_BAR={y:20,plate:6.2,end:3.4,hands:[14.5,41.5],tall:10,bend:1.2,more:6,rx:1.3};
+/* the two lines on each side: fixed marks across the wall, the same at every aim. The fill runs up to the lower pair */
+const LOAD_LINES={high:29,low:34.6,thick:2.2,to:6.9,out:1.2};
+const loadLines=(()=>{
+  const wall=y=>{const xs=LOAD_WALL.map((a,i)=>[a,LOAD_WALL[(i+1)%72]]).filter(([a,b])=>(a[1]-y)*(b[1]-y)<=0&&a[1]!==b[1]).map(([a,b])=>a[0]+(b[0]-a[0])*(y-a[1])/(b[1]-a[1]));return [Math.min(...xs),Math.max(...xs)]};
+  const{thick,to,out}=LOAD_LINES;
+  return [LOAD_LINES.high,LOAD_LINES.low].flatMap(y=>{const[l,r]=wall(y);return [[l-out,y-thick/2,to-l+out,thick],[56-to,y-thick/2,r+out-56+to,thick]]});
+})();
+// where a Load stands by its aim, as it shows: under, inside or over
+const loadWhere=(v,aim)=>v<aim[0]?'under':v>aim[1]?'over':'inside';
+// what a cell is painted in. colour: its flat colour, or null with no score
+function cellPaint(colour,card){
+  const c=CELL_CARDS[card]||CELL_CARDS.night;
+  if(!colour)return c.dark?{fill:'cell-dim',edge:'cell-dim-line',ink:'cell-dim-ink',cap:'cell-dim',capEdge:'cell-dim-line',none:true}
+    :{fill:'white',edge:'ink',ink:'ink',cap:'white',capEdge:'ink',none:true};
+  return {fill:colour,edge:c.line,ink:'ink',cap:'white',capEdge:'ink',near:!!(c.near&&c.near.includes(colour))}; // the cap is white, so its line stays ink
+}
+/* the body, cut to its outline. pale and level: Load under its aim is pale, and has its colour from level down */
+function cellBody(d,p,line,pale,level=-10){
+  const k='bit'+ ++clips,rect=(y,high,colour,cls='')=>`<rect${cls} x="-10" y="${at2(y)}" width="76" height="${high}" style="fill:var(--${colour})"/>`;
+  const edge=(colour,width,more='')=>`<path${more} d="${d}" fill="none" style="stroke:var(--${colour})" stroke-width="${width}" stroke-linejoin="round" ${CELL_NS}/>`;
+  return (p.near?edge('light-line',line+2,' class="near"'):'') // a 1 px light edge outside the ink line, on Violet
+    +`<defs><clipPath id="${k}"><path d="${d}"/></clipPath></defs><g clip-path="url(#${k})">${pale||p.none?rect(-10,76,pale||p.fill):''}${rect(level,80,p.fill,' class="lit"')}</g>`
+    +edge(p.edge,line,` class="edge"${p.none?' stroke-dasharray="4 4"':''}`);
+}
+function cellEyes(kind,p){
+  const y=CELL_EYE_Y,ink=`style="fill:var(--${p.ink})"`,curve=(d,w=1.6)=>`<path d="${d}" fill="none" style="stroke:var(--${p.ink})" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  return CELL_EYES.map((x,i)=>kind==='open'?`<circle cx="${x}" cy="${y}" r="2.5" ${ink}/><circle cx="${cut(x+.9)}" cy="${cut(y-.9)}" r=".8" style="fill:var(--white)"/>`
+    :kind==='half'?`<path d="M${cut(x-2.6)} ${y}a2.6 2.6 0 0 0 5.2 0z" ${ink}/>`
+    :kind==='awake'?`<circle cx="${x}" cy="${y}" r="2.7" style="fill:var(--white);stroke:var(--${p.ink})" stroke-width="1.2"/><circle cx="${x}" cy="${y}" r="1.15" ${ink}/>`+curve(`M${cut(x-2.6)} ${cut(y+4.2)}q2.6 2 5.2 0`,1) // wide awake, with bags
+    :kind==='happy'?curve(`M${cut(x-2.6)} ${cut(y+1)}q2.6 -3.4 5.2 0`)
+    :kind==='strain'?curve(`M${x+(i?2:-2)} ${cut(y-2.2)}l${i?-4:4} 2.2l${i?4:-4} 2.2`) // shut tight
+    :curve(`M${cut(x-2.6)} ${cut(y-.4)}q2.6 2.8 5.2 0`)).join('');
+}
+const cellNumber=(said,p,size)=>`<text x="28" y="40" text-anchor="middle" font-size="${size||(said.length>2?17.6:22)}" style="fill:var(--${p.ink});font-family:var(--display);font-weight:800">${said}</text>`;
+/* v: the Sleep score as it shows, or null for none. The cap stays at every score, and only a good night has shut eyes */
+function sleepShapes(v,card=cellPick.card,line=2){
+  const range=v==null?null:sleepRange(v),p=cellPaint(range&&SLEEP_LOOK[range][0],card);
+  const st=`style="fill:var(--${p.cap});stroke:var(--${p.capEdge})" stroke-width="${line}" stroke-linejoin="round" ${CELL_NS}`,[x,y,turn,size]=SLEEP_CAP;
+  const cap=`<g class="cap" transform="translate(${x} ${y}) rotate(${turn}) scale(${size})"><path d="M-9 0C-8.5 -9 0 -13.5 6.5 -11.5C11.5 -10 14.5 -6.5 15.5 -3L11.5 -2.5C10 -5 8.5 -6 6.5 -5.5C8 -4 8.7 -2 9 0Z" ${st}/>`
+    +`<rect x="-11" y="-2.2" width="22" height="4.6" rx="2.3" ${st}/><circle cx="14.3" cy="-1.2" r="3.2" ${st}/></g>`;
+  const spark=(x,y,reach,waist)=>`<polygon class="spark" points="${Array.from({length:8},(_,i)=>{const r=i%2?waist:reach,a=Math.PI/4*i;return at2(x+r*Math.sin(a))+','+at2(y-r*Math.cos(a))}).join(' ')}" style="fill:var(--${p.ink})"/>`;
+  return cellBody(SLEEP_BEAN,p,line)+cap+cellEyes(range?SLEEP_LOOK[range][1]:'shut',p)+(range==='sparks'?spark(43,11.5,3.6,1)+spark(49.5,19.5,2.4,.8):'')+cellNumber(v==null?'--':String(v),p);
+}
+/* load: the number as it shows, or null. aim: [from, to] or null. The plates say it too: collars with no aim, small ones
+   under it, large ones inside, and over it one more a side on a bar that bends. No score has no lines and no fill */
+function loadShapes(load,aim,{card=cellPick.card,colour=cellPick.load,line=2}={}){
+  const where=load==null||!aim?null:loadWhere(load,aim),own=CELL_LOADS[colour]||CELL_LOADS.grape;
+  const p=cellPaint(load==null?null:where==='over'?'red':where?own:'lilac',card),B=LOAD_BAR,ink=`style="fill:var(--${p.ink})"`;
+  const under=where==='under'?CELL_FOOT-(CELL_FOOT-LOAD_LINES.low)*Math.min(load/aim[0],1):null; // at the foot with no Load, at the lower lines as it reaches the aim
+  const bend=where==='over'?B.bend:0,barAt=x=>bend?B.y+bend*(1-2*(1-Math.abs(x-28)/26.4)**2):B.y;
+  const size=where==null?[2.4,5.2]:where==='under'?[3.6,8]:[4.4,B.tall];
+  const plates=[[-1,B.plate],[1,56-B.plate]].flatMap(([side,x])=>[[x,...size,side],...(bend?[[x-side*4.3,2.6,B.more,side]]:[])])
+    .map(([x,wide,high,side])=>`<rect class="plate" x="${at2(x-wide/2)}" y="${at2(barAt(x)-high/2)}" width="${wide}" height="${high}" rx="${B.rx}" ${ink} transform="rotate(${cut(side*bend*4)} ${at2(x)} ${at2(barAt(x))})"/>`).join('');
+  const bar=`<path class="bar" d="${bend?`M${B.end} ${at2(B.y+bend)}Q28 ${at2(B.y-bend)} ${56-B.end} ${at2(B.y+bend)}`:`M${B.end} ${B.y}H${56-B.end}`}" fill="none" style="stroke:var(--${p.ink})" stroke-width="2" stroke-linecap="round"/>`;
+  const hands=B.hands.map(x=>`<circle cx="${x}" cy="${at2(B.y-bend*.55)}" r="2.1" style="fill:var(--${p.fill});stroke:var(--${p.edge})" stroke-width="1.1"/>`).join('');
+  const lines=where?loadLines.map(r=>`<rect class="aim" x="${at2(r[0])}" y="${at2(r[1])}" width="${at2(r[2])}" height="${at2(r[3])}" rx=".5" ${ink}/>`).join(''):'';
+  const drop=bend?`<g transform="translate(-2.5 2)"><path class="drop" d="M44.8 6.4c-1.9 2.6 -2.3 3.8 -2.3 4.7a2.3 2.3 0 0 0 4.6 0c0 -.9 -.4 -2.1 -2.3 -4.7z" style="fill:var(--white);stroke:var(--${p.ink})" stroke-width="1" stroke-linejoin="round"/></g>`:'';
+  return cellBody(LOAD_BODY,p,line,under==null?null:own+'-pale',under==null?-10:under)+lines
+    +cellEyes(where?{under:'open',inside:'happy',over:'strain'}[where]:load==null?'shut':'open',p)+bar+plates+hands+drop+cellNumber(load==null?'--':one(load),p,19);
+}
 const NONE='––'; // two dashes: no number
-/* Tor for a day. The eyes say what the colour says, and it flexes once that day's Load is inside its aim, never on Rest */
+/* Tor for a day. The eyes say what the colour says, and are happy once that day's Load is inside its aim, never on Rest.
+   card: on Today's scores card, the chosen one. There he is lime, orange or red, and has his arms all day, in the pose
+   of his colour. Elsewhere he keeps the look's colours, and flexes once Load is inside its aim */
 const TOR_EYES={'Go':'open','Ease off':'half','Rest':'shut'};
 const flexes=b=>b.ready!=null&&b.band!=='Rest'&&b.load!=null&&b.loadTo!=null&&+one(b.load)>=b.loadFrom&&+one(b.load)<=b.loadTo; // the Load as it shows
-function scoreTor(b,label,line){
-  const none=b.ready==null,arms=flexes(b),eyes=none?'shut':arms?'happy':TOR_EYES[b.band]||'open';
-  return `<svg class="tor atp" data-eyes="${eyes}" viewBox="0 0 56 56" ${label?`role="img" aria-label="${label}"`:'aria-hidden="true"'}>${torShapes(none?null:r0(b.ready),none?'white':BAND[b.band]||'lime',eyes,{arms,line})}</svg>`;
+function scoreTor(b,label,line,card){
+  const none=b.ready==null,happy=flexes(b),eyes=none?'shut':happy?'happy':TOR_EYES[b.band]||'open',on=card&&(CELL_CARDS[card]||CELL_CARDS.night);
+  const[fill,pose]=on?TOR_LOOK[b.band]||TOR_LOOK.Go:[BAND[b.band]||'lime','go'],arms=none?null:on||happy?pose:null,dim=none&&on&&on.dark; // no score on a dark card is the dim body
+  return `<svg class="tor atp" data-eyes="${eyes}"${arms?` data-arms="${arms}"`:''} viewBox="0 0 56 56" ${label?`role="img" aria-label="${label}"`:'aria-hidden="true"'}>${
+    torShapes(none?null:r0(b.ready),none?(dim?'cell-dim':'white'):fill,eyes,{arms,line,edge:dim?'cell-dim-line':on&&!none?on.line:'ink',ink:dim?'cell-dim-ink':'ink'})}</svg>`;
 }
 // The aim, in words. None under 7 days of Load
 const aimSaid=b=>b.loadTo==null?'':`aim ${b.loadFrom>0?b.loadFrom+' to':'under'} ${b.loadTo}`;
 /* what stands under a drawing: a bar and its words, which VoiceOver has from the button. Sleep is the hours asleep of
-   the hours needed. Load is a track from 0 to 21 with the aim in lime and a mark at the Load so far */
+   the hours needed, in the colour of the Sleep cell. Load is a track from 0 to 21 with the aim in Load's colour and a mark at
+   the Load so far */
 const partOf=(v,top)=>(100*Math.max(0,Math.min(v,top))/top).toFixed(1)+'%';
 const dialBar=(parts,text)=>`<span aria-hidden="true"><span class="dbar">${parts}</span>${text}</span>`;
-function sleepBar(b){
+function sleepBar(b,colour){
   if(b.asleep==null)return '';
   const slept=hmm(Math.round(b.asleep/60));
-  return b.needed>0?dialBar(`<i class="got" style="width:${partOf(b.asleep,b.needed)}"></i>`,`${slept} of ${hmm(Math.round(b.needed/60))}`)
+  return b.needed>0?dialBar(`<i class="got" style="width:${partOf(b.asleep,b.needed)}${colour?`;background:var(--${colour})`:''}"></i>`,`${slept} of ${hmm(Math.round(b.needed/60))}`)
     :`<span aria-hidden="true">${slept} h</span>`; // an answer from before the app sent the hours needed
 }
 function loadBar(b){
   if(b.loadTo==null)return '';
   const from=b.loadFrom||0,at=v=>partOf(v,LOAD_TOP);
-  return dialBar(`<i class="goal" style="left:${at(from)};width:${at(b.loadTo-from)}"></i>${b.load==null?'':`<i class="sofar" style="left:${at(b.load)}"></i>`}`,`aim ${from}–${b.loadTo}`);
+  return dialBar(`<i class="goal" style="left:${at(from)};width:${at(b.loadTo-from)};background:var(--${CELL_LOADS[cellPick.load]||CELL_LOADS.grape})"></i>${b.load==null?'':`<i class="sofar" style="left:${at(b.load)}"></i>`}`,`aim ${from}–${b.loadTo}`);
 }
 function cellDials(b){
   const col=(art,name,under,opens)=>`<b>${name}${opens?GO:''}</b><div class="cdraw">${art}</div>${under}`,trend=b.ready!=null&&TREND[b.trend];
   const open=b.ok&&b.readings; // with nothing worked out there is no ATP to open
-  const ready=col(scoreTor(b),SCORE,'',open); // Tor's colour and eyes say Go, Ease off or Rest
+  const ready=col(scoreTor(b,'',2,cellPick.card),SCORE,'',open); // Tor's colour and eyes say Go, Ease off or Rest
   // Sleep and Load open their pages, once Apple Health is connected. A label of their own, as ATP's: the iPhone reads a
   // button as one, and test/apple/Phone/OpenPhone.swift finds each score at the start of it
   const door=(id,name,art,under,said)=>healthOn()?`<button class="ccol" data-a="cardOpen" data-id="${id}" aria-label="${said.filter(Boolean).join(', ')}. Open ${name}">${col(art,name,under,true)}</button>`
@@ -207,9 +384,9 @@ function cellDials(b){
   const sleep=b.sleep==null?null:r0(b.sleep),load=b.load==null?null:+one(b.load); // the numbers as they show
   const aim=b.loadTo==null?null:[b.loadFrom||0,b.loadTo];
   const hours=v=>hmm(Math.round(v/60))+' h',slept=b.asleep==null?'':hours(b.asleep)+(b.needed>0?` of the ${hours(b.needed)} needed`:''),sleepSaid=sleep==null?NONE:String(sleep),loadSaid=load==null?NONE:one(load);
-  return `<div class="cdials">${door('sleep','Sleep',bit('sleep',beanShapes(sleep),sleepSaid),sleepBar(b),[sleepSaid,'Sleep',slept])}
+  return `<div class="cdials">${door('sleep','Sleep',bit('sleep',sleepShapes(sleep),sleepSaid),sleepBar(b,sleep==null?null:SLEEP_LOOK[sleepRange(sleep)][0]),[sleepSaid,'Sleep',slept])}
     ${open?`<button class="ccol" data-a="readyOpen" aria-label="${label}. Open ${SCORE}">${ready}</button>`:`<div class="ccol">${ready}</div>`}
-    ${door('load','Load',bit('heart',heartShapes(load,aim),loadSaid),loadBar(b),[loadSaid,'Load',aimSaid(b)])}</div>`;
+    ${door('load','Load',bit('load',loadShapes(load,aim),loadSaid),loadBar(b),[loadSaid,'Load',aimSaid(b)])}</div>`;
 }
 /* Tor on a screen with no score: proud on Day done, asleep on an empty one, hurt on the page that did not open */
 function tor(mood){
@@ -276,7 +453,7 @@ function cellCard(b,k,workout){ // {html, starts}: starts says the button opens 
     :m.button==='health'?'<button class="btn pri full" data-a="bodyHealth">Connect Apple Health</button>'
     :m.button==='retry'?'<button class="btn pri full" data-a="bodyAsk">Try again</button>':'';
   const under=(m.line&&`<h2 class="msg">${esc(m.line)}</h2>`)+(m.sub&&`<p class="csub">${esc(m.sub)}</p>`)+button;
-  return {html:`<div class="cell">${cellDials(b)}${under&&`<div class="cright">${under}</div>`}</div>`,starts:m.button==='workout'};
+  return {html:`<div class="cell" data-card="${CELL_CARDS[cellPick.card]?cellPick.card:'night'}">${cellDials(b)}${under&&`<div class="cright">${under}</div>`}</div>`,starts:m.button==='workout'};
 }
 /* the program day whose sets were ticked on day k, those of this workout first */
 function trainedDay(k,w){
@@ -302,15 +479,13 @@ const KIND_SAID={Walk:'walk',Run:'run',Swim:'swim',Hike:'hike',Bike:'bike ride',
   HIIT:'HIIT session','American football':'American football session','Australian football':'Australian football session'};
 const kindSaid=kind=>KIND_SAID[kind]||kind.toLowerCase()+' session';
 const workoutName=(k,w)=>(ours(w)&&trainedName(k,w))||kindOf(w);
-const KIND_ICONS={Walk:'walk',Hike:'walk','Wheelchair walk':'walk',Run:'run','Wheelchair run':'run',Bike:'bike',
-  'Hand cycling':'bike',Swim:'swim','Jump rope':'rope',Yoga:'yoga',Weights:'lift','Functional strength':'lift',Core:'lift'};
-const workoutIcon=w=>ours(w)?'lift':KIND_ICONS[kindOf(w)]||'cardio';
+const workoutIcon=w=>ours(w)?'weights':KIND_ICONS[kindOf(w)]||'general'; // a workout done in mTOR is lifting
 const workoutKey=(b,w)=>w.start?w.start+'|'+w.name:'#'+b.workouts.indexOf(w); // which workout a page is about
 /* what happened: each workout in time order. Then today's planned one while it is not done, but not while the card's button
    opens it (onButton). Then the row would say the button again, and it is the watch's record of it that shows */
 function myDay(k,b,workout,onButton){
   const rows=[],row=(icon,ground,name,sub,right,cls='',open='',end='')=>{const tag=open?'button':'div';
-    return `<${tag} class="row${cls}"${open&&' '+open}>${bicon(icon,ground)}<span class="nm">${esc(name)}${sub?`<small>${sub}</small>`:''}</span>${right}${end}</${tag}>`};
+    return `<${tag} class="row${cls}"${open&&' '+open}>${workoutBadge(icon,ground)}<span class="nm">${esc(name)}${sub?`<small>${sub}</small>`:''}</span>${right}${end}</${tag}>`};
   // a row that opens its page, once Apple Health is connected: the arrow at its right end
   const door=(icon,ground,name,sub,right,page,attrs)=>healthOn()
     ?row(icon,ground,name,sub,right,'',`data-a="cardOpen" ${attrs}`,CHEV+opensWords(page)):row(icon,ground,name,sub,right);
@@ -323,10 +498,10 @@ function myDay(k,b,workout,onButton){
     if(mine&&planned&&name===workout.name)continue; // the planned row stands for it until it is done
     lifted=lifted||mine;
     const timed=w.start&&w.end,sub=mine&&w.sets?[plural(w.sets,'set'),timed&&plural(Math.round((w.end-w.start)/6e4),'minute')].filter(Boolean).join(', '):timed?span(w.start,w.end,w.zone):'';
-    rows.push(door(icon,mine?'limeg':'pinkt',name,sub,val(w.load==null?'–':one(w.load),'Load'),name,`data-id="workout" data-w="${esc(workoutKey(b,w))}" data-name="${esc(name)}"`));
+    rows.push(door(icon,'',name,sub,val(w.load==null?'–':one(w.load),'Load'),name,`data-id="workout" data-w="${esc(workoutKey(b,w))}" data-name="${esc(name)}"`));
   }
-  if(workout&&workout.done&&!lifted)rows.push(door('lift','limeg',workout.name,plural(workout.ticked,'set'),'',workout.name,`data-id="workout" data-w="done" data-name="${esc(workout.name)}"`)); // not in the readings yet
-  if(planned)rows.push(row('lift','whiteg',workout.name,workout.started?`${workout.did} of ${plural(workout.sets,'set')} done`:`Planned, ${plural(workout.sets,'set')}`,'<span class="chip">Not done yet</span>',' todo',workout.open));
+  if(workout&&workout.done&&!lifted)rows.push(door('weights','',workout.name,plural(workout.ticked,'set'),'',workout.name,`data-id="workout" data-w="done" data-name="${esc(workout.name)}"`)); // not in the readings yet
+  if(planned)rows.push(row('weights','white',workout.name,workout.started?`${workout.did} of ${plural(workout.sets,'set')} done`:`Planned, ${plural(workout.sets,'set')}`,'<span class="chip">Not done yet</span>',' todo',workout.open));
   return rows.length?`<div class="tday"><h2>My day</h2><div class="card" id="myday">${rows.join('')}</div></div>`:'';
 }
 const arrow=up=>`<svg aria-hidden="true" viewBox="0 0 12 10"><path d="${up?'M1 9L6 1l5 8z':'M1 1l5 8 5-8z'}"/></svg>`;

@@ -12,6 +12,15 @@
 .badge{position:absolute;top:-8px;right:-8px;min-width:22px;height:22px;padding:0 4px;display:flex;align-items:center;justify-content:center;background:var(--sun);border:var(--line);border-radius:var(--r-pill);font-size:var(--f-note);font-weight:700;line-height:1}
 /* the cell: a violet card with an uneven wall and a dotted membrane just inside it */
 .cell{position:relative;background:var(--violet);color:var(--white);border:var(--line);border-radius:34px 28px 36px 30px/30px 36px 28px 34px;box-shadow:var(--shadow-card);padding:22px 20px}
+/* Today's scores card stands on the chosen card (docs/three-cells.md, "The card"): its ground, its text, its edge, the
+   line and the empty part of a bar, the 1 px line at the ends of a colour on a white bar, and the ring round what the
+   keyboard is on: light on the dark grounds, where the app's ink ring cannot be seen */
+.cell[data-card]{background:var(--ground);color:var(--text);border-color:var(--wall)}
+.cell[data-card=night]{--ground:var(--card-night-blue);--text:var(--white);--wall:var(--card-night-edge);--bar-line:var(--light-line);--track:transparent;--bar-end:0;--ring:var(--light-line)}
+.cell[data-card=soft]{--ground:var(--card-soft-light);--text:var(--ink);--wall:var(--ink);--bar-line:var(--ink);--track:var(--white);--bar-end:1px solid var(--ink);--ring:var(--ink)}
+.cell[data-card=sunshine]{--ground:var(--card-sunshine);--text:var(--ink);--wall:var(--ink);--bar-line:var(--ink);--track:var(--white);--bar-end:1px solid var(--ink);--ring:var(--ink)}
+.cell[data-card=violet]{--ground:var(--violet);--text:var(--white);--wall:var(--ink);--bar-line:var(--ink);--track:var(--white);--bar-end:1px solid var(--ink);--ring:var(--light-line)}
+.cell[data-card] :focus-visible{outline-color:var(--ring)}
 .cell::before{content:'';position:absolute;inset:6px;border:2.5px dotted var(--white);border-radius:28px 23px 30px 25px/25px 30px 23px 28px;opacity:.6;pointer-events:none}
 /* 6 px into the cell's padding on each side: room for the hands of a flexing Tor */
 .cdials{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0 -6px;text-align:center}
@@ -19,10 +28,10 @@
 .ccol b{display:flex;align-items:center;gap:4px;margin-bottom:2px}
 .ccol>span{width:100%}
 /* the bars under Sleep and Load: 8 clear of the next column, and the mark stands out of the track */
-.dbar{display:block;position:relative;width:min(92px,calc(100% - 8px));height:10px;margin:8px auto 5px;border:2px solid var(--white);border-radius:var(--r-pill)}
+.dbar{display:block;position:relative;width:min(92px,calc(100% - 8px));height:10px;margin:8px auto 5px;border:2px solid var(--bar-line,var(--white));border-radius:var(--r-pill);background:var(--track,transparent)}
 .dbar i{position:absolute;top:0;bottom:0;border-radius:inherit}
-.dbar .got{left:0;background:var(--pink)}
-.dbar .goal{background:var(--lime);border-radius:0}
+.dbar .got{left:0;background:var(--sleep-blue);border-right:var(--bar-end,0)}
+.dbar .goal{background:var(--load-grape);border-radius:0;border-left:var(--bar-end,0);border-right:var(--bar-end,0)}
 .dbar .sofar{top:-6px;bottom:-6px;width:4px;margin-left:-2px;background:var(--white);outline:2px solid var(--ink);border-radius:2px}
 .sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} /* only VoiceOver reads it */
 /* 320 wide: an aim with decimals is longer than its column, so it takes a second line */
@@ -196,6 +205,8 @@ button.ccol:active{transform:translate(3px,3px)}
 .vtint{background:var(--violet-tint)}
 .limeg{background:var(--lime)}
 .whiteg{background:var(--white)}
+/* the ground of a workout's drawing: one for each family of kinds (docs/look.md, "Workout drawings") */
+.wk-sun{background:var(--sun)}.wk-lilac{background:var(--lilac)}.wk-aqua{background:var(--aqua)}.wk-pink{background:var(--pink)}.wk-white{background:var(--white)}
 .numedit{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:2px solid var(--violet-tint)}
 .note+.numedit{border-top:0}
 .numedit .nm{flex:1;min-width:0;font-weight:700}

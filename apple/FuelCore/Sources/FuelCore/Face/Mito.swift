@@ -74,8 +74,8 @@ public struct Mito: Equatable, Sendable {
 
 /// Sleep as a cell asleep (`docs/three-cells.md`, "Sleep"): a bean as tall as Tor, in its nightcap, in one flat
 /// colour that follows the score. Measures are in a box of 56, as `sleep_cell` of
-/// `docs/three-cells/source/barbell.py` draws it. The views still draw `Mito` above, until the watch and the widgets
-/// take this one.
+/// `docs/three-cells/source/barbell.py` draws it. The iPhone widgets draw it. Only the watch still draws
+/// `Mito` above, until it takes this one.
 public struct SleepCell: Equatable, Sendable {
     /// The three colours. Their steps are in `scores.json`, under `sleep.steps`.
     public enum Range: Equatable, Sendable, CaseIterable { case good, medium, bad }

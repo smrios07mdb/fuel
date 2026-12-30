@@ -250,7 +250,7 @@ Sergio said yes to this on Dec 30, 2026. The watch's Body screen has one line fo
 
 | The line | When it shows | Its points |
 | --- | --- | --- |
-| "Weights saved. 7 spent" | A workout was saved since the last look, and the number is a point or more under what it was before the workout began | The number the watch showed at the last look before the workout began, less the number now |
+| "Weights saved. 7 spent" | A workout was saved since the last look, and the number is a point or more under what it was before the workout began | The number the watch showed at the last look before the workout began, less the number now. What the hours up and the heart rate took since that look is left out |
 | "Up 1.5 hours past your usual. 6 off" | The hours up take a point or more off | What they take off now. It grows as he stays up |
 | "Nap, 1 hour. 15 back" | A nap is in, and gives a point or more back | The number now, less what it would be with no nap |
 | "Heart rate far over your usual for 2 hours" | The day's heart rate first counts as far over | None: the fall is in the number, and it holds for the day |
@@ -260,10 +260,11 @@ Sergio said yes to this on Dec 30, 2026. The watch's Body screen has one line fo
 | "Sleep over your usual" | The day's first look, no part lowers the number, and Sleep raises it | None |
 | "Sleep near your usual" | The same, and Sleep is near his usual | None |
 
-- **A look** is each time the number is worked out after a read, by the watch app or by the ATP face part. The watch keeps the number of each look of the day at which it had changed, 300 at most, and what the last look saw: the newest saved workout, the naps, whether the heart rate was far over, and the words about the hours up.
+- **A look** is each time the number is worked out after a read, by the watch app or by the ATP face part. The watch keeps the number of each look of the day, with what the hours up took and the day's heart rate reading. It keeps one for each look at which any of the three had changed, 300 at most. It also keeps what the last look saw: the newest saved workout, the naps, whether the heart rate was far over, and the words about the hours up.
 - **The line stays until another change has a name.** Calories burned through the day lower the number a little and have no line. So the points of a line can be less than all the number has moved.
 - **A workout** is named as on the iPhone, such as "Weights", "Run", "Bike" or "Jump rope" (`WorkoutKind.shown`). One done in mTOR is "Weights", not its program day. "Workout" is for Other and a type Apple adds later. One under way has no line until it is saved. One that takes under a point has none. Load that the iPhone adds later for the same workout changes no line.
 - **A workout's points run from before it began.** The minutes and calories of a workout in mTOR wait until it is saved. Those of a workout in another app count as they come, so the number falls at each look while it is under way. So the points are counted from the last look before the workout began, and a run that took 8 says "8 spent" also when 7 of them were gone before it was saved. With no look before it began, as on the day's first look, what it took is not known and it has no line.
+- **What has its own line is not in a workout's points.** The hours up and the heart rate can lower the number while a workout is under way. So the number now is worked out with what both were at that look before it began, and the points are the fall to that.
 - **With two changes between two looks** the line names one: the hours up before the heart rate, the heart rate before a nap, and a nap before a workout.
 - **A part leads** when it is marked as lowering and takes more than the other two. Of two that take as much, Sleep is named before Vitals, and Vitals before Activity.
 - **The first look of a day** names the hours up, the heart rate or a nap when one of them already counts. A workout that began before it has no line, since the number before it was not seen. With no part known to lower it and no Sleep, there is no line.
@@ -309,7 +310,7 @@ Sergio, Dec 30, 2026: the number stays until he sleeps. Before that it was gone 
 | A nap after midnight, under 2 hours | The day goes on. The nap gives nothing back, and the hours awake still count from the morning. Sleep with gaps of up to 3 hours counts as one |
 | A night with no watch on | The day ends 24 hours after he woke. The iPhone ends it sooner when it is 2 hours past his usual wake time, once it works the scores out again. Until it ends, the number can show for a while after he is up, with its full late cost |
 | The watch restarts | Nothing is lost. The day's scores and what was read are in files, also that the night was read |
-| A flight | The day goes on, whatever the date is there. It ends with the next night, or 24 real hours after he woke. Away from home only the hours awake cost points. The watch reads the day again from its midnight on the new clock. Where it is still the date before, as after Auckland to Honolulu, it reads from the last midnight there |
+| A flight | The day goes on, whatever the date is there. It ends with the next night, or 24 real hours after he woke. Away from home only the hours awake cost points. The watch reads the day again from its midnight on the new clock. Where it is still the date before, as after Auckland to Honolulu, it reads from the last midnight there, and keeps that start when the date there moves on. A day that was not read before then starts at the new midnight, as it does where the date there is the day's own, as after London to Los Angeles |
 | The clock changes in the night | Nothing. Hours awake, hours past his bedtime and the 24 hours are all real hours |
 
 - **Why 24 hours.** It needs no usual and no clock, so it holds on a flight and in any season, and yesterday's number never lasts through a second day.

@@ -21,23 +21,31 @@ extension View {
 
 // MARK: The cell
 
-/// The violet ground with its ink edge. iOS takes it away on a tinted or clear Home Screen.
-struct CellGround: View {
+/// The card chosen in Settings, with its edge (`docs/three-cells.md`, "The card"). iOS takes it away on a tinted or
+/// clear Home Screen.
+struct CardGround: View {
+    let card: ScoreCard
+
     var body: some View {
         ZStack {
-            Color.violet
-            ContainerRelativeShape().strokeBorder(Color.ink, lineWidth: 2)
+            Color(card.ground)
+            ContainerRelativeShape().strokeBorder(Color(card.edge), lineWidth: 2)
         }
     }
 }
 
 /// The dotted line inside the edge.
 struct Membrane: View {
+    @Environment(\.oneColour) private var oneColour
+    @Environment(\.card) private var card
     var compact = false
 
     var body: some View {
         (compact ? Uneven.compactMembrane : Uneven.membrane)
-            .stroke(.white.opacity(0.6), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, dash: [0.01, 5]))
+            .stroke(
+                oneColour ? .white.opacity(0.6) : Color(card.faint),
+                style: StrokeStyle(lineWidth: 2.5, lineCap: .round, dash: [0.01, 5])
+            )
             .padding((compact ? 5 : 6) + 1.25 + 2)
     }
 }
@@ -45,12 +53,21 @@ struct Membrane: View {
 /// Faint cell insides behind the numbers. Not in one colour, where they would be as white as the text.
 struct Organelles: View {
     @Environment(\.oneColour) private var oneColour
+    @Environment(\.card) private var card
+    /// On the large widget the mitochondrion is under ATP, where nothing is written: at the right it would lie under
+    /// the aim.
+    var large = false
+    /// Words stand at the foot on the left, "Open mTOR" on the large widget: the two vesicles there are left out.
+    var foot = false
 
     var body: some View {
         if !oneColour {
             Canvas { context, size in
                 let (w, h) = (size.width, size.height)
-                let (edge, fill) = (GraphicsContext.Shading.color(Color(hex: 0x4A22E0)), Color(hex: 0x4F27EA))
+                // In the card's faint colour, as the dotted line is, and fainter inside.
+                let faint = Color(hex: card.faint.hex)
+                let edge = GraphicsContext.Shading.color(faint.opacity(card.faint.opacity * 0.6))
+                let fill = faint.opacity(card.faint.opacity * 0.3)
                 func vesicle(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) {
                     context.fill(.circle(x, y, r), with: .color(fill))
                     context.stroke(.circle(x, y, r), with: edge, lineWidth: 2)
@@ -68,43 +85,62 @@ struct Organelles: View {
                     context.stroke(Path(svg: folds), with: edge, style: StrokeStyle(lineWidth: 3, lineCap: .round))
                 }
                 if w > 200 {
-                    mitochondrion(
-                        w - 44, h - 30, CGSize(width: 26, height: 12), "M-16 0c3-8 5 8 8 0s5 8 8 0 5 8 8 0 5 8 8 0")
-                    vesicle(34, h - 26, 9)
-                    vesicle(52, h - 14, 4.5)
+                    if large {
+                        // Right of the middle, clear of "Open mTOR" at the foot with no score.
+                        mitochondrion(
+                            w / 2 + 14, h - 36, CGSize(width: 22, height: 10), "M-13 0c3-7 4 7 7 0s4 7 7 0 4 7 7 0")
+                    } else {
+                        mitochondrion(
+                            w - 44, h - 30, CGSize(width: 26, height: 12), "M-16 0c3-8 5 8 8 0s5 8 8 0 5 8 8 0 5 8 8 0")
+                    }
+                    if !foot {
+                        vesicle(34, h - 26, 9)
+                        vesicle(52, h - 14, 4.5)
+                    }
                     vesicle(w - 30, 24, 6)
                     vesicle(w - 46, 34, 3)
                     context.stroke(
                         Path(svg: "M22 30c8-10 14 6 22-4"), with: edge, style: StrokeStyle(lineWidth: 3, lineCap: .round))
                 } else {
-                    // Beside the top of Tor, clear of the Load under it.
-                    mitochondrion(w - 28, 30, CGSize(width: 22, height: 10), "M-13 0c3-7 4 7 7 0s4 7 7 0 4 7 7 0")
-                    vesicle(22, h - 68, 5)
+                    // Under Tor's arms, clear of the Load under it. The smallest widget has no room for it.
+                    if h >= 165 {
+                        mitochondrion(w - 34, h - 72, CGSize(width: 20, height: 9), "M-12 0c3-6 4 6 6 0s4 6 6 0 4 6 6 0")
+                    }
+                    vesicle(22, h - 62, 5)
                 }
             }
         }
     }
 }
 
-/// Tor as the ATP score, in place of a circle: the watch face's drawing, with the ink line of the violet ground. `arms`
-/// is false where there is no room for Tor to flex.
+/// Tor as the ATP score, in place of a circle: the watch face's drawing, on the card and with its line. He has his
+/// arms where `place` has room for them, in the pose of his colour (`docs/three-cells.md`, "Tor's arms").
 struct TorScore: View {
     @Environment(\.oneColour) private var oneColour
+    @Environment(\.card) private var card
     let face: WidgetFace
     let width: CGFloat
-    var arms = true
+    let place: Tor.Place
+    /// In one colour he has no arms, but on the Body widget, where there is room (`docs/widget-cells.md`).
+    var armsInOneColour = false
 
     var body: some View {
-        TorPart(tor: Tor(face, arms: arms), full: !oneColour, ground: .violet).frame(width: width, height: width)
+        let tor = Tor(face, arms: place.arms)
+        TorPart(
+            tor: tor, full: !oneColour, ground: .widget(card),
+            pose: oneColour && !armsInOneColour ? nil : tor.pose(at: place)
+        )
+        .frame(width: width, height: width)
     }
 }
 
 /// The lighter blob Tor sits in: the cell's nucleus.
 struct Nucleus: View {
     @Environment(\.oneColour) private var oneColour
+    @Environment(\.card) private var card
 
     var body: some View {
-        Uneven.nucleus.fill(oneColour ? .white.opacity(0.08) : Color(hex: 0x6D45FF))
+        Uneven.nucleus.fill(oneColour ? .white.opacity(0.08) : Color(card.text).opacity(0.08))
     }
 }
 
@@ -130,78 +166,44 @@ struct IconTile: View {
     }
 }
 
-/// The bar under Sleep and under Load on the large widget, on the violet cell. Sleep's is filled with the part of the
-/// needed sleep that was slept. Load's runs the whole scale, with today's aim in lime and a mark at the Load so far.
-struct ScoreBar: View {
-    @Environment(\.oneColour) private var oneColour
-    /// From the left, from 0 to 1.
-    var fill: Double = 0
-    var aim: ClosedRange<Double>?
-    var mark: Double?
-
-    /// Inside the white line, which is 2 wide.
-    private static let inside: CGFloat = 72
-
-    var body: some View {
-        let width = Self.inside
-        ZStack(alignment: .leading) {
-            if let aim {
-                Rectangle().fill(oneColour ? .white.opacity(0.4) : .lime)
-                    .frame(width: width * (aim.upperBound - aim.lowerBound))
-                    .offset(x: width * aim.lowerBound)
-            }
-            Rectangle().fill(oneColour ? .white : .pink).frame(width: width * min(max(fill, 0), 1))
-        }
-        .frame(width: width, height: 4, alignment: .leading)
-        .clipShape(Capsule())
-        .padding(2)
-        .overlay(Capsule().strokeBorder(.white, lineWidth: 2))
-        .overlay(alignment: .leading) {
-            if let mark {
-                Capsule().fill(oneColour ? .white : .ink).frame(width: 4, height: 14)
-                    .offset(x: width * min(max(mark, 0), 1))
-            }
-        }
-        .padding(.top, 4)
-        .padding(.bottom, 2)
-    }
-}
-
-/// The bar under a reading on the medium and small widgets, as wide as it is given: a white line round a darker track.
+/// The bar under a reading, as wide as it is given, the same on every widget (`docs/three-cells.md`, "The bars are
+/// the same"): the card's line round its empty part, which is white, or the card itself on Night blue.
 struct ReadingBar: View {
     /// What fills it. Parts are from 0 to 1.
     enum Content: Equatable {
-        /// The part of the needed sleep that was slept.
-        case slept(Double)
-        /// The whole Load scale, with today's aim in lime and a mark at the Load so far, as on Today.
-        case load(aim: ClosedRange<Double>, mark: Double?)
+        /// The part of the needed sleep that was slept, in the colour of the Sleep cell.
+        case slept(Double, CellColour)
+        /// The whole Load scale, with today's aim in Load's colour and a mark at the Load so far, as on Today.
+        case load(aim: ClosedRange<Double>, mark: Double?, CellColour)
         /// Kcal eaten, striped. Over the target it is full, in coral.
         case kcal(Double, over: Bool)
         case protein(Double)
     }
 
     @Environment(\.oneColour) private var oneColour
+    @Environment(\.card) private var card
     let content: Content
+    var height: CGFloat = 11
 
     var body: some View {
         GeometryReader { box in
-            // Inside the white line, which is 2 wide.
+            // Inside the line, which is 2 wide.
             let inside = box.size.width - 4
             Canvas { context, size in draw(context, size) }
-                .background(oneColour ? Color.clear : Color(hex: 0x4520D6))
-                .frame(width: inside, height: 7)
+                .background(oneColour ? Color.clear : card.track.map(Color.init) ?? .clear)
+                .frame(width: inside, height: height - 4)
                 .clipShape(Capsule())
                 .widgetAccentable()
                 .padding(2)
-                .overlay(Capsule().strokeBorder(.white, lineWidth: 2))
+                .overlay(Capsule().strokeBorder(oneColour ? .white : Color(card.line), lineWidth: 2))
                 .overlay(alignment: .leading) {
-                    if case .load(_, let mark?) = content {
+                    if case .load(_, let mark?, _) = content {
                         // 4 of white with 2 of ink round it, centred on the Load.
-                        LoadMark().offset(x: inside * min(max(mark, 0), 1) - 2)
+                        LoadMark(height: height + 2).offset(x: inside * min(max(mark, 0), 1) - 2)
                     }
                 }
         }
-        .frame(height: 11)
+        .frame(height: height)
     }
 
     private func draw(_ context: GraphicsContext, _ size: CGSize) {
@@ -209,10 +211,23 @@ struct ReadingBar: View {
             let (a, b) = (size.width * min(max(from, 0), 1), size.width * min(max(to, 0), 1))
             context.fill(Path(CGRect(x: a, y: 0, width: b - a, height: size.height)), with: .color(colour))
         }
+        /// On a white bar a colour is faint, so it has a line of 1 where it ends. Not where the bar itself ends.
+        func end(_ part: Double, before: Bool = true) {
+            guard !oneColour, let edge = card.aimEdge, part > 0, part < 1 else { return }
+            let x = size.width * part - (before ? 1 : 0)
+            context.fill(Path(CGRect(x: x, y: 0, width: 1, height: size.height)), with: .color(Color(edge)))
+        }
         switch content {
-        case .slept(let part): block(0, part, oneColour ? .white : .pink)
-        case .protein(let part): block(0, part, oneColour ? .white : .lime)
-        case .load(let aim, _): block(aim.lowerBound, aim.upperBound, oneColour ? .white.opacity(0.4) : .lime)
+        case .slept(let part, let colour):
+            block(0, part, oneColour ? .white : Color(colour))
+            end(part)
+        case .protein(let part):
+            block(0, part, oneColour ? .white : .lime)
+            end(part)
+        case .load(let aim, _, let colour):
+            block(aim.lowerBound, aim.upperBound, oneColour ? .white.opacity(0.4) : Color(colour))
+            end(aim.lowerBound, before: false)
+            end(aim.upperBound)
         case .kcal(let part, let over):
             block(0, part, oneColour ? .white.opacity(0.7) : over ? .coral : .aqua)
             guard !oneColour else { return }
@@ -224,16 +239,18 @@ struct ReadingBar: View {
                     Path { $0.move(to: CGPoint(x: x, y: 0)); $0.addLine(to: CGPoint(x: x - lean, y: size.height)) },
                     with: .color(.ink), lineWidth: 1.2)
             }
+            end(part)
         }
     }
 }
 
 private struct LoadMark: View {
     @Environment(\.oneColour) private var oneColour
+    let height: CGFloat
 
     var body: some View {
         // In one colour an ink ring would be as white as the mark.
-        RoundedRectangle(cornerRadius: 2).fill(.white).frame(width: 4, height: 13)
+        RoundedRectangle(cornerRadius: 2).fill(.white).frame(width: 4, height: height)
             .padding(2)
             .background(oneColour ? Color.clear : .ink, in: RoundedRectangle(cornerRadius: 4))
     }
@@ -263,7 +280,8 @@ struct Stat: View {
                 if let bar {
                     ReadingBar(content: bar).frame(width: barWidth)
                 } else if let under {
-                    Text(under).font(Type.sans(14, .medium)).row(17)
+                    // It may run a point or two past its column: Tor's body is further in at this height.
+                    Text(under).font(Type.sans(14, .medium)).row(17).fixedSize()
                 } else {
                     Color.clear.frame(width: barWidth)
                 }

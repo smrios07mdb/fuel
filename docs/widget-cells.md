@@ -2,7 +2,7 @@
 
 Sergio, Dec 30, 2026, on a picture of the medium Body widget: "i want all 3 cells on this widget". Until now it had Tor as a cell in the middle, and Sleep and Load as a name, a number and a bar.
 
-**He picked layout A, three in a row, on Dec 30, 2026**, from the pictures below, over layout B. Nothing here is built yet. The last section is the change to build.
+**He picked layout A, three in a row, on Dec 30, 2026**, from the pictures below, over layout B. It is built: `BodyView` in `apple/PhoneWidget/Views.swift`, and [as built](widgets/built/medium.png), with [each day under its drawing](widgets/built/beside-the-sheets.png). The last section is the change that built it.
 
 **This file settles the layout.** Every colour, the plain finish and the card come from `docs/three-cells.md`. The pictures were drawn again on Dec 30, 2026, with its colours: the blue Sleep, the lime Tor, orange and red, Load in Grape, and the three cards.
 
@@ -140,7 +140,7 @@ One pull request. It builds the layout. It needs the build task of `docs/three-c
    - Add, for what is missing: with no ATP score the view still shows Sleep's hours and Load. With an old score only Tor has a number. With Load missing and an aim, the aim bar and its words stay. `noScoreKeepsTheReadingsThereAre` and `anOldScoreIsDimAndSaysOpen` in `WidgetFaceTests.swift` stay as they are.
 10. **Pictures of the built widget.** `bash docs/widgets/source/render.sh` draws `docs/widgets/built/medium.png` again, with the four cards and one colour, and the states of "When something is missing". Compare where things stand with `widget-cells/1-layout-a.png` and `3-smallest-iphone.png`.
 
-Not tested until then: the widget on a real tinted and a real clear Home Screen. The pictures here draw what iOS is said to do there. The first build on Sergio's iPhone shows it.
+Not tested: the widget on a real tinted and a real clear Home Screen. The pictures here draw what iOS is said to do there. The first build on Sergio's iPhone shows it.
 
 ## Drawing the sheets again
 
