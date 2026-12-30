@@ -97,7 +97,7 @@ The aim is `from` and `to` of `body.ready` ("Body in the pack" below). They have
 - A pack with no `loadTop` is from an older iPhone app, and its `from` and `to` run to 10.
 
 ### The Load look
-Load has one drawing, the heart (`docs/today-health.md`, "Load is a heart"), so there is no pick to keep. The setting "Load look" is gone from the iPhone and the watch. These rules are for what older versions saved and send.
+Load has one drawing, the heart (`docs/today-health.md`, "Load is a heart"), so there is no pick to keep. The cell with a barbell that replaces the heart (`docs/three-cells.md`, picked Dec 29, 2026) is one drawing too, and changes none of these rules. The setting "Load look" is gone from the iPhone and the watch. These rules are for what older versions saved and send.
 
 - **A saved pick is never an error.** The page opens data, a snapshot or a backup with any `loadLook` in its settings: a known word, an unknown one, or something damaged. It ignores it, drops it, and writes none in a new backup.
 - New packs and new copies for the widgets have no `loadLook`. The watch app and the widgets ignore one from an older iPhone app. An older watch app that gets a pack without it goes on with its own choice.
