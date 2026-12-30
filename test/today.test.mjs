@@ -1801,3 +1801,88 @@ test('a file that opens late, with the browser storage lost, still sends the wat
   assert.doesNotMatch(words(app.screen()), /did not open|Connect Apple Health/);
   assert.deepEqual(packs, [true]);
 });
+
+// docs/body.md, "Past midnight": the day goes on until the new night is in, and the app says so with `still`.
+test('past midnight Today stays on the day before until the new night is in', async () => {
+  const MON = '2030-01-14';
+  const { app, phone } = await atpPage({ live: liveRecord(MON, local(14, 23, 40)) }, { clock: MON + 'T23:50:00', open: false });
+  assert.match(words(app.screen()), /^Today Mon, Jan 14 /);
+  setClock(app, TUE + 'T00:20:00');
+  phone.asked.length = 0;
+  app.run('rollDay()');
+  assert.deepEqual(phone.asked, [TUE], 'it asks for the new date, so that the answer can end the day');
+  // also before the answer: the screen does not go empty for a moment
+  assert.match(words(app.screen()), /^Today Mon, Jan 14, until you sleep /);
+  const answer = more => app.context.window.fuelBody(JSON.stringify({ ...bodyDay(MON, { week: atpDays(MON), live: liveRecord(MON, local(15, 0, 10), { value: 40, band: 'Low' }) }), ...more }));
+  answer({ still: TUE });
+  assert.match(words(app.screen()), /^Today Mon, Jan 14, until you sleep /);
+  assert.doesNotMatch(words(app.screen()), /No ATP|that day/);
+  assert.match(app.screen(), /data-n="-1"/);
+  assert.doesNotMatch(app.screen(), /data-n="1"/, 'there is no day after it yet');
+  // ATP opened has its live number, and the pages behind Today ask for the same day
+  await app.tap('readyOpen');
+  assert.match(liveCardOf(app), /^Right now 40 Low Your watch had this at 12:10 AM\./);
+  assert.match(words(app.screen()), /This morning.*Last 7 days/);
+  await app.tap('readyClose');
+  await app.tap('cardOpen', { id: 'sleep' });
+  assert.equal(phone.sleeps.at(-1), MON);
+  // the new night is in, and the open page moves on with it
+  app.context.window.fuelBody(JSON.stringify(bodyDay(TUE, { week: atpDays(TUE) })));
+  assert.equal(phone.sleeps.at(-1), TUE);
+  await app.tap('cardClose');
+  assert.match(words(app.screen()), /^Today Tue, Jan 15 /);
+  assert.doesNotMatch(words(app.screen()), /until you sleep/);
+  await app.tap('bodyStep', { n: '-1' });
+  assert.match(words(app.screen()), /^Mon, Jan 14 Yesterday |^Jan 14 Yesterday |Yesterday/);
+});
+
+test('past midnight the day is over when the app says so, and a day with no ATP ends there', async () => {
+  const MON = '2030-01-14', noATP = { ready: undefined, band: undefined, why: 'nightAhead' };
+  for (const more of [{}, noATP]) {
+    const { app } = await atpPage(more, { clock: MON + 'T23:50:00', open: false });
+    setClock(app, TUE + 'T00:20:00');
+    app.run('rollDay()');
+    app.context.window.fuelBody(JSON.stringify(bodyDay(TUE, { week: atpDays(TUE), ...noATP })));
+    assert.match(words(app.screen()), /^Today Tue, Jan 15 .*No ATP yet\. It comes once your night’s sleep is in\./);
+  }
+});
+
+test('past midnight a phone that is locked leaves the day as it is', async () => {
+  const MON = '2030-01-14';
+  const { app } = await atpPage({}, { clock: MON + 'T23:50:00', open: false });
+  setClock(app, TUE + 'T00:20:00');
+  app.run('rollDay()');
+  app.context.window.fuelBody(JSON.stringify({ ok: false, k: TUE }));
+  assert.match(words(app.screen()), /^Today Mon, Jan 14, until you sleep /);
+});
+
+test('past midnight Today keeps a workout that is not started, and shows one done after midnight as done', async () => {
+  const MON = '2030-01-14', walk = bodyDay(MON).workouts.filter(w => w.name === 'Walk');
+  const { app } = await atpPage({ workouts: walk }, { clock: MON + 'T23:50:00', open: false });
+  addProgramTo(app);
+  const name = firstDay(app), says = () => words(app.screen());
+  assert.match(says(), new RegExp(`Start ${name}`));
+  setClock(app, TUE + 'T00:20:00');
+  app.run('rollDay()');
+  const answer = () => app.context.window.fuelBody(JSON.stringify({ ...bodyDay(MON, { week: atpDays(MON), workouts: walk }), still: TUE }));
+  for (const step of [() => {}, answer]) {
+    step();
+    assert.match(says(), new RegExp(`^Today Mon, Jan 14, until you sleep .*Start ${name}`));
+  }
+  // its sets have the new date, and Today does not go on to the next workout
+  trainedOn(app, TUE);
+  app.run('render()');
+  assert.doesNotMatch(says(), /Start |Continue |Not done yet/);
+  assert.match(says(), new RegExp(`My day.*${name} \\d+ sets`));
+  // a day before it still has no planned one
+  await app.tap('bodyStep', { n: '-1' });
+  assert.doesNotMatch(says(), /Start |Not done yet/);
+});
+
+test('a page next looked at after more than one midnight does not say that the old day goes on', async () => {
+  const { app } = await atpPage({}, { clock: '2030-01-13T23:50:00', open: false });
+  setClock(app, TUE + 'T09:00:00');
+  app.run('rollDay()');
+  assert.match(words(app.screen()), /^Today Tue, Jan 15 /);
+  assert.doesNotMatch(words(app.screen()), /until you sleep/);
+});

@@ -100,9 +100,12 @@ public struct BodyFace: Equatable, Sendable {
     /// Today has a Ready, so `block` is the band's.
     private let saysBand: Bool
 
-    /// With `live`, today's Ready is the live one, as the face parts and the Body screen show it.
-    public init(_ body: PackBody?, live: LiveReady? = nil, at date: Date, timeZone: TimeZone = .current) {
-        let today = Day.name(date, timeZone: timeZone)
+    /// With `live`, today's Ready is the live one, as the face parts and the Body screen show it. Today is the day he woke up
+    /// on, also past midnight, until the watch has read the next night (`slept`) or the phone sends the next day.
+    public init(
+        _ body: PackBody?, live: LiveReady? = nil, slept: Bool = false, at date: Date, timeZone: TimeZone = .current
+    ) {
+        let today = body?.day(at: date, slept: slept, timeZone: timeZone) ?? Day.name(date, timeZone: timeZone)
         func whole(_ value: Double) -> String { String(Int(value.rounded())) }
         self.date = date
         sleep = body?.sleep.map { Dial(text: whole($0.value), part: $0.value / 100, old: $0.day < today) } ?? .unknown
@@ -256,13 +259,13 @@ public struct BodyFace: Equatable, Sendable {
             : [name + " " + dial.text, dial.old ? "from an earlier day" : nil].compactMap { $0 }.joined(separator: ", ")
     }
 
-    /// Now, and the next midnight, when today's scores become old. It only reads the folder.
+    /// Now, and when today's scores become old: the next midnight, or later while the day goes on. It only reads the folder.
     public static func timeline(
         folder: URL?, live: LiveReady? = nil, now: Date = .now, timeZone: TimeZone = .current
     ) -> [BodyFace] {
         let body = folder.flatMap { try? WatchStore(folder: $0, now: now, readOnly: true) }?.pack?.body
-        return [now, Day.next(now, timeZone: timeZone)].map {
-            BodyFace(body, live: live, at: $0, timeZone: timeZone)
-        }
+        let slept = LiveDay.kept(in: folder, body, now: now, calendar: HealthDays.calendar(timeZone)).slept == true
+        let ends = body?.dayEnds(after: now, slept: slept, timeZone: timeZone) ?? Day.next(now, timeZone: timeZone)
+        return [now, ends].map { BodyFace(body, live: live, slept: slept, at: $0, timeZone: timeZone) }
     }
 }

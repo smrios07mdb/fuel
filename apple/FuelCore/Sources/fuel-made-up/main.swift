@@ -138,7 +138,7 @@ struct Shown: Encodable { let sleep, atp, load: String }
 
 func scores(_ folder: URL) throws -> [String: Shown] {
     let calendar = HealthDays.calendar()
-    let day = try BodyScreen.reply(
+    let day = try BodyScreen.asked(
         folder: folder.appending(path: "phone"), day: Day.name(.now), calendar: calendar)
     // As BodyPage in the watch app draws it: the live ATP, here with nothing read from Health since the pack came.
     let body = try WatchStore(folder: folder.appending(path: "watch"), readOnly: true).pack?.body

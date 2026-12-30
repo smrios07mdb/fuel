@@ -50,7 +50,7 @@ These are mTOR's own rules. They are starting points, to be tuned on Sergio's ow
 
 - Hours needed start at 7:10. The Load of the day before and part of last night's shortfall add to them, and naps take off.
 - A night belongs to the day Sergio woke up. Sleep under 2 hours in the daytime is a nap and is left out.
-- After midnight, until the new night is in, the day has moved on and its night is still to come. So the bedtime and the hours needed are for that night, and nothing says the watch was not worn. It counts as not recorded 2 hours after his usual wake time, the mean of the last 14 nights, or at 9 AM with under 3 of them. With no night in the 30 days before, it counts as not recorded at once. Sergio chose the new day with the right bedtime on Dec 27, 2026. The numbers are `lateWakeHours` and `usualWakeIfUnknownHour`.
+- After midnight, until the new night is in, Today stays on a day that had an ATP ("Past midnight" below). After a day with none, the day has moved on and its night is still to come. So the bedtime and the hours needed are for that night, and nothing says the watch was not worn. It counts as not recorded 2 hours after his usual wake time, the mean of the last 14 nights, or at 9 AM with under 3 of them. With no night in the 30 days before, it counts as not recorded at once. Sergio chose the new day with the right bedtime on Dec 27, 2026. The numbers are `lateWakeHours` and `usualWakeIfUnknownHour`.
 - Heart rate variability is Apple's RMSSD, read during sleep. It needs iOS 27 and watchOS 27. A night with under 20 readings has none. SDNN, Apple's older measure, never stands in for it.
 - ATP shows "Learning your usual" in place of a number until 7 nights are in.
 - Apple's own Sleep Score cannot be read by apps. Do not try.
@@ -230,7 +230,8 @@ The live number is worked out by itself and need not start at the morning ATP. T
 - Blood oxygen is the mean of the night's readings, read by the iPhone. Some watches sold in the United States have none, and then it changes nothing.
 - A nap is what the phone calls a nap: under 2 hours, between 9 AM and 10 PM.
 - Load and Sleep stand in for Apple's Training Load and sleep score, which apps cannot read. The new inputs below come nearer, and are off.
-- With no morning ATP today there is no live number. From midnight until the phone has the new night, the face shows yesterday's morning ATP, dimmed.
+- With no morning ATP today there is no live number.
+- The day goes on past midnight until the next night is in ("Past midnight" below).
 
 **Up past his usual**
 
@@ -253,7 +254,28 @@ A late night takes points off while he is still up.
 | 4. Coming down with something | Sleep 78, wrist temperature and breathing up in the night, heart rate far over usual from 11 AM | 7 AM 46, noon 46, 2 PM 45, 3 PM 39 Low, 4 PM 38, 6 PM 38, 9 PM 38, though the heart rate has eased |
 | 5. A flight | Sleep 60, up at 4:30 AM, watch off 10 AM to 3 PM, an easy walk at 5 PM, same time zone as usual | 4:30 AM 45, noon 44 Low, 6 PM 44, 9 PM 41, 10 PM 34, 11 PM 29 |
 
-The two numbers of day 3 from midnight on are what the rule gives. The watch shows no live number after midnight yet.
+**Past midnight**
+
+Sergio, Dec 30, 2026: the number stays until he sleeps. Before that it was gone at midnight, on his latest nights. `LongDay.swift` in FuelCore has the rule, for the iPhone and the watch.
+
+- **A day of ATP ends with the next night's sleep, not at midnight.** Until then the live number, its late cost, its word and the Load aim go on. When the new morning ATP comes, it takes over. How a morning ATP is worked out does not change.
+- **One day on every screen.** The watch app, the ATP and Load parts of its face, Today with the pages behind it, and the iPhone widgets all stay on the day he woke up on. Today says it: "Tue, Jan 15, until you sleep". Food, weight and training go by the date, so they start again at midnight. Today keeps the planned workout until the day ends. So does the heart rate variability part, which shows the time of its reading.
+- The iPhone works that day out as it stood at the end of its date, and goes on sending it. So its Load has no minutes after midnight: those are in the next day, as before. The live number counts them, from the watch's own heart rate, workouts and calories since he woke.
+- After midnight there is mostly no usual heart rate for the hour, so that reading stays as it was.
+- [The watch](body/live/past-midnight-watch.png) on made-up data at 23:30, at 00:30, once the new night is read, and with the new morning. The app ran at those times in a simulator, and the clock in its corner is the Mac's own. [Today at 00:20](body/live/past-midnight-today.png).
+
+| What happens | What the number does |
+| --- | --- |
+| He sleeps, and the watch has read 2 hours or more of it | The day is over. Until the iPhone has sent the new morning, Tor shows the old morning ATP, dimmed, and says to open mTOR on the iPhone |
+| A nap after midnight, under 2 hours | The day goes on. The nap gives nothing back, and the hours awake still count from the morning. Sleep with gaps of up to 3 hours counts as one |
+| A night with no watch on | The day ends 24 hours after he woke. The iPhone ends it sooner when it is 2 hours past his usual wake time, once it works the scores out again. Until it ends, the number can show for a while after he is up, with its full late cost |
+| The watch restarts | Nothing is lost. The day's scores and what was read are in files, also that the night was read |
+| A flight | The day goes on, whatever the date is there. It ends with the next night, or 24 real hours after he woke. Away from home only the hours awake cost points. The watch reads the day again from its midnight on the new clock. Where it is still the date before, as after Auckland to Honolulu, it reads from the last midnight there |
+| The clock changes in the night | Nothing. Hours awake, hours past his bedtime and the 24 hours are all real hours |
+
+- **Why 24 hours.** It needs no usual and no clock, so it holds on a flight and in any season, and yesterday's number never lasts through a second day.
+- The day ends at midnight, as before, when it had no morning ATP, and with an iPhone app that does not send when he woke.
+- If the iPhone can already work out an ATP from a short sleep, that one takes over: there must be 20 readings of heart rate variability in it.
 
 Settings, Apple Health on the iPhone says for each day how many readings of heart rate variability reached Apple Health while he was awake. They are the ones since waking, workouts included. How many the watch takes on a usual day is not known yet, and with under 3 in 6 hours that vital says nothing.
 
@@ -396,7 +418,7 @@ Once Apple Health is connected, Sergio never has to tap a button for it. "Read A
 - A usual needs 7 nights. VO2 max and weight are not taken daily, so 2 readings make their usual.
 - A difference of nothing as shown is "same". So is breathing within 0.15 a minute.
 - Steps, burn and active calories are kept by the hour. The same time of day is the time of the last read of Apple Health. Burn is what Health holds, active and resting, not the daily burn on Progress. Active calories by the hour are for the shared file of Apple's scores: they say how many there were when a score was saved.
-- Tonight's bedtime is the mean wake time of the last 14 nights less the hours needed. The first nights after a move are left out, as for Late. After midnight, until the night is in, it is the bedtime of the night that ends that day, with what the Load of the day before adds.
+- Tonight's bedtime is the mean wake time of the last 14 nights less the hours needed. The first nights after a move are left out, as for Late. After midnight, until the night is in, Today stays on the day before ("Past midnight"), and with no ATP that day it is the bedtime of the night that ends that day, with what the Load of the day before adds.
 - Weight uses the petri dish on a scale line from `docs/today-health.md`.
 
 ## What the week view is given
@@ -719,7 +741,8 @@ One size, the Ultra, as in `docs/watch-look.md`, in Black and Light.
 - **The round Load part becomes the cell with the barbell** ([picture](three-cells/settled/3-on-the-watch.png)), the same one as on the Body screen, in Black, in Light and in one colour. Sergio picked it on Dec 29, 2026. It fits the circle whole, with its plates and its four fixed lines. `docs/today-health.md`, "Load is a cell with a barbell", has the rules. Until it is built, the next line holds.
 - **The round Load part is the heart** ([picture](cell-looks/7-heart-small.png)), the same one as on the Body screen, in Black, in Light and in one colour. Sergio chose this on Dec 25, 2026. `docs/today-health.md`, "Load is a heart", has the rules, also for an old score and none. On a light face its marks are lime, because they have an ink line round them. VoiceOver says the same words and a tap opens the same place. The Load corner and the one line keep their look.
 - The last row of the Body screen, "What does Apple say?", is under the readings, and the screen scrolls to it ("Apple's score beside ours" above).
-- A score older than today shows dim with no band colour. Then the block says there is no ATP today, not yesterday's Load range. When the phone was opened today and Apple Health has no readings, it says to wear the watch to bed. Opened after midnight, before the night is in, it says "It needs your night's sleep." The watch face draws the one line itself and cannot dim it, so there an old number is two dashes. Sergio chose this on Dec 24, 2026.
+- Today is the day he woke up on, also past midnight until the next night is in ("Past midnight" above).
+- A score older than today shows dim with no band colour. Then the block says there is no ATP today, not yesterday's Load range. When the phone was opened today and Apple Health has no readings, it says to wear the watch to bed. Opened after midnight, before the night is in and with no ATP the day before, it says "It needs your night's sleep." The watch face draws the one line itself and cannot dim it, so there an old number is two dashes. Sergio chose this on Dec 24, 2026.
 - On the Body screen, heart rate variability is the newest RMSSD reading of the day, the same number as the face part. It is not the night's, which ATP is worked out from. Resting heart rate comes from the phone.
 - With no ATP today, the block says why in a few words.
 - The watch's Body screen is the first page, before Train, and the app opens on it. The phone shows the same scores on Today.

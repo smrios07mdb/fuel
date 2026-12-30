@@ -27,8 +27,8 @@ struct SettingsScreen: View {
                     Text(model.vibration.name).font(Type.sans(14)).foregroundStyle(look.muted)
                         .padding(.top, 4)
                         .accessibilityHidden(true)
-                    // One from before midnight is not today's.
-                    if let ready = model.ready, ready.day == Day.name(.now) { parts(ready) }
+                    // One of a day that is over is not shown. A day goes on past midnight until the next night.
+                    if let ready = model.ready, ready.day == model.day { parts(ready) }
                     if let watch = model.watch {
                         if !watch.waiting.isEmpty { waiting(watch.waiting.count) }
                         if watch.needsUpdate {

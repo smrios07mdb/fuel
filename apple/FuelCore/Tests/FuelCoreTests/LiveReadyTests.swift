@@ -588,22 +588,22 @@ private func pottering(to hour: Double, bpm: Double = 66) -> [BodyDays.Beat] {
 }
 
 @Suite struct LiveDayTests {
-    @Test func atMidnightTheNumberIsTheOldMorningOne() throws {
+    @Test func whenTheDayIsOverTheNumberIsTheOldMorningOne() throws {
         try withFolder { folder in
             let url = try #require(Bundle.module.url(forResource: "pack", withExtension: "json", subdirectory: "Fixtures"))
             let watch = try WatchStore(folder: folder, now: at(21))
             try watch.receive(.pack(Wire.adding(morning(), to: Data(contentsOf: url))), now: at(21))
             let now = live(morning(), day(beats(to: 21, busy: [(17, 18.25, 135)])))
             let faces = BodyFace.timeline(folder: folder, live: now, now: at(21), timeZone: utc)
-            #expect(faces.map(\.date) == [at(21), at(24)])
+            #expect(faces.map(\.date) == [at(21), at(31)])
             #expect(faces[0].ready.text == "\(Int(now!.shown))" && !faces[0].ready.old && faces[0].word == now?.band)
             #expect(now!.value != 72)
             #expect(faces[1].ready.text == "72" && faces[1].ready.old && faces[1].band == nil)
             #expect(faces[1].line == "ATP -- · LOAD --")
         }
         // Yesterday's morning number moves no more, and nothing is read for it.
-        #expect(live(morning(), day(pottering(to: 21)), at: 24.1) == nil)
-        #expect(LiveDay(at(24.1), calendar).next(morning(), now: at(24.1), atOnce: true, calendar: calendar) == nil)
+        #expect(live(morning(), day(pottering(to: 21)), at: 31) == nil)
+        #expect(LiveDay(at(31), calendar).next(morning(), now: at(31), atOnce: true, calendar: calendar) == nil)
     }
 
     @Test func yesterdaysReadingsAreNotTodays() throws {

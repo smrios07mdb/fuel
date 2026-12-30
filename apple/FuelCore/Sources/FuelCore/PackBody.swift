@@ -128,7 +128,7 @@ public struct PackBody: Codable, Equatable, Sendable {
     /// His usual heart rate variability (RMSSD).
     public var rmssd: Usual?
     public var resting: Resting?
-    /// Only when `day` has a Ready.
+    /// Only when `day` has a Ready. `day` stays yesterday past midnight until the new night is in (`LongDay`).
     public var live: Live?
     /// True while Apple Health is not connected on the phone.
     public var off: Bool?
@@ -172,6 +172,7 @@ public struct PackBody: Codable, Equatable, Sendable {
     /// that the phone was opened.
     public static func make(folder: URL, now: Date = .now, calendar: Calendar) throws -> PackBody {
         let settings = try ScoreSettings.bundled()
+        let now = LongDay.now(folder: folder, now, calendar: calendar)
         let today = calendar.startOfDay(for: now)
         // The live ATP looks further back than the rest, which gets no more days than before.
         let back = max(settings.usual.days, settings.live.usual.days)
