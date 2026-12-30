@@ -1286,3 +1286,14 @@ test('the Load page and what moved it name a jump rope and a walk in the same wo
     { id: 'hours', name: '7 to 9 AM', detail: 'Walking and Jump rope were in these hours. Your usual is 220.', value: 370, change: 150, tone: 'good', from: 7, to: 9 }] }));
   assert.match(movedCard(app), /Your walk and your jump rope session were in these hours\. Your usual is 220\./);
 });
+
+test('what moved it says a kind with a capital once for two of it, and takes nothing from another app’s copy', async () => {
+  const { app, k } = await openBody(), day = bodyDay(k);
+  const { start, end } = day.workouts[0], football = { name: 'Workout', kind: 'American football', load: 1.2, start, end };
+  await openReading(app, 'burn', day);
+  const copy = { name: 'Walking', load: 1.2, start, end, again: true };
+  app.context.window.fuelBody(JSON.stringify(bodyDay(k, { workouts: [copy, football, { ...football, start: start + 1 }] })));
+  app.context.window.fuelBodyMoved(JSON.stringify({ ok: true, id: 'burn', k, title: '7 to 9 AM put you ahead.', rows: [
+    { id: 'hours', name: '7 to 9 AM', detail: 'American football was in these hours. Your usual is 220.', value: 370, change: 150, tone: 'good', from: 7, to: 9 }] }));
+  assert.match(movedCard(app), /AM Your American football session was in these hours\. Your usual is 220\./);
+});

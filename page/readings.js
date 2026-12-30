@@ -284,9 +284,11 @@ const during=(k,w,x)=>{const day=parseD(k),at=h=>new Date(day.getFullYear(),day.
   return !!w.start&&w.start<(x.ends??at(x.to))&&w.end>(x.begins??at(x.from))};
 /* a stretch of hours far from their usual. The app cannot name a program day, so this page puts its name in */
 function hoursRow(id,k,b,x){
-  const inside=b.workouts.filter(w=>during(k,w,x)),mine=[...new Set(inside.filter(ours).map(w=>trainedName(k,w)))],first=inside.find(ours)||inside[0];
+  const list=b.workouts.filter(w=>!w.again),inside=list.filter(w=>during(k,w,x)),mine=[...new Set(inside.filter(ours).map(w=>trainedName(k,w)))],first=inside.find(ours)||inside[0];
   let detail=x.detail; // the app names another app's workout by its kind, or as Health was read
-  for(const w of b.workouts.filter(w=>!ours(w)))detail=detail.replace(w.kind||w.name,(m,at)=>at?inWords(k,w):startWords(k,w));
+  // once for each kind: "your American football session" holds the kind again
+  const theirs=new Map(list.filter(w=>!ours(w)).map(w=>[w.kind||w.name,w]));
+  for(const[kind,w]of theirs)detail=detail.replace(kind,(m,at)=>at?inWords(k,w):startWords(k,w));
   if(mine.length===1&&mine[0])detail=detail.replace('Your mTOR workout',()=>mine[0]);
   const icon=first?bicon(workoutIcon(first),ours(first)?'limeg':'pinkt'):bicon(id);
   // fewer steps than usual are worth a look: the chip says how many, so the row says what there were

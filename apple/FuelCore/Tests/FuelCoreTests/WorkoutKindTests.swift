@@ -90,6 +90,27 @@ private actor Health: BodyStore.Source {
         #expect(page("Squash").last == page("Jump rope").last)
     }
 
+    @Test func whatMovedItNamesOneWorkoutOfTwoRecordsOnce() {
+        // 500 steps in each hour from 7 AM to 2 PM, on the days before by 20 more or less. Today 3,000 from 9.
+        var days = (-30...0).map { day in
+            var record = BodyDays.Day(k: key(day))
+            let hours = (0..<24).map { (7..<14).contains($0) ? 500 + Double(abs(day) % 3 - 1) * 20 : 0 }
+            (record.steps, record.stepsByHour) = (hours.reduce(0, +), hours)
+            return record
+        }
+        var hours = (0..<24).map { (7..<14).contains($0) ? 500.0 : 0 }
+        hours[9] = 3000
+        (days[30].steps, days[30].stepsByHour) = (hours.reduce(0, +), hours)
+        // Two apps recorded it. The longer record, the one that stays, does not know the kind.
+        days[30].workouts = [
+            workout(0, from: 9, minutes: 40), workout(0, from: 9, minutes: 30, kind: "Jump rope"),
+        ]
+        let reply = BodyMoved.reply(
+            days, TrainingLog(), HabitLog(), id: "steps", day: today, readUntil: date(0, 14), now: date(0, 14),
+            settings: settings, calendar: calendar)
+        #expect(reply.rows.map(\.detail) == ["Jump rope was in these hours. Your usual is 500."])
+    }
+
     @Test func workoutsSavedBeforeAKindWasKeptAreNamedOnce() async throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "kinds-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }

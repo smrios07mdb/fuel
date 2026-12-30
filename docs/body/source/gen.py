@@ -251,7 +251,7 @@ files['Widgets.dc.html']=('7. iPhone widgets, light and dark',scr(GW,GH,wg),GW,G
 # ---------- 8. Icon sheet ----------
 cells=''.join('<div style="display:flex;align-items:center;gap:14px">%s<div><div style="font-weight:700">%s</div><div class="s14 mu">%s</div></div></div>'%(icon(k,64),ICONS[k][0],ICONS[k][1]) for k in ICONS)
 ik='<div style="padding:28px"><div class="m mu">21 ICONS, EACH A PIECE OF CELL BIOLOGY</div><div class="d" style="font-size:40px;margin:2px 0 22px">Body icons</div><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 28px">'+cells+'</div></div>'
-IW,IH=780,796
+IW,IH=780,1084
 files['Icons.dc.html']=('8. Body icons',scr(IW,IH,ik),IW,IH)
 
 for k,(t,body,wd,h) in files.items():

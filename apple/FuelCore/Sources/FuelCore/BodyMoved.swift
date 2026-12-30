@@ -96,9 +96,11 @@ public enum BodyMoved {
         now: Date, settings: ScoreSettings, calendar: Calendar, zones: DayZones? = nil
     ) -> Reply {
         let day = calendar.startOfDay(for: date)
-        let rows = BodyScores.rows(
+        var (rows, minutes) = BodyScores.counted(
             days, log, from: first(day, id: id, settings, calendar), through: day, settings: settings,
             calendar: calendar)
+        // The day shown has its workouts as My day does: two records of one are one, with the kind either app knows.
+        rows[rows.count - 1].workouts = BodyLoad.joined(rows[rows.count - 1].workouts, minutes)
         let known = Dictionary(days.map { ($0.k, $0) }) { first, _ in first }
         let records = rows.map { known[$0.k] ?? BodyDays.Day(k: $0.k) }
         let over = day < calendar.startOfDay(for: now)
@@ -438,7 +440,7 @@ public enum BodyMoved {
                 let chip = BodyScreen.number(id, value, usually, settings)
                 guard let off = chip.diff, off != 0, let usually = chip.usual else { continue }
                 let during = rows[end].workouts.filter { workout in
-                    guard let start = workout.start, let end = workout.end else { return false }
+                    guard workout.again != true, let start = workout.start, let end = workout.end else { return false }
                     // What began past the 24th hour of a longer day is in its last hour, as its burn is.
                     return min(hour(start), 23.99) < Double(run.upperBound) && hour(end) > Double(run.lowerBound)
                 }
