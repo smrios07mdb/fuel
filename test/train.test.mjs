@@ -2,7 +2,7 @@
 // Shared helpers are in helpers.mjs. Run: node --test test/train.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { openApp, replace, importFile, PROGRAM_A, PROGRAM_B, loadProgram, training, withTwoBlocks, eraseAll, setClock, onTrain, shown, under, onExercise, freshBlockA, phoneInbox, watchApp, arrive, watchWithProgram, slotHolds, swapped, warmEntry, typeWarm, LB, warmPack, tapTime, entryOf, setEntry } from './helpers.mjs';
+import { openApp, replace, importFile, PROGRAM_A, PROGRAM_B, loadProgram, training, withTwoBlocks, eraseAll, setClock, onTrain, shown, under, onExercise, freshBlockA, phoneInbox, watchApp, arrive, watchWithProgram, slotHolds, swapped, warmEntry, typeWarm, LB, warmPack, tapTime, zoneAt, entryOf, setEntry } from './helpers.mjs';
 
 test('the app ships with no training program', () => {
   const app = openApp();
@@ -31,7 +31,7 @@ test('sets ticked before and after midnight keep the day the workout began', asy
   await app.tap('trTick', { s: '0', i: '1' });
   assert.deepEqual(loads(app, 'made-up-a'), [[0, 0, 0, 0, true, '2030-01-15'], [0, 0, 0, 1, true, '2030-01-15']]);
   const { sets, times } = training(app).blocks['made-up-a'];
-  assert.deepEqual(times['0|0'], { start: sets[0].at, end: sets[1].at });
+  assert.deepEqual(times['0|0'], { start: sets[0].at, end: sets[1].at, offset: zoneAt(sets[0].at) });
   assert.equal(sets[1].at - sets[0].at, 7 * 60 * 1000, 'each set keeps the moment it was ticked');
 
   // with every tick taken back, the next one starts the workout again

@@ -274,6 +274,8 @@ export function phoneInbox() {
 export const watchApp = (phone, storage = memoryStorage()) => openApp(storage, undefined, undefined, phone);
 export const arrive = (app, phone, ...entries) => { phone.deliver(...entries); app.run('window.fuelArrived()'); };
 export const tapTime = (day, time) => new Date(day + 'T' + time).getTime();
+// what a workout started on this phone keeps of its clock (times.offset): minutes ahead of UTC then
+export const zoneAt = at => 0 - new Date(at).getTimezoneOffset();
 export const entryOf = (id, day, time, kind, rest) => ({ format: 'fuel-entry', version: 1, id, at: tapTime(day, time), day, kind, ...rest });
 export const meal = (id, day, time = '12:00', kcal = 400) => entryOf(id, day, time, 'meal',
   { slot: 'Lunch', items: [{ foodId: 'madeup1', name: 'Test stew', g: 300, kcal, p: 30, c: 40, f: 12 }] });
