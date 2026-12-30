@@ -96,24 +96,29 @@ test('the stage rows keep their columns at 320 wide and 1.2 text', async ({ cont
   await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--grow').trim())).toBe('1.2');
   // per row: the lines each text takes, what is cut, and where the two values end
   const rows = () => page.locator('.srow').evaluateAll(list => list.map(row => {
-    const texts = [row.querySelector(':scope>span'), ...row.querySelectorAll('b span')];
+    const texts = [row.querySelector(':scope>span'), ...row.querySelectorAll('b span'), row.querySelector('small')];
     const lines = el => { const r = document.createRange(); r.selectNodeContents(el); return new Set([...r.getClientRects()].filter(x => x.width > 20).map(x => Math.round(x.top))).size; };
     return { lines: texts.map(lines), cut: row.scrollWidth > row.clientWidth, ends: texts.slice(1).map(el => Math.round(el.getBoundingClientRect().right)),
-      beside: texts[0].getBoundingClientRect().bottom > texts[1].getBoundingClientRect().top };
+      beside: texts[0].getBoundingClientRect().bottom > texts[1].getBoundingClientRect().top,
+      under: texts[3].getBoundingClientRect().top >= texts[2].getBoundingClientRect().bottom - 1, size: parseFloat(getComputedStyle(texts[3]).fontSize) };
   }));
   const four = await rows();
-  expect(four.map(r => r.lines)).toEqual(Array(4).fill([1, 1, 1]));
+  expect(four.map(r => r.lines)).toEqual(Array(4).fill([1, 1, 1, 1]));
   expect(four.map(r => r.cut || !r.beside)).toEqual(Array(4).fill(false));
   expect(new Set(four.map(r => String(r.ends))).size).toBe(1);
   await expect(page.locator('.srow b')).toHaveText(['1:00 h 13%', '4:00 h 50%', '2:00 h 25%', '1:00 h 12%']);
-  await expect(page.locator('.srow').first()).toMatchAriaSnapshot('- text: Deep 1:00 h 13%'); // VoiceOver reads both
+  // the usual is a line of its own under the two, ends where they end, and is no smaller than the text of the page
+  expect(four.map(r => r.under && r.size >= 16)).toEqual(Array(4).fill(true));
+  await expect(page.locator('.srow small')).toHaveText(['usual 15%', 'usual 53%', 'usual 24%', 'well above usual 8%']);
+  await expect(page.locator('.srow').first()).toMatchAriaSnapshot('- text: Deep 1:00 h 13% usual 15%'); // VoiceOver reads all three
+  await expect(page.locator('.srow').last()).toMatchAriaSnapshot('- text: Awake 1:00 h 12% well above usual 8%');
   expect(await sideways(page)).toBeLessThanOrEqual(0);
   await page.locator('.stage.night').locator('..').screenshot({ path: test.info().outputPath('stages-320-large.png') });
 
   // the longest name has no room beside them: they go under it, in the same columns
   await phone.answerSleep(bodySleep(TODAY, sleepDay(TODAY), { stages: { ...stages, other: 60 } }));
   const five = await rows();
-  expect(five.map(r => r.lines)).toEqual(Array(5).fill([1, 1, 1]));
+  expect(five.map(r => r.lines)).toEqual(Array(5).fill([1, 1, 1, 1]));
   expect(five.map(r => r.cut)).toEqual(Array(5).fill(false));
   expect(new Set(five.map(r => String(r.ends))).size).toBe(1);
   await expect(page.locator('.srow b').nth(3)).toHaveText('0:01 h <1%');

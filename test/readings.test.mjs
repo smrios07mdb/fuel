@@ -319,7 +319,7 @@ test('the Sleep page of a full night: the parts that add up, the night, the need
     ['How it has moved', 'Under 7:10 asleep on 3 of the last 7 nights.'], ['What you can do', 'Be asleep by 10:45 PM tonight.'],
   ]);
   assert.match(said, /Hours 73 of 100 points Bedtime Took 2 points Asleep at 11:20 PM\. Usual: 10:50 PM\. Time awake Took 9 points Awake for 1:01 after you fell asleep\./);
-  assert.match(said, /Deep 1:02 h 13% Core 3:50 h 49% REM 1:56 h 25% Awake 1:01 h 13% Stages are not in the score\. Why you needed 8:00 /);
+  assert.match(said, /Deep 1:02 h 13% usual 15% Core 3:50 h 49% usual 53% REM 1:56 h 25% usual 24% Awake 1:01 h 13% well above usual 8% Usual is your average over the 30 nights before\. Stages are not in the score\. Why you needed 8:00 /);
   assert.match(said, /Where it starts 7:10 Yesterday’s Load, 12\.8, over usual \+0:30 Too little sleep the night before \+0:20 Needed last night 8:00/);
   assert.match(said, /7:10, where your need starts Sleep, last 7 nights 69, 1 below usual Sleep, last 30 nights 70, 2 above the 30 before/);
   assert.match(said, /tonight\. The same bedtime every night costs no points\. How Sleep is worked out Sleep says how well last night covered what your body needed, 0 to 100\. Hours make the score: 100 for all the hours you needed/);
@@ -336,7 +336,7 @@ test('the points of the Sleep page are the Sleep of Today, or they are not shown
 
 test('each stage says its percent of the whole night, and the percents add up to 100', async () => {
   const rows = async stages => {
-    const { app } = await openSleep(sleepDay, { stages });
+    const { app } = await openSleep(sleepDay, { stages, usualStages: undefined });
     return [...app.screen().matchAll(/<div class="rsum srow">(.*?)<\/div>/g)].map(m => words(m[1]).trim());
   };
   // two shares end in a half: the first of them takes the point that is left
@@ -350,6 +350,34 @@ test('each stage says its percent of the whole night, and the percents add up to
     const whole = app.run(`stagePercents(${JSON.stringify(night)})`);
     assert.equal(whole.reduce((a, n) => a + n), 100, String(night));
   }
+});
+
+test('each stage says its usual percent, and in words when the night was well away from it', async () => {
+  const stages = { deep: 1800, core: 15000, rem: 6000, awake: 1200 };
+  const night = async more => {
+    const { app, said } = await openSleep(sleepDay, { stages, usualStages: undefined, ...more });
+    return { said, rows: [...app.screen().matchAll(/<div class="rsum srow">(.*?)<\/div>/g)].map(m => words(m[1]).trim()), html: app.screen() };
+  };
+  const usualStages = { deep: 15, core: 54, rem: 24, awake: 5, other: 2, above: ['core'], below: ['deep'] };
+  const far = await night({ usualStages });
+  // the usual has time with no stage, so its row shows on a night that has none: the usual percents add up to 100
+  assert.deepEqual(far.rows, ['Deep 0:30 h 8% well below usual 15%', 'Core 4:10 h 62% well above usual 54%', 'REM 1:40 h 25% usual 24%',
+    'Asleep, no stage 0:00 h 0% usual 2%', 'Awake 0:20 h 5% usual 5%']);
+  assert.match(far.said, /usual 5% Usual is your average over the 30 nights before\. Stages are not in the score\. Why you needed/);
+  // the word is in the text, and the line is no picture: VoiceOver reads it
+  assert.equal(far.html.match(/<small class="away">well (above|below) usual \d+%<\/small>/g).length, 2);
+  assert.doesNotMatch(far.html.match(/<div class="rsum srow">.*?<\/div>/)[0], /aria-hidden/);
+  const near = await night({ usualStages: { ...usualStages, other: 0, awake: 7, above: [], below: [] } });
+  assert.deepEqual(near.rows, ['Deep 0:30 h 8% usual 15%', 'Core 4:10 h 62% usual 54%', 'REM 1:40 h 25% usual 24%', 'Awake 0:20 h 5% usual 7%']);
+  // too few nights with stages: no usual, and one line with the nights left
+  const few = await night({ stageNights: 4, stageNightsNeeded: 7 });
+  assert.deepEqual(few.rows, ['Deep 0:30 h 8%', 'Core 4:10 h 62%', 'REM 1:40 h 25%', 'Awake 0:20 h 5%']);
+  assert.match(few.said, /Awake 0:20 h 5% Your usual shows after 3 more nights with stages\. Stages are not in the score\. Why/);
+  assert.match((await night({ stageNights: 6, stageNightsNeeded: 7 })).said, /5% Your usual shows after 1 more night with stages\. Stages are not/);
+  // an app from before the usual says nothing of it
+  const old = await night();
+  assert.match(old.said, /Awake 0:20 h 5% Stages are not in the score\. Why/);
+  assert.doesNotMatch(old.said, /usual \d+%|Your usual shows/);
 });
 
 test('a night without stages has no card for them, and before 3 nights Bedtime is not counted', async () => {
