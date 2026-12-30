@@ -161,6 +161,7 @@ private let cells: [(String, CellColour, String, Double)] = [
         #expect(CellPaint(blue, on: .card(.night)).line == CellLook.lightLine)
         #expect(CellPaint(blue, on: .card(.night)).capLine == CellLook.ink)
         #expect(CellPaint(blue, on: .card(.night)).fistLine == CellLook.lightLine)
+        #expect(CellPaint(blue, on: .card(.night)).fist == blue && CellPaint.old(on: .light).fist == CellLook.dimBody)
         #expect(CellPaint(blue, on: .card(.soft)).line == CellLook.ink)
         #expect(CellPaint(blue, on: .light).line == CellLook.ink && CellPaint(blue, on: .light).barCase == nil)
         let black = CellPaint(blue, on: .black)
@@ -196,7 +197,7 @@ private let cells: [(String, CellColour, String, Double)] = [
         let paint = all[0]
         #expect(paint.body == CellColour(0xFFFFFF, opacity: 0.36) && paint.pale == CellColour(0xFFFFFF, opacity: 0.16))
         #expect(paint.ink == .white && paint.line == nil && paint.capLine == nil && paint.edge == nil)
-        #expect(paint.bar.hex == 0xFFFFFF && paint.barCase?.hex == 0)
+        #expect(paint.bar.hex == 0xFFFFFF && paint.barCase?.hex == 0 && paint.fist == .white)
         #expect(CellPaint.old(on: .tint).body.opacity == 0.22 && CellPaint.noScore(on: .tint).body.opacity == 0.22)
     }
 }

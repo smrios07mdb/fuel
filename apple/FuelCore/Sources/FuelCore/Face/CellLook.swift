@@ -236,7 +236,8 @@ public struct CellPaint: Equatable, Sendable {
     /// The barbell, and the darker line under it where it crosses the body: on Black and in one colour.
     public let bar: CellColour
     public let barCase: CellColour?
-    /// The line round each fist of Load, which has the body's colour.
+    /// Each fist of Load, and the line round it. The fist has the body's colour, and is white in one colour.
+    public let fist: CellColour
     public let fistLine: CellColour
 
     /// A score of today, in its colour.
@@ -247,14 +248,14 @@ public struct CellPaint: Equatable, Sendable {
             self = Self.oneColour(solid: 0.36, pale: 0.16, cap: 0.9)
         case .black:
             (body, self.pale, line, dashed, edge, self.ink) = (colour, pale ?? colour, nil, false, nil, ink)
-            (cap, capLine, bar, barCase, fistLine) = (.white, nil, .white, ink, ink)
+            (cap, capLine, bar, barCase, fist, fistLine) = (.white, nil, .white, ink, colour, ink)
         case .light:
             (body, self.pale, line, dashed, edge, self.ink) = (colour, pale ?? colour, ink, false, nil, ink)
-            (cap, capLine, bar, barCase, fistLine) = (.white, ink, ink, nil, ink)
+            (cap, capLine, bar, barCase, fist, fistLine) = (.white, ink, ink, nil, colour, ink)
         case .card(let card):
             (body, self.pale, line, dashed, self.ink) = (colour, pale ?? colour, card.line, false, ink)
             edge = card.lightEdge(round: colour)
-            (cap, capLine, bar, barCase, fistLine) = (.white, ink, ink, nil, card.line)
+            (cap, capLine, bar, barCase, fist, fistLine) = (.white, ink, ink, nil, colour, card.line)
         }
     }
 
@@ -264,7 +265,7 @@ public struct CellPaint: Equatable, Sendable {
         let (fill, line) = (CellLook.dimBody, CellLook.dimLine)
         return CellPaint(
             body: fill, pale: fill, line: line, dashed: false, edge: nil, ink: line, cap: fill, capLine: line,
-            bar: line, barCase: nil, fistLine: line)
+            bar: line, barCase: nil, fist: fill, fistLine: line)
     }
 
     /// No score: white with a dashed ink line on a light ground, and the dim body on a dark one.
@@ -275,7 +276,7 @@ public struct CellPaint: Equatable, Sendable {
             ? (CellLook.dimBody, CellLook.dimLine, CellLook.dimDashes) : (.white, CellLook.ink, CellLook.ink)
         return CellPaint(
             body: fill, pale: fill, line: line, dashed: true, edge: nil, ink: ink, cap: fill, capLine: line, bar: ink,
-            barCase: nil, fistLine: line)
+            barCase: nil, fist: fill, fistLine: line)
     }
 
     /// The body is the one colour at `solid`, flat, and the rest white.
@@ -283,15 +284,18 @@ public struct CellPaint: Equatable, Sendable {
         func white(_ opacity: Double) -> CellColour { CellColour(0xFFFFFF, opacity: opacity) }
         return CellPaint(
             body: white(solid), pale: white(pale), line: nil, dashed: false, edge: nil, ink: .white, cap: white(cap),
-            capLine: nil, bar: white(0.92), barCase: CellColour(0, opacity: 0.5), fistLine: CellColour(0, opacity: 0.55))
+            capLine: nil, bar: white(0.92), barCase: CellColour(0, opacity: 0.5), fist: .white,
+            fistLine: CellColour(0, opacity: 0.55))
     }
 
     private init(
         body: CellColour, pale: CellColour, line: CellColour?, dashed: Bool, edge: CellColour?, ink: CellColour,
-        cap: CellColour, capLine: CellColour?, bar: CellColour, barCase: CellColour?, fistLine: CellColour
+        cap: CellColour, capLine: CellColour?, bar: CellColour, barCase: CellColour?, fist: CellColour,
+        fistLine: CellColour
     ) {
         (self.body, self.pale, self.line, self.dashed, self.edge, self.ink) = (body, pale, line, dashed, edge, ink)
-        (self.cap, self.capLine, self.bar, self.barCase, self.fistLine) = (cap, capLine, bar, barCase, fistLine)
+        (self.cap, self.capLine, self.bar, self.barCase) = (cap, capLine, bar, barCase)
+        (self.fist, self.fistLine) = (fist, fistLine)
     }
 }
 
