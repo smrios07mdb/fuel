@@ -138,7 +138,7 @@ for (const [name, its] of Object.entries(MORNINGS)) {
     await fits(page);
     await page.setViewportSize({ width: 390, height: 844 });
     await shot(page, `cost-${name}`);
-    await cost(page).screenshot({ path: test.info().outputPath(`cost-${name}-card.png`) });
+    await expect(() => cost(page).screenshot({ path: test.info().outputPath(`cost-${name}-card.png`), timeout: 2000 })).toPass(); // as below: the page may draw itself anew
 
     // a tap opens the parts, and they add up to the score
     await adds(page).locator('summary').click();
@@ -149,7 +149,7 @@ for (const [name, its] of Object.entries(MORNINGS)) {
     expect((await adds(page).locator('summary').boundingBox()).height).toBeGreaterThanOrEqual(44);
     expect(await small(page)).toEqual([]);
     await page.setViewportSize({ width: 390, height: 1400 }); // tall, so that the tab bar is not over the row in its picture
-    await adds(page).screenshot({ path: test.info().outputPath(`cost-${name}-open.png`), animations: 'disabled' });
+    await expect(() => adds(page).screenshot({ path: test.info().outputPath(`cost-${name}-open.png`), animations: 'disabled', timeout: 2000 })).toPass();
 
     // the narrowest phone and the largest text
     for (const [width, px, grow] of [[320, 17, 1], [320, 23, 1.2], [390, 23, 1.2]]) {
@@ -159,7 +159,8 @@ for (const [name, its] of Object.entries(MORNINGS)) {
       expect(await sideways(page), `${width} wide, ${grow}`).toBeLessThanOrEqual(0);
       await expect.poll(() => rowsWrong(page), `${width} wide, ${grow}`).toEqual([]);
       await expect.poll(() => small(page), `${width} wide, ${grow}`).toEqual([]); // a poll: the chart is drawn anew for the new width
-      await cost(page).screenshot({ path: test.info().outputPath(`cost-${name}-${width}-${grow === 1 ? 'usual' : 'large'}.png`) });
+      // the page may still draw itself anew for the new width or text size, which takes the card away under the picture
+      await expect(() => cost(page).screenshot({ path: test.info().outputPath(`cost-${name}-${width}-${grow === 1 ? 'usual' : 'large'}.png`), timeout: 2000 })).toPass();
     }
   });
 }
