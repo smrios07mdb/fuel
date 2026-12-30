@@ -259,7 +259,7 @@ function trendCard(id,n,r,data,now){
 }
 /* what moved it. id: a reading, or "sleep" for the score. own: a title, rows and what they are, which this page adds
    itself: Sleep's bedtime. They come before the app's rows, because they are facts and not patterns */
-const MOVED_ICON={load:['load'],hardDays:['load'],meal:['eat','aquat'],asleep:['sleep']};
+const MOVED_ICON={load:['load'],hardDays:['load'],meal:['eat','aquat'],asleep:['sleep'],bedtime:['ontime']};
 const movedRow=(icon,name,detail,right)=>`<div class="brow mrow">${icon}<div class="nm">${esc(name)}${detail?`<small>${esc(detail)}</small>`:''}</div>${right}</div>`;
 const movedChip=(tone,text,up)=>`<span class="chip${tone==='good'?' lime':tone==='look'?' sun':''}">${up==null?'':arrow(up)}${text}</span>`;
 function causeCard(id,k,b,own){
@@ -274,11 +274,12 @@ function causeCard(id,k,b,own){
   return rcard('What moved it',own.title,own.rows+rows+rnote(note));
 }
 /* a row says what happened, and its chip by how much such days differ. The app's text goes on with the days it was
-   counted from ("After days like it: 9 ms higher, 9 days against 21."), which the row leaves out */
-const factOnly=detail=>String(detail||'').replace(/ ?(After days like it|After a hard day in the .*?|On nights (under|of) .*?|After a last meal (before|at) .*?): .*$/,'');
+   counted from ("After days like it: 9 ms higher, 9 days against 21."), which the row leaves out. A late bedtime and
+   a short night are mostly the same nights when the app says so (mostlyAs): they count different days, so never the same */
+const factOnly=detail=>String(detail||'').replace(/ ?(After days like it|After a hard day in the .*?|On nights (under|of|over) .*?|After a last meal (before|at) .*?): .*$/,'');
 function patternRow(id,k,x){
   if(x.id==='night')return movedRow(bicon(x.k===k?'ontime':'sleep'),x.name,x.detail,movedChip(x.tone,x.value==null?NONE:commas(x.value)+'%'));
-  const same=x.sameAs?` The same days as “${x.sameAs}”, so either could be the reason.`:'',by=Math.abs(x.change);
+  const twin=x.sameAs||x.mostlyAs,same=twin?` ${x.sameAs?'The same days':'Mostly the same nights'} as “${twin}”, so either could be the reason.`:'',by=Math.abs(x.change);
   const unit={hrv:' ms',resting:' bpm'}[id]||'';
   return movedRow(bicon(...MOVED_ICON[x.id]||['week']),x.name,(factOnly(x.detail)+same).trim(),movedChip(x.tone,(id==='breathing'?one(by):commas(by))+unit,x.change>0));
 }
@@ -779,15 +780,24 @@ function stagePercents(seconds){
   for(let left=100-whole.reduce((a,n)=>a+n,0),i=0;i<left;i++)whole[order[i%order.length]]++;
   return whole;
 }
+/* beside each stage, its usual percent: the mean share of the 30 nights before, worked out by the app
+   (`usualStages`, docs/body.md). A stage well away from its own spread says so in words. No judgement: a watch
+   only estimates stages */
 function stagesCard(data,now){
-  const s=data.stages;if(!s)return '';
-  const shown=STAGES.filter(([id])=>id==='other'?s.other>0:true),all=shown.reduce((a,[id])=>a+s[id],0);
+  if(!data.stages)return '';
+  const s={other:0,...data.stages},u=data.usualStages,left=data.stageNightsNeeded-data.stageNights;
+  const shown=STAGES.filter(([id])=>id!=='other'||s.other>0||u&&u.other>0),all=shown.reduce((a,[id])=>a+s[id],0);
   const percent=stagePercents(shown.map(([id])=>s[id]));
+  const usual=id=>{
+    if(!u)return '';
+    const away=(u.above||[]).includes(id)?'above':(u.below||[]).includes(id)?'below':'';
+    return `<small${away?' class="away"':''}>${away?`well ${away} `:''}usual ${u[id]}%</small>`;
+  };
   const awake=Math.round(s.awake/60),title=`${span(data.bed,data.wake,data.zone)}, ${awake?`awake for ${awake<60?plural(awake,'minute'):hmm(awake)} of it`:'with no time awake'}.`;
   return rcard(now?'Last night':'That night',title,
     `<div class="stage night" aria-hidden="true">${shown.map(([id,,c])=>s[id]>0?`<i style="width:${r1(s[id]/all*100)}%;background:var(--${c})"></i>`:'').join('')}</div>`
-    +shown.map(([id,name,c],i)=>`<div class="rsum srow"><span><i class="sw" style="background:var(--${c})"></i>${name}</span> <b><span>${hm(s[id])} h</span> <span>${!percent[i]&&s[id]>0?'&lt;1':percent[i]}%</span></b></div>`).join('')
-    +rnote('Stages are not in the score.'));
+    +shown.map(([id,name,c],i)=>`<div class="rsum srow"><span><i class="sw" style="background:var(--${c})"></i>${name}</span> <b><span>${hm(s[id])} h</span> <span>${!percent[i]&&s[id]>0?'&lt;1':percent[i]}%</span></b> ${usual(id)}</div>`).join('')
+    +rnote(`${u?'Usual is your average over the 30 nights before. ':left>0?`Your usual shows after ${left} more ${left===1?'night':'nights'} with stages. `:''}Stages are not in the score.`));
 }
 function needCard(data,now){
   const n=data.need,{short,load}=n,before=now?'Yesterday’s Load':'The Load the day before';
