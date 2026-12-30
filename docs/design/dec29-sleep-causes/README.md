@@ -63,6 +63,19 @@ Today the Sleep page has "What made 45": three parts that add up to the score. I
 
 **The made-up mornings follow the real rule.** `source/draw.cjs` works out each one with the Sleep rule and its numbers, and stops when a card shows a score or points the rule cannot give. Only "Causes the score does not have yet" is outside it.
 
+**Built Dec 30, 2026** (task 2), in Light. From the browser test, in WebKit, on made-up data:
+
+![The Sleep page of a bad night, as built](built/01-sleep-page-bad-night.png)
+
+| Night | As built |
+| --- | --- |
+| Bad | ![Two rows and the heart line](built/02-bad-night.png) |
+| Ordinary | ![One row](built/02-ordinary-night.png) |
+| Good | ![No row, one line](built/02-good-night.png) |
+| Good, heart slow | ![The heart line by itself](built/02-good-night-heart.png) |
+| The row under it, opened | ![The three parts](built/02-how-45-adds-up-open.png) |
+| 320 wide, largest text | ![The card at 320 wide and 1.2 text](built/07-320-wide-largest-text.png) |
+
 ### The heart line
 
 Under the rows, below "Also last night, not in the score": "Your heart took long to settle. 2:10 to reach its low. Your usual is 50 minutes."

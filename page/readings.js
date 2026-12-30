@@ -257,21 +257,17 @@ function trendCard(id,n,r,data,now){
   const sums=lines.filter(Boolean).join('');
   return rcard('How it has moved',esc(s.title),seg+chart+legend+notes+(sums?`<div style="margin-top:10px">${sums}</div>`:''));
 }
-/* what moved it. id: a reading, or "sleep" for the score. own: a title, rows and what they are, which this page adds
-   itself: Sleep's bedtime. They come before the app's rows, because they are facts and not patterns */
+/* what moved it. id: a reading, or "sleep" for the score */
 const MOVED_ICON={load:['load'],hardDays:['load'],meal:['eat','aquat'],asleep:['sleep'],bedtime:['ontime']};
 const movedRow=(icon,name,detail,right)=>`<div class="brow mrow">${icon}<div class="nm">${esc(name)}${detail?`<small>${esc(detail)}</small>`:''}</div>${right}</div>`;
 const movedChip=(tone,text,up)=>`<span class="chip${tone==='good'?' lime':tone==='look'?' sun':''}">${up==null?'':arrow(up)}${text}</span>`;
-function causeCard(id,k,b,own){
+function causeCard(id,k,b){
   const r=bodyMoves[readingKey(id,k)];
   if(!r||r.updating)return '';
   if(!r.ok)return newsLine('What moved it could not be worked out. Unlock the phone, then tap Try again.','readingAsk');
   if(!r.title)return '';
   const rows=r.rows.map(x=>id==='steps'||id==='burn'?hoursRow(id,k,b,x):patternRow(id,k,x)).join('')+(id==='burn'?workoutBurn(k,b,r.rows):'');
-  if(!own)return rcard('What moved it',esc(r.title),rows+rnote(r.note&&esc(r.note)));
-  // "A pattern from the 30 days before, not proof." is about the last meal alone
-  const note=r.note&&`${own.note} The last meal is ${esc(r.note.charAt(0).toLowerCase()+r.note.slice(1))}`;
-  return rcard('What moved it',own.title,own.rows+rows+rnote(note));
+  return rcard('What moved it',esc(r.title),rows+rnote(r.note&&esc(r.note)));
 }
 /* a row says what happened, and its chip by how much such days differ. The app's text goes on with the days it was
    counted from ("After days like it: 9 ms higher, 9 days against 21."), which the row leaves out. A late bedtime and
@@ -735,30 +731,53 @@ function vWorkout(k){
   const lifts=mine||/strength/i.test(x.name);
   return head(title)+pageCols(top+heartCard(d,x,noun,lifts),d.load==null?'':workoutMadeCard(d)+lastCard(d,said),workoutDo(k,x,d,{mine,noun,sets}));
 }
-/* The Sleep page (docs/today-pages.md): what made the score as points that add up to it, the night, why that many
-   hours were needed, how they have moved and what to do. The app works out the parts, the need and the titles from
-   the score's own code (BodySleep.swift in apple/FuelCore), and this page draws them and picks the words */
+/* The Sleep page (docs/today-pages.md): what cost the night most, the points that add up to the score, the night, why
+   that many hours were needed, how they have moved and what to do. The app works out the costs, the parts, the need
+   and the titles from the score's own code (BodySleep.swift in apple/FuelCore), and this page draws them and picks
+   the words */
 const PARTS={hours:'Hours',late:'Bedtime',broken:'Time awake'};
 const STAGES=[['deep','Deep','violet'],['core','Core','pink'],['rem','REM','aqua'],['other','Asleep, no stage','violet-tint'],['awake','Awake','white']];
 const hm=seconds=>hmm(Math.round(seconds/60));
 const stretch=min=>min<60?plural(min,'minute'):hmm(min); // 40 minutes, 1:12
 const bedMoved=(what,off)=>`${what} ${stretch(Math.abs(off))} ${off>0?'late':'early'}`;
-/* the title of the points: the part that cost the most, and by how much the night missed it */
-function costTitle(data){
-  const lost=data.parts.map(p=>p.of-p.points),most=Math.max(...lost);
-  if(most<=0)return 'Nothing cost points.';
-  const worst=data.parts.filter((p,i)=>lost[i]===most);
-  if(worst.length===data.parts.length)return `${worst.length===2?'Both':'All three'} cost the same: ${plural(most,'point')} each.`;
-  if(worst.length>1)return `${worst.map(p=>PARTS[p.id]).join(' and ')} cost the most: ${plural(most,'point')} each.`;
-  const id=worst[0].id;
+/* "What cost you most" (docs/design/dec29-sleep-causes, section 1). The app gives the costs: whole points, only those
+   worth a row, the largest first. This page works out no score: it has the words for each id, by what it says in the
+   title, its icon and its row's name. An id it does not know has no row, so an older page never shows a wrong word */
+const COSTS={hours:['too little sleep','sleep','Short of what you needed'],late:['a late bedtime','ontime','Late'],
+  early:['an early bedtime','ontime','Early'],broken:['time awake','sleep','Awake in the night']};
+// a heart with a slow line: the heart that took long to settle
+const SETTLE='<span class="bi pinkt" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M16 26C9 21 5.500 17 5.500 12.500 5.500 9 8 7 10.800 7c2 0 3.900 1 5.200 3 1.300-2 3.200-3 5.200-3C24 7 26.500 9 26.500 12.500 26.500 17 23 21 16 26z" style="fill:var(--pink)" class="k"/><path d="M9 15.500h3.500l2-3.500 2.500 6 1.500-2.500H23" fill="none" class="k"/></svg></span>';
+function costLine(id,data,now){
   if(id==='hours'){
-    const short=data.need.total-Math.round(data.asleep/60);
-    return `Hours cost the most: ${stretch(Math.max(1,short))} short.`;
+    const n=data.need,why={hard:`${now?'Yesterday':'The day before'} was hard, so you`,short:'You slept short the night before, so you'}[n.reason]||'You';
+    return `By ${stretch(Math.max(1,n.total-Math.round(data.asleep/60)))}. ${why} needed ${hmm(n.total)}.`;
   }
-  if(id==='broken')return `Time awake cost the most: ${stretch(Math.round(data.awake/60))}.`;
-  return `Bedtime cost the most: ${bedMoved('asleep',data.bedOff)}.`;
+  if(id==='broken')return `${cap(stretch(Math.round(data.awake/60)))} awake after you fell asleep.`;
+  return `Asleep at ${clockOf(new Date(data.fell),data.zone)}, ${stretch(Math.abs(data.bedOff))} ${id==='late'?'after':'before'} your usual.`;
 }
-function partsCard(data){
+/* what is in no score, under the costs. It has no points: the heading says so */
+const alsoRows=data=>(Array.isArray(data.also)?data.also:[]).filter(x=>x.id==='heart'&&x.minutes>0&&x.usual>0)
+  .map(x=>movedRow(SETTLE,'Your heart took long to settle',`${cap(stretch(Math.round(x.minutes)))} to reach its low. Your usual is ${stretch(Math.round(x.usual))}.`,'')).join('');
+function costCard(data,now){
+  if(!Array.isArray(data.costs))return ''; // an app from before the costs
+  const known=data.costs.filter(c=>Object.hasOwn(COSTS,c.id)&&c.points>0);
+  if(!known.length&&data.costs.length)return ''; // only causes this page has no words for
+  const part=id=>data.parts.find(p=>p.id===id),bed=part('late'),lines=[];
+  if(!known.length){
+    const awake=data.awake==null?null:Math.round(data.awake/60);
+    lines.push([`${hm(data.asleep)} asleep of ${hmm(data.need.total)}`,bed&&data.bedOff!=null&&(bed.points?bedMoved('asleep',data.bedOff):'on time'),
+      awake==null?'':awake?`${stretch(awake)} awake`:'no time awake'].filter(Boolean).join(', ')+'.');
+  }
+  // a part not counted yet has no row: the card says why once
+  if(!bed&&data.onTimeNeeded)lines.push(`Bedtime is not counted yet. It needs ${plural(data.onTimeNeeded,'night')} before this one.`);
+  const rows=known.map(c=>movedRow(bicon(COSTS[c.id][1]),COSTS[c.id][2],costLine(c.id,data,now),
+    `<span class="val pt"><b>${r0(c.points)}</b> <span class="u">${r0(c.points)===1?'point':'points'}</span></span>`)).join('');
+  const also=alsoRows(data);
+  return rcard('What cost you most',known.length?cap(known.map(c=>COSTS[c.id][0]).join(', then '))+'.':'Nothing cost you much.',
+    lines.map(t=>`<p class="rline">${t}</p>`).join('')+rows+(also?`<div class="micro also">Also ${now?'last':'that'} night, not in the score</div>${also}`:''));
+}
+/* the three parts that add up to the score, closed to one row under the costs */
+function partsRow(data){
   const row=(name,right,bar,line)=>`<div class="spart"><div class="sphead"><b>${name}</b><span>${right}</span></div>${bar}${line?`<p>${line}</p>`:''}</div>`;
   // hours gives the points, and the other two only take away
   const points=p=>p.of?`<b>${p.points}</b> of ${p.of} points`:p.points?`Took <b>${-p.points}</b> ${p.points===-1?'point':'points'}`:'Took nothing',
@@ -770,7 +789,7 @@ function partsCard(data){
     if(p)return row(PARTS[id],points(p),bar(p),line[id]);
     return id!=='late'?'':row(PARTS[id],'Not counted yet','',`It needs ${data.onTimeNeeded} nights before this one. Until then it takes nothing.`);
   }).join('');
-  return rcard(`What made ${r0(data.score)}`,costTitle(data),rows);
+  return foldRow('adds',`How ${r0(data.score)} adds up`,rows);
 }
 /* each stage's share of the whole bar as a whole percent. They add up to 100: the shares are rounded down, and what is
    left goes to the ones that lost most. One under half a percent gets none of it */
@@ -837,14 +856,12 @@ function sleepDo(data,b,now){
   if(now)return card('Keep the same bedtime each night.',['It takes a few nights before this page can say when to be asleep.']);
   return late?card('A steady bedtime costs no points.'):'';
 }
-/* what moved Sleep. The bedtime is a part of the score, so it is a fact and never a pattern. It shows when it cost points */
+/* what moved Sleep: the app's patterns, such as the last meal. The bedtime is a part of the score, so "What cost you
+   most" says it and this card has no row for it. With no row the card is left out: it must not say "Nothing stands
+   out." under a card that names a late bedtime */
 function sleepMoved(k,data,b){
-  const off=data.bedOff,cost=(data.parts||[]).some(p=>p.id==='late'&&p.points<p.of);
-  if(!cost||off==null)return data.usual==null?'':causeCard('sleep',k,b);
-  const late=off>0,by=Math.abs(off);
-  return causeCard('sleep',k,b,{title:`${late?'A late':'An early'} bedtime cost you points.`,note:'The bedtime is part of the score.',
-    rows:movedRow(bicon('sleep'),`Asleep at ${clockOf(new Date(data.fell),data.zone)}`,`${cap(stretch(by))} ${late?'after':'before'} your usual. It is part of the score, under Bedtime.`,
-      movedChip('look',`${by<60?by+' min':hmm(by)+' h'} ${late?'late':'early'}`))});
+  const r=bodyMoves[readingKey('sleep',k)];
+  return data.usual==null||r&&r.ok&&!r.rows.length?'':causeCard('sleep',k,b);
 }
 /* the bean and what the night came to */
 function sleepHero(data,b,now){
@@ -870,7 +887,7 @@ function vSleep(k,from,fresh){
   const how=howRow('Sleep',`Sleep says how well ${fresh?'last':'that'} night covered what your body needed, 0 to 100.`,
     has&&data.parts&&'Hours make the score: 100 for all the hours you needed, and less for each one short. Falling asleep off your usual time can take up to 30% of it away, and time awake in the night up to 20%.',
     has&&data.stages&&'Stages show when your watch recorded them.');
-  const night=()=>data.parts?partsCard(data)+stagesCard(data,fresh):'',why=()=>(data.parts?needCard(data,fresh):'')+sleepTrend(data,fresh);
+  const night=()=>data.parts?costCard(data,fresh)+partsRow(data)+stagesCard(data,fresh):'',why=()=>(data.parts?needCard(data,fresh):'')+sleepTrend(data,fresh);
   if(b.updating){ // the last scores: no advice from them
     const line=newsLine(rereadLine(b))+(b.nothing||!isNum(b.at)?'':rnote(`These are your last scores, from ${atWhen(b.at)}.`));
     return head+pageCols(top+line+(has?night():''),has?why():'',how);
