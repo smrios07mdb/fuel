@@ -29,6 +29,8 @@ on:
       - docs/widgets/source/gen.py
       - docs/widget-cells.md
       - docs/widget-cells/source/wide.py
+      - docs/three-cells.md
+      - docs/three-cells/source/set.py
       - docs/tor-everywhere/source/gen.py
       - docs/cell-looks/source/gen.py
       - docs/cell-looks/source/heart.py
