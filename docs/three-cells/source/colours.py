@@ -1,37 +1,40 @@
 # Draws docs/three-cells/colours: ten colour versions of Sleep (S1 to S10) and ten of Load (L1 to L10), for Sergio to pick from
 # (asked on Dec 29, 2026). Only colour changes: the shapes, faces and numbers are those of barbell.py. Made-up numbers only.
 # It needs barbell.py as settled in pull request 286 ("settle the three cells"), so run it once that is on main.
+# The pictures were drawn from commit e1e91c6 of that pull request's branch.
 # From the repo root: python3 -B docs/three-cells/source/colours.py . OUT_FOLDER
 # then: node docs/three-cells/source/shot.cjs OUT_FOLDER docs/three-cells/colours   (needs Playwright)
-# It stops if the ink number is hard to read on a colour, if good and bad look alike to a colour-blind eye, or if a cell comes near Tor's lime.
+# It stops if the ink number is hard to read on a colour, if good and bad look alike to a colour-blind eye, if a cell comes near Tor's lime,
+# or if two versions are alike. A version near the lilac of a Load with no aim says so in its row.
 import importlib.util, os, sys, tempfile
 REPO, OUT = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
 _spec = importlib.util.spec_from_file_location('settled', os.path.join(REPO, 'docs', 'three-cells', 'source', 'barbell.py'))
 B = importlib.util.module_from_spec(_spec); _keep = sys.argv; sys.argv = ['barbell.py', REPO, tempfile.mkdtemp()]
 _spec.loader.exec_module(B); sys.argv = _keep
 S, T = B.S, B.T
-INK, LIME, SUN, CORAL, AQUA, BLUE, PALEAQUA = B.INK, B.LIME, B.SUN, B.CORAL, B.AQUA, B.BLUE, B.PALEAQUA
+INK, LIME, SUN, CORAL, AQUA, BLUE, PALEAQUA, LILAC = B.INK, B.LIME, B.SUN, B.CORAL, B.AQUA, B.BLUE, B.PALEAQUA, B.LILAC
+MIST = '#D7D5E2'                    # a grey for a Load with no aim, where a version is too near the lilac it has now
 
 # ---------- the versions ----------
 # Sleep: name, what it is, then good, medium, bad
 SLEEP = (
     ('S1', 'Picked now', 'Blue, sun, coral', BLUE, SUN, CORAL),
-    ('S2', 'Fading blue', 'One blue. It loses its colour as the night gets worse', '#7FA6FF', '#C7D6FA', '#A9A7B8'),
+    ('S2', 'Fading blue', 'One deeper blue. It loses its colour as the night gets worse', '#6C8EFF', '#C7D6FA', '#A9A7B8'),
     ('S3', 'Lavender', 'Lavender, sun, coral', '#C3A6FF', SUN, CORAL),
     ('S4', 'Cool', 'Sky, grey lilac, plum. No warm colour', '#86D3FF', '#B7B0E8', '#E0709F'),
-    ('S5', 'Sea', 'Sea blue, sand, clay', '#5FC3E8', '#F0D592', '#EE8760'),
+    ('S5', 'Sea', 'Teal, sand, clay', '#3FB8C8', '#F0D592', '#EE8760'),
     ('S6', 'Soft', 'Pastels: baby blue, butter, blush', '#BCD3FF', '#FFE9A6', '#FFB1B1'),
-    ('S7', 'Bright', 'Strong blue, orange, hot red', '#57A2FF', '#FFA245', '#FF5564'),
+    ('S7', 'Bright', 'Strong blue, orange, hot red', '#3D9BFF', '#FFA245', '#FF5564'),
     ('S8', 'Pink', 'Pink, peach, red', '#FF9BD8', '#FFC78F', '#FF5E5E'),
     ('S9', 'Moon', 'Warm all through: cream, amber, red orange', '#FFF0B3', '#FFBA52', '#FF6F4E'),
-    ('S10', 'Twilight', 'Night colours: indigo, mauve, magenta', '#8E90FF', '#D896E4', '#FF6494'),
+    ('S10', 'Twilight', 'Night colours: violet, mauve, magenta', '#A07CFF', '#D896E4', '#FF6494'),
 )
 # Load: name, what it is, then the part under the aim not filled yet, inside the aim (and the fill), over it
 LOAD = (
     ('L1', 'Picked now', 'Pale aqua, aqua, red', PALEAQUA, AQUA, CORAL),
     ('L2', 'Ember', 'Orange, and red over the aim', '#FFE2C4', '#FFA245', '#F2545B'),
     ('L3', 'Sky', 'Sky blue, and coral over', '#D3EEFF', '#6CC6FF', CORAL),
-    ('L4', 'Deep water', 'One teal. It gets darker over the aim', '#CDF3EE', '#5FDCCF', '#2E9E9A'),
+    ('L4', 'Deep water', 'One blue. It gets darker over the aim', '#D9E3FF', '#8CB0FF', '#5F7DEB'),
     ('L5', 'Pink', 'Pink, and red over', '#FFDDF1', '#FF9BD8', '#FF5E5E'),
     ('L6', 'Sand', 'Sand, and brick over', '#F6ECD9', '#E6CC9C', '#E8614A'),
     ('L7', 'Soft', 'Pastels: mint, and salmon over', '#E0F8F0', '#A5EAD4', '#FFA493'),
@@ -72,6 +75,13 @@ def check():
         assert blind >= 12, '%s: good and bad look alike to a colour-blind eye' % code
         assert tor >= 30, '%s: too near Tor' % code
         assert states >= 12, '%s: two states look alike' % code
+    for rows, i in ((SLEEP, 3), (LOAD, 4)):        # a good night, and Load inside its aim: no two versions may share that colour
+        for n, a in enumerate(rows):
+            for b in rows[n + 1:]: assert apart(a[i], b[i]) >= 12, '%s and %s are alike' % (a[0], b[0])
+    assert all(apart(MIST, c) >= 20 for c in (LILAC, LIME)), 'the grey for no aim is near lilac or lime'
+def lilac(row):
+    """True if a state of this version looks like the lilac of a Load with no aim, so that picking it needs another colour there."""
+    return min(apart(c, LILAC) for c in row[3:]) < 12
 check()
 
 # ---------- the drawings ----------
@@ -82,11 +92,15 @@ def use(row):
         B.SLEEPCOL = {'Charged': a, 'Steady': a, 'Low': b, 'Empty': c}
         for col in (a, b, c): S.PALE.setdefault(col, col)
     else:
-        B.LOADCOL = {'under': b, 'inside': b, 'over': c, None: B.LILAC}
+        B.LOADCOL = {'under': b, 'inside': b, 'over': c, None: LILAC}
         S.PALE[b] = a; S.PALE.setdefault(c, c)
 BY = {r[0]: r for r in SLEEP + LOAD}
 def Sl(code, v, px, g='light'): use(BY[code]); return B.Sl(v, px, g)
 def Ld(code, v, px, g='light'): use(BY[code]); return B.Ld(v, px, g)
+def noaim(code, px, col, g='light'):
+    """Load with no aim yet, in this colour."""
+    use(BY[code]); B.LOADCOL[None] = col; S.PALE.setdefault(col, col); return B.Ld(6.3, px, g, None)
+NEEDS = 'Needs a new colour for a Load with no aim: it is too near the lilac used there now'
 SV, LV = (84, 48, 20), (4.2, 12.6, 17.3)
 BG = {'light': '#FBF7FF', 'violet': '#5B2EFF', 'black': '#000'}
 def box(x, g, h, grow=1):
@@ -100,7 +114,7 @@ under = lambda *t: '<div style="display:flex;font-size:13px;color:#4A4563;margin
 def sheet(rows, draw, vals, words):
     out = ''
     for code, name, what, *cols in rows:
-        out += head(code, name, what, cols) + line(box(''.join(draw(code, v, 100) for v in vals), 'light', 124)) + under(*words)
+        out += head(code, name, what + ('. ' + NEEDS if lilac(BY[code]) else ''), cols) + line(box(''.join(draw(code, v, 100) for v in vals), 'light', 124)) + under(*words)
         out += line(box(''.join(draw(code, v, 50, 'violet') for v in vals), 'violet', 68), box(''.join(draw(code, v, 50, 'black') for v in vals), 'black', 68))
     return out
 T.OUT = OUT; os.makedirs(OUT, exist_ok=True)
@@ -115,5 +129,9 @@ def pairs():
         out += head('%d' % (i + 1), '%s + %s%s' % (s, l, ' &middot; the favourite' if i == BEST else ''), name, BY[s][3:4] + (LIME,) + BY[l][4:5])
         out += line(box(trio(96, 'violet'), 'violet', 124)) + line(box(trio(57, 'light'), 'light', 78), box(trio(57, 'black'), 'black', 78))
         out += line(box(trio(57, 'light', 1), 'light', 78), box(trio(57, 'light', 2), 'light', 78)) + under('A medium night, Load over', 'A bad night, Load under')
+        if lilac(BY[s]) or lilac(BY[l]):
+            row = lambda col: box(Sl(s, 84, 57) + B.atp(72, 57, 'light') + noaim(l, 57, col), 'light', 78)
+            for a, b in ((s, 'S'), (l, 'L')): assert all(apart(MIST, c) >= 20 for c in BY[a][3:]), 'the grey for no aim is near %s' % a
+            out += line(row(LILAC), row(MIST)) + under('Load with no aim, lilac as now: too near', 'The same in grey instead')
     return out
 T.page('3-five-pairs-with-tor', 'The five best pairs, with Tor between', 'Sleep, Tor and Load side by side: on the iPhone&rsquo;s violet at real size, then on the light watch and on Black, then the other states. Made-up numbers.', pairs())
