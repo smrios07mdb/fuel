@@ -43,14 +43,22 @@ A rest day and a day with the workout done are as now: no button, or "Open Foods
 | Part | Why | What happens |
 | --- | --- | --- |
 | "Fits what is left", four rows with "Add" | It competes with the next meal's lime "Add", and two of its four rows repeat today's meals | One row, "Fits what is left, 4 foods and meals". A tap opens the same list in a sheet |
-| "Add" on a meal with a usual | Opens a picker, so a usual meal takes two taps or more | Logs the amount on its row at once, and the message offers Undo. A tap on the row opens the picker |
+| "Add" on a meal with a usual | Opens a picker, so a usual meal takes two taps or more | Logs what its row says at once, and the message offers Undo. A tap on the row opens the picker |
 | "When you have logged all you ate" | Reads the same every day | Removed |
 
 What one tap logs, and the row says it before the tap:
 
 - **The usual is one food:** the grams it had the last time it was logged in that meal. The row reads "Usually yogurt, plain, whole milk, 620 g · 378 kcal".
 - **The usual is a saved meal:** the size it had the last time it was logged in that meal, such as half, with every ingredient as then. The row reads "Usually beef and pasta · 1,125 kcal".
+- **The usual meal is several foods, logged one by one:** every food that was in that meal the last time the usual one was there. A saved meal with a food beside it counts as several. The row names each, with the total: "Last time: chicken breast, cooked + brown rice, cooked, 400 g · 576 kcal". One Undo takes all of them back. This replaces "the usual is one food" for such a meal, by a yes on Dec 29, 2026.
+- **Which it is:** one food or one saved meal, if the usual one was alone in that meal on more than half of its days of the last 30. If not, several.
 - **No usual, or the food or meal is gone from Saved foods:** "Add" opens the picker, as now.
+
+A meal of several foods, built. Before and after one tap, and a long one at 320 and 430 wide, at the usual and the largest text:
+
+![A lunch of two foods, before and after](built/usual-lunch.png)
+
+![A lunch of seven foods on the row](built/long-lunch.png)
 
 ## 3. Train, a workout in progress
 

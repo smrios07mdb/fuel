@@ -85,6 +85,43 @@ test('one tap on Add logs the usual, the message takes it back, and a tap on the
   await expect(sheet(page).locator('#shttl')).toHaveText('Log a meal');
 });
 
+// The row of a lunch of many separate foods names each of them, so it grows taller and never wider.
+test('a long lunch of separate foods is named whole on its row, also on a narrow phone with the largest text', async ({ context }) => {
+  const page = await onFoods(context);
+  const names = ['chicken breast, cooked', 'brown rice, cooked', 'black beans, drained', 'avocado, raw', 'cheddar cheese, shredded', 'tomato salsa', 'sour cream'];
+  await page.evaluate(names => {
+    const foods = names.map((name, i) => ({ id: 'long' + i, name: 'Made-up ' + name, kcal: 100 + 20 * i, p: 5, c: 10, f: 3, src: 'manual' }));
+    S.foods.push(...foods);
+    for (const [k, d] of Object.entries(S.log)) d.entries = d.entries.filter(e => e.slot !== 'Lunch')
+      .concat(k < today() ? foods.map(f => mkEntry(f, 100, 'Lunch')) : []);
+    save(); render();
+  }, names);
+  const row = meal(page, 'Lunch'), add = row.getByRole('button', { name: /^Add / });
+  const fits = async () => {
+    for (const name of names) await expect(row.locator('small')).toContainText('made-up ' + name);
+    await expect(row.locator('small')).toContainText(/Last time: .*, 700\sg · 1,120\skcal/);
+    const [outer, button] = [await row.boundingBox(), await add.boundingBox()];
+    expect(button.x + button.width).toBeLessThanOrEqual(outer.x + outer.width + 0.5);
+    expect(button.width).toBeGreaterThanOrEqual(44);
+    expect(button.height).toBeGreaterThanOrEqual(44);
+    expect(await row.locator('small').evaluate(e => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  };
+  for (const px of [17, 53]) { // the phone's usual text size and its largest
+    await page.evaluate(px => { document.querySelector('#textsize').style.fontSize = px + 'px'; }, px);
+    await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--grow').trim())).toBe(px > 17 ? '1.2' : '1');
+    for (const width of [320, 430]) {
+      await page.setViewportSize({ width, height: 844 });
+      await fits();
+    }
+  }
+  await add.click();
+  await expect(page.locator('#toast')).toContainText('7 foods added to Lunch');
+  await expect(meal(page, 'Lunch')).toContainText('1,120 kcal');
+  await page.locator('#toast').getByRole('button', { name: 'Undo' }).click();
+  await fits();
+});
+
 test('a meal opens to its food, which can be edited, deleted and brought back', async ({ context }) => {
   const page = await onFoods(context);
   await meal(page, 'Breakfast').click();

@@ -313,6 +313,87 @@ test('with the usual food or meal gone from Saved foods, Add opens the picker', 
   assert.match(app.sheet(), />Log a meal</);
 });
 
+// A lunch of separate foods, not saved as a meal. days: what was at lunch so many days ago, as [food, grams, saved meal]
+async function lunchPhone(days) {
+  const app = await foodPhone();
+  app.run(`for (const [id, name, kcal] of [['chick', 'Made-up chicken', 160], ['rice', 'Made-up rice', 130], ['cake', 'Made-up cake', 400]])
+      S.foods.push({ id, name, kcal, p: 10, c: 10, f: 2, src: 'manual' });
+    for (const [ago, list] of Object.entries(${JSON.stringify(days)}))
+      day(addDays(today(), -ago)).entries.push(...list.map(([id, g, meal]) => mkEntry(food(id), g, 'Lunch', meal)));
+    save(); render()`);
+  return app;
+}
+const atLunch = app => app.json('entries(today()).filter(e => e.slot === "Lunch").map(e => [e.name, e.group, e.g, e.kcal])');
+const both = [['chick', 150], ['rice', 180]];
+// kcal left as Foods says it, and as the watch works it out from the pack
+const leftOnFoods = app => Number(app.screen().match(/<b>([\d,]+)<\/b> kcal left/)[1].replace(',', ''));
+const leftOnWatch = app => app.run(`(p => Math.round((p.training ? p.targets.train : p.targets.rest).kcal - p.eaten.kcal))(makePack())`);
+
+test('a lunch of separate foods is logged whole in one tap, and one Undo takes it all back', async () => {
+  const app = await lunchPhone({ 1: both, 2: both, 3: both });
+  const screen = await onFoods(app), before = app.run('JSON.stringify(entries(today()))');
+  assert.equal(rowSays(screen, 'Lunch'), 'Last time: made-up chicken + made-up rice, 330 g · 474 kcal');
+  assert.deepEqual(addButton(screen, 'Lunch').map(s => s.replaceAll('\u00a0', ' ')), ['addUsual', 'Add made-up chicken + made-up rice to Lunch']);
+  assert.equal(leftOnWatch(app), leftOnFoods(app));
+
+  await app.tap('addUsual', { slot: 'Lunch' });
+  assert.deepEqual(atLunch(app), [['Made-up chicken', '', 150, 240], ['Made-up rice', '', 180, 234]]);
+  assert.match(text(app, '#toast'), /2 foods added to Lunch<\/span><button data-a="undo">Undo/);
+  assert.equal(leftOnFoods(app), 2350 - 474);
+  assert.equal(leftOnWatch(app), leftOnFoods(app));
+
+  await app.tap('undo');
+  assert.equal(app.run('JSON.stringify(entries(today()))'), before);
+  assert.equal(leftOnFoods(app), 2350);
+  assert.equal(leftOnWatch(app), leftOnFoods(app));
+});
+
+test('a meal that is usually one food logs that food, also when the last time had more beside it', async () => {
+  const one = [['chick', 150]];
+  const app = await lunchPhone({ 1: both, 2: one, 3: one });
+  assert.equal(rowSays(await onFoods(app), 'Lunch'), 'Usually made-up chicken, 150 g · 240 kcal');
+  await app.tap('addUsual', { slot: 'Lunch' });
+  assert.deepEqual(atLunch(app), [['Made-up chicken', '', 150, 240]]);
+  assert.match(text(app, '#toast'), /Made-up chicken added to Lunch</);
+
+  // alone on half of its days is not usually
+  await app.tap('undo');
+  app.run(`day(addDays(today(), -3)).entries = []; save(); render()`);
+  assert.equal(rowSays(app.screen(), 'Lunch'), 'Last time: made-up chicken + made-up rice, 330 g · 474 kcal');
+});
+
+test('the row names all that one tap logs, also when the last time was not like the others', async () => {
+  // yesterday's lunch had none of the usual food, so it is not the last time of it
+  const app = await lunchPhone({ 1: [['cake', 90]], 2: [['chick', 100], ['cake', 200], ['stew', 200, 'Made-up beef bowl']], 3: both, 4: both });
+  assert.equal(rowSays(await onFoods(app), 'Lunch'), 'Last time: made-up chicken + made-up cake + made-up beef bowl, 500 g · 1,160 kcal');
+  await app.tap('addUsual', { slot: 'Lunch' });
+  assert.deepEqual(atLunch(app), [['Made-up chicken', '', 100, 160], ['Made-up cake', '', 200, 800], ['Test stew', 'Made-up beef bowl', 200, 200]]);
+  assert.match(text(app, '#toast'), /3 foods added to Lunch</);
+});
+
+test('a saved meal with a food beside it is logged whole, whichever was logged first', async () => {
+  const meal = ['stew', 200, 'Made-up beef bowl'], side = ['cake', 50];
+  for (const [list, said] of [[[meal, side], 'made-up beef bowl + made-up cake'], [[side, meal], 'made-up cake + made-up beef bowl']]) {
+    const app = await lunchPhone({ 1: list, 2: list });
+    assert.equal(rowSays(await onFoods(app), 'Lunch'), `Last time: ${said}, 250 g · 400 kcal`);
+    await app.tap('addUsual', { slot: 'Lunch' });
+    assert.equal(atLunch(app).length, 2);
+    assert.match(text(app, '#toast'), /2 foods added to Lunch</);
+    await app.tap('undo');
+    assert.deepEqual(atLunch(app), []);
+  }
+});
+
+test('a lunch of separate foods stays whole without one of them, and opens the picker without all', async () => {
+  const app = await lunchPhone({ 1: both, 2: both });
+  app.run(`S.foods = S.foods.filter(f => f.id !== 'rice'); food('chick').kcal = 200; save(); render()`);
+  assert.equal(rowSays(await onFoods(app), 'Lunch'), 'Last time: made-up chicken + made-up rice, 330 g · 534 kcal');
+  app.run(`S.foods = S.foods.filter(f => f.id !== 'chick'); save(); render()`);
+  const screen = app.screen();
+  assert.match(rowSays(screen, 'Lunch'), /^Usually made-up (chicken|rice)$/);
+  assert.deepEqual(addButton(screen, 'Lunch'), ['addMeal', 'Add to Lunch']);
+});
+
 test('Fits what is left is one row that opens the list in a sheet, and Add there logs with Undo', async () => {
   const app = await foodPhone();
   let screen = await onFoods(app);

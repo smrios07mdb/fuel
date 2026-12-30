@@ -222,10 +222,10 @@ On Today, from top to bottom:
 1. kcal left, with the striped bar (the mitochondrion) and "1,428 of 2,600 kcal eaten".
 2. Protein left, with the chain of beads (one bead is 10 g) and its line.
 3. "Carbs and fat", one row. It opens carbs, fat and the training day or rest day choice.
-4. Today's meals, one row each. A meal not eaten yet shows what it usually is and an Add button. The next one to eat has the lime button.
+4. Today's meals, one row each. A meal not eaten yet shows what it usually is, or what it was last time, and an Add button. The next one to eat has the lime button.
 5. One card of rows: Fits what is left, Usual days and Mark day complete. On a day before today it has Paste a meal and Copy last day, and no Fits what is left.
 
-Add on a meal with a usual logs it in one tap, with Undo. The row says what will be logged: the grams of a food, or the size of a saved meal, as the last time it was logged in that meal. With no usual, or with the food or meal gone from Saved foods, Add opens the picker. A tap on the row always opens it. "Fits what is left" opens its list in a sheet. [How it looks](design/dec29-calmer/built/foods.png).
+Add on a meal with a usual logs it in one tap, with Undo. The row says what will be logged: the grams of a food, or the size of a saved meal, as the last time it was logged in that meal. A meal that is usually several things logged one by one logs all of them, as the last time, and the row names each ([the rule](design/dec29-calmer/README.md#2-foods)). With no usual, or with the food or meal gone from Saved foods, Add opens the picker. A tap on the row always opens it. "Fits what is left" opens its list in a sheet. [How it looks](design/dec29-calmer/built/foods.png).
 
 Paste a meal and Copy last day left this card for today on Dec 26, 2026, because the plus sheet has both. The plus sheet always adds to today, so an earlier day keeps them. "One bead is 10 g" is not written any more. [How it looks now](declutter/built/tabs.png).
 
