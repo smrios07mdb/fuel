@@ -32,7 +32,7 @@ private func path(_ d: String, _ fill: CellColour?, _ more: String = "") -> Stri
 }
 nonisolated(unsafe) private var keys = 0
 
-/// The body in its line. `fillFrom`: pale above it and the body's colour from there down.
+/// The body in its line. `fillFrom`: pale above it and the body's colour from there down. The two never overlap.
 private func body(_ outline: [Point], _ paint: CellPaint, line: Double, fillFrom: Double? = nil) -> String {
     let d = closed(outline)
     var out = ""
@@ -41,7 +41,9 @@ private func body(_ outline: [Point], _ paint: CellPaint, line: Double, fillFrom
     if let fillFrom {
         keys += 1
         out += "<defs><clipPath id=\"b\(keys)\"><path d=\"\(d)\"/></clipPath></defs><g clip-path=\"url(#b\(keys))\">"
-        out += "<rect x=\"-10\" y=\"-10\" width=\"76\" height=\"76\" fill=\"\(css(paint.pale))\"/>"
+        // The pale part ends where the fill starts. In one colour both are see-through, and one over the other would be
+        // more solid than the body.
+        out += "<rect x=\"-10\" y=\"-10\" width=\"76\" height=\"\(n(fillFrom + 10))\" fill=\"\(css(paint.pale))\"/>"
         out += "<rect x=\"-10\" y=\"\(n(fillFrom))\" width=\"76\" height=\"80\" fill=\"\(css(paint.body))\"/></g>"
     } else {
         out += path(d, paint.body)

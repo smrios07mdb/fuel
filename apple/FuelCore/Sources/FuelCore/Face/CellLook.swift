@@ -220,7 +220,9 @@ public enum CellGround: Equatable, Hashable, Sendable {
 public struct CellPaint: Equatable, Sendable {
     /// The body. Under its aim, Load has it from the foot up to the fill only.
     public let body: CellColour
-    /// What is not filled yet of Load under its aim.
+    /// What is not filled yet of Load under its aim: the part above `LoadCell.fillFrom` only. It must not be drawn
+    /// under the filled part as well. In one colour both are see-through, and the two together would be more solid
+    /// than the body is inside the aim.
     public let pale: CellColour
     /// The line round the body. Nil on Black and in one colour.
     public let line: CellColour?
