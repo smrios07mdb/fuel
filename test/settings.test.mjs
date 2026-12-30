@@ -2763,3 +2763,138 @@ test('a program loaded mid-week that will not fit is not promised for Monday', a
   assert.match(targetsScreen(low), /Your current program has 6 training days a week\. Training day kcal/);
 });
 
+
+// The morning note in the saved data and its backups (docs/design/dec29-sleep-causes, "What is stored"). Made-up notes:
+// one answered in full, one with two questions left open, and one skipped
+const NOTES = { '2030-01-13': { at: 1894600000000, rested: 4, drinks: false, ill: false }, '2030-01-14': { at: 1894690000000, drinks: true }, '2030-01-15': { at: 1894780000000 } };
+const withNotes = (app, off) => app.run(`S.mornings = ${JSON.stringify(NOTES)}; ${off ? 'S.settings.morningNote = false; ' : ''}save()`);
+const notes = app => app.json('[S.mornings, S.settings.morningNote]');
+
+test('a new phone has no morning notes and the note on, and a note is saved with its open questions left out', async () => {
+  const app = openApp();
+  assert.deepEqual(notes(app), [{}, true]);
+  withNotes(app, true);
+  const stored = JSON.parse(app.localStorage.getItem('fuel.v1'));
+  assert.deepEqual(stored.mornings, NOTES, 'no field for a question with no answer, and a skipped day is `at` alone');
+  assert.equal(stored.settings.morningNote, false);
+  const reopened = openApp(app.localStorage);
+  assert.deepEqual(notes(reopened), [NOTES, false]);
+  await logSomething(reopened); // the website never asks, and keeps the notes through its own saves
+  assert.deepEqual(JSON.parse(reopened.localStorage.getItem('fuel.v1')).mornings, NOTES);
+});
+
+test('only false turns the morning note off', () => {
+  const app = openApp();
+  const on = v => app.run(`(()=>{${v === undefined ? 'delete S.settings.morningNote' : 'S.settings.morningNote=' + v};return morningNoteOn()})()`);
+  assert.deepEqual([on(undefined), on(true), on(false)], [true, true, false]);
+});
+
+test('saved data from before the morning note opens as it was, and its first save changes no value', async () => {
+  const old = openApp();
+  await logSomething(old);
+  old.run('S.weights[today()] = 80; delete S.mornings; delete S.settings.morningNote; save()');
+  const text = old.localStorage.getItem('fuel.v1'), was = JSON.parse(text);
+  assert.ok(!('mornings' in was) && !('morningNote' in was.settings));
+
+  const app = openApp(old.localStorage);
+  assert.equal(app.localStorage.getItem('fuel.v1'), text, 'opening saves nothing');
+  assert.deepEqual([...notes(app), app.run('morningNoteOn()')], [{}, true, true], 'no notes, and the note is asked');
+  app.run('save()');
+  const { saves, ...now } = JSON.parse(app.localStorage.getItem('fuel.v1')), { saves: _, ...before } = was;
+  assert.deepEqual(now, { ...before, mornings: {}, settings: { ...before.settings, morningNote: true } });
+});
+
+test('morning notes and a note turned off survive a backup and a restore, and the file is still version 2', async () => {
+  const app = openApp();
+  await logSomething(app);
+  withNotes(app, true);
+  await backUp(app);
+  const text = await app.shared.text(), file = JSON.parse(text);
+  assert.deepEqual([file.version, file.mornings, file.settings.morningNote], [2, NOTES, false]);
+
+  const other = openApp();
+  await importFile(other, text);
+  assert.deepEqual(notes(openApp(other.localStorage)), [NOTES, false], 'a note turned off stays off');
+});
+
+test('a backup from before the morning note still imports, with no notes and the note on', async () => {
+  const old = openApp();
+  await logSomething(old);
+  await backUp(old);
+  const file = JSON.parse(await old.shared.text());
+  delete file.mornings; delete file.settings.morningNote;
+
+  const app = openApp();
+  await logSomething(app);
+  withNotes(app, true);
+  await importFile(app, JSON.stringify(file));
+  assert.match(text(app, '#toast'), /Backup restored/);
+  assert.deepEqual(notes(app), [{}, true]);
+  assert.equal(app.run('morningNoteOn()'), true);
+  await app.tap('undo');
+  assert.deepEqual(notes(app), [NOTES, false], 'Undo brings this phone’s notes back');
+});
+
+test('a backup with a damaged morning note is refused whole', async () => {
+  const app = openApp();
+  withNotes(app);
+  const read = change => app.run(`(()=>{const j=backupData();${change};return readData(JSON.stringify(j))})()`);
+  assert.deepEqual(app.json('readData(JSON.stringify(backupData())).mornings'), NOTES);
+  for (const change of ["j.mornings['2030-01-14'].rested=null", "j.mornings['2030-01-14'].rested=0", "j.mornings['2030-01-14'].rested=6",
+    "j.mornings['2030-01-14'].rested=2.5", "j.mornings['2030-01-14'].ill='no'", "j.mornings['2030-01-14'].drinks=1", "delete j.mornings['2030-01-15'].at",
+    "j.mornings['2030-01-15']=true", "j.mornings.soon={at:1}", 'j.mornings=[]', "j.settings.morningNote='off'"])
+    assert.equal(read(change), null, change);
+});
+
+test('a backup file whose notes do not read back as the phone’s is not made', async () => {
+  const app = openApp();
+  await logSomething(app);
+  withNotes(app);
+  assert.notEqual(app.run('madeBackup()'), null);
+  app.run("S.mornings['2030-01-14'].rested = 9");
+  assert.equal(app.run('madeBackup()'), null);
+});
+
+test('morning notes alone count as own data: erase takes them and turns the note on, and Undo brings both back', async () => {
+  const app = openApp();
+  withNotes(app, true);
+  assert.equal(app.run('hasData()'), true, 'snapshots are taken');
+  assert.equal(app.run('hasOwn()'), true, 'a replace takes a safety copy first');
+  await eraseAll(app);
+  await replace(app);
+  assert.deepEqual(notes(app), [{}, true]);
+  assert.deepEqual(JSON.parse(app.localStorage.getItem('fuel.v1')).mornings, {});
+  await app.tap('undo');
+  assert.deepEqual(notes(openApp(app.localStorage)), [NOTES, false]);
+});
+
+test('a snapshot holds the morning notes, and restoring it brings them back', async () => {
+  const db = memoryDb(), app = openApp(memoryStorage(), db);
+  withNotes(app, true);
+  await app.run('snapshot()');
+  const [snap] = await app.run('snapList()');
+  assert.deepEqual(JSON.parse(snap.data).mornings, NOTES);
+
+  app.run("S.mornings = {}; S.settings.morningNote = true; S.weights['2030-01-15'] = 80; save()");
+  await app.run(`restoreSnap(${JSON.stringify(snap)})`);
+  await settle();
+  await app.tap('repOk');
+  await settle();
+  assert.deepEqual(notes(app), [NOTES, false]);
+});
+
+test('the daily copy in iCloud Drive carries the morning notes and the switch', async () => {
+  const phone = cloudPhone(), app = openCloud(phone);
+  await logSomething(app);
+  withNotes(app, true);
+  app.arrives({});
+  const copy = JSON.parse(phone.sent[0].text);
+  assert.deepEqual([copy.version, copy.mornings, copy.settings.morningNote], [2, NOTES, false]);
+});
+
+test('an mTOR backup brought in as old data leaves this phone’s morning notes and switch', () => {
+  const app = openApp();
+  withNotes(app, true);
+  const part = app.json('foodOf(readData(JSON.stringify({...backupData(), mornings: {}, settings: {...backupData().settings, morningNote: true}})))');
+  assert.ok(!('mornings' in part) && !('settings' in part));
+});
