@@ -1520,6 +1520,14 @@ test('Tor at the widths in docs/widgets.md fits the widgets of the smallest iPho
   assert.ok(top + low * smallSmallest <= 148 - under - 11 - 3 - 24, 'small: Tor runs into the Load');
 });
 
+// docs/widget-cells.md: the app works out the aim from Tor's colour. wide.py drew the pictures from these days.
+test('the wide widget is drawn with no Load aim on a day without ATP of today', () => {
+  const days = read('docs/widget-cells/source/wide.py').match(/^DAYS = \{[\s\S]*?\}$/m)[0];
+  const without = [...days.matchAll(/'(\w+)': dict\(((?:[^()]|\([^()]*\))*)\)/g)].filter(([, , day]) => /\br=None\b|\bold=True\b/.test(day));
+  assert.deepEqual(without.map(([, name]) => name), ['none', 'noatp', 'old']);
+  for (const [, name, day] of without) assert.match(day, /\baim=None\b/, name);
+});
+
 test('docs/widgets.md keeps the number of an old score in a solid line, and dashes only no score', () => {
   const rule = read('docs/widgets.md').split('\n').find(l => l.startsWith('- No score yet'));
   assert.match(rule, /An old score keeps its number in a dim Tor with a solid line and shut eyes/);
@@ -1560,6 +1568,10 @@ test('the ATP script says in plain words which part leads, what each reading gav
     'Sleep: nothing known, so it changed nothing.', 'Changes, newest first (2 of 2):', 'mTOR 1.0 (71) on the watch, 1.0 (72) on the iPhone.']) {
     assert.ok(said.split('\n').includes(line), `${line}\n---\n${said}`);
   }
+  assert.doesNotMatch(said, /past the usual|, late -/);
+  const up = atp.words(atpFile(atpRecord(12, { late: 9 })), ATP_NOW);
+  assert.match(up, /^Staying up past the usual took 9 of the 100 off, after the three parts\.$/m);
+  assert.match(up, /ATP 40  Activity -0\.36, Vitals -0\.60, Sleep 0, late -9$/m);
   const many = atpFile(...Array.from({ length: 14 }, (_, i) => atpRecord(i * 30)));
   assert.match(atp.words(many, ATP_NOW), /\(10 of 14\):[\s\S]*Add --all for the rest\./);
   assert.match(atp.words(many, ATP_NOW, true), /\(14 of 14\):/);

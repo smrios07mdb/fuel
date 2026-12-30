@@ -58,6 +58,7 @@ struct AppleFit {
     struct Point {
         var day: Int
         var low, high: Double
+        var late: Double
         /// Each part at each of `AppleMoment.steps`.
         var activity, vitals, sleep: [Double]
         /// Under which heading Apple had each part: -1 lowering, 1 raising, 0 not known.
@@ -135,14 +136,16 @@ struct AppleFit {
 
     /// As `LiveReady.score`, not rounded. A test keeps the two the same. Plain numbers and no lists or vectors: a fit asks
     /// this a million times, and a debug build is slow at those.
-    static func score(_ parts: Parts, _ rule: [Double]) -> Double { score(parts.x, parts.y, parts.z, rule) }
+    static func score(_ parts: Parts, late: Double = 0, _ rule: [Double]) -> Double {
+        score(parts.x, parts.y, parts.z, late, rule)
+    }
 
-    private static func score(_ a: Double, _ b: Double, _ c: Double, _ rule: [Double]) -> Double {
+    private static func score(_ a: Double, _ b: Double, _ c: Double, _ late: Double, _ rule: [Double]) -> Double {
         var (up, off, worst) = (0.0, 0.0, 0.0)
         if a > 0 { up += a } else { off = -a * rule[2]; worst = off }
         if b > 0 { up += b } else { let lost = -b * rule[3]; off += lost; if lost > worst { worst = lost } }
         if c > 0 { up += c } else { let lost = -c * rule[4]; off += lost; if lost > worst { worst = lost } }
-        let score = rule[0] + up * rule[1] - worst - rule[8] * (off - worst)
+        let score = rule[0] + up * rule[1] - worst - rule[8] * (off - worst) - late
         return score < 0 ? 0 : score > 10 ? 10 : score
     }
 
@@ -156,7 +159,7 @@ struct AppleFit {
             let score = moment.score
             func side(_ mark: AppleMarks.Mark?) -> Double { mark == .lowering ? -1 : mark == .raising ? 1 : 0 }
             return Point(
-                day: day, low: score.range.lowerBound, high: score.range.upperBound,
+                day: day, low: score.range.lowerBound, high: score.range.upperBound, late: moment.late,
                 activity: moment.activity, vitals: moment.vitals, sleep: moment.sleep(weights),
                 marks: Parts(side(score.marks.activity), side(score.marks.vitals), side(score.marks.sleep)))
         }
@@ -166,7 +169,7 @@ struct AppleFit {
 
     /// What a rule says for each score, not rounded.
     func scores(_ rule: Rule) -> [Double] {
-        points(rule.sleep).map { Self.score(Self.parts($0, rule.numbers), rule.numbers) }
+        points(rule.sleep).map { Self.score(Self.parts($0, rule.numbers), late: $0.late, rule.numbers) }
     }
 
     func parts(_ rule: Rule) -> [Parts] { points(rule.sleep).map { Self.parts($0, rule.numbers) } }
@@ -189,7 +192,7 @@ struct AppleFit {
         }
         for point in points {
             let (a, b, c) = (point.activity.at(rule[5]), point.vitals.at(rule[6]), point.sleep.at(rule[7]))
-            let ours = Self.score(a, b, c, rule)
+            let ours = Self.score(a, b, c, point.late, rule)
             if ours < point.low {
                 sum += Self.cost((point.low - ours) / Self.miss)
             } else if ours > point.high {

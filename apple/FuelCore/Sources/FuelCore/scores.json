@@ -78,13 +78,20 @@
       "breathing": { "leastSpread": 0.3, "leastShare": 0, "spare": 1, "full": 4, "low": 0.6, "high": 0 },
       "wrist": { "leastSpread": 0.2, "leastShare": 0, "spare": 1, "full": 4, "low": 0.8, "high": 0 },
       "oxygen": { "leastSpread": 1, "leastShare": 0, "spare": 1, "full": 4, "low": 0.6, "high": 0 },
-      "dayHRV": { "leastSpread": 0, "leastShare": 0.1, "spare": 0.5, "full": 3, "low": 0.3, "high": 0.3 },
-      "dayHeart": { "leastSpread": 3, "leastShare": 0, "spare": 0.5, "full": 3, "low": 0.6, "high": 0.2 }
+      "dayHRV": { "leastSpread": 0, "leastShare": 0.1, "spare": 0.5, "full": 3, "low": 0, "high": 0 },
+      "dayHeart": { "leastSpread": 3, "leastShare": 0, "spare": 2, "full": 3, "low": 0.6, "high": 0 }
     },
     "sleep": { "worstUnder": 20, "bestOver": 15, "sleepPointsAsOne": 2.2, "recentWeight": 0.3, "napPerHour": 0.3 },
     "atRest": {
       "afterWorkoutMinutes": 60, "mostSteps": 20, "blockMinutes": 10, "leastBlocks": 6, "share": 0.25,
       "hrvReadings": 5, "hrvHours": 6, "hrvLeastReadings": 3, "hourReach": 1
+    },
+    "heartByHour": {
+      "share": 0.2, "leastMinutes": 4, "afterWorkoutMinutes": 120, "hours": 3, "leastHours": 2, "lookBack": 4
+    },
+    "late": {
+      "days": 28, "leastDays": 10, "freeHours": 0.5, "perHour": 0.6, "most": 2,
+      "leastHoursAwake": 8, "mostHoursAwake": 26, "earliestBedtime": -400, "latestBedtime": 400
     },
     "inputs": {
       "note": "Inputs nearer to what Apple's Readiness looks at. Off until weights are fitted to them. Guesses, but for the three parts, their points and the 13 nights.",

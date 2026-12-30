@@ -26,6 +26,7 @@ private func morning(_ value: Double = 72, _ change: (inout PackBody.Live) -> Vo
     (live.load, live.sleep, live.recentLoad, live.recentSleep) = (9, 80, 9, 80)
     (live.active, live.recentActive) = (500, 500)
     live.heart = .init(mean: 66, spread: 4)
+    live.heartByHour = Array(repeating: .init(mean: 66, spread: 4), count: 24)
     live.hrvByHour = Array(repeating: .init(mean: 40, spread: 5), count: 24)
     live.night = night()
     body.sleep = .init(day: today, value: 80)
@@ -128,16 +129,17 @@ private func pottering(to hour: Double, bpm: Double = 66) -> [BodyDays.Beat] {
         // At 95 for a while, so that a usual day ends at about the usual Load.
         var busy = [(from: 9.0, to: 9.5, bpm: 95.0), (from: 19.0, to: 20.0, bpm: 118.0)]
         var workouts: [BodyDays.Trained] = []
+        var walks = [trained(9, 9.5, "Walking"), trained(19, 20, "Walking")]
         var sleep: [BodyDays.Sleep] = []
         switch name {
         case "day of rest":
-            (kcal, busy) = ((60, 200), [])
+            (kcal, busy, walks) = ((60, 200), [], [])
             body.live?.recentLoad = 6
             body.live?.recentActive = 350
         case "hard lift":
             kcal.1 = 900
             busy[1] = (17, 18.25, 135)
-            workouts = [trained(17, 18.25, "Strength training")]
+            (workouts, walks) = ([trained(17, 18.25, "Strength training")], [walks[0]])
         case "nap": sleep = [slept(14, 14.75)]
         case "short night": body.sleep?.value = 63
         case "short night and a nap":
@@ -147,17 +149,17 @@ private func pottering(to hour: Double, bpm: Double = 66) -> [BodyDays.Beat] {
             body.sleep?.value = 63
             kcal.1 = 900
             busy[1] = (17, 18.25, 135)
-            workouts = [trained(17, 18.25, "Strength training")]
+            (workouts, walks) = ([trained(17, 18.25, "Strength training")], [walks[0]])
         case "very hard day, good vitals":
             (kcal, ms) = ((900, 1500), 46)
             busy = [(10, 12, 150), (17, 18.5, 145)]
-            workouts = [trained(10, 12, "Running"), trained(17, 18.5, "Strength training")]
+            (workouts, walks) = ([trained(10, 12, "Running"), trained(17, 18.5, "Strength training")], [])
             body.live?.night = night(hrv: 3, resting: -1)
         case "three hours of sleep, good vitals":
             body.sleep?.value = 48
             body.live?.night = night(hrv: 3, resting: -1)
         case "bad vitals":
-            (ms, bpm) = (30, 74)
+            (ms, bpm) = (30, 78)
             body.live?.night = night(hrv: -3, resting: 2.5, wrist: 2)
         case "great day":
             ms = 50
@@ -172,7 +174,7 @@ private func pottering(to hour: Double, bpm: Double = 66) -> [BodyDays.Beat] {
                 body,
                 day(
                     beats(to: hour, bpm: bpm, busy: busy), sleep: sleep.filter { $0.end <= at(hour) },
-                    workouts: workouts.filter { $0.end <= at(hour) },
+                    workouts: (workouts + walks).filter { $0.end <= at(hour) },
                     hrv: stride(from: 8.0, to: hour, by: 1).map { ($0, ms) },
                     active: hour == 7 ? 0 : hour == 13 ? kcal.0 : kcal.1, to: hour), at: hour)
         }
@@ -387,16 +389,22 @@ private func pottering(to hour: Double, bpm: Double = 66) -> [BodyDays.Beat] {
         return LiveReady.recent(rest, against: usual, now: ms(hour), settings.live)
     }
 
-    @Test func variabilityByDayHasASmallWeightAndIsNeverSetAgainstTheNights() {
+    @Test func variabilityByDayWeighsNothing() {
+        #expect(settings.live.vitals.dayHRV.low == 0 && settings.live.vitals.dayHRV.high == 0)
+        for ms in [5.0, 40, 90] {
+            #expect(vitals(nil, day([], hrv: [(18, ms), (19, ms), (20, ms)])).readings["dayHRV"] == nil)
+        }
+        #expect(value(morning(), day([], hrv: [(18, 5), (19, 5), (20, 5)])) == value(morning(), day([])))
+        // A weight in scores.json brings it back, set against its own hour and never against the night's usual.
+        var rules = settings
+        (rules.live.vitals.dayHRV.low, rules.live.vitals.dayHRV.high) = (0.3, 0.3)
         func number(_ ms: Double) -> Double? {
-            vitals(nil, day([], hrv: [(18, ms), (19, ms), (20, ms)])).readings["dayHRV"]
+            LiveReady(
+                morning(), day([], hrv: [(18, ms), (19, ms), (20, ms)]), now: at(21), settings: rules,
+                calendar: calendar)?.vitals.readings["dayHRV"]
         }
         // The night's usual is 60: against that, 40 would be very low.
         #expect(near(number(40), 0) && near(number(90), 0.3) && near(number(5), -0.3))
-        // With no usual by day it counts for nothing, whatever the night's is.
-        var body = morning { $0.hrvByHour = nil }
-        body.rmssd = .init(mean: 60, low: 55, high: 65)
-        #expect(live(body, day([], hrv: [(18, 5), (19, 5), (20, 5)]))?.vitals.readings["dayHRV"] == nil)
     }
 
     @Test func variabilityByDayIsSetAgainstItsOwnHour() {
@@ -440,20 +448,26 @@ private func pottering(to hour: Double, bpm: Double = 66) -> [BodyDays.Beat] {
         #expect(atRest([(18.2, 8), (19.5, 9), (20.5, 40)], workouts: [trained(18, 19, "Running")]) == nil)
     }
 
-    @Test func aHeartRateFarFromUsualCounts() {
+    /// Usually 66 with a spread of 4 in every hour: 74 is 2 spreads over, and 78 is 3.
+    @Test func aHeartRateFarOverUsualCountsAndOneUnderItNeverRaises() {
         func points(_ bpm: Double) -> Double? { vitals(nil, day(beats(to: 21, bpm: bpm))).readings["dayHeart"] }
-        #expect(near(points(68), 0) && near(points(73), -0.3) && near(points(59), 0.1) && near(points(100), -0.6))
-        // Under an hour of readings says nothing yet.
-        #expect(live(morning(), day(beats(to: 7.8, bpm: 90), to: 8), at: 8)?.vitals.readings["dayHeart"] == nil)
+        #expect(near(points(68), 0) && near(points(74), 0) && near(points(76), -0.3) && near(points(78), -0.6))
+        #expect(near(points(100), -0.6) && near(points(50), 0))
+        // It takes 2 full hours.
+        func at(_ hour: Double) -> Double? {
+            live(morning(), day(beats(to: hour, bpm: 90), to: hour), at: hour)?.vitals.readings["dayHeart"]
+        }
+        #expect(at(8.9) == nil && near(at(9), -0.6))
     }
 
-    @Test func aWorkoutAndTheHourAfterItAreNotRest() {
-        func points(_ day: LiveDay) -> Double? { live(morning(), day, at: 14)?.vitals.readings["dayHeart"] }
-        // Calm to 10, a workout to 13, still high to 14, and seen at 14.
-        let heart = beats(to: 14, busy: [(10, 13, 140), (13, 14, 95)])
-        #expect(near(points(day(heart, workouts: [trained(10, 13, "Running")], to: 14)), 0))
-        #expect(near(points(day(heart, to: 14)), 0))
-        #expect(near(points(day(beats(to: 14, busy: [(7.5, 14, 95)]), to: 14)), -0.6))
+    @Test func aWorkoutAndTheTwoHoursAfterItAreNotRest() {
+        func points(_ day: LiveDay, at hour: Double = 15) -> Double? {
+            live(morning(), day, at: hour)?.vitals.readings["dayHeart"]
+        }
+        // Calm to 10, a workout to 12, still high to 14, and seen at 15.
+        let heart = beats(to: 15, busy: [(10, 12, 140), (12, 14, 95)])
+        #expect(near(points(day(heart, workouts: [trained(10, 12, "Running")], to: 15)), 0))
+        #expect(near(points(day(heart, to: 15)), -0.6))
     }
 }
 
@@ -504,7 +518,7 @@ private func pottering(to hour: Double, bpm: Double = 66) -> [BodyDays.Beat] {
         // Each goes by itself.
         #expect(value(morning(), day(nil, sleep: nil, workouts: nil, active: 900)) == 40)
         #expect(value(morning(), day(beats(to: 21, bpm: 80), sleep: nil, workouts: nil)) == 40)
-        #expect(value(morning(), day(nil, sleep: nil, workouts: nil, hrv: [(18, 5), (19, 5), (20, 5)])) == 60)
+        #expect(value(morning(), day(nil, sleep: nil, workouts: nil, hrv: [(18, 5), (19, 5), (20, 5)])) == 70)
         // Of the night, too.
         for missing in [\PackBody.Live.Night.hrv, \.resting, \.breathing, \.wrist, \.oxygen] {
             var part = night(hrv: -2, resting: 2, breathing: 3, wrist: 3, oxygen: -3)
@@ -544,7 +558,8 @@ private func pottering(to hour: Double, bpm: Double = 66) -> [BodyDays.Beat] {
         let old = try JSONDecoder().decode(PackBody.self, from: Data(json.utf8))
         let read = day(beats(to: 21, bpm: 72), hrv: [(18, 5), (19, 5), (20, 5)], active: 3000)
         let now = try #require(live(old, read))
-        #expect(Set(now.vitals.readings.keys) == ["dayHeart"] && near(now.vitals.number, -0.24))
+        // Its heart usual is of the whole day, which this watch no longer counts.
+        #expect(!now.vitals.known && now.late == 0)
         #expect(near(now.sleep.number, -0.5))
         // Calories have no usual, so Load alone counts.
         #expect(now.activity == live(old, day(beats(to: 21, bpm: 72)))?.activity)
@@ -712,7 +727,8 @@ private func pottering(to hour: Double, bpm: Double = 66) -> [BodyDays.Beat] {
 
 @Suite struct LiveFaceTests {
     @Test func theFaceShowsTheLiveNumberAndItsBand() {
-        let now = live(morning(), day(beats(to: 21, busy: [(16, 18.25, 140)]), active: 1100))!
+        let run = [trained(16, 18.25, "Running")]
+        let now = live(morning(), day(beats(to: 21, busy: [(16, 18.25, 140)]), workouts: run, active: 1100))!
         #expect(now.score == 4 && now.band == "Low")
         let (number, face) = (Int(now.shown), BodyFace(morning(), live: now, at: at(21), timeZone: utc))
         #expect(face.ready.text == "\(number)" && face.ready.part == now.shown / 100 && face.band == .easeOff)
@@ -790,7 +806,8 @@ private func pottering(to hour: Double, bpm: Double = 66) -> [BodyDays.Beat] {
         let now = live(body, nil, at: 7)
         #expect(now?.score == 10 && now?.band == "Charged")
         // A usual day takes 0.16 off and it still shows as 10. A hard one takes it out of reach.
-        #expect(live(body, day(pottering(to: 21), active: 500))?.score == 10)
+        let walked = day(pottering(to: 21), workouts: [trained(9, 9.5, "Walking")], active: 500)
+        #expect(live(body, walked)?.score == 10)
         #expect(live(body, day(beats(to: 21, busy: [(9, 12, 170)]), active: 3000))!.score < 10)
     }
 

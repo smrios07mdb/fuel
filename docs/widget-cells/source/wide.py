@@ -19,7 +19,7 @@ AIM = (11.5, 14.5)
 DAYS = {'good': dict(sv=84, slept=(7, 42), r=72, band='go', ld=12.6, aim=AIM),        # a good day: Load inside its aim
         'morning': dict(sv=84, slept=(7, 42), r=72, band='go', ld=1.8, aim=AIM),      # a morning with little Load
         'hard': dict(sv=48, slept=(5, 6), r=41, band='ease', ld=17.3, aim=AIM),       # a hard day: a medium night, Load over its aim
-        'none': dict(sv=None, slept=None, r=None, band=None, ld=None, aim=AIM),       # no data yet
+        'none': dict(sv=None, slept=None, r=None, band=None, ld=None, aim=None),      # no data yet
         'widest': dict(sv=100, slept=(10, 48), r=100, band='go', ld=20.0, aim=(16.5, 19.5)),
         'rest': dict(sv=20, slept=(2, 10), r=12, band='rest', ld=2.4, aim=(0, 5.5)),  # a bad night, Tor on Rest, a low aim that starts at 0
         'noaim': dict(sv=70, slept=(6, 31), r=66, band='go', ld=6.3, aim=None),       # under 7 days of Load: no aim yet

@@ -30,6 +30,8 @@ public struct ReadyRecord: Codable, Equatable, Sendable {
     public var value, morning: Double
     public var band: String?
     public var activity, vitals, sleep: Part
+    /// What hours up past his usual took off `value`. Nil when nothing did, and from an older watch app.
+    public var late: Double?
     /// The app builds. The phone adds its own when the record comes in.
     public var watch: String
     public var phone: String?
@@ -40,6 +42,7 @@ public struct ReadyRecord: Codable, Equatable, Sendable {
         (self.at, day) = (at.milliseconds, live.day)
         (value, morning, band) = (live.value, live.morning, live.band)
         (activity, vitals, sleep) = (Part(live.activity), Part(live.vitals), Part(live.sleep))
+        late = live.late > 0 ? (live.late * 10).rounded() : nil
         self.watch = watch
     }
 
