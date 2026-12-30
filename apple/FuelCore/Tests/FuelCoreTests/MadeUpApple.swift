@@ -31,8 +31,9 @@ struct MadeUpApple {
         /// How far Apple is from its own rule, in its points: what we can't rebuild.
         var noise = 0.4
 
-        func score(_ parts: Parts) -> Double {
-            AppleFit.score(parts, [base, raise, penalties[0], penalties[1], penalties[2], 0, 0, 0, share])
+        /// `late` is what the watch took off then, which no fit moves.
+        func score(_ parts: Parts, late: Double) -> Double {
+            AppleFit.score(parts, late: late, [base, raise, penalties[0], penalties[1], penalties[2], 0, 0, 0, share])
         }
     }
 
@@ -166,7 +167,7 @@ struct MadeUpApple {
             let parts = Parts(
                 moment.activity.at(place(truth.steps[0])), moment.vitals.at(place(truth.steps[1])),
                 moment.sleep(truth.sleep).at(place(truth.steps[2])))
-            let score = min(max(truth.score(parts) + truth.noise * dice.bell(), 0), 10)
+            let score = min(max(truth.score(parts, late: moment.late) + truth.noise * dice.bell(), 0), 10)
             func mark(_ part: Double) -> AppleMarks.Mark { part <= -settings.live.loweringFrom ? .lowering : .raising }
             let night = seen.insert(look.day).inserted ? moment.sleepScore(truth.sleep) : nil
             return Entry.apple(

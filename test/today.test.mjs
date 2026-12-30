@@ -1568,6 +1568,10 @@ test('the ATP script says in plain words which part leads, what each reading gav
     'Sleep: nothing known, so it changed nothing.', 'Changes, newest first (2 of 2):', 'mTOR 1.0 (71) on the watch, 1.0 (72) on the iPhone.']) {
     assert.ok(said.split('\n').includes(line), `${line}\n---\n${said}`);
   }
+  assert.doesNotMatch(said, /past the usual|, late -/);
+  const up = atp.words(atpFile(atpRecord(12, { late: 9 })), ATP_NOW);
+  assert.match(up, /^Staying up past the usual took 9 of the 100 off, after the three parts\.$/m);
+  assert.match(up, /ATP 40  Activity -0\.36, Vitals -0\.60, Sleep 0, late -9$/m);
   const many = atpFile(...Array.from({ length: 14 }, (_, i) => atpRecord(i * 30)));
   assert.match(atp.words(many, ATP_NOW), /\(10 of 14\):[\s\S]*Add --all for the rest\./);
   assert.match(atp.words(many, ATP_NOW, true), /\(14 of 14\):/);

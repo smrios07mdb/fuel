@@ -37,6 +37,8 @@ struct AppleMoment {
     let score: AppleScore
     /// Activity and Vitals at each of `steps`.
     let activity, vitals: [Double]
+    /// What hours up past his usual took off then. The fit does not move it: Apple says nothing of it.
+    let late: Double
     let hasSleep: Bool
     /// How many of the days its usuals look back over are not in the file. The file goes back from the scores saved in
     /// mTOR, so one from the plain list can have few days before it, where the watch had them all.
@@ -134,6 +136,7 @@ struct AppleMoment {
             LiveReady(body, read, own: own, now: now, settings: settings.scaled(step), calendar: clock)
         }
         (activity, vitals) = (all.map { $0?.activity.number ?? 0 }, all.map { $0?.vitals.number ?? 0 })
+        late = all.compactMap { $0 }.first?.late ?? 0
 
         var empty = BodyDays.Day(k: score.day)
         empty.naps = day.naps
@@ -223,7 +226,10 @@ extension ScoreSettings {
     func scaled(_ steps: SIMD3<Double>) -> ScoreSettings {
         var all = self
         all.live.activity.worstAtUsuals *= steps[0]
-        for vital in Self.vitals { all.live.vitals[keyPath: vital.path].full *= steps[1] }
+        for vital in Self.vitals where vital.path != \.dayHeart { all.live.vitals[keyPath: vital.path].full *= steps[1] }
+        // Its free spreads are the typical ones, as with the new inputs, so only the way from there to full is scaled.
+        let heart = live.vitals.dayHeart
+        all.live.vitals.dayHeart.full = heart.spare + (heart.full - heart.spare) * steps[1]
         all.live.inputs.vitals.offWidth *= steps[1]
         all.live.sleep.worstUnder *= steps[2]
         return all

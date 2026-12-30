@@ -277,7 +277,10 @@ enum AppleTuning {
         if found.usesNewInputs {
             add("live.inputs.vitals.offWidth", .vitalsStep) { settings.live.inputs.vitals.offWidth * AppleMoment.steps.at($0) }
         }
-        add("live.vitals, each full, times", .vitalsStep) { AppleMoment.steps.at($0) }
+        add("live.vitals, other full, times", .vitalsStep) { AppleMoment.steps.at($0) }
+        // Only the way from its free spreads to full is fitted, so it is given as the number to put there.
+        let heart = settings.live.vitals.dayHeart
+        add("live.vitals.dayHeart.full", .vitalsStep) { heart.spare + (heart.full - heart.spare) * AppleMoment.steps.at($0) }
         lines.append("On made-up scores the true number was in the most likely range about 3 times in 4.")
         if !found.sharesFitted { lines.append("live.share stays at \(number2(today[.share])).") }
         if rule.sleep != today.sleep {

@@ -61,6 +61,7 @@ export function words(file, now, all = false) {
   const lowest = known.filter(key => one[key].number < 0).sort((a, b) => one[a].number - one[b].number)[0];
   lines.push('', lowest ? `${PARTS[lowest][0]} is the lowest part, and the lowest part leads.` : 'No part is under usual.');
   lines.push('Each number runs from -1 (worst) to +1. 0 is usual.');
+  if (one.late) lines.push(`Staying up past the usual took ${one.late} of the 100 off, after the three parts.`);
   for (const [key, [name, readings]] of Object.entries(PARTS)) {
     const part = one[key];
     if (!part || !Object.keys(part.readings).length) { lines.push('', `${name}: nothing known, so it changed nothing.`); continue; }
@@ -72,7 +73,7 @@ export function words(file, now, all = false) {
   }
   const listed = all ? records : records.slice(0, SHOWN);
   lines.push('', `Changes, newest first (${listed.length} of ${records.length}):`);
-  for (const r of listed) lines.push(`  ${clock(r.at)}  ATP ${r.value}  Activity ${signed(r.activity.number)}, Vitals ${signed(r.vitals.number)}, Sleep ${signed(r.sleep.number)}`);
+  for (const r of listed) lines.push(`  ${clock(r.at)}  ATP ${r.value}  Activity ${signed(r.activity.number)}, Vitals ${signed(r.vitals.number)}, Sleep ${signed(r.sleep.number)}${r.late ? `, late -${r.late}` : ''}`);
   if (listed.length < records.length) lines.push('  Add --all for the rest.');
   lines.push('', `mTOR ${one.watch} on the watch, ${one.phone ?? 'unknown'} on the iPhone.`);
   lines.push('Made from real health readings: keep this out of logs, pull requests and the repository.');
