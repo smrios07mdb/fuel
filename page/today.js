@@ -86,11 +86,9 @@ const BODY_ICONS={
 const bicon=(k,bg='pinkt',small)=>`<span class="bi ${bg}${small?' sm':''}" aria-hidden="true"><svg viewBox="0 0 32 32">${FOOD_ICONS[k]||BODY_ICONS[k]}</svg></span>`;
 /* ---------- workout drawings ---------- */
 /* Tor doing each kind of workout, with a prop from biology: set B of docs/design/dec30-workout-icons, picked by Sergio on
-   Dec 30, 2026. Each is drawn in a box of 32 and has its own shape. Tor has the Candy finish of docs/three-cells.md, in the
-   lime row of its table: the light top, the first and second colour and the shade */
-const TOR_CANDY=['tor-light','tor-lime','tor-foot','tor-shade'].map(name=>`var(--${name})`);
+   Dec 30, 2026. Each is drawn in a box of 32 and has its own shape. Tor is the app's lime, flat, as docs/three-cells.md has him */
 const WORKOUT_ICONS=(()=>{
-  const n=v=>+v.toFixed(2),ink='var(--ink)',white='var(--white)',violet='var(--violet)',sun='var(--sun)',pink='var(--pink)',aqua='var(--aqua)',lime=TOR_CANDY[1];
+  const n=v=>+v.toFixed(2),ink='var(--ink)',white='var(--white)',violet='var(--violet)',sun='var(--sun)',pink='var(--pink)',aqua='var(--aqua)',lime='var(--lime)';
   const line=(d,w=2,c=ink,more='')=>`<path d="${d}" style="fill:none;stroke:${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"${more}/>`;
   const shape=(tag,fill,w=2)=>`<${tag} style="fill:${fill};stroke:${ink}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
   const dot=(x,y,r,fill,w=1.6)=>shape(`circle cx="${x}" cy="${y}" r="${r}"`,fill,w);
@@ -105,17 +103,14 @@ const WORKOUT_ICONS=(()=>{
   const mito=(x,y,rx,ry)=>oval(x,y,rx,ry,pink,0,1.8)+line(`M${n(x-rx*.55)} ${y}l${n(rx*.27)}-1.3 ${n(rx*.27)} 2.6 ${n(rx*.27)}-2.6 ${n(rx*.27)} 1.3`,1.1);
   const cell=(x,y,r,fill)=>dot(x,y,r,fill,1.8)+`<circle cx="${n(x+r*.25)}" cy="${n(y-r*.2)}" r="${n(r*.42)}" style="fill:${violet}"/>`;
   const virus=(x,y,r)=>Array.from({length:8},(_,i)=>{const a=i*Math.PI/4;return line(`M${n(x+r*Math.cos(a))} ${n(y+r*Math.sin(a))}L${n(x+(r+1.7)*Math.cos(a))} ${n(y+(r+1.7)*Math.sin(a))}`,1.5)}).join('')+dot(x,y,r,violet);
-  /* Tor: r is half his width, turn in degrees, eyes open, happy or shut, look moves them sideways. id names his gradient and
-     his cut, so two drawings on one screen do not share them */
-  const tor=(x,y,r,{turn=0,eyes='open',look=0,flex=false}={})=>id=>{
-    const[top,first,second,shade]=TOR_CANDY,e=r*.34,ey=-r*.2,er=Math.max(1,r*.16);
-    const candy=`<defs><linearGradient id="${id}g" gradientUnits="userSpaceOnUse" x1="20" y1="0" x2="36" y2="56"><stop offset="0" style="stop-color:${top}"/><stop offset=".3" style="stop-color:${first}"/><stop offset="1" style="stop-color:${second}"/></linearGradient><clipPath id="${id}c"><path d="${TOR_BODY}"/></clipPath></defs>`
-      +`<g clip-path="url(#${id}c)"><rect x="-10" y="-10" width="76" height="80" fill="url(#${id}g)"/><ellipse cx="31" cy="60" rx="32" ry="12" style="fill:${shade}" opacity=".45"/><ellipse cx="21" cy="8.6" rx="13.5" ry="5.2" transform="rotate(-17 21 8.6)" style="fill:${white}" opacity=".6"/><path d="${TOR_BODY}" style="fill:none;stroke:${white}" stroke-width="2.4" opacity=".3"/></g>`;
+  /* Tor: r is half his width, turn in degrees, eyes open, happy or shut, look moves them sideways */
+  const tor=(x,y,r,{turn=0,eyes='open',look=0,flex=false}={})=>{
+    const e=r*.34,ey=-r*.2,er=Math.max(1,r*.16);
     const arms=flex?`<path d="M5.5 36c-8 0-11-8-7.5-15M50.5 36c8 0 11-8 7.5-15" style="fill:none;stroke:${ink}" stroke-width="2" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`
       +[-2.5,58.5].map(cx=>`<circle cx="${cx}" cy="19" r="5.5" style="fill:${lime};stroke:${ink}" stroke-width="1.6" vector-effect="non-scaling-stroke"/>`).join(''):'';
     const eye=cx=>eyes==='open'?`<circle cx="${n(cx)}" cy="${n(ey)}" r="${n(er)}" style="fill:${ink}"/>`
       :line(eyes==='happy'?`M${n(cx-er*1.2)} ${n(ey+.5)}q${n(er*1.2)}-${n(er*1.7)} ${n(er*2.4)} 0`:`M${n(cx-er*1.2)} ${n(ey-.3)}q${n(er*1.2)} ${n(er*1.6)} ${n(er*2.4)} 0`,1.3);
-    return `<g transform="translate(${x} ${y}) rotate(${turn}) scale(${n(r/26.2)}) translate(-28 -28)">${arms}${candy}<path d="${TOR_BODY}" style="fill:none;stroke:${ink}" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></g>`
+    return `<g transform="translate(${x} ${y}) rotate(${turn}) scale(${n(r/26.2)}) translate(-28 -28)">${arms}<path d="${TOR_BODY}" style="fill:${lime};stroke:${ink}" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></g>`
       +`<g transform="translate(${x} ${y}) rotate(${turn}) translate(${look} 0)">${eye(-e)}${eye(e)}${line(`M${n(-r*.27)} ${n(r*.22)}q${n(r*.27)} ${n(r*.3)} ${n(r*.54)} 0`,1.3)}</g>`;
   };
   const glove=(x,y,turn)=>`<g transform="rotate(${turn} ${x} ${y})">${box(x-1.7,y+2.6,3.4,2.6,.8,violet,1.4)}${dot(x-2.6,y+.4,1.6,pink)}${dot(x,y,3.4,pink,1.8)}</g>`;
@@ -155,11 +150,10 @@ const KIND_ICONS={'Jump rope':'rope',Weights:'weights','Functional strength':'we
   Elliptical:'elliptical',Stairs:'stairs','Step training':'stairs',HIIT:'hiit','Cross training':'hiit','Mixed cardio':'hiit',Cardio:'hiit',Core:'core',
   Yoga:'yoga',Pilates:'yoga',Flexibility:'yoga',Cooldown:'yoga','Mind and body':'yoga','Tai chi':'yoga',Barre:'yoga',Boxing:'boxing','Martial arts':'boxing',
   Tennis:'tennis',Pickleball:'tennis',Badminton:'tennis',Squash:'tennis',Racquetball:'tennis','Table tennis':'tennis',Soccer:'soccer',Hike:'hike',Climbing:'hike'};
-let workoutDrawn=0;
 /* a workout's drawing in its square. ground: another ground than the drawing's own, such as white for one not done yet */
 function workoutBadge(icon,ground){
   const[own,under,tor,over]=WORKOUT_ICONS[icon]||WORKOUT_ICONS.general;
-  return `<span class="bi wk-${ground||own}" data-workout="${WORKOUT_ICONS[icon]?icon:'general'}" aria-hidden="true"><svg viewBox="0 0 32 32">${under}${tor('wk'+(workoutDrawn++))}${over}</svg></span>`;
+  return `<span class="bi wk-${ground||own}" data-workout="${WORKOUT_ICONS[icon]?icon:'general'}" aria-hidden="true"><svg viewBox="0 0 32 32">${under}${tor}${over}</svg></span>`;
 }
 const BAND={'Go':'lime','Ease off':'sun','Rest':'coral'};
 const one=n=>(+n).toFixed(1);

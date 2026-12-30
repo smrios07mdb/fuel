@@ -1,6 +1,6 @@
 // Round two: Tor doing each workout, in a 32 by 32 box. A: plain props. B: props from biology.
-// Tor's outline and the Candy finish are those of docs/three-cells.md, in lime.
-const INK = '#14102B', WHITE = '#FFFFFF', VIOLET = '#5B2EFF', SUN = '#FFC736', PINK = '#FF9BDD', AQUA = '#3DDBCB', LIME = '#D2FA3C';
+// Tor's outline is that of docs/three-cells.md, in the app's lime, flat.
+const INK = '#14102B', WHITE = '#FFFFFF', VIOLET = '#5B2EFF', SUN = '#FFC736', PINK = '#FF9BDD', AQUA = '#3DDBCB', LIME = '#C6F432';
 export const GROUNDS = { sun: '#FFC736', lilac: '#B5A1FF', aqua: '#3DDBCB', pink: '#FF9BDD' };
 
 const BODY = 'M' + Array.from({ length: 72 }, (_, i) => {
@@ -26,15 +26,12 @@ const mito = (x, y, rx, ry, turn = 0) => `<g transform="rotate(${turn} ${x} ${y}
 const cell = (x, y, r, fill = PINK) => dot(x, y, r, fill, 1.8) + `<circle cx="${n(x + r * .25)}" cy="${n(y - r * .2)}" r="${n(r * .42)}" fill="${VIOLET}"/>`;
 const virus = (x, y, r) => Array.from({ length: 8 }, (_, i) => { const a = i * Math.PI / 4; return line(`M${n(x + r * Math.cos(a))} ${n(y + r * Math.sin(a))}L${n(x + (r + 1.7) * Math.cos(a))} ${n(y + (r + 1.7) * Math.sin(a))}`, 1.5); }).join('') + dot(x, y, r, VIOLET, 1.6);
 
-let made = 0;
-/* Tor: the body in Candy, two eyes and a smile. r: half his width. turn: degrees. eyes: open, happy or shut. look: eyes moved sideways */
+/* Tor: the body in flat lime, two eyes and a smile. r: half his width. turn: degrees. eyes: open, happy or shut. look: eyes moved sideways */
 function tor(x, y, r = 7, { turn = 0, eyes = 'open', look = 0, flex = false, mouth = true } = {}) {
-  const k = r / 26.2, id = 't' + (made++);
-  const candy = `<defs><linearGradient id="${id}g" gradientUnits="userSpaceOnUse" x1="20" y1="0" x2="36" y2="56"><stop offset="0" stop-color="#E3FF79"/><stop offset=".3" stop-color="#D2FA3C"/><stop offset="1" stop-color="#B2EC1C"/></linearGradient><clipPath id="${id}c"><path d="${BODY}"/></clipPath></defs>`
-    + `<g clip-path="url(#${id}c)"><rect x="-10" y="-10" width="76" height="80" fill="url(#${id}g)"/><ellipse cx="31" cy="60" rx="32" ry="12" fill="#76C506" opacity=".45"/><ellipse cx="21" cy="8.6" rx="13.500" ry="5.200" transform="rotate(-17 21 8.6)" fill="#fff" opacity=".6"/><path d="${BODY}" fill="none" stroke="#fff" stroke-width="2.400" opacity=".3"/></g>`;
+  const k = r / 26.2;
   const arms = flex ? `<path d="M5.500 36c-8 0-11-8-7.500-15M50.500 36c8 0 11-8 7.500-15" fill="none" stroke="${INK}" stroke-width="2" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`
     + [-2.5, 58.5].map(cx => `<circle cx="${cx}" cy="19" r="5.500" fill="${LIME}" stroke="${INK}" stroke-width="1.600" vector-effect="non-scaling-stroke"/>`).join('') : '';
-  const body = `<g transform="translate(${x} ${y}) rotate(${turn}) scale(${n(k)}) translate(-28 -28)">${arms}${candy}<path d="${BODY}" fill="none" stroke="${INK}" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></g>`;
+  const body = `<g transform="translate(${x} ${y}) rotate(${turn}) scale(${n(k)}) translate(-28 -28)">${arms}<path d="${BODY}" fill="${LIME}" stroke="${INK}" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></g>`;
   const e = r * .34, ey = -r * .2, er = Math.max(1, r * .16);
   const eye = cx => eyes === 'open' ? `<circle cx="${n(cx)}" cy="${n(ey)}" r="${n(er)}" fill="${INK}"/>`
     : line(eyes === 'happy' ? `M${n(cx - er * 1.2)} ${n(ey + .5)}q${n(er * 1.2)}-${n(er * 1.7)} ${n(er * 2.4)} 0` : `M${n(cx - er * 1.2)} ${n(ey - .3)}q${n(er * 1.2)} ${n(er * 1.6)} ${n(er * 2.4)} 0`, 1.3);

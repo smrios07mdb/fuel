@@ -6,7 +6,7 @@ Sergio asked on Dec 30, 2026, on the workout rows of My day: "Can we create icon
 
 ## What is built
 
-**Sergio picked B on Dec 30, 2026**, after seeing both sets: Tor with the biology props, on all 17. He was told that some small props blur on the watch, and said they may be bolder and simpler there, as the same drawing.
+**Sergio picked B on Dec 30, 2026**, after seeing both sets: Tor with the biology props, on all 17. He was told that some small props blur on the watch, and said they may be bolder and simpler there, as the same drawing. Tor is his original flat lime, with no Candy finish.
 
 ![The 17 as the page draws them](06-built-on-the-page.png)
 
@@ -28,7 +28,7 @@ On the watch the drawing fills a 24 point square, the height of the name's line,
 
 Sergio, Dec 30, 2026, on round one: "can they be more biology related to fit the theme? Can it be tor doing them maybe?" So Tor does each of the 17, in two versions. He picks from the pictures before anything is built.
 
-Tor is as settled in `docs/three-cells.md`: lime, in the Candy finish, with ink arms and round fists. Here he also has legs and feet, drawn the same way. His face is two eyes and a smile.
+Tor is as settled in `docs/three-cells.md`: the app's lime, flat, with ink arms and round fists. The first sheets drew him in the Candy finish. Sergio dropped Candy on Dec 30, 2026, so the pictures here were drawn again without it. Here he also has legs and feet, drawn the same way. His face is two eyes and a smile.
 
 ### A: Tor doing each workout
 

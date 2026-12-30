@@ -10,11 +10,6 @@ struct WorkoutIcon: View {
     var side: CGFloat = 24
 
     private static let lilac = Color(hex: 0xB5A1FF)
-    /// The lime row of the Candy finish in docs/three-cells.md: the light top, the body, the foot and the shade.
-    private static let light = Color(hex: 0xE3FF79)
-    private static let body = Color(hex: 0xD2FA3C)
-    private static let foot = Color(hex: 0xB2EC1C)
-    private static let shade = Color(hex: 0x76C506)
     /// Where Tor stands in the box of 32, and half his width.
     private static let centre = CGPoint(x: 16, y: 19.5)
     private static let half: CGFloat = 7.3
@@ -62,38 +57,20 @@ struct WorkoutIcon: View {
         for arm in [[point(10.5, 17), point(10, 7.5)], [point(21.5, 17), point(22, 7.5)]] {
             context.stroke(line(arm), with: ink, style: thick)
             let fist = oval(arm[1].x, arm[1].y, 2.2, 2.2)
-            context.fill(fist, with: .color(body))
+            context.fill(fist, with: .color(.lime))
             context.stroke(fist, with: ink, style: StrokeStyle(lineWidth: 1.5))
         }
         for leg in [[point(13, 26), point(12.5, 28.3)], [point(19, 26), point(19.5, 28.3)]] {
             context.stroke(line(leg), with: ink, style: thick)
             let foot = oval(leg[1].x, leg[1].y + 0.6, 2.6, 1.8)
-            context.fill(foot, with: .color(body))
+            context.fill(foot, with: .color(.lime))
             context.stroke(foot, with: ink, style: StrokeStyle(lineWidth: 1.5))
         }
-        // Tor's body in Candy: lit from the top, shaded at the foot, with a gloss. `place` takes a point of his box of 56.
+        // Tor's body: the app's lime, flat (docs/three-cells.md). His outline is in a box of 56.
         let scale = half / 26.2
-        func place(_ x: Double, _ y: Double) -> CGPoint {
-            point(centre.x + (CGFloat(x) - 28) * scale, centre.y + (CGFloat(y) - 28) * scale)
-        }
-        var blob = line(Tor.outline().map { place($0.x, $0.y) })
+        var blob = line(Tor.outline().map { point(centre.x + (CGFloat($0.x) - 28) * scale, centre.y + (CGFloat($0.y) - 28) * scale) })
         blob.closeSubpath()
-        var inside = context
-        inside.clip(to: blob)
-        inside.fill(
-            blob,
-            with: .linearGradient(
-                Gradient(stops: [
-                    .init(color: light, location: 0), .init(color: body, location: 0.3), .init(color: foot, location: 1),
-                ]),
-                startPoint: place(20, 0), endPoint: place(36, 56)))
-        let low = place(31, 60)
-        inside.fill(oval(low.x, low.y, 32 * scale, 12 * scale), with: .color(shade.opacity(0.45)))
-        let high = place(21, 8.6)
-        var gloss = inside
-        gloss.translateBy(x: high.x, y: high.y)
-        gloss.rotate(by: .degrees(-17))
-        gloss.fill(oval(0, 0, 13.5 * scale, 5.2 * scale), with: .color(.white.opacity(0.6)))
+        context.fill(blob, with: .color(.lime))
         context.stroke(blob, with: ink, style: StrokeStyle(lineWidth: 2, lineJoin: .round))
         // His face: two eyes and a smile.
         for x in [centre.x - 2.5, centre.x + 2.5] {

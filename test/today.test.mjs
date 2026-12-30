@@ -1863,9 +1863,9 @@ test('every kind the app can say has a drawing, and an unknown kind has the gene
   assert.match(app.run(`workoutBadge('a drawing made up here')`), /^<span class="bi wk-pink" data-workout="general" aria-hidden="true">/);
 });
 
-test('each workout drawing has its own shape, Tor in lime, a ground of its family, and no letters', () => {
+test('each workout drawing has its own shape, Tor in flat lime, a ground of its family, and no letters', () => {
   const { app } = made();
-  const icons = app.json('Object.entries(WORKOUT_ICONS).map(([key,[ground,under,tor,over]])=>[key,ground,under,tor("t"),over])');
+  const icons = app.json('Object.entries(WORKOUT_ICONS).map(([key,[ground,under,tor,over]])=>[key,ground,under,tor,over])');
   const grounds = { sun: ['rope', 'run', 'elliptical', 'stairs', 'hiit'], lilac: ['weights', 'core', 'boxing'], aqua: ['walk', 'bike', 'swim', 'row', 'hike'],
     pink: ['yoga', 'tennis', 'soccer', 'general'] };
   const css = read('page/today.css');
@@ -1878,13 +1878,11 @@ test('each workout drawing has its own shape, Tor in lime, a ground of its famil
   assert.equal(new Set(icons.map(i => i[3])).size, 17);
   for (const [key, , under, tor, over] of icons) {
     assert.ok((under + over).length > 100, `${key} has a prop`);
-    assert.match(tor, /clip-path="url\(#tc\)"[\s\S]*fill="url\(#tg\)"/, `${key} has Tor in the Candy finish`);
-    assert.match(tor, /stop-color:var\(--tor-light\)[\s\S]*stop-color:var\(--tor-lime\)[\s\S]*stop-color:var\(--tor-foot\)[\s\S]*fill:var\(--tor-shade\)/, key);
+    // Tor is the app's lime, flat: docs/three-cells.md, "The finish is plain"
+    assert.match(tor, /<path d="M[^"]+Z" style="fill:var\(--lime\);stroke:var\(--ink\)"/, `${key} has Tor in lime`);
+    assert.doesNotMatch(under + tor + over, /[Gg]radient|clip-path|opacity/, `${key} is flat`);
     assert.doesNotMatch(under + tor + over, /<text|<image|<use|\p{Extended_Pictographic}/u, `${key} has no letters, symbols or emoji`);
   }
-  // two on one screen do not share a gradient
-  const ids = html => html.match(/id="(wk\d+)g"/)[1];
-  assert.notEqual(ids(app.run(`workoutBadge('walk')`)), ids(app.run(`workoutBadge('walk')`)));
   assert.match(app.run(`workoutBadge('weights','white')`), /^<span class="bi wk-white" data-workout="weights"/);
 });
 
