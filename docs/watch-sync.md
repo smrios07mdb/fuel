@@ -48,6 +48,7 @@ The pack and the entry carry `format` and `version`, like backups do, inside the
 - `added`: the ids of the entries now in the data. This is the confirmation (below). The app adds the ids of Apple's scores to the page's.
 - `dropBefore` and `sendAgainFrom`: see "After a restore".
 - No `loadLook`: an older iPhone app sends one, and the watch ignores it ("The Load look" below).
+- `colours`: Load's colour and the card, as chosen in Settings ("The two colours in the pack" below).
 - `body`: Sleep, Ready and Load, which the app adds (below). The page does not write it.
 
 
@@ -113,6 +114,18 @@ Load has one drawing, the heart (`docs/today-health.md`, "Load is a heart"), so 
 - **The kind `look` is known**, on the phone and on the watch, at version 2, also after the choice is gone. The page's `ENTRY_KINDS` and `Entry.swift` have it, from the watch build of the three looks. The heart's builds keep it. An older watch app can still send one, and one can still wait on the watch or in the phone's inbox after the update. The page changes nothing, records the id in `synced` and confirms it, so that it never waits for ever. The watch must still be able to read a waiting one, or it could not read the entries kept beside it. The watch sends a waiting one as it was saved, with its `choice`. No app makes a new one.
 - `load-look.txt` and `load-look.sent` on the watch are no longer read or written.
 
+### The two colours in the pack
+Settings on the iPhone has two choices for the scores (`docs/three-cells.md`, "The two choices"): Load's colour and the card. The page owns both. The watch and the widgets only draw what they are sent.
+
+- **Where they are kept.** `settings.loadColour` and `settings.cardColour` in the data, each the word of its choice in the tables of `docs/three-cells.md`: `grape`, `jade`, `spring`, `sunny` or `turquoise`, and `night`, `soft`, `sunshine` or `violet`. A new phone has `grape` and `night`. They are in every backup and snapshot with the other settings.
+- **In the pack:** `colours: {load, card}`, the same two words, in every pack. A tap on a choice is a save, so the next pack carries it.
+- **The later pick wins.** Only the iPhone makes a pick, and each pack and each copy for the widgets holds the page's two choices whole. Only the newest pack counts, so the watch and the widgets draw the last pick. Bringing back a backup or a snapshot is a pick too: its two choices replace the phone's and go out in the next pack. In two browser windows the one that saves last keeps its pick, as for every field.
+- **A word that is not known is the first choice, never an error.** Data, a snapshot or a backup with no choice, an unknown word or something that is no word opens, and that choice is `grape` or `night`. So data and backups from before the choices open as before. The watch app and the widgets read the pack the same way: no `colours`, or a word they do not know, is the first choice. A later version may add a choice, and an older watch app then draws Grape until it updates.
+- **The watch** has no card: it keeps Black and Light, and reads `load` only.
+- **The widgets** read both from their copy (below), which takes `colours` from each pack. A copy from before the choices has none, and the widgets then stand on Night blue with Grape.
+- An older watch app passes over `colours`, and a new watch app with an older iPhone app gets none. So the pack's version stays 1.
+- The names are not those of the Load look below. `loadLook`, `load-look.txt` and `load-look.sent` stay retired.
+
 ### Body in the pack
 The scores are worked out in Swift from the readings on the phone, so the app adds `body` to the page's pack before it sends it. `PackBody.swift` makes it. A field that is not known is left out, never zero.
 
@@ -175,6 +188,7 @@ The iPhone widgets are a part of their own and cannot open the phone app's folde
 - It can be read while the phone is locked, once it has been unlocked since it was started, because the lock screen shows it. The readings themselves stay closed. It is left out of the phone's backup.
 - A file the widget cannot read counts as none, and the widget says "Open mTOR".
 - A file from an older app has `loadLook`, the pick of a Load look. It is passed over, and no new file has one.
+- `colours`: the two choices of the last pack, `{load, card}` ("The two colours in the pack" above). They stay while a pack cannot be read. A file from before them has none: Night blue and Grape.
 
 ## Entry
 ```
