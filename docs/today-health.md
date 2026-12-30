@@ -136,21 +136,23 @@ Picked on Dec 29, 2026, and not built yet. `docs/three-cells.md` has the picture
 
 ![Sleep in every range](three-cells/settled/2-sleep.png)
 
-A bean lying down, as tall as Tor, in a white nightcap. It is one solid colour, with Tor's ink eyes and his number inside, with no % sign.
+**The finish is Candy and the colours are in one table**: `docs/three-cells.md`, "Every cell colour, in one place". Take every colour and gradient stop from there. The blue and the aqua in it are working colours, not final. The picture below still shows a flat finish, with sun and coral where the cells are now orange and red.
+
+A bean lying down, as tall as Tor, in a white nightcap. It is one colour, with the Candy finish, with Tor's ink eyes and his number inside, with no % sign.
 
 | Sleep score | Colour | Sleep says it too |
 | --- | --- | --- |
-| Good, 75 and up | blue (#8FB1FF) | asleep, with two sparks |
+| Good, 75 and up | blue | asleep, with two sparks |
 | Good, 67 to 74 | blue | asleep |
-| Medium, 34 to 66 | sun | eyes half open |
-| Bad, 33 and under | coral | wide awake, with bags |
+| Medium, 34 to 66 | orange | eyes half open |
+| Bad, 33 and under | red | wide awake, with bags |
 
 - Good is 67 and up, medium 34 to 66, bad 33 and under: Whoop's steps, chosen by Sergio on Dec 29, 2026. 75 is only a step in the drawing, inside good. Tor's live ATP keeps its own ranges (`docs/body.md`). How the Sleep score is worked out does not change.
-- The sleeper is never Tor Empty, old or dim: a sleeper with shut eyes is never coral, and only Tor has the z. The cap stays in every state.
+- The sleeper is never Tor Empty, old or dim: a sleeper with shut eyes is never red, and only Tor has the z. The cap stays in every state.
 - An old score, which only the watch shows: Tor's dim body (#1B1638, line and number #8C84B8). The number stays.
 - With no score: a white body with a dashed line, and two dashes.
 - On violet and on a light ground there is an ink line round the bean and the cap. On black there is none.
-- In one colour, on the Lock Screen and on a tinted or clear Home Screen: the body is that colour at 36%, with white eyes and number. The eyes and the sparks say the range.
+- In one colour, on the Lock Screen, a tinted or clear Home Screen and a tinted watch face, there is no Candy: the body is that colour at 36%, flat, with white eyes and number. The eyes and the sparks say the range.
 - The bar under Sleep takes the cell's colour, in place of pink.
 - The Sleep icon (the cells that carry a reading's name) does not change.
 
@@ -160,14 +162,14 @@ Picked on Dec 29, 2026, and not built yet. `docs/three-cells.md` has the picture
 
 ![Load in every state](three-cells/settled/1-load.png)
 
-A cell like Tor: his height, his line, his eyes and his number. A barbell rests across its chest, between the eyes and the number.
+A cell like Tor: his height, his line, his eyes and his number, with the Candy finish and its colours from the same table as Sleep. The picture above still shows a flat finish, with coral where the cell is now red. A barbell rests across its chest, between the eyes and the number.
 
 | Load | Colour | Eyes | Barbell |
 | --- | --- | --- | --- |
-| Under the aim | pale aqua (#BDF3EC), filled with aqua from the foot | open | small plates |
-| Inside | aqua (#3DDBCB) | happy | large plates |
-| Over | coral | shut tight, with a sweat drop | one more plate a side, and the bar bends |
-| No aim | lilac (#B5A1FF) | open | collars only |
+| Under the aim | pale aqua, filled with aqua from the foot | open | small plates |
+| Inside | aqua | happy | large plates |
+| Over | red | shut tight, with a sweat drop | one more plate a side, and the bar bends |
+| No aim | lilac | open | collars only |
 
 - **Under the aim the cell fills from the foot.** The foot is 0, and the fill reaches the lower lines as Load reaches the aim's low end. From there the whole cell is aqua. The edge of the fill is level.
 - **Two ink lines on each side of the cell**, across its wall, are fixed marks. They stand in the same place at every aim, under the plates and beside the number. The fill runs up to the lower pair, and the upper pair stands for no value. They do not show where today's aim is: the bar under Load does. Sergio said yes to this on Dec 29, 2026 (`docs/three-cells.md`).
@@ -175,7 +177,7 @@ A cell like Tor: his height, his line, his eyes and his number. A barbell rests 
 - The number is the exact Load with one decimal, in ink, at 19 where Sleep and ATP have 22.
 - With no score: a white body with a dashed line, two dashes, shut eyes, collars only, no lines.
 - An old score, which only the watch shows: Tor's dim body, with no fill and no lines. The number stays.
-- In one colour: the body is that colour at 36%, and what is not filled at 16%. The lines, the bar and the plates are white. Red cannot show there, so over the aim is said by the bent bar, the added plate and the eyes.
+- In one colour there is no Candy: the body is that colour at 36%, flat, and what is not filled at 16%. The lines, the bar and the plates are white. Red cannot show there, so over the aim is said by the bent bar, the added plate and the eyes.
 - The bar under Load keeps its scale of 0 to 21. Today's aim on it is aqua, in place of lime.
 - The Load icon, the striped muscle fibre beside Load's name, does not change.
 

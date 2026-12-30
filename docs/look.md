@@ -44,17 +44,19 @@ Every screen follows them. The biology look comes from `docs/look-culture.md`, `
 | locked | #F1ECFF | cannot be used now: a disabled button, a day ahead |
 | graph dot | #E1D6F8 | the dots of the graph paper ground, nothing else |
 
-One colour, one meaning. Blue, pale aqua and lilac are for the Sleep and Load cells only (`docs/three-cells.md`, picked Dec 29, 2026, not built yet). Aqua has a second meaning there: Load inside its aim, which sits in the violet cell and never beside food. A tint means what its colour means. Never use a colour for decoration. A molecule colours protein, carbs and fat, but its places tell them apart (protein top left, carbs right, fat below), and the grams are in text beside it. There is no lime tint: go and done are always full lime.
+One colour, one meaning. Blue, pale aqua and lilac are for the Sleep and Load cells only (`docs/three-cells.md`, picked Dec 29, 2026, not built yet). Aqua, a working colour for it, has a second meaning there: Load inside its aim, which sits in the violet cell and never beside food. A tint means what its colour means. Never use a colour for decoration. A molecule colours protein, carbs and fat, but its places tell them apart (protein top left, carbs right, fat below), and the grams are in text beside it. There is no lime tint: go and done are always full lime.
 
 ## Colours picked, not built yet
 
-For the Sleep and Load cells (`docs/three-cells.md`, picked Dec 29, 2026). They have no token yet. The pull request that builds the cells moves each into the table above, with its token and its text pair. The number on each is ink.
+For the Sleep and Load cells (picked Dec 29, 2026). These are the base colours only. `docs/three-cells.md`, "Every cell colour, in one place", is the one list, with the Candy finish's gradient stops: when the two differ, that table wins. They have no token yet. The pull request that builds the cells moves each into the table above, with its token and its text pair. The number on each is ink. The cells do not use sun or coral.
 
 | Name | Hex | What it is for |
 | --- | --- | --- |
-| aqua pale | `#BDF3EC` | the Load cell under its aim: the part not filled yet |
-| blue | `#8FB1FF` | the Sleep cell on a good night, and the bar under Sleep then |
+| aqua pale | `#BDF3EC` | the Load cell under its aim: the part not filled yet. A working colour, not final |
+| blue | `#8FB1FF` | the Sleep cell on a good night, and the bar under Sleep then. A working colour, not final |
 | lilac | `#B5A1FF` | the Load cell with no aim to go by |
+| orange | `#FF8A1F` | the Sleep cell on a medium night, and the bar under Sleep then |
+| red | `#FF3B52` | the Sleep cell on a bad night, and the Load cell over its aim |
 
 ## Text pairs
 
@@ -141,7 +143,7 @@ The browser chrome is light too: `theme-color` and both manifest colours are the
 
 ### Hero block
 
-One per screen at most: what the screen is about. That is one number, except on Today, where it is the cell: an uneven violet wall with a dotted white membrane just inside it, holding Sleep as a cell asleep, Tor with the ATP score, Load as a cell with a barbell (picked Dec 29, 2026, `docs/three-cells.md`; until it is built, a mitochondrion and a heart), their names above them, a bar under Sleep and Load, and at most one button (`docs/today-health.md`, "The circles"). The numbers in the three drawings grow with them, so they are not among the six sizes. Today's aim for Load is lime, and what is over it is coral. With the three cells: Sleep is blue on a good night, sun on a medium one and coral on a bad one, and the bar under it takes that colour; Load is aqua inside its aim, coral over it, pale aqua filling with aqua under it and lilac with no aim, and its aim on the bar is aqua. Violet, ink border, corners 20, card shadow. Text sitting directly on violet is white. A meter inside it has a violet tint track, an ink border and a fill in the colour of what it counts: aqua for food eaten, lime for work done. Over target, the block stays violet and gains a coral chip that says "over", in ink text.
+One per screen at most: what the screen is about. That is one number, except on Today, where it is the cell: an uneven violet wall with a dotted white membrane just inside it, holding Sleep as a cell asleep, Tor with the ATP score, Load as a cell with a barbell (picked Dec 29, 2026, `docs/three-cells.md`; until it is built, a mitochondrion and a heart), their names above them, a bar under Sleep and Load, and at most one button (`docs/today-health.md`, "The circles"). The numbers in the three drawings grow with them, so they are not among the six sizes. Today's aim for Load is lime, and what is over it is coral. With the three cells: Sleep is blue on a good night, orange on a medium one and red on a bad one, and the bar under it takes that colour; Load is aqua inside its aim, red over it, pale aqua filling with aqua under it and lilac with no aim, and its aim on the bar is aqua. The cells have the Candy finish, the look's one gradient: a top light, a gloss and a shade at the foot (`docs/three-cells.md`). The blue and the aqua are working colours until Sergio picks. Violet, ink border, corners 20, card shadow. Text sitting directly on violet is white. A meter inside it has a violet tint track, an ink border and a fill in the colour of what it counts: aqua for food eaten, lime for work done. Over target, the block stays violet and gains a coral chip that says "over", in ink text.
 
 ### Buttons and chips
 

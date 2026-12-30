@@ -28,9 +28,10 @@ This file replaces the "iPhone widgets" section of `docs/body.md` and its pictur
 **Sleep and Load become two cells beside Tor (picked Dec 29, 2026, not built yet).** `docs/three-cells.md` has the pictures, and `docs/today-health.md`, "Sleep is a cell asleep" and "Load is a cell with a barbell", the rules. This wins over the mitochondrion and the heart below, which the widgets draw until it is built.
 
 - The large widget draws both cells, 78 wide, in place of the mitochondrion and the heart. The Lock Screen's Load circle draws the Load cell in one colour.
-- The bar under Sleep takes the cell's colour: blue on a good night, sun on a medium one, coral on a bad one. It is on the large and medium widgets. The small widget has no Sleep.
+- The bar under Sleep takes the cell's colour: blue on a good night, orange on a medium one, red on a bad one. It is on the large and medium widgets. The small widget has no Sleep.
 - Today's aim on Load's bar is aqua, in place of lime, on the large, medium and small widgets.
 - The medium and small widgets still draw no Sleep or Load cell: a name, a number and a bar.
+- The cells have the Candy finish, with every colour from one table in `docs/three-cells.md`. On a tinted or clear Home Screen and on the Lock Screen there is no Candy: the body is flat, in the one colour at 36%.
 
 [The widgets and the Lock Screen with the three cells](three-cells/settled/4-on-the-iphone.png)
 
