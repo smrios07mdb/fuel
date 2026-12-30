@@ -16,6 +16,8 @@ public struct LiveWhy: Codable, Equatable, Sendable {
     /// The watch's number from one time on, milliseconds since 1970.
     struct Look: Codable, Equatable, Sendable {
         var at, shown: Double
+        /// What the hours up took then, and the day's heart rate reading. Nil from an app before they were kept.
+        var late, dayHeart: Double?
     }
 
     /// No more looks than this are kept. The oldest go first.
@@ -23,7 +25,8 @@ public struct LiveWhy: Codable, Equatable, Sendable {
 
     /// The day of the live number it is about. Another day's says nothing.
     var day: String
-    /// The watch's number through the day: one for each look at which it had changed, oldest first.
+    /// The watch's number through the day: one for each look at which it, or what a look keeps with it, had changed,
+    /// oldest first.
     var looks: [Look]
     /// The end of the newest saved workout that was seen, milliseconds since 1970.
     var trained: Double?
@@ -99,8 +102,10 @@ public struct LiveWhy: Codable, Equatable, Sendable {
     static func next(_ kept: LiveWhy?, _ live: LiveReady, _ rules: ScoreSettings.Live, now: Date = .now) -> LiveWhy {
         let (seen, late) = (live.seen, late(live))
         let at = now.timeIntervalSince1970 * 1000
+        let dayHeart = live.vitals.readings["dayHeart"] ?? 0
+        let look = Look(at: at, shown: live.shown, late: live.late, dayHeart: dayHeart)
         var new = LiveWhy(
-            day: live.day, looks: [Look(at: at, shown: live.shown)], trained: seen.trained?.end, napped: seen.napped,
+            day: live.day, looks: [look], trained: seen.trained?.end, napped: seen.napped,
             heart: seen.heartHours != nil, late: late?.words)
         guard let kept, kept.day == live.day else {
             // The first look of the day. What a workout before it took is not known, so it has no line.
@@ -110,14 +115,19 @@ public struct LiveWhy: Codable, Equatable, Sendable {
         new.line = kept.line
         // A clock set back must leave them in order.
         let before = kept.looks.filter { $0.at < at }
-        new.looks = Array((before.last?.shown == live.shown ? before : before + new.looks).suffix(most))
+        let same = before.last.map { ($0.shown, $0.late, $0.dayHeart) == (look.shown, look.late, look.dayHeart) } == true
+        new.looks = Array((same ? before : before + [look]).suffix(most))
         // In this order: of two that came between two looks, the later one here is the one that goes on moving.
         // A workout in another app lowers the number while it is under way, at each look. So its points are counted from
         // the last look before it began, not from the last look. With no look before it they are not known.
+        // The hours up and the heart rate have lines of their own: the number now is taken with what they were then.
         if let workout = seen.trained, workout.end > kept.trained ?? 0,
-            let start = kept.looks.last(where: { $0.at <= workout.start }), start.shown - live.shown >= 1
+            let start = kept.looks.last(where: { $0.at <= workout.start })
         {
-            new.line = line(("\(workout.name) saved", "\(workout.name) saved"), start.shown - live.shown, "spent")
+            let then = live.shown(late: start.late ?? live.late, dayHeart: start.dayHeart ?? dayHeart, rules)
+            if start.shown - then >= 1 {
+                new.line = line(("\(workout.name) saved", "\(workout.name) saved"), start.shown - then, "spent")
+            }
         }
         if seen.napped > kept.napped, let nap = nap(live) { new.line = nap }
         if !kept.heart, let heart = heart(live) { new.line = heart }

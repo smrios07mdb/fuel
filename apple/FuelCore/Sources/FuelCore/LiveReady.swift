@@ -178,6 +178,18 @@ public struct LiveReady: Equatable, Sendable {
         seen = facts
     }
 
+    /// What the watch would show now with the hours up taking `late`, and `dayHeart` as the day's heart rate reading.
+    func shown(late: Double, dayHeart: Double, _ rules: ScoreSettings.Live) -> Double {
+        var (awake, asleep) = (["dayHeart": dayHeart], vitals.readings)
+        awake["dayHRV"] = asleep.removeValue(forKey: "dayHRV")
+        asleep["dayHeart"] = nil
+        // `LiveInputs.vitals` puts it back.
+        asleep["typical"] = nil
+        let read = Self.together(night: asleep, day: awake, rules).number
+        let exact = Self.score(activity: activity.number, vitals: read, sleep: sleep.number, late: late, rules)
+        return Self.rounded(exact, rules).shown
+    }
+
     // MARK: The three parts
 
     /// Today only ever takes off, and more as the day goes on. The recent days go either way. `until` is when the workout
@@ -277,8 +289,16 @@ public struct LiveReady: Equatable, Sendable {
             "dayHRV": number(hrv, .above, rules.dayHRV),
             "dayHeart": number(heart, .below, rules.dayHeart),
         ].compactMapValues { $0 }
-        if all.inputs.new { return LiveInputs.vitals(night: asleep, day: awake, all) }
-        return Part(asleep.merging(awake) { first, _ in first }, all, number: LiveInputs.worstOrBest(Array(asleep.values) + awake.values))
+        return together(night: asleep, day: awake, all)
+    }
+
+    /// The Vitals part from what the night's readings and the day's gave.
+    private static func together(
+        night: [String: Double], day: [String: Double], _ all: ScoreSettings.Live
+    ) -> Part {
+        if all.inputs.new { return LiveInputs.vitals(night: night, day: day, all) }
+        let number = LiveInputs.worstOrBest(Array(night.values) + day.values)
+        return Part(night.merging(day) { first, _ in first }, all, number: number)
     }
 
     private static func sleep(
