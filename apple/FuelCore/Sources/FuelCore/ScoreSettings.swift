@@ -48,6 +48,12 @@ public struct ScoreSettings: Codable, Equatable, Sendable {
             public var withinBeats, overMinutes, overSpreads: Double
         }
 
+        /// The Sleep page says a stage is well away from his usual when its share of the night is `spreads` of his own
+        /// spread from it, and `leastPoints` percent of the night or more. It is in no score.
+        public struct Stages: Codable, Equatable, Sendable {
+            public var spreads, leastPoints: Double
+        }
+
         /// The share of the hours needed that scores 0. From there Sleep rises evenly to 100 at all of them.
         public var hoursZeroAt: Double
         /// The most that falling asleep off his usual time, and time awake, each take away, as a share of what the hours
@@ -58,6 +64,7 @@ public struct ScoreSettings: Codable, Equatable, Sendable {
         public var need: Need
         public var cost: Cost
         public var heartSettle: HeartSettle
+        public var stages: Stages
         /// These are of the reading Sleep on time, and of his usual wake time. Sleep itself has `late`.
         public var onTimeNights, onTimeLeastNights: Int
         public var onTimeZeroAtHoursOff: Double
@@ -379,6 +386,12 @@ public struct ScoreSettings: Codable, Equatable, Sendable {
         public var hardDays: Int
         public var mealBeforeHour: Int
         public var shortNightHours: Double
+        /// The bedtime row alone counts this many days before, for its nights and its usual change. A late night is
+        /// one where he fell asleep over `lateBedtimeMinutes` after his usual.
+        public var bedtimeDays: Int
+        public var lateBedtimeMinutes: Double
+        /// Late and short nights are "mostly the same nights" when this share of the nights that were either were both.
+        public var sameNightsShare: Double
         /// An hour at the end of a stretch with less than this share of its gap is not part of it.
         public var hourEndShare: Double
         public var mostRows: Int

@@ -166,12 +166,24 @@ button.ccol:active{transform:translate(3px,3px)}
 .srow>b{display:flex;gap:8px;margin-left:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
 .srow>b span{min-width:3.5em}
 .srow>b span+span{min-width:2.8em}
+/* its usual percent, quietly on a line of its own under the two. One well away from the usual is in ink */
+.srow>small{flex:0 0 100%;font-size:var(--f-text);color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+.srow>small.away{color:var(--ink);font-weight:500}
 .brow{display:flex;align-items:center;gap:10px;min-height:var(--row);padding:8px 0;border-top:2px solid var(--violet-tint)}
 .micro+.brow{border-top:0}
 .mrow{padding:12px 0}
 .bcard h2+.mrow{border-top:0;margin-top:4px}
 .mrow .chip{flex:none;display:inline-flex;align-items:center;gap:4px;min-height:26px;padding:0 8px}
 .mrow .chip svg{flex:none;width:12px;height:10px;fill:var(--ink);stroke:var(--ink);stroke-width:1.5;stroke-linejoin:round}
+/* under 360 wide a chip goes under its row's name at every text size: beside it, the words have too little room */
+/* What cost you most: the points of a row, with their unit under them, and what is in no score */
+.mrow .val.pt{line-height:1.1}
+.mrow .val.pt b{display:block}
+.rline+.mrow{border-top:0;margin-top:4px}
+.also{margin-top:4px;padding-top:12px;border-top:2px solid var(--violet-tint)}
+.rline+.also{margin-top:12px}
+.also+.mrow{padding-top:6px}
+@media (max-width:359px){.mrow:has(>.chip){flex-wrap:wrap}.mrow:has(>.chip)>.nm{flex:1 1 9em}}
 .brow .nm{flex:1;min-width:0;font-weight:700;line-height:1.2;overflow-wrap:anywhere}
 .brow .nm small{display:block;font-size:var(--f-text);font-weight:400;color:var(--muted);margin-top:2px;line-height:1.35}
 .bi{flex:none;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border:var(--line);border-radius:var(--r-field)}

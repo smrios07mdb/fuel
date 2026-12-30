@@ -90,8 +90,8 @@ What each reading says:
 
 | Reading | Good side | What it is, in one sentence | What moved it draws on | What you can do |
 | --- | --- | --- | --- | --- |
-| Heart rate variability | above | The small changes in time between heartbeats, read while you sleep | yesterday's Load, last meal time, hours asleep | fits a hard session, or go easier |
-| Resting heart rate | below | Your lowest steady heart rate while asleep | the same three | 5 bpm or more above usual is a sign to go easier |
+| Heart rate variability | above | The small changes in time between heartbeats, read while you sleep | yesterday's Load, last meal time, hours asleep, a late bedtime | fits a hard session, or go easier |
+| Resting heart rate | below | Your lowest steady heart rate while asleep | the same four | 5 bpm or more above usual is a sign to go easier |
 | Breathing rate | near | Breaths a minute while asleep | hard days before it | more than 1 above your usual: take that day easy |
 | Sleep on time | above | How close bedtime and wake time were to your usual, as the mean of the last 7 nights | the nights furthest off, and last night | tonight's bedtime |
 | Steps | above | Steps today, from watch and iPhone | steps by the hour against usual, with the hours of a walk | a short walk. It says steps are in none of the three scores |
@@ -174,8 +174,8 @@ Where the cards differ from the pictures:
 - The titles of Steps and Burn name the hours. The rows name the workouts in them, with the program day's name for a workout done in mTOR.
 - A stretch of hours shows its total, not steps an hour.
 - On Burn, another app's workout has a row with its own kcal only when it was in hours the card already names, and only while there are fewer than three rows.
-- On Sleep, the bedtime has a row when it was far enough from the usual one, late or early, to cost points. It then gives the card its title, because it is a fact and the meal is a pattern.
-- There is no card while a usual is still being learned, but for the bedtime on Sleep.
+- On Sleep, the bedtime has no row: "What cost you most" says it. With no row left, the card is left out there, so it never says "Nothing stands out." under a card that names a late bedtime.
+- There is no card while a usual is still being learned.
 
 ## ATP: this morning and right now
 
@@ -234,8 +234,8 @@ The watch now also says when it last checked its number (`docs/watch-sync.md`, "
 Opens from the Sleep drawing and from the Sleep row. From top to bottom:
 
 1. The bean, hours asleep against hours needed, and the score against the usual.
-2. **What made 84.** The three parts of the score as points that add up: Hours out of 100, then what Bedtime and Time awake took away. (The picture is from before Dec 29, 2026: Hours, On time and Asleep in bed gave 60, 20 and 20.)
-3. **Last night.** One bar of the night's stages, then each stage's length and its percent of the whole bar. The percents add up to 100. It shows only when the watch recorded stages, and the note says they are not in the score.
+2. **What cost you most** (`design/dec29-sleep-causes`, section 1, since Dec 30, 2026). The one or two things that took the most points, the largest first, each with its points: too little sleep, a late or an early bedtime, time awake. The hours row names why more was needed, after a hard day or a short night before. A good night says "Nothing cost you much." and has no row. Under the rows, "Also last night, not in the score" says when the heart took long to settle. The app gives the costs and the page has the words: a cost the page has no words for has no row. Under the card, the row **How 84 adds up** is closed until tapped: the three parts of the score as points that add up, Hours out of 100, then what Bedtime and Time awake took away. (The picture is from before: it shows "What made 84" open, with Hours, On time and Asleep in bed.)
+3. **Last night.** One bar of the night's stages, then each stage's length and its percent of the whole bar. The percents add up to 100. Under each, quietly, its usual percent: "usual 15%", the average of the 30 nights before, from 7 nights with stages. Before that, one line says how many nights are left. A stage well away from its usual says so in words, "well above usual 8%", with no judgement and no advice. It shows only when the watch recorded stages, and the note says they are not in the score.
 4. **Why you needed 8:00.** Where the need starts, what yesterday's Load and the night before added, and what naps took off.
 5. How it has moved, what moved it and what you can do, as on a reading page. What you can do is tonight's bedtime.
 
@@ -371,7 +371,7 @@ Picture 10 draws only the reading page. The others keep its rule: what it is now
 | Page | Left | Right |
 | --- | --- | --- |
 | A reading | Now, Against your usual, What you can do | How it has moved, What moved it |
-| Sleep | The bean, What made the score, Last night, What you can do | Why you needed the hours, How it has moved, What moved it |
+| Sleep | The bean, What cost you most, How the score adds up, Last night, What you can do | Why you needed the hours, How it has moved, What moved it |
 | Load | The heart, Today so far, What made it, What you can do | Why the aim, How it has moved |
 | A workout | Its Load, Heart rate, What you can do | What made it, The last three |
 | ATP | This morning, Right now, Today, Tonight | Last 7 days, What made this morning's number |

@@ -408,7 +408,7 @@ Once Apple Health is connected, Sergio never has to tap a button for it. "Read A
 
 | Reading | What is looked at |
 | --- | --- |
-| Heart rate variability, resting heart rate | An easy or a hard day before, the last meal before 8 PM or later, a night under 7 hours or not |
+| Heart rate variability, resting heart rate | An easy or a hard day before, the last meal before 8 PM or later, a night under 7 hours or not, a bedtime over an hour late |
 | Breathing rate | A hard day in the two days before |
 | Sleep | The last meal only |
 | Sleep on time | No pattern: of the last 7 nights, the two furthest under the normal range, then last night |
@@ -436,6 +436,17 @@ How often a page showed a pattern on 600 made-up months where nothing is related
 | Both in long rows (0.7 of the one before) | 3.3 in 100 |
 
 With no limits, more than half of the pages would claim something. `BodyMovedTests.swift` keeps the first three rare. The limits cannot see one thing: a reading and a habit that both drift over the same weeks look related. And a real but small effect, under one usual change, does not show.
+
+**A late bedtime** (`docs/design/dec29-sleep-causes`, section 2). Heart rate variability and resting heart rate have one more row, the morning after he fell asleep over an hour after his usual (`lateBedtimeMinutes`, 60). His usual is the one of the Sleep page: the mean of the 13 nights before.
+
+- **Never for an early night**, and none after an ordinary one. Sleep has no such row: bedtime is part of that score.
+- **90 days, not 30** (`bedtimeDays`). If one night in seven is late, 30 days hold about 4, and the row would never pass 8. So this row alone holds the late nights of the 90 days before against the others of those days. With under 8 late nights there is no row, and nothing says so.
+- **Its usual change** is from those same 90 days, by the rule of the second limit. The other rows keep their 30, and so does "Too few days to compare yet."
+- **It is one more row of the card.** Rows stay at three at most, the largest gap first.
+- **Late and short nights are often the same nights.** The two rows can never have exactly the same days (`sameAs`), since one counts 90 days and the other 30. So both are looked at over the 90 days before. Of the nights that were late, short or both, when 6 in 10 or more were both (`sameNightsShare`), the lower of the two rows says "Mostly the same nights as …, so either could be the reason." (`mostlyAs`). This holds only when last night was short and both rows are among the three. The share is a starting point.
+- **The title names both**, "A late bedtime or a short night is the likely reason.", when the two are mostly the same nights, both pushed the way the reading went, and one of them is the first row.
+- **The note** says "Patterns from your own nights, not proof. Bedtime is counted over 90 days, the others over 30." With the bedtime row alone it says "A pattern from the 90 days before, not proof."
+- The 600 made-up months above have no bedtimes, so the table does not count this row. How often it shows by chance is not measured.
 
 **The title** names the largest gap that pushed the way the reading went. With rows and none that did, it says "Nothing here explains it.", and at the usual "It is at your usual." With no row it says "Nothing stands out." With under 16 nights it says there are too few days. The note always says it is a pattern, not proof. Two rows that part the days the same way say so (`sameAs`), as nothing here can tell them apart.
 
@@ -510,6 +521,11 @@ The title of a week or a month is the first that fits: no Load in it; no usual y
   - The list has the largest first, only costs of 5 points or more, and two at most (`cost` under `sleep`). On a tie: hours, then bedtime, then time awake. It is empty when nothing cost much.
   - Each has an id and whole points. The ids are `hours`, `late`, `early` and `broken`. `early` is the bedtime part on a night he fell asleep before his usual. The page has the words for each id, and an id it does not know has no row.
   - A part that is not counted yet has no cost.
+- **The usual of the stages** (`usualStages`) is each stage's usual percent of the whole bar of a night: Deep, Core, REM, Awake and time asleep with no stage.
+  - A night's share of a stage is its seconds over the seconds of all five. The usual is the mean of those shares over the nights with stages in the 30 days before, never the night shown. So it is a mean of percents, not the percent of the minutes added up.
+  - It needs 7 such nights (`leastNights` under `usual`). Under that it is left out, and `stageNights` and `stageNightsNeeded` say how many are in and how many it takes.
+  - The usual percents are whole and add up to 100, rounded as the page rounds the night's own: down, and what is left goes to the ones that lost most.
+  - `above` and `below` name the stages well away from the usual: the night's share is 2 of the stage's own spread or more from its mean, and 4 percent of the night or more (`stages` under `sleep`). The page says so in words. It is in no score, and it is no advice: a watch only estimates stages.
 - **Also last night** (`also`) is what is in no score. Today it has one id, `heart`: the heart took long to settle. It has the minutes it took and the minutes it usually takes.
   - Settling is the time from falling asleep to the middle of the first half hour whose steady heart rate is within 3 beats of the night's lowest. Steady is the middle value of a half hour asleep, as for the resting heart rate.
   - The usual is the mean of the 30 nights before, from 7 nights with a heart rate.

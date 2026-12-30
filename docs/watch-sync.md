@@ -44,6 +44,7 @@ The pack and the entry carry `format` and `version`, like backups do, inside the
 - `saved` and `recent` meals, each `{name, items}`, most logged in the last 30 days first; a tie keeps saved meals in the order they were made and recent foods newest first. The watch shows them in the order given. `weight`: the newest, `{day, kg}`. When the watch logged it, also `from` (that entry's id) and `before`, the weight that stands without it, for an Undo on the watch.
 - `program`: `next`, the day the page's Train tab would open on, and every day left in that cycle and the next, plus any day trained today, a finished one too, with warm-ups, rest times, last time, target, and what a tap on Done would log for each set. Loads are kg. An exercise may also carry its swap choices ("Swap choices in the pack" below). A day saved on the watch carries `saved: true` ("When a workout is done" below).
 - An exercise, and each swap choice, may carry `myNote` ("Your note in the pack" below).
+- `felt`, on a day trained today, and `caffeineLast` ("After lifting in the pack" below).
 - `added`: the ids of the entries now in the data. This is the confirmation (below). The app adds the ids of Apple's scores to the page's.
 - `dropBefore` and `sendAgainFrom`: see "After a restore".
 - No `loadLook`: an older iPhone app sends one, and the watch ignores it ("The Load look" below).
@@ -89,6 +90,14 @@ Sergio chose on Dec 25, 2026: saving a workout on the watch finishes it, also wi
 - The watch only shows it: under the exercise name on the set screen, and whole on the note screen. It is typed and changed on the iPhone, so no entry carries it back.
 - An older watch app passes over it, and a new watch app with an older iPhone app gets no field and shows nothing. So the pack's version stays 1.
 - A change to a note is a save, so the next pack carries it.
+
+### After lifting in the pack
+After a workout he says how hard it was, 1 to 10, and whether he had caffeine before it (`docs/design/dec29-effort/README.md`). The page owns these answers. The watch works out nothing: it shows what the pack says and sends what he tapped.
+
+- `felt`, on a day trained today, a finished one too: the answers the iPhone holds for that workout, `{effort, caffeine}`. An answer not given, or taken back, has no field. With neither, the day has no `felt`. `caffeine: false` means he said no, never that he did not answer.
+- `caffeineLast`, at the top of the pack: his last caffeine answer, `true` or `false`, the one answered latest in any block. It only marks that half of the choice. It is no answer for any workout. Not there before the first answer.
+- The watch shows its own waiting `felt` entries on top of the pack, as with sets.
+- An older watch app passes over both, and a new watch app with an older iPhone app gets neither. So the pack's version stays 1.
 
 ### Today's Load aim in the pack
 The aim is `from` and `to` of `body.ready` ("Body in the pack" below). They have travelled since the first Body pack, so there is no second field for it: two fields for one range could disagree.
@@ -163,16 +172,16 @@ The iPhone widgets are a part of their own and cannot open the phone app's folde
 
 ## Entry
 ```
-{ format: "fuel-entry", version: 1, or 2 for the kinds "apple", "look" and "warmup", or 3 for an "apple" with words,
+{ format: "fuel-entry", version: 1, or 2 for the kinds "apple", "look", "warmup" and "felt", or 3 for an "apple" with words,
   id:   made on the watch, never reused,
   at:   when it was done, milliseconds since 1970,
   day:  the watch's own local date then, yyyy-MM-dd,
-  kind: "meal" | "weight" | "set" | "unset" | "skip" | "undo" | "workout" | "apple" | "look" | "warmup",
+  kind: "meal" | "weight" | "set" | "unset" | "skip" | "undo" | "workout" | "apple" | "look" | "warmup" | "felt",
   ...the fields of that kind }
 ```
 - `at` and `day` come from the watch at the moment of the tap. The phone never replaces them with the time it adds the entry. Today the page stamps its own clock (`trToggle` uses `Date.now()`, a meal goes to the day on screen), so the page needs "add this entry" functions that take `at` and `day`. Without them a Monday workout synced on Tuesday is dated Tuesday.
-- A set is named by `block, cycle, day, slot, set, exercise`, the same key the page and Bring in old data use. Sets have no id of their own and need none. In an entry these sit in `key`, because the program's `day` (a number) and the entry's `day` (a date) would otherwise have the same name. `skip` names `block, cycle, day, slot`, `workout` names `block, cycle, day`.
-- The fields by kind: `meal` has `slot`, `items` (each `foodId, name, g, kcal, p, c, f, amt?`) and `group` (the saved meal's name). `weight` has `kg`. `set` has `key, name, weight, reps`. `unset` and `skip` have `key`. `undo` has `of`. `workout` has `key, start, end, health`. `apple` has `score, marks, words, sleepScore, ours`, or only `of` ("Apple's score" below). `look` has `choice` ("The Load look" above). `warmup` has `key, done, weight, reps` ("Warm-up sets" below). An empty field is left out.
+- A set is named by `block, cycle, day, slot, set, exercise`, the same key the page and Bring in old data use. Sets have no id of their own and need none. In an entry these sit in `key`, because the program's `day` (a number) and the entry's `day` (a date) would otherwise have the same name. `skip` names `block, cycle, day, slot`, `workout` and `felt` name `block, cycle, day`.
+- The fields by kind: `meal` has `slot`, `items` (each `foodId, name, g, kcal, p, c, f, amt?`) and `group` (the saved meal's name). `weight` has `kg`. `set` has `key, name, weight, reps`. `unset` and `skip` have `key`. `undo` has `of`. `workout` has `key, start, end, health, offset` ("The clock difference" below). `apple` has `score, marks, words, sleepScore, ours`, or only `of` ("Apple's score" below). `look` has `choice` ("The Load look" above). `warmup` has `key, done, weight, reps` ("Warm-up sets" below). `felt` has `key, effort, caffeine` ("After lifting" below). An empty field is left out.
 - `health: true` on a workout says the watch wrote it to Health. The page keeps that on the workout's times, so the phone never writes it a second time.
 - A set's 4 hour rule (same workout, same date past midnight) is applied by the page from `at`. It compares both ways, since the phone may already hold later ticks. A set takes the date of a tick up to 4 hours before it, else its entry's `day`, and ticks up to 4 hours after it take that date. With other sets ticked, the workout's start and end only widen, and only for a tick within 4 hours of them. In a workout the watch saved (its times have `from` or `health`), no set changes them, from either side: only another `workout` entry does. Unticking every set or swapping an exercise keeps them too. New times would be a second workout in Health.
 - The watch applies the same rule to its own entries, to tell which day a waiting set makes a training day. The entry's `day` is sent as it is. A tick made on the iPhone has no time on the watch, so a set after one counts on its own day there until the iPhone takes it in.
@@ -195,6 +204,27 @@ The kind `warmup` is a warm-up set of an exercise, ticked, unticked or changed o
 - Setting a number back to the suggestion is done on the phone. A number turned on the watch stays as turned.
 - "Skip warm-up" sends nothing: the ones passed over were not done, and stay unticked on both sides.
 - **An older iPhone app** does not know the kind. So it has version 2: that app keeps it in its inbox, changes nothing and says "Update mTOR on your iPhone". The update then adds it. **An older watch app** never makes one, and keeps its warm-up ticks to itself.
+
+### After lifting
+The kind `felt` is how hard a workout felt and whether he had caffeine before it, answered on the watch.
+
+- `key` names the workout as `block, cycle, day`.
+- `effort` is a whole number from 1 to 10. `caffeine` is true or false. An entry has one of the two or both. A field left out means "not touched", never "no".
+- `at` is the moment of Save. A change on the watch sends the kind again. Skip and Don't save send none: the question comes only after a save.
+- **The later answer wins, for effort and for caffeine each by itself**, as for a warm-up's tick and numbers. The page keeps when each was last answered or taken back, on either side (`felt` in `docs/training-data.md`). So an answer that arrives late does not replace a later one, and does not bring back one taken back on the iPhone since.
+- An answer is kept whether or not the day has a set ticked, and also when the program no longer has that day.
+- The watch sends no `undo` of one.
+- **Its version is 2**, as for `warmup`. An iPhone app from before it keeps the entry in its inbox, changes nothing and says "Update mTOR on your iPhone". An older watch app never sends one.
+- Nothing is written to Apple Health (`docs/design/dec29-effort/README.md`, "Apple Health").
+
+### The clock difference
+So that a workout keeps the time of day it had where he trained, the device that starts it also saves how far its clock was from UTC.
+
+- `offset`, in the `workout` entry: the minutes the watch's clock was ahead of UTC at Start. It is -300 five hours behind UTC, and 540 nine hours ahead.
+- The page keeps it in the workout's `times`. A workout started on the iPhone gets the iPhone's own, at its first tick.
+- **The watch's wins.** When the sets arrive before the `workout` entry, the iPhone has already noted its own at the first of them. The entry's `offset` replaces it, as its start and end replace the times. An entry for another time the same program day was done changes neither.
+- An older iPhone app passes over it. An older watch app sends none: the iPhone's own then stands, if it noted one.
+- Nothing is dated again from it (`day` stays the watch's date).
 
 ### Apple's score
 The kind `apple` is Apple's Readiness as Sergio typed it (`docs/body.md`, "Apple's score beside ours").
@@ -238,6 +268,7 @@ Restore a snapshot and Import backup put older data on the phone. So does a rest
 - **Apple Health.** A workout that the watch wrote (`health`) can be in the backup without that mark, when the backup was made halfway. The restore marks each workout in the new data that overlaps one, so the phone does not write it a second time. `inHealth` keeps the start and end of those workouts for the next restore, which may hold one that this data lacks. A workout that "Drop those watch entries" takes out goes in it too, because it is still in Apple Health. When a set ticked since is left in it, the workout keeps those times and the mark. Erase all data removes the list.
 - **An older watch app** passes over `sendAgainFrom` and sends nothing again, as before. **An older iPhone app** sends it only after Restore or Import backup, or not at all. A watch app sends nothing again for a pack without it. So the pack's version stays 1.
 - **A food from a watch meal has an id made from the entry's**: the entry's id, `i` and the food's place in the meal. So the same meal added again on a restored phone has the same ids, and the record written to Apple Health replaces the old one instead of adding a second.
+- **A `felt` entry is sent again like any other**, and counts once.
 - **An older backup** has no `synced`. It is from before the watch sent anything, so it holds no entry that could be doubled.
 
 ## Cases to decide in tests, not later
@@ -248,6 +279,8 @@ Restore a snapshot and Import backup put older data on the phone. So does a rest
 | A skip from the watch older than a ticked set of the exercise in that slot | ignored: he did it after all. It is still confirmed. A skip later than every ticked set counts |
 | Weight or reps typed on the phone | on a ticked set, the typed numbers stand against a watch tick or untick made before the typing. On an unticked set, typing is not a log: the watch's tick replaces the numbers |
 | A warm-up changed on both | the later change wins, for its tick, its weight and its reps each by itself |
+| Effort or caffeine answered on both | the later answer wins, for each by itself. Taking one back on the iPhone counts as later too |
+| A workout started in one time zone and synced in another | the watch's `offset` replaces the one the iPhone noted |
 | Set removed on the phone, then the watch's tick of it arrives | the watch wins: the set comes back, because it was lifted |
 | Same day's weight on both | the later wins, for the same reason |
 | What the phone writes to Apple Health | food and typed weights, also those the watch sent: the watch writes neither. A weight from Health is not written back. A workout the watch wrote (`health`) is left to the watch |
@@ -340,6 +373,6 @@ The live ATP is worked out on the watch only, and the Mac often cannot reach the
 **On the Mac**, `node apple/why-atp.mjs` copies the file, prints it in plain words with its age, and deletes its copy. It writes nothing to the phone. When it cannot read, it says why.
 
 ## Tests without simulators
-The page's rules are tested in `test/data.test.mjs`, the two ends in `FuelCoreTests/SyncTests.swift`. `Fixtures/entries.json` is read by both: the Swift tests check the watch writes exactly that, and the Node tests add it.
+The page's rules are tested in `test/data.test.mjs`, the two ends in `FuelCoreTests/SyncTests.swift`. `Fixtures/entries.json` is read by both: the Swift tests check the watch writes exactly that, and the Node tests add it. `Fixtures/felt-entries.json` (a workout from another time zone, and the answers after it) and `Fixtures/pack-felt.json` (the page's pack after them) are for the same two sides.
 
 `transferUserInfo` has a history of not delivering between simulators. So the rules above live in `FuelCore` behind a small "transport" that tests replace: deliver twice, out of order, drop the confirmation, restart either side. The simulator check at the end of the goal then only has to prove the wiring.

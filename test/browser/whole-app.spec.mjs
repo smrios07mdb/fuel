@@ -113,7 +113,9 @@ const KEPT = {
   'made-up-b': { times: times({ '0|0': '2029-03-05', '0|1': '2029-03-06', '1|2': '2029-03-13' }), order: {}, swaps: {}, rest: {} },
 };
 // The workout the new set starts, at the noon the test's clock stands at.
-const NEW_TIME = { '2|1': { start: new Date(`${TODAY}T12:00:00`).getTime(), end: new Date(`${TODAY}T12:00:00`).getTime() } };
+const TICKED = new Date(`${TODAY}T12:00:00`);
+// a workout started on the phone also keeps how far its clock was ahead of UTC (docs/training-data.md)
+const NEW_TIME = { '2|1': { start: TICKED.getTime(), end: TICKED.getTime(), offset: 0 - TICKED.getTimezoneOffset() } };
 
 const sorted = rows => [...rows].sort((a, b) => JSON.stringify(a.slice(0, 5)).localeCompare(JSON.stringify(b.slice(0, 5))));
 // Every set the phone holds, in the shape of SETS. Sets the program has no place for are sets too.

@@ -307,6 +307,104 @@ private actor Health: BodyStore.Source {
         #expect(page.stages?.other == 3600)
     }
 
+    /// A night in stages, each in minutes: in bed from 11 PM for all of them.
+    private func staged(_ day: Int, deep: Double, core: Double, rem: Double, awake: Double) -> BodyDays.Night {
+        let asleep = (deep + core + rem) * 60
+        return .init(
+            bed: ms(day, -1), wake: ms(day, -1 + (asleep / 60 + awake) / 60), inBed: asleep + awake * 60, asleep: asleep,
+            awake: awake * 60, core: core * 60, deep: deep * 60, rem: rem * 60)
+    }
+
+    @Test func theUsualOfTheStagesIsTheMeanOfTheSharesOfTheNightsBefore() {
+        // Before: two kinds of night in turn, of 400 and 500 minutes. Deep is 20% and 10% of them, so 15% as a mean
+        // of shares, and 14.4% of the minutes added up.
+        let made = Made(
+            nights: 60,
+            before: { n, record in
+                record.night = n % 2 == 0
+                    ? self.staged(n, deep: 80, core: 180, rem: 120, awake: 20)
+                    : self.staged(n, deep: 50, core: 300, rem: 100, awake: 50)
+            },
+            last: { $0.night = self.staged(0, deep: 30, core: 250, rem: 100, awake: 20) })
+        let usual = made.page().usualStages!
+        #expect([usual.deep, usual.core, usual.rem, usual.awake, usual.other] == [15, 53, 25, 7, 0])
+        // Core and Awake both end in a half: the first of them takes the point that is left.
+        // Deep was 7.5% of the night, and its spread is 5: not 2 of them away. Nothing else is far either.
+        #expect(usual.above.isEmpty && usual.below.isEmpty)
+        #expect(made.page().stageNights == nil && made.page().stageNightsNeeded == nil)
+    }
+
+    @Test func aStageWellAwayFromItsOwnSpreadIsNamed() {
+        // Deep is 14 to 16% of each night before, and Core 54 to 56%.
+        func before(_ n: Int, _ record: inout BodyDays.Day) {
+            let deep = Double(56 + (abs(n) % 3) * 4)
+            record.night = staged(n, deep: deep, core: 280 - deep, rem: 100, awake: 20)
+        }
+        let low = Made(nights: 40, before: before, last: { $0.night = self.staged(0, deep: 24, core: 256, rem: 100, awake: 20) })
+        #expect(low.page().usualStages?.below == ["deep"] && low.page().usualStages?.above == ["core"])
+        // 3 percent of the night off is outside the spread, and too little to name.
+        let near = Made(nights: 40, before: before, last: { $0.night = self.staged(0, deep: 72, core: 208, rem: 100, awake: 20) })
+        #expect(near.page().usualStages?.above == [] && near.page().usualStages?.below == [])
+        let awake = Made(nights: 40, before: before, last: { $0.night = self.staged(0, deep: 54, core: 196, rem: 90, awake: 60) })
+        #expect(awake.page().usualStages?.above == ["awake"])
+    }
+
+    @Test func theUsualOfTheStagesLeavesOutTheNightShownAndTheOnesTooFarBack() {
+        let made = Made(
+            nights: 60,
+            before: { n, record in
+                // Further back than 30 nights, another shape.
+                record.night = n < -30
+                    ? self.staged(n, deep: 200, core: 100, rem: 80, awake: 20)
+                    : self.staged(n, deep: 40, core: 240, rem: 100, awake: 20)
+            },
+            last: { $0.night = self.staged(0, deep: 100, core: 100, rem: 100, awake: 100) })
+        let usual = made.page().usualStages!
+        #expect([usual.deep, usual.core, usual.rem, usual.awake, usual.other] == [10, 60, 25, 5, 0])
+        // The day before day 0 has its own usual: 29 of these nights and one of the others.
+        let before = made.page(-1).usualStages!
+        #expect(before.deep == 11 && before.deep + before.core + before.rem + before.awake + before.other == 100)
+    }
+
+    @Test func theUsualOfTheStagesNeedsSevenNightsWithStages() {
+        func made(_ staged: Int) -> BodySleep.Reply {
+            Made(
+                nights: 40,
+                before: { n, record in
+                    if n >= -staged { record.night = self.staged(n, deep: 60, core: 240, rem: 100, awake: 20) }
+                },
+                last: { $0.night = self.staged(0, deep: 60, core: 240, rem: 100, awake: 20) }
+            ).page()
+        }
+        let six = made(6)
+        #expect(six.stages != nil && six.usualStages == nil)
+        #expect(six.stageNights == 6 && six.stageNightsNeeded == 7)
+        #expect(made(0).stageNights == 0)
+        let seven = made(7)
+        #expect(seven.usualStages?.deep == 14 && seven.stageNights == nil && seven.stageNightsNeeded == nil)
+        // A night without stages says nothing of them.
+        let none = Made().page()
+        #expect(none.usualStages == nil && none.stageNights == nil && none.stageNightsNeeded == nil)
+    }
+
+    @Test func theUsualPercentsAlwaysAddUpTo100() {
+        var random = Mixed(state: 11)
+        for _ in 0..<200 {
+            let nights = (0..<9).map { _ in
+                BodySleep.Stages(
+                    deep: .random(in: 0...6000, using: &random), core: .random(in: 1...20_000, using: &random),
+                    rem: .random(in: 0...9000, using: &random), awake: .random(in: 0...5000, using: &random),
+                    other: Bool.random(using: &random) ? nil : .random(in: 60...3000, using: &random))
+            }
+            let usual = BodySleep.stageUsual(of: nights[0], Array(nights[1...]), settings)!
+            #expect(usual.deep + usual.core + usual.rem + usual.awake + usual.other == 100)
+        }
+        #expect(BodySleep.percents([12.5, 50, 25, 12.5, 0]) == [13, 50, 25, 12, 0])
+        // One under half a percent takes no point that is left.
+        #expect(BodySleep.percents([33.4, 33.3, 32.9, 0.4]) == [34, 33, 33, 0])
+        #expect(BodySleep.percents([0.4, 0.4, 0.4, 0.4, 98.4]) == [0, 0, 0, 0, 100])
+    }
+
     @Test func noNightHasNoScoreAndKeepsTheNightsBefore() {
         let made = Made(last: { $0.night = nil })
         let page = made.page()

@@ -176,7 +176,9 @@ training: {
       cycle:        0    the cycle an older tracker had on screen. Train picks its own day
       sets:         []   logged sets
       unfit:        []   sets brought from an older tracker that the program has no place for. Not there when there are none
-      times:        {}   "cycle|day"      -> {start, end}   milliseconds since 1970
+      times:        {}   "cycle|day"      -> {start, end, offset}   start and end in milliseconds since 1970
+      felt:         {}   "cycle|day"      -> {effort, effortAt, caffeine, caffeineAt, from}, "After lifting"
+                         below. Not there before the first answer
       cuts:         {}   "cycle|day|slot" -> number of planned sets removed
       cutFor:       {}   "cycle|day|slot" -> exercise id that cut was made for
       skips:        {}   "cycle|day|slot" -> true
@@ -199,6 +201,8 @@ training: {
 }
 ```
 
+`offset` is the minutes the clock was ahead of UTC at the start, where he trained: -300 five hours behind, 540 nine hours ahead. So the start reads as the same time of day in any zone. The watch's replaces the one the iPhone noted (`docs/watch-sync.md`, "The clock difference"). A workout from before Dec 30, 2026 has none, and its time of day is read in the zone the phone is in then. A workout brought from an older tracker has none either.
+
 A workout's `times` cover its first sitting: a set ticked more than 4 hours later does not move them. In a workout the watch saved, no tick moves them, and unticking or swapping does not delete them. A workout the watch finished also has `health: true`, when the watch wrote it to Health, and `from`, the entry that said so. A restore keeps the `health` mark (`docs/watch-sync.md`, "After a restore"). A day is done when it is in `saved`, or its `times` have `from`, or every set is ticked or skipped (`docs/watch-sync.md`, "When a workout is done"). A workout saved before Dec 25, 2026 has only `from`: when the data is opened, that is copied into `saved`.
 
 `notes` belongs to the exercise, not to a block, so a new block that uses the same exercise id shows the note. An emptied note is removed. It is in the backup with the rest of `training`, and data saved before it existed loads as before.
@@ -211,13 +215,31 @@ A cut counts only while the slot holds the exercise in `cutFor`, so a changed pr
 
 A warm-up set in `warmSets` has `cycle`, `day`, `slot`, `set` and `exercise` as a logged set has, `done`, and `weight` (kg) and `reps`, each `null` while it follows the suggestion. A tick on the iPhone saves the numbers its boxes showed, and marks them in `filled` (`{weight: {}, reps: {}}`) as numbers nobody typed: unticking blanks them again. `at`, `weightAt` and `repsAt` say when the tick, the weight and the reps were last changed. A filled number has no time of its own. `from` names the watch entry behind each: `{done, weight, reps}`, only those from the watch. An untouched warm-up has no record. Data and backups from before Dec 25, 2026 have no `warmSets` and open as before.
 
+### After lifting
+
+`felt` holds what he answered about a workout (`docs/design/dec29-effort/README.md`). The key is the workout's `"cycle|day"`, as in `times`.
+
+| Field | Meaning |
+| --- | --- |
+| `effort` | how hard it felt, a whole number from 1 to 10. Not there when not answered |
+| `caffeine` | `true` or `false`: caffeine before it. Not there when not answered. Never `false` for no answer |
+| `effortAt`, `caffeineAt` | when each was last answered or taken back, in milliseconds since 1970 |
+| `from` | `{effort, caffeine}`: the watch entry behind each, only those from the watch. Not there with none |
+
+- A workout nobody answered has no record. Skip stores nothing.
+- Taking an answer back removes the value and keeps its time, so an older answer from the watch does not come back.
+- The later answer wins, for effort and for caffeine each by itself (`docs/watch-sync.md`, "After lifting").
+- An answer stays when the workout's sets are unticked and its `times` go.
+- Nothing shows these on a screen yet, and nothing is written to Apple Health.
+
 A made-up block with something in each part:
 
 ```
 { "program": { ... }, "cycle": 1,
   "sets": [{ "block": "made-up-a", "cycle": 0, "day": 0, "slot": 0, "set": 0, "exercise": "wobble-press",
              "name": "Wobble press", "weight": 20, "reps": 9, "done": true, "date": "2030-01-15" }],
-  "times": { "0|0": { "start": 1894700000000, "end": 1894702400000 } },
+  "times": { "0|0": { "start": 1894700000000, "end": 1894702400000, "offset": -300 } },
+  "felt": { "0|0": { "effort": 7, "effortAt": 1894702500000, "caffeine": false, "caffeineAt": 1894702500000 } },
   "cuts": { "0|0|0": 1 },
   "cutFor": { "0|0|0": "wobble-press" },
   "skips": { "0|0|1": true },
@@ -301,7 +323,7 @@ Back up now makes `mtor-backup-<date>.json`. The iPhone app's daily copy in iClo
 | `version` | `2`. A file from before versions has no `format` or `version` and counts as older |
 | `app` | `"mTOR"`. Import does not read it. A backup made when the app was called Fuel has no `app`, may be named `fuel-backup-<date>.json`, and opens the same |
 
-It holds food (`foods`, `meals`, `days`, `log`), `weights`, `mornings` (the morning notes, below), `weightTyped` (the days whose weight was typed in mTOR, so only those go to Apple Health), `health`, `body`, `targets`, `goalDays` (the days the goal changed), `goalReached` (the goal weight reached), `targetHistory` (the targets each past day had), `usedCorrection` (the watch correction in use), `profile`, `settings` (the USDA key among them), `meta` and `training`, as stored above. It also holds `synced` and `weighed`, the watch entries already added and when each weight was taken (`docs/watch-sync.md`). So an empty phone gets every block with its program, sets, `unfit` sets, workout times, cuts, skips, swaps, order, rest times, load steps and warm-ups.
+It holds food (`foods`, `meals`, `days`, `log`), `weights`, `mornings` (the morning notes, below), `weightTyped` (the days whose weight was typed in mTOR, so only those go to Apple Health), `health`, `body`, `targets`, `goalDays` (the days the goal changed), `goalReached` (the goal weight reached), `targetHistory` (the targets each past day had), `usedCorrection` (the watch correction in use), `profile`, `settings` (the USDA key among them), `meta` and `training`, as stored above. It also holds `synced` and `weighed`, the watch entries already added and when each weight was taken (`docs/watch-sync.md`). So an empty phone gets every block with its program, sets, `unfit` sets, workout times with their clock difference, the answers after lifting (`felt`), cuts, skips, swaps, order, rest times, load steps and warm-ups. Import refuses a `felt` with `null`, `0` or a word as an answer. An older mTOR reads a backup with `felt` rightly and leaves it out, so `version` stays 2.
 
 - At the top of the data and in `profile`, `settings`, `meta`, `targets` and each block, only the fields mTOR writes go in. So a sync address added there by something else is left out.
 - Each `program` goes in with the fields under Program file only, at every level. A field of the file's own, such as a sync address, is left out, however it is named or nested. A new program field has to be added to `programFields` too.

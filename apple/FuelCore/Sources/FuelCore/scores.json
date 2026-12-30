@@ -20,6 +20,7 @@
     },
     "cost": { "leastPoints": 5, "mostRows": 2 },
     "heartSettle": { "withinBeats": 3, "overMinutes": 60, "overSpreads": 1.5 },
+    "stages": { "spreads": 2, "leastPoints": 4 },
     "onTimeNights": 14,
     "onTimeLeastNights": 3,
     "onTimeZeroAtHoursOff": 2,
@@ -167,6 +168,9 @@
     "hardDays": 2,
     "mealBeforeHour": 20,
     "shortNightHours": 7,
+    "bedtimeDays": 90,
+    "lateBedtimeMinutes": 60,
+    "sameNightsShare": 0.6,
     "hourEndShare": 0.1,
     "mostRows": 3
   }

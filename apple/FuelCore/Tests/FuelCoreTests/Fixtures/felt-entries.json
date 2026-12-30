@@ -1,0 +1,6 @@
+[
+  {"format":"fuel-entry","version":1,"id":"f1","at":1893502800000,"day":"2030-01-01","kind":"set","key":{"block":"made-up-a","cycle":0,"day":0,"slot":0,"set":0,"exercise":"wobble-press"},"name":"Wobble press","weight":11.34,"reps":9},
+  {"format":"fuel-entry","version":1,"id":"f2","at":1893504600000,"day":"2030-01-01","kind":"workout","key":{"block":"made-up-a","cycle":0,"day":0},"start":1893502800000,"end":1893504600000,"health":true,"offset":540},
+  {"format":"fuel-entry","version":2,"id":"f3","at":1893504660000,"day":"2030-01-01","kind":"felt","key":{"block":"made-up-a","cycle":0,"day":0},"effort":7,"caffeine":false},
+  {"format":"fuel-entry","version":2,"id":"f4","at":1893504900000,"day":"2030-01-01","kind":"felt","key":{"block":"made-up-a","cycle":0,"day":0},"effort":6}
+]

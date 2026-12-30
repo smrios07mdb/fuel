@@ -225,8 +225,10 @@ function okTraining(t){
     &&orNull(isNum)(x.weight)&&orNull(isNum)(x.reps)&&isBool(x.done)&&orNull(isDate)(x.date);
   const warmSet=x=>isObj(x)&&[x.cycle,x.day,x.slot,x.set].every(isIndex)&&isKey(x.exercise)&&orNull(isNum)(x.weight)&&orNull(isNum)(x.reps)
     &&isBool(x.done)&&[x.at,x.weightAt,x.repsAt].every(n=>opt(n,isNum))&&opt(x.from,o=>isObj(o)&&Object.values(o).every(isId))&&opt(x.filled,filled);
+  // a question with no answer has no field: null, 0 or a word is a damaged file
+  const felt=x=>isObj(x)&&opt(x.effort,isEffort)&&opt(x.caffeine,isBool)&&opt(x.effortAt,isNum)&&opt(x.caffeineAt,isNum)&&opt(x.from,o=>isObj(o)&&Object.values(o).every(isId));
   const block=b=>isObj(b)&&okProgram(b.program)&&opt(b.cycle,isIndex)&&opt(b.sets,a=>list(a,set))&&opt(b.unfit,a=>list(a,unfit))
-    &&opt(b.times,o=>keyed(o,v=>isObj(v)&&isNum(v.start)&&isNum(v.end),day))&&opt(b.cuts,o=>keyed(o,isCount,slot))&&opt(b.cutFor,o=>keyed(o,isKey,slot))&&opt(b.skips,o=>keyed(o,isBool,slot))&&opt(b.skipFrom,o=>keyed(o,isId,slot))&&opt(b.saved,o=>keyed(o,isId,day))&&opt(b.swaps,o=>keyed(o,isKey,slot))&&opt(b.swapFrom,o=>keyed(o,v=>isObj(v)&&isKey(v.was)&&isKey(v.to),slot))
+    &&opt(b.times,o=>keyed(o,v=>isObj(v)&&isNum(v.start)&&isNum(v.end)&&opt(v.offset,isNum),day))&&opt(b.felt,o=>keyed(o,felt,day))&&opt(b.cuts,o=>keyed(o,isCount,slot))&&opt(b.cutFor,o=>keyed(o,isKey,slot))&&opt(b.skips,o=>keyed(o,isBool,slot))&&opt(b.skipFrom,o=>keyed(o,isId,slot))&&opt(b.saved,o=>keyed(o,isId,day))&&opt(b.swaps,o=>keyed(o,isKey,slot))&&opt(b.swapFrom,o=>keyed(o,v=>isObj(v)&&isKey(v.was)&&isKey(v.to),slot))
     &&opt(b.order,o=>keyed(o,a=>list(a,isIndex),day))&&opt(b.rest,o=>keyed(o,isPos))&&opt(b.steps,o=>keyed(o,isNum))
     &&opt(b.warmSets,a=>list(a,warmSet))&&opt(b.warmTicks,o=>keyed(o,a=>list(a,isBool),slot))&&opt(b.generalTicks,o=>keyed(o,a=>list(a,isBool),day))&&opt(b.warmCounts,o=>keyed(o,isIndex,slot));
   return isObj(t)&&keyed(t.blocks,block)&&Object.entries(t.blocks).every(([id,b])=>b.program.block===id&&(b.sets||[]).every(x=>x.block===id))
@@ -418,7 +420,7 @@ function backupData(){
   out.body=Object.fromEntries(Object.entries(S.body).filter(([,x])=>x));
   out.meals=S.meals.map(m=>m.items?m:{...m,items:[]});
   if(S.training)out.training={current:S.training.current,...only(S.training,['notes']),blocks:Object.fromEntries(Object.entries(blocks()).map(([id,b])=>
-    [id,{program:programFields(b.program),...only(b,[...Object.keys(newLogs()),'unfit','skipFrom','swapFrom','saved'])}]))};
+    [id,{program:programFields(b.program),...only(b,[...Object.keys(newLogs()),'unfit','skipFrom','swapFrom','saved','felt'])}]))};
   return out;
 }
 /* the file's text, once it has been read back as Import reads it and has the phone's counts. null when it does not */

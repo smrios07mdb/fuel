@@ -36,6 +36,15 @@ public enum BodySleep {
         public var other: Double?
     }
 
+    /// Each stage's usual share of the whole bar of a night, in whole percents that add up to 100. A share is of all
+    /// five: the stages, time asleep that was not told apart, and time awake.
+    public struct StageUsual: Codable, Equatable, Sendable {
+        public var deep, core, rem, awake, other: Double
+        /// The stages whose share this night was well above, and well below, his own spread: "deep", "core", "rem",
+        /// "awake" or "other".
+        public var above, below: [String]
+    }
+
     /// The hours needed and why, in whole minutes: the rest adds up to `total`.
     public struct Need: Codable, Equatable, Sendable {
         /// Where it starts, what the Load of the day before and the shortfall of the night before add. `naps` is what naps
@@ -81,6 +90,10 @@ public enum BodySleep {
         public var also: [Also]?
         /// Only when what recorded the night tells the stages apart.
         public var stages: Stages?
+        /// The usual of the stages. Nil with no stages, and while too few nights before have them.
+        public var usualStages: StageUsual?
+        /// While there is no usual of the stages, how many earlier nights with stages are in and how many it takes.
+        public var stageNights, stageNightsNeeded: Int?
         public var need: Need?
         /// Where the need starts, in seconds: the line of the chart.
         public var line: Double?
@@ -180,6 +193,13 @@ public enum BodySleep {
             reply.costs = costs(parts, early: (reply.bedOff ?? 0) < 0, settings.sleep.cost)
             reply.also = heartSettle(end, records, dates, settings).map { [$0] } ?? []
             reply.stages = stages(night)
+            if let own = reply.stages {
+                let before = records[max(0, end - window)..<end].compactMap { $0.night.flatMap(stages) }
+                reply.usualStages = stageUsual(of: own, before, settings)
+                if reply.usualStages == nil {
+                    (reply.stageNights, reply.stageNightsNeeded) = (before.count, settings.usual.leastNights)
+                }
+            }
             var needs = need(BodyScores.needed(night: end, rows, records, settings), needed, settings.sleep.need)
             needs.reason = reason(needs, settings)
             reply.need = needs
@@ -272,6 +292,50 @@ public enum BodySleep {
         // Under a minute is rounding.
         let other = night.asleep - deep - core - rem
         return Stages(deep: deep, core: core, rem: rem, awake: night.awake ?? 0, other: other < 60 ? nil : other)
+    }
+
+    static let stageIds = ["deep", "core", "rem", "awake", "other"]
+
+    /// Each stage's share of the whole bar, in percent, in the order of `stageIds`. Nil for a night of no length.
+    static func shares(_ stages: Stages) -> [Double]? {
+        let seconds = [stages.deep, stages.core, stages.rem, stages.awake, stages.other ?? 0]
+        let all = seconds.reduce(0, +)
+        return all > 0 ? seconds.map { $0 * 100 / all } : nil
+    }
+
+    /// The usual of the stages: the mean of each night's own shares over the nights `before`, which are the ones with
+    /// stages in the days of the usual. So the usual shares add up to 100 too. Nil with too few such nights.
+    /// A stage is well away when its share this night is `sleep.stages.spreads` of its own spread from that mean, and
+    /// `leastPoints` percent of the bar or more.
+    static func stageUsual(of night: Stages, _ before: [Stages], _ settings: ScoreSettings) -> StageUsual? {
+        let past = before.compactMap(shares)
+        guard past.count >= settings.usual.leastNights, let own = shares(night) else { return nil }
+        let usual = stageIds.indices.compactMap { i in BodyScores.spread(past.map { $0[i] }, settings.usual.leastNights) }
+        guard usual.count == stageIds.count else { return nil }
+        let whole = percents(usual.map(\.mean))
+        let rules = settings.sleep.stages
+        func away(_ side: Double) -> [String] {
+            stageIds.indices.filter { i in
+                let off = (own[i] - usual[i].mean) * side
+                return off >= rules.leastPoints && off >= rules.spreads * usual[i].spread
+            }.map { stageIds[$0] }
+        }
+        return StageUsual(
+            deep: whole[0], core: whole[1], rem: whole[2], awake: whole[3], other: whole[4], above: away(1),
+            below: away(-1))
+    }
+
+    /// Shares as whole percents that add up to 100, as the page rounds the night's own: rounded down, and what is
+    /// left goes to the ones that lost most, the first of them on a tie. One under half a percent gets none of it.
+    static func percents(_ shares: [Double]) -> [Double] {
+        // A hair under a whole number is that number.
+        var whole = shares.map { ($0 + 1e-9).rounded(.down) }
+        let order = shares.indices.filter { shares[$0] >= 0.5 }
+            .sorted { (shares[$1] - whole[$1], $0) < (shares[$0] - whole[$0], $1) }
+        let left = max(0, Int(100 - whole.reduce(0, +)))
+        guard !order.isEmpty else { return whole }
+        for i in 0..<left { whole[order[i % order.count]] += 1 }
+        return whole
     }
 
     /// The need as it is shown: whole minutes that add up. `seconds` is the row's own.
