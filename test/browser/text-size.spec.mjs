@@ -394,6 +394,10 @@ for (const [width, height] of [[390, 844], [375, 812], [320, 693]]) {
       await look(page, 'Train, after lifting, the sheet from the row');
       await page.locator('#sheet [data-f="effort"][data-v="10"]').click();
       await page.locator('#sheet [data-f="caffeine"][data-v="1"]').click();
+      // the message, on two lines where the screen is narrow, stays under the questions
+      const [asked, message] = [await page.locator('#sheet .shb').boundingBox(), await page.locator('#toast').boundingBox()];
+      expect(message.y).toBeGreaterThanOrEqual(asked.y + asked.height);
+      expect(message.y + message.height).toBeLessThanOrEqual(height);
       await look(page, 'Train, after lifting, the sheet answered');
       await shut(page);
       await look(page, 'Train, the row answered');

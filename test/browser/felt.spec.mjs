@@ -42,6 +42,18 @@ const picture = async (page, name) => {
   if (!process.env.PICTURES) return;
   await page.screenshot({ path: `${process.env.PICTURES}/${page.viewportSize().width}-${name}.png`, fullPage: !await page.evaluate(() => document.body.classList.contains('sheet')) });
 };
+// the message is on screen, under all the sheet asks: a tap meant for a question cannot land on it
+async function offTheQuestions(page, name) {
+  await expect(toast(page), name).toHaveClass(/\bon\b/);
+  expect(await page.evaluate(() => {
+    const t = document.querySelector('#toast').getBoundingClientRect();
+    const over = [...document.querySelectorAll('#sheet .fgrid button, #sheet .fcaf p, #sheet .fcaf .seg button')].filter(e => {
+      const r = e.getBoundingClientRect();
+      return r.left < t.right && r.right > t.left && r.top < t.bottom && r.bottom > t.top;
+    }).map(e => e.textContent);
+    return { over, under: t.top >= document.querySelector('#sheet .shb').getBoundingClientRect().bottom, inside: t.bottom <= innerHeight };
+  }), name).toEqual({ over: [], under: true, inside: true });
+}
 // nothing small, cut, overlapping or sideways
 async function fits(page, name) {
   const root = await page.evaluate(() => (document.body.classList.contains('sheet') ? '#sheet' : '#app'));
@@ -113,6 +125,25 @@ for (const [width, height] of [[390, 844], [744, 1133], [1280, 800]]) {
       await sheet(page).getByRole('button', { name: 'Close' }).click();
       await expect(row(page)).toContainText('Effort 3 of 10, easy');
       await expect(row(page)).toContainText('Caffeine: not answered');
+    });
+
+    test('in the sheet, the message lies under the questions, also while a rest runs', async ({ context }) => {
+      const page = await open(context, { sets: 2 });
+      for (const resting of [false, true]) {
+        if (resting) {
+          // the third set, ticked on Train: its rest starts, with "Set logged" and Undo still up when the sheet opens
+          await page.getByRole('button', { name: /^Done, start rest, / }).click();
+          await expect(page.locator('body')).toHaveClass(/\bresting\b/);
+        }
+        await row(page).click();
+        if (resting) await offTheQuestions(page, 'the set’s message');
+        await number(sheet(page), resting ? 8 : 6).click();
+        await offTheQuestions(page, `effort, resting ${resting}`);
+        await half(sheet(page), resting ? 'No' : 'Yes').click();
+        await offTheQuestions(page, `caffeine, resting ${resting}`);
+        await picture(page, resting ? 'message-resting' : 'message');
+        await sheet(page).getByRole('button', { name: 'Close' }).click();
+      }
     });
 
     test('a day later: nothing without an answer, "How it felt" with one', async ({ context }) => {
