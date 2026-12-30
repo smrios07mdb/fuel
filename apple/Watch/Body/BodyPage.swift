@@ -2,8 +2,9 @@ import FuelCore
 import SwiftUI
 import WatchKit
 
-/// Sleep, Tor as the ATP score and Load in one row under their names, the Load to aim for and the two readings
-/// (`docs/body.md`, "Watch"). The block shows only to say what is missing: Tor alone says the band.
+/// Sleep, Tor as the ATP score and Load as three cells in one row under their names (`docs/three-cells.md`), the Load
+/// to aim for and the two readings (`docs/body.md`, "Watch"). The block shows only to say what is missing: Tor alone
+/// says the band.
 struct BodyPage: View {
     @Environment(\.look) private var look
     let model: WatchModel
@@ -37,17 +38,17 @@ struct BodyPage: View {
                 VStack(spacing: 0) {
                     HStack(spacing: 0) {
                         score("Sleep", face.sleepWords) {
-                            MitoPart(mito: Mito(face), ground: ground).frame(width: 57 * fit, height: 57 * fit)
+                            SleepCellPart(cell: SleepCell(face), ground: ground, line: Self.line)
                         }
                         Spacer(minLength: 0)
+                        // Tor has no arms here: they would touch Sleep and Load.
                         score(BodyScores.name, face.readyWords) {
-                            TorPart(tor: Tor(face), full: true, ground: look == .light ? .light : .black)
-                                .frame(width: 59 * fit, height: 59 * fit)
+                            TorPart(
+                                tor: Tor(face), full: true, ground: look == .light ? .light : .black, line: Self.line)
                         }
                         Spacer(minLength: 0)
                         score("Load", face.loadWords) {
-                            LoadPart(drawing: LoadDrawing(face), ground: ground)
-                                .frame(width: 57 * fit, height: 57 * fit)
+                            LoadCellPart(cell: LoadCell(face), choice: face.loadColour, ground: ground, line: Self.line)
                         }
                     }
                     .padding(.horizontal, Screen.side)
@@ -93,7 +94,10 @@ struct BodyPage: View {
         }
     }
 
-    private var ground: DrawingGround { look == .light ? .light : .black }
+    private var ground: CellGround { look == .light ? .light : .black }
+
+    /// How wide each of the three cells is on the Ultra, and the line round it in Light. On Black there is no line.
+    private static let (cell, line) = (57.0, 1.7)
 
     /// How much of their size the three drawings keep: all of it on the Ultra, which the screen is laid out for, and less
     /// on a narrower watch, where the row would be wider than the screen and every line under it cut at both sides.
@@ -102,17 +106,18 @@ struct BodyPage: View {
         return room >= 179 ? 1 : max(room, 0) / 180
     }
 
-    /// Sleep, ATP or Load, about 60 wide, with its name over it.
+    /// Sleep, ATP or Load, about 60 wide, with its name over it. The three cells have one size.
     private func score(_ name: String, _ words: String, @ViewBuilder drawing: () -> some View) -> some View {
         VStack(spacing: 2) {
             Text(name).font(Type.sans(14)).foregroundStyle(look.muted)
-            drawing().frame(width: 60 * fit, height: 60 * fit)
+            drawing().frame(width: Self.cell * fit, height: Self.cell * fit)
+                .frame(width: 60 * fit, height: 60 * fit)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(words)
     }
 
-    /// "Aim 11.5 to 14.5". The Load itself is in the heart above it.
+    /// "Aim 11.5 to 14.5". The Load itself is in the cell above it.
     private func aimLine(_ aim: BodyFace.Aim) -> some View {
         let lead = Text(aim.lead).font(Type.sans(16))
         return line(aim.range.map { Text("\(lead) \(Text($0).font(Type.sans(16, .bold)))") } ?? lead)

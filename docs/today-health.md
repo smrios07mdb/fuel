@@ -12,11 +12,11 @@ Every meal, exercise and number in the pictures is made up.
 
 **Tor shows ATP, in place of the ATP circle, on every screen.** Sergio chose this on Dec 25, 2026 at 9:16 AM Eastern ("Use Tor everywhere"), after seeing the pictures in `tor-everywhere/`. "Tor is the ATP score" below has the rules. The older design pictures here still show the circle and the small Tor beside the message.
 
-**Sleep, ATP and Load are three cells.** Sergio picked on Dec 29 and 30, 2026 (`docs/three-cells.md`): Sleep is a bean asleep in a nightcap, blue on a good night; ATP stays Tor, in lime, with arms; Load is a cell like Tor that lifts a barbell, in a colour he chooses in Settings. Medium is orange and bad is red on every cell, Tor too. The finish is plain: one flat colour inside the line. The scores card takes the card he chooses in Settings: Night blue, Soft light, Sunshine or Violet. "Sleep is a cell asleep" and "Load is a cell with a barbell" below have the rules. They win over the mitochondrion and the heart, which the app draws until the build tasks in `docs/three-cells.md` are done.
+**Sleep, ATP and Load are three cells.** Sergio picked on Dec 29 and 30, 2026 (`docs/three-cells.md`): Sleep is a bean asleep in a nightcap, blue on a good night; ATP stays Tor, in lime, with arms; Load is a cell like Tor that lifts a barbell, in a colour he chooses in Settings. Medium is orange and bad is red on every cell, Tor too. The finish is plain: one flat colour inside the line. The scores card takes the card he chooses in Settings: Night blue, Soft light, Sunshine or Violet. "Sleep is a cell asleep" and "Load is a cell with a barbell" below have the rules. They win over the mitochondrion and the heart, which Today in the iPhone app draws until its build task in `docs/three-cells.md` is done. The iPhone widgets and the watch draw the cells.
 
-**Sleep is a mitochondrion, in place of its circle.** Sergio chose the mitochondrion on Dec 25, 2026 at 9:58 AM Eastern ("F. The textbook bean"). "Sleep is a mitochondrion" below has the rules. It is built on Today, the large iPhone widget and the watch's Body screen. Every picture made before, the ones with Tor too, shows the two circles.
+**Sleep is a mitochondrion, in place of its circle.** Sergio chose the mitochondrion on Dec 25, 2026 at 9:58 AM Eastern ("F. The textbook bean"). "Sleep is a mitochondrion" below has the rules. It is built on Today. The large iPhone widget and the watch's Body screen had it until the cell asleep took its place. Every picture made before, the ones with Tor too, shows the two circles.
 
-**Load is a heart, with its number inside.** Sergio chose this on Dec 25, 2026 at 1:19 PM Eastern ("Do the heart and the over limit should be red"), and at 1:41 PM that it replaces three looks that took turns by the day, and the setting that picked one. "Load is a heart" below has the rules. It is built on Today in the iPhone app ("As built" under "The circles"), on the iPhone widgets, and on the watch's Body screen and round face part. The "Load look" setting is gone from the iPhone and the watch. Pictures made before still show circles, or those three looks. For Load, the heart wins over them.
+**Load is a heart, with its number inside.** Sergio chose this on Dec 25, 2026 at 1:19 PM Eastern ("Do the heart and the over limit should be red"), and at 1:41 PM that it replaces three looks that took turns by the day, and the setting that picked one. "Load is a heart" below has the rules. It is built on Today in the iPhone app ("As built" under "The circles"). The iPhone widgets, the watch's Body screen and the round face part had it until the cell with the barbell took its place. The "Load look" setting is gone from the iPhone and the watch. Pictures made before still show circles, or those three looks. For Load, the heart wins over them.
 
 ## What this changes in the other design files
 
@@ -132,7 +132,7 @@ As built, on made-up data:
 
 ### Sleep is a cell asleep
 
-Picked on Dec 29, 2026, and not built yet. `docs/three-cells.md` has the pictures, and `sleep_cell` in `three-cells/source/barbell.py` the shapes, in a box of 56.
+Picked on Dec 29, 2026. Built on the iPhone widgets and the watch's Body screen, and not yet on Today. `docs/three-cells.md` has the pictures, and `sleep_cell` in `three-cells/source/barbell.py` the shapes, in a box of 56.
 
 ![Sleep in every range](three-cells/settled/2-sleep.png)
 
@@ -158,7 +158,7 @@ A bean lying down, as tall as Tor, in a white nightcap, in one flat colour, with
 
 ### Load is a cell with a barbell
 
-Picked on Dec 29, 2026, and not built yet. `docs/three-cells.md` has the pictures and what changed from the drawing Sergio picked from. `load_cell` in `three-cells/source/barbell.py` holds the shapes, in a box of 56. It is the same cell on the iPhone, its widgets, the watch's Body screen and the round watch face part.
+Picked on Dec 29, 2026. Built on the iPhone widgets, the watch's Body screen and the round watch face part, and not yet on Today. `docs/three-cells.md` has the pictures and what changed from the drawing Sergio picked from. `load_cell` in `three-cells/source/barbell.py` holds the shapes, in a box of 56. It is the same cell on the iPhone, its widgets, the watch's Body screen and the round watch face part.
 
 ![Load in every state](three-cells/settled/1-load.png)
 
