@@ -53,11 +53,6 @@ extension EnvironmentValues {
 }
 
 extension BodyFace.Band {
-    var colour: Color {
-        switch self {
-        case .go: .lime
-        case .easeOff: .sun
-        case .rest: .coral
-        }
-    }
+    /// Tor's colour in this band, and the band word's beside him on a dark face: lime, orange or red.
+    var colour: Color { Color(CellLook.colour(self)) }
 }
