@@ -1,20 +1,19 @@
 import Foundation
 import FuelCore
 
-/// What `scores.json` says under `sleep` about the three parts of Sleep. They add up to 1.
+/// What `scores.json` says under `sleep` about what Late and Broken take from Sleep.
 struct SleepWeights: Hashable {
-    var hours, onTime, inBed: Double
+    var late, broken: Double
 
-    init(_ hours: Double, _ onTime: Double, _ inBed: Double) { (self.hours, self.onTime, self.inBed) = (hours, onTime, inBed) }
-    init(_ rules: ScoreSettings.Sleep) { self.init(rules.hoursAsleepWeight, rules.onTimeWeight, rules.timeInBedWeight) }
+    init(_ late: Double, _ broken: Double) { (self.late, self.broken) = (late, broken) }
+    init(_ rules: ScoreSettings.Sleep) { self.init(rules.lateTakes, rules.brokenTakes) }
 
     /// Sleep of a day, 0 to 100, as `BodyScores` works it out.
-    func score(_ row: BodyScores.Row) -> Double? {
+    func score(_ row: BodyScores.Row, _ rules: ScoreSettings.Sleep) -> Double? {
         guard let asleep = row.asleep, let needed = row.needed, needed > 0 else { return nil }
-        var (sum, weight) = (hours * min(1, asleep / needed), hours)
-        if let share = row.onTime { (sum, weight) = (sum + onTime * share / 100, weight + onTime) }
-        if let whole = row.inBed, whole > 0 { (sum, weight) = (sum + inBed * min(1, asleep / whole), weight + inBed) }
-        return weight > 0 ? (sum / weight * 100).rounded() : nil
+        var rules = rules
+        (rules.lateTakes, rules.brokenTakes) = (late, broken)
+        return BodyScores.SleepParts(hours: asleep / needed, late: row.late, broken: row.broken, rules).score
     }
 }
 
@@ -141,25 +140,25 @@ struct AppleMoment {
         (naps, napped) = (LiveDay(empty, midnight: midnight), !day.naps.isEmpty)
         sleeps = rows.map { row in
             var kept = BodyScores.Row(k: row.k)
-            (kept.asleep, kept.needed, kept.onTime, kept.inBed) = (row.asleep, row.needed, row.onTime, row.inBed)
+            (kept.asleep, kept.needed, kept.late, kept.broken) = (row.asleep, row.needed, row.late, row.broken)
             return kept
         }
         (self.score, self.now, self.clock, self.settings, self.night) = (score, now, clock, settings, last)
         hour = clock.component(.hour, from: now)
         sinceWorkout = (day.workouts.map(\.end) + own.finished.map(\.end)).max().map { (ms - $0) / 60_000 }
-        hasSleep = sleeps.last.flatMap { SleepWeights(settings.sleep).score($0) } != nil
+        hasSleep = sleeps.last.flatMap { SleepWeights(settings.sleep).score($0, settings.sleep) } != nil
     }
 
     /// What is set against Apple's sleep score: the separate score with the new inputs, and Sleep by these weights without.
     func sleepScore(_ weights: SleepWeights) -> Double? {
-        (settings.live.inputs.new ? inputs?.sleep : nil) ?? weights.score(night)
+        (settings.live.inputs.new ? inputs?.sleep : nil) ?? weights.score(night, settings.sleep)
     }
 
     /// The part Sleep at each of `steps`, with Sleep of every day worked out by these weights.
     func sleep(_ weights: SleepWeights) -> [Double] {
         let rows = sleeps.map { row in
             var row = row
-            row.sleep = weights.score(row)
+            row.sleep = weights.score(row, settings.sleep)
             return row
         }
         guard let usual = LiveReady.usuals(rows, [], TrainingLog(), settings: settings, calendar: clock),

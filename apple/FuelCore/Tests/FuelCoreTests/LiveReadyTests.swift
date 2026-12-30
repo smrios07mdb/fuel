@@ -954,15 +954,31 @@ private func pottering(to hour: Double, bpm: Double = 66) -> [BodyDays.Beat] {
         let days = rows.enumerated().map { record($1, bpm: $0 % 2 == 0 ? 64 : 68) }
         let live = try #require(LiveReady.usuals(rows, days, TrainingLog(age: 40), settings: settings, calendar: calendar))
         #expect(live.wake == ms(7) && live.resting == 54 && live.top == 180)
-        #expect(live.load == 5.6 && live.sleep == 79)
+        // Sleep 79 and 72.8, sent nearer to last night's 80: 1 and 7.2 under it, divided by 2.2.
+        #expect(live.load == 5.6 && live.sleep == 79.5)
         // The last 7 days, yesterday counting most: more than the plain 7.6 and 75.7.
-        #expect(live.recentLoad == 9.3 && live.recentSleep == 72.8)
+        #expect(live.recentLoad == 9.3 && live.recentSleep == 76.7)
         #expect(live.heart == .init(mean: 66, spread: 2))
         #expect(live.active == 500 && live.recentActive == 500)
         let hours = try #require(live.hrvByHour)
         #expect(hours.count == 24 && hours[9] == .init(mean: 50, spread: 0) && hours[16] == .init(mean: 30, spread: 0))
         // With the hour before and after it. The one at 5 AM is the night's, and at 10 PM there is none near.
         #expect(hours[13]!.mean < 40 && hours[13]!.mean > 30 && hours[7]?.mean == 50 && hours[5] == nil && hours[22] == nil)
+    }
+
+    /// The watch divides by 20 and 15 in every version, so what the phone sends has to make up for a Sleep that moves
+    /// further: 44 points under usual is the worst and 33 over the best.
+    @Test func everyVersionOfTheWatchGetsTheSameSleep() throws {
+        #expect([settings.live.sleep.worstUnder, settings.live.sleep.bestOver] == [20, 15])
+        func away(_ sleep: Double) throws -> Double {
+            let rows = rows { $0[30].sleep = sleep }
+            let live = LiveReady.usuals(rows, [], TrainingLog(age: 40), settings: settings, calendar: calendar)
+            return sleep - (try #require(live?.sleep))
+        }
+        // The usual is 80.
+        #expect(try abs(away(36) + 20) < 0.06 && abs(away(80)) < 0.06 && abs(away(96.5) - 7.5) < 0.06)
+        let none = LiveReady.usuals(rows { $0[30].sleep = nil }, [], TrainingLog(age: 40), settings: settings, calendar: calendar)
+        #expect(none?.sleep == 80)
     }
 
     /// The study behind this: yesterday's effort counts most, and it eases over days.

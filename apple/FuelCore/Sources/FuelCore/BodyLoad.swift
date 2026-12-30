@@ -82,7 +82,7 @@ public enum BodyLoad {
         public var restTrace: Bool?
         /// What an easy 30 minute walk, as hard as his own walks, would add to today's Load.
         public var walk: Double?
-        /// How many minutes of sleep need each point of Load above usual adds.
+        /// How many minutes the Load adds to the sleep needed that night. Nil with no Load.
         public var sleepMinutes: Double?
         public var week, month, half: Span?
         /// The last 7 full days against the usual, and the last 30 against the 30 before.
@@ -165,7 +165,7 @@ public enum BodyLoad {
         (reply.load, reply.band, reply.loadFrom, reply.loadTo) = (row.load, row.band, row.loadFrom, row.loadTo)
         (reply.days, reply.need) = (loads.count, least)
         reply.usual = BodyScreen.usual(loads, least).map(shown)
-        reply.sleepMinutes = (settings.sleep.extraHoursPerLoadPointAboveUsual * 60).rounded()
+        reply.sleepMinutes = row.load.map { (BodyScores.needed(for: $0, settings.sleep.need) / 60).rounded() }
         explain(&reply, loads, settings)
 
         // The day by the hour, and what made it.

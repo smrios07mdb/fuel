@@ -39,6 +39,8 @@ public enum BodyScreen {
         /// The sleep needed without the Load of the day the night follows, and what that Load adds to it. The day is
         /// this one, or after midnight and before the night is in (`why` is `nightAhead`) the one before.
         public var base, fromLoad: Double
+        /// True when a usual Load is counted, because the day's own is under it so far or there is none.
+        public var usualLoad: Bool?
     }
 
     /// The 7 days up to the day, for ATP opened, with what stands out in them.
@@ -297,12 +299,16 @@ public enum BodyScreen {
 
         if !over, let wake = BodyScores.usualWake(records, dates, settings.sleep, calendar) {
             // Tonight is the night after this day, or after midnight the one that still ends it.
-            let needed = BodyScores.needed(night: nightAhead ? window : rows.count, rows, records, settings)
+            // Today's Load is still growing, and the bedtime does not move with it until it is over the usual one.
+            let needed = BodyScores.needed(
+                night: nightAhead ? window : rows.count, rows, records, settings, soFar: !nightAhead)
             // Rounded as the two parts the page names, so that they add up to the bedtime.
-            let base = ((needed.seconds - needed.fromLoad) / 60).rounded()
             let forLoad = (needed.fromLoad / 60).rounded()
+            let base = (needed.seconds / 60).rounded() - forLoad
             let bed = (wake.rounded() - base - forLoad).truncatingRemainder(dividingBy: 1440)
-            reply.tonight = Tonight(bed: bed < 0 ? bed + 1440 : bed, wake: wake.rounded(), base: base, fromLoad: forLoad)
+            reply.tonight = Tonight(
+                bed: bed < 0 ? bed + 1440 : bed, wake: wake.rounded(), base: base, fromLoad: forLoad,
+                usualLoad: needed.countsUsual ? true : nil)
         }
         return reply
     }

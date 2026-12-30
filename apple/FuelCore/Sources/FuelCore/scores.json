@@ -7,14 +7,16 @@
     "breathingSame": 0.15
   },
   "sleep": {
-    "hoursAsleepWeight": 0.6,
-    "onTimeWeight": 0.2,
-    "timeInBedWeight": 0.2,
-    "hoursNeeded": 7.75,
-    "extraHoursPerLoadPointAboveUsual": 0.1,
-    "shortfallNights": 3,
-    "shortfallShare": 0.25,
-    "mostExtraHours": 1.5,
+    "hoursZeroAt": 0.45,
+    "lateTakes": 0.3,
+    "brokenTakes": 0.2,
+    "late": { "nights": 13, "leastNights": 3, "lateSpare": 17, "perMinuteLate": 0.0075, "earlySpare": 40, "perRootEarly": 0.4, "earlyOf": 30 },
+    "broken": { "spareMinutes": 12, "fullAfterMinutes": 80 },
+    "need": {
+      "startMinutes": 430, "leastMinutes": 360, "mostMinutes": 570,
+      "loadAddsMost": 117, "loadMiddle": 17.3, "loadWidth": 4.3, "unknownLoadAdds": 25,
+      "shortfallShare": 0.45
+    },
     "onTimeNights": 14,
     "onTimeLeastNights": 3,
     "onTimeZeroAtHoursOff": 2,
@@ -25,7 +27,7 @@
   },
   "ready": {
     "weights": { "hrv": 0.70, "resting": 0.15, "sleep": 0.10, "breathing": 0.05 },
-    "leastSpread": { "hrv": 0.06, "resting": 1, "sleep": 5, "breathing": 0.3 },
+    "leastSpread": { "hrv": 0.06, "resting": 1, "sleep": 11, "breathing": 0.3 },
     "usualNights": 21,
     "usualDays": 60,
     "hrvLeastReadings": 20,
@@ -75,7 +77,7 @@
       "dayHRV": { "leastSpread": 0, "leastShare": 0.1, "spare": 0.5, "full": 3, "low": 0.3, "high": 0.3 },
       "dayHeart": { "leastSpread": 3, "leastShare": 0, "spare": 0.5, "full": 3, "low": 0.6, "high": 0.2 }
     },
-    "sleep": { "worstUnder": 20, "bestOver": 15, "recentWeight": 0.3, "napPerHour": 0.3 },
+    "sleep": { "worstUnder": 20, "bestOver": 15, "sleepPointsAsOne": 2.2, "recentWeight": 0.3, "napPerHour": 0.3 },
     "atRest": {
       "afterWorkoutMinutes": 60, "mostSteps": 20, "blockMinutes": 10, "leastBlocks": 6, "share": 0.25,
       "hrvReadings": 5, "hrvHours": 6, "hrvLeastReadings": 3, "hourReach": 1

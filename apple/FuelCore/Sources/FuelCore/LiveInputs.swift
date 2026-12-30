@@ -14,14 +14,14 @@ enum LiveInputs {
         /// When he fell asleep, in minutes from midnight of the day he woke up on, by the clock where he slept.
         let bedtimes = records.map { day -> Double? in
             guard let night = day.night, let woke = HealthDays.start(of: day.k, calendar: calendar) else { return nil }
-            return BodyScores.clock(night.sleeping?.first?.start ?? night.bed, of: night, woke, calendar)
+            return BodyScores.clock(BodyScores.fellAsleep(night), of: night, woke, calendar)
         }
         return records.indices.map { i in
             guard let night = records[i].night else { return nil }
             let before = bedtimes[max(0, i - rules.bedtimeNights)..<i].compactMap { $0 }
             let usual = before.count >= rules.bedtimeLeastNights ? BodyScores.mean(before) : nil
             let late = bedtimes[i].flatMap { mine in usual.map { mine - $0 } }
-            return sleepScore(asleep: night.asleep, late: late, awake: awake(night), rules)
+            return sleepScore(asleep: night.asleep, late: late, awake: BodyScores.awake(night), rules)
         }
     }
 
@@ -46,15 +46,6 @@ enum LiveInputs {
         // Each part is a whole number of points, as the screens show them.
         let points = known.reduce(0) { $0 + max($1.of - $1.off, 0).rounded() }
         return (points / known.reduce(0) { $0 + $1.of } * 100).rounded()
-    }
-
-    /// Seconds awake between falling asleep and the last waking. Nil when what recorded the night has no stages.
-    private static func awake(_ night: BodyDays.Night) -> Double? {
-        guard let recorded = night.awake else { return nil }
-        guard let sleeping = night.sleeping, !sleeping.isEmpty else { return recorded }
-        let gaps = zip(sleeping, sleeping.dropFirst()).reduce(0) { $0 + max($1.1.start - $1.0.end, 0) } / 1000
-        // `recorded` also has the minutes in bed before the first sleep, and a gap can be time with no record at all.
-        return min(gaps, recorded)
     }
 
     // MARK: Activity

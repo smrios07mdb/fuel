@@ -79,7 +79,7 @@ private func load(_ log: TrainingLog = TrainingLog(age: 40), _ change: (inout Bo
 @Suite struct ScoreSettingsTests {
     @Test func theFileHoldsTheWeightsOfTheDesign() {
         let (sleep, ready) = (settings.sleep, settings.ready.weights)
-        #expect([sleep.hoursAsleepWeight, sleep.onTimeWeight, sleep.timeInBedWeight] == [0.6, 0.2, 0.2])
+        #expect([sleep.hoursZeroAt, sleep.lateTakes, sleep.brokenTakes] == [0.45, 0.3, 0.2])
         #expect([ready.hrv, ready.resting, ready.sleep, ready.breathing] == [0.70, 0.15, 0.10, 0.05])
         #expect(settings.ready.bands.map(\.from) == [57, 37, 0])
         #expect(settings.ready.hrvLeastReadings == 20 && settings.ready.usualNights == 21)
@@ -94,35 +94,104 @@ private func load(_ log: TrainingLog = TrainingLog(age: 40), _ change: (inout Bo
 }
 
 @Suite struct SleepScoreTests {
-    @Test func aFullNightOnTimeScoresHighAndIsMadeOfItsThreeParts() {
-        let row = judged { $0.night = night(0, asleep: 7.75) }
-        // The nights before are a little short, which asks for a little more than 7:45.
-        #expect(row.needed! > 7.75 * 3600 && row.needed! < 8.25 * 3600)
-        #expect(row.onTime == 100)
-        let hours: Double = 60 * 7.75 * 3600 / row.needed!
-        let inBed: Double = 20 * 7.75 / 8
-        #expect(row.sleep == (hours + 20 + inBed).rounded())
+    /// Sleep with 7:40 needed. 67 and up is good, 34 to 66 medium, 33 and under bad. `late` and `awake` are minutes.
+    private func sleep(_ hours: Double, late: Double? = 0, awake: Double? = 0) -> Double {
+        let rules = settings.sleep
+        return BodyScores.SleepParts(
+            hours: hours * 60 / 460, late: late.map { BodyScores.late($0, rules.late) },
+            broken: awake.map { BodyScores.broken($0 * 60, rules.broken) }, rules
+        ).score
     }
 
-    @Test func aShortNightScoresLow() {
-        let row = judged { $0.night = night(0, bed: 1.5, wake: 6, asleep: 4) }
-        #expect(row.sleep! < 60)
-        // Two and a half hours late to bed counts nothing, an hour early up counts half.
-        #expect(row.onTime == 25)
+    @Test func hoursLead() {
+        #expect([8, 7, 6, 5, 4].map { sleep($0) } == [100, 84, 60, 37, 13])
+        #expect(sleep(3) == 0 && sleep(0) == 0)
     }
 
-    @Test func onTimeIsNotKnownUnderThreeNightsAndLeavesItsWeightToTheRest() {
+    @Test func aLateOrBrokenFullNightIsLowerAndNotBad() {
+        let full = 460.0 / 60
+        #expect(sleep(full, late: 120) == 77 && sleep(full, awake: 60) == 88 && sleep(full, late: 400, awake: 400) == 50)
+        // What is free, and the ends.
+        #expect(sleep(full, late: 17, awake: 12) == 100 && sleep(full, late: -40) == 100)
+        #expect(sleep(full, late: 140) == 72 && sleep(full, late: 151) == 70 && sleep(full, awake: 92) == 80)
+        #expect(sleep(full, late: -140) == 96)
+        // Not known takes nothing.
+        #expect(sleep(full, late: nil, awake: nil) == 100)
+    }
+
+    @Test func tenMinutesMoreSleepNeverMovesItByMuchAndNeverDown() {
+        for minutes in 0...600 {
+            for late in [nil, 0, 60, 200] as [Double?] {
+                let step = sleep(Double(minutes + 10) / 60, late: late) - sleep(Double(minutes) / 60, late: late)
+                #expect((0...5).contains(step))
+            }
+        }
+    }
+
+    @Test func aNightIsItsThreeParts() {
+        // Every night before was from 11 PM. An hour late, with 30 minutes awake in the middle and 20 before he fell asleep.
+        let row = judged {
+            var night = night(0, bed: 0, wake: 7, asleep: 6)
+            night.awake = 50 * 60
+            night.sleeping = [.init(start: ms(0, 0), end: ms(0, 3)), .init(start: ms(0, 3.5), end: ms(0, 7))]
+            $0.night = night
+        }
+        #expect(abs(row.late! - 0.0075 * 43) < 1e-9 && abs(row.broken! - 18.0 / 80) < 1e-9)
+        let hours = (6 * 3600 / row.needed! - 0.45) / 0.55
+        #expect(row.sleep == (100 * hours * (1 - 0.3 * row.late! - 0.2 * row.broken!)).rounded())
+    }
+
+    @Test func lateIsNotKnownUnderThreeNightsAndTakesNothing() {
         let row = judged(nights: 2) { $0.night = night(0, wake: 7, asleep: 8) }
-        #expect(row.onTime == nil)
-        #expect(row.sleep! >= 97)
+        #expect(row.late == nil && row.broken == nil && row.onTime == nil && row.sleep == 100)
     }
 
-    @Test func aHardDayAndShortNightsAskForMoreSleepUpToALimit() {
-        let hard = judged(before: { if $0 == -1 { $1.heart = beats(from: 12, minutes: 60, bpm: 156) } })
-        // 6 minutes for each of the about 12 points over a usual of 0.
-        #expect((1.15...1.3).contains((hard.needed! - judged().needed!) / 3600))
-        let short = judged(before: { if $0 > -4 { $1.night = night($0, bed: 1, wake: 5, asleep: 3) } })
-        #expect(short.needed == 9.25 * 3600)
+    /// The need, in minutes.
+    private func need(
+        load: Double?, usual: [Double] = [], short: (needed: Double, asleep: Double)? = nil, nap: Double = 0, soFar: Bool = false
+    ) -> BodyScores.Need {
+        var rows = usual.enumerated().map { n, load in
+            var row = BodyScores.Row(k: "\(n)")
+            row.load = load
+            return row
+        }
+        var last = BodyScores.Row(k: "last")
+        last.load = load
+        if let short { (last.needed, last.asleep) = (short.needed * 60, short.asleep * 60) }
+        rows.append(last)
+        var records = rows.map { BodyDays.Day(k: $0.k) }
+        if nap > 0 { records[rows.count - 1].naps = [.init(start: 0, end: nap * 60_000, asleep: nap * 60)] }
+        return BodyScores.needed(night: rows.count, rows, records, settings, soFar: soFar)
+    }
+
+    @Test func theNeedIsAStartTheLoadTheShortfallAndNaps() {
+        func minutes(_ need: BodyScores.Need) -> Double { (need.seconds / 60).rounded() }
+        // Half of the most at Load 17.3, and never quite nothing.
+        #expect(minutes(need(load: 17.3)) == 430 + 59 && minutes(need(load: 0)) == 432 && minutes(need(load: 21)) == 430 + 82)
+        #expect(minutes(need(load: 17.3, short: (500, 400))) == 534)
+        #expect(minutes(need(load: 17.3, short: (400, 500))) == 489)
+        #expect(minutes(need(load: 17.3, nap: 40)) == 449)
+        // The ends.
+        #expect(minutes(need(load: 21, short: (570, 200))) == 570 && minutes(need(load: 0, nap: 110)) == 360)
+        // With no Load the usual one counts, and with under 7 days of it 25 minutes.
+        #expect(minutes(need(load: nil, usual: Array(repeating: 17.3, count: 7))) == 489)
+        #expect(minutes(need(load: nil, usual: Array(repeating: 17.3, count: 6))) == 455)
+    }
+
+    @Test func untilTheDayEndsItsLoadCountsAsAtLeastTheUsualOne() {
+        let usual = Array(repeating: 12.0, count: 10)
+        let day = [nil, 0, 5, 12, 18].map { need(load: $0, usual: usual, soFar: true) }
+        #expect(day[0].seconds == day[3].seconds && day[1].seconds == day[3].seconds && day[2].seconds == day[3].seconds)
+        #expect(day[4].seconds > day[3].seconds && day[1].countsUsual && !day[4].countsUsual)
+        // Once it is over the Load is what it is.
+        #expect(need(load: 5, usual: usual).seconds < day[2].seconds)
+        #expect(need(load: 0, soFar: true).fromLoad == 25 * 60)
+    }
+
+    @Test func aShortNightIsCarriedOnAndFades() {
+        let after = (0...4).map { ago in judged(before: { if $0 == -ago { $1.night = night($0, asleep: 3) } }).needed! }
+        #expect(after[1] > after[2] && after[2] > after[3] && after[3] > after[4])
+        #expect(judged(before: { if $0 > -4 { $1.night = night($0, bed: 1, wake: 5, asleep: 3) } }).needed == 9.5 * 3600)
     }
 
     @Test func aDayWithOnlyANapHasNoSleepScore() {

@@ -5,9 +5,10 @@ import Foundation
 /// the score itself (`BodyScores`). The page draws it and works out none of it. The rules are in `docs/body.md`,
 /// "What the Sleep page is given".
 public enum BodySleep {
-    /// One part of the score: the points it gave, of the points it could. Whole, and the points add up to the score.
+    /// One part of the score: the points it gave, of the points it could. Hours gives up to 100, and the other two only
+    /// take away: theirs are 0 or below, of 0. Whole, and the points add up to the score.
     public struct Part: Codable, Equatable, Sendable {
-        /// "hours", "onTime" or "inBed".
+        /// "hours", "late" or "broken".
         public var id: String
         public var points, of: Double
     }
@@ -18,15 +19,15 @@ public enum BodySleep {
         public var other: Double?
     }
 
-    /// The hours needed and why, in whole minutes: `start`, `short` and `load` add up to `total`.
+    /// The hours needed and why, in whole minutes: the rest adds up to `total`.
     public struct Need: Codable, Equatable, Sendable {
-        public var total, start, short, load: Double
-        /// How many of the last nights fell short, and how many count.
-        public var shortNights, ofNights: Int
+        /// Where it starts, what the Load of the day before and the shortfall of the night before add. `naps` is what naps
+        /// took off, zero or below.
+        public var total, start, load, short, naps: Double
+        /// What the lower or upper limit changed. Nil when it changed nothing.
+        public var held: Double?
         /// The Load of the day before and the usual it is set against. Nil when not known.
         public var yesterday, usualLoad: Double?
-        /// The limit on what is added, in minutes, when this night reached it.
-        public var limit: Double?
     }
 
     /// The page (`index.html`) reads these exact field names. Nil is not known, never zero.
@@ -39,14 +40,18 @@ public enum BodySleep {
         public var nights, nightsNeeded: Int?
         /// Seconds asleep and in bed.
         public var asleep, inBed: Double?
+        /// Seconds awake between falling asleep and the last waking.
+        public var awake: Double?
+        /// When he fell asleep, milliseconds since 1970.
+        public var fell: Double?
         /// Milliseconds since 1970.
         public var bed, wake: Double?
         /// The time zone the night was slept in, to write both by. Nil when not known.
         public var zone: String?
-        /// The times the night is on time by, in minutes after midnight by the clock, and how far the night was from
-        /// them: above zero is later.
-        public var usualBed, usualWake, bedOff, wakeOff: Double?
-        /// How many nights before this one it takes to be judged on time.
+        /// When he usually falls asleep, in minutes after midnight by the clock, and how far the night was from it:
+        /// above zero is later.
+        public var usualBed, bedOff: Double?
+        /// How many nights before this one it takes for that usual.
         public var onTimeNeeded: Int?
         public var parts: [Part]?
         /// Only when what recorded the night tells the stages apart.
@@ -125,7 +130,7 @@ public enum BodySleep {
         if let night = records[end].night, let score = row.sleep, let needed = row.needed {
             let dates = rows.map { HealthDays.start(of: $0.k, calendar: calendar) ?? day }
             let settling = BodyScores.settling(records, settings.sleep)
-            let times = BodyScores.usualTimes(end, records, dates, settling, settings, calendar)
+            let usually = BodyScores.usualFellAsleep(end, records, dates, settling, settings, calendar)
             let tile = BodyScreen.number("sleep", score, usual, settings)
             (reply.score, reply.usual, reply.diff) = (tile.value, tile.usual, tile.diff)
             if usual != nil {
@@ -136,27 +141,22 @@ public enum BodySleep {
             }
             (reply.asleep, reply.inBed) = (night.asleep, night.inBed)
             (reply.bed, reply.wake, reply.zone) = (night.bed, night.wake, night.zone)
-            if let times {
-                func clock(_ minutes: Double) -> Double {
-                    let at = minutes.rounded().truncatingRemainder(dividingBy: 1440)
-                    return at < 0 ? at + 1440 : at
-                }
-                (reply.usualBed, reply.usualWake) = (clock(times.bed), clock(times.wake))
-                reply.bedOff = (BodyScores.clock(night.bed, of: night, day, calendar) - times.bed).rounded()
-                reply.wakeOff = (BodyScores.clock(night.wake, of: night, day, calendar) - times.wake).rounded()
+            (reply.awake, reply.fell) = (BodyScores.awake(night), BodyScores.fellAsleep(night))
+            if let usually {
+                let at = usually.rounded().truncatingRemainder(dividingBy: 1440)
+                reply.usualBed = at < 0 ? at + 1440 : at
+                reply.bedOff = (BodyScores.clock(reply.fell!, of: night, day, calendar) - usually).rounded()
             } else {
-                reply.onTimeNeeded = settling[end] ?? settings.sleep.onTimeLeastNights
-            }
-            let onTime = times.map {
-                BodyScores.onTimeShare(night, $0, day: day, settings.sleep, calendar)
+                reply.onTimeNeeded = settling[end] ?? settings.sleep.late.leastNights
             }
             reply.parts = points(
-                BodyScores.sleepParts(night, needed: needed, onTime: onTime, settings.sleep), of: score)
+                BodyScores.SleepParts(
+                    hours: night.asleep / needed, late: row.late, broken: row.broken, settings.sleep))
             reply.stages = stages(night)
-            reply.need = need(BodyScores.needed(night: end, rows, records, settings), needed, rows, end, settings)
+            reply.need = need(BodyScores.needed(night: end, rows, records, settings), needed, settings.sleep.need)
         }
 
-        reply.line = settings.sleep.hoursNeeded * 3600
+        reply.line = settings.sleep.need.startMinutes * 60
         let hours = BodyReading.Marks(id: "asleep", keys: rows.map(\.k), values: rows.map(\.asleep))
         let halfDays = settings.week.halfYearWeeks * 7
         if rows.suffix(halfDays).contains(where: { $0.asleep != nil }) {
@@ -173,15 +173,16 @@ public enum BodySleep {
         return reply
     }
 
-    /// The parts that are known as whole points out of whole points, which add up to the score and to 100. Each is
-    /// rounded down, and the points left go to the ones that lost most by that.
-    static func points(_ parts: [BodyScores.SleepPart], of score: Double) -> [Part] {
-        let counted = parts.filter { $0.value != nil }
-        let weight = counted.reduce(0) { $0 + $1.weight }
-        guard weight > 0 else { return [] }
-        let most = whole(counted.map { $0.weight / weight * 100 }, adding: 100)
-        let got = whole(counted.map { $0.weight / weight * 100 * $0.value! }, adding: score)
-        return counted.indices.map { Part(id: counted[$0].id, points: got[$0], of: most[$0]) }
+    /// The parts that are known as whole points which add up to the score. What the two others take is rounded down, and
+    /// the points left go to the one that lost most by that.
+    static func points(_ parts: BodyScores.SleepParts) -> [Part] {
+        let gives = parts.hours * 100
+        let takes = [("late", parts.late), ("broken", parts.broken)].compactMap { id, share in
+            share.map { (id: id, points: gives * $0) }
+        }
+        let taken = whole(takes.map(\.points), adding: gives.rounded() - parts.score)
+        return [Part(id: "hours", points: gives.rounded(), of: 100)]
+            + zip(takes, taken).map { Part(id: $0.id, points: 0 - $1, of: 0) }
     }
 
     private static func whole(_ exact: [Double], adding total: Double) -> [Double] {
@@ -203,19 +204,25 @@ public enum BodySleep {
     }
 
     /// The need as it is shown: whole minutes that add up. `seconds` is the row's own.
-    private static func need(
-        _ need: BodyScores.Need, _ seconds: Double, _ rows: [BodyScores.Row], _ end: Int, _ all: ScoreSettings
-    ) -> Need {
-        let total = (seconds / 60).rounded()
-        let start = (all.sleep.hoursNeeded * 60).rounded()
-        // Rounding alone can leave a minute over, which is Load's only when Load added something. Under a second is noise.
-        let short = need.fromLoad < 1 ? total - start : min((need.fromShort / 60).rounded(), total - start)
+    private static func need(_ need: BodyScores.Need, _ seconds: Double, _ rules: ScoreSettings.Sleep.Need) -> Need {
+        let (total, start) = ((seconds / 60).rounded(), rules.startMinutes.rounded())
+        var (load, short, naps) = ((need.fromLoad / 60).rounded(), (need.fromShort / 60).rounded(), -(need.naps / 60).rounded())
+        var held: Double?
+        let over = total - start - load - short - naps
+        if total == rules.leastMinutes || total == rules.mostMinutes, over != 0 {
+            held = over
+        } else if short > 0 {
+            // Rounding alone can leave a minute.
+            short += over
+        } else if naps < 0 {
+            naps += over
+        } else {
+            load += over
+        }
         func tenth(_ load: Double) -> Double { (load * 10).rounded() / 10 }
-        let limit = all.sleep.mostExtraHours * 60
         return Need(
-            total: total, start: start, short: short, load: total - start - short, shortNights: need.shortNights,
-            ofNights: all.sleep.shortfallNights, yesterday: need.load, usualLoad: need.usualLoad.map(tenth),
-            limit: total >= start + limit.rounded() ? limit.rounded() : nil)
+            total: total, start: start, load: load, short: short, naps: naps, held: held, yesterday: need.load,
+            usualLoad: need.usualLoad.map(tenth))
     }
 
     /// One plain sentence about the hours of a span against where the need starts.

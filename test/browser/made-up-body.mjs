@@ -93,8 +93,8 @@ export const bodyHalf = (k, more = {}) => ({
 // The Sleep page (docs/today-pages/06-sleep.png): a short night, 6:48 asleep of the 8:00 needed. `sleepDay` is that day as
 // Today has it, and `bodySleep` is what BodySleep.swift in apple/FuelCore hands the page for it.
 export const sleepDay = (k, more = {}) => bodyDay(k, {
-  sleep: 84, asleep: 408 * 60, bed: at(k, -1, 23, 20), wake: at(k, 0, 7, 9),
-  tonight: { bed: 22 * 60 + 45, wake: 6 * 60 + 45, base: 480, fromLoad: 0 }, ...more,
+  sleep: 62, asleep: 408 * 60, bed: at(k, -1, 23, 20), wake: at(k, 0, 7, 9),
+  tonight: { bed: 22 * 60 + 45, wake: 6 * 60 + 45, base: 450, fromLoad: 30 }, ...more,
 });
 // Hours asleep of the last 7 nights, in minutes, last night at the end
 const NIGHTS = [444, 426, 378, 445, 450, 440, 408];
@@ -104,19 +104,19 @@ export const bodySleep = (k, day = sleepDay(k), more = {}) => {
   const week = NIGHTS.map((_, i) => ({ k: addDays(k, i - 6), value: hours(i) }));
   const month = Array.from({ length: 30 }, (_, i) => week[i - 23] ?? { k: addDays(k, i - 29), value: NIGHTS[(i * 3) % 6] * 60 });
   const half = Array.from({ length: 26 }, (_, i) => ({ k: addDays(k, (i - 25) * 7 - 6), to: addDays(k, (i - 25) * 7), value: NIGHTS[(i * 5) % 6] * 60 }));
-  const title = night ? 'Under 7:45 asleep on each of the last 7 nights.' : 'No night to add. The six nights before are below.';
+  const title = night ? 'Under 7:10 asleep on 3 of the last 7 nights.' : 'No night to add. The six nights before are below.';
   return {
-    ok: true, k, line: 465 * 60,
+    ok: true, k, line: 430 * 60,
     ...(night && {
-      score: day.sleep, usual: 81, diff: day.sleep - 81, low: 76, high: 88, asleep: day.asleep, inBed: 469 * 60, bed: day.bed, wake: day.wake,
-      usualBed: 22 * 60 + 50, usualWake: 6 * 60 + 45, bedOff: 30, wakeOff: 24,
-      parts: [{ id: 'hours', points: 51, of: 60 }, { id: 'onTime', points: 16, of: 20 }, { id: 'inBed', points: 17, of: 20 }],
+      score: day.sleep, usual: 70, diff: day.sleep - 70, low: 62, high: 78, asleep: day.asleep, inBed: 469 * 60, awake: 61 * 60, fell: day.bed, bed: day.bed, wake: day.wake,
+      usualBed: 22 * 60 + 50, bedOff: 30,
+      parts: [{ id: 'hours', points: 73, of: 100 }, { id: 'late', points: -2, of: 0 }, { id: 'broken', points: -9, of: 0 }],
       stages: { deep: 62 * 60, core: 230 * 60, rem: 116 * 60, awake: 61 * 60 },
-      need: { total: 480, start: 465, short: 15, load: 0, shortNights: 3, ofNights: 3, yesterday: 6.8, usualLoad: 11.6 },
+      need: { total: 480, start: 430, load: 30, short: 20, naps: 0, yesterday: 12.8, usualLoad: 11.6 },
     }),
-    week: { marks: week, title }, month: { marks: month, title: 'Under 7:45 asleep on each of the last 30 nights.' },
-    half: { marks: half, title: 'Under 7:45 asleep in each of the last 26 weeks.' },
-    last7: { id: 'sleep', value: 80, usual: 81, diff: -1 }, last30: { id: 'sleep', value: 81, usual: 79, diff: 2 },
+    week: { marks: week, title }, month: { marks: month, title: 'Under 7:10 asleep on 3 of the last 30 nights.' },
+    half: { marks: half, title: 'Under 7:10 asleep in 8 of the last 26 weeks.' },
+    last7: { id: 'sleep', value: 69, usual: 70, diff: -1 }, last30: { id: 'sleep', value: 70, usual: 68, diff: 2 },
     ...more,
   };
 };
@@ -262,7 +262,7 @@ export const bodyLoad = (k, day = loadDay(k), more = {}) => {
   const lastAt = 14 * 60 + 10;
   return {
     ok: true, k, load: day.load, band: day.band, loadFrom: day.loadFrom, loadTo: day.loadTo,
-    usual: 11.6, days: 30, need: 7, spread: 2.9, plain: true, sleepMinutes: 6, walk: .3,
+    usual: 11.6, days: 30, need: 7, spread: 2.9, plain: true, sleepMinutes: 29, walk: .3,
     ...(day.load != null && {
       line: [...DAY_LINE.map((load, i) => ({ at: i * 60, load })), { at: lastAt, load: day.load }],
       sessions: [session(lift, 70, 53), session(walk, 35, 8)].filter(Boolean), rest: 39,

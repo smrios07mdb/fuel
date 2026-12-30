@@ -387,7 +387,14 @@ public struct LiveReady: Equatable, Sendable {
         }
         (live.load, live.recentLoad) = (usual(past.map { rows[$0].load }), recent { rows[$0].load })
         (live.active, live.recentActive) = (usual(past.map { records[$0].active }), recent { records[$0].active })
-        (live.sleep, live.recentSleep) = (usual(slept.map { rows[$0].sleep }), recent { rows[$0].sleep })
+        // Every watch app counts how far Sleep is from these two in the points of an older, flatter Sleep. So they are sent
+        // as near to last night's as they would have been then. With no night only the two are compared.
+        let (usualSleep, recentSleep) = (usual(slept.map { rows[$0].sleep }), recent { rows[$0].sleep })
+        func near(_ sleep: Double?) -> Double? {
+            guard let sleep, let last = today.sleep ?? usualSleep else { return sleep }
+            return shown(last + (sleep - last) / rules.sleep.sleepPointsAsOne)
+        }
+        (live.sleep, live.recentSleep) = (near(usualSleep), near(recentSleep))
 
         let nights = LiveInputs.sleepScores(records, rules.inputs.sleep, calendar)
         var inputs = PackBody.Live.Inputs()
