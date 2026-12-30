@@ -46,6 +46,7 @@ struct FaceProvider: TimelineProvider {
 /// A Home Screen widget: its ground, and one colour where iOS wants that.
 private struct HomeScreen<Content: View, Ground: View>: View {
     @Environment(\.widgetRenderingMode) private var mode
+    let face: WidgetFace
     let link: WidgetFace.Link
     @ViewBuilder let content: Content
     @ViewBuilder let ground: Ground
@@ -53,6 +54,8 @@ private struct HomeScreen<Content: View, Ground: View>: View {
     var body: some View {
         content
             .environment(\.oneColour, mode != .fullColor)
+            .environment(\.card, face.card)
+            .environment(\.loadColour, face.loadColour)
             .containerBackground(for: .widget) { ground }
             .widgetURL(link.url)
     }
@@ -61,7 +64,9 @@ private struct HomeScreen<Content: View, Ground: View>: View {
 struct BodyWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: WidgetFace.Kind.body.rawValue, provider: FaceProvider()) { entry in
-            HomeScreen(link: .today) { MediumView(face: entry.face, food: false) } ground: { CellGround() }
+            HomeScreen(face: entry.face, link: .today) { BodyView(face: entry.face) } ground: {
+                CardGround(card: entry.face.card)
+            }
         }
         .configurationDisplayName("Body")
         .description("ATP, with your sleep and Load.")
@@ -73,7 +78,9 @@ struct BodyWidget: Widget {
 struct BodyFoodWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: WidgetFace.Kind.bodyFood.rawValue, provider: FaceProvider()) { entry in
-            HomeScreen(link: .today) { MediumView(face: entry.face, food: true) } ground: { CellGround() }
+            HomeScreen(face: entry.face, link: .today) { MediumView(face: entry.face) } ground: {
+                CardGround(card: entry.face.card)
+            }
         }
         .configurationDisplayName("Body and food")
         .description("ATP, with the kcal and protein left today.")
@@ -85,7 +92,9 @@ struct BodyFoodWidget: Widget {
 struct LargeWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: WidgetFace.Kind.large.rawValue, provider: FaceProvider()) { entry in
-            HomeScreen(link: .today) { LargeView(face: entry.face) } ground: { LargeGround() }
+            HomeScreen(face: entry.face, link: .today) { LargeView(face: entry.face) } ground: {
+                LargeGround(card: entry.face.card)
+            }
         }
         .configurationDisplayName("Body, large")
         .description("Sleep, ATP and Load, with four readings against your usual.")
@@ -97,7 +106,9 @@ struct LargeWidget: Widget {
 struct ReadyWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: WidgetFace.Kind.ready.rawValue, provider: FaceProvider()) { entry in
-            HomeScreen(link: .today) { SmallReadyView(face: entry.face) } ground: { CellGround() }
+            HomeScreen(face: entry.face, link: .today) { SmallReadyView(face: entry.face) } ground: {
+                CardGround(card: entry.face.card)
+            }
         }
         .configurationDisplayName("ATP")
         .description("How rested you are, and the Load to aim for.")
@@ -109,7 +120,7 @@ struct ReadyWidget: Widget {
 struct FoodWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: WidgetFace.Kind.food.rawValue, provider: FaceProvider()) { entry in
-            HomeScreen(link: .foods) { SmallFoodView(face: entry.face) } ground: { PaperGround() }
+            HomeScreen(face: entry.face, link: .foods) { SmallFoodView(face: entry.face) } ground: { PaperGround() }
         }
         .configurationDisplayName("Food left")
         .description("The kcal and protein left today.")

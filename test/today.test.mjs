@@ -1503,14 +1503,17 @@ test('Tor at the widths in docs/widgets.md fits the widgets of the smallest iPho
     return found.slice(1).map(Number);
   };
   const [smallest, larger, noScore] = read2(/face\.band != nil \? compact \? (\d+) : (\d+) : compact \? (\d+) :/);
-  assert.deepEqual([larger, smallest], said('| A. Body |'), 'medium: the doc and the code');
+  assert.deepEqual([larger, smallest], said('| B. Body and food |'), 'medium: the doc and the code');
   // 148 high, less the edge of 2 and the membrane 7.5 in from it, twice. With no score, "Open mTOR" is 17 under Tor.
   const inside = 148 - 2 * (2 + 7.5);
   assert.ok(smallest <= inside && noScore + 17 <= inside, 'medium: too high');
-  // Flexing, the arms reach from -6.7 to 62.7 in the box of 56. No reading goes under them.
-  const [flexed] = read2(/tor \* \(proud \? ([\d.]+) :/), [gap] = read2(/let gap: CGFloat = proud \? (\d+) :/);
-  for (const width of [smallest, larger])
-    assert.ok(flexed * width / 2 + gap >= width * 34.7 / 56, `medium ${width}: the arms reach the readings`);
+  // Flexing, the arms reach from -6.7 to 62.7 in the box of 56, and their line 1 more. No reading goes under them, in
+  // any pose: he has his arms all day.
+  const [reach, line] = read2(/let middle = tor \* \(1 \+ 2 \* ([\d.]+) \/ 56\) \+ (\d+)/), [gap] = read2(/let gap: CGFloat = (\d+)/);
+  assert.ok(reach >= 6.7 && line >= 2 && gap >= 0, 'medium: the arms reach the readings');
+  // The two columns still hold a bar, and the widest reading at its smallest size.
+  const [edge] = read2(/let edge: CGFloat = compact \? (\d+) : \d+\s+let gap/);
+  assert.ok((321 - 2 * edge - (smallest * (1 + 2 * reach / 56) + line)) / 2 - gap >= 76, 'medium: the columns are too narrow');
 
   const [smallSmallest, smallLarger] = read2(/let tor: CGFloat = compact \? (\d+) : (\d+)/);
   assert.deepEqual([smallLarger, smallSmallest], said('| ATP |'), 'small: the doc and the code');
@@ -1518,6 +1521,86 @@ test('Tor at the widths in docs/widgets.md fits the widgets of the smallest iPho
   const [top] = read2(/\.padding\(\.top, compact \? (\d+) : \d+\)\s+foot/);
   const [under] = read2(/\.padding\(\.bottom, compact \? (\d+) : \d+\)\s+\.frame\(maxHeight/);
   assert.ok(top + low * smallSmallest <= 148 - under - 11 - 3 - 24, 'small: Tor runs into the Load');
+});
+
+// docs/widget-cells.md, layout A: Sleep, Tor and Load as three cells in a row on the medium Body widget.
+test('the three cells of the Body widget have the sizes of docs/widget-cells.md and fit the smallest iPhone', () => {
+  const swift = read('apple/PhoneWidget/Views.swift'), body = swift.split('struct BodyView')[1].split('\nstruct ')[0];
+  const num = re => { const found = body.match(re); assert.ok(found, `BodyView no longer has ${re}`); return found.slice(1).map(Number); };
+  const [side] = num(/side = \(size\.height \* ([\d.]+)\)\.rounded\(\)/), [tor] = num(/tor = \(size\.height \* ([\d.]+)\)\.rounded\(\)/);
+  const [under, narrow, wide] = num(/edge = size\.width < (\d+) \? (\d+) : (\d+)/);
+  const [reach, line] = num(/\(tor \* ([\d.]+) \/ 56 \+ (\d+)\)/);
+  const [name, bar, words] = num(/static let \(name, bar, words\): \(CGFloat, CGFloat, CGFloat\) = \((\d+), (\d+), (\d+)\)/);
+  const sizes = (w, h) => ({ side: Math.round(h * side), tor: Math.round(h * tor), edge: w < under ? narrow : wide });
+  // The table "Sizes" of the doc, and the row of docs/widgets.md.
+  const row = start => read('docs/widget-cells.md').split('\n').find(l => l.startsWith(start) && l.split('|').length === 7).split('|').slice(3, 6).map(c => Number(c.trim()));
+  const all = [[364, 170], [338, 158], [321, 148]].map(([w, h]) => sizes(w, h));
+  assert.deepEqual(all.map(s => s.side), row('| Sleep and Load |'));
+  assert.deepEqual(all.map(s => s.tor), row('| Tor |'));
+  assert.deepEqual(all.map(s => s.edge), row('| Space at the left and right edge |'));
+  const said = read('docs/widgets.md').split('\n').find(l => l.startsWith('| A. Body |'));
+  assert.match(said, new RegExp(`${all[0].tor} wide \\(${all[2].tor} on the smallest iPhone\\)`));
+  assert.match(said, new RegExp(`${all[0].side} wide \\(${all[2].side} on the smallest iPhone\\)`));
+  for (const [i, [w, h]] of [[364, 170], [338, 158], [321, 148]].entries()) {
+    const s = all[i], arms = s.tor * reach / 56 + line;
+    // Each cell has its column, from the edge to where Tor's widest arms end.
+    assert.ok((w - s.tor) / 2 - arms - s.edge >= s.side, `${w}: a cell is wider than its column`);
+    // The name, the cell, the bar and the words, inside the dotted line 9.5 from each edge.
+    const high = name + 1 + s.side + 5 + bar + 2 + words;
+    assert.ok(high <= h - 2 * 9.5, `${w}: too high`);
+    // Tor's middle is as high as the middle of the two cells, and he ends above the words.
+    const middle = (h - high) / 2 + name + 1 + s.side / 2;
+    assert.ok(middle - s.tor / 2 >= 9.5 && middle + s.tor / 2 <= (h + high) / 2 - words, `${w}: Tor runs into the words or the edge`);
+  }
+  assert.deepEqual([name, bar, words], [19, 10, 17]);
+  assert.match(read('docs/widget-cells.md'), /These are 139 high at 170 and 128 at 148/);
+  assert.equal(name + 1 + all[0].side + 5 + bar + 2 + words, 139);
+  assert.equal(name + 1 + all[2].side + 5 + bar + 2 + words, 128);
+});
+
+test('the Body widget keeps what there is when a score is missing, and writes nothing under 14', () => {
+  const swift = read('apple/PhoneWidget/Views.swift'), body = swift.split('struct BodyView')[1].split('\nstruct ')[0];
+  // No Sleep score: no bar and no words. Sleep goes by its own data, not by ATP.
+  assert.match(body, /let scored = face\.sleep != \.unknown/);
+  assert.match(body, /bar: scored \? face\.sleptPart\.map/);
+  assert.match(body, /if !scored \|\| face\.asleep == \.unknown \{\s+nil/);
+  // Load missing with an aim: the bar stays without its mark, and the aim's words stay.
+  assert.match(body, /let mark = face\.load == \.unknown \? nil : face\.load\.part/);
+  assert.match(body, /bar: face\.aimPart\.map \{ \.load\(aim: \$0, mark: mark, loadColour\.colour\) \}/);
+  assert.match(body, /words: face\.aim\.map/);
+  // No ATP of today: "Open mTOR" under Tor, and VoiceOver's words are as they were.
+  assert.match(body, /if face\.band == nil \{\s+Text\(WidgetFace\.open\)\.font\(Type\.sans\(14, \.bold\)\)/);
+  assert.match(body, /accessibilityLabel\(face\.bodyWords\)/);
+  // In one colour: no dotted line, and Tor keeps his arms on this widget only.
+  assert.match(body, /if !oneColour \{ Membrane/);
+  assert.equal(swift.split('armsInOneColour: true').length, 2);
+  const sizes = [...(swift + read('apple/PhoneWidget/Parts.swift')).matchAll(/(?:Type\.sans|\.display)\((\d+)/g)].map(m => Number(m[1]));
+  assert.ok(sizes.length > 20 && Math.min(...sizes) >= 14, 'a widget writes under 14');
+});
+
+// docs/three-cells.md, "The two choices" and "Every colour, in one place".
+test('the iPhone widgets take every colour of the cells from the shared code, and the two choices from one place', () => {
+  const files = ['Parts', 'Views', 'PhoneWidgets', 'Shapes'].map(f => read(`apple/PhoneWidget/${f}.swift`)).join('\n');
+  const cells = read('apple/Widget/CellParts.swift');
+  // No widget fixes a card or a colour of Load: each reads `card` and `loadColour` of the face.
+  assert.doesNotMatch(files + cells, /\.(grape|jade|spring|sunny|turquoise|night|soft|sunshine)\b/);
+  assert.doesNotMatch(files, /Color\.violet|ground: \.violet|MitoPart|LoadPart\(|LoadDrawing|ScoreBar/);
+  assert.match(read('apple/PhoneWidget/PhoneWidgets.swift'), /\.environment\(\\\.card, face\.card\)\s+\.environment\(\\\.loadColour, face\.loadColour\)/);
+  assert.match(read('apple/FuelCore/Sources/FuelCore/Face/WidgetFace.swift'), /public var card = ScoreCard\.first\s+public var loadColour = LoadColour\.first/);
+  // The cells name no colour of their own, but the white of an eye and of the sweat drop.
+  assert.deepEqual([...cells.matchAll(/hex: 0x\w+|CellColour\(0x\w+/g)].map(m => m[0]), []);
+  // The bar under Sleep has the cell's colour, and Load's aim has Load's, in place of pink and lime.
+  const bar = read('apple/PhoneWidget/Parts.swift').split('struct ReadingBar')[1].split('\nstruct ')[0];
+  assert.match(bar, /case \.slept\(let part, let colour\):\s+block\(0, part, oneColour \? \.white : Color\(colour\)\)/);
+  assert.match(bar, /case \.load\(let aim, _, let colour\):\s+block\(aim\.lowerBound, aim\.upperBound, oneColour \? \.white\.opacity\(0\.4\) : Color\(colour\)\)/);
+  assert.doesNotMatch(bar, /\.pink/);
+  assert.match(bar, /card\.track/);
+  assert.match(bar, /card\.aimEdge/);
+  // The Lock Screen's Load circle is the cell in one colour, and Tor has no arms there.
+  const views = read('apple/PhoneWidget/Views.swift');
+  assert.match(views, /LoadCellPart\(cell: LoadCell\(face\), ground: \.tint\)/);
+  assert.equal(views.split('place: .lockScreen').length, 3);
+  for (const place of ['largeWidget', 'mediumWidget', 'smallWidget']) assert.ok(views.includes(`place: .${place}`), place);
 });
 
 // docs/widget-cells.md: the app works out the aim from Tor's colour. wide.py drew the pictures from these days.

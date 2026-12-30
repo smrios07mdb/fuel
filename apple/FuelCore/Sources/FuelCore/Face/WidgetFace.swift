@@ -91,6 +91,10 @@ public struct WidgetFace: Equatable, Sendable {
     public let noScore: String
     /// Nil with no targets saved.
     public let kcal, protein: Amount?
+    /// The two choices of `docs/three-cells.md`: the card the widgets stand on, and Load's colour. Every widget reads
+    /// them here and nowhere else. Until Settings saves them, they are what a new install has.
+    public var card = ScoreCard.first
+    public var loadColour = LoadColour.first
 
     public init(_ record: WidgetRecord?, at date: Date, timeZone: TimeZone = .current) {
         let today = Day.name(date, timeZone: timeZone)

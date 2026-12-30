@@ -1,6 +1,6 @@
 # Three cells for Sleep, ATP and Load
 
-Sergio picked on Dec 29 and 30, 2026. The shapes, the fixed lines, Sleep's steps, Tor's arms, the plain finish and the colours are settled. Load's colour and the card are two choices he makes in Settings. The shapes and the colours are in the shared code (build task 2). No screen draws them yet: until the other build tasks are done, the app draws Sleep as a mitochondrion and Load as a heart (`docs/today-health.md`).
+Sergio picked on Dec 29 and 30, 2026. The shapes, the fixed lines, Sleep's steps, Tor's arms, the plain finish and the colours are settled. Load's colour and the card are two choices he makes in Settings. The shapes and the colours are in the shared code (build task 2), and the iPhone widgets draw them (build task 5). Today and the watch do not yet: until their build tasks are done, they draw Sleep as a mitochondrion and Load as a heart (`docs/today-health.md`).
 
 Every number in the pictures is made up.
 
@@ -115,11 +115,12 @@ Where they are drawn, and where not:
 | --- | --- | --- |
 | Today | yes | 23 free between Tor and Sleep or Load at 96 wide, and the arms need up to 13 a side |
 | Large widget | yes | 32 free at 76 wide, and the arms need up to 10 |
-| Medium widget | yes | Tor stands alone in the middle, 124 wide. The arms need up to 16, and stay clear of the Sleep and Load readings beside him. `docs/widget-cells.md` has the layout with three cells that replaces it |
+| Medium widget, Body | yes | Tor is 116 wide between the Sleep and Load cells (`docs/widget-cells.md`). The arms need up to 15, and the two columns end where they end. He has them in one colour too, as a white line with open fists: there is room |
+| Medium widget, Body and food | yes | Tor stands alone in the middle, 124 wide. The arms need up to 16, and stay clear of the kcal and the protein beside him |
 | Small widget | yes | Tor is 100 wide in a widget of 170, with nothing beside him. The arms need up to 13. Until now it had no arms |
 | Watch, Body screen | **no** | the three stand 6 apart at 57 wide, and the arms need 4 to 8 a side: they touch Sleep and Load. Sheet 3 shows it |
 | Watch face, round part and rectangle | **no** | the circle cuts the arms off, and Tor cannot be made smaller beside the clock |
-| Lock Screen and one colour | **no** | the circle is 60 wide, as on the watch |
+| Lock Screen and one colour | **no** | the circle is 60 wide, as on the watch. The Body widget alone keeps them in one colour (above) |
 
 So the arms never touch Sleep, Load or the clock.
 
@@ -258,6 +259,7 @@ Each is one pull request. All of it is picked, so they can start once this file 
 3. **The two choices in Settings.** A task of its own, not part of this file's drawings: Load's colour and the card, each saved in the data and its backups, sent to the widgets and, for Load's colour, to the watch in the pack. It starts on Grape and Night blue, and offers all 20 pairs.
 4. **Watch.** The Body screen, and the round Load face part in Black, Light and one colour (`apple/Watch/Body/BodyPage.swift`, `apple/Widget/LoadPart.swift`, `MitoPart.swift`). Load in its chosen colour. Tor with no arms on the watch. Type-check for the 32-bit watch.
 5. **iPhone widgets.** The chosen card as the ground of the large, medium and small widgets, in place of violet. The large widget and the Lock Screen circle for Load (`apple/PhoneWidget/Views.swift`). The bar under Sleep takes the cell's colour in place of pink, on the large and medium widgets; the small widget has no Sleep bar. Load's aim on its bar takes Load's colour on all three (`ScoreBar` and `ReadingBar` in `apple/PhoneWidget/Parts.swift`). Tor has his arms on all three, in the pose of his colour. `bash docs/widgets/source/render.sh` then draws them again.
+   **Done**, with the medium Body widget in layout A of `docs/widget-cells.md`. `apple/Widget/CellParts.swift` draws Sleep and Load from FuelCore, and `TorPart.swift` Tor on a card with his three poses. Every widget reads the card and Load's colour from `WidgetFace`, which has Night blue and Grape until task 3 saves the choices. [Each widget under its drawing](widgets/built/beside-the-sheets.png), on the five days. Where they differ from the sheets: the Lock Screen's Load cell is 60 wide in its circle of 76, as `docs/widgets.md` says, where the sheet drew it about 70. In one colour the bodies are at 36%, dimmer than on the sheets, as in task 2. The small widget and "Body and food" keep a faint blob behind Tor, which the sheet left out. On the large widget the faint mitochondrion is under ATP, where the sheet drew it under Load: the aim is written there, and faint shapes never sit under text. With no score it writes "Open mTOR" at its foot, as before. On the smallest iPhone the small widget has no faint mitochondrion: Tor's arms took its place. The sheet of layout A drew its morning with a Load of 1.8, not 4.2.
 6. **The page.** The table's colours as tokens in one place. The scores card on the chosen card. Sleep and Load on Today in `page/today.js`, Tor with his arms, the bar under Sleep in the cell's colour, and Load's aim on its bar in Load's colour. A test in `test/today.test.mjs` holds the page to `three-cells/source/barbell.py`.
 7. **Pictures of the built screens**, drawn from the app's own code, beside these sheets. Then one look on the watch itself.
 

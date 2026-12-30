@@ -1,3 +1,4 @@
+import FuelCore
 import SwiftUI
 
 // The drawings of `docs/today-health/source/gen.py` and `base.py`, with their SVG paths as they are there.
@@ -149,6 +150,9 @@ extension EnvironmentValues {
     /// True where iOS draws the widget in one colour: the lock screen, and a tinted or clear Home Screen. There only how
     /// solid a colour is counts, so an ink edge would be as white as what it goes round.
     @Entry var oneColour = false
+    /// The two choices of `docs/three-cells.md`, as `WidgetFace` has them: the card a widget stands on, and Load's colour.
+    @Entry var card = ScoreCard.first
+    @Entry var loadColour = LoadColour.first
 }
 
 // MARK: The icons
