@@ -88,10 +88,10 @@ function noReady(b,now,bare){ // why a day has no number. bare: the reason alone
   return bare?cap(why):(now?`No ${SCORE} today: `:`No ${SCORE} for this day: `)+why;
 }
 const TREND={up:'up',level:'level',down:'down'}; // heart rate variability over the last week
-function warningsHTML(b,now,opens){ // readings far from usual, which Ready leaves out. It names them and says no more. opens: each leads to its reading's page
+function warningsHTML(b,now,opens){ // readings far above usual, which Ready leaves out. It names them and says no more. opens: each leads to its reading's page
   const night=now?'Last night':'That night';
-  const list=(b.warnings||[]).map(w=>{const d=Math.abs(w.diff),where=w.diff>0?'above':'below';
-    const id=w.id==='wrist'?'wrist':'breathing',said=id==='wrist'?`${night} your wrist temperature was ${one(d)}\u00a0°C ${where} your usual.`:`${night} your breathing rate was ${one(d)} a minute ${where} your usual.`;
+  const list=(b.warnings||[]).filter(w=>w.diff>0).map(w=>{const d=w.diff; // one far below usual is from an older iPhone app, and is no warning
+    const id=w.id==='wrist'?'wrist':'breathing',said=id==='wrist'?`${night} your wrist temperature was ${one(d)}\u00a0°C above your usual.`:`${night} your breathing rate was ${one(d)} a minute above your usual.`;
     return opens?`<button class="alert" data-a="cardOpen" data-id="${id}"><span class="at">${said}</span>${CHEV}${opensWords(NUMS[id][0],'')}</button>`:notice(said,'')});
   return list.length?`<div class="status bodywarn">${list.join('')}</div>`:'';
 }

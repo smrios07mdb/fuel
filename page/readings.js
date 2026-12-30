@@ -74,7 +74,7 @@ const bare=(id,v)=>['breathing','wrist','vo2max','weight'].includes(id)?one(v):c
 const WHAT={
   hrv:()=>'The small changes in time between heartbeats, read while you sleep. Higher usually means your body has recovered.',
   resting:(now,n)=>(n.daily?'Apple’s value for the day, because your sleep gave no steady heart rate.':'Your lowest steady heart rate while asleep.')+' Lower usually means your body has recovered.',
-  breathing:()=>'How many breaths you take a minute while asleep. It hardly moves, so a change either way is worth a look.',
+  breathing:()=>'How many breaths you take a minute while asleep. It hardly moves, so ATP counts a change either way. Only a rise shows a notice on Today.',
   onTime:(now,n)=>`How close your bedtime and wake time were to your usual, as the mean of ${n.nights<7?n.nights+' of your last 7':'your last 7'} nights. 100% is right on both.`,
   steps:now=>now?'Steps today, from your watch and iPhone. The usual is what you had reached by this time on your last 30 days.':'Steps that day, from your watch and iPhone.',
   burn:now=>`What your body ${now?'has used today':'used that day'}, at rest and moving, as Apple Health holds it. More is not better or worse.`,
@@ -83,7 +83,7 @@ const WHAT={
 const WHAT_ROW={hrv:'What heart rate variability is',resting:'What resting heart rate is',breathing:'What breathing rate is',onTime:'What sleep on time is',
   steps:'Where your steps come from',burn:'What burn is',wrist:'What wrist temperature is',vo2max:'What VO2 max is'}; // a weigh-in needs no words
 function whatRow(id,n,data,now){
-  const normal=data&&data.low!=null&&data.high!=null&&(id==='wrist'?'A notice on Today needs two things: more than 0.5\u00a0°C from your usual, and far more than your nights usually differ.'
+  const normal=data&&data.low!=null&&data.high!=null&&(id==='wrist'?'A notice on Today needs two things: more than 0.5\u00a0°C above your usual, and far more than your nights usually differ. A night below your usual never shows one.'
     :['hrv','resting','breathing','onTime'].includes(id)&&`Your normal range is where half of your last 30 ${id==='onTime'?'single ':''}${n.daily?'days':'nights'} were.`);
   return WHAT_ROW[id]?foldRow('what',WHAT_ROW[id],[WHAT[id](now,n),normal].filter(Boolean).map(t=>`<p>${t}</p>`).join('')):'';
 }
@@ -324,10 +324,10 @@ function doCard(id,r,data,b,now,k){
     return card(title,[],atp);
   }
   if(id==='resting')return card(d>=5?(now?'Go easier today.':'It was a day to go easier.'):'Nothing to fix.',['A resting heart rate 5 bpm or more above your usual is a sign to go easier that day.'],atp);
-  if(id==='breathing')return card(d>=1?(now?'Take today easy.':'It was a day to take easy.'):'Nothing to do.',
-    ['A jump of 1 breath a minute or more can come before you feel ill.'+(d>=1?'':' Take that day easy.')],atp);
+  if(id==='breathing')return card(d>1?(now?'Take today easy.':'It was a day to take easy.'):'Nothing to do.',
+    ['More than 1 breath a minute above your usual can show as an illness starts.'+(d>1?'':' Take that day easy.')],atp);
   if(id==='wrist')return card(d>.5?(now?'Take today easy.':'It was a day to take easy.'):'Nothing to do.',
-    ['More than 0.5\u00a0°C above your usual can come before you feel ill.'+(d>.5?'':' Take that day easy.')]);
+    ['More than 0.5\u00a0°C above your usual can show as an illness starts.'+(d>.5?'':' Take that day easy.')]);
   if(id==='onTime'){
     const t=b.tonight,same='The same bedtime every night raises this number most.',sleep=pageRow('Open Sleep','data-a="cardLink" data-id="sleep"');
     if(!(d<0))return card('Nothing to fix.',[same],sleep);
@@ -548,8 +548,11 @@ function vLoad(k,from,now){
   if(!b.ok)return head+pageCols(newsLine('This day could not be worked out. Unlock the phone, then tap Try again.','bodyAsk'));
   const has=data&&data.ok;
   const top=loadHero(b,has?data:null,now),drawn=has&&b.load!=null&&data.line&&data.line.length>1;
+  // while tonight counts a usual Load and not today's own, the fold gives the card's minutes and not this Load's
+  const t=now&&b.why!=='nightAhead'&&b.tonight,usually=t&&t.usualLoad&&t.fromLoad>0;
   const how=howRow('Load',`Load is how hard your heart worked ${now?'today':'that day'}, 0 to ${LOAD_TOP}. Hard minutes count far more than easy ones, and lifting adds to it.`,
-    drawn&&!b.updating&&data.sessions&&sharesSaid(k,data.sessions),drawn&&data.sleepMinutes&&`A Load of ${one(b.load)} adds ${plural(data.sleepMinutes,'minute')} to the sleep you need that night.`);
+    drawn&&!b.updating&&data.sessions&&sharesSaid(k,data.sessions),drawn&&(usually?`Until the day ends, tonight’s sleep need counts at least a usual Load: ${plural(t.fromLoad,'minute')}.`
+      :data.sleepMinutes&&`A Load of ${one(b.load)} adds ${plural(data.sleepMinutes,'minute')} to the sleep you need that night.`));
   if(b.updating){ // the last numbers: no advice from them
     const line=newsLine(rereadLine(b))+(b.nothing||!isNum(b.at)?'':rnote(`These are your last scores, from ${atWhen(b.at)}.`));
     return head+pageCols(top+line,has?movedCard(data,now):'',how);
