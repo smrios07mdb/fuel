@@ -156,7 +156,7 @@ extension Entry {
             guard let key, let slot = key.slot, let set = key.set, key.exercise != nil else { return false }
             return min(key.cycle, key.day, slot, set) >= 0 && min(weight ?? 0, reps ?? 0) >= 0
         case .undo: return of != nil
-        case .weight, .skip, .workout, .apple, .look, .warmup: return false
+        case .weight, .skip, .workout, .apple, .look, .warmup, .felt: return false
         }
     }
 }
