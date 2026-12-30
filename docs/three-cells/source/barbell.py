@@ -73,7 +73,7 @@ for _w in STATES:                   # the barbell must be inside the circle of t
     _far = max([math.hypot(x - 28, y - 28) + RX for x, y in corners(_w)] + [math.hypot(BAR_END - 28, BAR_Y + (BEND if _w == 'over' else 0) - 28) + 1])
     assert _far + .4 <= 28, 'the barbell leaves the circle of the round part: %s' % _w
 
-# The aim lines. Sergio's coordinator picked on Dec 29, 2026 that they are fixed marks (docs/three-cells.md): they do not show where today's aim is, and
+# The aim lines. Fixed marks, accepted on Dec 29, 2026 (docs/three-cells.md): they do not show where today's aim is, and
 # they do not move with the aim: they stand in the one place that is free at every aim, under the plates
 # and beside the number, where the cell is widest. The fill is measured against them.
 HIGH_Y, LOW_Y, THICK = 29.0, 34.6, 2.2        # the middle of the upper lines and of the lower ones, which the fill runs to, and how thick a line is
@@ -187,7 +187,7 @@ def loads():
                dark([(Ld(4.2, 60, 'tint'), 'Under'), (Ld(12.6, 60, 'tint'), 'Inside'), (Ld(17.3, 60, 'tint'), 'Over'), (Ld(6.3, 60, 'tint', None), 'No aim')])
                + dark([(Ld(9.2, 60, 'tint', old=True), 'Old'), (Ld(None, 60, 'tint'), 'No number')]))
     return out
-T.page('1-load', 'Load in every state', 'Aqua inside its aim, red over it. Under it the cell is pale aqua and fills from the foot. Two ink lines a side are the marks it fills to. Lilac with no aim. Made-up numbers.', loads())
+T.page('1-load', 'Load in every state', 'Aqua inside its aim, red over it. Under it the cell is pale aqua and fills from the foot. The fill runs to the lower of the two ink lines a side. Lilac with no aim. Made-up numbers.', loads())
 
 # 2. Sleep in every range
 def sleeps():

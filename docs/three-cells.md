@@ -72,7 +72,7 @@ At his aim the picture is nearly the one he saw: the lines are 2.5 lower and the
 
 What the lines no longer say: whether today's aim is high or low. A day with an aim of 0 to 5.5 and one of 16.5 to 19.5 have the lines in the same place. The bar under Load says where the aim is, on its scale of 0 to 21, and the aim is written under it.
 
-**The fixed lines, in two pairs, are the coordinator's pick, not yet Sergio's.** Sergio's coordinator picked this on Dec 29, 2026, after Sergio asked it to resolve what waited on him. Sergio's own words on the lines: "Remember that we need to show lines for the load aim as well". He sees the finished pictures before this merges. The other two ways were one pair only, and lines that move with the aim.
+**The fixed lines, in two pairs, were accepted on Dec 29, 2026.** Sergio's coordinator picked them first, after Sergio asked it to resolve what waited on him. Then the question went to Sergio himself, with the picture of Load at a low and a high aim, and the answer was "Yes, fixed lines", over lines that move with the aim and over one pair only. His words on the lines before that: "Remember that we need to show lines for the load aim as well".
 
 An aim that starts at 0, as on a Rest day, has no under: the cell is aqua from the first minute. Both pairs of lines still show.
 
