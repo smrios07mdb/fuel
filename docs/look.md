@@ -34,7 +34,7 @@ Every screen follows them. The biology look comes from `docs/look-culture.md`, `
 | lime | #C6F432 | go or done; the cell of the wordmark; a molecule's protein |
 | sun | #FFC736 | look again; the lab sticker; a molecule's fat |
 | coral | #FF6B5E | over or failed |
-| aqua | #3DDBCB | eaten: food counted against a target; a molecule's carbs; the Load cell inside its aim, its fill, and the aim on Load's bar |
+| aqua | #3DDBCB | eaten: food counted against a target; a molecule's carbs |
 | pink | #FF9BDD | body: weight, Apple Health, burn |
 | violet tint | #E4DAFF | the track of a meter inside the hero block |
 | coral tint | #FFE3DF | the ground of an over or failed notice |
@@ -44,19 +44,22 @@ Every screen follows them. The biology look comes from `docs/look-culture.md`, `
 | locked | #F1ECFF | cannot be used now: a disabled button, a day ahead |
 | graph dot | #E1D6F8 | the dots of the graph paper ground, nothing else |
 
-One colour, one meaning. Blue, pale aqua and lilac are for the Sleep and Load cells only (`docs/three-cells.md`, picked Dec 29, 2026, not built yet). Aqua, a working colour for it, has a second meaning there: Load inside its aim, which sits in the violet cell and never beside food. A tint means what its colour means. Never use a colour for decoration. A molecule colours protein, carbs and fat, but its places tell them apart (protein top left, carbs right, fat below), and the grams are in text beside it. There is no lime tint: go and done are always full lime.
+One colour, one meaning. The colours under "Colours picked, not built yet" are for the Sleep, ATP and Load cells and Today's scores card only (`docs/three-cells.md`, picked Dec 29 and 30, 2026). A tint means what its colour means. Never use a colour for decoration. A molecule colours protein, carbs and fat, but its places tell them apart (protein top left, carbs right, fat below), and the grams are in text beside it. There is no lime tint: go and done are always full lime.
 
 ## Colours picked, not built yet
 
-For the Sleep and Load cells (picked Dec 29, 2026). These are the base colours only. `docs/three-cells.md`, "Every cell colour, in one place", is the one list, with the Candy finish's gradient stops: when the two differ, that table wins. They have no token yet. The pull request that builds the cells moves each into the table above, with its token and its text pair. The number on each is ink. The cells do not use sun or coral.
+For the Sleep, ATP and Load cells and Today's scores card (picked Dec 29 and 30, 2026). For a cell this is the first colour of its body only. `docs/three-cells.md`, "Every cell colour, in one place", is the one list, with the Candy finish's gradient stops: when the two differ, that table wins. They have no token yet. The pull request that builds the cells moves each into the table above, with its token and its text pair. The number is white on the Sleep cell's blue and ink on the others. The cells do not use sun, coral, aqua or the look's pink.
 
 | Name | Hex | What it is for |
 | --- | --- | --- |
-| aqua pale | `#BDF3EC` | the Load cell under its aim: the part not filled yet. A working colour, not final |
-| blue | `#8FB1FF` | the Sleep cell on a good night, and the bar under Sleep then. A working colour, not final |
+| card soft light | `#F3EEFF` | the ground of Today's scores card, with ink text, in place of violet |
+| cell lime | `#D2FA3C` | Tor on Go. It runs to `#B2EC1C` at his foot |
 | lilac | `#B5A1FF` | the Load cell with no aim to go by |
-| orange | `#FF8A1F` | the Sleep cell on a medium night, and the bar under Sleep then |
-| red | `#FF3B52` | the Sleep cell on a bad night, and the Load cell over its aim |
+| orange | `#FF8A1F` | medium on every cell: Sleep on a medium night, Tor on Ease off |
+| orchid pink | `#FF74D6` | the Load cell inside its aim, its fill under it, and the aim on Load's bar. It runs to `#F08CF5` at the foot |
+| pink pale | `#FFD0F1` | the Load cell under its aim: the part not filled yet |
+| red | `#FF3B52` | bad on every cell: Sleep on a bad night, Tor on Rest, the Load cell over its aim |
+| royal blue | `#4A2FE0` | the Sleep cell on a good night. It runs from this royal purple to electric blue `#1F6FEC` at the foot |
 
 ## Text pairs
 
