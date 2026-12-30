@@ -31,6 +31,8 @@ final class WatchModel: NSObject {
     private(set) var slept = false
     /// The day the scores are of: past midnight still the one he woke up on.
     var day: String { watch?.pack?.body?.day(at: .now, slept: slept) ?? Day.name(.now) }
+    /// Why `ready` last changed, for the line on the Body screen. Nil with no live number, and before the day's first look.
+    private(set) var why: LiveWhy.Line?
     @ObservationIgnored private let liveReader = LiveReader()
     @ObservationIgnored private var followingLive = false
     /// When a new heart rate or new calories last had it worked out again.
@@ -59,6 +61,7 @@ final class WatchModel: NSObject {
         super.init()
         ready = LiveReader.kept(store?.pack?.body)
         slept = LiveReader.slept(store?.pack?.body)
+        why = LiveReader.why(ready)
         live.stateChanged = { [weak self] in self?.followWorkout() }
         if let store { sender = WatchSender(store: store, transport: SystemQueue()) }
         // Also when the system starts the app again in the middle of a workout.
@@ -161,6 +164,8 @@ final class WatchModel: NSObject {
             slept = over
             WidgetCenter.shared.reloadTimelines(ofKind: BodyFace.loadKind)
         }
+        let line = LiveReader.why(latest)
+        if line != why { why = line }
         outbox.note(latest)
         outbox.flush()
         if changed || redraw { WidgetCenter.shared.reloadTimelines(ofKind: BodyFace.readyKind) }
@@ -228,6 +233,7 @@ final class WatchModel: NSObject {
             if store?.pack?.body != before {
                 ready = LiveReader.kept(store?.pack?.body)
                 slept = LiveReader.slept(store?.pack?.body)
+                why = LiveReader.why(ready)
                 Task { await readReady() }
                 for kind in [BodyFace.readyKind, BodyFace.loadKind, HRVFace.kind] {
                     WidgetCenter.shared.reloadTimelines(ofKind: kind)

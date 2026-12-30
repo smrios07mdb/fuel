@@ -65,6 +65,10 @@ struct BodyPage: View {
                     }
                     if !needsUpdate, let morning = face.morningSays {
                         line(Text(morning).font(Type.sans(16, .bold)))
+                        // Why the live number last changed. Only with one: the morning ATP does not move.
+                        if let why = model.why {
+                            line(Text(why.words).font(Type.sans(16))).accessibilityLabel(why.spoken)
+                        }
                     }
                     if let words = needsUpdate ? BodyFace.Block(title: "Update mTOR", line: "Update mTOR on your watch.")
                         : face.screenBlock

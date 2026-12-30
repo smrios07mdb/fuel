@@ -42,12 +42,15 @@ public enum BodyDays {
         public var name: String
         public var source: String
         public var rated, estimated: Double?
+        /// What the watch's line calls it, such as "Run" (`LiveWhy`). Only the watch sets it. `name` is what Load goes by.
+        public var kind: String?
 
         public init(
-            start: Date, end: Date, name: String, source: String, rated: Double? = nil, estimated: Double? = nil
+            start: Date, end: Date, name: String, source: String, rated: Double? = nil, estimated: Double? = nil,
+            kind: String? = nil
         ) {
             (self.start, self.end, self.name, self.source) = (start, end, name, source)
-            (self.rated, self.estimated) = (rated, estimated)
+            (self.rated, self.estimated, self.kind) = (rated, estimated, kind)
         }
     }
 
@@ -126,13 +129,15 @@ public enum BodyDays {
     public static let stepMinutes = 5
 
     /// `effort` is nil when the workout has no score. `estimated` is true when the score is Apple's guess, and
-    /// `fuel` when mTOR wrote the workout. Both are left out otherwise.
+    /// `fuel` when mTOR wrote the workout. Both are left out otherwise. So is `kind`, which only the watch sets: what
+    /// its line calls the workout, such as "Run" (`LiveWhy`).
     public struct Workout: Codable, Equatable, Sendable {
         public var start, end: Double
         public var name: String
         public var effort: Double?
         public var estimated: Bool?
         public var fuel: Bool?
+        public var kind: String?
     }
 
     public struct Day: Codable, Equatable, Sendable {
@@ -298,7 +303,7 @@ public enum BodyDays {
                         start: ms(workout.start), end: ms(workout.end), name: workout.name,
                         effort: workout.rated ?? workout.estimated,
                         estimated: workout.rated == nil && workout.estimated != nil ? true : nil,
-                        fuel: HealthDays.isFuel(workout.source) ? true : nil))
+                        fuel: HealthDays.isFuel(workout.source) ? true : nil, kind: workout.kind))
             }
         }
         return days.values.sorted { $0.k < $1.k }

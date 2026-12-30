@@ -28,11 +28,17 @@ final class LiveReader: Sendable {
         LiveDay.kept(in: HRVReader.folder, body, now: now, calendar: HealthDays.calendar()).slept == true
     }
 
-    /// The same after a read. `atOnce` reads also when the last read was a moment ago.
+    /// The same after a read. `atOnce` reads also when the last read was a moment ago. Each look also keeps why the
+    /// number last changed, for the line on the Body screen (`LiveWhy`).
     func latest(_ body: PackBody?, atOnce: Bool = false) async -> LiveReady? {
         await read(body, atOnce: atOnce)
-        return Self.kept(body)
+        let live = Self.kept(body)
+        if let settings = Self.settings { LiveWhy.note(live, in: HRVReader.folder, settings: settings) }
+        return live
     }
+
+    /// Why the number last changed, as it was kept at the last look.
+    static func why(_ live: LiveReady?) -> LiveWhy.Line? { LiveWhy.line(for: live, in: HRVReader.folder) }
 
     /// Whether he has been asked for these. Health does not say what he answered.
     func asked() async -> Bool {
@@ -160,10 +166,19 @@ final class LiveReader: Sendable {
             ], sortDescriptors: [SortDescriptor(\.startDate)])
         return try await query.result(for: store).map {
             let lifting = [.traditionalStrengthTraining, .functionalStrengthTraining].contains($0.workoutActivityType)
+            // What the line on the Body screen calls it. Any other is a workout.
+            let kind: String? =
+                switch $0.workoutActivityType {
+                case .running: "Run"
+                case .walking, .hiking: "Walk"
+                case .cycling: "Ride"
+                case .swimming: "Swim"
+                default: nil
+                }
             // Load asks only whether it is lifting, by this word.
             return BodyDays.Trained(
                 start: $0.startDate, end: $0.endDate, name: lifting ? "Strength training" : "Workout",
-                source: $0.sourceRevision.source.bundleIdentifier)
+                source: $0.sourceRevision.source.bundleIdentifier, kind: kind)
         }
     }
 }
