@@ -181,7 +181,7 @@ private struct WideReady: View {
 }
 
 private struct LoadView: View {
-    /// The line round the Load cell on a light face, as on the Body screen.
+    /// The line round the Load cell where it has one, as on the Body screen.
     private static let line = 1.7
     @Environment(\.widgetFamily) private var family
     @Environment(\.widgetRenderingMode) private var mode
@@ -198,10 +198,12 @@ private struct LoadView: View {
                 .widgetLabel { ProgressView(value: face.load.part).tint(paint.fill) }
         } else {
             let ground: CellGround = mode != .fullColor ? .tint : scheme == .light ? .light : .black
-            // The line round the cell in Light is half outside its body. The cell is drawn a line's width smaller on
-            // each side there, so that the circle of the part stays clear of the line.
-            LoadCellPart(cell: LoadCell(face), choice: face.loadColour, ground: ground, line: Self.line)
-                .padding(ground == .light ? Self.line : 0)
+            let cell = LoadCell(face)
+            // A line round the cell is half outside its body: on a light face, and for an old score and none on a
+            // black one too. The cell is drawn a line's width smaller on each side then, so that the circle of the
+            // part stays clear of the line.
+            LoadCellPart(cell: cell, choice: face.loadColour, ground: ground, line: Self.line)
+                .padding(cell.paint(face.loadColour, on: ground).line == nil ? 0 : Self.line)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(face.loadWords)
         }

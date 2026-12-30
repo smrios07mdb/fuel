@@ -1615,7 +1615,11 @@ test('the watch draws the three cells from the shared code, Load in its chosen c
   assert.match(read('docs/three-cells.md'), new RegExp(`the three stand 6 apart at ${Number(wide)} wide`));
   assert.match(read('docs/three-cells/source/set.py'), new RegExp(`2 if px > 70 else ${line}\\b`));
   // The round Load part: the same cell in Black, Light and one colour.
-  assert.match(parts, /let ground: CellGround = mode != \.fullColor \? \.tint : scheme == \.light \? \.light : \.black\n[^\n]*\n[^\n]*\n\s+LoadCellPart\(cell: LoadCell\(face\), choice: face\.loadColour, ground: ground, line: Self\.line\)/);
+  assert.match(parts, /let ground: CellGround = mode != \.fullColor \? \.tint : scheme == \.light \? \.light : \.black\n\s+let cell = LoadCell\(face\)\n/);
+  assert.match(parts, /LoadCellPart\(cell: cell, choice: face\.loadColour, ground: ground, line: Self\.line\)/);
+  // It gets room for its line wherever its paint has one: on a light face, and for an old score and none on a black one.
+  assert.match(parts, /\.padding\(cell\.paint\(face\.loadColour, on: ground\)\.line == nil \? 0 : Self\.line\)/);
+  assert.doesNotMatch(parts, /\.padding\(ground == \.light/);
   assert.match(parts, /accessibilityLabel\(face\.loadWords\)/);
   // No watch view fixes Load's colour: each reads it from the face, which has the first one until the iPhone sends it.
   assert.doesNotMatch(page + parts + tor, /\.(grape|jade|spring|sunny|turquoise)\b/);

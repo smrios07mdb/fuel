@@ -112,7 +112,7 @@ As built, on made-up data:
 
 [Every place, now and with Tor](tor-everywhere/1-the-idea.png). `tor` in `tor-everywhere/source/gen.py` holds the shapes, in a box of 56. They are the ones of the round watch face part (`docs/body.md`, "Watch").
 
-- Tor's body has the ATP word's colour: lime for Go, sun for Ease off, coral for Rest. The number is ink, inside, with no % sign. No ring, and no mouth where there is a number.
+- Tor's body has the ATP word's colour: lime for Go, sun for Ease off, coral for Rest. Sun and coral hold only on Today in the iPhone app, until its build task of `docs/three-cells.md` is done. On the watch and the iPhone widgets he is orange on Ease off and red on Rest. The number is ink, inside, with no % sign. No ring, and no mouth where there is a number.
 - The eyes say the same as the colour: open for Go, half shut for Ease off, shut for Rest.
 - On the watch, the live ATP has four ranges and the same three colours: its top range is lime with a spark on each side of the eyes (`docs/body.md`, "The four ranges of the live number"). The iPhone's Tor shows the morning ATP and has none.
 - Once the day's Load is inside its aim, Tor flexes and has happy eyes. On Rest Tor never flexes. The iPhone and its widgets do this, the watch does not. Once the three cells are built, Tor has arms all day on the iPhone and its widgets, in the pose of his colour: flexing on Go, hands on his hips on Ease off, hanging on Rest. He is orange on Ease off and red on Rest then. The happy eyes keep this rule (`docs/three-cells.md`, "Tor's arms").
