@@ -18,6 +18,7 @@ const parseD=k=>{const[a,b,c]=k.split('-').map(Number);return new Date(a,b-1,c)}
 const addDays=(k,n)=>{const d=parseD(k);d.setDate(d.getDate()+n);return ymd(d)};
 const dayDiff=(a,b)=>Math.round((parseD(b)-parseD(a))/864e5);
 const today=()=>ymd(new Date());
+const realDate=k=>ymd(parseD(k))===k; // false for a date there is not, such as Feb 30
 /* one rule for every typed or pasted number: a comma before exactly three digits separates thousands (1,250),
    unless the number starts with 0 (0,125). Any other single comma is a decimal comma (80,5). */
 const plainNum=s=>String(s??'').replace(/\d+(?:[.,]\d+)*/g,t=>t[0]==='0'?t:t.replace(/^\d+(?:,\d{3}(?!\d))+/,m=>m.replace(/,/g,'')));
@@ -289,6 +290,7 @@ let drawWaits=false;
 /* puts into `mine` what changed from `was` to `theirs`. Rows and fields are changed in place, as the screen and an open
    editor hold on to them. Changed in both: a field keeps this window's. A row deleted in one and changed in the other stays */
 const WHOLE=new Set(['program','serving','usedCorrection','goalReached','trainPlan']); // no mix of two makes sense
+const AMOUNT=['g','kcal','p','c','f']; // of an eaten food: the grams and what they come to are one window's, never a mix
 function same(a,b){
   if(a===b)return true;
   if(!a||!b||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b))return false;
@@ -306,8 +308,12 @@ function rowsOf(a){ // a list by the names of its rows, two alike counted apart.
 function merge(was,mine,theirs,name){
   if(same(mine,theirs)||same(was,theirs))return mine;
   if(!WHOLE.has(name)&&isObj(mine)&&isObj(theirs)){
-    const old=isObj(was)?was:{};
-    for(const k of new Set([...Object.keys(mine),...Object.keys(theirs)])){
+    const old=isObj(was)?was:{},keys=new Set([...Object.keys(mine),...Object.keys(theirs)]);
+    if('g' in mine&&'kcal' in mine){
+      if(AMOUNT.every(k=>old[k]===mine[k]))for(const k of AMOUNT)mine[k]=theirs[k]; // not changed here
+      for(const k of AMOUNT)keys.delete(k);
+    }
+    for(const k of keys){
       const v=mergeOne(old[k],mine[k],theirs[k],k);
       if(v===undefined)delete mine[k];else mine[k]=v;
     }
@@ -590,7 +596,7 @@ function readHealth(text,day=today()){ // lines: yyyy-MM-dd active=N resting=N w
   for(const line of String(text).split(/\r?\n/)){
     if(!line.trim()||line.includes('|'))continue;
     const dm=line.match(/\d{4}-\d{2}-\d{2}/),k=dm?dm[0]:addDays(day,-1);
-    if(k>today())continue;
+    if(!realDate(k)||k>today())continue;
     let rest=plainNum(line.replace(/\d{4}-\d{2}-\d{2}/,' '));const o={k}; // the date goes first: a comma after it is not a thousands comma
     const wm=rest.match(new RegExp('weight\\s*[=:]?\\s*'+NUM+'\\s*(kg|kilograms?|lbs?|pounds?)?','i'));
     const hasW=/weight/i.test(rest);

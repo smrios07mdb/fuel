@@ -3095,6 +3095,19 @@ test('two windows: what each side changed is kept, down to the field', () => {
   assert.deepEqual(merge([{ foodId: 'a', g: 1 }], [{ foodId: 'a', g: 1 }, { foodId: 'b', g: 1 }], [{ foodId: 'a', g: 2 }]), [{ foodId: 'a', g: 2 }, { foodId: 'b', g: 1 }], 'what is in a meal');
 });
 
+test('two windows: an entry’s grams and what they come to stay together', () => {
+  const app = openApp(), merge = (was, mine, theirs) => app.json(`merge(${[was, mine, theirs].map(x => JSON.stringify(x)).join()})`);
+  const eaten = (g, kcal, slot = 'Lunch') => [{ id: 'x', slot, g, kcal, p: g / 10, c: g / 5, f: g / 20 }];
+  assert.deepEqual(merge(eaten(100, 200), eaten(100, 220), eaten(200, 400)), eaten(100, 220), 'both changed the amount: all five from the one that saves last');
+  assert.deepEqual(merge(eaten(100, 200), eaten(100, 200, 'Dinner'), eaten(200, 400)), eaten(200, 400, 'Dinner'), 'only the other did, and the meal moved here');
+  assert.deepEqual(merge(eaten(100, 200), eaten(150, 300), eaten(100, 200, 'Dinner')), eaten(150, 300, 'Dinner'));
+});
+
+test('a Health line for a date that does not exist is not read', () => {
+  const app = openApp();
+  assert.deepEqual(app.json("readHealth('2020-02-30 active=612 resting=1890\\n2020-13-01 weight=80 kg\\n2020-02-29 active=612 resting=1890')").map(o => o.k), ['2020-02-29']);
+});
+
 test('two windows: a window open on damaged data takes in what the other repaired, and an erase stays erased', () => {
   const storage = memoryStorage(), good = openApp(storage);
   log(good, 'one');

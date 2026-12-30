@@ -119,7 +119,7 @@ A cut or a bulk ends at the goal weight. Only the page works it out (`checkGoal`
 
 The website can be open in two windows. Each has its own copy of the data, and both save to the same place. So a window takes in what is stored before each save, and when another window saves (`page/data.js`, "two windows"). The iPhone app has one page and does none of this.
 
-- It compares three texts: what both windows last had, what is here, and what is stored. A change made in only one of them is kept. When both changed the same field, the window that saves last wins.
+- It compares three texts: what both windows last had, what is here, and what is stored. A change made in only one of them is kept. When both changed the same field, the window that saves last wins. An eaten food’s grams, kcal, protein, carbs and fat count as one field, so they always match.
 - A row deleted in one window and changed in the other stays, with the change.
 - An open sheet keeps the data it was opened on. A save made in it stores both windows' changes, and closing it takes the rest in.
 - The screen is drawn around a field being typed in, and in full once the field is left. A number that waits for its own Save button goes along. Nothing is drawn while a press is down.

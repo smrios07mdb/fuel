@@ -45,18 +45,19 @@ function isServing(u,serving){
 }
 const counts=g=>r1(g)>0; // an amount that rounds to 0 g is no amount
 function parseLog(text,base,day=today()){ // base: the day for lines with none. day: what "yesterday" counts from. "today" is always the current day
-  const out=[],N='(\\d+(?:[.,]\\d+)?)';let k=base;
+  const out=[],N='(\\d+(?:[.,]\\d+)?)';let k=base,noDay=''; // noDay: a date line for a day there is not. The lines under it are refused
   const mac=(s,keys)=>{const m=s.match(new RegExp('(?:^|[\\s,;])(?:'+keys+')\\s*[=:]\\s*'+N,'i'));return m?num(m[1]):null};
   for(let line of String(text).split(/\r?\n/)){
     line=line.replace(/[`*]/g,'').replace(/^\s*(?:[-•–]|\d+[.)])\s+/,'').trim();if(!line)continue;
     const dm=line.match(/^(?:date\s*[=:]?\s*)?(\d{4}-\d{2}-\d{2}|today|yesterday)\s*:?$/i);
-    if(dm){const v=dm[1].toLowerCase(),d=v==='today'?today():v==='yesterday'?addDays(day,-1):v;if(d<=today())k=d;continue}
+    if(dm){const v=dm[1].toLowerCase(),d=v==='today'?today():v==='yesterday'?addDays(day,-1):v;if(!realDate(d))noDay=d;else if(d<=today()){k=d;noDay=''}continue}
     if(!line.includes('|'))continue;
     const parts=line.split('|').map(x=>x.trim());while(parts.length&&!parts[0])parts.shift();while(parts.length&&!parts[parts.length-1])parts.pop();
     if(!parts.length||/^[-: ]+$/.test(parts.join(''))||/^(slot|meal)$/i.test(parts[0]))continue;
     let slot=SLOT_ALIAS[parts[0].toLowerCase()]||null;if(slot)parts.shift();
     const name=(parts.shift()||'').replace(/\s+/g,' ');if(!name)continue;
     const it={k,slot:slot||slotNow(),name,kind:'err',msg:''};out.push(it);
+    if(noDay){it.msg=noDay+' is not a real date. Fix the date to add this.';continue}
     const amt=parts.length&&!/[=:]/.test(parts[0])?parts.shift():'';
     let tail=' '+parts.filter(x=>/[=:]/.test(x)).join(' ');
     const asm=tail.match(/(?:^|\s)(?:as|amount|ate)\s*[=:]\s*(.+)$/i);if(asm)tail=tail.slice(0,asm.index); // as=8 oz chicken, 1 cup rice
@@ -632,6 +633,8 @@ function drawRecipe(){
 /* a box of typed or pasted text remembers the day it arrived, so a sheet left open over midnight reads
    "yesterday" and undated Health lines as they were meant. A new text, in an empty box or pasted over the old one, starts again */
 function textDay(box,value,ev){if(!box.text.trim()||(ev.inputType==='insertFromPaste'&&!value.includes(box.text.trim())))box.day=today();box.text=value}
+/* takes the weigh-in of day k away, so that no read or watch entry brings it back */
+function dropWeigh(k){delete S.weights[k];delete S.body[k];markWeighed(k);weighedBy(k,'deleted');typedWeight(k)}
 /* the weigh-in before day k, under the dish */
 function lastWeighed(k){
   const d=Object.keys(S.weights).filter(x=>x<k).sort().pop();if(!d)return '';
@@ -643,7 +646,7 @@ function openWeigh(k){
   sheet(ex?'Edit weigh-in':'Log weight',`<div class="stack"><p class="ans">${ex?`You weighed ${r1(toDisp(w))} ${wUnit()} on ${shortDate(k)}.`:'Enter your weight, then tap Save.'}</p><div><div id="wdish">${petri(ex?r1(toDisp(w)):'')}</div><div id="wlast">${lastWeighed(k)}</div></div><div class="grid2"><label class="field"><span class="micro">Date</span><input type="date" id="wd" value="${k}" max="${today()}"></label><label class="field"><span class="micro">Weight (${wUnit()})</span><input id="wv" inputmode="decimal" value="${ex?r1(toDisp(w)):''}"></label></div>
   <label class="field"><span class="micro">Body fat %, optional</span><input id="wf" inputmode="decimal" value="${bf!=null?r1(bf):''}"></label>
   ${ex?`<button class="btn full" data-a="delW" data-k="${k}">Delete</button>`:''}<button class="btn full" data-a="${inApp()?'healthRead">Read Apple Health':'paste">Paste from Health instead'}</button>
-  <button class="btn pri full" data-a="saveW" data-src="wv" data-date="wd" data-fat="wf">Save</button></div>`,ex?niceDate(k):'Weight');
+  <button class="btn pri full" data-a="saveW" data-src="wv" data-date="wd" data-fat="wf"${ex?` data-was="${k}"`:''}>Save</button></div>`,ex?niceDate(k):'Weight');
   if(!ex){
     setTimeout(()=>{const i=$('#wv');if(i)i.focus()},50);
     // a new weigh-in still dated the day that just ended moves on; an edit, or a date picked by hand, stays
@@ -711,7 +714,9 @@ Object.assign(A,{
   mlScale(d){ctx.ml.items.forEach(i=>i.g=r1(i.base*+d.n));drawMealLog()},
   mlOk(){const l=ctx.ml,es=l.items.filter(i=>counts(i.g)).map(i=>mkEntry(food(i.foodId),i.g,ctx.pick.slot,l.meal.name));if(!es.length)return toast('Enter grams above 0 for one food.');const msg=savedMsg(ui.date,l.meal.name+' added');closeSheet();undoable(msg,()=>day(ui.date).entries.push(...es))},
   editEntry(d){openEntry(d.id)},
-  entryOk(){const e=ctx.entry,g=num($('#eg').value);if(!counts(g))return toast('Enter at least 0.1 g.');
+  entryOk(){const e=entries(ctx.entryDay).find(x=>x.id===ctx.entry.id),g=num($('#eg').value); // looked up again: an Undo on the watch, or another window, can have taken it
+    if(!e){closeSheet();render();return toast('This food was removed, so nothing changed. Log it again.')}
+    if(!counts(g))return toast('Enter at least 0.1 g.');
     const own=e.g>0?null:food(e.foodId);if(!(e.g>0)&&!own)return toast('This food was deleted. Delete this row and log it again.'); // a row of 0 g has nothing to scale
     const back=keep();delete e.from;for(const x of ['kcal','p','c','f'])e[x]=own?own[x]*g/100:e[x]*(g/e.g);e.g=g;e.slot=$('#es').value;const a=$('#ea').value.trim().slice(0,300);if(a)e.amt=a;else delete e.amt;save();closeSheet();render();done('Entry saved',back)},
   entryDel(){const back=keep(),d=day(ctx.entryDay),e=ctx.entry;d.entries=d.entries.filter(x=>x.id!==e.id);save();closeSheet();render();done(e.name+' deleted',back)},
@@ -724,16 +729,20 @@ Object.assign(A,{
     const v=num($('#'+d.src).value),k=d.date?$('#'+d.date).value:ui.date;
     if(!k)return toast('Pick a date, then tap Save.');
     if(!v)return toast('Enter a weight, then tap Save.');
+    if(k>today())return toast('Pick today or an earlier day.');
     const kg=fromDisp(v);if(kg<25||kg>320)return toast(weightRange());
     // a weight saved as it was shown, such as to add body fat, is the same weigh-in, from wherever it came
-    const shown=S.weights[k]!=null&&v===r1(toDisp(S.weights[k]));
-    const back=keep();if(!shown){S.weights[k]=Math.round(kg*1000)/1000;typedWeight(k,true)}markWeighed(k);weighedBy(k);
+    const was=d.was!==k&&d.was,before=S.weights[was||k]; // was: Edit weigh-in given another date, so it moves
+    const shown=before!=null&&v===r1(toDisp(before));
+    const back=keep();
+    if(was){const body=S.body[was];dropWeigh(was);if(body)S.body[k]=body}
+    if(was||!shown){S.weights[k]=shown?before:Math.round(kg*1000)/1000;typedWeight(k,true)}markWeighed(k);weighedBy(k);
     let bf=d.fat?num($('#'+d.fat).value):0;if(bf>0&&bf<1)bf*=100;
     const same=bf&&bodyFat(k)!=null&&r1(bodyFat(k))===r1(bf); // untouched prefilled value: keep the imported lean mass
     if(bf&&!same){if(bf<2||bf>70){const msg=savedMsg(k,'Weight saved');save();closeSheet();render();return done(msg+'. Body fat was not: enter 2 to 70%.',back)}S.body[k]={...(S.body[k]||{}),fat:Math.round(bf*10)/10};delete S.body[k].lean}
     const msg=savedMsg(k,bf&&!same?'Weight and body fat saved':'Weight saved');save();closeSheet();render();done(msg,back);
   },
-  delW(d){const back=keep(),k=d.k;delete S.weights[k];delete S.body[k];markWeighed(k);weighedBy(k,'deleted');typedWeight(k);save();closeSheet();render();done('Weigh-in deleted',back)},
+  delW(d){const back=keep();dropWeigh(d.k);save();closeSheet();render();done('Weigh-in deleted',back)},
   dayKind(d){const train=d.v==='train';if((S.log[ui.date]||{}).train===train)return;
     undoable(train?'Marked as a training day':'Marked as a rest day',()=>day(ui.date).train=train)},
   seg(d){ui.seg=d.s;ui.q='';render()},
