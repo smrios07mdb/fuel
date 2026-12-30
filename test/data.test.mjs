@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { read, flush, memoryStorage, memoryDb, openApp, fromPlus, logByPaste, text, replace, pickFile, importFile, editEntry, todayTotals, rounded, LINES, LINES_TOTAL, fillUp, DAMAGED, settle, putSnap, damagedWithSnapshot, usedPhone, PROGRAM_A, loadProgram, eraseAll, setClock, onTrain, shown, under, onExercise, block, phoneInbox, watchApp, arrive, tapTime, entryOf, meal, KEY, setEntry, watchWithProgram, slotHolds, swapped, healthApp, answer, readHealthNow, writePhone, connected, bodyPhone, made, warmEntry, typeWarm, LB, warmPack, burnApp, range, eatDays, moveTo } from './helpers.mjs';
+import { read, flush, memoryStorage, memoryDb, openApp, fromPlus, logByPaste, text, replace, pickFile, importFile, editEntry, todayTotals, rounded, LINES, LINES_TOTAL, fillUp, DAMAGED, settle, putSnap, damagedWithSnapshot, usedPhone, PROGRAM_A, loadProgram, eraseAll, setClock, onTrain, shown, under, onExercise, block, phoneInbox, watchApp, arrive, tapTime, entryOf, meal, KEY, setEntry, watchWithProgram, slotHolds, swapped, healthApp, answer, readHealthNow, writePhone, connected, bodyPhone, made, zoneAt, warmEntry, typeWarm, LB, warmPack, burnApp, range, eatDays, moveTo } from './helpers.mjs';
 
 const meals = app => app.json('S.meals.map(m => m.name)');
 
@@ -563,7 +563,7 @@ const mealsOn = (app, day) => app.json(`entries('${day}')`);
 // what every kind of entry leaves behind, without the random ids
 const synced = app => app.json(`{log:S.log['2030-01-01'].entries.map(e=>[e.name,e.kcal,e.group,e.from]),weights:S.weights,
   sets:S.training.blocks['made-up-a'].sets.map(x=>[x.set,x.done,x.weight,x.reps,x.date]).sort((a,z)=>a[0]-z[0]),
-  skips:S.training.blocks['made-up-a'].skips,times:S.training.blocks['made-up-a'].times,warm:S.training.blocks['made-up-a'].warmSets.map(x=>[x.set,x.done,x.weight,x.reps]).sort((a,z)=>a[0]-z[0]),ids:Object.keys(S.synced).sort()}`);
+  skips:S.training.blocks['made-up-a'].skips,times:Object.fromEntries(Object.entries(S.training.blocks['made-up-a'].times).map(([k,{offset,...t}])=>[k,t])),warm:S.training.blocks['made-up-a'].warmSets.map(x=>[x.set,x.done,x.weight,x.reps]).sort((a,z)=>a[0]-z[0]),ids:Object.keys(S.synced).sort()}`);
 const SYNCED = {
   log: [['Test stew', 400, 'Made-up bowl', 'a1'], ['Test bread', 120, 'Made-up bowl', 'a1']],
   weights: {},
@@ -611,7 +611,7 @@ test('a workout past midnight keeps one date, also when the set before midnight 
   arrive(app, phone, setEntry('b2', '2020-03-02', '23:50'));
   assert.deepEqual(sets(app).sort((a, b) => a.set - b.set).map(x => x.date), ['2020-03-02', '2020-03-02']);
   assert.deepEqual(app.json("S.training.blocks['made-up-a'].times['0|0']"),
-    { start: tapTime('2020-03-02', '23:50'), end: tapTime('2020-03-03', '00:10') });
+    { start: tapTime('2020-03-02', '23:50'), end: tapTime('2020-03-03', '00:10'), offset: zoneAt(tapTime('2020-03-02', '23:50')) });
 });
 
 test('the app stopped between adding and confirming loses nothing and doubles nothing', async () => {
@@ -1339,7 +1339,7 @@ test('a finish that came back is dropped, and with a newer set the workout keeps
   assert.equal(app.run("trSaved(blocks()['made-up-a'],0,0)"), true);
   app.run('dropWatch()');
   assert.equal(app.run("trSaved(blocks()['made-up-a'],0,0)"), false);
-  assert.deepEqual(block(app, 'made-up-a').times['0|0'], { start: at - 36e5, end: at - 1000, health: true });
+  assert.deepEqual(block(app, 'made-up-a').times['0|0'], { start: at - 36e5, end: at - 1000, health: true, offset: zoneAt(at - 36e5) });
   app.run("for(const s of [0,1,2,3,4,5,6,7])blocks()['made-up-a'].skips['0|0|'+s]=true"); // done, so the phone would write it now
   assert.deepEqual(heldOf(app, phone, 'workout'), []);
 });
@@ -1358,7 +1358,7 @@ test('a dropped finish that Health lacks leaves older times that cover a set tic
     setClock(app, `2030-01-01T${ticked}:00`);
     app.run("ui.tr={b:'made-up-a',c:0,d:0};trToggle(0,1);save()");
     app.run('dropWatch()');
-    assert.deepEqual(block(app, 'made-up-a').times['0|0'], { start: tapTime('2030-01-01', '18:00'), end: tapTime('2030-01-01', end) }, ticked);
+    assert.deepEqual(block(app, 'made-up-a').times['0|0'], { start: tapTime('2030-01-01', '18:00'), end: tapTime('2030-01-01', end), offset: zoneAt(tapTime('2030-01-01', '18:00')) }, ticked);
   }
 });
 
@@ -1518,10 +1518,11 @@ test('a watch set from before the phone’s ticks takes its own day, and only wi
   const mine = set(1).at;
   arrive(app, phone, setEntry('t1', '2020-03-02', '18:00'));
   assert.equal(set(0).date, '2020-03-02');
-  assert.deepEqual(times(), { start: mine, end: mine });
+  const offset = zoneAt(mine); // noted at the first set, and it stays
+  assert.deepEqual(times(), { start: mine, end: mine, offset });
   // within 4 hours before the phone's tick: one workout, which starts earlier and ends where it did
   arrive(app, phone, { ...setEntry('t2', '2020-03-03', '10:00', { set: 2 }), at: mine - 3600000 });
-  assert.deepEqual(times(), { start: mine - 3600000, end: mine });
+  assert.deepEqual(times(), { start: mine - 3600000, end: mine, offset });
   assert.deepEqual([set(1).date, set(2).date], ['2020-03-03', '2020-03-03']);
 });
 
@@ -3392,4 +3393,161 @@ test('any other save still ends a waiting Undo, also after an arrival', async ()
   arrive(app, watch, meal('w1', t, '00:01'));
   app.run('save()');
   assert.ok(!waiting(app));
+});
+
+/* ---------- after lifting: effort, caffeine and the clock difference (docs/watch-sync.md, "After lifting") ---------- */
+// What the watch sends for a workout in another time zone, and the page's pack after it. For the Swift side too.
+const FELT_ENTRIES = JSON.parse(read('apple/FuelCore/Tests/FuelCoreTests/Fixtures/felt-entries.json'));
+const FELT_PACK = new URL('../apple/FuelCore/Tests/FuelCoreTests/Fixtures/pack-felt.json', import.meta.url);
+const DAY_ONE = { block: 'made-up-a', cycle: 0, day: 0 };
+const feltAt = (id, time, answers, key = DAY_ONE) => ({ ...entryOf(id, SAVE_DAY, time, 'felt', { key, ...answers }), version: 2 });
+const feltOf = (app, k = '0|0') => app.json(`(blocks()['made-up-a'].felt||{})['${k}']||null`);
+const timesOf = (app, k = '0|0') => app.json(`blocks()['made-up-a'].times['${k}']`);
+const sentPack = (app, phone) => { app.run('sendPack()'); return phone.lastPack(); };
+// answered or taken back on the iPhone, at a time of SAVE_DAY. The screens that do it are not built yet
+const phoneSays = (app, field, value, time) =>
+  app.run(`feltPut(blocks()['made-up-a'],0,0,'${field}',${JSON.stringify(value)},${tapTime(SAVE_DAY, time)});save()`);
+const RECORD = { effort: 6, effortAt: FELT_ENTRIES[3].at, caffeine: false, caffeineAt: FELT_ENTRIES[2].at, from: { effort: 'f4', caffeine: 'f3' } };
+
+test('the watch’s answers and clock difference are kept, and the pack shows them for a day trained today', async () => {
+  const phone = phoneInbox(), app = await watchOnSaveDay(phone);
+  arrive(app, phone, ...FELT_ENTRIES);
+  assert.deepEqual(feltOf(app), RECORD, 'the later effort, and the caffeine the change did not touch');
+  assert.equal(timesOf(app).offset, 540);
+
+  const pack = { ...sentPack(app, phone), at: 1893506400000, day: SAVE_DAY };
+  if (process.env.UPDATE_FIXTURES) writeFileSync(FELT_PACK, JSON.stringify(pack, null, 1) + '\n');
+  assert.deepEqual(pack, JSON.parse(readFileSync(FELT_PACK, 'utf8')), 'run with UPDATE_FIXTURES=1 if the pack changed on purpose');
+  assert.deepEqual(pack.program.days[0].felt, { effort: 6, caffeine: false });
+  assert.equal(pack.caffeineLast, false);
+  assert.deepEqual(pack.program.days.slice(1).filter(d => 'felt' in d), []);
+
+  setClock(app, '2030-01-02T09:00:00');
+  const next = sentPack(app, phone);
+  assert.deepEqual(next.program.days.filter(d => 'felt' in d), [], 'the next day the answers stay on the iPhone');
+  assert.equal(next.caffeineLast, false);
+});
+
+test('the watch’s answers, newest first and sent twice, end the same and count once', async () => {
+  const phone = phoneInbox(), app = await watchOnSaveDay(phone);
+  arrive(app, phone, ...[...FELT_ENTRIES].reverse(), ...FELT_ENTRIES);
+  assert.deepEqual(feltOf(app), RECORD);
+  assert.equal(timesOf(app).offset, 540);
+  assert.deepEqual(phone.inbox, []);
+
+  phoneSays(app, 'effort', null, '23:00');
+  const after = feltOf(app);
+  arrive(app, phone, ...FELT_ENTRIES);
+  assert.deepEqual(feltOf(app), after, 'a repeat changes nothing, also after a change on the iPhone');
+  const again = watchApp(phone, app.localStorage);
+  arrive(again, phone, ...FELT_ENTRIES);
+  assert.deepEqual(feltOf(again), after);
+});
+
+test('the later answer wins, for effort and for caffeine each by itself', async () => {
+  const phone = phoneInbox(), app = await watchOnSaveDay(phone);
+  phoneSays(app, 'effort', 8, '12:20');
+  arrive(app, phone, feltAt('g1', '12:10', { effort: 3, caffeine: true }));
+  assert.deepEqual([feltOf(app).effort, feltOf(app).caffeine], [8, true], 'an older watch effort loses, its caffeine counts');
+  assert.deepEqual(feltOf(app).from, { caffeine: 'g1' });
+
+  arrive(app, phone, feltAt('g2', '12:30', { effort: 4 }));
+  assert.deepEqual([feltOf(app).effort, feltOf(app).caffeine], [4, true]);
+
+  // taking an answer back removes it and keeps its time, so an older one does not come back
+  phoneSays(app, 'caffeine', null, '12:40');
+  arrive(app, phone, feltAt('g3', '12:35', { caffeine: true }));
+  assert.ok(!('caffeine' in feltOf(app)));
+  assert.equal(feltOf(app).caffeineAt, tapTime(SAVE_DAY, '12:40'));
+  assert.deepEqual(feltOf(app).from, { effort: 'g2' });
+  arrive(app, phone, feltAt('g4', '12:50', { caffeine: false }));
+  assert.equal(feltOf(app).caffeine, false);
+});
+
+test('an answer not given is never "no"', async () => {
+  const phone = phoneInbox(), app = await watchOnSaveDay(phone);
+  assert.equal(feltOf(app), null, 'a workout nobody answered has no record');
+  assert.ok(!('caffeineLast' in sentPack(app, phone)));
+
+  arrive(app, phone, setEntry('h0', SAVE_DAY, '12:00'), feltAt('h1', '12:10', { effort: 7 }));
+  assert.ok(!('caffeine' in feltOf(app)));
+  let pack = sentPack(app, phone);
+  assert.deepEqual(pack.program.days[0].felt, { effort: 7 });
+  assert.ok(!('caffeineLast' in pack));
+
+  // with both taken back the day has no felt, and the last answer is the one before
+  arrive(app, phone, feltAt('h2', '12:20', { caffeine: true }, { ...DAY_ONE, day: 1 }));
+  arrive(app, phone, feltAt('h3', '12:30', { caffeine: false }));
+  assert.equal(sentPack(app, phone).caffeineLast, false, 'the one answered latest');
+  phoneSays(app, 'caffeine', null, '12:40');
+  phoneSays(app, 'effort', null, '12:40');
+  pack = sentPack(app, phone);
+  assert.ok(!('felt' in pack.program.days[0]));
+  assert.equal(pack.caffeineLast, true);
+});
+
+test('an answer that is not one stays in the inbox and changes nothing', async () => {
+  const phone = phoneInbox(), app = await watchOnSaveDay(phone);
+  const bad = [{}, { effort: 0 }, { effort: 11 }, { effort: 6.5 }, { effort: '6' }, { caffeine: 'no' }, { caffeine: 0 }]
+    .map((answers, i) => feltAt('i' + i, '12:10', answers));
+  bad.push({ ...feltAt('i9', '12:10', { effort: 5 }), version: 3 });
+  arrive(app, phone, ...bad);
+  assert.equal(app.run("blocks()['made-up-a'].felt"), undefined);
+  assert.equal(phone.inbox.length, bad.length);
+  assert.deepEqual(phone.told, []);
+});
+
+test('the watch’s clock difference replaces the one the iPhone noted', async () => {
+  const zone = process.env.TZ;
+  try {
+    process.env.TZ = 'America/Bogota';
+    const phone = phoneInbox(), app = await watchOnSaveDay(phone);
+    arrive(app, phone, FELT_ENTRIES[0]);
+    assert.equal(timesOf(app).offset, -300, 'its own, at the first set');
+    arrive(app, phone, FELT_ENTRIES[1]);
+    assert.equal(timesOf(app).offset, 540);
+
+    // another time the same program day was done: its own times and clock stay
+    const later = FELT_ENTRIES[1].at + 7 * 864e5;
+    arrive(app, phone, { ...FELT_ENTRIES[1], id: 'j1', at: later, start: later - 36e5, end: later, offset: 60 });
+    assert.equal(timesOf(app).offset, 540);
+
+    // an older watch app sends none, and the iPhone's own stands
+    arrive(app, phone, setEntry('j2', SAVE_DAY, '12:00', { day: 1 }));
+    const { offset, ...old } = saveEntry('j3', '12:10', { day: 1 });
+    arrive(app, phone, old);
+    assert.equal(timesOf(app, '0|1').offset, -300);
+  } finally {
+    if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone;
+  }
+});
+
+test('a tick on the iPhone notes the clock difference, and a workout from before has none', async () => {
+  const app = await watchOnSaveDay();
+  await onTrain(app);
+  await app.tap('trTick', { s: '0', i: '0' });
+  assert.equal(timesOf(app).offset, zoneAt(timesOf(app).start));
+
+  app.run("delete blocks()['made-up-a'].times['0|0'].offset");
+  setClock(app, SAVE_DAY + 'T18:05:00');
+  await app.tap('trTick', { s: '0', i: '1' });
+  assert.ok(!('offset' in timesOf(app)), 'a later set does not add one');
+});
+
+test('answers sent again after a restore count once, and dropping the watch’s entries takes them out', async () => {
+  const phone = phoneInbox(), app = await watchOnSaveDay(phone);
+  const after = at => new Date(at + 60000).toISOString();
+  setClock(app, after(FELT_ENTRIES[0].at));
+  arrive(app, phone, FELT_ENTRIES[0]);
+  const file = app.run('madeBackup()'); // before the finish and the answers
+  setClock(app, after(FELT_ENTRIES.at(-1).at));
+  arrive(app, phone, ...FELT_ENTRIES.slice(1));
+  await restore(app, file);
+  assert.equal(feltOf(app), null);
+  sendAgain(app, phone, FELT_ENTRIES);
+  assert.deepEqual(feltOf(app), RECORD);
+  assert.equal(timesOf(app).offset, 540);
+
+  app.run('dropWatch()');
+  assert.equal(feltOf(app), null);
 });

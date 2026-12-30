@@ -137,7 +137,7 @@ function tickSet(b,x,at,date){
   const last=before.reduce((a,y)=>y.at>((a&&a.at)||0)?y:a,null)||before[before.length-1];
   const recent=!!last&&at-(last.at||(t&&t.end)||0)<=SAME_WORKOUT;
   if(!watchSaved(t)){
-    if(!others.length)b.times[k]={start:at,end:at};
+    if(!others.length)b.times[k]={start:at,end:at,offset:clockOffset(at)};
     else if(t&&at<t.start&&t.start-at<=SAME_WORKOUT)t.start=at;
     else if(recent&&t&&at>t.end&&at-t.end<=SAME_WORKOUT)t.end=at;
   }
@@ -452,6 +452,27 @@ function targetText(b,q,t,short){
     default:return !at?`Target: ${t.hi} reps on every set.`:t.lower?`Target: ${at}, same weight ${t.lower==='block'?'to start this block':'for the lower reps'}.`:t.unlogged?`Target: ${at}, same weight.`+once('planned set reaches '+t.hi):`Target: ${at}, more reps than last time.`+once('set reaches '+t.hi);
   }
 }
+/* ---------- after lifting ---------- */
+/* How hard a workout felt, 1 to 10, and caffeine before it, in felt by "cycle|day". A field that is not there is not
+   answered. Each keeps when it was last answered or taken back, and in from the watch entry that did it, so the later of
+   phone and watch wins for each (docs/watch-sync.md, "After lifting") */
+const FELT=['effort','caffeine'];
+const isEffort=x=>Number.isInteger(x)&&x>=1&&x<=10;
+const feltFind=(b,c,d)=>(b.felt||{})[trKey(c,d)];
+function feltPut(b,c,d,field,value,at,from){ // value null takes the answer back. from: the watch entry, none when answered on the phone
+  const all=b.felt||(b.felt={}),k=trKey(c,d),x=all[k]||(all[k]={}),by={...x.from};
+  if(from)by[field]=from;else delete by[field];
+  if(value===null)delete x[field];else x[field]=value;
+  x[field+'At']=at;
+  if(Object.keys(by).length)x.from=by;else delete x.from;
+}
+const feltAnswers=x=>Object.fromEntries(FELT.filter(f=>x&&x[f]!==undefined).map(f=>[f,x[f]]));
+function lastCaffeine(){ // his caffeine answer given latest, in any block. undefined before the first
+  let last;
+  for(const b of Object.values(blocks()))for(const x of Object.values(b.felt||{}))if(x.caffeine!==undefined&&!(last&&last.caffeineAt>=x.caffeineAt))last=x;
+  return last&&last.caffeine;
+}
+
 /* ---------- warm-ups ---------- */
 /* the warm-up sets of a slot, from the program. Their loads come from what is typed today, else the target, else
    the last time. null when the program gives the slot none */

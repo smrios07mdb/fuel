@@ -2898,3 +2898,60 @@ test('an mTOR backup brought in as old data leaves this phone’s morning notes 
   const part = app.json('foodOf(readData(JSON.stringify({...backupData(), mornings: {}, settings: {...backupData().settings, morningNote: true}})))');
   assert.ok(!('mornings' in part) && !('settings' in part));
 });
+
+/* ---------- after lifting in the backup (docs/training-data.md, "After lifting") ---------- */
+const FELT = { '0|0': { effort: 7, effortAt: 1894702500000, caffeine: false, caffeineAt: 1894702500000 },
+  '0|1': { effortAt: 1894802500000, caffeine: true, caffeineAt: 1894802600000, from: { caffeine: 'w1' } } }; // the effort of 0|1 was taken back
+const TIMES = { '0|0': { start: 1894700000000, end: 1894702400000, offset: 540 } };
+async function lifted() {
+  const app = openApp();
+  await loadProgram(app, PROGRAM_A);
+  app.run(`Object.assign(blocks()['made-up-a'],${JSON.stringify({ felt: FELT, times: TIMES })});save()`);
+  return app;
+}
+const kept = app => app.json(`(b=>({felt:b.felt||null,times:b.times}))(blocks()['made-up-a'])`);
+
+test('a backup carries the answers after lifting and the clock difference, and the file is still version 2', async () => {
+  const app = await lifted();
+  await backUp(app);
+  const text = await app.shared.text(), file = JSON.parse(text);
+  assert.equal(file.version, 2);
+
+  const other = openApp();
+  await importFile(other, text);
+  assert.deepEqual(kept(openApp(other.localStorage)), { felt: FELT, times: TIMES });
+});
+
+test('a backup from before the answers still imports, and Undo brings this phone’s answers back', async () => {
+  const old = await lifted();
+  await backUp(old);
+  const file = JSON.parse(await old.shared.text());
+  delete file.training.blocks['made-up-a'].felt;
+  delete file.training.blocks['made-up-a'].times['0|0'].offset;
+
+  const app = await lifted();
+  await importFile(app, JSON.stringify(file));
+  assert.match(text(app, '#toast'), /Backup restored/);
+  const { offset, ...times } = TIMES['0|0'];
+  assert.deepEqual(kept(app), { felt: null, times: { '0|0': times } });
+  await app.tap('undo');
+  assert.deepEqual(kept(app), { felt: FELT, times: TIMES });
+});
+
+test('erase takes the answers after lifting, and Undo brings them back', async () => {
+  const app = await lifted();
+  await eraseAll(app);
+  await replace(app);
+  assert.equal(app.run('S.training'), undefined);
+  await app.tap('undo');
+  assert.deepEqual(kept(app), { felt: FELT, times: TIMES });
+});
+
+test('a backup with a damaged answer after lifting or clock difference is refused whole', async () => {
+  const app = await lifted();
+  const read = change => app.run(`(()=>{const j=backupData(),b=j.training.blocks['made-up-a'],x=b.felt['0|0'];${change};return readData(JSON.stringify(j))})()`);
+  assert.notEqual(read(''), null);
+  for (const change of ['x.effort=null', 'x.effort=0', 'x.effort=11', 'x.effort=6.5', "x.effort='7'", 'x.caffeine=null', 'x.caffeine=0', "x.caffeine='no'",
+    "x.effortAt='now'", 'x.from={effort:1}', "b.felt['0|0']=7", 'b.felt={soon:{}}', 'b.felt=[1]', "b.times['0|0'].offset='-300'"])
+    assert.equal(read(change), null, change);
+});
