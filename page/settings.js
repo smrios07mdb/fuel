@@ -6,7 +6,7 @@
 /* snapshots: rolling copies in IndexedDB, one per day plus one before each erase, import or restore. The one before a first
    read of Apple Health, which also follows an import, is counted apart, so it never pushes out a copy of your own data */
 const SNAP_AUTO=7,SNAP_PRE=3,SNAP_HEALTH=3,HEALTH_COPY='before Apple Health';
-const hasData=()=>Object.keys(S.log).some(k=>entries(k).length)||Object.keys(S.weights).length>0||Object.keys(S.health).length>0||Object.keys(S.body).length>0||Object.keys(S.workouts).length>0||Object.keys(blocks()).length>0;
+const hasData=()=>Object.keys(S.log).some(k=>entries(k).length)||Object.keys(S.weights).length>0||Object.keys(S.mornings).length>0||Object.keys(S.health).length>0||Object.keys(S.body).length>0||Object.keys(S.workouts).length>0||Object.keys(blocks()).length>0;
 function idb(mode,fn,name='fuel',store='snaps'){
   return new Promise((res,rej)=>{
     let rq;try{rq=indexedDB.open(name,1)}catch(e){return rej(e)}
@@ -138,6 +138,8 @@ const okFood=x=>isObj(x)&&isId(x.id)&&isStr(x.name)&&okMacros(x)
 const okEntry=e=>isObj(e)&&SLOTS.includes(e.slot)&&isId(e.foodId)&&isStr(e.name)&&isNum(e.g)&&okMacros(e)&&opt(e.group,isStr)&&opt(e.amt,isStr)&&opt(e.at,isNum)&&opt(e.copied,isBool);
 const okAim=x=>isObj(x)&&okMacros(x)&&opt(x.train,t=>isObj(t)&&isNum(t.kcal)&&isNum(t.c))&&opt(x.pct,okPace)&&opt(x.over,isNum); // a day's targets (targetHistory)
 const okDay=d=>isObj(d)&&list(d.entries,e=>okEntry(e)&&isId(e.id))&&opt(d.complete,x=>typeof x==='boolean')&&opt(d.skip,x=>list(x,isStr))&&opt(d.train,x=>typeof x==='boolean');
+// a morning note. A question with no answer has no field: null, 0 or a word is a damaged file
+const okMorning=m=>isObj(m)&&isNum(m.at)&&opt(m.rested,x=>[1,2,3,4,5].includes(x))&&opt(m.drinks,isBool)&&opt(m.ill,isBool);
 function okData(j){
   const d=seed(); // targets, profile, settings and meta: each known field has the type a new phone gives it
   const choice={unit:['lb','kg'],sex:['m','f'],mode:['g','pct'],goal:GOALS.map(x=>x[0])}; // and these, one of the app's own values
@@ -145,6 +147,7 @@ function okData(j){
     &&opt(j.meals,a=>list(a,m=>isObj(m)&&isId(m.id)&&isStr(m.name)&&list(m.items,okItem)))
     &&opt(j.days,a=>list(a,x=>isObj(x)&&isId(x.id)&&isStr(x.name)&&list(x.entries,okEntry)))
     &&opt(j.weights,o=>dated(o,w=>isNum(w)&&w>0))
+    &&opt(j.mornings,o=>dated(o,okMorning))
     &&opt(j.health,o=>dated(o,h=>isObj(h)&&opt(h.active,isNum)&&opt(h.resting,isNum)&&opt(h.watchHours,isNum)))
     &&opt(j.weightBy,o=>dated(o,x=>x==='deleted'||isNum(x)))
     &&opt(j.goalDays,o=>dated(o,isStr))
@@ -377,7 +380,7 @@ async function doReplace(){
   if(save()){closeBad();dropOffer();if(r.erase&&window.fuelWatch)try{window.fuelWatch.erased()}catch(e){}}if(r.after)r.after();closeSheet();render();done(r.msg(),back);
   addWaiting();
 }
-const ownWork=s=>JSON.stringify([s.foods.map(({id,...f})=>f),s.meals.map(m=>[m.name,m.items.map(i=>[(s.foods.find(f=>f.id===i.foodId)||{}).name,i.g])]),s.days,s.log,s.weights,s.health,s.body,s.workouts,s.targets,s.profile,s.settings,s.training]);
+const ownWork=s=>JSON.stringify([s.foods.map(({id,...f})=>f),s.meals.map(m=>[m.name,m.items.map(i=>[(s.foods.find(f=>f.id===i.foodId)||{}).name,i.g])]),s.days,s.log,s.weights,s.mornings,s.health,s.body,s.workouts,s.targets,s.profile,s.settings,s.training]);
 const hasOwn=()=>{try{return ownWork(S)!==ownWork(seed())}catch(e){return true}}; // false only on a phone as a fresh install left it. Broken data counts as its own
 
 /* ---------- the backup file ---------- */
@@ -422,7 +425,7 @@ function backupData(){
 function madeBackup(){
   try{
     const text=JSON.stringify(backupData()),back=readData(text);
-    if(back&&COUNTS.every(([,n])=>n(back)===n(S)))return text;
+    if(back&&COUNTS.every(([,n])=>n(back)===n(S))&&same(back.mornings,S.mornings))return text; // the notes have no row of counts
   }catch(e){}
   return null;
 }

@@ -76,10 +76,10 @@ function seed(){
     {id:uid(),name:'Chicken and rice',items:[{foodId:id('Chicken'),g:227},{foodId:id('Brown rice'),g:225}]},
     {id:uid(),name:'Beef and pasta',items:[{foodId:id('Ground beef'),g:227},{foodId:id('Pasta'),g:225}]}
   ];
-  return {v:DATA_VERSION,foods,meals,days:[],meta:{lastBackup:0,snooze:''},log:{},weights:{},weightBy:{},weightTyped:{},health:{},body:{},workouts:{},goalDays:{},targetHistory:{},
+  return {v:DATA_VERSION,foods,meals,days:[],meta:{lastBackup:0,snooze:''},log:{},weights:{},mornings:{},weightBy:{},weightTyped:{},health:{},body:{},workouts:{},goalDays:{},targetHistory:{},
     targets:{kcal:2600,p:190,c:290,f:75,mode:'g',pp:30,pc:45,pf:25,goal:'custom',goalKg:0},
     profile:{sex:'m',age:35,heightCm:178,activity:1.55},
-    settings:{unit:'lb',usdaKey:'',branded:false}};
+    settings:{unit:'lb',usdaKey:'',branded:false,morningNote:true}};
 }
 /* The targets, and then the profile too, are still those a new phone starts with. Nothing keeps a mark of it: one value
    that is not seed()'s, now or on a day before, means the targets were set, and then nothing says STARTING */
@@ -91,6 +91,10 @@ function startingTargets(){
     &&Object.values(S.targetHistory).every(h=>same(h)&&!h.train&&!h.pct);
 }
 const startingProfile=()=>startingTargets()&&Object.entries(seed().profile).every(([k,v])=>S.profile[k]===v);
+/* The morning note (docs/design/dec29-sleep-causes, "What is stored"): S.mornings[the day he woke]={at, rested: 1 to 5,
+   drinks, ill}. A question with no answer has no field, and a skipped day has `at` alone. Only false turns the note off:
+   data from before the switch has no value, and asks */
+const morningNoteOn=()=>S.settings.morningNote!==false;
 let S,fresh=false,snapT=0;
 /* The iPhone app keeps the data in files on the phone, which the watch can be sent: there window.fuelFiles is set
    (apple/Phone/bridge.js), with the same three calls as browser storage. A browser has none and uses its own storage.
@@ -149,7 +153,7 @@ function load(){
 function normalize(S){ // fill in what older or imported data does not have
   const d=seed();
   for(const k of ['targets','profile','settings','meta'])S[k]=Object.assign({},d[k],S[k]||{});
-  for(const k of ['log','weights','weightBy','weightTyped','health','body','workouts','goalDays','targetHistory'])S[k]=S[k]||{};
+  for(const k of ['log','weights','mornings','weightBy','weightTyped','health','body','workouts','goalDays','targetHistory'])S[k]=S[k]||{};
   S.meals=S.meals||[];S.days=S.days||[];
   delete S.settings.loadLook; // the pick of the Load look, which is gone: known or not, it stops nothing
   if(S.training)for(const[id,b]of Object.entries(S.training.blocks||(S.training.blocks={})))S.training.blocks[id]={...newLogs(),...b};
