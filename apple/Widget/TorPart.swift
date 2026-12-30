@@ -8,35 +8,51 @@ import WidgetKit
 /// widgets show the same drawing. A face that tints its parts, the lock screen and a tinted Home Screen keep only how
 /// solid a colour is, so there the body takes the tint and the rest is white.
 struct TorPart: View {
-    /// What is behind Tor, which says where it has an ink line 2 wide.
-    enum Ground {
+    /// What is behind Tor, which says where it has a line 2 wide.
+    enum Ground: Equatable {
         /// A watch face and the watch's Black look: no line. An old score or none is a dim body with a dim line.
         case black
         /// A light card on a watch face: the line round today's Tor. An old score or none look as on black.
         case card
         /// The watch's Light look: the line round every Tor, and an old score or none is white.
         case light
-        /// The violet of an iPhone widget: the line round today's Tor, and no score is white with a dashed line.
-        case violet
+        /// The card of an iPhone widget (`docs/three-cells.md`): the card's line round every Tor, orange on Ease off and
+        /// red on Rest, and no score with a dashed line.
+        case widget(ScoreCard)
     }
 
     let tor: Tor
     /// False where only how solid a colour is counts.
     let full: Bool
     var ground = Ground.black
+    /// His arms, where there is room for them. They follow his colour.
+    var pose: Tor.Pose?
+
+    /// What he is painted in on the card of an iPhone widget. Nil on the watch and in one colour.
+    private var paint: CellPaint? {
+        guard full, case .widget(let card) = ground else { return nil }
+        return switch tor.state {
+        // Pink is a band word this version does not know.
+        case .today(let band): CellPaint(band.map(CellLook.colour) ?? CellColour(0xFF9BDD), on: .card(card))
+        case .old: .old(on: .card(card))
+        case .noScore: .noScore(on: .card(card))
+        }
+    }
 
     /// Drawn with its 2 wide line, in place of the drawing's own.
     private var inked: Bool {
         guard full else { return false }
         return switch tor.state {
         case .today: ground != .black
-        case .old, .noScore: ground == .light || ground == .violet
+        case .old, .noScore: ground == .light || paint != nil
         }
     }
 
     var body: some View {
         ZStack {
-            if tor.flexed { TorArms(hands: full ? colour : nil, line: full ? .ink : .white) }
+            if let pose {
+                TorArms(pose: pose, hands: full ? colour : nil, line: full ? paint?.line.map(Color.init) ?? .ink : .white)
+            }
             if !full {
                 TorShape().fill(.white.opacity(tor.asleep ? 0.22 : 0.36)).widgetAccentable()
             } else if inked {
@@ -57,12 +73,14 @@ struct TorPart: View {
 
     /// Today's band. Pink is a band word this version does not know.
     private var colour: Color {
-        if case .today(let band) = tor.state { band?.colour ?? .pink } else { .pink }
+        if let paint { return Color(paint.body) }
+        return if case .today(let band) = tor.state { band?.colour ?? .pink } else { .pink }
     }
 
     /// The number and the eyes.
     private var ink: Color {
         guard full else { return .white }
+        if let paint { return Color(paint.ink) }
         return switch tor.state {
         case .today: .ink
         // Dim cannot be read on white.
@@ -74,19 +92,28 @@ struct TorPart: View {
     /// The z.
     private var small: Color {
         guard full else { return .white.opacity(0.8) }
+        if let paint { return Color(paint.ink) }
         return inked && ground != .card ? ink : .dim
     }
 
     /// Lines 2 wide at every size, which a Canvas would cut at its edge.
     private var inkedBody: some View {
         let (fill, line, dash): (Color, Color, [CGFloat]) =
-            switch tor.state {
-            case .today: (colour, .ink, [])
-            case .old: ground == .light ? (.white, .ink, []) : (Color(hex: 0x1B1638), .dim, [])
-            case .noScore: (.white, .ink, [4, 4])
+            if let paint {
+                (Color(paint.body), paint.line.map(Color.init) ?? .clear, paint.dashed ? [4, 4] : [])
+            } else {
+                switch tor.state {
+                case .today: (colour, .ink, [])
+                case .old: ground == .light ? (.white, .ink, []) : (Color(hex: 0x1B1638), .dim, [])
+                case .noScore: (.white, .ink, [4, 4])
+                }
             }
         return TorShape().fill(fill)
             .overlay { TorShape().stroke(line, style: StrokeStyle(lineWidth: 2, dash: dash)) }
+            .background {
+                // The thin light edge of a cell near the Violet card, outside its line.
+                if let edge = paint?.edge { TorShape().stroke(Color(edge), lineWidth: 2 + 2 * CellLook.edgeWidth) }
+            }
     }
 
     private func colouredBody(_ context: GraphicsContext) {
@@ -103,33 +130,7 @@ struct TorPart: View {
     }
 
     private func eyes(_ context: GraphicsContext) {
-        let y = 14.5
-        for x in [21.5, 34.5] {
-            func circle(_ x: Double, _ y: Double, _ radius: Double) -> Path {
-                Path(ellipseIn: CGRect(x: x - radius, y: y - radius, width: 2 * radius, height: 2 * radius))
-            }
-            var path = Path()
-            switch tor.eyes {
-            case .open:
-                context.fill(circle(x, y, 2.5), with: .color(ink))
-                context.fill(circle(x + 0.9, y - 0.9, 0.8), with: .color(.white))
-            case .half:
-                // The lower half of an eye.
-                path.addArc(
-                    center: CGPoint(x: x, y: y), radius: 2.6, startAngle: .zero, endAngle: .degrees(180),
-                    clockwise: false)
-                path.closeSubpath()
-                context.fill(path, with: .color(ink))
-            case .shut:
-                path.move(to: CGPoint(x: x - 2.6, y: y - 0.4))
-                path.addQuadCurve(to: CGPoint(x: x + 2.6, y: y - 0.4), control: CGPoint(x: x, y: y + 2.4))
-                context.stroke(path, with: .color(ink), style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
-            case .happy:
-                path.move(to: CGPoint(x: x - 2.6, y: y + 1))
-                path.addQuadCurve(to: CGPoint(x: x + 2.6, y: y + 1), control: CGPoint(x: x, y: y - 2.4))
-                context.stroke(path, with: .color(ink), style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
-            }
-        }
+        for x in CellBox.eyes { context.eye(tor.eyes, at: x, ink: ink) }
     }
 
     /// The live ATP in its top range: a spark on each side of the eyes, in their colour.
@@ -170,36 +171,39 @@ private struct TorShape: Shape {
     }
 }
 
-/// Tor's arms up, from the sides of its body, with a hand at the end of each. They reach past the box on both sides.
+/// Tor's arms, from the sides of his body, with a fist at the end of each. They reach past the box on both sides.
 private struct TorArms: View {
-    /// The hands' colour. Without one they are only their line.
+    let pose: Tor.Pose
+    /// The fists' colour. Without one they are only their line: in one colour.
     let hands: Color?
     let line: Color
 
     var body: some View {
         let style = StrokeStyle(lineWidth: 2, lineCap: .round)
+        let sides = [pose.arm, pose.arm.mirrored]
+        let arms = Path { path in
+            for arm in sides {
+                path.move(to: CGPoint(x: arm.from.x, y: arm.from.y))
+                path.addCurve(
+                    to: CGPoint(x: arm.to.x, y: arm.to.y), control1: CGPoint(x: arm.handle1.x, y: arm.handle1.y),
+                    control2: CGPoint(x: arm.handle2.x, y: arm.handle2.y))
+            }
+        }
+        let fists = Path { path in
+            for arm in sides { path.addPath(.disc(arm.fist, Tor.fist)) }
+        }
         ZStack {
-            InBox(path: Self.arms).stroke(line, style: style)
-            if let hands { InBox(path: Self.ends).fill(hands) }
-            InBox(path: Self.ends).stroke(line, style: style)
+            InBox(path: arms).stroke(line, style: style)
+            if let hands {
+                InBox(path: fists).fill(hands)
+            } else {
+                // An arm is behind the body and ends in its fist. Both are see-through here, so it is cut out of them.
+                InBox(path: fists).fill(.black).blendMode(.destinationOut)
+            }
+            InBox(path: fists).stroke(line, style: style)
+            if hands == nil { TorShape().fill(.black).blendMode(.destinationOut) }
         }
-    }
-
-    private static var arms: Path {
-        Path { path in
-            path.move(to: CGPoint(x: 5.5, y: 36))
-            path.addCurve(
-                to: CGPoint(x: -2, y: 21), control1: CGPoint(x: -2.5, y: 36), control2: CGPoint(x: -5.5, y: 28))
-            path.move(to: CGPoint(x: 50.5, y: 36))
-            path.addCurve(
-                to: CGPoint(x: 58, y: 21), control1: CGPoint(x: 58.5, y: 36), control2: CGPoint(x: 61.5, y: 28))
-        }
-    }
-
-    private static var ends: Path {
-        Path { path in
-            for x in [-2.5, 58.5] { path.addEllipse(in: CGRect(x: x - 4.2, y: 14.8, width: 8.4, height: 8.4)) }
-        }
+        .compositingGroup()
     }
 }
 
@@ -218,3 +222,50 @@ extension Path {
         return applying(CGAffineTransform(a: unit, b: 0, c: 0, d: unit, tx: rect.midX - middle, ty: rect.midY - middle))
     }
 }
+
+extension Color {
+    init(_ colour: CellColour) { self = Color(hex: colour.hex).opacity(colour.opacity) }
+}
+
+extension Path {
+    /// Corners in the box of 56, joined by straight lines.
+    init(corners: [Tor.Point], closed: Bool = true) {
+        self.init()
+        addLines(corners.map { CGPoint(x: $0.x, y: $0.y) })
+        if closed { closeSubpath() }
+    }
+
+    static func disc(_ centre: Tor.Point, _ radius: Double) -> Path { disc(centre.x, centre.y, radius) }
+
+    static func disc(_ x: Double, _ y: Double, _ radius: Double) -> Path {
+        Path(ellipseIn: CGRect(x: x - radius, y: y - radius, width: 2 * radius, height: 2 * radius))
+    }
+}
+
+extension GraphicsContext {
+    /// One of Tor's eyes at `x`. The three cells share them.
+    func eye(_ eyes: Tor.Eyes, at x: Double, ink: Color) {
+        let y = CellBox.eyeHeight
+        var path = Path()
+        switch eyes {
+        case .open:
+            fill(.disc(x, y, 2.5), with: .color(ink))
+            fill(.disc(x + 0.9, y - 0.9, 0.8), with: .color(.white))
+        case .half:
+            // The lower half of an eye.
+            path.addArc(
+                center: CGPoint(x: x, y: y), radius: 2.6, startAngle: .zero, endAngle: .degrees(180), clockwise: false)
+            path.closeSubpath()
+            fill(path, with: .color(ink))
+        case .shut:
+            path.move(to: CGPoint(x: x - 2.6, y: y - 0.4))
+            path.addQuadCurve(to: CGPoint(x: x + 2.6, y: y - 0.4), control: CGPoint(x: x, y: y + 2.4))
+            stroke(path, with: .color(ink), style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
+        case .happy:
+            path.move(to: CGPoint(x: x - 2.6, y: y + 1))
+            path.addQuadCurve(to: CGPoint(x: x + 2.6, y: y + 1), control: CGPoint(x: x, y: y - 2.4))
+            stroke(path, with: .color(ink), style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
+        }
+    }
+}
+

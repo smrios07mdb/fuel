@@ -13,25 +13,30 @@ This file replaces the "iPhone widgets" section of `docs/body.md` and its pictur
 
 **Tor larger on the medium and small widgets (Dec 29, 2026).** Sergio approved the drawings in `docs/design/dec29-calmer`, "8. Widgets", with choice A: a larger Tor and two readings. This wins over everything older here about these two sizes. The large widget and the lock screen stay as they are.
 
-- **Body** holds Tor, Sleep and Load. Heart rate variability and Burn stay on the large widget and on Today.
+- **Body** holds Tor, Sleep and Load. Heart rate variability and Burn stay on the large widget and on Today. Since Dec 30, 2026 it shows them as three cells in a row: the next section and `docs/widget-cells.md` have that, and win over the four points below for Body.
 - **Body and food** holds Tor, kcal left and protein left. Sleep and Load leave it. Its ground is the card chosen in Settings, as for every widget below.
-- Each reading is a name, a number and a bar, with no icon. Sleep's bar is the part of the needed sleep that was slept. Load's is the whole scale, with today's aim in lime and a mark with a white middle at the Load so far, as on Today. Kcal's is aqua and striped, and full in coral when over. Protein's is lime.
-- The aim is not written as numbers on these widgets. VoiceOver still reads it.
+- On "Body and food", each reading is a name, a number and a bar, with no icon. Sleep's bar is the part of the needed sleep that was slept. Load's is the whole scale, with today's aim in lime and a mark with a white middle at the Load so far, as on Today. Kcal's is aqua and striped, and full in coral when over. Protein's is lime.
+- The aim is not written as numbers on "Body and food" and on the small widget. VoiceOver still reads it. Body writes it under Load.
 - The small widget no longer says "ATP": Tor is ATP everywhere. Below Tor are "Load", its number and its bar.
 - A number too long for its side is drawn a little smaller. Longer still, "left" or "over" goes up beside the name ("Kcal left").
 - With no Load aim there is no Load bar.
 
-![The medium widgets, as built](widgets/built/medium.png)
+![The medium Body widget, as built](widgets/built/medium.png)
+
+![The medium Body and food widget, as built](widgets/built/medium-food.png)
 
 ![The small widgets and the lock screen, as built](widgets/built/small-and-lock.png)
 
-**Sleep and Load become two cells beside Tor (picked Dec 29 and 30, 2026, not built yet).** `docs/three-cells.md` has the pictures, and `docs/today-health.md`, "Sleep is a cell asleep" and "Load is a cell with a barbell", the rules. This wins over the mitochondrion and the heart below, which the widgets draw until it is built.
+**Sleep and Load are two cells beside Tor (picked Dec 29 and 30, 2026, built on the iPhone widgets).** `docs/three-cells.md` has the pictures, and `docs/today-health.md`, "Sleep is a cell asleep" and "Load is a cell with a barbell", the rules. This wins over the mitochondrion and the heart below, which the widgets no longer draw. `apple/Widget/CellParts.swift` draws both cells from the shapes and colours of FuelCore. [Each widget under its drawing](widgets/built/beside-the-sheets.png), on a good day, a morning with Load 4.2, a hard day, with no aim and with no score.
 
-- The large widget draws both cells, 78 wide, in place of the mitochondrion and the heart. The Lock Screen's Load circle draws the Load cell in one colour.
+Until Settings has the two choices, every widget draws what a new install has: Grape on Night blue. They read both from `WidgetFace` (`card` and `loadColour`) and nowhere else.
+
+- The large widget draws both cells, 78 wide, in place of the mitochondrion and the heart. The Lock Screen's Load circle draws the Load cell in one colour, 60 wide in the circle of 76. There the fill, the plates, the eyes and the bent bar say under, inside and over the aim: under it the cell is brighter from the foot up to the Load and has small plates, inside it is one tone with happy eyes and large plates, and over it the eyes are shut tight, a plate is added a side and the bar bends.
+- One bar on every widget: the card's line round its empty part, which is white, or the card itself on Night blue. On a white bar a colour has an ink line of 1 where it ends, and so do the kcal and the protein bars of "Body and food".
 - The bar under Sleep takes the cell's colour: blue on a good night, orange on a medium one, red on a bad one. It is on the large and medium widgets. The small widget has no Sleep.
 - Today's aim on Load's bar has Load's chosen colour, in place of lime, on the large, medium and small widgets.
 - The small widget draws no Sleep or Load cell. The medium Body widget gets all three cells: `docs/widget-cells.md` has that layout.
-- Tor is orange on Ease off and red on Rest, in place of yellow and coral. He has arms all day on the large, medium and small widgets, in the pose of his colour: flexing on Go, hands on his hips on Ease off, hanging on Rest. So the small widget gets arms: Tor is 100 wide there with nothing beside him. The Lock Screen has none. This wins over rule 3 below, but for its happy eyes.
+- Tor is orange on Ease off and red on Rest, in place of yellow and coral. He has arms all day on the large, medium and small widgets, in the pose of his colour: flexing on Go, hands on his hips on Ease off, hanging on Rest. So the small widget gets arms: Tor is 100 wide there with nothing beside him. The Lock Screen has none, and nor has a widget drawn in one colour, but for Body, where there is room. This wins over rule 3 below, but for its happy eyes.
 - **The widgets take the card chosen in Settings**: Night blue, Soft light, Sunshine or Violet, as Today's scores card does. On Violet a cell near the card has a thin light edge. Sergio chose this on Dec 30, 2026 ("Follow the card"). A new install has Night blue. Their text, the line of a cell and the bars follow the card (`docs/three-cells.md`, "Every colour, in one place"). The four health cells in the lower half of the large widget keep their look.
 - The cells are plain, one flat colour each, with every colour from the tables in `docs/three-cells.md`. Load has the colour chosen in Settings. On a tinted or clear Home Screen and on the Lock Screen the body is flat, in the one colour at 36%, and neither choice shows.
 
@@ -49,13 +54,13 @@ This file replaces the "iPhone widgets" section of `docs/body.md` and its pictur
 
 **In the large widget, Sleep is a mitochondrion and Load is a heart, in place of their circles** ([picture](cell-looks/7-heart-small.png)). Sergio chose both on Dec 25, 2026. `docs/today-health.md`, "Sleep is a mitochondrion" and "Load is a heart", has the rules. It is built: `apple/Widget/MitoPart.swift` draws Sleep and `apple/Widget/LoadPart.swift` draws the heart, the same drawing as the round watch face part. For these two it wins over the pictures below.
 
-As built, on made-up data: [the heart on the large widget](widgets/built/large-load.png).
+As built today, on made-up data: [the Load cell on the large widget](widgets/built/large-load.png).
 
 - Each is 78 wide, beside Tor's 76, in the place of its ring. Where the cell is lower, on a smaller iPhone, all three shrink alike.
 - An old score and no score: the unlit shapes with two dashes.
 - The medium and small widgets show Sleep and Load with their bars (above). The lock screen's line and box show them in words.
 
-**The Lock Screen has a second circle, for Load** ([picture](cell-looks/8-heart-lock-screen.png), [as built](widgets/built/lock-load.png)). Sergio asked for it on Dec 25, 2026 ("One for here as well").
+**The Lock Screen has a second circle, for Load** ([picture](cell-looks/8-heart-lock-screen.png), [as built, with the Load cell](widgets/built/lock-load.png)). Sergio asked for it on Dec 25, 2026 ("One for here as well").
 
 - It is a widget of its own, in the circle size only, so that it can stand beside Tor's circle. The list calls it "Load". Its kind is `FuelPhoneLoad`, one of the "Names that never change" in `docs/watch-sync.md`.
 - The heart is 60 wide in the circle of 76, on the same faint ground as Tor's circle, and drawn by the rules for one colour: brighter up to Load, white marks at the aim, and solid white above a thin gap for what is over it.
@@ -71,20 +76,20 @@ As built, on made-up data: [the heart on the large widget](widgets/built/large-l
 
 ## What makes a widget a cell
 
-1. Violet ground (`#5B2EFF`), a 2 px ink line at the edge, and a wobbly dotted white line 6 px inside it: the membrane. iOS cuts the widget's outer shape, so the edge itself stays plain and the wobble is the dotted line.
-2. Faint cell insides behind the numbers, in darker violet only (`organelles` in the source): a mitochondrion, a few vesicles, one strand. They never sit under text.
+1. The ground is the card chosen in Settings, Night blue on a new install (it was violet, `#5B2EFF`, until Dec 30, 2026), with the card's edge 2 px wide, and a wobbly dotted line 6 px inside it, in the card's faint colour: the membrane. iOS cuts the widget's outer shape, so the edge itself stays plain and the wobble is the dotted line.
+2. Faint cell insides behind the numbers, in the card's faint colour only (`organelles` in the source), but on Body, which three cells fill: a mitochondrion, a few vesicles, one strand. They never sit under text.
 3. Tor, once per widget, with the ATP number inside. The small Tor over the circle or beside the line goes. Rest wins: on Rest, Tor's eyes are shut whatever the Load. On Go or Ease off, Tor flexes once Load is inside today's aim, except on the small widget and the lock screen, which have no room for arms.
-4. No band sticker. Tor takes the band's colour: lime for Go, yellow for Ease off, coral for Rest. The band comes from the shared core, never a cutoff of the widget's own.
+4. No band sticker. Tor takes the band's colour: lime for Go, orange for Ease off, red for Rest. The band comes from the shared core, never a cutoff of the widget's own.
 5. On the large widget, each of the four health readings has its cell biology icon from `ICONS`, on its tint, 28 px. The medium and small widgets have no icons.
 
 ## The widgets
 
 | Widget | Size | Holds |
 | --- | --- | --- |
-| A. Body | Medium | Tor in the middle, 124 wide (106 on the smallest iPhone, and a little less with no score of today), on a lighter blob (the nucleus). Left: Sleep. Right: Load. List this one first. |
-| B. Body and food | Medium | The same, with kcal left on the left and protein left on the right. |
-| Large | Large | The cell on top: "Sleep", "ATP" and "Load" above a mitochondrion, Tor 76 wide and a heart (with today's aim marked); a bar under Sleep and under Load. Under it, on dotted paper, four health cells: HRV, resting heart rate, breathing, burn, each with an up, down or same chip against usual. |
-| ATP | Small | Tor in the middle at the top, 100 wide (84 on the smallest iPhone). Below, "Load", its number and its bar. |
+| A. Body | Medium | Three cells in a row (`docs/widget-cells.md`, layout A). Tor in the middle, 116 wide (101 on the smallest iPhone), with his arms. Left: the Sleep cell, 85 wide (74 on the smallest iPhone), under "Sleep", over its bar and the hours slept of the hours needed. Right: the Load cell, as wide, under "Load", over its bar and the aim. No blob and no faint cell insides. List this one first. |
+| B. Body and food | Medium | Tor in the middle, 124 wide (106 on the smallest iPhone, and a little less with no score of today), on a lighter blob (the nucleus), with his arms. Left: kcal left. Right: protein left. Each is a name, a number and a bar. |
+| Large | Large | The cell on top: "Sleep", "ATP" and "Load" above the Sleep cell, Tor 76 wide with his arms, and the Load cell; a bar under Sleep and under Load. Under it, on dotted paper, four health cells: HRV, resting heart rate, breathing, burn, each with an up, down or same chip against usual. |
+| ATP | Small | Tor in the middle at the top, 100 wide (84 on the smallest iPhone), with his arms. Below, "Load", its number and its bar. |
 | Food left | Small | Dotted paper ground. Kcal left over the striped mitochondrion bar, protein left over the bead chain. |
 | Lock screen | Line, box, circle | iOS draws these in one colour. Line: "ATP 72, Go · Load 4.2". Box: Tor with the number, 56 wide (46 on the smallest iPhone), beside three 14 px lines: "ATP, Ease off", "Load 4.2", "aim 10.5–12.5". Circle: Tor with the number. A second circle, for Load, is a widget of its own (above). In one colour Tor's body is that colour at 36%, with white eyes and number, so the eyes carry Go, Ease off or Rest. |
 

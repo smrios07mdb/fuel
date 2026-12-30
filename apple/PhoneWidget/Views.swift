@@ -7,22 +7,136 @@ import WidgetKit
 
 // MARK: Medium
 
-/// Tor large in the middle of a cell, as the ATP score, with one reading on each side of it: Sleep and Load, or the
-/// kcal and protein left.
-struct MediumView: View {
+/// Body: Sleep, Tor and Load side by side, each a cell with its number inside (`docs/widget-cells.md`, layout A). Under
+/// Sleep its bar and the hours slept, under Load its bar and the aim. A missing one never hides the other two.
+struct BodyView: View {
+    @Environment(\.oneColour) private var oneColour
+    @Environment(\.card) private var card
+    @Environment(\.loadColour) private var loadColour
     let face: WidgetFace
-    /// Kcal and protein, in place of Sleep and Load.
-    let food: Bool
+
+    /// Where the three stand, from the widget's size.
+    struct Sizes {
+        /// Sleep and Load, and Tor.
+        let side, tor: CGFloat
+        /// The space at the left and right edge, and the width of the column Sleep or Load stands in the middle of.
+        let edge, column: CGFloat
+        /// The name, 1 free, the cell, 5 free, the bar, 2 free and the words.
+        static let (name, bar, words): (CGFloat, CGFloat, CGFloat) = (19, 10, 17)
+
+        init(_ size: CGSize) {
+            side = (size.height * 0.5).rounded()
+            tor = (size.height * 0.68).rounded()
+            edge = size.width < 338 ? 12 : 16
+            // A column ends where Tor's arms end. They reach 6.7 of his 56 a side, and 1 more for the line, in every
+            // pose, so nothing moves when he changes colour.
+            column = (size.width - tor) / 2 - (tor * 6.7 / 56 + 1) - edge
+        }
+
+        /// How high a side column is.
+        var height: CGFloat { Self.name + 1 + side + 5 + Self.bar + 2 + Self.words }
+        /// The middle of the cells, and of the words under them, from the middle of the widget.
+        var cells: CGFloat { Self.name + 1 + side / 2 - height / 2 }
+        var words: CGFloat { height / 2 - Self.words / 2 }
+    }
+
+    var body: some View {
+        GeometryReader { box in
+            let sizes = Sizes(box.size)
+            let ground: CellGround = oneColour ? .tint : .card(card)
+            ZStack {
+                // In one colour there is no ground and no dotted line.
+                if !oneColour { Membrane(compact: box.size.height < 165) }
+                HStack(spacing: 0) {
+                    sleep(sizes, ground).frame(width: sizes.column)
+                    Spacer(minLength: 0)
+                    load(sizes, ground).frame(width: sizes.column)
+                }
+                .padding(.horizontal, sizes.edge)
+                // His middle is as high as the middle of Sleep and Load.
+                TorScore(face: face, width: sizes.tor, place: .mediumWidget, armsInOneColour: true)
+                    .offset(y: sizes.cells)
+                if face.band == nil {
+                    Text(WidgetFace.open).font(Type.sans(14, .bold)).row(Sizes.words).fixedSize()
+                        .offset(y: sizes.words)
+                }
+            }
+            .frame(width: box.size.width, height: box.size.height)
+        }
+        .foregroundStyle(oneColour ? .white : Color(card.text))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(face.bodyWords)
+    }
+
+    /// With no Sleep score the cell is dashed, and has no bar and no words.
+    private func sleep(_ sizes: Sizes, _ ground: CellGround) -> some View {
+        let cell = SleepCell(face)
+        let scored = face.sleep != .unknown
+        let words: Text? =
+            if !scored || face.asleep == .unknown {
+                nil
+            } else if let need = face.needed {
+                Text("\(Text(face.asleep.text).font(Type.sans(14, .bold))) of \(need)").font(Type.sans(14))
+            } else {
+                // A copy from an app that did not say how much sleep was needed.
+                Text("\(face.asleep.text) \(face.asleep.unit)").font(Type.sans(14))
+            }
+        return column(
+            "Sleep", sizes, bar: scored ? face.sleptPart.map { .slept($0, cell.colour ?? CellLook.sleepBlue) } : nil,
+            words: words, alignment: .leading
+        ) {
+            SleepCellPart(cell: cell, ground: ground)
+        }
+    }
+
+    /// With no Load the cell is dashed. While there is an aim, its bar stays, without the mark, and so do its words.
+    private func load(_ sizes: Sizes, _ ground: CellGround) -> some View {
+        let mark = face.load == .unknown ? nil : face.load.part
+        return column(
+            "Load", sizes, bar: face.aimPart.map { .load(aim: $0, mark: mark, loadColour.colour) },
+            words: face.aim.map { Text($0).font(Type.sans(14)) }, alignment: .trailing
+        ) {
+            LoadCellPart(cell: LoadCell(face), choice: loadColour, ground: ground)
+        }
+    }
+
+    /// The words start at the left end of Sleep's bar and end at the right end of Load's. They may run on under Tor's
+    /// arms: Tor ends above them.
+    private func column(
+        _ name: String, _ sizes: Sizes, bar: ReadingBar.Content?, words: Text?, alignment: Alignment,
+        @ViewBuilder cell: () -> some View
+    ) -> some View {
+        VStack(spacing: 0) {
+            Text(name).font(Type.sans(16, .bold)).row(Sizes.name)
+            cell().frame(width: sizes.side, height: sizes.side).padding(.top, 1)
+            Group {
+                if let bar { ReadingBar(content: bar, height: Sizes.bar) } else { Color.clear }
+            }
+            .frame(width: sizes.side, height: Sizes.bar)
+            .padding(.top, 5)
+            Color.clear.frame(width: sizes.side, height: Sizes.words)
+                .overlay(alignment: alignment) { words?.row(Sizes.words).fixedSize() }
+                .padding(.top, 2)
+        }
+    }
+}
+
+/// Body and food: Tor large in the middle of a cell, as the ATP score, with the kcal left on his left and the protein
+/// left on his right.
+struct MediumView: View {
+    @Environment(\.oneColour) private var oneColour
+    @Environment(\.card) private var card
+    let face: WidgetFace
 
     var body: some View {
         GeometryReader { box in
             let compact = box.size.height < 165
             let tor = MediumTor.width(face, compact: compact)
-            let proud = face.mood == .proud
-            // Tor's body fills the middle of its box. Its raised arms reach past the box, and no reading goes under them.
-            let middle = tor * (proud ? 1.2 : 0.86)
+            // Tor's arms reach past his box: 6.7 of his 56 a side, and 1 more for the line. No reading goes under them,
+            // in any pose, so nothing moves when he changes colour.
+            let middle = tor * (1 + 2 * 6.7 / 56) + 2
             let edge: CGFloat = compact ? 14 : 18
-            let gap: CGFloat = proud ? 3 : compact ? 2 : 6
+            let gap: CGFloat = 2
             let column = (box.size.width - 2 * edge - middle) / 2 - gap
             let bar = min(column, compact ? 82 : 90)
             ZStack {
@@ -30,38 +144,25 @@ struct MediumView: View {
                 Membrane(compact: compact)
                 MediumTor(face: face, compact: compact)
                 HStack(spacing: 0) {
-                    left(bar).frame(width: column, alignment: .leading)
+                    // With a score there, the words are not under Tor.
+                    Stat(
+                        name: "Kcal", reading: face.kcalReading, bar: face.kcal.map { .kcal($0.eaten, over: $0.over) },
+                        under: face.kcal == nil && face.band != nil ? WidgetFace.open : nil, barWidth: bar
+                    )
+                    .frame(width: column, alignment: .leading)
                     Spacer(minLength: 0)
-                    right(bar).frame(width: column, alignment: .trailing)
+                    Stat(
+                        name: "Protein", reading: face.proteinReading, bar: face.protein.map { .protein($0.eaten) },
+                        right: true, barWidth: bar
+                    )
+                    .frame(width: column, alignment: .trailing)
                 }
                 .padding(.horizontal, edge)
             }
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(oneColour ? .white : Color(card.text))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(food ? face.bodyFoodWords : face.bodyWords)
-    }
-
-    private func left(_ bar: CGFloat) -> Stat {
-        guard food else {
-            return Stat(name: "Sleep", reading: face.asleep, bar: face.sleptPart.map { .slept($0) }, barWidth: bar)
-        }
-        // With a score there, the words are not under Tor.
-        return Stat(
-            name: "Kcal", reading: face.kcalReading, bar: face.kcal.map { .kcal($0.eaten, over: $0.over) },
-            under: face.kcal == nil && face.band != nil ? WidgetFace.open : nil, barWidth: bar)
-    }
-
-    private func right(_ bar: CGFloat) -> Stat {
-        guard food else {
-            let mark = face.load == .unknown ? nil : face.load.part
-            return Stat(
-                name: "Load", reading: face.loadReading, bar: face.aimPart.map { .load(aim: $0, mark: mark) },
-                right: true, barWidth: bar)
-        }
-        return Stat(
-            name: "Protein", reading: face.proteinReading, bar: face.protein.map { .protein($0.eaten) }, right: true,
-            barWidth: bar)
+        .accessibilityLabel(face.bodyFoodWords)
     }
 }
 
@@ -78,7 +179,7 @@ private struct MediumTor: View {
     var body: some View {
         let width = Self.width(face, compact: compact)
         VStack(spacing: 0) {
-            TorScore(face: face, width: width)
+            TorScore(face: face, width: width, place: .mediumWidget)
                 .background {
                     Nucleus().padding(
                         compact
@@ -97,6 +198,8 @@ private struct MediumTor: View {
 /// The cell on top, four health cells on dotted paper under it.
 struct LargeView: View {
     @Environment(\.oneColour) private var oneColour
+    @Environment(\.card) private var card
+    @Environment(\.loadColour) private var loadColour
     let face: WidgetFace
 
     /// The cell's part of the height. The rest is for the four cells, which need 146.
@@ -120,18 +223,20 @@ struct LargeView: View {
         // Where the cell is lower, all three shrink alike.
         let scale: CGFloat = compact ? 80 / 88 : 1
         let (row, drawing, tor) = (88 * scale, 78 * scale, 76 * scale)
-        let ground: DrawingGround = oneColour ? .tint : .violet
+        let ground: CellGround = oneColour ? .tint : .card(card)
+        let sleep = SleepCell(face)
         return ZStack {
             Organelles()
             Membrane()
             VStack(spacing: 0) {
                 HStack(alignment: .top, spacing: 0) {
                     score("Sleep") {
-                        MitoPart(mito: Mito(face), ground: ground).frame(width: drawing, height: drawing)
+                        SleepCellPart(cell: sleep, ground: ground).frame(width: drawing, height: drawing)
                             .frame(height: row)
                     } under: {
                         if let part = face.sleptPart, let need = face.needed {
-                            ScoreBar(fill: part)
+                            ReadingBar(content: .slept(part, sleep.colour ?? CellLook.sleepBlue)).frame(width: 76)
+                                .padding(.top, 2)
                             Text("\(face.asleep.text) of \(need)").font(Type.sans(14)).row(17)
                         } else if face.asleep != .unknown {
                             // A copy from an app that did not say how much sleep was needed.
@@ -139,16 +244,18 @@ struct LargeView: View {
                         }
                     }
                     score("ATP") {
-                        TorScore(face: face, width: tor).frame(height: row)
+                        TorScore(face: face, width: tor, place: .largeWidget).frame(height: row)
                     } under: {
                         EmptyView()
                     }
                     score("Load") {
-                        LoadPart(drawing: LoadDrawing(face), ground: ground)
+                        LoadCellPart(cell: LoadCell(face), choice: loadColour, ground: ground)
                             .frame(width: drawing, height: drawing).frame(height: row)
                     } under: {
                         if let aim = face.aim, let part = face.aimPart {
-                            ScoreBar(aim: part, mark: face.load == .unknown ? nil : face.load.part)
+                            let mark = face.load == .unknown ? nil : face.load.part
+                            ReadingBar(content: .load(aim: part, mark: mark, loadColour.colour)).frame(width: 76)
+                                .padding(.top, 2)
                             Text(aim).font(Type.sans(14)).row(17)
                         }
                     }
@@ -162,7 +269,7 @@ struct LargeView: View {
             }
             .padding(EdgeInsets(top: compact ? 11 : 12, leading: 16, bottom: compact ? 10 : 12, trailing: 16))
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(oneColour ? .white : Color(card.text))
     }
 
     private func score(_ name: String, _ drawing: () -> some View, @ViewBuilder under: () -> some View) -> some View {
@@ -246,13 +353,15 @@ private struct HealthCell: View {
 }
 
 struct LargeGround: View {
+    let card: ScoreCard
+
     var body: some View {
         GeometryReader { box in
             let top = LargeView.top(box.size.height)
             ZStack(alignment: .top) {
                 Paper()
-                Color.violet.frame(height: top)
-                Color.ink.frame(height: 2).offset(y: top - 2)
+                Color(card.ground).frame(height: top)
+                Color(card.edge).frame(height: 2).offset(y: top - 2)
                 PaperEdge()
             }
         }
@@ -262,6 +371,9 @@ struct LargeGround: View {
 // MARK: Small
 
 struct SmallReadyView: View {
+    @Environment(\.oneColour) private var oneColour
+    @Environment(\.card) private var card
+    @Environment(\.loadColour) private var loadColour
     let face: WidgetFace
 
     var body: some View {
@@ -271,7 +383,7 @@ struct SmallReadyView: View {
             ZStack(alignment: .top) {
                 Organelles()
                 Membrane(compact: compact)
-                TorScore(face: face, width: tor, arms: false)
+                TorScore(face: face, width: tor, place: .smallWidget)
                     .background {
                         Nucleus().padding(
                             compact
@@ -286,12 +398,12 @@ struct SmallReadyView: View {
             }
             .frame(width: box.size.width, height: box.size.height)
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(oneColour ? .white : Color(card.text))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(face.scoreWords)
     }
 
-    /// Today's Load over its bar, where the aim is the lime part. With no score of today, "Open mTOR" and why.
+    /// Today's Load over its bar, where the aim has Load's colour. With no score of today, "Open mTOR" and why.
     @ViewBuilder private var foot: some View {
         if face.band == nil {
             VStack(spacing: 0) {
@@ -307,7 +419,8 @@ struct SmallReadyView: View {
                 }
                 Group {
                     if let aim = face.aimPart {
-                        ReadingBar(content: .load(aim: aim, mark: face.load == .unknown ? nil : face.load.part))
+                        let mark = face.load == .unknown ? nil : face.load.part
+                        ReadingBar(content: .load(aim: aim, mark: mark, loadColour.colour))
                     } else {
                         Color.clear
                     }
@@ -391,7 +504,7 @@ struct LockBoxView: View {
             // Tor at 56 and the longest line need about 170.
             let compact = box.size.width < 170
             HStack(spacing: compact ? 5 : 9) {
-                TorScore(face: face, width: compact ? 46 : 56, arms: false)
+                TorScore(face: face, width: compact ? 46 : 56, place: .lockScreen)
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(face.lockBox.enumerated()), id: \.offset) { i, line in
                         Text(line).font(Type.sans(14, i == 0 ? .bold : .medium)).row(16)
@@ -414,7 +527,7 @@ struct LockCircleView: View {
 
     var body: some View {
         GeometryReader { box in
-            TorScore(face: face, width: min(box.size.width, box.size.height) * 66 / 76, arms: false)
+            TorScore(face: face, width: min(box.size.width, box.size.height) * 66 / 76, place: .lockScreen)
                 .frame(width: box.size.width, height: box.size.height)
         }
         .environment(\.oneColour, true)
@@ -423,14 +536,15 @@ struct LockCircleView: View {
     }
 }
 
-/// The heart beside Tor's circle: 60 wide in a circle of 76, by the rules for one colour.
+/// The Load cell beside Tor's circle: 60 wide in a circle of 76, by the rules for one colour. Colour cannot say under,
+/// inside or over the aim there, so the fill, the plates, the eyes and the bent bar say it.
 struct LoadCircleView: View {
     let face: WidgetFace
 
     var body: some View {
         GeometryReader { box in
             let side = min(box.size.width, box.size.height) * 60 / 76
-            LoadPart(drawing: LoadDrawing(face), ground: .tint).frame(width: side, height: side)
+            LoadCellPart(cell: LoadCell(face), ground: .tint).frame(width: side, height: side)
                 .frame(width: box.size.width, height: box.size.height)
         }
         .accessibilityElement(children: .ignore)

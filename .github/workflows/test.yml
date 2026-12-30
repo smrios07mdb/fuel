@@ -27,6 +27,7 @@ on:
       - docs/today-health/source/base.py
       - docs/widgets.md
       - docs/widgets/source/gen.py
+      - docs/widget-cells.md
       - docs/widget-cells/source/wide.py
       - docs/tor-everywhere/source/gen.py
       - docs/cell-looks/source/gen.py
