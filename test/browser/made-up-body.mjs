@@ -113,13 +113,37 @@ export const bodySleep = (k, day = sleepDay(k), more = {}) => {
       parts: [{ id: 'hours', points: 73, of: 100 }, { id: 'late', points: -2, of: 0 }, { id: 'broken', points: -9, of: 0 }],
       stages: { deep: 62 * 60, core: 230 * 60, rem: 116 * 60, awake: 61 * 60 },
       usualStages: { deep: 15, core: 53, rem: 24, awake: 8, other: 0, above: ['awake'], below: [] },
-      need: { total: 480, start: 430, load: 30, short: 20, naps: 0, yesterday: 12.8, usualLoad: 11.6 },
+      need: { total: 480, start: 430, load: 30, short: 20, naps: 0, yesterday: 12.8, usualLoad: 11.6, reason: 'short' },
+      costs: [{ id: 'hours', points: 23 }, { id: 'broken', points: 9 }], also: [],
     }),
     week: { marks: week, title }, month: { marks: month, title: 'Under 7:10 asleep on 3 of the last 30 nights.' },
     half: { marks: half, title: 'Under 7:10 asleep in 8 of the last 26 weeks.' },
     last7: { id: 'sleep', value: 69, usual: 70, diff: -1 }, last30: { id: 'sleep', value: 70, usual: 68, diff: 2 },
     ...more,
   };
+};
+
+// The mornings of docs/design/dec29-sleep-causes (pictures 01, 02 and 07), each as the Sleep rule gives it: a bad night,
+// an ordinary one and a good one. `night`: minutes asleep and needed, minutes asleep after the usual of 11:10 PM,
+// minutes awake. `parts`: the points of hours, bedtime and time awake. `sleepMorning` gives the day and its Sleep page.
+const HEART = { id: 'heart', minutes: 130, usual: 50 };
+const MORNINGS = {
+  bad: { score: 45, night: [375, 490, 80, 40], parts: [57, -8, -4], costs: [{ id: 'hours', points: 34 }, { id: 'late', points: 8 }], also: [HEART],
+    need: { load: 40, short: 20, yesterday: 14.5, reason: 'hard' } },
+  ordinary: { score: 80, night: [410, 455, 10, 20], parts: [82, 0, -2], costs: [{ id: 'hours', points: 18 }], need: { load: 25, short: 0, yesterday: 11.6 } },
+  good: { score: 96, night: [445, 455, 5, 12], parts: [96, 0, 0], costs: [], need: { load: 25, short: 0, yesterday: 11.6 } },
+  awake: { score: 75, night: [445, 455, 55, 65], parts: [96, -8, -13], costs: [{ id: 'broken', points: 13 }, { id: 'late', points: 8 }], need: { load: 25, short: 0, yesterday: 11.6 } },
+  early: { score: 95, night: [455, 455, -190, 12], parts: [100, -5, 0], costs: [{ id: 'early', points: 5 }], need: { load: 25, short: 0, yesterday: 11.6 } },
+};
+export const sleepMorning = (k, name, more = {}) => {
+  const m = MORNINGS[name], [asleep, needed, off, awake] = m.night, fell = at(k, -1, 23, 10) + off * 60000, wake = fell + (asleep + awake) * 60000;
+  const day = sleepDay(k, { sleep: m.score, asleep: asleep * 60, bed: fell, wake });
+  return { day, sleep: bodySleep(k, day, {
+    usual: 70, diff: m.score - 70, inBed: (asleep + awake) * 60, awake: awake * 60, usualBed: 23 * 60 + 10, bedOff: off,
+    parts: ['hours', 'late', 'broken'].map((id, i) => ({ id, points: m.parts[i], of: i ? 0 : 100 })),
+    stages: { deep: 50 * 60, core: (asleep - 160) * 60, rem: 110 * 60, awake: awake * 60 },
+    need: { total: needed, start: 430, naps: 0, usualLoad: 11.6, ...m.need }, costs: m.costs, also: m.also || [], ...more,
+  }) };
 };
 
 // One health reading's page, as apple/FuelCore/Sources/FuelCore/BodyReading.swift hands it to the page: the tile of

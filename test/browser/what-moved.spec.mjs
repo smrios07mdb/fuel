@@ -20,7 +20,7 @@ const PAGES = {
   onTime: ['Friday and Saturday pulled it down.', ['58%', '68%', '78%']],
   steps: ['9 AM to 12 PM put you behind.', ['1,400 fewer', '4,950 steps']],
   burn: ['12 to 2 PM put you ahead.', ['570 kcal', '370 kcal', '160 kcal']],
-  sleep: ['A late bedtime cost you points.', ['30 min late', '6']],
+  sleep: ['An early last meal is the likely reason.', ['6']], // the bedtime is in "What cost you most"
 };
 const card = page => page.locator('.bcard', { has: page.locator('.micro', { hasText: /^What moved it$/ }) });
 const shot = (page, name) => page.screenshot({ path: test.info().outputPath(name + '.png'), fullPage: true });
