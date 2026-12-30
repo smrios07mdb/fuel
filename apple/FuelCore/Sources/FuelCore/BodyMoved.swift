@@ -1,13 +1,13 @@
 import Foundation
 
 /// "What moved it" on a reading's page and on the Sleep page (`docs/today-pages.md`): what mTOR's own log says about
-/// yesterday and last night, held against the 30 days before, and for a late bedtime the 90 before. The page draws it and works out none of it. The rules
-/// and the reason for each limit are in `docs/body.md`, "What moved a reading". The numbers are in `scores.json`,
-/// under `moved`. It is a pattern, not proof.
+/// yesterday and last night, held against the 30 days before, and for a late bedtime the 90 before. The page draws it
+/// and works out none of it. The rules and the reason for each limit are in `docs/body.md`, "What moved a reading".
+/// The numbers are in `scores.json`, under `moved`. It is a pattern, not proof.
 public enum BodyMoved {
     public struct Row: Codable, Equatable, Sendable {
-        /// A pattern: "load", "hardDays", "meal", "asleep" or "bedtime". Not one: "night" for sleep on time, "hours" for steps and
-        /// burn.
+        /// A pattern: "load", "hardDays", "meal", "asleep" or "bedtime". Not one: "night" for sleep on time, "hours"
+        /// for steps and burn.
         public var id: String
         public var name, detail: String
         /// What it usually does to the reading, or how far these hours were from their usual, in the reading's unit.
@@ -89,15 +89,16 @@ public enum BodyMoved {
     /// The readings with a row for a late bedtime.
     private static let bedtimeIds = ["hrv", "resting"]
 
-    /// `days` should go back to `BodyScores.first(for:)` of `first(_:id:)`. With no `zones` he was always where `calendar`
-    /// is.
+    /// `days` should go back to `BodyScores.first(for:)` of `first(_:id:)`. With no `zones` he was always where
+    /// `calendar` is.
     static func reply(
         _ days: [BodyDays.Day], _ log: TrainingLog, _ habitLog: HabitLog, id: String, day date: Date, readUntil: Date?,
         now: Date, settings: ScoreSettings, calendar: Calendar, zones: DayZones? = nil
     ) -> Reply {
         let day = calendar.startOfDay(for: date)
         let rows = BodyScores.rows(
-            days, log, from: first(day, id: id, settings, calendar), through: day, settings: settings, calendar: calendar)
+            days, log, from: first(day, id: id, settings, calendar), through: day, settings: settings,
+            calendar: calendar)
         let known = Dictionary(days.map { ($0.k, $0) }) { first, _ in first }
         let records = rows.map { known[$0.k] ?? BodyDays.Day(k: $0.k) }
         let over = day < calendar.startOfDay(for: now)
@@ -351,17 +352,19 @@ public enum BodyMoved {
             let offs = bedOffs()
             guard let night = offs[end], late(night.off) else { return nil }
             let by = Int(night.off)
+            let after = "\(by / 60):\(String(format: "%02d", by % 60))"
             return Cause(
                 id: "bedtime", name: "Asleep at \(BodyMoved.clock(night.fell))", subject: "A late bedtime is",
-                was: "\(by / 60):\(String(format: "%02d", by % 60)) after your usual of \(BodyMoved.clock(night.usual)). ",
+                was: "\(after) after your usual of \(BodyMoved.clock(night.usual)). ",
                 like: "On nights over \(Int(moved.lateBedtimeMinutes)) minutes after your usual", noun: "nights",
                 days: moved.bedtimeDays
             ) { j in offs[j].map { late($0.off) } }
         }
 
         /// Of the nights before that were late, short or both, whether enough were both. Both are counted over the
-        /// days of the bedtime row.
+        /// days of the bedtime row. Never after a full night: its row is about the nights that were not short.
         private func mostlyTheSameNights() -> Bool {
+            guard let last = rows[end].asleep, last < moved.shortNightHours * 3600 else { return false }
             let offs = bedOffs()
             var (either, both) = (0, 0)
             for j in max(0, end - moved.bedtimeDays)..<end {

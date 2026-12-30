@@ -643,6 +643,20 @@ private func falsePatterns(keep: Double, habits: Double, months: Int = 250, _ se
         #expect(low.reply("resting").rows.map(\.mostlyAs) == [nil, "Asleep at 12:30 AM"])
     }
 
+    @Test func aLateButFullNightIsNotMarkedAsTheSameNights() {
+        // The late nights before were short ones, 12 of 17. Last night was late, and 7:30 long.
+        var made = lateAndShort(Array(-12 ... -8))
+        made.change(0) { $0.asleep = 7.5 * 3600 }
+        let reply = made.reply("resting")
+        #expect(reply.rows.map(\.name) == ["Asleep at 12:30 AM", "A full night"])
+        #expect(reply.rows.allSatisfy { $0.mostlyAs == nil && $0.sameAs == nil })
+        #expect(reply.title == "A late bedtime is the likely reason.")
+        // At 6:59 it is a short one again.
+        made.change(0) { $0.asleep = 7 * 3600 - 60 }
+        #expect(made.reply("resting").rows.map(\.mostlyAs) == [nil, "Asleep at 12:30 AM"])
+        #expect(made.reply("resting").title == "A late bedtime or a short night is the likely reason.")
+    }
+
     @Test func theTitleNamesBothOnlyWhenOneOfThemIsTheFirstRow() {
         // An easy day before moves it more than either.
         var made = Nights()
