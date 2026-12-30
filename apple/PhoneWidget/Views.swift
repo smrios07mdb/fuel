@@ -226,8 +226,7 @@ struct LargeView: View {
         let ground: CellGround = oneColour ? .tint : .card(card)
         let sleep = SleepCell(face)
         return ZStack {
-            // No mitochondrion here: it would lie under the aim.
-            Organelles(mitochondrion: false)
+            Organelles(large: true, foot: face.band == nil)
             Membrane()
             VStack(spacing: 0) {
                 HStack(alignment: .top, spacing: 0) {

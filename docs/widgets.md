@@ -77,7 +77,7 @@ As built today, on made-up data: [the Load cell on the large widget](widgets/bui
 ## What makes a widget a cell
 
 1. The ground is the card chosen in Settings, Night blue on a new install (it was violet, `#5B2EFF`, until Dec 30, 2026), with the card's edge 2 px wide, and a wobbly dotted line 6 px inside it, in the card's faint colour: the membrane. iOS cuts the widget's outer shape, so the edge itself stays plain and the wobble is the dotted line.
-2. Faint cell insides behind the numbers, in the card's faint colour only (`organelles` in the source), but on Body, which three cells fill. The large widget has no mitochondrion: the aim is written in its place: a mitochondrion, a few vesicles, one strand. They never sit under text.
+2. Faint cell insides behind the numbers, in the card's faint colour only (`organelles` in the source), but on Body, which three cells fill. On the large widget the mitochondrion is under ATP: at the right the aim is written: a mitochondrion, a few vesicles, one strand. They never sit under text.
 3. Tor, once per widget, with the ATP number inside. The small Tor over the circle or beside the line goes. Rest wins: on Rest, Tor's eyes are shut whatever the Load. On Go or Ease off, Tor flexes once Load is inside today's aim, except on the small widget and the lock screen, which have no room for arms.
 4. No band sticker. Tor takes the band's colour: lime for Go, orange for Ease off, red for Rest. The band comes from the shared core, never a cutoff of the widget's own.
 5. On the large widget, each of the four health readings has its cell biology icon from `ICONS`, on its tint, 28 px. The medium and small widgets have no icons.
