@@ -15,8 +15,11 @@
     "need": {
       "startMinutes": 430, "leastMinutes": 360, "mostMinutes": 570,
       "loadAddsMost": 117, "loadMiddle": 17.3, "loadWidth": 4.3, "unknownLoadAdds": 25,
-      "shortfallShare": 0.45
+      "shortfallShare": 0.45,
+      "reasonShortMinutes": 20
     },
+    "cost": { "leastPoints": 5, "mostRows": 2 },
+    "heartSettle": { "withinBeats": 3, "overMinutes": 60, "overSpreads": 1.5 },
     "onTimeNights": 14,
     "onTimeLeastNights": 3,
     "onTimeZeroAtHoursOff": 2,
