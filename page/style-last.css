@@ -142,6 +142,18 @@ body,#sheet.paper{background-image:radial-gradient(var(--graph-dot) 1.2px,transp
 /* the wordmark: the O is a lime cell */
 .mark{display:inline-flex;align-items:center;font-family:var(--display);font-weight:800;letter-spacing:-.02em;line-height:1}
 .mark svg{position:relative;top:.04em;width:.74em;height:.74em;margin:0 1px}
+/* Settings, Colors: the three cells on the chosen card, and a row of swatches for each choice. A swatch is 44 to tap and
+   shows a circle of 32. The chosen one has a second ring, so it is not told by colour alone */
+.picks{display:flex;flex-direction:column;gap:12px;padding:16px}
+.cell.pickshow{padding:14px 20px;box-shadow:none}
+.pickshow .cdraw{height:76px}
+.pickshow .cdraw>svg{width:min(64px,calc(100% - 28px))}
+.pick{display:flex;flex-direction:column;gap:4px}
+.picknm{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px}
+.swatches{display:flex;flex-wrap:wrap;gap:4px;margin-left:-6px}
+.swatch{position:relative;flex:none;width:var(--tap);height:var(--tap);padding:0;border:0;background:none;border-radius:50%;cursor:pointer}
+.swatch::before{content:'';position:absolute;inset:6px;border:var(--line);border-radius:50%;background:var(--sw)}
+.swatch.on::after{content:'';position:absolute;inset:0;border:3px solid var(--ink);border-radius:50%}
 .setfoot{display:flex;justify-content:center;padding-top:8px;font-size:var(--f-title)}
 /* something to read before a tap: a sun or a pink dot and words */
 .note.warn.dot{display:flex;gap:10px}

@@ -2955,3 +2955,30 @@ test('a backup with a damaged answer after lifting or clock difference is refuse
     "x.effortAt='now'", 'x.from={effort:1}', "b.felt['0|0']=7", 'b.felt={soon:{}}', 'b.felt=[1]', "b.times['0|0'].offset='-300'"])
     assert.equal(read(change), null, change);
 });
+
+// docs/three-cells.md, "The two choices": Settings offers Load's colour and the card, each by name, under an example
+test('Settings has a row of named swatches for Load\'s colour and for the card, under the three cells on the chosen card', () => {
+  const app = openApp(undefined, undefined, undefined, undefined, { body() {} });
+  const section = () => { app.run("ui.tab='settings';ui.sp=null;render()"); return app.screen().match(/<div class="sec" id="colours">([\s\S]*?)<\/div>\s*<div class="sec">/)[1]; };
+  const row = (html, name) => [...html.match(new RegExp(`role="group" aria-label="${name}">(.*?)</div>`))[1].matchAll(/data-k="(\w+)" data-v="(\w+)" aria-pressed="(true|false)" aria-label="([^"]+)" style="--sw:var\(--([\w-]+)\)"/g)].map(m => m.slice(1));
+  let html = section();
+  assert.deepEqual(row(html, 'Load color'), [['loadColour', 'jade', 'false', 'Jade', 'load-jade'], ['loadColour', 'spring', 'false', 'Spring green', 'load-spring-green'],
+    ['loadColour', 'grape', 'true', 'Grape', 'load-grape'], ['loadColour', 'sunny', 'false', 'Sunny', 'load-sunny'], ['loadColour', 'turquoise', 'false', 'Turquoise', 'load-turquoise']]);
+  assert.deepEqual(row(html, 'Card color'), [['cardColour', 'night', 'true', 'Night blue', 'card-night-blue'], ['cardColour', 'soft', 'false', 'Soft light', 'card-soft-light'],
+    ['cardColour', 'sunshine', 'false', 'Sunshine', 'card-sunshine'], ['cardColour', 'violet', 'false', 'Violet', 'violet']]);
+  assert.match(html, /<div class="cell pickshow" data-card="night" role="img" aria-label="Example of Today’s scores: Load in Grape on Night blue">/);
+  assert.ok(html.indexOf('pickshow') < html.indexOf('Load color') && html.indexOf('Load color') < html.indexOf('Card color'), 'the example, then the two rows');
+  assert.doesNotMatch(html, /Save/); // it applies at once
+  // a tap: the example and the names follow, and Sleep and Tor keep their colours
+  app.run("A.pickColour({k:'loadColour',v:'sunny'});A.pickColour({k:'cardColour',v:'violet'})");
+  html = section();
+  assert.deepEqual([row(html, 'Load color').filter(x => x[2] === 'true'), row(html, 'Card color').filter(x => x[2] === 'true')].flat().map(x => x[3]), ['Sunny', 'Violet']);
+  assert.match(html, /data-card="violet" role="img" aria-label="Example of Today’s scores: Load in Sunny on Violet"/);
+  assert.match(html, /<b>Sunny<\/b>[\s\S]*<b>Violet<\/b>/);
+  for (const token of ['sleep-blue', 'lime', 'load-sunny']) assert.match(html, new RegExp(`fill:var\\(--${token}\\)`), token);
+  assert.doesNotMatch(html, /fill:var\(--load-grape\)/);
+  // the website has no Today, so it has nothing to colour
+  const web = openApp();
+  web.run("ui.tab='settings';ui.sp=null;render()");
+  assert.doesNotMatch(web.screen(), /id="colours"/);
+});

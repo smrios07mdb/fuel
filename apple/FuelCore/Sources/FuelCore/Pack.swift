@@ -145,6 +145,14 @@ public struct Pack: Codable, Equatable, Sendable {
         public var myNote: String?
     }
 
+    /// Load's colour and the card, each the word of its choice. They stay words here, so that a pack with a word this
+    /// version does not know still reads: `LoadColour(saved:)` and `ScoreCard(saved:)` make it the first choice.
+    public struct Colours: Codable, Equatable, Sendable {
+        public var load, card: String?
+
+        public init(load: String? = nil, card: String? = nil) { (self.load, self.card) = (load, card) }
+    }
+
     public var format: String
     public var version: Int
     public var at: Int64
@@ -162,6 +170,8 @@ public struct Pack: Codable, Equatable, Sendable {
     /// His last caffeine answer, for any workout. It only marks that half of the choice. Nil before the first, and from
     /// an older phone app.
     public var caffeineLast: Bool?
+    /// The two choices for the scores (`docs/watch-sync.md`, "The two colours in the pack"). Nil from an older phone app.
+    public var colours: Colours?
     /// The entries now in the phone's data. The watch forgets them.
     public var added: [String]
     /// Entries done before this are dropped: asked for on the phone after older data was brought back.
@@ -172,6 +182,11 @@ public struct Pack: Codable, Equatable, Sendable {
     public var sendAgainFrom: Int64?
     /// Sleep, Ready and Load. Nil from an older phone app, and before Apple Health was read.
     public var body: PackBody?
+}
+
+extension Pack {
+    /// Load's colour as chosen on the iPhone. The watch has no card, so it reads this one only.
+    public var loadColour: LoadColour { LoadColour(saved: colours?.load) }
 }
 
 extension Pack.Exercise {

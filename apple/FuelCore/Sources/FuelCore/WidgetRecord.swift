@@ -65,6 +65,8 @@ public struct WidgetRecord: Codable, Equatable, Sendable {
     /// What came from the watch since, by day. It is kept apart from `food`, so that a meal the page takes in is never
     /// counted twice. Nil with none.
     public var waiting: [String: Waiting]?
+    /// The two choices of the last pack: the card the widgets stand on, and Load's colour. Nil in a file from before them.
+    public var colours: Pack.Colours?
 
     public init(scores: Bool? = nil, body: Body? = nil, food: Food? = nil) {
         (self.scores, self.body, self.food) = (scores, body, food)
@@ -83,6 +85,7 @@ public struct WidgetRecord: Codable, Equatable, Sendable {
         // A pack that does not read leaves the last food, which has its day.
         if let pack = try? JSONDecoder().decode(Pack.self, from: json) {
             (food, waiting) = (Food(pack), nil)
+            colours = pack.colours
         }
         return turnedOn
     }

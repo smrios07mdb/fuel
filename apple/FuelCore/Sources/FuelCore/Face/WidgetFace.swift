@@ -92,13 +92,16 @@ public struct WidgetFace: Equatable, Sendable {
     /// Nil with no targets saved.
     public let kcal, protein: Amount?
     /// The two choices of `docs/three-cells.md`: the card the widgets stand on, and Load's colour. Every widget reads
-    /// them here and nowhere else. Until Settings saves them, they are what a new install has.
+    /// them here and nowhere else. They are the ones chosen in Settings on the iPhone, which the copy has from the pack.
+    /// With no copy, or one from before the choices, they are what a new install has.
     public var card = ScoreCard.first
     public var loadColour = LoadColour.first
 
     public init(_ record: WidgetRecord?, at date: Date, timeZone: TimeZone = .current) {
         let today = Day.name(date, timeZone: timeZone)
         self.date = date
+        card = ScoreCard(saved: record?.colours?.card)
+        loadColour = LoadColour(saved: record?.colours?.load)
         let kept = record?.body
         // A clock set back, or a flight west, leaves a day that is still ahead. It is not old. Nor is yesterday while it
         // goes on past midnight.

@@ -256,8 +256,8 @@ function heartShapes(load,aim){
    his arms, and Load a cell like Tor with a barbell across its chest. Each is one flat colour inside its line, and the
    colour follows the number. Every shape and value is the one of docs/three-cells/source/barbell.py, in a box of 56.
    The card and Load's colour are two choices (docs/three-cells.md, "The two choices"). This is the one place that says
-   which pair is drawn: a new install has Night blue and Grape, and Settings does not save a choice yet */
-let cellPick={card:'night',load:'grape'};
+   which pair is drawn: the one chosen in Settings, which a new install has on Night blue and Grape */
+const cellPick={get card(){return colourPick('cardColour',S.settings.cardColour)},get load(){return colourPick('loadColour',S.settings.loadColour)}};
 // line: of a cell, of Tor's arms and of a bar. dark: no score is the dim body. near: the cells with a light edge round them
 const CELL_CARDS={night:{line:'light-line',dark:true},soft:{line:'ink'},sunshine:{line:'ink'},violet:{line:'ink',near:['sleep-blue','load-grape','lilac']}};
 const CELL_LOADS={grape:'load-grape',jade:'load-jade',spring:'load-spring-green',sunny:'load-sunny',turquoise:'load-turquoise'};

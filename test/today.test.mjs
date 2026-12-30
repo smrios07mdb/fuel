@@ -406,7 +406,7 @@ test('Tor has the colour, the eyes and the arms of the ATP word, the number insi
   assert.deepEqual(show({ ready: undefined, band: undefined, why: 'noSleep' }), { eyes: 'shut', fill: 'cell-dim', says: '--', arms: null, dashed: true });
   assert.match(torOn(app).svg, /M40\.500 8\.500h3\.500l-3\.500 4h3\.500/, 'the sleeping z');
   // on a light card it is white, in an ink line
-  app.run("cellPick.card='soft'");
+  app.run("S.settings.cardColour='soft'");
   assert.equal(show({ ready: undefined, band: undefined, why: 'noSleep' }).fill, 'white');
   assert.match(app.screen(), /<div class="cell" data-card="soft">/);
 });
@@ -1422,7 +1422,7 @@ test('Today’s three cells have the shapes and colours of docs/three-cells/sour
     // Tor's arms: the line and the two fists, behind his body, with his colour
     THREE_BANDS.forEach((band, i) => {
       const said = { go: 'Go', ease: 'Ease off', rest: 'Rest' }[band];
-      app.run(`cellPick={card:'${card}',load:'grape'}`);
+      app.run(`S.settings.cardColour='${card}';S.settings.loadColour='grape'`);
       const page = app.run(`scoreTor({ready:72,band:'${said}'},'',2,'${card}')`), drawn = shapes(python.tor[card][i]);
       assert.deepEqual(shapes(page).slice(0, 3), drawn.slice(0, 3), `Tor on ${said}, ${card}: the arms`);
       // the script cuts a square of the colour to his outline, and the page fills the outline: the same colour and line
@@ -1431,7 +1431,7 @@ test('Today’s three cells have the shapes and colours of docs/three-cells/sour
       assert.deepEqual([body.stroke, body.width], [line.stroke, line.width], `Tor on ${said}, ${card}: his line`);
     });
   }
-  app.run("cellPick={card:'night',load:'grape'}");
+  app.run("S.settings.cardColour='night';S.settings.loadColour='grape'");
 });
 
 test('every colour of the cells and the cards is a token with the value barbell.py names, and the page starts on its pair', () => {
@@ -1441,7 +1441,7 @@ test('every colour of the cells and the cards is a token with the value barbell.
   const choice = app.json('CELL_LOADS');
   assert.deepEqual(Object.keys(choice), Object.keys(loads));
   for (const [k, [hex, pale]] of Object.entries(loads)) assert.deepEqual([tokens[choice[k]], tokens[choice[k] + '-pale']], [hex, pale], `Load in ${k}`);
-  assert.deepEqual(app.json('cellPick'), start, 'what a new install has');
+  assert.deepEqual(app.json('({card:cellPick.card,load:cellPick.load})'), start, 'what a new install has');
   // the card: its ground, text, edge, the line and the empty part of a bar, and the line at the ends of a colour on a white bar
   const css = read('page/today.css'), value = v => v.startsWith('var(--') ? tokens[v.slice(6, -1)] : v, mine = app.json('CELL_CARDS');
   assert.deepEqual(Object.keys(mine), Object.keys(cards));
@@ -1512,7 +1512,7 @@ test('Load fills with its colour under its aim, is all that colour inside it and
   show({ load: 20.9, loadFrom: undefined, loadTo: undefined });
   assert.deepEqual(loadParts(app), { colour: 'lilac', from: -10, pale: null, lines: 0, plates: 2, tall: 5.2, bent: false, drop: false });
   // another choice changes the cell inside and under its aim, and nothing else
-  app.run("cellPick.load='jade'");
+  app.run("S.settings.loadColour='jade'");
   show({ load: 4.2 });
   assert.deepEqual(loadParts(app), { ...under(4.2), colour: 'load-jade', pale: 'load-jade-pale' });
   show({ load: 17.3 });
@@ -1553,7 +1553,7 @@ test('under Load is a bar from 0 to 21 with the aim and the Load so far, and not
   show({ loadFrom: undefined, loadTo: undefined });
   assert.deepEqual(underDrawing(app, 'load'), { said: '12.6, Load. Open Load', bar: [], text: '' }, 'none under 7 days of Load');
   // the aim on the bar has Load's colour, whichever is chosen, also over the aim, where the cell is red
-  app.run("cellPick.load='turquoise'");
+  app.run("S.settings.loadColour='turquoise'");
   show({ load: 17.3 });
   assert.deepEqual(underDrawing(app, 'load').bar, ['goal left:54.8%;width:14.3%;background:var(--load-turquoise)', 'sofar left:82.4%']);
 });

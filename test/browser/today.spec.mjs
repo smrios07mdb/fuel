@@ -201,7 +201,7 @@ test('the ring round what the keyboard is on can be seen on the scores card: lig
     return b.matches(':focus-visible') && s.outlineStyle === 'solid' && s.outlineWidth === '2px' ? s.outlineColor : 'no ring';
   }));
   for (const [card, ring] of [['night', LIGHT_LINE], ['violet', LIGHT_LINE], ['soft', INK], ['sunshine', INK]]) {
-    await page.evaluate(card => { cellPick.card = card; render(); }, card);
+    await page.evaluate(card => { S.settings.cardColour = card; render(); }, card);
     await expect(cell(page)).toHaveAttribute('data-card', card);
     expect(await rings(), card).toEqual(Array(4).fill(ring));
   }
