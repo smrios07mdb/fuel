@@ -12,7 +12,7 @@ Every meal, exercise and number in the pictures is made up.
 
 **Tor shows ATP, in place of the ATP circle, on every screen.** Sergio chose this on Dec 25, 2026 at 9:16 AM Eastern ("Use Tor everywhere"), after seeing the pictures in `tor-everywhere/`. "Tor is the ATP score" below has the rules. The older design pictures here still show the circle and the small Tor beside the message.
 
-**Sleep, ATP and Load are three cells.** Sergio picked on Dec 29 and 30, 2026 (`docs/three-cells.md`): Sleep is a bean asleep in a nightcap, royal purple to electric blue on a good night; ATP stays Tor, in the Candy finish, with arms; Load is a cell like Tor that lifts a barbell, orchid pink inside its aim. Medium is orange and bad is red on every cell, Tor too. The scores card is soft light, with ink text. "Sleep is a cell asleep" and "Load is a cell with a barbell" below have the rules. They win over the mitochondrion and the heart, which the app draws until the build tasks in `docs/three-cells.md` are done.
+**Sleep, ATP and Load are three cells.** Sergio picked on Dec 29 and 30, 2026 (`docs/three-cells.md`): Sleep is a bean asleep in a nightcap, blue on a good night; ATP stays Tor, in lime, with arms; Load is a cell like Tor that lifts a barbell, in a colour he chooses in Settings. Medium is orange and bad is red on every cell, Tor too. The finish is plain: one flat colour inside the line. The scores card takes the card he chooses in Settings: Night blue, Soft light, Sunshine or Violet. "Sleep is a cell asleep" and "Load is a cell with a barbell" below have the rules. They win over the mitochondrion and the heart, which the app draws until the build tasks in `docs/three-cells.md` are done.
 
 **Sleep is a mitochondrion, in place of its circle.** Sergio chose the mitochondrion on Dec 25, 2026 at 9:58 AM Eastern ("F. The textbook bean"). "Sleep is a mitochondrion" below has the rules. It is built on Today, the large iPhone widget and the watch's Body screen. Every picture made before, the ones with Tor too, shows the two circles.
 
@@ -88,7 +88,7 @@ There are no circles any more: each score is a piece of a cell, and the next thr
 - All three drawings are 96 wide on Today, on one line, in a row 104 high.
 - The name stands above each drawing, with the small arrow that says it opens.
 - Under Sleep: a bar, the hours asleep against the hours needed, with "7:42 of 8:00" under it. While the app has not sent the hours needed there is no bar, only "7:42 h".
-- Under Load: a track from 0 to 21 with today's aim in lime and a mark at the Load so far, then the aim. With no aim there is nothing. Once the three cells are built the aim on the track is pink, and the bar under Sleep has the cell's colour.
+- Under Load: a track from 0 to 21 with today's aim in lime and a mark at the Load so far, then the aim. With no aim there is nothing. Once the three cells are built the aim on the track has Load's chosen colour, and the bar under Sleep has the cell's colour.
 - Under ATP: nothing. Tor's colour and eyes say Go, Ease off or Rest, and VoiceOver says the word.
 - VoiceOver says the same words as before, "to" in the aim included. Each drawing now opens a page, and VoiceOver adds "Open" with its name (`today-pages.md`).
 
@@ -136,14 +136,14 @@ Picked on Dec 29, 2026, and not built yet. `docs/three-cells.md` has the picture
 
 ![Sleep in every range](three-cells/settled/2-sleep.png)
 
-**The finish is Candy and the colours are in one table**: `docs/three-cells.md`, "Every cell colour, in one place". Take every colour and gradient stop from there.
+**The finish is plain and the colours are named values**: `docs/three-cells.md`, "Every colour, in one place". Take every colour from there. Load's colour and the card are two choices in Settings, five and four, and all 20 pairs must stay readable ("The two choices" there).
 
-A bean lying down, as tall as Tor, in a white nightcap, with the Candy finish, with Tor's eyes and his number inside, with no % sign. On a good night the number, the eyes and the sparks are white. On orange and red they are ink.
+A bean lying down, as tall as Tor, in a white nightcap, in one flat colour, with Tor's eyes and his number inside, with no % sign. The number, the eyes and the sparks are ink on every colour.
 
 | Sleep score | Colour | Sleep says it too |
 | --- | --- | --- |
-| Good, 75 and up | royal purple to electric blue | asleep, with two sparks |
-| Good, 67 to 74 | royal purple to electric blue | asleep |
+| Good, 75 and up | blue | asleep, with two sparks |
+| Good, 67 to 74 | blue | asleep |
 | Medium, 34 to 66 | orange | eyes half open |
 | Bad, 33 and under | red | wide awake, with bags |
 
@@ -151,8 +151,8 @@ A bean lying down, as tall as Tor, in a white nightcap, with the Candy finish, w
 - The sleeper is never Tor Empty, old or dim: a sleeper with shut eyes is never red, and only Tor has the z. The cap stays in every state.
 - An old score, which only the watch shows: Tor's dim body (#1B1638, line and number #8C84B8). The number stays.
 - With no score: a white body with a dashed line, and two dashes.
-- On the soft light card, on violet and on a light ground there is an ink line round the bean and the cap. On black there is none.
-- In one colour, on the Lock Screen, a tinted or clear Home Screen and a tinted watch face, there is no Candy: the body is that colour at 36%, flat, with white eyes and number. The eyes and the sparks say the range.
+- On Soft light, on Sunshine and on a light ground there is an ink line round the bean and the cap. On Night blue the bean's line is light, `#F1ECFF`, and the cap keeps its ink line. On black there is none.
+- In one colour, on the Lock Screen, a tinted or clear Home Screen and a tinted watch face: the body is that colour at 36%, flat, with white eyes and number. The eyes and the sparks say the range.
 - The bar under Sleep takes the cell's colour, in place of pink.
 - The Sleep icon (the cells that carry a reading's name) does not change.
 
@@ -162,23 +162,23 @@ Picked on Dec 29, 2026, and not built yet. `docs/three-cells.md` has the picture
 
 ![Load in every state](three-cells/settled/1-load.png)
 
-A cell like Tor: his height, his line, his eyes and his number, with the Candy finish and its colours from the same table as Sleep. A barbell rests across its chest, between the eyes and the number.
+A cell like Tor: his height, his line, his eyes and his number, in one flat colour. Its colour is the one chosen in Settings: Grape, Jade, Spring green, Sunny or Turquoise, from `docs/three-cells.md`. A barbell rests across its chest, between the eyes and the number.
 
 | Load | Colour | Eyes | Barbell |
 | --- | --- | --- | --- |
-| Under the aim | pale pink, filled with pink from the foot | open | small plates |
-| Inside | orchid pink | happy | large plates |
+| Under the aim | a pale tint of its colour, filled with the colour from the foot | open | small plates |
+| Inside | its chosen colour | happy | large plates |
 | Over | red | shut tight, with a sweat drop | one more plate a side, and the bar bends |
 | No aim | lilac | open | collars only |
 
-- **Under the aim the cell fills from the foot.** The foot is 0, and the fill reaches the lower lines as Load reaches the aim's low end. From there the whole cell is pink. The edge of the fill is level.
+- **Under the aim the cell fills from the foot.** The foot is 0, and the fill reaches the lower lines as Load reaches the aim's low end. From there the whole cell has its colour. The edge of the fill is level.
 - **Two ink lines on each side of the cell**, across its wall, are fixed marks. They stand in the same place at every aim, under the plates and beside the number. The fill runs up to the lower pair, and the upper pair stands for no value. They do not show where today's aim is: the bar under Load does. Sergio said yes to this on Dec 29, 2026 (`docs/three-cells.md`).
 - Load and the aim are compared as they show, with one decimal. A Load equal to the top is inside the aim, also one from nothing: no red, and the message and ATP opened do not say over. An aim from nothing has no under.
 - The number is the exact Load with one decimal, in ink, at 19 where Sleep and ATP have 22.
 - With no score: a white body with a dashed line, two dashes, shut eyes, collars only, no lines.
 - An old score, which only the watch shows: Tor's dim body, with no fill and no lines. The number stays.
-- In one colour there is no Candy: the body is that colour at 36%, flat, and what is not filled at 16%. The lines, the bar and the plates are white. Red cannot show there, so over the aim is said by the bent bar, the added plate and the eyes.
-- The bar under Load keeps its scale of 0 to 21. Today's aim on it is pink, in place of lime.
+- In one colour the body is that colour at 36%, flat, and what is not filled at 16%. The lines, the bar and the plates are white. Red cannot show there, so over the aim is said by the bent bar, the added plate and the eyes.
+- The bar under Load keeps its scale of 0 to 21. Today's aim on it has Load's chosen colour, in place of lime.
 - The Load icon, the striped muscle fibre beside Load's name, does not change.
 
 ### Sleep is a mitochondrion
@@ -256,7 +256,8 @@ Use the first row that fits.
 | Last night is not in yet, and Apple Health is being read | above the cell: "Reading Apple Health…" The cell shows the last scores | above the cell: "These are your last scores, from yesterday at 10:10 PM." | none for the read | the last scores. With none to show there is only the first line |
 | The same, and that read failed | above the cell: "Apple Health could not be read. Try again." | the same | Try again, above the cell | the last scores |
 | Today has no readings, and the app has not read it from Apple Health yet | "Still reading Apple Health." | "It is quicker while mTOR is open." | The workout, if one is planned | all empty |
-| After midnight, until the night is in (`docs/body.md`) | "No ATP yet." | "It comes once your night's sleep is in." | The workout, if one is planned | ATP is empty, and Sleep too. The rest show what was read |
+| After midnight, until the night is in, after a day with an ATP (`docs/body.md`, "Past midnight") | as that day had it | as that day had it. Under the title: "Tue, Jan 15, until you sleep" | The workout, if it is not done, also with no set ticked yet. One done after midnight shows as done | those of that day |
+| The same, after a day with no ATP | "No ATP yet." | "It comes once your night's sleep is in." | The workout, if one is planned | ATP is empty, and Sleep too. The rest show what was read |
 | No readings yet today | "No readings yet." | "Wear your watch to bed and through the day." | The workout, if one is planned | all empty |
 | No readings yet today, and the last read of Apple Health gave nothing at all | "No readings yet." | "No Health data found. Check Settings, Health, Data Access." | The workout, if one is planned | all empty |
 | Fewer than 7 nights of readings | "Learning your usual." | "ATP needs 7 nights. 3 are in." | The workout, if one is planned | ATP is empty. The rest show what was read |

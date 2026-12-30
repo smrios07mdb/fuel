@@ -74,7 +74,7 @@ private struct Made {
     }
 
     func day(_ hour: Double) -> LiveDay {
-        var day = LiveDay(at(hour), calendar)
+        var day = LiveDay(body, now: at(hour), calendar)
         day.take(
             heart: heart ? beats(to: hour) : nil, from: midnight, sleep: sleeps.filter { $0.end <= at(hour) },
             workouts: workouts.filter { $0.end <= at(hour) }, active: kcal(hour), now: at(hour), calendar: calendar)
@@ -89,20 +89,9 @@ private struct Made {
         return LiveReady(body, day(hour), now: at(hour), settings: rules, calendar: clock)
     }
 
-    /// What the watch shows. After midnight the watch has no live number yet, so the parts are those of just before it,
-    /// with the late cost of the hour asked for.
     func shown(_ hour: Double) -> (number: Double, word: String?) {
-        if hour < 24 {
-            let live = live(hour)!
-            return (live.shown, live.band)
-        }
-        let evening = live(23.99)!
-        let late = LiveReady.late(body.live!, now: at(hour), midnight: midnight, settings.live.late, calendar)
-        let got = LiveReady.rounded(
-            LiveReady.score(
-                activity: evening.activity.number, vitals: evening.vitals.number, sleep: evening.sleep.number, late: late,
-                settings.live), settings.live)
-        return (got.shown, settings.liveWord(got.score))
+        let live = live(hour)!
+        return (live.shown, live.band)
     }
 }
 

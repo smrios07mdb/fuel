@@ -389,6 +389,18 @@ for (const [width, height] of [[390, 844], [375, 812], [320, 693]]) {
       await look(page, 'Train, resting');
       await page.evaluate(() => { rest.end = Date.now(); restPaint(); });
       await look(page, 'Train, rest over');
+      // after lifting, with sets left: the row, and the longest answer in its sheet
+      await page.locator('#app .felt-row button').click();
+      await look(page, 'Train, after lifting, the sheet from the row');
+      await page.locator('#sheet [data-f="effort"][data-v="10"]').click();
+      await page.locator('#sheet [data-f="caffeine"][data-v="1"]').click();
+      // the message, on two lines where the screen is narrow, stays under the questions
+      const [asked, message] = [await page.locator('#sheet .shb').boundingBox(), await page.locator('#toast').boundingBox()];
+      expect(message.y).toBeGreaterThanOrEqual(asked.y + asked.height);
+      expect(message.y + message.height).toBeLessThanOrEqual(height);
+      await look(page, 'Train, after lifting, the sheet answered');
+      await shut(page);
+      await look(page, 'Train, the row answered');
       await openSet(page, 'Wobble press', 1);
       await look(page, 'Train, a done set being corrected');
 
@@ -409,6 +421,13 @@ for (const [width, height] of [[390, 844], [375, 812], [320, 693]]) {
       await look(page, 'Train, all done');
       await openEx(page, 'Wobble press');
       await look(page, 'Train, a done exercise opened');
+      // the half answered last time is dashed, and a day later the answer is "How it felt"
+      await page.locator('#app .felt [data-f="caffeine"][data-v="1"]').click();
+      await page.evaluate(() => { feltPut(blocks()[ui.tr.b], ui.tr.c, 1, 'caffeine', true, 1); render(); });
+      await look(page, 'Train, after lifting, last time dashed');
+      await page.clock.setFixedTime(new Date('2030-01-16T09:00:00'));
+      await page.evaluate(() => { rollDay(); render(); });
+      await look(page, 'Train, how it felt');
     });
 
     test('an empty phone', async ({ context }) => {

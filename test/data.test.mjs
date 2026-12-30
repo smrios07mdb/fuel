@@ -223,7 +223,7 @@ test('the watch pages are Body, Train, Food, Weight, Settings, and the app opens
 
 test('each watch face part opens its own page, whatever its place', () => {
   assert.match(read('apple/Watch/FuelWatchApp.swift'),
-    /guard let linked = WatchPage\(link: url\) else \{ return \}\s*\(page, logged, asking\) = \(linked, nil, false\)/);
+    /guard let linked = WatchPage\(link: url\) else \{ return \}\s*\(page, logged, asking, fixing\) = \(linked, nil, false, nil\)/);
   const parts = read('apple/Widget/FuelWidget.swift') + read('apple/Widget/BodyWidgets.swift');
   assert.deepEqual(Object.fromEntries([...parts.matchAll(/struct (\w+): Widget \{[\s\S]*?\.widgetURL\(([\w.]+)\)/g)]
     .map(m => [m[1], m[2]])), {
@@ -284,7 +284,7 @@ test('with VoiceOver on, Meal logged and Saved on the watch stay until a double 
   }
   // While one of them is open, VoiceOver cannot reach the page under it, where a double tap could log another meal.
   const app = read('apple/Watch/FuelWatchApp.swift');
-  assert.match(app, /private var covered: Bool \{ logged != nil \|\| asking \}/);
+  assert.match(app, /private var covered: Bool \{ logged != nil \|\| asking \|\| fixing != nil \}/);
   assert.match(app, /\.tabViewStyle\([^\n]*\)\s*\.accessibilityHidden\(true, isEnabled: covered\)/);
   assert.match(app, /PageDots\([^\n]*\n\s*\.accessibilityHidden\(true, isEnabled: covered\)/);
 });

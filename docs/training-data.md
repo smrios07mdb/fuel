@@ -230,7 +230,9 @@ A warm-up set in `warmSets` has `cycle`, `day`, `slot`, `set` and `exercise` as 
 - Taking an answer back removes the value and keeps its time, so an older answer from the watch does not come back.
 - The later answer wins, for effort and for caffeine each by itself (`docs/watch-sync.md`, "After lifting").
 - An answer stays when the workout's sets are unticked and its `times` go.
-- Nothing shows these on a screen yet, and nothing is written to Apple Health.
+- Train shows them on the day, and the iPhone also on the workout's page (`docs/design/dec29-effort/README.md`, sections 3 and 5). On the day of the workout Train has a card once it is over, and one row while sets are left. Later only an answered day has "How it felt". A day with no set ticked shows none.
+- A workout whose sets were all ticked within 10 minutes was logged later: its start shows as not known, there only.
+- Nothing is written to Apple Health.
 
 A made-up block with something in each part:
 

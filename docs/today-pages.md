@@ -195,7 +195,7 @@ Tor shows the morning number, as on Today, so Tor is on the screen once.
 | --- | --- |
 | Under an hour old, or checked by the watch under an hour ago | "Right now", the number, its time, and that it can be late |
 | Older, from today | "From your watch, earlier today": "It was 60, Steady, at 9:40 AM." Open mTOR on the watch |
-| From an earlier day | "Nothing from today yet.", then the last number with its day. Open mTOR on the watch |
+| From an earlier day. Past midnight, today is still the day he woke up on | "Nothing from today yet.", then the last number with its day. Open mTOR on the watch |
 | None | "No live number yet." Open mTOR on the watch |
 
 The live number here is always a whole ten: the whole score, also when the watch shows the number before rounding, such as 88. Its word is the one of its own four ranges (`docs/body.md`, "The four ranges of the live number"): Charged, Steady, Low or Empty. The pictures here are from before them and show the morning's words. With no ATP this morning there is none. On a day before today the card is not there.
@@ -255,7 +255,7 @@ Where the page differs from the pictures:
 - Before 3 earlier nights, Bedtime is not counted yet, and takes nothing.
 - A past day says "That night" and gives no bedtime.
 - With no night, the advice to wear the watch is under "What you can do" and not also in the first card.
-- After midnight, until the night is in, no page says the watch was not worn: "Your night's sleep is not in yet." The bedtime is for that night (`docs/body.md`).
+- After midnight, until the night is in, the pages stay on the day before when it had an ATP (`docs/body.md`, "Past midnight"). When it had none, no page says the watch was not worn: "Your night's sleep is not in yet." The bedtime is for that night (`docs/body.md`).
 - With no night in 6 months, the page is its first card only.
 - The Sleep bar on ATP has an arrow, because it now opens something.
 - It is Light only, like the rest of the iPhone app.
@@ -301,6 +301,8 @@ One page for a walk, a workout from another app and a workout done in mTOR:
 3. What made its Load: minutes that were easy, steady and hard, and what lifting added. A note says whether Load came from heart rate or from the effort score.
 4. The last three of that name.
 5. What you can do. A workout done in mTOR has a row to its sets in Train.
+
+A workout done in mTOR also has "How it felt" under its Load: effort, caffeine and when it started, with "Change" or "Add" (`docs/design/dec29-effort/README.md`, section 5).
 
 ### Task 7, as built
 
@@ -373,7 +375,7 @@ Picture 10 draws only the reading page. The others keep its rule: what it is now
 | A reading | Now, Against your usual, What you can do | How it has moved, What moved it |
 | Sleep | The bean, What cost you most, How the score adds up, Last night, What you can do | Why you needed the hours, How it has moved, What moved it |
 | Load | The heart, Today so far, What made it, What you can do | Why the aim, How it has moved |
-| A workout | Its Load, Heart rate, What you can do | What made it, The last three |
+| A workout | Its Load, How it felt, Heart rate, What you can do | What made it, The last three |
 | ATP | This morning, Right now, Today, Tonight | Last 7 days, What made this morning's number |
 
 - Only the place of a card changes. The cards stay in the iPhone's order in the page, which is the order VoiceOver and the keyboard follow.

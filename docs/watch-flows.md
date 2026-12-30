@@ -155,7 +155,7 @@ The end screen is the question. Top label "END WORKOUT?", the workout's name, th
 
 **What Delete takes back.** The watch sends `undo` for every `skip` entry it made since Start, and for every `set` entry of a set that was to do at Start. The same goes for warm-up sets. The number counts them only when there is no other set to take back. Those sets lose their numbers, so they never show as "last time" or set a target. A set that was done before Start, such as on the iPhone, stays as he last left it on the watch: changed numbers stay, and an undone set stays to do. A swap goes with its sets: when none of the swapped-in exercise is left, the iPhone puts back the exercise the slot held before. `docs/watch-sync.md` has the rules.
 
-After Save workout the Done screen of `docs/watch-look.md` shows, with "Close".
+After Save workout, "How hard?" asks once how hard it was and whether he had caffeine, with "Skip" and "Save". Then the Done screen of `docs/watch-look.md` shows, with "Close". The rest of that day, the last row of Today's list opens the question again, to add or fix an answer. `docs/design/dec29-effort/README.md`, sections 1 and 2, has the screens.
 
 When the last set of the workout is done, the end screen opens by itself, as the Done screen did before.
 

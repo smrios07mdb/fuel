@@ -284,11 +284,17 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
         Task {
             let folder = folder
             let reply = await Task.detached {
-                (try? BodyScreen.reply(folder: folder, day: day, calendar: HealthDays.calendar())) ?? .failed(day)
+                (try? BodyScreen.asked(folder: folder, day: day, calendar: HealthDays.calendar())) ?? .failed(day)
             }.value
             // Asked only now: a read can have begun or ended meanwhile.
             await tell("fuelBody", reply.shown(while: health.waits, folder: folder, calendar: HealthDays.calendar()))
         }
+    }
+
+    /// Past midnight the page is still on the day before until the new night is in, so all behind Today goes by that time.
+    private nonisolated static func clock(_ folder: URL) -> (now: Date, calendar: Calendar) {
+        let calendar = HealthDays.calendar()
+        return (LongDay.now(folder: folder, calendar: calendar), calendar)
     }
 
     /// One health reading of a day, over a week, a month and 6 months.
@@ -296,7 +302,8 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
         Task {
             let folder = folder
             let reply = await Task.detached {
-                (try? BodyReading.reply(folder: folder, id: id, day: day, calendar: HealthDays.calendar()))
+                let (now, calendar) = Self.clock(folder)
+                return (try? BodyReading.reply(folder: folder, id: id, day: day, now: now, calendar: calendar))
                     ?? .failed(id, day)
             }.value
             await tell("fuelBodyReading", reply)
@@ -308,7 +315,8 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
         Task {
             let folder = folder
             let reply = await Task.detached {
-                (try? BodyMoved.reply(folder: folder, id: id, day: day, calendar: HealthDays.calendar()))
+                let (now, calendar) = Self.clock(folder)
+                return (try? BodyMoved.reply(folder: folder, id: id, day: day, now: now, calendar: calendar))
                     ?? .failed(id, day)
             }.value
             await tell("fuelBodyMoved", reply)
@@ -320,7 +328,8 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
         Task {
             let folder = folder
             let reply = await Task.detached {
-                (try? BodyLoad.reply(folder: folder, day: day, calendar: HealthDays.calendar())) ?? .failed(day)
+                let (now, calendar) = Self.clock(folder)
+                return (try? BodyLoad.reply(folder: folder, day: day, now: now, calendar: calendar)) ?? .failed(day)
             }.value
             await tell("fuelBodyLoad", reply)
         }
@@ -331,8 +340,9 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
         Task {
             let folder = folder
             let reply = await Task.detached {
-                (try? BodyWorkout.reply(
-                    folder: folder, day: day, start: start, name: name, calendar: HealthDays.calendar()))
+                let (now, calendar) = Self.clock(folder)
+                return (try? BodyWorkout.reply(
+                    folder: folder, day: day, start: start, name: name, now: now, calendar: calendar))
                     ?? .failed(day, start, name)
             }.value
             await tell("fuelBodyWorkout", reply)
@@ -344,7 +354,8 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
         Task {
             let folder = folder
             let reply = await Task.detached {
-                (try? BodySleep.reply(folder: folder, day: day, calendar: HealthDays.calendar())) ?? .failed(day)
+                let (now, calendar) = Self.clock(folder)
+                return (try? BodySleep.reply(folder: folder, day: day, now: now, calendar: calendar)) ?? .failed(day)
             }.value
             await tell("fuelBodySleep", reply)
         }
@@ -355,7 +366,8 @@ final class Page: NSObject, WKUIDelegate, WKNavigationDelegate {
         Task {
             let folder = folder
             let reply = await Task.detached {
-                (try? BodyWeek.reply(folder: folder, span: span, calendar: HealthDays.calendar())) ?? .failed(span)
+                let (now, calendar) = Self.clock(folder)
+                return (try? BodyWeek.reply(folder: folder, span: span, now: now, calendar: calendar)) ?? .failed(span)
             }.value
             await tell("fuelBodyWeek", reply)
         }

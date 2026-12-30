@@ -672,11 +672,11 @@ function lastCard(d,said){
 }
 /* what you can do. sets: the attributes that open its sets in Train, or '' */
 function workoutDo(k,x,d,{mine,noun,sets}){
-  const now=k===today(),row=sets?pageRow('Open the sets in Train',sets):'';
+  const now=k===bodyToday(),row=sets?pageRow('Open the sets in Train',sets):'';
   const card=(title,line)=>rcard('What you can do',title,(line?`<p class="rline">${line}</p>`:'')+row);
   if(d.load==null)return card('Give it an effort score.',`Set one in Apple’s Fitness app. mTOR then gives the ${noun} a Load.`);
   if(mine){
-    const short=now?foodShort(k):null;
+    const short=k===today()?foodShort(k):null;
     if(!short)return card('See what you lifted.');
     if(short.protein>0)return card('Food is what is left.',`You have ${fmt(short.protein)} g of protein to go today.`);
     if(short.kcal>0)return card('Food is what is left.',`You have ${fmt(short.kcal)} kcal to go today.`);
@@ -707,9 +707,11 @@ function vWorkout(k){
   const trainRow=(to)=>to?`data-a="openWorkout" data-b="${esc(to.b)}" data-c="${to.c}" data-d="${to.d}"`:'';
   const lifted=rows=>rcard('What you can do','See what you lifted.',rows);
   const unread=n=>[`Done, ${plural(n,'set')}. Not read yet.`,'Its time and Load show once mTOR reads it from Apple Health.'];
+  // how it felt, under the Load, for a workout done in mTOR whose sets are known
+  const felt=at=>at?feltShowHTML(at,'card bcard'):'';
   if(!x&&w==='done'){
     const t=todayWorkout(k);
-    return head(name)+pageCols(workoutTop('lift','limeg',null,t?unread(t.ticked):['This workout has no ticked sets any more.'])
+    return head(name)+pageCols(workoutTop('lift','limeg',null,t?unread(t.ticked):['This workout has no ticked sets any more.'])+felt(t&&t.ticked?dayWorkout(k):null)
       +(t?lifted(pageRow('Open the sets in Train',t.open)):''));
   }
   if(!x)return head(name)+pageCols(newsLine(b.updating?rereadLine(b):'This workout is no longer in Apple Health.'));
@@ -717,7 +719,7 @@ function vWorkout(k){
   const icon=workoutIcon(x),ground=mine?'limeg':'pinkt';
   const noun=/walk/i.test(x.name)?'walk':'workout',sets=trainRow(program);
   if(!workoutAsked(w)){ // sets with no workout around them: no time, so no Load
-    return head(title)+pageCols(workoutTop(icon,ground,null,[plural(x.sets||0,'set'),'No workout was recorded around them, so there is no time and no Load.'])
+    return head(title)+pageCols(workoutTop(icon,ground,null,[plural(x.sets||0,'set'),'No workout was recorded around them, so there is no time and no Load.'])+felt(program)
       +(sets?lifted(pageRow('Open the sets in Train',sets)):''));
   }
   const d=bodyWorkouts[k+'|'+w],whole=d&&d.ok&&!d.updating,kcal=mine?null:workoutKcal(k,b,x);
@@ -726,10 +728,10 @@ function vWorkout(k){
   const said=program?title:kindSaid(kindOf(d&&d.mixed?{name:x.name}:x));
   // known only from its ticks, with a Load from lifting time alone, until Apple Health is read after its end
   if(x.name===TICKED&&!b.updating&&lastRead(bodyRead())<x.end&&(!d||whole&&!d.covered))
-    return head(title)+pageCols(workoutTop(icon,ground,null,unread(x.sets||0))+(sets?lifted(pageRow('Open the sets in Train',sets)):''));
+    return head(title)+pageCols(workoutTop(icon,ground,null,unread(x.sets||0))+felt(program)+(sets?lifted(pageRow('Open the sets in Train',sets)):''));
   const when=[span(x.start,x.end,x.zone),mine&&x.sets&&plural(x.sets,'set'),plural(Math.round((x.end-x.start)/6e4),'minute'),kcal&&fmt(kcal)+' kcal'].filter(Boolean).join(', ');
   const load=x.load??null;
-  const top=workoutTop(icon,ground,load,[when,load==null?againstUsual(null,null,said,noun):whole?againstUsual(d,load,said,noun):'']);
+  const top=workoutTop(icon,ground,load,[when,load==null?againstUsual(null,null,said,noun):whole?againstUsual(d,load,said,noun):''])+felt(program);
   if(!d)return head(title)+pageCols(top+newsLine(rereadLine(bodyRead())||'Reading this workout…'));
   if(d.updating)return head(title)+pageCols(top+newsLine(rereadLine(b)||'Updating your readings after the update. Keep mTOR open.'));
   if(!d.ok)return head(title)+pageCols(top+newsLine('This workout could not be worked out. Unlock the phone, then tap Try again.','workoutAsk'));

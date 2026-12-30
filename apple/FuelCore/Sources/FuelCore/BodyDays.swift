@@ -410,9 +410,12 @@ public enum BodyDays {
             zone: samples.filter { $0.zone.flatMap(TimeZone.init(identifier:)) != nil }.max { $0.end < $1.end }?.zone)
     }
 
+    /// A nap is less sleep than this, in seconds.
+    static let napUnder = 2.0 * 3600
+
     /// Under 2 hours of sleep, all of it between 9 in the morning and 10 at night.
     private static func isNap(_ block: Block, _ calendar: Calendar) -> Bool {
-        guard block.asleep < 2 * 3600,
+        guard block.asleep < napUnder,
             let morning = calendar.date(bySettingHour: 9, minute: 0, second: 0, of: block.asleepAt),
             let evening = calendar.date(bySettingHour: 22, minute: 0, second: 0, of: block.asleepAt)
         else { return false }

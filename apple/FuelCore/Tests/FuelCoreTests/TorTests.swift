@@ -123,3 +123,79 @@ private func widgetTor(
         #expect(reach(Tor.outline(inset: Tor.line / 2)) + Tor.line / 2 <= Tor.box / 2)
     }
 }
+
+/// Tor's arms: the pose follows his colour, and they are left off where there is no room.
+@Suite struct TorArmsTests {
+    @Test(arguments: [
+        ("Go", Tor.Pose.flexing), ("Ease off", .onHips), ("Rest", .hanging),
+    ])
+    func thePoseFollowsTheBand(word: String, pose: Tor.Pose) {
+        for value in [12.0, 48, 72] {
+            // On the watch, and on a widget whether Load is inside its aim or not: the arms no longer wait for that.
+            for part in [tor(value, word), widgetTor(value, word), widgetTor(value, word, load: 12.6)] {
+                #expect(part.pose(at: .today) == pose && part.pose(at: .largeWidget) == pose)
+                #expect(part.pose(at: .mediumWidget) == pose && part.pose(at: .smallWidget) == pose)
+                #expect(part.pose(at: .watchBody) == nil && part.pose(at: .watchFace) == nil)
+                #expect(part.pose(at: .lockScreen) == nil)
+            }
+        }
+    }
+
+    @Test func theArmsAreLeftOffOnTheWatchTheFaceAndTheLockScreen() {
+        #expect(Tor.Place.allCases.filter(\.arms) == [.today, .largeWidget, .mediumWidget, .smallWidget])
+        #expect(Tor.Place.allCases.filter { !$0.arms } == [.watchBody, .watchFace, .lockScreen])
+    }
+
+    /// An old score and no score have no arms, and neither has a band word this version does not know.
+    @Test func noArmsWithoutABandOfToday() {
+        for part in [tor(64, "Go", day: "2029-12-31"), tor(nil), tor(72, "Later"), widgetTor(72, "Go", days: 1)] {
+            #expect(Tor.Place.allCases.allSatisfy { part.pose(at: $0) == nil })
+        }
+    }
+
+    /// The left arm of each pose, as `POSES` in the drawing script has it, and the right one as its mirror.
+    @Test func eachPoseHasItsCurve() {
+        let up = Tor.Pose.flexing.arm
+        #expect(up.from == .init(x: 5.5, y: 36) && up.to == .init(x: -2, y: 21) && up.fist == .init(x: -2.5, y: 19))
+        #expect(up.handle1 == .init(x: -2.5, y: 36) && up.handle2 == .init(x: -5.5, y: 28))
+        let hips = Tor.Pose.onHips.arm
+        #expect(hips.from == .init(x: 5, y: 29.5) && hips.to == .init(x: 0.6, y: 41.2))
+        #expect(hips.fist == .init(x: 1.6, y: 43.2) && hips.handle2 == .init(x: -6.5, y: 37))
+        let down = Tor.Pose.hanging.arm
+        #expect(down.from == .init(x: 5.5, y: 36) && down.to == .init(x: -1.9, y: 46.6))
+        #expect(down.fist == .init(x: -1.9, y: 48.8) && down.handle1 == .init(x: -1, y: 36))
+        #expect(Tor.fist == 4.2)
+        // A fist beside each shoulder, hands at the hips, and hands low.
+        #expect(up.fist.y < 28 && hips.fist.y > 40 && down.fist.y > hips.fist.y)
+        for pose in Tor.Pose.allCases {
+            let (left, right) = (pose.arm, pose.arm.mirrored)
+            #expect(right.from.x == 56 - left.from.x && right.fist.x == 56 - left.fist.x && right.to.y == left.to.y)
+            #expect(abs(right.mirrored.fist.x - left.fist.x) < 1e-9 && right.handle1.y == left.handle1.y)
+            // The arm leaves from inside the body, which hides its start.
+            #expect(left.from.x > 4 && left.from.x < 28)
+        }
+        #expect(BodyFace.Band.allCases.map(Tor.Pose.init) == Tor.Pose.allCases)
+    }
+
+    /// How much room the arms need a side, at the width of each place (`docs/three-cells.md`, "Tor's arms").
+    @Test(arguments: [
+        (Tor.Pose.flexing, [12.486, 10.093, 15.836, 12.964, 7.820]), (.onHips, [6.779, 5.575, 8.465, 7.020, 4.431]),
+        (.hanging, [11.457, 9.279, 14.507, 11.893, 7.209]),
+    ])
+    func theArmsNeedRoom(pose: Tor.Pose, needs: [Double]) {
+        let widths = [96.0, 76, 124, 100, 57]
+        for (width, need) in zip(widths, needs) { #expect(abs(pose.reach(width: width) - need) < 0.002) }
+        // Today has 23 free a side, the large widget 32, and the arms need up to 13, 10, 16 and 13.
+        #expect(pose.reach(width: 96) <= 13 && pose.reach(width: 76) <= 10.1)
+        #expect(pose.reach(width: 124) <= 16 && pose.reach(width: 100) <= 13)
+        // On the watch the three stand 6 apart at 57 wide. The arms need 4 to 8 a side, so they would touch.
+        #expect(pose.reach(width: 57) > 4 && pose.reach(width: 57) < 8 && pose.reach(width: 57) > 3)
+    }
+
+    /// Adding the arms changed nothing else of Tor: his eyes keep their rule.
+    @Test func theEyesKeepTheirRule() {
+        #expect(widgetTor(72, "Go", load: 12.6).eyes == .happy && widgetTor(72, "Go", load: 4.2).eyes == .open)
+        #expect(widgetTor(48, "Ease off", load: 12.6).eyes == .happy && widgetTor(12, "Rest", load: 5).eyes == .shut)
+        #expect(tor(72, "Go").eyes == .open && !tor(72, "Go").flexed)
+    }
+}

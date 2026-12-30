@@ -40,3 +40,44 @@ extension WatchStore {
         try log(entry)
     }
 }
+
+// What the watch's screens say about it (`docs/design/dec29-effort/README.md`).
+
+extension Pack.Felt {
+    /// The number after `clicks` of the crown, or swipes with VoiceOver. An empty one shows 5 at the first click.
+    /// Each click after is one step, and it stops at 1 and 10.
+    public static func turned(_ effort: Int?, by clicks: Int) -> Int? {
+        guard clicks != 0 else { return effort }
+        let left = effort == nil ? clicks - clicks.signum() : clicks
+        return min(max((effort ?? 5) + left, 1), 10)
+    }
+
+    /// The word for a number, as Apple's own effort screen has them.
+    public static func word(_ effort: Int) -> String {
+        switch effort {
+        case ...3: "Easy"
+        case ...6: "Moderate"
+        case ...8: "Hard"
+        default: "All out"
+        }
+    }
+
+    /// The line on Done, such as "Effort 7. Caffeine: yes." With no effort word, so that it fits. Nil with no answer.
+    public var line: String? {
+        let parts = [effort.map { "Effort \($0)." }, caffeine.map { "Caffeine: \($0 ? "yes" : "no")." }]
+        let words = parts.compactMap { $0 }.joined(separator: " ")
+        return words.isEmpty ? nil : words
+    }
+}
+
+extension WatchStore {
+    /// The newest workout saved on this watch on `day`, for the row on Today. Nil on any other day, and when the
+    /// pack does not carry its day, so that it has no name.
+    public func savedWorkout(on day: String) -> (key: Entry.Key, name: String)? {
+        let saved = stored.map(\.entry).filter { $0.kind == .workout && $0.day == day }.max { $0.at < $1.at }
+        guard let key = saved?.key, let program = pack?.program, program.block == key.block,
+            let held = program.days.first(where: { $0.cycle == key.cycle && $0.day == key.day })
+        else { return nil }
+        return (key, held.name)
+    }
+}

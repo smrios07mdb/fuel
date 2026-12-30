@@ -113,6 +113,23 @@ div.trrow{justify-content:space-between;flex-wrap:wrap}
 .trs .u{font-size:var(--f-note);font-weight:500}
 .trs textarea{display:block;width:100%;margin:8px 0;padding:12px 14px;line-height:1.4;background:var(--card);border:var(--line);border-radius:var(--r-field);font-size:var(--f-text);resize:none;field-sizing:content;min-height:var(--field)}
 
+/* after lifting: how hard it felt and caffeine, on Train, in focus mode, in its sheet and on the workout's page */
+.trn .card.felt{margin:0;padding:16px}
+.felt p{margin:0}
+.felt .mu{color:var(--muted)}
+.felt>h2{margin:4px 0 0;font-size:var(--f-title);line-height:1.2}
+.felt h3{margin:0}
+.fgrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:12px}
+.fgrid button{min-height:48px;border:var(--line);border-radius:var(--r-field);background:var(--card);font-family:var(--display);font-weight:800;font-size:var(--f-title);font-variant-numeric:tabular-nums}
+.fgrid button.on{background:var(--ink);color:var(--white)}
+.fwords{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:2px 12px;margin-top:10px}
+.felt .fcaf{margin-top:14px;padding-top:12px;border-top:2px solid var(--violet-tint)}
+.felt .fcaf .seg{margin:6px 0 8px}
+.fcaf .seg button{border:2px solid transparent}
+.fcaf .seg button.flast{border:var(--dash)}
+.felt h2+.rsum{margin-top:10px}
+.felt>.btn{margin-top:12px}
+.focus .trn .felt{margin-bottom:16px}
 /* focus mode: one exercise fills the screen. The tabs give way to Previous and Next, and its controls are a row high */
 body.focusing>nav,body.unopened>nav{display:none}
 .focus{--tap:var(--row);--field:var(--row);touch-action:pan-y;overflow-wrap:anywhere}

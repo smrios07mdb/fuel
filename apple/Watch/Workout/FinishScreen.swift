@@ -4,6 +4,8 @@ import WatchKit
 
 /// A workout that was just saved.
 struct SavedWorkout {
+    /// Names it for the question after Save.
+    let key: Entry.Key
     let summary: WorkoutSummary
     let averageHeart: Int?
     let kcal: Int?
@@ -115,7 +117,9 @@ struct FinishScreen: View {
     }
 
     private func save(_ summary: WorkoutSummary, skipHealth: Bool = false) async {
-        guard !saving else { return }
+        guard !saving, let block = training.session?.block, let workout = training.workout else { return }
+        // Read now: once saved, the workout is gone.
+        let key = Entry.Key(block: block, cycle: workout.cycle, day: workout.day)
         (saving, failed) = (true, false)
         let inHealth = await model.saveWorkout(skipHealth: skipHealth)
         saving = false
@@ -123,7 +127,8 @@ struct FinishScreen: View {
         WKInterfaceDevice.current().play(.success)
         saved(
             SavedWorkout(
-                summary: summary, averageHeart: model.live.averageHeart, kcal: model.live.kcal, inHealth: inHealth))
+                key: key, summary: summary, averageHeart: model.live.averageHeart, kcal: model.live.kcal,
+                inHealth: inHealth))
     }
 }
 
@@ -174,11 +179,12 @@ struct DontSaveScreen: View {
     }
 }
 
-/// The workout is saved. The chip shows until the iPhone has it.
+/// The workout is saved. The chip shows until the iPhone has it. `felt` is what the question before it saved.
 struct SavedScreen: View {
     @Environment(\.look) private var look
     let model: WatchModel
     let saved: SavedWorkout
+    let felt: Pack.Felt
     let close: () -> Void
 
     var body: some View {
@@ -186,23 +192,29 @@ struct SavedScreen: View {
         VStack(spacing: 0) {
             WorkoutNumbers(summary: saved.summary, averageHeart: saved.averageHeart, kcal: saved.kcal)
             let words = Text(saved.inHealth && !waits ? "Saved to Apple Health" : "Saved on the watch")
-                .font(Type.sans(14)).foregroundStyle(look.muted)
+            // The answer, said back on one line.
+            let answer = felt.line.map { Text($0) }
             Group {
                 if waits {
-                    // The chip and its words do not fit side by side.
+                    // The chip and its words do not fit side by side. The chip already says where the workout is,
+                    // so the answer takes the place of those words.
                     VStack(alignment: .leading, spacing: 1) {
                         Chip(words: "Not synced", fill: .sun)
-                        words.frame(height: 18)
+                        (answer ?? words).frame(height: 18)
                     }
                 } else {
-                    HStack(spacing: 5) {
-                        Image(systemName: "checkmark").font(.system(size: 11, weight: .bold))
-                            .foregroundStyle(look == .black ? Color.lime : .ink).accessibilityHidden(true)
-                        words
+                    VStack(alignment: .leading, spacing: 0) {
+                        HStack(spacing: 5) {
+                            Image(systemName: "checkmark").font(.system(size: 11, weight: .bold))
+                                .foregroundStyle(look == .black ? Color.lime : .ink).accessibilityHidden(true)
+                            words
+                        }
+                        .frame(height: 18)
+                        if let answer { answer.frame(height: 18) }
                     }
-                    .frame(height: 18)
                 }
             }
+            .font(Type.sans(14)).foregroundStyle(look.muted)
             .lineLimit(1)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Screen.side).padding(.top, 4)

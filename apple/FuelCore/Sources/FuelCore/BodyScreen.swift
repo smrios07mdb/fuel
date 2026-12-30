@@ -118,16 +118,23 @@ public enum BodyScreen {
         public var waits: Waits?
         public var at: Double?
         public var of: String?
+        /// The date that was asked for, when `k` is the day before and still goes on past midnight (`LongDay`).
+        public var still: String?
 
         public static func failed(_ day: String) -> Reply { Reply(ok: false, k: day) }
 
         /// What Today shows of this answer. Until last night is in, today has nothing to show. While Apple Health is still
         /// being read, or could not be, that is not an empty day: the last scores stand in, marked with their day.
         public func shown(while waits: Waits?, folder: URL, now: Date = .now, calendar: Calendar) -> Reply {
-            guard let waits, ok, updating != true, ready == nil, asleep == nil, k == HealthDays.key(now, calendar) else {
-                return self
-            }
+            guard let waits, ok, updating != true else { return self }
             var reply = self
+            if still != nil {
+                // Yesterday goes on, and its scores stand while the new night may be on its way.
+                reply.at = BodyScreen.kept(in: folder).flatMap { $0.k == k ? $0.at : nil }
+                (reply.updating, reply.waits) = (true, waits)
+                return reply
+            }
+            guard ready == nil, asleep == nil, k == HealthDays.key(now, calendar) else { return self }
             if let last = BodyScreen.kept(in: folder), last.ready != nil, last.k <= k {
                 reply = last
                 if last.k != k { (reply.k, reply.of, reply.tonight) = (k, last.k, nil) }
@@ -143,6 +150,19 @@ public enum BodyScreen {
             guard FileManager.default.fileExists(atPath: file.deletingLastPathComponent().path) else { return }
             try JSONEncoder().encode(self).write(to: file, options: [.atomic, .completeFileProtection])
         }
+    }
+
+    /// What the page gets when it asks for `day`. For today's date that is the day before while it goes on past midnight,
+    /// with `still`.
+    public static func asked(folder: URL, day: String, now: Date = .now, calendar: Calendar) throws -> Reply {
+        let time = LongDay.now(folder: folder, now, calendar: calendar)
+        let going = HealthDays.key(time, calendar)
+        guard day == HealthDays.key(now, calendar), going != day else {
+            return try reply(folder: folder, day: day, now: time, calendar: calendar)
+        }
+        var reply = try reply(folder: folder, day: going, now: time, calendar: calendar)
+        reply.still = day
+        return reply
     }
 
     /// The day `day`, yyyy-MM-dd, from the files in `folder`, the one `fuel.json` is in. Today's is kept there too, for
