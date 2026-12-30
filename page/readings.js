@@ -284,10 +284,12 @@ const during=(k,w,x)=>{const day=parseD(k),at=h=>new Date(day.getFullYear(),day.
   return !!w.start&&w.start<(x.ends??at(x.to))&&w.end>(x.begins??at(x.from))};
 /* a stretch of hours far from their usual. The app cannot name a program day, so this page puts its name in */
 function hoursRow(id,k,b,x){
-  const inside=b.workouts.filter(w=>during(k,w,x)),mine=[...new Set(inside.filter(ours).map(w=>trainedName(k,w)))],first=inside.find(ours)||inside[0];
-  let detail=x.detail;
+  const list=b.workouts.filter(w=>!w.again),inside=list.filter(w=>during(k,w,x)),mine=[...new Set(inside.filter(ours).map(w=>trainedName(k,w)))],first=inside.find(ours)||inside[0];
+  let detail=x.detail; // the app names another app's workout by its kind, or as Health was read
+  // once for each kind: "your American football session" holds the kind again
+  const theirs=new Map(list.filter(w=>!ours(w)).map(w=>[w.kind||w.name,w]));
+  for(const[kind,w]of theirs)detail=detail.replace(kind,(m,at)=>at?inWords(k,w):startWords(k,w));
   if(mine.length===1&&mine[0])detail=detail.replace('Your mTOR workout',()=>mine[0]);
-  detail=detail.replace(/^Walking\b/,'Your walk').replace(/\bWalking\b/,'your walk');
   const icon=first?bicon(workoutIcon(first),ours(first)?'limeg':'pinkt'):bicon(id);
   // fewer steps than usual are worth a look: the chip says how many, so the row says what there were
   if(x.tone==='look')return movedRow(icon,x.name,`${commas(x.value)} ${x.value===1?'step':'steps'}. ${detail}`,movedChip('look',commas(Math.abs(x.change))+' fewer',false));
@@ -391,8 +393,9 @@ function loadArrived(reply){
 }
 const aimRange=b=>b.loadFrom>0?`${b.loadFrom} to ${b.loadTo}`:`under ${b.loadTo}`;
 const sessionName=(k,w)=>workoutName(k,w); // a session of the app's answer: a workout's name, times and sets
-/* inside a sentence: the program day's own name, "your walk", or the workout in small letters */
-const inWords=(k,w)=>ours(w)&&trainedName(k,w)||(w.name==='Walking'?'your walk':w.name.toLowerCase());
+/* inside a sentence: the program day's own name, or "your walk", "your jump rope session". To begin one: startWords */
+const inWords=(k,w)=>ours(w)&&trainedName(k,w)||'your '+kindSaid(kindOf(w));
+const startWords=(k,w)=>ours(w)&&trainedName(k,w)||cap('your '+kindSaid(kindOf(w)));
 /* the heart and the aim */
 function loadHero(b,data,now){
   const load=b.load==null?null:+one(b.load),aim=b.loadTo==null?null:[b.loadFrom||0,b.loadTo];
@@ -470,7 +473,7 @@ function loadDayChart(b,data,now){
 function madeCard(k,b,data,now){
   const kicker=`What made ${one(b.load)}`,list=data.sessions,rest=data.rest;
   if(!list)return rcard(kicker,`Nothing was hard enough to count${now?' yet':''}.`);
-  const top=list[0],named=w=>esc(sessionName(k,w)),who=w=>ours(w)&&trainedName(k,w)||w.name!=='Walking'?named(w):'Your walk';
+  const top=list[0],named=w=>esc(sessionName(k,w)),who=w=>esc(startWords(k,w));
   // a lift with no length to trust: what it did is in the rest of the day
   const loose=list.find(w=>w.minutes==null),untimed=loose?`${who(loose)} has no clear length, so its work is in the rest of the day.`:'';
   const title=!top?'All of it came from outside workouts.'
@@ -712,13 +715,15 @@ function vWorkout(k){
   if(!x)return head(name)+pageCols(newsLine(b.updating?rereadLine(b):'This workout is no longer in Apple Health.'));
   const mine=ours(x),title=workoutName(k,x),program=mine?trainedDay(k,x):null;
   const icon=workoutIcon(x),ground=mine?'limeg':'pinkt';
-  // a program day's name is Sergio's own, and keeps its capitals
-  const said=program?title:title.toLowerCase(),noun=/walk/i.test(x.name)?'walk':'workout',sets=trainRow(program);
+  const noun=/walk/i.test(x.name)?'walk':'workout',sets=trainRow(program);
   if(!workoutAsked(w)){ // sets with no workout around them: no time, so no Load
     return head(title)+pageCols(workoutTop(icon,ground,null,[plural(x.sets||0,'set'),'No workout was recorded around them, so there is no time and no Load.'])
       +(sets?lifted(pageRow('Open the sets in Train',sets)):''));
   }
   const d=bodyWorkouts[k+'|'+w],whole=d&&d.ok&&!d.updating,kcal=mine?null:workoutKcal(k,b,x);
+  // a program day's name is Sergio's own, and keeps its capitals. When the earlier ones it is set against are not all
+  // of its kind, the sentences call them by what they share
+  const said=program?title:kindSaid(kindOf(d&&d.mixed?{name:x.name}:x));
   // known only from its ticks, with a Load from lifting time alone, until Apple Health is read after its end
   if(x.name===TICKED&&!b.updating&&lastRead(bodyRead())<x.end&&(!d||whole&&!d.covered))
     return head(title)+pageCols(workoutTop(icon,ground,null,unread(x.sets||0))+(sets?lifted(pageRow('Open the sets in Train',sets)):''));

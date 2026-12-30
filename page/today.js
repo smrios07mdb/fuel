@@ -63,6 +63,11 @@ const BODY_ICONS={
  burn:'<path d="M18.500 3L8 18h6.500L12 29l12-16h-7z" style="fill:var(--sun)" class="k"/>',
  temp:'<path d="M13 4h6v14.500a5.500 5.500 0 1 1-6 0z" style="fill:var(--white)" class="k"/><path d="M16 12v9" fill="none" class="k"/><circle cx="16" cy="23" r="2.500" style="fill:var(--pink)" class="k"/><path d="M11.500 4h9" fill="none" class="k"/>',
  ready:`<g transform="translate(1 1) scale(.536)">${torShapes('','lime','open',{mouth:true})}</g>`, // Tor with a mouth and no number
+ run:'<path d="M18.500 11.500L14 19l6 3.500-2 6.500M14 19l-3.500 5.500H5" fill="none" class="k"/><path d="M17.500 13l-6-1-2 4M17.500 13l3.500 4 5-1" fill="none" class="k"/><path d="M3.500 6.500h6M5 10.500h3" fill="none" class="k"/><circle cx="21" cy="7" r="4" style="fill:var(--pink)" class="k"/>',
+ bike:'<circle cx="7.500" cy="21.500" r="5.500" style="fill:var(--white)" class="k"/><circle cx="24.500" cy="21.500" r="5.500" style="fill:var(--white)" class="k"/><path d="M7.500 21.500l5-8h8.500l-5 8h-8.500M12.500 13.500l3.500 8M24.500 21.500L19.500 9h3.500M10 10.500h5" fill="none" class="k"/><circle cx="16" cy="21.500" r="2.200" style="fill:var(--lime)" class="k"/>',
+ swim:'<path d="M5 16.500l8-7 5 7.500" fill="none" class="k"/><circle cx="23" cy="12.500" r="4" style="fill:var(--pink)" class="k"/><path d="M3 21.500q3.200-3 6.500 0t6.500 0t6.500 0t6.500 0M3 27q3.200-3 6.500 0t6.500 0t6.500 0t6.500 0" fill="none" class="k"/>',
+ rope:'<path d="M5.500 14.500C3 34 29 34 26.500 14.500" fill="none" class="k"/><path d="M16 12v8M16 20l-4 4.500M16 20l4 4.500M16 14.500H6M16 14.500h10" fill="none" class="k"/><circle cx="16" cy="7" r="4.500" style="fill:var(--pink)" class="k"/><circle cx="5.500" cy="14.500" r="2.300" style="fill:var(--lime)" class="k"/><circle cx="26.500" cy="14.500" r="2.300" style="fill:var(--lime)" class="k"/>',
+ yoga:'<ellipse cx="16" cy="27" rx="12.500" ry="2.800" style="fill:var(--lime)" class="k"/><path d="M16 11.500v9M16 13.500L10.500 17.500 6 21M16 13.500l5.500 4 4.500 3.500M16 20.500L5.500 24.500l15.500.500M16 20.500l10.500 4-15.500.500" fill="none" class="k"/><circle cx="16" cy="7" r="4.500" style="fill:var(--pink)" class="k"/>',
  vo2:'<path d="M16 3v8M16 11l-6 6M16 11l6 6M12 15l1.500 7M20 15l-1.500 7" fill="none" class="k"/><circle cx="8" cy="19.500" r="4" style="fill:var(--violet-tint)" class="k"/><circle cx="24" cy="19.500" r="4" style="fill:var(--violet-tint)" class="k"/><circle cx="13.500" cy="25" r="3.200" style="fill:var(--violet-tint)" class="k"/><circle cx="18.500" cy="25" r="3.200" style="fill:var(--violet-tint)" class="k"/>',
 };
 const bicon=(k,bg='pinkt',small)=>`<span class="bi ${bg}${small?' sm':''}" aria-hidden="true"><svg viewBox="0 0 32 32">${FOOD_ICONS[k]||BODY_ICONS[k]}</svg></span>`;
@@ -273,8 +278,20 @@ function trainedDay(k,w){
 }
 const trainedName=(k,w)=>(trainedDay(k,w)||{}).name; // BodyWorkout.swift picks the same one, so a change is made in both
 const ours=w=>!!(w.fuel||w.sets); // done in mTOR
-const workoutName=(k,w)=>(ours(w)&&trainedName(k,w))||(w.name==='Walking'?'Walk':w.name);
-const workoutIcon=w=>ours(w)||/strength|core/i.test(w.name)?'lift':/walk|hik/i.test(w.name)?'walk':'cardio';
+/* The kind of a workout in words. `name` is how Apple Health was read and Load goes by it, so it is only put in words
+   here. `kind` is there when the name says only "Workout" (WorkoutKind.swift) */
+const KINDS={Walking:'Walk',Running:'Run',Cycling:'Bike',Hiking:'Hike',Swimming:'Swim','Strength training':'Weights',
+  'Functional strength training':'Functional strength','Core training':'Core','Interval training':'HIIT'};
+const kindOf=w=>w.kind||KINDS[w.name]||w.name;
+/* the kind inside a sentence, after "your" or "a usual" */
+const KIND_SAID={Walk:'walk',Run:'run',Swim:'swim',Hike:'hike',Bike:'bike ride','Wheelchair walk':'wheelchair walk',
+  'Wheelchair run':'wheelchair run',Cooldown:'cooldown',Transition:'transition',Workout:'workout','Sets in mTOR':'workout',
+  HIIT:'HIIT session','American football':'American football session','Australian football':'Australian football session'};
+const kindSaid=kind=>KIND_SAID[kind]||kind.toLowerCase()+' session';
+const workoutName=(k,w)=>(ours(w)&&trainedName(k,w))||kindOf(w);
+const KIND_ICONS={Walk:'walk',Hike:'walk','Wheelchair walk':'walk',Run:'run','Wheelchair run':'run',Bike:'bike',
+  'Hand cycling':'bike',Swim:'swim','Jump rope':'rope',Yoga:'yoga',Weights:'lift','Functional strength':'lift',Core:'lift'};
+const workoutIcon=w=>ours(w)?'lift':KIND_ICONS[kindOf(w)]||'cardio';
 const workoutKey=(b,w)=>w.start?w.start+'|'+w.name:'#'+b.workouts.indexOf(w); // which workout a page is about
 /* what happened: each workout in time order. Then today's planned one while it is not done, but not while the card's button
    opens it (onButton). Then the row would say the button again, and it is the watch's record of it that shows */

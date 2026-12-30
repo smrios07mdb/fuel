@@ -25,6 +25,8 @@ public enum BodyScores {
         public var again: Bool?
         /// The time zone he was in when it began, for the page to write its times by. Only `BodyScreen` gives it.
         public var zone: String?
+        /// Set when `name` says only "Workout" (`WorkoutKind`). It is said and drawn: nothing is worked out by it.
+        public var kind: String?
     }
 
     /// One day. Nil is not known, never zero. Sleep and Ready are whole percents, Load has one decimal, times are
@@ -946,7 +948,7 @@ public enum BodyScores {
                     name: workout.name,
                     load: known ? squeeze(heart + Double(lifted) * settings.pointsPerLiftingMinute, settings) : nil,
                     sets: counts[n] > 0 ? counts[n] : nil, effort: byEffort(workout), start: workout.start,
-                    end: workout.end, fuel: workout.fuel)
+                    end: workout.end, fuel: workout.fuel, kind: workout.kind)
             }
             if alone > 0 {
                 rows[i].workouts.append(Workout(name: "Sets in mTOR", sets: alone, fuel: true))

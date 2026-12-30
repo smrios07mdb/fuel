@@ -40,13 +40,15 @@ public enum BodyDays {
     public struct Trained: Sendable {
         public var start, end: Date
         public var name: String
+        public var kind: String?
         public var source: String
         public var rated, estimated: Double?
 
         public init(
-            start: Date, end: Date, name: String, source: String, rated: Double? = nil, estimated: Double? = nil
+            start: Date, end: Date, name: String, kind: String? = nil, source: String, rated: Double? = nil,
+            estimated: Double? = nil
         ) {
-            (self.start, self.end, self.name, self.source) = (start, end, name, source)
+            (self.start, self.end, self.name, self.kind, self.source) = (start, end, name, kind, source)
             (self.rated, self.estimated) = (rated, estimated)
         }
     }
@@ -133,6 +135,9 @@ public enum BodyDays {
         public var effort: Double?
         public var estimated: Bool?
         public var fuel: Bool?
+        /// Set when `name` says only "Workout" (`WorkoutKind`). Nil too in records from before it was kept, until
+        /// `BodyStore` names them.
+        public var kind: String?
     }
 
     public struct Day: Codable, Equatable, Sendable {
@@ -298,7 +303,7 @@ public enum BodyDays {
                         start: ms(workout.start), end: ms(workout.end), name: workout.name,
                         effort: workout.rated ?? workout.estimated,
                         estimated: workout.rated == nil && workout.estimated != nil ? true : nil,
-                        fuel: HealthDays.isFuel(workout.source) ? true : nil))
+                        fuel: HealthDays.isFuel(workout.source) ? true : nil, kind: workout.kind))
             }
         }
         return days.values.sorted { $0.k < $1.k }
@@ -467,7 +472,7 @@ public enum BodyDays {
 
     // MARK: Numbers
 
-    private static func ms(_ date: Date) -> Double { (date.timeIntervalSince1970 * 1000).rounded() }
+    static func ms(_ date: Date) -> Double { (date.timeIntervalSince1970 * 1000).rounded() }
 
     /// Rounded, so the same samples in another order give the same number.
     private static func round(_ value: Double, _ parts: Double = 100) -> Double { (value * parts).rounded() / parts }

@@ -280,7 +280,7 @@ test('Today shows the three drawings with their names, one button, My day and si
   assert.ok(steps.includes('sleep + ", Sleep"') && steps.includes('load + ", Load"'));
   // the button names the workout, so My day holds what happened: no planned row, and Sleep is on the card
   assert.match(seen, new RegExp(`\\d Sleep 7:42 of 8:00 ATP Load aim 11\\.5–14\\.5 Start ${name} My day`));
-  assert.match(seen, /My day Walk 7:30 to 8:05 AM 3\.4 Load \. Open Walk Strength training 18 sets, 70 minutes 11\.2 Load \. Open Strength training Health today, against usual Edit/);
+  assert.match(seen, /My day Walk 7:30 to 8:05 AM 3\.4 Load \. Open Walk Weights 18 sets, 70 minutes 11\.2 Load \. Open Weights Health today, against usual Edit/);
   assert.match(seen, /This week$/);
   assert.doesNotMatch(seen, /kcal left|protein left|Test stew|Breakfast|Lunch/);
   assert.equal(app.screen().match(/class="btn pri/g).length, 1);
@@ -1122,7 +1122,7 @@ test('every Body icon is the drawing in docs/body/source/gen.py', () => {
   const gen = read('docs/body/source/gen.py');
   const icons = html.match(/const BODY_ICONS=\{[\s\S]*?\n\};/)[0];
   const paths = [...icons.matchAll(/ d="([^"]+)"/g)].map(m => m[1]);
-  assert.equal(icons.match(/^ \w+:/gm).length, 15);
+  assert.equal(icons.match(/^ \w+:/gm).length, 20);
   assert.ok(paths.length >= 20);
   const heart = gen.match(/^HEART='([^']+)'/m)[1];
   for (const d of paths) assert.ok(gen.includes(d) || d === heart, d);
@@ -1800,4 +1800,41 @@ test('a file that opens late, with the browser storage lost, still sends the wat
   app.fire('visibilitychange');
   assert.doesNotMatch(words(app.screen()), /did not open|Connect Apple Health/);
   assert.deepEqual(packs, [true]);
+});
+
+// A workout is called by its kind (`kindOf` in page/today.js). The app gives the name Load goes by, and `kind` where
+// that name says only "Workout". Made up.
+const myDayRows = app => [...app.screen().matchAll(/<button class="row"[^>]*data-id="workout"[\s\S]*?<\/button>/g)].map(m => m[0]);
+
+test('My day calls each workout by its kind, with its drawing: jump rope, weights and an unknown kind', async () => {
+  const { app, k } = await openBody();
+  const at = time => +new Date(`${k}T${time}:00`);
+  app.context.window.fuelBody(JSON.stringify(bodyDay(k, { workouts: [
+    { name: 'Workout', kind: 'Jump rope', load: 10.2, start: at('08:57'), end: at('09:30') },
+    { name: 'Strength training', load: 6.1, start: at('12:00'), end: at('12:40') },
+    { name: 'Workout', load: 2.4, start: at('18:00'), end: at('18:20') },
+  ] })));
+  const rows = myDayRows(app);
+  assert.equal(rows.length, 3, 'each has its row');
+  // the name is in the row's words, so VoiceOver reads the kind. The drawing is hidden from it
+  [['Jump rope', '10.2', 'rope'], ['Weights', '6.1', 'lift'], ['Workout', '2.4', 'cardio']].forEach(([kind, load, icon], i) => {
+    assert.match(words(rows[i]), new RegExp(`^${kind} [\\d:]+.*${load.replace('.', '\\.')} Load \\. Open ${kind}$`));
+    assert.match(rows[i], /<span class="bi pinkt" aria-hidden="true">/);
+    assert.ok(rows[i].includes(app.run(`BODY_ICONS.${icon}`)), `${kind} has the ${icon} drawing`);
+  });
+});
+
+test('every kind with a drawing is one the app can say, and Walking, Running and Cycling are put in plain words', () => {
+  const { app } = made();
+  const swift = path => read('apple/' + path);
+  const names = [...swift('Phone/Health/HealthReader.swift').split('private static func name(')[1].matchAll(/: "([^"]+)"/g)].map(m => m[1]);
+  const kinds = [...swift('FuelCore/Sources/FuelCore/WorkoutKind.swift').matchAll(/\d+: "([^"]+)"/g)].map(m => m[1]);
+  assert.ok(names.length > 25 && kinds.length > 40, `${names.length} names, ${kinds.length} kinds`);
+  const said = [...names.map(name => app.run(`kindOf(${JSON.stringify({ name })})`)), ...kinds];
+  for (const [kind, icon] of Object.entries(app.json('KIND_ICONS'))) {
+    assert.ok(said.includes(kind), `${kind} is a kind the app says`);
+    assert.ok(app.run(`!!BODY_ICONS.${icon}`), `${icon} is drawn`);
+  }
+  assert.deepEqual(['Walking', 'Running', 'Cycling', 'Hiking', 'Swimming', 'Strength training', 'Interval training', 'Yoga', 'Workout']
+    .map(name => app.run(`kindOf({name:'${name}'})`)), ['Walk', 'Run', 'Bike', 'Hike', 'Swim', 'Weights', 'HIIT', 'Yoga', 'Workout']);
 });

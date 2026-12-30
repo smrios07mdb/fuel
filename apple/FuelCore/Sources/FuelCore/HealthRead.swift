@@ -67,12 +67,16 @@ public enum HealthRead {
     public struct Workout: Sendable {
         public var start, end: Date
         public var name: String
+        /// Set when `name` says only "Workout" (`WorkoutKind`).
+        public var kind: String?
         public var seconds: Double
         public var kcal: Double?
         public var source: String
 
-        public init(start: Date, end: Date, name: String, seconds: Double, kcal: Double?, source: String) {
-            (self.start, self.end, self.name) = (start, end, name)
+        public init(
+            start: Date, end: Date, name: String, kind: String? = nil, seconds: Double, kcal: Double?, source: String
+        ) {
+            (self.start, self.end, self.name, self.kind) = (start, end, name, kind)
             (self.seconds, self.kcal, self.source) = (seconds, kcal, source)
         }
     }
@@ -136,14 +140,34 @@ public struct HealthReads<Health: HealthRead.Health>: Sendable {
             readings.weight = try await samples(.weight, from: start)
             readings.fat = try await samples(.fat, from: start)
             readings.lean = try await samples(.lean, from: start)
-            readings.workouts = try await health.workouts(from: start, to: nil).map(\.workout).map {
-                HealthDays.Workout(start: $0.start, name: $0.name, seconds: $0.seconds, kcal: $0.kcal, source: $0.source)
-            }
+            readings.workouts = try await done(from: start)
             return HealthDays.reply(readings, now: now, zones: zones)
         } catch {
             // Such as a phone locked in the middle of a read. The next open reads again.
             health.log("Health was not read: \(error.localizedDescription)", failed: true)
             return .failed
+        }
+    }
+
+    /// The workouts alone from the start of `since`, for the page to name those it saved before a workout had its
+    /// kind. No other reading of those days is taken, so no number of theirs changes.
+    public func kinds(since: String, in folder: URL, now: Date = .now) async -> HealthDays.Reply {
+        guard health.isAvailable, HealthDays.start(of: since, calendar: calendar) != nil else { return .failed }
+        do {
+            let zones = try BodyStore(folder: folder).zones(calendar, now: now)
+            var readings = HealthDays.Readings()
+            readings.workouts = try await done(from: zones.start(of: since))
+            return HealthDays.reply(readings, now: now, zones: zones)
+        } catch {
+            health.log("Workouts were not named: \(error.localizedDescription)", failed: true)
+            return .failed
+        }
+    }
+
+    private func done(from start: Date) async throws -> [HealthDays.Workout] {
+        try await health.workouts(from: start, to: nil).map(\.workout).map {
+            HealthDays.Workout(
+                start: $0.start, name: $0.name, kind: $0.kind, seconds: $0.seconds, kcal: $0.kcal, source: $0.source)
         }
     }
 
@@ -316,6 +340,12 @@ extension HealthReads: BodyStore.Source {
         }
     }
 
+    public func kinds(in time: Range<Date>) async throws -> [(start: Date, end: Date, kind: String)] {
+        try await health.workouts(from: time.lowerBound, to: time.upperBound).compactMap { _, workout in
+            workout.kind.map { (workout.start, workout.end, $0) }
+        }
+    }
+
     private func trained(_ days: Range<Date>) async throws -> [BodyDays.Trained] {
         var all: [BodyDays.Trained] = []
         for (session, workout) in try await health.workouts(from: days.lowerBound, to: days.upperBound) {
@@ -328,8 +358,8 @@ extension HealthReads: BodyStore.Source {
                 ? try await unlessRefused { try await health.efforts(of: session, estimated: true).last } : nil
             all.append(
                 BodyDays.Trained(
-                    start: workout.start, end: workout.end, name: workout.name, source: workout.source, rated: rated,
-                    estimated: estimated))
+                    start: workout.start, end: workout.end, name: workout.name, kind: workout.kind, source: workout.source,
+                    rated: rated, estimated: estimated))
         }
         if !all.isEmpty {
             let (rated, estimated) = (all.count { $0.rated != nil }, all.count { $0.estimated != nil })

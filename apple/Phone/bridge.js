@@ -42,6 +42,7 @@
      Sleep page to window.fuelBodySleep */
   window.fuelHealth={
     read(since){sync('health',{since})},
+    kinds(since){sync('healthKinds',{since})},
     write(what){sync('healthWrite',{write:what})},
     // {at, reached, updating, nothing}: when the body readings were last read, also in the background, the day a first read
     // has come to, and true while they are read again after an update, with nothing when Health gave none. null before the first one

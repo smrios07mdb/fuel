@@ -1,5 +1,10 @@
 import Foundation
 
+extension BodyStore.Source {
+    /// For a stand-in with no workouts to name.
+    public func kinds(in time: Range<Date>) async throws -> [(start: Date, end: Date, kind: String)] { [] }
+}
+
 /// Keeps the day records of `BodyDays` on the phone, one file a month, in a folder of their own beside `fuel.json`.
 /// They are a copy of what Apple Health holds and can be read again at any time. So they stay out of `fuel.json`,
 /// its backups and the phone's backup, and a file that cannot be opened is thrown away, not mended.
@@ -18,6 +23,8 @@ public struct BodyStore: Sendable {
         /// One day's heart rate by the minute, worked out from the readings themselves (`RawHeart`). None when there
         /// is nothing to read, or Health will not give the readings either.
         func heart(day: Range<Date>) async throws -> [BodyDays.Beat]
+        /// The kind of each workout that starts in this time and whose name says only "Workout" (`WorkoutKind`).
+        func kinds(in time: Range<Date>) async throws -> [(start: Date, end: Date, kind: String)]
     }
 
     /// Older days still to be read, the newest month of them first. `to` moves back until it meets `from`.
@@ -51,6 +58,8 @@ public struct BodyStore: Sendable {
         var zones: [DayZones.Change]?
         /// A month file did not open, so everything is read again, as after an update that changed the records.
         var lost: Bool?
+        /// The workouts of records from before a workout had its kind have been given it.
+        var named: Bool?
 
         /// Older months, or older days to try for a heart rate, are still to be read.
         var olderLeft: Bool { older != nil || heartRetry.map { $0.from < $0.to } == true }
@@ -131,8 +140,11 @@ public struct BodyStore: Sendable {
         }
         // Also what an app stopped in the middle of the swap left.
         try next.remove()
-        if state.olderLeft { await recent() }
         let zones = DayZones(calendar, kept: state.zones, until: state.until, now: now)
+        if state.named != true, state.found.contains(.workouts) {
+            try await nameWorkouts(&state, from: source, zones)
+        }
+        if state.olderLeft { await recent() }
         // Before the older months: the days to try again are mostly recent ones.
         if try await retryHeart(&state, from: source, zones), state.older != nil { await recent() }
         while let left = state.older {
@@ -199,7 +211,7 @@ public struct BodyStore: Sendable {
         var retry = done?.heartRetry
         if retry == nil { retry = try await daysToRetry(done, from: source, back: back, now: now, zones) }
         var state = Done(until: from, found: kinds, last: done?.last, older: older, heartRetry: retry, stale: done?.stale,
-            zones: zones.changes)
+            zones: zones.changes, named: done?.named)
         if kinds != done?.found || older?.from != done?.older?.from || older?.to != done?.older?.to
             || done?.heartRetry == nil || done?.zones != zones.changes
         {
@@ -219,6 +231,35 @@ public struct BodyStore: Sendable {
         // A move west can take back a day that an earlier read had begun. Its minutes are in the days up to today now.
         try removeDays(after: today)
         return state
+    }
+
+    /// Gives the workouts of records from before `kind` was kept their kind, once, by a read of the workouts alone.
+    /// Reading everything again could give other numbers than the ones shown, so only `kind` is written. Months of an
+    /// earlier version are left: they are read again anyway.
+    private func nameWorkouts(_ done: inout Done, from source: some Source, _ zones: DayZones) async throws {
+        func unnamed(_ workout: BodyDays.Workout) -> Bool { workout.name == "Workout" && workout.kind == nil }
+        for month in try months() where month >= done.stale ?? "" {
+            var days = try records(of: month)
+            let open = days.filter { $0.workouts.contains(where: unnamed) }
+            guard let first = open.first, let last = open.last else { continue }
+            let found = try await source.kinds(
+                in: zones.start(of: first.k)..<zones.start(of: zones.next(last.k)))
+            try Task.checkCancellation()
+            var changed = false
+            for i in days.indices {
+                for j in days[i].workouts.indices where unnamed(days[i].workouts[j]) {
+                    let workout = days[i].workouts[j]
+                    let same = found.first {
+                        BodyDays.ms($0.start) == workout.start && BodyDays.ms($0.end) == workout.end
+                    }
+                    guard let same else { continue }
+                    (days[i].workouts[j].kind, changed) = (same.kind, true)
+                }
+            }
+            if changed { try write(days, to: file(month)) }
+        }
+        done.named = true
+        try write(done, to: doneFile)
     }
 
     /// Puts the months read again in place of the old ones. Older months stay until they are read again too, if the

@@ -379,7 +379,7 @@ function workoutList(){
   if(!all.length)return '';
   const more=moreRows('health-workouts',all.length,'workouts');
   return `<div style="margin-top:12px">${sech('Workouts','from Apple Health')}<div class="stack"><p class="note">Their energy is already in the day’s burn. It is never added again.</p>
-  <div class="card list">${all.slice(0,more?LIFT_ROWS:all.length).map(w=>`<div class="row"><span class="nm">${esc(w.name)}<small>${shortDate(w.k)} · ${fmt(w.min)} min</small></span>${w.kcal!=null?`<span class="k">${fmt(w.kcal)}<small>kcal</small></span>`:''}</div>`).join('')}${more}</div></div></div>`;
+  <div class="card list">${all.slice(0,more?LIFT_ROWS:all.length).map(w=>`<div class="row"><span class="nm">${esc(kindOf(w))}<small>${shortDate(w.k)} · ${fmt(w.min)} min</small></span>${w.kcal!=null?`<span class="k">${fmt(w.kcal)}<small>kcal</small></span>`:''}</div>`).join('')}${more}</div></div></div>`;
 }
 
 /* ---------- training progress ---------- */
