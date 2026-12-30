@@ -43,12 +43,14 @@ How A behaves:
 | --- | --- |
 | End workout? | As now. "Save workout" saves the workout first, also to Apple Health, as now |
 | How hard? | Shows once, right after the save worked, also after "Save without". The workout is safe already, so nothing here can lose it |
-| Done | Says the answer back: "Effort 7, hard. Caffeine: yes." |
+| Done | Says the answer back: "Effort 7. Caffeine: yes." |
 | Skip, a lowered wrist, the app closed | Nothing is stored. The question does not come back by itself: no buzz, no notification, no count on Settings |
 | Later that day | Today's list ends with one row for the workout saved today. A tap opens the same screen, with his answers filled in and "Back" in place of "Skip" |
 | The next day | The row is gone from the watch. The iPhone can still add or change it |
 
 **Done, with and without the chip.** Right after Save the iPhone does not have the workout yet, so Done usually shows the "Not synced" chip. Then the answer takes the place of "Saved on the watch" under the chip: the chip already says where the workout is. Once the iPhone has it, the answer is a second line under "Saved to Apple Health". After Skip, Done is as now.
+
+**The answer on Done has no effort word.** It is one line, about 177 points wide. With the word, "moderate" takes about 210 and is cut off. There is no room for a second line under the chip. The longest answer without it, "Effort 10. Caffeine: yes.", takes about 145. The word is on the question, in the box the crown turns.
 
 **The row on Today.** It is the last row of the list the crown scrolls, under the exercises. So the name, the "Not synced yet" chip with its count, the buttons and the page dots keep their place, and nothing gives way. It is one line, the day's name and "Effort 7" or "Add effort", in a tap 44 high. With a short list it shows at once. With the chip and a name on two lines, the list has room for one row, as now, and the row is a turn of the crown away. A day name too long for the row takes a second line.
 
@@ -60,21 +62,25 @@ A workout with no set done is not saved, so it is not asked about.
 
 ![The iPhone](03-iphone.png)
 
-The card is on Train, on the day of the workout. Where it sits depends on how the workout ended:
+**Which card a Train day shows** depends on two things: whether the workout is answered, and whether it was today. Answered means effort, caffeine or both. A workout is today's when a set of it was ticked today. A workout is over when every set is done or skipped, or the watch saved it.
 
-| The workout | Train | Focus mode |
+| The workout on that day | Today | An earlier day |
 | --- | --- | --- |
-| Every set done or skipped | The card, at the top of the day | The card, under "Workout done" |
-| Saved on the watch with sets left | The card, at the top of the day, under "Saved on your watch." | No card: focus mode shows the next set to do. "Close" leads to Train |
-| On the iPhone with sets left, one set or more ticked that day | One row under the open exercise: "How hard was it?" It opens the card in a sheet | No row. "Close" leads to Train |
-| No set ticked that day | Nothing | Nothing |
+| Over, not answered | The card "After lifting", at the top of the day | No card |
+| Over, answered | The same card "After lifting", with the answers filled in | "How it felt" (section 5), at the top of the day |
+| Sets left on the iPhone, not answered | One row under the open exercise: "How hard was it?" It opens the card in a sheet | No card and no row |
+| Sets left on the iPhone, answered | The same row, saying the answer | "How it felt", at the top of the day |
 
-- **The row is there from the first tick**, so a workout stopped early on the iPhone can be answered. This matters for the test: the days he stops early are the ones most worth having. Once answered, the row says the answer.
+- **A day shows one of these at most.** A day with no set ticked shows none.
+- **An earlier day with no answer never asks** on Train. On the iPhone, with Apple Health connected, the workout's page still offers "Add" (section 5). The website cannot add an answer after the day.
+- **Saved on the watch with sets left**, the card sits under "Saved on your watch."
+- **Focus mode** has the card "After lifting" under "Workout done", today only. With sets left it has no card and no row: it shows the next set to do. "Close" leads to Train.
+- **The row is there from the first tick**, so a workout stopped early on the iPhone can be answered that day. This matters for the test: the days he stops early are the ones most worth having.
 - **Effort:** ten buttons in two rows, 48 high. One tap answers. The card's title then says it: "7 of 10, hard."
 - **Caffeine:** a choice of No and Yes with its label above. The half he answered last time is dashed, and the line under it says "Last time: yes. A tap answers."
 - **Each tap is saved at once**, with a message and Undo. A tap on the chosen number or half takes the answer back.
 - **Nothing to skip.** The card and the row block nothing. Left alone, they store nothing. There is no reminder and nothing under "Things to check".
-- **A workout done on the watch** shows the watch's answers in the card on Train once they arrive, also with sets left, with "Answered on your watch."
+- **A workout done on the watch** shows the watch's answers on its Train day once they arrive, also with sets left. The card "After lifting" says "Answered on your watch."
 
 ## 4. The time
 
@@ -90,7 +96,7 @@ There is nothing to do for the time.
 
 ![Where it shows afterwards](04-afterwards.png)
 
-- **The day on Train**, on every device. A day that has an answer shows a card "How it felt" at its top: the effort in its title, then "Caffeine before" and "Started". "Change" opens the card of section 3 in a sheet. This is the place that works for any past day: Train's day list opens it.
+- **The day on Train**, on every device. From the day after the workout, a day that has an answer shows a card "How it felt" at its top: the effort in its title, then "Caffeine before" and "Started". "Change" opens the card of section 3 in a sheet. This is the place that works for any past day: Train's day list opens it.
 - **The workout's page, on the iPhone only.** The page opened from My day on Today has the same card under the Load. A workout with no answer says "Not answered yet." and offers "Add".
 
 | Device | What it shows |
@@ -169,4 +175,4 @@ In this order. Tasks 2 and 3 can run side by side.
 
 ## How the pictures are made
 
-`source/draw.cjs` draws all four. The watch screens are drawings in points, with the colours and sizes of `docs/watch-look.md`. "End workout?" is the picture drawn from the watch's own views. The iPhone pictures are the app itself on made-up data, with the new card added to the open page. The iPad and computer pictures are the website, opened without the iPhone app's link, so they show what a browser there really has.
+`source/draw.cjs` draws all four. The watch screens are drawings in points, with the colours and sizes of `docs/watch-look.md`. "End workout?" is the picture drawn from the watch's own views. The iPhone pictures are the app itself on made-up data, with the new card added to the open page. The iPad and computer pictures are the website, opened without the iPhone app's link, so they show what a browser there really has. The script stops when words are too wide for their one line on the watch.
