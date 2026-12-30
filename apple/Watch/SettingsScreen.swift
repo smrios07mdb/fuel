@@ -135,9 +135,3 @@ private struct PatternMarks: View {
         .accessibilityLabel(vibration.name)
     }
 }
-
-extension Look {
-    /// The chosen part of a switch.
-    fileprivate var chosen: Color { self == .black ? .white : .ink }
-    fileprivate var chosenText: Color { self == .black ? .ink : .white }
-}

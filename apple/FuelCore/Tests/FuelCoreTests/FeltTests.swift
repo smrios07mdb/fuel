@@ -230,3 +230,85 @@ func startNotesHowFarTheClockIsFromUTC(zone: String, minutes: Int) async throws 
         #expect(watch.felt(dayOne).effort == 5)
     }
 }
+
+// MARK: What the screens say
+
+@Test func theFirstClickShowsFiveAndEachClickAfterIsOneStepFromOneToTen() {
+    // Empty until the crown turns, whichever way.
+    #expect(Pack.Felt.turned(nil, by: 0) == nil)
+    #expect(Pack.Felt.turned(nil, by: 1) == 5)
+    #expect(Pack.Felt.turned(nil, by: -1) == 5)
+    // A fast turn brings several clicks at once: the first shows 5, the rest step on.
+    #expect(Pack.Felt.turned(nil, by: 3) == 7)
+    #expect(Pack.Felt.turned(nil, by: -3) == 3)
+    #expect(Pack.Felt.turned(nil, by: 40) == 10)
+    #expect(Pack.Felt.turned(nil, by: -40) == 1)
+
+    #expect(Pack.Felt.turned(5, by: 1) == 6)
+    #expect(Pack.Felt.turned(5, by: -1) == 4)
+    #expect(Pack.Felt.turned(10, by: 1) == 10)
+    #expect(Pack.Felt.turned(1, by: -1) == 1)
+    // From an end, the first click back counts.
+    #expect(Pack.Felt.turned(Pack.Felt.turned(9, by: 5), by: -1) == 9)
+}
+
+@Test func eachNumberHasItsWord() {
+    #expect(
+        (1...10).map(Pack.Felt.word) == [
+            "Easy", "Easy", "Easy", "Moderate", "Moderate", "Moderate", "Hard", "Hard", "All out", "All out",
+        ])
+}
+
+@Test func doneSaysBackWhatWasAnswered() {
+    #expect(Pack.Felt(effort: 7, caffeine: true).line == "Effort 7. Caffeine: yes.")
+    #expect(Pack.Felt(effort: 10, caffeine: false).line == "Effort 10. Caffeine: no.")
+    #expect(Pack.Felt(effort: 1).line == "Effort 1.")
+    #expect(Pack.Felt(caffeine: false).line == "Caffeine: no.")
+    #expect(Pack.Felt().line == nil)
+}
+
+/// A workout saved on the watch, as `WorkoutStore` logs it.
+private func saved(_ key: Entry.Key, at date: Date, timeZone: TimeZone = utc) -> Entry {
+    var entry = Entry(.workout, at: date, timeZone: timeZone)
+    entry.key = key
+    return entry
+}
+
+@MainActor
+@Test func todaysRowIsTheNewestWorkoutSavedThatDay() async throws {
+    try await withFolder { _, start in
+        let watch = try start().watch
+        try give(watch, madePack())
+        let today = Day.name(first, timeZone: utc)
+        let days = try #require(watch.pack?.program?.days)
+        let dayTwo = Entry.Key(block: "made-up-a", cycle: 0, day: 1)
+        #expect(watch.savedWorkout(on: today) == nil)
+
+        try watch.log(saved(dayOne, at: first))
+        #expect(watch.savedWorkout(on: today)?.key == dayOne)
+        #expect(watch.savedWorkout(on: today)?.name == days[0].name)
+        try watch.log(saved(dayTwo, at: first + 3600))
+        #expect(watch.savedWorkout(on: today)?.key == dayTwo)
+        #expect(watch.savedWorkout(on: today)?.name == days[1].name)
+
+        // Gone the next day.
+        #expect(watch.savedWorkout(on: Day.name(first + 86_400, timeZone: utc)) == nil)
+
+        // The row stays once the phone has the workout.
+        try give(watch, madePack(added: watch.waiting.map(\.id)))
+        #expect(watch.savedWorkout(on: today)?.key == dayTwo)
+    }
+}
+
+@MainActor
+@Test func aWorkoutThePackDoesNotNameGetsNoRow() async throws {
+    try await withFolder { _, start in
+        let watch = try start().watch
+        let today = Day.name(first, timeZone: utc)
+        try watch.log(saved(Entry.Key(block: "made-up-other", cycle: 0, day: 0), at: first))
+        // Before any pack, and with another program's.
+        #expect(watch.savedWorkout(on: today) == nil)
+        try give(watch, madePack())
+        #expect(watch.savedWorkout(on: today) == nil)
+    }
+}

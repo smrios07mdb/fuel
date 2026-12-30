@@ -39,6 +39,8 @@ struct HomeView: View {
     @State private var logged: Logged?
     /// True while the screen for Apple's score is open.
     @State private var asking = false
+    /// The workout saved today whose answers are open, from Today's last row.
+    @State private var fixing: Entry.Key?
     /// True while the workout is on screen.
     @State private var inWorkout = false
     /// True while the full lime "Go" screen shows: the time is ink there, in both looks.
@@ -47,9 +49,9 @@ struct HomeView: View {
     /// A workout is always black with the wrist down.
     private var look: Look { inWorkout && wristDown ? .black : picked }
 
-    /// True while Meal logged or the screen for Apple's score lies over the pages. VoiceOver must not reach them then:
-    /// a double tap on a meal underneath would log it.
-    private var covered: Bool { logged != nil || asking }
+    /// True while Meal logged, the screen for Apple's score or a workout's answers lie over the pages. VoiceOver must
+    /// not reach them then: a double tap on a meal underneath would log it.
+    private var covered: Bool { logged != nil || asking || fixing != nil }
 
     var body: some View {
         ZStack {
@@ -57,7 +59,10 @@ struct HomeView: View {
                 full { BodyPage(model: model, shown: page == .body && logged == nil && !inWorkout) { asking = true } }
                     .tag(WatchPage.body)
                 full {
-                    TrainScreen(model: model, shown: page == .train && !inWorkout, covered: inWorkout) {
+                    TrainScreen(
+                        model: model, shown: page == .train && !inWorkout && fixing == nil, covered: inWorkout,
+                        fix: { fixing = $0 }
+                    ) {
                         inWorkout = true
                     }
                 }
@@ -80,6 +85,10 @@ struct HomeView: View {
                 AppleScreen(model: model) { asking = false }
                     .ignoresSafeArea()
             }
+            if let fixing {
+                FeltScreen(model: model, workout: fixing, again: true) { _ in self.fixing = nil }
+                    .ignoresSafeArea()
+            }
             if inWorkout {
                 WorkoutScreen(model: model, lime: $lime) { inWorkout = false }
                     .ignoresSafeArea()
@@ -94,7 +103,7 @@ struct HomeView: View {
         // A tap on a watch face part opens Food or Body. A workout goes on meanwhile, and Train leads back to it.
         .onOpenURL { url in
             guard let linked = WatchPage(link: url) else { return }
-            (page, logged, asking) = (linked, nil, false)
+            (page, logged, asking, fixing) = (linked, nil, false, nil)
             guard inWorkout, model.training?.session?.saving == nil else { return }
             // With no workout left this is the Done screen: clean up as its Close button does, or the next
             // workout starts with this one's heart rate and kcal.

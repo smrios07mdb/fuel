@@ -81,6 +81,15 @@ final class WatchModel: NSObject {
         return true
     }
 
+    /// Save on the question after a workout: `mine` is what he changed there. Gives the answers as they stand then,
+    /// or nil when it could not be saved.
+    func answer(_ workout: Entry.Key, _ mine: Pack.Felt) -> Pack.Felt? {
+        guard let store, (try? store.answer(workout, effort: mine.effort, caffeine: mine.caffeine)) != nil
+        else { return nil }
+        refresh()
+        return store.felt(workout)
+    }
+
     /// Apple's Readiness as he read it, with what mTOR's own number is at this moment. Nil when it could not be saved.
     /// `shown` is the live number as the watch shows it now, for the line after Save. The entry keeps the whole score.
     func saveApple(_ score: Int, answers: AppleAnswers, sleepScore: Int?) -> (entry: Entry, shown: Double?)? {
