@@ -1,22 +1,24 @@
 # Three cells for Sleep, ATP and Load
 
-Sergio picked on Dec 29 and 30, 2026. The shapes, the fixed lines, Sleep's steps, the Candy finish, the colours, Today's card and Tor's arms are settled. Nothing here is built yet: until the build tasks at the end are done, the app draws Sleep as a mitochondrion and Load as a heart (`docs/today-health.md`).
+Sergio picked on Dec 29 and 30, 2026. The shapes, the fixed lines, Sleep's steps, Tor's arms, the plain finish and the colours are settled. Load's colour and the card are two choices he makes in Settings. Nothing here is built yet: until the build tasks at the end are done, the app draws Sleep as a mitochondrion and Load as a heart (`docs/today-health.md`).
 
 Every number in the pictures is made up.
 
 ## What he picked
 
-![The three cells, as picked](three-cells/settled/0-the-three.png)
+![The three cells, as settled](three-cells/settled/0-the-three.png)
 
 | | Drawing | Colour |
 | --- | --- | --- |
-| Sleep | a bean asleep, in its nightcap | royal purple to electric blue on a good night, orange on a medium one, red on a bad one |
+| Sleep | a bean asleep, in its nightcap | blue on a good night, orange on a medium one, red on a bad one |
 | ATP | Tor, with his arms | lime on Go, orange on Ease off, red on Rest |
-| Load | a cell like Tor, with barbell C across its chest | orchid pink inside its aim, red over it. Under it, pale pink that fills with pink from the foot. Lilac with no aim |
+| Load | a cell like Tor, with barbell C across its chest | its chosen colour inside its aim, red over it. Under it, a pale tint that fills with the colour from the foot. Lilac with no aim |
 
-All three have the same height, line, eyes and number size, but for Load's longer number (below), and the same finish, Candy. The colours are in one table, in "The finish and the colours". Colour follows the number, and the face says it too, so nothing is said by colour alone.
+All three have the same height, line, eyes and number size, but for Load's longer number (below). The finish is plain: one flat colour inside the line. Every value is in "The finish and the colours". Colour follows the number, and the face says it too, so nothing is said by colour alone.
 
-**Medium is orange and bad is red, on every cell.** So Tor on Ease off is orange and Tor on Rest is red, where he had sun and coral. Today's card is soft light, with ink text ("Today's card" below).
+**Medium is orange and bad is red, on every cell.** So Tor on Ease off is orange and Tor on Rest is red, where he has sun and coral in the app today.
+
+**Two choices in Settings.** Load's colour is one of five, and a new install has Grape. The card is one of three, and a new install has Night blue. Settings offers all 15 pairs. A task of its own builds that.
 
 ## Sleep
 
@@ -33,31 +35,31 @@ All three have the same height, line, eyes and number size, but for Load's longe
 - This sets the colours only. How the Sleep score is worked out does not change here. Sergio finds it runs high, and a task of its own looks at that.
 - **The sleeper is never Tor Empty, old or dim.** The cap and the bean say Sleep at every score. A sleeper with shut eyes is never red: a red sleeper is wide awake, where Tor on Rest has his eyes shut. Only Tor has the z.
 - An old score: Tor's dim body, and the number stays. No score: a dashed line and two dashes. The cap stays in both.
-- **The number, the eyes and the sparks are white on a good night**, where they read better than ink (5.4 to 1). On orange and red they are ink. The nightcap is white with its ink line on every colour.
-- **The bar under Sleep takes the cell's colour**: blue, orange or red, in place of pink. On the violet widgets a good night's bar is light blue `#9ABEF6`, so that it stands out. It is on Today and on the large and medium widgets. The small widget has no Sleep.
+- **The number, the eyes and the sparks are ink on every colour.** The nightcap is white with an ink line. On Night blue the bean's line is light and the cap keeps its ink line.
+- **The bar under Sleep takes the cell's colour**: blue, orange or red, in place of pink. It is on Today and on the large and medium widgets. The small widget has no Sleep.
 - The cap's ink line stays inside the box of 56 at every size, by 0.4 at 57 wide. The drawing script stops under 0.1.
 
 ## Load
 
-[Every state, at every aim](three-cells/settled/1-load.png).
+[Every state, at every aim, and each of the five colours](three-cells/settled/1-load.png).
 
 Load is a cell like Tor: his height, his width, his line, his eyes, his number, and one colour. Its outline is Tor's with another start, so it is his sibling and not his copy. The bar rests across the chest, between the eyes and the number, with the plates on the body at its widest part. So it fits the round watch part whole.
 
 | Load | Colour | Eyes | Barbell |
 | --- | --- | --- | --- |
-| Under the aim | pale pink, filled with pink from the foot | open | small plates |
-| Inside | orchid pink | happy | large plates |
+| Under the aim | a pale tint of its colour, filled with the colour from the foot | open | small plates |
+| Inside | its colour: Grape, Jade, Spring green, Sunny or Turquoise | happy | large plates |
 | Over | red | shut tight, with a sweat drop | one more plate a side, and the bar bends |
 | No aim, as with under 7 days of Load | lilac | open | collars only |
 
-- **The fill.** Under the aim the cell is pale pink, and pink from the foot up to the Load so far. It reaches the lower lines as Load reaches the aim's low end. From there the whole cell is pink.
-- **Pink inside and red over are near in colour, so the face and the bar say it too.** Over the aim the eyes shut tight, a sweat drop falls, a plate is added a side and the bar bends. Looked at in real size on Today, on the large widget and on the watch in Light and Black: over reads at once, by the red and by the bent bar with its four plates. Sheet 0 has the two side by side.
+- **The fill.** Under the aim the cell is a pale tint, and has its colour from the foot up to the Load so far. It reaches the lower lines as Load reaches the aim's low end. From there the whole cell has its colour.
+- **Red is over the aim, whatever the choice.** The face and the bar say it too: the eyes shut tight, a sweat drop falls, a plate is added a side and the bar bends. Lilac is no aim, whatever the choice.
 - **Two ink lines on each side** of the cell, across its wall. They are fixed marks, in the same place at every aim: the fill runs up to the lower pair, and the upper pair stands for no value. They do not show where today's aim is. The bar under Load does. With no aim there are no lines and no fill. An old score and no score have neither.
 - **Load's number is 19, where Sleep and ATP have 22.** It has four characters, with the point.
-- The bar is ink on Light and on the iPhone's violet. On Black and in one colour it is white, with a dark line where it crosses the body.
+- The bar is ink on Light and on the cards. On Black and in one colour it is white, with a dark line where it crosses the body.
 - In one colour the lines are white, and the fill is the brighter part. Inside and over are one tone there: the plates, the bar and the eyes tell them apart.
 - Under 44 wide the sweat drop is left out.
-- **Load's aim on its bar is pink** `#F87FE4`, in place of lime, so that the bar matches the cell: on Today and on the large, medium and small widgets.
+- **Load's aim on its bar has Load's colour**, in place of lime, so that the bar matches the cell: on Today and on the large, medium and small widgets.
 
 ### What changed from the drawing Sergio picked from
 
@@ -78,16 +80,17 @@ What the lines no longer say: whether today's aim is high or low. A day with an 
 
 **Sergio said yes to the fixed lines on Dec 29, 2026, at 8:38 PM Eastern.** Asked in the project chat "should the two aim lines stay in one place every day?", he wrote "Yes to all". His coordinator had picked them first, and the question tool was answered "Yes, fixed lines", over lines that move with the aim and over one pair only. His words on the lines before that: "Remember that we need to show lines for the load aim as well".
 
-An aim that starts at 0, as on a Rest day, has no under: the cell is pink from the first minute. Both pairs of lines still show.
+An aim that starts at 0, as on a Rest day, has no under: the cell has its colour from the first minute. Both pairs of lines still show.
 
 The drawing script stops if a line comes within 1 of a plate or of the widest number (20.0), if the two lines are under 3 apart, or if a line leaves the box or the circle of the round watch part. 1 in the box of 56 is about a point on the watch.
 
 ## Every place
 
-- [The watch](three-cells/settled/3-on-the-watch.png): the Body screen in Light and Black, at real size and enlarged, under and over the aim, at a low and a high aim, an old score and none. Then the watch face, and the round part in Black, Light and one colour.
-- [The iPhone](three-cells/settled/4-on-the-iphone.png): Today on its soft light card and in the dark look, with no aim, the large, medium and small widgets, and the Lock Screen in one colour.
+- [The watch](three-cells/settled/3-on-the-watch.png): the Body screen in Light and Black, at real size and enlarged, under and over the aim, at a low and a high aim, an old score and none. Load's five colours. Then the watch face, and the round part in Black, Light and one colour.
+- [The iPhone](three-cells/settled/4-on-the-iphone.png): Today on the three cards, with no aim, the large, medium and small widgets on the three cards, and the Lock Screen in one colour.
+- [All 15 pairs](three-cells/settled/6-all-15-pairs.png) of Load's colour and the card, on Today, on a good day and a hard day.
 
-The widgets are drawn as they are built: the large one has the names on top and a bar under Sleep and under Load. The medium and small widgets draw no Sleep or Load cell, only their numbers and bars. The medium widget gets all three cells in a drawing task of its own, so its layout is left alone here.
+The widgets are drawn as they are built: the large one has the names on top and a bar under Sleep and under Load. The small widget draws no Sleep or Load cell. The medium Body widget gets all three cells: `docs/widget-cells.md` has that layout. Here it is drawn as built today, with a name, a number and a bar for Sleep and Load.
 
 ## Tor's arms
 
@@ -97,7 +100,7 @@ Tor has arms wherever there is room, and their pose follows his colour:
 
 | Tor | Pose |
 | --- | --- |
-| Good: Go, lime | both arms up, flexing, a fist beside each shoulder. As drawn in set 3 |
+| Good: Go, lime | both arms up, flexing, a fist beside each shoulder |
 | Medium: Ease off, orange | hands on his hips, elbows out |
 | Bad: Rest, red | both arms hanging down, limp |
 
@@ -112,7 +115,7 @@ Where they are drawn, and where not:
 | --- | --- | --- |
 | Today | yes | 23 free between Tor and Sleep or Load at 96 wide, and the arms need up to 13 a side |
 | Large widget | yes | 32 free at 76 wide, and the arms need up to 10 |
-| Medium widget | yes | Tor stands alone in the middle, 124 wide. The arms need up to 16, and stay clear of the Sleep and Load readings beside him |
+| Medium widget | yes | Tor stands alone in the middle, 124 wide. The arms need up to 16, and stay clear of the Sleep and Load readings beside him. `docs/widget-cells.md` has the layout with three cells that replaces it |
 | Small widget | yes | Tor is 100 wide in a widget of 170, with nothing beside him. The arms need up to 13. Until now it had no arms |
 | Watch, Body screen | **no** | the three stand 6 apart at 57 wide, and the arms need 4 to 8 a side: they touch Sleep and Load. Sheet 3 shows it |
 | Watch face, round part and rectangle | **no** | the circle cuts the arms off, and Tor cannot be made smaller beside the clock |
@@ -120,92 +123,124 @@ Where they are drawn, and where not:
 
 So the arms never touch Sleep, Load or the clock.
 
-## Today's card
+## The two choices
 
-The scores card of Today is soft light, `#F3EEFF`, with ink text and its ink edge, in place of violet. The widgets keep their violet, on which the cells have their ink line.
+Settings has two choices for the scores. A task of its own builds them. **The builds read each choice from one place and take its values from the tables below. No build fixes one colour in its code.**
 
-In the dark look the card is the ink of the dark widgets, `#14102B`, with white text and the edge `#4B4180` (`docs/widgets.md`). The cells keep their colours there. Their outline, the nightcap's line and Tor's arms are drawn in `#F1ECFF`, since an ink line would be lost. The page has no dark look today (`docs/look.md`): this is for the day it gets one.
+- **Load's colour**: Grape, Jade, Spring green, Sunny or Turquoise. A new install has Grape.
+- **The card**: Night blue, Soft light or Sunshine. A new install has Night blue.
+
+The rules:
+
+- **Settings offers all 15 pairs.** No pair is hidden or greyed out.
+- **Every pair stays readable.** A cell always has its line: ink on Soft light and Sunshine, light `#F1ECFF` on Night blue. Sunny on Sunshine is the one pair where Load's colour is near its card (24 apart in CIE Lab, where 30 is the floor for two colours with two meanings). There the ink line alone holds Load apart from the card, so it is never left off. The same holds for the pale part of Load under its aim, on every light card.
+- **Red still reads as over the aim.** Red is at least 30 from each of Load's five colours and from each card, and so are the blue, the lime and the orange. Over the aim the bent bar, the added plate and the shut eyes say it too.
+- **Load's choice changes** the Load cell inside and under its aim, and the aim on Load's bar. It changes nothing else: not red, not lilac, not Sleep, not Tor.
+- **The card's choice changes** the ground of Today's scores card and of the large, medium, small and wide iPhone widgets, with their text, their lines and their bars. Sergio, Dec 30, 2026, asked "Should the iPhone widgets take the chosen card background too?": "Follow the card". So the widgets are no longer violet. The four health cells in the lower half of the large widget keep their look.
+- **The watch draws the chosen Load colour** and has no card: it keeps Light and Black. The iPhone sends the choice in the pack (`docs/watch-sync.md` gets the field with the build).
+- **One colour.** The Lock Screen, a tinted or clear Home Screen and a tinted watch face show neither choice.
+- A new choice later is one more row in a table here, and nothing else.
+
+The drawing script stops when a colour, a card or a pair breaks one of these.
+
+How he chose. On Dec 30, 2026, on [eight colours for Load](three-cells/original/0-eight-for-load.png): "I like 2 and 4 best, but don't love how they look on violet ... I want something fun and pretty". Then, on [eight bright ones on four cards](three-cells/original/1-eight-bright.png), he kept five colours and three cards as choices, over picking one: "Load's choices: 2 Jade, 3 Spring green, 5 Grape, 7 Sunny, 8 Turquoise. Start on 5 Grape" and "Card choices: Night blue, Soft light, Sunshine. Start on Night blue". Mint, Lavender, Violet blue and the Pale mint card were dropped.
 
 ## The finish and the colours
 
-**Candy, in set 3, is settled for all three cells.** Sergio, Dec 29, 2026, 9:15 PM Eastern, on the colour sheets of pull request 290: "I like candy." Then, on Dec 30, on its ten trios: "I like #3 and the arms on tor". Set 3 is royal purple to electric blue for Sleep, orchid pink for Load, lime for Tor, and the soft light card. [The ten trios he chose from](https://github.com/smrios07mdb/fuel/pull/290).
+**The finish is plain.** One flat colour inside the line: no gradient, no gloss, no shade and no rim. Sergio, Dec 30, 2026, 14:09 UTC, a minute after pull request 286 had settled the Candy finish and its colours: "I don't know that i love the candy finish and the colors for the cells. I liked the original lime green for tor atp and color for blue sleep cell. Original orange and red for medium and bad I liked. I don't love the pink load". So Candy and set 3's colours are out, everywhere.
 
-Settled with it:
+### Every colour, in one place
 
-- A medium night is always orange. A bad night and Load over its aim are always red. Tor is lime on Go, orange on Ease off and red on Rest.
-- Load under its aim is a pale tint of its good-day colour, and fills with that colour from the foot.
+The build takes every colour of the cells and the cards from these three tables and from nowhere else. `docs/three-cells/source/barbell.py` holds them as named values and prints the tables when it draws.
 
-### What Candy is
+**The cells.** These do not change with a choice.
 
-Each body is lit from the top and shaded at the foot, with a gloss, so that the cell looks round. It is the same on the soft light card, on violet, on Light and on Black. In the box of 56, cut to the body's outline:
+| Name | Colour | Number on it | Used for | From |
+| --- | --- | --- | --- | --- |
+| Sleep blue | `#8FB1FF` | ink, 8.7 to 1 | Sleep from 67 | commit edf6d55, on main in 1d1b707 |
+| Lime | `#C6F432` | ink, 14.4 to 1 | Tor on Go | the app's lime, commit 50bf050 |
+| Orange | `#FF8A1F` | ink, 7.8 to 1 | medium: Sleep from 34 to 66, Tor on Ease off | commit bf52521, flat here |
+| Red | `#FF3B52` | ink, 5.3 to 1 | bad: Sleep at 33 and under, Tor on Rest, Load over its aim | commit bf52521, flat here |
+| Lilac | `#B5A1FF` | ink, 8.3 to 1 | Load with no aim | commit edf6d55 |
 
-1. **The body** is a gradient that runs from (20, 0) to (36, 56): the light top at 0, the first colour at 0.3, the second colour at 1.
-2. **A shade at the foot**: an ellipse at (31, 60), 32 wide each way and 12 high each way, in the shade colour at 45%.
-3. **A gloss at the top left**: a white ellipse at (21, 8.6), 13.5 by 5.2 each way, turned 17 degrees to the left, at 60%.
-4. **A light rim**: the body's outline in white, 2.4 thick, at 30%, inside the ink line.
+**Load's colour**, by its choice.
 
-These are set 3's values, as `candy` in `three-cells/source/barbell.py` has them. The ink line, the eyes, the number, the nightcap, the barbell and the four lines are drawn over it, as before.
+| Choice | Name | Colour: inside the aim, the fill, and the aim on its bar | Pale: not filled yet, under the aim | Number on it | Cards where only the line holds it apart |
+| --- | --- | --- | --- | --- | --- |
+| `grape` | Grape | `#BC5CFF` | `#E8C8FF` | ink, 5.4 to 1 | none |
+| `jade` | Jade | `#00B894` | `#A8E7DB` | ink, 7.3 to 1 | none |
+| `spring` | Spring green | `#3EE06A` | `#BDF4CC` | ink, 10.6 to 1 | none |
+| `sunny` | Sunny | `#FFD93D` | `#FFF2BD` | ink, 13.4 to 1 | Sunshine |
+| `turquoise` | Turquoise | `#22D3EE` | `#B4F0F9` | ink, 10.2 to 1 | none |
 
-Under the aim, Load's pale part is flat, with no gradient. The fill has the gradient. The shade, the gloss and the rim lie over both.
+**The card**, by its choice.
 
-### Every cell colour, in one place
+| Choice | Name | Ground | Text | Card's edge | Line of a cell, of Tor's arms and of a bar | Empty part of a bar |
+| --- | --- | --- | --- | --- | --- | --- |
+| `night` | Night blue | `#141B4D` | `#FFFFFF` | `#4B4180` | `#F1ECFF` | none |
+| `soft` | Soft light | `#F3EEFF` | `#14102B` | `#14102B` | `#14102B` | `#FFFFFF` |
+| `sunshine` | Sunshine | `#FFE680` | `#14102B` | `#14102B` | `#14102B` | `#FFFFFF` |
 
-The build takes every colour and gradient stop of the cells from this table and from nowhere else. `PAIRS` in `barbell.py` holds the first and second colour of each row, and `row` there works out the rest. The script prints this table when it draws.
+- **Ink** is the look's ink, `#14102B`. The eyes, the number, the barbell and the four lines are ink on every cell colour, on every card.
+- **Outline.** The line of a cell and of Tor's arms is the card's line: ink on Soft light and Sunshine, `#F1ECFF` on Night blue. The nightcap is white, so its own line stays ink on Night blue too. On the watch the line is ink on Light, and on Black there is none.
+- **Aim.** The aim on Load's bar is Load's colour, flat. The mark at the Load so far has a white middle and an ink line.
+- **Pale** is 34 parts of the colour and 66 parts of white.
+- **Number:** ink on every colour of these tables. The script stops under 4.5 to 1.
+- **An old score** is the same on every card and for every choice: Tor's dim body `#1B1638` with the line and the number in `#8C84B8`. It has no fill, no lines and no arms.
+- **No score** on Soft light and Sunshine: a white body with a dashed ink line and two dashes. On Night blue: the dim body `#1B1638` with a dashed line in `#8C84B8` and two dashes in `#C3BCE0`, as on Black.
+- **On a widget** the dotted line and the faint cell insides are drawn in the card's faint colour: light on Night blue, violet on Soft light, ink on Sunshine, each see-through. `CARDS` in `barbell.py` has the values.
 
-| Row | Light top | First | Second | Shade | Bar | Bar on violet | Pale | Number | Used for |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Sleep, good | `#7660F1` | `#4A2FE0` | `#1F6FEC` | `#0638C8` | `#374CE5` | `#9ABEF6` |  | white, 5.4 to 1 | Sleep from 67 |
-| Load, good | `#FFB6EA` | `#FF74D6` | `#F08CF5` | `#F94AEA` | `#F87FE4` |  | `#FFD0F1` | ink, 7.8 to 1 | Load inside its aim, and its fill under it |
-| Lime | `#E3FF79` | `#D2FA3C` | `#B2EC1C` | `#76C506` | `#C4F42E` |  |  | ink, 13.7 to 1 | Tor on Go |
-| Orange | `#FFAD61` | `#FF8A1F` | `#E6A300` | `#A98E00` | `#F49511` |  |  | ink, 7.9 to 1 | medium: Sleep from 34 to 66, Tor on Ease off |
-| Red | `#FF7D8D` | `#FF3B52` | `#FF2003` | `#C53100` | `#FF2F2E` |  |  | ink, 4.9 to 1 | bad: Sleep at 33 and under, Tor on Rest, Load over its aim |
-| Lilac | `#E9E3FF` | `#B5A1FF` | `#AC69FF` | `#A62CFF` | `#B188FF` |  |  | ink, 6.0 to 1 | Load with no aim |
+### Where each colour comes from
 
-- **Light top:** the first colour with its lightness up 0.13 and its saturation up 0.1, on hue, lightness and saturation (HLS), each from 0 to 1.
-- **Shade:** the second colour with its hue turned on 8 degrees, its lightness down 0.12 and its saturation up 0.1.
-- **Bar:** 45 parts of the way from the first colour to the second. The bars under Sleep and Load are flat, in this colour. Candy is for the cells only.
-- **Bar on violet:** the bar under Sleep on the violet widgets, on a good night. The bar colour `#374CE5` is lost on the widgets' violet `#5B2EFF` (1.0 to 1) and looked empty. There it is 45 parts of Sleep's second colour and 55 parts of white, which stands out at 3.4 to 1. Orange and red are far from violet in hue and keep their bar colour. On Today's soft light card the bar keeps `#374CE5`.
-- **Pale:** 34 parts of the first colour and 66 parts of white. Only Load under its aim has one.
-- **Number:** it stands between a fifth and three quarters of the way from the first colour to the second. It is white where white reads better there than ink, and the eyes and the sparks go with it. The script stops under 4.5 to 1.
+Sergio asked for the originals. Each was taken from the code and the docs as they were before pull request 286.
 
-Sleep, Load and lime are set 3's own values. Orange, red and lilac keep the first and second colour they had here before, and now follow the same rule for the top and the shade.
+| Colour | Where it was first | Notes |
+| --- | --- | --- |
+| Lime `#C6F432` | commit 50bf050 (pull request 9): the app's lime, `--lime` in `page/style.css` | Tor has it in the app today. Candy had turned it into `#D2FA3C` running to `#B2EC1C` |
+| Sleep blue `#8FB1FF` | commit edf6d55, round two. On main since 1d1b707 (pull request 281) | the only blue that was ever on main, and the one he took in round three. Two more flat blues were on one sheet of pull request 290 only, commit d7c1a64: `#7FA6FF` and `#57A2FF`. Neither was picked |
+| Orange `#FF8A1F` and red `#FF3B52` | commit bf52521 (pull request 290), there with Candy | before pull request 286, medium and bad were the app's sun `#FFC736` and coral `#FF6B5E` (commit 50bf050). Shown both pairs on Dec 30, 2026, he chose: "Orange and red, flat" |
+| Lilac `#B5A1FF` | commit edf6d55 | as it was |
 
-Two more colours: soft light `#F3EEFF` for Today's card, and `#F1ECFF` for a cell's line on the dark card.
+### The violet card went
 
-### Where gradients cannot show
+Today's scores card and the widgets were violet `#5B2EFF`. The blue Sleep is not lost on it: it stands out at 3.0 to 1 and has its ink line. But three of Load's five colours spoil on it: Grape is too near it, and Jade and Spring green fight with it. Sergio on round one: "I like 2 and 4 best, but don't love how they look on violet". So no scores card and no widget is violet. The rest of the app keeps its violet (`docs/look.md`).
 
-iOS and watchOS draw a tinted or clear Home Screen widget, the Lock Screen and a tinted watch face in one colour. There is no Candy there:
+### Where colour cannot show
+
+iOS and watchOS draw a tinted or clear Home Screen widget, the Lock Screen and a tinted watch face in one colour:
 
 - The body is that one colour at 36%, flat. What is not filled of Load under its aim is at 16%.
-- No gradient, no shade at the foot, no gloss and no rim.
 - The eyes, the number, the lines, the bar and the plates are white, as drawn in the one-colour rows of the sheets.
 - Colour cannot say the range there, so the face, the sparks, the plates and the bent bar say it.
-- An old score and no score have no Candy on any ground: Tor's dim body, and the white body with a dashed line.
+- Neither choice shows there.
 
 ### New to the look
 
 [Every colour, each with its number on it](three-cells/settled/5-the-colours.png).
 
-Every colour of the table is new to the look, but for Tor's lime, which is near the look's lime `#C6F432`. The look's sun `#FFC736`, coral `#FF6B5E`, pink `#FF9BDD` and aqua `#3DDBCB` are not used for the cells. The look had no gradient.
+Lime is the look's own. Sleep blue, orange, red, lilac, Load's five colours and the three cards are new to the look. The look's sun `#FFC736`, coral `#FF6B5E` and pink `#FF9BDD` are not used for the cells. The look's aqua `#3DDBCB` is not one of Load's colours.
 
-`docs/look.md` has the first colour of each row in a table of its own, "Colours picked, not built yet". They have no token yet: a browser test holds its main colour table to the page's tokens. Build task 5 moves them into that table, with their tokens and text pairs.
+`docs/look.md` has them in a table of its own, "Colours picked, not built yet". They have no token yet: a browser test holds its main colour table to the page's tokens. Build task 5 moves them into that table, with their tokens and text pairs.
 
 ## Left as it is
 
 - Tor's shape, his eyes and his sparks, the scores, the aim rule and what VoiceOver says.
 - The small Sleep and Load icons beside a reading's name.
-- The watch keeps Tor without arms.
+- The watch keeps Tor without arms, and its Light and Black.
 
 ## Build tasks
 
 Each is one pull request. All of it is picked, so they can start once this file is on main.
 
-1. **Rules first.** Done with this file: `docs/today-health.md`, `docs/look.md`, `docs/body.md` and `docs/widgets.md` name the three cells, their colours, Tor's arms, Today's card and Sleep's cut-offs.
-2. **Shapes in FuelCore.** The Candy finish, with every colour and stop of the table in one file, so that a new pick changes only those values. No Candy in one colour. Sleep in `Face/Mito.swift`, Load in `Face/LoadFace.swift`: the outline, the eyes and the colour for each range, the white number on a good night, the cap, the barbell with its four plate states, the fill, the four lines, and the size under which the sweat drop goes. All of it inside the box of 56, the cap's line too. Tor in Candy, orange on Ease off and red on Rest, and his three arm poses. Sleep's cut-offs go in `scores.json`. Tests for every state, with Load without an aim and an aim that starts at 0 among them.
-3. **Watch.** The Body screen, and the round Load face part in Black, Light and one colour (`apple/Watch/Body/BodyPage.swift`, `apple/Widget/LoadPart.swift`, `MitoPart.swift`). Tor in Candy, with no arms on the watch. Type-check for the 32-bit watch.
-4. **iPhone widgets.** The large widget and the Lock Screen circle for Load (`apple/PhoneWidget/Views.swift`). The bar under Sleep takes the cell's colour in place of pink, on the large and medium widgets; the small widget has no Sleep bar. Load's aim on its bar turns pink on all three (`ScoreBar` and `ReadingBar` in `apple/PhoneWidget/Parts.swift`). Tor has his arms on all three, in the pose of his colour. `bash docs/widgets/source/render.sh` then draws them again.
-5. **The page.** The Candy finish, with the table's colours as tokens in one place. The scores card in soft light with ink text. Sleep and Load on Today in `page/today.js`, Tor in Candy with his arms, the bar under Sleep in the cell's colour, and Load's aim on its bar in pink. A test in `test/today.test.mjs` holds the page to `three-cells/source/barbell.py`.
-6. **Pictures of the built screens**, drawn from the app's own code, beside these sheets. Then one look on the watch itself.
+1. **Rules first.** Done with this file: `docs/today-health.md`, `docs/look.md`, `docs/body.md` and `docs/widgets.md` name the three cells, their colours, the two choices, Tor's arms and Sleep's cut-offs.
+2. **Shapes in FuelCore.** The plain finish. Every colour of the three tables in one file, with Load's five colours and the three cards as named values, so that a choice or a new pick changes only those values. Sleep in `Face/Mito.swift`, Load in `Face/LoadFace.swift`: the outline, the eyes and the colour for each range, the cap, the barbell with its four plate states, the fill, the four lines, and the size under which the sweat drop goes. All of it inside the box of 56, the cap's line too. Tor orange on Ease off and red on Rest, and his three arm poses. Sleep's cut-offs go in `scores.json`. Tests for every state, with Load without an aim and an aim that starts at 0 among them, and one that every one of the 15 pairs has a line on its card.
+3. **The two choices in Settings.** A task of its own, not part of this file's drawings: Load's colour and the card, each saved in the data and its backups, sent to the widgets and, for Load's colour, to the watch in the pack. It starts on Grape and Night blue, and offers all 15 pairs.
+4. **Watch.** The Body screen, and the round Load face part in Black, Light and one colour (`apple/Watch/Body/BodyPage.swift`, `apple/Widget/LoadPart.swift`, `MitoPart.swift`). Load in its chosen colour. Tor with no arms on the watch. Type-check for the 32-bit watch.
+5. **iPhone widgets.** The chosen card as the ground of the large, medium and small widgets, in place of violet. The large widget and the Lock Screen circle for Load (`apple/PhoneWidget/Views.swift`). The bar under Sleep takes the cell's colour in place of pink, on the large and medium widgets; the small widget has no Sleep bar. Load's aim on its bar takes Load's colour on all three (`ScoreBar` and `ReadingBar` in `apple/PhoneWidget/Parts.swift`). Tor has his arms on all three, in the pose of his colour. `bash docs/widgets/source/render.sh` then draws them again.
+6. **The page.** The table's colours as tokens in one place. The scores card on the chosen card. Sleep and Load on Today in `page/today.js`, Tor with his arms, the bar under Sleep in the cell's colour, and Load's aim on its bar in Load's colour. A test in `test/today.test.mjs` holds the page to `three-cells/source/barbell.py`.
+7. **Pictures of the built screens**, drawn from the app's own code, beside these sheets. Then one look on the watch itself.
+
+## Earlier rounds
 
 ## Earlier rounds
 
@@ -215,7 +250,9 @@ Each is one pull request. All of it is picked, so they can start once this file 
 
 **Round three**, four colour sets and three barbells. Sergio: "i like a, but can we get a load tor with barbell? I don't like this tor for load, and you didn't show me other colors for sleep. Show me only a variations. I liked the blue tor too btw". [The four sets](three-cells/barbell/0-the-sets.png) and [the three barbells](three-cells/barbell/1-load-with-a-barbell.png). He took blue for Sleep from set 2 and barbell C, and asked for an aqua Load with the fill and the aim lines back. In that round Load was sun under its aim and lime inside, with no fill and no lines.
 
-**Round four**, the finish and the colours, in pull request 290. First a blue `#8FB1FF` and an aqua `#3DDBCB`, flat. Then four finishes: "I like candy. I'm not sure I love the colors shown." Then ten trios over the colour wheel, each in Today's card: "I like #3 and the arms on tor". This file holds set 3's values, so it does not need that pull request.
+**Round four**, the finish and the colours, in pull request 290. First a blue `#8FB1FF` and an aqua `#3DDBCB`, flat. Then four finishes: "I like candy. I'm not sure I love the colors shown." Then ten trios over the colour wheel, each in Today's card: "I like #3 and the arms on tor". Pull request 286 settled set 3 with the Candy finish on Dec 30, 2026.
+
+**Round five**, back to the first colours. A minute after pull request 286 merged, Sergio took Candy and the pink Load back (his words are in "The finish and the colours"). [Eight colours for Load](three-cells/original/0-eight-for-load.png) beside the blue Sleep and the lime Tor, flat: "I like 2 and 4 best, but don't love how they look on violet. Most of the black, brown, cocoa, etc are terrible colors for these. I want something fun and pretty". Then [eight bright ones, each on four cards](three-cells/original/1-eight-bright.png): he kept five colours and three cards as choices. The sheets Candy was drawn on are in the history of `three-cells/settled`, at commit c8764f9.
 
 ## Drawing the sheets again
 
@@ -226,4 +263,4 @@ python3 -B docs/three-cells/source/barbell.py . OUT_FOLDER
 node docs/three-cells/source/shot.cjs OUT_FOLDER docs/three-cells/settled
 ```
 
-`barbell.py` draws the picked set. It takes the bean, the eyes and the number from `set.py` beside it (round two), which takes the pages, the watch and the widgets from `gen.py` (round one). Tor comes from `docs/tor-everywhere/source`. Round three's two sheets were drawn by `barbell.py` as it was in commit 1d1b707.
+`barbell.py` draws the settled set, with every colour as a named value. It takes the bean, the eyes and the number from `set.py` beside it (round two), which takes the pages, the watch and the widgets from `gen.py` (round one). Tor comes from `docs/tor-everywhere/source`. Round three's two sheets were drawn by `barbell.py` as it was in commit 1d1b707. `original.py` draws round five's two sheets into `three-cells/original`, the same way.

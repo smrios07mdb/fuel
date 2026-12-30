@@ -28,12 +28,12 @@ This file replaces the "iPhone widgets" section of `docs/body.md` and its pictur
 **Sleep and Load become two cells beside Tor (picked Dec 29 and 30, 2026, not built yet).** `docs/three-cells.md` has the pictures, and `docs/today-health.md`, "Sleep is a cell asleep" and "Load is a cell with a barbell", the rules. This wins over the mitochondrion and the heart below, which the widgets draw until it is built.
 
 - The large widget draws both cells, 78 wide, in place of the mitochondrion and the heart. The Lock Screen's Load circle draws the Load cell in one colour.
-- The bar under Sleep takes the cell's colour: blue on a good night, orange on a medium one, red on a bad one. It is on the large and medium widgets. The small widget has no Sleep. On a good night the fill is light blue `#9ABEF6` here, not the `#374CE5` of Today: that one is lost on the widgets' violet and the bar looked empty (`docs/three-cells.md`, "Every cell colour, in one place").
-- Today's aim on Load's bar is pink, in place of lime, on the large, medium and small widgets.
-- The medium and small widgets still draw no Sleep or Load cell: a name, a number and a bar.
-- Tor has the Candy finish too, and is orange on Ease off and red on Rest, in place of yellow and coral. He has arms all day on the large, medium and small widgets, in the pose of his colour: flexing on Go, hands on his hips on Ease off, hanging on Rest. So the small widget gets arms: Tor is 100 wide there with nothing beside him. The Lock Screen has none. This wins over rule 3 below, but for its happy eyes.
-- The widgets keep their violet. Only Today's scores card turns soft light.
-- The cells have the Candy finish, with every colour from one table in `docs/three-cells.md`. On a tinted or clear Home Screen and on the Lock Screen there is no Candy: the body is flat, in the one colour at 36%.
+- The bar under Sleep takes the cell's colour: blue on a good night, orange on a medium one, red on a bad one. It is on the large and medium widgets. The small widget has no Sleep.
+- Today's aim on Load's bar has Load's chosen colour, in place of lime, on the large, medium and small widgets.
+- The small widget draws no Sleep or Load cell. The medium Body widget gets all three cells: `docs/widget-cells.md` has that layout.
+- Tor is orange on Ease off and red on Rest, in place of yellow and coral. He has arms all day on the large, medium and small widgets, in the pose of his colour: flexing on Go, hands on his hips on Ease off, hanging on Rest. So the small widget gets arms: Tor is 100 wide there with nothing beside him. The Lock Screen has none. This wins over rule 3 below, but for its happy eyes.
+- **The widgets take the card chosen in Settings, in place of violet**: Night blue, Soft light or Sunshine, as Today's scores card does. Sergio chose this on Dec 30, 2026 ("Follow the card"). A new install has Night blue. Their text, the line of a cell and the bars follow the card (`docs/three-cells.md`, "Every colour, in one place"). The four health cells in the lower half of the large widget keep their look.
+- The cells are plain, one flat colour each, with every colour from the tables in `docs/three-cells.md`. Load has the colour chosen in Settings. On a tinted or clear Home Screen and on the Lock Screen the body is flat, in the one colour at 36%, and neither choice shows.
 
 [The widgets and the Lock Screen with the three cells](three-cells/settled/4-on-the-iphone.png)
 
