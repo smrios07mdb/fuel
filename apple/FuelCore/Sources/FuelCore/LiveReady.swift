@@ -80,7 +80,9 @@ public struct LiveReady: Equatable, Sendable {
             ready.day == body.day(at: now, timeZone: calendar.timeZone),
             let midnight = HealthDays.start(of: ready.day, calendar: calendar)
         else { return nil }
-        return (ready.day, calendar.startOfDay(for: midnight), ready.value, live)
+        // After a flight west the day can be a date ahead of the clock. Then it counts from the last midnight here: one still
+        // to come is no time to read from.
+        return (ready.day, calendar.startOfDay(for: min(midnight, now)), ready.value, live)
     }
 
     /// The weakest part leads: the largest penalty in full, and a share of the others. Not rounded.
@@ -578,7 +580,8 @@ public struct LiveDay: Codable, Equatable, Sendable {
     /// Nothing read yet of the day that `body` has going on at `now`.
     init(_ body: PackBody?, now: Date, _ calendar: Calendar) {
         if let start = LiveReady.start(body, now: now, calendar) {
-            self.init(BodyDays.Day(k: start.day), midnight: start.midnight)
+            // By the date here, which is what its readings are filed by.
+            self.init(BodyDays.Day(k: HealthDays.key(start.midnight, calendar)), midnight: start.midnight)
         } else {
             self.init(now, calendar)
         }

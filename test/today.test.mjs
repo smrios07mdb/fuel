@@ -1855,3 +1855,34 @@ test('past midnight a phone that is locked leaves the day as it is', async () =>
   app.context.window.fuelBody(JSON.stringify({ ok: false, k: TUE }));
   assert.match(words(app.screen()), /^Today Mon, Jan 14, until you sleep /);
 });
+
+test('past midnight Today keeps a workout that is not started, and shows one done after midnight as done', async () => {
+  const MON = '2030-01-14', walk = bodyDay(MON).workouts.filter(w => w.name === 'Walk');
+  const { app } = await atpPage({ workouts: walk }, { clock: MON + 'T23:50:00', open: false });
+  addProgramTo(app);
+  const name = firstDay(app), says = () => words(app.screen());
+  assert.match(says(), new RegExp(`Start ${name}`));
+  setClock(app, TUE + 'T00:20:00');
+  app.run('rollDay()');
+  const answer = () => app.context.window.fuelBody(JSON.stringify({ ...bodyDay(MON, { week: atpDays(MON), workouts: walk }), still: TUE }));
+  for (const step of [() => {}, answer]) {
+    step();
+    assert.match(says(), new RegExp(`^Today Mon, Jan 14, until you sleep .*Start ${name}`));
+  }
+  // its sets have the new date, and Today does not go on to the next workout
+  trainedOn(app, TUE);
+  app.run('render()');
+  assert.doesNotMatch(says(), /Start |Continue |Not done yet/);
+  assert.match(says(), new RegExp(`My day.*${name} \\d+ sets`));
+  // a day before it still has no planned one
+  await app.tap('bodyStep', { n: '-1' });
+  assert.doesNotMatch(says(), /Start |Not done yet/);
+});
+
+test('a page next looked at after more than one midnight does not say that the old day goes on', async () => {
+  const { app } = await atpPage({}, { clock: '2030-01-13T23:50:00', open: false });
+  setClock(app, TUE + 'T09:00:00');
+  app.run('rollDay()');
+  assert.match(words(app.screen()), /^Today Tue, Jan 15 /);
+  assert.doesNotMatch(words(app.screen()), /until you sleep/);
+});

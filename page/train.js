@@ -9,14 +9,15 @@ function swappedFor(b,x){ // the exercise a set not in the program was swapped t
 }
 
 /* ---------- the workout of a day ---------- */
-/* the workout of day k: the one with a set ticked that day. Without one, today's is the next unfinished day of the
-   current block. A past day has none, and so has today once every day of that block is done */
+/* the workout of day k: the one with a set ticked that day. Without one, the day Today is on has the next unfinished day
+   of the current block. Past midnight that is still the day before (bodyToday), and a set ticked since then has the new
+   date. A past day has none, and so has today once every day of that block is done */
 function dayWorkout(k){
-  const all=blocks();let hit=null;
-  for(const[id,b]of Object.entries(all))for(const x of b.sets)
-    if(x.done&&x.date===k&&b.program.cycles[x.cycle]&&trDay(b,x.cycle,x.day)&&(!hit||(x.at||0)>=hit.at))hit={b:id,c:x.cycle,d:x.day,at:x.at||0};
+  const all=blocks(),on=k===bodyToday();let hit=null;
+  for(const date of on?new Set([k,today()]):[k])if(!hit)for(const[id,b]of Object.entries(all))for(const x of b.sets)
+    if(x.done&&x.date===date&&b.program.cycles[x.cycle]&&trDay(b,x.cycle,x.day)&&(!hit||(x.at||0)>=hit.at))hit={b:id,c:x.cycle,d:x.day,at:x.at||0};
   if(hit)return hit;
-  const id=k===today()&&S.training&&S.training.current;
+  const id=on&&S.training&&S.training.current;
   return id&&!trOver(all[id])?{b:id,...trStart(all[id])}:null;
 }
 /* one muscle fibre a set of the exercises not skipped, true where it is ticked */

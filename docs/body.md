@@ -259,7 +259,7 @@ A late night takes points off while he is still up.
 Sergio, Dec 30, 2026: the number stays until he sleeps. Before that it was gone at midnight, on his latest nights. `LongDay.swift` in FuelCore has the rule, for the iPhone and the watch.
 
 - **A day of ATP ends with the next night's sleep, not at midnight.** Until then the live number, its late cost, its word and the Load aim go on. When the new morning ATP comes, it takes over. How a morning ATP is worked out does not change.
-- **One day on every screen.** The watch app, the ATP and Load parts of its face, Today with the pages behind it, and the iPhone widgets all stay on the day he woke up on. Today says it: "Tue, Jan 15, until you sleep". Food, weight and training go by the date, so they start again at midnight. So does the heart rate variability part, which shows the time of its reading.
+- **One day on every screen.** The watch app, the ATP and Load parts of its face, Today with the pages behind it, and the iPhone widgets all stay on the day he woke up on. Today says it: "Tue, Jan 15, until you sleep". Food, weight and training go by the date, so they start again at midnight. Today keeps the planned workout until the day ends. So does the heart rate variability part, which shows the time of its reading.
 - The iPhone works that day out as it stood at the end of its date, and goes on sending it. So its Load has no minutes after midnight: those are in the next day, as before. The live number counts them, from the watch's own heart rate, workouts and calories since he woke.
 - After midnight there is mostly no usual heart rate for the hour, so that reading stays as it was.
 - [The watch](body/live/past-midnight-watch.png) on made-up data at 23:30, at 00:30, once the new night is read, and with the new morning. The app ran at those times in a simulator, and the clock in its corner is the Mac's own. [Today at 00:20](body/live/past-midnight-today.png).
@@ -270,7 +270,7 @@ Sergio, Dec 30, 2026: the number stays until he sleeps. Before that it was gone 
 | A nap after midnight, under 2 hours | The day goes on. The nap gives nothing back, and the hours awake still count from the morning. Sleep with gaps of up to 3 hours counts as one |
 | A night with no watch on | The day ends 24 hours after he woke. The iPhone ends it sooner when it is 2 hours past his usual wake time, once it works the scores out again. Until it ends, the number can show for a while after he is up, with its full late cost |
 | The watch restarts | Nothing is lost. The day's scores and what was read are in files, also that the night was read |
-| A flight | The day goes on, whatever the date is there. It ends with the next night, or 24 real hours after he woke. Away from home only the hours awake cost points. The watch reads the day again from its midnight on the new clock |
+| A flight | The day goes on, whatever the date is there. It ends with the next night, or 24 real hours after he woke. Away from home only the hours awake cost points. The watch reads the day again from its midnight on the new clock. Where it is still the date before, as after Auckland to Honolulu, it reads from the last midnight there |
 | The clock changes in the night | Nothing. Hours awake, hours past his bedtime and the 24 hours are all real hours |
 
 - **Why 24 hours.** It needs no usual and no clock, so it holds on a flight and in any season, and yesterday's number never lasts through a second day.

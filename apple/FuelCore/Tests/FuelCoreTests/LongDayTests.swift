@@ -192,6 +192,39 @@ private func withFolder(_ body: (URL) throws -> Void) throws {
         #expect(LiveDay(home.body, now: home.at(20), there).midnight == home.midnight - 6 * 3600)
     }
 
+    /// He wakes in Auckland on January 2 and lands in Honolulu on the evening of January 1, 23 hours behind.
+    @Test func aFlightWestToTheDateBeforeNeverReadsFromATimeStillToCome() throws {
+        let home = Place(zone: TimeZone(identifier: "Pacific/Auckland")!, day: 2)
+        let there = HealthDays.calendar(TimeZone(identifier: "Pacific/Honolulu")!)
+        let evening = home.at(18)
+        #expect(HealthDays.key(evening, there) == "2030-01-01" && there.component(.hour, from: evening) == 19)
+        #expect(home.body.day(at: evening, timeZone: there.timeZone) == "2030-01-02")
+        var day = LiveDay(home.body, now: evening, there)
+        let from = try #require(day.next(home.body, now: evening, atOnce: true, calendar: there))
+        // From the last midnight there, which is before he woke.
+        #expect(from.heart == there.startOfDay(for: evening) && from.workouts == from.heart && from.heart < home.at(6.5))
+        func live(_ busy: Range<Double>?) -> LiveReady? {
+            let heart = stride(from: 6.5, to: 18, by: 1.0 / 12).map {
+                BodyDays.Beat(at: home.at($0), bpm: busy?.contains($0) == true ? 150 : 60)
+            }
+            day.take(heart: heart, from: from.heart, sleep: [], workouts: [], active: 400, now: evening, calendar: there)
+            return LiveReady(home.body, day, now: evening, settings: settings, calendar: there)
+        }
+        // What was read counts, and the number goes on.
+        let quiet = try #require(live(nil)), busy = try #require(live(8..<9.5))
+        #expect(quiet.day == "2030-01-02" && quiet.late == 0 && busy.activity.number < quiet.activity.number)
+        // No read starts later than now, by any clock and at any time of the day.
+        for zone in ["Pacific/Honolulu", "Pacific/Pago_Pago", "America/New_York", "Pacific/Kiritimati"] {
+            let calendar = HealthDays.calendar(TimeZone(identifier: zone)!)
+            for hour in stride(from: 6.5, to: 30.5, by: 0.5) {
+                let now = home.at(hour)
+                let next = try #require(
+                    LiveDay(home.body, now: now, calendar).next(home.body, now: now, atOnce: true, calendar: calendar))
+                #expect(next.heart <= now && next.workouts <= now)
+            }
+        }
+    }
+
     @Test func aClockChangeInTheNightCostsNothing() throws {
         // 2 AM becomes 3 AM on March 10, 2030, and 2 AM becomes 1 AM on November 3.
         for (month, day, clock) in [(3, 9, 3), (11, 2, 1)] {
