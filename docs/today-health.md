@@ -170,7 +170,7 @@ A cell like Tor: his height, his line, his eyes and his number. A barbell rests 
 | No aim | lilac (#B5A1FF) | open | collars only |
 
 - **Under the aim the cell fills from the foot.** The foot is 0, and the fill reaches the lower lines as Load reaches the aim's low end. From there the whole cell is aqua. The edge of the fill is level.
-- **Today's aim is two ink lines on each side of the cell**, across its wall: the upper pair for its high end, the lower pair for its low end. They stand in the same place at every aim, under the plates and beside the number. With no aim there are no lines and no fill.
+- **Two ink lines on each side of the cell**, across its wall, are fixed marks. They stand in the same place at every aim, under the plates and beside the number. The fill runs up to the lower pair, and the upper pair stands for no value. They do not show where today's aim is: the bar under Load does. Sergio chose this on Dec 29, 2026. With no aim there are no lines and no fill.
 - Load and the aim are compared as they show, with one decimal. A Load equal to the top is inside the aim, also one from nothing: no red, and the message and ATP opened do not say over. An aim from nothing has no under.
 - The number is the exact Load with one decimal, in ink, at 19 where Sleep and ATP have 22.
 - With no score: a white body with a dashed line, two dashes, shut eyes, collars only, no lines.

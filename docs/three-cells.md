@@ -27,7 +27,7 @@ All three have the same height, line, eyes and number size, but for Load's longe
 | Medium, 34 to 66 | sun | eyes half open |
 | Bad, 33 and under | coral | wide awake, with bags |
 
-- **Good is 67 and up, medium 34 to 66, bad 33 and under.** Sergio chose these on Dec 29, 2026: they are Whoop's steps. 75 is only a step in the drawing, inside good: from there the sleeper has two sparks. Tor's live ATP keeps its own ranges (`docs/body.md`, "The four ranges of the live number"). They are not in `scores.json` yet: build task 2 puts them there.
+- **Good is 67 and up, medium 34 to 66, bad 33 and under.** Sergio chose these on Dec 29, 2026, after the first choice of 45 and 15, and said so again on the review of these sheets: they are Whoop's steps. 75 is only a step in the drawing, inside good: from there the sleeper has two sparks. Tor's live ATP keeps its own ranges (`docs/body.md`, "The four ranges of the live number"). They are not in `scores.json` yet: build task 2 puts them there.
 - This sets the colours only. How the Sleep score is worked out does not change here. Sergio finds it runs high, and a task of its own looks at that.
 - **The sleeper is never Tor Empty, old or dim.** The cap and the bean say Sleep at every score. A sleeper with shut eyes is never coral: a coral sleeper is wide awake, where a coral Tor has his eyes shut. Only Tor has the z.
 - An old score: Tor's dim body, and the number stays. No score: a dashed line and two dashes. The cap stays in both.
@@ -48,7 +48,7 @@ Load is a cell like Tor: his height, his width, his line, his eyes, his number, 
 | No aim, as with under 7 days of Load | lilac | open | collars only |
 
 - **The fill.** Under the aim the cell is pale aqua, and aqua from the foot up to the Load so far. It reaches the lower lines as Load reaches the aim's low end. From there the whole cell is aqua.
-- **Two ink lines on each side** of the cell, across its wall, mark the aim. The upper pair is its high end and the lower pair its low end. With no aim there are no lines and no fill. An old score and no score have neither.
+- **Two ink lines on each side** of the cell, across its wall. They are fixed marks, in the same place at every aim: the fill runs up to the lower pair, and the upper pair stands for no value. They do not show where today's aim is. The bar under Load does. With no aim there are no lines and no fill. An old score and no score have neither.
 - **Load's number is 19, where Sleep and ATP have 22.** It has four characters, with the point.
 - The bar is ink on Light and on the iPhone's violet. On Black and in one colour it is white, with a dark line where it crosses the body.
 - In one colour the lines are white, and the fill is the brighter part. Inside and over are one tone there: the plates, the bar and the eyes tell them apart.
@@ -70,7 +70,9 @@ That scale does not hold at other aims. An aim end over 15 falls behind the plat
 
 At his aim the picture is nearly the one he saw: the lines are 2.5 lower and the fill at a Load of 4.2 is 0.9 lower.
 
-What the lines no longer say: whether today's aim is high or low. The bar under Load says that, on its scale of 0 to 21, and the aim is written under it.
+What the lines no longer say: whether today's aim is high or low. A day with an aim of 0 to 5.5 and one of 16.5 to 19.5 have the lines in the same place. The bar under Load says where the aim is, on its scale of 0 to 21, and the aim is written under it.
+
+**Sergio chose the fixed lines, in two pairs, on Dec 29, 2026**, on the picture of them, over one pair only and over lines that move with the aim.
 
 An aim that starts at 0, as on a Rest day, has no under: the cell is aqua from the first minute. Both pairs of lines still show.
 

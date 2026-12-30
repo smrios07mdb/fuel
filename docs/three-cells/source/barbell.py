@@ -73,9 +73,10 @@ for _w in STATES:                   # the barbell must be inside the circle of t
     _far = max([math.hypot(x - 28, y - 28) + RX for x, y in corners(_w)] + [math.hypot(BAR_END - 28, BAR_Y + (BEND if _w == 'over' else 0) - 28) + 1])
     assert _far + .4 <= 28, 'the barbell leaves the circle of the round part: %s' % _w
 
-# The aim lines. They do not move with the aim: they stand in the one place that is free at every aim, under the plates
+# The aim lines. Sergio chose on Dec 29, 2026 that they are fixed marks: they do not show where today's aim is, and
+# they do not move with the aim: they stand in the one place that is free at every aim, under the plates
 # and beside the number, where the cell is widest. The fill is measured against them.
-HIGH_Y, LOW_Y, THICK = 29.0, 34.6, 2.2        # the middle of the line for the aim's high end and for its low end, and how thick a line is
+HIGH_Y, LOW_Y, THICK = 29.0, 34.6, 2.2        # the middle of the upper lines and of the lower ones, which the fill runs to, and how thick a line is
 LINE_IN, LINE_OUT = 6.9, 1.2                  # a line runs from 1.2 outside the wall to x = 6.9, and the same mirrored on the right
 NUMBER = (7.9, 27.1)                          # the widest Load number, 20.0, at size 19: where its ink starts on the left, and its top. Measured in Chromium
 _pts = [tuple(map(float, p.split())) for p in CELL[1:-1].split('L')]
@@ -132,10 +133,13 @@ atp, tor = S.atp, S.tor
 Sl = lambda v, px=76, g='light', old=False: sleep(F, v, px, g, old)
 Ld = lambda v, px=76, g='light', aim=AIM, old=False: loadp(F, v, px, g, aim, old)
 trio = lambda px, g, ld=12.6, sv=84, r=72: Sl(sv, px, g) + atp(r, px, g) + Ld(ld, px, g)
-def today(*x, sv=84, **k):
-    G.PINK, G.LIME = SLEEPCOL[srng(sv)], AQUA                            # the bar under Sleep takes the cell's colour, and Load's aim on its bar is aqua
-    try: return G.today(F, *x, sv=sv, **k)
+def today(*x, sv=84, slept=(7, 42), **k):
+    col = SLEEPCOL[srng(sv)]; G.PINK, G.LIME = col, AQUA                  # the bar under Sleep takes the cell's colour, and Load's aim on its bar is aqua
+    try: out = G.today(F, *x, sv=sv, **k)
     finally: G.PINK, G.LIME = PINK, LIME
+    was, now = 'width:%d%%;background:%s' % (sv, col), 'width:%.0f%%;background:%s' % (min(1, (slept[0] * 60 + slept[1]) / 480) * 100, col)
+    assert was in out and '7:42 of 8:00' in out                           # the bar is the hours slept of the hours needed, not the score
+    return out.replace(was, now).replace('7:42 of 8:00', '%d:%02d of 8:00' % slept)
 parts, dark, wb, wz, two = S.parts, G.dark, G.wbody, G.wz, G.two
 T.OUT = OUT; os.makedirs(OUT, exist_ok=True)
 GROUNDS = (('light', 'Light'), ('violet', 'on the iPhone&rsquo;s violet'), ('black', 'Black'))
@@ -165,9 +169,9 @@ def loads():
               tiles([(Ld(v, 76), 'light', t) for v, t in rise], 104) + ''.join(tiles([(''.join(Ld(v, 57, g) for v, _ in rise), g, 'Watch, real size, ' + t)], 78) for g, t in (('light', 'Light'), ('black', 'Black'))))
     out += sec('Inside the aim, and over it', 'Aqua inside, with happy eyes and large plates. Red over it: eyes shut tight, a sweat drop, one more plate a side and a bar that bends',
                tiles([(Ld(11.5, 76), 'light', '11.5, just inside'), (Ld(12.6, 76), 'light', '12.6'), (Ld(14.6, 76), 'light', '14.6, just over'), (Ld(20.0, 76), 'light', '20.0, the widest number')], 104))
-    out += sec('The two lines a side', 'Ink, 2.2 thick, across the wall of the cell. The upper pair is the aim&rsquo;s high end and the lower pair its low end. Enlarged 3 times',
+    out += sec('The two lines a side', 'Ink, 2.2 thick, across the wall of the cell. They are fixed marks: the fill runs up to the lower pair, and they do not show where today&rsquo;s aim is. Enlarged 3 times',
                tiles([(Ld(4.2, 168), 'light', 'Under'), (Ld(20.0, 168), 'light', 'Over, with the widest number')], 196)
-               + note('The lines stand under the plates and beside the number, at least 1 away from both in the box of 56. They are in the same place at every aim.'))
+               + note('The lines stand under the plates and beside the number, at least 1 away from both in the box of 56. They are in the same place at every aim. The bar under Load shows where today&rsquo;s aim is.'))
     for g, name in GROUNDS:
         px = 57 if g == 'black' else 76
         out += sec('Every state, ' + name, '', tiles([(Ld(4.2, px, g), g, 'Under'), (Ld(12.6, px, g), g, 'Inside'), (Ld(17.3, px, g), g, 'Over'), (Ld(6.3, px, g, None), g, 'No aim')], 104)
@@ -183,7 +187,7 @@ def loads():
                dark([(Ld(4.2, 60, 'tint'), 'Under'), (Ld(12.6, 60, 'tint'), 'Inside'), (Ld(17.3, 60, 'tint'), 'Over'), (Ld(6.3, 60, 'tint', None), 'No aim')])
                + dark([(Ld(9.2, 60, 'tint', old=True), 'Old'), (Ld(None, 60, 'tint'), 'No number')]))
     return out
-T.page('1-load', 'Load in every state', 'Aqua inside its aim, red over it. Under it the cell is pale aqua and fills from the foot. Two ink lines a side mark the aim. Lilac with no aim. Made-up numbers.', loads())
+T.page('1-load', 'Load in every state', 'Aqua inside its aim, red over it. Under it the cell is pale aqua and fills from the foot. Two ink lines a side are the marks it fills to. Lilac with no aim. Made-up numbers.', loads())
 
 # 2. Sleep in every range
 def sleeps():
@@ -193,7 +197,7 @@ def sleeps():
     for g, name in GROUNDS:
         px = 57 if g == 'black' else 76
         out += sec('Every range, ' + name, '', tiles([(Sl(v, px, g), g, t) for v, t in rows], 104))
-    out += sec('At the cut-offs', 'Good from 67, medium from 34. The sparks come at 75', tiles([(Sl(v, 68), 'light', str(v)) for v in (75, 74, 67, 66, 34, 33)], 104))
+    out += sec('At the cut-offs', 'Good from 67, medium from 34. The sparks come at 75', ''.join(tiles([(Sl(v, 68), 'light', str(v)) for v in vs], 104) for vs in ((75, 74, 67), (66, 34, 33))))
     out += sec('Old, and no number', 'Tor&rsquo;s dim body, and his dashed line', tiles([(Sl(84, 76, g, True), g, 'Old') for g in ('light', 'black')] + [(Sl(None, 76, g), g, 'No number') for g in ('light', 'black')], 104))
     out += sec('The sleeper is never Tor Empty, old or dim', 'The sleeper, then Tor. A sleeper with shut eyes is never coral: a coral sleeper is wide awake. Only Tor has the z',
                tiles([(Sl(84, 68), 'light', 'Sleep 84'), (Sl(9, 68), 'light', 'Sleep 9'), (Sl(84, 68, 'light', True), 'light', 'Sleep, old'), (Sl(None, 68), 'light', 'Sleep, none')], 104)
@@ -260,7 +264,7 @@ def small(ld=12.6, r=72, band='go', aim=AIM):
 row = lambda *x: '<div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:8px">%s</div>' % ''.join(x)
 def phone():
     out = sec('iPhone Today', 'Inside the aim. The bar under Sleep is blue, and Load&rsquo;s aim on its bar is aqua', today())
-    out += sec('Under the aim, in the morning', '', today(4.2)) + sec('Over the aim, after a medium night', 'The bar under Sleep is sun, as the cell is', today(17.3, band='ease', r='48', sv=48, btn=None).replace('7:42 of 8:00', '3:02 of 8:00'))
+    out += sec('Under the aim, in the morning', '', today(4.2)) + sec('Over the aim, after a medium night', 'The bar under Sleep is sun, as the cell is', today(17.3, band='ease', r='48', sv=48, slept=(3, 2), btn=None))
     out += sec('With no aim yet', 'Lilac, with collars only', tiles([(Sl(84, 96, 'violet') + atp(72, 96, 'violet') + Ld(6.3, 96, 'violet', None), 'violet', 'Under 7 days of Load')], 132))
     out += sec('Large widget', 'The names on top, and a bar under Sleep and under Load', large())
     out += sec('Large widget, in the morning', 'Load 4.2, under its aim', large(ld=4.2))
