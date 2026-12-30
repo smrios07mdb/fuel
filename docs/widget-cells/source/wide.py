@@ -3,8 +3,8 @@
 # Made-up numbers only.
 # From the repo root: python3 -B docs/widget-cells/source/wide.py . OUT_FOLDER
 # then: node docs/widget-cells/source/shot.cjs OUT_FOLDER docs/widget-cells   (needs Playwright)
-# The cells, their colours and the Candy finish come from docs/three-cells/source/barbell.py, which is on the branch of pull
-# request 286. Until that is on main, give a copy of that branch as the first folder.
+# The cells, their colours, the three cards and the plain finish come from docs/three-cells/source/barbell.py. The widget takes
+# the card chosen in Settings as its ground, on a light and on a dark Home Screen alike. Load is drawn in Grape, what a new install has.
 import contextlib, importlib.util, io, math, os, re, sys, tempfile
 REPO, OUT = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
 _spec = importlib.util.spec_from_file_location('barbell', os.path.join(REPO, 'docs', 'three-cells', 'source', 'barbell.py'))
@@ -35,15 +35,16 @@ DAYNAME = {'good': 'A good day', 'morning': 'A morning with little Load', 'hard'
 
 # ---------- the four Home Screens ----------
 TINT = '#FFB23E'                    # the colour picked for a tinted Home Screen. Any colour can be picked there: this one is made up
-LOOKS = {'light': dict(name='Light', bg=B.CARD['light'][0], fg=INK, edge=INK, line=INK, track='#fff', mem='rgba(91,46,255,.38)',
-                       ground='light', wall='linear-gradient(160deg,#DCE8F6,#F6E3EE)', mark=INK),
-         'dark': dict(name='Dark', bg=B.CARD['dark'][0], fg='#fff', edge=B.CARD['dark'][2], line=B.LIGHTLINE, track='transparent', mem='rgba(241,236,255,.3)',
-                      ground='light', wall='linear-gradient(160deg,#06060C,#1C1232)', mark=INK),
-         'tinted': dict(name='Tinted', bg='rgba(30,30,34,.8)', fg='#fff', edge='rgba(255,255,255,.14)', line='rgba(255,255,255,.92)', track='transparent', mem=None,
+WALL = {True: 'linear-gradient(160deg,#06060C,#1C1232)', False: 'linear-gradient(160deg,#DCE8F6,#F6E3EE)'}   # a dark and a light Home Screen
+LOOKS = {k: dict(name=c['name'], bg=c['bg'], fg=c['text'], edge=c['edge'], line=c['line'], track=c['track'], mem=c['faint'], ground='light', wall=WALL[c['dark']], mark=INK, dark=c['dark'])
+         for k, c in B.CARDS.items()}
+LOOKS.update({
+    'tinted': dict(name='Tinted', bg='rgba(30,30,34,.8)', fg='#fff', edge='rgba(255,255,255,.14)', line='rgba(255,255,255,.92)', track='transparent', mem=None,
                         ground='tint', wall='linear-gradient(160deg,#040405,#17120B)', mark='rgba(0,0,0,.55)', accent=TINT),
-         'clear': dict(name='Clear', bg='rgba(255,255,255,.16)', fg='#fff', edge='rgba(255,255,255,.55)', line='rgba(255,255,255,.92)', track='transparent', mem=None,
+    'clear': dict(name='Clear', bg='rgba(255,255,255,.16)', fg='#fff', edge='rgba(255,255,255,.55)', line='rgba(255,255,255,.92)', track='transparent', mem=None,
                        ground='tint', wall='linear-gradient(135deg,#2459C9,#6D43CF 42%,#D85F86 78%,#EFA950)', mark='rgba(0,0,0,.55)', accent='#FFFFFF',
-                       more='backdrop-filter:blur(14px) saturate(1.5);-webkit-backdrop-filter:blur(14px) saturate(1.5);box-shadow:inset 0 1px 0 rgba(255,255,255,.5)')}
+                       more='backdrop-filter:blur(14px) saturate(1.5);-webkit-backdrop-filter:blur(14px) saturate(1.5);box-shadow:inset 0 1px 0 rgba(255,255,255,.5)')})
+CARDS, START = tuple(B.CARDS), B.START['card']
 def rgba(c, a): return 'rgba(%d,%d,%d,%s)' % (*(int(c[i:i + 2], 16) for i in (1, 3, 5)), a)
 def accent(s, col):
     """On a tinted Home Screen iOS draws what is marked as accent in the picked colour and the rest in white, and keeps how
@@ -55,10 +56,10 @@ def accent(s, col):
 def cells(d, look, sp, tp):
     """Sleep and Load sp wide and Tor tp wide. It also gives how far Tor's arms reach on each side."""
     L = LOOKS[look]; old = d.get('old', False); bare = d['r'] is None or old
-    # A missing cell on the dark card: the dim body with its dashed line, as on Black
-    g = lambda missing: 'black' if look == 'dark' and missing else L['ground']
+    # A missing cell on Night blue: the dim body with its dashed line, as on Black
+    dark = L.get('dark', False); g = lambda missing: 'black' if dark and missing else L['ground']
     inside = bool(d['aim']) and d['ld'] is not None and d['aim'][0] <= d['ld'] <= d['aim'][1]
-    with B.place(look == 'dark'):
+    with B.place(dark):
         s, l = B.Sl(d['sv'], sp, g(d['sv'] is None)), B.Ld(d['ld'], sp, g(d['ld'] is None), d['aim'])
         t = B.tor(None if d['r'] is None else str(d['r']), d['band'], tp, g(d['r'] is None), old=old, arms=inside and d['band'] == 'go')
     if look == 'tinted': s, t, l = (accent(x, L['accent']) for x in (s, t, l))
@@ -72,9 +73,9 @@ def sleepbar(d, L, w):
     col = L.get('accent') or B.ROWS[B.SLEEPCOL[B.srng(d['sv'])]]['bar']
     return bar(L, w, '<i style="position:absolute;left:0;top:0;bottom:0;width:%.0f%%;border-radius:3px;background:%s"></i>' % (min(1, (d['slept'][0] * 60 + d['slept'][1]) / 480) * 100, col))
 def loadbar(d, L, w):
-    """The whole scale of 0 to 21, with today's aim in Load's pink and a mark with a white middle at the Load so far.
+    """The whole scale of 0 to 21, with today's aim in Load's colour and a mark with a white middle at the Load so far.
     With no Load yet there is no mark."""
-    lo, hi = d['aim']; col = rgba(L['accent'], '.7') if L.get('accent') else B.LOADBAR
+    lo, hi = d['aim']; col = rgba(L['accent'], '.7') if L.get('accent') else B.ROWS['load']['bar']
     return bar(L, w, '<i style="position:absolute;left:%.1f%%;width:%.1f%%;top:0;bottom:0;background:%s"></i>' % (lo / .21, (hi - lo) / .21, col)
                + ('' if d['ld'] is None else '<i style="position:absolute;box-sizing:border-box;left:calc(%.1f%% - 4px);top:-6px;width:8px;height:18px;border-radius:4px;background:#fff;border:2px solid %s"></i>' % (min(d['ld'], 21) / .21, L['mark'])))
 hours = lambda d: '%d:%02d' % d['slept']
@@ -135,13 +136,13 @@ def lay_b(day, look, size=(364, 170)):
         out += at(xt, y, '<div style="%s">%s</div>%s' % (NAME, name, rest), 'k', 'width:%.1fpx;height:%.1fpx;display:flex;flex-direction:column;justify-content:center' % (tw, rh))
     return shell(look, size, out, 'B %s %s' % (day, look))
 def now(day):
-    """Today's widget, as built since Dec 29, 2026, with Tor's Candy finish and arms and the pink aim that are settled already."""
+    """Today's widget, as built since Dec 29, 2026, on the card a new install has."""
     d = DAYS[day]
     if d['r'] is not None: return B.medium(d['sv'], d['ld'], d['r'], d['band'], d['slept'], d['aim'])
-    tor = B.tor(None, None, 112, 'violet')
-    return ('<div class="wg M">%s<div class="mem"></div><div class="in" style="display:grid;grid-template-columns:minmax(0,1fr) 128px minmax(0,1fr);gap:10px;align-items:center">%s'
+    with B.place(B.card()['dark']): tor = B.tor(None, None, 112, 'black' if B.card()['dark'] else 'violet')
+    return ('<div class="wg M" style="%s">%s%s<div class="in" style="display:grid;grid-template-columns:minmax(0,1fr) 128px minmax(0,1fr);gap:10px;align-items:center">%s'
             '<div style="display:flex;flex-direction:column;align-items:center">%s<div style="font-weight:700;font-size:16px;margin-top:2px">Open mTOR</div></div>%s</div></div>'
-            % (W.organelles(360, 166), B.reading('Sleep', '--', '', ''), tor, B.reading('Load', '--', '', '', True)))
+            % (B.ground(), B.insides(360, 166), B.MEM(), B.reading('Sleep', '--', '', ''), tor, B.reading('Load', '--', '', '', True)))
 LAY = {'A': lay_a, 'B': lay_b}
 TITLE = {'A': 'A. Three in a row', 'B': 'B. Tor and two rows'}
 
@@ -174,38 +175,40 @@ SAYS = {'good': 'Sleep 84 after 7:42, ATP 72, Load 12.6 inside its aim of 11.5 t
 def beside():
     out = ''
     for day in FOUR:
-        out += '<h3>%s</h3><p>%s</p>' % (DAYNAME[day], SAYS[day]) + rw(tile('light', now(day), 'Today&rsquo;s widget'), tile('light', lay_a(day, 'light'), TITLE['A']), tile('light', lay_b(day, 'light'), TITLE['B']))
+        out += '<h3>%s</h3><p>%s</p>' % (DAYNAME[day], SAYS[day]) + rw(tile(START, now(day), 'Today&rsquo;s widget'), tile(START, lay_a(day, START), TITLE['A']), tile(START, lay_b(day, START), TITLE['B']))
     return out
 sheet('0-today-and-the-two', 'Today&rsquo;s wide widget, and two with three cells',
-      'Real size, 364 by 170, on a light Home Screen. Left: today&rsquo;s widget, where Sleep and Load are words and a bar. Then the two layouts to pick from. Made-up numbers.', beside(), 1300)
+      'Real size, 364 by 170, on Night blue, the card a new install has. Left: today&rsquo;s widget, where Sleep and Load are words and a bar. Then the two layouts Sergio picked from: he took A. Made-up numbers.', beside(), 1300)
 
 def layout(k):
     out = ''
-    for pair, head in ((('light', 'dark'), 'Light and dark Home Screens'), (('tinted', 'clear'), 'Tinted and clear Home Screens')):
+    for pair, head in ((CARDS, 'On the three cards'), (('tinted', 'clear'), 'Tinted and clear Home Screens')):
         out += '<h3>%s</h3>' % head
-        if pair[0] == 'tinted': out += '<p>iOS draws the widget in one colour here, so there is no Candy and no orange or red. The faces, the fill, the plates and the bent bar say it. The tint is the one picked on the phone: amber is an example.</p>'
+        if pair[0] != 'tinted': out += '<p>The widget takes the card chosen in Settings, on a light and on a dark Home Screen alike. Load is Grape here.</p>'
+        if pair[0] == 'tinted': out += '<p>iOS draws the widget in one colour here, so there is no card and no orange or red. The faces, the fill, the plates and the bent bar say it. The tint is the one picked on the phone: amber is an example.</p>'
         for day in FOUR: out += rw(*(tile(look, LAY[k](day, look), '%s &middot; %s' % (DAYNAME[day], LOOKS[look]['name'])) for look in pair))
     return out
 LEAD = {'A': 'Sleep, Tor and Load stand side by side, Tor the largest, each with its number inside. Names on top. Under Sleep: its bar and the hours slept. Under Load: its bar with today&rsquo;s aim, and the aim in numbers.',
         'B': 'Tor fills the left, as large as he fits. Sleep and Load are two rows on the right: the cell with its number, then the hours slept in large type, or Load&rsquo;s bar and its aim.'}
 for _k, _n in (('A', '1-layout-a'), ('B', '2-layout-b')):
-    sheet(_n, TITLE[_k], LEAD[_k] + ' Real size, 364 by 170. Made-up numbers.', layout(_k), 852)
+    sheet(_n, TITLE[_k], LEAD[_k] + ' Real size, 364 by 170. Made-up numbers.', layout(_k), 1262)
 
 SMALL = (321, 148)
 def smallest():
-    out = ''
+    out = ''; soft, sun = 'soft', 'sunshine'
     for k in 'AB':
         out += '<h3>%s</h3>' % TITLE[k]
         for a, b in (('good', 'widest'), ('morning', 'hard'), ('rest', 'noaim')):
-            out += rw(*(tile('light', LAY[k](x, 'light', SMALL), DAYNAME[x]) for x in (a, b)))
-        out += rw(*(tile('light', LAY[k](x, 'light', SMALL), DAYNAME[x]) for x in ('noatp', 'noload')))
-        out += rw(*(tile('light', LAY[k](x, 'light', SMALL), DAYNAME[x]) for x in ('nosleep', 'old')))
-        out += rw(tile('light', LAY[k]('none', 'light', SMALL), DAYNAME['none']), tile('dark', LAY[k]('noatp', 'dark', SMALL), 'ATP alone missing &middot; Dark'))
-        out += rw(tile('dark', LAY[k]('widest', 'dark', SMALL), 'The widest numbers &middot; Dark'), tile('dark', LAY[k]('rest', 'dark', SMALL), 'On Rest &middot; Dark'))
+            out += rw(*(tile(START, LAY[k](x, START, SMALL), DAYNAME[x]) for x in (a, b)))
+        out += rw(*(tile(START, LAY[k](x, START, SMALL), DAYNAME[x]) for x in ('noatp', 'noload')))
+        out += rw(*(tile(START, LAY[k](x, START, SMALL), DAYNAME[x]) for x in ('nosleep', 'old')))
+        out += rw(tile(START, LAY[k]('none', START, SMALL), DAYNAME['none']), tile(soft, LAY[k]('noatp', soft, SMALL), 'ATP alone missing &middot; Soft light'))
+        out += rw(tile(soft, LAY[k]('widest', soft, SMALL), 'The widest numbers &middot; Soft light'), tile(sun, LAY[k]('rest', sun, SMALL), 'On Rest &middot; Sunshine'))
+        out += rw(tile(sun, LAY[k]('old', sun, SMALL), 'An old score &middot; Sunshine'), tile(soft, LAY[k]('none', soft, SMALL), 'No data yet &middot; Soft light'))
         out += rw(tile('tinted', LAY[k]('widest', 'tinted', SMALL), 'The widest numbers &middot; Tinted'), tile('clear', LAY[k]('rest', 'clear', SMALL), 'On Rest &middot; Clear'))
     return out
 sheet('3-smallest-iphone', 'On the smallest iPhone, with the widest numbers',
-      'Real size, 321 by 148. Sleep 100 after 10:48, ATP 100 and Load 20.0 are the widest each can be. Then a bad night on Rest with an aim that starts at 0, no aim yet, each of the three alone missing, an old score and none. Made-up numbers.', smallest(), 766)
+      'Real size, 321 by 148, on Night blue, then on Soft light and Sunshine. Sleep 100 after 10:48, ATP 100 and Load 20.0 are the widest each can be. Then a bad night on Rest with an aim that starts at 0, no aim yet, each of the three alone missing, an old score and none. Made-up numbers.', smallest(), 766)
 
 # ---------- the sizes, for docs/widget-cells.md ----------
 for _w, _h in ((364, 170), (338, 158), SMALL):
