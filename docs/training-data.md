@@ -80,7 +80,7 @@ A plan is a list of days, at least 1. A day has `name` * and `slots` * (at least
 | `rest` | seconds | rest after a set. None before the set of a superset partner that has fewer sets done and no warm-up set left |
 | `step` | number above 0, in `unit` | load added when the rule calls for it |
 | `warmups` | `{"min","usual","max"}`, whole numbers from 1 | how many warm-up sets: the allowed range and the usual count |
-| `superset` | text | two slots of a day with the same text alternate |
+| `superset` | text | two slots of a day with the same text alternate. Next is the one with a warm-up set left, else the one with the fewest sets done, as on the watch |
 | `technique`, `note` | text | shown with the slot |
 | `restText` | text | the rest as the program words it, shown instead of the seconds: `"about a kettle boil"` |
 | `flag` | text | a warning or marker shown on the slot: `"Mind the lamp"` |
@@ -97,7 +97,7 @@ All parts are optional.
 - `general`: list of `{"text" *, "amount", "optional"}`, done once per workout. It counts as done without the steps marked `"optional": true`.
 - `ramp`: warm-up sets before an exercise. Keys `"1"` to `"9"` are the number of warm-up sets, and each holds that many `{"percent" *, "reps" *}`: the percent of the working load, and reps as text.
 - `roundTo`: a number in `unit`. Warm-up loads are rounded to the nearest multiple of it, and are never below it.
-- `rest`: `{"between", "last"}` in seconds. Ticking a warm-up set starts this rest: `between` before the next warm-up set, `last` before the first working set.
+- `rest`: `{"between", "last"}` in seconds. Ticking a warm-up set starts this rest: `between` before the next warm-up set, `last` before the first working set. Where the program gives no time, the rest running before it ends.
 
 ### History
 
@@ -109,7 +109,7 @@ Sets done before the block, so its first cycle has something to work from. Each 
 
 ### Last time and targets
 
-The last time for an exercise is its newest logged sets in an earlier cycle of the same block, found by exercise id. A cycle with `hold` is passed over when an earlier cycle without it has a log, so a lighter rest cycle does not lower the next target. When none has a log, a `hold` cycle counts. A set is logged when it is ticked, or has both a weight and reps.
+The last time for an exercise is its newest logged sets in an earlier cycle of the same block, found by exercise id. A cycle with `hold` is passed over when an earlier cycle without it has a log, so a lighter rest cycle does not lower the next target. When none has a log, a `hold` cycle counts. A set is logged when it is ticked, or has both a weight and reps that nobody but you put there. So a set you unticked does not count while it still holds a number the app filled in (`filled`, below).
 
 - The programmed exercise looks at the same day only.
 - A swapped exercise looks at every day, also the other days of the current cycle. It takes a weight and reps only from a session of a similar rep range (below): one of this block, else the `history` when the reps it holds are similar, else one of the other blocks. A session with a weight comes first. Such sets raise the weight only when they also make the reps of the slot the exercise was swapped into. With no similar session, last time is still shown, but no weight or reps are taken from it. The target then asks for a weight you can lift for the lowest reps.
@@ -132,7 +132,7 @@ The target comes from those sets and the slot's rule. Every rule reads the reps,
 
 A set is short when it has fewer reps than the slot's `setReps` for it, else `repsLow`, else the first number in `reps`. Only planned sets make a session short, and a set not logged or with blank reps does not. A `hold` cycle is never short. The planned sets are the slot's `sets` less the ones removed with Remove set.
 
-Ticking a set fills its empty fields. The load comes from the target, else from last time (never from another rep range). The reps are the first of these that gives a number:
+Ticking a set fills its empty fields. A done set stays as it is: a number you cleared stays empty, on the watch too, and Use target passes the set over. The load comes from the target, else from last time (never from another rep range). The reps are the first of these that gives a number:
 
 - What the target names: `repsLow` after a raise or a harder start, the planned reps at the same weight or lighter, 2 more than them where a big step asks for it, one more than the best set for `reps`, `repsHigh` when no load was logged.
 - The set's `setReps`.

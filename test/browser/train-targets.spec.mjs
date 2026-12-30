@@ -274,6 +274,7 @@ test('the weight and reps of a warm-up can be typed, stay as typed, and go back 
   await page.locator('#sheet').getByRole('button', { name: /^Focus/ }).click();
   await expect(box).toHaveValue('42.5'); // the same boxes in focus mode
   await expect(await warmBox(page, 'Wobble press', 2, 'Reps')).toHaveValue('4');
+  await warmBox(page, 'Wobble press', 1); // a tap on its line brings its boxes, and the link, back
   await back.click();
   await expect(box).toHaveValue('');
   await expect(box).toHaveAttribute('placeholder', '40');
@@ -294,7 +295,7 @@ test('the warm-up boxes fit a phone: 44 points to tap, 16 for text, nothing past
       // how far the link's tap area reaches into a box or tick of any warm-up
       over: Math.max(...[...row.querySelectorAll('.trlk')].filter(x => !x.hidden).flatMap(x => {
         const a = x.getBoundingClientRect();
-        return [...row.parentElement.querySelectorAll('input, .wtick, .tick')].map(y => y.getBoundingClientRect())
+        return [...row.parentElement.querySelectorAll('input, .tick')].map(y => y.getBoundingClientRect())
           .filter(b => b.left < a.right && b.right > a.left).map(b => Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
       })),
     })));
@@ -309,7 +310,7 @@ test('the warm-up boxes fit a phone: 44 points to tap, 16 for text, nothing past
   await check(warmRows(page, 'Wobble press'));
   await page.getByRole('button', { name: 'Day, focus and program guide' }).click();
   await page.locator('#sheet').getByRole('button', { name: /^Focus/ }).click();
-  await check(page.locator('.warm .set'));
+  await check(warmRows(page, 'Wobble press'));
 });
 
 test('the general warm-up folds away once every step that is not optional is ticked', async ({ context }) => {

@@ -196,7 +196,9 @@ const inStep=(unit,n)=>unit==='lb'?r2(n):Math.round(n*1000)/1000;
 const inUnit=(unit,kg)=>inStep(unit,unit==='lb'?kg/KG_PER_LB:kg);
 const toKg=(unit,v)=>Math.round((unit==='lb'?v*KG_PER_LB:v)*1000)/1000;
 const shownLoad=(unit,v)=>r2(unit===wUnit()?v:toDisp(toKg(unit,v))); // a load in the program's unit, as the screen shows it
-const logged=x=>x.done||x.weight!=null&&x.reps!=null; // a weight alone, never ticked, was not lifted
+/* a set that was lifted. Never ticked, or unticked, it counts only when both numbers are his own: a weight alone was not
+   lifted, and nor was a number the app filled in (filled, above) */
+const logged=x=>x.done||x.weight!=null&&x.reps!=null&&!x.filled;
 /* the last time for the exercise now in a slot: the newest earlier cycle with a log of it. A cycle that holds the loads
    counts only when no other has one, so a lighter rest cycle does not lower the next target. The programmed exercise
    looks at the same day. A swapped one looks at every day, also the other days of this cycle. A block with no such
@@ -406,7 +408,9 @@ function trReps(b,q,t,was,i){
 }
 /* what a tick puts in the empty fields of set i */
 function trPlanSet(b,q,look,i){ // the weight and reps a tick would leave in set i
-  const was=trWas(look,i),x=q.logs[i]||{},load=trFill(look.t,i)??was.load;
+  const x=q.logs[i]||{};
+  if(x.done)return {weight:x.weight,reps:x.reps}; // a done set is left as it is, also with a number cleared
+  const was=trWas(look,i),load=trFill(look.t,i)??was.load;
   return {weight:x.weight??(load==null?null:toKg(b.program.unit,load)),reps:x.reps??trReps(b,q,look.t,was,i)};
 }
 function trFillSet(s,i){
@@ -424,8 +428,10 @@ function lastText(b,last){
   const from=last.cycle!=null?'cycle '+(last.cycle+1)+(last.date?' ('+niceDate(last.date)+')':''):last.label;
   return 'Last time'+(from?', '+from:'')+': '+what;
 }
-function targetText(b,q,t){
+/* short: without the sentence that applies only once every set gets there, for focus mode */
+function targetText(b,q,t,short){
   const unit=b.program.unit,amount=n=>shownLoad(unit,n)+' '+wUnit();
+  const once=sets=>short?'':` Add ${amount(t.step)} once every ${sets}.`;
   const loads=t.fill?[...Array(q.need).keys()].map(i=>trFill(t,i)).filter(n=>n!=null).map(n=>shownLoad(unit,n)):[];
   const at=loads.length?(new Set(loads).size>1?loads.join(', '):loads[0])+' '+wUnit():'';
   const words=t.past?(text,i)=>text.replace(REPS,()=>trPast(q.slot,i)):text=>text;
@@ -436,22 +442,16 @@ function targetText(b,q,t){
     case 'other':return 'No log in a similar rep range. Pick a weight you can lift for the lowest reps.';
     case 'hold':return 'Target: '+(at?at+', ':'')+'same as last time. This cycle holds your loads.';
     case 'every-set':return `Target: ${at} × ${plan} reps. Every set made its reps, so add ${amount(t.step)}.`;
-    case 'repeat':return `Target: ${at} × ${plan} reps, the same weight as last time.`+(t.step?` Add ${amount(t.step)} once every set makes its reps${t.at==null?'':' at '+amount(t.at)}.`:'');
+    case 'repeat':return `Target: ${at} × ${plan} reps, the same weight as last time.`+(t.step?once('set makes its reps'+(t.at==null?'':' at '+amount(t.at))):'');
     case 'lighter':return `Target: ${at} × ${plan} reps. Reps fell short two times in a row, so this is lighter.`;
     case 'away':return 'Target: '+(at?at+', ':'')+'same as last time. No log of this exercise in the last two weeks, so the weight stays.';
     case 'fixed-reps':return `Target: ${at} × ${q.slot.reps} reps. That is ${amount(t.step)} more than your heaviest set last time.`;
     case 'harder':return 'Target: make it harder'+(t.lo?`, then start again at ${t.lo} reps`:'')+`. Every set reached ${t.hi}.`;
     case 'reps':return 'Target: '+(t.aim?t.aim+'+ reps a set':'more reps')+(t.max===null?'':' at '+amount(t.max))+'.'+(t.best===null?'':` Your best set last time had ${t.best}.`);
     case 'up':return `Target: ${at} × ${t.lo} reps. Every set reached ${t.hi}, so add ${amount(t.step)}.`;
-    default:return !at?`Target: ${t.hi} reps on every set.`:t.lower?`Target: ${at}, same weight ${t.lower==='block'?'to start this block':'for the lower reps'}.`:t.unlogged?`Target: ${at}, same weight. Add ${amount(t.step)} once every planned set reaches ${t.hi}.`:`Target: ${at}, more reps than last time. Add ${amount(t.step)} once every set reaches ${t.hi}.`;
+    default:return !at?`Target: ${t.hi} reps on every set.`:t.lower?`Target: ${at}, same weight ${t.lower==='block'?'to start this block':'for the lower reps'}.`:t.unlogged?`Target: ${at}, same weight.`+once('planned set reaches '+t.hi):`Target: ${at}, more reps than last time.`+once('set reaches '+t.hi);
   }
 }
-function targetHTML(b,q,t){
-  const empty=[...Array(q.rows).keys()].some(i=>!(q.logs[i]&&q.logs[i].weight!=null));
-  const can=t.fill&&t.fill.some(n=>n!=null);
-  return `<p class="tg">${esc(targetText(b,q,t))}</p>`+(can?`<button class="btn sm" data-a="trUse" data-s="${q.s}"${empty?'':' disabled'}>Use target</button>`:'');
-}
-
 /* ---------- warm-ups ---------- */
 /* the warm-up sets of a slot, from the program. Their loads come from what is typed today, else the target, else
    the last time. null when the program gives the slot none */
@@ -482,7 +482,7 @@ function warmTick(d){ // ticks or unticks it. A range of reps, or words, is not 
   const w=x.done&&trWarm(b,q,trLook(b,q)),set=w&&w.sets[+d.i];
   if(!set)return x;
   if(x.weight==null&&set.load!==null)fillIn(x,'weight',toKg(b.program.unit,set.load));
-  if(x.reps==null&&/^\d+$/.test(set.reps))fillIn(x,'reps',+set.reps);
+  if(x.reps==null&&isRepsNum(set.reps))fillIn(x,'reps',+set.reps);
   return x;
 }
 function trWarmSteps(b,c,d,q){ // how many warm-up sets the slot has, and their steps
@@ -501,27 +501,21 @@ function trWarm(b,q,{last,t},v=ui.tr){
   return {n,min:r.min,max:r.max,base,ticks,sets:steps.map((x,i)=>({percent:x.percent,reps:x.reps,load:load(x.percent),own:warmFind(b,v.c,v.d,q.s,q.id,i)||{}}))};
 }
 /* the weight and reps boxes of warm-up set i. The suggestion stands in an empty one, so clearing it goes back to that */
-function warmFields(b,q,x,i,cls=''){
+function warmFields(b,q,x,i){
   const u=wUnit(),name=esc(q.ex.name),at=`data-s="${q.s}" data-i="${i}" autocomplete="off"`,load=x.load===null?'':shownLoad(b.program.unit,x.load);
-  return [`<input class="${cls} plan" id="ww-${q.s}-${i}" data-ww="weight" ${at} inputmode="decimal" aria-label="Weight in ${u}, ${name} warm-up set ${i+1}" placeholder="${load}" value="${x.own.weight==null?'':r2(toDisp(x.own.weight))}">`,
-    `<input class="${cls} plan" id="wr-${q.s}-${i}" data-ww="reps" ${at} inputmode="numeric" aria-label="Reps, ${name} warm-up set ${i+1}" placeholder="${esc(x.reps)}" value="${x.own.reps==null?'':r2(x.own.reps)}">`];
+  const reps=ui.focus&&!isRepsNum(x.reps)?'':esc(x.reps);
+  return [`<input class="plan" id="ww-${q.s}-${i}" data-ww="weight" ${at} inputmode="decimal" aria-label="Weight in ${u}, ${name} warm-up set ${i+1}" placeholder="${load}" value="${x.own.weight==null?'':r2(toDisp(x.own.weight))}">`,
+    `<input class="plan" id="wr-${q.s}-${i}" data-ww="reps" ${at} inputmode="numeric" aria-label="Reps, ${name} warm-up set ${i+1}" placeholder="${reps}" value="${x.own.reps==null?'':r2(x.own.reps)}">`];
 }
 const warmOwn=x=>['weight','reps'].some(f=>x[f]!=null&&!(x.filled||{})[f]); // a number of his own, not the suggestion
+/* A range of reps, or words, is not a number to save. In focus mode an empty field shows only what a tick saves there:
+   anything else from the plan is named under the set, and the field stays empty */
+const isRepsNum=text=>/^\d+$/.test(text),isRepsSpan=text=>/^\d+(\s*[-–]\s*\d+)?$/.test(text);
 /* what the boxes of a warm-up set cannot say: how heavy it is while there is no weight to work it out from, and reps
    that are more than a number */
-const warmSays=(w,x)=>[w.base===null?x.percent+'% of your working weight':'',/^\d+(\s*[-–]\s*\d+)?$/.test(x.reps)?'':esc(x.reps)+' reps'].filter(Boolean).join(', ');
+const warmSays=(w,x)=>[w.base===null?x.percent+'% of your working weight':'',isRepsSpan(x.reps)?'':esc(x.reps)+' reps'].filter(Boolean).join(', ');
 /* shown once a number was changed */
 const warmBack=(b,q,x,i)=>`<button class="trlk" id="wb-${q.s}-${i}" data-a="trWarmPlan" data-s="${q.s}" data-i="${i}" aria-label="Use the suggestion, ${esc(q.ex.name)} warm-up set ${i+1}"${warmOwn(x.own)?'':' hidden'}>Use ${x.load===null?'':shownLoad(b.program.unit,x.load)+' '+wUnit()+' × '}${esc(x.reps)} reps</button>`;
-const wtick=(on,attrs,label)=>`<button class="btn round wtick${on?' on':''}" ${attrs} aria-pressed="${!!on}" aria-label="${label}">✓</button>`;
-function warmHTML(b,q,look){
-  const w=trWarm(b,q,look);if(!w)return '';
-  const name=esc(q.ex.name);
-  const arrow=(d,label,sign,can)=>`<button class="btn round" data-a="trWarmN" data-s="${q.s}" data-n="${d}" aria-label="${label}, ${name}"${can?'':' disabled'}>${sign}</button>`;
-  return `<div class="warm"><div class="warmhead"><span class="micro">Warm-up · ${plural(w.n,'set')}</span>${w.max>w.min?arrow(-1,'Fewer warm-up sets','−',w.n>w.min)+arrow(1,'More warm-up sets','+',w.n<w.max):''}</div>`
-    +(w.sets.length?`<div class="sethead" aria-hidden="true"><span></span><span class="micro">Weight (${wUnit()})</span><span class="micro">Reps</span><span></span></div>`:'')
-    +w.sets.map((x,i)=>`<div class="set"><span class="micro">W${i+1}</span>${warmFields(b,q,x,i,'inp').join('')}${wtick(w.ticks[i],`data-a="trWarmTick" data-s="${q.s}" data-i="${i}"`,`${name} warm-up set ${i+1} done`)}<span class="wl">${warmSays(w,x)} ${warmBack(b,q,x,i)}</span></div>`).join('')
-    +(w.base===null&&w.sets.length?'<p class="note">Type a weight for set 1 to see the warm-up weights.</p>':'')+'</div>';
-}
 /* a mark that is not pressed: done */
 const DONE='<span class="trmark" role="img" aria-label="Done">✓</span>';
 /* a 44 point circle that is pressed: dashed, or lime with a tick */
@@ -545,10 +539,10 @@ function trRefresh(){
   const v=ui.tr,b=blocks()[v.b];
   for(const q of trSlots(b,v.c,v.d)){
     if(q.skip)continue;
-    const look=trLook(b,q),tg=$('#tg-'+q.s),tgs=$('#tgs-'+q.s),wu=$('#wu-'+q.s); // tg- on the focus card, tgs- in the sheet
-    if(tg)tg.innerHTML=targetHTML(b,q,look.t);
+    const look=trLook(b,q),tg=$('#tg-'+q.s),tgs=$('#tgs-'+q.s),wu=$('#wu-'+q.s); // tg- in focus mode, tgs- in the sheet
+    if(tg)tg.textContent=targetText(b,q,look.t,true);
     if(tgs)tgs.innerHTML=trTargetHTML(b,q,look.t);
-    if(wu)wu.innerHTML=ui.focus?warmHTML(b,q,look):trWarmRows(b,q,look);
+    if(wu)wu.innerHTML=trWarmRows(b,q,look);
   }
 }
 const restText=n=>n<60?n+' sec':Math.floor(n/60)+(n%60?':'+z2(n%60):'')+' min';
@@ -560,12 +554,6 @@ const REST_MIN=15,REST_MAX=600,REST_STEP=15,REST_USUAL=90;
 const restPlan=q=>q.ex.rest??q.slot.rest??REST_USUAL;
 const restOf=(b,q)=>hasKey(b.rest,q.id)?b.rest[q.id]:restPlan(q);
 const trRow=q=>[...Array(q.rows).keys()].find(i=>!(q.logs[i]&&q.logs[i].done)); // the first set not ticked
-/* the exercise whose turn it is: the first with a set not ticked, an added one too, as in trFollow. A superset takes
-   turns, so there the one furthest behind */
-function trNextUp(list){
-  const due=list.filter(x=>!x.skip&&trRow(x)!==undefined),pair=due[0]&&due[0].slot.superset;
-  return pair?due.filter(x=>x.slot.superset===pair).sort((x,y)=>x.done-y.done)[0]:due[0];
-}
 /* The set to do next in an exercise: a warm-up set until a working set is ticked, then the first not ticked. null when
    there is none. The card, the rest bar and the row in the sheet of the day all name this one */
 function trTurn(b,c,d,q){
@@ -573,13 +561,23 @@ function trTurn(b,c,d,q){
   return warm>=0?{warm:true,i:warm,of:w.ticks.length}:set===undefined?null:{warm:false,i:set,of:q.rows};
 }
 const trTurnName=t=>(t.warm?'warm-up ':'set ')+(t.i+1);
-/* where to go after a set in slot s: the superset partner, else s until it is done, else the next unfinished one */
-function trFollow(b,c,d,s){
-  const list=trSlots(b,c,d),open=x=>x&&!x.skip&&trRow(x)!==undefined,i=list.findIndex(x=>x.s===s);
-  const unit=trUnits(b,c,d).find(u=>u.includes(s)),at=unit.indexOf(s);
-  const partner=unit.slice(at+1).concat(unit.slice(0,at)).map(n=>list.find(x=>x.s===n)).find(open);
-  return partner||list.slice(i).concat(list.slice(0,i)).find(open)||null;
+/* whose turn it is in one superset, or in an exercise on its own, as the watch picks it (next in WorkoutStore.swift): one
+   with a warm-up set left, else the one with the fewest sets done, an added one too. s: the slot just done. A warm-up
+   looks there first, and a tie in sets done goes to the one after it. undefined with no set left */
+function trDue(b,c,d,group,s){
+  const at=group.findIndex(x=>x.s===s),from=n=>group.slice(n).concat(group.slice(0,n)).filter(x=>!x.skip&&trRow(x)!==undefined);
+  return from(Math.max(at,0)).find(x=>(trTurn(b,c,d,x)||{}).warm)||from(at+1).sort((x,y)=>x.done-y.done)[0];
 }
+/* where to go after a set in slot s: its superset, then those after it, then those before. With no s, where to start */
+function trFollow(b,c,d,s,list=trSlots(b,c,d)){
+  const units=trUnits(b,c,d),i=Math.max(0,units.findIndex(u=>u.includes(s)));
+  for(const unit of units.slice(i).concat(units.slice(0,i))){
+    const x=trDue(b,c,d,unit.map(n=>list.find(q=>q.s===n)),s);
+    if(x)return x;
+  }
+  return null;
+}
+const trNextUp=(b,c,d,list)=>trFollow(b,c,d,undefined,list);
 /* The running rest is kept apart from the data, so a backup or a restore never carries one. It is worked out from
    the clock time it ends, so it is right after a lock or a reload. It belongs to the set whose tick started it:
    once that set is not ticked, by Undo or otherwise, the rest is over and gone */
@@ -613,7 +611,7 @@ function restStart(s,i,warm){
   if(warm){
     const w=trWarmSteps(b,v.c,v.d,q),times=(b.program.warmup||{}).rest||{};
     sec=w&&w.steps.some((_,n)=>!w.ticks[n])?times.between:times.last;
-    if(!sec)return;
+    if(!sec){rest=null;restKeep();return} // no rest here, so an older one is over too, as on the watch
   }else if(trNoRest(b,v.c,v.d,s,i)){rest=null;restKeep();return} // the partner's set comes now, so an older rest is over too
   rest={b:v.b,c:v.c,d:v.d,s,i,warm:!!warm,ex:q.id,end:Date.now()+sec*1000,rang:false};restKeep();
   noWake=false;unlockAudio();
@@ -624,11 +622,10 @@ function undoableRest(msg,change,open){
   const moved=JSON.stringify(rest)!==JSON.stringify(held); // a rest this did not touch stays as it is by then
   const undo=moved?()=>{rest=held;restKeep();back()}:back;
   // focus mode goes back to the exercise of that set, and the Train screen opens the card that was open
-  done(msg,ui.focus?()=>{if(ui.focus)ui.focus.s=at;undo()}:open===undefined?undo:()=>{if(ui.tr)trPin(open);undo()});
+  done(msg,ui.focus?()=>{if(ui.focus){ui.focus.s=at;ui.set=null}undo()}:open===undefined?undo:()=>{if(ui.tr)trPin(open);undo()});
 }
-function restNext({b,q}){ // what comes after this rest: the slot, and the line that names it
-  // a warm-up set's rest stays with its exercise, while that has a set left
-  const x=rest.warm&&!q.skip&&trRow(q)!==undefined?q:trFollow(b,rest.c,rest.d,rest.s);
+function restNext({b}){ // what comes after this rest: the slot, and the line that names it
+  const x=trFollow(b,rest.c,rest.d,rest.s);
   if(!x)return {line:'Every exercise on this day is done.'};
   const t=trTurn(b,rest.c,rest.d,x);
   return {s:x.s,i:t.i,warm:t.warm,line:`Next: ${x.ex.name}, ${trTurnName(t)}`};
@@ -684,65 +681,27 @@ function restWake(){
     },()=>{waking=false;noWake=true});
   }else if(!want&&wake){const w=wake;wake=null;Promise.resolve(w.release()).catch(()=>{})}
 }
-function restTimeHTML(b,q){
-  const n=restOf(b,q),name=esc(q.ex.name);
-  const step=(d,label,sign,can)=>`<button class="btn round" data-a="trRest" data-s="${q.s}" data-n="${d}" aria-label="${label}, ${name}"${can?'':' disabled'}>${sign}</button>`;
-  return `<div class="resttime"><span class="micro">Rest time</span>${step(-REST_STEP,'Shorter rest time','−',n>REST_MIN)}<b>${clock(n)}</b>${step(REST_STEP,'Longer rest time','+',n<REST_MAX)}${hasKey(b.rest,q.id)?`<button class="btn sm" data-a="trRestPlan" data-s="${q.s}">Use program time</button>`:''}</div>`;
-}
 /* a note on the card it belongs to. A tap opens it where it is typed */
 function noteHTML(q){
   const n=noteOf(q.id);
   return n?`<button class="mynote" data-a="trSheet" data-s="${q.s}" data-note="1">${PEN}<span><b>Your note.</b> ${esc(n)}</span></button>`:'';
 }
-/* the card of focus mode: the name is the title, and the notes are always open. partners: the superset partners' names */
-function exCard(b,q,partners){
-  const {s,slot,ex,logs,rows}=q,v=ui.tr,name=esc(ex.name),u=wUnit(),swapped=q.id!==slot.exercise;
-  const head=`<div class="exhead"><h1>${name}</h1></div>`
-    +(swapped?`<p class="note">Swapped in for ${esc(b.program.exercises[slot.exercise].name)}, this workout only.</p>`:'')
-    +(partners?`<p class="note">Superset with ${esc(partners)}.</p>`:'');
-  if(q.skip)return `<div class="ex" id="ex-${s}">${head}<p class="note">Skipped.</p><div class="btns"><button class="btn sm" data-a="trBack" data-s="${s}">Bring back</button></div></div>`;
-  const look=trLook(b,q),past=lastText(b,look.last),unit=b.program.unit;
-  const set=i=>{
-    const x=logs[i]||{},at=`data-s="${s}" data-i="${i}"`,val=n=>n==null?'':r2(n),was=trWas(look,i);
-    return `<div class="set${x.done?' done':''}"><span class="micro">Set ${i+1}</span>
-    <input class="inp" id="w-${s}-${i}" data-tw="weight" ${at} inputmode="decimal" autocomplete="off" aria-label="Weight in ${u}, ${name} set ${i+1}" placeholder="${was.load==null?'':shownLoad(unit,was.load)}" value="${x.weight==null?'':val(toDisp(x.weight))}">
-    <input class="inp" id="r-${s}-${i}" data-tw="reps" ${at} inputmode="numeric" autocomplete="off" aria-label="Reps, ${name} set ${i+1}" placeholder="${esc(trReps(b,q,look.t,was,i)??((slot.setReps||[])[i]||slot.reps))}" value="${val(x.reps)}">
-    <button class="btn round tick${x.done?' on':''}" data-a="trTick" ${at} aria-pressed="${!!x.done}" aria-label="${name} set ${i+1} done">✓</button></div>`;
-  };
-  return `<div class="ex" id="ex-${s}">${head}${noteHTML(q)}
-  <p class="note">${planText(q,trPause(b,q))}</p>
-  ${slot.flag?`<p class="note"><span class="chip sun">${esc(slot.flag)}</span></p>`:''}${slot.technique?`<p class="note">${esc(slot.technique)}</p>`:''}
-  ${past?`<p class="note">${esc(past)}</p>`:''}<div id="tg-${s}">${targetHTML(b,q,look.t)}</div><div id="wu-${s}">${warmHTML(b,q,look)}</div>
-  <div class="sethead" aria-hidden="true"><span></span><span class="micro">Weight (${u})</span><span class="micro">Reps</span><span></span></div>
-  ${[...Array(rows).keys()].map(set).join('')}
-  ${restTimeHTML(b,q)}
-  <div class="btns"><button class="btn sm" data-a="trAdd" data-s="${s}">Add set</button>${rows>1?`<button class="btn sm" data-a="trRemove" data-s="${s}">Remove set</button>`:''}<button class="btn sm" data-a="trSkip" data-s="${s}">Skip exercise</button>${trChoices(b,s).length?`<button class="btn sm" data-a="trSwap" data-s="${s}">Swap exercise</button>`:''}${swapped?`<button class="btn sm" data-a="trOriginal" data-s="${s}">Use original</button>`:''}</div><div class="fnotes">${cueHTML(b,q)}</div></div>`;
-}
 function trPause(b,q){const own=b.rest[q.id]||q.ex.rest;return own?restText(own):q.slot.restText||(q.slot.rest?restText(q.slot.rest):'')}
-const planText=(q,pause)=>[plural(q.need,'set'),esc(q.slot.reps)+' reps',q.slot.effort?'effort '+esc(q.slot.effort):'',pause?'rest '+esc(pause):''].filter(Boolean).join(' · ');
-/* what the program says about the exercise, and the load step */
-function cueHTML(b,q){
-  const {s,slot,ex}=q,unit=b.program.unit;
-  const notes=[ex.cue,slot.note,'How to progress: '+b.program.rules[slot.rule].text].filter(Boolean).map(t=>`<p class="note">${esc(t)}</p>`).join('');
-  if(!slot.step)return notes;
-  const usual=r2(toDisp(toKg(unit,slot.step))),own=hasKey(b.steps,q.id)?r2(toDisp(b.steps[q.id])):usual;
-  return notes+`<label class="field step"><span class="micro">Load step (${wUnit()})</span><input data-step="${s}" inputmode="decimal" autocomplete="off" placeholder="${usual}" value="${own}"></label>`;
-}
 /* focus mode: the day on screen, one exercise at a time, in the order it is done. ui.focus.s is its slot */
 function vFocus(){
   const v=ui.tr,b=blocks()[v.b],list=trSlots(b,v.c,v.d);
   const at=Math.max(0,list.findIndex(x=>x.s===ui.focus.s)),q=list[at];ui.focus.s=q.s;
-  const todo=list.filter(x=>!x.skip),over=todo.length>0&&!trNextUp(list),sets=trTicked(list),t=b.times[trKey(v.c,v.d)];
-  const partners=trUnits(b,v.c,v.d).find(u=>u.includes(q.s)).filter(s=>s!==q.s).map(s=>list.find(x=>x.s===s).ex.name);
+  const todo=list.filter(x=>!x.skip),over=todo.length>0&&!trNextUp(b,v.c,v.d,list),sets=trTicked(list),t=b.times[trKey(v.c,v.d)];
+  const through=q.skip||trRow(q)===undefined; // no set left to do here, so Next is the next step
   const step=(n,label,pri,can)=>`<button class="btn${pri?' pri':''}" data-a="focusStep" data-n="${n}"${can?'':' disabled'}>${label}</button>`;
-  return `<div class="focus"><div class="fhead"><div class="micro">Cycle ${v.c+1} · ${esc(trDay(b,v.c,v.d).name)} · ${at+1} of ${list.length}</div><button class="btn sm${over?' pri':''}" data-a="focusOff">Close</button></div>`
+  return `<div class="focus"><div class="fhead"><div class="micro">${esc(trDay(b,v.c,v.d).name)} · ${at+1} of ${list.length}</div><button class="btn sm${over?' pri':''}" data-a="focusOff">Close</button></div>`
     // a finished workout has its fibres across the top, every one striped, where the dots for the exercises were
     +(over?`<p class="fsets">${fibres(list).filter(Boolean).length} of ${fibres(list).length} sets done.</p>${fibHTML(fibres(list))}<div class="fdone" role="status"><div><div><h2>Workout done</h2><p class="ans">${plural(sets,'set')}${t?' · '+plural(Math.round((t.end-t.start)/6e4),'minute'):''}</p></div><span class="bigtick" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></div></div>`
       :`<div class="fdots" aria-hidden="true">${list.map(x=>`<i class="${x.s===q.s?'on':x.skip||trRow(x)===undefined?'done':''}"></i>`).join('')}</div>`)
-    +exCard(b,q,partners.join(' and '))
-    +`<div class="fnav"><div>${step(-1,'Previous',false,at>0)}${step(1,'Next',!over,at<list.length-1)}</div></div></div>`;
+    +`<div class="trn">${trCard(b,list,q)}</div>`
+    +`<div class="fnav"><div>${step(-1,'Previous',false,at>0)}${step(1,'Next',!over&&through,at<list.length-1)}</div></div></div>`;
 }
-function focusTo(s){ui.focus.s=s;render();window.scrollTo(0,0)}
+function focusTo(s){ui.focus.s=s;ui.set=null;render();window.scrollTo(0,0)}
 function focusStep(n){ // to the exercise before or after, none past either end
   const v=ui.tr,list=trSlots(blocks()[v.b],v.c,v.d),to=list[list.findIndex(x=>x.s===ui.focus.s)+n];
   if(to)focusTo(to.s);
@@ -757,7 +716,7 @@ const PEN='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.5L16 4
 const trHere=()=>trKey(ui.tr.b,ui.tr.c,ui.tr.d);
 const trPin=s=>{ui.ex={k:trHere(),s};ui.set=null};
 /* null on a finished day with nothing tapped */
-const trOpenOne=list=>ui.ex&&ui.ex.k===trHere()&&list.find(q=>q.s===ui.ex.s)||trNextUp(list)||null;
+const trOpenOne=list=>ui.ex&&ui.ex.k===trHere()&&list.find(q=>q.s===ui.ex.s)||trNextUp(blocks()[ui.tr.b],ui.tr.c,ui.tr.d,list)||null;
 const trPartners=(b,list,s)=>trUnits(b,ui.tr.c,ui.tr.d).find(u=>u.includes(s)).filter(n=>n!==s).map(n=>list.find(x=>x.s===n).ex.name);
 /* the load a tick would put in set i, as shown */
 function trPlanLoad(b,look,i){
@@ -791,7 +750,7 @@ function trPlanWords(b,q){
   return [plural(q.need,'set')+' of '+span(q.slot.reps)+' reps',e?'effort '+(/^\d+(\s*[-–]\s*\d+)?$/.test(e)?span(e)+' of 10':e):'',pause?'rest '+pause:''].filter(Boolean).join(', ');
 }
 function trTargetHTML(b,q,t){
-  const text=targetText(b,q,t).replace(/^Target: /,''),empty=[...Array(q.rows).keys()].some(i=>!(q.logs[i]&&q.logs[i].weight!=null));
+  const text=targetText(b,q,t).replace(/^Target: /,''),empty=[...Array(q.rows).keys()].some(i=>{const x=q.logs[i];return !(x&&(x.done||x.weight!=null))});
   return `<p>${esc(text[0].toUpperCase()+text.slice(1))}</p>`+(t.fill&&t.fill.some(n=>n!=null)?`<button class="btn" data-a="trUse" data-s="${q.s}"${empty?'':' disabled'}>Use target</button>`:'');
 }
 /* a weight or reps as a set line shows it */
@@ -811,9 +770,12 @@ const trNowHTML=(title,aside,fields,tick,says,what)=>`<div class="trnow"><div cl
 const trFixHTML=(title,aside,fields,tick,what)=>`<div class="trnow"><div class="trhead"><span><b>${title}, done</b>${aside.mu}</span>${aside.link}${DONE}</div>${fields}<div class="trpair"><button class="btn" data-a="trSetClose" aria-label="Save, ${what}">Save</button><button class="btn" ${tick} aria-label="Mark not done, ${what}">Mark not done</button></div></div>`;
 /* a set without the fields: a line that moves them there, and its tick */
 const trSetLine=(done,at,name,mu,amount,tick)=>`<div class="trline${done?'':' todo'}"><button class="trset" data-a="trSetOpen" ${at}>${mu?`<span><b>${name}</b>${mu}</span>`:`<b>${name}</b>`}<span class="amt">${amount}</span></button>${tick}</div>`;
-const trInputs=(weight,reps)=>`<div class="trin">${weight}
+/* focus mode names the two fields once, above them. The card has the units beside them */
+const trInputs=(weight,reps)=>ui.focus?`<div class="sethead" aria-hidden="true"><span class="micro">Weight (${wUnit()})</span><span class="micro">Reps</span></div><div class="trin">${weight}${reps}</div>`
+  :`<div class="trin">${weight}
     <span class="u">${wUnit()}</span><span class="x" aria-hidden="true">×</span>
     ${reps}<span class="u">reps</span></div>`;
+const trPlanned=text=>`<span class="mu">Planned: ${esc(text)}${isRepsSpan(text)?' reps':''}</span>`;
 /* the exercise's own warm-up sets, before set 1 */
 function trWarmRows(b,q,look){
   const w=trWarm(b,q,look);if(!w)return '';
@@ -821,27 +783,31 @@ function trWarmRows(b,q,look){
   return w.sets.map((x,i)=>{
     const done=w.ticks[i],title='Warm-up '+(i+1),what=`${name} warm-up set ${i+1}`,at=`data-s="${s}" data-i="${i}"`,tick=`data-a="trWarmTick" ${at}`;
     const says=warmSays(w,x),mu=says?`<span class="mu">${says}</span>`:'';
-    if(trSame(now,true,i))return trNowHTML(title,{mu,link:warmBack(b,q,x,i)},trInputs(...warmFields(b,q,x,i)),tick,'Done',what);
-    if(trSame(fix,true,i))return trFixHTML(title,{mu,link:warmBack(b,q,x,i)},trInputs(...warmFields(b,q,x,i)),tick,what);
+    // beside its fields, focus mode also names a range: the reps field is empty there
+    const range=ui.focus&&isRepsSpan(x.reps)&&!isRepsNum(x.reps)?trPlanned(x.reps):'',aside={mu:mu+range,link:warmBack(b,q,x,i)};
+    if(trSame(now,true,i))return trNowHTML(title,aside,trInputs(...warmFields(b,q,x,i)),tick,'Done',what);
+    if(trSame(fix,true,i))return trFixHTML(title,aside,trInputs(...warmFields(b,q,x,i)),tick,what);
     const load=x.own.weight!=null?r2(toDisp(x.own.weight)):x.load===null?null:shownLoad(b.program.unit,x.load);
-    const reps=x.own.reps??(/^\d+(\s*[-–]\s*\d+)?$/.test(x.reps)?x.reps:null); // other words are under the name
+    const reps=x.own.reps??(isRepsSpan(x.reps)?x.reps:null); // other words are under the name
     return trSetLine(done,at+' data-warm="1"',title+(fix&&trSame(turn,true,i)?', next':''),mu,trAmt(load,reps),trCircle(done,tick,what+' done'));
   }).join('')+(w.base===null&&w.sets.length?'<p class="mu">Type a weight for set 1 to see the warm-up weights.</p>':'');
 }
 function trSetsHTML(b,q,look){
   const {s,slot,ex,logs,rows}=q,name=esc(ex.name),u=wUnit(),{turn,fix,now}=trNowSet(b,q);
   const done=i=>!!(logs[i]&&logs[i].done),at=i=>`data-s="${s}" data-i="${i}"`;
+  const planText=i=>(slot.setReps||[])[i]||slot.reps,saves=i=>trReps(b,q,look.t,trWas(look,i),i); // saves: the reps a tick puts in
   const fields=i=>{
-    const x=logs[i]||{},load=done(i)?null:trPlanLoad(b,look,i),reps=done(i)?null:trReps(b,q,look.t,trWas(look,i),i);
+    const x=logs[i]||{},load=done(i)?null:trPlanLoad(b,look,i),reps=done(i)?null:saves(i);
     return trInputs(`<input class="${load===null?'':'plan'}" id="w-${s}-${i}" data-tw="weight" ${at(i)} inputmode="decimal" autocomplete="off" aria-label="Weight in ${u}, ${name} set ${i+1}" placeholder="${load??''}" value="${x.weight==null?'':r2(toDisp(x.weight))}">`,
-      `<input class="${reps===null?'':'plan'}" id="r-${s}-${i}" data-tw="reps" ${at(i)} inputmode="numeric" autocomplete="off" aria-label="Reps, ${name} set ${i+1}" placeholder="${esc(done(i)?'':reps??((slot.setReps||[])[i]||slot.reps))}" value="${x.reps==null?'':r2(x.reps)}">`);
+      `<input class="${reps===null?'':'plan'}" id="r-${s}-${i}" data-tw="reps" ${at(i)} inputmode="numeric" autocomplete="off" aria-label="Reps, ${name} set ${i+1}" placeholder="${esc(done(i)||ui.focus&&reps===null?'':reps??planText(i))}" value="${x.reps==null?'':r2(x.reps)}">`);
   };
   const amount=i=>{
     const x=logs[i]||{};
     return trAmt(x.weight!=null?r2(toDisp(x.weight)):done(i)?null:trPlanLoad(b,look,i),done(i)?x.reps:x.reps??trPlanReps(b,q,look,i));
   };
   return [...Array(rows).keys()].map(i=>{
-    const tick=`data-a="trTick" ${at(i)}`,what=`${name} set ${i+1}`,aside={mu:'',link:''};
+    const tick=`data-a="trTick" ${at(i)}`,what=`${name} set ${i+1}`;
+    const aside={mu:ui.focus&&!done(i)&&saves(i)===null?trPlanned(planText(i)):'',link:''};
     if(trSame(now,false,i))return trNowHTML('Set '+(i+1),aside,fields(i),tick,trNoRest(b,ui.tr.c,ui.tr.d,s,i)?'Done':'Done, start rest',what);
     if(trSame(fix,false,i))return trFixHTML('Set '+(i+1),aside,fields(i),tick,what);
     return trSetLine(done(i),at(i),`Set ${i+1}${fix&&trSame(turn,false,i)?', next':''}`,'',amount(i),trCircle(done(i),tick,what+' done'));
@@ -852,16 +818,18 @@ function trTechnique(t){
   const m=t.match(/^([^.:]{1,40}[.:])(\s[\s\S]*)?$/);
   return m?`<b>${esc(m[1])}</b>${esc(m[2]||'')}`:esc(t);
 }
+/* the open exercise, on Train and in focus mode. There it is the screen: the name is the title, and the target stands
+   under last time */
 function trCard(b,list,q){
-  const {s,slot,ex}=q,name=esc(ex.name),partners=trPartners(b,list,s);
-  const head=`<div class="exhead"><h2>${name}</h2><button class="btn round" data-a="trSheet" data-s="${s}" aria-label="More for ${name}">${DOTS}</button></div>`;
-  if(q.skip)return `<div class="card ex trx" id="ex-${s}">${head}<p>${q.done?`Skipped today, after ${plural(q.done,'set')}.`:'Skipped today. Its sets do not count.'}</p><button class="btn full" data-a="trBack" data-s="${s}">Bring back</button></div>`;
+  const {s,slot,ex}=q,name=esc(ex.name),partners=trPartners(b,list,s),h=ui.focus?'h1':'h2',cls=ui.focus?'ex trx':'card ex trx';
+  const head=`<div class="exhead"><${h}>${name}</${h}><button class="btn round" data-a="trSheet" data-s="${s}" aria-label="More for ${name}">${DOTS}</button></div>`;
+  if(q.skip)return `<div class="${cls}" id="ex-${s}">${head}<p>${q.done?`Skipped today, after ${plural(q.done,'set')}.`:'Skipped today. Its sets do not count.'}</p><button class="btn full" data-a="trBack" data-s="${s}">Bring back</button></div>`;
   const look=trLook(b,q);
-  return `<div class="card ex trx" id="ex-${s}">${head}
+  return `<div class="${cls}" id="ex-${s}">${head}
   ${slot.flag?`<p><span class="chip sun">${esc(slot.flag)}</span></p>`:''}${noteHTML(q)}
   ${q.id!==slot.exercise?`<p><b>Swapped in</b> for ${esc(b.program.exercises[slot.exercise].name)}, this workout only. <button class="trlk" data-a="trOriginal" data-s="${s}">Use original</button></p>`:''}
   ${partners.length?`<p><b>Superset</b> with ${esc(andList(partners))}. They take turns.</p>`:''}${slot.technique?`<p>${trTechnique(slot.technique)}</p>`:''}
-  <p class="mu">${esc(look.last?trLastShort(b,look.last):'Last time: none yet')}</p>
+  <p class="mu">${esc(look.last?trLastShort(b,look.last):'Last time: none yet')}</p>${ui.focus?`<p id="tg-${s}">${esc(targetText(b,q,look.t,true))}</p>`:''}
   <div class="trsets"><div class="trwu" id="wu-${s}">${trWarmRows(b,q,look)}</div>${trSetsHTML(b,q,look)}</div></div>`;
 }
 /* an exercise still to come, as one line */
@@ -901,7 +869,7 @@ function vTrain(){
   else if(ui.focus)return vFocus();
   if(!v)return `<div class="top"><div><h1>Train</h1></div></div><div class="card none"><div class="petri sleeps" aria-hidden="true"><div>${tor('asleep')}</div></div><div><h2 id="leadp">No training program yet.</h2><p>mTOR does not make programs. It reads one from a .json file: a set number of weeks with your days, exercises and sets. Save the file to Files on this iPhone, then tap Load program file.</p></div><button class="btn pri" data-a="loadProgram">Load program file</button></div><input type="file" id="progfile" accept="application/json,.json" style="display:none">`;
   const b=blocks()[v.b],p=b.program,cy=p.cycles[v.c],day=trDay(b,v.c,v.d),list=trSlots(b,v.c,v.d);
-  const todo=list.filter(x=>!x.skip),nx=trNextUp(list),open=trOpenOne(list),over=todo.length>0&&!nx;
+  const todo=list.filter(x=>!x.skip),nx=trNextUp(b,v.c,v.d,list),open=trOpenOne(list),over=todo.length>0&&!nx;
   const fib=fibres(list),saved=!over&&trSaved(b,v.c,v.d);
   const first=list.flatMap(q=>q.logs.filter(x=>x&&x.done&&x.date).map(x=>x.date)).sort()[0];
   // ticked sets no card shows: the program has changed since, and they stay under the names they were logged with
@@ -929,10 +897,10 @@ function vTrain(){
 /* the dots at the top: focus mode, the program guide, and which day is on screen */
 function trDaySheet(){
   const v=ui.tr,b=blocks()[v.b],p=b.program,cy=p.cycles[v.c],day=trDay(b,v.c,v.d),list=trSlots(b,v.c,v.d),ids=Object.keys(blocks());
-  const nx=trNextUp(list),turn=nx&&trTurn(b,v.c,v.d,nx);
+  const nx=trNextUp(b,v.c,v.d,list),turn=nx&&trTurn(b,v.c,v.d,nx);
   const row=(label,attrs,sub,right=NEXT)=>`<button class="trrow" ${attrs}><span class="nm"><b>${label}</b>${sub?`<span class="mu">${sub}</span>`:''}</span>${right}</button>`;
   const dayRow=(x,d)=>{
-    const l=trSlots(b,v.c,d),todo=l.filter(q=>!q.skip),all=todo.reduce((n,q)=>n+q.rows,0),did=todo.reduce((n,q)=>n+q.done,0),full=todo.length>0&&!trNextUp(l),saved=trSaved(b,v.c,d),on=d===v.d;
+    const l=trSlots(b,v.c,d),todo=l.filter(q=>!q.skip),all=todo.reduce((n,q)=>n+q.rows,0),did=todo.reduce((n,q)=>n+q.done,0),full=todo.length>0&&!trNextUp(b,v.c,d,l),saved=trSaved(b,v.c,d),on=d===v.d;
     const line='Day '+(d+1)+' · '+(!todo.length?'Skipped':full?'Done':saved?'Done, '+did+' of '+all+' sets':did?did+' of '+all+' sets done':plural(all,'set'));
     return row(esc(x.name),`data-a="trPick" data-d="${d}" aria-pressed="${on}"`,line,on?'<span class="chip vt">Open now</span>':full||saved?DONE:NEXT);
   };
@@ -1024,7 +992,7 @@ Object.assign(A,{
   trTick(d){const s=+d.s,i=+d.i,x=trSlot(blocks()[ui.tr.b],ui.tr.c,ui.tr.d,s).logs[i],on=!(x&&x.done);
     const change=()=>{if(on)trFillSet(s,i);trToggle(s,i);if(on)restStart(s,i)};
     if(ui.focus){
-      undoableRest(on?'Set logged':'Set unchecked',change);
+      undoableRest(on?'Set logged':'Set unchecked',()=>{change();ui.set=on?null:{k:trHere(),s,i}});
       const next=on&&trFollow(blocks()[ui.tr.b],ui.tr.c,ui.tr.d,s);
       if(next&&next.s!==s)focusTo(next.s);else if(on&&!next)window.scrollTo(0,0); // nothing left: up to Workout done
       return;
@@ -1034,21 +1002,26 @@ Object.assign(A,{
     let next=null;
     undoableRest(on?'Set logged':'Set unchecked',()=>{change();
       if(!on){trPin(s);ui.set={k:trHere(),s,i};return}
-      next=trFollow(b,ui.tr.c,ui.tr.d,s);const turn=trNextUp(trSlots(b,ui.tr.c,ui.tr.d));
+      next=trFollow(b,ui.tr.c,ui.tr.d,s);const turn=trNextUp(b,ui.tr.c,ui.tr.d);
       if(next&&(!turn||turn.s!==next.s))trPin(next.s);else ui.ex=ui.set=null;
     },was?was.s:s);
     if(!on||next&&was&&next.s===was.s)return;
     const card=next&&$('#ex-'+next.s);
     if(card)card.scrollIntoView({block:'start'});else window.scrollTo(0,0)},
-  focusOn(){closeSheet();const v=ui.tr,list=trSlots(blocks()[v.b],v.c,v.d);ui.focus={s:(trNextUp(list)||list[0]).s};render();window.scrollTo(0,0)},
+  focusOn(){closeSheet();const v=ui.tr,list=trSlots(blocks()[v.b],v.c,v.d);ui.focus={s:(trNextUp(blocks()[v.b],v.c,v.d,list)||list[0]).s};render();window.scrollTo(0,0)},
   focusOff(){const {s}=ui.focus;ui.focus=null;trPin(s);render();const card=$('#ex-'+s);if(card)card.scrollIntoView({block:'start'})},
   focusStep(d){focusStep(+d.n)},
   trUse(d){const v=ui.tr,b=blocks()[v.b],s=+d.s,q=trSlot(b,v.c,v.d,s),{t}=trLook(b,q);
-    closeSheet();undoable('Target filled in',()=>{for(let i=0;i<q.rows;i++){const load=trFill(t,i);if(load==null)continue;const x=trSet(s,i);if(x.weight==null){fillIn(x,'weight',toKg(b.program.unit,load));byHand(x)}}})},
-  trWarmTick(d){const x=warmTick(d);
-    if(x.done){ui.set=null;restStart(+d.s,+d.i,true)} // the fields move on
-    else if(!ui.focus){trPin(+d.s);ui.set={k:trHere(),s:+d.s,i:+d.i,warm:true}}
-    save();render()},
+    closeSheet();undoable('Target filled in',()=>{for(let i=0;i<q.rows;i++){const load=trFill(t,i);if(load==null)continue;const x=trSet(s,i);if(x.weight==null&&!x.done){fillIn(x,'weight',toKg(b.program.unit,load));byHand(x)}}})},
+  trWarmTick(d){const v=ui.tr,s=+d.s,x=warmTick(d);let next=null;
+    if(x.done){ui.set=null;restStart(s,+d.i,true); // the fields move on, in a superset also to the partner
+      const b=blocks()[v.b],to=trFollow(b,v.c,v.d,s);
+      if(to&&trUnits(b,v.c,v.d).find(u=>u.includes(s)).includes(to.s)){next=to;trPin(to.s)}
+    }else{trPin(s);ui.set={k:trHere(),s,i:+d.i,warm:true}}
+    save();
+    if(!next||next.s===s)return render();
+    if(ui.focus)return focusTo(next.s);
+    render();const card=$('#ex-'+next.s);if(card)card.scrollIntoView({block:'start'})},
   trWarmPlan(d){undoable('Using the suggestion',()=>{const x=warmHere(d);for(const f of ['weight','reps'])if(x[f]!=null)warmPut(x,f,null,Date.now())})},
   trRest(d){const v=ui.tr,b=blocks()[v.b],q=trSlot(b,v.c,v.d,+d.s),n=clamp(restOf(b,q)+ +d.n,REST_MIN,REST_MAX);
     if(n===restPlan(q))delete b.rest[q.id];else b.rest[q.id]=n;
@@ -1061,8 +1034,7 @@ Object.assign(A,{
   restGo(){const at=restAt();if(!at)return;const next=restNext(at);if(next.s===undefined)return;
     closeSheet();ui.tab='train';ui.sp=null;ui.tr={b:rest.b,c:rest.c,d:rest.d};if(ui.focus)ui.focus.s=next.s;
     if(next.s!==undefined)trPin(next.s);render();
-    // on the card, the fields; in focus mode, the exercise's warm-up or the set
-    const to=$('#ex-'+next.s+' .trnow')||(next.warm?$('#wu-'+next.s):$('#w-'+next.s+'-'+next.i))||$('#ex-'+next.s);
+    const to=$('#ex-'+next.s+' .trnow')||$('#ex-'+next.s); // the fields
     if(to)to.scrollIntoView({block:'center'})},
   trWarmN(d){const v=ui.tr,b=blocks()[v.b],q=trSlot(b,v.c,v.d,+d.s),w=trWarm(b,q,trLook(b,q));
     b.warmCounts[trKey(v.c,v.d,q.s)]=clamp(w.n+ +d.n,w.min,w.max);save();render();trRedraw()},
