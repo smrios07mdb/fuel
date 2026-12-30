@@ -88,6 +88,39 @@ test('Month and 6 months, with a finger on the chart', async ({ context }) => {
   }
 });
 
+test('the stage rows keep their columns at 320 wide and 1.2 text', async ({ context }) => {
+  const stages = { deep: 3600, core: 14400, rem: 7200, awake: 3600 };
+  const phone = await open(context, sleepDay(TODAY), { stages }), { page } = phone;
+  await page.setViewportSize({ width: 320, height: 693 });
+  await page.evaluate(() => { document.querySelector('#textsize').style.fontSize = '23px'; });
+  await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--grow').trim())).toBe('1.2');
+  // per row: the lines each text takes, what is cut, and where the two values end
+  const rows = () => page.locator('.srow').evaluateAll(list => list.map(row => {
+    const texts = [row.querySelector(':scope>span'), ...row.querySelectorAll('b span')];
+    const lines = el => { const r = document.createRange(); r.selectNodeContents(el); return new Set([...r.getClientRects()].filter(x => x.width > 20).map(x => Math.round(x.top))).size; };
+    return { lines: texts.map(lines), cut: row.scrollWidth > row.clientWidth, ends: texts.slice(1).map(el => Math.round(el.getBoundingClientRect().right)),
+      beside: texts[0].getBoundingClientRect().bottom > texts[1].getBoundingClientRect().top };
+  }));
+  const four = await rows();
+  expect(four.map(r => r.lines)).toEqual(Array(4).fill([1, 1, 1]));
+  expect(four.map(r => r.cut || !r.beside)).toEqual(Array(4).fill(false));
+  expect(new Set(four.map(r => String(r.ends))).size).toBe(1);
+  await expect(page.locator('.srow b')).toHaveText(['1:00 h 13%', '4:00 h 50%', '2:00 h 25%', '1:00 h 12%']);
+  await expect(page.locator('.srow').first()).toMatchAriaSnapshot('- text: Deep 1:00 h 13%'); // VoiceOver reads both
+  expect(await sideways(page)).toBeLessThanOrEqual(0);
+  await page.locator('.stage.night').locator('..').screenshot({ path: test.info().outputPath('stages-320-large.png') });
+
+  // the longest name has no room beside them: they go under it, in the same columns
+  await phone.answerSleep(bodySleep(TODAY, sleepDay(TODAY), { stages: { ...stages, other: 60 } }));
+  const five = await rows();
+  expect(five.map(r => r.lines)).toEqual(Array(5).fill([1, 1, 1]));
+  expect(five.map(r => r.cut)).toEqual(Array(5).fill(false));
+  expect(new Set(five.map(r => String(r.ends))).size).toBe(1);
+  await expect(page.locator('.srow b').nth(3)).toHaveText('0:01 h <1%');
+  expect(await sideways(page)).toBeLessThanOrEqual(0);
+  await page.locator('.stage.night').locator('..').screenshot({ path: test.info().outputPath('stages-320-large-no-stage.png') });
+});
+
 test('a night with no stages has no card for them', async ({ context }) => {
   const { page } = await open(context, sleepDay(TODAY), { stages: undefined });
   await expect(page.locator('.stage')).toHaveCount(0);
