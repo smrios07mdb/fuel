@@ -348,6 +348,7 @@ It holds food (`foods`, `meals`, `days`, `log`), `weights`, `mornings` (the morn
 - A question with no answer has no field. Import refuses a file with `null`, `0` or a word there.
 - A skipped day is a record with `at` alone. So a day asked and skipped is told from one never asked.
 - `settings.morningNote` is the switch. Only `false` turns the note off. Data and backups from before it have no value, and that means on. A new phone starts with `true`.
+- `settings.loadColour` and `settings.cardColour` are the two choices for the scores (`docs/watch-sync.md`, "The two colours in the pack"). Data and backups from before them have neither, and a word that is not known counts as none: Grape and Night blue.
 - Both are in the backup file, the daily copy in iCloud Drive and every snapshot. A backup from before them opens as before, with no notes. Erase all data removes the notes and turns the switch on again, and Undo brings both back.
 - An older mTOR reads a backup with notes rightly and leaves them out, so `version` stays 2.
 - For the daily copy, a day with a note is a logged day, a skipped one too (`CloudCopies.swift`). So notes alone get a copy, and a day's copy from another phone that holds a note this one lacks is left as it is.

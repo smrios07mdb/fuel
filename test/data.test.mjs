@@ -2729,6 +2729,100 @@ test('saved data, a snapshot and a backup open with any saved Load look, which i
   }
 });
 
+// docs/watch-sync.md, "The two colours in the pack": Load's colour and the card, chosen in Settings.
+const FIRST_COLOURS = { loadColour: 'grape', cardColour: 'night' };
+const colours = app => app.json('({loadColour:S.settings.loadColour,cardColour:S.settings.cardColour})');
+const tapColour = (app, k, v) => app.run(`A.pickColour(${JSON.stringify({ k, v })})`);
+
+test('a new phone has Grape on Night blue, and each choice tapped is kept, sent in the pack and put in the backup', () => {
+  const storage = memoryStorage(), app = openApp(storage);
+  assert.deepEqual(colours(app), FIRST_COLOURS);
+  assert.deepEqual(app.json('makePack().colours'), { load: 'grape', card: 'night' });
+  assert.deepEqual(app.json('COLOUR_PICKS.loadColour.list.map(x=>x[1])'), ['Jade', 'Spring green', 'Grape', 'Sunny', 'Turquoise']);
+  assert.deepEqual(app.json('COLOUR_PICKS.cardColour.list.map(x=>x[1])'), ['Night blue', 'Soft light', 'Sunshine', 'Violet']);
+  for (const load of app.json('COLOUR_PICKS.loadColour.list.map(x=>x[0])')) for (const card of app.json('COLOUR_PICKS.cardColour.list.map(x=>x[0])')) {
+    tapColour(app, 'loadColour', load);
+    tapColour(app, 'cardColour', card);
+    const pair = { loadColour: load, cardColour: card }, at = `${load} on ${card}`;
+    assert.deepEqual(colours(app), pair, at);
+    assert.deepEqual(colours(openApp(storage)), pair, `saved at once: ${at}`); // no Save button
+    assert.deepEqual(app.json('makePack().colours'), { load, card }, `the pack: ${at}`);
+    const backup = app.json('backupData()');
+    assert.deepEqual([backup.settings.loadColour, backup.settings.cardColour], [load, card], `the backup: ${at}`);
+    assert.ok(app.json(`!!readData(${JSON.stringify(JSON.stringify(backup))})`), `the backup reads: ${at}`);
+    assert.deepEqual([app.json('cellPick.load'), app.json('cellPick.card')], [load, card], `Today reads it: ${at}`);
+  }
+  // a tap that is no choice changes nothing
+  const before = colours(app);
+  tapColour(app, 'loadColour', 'mint');
+  tapColour(app, 'unit', 'kg');
+  tapColour(app, '__proto__', 'jade');
+  assert.deepEqual([colours(app), app.json('S.settings.unit')], [before, 'lb']);
+});
+
+test('a backup or a snapshot brings its two colours back, and the next pack has them', async () => {
+  const app = openApp();
+  app.run('S.weights={\'2030-01-01\':82.5};save()');
+  tapColour(app, 'loadColour', 'turquoise');
+  tapColour(app, 'cardColour', 'violet');
+  const backup = JSON.stringify(app.json('backupData()')), saved = app.run('JSON.stringify(S)');
+  // onto a phone that had made another pick
+  const other = openApp();
+  tapColour(other, 'loadColour', 'sunny');
+  await importFile(other, backup);
+  assert.deepEqual(colours(other), { loadColour: 'turquoise', cardColour: 'violet' });
+  assert.deepEqual(other.json('makePack().colours'), { load: 'turquoise', card: 'violet' });
+  assert.deepEqual([other.json('cellPick.load'), other.json('cellPick.card')], ['turquoise', 'violet']);
+  // a snapshot holds the data as saved
+  const read = app.json(`readData(${JSON.stringify(saved)})`);
+  assert.deepEqual([read.settings.loadColour, read.settings.cardColour], ['turquoise', 'violet']);
+});
+
+test('data, a snapshot and a backup from before the colours, or with a word that is not known, open on Grape and Night blue', async () => {
+  const app = openApp();
+  app.run('S.weights={\'2030-01-01\':82.5};save()');
+  const data = app.json('S'), backup = app.json('backupData()');
+  const without = ({ loadColour, cardColour, ...rest }) => rest;
+  // none at all, as every older phone and backup has it; then a word of a later version, and what is no word
+  const OLD = [without, s => ({ ...without(s), loadColour: 'jade' }), s => ({ ...s, loadColour: 'mint', cardColour: 'pale' }), s => ({ ...s, loadColour: '', cardColour: 'Night blue' }),
+    s => ({ ...s, loadColour: 7, cardColour: null }), s => ({ ...s, loadColour: ['jade'], cardColour: { card: 'soft' } }), s => ({ ...s, loadColour: 'constructor', cardColour: '__proto__' })];
+  for (const [i, change] of OLD.entries()) {
+    const want = i === 1 ? { loadColour: 'jade', cardColour: 'night' } : FIRST_COLOURS, at = `case ${i}`; // one known choice beside a missing one stays
+    const storage = memoryStorage();
+    storage.setItem('fuel.v1', JSON.stringify({ ...data, settings: change(data.settings) }));
+    const opened = openApp(storage);
+    assert.deepEqual([opened.json('S.weights'), colours(opened)], [data.weights, want], `saved: ${at}`);
+    assert.deepEqual(opened.json('makePack().colours'), { load: want.loadColour, card: want.cardColour }, `its pack: ${at}`);
+    assert.deepEqual([opened.json('cellPick.load'), opened.json('cellPick.card')], [want.loadColour, want.cardColour], `Today: ${at}`);
+    const file = JSON.stringify({ ...backup, settings: change(backup.settings) });
+    for (const text of [JSON.stringify({ ...data, settings: change(data.settings) }), file]) {
+      const read = app.json(`readData(${JSON.stringify(text)})`);
+      assert.ok(read, `read back: ${at}`);
+      assert.deepEqual([read.settings.loadColour, read.settings.cardColour], [want.loadColour, want.cardColour], `read back: ${at}`);
+    }
+    const other = openApp();
+    tapColour(other, 'loadColour', 'sunny');
+    tapColour(other, 'cardColour', 'soft');
+    await importFile(other, file);
+    assert.deepEqual([other.json('S.weights'), colours(other)], [data.weights, want], `imported: ${at}`);
+  }
+  // a value that is not known is drawn as the first choice even before it is saved again
+  app.run("S.settings.loadColour='mint';S.settings.cardColour='pale'");
+  assert.deepEqual([app.json('cellPick.load'), app.json('cellPick.card'), app.json('makePack().colours')], ['grape', 'night', { load: 'grape', card: 'night' }]);
+});
+
+test('two windows: each keeps the other\'s colour, and for the same choice the later pick wins', () => {
+  const storage = memoryStorage(), a = openApp(storage), b = openApp(storage);
+  tapColour(a, 'loadColour', 'jade');
+  tapColour(b, 'cardColour', 'sunshine');
+  assert.deepEqual(colours(openApp(storage)), { loadColour: 'jade', cardColour: 'sunshine' });
+  a.run('otherSaved()');
+  tapColour(a, 'cardColour', 'soft');
+  tapColour(b, 'cardColour', 'violet'); // later
+  a.run('otherSaved()');
+  for (const app of [a, b, openApp(storage)]) assert.deepEqual(colours(app), { loadColour: 'jade', cardColour: 'violet' });
+});
+
 test('a warm-up changed on the watch reaches the phone once, also when it comes twice, late or in the wrong order', async () => {
   const day = '2030-01-01', first = warmEntry('m1', day, '12:00', { weight: LB(40), reps: 8 });
   const second = warmEntry('m2', day, '12:05', { reps: 6 }), other = warmEntry('m3', day, '12:06', {}, 1);

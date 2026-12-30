@@ -1322,7 +1322,7 @@ Object.assign(A,{
   bringPick(){$('#oldfiles').click()},
   async saveOld(d){const f=(ui.kept||[]).find(x=>x.k===d.k);if(f&&await shareFile(f.name,f.bytes,'application/json'))toast('File saved')},
   editGoal(){ui.tab='settings';ui.sp='targets';window.scrollTo(0,0);render()},
-  pickColour(d){if(!hasKey(COLOUR_PICKS,d.k)||S.settings[d.k]===colourPick(d.k,d.v))return;S.settings[d.k]=colourPick(d.k,d.v);save();render()},
+  pickColour(d){if(!hasKey(COLOUR_PICKS,d.k)||colourPick(d.k,d.v)!==d.v||S.settings[d.k]===d.v)return;S.settings[d.k]=d.v;save();render()}, // only one of the choices, and saved at once
   reset(){
     askReplace({next:seed(),why:'before erase',erase:true,title:'Erase all data',micro:'Backup',
       msg:()=>'All data erased'+(keptKeys().length?'. Unreadable data is still on Backup':'')});
