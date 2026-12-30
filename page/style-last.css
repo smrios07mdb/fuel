@@ -19,6 +19,10 @@ body.shut::after{content:'';position:fixed;inset:0;z-index:40;visibility:hidden;
 #toast.on.act{pointer-events:auto}
 #toast button{flex:none;min-width:var(--tap);min-height:var(--tap);margin:-11px -8px -11px 0;padding:0 8px;font-weight:700;text-decoration:underline}
 #toast button:focus-visible{outline-color:var(--white)}
+/* the "After lifting" sheet asks two things down to its foot: under them it keeps room for a message of two lines, and
+   the message lies there, during a rest too. The room is outside what scrolls, so no question is ever behind it */
+#sheet:has(#feltsheet) .shb{padding-bottom:0;margin-bottom:calc(env(safe-area-inset-bottom) + 2.6em + 34px)}
+body:has(#feltsheet) #toast{bottom:calc(env(safe-area-inset-bottom) + 8px)}
 
 /* the save bar: a failed save, or saved data that could not be read. Above everything, so sheets and the pin make room for it */
 #bar{position:fixed;left:0;right:0;top:0;z-index:30;display:none;max-height:50vh;overflow-y:auto;background:var(--coral);border-bottom:var(--line);padding:calc(env(safe-area-inset-top) + 9px) var(--edge) 12px}

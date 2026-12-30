@@ -1043,7 +1043,7 @@ test('a workout done in mTOR and not read yet shows its sets, "Not read yet" and
   const lift = firstDay(app), asked = phone.workouts.length;
   await app.tap('cardOpen', { id: 'workout', w: 'done', name: lift });
   const sets = app.run(`todayWorkout('${k}').ticked`);
-  assert.equal(words(app.screen()), `${app.run(`niceDate('${k}')`)} ${lift} –– Load Done, ${sets} sets. Not read yet. Its time and Load show once mTOR reads it from Apple Health. What you can do See what you lifted. Open the sets in Train`);
+  assert.equal(words(app.screen()), `${app.run(`niceDate('${k}')`)} ${lift} –– Load Done, ${sets} sets. Not read yet. Its time and Load show once mTOR reads it from Apple Health. How it felt Not answered yet. Caffeine before Not answered Started Not known Add What you can do See what you lifted. Open the sets in Train`);
   assert.equal(phone.workouts.length, asked, 'there is nothing to ask of it');
   // it has come in since
   app.context.window.fuelBody(JSON.stringify(bodyDay(k)));
@@ -1062,7 +1062,7 @@ test('a workout known only from its ticks is not read yet until Apple Health is 
   let at = ticked.end - 6e5;
   phone.last = () => ({ at });
   app.run('S.healthRead=null');
-  const notRead = `${two.date} ${lift} –– Load Done, 18 sets. Not read yet. Its time and Load show once mTOR reads it from Apple Health. What you can do See what you lifted. Open the sets in Train`;
+  const notRead = `${two.date} ${lift} –– Load Done, 18 sets. Not read yet. Its time and Load show once mTOR reads it from Apple Health. How it felt Not answered yet. Caffeine before Not answered Started Not known Add What you can do See what you lifted. Open the sets in Train`;
   assert.equal(await openWorkout(app, day, lift, null), notRead);
   workoutBack(app, bodyWorkout(day, 'Sets in mTOR', bare));
   assert.equal(words(app.screen()), notRead);
@@ -1093,6 +1093,22 @@ test('a workout known only from its ticks is not read yet until Apple Health is 
   assert.match(words(app.screen()), /no longer in Apple Health/);
 });
 
+test('the page of a workout done in mTOR has how it felt under its Load, and a walk\'s does not', async () => {
+  const two = await twoWorkouts(), { app, k, day, lift } = two;
+  const page = await openWorkout(app, day, lift, 'Strength training');
+  assert.match(page, /Load .*usual.*How it felt Not answered yet\. Caffeine before Not answered Started Not known Add Heart rate/);
+  const at = app.screen().match(/data-a="feltOpen" data-b="([^"]+)" data-c="(\d+)" data-d="(\d+)"/);
+  const ids = { b: at[1], c: at[2], d: at[3] };
+  await app.tap('feltOpen', ids);
+  await app.tap('feltPick', { ...ids, f: 'effort', v: '6' });
+  assert.match(words(app.screen()), /How it felt Effort 6 of 10, moderate\. Caffeine before Not answered Started Not known Change/);
+  await app.tap('feltPick', { ...ids, f: 'caffeine', v: '0' });
+  assert.match(words(app.screen()), /Caffeine before No Started/);
+  await app.tap('close');
+  await app.tap('cardClose');
+  assert.doesNotMatch(await openWorkout(app, day, 'Walk', 'Walking'), /How it felt|Caffeine/);
+});
+
 test('an easy walk with a gap says its minutes with a heart rate were easy', async () => {
   const { app, k } = await openBody();
   const said = await openWorkout(app, bodyDay(k), 'Walk', 'Walking', { minutes: 35, covered: 20, easy: 20, steady: 0, hard: 0 });
@@ -1105,7 +1121,7 @@ test('sets with no workout around them have no time and no Load', async () => {
   two.app.context.window.fuelBody(JSON.stringify(day));
   const asked = two.phone.workouts.length;
   await two.app.tap('cardOpen', { id: 'workout', w: '#0', name: two.lift });
-  assert.equal(words(two.app.screen()), `${two.date} ${two.lift} –– Load 18 sets No workout was recorded around them, so there is no time and no Load. What you can do See what you lifted. Open the sets in Train`);
+  assert.equal(words(two.app.screen()), `${two.date} ${two.lift} –– Load 18 sets No workout was recorded around them, so there is no time and no Load. How it felt Not answered yet. Caffeine before Not answered Started Not known Add What you can do See what you lifted. Open the sets in Train`);
   assert.equal(two.phone.workouts.length, asked);
 });
 

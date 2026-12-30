@@ -473,6 +473,62 @@ function lastCaffeine(){ // his caffeine answer given latest, in any block. unde
   for(const b of Object.values(blocks()))for(const x of Object.values(b.felt||{}))if(x.caffeine!==undefined&&!(last&&last.caffeineAt>=x.caffeineAt))last=x;
   return last&&last.caffeine;
 }
+const effortSays=n=>`${n} of 10, ${n<=3?'easy':n<=6?'moderate':n<=8?'hard':'all out'}`; // Apple's four words
+/* what a day on Train shows about it: 'ask' the card to answer on, 'row' one row under the open exercise, 'show' a past
+   answer, or nothing. A workout is today's when a set of it was ticked today, also one that began before midnight */
+function feltKind(b,c,d,list){
+  const ticks=b.sets.filter(x=>x.done&&x.cycle===c&&x.day===d);
+  if(!ticks.length)return null;
+  const now=today();
+  if(!ticks.some(x=>x.date===now||x.at&&ymd(new Date(x.at))===now))return Object.keys(feltAnswers(feltFind(b,c,d))).length?'show':null;
+  return trSaved(b,c,d)||!trNextUp(b,c,d,list)?'ask':'row'; // over: nothing left to tick, an added set too
+}
+/* the start as the clock read where he trained, "5:10 PM". null when it is not known: with every set ticked within 10
+   minutes it was logged later, and the time is that of the typing */
+const LOGGED_LATER=10*6e4;
+function feltStart(b,c,d){
+  const t=b.times[trKey(c,d)],at=b.sets.filter(x=>x.done&&x.at&&x.cycle===c&&x.day===d).map(x=>x.at);
+  if(!t||!at.length||Math.max(...at)-Math.min(...at)<=LOGGED_LATER)return null;
+  return t.offset===undefined?clockOf(new Date(t.start)):clockOf(new Date(t.start+t.offset*6e4),'UTC');
+}
+const feltIds=at=>`data-b="${esc(at.b)}" data-c="${at.c}" data-d="${at.d}"`; // at: {b: block, c: cycle, d: day}
+/* the card to answer on, without its frame: it stands on Train, in focus mode and in the sheet. h: the title's tag */
+function feltAskHTML(at,h){
+  const b=blocks()[at.b],x=feltFind(b,at.c,at.d)||{},start=feltStart(b,at.c,at.d),last=x.caffeine===undefined?lastCaffeine():undefined;
+  const pick=(field,v,on,label,cls)=>`<button${cls?` class="${cls}"`:''} data-a="feltPick" ${feltIds(at)} data-f="${field}" data-v="${v}" aria-pressed="${on}">${label}</button>`;
+  const half=(yes,label)=>pick('caffeine',yes?1:0,x.caffeine===yes,label,x.caffeine===yes?'on':last===yes?'flast':'');
+  const note=(x.from?'Answered on your watch. ':'')+(last!==undefined?`Last time: ${last?'yes':'no'}. A tap answers.`
+    :!start?'Started: not known.':`Started ${start}.`+(x.from?'':' mTOR saved the time.'));
+  return `<${h}>${x.effort?effortSays(x.effort)+'.':'How hard was it?'}</${h}>
+    <div class="fgrid" role="group" aria-label="How hard it was, 1 to 10">${[1,2,3,4,5,6,7,8,9,10].map(n=>pick('effort',n,x.effort===n,n,x.effort===n?'on':'')).join('')}</div>
+    <div class="fwords mu"><span>1 to 3 easy</span><span>4 to 6 moderate</span><span>7 and 8 hard</span><span>9 and 10 all out</span></div>
+    <div class="fcaf"><p class="mu" aria-hidden="true">Caffeine before this workout?</p><div class="seg" role="group" aria-label="Caffeine before this workout?">${half(false,'No')}${half(true,'Yes')}</div><p class="mu">${note}</p></div>`;
+}
+const feltCardHTML=at=>`<div class="card felt"><p class="micro">After lifting</p>${feltAskHTML(at,'h2')}</div>`;
+/* a past answer, and the way to change it. A question with no answer says so: it is never "No" */
+function feltShowHTML(at,cls){
+  const b=blocks()[at.b],x=feltFind(b,at.c,at.d)||{},any=Object.keys(feltAnswers(x)).length;
+  const row=(name,value,known)=>`<div class="rsum"><span>${name}</span>${known?`<b>${value}</b>`:`<span class="mu">${value}</span>`}</div>`;
+  const start=feltStart(b,at.c,at.d);
+  return `<div class="${cls} felt"><p class="micro">How it felt</p><h2>${x.effort?`Effort ${effortSays(x.effort)}.`:any?'Effort not answered.':'Not answered yet.'}</h2>`
+    +row('Caffeine before',x.caffeine===undefined?'Not answered':x.caffeine?'Yes':'No',x.caffeine!==undefined)
+    +row('Started',start||'Not known',start)
+    +`<button class="btn sm" data-a="feltOpen" ${feltIds(at)}>${any?'Change':'Add'}</button></div>`;
+}
+/* the one row of a day with sets left */
+function feltRowHTML(at){
+  const x=feltAnswers(feltFind(blocks()[at.b],at.c,at.d)),any=Object.keys(x).length;
+  const says=!any?'Answer when you stop, also with sets left':x.caffeine===undefined?'Caffeine: not answered':'Caffeine before: '+(x.caffeine?'yes':'no');
+  return `<div class="card trlist felt-row"><button class="trrow" data-a="feltOpen" ${feltIds(at)}><span class="nm"><b>${x.effort?'Effort '+effortSays(x.effort):'How hard was it?'}</b><span class="mu">${says}</span></span>${NEXT}</button></div>`;
+}
+function feltSheet(){
+  const at=ctx.felt,b=blocks()[at.b];
+  // an Undo took the program or the last tick away: there is nothing left to ask about
+  if(!b||!b.program.cycles[at.c]||!trDay(b,at.c,at.d)||!b.sets.some(x=>x.done&&x.cycle===at.c&&x.day===at.d))return closeSheet();
+  const box=$('#feltsheet')&&$('.shb'),top=box?box.scrollTop:0;
+  sheet('After lifting',`<div class="trs felt" id="feltsheet">${feltAskHTML(at,'h3')}</div>`,esc(trDay(b,at.c,at.d).name),true);
+  if(box)$('.shb').scrollTop=top;
+}
 
 /* ---------- warm-ups ---------- */
 /* the warm-up sets of a slot, from the program. Their loads come from what is typed today, else the target, else
@@ -720,7 +776,8 @@ function vFocus(){
     // a finished workout has its fibres across the top, every one striped, where the dots for the exercises were
     +(over?`<p class="fsets">${fibres(list).filter(Boolean).length} of ${fibres(list).length} sets done.</p>${fibHTML(fibres(list))}<div class="fdone" role="status"><div><div><h2>Workout done</h2><p class="ans">${plural(sets,'set')}${t?' · '+plural(Math.round((t.end-t.start)/6e4),'minute'):''}</p></div><span class="bigtick" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></div></div>`
       :`<div class="fdots" aria-hidden="true">${list.map(x=>`<i class="${x.s===q.s?'on':x.skip||trRow(x)===undefined?'done':''}"></i>`).join('')}</div>`)
-    +`<div class="trn">${trCard(b,list,q)}</div>`
+    // under Workout done, today only. With sets left there is only the next set to do
+    +`<div class="trn">${over&&feltKind(b,v.c,v.d,list)==='ask'?feltCardHTML(v):''}${trCard(b,list,q)}</div>`
     +`<div class="fnav"><div>${step(-1,'Previous',false,at>0)}${step(1,'Next',!over&&through,at<list.length-1)}</div></div></div>`;
 }
 function focusTo(s){ui.focus.s=s;ui.set=null;render();window.scrollTo(0,0)}
@@ -904,11 +961,14 @@ function vTrain(){
   const gCard=g&&(g.held??(!g.done&&!over));
   const start=!todo.length||saved?trNextBlock(b,v):null; // no done card here: all skipped, or saved on the watch
   if(g&&over&&!gCard)done.unshift(trGeneralRow(g));
-  const main=(over?trDoneCard(b,v,list)+(cy.note?`<div class="card trx"><b>Cycle ${v.c+1} of ${p.cycles.length}${cy.name?', '+esc(cy.name):''}</b><p>${esc(cy.note)}</p></div>`:''):'')
+  const at={b:v.b,c:v.c,d:v.d},felt=feltKind(b,v.c,v.d,list);
+  const main=(felt==='ask'?feltCardHTML(at):felt==='show'?feltShowHTML(at,'card'):'')
+    +(over?trDoneCard(b,v,list)+(cy.note?`<div class="card trx"><b>Cycle ${v.c+1} of ${p.cycles.length}${cy.name?', '+esc(cy.name):''}</b><p>${esc(cy.note)}</p></div>`:''):'')
     +(start?trStartHTML(start,!todo.length):'')
     +(!todo.length&&trAfter(b,v)?`<button class="btn${start?'':' pri'} full" data-a="trNext">Open the next day</button>`:'')
     +(!g?'':gCard?trGeneralCard(g):over?'':`<div class="card trlist general">${trGeneralRow(g)}</div>`)
-    +(open?trCard(b,list,open):'');
+    +(open?trCard(b,list,open):'')
+    +(felt==='row'?feltRowHTML(at):'');
   const side=trListHTML('Next',next.map(q=>trLine(b,list,q)))
     +trListHTML('Done',done)
     +(was.length?`<div><h2>Logged before the plan changed</h2><p class="mu">The program changed. These sets keep their old name.</p><div class="card trlist">${was.map(old).join('')}</div></div>`:'');
@@ -1084,4 +1144,10 @@ Object.assign(A,{
   trOrderReset(){const v=ui.tr;closeSheet();undoable('Order changed',()=>delete blocks()[v.b].order[trKey(v.c,v.d)])},
   trSkip(d){const v=ui.tr;closeSheet();ui.ex=ui.set=null;undoable('Exercise skipped',()=>{const b=blocks()[v.b],k=trKey(v.c,v.d,d.s);b.skips[k]=true;if(b.skipFrom)delete b.skipFrom[k]})},
   trBack(d){const v=ui.tr,b=blocks()[v.b],k=trKey(v.c,v.d,d.s);delete b.skips[k];if(b.skipFrom)delete b.skipFrom[k];closeSheet();trPin(+d.s);save();render()},
+  feltOpen(d){ctx.felt={b:d.b,c:+d.c,d:+d.d};feltSheet()},
+  // each tap is saved at once. One on the chosen number or half takes the answer back
+  feltPick(d){const field=d.f,tapped=field==='effort'?+d.v:d.v==='1',on=(feltFind(blocks()[d.b],+d.c,+d.d)||{})[field]===tapped,value=on?null:tapped;
+    const says=field==='effort'?(on?'Effort answer removed':'Effort: '+effortSays(value)):(on?'Caffeine answer removed':'Caffeine: '+(value?'yes':'no'));
+    undoable(says,()=>feltPut(blocks()[d.b],+d.c,+d.d,field,value,Date.now()));
+    if($('#feltsheet'))feltSheet()},
 });

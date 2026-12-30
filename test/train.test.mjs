@@ -1896,3 +1896,134 @@ test('a warm-up set with no rest after it ends the rest before it', async () => 
   assert.equal(app.json('rest'), null);
   assert.equal(app.localStorage.getItem('fuel.v1.rest'), null);
 });
+
+/* ---------- after lifting ---------- */
+const KITCHEN = { b: 'made-up-a', c: '0', d: '0' };
+const pick = async (app, f, v) => { // on the card, else in the sheet behind the row or "Add" and "Change"
+  if (!app.screen().includes('data-a="feltPick"')) await app.tap('feltOpen', KITCHEN);
+  await app.tap('feltPick', { ...KITCHEN, f, v: String(v) });
+};
+const feltOf = app => (training(app).blocks['made-up-a'].felt || {})['0|0'];
+// Kitchen day with `n` of its 5 sets ticked on the iPhone, the first at 5:10 PM and then `apart` minutes from one another
+async function lifted(n, { apart = 12, on = '2030-01-15' } = {}) {
+  const app = await withTwoBlocks();
+  freshBlockA(app);
+  setClock(app, on + 'T17:10:00');
+  await onTrain(app);
+  for (let i = 0; i < n; i++) {
+    setClock(app, `${on}T${17 + Math.floor((10 + i * apart) / 60)}:${String((10 + i * apart) % 60).padStart(2, '0')}:00`);
+    app.run(`ui.tr = { b: 'made-up-a', c: 0, d: 0 }; trToggle(trSlots(blocks()['made-up-a'], 0, 0)[${i < 3 ? 0 : 1}].s, ${i < 3 ? i : i - 3}); save(); render()`);
+  }
+  return app;
+}
+const showAgain = app => app.run(`ui.tab = 'train'; ui.tr = { b: 'made-up-a', c: 0, d: 0 }; render()`);
+const kind = app => { showAgain(app); const h = app.screen(); return [/After lifting/.test(h) && 'ask', /data-a="feltOpen"[^>]*><span class="nm">/.test(h) && 'row', /How it felt/.test(h) && 'show'].filter(Boolean).join(); };
+
+test('a day with sets left has one row, a finished one the card, and an earlier one only an answer it has', async () => {
+  const none = await lifted(0);
+  assert.equal(kind(none), '', 'no set ticked: nothing to ask');
+  const app = await lifted(2);
+  assert.equal(kind(app), 'row');
+  assert.match(app.screen(), /How hard was it\?<\/b><span class="mu">Answer when you stop, also with sets left/);
+  await pick(app, 'effort', 8);
+  assert.equal(kind(app), 'row');
+  assert.match(app.screen(), /Effort 8 of 10, hard<\/b><span class="mu">Caffeine: not answered/);
+  setClock(app, '2030-01-16T09:00:00');
+  assert.equal(kind(app), 'show');
+  await pick(app, 'effort', 8);
+  assert.equal(kind(app), '', 'the answer taken back: an earlier day does not ask');
+
+  const all = await lifted(5);
+  assert.equal(kind(all), 'ask');
+  assert.match(all.screen(), /<h2>How hard was it\?<\/h2>/);
+  setClock(all, '2030-01-16T09:00:00');
+  assert.equal(kind(all), '');
+});
+
+test('a workout saved on the watch with sets left has the card, and says who answered', async () => {
+  const app = await lifted(3);
+  app.run(`const b = S.training.blocks['made-up-a']; b.saved = { '0|0': 'made-up-entry' };
+    feltPut(b, 0, 0, 'effort', 7, Date.now(), 'made-up-felt'); feltPut(b, 0, 0, 'caffeine', true, Date.now(), 'made-up-felt')`);
+  assert.equal(kind(app), 'ask');
+  assert.match(app.screen(), /<h2>7 of 10, hard\.<\/h2>/);
+  assert.match(app.screen(), /Answered on your watch\. Started 5:10 PM\.</);
+});
+
+test('each tap is kept, one on the answer takes it back, and no answer is never "no"', async () => {
+  const app = await lifted(5);
+  assert.match(app.screen(), /Started 5:10 PM\. mTOR saved the time\./, 'no earlier caffeine answer: nothing dashed');
+  assert.doesNotMatch(app.screen(), /flast/);
+  await pick(app, 'effort', 3);
+  assert.match(app.screen(), /<h2>3 of 10, easy\.<\/h2>/);
+  assert.equal(feltOf(app).effort, 3);
+  assert.equal('caffeine' in feltOf(app), false);
+  await pick(app, 'caffeine', 0);
+  assert.equal(feltOf(app).caffeine, false);
+  await pick(app, 'caffeine', 0);
+  assert.equal('caffeine' in feltOf(app), false);
+  assert.ok(feltOf(app).caffeineAt, 'the time it was taken back stays, so an older answer does not return');
+  await app.tap('undo');
+  assert.equal(feltOf(app).caffeine, false);
+
+  setClock(app, '2030-01-16T09:00:00');
+  app.run(`delete S.training.blocks['made-up-a'].felt['0|0'].caffeine`);
+  assert.equal(kind(app), 'show');
+  assert.match(app.screen(), /Caffeine before<\/span><span class="mu">Not answered<\/span>/);
+});
+
+test('the half answered last time is dashed, and still has no answer', async () => {
+  const app = await lifted(5);
+  app.run(`feltPut(S.training.blocks['made-up-a'], 0, 1, 'caffeine', true, 1000); render()`);
+  assert.match(app.screen(), /<button class="flast" data-a="feltPick"[^>]*data-v="1" aria-pressed="false">Yes/);
+  assert.match(app.screen(), /Last time: yes\. A tap answers\./);
+  assert.equal(feltOf(app), undefined);
+});
+
+test('the start is the clock where he trained, and not known for a workout typed in afterwards', async () => {
+  const app = await lifted(5);
+  app.run(`S.training.blocks['made-up-a'].times['0|0'].offset = 540; render()`);
+  const at = app.json(`S.training.blocks['made-up-a'].times['0|0'].start`);
+  const there = new Date(at + 540 * 60000).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }).replace(/\s/g, ' ');
+  assert.match(app.screen(), new RegExp(`Started ${there}\\.`));
+  // a workout from before this has no clock difference: it is read in the zone the phone is in
+  app.run(`delete S.training.blocks['made-up-a'].times['0|0'].offset; render()`);
+  assert.match(app.screen(), /Started 5:10 PM\./);
+  const typed = await lifted(5, { apart: 2 });
+  assert.match(typed.screen(), /Started: not known\./);
+});
+
+test('a set ticked after midnight keeps the card for the day it was ticked on', async () => {
+  const app = await lifted(4, { apart: 8 });
+  setClock(app, '2030-01-16T00:05:00');
+  app.run(`const b = S.training.blocks['made-up-a'], last = b.sets[b.sets.length - 1]; last.at = Date.now()`);
+  app.run(`trToggle(trSlots(blocks()['made-up-a'], 0, 0)[1].s, 1); save()`);
+  assert.equal(kind(app), 'ask');
+});
+
+test('focus mode has the card under Workout done, and none with sets left', async () => {
+  const app = await lifted(2);
+  await focusOn(app);
+  assert.doesNotMatch(app.screen(), /After lifting|How hard was it/);
+  const all = await lifted(5);
+  await focusOn(all);
+  assert.match(all.screen(), /Workout done[\s\S]*After lifting[\s\S]*data-a="trSheet"/);
+});
+
+test('an Undo that takes the last tick away closes the sheet of the row', async () => {
+  const app = await lifted(0);
+  await app.tap('trTick', { s: '0', i: '0' });
+  await app.tap('feltOpen', KITCHEN);
+  assert.match(app.sheet(), /How hard was it\?/);
+  await app.tap('undo');
+  assert.equal(app.sheet(), '');
+  assert.equal(kind(app), '');
+});
+
+test('an added set still to do keeps the day on one row, not the card', async () => {
+  const app = await lifted(5);
+  app.run(`trSet(trSlots(blocks()['made-up-a'], 0, 0)[0].s, 3); save()`);
+  assert.equal(kind(app), 'row');
+  await app.tap('trOpenEx', { s: '0' });
+  await app.tap('trTick', { s: '0', i: '3' });
+  assert.equal(kind(app), 'ask');
+});
