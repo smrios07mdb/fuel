@@ -80,9 +80,11 @@ private func words(_ found: AppleTuning.Finding) -> String {
 
     /// The phone's pack and the watch's rule, from the readings as they stood then, against the file read back later.
     @Test func itIsWhatTheWatchShowedAtThatMinute() throws {
-        for seed in [UInt64(3), 4, 5, 6] {
+        // At the last look of the day, and twice near midnight, far enough past his usual bedtime to cost him.
+        for (seed, upLate) in [(UInt64(3), false), (4, false), (5, false), (6, false), (3, true), (4, true)] {
             let world = MadeUpApple(days: 2, seed: seed).withStages(seed: seed)
-            let score = last(world)
+            var score = last(world)
+            if upLate { score = AppleScore(day: score.day, at: calendar.startOfDay(for: score.at) + 23.8 * 3600, value: 6) }
 
             let folder = FileManager.default.temporaryDirectory.appending(path: "apple-\(UUID().uuidString)")
             defer { try? FileManager.default.removeItem(at: folder) }
@@ -118,6 +120,7 @@ private func words(_ found: AppleTuning.Finding) -> String {
                 #expect(abs(live.vitals.number - moment.vitals[AppleMoment.today]) < 0.02)
                 #expect(abs(live.sleep.number - moment.sleep(SleepWeights(settings.sleep))[AppleMoment.today]) < 0.02, "\(live.sleep.number)")
                 #expect(abs(live.activity.number - moment.activity[AppleMoment.today]) < 0.06, "\(live.activity.number) \(moment.activity[AppleMoment.today])")
+                #expect(live.late == moment.late && (!upLate || moment.late > 0), "\(live.late) \(moment.late)")
             }
         }
     }
